@@ -18,7 +18,7 @@ import type { BurstEvent, CardInstance, CardType, Color, DeclaredBurst, EffectAc
 import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { fireFieldEventTriggers, notifyHandGained } from "../fieldEventTriggers"
-import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectActiveAtLevel, effectSources, isMagicCard, timedContentsFor, timedPlayerRules, trashCardEffectsDisabled } from "../../../../shared/rules"
+import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectActiveAtLevel, effectSources, isMagicCard, timedAllFlashLocked, timedContentsFor, timedPlayerRules, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { takeFromTrash } from "../zones/trash"
 import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { randomId } from "../../../../shared/randomId"
@@ -173,6 +173,11 @@ function tryBurstThenPay(
         return
     }
     if (thenPay === undefined) return
+    // 「このバトルの間、相手はフラッシュ効果を使えない」（BSC22-X03-2・Q11775）：バースト発動後のフラッシュ効果も発揮できない
+    if (thenPay === "flash" && timedAllFlashLocked(state, pid)) {
+        log(state, `${card.name}：効果により、このバトルの間フラッシュ効果を発揮できない。`)
+        return
+    }
     const entry = card.effects.find((e): e is Extract<EffectDef, { kind: "magic" }> => e.kind === "magic" && e.timing === thenPay)
     if (!entry) return
     const cost = effectiveCost(state, pid, card)
@@ -224,9 +229,10 @@ function tryBurstMagicFreeOrThenPay(
     const player = state.players[pid]
     const magicEntry = (timing: "main" | "flash") =>
         card.effects.find((e): e is Extract<EffectDef, { kind: "magic" }> => e.kind === "magic" && e.timing === timing)
+    const flashBlocked = timedAllFlashLocked(state, pid)
     const mainEntry = magicEntry("main")
-    const flashEntry = magicEntry("flash")
-    const payEntry = thenPay !== undefined ? magicEntry(thenPay) : undefined
+    const flashEntry = flashBlocked ? undefined : magicEntry("flash")
+    const payEntry = thenPay !== undefined && !(thenPay === "flash" && flashBlocked) ? magicEntry(thenPay) : undefined
     const payCost = payEntry ? effectiveCost(state, pid, card) : 0
     const canPay = payEntry !== undefined && canPayMagicCost(state, pid, payCost)
     const resolveFree = (entry: ReturnType<typeof magicEntry>): void => {

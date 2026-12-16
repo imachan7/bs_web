@@ -556,8 +556,9 @@ export function battleHas(state: GameState, type: "compareBy" | "invertBattleWin
 export function playerHas(state: GameState, pid: PlayerId, type: string): boolean {
     return timedPlayerRules(state, pid).some((c) => c.type === type)
 }
-// pid がこのバトルの間、フラッシュで手札を使えない／バーストを発動できないか
-export function lockedFor(state: GameState, pid: PlayerId, lock: "flash" | "burst" | "magic"): boolean {
+// pid がこのバトルの間、フラッシュで手札を使えない／フラッシュ効果を使えない／バーストを発動できないか
+export function lockedFor(state: GameState, pid: PlayerId, lock: "flash" | "allFlash" | "burst" | "magic"): boolean {
+    if (lock === "allFlash") return timedContentsFor(state, pid).some((c) => c.type === "battleLock" && c.lock === "allFlash")
     return timedContentsFor(state, pid).some((c) => c.type === "battleLock" && c.lock === lock) || battleLockedByConstraint(state, pid, lock)
 }
 export type { CardInstance, GameAction, GameState, PlayerId }

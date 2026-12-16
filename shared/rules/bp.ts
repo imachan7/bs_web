@@ -212,6 +212,11 @@ export function countAuraCounter(
         // otherThanTarget＝対象自身（target:"self" のオーラでは発生源）を数えない（ownFamily と同じ。BS30-006-3「このスピリット以外の」）
         return countSpiritsWeighted(board, sourcePid, sourcePid, (s) => !(counter.otherThanTarget && s === targetInst) && matchesTarget(board, sourcePid, s, filter), countingSourceType, filter.kinds !== undefined ? { kinds: filter.kinds } : undefined)
     }
+    if ("opponentSpirits" in counter) {
+        const filter = counter.opponentSpirits as unknown as ResolvedTargetFilter
+        const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
+        return countSpiritsWeighted(board, sourcePid, opp, (s) => matchesTarget(board, opp, s, filter), countingSourceType, filter.kinds !== undefined ? { kinds: filter.kinds } : undefined)
+    }
     // { enemyCost: {max,min} }：相手フィールドのコスト条件を満たすスピリット数
     if ("enemyCost" in counter) {
         const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"

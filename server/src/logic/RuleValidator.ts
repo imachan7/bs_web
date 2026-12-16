@@ -59,7 +59,7 @@ import {
 } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 export { effectiveCost }
-import { boardResistanceAgainst, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, timedContentsOn, timedPlayerRules, magicUseBanKind, braveKeepCores, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
+import { boardResistanceAgainst, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, timedAllFlashLocked, timedContentsOn, timedPlayerRules, magicUseBanKind, braveKeepCores, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
 import {
     activeConstraints,
     effectiveBp,
@@ -1150,6 +1150,9 @@ export function validateActivateAbility(
         if (!state.isFlashTiming || !state.battle) {
             return "フラッシュタイミングではありません"
         }
+        if (timedAllFlashLocked(state, pid)) {
+            return "効果により、このバトルの間フラッシュ効果を使えません"
+        }
     } else if (effect.timing === "main") {
         // 『自分のメインステップ』：自分のターンのメインステップ中なら任意のタイミングで発動できる。バトル中は対象外で優先権も見ない
         const mainTiming = checkMainTiming(state, pid)
@@ -1166,6 +1169,9 @@ export function validateActivateAbility(
         const inOwnMain = !state.battle && state.turnPlayer === pid && state.phase === "main"
         if (!inBattleFlash && !inOwnMain) {
             return "フラッシュタイミングではありません"
+        }
+        if (inBattleFlash && timedAllFlashLocked(state, pid)) {
+            return "効果により、このバトルの間フラッシュ効果を使えません"
         }
     }
     // 「〜することで」を払えないなら起動できない（COST_MODEL §1。マジックの使用と同じ）

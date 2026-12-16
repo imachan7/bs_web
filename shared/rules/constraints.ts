@@ -1463,7 +1463,7 @@ export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyw
 export function timedRecordsFor(board: Board, pid: PlayerId, fromHand = false): TimedRecord[] {
     const open = isBeforeBlockWindow(board)
     return board.timedEffects.filter((r) =>
-        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType),
+        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && (r.until !== "firstAttackBattle" || (board.battle !== null && board.attacksThisTurn === 1)) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType),
     )
 }
 
@@ -1547,8 +1547,18 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
     return false
 }
 
+// プレイヤーを対象に「このバトルの間、フラッシュ効果を使えない」が掛かっているか（BSC22-X03-2・Q11775〜Q11777）。
+// プレイヤー対象なので手札が相手の効果を受けない耐性を貫通する（handIgnoresBan を通さない）
+export function timedAllFlashLocked(board: Board, pid: PlayerId): boolean {
+    const open = isBeforeBlockWindow(board)
+    return board.timedEffects.some((r) =>
+        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && (r.until !== "firstAttackBattle" || (board.battle !== null && board.attacksThisTurn === 1)) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && r.content.some((c) => c.type === "battleLock" && c.lock === "allFlash"),
+    )
+}
+
 // 期間つき効果で、このバトルの間フラッシュで手札のカードを使えないか
 export function timedFlashLocked(board: Board, pid: PlayerId, fromHand = false): boolean {
+    if (timedAllFlashLocked(board, pid)) return true
     return timedContentsFor(board, pid, fromHand).some((c) => c.type === "battleLock" && c.lock === "flash") || battleLockedByConstraint(board, pid, "flash", undefined, fromHand)
 }
 

@@ -781,7 +781,7 @@ export function clearBattle(state: GameState): void {
     state.battle = null
     delete state.battleAttackerRef
     state.timedEffects = state.timedEffects.filter(
-        (r) => r.until !== "battle" && r.until !== "beforeBlock" && !(r.until === "attack" && r.target.kind === "instance" && r.target.instanceId === attackerId),
+        (r) => r.until !== "battle" && r.until !== "beforeBlock" && r.until !== "firstAttackBattle" && !(r.until === "attack" && r.target.kind === "instance" && r.target.instanceId === attackerId),
     )
     revertAttackStepNexusAsSpirit(state, true)
     refreshLevelAsOverrides(state)
