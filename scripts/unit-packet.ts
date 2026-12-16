@@ -23,8 +23,9 @@ const units = fs.readFileSync(path.join(design, unitsFile), "utf8").split("\n")
 const row = units.find((l) => l.startsWith(`| ${unit} `) || l.startsWith(`| ${set}-${unit} `))
 if (row === undefined) throw new Error(`${unit} が ${unitsFile} に無い`)
 const cols = row.split("|")
-const ids = [...cols[2]!.matchAll(/[A-Z]+[0-9]+-[A-Z]?[0-9]+/g)].map((m) => m[0])
-const parts = [...cols[3]!.matchAll(/[FN][0-9]+/g)].map((m) => m[0])
+// 単位表の列の並びは表ごとに違う（BSC20_24 は表名・カード・枚数・依存）ので、行全体から拾う
+const ids = [...row.matchAll(/[A-Z]+[0-9]+-[A-Z]?[0-9]+/g)].map((m) => m[0])
+const parts = [...cols.slice(2).join("|").replace(/[A-Z]+[0-9]+-[A-Z]?[0-9]+/g, "").matchAll(/\b[FN][0-9]+\b/g)].map((m) => m[0])
 type StagingCard = { cardId: string; name: string; type: string; cost: number; effect?: string }
 const readStaging = (s: string): StagingCard[] =>
     fs.existsSync(path.join(__dirname, `../data/staging/${s}.json`))
@@ -32,7 +33,7 @@ const readStaging = (s: string): StagingCard[] =>
         : []
 // 単位に他弾のカードが混ざることがある（BSC17-u03 の BSC15-007、CP14-X09 等）ので、
 // BSC のときは BSC15〜BSC19 の staging を全部読む
-const stagingSets = set.startsWith("BSC") ? ["BSC15", "BSC16", "BSC17", "BSC18", "BSC19"] : [set]
+const stagingSets = set.startsWith("BSC") ? [...new Set(["BSC15", "BSC16", "BSC17", "BSC18", "BSC19", ...ids.map((id) => id.split("-")[0]!)])] : [set]
 const staging = stagingSets.flatMap(readStaging)
 const groups = [...new Set([set, ...ids.map((id) => id.split("-")[0]!)])]
     .filter((s) => fs.existsSync(path.join(__dirname, `../data/staging/${s}.json`)))
@@ -41,21 +42,26 @@ const groups = [...new Set([set, ...ids.map((id) => id.split("-")[0]!)])]
 const section = (text: string, head: RegExp, id: string): string =>
     text.split(head).find((s) => s.startsWith(`${id} `))?.trimEnd() ?? ""
 const plans = fs.readdirSync(design)
-    .filter((f) => (set.startsWith("BSC") ? /^BSC1[5-9]_PLAN_/.test(f) : f.startsWith(`${set}_PLAN_`)))
+    .filter((f) => (set.startsWith("BSC") && !set.includes("_") ? /^BSC1[5-9]_PLAN_/.test(f) : f.startsWith(`${set}_PLAN_`)))
     .map((f) => fs.readFileSync(path.join(design, f), "utf8")).join("\n")
 
-console.log(`# ${set} ${unit} の資料\n\n${row}\n\n## この単位の部品`)
-for (const l of units) if (parts.some((p) => l.startsWith(`| ${p} `))) console.log(l)
 // 「既存で書ける」の表は節の番号で引く（この単位のカードの節が出てくる行だけ）
 const keys = ids.map((id) => id.replace(/^[A-Z]+[0-9]+-(?=[0-9X])/, ""))
+// BSC20_24 は節を弾の下2桁つき（20-006-1）で書く
+const short = ids.map((id) => id.replace(/^[A-Z]+[0-9]*([0-9]{2})-/, "$1-"))
+const hitsUnit = (l: string): boolean => {
+    const last = l.split("|").at(-2) ?? ""
+    // 節は弾つき（BSC15-001-1・CP14X09-1）か裸（001-1）で書かれる。裸の形は他弾の節と混ざらない行だけ拾う
+    return ids.some((id) => last.includes(`${id}-`) || last.includes(`${id.replace("-", "")}-`))
+        || short.some((s) => new RegExp(`(^|[^0-9X])${s}-[0-9]`).test(last))
+        || (!/[A-Z]*[0-9]+-[0-9X]+-[0-9]/.test(last) && !/[A-Z]+[0-9]+-[0-9X]/.test(last) && keys.some((k) => new RegExp(`(^|[^0-9X])${k}-[0-9]`).test(last)))
+}
+console.log(`# ${set} ${unit} の資料\n\n${row}\n\n## この単位の部品`)
+for (const l of units) if (parts.some((p) => l.startsWith(`| ${p} `)) || (/^\| [FN][0-9]/.test(l) && hitsUnit(l))) console.log(l)
 console.log("\n## 既存の器（単位表から、この単位の節が出てくる行）")
 for (const l of units) {
     if (!l.startsWith("| ") || /^\| ([FNu][0-9]|単位|部品|:|[A-Z]+[0-9]+-u[0-9])/.test(l)) continue
-    const last = l.split("|").at(-2) ?? ""
-    // 節は弾つき（BSC15-001-1・CP14X09-1）か裸（001-1）で書かれる。裸の形は他弾の節と混ざらない行だけ拾う
-    const hit = ids.some((id) => last.includes(`${id}-`) || last.includes(`${id.replace("-", "")}-`))
-        || (!/[A-Z]+[0-9]+-[0-9X]/.test(last) && keys.some((k) => new RegExp(`(^|[^0-9X])${k}-[0-9]`).test(last)))
-    if (hit) console.log(l)
+    if (hitsUnit(l)) console.log(l)
 }
 
 let rows = ""
