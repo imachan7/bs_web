@@ -73,6 +73,10 @@ function revertActivatedIfSkipped(state: GameState, pending: PendingChoice): voi
     if (r) {
         const inst = findInstanceAnywhere(state, r.instanceId)
         if (inst) revertActivatedUse(state, inst, r.effectId)
+        // キャンセルした起動効果は発揮していないので、末尾に積んだキーワード発揮の印も取り除く
+        state.resumeStack = state.resumeStack.filter(
+            (f) => !(f.kind === "action" && f.action.type === "keywordActivatedInternal" && f.action.effectId === r.effectId),
+        )
     }
     const t = pending.revertTriggered
     if (t) {

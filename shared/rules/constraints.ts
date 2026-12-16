@@ -38,6 +38,7 @@ import { handSizeOf, instanceSymbolCount } from "./symbols"
 import { ownFieldSymbolColors } from "../cost"
 import { cardNameContains, instMatchesCostFilter, matchesTarget, resolveSelfRelative } from "./targetFilter"
 import { lifeGuardBounds } from "./lifeGuard"
+import { selfHasSoulCore } from "./soulCore"
 import { uTriggerHittingNow } from "./uTrigger"
 
 // ---- 制約・免疫 ----
@@ -1473,6 +1474,9 @@ function hasImmunityAgainst(
                 if ("selfRested" in effect.condition) {
                     // BS25-038-1：回復状態の間だけ破壊を防ぐ（判定は破壊の瞬間の状態）
                     if (source.isRested !== effect.condition.selfRested) continue
+                } else if ("selfHasSoulCore" in effect.condition) {
+                    // ソロパート（BSC23-001-2）：発生源自身に[ソウルコア]が置かれている間だけ防ぐ
+                    if (!selfHasSoulCore(board, source)) continue
                 } else if ("ownHasKeyword" in effect.condition) {
                     // BS28-010：指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（checkAuraCondition の同名軸と同じ判定）
                     const keyword = effect.condition.ownHasKeyword

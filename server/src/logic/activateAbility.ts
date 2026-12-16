@@ -3,7 +3,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { findBattler, getCard, log, suspend } from "./GameState"
 import { cardHasColor, costExhaustLocked, hasKeyword, hostsOf, matchesFamilyFilter } from "../../../shared/rules"
-import { effectiveBp, exhaustSpirit, fireFieldEventTriggers, resolveAction } from "./EffectModules"
+import { effectiveBp, exhaustSpirit, resolveAction } from "./EffectModules"
 import { validateActivateAbility } from "./RuleValidator"
 import { markPayConfirmed } from "./actions/pay"
 import { tryOnstageSubstitute } from "./keywords/onstage"
@@ -221,10 +221,20 @@ export function doActivateAbility(
     if (effect.timing === "flash" || effect.timing === "flashBattle") state.flashEffect = true
     try {
         const markedAction = markPayConfirmed(reserveTollViaPay ? { type: "pay", cost: { type: "removeCores", side: "own", from: ["reserve"], to: "trash", count: (effect.cost as { reserveToTrash: number }).reserveToTrash, ...((effect.cost as { reserveOnly?: true }).reserveOnly ? { reserveOnly: true as const } : {}) }, then: effect.action, costOnly: true } : effect.action)
-        // 【オンステージ】の戻しをネクサスの疲労で代えられるなら、払う前に聞く（BSC18-039-1）
-        if (!tryOnstageSubstitute(state, pid, host, effect, markedAction)) {
+        // キーワードラベルを持つ起動効果は、解決完了後に ownKeywordActivated を1回出す。
+        // 選択待ちに入っても再開スタック経由で末尾まで届くよう、sequence の末尾に内部 action を積む
+        // （以前は選択待ちに入った場合・再開した解決では発火しない簡略化で、オンステージの
+        // 召喚カード選択で通常選択待ちに入るため実際には発火しなかった。BSC23-001-3）。
+        // 派生効果まで解き終えてから出す（ソウルドライブの pay と同じ settleDerived の区切り）
+        const after = effect.keyword !== undefined
+            ? [{ type: "settleDerived" as const }, { type: "keywordActivatedInternal" as const, keyword: effect.keyword, source: structuredClone(host), effectId }]
+            : []
+        // 【オンステージ】の戻しをネクサスの疲労で代えられるなら、払う前に聞く（BSC18-039-1）。
+        // 肩代わり側は then だけを解決するので、完了の印は then／full の両方の末尾に付けて渡す
+        if (!tryOnstageSubstitute(state, pid, host, effect, markedAction, after)) {
             // self はホストでも発生源はエントリの持ち主（合体中ブレイヴならブレイヴ。通知・名前は発生源で出す。#1113）
-            resolveAction(state, pid, host, markedAction, undefined, undefined, undefined, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId)
+            const action = after.length > 0 ? { type: "sequence" as const, actions: [markedAction, ...after] } : markedAction
+            resolveAction(state, pid, host, action, undefined, undefined, undefined, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId)
         }
     } finally {
         if (prevFlash) state.flashEffect = true
@@ -235,12 +245,6 @@ export function doActivateAbility(
     } else if (effect.oncePerTurn && state.pendingChoice && (cancelable || (state.pendingChoice.effectCostPay && state.pendingChoice.optional === true))) {
         // 効果コストの支払い待ちを断ったときも「ターンに1回」を戻す（#1118）
         state.pendingChoice.revertActivated = { instanceId, effectId }
-    }
-    // キーワードラベルを持つ起動効果の解決後に発火（FieldEvent "ownKeywordActivated"）。不発・選択待ちに入った場合は発火しない（選択待ちから再開した解決とキャンセル経路も発火しない簡略化）
-    if (effect.keyword !== undefined && !state.effectFizzled && !state.pendingChoice) {
-        fireFieldEventTriggers(state, pid, "ownKeywordActivated", { pid, inst: host }, undefined, undefined, undefined, {
-            keyword: effect.keyword,
-        })
     }
     delete state.effectFizzled
     if (state.battle) passFlashPriority(state, pid)

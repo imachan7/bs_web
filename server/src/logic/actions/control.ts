@@ -15,6 +15,7 @@ import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId, Target
 import { burstTenshoTargets, hasBurstTensho } from "../keywords/tensho"
 import { rensaIgnoresCondition } from "../../../../shared/rules/rensa"
 import { fireRensaActivated, markRensa } from "../keywords/rensa"
+import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { createInstance, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder } from "../GameState"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { attachBrave, countEffectCounter, destroyCombinedBraves, recordBp, recordTimed, findSpiritAny, fireNexusDeployed, fireSummonSequence, flushBounces, markBounce, placeBurst, requestChoice, resolveAction, resolveTensho, tryInteractiveCardChoice, requestCardChoice } from "../EffectModules"
@@ -1434,6 +1435,14 @@ const handlers = {
     if: ifHandler,
     openAwakenMode: openAwakenModeHandler,
     rensaActivated: (ctx, action) => fireRensaActivated(ctx.state, ctx.owner, ctx.self, action.color, action.drawFrom),
+    // キーワードラベルを持つ起動効果の解決完了（doActivateAbility が末尾に積む）。不発では発揮していないので出さない
+    keywordActivatedInternal: (ctx, action) => {
+        if (ctx.state.effectFizzled) return
+        const inst = findInstanceAnywhere(ctx.state, action.source.instanceId) ?? action.source
+        fireFieldEventTriggers(ctx.state, ctx.owner, "ownKeywordActivated", { pid: ctx.owner, inst }, undefined, undefined, undefined, {
+            keyword: action.keyword,
+        })
+    },
     remainOnFieldSelf: remainOnFieldSelfHandler,
     suppressOpponentBurst: suppressOpponentBurstHandler,
     forceEndMainStep: forceEndMainStepHandler,

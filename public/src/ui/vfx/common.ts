@@ -128,6 +128,7 @@ export const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
     mugenba: { label: "無限刃", caption: "ソウルコアの刃", color: "#D4A64A", style: "batto" },
     shinGekitotsu: { label: "真・激突", caption: "可能ならば必ずブロック", color: "#E8563A", style: "clash" },
     rokutenRensha: { label: "六天連鎖", caption: "多色シンボル連鎖", color: "#D4A64A", style: "chain" },
+    soloPart: { label: "ソロパート", caption: "ソウルコアで同名を守る", color: "#E0679A", style: "shield" },
 }
 
 // 攻撃宣言の時点で演出を出すキーワード（優先度順）。アタック宣言そのもので効果が出るものだけ。

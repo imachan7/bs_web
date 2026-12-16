@@ -22,6 +22,9 @@ export function tryOnstageSubstitute(
     host: CardInstance,
     effect: Extract<EffectDef, { kind: "activated" }>,
     markedAction: EffectAction,
+    // 解決完了後に続ける手順（キーワード発揮の印など）。肩代わり側は then だけ、
+    // 戻す側は full を解決するので、どちらにも末尾として付ける
+    after: EffectAction[] = [],
 ): boolean {
     if (effect.keyword !== "onstage") return false
     // 戻す処理が pay のコスト（自身をデッキの下へ）の形のときだけ代えられる
@@ -37,7 +40,7 @@ export function tryOnstageSubstitute(
             `${getCard(host.cardId).name}：${getCard(nexus.cardId).name}を疲労させて、デッキの下に戻したものとして扱いますか？`,
             [],
             false,
-            { type: "onstageSubstituteChoice", nexusInstanceId: nexus.instanceId, then: markedAction.then, full: markedAction },
+            { type: "onstageSubstituteChoice", nexusInstanceId: nexus.instanceId, then: after.length > 0 ? { type: "sequence", actions: [markedAction.then, ...after] } : markedAction.then, full: after.length > 0 ? { type: "sequence", actions: [markedAction, ...after] } : markedAction },
             host,
             "option",
             [ONSTAGE_SUBSTITUTE_REST, ONSTAGE_SUBSTITUTE_RETURN],
@@ -45,7 +48,7 @@ export function tryOnstageSubstitute(
         return true
     }
     // 非対話（AI・テスト）は疲労させる側を選ぶ決定的簡略化（転召の置換と同じ）
-    applyOnstageSubstitute(state, pid, host, nexus, markedAction.then)
+    applyOnstageSubstitute(state, pid, host, nexus, after.length > 0 ? { type: "sequence", actions: [markedAction.then, ...after] } : markedAction.then)
     return true
 }
 
