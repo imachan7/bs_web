@@ -17,7 +17,7 @@ import {
 import type { SoulCoreRemovalTarget } from "../soulCore"
 import type { ActionCtx } from "./types"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, PendingChoice, PlayerId, ResolvedTargetFilter } from "../../type"
-import { coresForLevel, getCard, log, opponentOf, pushResumeFrames, findBattler } from "../GameState"
+import { coresForLevel, getCard, log, opponentOf, pushSameEffectContinuation, findBattler } from "../GameState"
 import {
     askPayToNegateIfNeeded,
     bothSidesPids,
@@ -1227,7 +1227,7 @@ const removeCoresHandler: ActionHandler<"removeCores"> = (ctx, action0) => {
             if (state.pendingChoice) {
                 const rest = pids.slice(i + 1)
                 if (rest.length > 0) {
-                    pushResumeFrames(
+                    pushSameEffectContinuation(
                         state,
                         rest.map((p) => ({ kind: "action" as const, selfInstanceId: ctx.self ? ctx.self.instanceId : null, action: perSide(p) })),
                     )

@@ -17,7 +17,7 @@ import { placeDenial, summonDenial } from "../summonGate"
 import { askSummonCores } from "../summonCores"
 import { resolveFunsai } from "../keywords/funsai"
 import type { CardInstance, EffectAction } from "../../type"
-import { clearBattle, createInstance, currentLevel, draw, getCard, log, summonMinCores, opponentOf, pushResumeFrames, resolveInOrder, suspend, findBattler } from "../GameState"
+import { clearBattle, createInstance, currentLevel, draw, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend, findBattler } from "../GameState"
 import { destroyCombinedBrave, returnCombinedBraveToHand, returnCombinedBraveToDeckBottom, returnNexusToHand, returnNexusToDeckBottom, returnSpiritToHand, returnSpiritToDeckBottom, destroyNexus, destroySpirit, emitEvent, findSpiritAny, resistanceAgainst, fireFieldEventTriggers, fireSummonSequence, fireSummonTrigger, fireTrigger, instanceSymbolCount, fireNexusDeployed, countEffectCounter, refreshSpirit, requestCardChoice, requestChoice, requestUpToChoice, requestActivationConfirm, resolveKoboOnBattleEnd, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveTargetChoice } from "../EffectModules"
 import { cardHasColor, cardNameContains, effectiveBp, instColors, hasGlobalConstraint, instBaseCost, instIsCombined, isTrashCardProtected, matchesCostFilter, checkAuraCondition, directAttackFilterOf, mustBeAttackTargetIds, battlers, instEffectsSuppressed, noteHeldKeyword } from "../../../../shared/rules"
 import { entryActive } from "../../../../shared/rules/effectStop"
@@ -783,7 +783,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
             if (whenSummoned !== undefined && summonedCardId !== undefined && self !== null && !state.winner && whenSummonedApplies(whenSummoned, summonedCardId)) {
                 if (player.hand.length < beforeHandLen) queueWhenSummoned(state, owner, self, sourceName, whenSummoned)
                 else if (state.pendingChoice) {
-                    pushResumeFrames(state, [{ kind: "action" as const, selfInstanceId: self.instanceId, action: { type: "if" as const, cond: { last: whenSummoned.familyFilter !== undefined ? { family: whenSummoned.familyFilter } : {} }, then: { type: "queueWhenSummonedInternal" as const, whenSummoned } }, actorPid: owner }])
+                    pushSameEffectContinuation(state, [{ kind: "action" as const, selfInstanceId: self.instanceId, action: { type: "if" as const, cond: { last: whenSummoned.familyFilter !== undefined ? { family: whenSummoned.familyFilter } : {} }, then: { type: "queueWhenSummonedInternal" as const, whenSummoned } }, actorPid: owner }])
                 }
             }
             if (state.pendingChoice && player.hand.length === beforeHandLen) {
@@ -793,7 +793,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
                     ...(action.thenDraw ? [{ type: "draw" as const, count: action.thenDraw }] : []),
                     ...(action.repeatWhileChosen ? [{ ...rest, ...(action.costBudget !== undefined ? { costBudgetSpent: budgetSpent } : {}), ...(action.maxCount !== undefined ? { maxCountSpent: countSpent } : {}) }] : []),
                 ]
-                pushResumeFrames(state, frames.map((a) => ({ kind: "action" as const, selfInstanceId: self?.instanceId ?? null, action: a, actorPid: owner })))
+                pushSameEffectContinuation(state, frames.map((a) => ({ kind: "action" as const, selfInstanceId: self?.instanceId ?? null, action: a, actorPid: owner })))
                 return
             }
             if (action.thenDraw && !state.winner && player.hand.length < beforeHandLen) {
@@ -941,7 +941,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
             // 召喚の途中で置くコアの待ちなどが立ったら、残りは再開スタックへ（立った待ちを上書きしない）
             const resumeAfterPending = (next: typeof action): boolean => {
                 if (!state.pendingChoice) return false
-                pushResumeFrames(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: next }])
+                pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: next }])
                 return true
             }
             // alsoFrom／onlyFrom（F9）：候補の置き場が手札だけではない召喚。
@@ -1614,7 +1614,7 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
     if (chosen === null) {
         // 確認を出す前に積まれていない残り回数は、ここで積む（再入では最初の選択で積み済み）
         if (reentry === undefined && remainingAction && state.pendingChoice) {
-            pushResumeFrames(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, action: remainingAction, recordScope: currentRecordScope(state) }])
+            pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, action: remainingAction }])
         }
         return
     }

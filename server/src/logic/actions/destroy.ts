@@ -10,7 +10,7 @@ import { coreRemovalAllowed } from "../coreGate"
 import { kyokaBonus } from "../keywords/kyoka"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, DestroyContext, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
-import { createInstance, currentLevel, draw, findNexus, getCard, instMinLevelCores, log, opponentOf, pushResumeFrames, suspend } from "../GameState"
+import { createInstance, currentLevel, draw, findNexus, getCard, instMinLevelCores, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import {
     applyBothSidesRedirectToCandidates,
     bothSidesPids,
@@ -933,7 +933,7 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
         if (action.drawPerDestroyed && destroyed > 0) after.push({ type: "draw", count: destroyed * action.drawPerDestroyed })
         if (after.length === 0) return
         if (state.pendingChoice) {
-            pushResumeFrames(state, after.map((a) => ({ kind: "action" as const, selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: a })))
+            pushSameEffectContinuation(state, after.map((a) => ({ kind: "action" as const, selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: a })))
             return
         }
         for (const a of after) ctx.resolve(a)

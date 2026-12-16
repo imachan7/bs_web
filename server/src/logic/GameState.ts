@@ -2,6 +2,7 @@
 import { takeFromTrash } from "./zones/trash"
 import { deckFaceUpEntries, onDeckRemoveAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { recordEffectDraw } from "./effectDrawStreak"
+import { currentRecordScope } from "./record"
 import { costRemovalAllowedOn, costSpendableOn } from "./coreGate"
 import { summonConditionIgnoreNeedsSoulCore, summonConditionMet } from "./summonGate"
 import { validateEndTurn } from "./RuleValidator"
@@ -399,6 +400,17 @@ export function pushResumeFrames(state: GameState, frames: ResumeFrame[]): void 
         const g = g3.kind === "action" && g3.selfInstanceId === null && g3.treatOwnLifeAs === undefined && burst?.treatOwnLifeAs !== undefined ? { ...g3, treatOwnLifeAs: burst.treatOwnLifeAs } : g3
         state.resumeStack.splice(state.resumeInsertAt++, 0, g)
     }
+}
+
+// 同じ効果の続き（残りの回数・後段の手順）を積む入口。記録の枠（recordScope）を
+// ここで引き継ぐので、続きが書く記録（recordMoved 等）を後段の cond.last 等が読める。
+// 別の効果・手順（誘発の残り、summonSequence 等）は pushResumeFrames で積み、新しい枠で解決する。
+// docs/design/RESUME_STACK.md・IF_UNIFY.md §6（#1358・#1360）
+export function pushSameEffectContinuation(
+    state: GameState,
+    frames: Omit<Extract<ResumeFrame, { kind: "action" }>, "recordScope">[],
+): void {
+    pushResumeFrames(state, frames.map((f) => ({ ...f, recordScope: currentRecordScope(state) })))
 }
 
 // トラッシュのカードを「手札に戻せる」（任意）。持ち主に確認する（非対話なら戻す）。

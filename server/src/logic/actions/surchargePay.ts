@@ -3,7 +3,7 @@ import type { ActionHandler, ActionRegistry } from "./types"
 import { summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../summon"
 import { applyFushiSummon, applySpiritMillFreeSummon } from "../revive"
 import { summonSurcharge } from "../../../../shared/cost"
-import { getCard, pushResumeFrames } from "../GameState"
+import { getCard, pushSameEffectContinuation } from "../GameState"
 import { millForSummonCost } from "../summonMillCost"
 import type { EffectAction } from "../../type"
 
@@ -59,7 +59,7 @@ const summonMillChooseInternalHandler: ActionHandler<"summonMillChooseInternal">
     if (ctx.state.winner) return
     const next = { ...action.resume, millDeckCount: count } as EffectAction
     if (ctx.state.pendingChoice) {
-        pushResumeFrames(ctx.state, [{ kind: "action", selfInstanceId: ctx.self?.instanceId ?? null, action: next }])
+        pushSameEffectContinuation(ctx.state, [{ kind: "action", selfInstanceId: ctx.self?.instanceId ?? null, action: next }])
         return
     }
     ctx.resolve(next)

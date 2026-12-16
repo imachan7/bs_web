@@ -1,7 +1,7 @@
 // 枠ごとに異なる絞り込みで同時にカードを選んで動かす処理（moveCards.picks。Q25449）
 import type { ActionCtx } from "./types"
 import type { CardPick, EffectAction, GameState, PlayerId } from "../../type"
-import { getCard, log, opponentOf, pushResumeFrames, suspend } from "../GameState"
+import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { flushSummonBatch, startSummonBatch } from "../summon"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../EffectModules"
@@ -67,7 +67,7 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
         }
         const next: MoveCards = { ...action, picksQueue: restQueue, done: j !== -1 ? [...done, cardId] : done }
         if (state.winner) return
-        if (state.pendingChoice) pushResumeFrames(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: next }])
+        if (state.pendingChoice) pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: next }])
         else ctx.resolve(next, { chosenCardIndex: undefined })
         return
     }
