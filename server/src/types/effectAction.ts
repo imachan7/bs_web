@@ -71,7 +71,7 @@ export type EffectAction =
 
 
 
- | { type: "setBurstFromHand"; from?: "hand" | "tegamoto" | "trash" | "handAndTegamoto"; pick?: CardPick; ask?: true } // ask＝「〜できる」を式の中で確認する（候補が1枚でも選択を出し、スキップ可）。外側に optional の確認が無い sequence の中で使う。from 省略時は手札、from:"tegamoto" は手元、from:"handAndTegamoto" は手札/手元の両方から選ぶ。setBurst（GameAction）と違い**ターン1回制限を受けない**。自動選択はコスト最大の1枚（決定的簡略化）
+ | { type: "setBurstFromHand"; from?: "hand" | "tegamoto" | "trash" | "handAndTegamoto"; pick?: CardPick; ask?: true; then?: EffectAction } // ask＝「〜できる」を式の中で確認する（候補が1枚でも選択を出し、スキップ可）。外側に optional の確認が無い sequence の中で使う。from 省略時は手札、from:"tegamoto" は手元、from:"handAndTegamoto" は手札/手元の両方から選ぶ。then＝実際にセットできたときだけ解決する後続アクション（スキップ・候補無しでは走らない）。setBurst（GameAction）と違い**ターン1回制限を受けない**。自動選択はコスト最大の1枚（決定的簡略化）
 
  // chooserIsTarget（count:1・side省略時のみ対応）は破壊される側が対象を選ぶ（解決は発生源の持ち主の効果＝PendingChoice.actorPid）。chooseColor＝使用者が先に色を指定して colorFilter へ載せ解決し直す（自動選択は破壊できる数が最大の色。同数はred/purple/green/white/yellow/blueの順）。colorFilter の多色はOR
  | { type: "bunshin"; max: number; left?: number; fromVoid?: boolean; voidAsked?: true } // 【分身：N】（keywords/bunshin.ts）。left は個体ごとのコア個数の選択から戻る再入用。fromVoid／voidAsked はコアの出所をボイドに置き換えるか（BS24-089）の答えと、聞いたかどうかの再入用の印

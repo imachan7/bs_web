@@ -1,0 +1,507 @@
+[
+  {
+    "cardId": "P15-01",
+    "name": "鎧角獣クアドロン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n召喚コストに[ソウルコア]を使用していたら、相手の合体しているブレイヴ1つを破壊する。\nLv2･Lv3【真・激突】『このスピリットのアタック時』\n相手は可能ならスピリット/アルティメットでブロックする。",
+    "effects": [
+      {
+        "id": "P15-01-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [1, 2, 3],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": { "paidWithSoulCore": true },
+          "then": { "type": "destroyBrave", "hostKinds": ["spirit", "ultimate"] }
+        }
+      },
+      {
+        "id": "P15-01-e2",
+        "kind": "triggered",
+        "keyword": "shinGekitotsu",
+        "trigger": "onAttack",
+        "levels": [2, 3],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [{ "type": "opponentMustBlock", "includeUltimate": true, "shinGekitotsu": true }],
+          "duration": "battle",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P15-02",
+    "name": "水拳童子",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【粉砕】『このスピリットのアタック時』\n相手のデッキを上から、このスピリットのLvと同じ枚数破棄する。\nLv1･Lv2･Lv3\nこのスピリットに[ソウルコア]が置かれている間、系統：「闘神」を持つ自分のスピリットすべてをBP+3000する。",
+    "effects": [
+      {
+        "id": "P15-02-e1",
+        "kind": "keyword",
+        "keyword": "funsai",
+        "levels": [1, 2, 3]
+      },
+      {
+        "id": "P15-02-e2",
+        "kind": "aura",
+        "levels": [1, 2, 3],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": { "family": "闘神" },
+          "amount": 3000,
+          "condition": { "selfHasSoulCore": true }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P15-03",
+    "name": "紫煙鹿",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "霊獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "トラッシュにあるこのスピリットカードはコスト1として扱う。\nLv1･Lv2『このスピリットの召喚時』\nこのスピリットがトラッシュから召喚されていたら、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "P15-03-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "scope": "self",
+        "zones": ["trash"],
+        "setTo": 1
+      },
+      {
+        "id": "P15-03-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [1, 2],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": { "selfSummonedFrom": "trash" },
+          "then": { "type": "draw", "count": 1 }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P15-04",
+    "name": "ツチグモキッド",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n系統：「妖戒」を持つ自分のスピリットが相手によって破壊されたとき、このターンの間、相手のスピリット1体をBP-2000する。\nこのスピリットに[ソウルコア]が置かれているとき、さらに、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "P15-04-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [1, 2],
+        "phase": "attack",
+        "turn": "own",
+        "byOpponentOnly": true,
+        "subjectFilter": { "family": "妖戒" },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            { "type": "bpMinus", "amount": 2000, "count": 1 },
+            { "type": "if", "cond": { "selfHasSoulCore": true }, "then": { "type": "draw", "count": 1 } }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P15-05",
+    "name": "機巧獣クロパルド",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "機巧",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットに[ソウルコア]が置かれている間、系統：「機獣」を持つ自分のスピリットすべてをBP+3000する。\nLv2『相手のアタックステップ』\n系統：「機獣」を持つ自分のスピリットがBPを比べ相手のスピリットだけを破壊したとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "P15-05-e1",
+        "kind": "aura",
+        "levels": [1, 2],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": { "family": "機獣" },
+          "amount": 3000,
+          "condition": { "selfHasSoulCore": true }
+        }
+      },
+      {
+        "id": "P15-05-e2",
+        "kind": "battleWon",
+        "role": "blocker",
+        "levels": [2],
+        "turn": "opponent",
+        "winnerFamilyFilter": "機獣",
+        "action": { "type": "lifeCrush", "count": 1 }
+      }
+    ]
+  },
+  {
+    "cardId": "P15-06",
+    "name": "玄天龍ホクシンドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分の手札にあるバースト効果を持つカード1枚をセットできる。\nこの効果でバーストをセットしたとき、このスピリットをBP+3000する。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。",
+    "effects": [
+      {
+        "id": "P15-06-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [1, 2, 3],
+        "optional": false,
+        "action": {
+          "type": "setBurstFromHand",
+          "ask": true,
+          "then": {
+            "type": "timedEffect",
+            "whileEntry": true,
+            "content": [{ "type": "bp", "amount": 3000 }],
+            "duration": "battle",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "P15-06-e2",
+        "kind": "constraint",
+        "levels": [2, 3],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P15-07",
+    "name": "風魔アカオバード",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nLv2『自分のバースト発動後』\n系統：「忍風」を持つ自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "P15-07-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [1, 2],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "P15-07-e2",
+        "kind": "fieldEvent",
+        "event": "ownBurstActivated",
+        "levels": [2],
+        "action": {
+          "type": "refresh",
+          "filter": { "family": "忍風" }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P15-08",
+    "name": "戦国龍ソウルドラゴン・滅",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "武竜",
+      "滅龍"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【連刃】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、相手は可能ならスピリット/アルティメット2体でブロックし、同時にバトルする。\nLv2･Lv3『このスピリットのアタック時』\n【連刃】でBPを比べ、破壊した相手のスピリット/アルティメットすべてのコアすべてはボイドに置かれる。",
+    "effects": [
+      {
+        "id": "P15-08-e1",
+        "kind": "keyword",
+        "keyword": "renjin",
+        "levels": [1, 2, 3]
+      },
+      {
+        "id": "P15-08-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [1, 2, 3],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": { "type": "moveSoulCore", "from": "self", "to": "trash" },
+          "then": { "type": "renjin" }
+        }
+      },
+      {
+        "id": "P15-08-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [2, 3],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "whileEntry": true,
+          "content": [{ "type": "destroyedCoresTo", "to": "void", "byBattle": true, "renjinOnly": true }],
+          "duration": "battle"
+        }
+      }
+    ]
+  }
+]

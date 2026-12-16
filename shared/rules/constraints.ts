@@ -19,6 +19,7 @@ import type {
     PlayerId,
     SymbolMark,
     TimedContent,
+    TimedRecord,
     TriggerEvent,
     ResolvedTargetFilter,
 } from "../../server/src/type"
@@ -1556,13 +1557,19 @@ export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyw
         .flatMap((c) => (c.type === "keyword" ? [c] : []))
 }
 
+// このプレイヤーに掛かっている期間つき効果の記録
+// fromHand：手札のカードを使えるかを見るとき true（handIgnoresBan）
+export function timedRecordsFor(board: Board, pid: PlayerId, fromHand = false): TimedRecord[] {
+    const open = isBeforeBlockWindow(board)
+    return board.timedEffects.filter((r) =>
+        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType),
+    )
+}
+
 // このプレイヤーに掛かっている期間つき効果の内容
 // fromHand：手札のカードを使えるかを見るとき true（handIgnoresBan）
 export function timedContentsFor(board: Board, pid: PlayerId, fromHand = false): TimedContent[] {
-    const open = isBeforeBlockWindow(board)
-    return board.timedEffects.flatMap((r) =>
-        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType) ? r.content : [],
-    )
+    return timedRecordsFor(board, pid, fromHand).flatMap((r) => r.content)
 }
 
 // ブロック宣言前のフラッシュタイミングか。ブロックされずにライフで受ける場合はその場でバトルが終わるので、

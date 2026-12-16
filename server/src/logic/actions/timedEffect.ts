@@ -1208,14 +1208,19 @@ function placeTriggerSwap(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
 
 // 「このバトルの間、破壊された相手のスピリットのコアは〜に置かれる」：プレイヤーに掛かる記録（既定は相手。読むのは removal.ts の確定処理）
 function placeDestroyedCoresTo(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
-    const { state, owner, opp, sourceName } = ctx
+    const { state, owner, opp, self, sourceName } = ctx
     if (action.duration === "battle" && !state.battle) {
         log(state, `${sourceName}：バトル外のため不発。`)
         return
     }
     const content = action.content.filter((c) => c.type === "destroyedCoresTo" || c.type === "lifeDamageCoresTo")
     const pids: PlayerId[] = action.side === "both" ? ["p1", "p2"] : [action.side === "own" ? owner : opp]
-    for (const pid of pids) recordFrom(ctx, { content, target: { kind: "player", pid }, until: action.duration, ownerPid: owner })
+    const withSource = content.some((c) => c.type === "destroyedCoresTo" && c.renjinOnly) && self ? { sourceInstanceId: self.instanceId } : {}
+    for (const pid of pids) {
+        const record = { content, target: { kind: "player" as const, pid }, until: action.duration, ownerPid: owner, ...withSource }
+        if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
+        else recordFrom(ctx, record)
+    }
     const names = pids.map((p) => state.players[p].name).join("と")
     const when = action.duration === "battle" ? "このバトルの間、" : ""
     for (const c of content) {
