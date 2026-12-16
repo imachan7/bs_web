@@ -727,7 +727,7 @@ export function fireBpReachedTriggers(state: GameState): void {
 // 実装するので、BP増減の効果とは独立して働く。GameEngine.resolveBattle からのみ呼ぶ
 // （効果の対象条件やオーラのBP判定には影響させない ＝「バトルでBPを比べるとき」の限定を守る）
 export function battleBp(state: GameState, pid: PlayerId, inst: CardInstance): number {
-    const base = effectiveBp(state, pid, inst)
+    const base = effectiveBp(state, pid, inst, { duringBattleCompare: true })
     const level = currentLevel(inst).level
     // side:"both"（BS09-073オンザエッジ＝「スピリットすべては」）は相手の発生源からも効くので、
     // 対象の持ち主だけでなく両陣営の発生源を走査する

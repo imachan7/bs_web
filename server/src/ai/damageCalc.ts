@@ -123,7 +123,7 @@ export function combatBp(
 ): number {
     const cur = currentLevel(inst)
     const buff = inst.tempBpBuff + (inst.battleBpBuff ?? 0)
-    let bp = effectiveBp(view, ownerPid, inst)
+    let bp = effectiveBp(view, ownerPid, inst, { duringBattleCompare: true })
     if (levelOverride !== undefined) {
         const lvDef = instLevels(inst).find((l) => l.level === levelOverride)
         const targetLevelBp = lvDef ? lvDef.bp + buff : cur.bp
@@ -223,7 +223,7 @@ export function combatBp(
                           return copy
                       })()
                     : aura
-                const amount = auraAmount(view, ownerPid, evalAura, inst, srcCard.type, source)
+                const amount = auraAmount(view, ownerPid, evalAura, inst, srcCard.type, source, { duringBattleCompare: true })
                 if (suppressedBpPlus && amount > 0) continue
                 bp += amount
             }
