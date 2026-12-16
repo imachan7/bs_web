@@ -1518,9 +1518,12 @@ const handlers = {
     keywordActivatedInternal: (ctx, action) => {
         if (ctx.state.effectFizzled) return
         const inst = findInstanceAnywhere(ctx.state, action.source.instanceId) ?? action.source
+        // 発揮した個体が場を離れている場合（オンステージでデッキの下へ戻った等）は、
+        // 写しを extraSources で渡して「このスピリットが発揮したとき」の節だけ拾わせる（BSC23-013-3）
+        const leftField = findInstanceAnywhere(ctx.state, action.source.instanceId) === undefined
         fireFieldEventTriggers(ctx.state, ctx.owner, "ownKeywordActivated", { pid: ctx.owner, inst }, undefined, undefined, undefined, {
             keyword: action.keyword,
-        })
+        }, leftField ? [inst] : undefined)
     },
     remainOnFieldSelf: remainOnFieldSelfHandler,
     suppressOpponentBurst: suppressOpponentBurstHandler,

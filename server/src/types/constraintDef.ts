@@ -13,7 +13,7 @@ export type ConstraintDef =
     | { type: "blockPayCost"; count: number; noStackId?: string } // このスピリットをブロックする時、相手はcountコスト支払わなければブロックできない（リザーブ＋フィールドのコアから選んで払う。2026-10-08 ユーザー確認。26RDB01-X06）。noStackId＝〔重複不可〕：同じ値の制約は何体から受けても1回分（2026-10-08 ユーザー確認）
     | { type: "blockReserveToTrash"; count: number } // このスピリットがアタックしている間、相手はブロックする時にリザーブのコアcount個をトラッシュに置かなければブロックできない（リザーブからだけ払う。26RCB01-050）
     | { type: "blockExhaustSpirit" } // このスピリットがアタックしている間、相手はブロックする時にブロックするスピリット以外の自分の回復状態のスピリット1体を疲労させなければブロックできない（疲労させる個体はブロックする側が選ぶ。いなければブロックできない。26RSD06-X01）
-    | { type: "blockRequiresCount"; count: number; ultimateCount?: number } // このスピリットのアタックは、相手がスピリットをcount体そろえてブロック宣言しないとブロックできない（BS10-X03巨蟹武神キャンサード＝2体）。
+    | { type: "blockRequiresCount"; count: number; ultimateCount?: number; minLevelSum?: number } // minLevelSum 指定時は体数でなく、宣言したスピリット/アルティメット（混在可）のLv合計がその数以上になるまで宣言を貯める（BSC23-014-3。count は1と書く） // このスピリットのアタックは、相手がスピリットをcount体そろえてブロック宣言しないとブロックできない（BS10-X03巨蟹武神キャンサード＝2体）。
     // ultimateCount 指定時は、アルティメットでブロックするならその体数をそろえる（count はスピリット側。スピリットとアルティメットは混ぜられない。BS26-X07）。省略時はアルティメット1体でブロックできる（Q494）。
     // count体そろえられないときはブロックそのものができない。宣言は BattleState.pendingBlockerIds に貯まり、
     // そろった時点で**アタック側**がどれとバトルするかを選ぶ（PendingChoice.blockBattlePick。「どれか1体とだけバトルする」）

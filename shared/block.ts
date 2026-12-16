@@ -57,7 +57,8 @@ export function blockRequiredCount(
     const isUltimate = blocker !== undefined && card(blocker.cardId).type === "ultimate"
     for (const c of activeConstraints(board, attackerPid, attackerInst)) {
         if (c.type !== "blockRequiresCount") continue
-        const n = isUltimate ? (c.ultimateCount ?? 1) : c.count
+        // Lv合計の形は体数が固定でない。宣言を貯める経路に入るよう2を返し、成立は blockMinLevelSum で判定する
+        const n = c.minLevelSum !== undefined ? 2 : isUltimate ? (c.ultimateCount ?? 1) : c.count
         if (n > required) required = n
     }
     // 期間つき版（Uトリガーのヒット効果で「このアタックの間だけ」掛かる BS24-066・BS24-067）
@@ -65,6 +66,22 @@ export function blockRequiredCount(
         if (c.type === "blockRequiresCount" && !isUltimate && c.count > required) required = c.count
     }
     return required
+}
+
+// このアタッカーをブロックするのに必要なブロッカーのLv合計（blockRequiresCount の minLevelSum）。
+// 無ければ undefined。複数ある場合はいちばん厳しい（多い）ものを採る（BSC23-014-3）
+export function blockMinLevelSum(
+    board: Board,
+    attackerPid: PlayerId,
+    attackerInst: CardInstance | undefined,
+): number | undefined {
+    if (!attackerInst) return undefined
+    let sum: number | undefined
+    for (const c of activeConstraints(board, attackerPid, attackerInst)) {
+        if (c.type !== "blockRequiresCount" || c.minLevelSum === undefined) continue
+        if (sum === undefined || c.minLevelSum > sum) sum = c.minLevelSum
+    }
+    return sum
 }
 
 // このアタッカーをブロックするのに払うコスト（制約 blockPayCost の合計）。

@@ -341,6 +341,9 @@ export function fireFieldEventTriggers(
     const noStackSeen = new Set<string>()
     for (const inst of instances) {
         if (excludeInstanceIds?.includes(inst.instanceId)) continue
+        // extraSources で渡された場を離れた個体は、「このスピリットが〜したとき」（eventTargetIsSelf）の
+        // 節だけを拾う。場にいない個体の他の誘発が発揮しないようにする（BSC23-013-3）
+        const leftFieldSource = !baseSources.some((b) => b.instanceId === inst.instanceId)
         // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4。part699 R6）
         if (!canFireWhileWaiting(inst, event)) continue
         const card = getCard(inst.cardId)
@@ -352,6 +355,7 @@ export function fireFieldEventTriggers(
         )
         for (const effect of [...card.effects, ...grantedEntries]) {
             if (effect.kind !== "fieldEvent") continue
+            if (leftFieldSource && event === "ownKeywordActivated" && effect.eventTargetIsSelf !== true) continue
             if (effect.event !== event || (event === "ownTensho" && inst.noOnSummon)) continue
             // lentOnly：仮想発生源からのみ有効（実在カードが同じエントリを持っても恒久化させない）
             if (effect.lentOnly && !isVirtualSource(inst)) continue
