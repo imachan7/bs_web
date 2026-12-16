@@ -2,7 +2,7 @@
 import { takeFromTrash } from "../zones/trash"
 import type { CardData, Color, GameState, MagicEntryDef, PlayerId, EffectAction, PaySource, PendingChoice, EffectDef } from "../../type"
 import { getCard, opponentOf, suspend, findInstanceAnywhere, log, findBattler } from "../GameState"
-import { findMagicFreeGrantSource, hasMagicRestriction, effectiveCost, exSymbolsOfTrashCard, magicEffectiveColors } from "../../../../shared/cost"
+import { findMagicFreeGrantSource, hasMagicRestriction, effectiveCost, exSymbolsOfTrashCard, magicEffectiveColors, magicSurcharge } from "../../../../shared/cost"
 import { moveSoulCore, normalReserveOf, wouldDepleteOf } from "../soulCore"
 import { recordMagicUse } from "../record"
 import { emitEvent, payCostWithSoul, resolveAction } from "../EffectModules"
@@ -336,8 +336,9 @@ export function doCastMagic(
             `${player.name}はトラッシュのEXシンボル${excluded.length}枚を除外し、《継召》でマジックのコストを軽減した。`,
         )
     }
-    // [ソウルコア]だけで使用するときは通常の支払い（payCost）を行わない。通常コアの消費は0
-    const cost = useSoulCoreOnly ? 0 : effectiveCost(state, pid, card, declinedFree, exReductionSymbols, false, !fromTegamoto, false, undefined, undefined, true)
+    // [ソウルコア]だけで使用するときは通常の支払い（payCost）を行わない。余分コストだけ別に払う（2026-12-16 確認）
+    const surcharge = useSoulCoreOnly ? magicSurcharge(state, pid, card) : 0
+    const cost = useSoulCoreOnly ? surcharge : effectiveCost(state, pid, card, declinedFree, exReductionSymbols, false, !fromTegamoto, false, undefined, undefined, true)
 
     // kind:"payAssistByExhaust" via:"magic"（BS19-054）：回復状態の発生源を疲労させ、使用コストの一部を肩代わりする。
     // 無償化（declinedFree）や[ソウルコア]だけで使用するときは疲労させない
@@ -358,6 +359,8 @@ export function doCastMagic(
 
     if (!useSoulCoreOnly) {
         soulCoreTrashed = payCostWithSoul(state, pid, cost - magicAssistDiscount, paySources, 0, paySoulCoreFromReserve).soulTrashed
+    } else if (surcharge > 0) {
+        payCostWithSoul(state, pid, surcharge, paySources, 0, false)
     }
     if (fromTegamoto) {
         player.tegamoto.splice(handIndex, 1)

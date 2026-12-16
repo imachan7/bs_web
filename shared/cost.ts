@@ -1268,6 +1268,37 @@ export function summonSurcharge(board: Board, usingPid: PlayerId, cardData: Card
     return opponentSummonCostIncrease(board, usingPid, cardData) + costModSurcharge(board, usingPid, cardData, false, effectSummon)
 }
 
+// マジック使用時の余分コスト（asSurcharge:true。ソウルコア1個でコスト全額を払うときも余分コストは別に払う）
+export function magicSurcharge(board: Board, usingPid: PlayerId, cardData: CardData): number {
+    return costModSurcharge(board, usingPid, cardData, true, false)
+}
+
+// 場の発生源から持ち主のマジック使用へ「自分の[ソウルコア]1個でコストすべてを支払える」を付与する（PX15-05）
+export function hasMagicSoulCoreOnlyGrant(board: Board, pid: PlayerId): boolean {
+    const sources = [...battlers(board.players[pid]), ...board.players[pid].field.nexuses]
+    for (const source of sources) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "magicSoulCoreOnlyGrant") continue
+            if (!entryActive(board, pid, source, effect, level)) continue
+            if (effect.phaseTurn) {
+                if (board.phase !== effect.phaseTurn.phase) continue
+                if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) continue
+                if (effect.phaseTurn.turn === "opponent" && pid === board.turnPlayer) continue
+            }
+            noteCoverage(effect, "magicSoulCoreOnlyGrant")
+            return true
+        }
+    }
+    return false
+}
+
+// マジックを[ソウルコア]1個でコスト全額支払いできるか（カード自身の soulCoreOnlyCast または場の magicSoulCoreOnlyGrant）
+export function canCastMagicBySoulCoreOnly(board: Board, pid: PlayerId, cardData: CardData): boolean {
+    if (cardData.effects.some((e) => e.kind === "soulCoreOnlyCast" && ownFieldSymbolColors(board, pid, e.symbolAs).has(e.color))) return true
+    return hasMagicSoulCoreOnlyGrant(board, pid)
+}
+
 function opponentSummonCostIncrease(board: Board, usingPid: PlayerId, cardData: CardData): number {
     if (cardData.type !== "spirit") return 0
     let total = 0

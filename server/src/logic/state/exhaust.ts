@@ -110,7 +110,7 @@ export function exhaustSpirit(
 
 // ネクサスを疲労させる入口（スピリットの exhaustSpirit に対応）。ネクサスの疲労は経路が散っていたので、
 // 発火点（ownNexusExhausted。26RBS01-108「このネクサスが疲労した時」）をここに集めた
-export function exhaustNexus(state: GameState, ownerPid: PlayerId, nexus: CardInstance, causePid?: PlayerId, causeType?: CardType, cause?: "kyoshu"): boolean {
+export function exhaustNexus(state: GameState, ownerPid: PlayerId, nexus: CardInstance, causePid?: PlayerId, causeType?: CardType, cause?: "kyoshu", sourceInstanceId?: string): boolean {
     if (nexus.isRested) return false
     const denied = exhaustDenial(state, { ownerPid, target: nexus, actorPid: causePid, sourceType: causeType })
     if (denied) {
@@ -118,7 +118,7 @@ export function exhaustNexus(state: GameState, ownerPid: PlayerId, nexus: CardIn
         return false
     }
     nexus.isRested = true
-    fireExhaustedTriggers(state, ownerPid, nexus, causePid, causeType, cause)
+    fireExhaustedTriggers(state, ownerPid, nexus, causePid, causeType, cause, sourceInstanceId)
     return true
 }
 
@@ -231,9 +231,10 @@ export function fireExhaustedTriggers(
     causePid?: PlayerId,
     causeType?: CardType,
     cause?: "kyoshu",
+    sourceInstanceId?: string,
 ): void {
     const colors = instColors(inst)
-    for (const ev of exhaustedEvents(ownerPid, inst, causePid, causeType, cause)) {
+    for (const ev of exhaustedEvents(ownerPid, inst, causePid, causeType, cause, sourceInstanceId)) {
         if (state.winner) return
         fireFieldEventTriggers(state, ev.pid, ev.event, { pid: ownerPid, inst }, colors, undefined, undefined, ev.info)
     }
@@ -246,7 +247,8 @@ export function exhaustedEvents(
     causePid?: PlayerId,
     causeType?: CardType,
     cause?: "kyoshu",
-): { pid: PlayerId; event: "ownNexusExhausted" | "ownSpiritExhausted" | "anySpiritExhausted"; info: { costs: number[]; byOpponentEffect: boolean; causePid?: PlayerId; causeType?: CardType; causeExtraTypes?: CardType[]; cause?: "kyoshu" } }[] {
+    sourceInstanceId?: string,
+): { pid: PlayerId; event: "ownNexusExhausted" | "ownSpiritExhausted" | "anySpiritExhausted"; info: { costs: number[]; byOpponentEffect: boolean; causePid?: PlayerId; causeType?: CardType; causeExtraTypes?: CardType[]; cause?: "kyoshu"; sourceInstanceId?: string } }[] {
     // 疲労したスピリットのコスト（道化師クランの付与コストも含む）を costFilter 用に渡す。
     // byOpponentEffect：「相手の**スピリット/ブレイヴ/マジック**の効果」で疲労したときのみtrue
     // （ネクサスの効果による疲労は含まない。BS12-062白煙の大山脈）
@@ -257,6 +259,7 @@ export function exhaustedEvents(
         ...(causePid !== undefined ? { causePid } : {}),
         ...(causeType !== undefined ? { causeType } : {}),
         ...(cause !== undefined ? { cause } : {}),
+        ...(sourceInstanceId !== undefined ? { sourceInstanceId } : {}),
     }
     // ネクサスの【起動】コスト・効果の疲労も exhaustSpirit を通るので、ここで種別を見て足す。
     // スピリットとして扱われているネクサス（nexusAsSpiritThisStep）の ownSpiritExhausted は従来どおり発火させる
