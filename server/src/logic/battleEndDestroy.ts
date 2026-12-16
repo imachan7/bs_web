@@ -2,7 +2,7 @@
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { effectSources, instColors } from "../../../shared/rules"
-import { matchesTarget } from "../../../shared/rules/targetFilter"
+import { battlePartnerMatchesKinds, matchesTarget } from "../../../shared/rules/targetFilter"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { currentLevel, getCard, log } from "./GameState"
 
@@ -29,6 +29,7 @@ export function reserveBlockerDestroyByEntries(
                 if (!entryActive(state, side.pid, source, effect, sourceLevel)) continue
                 if (effect.opponentRole === "blocker" && side.ownRole !== "attacker") continue
                 if (effect.opponentRole === "attacker" && side.ownRole !== "blocker") continue
+                if (!battlePartnerMatchesKinds(side.own)) continue
                 if (effect.ownCost !== undefined && getCard(side.own.cardId).cost !== effect.ownCost) continue
                 if (effect.opponentLevel !== undefined && currentLevel(side.opp).level !== effect.opponentLevel) continue
                 if (!matchesTarget(state, side.oppPid, side.opp, effect.opponentFilter)) continue
