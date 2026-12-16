@@ -267,6 +267,7 @@ export type EffectDefTrigger =
           uniqueByName?: true // 「この効果は重複しない」（BS21_PLAN §2 の3）：同じ持ち主の同名の発生源の同じ効果idが1つの出来事で複数誘発しても、集めた候補の段階で2つ目以降を除く
           perRenjinDestroyedSpirit?: true // 【連刃】でBPを比べ破壊した相手スピリット1体につき action を解決する（BS31-X01-3）。相打ちでも発揮し（Q5330）、通常の「だけを破壊したとき」の収集（fireBattleWonTriggers）では集めず、破壊待機の列で DestroyContext.renjinDestroyed から集める
           perBattleOpponentLeft?: true // 指定アタックで成立したバトル相手がバトル中に消滅/破壊された1体につき action を解決する（BS34-X01-e4）。通常の fireBattleWonTriggers では集めず、BattleState.battleOpponentLeftTrigger 経由で消滅/破壊待機の列から集める
+          onBattleOpponentLeft?: true // 通常バトル（指定アタック含む）でバトルしている相手（loserKinds 省略時はスピリットのみ）が手段を問わず消滅/破壊されたとき、消滅/破壊待機の列で action を解決する（BSC22-071-1・BSC22-X03-2）。通常の fireBattleWonTriggers では集めず、collectNormalBattleOpponentLeftTriggers が集める
       }
     | {
           id: string

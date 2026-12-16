@@ -44,7 +44,7 @@ import { destroyedBunshinGoesToHand, leavesNothingBehind } from "./keywords/buns
 import { isTokenCard } from "../../../shared/cardDb"
 import { trashUnderCards } from "./zones/underCards"
 import { leaveField, removeFromField } from "./leaveField"
-import { collectBattleOutcomeTriggers, collectBattleOpponentLeftTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
+import { collectBattleOutcomeTriggers, collectBattleOpponentLeftTriggers, collectNormalBattleOpponentLeftTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
 import { awakenVanishHandItems, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 export { tryFreeSummonOnHandDiscard, tryHandFreeSummonOnLifeDamaged, applyHandFreeSummon, declineHandFreeSummon, tryAttackEndedZoneFreeSummon, ownSummonedHandItems, uTriggerGuardedHandItems, deckMillHandItems, resolveHandFreeSummon, resolveAttackEndedZoneFreeSummonInternal } from "./handFreeSummon"
 import type { BattleWinner } from "./battleOutcomeTriggers"
@@ -704,6 +704,7 @@ function collectDestroyTriggers(
             if (leftTrigger && directedOpps && directedOpps.includes(inst.instanceId)) {
                 collectBattleOpponentLeftTriggers(state, leftTrigger.sourceInstanceId, leftTrigger.effectId, [inst.instanceId], late, undefined, true)
             }
+            collectNormalBattleOpponentLeftTriggers(state, ownerPid, inst, late, undefined, true)
             holdDerived(state, COST_PAYMENT, late)
         }
     }
@@ -720,6 +721,10 @@ function collectDestroyTriggers(
         const groupIds = state.destroyGroup?.memberIds.filter((id) => directedOpps.includes(id))
         const targetIds = groupIds && groupIds.length > 0 ? groupIds : [inst.instanceId]
         collectBattleOpponentLeftTriggers(state, leftTrigger.sourceInstanceId, leftTrigger.effectId, targetIds, items, battleOutcomeSeen)
+    }
+    // 通常バトルの相手離脱の誘発（BSC22-071-1・BSC22-X03-2）。コスト支払い消滅は上の late へ積む
+    if (!(vanishWaiting?.ownerAction === true && vanishWaiting.effectId === undefined)) {
+        collectNormalBattleOpponentLeftTriggers(state, ownerPid, inst, items, battleOutcomeSeen)
     }
     return { pid: opponentOf(ownerPid), event: "opponentSpiritDestroyed", subject: { pid: ownerPid, cardId: inst.cardId }, colors, info: { destroyedBp: effectiveBp(state, ownerPid, inst), costs: instAllCosts(inst) } }
 }

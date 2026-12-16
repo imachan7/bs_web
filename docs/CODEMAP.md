@@ -1070,6 +1070,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `collectBattleOutcomeTriggers`（fn）
 - `collectRenjinDestroyedTriggers`（fn）：【連刃】でBPを比べ破壊した相手スピリット1体につき解決する battleWon（perRenjinDestroyedSpirit。BS31-X01-3）。
 - `collectBattleOpponentLeftTriggers`（fn）：指定アタックで成立したバトル相手がバトル中に消滅/破壊された1体につき解決する battleWon（perBattleOpponentLeft。BS34-X01-e4）。
+- `collectNormalBattleOpponentLeftTriggers`（fn）：通常バトル（指定アタック含む）でバトルしている相手が手段を問わず消滅/破壊されたとき解決する battleWon（onBattleOpponentLeft。BSC22-071-1・…
 
 ## server/src/logic/battleResolve.ts
 
