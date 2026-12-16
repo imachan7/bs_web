@@ -22,7 +22,7 @@ import { instMinLevelCores, suspend } from "../GameState"
 import { exhaustNexus } from "../state/exhaust"
 import { kyoshuAlternativePays, kyoshuLimitOf, kyoshuUsedOf } from "../keywords/kyoshu"
 import { canPayLife, lifeCostQuery, lifeLossAllowed } from "../lifeGate"
-import { cardIsType, canDiscardHand, effectiveBp, hasGlobalConstraint, isEndStepLocked, instBaseCost, instColors, matchesFamilyFilter, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, battlers, timedPlayerRules, directAttackFilterOf, mustBeAttackTargetIds } from "../../../../shared/rules"
+import { cardIsType, canDiscardHand, effectiveBp, hasGlobalConstraint, hasNexusEffectImmunity, isEndStepLocked, instBaseCost, instColors, matchesFamilyFilter, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, battlers, timedPlayerRules, directAttackFilterOf, mustBeAttackTargetIds } from "../../../../shared/rules"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
 import { budgetDestroyHasTarget, destroyCandidateCountForPay, destroyNexusCandidateCountForPay, ownSideDestroyCandidates, reviveLastDestroyedNexusBlockReason } from "./destroy"
 import { ownBraveCandidates, ownSideBounceCandidates, returnToDeckTopCandidateCountForPay, returnToHandCandidateCountForPay } from "./bounce"
@@ -431,7 +431,11 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.target === "self") return self !== null && !self.isRested && !costExhaustLocked(state, owner, self)
         if (action.count === "any") return true
         if (action.nexusOnly) {
-            return canExhaustNexus(state, owner) && state.players[owner].field.nexuses.filter((n) => !n.isRested).length >= (action.count ?? 1)
+            return (
+                !hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst) &&
+                canExhaustNexus(state, owner) &&
+                state.players[owner].field.nexuses.filter((n) => !n.isRested).length >= (action.count ?? 1)
+            )
         }
         // 「効果では疲労しない」（BS19-099・BS23-071）はコストとしての疲労も止める（2026-11-09 ユーザー確認。Q22553）
         if (action.side === "own") {

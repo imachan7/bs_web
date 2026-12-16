@@ -4,7 +4,7 @@ import { placeDenial } from "../summonGate"
 import { grantedBpDestroySwitch, KIND_SWITCH_ULTIMATE } from "../exhaustKindSwitch"
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { canBeTargeted, destroyContextOf, isTrashWaiting } from "../../../../shared/rules/waiting"
-import { isMagicCard } from "../../../../shared/rules"
+import { hasNexusEffectImmunity, isMagicCard } from "../../../../shared/rules"
 import { takeFromTrash } from "../zones/trash"
 import { coreRemovalAllowed } from "../coreGate"
 import { kyokaBonus } from "../keywords/kyoka"
@@ -683,7 +683,9 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
             log(state, `${sourceName}のネクサス破壊：対象がいなかった。`)
             return
         }
+        const nexusImmune = hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
         const matchesIn = (pid: PlayerId) => (n: CardInstance) =>
+            !nexusImmune &&
             canBeTargeted(state, n) &&
             (action.levelFilter === undefined || action.levelFilter.includes(displayLevel(n).level)) &&
             matchesTarget(state, pid, n, filter, self?.instanceId) &&
@@ -888,9 +890,11 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
             for (let i = s === (prog?.s ?? 0) ? (prog?.i ?? 0) : 0; i < iterations; i++) {
                 // 効果の中で待機に入ったネクサスは、場に残っていても次の対象にしない。
                 // 破壊できなかった個体も、この解決の中では候補から外す
-                const cands = (action.levelFilter !== undefined || action.filter !== undefined
-                    ? state.players[pid].field.nexuses.filter(matchesIn(pid))
-                    : [...state.players[pid].field.nexuses]).filter((n) => !isTrashWaiting(n) && !failedIds.includes(n.instanceId))
+                const cands = (nexusImmune
+                    ? []
+                    : action.levelFilter !== undefined || action.filter !== undefined
+                      ? state.players[pid].field.nexuses.filter(matchesIn(pid))
+                      : [...state.players[pid].field.nexuses]).filter((n) => !isTrashWaiting(n) && !failedIds.includes(n.instanceId))
                 let nexus: CardInstance | undefined
                 if (picked !== undefined) {
                     nexus = cands.find((n) => n.instanceId === picked)

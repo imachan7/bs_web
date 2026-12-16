@@ -2,7 +2,7 @@
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { addLifeDealt, recordLifeLoss, settleLifeZero } from "./lifeGate"
-import type { CardInstance, DestroyContext, GameState, PlayerId, ResumeFrame } from "../type"
+import { battleBlockerIds, type CardInstance, type DestroyContext, type GameState, type PlayerId, type ResumeFrame } from "../type"
 import { clearBattle, currentLevel, findSpirit, findBattler, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveBattleEndActions, resolveBattleResolveActions, resolveInOrder } from "./GameState"
 import type { CollectedTrigger } from "./blockDeclared"
 import { destroyTargetsBatch, fireQueuedDestroyBursts } from "./removal"
@@ -1125,4 +1125,66 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
             return
         }
     }
+}
+
+// 効果による「ただちにバトルを終了させる」（endBattle。Q26155・Q26158）：
+// BP比較・破壊・ライフダメージを飛ばしてバトル終了（＞７：onBattleEnd 誘発→atBattleEnd 予約→印の破壊と【光芒】→片付け）へ進む
+export function endBattleNow(state: GameState): void {
+    const battle = state.battle
+    if (!battle) return
+    const attackerPid = state.turnPlayer
+    const defenderPid = opponentOf(attackerPid)
+    const attacker = findBattler(state.players[attackerPid], battle.attackerInstanceId)
+    const blockerIds = battleBlockerIds(battle)
+    if (blockerIds.length === 0) {
+        if (attacker) {
+            finishUnblockedBattle(state, attackerPid, attacker)
+        } else {
+            resolveBattleEndActions(state)
+            destroyMarkedAtBattleEnd(state)
+            clearBattle(state)
+        }
+        return
+    }
+    const blockerPid = battle.blockerPid ?? defenderPid
+    const blocker = findBattler(state.players[blockerPid], blockerIds[0]!)
+    const coBlocker = blockerIds[1] !== undefined ? findBattler(state.players[blockerPid], blockerIds[1]) : undefined
+    if (!attacker || !blocker) {
+        if (attacker) fireBattleEndFor(state, attackerPid, attacker, "attacker", blockerIds[0])
+        if (blocker && !state.winner) fireBattleEndFor(state, blockerPid, blocker, "blocker", battle.attackerInstanceId)
+        if (coBlocker && !state.winner) fireBattleEndFor(state, blockerPid, coBlocker, "blocker", battle.attackerInstanceId)
+        resolveBattleEndActions(state)
+        destroyMarkedAtBattleEnd(state)
+        resolveKoboOnBattleEnd(state, attackerPid, attacker)
+        clearBattle(state)
+        return
+    }
+    driveBattleResolution(state, {
+        kind: "battleResolve",
+        step: 9,
+        attackerPid,
+        attackerInstanceId: attacker.instanceId,
+        blockerInstanceId: blocker.instanceId,
+        ...(blockerPid !== defenderPid ? { blockerPid } : {}),
+        outcome: "none",
+        attackerColors: instColors(attacker),
+        blockerColors: instColors(blocker),
+        attackerLevel: currentLevel(attacker).level,
+        blockerLevel: currentLevel(blocker).level,
+        attackerBp: effectiveBp(state, attackerPid, attacker),
+        blockerBp: effectiveBp(state, blockerPid, blocker),
+        attackerSnapshot: { ...attacker },
+        blockerSnapshot: { ...blocker },
+        ...(coBlocker !== undefined
+            ? {
+                  coBlockerInstanceId: coBlocker.instanceId,
+                  coOutcome: "none" as const,
+                  coBlockerColors: instColors(coBlocker),
+                  coBlockerLevel: currentLevel(coBlocker).level,
+                  coBlockerBp: effectiveBp(state, blockerPid, coBlocker),
+                  coBlockerSnapshot: { ...coBlocker },
+              }
+            : {}),
+        ...(battle.renjin ? { renjin: true as const } : {}),
+    })
 }

@@ -3,7 +3,7 @@
 // 「破壊されない」は対象に取られることを防がない（Q1711・2026-10-30）。選択肢には出し、破壊の時点で止める。
 // コストの破壊だけは、全部払えるときだけ払えるので候補から外す（呼び出し側が cause:"cost" で聞く）
 import { entryActive } from "../../../shared/rules/effectStop"
-import { activeConstraints, cardNameContains, checkAuraCondition, effectSourceTypeMatches, hasDestroyImmunity, hasGlobalConstraint, instHasColor, timedContentsOn, battlers } from "../../../shared/rules"
+import { activeConstraints, cardNameContains, checkAuraCondition, effectSourceTypeMatches, hasDestroyImmunity, hasGlobalConstraint, hasNexusEffectImmunity, instHasColor, timedContentsOn, battlers } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, CardType, Color, DestroyContext, GameState, PlayerId } from "../type"
 import { currentLevel, getCard } from "./GameState"
@@ -143,6 +143,12 @@ export function destroyDenial(state: GameState, q: DestroyDenialQuery): string |
     }
     if (getCard(q.target.cardId).type !== "nexus") return null
     if (hasGlobalConstraint(state, "nexusIndestructible")) return "破壊耐性"
+    if (
+        q.cause === "effect" &&
+        hasNexusEffectImmunity(state, q.actorPid, q.sourceType, q.extraSourceTypes ?? state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
+    ) {
+        return "効果を受けない状態"
+    }
     const context: DestroyContext = {
         ...(q.actorPid !== undefined ? { sourcePid: q.actorPid } : {}),
         ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}),

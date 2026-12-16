@@ -28,6 +28,7 @@ import { redirectReentryId, settleOne, settleTargets } from "../designation"
 import { countedAmount } from "../counted"
 import { currentRecordScope, lastTargetsOf, recordMoved } from "../record"
 import { withDesignatedInstanceIds } from "./braveActions"
+import { endBattleNow } from "../battleResolve"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import { interceptActionTaxNegate } from "../actionTaxNegate"
 
@@ -36,18 +37,14 @@ const funsaiOnBlockHandler: ActionHandler<"funsaiOnBlock"> = (ctx) => {
     if (self) resolveFunsai(state, owner, self)
 }
 
-const endBattleHandler: ActionHandler<"endBattle"> = (ctx, action) => {
-    const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
-        if (!state.battle) {
-            log(state, `${sourceName}：バトルが発生していないため終了できなかった。`)
-            return
-        }
-        log(state, `${sourceName}によって、行っていたバトルはただちに終了した。`)
-        const endBattleAttackerPid = state.turnPlayer
-        const endBattleAttacker = findSpiritAny(state, state.battle.attackerInstanceId)
-        resolveKoboOnBattleEnd(state, endBattleAttackerPid, endBattleAttacker?.inst)
-        clearBattle(state)
+const endBattleHandler: ActionHandler<"endBattle"> = (ctx) => {
+    const { state, sourceName } = ctx
+    if (!state.battle) {
+        log(state, `${sourceName}：バトルが発生していないため終了できなかった。`)
         return
+    }
+    log(state, `${sourceName}によって、行っていたバトルはただちに終了した。`)
+    endBattleNow(state)
 }
 
 // BS10-065 ヘッジボルグ：BPを比べ相手のスピリットだけを破壊したとき、そのスピリット上のコアすべてはボイドへ。

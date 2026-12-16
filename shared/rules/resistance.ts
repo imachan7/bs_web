@@ -123,6 +123,15 @@ function boardResistanceAgainstOne(
     attempt: EffectAttempt,
 ): Resistance | null {
     if (attempt.pierce === "all") return untargetableAgainst(board, targetOwnerPid, target, attempt)
+    // お互いのネクサスすべてへの相手スピリット／アルティメット効果免疫（BSC22-X04-2・Q11778・Q11779）：
+    // 発生源の持ち主から見た相手のスピリット／アルティメットの効果は、その相手自身のネクサス（【強襲】等）にも届かないため、
+    // actorPid === targetOwnerPid の分岐より先に見る
+    if (
+        board.players[targetOwnerPid].field.nexuses.includes(target) &&
+        hasNexusEffectImmunity(board, attempt.actorPid, attempt.sourceType, attempt.extraSourceTypes, attempt.burst)
+    ) {
+        return { category: "fullImmune", label: "効果を受けない状態" }
+    }
     // このターンの間、相手のカード効果を受けない（フェザーバリア）。**範囲効果も防ぐ**ので scope を問わない
     if (target.immuneToOpponentThisTurn && attempt.actorPid !== targetOwnerPid) {
         return { category: "fullImmune", label: "相手の効果を受けない状態" }
@@ -341,4 +350,30 @@ function sourceMatchesNameException(
 function againstIncludes(against: ImmuneSource | ImmuneSource[] | undefined, srcType: ImmuneSource): boolean {
     if (against === undefined) return false
     return Array.isArray(against) ? against.includes(srcType) : against === srcType
+}
+
+// お互いのネクサスすべてが、発生源の持ち主から見た相手の against 種別効果（バースト除く）を受けないか（BSC22-X04-2・Q11778・Q11779）
+export function hasNexusEffectImmunity(
+    board: Board,
+    actorPid: PlayerId | undefined,
+    sourceType: CardType | undefined,
+    extraSourceTypes?: readonly CardType[],
+    burst?: boolean,
+): boolean {
+    if (actorPid === undefined || burst === true) return false
+    const guardPid: PlayerId = actorPid === "p1" ? "p2" : "p1"
+    const player = board.players[guardPid]
+    for (const source of [...battlers(player), ...player.field.nexuses]) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint") continue
+            if (effect.constraint.type !== "allNexusesImmuneToEffects") continue
+            if (!entryActive(board, guardPid, source, effect, level)) continue
+            const cardTypes = effect.constraint.against.filter((x): x is CardType => x !== "burst")
+            if (!effectSourceTypeMatches(cardTypes, sourceType, extraSourceTypes)) continue
+            noteCoverage(effect, "globalConstraint")
+            return true
+        }
+    }
+    return false
 }

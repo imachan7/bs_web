@@ -28,6 +28,7 @@ import { returnToHandCandidateCountForPay } from "./bounce"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { viableModeIndexes, unpayableLine } from "./pay"
 import { redirectedTargetId, settleList } from "../designation"
+import { endBattleNow } from "../battleResolve"
 import { destroyNexus } from "../removal"
 import { exhaustSpirit, refreshSpirit } from "../state/exhaust"
 import { refreshOneOwnCandidates } from "./exhaustRefresh"
@@ -192,21 +193,23 @@ const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
         return
 }
 
-// return メンバーの simultaneous（BS25-X06・BSC22-090）。
-// 書けるのは return{to:"deckBottom", leaveCount}（「残す体」を count 体選び、候補の残り全部をデッキの下へ）と、
-// return{to:"hand", count}（相手側・自分側、素のメンバーまたは if の then）。
+// return メンバーの simultaneous（BS25-X06・BSC22-090・BSC22-145）。
+// 書けるのは return{to:"deckBottom", leaveCount}（「残す体」を count 体選び、候補の残り全部をデッキの下へ）、
+// return{to:"hand", count}（相手側・自分側、素のメンバーまたは if の then）、および endBattle。
 // 各メンバーの対象を順に選び（後のメンバーの候補は、前のメンバーで移動が決まったものを除く）、
-// 全部選び終えてから相手側だけ耐性・付け替えを通して、選び済みの対象をまとめてバウンス待機に入れる。
+// 全部選び終えてから相手側だけ耐性・付け替えを通して、選び済みの対象をまとめてバウンス待機に入れ、endBattle があれば実行する。
 // 途中経過は memberChosen（メンバーごとの選び済み）と choosingMember で action に持たせる
 const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
     type Member =
         | { kind: "leave"; count: number; filter?: TargetFilter }
         | { kind: "hand"; side: "opponent" | "own"; count: number; filter?: TargetFilter }
+        | { kind: "endBattle" }
         | null
     const members: (Member | "unsupported")[] = action.actions.map((a): Member | "unsupported" => {
         const m = a.type === "if" ? (ifCondMet(ctx, a.cond) ? a.then : null) : a
         if (m === null) return null
+        if (m.type === "endBattle") return { kind: "endBattle" }
         if (m.type === "return" && m.to === "deckBottom" && m.leaveCount === true) {
             return { kind: "leave", count: typeof m.count === "number" ? m.count : 1, ...(m.filter !== undefined ? { filter: m.filter } : {}) }
         }
@@ -219,11 +222,13 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
         log(state, `${sourceName}：同時に解決できない効果が含まれているため発揮しなかった。`)
         return
     }
+    const hasEndBattle = members.some((m) => m !== null && m !== "unsupported" && m.kind === "endBattle")
+    const hasReturnMember = members.some((m) => m !== null && m !== "unsupported" && m.kind !== "endBattle")
     const memberChosen = members.map((_, i) => [...(action.memberChosen?.[i] ?? [])])
     // pickTargets の選択の途中経過（choosing／chosenIds）は、選び中のメンバー（choosingMember）に畳み込む
     if (action.choosingMember !== undefined && action.chosenIds !== undefined) memberChosen[action.choosingMember] = [...action.chosenIds]
     const leaveMember = members.find((m): m is Extract<Member, { kind: "leave" }> => m !== null && m !== "unsupported" && m.kind === "leave")
-    const candidatesFor = (m: Exclude<Member, null>): CardInstance[] => {
+    const candidatesFor = (m: Exclude<Member, null | { kind: "endBattle" }>): CardInstance[] => {
         const resolvedFilter = m.filter === undefined ? undefined : normalizeFilter(ctx, { filter: m.filter })
         if (resolvedFilter === SELF_REQUIRED) return []
         if (m.kind === "hand" && m.side === "own") {
@@ -243,7 +248,7 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
     const ownHandIds: string[] = []
     for (let i = 0; i < members.length; i++) {
         const m = members[i]
-        if (m === undefined || m === null || m === "unsupported") continue
+        if (m === undefined || m === null || m === "unsupported" || m.kind === "endBattle") continue
         let chosen = memberChosen[i] ?? []
         const rawPool = leavePool !== undefined && (m.kind === "leave" || m.side === "opponent") ? leavePool : candidatesFor(m)
         if (m.kind === "leave" || m.side === "opponent") {
@@ -300,10 +305,20 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
         settleMember()
         memberChosen[i] = chosen
     }
+    const finishEndBattle = (): void => {
+        if (!hasEndBattle) return
+        if (!state.battle) {
+            log(state, `${sourceName}：バトルが発生していないため終了できなかった。`)
+            return
+        }
+        log(state, `${sourceName}によって、行っていたバトルはただちに終了した。`)
+        endBattleNow(state)
+    }
     const oppIds = [...deckBottomIds, ...oppHandIds]
     if (oppIds.length + ownHandIds.length === 0) {
-        log(state, `${sourceName}：戻す対象がいなかった。`)
+        if (hasReturnMember) log(state, `${sourceName}：戻す対象がいなかった。`)
         recordMoved(state, [])
+        finishEndBattle()
         return
     }
     // 相手側対象だけ耐性・対象の付け替えを通す（自分側対象は自分の効果なのでそのまま通す）。途中経過（picked）は simultaneous の action に載る
@@ -336,6 +351,7 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
     // デッキの下へ戻す順番は場の並び順（残す体の選び順からは決まらない）
     flushBounces(state, deckBottomIds.filter((id) => passedSet.has(id)))
     recordMoved(state, movedCards)
+    finishEndBattle()
 }
 
 
