@@ -1,5 +1,6 @@
 // smoke パート1484（#1357 PROMO15 u06：F8 破壊した個体のBP・シンボルの内訳を引数で運んで追加する軸）
 import {
+    act,
     assert,
     createGame,
     createInstance,
@@ -83,4 +84,31 @@ console.log("=== 2. 自身を選んで破壊したら、追加先が無いので
     assert(!s.players.p1.field.spirits.some((x) => x.instanceId === self.instanceId), "自身は破壊された")
     assert((s.players.p1.soulCore as { zone: string } | null)?.zone === "trash", "ソウルコアはトラッシュへ置かれた")
     assert(!s.timedEffects.some((r) => r.target.kind === "instance" && r.target.instanceId === self.instanceId), "追加の記録は置かれない")
+}
+
+console.log("=== 3. 対話あり：破壊する個体の選択で中断し、答えて再開してもBPとシンボルが追加される ===")
+{
+    const s = game("1357-f8-interactive")
+    s.interactiveTargets = true
+    const self = put(s, "p1", ASHURA, 2)
+    self.soulCoreOn = true
+    s.players.p1.soulCore = { zone: "instance", instanceId: self.instanceId }
+    const host = put(s, "p1", HOST, 3) // Lv2 BP16000・シンボル白2
+    put(s, "p1", VANILLA, 1) // 選択肢を2つ以上にして選択待ちを立てる
+    s.battle = { attackerInstanceId: self.instanceId, blockerInstanceId: null, directed: false }
+
+    resolveAction(s, "p1", self, ashuraAction())
+    assert(s.pendingChoice !== null, "破壊する個体の選択待ちで中断する")
+    // 選択に答えて再開する（後続の確認が出たら先頭の選択肢で答える）
+    for (let i = 0; i < 10 && s.pendingChoice; i++) {
+        const pc = s.pendingChoice
+        const err = pc.kind === "target"
+            ? act(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates.includes(host.instanceId) ? host.instanceId : pc.candidates[0]! })
+            : act(s, pc.pid, { type: "resolveChoice", option: pc.options![0]! })
+        assert(err === null, `選択への応答が通る（${pc.kind}）`)
+    }
+    assert(s.pendingChoice === null, "選択待ちが解消した")
+    assert(!s.players.p1.field.spirits.some((x) => x.instanceId === host.instanceId), "選んだ個体は破壊された")
+    assert(effectiveBp(s, "p1", self) === 5000 + 16000, "中断をまたいでも破壊した時点のBP16000が追加される")
+    assert(instanceSymbolMarks(self).join() === "red,white,white", "中断をまたいでもシンボルの内訳（白2つ）が追加される")
 }
