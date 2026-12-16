@@ -548,8 +548,15 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     const targets: { pid: PlayerId; instanceId: string }[] = []
     const nexusTargets: { pid: PlayerId; instanceId: string }[] = []
     const braveTargets: { host: CardInstance; brave: CardInstance }[] = []
-    const add = (pid: PlayerId, instanceId: string): void => {
-        if (!targets.some((x) => x.instanceId === instanceId)) targets.push({ pid, instanceId })
+    const memberDraws: { ids: string[]; hasOpponent: boolean; count: number }[] = []
+    const add = (pid: PlayerId, instanceId: string, bucket?: { ids: string[]; hasOpponent: boolean }): void => {
+        if (!targets.some((x) => x.instanceId === instanceId)) {
+            targets.push({ pid, instanceId })
+            if (bucket) {
+                bucket.ids.push(instanceId)
+                if (pid === opp) bucket.hasOpponent = true
+            }
+        }
     }
     if (self && action.actions.some((a) => a.type === "destroy" && a.target === "self")) add(findSpiritAny(state, self.instanceId)?.pid ?? owner, self.instanceId)
     let pickIdx = 0
@@ -588,7 +595,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     // 入れていない。前に選んだ体だけを候補から除き、全部選び終えてから1回の破壊待機にまとめる。
     // 相手側は destroyHandler と同じく破壊待機の体を候補にしない（TIMING_CHART §1.5）。
     // 選択待ちを立てたら true を返す
-    const pickDestroy = (a: Extract<EffectAction, { type: "destroy" }>): boolean => {
+    const pickDestroy = (a: Extract<EffectAction, { type: "destroy" }>, bucket?: { ids: string[]; hasOpponent: boolean }): boolean => {
         const filter = normalizeFilter(ctx, a)
         if (filter === SELF_REQUIRED) return false
         const own = a.side === "own"
@@ -621,7 +628,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
                 id = candidates.reduce((best, s) => (effectiveBp(state, pid, s) > effectiveBp(state, pid, best) ? s : best)).instanceId
                 picked.push(id)
             }
-            add(own ? owner : opp, id)
+            add(own ? owner : opp, id, bucket)
         }
         return false
     }
@@ -629,12 +636,15 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         if (a.type === "if") {
             if (!ifCondMet(ctx, a.cond)) continue
             if (a.then.type === "destroy") {
+                const bucket = a.then.drawPerDestroyed ? { ids: [] as string[], hasOpponent: false } : undefined
                 if (a.then.all === true) {
                     const list = destroyAllTargetList(ctx, a.then)
-                    if (list !== SELF_REQUIRED) for (const t of list) add(t.pid, t.instanceId)
+                    if (list !== SELF_REQUIRED) for (const t of list) add(t.pid, t.instanceId, bucket)
+                    if (bucket && a.then.drawPerDestroyed && bucket.ids.length > 0) memberDraws.push({ ...bucket, count: a.then.drawPerDestroyed })
                     continue
                 }
-                if (a.then.nexus === "only" ? pickNexuses(a.then.count as number) : pickDestroy(a.then)) return
+                if (a.then.nexus === "only" ? pickNexuses(a.then.count as number) : pickDestroy(a.then, bucket)) return
+                if (bucket && a.then.drawPerDestroyed && bucket.ids.length > 0) memberDraws.push({ ...bucket, count: a.then.drawPerDestroyed })
                 continue
             }
             const db = a.then
@@ -702,13 +712,16 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
             if (pickNexuses(a.count as number)) return
             continue
         }
+        const bucket = a.drawPerDestroyed ? { ids: [] as string[], hasOpponent: false } : undefined
         if (a.all) {
             const list = destroyAllTargetList(ctx, a)
             if (list === SELF_REQUIRED) continue
-            for (const t of list) add(t.pid, t.instanceId)
+            for (const t of list) add(t.pid, t.instanceId, bucket)
+            if (bucket && a.drawPerDestroyed && bucket.ids.length > 0) memberDraws.push({ ...bucket, count: a.drawPerDestroyed })
             continue
         }
-        if (pickDestroy(a)) return
+        if (pickDestroy(a, bucket)) return
+        if (bucket && a.drawPerDestroyed && bucket.ids.length > 0) memberDraws.push({ ...bucket, count: a.drawPerDestroyed })
     }
     // 同時に指定された対象を1回の指定として扱う（TARGET_REDIRECT.md §3.2 C）。
     // ネクサス破壊やブレイヴ切り離しより先に settleList を通す（【影武者】で付け替えたときはネクサス・ブレイヴも含めて付け替え先のみになる。Q962）
@@ -716,7 +729,8 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     const resumeAction: Extract<EffectAction, { type: "simultaneous" }> = { ...baseAction, chosenIds: picked }
     const settled = settleList(ctx, resumeAction, targets, attemptOf(ctx, "destroy", "area"))
     if (settled === null) return
-    const redirected = redirectedTargetId(ctx, action) !== undefined
+    const redirectedId = redirectedTargetId(ctx, action)
+    const redirected = redirectedId !== undefined
     // ネクサスは destroyTargetList（スピリット／アルティメット用）の対象外なので、選んだ分をここでまとめて破壊待機に入れる。
     // 付け替えが起きたときは対象が付け替え先のスピリットのみに変わっているのでネクサス・ブレイヴは破壊しない（Q962）
     if (!redirected) {
@@ -739,7 +753,12 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     // 合体ブレイヴを先に切り離して同じ effectId の破壊待機に入れ、続けてホスト側を破壊待機に入れる
     // （ホスト破壊時にブレイヴが残る選択を出さず、A・B 同時に解決させる）
     if (passedBraves.length > 0) destroyCombinedBraves(state, opp, passedBraves, ctx.destroyContext)
-    destroyTargetList(ctx, settled, action)
+    // 【影武者】等で付け替えられたときは対象が付け替え先1体に置き換わるため、相手対象を持っていたメンバーの ids を差し替える
+    const memberDrawPerDestroyed = memberDraws.map((m) => ({
+        ids: redirectedId !== undefined && m.hasOpponent ? [redirectedId] : m.ids,
+        count: m.count,
+    }))
+    destroyTargetList(ctx, settled, memberDrawPerDestroyed.length > 0 ? { ...action, memberDrawPerDestroyed } : action)
 }
 
 // 【Re覚醒】覚醒モードを開く印（26系）。pendingChoiceを立てずログのみのno-op。

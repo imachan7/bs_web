@@ -563,7 +563,7 @@ function destroyAllTargets(
 export function destroyTargetList(
     ctx: ActionCtx,
     batchTargets: { pid: PlayerId; instanceId: string }[],
-    action: { drawPerDestroyed?: number; millPerDestroyed?: number; voidCoreToSelfPerDestroyed?: true; picked?: { redirectedTo?: string } } = {},
+    action: { drawPerDestroyed?: number; memberDrawPerDestroyed?: { ids: string[]; count: number }[]; millPerDestroyed?: number; voidCoreToSelfPerDestroyed?: true; picked?: { redirectedTo?: string } } = {},
 ): void {
     const { state, owner, self, sourceName, destroyContext } = ctx
         if (batchTargets.length === 0) {
@@ -580,6 +580,7 @@ export function destroyTargetList(
         // 中断したら destroyBatch フレームを積んで抜け、残りは drainResumeStack が続きを回す
         const after = {
             ...(action.drawPerDestroyed ? { drawPerDestroyed: action.drawPerDestroyed } : {}),
+            ...(action.memberDrawPerDestroyed && action.memberDrawPerDestroyed.length > 0 ? { memberDrawPerDestroyed: action.memberDrawPerDestroyed } : {}),
             ...(action.millPerDestroyed ? { millPerDestroyed: action.millPerDestroyed } : {}),
             ...(action.voidCoreToSelfPerDestroyed ? { voidCoreToSelfPerDestroyed: true as const } : {}),
             ...(self ? { selfInstanceId: self.instanceId } : {}),
