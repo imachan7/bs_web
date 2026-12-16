@@ -303,11 +303,10 @@ export function isTrashCardProtected(cardId: string, board?: Board): boolean {
     return found !== undefined
 }
 
-// トラッシュにあるこのカードが、持ち主の『自分のエンドステップ』に手札へ戻るか（kind:"trashReturnAtEndStep"）。
-// isTrashCardProtectedと同じくカード静的なデータだけで判定する（BS13-015冥総裁ハーゲン：
-// 「自分のトラッシュにあるこのスピリットカードは、『自分のエンドステップ』に手札に戻る。」）
-export function isTrashReturnAtEndStep(cardId: string): boolean {
-    return card(cardId).effects.some((e) => e.kind === "trashReturnAtEndStep")
+// トラッシュにあるこのカードが、持ち主の指定ステップ開始時に手札へ戻るか（kind:"trashReturnAtStep"）。
+// isTrashCardProtectedと同じくカード静的なデータだけで判定する
+export function isTrashReturnAtStep(cardId: string, step: "end" | "attack" = "end"): boolean {
+    return card(cardId).effects.some((e) => e.kind === "trashReturnAtStep" && e.step === step)
 }
 
 // インスタンス単位のバニラ判定：カード静的（効果テキストが空）‖ 継続付与された「バニラとしても扱う」

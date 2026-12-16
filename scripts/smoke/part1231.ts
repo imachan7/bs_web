@@ -117,30 +117,36 @@ scenario({
     ignore,
 })
 
-console.log("=== 013-2：コア1個で払うと消滅し、バトルはそこで終わる ===")
-for (const act of ["attack", "block"] as const) {
-    scenario({
-        name: `u02-013-消滅-${act}`,
-        start: { turn: act === "attack" ? "opp" : "me", phase: "attack", interactive: true, me: { spirits: [{ card: ARIOK, label: "ア", cores: 3 }] }, opp: { spirits: [{ card: VAN, label: "敵S", cores: 1 }] } },
-        steps(t) {
-            t.inst("敵S").underCards = [VAN]
-            if (act === "attack") t.act("opp", { type: "attack", instanceId: t.id("敵S") })
-            else {
-                t.act("me", { type: "attack", instanceId: t.id("ア") })
-                t.closeFlash()
-                t.act("opp", { type: "block", instanceId: t.id("敵S") })
-            }
-            t.closeFlash()
-            answers(t)
-            t.closeFlash()
-            assert(t.state.players[t.opp].field.spirits.length === 0, `${act}：消滅する`)
-            assert(t.state.players[t.opp].trashCards.length >= 2, "下のカードもトラッシュへ")
-            assert(t.state.players[t.me].life === 5 && t.state.battle === null, `${act}：ライフは減らず、バトルが終わる`)
-        },
-        expect: [],
-        ignore,
-    })
-}
+console.log("=== 013-2：コア1個ではアタック宣言不可（払うと0個になるため）、ブロックは払って消滅しバトルが終わる ===")
+scenario({
+    name: "u02-013-消滅-attack",
+    start: { turn: "opp", phase: "attack", interactive: true, me: { spirits: [{ card: ARIOK, label: "ア", cores: 3 }] }, opp: { spirits: [{ card: VAN, label: "敵S", cores: 1 }] } },
+    steps(t) {
+        t.inst("敵S").underCards = [VAN]
+        t.actRejected("opp", { type: "attack", instanceId: t.id("敵S") })
+        assert(t.state.players[t.opp].field.spirits.length === 1 && t.state.battle === null, "attack：宣言不可で場に残る")
+    },
+    expect: [],
+    ignore,
+})
+scenario({
+    name: "u02-013-消滅-block",
+    start: { turn: "me", phase: "attack", interactive: true, me: { spirits: [{ card: ARIOK, label: "ア", cores: 3 }] }, opp: { spirits: [{ card: VAN, label: "敵S", cores: 1 }] } },
+    steps(t) {
+        t.inst("敵S").underCards = [VAN]
+        t.act("me", { type: "attack", instanceId: t.id("ア") })
+        t.closeFlash()
+        t.act("opp", { type: "block", instanceId: t.id("敵S") })
+        t.closeFlash()
+        answers(t)
+        t.closeFlash()
+        assert(t.state.players[t.opp].field.spirits.length === 0, "block：消滅する")
+        assert(t.state.players[t.opp].trashCards.length >= 2, "下のカードもトラッシュへ")
+        assert(t.state.players[t.me].life === 5 && t.state.battle === null, "block：ライフは減らず、バトルが終わる")
+    },
+    expect: [],
+    ignore,
+})
 
 console.log("=== 012-1・013-1：相手の効果で戻らない／破壊されない（定義の確認） ===")
 assert(getCard(SNAKE).effects.some((e) => e.kind === "immunityGrant" && e.against === "bounce") && getCard(ARIOK).effects.filter((e) => e.kind === "immunityGrant").length === 2, "免疫の定義")

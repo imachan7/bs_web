@@ -23,6 +23,7 @@ import {
     hasGlobalConstraint,
     instAllCosts,
     instCostCantAct,
+    instSingleCoreCantAct,
     instHasColor,
     instHasTriggerEffect,
     instHasCost,
@@ -332,7 +333,7 @@ export function designatedBlockerIds(board: Board, defenderPid: PlayerId, attack
         return (
             currentLevel(sp).level >= 1 &&
             !instCostCantAct(board, sp) &&
-            !(sp.cores === 1 && hasGlobalConstraint(board, "singleCoreCantAct")) &&
+            !instSingleCoreCantAct(board, defenderPid, sp) &&
             canBlock(board, defenderPid, sp, attackerPid, attacker, { ignoreRested: true }) === null
         )
     })

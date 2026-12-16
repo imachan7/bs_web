@@ -4,7 +4,7 @@ import type { CardInstance, Color, GameView, PlayerId } from "../../../server/sr
 import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl } from "../cardArt"
-import { activeConstraints, cantActByTimed, instCostCantAct, effectiveBp, effectiveColorOverride, hasGlobalConstraint, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost } from "../../../shared/rules"
+import { activeConstraints, cantActByTimed, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost } from "../../../shared/rules"
 import { payingCardId, paySourceSplitOf, spendableNormals } from "./paying"
 import { soulCoreRemovableOn, soulCoreSelectableOn } from "./payStages"
 import { coreAllocCanMove } from "./coreAllocSheet"
@@ -967,9 +967,8 @@ export function fieldCardEl(
             badge.title = "発動できる効果が複数あります。クリックして選ぶ"
             offer(el, badge, (b) => cardActions(el).appendChild(b))
         }
-        // フィールド全体制約（魔帝の墓標）：コア1個しか置いていないスピリットはアタック/ブロック不可
-        const singleCoreLocked =
-            inst.cores === 1 && hasGlobalConstraint(view, "singleCoreCantAct")
+        // フィールド全体制約（魔帝の墓標）：コア1個しか置いていないスピリット／アルティメットはアタック/ブロック不可（装甲判定込み）
+        const singleCoreLocked = instSingleCoreCantAct(view, ownerPid, inst)
         // このスピリットはアタックできない（カイザレオン大帝Lv1）
         const cantAttack = activeConstraints(view, ownerPid, inst).some((c) => c.type === "cantAttack")
         // このターンの間だけの全体制約（ヘビィゲート）：コストがmaxCost以下のスピリットはアタック/ブロック不可

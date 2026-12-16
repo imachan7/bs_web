@@ -17,8 +17,10 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "trashReturnAtEndStep" // トラッシュにある間、持ち主の『自分のエンドステップ』に自動で手札へ戻る
+          kind: "trashReturnAtStep" // トラッシュにある間、持ち主の指定ステップ開始時に自動で手札へ戻る
+          step: "end" | "attack" // 戻るステップ（"end"＝自分のエンドステップ、"attack"＝自分のアタックステップ開始時）
           maxCount?: number // cardIdごとの1ターンの上限枚数
+          oncePerTurnByName?: true // カード名ごとにターン1回（同名別版も候補に含め、複数枚あれば持ち主が1枚選ぶ。Q26143）
           condition?: { soulCoreIn: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } } // あれば集める時点で[ソウルコア]の居場所を満たすときだけ戻る（BS34-080-1）
       }
     | {

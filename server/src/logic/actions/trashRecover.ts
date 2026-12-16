@@ -2,7 +2,8 @@
 import { takeFromTrash } from "../zones/trash"
 import { handGainDenial } from "../handGate"
 import type { ActionHandler, ActionRegistry } from "./types"
-import { getCard, log, requestTrashReturn, returnTrashCardToHand } from "../GameState"
+import { getCard, log, requestTrashReturn, returnTrashCardToHand, suspend } from "../GameState"
+import { isOnceNameUsed, markOnceNameUsed } from "../oncePerTurn"
 import { summonFreeFromTrashIndex, payCost, notifyHandGained, requestCardChoice, resolveMagic } from "../EffectModules"
 import { resolveTrashSummonNameTrigger } from "../summon"
 import { cardHasColor, isTrashCardProtected, timedMagicLocked } from "../../../../shared/rules"
@@ -22,6 +23,45 @@ const summonFreeFromTrashIndexInternalHandler: ActionHandler<"summonFreeFromTras
 // 「手札に戻せる」の確認（ask）に「戻す」と答えたとき／再開スタックから確認を出すときの解決（内部専用）
 const trashReturnToHandInternalHandler: ActionHandler<"trashReturnToHandInternal"> = (ctx, action) => {
     const { state, owner } = ctx
+    if (action.matchByName) {
+        const card = getCard(action.cardId)
+        if (action.onceEffectId !== undefined && isOnceNameUsed(state, owner, action.cardId, action.onceEffectId)) return
+        if (handGainDenial(state, { pid: owner, from: "trash", cause: "effect" })) {
+            log(state, `${card.name}は、効果によって手札が増やせないためトラッシュに残った。`)
+            return
+        }
+        const player = state.players[owner]
+        const indices = player.trashCards.map((id, i) => (getCard(id).name === card.name ? i : -1)).filter((i) => i !== -1)
+        if (indices.length === 0) return
+        let pickIdx: number
+        if (ctx.chosenCardIndex !== undefined && indices.includes(ctx.chosenCardIndex)) {
+            pickIdx = ctx.chosenCardIndex
+        } else if (state.interactiveTargets && indices.length >= 2) {
+            suspend(state, {
+                pid: owner,
+                kind: "card",
+                prompt: `トラッシュから手札に戻す「${card.name}」を選んでください`,
+                candidates: [],
+                cardZone: "trash",
+                cardOwner: owner,
+                cardIndices: indices,
+                optional: false,
+                action,
+                selfInstanceId: null,
+            })
+            return
+        } else {
+            // 非対話は効果の発生源と同じ cardId（例：BSC22-123）を優先する
+            pickIdx = indices.find((i) => player.trashCards[i] === action.cardId) ?? indices[0]!
+        }
+        const pickedId = player.trashCards[pickIdx]!
+        if (action.onceEffectId !== undefined) markOnceNameUsed(state, owner, action.cardId, action.onceEffectId)
+        if (takeFromTrash(state, owner, pickIdx, "effect") === null) return
+        player.hand.push(pickedId)
+        log(state, `${getCard(pickedId).name}はトラッシュから手札に戻った。`)
+        notifyHandGained(state, owner, 1)
+        return
+    }
     if (action.ask) requestTrashReturn(state, owner, action.cardId, action.onceEffectId)
     else returnTrashCardToHand(state, owner, action.cardId, action.onceEffectId)
 }

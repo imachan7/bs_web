@@ -1639,7 +1639,8 @@
   "effects": [
    {
     "id": "BS13-015-e1",
-    "kind": "trashReturnAtEndStep"
+    "kind": "trashReturnAtStep",
+    "step": "end"
    },
    {
     "id": "BS13-015-e2",
@@ -3236,7 +3237,8 @@
   "effects": [
    {
     "id": "BS13-077-e1",
-    "kind": "trashReturnAtEndStep",
+    "kind": "trashReturnAtStep",
+    "step": "end",
     "maxCount": 1
    },
    {

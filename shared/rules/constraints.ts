@@ -359,6 +359,24 @@ export function hasGlobalConstraint(
     return false
 }
 
+// globalConstraint "singleCoreCantAct"：コアがちょうど1個のスピリット／アルティメットはアタック・ブロックできない。
+// 発生源の色・種別に対する装甲／耐性（continuousEffectReaches）を見る（BSC22-105-1）。
+// coresAfter：アタック通行料を支払った後のコア数で見る場合（Q23614）に渡す
+export function instSingleCoreCantAct(board: Board, ownerPid: PlayerId, inst: CardInstance, coresAfter = inst.cores): boolean {
+    if (coresAfter !== 1) return false
+    return hasGlobalConstraint(board, "singleCoreCantAct", (effect, pid, source) => {
+        if (effect.phase !== undefined && board.phase !== effect.phase) return false
+        if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === pid)) return false
+        return continuousEffectReaches(board, ownerPid, inst, {
+            pid,
+            type: card(source.cardId).type,
+            colors: instColors(source),
+            instanceId: source.instanceId,
+            cardId: source.cardId,
+        })
+    })
+}
+
 // globalConstraint "opponentEffectDrawCap"（BS29-068 翡翠の老木）：drawingPid が1回の効果の発揮で
 // 引ける上限。制約の持ち主が drawingPid の相手のものだけを見る（自分の老木は自分を縛らない）。
 // 複数あれば最も厳しい（小さい）max を返す。無ければ undefined。
@@ -841,9 +859,10 @@ export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, 
 }
 
 // アタック／ブロックの宣言で、その個体自身のコアをトラッシュに置く個数（attackRequiresCoreToll from:"self"・blockRequiresSelfCoreToll）。
-// 効果ごとに数える（Q4928）。【装甲】などで効果が届かない個体は0（Q4927）
-function selfCoreToll(board: Board, actorPid: PlayerId, inst: CardInstance, act: "attack" | "block"): number {
-    let total = 0
+// 効果ごとに数える（Q4928）。既定は【装甲】などで効果が届かない個体は0（Q4927）。
+// blockIfImmune:true のときは効果を受けない個体はコアを置けないため宣言不可（blocked:true、BSC22-105・Q23613）
+function selfCoreTollCheck(board: Board, actorPid: PlayerId, inst: CardInstance, act: "attack" | "block"): { count: number; blocked: boolean } {
+    let count = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
             const level = currentLevel(source).level
@@ -857,15 +876,24 @@ function selfCoreToll(board: Board, actorPid: PlayerId, inst: CardInstance, act:
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === pid)) continue
                 if (c.filter !== undefined && !matchesTarget(board, actorPid, inst, c.filter, source.instanceId)) continue
-                if (!continuousEffectReaches(board, actorPid, inst, { pid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
-                total += c.count ?? 1
+                const reaches = continuousEffectReaches(board, actorPid, inst, { pid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })
+                if (!reaches) {
+                    if (c.type === "attackRequiresCoreToll" && c.blockIfImmune === true) {
+                        noteCoverage(effect, "globalConstraint")
+                        return { count: 0, blocked: true }
+                    }
+                    continue
+                }
+                noteCoverage(effect, "globalConstraint")
+                count += c.count ?? 1
             }
         }
     }
-    return total
+    return { count, blocked: false }
 }
-export const attackSelfCoreToll = (board: Board, attackerPid: PlayerId, inst: CardInstance): number => selfCoreToll(board, attackerPid, inst, "attack")
-export const blockSelfCoreToll = (board: Board, blockerPid: PlayerId, inst: CardInstance): number => selfCoreToll(board, blockerPid, inst, "block")
+export const attackSelfCoreTollCheck = (board: Board, attackerPid: PlayerId, inst: CardInstance): { count: number; blocked: boolean } => selfCoreTollCheck(board, attackerPid, inst, "attack")
+export const attackSelfCoreToll = (board: Board, attackerPid: PlayerId, inst: CardInstance): number => selfCoreTollCheck(board, attackerPid, inst, "attack").count
+export const blockSelfCoreToll = (board: Board, blockerPid: PlayerId, inst: CardInstance): number => selfCoreTollCheck(board, blockerPid, inst, "block").count
 
 // 期間つきプレイヤールール attackBlockSelfCoreToVoidToll。
 // プレイヤーと個体の両方を対象にし、効果を受けない個体はコアをボイドに置けないため宣言不可（Q25451）

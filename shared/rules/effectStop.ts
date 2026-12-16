@@ -146,7 +146,7 @@ const NON_CONTINUOUS_KINDS: ReadonlySet<string> = new Set([
     "reviveOnDestroy",
     "onMilledFromDeck",
     "milledMagicToTegamoto",
-    "trashReturnAtEndStep",
+    "trashReturnAtStep",
     "trashReturnOnNameSummoned",
     "trashReturnOnOwnHeavyExhaust",
     "trashReturnOnOwnKeywordSpiritDestroyed",

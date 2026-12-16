@@ -5251,7 +5251,8 @@
   "effects": [
    {
     "id": "BS18-077-e1",
-    "kind": "trashReturnAtEndStep",
+    "kind": "trashReturnAtStep",
+    "step": "end",
     "maxCount": 1
    },
    {

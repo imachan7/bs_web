@@ -6544,7 +6544,8 @@
   "effects": [
    {
     "id": "BS26-082-e1",
-    "kind": "trashReturnAtEndStep",
+    "kind": "trashReturnAtStep",
+    "step": "end",
     "maxCount": 1
    },
    {

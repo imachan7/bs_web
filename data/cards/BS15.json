@@ -5428,7 +5428,8 @@
   "effects": [
    {
     "id": "BS15-077-e1",
-    "kind": "trashReturnAtEndStep",
+    "kind": "trashReturnAtStep",
+    "step": "end",
     "maxCount": 1
    },
    {
