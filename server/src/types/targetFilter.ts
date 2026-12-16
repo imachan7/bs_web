@@ -89,6 +89,7 @@ export interface TargetFilter {
     sameIceWallColorAs?: true // self（＝この効果を解決するときの基準インスタンス。fieldEvent ではイベント対象＝アタックしたスピリット等）が持つ【氷壁】の色（iceWallColorsOfで判定。複数色ならOR）のいずれかを持つもの。normalizeFilter が colorAny 軸へ解決する。self がいない／【氷壁】の色を持たなければ対象なし（BS16-036氷聖女ジャンヌダルク【合体時】：「そのスピリットが持つ【氷壁】と同じ色の相手のスピリット」）
     maxLv1BpOfSelf?: true // self（sameCostAsSelfと同じ意味＝fieldEventではイベント対象。召喚されたスピリット等）の**カードのLv1BP**（実効BPでなく印刷値。levels配列のlevel:1のbp）以下。normalizeFilter が maxBp 軸へ解決する。self がいなければ対象なし（BS10-080炎の結晶石Lv2＝「そのスピリットのLv1BP以下の相手のスピリット」）
     sameCostAsLast?: true // 直前に動いたカード（logic/record.ts）の先頭と同じコスト。記録が空なら対象なし
+    sameCostAsAnyLast?: true // 直前に動いたカード群（logic/record.ts）のどれかと同じコスト（normalizeFilter が cost.in に畳む。BSC24-040-1）。記録が空なら対象なし
     maxCostAsLast?: true // 直前に動いたカードの先頭のコスト以下（sameCostAsLast の以下版）。記録が空なら対象なし
     maxCostAsPaid?: true // 払ったスピリットの合計コスト以下（pay が払う個体の値へ置き換えてから読む。bindPaidValues）。CardPick 側も同名で読む（activateBurstIgnoringCondition の filter）
     sameColorAsPaid?: true // 払ったスピリットの色（合体中はブレイヴ込み）を1色でも共有する（pay が置き換える。CardPick 側も同名で読む）
