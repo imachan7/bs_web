@@ -14,7 +14,7 @@ import { effectiveBp } from "./bp"
 import { instanceHasSoulCore } from "./soulCore"
 import { activeConstraints, hasTimedUnblockable, trashCardEffectsDisabled } from "./constraints"
 import { familiesSuppressed, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel } from "./keywordState"
-import { bravesOf, currentLevel, effectActiveAtLevel, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
+import { bravesOf, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
 import { instanceSymbolCount, reductionColorCount } from "./symbols"
 
 // ---- 対象選択の絞り込み（TargetFilter） ----
@@ -99,6 +99,14 @@ export function matchesTarget(
     // チーム所属（26系【チーム：X】）。カード静的な team 配列と grantTeams で付与されたチームの両方を見る（instTeams。ゾーンを問わない）
     if (filter.exSymbol !== undefined && !(card(inst.cardId).symbolEx === true && card(inst.cardId).symbol.includes(filter.exSymbol))) return false
     if (filter.team !== undefined && !instTeams(board, ownerPid, inst).includes(filter.team)) return false
+    if (filter.sameTeamAsSelf) {
+        const selfRef = resolveSelfOnBoard(board, selfInstanceId)
+        if (selfRef === undefined) return false
+        const selfTeams = instTeams(board, selfRef.pid, selfRef.inst)
+        if (selfTeams.length === 0) return false
+        const targetTeams = instTeams(board, ownerPid, inst)
+        if (!selfTeams.some((t) => targetTeams.includes(t)) && !card(inst.cardId).effects.some((e) => e.kind === "allTeams")) return false
+    }
     // 場のスピリット/ネクサスのコストを条件にする判定なので、道化師クランの付与コストも見る
     // （instMatchesCostFilter。以前はcard本来のコストのみを見ており、汎用ターゲットフィルタ経由の
     // destroy/exhaust/refresh等すべてが付与コストを無視していた）
@@ -173,7 +181,10 @@ export function matchesTarget(
     }
     if (filter.minSymbols !== undefined && instanceSymbolCount(inst) < filter.minSymbols) return false
     if (filter.symbolCount !== undefined && instanceSymbolCount(inst) !== filter.symbolCount) return false
-    if (filter.excludeSelf && selfInstanceId !== undefined && inst.instanceId === selfInstanceId) return false
+    if (filter.excludeSelf && selfInstanceId !== undefined) {
+        const excludeId = resolveSelfOnBoard(board, selfInstanceId)?.inst.instanceId ?? selfInstanceId
+        if (inst.instanceId === excludeId) return false
+    }
     if (filter.excludeInstanceId !== undefined && inst.instanceId === filter.excludeInstanceId) return false
     if (filter.onlyInstanceId !== undefined && inst.instanceId !== filter.onlyInstanceId) return false
     if (filter.cores !== undefined && inst.cores !== filter.cores) return false
@@ -256,13 +267,28 @@ function findOnBoardWithPid(board: Board, instanceId: string): { pid: PlayerId; 
     return undefined
 }
 
-function findOnBoard(board: Board, instanceId: string): CardInstance | undefined {
+function findOnBoardWithOwner(board: Board, instanceId: string): { pid: PlayerId; inst: CardInstance } | undefined {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const f = board.players[pid].field
         const hit = [...f.spirits, ...f.nexuses, ...f.combinedBraves].find((x) => x.instanceId === instanceId)
-        if (hit) return hit
+        if (hit) return { pid, inst: hit }
     }
     return undefined
+}
+
+function findOnBoard(board: Board, instanceId: string): CardInstance | undefined {
+    return findOnBoardWithOwner(board, instanceId)?.inst
+}
+
+// 合体中ブレイヴが基準のときはホストを「このスピリット」として扱う（Q20941・Q20943）
+function resolveSelfOnBoard(board: Board, selfInstanceId: string | undefined): { pid: PlayerId; inst: CardInstance } | undefined {
+    if (selfInstanceId === undefined) return undefined
+    const hit = findOnBoardWithOwner(board, selfInstanceId)
+    if (hit === undefined) return undefined
+    if (hit.inst.braveCombined === true) {
+        return { pid: hit.pid, inst: hostsOf(board.players[hit.pid], hit.inst)[0] ?? hit.inst }
+    }
+    return hit
 }
 
 // self 相対の軸を、ActionCtx なしで self の個体から数値の軸へ解決する（block.ts／GameEngine 用。クライアントも通る）。

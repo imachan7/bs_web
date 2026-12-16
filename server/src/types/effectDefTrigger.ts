@@ -222,7 +222,8 @@ export type EffectDefTrigger =
           kind: "freeSummonFromHand" // 手札にあるこのカード自身の効果（「できる」＝任意）。event の出来事で誘発した効果の列に並ぶ
           levels: null // 手札のカードにレベルは無いので常にnull
           // ownSpiritDestroyed＝破壊で誘発した列に並ぶ（2026-11-05ユーザー確認・TIMING_CHART）／ownUTriggerGuarded＝自分のUトリガーのガードで誘発した列に並ぶ（ULTIMATE_PLAN C12 段5）／coresGainedFromVoid＝ボイドからコアが増えた出来事の列に並ぶ（Q5537）／ownSpiritVanishedByAwaken＝【覚醒】で自分のスピリットが消滅した列に並ぶ（Q5512）／ownMagicUsed＝自分のマジック使用の効果発揮後に並ぶ（Q5581・Q5582）／opponentSoulCoreTrashed＝相手の[ソウルコア]が相手のトラッシュに置かれたとき、その効果発揮後（派生効果前に提示・解決後に召喚。Q5733〜Q5740）／opponentBurstActivated＝相手のバースト発動後（効果解決終了後。Q11697）
-          event: "ownSpiritDestroyed" | "ownUTriggerGuarded" | "coresGainedFromVoid" | "ownSpiritVanishedByAwaken" | "ownMagicUsed" | "ownAttackEnded" | "opponentSoulCoreTrashed" | "opponentBurstActivated"
+          event: "ownSpiritDestroyed" | "ownUTriggerGuarded" | "coresGainedFromVoid" | "ownSpiritVanishedByAwaken" | "ownMagicUsed" | "ownAttackEnded" | "opponentSoulCoreTrashed" | "opponentBurstActivated" | "ownKeywordActivated"
+          keywordActivatedFilter?: Keyword // ownKeywordActivated 限定：発揮されたキーワードで絞る（BSC23-043-1：onstage）
           zones?: ("hand" | "trash")[] // 誘発するゾーン（省略時は ["hand"]）
           attackerFilter?: ResolvedTargetFilter // ownAttackEnded 限定：アタック終了した自分のスピリットの絞り込み
           returnAttackerAsCost?: true // ownAttackEnded 限定：アタックしたそのスピリットを手札に戻すことをコストにする（BS34-XX02-1）

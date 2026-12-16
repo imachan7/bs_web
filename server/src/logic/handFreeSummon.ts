@@ -1,7 +1,7 @@
 // 手札のカード自身が誘発してコストを支払わずに召喚できる効果（kind:"freeSummonFromHand"）の監視
 import { matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
-import type { CardData, CardInstance, CardType, EffectAction, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
+import type { CardData, CardInstance, CardType, EffectAction, EffectDef, GameState, Keyword, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import type { HandFreeSummonInfo, MagicUsedDecision, PresentedHandCard } from "../types/choice"
 import type { ActionHandler } from "./actions/types"
 import { findBattler, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, summonMinCores, suspend } from "./GameState"
@@ -509,6 +509,27 @@ export function opponentBurstActivatedHandItems(state: GameState, pid: PlayerId)
     return items
 }
 
+// 自分のスピリットが指定キーワード（【オンステージ】等）を発揮したとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q20942）
+export function keywordActivatedHandItems(state: GameState, pid: PlayerId, keyword: Keyword): FieldEventExtraItem[] {
+    const items: FieldEventExtraItem[] = []
+    for (const cardId of state.players[pid].hand) {
+        if (zoneSpiritEffectsDisabled(state, cardId)) continue
+        const effect = getCard(cardId).effects.find(
+            (e) => e.kind === "freeSummonFromHand" && e.event === "ownKeywordActivated" && (e.keywordActivatedFilter === undefined || e.keywordActivatedFilter === keyword),
+        )
+        if (!effect) continue
+        noteCoverage(effect, "freeSummonFromHand")
+        items.push({
+            key: `handFreeSummonOnKeywordActivated:${keyword}:${pid}:${cardId}`,
+            label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
+            action: { type: "resolveHandFreeSummon", pid, cardId },
+            selfInstanceId: null,
+            actorPid: pid,
+        })
+    }
+    return items
+}
+
 // 自分の「相手へのデッキ破棄効果」で相手のデッキが破棄されたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q18344）。
 // fieldEvent opponentDeckMilled の extraItems として、破棄を起こした側の誘発と同じ列に混ぜる
 export function deckMillHandItems(state: GameState, pid: PlayerId, milledCardIds: string[]): FieldEventExtraItem[] {
@@ -538,11 +559,13 @@ export function resolveHandFreeSummon(state: GameState, pid: PlayerId, cardId: s
     const index = state.players[pid].hand.indexOf(cardId)
     if (index === -1) return
     const card = getCard(cardId)
+    const combineHosts = cost === undefined && card.type === "brave" ? braveCombineCandidates(state, pid, cardId) : []
+    const minMaintain = combineHosts.length > 0 ? 0 : summonMinCores(state, pid, card)
     if (cost !== undefined) {
         // 有償版：コスト◯として（軽減はさらに効く。Q5251）＋置くコア＋ボイドの通行料を賄えなければ確認自体を出さない
         const need = effectiveCost(state, pid, card, false, [], false, true, false, undefined, cost) + summonMinCores(state, pid, card) + summonVoidToll(state, card) + surchargeOwed(state, pid, card, false)
         if (summonPayPlan(state, pid, need) === null) return
-    } else if (!canPayFreeSummonSurcharge(state, pid, card, summonMinCores(state, pid, card))) return
+    } else if (!canPayFreeSummonSurcharge(state, pid, card, minMaintain)) return
     if (state.interactiveTargets) {
         suspend(state, {
             pid,
@@ -559,7 +582,14 @@ export function resolveHandFreeSummon(state: GameState, pid: PlayerId, cardId: s
         return
     }
     if (cost !== undefined) summonFreeFromHandIndex(state, pid, card.name, index, undefined, { payCost: true, costOverride: cost, ...(then !== undefined ? { then } : {}), ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}) })
-    else summonFreeFromHandIndex(state, pid, card.name, index, undefined, then !== undefined ? { then, ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}) } : undefined)
+    else {
+        const directHost = combineHosts.length > 0 && !canPayFreeSummonSurcharge(state, pid, card, summonMinCores(state, pid, card)) ? combineHosts[0] : undefined
+        const summonOpts =
+            then !== undefined || directHost !== undefined
+                ? { ...(then !== undefined ? { then, ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}) } : {}), ...(directHost !== undefined ? { braveTargetInstanceId: directHost } : {}) }
+                : undefined
+        summonFreeFromHandIndex(state, pid, card.name, index, undefined, summonOpts)
+    }
 }
 
 function matchesSoulCoreTrashedHandCard(state: GameState, holderPid: PlayerId, handCardId: string): Extract<EffectDef, { kind: "freeSummonFromHand" }> | null {

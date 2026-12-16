@@ -28,6 +28,7 @@ export interface TargetFilter {
     familyAll?: string[] // 指定した系統すべてを持つ（AND。familyのOR配列とは別軸。BS13-061戴冠する活火山Lv2：系統「地竜」と系統「竜人」両方）
     exSymbol?: Color // この色のEXシンボルを持つ（CardData.symbolEx かつ symbol にこの色。26系「黄のEXシンボルを持つ」）
     team?: string // このチームに所属するカードだけ（26系【チーム：X】。カード静的な team 配列を見る。「【レッドステラ】を持つ」参照はこの軸）
+    sameTeamAsSelf?: true // 発生源（合体中ブレイヴならホスト）と1つ以上同じチームに所属する個体だけ（基準がチームを持たないときは対象なし。Q20941・Q20943。BSC23-042-1・23-043-2）
     cost?: { max?: number; min?: number; in?: number[]; notIn?: number[] } // in＝いずれかのコストと一致。notIn＝付与コスト込みでどのコストも一致しない
     costIgnoringBraves?: number | { max?: number; min?: number } // 合体ブレイヴのコストを0として数えたコスト（instCostWithoutBraves）への絞り込み。数値＝完全一致、{max/min}＝範囲。通常の cost 軸とは独立に AND で効く（BS29-053・BS31-114。コスト0扱いはこの絞り込みの中だけで、破壊時点のコスト記録は元のまま＝Q19343・Q19344・Q25425。解決中の他の効果にも及ばない＝Q25426）
     colorNotInRevealed?: true // **データ専用の印**：revealOpponentBurst の then の中だけで書く。オープンしたカードの色が解決時に colorNotIn へ置き換わる（色は action で運ぶ。設計の原則3）。置き換え前の形を matchesTarget は読まない

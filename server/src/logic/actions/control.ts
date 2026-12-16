@@ -18,6 +18,7 @@ import { burstTenshoTargets, hasBurstTensho } from "../keywords/tensho"
 import { rensaIgnoresCondition } from "../../../../shared/rules/rensa"
 import { fireRensaActivated, markRensa } from "../keywords/rensa"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { keywordActivatedHandItems } from "../handFreeSummon"
 import { createInstance, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder } from "../GameState"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { attachBrave, countEffectCounter, destroyCombinedBraves, recordBp, recordTimed, findSpiritAny, fireNexusDeployed, fireSummonSequence, flushBounces, markBounce, placeBurst, requestChoice, resolveAction, resolveTensho, tryInteractiveCardChoice, requestCardChoice } from "../EffectModules"
@@ -1524,7 +1525,7 @@ const handlers = {
         fireFieldEventTriggers(ctx.state, ctx.owner, "ownKeywordActivated", { pid: ctx.owner, inst }, undefined, undefined, undefined, {
             keyword: action.keyword,
             ...(leftField ? { extraSourcesSelfOnly: true as const } : {}),
-        }, leftField ? [inst] : undefined)
+        }, leftField ? [inst] : undefined, keywordActivatedHandItems(ctx.state, ctx.owner, action.keyword))
     },
     remainOnFieldSelf: remainOnFieldSelfHandler,
     suppressOpponentBurst: suppressOpponentBurstHandler,

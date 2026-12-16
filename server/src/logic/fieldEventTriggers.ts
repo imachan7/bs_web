@@ -14,7 +14,7 @@ import type { SummonedFrom } from "../types/cardInstance"
 import { battleBlockerIds } from "../type"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { currentLevel, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, suspend, resolveInOrder, withWaitingEvent } from "./GameState"
-import { countSpiritsWeighted, isMagicCard, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, ownCoresTotal, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
+import { countSpiritsWeighted, isMagicCard, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, instTeams, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, ownCoresTotal, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
 import { effectActiveOnBoard, isNonContinuousEntry } from "../../../shared/rules/effectStop"
 import { findSpiritAny, requestActivationConfirm, resolveAction, summonFreeFromHandIndex } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
@@ -40,6 +40,25 @@ function bindLowerCostPick(action: EffectAction, maxCost: number): EffectAction 
         let changed = false
         const actions = action.actions.map((a) => {
             const bound = bindLowerCostPick(a, maxCost)
+            if (bound === undefined) return a
+            changed = true
+            return bound
+        })
+        return changed ? { ...action, actions } : undefined
+    }
+    return undefined
+}
+
+// pick の sameTeamAsEventSubject をイベント主体のチーム集合（team 配列）に置き換えた action を返す（BSC23-045-2）
+function bindEventSubjectTeamPick(action: EffectAction, teams: string[]): EffectAction | undefined {
+    if (action.type === "moveCards" && action.pick?.sameTeamAsEventSubject) {
+        const { sameTeamAsEventSubject: _s, ...pickRest } = action.pick
+        return { ...action, pick: { ...pickRest, team: teams } }
+    }
+    if (action.type === "sequence") {
+        let changed = false
+        const actions = action.actions.map((a) => {
+            const bound = bindEventSubjectTeamPick(a, teams)
             if (bound === undefined) return a
             changed = true
             return bound
@@ -870,11 +889,11 @@ export function fireFieldEventTriggers(
             if (effect.maxPerTurn !== undefined) markUsedOnceThisTurn(state, inst, effect.id)
             noteCoverage(effect, "fieldEvent")
             const lowerBound = bindLowerCostPick(effect.action, (eventInfo?.costs?.[0] ?? 0) - 1)
-            if (lowerBound !== undefined) {
-                firing.push({ inst, effect: bindEntry({ ...effect, action: lowerBound }, inst), repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
-                continue
-            }
-            firing.push({ inst, effect: bindEntry(effect, inst), repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
+            const actionAfterLower = lowerBound ?? effect.action
+            const subjectTeams = selfOverride !== undefined ? instTeams(state, selfOverride.pid, selfOverride.inst) : []
+            const teamBound = bindEventSubjectTeamPick(actionAfterLower, subjectTeams)
+            const boundEffect = teamBound !== undefined || lowerBound !== undefined ? { ...effect, action: teamBound ?? actionAfterLower } : effect
+            firing.push({ inst, effect: bindEntry(boundEffect, inst), repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
         }
     }
 
