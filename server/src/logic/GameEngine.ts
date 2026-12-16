@@ -51,7 +51,7 @@ import { markPayConfirmed } from "./actions/pay"
 import { ifCondMet } from "./actions/control"
 import type { ActionCtx } from "./actions/types"
 import { doUseHandBurstEffect } from "./handBurstEffect"
-import { blockDestroyCandidates, blockDestroyCostOf, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockPayCost, blockReserveToTrashCount, blockRequiredCount } from "../../../shared/block"
+import { blockDestroyCandidates, blockDestroyCostOf, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount } from "../../../shared/block"
 import {
     AWAKEN_FROM_RESERVE,
     timedContentsOn,
@@ -1609,9 +1609,17 @@ export function continueBlockDeclaration(state: GameState, pid: PlayerId, instan
             const sp = findBattler(state.players[ownerOf(id)], id)
             return sp ? getCard(sp.cardId).name : "スピリット"
         }
-        if (declared.length < required) {
+        // Lv合計の形（BSC23-014-3）は、宣言した個体のLv合計が必要数に届くまで貯める
+        const minLevelSum = blockMinLevelSum(state, attackerPidForCount, attackerForCount)
+        const declaredLevelSum = declared.reduce((n, id) => {
+            const sp = findBattler(state.players[ownerOf(id)], id)
+            return n + (sp ? currentLevel(sp).level : 0)
+        }, 0)
+        if (minLevelSum !== undefined ? declaredLevelSum < minLevelSum : declared.length < required) {
             state.battle.pendingBlockerIds = declared
-            log(state, `${state.players[pid].name}の${name(instanceId)}がブロック宣言（あと${String(required - declared.length)}体）。`)
+            log(state, minLevelSum !== undefined
+                ? `${state.players[pid].name}の${name(instanceId)}がブロック宣言（Lv合計${String(declaredLevelSum)}／${String(minLevelSum)}）。`
+                : `${state.players[pid].name}の${name(instanceId)}がブロック宣言（あと${String(required - declared.length)}体）。`)
             return null
         }
         delete state.battle.pendingBlockerIds
