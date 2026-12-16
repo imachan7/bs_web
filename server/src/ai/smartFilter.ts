@@ -87,6 +87,7 @@ const DYNAMIC_FILTER_KEYS = new Set([
     "sameIceWallColorAs",
     "maxLv1BpOfSelf",
     "sameCostAsLast",
+    "sameCostAsAnyLast",
     "maxCostAsLast",
     "maxCostAsPaid",
     "sameColorAsPaid",
