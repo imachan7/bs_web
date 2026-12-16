@@ -1,6 +1,6 @@
 // 選択待ち（PendingChoice）と、中断した処理の再開情報（ResumeFrame）。2026-09-28 に type.ts から切り出した（type.ts が re-export）。
 
-import type { CardInstance, CardType, Color, DestroyContext, GameState, MagicEntryDef, PaySource, PlayerId } from "../type"
+import type { CardInstance, CardType, Color, DestroyContext, GameState, MagicEntryDef, PaySource, PlayerId, SymbolMark } from "../type"
 import type { EffectAction } from "./effectAction"
 import type { FieldEvent } from "./fieldEvent"
 
@@ -738,6 +738,7 @@ export type ResumeFrame =
               voidCoreToSelfPerDestroyed?: true
               selfInstanceId?: string // voidCoreToSelfPerDestroyed の置き先
               thenDrawFixed?: number // destroy.thenDrawFixed：破壊できた数によらず固定枚数ドロー（「その後」。BS14-010）
+              addBpSymbols?: { bp: number; symbols: SymbolMark[]; selfInstanceId: string } // destroy.addBpSymbolsToSelf：破壊した時点のBPとシンボルの内訳を引数で運び、実際に破壊できたときだけ self へこのバトルの間追加する（SJ15-09-1）
           }
       }
     | {

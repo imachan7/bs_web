@@ -94,6 +94,14 @@ export function instanceSymbolColors(inst: CardInstance): Color[] {
     return onlyColors(extra > 0 && symbols[0] !== undefined ? [...symbols, ...new Array<SymbolMark>(extra).fill(symbols[0])] : symbols)
 }
 
+// 個体が持つシンボルの内訳（究極込み・合体ブレイヴ分・追加分込み）。破壊した個体のシンボルすべてを
+// 別の個体へ追加する効果（SJ15-09-1）が、破壊した時点の内訳を引数で運ぶために読む
+export function instanceSymbolMarks(inst: CardInstance): SymbolMark[] {
+    const { symbols, fixed } = symbolsOf(inst)
+    const extra = fixed ? 0 : inst.timedExtraSymbols ?? 0
+    return extra > 0 && symbols[0] !== undefined ? [...symbols, ...new Array<SymbolMark>(extra).fill(symbols[0])] : [...symbols]
+}
+
 // 自分のフィールドにあるシンボルが指定色だけか（Q5481・Q5482：他色としても扱うシンボルや究極シンボルがあれば false。
 // シンボルを持たないカード・無色化個体は妨げにならない。シンボルが1つも無ければ false）
 export function ownFieldOnlySymbolColor(board: Board, pid: PlayerId, color: Color): boolean {
