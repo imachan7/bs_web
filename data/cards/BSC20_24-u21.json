@@ -1,0 +1,589 @@
+[
+  {
+    "cardId": "BSC22-131",
+    "name": "ワイルドパワー",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、スピリット1体をBP+2000する。\n自分のリザーブにソウルコアがあるとき、さらに、このターンの間、スピリット1体をBP+3000する。",
+    "effects": [
+      {
+        "id": "BSC22-131-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 2000
+                }
+              ],
+              "duration": "turn",
+              "side": "both"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "soulCoreIn": {
+                  "whose": "own",
+                  "zone": "reserve"
+                }
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "bp",
+                    "amount": 3000
+                  }
+                ],
+                "duration": "turn",
+                "side": "both"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-132",
+    "name": "バインディングソーン",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット1体を疲労させる。\n自分のリザーブにソウルコアがあるとき、さらに、このターンの間、自分のスピリット1体をBP+3000する。",
+    "effects": [
+      {
+        "id": "BSC22-132-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "soulCoreIn": {
+                  "whose": "own",
+                  "zone": "reserve"
+                }
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "bp",
+                    "amount": 3000
+                  }
+                ],
+                "duration": "turn",
+                "side": "own"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-133",
+    "name": "パワーオーラ",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n自分はデッキから1枚ドローする。\nこのターンの間、自分のスピリット/アルティメットすべてをBP+3000する。",
+    "effects": [
+      {
+        "id": "BSC22-133-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 3000
+                }
+              ],
+              "duration": "turn",
+              "all": true,
+              "side": "own",
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-134",
+    "name": "ギャザーフォース",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "U",
+    "limited": false,
+    "effect": "メイン：\nボイドからコア1個を自分のリザーブに置く。\nコストの支払いに[ソウルコア]を使用していたら、さらに、このターンの最初のアタックの間、相手はバーストを発動できない。\nフラッシュ：\nこのターンの間、スピリット1体をBP+1000する。",
+    "effects": [
+      {
+        "id": "BSC22-134-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "reserve",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "battleLock",
+                    "lock": "burst"
+                  }
+                ],
+                "duration": "firstAttackBattle"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC22-134-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 1000
+            }
+          ],
+          "duration": "turn",
+          "side": "both"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-135",
+    "name": "リレイションソウル",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、疲労状態の相手のスピリット/アルティメット1体につき、スピリット1体をBP+5000する。",
+    "effects": [
+      {
+        "id": "BSC22-135-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 5000,
+              "amountCounter": {
+                "opponentSpirits": {
+                  "rested": true,
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ],
+          "duration": "turn",
+          "side": "both"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-136",
+    "name": "ハンドリバース",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C,U",
+    "limited": false,
+    "effect": "メイン：\n自分の手札すべて(最低1枚以上)を破棄する。\nその後、相手の手札1枚につき、自分はデッキから1枚ドローする。\nさらに、コストの支払いに[ソウルコア]を使用していたら、自分はデッキから1枚ドローする。\nフラッシュ：\nこのターンの間、スピリット1体をBP+3000する。",
+    "effects": [
+      {
+        "id": "BSC22-136-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": "all"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "then": {
+                "type": "draw",
+                "count": 1,
+                "countCounter": "opponentHand"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC22-136-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ],
+          "duration": "turn",
+          "side": "both"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-137",
+    "name": "フェザーバリア",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、バトルしている自分のスピリット/アルティメット1体は、相手の効果すべてを受けない。",
+    "effects": [
+      {
+        "id": "BSC22-137-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "immune"
+            }
+          ],
+          "duration": "turn",
+          "side": "own",
+          "count": 1,
+          "filter": {
+            "inBattle": true,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-138",
+    "name": "バインディングウッズ",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "メイン：\n色1色を指定する。\n指定した色のスピリットすべてを疲労させる。\nフラッシュ：\nコストの支払いに[ソウルコア]を使用していたら、色1色を指定する。\n指定した色のスピリットすべてを疲労させる。",
+    "effects": [
+      {
+        "id": "BSC22-138-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "declare",
+          "what": "color",
+          "then": {
+            "type": "exhaust",
+            "count": 1,
+            "all": true,
+            "anySide": true,
+            "filter": {
+              "declared": "match"
+            }
+          }
+        }
+      },
+      {
+        "id": "BSC22-138-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "declare",
+            "what": "color",
+            "then": {
+              "type": "exhaust",
+              "count": 1,
+              "all": true,
+              "anySide": true,
+              "filter": {
+                "declared": "match"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-X03",
+    "name": "キングタウロス大公",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 8,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "殻虫",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 9,
+        "bp": 24000
+      }
+    ],
+    "symbol": [
+      "green",
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のスピリット1体につき、ボイドからコア1個をこのスピリットに置く。\nLv2･Lv3『このスピリットのアタック時』\nバトルしている相手のスピリットが消滅/破壊されたとき、相手のライフのコア1個を相手のトラッシュに置く。\nこのスピリットの[ソウルコア]を自分のリザーブに置くことで、このバトルの間、相手はフラッシュ効果を使えない。",
+    "effects": [
+      {
+        "id": "BSC22-X03-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1,
+          "countCounter": {
+            "ownSpirits": {}
+          }
+        }
+      },
+      {
+        "id": "BSC22-X03-e2",
+        "kind": "battleWon",
+        "role": "attacker",
+        "selfOnly": true,
+        "onBattleOpponentLeft": true,
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "trash"
+        }
+      },
+      {
+        "id": "BSC22-X03-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "reserve"
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "battleLock",
+                "lock": "allFlash"
+              }
+            ],
+            "duration": "battle"
+          }
+        }
+      }
+    ]
+  }
+]
