@@ -185,8 +185,8 @@ function takeFromNexus(ctx: ActionCtx, pid: PlayerId, nx: CardInstance, amount: 
     return taken
 }
 
-// 相手の効果でスピリット／ネクサス／リザーブ／トラッシュからリザーブ／トラッシュへ移すとき、
-// [ソウルコア]を含めるかを持ち主に聞く（§1.3・2026-10-05 確定）。
+// 効果でスピリット／ネクサス／リザーブ／トラッシュからリザーブ／トラッシュへ移すとき、
+// [ソウルコア]を含めるかを持ち主に聞く（SOULCORE.md §5・2026-12-16 方針で自分の効果でも聞く）。
 // 答えは action.soulAnswers に溜める。resume は「この取り元の続きから」解決し直すアクション
 function soulForSource(
     ctx: ActionCtx,
@@ -517,7 +517,9 @@ const resolveSelfTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         log(state, `${sourceName}のコア除去：${getCard(self.cardId).name}のコアは取り除けなかった。`)
         return
     }
-    applyToIndividual(ctx, owner, self, amount, to, false, undefined, undefined, undefined, action.recordMovedTargets === true)
+    const soul = soulFor(ctx, action, owner, self, to, amount)
+    if (soul === "asked") return
+    applyToIndividual(ctx, owner, self, amount, to, soul === true, undefined, undefined, undefined, action.recordMovedTargets === true)
 }
 
 const resolveEventTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {

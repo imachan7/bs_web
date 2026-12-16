@@ -198,8 +198,8 @@ export type SoulCoreRemovalTarget =
     | { kind: "instance"; inst: CardInstance }
     | { kind: "reserve" | "trash"; choiceId: string }
 
-// 段4（§1.3・2026-10-05 ユーザー確定「文言の有無にかかわらず一律に聞く」）:
-// 相手の効果で、[ソウルコア]のある個体・リザーブ・トラッシュからリザーブ/トラッシュへコアを移すとき、
+// 段4（§1.3・2026-10-05 確定「文言の有無にかかわらず一律に聞く」、SOULCORE.md §5・2026-12-16 方針「自分の効果でも同じ」）:
+// 効果で、[ソウルコア]のある個体・リザーブ・トラッシュからリザーブ/トラッシュへコアを移すとき、
 // 持ち主に「ソウルコアを含めるか」を聞く。答えは効果アクションの再送（chosenOption）で戻る。
 // ボイド行きは選択なし（ソウルコアは行けないため）。非対話のデフォルトは含めない（通常コア優先）
 // 戻り値: true=含める / false=含めない / "asked"=聞いて中断した（呼び出し側はただちに抜けること）
@@ -219,8 +219,7 @@ export function soulCoreInclusionDecision(
     if (action.soulChoiceTarget === targetKey && chosenOption !== undefined) {
         return chosenOption.includes("[ソウルコア]を含める")
     }
-    // 聞く条件: 効果の持ち主と対象の持ち主が違い、ソウルコアがその場所にあり、行き先がリザーブ/トラッシュ
-    if (targetPid === actorPid) return false
+    // 聞く条件: ソウルコアがその場所にあり、行き先がリザーブ/トラッシュ（自分の効果でも相手の効果でも持ち主に聞く）
     const player = state.players[targetPid]
     const hasSoul =
         target.kind === "instance"
