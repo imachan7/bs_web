@@ -733,6 +733,21 @@ export function resumeTriggerBatch(
 // atBattleEnd の予約（BS24-103）を解決する。バトル終了時の効果は固定の順番
 // （アタッカー→ブロッカー→この予約→印の破壊→【光芒】）。同時の列にしてターンプレイヤーが選ぶ形は未対応（別の作業）
 export function resolveBattleEndActions(state: GameState): void {
+    // 任意のバトル終了（fieldEvent:"battleEnded"）：参加者の onBattleEnd の後・atBattleEnd 予約の前。
+    // バトル終了の全経路がここを通る（未ブロック・ブロックあり・離脱終了・endBattleNow・clearBattle）
+    if (state.battle && !state.winner && state.battle.battleEndedFired !== 2) {
+        const turn = state.turnPlayer
+        if (!state.battle.battleEndedFired) {
+            state.battle.battleEndedFired = 1
+            fireFieldEventTriggers(state, turn, "battleEnded", undefined, [])
+            if (state.pendingChoice || state.winner) return
+        }
+        if (state.battle && state.battle.battleEndedFired === 1) {
+            state.battle.battleEndedFired = 2
+            fireFieldEventTriggers(state, opponentOf(turn), "battleEnded", undefined, [])
+            if (state.pendingChoice || state.winner) return
+        }
+    }
     const reserved = state.battleEndActions ?? []
     if (reserved.length === 0) return
     state.battleEndActions = []

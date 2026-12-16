@@ -16,6 +16,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
     const opts = {
         surchargeBatch: true as const,
         ...(action.payCost ? { payCost: true as const } : {}),
+        ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}),
         ...(action.fullReduction ? { fullReduction: true as const } : {}),
         ...(action.costPaid ? { costPaid: true as const } : {}),
         ...(action.costOverride !== undefined ? { costOverride: action.costOverride } : {}),

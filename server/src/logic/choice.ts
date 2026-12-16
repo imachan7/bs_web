@@ -1,5 +1,6 @@
 // 効果解決中のプレイヤー選択（pendingChoice）への応答と、再開スタックの消化
 import { blockDestroyTolls } from "../../../shared/block"
+import { soulCorePaymentError } from "../../../shared/cost"
 import { isReturnWaiting, isTrashWaiting } from "../../../shared/rules/waiting"
 import { summonPayPlan } from "./summonCores"
 import { payMagicCostThenResolve } from "./magic/payThenResolve"
@@ -616,9 +617,19 @@ function resolveChoiceInner(
         const keep = (placeCores ?? info.keep ?? 0) + (info.tollKeep ?? 0)
         // 後で置くコア（keep）もフィールドから払える。フィールドから置くコアに回したぶんはいったんリザーブへ戻し、続きがリザーブから置く
         // 召喚で置くコアを含む支払い（keep あり）は、選択肢・判定と同じ summonPayPlan で払う（味方を消滅させる払い方も含む）
-        const auto = paySources === undefined && !soul ? (info.keep !== undefined ? summonPayPlan(state, info.pid, info.need + keep, info.reserveOnly === true) : costPayPlan(state, info.pid, info.need + keep)) : null
+        const requireSoul = info.requireSoulCore === true
+        const auto = paySources === undefined && !soul ? (info.keep !== undefined ? summonPayPlan(state, info.pid, info.need + keep, info.reserveOnly === true, requireSoul) : costPayPlan(state, info.pid, info.need + keep)) : null
         if (paySources === undefined && !soul && auto === null) return "コアが足りません"
         const plan = auto ?? { paySources: paySources ?? [], soulFromReserve: soul }
+        if (requireSoul) {
+            const soulErr = soulCorePaymentError({
+                cost: info.need,
+                paySoulCoreFromReserve: plan.soulFromReserve,
+                paySources: plan.paySources.filter((s) => s.soulCoreToMaintain !== true),
+                soulCore: state.players[info.pid].soulCore,
+            })
+            if (soulErr) return soulErr
+        }
         const invalid = validatePaySources(state, info.pid, info.need + keep, plan.paySources, plan.soulFromReserve)
         if (invalid) return invalid
         state.pendingChoice = null
@@ -628,7 +639,7 @@ function resolveChoiceInner(
         // リザーブへ移して reserve++ 済みなので二重加算せず、続きの召喚に placeSoulCore を渡す
         const soulFromFieldToMaintain = auto === null && plan.paySources.some((s) => s.soulCoreToMaintain === true) && keep >= 1
         const placed = auto !== null && info.keep !== undefined
-            ? payAutoPlan(state, info.pid, info.need, keep, auto).placedFromField
+            ? payAutoPlan(state, info.pid, info.need, keep, auto, requireSoul).placedFromField
             : payCost(state, info.pid, info.need, plan.paySources, keep, plan.soulFromReserve)
         state.players[info.pid].reserve += placed - (soulFromFieldToMaintain ? 1 : 0)
         if (info.need > 0) log(state, info.surcharge ? `${state.players[info.pid].name}：${getCard(info.sourceCardId).name}のために${info.need}コスト余分に支払った。` : `${getCard(info.sourceCardId).name}：${info.need}コストを支払った。`)

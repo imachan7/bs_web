@@ -122,7 +122,10 @@ export function payAssistCandidates(
             if ((effect.via ?? "shinsoku") === "shinsoku" && !summoning.flash) continue
             if (effect.minBaseCost !== undefined && summoned.cost < effect.minBaseCost) continue
             if (effect.summonedFamily !== undefined && summoned.family?.includes(effect.summonedFamily) !== true) continue
-            if (effect.summonedNameIncludes !== undefined && !summoned.name.includes(effect.summonedNameIncludes)) continue
+            if (effect.summonedNameIncludes !== undefined) {
+                const names = Array.isArray(effect.summonedNameIncludes) ? effect.summonedNameIncludes : [effect.summonedNameIncludes]
+                if (!names.some((n) => summoned.name.includes(n))) continue
+            }
             if (effect.oncePerTurn && used.includes(inst.instanceId)) continue
             // 同じネクサスが両方で候補になるときは、固有の肩代わり（payAssistByExhaust）を優先する
             const at = result.findIndex((r) => r.instanceId === inst.instanceId)
