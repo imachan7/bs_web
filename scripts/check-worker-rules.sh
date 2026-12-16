@@ -16,5 +16,6 @@ done
 for c in $(grep -o 'npm run [a-z:]*' $R | awk '{print $3}' | sort -u); do
     node -e "process.exit(require('./package.json').scripts['$c']?0:1)" || { echo "❌ $R の npm run $c が package.json に無い"; bad=1; }
 done
+n=$(wc -l < $R); [ "$n" -gt 100 ] && { echo "❌ $R が $n 行（上限100行）。古い行を消すかまとめる"; bad=1; }
 [ $bad = 0 ] && echo "✅ WORKER_RULES.md が名指しするものはすべてある"
 exit $bad
