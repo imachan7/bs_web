@@ -7,7 +7,7 @@
 // ここでは付与元と付与先を並べ、**付与前には起きず、付与後には起きる**ことを盤面の変化で確かめる。
 // 付与される action は draw / selfBuff / exhaust など様々なので、
 // 「何が起きるか」ではなく「**付与によって盤面が動くこと**」を共通の物差しにしている。
-import { assert, createGame, createInstance, effectiveBp, enableSoulCore, refreshLevelAsOverrides, runTurnStart } from "./helpers"
+import { assert, createGame, createInstance, effectiveBp, enableSoulCore, placeBurst, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { fireTrigger, resolveAction, spiritHasKeyword } from "../../server/src/logic/EffectModules"
 import type { Color } from "../../server/src/type"
@@ -131,7 +131,7 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
                     (c.cost ?? 0) >= (flt?.cost?.min ?? 0) &&
                     // keywordBody の付与は、そのキーワードを元から持つ個体には付かない（仕様）ので、持たない個体を選ぶ
                     (keywordBody === undefined ||
-                        !(c.effects ?? []).some((e2) => e2["kind"] === "keyword" && e2["keyword"] === keywordBody)) &&
+                        !(c.effects ?? []).some((e2) => (e2["kind"] === "keyword" || e2["kind"] === "triggered") && e2["keyword"] === keywordBody)) &&
                     (wantKeyword === undefined ||
                         (c.effects ?? []).some((e2) => e2["kind"] === "keyword" && e2["keyword"] === wantKeyword)),
             )
@@ -185,6 +185,21 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             const grantedFilter = grantedAction?.["filter"] as Record<string, unknown> | undefined
             if (grantedAction?.["type"] === "return" && grantedAction["to"] === "hand" && grantedFilter?.["bofuExhausted"] !== undefined && foeInst) {
                 s.bofuExhaustedThisBattle = [{ pid: "p2", instanceId: foeInst, bofuSourceInstanceId: target.instanceId }]
+            }
+            // 【起導】の付与（P15-20-1）は、付与先にソウルコアを置き、条件に合う Sバーストを1枚セットする
+            if (keywordBody === "kido") {
+                enableSoulCore(s)
+                s.players.p1.soulCore = { zone: "instance", instanceId: target.instanceId }
+                target.soulCoreOn = true
+                const thenAct = (grantedAction?.["type"] === "pay" ? grantedAction["then"] : grantedAction) as Record<string, unknown> | undefined
+                const burstColor = (thenAct?.["filter"] as Record<string, unknown> | undefined)?.["color"]
+                const wantBurstColors = typeof burstColor === "string" ? [burstColor] : Array.isArray(burstColor) ? (burstColor as string[]) : []
+                const sBurst = CARDS.find(
+                    (c) =>
+                        (wantBurstColors.length === 0 || wantBurstColors.some((col) => (c.colors ?? []).includes(col))) &&
+                        (c.effects ?? []).some((e2) => e2["kind"] === "burst" && e2["sBurst"] === true),
+                )
+                if (sBurst) placeBurst(s, "p1", sBurst.cardId)
             }
 
             // 付与前：同じ誘発を撃っても何も起きない
