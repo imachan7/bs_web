@@ -225,18 +225,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasBounceImmunity`（fn）：発生源の持ち主の familyFilter/colorFilter 一致スピリットは、相手の効果によるバウンス
 - `cantBounceActive`（fn）：globalConstraint cantBounce。発生源の持ち主基準の phase/turn を見るので hasGlobalConstraint ではなく専用に走査する
 - `hasDestroyImmunity`（fn）
-- `hasTimedUnblockable`（fn）：この個体にいま掛かっている期間つき効果の内容（docs/design/TIMED_EFFECTS.md）。1体指定と「すべて」の両方を追加順に返す。
-- `timedContentsOn`（fn）
-- `uTriggerDestroyBpBonusOn`（fn）：この個体（アルティメット）に掛かっている uTriggerDestroyBpBonus の合計。destroyBpThresholdBonus の期間つき版（SJ14-27-3）。
-- `timedRecordsOn`（fn）：記録を出した側（ownerPid）が要る判定のために、当たった記録そのものを記録順で返す
-- `timedKeywords`（fn）：この個体に期間つき効果で与えられたキーワード（colors＝【装甲】の色）
-- `timedRecordsFor`（fn）：このプレイヤーに掛かっている期間つき効果の記録
-- `timedContentsFor`（fn）：このプレイヤーに掛かっている期間つき効果の内容
-- `isBeforeBlockWindow`（fn）：ブロック宣言前のフラッシュタイミングか。ブロックされずにライフで受ける場合はその場でバトルが終わるので、
-- `handCardBanned`（fn）：手札のカードを使えない期間つき制約（cantUseHandCardsForPid）に掛かるか。掛かるなら理由、掛からなければ null
-- `magicUseWindowDenial`（fn）：useWindow:"beforeBlock" のマジックを、いまの場面で使えるか。使えないなら理由
-- `timedPlayerRules`（fn）：このプレイヤーに掛かっている「このターンの間」の制約
-- `timedBattleContents`（fn）：このバトルの解決方法（比べるもの・勝敗の逆転）
 - `battleLockedByConstraint`（fn）：globalConstraint "battleLockWhileBattling"：holderPid が lock を封じられているか。発生源（合体中のブレイヴはホスト）が
 - `timedFlashLocked`（fn）：期間つき効果で、このバトルの間フラッシュで手札のカードを使えないか
 - `magicUseBanKind`（fn）：このマジックが使用禁止なら、その理由の軸（色かコストか）。色とコストの両方に掛かるときは色を返す
@@ -493,6 +481,21 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `trashCardNameMatches`（fn）：トラッシュ（インスタンスを持たない、cardIdだけのゾーン）のカード名照合。cardNameContainsのトラッシュ版。
 - `matchesCostFilter`（fn）：コスト範囲の判定（TargetFilter.cost）。
 - `instMatchesCostFilter`（fn）：フィールド上のインスタンスに対するコスト範囲の判定。実コストに加えて
+
+## shared/rules/timedRecords.ts
+
+- `hasTimedUnblockable`（fn）：この個体にいま掛かっている期間つき効果の内容（docs/design/TIMED_EFFECTS.md）。1体指定と「すべて」の両方を追加順に返す。
+- `timedContentsOn`（fn）
+- `uTriggerDestroyBpBonusOn`（fn）：この個体（アルティメット）に掛かっている uTriggerDestroyBpBonus の合計。destroyBpThresholdBonus の期間つき版（SJ14-27-3）。
+- `timedRecordsOn`（fn）：記録を出した側（ownerPid）が要る判定のために、当たった記録そのものを記録順で返す
+- `timedKeywords`（fn）：この個体に期間つき効果で与えられたキーワード（colors＝【装甲】の色）
+- `timedRecordsFor`（fn）：このプレイヤーに掛かっている期間つき効果の記録
+- `timedContentsFor`（fn）：このプレイヤーに掛かっている期間つき効果の内容
+- `isBeforeBlockWindow`（fn）：ブロック宣言前のフラッシュタイミングか。ブロックされずにライフで受ける場合はその場でバトルが終わるので、
+- `handCardBanned`（fn）：手札のカードを使えない期間つき制約（cantUseHandCardsForPid）に掛かるか。掛かるなら理由、掛からなければ null
+- `magicUseWindowDenial`（fn）：useWindow:"beforeBlock" のマジックを、いまの場面で使えるか。使えないなら理由
+- `timedPlayerRules`（fn）：このプレイヤーに掛かっている「このターンの間」の制約
+- `timedBattleContents`（fn）：このバトルの解決方法（比べるもの・勝敗の逆転）
 
 ## shared/rules/triggerCounterFree.ts
 
