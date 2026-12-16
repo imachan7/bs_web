@@ -18,6 +18,7 @@ import {
     gateTargetedApply,
     resistanceAgainst,
     checkExhaustOnCoreChange,
+    recordCorePlaced,
     destroySpirit,
     findSpiritAny,
     millDeck,
@@ -361,6 +362,7 @@ const moveCoresLeavingOneHandler: ActionHandler<"moveCoresLeavingOne"> = (ctx, a
     }
     inst.cores -= moved
     dest.cores += moved
+    recordCorePlaced(state, dest, owner === pid)
     log(
         state,
         `${sourceName}：${getCard(inst.cardId).name}のコア${moved}個を${getCard(dest.cardId).name}へ移した。（移し先は簡略化）`,
@@ -432,6 +434,9 @@ const swapOpponentCoresHandler: ActionHandler<"swapOpponentCores"> = (ctx, actio
             state,
             `${sourceName}：${getCard(a.cardId).name}（${beforeA}個→${beforeB}個）と${getCard(b.cardId).name}（${beforeB}個→${beforeA}個）のコアを入れ替えた。`,
         )
+        // 相手の効果でコアが置かれた側（増えた側・ソウルコアが移った側）に履歴を残す
+        if (beforeB > beforeA || (soulOnB && !soulOnA)) recordCorePlaced(state, a, false)
+        if (beforeA > beforeB || (soulOnA && !soulOnB)) recordCorePlaced(state, b, false)
         // コアが減った側は「効果でコアを取り除かれた」扱いの誘発と、維持コア割れの消滅を処理する
         for (const [inst, before] of [
             [a, beforeA],

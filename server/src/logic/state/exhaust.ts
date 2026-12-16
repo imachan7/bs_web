@@ -11,6 +11,12 @@ import { exhaustDenial } from "../exhaustGate"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { effectSources, instAllCosts, instColors, instFamilies, instHasColor, refreshBlockedByRule } from "../../../../shared/rules"
 
+// コアを置いた履歴を記録する（召喚時の維持コア配置は呼ばない Q11719）。
+// 同ターン内に後から自分の効果で置かれても上書きされないよう、自分の効果以外（!byOwnEffect）のときだけターン番号を残す
+export function recordCorePlaced(state: GameState, inst: CardInstance, byOwnEffect: boolean): void {
+    if (!byOwnEffect) inst.corePlacedByNonOwnEffectTurn = state.turn
+}
+
 export function checkExhaustOnCoreChange(
     state: GameState,
     affectedPid: PlayerId,

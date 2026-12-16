@@ -91,6 +91,7 @@ export interface CardInstance {
     levelCostLv1LockContinuous?: number // 継続的な「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）。最低Lvのコストをこの値に固定し、levelCostBonusContinuous では変えない。refreshLevelAsOverrides が毎回再計算し、instLevels が反映する
     levelAsContinuous?: number // 継続的な「Lv◯として扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（ナイフ投げのジャグリーン／トパーズの流星）
     bpZeroTurn?: number // 最後に BP が 0超→0 になったターン（firstZeroOfSpiritThisTurn 用。recordBp と fireBpReachedTriggers が書く）
+    corePlacedByNonOwnEffectTurn?: number // 自分の効果以外（手動移動・合体・相手の効果）でコアが置かれた最新ターン（召喚時の維持コアは含まない Q11719。BSC22-006）
     timedLevel?: number // 期間つき効果の「Lv◯として扱う」の写し（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す。直接書かない）
     lifeCapThisTurn?: number // 期間つき効果（lifeCap）から作り直す写し。このスピリットがこのターンに同じ側のライフを減らせる合計の上限（lifeDealtThisTurn と比べる。26RBS03-079）
     lifeDamageNegatedFor?: PlayerId // 期間つき効果の一覧（noLifeDamage）から作り直す写し。守られるプレイヤー＝記録を出した側

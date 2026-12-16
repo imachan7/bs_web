@@ -95,7 +95,7 @@ import {
 } from "../../../shared/rules"
 import { randomId } from "../../../shared/randomId"
 import { lastCoresCount, lastDestroyedCountOf, lastDestroyedSymbolsOf, lastPlacedCoresOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
-import { checkExhaustOnCoreChange } from "./state/exhaust"
+import { checkExhaustOnCoreChange, recordCorePlaced } from "./state/exhaust"
 export type { KeywordInfo }
 export { TENSHO_SUBSTITUTE_REST, TENSHO_SUBSTITUTE_DUMP, TENSHO_SUBSTITUTE_HAND, TENSHO_SUBSTITUTE_HAND_DUMP, tenshoSpecOf, tenshoCandidates, resolveTensho, fireTenshoEvent, flushPendingTenshoEvent, dumpAllCoresTensho, tenshoAfterTargetTrigger, applyTenshoSubstitute, applyTenshoSubstituteCrossSource, tenshoDumpAndDestroy } from "./keywords/tensho"
 export { millCapBonusFor, hasFunsaiOnBlock, resolveFunsai } from "./keywords/funsai"
@@ -105,7 +105,7 @@ export { bofuCountFor, hasBofuOnBlock, hasBofuChooserSelf } from "./keywords/bof
 export { hasKoboOnBlock, resolveKoboOnBattleEnd } from "./keywords/kobo"
 export { millDeck, applyDeckMillNegate, declineDeckMillNegate } from "./zones/mill"
 import { millAllowed, noteMilled } from "./zones/mill"
-export { checkExhaustOnCoreChange, exhaustSpirit, exhaustNexus, heavyExhaustSpirit, refreshSpirit, fireRefreshedSideEvents, fireExhaustedTriggers, isRefreshBlockedByMark, canExhaustNexus } from "./state/exhaust"
+export { checkExhaustOnCoreChange, recordCorePlaced, exhaustSpirit, exhaustNexus, heavyExhaustSpirit, refreshSpirit, fireRefreshedSideEvents, fireExhaustedTriggers, isRefreshBlockedByMark, canExhaustNexus } from "./state/exhaust"
 export { offerOpponentMainEndMagic, applyProvocationUse } from "./magic/cast"
 export {
     activeConstraints,
@@ -854,6 +854,8 @@ type PlaceCoresOnSpiritOpts = {
     from?: string | undefined
     srcType?: CardType | undefined
     srcExtraTypes?: CardType[] | undefined
+    // 効果の実行者（既定は持ち主自身）。持ち主と違えば「自分の効果以外で置いた」として記録する
+    actorPid?: PlayerId | undefined
 }
 
 // このスピリットに効果でコアが置かれるときの追加数（coreBonus）。コアを置く各アクション（placeCores 等）が参照する
@@ -958,7 +960,7 @@ export function coreStepToLifeActive(state: GameState, pid: PlayerId): boolean {
     return false
 }
 
-// 対象スピリットへ「効果で」コアを置く共通処理。coreBonus ぶんをボイドから追加する。ownerPid は inst の持ち主（checkExhaustOnCoreChange の viaEffect 判定用）
+// 対象スピリットへ「効果で」コアを置く共通処理。coreBonus ぶんをボイドから追加する。ownerPid は inst の持ち主
 export function placeCoresOnSpirit(
     state: GameState,
     inst: CardInstance,
@@ -988,6 +990,7 @@ export function placeCoresOnSpirit(
             )
         }
     }
+    recordCorePlaced(state, inst, (opts?.actorPid ?? ownerPid) === ownerPid)
     checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: false })
 }
 

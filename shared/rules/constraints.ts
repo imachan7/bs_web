@@ -124,6 +124,10 @@ export function activeConstraintsWithSource(
             const color = c.unlessOpponentHasColorSpirit
             return !board.players[oppPid].field.spirits.some((s) => instHasColor(s, color))
         })
+        .filter((c) => {
+            if (c.type !== "cantAttack" || c.ifCorePlacedByNonOwnEffectThisTurn !== true) return true
+            return inst.corePlacedByNonOwnEffectTurn === board.turn
+        })
         // unblockableBy の条件つき（BS03鷹人ホークアイLv2：自分のフィールドに紫のネクサスがあるとき
         // だけブロックされない）。条件を満たさない間は制約自体を外す
         .filter((c) => {

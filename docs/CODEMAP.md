@@ -738,7 +738,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `drawStepBonusFor`（fn）：持ち主のドローステップで引く枚数の追加数（kind: "drawStepBonus"）。uniqueByName は同名の発生源を1回だけ数える
 - `coreStepBonusFor`（fn）：持ち主のコアステップで得られるコアの追加数（kind:"coreStepBonus"）。フィールド（スピリット＋ネクサス）の発動条件を満たす発生源をすべて合算する。
 - `coreStepToLifeActive`（fn）：コアステップの「リザーブに置く1個」をライフに置くか（kind:"coreStepBonus".toLife。BS19-092）。
-- `placeCoresOnSpirit`（fn）：対象スピリットへ「効果で」コアを置く共通処理。coreBonus ぶんをボイドから追加する。ownerPid は inst の持ち主（checkExhaustOnCoreChang…
+- `placeCoresOnSpirit`（fn）：対象スピリットへ「効果で」コアを置く共通処理。coreBonus ぶんをボイドから追加する。ownerPid は inst の持ち主、actorPid は効果の実行者（既定は持ち主…
 - `voidCoreToOwnTrash`（fn）：ボイドからコアcount個を直接、持ち主のトラッシュに置く。スピリット上のコアを取り除く処理ではないので checkExhaustOnCoreChange は呼ばない
 - `sweepLevelCostDepletion`（fn）：維持コア（Lv1に必要なコア数。Lvコスト上昇・Lv1コスト固定を反映した今の値）を下回った個体を、
 - `findSpiritAny`（fn）
@@ -1825,6 +1825,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/state/exhaust.ts
 
+- `recordCorePlaced`（fn）：コアを置いた履歴を記録する（召喚時の維持コア配置は呼ばない Q11719）。
 - `checkExhaustOnCoreChange`（fn）
 - `exhaustSpirit`（fn）：スピリットを疲労させる唯一の入口。すでに疲労していれば何もしない（誘発も起きない）。
 - `exhaustNexus`（fn）：ネクサスを疲労させる入口（スピリットの exhaustSpirit に対応）。ネクサスの疲労は経路が散っていたので、
