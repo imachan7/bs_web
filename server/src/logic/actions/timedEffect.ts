@@ -1173,9 +1173,12 @@ function placeTriggerSwap(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
             return
         }
         const pid = action.side === "both" ? rulePid(ctx, "both") : owner
-        recordFrom(ctx, { content: [content], target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter: {} }, until: "turn", ownerPid: owner })
+        const filter = action.filter ? normalizeFilter(ctx, action) : {}
+        if (filter === SELF_REQUIRED) return
+        recordFrom(ctx, { content: [content], target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter }, until: "turn", ownerPid: owner })
         const who = pid === undefined ? "お互いの" : `${state.players[owner].name}の`
-        log(state, `${sourceName}：このターンの間、${who}スピリットの『ブロック時』効果は『アタック時』に発揮される。`)
+        const kindLabel = filter.kinds?.includes("ultimate") ? "スピリット/アルティメット" : "スピリット"
+        log(state, `${sourceName}：このターンの間、${who}${kindLabel}の『ブロック時』効果は『アタック時』に発揮される。`)
         return
     }
     // ブロック時→アタック時は『ブロック時』効果を持つスピリットだけが候補で、候補が2体以上なら選ばせる。

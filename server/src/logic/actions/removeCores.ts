@@ -1,5 +1,6 @@
 // コアを「取り除く」器（R5。旧 coreRemove 系28種の統合先。旧ハンドラは data 移行が済むまで cores.ts に残す）。
 // スキーマは docs/design/CORE_UNIFY_REMOVE.md §3。
+import { hasNexusEffectImmunity } from "../../../../shared/rules/resistance"
 import { takeCoreGainAllowance } from "../coreGainCap"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
@@ -576,7 +577,7 @@ const resolveAllTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
                 list.push({ pid, inst: s })
             }
         }
-        if (takesNexusCandidates(from, filter)) {
+        if (takesNexusCandidates(from, filter) && !hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)) {
             for (const n of state.players[pid].field.nexuses) {
                 if (n.cores <= 0) continue
                 if (!matchesTarget(state, pid, n, filter, self?.instanceId)) continue
@@ -663,7 +664,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
                 if (!canTakeCoresFrom(state, pid, s, owner, srcColors, srcType)) continue
                 list.push({ pid, inst: s })
             }
-            if (wantsNexus) {
+            if (wantsNexus && !hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)) {
                 for (const n of state.players[pid].field.nexuses) {
                     if (excludeIds.includes(n.instanceId)) continue
                     if (!matchesTarget(state, pid, n, filter, self?.instanceId)) continue

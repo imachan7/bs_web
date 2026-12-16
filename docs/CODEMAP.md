@@ -442,6 +442,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isExhaustImmuneOnBoard`（fn）：【疲労しない】（kind:"exhaustImmunityGrant"。トランプの王国）。
 - `continuousEffectReaches`（fn）：相手の継続効果（相手に与える制約・常時のBP増減・期間つきの範囲効果・指定アタック）が、この個体に届くか。
 - `hasFullEffectImmunity`（fn）
+- `hasNexusEffectImmunity`（fn）：お互いのネクサスすべてが、発生源の持ち主から見た相手の against 種別効果（バースト除く）を受けないか（BSC22-X04-2・Q11778・Q11779）
 
 ## shared/rules/soulCore.ts
 
@@ -1081,6 +1082,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveBattle`（fn）：ブロック成立後のバトル解決：BP比較で敗者を破壊（同値は相打ち）
 - `resumeBattleCompare`（fn）：「バトル解決時」誘発が中断したあとの続き（drainResumeStack から呼ぶ）。誘発で2体のどちらかが場を離れていたら BP を比べない
 - `resumeBattleResolution`（fn）：中断されていたバトル解決の続き（drainResumeStack から呼ぶ）
+- `endBattleNow`（fn）：効果による「ただちにバトルを終了させる」（endBattle。Q26155・Q26158）：
 
 ## server/src/logic/blockDeclared.ts
 

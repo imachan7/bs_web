@@ -3,7 +3,7 @@ import type { EffectAction } from "./effectAction";
 import type { CantRefreshDef } from "./cantRefresh";
 import type { LifeGuardDef } from "./lifeGuard";
 import type { CoresProtectedRule } from "./coresProtected";
-import { Phase, Color, CardType, FamilyFilter, TriggerEvent, Keyword, BurstEvent, ResolvedTargetFilter } from "../type";
+import { Phase, Color, CardType, FamilyFilter, TriggerEvent, Keyword, BurstEvent, ResolvedTargetFilter, ImmuneSource } from "../type";
 
 // kind: "constraint" は発生源自身への制約だが、こちらは発生源の持ち主に関係なく両陣営のスピリット／ネクサスすべてに効く
 // （RuleValidator.hasGlobalConstraint 経由）。片側限定の型は「発生源の持ち主」「相手」と明記してある。
@@ -41,6 +41,7 @@ export type GlobalConstraintDef =
     | { type: "ownLifeDamageToTrashByKeyword"; keyword: Keyword } // 発生源の持ち主の、指定キーワードを持つスピリットのアタックで減る相手のライフのコアは、リザーブでなく相手のトラッシュに置かれる（battleResolve のライフ受けが見る）
     | { type: "noBpCompareDestroy" } // 両陣営のスピリットはBP比べでは破壊されない（バトル自体は成立し、効果による破壊は通常どおり）
     | { type: "nexusIndestructible" } // すべてのネクサスは破壊されない（両陣営）
+    | { type: "allNexusesImmuneToEffects"; against: ImmuneSource[] } // お互いのネクサスすべては、発生源の持ち主から見た相手の against 種別の効果（バースト除く）を受けない（BSC22-X04-2・Q11778・Q11779）
     | { type: "combinedBraveIndestructible" } // 発生源自身（このスピリット）に合体中のブレイヴは破壊されない（BS19-040【合体時】「このスピリットのブレイヴは破壊されない」）。ブレイヴだけを破壊する効果は不発。合体元が破壊されてもブレイヴは「残す」の確認なしで場に残る（コアの支払いは通常の残す手順と同じ）
     | LifeGuardDef
     | { type: "braveCostAs"; value: number; selfOnly?: true; unlessHostHasXU?: true } // 合体スピリット／アルティメットのコストに足すブレイヴ分を value として扱う（BS22-050 は両陣営で value:0、BS30-X08-3 は value:2）。selfOnly は発生源のブレイヴ1枚ぶんだけ（SD26-X02）。unlessHostHasXU は合体先の今のLvで有効な効果に XU を持つものがあれば適用しない（SD28-X02。Lv が変わるたびに組み直される）

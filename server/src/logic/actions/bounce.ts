@@ -12,7 +12,7 @@ import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { findNexus, getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { applyBothSidesRedirectToCandidates, returnNexusToDeckBottom, returnNexusToDeckTop, voidCoreToOwnTrash, bothSidesPids, askPayToNegateIfNeeded, gateTargetedApply, resistanceAgainst, detachBravesOnLeave, findSpiritAny, isResisted, notifyHandGained, pickAnySideByBp, pickAnySideCandidates, pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestChoice, requestUpToChoice, returnNexusToHand, returnSpiritToDeckBottom, markBounce, flushBounces, returnSpiritToDeckTop, returnSpiritToHand, tryInteractiveTargetChoice } from "../EffectModules"
-import { bravesOf, burstZoneChoiceId, countNexusesWeighted, effectiveBp, heavyArmorColorsOf, instColors, hasGlobalConstraint, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
+import { bravesOf, burstZoneChoiceId, countNexusesWeighted, effectiveBp, heavyArmorColorsOf, instColors, hasGlobalConstraint, hasNexusEffectImmunity, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
 import { markNexusBounce } from "../returnMoveOrder"
 import { burstCardIgnoresEffects } from "../keywords/burst"
 import { instBaseCost } from "../../../../shared/rules/level"
@@ -446,7 +446,12 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
         if (action.bounceProgress === undefined) recordMoved(state, []) // 戻したカードの記録（「ネクサスを戻したなら」が読む）。何も戻せなかった道筋でも空にする
         // voidCoreToOwnTrashIfOpponent は「戻したカードが相手のもの」を if で書けないので軸のまま持つ
         const voidCore = action.to === "hand" ? action.voidCoreToOwnTrashIfOpponent : undefined
+        const nexusImmune = hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
         const bounceOne = (pid: PlayerId, nexus: CardInstance): void => {
+            if (nexusImmune) {
+                log(state, `${getCard(nexus.cardId).name}は${sourceName}の効果を受けなかった（効果を受けない状態）。`)
+                return
+            }
             // ownNexusIndestructible の alsoBounce（BS28-068）：相手の効果では手札に戻らない。
             // ネクサスの戻しは markBounce を通らないので、戻す時点でここで止める（デッキの上・下へは防がない）
             if (!toDeck && hasOwnNexusBounceProtection(state, pid, nexus, { sourcePid: owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) })) {
@@ -523,10 +528,12 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
             }
             if (state.interactiveTargets) {
                 // 封印された魔導書Lv1：片側だけに変更する選択が済んでいればその側のネクサスに絞る
-                const candidates = applyBothSidesRedirectToCandidates(state, srcType, [
-                    ...state.players[opp].field.nexuses,
-                    ...state.players[owner].field.nexuses,
-                ])
+                const candidates = nexusImmune
+                    ? []
+                    : applyBothSidesRedirectToCandidates(state, srcType, [
+                          ...state.players[opp].field.nexuses,
+                          ...state.players[owner].field.nexuses,
+                      ])
                 requestChoice(
                     state,
                     owner,
@@ -542,7 +549,7 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
         let picked = action.bounceProgress !== undefined ? targetInstanceId : undefined
         const limit = typeof action.count === "number" ? action.count : 1
         for (let i = action.bounceProgress ?? 0; i < limit; i++) {
-            const cands = state.players[opp].field.nexuses
+            const cands = nexusImmune ? [] : state.players[opp].field.nexuses
             let nexus: CardInstance | undefined
             if (picked !== undefined) {
                 nexus = cands.find((n) => n.instanceId === picked)
@@ -582,7 +589,9 @@ function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn): void {
     const spirits = action.nexus === "also"
         ? pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "bounce")
         : []
-    const nexuses = [...oppField.nexuses]
+    const nexuses = hasNexusEffectImmunity(state, ctx.owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
+        ? []
+        : [...oppField.nexuses]
     const count = action.count ?? 1
     let ids: string[] | null
     if (state.interactiveTargets) {

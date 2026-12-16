@@ -1,5 +1,6 @@
 // 疲労・回復系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
+import { hasNexusEffectImmunity } from "../../../../shared/rules/resistance"
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { isReturnWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
@@ -503,8 +504,9 @@ function exhaustOwnNexus(ctx: ActionCtx, action: ExhaustNum): void {
 function exhaustNexusOrSpirit(ctx: ActionCtx, action: ExhaustNum): void {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
     const oppField = state.players[opp].field
+    const nexusImmune = hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
     // 疲労状態のスピリット／ネクサスも選べる（確定規則298行目）。選んだ分は excludeIds で除く
-    const nexusCandidates = () => oppField.nexuses.filter((n) => !action.excludeIds?.includes(n.instanceId))
+    const nexusCandidates = () => (nexusImmune ? [] : oppField.nexuses.filter((n) => !action.excludeIds?.includes(n.instanceId)))
     const spiritCandidates = () =>
         action.nexus === "also"
             ? oppField.spirits.filter((s) => !action.excludeIds?.includes(s.instanceId) && !isResisted(state, opp, s, { ...attemptOf(ctx, "exhaust", action.all ? "area" : "targeted"), probing: true }))

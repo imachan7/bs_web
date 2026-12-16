@@ -2,7 +2,7 @@
 //
 // 「〜されない／できない」は対象に取られることを防がない（10-30 の一般則）。疲労させる入口
 // （exhaustSpirit／exhaustNexus）がここを聞き、コストの候補だけは呼び出し側が先に外す（canExhaustNexus）
-import { isExhaustImmuneOnBoard } from "../../../shared/rules/resistance"
+import { hasNexusEffectImmunity, isExhaustImmuneOnBoard } from "../../../shared/rules/resistance"
 import { hasGlobalConstraint } from "../../../shared/rules"
 import type { CardInstance, CardType, GameState, PlayerId } from "../type"
 import { canExhaustNexus } from "./state/exhaust"
@@ -17,6 +17,9 @@ export type ExhaustAttempt = {
 
 export function exhaustDenial(state: GameState, a: ExhaustAttempt): string | null {
     if (state.players[a.ownerPid].field.nexuses.includes(a.target)) {
+        if (a.actorPid !== undefined && hasNexusEffectImmunity(state, a.actorPid, a.sourceType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)) {
+            return "効果を受けない状態"
+        }
         return canExhaustNexus(state, a.ownerPid) ? null : "相手のネクサスは疲労させられない"
     }
     if (a.actorPid !== undefined && a.actorPid !== a.ownerPid && isExhaustImmuneOnBoard(state, a.ownerPid, a.target, a.sourceType)) {
