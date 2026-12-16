@@ -66,6 +66,7 @@ const VERIFIED: Record<string, string> = {
     "BS29-017": "BS22-X03 と同じ（【分身】）",
     "BS33-028": "BS22-X03 と同じ（【分身】）",
     "BS33-030": "BS22-X03 と同じ（【分身】）",
+    "BSC24-024": "BS22-X03 と同じ（【分身】）",
     "BS25-023": "「重ねることで」は bunshinStack アクションが「重ねますか？」の確認（断れる）を必ず出す。重ねる分身がいなければ聞かない",
     "BS25-069": "uTriggerPlacedCostBonus の payUnderCard は uTrigger.ts の段1.5（placedPay）がヒット判定の前に「下のカード1枚を破棄しますか？」の確認（断れる）を札ごとに出す（Q22593）。下のカードが無ければ聞かない",
 }
