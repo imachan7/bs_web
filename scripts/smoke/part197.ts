@@ -346,7 +346,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // ネクサスが発生源で自分のスピリット/アルティメットを回復する効果（BS34-063-1）は、
             // 自分側に疲労したスピリットが無いと盤面が動かない
             if (src.type === "nexus" && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) {
-                const restedOwn = s.players.p1.field.spirits[0] ?? put(s, "p1", foe, coresFor(foe, 1))
+                const restedOwn = actFamInst ?? s.players.p1.field.spirits[0] ?? put(s, "p1", foe, coresFor(foe, 1))
                 restedOwn.isRested = true
             }
             // ソウルコアの置き先そのものを回復させる形（paidDestination。BS32-067-2）は、
@@ -536,12 +536,13 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 fireSubject.inst.waiting = { kind: "vanish", event: "part197-vanish", levelAtVanish: 1 }
                 vanishInfo = { vanishEvent: "part197-vanish" }
             }
-            // soulCorePlaced は持ち主・置き先・原因を引数で渡す（soulCorePlacedBy／soulCorePlacedTo の絞り込み。BS31-008-2）
+            // soulCorePlaced は持ち主・置き先・原因を引数で渡す（soulCorePlacedBy／soulCorePlacedTo／bySelfEffectOnly の絞り込み。BS31-008-2・BSC22-113-1）
             const soulPlacedInfo = event === "soulCorePlaced"
                 ? {
                       soulCoreOwnerPid: "p1" as PlayerId,
                       soulCoreTo: (entry["soulCorePlacedTo"] as "instance" | "reserve" | "trash" | undefined) ?? "instance",
                       soulCoreBy: (entry["soulCorePlacedBy"] as "awaken" | "effect" | "manual" | undefined) ?? "effect",
+                      ...(entry["bySelfEffectOnly"] === true && sourceInst !== undefined ? { sourceInstanceId: sourceInst.instanceId } : {}),
                   }
                 : undefined
             // opponentDeckMilled（BS31-068-2 等）は自分の効果による破棄・破棄カード（milledPick）・発生源（millSourceFilter）を渡す

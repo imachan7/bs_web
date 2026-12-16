@@ -4,7 +4,8 @@
 import { coreGainAllowance, coreGainBlocked, recordCoreGain } from "../coreGainCap"
 import { noteKeyword } from "../../../../shared/coverage"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
-import { normalCoresOn, normalReserveOf, normalTrashOf } from "../soulCore"
+import { normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInTrash, stampSoulCorePlaced } from "../soulCore"
+import { fireSoulCorePlaced } from "../soulCorePlaced"
 import type { CardInstance, CardType, EffectAction, GameState, PlayerId, ResolvedTargetFilter } from "../../type"
 import { coresForLevel, findInstanceAnywhere, getCard, log, opponentOf } from "../GameState"
 import {
@@ -57,6 +58,10 @@ export function isLegacyPlaceCores(action: WidePlaceCores): action is PlaceCores
     )
 }
 
+// トラッシュのコア「すべて」をリザーブ／場へ置くときはソウルコアも含める（placeCoresGather と同じ扱い）
+const includeTrashSoulCore = (action: PlaceCoresAction): boolean =>
+    action.from === "trash" && action.count === "all" && action.upTo !== true && action.to !== "life" && action.to !== "trash" && action.to !== "deckSide"
+
 // from の残量（count:"all" の解決に使う。void は上限なしなので呼び出し側で扱う）。
 // pay の checker（pay.ts）とこのファイルのハンドラで共有する
 export function availableFromSource(
@@ -66,6 +71,7 @@ export function availableFromSource(
     self: CardInstance | null,
     srcType?: CardType,
     downTo?: number,
+    includeTrashSoul = false,
 ): number {
     const player = state.players[owner]
     switch (from) {
@@ -80,7 +86,7 @@ export function availableFromSource(
         case "reserve":
             return normalReserveOf(player)
         case "trash":
-            return normalTrashOf(player)
+            return includeTrashSoul ? player.trashCores : normalTrashOf(player)
         case "self":
             return self ? self.cores : 0
         case "destroyed":
@@ -104,6 +110,7 @@ function takeFromSource(
     amount: number,
     srcType?: CardType,
     downTo?: number,
+    includeTrashSoul = false,
 ): number {
     if (amount <= 0) return 0
     const player = state.players[owner]
@@ -121,14 +128,15 @@ function takeFromSource(
                 return taken
             }
             return takeReplacedVoidCores(state, owner, self, srcType, amount)
-        // 案B-inside: [ソウルコア]は明示的な指定でだけ動く。取り出し上限は通常コア数
+        // 案B-inside: [ソウルコア]は明示的な指定でだけ動く。取り出し上限は通常コア数（ただし from:trash count:all は含む）
         case "reserve": {
             const taken = Math.min(amount, normalReserveOf(player))
             player.reserve -= taken
             return taken
         }
         case "trash": {
-            const taken = Math.min(amount, normalTrashOf(player))
+            const avail = includeTrashSoul ? player.trashCores : normalTrashOf(player)
+            const taken = Math.min(amount, avail)
             player.trashCores -= taken
             return taken
         }
@@ -185,7 +193,7 @@ function takeCapped(ctx: ActionCtx, action: PlaceCoresAction, to: string, want: 
         log(state, `${sourceName}：効果により、これ以上コアを置けなかった。`)
         return 0
     }
-    const taken = takeFromSource(state, owner, action.from, self, Math.min(want, allowed), srcType, action.downTo)
+    const taken = takeFromSource(state, owner, action.from, self, Math.min(want, allowed), srcType, action.downTo, includeTrashSoulCore(action))
     if (allowed !== Infinity) recordCoreGain(state, owner, taken)
     return taken
 }
@@ -346,7 +354,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         action.from !== "void" &&
         action.fillTo === undefined &&
         action.upToLevel === undefined &&
-        availableFromSource(state, owner, action.from, self, srcType) <= 0
+        availableFromSource(state, owner, action.from, self, srcType, undefined, includeTrashSoulCore(action)) <= 0
     ) {
         log(state, `${sourceName}：コアが無かった。`)
         if (action.from === "life" && (action.lifeTakenCount ?? 0) > 0) finishReplacedLifeLoss(state, owner, action.lifeTakenCount!)
@@ -514,7 +522,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             perTarget = n
         }
     } else if (action.count === "all") {
-        perTarget = availableFromSource(state, owner, action.from, self, srcType)
+        perTarget = availableFromSource(state, owner, action.from, self, srcType, undefined, includeTrashSoulCore(action))
     } else {
         perTarget =
             action.countCounter !== undefined
@@ -576,11 +584,20 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
     const FROM_LABEL = { void: "ボイドから", life: "ライフから", reserve: "リザーブから", trash: "トラッシュから", self: "", destroyed: "", field: "フィールドから" }
     const TO_LABEL = { reserve: "自分のリザーブに", trash: "自分のトラッシュに", life: "自分のライフに", deckSide: "デッキの横に", spirit: "", nexus: "" }
     let totalMoved = 0
+    const soulCause = {
+        by: "effect" as const,
+        effectPid: owner,
+        ...(ctx.srcType !== undefined ? { effectType: ctx.srcType } : {}),
+        ...(self ? { effectInstanceId: self.instanceId } : {}),
+    }
     for (const t of targetsFinal) {
         if (action.from === "life" && action.to === "life") continue
         const want = action.maxLife !== undefined && action.to === "life" ? Math.max(0, Math.min(perTarget, action.maxLife - player.life)) : perTarget
+        const normalTrashBefore = normalTrashOf(player)
+        const trashHadSoulCore = includeTrashSoulCore(action) && soulCoreInTrash(player)
         const taken = takeCapped(ctx, action, t ? "field" : action.to, want)
         if (taken <= 0) continue
+        const movedTrashSoulCore = trashHadSoulCore && taken > normalTrashBefore
         totalMoved += taken
         const fromLabel = (action.from === "self" || action.from === "destroyed") && self ? `${getCard(self.cardId).name}の` : FROM_LABEL[action.from]
         log(state, `${sourceName}：${fromLabel}コア${taken}個を${t ? `${getCard(t.cardId).name}に` : TO_LABEL[action.to]}置いた。`)
@@ -591,10 +608,20 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
                     : opponentOf(owner)
             placeCoresOnSpirit(state, t, taken, targetOwner, { from: action.from, srcType: ctx.srcType, srcExtraTypes: ctx.srcExtraTypes, actorPid: owner })
             recordTargets(state, [t.instanceId])
+            if (movedTrashSoulCore) {
+                player.soulCore = { zone: "instance", instanceId: t.instanceId }
+                t.soulCoreOn = true
+                stampSoulCorePlaced(t)
+                fireSoulCorePlaced(state, owner, { zone: "instance", instanceId: t.instanceId }, soulCause)
+            }
         } else {
             switch (action.to) {
                 case "reserve":
                     player.reserve += taken
+                    if (movedTrashSoulCore) {
+                        player.soulCore = { zone: "reserve" }
+                        fireSoulCorePlaced(state, owner, { zone: "reserve" }, soulCause)
+                    }
                     break
                 case "trash":
                     voidCoreToOwnTrash(state, owner, taken)
