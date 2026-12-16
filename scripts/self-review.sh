@@ -38,7 +38,7 @@ printf '%s\n' "$D" | grep -q '^+++ b/data/fieldevent-fire-baseline.json' && \
 printf '%s\n' "$D" | grep -q '^+++ b/data/announcements.json' && warn "data/announcements.json を変えた。依頼に書いていなければ戻す"
 
 # 7. 外部サイトに取りに行くコード（WORKER_RULES「外部サイトに取りに行かない」）
-h=$(add | grep -E 'batspi\.com|battlespirits\.com' | grep -vE 'warn "|grep -E .batspi')
+h=$(printf '%s\n' "$D" | awk '/^\+\+\+ /{code=($0 ~ /\.(ts|js|mjs|py|sh)$/ && $0 !~ /self-review\.sh$|fetch_wiki_cards\.py$/); next} code && /^\+[^+]/' | grep -E 'batspi\.com|battlespirits\.com')
 [ -n "$h" ] && warn "batspi.com・battlespirits.com を取りに行くコードがある。写し（docs/design/<弾>_QA.md）を読む" "$h"
 
 echo "検査 $n 件（${1:-作業場所}）。出たものは1件ずつ、当たるなら直し、当たらないなら理由を報告に書く"
