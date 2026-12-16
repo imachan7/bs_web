@@ -27,7 +27,8 @@ import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { viableModeIndexes, unpayableLine } from "./pay"
 import { redirectedTargetId, settleList } from "../designation"
 import { destroyNexus } from "../removal"
-import { exhaustSpirit } from "../state/exhaust"
+import { exhaustSpirit, refreshSpirit } from "../state/exhaust"
+import { refreshOneOwnCandidates } from "./exhaustRefresh"
 import { toAttackPhase } from "../PhaseManager"
 import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
@@ -303,15 +304,32 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
 
 // exhaust メンバーの simultaneous（BS30-X02-2「相手のスピリット1体と相手のアルティメット1体を疲労させる」）。
 // 1文の複数対象は全部選んでから同時に適用する（BS30-006-1 と同じ読み）。書けるのは相手側を選ぶ
-// exhaust{count:数}（filter あり可）と、if の then の timedEffect{side:"own", count:1}（自分のスピリット1体への
-// 期間つき付与。BS33-077「さらに」）だけ。破壊との混在は未対応（findBadSimultaneous と同じ形にすること）。
+// exhaust{count:数}（filter あり可）、if の then の timedEffect{side:"own", count:1}（自分のスピリット1体への
+// 期間つき付与。BS33-077「さらに」）、および自分のスピリットを選ぶ refresh（素のメンバー・if の then。P15-10-1）だけ。
+// 破壊との混在は未対応（findBadSimultaneous と同じ形にすること）。
 // 候補は通常の exhaust と同じく疲労していない体だけ（既に疲労した体も選べる一般則は exhaust 本体側の話で、ここでは変えない）
 const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
     const supportedTimed = (a: EffectAction): boolean =>
         a.type === "if" && a.else === undefined && a.then.type === "timedEffect" && a.then.side === "own" && a.then.count === 1 && a.then.all !== true && a.then.target === undefined
+    const supportedRefreshLeaf = (a: EffectAction): boolean =>
+        a.type === "refresh" &&
+        a.all !== true &&
+        a.anySide !== true &&
+        a.target === undefined &&
+        a.eventTargetOnly !== true &&
+        a.upTo !== true &&
+        a.countCounter === undefined &&
+        (a.count === undefined || typeof a.count === "number") &&
+        a.thenLevelUpThisTurn !== true &&
+        a.thenBpIfCombined === undefined &&
+        a.thenCantAttackThisTurn !== true &&
+        a.recordOnlyRefreshed !== true
+    const supportedRefresh = (a: EffectAction): boolean =>
+        supportedRefreshLeaf(a) || (a.type === "if" && a.else === undefined && supportedRefreshLeaf(a.then))
     const supported = (a: EffectAction): boolean =>
         supportedTimed(a) ||
+        supportedRefresh(a) ||
         (a.type === "exhaust" &&
         typeof a.count === "number" &&
         a.all !== true &&
@@ -339,6 +357,7 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
     const targets: string[] = []
     const poolIds: string[] = []
     const timedPicks: { action: Extract<EffectAction, { type: "timedEffect" }>; id: string }[] = []
+    const refreshPicks: string[] = []
     let pickIdx = 0
     for (const a of action.actions) {
         if (a.type === "if" && a.then.type === "timedEffect") {
@@ -359,8 +378,37 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
                     return
                 }
                 id = [...candidates].sort((x, y) => effectiveBp(state, owner, y) - effectiveBp(state, owner, x))[0]!.instanceId
+                picked.push(id)
+                pickIdx++
             }
             timedPicks.push({ action: timed, id })
+            continue
+        }
+        if (a.type === "refresh" || (a.type === "if" && a.then.type === "refresh")) {
+            if (a.type === "if" && !ifCondMet(ctx, a.cond)) continue
+            const ref = a.type === "if" ? (a.then as Extract<EffectAction, { type: "refresh" }>) : a
+            const filter = normalizeFilter(ctx, ref)
+            if (filter === SELF_REQUIRED) continue
+            const count = ref.count ?? 1
+            for (let i = 0; i < count; i++) {
+                const candidates = refreshOneOwnCandidates(state, owner, self, filter).filter((sp) => !refreshPicks.includes(sp.instanceId))
+                let id = picked[pickIdx]
+                if (id !== undefined) pickIdx++
+                if (id === undefined) {
+                    if (candidates.length === 0) {
+                        log(state, `${sourceName}の回復：対象がいなかった。`)
+                        break
+                    }
+                    if (state.interactiveTargets && candidates.length >= 2) {
+                        requestChoice(state, owner, `${sourceName}：回復させる自分のスピリットを選んでください`, candidates.map((sp) => sp.instanceId), false, { ...action, choosing: true, chosenIds: picked }, self)
+                        return
+                    }
+                    id = [...candidates].sort((x, y) => Number(y.isRested) - Number(x.isRested) || effectiveBp(state, owner, y) - effectiveBp(state, owner, x))[0]!.instanceId
+                    picked.push(id)
+                    pickIdx++
+                }
+                refreshPicks.push(id)
+            }
             continue
         }
         if (a.type !== "exhaust") continue
@@ -371,7 +419,8 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
                 (s) => !targets.includes(s.instanceId),
             )
             for (const c of candidates) if (!poolIds.includes(c.instanceId)) poolIds.push(c.instanceId)
-            let id = picked[pickIdx++]
+            let id = picked[pickIdx]
+            if (id !== undefined) pickIdx++
             if (id === undefined) {
                 if (candidates.length === 0) {
                     log(state, `${sourceName}の疲労付与：対象がいなかった。`)
@@ -379,7 +428,7 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
                 }
                 if (state.interactiveTargets && candidates.length >= 2) {
                     const kinds = a.filter?.kinds
-                    const what = kinds !== undefined && kinds.length === 1 && kinds[0] === "ultimate" ? "アルティメット" : "スピリット"
+                    const what = kinds !== undefined && kinds.length === 1 && kinds[0] === "ultimate" ? "アルティメット" : kinds?.includes("ultimate") ? "スピリット/アルティメット" : "スピリット"
                     requestChoice(
                         state,
                         owner,
@@ -392,30 +441,39 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
                     return
                 }
                 id = [...candidates].sort((a, b) => Number(a.isRested) - Number(b.isRested) || effectiveBp(state, opp, b) - effectiveBp(state, opp, a))[0]!.instanceId // 自動は回復状態を先に
+                picked.push(id)
+                pickIdx++
             }
             targets.push(id)
         }
     }
     // 付与は疲労の適用より先に置く（同時なので、疲労で誘発する効果からも付与が見える）
     for (const t of timedPicks) ctx.resolve(t.action, { targetInstanceId: t.id })
-    if (targets.length === 0) return
-    // 耐性・対象の付け替えは全部選び終えた対象にまとめて通す（途中経過 picked も action に載る）
-    const passed = gatePickedTargets(
-        ctx,
-        action,
-        targets,
-        poolIds,
-        (id) => findSpiritAny(state, id) ?? undefined,
-        attemptOf(ctx, "exhaust", "targeted"),
-        (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
-        () => false,
-    )
+    const passed = targets.length === 0
+        ? []
+        : gatePickedTargets(
+            ctx,
+            action,
+            targets,
+            poolIds,
+            (id) => findSpiritAny(state, id) ?? undefined,
+            attemptOf(ctx, "exhaust", "targeted"),
+            (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
+            () => false,
+        )
     if (passed === null) return
     for (const id of passed) {
         const found = findSpiritAny(state, id)
         if (!found || found.inst.isRested) continue
         exhaustSpirit(state, found.pid, found.inst, undefined, owner, srcType)
         log(state, `${sourceName}：${getCard(found.inst.cardId).name}は疲労した。`)
+    }
+    for (const id of refreshPicks) {
+        const found = findSpiritAny(state, id)
+        if (!found) continue
+        const wasRested = found.inst.isRested
+        refreshSpirit(state, found.pid, found.inst, srcType)
+        log(state, wasRested ? `${sourceName}：${getCard(found.inst.cardId).name}は回復した。` : `${getCard(found.inst.cardId).name}はすでに回復している。`)
     }
 }
 
