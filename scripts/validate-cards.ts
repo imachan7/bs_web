@@ -1650,6 +1650,7 @@ const INTERNAL_ONLY_ACTIONS = new Map<string, string>([
     ["resolveOwnVanishTriggers", "消滅で誘発した効果の列に「消滅したカード自身の『消滅時』ぜんぶ」を1グループとして入れるための再開フレーム（removal.ts。カードデータには書かない）"],
     ["bunshinSeparate", "重ねた分身を分離するバトル終了時の予約（keywords/bunshin.ts の bunshinStack が atBattleEnd に積む。カードデータには書かない）"],
     ["rensaActivated", "【連鎖】の[色]の節（if の then）の解決後に if ハンドラが積む（keywords/rensa.ts。027・033 の「【連鎖】が発揮したとき」用）"],
+    ["keywordActivatedInternal", "キーワードラベルを持つ起動効果の解決完了後に doActivateAbility が sequence の末尾に積む（選択待ちを挟んでも ownKeywordActivated を1回出す。BSC23-001-3。カードデータには書かない）"],
     ["soulDriveActivated", "pay のコスト moveSoulCore to:\"removed\"（ソウルドライブ）の then と派生効果の解決後に pay が積む（keywords/soulDrive.ts。「自分のソウルドライブの効果発揮後」用。カードデータには書かない）"],
     ["myUnitActivated", "【マイユニット】の lineUp が B を解いた後に積む（keywords/myUnit.ts。「【マイユニット】で並べたとき」用）"],
     ["uTriggerCounterUse", "ヒットされた側が手札の【トリガーカウンター】1枚を使う（logic/uTriggerCounter.ts。uTrigger の窓から積まれる内部専用で、カードデータには書かない）"],

@@ -112,9 +112,10 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
         chosen = candidates[0]
     } else if (targetInstanceId !== undefined) {
         chosen = candidates.find((inst) => inst.instanceId === targetInstanceId)
-    } else if (state.interactiveTargets && candidates.length >= 2) {
-        // 複数候補なら選ばせる（選択の再入は targetInstanceId で戻る）
-        requestChoice(state, owner, `${sourceName}：[ソウルコア]を置く対象を選んでください`, candidates.map((c) => c.instanceId), false, action, self)
+    } else if (state.interactiveTargets && (candidates.length >= 2 || action.optional === true)) {
+        // 複数候補なら選ばせる（選択の再入は targetInstanceId で戻る）。
+        // 「移動できる」（optional）は候補1体でも選ばずに終えられる確認を出す
+        requestChoice(state, owner, `${sourceName}：[ソウルコア]を置く対象を選んでください`, candidates.map((c) => c.instanceId), action.optional === true, action, self)
         return
     } else {
         chosen = candidates[0]

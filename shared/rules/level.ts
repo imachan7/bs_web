@@ -89,6 +89,7 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     mugenba: { id: "mugenba", label: "無限刃" },
     shinGekitotsu: { id: "shinGekitotsu", label: "真・激突" },
     rokutenRensha: { id: "rokutenRensha", label: "六天連鎖" },
+    soloPart: { id: "soloPart", label: "ソロパート" },
 }
 
 // キーワード付与（kind:"keywordGrant"）の形。付与はラベルを与えるだけなので、
@@ -153,6 +154,7 @@ export const KEYWORD_GRANT_FORMS = {
     mugenba: "labelOnly",
     shinGekitotsu: "paired", // 本体は mustBlockGrant／opponentMustBlock。ラベル単独ではブロック義務は立たない
     rokutenRensha: "labelOnly",
+    soloPart: "labelOnly", // 実挙動は素持ちの immunityGrant（condition selfHasSoulCore）
 } as const satisfies Record<Keyword, KeywordGrantForm>
 
 // 期間つき付与（timedContent の type:"keyword"）で形が keywordGrant と違うものだけ上書きする。
