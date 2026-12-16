@@ -1,0 +1,469 @@
+[
+  {
+    "cardId": "BSC24-030",
+    "name": "ダークロプスゼロ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "機人",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n召喚コストに[ソウルコア]を使用していたら、このターンの間、このスピリットは相手のスピリットからブロックされない。\nLv2･Lv3『このスピリットのアタック時』\n相手は、相手のスピリット1体を手札に戻すことができる。\n戻さなかったとき、ボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BSC24-030-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "unblockable",
+                "opponentOnly": true,
+                "from": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
+            ],
+            "duration": "turn",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BSC24-030-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "chooserIsTarget": true,
+              "optionalByTarget": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atMost": 0
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "count": 1,
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-031",
+    "name": "宇宙ロボットキングジョー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "blue"
+    ],
+    "family": [
+      "機人",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【Sバースト：相手のスピリットのアタック後】\nこのターンの間、自分のスピリット1体をBP+10000し、そのスピリットを回復させる。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのバトル時』\nこのスピリットのBP以下の相手のスピリット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "BSC24-031-e1",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "designate",
+              "side": "own",
+              "count": 1
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 10000
+                }
+              ],
+              "duration": "turn",
+              "target": "lastTargets"
+            },
+            {
+              "type": "refresh",
+              "filter": {
+                "lastTarget": true
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC24-031-e2",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "maxBp": "selfBp"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-032",
+    "name": "異次元超人エースキラー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "機人",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ』\n相手のスピリットがアタックしたとき、相手のネクサス1つを手札に戻し、このスピリットは回復する。\nLv2『このスピリットのアタック時』\n相手のスピリット1体の『このスピリットのアタック時』効果1つを、このスピリットの効果として発揮できる。",
+    "effects": [
+      {
+        "id": "BSC24-032-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "subjectSide": "opponent",
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "nexus": "only",
+              "count": 1
+            },
+            {
+              "type": "refresh",
+              "target": "self"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC24-032-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "borrowOpponentAttackEffect"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-033",
+    "name": "オイル怪獣タッコング",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 1,
+    "reduction": [],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの破壊時』\nコスト3以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC24-033-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 3
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-034",
+    "name": "超古代尖兵怪獣ゾイガー",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "blue",
+      "red"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\nソウルコアが置かれているカード名に「神」と入っている自分のスピリットを、そのスピリットが持つ最高Lvとして扱う。\nLv2『自分のメインステップ』\n自分の手札にある[邪神ガタノゾーア]を召喚するとき、そのコストを-1する。",
+    "effects": [
+      {
+        "id": "BSC24-034-e1",
+        "kind": "levelAs",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownSpiritsAll",
+        "treatAs": "max",
+        "subjectFilter": {
+          "hasSoulCore": true,
+          "nameContains": "神"
+        }
+      },
+      {
+        "id": "BSC24-034-e2",
+        "kind": "costMod",
+        "levels": [
+          2
+        ],
+        "amount": -1,
+        "cardName": "邪神ガタノゾーア",
+        "side": "own",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "fromHandOnly": true
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-035",
+    "name": "カプセル怪獣ミクラス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "『相手のアタックステップ』\n手札にあるこのスピリットカードは、自分のライフが減ったとき、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "BSC24-035-e1",
+        "kind": "freeSummonFromHandOnLifeDamaged",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        }
+      }
+    ]
+  }
+]

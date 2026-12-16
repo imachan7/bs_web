@@ -393,9 +393,13 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             ids = pickTargets(ctx, { ...actionForChoice, count: resolvedCount }, {
                 candidates: pool.map((sp) => sp.instanceId),
                 count: resolvedCount,
-                upTo: false,
-                prompt: own ? `${sourceName}の手札戻し：手札に戻す自分のスピリットを選んでください` : `${sourceName}の手札戻し：対象を選んでください`,
+                // BSC24-030-2：戻すかどうかも相手が選ぶ（upTo で0体＝戻さない）
+                upTo: action.optionalByTarget === true,
+                prompt: action.chooserIsTarget
+                    ? `${sourceName}：手札に戻す自分のスピリットを選んでください${action.optionalByTarget ? "（戻さないこともできます）" : ""}`
+                    : own ? `${sourceName}の手札戻し：手札に戻す自分のスピリットを選んでください` : `${sourceName}の手札戻し：対象を選んでください`,
                 verb: "手札に戻す",
+                ...(action.chooserIsTarget ? { chooserPid: opp } : {}),
             })
             if (ids === null) return
         } else {
@@ -403,7 +407,9 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             ids = []
             for (let i = 0; i < resolvedCount; i++) {
                 const fresh = (s: CardInstance) => !ids!.includes(s.instanceId)
-                const target = own || action.lowestCost
+                const target = action.chooserIsTarget
+                    ? pool.filter(fresh).reduce<CardInstance | null>((b, s) => (b === null || effectiveBp(state, opp, s) < effectiveBp(state, opp, b) ? s : b), null) // 戻す側が選ぶので非対話は実効BP最小
+                    : own || action.lowestCost
                     ? pool.filter(fresh).reduce<CardInstance | null>((b, s) => (b === null || effectiveBp(state, own ? owner : opp, s) > effectiveBp(state, own ? owner : opp, b) ? s : b), null)
                     : action.anySide
                       ? pickAnySideByBp(state, owner, limitBp, (s) => matchesBp(s) && fresh(s), srcColors, srcType, "bounce", true)?.inst ?? null
