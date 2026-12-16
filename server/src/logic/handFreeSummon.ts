@@ -2,7 +2,7 @@
 import { matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardData, CardInstance, CardType, EffectAction, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
-import type { MagicUsedDecision, PresentedHandCard } from "../types/choice"
+import type { HandFreeSummonInfo, MagicUsedDecision, PresentedHandCard } from "../types/choice"
 import type { ActionHandler } from "./actions/types"
 import { findBattler, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, summonMinCores, suspend } from "./GameState"
 import { hasDerivedForEffect, settleDerived } from "./derivedSettle"
@@ -216,42 +216,80 @@ export function tryHandFreeSummonOnLifeDamaged(state: GameState, pid: PlayerId):
     }
 }
 
-// 確認を出したあとに手札/トラッシュから失われていた場合やコストのアタッカーが場を離れていた場合は何もしない
-export function applyHandFreeSummon(
-    state: GameState,
-    info: NonNullable<PendingChoice["handFreeSummon"]>,
-): void {
+type ZoneCandidate = Omit<HandFreeSummonInfo, "remainingZoneCandidates">
+
+// 候補1枚の召喚結果。failedAfterReturn＝アタッカーを手札に戻すコストは払ったが召喚できなかった
+// （次の候補では戻し直さない。#1343）
+type ApplyResult = "summoned" | "failed" | "failedAfterReturn"
+
+// 確認を出したあとに手札/トラッシュから失われていた場合やコストのアタッカーが場を離れていた場合は何もしない。
+// 戻り値は召喚が成立したか（非対話で次の候補を試す判定と、残り候補へ進む判定に使う）
+export function applyHandFreeSummon(state: GameState, info: HandFreeSummonInfo): boolean {
+    return applyZoneCandidate(state, info) === "summoned"
+}
+
+function applyZoneCandidate(state: GameState, info: HandFreeSummonInfo): ApplyResult {
     const zoneList = info.zone === "trash" ? state.players[info.pid].trashCards : state.players[info.pid].hand
     const index = zoneList.indexOf(info.cardId)
     if (index === -1) {
-        if (info.remainingZoneCandidates?.length) declineHandFreeSummon(state, info)
-        return
+        declineHandFreeSummon(state, info)
+        return "failed"
     }
-    if (info.returnAttackerAsCost && info.attackerInstanceId !== undefined) {
+    if (info.returnAttackerAsCost && info.returnCostPaid !== true && info.attackerInstanceId !== undefined) {
         const attacker = findBattler(state.players[info.pid], info.attackerInstanceId)
         if (!attacker) {
-            if (info.remainingZoneCandidates?.length) declineHandFreeSummon(state, info)
-            return
+            declineHandFreeSummon(state, info)
+            return "failed"
         }
         const ok = returnSpiritToHand(state, info.pid, attacker, getCard(info.cardId).name)
-        if (!ok || findBattler(state.players[info.pid], info.attackerInstanceId) !== undefined) {
-            if (info.remainingZoneCandidates?.length) declineHandFreeSummon(state, info)
-            return
+        if (!ok) {
+            // 戻せなかった（耐性等）。戻す途中で立った別の選択待ちは decline 側で上書きしない
+            declineHandFreeSummon(state, info)
+            return "failed"
         }
+        if (state.pendingChoice) {
+            // 戻す途中で「手札に戻ったとき」等の選択待ちが立った。アタッカーはまだ場にいるが
+            // 戻しは確定しているので、選択待ちの解決後に召喚へ続ける（#1343）
+            pushResumeFrames(state, [{
+                kind: "action",
+                selfInstanceId: null,
+                actorPid: info.pid,
+                action: { type: "attackEndedZoneFreeSummonInternal", stage: "afterReturn", info: { ...info, returnCostPaid: true } },
+            }])
+            return "summoned"
+        }
+        if (findBattler(state.players[info.pid], info.attackerInstanceId) !== undefined) {
+            declineHandFreeSummon(state, info)
+            return "failed"
+        }
+        info = { ...info, returnCostPaid: true }
     }
+    return summonZoneCandidate(state, info) ? "summoned" : info.returnCostPaid === true ? "failedAfterReturn" : "failed"
+}
+
+// アタッカーを手札に戻し終わったあとの続き（attackEndedZoneFreeSummonInternal の afterReturn）。
+// 選択待ちの解決でアタッカーが場に残っていたら（「残る」等）召喚は捨てて残り候補へ進む
+export function resumeHandFreeSummonAfterReturn(state: GameState, info: HandFreeSummonInfo): void {
+    if (info.attackerInstanceId !== undefined && findBattler(state.players[info.pid], info.attackerInstanceId) !== undefined) {
+        declineHandFreeSummon(state, info)
+        return
+    }
+    if (!summonZoneCandidate(state, info)) declineHandFreeSummon(state, info)
+}
+
+// 候補カードを実際に召喚する。召喚が成立したか（置き場からカードが減った／選択待ちが立った）を返す
+function summonZoneCandidate(state: GameState, info: HandFreeSummonInfo): boolean {
+    const zoneList = info.zone === "trash" ? state.players[info.pid].trashCards : state.players[info.pid].hand
+    const before = zoneList.filter((id) => id === info.cardId).length
+    const index = zoneList.indexOf(info.cardId)
+    if (index === -1) return false
     if (info.zone === "trash") {
-        const trashIndex = state.players[info.pid].trashCards.indexOf(info.cardId)
-        if (trashIndex === -1) return
-        summonFreeFromTrashIndex(state, info.pid, getCard(info.cardId).name, trashIndex)
-        return
-    }
-    // 有償版（コスト◯として召喚できる。BS30-X02-1）：支払いは summonFreeFromHandIndex の payCost 経路
-    if (info.cost !== undefined) {
+        summonFreeFromTrashIndex(state, info.pid, getCard(info.cardId).name, index)
+    } else if (info.cost !== undefined) {
+        // 有償版（コスト◯として召喚できる。BS30-X02-1）：支払いは summonFreeFromHandIndex の payCost 経路
         summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { payCost: true, costOverride: info.cost, ...(info.then !== undefined ? { then: info.then } : {}) })
-        return
-    }
-    // ブレイヴは効果による召喚と同じ合体先の選択（選ばなければスピリット状態）。選択の解決は summon{from:"hand"} の combineHandIndex が受ける
-    if (getCard(info.cardId).type === "brave" && state.interactiveTargets) {
+    } else if (getCard(info.cardId).type === "brave" && state.interactiveTargets) {
+        // ブレイヴは効果による召喚と同じ合体先の選択（選ばなければスピリット状態）。選択の解決は summon{from:"hand"} の combineHandIndex が受ける
         const hosts = braveCombineCandidates(state, info.pid, info.cardId)
         if (hosts.length > 0) {
             suspend(state, {
@@ -264,18 +302,29 @@ export function applyHandFreeSummon(
                 action: { type: "summon", from: "hand", bravesOnly: true, combineHandIndex: index },
                 selfInstanceId: null,
             })
-            return
+            return true
         }
+        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, info.then !== undefined ? { then: info.then } : undefined)
+    } else {
+        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, info.then !== undefined ? { then: info.then } : undefined)
     }
-    summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, info.then !== undefined ? { then: info.then } : undefined)
+    if (state.pendingChoice) return true
+    return zoneList.filter((id) => id === info.cardId).length < before
 }
 
-function askNextZoneFreeSummon(
-    state: GameState,
-    candidates: NonNullable<NonNullable<PendingChoice["handFreeSummon"]>["remainingZoneCandidates"]>,
-): void {
+function askNextZoneFreeSummon(state: GameState, candidates: ZoneCandidate[]): void {
     const [head, ...rest] = candidates
     if (!head) return
+    if (state.pendingChoice) {
+        // 別の選択待ちを上書きしない。その解決後に確認を出す（#1343）
+        pushResumeFrames(state, [{
+            kind: "action",
+            selfInstanceId: null,
+            actorPid: head.pid,
+            action: { type: "attackEndedZoneFreeSummonInternal", stage: "askNext", candidates },
+        }])
+        return
+    }
     const card = getCard(head.cardId)
     const zoneLabel = head.zone === "trash" ? "トラッシュ" : "手札"
     suspend(state, {
@@ -295,20 +344,49 @@ function askNextZoneFreeSummon(
     })
 }
 
-export function declineHandFreeSummon(
-    state: GameState,
-    info: NonNullable<PendingChoice["handFreeSummon"]>,
-): void {
+export function declineHandFreeSummon(state: GameState, info: HandFreeSummonInfo): void {
     if (info.remainingZoneCandidates?.length) {
-        askNextZoneFreeSummon(state, info.remainingZoneCandidates)
+        // アタッカーを戻すコストを払い済みなら、残り候補でも戻し直さない（#1343）
+        const rest = info.returnCostPaid === true
+            ? info.remainingZoneCandidates.map((c) => ({ ...c, returnCostPaid: true as const }))
+            : info.remainingZoneCandidates
+        askNextZoneFreeSummon(state, rest)
+    }
+}
+
+// 再開フレーム attackEndedZoneFreeSummonInternal の解決（actions/destroy.ts のハンドラから呼ぶ）
+export function resolveAttackEndedZoneFreeSummonInternal(
+    state: GameState,
+    action: Extract<EffectAction, { type: "attackEndedZoneFreeSummonInternal" }>,
+): void {
+    if (action.stage === "afterReturn") {
+        if (action.info) resumeHandFreeSummonAfterReturn(state, action.info)
+        return
+    }
+    const candidates = action.candidates ?? []
+    if (candidates.length === 0 || state.winner) return
+    if (state.interactiveTargets) {
+        askNextZoneFreeSummon(state, candidates)
+        return
+    }
+    tryZoneCandidatesNonInteractive(state, candidates)
+}
+
+// 非対話：候補を順に試し、召喚できなかったら次の候補へ（#1343）
+function tryZoneCandidatesNonInteractive(state: GameState, candidates: ZoneCandidate[]): void {
+    let returnCostPaid = false
+    for (const cand of candidates) {
+        const result = applyZoneCandidate(state, { ...cand, ...(returnCostPaid ? { returnCostPaid: true as const } : {}) })
+        if (result === "summoned") return
+        if (result === "failedAfterReturn") returnCostPaid = true
+        if (state.pendingChoice || state.winner) return
     }
 }
 
 // 自分のスピリットのアタック終了時（生存しているアタッカー）、手札/トラッシュの「アタック終了時〜召喚する」を確認する（BS34-XX02-1）
 export function tryAttackEndedZoneFreeSummon(state: GameState, pid: PlayerId, attacker: CardInstance): void {
-    if (state.pendingChoice || state.winner) return
-    type Cand = NonNullable<NonNullable<PendingChoice["handFreeSummon"]>["remainingZoneCandidates"]>[number]
-    const candidates: Cand[] = []
+    if (state.winner) return
+    const candidates: ZoneCandidate[] = []
     const scanZone = (zone: "hand" | "trash", cards: readonly string[]) => {
         for (const cardId of cards) {
             if (zoneSpiritEffectsDisabled(state, cardId)) continue
@@ -331,11 +409,21 @@ export function tryAttackEndedZoneFreeSummon(state: GameState, pid: PlayerId, at
     scanZone("hand", state.players[pid].hand)
     scanZone("trash", state.players[pid].trashCards)
     if (candidates.length === 0) return
+    if (state.pendingChoice) {
+        // バトル終了時の誘発が先に選択待ちを立てた。確認を消さず、誘発の解決後に必ず出す（#1343）
+        pushResumeFrames(state, [{
+            kind: "action",
+            selfInstanceId: null,
+            actorPid: pid,
+            action: { type: "attackEndedZoneFreeSummonInternal", stage: "ask", candidates },
+        }])
+        return
+    }
     if (state.interactiveTargets) {
         askNextZoneFreeSummon(state, candidates)
         return
     }
-    applyHandFreeSummon(state, candidates[0]!)
+    tryZoneCandidatesNonInteractive(state, candidates)
 }
 
 // 自分の召喚をきっかけにした、手札の「召喚できる」すべて（1枚ずつ列に並ぶ。Q19150）。

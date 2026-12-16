@@ -27,7 +27,7 @@ import type {
  TriggerEvent,
 } from "../type"
 import type { ConstraintDef } from "./constraintDef"
-import type { PresentedHandCard } from "./choice"
+import type { HandFreeSummonInfo, PresentedHandCard } from "./choice"
 import type { SummonedFrom } from "./cardInstance"
 import type { LineUpAction, MyUnitActivatedAction } from "./myUnitAction"
 import type { CardPick } from "./cardPick"
@@ -46,7 +46,8 @@ export type InternalAction =
  | { type: "shoraiTrashReturnInternal"; cardId: string; ask?: true } // 内部専用：trashReturnOnShoraiSummon の「戻しますか？」の確認とその答え（keywords/shorai.ts）。カードデータには書かない
  | { type: "shoraiTrashReturnCoreInternal"; cardId: string } // 内部専用：trashReturnOnShoraiSummon のコアを置く対象を選んだ再開（対象は ctx.targetInstanceId）。カードデータには書かない
  | { type: "renjinDestroyedCount"; destroyedSpiritIds: string[]; action: EffectAction } // **内部専用**。perRenjinDestroyedSpirit の battleWon（BS31-X01-3）が破壊待機の列で解決する形：解決時点でまだ破壊待機の体数ぶん action を解決する（「残る」で戻った体は数えない）
- | { type: "battleOpponentLeftCount"; opponentIds: string[]; sourceInstanceId: string; effectId: string; alreadyCommitted?: true } // **内部専用**。perBattleOpponentLeft の battleWon（BS34-X01-e4）が消滅/破壊待機の列で解決する形：解決時点で発生源が場または破壊待機でLv条件を満たすなら、離脱が有効な体数ぶん効果エントリの action を解決する
+ | { type: "battleOpponentLeftCount"; opponentIds: string[]; sourceInstanceId: string; effectId: string; alreadyCommitted?: true; remaining?: number } // **内部専用**。perBattleOpponentLeft の battleWon（BS34-X01-e4）が消滅/破壊待機の列で解決する形：解決時点で発生源が場または破壊待機でLv条件を満たすなら、離脱が有効な体数ぶん効果エントリの action を解決する。remaining＝途中で選択待ちが立ったときの残り回数（数え直さずこの回数だけ続ける。#1343）
+ | { type: "attackEndedZoneFreeSummonInternal"; stage: "ask" | "askNext" | "afterReturn"; candidates?: Omit<HandFreeSummonInfo, "remainingZoneCandidates">[]; info?: HandFreeSummonInfo } // **内部専用**。アタック終了時の手札/トラッシュ無償召喚（BS34-XX02）が選択待ちと重なったときの再開形（#1343）：ask＝候補ぜんぶの確認を誘発の解決後に出す／askNext＝残り候補の確認を別の選択待ちの後に出す／afterReturn＝アタッカーを手札に戻す途中で選択待ちが立ったあと、戻し終わってから召喚する
  | { type: "resolveOwnBattleLoseTriggers"; instanceId: string; winnerKind?: "spirit" | "ultimate"; loserRole?: "attacker" | "blocker" } // **内部専用**。破壊待機の列で、敗者自身（合体中のブレイヴを含む）の『BPを比べ相手のスピリットに破壊されたとき』を発揮する。winnerKind は破壊が起きた時点で決めた勝者の種別（解決時に id から引き直さない。先に解決した効果で勝者が場を離れていても判定できる）。loserRole は同じく破壊が起きた時点で決めた敗者の役割（見出し付き onBattleLose の側絞り＝firesAt が読む。#882：無いと見出しが付いていてもブロック側の敗北で発揮してしまう）
  | { type: "resolveOwnDestroyTriggers"; instanceId: string; byOpponent?: true; wasAttacker?: boolean; soulCoreAtLeave?: true } // **内部専用**。破壊された自身の『破壊時』効果を発揮する。破壊で誘発した効果の列に「自身の破壊時ぜんぶ」を1グループとして入れるために使う（TIMING_CHART.md）。wasAttacker は破壊が起きた時点で決めた「アタッカーだったか」（付与誘発の selfWasAttacker が読む。BS14-032）
  | { type: "resolveOwnVanishTriggers"; instanceId: string; byOpponent?: true; soulCoreAtLeave?: true } // **内部専用**。resolveOwnDestroyTriggers の消滅版。消滅した自身の『消滅時』効果を発揮する（BS25-020）

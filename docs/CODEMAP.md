@@ -1323,8 +1323,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `magicUsedHandItems`（fn）：自分のマジック使用の効果発揮後に手札から召喚できるカードすべて（Q5581・Q5582）。
 - `tryFreeSummonOnHandDiscard`（fn）：手札のカード自身が持つ「相手のスピリットの効果で手札から破棄されたとき、コストを支払わずに召喚できる」。
 - `tryHandFreeSummonOnLifeDamaged`（fn）：ownLifeDamaged の発火点から呼ぶ。実対戦では確認を出し、非対話では自動で召喚する
-- `applyHandFreeSummon`（fn）：確認を出したあとに手札/トラッシュから失われていた場合やコストのアタッカーが場を離れていた場合は何もしない
+- `applyHandFreeSummon`（fn）：確認を出したあとに手札/トラッシュから失われていた場合やコストのアタッカーが場を離れていた場合は何もしない。
+- `resumeHandFreeSummonAfterReturn`（fn）：アタッカーを手札に戻し終わったあとの続き（attackEndedZoneFreeSummonInternal の afterReturn）。
 - `declineHandFreeSummon`（fn）
+- `resolveAttackEndedZoneFreeSummonInternal`（fn）：再開フレーム attackEndedZoneFreeSummonInternal の解決（actions/destroy.ts のハンドラから呼ぶ）
 - `tryAttackEndedZoneFreeSummon`（fn）：自分のスピリットのアタック終了時（生存しているアタッカー）、手札/トラッシュの「アタック終了時〜召喚する」を確認する（BS34-XX02-1）
 - `ownSummonedHandItems`（fn）：自分の召喚をきっかけにした、手札の「召喚できる」すべて（1枚ずつ列に並ぶ。Q19150）。
 - `uTriggerGuardedHandItems`（fn）：自分のUトリガーがガードされたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ）。
@@ -2135,6 +2137,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `MagicUsedDecision`（型）：バースト判定1回ぶん（fireBurstOnEvent の引数そのまま。再開スタックに載せるので実体参照を持たない）
 - `PresentedHandCard`（型）
+- `HandFreeSummonInfo`（型）：手札/トラッシュのカード自身による召喚の確認待ち1枚分（PendingChoice.handFreeSummon と、
 - `TriggerRecollect`（型）：アタック時・ブロック時の効果を1つ解決するたびに集め直す（#1090。確定規則：先の効果で Lv が
 - `EventBurstCheck`（型）
 - `DeclaredBurst`（型）：発動を宣言したバースト（BURST.md §1.4「宣言と適用は別の時点」）。適用は applyDeclaredBursts が、以降に解決する効果が無くなってから行う。

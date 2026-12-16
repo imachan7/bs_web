@@ -160,6 +160,10 @@ export function collectBattleOpponentLeftTriggers(
             const found = findSpiritAny(state, id)
             return alreadyCommitted ? (found === null || isTrashWaiting(found.inst)) : (found !== null && isTrashWaiting(found.inst))
         })
+    // 待機の出来事は、まだ待機している相手（2体目でもよい）から読む（#1343）
+    const waitingEvent = opponentIds
+        .map((id) => findInstanceAnywhere(state, id)?.waiting?.event)
+        .find((event) => event !== undefined)
     collect.push({
         key: `${attackerPid}:${source.cardId}`,
         firedKey: `${source.instanceId}:${effect.id}`,
@@ -172,6 +176,7 @@ export function collectBattleOpponentLeftTriggers(
             actorPid: attackerPid,
             sourceCardId: source.cardId,
             sourceInstanceId: source.instanceId,
+            ...(waitingEvent !== undefined ? { waitingEvent } : {}),
         },
         skip: () => {
             if (!anyOpponentValid()) return true
@@ -180,7 +185,9 @@ export function collectBattleOpponentLeftTriggers(
             return !entryActive(state, attackerPid, cur, effect, currentLevel(cur).level)
         },
         run: () => {
-            const event = findInstanceAnywhere(state, opponentIds[0]!)?.waiting?.event
+            const event = opponentIds
+                .map((id) => findInstanceAnywhere(state, id)?.waiting?.event)
+                .find((e) => e !== undefined)
             withWaitingEvent(state, event, () =>
                 resolveAction(state, attackerPid, source, action, undefined, undefined, undefined, undefined, undefined, source.cardId, undefined, undefined, source.instanceId),
             )

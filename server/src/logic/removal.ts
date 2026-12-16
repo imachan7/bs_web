@@ -46,7 +46,7 @@ import { trashUnderCards } from "./zones/underCards"
 import { leaveField, removeFromField } from "./leaveField"
 import { collectBattleOutcomeTriggers, collectBattleOpponentLeftTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
 import { awakenVanishHandItems, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
-export { tryFreeSummonOnHandDiscard, tryHandFreeSummonOnLifeDamaged, applyHandFreeSummon, declineHandFreeSummon, tryAttackEndedZoneFreeSummon, ownSummonedHandItems, uTriggerGuardedHandItems, deckMillHandItems, resolveHandFreeSummon } from "./handFreeSummon"
+export { tryFreeSummonOnHandDiscard, tryHandFreeSummonOnLifeDamaged, applyHandFreeSummon, declineHandFreeSummon, tryAttackEndedZoneFreeSummon, ownSummonedHandItems, uTriggerGuardedHandItems, deckMillHandItems, resolveHandFreeSummon, resolveAttackEndedZoneFreeSummonInternal } from "./handFreeSummon"
 import type { BattleWinner } from "./battleOutcomeTriggers"
 import { collectReviveEntries, destroyedCostsOf, destroyedFamiliesOf, fushiCandidates, nexusReviveSource } from "./revive"
 import {

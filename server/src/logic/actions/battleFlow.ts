@@ -1680,6 +1680,9 @@ const renjinHandler: ActionHandler<"renjin"> = (ctx) => {
     if (state.battle.directed) {
         state.battle.directed = false
         delete state.battle.directedTargetInstanceId
+        delete state.battle.directedCoTargetInstanceId
+        delete state.battle.directedMinLevel
+        delete state.battle.directedOpponentLeftEffectId
         delete state.battle.directedSeq
     }
     log(state, `${sourceName}：【連刃】相手は可能なら2体でブロックする。`)
@@ -1704,11 +1707,26 @@ const battleOpponentLeftCountHandler: ActionHandler<"battleOpponentLeftCount"> =
     if (!source || source.waiting?.kind === "vanish" || source.waiting?.kind === "return") return
     const effect = getCard(source.cardId).effects.find((e) => e.id === action.effectId && e.kind === "battleWon" && e.perBattleOpponentLeft === true)
     if (!effect || effect.kind !== "battleWon" || !entryActive(state, owner, source, effect, currentLevel(source).level)) return
-    const count = action.opponentIds.filter((id) => {
+    const count = action.remaining ?? action.opponentIds.filter((id) => {
         const found = findSpiritAny(state, id)
         return action.alreadyCommitted ? (found === null || isTrashWaiting(found.inst)) : (found !== null && isTrashWaiting(found.inst))
     }).length
-    for (let i = 0; i < count; i++) ctx.resolve(effect.action)
+    for (let i = 0; i < count; i++) {
+        ctx.resolve(effect.action)
+        if (state.pendingChoice && i + 1 < count) {
+            // 途中でバースト等の選択待ちが立ったら、残り回数を再開フレームに積む（#1343）
+            pushResumeFrames(state, [{
+                kind: "action",
+                selfInstanceId: source.instanceId,
+                actorPid: owner,
+                action: { ...action, remaining: count - i - 1 },
+                sourceCardId: source.cardId,
+                sourceInstanceId: source.instanceId,
+            }])
+            return
+        }
+        if (state.winner) return
+    }
 }
 
 const treatAsUnblockedHandler: ActionHandler<"treatAsUnblocked"> = (ctx, action) => {

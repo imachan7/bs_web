@@ -14,6 +14,24 @@ export type MagicUsedDecision = {
 
 export type PresentedHandCard = { cardId: string; count: number }
 
+// 手札/トラッシュのカード自身による召喚の確認待ち1枚分（PendingChoice.handFreeSummon と、
+// 中断をまたぐ再開フレーム attackEndedZoneFreeSummonInternal が共有する。#1343）
+// cost があるときは有償版（そのコストとして召喚できる。BS30-X02-1）。無ければコストを支払わない
+// returnCostPaid＝アタッカーを手札に戻すコストを払い済み（先の候補の召喚が失敗しても、
+// 次の候補では戻し直さない。#1343）
+export type HandFreeSummonInfo = {
+    pid: PlayerId
+    cardId: string
+    zone?: "hand" | "trash"
+    cost?: number
+    then?: EffectAction
+    attackerInstanceId?: string
+    returnAttackerAsCost?: true
+    returnCostPaid?: true
+    oncePerEvent?: true
+    remainingZoneCandidates?: Omit<HandFreeSummonInfo, "remainingZoneCandidates">[]
+}
+
 // アタック時・ブロック時の効果を1つ解決するたびに集め直す（#1090。確定規則：先の効果で Lv が
 // 上がって新しく条件を満たした効果も、残りと一緒に順番の候補に入る。一度出た効果は二度出ない）。
 // 集め直しに要るのは「どの宣言の列か」と「すでに出た効果」だけなので、個体の実体参照は持たず
@@ -176,29 +194,9 @@ export interface PendingChoice {
         action: Extract<EffectAction, { type: "endAttackStep" | "endAttackStepAfterBattle" }>
         checkedIds: string[]
     }
-    handFreeSummon?: {
-        // 手札/トラッシュのカード自身による召喚の確認待ち（kind:"freeSummonFromHandOnLifeDamaged" 等）。
-        // **action は解決しない**。選べばそのカードを召喚する。
-        // cost があるときは有償版（そのコストとして召喚できる。BS30-X02-1）。無ければコストを支払わない
-        pid: PlayerId
-        cardId: string
-        zone?: "hand" | "trash"
-        cost?: number
-        then?: EffectAction
-        attackerInstanceId?: string
-        returnAttackerAsCost?: true
-        oncePerEvent?: true
-        remainingZoneCandidates?: {
-            pid: PlayerId
-            cardId: string
-            zone: "hand" | "trash"
-            cost?: number
-            then?: EffectAction
-            attackerInstanceId?: string
-            returnAttackerAsCost?: true
-            oncePerEvent?: true
-        }[]
-    }
+    // 手札/トラッシュのカード自身による召喚の確認待ち（kind:"freeSummonFromHandOnLifeDamaged" 等）。
+    // **action は解決しない**。選べばそのカードを召喚する
+    handFreeSummon?: HandFreeSummonInfo
     trashFreeSummon?: {
         // 手札から破棄されてトラッシュに置かれたカード自身による無償召喚
         // （kind:"freeSummonFromHandOnDiscardedByOpponent"）の確認待ち。**action は解決しない**。

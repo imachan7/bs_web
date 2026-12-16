@@ -883,8 +883,10 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     const { state, owner, sourceName } = ctx
     const player = state.players[owner]
     const cardId = ctx.sourceCardId ?? player.burst
+    // 記録の枠は開始時に控える（召喚時誘発が枠を変えても自分の枠に書く。#1343）
+    const scope = currentRecordScope(state)
     // 召喚できたときだけ記録を残す（続きを if{last} で止める。「この効果発揮後」）
-    recordMoved(state, [])
+    recordMoved(state, [], scope)
     if (cardId === null) {
         log(state, `${sourceName}：発動中のバーストが見つからなかった。`)
         return
@@ -1033,16 +1035,44 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
         `${player.name}はバーストとして${combineHost !== undefined ? `${getCard(combineHost.cardId).name}に合体させて` : ""}${card.name}を` +
             (action.payCost ? `コスト${fullCost}を支払って召喚した。` : "召喚した。"),
     )
-    if (state.pendingChoice) {
-        pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence" } }])
-    } else if (!state.winner) fireSummonSequence(state, owner, inst)
-    recordMoved(state, [cardId])
-    if (combineHost === undefined) recordTargets(state, [inst.instanceId])
+    const seqFrame = { kind: "action" as const, selfInstanceId: inst.instanceId, action: { type: "summonSequence" as const } }
+    let fireSeqNow = false
+    if (action.then !== undefined && !state.winner && combineHost === undefined) {
+        // 「その後、〜をこのスピリットに置く」（BS34-X01-1）。手札からの効果召喚
+        // （summon.ts の opts.then）と同じ形で、召喚した個体を self として解決してから
+        // 召喚時の流れへ進む。合体・ネクサスのときは thenBuffSelf と同じく解決しない
+        const thenFrame = {
+            kind: "action" as const,
+            selfInstanceId: inst.instanceId,
+            actorPid: owner,
+            action: action.then,
+            sourceColors: card.colors,
+            sourceType: card.type,
+            sourceCardId: card.cardId,
+            sourceInstanceId: inst.instanceId,
+        }
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [thenFrame, seqFrame])
+        } else {
+            resolveAction(state, owner, inst, action.then, undefined, card.colors, card.type, undefined, undefined, card.cardId, undefined, undefined, inst.instanceId)
+            if (!state.winner) {
+                if (state.pendingChoice) pushResumeFrames(state, [seqFrame])
+                else fireSeqNow = true
+            }
+        }
+    } else if (state.pendingChoice) {
+        pushResumeFrames(state, [seqFrame])
+    } else if (!state.winner) {
+        fireSeqNow = true
+    }
+    recordMoved(state, [cardId], scope)
+    if (combineHost === undefined) recordTargets(state, [inst.instanceId], scope)
     // 「その後、このターンの間、このスピリットをBP+」（BS15-X01）
     if (action.thenBuffSelf !== undefined && !state.winner && combineHost === undefined) {
         recordBp(state, owner, inst, action.thenBuffSelf, "turn")
         log(state, `${card.name}はBP+${action.thenBuffSelf}（ターン終了時まで）。`)
     }
+    if (fireSeqNow) fireSummonSequence(state, owner, inst)
 }
 
 // バースト専用：自分の手札／手元にあるバースト効果（kind:"burst"）を持つカード1枚をセットする。

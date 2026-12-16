@@ -1642,6 +1642,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
 const INTERNAL_ONLY_ACTIONS = new Map<string, string>([
     ["renjinDestroyedCount", "perRenjinDestroyedSpirit の battleWon が破壊待機の列で解決する形（battleOutcomeTriggers.ts が集める。BS31-X01-3。カードデータには書かない）"],
     ["battleOpponentLeftCount", "perBattleOpponentLeft の battleWon が消滅/破壊待機の列で解決する形（battleOutcomeTriggers.ts が集める。BS34-X01-e4。カードデータには書かない）"],
+    ["attackEndedZoneFreeSummonInternal", "アタック終了時の手札/トラッシュ無償召喚（BS34-XX02）が選択待ちと重なったときの再開フレーム（handFreeSummon.ts。カードデータには書かない）"],
     ["returnOpenedToDeckBottom", "openBothCompareCost が開いた2枚を、それぞれの持ち主のデッキの下へ戻す再開フレーム（logic/actions/revealAction.ts。BS29-081-1。カードデータには書かない）"],
     ["resolveOwnVanishTriggers", "消滅で誘発した効果の列に「消滅したカード自身の『消滅時』ぜんぶ」を1グループとして入れるための再開フレーム（removal.ts。カードデータには書かない）"],
     ["bunshinSeparate", "重ねた分身を分離するバトル終了時の予約（keywords/bunshin.ts の bunshinStack が atBattleEnd に積む。カードデータには書かない）"],
