@@ -398,6 +398,7 @@ function checkFilterObject(
     add: (cardId: string, message: string) => void,
 ): void {
     for (const key of Object.keys(filter)) {
+        if (field === "lastVanished" && key === "hadSoulCore") continue
         if (!VALID_FILTER_KEYS.has(key)) {
             add(cardId, `${effectId} の ${field} に未知の軸 "${key}" がある（TargetFilter に無いキーは無言で無視される）`)
         }

@@ -1,0 +1,525 @@
+[
+  {
+    "cardId": "BSC20-019",
+    "name": "青碧のミツマタオロチ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "海首"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\n自分のネクサスが疲労したとき、疲労したネクサスのコスト以下の相手のスピリット/アルティメット1体を破壊する。\nLv1･Lv2･Lv3【強襲：2】『このスピリットのアタック時』\nこのスピリットは、ターンに2回まで、自分のネクサス1つを疲労させることで回復する。\nLv2･Lv3\nこのスピリットに[ソウルコア]が置かれている間、自分のネクサスすべてのコストを+2する。",
+    "effects": [
+      {
+        "id": "BSC20-019-e1",
+        "kind": "fieldEvent",
+        "event": "ownNexusExhausted",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxCostAsSelf": true,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC20-019-e2",
+        "kind": "keyword",
+        "keyword": "kyoshu",
+        "count": 2,
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BSC20-019-e3",
+        "kind": "triggered",
+        "optional": false,
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          },
+          "limitByKeyword": "kyoshu"
+        }
+      },
+      {
+        "id": "BSC20-019-e4",
+        "kind": "costDelta",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "kinds": [
+          "nexus"
+        ],
+        "amount": 2,
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC20-020",
+    "name": "刀将鎧アシュ・ライオン",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "合体条件：コスト5以上\n【合体時】『このスピリットのアタック時』\nソウルコアが置かれていないBP7000以下の相手のスピリット/アルティメット1体を、相手が破壊する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "BSC20-020-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "chooserIsTarget": true,
+          "filter": {
+            "maxBp": 7000,
+            "hasSoulCore": false,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC20-021",
+    "name": "鎧鷹スイラン・ホーク",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 1,
+    "reduction": [],
+    "family": [
+      "忍風",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのブレイヴカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\n合体条件：コスト6以上\n【合体時】\nこのスピリットに[ソウルコア]が置かれている間、このスピリットに緑のシンボル1つを追加する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト6以上",
+    "braveCondition": {
+      "minCost": 6
+    },
+    "effects": [
+      {
+        "id": "BSC20-021-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": null
+      },
+      {
+        "id": "BSC20-021-e2",
+        "kind": "symbolAddGrant",
+        "levels": null,
+        "whileCombined": true,
+        "target": "self",
+        "color": "green",
+        "count": 1,
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC20-022",
+    "name": "翠遁之術",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット/アルティメット1体を疲労させる。\nコストの支払いに[ソウルコア]を使用していたら、さらに、ボイドからコア2個を自分のスピリット1体に置く。",
+    "effects": [
+      {
+        "id": "BSC20-022-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "one",
+                "count": 2
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC20-X01",
+    "name": "戦国金龍ラゴウ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "家臣",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3：フラッシュ【覚醒】\n自分のスピリットのコアを、好きなだけこのスピリットに置くことができる。\nLv1･Lv2･Lv3『お互いのアタックステップ』\n【覚醒】でこのスピリット以外の自分のスピリットが消滅したとき、自分の手札にある【覚醒】を持つスピリットカード1枚を、コストを支払わずに召喚できる。\nLv2･Lv3『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC20-X01-e1",
+        "kind": "keyword",
+        "keyword": "awaken",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BSC20-X01-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritVanished",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "excludeSelf": true
+        },
+        "vanishedBy": "awaken",
+        "selfMode": "source",
+        "action": {
+          "type": "summon",
+          "from": "hand",
+          "declinable": true,
+          "keywordFilter": "awaken"
+        }
+      },
+      {
+        "id": "BSC20-X01-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 5000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC20-X02",
+    "name": "鬼神バサラ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "呪鬼",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "purple",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nこのスピリットのコア1個につき、相手のスピリット/アルティメット1体のコア1個を相手のリザーブに置く。\nこの効果でソウルコアが置かれていたスピリット/アルティメットを消滅させたとき、相手のリザーブのコアすべてを、相手のトラッシュに置く。\nLv2･Lv3『お互いのアタックステップ』\n自分の紫のスピリットが疲労したとき、相手のスピリット/アルティメット1体のコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BSC20-X02-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "field"
+              ],
+              "target": "one",
+              "count": 1,
+              "countCounter": "selfCores",
+              "to": "reserve",
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "lastVanished": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ],
+                    "hadSoulCore": true
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "reserve"
+                ],
+                "to": "trash",
+                "target": "spread",
+                "count": "all"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC20-X02-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritExhausted",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "color": "purple"
+        },
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "target": "one",
+          "count": 1,
+          "to": "reserve",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]
