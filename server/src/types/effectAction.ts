@@ -157,6 +157,7 @@ export type EffectAction =
  // rewardDraw指定時は、コアをselfへ置く代わりに消滅した数ぶん自分がドローする
  | { type: "grantKeywordThisTurn"; keyword: Keyword; filter?: TargetFilter } // 候補0体なら不発、対話時2体以上は選択
  | { type: "negateOwnBlockConstraint" } // 自分のスピリット1体が持つ cantBlock/cantBlockLowerBp を、このターンの間無効化する
+ | { type: "negateOpponentEffectsOnOwnOne" } // N10（BSC23-034-2）：自分のスピリット/アルティメット1体を選び、その時点で発揮されている相手の効果（期間つき記録＋継続効果）を、その個体についてだけターン終了まで無効にする
  | { type: "endStepLock"; turns: number; locks: ("attackStep" | "deckMill" | "lifeChargeFromVoidOrReserve" | "summonTrigger")[] } // summonTrigger＝お互いの『このスピリットの召喚時』効果が発揮されない（noSummonTriggerByCostが読む）。turns 回数えるまで両陣営にかける（GameState.endStepLocks）
  | { type: "atTurnEnd"; action: EffectAction } // このターン終了時に action を解決する（記録はGameState.turnEndActions）。発生源が場を離れていても解決する（公式Q&A Q22394〜Q22396）
  | { type: "atEndStep"; action: EffectAction } // このターンのエンドステップに、エンドステップの誘発と同じ列で1回だけ解決する（記録はGameState.turnEndActions・atEndStep の印つき）。atTurnEnd は「エンドステップの誘発の後」なので別物。発生源が場を離れていても解決する（BS01-124）

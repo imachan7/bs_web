@@ -61,10 +61,20 @@ export function entryActive(
         const spec = (effect.condition as { soulCoreIn?: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } }).soulCoreIn
         if (spec !== undefined && !soulCoreInZone(board, pid, spec)) return false
     }
+    // condition の { selfLinedUp } も同じ形でここで読む（N9。マイユニットで並べられている間だけ）
+    if (effect.condition !== null && typeof effect.condition === "object" && "selfLinedUp" in effect.condition) {
+        if (!source.linedUpUntilAttackEnd) return false
+    }
     if (!board.players[pid].field.nexuses.includes(source)) return true
     return !nexusEffectsStopped(board, pid, source) && !nexusEffectsDisabledFor(board, pid, source, effect)
 }
 
+
+// N10（BSC23-034-2）：その個体について無効化された相手の継続効果か（発生源個体＋effectId で突合）
+export function continuousNegatedFor(board: Board, inst: CardInstance, sourceInstanceId: string, effectId: string): boolean {
+    const rec = inst.negatedOpponentContinuous
+    return rec !== undefined && rec.turn === board.turn && rec.keys.includes(`${sourceInstanceId}:${effectId}`)
+}
 
 // 【合体時】（whileCombined）のゲート。合体していれば通る。合体していなくても、
 // combinedEffectsUsable の付与を受けていれば通る（BS30-X08-4。Q20532：Lv は別に

@@ -226,6 +226,13 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 return Object.values(o).some(hasHandSummon)
             }
             if (hasHandSummon(entry["action"])) s.players.p1.hand.push(foe.cardId)
+            // moveCards from:"hand" pick.team（BSC23-032-2）は、そのチームでコスト条件に合うカードを手札に置く
+            const teamPick = JSON.stringify(entry["action"] ?? {}).match(/"from":"hand"[^}]*"team":"([^"]+)"/)
+            if (teamPick) {
+                const maxCost = Number(JSON.stringify(entry["action"] ?? {}).match(/"cost":\{"max":(\d+)\}/)?.[1] ?? 99)
+                const cand = CARDS.find((c) => c.type === "spirit" && (c.team ?? []).includes(teamPick[1]!) && (c.cost ?? 99) <= maxCost)
+                if (cand) s.players.p1.hand.push(cand.cardId)
+            }
             // 手札/手元からバーストをセットする効果は、手札にバースト持ちが無いと払えない
             if (JSON.stringify(entry["action"] ?? {}).includes('"type":"setBurstFromHand"')) {
                 const burstCard = CARDS.find((c) => (c.effects ?? []).some((e) => e["kind"] === "burst"))
@@ -304,6 +311,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             } else if (JSON.stringify(entry["action"] ?? {}).includes('"type":"moveSoulCore"')) {
                 enableSoulCore(s)
             }
+            // condition selfLinedUp（N9・BSC23-032-2）は発生源に並べられた印を付ける
+            if (sourceInst && JSON.stringify(entry["condition"] ?? {}).includes('"selfLinedUp":true')) sourceInst.linedUpUntilAttackEnd = true
             // condition ownCoresTotalAtLeast（フィールド/リザーブ/トラッシュのコア合計。BS32-XX01-2）は、足りるだけリザーブに置く
             const coresNeeded = (entry["condition"] as { ownCoresTotalAtLeast?: number } | undefined)?.ownCoresTotalAtLeast
             if (coresNeeded !== undefined) s.players.p1.reserve = Math.max(s.players.p1.reserve, coresNeeded)
