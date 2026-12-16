@@ -1616,7 +1616,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         checkAuraConditions(id, c.effects, add)
         checkMagicConditions(id, c.effects, add)
         checkTimedCounters(id, c.effects, add)
-        checkPayGates(c, add)
+        // 効果をまだ書いていないカード（card-notes の unimplemented。validate:notes が必ず載せさせる）は、書く器が無いので見ない
+        if (c.effects.length > 0) checkPayGates(c, add)
 
         // --- 絞り込みの欄の軸名（count の中・globalConstraint の ownBattler／uTriggerHitting 等）---
         // summonCondition（IfCond）にも count が書けるのでそちらも見る
