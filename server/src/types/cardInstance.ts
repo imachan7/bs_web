@@ -46,6 +46,8 @@ export interface CardInstance {
     bpFixedContinuous?: number // 継続的な BP 固定（kind:"bpEqualizeFamily" の fixed:true。受けた側への BP 修正・ブレイヴ BP+ を上乗せしない。Q5686）
     battleBpAs?: { levels: number[]; amount: number } // 期間つき効果の一覧（bpAs）から作り直す写し
     timedSymbolsOverride?: Color[] // このバトルの間「シンボルを◯色◯つとして扱う」（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）
+    negatedOpponentContinuous?: { turn: number; keys: string[] } // N10（BSC23-034-2）：無効化した時点で発揮されていた相手の継続効果（発生源instanceId:effectId）の記録。そのターン中だけその個体への適用を止める。continuousNegatedFor が読む
+    linedUpUntilAttackEnd?: true // N9（BSC23-030-2・032-2）：マイユニットで並べられた側の印。lineUp が立て、そのアタックの終わり（clearBattle）で消える。condition {selfLinedUp:true} が読む
     combinedAttackRepeated?: true // fireAgain 用。1回の合体アタックで「もう1度」は1つの効果にだけ使える（Q4332）。onAttack の誘発を集めるたびに外す
     burstsDiscardedBySelf?: string[] // このアタックの間にこの個体の効果で破棄した相手バーストの cardId（BS34-054-3）。onAttack 開始時に外す
     borrowedAttackEffectOnce?: true // borrowCombinedAttackEffectの再帰ガード（内部専用。cards.jsonには書かない）。

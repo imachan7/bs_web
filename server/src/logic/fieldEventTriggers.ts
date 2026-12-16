@@ -813,6 +813,9 @@ export function fireFieldEventTriggers(
                     if (!selfHasSoulCore(state, inst)) continue
                 } else if ("soulCoreIn" in effect.condition) {
                     if (!soulCoreInZone(state, pid, effect.condition.soulCoreIn)) continue
+                } else if ("selfLinedUp" in effect.condition) {
+                    // N9（BSC23-032-2）：発生源自身がマイユニットで並べられている間だけ
+                    if (!inst.linedUpUntilAttackEnd) continue
                 } else if ("ownCoresTotalAtLeast" in effect.condition) {
                     if (ownCoresTotal(state, pid) < effect.condition.ownCoresTotalAtLeast) continue
                 }

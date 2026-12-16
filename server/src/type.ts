@@ -386,6 +386,7 @@ export type TimedRecord = {
     whileTargetMatches?: ResolvedTargetFilter // 対象の個体（target.kind:"instance"）が今この絞りに合う間だけ効く記録（whileEntryHolds。timedEffect の同名の欄から写す）
     whileCondition?: AuraCondition // 記録を置いた側（ownerPid）基準でこの条件が成り立つ間だけ効く記録（timedContentsFor／timedRecordsOn が読むたびに判定。BSC18-032-3「【歌】が自分のフィールドにある間」。timedEffect の同名の欄から写す）
     sourceColors?: Color[] // 「すべて」の Lv の置き換えを計算し直すたびに耐性（装甲を含む）を判定するため
+    negatedFor?: { instanceId: string; untilTurn: number }[] // N10（BSC23-034-2）：この記録の、その個体への適用だけを untilTurn のターン終了まで止める（他の個体には残る）
 }
 
 // プレイヤーに掛かる「このターンの間」の制約（期間つき効果の一覧に target.kind:"player" で記録する。効くプレイヤーは timedEffect の side）

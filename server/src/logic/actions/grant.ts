@@ -36,6 +36,9 @@ import { normalReserveOf, wouldDeplete } from "../soulCore"
 import { destroySpirit } from "../removal"
 import { gateTargetedApply, notifyHandGained, placeCoresOnSpirit, summonFreeFromTrashIndex } from "../EffectModules"
 import { recordTargets } from "../record"
+import { entryActive } from "../../../../shared/rules/effectStop"
+import { effectSources, timedRecordsOn } from "../../../../shared/rules"
+import { refreshLevelAsOverrides } from "../state/continuous"
 
 const grantKeywordToHandCardHandler: ActionHandler<"grantKeywordToHandCard"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
@@ -307,6 +310,45 @@ const negateOwnBlockConstraintHandler: ActionHandler<"negateOwnBlockConstraint">
         return
 }
 
+
+
+const negateOpponentEffectsOnOwnOneHandler: ActionHandler<"negateOpponentEffectsOnOwnOne"> = (ctx, action) => {
+    const { state, owner, opp, self, sourceName, targetInstanceId } = ctx
+    // N10（BSC23-034-2）：自分のスピリット/アルティメット1体を選び、その時点で発揮されている
+    // 相手の効果を、その個体についてだけターン終了まで無効にする
+    const mine = [...state.players[owner].field.spirits, ...state.players[owner].field.ultimates]
+    if (
+        targetInstanceId === undefined &&
+        tryInteractiveTargetChoice(state, owner, self, `${sourceName}：相手の効果を無効にする自分のスピリット/アルティメットを選んでください`, mine, action, null)
+    ) {
+        return
+    }
+    const target = (targetInstanceId !== undefined ? mine.find((s) => s.instanceId === targetInstanceId) : undefined) ?? mine[0] ?? null
+    if (!target) {
+        log(state, `${sourceName}：対象のスピリット/アルティメットがいなかった。`)
+        return
+    }
+    // 期間つき記録：相手が出した記録のうち今その個体に当たっているものへ、個体単位の無効化を付ける
+    for (const r of timedRecordsOn(state, target, false)) {
+        if (r.ownerPid !== opp) continue
+        if (r.target.kind !== "instance" && r.target.kind !== "rule") continue
+        ;(r.negatedFor ??= []).push({ instanceId: target.instanceId, untilTurn: state.turn })
+    }
+    // 継続効果：今発揮されている相手発生源の継続エントリを記録し、読み側がその個体だけ飛ばす
+    const keys: string[] = []
+    for (const source of effectSources(state, opp)) {
+        for (const effect of getCard(source.cardId).effects) {
+            const t = (effect as { target?: string }).target ?? (effect.kind === "aura" ? effect.aura.target : undefined)
+            if (t === undefined || !(t.includes("opponent") || t.includes("both") || t === "allUltimates")) continue
+            if (!entryActive(state, opp, source, effect as never, currentLevel(source).level)) continue
+            keys.push(`${source.instanceId}:${effect.id}`)
+        }
+    }
+    const prev = target.negatedOpponentContinuous
+    target.negatedOpponentContinuous = { turn: state.turn, keys: [...new Set([...(prev?.turn === state.turn ? prev.keys : []), ...keys])] }
+    refreshLevelAsOverrides(state)
+    log(state, `${sourceName}：${getCard(target.cardId).name}に発揮されている相手の効果すべてを、ターン終了まで無効にした。`)
+}
 
 const negateLifeDamageFromTargetHandler: ActionHandler<"negateLifeDamageFromTarget"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
@@ -670,6 +712,7 @@ const handlers = {
     levelAsSelfThisBattle: levelAsSelfThisBattleHandler,
     grantKeywordThisTurn: grantKeywordThisTurnHandler,
     negateOwnBlockConstraint: negateOwnBlockConstraintHandler,
+    negateOpponentEffectsOnOwnOne: negateOpponentEffectsOnOwnOneHandler,
     negateLifeDamageFromTarget: negateLifeDamageFromTargetHandler,
     lendSelfThisTurn: lendSelfThisTurnHandler,
     targetChoiceLendThisTurn: targetChoiceLendThisTurnHandler,

@@ -92,7 +92,7 @@ export const PAYABLE_TYPES = [
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "treatAsUnblocked", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "endAttackStepAfterBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
-    "magicFreeUseFromHandOrTegamoto", "directAttack",
+    "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -581,6 +581,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         }
         return pickEnemyByBp(state, opponentOf(owner), Infinity, undefined, srcColors, srcType) !== null
     },
+    // negateOpponentEffectsOnOwnOne：自分のスピリット/アルティメットが1体以上（N10）
+    negateOpponentEffectsOnOwnOne: (state, owner, _self, action) =>
+        action.type === "negateOpponentEffectsOnOwnOne" &&
+        state.players[owner].field.spirits.length + state.players[owner].field.ultimates.length > 0,
     // magicFreeUseFromHandOrTegamoto：手札/手元にコストを支払わずに使用できるマジックカードが1枚以上（F14。tegamoto.ts の候補抽出と共用）
     magicFreeUseFromHandOrTegamoto: (state, owner, _self, action) =>
         action.type === "magicFreeUseFromHandOrTegamoto" && magicFreeUseCandidates(state, owner, action).all.length > 0,

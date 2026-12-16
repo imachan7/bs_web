@@ -18,7 +18,7 @@ import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { bofuCountFor, matchesFamilyFilter, spiritHasFamily, spiritHasKeywordOrLabel, targetArmorColorCount } from "./keywordState"
-import { entryActive, whileEntryHolds } from "./effectStop"
+import { continuousNegatedFor, entryActive, whileEntryHolds } from "./effectStop"
 import { firesAs, headingRewritesOn } from "./effectHeading"
 import { triggerStopped } from "./triggerSuppression"
 import { grantReaches } from "./lend"
@@ -605,6 +605,7 @@ function eachBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, onAmou
         for (const source of sources) {
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "aura" || effect.aura.type !== "bp") continue
+                if (continuousNegatedFor(board, inst, source.instanceId, effect.id)) continue // N10
                 // 【合体時】：発生源が合体しているときだけ発揮する
                 // whileOwnBurstSet：発生源の持ち主が自分のバーストをセットしている間だけ有効（docs/design/BURST.md。BS14-019シュテン・ドーガLv2）
                 if (effect.whileOwnBurstSet === true && !board.players[pid].burstSet) continue
@@ -697,6 +698,7 @@ export function receivesBpPlus(board: Board, ownerPid: PlayerId, inst: CardInsta
     })
     if (plus) return true
     for (const r of board.timedEffects) {
+        if (r.negatedFor?.some((n) => n.instanceId === inst.instanceId && n.untilTurn === board.turn)) continue // N10
         const t = r.target
         const hit = (t.kind === "instance" && t.instanceId === inst.instanceId) || (t.kind === "rule" && (t.pid === undefined || t.pid === ownerPid) && matchesTarget(board, ownerPid, inst, t.filter, t.selfInstanceId))
         if (!hit) continue
@@ -715,6 +717,7 @@ export function receivesBpPlus(board: Board, ownerPid: PlayerId, inst: CardInsta
 export function timedRuleBp(board: Board, ownerPid: PlayerId, inst: CardInstance): number {
     let total = 0
     for (const r of board.timedEffects) {
+        if (r.negatedFor?.some((n) => n.instanceId === inst.instanceId && n.untilTurn === board.turn)) continue // N10
         // BP を扱わない記録は照合しない（照合は実効BPを読むので、BP の条件つきのルール（シンボル喪失など）があると堂々巡りになる）
         if (!r.content.some((x) => x.type === "bp")) continue
         const t = r.target

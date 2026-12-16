@@ -7,7 +7,7 @@ import { bpWatched } from "../stepTriggers"
 import type { CardInstance, Color, SymbolMark, GameState, PlayerId, ResolvedTargetFilter, TimedContent, TimedRecord, PlayerRuleDef } from "../../type"
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf, rawLevel } from "../GameState"
 import { ownFieldSymbolColors } from "../../../../shared/cost"
-import { combinedGateOk, effectActiveOnBoard, entryActive, whileEntryHolds } from "../../../../shared/rules/effectStop"
+import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "../../../../shared/rules/effectStop"
 import { continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { applyColorOverrides } from "./colorOverride"
 import { levelCostModCostIn } from "../../../../shared/rules/summonLevelCost"
@@ -141,6 +141,7 @@ function applyTimedCopies(state: GameState): void {
     for (const r of state.timedEffects) {
         const inst = r.target.kind === "instance" ? byId.get(r.target.instanceId) : undefined
         if (!inst) continue
+        if (r.negatedFor?.some((n) => n.instanceId === inst.instanceId && n.untilTurn === state.turn)) continue // N10
         for (const c of r.content) {
             // whileEntry の記録は写さず effectiveBp が読む（発生源のエントリが有効かを読むたびに見るため）
             if (c.type === "bp" && c.amountCounter === undefined && r.whileEntry === undefined) {
@@ -168,6 +169,7 @@ function applyTimedCopies(state: GameState): void {
             for (const pid of ["p1", "p2"] as PlayerId[]) {
                 if (t.pid !== undefined && t.pid !== pid) continue
                 for (const inst of battlers(state.players[pid])) {
+                    if (r.negatedFor?.some((n) => n.instanceId === inst.instanceId && n.untilTurn === state.turn)) continue // N10
                     if (matchesTarget(state, pid, inst, t.filter, t.selfInstanceId)) grantImmune(inst, c)
                 }
             }
@@ -627,6 +629,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     }
                     const targetPid = effect.target === "opponentAll" ? opponentOf(pid) : pid
                     for (const spirit of state.players[targetPid].field.spirits) {
+                        if (continuousNegatedFor(state, spirit, source.instanceId, effect.id)) continue // N10
                         // familyFilter（F7）：系統を持つスピリットだけ。field.spirits だけを走査するので
                         // アルティメットには効かない（「スピリット」と書かれている。ULTIMATE_PLAN B1）
                         if (effect.familyFilter && !matchesFamilyFilter(state, targetPid, spirit, effect.familyFilter)) continue
@@ -673,6 +676,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     // filter.kinds に "ultimate" があればアルティメットも走査する（levelAs の分岐と同じ形。省略時はスピリットだけ）
                     const kindList = (effect.filter as unknown as ResolvedTargetFilter | undefined)?.kinds ?? ["spirit"]
                     for (const targetPid of targetPids) for (const spirit of [...(kindList.includes("spirit") ? state.players[targetPid].field.spirits : []), ...(kindList.includes("ultimate") ? state.players[targetPid].field.ultimates : [])]) {
+                        if (continuousNegatedFor(state, spirit, source.instanceId, effect.id)) continue // N10
                         if (effect.filter && !matchesTarget(state, targetPid, spirit, effect.filter as unknown as ResolvedTargetFilter, source.instanceId)) continue
                         if (
                             effect.familyFilter &&
@@ -877,6 +881,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         ? countEffectCounter(state, pid, source, effect.amountCounter, getCard(source.cardId).type)
                         : 1
                     for (const spirit of costDeltaTargets) {
+                        if (continuousNegatedFor(state, spirit, source.instanceId, effect.id)) continue // N10
                         // uncombinedOnly（BS30-X08-4）：合体している個体には足さない
                         if (effect.uncombinedOnly === true && instIsCombined(spirit)) continue
                         if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
@@ -1069,6 +1074,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 // subjectFilter（BS32-053-1）：対象個体ごとの絞り込み。全 target 分岐をこの入口に通す。
                 // 欄が無い既存データは素通りする
                 const applyLevelAs = (subject: CardInstance, subjectPid: PlayerId): boolean => {
+                    if (continuousNegatedFor(state, subject, source.instanceId, effect.id)) return false // N10
                     if (effect.subjectFilter !== undefined && !matchesTarget(state, subjectPid, subject, effect.subjectFilter, source.instanceId)) return false
                     if (effect.subjectCondition !== undefined) {
                         if ("ownSpiritSameColorWithFamily" in effect.subjectCondition) {
@@ -1436,6 +1442,7 @@ function applyBpAsOverrides(state: GameState): void {
                 if (effect.target === "opponentBattlers") {
                     const oppPid = opponentOf(pid)
                     for (const inst of battlers(state.players[oppPid])) {
+                        if (continuousNegatedFor(state, inst, source.instanceId, effect.id)) continue // N10
                         if (!continuousEffectReaches(state, oppPid, inst, { pid, type: getCard(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
                         noteCoverage(effect, "bpAs")
                         inst.bpAsContinuous = { amount: effect.amount, ...(effect.targetLevels ? { levels: [...effect.targetLevels] } : {}) }
@@ -1446,6 +1453,7 @@ function applyBpAsOverrides(state: GameState): void {
                     // お互いのアルティメットすべて（BS30-X03-2）。相手側は【装甲】等の判定を通す
                     for (const targetPid of [pid, opponentOf(pid)] as PlayerId[]) {
                         for (const ult of state.players[targetPid].field.ultimates) {
+                            if (continuousNegatedFor(state, ult, source.instanceId, effect.id)) continue // N10
                             if (!continuousEffectReaches(state, targetPid, ult, { pid, type: getCard(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
                             noteCoverage(effect, "bpAs")
                             ult.bpAsContinuous = { amount: effect.amount, ...(effect.targetLevels ? { levels: [...effect.targetLevels] } : {}) }

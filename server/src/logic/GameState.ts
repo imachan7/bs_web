@@ -794,6 +794,7 @@ export function clearBattle(state: GameState): void {
         }
         // 「このバトルの間」のBP増減も同じ寿命（BS07ニードルショット）
         for (const inst of battlers(state.players[pid])) {
+            delete inst.linedUpUntilAttackEnd // N9：並べられた状態はそのアタックの終わりまで
             // 「このバトルの間、BPを◯として扱う」（器J。BS12-037/058）も同じ寿命
             // 「このバトルの間、色を無いものとして扱う」（器S。BS13-011/015/052）も同じ寿命
         }

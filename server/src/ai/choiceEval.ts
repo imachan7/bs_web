@@ -32,6 +32,7 @@ const POSITIVE_TARGET_ACTIONS = new Set([
     "placeCores",
     "grantKeywordThisTurn",
     "negateOwnBlockConstraint",
+    "negateOpponentEffectsOnOwnOne",
     "combineOwnBrave",
     "summon",
     "nexusAsSpiritThisStep",

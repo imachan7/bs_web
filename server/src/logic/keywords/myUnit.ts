@@ -71,6 +71,8 @@ const lineUpHandler: ActionHandler<"lineUp"> = (ctx, action) => {
         return
     }
     placeBeside(state, owner, self, partners)
+    // N9：並べられた側の印。そのアタックが終わるまで（clearBattle で消える）
+    for (const p of partners) p.linedUpUntilAttackEnd = true
     const names = partners.map((p) => getCard(p.cardId).name)
     log(state, partners.length === 2
         ? `${sourceName}：【マイユニット】で${names[0]}を左隣、${names[1]}を右隣に並べた。`

@@ -30,7 +30,7 @@ import { isEndStepLocked } from "./activation"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, keywordGrantTargetMatches } from "./keywordState"
 import { hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
-import { effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
+import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan } from "./handImmunity"
 import { rensaIgnoresCondition } from "./rensa"
 import { continuousEffectReaches, hasUntargetableConstraint } from "./resistance"
@@ -180,6 +180,7 @@ export function activeConstraintsWithSource(
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "constraintGrant" || effect.target !== "opponentAll") continue
+            if (continuousNegatedFor(board, inst, source.instanceId, effect.id)) continue // N10
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!entryActive(board, oppPid, source, effect, sourceLevel)) continue
             if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, oppPid, source)) && !checkAuraCondition(board, oppPid, effect.condition, source, card(source.cardId).type)) continue
@@ -1396,6 +1397,8 @@ export function timedRecordsOn(
     const isNexus = board.players[pid].field.nexuses.includes(inst)
     const isUltimate = board.players[pid].field.ultimates.includes(inst)
     return board.timedEffects.filter((r) => {
+        // N10：その個体への適用だけ無効化された記録は当たらない
+        if (r.negatedFor?.some((n) => n.instanceId === inst.instanceId && n.untilTurn === board.turn)) return false
         if (pick && !pick(r)) return false
         if (!whileEntryHolds(board, r)) return false
         if (r.whileCondition !== undefined && !checkAuraCondition(board, r.ownerPid, r.whileCondition)) return false

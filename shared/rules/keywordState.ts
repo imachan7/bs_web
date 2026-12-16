@@ -16,7 +16,7 @@ import { card } from "../cardDb"
 import { effectiveBp } from "./bp"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { timedContentsOn, timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
-import { combinedGateOk, effectActiveOnBoard, entryActive } from "./effectStop"
+import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive } from "./effectStop"
 import { bravesOf, cardHasColor, combinedBraveColorsOk, combinedBraveEntryOk, hostsOf, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instColors, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
 import { fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
 
@@ -392,6 +392,7 @@ export function familiesSuppressed(board: Board, inst: CardInstance): boolean {
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "familySuppression") continue
+                if (continuousNegatedFor(board, inst, source.instanceId, effect.id)) continue // N10
                 if (effect.lentOnly && !isVirtualSource(source)) continue
                 if (!entryActive(board, ownerPid, source, effect, level)) continue
                 if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
