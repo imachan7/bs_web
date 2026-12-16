@@ -730,11 +730,13 @@ function placeUnblockable(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
     const { fromMaxBpSelf, ...rest } = found
     if (fromMaxBpSelf && !self) return
     const content: typeof found = fromMaxBpSelf && self ? { ...rest, from: { ...rest.from, maxBp: effectiveBp(state, owner, self) } } : rest
-    const until = action.duration === "battle" && content.from === undefined && !content.fromLowerLevelSelf ? "attack" : action.duration
+    const until = action.duration === "battle" && content.from === undefined && !content.fromLowerLevelSelf ? ("attack" as const) : action.duration
     const period = until === "attack" ? "このターン1回だけ" : action.duration === "turn" ? "このターンの間" : "このバトルの間"
     const fromLabel = content.from === undefined && !content.fromLowerLevelSelf ? "相手のスピリット" : "条件に合う相手のスピリット"
     if (action.all) {
-        recordFrom(ctx, { content: [content], target: { kind: "rule", pid: owner, filter, ...(self ? { selfInstanceId: self.instanceId } : {}) }, until, ownerPid: owner })
+        const record = { content: [content], target: { kind: "rule" as const, pid: owner, filter, ...(self ? { selfInstanceId: self.instanceId } : {}) }, until, ownerPid: owner }
+        if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
+        else recordFrom(ctx, record)
         const whoAll = filter.kinds?.includes("ultimate") ? "自分のスピリット／アルティメットすべて" : "自分のスピリットすべて"
         log(state, `${sourceName}：${period}、${whoAll}は${fromLabel}にブロックされない。`)
         return
@@ -775,7 +777,9 @@ function placeUnblockable(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
         if (moved === null) return
         target = moved ?? target
     }
-    recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: target.instanceId }, until, ownerPid: owner })
+    const record = { content: [content], target: { kind: "instance" as const, instanceId: target.instanceId }, until, ownerPid: owner }
+    if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
+    else recordFrom(ctx, record)
     log(state, `${sourceName}：${getCard(target.cardId).name}は、${period}${fromLabel}にブロックされない。`)
 }
 
