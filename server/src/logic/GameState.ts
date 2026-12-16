@@ -79,6 +79,13 @@ setCardLookup(getCard)
 
 let instanceSeq = 0
 
+// instanceId と同じ通し番号を1つ進めて返す（ソウルコアが置かれた時点の刻印用。#1348）。
+// 個体の生成と時点の刻印が同じ物差しで比べられるよう、採番をここに一本化する
+export function nextInstanceSeq(): number {
+    instanceSeq += 1
+    return instanceSeq
+}
+
 export function createInstance(
     cardId: string,
     turn: number,

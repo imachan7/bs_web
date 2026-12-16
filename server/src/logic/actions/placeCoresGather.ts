@@ -4,7 +4,7 @@ import type { ActionCtx } from "./types"
 import type { CardInstance, EffectAction } from "../../type"
 import { findBattler, findNexus, getCard, log, suspend } from "../GameState"
 import { fireFieldEventTriggers, placeCoresOnSpirit, requestChoice } from "../EffectModules"
-import { normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInTrash } from "../soulCore"
+import { normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInTrash, stampSoulCorePlaced } from "../soulCore"
 import { fireSoulCorePlaced } from "../soulCorePlaced"
 import { checkNexusDeplete, takeCoresFromSpirit } from "../removal"
 import { matchesTarget } from "../../../../shared/rules"
@@ -256,6 +256,7 @@ function place(ctx: ActionCtx, action: WidePlaceCores, gathered: number): void {
         if (moveTrashSoulCore) {
             player.soulCore = { zone: "instance", instanceId: self.instanceId }
             self.soulCoreOn = true
+            stampSoulCorePlaced(self)
             fireSoulCorePlaced(state, owner, { zone: "instance", instanceId: self.instanceId }, soulCause)
         }
     } else {
