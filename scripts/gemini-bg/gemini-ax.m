@@ -666,7 +666,7 @@ int main(int argc, const char * argv[]) {
         id winObj = ensureMainWindow(axApp, frontBefore);
         if (!winObj) {
             CFRelease(axApp);
-            failWith(@"NO_WINDOW", @"Gemini.app のウインドウを取得できませんでした（別のデスクトップにあると見えない。Gemini.app を Dock の「オプション→割り当て先→すべてのデスクトップ」にする）", YES, 1);
+            failWith(@"NO_WINDOW", @"Gemini.app のウインドウを取得できませんでした（別のデスクトップやフルスクリーンの画面にいると見えない。ターミナルをフルスクリーンにせず、Gemini と同じデスクトップに置く）", YES, 1);
         }
         winObj = ensureSidebarExpanded(axApp, winObj);
 
