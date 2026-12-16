@@ -1412,10 +1412,16 @@ export function countEffectCounter(
             .reduce((n, s) => n + instBaseCost(s), 0)
     }
     if ("lastVanished" in counter) {
-        const filter = counter.lastVanished as unknown as ResolvedTargetFilter
+        const { hadSoulCore, ...rest } = counter.lastVanished
+        const filter = rest as unknown as ResolvedTargetFilter
         return lastVanishedOf(state).filter((id) => {
             const f = findSpiritAny(state, id)
-            return f !== null && f !== undefined && matchesTarget(state, f.pid, f.inst, filter, self?.instanceId)
+            if (!f) return false
+            if (hadSoulCore !== undefined) {
+                const had = f.inst.waiting?.kind === "vanish" && f.inst.waiting.soulCoreAtLeave === true
+                if (had !== hadSoulCore) return false
+            }
+            return matchesTarget(state, f.pid, f.inst, filter, self?.instanceId)
         }).length
     }
     if ("ownSpirits" in counter) {

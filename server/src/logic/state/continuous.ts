@@ -883,7 +883,11 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     const costDeltaField = effect.target === "opponentAll" ? state.players[opponentOf(pid)].field : player.field
                     const costDeltaTargets = effect.target === "self"
                         ? [source]
-                        : [...(kindList.includes("spirit") ? costDeltaField.spirits : []), ...(kindList.includes("ultimate") ? costDeltaField.ultimates : [])]
+                        : [
+                            ...(kindList.includes("spirit") ? costDeltaField.spirits : []),
+                            ...(kindList.includes("ultimate") ? costDeltaField.ultimates : []),
+                            ...(kindList.includes("nexus") ? costDeltaField.nexuses : []),
+                        ]
                     // amountCounter（BS30-032-1・BS30-049-3）：量は amount × 数。数は発生源の持ち主基準で
                     // 1回だけ数える（対象ごとに変わる軸はこの欄では使わない）
                     const counterValue = effect.amountCounter !== undefined

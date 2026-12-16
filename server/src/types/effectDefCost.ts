@@ -301,7 +301,8 @@ export type EffectDefCost =
           setTo?: number // 「コストNとして扱う」の置き換え（BS25-008）。複数が効いたら後から効いた発生源が上書き
           familyFilter?: FamilyFilter // target:"ownAll"用。指定系統（配列＝OR）を持つ対象のみ
           colorFilter?: Color // target:"ownAll"用。この色を持つ対象のみ（BS25-010「紫のアルティメットすべて」）
-          kinds?: ("spirit" | "ultimate")[] // target:"ownAll"用。対象にする場の個体の種別。省略時はスピリットだけ（ULTIMATE_PLAN B1）
+          kinds?: ("spirit" | "ultimate" | "nexus")[] // target:"ownAll"／"opponentAll"用。対象にする場の個体の種別。省略時はスピリットだけ（ULTIMATE_PLAN B1）。nexus は BSC20-019-3
+          condition?: { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ有効（entryActive が共通判定。BSC20-019-3）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はこのステップかつturn条件のときのみ有効
           whileCombined?: true // 合体しているときだけ有効（BS30-058-2。continuous.ts の entryActive が見る）
           uncombinedOnly?: true // 対象を合体していない個体だけに絞る（BS30-X08-4。continuous.ts の costDelta 適用ループが見る）
