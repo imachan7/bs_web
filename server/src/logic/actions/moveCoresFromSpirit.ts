@@ -1,8 +1,8 @@
 // 指定したスピリット1体のコアを上限つきで同じフィールドの他のスピリットへ1個ずつ分けて移す（F22。BSC22-129 チェンジングコア）
 // 対話順：①対象スピリット選択 → ②発動者が移す個数（0〜上限）を選ぶ → ③持ち主に[ソウルコア]確認 → ④発動者が1個ずつ置き先を選ぶ
 import type { ActionHandler, ActionRegistry } from "./types"
-import type { CardInstance, PlayerId } from "../../type"
-import { getCard, log } from "../GameState"
+import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
+import { getCard, log, opponentOf } from "../GameState"
 import { coreRemovalAllowed } from "../coreGate"
 import { redirectReentryId, settleOne } from "../designation"
 import { moveSoulCore, normalCoresOn, soulCoreInclusionDecision, soulCoreOnInstance, stampSoulCorePlaced, wouldDeplete } from "../soulCore"
@@ -21,7 +21,42 @@ import {
     requestChoice,
 } from "../EffectModules"
 import { coreIntakeRefused } from "../../../../shared/rules"
+import { targetableSpirits } from "../targeting"
 import { attemptOf } from "./filter"
+
+function otherSpiritsForDest(state: GameState, pid: PlayerId, excludeId: string, selfInstanceId: string | undefined): CardInstance[] {
+    return targetableSpirits(state, pid, (s) => s.instanceId !== excludeId && !coreIntakeRefused(s, selfInstanceId))
+}
+
+function ownerOfSpirit(state: GameState, inst: CardInstance): PlayerId {
+    return state.players.p1.field.spirits.includes(inst) ? "p1" : "p2"
+}
+
+// pay の成立判定用：移し元の候補のうち、必要個数のコアを動かせ、かつ同じフィールドに他の移し先スピリットがいるものが1体以上あるか（N2・BSC21-005）
+export function moveCoresFromSpiritPayable(
+    state: GameState,
+    owner: PlayerId,
+    self: CardInstance | null,
+    action: Extract<EffectAction, { type: "moveCoresFromSpirit" }>,
+    srcColors: Color[] | undefined,
+    srcType: CardType | undefined,
+): boolean {
+    const opp = opponentOf(owner)
+    const pool = action.anySide
+        ? pickAnySideCandidates(state, owner, () => true, srcColors, srcType, "coreRemove")
+        : pickEnemyCandidates(state, opp, Infinity, () => true, srcColors, srcType, "coreRemove")
+    const need = action.exactCount ? action.maxCount : 1
+    return pool.some((s) => {
+        const pid = action.anySide ? ownerOfSpirit(state, s) : opp
+        if (otherSpiritsForDest(state, pid, s.instanceId, self?.instanceId).length === 0) return false
+        const allowed = Math.min(
+            action.maxCount,
+            s.cores,
+            coreRemovalAllowed(state, { ownerPid: pid, target: s, amount: s.cores, cause: "effect", actorPid: owner, sourceType: srcType }),
+        )
+        return allowed >= need
+    })
+}
 
 const moveCoresFromSpiritHandler: ActionHandler<"moveCoresFromSpirit"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId, chosenOption } = ctx
@@ -32,9 +67,21 @@ const moveCoresFromSpiritHandler: ActionHandler<"moveCoresFromSpirit"> = (ctx, a
     // ① 対象スピリット1体の確定
     if (sourceId === undefined) {
         const reentry = redirectReentryId(action)
-        const pool = action.anySide
+        const basePool = action.anySide
             ? pickAnySideCandidates(state, owner, () => true, srcColors, srcType, "coreRemove")
             : pickEnemyCandidates(state, opp, Infinity, () => true, srcColors, srcType, "coreRemove")
+        const pool = action.exactCount
+            ? basePool.filter((s) => {
+                  const sPid = action.anySide ? ownerOfSpirit(state, s) : opp
+                  if (otherSpiritsForDest(state, sPid, s.instanceId, self?.instanceId).length === 0) return false
+                  const allowed = Math.min(
+                      action.maxCount,
+                      s.cores,
+                      coreRemovalAllowed(state, { ownerPid: sPid, target: s, amount: s.cores, cause: "effect", actorPid: owner, sourceType: srcType }),
+                  )
+                  return allowed >= action.maxCount
+              })
+            : basePool
         if (pool.length === 0) {
             log(state, `${sourceName}：対象がいなかった。`)
             return
@@ -54,6 +101,9 @@ const moveCoresFromSpiritHandler: ActionHandler<"moveCoresFromSpirit"> = (ctx, a
                 self,
             )
             return
+        } else if (action.exactCount) {
+            const first = pool[0]!
+            found = { pid: action.anySide ? ownerOfSpirit(state, first) : opp, inst: first }
         } else if (action.anySide) {
             found = pickAnySideByBp(state, owner, Infinity, () => true, srcColors, srcType, "coreRemove", true)
         } else {
@@ -99,7 +149,7 @@ const moveCoresFromSpiritHandler: ActionHandler<"moveCoresFromSpirit"> = (ctx, a
         return
     }
 
-    // ② 移す個数（0〜上限）の確定
+    // ② 移す個数（0〜上限。exactCount 時はちょうど maxCount 個）の確定
     let plannedCount = action.plannedCount
     if (plannedCount === undefined) {
         const allowed = Math.min(
@@ -107,31 +157,39 @@ const moveCoresFromSpiritHandler: ActionHandler<"moveCoresFromSpirit"> = (ctx, a
             inst.cores,
             coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: inst.cores, cause: "effect", actorPid: owner, sourceType: srcType }),
         )
-        if (allowed <= 0) {
-            log(state, `${sourceName}：${getCard(inst.cardId).name}のコアは動かせない。`)
-            return
-        }
-        if (state.interactiveTargets) {
-            if (chosenOption !== undefined && action.soulChoiceTarget === undefined) {
-                const m = /^(\d+)個/.exec(chosenOption)
-                plannedCount = m ? Math.min(allowed, Number(m[1])) : 0
-            } else {
-                const options = Array.from({ length: allowed + 1 }, (_, i) => (i === 0 ? "0個（移さない）" : `${i}個`))
-                requestChoice(
-                    state,
-                    owner,
-                    `${sourceName}：${getCard(inst.cardId).name}から移すコアの個数を選んでください`,
-                    [],
-                    false,
-                    { ...action, sourceId },
-                    self,
-                    "option",
-                    options,
-                )
+        if (action.exactCount) {
+            if (allowed < action.maxCount) {
+                log(state, `${sourceName}：${getCard(inst.cardId).name}のコアは動かせない。`)
                 return
             }
+            plannedCount = action.maxCount
         } else {
-            plannedCount = allowed
+            if (allowed <= 0) {
+                log(state, `${sourceName}：${getCard(inst.cardId).name}のコアは動かせない。`)
+                return
+            }
+            if (state.interactiveTargets) {
+                if (chosenOption !== undefined && action.soulChoiceTarget === undefined) {
+                    const m = /^(\d+)個/.exec(chosenOption)
+                    plannedCount = m ? Math.min(allowed, Number(m[1])) : 0
+                } else {
+                    const options = Array.from({ length: allowed + 1 }, (_, i) => (i === 0 ? "0個（移さない）" : `${i}個`))
+                    requestChoice(
+                        state,
+                        owner,
+                        `${sourceName}：${getCard(inst.cardId).name}から移すコアの個数を選んでください`,
+                        [],
+                        false,
+                        { ...action, sourceId },
+                        self,
+                        "option",
+                        options,
+                    )
+                    return
+                }
+            } else {
+                plannedCount = allowed
+            }
         }
     }
 

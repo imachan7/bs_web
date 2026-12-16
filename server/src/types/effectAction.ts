@@ -269,7 +269,7 @@ export type EffectAction =
  // skipOnSummon指定時は召喚時効果を発揮させない
  // 自分のトラッシュのスピリットカード1枚をコストを支払わずに召喚（コスト最大、同コストは末尾＝新しい方から自動選択。決定的簡略化）。whileCombinedFilter＝【合体時】効果を持つカードのみ（静的に判定）。payCost＝**通常の召喚コストを支払う**（支払い元はリザーブ＋フィールドのコア＝paySources。払えないカードは候補にも出さない）。colorFilter省略時は色不問。維持コアはリザーブから置き、不足なら不発。この効果で召喚されたスピリットのonSummon効果は発揮されない。costBudget＝costFilterを省略でき、コスト合計がbudget以下で複数枚を召喚（コスト最大から貪欲、維持コアが払えなくなった時点で打ち切り）
  | { type: "moveCoresLeavingOne"; picked?: PickedTargets; anySide?: true; selfTarget?: true; allowNexusDest?: true } // 対象スピリット上のコアを1個だけ残し、それ以外を同じフィールドの別のスピリット（先頭側＝決定的簡略化）へ移す。移動先がいなければ不発。allowNexusDest＝スピリットがいなければ自分のネクサス（先頭側）へ
- | { type: "moveCoresFromSpirit"; picked?: PickedTargets; anySide?: true; maxCount: number; sourceId?: string; plannedCount?: number; soulChoiceTarget?: string; includeSoul?: boolean; soulMoved?: true; movedSoFar?: number } // 指定したスピリット1体のコアを最大 maxCount 個まで同じフィールドの他のスピリットへ1個ずつ分けて移す（Q26146・Q26147）。picked／sourceId／plannedCount／soulChoiceTarget／includeSoul／soulMoved／movedSoFar は再入用の内部欄
+ | { type: "moveCoresFromSpirit"; picked?: PickedTargets; anySide?: true; maxCount: number; exactCount?: true; sourceId?: string; plannedCount?: number; soulChoiceTarget?: string; includeSoul?: boolean; soulMoved?: true; movedSoFar?: number } // 指定したスピリット1体のコアを最大 maxCount 個まで（exactCount 時はちょうど maxCount 個）同じフィールドの他のスピリットへ1個ずつ分けて移す（Q26146・Q26147・Q20919）。picked／sourceId／plannedCount／soulChoiceTarget／includeSoul／soulMoved／movedSoFar は再入用の内部欄
  | {
  type: "summonBatchPaidInternal" // 内部専用（カードデータには書かない）。summon{from:"hand"} の repeatWhileChosen＋payCost を、手札をまとめて選び（対話時）合計コスト＋召喚の余分1回を1回で払う手順で解く（summonRepeat.ts）
  familyFilter?: FamilyFilter
