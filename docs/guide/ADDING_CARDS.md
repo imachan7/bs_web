@@ -41,6 +41,18 @@ python3 scripts/fetch_wiki_cards.py --set BS04 --refer '第四弾：龍帝' --pa
 `data/staging/BS10.json` の内容を `data/cards/BS10.json` へ移す。
 このとき `effects` を書き足していく（手順3）。
 
+**効果以外の項目は staging から機械的に入れる。手で入力し直さない。**
+名前・タイプ・色・コスト・軽減・系統・Lv/BP・シンボル・フラッシュ・レアリティ・制限・効果文は
+staging の値をそのまま使い、実装側で書くのは `effects`（と合体条件などの構造化）だけにする。
+手入力でズレた実例がある（SD03-011 は staging もカード画像もシンボル無しなのに
+実装データだけ赤シンボルが入り、合体でシンボルが増えていた。#1346）。
+ズレは `npm run validate:staging`（CI でも実行）が落とす。
+staging 側が間違っている場合は、カード画像等で確認した根拠を
+`scripts/check-staging-fields.ts` の許可リストに理由付きで書く。黙って実装側だけ直さない。
+
+staging が無い既存カード（BS01〜BS04・BS13・SD01・SD02・SD04・PROMO-pre15 の一部など596枚）は
+検査対象外。無理に Wiki から取得し直さない（取得は robots 配慮の既存規約を守る）。
+
 `data/loadCards.ts` が弾ファイルを読むので、**新しい弾を足したらローダーの対象に入っているか確認する**。
 
 ### 手順3: 効果を構造化する（作業の本体）
@@ -53,7 +65,7 @@ python3 scripts/fetch_wiki_cards.py --set BS04 --refer '第四弾：龍帝' --pa
 ### 手順4: 検証する
 
 ```bash
-npm run typecheck && npm run validate:cards && npm run validate:notes && npm run validate:gaps && npm run smoke:quiet && npm run build:client
+npm run typecheck && npm run validate:cards && npm run validate:staging && npm run validate:notes && npm run validate:gaps && npm run smoke:quiet && npm run build:client
 ```
 
 さらに弾がひととおり入り終わったら、**実行時カバレッジ**も回す（遅いので毎回は不要）:
@@ -201,7 +213,7 @@ grep -n "カード名" data/cards/*.json
 # 2. 編集
 
 # 3. 検証（カードデータを触ったら3つとも通す）
-npm run validate:cards && npm run validate:notes && npm run validate:gaps
+npm run validate:cards && npm run validate:staging && npm run validate:notes && npm run validate:gaps
 npm run smoke:quiet
 ```
 
@@ -220,7 +232,7 @@ npm run gaps:report      # 残りの全体像を見る
 - [ ] `levels` は見出しの Lv 指定と一致しているか（`validate:gaps` のカテゴリ4が見る。**ここは常にゼロを維持する**）
 - [ ] 「〜できる」を `optional: true` にしたか
 - [ ] 実装しないと決めた効果は `data/card-notes.json` に理由を書いたか
-- [ ] `npm run validate:cards` / `validate:notes` / `validate:gaps` の3つを通したか
+- [ ] `npm run validate:cards` / `validate:staging` / `validate:notes` / `validate:gaps` を通したか（効果以外の項目は staging から機械的に入れたか）
 - [ ] smoke が全緑か（`npm run smoke:quiet`）
 - [ ] 弾がひととおり終わったら `npm run coverage:effects` を回したか
 - [ ] お知らせ（`data/announcements.json`）は必要か
