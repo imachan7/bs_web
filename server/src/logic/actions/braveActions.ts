@@ -5,7 +5,7 @@ import type { ActionHandler } from "./types"
 import type { CardInstance, EffectAction, EffectDef, PlayerId } from "../../type"
 import { getCard, log, opponentOf, suspend } from "../GameState"
 import { attachBrave, destroyCombinedBrave, destroyCombinedBraves, detachBraveByEffect, detachBraveByOwnerChoice, fireCombinedAttackTrigger, instanceSymbolCount, refreshSpirit, requestChoice, requestActivationConfirm, resolveAction, recordTimed } from "../EffectModules"
-import { bravesOf, currentLevel, effectActiveAtLevel, isInBattle, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, battlers } from "../../../../shared/rules"
+import { bravesOf, currentLevel, effectActiveAtLevel, instIsCombined, isInBattle, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, printedSides, battlers } from "../../../../shared/rules"
 import { flushBraveKeeps, maybeAskBattleContinue } from "../brave"
 import { braveCombineCandidates, combineOwnBraveCandidates } from "../../../../shared/summon"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
@@ -283,6 +283,80 @@ const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) =
 // 借りるエントリは triggered（『アタック時』）と constraint（canDirectAttack。BS20-058 等の指定アタック）。
 // 「このスピリット」は発揮する側（self）を指すため、借りた効果はselfのレベルで判定しselfへ渡す
 // （docs/design/BRAVE.md §12。2026-09-07/08 ユーザー確認）
+
+// BSC24-032-2：相手スピリット1体の『このスピリットのアタック時』効果1つを、このスピリットの効果として発揮する。
+// 資格は参照元の現在Lvで判定し、参照元・このスピリットのどちらかが合体していれば発揮できない（Q11909・Q11910）。
+// 『アタック/ブロック時』は相手ターンでは『ブロック時』扱いなので借りられない（Q11912）。
+// 封印時効果を持つカードは現プールに無いため、封印の資格判定は未対応
+const borrowOpponentAttackEffectHandler: ActionHandler<"borrowOpponentAttackEffect"> = (ctx, action) => {
+    const { state, owner, opp, self, sourceName, sourceCardId, targetInstanceId, chosenOption } = ctx
+    if (!self) {
+        log(state, `${sourceName}：発揮する対象がいなかった。`)
+        return
+    }
+    if (instIsCombined(self)) {
+        log(state, `${sourceName}：合体しているため、相手の効果を借りて発揮できなかった。`)
+        return
+    }
+    type Entry = Extract<EffectDef, { kind: "triggered" }>
+    const candidates: { inst: CardInstance; entry: Entry }[] = []
+    for (const inst of state.players[opp].field.spirits) {
+        if (instIsCombined(inst)) continue
+        const level = currentLevel(inst).level
+        for (const effect of getCard(inst.cardId).effects) {
+            if (effect.kind !== "triggered" || effect.trigger !== "onAttack") continue
+            if (effect.whileCombined === true) continue
+            const sides = printedSides(effect)
+            if (sides.length !== 1 || sides[0] !== "attack") continue
+            if (!effectActiveAtLevel(effect.levels, level)) continue
+            if (effect.action.type === "borrowOpponentAttackEffect") continue
+            candidates.push({ inst, entry: effect })
+        }
+    }
+    if (candidates.length === 0) {
+        log(state, `${sourceName}：借りられる相手の『アタック時』効果がなかった。`)
+        return
+    }
+    if (state.interactiveTargets && !action.confirmed) {
+        requestActivationConfirm(state, owner, `${sourceName}：相手の『アタック時』効果を借りて発揮しますか？`, { type: "borrowOpponentAttackEffect", confirmed: true }, self, undefined, { sourceCardId })
+        return
+    }
+    const fire = (chosen: { inst: CardInstance; entry: Entry }): void => {
+        log(state, `${state.players[owner].name}は${sourceName}の効果として、${getCard(chosen.inst.cardId).name}の『アタック時』効果を借りて発揮した。`)
+        resolveAction(state, owner, self, chosen.entry.action)
+    }
+    // 参照元の選択（候補の個体が複数なら聞く）
+    const uniqueIds = [...new Set(candidates.map((c) => c.inst.instanceId))]
+    if (targetInstanceId === undefined && action.borrowInstanceId === undefined && state.interactiveTargets && uniqueIds.length >= 2) {
+        requestChoice(state, owner, `${sourceName}：借りる『アタック時』効果を持つ相手のスピリットを選んでください`, uniqueIds, false, { type: "borrowOpponentAttackEffect", confirmed: true }, self)
+        return
+    }
+    const pickedId = targetInstanceId ?? action.borrowInstanceId ?? uniqueIds[0]!
+    const mine = candidates.filter((c) => c.inst.instanceId === pickedId)
+    if (mine.length === 0) return
+    if (mine.length === 1) {
+        fire(mine[0]!)
+        return
+    }
+    // 同じ個体に『アタック時』効果が複数あるときは、どれを借りるか選ぶ
+    if (action.borrowEffectId !== undefined) {
+        const picked = mine.find((c) => c.entry.id === action.borrowEffectId)
+        if (picked) fire(picked)
+        return
+    }
+    const labels = mine.map((c, i) => `効果${i + 1}`)
+    if (chosenOption !== undefined) {
+        const picked = mine[labels.indexOf(chosenOption)]
+        if (picked) fire(picked)
+        return
+    }
+    if (state.interactiveTargets) {
+        requestChoice(state, owner, `${sourceName}：${getCard(mine[0]!.inst.cardId).name}のどの『アタック時』効果を借りますか？`, [], false, { type: "borrowOpponentAttackEffect", confirmed: true, borrowInstanceId: pickedId }, self, "option", labels)
+        return
+    }
+    fire(mine[0]!)
+}
+
 const borrowCombinedAttackEffectHandler: ActionHandler<"borrowCombinedAttackEffect"> = (ctx, action) => {
     const { state, owner, self, sourceName, sourceCardId, targetInstanceId, chosenOption } = ctx
     if (!self) {
@@ -607,6 +681,7 @@ const handlers = {
     combineOwnBrave: combineOwnBraveHandler,
     refreshSelfBraveThenCombine: refreshSelfBraveThenCombineHandler,
     borrowCombinedAttackEffect: borrowCombinedAttackEffectHandler,
+    borrowOpponentAttackEffect: borrowOpponentAttackEffectHandler,
     detachBrave: detachBraveHandler,
     detachOpponentBrave: detachOpponentBraveHandler,
     askBraveBattleContinueInternal: askBraveBattleContinueInternalHandler,
