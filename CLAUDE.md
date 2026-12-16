@@ -24,6 +24,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ※ トークン消費を抑えるため Opus は既定で使わない（2026-07-12 ユーザー指示）。
 - **委譲時のルール**:
+  - **新しい弾の計画を確定させたら、割り振る前に `scripts/check-plan-tools.sh <弾>` を回す**（資料の道具・照らし合わせが、その弾の単位表と表を読めているか。節番号や列の形が違うと黙って空の資料を出す。2026-12-16）
   - **実装する人（Muse・Gemini・サブ）には [docs/WORKER_RULES.md](./docs/WORKER_RULES.md) を必ず読ませ、最後に `scripts/self-review.sh` を回させる**（2026-12-16）。依頼文にだけ書いた決まりは次の依頼で抜けるので、新しい決まりはそこに1行足す
   - **委譲先は `general-purpose` を上の表のモデル（`model: haiku`／`sonnet`）で直接指定する。`japanese-coder` は使わない**。
     このエージェントは定義本文に「Task tool で japanese-coder を起動する」という例が入っているため、
