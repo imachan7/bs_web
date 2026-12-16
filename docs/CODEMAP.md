@@ -373,6 +373,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instTeams`（fn）：個体が所属するチーム（CardData.team の静的な所属＋grantTeams で付与されたもの）。
 - `spiritCountWeight`（fn）：---- スピリットの「数を数える」ときの重み ----
 - `ownTeamAtLeast`（fn）：自分フィールドに指定チーム（CardData.team）所属のスピリットがcount体以上いるか。
+- `ownDistinctTeamSpiritCount`（fn）：チーム名が異なる自分のスピリット数（2026-12-16 確定・Q11846）。
 - `ownFamilyNameKindsAtLeast`（fn）：自分フィールドの指定系統スピリットの「異なるカード名の種類数」が count 以上か（F14。
 - `ownAllHaveTeam`（fn）：自分のフィールドのスピリット/ネクサスが1体以上あり、そのすべてが指定チーム（CardData.team）に所属するか。
 - `ownAllHaveFamily`（fn）

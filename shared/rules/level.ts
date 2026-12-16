@@ -710,6 +710,35 @@ export function ownTeamAtLeast(board: Board, pid: PlayerId, spec: { team: string
     return n >= spec.count
 }
 
+// チーム名が異なる自分のスピリット数（2026-12-16 確定・Q11846）。
+// チームを持たないスピリットは数えず、2チーム持ちは異なるチーム数が最大になるよう1体につき最大1チームを割り当てる。
+// 1体が複数チームにはならないため spiritCountWeight は掛けない
+export function ownDistinctTeamSpiritCount(board: Board, pid: PlayerId): number {
+    const units: string[][] = []
+    for (const s of board.players[pid].field.spirits) {
+        const teams = [...new Set(instTeams(board, pid, s))]
+        if (teams.length > 0) units.push(teams)
+    }
+    const matchedBy = new Map<string, number>()
+    const tryAssign = (idx: number, visited: Set<string>): boolean => {
+        for (const team of units[idx]!) {
+            if (visited.has(team)) continue
+            visited.add(team)
+            const prev = matchedBy.get(team)
+            if (prev === undefined || tryAssign(prev, visited)) {
+                matchedBy.set(team, idx)
+                return true
+            }
+        }
+        return false
+    }
+    let matched = 0
+    for (let i = 0; i < units.length; i++) {
+        if (tryAssign(i, new Set())) matched++
+    }
+    return matched
+}
+
 // 自分フィールドの指定系統スピリットの「異なるカード名の種類数」が count 以上か（F14。
 // ownNexusNameKindsAtLeast のスピリット版。BSC16-X01-3「カード名の異なる系統：「衣装」を
 // 持つ自分のスピリットが3体以上」）。同名は1種類。アルティメットは数えない

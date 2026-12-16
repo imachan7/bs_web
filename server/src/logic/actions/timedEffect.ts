@@ -129,6 +129,7 @@ const RULE_COUNTERS = [
     "battlingOpponentCombinedSymbols",
     "opponentFieldColors",
     "opponentFieldSpiritColors",
+    "ownDistinctTeamSpirits",
 ] as const satisfies readonly (AuraCounter & EffectCounter)[]
 
 // RULE_COUNTERS は文字列軸だけなので、オブジェクト形の軸（{ownFamily}等）はキー名で許可する
