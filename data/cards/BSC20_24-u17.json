@@ -1,0 +1,417 @@
+[
+  {
+    "cardId": "BSC22-125",
+    "name": "シャドウエリクサー",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "U",
+    "limited": false,
+    "effect": "フラッシュ：\n自分のリザーブのコア1個を自分のライフに置く。\nコストの支払いに[ソウルコア]を使用していたら、さらに、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BSC22-125-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "reserve",
+              "to": "life",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-126",
+    "name": "キラーテレスコープ",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "メイン：\nこのターンの間、自分のスピリットすべては疲労状態の相手のスピリット1体を指定してアタックできる。\nコストの支払いに[ソウルコア]を使用していたら、さらに、自分のスピリットすべてをBP+3000する。\nフラッシュ：\nこのターンの間、スピリット1体をBP+2000する。",
+    "effects": [
+      {
+        "id": "BSC22-126-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "lendSelfThisTurn"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "bp",
+                    "amount": 3000
+                  }
+                ],
+                "duration": "turn",
+                "all": true,
+                "side": "own"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC22-126-e2",
+        "kind": "constraintGrant",
+        "levels": null,
+        "target": "ownAll",
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "rested"
+        }
+      },
+      {
+        "id": "BSC22-126-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 2000
+            }
+          ],
+          "duration": "turn",
+          "side": "both",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-127",
+    "name": "カオスドロー",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "メイン：\n疲労状態の相手のスピリット1体につき、自分はデッキから1枚ドローする。\nコストの支払いに[ソウルコア]を使用していたら、かわりに、疲労状態の相手のスピリットすべてを破壊し、破壊したスピリット1体につき、自分はデッキから1枚ドローする。\nフラッシュ：\nこのターンの間、スピリット1体をBP+3000する。",
+    "effects": [
+      {
+        "id": "BSC22-127-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "destroy",
+                "all": true,
+                "filter": {
+                  "rested": true
+                }
+              },
+              {
+                "type": "draw",
+                "count": 1,
+                "countCounter": "lastDestroyedCount"
+              }
+            ]
+          },
+          "else": {
+            "type": "draw",
+            "count": 1,
+            "countCounter": "exhaustedEnemies"
+          }
+        }
+      },
+      {
+        "id": "BSC22-127-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ],
+          "duration": "turn",
+          "side": "both",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-128",
+    "name": "ポイズンシュート",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nスピリット1体のコア1個を持ち主のリザーブに置く。\nコストの支払いに[ソウルコア]を使用していたら、さらに、同じスピリット1体のコア2個を持ち主のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BSC22-128-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "any",
+            "from": [
+              "spirit"
+            ],
+            "to": "reserve",
+            "target": "one",
+            "count": 3
+          },
+          "else": {
+            "type": "removeCores",
+            "side": "any",
+            "from": [
+              "spirit"
+            ],
+            "to": "reserve",
+            "target": "one",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-129",
+    "name": "チェンジングコア",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nスピリット1体を指定する。\nそのスピリットのコア2個までを、同じフィールドの他のスピリットに置く。",
+    "effects": [
+      {
+        "id": "BSC22-129-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "moveCoresFromSpirit",
+          "anySide": true,
+          "maxCount": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-130",
+    "name": "ダークコフィン",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n疲労状態のスピリットとアルティメット1体ずつを破壊する。",
+    "effects": [
+      {
+        "id": "BSC22-130-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "anySide": true,
+          "eachFilter": [
+            {
+              "rested": true
+            },
+            {
+              "rested": true,
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-X02",
+    "name": "魔界七将デスペラード",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "夜族",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nこのスピリット以外のスピリットすべてのコア1個ずつを持ち主のリザーブに置く。\nこの効果で消滅したスピリット1体につき、ボイドからコア1個をこのスピリットに置く。\n召喚コストに[ソウルコア]を使用していたら、この効果で相手のリザーブに置くコアだけを+2個ずつする。\nLv2『このスピリットのアタック時』\n相手のスピリット1体のコアを1個になるように相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BSC22-X02-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "coreDrainAllOthers",
+            "opponentCount": 3
+          },
+          "else": {
+            "type": "coreDrainAllOthers"
+          }
+        }
+      },
+      {
+        "id": "BSC22-X02-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "one",
+          "targets": 1,
+          "count": "all",
+          "leaveAtLeast": 1
+        }
+      }
+    ]
+  }
+]

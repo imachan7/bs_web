@@ -11,7 +11,7 @@ import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { CardType, CardInstance, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter } from "../../type"
 import { draw, getCard, instMinLevelCores, log, opponentOf } from "../GameState"
-import { normalCoresOn, normalReserveOf, normalTrashOf, soulCoreOnInstance, stampSoulCorePlaced, wouldDeplete } from "../soulCore"
+import { normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInclusionDecision, soulCoreOnInstance, stampSoulCorePlaced, wouldDeplete } from "../soulCore"
 import {
     isResisted,
     askPayToNegateIfNeeded,
@@ -85,9 +85,19 @@ export function fieldOrReserveCores(state: GameState, pid: PlayerId): number {
     return player.reserve + battlers(player).reduce((n, sp) => n + sp.cores, 0)
 }
 
-const coreDrainAllOthersHandler: ActionHandler<"coreDrainAllOthers"> = (ctx, action) => {
+const coreDrainAllOthersHandler: ActionHandler<"coreDrainAllOthers"> = (ctx, action0) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
-        // このスピリット（self）以外のすべてのスピリット上からコアを1個ずつ持ち主のリザーブへ。
+        const action =
+            action0.soulChoiceTarget !== undefined && chosenOption !== undefined
+                ? {
+                      ...action0,
+                      soulAnswers: {
+                          ...action0.soulAnswers,
+                          [action0.soulChoiceTarget]: chosenOption.includes("[ソウルコア]を含める"),
+                      },
+                  }
+                : action0
+        // このスピリット（self）以外のすべてのスピリット上からコアを持ち主のリザーブへ。
         // ループ中に消滅でspirits配列が変化するため、対象instanceIdを先に集めてから処理する。
         if (!self) {
             log(state, `${sourceName}：コア吸収の発生源がいなかった。`)
@@ -104,6 +114,28 @@ const coreDrainAllOthersHandler: ActionHandler<"coreDrainAllOthers"> = (ctx, act
             log(state, `${sourceName}：このスピリット以外に対象がいなかった。`)
             return
         }
+        // ソウルコアを含めるかの持ち主確認は、適用ループの前に全員ぶん揃えてから一括適用する
+        const soulDecisions = new Map<string, boolean>()
+        for (const { pid, instanceId } of targets) {
+            const inst = state.players[pid].field.spirits.find((s) => s.instanceId === instanceId)
+            if (!inst) continue
+            if (resistanceAgainst(state, pid, inst, attemptOf(ctx, "coreRemove", "area"))) continue
+            const amount = pid === opp ? (action.opponentCount ?? 1) : 1
+            const player = state.players[pid]
+            if (!soulCoreOnInstance(player, inst.instanceId)) continue
+            if (amount > normalCoresOn(player, inst)) {
+                soulDecisions.set(inst.instanceId, true)
+                continue
+            }
+            const answered = action.soulAnswers?.[inst.instanceId]
+            if (answered !== undefined) {
+                soulDecisions.set(inst.instanceId, answered)
+                continue
+            }
+            const dec = soulCoreInclusionDecision(state, owner, pid, { kind: "instance", inst }, "reserve", action, self, sourceName, undefined)
+            if (dec === "asked") return
+            soulDecisions.set(inst.instanceId, dec)
+        }
         let destroyed = 0
         for (const { pid, instanceId } of targets) {
             const inst = state.players[pid].field.spirits.find(
@@ -115,14 +147,17 @@ const coreDrainAllOthersHandler: ActionHandler<"coreDrainAllOthers"> = (ctx, act
                 log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${resisted.label}）。`)
                 continue
             }
+            const amount = pid === opp ? (action.opponentCount ?? 1) : 1
             const before = state.players[pid].field.spirits.length
-            removeCores(state, pid, inst, 1, owner, srcType)
+            removeCores(state, pid, inst, amount, owner, srcType, soulDecisions.get(inst.instanceId))
             // 効果の中の消滅は待機に入るだけで場に残るので、待機に入ったものも数える
             if (state.players[pid].field.spirits.length < before || isVanishWaiting(inst)) destroyed++
         }
         log(
             state,
-            `${sourceName}：このスピリット以外のすべてのスピリット上からコアを1個ずつ持ち主のリザーブに置いた。`,
+            action.opponentCount !== undefined && action.opponentCount !== 1
+                ? `${sourceName}：このスピリット以外の自分のスピリット上からコアを1個ずつ、相手のスピリット上からコアを${action.opponentCount}個ずつ持ち主のリザーブに置いた。`
+                : `${sourceName}：このスピリット以外のすべてのスピリット上からコアを1個ずつ持ち主のリザーブに置いた。`,
         )
         if (destroyed > 0) {
             if (action.rewardDraw) {

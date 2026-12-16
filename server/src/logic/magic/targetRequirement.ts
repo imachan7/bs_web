@@ -198,6 +198,12 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         const filter = (action.filter ?? {}) as never
         return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), card.colors, "magic", "coreRemove", filter).length === 0
     }
+    if (action.type === "moveCoresFromSpirit") {
+        const opp = opponentOf(pid)
+        const oppCount = pickEnemyCandidates(state, opp, Infinity, () => true, card.colors, "magic", "coreRemove").length
+        const ownCount = action.anySide ? state.players[pid].field.spirits.filter((s) => s.waiting === undefined).length : 0
+        return oppCount + ownCount === 0
+    }
     if (action.type === "exhaust" || (action.type === "refresh" && action.target !== "self") || action.type === "placeCores") return anyStateMissing(state, pid, action, card)
     if (!ONE_TARGET_TYPES.has(action.type)) return null
     // ネクサスを戻すマジックは、戻せるネクサスが無ければ「すべて」でも使用できない（2026-10-29 ユーザー確認）

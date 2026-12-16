@@ -51,6 +51,7 @@ const NEGATIVE_TARGET_ACTIONS = new Set([
     "mutualDestroyChoice",
     "bpMinus",
     "moveCoresLeavingOne",
+    "moveCoresFromSpirit",
     "tenshoCoreDump",
 ])
 
