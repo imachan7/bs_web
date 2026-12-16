@@ -1,0 +1,44 @@
+#!/bin/bash
+# 過去に出た不具合の形を差分から拾う（docs/WORKER_RULES.md の「自己点検」）。出たものは人が読んで判断する（誤検出あり）。
+# 使い方: scripts/self-review.sh（作業場所の main から分かれた後の変更）／ scripts/self-review.sh <PR番号>（レビュー）
+# 新しい種類の不具合を直したら、ここに検査を1つ足し、WORKER_RULES.md にも1行足す
+if [ -z "$1" ] || [ "$1" = "--local" ]; then
+  B=$(git merge-base origin/main HEAD) || exit 1
+  D=$(git diff "$B"; git ls-files --others --exclude-standard -- server shared scripts public data | while read -r f; do echo "+++ b/$f"; sed 's/^/+/' "$f"; done)
+else
+  D=$(gh pr diff "$1") || exit 1
+fi
+add() { printf '%s\n' "$D" | grep -E '^\+[^+]' ; }
+n=0; warn() { n=$((n+1)); echo "⚠️ $1"; [ -n "$2" ] && printf '%s\n' "$2" | head -5 | cut -c1-200 | sed 's/^/    /'; }
+
+# 1. 同じ効果の続きを記録の枠なしで積む（#1358）
+h=$(add | awk '/pushResumeFrames\(/{l=$0; getline n; print l " " n; next}' | grep -v 'recordScope' | grep -vE 'type: "(summonSequence|finishMagicUse|summonBatchFlush|askBraveBattleContinueInternal)"')
+[ -n "$h" ] && warn "pushResumeFrames に直接積んでいる。同じ効果の続きなら pushSameEffectContinuation を使う（#1358）。別の手順なら不要" "$h"
+
+# 2. 中断をまたぐのに対話ありのテストが無い
+if add | grep -q 'pushResumeFrames\|pendingChoice ='; then
+  printf '%s\n' "$D" | grep -E '^\+\+\+ b/scripts/smoke/' >/dev/null && ! add | grep -q 'interactiveTargets' \
+    && warn "中断を足したのに、対話あり（interactiveTargets: true）のテストが無い"
+fi
+
+# 3. state に一時欄を書いて後で読む（設計の原則3。#1345 の差し戻し）
+h=$(printf '%s\n' "$D" | awk '/^\+\+\+ b\/server\/src\/(type|types\/choice)\.ts/{f=1;next} /^\+\+\+ /{f=0} f&&/^\+[^+]/' | grep -E '^\+\s+[a-zA-Z]+\??:' )
+[ -n "$h" ] && warn "GameState・PendingChoice・ResumeFrame に欄が増えた。action か引数で運べないか（原則3）" "$h"
+
+# 4. 汎用の処理に1枚・1場面の特例（#1344 の差し戻し）
+h=$(add | grep -E 'cardId === "|\.cardId == "|event === "[a-zA-Z]+" &&' | grep -v 'scripts/smoke')
+[ -n "$h" ] && warn "コードに cardId か event 限定の特例がある" "$h"
+
+# 6. 発火基準の作り直し（#1319）
+printf '%s\n' "$D" | grep -q '^+++ b/data/fieldevent-fire-baseline.json' && \
+  [ "$(printf '%s\n' "$D" | awk '/^\+\+\+ b\/data\/fieldevent-fire-baseline/{f=1;next} /^\+\+\+ /{f=0} f&&/^-[^-]/' | wc -l)" -gt 0 ] && \
+  warn "fieldevent-fire-baseline.json から行が消えた（作り直した疑い）"
+
+# 6. お知らせを書き換えた（単位ごとのお知らせは出さない。WORKER_RULES「触らないもの」）
+printf '%s\n' "$D" | grep -q '^+++ b/data/announcements.json' && warn "data/announcements.json を変えた。依頼に書いていなければ戻す"
+
+# 7. 外部サイトに取りに行くコード（WORKER_RULES「外部サイトに取りに行かない」）
+h=$(add | grep -E 'batspi\.com|battlespirits\.com' | grep -vE 'warn "|grep -E .batspi')
+[ -n "$h" ] && warn "batspi.com・battlespirits.com を取りに行くコードがある。写し（docs/design/<弾>_QA.md）を読む" "$h"
+
+echo "検査 $n 件（${1:-作業場所}）。出たものは1件ずつ、当たるなら直し、当たらないなら理由を報告に書く"
