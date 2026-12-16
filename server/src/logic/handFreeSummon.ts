@@ -175,13 +175,13 @@ export function tryFreeSummonOnHandDiscard(
     return true
 }
 
-// ownLifeDamaged の発火点から呼ぶ。実対戦では確認を出し、非対話では自動で召喚する
+// ownLifeDamaged の発火点から呼ぶ。実対戦では確認を出し、非対話では自動で召喚する。
+// 同じライフ減少で手札の候補すべてを順に提示する（1枚を召喚・辞退しても残りへ進む。BSC24-003-1）
 export function tryHandFreeSummonOnLifeDamaged(state: GameState, pid: PlayerId): void {
     if (state.pendingChoice || state.winner) return
     const player = state.players[pid]
-    for (let i = 0; i < player.hand.length; i++) {
-        const cardId = player.hand[i]
-        if (cardId === undefined) continue
+    const candidates: ZoneCandidate[] = []
+    for (const cardId of player.hand) {
         if (zoneSpiritEffectsDisabled(state, cardId)) continue
         const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnLifeDamaged")
         if (!effect || effect.kind !== "freeSummonFromHandOnLifeDamaged") continue
@@ -196,24 +196,9 @@ export function tryHandFreeSummonOnLifeDamaged(state: GameState, pid: PlayerId):
         // 維持コアを置けないなら召喚できないので、確認自体を出さない
         if (!canPayFreeSummonSurcharge(state, pid, getCard(cardId), summonMinCores(state, pid, getCard(cardId)))) continue
         noteCoverage(effect, "freeSummonFromHandOnLifeDamaged")
-        if (state.interactiveTargets) {
-            suspend(state, {
-                pid,
-                kind: "option",
-                prompt: `${getCard(cardId).name}：手札からコストを支払わずに召喚しますか？`,
-                candidates: [],
-                options: ["召喚する"],
-                optional: true,
-                confirm: true,
-                handFreeSummon: { pid, cardId },
-                action: { type: "noop" },
-                selfInstanceId: null,
-            })
-            return
-        }
-        summonFreeFromHandIndex(state, pid, getCard(cardId).name, i)
-        return
+        candidates.push({ pid, cardId, summonAllCandidates: true })
     }
+    continueZoneFreeSummonCandidates(state, candidates)
 }
 
 type ZoneCandidate = Omit<HandFreeSummonInfo, "remainingZoneCandidates">
@@ -225,7 +210,38 @@ type ApplyResult = "summoned" | "failed" | "failedAfterReturn"
 // 確認を出したあとに手札/トラッシュから失われていた場合やコストのアタッカーが場を離れていた場合は何もしない。
 // 戻り値は召喚が成立したか（非対話で次の候補を試す判定と、残り候補へ進む判定に使う）
 export function applyHandFreeSummon(state: GameState, info: HandFreeSummonInfo): boolean {
-    return applyZoneCandidate(state, info) === "summoned"
+    const summoned = applyZoneCandidate(state, info) === "summoned"
+    // 同じ出来事で候補すべてを提示する形は、召喚できたら残り候補へ進む
+    // （辞退・失敗は applyZoneCandidate 側の declineHandFreeSummon が残りへ進める）
+    if (info.summonAllCandidates === true && info.remainingZoneCandidates?.length) {
+        // 失敗側は declineHandFreeSummon が残りへ進めている場合がある（そのときは確認待ちが立っている）。
+        // 立っていなければ、ここで残りへ進める
+        if (summoned || !state.pendingChoice) {
+            continueZoneFreeSummonCandidates(state, info.remainingZoneCandidates)
+        }
+    }
+    return summoned
+}
+
+// 候補列の先頭から提示・召喚を続ける。別の選択待ちが立っていたら、その解決後に続ける
+// （残り候補は再開フレームの引数で運ぶ）
+function continueZoneFreeSummonCandidates(state: GameState, candidates: ZoneCandidate[]): void {
+    const [head, ...rest] = candidates
+    if (!head || state.winner) return
+    if (state.pendingChoice) {
+        pushResumeFrames(state, [{
+            kind: "action",
+            selfInstanceId: null,
+            actorPid: head.pid,
+            action: { type: "attackEndedZoneFreeSummonInternal", stage: "askNext", candidates },
+        }])
+        return
+    }
+    if (state.interactiveTargets) {
+        askNextZoneFreeSummon(state, candidates)
+        return
+    }
+    applyHandFreeSummon(state, { ...head, ...(rest.length > 0 ? { remainingZoneCandidates: rest } : {}) })
 }
 
 function applyZoneCandidate(state: GameState, info: HandFreeSummonInfo): ApplyResult {
@@ -365,6 +381,10 @@ export function resolveAttackEndedZoneFreeSummonInternal(
     }
     const candidates = action.candidates ?? []
     if (candidates.length === 0 || state.winner) return
+    if (candidates[0]?.summonAllCandidates === true) {
+        continueZoneFreeSummonCandidates(state, candidates)
+        return
+    }
     if (state.interactiveTargets) {
         askNextZoneFreeSummon(state, candidates)
         return

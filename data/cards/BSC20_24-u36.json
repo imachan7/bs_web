@@ -1,0 +1,794 @@
+[
+ {
+  "cardId": "BSC24-001",
+  "name": "友好珍獣ピグモン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 1,
+  "reduction": [],
+  "family": [
+   "漂精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの破壊時』\nこのターンの間、自分のスピリット1体をBP+5000する。",
+  "effects": [
+   {
+    "id": "BSC24-001-e1",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 5000
+      }
+     ],
+     "duration": "turn",
+     "side": "own",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC24-002",
+  "name": "古代怪獣ツインテール",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 2,
+  "reduction": [
+   "red",
+   "blue"
+  ],
+  "family": [
+   "溶魚",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "",
+  "effects": []
+ },
+ {
+  "cardId": "BSC24-003",
+  "name": "カプセル怪獣アギラ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red"
+  ],
+  "family": [
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "『相手のアタックステップ』\n手札にあるこのスピリットカードは、自分のライフが減ったとき、コストを支払わずに召喚できる。",
+  "effects": [
+   {
+    "id": "BSC24-003-e1",
+    "kind": "freeSummonFromHandOnLifeDamaged",
+    "levels": null,
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "opponent"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC24-004",
+  "name": "宇宙大怪獣ベムスター",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\nこのスピリットをBP+5000する。",
+  "effects": [
+   {
+    "id": "BSC24-004-e1",
+    "kind": "aura",
+    "levels": [
+     1,
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 5000
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC24-005",
+  "name": "超古代怪獣ゴルザ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊する。\nこのスピリットに[ソウルコア]が置かれているとき、さらに、自分はデッキから1枚ドローする。\nLv2･Lv3【真・激突】『このスピリットのアタック時』\n相手は可能ならスピリット/アルティメットでブロックする。",
+  "effects": [
+   {
+    "id": "BSC24-005-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "destroy",
+       "count": 1,
+       "filter": {
+        "maxBp": 5000
+       }
+      },
+      {
+       "type": "if",
+       "cond": {
+        "selfHasSoulCore": true
+       },
+       "then": {
+        "type": "draw",
+        "count": 1
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BSC24-005-e2",
+    "kind": "triggered",
+    "keyword": "shinGekitotsu",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "opponentMustBlock",
+       "includeUltimate": true,
+       "shinGekitotsu": true
+      }
+     ],
+     "duration": "battle",
+     "target": "self"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC24-006",
+  "name": "変身怪人ゼットン星人",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red",
+   "purple"
+  ],
+  "family": [
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名に「ゼットン」/「ゴモラ」/「バルタン星人」/「レッドキング」と入っているスピリットカード1枚を手札に加える。\n残ったカードは破棄する。",
+  "effects": [
+   {
+    "id": "BSC24-006-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 3
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": 1,
+       "dest": "hand",
+       "pick": {
+        "cardType": "spirit",
+        "nameIncludes": [
+         "ゼットン",
+         "ゴモラ",
+         "バルタン星人",
+         "レッドキング"
+        ]
+       }
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "trash"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC24-007",
+  "name": "閻魔分身獣ゴーグファイヤーゴルザ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにあるスピリットカード1枚を手札に戻す。\nこのスピリットが[閻魔獣ザイゴーグ]の効果で召喚されていたら、かわりに、自分のトラッシュにあるカード名に「閻魔」と入っているスピリットカードすべてを手札に戻す。",
+  "effects": [
+   {
+    "id": "BSC24-007-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "selfSummonedBy": "BSC24-012"
+     },
+     "then": {
+      "type": "moveCards",
+      "from": "trash",
+      "count": "all",
+      "dest": "hand",
+      "pick": {
+       "cardType": "spirit",
+       "nameIncludes": "閻魔"
+      }
+     },
+     "else": {
+      "type": "moveCards",
+      "from": "trash",
+      "count": 1,
+      "dest": "hand",
+      "pick": {
+       "cardType": "spirit"
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC24-008",
+  "name": "用心棒怪獣ブラックキング",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "星竜",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【Sバースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\nBP5000以下の相手のスピリット2体までを破壊する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットをBP+5000する。\nこのスピリットに[ソウルコア]が置かれているとき、さらに、BP5000以下の相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BSC24-008-e1",
+    "kind": "burst",
+    "event": "opponentSummonEffectResolved",
+    "sBurst": true,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "destroy",
+       "count": 2,
+       "upTo": true,
+       "filter": {
+        "maxBp": 5000
+       }
+      },
+      {
+       "type": "settleDerived"
+      },
+      {
+       "type": "summon",
+       "from": "burst"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BSC24-008-e2",
+    "kind": "aura",
+    "levels": [
+     2,
+     3
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 5000
+    }
+   },
+   {
+    "id": "BSC24-008-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "condition": {
+     "selfHasSoulCore": true
+    },
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "maxBp": 5000
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC24-009",
+  "name": "閻魔分身獣ツルギデマーガ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP5000以下の相手のスピリット1体を破壊する。\nこのスピリットが[閻魔獣ザイゴーグ]の効果で召喚されていたら、さらに、BP10000以下の相手のスピリット/アルティメット1体を破壊する。\nLv3『自分のアタックステップ』\nカード名に「閻魔」と入っている自分のスピリットすべてに赤のシンボル1つを追加する。",
+  "effects": [
+   {
+    "id": "BSC24-009-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "simultaneous",
+     "actions": [
+      {
+       "type": "destroy",
+       "count": 1,
+       "filter": {
+        "maxBp": 5000
+       }
+      },
+      {
+       "type": "if",
+       "cond": {
+        "selfSummonedBy": "BSC24-012"
+       },
+       "then": {
+        "type": "destroy",
+        "count": 1,
+        "filter": {
+         "kinds": [
+          "spirit",
+          "ultimate"
+         ],
+         "maxBp": 10000
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BSC24-009-e2",
+    "kind": "symbolAddGrant",
+    "levels": [
+     3
+    ],
+    "target": "ownAll",
+    "filter": {
+     "nameContains": "閻魔"
+    },
+    "color": "red",
+    "count": 1,
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC24-010",
+  "name": "どくろ怪獣レッドキング",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3：フラッシュ『このスピリットのアタック時』\nこのスピリットのコア2個か、[ソウルコア]1個を自分のトラッシュに置くことで、BP6000以下のスピリット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットの効果でスピリットを破壊したとき、このスピリットは回復する。",
+  "effects": [
+   {
+    "id": "BSC24-010-e1",
+    "kind": "activated",
+    "timing": "flash",
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "condition": "selfAttacking",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "action": {
+     "type": "chooseActionMode",
+     "viableOnly": true,
+     "modes": [
+      {
+       "label": "このスピリットのコア2個をトラッシュに置く",
+       "actions": [
+        {
+         "type": "pay",
+         "cost": {
+          "type": "removeCores",
+          "target": "self",
+          "count": 2,
+          "to": "trash"
+         },
+         "then": {
+          "type": "destroy",
+          "count": 1,
+          "anySide": true,
+          "filter": {
+           "maxBp": 6000
+          }
+         }
+        }
+       ]
+      },
+      {
+       "label": "このスピリットのソウルコア1個をトラッシュに置く",
+       "actions": [
+        {
+         "type": "pay",
+         "cost": {
+          "type": "moveSoulCore",
+          "from": "self",
+          "to": "trash"
+         },
+         "then": {
+          "type": "destroy",
+          "count": 1,
+          "anySide": true,
+          "filter": {
+           "maxBp": 6000
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "BSC24-010-e2",
+    "kind": "fieldEvent",
+    "event": "opponentSpiritDestroyed",
+    "levels": [
+     2,
+     3
+    ],
+    "destroyedByOwnEffect": {},
+    "killerIsSelf": true,
+    "duringSelfAttack": true,
+    "selfMode": "source",
+    "action": {
+     "type": "refresh",
+     "target": "self"
+    }
+   },
+   {
+    "id": "BSC24-010-e3",
+    "kind": "fieldEvent",
+    "event": "ownSpiritDestroyed",
+    "levels": [
+     2,
+     3
+    ],
+    "killerIsSelf": true,
+    "duringSelfAttack": true,
+    "selfMode": "source",
+    "action": {
+     "type": "refresh",
+     "target": "self"
+    }
+   }
+  ]
+ }
+]

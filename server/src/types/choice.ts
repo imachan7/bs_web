@@ -30,6 +30,9 @@ export type HandFreeSummonInfo = {
     returnAttackerAsCost?: true
     returnCostPaid?: true
     oncePerEvent?: true
+    // 同じ出来事で候補すべてを順に提示する（ライフ減少時の手札無償召喚。BSC24-003-1）。
+    // 召喚できても辞退しても残り候補へ進む（辞退は declineHandFreeSummon、召喚後は applyHandFreeSummon が続ける）
+    summonAllCandidates?: true
     remainingZoneCandidates?: Omit<HandFreeSummonInfo, "remainingZoneCandidates">[]
 }
 
