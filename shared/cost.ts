@@ -26,7 +26,7 @@ export function costModTotal(
     usingPid: PlayerId,
     cardData: CardData,
     beforeReduction = false,
-    zone: "hand" | "deck" | "trash" | "other" = "hand",
+    zone: "hand" | "tegamoto" | "deck" | "trash" | "other" = "hand",
     isMagicUse = cardData.type === "magic",
     effectSummon = false,
 ): number {
@@ -58,7 +58,7 @@ function costModSum(
     cardData: CardData,
     beforeReduction: boolean,
     surchargeOnly: boolean,
-    zone: "hand" | "deck" | "trash" | "other",
+    zone: "hand" | "tegamoto" | "deck" | "trash" | "other",
     isMagicUse: boolean,
     effectSummon = false,
 ): number {
@@ -70,6 +70,7 @@ function costModSum(
     const evalAdditive = (pid: PlayerId, effect: Extract<EffectDef, { kind: "costMod"; mode?: undefined }>): number => {
         if ((effect.asSurcharge === true) !== surchargeOnly) return 0
         if (effect.fromHandOnly === true && zone !== "hand") return 0
+        if (effect.zones !== undefined && (zone === "other" || !effect.zones.includes(zone))) return 0
         if (effect.colorFilter !== undefined && !cardHasColor(cardData, effect.colorFilter)) return 0
         if (effect.colorExclude !== undefined && cardHasColor(cardData, effect.colorExclude)) return 0
         if (effect.familyFilter !== undefined) {
@@ -117,14 +118,13 @@ function costModSum(
     }
     let total = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
-        const player = board.players[pid]
-        const sources = [...battlers(player), ...player.field.nexuses]
-        for (const source of sources) {
+        for (const source of effectSources(board, pid)) {
             const sourceLevel = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "costMod") continue
                 // mode:"set"（コスト置換）はcostSetOverride側、scope:"self" は手札の自身側が別途処理する
                 if (effect.mode === "set" || effect.scope === "self") continue
+                if (effect.lentOnly && !isVirtualSource(source)) continue
                 if (!entryActive(board, pid, source, effect, sourceLevel)) continue
                 total += evalAdditive(pid, effect)
             }
@@ -1084,7 +1084,7 @@ export function effectiveCost(
     // 手札以外（トラッシュの【不死】・デッキ・バースト等）から出すときは false。既定は手札
     fromHand = true,
     forceFullReduction = false, // 「軽減をすべて満たしたものとして扱う」（kind:"summonPayOff" treatAs:"fullReduction"）
-    origin?: "deck" | "trash", // 出どころ（F2 の "deck"・F6 の "trash"）。costSetOverride へそのまま渡す
+    origin?: "deck" | "trash" | "tegamoto", // 出どころ（F2 の "deck"・F6 の "trash"・F46 の "tegamoto"）。costSetOverride へは deck/trash のみ渡す
     costOverride?: number, // 総コストの置き換え（「コスト◯として召喚できる」。BS30-X02-1）。costMod mode:"set" と同じく①総コスト決定の値で、軽減はさらに効く
     asMagic?: boolean, // N3：スピリットカードをマジックとして使用するときのコスト計算なら true（省略時は cardData.type === "magic"）
     effectSummon = false,
@@ -1107,7 +1107,8 @@ export function effectiveCost(
     // コスト置換（BS05パントマイスター／ゴッドスピード等「コストを◯にする」）は①で総コストを決めるだけなので、
     // **置換したコストからさらに軽減できる**（2026-09-16 ユーザー確定。以前は置換すると軽減を一切適用しなかった）
     // 軽減の前に足すコスト増（beforeReduction:true。「コスト+1する」＝軽減で打ち消せる。BS15共通器：虚神）
-    const baseCost = Math.max(0, (costOverride ?? selfSetCost(board, pid, cardData, viaSoryo) ?? costSetOverride(board, pid, cardData, fromHand, origin) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand))
+    const setOrigin = origin === "deck" || origin === "trash" ? origin : undefined
+    const baseCost = Math.max(0, (costOverride ?? selfSetCost(board, pid, cardData, viaSoryo) ?? costSetOverride(board, pid, cardData, fromHand, setOrigin) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand))
     // トラッシュから使うマジックは fromHand:true で origin:"trash" が来るため、出どころを優先する
     const zone = origin ?? (fromHand ? "hand" : "other")
     const millSpec = millDeckCount > 0 ? selfMillDeckSpec(board, pid, cardData, viaSoryo) : null

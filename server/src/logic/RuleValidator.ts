@@ -376,7 +376,7 @@ export function validateSummon(
           ? summonSurcharge(state, pid, card)
           : payOff !== undefined
             ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols)
-            : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, undefined, undefined, undefined, false, millDeckCount ?? 0)
+            : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, undefined, undefined, false, millDeckCount ?? 0)
     if (exactAssistDiscount > 0 && shinsokuDiscount > costBeforeAssist) {
         return "支払うコストを超える数のネクサスは疲労させられません"
     }
@@ -406,7 +406,7 @@ export function validateSummon(
     // kind:"summonNeedsCost"：肩代わり（ネクサスの疲労）は払ったものとして数えるが、軽減で0になるコスト・無償化は払ったことにならない
     const needsCost = card.effects.find((e) => e.kind === "summonNeedsCost")
     if (needsCost) {
-        const printedPaid = altSummon !== null ? summonSurcharge(state, pid, card) : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, undefined, undefined, undefined, false, millDeckCount ?? 0)
+        const printedPaid = altSummon !== null ? summonSurcharge(state, pid, card) : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, undefined, undefined, false, millDeckCount ?? 0)
         if (sokuFree || printedPaid <= 0) {
             noteCoverage(needsCost, "summonNeedsCost")
             return "1コスト以上支払わなければ召喚できません"

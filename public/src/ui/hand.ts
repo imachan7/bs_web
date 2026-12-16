@@ -69,7 +69,8 @@ export function handCardEl(
         const isSoulSoku = flashKind === "soulSoku"
         const soulSokuSurcharge = isSoulSoku ? summonSurcharge(view, view.you, m) : 0
         const soulSokuReady = isSoulSoku && soulInReserve
-        const cost = isSoulSoku ? 1 + soulSokuSurcharge : effectiveCost(view, view.you, m)
+        const costOrigin = zone === "tegamoto" ? "tegamoto" : undefined
+        const cost = isSoulSoku ? 1 + soulSokuSurcharge : effectiveCost(view, view.you, m, false, [], false, true, false, costOrigin)
         // 置くコアはいちばん低いレベルのぶん（アルティメットは Lv3 から。Lv1 で数えるとアルティメットの置くコアが0になり、
         // 足りないのに使える表示になっていた。2026-12-02 ユーザー指摘）。サーバーの召喚と同じ minLevelCores
         const minLv = m.levels.reduce<(typeof m.levels)[number] | undefined>((best, l) => (best === undefined || l.level < best.level ? l : best), undefined)
@@ -87,7 +88,7 @@ export function handCardEl(
         const magicEffs = isMagic ? magicEffectsOf(m, view, view.you) : []
         const hasFlashMagic = isMagic && (m.flash || magicEffs.some((e) => e.timing === "flash"))
         const hasMainMagic = isMagic && magicEffs.some((e) => e.timing === "main")
-        const magicCost = isMagic ? effectiveCost(view, view.you, m, false, [], false, isHand, false, undefined, undefined, true) : cost
+        const magicCost = isMagic ? effectiveCost(view, view.you, m, false, [], false, isHand, false, costOrigin, undefined, true) : cost
 
         // 力奪う凱旋門：相手フィールドに発生源があれば、自分のフィールドのシンボル色と一致しない
         // 色のマジックは使用不可（クリック自体は可能だが usable ハイライトからは除外する）
@@ -108,7 +109,7 @@ export function handCardEl(
         // F12（BS33-019-1）：デッキ破棄でコストが下がるカードは最大破棄時のコストで召喚可否を見る
         const millSpec = m.type === "spirit" || m.type === "brave" || m.type === "ultimate" ? selfMillDeckSpec(view, view.you, m) : null
         const maxMill = millSpec ? Math.min(millSpec.maxCount, view.players[view.you].deckCount) : 0
-        const minCostWithMill = maxMill > 0 ? effectiveCost(view, view.you, m, false, [], false, isHand, false, undefined, undefined, false, false, maxMill) : cost
+        const minCostWithMill = maxMill > 0 ? effectiveCost(view, view.you, m, false, [], false, isHand, false, costOrigin, undefined, false, false, maxMill) : cost
         const minNeedWithMill = minCostWithMill + minLevelCores(m)
         const summonTimingValid =
             myMainFree ||

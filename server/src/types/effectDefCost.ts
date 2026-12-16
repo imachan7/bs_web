@@ -118,6 +118,7 @@ export type EffectDefCost =
           id: string
           kind: "costMod" // 加算：軽減後コストにamountを足す
           levels: number[] | null
+          lentOnly?: boolean // 仮想発生源（lendSelfThisTurnで貸したもの）からのみ有効（BSC23-049-1）
           mode?: undefined // 置換は下のmode:"set"側の枝。ここでsetを書けないようにして両者を排他にする
           amount: number // 軽減後コストに加算する量（amountCounter指定時はamount×カウンタ値）
           amountCounter?: EffectCounter // 指定時、amountはカウンタ1につきの増分にする
@@ -131,6 +132,7 @@ export type EffectDefCost =
           asSurcharge?: true // 余分のコストとして扱う：軽減の後に足し、「コストを支払わずに」の召喚でも払う（COST_MODEL §11。summonSurcharge が読む）
           effectSummonOnly?: true // 効果による召喚だけ（通常召喚には掛からない）
           fromHandOnly?: true // 「手札にある」カードだけ（トラッシュ・デッキから使うカードには効かない。BS31-059-2）
+          zones?: ("hand" | "tegamoto" | "deck" | "trash")[] // 加算が効くゾーン。未指定は全ゾーン（従来どおり。BSC23-049-1）
           costIn?: number[] // 対象カードの印刷のコストがこの一覧のどれか
           side?: "opponent" | "own" // 指定時は「発生源の持ち主から見て相手／自分」のカードのみに適用
           cardName?: string // 対象カードのカード名（完全一致）。手札以外からの召喚は区別しない（BS23-046の簡略化）

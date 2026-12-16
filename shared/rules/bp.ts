@@ -218,6 +218,12 @@ export function countAuraCounter(
         const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
         return countSpiritsWeighted(board, sourcePid, opp, (s) => matchesTarget(board, opp, s, filter), countingSourceType, filter.kinds !== undefined ? { kinds: filter.kinds } : undefined)
     }
+    if ("ownFieldMagics" in counter) {
+        const { typeTag } = counter.ownFieldMagics
+        return board.players[sourcePid].field.magics.filter(
+            (m) => typeTag === undefined || (card(m.cardId).typeTags?.includes(typeTag) ?? false),
+        ).length
+    }
     // { enemyCost: {max,min} }：相手フィールドのコスト条件を満たすスピリット数
     if ("enemyCost" in counter) {
         const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"

@@ -329,7 +329,7 @@ function renderTegamotoPanel(view: GameView, tab: "mine" | "opp"): void {
         el.appendChild(name)
         const costBadge = document.createElement("div")
         costBadge.className = `cost-badge cost-${m.type}`
-        const cost = effectiveCost(view, pid, m)
+        const cost = effectiveCost(view, pid, m, false, [], false, true, false, "tegamoto")
         if (cost < m.cost) costBadge.classList.add("discounted")
         costBadge.textContent = String(cost)
         el.appendChild(costBadge)

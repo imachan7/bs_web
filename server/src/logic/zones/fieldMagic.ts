@@ -106,8 +106,8 @@ const handlers = {
         // マジックは self が無く sourceName が「効果」になるので、表示はカード名で出す
         const cardName = getCard(sourceCardId).name
         // ask（「〜置くことができる」）：置く前に1回だけ聞く。確認を済ませた action（ask を外したもの）が再入する（return.ask と同じ作法）。
-        // 使用中でもトラッシュにも無ければ聞かない
-        if (action.ask === true && state.interactiveTargets && (inUseOf(state, owner, sourceCardId) || player.trashCards.includes(sourceCardId))) {
+        // 使用中・バーストエリア（thenPay 経由）・トラッシュのどこにも無ければ聞かない
+        if (action.ask === true && state.interactiveTargets && (inUseOf(state, owner, sourceCardId) || player.burst === sourceCardId || player.trashCards.includes(sourceCardId))) {
             const { ask: _ask, ...confirmed } = action
             suspend(state, {
                 pid: owner,
@@ -124,6 +124,14 @@ const handlers = {
         }
         const placed = createInstance(sourceCardId, state.turn, 0)
         if (redirectMagicInUse(state, owner, sourceCardId, "field", placed.instanceId)) {
+            player.field.magics.push(placed)
+            log(state, `${cardName}は${player.name}のフィールドに置かれた。`)
+            return
+        }
+        // バーストの thenPay から発揮されたマジックはバーストエリアに残っている（finishBurstActivation で二重にトラッシュへ送らないようここで抜く）
+        if (player.burst === sourceCardId) {
+            player.burst = null
+            player.burstSet = false
             player.field.magics.push(placed)
             log(state, `${cardName}は${player.name}のフィールドに置かれた。`)
             return

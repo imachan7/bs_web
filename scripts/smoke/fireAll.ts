@@ -1599,6 +1599,9 @@ for (const card of CARDS) {
         // (1) マジックは両タイミングで使用する（triggerCounter を持つものはそれも撃つ）
         if (card.type === "magic") {
             const prevBurstSet = s.players.p1.burstSet
+            // 使用中にしないまま撃つので、placeSelfOnField が伏せたバーストの1枚を「このマジック」と取り違えて場へ移す（BSC23-052）。撃つ間だけバーストを外す
+            const prevBurst = s.players.p1.burst
+            s.players.p1.burst = null
             try {
                 for (const timing of ["main", "flash"] as const) {
                     const needsBurstSet = effects.some(
@@ -1611,6 +1614,7 @@ for (const card of CARDS) {
                 }
             } finally {
                 s.players.p1.burstSet = prevBurstSet
+                s.players.p1.burst = prevBurst
             }
             const tcEntries = effects.filter((e): e is Extract<EffectDef, { kind: "magic" }> => e.kind === "magic" && e.timing === "triggerCounter")
             if (tcEntries.length > 0) {

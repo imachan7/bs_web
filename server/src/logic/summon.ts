@@ -537,7 +537,7 @@ export function summonFreeFromHandIndex(
     const payCostActive = opts?.payCost === true && !isTriggerCounterFree(state, owner, opts.summonedBy)
     const costAt = (n: number) =>
         payCostActive
-            ? Math.max(0, effectiveCost(state, owner, card, false, [], false, zone === "hand", opts?.fullReduction === true, undefined, opts?.costOverride, undefined, true, n) - (opts?.paidAsIf ?? 0))
+            ? Math.max(0, effectiveCost(state, owner, card, false, [], false, zone === "hand", opts?.fullReduction === true, zone === "tegamoto" ? "tegamoto" : undefined, opts?.costOverride, undefined, true, n) - (opts?.paidAsIf ?? 0))
             : 0
     let millDeckCount = opts?.millDeckCount ?? 0
     if (payCostActive && !opts?.costPaid && opts?.placeCores === undefined && opts?.paySources === undefined && opts?.millDeckCount === undefined) {
