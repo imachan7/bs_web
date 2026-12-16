@@ -251,6 +251,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     settleDerived: () => true,
     // soulDriveActivated：ソウルドライブの発揮を伝える内部専用（pay が then の後ろに積む）
     soulDriveActivated: () => true,
+    // resolveSoulCoreTrashedAfterEffect：内部専用
+    resolveSoulCoreTrashedAfterEffect: () => true,
     // fireSoulDrives：発揮できる他のアルティメットが1体以上いなければ発動できない（Q19438・確定規則）
     fireSoulDrives: (state, owner, _self, action) =>
         action.type === "fireSoulDrives" && fireSoulDrivesHasCandidate(state, owner, action),

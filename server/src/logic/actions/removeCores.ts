@@ -164,7 +164,7 @@ function takeFromZone(ctx: ActionCtx, pid: PlayerId, kind: "reserve" | "trash", 
         if (kind === "reserve") player.reserve -= normalTaken
         else player.trashCores -= normalTaken
     }
-    if (takeSoul) moveSoulCore(player, { zone: to as "reserve" | "trash" })
+    if (takeSoul && moveSoulCore(player, { zone: to as "reserve" | "trash" })) ctx.notifySoulCoreTrashed?.(pid)
     depositNormalAndLog(state, pid, to, normalTaken, taken, kind === "reserve" ? "リザーブ" : "トラッシュ")
     return taken
 }
@@ -179,7 +179,7 @@ function takeFromNexus(ctx: ActionCtx, pid: PlayerId, nx: CardInstance, amount: 
     const takeSoul = hasSoul && (includeSoul || taken > normal)
     const normalTaken = taken - (takeSoul ? 1 : 0)
     if (normalTaken > 0) nx.cores -= normalTaken
-    if (takeSoul) moveSoulCore(player, { zone: to as "reserve" | "trash" })
+    if (takeSoul && moveSoulCore(player, { zone: to as "reserve" | "trash" })) ctx.notifySoulCoreTrashed?.(pid)
     depositNormalAndLog(state, pid, to, normalTaken, taken, `${getCard(nx.cardId).name}（ネクサス）`)
     checkNexusDeplete(state, pid, nx, owner)
     return taken
@@ -338,7 +338,7 @@ function applyToIndividual(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, am
 function applyToSpirit(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount: number, to: Dest, includeSoul = false, floorPayAnswer: boolean | undefined = undefined, vanishPayAnswer: number | undefined = undefined, byKagemushaEffect?: boolean): void {
     const { state, owner, srcType } = ctx
     if (to === "void") removeCoresToVoid(state, pid, inst, amount, owner, srcType, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
-    else if (to === "trash") removeCoresToTrash(state, pid, inst, amount, owner, includeSoul, srcType, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
+    else if (to === "trash") removeCoresToTrash(state, pid, inst, amount, owner, includeSoul, srcType, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, ctx.notifySoulCoreTrashed)
     else if (to === "life") {
         // removeCores はリザーブへ置くところまで面倒を見るので、実際に取り除けたぶんだけリザーブからライフへ移す
         const taken = removeCores(state, pid, inst, amount, owner, srcType, undefined, true, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
@@ -349,7 +349,7 @@ function applyToSpirit(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount
             log(state, `${state.players[pid].name}は${getCard(inst.cardId).name}から取り除いたコア${moved}個をライフに置いた。`)
         }
     }
-    else removeCores(state, pid, inst, amount, owner, srcType, includeSoul, undefined, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
+    else removeCores(state, pid, inst, amount, owner, srcType, includeSoul, undefined, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, ctx.notifySoulCoreTrashed)
 }
 
 // side:"both" は removeCoresHandler が dispatchByTarget へ渡す前に own/opponent へ分解済みなので、
@@ -896,7 +896,7 @@ function takeOneFromSource(ctx: ActionCtx, s: RemoveSource, to: Dest, includeSou
 function takeOneFromSpirit(ctx: ActionCtx, pid: PlayerId, sp: CardInstance, to: Dest, includeSoul: boolean, floorPayAnswer: boolean | undefined = undefined, vanishPayAnswer: number | undefined = undefined, byKagemushaEffect?: boolean): number {
     const { state, owner, srcType } = ctx
     if (to === "void") return removeCoresToVoid(state, pid, sp, 1, owner, srcType, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
-    if (to === "trash") return removeCoresToTrash(state, pid, sp, 1, owner, includeSoul, srcType, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
+    if (to === "trash") return removeCoresToTrash(state, pid, sp, 1, owner, includeSoul, srcType, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, ctx.notifySoulCoreTrashed)
     if (to === "life") {
         const taken = removeCores(state, pid, sp, 1, owner, srcType, undefined, true, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
         if (taken > 0) {
@@ -906,7 +906,7 @@ function takeOneFromSpirit(ctx: ActionCtx, pid: PlayerId, sp: CardInstance, to: 
         }
         return taken
     }
-    return removeCores(state, pid, sp, 1, owner, srcType, includeSoul, undefined, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
+    return removeCores(state, pid, sp, 1, owner, srcType, includeSoul, undefined, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, ctx.notifySoulCoreTrashed)
 }
 
 // target:"spread" と downTo（1個ずつ委譲された結果）の共通解決。pids/from/to/filter/leaveAtLeast/chooserは

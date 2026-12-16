@@ -5,6 +5,7 @@ import type { ActionRegistry } from "./types"
 import { magicMirrorRepeatHandler, resumeMagicAfterEffectsHandler, resumeMagicEntryHandler } from "../magic/resolve"
 import { finishMagicUseHandler } from "../magic/inUse"
 import { useMagicCardHandler } from "../magic/effectUse"
+import { resolveSoulCoreTrashedAfterEffectHandler } from "../handFreeSummon"
 import battleFlow from "./battleFlow"
 import braveActions from "./braveActions"
 import burstActivate from "./burstActivate"
@@ -118,6 +119,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...fieldMagic,
     ...extraTurn,
     ...returnAllToDeckBottom,
+    resolveSoulCoreTrashedAfterEffect: resolveSoulCoreTrashedAfterEffectHandler,
 }
 
 export default ACTION_HANDLERS

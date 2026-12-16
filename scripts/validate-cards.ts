@@ -1652,6 +1652,7 @@ const INTERNAL_ONLY_ACTIONS = new Map<string, string>([
     ["uTriggerCounterUse", "ヒットされた側が手札の【トリガーカウンター】1枚を使う（logic/uTriggerCounter.ts。uTrigger の窓から積まれる内部専用で、カードデータには書かない）"],
     ["uTriggerCounterBraveAfter", "【トリガーカウンター】のブレイヴの召喚が済んだあと、■の発揮と後回しにした召喚時効果の並べを行う（logic/uTriggerCounter.ts の useTriggerCounter が積む内部専用）"],
     ["resolveHandFreeSummon", "破壊・アルティメットの召喚で誘発した効果の列に並ぶ、手札の「〜のときコストを支払わずに召喚できる」1枚分（removal.ts。手札が発生源なのでカードデータには書かない）"],
+    ["resolveSoulCoreTrashedAfterEffect", "相手の[ソウルコア]が相手のトラッシュに置かれたとき、派生効果の前に提示し解決後に召喚する再開フレーム（handFreeSummon.ts。カードデータには書かない）"],
     ["funsaiOnBlock", "ブロック宣言時の同時発揮で【粉砕】を他の誘発と同じ列に並べるための再開フレーム（blockDeclared.ts）"],
     ["tenshoCoreDump", "【転召】のコア支払いを resolveTensho が内部で呼ぶ"],
     ["tenshoSubstituteChoice", "【転召】の「疲労で代替する」選択を内部で出す"],

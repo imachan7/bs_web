@@ -49,6 +49,8 @@ export interface ActionCtx {
     soulCoreAtLeave: boolean | undefined
     suppressOpponentBurst?: boolean | undefined
     treatOwnLifeAs?: number | undefined
+    // 効果解決中に[ソウルコア]が持ち主のトラッシュへ新たに置かれたとき、一番外側の resolveAction へ通知する（BS34-X03-1）
+    notifySoulCoreTrashed?: (pid: PlayerId) => void
     // 効果解決中の再入（同一アクションの繰り返し・別アクションへの委譲）に使う。
     // 旧実装の `resolveAction(state, owner, self, action, ...)` の置き換え。
     // **self だけは省略時に呼び出し元の self を引き継ぎ**（旧実装が常に self を渡していたため）、
@@ -74,6 +76,7 @@ export interface ResolveOpts {
     soulCoreAtLeave?: boolean | undefined
     suppressOpponentBurst?: boolean | undefined
     treatOwnLifeAs?: number | undefined
+    notifySoulCoreTrashed?: ((pid: PlayerId) => void) | undefined
 }
 
 // 単一アクションのハンドラ。action は type で絞り込まれた具体型が渡る

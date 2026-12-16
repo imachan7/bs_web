@@ -64,6 +64,7 @@ export function removeCores(
     // vanishSaveByPay（BS24-038）の確認（置くコアの数。0＝消滅）への持ち主の答え。undefined＝確認を出せる地点を通らない経路
     vanishPayAnswer?: number,
     byKagemushaEffect?: boolean,
+    onSoulCoreTrashed?: (pid: PlayerId) => void,
 ): number {
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
     const player = state.players[ownerPid]
@@ -86,7 +87,9 @@ export function removeCores(
     inst.cores -= Math.max(0, removed - soulUnits)
     // coresToOpponentReserveGoToTrash：本来リザーブへ置かれるはずのコアを、発生源の持ち主から見た相手（＝ownerPid）のトラッシュへ振り替える
     const redirectToTrash = removed > 0 && coresToOpponentReserveGoToTrash(state, ownerPid, srcType)
-    if (includeSoulUnit) moveSoulCore(player, { zone: redirectToTrash ? "trash" : "reserve" })
+    if (includeSoulUnit && moveSoulCore(player, { zone: redirectToTrash ? "trash" : "reserve" })) {
+        onSoulCoreTrashed?.(ownerPid)
+    }
     if (redirectToTrash) {
         player.trashCores += removed - soulUnits
         log(
@@ -131,6 +134,7 @@ export function removeCoresToTrash(
     floorPayAnswer?: boolean,
     vanishPayAnswer?: number,
     byKagemushaEffect?: boolean,
+    onSoulCoreTrashed?: (pid: PlayerId) => void,
 ): number {
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
     const player = state.players[ownerPid]
@@ -148,7 +152,7 @@ export function removeCoresToTrash(
     const capacity = Math.max(0, allowed - (soulHere && !includeSoulUnit ? 1 : 0))
     const removed = Math.min(count + bonus, capacity)
     inst.cores -= Math.max(0, removed - soulUnits)
-    if (includeSoulUnit) moveSoulCore(player, { zone: "trash" })
+    if (includeSoulUnit && moveSoulCore(player, { zone: "trash" })) onSoulCoreTrashed?.(ownerPid)
     player.trashCores += removed - soulUnits
     log(
         state,

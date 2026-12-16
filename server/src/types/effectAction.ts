@@ -30,6 +30,7 @@ import type { ConstraintDef } from "./constraintDef"
 import type { LineUpAction, MyUnitActivatedAction } from "./myUnitAction"
 import type { InternalAction } from "./internalAction"
 import type { CardPick } from "./cardPick"
+import type { PresentedHandCard } from "./choice"
 import type { IfCond } from "./ifCond"
 export type { CardPick } from "./cardPick"
 export type { IfCond } from "./ifCond"
@@ -41,7 +42,7 @@ export type PickedTargets = { ids: string[]; passed: string[]; failed: string[];
 
 // 召喚の後半（ブレイヴの召喚の誘発・トラッシュの同名召喚・同名で手札へ戻る・天使長ファニムの疲労）の続き。stage＝次に行う段。
 // paidCost＝コストを支払った召喚か（state.summoningPaid の写し。後半で読む前に state の印は消えるので、続きに持たせる。#437 F5）
-export type SummonTail = { stage: number; paidCost: boolean; end?: number; paidWithSoulCore?: true } // end＝この段の手前で止める（効果の後へ回した段2〜3だけを出口で解くフレーム。DERIVED_AFTER_EFFECT §11）
+export type SummonTail = { stage: number; paidCost: boolean; end?: number; paidWithSoulCore?: true; soulCoreTrashed?: true; presentedOppSoulCoreHand?: PresentedHandCard[] } // end＝この段の手前で止める（効果の後へ回した段2〜3だけを出口で解くフレーム。DERIVED_AFTER_EFFECT §11）
 
 // 【Uトリガー】の途中経過。カードデータには書かない（再開フレームの action に載って中断をまたぐ。ULTIMATE_STAGE6.md）
 export type UTriggerProgress = {
