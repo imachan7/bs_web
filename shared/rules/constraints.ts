@@ -120,10 +120,18 @@ export function activeConstraintsWithSource(
             return true
         })
         .filter((c) => {
-            if (c.type !== "cantAttack" || c.unlessOpponentHasColorSpirit === undefined) return true
+            if (c.type !== "cantAttack") return true
             const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
-            const color = c.unlessOpponentHasColorSpirit
-            return !board.players[oppPid].field.spirits.some((s) => instHasColor(s, color))
+            if (c.unlessOpponentHasColorSpirit !== undefined) {
+                const color = c.unlessOpponentHasColorSpirit
+                if (board.players[oppPid].field.spirits.some((s) => instHasColor(s, color))) return false
+            }
+            if (c.unlessOpponentHasColorSpiritOrUltimate !== undefined) {
+                const color = c.unlessOpponentHasColorSpiritOrUltimate
+                const oppField = board.players[oppPid].field
+                if (oppField.spirits.some((s) => instHasColor(s, color)) || oppField.ultimates.some((u) => instHasColor(u, color))) return false
+            }
+            return true
         })
         .filter((c) => {
             if (c.type !== "cantAttack" || c.ifCorePlacedByNonOwnEffectThisTurn !== true) return true
