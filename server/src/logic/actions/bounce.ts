@@ -320,8 +320,11 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             log(state, `${sourceName}の手札戻し：BP参照元がいなかった。`)
             return
         }
+        // excludeTarget（BSC22-093）：誘発から渡ってくる targetInstanceId（＝ブロッカー）は
+        // 戻す対象ではなく除外する対象。destroy／exhaust の excludeTarget と同じ考え方
+        const excludedId = action.excludeTarget ? targetInstanceId : undefined
         // 対象指定時はその1体のみ手札へ戻す
-        if (targetInstanceId && !action.choosing && !action.picked) {
+        if (targetInstanceId && !action.excludeTarget && !action.choosing && !action.picked) {
             const found0 = findSpiritAny(state, targetInstanceId)
             if (!found0) {
                 log(state, `${sourceName}の手札戻し：対象がいなかった。`)
@@ -368,11 +371,11 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
         // 1体ずつ戻すと、1体目の「戻ったとき」の誘発が2体目以降の対象を変えてしまう）。
         // side:"own"＝自分側（pay のコストの器。自分の効果なので耐性は挟まない）／anySide＝両陣営（相手側だけ耐性を見る）
         const own = action.side === "own"
-        const matchesBp = (s: CardInstance) => effectiveBp(state, owner, s) <= limitBp && matchesTarget(state, opp, s, filter, self?.instanceId)
+        const matchesBp = (s: CardInstance) => s.instanceId !== excludedId && effectiveBp(state, owner, s) <= limitBp && matchesTarget(state, opp, s, filter, self?.instanceId)
         const ownMatchesBp = (s: CardInstance) =>
-            effectiveBp(state, owner, s) <= limitBp && canBeTargeted(state, s) && matchesTarget(state, owner, s, filter, self?.instanceId) && bounceDenial(state, owner, s, "hand") === null
+            s.instanceId !== excludedId && effectiveBp(state, owner, s) <= limitBp && canBeTargeted(state, s) && matchesTarget(state, owner, s, filter, self?.instanceId) && bounceDenial(state, owner, s, "hand") === null
         // バウンス耐性（against:"bounce"。BS06恐竜姫ジュラ）は、候補列挙へ op:"bounce" を渡すことで効く
-        const matchesFilter = (s: CardInstance) => matchesTarget(state, opp, s, filter, self?.instanceId)
+        const matchesFilter = (s: CardInstance) => s.instanceId !== excludedId && matchesTarget(state, opp, s, filter, self?.instanceId)
         const rawPool = own
             ? targetableSpirits(state, owner, ownMatchesBp)
             : action.anySide
@@ -383,7 +386,8 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             const low = Math.min(...rawPool.map((x) => instBaseCost(x)))
             return rawPool.filter((x) => instBaseCost(x) === low)
         })()
-        const { countPerOpponentNexus: _cpn, ...actionForChoice } = action
+        // interactive の選択後に再入するときは excludeTarget を落とす（選んだ対象を除外と誤読しないため。destroy・exhaust と同じ）
+        const { countPerOpponentNexus: _cpn, excludeTarget: _excludeTarget, ...actionForChoice } = action
         let ids: string[] | null
         if (state.interactiveTargets) {
             ids = pickTargets(ctx, { ...actionForChoice, count: resolvedCount }, {

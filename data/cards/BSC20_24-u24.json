@@ -1,0 +1,441 @@
+[
+  {
+    "cardId": "BSC22-090",
+    "name": "ヘル・ブリンディ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のスピリット1体を手札に戻す。\n召喚コストに[ソウルコア]を使用していたら、さらに、自分のスピリット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "BSC22-090-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "simultaneous",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "count": 1,
+                "side": "own"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-091",
+    "name": "機人ラグーナ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv2\n自分の白のスピリットすべてをBP+5000する。",
+    "effects": [
+      {
+        "id": "BSC22-091-e1",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "color": "white"
+          },
+          "amount": 5000
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-092",
+    "name": "空母鯨モビルフロウ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "空魚"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BSC22-093",
+    "name": "甲精ディース",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "道化"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n相手がブロックを宣言したとき、ブロックするスピリット以外の相手のスピリット1体を手札に戻す。\nそうしたとき、ボイドからコア2個をこのスピリットに置く。\nLv2『このスピリットの破壊時』\nこのスピリットは同じ状態でフィールドに残り、このスピリット以外の自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "BSC22-093-e1",
+        "kind": "triggered",
+        "trigger": "onBlocked",
+        "heading": "attack",
+        "eventTarget": "use",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "passEventTarget": true,
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "excludeTarget": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 2
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC22-093-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "self",
+        "when": {},
+        "revived": {
+          "keepState": true
+        },
+        "then": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "excludeSelf": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-095",
+    "name": "鎧装獣ベア・ゲルミル",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "甲獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "white",
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手の赤以外のスピリット/アルティメットすべてを手札に戻す。\nLv1･Lv2\nこのスピリットは、相手のフィールドに赤のスピリット/アルティメットがいなければ、アタックできない。\nLv2\n自分の緑のスピリットすべてをBP+5000する。",
+    "effects": [
+      {
+        "id": "BSC22-095-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "all": true,
+          "filter": {
+            "colorNotIn": [
+              "red"
+            ],
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC22-095-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "cantAttack",
+          "unlessOpponentHasColorSpiritOrUltimate": "red"
+        }
+      },
+      {
+        "id": "BSC22-095-e3",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "color": "green"
+          },
+          "amount": 5000
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-096",
+    "name": "妖機妃ソール",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "氷姫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのカードは、自分の白のスピリットが相手によって破壊されたとき、コストを支払わずに召喚できる。\nLv1･Lv2『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。\nLv1･Lv2『相手によるこのスピリットの消滅/破壊時』\nこのスピリットが相手のターンで消滅/破壊されたとき、このバトルが終了したら、アタックステップを終了する。",
+    "effects": [
+      {
+        "id": "BSC22-096-e1",
+        "kind": "freeSummonFromHand",
+        "event": "ownSpiritDestroyed",
+        "levels": null,
+        "filter": {
+          "color": "white"
+        },
+        "byOpponent": true
+      },
+      {
+        "id": "BSC22-096-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "constraint": {
+          "type": "canBlockWhileRested"
+        }
+      },
+      {
+        "id": "BSC22-096-e3",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "turn": "opponent",
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "endAttackStepAfterBattle"
+        }
+      },
+      {
+        "id": "BSC22-096-e4",
+        "kind": "triggered",
+        "trigger": "onVanish",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "turn": "opponent",
+        "condition": {
+          "selfVanishedByOpponent": true
+        },
+        "action": {
+          "type": "endAttackStepAfterBattle"
+        }
+      }
+    ]
+  }
+]
