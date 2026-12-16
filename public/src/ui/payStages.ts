@@ -184,6 +184,7 @@ export function openEffectSummonPay(v: GameView, index = 0): void {
         handIndex: -1,
         forMeisai: { option: opt, optionIndex: index, cardId: cp.sourceCardId, need, costNeed: cp.need, effectCost: true, placing: true },
         step: cp.need > 0 ? "cost" : "place",
+        ...(cp.requireSoulCore ? { requiresSoulCore: true as const } : {}),
         assigned: {},
         costAssigned: {},
         costReserve: 0,
@@ -204,7 +205,7 @@ export function openEffectSummonScreen(v: GameView): void {
     openEffectSummonPay(v)
     const pay = ui().paying
     const min = cp.keepByOption[0] ?? 0
-    if (pay && ui().payMode === "auto" && reservePool(v) >= cp.need + min) fillFromReserve(v, pay)
+    if (pay && !cp.requireSoulCore && ui().payMode === "auto" && reservePool(v) >= cp.need + min) fillFromReserve(v, pay)
 }
 
 // 通常の召喚・配置：②で Lv／置く数を選べるか

@@ -1,0 +1,434 @@
+[
+  {
+    "cardId": "BSC24-042",
+    "name": "科学特捜隊基地",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\n自分がカード名に「ゼットン」/「ゴモラ」/「バルタン星人」/「レッドキング」と入っているスピリットカードを召喚するとき、このネクサスを疲労させることで、1コストを支払ったものとして扱う。\nLv2『相手のアタックステップ』\n相手によって自分のライフが減ったとき、BP7000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC24-042-e1",
+        "kind": "payAssistByExhaust",
+        "levels": [1, 2],
+        "cost": 1,
+        "phase": "main",
+        "via": "any",
+        "summonedNameIncludes": ["ゼットン", "ゴモラ", "バルタン星人", "レッドキング"]
+      },
+      {
+        "id": "BSC24-042-e2",
+        "kind": "fieldEvent",
+        "event": "ownLifeDamaged",
+        "levels": [2],
+        "phase": "attack",
+        "turn": "opponent",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 7000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-043",
+    "name": "怪獣墓場",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2『お互いのアタックステップ』\n自分のスピリットが相手によって破壊されたとき、自分はデッキから1枚ドローする。\nLv2『相手のアタックステップ開始時』\n自分のトラッシュにあるカード名に「怪獣」/「星人」と入っているコスト5以下のスピリットカード1枚を、召喚コストに[ソウルコア]を使用することで召喚できる。",
+    "effects": [
+      {
+        "id": "BSC24-043-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [1, 2],
+        "phase": "attack",
+        "byOpponentOnly": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC24-043-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "opponent",
+        "levels": [2],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "summon",
+          "pay": "cost",
+          "payRequirement": "soulCore",
+          "count": 1,
+          "declinable": true,
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": ["怪獣", "星人"],
+            "cost": {
+              "max": 5
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-044",
+    "name": "狙われた街",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\nカード名に「星人」と入っている自分のスピリットがアタックしたとき、疲労状態の相手のスピリット1体を指定してアタックできる。\nLv2『自分のアタックステップ』\nカード名に「星人」と入っている自分のスピリットがアタックしたとき、相手のスピリット1体のコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BSC24-044-e1",
+        "kind": "constraintGrant",
+        "levels": [1, 2],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": "星人"
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "rested"
+        }
+      },
+      {
+        "id": "BSC24-044-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [2],
+        "ownOnly": true,
+        "phase": "attack",
+        "turn": "own",
+        "selfMode": "source",
+        "subjectFilter": {
+          "nameContains": "星人"
+        },
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": ["spirit"],
+          "to": "reserve",
+          "target": "one",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-045",
+    "name": "防衛センター急襲",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ』\n自分の白のスピリットすべてをBP+3000し、カード名に「キングジョー」と入っている自分のスピリットすべては疲労状態でブロックできる。\nLv2『相手のアタックステップ』\nバトル終了時、このネクサスを破壊することで、アタックステップを終了する。",
+    "effects": [
+      {
+        "id": "BSC24-045-e1a",
+        "kind": "aura",
+        "levels": [1, 2],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "color": "white"
+          },
+          "amount": 3000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "opponent"
+          }
+        }
+      },
+      {
+        "id": "BSC24-045-e1b",
+        "kind": "constraintGrant",
+        "levels": [1, 2],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": "キングジョー"
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "constraint": {
+          "type": "canBlockWhileRested"
+        }
+      },
+      {
+        "id": "BSC24-045-e2",
+        "kind": "fieldEvent",
+        "event": "battleEnded",
+        "levels": [2],
+        "phase": "attack",
+        "turn": "opponent",
+        "selfMode": "source",
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "target": "self",
+            "count": 1
+          },
+          "then": {
+            "type": "endAttackStepAfterBattle",
+            "alsoOutsideBattle": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-046",
+    "name": "超古代遺跡ルルイエ",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『お互いのアタックステップ』\nカード名に「怪獣」と入っている自分のスピリットが破壊されたとき、自分はデッキから2枚ドローする。\nその後、自分は手札2枚を破棄する。\nLv2『お互いのアタックステップ開始時』\n自分の手札/トラッシュにある[超古代尖兵怪獣ゾイガー]1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "BSC24-046-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [1, 2],
+        "phase": "attack",
+        "subjectFilter": {
+          "nameContains": "怪獣"
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC24-046-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "both",
+        "levels": [2],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "declinable": true,
+          "from": "hand",
+          "alsoFrom": "trash",
+          "count": 1,
+          "dest": "summon",
+          "pick": {
+            "cardType": "spirit",
+            "name": "超古代尖兵怪獣ゾイガー"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-047",
+    "name": "一兆度の火球",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "U",
+    "limited": false,
+    "effect": "フラッシュ：\nBP5000以下の相手のスピリット1体を破壊する。\nカード名に「宇宙恐竜」と入っている自分のスピリットがいるとき、さらに、BP20000以下の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC24-047-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "nameContains": "宇宙恐竜"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "eachFilter": [
+              {
+                "maxBp": 5000
+              },
+              {
+                "maxBp": 20000,
+                "kinds": ["spirit", "ultimate"]
+              }
+            ]
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 5000
+            }
+          }
+        }
+      }
+    ]
+  }
+]

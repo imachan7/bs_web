@@ -143,14 +143,14 @@ function choiceMoves(state: GameState, pid: PlayerId): AiMove[] {
         // 場のスピリットを消滅させて払わない）。何も残らないときは、断れるなら断り、断れなければサーバーのおまかせ（消滅させる払い方も含む）に任せる
         const pay = choice.effectCostPay
         const kept: AiMove[] = []
-        if (pay && !pay.reserveOnly && !wasteful) {
+        if (pay && !pay.reserveOnly && !pay.requireSoulCore && !wasteful) {
             ;(choice.options ?? []).forEach((option, i) => {
                 const plan = autoPayPlan(state, pid, pay.need + (pay.keepByOption?.[i] ?? pay.keep ?? 0) + (pay.tollKeep ?? 0), false, "lv1")
                 if (plan && !plan.soulFromReserve) kept.push({ action: { type: "resolveChoice", option, paySources: plan.paySources }, reason: `選択：${option}` })
             })
         }
         moves.push(...kept)
-        const vanishOnly = pay !== undefined && !pay.reserveOnly && kept.length === 0 && choice.optional === true
+        const vanishOnly = pay !== undefined && !pay.reserveOnly && !pay.requireSoulCore && kept.length === 0 && choice.optional === true
         // トリガーカウンターの窓では、支払いを断ることになる候補を選ばない（#1258。counterWindowPayableOptions）
         const counterPayable = counterWindowPayableOptions(state, pid, choice)
         const options = (choice.options ?? []).filter((option) => counterPayable === null || counterPayable.has(option))

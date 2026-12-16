@@ -254,7 +254,12 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
         const millSpec = selfMillDeckSpec(state, pid, card, soryo)
         const maxMill = millSpec ? Math.min(millSpec.maxCount, player.deck.length) : 0
         const origin = effectiveFrom(action) === "deck" || effectiveFrom(action) === "revealed" ? "deck" : effectiveFrom(action) === "trash" ? "trash" : undefined
-        return player.reserve + fieldCores >= summonMinCores(state, pid, card) + effectiveCost(state, pid, card, false, [], soryo, effectiveFrom(action) === "hand", action.fullReduction === true, origin, undefined, undefined, true, maxMill) + summonVoidToll(state, card)
+        const cost = effectiveCost(state, pid, card, false, [], soryo, effectiveFrom(action) === "hand", action.fullReduction === true, origin, undefined, undefined, true, maxMill)
+        const totalNeed = summonMinCores(state, pid, card) + cost + summonVoidToll(state, card)
+        if (action.payRequirement === "soulCore") {
+            return cost >= 1 && summonPayPlan(state, pid, totalNeed, action.reserveOnly === true, true) !== null
+        }
+        return player.reserve + fieldCores >= totalNeed
     }
     if (action.dest === "cast") return action.pay === "cost" ? canPayMagicCost(state, pid, effectiveCost(state, pid, card, false, [], false, true, false, effectiveFrom(action) === "trash" ? "trash" : undefined)) : true
     if (action.pay === "fieldCoresOnly") return fieldCoresSpendable(state, pid).reduce((sum, x) => sum + x.max, 0) >= effectiveCost(state, pid, card, false, [], false, true, false, effectiveFrom(action) === "trash" ? "trash" : undefined)
@@ -288,10 +293,10 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
         log(state, `${player.name}は手札から${card.name}を破棄した。`)
         return true
     }
-    if (action.dest === "summon" && action.from === "hand") {
+    if (action.dest === "summon" && effectiveFrom(action) === "hand") {
         const before = zone.length
         summonFreeFromHandIndex(state, pid, sourceName, j, action.skipTensho, {
-            ...(action.pay === "cost" ? { payCost: true as const, ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) } : {}),
+            ...(action.pay === "cost" ? { payCost: true as const, ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
             summonedBy: action.summonedBy ?? "freeEffect",
             surchargeBatch: true,
@@ -320,11 +325,11 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
         return true
     }
     if (action.dest === "summon") {
-        if (action.from !== "trash") return false
+        if (effectiveFrom(action) !== "trash") return false
         const before = zone.length
         summonFreeFromTrashIndex(state, pid, sourceName, j, {
             ...(action.summonedBy ? { summonedBy: action.summonedBy } : {}),
-            ...(action.pay === "cost" ? { payCost: true as const, ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) } : {}),
+            ...(action.pay === "cost" ? { payCost: true as const, ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
             ...(action.atEndStep !== undefined ? { atEndStep: action.atEndStep, ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}) } : {}),

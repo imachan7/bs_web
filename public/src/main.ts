@@ -579,7 +579,7 @@ onGame("state", (v: GameView) => {
     // 置くコアの数（Lv）を選ぶ待ち（keepByOption）は選ぶのが目的なので、2つ以上あれば自動では送らない
     const pcOptions = v.pendingChoice?.options ?? []
     const choosingLv = costPay?.keepByOption !== undefined && pcOptions.length >= 2
-    if (costPay && !choosingLv && ui.payMode === "auto" && me.reserve - (me.soulCore?.zone === "reserve" ? 1 : 0) >= costPay.need + (costPay.keep ?? 0)) {
+    if (costPay && !costPay.requireSoulCore && !choosingLv && ui.payMode === "auto" && me.reserve - (me.soulCore?.zone === "reserve" ? 1 : 0) >= costPay.need + (costPay.keep ?? 0)) {
         send({ type: "resolveChoice", option: costPay.keepByOption !== undefined ? pcOptions[0] ?? "支払う" : "支払う" })
     } else if (costPay && costPay.keepByOption === undefined && pcOptions.length === 1 && pcOptions[0] === "支払う") {
         // 選択肢が「支払う」1つだけなら押す意味が無いので、コアを選ぶ支払いの画面を直接開く（2026-12-11 ユーザー指摘「支払う、いらなくね」）
@@ -1300,7 +1300,7 @@ async function init(): Promise<void> {
                 // 効果による召喚・配置（置く数の選択つき）は、[ソウルコア]以外のリザーブだけで払えるなら送り、足りなければ選んだ置く数のまま2段の画面で開く
                 const summonPlace = pc?.effectCostPay?.keepByOption !== undefined
                 const reservePool = me.reserve - (me.soulCore?.zone === "reserve" ? 1 : 0)
-                if (pc?.effectCostPay?.reserveOnly || (summonPlace ? ui.payMode === "auto" && reservePool >= meisai.need : !soulSelectable && ui.payMode === "auto" && me.reserve >= meisai.need)) {
+                if (!pc?.effectCostPay?.requireSoulCore && (pc?.effectCostPay?.reserveOnly || (summonPlace ? ui.payMode === "auto" && reservePool >= meisai.need : !soulSelectable && ui.payMode === "auto" && me.reserve >= meisai.need))) {
                     send({ type: "resolveChoice", option })
                     return
                 }

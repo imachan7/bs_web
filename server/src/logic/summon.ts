@@ -493,6 +493,7 @@ export function summonFreeFromHandIndex(
     skipTensho?: true,
     opts?: {
         payCost?: true
+        payRequirement?: "soulCore" // 召喚コストの支払いに[ソウルコア]を含めることが条件（F55）
         fullReduction?: true // payCost 併用：軽減すべてを満たしたものとして扱う（BS31-061-1）
         paidAsIf?: number // payCost 併用：通常のコストのうち支払ったものとして扱う量（BS22-073）
         costOverride?: number // payCost 併用：総コストの置き換え（「コスト◯として召喚できる」。軽減はさらに効く。BS30-X02-1）
@@ -550,6 +551,7 @@ export function summonFreeFromHandIndex(
             ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
             ...(opts?.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: opts.braveTargetInstanceId } : {}),
             payCost: true as const,
+            ...(opts?.payRequirement ? { payRequirement: opts.payRequirement } : {}),
             ...(opts?.fullReduction ? { fullReduction: true as const } : {}),
             ...(opts?.costOverride !== undefined ? { costOverride: opts.costOverride } : {}),
             ...(opts?.declinable ? { declinable: true as const } : {}),
@@ -575,7 +577,8 @@ export function summonFreeFromHandIndex(
     const fullCost = costAt(millDeckCount)
     const cost = opts?.costPaid ? 0 : fullCost
     const soulForCond = opts?.payCost === true && !opts.costPaid && card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, owner, card, zone, true)
-    if (soulForCond && cost < 1) {
+    const requireSoul = soulForCond || (opts?.payCost === true && !opts.costPaid && opts.payRequirement === "soulCore")
+    if (requireSoul && cost < 1) {
         log(state, `${sourceName}：コストが0のため[ソウルコア]を支払いに使えず、${card.name}を召喚できなかった。`)
         return
     }
@@ -586,7 +589,7 @@ export function summonFreeFromHandIndex(
     let short = voidToll > player.reserve
     if (!short) {
         player.reserve -= voidToll
-        short = askCores ? summonCoreOptions(state, owner, card, cost, opts?.reserveOnly === true).length === 0 : !summonPayable(state, owner, card, cost, maintain, 0, fromField, opts, soulForCond)
+        short = askCores ? summonCoreOptions(state, owner, card, cost, opts?.reserveOnly === true, requireSoul).length === 0 : !summonPayable(state, owner, card, cost, maintain, 0, fromField, opts, requireSoul)
         player.reserve += voidToll
     }
     if (short) {
@@ -611,7 +614,7 @@ export function summonFreeFromHandIndex(
         ...(opts?.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: opts.thenTargetInstanceId } : {}),
         ...(millDeckCount > 0 || opts?.millDeckCount !== undefined ? { millDeckCount } : {}),
     }
-    if (askCores && askSummonCores(state, owner, card, cost, resume, false, opts?.reserveOnly === true, opts?.declinable === true)) return
+    if (askCores && askSummonCores(state, owner, card, cost, resume, false, opts?.reserveOnly === true, opts?.declinable === true, requireSoul)) return
     if (!opts?.payCost && opts?.placeCores === undefined && opts?.braveTargetInstanceId === undefined && voidToll === 0) {
         const owed = surchargeOwed(state, owner, card, opts?.surchargeBatch === true)
         if (askSummonCores(state, owner, card, owed, resume, owed > 0, opts?.reserveOnly === true, opts?.declinable === true)) return
@@ -621,12 +624,12 @@ export function summonFreeFromHandIndex(
     if (voidToll > 0) payVoidToll(state, owner, card)
     // フィールドのコアはコスト優先で充当し、余りを置くコアへ回す（payCost が面倒を見る。
     // 支払い元が維持コア割れしたらそこで消滅する）。無償のときは余分をここで払う
-    const autoPlan = opts?.payCost && opts.paySources === undefined ? summonPayPlan(state, owner, cost + maintain, opts.reserveOnly === true, soulForCond) : undefined
+    const autoPlan = opts?.payCost && opts.paySources === undefined ? summonPayPlan(state, owner, cost + maintain, opts.reserveOnly === true, requireSoul) : undefined
     let placedFromField = 0
     let soulMaintain = false
     let soulTrashed = false
     if (opts?.payCost && autoPlan) {
-        ;({ placedFromField, soulMaintain, soulTrashed } = payAutoPlan(state, owner, cost, maintain, autoPlan, soulForCond))
+        ;({ placedFromField, soulMaintain, soulTrashed } = payAutoPlan(state, owner, cost, maintain, autoPlan, requireSoul))
     } else if (opts?.payCost) {
         ;({ placedFromField, soulTrashed } = payCostWithSoul(state, owner, cost, opts.paySources, maintain))
     } else {
@@ -728,7 +731,7 @@ export function summonFreeFromTrashIndex(
     owner: PlayerId,
     sourceName: string,
     trashIndex: number,
-    opts?: { payCost?: true; fullReduction?: true; paySources?: PaySource[]; skipOnSummon?: true; destroyAtBattleEnd?: true; atEndStep?: EffectAction; sourceCardId?: string; summonedBy?: string; surchargeBatch?: true; placeCores?: number; costPaid?: true; reserveOnly?: true; braveTargetInstanceId?: string; declinable?: true; ignoreSummonCondition?: true; millDeckCount?: number },
+    opts?: { payCost?: true; payRequirement?: "soulCore"; fullReduction?: true; paySources?: PaySource[]; skipOnSummon?: true; destroyAtBattleEnd?: true; atEndStep?: EffectAction; sourceCardId?: string; summonedBy?: string; surchargeBatch?: true; placeCores?: number; costPaid?: true; reserveOnly?: true; braveTargetInstanceId?: string; declinable?: true; ignoreSummonCondition?: true; millDeckCount?: number },
 ): void {
     const player = state.players[owner]
     const cardId = player.trashCards[trashIndex]
@@ -759,6 +762,7 @@ export function summonFreeFromTrashIndex(
             ...(opts.atEndStep !== undefined ? { atEndStep: opts.atEndStep } : {}),
             ...(opts.sourceCardId !== undefined ? { sourceCardId: opts.sourceCardId } : {}),
             payCost: true as const,
+            ...(opts.payRequirement ? { payRequirement: opts.payRequirement } : {}),
             ...(opts.fullReduction ? { fullReduction: true as const } : {}),
             ...(opts.declinable ? { declinable: true as const } : {}),
         }
@@ -784,14 +788,15 @@ export function summonFreeFromTrashIndex(
     const fullCost = costAt(millDeckCount)
     const cost = opts?.costPaid ? 0 : fullCost
     const soulForCond = opts?.payCost === true && !opts.costPaid && !opts.ignoreSummonCondition && card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, owner, card, "trash", true)
-    if (soulForCond && cost < 1) {
+    const requireSoul = soulForCond || (opts?.payCost === true && !opts.costPaid && opts.payRequirement === "soulCore")
+    if (requireSoul && cost < 1) {
         log(state, `${sourceName}：コストが0のため[ソウルコア]を支払いに使えず、${card.name}を召喚できなかった。`)
         return
     }
     const askCores = opts?.payCost === true && !opts.costPaid && opts.placeCores === undefined && opts.paySources === undefined && opts.braveTargetInstanceId === undefined && state.interactiveTargets
     const fromField = (opts?.paySources ?? []).reduce((sum, s) => sum + s.count, 0)
     const voidToll = opts?.payCost ? summonVoidToll(state, card) : 0
-    if (askCores ? summonCoreOptions(state, owner, card, cost, opts?.reserveOnly === true).length === 0 : !summonPayable(state, owner, card, cost, maintain, voidToll, fromField, opts, soulForCond)) {
+    if (askCores ? summonCoreOptions(state, owner, card, cost, opts?.reserveOnly === true, requireSoul).length === 0 : !summonPayable(state, owner, card, cost, maintain, voidToll, fromField, opts, requireSoul)) {
         log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
         return
     }
@@ -811,7 +816,7 @@ export function summonFreeFromTrashIndex(
         ...(opts?.declinable ? { declinable: true as const } : {}),
         ...(millDeckCount > 0 || opts?.millDeckCount !== undefined ? { millDeckCount } : {}),
     }
-    if (askCores && askSummonCores(state, owner, card, cost, resume, false, opts?.reserveOnly === true, opts?.declinable === true)) return
+    if (askCores && askSummonCores(state, owner, card, cost, resume, false, opts?.reserveOnly === true, opts?.declinable === true, requireSoul)) return
     if (!opts?.payCost && opts?.placeCores === undefined && opts?.braveTargetInstanceId === undefined && voidToll === 0) {
         const owed = surchargeOwed(state, owner, card, opts?.surchargeBatch === true)
         if (askSummonCores(state, owner, card, owed, resume, owed > 0, opts?.reserveOnly === true, opts?.declinable === true)) return
@@ -820,12 +825,12 @@ export function summonFreeFromTrashIndex(
     if (takeFromTrash(state, owner, trashIndex, "effect") === null) return
     if (voidToll > 0) payVoidToll(state, owner, card)
     // フィールドのコアはコスト優先で充当し、余りを置くコアへ回す（payCost が面倒を見る）。無償のときは余分をここで払う
-    const autoPlan = opts?.payCost && opts.paySources === undefined ? summonPayPlan(state, owner, cost + maintain, opts.reserveOnly === true, soulForCond) : undefined
+    const autoPlan = opts?.payCost && opts.paySources === undefined ? summonPayPlan(state, owner, cost + maintain, opts.reserveOnly === true, requireSoul) : undefined
     let placedFromField = 0
     let soulMaintain = false
     let soulTrashed = false
     if (opts?.payCost && autoPlan) {
-        ;({ placedFromField, soulMaintain, soulTrashed } = payAutoPlan(state, owner, cost, maintain, autoPlan, soulForCond))
+        ;({ placedFromField, soulMaintain, soulTrashed } = payAutoPlan(state, owner, cost, maintain, autoPlan, requireSoul))
     } else if (opts?.payCost) {
         ;({ placedFromField, soulTrashed } = payCostWithSoul(state, owner, cost, opts.paySources, maintain))
     } else {

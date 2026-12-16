@@ -38,7 +38,8 @@ export function summonPayPlan(state: GameState, pid: PlayerId, need: number, res
 }
 
 // 置けるコアの数の選択肢。ボイドの通行料（BS22-012）はリザーブから払うので、リザーブが足りなければ候補なし
-export function summonCoreOptions(state: GameState, pid: PlayerId, card: CardData, cost: number, reserveOnly = false): { level: number; cores: number }[] {
+export function summonCoreOptions(state: GameState, pid: PlayerId, card: CardData, cost: number, reserveOnly = false, requireSoulForCost = false): { level: number; cores: number }[] {
+    if (requireSoulForCost && cost < 1) return []
     const toll = summonVoidToll(state, card)
     if (normalReserveOf(state.players[pid]) < toll) return []
     // 置く数は Lv の境目に限らない。効果による召喚はアタックステップでも起き、後からコアを動かせないため（2026-11-12 ユーザー指摘）
@@ -46,7 +47,7 @@ export function summonCoreOptions(state: GameState, pid: PlayerId, card: CardDat
     const levels = [...card.levels].sort((a, b) => a.cores - b.cores)
     const min = summonMinCores(state, pid, card)
     const options: { level: number; cores: number }[] = []
-    for (let n = min; summonPayPlan(state, pid, cost + n + toll, reserveOnly) !== null; n++) {
+    for (let n = min; summonPayPlan(state, pid, cost + n + toll, reserveOnly, requireSoulForCost) !== null; n++) {
         options.push({ level: levels.filter((l) => l.cores + bonus <= n).at(-1)?.level ?? levels[0]!.level, cores: n })
     }
     return options
@@ -58,13 +59,13 @@ export function summonCoreLabel(o: { level: number; cores: number }): string {
 
 // Lv が2つ以上選べる、またはリザーブだけでは足りないとき、支払い待ち（effectCostPay）を立てて true。
 // 答えを受けた choice.ts が、選ばれた Lv のコア数を resume の placeCores に入れて再開する。非対話は立てない（維持コアだけ置く）
-export function askSummonCores(state: GameState, pid: PlayerId, card: CardData, cost: number, resume: EffectAction, surcharge = false, reserveOnly = false, declinable = false): boolean {
+export function askSummonCores(state: GameState, pid: PlayerId, card: CardData, cost: number, resume: EffectAction, surcharge = false, reserveOnly = false, declinable = false, requireSoulForCost = false): boolean {
     if (!state.interactiveTargets) return false
-    const options = summonCoreOptions(state, pid, card, cost, reserveOnly)
+    const options = summonCoreOptions(state, pid, card, cost, reserveOnly, requireSoulForCost)
     const first = options[0]
     if (first === undefined) return false
     const toll = summonVoidToll(state, card)
-    if (options.length < 2 && normalReserveOf(state.players[pid]) >= cost + first.cores + toll) return false
+    if (!requireSoulForCost && options.length < 2 && normalReserveOf(state.players[pid]) >= cost + first.cores + toll) return false
     suspend(state, {
         pid,
         kind: "option",
@@ -77,7 +78,7 @@ export function askSummonCores(state: GameState, pid: PlayerId, card: CardData, 
         action: resume,
         // 再開後も「この効果で召喚された」を判定できるよう、発生源を引き継ぐ
         selfInstanceId: state.currentEffectSource?.pid === pid ? state.currentEffectSource.instanceId ?? null : null,
-        effectCostPay: { pid, need: cost, sourceCardId: card.cardId, keep: first.cores, keepByOption: options.map((o) => o.cores), suggestByOption: options.map((o) => summonPayPlan(state, pid, cost + o.cores + toll, reserveOnly)!.paySources), ...(toll > 0 ? { tollKeep: toll } : {}), ...(surcharge ? { surcharge: true as const } : {}), ...(reserveOnly ? { reserveOnly: true as const } : {}) },
+        effectCostPay: { pid, need: cost, sourceCardId: card.cardId, keep: first.cores, keepByOption: options.map((o) => o.cores), suggestByOption: options.map((o) => summonPayPlan(state, pid, cost + o.cores + toll, reserveOnly, requireSoulForCost)!.paySources), ...(toll > 0 ? { tollKeep: toll } : {}), ...(surcharge ? { surcharge: true as const } : {}), ...(reserveOnly ? { reserveOnly: true as const } : {}), ...(requireSoulForCost ? { requireSoulCore: true as const } : {}) },
     })
     return true
 }
