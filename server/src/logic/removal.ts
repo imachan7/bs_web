@@ -92,7 +92,7 @@ import {
     timedContentsOn,
     timedPlayerRules,
     timedBattleContents,
-    timedContentsFor,
+    timedRecordsFor,
 } from "../../../shared/rules"
 import { randomId } from "../../../shared/randomId"
 
@@ -950,8 +950,16 @@ export function commitPendingDestruction(
     // 期間つきの destroyedCoresTo（timedEffect）がこのプレイヤーを指している間は、その行き先へ置く（void はどこにも足さない）。
     // destroyedCoresToSelf（BS20-X01）の候補があるときは、コアは候補へ（2体以上なら持ち主が選ぶ）
     // 行き先を変える一時の効果が複数あれば、最後に発揮したものが優先（矛盾する効果は後から発揮した効果が優先。issue #571・公式回答）
-    const redirectEntry = timedContentsFor(state, ownerPid)
-        .flatMap((c) => (c.type === "destroyedCoresTo" && (!c.byBattle || commitContext?.battle !== undefined) ? [c] : []))
+    const redirectEntry = timedRecordsFor(state, ownerPid)
+        .flatMap((r) =>
+            r.content.flatMap((c) =>
+                c.type === "destroyedCoresTo" &&
+                (!c.byBattle || commitContext?.battle !== undefined) &&
+                (!c.renjinOnly || (commitContext?.battle?.renjin === true && r.sourceInstanceId !== undefined && commitContext?.battleOpponent?.instanceId === r.sourceInstanceId))
+                    ? [c]
+                    : [],
+            ),
+        )
         .at(-1)
     // soleOnly：効果の持ち主側のバトル中のスピリットが同じ破壊バッチにいる（または既に場にいない）なら相打ちなので適用しない
     const winnerSurvives = (): boolean => {

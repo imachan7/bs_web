@@ -806,6 +806,7 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
             attackerLevel: f.attackerLevel,
             attackerBp: f.attackerBp,
             ...(getCard(attacker.cardId).type === "ultimate" ? { byUltimate: true as const } : {}),
+            ...(f.renjin ? { renjin: true as const } : {}),
         },
     }
     const blockerContext: DestroyContext = {

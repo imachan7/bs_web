@@ -1158,6 +1158,14 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
     const { state, owner, self, sourceName, chosenCardIndex, chosenOption } = ctx
     const player = state.players[owner]
     const from = action.from ?? "hand"
+    const runThen = (): void => {
+        if (action.then === undefined || state.winner) return
+        if (state.pendingChoice) {
+            pushSameEffectContinuation(state, [{ kind: "action", actorPid: owner, selfInstanceId: self?.instanceId ?? null, action: action.then }])
+            return
+        }
+        ctx.resolve(action.then)
+    }
     if (from === "handAndTegamoto") {
         if (chosenOption !== undefined) {
             const zone = chosenOption.startsWith("手札：") ? "hand" : "tegamoto"
@@ -1169,7 +1177,10 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
                 return
             }
             const [cardId] = pool.splice(idx, 1)
-            if (cardId !== undefined) placeBurst(state, owner, cardId)
+            if (cardId !== undefined) {
+                placeBurst(state, owner, cardId)
+                runThen()
+            }
             return
         }
         const handCands = player.hand
@@ -1186,7 +1197,11 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
         const onlyZone = handCands.length === 0 ? "tegamoto" : tegamotoCands.length === 0 ? "hand" : null
         if (onlyZone !== null) {
             const cands = onlyZone === "hand" ? handCands : tegamotoCands
-            const nextAction: Extract<EffectAction, { type: "setBurstFromHand" }> = onlyZone === "tegamoto" ? { type: "setBurstFromHand", from: "tegamoto" } : { type: "setBurstFromHand" }
+            const nextAction: Extract<EffectAction, { type: "setBurstFromHand" }> = {
+                type: "setBurstFromHand",
+                ...(onlyZone === "tegamoto" ? { from: "tegamoto" as const } : {}),
+                ...(action.then !== undefined ? { then: action.then } : {}),
+            }
             if (action.ask === true) {
                 requestCardChoice(
                     state, owner, `${sourceName}：セットするバーストを選んでください（セットしない場合はスキップ）`, onlyZone,
@@ -1202,7 +1217,12 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
             const prompt = action.ask === true
                 ? `${sourceName}：セットするバーストを選んでください（セットしない場合はスキップ）`
                 : `${sourceName}：セットするバーストを選んでください`
-            requestChoice(state, owner, prompt, [], action.ask === true, { type: "setBurstFromHand", from: "handAndTegamoto" }, self, "option", options)
+            const nextAction: Extract<EffectAction, { type: "setBurstFromHand" }> = {
+                type: "setBurstFromHand",
+                from: "handAndTegamoto",
+                ...(action.then !== undefined ? { then: action.then } : {}),
+            }
+            requestChoice(state, owner, prompt, [], action.ask === true, nextAction, self, "option", options)
             return
         }
         // 非対話：コスト最大の1枚（決定的簡略化）
@@ -1213,6 +1233,7 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
         const pool = best.zone === "hand" ? player.hand : player.tegamoto
         pool.splice(best.i, 1)
         placeBurst(state, owner, best.cardId)
+        runThen()
         return
     }
     const zone = from
@@ -1222,6 +1243,7 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
         type: "setBurstFromHand",
         ...(zone !== "hand" ? { from: zone } : {}),
         ...(action.pick !== undefined ? { pick: action.pick } : {}),
+        ...(action.then !== undefined ? { then: action.then } : {}),
     }
     if (chosenCardIndex !== undefined) {
         const cardId = zoneCards[chosenCardIndex]
@@ -1231,6 +1253,7 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
         }
         zoneCards.splice(chosenCardIndex, 1)
         placeBurst(state, owner, cardId)
+        runThen()
         return
     }
     const candidates = zoneCards
@@ -1271,6 +1294,7 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
     }
     zoneCards.splice(best.i, 1)
     placeBurst(state, owner, best.cardId)
+    runThen()
 }
 
 

@@ -247,7 +247,7 @@ export interface DestroyContext {
     renjinDestroyed?: { attackerPid: PlayerId; attackerInstanceId: string; destroyedSpiritIds: string[] } // 【連刃】でBPを比べ破壊した相手スピリット全員（BS31-X01-3）。破壊されたブロッカーの context に載せ、破壊待機の列で perRenjinDestroyedSpirit の battleWon を集める。相打ちでも立つ（Q5330）
     bpCompare?: true // バトルでないBP比べ（一騎打）による破壊。相手の効果による破壊にはしない（Q972・Q973）が、相手起因の破壊（バースト・byOpponent）には数える（Q974）。sourcePid／sourceInstanceId は比べた相手の個体、sourceType は付けない
     byKagemushaEffect?: true // 【影武者】で対象を付け替えられた効果による破壊・消滅（BS33-033-2）。action.picked.redirectedTo と一致する個体にだけ破壊・消滅の入口が立てる
-    battle?: { attackerColors: Color[]; attackerLevel?: number; attackerBp?: number; byUltimate?: true } // byUltimate＝破壊した側がアルティメット（相打ちでも立つ）。 バトルによる破壊のときの「破壊した側（勝者）」の色・レベル・実効BP（装甲・reviveOnDestroy判定用。呼び出し側の命名は歴史的にattacker*だが、実際は勝者側の値を渡す）
+    battle?: { attackerColors: Color[]; attackerLevel?: number; attackerBp?: number; byUltimate?: true; renjin?: true } // byUltimate＝破壊した側がアルティメット（相打ちでも立つ）。renjin＝【連刃】が立っていたバトルでアタッカーとBPを比べ破壊されたブロッカー。 バトルによる破壊のときの「破壊した側（勝者）」の色・レベル・実効BP（装甲・reviveOnDestroy判定用。呼び出し側の命名は歴史的にattacker*だが、実際は勝者側の値を渡す）
 }
 
 // kind:"magic" エントリ（magicAsGrant の仮想エントリを含む）。使用決定時点で捕捉して解決まで運ぶ形（BS32-X05-1）
