@@ -1,0 +1,460 @@
+[
+  {
+    "cardId": "P15-21",
+    "name": "センリュウカク・影刀羅",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "次代",
+      "機巧",
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 15000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ4以下】\nLv3･Lv4･Lv5【超装甲：赤/紫/白/青】\nこのアルティメットは、相手の赤/紫/白/青のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\nLv4･Lv5『このアルティメットのアタック時』\nコスト5以下の相手のスピリット/アルティメット1体を手札に戻す。\n【ソウルドライブ】このアルティメットの[ソウルコア]をゲームから除外すると、さらに、このアルティメットはブロックされない。",
+    "summonConditionText": "自分のライフ4以下",
+    "summonCondition": {
+      "count": "ownLife",
+      "atMost": 4
+    },
+    "effects": [
+      {
+        "id": "P15-21-e1",
+        "kind": "keyword",
+        "keyword": "superArmor",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "colors": [
+          "red",
+          "purple",
+          "white",
+          "blue"
+        ]
+      },
+      {
+        "id": "P15-21-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "soulDrive",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "cost": {
+                  "max": 5
+                },
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "pay",
+              "cost": {
+                "type": "moveSoulCore",
+                "from": "self",
+                "to": "removed"
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "unblockable"
+                  }
+                ],
+                "duration": "battle",
+                "target": "self",
+                "whileEntry": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P15-22",
+    "name": "シスターズシンドローム",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "【タイプ：歌】\nフラッシュ：\nこのターンの間、相手のスピリット/アルティメット2体をBP-3000する。\nこの効果でBP0になったスピリット/アルティメットを破壊する。\nコストの支払いに[ソウルコア]を使用していたら、さらに、【シャイニーハーツ】か【トワイライトゴシック】を持つ自分のスピリット1体を回復させる。\nその後、このマジックカードを自分のフィールドに置くことができる。",
+    "typeTags": [
+      "歌"
+    ],
+    "effects": [
+      {
+        "id": "P15-22-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 3000,
+              "count": 2,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "refresh",
+                "count": 1,
+                "filter": {
+                  "anyOf": [
+                    {
+                      "team": "シャイニーハーツ"
+                    },
+                    {
+                      "team": "トワイライトゴシック"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "placeSelfOnField",
+              "ask": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P15-23",
+    "name": "戦国ジークヴルム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "武竜",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から6枚オープンできる。\nその中の系統：「武竜」/「星竜」を持つコスト8のスピリットカード1枚を、コストを支払わずに召喚できる。\n召喚しない、または、残ったカードは好きな順番でデッキの下に戻す。\nLv2･Lv3\n系統：「武竜」/「星竜」を持つ自分のスピリットすべてに“【真・激突】『このスピリットのアタック時』相手は可能ならスピリット/アルティメットでブロックする”を与える。",
+    "effects": [
+      {
+        "id": "P15-23-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 6
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "pick": {
+                "cardType": "spirit",
+                "family": [
+                  "武竜",
+                  "星竜"
+                ],
+                "cost": 8
+              },
+              "optional": true
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ]
+        }
+      },
+      {
+        "id": "P15-23-e2",
+        "kind": "mustBlockGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "familyFilter": [
+          "武竜",
+          "星竜"
+        ],
+        "kinds": [
+          "spirit"
+        ],
+        "includeUltimate": true,
+        "shinGekitotsu": true
+      }
+    ]
+  },
+  {
+    "cardId": "P15-24",
+    "name": "波武者ドルツグ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "家臣",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "【Sバースト：自分のライフ減少後】\n相手の合体しているブレイヴ1つを破壊する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\nコスト4以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "P15-24-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroyBrave",
+              "hostKinds": [
+                "spirit",
+                "ultimate"
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "P15-24-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 4
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P15-25",
+    "name": "偽牙皇ゲルベロード",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "合体条件：コスト5以上\n【合体時】『このスピリットのアタック時』\nターンに1回、自分のライフのコア1個を自分のトラッシュに置くことで、このスピリットは回復する。\nこの効果で自分のバーストは発動できない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "P15-25-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "oncePerTurn": true,
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "placeCores",
+            "from": "life",
+            "to": "trash",
+            "count": 1,
+            "noOwnBurst": true
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  }
+]
