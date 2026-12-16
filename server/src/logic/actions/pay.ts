@@ -21,7 +21,7 @@ import { burstTenshoUnpayable } from "../keywords/tensho"
 import { instMinLevelCores, suspend } from "../GameState"
 import { exhaustNexus } from "../state/exhaust"
 import { kyoshuAlternativePays, kyoshuLimitOf, kyoshuUsedOf } from "../keywords/kyoshu"
-import { lifeLossAllowed } from "../lifeGate"
+import { canPayLife, lifeCostQuery, lifeLossAllowed } from "../lifeGate"
 import { cardIsType, canDiscardHand, effectiveBp, hasGlobalConstraint, isEndStepLocked, instBaseCost, instColors, matchesFamilyFilter, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, battlers, timedPlayerRules, directAttackFilterOf, mustBeAttackTargetIds } from "../../../../shared/rules"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
 import { budgetDestroyHasTarget, destroyCandidateCountForPay, destroyNexusCandidateCountForPay, ownSideDestroyCandidates, reviveLastDestroyedNexusBlockReason } from "./destroy"
@@ -501,7 +501,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.type !== "placeCores") return false
         if (!isLegacyPlaceCores(action)) return gatherPayable({ state, owner, self } as ActionCtx, action)
         // 置く数が決まる形は、黒き聖杯・魂の海塔の上限まで含めて全部置けるときだけ（Q3721・Q22432）
-        const need = action.to === "life" && action.fillTo !== undefined ? Math.max(0, action.fillTo - state.players[owner].life)
+        const downToNeed = action.from === "life" && action.downTo !== undefined ? state.players[owner].life - action.downTo : undefined
+        if (downToNeed !== undefined && (downToNeed <= 0 || !canPayLife(state, lifeCostQuery(owner, downToNeed, self)))) return false
+        const need = downToNeed !== undefined ? downToNeed
+            : action.to === "life" && action.fillTo !== undefined ? Math.max(0, action.fillTo - state.players[owner].life)
             : action.countCounter !== undefined && typeof action.count === "number" ? countedAmount(state, owner, self, action.count, action.countCounter, srcType, action.countMax)
             : typeof action.count === "number" ? action.count : 1
         if (coreGainAllowed(state, { pid: owner, from: action.from, to: gainTo(action.to), count: need, srcType, srcColors }) < need) return false

@@ -1670,13 +1670,18 @@ const treatAsUnblockedLabel = (when: "always" | "blockerLevel1" | "levelAtLeastB
 // 【連刃】（BS31-X01）：このバトルに「可能なら2体でブロックし同時にバトルする」義務を立てる。
 // 義務の判定・宣言の確定は RuleValidator.renjinObligation と GameEngine.continueBlockDeclaration。
 // 指定アタックと競合したら後から発揮した方が残る（Q943）ので、ここで指定を消す
-const renjinHandler: ActionHandler<"renjin"> = (ctx) => {
+const renjinHandler: ActionHandler<"renjin"> = (ctx, action) => {
     const { state, self, sourceName } = ctx
     if (!state.battle || !self || state.battle.attackerInstanceId !== self.instanceId || state.battle.blockerInstanceId !== null) {
         log(state, `${sourceName}：【連刃】は発揮されなかった。`)
         return
     }
-    state.battle.renjin = { sourceInstanceId: self.instanceId, seq: ++state.eventSeq, sourceColors: instColors(self) }
+    state.battle.renjin = {
+        sourceInstanceId: self.instanceId,
+        seq: ++state.eventSeq,
+        sourceColors: instColors(self),
+        ...(action.levels ? { levels: action.levels } : {}),
+    }
     if (state.battle.directed) {
         state.battle.directed = false
         delete state.battle.directedTargetInstanceId
