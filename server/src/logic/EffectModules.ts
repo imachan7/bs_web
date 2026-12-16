@@ -91,7 +91,7 @@ import {
     fieldColorCount,
     ownSymbolColorCount,
     ownSpiritSymbolColorCount,
-   
+    ownDistinctTeamSpiritCount,
 } from "../../../shared/rules"
 import { randomId } from "../../../shared/randomId"
 import { lastCoresCount, lastDestroyedCountOf, lastDestroyedSymbolsOf, lastPlacedCoresOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
@@ -1172,6 +1172,7 @@ export function countEffectCounter(
     if (counter === "opponentFieldSpiritColors") return opponentFieldColorCount(state, owner, true)
     if (counter === "ownFieldSpiritColors") return fieldColorCount(state, owner, true)
     if (counter === "ownSymbolColors") return ownSymbolColorCount(state.players[owner])
+    if (counter === "ownDistinctTeamSpirits") return ownDistinctTeamSpiritCount(state, owner)
     if (typeof counter === "object" && "ownSpiritSymbolColors" in counter) {
         return ownSpiritSymbolColorCount(state, owner, counter.ownSpiritSymbolColors)
     }

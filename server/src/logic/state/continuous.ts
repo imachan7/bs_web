@@ -449,6 +449,29 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
         }
         return treatAs
     }
+    // grantTeams は同周回の symbolAddGrant 等（ownDistinctTeamSpirits）が instTeams で参照するため、
+    // 合体ブレイヴがホストより後に回っても漏れないよう本ループより前に先に積む
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const player = state.players[pid]
+        for (const source of effectSources(state, pid)) {
+            for (const effect of getCard(source.cardId).effects) {
+                if (effect.kind !== "grantTeams") continue
+                if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                // whileCombined の合体中ブレイヴの「このスピリットに」はホスト（symbolAddGrant と同じ。BSC16-031-2）
+                const targets =
+                    effect.whileCombined === true && player.field.combinedBraves.includes(source)
+                        ? hostsOf(player, source)
+                        : [source]
+                for (const target of targets) {
+                    noteCoverage(effect, "grantTeams")
+                    if (!target.teamsAsContinuous) target.teamsAsContinuous = []
+                    for (const t of effect.teams) {
+                        if (!target.teamsAsContinuous.includes(t)) target.teamsAsContinuous.push(t)
+                    }
+                }
+            }
+        }
+    }
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = state.players[pid]
         // effectSources() でこのターンだけの仮想発生源（マジックが貸した継続効果。lendSelfThisTurn。
@@ -766,20 +789,6 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     continue
                 }
                 if (effect.kind === "grantTeams") {
-                    // 発生源自身（target:"self"）に指定チームを与える継続効果（colorAs のチーム版。BS28-038）
-                    if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
-                    // whileCombined の合体中ブレイヴの「このスピリットに」はホスト（symbolAddGrant と同じ。BSC16-031-2）
-                    const targets =
-                        effect.whileCombined === true && player.field.combinedBraves.includes(source)
-                            ? hostsOf(player, source)
-                            : [source]
-                    for (const target of targets) {
-                        noteCoverage(effect, "grantTeams")
-                        if (!target.teamsAsContinuous) target.teamsAsContinuous = []
-                        for (const t of effect.teams) {
-                            if (!target.teamsAsContinuous.includes(t)) target.teamsAsContinuous.push(t)
-                        }
-                    }
                     continue
                 }
                 if (effect.kind === "ultimateSymbolAs") {

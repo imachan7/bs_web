@@ -24,6 +24,7 @@ interface CardLike {
     name: string
     type?: string
     braveCondition?: unknown
+    team?: string[]
     effect?: string
     effects?: unknown[]
 }
@@ -71,7 +72,9 @@ for (const card of cards) {
     const text = (card.effect ?? "").trim()
     // 合体条件だけのバニラブレイヴ（BS32-059 など）は braveCondition で構造化済みなので対象外
     const braveConditionOnly = card.type === "brave" && card.braveCondition !== undefined && /^合体条件：[^\n]+$/.test(text)
-    const hasText = text !== "" && !braveConditionOnly
+    // チーム表記だけのバニラ（BSC23-036 など）は team で構造化済みなので対象外
+    const teamOnly = Array.isArray(card.team) && card.team.length > 0 && /^【チーム：[^\n]+】$/.test(text)
+    const hasText = text !== "" && !braveConditionOnly && !teamOnly
     const structured = (card.effects ?? []).length > 0
     if (!hasText || structured) continue
     const note = notesFile.notes[card.cardId]

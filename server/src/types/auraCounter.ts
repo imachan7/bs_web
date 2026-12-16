@@ -17,6 +17,7 @@ export type AuraCounter =
     | { anyFamily: string | string[] } // 両陣営の指定系統のスピリット数（発生源自身も含む。アルティメットは数えない。BS26-035 グリーフィア・ダルク：「系統「詩姫」を持つ自分と相手のスピリット1体につき」）
     | { ownFamily: string | string[]; otherThanTarget?: true } // 自分フィールドの指定系統を持つスピリット数（発生源自身も含む）。otherThanTarget＝対象自身（target:"self" のオーラでは発生源）を数えない（26RBS03-003「このスピリット以外の」）。配列＝いずれかの系統でOR（EffectCounterの同名軸と同じ）
     | { ownTeam: string } // 自分フィールドの指定チーム（CardData.team）所属スピリット数（発生源自身も含む。AuraCondition.ownTeamAtLeastと同じ数え方。26系ライカ・ロンシア「【ブルービート】を持つ自分のスピリット1体につき」）
+    | "ownDistinctTeamSpirits" // チーム名が異なる自分のスピリット数（チーム無しは除外・2チーム持ちは二部マッチングで最大化。ownDistinctTeamSpiritCount。BSC23-039-2・Q11846）
     | "ownExTrashReductionSpirits" // 自分フィールドの《継召》持ち（カードの effects に exTrashReduction がある）スピリット数（発生源自身も含む。26RBS02-003）
     | "ownSymbolColors" // 自分のフィールドのシンボルから作れる異なる色の最大数（1シンボル1色・究極シンボル除外。ownSymbolColorCount。BS34-033-2）
     | { ownNameIncludes: string } // 自分フィールドでカード名にこの文字列を含むスピリット数（発生源自身も含む。アルカナプリンス・オベロ）
