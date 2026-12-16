@@ -4342,7 +4342,7 @@
   "levels": [
    {
     "level": 1,
-    "cores": 0,
+    "cores": 1,
     "bp": 4000
    }
   ],
