@@ -99,8 +99,8 @@ async function withTempMessageFile(text, fn) {
     }
 }
 
-// Gemini.app はウインドウを開き直すと Hydrogen に戻るので、送るたびに選び直す（2026-12-16）。空文字で選ばない
-const DEFAULT_MODEL = process.env.BS_GEMINI_MODEL ?? "Carbon"
+// Gemini.app はウインドウを開き直すと Hydrogen に戻るので、送るたびに選び直す。Neon（2026-12-16 ユーザー指定。Carbon は使わない）。空文字で選ばない
+const DEFAULT_MODEL = process.env.BS_GEMINI_MODEL ?? "Neon"
 
 export async function axStatus() {
     return invokeBinary(["status"], { timeoutMs: 15_000 })

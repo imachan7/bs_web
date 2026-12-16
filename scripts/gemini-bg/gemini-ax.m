@@ -671,7 +671,7 @@ int main(int argc, const char * argv[]) {
         winObj = ensureSidebarExpanded(axApp, winObj);
 
         if ([cmd isEqualToString:@"model"]) {
-            NSDictionary *info = ensureModel(axApp, winObj, model.length > 0 ? model : @"Carbon");
+            NSDictionary *info = ensureModel(axApp, winObj, model.length > 0 ? model : @"Neon");
             CFRelease(axApp);
             emitJsonAndExit(@{ @"ok": @YES, @"model": info[@"model"], @"previous": info[@"previous"], @"models": info[@"models"] }, 0);
         }
