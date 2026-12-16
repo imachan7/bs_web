@@ -156,6 +156,7 @@ export interface PendingChoice {
         sourceInstanceId: string // 無効化する側の発生源（コストの支払い元）
         paidCost: boolean // 使用者が「コストを支払って」使用したか（BS11-X05 魔導双神ジェミナイズ用。中断をまたいで持ち回す）
         paidWithSoulCore?: true // 使用コストの支払いに[ソウルコア]を使った（部品 C）
+        soulCoreTrashed?: true // 使用コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
         triggers: MagicUsedDecision
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
         isUse?: true // 【分散】の印（「使用」から来たときだけ立つ）。確認を挟んでも失わないよう、再開側へこの欄で運ぶ
@@ -465,6 +466,7 @@ export interface PendingChoice {
         ownerPid: PlayerId // 魔導書の持ち主（＝選ぶ人）
         paidCost: boolean // magicNegate と同じ（BS11-X05 用）
         paidWithSoulCore?: true // magicNegate と同じ（部品 C）
+        soulCoreTrashed?: true // 使用コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
         triggers: MagicUsedDecision
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
         isUse?: true // magicNegate と同じ【分散】の印
@@ -482,10 +484,12 @@ export interface PendingChoice {
         sourceInstanceId: string // 再発揮を与えている発生源
         paidCost: boolean // magicNegate と同じ（BS11-X05 用）
         paidWithSoulCore?: true // magicNegate と同じ（部品 C）
+        soulCoreTrashed?: true // 使用コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
         triggers: MagicUsedDecision
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
         magicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
         presentedHand?: PresentedHandCard[] // 派生効果の解決前に提示した手札のカード一覧（Q5582）
+        presentedOppSoulCoreHand?: PresentedHandCard[] // 派生効果の解決前に提示した相手側の手札（BS34-X03-1・Q5740）
     }
     magicFreeChoice?: {
         // 「マジックをコストを支払わずに使用できる」（kind:"magicFreeGrant"）の使用時確認。
@@ -692,6 +696,7 @@ export type ResumeFrame =
           braveTargetInstanceId?: string // ダイレクトブレイヴのとき、合体先スピリットの instanceId（BRAVE.md §5.2）
           placeSoul?: true // [ソウルコア]を維持コアとして置く（doSummon の placeSoulCoreFromReserve。2026-10-06）
           paidWithSoulCore?: true // 召喚コストの支払いに[ソウルコア]を使った（部品 C）
+          soulCoreTrashed?: true // 召喚コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
           bySokuAction?: true // 【神速】の追加 action を発揮する召喚（F8）
       }
     | {

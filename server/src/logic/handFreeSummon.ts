@@ -1,9 +1,11 @@
 // 手札のカード自身が誘発してコストを支払わずに召喚できる効果（kind:"freeSummonFromHand"）の監視
 import { matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
-import type { CardData, CardInstance, CardType, EffectAction, EffectDef, GameState, PendingChoice, PlayerId } from "../type"
+import type { CardData, CardInstance, CardType, EffectAction, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import type { MagicUsedDecision, PresentedHandCard } from "../types/choice"
-import { findBattler, getCard, log, summonMinCores, suspend } from "./GameState"
+import type { ActionHandler } from "./actions/types"
+import { findBattler, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, summonMinCores, suspend } from "./GameState"
+import { hasDerivedForEffect, settleDerived } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { effectiveCost } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
@@ -430,4 +432,179 @@ export function resolveHandFreeSummon(state: GameState, pid: PlayerId, cardId: s
     }
     if (cost !== undefined) summonFreeFromHandIndex(state, pid, card.name, index, undefined, { payCost: true, costOverride: cost, ...(then !== undefined ? { then } : {}) })
     else summonFreeFromHandIndex(state, pid, card.name, index, undefined, then !== undefined ? { then } : undefined)
+}
+
+function matchesSoulCoreTrashedHandCard(state: GameState, holderPid: PlayerId, handCardId: string): Extract<EffectDef, { kind: "freeSummonFromHand" }> | null {
+    if (zoneSpiritEffectsDisabled(state, handCardId)) return null
+    const effect = getCard(handCardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "opponentSoulCoreTrashed")
+    if (!effect || effect.kind !== "freeSummonFromHand") return null
+    return effect
+}
+
+// 相手の[ソウルコア]が相手のトラッシュに置かれたとき、派生効果の解決前に手札の該当カードを提示する（BS34-X03-1・Q5740）
+export function presentSoulCoreTrashedHandCards(state: GameState, trashedPid: PlayerId): PresentedHandCard[] {
+    const holderPid = opponentOf(trashedPid)
+    const counts = new Map<string, number>()
+    for (const cardId of state.players[holderPid].hand) {
+        const effect = matchesSoulCoreTrashedHandCard(state, holderPid, cardId)
+        if (!effect) continue
+        noteCoverage(effect, "freeSummonFromHand")
+        counts.set(cardId, (counts.get(cardId) ?? 0) + 1)
+    }
+    const presented: PresentedHandCard[] = []
+    for (const [cardId, count] of counts) {
+        presented.push({ cardId, count })
+        const name = getCard(cardId).name
+        log(state, count > 1 ? `${name}を提示した（${count}枚）。` : `${name}を提示した。`)
+    }
+    return presented
+}
+
+// 相手の[ソウルコア]が相手のトラッシュに置かれたとき、手札から召喚できるカードすべて（BS34-X03-1・Q5733）
+export function soulCoreTrashedHandItems(
+    state: GameState,
+    trashedPid: PlayerId,
+    presented?: PresentedHandCard[],
+): MagicUsedDecision["opponent"] {
+    const holderPid = opponentOf(trashedPid)
+    const items: MagicUsedDecision["opponent"] = []
+    const pushItem = (cardId: string) => {
+        items.push({
+            key: `handFreeSummonOnSoulCoreTrashed:${holderPid}:${cardId}`,
+            label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
+            frame: {
+                kind: "action",
+                selfInstanceId: null,
+                actorPid: holderPid,
+                action: { type: "resolveHandFreeSummon", pid: holderPid, cardId },
+            },
+        })
+    }
+    if (presented !== undefined) {
+        for (const entry of presented) {
+            const effect = matchesSoulCoreTrashedHandCard(state, holderPid, entry.cardId)
+            if (!effect) continue
+            const inHand = state.players[holderPid].hand.filter((id) => id === entry.cardId).length
+            const usable = Math.min(entry.count, inHand)
+            if (usable <= 0) continue
+            noteCoverage(effect, "freeSummonFromHand")
+            for (let i = 0; i < usable; i++) pushItem(entry.cardId)
+        }
+        return items
+    }
+    for (const cardId of state.players[holderPid].hand) {
+        const effect = matchesSoulCoreTrashedHandCard(state, holderPid, cardId)
+        if (!effect) continue
+        noteCoverage(effect, "freeSummonFromHand")
+        pushItem(cardId)
+    }
+    return items
+}
+
+export function presentSoulCoreTrashedHandCardsForPids(
+    state: GameState,
+    trashedPids: PlayerId[],
+): Partial<Record<PlayerId, PresentedHandCard[]>> | undefined {
+    const unique = [...new Set(trashedPids)]
+    const byPid: Partial<Record<PlayerId, PresentedHandCard[]>> = {}
+    let any = false
+    for (const pid of unique) {
+        const cards = presentSoulCoreTrashedHandCards(state, pid)
+        if (cards.length > 0) {
+            byPid[pid] = cards
+            any = true
+        }
+    }
+    return any ? byPid : undefined
+}
+
+export function resolveSoulCoreTrashedHandItems(
+    state: GameState,
+    trashedPids: PlayerId[],
+    presentedByPid?: Partial<Record<PlayerId, PresentedHandCard[]>>,
+): void {
+    if (state.winner) return
+    const pids = [...new Set(trashedPids)]
+    const items = pids.flatMap((pid) => soulCoreTrashedHandItems(state, pid, presentedByPid?.[pid]))
+    if (items.length === 0) return
+    resolveInOrder(state, items, {
+        resolve: (i) => {
+            if (i.frame.kind === "action" && i.frame.action.type === "resolveHandFreeSummon") {
+                resolveHandFreeSummon(state, i.frame.action.pid, i.frame.action.cardId)
+            }
+        },
+        frame: (i) => i.frame,
+        askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
+    })
+}
+
+// 効果・起導・召喚などの出口で、派生効果の前に手札の該当カードを提示し、派生効果解決後に召喚する（Q5740）
+export const resolveSoulCoreTrashedAfterEffectHandler: ActionHandler<"resolveSoulCoreTrashedAfterEffect"> = (ctx, action) => {
+    const { state } = ctx
+    if (state.winner) return
+    if (action.settled === true) {
+        resolveSoulCoreTrashedHandItems(state, action.trashedPids, action.presentedByPid)
+        return
+    }
+    const hasDerived = hasDerivedForEffect(state, action.effectId)
+    const presentedByPid = hasDerived ? presentSoulCoreTrashedHandCardsForPids(state, action.trashedPids) : undefined
+    if (hasDerived) {
+        settleDerived(state, action.effectId, undefined, true)
+        if (state.pendingChoice && !state.winner) {
+            pushResumeFrames(state, [
+                {
+                    kind: "action",
+                    selfInstanceId: null,
+                    action: {
+                        type: "resolveSoulCoreTrashedAfterEffect",
+                        trashedPids: action.trashedPids,
+                        effectId: action.effectId,
+                        settled: true,
+                        ...(presentedByPid !== undefined ? { presentedByPid } : {}),
+                    },
+                },
+            ])
+            return
+        }
+    }
+    resolveSoulCoreTrashedHandItems(state, action.trashedPids, presentedByPid)
+}
+
+// 効果の途中で中断したとき、その効果の最後のフレームの後ろに resolveSoulCoreTrashedAfterEffect を積む（既存フレームがあれば trashedPids へ合流）
+export function queueSoulCoreTrashedAfterEffect(state: GameState, effectId: string, pids: PlayerId[]): void {
+    if (pids.length === 0) return
+    const existing = state.resumeStack.find(
+        (f): f is Extract<ResumeFrame, { kind: "action" }> =>
+            f.kind === "action" && f.action.type === "resolveSoulCoreTrashedAfterEffect" && f.action.effectId === effectId,
+    )
+    if (existing && existing.action.type === "resolveSoulCoreTrashedAfterEffect") {
+        existing.action.trashedPids = [...new Set([...existing.action.trashedPids, ...pids])]
+        return
+    }
+    let insertAt = 0
+    for (let i = state.resumeStack.length - 1; i >= 0; i--) {
+        const f = state.resumeStack[i]
+        if (f && ((f.kind === "action" && f.effectId === effectId) || (f.kind === "destroyBatch" && f.context?.effectId === effectId) || (f.kind === "kagemushaStep" && f.effectId === effectId))) {
+            insertAt = i + 1
+            break
+        }
+    }
+    state.resumeStack.splice(insertAt, 0, {
+        kind: "action",
+        selfInstanceId: null,
+        action: { type: "resolveSoulCoreTrashedAfterEffect", trashedPids: [...new Set(pids)], effectId },
+    })
+}
+
+// 効果が最後まで終わった側で、同じ effectId の積み済みフレームを取り除いてその trashedPids を返す
+export function takeQueuedSoulCoreTrashedPids(state: GameState, effectId: string): PlayerId[] {
+    const pids: PlayerId[] = []
+    for (let i = state.resumeStack.length - 1; i >= 0; i--) {
+        const f = state.resumeStack[i]
+        if (f?.kind === "action" && f.action.type === "resolveSoulCoreTrashedAfterEffect" && f.action.effectId === effectId) {
+            pids.unshift(...f.action.trashedPids)
+            state.resumeStack.splice(i, 1)
+        }
+    }
+    return [...new Set(pids)]
 }

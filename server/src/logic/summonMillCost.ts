@@ -1,7 +1,7 @@
 // 召喚手順内の任意デッキ破棄コスト軽減（selfSummonCost mode:"millDeckUpTo"。Q5521・Q5528・Q5529・Q5530）
 import type { CardData, EffectAction, GameState, PaySource, PlayerId } from "../type"
 import { cantSummonByCostDenial, currentSummonCost, selfMillDeckSpec } from "../../../shared/cost"
-import { millDeck, payAutoPlan, payCost } from "./EffectModules"
+import { millDeck, payAutoPlan, payCostWithSoul } from "./EffectModules"
 import { log, suspend } from "./GameState"
 import { validatePaySources } from "./RuleValidator"
 import { summonCoreOptions, summonPayPlan } from "./summonCores"
@@ -91,7 +91,8 @@ export function paySummonWithMillFallback(
     paySources: PaySource[] | undefined,
     paySoulCoreFromReserve: boolean | undefined,
     fallbackPlan: ReturnType<typeof summonPayPlan>,
-): { placedFromField: number; soulMaintain: boolean } {
+): { placedFromField: number; soulMaintain: boolean; soulTrashed: boolean } {
     if (fallbackPlan !== null) return payAutoPlan(state, pid, cost, maintain, fallbackPlan)
-    return { placedFromField: payCost(state, pid, cost, paySources, maintain, paySoulCoreFromReserve), soulMaintain: false }
+    const { placedFromField, soulTrashed } = payCostWithSoul(state, pid, cost, paySources, maintain, paySoulCoreFromReserve)
+    return { placedFromField, soulMaintain: false, soulTrashed }
 }

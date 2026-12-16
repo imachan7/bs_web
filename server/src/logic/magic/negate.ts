@@ -182,11 +182,11 @@ export function applyMagicNegateChoice(
     const found = findMagicNegateSource(state, info.casterPid, card)
     // 確認を出したあとに盤面が変わってコストを払えなくなった場合は、無効化せず通常どおり解決する
     if (!found || found.inst.instanceId !== info.sourceInstanceId) {
-        resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries)
+        resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed)
         return
     }
     payMagicNegate(state, found, card)
-    runMagicUsedTriggers(state, info.casterPid, card, info.triggers)
+    runMagicUsedTriggers(state, info.casterPid, card, info.triggers, undefined, info.soulCoreTrashed)
 }
 
 // pendingChoice（無効化の確認）で「無効にしない」が選ばれたときの後処理。中断していた解決を続ける
@@ -194,5 +194,5 @@ export function declineMagicNegateChoice(
     state: GameState,
     info: NonNullable<PendingChoice["magicNegate"]>,
 ): void {
-    resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries)
+    resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed)
 }

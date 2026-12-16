@@ -86,9 +86,11 @@ function soulInstance(player: PlayerState, instanceId: string): CardInstance | u
 // ソウルコアを to へ移す。**ポインタと数値の両方を書き換えてよい唯一の関数**（案B-inside）。
 // 移動元・移動先の数値（reserve / trashCores / inst.cores）を1個ぶんずつ動かす。
 // fromInst は移動元が個体で既に field から splice 済みのときに呼び出し側が渡す（数値調整に必要）。
-// 移動先の妥当性（行き先の実在・「行けない場所はライフとボイド」）の検証は呼び出し側で済ませること
-export function moveSoulCore(player: PlayerState, to: SoulCoreLocation, fromInst?: CardInstance): void {
+// 移動先の妥当性（行き先の実在・「行けない場所はライフとボイド」）の検証は呼び出し側で済ませること。
+// 戻り値: 別の場所から新たにトラッシュへ置かれたとき true（相手の[ソウルコア]がトラッシュに置かれた誘発用）
+export function moveSoulCore(player: PlayerState, to: SoulCoreLocation, fromInst?: CardInstance): boolean {
     const from = player.soulCore
+    const newlyTrashed = to.zone === "trash" && from !== null && from.zone !== "trash"
     if (from !== null) {
         if (from.zone === "reserve") {
             player.reserve -= 1
@@ -118,6 +120,7 @@ export function moveSoulCore(player: PlayerState, to: SoulCoreLocation, fromInst
         }
     }
     player.soulCore = to
+    return newlyTrashed
 }
 
 // ソウルコアのポインタと写しだけを移す

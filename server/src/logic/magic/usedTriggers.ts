@@ -6,7 +6,7 @@ import type { CollectedTrigger } from "../blockDeclared"
 import { findInstanceAnywhere, opponentOf, resolveInOrder, setWaitingEvent } from "../GameState"
 import { runActionFrame } from "../choice"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
-import { magicUsedHandItems } from "../handFreeSummon"
+import { magicUsedHandItems, soulCoreTrashedHandItems } from "../handFreeSummon"
 import { revertOncePerTurn } from "../triggers"
 
 type Held = MagicUsedDecision["own"][number]
@@ -69,10 +69,19 @@ export function decideMagicUsedTriggers(
 }
 
 // 効果が無効にされたマジックも通す（使用宣言とコストの支払いは済んでいるため）
-export function runMagicUsedTriggers(state: GameState, owner: PlayerId, card: CardData, decision: MagicUsedDecision, presentedHand?: PresentedHandCard[]): void {
+export function runMagicUsedTriggers(
+    state: GameState,
+    owner: PlayerId,
+    card: CardData,
+    decision: MagicUsedDecision,
+    presentedHand?: PresentedHandCard[],
+    soulCoreTrashed?: boolean,
+    presentedOppSoulCoreHand?: PresentedHandCard[],
+): void {
     state.lastMagicUsed = { pid: owner, cardId: card.cardId }
     const ownItems = [...decision.own, ...magicUsedHandItems(state, owner, card, presentedHand)]
-    for (const items of [ownItems, decision.opponent]) {
+    const oppItems = [...decision.opponent, ...(soulCoreTrashed === true ? soulCoreTrashedHandItems(state, owner, presentedOppSoulCoreHand) : [])]
+    for (const items of [ownItems, oppItems]) {
         if (state.winner) return
         resolveInOrder(state, items, {
             skip: (i) => {

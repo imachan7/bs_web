@@ -5,7 +5,7 @@ import { getCard, opponentOf, suspend, findInstanceAnywhere, log, findBattler } 
 import { findMagicFreeGrantSource, hasMagicRestriction, effectiveCost, exSymbolsOfTrashCard, magicEffectiveColors } from "../../../../shared/cost"
 import { moveSoulCore, normalReserveOf, wouldDepleteOf } from "../soulCore"
 import { recordMagicUse } from "../record"
-import { emitEvent, payCost, resolveAction } from "../EffectModules"
+import { emitEvent, payCostWithSoul, resolveAction } from "../EffectModules"
 import { destroySpirit } from "../removal"
 import { canPayMagicCost, payMagicCostThenResolve } from "./payThenResolve"
 import { effectMagicUseDenial } from "./effectUse"
@@ -62,6 +62,7 @@ function resolveMagicInner(
     fromHand?: boolean,
     magicUseId?: string,
     magicEntries?: MagicEntryDef[], // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
+    soulCoreTrashed?: boolean, // 使用コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
 ): void {
     // 解決中のマジック効果（action "if" の magicUsedVia）から読めるように、いまの使用経路を記録する
     if (usedVia !== undefined) state.magicUsedVia = usedVia
@@ -112,6 +113,7 @@ function resolveMagicInner(
                     sourceInstanceId: negate.inst.instanceId,
                     paidCost,
                     ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
+                    ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
                     triggers,
                     ...(hitCardId !== undefined ? { hitCardId } : {}),
                     ...(isUse ? { isUse: true as const } : {}),
@@ -123,12 +125,12 @@ function resolveMagicInner(
             return
         }
         payMagicNegate(state, negate, card)
-        runMagicUsedTriggers(state, owner, card, triggers)
+        runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed)
         return
     }
 
-    if (askBothSidesRedirect(state, owner, card, flashTiming, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore, magicEntries)) return
-    resolveMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore, magicEntries)
+    if (askBothSidesRedirect(state, owner, card, flashTiming, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore, magicEntries, soulCoreTrashed)) return
+    resolveMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore, magicEntries, soulCoreTrashed)
 }
 
 // oncePerBattle の magicFreeGrant を「このバトルで1枚使った」として記録する。
@@ -297,6 +299,7 @@ export function doCastMagic(
     if (declinedFree) state.magicFreeDeclined = true
     // [ソウルコア]で払ったかは resolveMagic へ引数で運ぶ（部品 C。state には書かない）
     const paidWithSoulCore = useSoulCoreOnly || paySoulCoreFromReserve === true || paySources?.some((src) => src.includeSoulCore === true)
+    let soulCoreTrashed = false
     if (useSoulCoreOnly) {
         // [ソウルコア]だけで使用: コスト全額を[ソウルコア]1個で支払う（validate済み＝該当色シンボル＋[ソウルコア]の存在）。
         // 案B-inside: moveSoulCore がリザーブ・個体のどちらからでも数値ごとトラッシュへ動かす。
@@ -305,7 +308,7 @@ export function doCastMagic(
         const carrier = soulFrom !== null && soulFrom.zone === "instance"
             ? findBattler(player, soulFrom.instanceId) ?? player.field.nexuses.find((n) => n.instanceId === soulFrom.instanceId)
             : undefined
-        moveSoulCore(player, { zone: "trash" }, carrier)
+        soulCoreTrashed = moveSoulCore(player, { zone: "trash" }, carrier)
         const whereNote = carrier !== undefined ? `${getCard(carrier.cardId).name}の` : "リザーブの"
         log(state, `${player.name}は${whereNote}[ソウルコア]だけで${card.name}を使用した。`)
         if (carrier !== undefined && wouldDepleteOf(player, carrier)) {
@@ -354,7 +357,7 @@ export function doCastMagic(
     }
 
     if (!useSoulCoreOnly) {
-        payCost(state, pid, cost - magicAssistDiscount, paySources, 0, paySoulCoreFromReserve)
+        soulCoreTrashed = payCostWithSoul(state, pid, cost - magicAssistDiscount, paySources, 0, paySoulCoreFromReserve).soulTrashed
     }
     if (fromTegamoto) {
         player.tegamoto.splice(handIndex, 1)
@@ -381,7 +384,7 @@ export function doCastMagic(
     if (state.battle) {
         // クライアントが先に選んだ対象は、効果の条件に合うものだけ採用する（usableMagicTarget）
         const target = usableMagicTarget(state, pid, cardId, "flash", targetInstanceId)
-        resolveMagic(state, pid, cardId, "flash", target, true, undefined, undefined, true, undefined, paidWithSoulCore, !!fromTegamoto, fromHand, magicUseId, magicEntries)
+        resolveMagic(state, pid, cardId, "flash", target, true, undefined, undefined, true, undefined, paidWithSoulCore, !!fromTegamoto, fromHand, magicUseId, magicEntries, soulCoreTrashed)
         if (state.lastMagicCast === beforeLastMagicCast) {
             state.lastMagicCast = {
                 pid,
@@ -396,7 +399,7 @@ export function doCastMagic(
     } else {
         const timing = usedTiming
         const target = usableMagicTarget(state, pid, cardId, timing, targetInstanceId)
-        resolveMagic(state, pid, cardId, timing, target, true, undefined, undefined, true, undefined, paidWithSoulCore, !!fromTegamoto, fromHand, magicUseId, magicEntries)
+        resolveMagic(state, pid, cardId, timing, target, true, undefined, undefined, true, undefined, paidWithSoulCore, !!fromTegamoto, fromHand, magicUseId, magicEntries, soulCoreTrashed)
         if (state.lastMagicCast === beforeLastMagicCast) {
             state.lastMagicCast = {
                 pid,

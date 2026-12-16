@@ -2,6 +2,7 @@
 // キーワードごとの処理は keywords/（【バースト】は keywords/burst.ts）、デッキ破棄は zones/mill.ts、疲労・回復は state/exhaust.ts、
 // 継続効果の再計算は state/continuous.ts、対象の選び方と選択待ちの発行は targeting.ts、召喚時の誘発と無償召喚は summon.ts に分けてある。
 import { isOnceUsed, markOnceUsed } from "./oncePerTurn"
+import { payAutoPlan } from "./payCost"
 import { trashUnderCards } from "./zones/underCards"
 import { onDeckRemoveTop } from "./zones/deckFaceUp"
 import { isTrashWaiting, isWaiting } from "../../../shared/rules/waiting"
@@ -27,13 +28,13 @@ import type {
     ResolvedTargetFilter,
 } from "../type"
 import { cardIsType, effectSourceTypeMatches, instLevels, battlers, fieldCandidates, isMagicCard, ownFieldOnlySymbolColor } from "../../../shared/rules"
-import { CARD_DB, currentLevel, findInstanceAnywhere, findNexus, findSpirit, getCard, log, instMinLevelCores, noteMissedPayAsk, opponentOf, suspend, findBattler } from "./GameState"
+import { CARD_DB, currentLevel, findInstanceAnywhere, findNexus, findSpirit, getCard, log, instMinLevelCores, noteMissedPayAsk, opponentOf, pushResumeFrames, suspend, findBattler } from "./GameState"
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
 import { destroySpirit, grantedFamilies, vanishNexus } from "./removal"
-import { coresGainedFromVoidHandItems } from "./handFreeSummon"
+import { coresGainedFromVoidHandItems, presentSoulCoreTrashedHandCardsForPids, queueSoulCoreTrashedAfterEffect, resolveSoulCoreTrashedHandItems, takeQueuedSoulCoreTrashedPids } from "./handFreeSummon"
 import { interruptOtherEffectDrawStreaks } from "./effectDrawStreak"
-import { settleDerived, hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation } from "./derivedSettle"
+import { hasDerivedForEffect, settleDerived, hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation } from "./derivedSettle"
 import { wouldDeplete, soulCoreLeavesField, soulCoreInReserve, moveSoulCore, soulCoreOnInstance, normalReserveOf, normalCoresOn } from "./soulCore"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
 import ACTION_HANDLERS from "./actions"
@@ -1050,104 +1051,8 @@ export function sweepLevelCostDepletion(state: GameState): void {
 // コスト充当分はトラッシュへ、置くコアに回った分はトラッシュを経由せずカードの上へ。不足分はリザーブから支払う。
 // 戻り値は「置くコアのうちフィールドから賄えた数」で、呼び出し側はリザーブから引く数を maintain - placedFromField にする。
 // 支払い後、維持コア（Lv1）を下回った支払い元スピリットは消滅する。
-export function payCost(
-    state: GameState,
-    pid: PlayerId,
-    cost: number,
-    paySources?: PaySource[],
-    maintain = 0,
-    // リザーブの[ソウルコア]をコスト支払い1個ぶんとして使う（行き先はトラッシュ。docs/design/SOULCORE.md 部品3）。
-    // リザーブから支払いが1個以上あるときだけ消費される（フィールドで全額賄えたなら使われない）
-    paySoulCoreFromReserve?: boolean,
-): number {
-    const player = state.players[pid]
-    let takenFromField = 0
-    let soulPaidFromField = 0 // フィールドの[ソウルコア]をコスト（→トラッシュ）に使った個数
-    let soulPlacedFromField = 0 // フィールドの[ソウルコア]を維持コア（→新しい個体）に使った個数
-    if (paySources && paySources.length > 0) {
-        for (const src of paySources) {
-            const inst = findBattler(player, src.instanceId) ?? findNexus(player, src.instanceId)
-            if (!inst) continue
-            // [ソウルコア]の使い分け（2026-10-06 ユーザー確認）:
-            //  - includeSoulCore → コストとしてトラッシュへ
-            //  - soulCoreToMaintain → 維持コア（置くコア）として新しい個体の上へ。
-            //    ここでは一旦リザーブへ移し、placeSummonedSpirit が placeSoulCoreOnSummoned で
-            //    新しい個体へ移す（転召で中断しても不変条件が保たれる）
-            const soulOnSrc = soulCoreOnInstance(player, src.instanceId)
-            const soulToCost = soulPaidFromField === 0 && soulPlacedFromField === 0 && src.includeSoulCore === true && soulOnSrc && cost >= 1 ? 1 : 0
-            const soulToMaintain = soulPaidFromField === 0 && soulPlacedFromField === 0 && src.soulCoreToMaintain === true && soulOnSrc && maintain >= 1 && !soulToCost ? 1 : 0
-            const soulUnit = soulToCost + soulToMaintain
-            const paid = Math.min(src.count, inst.cores)
-            inst.cores -= paid - soulUnit
-            if (soulToCost > 0) {
-                moveSoulCore(player, { zone: "trash" }, inst)
-                log(state, `${player.name}は${getCard(inst.cardId).name}の[ソウルコア]をコストの支払いに使った。`)
-            }
-            if (soulToMaintain > 0) {
-                moveSoulCore(player, { zone: "reserve" }, inst)
-                log(state, `${player.name}は${getCard(inst.cardId).name}の[ソウルコア]を置くコアに使う。`)
-            }
-            soulPaidFromField += soulToCost
-            soulPlacedFromField += soulToMaintain
-            takenFromField += paid
-        }
-    }
-    // フィールドから取ったコアはコスト優先で充当し、余りを置くコアへ（上限は maintain）。
-    // 維持コア行きの[ソウルコア]（soulPlacedFromField）はコストに充当しない
-    const costFromField = Math.min(takenFromField - soulPlacedFromField, cost)
-    const placedFromField = Math.min(takenFromField - costFromField, maintain)
-    const costFromReserve = cost - costFromField
-    // リザーブの[ソウルコア]は moveSoulCore が reserve-1/trash+1（コスト1個ぶん）を担当するので、下の2行はそのぶんを差し引いた通常コアの支払い
-    const useSoulFromReserve = paySoulCoreFromReserve === true && costFromReserve >= 1 && soulCoreInReserve(player)
-    if (useSoulFromReserve) {
-        moveSoulCore(player, { zone: "trash" })
-        log(state, `${player.name}はリザーブの[ソウルコア]をコストの支払いに使った。`)
-    }
-    player.reserve -= costFromReserve - (useSoulFromReserve ? 1 : 0)
-    // [ソウルコア]（リザーブ由来・フィールド由来のどちらも）のぶんは moveSoulCore が trashCores に足しているため引く
-    player.trashCores += costFromField + costFromReserve - (useSoulFromReserve ? 1 : 0) - soulPaidFromField
-    // 置くコアに回りきらなかった余剰はリザーブへ戻す（validate 側で弾いているので通常は0）
-    const surplus = takenFromField - costFromField - placedFromField
-    if (surplus > 0) player.reserve += surplus
-    if (takenFromField > 0) {
-        const placedNote = placedFromField > 0 ? `（うち${placedFromField}個は置くコアに充当）` : ""
-        log(state, `${player.name}はフィールドのコア${takenFromField}個を含めて支払った。${placedNote}`)
-    }
-    // 支払いがすべて終わってから維持コア割れを消滅させる（ネクサスもLvコスト上昇中は消滅する。自分の支払いなので原因は pid）
-    if (paySources) {
-        for (const src of paySources) {
-            const inst = findBattler(player, src.instanceId)
-            if (inst && !isTrashWaiting(inst) && wouldDeplete(state, pid, inst)) {
-                destroySpirit(state, pid, inst.instanceId, "deplete", { ownerAction: true })
-                continue
-            }
-            const nx = findNexus(player, src.instanceId)
-            if (nx && !isTrashWaiting(nx) && wouldDeplete(state, pid, nx)) {
-                vanishNexus(state, pid, nx.instanceId, pid)
-            }
-        }
-    }
-    return placedFromField
-}
-
-// 自動の計画（summonPayPlan 等）でコストと置くコアを払う共通の入口。
-// 計画がリザーブの[ソウルコア]を使うとき、置くコア（maintain）が1個以上あれば
-// コストとしてトラッシュへ送らず維持コアに回す（SOULCORE.md §2。呼び出し側は
-// reserve から maintain - placedFromField - 1 を引き、召喚した個体へ
-// placeSoulCoreOnSummoned で置く）。置くコアが無ければコストとしてトラッシュへ。
-// 戻り値 placedFromField は置くコアのうちフィールドから賄えた数（payCost と同じ）
-export function payAutoPlan(
-    state: GameState,
-    pid: PlayerId,
-    cost: number,
-    maintain: number,
-    plan: { paySources: PaySource[]; soulFromReserve: boolean },
-    soulForCost = false,
-): { placedFromField: number; soulMaintain: boolean } {
-    const soulMaintain = !soulForCost && plan.soulFromReserve && maintain >= 1
-    const placedFromField = payCost(state, pid, cost, plan.paySources, maintain, soulMaintain ? false : plan.soulFromReserve)
-    return { placedFromField, soulMaintain }
-}
+export { payCost, payCostWithSoul, payAutoPlan } from "./payCost"
+import { payCostWithSoul } from "./payCost"
 
 export function findSpiritAny(
     state: GameState,
@@ -1740,6 +1645,8 @@ export function resolveAction(
     suppressOpponentBurst?: boolean,
     // 発動したバーストの解決中だけ自分のライフをこの値として扱う（BS34-006-1）
     treatOwnLifeAs?: number,
+    // 効果解決中に[ソウルコア]が持ち主のトラッシュへ置かれたとき、一番外側の resolveAction へ通知する（BS34-X03-1）
+    onSoulCoreTrashed?: (pid: PlayerId) => void,
 ): void {
     // 召喚時効果を発揮した印。pay は払えないと発動していないので、確認を済ませたか払った時点で付ける（pay.ts）
     // summonSequence は召喚の手順の続き（内部専用）で、召喚時効果の発揮ではない
@@ -1799,6 +1706,13 @@ export function resolveAction(
         ...(srcFamilies !== undefined ? { sourceFamilies: srcFamilies } : {}),
     }
 
+    // いま解決中の効果の発生源を state に載せる（docs/design/EFFECT_SOURCE_CONTEXT.md。fieldEvent.sourceColorFilter が読む）。
+    // ネストした resolveAction は自分の値で上書きし、抜けるときに前の値へ戻す
+    const outerEffectSource = state.currentEffectSource
+    const isOutermostEffect = outerEffectSource === undefined
+    const trashedPids = new Set<PlayerId>()
+    const notifySoulCoreTrashed = onSoulCoreTrashed ?? (isOutermostEffect ? (p: PlayerId) => trashedPids.add(p) : undefined)
+
     // アクション本体は actions/ のドメイン別モジュール。ACTION_HANDLERS は全 EffectAction.type を網羅する型なので、書き漏れはコンパイル時に検出される
     const ctx: ActionCtx = {
         state,
@@ -1821,6 +1735,7 @@ export function resolveAction(
         soulCoreAtLeave,
         suppressOpponentBurst,
         treatOwnLifeAs,
+        ...(notifySoulCoreTrashed !== undefined ? { notifySoulCoreTrashed } : {}),
         // 発生源（色・種別・カード）は、self を差し替えない限り引き継ぐ。効果の途中で発生源は変わらないため
         // （以前は毎回手で渡す形で、渡し忘れた再入だけ【装甲】・色指定の耐性を素通りした。#437 R4-2 色F2）
         resolve: (next, opts) => {
@@ -1844,15 +1759,12 @@ export function resolveAction(
                 opts?.soulCoreAtLeave ?? (sameSource ? soulCoreAtLeave : undefined),
                 opts?.suppressOpponentBurst ?? (sameSource ? suppressOpponentBurst : undefined),
                 opts?.treatOwnLifeAs ?? (sameSource ? treatOwnLifeAs : undefined),
+                opts?.notifySoulCoreTrashed ?? notifySoulCoreTrashed,
             )
         },
     }
     noteAction(action)
     const handler = ACTION_HANDLERS[action.type] as (c: ActionCtx, a: EffectAction) => void
-    // いま解決中の効果の発生源を state に載せる（docs/design/EFFECT_SOURCE_CONTEXT.md。fieldEvent.sourceColorFilter が読む）。
-    // ネストした resolveAction は自分の値で上書きし、抜けるときに前の値へ戻す
-    const outerEffectSource = state.currentEffectSource
-    const isOutermostEffect = outerEffectSource === undefined
     // 引き継ぐのは「インスタンスを持たない同じカードの解決」だけ（バーストで召喚されたスピリットの召喚時効果は引き継がない）
     const resumed = state.resumeBurst
     const inBurst =
@@ -1922,7 +1834,36 @@ export function resolveAction(
     // 効果の中で待機に入った破壊・消滅と、戻す待機のカードの誘発・確定は、この効果が終わってから解決する
     // （Wiki「バウンスについて」・Q26091。docs/design/DERIVED_AFTER_EFFECT.md）。
     // 選択待ちで止まっている間、同じ効果の続きのフレームが残っている間は、まだ終わっていない
-    if (isOutermostEffect && !state.pendingChoice && !hasPendingFramesOfEffect(state, effectId) && state.holdDerivedFor !== effectId) settleDerived(state, effectId, undefined, true)
+    if (isOutermostEffect && !state.pendingChoice && !hasPendingFramesOfEffect(state, effectId) && state.holdDerivedFor !== effectId) {
+        const queuedPids = onSoulCoreTrashed === undefined ? takeQueuedSoulCoreTrashedPids(state, effectId) : []
+        const pids = [...new Set([...queuedPids, ...trashedPids])]
+        if (onSoulCoreTrashed === undefined && pids.length > 0 && !state.winner) {
+            const hasDerived = hasDerivedForEffect(state, effectId)
+            const presentedByPid = hasDerived ? presentSoulCoreTrashedHandCardsForPids(state, pids) : undefined
+            settleDerived(state, effectId, undefined, true)
+            if (state.pendingChoice && !state.winner) {
+                pushResumeFrames(state, [
+                    {
+                        kind: "action",
+                        selfInstanceId: null,
+                        action: {
+                            type: "resolveSoulCoreTrashedAfterEffect",
+                            trashedPids: pids,
+                            effectId,
+                            settled: true,
+                            ...(presentedByPid !== undefined ? { presentedByPid } : {}),
+                        },
+                    },
+                ])
+            } else {
+                resolveSoulCoreTrashedHandItems(state, pids, presentedByPid)
+            }
+        } else {
+            settleDerived(state, effectId, undefined, true)
+        }
+    } else if (isOutermostEffect && onSoulCoreTrashed === undefined && trashedPids.size > 0 && state.holdDerivedFor !== effectId && !state.winner) {
+        queueSoulCoreTrashedAfterEffect(state, effectId, [...trashedPids])
+    }
 
 }
 

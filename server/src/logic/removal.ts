@@ -45,7 +45,7 @@ import { isTokenCard } from "../../../shared/cardDb"
 import { trashUnderCards } from "./zones/underCards"
 import { leaveField, removeFromField } from "./leaveField"
 import { collectBattleOutcomeTriggers, collectBattleOpponentLeftTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
-import { awakenVanishHandItems } from "./handFreeSummon"
+import { awakenVanishHandItems, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 export { tryFreeSummonOnHandDiscard, tryHandFreeSummonOnLifeDamaged, applyHandFreeSummon, declineHandFreeSummon, tryAttackEndedZoneFreeSummon, ownSummonedHandItems, uTriggerGuardedHandItems, deckMillHandItems, resolveHandFreeSummon } from "./handFreeSummon"
 import type { BattleWinner } from "./battleOutcomeTriggers"
 import { collectReviveEntries, destroyedCostsOf, destroyedFamiliesOf, fushiCandidates, nexusReviveSource } from "./revive"
@@ -951,10 +951,9 @@ export function commitPendingDestruction(
     const redirect = redirectEntry && "soleOnly" in redirectEntry && redirectEntry.soleOnly && !winnerSurvives() ? undefined : redirectEntry?.to
     // ソウルコア退避（案A-outside: 数値に含まれないため自力では動かない。§1.2でボイドには行けない。
     // 破壊されたコアがトラッシュへ行く間だけ一緒にトラッシュへ、それ以外（ボイド行きを含む）はリザーブへ）
+    let soulTrashed = false
     if (soulCoreOnInstance(player, inst.instanceId)) {
-        // 既に field から splice 済みなので fromInst を渡す（soulInstance は場にいない個体を見つけられない。
-        // 渡さないと inst.cores が1個多くリザーブへ移り、ソウルコアぶんが二重に加算される）
-        moveSoulCore(player, redirect === "trash" || destroyedCoresGoToTrash(state) ? { zone: "trash" } : { zone: "reserve" }, inst)
+        soulTrashed = moveSoulCore(player, redirect === "trash" || destroyedCoresGoToTrash(state) ? { zone: "trash" } : { zone: "reserve" }, inst)
     }
     const baseDest: "reserve" | "trash" | "void" = redirect === "void" ? "void" : redirect === "trash" || destroyedCoresGoToTrash(state) ? "trash" : "reserve"
     // トラッシュ／ボイド行きの効果（一時の効果も、破壊で発揮する古龍の縄張りも）は、常時効果の「自身に置く」より後から発揮している。
@@ -984,6 +983,13 @@ export function commitPendingDestruction(
     // 合体していたブレイヴを外す（§6.1.1）。**コアを移した後**に呼ぶ：
     // ホストのコアがリザーブに入ってからブレイヴに置くのが正しい順（§6.3.1）
     detachBravesOnLeave(state, ownerPid, inst, deferKeeps, "trash", braveCantRemain, commitContext?.braveRemainedAction)
+    if (soulTrashed) {
+        if (state.pendingChoice && !state.winner) {
+            pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, action: { type: "resolveSoulCoreTrashedAfterEffect", trashedPids: [ownerPid], effectId: commitContext?.effectId ?? "" } }])
+        } else {
+            resolveSoulCoreTrashedHandItems(state, [ownerPid])
+        }
+    }
     // deferKeeps の間は上限超過の分離も見送る（handleAction の出口の settleAfterResolution が呼ぶ）。
     // ここで分離すると detachBraveByOwnerChoice が確認の中断を立て、同じ違反になるため
     // 効果の解決中は分離しない（#885）：一番外側の効果の出口（resolveAction）と handleAction の安全網に任せる。

@@ -9,7 +9,7 @@ import { entryActive} from "../../../shared/rules/effectStop"
 import { summonVoidToll} from "../../../shared/rules/summonToll"
 import type { CardData, Color, EffectDef, GameState, PaySource, PlayerId} from "../type"
 import { matchesPick} from "./actions/revealAction"
-import { autoPayPlan, effectSources, payCost, tenshoCandidates, tenshoSpecOf} from "./EffectModules"
+import { autoPayPlan, effectSources, payCostWithSoul, tenshoCandidates, tenshoSpecOf} from "./EffectModules"
 import { currentLevel, getCard, instMinLevelCores, log, pushResumeFrames} from "./GameState"
 import { passFlashPriority, placeSummonedSpirit} from "./GameEngine"
 import { resolveTensho} from "./keywords/tensho"
@@ -212,7 +212,7 @@ export function doTrashSummon(state: GameState, pid: PlayerId, trashIndex: numbe
     if (taken === null) return "トラッシュにカードがありません"
     const paidWithSoulCore = opts.paySoulCoreFromReserve === true || opts.paySources?.some((src) => src.includeSoulCore === true)
     payVoidToll(state, pid, card)
-    const placedFromField = payCost(state, pid, cost, opts.paySources, maintain, opts.paySoulCoreFromReserve)
+    const { placedFromField, soulTrashed } = payCostWithSoul(state, pid, cost, opts.paySources, maintain, opts.paySoulCoreFromReserve)
     const inst = createSummoned(state, pid, cardId, maintain, "trash", "summon")
     const levelNote = opts.level !== undefined && opts.level > 1? `Lv${opts.level}で`: ""
     const logText = `${player.name}はトラッシュから${card.name}を${levelNote}召喚した。（コスト${cost}）`
@@ -234,11 +234,12 @@ export function doTrashSummon(state: GameState, pid: PlayerId, trashIndex: numbe
                     cardName: card.name,
                     ...(placeSoulOnSummon? { placeSoul: true}: {}),
                     ...(paidWithSoulCore? { paidWithSoulCore: true as const}: {}),
+                    ...(soulTrashed? { soulCoreTrashed: true as const}: {}),
                 },
             ])
         return null
     }
-    placeSummonedSpirit(state, pid, inst, reserveDelta, logText, card.name, undefined, placeSoulOnSummon, paidWithSoulCore)
+    placeSummonedSpirit(state, pid, inst, reserveDelta, logText, card.name, undefined, placeSoulOnSummon, paidWithSoulCore, undefined, soulTrashed)
     passFlashPriority(state, pid)
     if (state.winner) state.battle = null
     return null
