@@ -47,6 +47,7 @@ const VERIFIED: Record<string, string> = {
     "BS31-088": "2つ目の「ことで」は trashSummonGrant（トラッシュからの召喚の付与）で、払うかは summonFromTrash アクションを選んだ時点で決まる（F8。#1138）",
     "BSC20-006": "「ことで」は flashSummonFromTrash（トラッシュにあるカード自身のフラッシュ召喚）で、払うかは summonFromTrash アクションを選んだ時点で決まる（N1。BS31-088 と同じ）",
     "BSC18-039": "「ことで」は globalConstraint onstageReturnSubstitute で、払う時点で「ネクサスを疲労させて戻したものとして扱う／デッキの下に戻す」を必ず聞く（keywords/onstage.ts）。断れば通常の【オンステージ】",
+    "BSC23-X02": "「ことで」は globalConstraint onstageReturnSubstitute（restTarget:subject）で、払う時点で「このスピリットを疲労させて戻したものとして扱う／デッキの下に戻す」を必ず聞く（keywords/onstage.ts）。断れば通常の【オンステージ】",
     "GX25": "「ことで」はバースト側（冗談の効果で実装しない）にあり、実装済みのフラッシュ側には無い",
     "BS23-X05": "braveFreeSummonByCoreTrash は召喚時に「コアをトラッシュに置いて無償で召喚するか」を対話では必ず聞く（braveFreeSummon.ts）。断れば通常の召喚",
     "BS23-084": "疲労させるネクサスは召喚アクションで1つずつ指定する（0個でもよい）。指定した時点が確認",

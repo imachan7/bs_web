@@ -1,13 +1,13 @@
 // 概念: ブレイヴの合体・分離・破壊と、合体時効果の借用のアクション（battleFlow.ts から切り出し）
-import { targetableSpirits } from "../targeting"
+import { requestUpToChoice, targetableSpirits } from "../targeting"
 import { canBeTargeted } from "../../../../shared/rules/waiting"
 import type { ActionHandler } from "./types"
 import type { CardInstance, EffectAction, EffectDef, PlayerId } from "../../type"
-import { getCard, log, opponentOf, suspend } from "../GameState"
+import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { attachBrave, destroyCombinedBrave, destroyCombinedBraves, detachBraveByEffect, detachBraveByOwnerChoice, fireCombinedAttackTrigger, instanceSymbolCount, refreshSpirit, requestChoice, requestActivationConfirm, resolveAction, recordTimed } from "../EffectModules"
-import { bravesOf, currentLevel, effectActiveAtLevel, instIsCombined, isInBattle, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, printedSides, battlers } from "../../../../shared/rules"
+import { activeConstraints, bravesOf, currentLevel, effectActiveAtLevel, instIsCombined, isInBattle, matchesBraveCondition, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, printedSides, battlers } from "../../../../shared/rules"
 import { flushBraveKeeps, maybeAskBattleContinue } from "../brave"
-import { braveCombineCandidates, combineOwnBraveCandidates } from "../../../../shared/summon"
+import { braveCombineCandidates, canCombineBraveCount, combineOwnBraveCandidates } from "../../../../shared/summon"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { affectableBraves, destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
 import { currentRecordScope, lastDestroyedCountOf, recordDestroyedCount, recordTargets } from "../record"
@@ -170,6 +170,68 @@ function unlinkCombinedBrave(state: Parameters<ActionHandler<"combineOwnBrave">>
 const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
     const player = state.players[owner]
+
+    // hostTarget:"event"：合体先をイベント対象（召喚された個体など）に固定し、最大 count つまで合体させる（BSC23-X01-2）
+    if (action.hostTarget === "event") {
+        const hostId = action.hostInstanceId ?? targetInstanceId
+        const host = hostId !== undefined ? battlers(player).find((sp) => sp.instanceId === hostId) : undefined
+        if (!host) {
+            log(state, `${sourceName}：合体先がいなかった。`)
+            return
+        }
+        const remaining = action.remaining ?? action.count ?? 1
+        if (remaining <= 0) return
+        const bravesForHost = (): CardInstance[] => {
+            if (activeConstraints(state, owner, host).some((c) => c.type === "cantCombine")) return []
+            const attached = new Set((host.braveRefs ?? []).map((r) => r.instanceId))
+            return combineOwnBraveCandidates(state, owner, action).filter(
+                (b) =>
+                    b.instanceId !== host.instanceId &&
+                    !attached.has(b.instanceId) &&
+                    canCombineBraveCount(state, owner, host, b.cardId) &&
+                    matchesBraveCondition(state, owner, host, b.cardId) &&
+                    (b.braveCombined === true || canBeTargeted(state, b)),
+            )
+        }
+        const attachOne = (brave: CardInstance): void => {
+            if (brave.braveCombined === true) unlinkCombinedBrave(state, owner, brave)
+            attachBrave(state, owner, host, brave)
+            const nextRemaining = remaining - 1
+            if (nextRemaining > 0) {
+                const nextAction: EffectAction = { ...action, hostInstanceId: host.instanceId, remaining: nextRemaining }
+                if (state.pendingChoice) {
+                    pushSameEffectContinuation(state, [{ kind: "action", actorPid: owner, selfInstanceId: self?.instanceId ?? null, action: nextAction }])
+                } else {
+                    ctx.resolve(nextAction)
+                }
+            }
+        }
+        // 選択待ちからの再開：targetInstanceId が選ばれたブレイヴ
+        if (action.hostInstanceId !== undefined && targetInstanceId !== undefined) {
+            const brave = bravesForHost().find((b) => b.instanceId === targetInstanceId)
+            if (brave) attachOne(brave)
+            return
+        }
+        const braves = bravesForHost()
+        if (braves.length === 0) {
+            if (action.hostInstanceId === undefined) log(state, `${sourceName}：合体できるブレイヴがいなかった。`)
+            return
+        }
+        const resumeAction: EffectAction = { ...action, hostInstanceId: host.instanceId, remaining }
+        if (state.interactiveTargets) {
+            const prompt = `${sourceName}：${getCard(host.cardId).name}に合体させるブレイヴを選んでください`
+            if (action.upTo === true) {
+                requestUpToChoice(state, owner, prompt, braves.map((b) => b.instanceId), resumeAction, self)
+                return
+            }
+            if (braves.length >= 2) {
+                requestChoice(state, owner, prompt, braves.map((b) => b.instanceId), false, resumeAction, self)
+                return
+            }
+        }
+        attachOne(braves[0]!)
+        return
+    }
 
     // hostSelf：合体先を発生源自身に固定する（BS13-007豹竜パンドランサー：「自分のスピリット状態の
     // ブレイヴ1体と合体できる」）。host選択を省き、発生源に合体できるブレイヴだけを選ばせる
