@@ -1045,6 +1045,14 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "seimeiCoreCount" // 持ち主のスピリットの【聖命】でライフに置くコア数を count 個にする（複数あれば最大値。BSC20-016-2）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: { selfHasSoulCore: true } // entryActive が読む
+          count: number
+      }
+    | {
+          id: string
           kind: "deckRule" // デッキ構築の規則。継続効果ではなく印（盤面では読まない。deckCopyLimit が読む）
           rule: "anyCopies" // 同名カードの枚数上限を外す（CP13-01）
       }

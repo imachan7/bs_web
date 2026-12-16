@@ -1492,6 +1492,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/keywords/seimei.ts
 
 - `offerSeimeiReplace`（fn）：置き換えの確認を立てたら true。断れば original をそのまま（seimeiChecked 付きで）解く。
+- `seimeiCoreCountOverride`（fn）：持ち主のスピリットの【聖命】でライフに置くコア数を指定値にする継続効果（seimeiCoreCount。BSC20-016-2）。
 
 ## server/src/logic/keywords/shorai.ts
 

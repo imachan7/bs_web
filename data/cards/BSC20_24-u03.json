@@ -1,0 +1,492 @@
+[
+  {
+    "cardId": "BSC20-013",
+    "name": "機巧獣ヨロイファント",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "purple"
+    ],
+    "family": [
+      "機巧",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは紫としても扱う。\nLv2･Lv3『このスピリットのアタック時』\n相手のネクサス1つをデッキの下に戻す。\nこのスピリットに[ソウルコア]が置かれているとき、さらに、このスピリットのコスト以下の相手のスピリット/アルティメット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "BSC20-013-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "purple"
+        ]
+      },
+      {
+        "id": "BSC20-013-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "simultaneous",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "nexus": "only",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfHasSoulCore": true
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "count": 1,
+                "filter": {
+                  "maxCostAsSelf": true,
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC20-014",
+    "name": "フーリン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手によるこのスピリットの破壊時』\n自分のトラッシュにあるマジックカード1枚を手札に戻す。",
+    "effects": [
+      {
+        "id": "BSC20-014-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": "magic"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC20-015",
+    "name": "戦国姫 餡子",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "楽族",
+      "戦姫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ開始時』\nこのスピリットに[ソウルコア]が置かれているとき、自分の手札にあるマジックカードかコスト3のスピリットカード1枚をオープンして手元に置くことで、自分はデッキから1枚ドローする。\nオープンしたカードは、ゲーム終了時まで、手札にあるときと同様に使用できる。",
+    "effects": [
+      {
+        "id": "BSC20-015-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "toTegamoto",
+            "count": 1,
+            "open": true,
+            "pick": {
+              "anyOf": [
+                {
+                  "cardType": "magic"
+                },
+                {
+                  "cardType": "spirit",
+                  "cost": 3
+                }
+              ]
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC20-016",
+    "name": "ツキウサギ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2【聖命】『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、ボイドからコア1個を自分のライフに置く。\nLv2『自分のアタックステップ』\nこのスピリットに[ソウルコア]が置かれている間、自分のスピリットの【聖命】でライフに置くコアを2個にする。",
+    "effects": [
+      {
+        "id": "BSC20-016-e1",
+        "kind": "keyword",
+        "keyword": "seimei",
+        "levels": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "BSC20-016-e2",
+        "kind": "triggered",
+        "trigger": "onLifeDealt",
+        "heading": "attack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC20-016-e3",
+        "kind": "seimeiCoreCount",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "count": 2
+      }
+    ]
+  },
+  {
+    "cardId": "BSC20-017",
+    "name": "イヌガミ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\nこのスピリットに[ソウルコア]が置かれている間、自分がマジックカードを使用したとき、その効果発揮後、自分はデッキから1枚ドローする。\nLv2･Lv3『相手によるこのスピリットの破壊時』\n自分の手札にあるマジックカード1枚を破棄することで、このスピリットは回復状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "BSC20-017-e1",
+        "kind": "fieldEvent",
+        "event": "ownMagicUsed",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC20-017-e2",
+        "kind": "reviveOnDestroy",
+        "scope": "self",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "rested": false
+        },
+        "cost": {
+          "handDiscardOne": true,
+          "handDiscardCardType": "magic"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC20-018",
+    "name": "青剣明王",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "家臣",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n相手のデッキを上から3枚破棄する。\nこのスピリットに[ソウルコア]が置かれているとき、さらに、自分のトラッシュにある系統：「闘神」を持つスピリットカード1枚を手札に戻す。\nLv2『このスピリットのアタック時』\nコスト4以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC20-018-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 3
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfHasSoulCore": true
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "trash",
+                "dest": "hand",
+                "count": 1,
+                "pick": {
+                  "cardType": "spirit",
+                  "family": "闘神"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC20-018-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 4
+            }
+          }
+        }
+      }
+    ]
+  }
+]
