@@ -7,7 +7,7 @@ import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { coreRemovalAllowed } from "../coreGate"
 import type { ActionCtx, ActionHandler, ActionRegistry, ResolveOpts } from "./types"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, PlayerId, PlayerState } from "../../type"
-import { getCard, log, summonMinCores, opponentOf, pushSameEffectContinuation, resolveInOrder, shuffle, suspend } from "../GameState"
+import { createInstance, getCard, log, summonMinCores, opponentOf, pushSameEffectContinuation, resolveInOrder, shuffle, suspend } from "../GameState"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { summonPayPlan } from "../summonCores"
 import { fchangeCostAs, flushSummonBatch, startSummonBatch } from "../summon"
@@ -98,6 +98,8 @@ function declineLabel(action: MoveCards): string | undefined {
             return "使用しない"
         case "trash":
             return "破棄しない"
+        case "fieldMagic":
+            return "置かない"
         default:
             return undefined
     }
@@ -128,6 +130,8 @@ function destLabel(action: MoveCards): string {
             return "手元に置く"
         case "exMark":
             return "EXシンボルとして扱う"
+        case "fieldMagic":
+            return "フィールドに置く"
         default:
             return "選ぶ"
     }
@@ -580,7 +584,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
     const zone = state.revealedCards
     if (!zone) return
     const dest = action.dest
-    if (dest === "exMark") return
+    if (dest === "exMark" || dest === "fieldMagic") return
     if (action.pick === undefined && action.count === "all") {
         if (dest !== "deckTop" && dest !== "deckBottom" && dest !== "deckTopOrBottom" && dest !== "trash" && dest !== "hand") return
         ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: dest })
@@ -1000,6 +1004,12 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         if (action.dest === "tegamoto") {
             player.tegamoto.push(...movedIds)
             log(state, `${player.name}は${names}を手元に置いた。`)
+            return
+        }
+        // F40（BSC23-018-2・BSC23-022-2）：dest:"fieldMagic"＝オープンしてフィールドに置く（Q11811・Q11815）
+        if (action.dest === "fieldMagic") {
+            for (const id of movedIds) player.field.magics.push(createInstance(id, state.turn, 0))
+            log(state, `${player.name}は${names}をオープンしてフィールドに置いた。`)
             return
         }
         if (handGainDenial(state, { pid: zonePid, from: action.from === "deck" ? "deck" : "trash", cause: "effect", srcColors: ctx.srcColors })) {

@@ -1,0 +1,563 @@
+[
+  {
+    "cardId": "BSC23-016",
+    "name": "［猛烈歌姫］モモ・ギュウモンジェ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\nBP合計15000まで相手のスピリットを好きなだけ手札に戻す。\n【オンステージ】で召喚されたとき、かわりに、BP合計15000まで相手のスピリットを好きなだけ破壊する。\nLv2･Lv3『このスピリットのアタック時』\nBP10000以下の相手のスピリット1体を手札に戻すことで、このスピリットに黄のシンボル1つを追加する。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-016-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [1, 2, 3],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": { "selfSummonedBy": "onstage" },
+          "then": {
+            "type": "destroy",
+            "count": "any",
+            "budget": { "by": "bp", "amount": 15000 }
+          },
+          "else": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "budget": { "by": "bp", "amount": 15000 }
+          }
+        }
+      },
+      {
+        "id": "BSC23-016-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [2, 3],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "filter": { "maxBp": 10000 }
+          },
+          "then": {
+            "type": "timedEffect",
+            "target": "self",
+            "duration": "battle",
+            "content": [
+              { "type": "symbolAdd", "color": "yellow", "count": 1 }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-017",
+    "name": "［鉄壁女王］リゼ・クロムウェル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 12,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 15000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 18000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 21000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このスピリットカードは、自分の[リゼ・クロムウェル]がいるとき、コスト8として扱う。\n【チーム：アブソリューツ】\nLv2･Lv3\n【アブソリューツ】を持つ自分のスピリットすべてに“【超装甲：黄/青】このスピリットは、相手の黄/青のスピリット/アルティメット/ネクサス/マジックの効果を受けない”を与える。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-017-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "setTo": 8,
+        "scope": "self",
+        "anyZone": true,
+        "zones": ["hand", "trash", "deck"],
+        "condition": {
+          "ownFieldNameAtLeast": { "nameIs": "リゼ・クロムウェル", "count": 1 }
+        }
+      },
+      {
+        "id": "BSC23-017-e2",
+        "kind": "keywordGrant",
+        "levels": [2, 3],
+        "keyword": "superArmor",
+        "colors": ["yellow", "blue"],
+        "target": "ownAll",
+        "filter": { "team": "アブソリューツ" }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-018",
+    "name": "［黒き女王］セイナ・リューミン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3：フラッシュ『お互いのアタックステップ』\n自分の手札にある【歌】を持つマジックカード1枚をオープンしてフィールドに置くことで、このターンの間、【トワイライトゴシック】を持つ自分のスピリット1体をBP+3000する。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-018-e1",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [1, 2, 3],
+        "phaseTurn": { "phase": "attack", "turn": "both" },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "fieldMagic",
+            "count": 1,
+            "pick": { "cardType": "magic", "typeTag": "歌" }
+          },
+          "then": {
+            "type": "timedEffect",
+            "side": "own",
+            "count": 1,
+            "filter": { "team": "トワイライトゴシック" },
+            "duration": "turn",
+            "content": [
+              { "type": "bp", "amount": 3000 }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-019",
+    "name": "［戦国乙女］ネイ・ランテイル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2『このスピリットの召喚時』\n相手のスピリット1体を手札に戻す。\n【歌】を持つマジックカードが自分のフィールドにあるとき、さらに、ボイドからコア1個をこのスピリットに置く。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-019-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [1, 2],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": { "ownFieldMagics": { "typeTag": "歌" } },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-020",
+    "name": "レイヤ・クワトロ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 1,
+    "reduction": [],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2：フラッシュ『お互いのアタックステップ』\nこのスピリットを破壊することで、自分の手札/手元にある系統：「衣装」を持つ「レイヤ・クワトロ」1枚を、コストを支払わずに召喚する。\nLv2\nこのスピリットの効果で系統：「衣装」を持つ「レイヤ・クワトロ」を召喚するとき、3枚まで召喚できる。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-020-e1",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [1],
+        "phaseTurn": { "phase": "attack", "turn": "both" },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "target": "self",
+            "count": 1
+          },
+          "then": {
+            "type": "summon",
+            "from": "hand",
+            "alsoFrom": "tegamoto",
+            "count": 1,
+            "familyFilter": "衣装",
+            "nameIncludes": "レイヤ・クワトロ"
+          }
+        }
+      },
+      {
+        "id": "BSC23-020-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [2],
+        "phaseTurn": { "phase": "attack", "turn": "both" },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "target": "self",
+            "count": 1
+          },
+          "then": {
+            "type": "summon",
+            "from": "hand",
+            "alsoFrom": "tegamoto",
+            "count": 3,
+            "upTo": true,
+            "familyFilter": "衣装",
+            "nameIncludes": "レイヤ・クワトロ"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-021",
+    "name": "［宵闇の撫子］レイヤ・クワトロ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2『このスピリットのアタック時』\n自分のフィールドにある【歌】を持つマジックカード1枚を破棄することで、自分のデッキを上から3枚オープンする。\nその中の【トワイライトゴシック】を持つスピリットカード1枚を、コストを支払わずに召喚できる。\n召喚しない、または残ったカードは破棄する。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-021-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [1, 2],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "fieldMagic",
+            "dest": "trash",
+            "count": 1,
+            "pick": { "cardType": "magic", "typeTag": "歌" }
+          },
+          "then": {
+            "type": "sequence",
+            "keepScope": true,
+            "actions": [
+              { "type": "revealOpen", "count": 3 },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "count": 1,
+                "dest": "summon",
+                "optional": true,
+                "pick": { "cardType": "spirit", "team": "トワイライトゴシック" }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "count": "all",
+                "dest": "trash"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-022",
+    "name": "ムドゥーニャ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2『このスピリットの召喚時』\n自分の手札にある【歌】を持つマジックカード1枚をオープンしてフィールドに置くことで、自分はデッキから1枚ドローする。\nLv2：フラッシュ『お互いのアタックステップ』\nこのスピリットを破壊することで、自分の手札にある系統：「衣装」を持つ「ムドゥーニャ」1枚を、コストを支払わずに召喚する。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-022-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [1, 2],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "fieldMagic",
+            "count": 1,
+            "pick": { "cardType": "magic", "typeTag": "歌" }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BSC23-022-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [2],
+        "phaseTurn": { "phase": "attack", "turn": "both" },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "target": "self",
+            "count": 1
+          },
+          "then": {
+            "type": "summon",
+            "from": "hand",
+            "count": 1,
+            "familyFilter": "衣装",
+            "nameIncludes": "ムドゥーニャ",
+            "summonedBy": "BSC23-022"
+          }
+        }
+      }
+    ]
+  }
+]
