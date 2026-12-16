@@ -1329,8 +1329,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveHandFreeSummon`（fn）：破壊で誘発した効果の列に並んだ「〜が破壊されたとき召喚できる」1枚分（有償版は cost つき。BS30-X02-1）。
 - `presentSoulCoreTrashedHandCards`（fn）：相手の[ソウルコア]が相手のトラッシュに置かれたとき、派生効果の解決前に手札の該当カードを提示する（BS34-X03-1・Q5740）
 - `soulCoreTrashedHandItems`（fn）：相手の[ソウルコア]が相手のトラッシュに置かれたとき、手札から召喚できるカードすべて（BS34-X03-1・Q5733）
+- `presentSoulCoreTrashedHandCardsForPids`（fn）
 - `resolveSoulCoreTrashedHandItems`（fn）
 - `resolveSoulCoreTrashedAfterEffectHandler`（const）：効果・起導・召喚などの出口で、派生効果の前に手札の該当カードを提示し、派生効果解決後に召喚する（Q5740）
+- `queueSoulCoreTrashedAfterEffect`（fn）：効果の途中で中断したとき、その効果の最後のフレームの後ろに resolveSoulCoreTrashedAfterEffect を積む（既存フレームがあれば trashedPids…
+- `takeQueuedSoulCoreTrashedPids`（fn）：効果が最後まで終わった側で、同じ effectId の積み済みフレームを取り除いてその trashedPids を返す
 
 ## server/src/logic/handGate.ts
 

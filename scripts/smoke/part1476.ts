@@ -10,6 +10,7 @@ import {
     handleAction,
     placeBurst,
     refreshLevelAsOverrides,
+    resolveAction,
     runTurnStart,
 } from "./helpers"
 import { boardResistanceAgainst } from "../../shared/rules"
@@ -205,4 +206,64 @@ console.log("=== 7. BS34-031 源氏八騎 源太 / BS34-035 機巧忍者シオ�
     assert(s.players.p1.field.spirits.length === beforeReturn - 2, "相手エンドステップでライフが減っていなければ2体手札に戻る")
 }
 
-console.log("すべてのチェックに合格しました 🎉（part1475）")
+console.log("=== 8. N5 動く場面4: 支払いでソウルコアを置いたあと then で対象を選ぶ効果（選択待ちをはさむ）でも召喚できる ===")
+{
+    const s = game("n5-pay-then-choice", true)
+    s.turnPlayer = "p1"
+    s.phase = "main"
+    s.players.p2.hand = [TODO]
+    s.players.p1.soulCore = { zone: "reserve" }
+    const opp1 = put(s, "p2", VANILLA, 1)
+    put(s, "p2", VANILLA, 1)
+
+    resolveAction(s, "p1", null, {
+        type: "pay",
+        confirmed: true,
+        cost: { type: "moveSoulCore", from: "reserve", to: "trash" },
+        then: { type: "destroy", count: 1 },
+    })
+    assert(soulZone(s, "p1") === "trash", "支払いでp1のソウルコアがトラッシュに置かれること")
+    assert(s.pendingChoice !== null && s.pendingChoice.kind === "target", "then の破壊対象選択待ちになること")
+    assert(!s.players.p2.field.spirits.some((sp) => sp.cardId === TODO), "効果が終わる前はトウドウがまだ召喚されないこと")
+
+    const err = handleAction(s, "p1", { type: "resolveChoice", instanceId: opp1.instanceId })
+    assert(err === null, `破壊対象の選択が成功すること: ${err}`)
+    while (s.pendingChoice) {
+        const opt = s.pendingChoice.options?.[0]
+        const r = handleAction(s, s.pendingChoice.pid, { type: "resolveChoice", ...(opt !== undefined ? { option: opt } : {}) })
+        assert(r === null, `トウドウ召喚選択が成功すること: ${r}`)
+    }
+    assert(s.players.p2.field.spirits.some((sp) => sp.cardId === TODO), "選択待ちをはさんだ効果の後にp2のトウドウが召喚されること")
+}
+
+console.log("=== 9. N5 動く場面5: お互いのソウルコアが同じ効果でトラッシュに置かれたら、お互いの手札のトウドウを召喚できる ===")
+{
+    const s = game("n5-both-trashed", true)
+    s.turnPlayer = "p1"
+    s.phase = "main"
+    s.players.p1.hand = [TODO]
+    s.players.p2.hand = [TODO]
+    const sp1 = put(s, "p1", VANILLA, 1)
+    const sp2 = put(s, "p2", VANILLA, 1)
+    s.players.p1.soulCore = { zone: "instance", instanceId: sp1.instanceId }
+    sp1.soulCoreOn = true
+    s.players.p2.soulCore = { zone: "instance", instanceId: sp2.instanceId }
+    sp2.soulCoreOn = true
+
+    resolveAction(s, "p1", null, {
+        type: "removeCores",
+        side: "both",
+        count: 1,
+        to: "trash",
+    })
+    assert(soulZone(s, "p1") === "trash" && soulZone(s, "p2") === "trash", "お互いのソウルコアがトラッシュに置かれること")
+    while (s.pendingChoice) {
+        const opt = s.pendingChoice.options?.[0]
+        const r = handleAction(s, s.pendingChoice.pid, { type: "resolveChoice", ...(opt !== undefined ? { option: opt } : {}) })
+        assert(r === null, `順番・召喚選択が成功すること: ${r}`)
+    }
+    assert(s.players.p1.field.spirits.some((sp) => sp.cardId === TODO), "p1の手札のトウドウが召喚されること")
+    assert(s.players.p2.field.spirits.some((sp) => sp.cardId === TODO), "p2の手札のトウドウが召喚されること")
+}
+
+console.log("すべてのチェックに合格しました 🎉（part1476）")

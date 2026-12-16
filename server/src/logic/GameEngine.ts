@@ -1083,15 +1083,15 @@ function doSetNexus(
                     actorPid: pid,
                     action: {
                         type: "resolveSoulCoreTrashedAfterEffect",
-                        trashedPid: pid,
+                        trashedPids: [pid],
                         effectId: "deploy",
                         settled: true,
-                        ...(presentedHand !== undefined ? { presentedHand } : {}),
+                        ...(presentedHand !== undefined ? { presentedByPid: { [pid]: presentedHand } } : {}),
                     },
                 },
             ])
         } else {
-            resolveSoulCoreTrashedHandItems(state, pid, presentedHand)
+            resolveSoulCoreTrashedHandItems(state, [pid], presentedHand !== undefined ? { [pid]: presentedHand } : undefined)
         }
     }
     return null

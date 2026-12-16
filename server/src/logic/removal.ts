@@ -985,9 +985,9 @@ export function commitPendingDestruction(
     detachBravesOnLeave(state, ownerPid, inst, deferKeeps, "trash", braveCantRemain, commitContext?.braveRemainedAction)
     if (soulTrashed) {
         if (state.pendingChoice && !state.winner) {
-            pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, action: { type: "resolveSoulCoreTrashedAfterEffect", trashedPid: ownerPid, effectId: commitContext?.effectId ?? "" } }])
+            pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, action: { type: "resolveSoulCoreTrashedAfterEffect", trashedPids: [ownerPid], effectId: commitContext?.effectId ?? "" } }])
         } else {
-            resolveSoulCoreTrashedHandItems(state, ownerPid)
+            resolveSoulCoreTrashedHandItems(state, [ownerPid])
         }
     }
     // deferKeeps の間は上限超過の分離も見送る（handleAction の出口の settleAfterResolution が呼ぶ）。

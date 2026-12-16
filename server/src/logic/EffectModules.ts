@@ -32,7 +32,7 @@ import { CARD_DB, currentLevel, findInstanceAnywhere, findNexus, findSpirit, get
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
 import { destroySpirit, grantedFamilies, vanishNexus } from "./removal"
-import { coresGainedFromVoidHandItems, presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
+import { coresGainedFromVoidHandItems, presentSoulCoreTrashedHandCardsForPids, queueSoulCoreTrashedAfterEffect, resolveSoulCoreTrashedHandItems, takeQueuedSoulCoreTrashedPids } from "./handFreeSummon"
 import { interruptOtherEffectDrawStreaks } from "./effectDrawStreak"
 import { hasDerivedForEffect, settleDerived, hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation } from "./derivedSettle"
 import { wouldDeplete, soulCoreLeavesField, soulCoreInReserve, moveSoulCore, soulCoreOnInstance, normalReserveOf, normalCoresOn } from "./soulCore"
@@ -1835,10 +1835,11 @@ export function resolveAction(
     // （Wiki「バウンスについて」・Q26091。docs/design/DERIVED_AFTER_EFFECT.md）。
     // 選択待ちで止まっている間、同じ効果の続きのフレームが残っている間は、まだ終わっていない
     if (isOutermostEffect && !state.pendingChoice && !hasPendingFramesOfEffect(state, effectId) && state.holdDerivedFor !== effectId) {
-        if (onSoulCoreTrashed === undefined && trashedPids.size > 0 && !state.winner) {
-            const [trashedPid] = [...trashedPids]
+        const queuedPids = onSoulCoreTrashed === undefined ? takeQueuedSoulCoreTrashedPids(state, effectId) : []
+        const pids = [...new Set([...queuedPids, ...trashedPids])]
+        if (onSoulCoreTrashed === undefined && pids.length > 0 && !state.winner) {
             const hasDerived = hasDerivedForEffect(state, effectId)
-            const presented = hasDerived ? presentSoulCoreTrashedHandCards(state, trashedPid!) : undefined
+            const presentedByPid = hasDerived ? presentSoulCoreTrashedHandCardsForPids(state, pids) : undefined
             settleDerived(state, effectId, undefined, true)
             if (state.pendingChoice && !state.winner) {
                 pushResumeFrames(state, [
@@ -1847,40 +1848,21 @@ export function resolveAction(
                         selfInstanceId: null,
                         action: {
                             type: "resolveSoulCoreTrashedAfterEffect",
-                            trashedPid: trashedPid!,
+                            trashedPids: pids,
                             effectId,
                             settled: true,
-                            ...(presented !== undefined ? { presentedHand: presented } : {}),
+                            ...(presentedByPid !== undefined ? { presentedByPid } : {}),
                         },
                     },
                 ])
             } else {
-                resolveSoulCoreTrashedHandItems(state, trashedPid!, presented)
+                resolveSoulCoreTrashedHandItems(state, pids, presentedByPid)
             }
         } else {
             settleDerived(state, effectId, undefined, true)
         }
     } else if (isOutermostEffect && onSoulCoreTrashed === undefined && trashedPids.size > 0 && state.holdDerivedFor !== effectId && !state.winner) {
-        const [trashedPid] = [...trashedPids]
-        const alreadyQueued = state.resumeStack.some(
-            (f) => f.kind === "action" && f.action.type === "resolveSoulCoreTrashedAfterEffect" && f.action.effectId === effectId && f.action.trashedPid === trashedPid,
-        )
-        if (!alreadyQueued) {
-            let insertAt = 0
-            for (let i = state.resumeStack.length - 1; i >= 0; i--) {
-                const f = state.resumeStack[i]
-                if (f && ((f.kind === "action" && f.effectId === effectId) || (f.kind === "destroyBatch" && f.context?.effectId === effectId) || (f.kind === "kagemushaStep" && f.effectId === effectId))) {
-                    insertAt = i + 1
-                    break
-                }
-            }
-            state.resumeStack.splice(insertAt, 0, {
-                kind: "action",
-                selfInstanceId: null,
-                effectId,
-                action: { type: "resolveSoulCoreTrashedAfterEffect", trashedPid: trashedPid!, effectId },
-            })
-        }
+        queueSoulCoreTrashedAfterEffect(state, effectId, [...trashedPids])
     }
 
 }

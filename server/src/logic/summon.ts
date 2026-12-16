@@ -481,7 +481,7 @@ export function finishSummonSequence(state: GameState, pid: PlayerId, inst: Card
             pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", tail: { ...tail, stage: last } } }])
             return
         }
-        resolveSoulCoreTrashedHandItems(state, pid, tail.presentedOppSoulCoreHand)
+        resolveSoulCoreTrashedHandItems(state, [pid], tail.presentedOppSoulCoreHand !== undefined ? { [pid]: tail.presentedOppSoulCoreHand } : undefined)
     }
 }
 
