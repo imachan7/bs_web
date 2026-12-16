@@ -642,7 +642,10 @@ function compareBattle(state: GameState): void {
     }
     // swapBattleBp（BS17-082）：BPを比べるときだけ入れ替える。ログ・破壊記録の BP は実際の値のまま
     const swapBp = !compareByLevel && !compareByCores && !compareByCost && battleContents.some((c) => c.type === "swapBattleBp")
-    const invert = battleContents.some((c) => c.type === "invertBattleWinner")
+    const timedInvert = battleContents.some((c) => c.type === "invertBattleWinner")
+    const attackerInvert = activeConstraints(state, attackerPid, attacker).find((c) => c.type === "invertBattleWinner")
+    const invert = timedInvert || attackerInvert !== undefined
+    const invertSpiritsOnly = !timedInvert && attackerInvert?.spiritsOnly === true
     if (state.battle.skipBpCompare) {
         log(state, "バトル解決：BPを比べずにバトルを終了させる。")
     }
@@ -684,14 +687,27 @@ function compareBattle(state: GameState): void {
                 : attackerValue < blockerValue
                   ? "blockerWins"
                   : "mutual"
-        // invertBattleWinner（P070カオティック・リクゴー）＝勝敗を反転し、値が高い方を破壊する
-        // （同値の相打ちはそのまま。BPそのものではなくcompareBy*の代替比較にも同じく効く）
-        const outcome: BattleOutcome =
-            invert && (rawOutcome === "attackerWins" || rawOutcome === "blockerWins")
-                ? rawOutcome === "attackerWins"
-                    ? "blockerWins"
-                    : "attackerWins"
-                : rawOutcome
+        // invertBattleWinner（P070カオティック・リクゴー／BSC22-044牛霊スモゥグ）＝勝敗を反転し、値が高い方を破壊する
+        // spiritsOnly（Q11740・Q11741）：アルティメットは破壊されず、スピリット側だけが破壊される
+        const outcome: BattleOutcome = (() => {
+            if (!invert || rawOutcome === "none") return rawOutcome
+            if (invertSpiritsOnly) {
+                const destroyAttacker = attackerValue >= blockerValue && getCard(attacker.cardId).type !== "ultimate"
+                const destroyBlocker = blockerValue >= attackerValue && getCard(b.cardId).type !== "ultimate"
+                return destroyAttacker && destroyBlocker
+                    ? "mutual"
+                    : destroyBlocker
+                      ? "attackerWins"
+                      : destroyAttacker
+                        ? "blockerWins"
+                        : "none"
+            }
+            return rawOutcome === "attackerWins"
+                ? "blockerWins"
+                : rawOutcome === "blockerWins"
+                  ? "attackerWins"
+                  : rawOutcome
+        })()
         return { inst: b, bp: blockerBp, level: blockerLevel, outcome }
     })
     const first = pairs[0]!

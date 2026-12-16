@@ -833,6 +833,8 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
           ? self !== null && combinedSpiritSymbolColors(state, owner, self).includes(cond.selfSymbolColor)
           : "selfBlocked" in cond
           ? state.battle !== undefined && state.battle !== null && state.battle.attackerInstanceId === self?.instanceId && state.battle.blockerInstanceId !== null
+          : "ownTurn" in cond
+          ? state.turnPlayer === owner
           : "opponentTurn" in cond
           ? state.turnPlayer !== owner
           : "opponentMainStepNow" in cond
