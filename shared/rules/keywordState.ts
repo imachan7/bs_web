@@ -4,6 +4,7 @@ import { noteCoverage, noteKeyword } from "../coverage"
 import type {
     CardData,
     CardInstance,
+    EffectAction,
     EffectDef,
     Color,
     FamilyFilter,
@@ -104,7 +105,7 @@ export function noteHeldKeyword(board: Board, ownerPid: PlayerId, inst: CardInst
 // だけで「持つ」を判定する26系キーワード）。TargetFilter.keyword はこの集合のキーワードを
 // spiritHasLabeledKeyword（Lv条件を尊重）で解決し、旧キーワードは従来どおり spiritHasKeyword を使う。
 // 26系キーワードを増やすときはここへ足すだけで参照側（matchesTarget）が追従する
-export const LABELED_KEYWORDS: ReadonlySet<Keyword> = new Set(["zofuku", "suiryu", "chimei", "soryo", "majutsu", "kyoso", "clash", "meisai", "levelup", "fchange", "onstage", "rensa", "myUnit", "bunshin", "batto", "dokuba", "triggerCounter", "shinseimei", "soulDrive", "ikkidachi", "mugenba", "shinGekitotsu", "rokutenRensha"])
+export const LABELED_KEYWORDS: ReadonlySet<Keyword> = new Set(["zofuku", "suiryu", "chimei", "soryo", "majutsu", "kyoso", "clash", "meisai", "levelup", "fchange", "onstage", "rensa", "myUnit", "bunshin", "batto", "dokuba", "triggerCounter", "shinseimei", "soulDrive", "ikkidachi", "mugenba", "shinGekitotsu", "rokutenRensha", "kido"])
 
 // mustBlockGrant が target に適用されるかの共通判定（RuleValidator.hasMustBlockAgainst と
 // 【真・激突】の付与分保持判定の1か所化）
@@ -206,6 +207,55 @@ export function iceWallColorsOf(board: Board, ownerPid: PlayerId, inst: CardInst
         for (const effect of card(src.cardId).effects) {
             if (effect.kind !== "magicNegate") continue
             if (!entryActive(board, ownerPid, src, effect, level)) continue
+            for (const c of effect.colors ?? []) colors.add(c)
+        }
+    }
+    return [...colors]
+}
+
+const ALL_KIDO_COLORS: readonly Color[] = ["red", "purple", "green", "white", "yellow", "blue"]
+
+// 【起導】のアクション（pay→activateBurstIgnoringCondition）から対象色を取り出す。色指定なしは全色
+export function kidoActionColors(action: EffectAction): Color[] {
+    const inner = action.type === "pay" ? action.then : action
+    if (inner.type !== "activateBurstIgnoringCondition") return []
+    const c = inner.filter?.color
+    if (c === undefined) return [...ALL_KIDO_COLORS]
+    return Array.isArray(c) ? [...c] : [c]
+}
+
+// 個体自身（合体中ブレイヴ含む）が素で持つ【起導】の色。現在Lvで有効なものだけ
+export function instStaticKidoColors(board: Board, ownerPid: PlayerId, inst: CardInstance): Color[] {
+    const colors = new Set<Color>()
+    for (const src of [inst, ...bravesOf(board.players[ownerPid], inst)]) {
+        const level = currentLevel(src).level
+        for (const effect of card(src.cardId).effects) {
+            if (effect.kind !== "triggered" || effect.keyword !== "kido") continue
+            if (!effectActiveAtLevel(effect.levels, level)) continue
+            if (!combinedGateOk(board, ownerPid, inst, effect)) continue
+            if (!combinedBraveEntryOk(src, effect)) continue
+            for (const c of kidoActionColors(effect.action)) colors.add(c)
+        }
+    }
+    return [...colors]
+}
+
+// 盤面の継続付与（keywordGrant keyword:"kido"）を含めた【起導】の色（P15-20-1）
+export function kidoColorsOf(board: Board, ownerPid: PlayerId, inst: CardInstance): Color[] {
+    if (instEffectsSuppressed(inst)) return []
+    const colors = new Set<Color>(instStaticKidoColors(board, ownerPid, inst))
+    for (const source of effectSources(board, ownerPid)) {
+        const sourceLevel = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "keywordGrant" || effect.keyword !== "kido") continue
+            if (effect.lentOnly && !isVirtualSource(source)) continue
+            if (!entryActive(board, ownerPid, source, effect, sourceLevel)) continue
+            if (effect.onlyWhileSpiritState && instIsCombined(source)) continue
+            if (effect.phase && board.phase !== effect.phase) continue
+            if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
+            if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
+            if (!keywordGrantTargetMatches(board, ownerPid, source, effect, inst)) continue
+            noteCoverage(effect, "keywordGrant")
             for (const c of effect.colors ?? []) colors.add(c)
         }
     }

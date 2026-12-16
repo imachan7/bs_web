@@ -91,7 +91,7 @@ export const PAYABLE_TYPES = [
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "treatAsUnblocked", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "endAttackStepAfterBattle", "destroyBrave", "activateBurstIgnoringCondition",
-    "remainOnFieldSelf", "revealOpen", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
+    "remainOnFieldSelf", "revealOpen", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "directAttack",
 ] as const
 
@@ -202,6 +202,11 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     revealOpen: (state, owner, _self, action) => {
         if (action.type !== "revealOpen") return false
         return state.players[owner].deck.length >= 1
+    },
+    // openBothSummon：お互いのデッキから1枚ずつオープンする。片方でも0枚なら不成立（COST_MODEL §1）
+    openBothSummon: (state, owner, _self, action) => {
+        if (action.type !== "openBothSummon") return false
+        return state.players[owner].deck.length >= 1 && state.players[opponentOf(owner)].deck.length >= 1
     },
     toTegamoto: (state, owner, _self, action) => {
         if (action.type !== "toTegamoto") return false
@@ -655,6 +660,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     skipHostUTrigger: "待機中のUトリガーがない",
     repeatBurstEffect: "もう1度発揮できるバースト効果がない",
     revealOpen: "デッキにオープンできるカードがない",
+    openBothSummon: "お互いのデッキにオープンできるカードがない",
     magicFreeUseFromHandOrTegamoto: "コストを支払わずに使用できるマジックカードがない",
 }
 
