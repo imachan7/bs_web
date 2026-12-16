@@ -466,7 +466,8 @@
     "effects": [
       {
         "id": "BS34-080-e1",
-        "kind": "trashReturnAtEndStep",
+        "kind": "trashReturnAtStep",
+        "step": "end",
         "maxCount": 1,
         "condition": {
           "soulCoreIn": {

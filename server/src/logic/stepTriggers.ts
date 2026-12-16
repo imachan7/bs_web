@@ -8,9 +8,9 @@ import { markPays } from "./actions/pay"
 import type { CardInstance, EffectAction, EffectDef, GameState, Phase, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, getCard, log, opponentOf, resolveInOrder, withWaitingEvent } from "./GameState"
 import { isWaiting, waitingEventFor } from "../../../shared/rules/waiting"
-import { countSpiritsWeighted, countSymbols, effectiveBp, effectSources, hostsOf, instColors, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, instMatchesCostFilter, matchesFamilyFilter, spiritHasKeyword, effectActiveOn, instIsCombined, cardHasColor, ownFieldOnlyColor, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, isTrashReturnAtEndStep, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers, battlePartnerMatchesKinds, braveHostKindMatches } from "../../../shared/rules"
+import { countSpiritsWeighted, countSymbols, effectiveBp, effectSources, hostsOf, instColors, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, instMatchesCostFilter, matchesFamilyFilter, spiritHasKeyword, effectActiveOn, instIsCombined, cardHasColor, ownFieldOnlyColor, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, isTrashReturnAtStep, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers, battlePartnerMatchesKinds, braveHostKindMatches } from "../../../shared/rules"
 import { applyDeclaredBursts, requestActivationConfirm, resolveAction } from "./EffectModules"
-import { claimOnce, isOnceUsed, markOnceUsed, revertOnceUsed } from "./oncePerTurn"
+import { claimOnce, isOnceNameUsed, isOnceUsed, markOnceUsed, revertOnceUsed } from "./oncePerTurn"
 import { keishoExcludedTeamAtLeast } from "./soulCore"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
@@ -389,7 +389,8 @@ export function fireStepTriggers(
             }
         }
     }
-    if (step === "end" && timing === "enter") firing.push(...collectTrashReturns(state), ...collectTrashSummons(state), ...collectAtEndStepActions(state))
+    if (step === "end" && timing === "enter") firing.push(...collectTrashReturns(state, "end"), ...collectTrashSummons(state), ...collectAtEndStepActions(state))
+    if (step === "attack" && timing === "enter") firing.push(...collectTrashReturns(state, "attack"))
     // ドローステップのドローの前にだけ（Q4763。ドローの後の subStep:"after" には集めない）
     if (step === "draw" && timing === "enter" && subStep === "before") firing.push(...collectHandDrawBonuses(state))
     const restartsAtStart = state.gameRestartCount ?? 0
@@ -486,7 +487,7 @@ export function fireStepTriggers(
 // atEndStep＝このターンのエンドステップに解決する記録（BS01-124。発生源が場を離れていても解決する）
 type StepFiring =
     | { kind: "field"; pid: PlayerId; inst: CardInstance; self: CardInstance; effect: Extract<EffectDef, { kind: "step" }> }
-    | { kind: "trashReturn"; pid: PlayerId; cardId: string }
+    | { kind: "trashReturn"; pid: PlayerId; cardId: string; step: "end" | "attack"; onceEffectId?: string; matchByName?: true }
     | { kind: "trashSummon"; pid: PlayerId; cardId: string }
     | { kind: "handDrawBonus"; pid: PlayerId; cardId: string }
     | { kind: "atEndStep"; pid: PlayerId; action: EffectAction; sourceCardId?: string; selfInstanceId?: string }
@@ -504,33 +505,53 @@ function collectAtEndStepActions(state: GameState): StepFiring[] {
     return mine.map((r) => ({ kind: "atEndStep" as const, pid: r.ownerPid, action: r.action, ...(r.sourceCardId !== undefined ? { sourceCardId: r.sourceCardId } : {}), ...(r.selfInstanceId !== undefined ? { selfInstanceId: r.selfInstanceId } : {}) }))
 }
 
-// ターンプレイヤーのトラッシュから、『自分のエンドステップ』に手札へ戻るカードを集める（kind:"trashReturnAtEndStep"）。
-// 同じカードは maxCount（無ければ無制限）枚まで（BS13-077 ブリーズライドは1枚まで）
-function collectTrashReturns(state: GameState): TrashReturn[] {
+// ターンプレイヤーのトラッシュから、指定ステップ開始時に手札へ戻るカードを集める（kind:"trashReturnAtStep"）。
+// 同じカードは maxCount（無ければ無制限）枚まで（BS13-077 ブリーズライドは1枚まで）。
+// oncePerTurnByName はカード名ごとにターン1回（BSC22-123・Q26143）
+function collectTrashReturns(state: GameState, step: "end" | "attack"): TrashReturn[] {
     const pid = state.turnPlayer
     const trash = state.players[pid].trashCards
     const counts = new Map<string, number>()
+    const nameSeen = new Set<string>()
     const out: TrashReturn[] = []
     for (let i = trash.length - 1; i >= 0; i--) {
         const cardId = trash[i]
-        if (cardId === undefined || !isTrashReturnAtEndStep(cardId) || trashCardEffectsDisabled(state, cardId)) continue
-        const eff = getCard(cardId).effects.find((x) => x.kind === "trashReturnAtEndStep")
-        if (eff?.kind === "trashReturnAtEndStep" && eff.condition?.soulCoreIn !== undefined && !soulCoreInZone(state, pid, eff.condition.soulCoreIn)) continue
-        const max = eff?.kind === "trashReturnAtEndStep" ? (eff.maxCount ?? Infinity) : Infinity
+        if (cardId === undefined || !isTrashReturnAtStep(cardId, step) || trashCardEffectsDisabled(state, cardId)) continue
+        const card = getCard(cardId)
+        const eff = card.effects.find((x) => x.kind === "trashReturnAtStep" && x.step === step)
+        if (eff?.kind !== "trashReturnAtStep") continue
+        if (eff.condition?.soulCoreIn !== undefined && !soulCoreInZone(state, pid, eff.condition.soulCoreIn)) continue
+        if (eff.oncePerTurnByName === true) {
+            if (isOnceNameUsed(state, pid, cardId, eff.id)) continue
+            if (nameSeen.has(card.name)) continue
+            nameSeen.add(card.name)
+            out.push({ kind: "trashReturn", pid, cardId, step, onceEffectId: eff.id, matchByName: true })
+            continue
+        }
+        const max = eff.maxCount ?? Infinity
         const n = counts.get(cardId) ?? 0
         if (n >= max) continue
         counts.set(cardId, n + 1)
-        out.push({ kind: "trashReturn", pid, cardId })
+        out.push({ kind: "trashReturn", pid, cardId, step })
     }
     return out
 }
 
-// 戻す効果の発生源は戻すカード自身（sourceCardId）。手札の増加の禁止・通知は returnTrashCardToHand に任せる
+// 戻す効果の発生源は戻すカード自身（sourceCardId）。手札の増加の禁止・通知は returnTrashCardToHand / trashReturnToHandInternal に任せる
+function trashReturnAction(e: TrashReturn): Extract<EffectAction, { type: "trashReturnToHandInternal" }> {
+    return {
+        type: "trashReturnToHandInternal",
+        cardId: e.cardId,
+        ...(e.onceEffectId !== undefined ? { onceEffectId: e.onceEffectId } : {}),
+        ...(e.matchByName ? { matchByName: true as const } : {}),
+    }
+}
+
 function resolveTrashReturn(state: GameState, e: TrashReturn): void {
     const card = getCard(e.cardId)
-    noteCoverage(card.effects.find((x) => x.kind === "trashReturnAtEndStep"), "trashReturnAtEndStep")
-    log(state, `${state.players[e.pid].name}の${card.name}の効果が発動した。（${STEP_LABELS.end}）`)
-    resolveAction(state, e.pid, null, { type: "trashReturnToHandInternal", cardId: e.cardId }, undefined, card.colors, card.type, undefined, undefined, e.cardId)
+    noteCoverage(card.effects.find((x) => x.kind === "trashReturnAtStep" && x.step === e.step), "trashReturnAtStep")
+    log(state, `${state.players[e.pid].name}の${card.name}の効果が発動した。（${STEP_LABELS[e.step]}）`)
+    resolveAction(state, e.pid, null, trashReturnAction(e), undefined, card.colors, card.type, undefined, undefined, e.cardId)
 }
 
 function trashReturnFrame(state: GameState, e: TrashReturn): ResumeFrame {
@@ -538,13 +559,13 @@ function trashReturnFrame(state: GameState, e: TrashReturn): ResumeFrame {
     return {
         kind: "action",
         selfInstanceId: null,
-        action: { type: "trashReturnToHandInternal", cardId: e.cardId },
+        action: trashReturnAction(e),
         actorPid: e.pid,
         waitingEvent: null,
         sourceType: card.type,
         sourceCardId: e.cardId,
         sourceColors: card.colors,
-        logText: `${state.players[e.pid].name}の${card.name}の効果が発動した。（${STEP_LABELS.end}）`,
+        logText: `${state.players[e.pid].name}の${card.name}の効果が発動した。（${STEP_LABELS[e.step]}）`,
     }
 }
 

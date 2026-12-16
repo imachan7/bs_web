@@ -2296,9 +2296,9 @@ for (const card of CARDS) {
                     }
                 }
             }
-            // (6c) trashReturnAtEndStep：トラッシュにある状態で自分のエンドステップを通す
-            const trashReturnEff = effects.find((e) => e.kind === "trashReturnAtEndStep")
-            if (trashReturnEff && trashReturnEff.kind === "trashReturnAtEndStep") {
+            // (6c) trashReturnAtStep：トラッシュにある状態で自分の指定ステップを通す
+            const trashReturnEff = effects.find((e) => e.kind === "trashReturnAtStep")
+            if (trashReturnEff && trashReturnEff.kind === "trashReturnAtStep") {
                 const tb = buildBoard(card)
                 hooks.setup?.(tb.s, card)
                 const spec = trashReturnEff.condition?.soulCoreIn
@@ -2315,9 +2315,9 @@ for (const card of CARDS) {
                 }
                 tb.s.players.p1.trashCards.push(card.cardId)
                 tb.s.turnPlayer = "p1"
-                tb.s.phase = "end"
+                tb.s.phase = trashReturnEff.step
                 const tbBefore = totalCards(tb.s)
-                shoot(`${card.cardId} trashReturnAtEndStep`, () => fireStepTriggers(tb.s, "end"), tb.s)
+                shoot(`${card.cardId} trashReturnAtStep`, () => fireStepTriggers(tb.s, trashReturnEff.step), tb.s)
                 const tbAfter = totalCards(tb.s)
                 if (tbAfter !== tbBefore) {
                     throw new Error(`カードの総数が変わった（トラッシュ回収盤面 ${tbBefore} → ${tbAfter}）`)

@@ -18,6 +18,7 @@ import {
     hasGlobalConstraint,
     instColors,
     instCostCantAct,
+    instSingleCoreCantAct,
     spiritHasKeyword,
     timedContentsOn,
     timedFlashLocked,
@@ -67,7 +68,7 @@ export function blockObligationReason(view: GameView, defenderPid: PlayerId): st
 
     const canLegallyBlock = (sp: CardInstance, forcedBy?: { pid: PlayerId; inst: CardInstance }): boolean => {
         if (currentLevel(sp).level < 1) return false
-        if (sp.cores === 1 && hasGlobalConstraint(view, "singleCoreCantAct")) return false
+        if (instSingleCoreCantAct(view, defenderPid, sp)) return false
         if (instCostCantAct(view, sp)) return false
         if (canBlock(view, defenderPid, sp, attackerPid, attacker) !== null) return false
         if (forcedBy) {

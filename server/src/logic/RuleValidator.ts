@@ -29,7 +29,7 @@ import {
     placedCoresForSummon,
     findBattler,
 } from "./GameState"
-import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreToll, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsOf, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk } from "../../../shared/rules"
+import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsOf, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, flashHandSummonKind, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
@@ -1355,7 +1355,7 @@ export function validateAttack(
         ? undefined
         : battlers(state.players[pid]).find((s) => s.instanceId !== instanceId && mustAttackFirst(state, s) && mustAttackNow(state, pid, s))
     if (first) return `${getCard(first.cardId).name}がこのステップの最初にアタックしなければなりません`
-    if (inst.cores === 1 && hasGlobalConstraint(state, "singleCoreCantAct")) {
+    if (instSingleCoreCantAct(state, pid, inst)) {
         return "コア1個しか置いていないスピリットはアタックできません"
     }
     if (inst.cores === 1 && hasGlobalConstraint(state, "singleCoreCantAttack")) {
@@ -1382,16 +1382,26 @@ export function validateAttack(
     if (toll > 0 && state.players[pid].reserve < toll - payToll) {
         return `リザーブのコアが${String(toll - payToll)}個ないためアタックできません`
     }
-    const selfToll = attackSelfCoreToll(state, pid, inst)
-    if (selfToll > 0 && (inst.cores < selfToll || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: selfToll, cause: "cost", actorPid: pid }) < selfToll)) {
-        return `自分のコアが${String(selfToll)}個ないためアタックできません`
+    const selfToll = attackSelfCoreTollCheck(state, pid, inst)
+    if (selfToll.blocked) {
+        return "効果を受けないためコアをトラッシュに置けずアタックできません"
+    }
+    if (selfToll.count > 0 && (inst.cores <= selfToll.count || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: selfToll.count, cause: "cost", actorPid: pid }) < selfToll.count)) {
+        return `自分のコアが${String(selfToll.count)}個置けないためアタックできません`
     }
     const voidToll = selfCoreToVoidToll(state, pid, inst)
     if (voidToll.blocked) {
         return "効果を受けないためコアをボイドに置けずアタックできません"
     }
-    if (voidToll.count > 0 && (normalCoresOn(state.players[pid], inst) < voidToll.count || inst.cores < selfToll + voidToll.count || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: voidToll.count, cause: "cost", actorPid: pid }) < voidToll.count)) {
+    if (voidToll.count > 0 && (normalCoresOn(state.players[pid], inst) < voidToll.count || inst.cores < selfToll.count + voidToll.count || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: voidToll.count, cause: "cost", actorPid: pid }) < voidToll.count)) {
         return `ボイドに置けるコアが${String(voidToll.count)}個ないためアタックできません`
+    }
+    // 支払い後にコアが0になる個体・コア1になり singleCoreCantAct が届く個体は宣言不可（Q23614・Q23615）
+    if (selfToll.count > 0 && inst.cores - selfToll.count - voidToll.count < 1) {
+        return "コアを置くと消滅するためアタックできません"
+    }
+    if ((selfToll.count > 0 || voidToll.count > 0) && instSingleCoreCantAct(state, pid, inst, inst.cores - selfToll.count - voidToll.count)) {
+        return "コア1個しか置いていないスピリットはアタックできません"
     }
     // attackPayToll（26RSD06-011）はフィールドのコアも含めて払える（2026-10-11 ユーザー確認）。
     // paySources 省略時はリザーブだけで払う（AI・旧クライアント）
@@ -1489,7 +1499,7 @@ export function validateBlock(
     }
     // 疲労状態でのブロック可否（canBlockWhileRested）はアタッカー情報が要るため、下の canBlock（共有実装）にまとめて判定させる
     if (currentLevel(inst).level < 1) return "レベル1未満のためブロックできません"
-    if (inst.cores === 1 && hasGlobalConstraint(state, "singleCoreCantAct")) {
+    if (instSingleCoreCantAct(state, pid, inst)) {
         return "コア1個しか置いていないスピリットはブロックできません"
     }
     if (instCostCantAct(state, inst)) {
@@ -1811,7 +1821,7 @@ export function blockerDesignateCandidates(
             !excludeIds.includes(s.instanceId) &&
             currentLevel(s).level >= 1 &&
             !instCostCantAct(state, s) &&
-            !(s.cores === 1 && hasGlobalConstraint(state, "singleCoreCantAct")) &&
+            !instSingleCoreCantAct(state, defenderPid, s) &&
             canBlock(state, defenderPid, s, attackerPid, attacker, { ignoreRested: true }) === null &&
             boardResistanceAgainst(state, defenderPid, s, {
                 op: "other",

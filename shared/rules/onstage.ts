@@ -2,7 +2,7 @@
 // サーバー（validateActivateAbility）とクライアント（activatableAbilityOf）で同じ判定を共有する。
 import type { CardInstance, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
-import { cantActByTimed, hasGlobalConstraint, instCantAttackByCost, instCantAttackByFewOwnSpirits, instCantAttackByOpponentCost, instCostCantAct, timedCantAttackByCost } from "./constraints"
+import { cantActByTimed, hasGlobalConstraint, instCantAttackByCost, instCantAttackByFewOwnSpirits, instCantAttackByOpponentCost, instCostCantAct, instSingleCoreCantAct, timedCantAttackByCost } from "./constraints"
 import { currentLevel, effectSources } from "./level"
 import { entryActive } from "./effectStop"
 import { card } from "../cardDb"
@@ -17,7 +17,7 @@ export function attackInsteadDenial(board: Board, pid: PlayerId, inst: CardInsta
     if (inst.isRested) return "疲労しているためアタックできません"
     if (cantActByTimed(board, inst)) return "このターンの間、このスピリットはアタックできません"
     if (currentLevel(inst).level < 1) return "レベル1未満のためアタックできません"
-    if (inst.cores === 1 && (hasGlobalConstraint(board, "singleCoreCantAct") || hasGlobalConstraint(board, "singleCoreCantAttack"))) return "コア1個しか置いていないスピリットはアタックできません"
+    if (instSingleCoreCantAct(board, pid, inst) || (inst.cores === 1 && hasGlobalConstraint(board, "singleCoreCantAttack"))) return "コア1個しか置いていないスピリットはアタックできません"
     if (instCostCantAct(board, inst) || instCantAttackByOpponentCost(board, pid, inst) || instCantAttackByCost(board, inst) || timedCantAttackByCost(board, pid, inst)) return "コストによりアタックできません"
     if (instCantAttackByFewOwnSpirits(board, pid, inst)) return "自分のフィールドのスピリットが少ないためアタックできません"
     return null
