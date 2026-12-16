@@ -126,14 +126,13 @@ export function gatherPayable(ctx: ActionCtx, action: WidePlaceCores): boolean {
 }
 
 export function placeCoresGather(inCtx: ActionCtx, action: WidePlaceCores): void {
-    // toInstanceId があれば置き先は引数で決まる（バースト召喚した個体。記録の枠は読まない。#1343）
-    const destId = action.toInstanceId ?? lastTargetsOf(inCtx.state)[0] ?? ""
-    const byDestId = action.to === "self"
-        ? (findBattler(inCtx.state.players[inCtx.owner], destId) ??
-           findNexus(inCtx.state.players[inCtx.owner], destId) ??
-           null)
-        : null
-    const resolvedSelf = (action.toInstanceId !== undefined ? byDestId : null) ?? inCtx.self ?? byDestId
+    const resolvedSelf =
+        inCtx.self ??
+        (action.to === "self"
+            ? (findBattler(inCtx.state.players[inCtx.owner], lastTargetsOf(inCtx.state)[0] ?? "") ??
+               findNexus(inCtx.state.players[inCtx.owner], lastTargetsOf(inCtx.state)[0] ?? "") ??
+               null)
+            : null)
     const ctx = resolvedSelf === inCtx.self ? inCtx : { ...inCtx, self: resolvedSelf }
     const { state, owner, self, sourceName, chosenOption } = ctx
     const player = state.players[owner]

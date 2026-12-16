@@ -184,30 +184,47 @@ console.log("=== 4. ブロック宣言時の誘発で指定先が破壊されて
     assert(s.players.p2.life === lifeBefore - 2, `ブロック宣言時に破壊された指定先とバトルで破壊された指定先の2体ぶんライフが減った（${lifeBefore} → ${s.players.p2.life}）`)
 }
 
-console.log("=== 5. Sバースト召喚後のコア置き先は召喚した個体（途中の効果に記録を奪われない） ===")
+console.log("=== 5. Sバースト召喚後のコア置き先は召喚した個体（記録の枠に奪われない） ===")
 {
     const s = game("i1343-5")
     s.players.p1.life = 3
     s.players.p1.trashCores = 3
     s.players.p1.reserve = 1
-    put(s, "p2", VANILLA, 1)
+    const opp = put(s, "p2", VANILLA, 1)
     placeBurst(s, "p1", X01)
-    // BS34-X01-e1 の sequence（summon{from:"burst"} → placeCores{to:"self"}）の間に、
-    // 対象を記録する別の効果（bpMinus）が解決して記録を上書きする形を再現する。
-    // 置き先は記録（lastTargets）ではなく引数で渡るので、X01 に置かれなければならない
+    // 先に対象を記録する別の効果（bpMinus）で記録の枠を相手スピリットにしておく。
+    // BS34-X01-e1 は summon{from:"burst", then: placeCores{to:"self"}} で、置き先は
+    // 記録（lastTargets）ではなく召喚した個体（self）で決まるので、X01 に置かれなければならない
+    const burstAction = (getCard(X01).effects.find((e) => e.id === "BS34-X01-e1") as unknown as { action: never }).action
     resolveAction(s, "p1", null, {
         type: "sequence",
-        actions: [
-            { type: "summon", from: "burst" },
-            { type: "bpMinus", amount: 1000, count: 1 },
-            { type: "placeCores", from: "trash", to: "self", count: "all" },
-        ],
+        actions: [{ type: "bpMinus", amount: 1000, count: 1 }, burstAction],
     } as never)
     drainPending(s)
     const x01 = s.players.p1.field.spirits.find((x) => x.cardId === X01)
     assert(x01 !== undefined, "X01が無償召喚された")
     assert(s.players.p1.trashCores === 0, "トラッシュのコアがすべて移動した")
     assert(x01!.cores >= 4, `トラッシュのコアがX01に置かれた（コア${x01!.cores}個）`)
+    assert(opp.cores === 1, "記録の枠にいた相手スピリットには置かれていない")
+}
+
+console.log("=== 5b. 召喚が置くコアの選択待ちで中断しても、再開後にトラッシュのコアがX01に置かれる ===")
+{
+    const s = game("i1343-5b", true)
+    s.players.p1.life = 3
+    s.players.p1.trashCores = 3
+    s.players.p1.reserve = 4
+    placeBurst(s, "p1", X01)
+    const burstAction = (getCard(X01).effects.find((e) => e.id === "BS34-X01-e1") as unknown as { action: never }).action
+    resolveAction(s, "p1", null, burstAction as never)
+    // 置くコアの数を選ぶ待ちで中断している（まだ場に出ていない）
+    assert(s.pendingChoice !== null, "置くコアの選択待ちで中断する")
+    assert(!s.players.p1.field.spirits.some((x) => x.cardId === X01), "中断時点ではX01はまだ場にいない")
+    drainPending(s) // 先頭の選択肢（コア1個）を選ぶ
+    const x01 = s.players.p1.field.spirits.find((x) => x.cardId === X01)
+    assert(x01 !== undefined, "再開後にX01が召喚された")
+    assert(s.players.p1.trashCores === 0, "トラッシュのコアがすべて移動した")
+    assert(x01!.cores === 4, `置いた1個＋トラッシュの3個がX01に置かれた（コア${x01!.cores}個）`)
 }
 
 console.log("=== 6. 連刃が指定アタックを取り消すとき付随項目も消す ===")

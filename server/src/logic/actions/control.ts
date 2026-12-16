@@ -160,35 +160,18 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
 // 全部解決する（BS14-100ストームアタック）
 const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
     const { state, owner, self, srcColors, srcType } = ctx
-        const baseActions = action.bindCount !== undefined
+        const actions = action.bindCount !== undefined
             ? (() => {
                 const n = countEffectCounter(state, owner, self ?? null, action.bindCount, srcType)
                 return action.actions.map((a) => withBoundCount(a, n))
             })()
             : action.actions
-        // バースト召喚の後に続く placeCores{to:"self"}（BS34-X01-1）は、召喚した個体を
-        // action の引数 toInstanceId で渡す。束縛で書き換えるので複製しておく（#1343）
-        const burstSummonAt = baseActions.findIndex((a) => a.type === "summon" && a.from === "burst")
-        const actions = burstSummonAt === -1
-            ? baseActions
-            : baseActions.map((a, i) => (i > burstSummonAt && a.type === "placeCores" && a.to === "self" && a.toInstanceId === undefined ? { ...a } : a))
         // 自分の枠を作る。前半を選ばなかった（「〜できる」）とき後ろの if が前の効果の記録を見ない・途中に挟まった別の効果の記録と混ざらない（IF_UNIFY.md §6）
         const scope = action.keepScope ? currentRecordScope(state) : newRecordScope()
         resolveInOrder(state, actions, {
             resolve: (a) => {
                 state.recordScope = scope
                 ctx.resolve(a, { ...(action.passEventTarget && ctx.targetInstanceId !== undefined ? { targetInstanceId: ctx.targetInstanceId } : {}) })
-                if (a.type === "summon" && a.from === "burst") {
-                    // 召喚した個体を後続の placeCores{to:"self"} へ引数で渡す。召喚の途中で
-                    // 選択待ちが立って個体がまだ無いときは、召喚の再開側がフレームへ束縛する
-                    state.recordScope = scope
-                    const summonedId = lastTargetsOf(state)[0]
-                    if (summonedId !== undefined) {
-                        for (const rest of actions) {
-                            if (rest.type === "placeCores" && rest.to === "self" && rest.toInstanceId === undefined) rest.toInstanceId = summonedId
-                        }
-                    }
-                }
             },
             frame: (a) => ({
                 kind: "action" as const,
@@ -895,18 +878,6 @@ const forceEndMainStepHandler: ActionHandler<"forceEndMainStep"> = (ctx, action)
 // から読む（burst は承認された時点でもまだ非公開のまま残っている＝この関数がここで空にする）。
 // 【Uハンド】で手札から発動したバーストはスロットに無いので、解決中のバーストカード
 // （ctx.sourceCardId。宣言のカード）から読む。スロットは、そのカードが入っているときだけ空にする
-// バースト召喚の再開で個体ができたとき、同じ枠で待っている placeCores{to:"self"} の
-// フレームへ置き先個体を引数で束縛する（記録の枠 lastTargets を読ませない。#1343）
-function bindBurstSummonedToPlaceCores(state: GameState, scope: string, instanceId: string): void {
-    for (const frame of state.resumeStack) {
-        if (frame.kind !== "action" || frame.recordScope !== scope) continue
-        const a = frame.action
-        if (a.type === "placeCores" && a.to === "self" && a.toInstanceId === undefined) {
-            frame.action = { ...a, toInstanceId: instanceId }
-        }
-    }
-}
-
 export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<EffectAction, { type: "summon"; from: "burst" }>): void {
     let action = action0
     const { state, owner, sourceName } = ctx
@@ -937,7 +908,6 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
         const inst = createInstance(cardId, state.turn, 0)
         player.field.nexuses.push(inst)
         log(state, `${player.name}はバーストとして${card.name}を配置した。`)
-        bindBurstSummonedToPlaceCores(state, scope, inst.instanceId)
         fireNexusDeployed(state, owner, inst)
         return
     }
@@ -1065,19 +1035,44 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
         `${player.name}はバーストとして${combineHost !== undefined ? `${getCard(combineHost.cardId).name}に合体させて` : ""}${card.name}を` +
             (action.payCost ? `コスト${fullCost}を支払って召喚した。` : "召喚した。"),
     )
-    if (state.pendingChoice) {
-        pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence" } }])
-    } else if (!state.winner) fireSummonSequence(state, owner, inst)
-    recordMoved(state, [cardId], scope)
-    if (combineHost === undefined) {
-        recordTargets(state, [inst.instanceId], scope)
-        bindBurstSummonedToPlaceCores(state, scope, inst.instanceId)
+    const seqFrame = { kind: "action" as const, selfInstanceId: inst.instanceId, action: { type: "summonSequence" as const } }
+    let fireSeqNow = false
+    if (action.then !== undefined && !state.winner && combineHost === undefined) {
+        // 「その後、〜をこのスピリットに置く」（BS34-X01-1）。手札からの効果召喚
+        // （summon.ts の opts.then）と同じ形で、召喚した個体を self として解決してから
+        // 召喚時の流れへ進む。合体・ネクサスのときは thenBuffSelf と同じく解決しない
+        const thenFrame = {
+            kind: "action" as const,
+            selfInstanceId: inst.instanceId,
+            actorPid: owner,
+            action: action.then,
+            sourceColors: card.colors,
+            sourceType: card.type,
+            sourceCardId: card.cardId,
+            sourceInstanceId: inst.instanceId,
+        }
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [thenFrame, seqFrame])
+        } else {
+            resolveAction(state, owner, inst, action.then, undefined, card.colors, card.type, undefined, undefined, card.cardId, undefined, undefined, inst.instanceId)
+            if (!state.winner) {
+                if (state.pendingChoice) pushResumeFrames(state, [seqFrame])
+                else fireSeqNow = true
+            }
+        }
+    } else if (state.pendingChoice) {
+        pushResumeFrames(state, [seqFrame])
+    } else if (!state.winner) {
+        fireSeqNow = true
     }
+    recordMoved(state, [cardId], scope)
+    if (combineHost === undefined) recordTargets(state, [inst.instanceId], scope)
     // 「その後、このターンの間、このスピリットをBP+」（BS15-X01）
     if (action.thenBuffSelf !== undefined && !state.winner && combineHost === undefined) {
         recordBp(state, owner, inst, action.thenBuffSelf, "turn")
         log(state, `${card.name}はBP+${action.thenBuffSelf}（ターン終了時まで）。`)
     }
+    if (fireSeqNow) fireSummonSequence(state, owner, inst)
 }
 
 // バースト専用：自分の手札／手元にあるバースト効果（kind:"burst"）を持つカード1枚をセットする。

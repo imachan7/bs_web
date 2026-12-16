@@ -59,19 +59,14 @@
                         "atMost": 3
                     },
                     "then": {
-                        "type": "sequence",
-                        "actions": [
-                            {
-                                "type": "summon",
-                                "from": "burst"
-                            },
-                            {
-                                "type": "placeCores",
-                                "from": "trash",
-                                "to": "self",
-                                "count": "all"
-                            }
-                        ]
+                        "type": "summon",
+                        "from": "burst",
+                        "then": {
+                            "type": "placeCores",
+                            "from": "trash",
+                            "to": "self",
+                            "count": "all"
+                        }
                     }
                 }
             },
