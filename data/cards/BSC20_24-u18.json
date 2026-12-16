@@ -1,0 +1,543 @@
+[
+  {
+    "cardId": "BSC22-050",
+    "name": "ビートビートル",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 0,
+    "reduction": [],
+    "family": [
+      "殻虫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BSC22-051",
+    "name": "フライングミラージュ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 1,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "殻虫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BSC22-052",
+    "name": "ペリリィフ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [],
+    "family": [
+      "歌鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv2\n自分のリザーブにソウルコアがある間、このスピリットをBP+6000する。",
+    "effects": [
+      {
+        "id": "BSC22-052-e1",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 6000,
+          "condition": {
+            "soulCoreIn": {
+              "whose": "own",
+              "zone": "reserve"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-053",
+    "name": "リーヴォルフ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2･Lv3\nこのスピリットに[ソウルコア]が置かれている間、【神速】を持つ自分のスピリットすべてをBP+2000する。",
+    "effects": [
+      {
+        "id": "BSC22-053-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": null
+      },
+      {
+        "id": "BSC22-053-e2",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "keyword": "soku"
+          },
+          "amount": 2000,
+          "condition": {
+            "selfHasSoulCore": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-054",
+    "name": "ショックイーター",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "樹魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BSC22-055",
+    "name": "エメアント",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "怪虫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分の緑のスピリットすべてのコアの数は、相手によって0個にならない。\nLv1･Lv2『このスピリットの破壊時』\nこのターンの間、自分のスピリットすべてをBP+3000する。",
+    "effects": [
+      {
+        "id": "BSC22-055-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "coresProtected",
+          "side": "own",
+          "by": "opponent",
+          "causes": [
+            "effect"
+          ],
+          "leaveAtLeast": 1,
+          "filter": {
+            "color": "green"
+          }
+        }
+      },
+      {
+        "id": "BSC22-055-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "lendSelfThisTurn"
+        }
+      },
+      {
+        "id": "BSC22-055-e3",
+        "kind": "aura",
+        "levels": null,
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "amount": 3000,
+          "lentOnly": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-056",
+    "name": "マッチュラ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "怪虫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n召喚コストに[ソウルコア]を使用していたら、自分は、相手の手札1枚を内容を見ないで破棄する。",
+    "effects": [
+      {
+        "id": "BSC22-056-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "discard",
+            "from": "hand",
+            "side": "opponent",
+            "count": 1,
+            "random": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-057",
+    "name": "グラーバ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "怪虫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットに[ソウルコア]が置かれている間、系統：「怪虫」/「殻虫」を持つ自分のスピリットすべてをBP+4000する。\nLv1･Lv2\nスピリット/ネクサス/マジックの効果で、ボイドからこのスピリットにコアが置かれるとき、その数を+1個する。",
+    "effects": [
+      {
+        "id": "BSC22-057-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": [
+              "怪虫",
+              "殻虫"
+            ]
+          },
+          "amount": 4000,
+          "condition": {
+            "selfHasSoulCore": true
+          }
+        }
+      },
+      {
+        "id": "BSC22-057-e2",
+        "kind": "coreBonus",
+        "levels": [
+          1,
+          2
+        ],
+        "amount": 1,
+        "from": "void",
+        "sourceTypes": [
+          "spirit",
+          "nexus",
+          "magic"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-058",
+    "name": "ヘラクレス・ジオ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "巨獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BSC22-059",
+    "name": "シダフクロウ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\n相手がドローしたとき、このスピリットは回復する。\nこのスピリットに[ソウルコア]が置かれているとき、さらに、相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BSC22-059-e1",
+        "kind": "fieldEvent",
+        "event": "opponentDrew",
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "target": "self"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfHasSoulCore": true
+              },
+              "then": {
+                "type": "exhaust",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

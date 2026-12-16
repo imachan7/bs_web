@@ -47,7 +47,7 @@ const destructionCoresToOwnSpiritHandler: ActionHandler<"destructionCoresToOwnSp
             player.reserve -= moveCount
             from = "リザーブのコア"
         }
-        placeCoresOnSpirit(state, target, moveCount, owner)
+        placeCoresOnSpirit(state, target, moveCount, owner, { from: "other", srcType: ctx.srcType, srcExtraTypes: ctx.srcExtraTypes })
         log(
             state,
             `${sourceName}：${from}${moveCount}個を${getCard(target.cardId).name}へ移した。`,
