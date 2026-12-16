@@ -53,10 +53,11 @@
 ## 完了条件
 ```
 npm run typecheck && npm run validate:cards && npm run validate:notes && npm run validate:gaps && npm run validate:size && npm run validate:rules && npm run codemap:check && npm run build:client
-npx tsx scripts/smoke/partN.ts
+npx tsx scripts/smoke/partN.ts && npx tsx scripts/smoke/part197.ts && npx tsx scripts/smoke/part160.ts && npm run validate:candidates
 scripts/self-review.sh
 ```
 - **最後に `scripts/self-review.sh` を回す**（過去の不具合の形を自分の変更から拾う）。出たものは1件ずつ、当たるなら直し、当たらないなら理由を「自己点検」欄に書く。0件でも「自己点検：0件」と書く。
+- part197（全 fieldEvent の発火）・part160（継続効果の計測点）・validate:candidates（候補に待機中が混ざらないか）は、CI で何度も落ちた検査なので自分でも回す。
 - export を足したら `npm run codemap`、カード効果を実装したら `npm run gaps:update`。
 - ❌ や `error TS` が出たら、終了コードが0でも失敗。落ちたまま報告しない。
 
