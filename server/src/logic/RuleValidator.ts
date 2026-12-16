@@ -1567,7 +1567,7 @@ export function validateBlock(
     const isUltimate = (sp: CardInstance): boolean => getCard(sp.cardId).type === "ultimate"
     // スピリットとアルティメットは混ぜてそろえられない。強制ブロックの個体はアタッカー側の場にいる
     // 【連刃】はスピリット/アルティメットを混ぜて2体でブロックできる（BS31-X01 の文言）
-    if (!state.battle.renjin && declared.some((id) => { const d = findBattler(state.players[pid], id) ?? findBattler(state.players[attackerPid], id); return d !== undefined && isUltimate(d) !== isUltimate(inst) })) {
+    if (!renjinActive(state) && declared.some((id) => { const d = findBattler(state.players[pid], id) ?? findBattler(state.players[attackerPid], id); return d !== undefined && isUltimate(d) !== isUltimate(inst) })) {
         return "スピリットとアルティメットを混ぜてブロックすることはできません"
     }
     if (required > 1) {
@@ -1729,12 +1729,21 @@ function blockDuty(state: GameState, pid: PlayerId): { kind: "clash" | "effect";
     return null
 }
 
+// 【連刃】が現在の時点で有効か。levels 指定時は発生源の現在Lvと照らす（Q18673：支払いでLv低下したら一時無効、フラッシュで復帰したら再有効）
+export function renjinActive(state: GameState): boolean {
+    const renjin = state.battle?.renjin
+    if (!renjin) return false
+    if (renjin.levels === undefined) return true
+    const attacker = findBattler(state.players[state.turnPlayer], renjin.sourceInstanceId)
+    return attacker !== undefined && renjin.levels.includes(currentLevel(attacker).level)
+}
+
 // 【連刃】（BS31-X01）の義務の材料。legal＝いまブロック宣言が通る防御側の個体（宣言済みは除く）、
 // affected＝そのうち【連刃】の効果を受ける個体（装甲などで受けない個体は除く。Q940〜Q942）。
 // ブロックに追加コストが要る間は支払いが任意なので、誰も義務を受けない（hasLegalBlocker と同じ扱い）
 export function renjinObligation(state: GameState, pid: PlayerId): { legal: CardInstance[]; affected: CardInstance[] } | null {
     const renjin = state.battle?.renjin
-    if (!renjin || !state.battle || state.battle.blockerInstanceId !== null) return null
+    if (!renjin || !state.battle || state.battle.blockerInstanceId !== null || !renjinActive(state)) return null
     const legal = battlers(state.players[pid]).filter((s) => validateBlock(state, pid, s.instanceId, undefined, undefined, true) === null)
     const attacker = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
     const tollFree =
@@ -1811,7 +1820,7 @@ export function blockerDesignateOffer(
     const defenderPid = opponentOf(attackerPid)
     const attacker = findBattler(state.players[attackerPid], battle.attackerInstanceId)
     if (!attacker || getCard(attacker.cardId).type !== "spirit") return null
-    const renjin = battle.renjin !== undefined
+    const renjin = renjinActive(state)
     if (!renjin && hasMustBlockAgainst(state, attackerPid, attacker)?.shinGekitotsu !== true) return null
     // 強制ブロック（mustBlock の指定個体）・複数体ブロック（blockRequiresCount）と重なると
     // 宣言の縛りが両立せず詰むため、そのアタックでは指定を出さない（簡略化）

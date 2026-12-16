@@ -841,6 +841,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `validateBlock`（fn）
 - `validatePass`（fn）
 - `validateEndTurn`（fn）：ターン終了の妥当性。「必ずアタック」制約（mustAttack）を持ち現在アタック可能な自分のスピリットが1体でもいれば拒否する（メイン・アタックステップ両方）
+- `renjinActive`（fn）：【連刃】が現在の時点で有効か。levels 指定時は発生源の現在Lvと照らす（Q18673：支払いでLv低下したら一時無効、フラッシュで復帰したら再有効）
 - `renjinObligation`（fn）：【連刃】（BS31-X01）の義務の材料。legal＝いまブロック宣言が通る防御側の個体（宣言済みは除く）、
 - `designatedBlockers`（fn）：BS31-004-1 で指定され、いまブロックできる個体（宣言済みの個体は除く）。
 - `blockerDesignateCandidates`（fn）：BS31-004-1 で指定できる候補：相手のスピリット/アルティメットで、Lv1以上、

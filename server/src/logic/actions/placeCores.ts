@@ -25,6 +25,7 @@ import { countedAmount } from "../counted"
 import { recordTargets } from "../record"
 import { placeCoresGather } from "./placeCoresGather"
 import { offerSeimeiReplace } from "../keywords/seimei"
+import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "../voidCoreReplace"
 
 type WidePlaceCores = Extract<EffectAction, { type: "placeCores" }>
@@ -50,7 +51,7 @@ export function isLegacyPlaceCores(action: WidePlaceCores): action is PlaceCores
             action.from === "self" ||
             action.from === "field" ||
             action.from === "destroyed" ||
-            (action.from === "life" && action.replacedFromVoid === true)) &&
+            (action.from === "life" && (action.replacedFromVoid === true || action.downTo !== undefined))) &&
         action.to !== "self" &&
         action.count !== "any"
     )
@@ -64,12 +65,17 @@ export function availableFromSource(
     from: PlaceCoresAction["from"],
     self: CardInstance | null,
     srcType?: CardType,
+    downTo?: number,
 ): number {
     const player = state.players[owner]
     switch (from) {
         case "void":
             return Number.POSITIVE_INFINITY
         case "life":
+            if (downTo !== undefined) {
+                const excess = Math.max(0, player.life - downTo)
+                return excess > 0 && canPayLife(state, lifeCostQuery(owner, excess, self)) ? excess : 0
+            }
             return availableReplacedLifeCores(state, owner, self, srcType)
         case "reserve":
             return normalReserveOf(player)
@@ -97,6 +103,7 @@ function takeFromSource(
     self: CardInstance | null,
     amount: number,
     srcType?: CardType,
+    downTo?: number,
 ): number {
     if (amount <= 0) return 0
     const player = state.players[owner]
@@ -104,6 +111,15 @@ function takeFromSource(
         case "void":
             return amount
         case "life":
+            if (downTo !== undefined) {
+                const excess = Math.max(0, player.life - downTo)
+                const taken = Math.min(amount, excess)
+                if (taken <= 0 || !canPayLife(state, lifeCostQuery(owner, taken, self))) return 0
+                player.life -= taken
+                recordLifeLoss(state, owner, taken, self, "cost")
+                settleLifeZero(state, owner)
+                return taken
+            }
             return takeReplacedVoidCores(state, owner, self, srcType, amount)
         // 案B-inside: [ソウルコア]は明示的な指定でだけ動く。取り出し上限は通常コア数
         case "reserve": {
@@ -169,7 +185,7 @@ function takeCapped(ctx: ActionCtx, action: PlaceCoresAction, to: string, want: 
         log(state, `${sourceName}：効果により、これ以上コアを置けなかった。`)
         return 0
     }
-    const taken = takeFromSource(state, owner, action.from, self, Math.min(want, allowed), srcType)
+    const taken = takeFromSource(state, owner, action.from, self, Math.min(want, allowed), srcType, action.downTo)
     if (allowed !== Infinity) recordCoreGain(state, owner, taken)
     return taken
 }
@@ -198,7 +214,7 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
         log(state, `${sourceName}：${blocked}ため発動しなかった。`)
         return
     }
-    const available = availableFromSource(state, owner, action.from, self, ctx.srcType)
+    const available = availableFromSource(state, owner, action.from, self, ctx.srcType, action.downTo)
     // countCounter（「〜1個につき」）は配り始める時点で数える（BS33-029-2。配る途中で置いたコアは数え直さない）
     const wanted = action.countCounter !== undefined && action.count !== "all"
         ? countedAmount(state, owner, self, action.count, action.countCounter, ctx.srcType, action.countMax)
@@ -208,7 +224,7 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
     let lifeTaken = action.lifeTakenCount ?? 0
     // 誘発が渡す出来事の対象（破壊された相手など）を置き先の選択と誤認しないよう、再入時だけ読む
     let pick = action.spreadRemaining !== undefined ? targetInstanceId : undefined
-    while (left > 0 && availableFromSource(state, owner, action.from, self, ctx.srcType) > 0) {
+    while (left > 0 && availableFromSource(state, owner, action.from, self, ctx.srcType, action.downTo) > 0) {
         const pool = placeCoresPoolCandidates(ctx, action)
         if (pool === SELF_REQUIRED) break
         const full = action.targets !== undefined && chosen.length >= action.targets
@@ -223,9 +239,9 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
             requestChoice(
                 state,
                 owner,
-                `${sourceName}：コアを置く${action.anyField ? "対象" : "スピリット"}を選んでください（あと${left}個まで）`,
+                `${sourceName}：コアを置く${action.anyField ? "対象" : "スピリット"}を選んでください（あと${left}個${action.downTo !== undefined ? "" : "まで"}）`,
                 candidates.map((c) => c.instanceId),
-                true,
+                action.downTo === undefined,
                 { ...action, spreadRemaining: left, spreadChosen: chosen, ...(lifeTaken > 0 ? { lifeTakenCount: lifeTaken } : {}) },
                 self,
             )
@@ -242,7 +258,19 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
         if (!chosen.includes(t.instanceId)) chosen = [...chosen, t.instanceId]
         left--
     }
-    if (action.from === "life" && lifeTaken > 0) finishReplacedLifeLoss(state, owner, lifeTaken)
+    if (action.from === "life" && lifeTaken > 0) {
+        if (action.downTo !== undefined) {
+            if (!state.winner) {
+                fireFieldEventTriggers(state, owner, "ownLifeLost", undefined, undefined, undefined, undefined, {
+                    lifeReduced: lifeTaken,
+                    lifeLossCause: { pid: owner, kind: "cost" },
+                    ...(action.noOwnBurst === true ? { lifeLossByNoOwnBurst: true } : {}),
+                })
+            }
+        } else {
+            finishReplacedLifeLoss(state, owner, lifeTaken)
+        }
+    }
 }
 
 // BS24-013（kind:"voidCoreRedirect"）：コアを置く側から見た相手が、効果でボイドからコアを置くとき、

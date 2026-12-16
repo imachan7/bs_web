@@ -133,6 +133,7 @@ import {
     validateSetNexus,
     validateSummon,
     validateTakeLife,
+    renjinActive,
     renjinObligation,
     blockerDesignateOffer,
     designatedBlockers,
@@ -1552,7 +1553,7 @@ export function continueBlockDeclaration(state: GameState, pid: PlayerId, instan
     if (!state.battle) return "バトルが発生していません"
     // 【連刃】（BS31-X01）：2体でブロックし同時にバトルする。1体目を宣言したら2体目を選ぶ待ちを立て、
     // 義務を受ける個体が宣言済みの1体だけ（または誰も受けない）ときだけ1体で確定できる（Q939〜Q942）
-    if (state.battle.renjin) {
+    if (renjinActive(state)) {
         const declared = [...(state.battle.pendingBlockerIds ?? []), instanceId]
         if (declared.length >= 2) {
             delete state.battle.pendingBlockerIds

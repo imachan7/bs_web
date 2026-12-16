@@ -1042,8 +1042,14 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "deckRule" // デッキ構築の規則。継続効果ではなく印（盤面では読まない。validateDeckCards が読む）
+          kind: "deckRule" // デッキ構築の規則。継続効果ではなく印（盤面では読まない。deckCopyLimit が読む）
           rule: "anyCopies" // 同名カードの枚数上限を外す（CP13-01）
+      }
+    | {
+          id: string
+          kind: "deckRule" // カード自身の文面による同名カードの枚数上限（SJ15-02。deckPolicy の公式禁止・制限リストとは別。2026-12-16 確認）
+          rule: "maxCopies"
+          count: number
       }
     | {
           id: string

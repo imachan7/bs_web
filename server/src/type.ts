@@ -303,7 +303,7 @@ export interface BattleState {
     attackerInstanceId: string
     blockerInstanceId: string | null // **実際にバトルするブロッカー**。複数体ブロック（blockRequiresCount）でも1体しか入らない
     coBlockerInstanceId?: string // 【連刃】で同時にバトルする2体目のブロッカー（BS31-X01）。無いバトルは1体ブロックで現行どおり
-    renjin?: { sourceInstanceId: string; seq: number; sourceColors: Color[] } // 【連刃】の義務（action renjin が立てる）。バトル側に持つので、合体アタッカーが破壊されてブレイヴが残っても義務と比較は残る（Q5331）。seq は指定アタックとの後勝ち判定（Q943）。sourceColors は義務を受けない個体（装甲等）の判定用に発揮時の色を控える
+    renjin?: { sourceInstanceId: string; seq: number; sourceColors: Color[]; levels?: number[] } // 【連刃】の義務（action renjin が立てる）。バトル側に持つので、合体アタッカーが破壊されてブレイヴが残っても義務と比較は残る（Q5331）。seq は指定アタックとの後勝ち判定（Q943）。sourceColors は義務を受けない個体（装甲等）の判定用に発揮時の色を控える。levels 指定時は義務判定で発生源の現在Lvと照らす（Q18673）
     designatedBlockerIds?: string[] // BS31-004-1 でアタック側が指定したブロッカー（真・激突なら1体、連刃なら可能な限り2体）。宣言はこの個体に縛られ、疲労状態でもブロックできる。指定個体が全員ブロックできなくなったら指定は無いものとして通常の義務に戻る。防御側の画面にも出す（viewFor は battle をそのまま写す）
     directedSeq?: number // 指定アタックが最後に成立した順序（【連刃】との後勝ち判定 Q943。宣言型はアタック宣言時＝最小）
     directedMustTarget?: { maxBp?: number } // mustBeAttackTarget の mandatoryAttack（BS31-048-3）による指定アタックの印。ブロック確定の直前に、アタッカーの実効BPが maxBp を超えた／指定先からブロックされない状態なら指定アタックは無効になり通常アタックに戻る（Q5309）。canDirectAttack 由来の指定アタックには付けない

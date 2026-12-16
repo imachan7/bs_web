@@ -617,6 +617,11 @@ function ownFieldNameAtLeastMet(board: Board, pid: PlayerId, cond: { nameContain
     return n >= cond.count
 }
 
+// SJ15-05-2：指定カード名の自分のスピリットがそれぞれ1体以上いるか（名前扱い込み・待機状態込み・スピリット限定）
+function ownFieldHasNamesMet(board: Board, pid: PlayerId, names: string[]): boolean {
+    return names.every((name) => board.players[pid].field.spirits.some((sp) => cardNameIs(sp, name)))
+}
+
 // scope:"self" のコスト置換の condition（手札の自身形と、F6 のトラッシュの自身形で共通）
 function costSetSelfConditionMet(
     board: Board,
@@ -678,6 +683,9 @@ function costSetSelfConditionMet(
     if (effect.condition !== undefined && "ownFieldNameAtLeast" in effect.condition) {
         if (!ownFieldNameAtLeastMet(board, pid, effect.condition.ownFieldNameAtLeast)) return false
     }
+    if (effect.condition !== undefined && "ownFieldHasNames" in effect.condition) {
+        if (!ownFieldHasNamesMet(board, pid, effect.condition.ownFieldHasNames)) return false
+    }
     return true
 }
 
@@ -720,6 +728,9 @@ export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, 
             }
             if (effect.condition !== undefined && "ownFieldNameAtLeast" in effect.condition) {
                 if (!ownFieldNameAtLeastMet(board, pid, effect.condition.ownFieldNameAtLeast)) continue
+            }
+            if (effect.condition !== undefined && "ownFieldHasNames" in effect.condition) {
+                if (!ownFieldHasNamesMet(board, pid, effect.condition.ownFieldHasNames)) continue
             }
             if (effect.familyFilter !== undefined) {
                 const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
@@ -827,6 +838,9 @@ export function costSetOverride(
             // F29：場の発生源版でも名前条件を読む（ネクサス配置コストへの経路も同じ effectiveCost）
             if (effect.condition !== undefined && "ownFieldNameAtLeast" in effect.condition) {
                 if (!ownFieldNameAtLeastMet(board, pid, effect.condition.ownFieldNameAtLeast)) continue
+            }
+            if (effect.condition !== undefined && "ownFieldHasNames" in effect.condition) {
+                if (!ownFieldHasNamesMet(board, pid, effect.condition.ownFieldHasNames)) continue
             }
             if (effect.familyFilter !== undefined) {
                 const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
