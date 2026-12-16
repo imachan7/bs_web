@@ -732,6 +732,7 @@ export type ResumeFrame =
           after?: {
               // 全体を破壊し終えたあとの処理（破壊できた数を使うもの）
               drawPerDestroyed?: number
+              memberDrawPerDestroyed?: { ids: string[]; count: number }[] // simultaneous のメンバーごとの drawPerDestroyed：各メンバーの ids のうち実際に破壊できた体数×count を引く（PX15-07）
               millPerDestroyed?: number
               voidCoreToSelfPerDestroyed?: true
               selfInstanceId?: string // voidCoreToSelfPerDestroyed の置き先

@@ -750,21 +750,23 @@ export function commitOrDefer(state: GameState, ownerPid: PlayerId, inst: CardIn
 // バッチの確定中は「残す」の確認を立てない（deferKeeps）。1体目の確定で順番の質問が
 // 中断すると、2体目の確定が同じ handleAction 内で盤面を変えて中断ガードに触れるため。
 // 確認は全員の確定が終わってから1回だけ flush する（#869 §C の相打ち）。
-function flushDeferredCommits(state: GameState): { count: number; symbols: number } {
+function flushDeferredCommits(state: GameState): { count: number; symbols: number; ids: string[] } {
     const group = state.destroyGroup
     const deferred = group?.deferred ?? []
     if (group) group.deferred = []
     let n = 0
     let symbols = 0
+    const ids: string[] = []
     for (const d of deferred) {
         const inst = findBattler(state.players[d.pid], d.instanceId)
         if (!inst || !isTrashWaiting(inst)) continue
         symbols += instanceSymbolCount(inst)
         commitPendingDestruction(state, d.pid, inst, true)
+        ids.push(d.instanceId)
         n++
     }
     if (n > 0) flushBraveKeeps(state)
-    return { count: n, symbols }
+    return { count: n, symbols, ids }
 }
 
 export function resumeDestroyCommit(
@@ -1153,7 +1155,7 @@ function startDestroyBatch(state: GameState, frame: DestroyBatchFrame): number {
         recordDestroyedCount(state, entries.length, state.destroyGroup?.recordScope)
         recordDestroyedSymbols(state, entries.reduce((sum, e) => sum + instanceSymbolCount(e.inst), 0), state.destroyGroup?.recordScope)
         restoreDestroyGroup(state, frame.prevGroup)
-        applyDestroyBatchAfter(state, frame.ownerPid, entries.length, frame.after)
+        applyDestroyBatchAfter(state, frame.ownerPid, entries.length, frame.after, entries.map((e) => e.inst.instanceId))
         return entries.length
     }
     return runDestroyQueue(state, frame, entries)
@@ -1194,7 +1196,7 @@ function finishDestroyBatch(state: GameState, frame: DestroyBatchFrame): number 
             return 0
         }
     }
-    const { count: destroyed, symbols } = finishDestroyGroup(state, frame.context, frame.settle === true)
+    const { count: destroyed, symbols, ids: destroyedIds } = finishDestroyGroup(state, frame.context, frame.settle === true)
     // 効果の出口の settleDerived での破壊確定：確定で継続効果が消えて合体条件・合体数上限が崩れたら、
     // 確定の直後・この後に続く誘発（破壊後バースト等）の前に分離する（#885・imachan7 回答 2026-12-09）。
     // 効果の出口の分離では付与元がまだ破壊待機で効果が残っているため分離できない。
@@ -1220,7 +1222,7 @@ function finishDestroyBatch(state: GameState, frame: DestroyBatchFrame): number 
     }
     restoreDestroyGroup(state, frame.prevGroup)
     // 後処理が選択待ちで止まったら、バーストは handleAction 末尾の fireQueuedDestroyBursts が解決後に拾う
-    if (!state.winner) applyDestroyBatchAfter(state, frame.ownerPid, destroyed, frame.after)
+    if (!state.winner) applyDestroyBatchAfter(state, frame.ownerPid, destroyed, frame.after, destroyedIds)
     // グループの外（入れ子の破壊でなければ）に戻ったところで、破壊後バーストをまとめて発火する
     if (!state.destroyGroup && !frame.deferBurst) fireQueuedDestroyBursts(state)
     return destroyed
@@ -1234,14 +1236,14 @@ export function resumeDestroyBatch(state: GameState, frame: DestroyBatchFrame): 
 }
 
 // 確定した体数を数え、「この効果で破壊した数」として記録する。context が無い破壊は確定数で代用
-function finishDestroyGroup(state: GameState, context?: DestroyContext, settle?: boolean): { count: number; symbols: number } {
+function finishDestroyGroup(state: GameState, context?: DestroyContext, settle?: boolean): { count: number; symbols: number; ids: string[] } {
     const scope = state.destroyGroup?.recordScope
-    const { count: n, symbols } = flushDeferredCommits(state)
+    const { count: n, symbols, ids } = flushDeferredCommits(state)
     if (!settle) {
         recordDestroyedCount(state, context ? (context.trashedCount ?? 0) : n, scope)
         recordDestroyedSymbols(state, symbols, scope)
     }
-    return { count: n, symbols }
+    return { count: n, symbols, ids }
 }
 
 export function restoreDestroyGroup(state: GameState, prev: GameState["destroyGroup"]): void {
@@ -1256,12 +1258,21 @@ export function applyDestroyBatchAfter(
     ownerPid: PlayerId,
     destroyed: number,
     after: Extract<ResumeFrame, { kind: "destroyBatch" }>["after"],
+    destroyedIds?: readonly string[],
 ): void {
     if (!after) return
     // thenDrawFixed：破壊できた数によらず固定枚数ドロー（「その後」）。0体破壊でも発火する
     if (after.thenDrawFixed) draw(state, ownerPid, after.thenDrawFixed)
     if (destroyed <= 0) return
     if (after.drawPerDestroyed) draw(state, ownerPid, destroyed * after.drawPerDestroyed)
+    if (after.memberDrawPerDestroyed && after.memberDrawPerDestroyed.length > 0 && destroyedIds) {
+        const destroyedSet = new Set(destroyedIds)
+        let total = 0
+        for (const m of after.memberDrawPerDestroyed) {
+            total += m.ids.filter((id) => destroyedSet.has(id)).length * m.count
+        }
+        if (total > 0) draw(state, ownerPid, total)
+    }
     if (after.millPerDestroyed) {
         // 破棄されるのは効果の持ち主から見た相手のデッキ。体数ぶんの破棄も「相手へのデッキ破棄効果」なので
         // 【強化】（青）の +1枚を最終枚数に足す（BS19_PLAN §2.1）
