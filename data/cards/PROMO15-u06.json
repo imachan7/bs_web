@@ -1,0 +1,595 @@
+[
+  {
+    "cardId": "SJ15-08",
+    "name": "烈火槍神撃",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、自分のスピリット1体をBP+4000する。\nそのスピリットがBPを比べ相手のスピリット/アルティメットだけを破壊したとき、自分はデッキから2枚ドローする。",
+    "effects": [
+      {
+        "id": "SJ15-08-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 4000
+            },
+            {
+              "type": "grantTrigger",
+              "trigger": "onBattleWin",
+              "action": {
+                "type": "draw",
+                "count": 2
+              },
+              "targetFilter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ],
+          "duration": "turn",
+          "side": "own",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ15-09",
+    "name": "戦極アシュラドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "戦極",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3：フラッシュ『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、自分のスピリット1体を破壊し、そのスピリットのBPとシンボルすべてを、このスピリットに追加する。\nLv2･Lv3『お互いのアタックステップ』\n系統：「戦極」を持つ自分のスピリットが破壊されたとき、BP5000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "SJ15-09-e1",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": "selfAttacking",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "moveSoulCore",
+                "from": "self",
+                "to": "trash"
+              },
+              {
+                "type": "destroy",
+                "side": "own",
+                "count": 1,
+                "addBpSymbolsToSelf": true
+              }
+            ]
+          },
+          "then": {
+            "type": "sequence",
+            "actions": []
+          }
+        }
+      },
+      {
+        "id": "SJ15-09-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "family": "戦極"
+        },
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 5000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ15-10",
+    "name": "甲蛾忍ゼロカゲ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【Sバースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\n相手のスピリット1体を疲労させる。この効果でBP5000以下のスピリットが疲労したとき、そのスピリットをデッキの下に戻す。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "SJ15-10-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "filter": {
+                "lastTarget": true,
+                "maxBp": 5000
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ15-11",
+    "name": "実食！ウサキチくん",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv2『相手によるこのスピリットの破壊時』\nBP8000以下の相手のスピリット1体を破壊する。\nこのスピリットに[ソウルコア]が置かれているとき、さらに、このスピリットのコア1個を自分のライフに置くことができる。",
+    "effects": [
+      {
+        "id": "SJ15-11-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 8000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfHasSoulCore": true
+              },
+              "then": {
+                "type": "chooseActionMode",
+                "modes": [
+                  {
+                    "label": "このスピリットのコア1個を自分のライフに置く",
+                    "actions": [
+                      {
+                        "type": "placeCores",
+                        "from": "destroyed",
+                        "to": "life",
+                        "count": 1
+                      }
+                    ]
+                  },
+                  {
+                    "label": "置かない",
+                    "actions": []
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ15-12",
+    "name": "なんて古っ代！ファラオくん",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "覇皇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにあるブレイヴカード1枚を手札に戻す。\n召喚コストに[ソウルコア]を使用していたら、かわりに、自分の手札かトラッシュにあるブレイヴカード1枚を、コストを支払わずに召喚できる。\nLv2『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "SJ15-12-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "chooseActionMode",
+            "modes": [
+              {
+                "label": "手札のブレイヴカードを召喚する",
+                "actions": [
+                  {
+                    "type": "summon",
+                    "declinable": true,
+                    "from": "hand",
+                    "bravesOnly": true
+                  }
+                ]
+              },
+              {
+                "label": "トラッシュのブレイヴカードを召喚する",
+                "actions": [
+                  {
+                    "type": "moveCards",
+                    "declinable": true,
+                    "from": "trash",
+                    "dest": "summon",
+                    "count": 1,
+                    "pick": {
+                      "cardType": "brave"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "else": {
+            "type": "moveCards",
+            "from": "trash",
+            "count": 1,
+            "dest": "hand",
+            "pick": {
+              "cardType": "brave"
+            }
+          }
+        }
+      },
+      {
+        "id": "SJ15-12-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 5000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ15-13",
+    "name": "武者磁威駆振偉努",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "戦極",
+      "武竜",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 10,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3･Lv4：フラッシュ【覚醒】\n自分のスピリットのコアを、好きなだけこのスピリットに置くことができる。\nLv2･Lv3･Lv4\nこのスピリットに[ソウルコア]が置かれている間、【覚醒】を持つ自分のスピリットすべてをBP+10000する。",
+    "effects": [
+      {
+        "id": "SJ15-13-e1",
+        "kind": "keyword",
+        "keyword": "awaken",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "id": "SJ15-13-e2",
+        "kind": "aura",
+        "levels": [
+          2,
+          3,
+          4
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "keyword": "awaken"
+          },
+          "amount": 10000,
+          "condition": {
+            "selfHasSoulCore": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ15-14",
+    "name": "激武龍テンジョウ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "起導者",
+      "戦極",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のネクサスすべてを破壊する。\nこの効果で破壊したネクサス1つにつき、自分はデッキから1枚ドローする。\nLv2･Lv3【起導：全色】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、自分のSバースト1つをただちに発動させる。",
+    "effects": [
+      {
+        "id": "SJ15-14-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "nexus": "only",
+          "count": 1,
+          "all": true,
+          "drawPerDestroyed": 1
+        }
+      },
+      {
+        "id": "SJ15-14-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "keyword": "kido",
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "activateBurstIgnoringCondition",
+            "from": "set",
+            "filter": {
+              "hasSBurst": true
+            },
+            "via": "kido"
+          }
+        }
+      }
+    ]
+  }
+]

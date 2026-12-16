@@ -1268,6 +1268,26 @@ export function applyDestroyBatchAfter(
         const kyoka = kyokaBonus(state, ownerPid, "deckMill")
         millDeck(state, opponentOf(ownerPid), destroyed * after.millPerDestroyed + kyoka, ownerPid)
     }
+    if (after.addBpSymbols) {
+        // SJ15-09-1：破壊した個体のBPとシンボルすべてを、このバトルの間 self へ追加する。
+        // 内訳は破壊した時点のものを after 引数で運んである。self 自身を破壊した／self が場を離れていたら追加先が無い
+        const self = findInstanceAnywhere(state, after.addBpSymbols.selfInstanceId)
+        const onField = self !== undefined && !self.waiting && [...state.players[ownerPid].field.spirits, ...state.players[ownerPid].field.ultimates].some((x) => x.instanceId === self.instanceId)
+        if (self && onField) {
+            const counts = new Map<string, number>()
+            for (const sym of after.addBpSymbols.symbols) counts.set(sym, (counts.get(sym) ?? 0) + 1)
+            resolveAction(state, ownerPid, self, {
+                type: "timedEffect",
+                target: "self",
+                duration: "battle",
+                content: [
+                    { type: "bp", amount: after.addBpSymbols.bp },
+                    ...[...counts].map(([color, count]) => ({ type: "symbolAdd" as const, color: color as never, count })),
+                ],
+            })
+            log(state, `${getCard(self.cardId).name}は、破壊したスピリットのBP${after.addBpSymbols.bp}とシンボル${after.addBpSymbols.symbols.length}つをこのバトルの間追加した。`)
+        }
+    }
     if (after.voidCoreToSelfPerDestroyed && after.selfInstanceId) {
         const self = findInstanceAnywhere(state, after.selfInstanceId)
         if (self) {

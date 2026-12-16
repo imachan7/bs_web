@@ -47,7 +47,7 @@ import {
     voidCoreToOwnTrash,
     placeCoresOnSpirit,
 } from "../EffectModules"
-import { battlers, displayLevel, effectiveBp, fieldCandidates, instBaseCost, instColors, instHasColor, instMatchesCostFilter, matchesTarget, spiritHasKeyword, uTriggerDestroyBpBonusOn } from "../../../../shared/rules"
+import { battlers, displayLevel, effectiveBp, instanceSymbolMarks, fieldCandidates, instBaseCost, instColors, instHasColor, instMatchesCostFilter, matchesTarget, spiritHasKeyword, uTriggerDestroyBpBonusOn } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { payCoresFromFieldOrReserveToTrash } from "./cores"
 import { COLOR_LABELS } from "../../../../data/constants"
@@ -180,6 +180,13 @@ function distinctOpponentTrashMagicColors(state: GameState, opp: PlayerId): numb
 function fixedCount(a: DestroyAction, count: number, append = false): DestroyAction {
     const { countCounter: _counted, ...rest } = a
     return { ...rest, count, countPerOpponentTrashMagicColors: false, ...(append ? { recordAppend: true } : {}) }
+}
+
+// addBpSymbolsToSelf（SJ15-09-1）：破壊する個体の破壊した時点の実効BPとシンボルの内訳を、
+// 破壊バッチの after 引数へ載せて運ぶ。実際に破壊できたときだけ removal の後処理が self へ追加する
+function addBpSymbolsAfter(ctx: ActionCtx, action: DestroyAction, targetPid: PlayerId, target: CardInstance) {
+    if (!action.addBpSymbolsToSelf || !ctx.self) return {}
+    return { addBpSymbols: { bp: effectiveBp(ctx.state, targetPid, target), symbols: instanceSymbolMarks(target), selfInstanceId: ctx.self.instanceId } }
 }
 
 const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void => {
@@ -356,7 +363,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
             }
             // drawPerDestroyed（BS11-006）は「実際に破壊できた数」を数える必要があるので、
             // 数え方と中断の扱いを持っている destroyTargetsBatch を通す
-            if (action.drawPerDestroyed || action.millPerDestroyed || action.thenDrawFixed) {
+            if (action.drawPerDestroyed || action.millPerDestroyed || action.thenDrawFixed || action.addBpSymbolsToSelf) {
                 destroyTargetsBatch(
                     state,
                     owner,
@@ -366,6 +373,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                         ...(action.drawPerDestroyed ? { drawPerDestroyed: action.drawPerDestroyed } : {}),
                         ...(action.millPerDestroyed ? { millPerDestroyed: action.millPerDestroyed } : {}),
                         ...(action.thenDrawFixed ? { thenDrawFixed: action.thenDrawFixed } : {}),
+                        ...addBpSymbolsAfter(ctx, action, found.pid, found.inst),
                         ...(self ? { selfInstanceId: self.instanceId } : {}),
                     },
                 )
@@ -475,6 +483,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                 ...(action.drawPerDestroyed ? { drawPerDestroyed: action.drawPerDestroyed } : {}),
                 ...(action.millPerDestroyed ? { millPerDestroyed: action.millPerDestroyed } : {}),
                 ...(action.thenDrawFixed ? { thenDrawFixed: action.thenDrawFixed } : {}),
+                ...(passed.length === 1 ? addBpSymbolsAfter(ctx, action, findSpiritAny(state, passed[0]!)!.pid, findSpiritAny(state, passed[0]!)!.inst) : {}),
                 ...(self ? { selfInstanceId: self.instanceId } : {}),
             },
         )
