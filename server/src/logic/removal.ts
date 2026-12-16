@@ -689,6 +689,7 @@ function collectDestroyTriggers(
                 vanishEvent: vanishWaiting.event,
                 eventTargetIds: [inst.instanceId],
                 ownerAction,
+                byAwaken: vanishWaiting.byAwaken === true,
                 families,
                 costs: instAllCosts(inst),
             }, [inst], undefined, undefined, true, late ?? items,

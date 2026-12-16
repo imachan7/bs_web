@@ -173,8 +173,9 @@ export function fireFieldEventTriggers(
         causeExtraTypes?: CardType[]
         refreshExtraSourceTypes?: CardType[]
         cause?: "kyoshu"
-        // event: "anySpiritVanished" 限定：消滅した個体の持ち主自身の行動による消滅か（vanishedBy:"ownerAction"）
+        // event: "anySpiritVanished" 限定：消滅した個体の持ち主自身の行動による消滅か（vanishedBy:"ownerAction"）／【覚醒】による消滅か（vanishedBy:"awaken"）
         ownerAction?: boolean
+        byAwaken?: boolean
         // event: "opponentSpiritVanished" | "anySpiritVanished" 限定：同時に消滅したグループの待機の出来事の id。
         // 解決する時点でこの待機が1体でも残っていれば発揮する（CONFIRMED_RULES 2026-11-26）
         vanishEvent?: string
@@ -549,6 +550,7 @@ export function fireFieldEventTriggers(
                 if (!ownKillerIds.has(eventInfo.killerInstanceId)) continue
             }
             if (effect.vanishedBy === "ownerAction" && eventInfo?.ownerAction !== true) continue
+            if (effect.vanishedBy === "awaken" && eventInfo?.byAwaken !== true) continue
             // 下のカード1枚につき繰り返す効果は、下のカードが無い消滅では出さない（repeatTimes の既定は1回）
             if (event === "anySpiritVanished" && effect.repeatPerCount && !eventCount) continue
             if (effect.destroyedMaxBp !== undefined && !(eventInfo?.destroyedBp !== undefined && eventInfo.destroyedBp <= effect.destroyedMaxBp)) continue

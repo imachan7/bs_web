@@ -1,0 +1,522 @@
+[
+  {
+    "cardId": "BSC20-001",
+    "name": "征矢龍ビョウハ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "家臣",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2：フラッシュ【覚醒】\n自分のスピリットのコアを、好きなだけこのスピリットに置くことができる。\nLv2『お互いのアタックステップ』\n【覚醒】でこのスピリット以外の自分のスピリットが消滅したとき、BP4000以下の相手のスピリット1体を破壊する。\nさらに、このスピリットに[ソウルコア]が置かれているとき、自分はデッキから2枚ドローする。",
+    "effects": [
+      {
+        "id": "BSC20-001-e1",
+        "kind": "keyword",
+        "keyword": "awaken",
+        "levels": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "BSC20-001-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritVanished",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "excludeSelf": true
+        },
+        "vanishedBy": "awaken",
+        "selfMode": "source",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 4000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfHasSoulCore": true
+              },
+              "then": {
+                "type": "draw",
+                "count": 2
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC20-002",
+    "name": "炎神獣ホムラウルフ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "家臣",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP10000以下の相手のスピリット/アルティメット1体を破壊する。\n召喚コストに[ソウルコア]を使用していたら、さらに、自分の手札にある赤のブレイヴカード1枚を、コストを支払わずに召喚できる。\n【合体時】Lv2･Lv3『お互いのアタックステップ』\n自分のスピリット/アルティメットの効果で相手のスピリットを破壊したとき、自分はデッキから2枚ドローする。",
+    "effects": [
+      {
+        "id": "BSC20-002-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 10000,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "summon",
+                "from": "hand",
+                "bravesOnly": true,
+                "colorFilter": "red",
+                "declinable": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC20-002-e2",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "phase": "attack",
+        "destroyedByOwnEffect": {
+          "sourceTypes": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "draw",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC20-003",
+    "name": "猛龍将ハグンドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "武竜",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3：フラッシュ【覚醒】\n自分のスピリットのコアを、好きなだけこのスピリットに置くことができる。\nLv1･Lv2･Lv3『自分のアタックステップ』\nソウルコアが置かれている自分のスピリットをBP+10000する。\nLv2･Lv3『お互いのアタックステップ』\n【覚醒】でこのスピリット以外の自分のスピリットが消滅したとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BSC20-003-e1",
+        "kind": "keyword",
+        "keyword": "awaken",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BSC20-003-e2",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "hasSoulCore": true
+          },
+          "amount": 10000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      },
+      {
+        "id": "BSC20-003-e3",
+        "kind": "fieldEvent",
+        "event": "anySpiritVanished",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "excludeSelf": true
+        },
+        "vanishedBy": "awaken",
+        "selfMode": "source",
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC20-004",
+    "name": "ボーン・ウィゼル",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv2『相手のアタックステップ開始時』\n相手は、相手のスピリット1体のコア1個を相手のリザーブに置く。\nこのスピリットに[ソウルコア]が置かれているとき、かわりに、相手は、相手のスピリット1体のコア2個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BSC20-004-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "opponent",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "if",
+          "cond": {
+            "selfHasSoulCore": true
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "target": "one",
+            "count": 2,
+            "to": "reserve",
+            "chooser": "owner"
+          },
+          "else": {
+            "type": "removeCores",
+            "side": "opponent",
+            "target": "one",
+            "count": 1,
+            "to": "reserve",
+            "chooser": "owner"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC20-005",
+    "name": "蛇法師ズダ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "夜族",
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n召喚コストに[ソウルコア]を使用していたら、自分はデッキから1枚ドローする。\nLv2･Lv3\n自分のトラッシュからコスト6以上のスピリットが召喚されたとき、相手のスピリット/アルティメット1体のコアを、1個だけになるように相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BSC20-005-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BSC20-005-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          2,
+          3
+        ],
+        "summonedFrom": "trash",
+        "costFilter": {
+          "min": 6
+        },
+        "selfMode": "source",
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "target": "one",
+          "count": "all",
+          "leaveAtLeast": 1,
+          "to": "reserve",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC20-006",
+    "name": "妖術師ムメイ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "夜族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ『お互いのアタックステップ』\n召喚コストに[ソウルコア]を使用することで、自分のトラッシュにあるこのスピリットカードを召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n疲労状態のBP10000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC20-006-e1",
+        "kind": "flashSummonFromTrash",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "payRequirement": "soulCore"
+      },
+      {
+        "id": "BSC20-006-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 10000,
+            "rested": true
+          }
+        }
+      }
+    ]
+  }
+]
