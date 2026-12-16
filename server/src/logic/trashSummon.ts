@@ -224,7 +224,9 @@ export function doTrashSummon(state: GameState, pid: PlayerId, trashIndex: numbe
     const cardId = player.trashCards[trashIndex]!
     const card = getCard(cardId)
     const permit = activeTrashSummonPermit(state, pid, cardId)
-    if (permit) noteCoverage(permit.effect, permit.kind)
+    // 計測の検査（part160）は kind を文字列のまま探すので、分けて書く
+    if (permit?.kind === "trashSummonGrant") noteCoverage(permit.effect, "trashSummonGrant")
+    else if (permit?.kind === "flashSummonFromTrash") noteCoverage(permit.effect, "flashSummonFromTrash")
     // 《継召》：除外は召喚するカードを取り出す前に、インデックスの大きい順に抜く
     const exSymbols = exReductionSymbolsOf(state, pid, card, trashIndex, opts.exReductionTrashIndices)
     const symbols = typeof exSymbols === "string"? []: exSymbols
