@@ -1788,7 +1788,7 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
 // 誘発の列を解決し終えた後：この出来事でまだ戻す待機のカードを移す。途中で破壊されて待機が変わったカードは、ここでは移さない（C4）
 export function moveReturned(state: GameState, event: string, order?: string[]): void {
     if (suspendReturnMoveOrderIfNeeded(state, event, order)) return
-    const moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst"; byOpponent?: true; sourcePid?: PlayerId }[] = []
+    const moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst"; byOpponent?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[] }[] = []
     const rank = (inst: CardInstance): number => {
         if (inst.waiting?.kind === "return" && inst.waiting.rank !== undefined) return inst.waiting.rank
         if (!order) return 0
@@ -1868,13 +1868,37 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                     ...(sourceName !== undefined ? { sourceName } : {}),
                 })
             }
-            moved.push({ pid, inst, to: pb.to, ...(pb.byOpponent ? { byOpponent: true as const } : {}), ...(pb.sourcePid !== undefined ? { sourcePid: pb.sourcePid } : {}) })
+            moved.push({
+                pid,
+                inst,
+                to: pb.to,
+                ...(pb.byOpponent ? { byOpponent: true as const } : {}),
+                ...(pb.sourcePid !== undefined ? { sourcePid: pb.sourcePid } : {}),
+                ...(pb.sourceType !== undefined ? { sourceType: pb.sourceType } : {}),
+                ...(pb.extraSourceTypes !== undefined ? { extraSourceTypes: pb.extraSourceTypes } : {}),
+            })
         }
     }
     if (moved.length === 0) return
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const gained = moved.filter((m) => m.pid === pid && m.to === "hand" && !isTokenCard(m.inst.cardId))
-        if (gained.length > 0) notifyHandGained(state, pid, gained.length, gained.find((m) => m.sourcePid !== undefined)?.sourcePid)
+        if (gained.length > 0) {
+            const src = gained.find((m) => m.sourcePid !== undefined)
+            notifyHandGained(
+                state,
+                pid,
+                gained.length,
+                src?.sourcePid,
+                undefined,
+                src?.sourcePid !== undefined
+                    ? {
+                          causePid: src.sourcePid,
+                          ...(src.sourceType !== undefined ? { causeType: src.sourceType } : {}),
+                          ...(src.extraSourceTypes !== undefined ? { causeExtraTypes: src.extraSourceTypes } : {}),
+                      }
+                    : undefined,
+            )
+        }
     }
     flushBraveKeeps(state)
     if (state.pendingChoice) {

@@ -1628,6 +1628,12 @@ export function burstActivationForbidden(board: Board, holderPid: PlayerId, even
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "globalConstraint") continue
             const c = effect.constraint
+            if (c.type === "noBurstActivation") {
+                if (!entryActive(board, opp, source, effect, level)) continue
+                if (!globalConstraintWindowOpen(board, effect, opp)) continue
+                noteCoverage(effect, "globalConstraint")
+                return true
+            }
             if (c.type === "noBurstActivationByEvent") {
                 if (!c.events.includes(event) || !entryActive(board, opp, source, effect, level)) continue
                 if (!globalConstraintWindowOpen(board, effect, opp)) continue
