@@ -5,7 +5,7 @@
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
-import { effectSources, hostsOf, instColors, isVirtualSource } from "../../../shared/rules"
+import { battlePartnerMatchesKinds, effectSources, hostsOf, instColors, isVirtualSource } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
@@ -13,7 +13,7 @@ import { fireBattleWonTriggers } from "./stepTriggers"
 import { fireTrigger, isStillOnField } from "./triggers"
 import { resolveAction } from "./EffectModules"
 import { levelStillMet } from "./levelRecheck"
-import { withWaitingEvent, currentLevel, findBattler, findInstanceAnywhere, getCard } from "./GameState"
+import { withWaitingEvent, currentLevel, findBattler, findInstanceAnywhere, getCard, opponentOf } from "./GameState"
 import { findSpiritAny } from "./EffectModules"
 
 export type BattleWinner = { pid: PlayerId; instanceId: string; role: "attacker" | "blocker" }
@@ -193,4 +193,105 @@ export function collectBattleOpponentLeftTriggers(
             )
         },
     })
+}
+
+// 通常バトル（指定アタック含む）でバトルしている相手が手段を問わず消滅/破壊されたとき解決する battleWon（onBattleOpponentLeft。BSC22-071-1・BSC22-X03-2）。
+// 離脱した側がブロッカー（coBlocker・指定アタック相手含む）ならアタッカー側、アタッカーならブロッカー側の発生源を走査する。
+export function collectNormalBattleOpponentLeftTriggers(
+    state: GameState,
+    leavingPid: PlayerId,
+    leavingInst: CardInstance,
+    collect: CollectedTrigger[],
+    seen?: Set<string>,
+    alreadyCommitted?: true,
+): void {
+    const battle = state.battle
+    if (!battle) return
+    const attackerPid = state.turnPlayer
+    const defenderPid = opponentOf(attackerPid)
+    let triggerPid: PlayerId
+    let role: "attacker" | "blocker"
+    let partnerIds: string[]
+    if (
+        leavingPid === defenderPid &&
+        (battle.blockerInstanceId === leavingInst.instanceId ||
+            battle.coBlockerInstanceId === leavingInst.instanceId ||
+            battle.directedOpponents?.includes(leavingInst.instanceId) === true)
+    ) {
+        triggerPid = attackerPid
+        role = "attacker"
+        partnerIds = [battle.attackerInstanceId]
+    } else if (leavingPid === attackerPid && battle.attackerInstanceId === leavingInst.instanceId) {
+        triggerPid = defenderPid
+        role = "blocker"
+        partnerIds = [battle.blockerInstanceId, battle.coBlockerInstanceId].filter((id): id is string => id !== null && id !== undefined)
+    } else {
+        return
+    }
+    const partners = partnerIds
+        .map((id) => findBattler(state.players[triggerPid], id))
+        .filter((p): p is CardInstance => p !== undefined)
+    if (partners.length === 0) return
+
+    const leavingStillValid = (): boolean => {
+        if (alreadyCommitted) {
+            const found = findSpiritAny(state, leavingInst.instanceId)
+            return found === null || isTrashWaiting(found.inst)
+        }
+        return isTrashWaiting(leavingInst)
+    }
+
+    for (const partner of partners) {
+        for (const inst of effectSources(state, triggerPid)) {
+            if (inst.waiting?.kind === "vanish" || inst.waiting?.kind === "return") continue
+            const card = getCard(inst.cardId)
+            const level = currentLevel(inst).level
+            for (const effect of card.effects) {
+                if (effect.kind !== "battleWon" || effect.onBattleOpponentLeft !== true) continue
+                if (effect.role !== "any" && effect.role !== role) continue
+                if (effect.selfOnly && inst.instanceId !== partner.instanceId && !hostsOf(state.players[triggerPid], inst).some((h) => h.instanceId === partner.instanceId)) continue
+                if (effect.lentOnly && !isVirtualSource(inst)) continue
+                if (!entryActive(state, triggerPid, inst, effect, level)) continue
+                if (effect.turn === "own" && triggerPid !== state.turnPlayer) continue
+                if (effect.turn === "opponent" && triggerPid === state.turnPlayer) continue
+                if (!battlePartnerMatchesKinds(leavingInst, effect.loserKinds)) continue
+                const key = `normalBattleOpponentLeft:${inst.instanceId}:${effect.id}:${partner.instanceId}`
+                if (seen !== undefined) {
+                    if (seen.has(key)) continue
+                    seen.add(key)
+                }
+                noteCoverage(effect, "battleWon")
+                const actionSelf = effect.selfMode === "source" ? inst : partner
+                const waitingEvent = leavingInst.waiting?.event
+                collect.push({
+                    key: `${triggerPid}:${inst.cardId}`,
+                    firedKey: `${inst.instanceId}:${effect.id}`,
+                    sourceInstanceId: inst.instanceId,
+                    label: `${state.players[triggerPid].name}の${card.name}`,
+                    frame: {
+                        kind: "action" as const,
+                        selfInstanceId: actionSelf.instanceId,
+                        action: effect.action,
+                        actorPid: triggerPid,
+                        levelRecheck: { instanceId: inst.instanceId, effectId: effect.id },
+                        sourceCardId: inst.cardId,
+                        sourceInstanceId: inst.instanceId,
+                        ...(!alreadyCommitted ? { requiresPendingDestructionOf: leavingInst.instanceId } : {}),
+                        ...(waitingEvent !== undefined ? { waitingEvent } : {}),
+                    },
+                    skip: () => {
+                        if (!leavingStillValid()) return true
+                        if (!isVirtualSource(inst) && !isStillOnField(state, triggerPid, inst.instanceId)) return true
+                        if (inst.waiting?.kind === "vanish" || inst.waiting?.kind === "return") return true
+                        return !entryActive(state, triggerPid, inst, effect, currentLevel(inst).level)
+                    },
+                    run: () => {
+                        withWaitingEvent(state, leavingInst.waiting?.event, () =>
+                            resolveAction(state, triggerPid, actionSelf, effect.action, undefined, undefined, undefined, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId),
+                        )
+                    },
+                })
+            }
+        }
+    }
 }
