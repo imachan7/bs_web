@@ -3,6 +3,11 @@
 **依頼を受けたら、作業の前に必ずこの文書を全部読む。** 依頼文に書いていなくても、ここに書いたことは守る。
 新しい決まりができたら、依頼文ではなくここに1行足す（依頼文だけに書くと次の依頼で抜ける）。
 
+**この文書の育て方**（依頼者が行う）
+- **起きたら足す**：レビューで新しい種類の不具合を見つけたら、直す PR でここに1行と `scripts/self-review.sh` に検査を1つ足す。
+- **古くなったら落ちる**：ここで名指しするファイル・関数・npm のコマンドが消えたら、CI の `npm run validate:rules` が落ちる。直すのは名指しの方。
+- **週に1回見直す**：依頼者が、この1週間のレビューの指摘と差し戻しを読み、ここに足すもの・もう要らないものを決める。
+
 ## 守ること
 - **既存の挙動と処理の順番を壊さない。** 依頼に無い順番・判定の時点の変更はしない。必要だと思ったら、変えずに質問する。
 - **書かれていない制限を推測で足さない。** 効果文に無い上限・条件を加えない。
@@ -21,7 +26,7 @@
 ## 既存の仕組みを使う（自分で作らない）
 | 場面 | 使うもの |
 | :-- | :-- |
-| 効果の途中で選択待ちになり、**同じ効果の続き**を積む | `pushSameEffectContinuation(state, frames)`（`GameState.ts`）。記録の枠を引き継ぐ（#1358）。召喚の手順 `summonSequence`・マジックの使用終了など**別の手順**は `pushResumeFrames` のまま |
+| 効果の途中で選択待ちになり、**同じ効果の続き**を積む | `pushSameEffectContinuation(state, frames)`（`server/src/logic/GameState.ts`）。記録の枠を引き継ぐ（#1358）。召喚の手順 `summonSequence`・マジックの使用終了など**別の手順**は `pushResumeFrames` のまま |
 | 新しいカードを作る | `npx tsx scripts/new-unit-cards.ts data/cards/<単位>.json <cardId>...`。効果以外の値（コスト・色・Lv・BP・系統など）は自動で入る。書くのは effects だけ |
 | ヘルパーを探す | `docs/CODEMAP.md` を名前で grep |
 | 既存の器（kind/type）を探す | `grep` で `kind: "`・`type: "` を `server/src/type.ts server/src/types` から |
@@ -46,7 +51,7 @@
 
 ## 完了条件
 ```
-npm run typecheck && npm run validate:cards && npm run validate:notes && npm run validate:gaps && npm run validate:size && npm run codemap:check && npm run build:client
+npm run typecheck && npm run validate:cards && npm run validate:notes && npm run validate:gaps && npm run validate:size && npm run validate:rules && npm run codemap:check && npm run build:client
 npx tsx scripts/smoke/partN.ts
 scripts/self-review.sh
 ```
