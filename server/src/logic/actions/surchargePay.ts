@@ -25,6 +25,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
         ...(action.declinable ? { declinable: true as const } : {}),
         ...(action.then !== undefined ? { then: action.then } : {}),
+        ...(action.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: action.thenTargetInstanceId } : {}),
         ...(action.millDeckCount !== undefined ? { millDeckCount: action.millDeckCount } : {}),
     }
     if (action.zone === "hand" || action.zone === "tegamoto") {
@@ -38,6 +39,8 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         summonFreeFromTrashIndex(state, owner, sourceName, action.index, {
             ...opts,
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+            ...(action.atEndStep !== undefined ? { atEndStep: action.atEndStep } : {}),
+            ...(action.sourceCardId !== undefined ? { sourceCardId: action.sourceCardId } : {}),
             ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
             ...(action.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: action.braveTargetInstanceId } : {}),
         })

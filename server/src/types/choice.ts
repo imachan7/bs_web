@@ -25,6 +25,7 @@ export type HandFreeSummonInfo = {
     zone?: "hand" | "trash"
     cost?: number
     then?: EffectAction
+    thenTargetInstanceId?: string
     attackerInstanceId?: string
     returnAttackerAsCost?: true
     returnCostPaid?: true

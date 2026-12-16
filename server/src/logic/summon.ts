@@ -513,6 +513,7 @@ export function summonFreeFromHandIndex(
         declinable?: true // 任意の召喚：支払いの選択待ちで「召喚しない」を選べる
         zone?: "hand" | "tegamoto" // F9：手元からの効果召喚（summonFreeFromTegamotoIndex）。手札からの召喚として扱わない
         then?: EffectAction // 召喚成立後に続けて解決する効果（BS33-020）
+        thenTargetInstanceId?: string // then へ渡すイベント対象ID（BSC23-CP02）
         millDeckCount?: number // F12：選択待ちで確定・破棄済みのデッキ破棄枚数
     },
 ): void {
@@ -607,6 +608,7 @@ export function summonFreeFromHandIndex(
         ...(opts?.costOverride !== undefined ? { costOverride: opts.costOverride } : {}),
         ...(opts?.declinable ? { declinable: true as const } : {}),
         ...(opts?.then !== undefined ? { then: opts.then } : {}),
+        ...(opts?.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: opts.thenTargetInstanceId } : {}),
         ...(millDeckCount > 0 || opts?.millDeckCount !== undefined ? { millDeckCount } : {}),
     }
     if (askCores && askSummonCores(state, owner, card, cost, resume, false, opts?.reserveOnly === true, opts?.declinable === true)) return
@@ -680,6 +682,7 @@ export function summonFreeFromHandIndex(
             selfInstanceId: inst.instanceId,
             actorPid: owner,
             action: opts.then,
+            ...(opts.thenTargetInstanceId !== undefined ? { targetInstanceId: opts.thenTargetInstanceId } : {}),
             sourceColors: card.colors,
             sourceType: card.type,
             sourceCardId: card.cardId,
@@ -689,7 +692,7 @@ export function summonFreeFromHandIndex(
             pushSameEffectContinuation(state, [thenFrame])
             pushResumeFrames(state, [seqFrame])
         } else {
-            resolveAction(state, owner, inst, opts.then, undefined, card.colors, card.type, undefined, undefined, card.cardId, undefined, undefined, inst.instanceId)
+            resolveAction(state, owner, inst, opts.then, opts.thenTargetInstanceId, card.colors, card.type, undefined, undefined, card.cardId, undefined, undefined, inst.instanceId)
             if (!state.winner) {
                 if (state.pendingChoice) pushResumeFrames(state, [seqFrame])
                 else fireSummonSequence(state, owner, inst, false, paidWithSoulCore, undefined, soulTrashed)
@@ -725,7 +728,7 @@ export function summonFreeFromTrashIndex(
     owner: PlayerId,
     sourceName: string,
     trashIndex: number,
-    opts?: { payCost?: true; fullReduction?: true; paySources?: PaySource[]; skipOnSummon?: true; destroyAtBattleEnd?: true; summonedBy?: string; surchargeBatch?: true; placeCores?: number; costPaid?: true; reserveOnly?: true; braveTargetInstanceId?: string; declinable?: true; ignoreSummonCondition?: true; millDeckCount?: number },
+    opts?: { payCost?: true; fullReduction?: true; paySources?: PaySource[]; skipOnSummon?: true; destroyAtBattleEnd?: true; atEndStep?: EffectAction; sourceCardId?: string; summonedBy?: string; surchargeBatch?: true; placeCores?: number; costPaid?: true; reserveOnly?: true; braveTargetInstanceId?: string; declinable?: true; ignoreSummonCondition?: true; millDeckCount?: number },
 ): void {
     const player = state.players[owner]
     const cardId = player.trashCards[trashIndex]
@@ -753,6 +756,8 @@ export function summonFreeFromTrashIndex(
             ...(opts.skipOnSummon ? { skipOnSummon: true as const } : {}),
             ...(opts.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
             ...(opts.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+            ...(opts.atEndStep !== undefined ? { atEndStep: opts.atEndStep } : {}),
+            ...(opts.sourceCardId !== undefined ? { sourceCardId: opts.sourceCardId } : {}),
             payCost: true as const,
             ...(opts.fullReduction ? { fullReduction: true as const } : {}),
             ...(opts.declinable ? { declinable: true as const } : {}),
@@ -799,6 +804,8 @@ export function summonFreeFromTrashIndex(
         ...(opts?.skipOnSummon ? { skipOnSummon: true as const } : {}),
         ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
         ...(opts?.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+        ...(opts?.atEndStep !== undefined ? { atEndStep: opts.atEndStep } : {}),
+        ...(opts?.sourceCardId !== undefined ? { sourceCardId: opts.sourceCardId } : {}),
         ...(opts?.payCost ? { payCost: true as const, costPaid: true as const } : {}),
         ...(opts?.fullReduction ? { fullReduction: true as const } : {}),
         ...(opts?.declinable ? { declinable: true as const } : {}),
@@ -836,6 +843,12 @@ export function summonFreeFromTrashIndex(
     else placeSummonedOnField(state, owner, inst)
     // 器BS16：destroyAtBattleEnd（BS16-075スケープゴート）
     if (opts?.destroyAtBattleEnd) inst.destroyAtBattleEnd = true
+    if (opts?.atEndStep) {
+        state.turnEndActions = [
+            ...(state.turnEndActions ?? []),
+            { ownerPid: owner, action: opts.atEndStep, atEndStep: true, selfInstanceId: inst.instanceId, ...(opts.sourceCardId !== undefined ? { sourceCardId: opts.sourceCardId } : {}) },
+        ]
+    }
     log(
         state,
         `${player.name}は${sourceName}の効果で、${braveHost !== undefined ? `${getCard(braveHost.cardId).name}に合体させて` : ""}トラッシュから${card.name}を` +

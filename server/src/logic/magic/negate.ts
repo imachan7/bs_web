@@ -12,6 +12,9 @@ import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { resolveMagicEffects } from "./resolve"
 import { runMagicUsedTriggers } from "./usedTriggers"
 import { isOnceUsed, markOnceUsed } from "../oncePerTurn"
+import { moveSoulCore, moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
+import { checkExhaustOnCoreChange } from "../state/exhaust"
+import { destroySpirit } from "../removal"
 
 // マジックを無効にできる発生源（kind:"magicNegate"）を、使用者の相手側のフィールドから探す。
 // 見つからない条件（レベル・色・ステップ・ターン・ターン1回・コストが払えない）はすべてここで弾くので、
@@ -101,6 +104,16 @@ export function findMagicNegateSource(
                 if (inst.cores < effect.cost.selfCoresToVoid || coreRemovalAllowed(state, { ownerPid: defenderPid, target: inst, amount: effect.cost.selfCoresToVoid, cause: "cost", actorPid: defenderPid }) < effect.cost.selfCoresToVoid) continue
             } else if ("selfCoresToTrash" in effect.cost) {
                 if (inst.cores < effect.cost.selfCoresToTrash || coreRemovalAllowed(state, { ownerPid: defenderPid, target: inst, amount: effect.cost.selfCoresToTrash, cause: "cost", actorPid: defenderPid }) < effect.cost.selfCoresToTrash) continue
+            } else if ("moveSoulCore" in effect.cost) {
+                const { from, to } = effect.cost.moveSoulCore
+                const player = state.players[defenderPid]
+                if (!moveSoulCoreAllowed(player.soulCore, from === "self" ? "self" : "field", to, inst.instanceId)) continue
+                const soulInst =
+                    from === "self"
+                        ? inst
+                        : player.field.spirits.find((s) => player.soulCore?.zone === "instance" && s.instanceId === player.soulCore.instanceId)
+                if (!soulInst) continue
+                if (coreRemovalAllowed(state, { ownerPid: defenderPid, target: soulInst, amount: 1, cause: "cost", actorPid: defenderPid }) < 1) continue
             }
             // cost:{none} は支払い無し（SD02-014 魔法監視塔Lv2）。そのまま発動できる
             if (isHyoheki) noteKeyword(getCard(inst.cardId).effects, "hyoheki")
@@ -152,6 +165,23 @@ export function payMagicNegate(
             state,
             `${getCard(inst.cardId).name}：コア${effect.cost.selfCoresToTrash}個を自分のトラッシュに置いた。`,
         )
+    } else if ("moveSoulCore" in effect.cost) {
+        const { from, to } = effect.cost.moveSoulCore
+        const player = state.players[pid]
+        const soulInst =
+            from === "self"
+                ? inst
+                : player.field.spirits.find((s) => player.soulCore?.zone === "instance" && s.instanceId === player.soulCore.instanceId)
+        if (soulInst && moveSoulCore(player, { zone: to }, soulInst)) {
+            log(state, `${getCard(inst.cardId).name}：${getCard(soulInst.cardId).name}の[ソウルコア]を自分のトラッシュに置いた。`)
+            checkExhaustOnCoreChange(state, pid, soulInst, { viaEffect: true, isRemoval: true })
+            if (effect.oncePerTurn) markOnceUsed(state, pid, inst, effect, "magicNegateUsedTurn")
+            log(state, `${getCard(inst.cardId).name}の効果で、${card.name}の効果は無効になった。`)
+            if (battlers(player).some((s) => s.instanceId === soulInst.instanceId) && wouldDeplete(state, pid, soulInst)) {
+                destroySpirit(state, pid, soulInst.instanceId, "deplete")
+            }
+            return
+        }
     }
     if (effect.oncePerTurn) markOnceUsed(state, pid, inst, effect, "magicNegateUsedTurn")
     log(state, `${getCard(inst.cardId).name}の効果で、${card.name}の効果は無効になった。`)
