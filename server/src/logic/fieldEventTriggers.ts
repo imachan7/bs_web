@@ -451,12 +451,13 @@ export function fireFieldEventTriggers(
                 // 遅れて出す手札増加（BS33-028-2）は控えた原因（causePid/causeType）で判定する。
                 // 確定時点の currentEffectSource は破壊した側の効果を指しているため、そのままでは誤判定になる
                 if (event === "opponentHandAdded" && eventInfo?.causeType !== undefined) {
-                    if (eventInfo.causePid === pid || !effectSourceTypeMatches(effect.sourceTypes, eventInfo.causeType, eventInfo.causeExtraTypes)) continue
+                    if ((effect.byAnyEffectOnly !== true && eventInfo.causePid === pid) || !effectSourceTypeMatches(effect.sourceTypes, eventInfo.causeType, eventInfo.causeExtraTypes)) continue
                 } else {
                     const src = state.currentEffectSource
-                    if (!src || src.pid === pid || !effectSourceTypeMatches(effect.sourceTypes, src.type, src.extraSourceTypes)) continue
+                    if (!src || (effect.byAnyEffectOnly !== true && src.pid === pid) || !effectSourceTypeMatches(effect.sourceTypes, src.type, src.extraSourceTypes)) continue
                 }
             }
+            if (effect.byAnyEffectOnly && eventInfo?.causePid === undefined) continue
             // ownLifeDamaged：アタックならアタッカー、効果なら発生源の種別（eventInfo.causeType）。種別が取れなければ発火しない
             if (event === "ownLifeDamaged" && effect.sourceTypes !== undefined) {
                 if (!effectSourceTypeMatches(effect.sourceTypes, eventInfo?.causeType, eventInfo?.causeExtraTypes)) continue
@@ -1177,17 +1178,23 @@ export function notifyHandGained(
     count: number,
     effectPid?: PlayerId,
     burstForbiddenFor?: PlayerId,
-    // 手札を増やした効果の発生源を控えて運ぶ場合（破壊の確定の後に遅れて出す BS33-028-2）。
-    // sourceTypes／sourceColorFilter の判定が currentEffectSource でなくこちらを見る
-    cause?: { causePid: PlayerId; causeType: CardType; causeColors: Color[] },
+    // 手札を増やした効果の発生源を控えて運ぶ場合（破壊の確定の後に遅れて出す BS33-028-2 やバウンス待機の確定）。
+    // sourceTypes／sourceColorFilter／byAnyEffectOnly の判定が currentEffectSource でなくこちらを見る
+    cause?: { causePid: PlayerId; causeType?: CardType; causeExtraTypes?: CardType[]; causeColors?: Color[] },
 ): void {
     if (count < 1 || state.winner) return
+    const resolvedCausePid = cause?.causePid ?? effectPid ?? state.currentEffectSource?.pid
+    const resolvedCauseType = cause?.causeType ?? (cause === undefined && effectPid === undefined ? state.currentEffectSource?.type : undefined)
+    const resolvedCauseExtraTypes = cause?.causeExtraTypes ?? (cause === undefined && effectPid === undefined ? state.currentEffectSource?.extraSourceTypes : undefined)
     const info =
-        effectPid !== undefined || burstForbiddenFor !== undefined || cause !== undefined
+        effectPid !== undefined || burstForbiddenFor !== undefined || cause !== undefined || resolvedCausePid !== undefined
             ? {
                   ...(effectPid !== undefined ? { byOpponentEffect: effectPid === gainerPid } : {}),
                   ...(burstForbiddenFor !== undefined ? { burstForbiddenFor } : {}),
-                  ...(cause !== undefined ? cause : {}),
+                  ...(resolvedCausePid !== undefined ? { causePid: resolvedCausePid } : {}),
+                  ...(resolvedCauseType !== undefined ? { causeType: resolvedCauseType } : {}),
+                  ...(resolvedCauseExtraTypes !== undefined ? { causeExtraTypes: resolvedCauseExtraTypes } : {}),
+                  ...(cause?.causeColors !== undefined ? { causeColors: cause.causeColors } : {}),
               }
             : undefined
     fireFieldEventTriggers(state, opponentOf(gainerPid), "opponentHandAdded", undefined, undefined, undefined, count, info)

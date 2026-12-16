@@ -1,0 +1,466 @@
+[
+  {
+    "cardId": "BSC20-007",
+    "name": "風魔アマツバ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2『このスピリットの召喚時』\nコスト5以下の自分のスピリット1体を回復させる。\n召喚コストに[ソウルコア]を使用していたら、かわりに、自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "BSC20-007-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "BSC20-007-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "refresh",
+            "count": 1
+          },
+          "else": {
+            "type": "refresh",
+            "count": 1,
+            "filter": {
+              "cost": {
+                "max": 5
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC20-008",
+    "name": "異牙忍タチカゼウルフ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\nこのスピリットカードをコストを支払わずに召喚する。\nソウルコアが自分のリザーブにあるとき、さらに、ボイドからコア2個をこのスピリットに置く。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BSC20-008-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "summon",
+          "from": "burst",
+          "then": {
+            "type": "if",
+            "cond": {
+              "soulCoreIn": {
+                "whose": "own",
+                "zone": "reserve"
+              }
+            },
+            "then": {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 2
+            }
+          }
+        }
+      },
+      {
+        "id": "BSC20-008-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC20-009",
+    "name": "甲蛾忍トビカゲ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "家臣",
+      "忍風",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個ずつを、系統：「忍風」/「殻人」を持つ自分のスピリットすべてに置く。\nLv2『自分のアタックステップ』\nこのスピリットに[ソウルコア]が置かれている間、相手はバーストを発動できない。",
+    "effects": [
+      {
+        "id": "BSC20-009-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "all",
+          "count": 1,
+          "filter": {
+            "family": [
+              "忍風",
+              "殻人"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC20-009-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "constraint": {
+          "type": "noBurstActivation"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC20-010",
+    "name": "機巧獣ショウジョウ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "機巧",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のターン』\nお互いの効果によって相手の手札が増えたとき、ボイドからコア1個を自分の白のスピリットに置く。\nこのスピリットに[ソウルコア]が置かれているとき、さらに、自分の白のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "BSC20-010-e1",
+        "kind": "fieldEvent",
+        "event": "opponentHandAdded",
+        "levels": [
+          1,
+          2
+        ],
+        "turn": "opponent",
+        "byAnyEffectOnly": true,
+        "selfMode": "source",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "count": 1,
+              "filter": {
+                "color": "white"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfHasSoulCore": true
+              },
+              "then": {
+                "type": "refresh",
+                "count": 1,
+                "filter": {
+                  "color": "white"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC20-011",
+    "name": "機巧武者ザンテツ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "機巧",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2【超装甲：赤】\nこのスピリットは、相手の赤のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\nLv2\nこのスピリットに[ソウルコア]が置かれている間、自分の白のスピリットすべてに【超装甲：赤】を与える。",
+    "effects": [
+      {
+        "id": "BSC20-011-e1",
+        "kind": "keyword",
+        "keyword": "superArmor",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "BSC20-011-e2",
+        "kind": "keywordGrant",
+        "levels": [
+          2
+        ],
+        "keyword": "superArmor",
+        "colors": [
+          "red"
+        ],
+        "target": "ownAll",
+        "colorFilter": "white",
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC20-012",
+    "name": "機巧武者シラヌイ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機巧",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2【超装甲：赤/紫/白】\nこのスピリットは、相手の赤/紫/白のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\nLv1･Lv2『相手のアタックステップ』\nこのスピリットに[ソウルコア]が置かれている間、このスピリットは疲労状態でブロックできる。\nLv2『このスピリットのブロック時』\nこのスピリットをBP+5000する。",
+    "effects": [
+      {
+        "id": "BSC20-012-e1",
+        "kind": "keyword",
+        "keyword": "superArmor",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "red",
+          "purple",
+          "white"
+        ]
+      },
+      {
+        "id": "BSC20-012-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "constraint": {
+          "type": "canBlockWhileRested"
+        }
+      },
+      {
+        "id": "BSC20-012-e3",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "block",
+          "amount": 5000
+        }
+      }
+    ]
+  }
+]
