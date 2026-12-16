@@ -1185,20 +1185,20 @@ export function validateActivateAbility(
     if (effect.condition === "selfInBattle") {
         if (
             !state.battle ||
-            (state.battle.attackerInstanceId !== instanceId &&
-                state.battle.blockerInstanceId !== instanceId)
+            (state.battle.attackerInstanceId !== host.instanceId &&
+                state.battle.blockerInstanceId !== host.instanceId)
         ) {
             return "このスピリットはバトルに参加していません"
         }
     }
-    // 『アタック中』窓：self が現在のバトルのアタッカーのときだけ（ブロッカーは含まない）
+    // 『アタック中』窓：self（合体中ブレイヴならホスト）が現在のバトルのアタッカーのときだけ（ブロッカーは含まない）
     if (effect.condition === "selfAttacking") {
-        if (!state.battle || state.battle.attackerInstanceId !== instanceId) {
+        if (!state.battle || state.battle.attackerInstanceId !== host.instanceId) {
             return "このスピリットのアタック中しか発動できません"
         }
     }
     if (effect.condition === "selfBlocking") {
-        if (!state.battle || state.battle.blockerInstanceId !== instanceId) {
+        if (!state.battle || state.battle.blockerInstanceId !== host.instanceId) {
             return "このスピリットのブロック中しか発動できません"
         }
     }

@@ -34,6 +34,7 @@ export type GlobalConstraintDef =
     | { type: "noHandGainByEffect"; exceptSourceColors?: Color[]; from?: ("deck" | "trash" | "revealed" | "field" | "other")[] } // exceptSourceColors に一致する色を含む発生源の効果は止めない（多色含む）。from 省略時は全出所を止める
     | { type: "noVoidCoreGainByEffect"; exceptSourceColors?: Color[] } // コアステップのルール処理は対象外。創界神・創界石ネクサスは未実装のため除外分岐なし（Q609・Q1384）
     | { type: "burstAltEventFromOpponentSummon"; alsoOn?: "ownLifeDamaged" | "ownSpiritDestroyed" } // 発生源の持ち主だけ：バースト条件が opponentSummonEffectResolved のバーストは alsoOn の事象でも発動できる（省略は ownLifeDamaged。ownSpiritDestroyed のときは「相手による」の判定を通す）
+    | { type: "ownSetBurstAlsoOn"; events: ("ownLifeDamaged" | "ownSpiritDestroyedOrVanishByOpponent")[] } // 発生源の持ち主のセット中バーストすべて（手札のバーストには効かない：Q11699）に発動条件を追加する（BSC20-X03）
     | CantRefreshDef
     | { type: "refreshOnlyOneUncombined" } // 両陣営とも、リフレッシュステップで合体していないスピリットは1体しか回復できない（どれかはそのステップのプレイヤーが選ぶ）
     | { type: "opponentBraveConditionMinCost"; minCost: number } // 発生源の持ち主から見た相手のブレイヴ/ブレイヴカードの合体条件に「コストminCost以上」を足す（元の条件と両方。判定は shared/rules/constraints.ts の braveExtraMinCostFor。満たさなくなった合体は logic/braveConditionGate.ts が分離。BS21-X06）
