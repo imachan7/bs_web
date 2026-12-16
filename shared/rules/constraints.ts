@@ -1608,7 +1608,7 @@ export function timedBattleContents(board: Board): TimedContent[] {
 
 // globalConstraint "battleLockWhileBattling"：holderPid が lock を封じられているか。発生源（合体中のブレイヴはホスト）が
 // 現在のバトルの role である間だけ。見る側は発生源の持ち主の相手（holderPid の相手側の発生源を走査する）
-export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash", burstCardId?: string, fromHand = false): boolean {
+export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash", cardId?: string, fromHand = false): boolean {
     if (!board.battle) return false
     const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
     for (const source of effectSources(board, opp)) {
@@ -1618,7 +1618,7 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
             const c = effect.constraint
             if (c.lock !== lock) continue
             if (handIgnoresBan(board, holderPid, fromHand, opp, card(source.cardId).type)) continue
-            if (c.colors !== undefined && (burstCardId === undefined || !card(burstCardId).colors.some((col) => c.colors!.includes(col)))) continue
+            if (c.colors !== undefined && (cardId === undefined || !card(cardId).colors.some((col) => c.colors!.includes(col)))) continue
             if (c.uTriggerHitting !== undefined) {
                 if (!uTriggerHittingNow(board, opp, c.uTriggerHitting) || !entryActive(board, opp, source, effect, level)) continue
                 noteCoverage(effect, "globalConstraint")
@@ -1711,8 +1711,8 @@ export function magicColorBanned(board: Board, pid: PlayerId, colors: Color[], c
 }
 
 // 期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない
-export function timedMagicLocked(board: Board, pid: PlayerId, fromHand = false): boolean {
-    return timedContentsFor(board, pid, fromHand).some((c) => c.type === "battleLock" && c.lock === "magic") || battleLockedByConstraint(board, pid, "magic", undefined, fromHand)
+export function timedMagicLocked(board: Board, pid: PlayerId, fromHand = false, cardId?: string): boolean {
+    return timedContentsFor(board, pid, fromHand).some((c) => c.type === "battleLock" && c.lock === "magic") || battleLockedByConstraint(board, pid, "magic", cardId, fromHand)
 }
 
 // 期間つき効果でアタック／ブロックできないか

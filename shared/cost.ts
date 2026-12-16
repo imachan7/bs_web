@@ -83,7 +83,7 @@ function costModSum(
         // side:"opponent"：発生源の持ち主（pid）から見て相手（usingPid !== pid）のカードのみ
         if (effect.side === "opponent" && usingPid === pid) return 0
         if (effect.side === "own" && usingPid !== pid) return 0
-        if (effect.cardName !== undefined && cardData.name !== effect.cardName) return 0
+        if (effect.cardName !== undefined && !zoneCardNameIs(board, cardData, effect.cardName)) return 0
         if (effect.keywordFilter !== undefined && !hasKeyword(cardData.cardId, effect.keywordFilter)) return 0
         if (effect.phaseTurn) {
             if (board.phase !== effect.phaseTurn.phase) return 0
@@ -689,6 +689,14 @@ function costSetSelfConditionMet(
     return true
 }
 
+function zoneCardNameIs(board: Board, cardData: CardData, name: string): boolean {
+    if (cardData.name === name) return true
+    if (zoneSpiritEffectsDisabled(board, cardData.cardId)) return false
+    const found = cardData.effects.find((e) => e.kind === "nameAsGrant" && e.target === "self" && e.selfInZones === true && e.nameIncludes === name)
+    if (found) noteCoverage(found, "nameAsGrant")
+    return found !== undefined
+}
+
 // F6（BS31-020-1）・BS31-095-2：pid の zone（手札／トラッシュ）にあるカードのコスト置換値
 // （kind:"costMod" mode:"set" zones にそのゾーンを含むもの）。「（手札／トラッシュ）にある〜は
 // コストNとして扱う」は召喚コストだけでなく、その場所にある間のコストを見る判定すべてに効く
@@ -741,7 +749,7 @@ export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, 
             if (effect.fromHandOnly && zone !== "hand") continue
             if (effect.costFilter !== undefined && !matchesCostFilter(cardData.cost, effect.costFilter)) continue
             if (effect.nameContains !== undefined && !cardData.name.includes(effect.nameContains)) continue
-            if (effect.cardName !== undefined && cardData.name !== effect.cardName) continue
+            if (effect.cardName !== undefined && !zoneCardNameIs(board, cardData, effect.cardName)) continue
             if (effect.cardTypeFilter !== undefined && cardData.type !== effect.cardTypeFilter) continue
             noteCoverage(effect, "costMod")
             takeField(effect.setToCounter === "ownLife" ? board.players[pid].life : effect.setTo)
@@ -858,7 +866,7 @@ export function costSetOverride(
             if (effect.costFilter !== undefined && !matchesCostFilter(cardData.cost, effect.costFilter)) continue
             // BS07女帝ペンプレスLv2-3：手札のカード名に「ペンタン」を含むスピリットカードのみ
             if (effect.nameContains !== undefined && !cardData.name.includes(effect.nameContains)) continue
-            if (effect.cardName !== undefined && cardData.name !== effect.cardName) continue
+            if (effect.cardName !== undefined && !zoneCardNameIs(board, cardData, effect.cardName)) continue
             if (effect.cardTypeFilter !== undefined && cardData.type !== effect.cardTypeFilter) continue
             // setToCounter（BS09-067ビッグバンエナジー＝「コストを自分のライフと同じ数にする」）：
             // 固定値でなく、その時点の値を置換後のコストにする

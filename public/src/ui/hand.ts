@@ -98,7 +98,7 @@ export function handCardEl(
         // battleLock "magic"（BS16-X06）：メイン・フラッシュとも使用不可（バースト発動は別経路なので掛からない）
         const magicBattleLocked =
             isMagic &&
-            (timedMagicLocked(view, view.you, isHand) ||
+            (timedMagicLocked(view, view.you, isHand, cardId) ||
                 magicColorBanned(view, view.you, m.colors, m.cost, isHand) ||
                 (isHand && handCardBanned(view, view.you, cardId) !== null) ||
                 (inFlash && isFlashLockedFor(view, view.you, "magic", isHand)) ||
