@@ -723,6 +723,7 @@ function moveCardsUnpayableReason(a: Extract<EffectAction, { type: "moveCards" }
     if (a.dest === "summon") return `${zone}に召喚できるカードがない`
     if (a.dest === "hand") return `${zone}に回収できるカードがない`
     if (a.dest === "deckTop" || a.dest === "deckBottom") return `${zone}にデッキへ戻せるカードがない`
+    if (a.dest === "fieldMagic") return `${zone}にフィールドへ置けるカードがない`
     return `${zone}に動かせるカードがない`
 }
 

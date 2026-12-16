@@ -808,9 +808,11 @@ export function costSetOverride(
         // scope:"self" の効果文は通常「手札にあるこのカード」で、トラッシュ・デッキ・バーストからの召喚には効かない。
         // anyZone（BSC17-X02-2「このアルティメットカードは、召喚するときコスト5として扱う」）だけはゾーンを問わない。
         // zones 指定はそのゾーンにある間だけ。手札／トラッシュの分は zoneCardCostAs が読んで
-        // 最後に合流させるので、ここではデッキ出どころの分だけ読む
+        // 最後に合流させるので、ここではデッキ出どころの分と、anyZone 併用の "other"（手元・バースト等）を読む
         if (effect.zones !== undefined) {
-            if (zone !== "deck" || !effect.zones.includes(zone)) continue
+            if (zone === "other") {
+                if (effect.anyZone !== true) continue
+            } else if (zone !== "deck" || !effect.zones.includes(zone)) continue
         } else if (zone !== "hand" && effect.anyZone !== true) continue
         if (!costSetSelfConditionMet(board, pid, effect)) continue
         noteCoverage(effect, "costMod")
@@ -859,9 +861,11 @@ export function costSetOverride(
             if (effect.fromHandOnly && !fromHand) continue
             // F2（BS30-005-1）：zones の絞り。出どころ（手札／デッキ／トラッシュ／それ以外）と照らす。
             // 手札／トラッシュの分は zoneCardCostAs が読んで最後に合流させるので、ここでは
-            // デッキ出どころの分だけ読む
+            // デッキ出どころの分と、anyZone 併用の "other"（手元・バースト等）を読む
             if (effect.zones !== undefined) {
-                if (zone !== "deck" || !effect.zones.includes(zone)) continue
+                if (zone === "other") {
+                    if (effect.anyZone !== true) continue
+                } else if (zone !== "deck" || !effect.zones.includes(zone)) continue
             }
             if (effect.costFilter !== undefined && !matchesCostFilter(cardData.cost, effect.costFilter)) continue
             // BS07女帝ペンプレスLv2-3：手札のカード名に「ペンタン」を含むスピリットカードのみ
