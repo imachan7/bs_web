@@ -266,6 +266,16 @@ function levelAsSnapshotEqual(a: LevelAsSnapshot, b: LevelAsSnapshot): boolean {
     return true
 }
 
+// ソウルコアで働く写し効果（levelAs treatAs:"source"／bpEqualizeFamily／symbolFix copyFromSource。
+// BS34-039 八龍）が複数重なったときの「働き始めた時点」（#1348）。矛盾する効果は後から発揮した
+// 効果が優先（CONFIRMED_RULES・公式回答 #571）で、常在効果の「後から発揮した」＝後から働き
+// 始めたもの。八龍は場に出ていてソウルコアが置かれて初めて働くので、働き始めた時点は
+// ソウルコアが置かれた時点（soulCorePlacedSeq）そのもの。刻印が無い個体（直接組み立てた盤面等）は
+// 場の並び（出た順）で比べる
+function soulCopyActivation(player: GameState["players"][PlayerId], source: CardInstance): number {
+    return source.soulCorePlacedSeq ?? player.field.spirits.indexOf(source)
+}
+
 // 継続効果の組み直し。Lv 扱いが連鎖するとき（結晶地帯 BSC19-040 で最高Lv扱いになった
 // スペースゴジラ BSC19-X02 の Lv3 効果が結晶地帯を Lv2 扱いにする、など）は1周では
 // 届かないため、Lv 扱いの結果が変わらなくなるまで上限つきで繰り返す（issue #1037）。
@@ -394,6 +404,20 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             }
         }
     }
+    // treatAs:"source"（BS34-039 八龍）の写し元 Lv は、他の八龍に写される前の自分の Lv を使う
+    // （勝った八龍は自分の値を写す。#1348）。Lv 扱いの種（前周の写し）を外して測る。
+    // 対象ごとに「どの時点の発生源が書いたか」を持ち、後から働き始めた発生源の写しだけが上書きする
+    const levelCopySourceLevel = new Map<string, number>()
+    const levelCopyWritten = new Map<string, number>()
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(state, pid)) {
+            if (!getCard(source.cardId).effects.some((e) => e.kind === "levelAs" && e.treatAs === "source")) continue
+            const seeded = source.levelAsContinuous
+            delete source.levelAsContinuous
+            levelCopySourceLevel.set(source.instanceId, currentLevel(source).level)
+            if (seeded !== undefined) source.levelAsContinuous = seeded
+        }
+    }
     // treatAs "max" は対象インスタンス自身のカードが持つ最高Lvに解決する（斬竜刀のガイ／崩壊する戦線：
     // 対象ごとに異なりうるため、発生源でなく対象カードのlevelsを参照する）。
     // "coresScaled" はコア数で換算する（1個→Lv1、2個→Lv2、3個以上→"max"と同じ。サファイアの城壁）
@@ -402,7 +426,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
         inst: CardInstance,
         source: CardInstance,
     ): number => {
-        if (treatAs === "source") return currentLevel(source).level
+        if (treatAs === "source") return levelCopySourceLevel.get(source.instanceId) ?? currentLevel(source).level
         const maxLevel = () => getCard(inst.cardId).levels.reduce((max, lv) => Math.max(max, lv.level), 0)
         if (treatAs === "max") return maxLevel()
         if (treatAs === "coresScaled") {
@@ -1053,6 +1077,13 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                             if (colors.length === 0 || !player.field.spirits.some((s) => matchesFamilyFilter(state, pid, s, family) && colors.some((c) => instHasColor(s, c)))) return false
                         }
                     }
+                    // treatAs:"source" が複数重なったら後から働き始めた発生源が勝つ（#1348）。
+                    // 先に働いていた発生源の写しは、勝った発生源が書いた対象を上書きしない
+                    if (effect.treatAs === "source") {
+                        const activation = soulCopyActivation(player, source)
+                        if ((levelCopyWritten.get(subject.instanceId) ?? -Infinity) > activation) return false
+                        levelCopyWritten.set(subject.instanceId, activation)
+                    }
                     noteCoverage(effect, "levelAs")
                     setLevelAs(subject, resolveTreatAs(effect.treatAs, subject, source))
                     return true
@@ -1078,6 +1109,17 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     // 発生源の持ち主のスピリットすべて（修飾なし。BS10-056蒼天大聖モンゴクウ）。
                     // 都度全消去→再構築（このファイル冒頭のコメント参照）なので、解決より後に召喚された
                     // スピリットにもこのターン中ずっと自然に効く（levelAs は個体への印ではなく走査のたびに再適用されるため）
+                    // 発生源自身は自分の Lv のまま。負けた発生源の写しで上書きされないよう書いた扱いにする（#1348）
+                    if (effect.treatAs === "source") {
+                        const activation = soulCopyActivation(player, source)
+                        const prev = levelCopyWritten.get(source.instanceId)
+                        // 勝った発生源自身は自分の Lv に戻す（先に働いていた発生源の写しを消す）
+                        if (prev !== undefined && activation > prev) {
+                            delete source.levelAsContinuous
+                            levelAsWritten.delete(source.instanceId)
+                        }
+                        if ((prev ?? -Infinity) < activation) levelCopyWritten.set(source.instanceId, activation)
+                    }
                     for (const spirit of player.field.spirits) {
                         if (effect.treatAs === "source" && spirit.instanceId === source.instanceId) continue
                         if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
@@ -1219,7 +1261,18 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             }
         }
     }
-    // symbolFix の copyFromSource（BS34-039-3）：symbolAddGrant 等がすべて載った後の発生源のシンボル構成を写す
+    // symbolFix の copyFromSource（BS34-039-3）：symbolAddGrant 等がすべて載った後の発生源のシンボル構成を写す。
+    // ソウルコアで働く写しが複数重なったら後から働き始めた発生源が勝ち、写す値は他の写しで
+    // 上書きされる前の発生源自身の構成を使う（#1348。Lv・BP の写しと同じ順で決める）
+    const symbolCopySourceSymbols = new Map<string, Color[]>()
+    const symbolCopyWritten = new Map<string, number>()
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(state, pid)) {
+            if (getCard(source.cardId).effects.some((e) => e.kind === "symbolFix" && e.copyFromSource && e.condition && "selfHasSoulCore" in e.condition)) {
+                symbolCopySourceSymbols.set(source.instanceId, instanceSymbolColors(source))
+            }
+        }
+    }
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = state.players[pid]
         for (const source of effectSources(state, pid)) {
@@ -1233,7 +1286,22 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
                 }
                 if (effect.condition && "ownBurstSet" in effect.condition && !player.burstSet) continue
-                const sourceSymbols = instanceSymbolColors(source)
+                const soulGated = effect.condition !== undefined && "selfHasSoulCore" in effect.condition
+                const sourceSymbols = (soulGated ? symbolCopySourceSymbols.get(source.instanceId) : undefined) ?? instanceSymbolColors(source)
+                const activation = soulCopyActivation(player, source)
+                // 発生源自身は自分のシンボルのまま（負けた発生源に上書きされない。#1348）
+                if (soulGated && effect.target !== "self") {
+                    const prev = symbolCopyWritten.get(source.instanceId)
+                    // 勝った発生源自身は自分のシンボルに戻す（先に働いていた発生源の写しを消し、
+                    // 写し前の自分の構成と自然な構成が違うときだけ固定として置き直す）
+                    if (prev !== undefined && activation > prev) {
+                        delete source.symbolsOverrideContinuous
+                        if (instanceSymbolColors(source).join() !== sourceSymbols.join()) {
+                            source.symbolsOverrideContinuous = [...sourceSymbols]
+                        }
+                    }
+                    if ((prev ?? -Infinity) < activation) symbolCopyWritten.set(source.instanceId, activation)
+                }
                 const symbolFixTargets = effect.target === "self" ? [source] : player.field.spirits
                 for (const spirit of symbolFixTargets) {
                     if (effect.target !== "self" && spirit.instanceId === source.instanceId) continue
@@ -1242,6 +1310,8 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue
                     if (effect.minCores !== undefined && spirit.cores < effect.minCores) continue
                     if (effect.minBp !== undefined && effectiveBp(state, pid, spirit) < effect.minBp) continue
+                    if (soulGated && (symbolCopyWritten.get(spirit.instanceId) ?? -Infinity) > activation) continue
+                    if (soulGated) symbolCopyWritten.set(spirit.instanceId, activation)
                     noteCoverage(effect, "symbolFix")
                     spirit.symbolsOverrideContinuous = [...sourceSymbols]
                 }
@@ -1392,6 +1462,17 @@ function applyBpAsOverrides(state: GameState): void {
             }
         }
     }
+    // ソウルコアで働く写し（BS34-039）が複数重なったら後から働き始めた発生源が勝ち、
+    // 写す値は他の写しで上書きされる前の発生源自身の BP を使う（#1348。Lv・シンボルと同じ順）
+    const bpCopySourceBp = new Map<string, number>()
+    const bpCopyWritten = new Map<string, number>()
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(state, pid)) {
+            if (getCard(source.cardId).effects.some((e) => e.kind === "bpEqualizeFamily" && e.condition !== undefined)) {
+                bpCopySourceBp.set(source.instanceId, effectiveBp(state, pid, source))
+            }
+        }
+    }
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = state.players[pid]
         for (const source of effectSources(state, pid)) {
@@ -1399,7 +1480,19 @@ function applyBpAsOverrides(state: GameState): void {
             for (const effect of getCard(source.cardId).effects) {
                 if (effect.kind !== "bpEqualizeFamily") continue
                 if (!entryActive(state, pid, source, effect, level)) continue
-                const sourceBp = effectiveBp(state, pid, source)
+                const soulGated = effect.condition !== undefined
+                const sourceBp = (soulGated ? bpCopySourceBp.get(source.instanceId) : undefined) ?? effectiveBp(state, pid, source)
+                const activation = soulCopyActivation(player, source)
+                // 発生源自身は自分の BP のまま（負けた発生源に上書きされない。#1348）
+                if (soulGated) {
+                    const prev = bpCopyWritten.get(source.instanceId)
+                    // 勝った発生源自身は自分の BP に戻す（先に働いていた発生源の写しを消す）
+                    if (prev !== undefined && activation > prev) {
+                        delete source.bpFixedContinuous
+                        delete source.bpEqualizeContinuous
+                    }
+                    if ((prev ?? -Infinity) < activation) bpCopyWritten.set(source.instanceId, activation)
+                }
                 for (const spirit of player.field.spirits) {
                     if (spirit.instanceId === source.instanceId) continue
                     if (effect.familyFilter && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
@@ -1407,6 +1500,8 @@ function applyBpAsOverrides(state: GameState): void {
                         if (!cardNameContains(spirit, effect.nameContains)) continue
                         if (!effect.includeSameName && getCard(spirit.cardId).name === getCard(source.cardId).name) continue
                     }
+                    if (soulGated && (bpCopyWritten.get(spirit.instanceId) ?? -Infinity) > activation) continue
+                    if (soulGated) bpCopyWritten.set(spirit.instanceId, activation)
                     noteCoverage(effect, "bpEqualizeFamily")
                     if (effect.fixed) spirit.bpFixedContinuous = sourceBp
                     else spirit.bpEqualizeContinuous = sourceBp

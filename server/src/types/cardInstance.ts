@@ -14,6 +14,10 @@ export interface CardInstance {
     // ポインタを書き換えてよい moveSoulCore / placeSoulCoreOnSummoned だけが保守する。
     // levelOf は shared 側で PlayerState を見られないため、真界放Lvの免除判定はこの写しを見る
     soulCoreOn?: true
+    // [ソウルコア]がこの個体に置かれた時点の通し番号（instanceId と同じ採番。soulCore.ts の
+    // stampSoulCorePlaced だけが書き、ソウルコアが離れたら消す）。ソウルコアで働く継続効果が
+    // 複数重なったとき「後から働き始めた効果が優先」の判定に使う（BS34-039 八龍2体。#1348）
+    soulCorePlacedSeq?: number
     // このスピリットの下に裏向きで置いたカード（BS19-X02）。非公開情報：GameView は相手には underCount（枚数）だけ見せる
     underCards?: string[]
     underCount?: number // GameView 専用の写し（相手視点）。ロジック側では読まない

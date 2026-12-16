@@ -764,6 +764,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ALL_CARDS`（const）：弾ごとに分割された data/cards/BS0N.json をまとめて読む（data/loadCards.ts 参照）。
 - `CARD_DB`（const）
 - `getCard`（fn）
+- `nextInstanceSeq`（fn）：instanceId と同じ通し番号を1つ進めて返す（ソウルコアが置かれた時点の刻印用。#1348）。
 - `createInstance`（fn）
 - `shuffle`（fn）
 - `validateDeckCards`（fn）：カスタムデッキの内容を検証する。問題があれば日本語のエラーメッセージ、なければ null を返す
@@ -1771,6 +1772,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `moveSoulCoreAllowed`（fn）：moveSoulCore アクション（部品 D）が成立するか。from 省略＝どこにあってもよい（配列はOR）。
 - `soulCoreInTrash`（fn）：トラッシュにソウルコアがあるか（「トラッシュの[ソウルコア]」効果・支払いの判定用）
 - `keishoExcludedTeamAtLeast`（fn）：直近の《継召》（exTrashReduction）で除外したカードのうち、指定チーム（CardData.team）所属が
+- `stampSoulCorePlaced`（fn）：[ソウルコア]がこの個体に置かれた時点を刻む（#1348）。ソウルコアで働く継続効果が複数
 - `moveSoulCore`（fn）：ソウルコアを to へ移す。**ポインタと数値の両方を書き換えてよい唯一の関数**（案B-inside）。
 - `transferSoulCorePointer`（fn）：ソウルコアのポインタと写しだけを移す
 - `normalReserveOf`（fn）：リザーブの通常コア数（「リザーブからコアを置く」等の候補数・通常コアだけの支払い能力の検証で使う）
