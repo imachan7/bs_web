@@ -153,7 +153,7 @@ export type EffectAction =
  | { type: "pay"; cost: EffectAction; then: EffectAction; thenLevels?: number[]; confirmed?: true; tax?: { source: string; target: string; phrase: string; verb: string }; costOnly?: true; bindSourceAtActivation?: true; onceRevert?: { instanceId: string; effectId: string }; eventTargetId?: string; limitByKeyword?: "kyoshu"; oncePerTurn?: true; paidChoosing?: true; kyoshuPayVia?: "nexus" | { instanceId: string; effectId: string } | { pickLabel: string } } // thenLevels＝コストを支払った後の発生源のLvがここに含まれないときは払えない（BS34-046-2） // bindSourceAtActivation＝コスト支払い前の発生源のLv・色を then へ束縛する（Q19432） // kyoshuPayVia は内部用（強襲の支払い方の選択結果。pay が写しに載せて運ぶ。BS32-051-2。pickLabel は「文言は選んだが、発生源自身を対象にする付与が複数あるので発生源の選択待ち」の印で、答えが来たら instanceId/effectId に置き換える。#1207 差し戻し1） // oncePerTurn＝この発生源・この効果 id でターンに1回まで（BS21_PLAN §2 の5。【強襲】と同じ中身だが【強襲】の回数・【強襲】を参照する効果には数えないので limitByKeyword は使わない） // costOnly＝then が空振りでもコストは払うので then は成立判定しない。「〜することで〜する」の汎用の器（COST_MODEL.md §1）：cost・thenとも書いてある数どおりに解決できるときだけ発揮する。対応typeは actions/pay.ts の PAYABLE_TYPES
  // 手札がdiscardCount枚未満なら不発（部分的な破棄はしない）。破棄は COST_MODEL.md §2どおり interactiveTargets 時は持ち主が1枚ずつ選び、自動選択は手札末尾
  // discardCountは選択の再入をまたいで「残り破棄枚数」を持ち回る（0になった時点でdrawCount枚ドロー）
- | { type: "coreDrainAllOthers"; rewardDraw?: true } // 両陣営。この効果で消滅した数ぶんボイドからselfへコアを置く（selfがnullならno-op）
+ | { type: "coreDrainAllOthers"; rewardDraw?: true; opponentCount?: number; soulChoiceTarget?: string; soulAnswers?: Record<string, boolean> } // 両陣営。この効果で消滅した数ぶんボイドからselfへコアを置く（selfがnullならno-op）。opponentCount＝相手側から取り除く個数（省略時1）。soulChoiceTarget／soulAnswers は再入用の内部欄
  // rewardDraw指定時は、コアをselfへ置く代わりに消滅した数ぶん自分がドローする
  | { type: "grantKeywordThisTurn"; keyword: Keyword; filter?: TargetFilter } // 候補0体なら不発、対話時2体以上は選択
  | { type: "negateOwnBlockConstraint" } // 自分のスピリット1体が持つ cantBlock/cantBlockLowerBp を、このターンの間無効化する
@@ -269,6 +269,7 @@ export type EffectAction =
  // skipOnSummon指定時は召喚時効果を発揮させない
  // 自分のトラッシュのスピリットカード1枚をコストを支払わずに召喚（コスト最大、同コストは末尾＝新しい方から自動選択。決定的簡略化）。whileCombinedFilter＝【合体時】効果を持つカードのみ（静的に判定）。payCost＝**通常の召喚コストを支払う**（支払い元はリザーブ＋フィールドのコア＝paySources。払えないカードは候補にも出さない）。colorFilter省略時は色不問。維持コアはリザーブから置き、不足なら不発。この効果で召喚されたスピリットのonSummon効果は発揮されない。costBudget＝costFilterを省略でき、コスト合計がbudget以下で複数枚を召喚（コスト最大から貪欲、維持コアが払えなくなった時点で打ち切り）
  | { type: "moveCoresLeavingOne"; picked?: PickedTargets; anySide?: true; selfTarget?: true; allowNexusDest?: true } // 対象スピリット上のコアを1個だけ残し、それ以外を同じフィールドの別のスピリット（先頭側＝決定的簡略化）へ移す。移動先がいなければ不発。allowNexusDest＝スピリットがいなければ自分のネクサス（先頭側）へ
+ | { type: "moveCoresFromSpirit"; picked?: PickedTargets; anySide?: true; maxCount: number; sourceId?: string; plannedCount?: number; soulChoiceTarget?: string; includeSoul?: boolean; soulMoved?: true; movedSoFar?: number } // 指定したスピリット1体のコアを最大 maxCount 個まで同じフィールドの他のスピリットへ1個ずつ分けて移す（Q26146・Q26147）。picked／sourceId／plannedCount／soulChoiceTarget／includeSoul／soulMoved／movedSoFar は再入用の内部欄
  | {
  type: "summonBatchPaidInternal" // 内部専用（カードデータには書かない）。summon{from:"hand"} の repeatWhileChosen＋payCost を、手札をまとめて選び（対話時）合計コスト＋召喚の余分1回を1回で払う手順で解く（summonRepeat.ts）
  familyFilter?: FamilyFilter

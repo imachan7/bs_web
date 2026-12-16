@@ -116,6 +116,7 @@ export function pickAnySideByBp(
     // 除去（破壊・手札に戻す・コアを取り除く）の自動選択は、BPに関わらず相手のスピリットを先に選ぶ
     preferOpponent = false,
     ignoreSuperArmor?: boolean,
+    filter?: { kinds?: ("spirit" | "ultimate")[] },
 ): { pid: PlayerId; inst: CardInstance } | null {
     const opp = opponentOf(owner)
     // 封印された魔導書Lv1：片側だけに変更する選択が済んでいれば、その側からしか選ばない
@@ -123,11 +124,11 @@ export function pickAnySideByBp(
     const oppCandidate =
         keepPid !== null && keepPid !== opp
             ? null
-            : pickEnemyByBp(state, opp, maxBp, matches, sourceColors, sourceType, op, undefined, ignoreSuperArmor)
+            : pickEnemyByBp(state, opp, maxBp, matches, sourceColors, sourceType, op, filter, ignoreSuperArmor)
     const ownCandidates =
         keepPid !== null && keepPid !== owner
             ? []
-            : targetableSpirits(state, owner, (s) => effectiveBp(state, owner, s) <= maxBp && matches(s))
+            : targetableSpirits(state, owner, (s) => effectiveBp(state, owner, s) <= maxBp && matches(s), filter)
     const ownCandidate =
         ownCandidates.length > 0
             ? ownCandidates.reduce((best, s) =>

@@ -6,7 +6,7 @@ import { getCard, opponentOf } from "../GameState"
 import { canPayResolve, viableModeIndexes } from "../actions/pay"
 import { normalizeFilter, SELF_REQUIRED } from "../actions/filter"
 import { destroyBraveHostCandidates } from "../braveTargetGate"
-import { pickEnemyCandidates } from "../targeting"
+import { pickAnySideCandidates, pickEnemyCandidates } from "../targeting"
 import { countEffectCounter } from "../EffectModules"
 import { ownBraveCandidates } from "../actions/destroyOwnBrave"
 import { moveCardCandidates } from "../actions/moveCards"
@@ -197,6 +197,13 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         const opp = opponentOf(pid)
         const filter = (action.filter ?? {}) as never
         return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), card.colors, "magic", "coreRemove", filter).length === 0
+    }
+    if (action.type === "moveCoresFromSpirit") {
+        const opp = opponentOf(pid)
+        const pool = action.anySide
+            ? pickAnySideCandidates(state, pid, () => true, card.colors, "magic", "coreRemove")
+            : pickEnemyCandidates(state, opp, Infinity, () => true, card.colors, "magic", "coreRemove")
+        return pool.length === 0
     }
     if (action.type === "exhaust" || (action.type === "refresh" && action.target !== "self") || action.type === "placeCores") return anyStateMissing(state, pid, action, card)
     if (!ONE_TARGET_TYPES.has(action.type)) return null

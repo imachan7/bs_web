@@ -60,6 +60,7 @@ import underCards from "./underCards"
 import fieldMagic from "../zones/fieldMagic"
 import extraTurn from "../extraTurn"
 import returnAllToDeckBottom from "./returnAllToDeckBottom"
+import moveCoresFromSpirit from "./moveCoresFromSpirit"
 
 const ACTION_HANDLERS: ActionRegistry = {
     ...battleFlow,
@@ -121,6 +122,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...fieldMagic,
     ...extraTurn,
     ...returnAllToDeckBottom,
+    ...moveCoresFromSpirit,
     resolveSoulCoreTrashedAfterEffect: resolveSoulCoreTrashedAfterEffectHandler,
 }
 

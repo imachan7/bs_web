@@ -209,7 +209,7 @@ export function soulCoreInclusionDecision(
     targetPid: PlayerId,
     target: SoulCoreRemovalTarget,
     dest: "reserve" | "trash",
-    action: Extract<EffectAction, { type: "removeCores" }>,
+    action: Extract<EffectAction, { soulChoiceTarget?: string }>,
     self: CardInstance | null,
     sourceName: string,
     chosenOption: string | undefined,
