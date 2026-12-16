@@ -269,6 +269,9 @@ export function fireFieldEventTriggers(
         refreshSourceType?: CardType
         // event: "ownKeywordActivated" 限定：発揮されたキーワード（【増幅】/【水流】等のラベルID）
         keyword?: Keyword
+        // extraSources で渡した場を離れた個体は、「このスピリットが〜したとき」（eventTargetIsSelf）の
+        // 節だけ拾う（呼び出し元が決める。BSC23-013-3）
+        extraSourcesSelfOnly?: true
         // event: "ownKeywordActivated" + keyword:"rensa" 限定：発揮した【連鎖】の色と、その節の中でドローしたか
         rensaColor?: Color
         rensaDrew?: boolean
@@ -355,7 +358,7 @@ export function fireFieldEventTriggers(
         )
         for (const effect of [...card.effects, ...grantedEntries]) {
             if (effect.kind !== "fieldEvent") continue
-            if (leftFieldSource && event === "ownKeywordActivated" && effect.eventTargetIsSelf !== true) continue
+            if (leftFieldSource && eventInfo?.extraSourcesSelfOnly === true && effect.eventTargetIsSelf !== true) continue
             if (effect.event !== event || (event === "ownTensho" && inst.noOnSummon)) continue
             // lentOnly：仮想発生源からのみ有効（実在カードが同じエントリを持っても恒久化させない）
             if (effect.lentOnly && !isVirtualSource(inst)) continue

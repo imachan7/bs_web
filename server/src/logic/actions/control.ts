@@ -1523,6 +1523,7 @@ const handlers = {
         const leftField = findInstanceAnywhere(ctx.state, action.source.instanceId) === undefined
         fireFieldEventTriggers(ctx.state, ctx.owner, "ownKeywordActivated", { pid: ctx.owner, inst }, undefined, undefined, undefined, {
             keyword: action.keyword,
+            ...(leftField ? { extraSourcesSelfOnly: true as const } : {}),
         }, leftField ? [inst] : undefined)
     },
     remainOnFieldSelf: remainOnFieldSelfHandler,
