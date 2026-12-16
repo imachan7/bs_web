@@ -1,4 +1,4 @@
-// smoke パート1499（BSC20_24 u23：BSC22-082〜089 白リバイバル8枚の動作確認。BSC22-087-1 は F28 待ちで現行器）
+// smoke パート1499（BSC20_24 u23：BSC22-082〜089 白リバイバル8枚の動作確認）
 import {
     act,
     assert,
@@ -224,7 +224,7 @@ console.log("=== 5. BSC22-086 クイーン・ワルキューレ：耐性＆Lv2�
 
 console.log("=== 6. BSC22-087 メタルディー・バグ：召喚時お互いのスピリットから1個ずつトラッシュへ＆Lv2破壊時手札へ ===")
 {
-    // 22-087-1（現行器・F28待ち）：お互いのスピリットすべてから1個ずつトラッシュへ、0個は消滅。アルティメット・ネクサスは対象外
+    // 22-087-1：お互いのスピリットすべてから1個ずつトラッシュへ、0個は消滅。アルティメット・ネクサスは対象外
     const s = game("c087-summon", true)
     enableSoulCore(s)
     const ownKeep = putSpirit(s, "p1", C084, 2)
@@ -234,14 +234,32 @@ console.log("=== 6. BSC22-087 メタルディー・バグ：召喚時お互い�
     const oppUlt = putUltimate(s, "p2", RED_ULT, 2)
     const oppNx = putNexus(s, "p2", RED_NX, 2)
     s.players.p1.hand = [C087]
-    // 召喚（コア2個で召喚 → 召喚時効果で自身からも1個トラッシュへ行き残り1個）
+    // 召喚（コア2個で召喚 → 維持コアとしてソウルコアが載り通常1＋ソウル1、召喚時効果で自身からも1個トラッシュへ行き残り1個）
     assert(handleAction(s, "p1", { type: "summon", handIndex: 0, cores: 2 }) === null, "メタルディー・バグを召喚")
+    assert(s.pendingChoice !== null && s.pendingChoice.pid === "p1", "自分のソウルコア持ちスピリットに先に確認が立つ")
+    assert(handleAction(s, "p1", { type: "resolveChoice", option: "[ソウルコア]を含める" }) === null, "自分が含めるを選択")
     assert(s.pendingChoice !== null && s.pendingChoice.pid === "p2", "相手のソウルコア持ちスピリットに確認が立つ")
     assert(handleAction(s, "p2", { type: "resolveChoice", option: "[ソウルコア]を含める" }) === null, "相手が含めるを選択")
     assert(ownKeep.cores === 1, "自分のスピリットから1個トラッシュへ")
     assert(!s.players.p1.field.spirits.some((sp) => sp.instanceId === ownVanish.instanceId), "コア0個になったスピリットは消滅")
+    assert(soulCoreInTrash(s.players.p1), "自分のスピリットからソウルコアがトラッシュへ")
     assert(oppSoul.cores === 1 && soulCoreInTrash(s.players.p2), "相手のスピリットからソウルコアがトラッシュへ")
     assert(oppUlt.cores === 2 && oppNx.cores === 2, "アルティメット・ネクサスのコアは動かない")
+
+    // 22-087-1（残す）：p1 が残すを選ぶと通常コアがトラッシュへ行きソウルコアは自身に残る
+    const sKeep = game("c087-summon-keep", true)
+    enableSoulCore(sKeep)
+    const oppSoulKeep = putSpirit(sKeep, "p2", C084, 1)
+    moveSoulCore(sKeep.players.p2, { zone: "instance", instanceId: oppSoulKeep.instanceId })
+    sKeep.players.p1.hand = [C087]
+    assert(handleAction(sKeep, "p1", { type: "summon", handIndex: 0, cores: 2 }) === null, "メタルディー・バグを召喚（残す）")
+    assert(sKeep.pendingChoice !== null && sKeep.pendingChoice.pid === "p1", "自分のソウルコア持ちスピリットに確認が立つ（残す）")
+    assert(handleAction(sKeep, "p1", { type: "resolveChoice", option: "[ソウルコア]は残す" }) === null, "自分が残すを選択")
+    assert(sKeep.pendingChoice !== null && sKeep.pendingChoice.pid === "p2", "相手のソウルコア持ちスピリットに確認が立つ（残す）")
+    assert(handleAction(sKeep, "p2", { type: "resolveChoice", option: "[ソウルコア]は残す" }) === null, "相手が残すを選択")
+    const summonedKeep = sKeep.players.p1.field.spirits.find((sp) => sp.cardId === C087)
+    assert(summonedKeep !== undefined && summonedKeep.cores === 1 && soulCoreOnInstance(sKeep.players.p1, summonedKeep.instanceId), "自分は通常コアがトラッシュへ行きソウルコアは残る")
+    assert(oppSoulKeep.cores === 1 && soulCoreOnInstance(sKeep.players.p2, oppSoulKeep.instanceId), "相手も通常コアがトラッシュへ行きソウルコアは残る")
 
     // 22-087-2：Lv2破壊時手札に戻る／Lv1では戻らない
     const s2 = game("c087-revive-lv2")
