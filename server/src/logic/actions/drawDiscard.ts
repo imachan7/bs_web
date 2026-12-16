@@ -6,7 +6,7 @@ import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId }
 import { battlers, currentLevel } from "../../../../shared/rules/level"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
-import { createInstance, draw, getCard, log, opponentOf, pushResumeFrames } from "../GameState"
+import { createInstance, draw, getCard, log, opponentOf, pushResumeFrames, pushSameEffectContinuation } from "../GameState"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { burstCardIgnoresEffects, fireDiscardedBurstCheck } from "../keywords/burst"
 import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, findSpiritAny, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
@@ -202,7 +202,7 @@ function discardBothHands(ctx: ActionCtx, action: DiscardAction): void {
         if (action.count === "all" ? state.players[pid].hand.length === 0 : (action.count ?? 1) <= 0) continue
         const one: EffectAction = { type: "discard", from: "hand", side: "own", count: action.count ?? 1 }
         if (state.pendingChoice) {
-            pushResumeFrames(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, action: one, actorPid: pid }])
+            pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, action: one, actorPid: pid }])
             return
         }
         resolveAction(state, pid, self, one)

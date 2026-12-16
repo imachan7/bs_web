@@ -8,7 +8,7 @@
 // 通常コアだけを扱いたい場面（通常コアの取り出し上限・「リザーブからコアを置く」の候補数等）では
 // normalReserveOf / normalTrashOf / normalCoresOn を使うこと（ソウルコアぶんを差し引いた数）。
 import type { CardInstance, DeckSpec, GameState, PlayerId, PlayerState, SoulCoreLocation } from "../type"
-import { buildDeck, instMinLevelCores, getCard, findBattler } from "./GameState"
+import { buildDeck, instMinLevelCores, getCard, findBattler, nextInstanceSeq } from "./GameState"
 import { requestChoice } from "./targeting"
 import { cardHasTeam } from "../../../shared/rules/level"
 import type { EffectAction } from "../types/effectAction"
@@ -73,6 +73,12 @@ export function keishoExcludedTeamAtLeast(state: GameState, spec: { team: string
     return n >= spec.count
 }
 
+// [ソウルコア]がこの個体に置かれた時点を刻む（#1348）。ソウルコアで働く継続効果が複数
+// 重なったときの「後から働き始めた効果が優先」の判定材料。置かれる経路はすべてここを通す
+export function stampSoulCorePlaced(inst: CardInstance): void {
+    inst.soulCorePlacedSeq = nextInstanceSeq()
+}
+
 // 個体（スピリット/ネクサス/合体中ブレイヴ）を instanceId で探す。場から splice 済みでも呼び出し側が
 // オブジェクトを持っている場合は moveSoulCore の fromInst 引数に直接渡すこと
 function soulInstance(player: PlayerState, instanceId: string): CardInstance | undefined {
@@ -103,6 +109,7 @@ export function moveSoulCore(player: PlayerState, to: SoulCoreLocation, fromInst
             if (inst) {
                 inst.cores -= 1
                 delete inst.soulCoreOn
+                delete inst.soulCorePlacedSeq
             }
         }
     }
@@ -117,6 +124,7 @@ export function moveSoulCore(player: PlayerState, to: SoulCoreLocation, fromInst
         if (inst) {
             inst.cores += 1
             inst.soulCoreOn = true
+            stampSoulCorePlaced(inst)
         }
     }
     player.soulCore = to
@@ -130,6 +138,9 @@ export function transferSoulCorePointer(player: PlayerState, from: CardInstance,
     if (!soulCoreOnInstance(player, from.instanceId)) return
     delete from.soulCoreOn
     to.soulCoreOn = true
+    // 置かれた時点は合体で移っても変わらない（同じソウルコアが載り続けている。#1348）
+    if (from.soulCorePlacedSeq !== undefined) to.soulCorePlacedSeq = from.soulCorePlacedSeq
+    delete from.soulCorePlacedSeq
     player.soulCore = { zone: "instance", instanceId: to.instanceId }
 }
 
@@ -161,6 +172,7 @@ export function placeSoulCoreOnSummoned(player: PlayerState, inst: CardInstance)
     player.reserve -= 1
     player.soulCore = { zone: "instance", instanceId: inst.instanceId }
     inst.soulCoreOn = true
+    stampSoulCorePlaced(inst)
     return true
 }
 

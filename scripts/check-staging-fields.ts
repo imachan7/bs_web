@@ -24,7 +24,7 @@ import { loadAllCards } from "../data/loadCards"
 
 // 効果以外の項目。fetch_wiki_cards.py が出す項目＋staging 側にだけある任意項目
 // （braveLevels 等は staging エントリに在るときだけ見る）
-const FIELDS = [
+export const FIELDS = [
     "name",
     "type",
     "colors",
@@ -79,9 +79,9 @@ const ALLOWLIST: { cardId: string; field: string; reason: string }[] = [
     },
 ]
 
-type Entry = { file: string; card: Record<string, unknown> }
+export type Entry = { file: string; card: Record<string, unknown> }
 
-function stagingEntries(): Map<string, Entry[]> {
+export function stagingEntries(): Map<string, Entry[]> {
     const root = path.resolve(__dirname, "..", "data", "staging")
     const byId = new Map<string, Entry[]>()
     const walk = (dir: string) => {
@@ -184,4 +184,4 @@ function main() {
     console.log("✅ 効果以外の項目は staging と一致しています")
 }
 
-main()
+if (require.main === module) main()
