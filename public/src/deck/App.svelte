@@ -65,9 +65,7 @@
     .layout {
         display: grid;
         grid-template-columns: 1fr 360px 420px;
-        max-width: 1760px;
         height: 100%;
-        margin: 0 auto;
     }
     .pool { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
     .poolbody { flex: 1; min-height: 0; }
