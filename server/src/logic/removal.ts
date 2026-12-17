@@ -611,7 +611,8 @@ function collectDestroyTriggers(
     const colors = instColors(inst)
     const families = grantedFamilies(state, ownerPid, inst)
     const battlePartnerId = byBattle ? (destroyContextOf(inst)?.battleOpponent?.instanceId ?? battleWinner?.instanceId) : undefined
-    fireFieldEventTriggers(state, ownerPid, "ownSpiritDestroyed", { pid: ownerPid, inst }, colors, battlePartnerId, undefined, {
+    fireFieldEventTriggers(state, ownerPid, "ownSpiritDestroyed", { pid: ownerPid, inst }, colors, undefined, undefined, {
+        ...(battlePartnerId !== undefined ? { battlePartnerId } : {}),
         vanilla: instIsVanilla(inst),
         vanishedByOpponent: inst.waiting?.kind === "vanish" && inst.waiting.byOpponent === true,
         ...(byKagemushaEffect ? { byKagemushaEffect: true as const } : {}),
