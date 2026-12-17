@@ -50,6 +50,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `zoneCardCostAs`（fn）：F6（BS31-020-1）・BS31-095-2：pid の zone（手札／トラッシュ）にあるカードのコスト置換値
 - `trashCardCostAs`（fn）
 - `soulCorePaymentError`（fn）：F8（BS31-088-2・BS31-101-2）：「コストの支払いに[ソウルコア]を使用することで／使用していたら」
+- `soulCorePaymentChoosable`（fn）：任意の「コストの支払いに[ソウルコア]を使用していたら」（IfCond {paidWithSoulCore}）を
 - `costSetOverride`（fn）：コスト置換（kind:"costMod"のmode:"set"）を求める。pid自身のeffectSources（フィールド＋
 - `exTrashReductionCandidateIndices`（fn）：トラッシュのEXシンボル持ちカード（軽減に使える候補）のインデックス一覧。
 - `exSymbolsOfTrashCard`（fn）：除外するトラッシュのカードのEXシンボルの色。もともとEXなら全シンボル、指定で扱うだけなら指定した1つ
