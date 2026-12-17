@@ -7,7 +7,7 @@ import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { coreRemovalAllowed } from "../coreGate"
 import type { ActionCtx, ActionHandler, ActionRegistry, ResolveOpts } from "./types"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, PlayerId, PlayerState } from "../../type"
-import { createInstance, getCard, log, summonMinCores, opponentOf, pushSameEffectContinuation, resolveInOrder, shuffle, suspend } from "../GameState"
+import { createInstance, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushSameEffectContinuation, resolveInOrder, shuffle, suspend } from "../GameState"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { summonPayPlan } from "../summonCores"
 import { fchangeCostAs, flushSummonBatch, startSummonBatch } from "../summon"
@@ -477,6 +477,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
             deliver(j)
             return
         }
+        noteBraveHostChoice(owner, id)
         suspend(state, {
             pid: owner,
             kind: "target",
@@ -637,13 +638,22 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
     const candidates = (): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => matchesPick(x.id, action.pick, undefined, ctx.sourceCardId, state, zone.pid) && payable(x.id) && summonable(x.id) && placeable(x.id) && (!action.unlessSameNameOnField || !sameNameOnField(state, owner, x.id))).map((x) => x.i)
     // 1枚を送る。効果で召喚するブレイヴは合体先を選べる（BRAVE.md §12.6）。非対話はスピリット状態。
     // 再開（combineIndex）は選んだ位置のカードを、合体先（無ければスピリット状態）で送る
-    const sendPicked = (i: number, hostId?: string): void => {
+    const sendPicked = (i: number, hostId?: string, doneBase?: string[]): void => {
         const id = zone.cardIds[i]
         if (id === undefined) return
         const left = typeof action.count === "number" ? action.count - 1 : 0
-        const { combineIndex: _c, ...rest } = action
+        const { combineIndex: _c, asked: _asked, ...rest } = action
+        // count:"all" の1枚ずつ送る経路（done あり）は、送った分を積んで同じ手順へ戻る
+        const done = doneBase ?? action.done
+        const after =
+            action.count === "all" && done !== undefined
+                ? { ...rest, done: [...done, id] }
+                : left > 0
+                  ? { ...rest, count: left, upTo: true as const }
+                  : undefined
         const hosts = hostId === undefined && action.combineIndex === undefined && (dest === "summon" || dest === "summonOrPlace") && getCard(id).type === "brave" && state.interactiveTargets ? braveCombineCandidates(state, owner, id) : []
         if (hosts.length > 0) {
+            noteBraveHostChoice(owner, id)
             suspend(state, {
                 pid: owner,
                 kind: "target",
@@ -651,12 +661,12 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                 candidates: hosts,
                 optional: true,
                 resolveOnSkip: true,
-                action: { ...action, combineIndex: i },
+                action: { ...rest, combineIndex: i, ...(done !== undefined ? { done } : {}) },
                 selfInstanceId: self ? self.instanceId : null,
             })
             return
         }
-        sendAll([id], left > 0 ? { ...rest, count: left, upTo: true } : undefined, hostId)
+        sendAll([id], after, hostId)
     }
     if (action.combineIndex !== undefined) {
         sendPicked(action.combineIndex, ctx.targetInstanceId)
@@ -667,6 +677,13 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         return
     }
     const cands = candidates()
+    // count:"all" を1枚ずつ送る経路の終わり（候補が尽きた／「好きなだけ」で選ばずに終えた）。
+    // 動かした分を記録し、同時召喚の召喚時効果をここでまとめて発揮する
+    if (action.count === "all" && action.done !== undefined && (action.asked === true || cands.length === 0)) {
+        recordMoved(state, action.done)
+        if (action.done.length > 0 && state.summonBatch !== undefined) flushSummonBatch(state, owner)
+        return
+    }
     // オープン中から動かした枚数も記録する（「その中の〜1枚につき」が revealOpen の記録＝オープンした全枚数を拾わないように）
     if (cands.length === 0 || (typeof action.count === "number" && action.count <= 0)) {
         recordMoved(state, [])
@@ -698,6 +715,48 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                 action: confirmed,
                 selfInstanceId: self ? self.instanceId : null,
             })
+            return
+        }
+        // 対話で召喚する「好きなだけ」（upTo）と、候補にブレイヴがいる場合はまとめて送らず1枚ずつ送る。
+        // まとめて送ると、選ぶ／選ばないも、ブレイヴの合体先選択（BRAVE.md §12.6）も聞く機会がない（#1430）。
+        // 送った分は done に積んで同じ手順へ戻り、終わりに記録と同時召喚の発揮をまとめる
+        const sequential =
+            state.interactiveTargets &&
+            (dest === "summon" || dest === "summonOrPlace") &&
+            (action.upTo === true || ids.some((id) => getCard(id).type === "brave"))
+        if (sequential) {
+            const done = action.done ?? []
+            if (done.length === 0 && ids.length >= 2) startSummonBatch(state)
+            // distinctNames：既に送ったカードと同名の候補は選べない
+            const doneNames = new Set(done.map((id) => getCard(id).name))
+            const seenNames = new Set<string>()
+            const pickable = cands.filter((i) => {
+                const name = getCard(zone.cardIds[i]!).name
+                if (action.pick?.distinctNames === true && (doneNames.has(name) || seenNames.has(name))) return false
+                seenNames.add(name)
+                return true
+            })
+            if (pickable.length === 0) {
+                recordMoved(state, done)
+                if (done.length > 0 && state.summonBatch !== undefined) flushSummonBatch(state, owner)
+                return
+            }
+            if (action.upTo === true) {
+                suspend(state, {
+                    pid: owner,
+                    kind: "card",
+                    prompt: `${sourceName}：召喚するカードを選んでください（好きなだけ。選ばずに終えることもできる）`,
+                    candidates: [],
+                    cardZone: "reveal",
+                    cardIndices: pickable,
+                    optional: true,
+                    resolveOnSkip: true,
+                    action: { ...action, done, asked: true },
+                    selfInstanceId: self ? self.instanceId : null,
+                })
+                return
+            }
+            sendPicked(pickable[0]!, undefined, done)
             return
         }
         recordMoved(state, ids)
