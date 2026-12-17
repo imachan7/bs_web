@@ -75,6 +75,28 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `noteGrantSource`（fn）：付与先に付与元の __eid を載せ、読む側の計測点で引けるようにする（alsoCostGrant のように付与元を残さない状態用）
 - `noteGrantedFrom`（fn）：kind は付与元の kind（coverage:effects が計測点のある kind として数える）
 
+## shared/deckEra.ts
+
+- `EraDef`（型）
+- `ERAS`（const）：BS・SD・BSC は番号の範囲で編に分ける（出典：バトルスピリッツ wiki「カードリスト/時期別」の期割り当て）。
+- `AFTER_ERA_INDEX`（const）：烈火伝編より後の弾（BS35〜・SD33〜・BSC25〜・PB等）。「〜烈火伝編」の範囲には入らない
+- `AFTER_ERA_LABEL`（const）
+- `OTHER_ERA_LABEL`（const）：BS・SD が無いデッキの区分名
+- `eraIndexOfSeries`（fn）：弾コード（BS12・SD03・BSC15 等）が属する編の番号。判定できないものは null（その他）
+- `eraIndexOfCardId`（fn）：カードID（BS12-001・P049・PX08 等）が属する編の番号。判定できないものは null（その他）
+- `deckEraIndex`（fn）：デッキの環境区分 = 入っているカードのうち最も新しい編。判定できるカードが無ければ null（その他）
+- `eraLabel`（fn）
+- `groupByEra`（fn）：編ごとの見出しで分ける。見出しは編の古い順、「その他」は最後。空の編は出さない
+- `EraRange`（型）：ランダム選択の範囲。「全区分」「〜○○編（それ以前全部）」「○○編のみ」
+- `eraRangeValue`（fn）
+- `parseEraRange`（fn）
+- `eraRangeOptions`（fn）：範囲セレクトの選択肢（値と表示名）。「その他」と「烈火伝編より後」は全区分にだけ含まれる
+- `eraInRange`（fn）
+- `decksInEraRange`（fn）：範囲内の候補だけに絞る（「ランダム対戦する」の抽選で使う。#1281）
+- `RandomScopeSettings`（型）：ランダム対戦の抽選範囲の指定（#1285）。
+- `randomCandidates`（fn）
+- `pickRandomDeck`（fn）：範囲内の候補から1件選ぶ。候補が2件以上あれば現在のデッキを避ける。候補0件は null
+
 ## shared/deckLimit.ts
 
 - `MAX_COPIES`（const）
@@ -432,6 +454,21 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `attackInsteadDenial`（fn）：公式にこの枠の条件を定めた記録は無い。アタック宣言のかわりに使うので、アタックを宣言できない個体には使わせない読み（2026-12-04 実装役。要確認）。
 - `onstageSubstituteOptions`（fn）：【オンステージ】の戻しを疲労で代えられる発生源（globalConstraint "onstageReturnSubstitute"。BSC18-039-1・BSC23-X02-2…
 - `onstageSubstituteSource`（fn）
+
+## shared/rules/regulation.ts
+
+- `Regulation`（型）
+- `NO_REGULATION`（const）
+- `Banlist`（型）：改定データ1回分（data/banlist/rev<NN>.json の形。指定はカード名で、同名の別番号もまとめて効く）
+- `ERA_REVISIONS`（const）：時代（ERAS の並び）→ 使う改定番号。編の終わり時点の改定
+- `setBanlists`（fn）
+- `banlistForEra`（fn）
+- `banlistsFromApi`（fn）：GET /api/banlist の応答（区分ごとにカード名と当たる cardId）から、判定に要る名前の列だけ取り出す
+- `parseRegulation`（fn）：外から来た値（socket・HTTP の payload）の検査。未指定は制限なし（現行クライアント互換）。
+- `regulationKey`（fn）：待ち行列を分けるためのキー（同じ選択同士だけ組む）
+- `regulationLabel`（fn）
+- `checkRegulation`（fn）：デッキが時代の禁止・制限を通るか。問題があれば対戦者向けのエラー文、なければ null。
+- `decksPassingRegulation`（fn）：おまかせ抽選の候補を、その regulation を通るデッキだけに絞る（判定はここ、クライアントは呼ぶだけ）
 
 ## shared/rules/rensa.ts
 
@@ -2112,7 +2149,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `TICKET_ALIVE_MS`（const）：この時間問い合わせが無い待ちは、閉じられたものとして捨てる（クライアントの間隔は3秒）
 - `PollResult`（型）
-- `PollOpts`（型）
+- `PollOpts`（型）：regulation は禁止・制限の選択（#1292）。joinOnly（公開ルームへ入るだけ）の人は選んでいないので送らず、部屋のものに従う
 - `MatchTickets`（class）
 
 ## server/src/onlinePresence.ts
@@ -2325,6 +2362,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `startCoverageIfRequested`（fn）：Worker 用の coverageRecorder の差し替え。カバレッジはテストのときだけ取るので、ブラウザでは何もしない
 
+## public/src/aiWorker/loadBanlists.ts
+
+- `loadAllBanlists`（fn）
+
 ## public/src/aiWorker/loadCards.ts
 
 - `loadAllCards`（fn）
@@ -2511,28 +2552,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `toast`（const）：画面下の通知。同時に1件だけ出し、次が来たら置き換える
 - `showToast`（fn）
-
-## public/src/deckEra.ts
-
-- `EraDef`（型）
-- `ERAS`（const）：BS・SD・BSC は番号の範囲で編に分ける（出典：バトルスピリッツ wiki「カードリスト/時期別」の期割り当て）。
-- `AFTER_ERA_INDEX`（const）：烈火伝編より後の弾（BS35〜・SD33〜・BSC25〜・PB等）。「〜烈火伝編」の範囲には入らない
-- `AFTER_ERA_LABEL`（const）
-- `OTHER_ERA_LABEL`（const）：BS・SD が無いデッキの区分名
-- `eraIndexOfSeries`（fn）：弾コード（BS12・SD03・BSC15 等）が属する編の番号。判定できないものは null（その他）
-- `eraIndexOfCardId`（fn）：カードID（BS12-001・P049・PX08 等）が属する編の番号。判定できないものは null（その他）
-- `deckEraIndex`（fn）：デッキの環境区分 = 入っているカードのうち最も新しい編。判定できるカードが無ければ null（その他）
-- `eraLabel`（fn）
-- `groupByEra`（fn）：編ごとの見出しで分ける。見出しは編の古い順、「その他」は最後。空の編は出さない
-- `EraRange`（型）：ランダム選択の範囲。「全区分」「〜○○編（それ以前全部）」「○○編のみ」
-- `eraRangeValue`（fn）
-- `parseEraRange`（fn）
-- `eraRangeOptions`（fn）：範囲セレクトの選択肢（値と表示名）。「その他」と「烈火伝編より後」は全区分にだけ含まれる
-- `eraInRange`（fn）
-- `decksInEraRange`（fn）：範囲内の候補だけに絞る（「ランダム対戦する」の抽選で使う。#1281）
-- `RandomScopeSettings`（型）：ランダム対戦の抽選範囲の指定（#1285）。
-- `randomCandidates`（fn）
-- `pickRandomDeck`（fn）：範囲内の候補から1件選ぶ。候補が2件以上あれば現在のデッキを避ける。候補0件は null
 
 ## public/src/effectText.ts
 

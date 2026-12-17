@@ -12,7 +12,7 @@ import {
     groupByEra,
     parseEraRange,
     pickRandomDeck,
-} from "../../public/src/deckEra"
+} from "../../shared/deckEra"
 import { seriesByEra } from "../../public/src/deck/logic/series"
 
 console.log("=== 編の定義とカード・弾の判定 ===")

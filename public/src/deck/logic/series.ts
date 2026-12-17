@@ -1,5 +1,5 @@
 // 弾（シリーズ）の判定と表示名
-import { ERAS, eraIndexOfSeries } from "../../deckEra"
+import { ERAS, eraIndexOfSeries } from "../../../../shared/deckEra"
 
 const SERIES_LABELS: Record<string, string> = {
     "BS01": "第一弾",

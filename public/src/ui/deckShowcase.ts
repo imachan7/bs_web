@@ -14,7 +14,8 @@ import {
     pickRandomDeck,
     randomCandidates,
     type RandomScopeSettings,
-} from "../deckEra"
+} from "../../../shared/deckEra"
+import { decksPassingRegulation, regulationLabel, type Regulation } from "../../../shared/rules/regulation"
 
 type TargetSelectId = "deck-select" | "ai-opp-deck-select"
 type PickerTab = "all" | "custom" | "starter"
@@ -776,17 +777,20 @@ function updateAiRandomScopeUI(): void {
 
 // 「ランダム対戦する」を押したときに呼ぶ。範囲内から抽選したデッキ値を返す。
 // 候補が無ければ開始せず、欄の下に理由が分かる表示を出して null を返す（セレクト・保存値は書き換えない）
-export function pickRandomAiDeckValue(): string | null {
+export function pickRandomAiDeckValue(regulation: Regulation = { kind: "none" }): string | null {
     const note = document.getElementById("ai-deck-random-note")
-    const candidates = currentRandomCandidates()
+    // 時代指定時は、その時代の禁止・制限を通るデッキだけから抽選する（判定は shared。#1292）
+    const candidates = decksPassingRegulation(currentRandomCandidates(), regulation)
     const picked = pickRandomDeck(candidates, { kind: "all" }, "")
     if (!picked) {
         if (note) {
-            note.textContent = aiRandomScope.selectedOnly
-                ? aiRandomScope.selectedValues.length === 0
-                    ? "候補デッキが選ばれていません。「候補デッキを選ぶ」から選んでください"
-                    : "選択したデッキに使えるものがありません（40枚未満・削除済みなど）"
-                : "この範囲に選べるデッキがありません"
+            note.textContent = regulation.kind === "era"
+                ? `${regulationLabel(regulation)}の禁止・制限を通るデッキが候補にありません`
+                : aiRandomScope.selectedOnly
+                  ? aiRandomScope.selectedValues.length === 0
+                      ? "候補デッキが選ばれていません。「候補デッキを選ぶ」から選んでください"
+                      : "選択したデッキに使えるものがありません（40枚未満・削除済みなど）"
+                  : "この範囲に選べるデッキがありません"
         }
         return null
     }
