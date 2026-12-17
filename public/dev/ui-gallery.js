@@ -1,6 +1,7 @@
 // UI 点検ページ：場面×画面の大きさを iframe で作って並べる（ビルド不要）
 const SIZES = [
   { id: "pc", name: "PC 1280×800", w: 1280, h: 800, s: 0.3 },
+  { id: "pc1024", name: "PC 1024×768", w: 1024, h: 768, s: 0.35 },
   { id: "mbp", name: "MBP14 1512×860", w: 1512, h: 860, s: 0.25 },
   { id: "mbpf", name: "MBP14 全画面 1512×982", w: 1512, h: 982, s: 0.25 },
   { id: "phone", name: "スマホ 375×667", w: 375, h: 667, s: 0.6 },
@@ -2392,7 +2393,306 @@ const SCENES = [
       }
     },
   },
+  // ---- #1062 PC・スマホ 場のカードの zoom と top 測定（a: 手札1→0枚, b: 相手召喚, c: ステップ移行, d: ターン移行） ----
+  {
+    id: "m1062a", name: "#1062 (a) 手札1枚→0枚（マジック使用で体数不変）",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["BS04-111"], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      const b = snap1062(c.A)
+      const rec = startLayoutRecorder(c.A)
+      await clickSel(c.A, '#hand .card[data-card-id="BS04-111"]')
+      await press(c.A, "メイン効果を使う")
+      await pressOpt(c.A, "この支払いで確定")
+      for (let t = 0; t < 4000 && c.A.querySelectorAll("#hand .card").length > 0; t += 100) await sleep(100)
+      await sleep(1500)
+      const a = snap1062(c.A)
+      c.notes.push(fmt1062("a:手札1→0", b, a))
+      c.notes.push(rec.stop("a:手札1→0"))
+    },
+  },
+  {
+    id: "m1062b", name: "#1062 (b) 相手が1体召喚（5→6→7体）", turn: "opp",
+    board: () => ({
+      me: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ reserve: 10, hand: [FILL[0], FILL[1]], field: { spirits: spirits(5), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      for (let step = 0; step < 2; step++) {
+        const beforeCount = c.A.querySelectorAll("#opp-spirits > .card[data-instance-id]").length
+        await clickSel(c.B, `#hand .card[data-card-id="${FILL[step]}"]`, 200)
+        await press(c.B, "召喚", 200)
+        await waitSel(c.B, '#choice-options .pay-sheet button[data-btn-role="primary"]', 3000).catch(() => {})
+        const b = snap1062(c.A)
+        const rec = startLayoutRecorder(c.A)
+        const sub = [...c.B.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((el) => vis(el) && !el.disabled)
+        if (sub) { sub.click(); await sleep(200) }
+        for (let t = 0; t < 4000 && c.A.querySelectorAll("#opp-spirits > .card[data-instance-id]").length <= beforeCount; t += 100) await sleep(100)
+        await sleep(900)
+        const a = snap1062(c.A)
+        c.notes.push(fmt1062(`b:相手召喚${beforeCount}→${beforeCount + 1}`, b, a))
+        c.notes.push(rec.stop(`b:相手召喚${beforeCount}→${beforeCount + 1}`))
+      }
+    },
+  },
+  {
+    id: "m1062c", name: "#1062 (c) ステップが移る（メイン→アタック）",
+    board: () => ({
+      me: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      const b = snap1062(c.A)
+      const rec = startLayoutRecorder(c.A)
+      await press(c.A, "アタックステップへ", 200)
+      await sleep(800)
+      const a = snap1062(c.A)
+      c.notes.push(fmt1062("c:メイン→アタック", b, a))
+      c.notes.push(rec.stop("c:メイン→アタック"))
+    },
+  },
+  {
+    id: "m1062d", name: "#1062 (d) ターンが移る（自分→相手→自分）", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      const b1 = snap1062(c.A)
+      const rec1 = startLayoutRecorder(c.A)
+      await press(c.A, "ターン終了", 200)
+      for (let t = 0; t < 8000; t += 100) {
+        const isOppTurn = (c.A.querySelector("#turn-info")?.textContent || "").includes("相手")
+        const activeMain = c.A.querySelector('#phase-bar .phase-step.active[data-phase="main"]')
+        if (isOppTurn && activeMain) break
+        await sleep(100)
+      }
+      await sleep(800)
+      const a1 = snap1062(c.A)
+      c.notes.push(fmt1062("d1:自分→相手ターン", b1, a1))
+      c.notes.push(rec1.stop("d1:自分→相手ターン"))
+
+      const b2 = snap1062(c.A)
+      const rec2 = startLayoutRecorder(c.A)
+      await press(c.B, "アタックステップへ", 200)
+      await press(c.B, "ターン終了", 200)
+      for (let t = 0; t < 8000; t += 100) {
+        const isMyTurn = (c.A.querySelector("#turn-info")?.textContent || "").includes("あなた")
+        const activeMain = c.A.querySelector('#phase-bar .phase-step.active[data-phase="main"]')
+        if (isMyTurn && activeMain) break
+        await sleep(100)
+      }
+      await sleep(800)
+      const a2 = snap1062(c.A)
+      c.notes.push(fmt1062("d2:相手→自分ターン", b2, a2))
+      c.notes.push(rec2.stop("d2:相手→自分ターン"))
+    },
+  },
+  {
+    id: "m1062e", name: "#1062 (e) 合体ブレイヴ有無（合体→分離）",
+    board: () => ({
+      me: base({ reserve: 8, hand: [BRAVE1, GRIP], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      await run1062Brave(c, "")
+    },
+  },
+  {
+    id: "m1062LegACD", name: "#1062 legacy (a)(c)(d)",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["BS04-111"], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      c.A.documentElement.dataset.pcTheme = "legacy"
+      await sleep(300)
+      const ba = snap1062(c.A)
+      const recA = startLayoutRecorder(c.A)
+      await clickSel(c.A, '#hand .card[data-card-id="BS04-111"]')
+      await press(c.A, "メイン効果を使う")
+      await pressOpt(c.A, "この支払いで確定")
+      for (let t = 0; t < 4000 && c.A.querySelectorAll("#hand .card").length > 0; t += 100) await sleep(100)
+      await sleep(1500)
+      c.notes.push(fmt1062("L-a:手札1→0", ba, snap1062(c.A)))
+      c.notes.push(recA.stop("L-a:手札1→0"))
+
+      const bc = snap1062(c.A)
+      const recC = startLayoutRecorder(c.A)
+      await press(c.A, "アタックステップへ", 200)
+      await sleep(800)
+      c.notes.push(fmt1062("L-c:メイン→アタック", bc, snap1062(c.A)))
+      c.notes.push(recC.stop("L-c:メイン→アタック"))
+
+      const bd1 = snap1062(c.A)
+      const recD1 = startLayoutRecorder(c.A)
+      await press(c.A, "ターン終了", 200)
+      for (let t = 0; t < 8000; t += 100) {
+        const isOppTurn = (c.A.querySelector("#turn-info")?.textContent || "").includes("相手")
+        const activeMain = c.A.querySelector('#phase-bar .phase-step.active[data-phase="main"]')
+        if (isOppTurn && activeMain) break
+        await sleep(100)
+      }
+      await sleep(800)
+      c.notes.push(fmt1062("L-d1:自分→相手ターン", bd1, snap1062(c.A)))
+      c.notes.push(recD1.stop("L-d1:自分→相手ターン"))
+
+      const bd2 = snap1062(c.A)
+      const recD2 = startLayoutRecorder(c.A)
+      await press(c.B, "アタックステップへ", 200)
+      await press(c.B, "ターン終了", 200)
+      for (let t = 0; t < 8000; t += 100) {
+        const isMyTurn = (c.A.querySelector("#turn-info")?.textContent || "").includes("あなた")
+        const activeMain = c.A.querySelector('#phase-bar .phase-step.active[data-phase="main"]')
+        if (isMyTurn && activeMain) break
+        await sleep(100)
+      }
+      await sleep(800)
+      c.notes.push(fmt1062("L-d2:相手→自分ターン", bd2, snap1062(c.A)))
+      c.notes.push(recD2.stop("L-d2:相手→自分ターン"))
+    },
+  },
+  {
+    id: "m1062LegBE", name: "#1062 legacy (b)(e)", turn: "opp",
+    board: () => ({
+      me: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ reserve: 10, hand: [FILL[0], FILL[1]], field: { spirits: spirits(5), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      c.A.documentElement.dataset.pcTheme = "legacy"
+      await sleep(300)
+      for (let step = 0; step < 2; step++) {
+        const beforeCount = c.A.querySelectorAll("#opp-spirits > .card[data-instance-id]").length
+        await clickSel(c.B, `#hand .card[data-card-id="${FILL[step]}"]`, 200)
+        await press(c.B, "召喚", 200)
+        await waitSel(c.B, '#choice-options .pay-sheet button[data-btn-role="primary"]', 3000).catch(() => {})
+        const b = snap1062(c.A)
+        const rec = startLayoutRecorder(c.A)
+        const sub = [...c.B.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((el) => vis(el) && !el.disabled)
+        if (sub) { sub.click(); await sleep(200) }
+        for (let t = 0; t < 4000 && c.A.querySelectorAll("#opp-spirits > .card[data-instance-id]").length <= beforeCount; t += 100) await sleep(100)
+        await sleep(900)
+        c.notes.push(fmt1062(`L-b:相手召喚${beforeCount}→${beforeCount + 1}`, b, snap1062(c.A)))
+        c.notes.push(rec.stop(`L-b:相手召喚${beforeCount}→${beforeCount + 1}`))
+      }
+      await c.setup({
+        me: base({ reserve: 8, hand: [BRAVE1, GRIP], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+        opp: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      }, { turnPlayer: "me", phase: "main" })
+      await sleep(1000)
+      await run1062Brave(c, "L-")
+    },
+  },
+  {
+    id: "m1062OppBrave", name: "#1062 相手側ブレイヴ下端切れ計測（art＋stack）",
+    board: () => ({
+      me: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: [
+        { cardId: FILL[0], cores: 3, braves: [BRAVE1] },
+        { cardId: FILL[1], cores: 3, braves: [BRAVE1, BRAVE2, BRAVE1] },
+        { cardId: FILL[2], cores: 2 },
+      ], nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      const check = (tag) => {
+        const z = c.A.querySelector("#opp-spirits")
+        const zr = z.getBoundingClientRect()
+        const cs = c.A.defaultView.getComputedStyle(z)
+        const art = c.A.querySelector("#opp-spirits .brave-combined.has-brave-art")
+        const stk = c.A.querySelector("#opp-spirits .brave-stack-badge")
+        const fmt = (el) => {
+          if (!el) return "なし"
+          const r = el.getBoundingClientRect()
+          return `bot=${Math.round(r.bottom)}(過${Math.round(r.bottom - zr.bottom)})`
+        }
+        c.notes.push(`${tag}: zoneBot=${Math.round(zr.bottom)} pad=${cs.paddingTop}/${cs.paddingBottom} art[${fmt(art)}] stack[${fmt(stk)}]`)
+      }
+      check(c.w >= 1100 ? "既定1280" : "1024")
+      if (c.w >= 1100) {
+        c.A.documentElement.dataset.pcTheme = "legacy"
+        await sleep(300)
+        check("legacy1280")
+      }
+    },
+  },
 ]
+
+async function run1062Brave(c, prefix) {
+  const b1 = snap1062(c.A)
+  const rec1 = startLayoutRecorder(c.A)
+  await play(c, BRAVE1, "召喚")
+  ;(await find(c.A, "オードラン", "#choice-options button")).click()
+  await waitSel(c.A, '#my-spirits .card[data-card-id="SD06-001"].has-brave', 4000)
+  await sleep(800)
+  const brEl = c.A.querySelector('#my-spirits .card.has-brave .brave-combined.has-brave-art')
+  const zEl = c.A.querySelector('#my-spirits')
+  if (brEl && zEl) {
+    const br = brEl.getBoundingClientRect(), zr = zEl.getBoundingClientRect()
+    const ovY = c.A.defaultView.getComputedStyle(zEl).overflowY
+    c.notes.push(`${prefix}braveClip: top=${Math.round(br.top)} zoneTop=${Math.round(zr.top)} ovY=${ovY}`)
+  }
+  c.notes.push(fmt1062(`${prefix}e1:合体(無→有)`, b1, snap1062(c.A)))
+  c.notes.push(rec1.stop(`${prefix}e1:合体(無→有)`))
+
+  const b2 = snap1062(c.A)
+  const rec2 = startLayoutRecorder(c.A)
+  const detachBtn = c.A.querySelector('#my-spirits .card.has-brave button.detach-badge[data-detach]')
+  if (!detachBtn) throw new Error("分離ボタンが見つからない")
+  detachBtn.click()
+  await sleep(300)
+  const sub = [...c.A.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((el) => vis(el) && !el.disabled)
+  if (sub) { sub.click(); await sleep(200) }
+  for (let t = 0; t < 4000 && c.A.querySelector('#my-spirits .card.has-brave'); t += 100) await sleep(100)
+  await sleep(800)
+  c.notes.push(fmt1062(`${prefix}e2:分離(有→無)`, b2, snap1062(c.A)))
+  c.notes.push(rec2.stop(`${prefix}e2:分離(有→無)`))
+}
+
+function snap1062(doc) {
+  const win = doc.defaultView
+  const rd = (v) => Math.round(v * 10) / 10
+  const card = (sel) => {
+    const el = doc.querySelector(sel)
+    if (!el) return { zoom: "-", top: null, left: null }
+    const r = el.getBoundingClientRect()
+    return { zoom: win.getComputedStyle(el).zoom || "1", top: rd(r.top), left: rd(r.left) }
+  }
+  const zone = (sel) => {
+    const el = doc.querySelector(sel)
+    if (!el) return { w: 0, h: 0, padT: "-", scroll: "-" }
+    return {
+      w: el.clientWidth, h: el.clientHeight,
+      padT: win.getComputedStyle(el).paddingTop,
+      scroll: el.dataset.pcScroll || el.dataset.rows || "-",
+    }
+  }
+  const rectH = (sel) => {
+    const el = doc.querySelector(sel)
+    return el ? rd(el.getBoundingClientRect().height) : 0
+  }
+  return {
+    my: card("#my-spirits > .card"),
+    opp: card("#opp-spirits > .card"),
+    myZ: zone("#my-spirits"),
+    oppZ: zone("#opp-spirits"),
+    handAreaH: rectH(".my-hand-area"),
+    handH: rectH("#hand"),
+  }
+}
+function fmt1062(label, b, a) {
+  const rd = (v) => Math.round(v * 10) / 10
+  const d = (x, y) => (x == null || y == null ? "-" : rd(y - x))
+  return [
+    `#1062[${label}]`,
+    `mySp zoom:${b.my.zoom}→${a.my.zoom} top:${b.my.top}→${a.my.top}(Δ${d(b.my.top, a.my.top)})`,
+    `oppSp zoom:${b.opp.zoom}→${a.opp.zoom} top:${b.opp.top}→${a.opp.top}(Δ${d(b.opp.top, a.opp.top)})`,
+    `myZone:${b.myZ.w}x${b.myZ.h}→${a.myZ.w}x${a.myZ.h} padT:${b.myZ.padT}→${a.myZ.padT} sc:${b.myZ.scroll}→${a.myZ.scroll}`,
+    `oppZone:${b.oppZ.w}x${b.oppZ.h}→${a.oppZ.w}x${a.oppZ.h} padT:${b.oppZ.padT}→${a.oppZ.padT} sc:${b.oppZ.scroll}→${a.oppZ.scroll}`,
+    `handAreaH:${b.handAreaH}→${a.handAreaH} handH:${b.handH}→${a.handH}`,
+  ].join(" | ")
+}
 
 // ---- 位置の揺れ記録器（毎フレーム getBoundingClientRect と zoom・スクロールバーを記録） ----
 const LAYOUT_REGIONS = [
