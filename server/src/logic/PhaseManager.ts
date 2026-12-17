@@ -7,8 +7,10 @@ import { currentLevel, draw, getCard, log, opponentOf, pushResumeFrames, resolve
 import { cardNameContains, effectActiveOn, effectSources, instColors, instIsCombined, isEndStepLocked, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, refreshTrashCoreReturnBlocked, battlers } from "../../../shared/rules"
 import { timedPlayerRules } from "../../../shared/rules/constraints"
 import { effectActiveOnBoard } from "../../../shared/rules/effectStop"
+import { selfHasSoulCore } from "../../../shared/rules/soulCore"
 import { emitReservedNotice } from "./effectNotice"
-import { activeConstraints, coreStepBonusFor, coreStepToLifeActive, detachBravesOnLeave, drawStepBonusFor, fireStepTriggers, fireRefreshedSideEvents, refreshLevelAsOverrides, refreshSpirit, resolveAction, returnSpiritToDeckBottom } from "./EffectModules"
+import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
+import { activeConstraints, coreStepBonusFor, coreStepToLifeActive, countEffectCounter, detachBravesOnLeave, drawStepBonusFor, fireStepTriggers, fireRefreshedSideEvents, refreshLevelAsOverrides, refreshSpirit, resolveAction, returnSpiritToDeckBottom } from "./EffectModules"
 
 const SECOND_MAIN_STEP = false
 
@@ -295,25 +297,44 @@ function turnStartSegments(state: GameState): (() => void)[] {
     ]
 }
 
+export type AfterExtraStep = { mode: "attack" } | { mode: "continueExtraStep"; excludedKeys: string[] }
+
 // ターン開始処理のステップ列を fromIndex から順に実行する。
 // ステップ処理後に pendingChoice が立っていたら（ステップ誘発が選択待ちを要求したら）、
 // 次のステップ番号を**再開フレーム**に積んでそこで中断する（docs/design/RESUME_STACK.md）。
 // 全ステップを完走したら levelAs を再計算する。
-// until 指定時はその区間で止め、ドロー／リフレッシュならターン終了処理へ戻る（BS15-X04 の追加ステップ）
-export function driveTurnStart(state: GameState, fromIndex: number, until?: number): void {
+// until 指定時はその区間で止め、ドロー／リフレッシュならターン終了処理（または追加ステップの続き／追加アタック）へ戻る
+export function driveTurnStart(state: GameState, fromIndex: number, until?: number, afterExtraStep?: AfterExtraStep): void {
     const segments = turnStartSegments(state)
     const last = until ?? segments.length - 1
     for (let i = fromIndex; i <= last; i++) {
         segments[i]!()
         if (state.winner) return
         if (state.pendingChoice) {
-            pushResumeFrames(state, [{ kind: "turnStart", step: i + 1, ...(until !== undefined ? { until } : {}) }])
+            pushResumeFrames(state, [
+                {
+                    kind: "turnStart",
+                    step: i + 1,
+                    ...(until !== undefined ? { until } : {}),
+                    ...(afterExtraStep !== undefined ? { afterExtraStep } : {}),
+                },
+            ])
             return
         }
     }
     // 継続的なレベル置換（levelAs）をターン開始処理の最後に再計算する
     // （ジャグリーンのスピリット数条件・トパーズの流星のsourceMinLevelなど）
     refreshLevelAsOverrides(state)
+    if (afterExtraStep?.mode === "attack") {
+        state.endAttackStepAfterBattle = false
+        delete state.endAttackStepCondCheck
+        toAttackPhase(state)
+        return
+    }
+    if (afterExtraStep?.mode === "continueExtraStep") {
+        continueExtraStepAfterAttack(state, afterExtraStep.excludedKeys)
+        return
+    }
     // 追加のメインステップはプレイヤーに返す（ターン終了ボタンでエンドステップへ）
     if (until !== undefined && until !== MAIN_SEGMENT) endTurn(state)
 }
@@ -323,12 +344,17 @@ const EXTRA_STEP_SEGMENTS = { ドローステップ: [3, 4], リフレッシュ�
 const MAIN_SEGMENT = 7
 export const EXTRA_STEP_OPTIONS = Object.keys(EXTRA_STEP_SEGMENTS) as (keyof typeof EXTRA_STEP_SEGMENTS)[]
 
-// BS15-X04 Lv2：選んだステップを通常どおり丸ごと行う（そのステップの効果もすべて発揮する）
-export function runExtraStep(state: GameState, option: string): void {
+// BS15-X04 Lv2・BSC23-024・BSC23-025：選んだステップを通常どおり丸ごと行う（そのステップの効果もすべて発揮する）
+export function runExtraStep(state: GameState, option: string, afterExtraStep?: AfterExtraStep): void {
+    if (option === "refreshAndAttack") {
+        log(state, `${state.players[state.turnPlayer].name}は追加でリフレッシュステップとアタックステップを1回ずつ行う。`)
+        driveTurnStart(state, EXTRA_STEP_SEGMENTS.リフレッシュステップ[0], EXTRA_STEP_SEGMENTS.リフレッシュステップ[1], { mode: "attack" })
+        return
+    }
     const range = EXTRA_STEP_SEGMENTS[option as keyof typeof EXTRA_STEP_SEGMENTS] ?? EXTRA_STEP_SEGMENTS.ドローステップ
     log(state, `${state.players[state.turnPlayer].name}は${option}を行う。`)
     if (range[1] === MAIN_SEGMENT) state.extraMainStep = true
-    driveTurnStart(state, range[0], range[1])
+    driveTurnStart(state, range[0], range[1], range[1] === MAIN_SEGMENT ? undefined : afterExtraStep)
 }
 
 // 自分の場のスピリット／アルティメット／ネクサスすべてが指定色1色だけか。
@@ -351,21 +377,168 @@ function ownFieldHasNames(state: GameState, pid: PlayerId, names: string[]): boo
     return names.every((name) => insts.some((inst) => getCard(inst.cardId).name === name))
 }
 
-// BS15-X04 Lv2 などの発生源（ターンプレイヤーの場の有効な個体）。condition を満たさない発生源は飛ばし、次の発生源を探す
-function extraStepSource(state: GameState): { inst: CardInstance; effect: Extract<EffectDefTrigger, { kind: "extraStepAfterAttackStep" }> } | undefined {
-    const player = state.players[state.turnPlayer]
-    for (const inst of battlers(player)) {
-        const effect = getCard(inst.cardId).effects.find(
-            (e): e is Extract<EffectDefTrigger, { kind: "extraStepAfterAttackStep" }> =>
-                e.kind === "extraStepAfterAttackStep" && effectActiveOnBoard(state, state.turnPlayer, inst, e, currentLevel(inst).level),
-        )
-        if (!effect) continue
-        if (state.extraStepAfterAttackUsed && effect.noTurnLimit !== true) continue
-        if (effect.condition && "ownFieldStrictlyOnlyColor" in effect.condition && !ownFieldStrictlyOnlyColor(state, state.turnPlayer, effect.condition.ownFieldStrictlyOnlyColor)) continue
-        if (effect.condition && "ownFieldHasNames" in effect.condition && !ownFieldHasNames(state, state.turnPlayer, effect.condition.ownFieldHasNames)) continue
-        return { inst, effect }
+type ExtraStepEffect = Extract<EffectDefTrigger, { kind: "extraStepAfterAttackStep" }>
+type ExtraStepCandidate = { inst: CardInstance; effect: ExtraStepEffect; key: string }
+
+export function extraStepKey(inst: CardInstance, effect: ExtraStepEffect): string {
+    return `${getCard(inst.cardId).name}|${effect.id}`
+}
+
+function extraStepLabel(effect: ExtraStepEffect): string {
+    if (effect.fixedStep === "refreshAndAttack") return "リフレッシュステップとアタックステップ"
+    if (effect.fixedStep === "refresh") return "リフレッシュステップ"
+    if (effect.fixedStep === "draw") return "ドローステップ"
+    return "追加ステップ"
+}
+
+function extraStepConditionMet(state: GameState, inst: CardInstance, effect: ExtraStepEffect): boolean {
+    if (!effect.condition) return true
+    if ("ownFieldStrictlyOnlyColor" in effect.condition) return ownFieldStrictlyOnlyColor(state, state.turnPlayer, effect.condition.ownFieldStrictlyOnlyColor)
+    if ("ownFieldHasNames" in effect.condition) return ownFieldHasNames(state, state.turnPlayer, effect.condition.ownFieldHasNames)
+    if ("selfHasSoulCore" in effect.condition) return selfHasSoulCore(state, inst)
+    if ("count" in effect.condition) return countEffectCounter(state, state.turnPlayer, inst, effect.condition.count) >= effect.condition.atLeast
+    return true
+}
+
+function extraStepLimitAvailable(state: GameState, inst: CardInstance, effect: ExtraStepEffect): boolean {
+    const pid = state.turnPlayer
+    if (effect.oncePerTurnByName === true) return !isOnceNameUsed(state, pid, inst.cardId, effect.id)
+    if (effect.oncePerGameByName === true) return !(state.players[pid].usedOncePerGameNames ?? []).includes(getCard(inst.cardId).name)
+    if (effect.noTurnLimit === true) return true
+    return state.extraStepAfterAttackUsed !== true
+}
+
+function recordExtraStepUsage(state: GameState, inst: CardInstance, effect: ExtraStepEffect): void {
+    const pid = state.turnPlayer
+    if (effect.oncePerTurnByName === true) {
+        markOnceNameUsed(state, pid, inst.cardId, effect.id)
+        return
     }
-    return undefined
+    if (effect.oncePerGameByName === true) {
+        const name = getCard(inst.cardId).name
+        const names = state.players[pid].usedOncePerGameNames ?? []
+        if (!names.includes(name)) state.players[pid].usedOncePerGameNames = [...names, name]
+        return
+    }
+    if (effect.noTurnLimit !== true) state.extraStepAfterAttackUsed = true
+}
+
+// アタックステップ終了後の追加ステップ発生源をすべて集める（同名・同一効果は先頭1件にまとめる）
+function extraStepSources(state: GameState, excludedKeys: readonly string[] = []): ExtraStepCandidate[] {
+    const player = state.players[state.turnPlayer]
+    const seen = new Set<string>(excludedKeys)
+    const out: ExtraStepCandidate[] = []
+    for (const inst of battlers(player)) {
+        const level = currentLevel(inst).level
+        for (const effect of getCard(inst.cardId).effects) {
+            if (effect.kind !== "extraStepAfterAttackStep") continue
+            if (!effectActiveOnBoard(state, state.turnPlayer, inst, effect, level)) continue
+            const key = extraStepKey(inst, effect)
+            if (seen.has(key)) continue
+            if (!extraStepLimitAvailable(state, inst, effect)) continue
+            if (!extraStepConditionMet(state, inst, effect)) continue
+            seen.add(key)
+            out.push({ inst, effect, key })
+        }
+    }
+    return out
+}
+
+// 選んだ1件の extraStepAfterAttackStep を確認または実行する
+export function executeExtraStepCandidate(
+    state: GameState,
+    inst: CardInstance,
+    effect: ExtraStepEffect,
+    excludedKeys: readonly string[],
+    confirmed = false,
+): void {
+    const key = extraStepKey(inst, effect)
+    const nextExcluded = excludedKeys.includes(key) ? [...excludedKeys] : [...excludedKeys, key]
+    if (effect.optional === true && !confirmed && state.interactiveTargets) {
+        suspend(state, {
+            pid: state.turnPlayer,
+            kind: "option",
+            prompt: `${getCard(inst.cardId).name}：${extraStepLabel(effect)}を行いますか？`,
+            candidates: [],
+            options: ["行う", "行わない"],
+            optional: true,
+            extraStepChoice: {
+                sourceInstanceId: inst.instanceId,
+                effectId: effect.id,
+                mode: "confirm",
+                excludedKeys: [...excludedKeys],
+            },
+            action: { type: "noop" },
+            selfInstanceId: inst.instanceId,
+        })
+        return
+    }
+    noteCoverage(effect, "extraStepAfterAttackStep")
+    recordExtraStepUsage(state, inst, effect)
+    if (effect.fixedStep === "refreshAndAttack") {
+        runExtraStep(state, "refreshAndAttack")
+        return
+    }
+    if (effect.fixedStep === "refresh") {
+        runExtraStep(state, "リフレッシュステップ", { mode: "continueExtraStep", excludedKeys: nextExcluded })
+        return
+    }
+    if (effect.fixedStep === "draw" || !state.interactiveTargets) {
+        runExtraStep(state, "ドローステップ", { mode: "continueExtraStep", excludedKeys: nextExcluded })
+        return
+    }
+    suspend(state, {
+        pid: state.turnPlayer,
+        kind: "option",
+        prompt: `${getCard(inst.cardId).name}：行うステップを選んでください`,
+        candidates: [],
+        options: [...EXTRA_STEP_OPTIONS],
+        optional: false,
+        extraStepChoice: {
+            sourceInstanceId: inst.instanceId,
+            effectId: effect.id,
+            mode: "pickStep",
+            excludedKeys: nextExcluded,
+        },
+        action: { type: "noop" },
+        selfInstanceId: inst.instanceId,
+    })
+}
+
+function runExtraStepAfterAttack(state: GameState, excludedKeys: readonly string[]): boolean {
+    const candidates = extraStepSources(state, excludedKeys)
+    if (candidates.length === 0) return false
+    if (candidates.length === 1 || !state.interactiveTargets) {
+        executeExtraStepCandidate(state, candidates[0]!.inst, candidates[0]!.effect, excludedKeys)
+        return true
+    }
+    const orderCandidates = candidates.map((c) => ({
+        sourceInstanceId: c.inst.instanceId,
+        effectId: c.effect.id,
+        key: c.key,
+        label: `${getCard(c.inst.cardId).name}：${extraStepLabel(c.effect)}`,
+    }))
+    suspend(state, {
+        pid: state.turnPlayer,
+        kind: "option",
+        prompt: "アタックステップ終了後：処理する効果を選んでください",
+        candidates: [],
+        options: orderCandidates.map((c) => c.label),
+        optional: false,
+        extraStepChoice: {
+            sourceInstanceId: orderCandidates[0]!.sourceInstanceId,
+            mode: "pickOrder",
+            excludedKeys: [...excludedKeys],
+            orderCandidates,
+        },
+        action: { type: "noop" },
+        selfInstanceId: orderCandidates[0]!.sourceInstanceId,
+    })
+    return true
+}
+
+export function continueExtraStepAfterAttack(state: GameState, excludedKeys: readonly string[]): void {
+    if (!runExtraStepAfterAttack(state, excludedKeys)) endTurn(state, "afterAttackEnd")
 }
 
 // ターン開始処理：start → core → draw → refresh を自動で進めて main で止める。
@@ -458,35 +631,11 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
             return
         }
 
-        // BS15-X04 Lv2・BS34-032 Lv2：アタックステップ終了後・エンドステップの前に、ステップを1つ行う（断れない）。
+        // BS15-X04 Lv2・BS34-032 Lv2・BSC23-024・BSC23-025：アタックステップ終了後・エンドステップの前に追加ステップを行う。
         // phase が attack＝アタックステップを経由したときだけ（行った後に戻ってきたときは draw/refresh/main）。
-        // 既定はターン1回（extraStepAfterAttackUsed を共有）、noTurnLimit 指定時は追加アタックステップ後にも再判定する
+        // 複数候補があればターンプレイヤーが解決順を選び、1つを断ったりリフレッシュ後に戻ったときも残り候補を確認する
         if (fromAttack) {
-            const found = extraStepSource(state)
-            if (found) {
-                noteCoverage(found.effect, "extraStepAfterAttackStep")
-                if (found.effect.noTurnLimit !== true) state.extraStepAfterAttackUsed = true
-                if (found.effect.fixedStep === "refresh") {
-                    runExtraStep(state, "リフレッシュステップ")
-                    return
-                }
-                if (found.effect.fixedStep === "draw" || !state.interactiveTargets) {
-                    runExtraStep(state, "ドローステップ")
-                    return
-                }
-                suspend(state, {
-                    pid: state.turnPlayer,
-                    kind: "option",
-                    prompt: `${getCard(found.inst.cardId).name}：行うステップを選んでください`,
-                    candidates: [],
-                    options: [...EXTRA_STEP_OPTIONS],
-                    optional: false,
-                    extraStepChoice: { sourceInstanceId: found.inst.instanceId },
-                    action: { type: "noop" },
-                    selfInstanceId: found.inst.instanceId,
-                })
-                return
-            }
+            if (runExtraStepAfterAttack(state, [])) return
         }
 
         // 第2メインステップ（公式ルール。2026-10-06）: アタックステップの後にもう一度メインステップを行う。

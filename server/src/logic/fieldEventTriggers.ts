@@ -158,6 +158,8 @@ export function fireFieldEventTriggers(
         firstZeroIds?: string[]
         vanilla?: boolean
         byBattle?: boolean
+        // バトルの相手（partnerFilter が読む）。targetInstanceId は効果の対象にもなるので、対象を決めない出来事ではこちらで渡す
+        battlePartnerId?: string
         // バトルでないBP比べ（一騎打）による破壊。相手起因だが相手の効果ではない（Q972）
         byBpCompare?: boolean
         // event: "ownSpiritDestroyed" 限定：破壊されたスピリットがそのバトルのアタッカーだったか（attackerOnly の判定に使う）
@@ -418,7 +420,8 @@ export function fireFieldEventTriggers(
                 if (!matchesTarget(state, selfOverride.pid, selfOverride.inst, effect.subjectFilter, inst.instanceId)) continue
             }
             if (effect.partnerFilter !== undefined) {
-                const partner = targetInstanceId === undefined ? undefined : findSpiritAny(state, targetInstanceId)
+                const partnerId = eventInfo?.battlePartnerId ?? targetInstanceId
+                const partner = partnerId === undefined ? undefined : findSpiritAny(state, partnerId)
                 // maxBp:"subjectBp"＝イベント主体（selfOverride）の実効BP以下。主体が居ないイベントでは不成立
                 const pf = effect.partnerFilter
                 let partnerFilter: ResolvedTargetFilter
