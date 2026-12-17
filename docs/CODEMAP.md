@@ -727,8 +727,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `OG_HEIGHT`（const）
 - `SHARE_WIDTH`（const）
 - `SHARE_HEIGHT`（const）
-- `renderDeckOgPng`（fn）：payload から OG画像（JPEG 品質85・2400×1260）を作る。読めない payload は null
-- `renderDeckSharePng`（fn）：payload から共有画像（PNG 2400×1520、白地＋下部コスト棒グラフ・色内訳）を作る（#917）
+- `renderDeckOgPng`（fn）：payload から OG画像（JPEG 品質85・3600×1890）を作る。読めない payload は null
+- `renderDeckSharePng`（fn）：payload から共有画像（PNG 3600×2280、白地＋下部コスト棒グラフ・色内訳）を作る（#917）
 - `buildDeckPageHtml`（fn）：deck.html に og:title / og:image 等を差し込む。deckName が null（読めない payload）なら元のまま
 - `registerDeckOgRoutes`（fn）：/og/d/<payload>.jpg（旧 .png も互換で受ける）・/api/deck-image/<payload>.png・/d/<payload> を登録する
 

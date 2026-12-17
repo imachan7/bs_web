@@ -63,18 +63,24 @@ void (async () => {
             const [br, bg, bb] = pixel(4, SHARE_HEIGHT - 4)
             check(br === 255 && bg === 255 && bb === 255, "共有画像の背景が白（#ffffff）になっている")
 
-            // 下部フッター領域（左＝コスト棒グラフ、右＝色内訳）に白以外の描画があること
+            // 下部フッター領域（左＝コスト棒グラフ、右＝色内訳）に白以外の描画があること（倍率から座標を計算）
+            const scale = SHARE_WIDTH / 1200
             const hasInk = (x0: number, y0: number, x1: number, y1: number): boolean => {
-                for (let y = y0; y < y1; y += 4) {
-                    for (let x = x0; x < x1; x += 4) {
+                const sx0 = Math.round(x0 * scale)
+                const sy0 = Math.round(y0 * scale)
+                const sx1 = Math.round(x1 * scale)
+                const sy1 = Math.round(y1 * scale)
+                const step = Math.max(2, Math.round(2 * scale))
+                for (let y = sy0; y < sy1; y += step) {
+                    for (let x = sx0; x < sx1; x += step) {
                         const [r, g, b] = pixel(x, y)
                         if (r < 240 || g < 240 || b < 240) return true
                     }
                 }
                 return false
             }
-            check(hasInk(40, 1280, 1460, 1500), "左下にコスト棒グラフが描画されている")
-            check(hasInk(1520, 1280, 2360, 1500), "右下に色の内訳が描画されている")
+            check(hasInk(20, 640, 730, 750), "左下にコスト棒グラフが描画されている")
+            check(hasInk(760, 640, 1180, 750), "右下に色の内訳が描画されている")
         }
 
         // #992 の OG 画像（JPEG 品質85・2400×1260・#faf8f2 背景）

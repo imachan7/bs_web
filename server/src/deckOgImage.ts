@@ -17,8 +17,8 @@ const BASE_OG_HEIGHT = 630
 const BASE_SHARE_WIDTH = 1200
 const BASE_SHARE_HEIGHT = 760
 const SHARE_FOOTER_HEIGHT = 130
-// Discord 等で拡大表示しても荒れないよう 2 倍解像度で描く（比率・配置は 1200×630 / 1200×760 のまま）
-const IMAGE_SCALE = 2
+// Discord 等で拡大表示しても効果文が読めるよう 3 倍解像度で描く（lg 360px に収まる最大倍率。比率・配置は 1200×630 / 1200×760 のまま）
+const IMAGE_SCALE = 3
 export const OG_WIDTH = BASE_OG_WIDTH * IMAGE_SCALE
 export const OG_HEIGHT = BASE_OG_HEIGHT * IMAGE_SCALE
 export const SHARE_WIDTH = BASE_SHARE_WIDTH * IMAGE_SCALE
@@ -401,7 +401,7 @@ async function renderDeckImage(
         : composed.png({ compressionLevel: 9 }).toBuffer()
 }
 
-// payload から OG画像（JPEG 品質85・2400×1260）を作る。読めない payload は null
+// payload から OG画像（JPEG 品質85・3600×1890）を作る。読めない payload は null
 // imageDir はカード画像の lg フォルダ（本番はバケットをつないだ public/imgs/cards/lg）。無ければ fallbackImageDir（md）へ落とす
 export async function renderDeckOgPng(
     payload: string,
@@ -419,7 +419,7 @@ export async function renderDeckOgPng(
     })
 }
 
-// payload から共有画像（PNG 2400×1520、白地＋下部コスト棒グラフ・色内訳）を作る（#917）
+// payload から共有画像（PNG 3600×2280、白地＋下部コスト棒グラフ・色内訳）を作る（#917）
 export async function renderDeckSharePng(
     payload: string,
     imageDir: string,
