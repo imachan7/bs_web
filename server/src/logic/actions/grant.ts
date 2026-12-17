@@ -143,19 +143,6 @@ const grantFamilyChoiceAllHandler: ActionHandler<"grantFamilyChoiceAll"> = (ctx,
         return
 }
 
-const levelOverrideOpponentNexusesHandler: ActionHandler<"levelOverrideOpponentNexuses"> = (ctx, action) => {
-    const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
-        const oppPlayer = state.players[opp]
-        for (const nexus of oppPlayer.field.nexuses) {
-            recordTimed(state, { content: [{ type: "level", set: action.level }], target: { kind: "instance", instanceId: nexus.instanceId }, until: "turn", ownerPid: owner })
-        }
-        log(
-            state,
-            `${sourceName}：${oppPlayer.name}のネクサスすべてを、このターンの間Lv${action.level}として扱う。`,
-        )
-        return
-}
-
 // 26系【レベルアップ】『アタック/ブロック時』: このバトル中、発生源個体（self）を指定レベルとして扱う。
 // BPもそのレベルの表になる（currentLevel は timedLevel を読むので timed への書き込みで自然に効く）。
 // until:"battle" の記録はバトル終了で自動的に消える
@@ -694,7 +681,6 @@ const handlers = {
     treatOwnNexusesAsSpiritsThisTurn: treatOwnNexusesAsSpiritsThisTurnHandler,
     grantKeywordToHandCard: grantKeywordToHandCardHandler,
     grantFamilyChoiceAll: grantFamilyChoiceAllHandler,
-    levelOverrideOpponentNexuses: levelOverrideOpponentNexusesHandler,
     levelAsSelfThisBattle: levelAsSelfThisBattleHandler,
     grantKeywordThisTurn: grantKeywordThisTurnHandler,
     negateOwnBlockConstraint: negateOwnBlockConstraintHandler,

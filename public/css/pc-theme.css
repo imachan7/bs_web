@@ -2178,12 +2178,15 @@
     /* ---- デッキビルダー：デッキ棚ボタン＆表紙カード設定ボタン ---- */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .shelf-row {
         display: flex;
+        flex-wrap: wrap;
+        align-items: stretch;
         gap: 6px;
         margin-bottom: 8px;
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .shelf-btn {
-        flex: 1;
-        padding: 8px 10px;
+        flex: 1 0 auto;
+        white-space: nowrap;
+        padding: 8px 9px;
         font-size: 12.5px;
         font-weight: 700;
         background: var(--t-panel);
@@ -6139,12 +6142,16 @@
     /* ---- 5.2 スマホ版デッキビルダー：実卓カラー＆デッキ棚・表紙ボタン表示 ---- */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .shelf-row {
         display: flex;
+        flex-wrap: wrap;
+        align-items: stretch;
         gap: 6px;
         margin-bottom: 8px;
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .shelf-btn {
-        flex: 1;
-        padding: 8px 10px;
+        flex: 1 0 auto;
+        white-space: nowrap;
+        min-height: 44px;
+        padding: 8px 9px;
         font-size: 12px;
         font-weight: 700;
         background: var(--t-panel);

@@ -7,12 +7,24 @@
     import { showToast } from "../state/toast.svelte"
     import { encodeDeckString, extractDeckLinkPayload } from "../logic/deckLink"
     import { copyTextToClipboard, deckLinkUrl, importFromDeckLinkText, linkImportResult } from "../state/deckLink.svelte"
+    import { copyDeckImageToClipboard, downloadDeckImage, fetchDeckImageBlob } from "../state/deckImage.svelte"
     import { SvelteSet } from "svelte/reactivity"
 
     let { open = false, onclose }: { open: boolean; onclose: () => void } = $props()
 
     // クリップボードへ書けなかったときに手でコピーしてもらうためのリンク表示
     let manualLink = $state("")
+    // 画像生成中の連打防止と、クリップボード非対応／失敗時のフォールバック表示
+    let imageBusy = $state(false)
+    let fallbackBlob = $state<Blob | null>(null)
+    let fallbackName = $state("")
+    const fallbackImageUrl = $derived(fallbackBlob ? URL.createObjectURL(fallbackBlob) : "")
+    $effect(() => {
+        const url = fallbackImageUrl
+        return () => {
+            if (url) URL.revokeObjectURL(url)
+        }
+    })
     // 送るデッキの選択（既定は全部）。メニューを開くたびに棚の内容で初期化する
     let showPicker = $state(false)
     const picked = new SvelteSet<string>()
@@ -22,13 +34,22 @@
     let pasteFailure = $state("")
     let canShare = $state(false)
 
+    function clearFallbackImage(): void {
+        fallbackBlob = null
+        fallbackName = ""
+    }
+
     $effect(() => {
-        if (!open) return
+        if (!open) {
+            clearFallbackImage()
+            return
+        }
         showPicker = false
         showPaste = false
         pasteText = ""
         pasteFailure = ""
         manualLink = ""
+        clearFallbackImage()
         picked.clear()
         for (const d of saved.list) picked.add(d.name)
         canShare = typeof navigator.share === "function"
@@ -50,6 +71,51 @@
         const name = deck.name.trim() || "無題のデッキ"
         const payload = await encodeDeckString([{ name, cards: Object.fromEntries(deckCards) }])
         await copyLink(deckLinkUrl(payload, "d"))
+    }
+
+    // 編集中のデッキ画像を生成してクリップボードにコピーする（#917）
+    async function copyDeckImage(): Promise<void> {
+        if (deckCards.size === 0) return showToast("デッキが空です")
+        if (imageBusy) return
+        const name = deck.name.trim() || "無題のデッキ"
+        const cards = Object.fromEntries(deckCards)
+        imageBusy = true
+        clearFallbackImage()
+        try {
+            const result = await copyDeckImageToClipboard(async () => {
+                const payload = await encodeDeckString([{ name, cards }])
+                return fetchDeckImageBlob(payload)
+            })
+            if (result.ok) {
+                showToast("デッキ画像をコピーしました")
+            } else if (result.reason === "fetch_failed") {
+                showToast("デッキ画像の生成に失敗しました")
+            } else {
+                fallbackBlob = result.blob
+                fallbackName = name
+                showToast("コピーできませんでした。下の画像を保存してください")
+            }
+        } finally {
+            imageBusy = false
+        }
+    }
+
+    // 編集中のデッキ画像を PNG ファイルとして保存する（#917 予備・フォールバック）
+    async function saveDeckImage(): Promise<void> {
+        if (deckCards.size === 0) return showToast("デッキが空です")
+        if (imageBusy) return
+        const name = deck.name.trim() || "無題のデッキ"
+        imageBusy = true
+        try {
+            const payload = await encodeDeckString([{ name, cards: Object.fromEntries(deckCards) }])
+            const blob = await fetchDeckImageBlob(payload)
+            downloadDeckImage(blob, name)
+            showToast("デッキ画像を保存しました")
+        } catch {
+            showToast("デッキ画像の生成に失敗しました")
+        } finally {
+            imageBusy = false
+        }
     }
 
     // 棚のリンクをコピーする（選んだデッキだけ。既定は全部）
@@ -105,6 +171,21 @@
         <div class="menu" role="dialog" aria-modal="true" aria-label="デッキの共有">
             <div class="title">共有</div>
             <button type="button" class="item" onclick={copyDeckLink}>このデッキのリンクをコピー</button>
+            <button type="button" class="item" onclick={copyDeckImage} disabled={imageBusy}>
+                {imageBusy ? "デッキ画像を準備中…" : "このデッキの画像をコピー"}
+            </button>
+            <button type="button" class="item" onclick={saveDeckImage} disabled={imageBusy}>デッキ画像を保存（PNG）</button>
+            {#if fallbackImageUrl}
+                <div class="image-fallback">
+                    <img class="preview-img" src={fallbackImageUrl} alt="デッキ画像" />
+                    <button
+                        type="button"
+                        class="item"
+                        onclick={() => fallbackBlob && downloadDeckImage(fallbackBlob, fallbackName)}>
+                        画像を保存（PNG）
+                    </button>
+                </div>
+            {/if}
             <button type="button" class="item" onclick={copyShelfLink}>{shelfLabel}</button>
             <button type="button" class="item sub" onclick={() => (showPicker = !showPicker)}>
                 送るデッキを選ぶ（{picked.size}/{saved.list.length}）{showPicker ? "▾" : "▸"}
@@ -199,6 +280,8 @@
     .pick input { width: 18px; height: 18px; }
     .empty { margin: 8px; font-size: 12px; color: #6a7090; }
     .io-text { width: 100%; box-sizing: border-box; margin-bottom: 8px; font-size: 12px; word-break: break-all; }
+    .image-fallback { background: #14161f; border-radius: 8px; padding: 8px; margin-bottom: 8px; }
+    .preview-img { display: block; width: 100%; height: auto; border-radius: 6px; margin-bottom: 8px; }
     .paste-error { font-size: 12px; color: #ff8888; margin-bottom: 8px; }
     .result { font-size: 12px; background: #14161f; border-radius: 8px; padding: 8px; margin-bottom: 8px; }
     .error { color: #ff8888; }

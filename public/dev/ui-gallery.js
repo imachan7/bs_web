@@ -2617,6 +2617,222 @@ const SCENES = [
       }
     },
   },
+  {
+    id: "deckKeywordFilter", name: "24 デッキビルダー：キーワード絞り込み（持つ／効果で扱う）",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      const isMobile = doc.defaultView.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(200)
+      }
+      doc.querySelector(".detailbtn")?.click()
+      await sleep(250)
+      const kwSec = [...doc.querySelectorAll(".winbody .sec")].find((s) => s.querySelector("h3")?.textContent?.trim() === "キーワード")
+      if (!kwSec) throw new Error("キーワード欄が見つからない")
+      const findChip = (label) => [...kwSec.querySelectorAll("button.chip")].find((b) => b.textContent.trim() === label)
+      const hasBtn = findChip("キーワードを持つ")
+      const menBtn = findChip("効果で扱う")
+      const clashBtn = findChip("激突")
+      if (!hasBtn || !menBtn || !clashBtn) throw new Error("キーワード切替チップまたは激突チップが無い")
+      if (!hasBtn.classList.contains("active") || !menBtn.classList.contains("active")) {
+        throw new Error("初期状態で「キーワードを持つ」「効果で扱う」の両方がオンでない")
+      }
+      if (isMobile) {
+        for (const b of [hasBtn, menBtn]) {
+          const h = b.getBoundingClientRect().height
+          if (h < 44) throw new Error(`スマホのチップ高さが44px未満: ${b.textContent}=${h}px`)
+        }
+      }
+      // 「効果で扱う」のみ＋「激突」で星創られし場所が出ることを確かめる
+      hasBtn.click()
+      clashBtn.click()
+      await sleep(100)
+      doc.querySelector(".winfoot .apply")?.click()
+      await sleep(300)
+      const names = [...doc.querySelectorAll(".pool .tile .name")].map((el) => el.textContent.trim())
+      if (!names.includes("星創られし場所")) throw new Error(`効果で扱う＋激突で星創られし場所が出ない（${names.length}件）`)
+      c.notes.push(`効果で扱う＋激突で星創られし場所ヒット（${names.length}件）OK`)
+      // 見た目確認のため再度モーダルを開いてキーワード欄を写す
+      doc.querySelector(".detailbtn")?.click()
+      await sleep(250)
+      const kwSec2 = [...doc.querySelectorAll(".winbody .sec")].find((s) => s.querySelector("h3")?.textContent?.trim() === "キーワード")
+      kwSec2?.scrollIntoView({ block: "start" })
+      await sleep(200)
+      c.notes.push("キーワード欄「キーワードを持つ／効果で扱う」表示 OK")
+    },
+  },
+  {
+    id: "deckPoolGroup", name: "25 デッキビルダー：色→タイプ→コスト順の見出しと段階表示",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      // 既定（ID順）では見出しが出ないこと
+      if (doc.querySelectorAll(".pool .group-head").length !== 0) throw new Error("既定のID順で見出しが出ている")
+      const isMobile = doc.defaultView.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(200)
+      }
+      const sel = doc.querySelector('select[aria-label="並び順"]')
+      if (!sel) throw new Error("並び順セレクトが見つからない")
+      sel.value = "group"
+      sel.dispatchEvent(new Event("change", { bubbles: true }))
+      await sleep(300)
+      if (isMobile) {
+        doc.querySelector(".sheet-foot .apply")?.click()
+        await sleep(200)
+      }
+      const heads1 = [...doc.querySelectorAll(".pool .group-head")].map((h) => h.textContent.trim())
+      if (heads1.length === 0) throw new Error("色→タイプ→コスト順で見出しが出ない")
+      if (new Set(heads1).size !== heads1.length) throw new Error(`200件表示で重複見出しがある: ${heads1.join(", ")}`)
+      const more = doc.querySelector(".pool .more")
+      if (!more) throw new Error("もっと見るボタンが無い")
+      if (isMobile) {
+        const h = more.getBoundingClientRect().height
+        if (h < 44) throw new Error(`スマホのもっと見る高さが44px未満: ${h}px`)
+      }
+      more.click()
+      await sleep(300)
+      const heads2 = [...doc.querySelectorAll(".pool .group-head")].map((h) => h.textContent.trim())
+      if (new Set(heads2).size !== heads2.length) throw new Error(`もっと見る後に重複見出しがある: ${heads2.join(", ")}`)
+      c.notes.push(`既定見出しなし・group切替後(${heads1[0]}等)・もっと見る後(${heads2.length}見出し重複なし) OK`)
+    },
+  },
+  {
+    id: "deckSearchLead", name: "26 デッキビルダー：検索主導線とスマホ下バーシート",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      const listBody = doc.querySelector(".pool .body")
+      if (!listBody || !doc.querySelector(".pool .tile")) throw new Error("初期表示でカード一覧が出ていない")
+      const topBefore = listBody.getBoundingClientRect().top
+      const isMobile = doc.defaultView.innerWidth < 900
+      if (isMobile) {
+        const barBtn = doc.querySelector(".msearch")
+        if (!barBtn) throw new Error("MobileBar に検索・絞込ボタンが無い")
+        const br = barBtn.getBoundingClientRect()
+        if (br.height < 44) throw new Error(`MobileBar 検索ボタンの高さが44px未満: ${br.height}px`)
+        if (br.top < doc.defaultView.innerHeight - 100) throw new Error(`検索ボタンが下側に無い: top=${br.top}`)
+        barBtn.click()
+        await sleep(250)
+        const sheet = doc.querySelector(".filters.unfolded")
+        const input = doc.querySelector(".search-input")
+        const applyBtn = doc.querySelector(".sheet-foot .apply")
+        const closeBtn = doc.querySelector(".sheet-foot .ghost")
+        if (!sheet || !input || !applyBtn || !closeBtn) throw new Error("検索シートまたは下部ボタンが無い")
+        if (doc.activeElement !== input) throw new Error("シートを開いたのに検索欄へ焦点が入っていない")
+        const ar = applyBtn.getBoundingClientRect()
+        if (ar.height < 44) throw new Error(`決定ボタンの高さが44px未満: ${ar.height}px`)
+        if (ar.bottom > doc.defaultView.innerHeight + 1) throw new Error(`決定ボタンが画面下に隠れている: bottom=${ar.bottom}/${doc.defaultView.innerHeight}`)
+        // シートは一覧の上に重ねるため一覧の位置が動かないこと
+        const topDuring = listBody.getBoundingClientRect().top
+        if (Math.abs(topDuring - topBefore) > 1) throw new Error(`シート展開で一覧位置がずれた: ${topBefore}->${topDuring}`)
+        c.notes.push(`スマホ下バー(${Math.round(br.height)}px)・シート展開フォーカス・決定下側(${Math.round(ar.height)}px)・一覧ずれ無し OK`)
+      } else {
+        const input = doc.querySelector(".search-input")
+        if (!input || !input.classList.contains("lead")) throw new Error("PC初期表示で検索欄が強調(.lead)されていない")
+        input.value = "破壊"
+        input.dispatchEvent(new Event("input", { bubbles: true }))
+        await sleep(200)
+        const topAfter = listBody.getBoundingClientRect().top
+        if (Math.abs(topAfter - topBefore) > 1) throw new Error(`検索入力で一覧位置がずれた: ${topBefore}->${topAfter}`)
+        // 初期の強調状態を写すため空に戻す
+        input.value = ""
+        input.dispatchEvent(new Event("input", { bubbles: true }))
+        await sleep(200)
+        c.notes.push("PC検索欄強調(.lead)・一覧維持・入力前後で一覧ずれ無し OK")
+      }
+    },
+  },
+  {
+    id: "deckShelfRow", name: "27 デッキビルダー：保存・読み込みボタンの1行配置と折り返し",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      const isMobile = doc.defaultView.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".mdeck")?.click()
+        await sleep(250)
+      }
+      const row = doc.querySelector(".shelf-row")
+      if (!row) throw new Error("shelf-row が見つからない")
+      row.scrollIntoView({ block: "center" })
+      await sleep(150)
+      const checkRow = (tag) => {
+        const rr = row.getBoundingClientRect()
+        const btns = [...row.querySelectorAll("button")]
+        if (btns.length !== 3) throw new Error(`${tag}: ボタン数が3でない(${btns.length})`)
+        const rects = btns.map((b) => ({ b, r: b.getBoundingClientRect(), s: doc.defaultView.getComputedStyle(b) }))
+        for (const { b, r, s } of rects) {
+          if (s.whiteSpace !== "nowrap") throw new Error(`${tag}: nowrap でない(${b.textContent})`)
+          if (b.scrollWidth > b.clientWidth + 1) throw new Error(`${tag}: 文字はみ出し(${b.textContent})`)
+          if (r.right > rr.right + 1 || r.left < rr.left - 1) throw new Error(`${tag}: 行幅からはみ出し(${b.textContent})`)
+          if (isMobile && r.height < 44) throw new Error(`${tag}: スマホ高さ44px未満(${b.textContent}=${r.height}px)`)
+        }
+        // 重なりチェックと高さ揃えチェック
+        for (let i = 0; i < rects.length; i++) {
+          for (let j = i + 1; j < rects.length; j++) {
+            const a = rects[i].r, b = rects[j].r
+            const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+            const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+            if (ox > 0.5 && oy > 0.5) throw new Error(`${tag}: ボタン重なり`)
+          }
+        }
+        const heights = rects.map(({ r }) => Math.round(r.height))
+        if (Math.max(...heights) - Math.min(...heights) > 2) throw new Error(`${tag}: 高さ不揃い(${heights.join(",")})`)
+        const rows = new Set(rects.map(({ r }) => Math.round(r.top))).size
+        if (!isMobile && rows !== 1) throw new Error(`${tag}: PC で1行に収まっていない(${rows}行)`)
+        return `${tag}:${rows}行/h=${heights[0]}px`
+      }
+      const n1 = checkRow("実数")
+      // 3桁（999）でも折れない・はみ出さない・PCで1行を検証（検証後すぐ戻す）
+      const btns = [...row.querySelectorAll("button")]
+      const orig = btns.map((b) => b.textContent)
+      btns[0].textContent = "マイデッキ棚（999）"
+      btns[1].textContent = "構築済みデッキ棚（999）"
+      await sleep(80)
+      const n2 = checkRow("3桁")
+      btns.forEach((b, i) => { b.textContent = orig[i] })
+      await sleep(80)
+      c.notes.push(`${n1} / ${n2}（折れ・はみ出し・重なり無し）OK`)
+    },
+  },
 ]
 
 async function run1062Brave(c, prefix) {

@@ -1639,16 +1639,22 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             if (a.type === "settleDerived" && (a as { separateAfterCommit?: unknown }).separateAfterCommit !== undefined) {
                 add(id, `settleDerived の separateAfterCommit はエンジン内部専用でカードデータには書けない（#885。効果の出口から積んだフレームだけが立てる）`)
             }
-            // timedEffect の suppressTrigger.trigger も同様に検証する（未登録は無言で何も抑止しない）
+            // timedEffect の suppressTrigger.trigger・nexus の組み合わせも検証する（未登録や無効な軸は無言で効かない）
             if (a.type === "timedEffect") {
+                const te = a as { all?: unknown; target?: unknown; content?: { type?: unknown; trigger?: unknown; nexus?: unknown; up?: unknown; upCounter?: unknown }[] }
                 // target:"braveHost" は placeUnblockable だけが読む。ほかの内容に書くと対象を引けずに黙って空振りする
-                const content = (a as { content?: { type?: unknown }[] }).content ?? []
-                if ((a as { target?: unknown }).target === "braveHost" && content.some((x) => x.type !== "unblockable")) {
+                if (te.target === "braveHost" && (te.content ?? []).some((x) => x.type !== "unblockable")) {
                     add(id, `timedEffect の target:"braveHost" は content が unblockable だけのときに使える`)
                 }
-                for (const x of (a as { content?: { type?: unknown; trigger?: unknown }[] }).content ?? []) {
+                for (const x of te.content ?? []) {
                     if (x.type === "suppressTrigger" && (typeof x.trigger !== "string" || !VALID_TRIGGERS.has(x.trigger))) {
                         add(id, `未知の trigger（suppressTrigger）: ${String(x.trigger)}`)
+                    }
+                    if ((x.type === "level" || x.type === "levelCostUp") && x.nexus === true && te.all !== true) {
+                        add(id, `timedEffect の ${String(x.type)} で nexus:true を使うときは all:true が必須`)
+                    }
+                    if (x.type === "level" && x.nexus === true && (x.up !== undefined || x.upCounter !== undefined)) {
+                        add(id, `timedEffect の level（nexus:true）では up／upCounter は使えない`)
                     }
                 }
             }
