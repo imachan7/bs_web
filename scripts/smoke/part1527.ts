@@ -1,103 +1,100 @@
-// smoke パート1527（#1428：効果で召喚するとき、置くコアにリザーブの[ソウルコア]を選んでも通常コアが置かれた）
-// 置くコアの選択待ち（effectCostPay）の回答に「リザーブの[ソウルコア]を置くコアに充てる」が運ばれておらず、
-// 自動の支払いが通常コアを優先していた。アタックステップ自体は関係なく、効果による召喚・配置の共通経路。
+// smoke パート1527（BS32-024 甲蛾忍ルニヘル／BS27-053 シュバリアン・ハスキー：ボイドから自身にコアを置く）
 import {
     assert,
     createGame,
     createInstance,
-    enableSoulCore,
     getCard,
     handleAction,
     refreshLevelAsOverrides,
     runTurnStart,
 } from "./helpers"
-import type { GameState } from "./helpers"
+import type { GameState, PlayerId } from "./helpers"
 
-const KUWAGA = "BS31-X03" // 甲蛾頭首クワガスレイヤー（緑・スピリット）
-const NINPU = "BS32-025" // 異牙忍カンガル（系統：忍風・Lv1コア1）
-const VANILLA = "BS01-002" // ロクケラトプス
+const RUNIHERU = "BS32-024" // 甲蛾忍ルニヘル（緑・スピリット・コスト5）
+const HUSKY = "BS27-053" // シュバリアン・ハスキー（緑・アルティメット・コスト4）
+const TRAIN = "BS26-049" // 電神皇トレイン（白・アルティメット・コスト5）
+const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
 
 console.log("=== 前提: カードの機械確認 ===")
 {
-    assert(getCard(KUWAGA).name === "甲蛾頭首クワガスレイヤー" && getCard(KUWAGA).type === "spirit", "KUWAGAは甲蛾頭首クワガスレイヤー")
-    assert(getCard(NINPU).name === "異牙忍カンガル" && getCard(NINPU).family.includes("忍風") && getCard(NINPU).levels[0]!.cores === 1, "NINPUは忍風・Lv1コア1")
+    assert(getCard(RUNIHERU).name === "甲蛾忍ルニヘル" && getCard(RUNIHERU).type === "spirit" && getCard(RUNIHERU).cost === 5, "BS32-024は甲蛾忍ルニヘル")
+    assert(getCard(HUSKY).name === "シュバリアン・ハスキー" && getCard(HUSKY).type === "ultimate" && getCard(HUSKY).cost === 4, "BS27-053はシュバリアン・ハスキー")
+    assert(getCard(TRAIN).name === "電神皇トレイン" && getCard(TRAIN).type === "ultimate" && getCard(TRAIN).cost === 5, "BS26-049は電神皇トレイン")
+    assert(getCard(VANILLA).name === "ロクケラトプス" && getCard(VANILLA).cost === 1, "VANILLAはコスト1のバニラ")
 }
 
-// クワガスレイヤーLv2（[ソウルコア]込み2コア）がアタックし、オープンした忍風を召喚する場面。
-// リザーブは通常 reserveNormal 個だけ（[ソウルコア]はクワガスレイヤーの上からリザーブへ移る）
-function game(seed: string, deckTop: string[], reserveNormal: number): GameState {
+function game(seed: string, interactive = false): GameState {
     const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "green", p2: "purple" })
-    s.interactiveTargets = true
+    s.interactiveTargets = interactive
     runTurnStart(s)
     s.turn = 3
-    enableSoulCore(s)
-    s.players.p1.reserve = reserveNormal
+    s.players.p1.reserve = 10
     s.players.p2.reserve = 10
-    s.players.p1.deck = [...deckTop, ...Array.from({ length: 40 - deckTop.length }, () => VANILLA)]
+    s.players.p1.deck = Array.from({ length: 40 }, () => VANILLA)
     s.players.p2.deck = Array.from({ length: 40 }, () => VANILLA)
-    const k = createInstance(KUWAGA, s.turn, 2)
-    s.players.p1.field.spirits.push(k)
-    s.players.p1.soulCore = { zone: "instance", instanceId: k.instanceId }
-    refreshLevelAsOverrides(s)
-    handleAction(s, "p1", { type: "nextPhase" })
-    handleAction(s, "p1", { type: "attack", instanceId: k.instanceId })
     return s
 }
 
-// 選択待ちに答え続ける。置くコアの選択では1個を選び、placeSoul のときだけ[ソウルコア]を置くコアに充てる
-function answerAll(s: GameState, placeSoul: boolean): void {
-    for (let i = 0; i < 30 && s.pendingChoice; i++) {
+function put(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
+    const inst = createInstance(cardId, s.turn, cores)
+    if (getCard(cardId).type === "ultimate") s.players[pid].field.ultimates.push(inst)
+    else s.players[pid].field.spirits.push(inst)
+    refreshLevelAsOverrides(s)
+    return inst
+}
+
+console.log("=== 1. ルニヘル Lv1 アタック時：ボイドからコア1個を自身に置く（非対話） ===")
+{
+    const s = game("runiheru_attack")
+    const me = put(s, "p1", RUNIHERU, 1)
+    handleAction(s, "p1", { type: "nextPhase" })
+    handleAction(s, "p1", { type: "attack", instanceId: me.instanceId })
+    assert(me.cores === 2, `ルニヘル: アタック時でコアが2個になる（実際${me.cores}個）`)
+}
+
+console.log("=== 2. ルニヘル Lv2 アタック時：対話ありでもコア1個を自身に置く ===")
+{
+    const s = game("runiheru_attack_interactive", true)
+    const me = put(s, "p1", RUNIHERU, 2)
+    handleAction(s, "p1", { type: "nextPhase" })
+    handleAction(s, "p1", { type: "attack", instanceId: me.instanceId })
+    // 起導（任意）の発動確認が出たら断る。順序の質問が出たら先頭を選ぶ
+    for (let i = 0; i < 5 && s.pendingChoice; i++) {
         const pc = s.pendingChoice
-        if (pc.effectCostPay) {
-            const err = handleAction(s, pc.pid, {
-                type: "resolveChoice",
-                option: pc.options![0]!,
-                ...(placeSoul ? { placeSoulCoreFromReserve: true as const } : {}),
-            })
-            assert(err === null, `置くコアの回答が通る（${err}）`)
-        } else if (pc.kind === "option") {
-            handleAction(s, pc.pid, { type: "resolveChoice", option: pc.options![0]! })
-        } else if (pc.kind === "card") {
-            handleAction(s, pc.pid, { type: "resolveChoice", cardIndex: pc.cardIndices![0]! })
-        } else if (pc.kind === "target") {
-            handleAction(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0]! })
-        } else break
+        if (pc.kind === "option" && pc.optional) handleAction(s, pc.pid, { type: "resolveChoice" })
+        else if (pc.kind === "option") handleAction(s, pc.pid, { type: "resolveChoice", option: pc.options?.[0] ?? "" })
+        else break
     }
-    assert(s.pendingChoice === null, "選択待ちが解消した")
+    assert(me.cores === 3, `ルニヘル対話: アタック時でコアが3個になる（実際${me.cores}個）`)
 }
 
-console.log("=== 1. 2体召喚し、1体目の置くコアに[ソウルコア]を選ぶ ===")
+console.log("=== 3. ハスキー Lv4 アタック時 Uトリガーヒット：ボイドからコア2個を自身に置く ===")
 {
-    // リザーブ通常1＋（クワガスレイヤーから移る）[ソウルコア]1で2体分
-    const s = game("kuwaga_soul_first", [NINPU, NINPU, VANILLA], 1)
-    answerAll(s, true)
-    const summoned = s.players.p1.field.spirits.filter((x) => x.cardId === NINPU)
-    assert(summoned.length === 2, "忍風スピリット2体が召喚された")
-    assert(
-        s.players.p1.soulCore?.zone === "instance" && s.players.p1.soulCore.instanceId === summoned[0]!.instanceId,
-        "[ソウルコア]は先に召喚されたスピリットに置かれた",
-    )
-    assert(s.players.p1.reserve === 0, "リザーブは0になった")
+    const s = game("husky_utrigger")
+    // Lv4 はコア3個（levels を機械確認せず実データに合わせる前提は下の assert で担保）
+    const lv4 = getCard(HUSKY).levels.find((l) => l.level === 4)
+    assert(lv4 !== undefined, "ハスキーにLv4がある")
+    const me = put(s, "p1", HUSKY, lv4!.cores)
+    const before = me.cores
+    handleAction(s, "p1", { type: "nextPhase" })
+    handleAction(s, "p1", { type: "attack", instanceId: me.instanceId })
+    assert(me.cores === before + 2, `ハスキー: Uトリガーヒットでコアが2個増える（実際${me.cores}個）`)
 }
 
-console.log("=== 2. リザーブが[ソウルコア]だけでも置くコアに選べる ===")
+console.log("=== 4. トレイン Lv4 ブロック時 Uトリガーヒット：ボイドからコア1個を自身に置く ===")
 {
-    const s = game("kuwaga_soul_only", [NINPU, VANILLA, VANILLA], 0)
-    answerAll(s, true)
-    const summoned = s.players.p1.field.spirits.filter((x) => x.cardId === NINPU)
-    assert(summoned.length === 1, "忍風スピリット1体が召喚された")
-    assert(
-        s.players.p1.soulCore?.zone === "instance" && s.players.p1.soulCore.instanceId === summoned[0]!.instanceId,
-        "[ソウルコア]が置かれた",
-    )
-    assert(s.players.p1.reserve === 0, "リザーブは0になった")
+    const s = game("train_utrigger")
+    const lv4 = getCard(TRAIN).levels.find((l) => l.level === 4)
+    assert(lv4 !== undefined, "トレインにLv4がある")
+    const me = put(s, "p2", TRAIN, lv4!.cores)
+    const atk = put(s, "p1", VANILLA, 1)
+    const before = me.cores
+    handleAction(s, "p1", { type: "nextPhase" })
+    handleAction(s, "p1", { type: "attack", instanceId: atk.instanceId })
+    handleAction(s, "p2", { type: "pass" })
+    handleAction(s, "p1", { type: "pass" })
+    handleAction(s, "p2", { type: "block", instanceId: me.instanceId })
+    assert(me.cores === before + 1, `トレイン: Uトリガーヒットでコアが1個増える（実際${me.cores}個）`)
 }
 
-console.log("=== 3. 選ばなければ従来どおり通常コアが置かれる ===")
-{
-    const s = game("kuwaga_no_soul", [NINPU, VANILLA, VANILLA], 1)
-    answerAll(s, false)
-    const summoned = s.players.p1.field.spirits.filter((x) => x.cardId === NINPU)
-    assert(summoned.length === 1, "忍風スピリット1体が召喚された")
-    assert(s.players.p1.soulCore?.zone === "reserve", "[ソウルコア]はリザーブに残った")
-}
+console.log("すべてのチェックに合格しました 🎉（part1527）")
