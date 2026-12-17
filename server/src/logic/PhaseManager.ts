@@ -4,7 +4,7 @@ import type { CardInstance, Color, EffectDefTrigger, GameState, PlayerId, TimedR
 import { consumePendingExtraTurn } from "./extraTurn"
 import { moveSoulCore, soulCoreInTrash } from "./soulCore"
 import { currentLevel, draw, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
-import { cardNameContains, effectActiveOn, effectSources, instColors, instIsCombined, isEndStepLocked, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, battlers } from "../../../shared/rules"
+import { cardNameContains, effectActiveOn, effectSources, instColors, instIsCombined, isEndStepLocked, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, refreshTrashCoreReturnBlocked, battlers } from "../../../shared/rules"
 import { timedPlayerRules } from "../../../shared/rules/constraints"
 import { effectActiveOnBoard } from "../../../shared/rules/effectStop"
 import { emitReservedNotice } from "./effectNotice"
@@ -104,6 +104,7 @@ function refreshStepCore(state: GameState, pid: PlayerId, withStepRecords: boole
     if (nextRefresh.some((r) => r.content.some((c) => c.type === "playerRule" && c.rule.type === "skipMainStep"))) state.skipMainStepNow = true
     if (player.trashCores > 0) {
         const caps = nextRefresh.flatMap((r) => r.content.flatMap((c) => (c.type === "trashCoreReturnCap" ? [c.max] : [])))
+        if (refreshTrashCoreReturnBlocked(state, pid)) caps.push(0)
         const cap = caps.length > 0 ? Math.min(...caps) : undefined
         // 案B-inside: トラッシュに[ソウルコア]があるときは、コアと一緒にリザーブへ戻す。
         // これを忘れると数値だけ戻って[ソウルコア]がただの通常コアに化けて消える（2026-10-06 修正）

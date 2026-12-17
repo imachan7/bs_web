@@ -895,11 +895,23 @@ export function commitPendingDestruction(
     // 控えは waiting の中にあり、下で待機を消すと一緒に消えるので、ここで読んでおく
     const commitContext = destroyContextOf(inst)
     const braveCantRemain = commitContext?.braveCantRemain === true
+    const rawDestroyRedirect = commitContext?.destroyRedirect
+    let destroyRedirect: typeof rawDestroyRedirect
+    if (rawDestroyRedirect !== undefined) {
+        if (rawDestroyRedirect.kind === "coresToVoidByLevel" || rawDestroyRedirect.kind === "toDeckBottom") {
+            destroyRedirect = rawDestroyRedirect
+        } else {
+            const msg = `想定外の destroyRedirect: ${String((rawDestroyRedirect as { kind?: unknown }).kind)}`
+            if (process.env.NODE_ENV === "production") log(state, msg)
+            else throw new Error(msg)
+        }
+    }
     const player = state.players[ownerPid]
     if (!battlers(player).some((s) => s.instanceId === inst.instanceId)) {
         delete inst.waiting
         return
     }
+    const levelAtDestroy = currentLevel(inst).level
     // 破壊後バースト用の材料を、トラッシュ行きが確定したこのタイミングで控える。まだ合体中のここで捕える
     // （instColors／instAllCosts が合体中のブレイヴの色・コストを含むため。detachBravesOnLeave の後では読めない）。hostCost はブレイヴぶんを除いたホスト自身のコスト。
     // 発火はここではせず handleAction 末尾の fireQueuedDestroyBursts に委ねる（ブレイヴを残す/残さない確認が残っていることがあるため）
@@ -907,7 +919,10 @@ export function commitPendingDestruction(
     // トークンはトラッシュに置かれずトークン置き場へ戻る＝破壊後バーストも起きない（「破壊時」は発揮済み）
     const token = leavesNothingBehind(inst)
     // トラッシュに置かれない破壊（デッキの下へ行く）では破壊後バーストを発動できない（2026-11-14 ユーザー確認。#552）
-    const toDeckBottom = !token && inst.bunshinOf === undefined && burstInfo !== undefined && burstInfo.bp <= 0 && bp0DestroyedGoesToDeckBottom(state, ownerPid, inst)
+    const toDeckBottom =
+        !token &&
+        inst.bunshinOf === undefined &&
+        ((burstInfo !== undefined && burstInfo.bp <= 0 && bp0DestroyedGoesToDeckBottom(state, ownerPid, inst)) || destroyRedirect?.kind === "toDeckBottom")
     if (!token && !toDeckBottom) (state.pendingBurstDestroyQueue ??= []).push({
         pid: ownerPid,
         groupKey: inst.waiting?.event ?? state.destroyGroup?.id ?? inst.instanceId,
@@ -984,9 +999,15 @@ export function commitPendingDestruction(
         soulTrashed = moveSoulCore(player, redirect === "trash" || destroyedCoresGoToTrash(state) ? { zone: "trash" } : { zone: "reserve" }, inst)
     }
     const baseDest: "reserve" | "trash" | "void" = redirect === "void" ? "void" : redirect === "trash" || destroyedCoresGoToTrash(state) ? "trash" : "reserve"
+    // F60（BSC24-X03-2）：破壊されたスピリットのLvと同じ数だけ通常コアをボイドへ。ソウルコアは上でリザーブ等へ退避済み
+    if (destroyRedirect?.kind === "coresToVoidByLevel" && inst.cores > 0) {
+        const voidCores = Math.min(inst.cores, levelAtDestroy)
+        inst.cores -= voidCores
+        if (voidCores > 0) log(state, `破壊された${getCard(inst.cardId).name}のコア${voidCores}個はボイドに置かれた。`)
+    }
     // トラッシュ／ボイド行きの効果（一時の効果も、破壊で発揮する古龍の縄張りも）は、常時効果の「自身に置く」より後から発揮している。
     // 矛盾する効果は後から発揮した効果が優先なので、行き先がリザーブ以外なら「自身に置く」は見ない（issue #571・公式回答。2026-11-16 ユーザー確認）
-    const selfDests = baseDest === "reserve" ? destroyedCoresToSelfCandidates(state, ownerPid) : []
+    const selfDests = baseDest === "reserve" && inst.cores > 0 ? destroyedCoresToSelfCandidates(state, ownerPid) : []
     if (selfDests.length > 0 && (selfDests.length === 1 || !state.interactiveTargets)) {
         // 非対話は先頭の候補へ
         const dest = selfDests[0]!
