@@ -30,6 +30,7 @@ import { redirectReentryId, settleList, settleOne } from "../designation"
 
 // bpBuffAll（26系Re覚醒）：指定系統（familyFilter省略時は系統不問）を持つ自分のスピリットすべてを
 // ターン終了時までBP+Nする（「このターン中、系統：「紅雲」を持つ自分のスピリットすべてをBP+1000する」）
+// standard 版（26系）の語彙（types/standardAction.ts）
 const bpBuffAll: ActionHandler<"bpBuffAll"> = (ctx, action) => {
     const { state, owner, sourceName } = ctx
     const targets = targetableSpirits(

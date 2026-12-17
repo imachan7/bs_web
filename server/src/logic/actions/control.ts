@@ -842,6 +842,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
 
 // 【Re覚醒】覚醒モードを開く印（26系）。pendingChoiceを立てずログのみのno-op。
 // 覚醒そのものはクライアントが覚醒UIから GameAction "awaken" を個別に送る（2026-10-08ユーザー確認）
+// standard 版（26系）の語彙（types/standardAction.ts）
 const openAwakenModeHandler: ActionHandler<"openAwakenMode"> = (ctx) => {
     const { state, sourceName } = ctx
     log(state, `${sourceName}：覚醒モードを開いた。（覚醒は覚醒UIから個別に宣言してください）`)
