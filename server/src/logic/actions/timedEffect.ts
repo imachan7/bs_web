@@ -758,6 +758,17 @@ function placeUnblockable(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
         return
     }
     let target: CardInstance | undefined
+    if (action.target === "braveHost") {
+        if (!self) {
+            log(state, `${sourceName}：対象がいなかった。`)
+            return
+        }
+        const record = { content: [content], target: { kind: "braveHost" as const, braveInstanceId: self.instanceId }, until, ownerPid: owner }
+        if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
+        else recordFrom(ctx, record)
+        log(state, `${sourceName}：${period}、このブレイヴと合体しているスピリットは${fromLabel}にブロックされない。`)
+        return
+    }
     if (action.target === "self") {
         if (!self) return
         target = self

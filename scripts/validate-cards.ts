@@ -1643,7 +1643,11 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             }
             // timedEffect の suppressTrigger.trigger・nexus の組み合わせも検証する（未登録や無効な軸は無言で効かない）
             if (a.type === "timedEffect") {
-                const te = a as { all?: unknown; content?: { type?: unknown; trigger?: unknown; nexus?: unknown; up?: unknown; upCounter?: unknown }[] }
+                const te = a as { all?: unknown; target?: unknown; content?: { type?: unknown; trigger?: unknown; nexus?: unknown; up?: unknown; upCounter?: unknown }[] }
+                // target:"braveHost" は placeUnblockable だけが読む。ほかの内容に書くと対象を引けずに黙って空振りする
+                if (te.target === "braveHost" && (te.content ?? []).some((x) => x.type !== "unblockable")) {
+                    add(id, `timedEffect の target:"braveHost" は content が unblockable だけのときに使える`)
+                }
                 for (const x of te.content ?? []) {
                     if (x.type === "suppressTrigger" && (typeof x.trigger !== "string" || !VALID_TRIGGERS.has(x.trigger))) {
                         add(id, `未知の trigger（suppressTrigger）: ${String(x.trigger)}`)

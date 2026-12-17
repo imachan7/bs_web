@@ -193,20 +193,6 @@ function pickSingleTarget(
     )
 }
 
-// BS12-055ゲッコ・グライダー『このブレイヴの召喚時』：このターンの間、このブレイヴといま合体している
-// ホストはブロックされない。selfはブレイヴ自身のインスタンス（毎回いまのホストをshared/block.tsが引き直す）
-const grantHostUnblockableThisTurnHandler: ActionHandler<"grantHostUnblockableThisTurn"> = (ctx) => {
-    const { state, owner, self, sourceName } = ctx
-    if (!self) {
-        log(state, `${sourceName}：対象がいなかった。`)
-        return
-    }
-    recordTimed(state, { content: [{ type: "unblockable" }], target: { kind: "braveHost", braveInstanceId: self.instanceId }, until: "turn", ownerPid: owner })
-    log(state, `${sourceName}：このターンの間、このブレイヴと合体しているスピリットはブロックされない。`)
-}
-
-
-
 // 26系【激突】付与（飛兵コーンヒーロ『召喚時』／浮岩城塞『配置時』）: 自分のスピリット1体
 // （filterで絞り込み）に、このターンの間キーワードを与える。候補0体なら不発。
 // 発生源自身も候補に含む（原文に自己除外はなく、『召喚時』のコーンヒーロ自身も赤スピリット。
@@ -704,7 +690,6 @@ const handlers = {
     targetChoiceLendThisTurn: targetChoiceLendThisTurnHandler,
     lendSelfThisBattle: lendSelfThisBattleHandler,
     lendSelfThisGame: lendSelfThisGameHandler,
-    grantHostUnblockableThisTurn: grantHostUnblockableThisTurnHandler,
     grantedTriggerAskInternal: grantedTriggerAskInternalHandler,
 } satisfies Partial<ActionRegistry>
 
