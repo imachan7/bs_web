@@ -2163,6 +2163,20 @@
         border: 1.5px solid var(--t-border-strong);
         border-radius: 2px;
     }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .reg-item + .reg-item {
+        border-top-color: var(--t-border);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .reg-row-btn {
+        background: transparent;
+        border: none;
+        border-radius: 2px;
+        color: var(--t-text);
+        font-weight: normal;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .reg-row-btn:hover {
+        background: var(--t-surface-hover);
+        border: none;
+    }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .btn {
         background: var(--t-surface);
         border: 1px solid var(--t-border-strong);

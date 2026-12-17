@@ -467,7 +467,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `parseRegulation`（fn）：外から来た値（socket・HTTP の payload）の検査。未指定は制限なし（現行クライアント互換）。
 - `regulationKey`（fn）：待ち行列を分けるためのキー（同じ選択同士だけ組む）
 - `regulationLabel`（fn）
-- `checkRegulation`（fn）：デッキが時代の禁止・制限を通るか。問題があれば対戦者向けのエラー文、なければ null。
+- `regulationProblems`（fn）：デッキが時代の禁止・制限を通るか。問題をすべて配列で返す（問題がなければ空配列）。
+- `checkRegulation`（fn）：デッキが時代の禁止・制限を通るか。問題があれば先頭のエラー文、なければ null
 - `decksPassingRegulation`（fn）：おまかせ抽選の候補を、その regulation を通るデッキだけに絞る（判定はここ、クライアントは呼ぶだけ）
 
 ## shared/rules/rensa.ts

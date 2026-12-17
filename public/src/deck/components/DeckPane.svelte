@@ -6,6 +6,7 @@
     import { cardOf, deck, deckCards, deckTotal, validateDeck } from "../state/deck.svelte"
     import DeckCategory from "./DeckCategory.svelte"
     import DeckStats from "./DeckStats.svelte"
+    import DeckRegulation from "./DeckRegulation.svelte"
     import SavedDecks from "./SavedDecks.svelte"
     import DeckIo from "./DeckIo.svelte"
 
@@ -51,6 +52,7 @@
             <DeckCategory type={g.type} cards={g.cards} total={g.total} />
         {/each}
     </DeckStats>
+    <DeckRegulation />
     <SavedDecks />
     <DeckIo />
 </div>
