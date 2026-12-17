@@ -2217,6 +2217,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PlaceCoresGatherFrom`（型）
 - `PlaceCoresCommon`（型）
 - `PlaceCoresGatherAction`（型）：placeCoresGather が受ける枝。単一取り元の枝と混ぜると spread が union になって exactOptionalPropertyTypes で落ちる
+- `Runtime`（型）：エンジンが中断・再開で運ぶ進行状態の欄。カードデータには書けない（runtimeMode.ts）
 - `EffectAction`（型）
 
 ## server/src/types/effectCounter.ts
@@ -2295,7 +2296,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/myUnitAction.ts
 
 - `LineUpAction`（型）：【マイユニット：N】のコスト（pay の cost にだけ書く。logic/keywords/myUnit.ts）。filter に合う自分のスピリット（アルティメットは除く・発生…
-- `MyUnitActivatedAction`（型）：内部専用。lineUp が「AすることでB」の B を解き終えた直後に積み、fieldEvent "ownKeywordActivated"（keyword:"myUnit"、並べ…
 
 ## server/src/types/playerState.ts
 
