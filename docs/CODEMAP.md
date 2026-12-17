@@ -1113,6 +1113,19 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveBlockDeclared`（fn）：非対話（テスト・AI）では収集順＝従来の発火順で解決する（ブロッカーの疲労による誘発が先頭）。
 - `presentAtDeclare`（fn）：宣言の時点でフィールドにあった instanceId（両プレイヤー。合体中のブレイヴはブレイヴ自身、
 
+## server/src/logic/bounce.ts
+
+- `returnSpiritToHand`（fn）：**その場では移さず、バウンス待機状態にするだけ**（バトスピ Wiki「バウンスについて」）。
+- `withBounceBraveCantRemain`（fn）
+- `markBounce`（fn）
+- `forgetBounceSource`（fn）：戻す待機のカードが破壊の待機に変わったとき、戻す効果の発生源名を捨てる（removal.ts の destroySpirit から呼ぶ）
+- `flushBounces`（fn）：戻す待機のカードについて、誘発を1本の列で解決してから、まとめて移す（PENDING_STATE §3 C3。破壊の待機と違うのは行き先だけ）。
+- `flushBouncesAfterOrder`（fn）：flushBounces の後半：出来事の番号を付け、「戻ったとき」系の誘発を列で解決してから移す。
+- `moveReturned`（fn）：誘発の列を解決し終えた後：この出来事でまだ戻す待機のカードを移す。途中で破壊されて待機が変わったカードは、ここでは移さない（C4）
+- `fireBounceTriggers`（fn）：移した後の通知：バーストとしてセットした。**選択待ちで中断したら残りを再開スタックへ送る**（docs/design/RESUME_STACK.md）
+- `returnSpiritToDeckTop`（fn）：スピリットを持ち主のデッキの一番上へ戻す。破壊ではないため onDestroy は誘発しない。
+- `returnSpiritToDeckBottom`（fn）：スピリットをデッキの一番下へ戻す（returnSpiritToDeckTop のデッキ下版）。
+
 ## server/src/logic/bounceGate.ts
 
 - `BounceTo`（型）
@@ -1758,15 +1771,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `returnNexusToHand`（fn）：ネクサスを持ち主の手札へ戻す（バウンス）。破壊ではないため destroyNexus とは別処理
 - `returnNexusToDeckBottom`（fn）：ネクサスを持ち主のデッキの下（末尾）へ戻す。代替召喚コストの支払い（デッキの下へ戻すことでコスト不要で召喚）に使う。破壊ではないため onDestroy は誘発しない
 - `returnNexusToDeckTop`（fn）：ネクサスを持ち主のデッキの上へ戻す（returnNexusToDeckBottom のデッキ上版）。破壊ではないため onDestroy は誘発しない
-- `returnSpiritToHand`（fn）：**その場では移さず、バウンス待機状態にするだけ**（バトスピ Wiki「バウンスについて」）。
-- `withBounceBraveCantRemain`（fn）
-- `markBounce`（fn）
-- `flushBounces`（fn）：戻す待機のカードについて、誘発を1本の列で解決してから、まとめて移す（PENDING_STATE §3 C3。破壊の待機と違うのは行き先だけ）。
-- `flushBouncesAfterOrder`（fn）：flushBounces の後半：出来事の番号を付け、「戻ったとき」系の誘発を列で解決してから移す。
-- `moveReturned`（fn）：誘発の列を解決し終えた後：この出来事でまだ戻す待機のカードを移す。途中で破壊されて待機が変わったカードは、ここでは移さない（C4）
-- `fireBounceTriggers`（fn）：移した後の通知：バーストとしてセットした。**選択待ちで中断したら残りを再開スタックへ送る**（docs/design/RESUME_STACK.md）
-- `returnSpiritToDeckTop`（fn）：スピリットを持ち主のデッキの一番上へ戻す。破壊ではないため onDestroy は誘発しない。
-- `returnSpiritToDeckBottom`（fn）：スピリットをデッキの一番下へ戻す（returnSpiritToDeckTop のデッキ下版）。
 
 ## server/src/logic/returnMoveOrder.ts
 

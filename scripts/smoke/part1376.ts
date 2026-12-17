@@ -17,7 +17,7 @@ import {
     runTurnStart,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
-import { flushBounces, markBounce } from "../../server/src/logic/removal"
+import { flushBounces, markBounce } from "../../server/src/logic/bounce"
 
 const TIME_REWIND = "BS31-106" // タイムリワインド（白マジック・コスト3）
 const DREAM_BUBBLE = "BS31-108" // ドリームバブル（白マジック・コスト4）

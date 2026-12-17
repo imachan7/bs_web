@@ -1944,19 +1944,13 @@ export {
     returnNexusToHand,
     returnNexusToDeckTop,
     returnNexusToDeckBottom,
-    returnSpiritToHand,
-    returnSpiritToDeckTop,
-    returnSpiritToDeckBottom,
-    flushBounces,
-    fireBounceTriggers,
-    moveReturned,
-    markBounce,
     canTakeCoresFrom,
     coreFloorFor,
     removeCores,
     removeCoresToTrash,
     removeCoresToVoid,
 } from "./removal"
+export { returnSpiritToHand, returnSpiritToDeckTop, returnSpiritToDeckBottom, flushBounces, fireBounceTriggers, moveReturned, markBounce } from "./bounce"
 export { attachBrave, detachBraveByEffect, detachBraveByOwnerChoice, returnCombinedBraveToHand, returnCombinedBraveToDeckBottom, destroyCombinedBrave, destroyCombinedBraves, detachBraveVoluntary, detachBravesOnLeave, flushBraveKeeps, applyBraveKeep, declineBraveKeep, pickBraveKeepOrder } from "./brave"
 export { applyReviveEntry, collectReviveEntries, fushiSummonOrConfirm, applyReviveConfirm, declineReviveConfirm } from "./revive"
 

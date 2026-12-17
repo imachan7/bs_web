@@ -4,7 +4,7 @@
 import { act, assert, createGame, createInstance, getCard, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import type { CardInstance, EffectDef } from "../../server/src/type"
-import { flushBounces, markBounce } from "../../server/src/logic/removal"
+import { flushBounces, markBounce } from "../../server/src/logic/bounce"
 
 const VOLCANO = "BS06-074" // 紅玉の火山弾（地竜の自分のスピリットが手札に戻ったとき、BP3000以下の相手のスピリット1体を破壊する）
 const ROKU = "BS01-002" // ロクケラトプス（地竜・効果なし）
