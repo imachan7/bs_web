@@ -452,11 +452,6 @@ const borrowOpponentAttackEffectHandler: ActionHandler<"borrowOpponentAttackEffe
         return
     }
     // 同じ個体に『アタック時』効果が複数あるときは、どれを借りるか選ぶ
-    if (action.borrowEffectId !== undefined) {
-        const picked = mine.find((c) => c.entry.id === action.borrowEffectId)
-        if (picked) fire(picked)
-        return
-    }
     const labels = mine.map((c, i) => `効果${i + 1}`)
     if (chosenOption !== undefined) {
         const picked = mine[labels.indexOf(chosenOption)]

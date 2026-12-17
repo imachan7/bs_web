@@ -610,10 +610,6 @@ const redistributeCoresHandler: ActionHandler<"redistributeCores"> = (ctx, actio
         apply(countA)
         return
     }
-    if (action.countA !== undefined) {
-        apply(action.countA)
-        return
-    }
     if (!state.interactiveTargets) {
         // 非対話（テスト・自動解決）は入れ替え（A が B の数を取る）
         apply(b.cores)
