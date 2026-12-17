@@ -1606,7 +1606,7 @@ function tryReviveOnDestroy(
     // 発生源の持ち主から見た相手フィールドのシンボル色数（重複除く）がこの値以下か
     // （BS06夢中漂う桃幻郷Lv2：相手フィールドにシンボルが1色しかない間）
     const matchesReviveCondition = (
-        condition: { opponentFieldSymbolColorsAtMost: number } | { ownBurstSet: boolean } | { ownFieldOnlyColor: Color; spiritsOnly?: true } | { ownHandAtLeast: number } | { ownSpiritMatches: ResolvedTargetFilter } | { selfHasSoulCore: boolean } | { selfLinedUp: true } | undefined,
+        condition: { opponentFieldSymbolColorsAtMost: number } | { ownBurstSet: boolean } | { ownFieldOnlyColor: Color; spiritsOnly?: true } | { ownHandAtLeast: number } | { ownLifeAtMost: number } | { ownSpiritMatches: ResolvedTargetFilter } | { selfHasSoulCore: boolean } | { selfLinedUp: true } | undefined,
         source: CardInstance,
     ): boolean => {
         if (!condition) return true
@@ -1617,6 +1617,7 @@ function tryReviveOnDestroy(
         if ("selfLinedUp" in condition) return source.linedUpUntilAttackEnd === true // N9（BSC23-030-2）
         if ("ownSpiritMatches" in condition) return fieldCandidates(player, condition.ownSpiritMatches).some((s) => matchesTarget(state, ownerPid, s, condition.ownSpiritMatches, inst.instanceId))
         if ("ownHandAtLeast" in condition) return state.players[ownerPid].hand.length >= condition.ownHandAtLeast
+        if ("ownLifeAtMost" in condition) return player.life <= condition.ownLifeAtMost
         if ("ownBurstSet" in condition) return (player.burst !== null) === condition.ownBurstSet
         if ("ownFieldOnlyColor" in condition) return ownFieldOnlyColor(state, ownerPid, condition.ownFieldOnlyColor, condition.spiritsOnly)
         const oppColors = ownFieldSymbolColors(state, opponentOf(ownerPid))

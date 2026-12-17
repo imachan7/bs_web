@@ -254,6 +254,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `attackEffectsTollActive`（fn）：globalConstraint "attackEffectsToll"（BS20-072 Lv2）：attackerPid の今回のアタックに効いているか。
 - `mustAttackOnceBlocksEnd`（fn）：globalConstraint "opponentMustAttackOnce"：pid がアタックを1回もしていないのに、アタックを強いられているか。
 - `blockersMustBeRestedActive`（fn）：ブロックのルール変更（制約 blockersMustBeRested。BS32-018-2、Q5392）がこのブロッカーに効いているか。
+- `cantBlockEffectReason`（fn）：個体に今効いている『ブロックできない』効果の理由（無ければ null）。
 - `cantBlockReason`（fn）：ブロッカー側の「ブロックできない」理由（無ければ null）。canBlock（shared/block.ts）の前半。
 - `blockPaymentRequired`（fn）：このアタッカーをこの個体でブロックするのに支払いが要るか（Q330：支払いが要るブロックでは
 - `mustBeAttackTargetIds`（fn）：constraint "mustBeAttackTarget"：attacker がアタックするとき指定しなければならない相手スピリットの instanceId（無ければ空）
