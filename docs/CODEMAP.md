@@ -832,9 +832,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/PhaseManager.ts
 
 - `revertAttackStepNexusAsSpirit`（fn）：applyAttackStepNexusAsSpirit の戻し。asSpiritAttackStepScoped が付いた個体だけを field.nexuses へ戻す
+- `AfterExtraStep`（型）
 - `driveTurnStart`（fn）：ターン開始処理のステップ列を fromIndex から順に実行する。
 - `EXTRA_STEP_OPTIONS`（const）
-- `runExtraStep`（fn）：BS15-X04 Lv2：選んだステップを通常どおり丸ごと行う（そのステップの効果もすべて発揮する）
+- `runExtraStep`（fn）：BS15-X04 Lv2・BSC23-024・BSC23-025：選んだステップを通常どおり丸ごと行う（そのステップの効果もすべて発揮する）
+- `extraStepKey`（fn）
+- `executeExtraStepCandidate`（fn）：選んだ1件の extraStepAfterAttackStep を確認または実行する
+- `continueExtraStepAfterAttack`（fn）
 - `runTurnStart`（fn）：ターン開始処理：start → core → draw → refresh を自動で進めて main で止める。
 - `toAttackPhase`（fn）：メインステップ → アタックステップ
 - `EndTurnStage`（型）：ターン終了処理：エンドステップを経て相手のターンを開始する

@@ -16,7 +16,7 @@ import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds, vanish
 import { instColors } from "../../../shared/rules"
 import { claimOnce, ownerPidOfInstance } from "./oncePerTurn"
 import { emitEffectNoticeFor } from "./effectNotice"
-import { EXTRA_STEP_OPTIONS, driveTurnStart, endTurn, runExtraStep, toAttackPhase } from "./PhaseManager"
+import { EXTRA_STEP_OPTIONS, continueExtraStepAfterAttack, driveTurnStart, endTurn, executeExtraStepCandidate, extraStepKey, runExtraStep, toAttackPhase } from "./PhaseManager"
 import { resumeDestroyBatch, resumeDestroyCommit, resumeDestroyNexusCommit, applyCoreDestination, flushCoreDestinations, flushBounces, flushBouncesAfterOrder } from "./removal"
 import { applyBounceRedirectChoice } from "./bounceRedirectChoice"
 import { applyBounceRedirectOrderChoice } from "./bounceRedirectOrder"
@@ -818,13 +818,46 @@ function resolveChoiceInner(
 
     // 「相手のメインステップ終了時に使用できる」マジックの使用確認（BS15-079プロボケイション）。
     // action は解決せず、選べば使用してからアタックステップへ、選ばなくてもそのままアタックステップへ進む
-    // アタックステップ終了後に行うステップの選択（BS15-X04 機獣要塞ナウマンガルド Lv2）。断れない
+    // アタックステップ終了後に行うステップの選択・任意確認・解決順選択（BS15-X04・BSC23-024・BSC23-025）
     if (pending.extraStepChoice) {
+        const info = pending.extraStepChoice
+        const excluded = info.excludedKeys ?? []
+        if (info.mode === "pickOrder") {
+            const picked = option === undefined ? undefined : (info.orderCandidates ?? []).find((c) => c.label === option)
+            if (!picked) return "処理する効果を選んでください"
+            state.pendingChoice = null
+            const inst = findInstanceAnywhere(state, picked.sourceInstanceId)
+            const effect = inst && getCard(inst.cardId).effects.find((e) => e.kind === "extraStepAfterAttackStep" && e.id === picked.effectId)
+            if (inst && effect?.kind === "extraStepAfterAttackStep") {
+                executeExtraStepCandidate(state, inst, effect, excluded, false)
+            } else {
+                continueExtraStepAfterAttack(state, [...excluded, picked.key])
+            }
+            if (state.winner) return null
+            return finishChoiceResolution(state, pending.pid)
+        }
+        if (info.mode === "confirm") {
+            if (option !== undefined && option !== "行う" && option !== "行わない") {
+                return "選択できない候補です"
+            }
+            state.pendingChoice = null
+            const inst = findInstanceAnywhere(state, info.sourceInstanceId)
+            const effect = inst && getCard(inst.cardId).effects.find((e) => e.kind === "extraStepAfterAttackStep" && e.id === info.effectId)
+            if (option === "行う" && inst && effect?.kind === "extraStepAfterAttackStep") {
+                executeExtraStepCandidate(state, inst, effect, excluded, true)
+            } else {
+                const key = inst && effect?.kind === "extraStepAfterAttackStep" ? extraStepKey(inst, effect) : `${info.sourceInstanceId}|${info.effectId ?? ""}`
+                if (inst) log(state, `${getCard(inst.cardId).name}：追加ステップを行わなかった。`)
+                continueExtraStepAfterAttack(state, [...excluded, key])
+            }
+            if (state.winner) return null
+            return finishChoiceResolution(state, pending.pid)
+        }
         if (option === undefined || !(EXTRA_STEP_OPTIONS as readonly string[]).includes(option)) {
             return "行うステップを選んでください"
         }
         state.pendingChoice = null
-        runExtraStep(state, option)
+        runExtraStep(state, option, option === "メインステップ" ? undefined : { mode: "continueExtraStep", excludedKeys: excluded })
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
@@ -1322,7 +1355,7 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         if (frame.kind === "turnStart") {
             // 中断していたターン開始処理を続きのステップから再開する
             // （百識の谷Lv1のドローステップ破棄選択など）
-            driveTurnStart(state, frame.step, frame.until)
+            driveTurnStart(state, frame.step, frame.until, frame.afterExtraStep)
             continue
         }
         if (frame.kind === "destroyBatch") {

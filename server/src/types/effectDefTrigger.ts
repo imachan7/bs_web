@@ -1,5 +1,5 @@
 // 効果の定義のうち、事象で起きる誘発（召喚時・ステップ・盤面の出来事・破壊時の復活など）
-import type { BurstDestroyedCond, BurstEvent, CardPick, CardType, Color, EffectAction, FamilyFilter, FieldEvent, Keyword, Phase, ResolvedTargetFilter, SelfRelativeBpFilter, TargetFilter, TriggerEvent } from "../type"
+import type { BurstDestroyedCond, BurstEvent, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, FieldEvent, Keyword, Phase, ResolvedTargetFilter, SelfRelativeBpFilter, TargetFilter, TriggerEvent } from "../type"
 import type { SummonedFrom } from "./cardInstance"
 
 // partnerFilter の maxBp だけ、ResolvedTargetFilter に無い "subjectBp"（イベント主体の実効BP以下）を書ける。
@@ -11,8 +11,15 @@ export type EffectDefTrigger =
           id: string
           kind: "extraStepAfterAttackStep" // 既定はターン1回・断れない。アタックステップが無いターンは発揮しない
           levels: number[]
-          fixedStep?: "draw" | "refresh" // あれば選択待ちを出さず指定ステップを固定で行う
-          condition?: { ownFieldStrictlyOnlyColor: Color } | { ownFieldHasNames: string[] } // 自分の場がその色1色だけ／指定名のカードがすべている
+          fixedStep?: "draw" | "refresh" | "refreshAndAttack" // あれば選択待ちを出さず指定ステップを固定で行う（refreshAndAttack＝リフレッシュ→追加アタック）
+          condition?:
+              | { ownFieldStrictlyOnlyColor: Color }
+              | { ownFieldHasNames: string[] }
+              | { selfHasSoulCore: true }
+              | { count: EffectCounter; atLeast: number } // 自分の場がその色1色だけ／指定名のカードがすべている／自身にソウルコア／個数条件
+          optional?: true // 「〜行える」＝任意。interactiveTargets では確認を出し、断れば回数を消費しない
+          oncePerTurnByName?: true // 「この効果はターンに1回しか使えない」（プレイヤー・カード名ごと。onceByNameUsed を使う）
+          oncePerGameByName?: true // 「この効果はゲーム中に1回しか使えない」（プレイヤー・カード名ごと。usedOncePerGameNames を使う）
           noTurnLimit?: true // ターン1回制限が無い効果（追加のアタックステップ後にも改めて判定する。BS34-032-2）
       }
     | {

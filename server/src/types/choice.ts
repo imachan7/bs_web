@@ -415,9 +415,13 @@ export interface PendingChoice {
         cards?: ({ cardId: string; effectId?: string; targetCardId?: string } | null)[]
     }
     extraStepChoice?: {
-        // アタックステップ終了後に行うステップの選択（BS15-X04 機獣要塞ナウマンガルド Lv2）。action は解決しない。
-        // options は「ドローステップ／リフレッシュステップ／メインステップ」。断れない
+        // アタックステップ終了後に行うステップの選択・任意確認・解決順選択（BS15-X04・BSC23-024・BSC23-025）。action は解決しない。
+        // mode 省略時／"pickStep" は「ドローステップ／リフレッシュステップ／メインステップ」（断れない）
         sourceInstanceId: string
+        effectId?: string
+        mode?: "pickStep" | "confirm" | "pickOrder"
+        excludedKeys?: string[]
+        orderCandidates?: { sourceInstanceId: string; effectId: string; key: string; label: string }[]
     }
     distributeCores?: {
         // 【烈神速】：トラッシュのコアを1個ずつ好きな場所へ置く待ち（BS16-X03）。action は解決しない。
@@ -714,6 +718,7 @@ export type ResumeFrame =
           // ステップ誘発が選択待ちを立てたときに、次のステップ番号を積む
           step: number
           until?: number // 指定時はこの区間までで止める（BS15-X04 のアタックステップ後に行う1ステップ）
+          afterExtraStep?: { mode: "attack" } | { mode: "continueExtraStep"; excludedKeys: string[] }
       }
     | {
           // 複数体をまとめて破壊する処理の続き。1体ごとに「破壊される代わりに復活**できる**」の

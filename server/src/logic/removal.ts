@@ -610,7 +610,8 @@ function collectDestroyTriggers(
     // 色・系統は付与込み（破壊待機中でまだ場にいるので、場を離れる直前の状態を読める）
     const colors = instColors(inst)
     const families = grantedFamilies(state, ownerPid, inst)
-    fireFieldEventTriggers(state, ownerPid, "ownSpiritDestroyed", { pid: ownerPid, inst }, colors, undefined, undefined, {
+    const battlePartnerId = byBattle ? (destroyContextOf(inst)?.battleOpponent?.instanceId ?? battleWinner?.instanceId) : undefined
+    fireFieldEventTriggers(state, ownerPid, "ownSpiritDestroyed", { pid: ownerPid, inst }, colors, battlePartnerId, undefined, {
         vanilla: instIsVanilla(inst),
         vanishedByOpponent: inst.waiting?.kind === "vanish" && inst.waiting.byOpponent === true,
         ...(byKagemushaEffect ? { byKagemushaEffect: true as const } : {}),
