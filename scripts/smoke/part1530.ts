@@ -44,7 +44,7 @@ function game(seed: string): { s: GameState; kuwagaId: string } {
     act(s, "p1", { type: "attack", instanceId: kuwaga.instanceId })
     // アタック時効果（[ソウルコア]をリザーブに置いてオープンする）の発動確認に答える
     assert(s.pendingChoice?.kind === "option", "アタック時効果の発動確認が出る")
-    act(s, "p1", { type: "resolveChoice", option: s.pendingChoice?.options?.[0] })
+    act(s, "p1", { type: "resolveChoice", option: s.pendingChoice?.options?.[0]! })
     return { s, kuwagaId: kuwaga.instanceId }
 }
 
@@ -52,7 +52,7 @@ console.log("=== 1. 召喚するカードと合体先を選んで合体召喚で
 {
     const { s, kuwagaId } = game("combine")
     assert(s.pendingChoice?.kind === "card" && (s.pendingChoice.cardIndices?.length ?? 0) === 1, "「好きなだけ召喚する」のカード選択が出る")
-    act(s, "p1", { type: "resolveChoice", cardIndex: s.pendingChoice?.cardIndices?.[0] })
+    act(s, "p1", { type: "resolveChoice", cardIndex: s.pendingChoice?.cardIndices?.[0]! })
     assert(
         s.pendingChoice?.kind === "target" && s.pendingChoice.candidates.includes(kuwagaId),
         "ブレイヴの合体先選択が出て、クワガスレイヤーが候補になる",
@@ -80,12 +80,12 @@ console.log("=== 2. カードを選ばなければ召喚しない ===")
 console.log("=== 3. 合体先を選ばなければスピリット状態で召喚する ===")
 {
     const { s } = game("decline-host")
-    act(s, "p1", { type: "resolveChoice", cardIndex: s.pendingChoice?.cardIndices?.[0] })
+    act(s, "p1", { type: "resolveChoice", cardIndex: s.pendingChoice?.cardIndices?.[0]! })
     assert(s.pendingChoice?.kind === "target" && s.pendingChoice.optional === true, "合体先選択は選ばずに終えられる")
     act(s, "p1", { type: "resolveChoice" })
     // 置くコア数の選択に答える
     if (s.pendingChoice?.kind === "option") {
-        act(s, "p1", { type: "resolveChoice", option: s.pendingChoice.options?.[0] })
+        act(s, "p1", { type: "resolveChoice", option: s.pendingChoice.options?.[0]! })
     }
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === NANAFUSHI), "テッポウナナフシがスピリット状態で召喚される")
     assert(s.players.p1.field.combinedBraves.length === 0, "合体はしていない")
