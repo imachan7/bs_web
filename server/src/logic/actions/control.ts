@@ -1175,9 +1175,10 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
         player.burstSet = false
     }
     if (action.payCost) payVoidToll(state, owner, card)
-    const paid = action.payCost ? undefined : payFreeSummonSurchargeKeeping(state, owner, card, true, maintain)
+    const placeSoul = action.placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
+    const paid = action.payCost ? undefined : payFreeSummonSurchargeKeeping(state, owner, card, true, maintain - (placeSoul ? 1 : 0))
     const placedFromField = paid?.placedFromField ?? 0
-    const soulMaintain = paid?.soulMaintain ?? false
+    const soulMaintain = placeSoul || (paid?.soulMaintain ?? false)
     player.reserve -= maintain + cost - placedFromField - (soulMaintain ? 1 : 0)
     player.trashCores += cost
     const inst = createSummoned(state, owner, cardId, maintain, "burst")

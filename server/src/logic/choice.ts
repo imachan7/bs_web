@@ -202,6 +202,8 @@ function resolveChoiceInner(
     // リザーブの[ソウルコア]を支払いに使うか（【迷彩】の支払い。2026-10-08 ユーザー確定: 払うかを選ばせる）
     paySoulCoreFromReserve?: boolean,
     allocation?: Record<string, number>,
+    // 効果による召喚・配置で、リザーブの[ソウルコア]をコストでなく置くコア（維持コア）に充てる選択（#1428）
+    placeSoulCoreFromReserve?: boolean,
 ): string | null {
     const pending = state.pendingChoice
     if (!pending) return "選択待ちの効果がありません"
@@ -618,8 +620,12 @@ function resolveChoiceInner(
         // 後で置くコア（keep）もフィールドから払える。フィールドから置くコアに回したぶんはいったんリザーブへ戻し、続きがリザーブから置く
         // 召喚で置くコアを含む支払い（keep あり）は、選択肢・判定と同じ summonPayPlan で払う（味方を消滅させる払い方も含む）
         const requireSoul = info.requireSoulCore === true
-        const auto = paySources === undefined && !soul ? (info.keep !== undefined ? summonPayPlan(state, info.pid, info.need + keep, info.reserveOnly === true, requireSoul) : costPayPlan(state, info.pid, info.need + keep)) : null
-        if (paySources === undefined && !soul && auto === null) return "コアが足りません"
+        // リザーブの[ソウルコア]を置くコアに充てる選択。自動の計画に任せると通常コアが優先されて
+        // 選択が消えるため、手動の支払いとして扱い、再開アクションへ placeSoulCore で運ぶ（#1428）
+        const placeSoulFromReserve = placeSoulCoreFromReserve === true && keep >= 1 && state.players[info.pid].soulCore?.zone === "reserve"
+        if (placeSoulCoreFromReserve === true && soul) return "[ソウルコア]はコストと置くコアの両方には使えません"
+        const auto = paySources === undefined && !soul && !placeSoulFromReserve ? (info.keep !== undefined ? summonPayPlan(state, info.pid, info.need + keep, info.reserveOnly === true, requireSoul) : costPayPlan(state, info.pid, info.need + keep)) : null
+        if (paySources === undefined && !soul && !placeSoulFromReserve && auto === null) return "コアが足りません"
         const plan = auto ?? { paySources: paySources ?? [], soulFromReserve: soul }
         if (requireSoul) {
             const soulErr = soulCorePaymentError({
@@ -630,7 +636,7 @@ function resolveChoiceInner(
             })
             if (soulErr) return soulErr
         }
-        const invalid = validatePaySources(state, info.pid, info.need + keep, plan.paySources, plan.soulFromReserve)
+        const invalid = validatePaySources(state, info.pid, info.need + keep, plan.paySources, plan.soulFromReserve || placeSoulFromReserve)
         if (invalid) return invalid
         state.pendingChoice = null
         // 自動の計画（summonPayPlan）で払うときは、リザーブの[ソウルコア]をコストに使わず
@@ -638,6 +644,7 @@ function resolveChoiceInner(
         // 手動でフィールドの[ソウルコア]を置くコアへ回したとき（soulCoreToMaintain）は、payCost が既に
         // リザーブへ移して reserve++ 済みなので二重加算せず、続きの召喚に placeSoulCore を渡す
         const soulFromFieldToMaintain = auto === null && plan.paySources.some((s) => s.soulCoreToMaintain === true) && keep >= 1
+        const placeSoulCore = soulFromFieldToMaintain || placeSoulFromReserve
         const placed = auto !== null && info.keep !== undefined
             ? payAutoPlan(state, info.pid, info.need, keep, auto, requireSoul).placedFromField
             : payCost(state, info.pid, info.need, plan.paySources, keep, plan.soulFromReserve)
@@ -646,9 +653,9 @@ function resolveChoiceInner(
         if (info.announceBurstMagicEffect) announceBurstMagicEffect(state, info.announceBurstMagicEffect.pid, info.announceBurstMagicEffect.cardId, info.announceBurstMagicEffect.timing)
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
         const resume =
-            placeCores === undefined && !soulFromFieldToMaintain
+            placeCores === undefined && !placeSoulCore
                 ? pending.action
-                : ({ ...pending.action, ...(placeCores !== undefined ? { placeCores } : {}), ...(soulFromFieldToMaintain ? { placeSoulCore: true as const } : {}) } as typeof pending.action)
+                : ({ ...pending.action, ...(placeCores !== undefined ? { placeCores } : {}), ...(placeSoulCore ? { placeSoulCore: true as const } : {}) } as typeof pending.action)
         resolveAction(state, pending.actorPid ?? pending.pid, self, resume, info.targetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore === true || soul || plan.paySources.some((s) => s.includeSoulCore === true), pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)

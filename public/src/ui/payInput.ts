@@ -75,6 +75,8 @@ export function submitPaying(): void {
         const payment = {
             ...(sources.length > 0 ? { paySources: sources } : {}),
             ...(pay.useSoulCore === true ? { paySoulCoreFromReserve: true } : {}),
+            // 効果による召喚・配置で置くコアに充てる選択（#1428。送らないと通常コアが優先されて消える）
+            ...(pay.placeSoulCore === true ? { placeSoulCoreFromReserve: true as const } : {}),
         }
         if (pay.forBlock !== undefined) send({ type: "block", instanceId: pay.forBlock.instanceId, ...payment })
         else if (pay.forAttack !== undefined) send({ type: "attack", instanceId: pay.forAttack.instanceId, ...(pay.forAttack.targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId: pay.forAttack.targetSpiritInstanceId } : {}), ...payment })
