@@ -1,6 +1,7 @@
 // 対戦ルーム生成・参加・破棄の管理
 import { randomUUID } from "node:crypto"
 import type { DeckSpec, GameState, PlayerId } from "./type"
+import { NO_REGULATION, regulationKey, type Regulation } from "../../shared/rules/regulation"
 
 export interface RoomPlayer {
     socketId: string
@@ -16,6 +17,8 @@ export interface RoomPlayer {
 
 export interface Room {
     roomId: string
+    // 部屋を作った人の禁止・制限の選択（#1292）。後から入る人のデッキもこれで確かめる
+    regulation: Regulation
     players: Partial<Record<PlayerId, RoomPlayer>>
     game: GameState | null
     ai?: { pid: PlayerId } // AI戦のとき、AI が座っている席。無ければ人間同士の対戦
@@ -39,10 +42,12 @@ export class RoomManager {
         aiName: string,
         aiDeck: DeckSpec,
         playerRef?: string,
+        regulation: Regulation = NO_REGULATION,
     ): { room: Room; playerId: PlayerId } {
         const roomId = this.newRoomId("ai")
         const room: Room = {
             roomId,
+            regulation,
             players: {
                 p1: { socketId, name, deck, connected: true, ...(playerRef !== undefined && { playerRef }) },
                 p2: { socketId: `ai:${roomId}`, name: aiName, deck: aiDeck, connected: true, isAi: true },
@@ -79,16 +84,18 @@ export class RoomManager {
     // （2026-08-13 利用者報告）。ロビーの「対戦ルームに入る」は待機中も押せるため、
     // 2回押すと同じ人が p1 と p2 の両方に座り、自分対自分で何も操作できない状態になっていた。
     // 対戦が始まった後は取り消せない（席を空けると進行中のゲームが壊れるため）
+    // regulation は部屋を新しく作るときだけ使う（既にある部屋は作った人の選択のまま）
     join(
         roomId: string,
         socketId: string,
         name: string,
         deck: DeckSpec,
         playerRef?: string,
+        regulation: Regulation = NO_REGULATION,
     ): { room: Room; playerId: PlayerId } | { cancelled: PlayerId } | { error: string } {
         let room = this.rooms.get(roomId)
         if (!room) {
-            room = { roomId, players: {}, game: null }
+            room = { roomId, regulation, players: {}, game: null }
             this.rooms.set(roomId, room)
         }
 
@@ -199,6 +206,8 @@ export interface MatchQueueEntry {
     socketId: string
     name: string
     deck: DeckSpec
+    // 禁止・制限の選択（#1292）。同じ選択同士だけ組む
+    regulation: Regulation
     playerRef?: string
     queuedAt: number
 }
@@ -210,14 +219,24 @@ export class MatchQueue {
         return this.entries.length
     }
 
+    // その選択で待っている人数（待ち人数の配信は同じ選択の人数だけにする）
+    sizeFor(regulation: Regulation): number {
+        const key = regulationKey(regulation)
+        return this.entries.filter((e) => regulationKey(e.regulation) === key).length
+    }
+
+    list(): readonly MatchQueueEntry[] {
+        return this.entries
+    }
+
     has(socketId: string): boolean {
         return this.entries.some((e) => e.socketId === socketId)
     }
 
     // 待機列に加える。すでに並んでいれば二重には入れない
-    add(entry: Omit<MatchQueueEntry, "queuedAt">): void {
+    add(entry: Omit<MatchQueueEntry, "queuedAt" | "regulation"> & { regulation?: Regulation }): void {
         if (this.has(entry.socketId)) return
-        this.entries.push({ ...entry, queuedAt: Date.now() })
+        this.entries.push({ ...entry, regulation: entry.regulation ?? NO_REGULATION, queuedAt: Date.now() })
     }
 
     // 待機列から外す。外したら true（キャンセル・切断の両方から呼ぶ）
@@ -227,12 +246,18 @@ export class MatchQueue {
         return this.entries.length !== before
     }
 
-    // 先頭2人を取り出す。2人揃っていなければ null（列は変えない）
+    // 同じ禁止・制限の選択の2人を取り出す（先に並んだ組から）。揃っていなければ null（列は変えない）
     takePair(): [MatchQueueEntry, MatchQueueEntry] | null {
-        if (this.entries.length < 2) return null
-        const first = this.entries.shift()!
-        const second = this.entries.shift()!
-        return [first, second]
+        for (let i = 0; i < this.entries.length; i++) {
+            const j = this.entries.findIndex(
+                (e, k) => k > i && regulationKey(e.regulation) === regulationKey(this.entries[i]!.regulation),
+            )
+            if (j < 0) continue
+            const second = this.entries.splice(j, 1)[0]!
+            const first = this.entries.splice(i, 1)[0]!
+            return [first, second]
+        }
+        return null
     }
 
     // 待機中の socketId 一覧（待ち人数の配信先）

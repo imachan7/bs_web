@@ -30,6 +30,7 @@ import {
     INITIAL_RESERVE,
 } from "../../../data/constants"
 import { loadAllCards } from "../../../data/loadCards"
+import { loadAllBanlists } from "../../../data/loadBanlists"
 import { DECK_RECIPES, TEST_DECK_RECIPES } from "../../../data/constants"
 // 注意（循環importについて）: EffectModules.ts は本ファイルの関数を多数importしているため、
 // ここで EffectModules.ts から import すると相互参照になる。ただし双方とも関数宣言のみで
@@ -44,7 +45,8 @@ import { emitEvent, fireFieldEventTriggers, notifyHandGained, refreshLevelAsOver
 import { collectAttackTriggers } from "./attackDeclared"
 import { collectBlockTriggers } from "./blockDeclared"
 import type { CollectedTrigger } from "./blockDeclared"
-import { setCardLookup } from "../../../shared/cardDb"
+import { isTokenCard, setCardLookup } from "../../../shared/cardDb"
+import { checkRegulation, setBanlists, type Regulation } from "../../../shared/rules/regulation"
 import { startCoverageIfRequested } from "./coverageRecorder"
 import { applyDeckPolicy } from "./deckPolicy"
 import { handGainDenial } from "./handGate"
@@ -75,6 +77,9 @@ export function getCard(cardId: string): CardData {
 // 共有ルール層（shared/）へカードマスタ参照を注入する。
 // shared/ は node:fs を使えないため、サーバー側の getCard をここで渡す
 setCardLookup(getCard)
+
+// 時代ごとの禁止・制限データ（#1292）。Worker では loadBanlists が GET /api/banlist への差し替えになる
+setBanlists(loadAllBanlists())
 
 // ---- ユーティリティ ----
 
@@ -130,9 +135,11 @@ export function shuffle<T>(array: T[]): T[] {
 // ---- デッキ検証・構築 ----
 
 // カスタムデッキの内容を検証する。問題があれば日本語のエラーメッセージ、なければ null を返す
-// 検証項目: cardId の実在 / 枚数が正の整数 / 合計40枚ちょうど /
-// 同名（カード名で合算）min(3, limitCount)枚まで（制限カードはlimitCountで3枚未満に絞る） / 禁止カード不可
-export function validateDeckCards(cards: Record<string, number>): string | null {
+// 検証項目: cardId の実在 / 枚数が正の整数 / 合計40枚以上 /
+// 同名（カード名で合算）min(3, limitCount)枚まで（制限カードはlimitCountで3枚未満に絞る） / 禁止カード不可 /
+// 時代指定時はその時代までのカードと改定の禁止・制限＜1＞（shared/rules/regulation.ts。#1292）
+// 既定は制限なしで、その経路は従来どおり（禁止はケルル・ベロスとトークンだけ。deckPolicy.ts）
+export function validateDeckCards(cards: Record<string, number>, regulation: Regulation = { kind: "none" }): string | null {
     let total = 0
     const byName = new Map<string, number>()
     const nameLimit = new Map<string, number>()
@@ -142,7 +149,8 @@ export function validateDeckCards(cards: Record<string, number>): string | null 
         if (typeof count !== "number" || !Number.isInteger(count) || count < 1) {
             return `枚数が不正です: ${cardId} → ${String(count)}`
         }
-        if (card.limited) {
+        // 時代指定時は改定の一覧だけが正（ケルル・ベロスも一覧に無ければ入る）。トークンは時代によらず不可
+        if (card.limited && (regulation.kind === "none" || isTokenCard(cardId))) {
             return `禁止カードは入れられません: ${card.name}（${cardId}）`
         }
         total += count
@@ -156,6 +164,8 @@ export function validateDeckCards(cards: Record<string, number>): string | null 
             return `同名カードは${limit}枚までです: ${name}（${count}枚）`
         }
     }
+    const regulationError = checkRegulation(cards, regulation)
+    if (regulationError) return regulationError
     // デッキは**40枚以上**（ちょうど40枚ではない。2026-08-16 ユーザー指摘）。
     // 上限は設けない：構築済みデッキにも42枚のものがある（SD04 ジーク進化レボリューション）
     if (total < DECK_MIN_SIZE) {

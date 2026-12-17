@@ -2,7 +2,7 @@
 // 画面側（ボタン2つ・デッキ名表示・編バッジなし）は ui-gallery の aiDeckRandomEra 場面で、
 // 範囲指定（トグル・候補選択・候補件数）は aiDeckRandomScope 場面で固定する
 import { assert } from "./helpers"
-import { decksInEraRange, pickRandomDeck, randomCandidates, type RandomScopeSettings } from "../../public/src/deckEra"
+import { decksInEraRange, pickRandomDeck, randomCandidates, type RandomScopeSettings } from "../../shared/deckEra"
 
 console.log("=== ランダム対戦の候補は範囲内だけ ===")
 {

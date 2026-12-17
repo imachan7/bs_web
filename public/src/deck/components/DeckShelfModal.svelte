@@ -7,7 +7,7 @@
     import { recipes } from "../state/recipes.svelte"
     import { coverEpoch, deckCoverOf, deleteSaved, duplicateSaved, loadSaved, renameSaved, saved, updateDeckCover, type SavedDeck } from "../state/savedDecks.svelte"
     import { parseStarterLabel, summarizeDeck, SYMBOL_IMG, type DeckVisualSummary } from "../../ui/deckVisuals"
-    import { deckEraIndex, groupByEra } from "../../deckEra"
+    import { deckEraIndex, groupByEra } from "../../../../shared/deckEra"
 
     let { open = false, initialTab = "starter", onclose }: { open: boolean; initialTab?: "custom" | "starter"; onclose: () => void } = $props()
 

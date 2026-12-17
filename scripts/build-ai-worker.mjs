@@ -1,5 +1,5 @@
 // AI戦の Worker（public/dist/aiWorker.js）を束ね、束ねたものが Node 無しで動くかを確かめる。
-// エンジンのうちファイルを読む2つ（data/loadCards・coverageRecorder）だけを public/src/aiWorker/ の同名ファイルに差し替える。
+// エンジンのうちファイルを読む3つ（data/loadCards・data/loadBanlists・coverageRecorder）だけを public/src/aiWorker/ の同名ファイルに差し替える。
 // エンジンに Node 専用の import や process の参照を足すと、ここで落ちる
 import { build } from "esbuild"
 import { readdirSync, readFileSync } from "node:fs"
@@ -22,6 +22,7 @@ await build({
             name: "aiWorkerShims",
             setup(b) {
                 b.onResolve({ filter: /\/loadCards$/ }, () => ({ path: shim("loadCards.ts") }))
+                b.onResolve({ filter: /\/loadBanlists$/ }, () => ({ path: shim("loadBanlists.ts") }))
                 b.onResolve({ filter: /\/coverageRecorder$/ }, () => ({ path: shim("coverageRecorder.ts") }))
             },
         },
@@ -34,13 +35,23 @@ const cards = readdirSync(cardsDir)
     .filter((file) => file.endsWith(".json"))
     .flatMap((file) => JSON.parse(readFileSync(path.join(cardsDir, file), "utf-8")))
 const body = JSON.stringify(cards)
+// 禁止・制限データ（GET /api/banlist の形）。確認用 XHR は URL でカード／禁止・制限を振り分ける
+const banlistBody = JSON.stringify({
+    eras: [3, 5, 9, 11, 12, 14].map((rev, era) => {
+        const data = JSON.parse(readFileSync(path.join(root, "data/banlist", `rev${String(rev).padStart(2, "0")}.json`), "utf-8"))
+        const rows = (names) => names.map((name) => ({ name, cardIds: cards.filter((c) => c.name === name).map((c) => c.cardId) }))
+        return { era, heading: "", rev, from: data.from, to: data.to, banned: rows(data.banned), limit1: rows(data.limit1) }
+    }),
+})
 const received = []
 const self = { postMessage: (m) => received.push(m), onmessage: null }
 class XMLHttpRequest {
-    open() {}
+    open(_method, url) {
+        this.url = url
+    }
     send() {
         this.status = 200
-        this.responseText = body
+        this.responseText = String(this.url).includes("/api/banlist") ? banlistBody : body
     }
 }
 const context = vm.createContext({ self, XMLHttpRequest, URLSearchParams, console, crypto: globalThis.crypto, setTimeout: (fn) => setTimeout(fn, 0), clearTimeout })

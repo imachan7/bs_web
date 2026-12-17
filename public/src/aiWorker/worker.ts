@@ -7,6 +7,7 @@ import { viewFor } from "../../../server/src/logic/GameState"
 import { handleAction } from "../../../server/src/logic/GameEngine"
 import { pumpAi } from "../../../server/src/ai/runner"
 import { createStartedGame, resolveDeckSpec } from "../../../server/src/matchSetup"
+import { parseRegulation } from "../../../shared/rules/regulation"
 
 type StartAiPayload = {
     name?: string
@@ -15,6 +16,7 @@ type StartAiPayload = {
     aiName?: string
     aiDeck?: string
     aiDeckCards?: Record<string, number>
+    regulation?: unknown
 }
 
 let game: GameState | null = null
@@ -34,9 +36,11 @@ function publish(): void {
 
 function startAi(payload: StartAiPayload): void {
     if (game) return
-    const mine = resolveDeckSpec(payload?.deck, payload?.deckCards)
+    const parsedRegulation = parseRegulation(payload?.regulation)
+    if ("error" in parsedRegulation) return post("errorMessage", parsedRegulation.error)
+    const mine = resolveDeckSpec(payload?.deck, payload?.deckCards, parsedRegulation.regulation)
     if ("error" in mine) return post("errorMessage", mine.error)
-    const theirs = resolveDeckSpec(payload?.aiDeck, payload?.aiDeckCards)
+    const theirs = resolveDeckSpec(payload?.aiDeck, payload?.aiDeckCards, parsedRegulation.regulation)
     if ("error" in theirs) return post("errorMessage", `AIの${theirs.error}`)
     game = createStartedGame(
         "ai-local",
