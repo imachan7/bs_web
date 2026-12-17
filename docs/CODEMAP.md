@@ -2296,7 +2296,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/myUnitAction.ts
 
 - `LineUpAction`（型）：【マイユニット：N】のコスト（pay の cost にだけ書く。logic/keywords/myUnit.ts）。filter に合う自分のスピリット（アルティメットは除く・発生…
-- `MyUnitActivatedAction`（型）：内部専用。lineUp が「AすることでB」の B を解き終えた直後に積み、fieldEvent "ownKeywordActivated"（keyword:"myUnit"、並べ…
 
 ## server/src/types/playerState.ts
 
