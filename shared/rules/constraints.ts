@@ -1802,6 +1802,42 @@ export function blockersMustBeRestedActive(
     return activeConstraints(board, attackerPid, attackerInst).some((c) => c.type === "blockersMustBeRested")
 }
 
+// 個体に今効いている『ブロックできない』効果の理由（無ければ null）。
+// 回復の絞り込み（TargetFilter.hasCantBlock）と無効化（negateOwnBlockConstraintForPid）の双方がここを1か所で読む。
+export function cantBlockEffectReason(
+    board: Board,
+    blockerPid: PlayerId,
+    blockerInst: CardInstance,
+    attackerPid?: PlayerId,
+    attackerInst?: CardInstance,
+    opts?: { matchAnyLowerBp?: boolean; skipOwnConstraints?: boolean },
+): string | null {
+    // 期間つき効果でブロックできない（1体指定・「すべて」とも）
+    if (cantActByTimed(board, blockerInst, "block")) {
+        return "このスピリットは効果によりブロックできません"
+    }
+    if (instCantBlockByCost(board, blockerInst)) {
+        return "このスピリットはコストによりブロックできません"
+    }
+    if (!opts?.skipOwnConstraints) {
+        const blockerConstraints = activeConstraints(board, blockerPid, blockerInst)
+        if (blockerConstraints.some((c) => c.type === "cantBlock")) {
+            return "このスピリットはブロックできません"
+        }
+        if (blockerConstraints.some((c) => c.type === "cantBlockLowerBp")) {
+            if (
+                opts?.matchAnyLowerBp ||
+                (attackerInst &&
+                    attackerPid !== undefined &&
+                    effectiveBp(board, attackerPid, attackerInst) < effectiveBp(board, blockerPid, blockerInst))
+            ) {
+                return "BPの低いスピリットはブロックできません"
+            }
+        }
+    }
+    return null
+}
+
 // ブロッカー側の「ブロックできない」理由（無ければ null）。canBlock（shared/block.ts）の前半。
 // アタッカー側の「ブロックされない」（unblockableReason）は含まない。指定アタックの指定可否
 // （Q320：ブロックできないスピリットは指定できない）もここを通す。
@@ -1835,25 +1871,15 @@ export function cantBlockReason(
             }) || canBlockWhileRestedThisTurn(board, blockerPid, blockerInst)
         if (!canBlockRested) return "疲労しているためブロックできません"
     }
-    // 期間つき効果でブロックできない（1体指定・「すべて」とも）。
-    // 効果で直接掛けたものなので blockConstraintNegatedThisTurn（制約の無効化）では消えない
-    if (cantActByTimed(board, blockerInst, "block")) {
-        return "このスピリットは効果によりブロックできません"
-    }
-    if (instCantBlockByCost(board, blockerInst)) {
-        return "このスピリットはコストによりブロックできません"
-    }
-    if (!blockerInst.blockConstraintNegatedThisTurn) {
-        if (blockerConstraints.some((c) => c.type === "cantBlock")) {
-            return "このスピリットはブロックできません"
-        }
-        if (
-            attackerInst &&
-            blockerConstraints.some((c) => c.type === "cantBlockLowerBp") &&
-            effectiveBp(board, attackerPid, attackerInst) < effectiveBp(board, blockerPid, blockerInst)
-        ) {
-            return "BPの低いスピリットはブロックできません"
-        }
+    // 自分のスピリットすべての『ブロックできない』効果を無効にする（BSC22-119。アルティメットは対象外）
+    const negatedAll =
+        card(blockerInst.cardId).type !== "ultimate" &&
+        timedPlayerRules(board, blockerPid).some((r) => r.type === "negateOwnBlockConstraintForPid")
+    if (!negatedAll) {
+        const reason = cantBlockEffectReason(board, blockerPid, blockerInst, attackerPid, attackerInst, {
+            skipOwnConstraints: blockerInst.blockConstraintNegatedThisTurn,
+        })
+        if (reason !== null) return reason
     }
     return null
 }

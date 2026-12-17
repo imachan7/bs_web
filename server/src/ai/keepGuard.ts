@@ -17,7 +17,7 @@ export const isStopFlash = (cardId: string): boolean =>
 
 // 相手のアタック・ブロックにだけ働く「このターンの間」の効果（2026-11-22 ユーザー確認：自分のターンに相手の効果でライフを守る場面より、相手のターンに残す方が多い）。
 // 1つでも自分のターンに働く部分があるマジック（フェーズチェンジの連鎖の召喚など）は含めない
-const GUARD_RULES = new Set(["lifeGuard", "ignoreUnblockableForPid"])
+const GUARD_RULES = new Set(["lifeGuard", "ignoreUnblockableForPid", "negateOwnBlockConstraintForPid"])
 function guardLeaf(x: Record<string, any>, cardId: string): boolean {
     if (x.type === "designate") return true
     if (x.type === "lendSelfThisTurn") {
