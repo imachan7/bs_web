@@ -10,6 +10,8 @@
     // 一覧の絵は、広い画面では高画質（lg）、狭い画面では軽い md（通信量を増やさない。2026-11-24 ユーザー方針）
     const artSize: "lg" | "md" = matchMedia("(min-width: 900px)").matches ? "lg" : "md"
 
+    let { searchOpen = false, onsearchopenchange }: { searchOpen?: boolean; onsearchopenchange?: ((open: boolean) => void) | undefined } = $props()
+
     let mode: "grid" | "list" = $state("grid")
     let limit = $state(PAGE)
     const visible = $derived(visibleCards())
@@ -23,7 +25,7 @@
 </script>
 
 <section class="pool">
-    <Filters count={visible.length}>
+    <Filters count={visible.length} {searchOpen} {onsearchopenchange}>
         <button type="button" onclick={() => (mode = mode === "grid" ? "list" : "grid")}>
             {mode === "grid" ? "リスト表示" : "グリッド表示"}
         </button>
@@ -86,6 +88,7 @@
     .group-count { font-size: 12px; font-weight: normal; color: #b8bdd4; }
     .more { grid-column: 1 / -1; padding: 10px; }
     @media (max-width: 899px) {
+        .pool > :global(.filters) { margin: 0; }
         .more { min-height: 44px; font-size: 14px; }
     }
 </style>

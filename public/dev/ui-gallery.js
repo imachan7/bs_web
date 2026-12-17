@@ -2408,7 +2408,7 @@ const SCENES = [
       if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
       const isMobile = doc.defaultView.innerWidth < 900
       if (isMobile) {
-        doc.querySelector(".foldbtn")?.click()
+        doc.querySelector(".msearch")?.click()
         await sleep(200)
       }
       doc.querySelector(".detailbtn")?.click()
@@ -2465,7 +2465,7 @@ const SCENES = [
       if (doc.querySelectorAll(".pool .group-head").length !== 0) throw new Error("既定のID順で見出しが出ている")
       const isMobile = doc.defaultView.innerWidth < 900
       if (isMobile) {
-        doc.querySelector(".foldbtn")?.click()
+        doc.querySelector(".msearch")?.click()
         await sleep(200)
       }
       const sel = doc.querySelector('select[aria-label="並び順"]')
@@ -2473,6 +2473,10 @@ const SCENES = [
       sel.value = "group"
       sel.dispatchEvent(new Event("change", { bubbles: true }))
       await sleep(300)
+      if (isMobile) {
+        doc.querySelector(".sheet-foot .apply")?.click()
+        await sleep(200)
+      }
       const heads1 = [...doc.querySelectorAll(".pool .group-head")].map((h) => h.textContent.trim())
       if (heads1.length === 0) throw new Error("色→タイプ→コスト順で見出しが出ない")
       if (new Set(heads1).size !== heads1.length) throw new Error(`200件表示で重複見出しがある: ${heads1.join(", ")}`)
@@ -2481,15 +2485,66 @@ const SCENES = [
       if (isMobile) {
         const h = more.getBoundingClientRect().height
         if (h < 44) throw new Error(`スマホのもっと見る高さが44px未満: ${h}px`)
-        // 画面を広く見せるため絞り込みを畳む
-        doc.querySelector(".foldbtn")?.click()
-        await sleep(150)
       }
       more.click()
       await sleep(300)
       const heads2 = [...doc.querySelectorAll(".pool .group-head")].map((h) => h.textContent.trim())
       if (new Set(heads2).size !== heads2.length) throw new Error(`もっと見る後に重複見出しがある: ${heads2.join(", ")}`)
       c.notes.push(`既定見出しなし・group切替後(${heads1[0]}等)・もっと見る後(${heads2.length}見出し重複なし) OK`)
+    },
+  },
+  {
+    id: "deckSearchLead", name: "26 デッキビルダー：検索主導線とスマホ下バーシート",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      const listBody = doc.querySelector(".pool .body")
+      if (!listBody || !doc.querySelector(".pool .tile")) throw new Error("初期表示でカード一覧が出ていない")
+      const topBefore = listBody.getBoundingClientRect().top
+      const isMobile = doc.defaultView.innerWidth < 900
+      if (isMobile) {
+        const barBtn = doc.querySelector(".msearch")
+        if (!barBtn) throw new Error("MobileBar に検索・絞込ボタンが無い")
+        const br = barBtn.getBoundingClientRect()
+        if (br.height < 44) throw new Error(`MobileBar 検索ボタンの高さが44px未満: ${br.height}px`)
+        if (br.top < doc.defaultView.innerHeight - 100) throw new Error(`検索ボタンが下側に無い: top=${br.top}`)
+        barBtn.click()
+        await sleep(250)
+        const sheet = doc.querySelector(".filters.unfolded")
+        const input = doc.querySelector(".search-input")
+        const applyBtn = doc.querySelector(".sheet-foot .apply")
+        const closeBtn = doc.querySelector(".sheet-foot .ghost")
+        if (!sheet || !input || !applyBtn || !closeBtn) throw new Error("検索シートまたは下部ボタンが無い")
+        if (doc.activeElement !== input) throw new Error("シートを開いたのに検索欄へ焦点が入っていない")
+        const ar = applyBtn.getBoundingClientRect()
+        if (ar.height < 44) throw new Error(`決定ボタンの高さが44px未満: ${ar.height}px`)
+        if (ar.bottom > doc.defaultView.innerHeight + 1) throw new Error(`決定ボタンが画面下に隠れている: bottom=${ar.bottom}/${doc.defaultView.innerHeight}`)
+        // シートは一覧の上に重ねるため一覧の位置が動かないこと
+        const topDuring = listBody.getBoundingClientRect().top
+        if (Math.abs(topDuring - topBefore) > 1) throw new Error(`シート展開で一覧位置がずれた: ${topBefore}->${topDuring}`)
+        c.notes.push(`スマホ下バー(${Math.round(br.height)}px)・シート展開フォーカス・決定下側(${Math.round(ar.height)}px)・一覧ずれ無し OK`)
+      } else {
+        const input = doc.querySelector(".search-input")
+        if (!input || !input.classList.contains("lead")) throw new Error("PC初期表示で検索欄が強調(.lead)されていない")
+        input.value = "破壊"
+        input.dispatchEvent(new Event("input", { bubbles: true }))
+        await sleep(200)
+        const topAfter = listBody.getBoundingClientRect().top
+        if (Math.abs(topAfter - topBefore) > 1) throw new Error(`検索入力で一覧位置がずれた: ${topBefore}->${topAfter}`)
+        // 初期の強調状態を写すため空に戻す
+        input.value = ""
+        input.dispatchEvent(new Event("input", { bubbles: true }))
+        await sleep(200)
+        c.notes.push("PC検索欄強調(.lead)・一覧維持・入力前後で一覧ずれ無し OK")
+      }
     },
   },
 ]

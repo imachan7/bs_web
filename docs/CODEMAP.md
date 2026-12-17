@@ -2371,6 +2371,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `familyColors`（fn）：系統を持つカードの色のうち最多の色が7割以上ならその色、そうでなければ多色。持つカードが無い系統も多色
 - `buildMentionedFamilies`（fn）：効果文の「系統：「X」「X・Y」」から拾った系統（cardId -> 系統の集合）
 
+## public/src/deck/logic/filterState.ts
+
+- `FilterSummaryInput`（型）：絞り込み条件が指定されているかの純粋判定（PC の検索強調・スマホの下バー件数表示で共用）
+- `activeChipCount`（fn）
+- `hasActiveFilter`（fn）
+
 ## public/src/deck/logic/keywords.ts
 
 - `ownedKeywordsOf`（fn）：カード自身が持つキーワード（shared/rules/level.ts の hasKeyword と同じ基準：kind:"keyword" と LABELED_KEYWORDS。付…

@@ -2,6 +2,7 @@
 import { loadAllCards } from "../../data/loadCards"
 import { buildMentionedKeywords, matchesKeywordFilter, ownedKeywordsOf } from "../../public/src/deck/logic/keywords"
 import { colorGroupOf, compareByColorTypeCost, groupKeyOf, groupLabelOf, groupPoolCards } from "../../public/src/deck/logic/poolGroup"
+import { activeChipCount, hasActiveFilter } from "../../public/src/deck/logic/filterState"
 import { assert, getCard } from "./helpers"
 
 const CLASH_GRANT = "BS09-056" // 星創られし場所（ネクサス・効果文で【激突】を付与）
@@ -90,6 +91,15 @@ console.log("=== 3. 色→タイプ→コスト順の比較と見出し（B） =
         }
     }
     assert(groupPoolCards([], sorted).length === 0, "0件のときは見出しも0件")
+}
+
+console.log("=== 4. 条件が空かの判定（C：検索主導線） ===")
+{
+    const empty = { search: "", colors: 0, types: 0, costs: 0, flags: 0, series: 0, keywords: 0, families: 0, notes: 0 }
+    assert(activeChipCount(empty) === 0 && !hasActiveFilter(empty), "すべて空なら条件なし（検索強調対象）")
+    assert(!hasActiveFilter({ ...empty, search: "   " }), "空白だけの検索語は条件なし扱い")
+    assert(hasActiveFilter({ ...empty, search: "破壊" }), "検索語が入れば条件あり")
+    assert(activeChipCount({ ...empty, colors: 1, costs: 2 }) === 3 && hasActiveFilter({ ...empty, colors: 1, costs: 2 }), "チップ選択があれば条件あり・件数合算")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1540）")
