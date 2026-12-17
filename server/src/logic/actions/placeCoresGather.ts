@@ -1,7 +1,7 @@
 // placeCores のうち、取り元が複数（配列）・自分のスピリット／ライフ・行き先が発生源自身・個数が「好きなだけ」のもの。
 // どこから何個取るかは持ち主が選ぶ（取り元1つ＋個数ごとに中断して再入する。gathered／gatherNeed／gatherPick が持ち回る内部状態）
 import type { ActionCtx } from "./types"
-import type { CardInstance, EffectAction } from "../../type"
+import type { CardInstance, PlaceCoresGatherAction } from "../../type"
 import { findBattler, findNexus, getCard, log, suspend } from "../GameState"
 import { fireFieldEventTriggers, placeCoresOnSpirit, requestChoice } from "../EffectModules"
 import { normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInTrash, stampSoulCorePlaced } from "../soulCore"
@@ -13,7 +13,7 @@ import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../li
 import { minLevelCores, battlers } from "../../../../shared/rules"
 import { lastTargetsOf, recordPlacedCores } from "../record"
 
-type WidePlaceCores = Extract<EffectAction, { type: "placeCores" }>
+type WidePlaceCores = PlaceCoresGatherAction
 type Single = Exclude<WidePlaceCores["from"], unknown[]>
 
 interface Src {
