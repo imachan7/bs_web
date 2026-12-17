@@ -25,7 +25,6 @@ import type {
 import type { ConstraintDef } from "./constraintDef"
 import type { HandFreeSummonInfo, PresentedHandCard } from "./choice"
 import type { SummonedFrom } from "./cardInstance"
-import type { LineUpAction, MyUnitActivatedAction } from "./myUnitAction"
 import type { CardPick } from "./cardPick"
 import type { IfCond } from "./ifCond"
 import type { EffectAction, PickedTargets, Runtime, SummonTail, UTriggerProgress } from "./effectAction"
@@ -75,3 +74,27 @@ export type InternalAction =
  | { type: "trashSummonPaidInternal"; via: "fushi" | "fushiFree" | "mill"; cardId: string; trashIndex: number; freeNexusInstanceId?: string; placeCores?: number; placeSoulCore?: true } // 【不死】（fushiFree＝魔門で無償）・ミノガメンの支払い待ち（effectCostPay）から、払い済みとして召喚を再開する内部専用
  | { type: "summonFreeIndexInternal"; zone: "hand" | "trash" | "tegamoto"; index: number; ignoreSummonCondition?: true; skipTensho?: true; skipOnSummon?: true; summonedBy?: string; destroyAtBattleEnd?: true; atEndStep?: EffectAction; sourceCardId?: string; braveTargetInstanceId?: string; placeCores?: number; placeSoulCore?: true; payCost?: true; payRequirement?: "soulCore"; fullReduction?: true; costPaid?: true; costOverride?: number; declinable?: true; millDeckCount?: number; then?: EffectAction; thenTargetInstanceId?: string } // **内部専用**：召喚の余分の支払い待ちを挟んだ召喚の続き（summonSurcharge.ts）。costPaid＝payCost のコストは置くコアの待ちで払い済み。costOverride＝payCost の総コストの置き換え（「コスト◯として召喚できる」。軽減はさらに効く。BS30-X02-1）
  | { type: "summonMillChooseInternal"; cardId: string; labels: string[]; counts: number[]; resume: EffectAction } // **内部専用**：効果召喚のコスト支払い時の任意デッキ破棄枚数選択（F12）から再開する
+ | { type: "bunshinSeparate"; hostInstanceId: string } // 上に重ねた分身スピリットを疲労状態で分離する（BS25-023。バトル終了時の予約から）
+ | { type: "noop" } // 何もしない。magicNegate の確認など、アクション解決以外の pendingChoice のプレースホルダ。カードデータには書かない
+ | { type: "fireAgain"; action: EffectAction; confirmed?: true } // 解決後に「同じ効果をもう1度だけ発揮できる」と聞き、承諾されたら action をもう1度解決する（対象は選び直す）
+ | { type: "burstMagicFreeOrThenPay"; cardId: string; payTiming?: "main" | "flash"; payCost?: number; drawn?: number; colorless?: true } // burstMagicFreeEffect（BS16-070）の選択肢の解決専用。keywords/burst.tsのtryBurstMagicFreeOrThenPayが積み、actions/control.tsのハンドラがchosenOptionの文言で分岐する。drawn＝バースト効果の解決中に引いた枚数（Q22650：thenPay との合算上限の元になる。無償の分岐には使わない）
+ | { type: "applyReviveOnDestroy"; instanceId: string; effectId: string; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId } 
+ | { type: "applyNexusReviveOnDestroy"; instanceId: string } 
+ | { type: "revealReturnToDeck"; toTop?: true; placed?: number } // 公開ゾーンの残りをデッキの下へ戻す。**戻す順番は1枚ずつ選ばせる**（スキップで現在の順のまま）。toTop＝デッキの**上**へ（先に選んだカードが上＝次に引くカード）
+ | { type: "tenshoCoreDump"; dest: "trash" | "void" } // 【転召】のpendingChoice再開専用。維持コア割れは既存の消滅処理（destroySpirit "deplete"）に委ねる
+ | {
+ type: "summonBatchPaidInternal" // 内部専用（カードデータには書かない）。summon{from:"hand"} の repeatWhileChosen＋payCost を、手札をまとめて選び（対話時）合計コスト＋召喚の余分1回を1回で払う手順で解く（summonRepeat.ts）
+ familyFilter?: FamilyFilter
+ costFilter?: number | { max?: number; min?: number; in?: number[] }
+ // choosing/chosenIdx/prepaid は選択の途中経過。prepaid＝合計コストを支払い待ちで払い済み
+ choosing?: true
+ chosenIdx?: number[]
+ lvCores?: number[] // 体ごとに選んだ置くコアの数。lvAsk＝その途中の質問の答えを受けて再開する
+ lvAsk?: true
+ prepaid?: true
+ // 【転召】の対象は決定のあと・支払いの前に選ぶ（2026-10-15 ユーザー確認）。confirmed＝決定済み、tenshoPicks＝chosenIdx と同じ並びの対象（null＝転召なし・対象なし）、tenshoRest＝召喚後に残っている転召
+ confirmed?: true
+ tenshoPicks?: (string | null)[]
+ tenshoRest?: { name: string; targetId: string; dest: "trash" | "void" }[]
+ } // この手順で召喚したスピリットの召喚時効果は発揮されない（skipOnSummon を常に立てた扱い）
+ | { type: "myUnitActivated"; partnerIds: string[] } // 内部専用。lineUp が「AすることでB」の B を解き終えた直後に積み、fieldEvent "ownKeywordActivated"（keyword:"myUnit"、並べたスピリットは eventInfo.myUnitPartners）を発火する
