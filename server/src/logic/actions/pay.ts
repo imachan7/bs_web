@@ -91,7 +91,7 @@ export const PAYABLE_TYPES = [
     "lifeCrush", "levelOverrideOpponentNexuses", "protectLifeByCostThisTurn",
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "treatAsUnblocked", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
-    "discardUnder", "endAttackStepAfterBattle", "destroyBrave", "activateBurstIgnoringCondition",
+    "discardUnder", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit",
 ] as const
@@ -240,6 +240,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     // 「このバトルが終了したとき、アタックステップを終了する」は予約するだけなので、いつでも成立する（SD10-015）
     endAttackStepAfterBattle: () => true,
+    // バトルをただちに終了させる：バトル中のときだけ成立する（BSC22-094-1）
+    endBattle: (state) => state.battle !== null,
     // peekOpponentHand：相手の手札が1枚以上あるか
     peekOpponentHand: (state, owner) => state.players[opponentOf(owner)].hand.length >= 1,
     peekOpponentBurst: (state, owner) => state.players[opponentOf(owner)].burst !== null,
@@ -1483,6 +1485,14 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     // 【マイユニット】は並べたあと B を解き、そのあと「並べたとき」を発火するので、B は lineUp に渡して解かせる
     if (cost.type === "lineUp") {
         ctx.resolve({ ...cost, andThen: then, ...(eventTargetId !== undefined ? { eventTargetId } : {}) })
+        return
+    }
+    // コストの placeCores に ifSoulCorePlaced があるとき、ソウルコア誘発は then の後に解決するため andThen で渡す
+    if (!tollCovered && cost.type === "placeCores" && cost.ifSoulCorePlaced !== undefined) {
+        ctx.resolve(
+            { ...cost, andThen: then, ...(eventTargetId !== undefined ? { eventTargetId } : {}) },
+            paidId !== undefined ? { targetInstanceId: paidId } : undefined,
+        )
         return
     }
     // 強襲の代替 cost だけ発生源（altSource）を self として解決する（exhaust target:"self" は P055 自身、

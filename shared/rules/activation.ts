@@ -473,6 +473,7 @@ function activatedPayResolvable(board: Board, pid: PlayerId, source: CardInstanc
     }
     if (c.type === "discard" && c.from === "burst" && c.side === "own" && !board.players[pid].burstSet) return false
     if (c.type === "discard" && c.from === "hand" && c.side === "own" && typeof c.count === "number" && (board.players[pid].hand?.length ?? c.count) < c.count) return false
+    if (c.type === "placeCores" && c.from === "reserve" && typeof c.count === "number" && board.players[pid].reserve < c.count) return false
     let nextExcludedId = excludedId
     if (c.type === "return" && c.to === "hand" && c.target === "self") {
         if (cantBounceActive(board, pid, source, "hand", true)) return false
