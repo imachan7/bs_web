@@ -41,18 +41,24 @@ void (async () => {
         ])
 
         // 絵の生成そのもの
-        const png = await renderDeckOgPng(payload, path.join(tmp, "imgs", "cards", "md"))
-        check(png !== null, "payload から絵が生成できる")
-        if (png) {
-            const meta = await sharp(png).metadata()
-            check(meta.format === "png" && meta.width === OG_WIDTH && meta.height === OG_HEIGHT, `PNG ${OG_WIDTH}×${OG_HEIGHT} になっている`)
+        const ogImg = await renderDeckOgPng(payload, path.join(tmp, "imgs", "cards", "md"))
+        check(ogImg !== null, "payload から絵が生成できる")
+        if (ogImg) {
+            const meta = await sharp(ogImg).metadata()
+            check(meta.format === "jpeg" && meta.width === OG_WIDTH && meta.height === OG_HEIGHT, `JPEG ${OG_WIDTH}×${OG_HEIGHT} になっている`)
         }
         check((await renderDeckOgPng("2.!!!", tmp)) === null, "形の違う payload は絵を作らない")
         check((await renderDeckOgPng("2.AAAA", tmp)) === null, "展開できない payload は絵を作らない")
 
         // og: 差し込み（デッキ名はエスケープされる）
         const html = buildDeckPageHtml(deckHtml, payload, "テスト「<デッキ>」")
-        check(html.includes(`property="og:image" content="https://bs-web-battle.app/og/d/${payload}.png"`), "og:image が絶対 URL で入る")
+        check(html.includes(`property="og:image" content="https://bs-web-battle.app/og/d/${payload}.jpg"`), "og:image が絶対 URL（.jpg）で入る")
+        check(html.includes('property="og:image:type" content="image/jpeg"'), "og:image:type が image/jpeg で入る")
+        check(
+            html.includes(`property="og:image:width" content="${OG_WIDTH}"`) &&
+                html.includes(`property="og:image:height" content="${OG_HEIGHT}"`),
+            `og:image:width/height が ${OG_WIDTH}×${OG_HEIGHT} で入る`,
+        )
         check(html.includes('name="twitter:card" content="summary_large_image"'), "twitter:card が入る")
         check(html.includes("デッキ「テスト「&lt;デッキ&gt;」」｜バトスピWeb対戦"), "og:title のデッキ名がエスケープされる")
         check(buildDeckPageHtml(deckHtml, payload, null) === deckHtml, "読めない payload では元の HTML のまま")
@@ -72,14 +78,14 @@ void (async () => {
                 }).on("error", reject)
             })
 
-        const og = await get(`/og/d/${payload}.png`)
-        check(og.status === 200 && og.headers["content-type"]?.includes("image/png") === true, "/og/d/<payload>.png が PNG を返す")
+        const og = await get(`/og/d/${payload}.jpg`)
+        check(og.status === 200 && og.headers["content-type"]?.includes("image/jpeg") === true, "/og/d/<payload>.jpg が JPEG を返す")
         check(og.headers["x-robots-tag"] === "noindex", "絵の応答に X-Robots-Tag: noindex が付く")
         check((og.headers["cache-control"] ?? "").includes("immutable"), "絵は immutable キャッシュになる")
         const ogMeta = await sharp(og.body).metadata()
-        check(ogMeta.width === OG_WIDTH && ogMeta.height === OG_HEIGHT, "ルート経由の絵も 1200×630")
+        check(ogMeta.format === "jpeg" && ogMeta.width === OG_WIDTH && ogMeta.height === OG_HEIGHT, `ルート経由の絵も JPEG ${OG_WIDTH}×${OG_HEIGHT}`)
 
-        const bad = await get("/og/d/2.AAAA.png")
+        const bad = await get("/og/d/2.AAAA.jpg")
         check(bad.status === 404, "読めない payload の絵は 404")
         check(bad.headers["x-robots-tag"] === "noindex", "404 でも noindex が付く")
 
