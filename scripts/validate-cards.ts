@@ -1643,6 +1643,11 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             }
             // timedEffect の suppressTrigger.trigger も同様に検証する（未登録は無言で何も抑止しない）
             if (a.type === "timedEffect") {
+                // target:"braveHost" は placeUnblockable だけが読む。ほかの内容に書くと対象を引けずに黙って空振りする
+                const content = (a as { content?: { type?: unknown }[] }).content ?? []
+                if ((a as { target?: unknown }).target === "braveHost" && content.some((x) => x.type !== "unblockable")) {
+                    add(id, `timedEffect の target:"braveHost" は content が unblockable だけのときに使える`)
+                }
                 for (const x of (a as { content?: { type?: unknown; trigger?: unknown }[] }).content ?? []) {
                     if (x.type === "suppressTrigger" && (typeof x.trigger !== "string" || !VALID_TRIGGERS.has(x.trigger))) {
                         add(id, `未知の trigger（suppressTrigger）: ${String(x.trigger)}`)
