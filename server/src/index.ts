@@ -19,6 +19,8 @@ import { notePresence, onlineCount } from "./onlinePresence"
 import { MatchTickets } from "./matchTickets"
 import { IMMUTABLE_CACHE, contentVersion, isCurrentVersion, scanAssetVersions, versionHtml } from "./assetVersions"
 import { registerDeckOgRoutes } from "./deckOgImage"
+import { ERA_REVISIONS, banlistForEra, parseRegulation } from "../../shared/rules/regulation"
+import { ERAS } from "../../shared/deckEra"
 
 const PORT = Number(process.env.PORT ?? 3000)
 
@@ -47,8 +49,30 @@ app.use("/imgs/cards", express.static(path.resolve(__dirname, "../../public/imgs
 // 本番だけ：開発中は esbuild --watch が起動後に dist を書き換えるので、起動時に数えた版で覚えさせると古い JS を掴む
 const PUBLIC_DIR = path.resolve(__dirname, "../../public")
 const CARDS_JSON = JSON.stringify(ALL_CARDS)
+// 時代ごとの禁止・制限の一覧（#1292）。画面表示と、クライアント／AI戦 Worker の判定データ配布を兼ねる
+const BANLIST_JSON = JSON.stringify({
+    eras: ERAS.map((era, i) => {
+        const banlist = banlistForEra(i)
+        const rows = (names: string[] | undefined) =>
+            (names ?? []).map((name) => ({
+                name,
+                cardIds: ALL_CARDS.filter((c) => c.name === name).map((c) => c.cardId),
+            }))
+        return {
+            era: i,
+            heading: era.heading,
+            rev: ERA_REVISIONS[i],
+            from: banlist?.from ?? "",
+            to: banlist?.to ?? "",
+            banned: rows(banlist?.banned),
+            limit1: rows(banlist?.limit1),
+        }
+    }),
+})
 const ASSET_VERSIONS: Map<string, string> =
-    process.env.NODE_ENV === "production" ? scanAssetVersions(PUBLIC_DIR).set("/api/cards", contentVersion(CARDS_JSON)) : new Map()
+    process.env.NODE_ENV === "production"
+        ? scanAssetVersions(PUBLIC_DIR).set("/api/cards", contentVersion(CARDS_JSON)).set("/api/banlist", contentVersion(BANLIST_JSON))
+        : new Map()
 const hasCurrentVersion = (req: express.Request): boolean => isCurrentVersion(ASSET_VERSIONS, req.originalUrl.split("?")[0]!, req.query.v)
 if (ASSET_VERSIONS.size > 0) {
     for (const name of ["index.html", "deck.html", "bugreport.html"]) {
@@ -94,6 +118,10 @@ app.get("/api/cards", (req, res) => {
     if (hasCurrentVersion(req)) res.set("Cache-Control", IMMUTABLE_CACHE)
     res.type("json").send(CARDS_JSON)
 })
+app.get("/api/banlist", (req, res) => {
+    if (hasCurrentVersion(req)) res.set("Cache-Control", IMMUTABLE_CACHE)
+    res.type("json").send(BANLIST_JSON)
+})
 // ---- 接続を張らずに相手を待つ（ランダムマッチ・合言葉ルーム） ----
 // クライアントが数秒おきに問い合わせ、相手が決まったら roomId を返す。受け取った2人が socket をつないでそのルームへ join する。
 // pool は待ち場所の名前で、ランダムマッチは "random"、合言葉ルームは "room:<合言葉>"、公開ルームは "pub:<id>"
@@ -106,9 +134,18 @@ app.post("/api/match/wait", express.json({ limit: "16kb" }), (req, res) => {
         res.status(400).json({ error: "待ち場所の指定が不正です" })
         return
     }
-    // 並び始めるときにデッキを確かめる（相手が決まってから不正と分かると、相手だけがルームに残される）
+    const parsedRegulation = parseRegulation(body.regulation)
+    if ("error" in parsedRegulation) {
+        res.status(400).json({ error: parsedRegulation.error })
+        return
+    }
+    // 並び始めるときにデッキを確かめる（相手が決まってから不正と分かると、相手だけがルームに残される）。
+    // 公開ルームへ入るだけの人は選んでいないので、部屋（先に待っている人）の選択で確かめる
     if (!matchTickets.has(body.ticket)) {
-        const resolved = resolveDeckSpec(body.deck, body.deckCards)
+        const regulation = body.joinOnly === true
+            ? (matchTickets.poolRegulation(pool) ?? parsedRegulation.regulation)
+            : parsedRegulation.regulation
+        const resolved = resolveDeckSpec(body.deck, body.deckCards, regulation)
         if ("error" in resolved) {
             res.status(400).json({ error: resolved.error })
             return
@@ -117,8 +154,12 @@ app.post("/api/match/wait", express.json({ limit: "16kb" }), (req, res) => {
     }
     // 公開ルーム（pub:）だけが名前の掲示と「入るだけ」を使える
     const opts = isPub
-        ? { host: body.host ? { name: String(body.host.name ?? "").trim().slice(0, 20) || "プレイヤー" } : undefined, joinOnly: body.joinOnly === true }
-        : {}
+        ? {
+              host: body.host ? { name: String(body.host.name ?? "").trim().slice(0, 20) || "プレイヤー" } : undefined,
+              joinOnly: body.joinOnly === true,
+              regulation: parsedRegulation.regulation,
+          }
+        : { regulation: parsedRegulation.regulation }
     res.json(matchTickets.poll(body.ticket, pool, opts))
 })
 // ロビーの表示用（認証なし）。待ちの人数と公開ルームの一覧は接続を張らずに数秒おきに取れる
@@ -467,9 +508,9 @@ function startGame(room: Room): void {
 
 // 待機中の全員へ現在の待ち人数を配信する
 function broadcastQueueSize(): void {
-    const waiting = matchQueue.size
-    for (const socketId of matchQueue.socketIds()) {
-        io.to(socketId).emit("matchWaiting", { waiting })
+    // 待ち人数は同じ禁止・制限の選択の人数だけ（違う選択の人とは組まれないため）
+    for (const entry of matchQueue.list()) {
+        io.to(entry.socketId).emit("matchWaiting", { waiting: matchQueue.sizeFor(entry.regulation) })
     }
 }
 
@@ -492,7 +533,7 @@ function tryMatch(): void {
         pair.forEach((entry, i) => {
             const socket = sockets[i]
             if (!socket) return
-            const result = roomManager.join(roomId, entry.socketId, entry.name, entry.deck, entry.playerRef)
+            const result = roomManager.join(roomId, entry.socketId, entry.name, entry.deck, entry.playerRef, entry.regulation)
             if (!("room" in result)) return
             socket.join(roomId)
             socket.emit("matchFound", { roomId })
@@ -576,6 +617,7 @@ io.on("connection", (socket: Socket) => {
             name?: string
             deck?: string
             deckCards?: Record<string, number>
+            regulation?: unknown
         }) => {
             const roomId = String(payload.roomId || "room1")
             const name = String(payload.name || "プレイヤー")
@@ -588,14 +630,25 @@ io.on("connection", (socket: Socket) => {
                 )
             }
 
-            const resolved = resolveDeckSpec(payload.deck, payload.deckCards)
+            const parsedRegulation = parseRegulation(payload.regulation)
+            if ("error" in parsedRegulation) {
+                socket.emit("errorMessage", parsedRegulation.error)
+                return
+            }
+            // 部屋の禁止・制限は作った人の選択。待ち合わせで決まった部屋・既にある部屋はその選択で確かめ、
+            // 後から入る人が送ってきた選択は使わない（公開ルームの客は選んでいないため）
+            const regulation =
+                matchTickets.regulationForRoom(roomId) ??
+                roomManager.getRoom(roomId)?.regulation ??
+                parsedRegulation.regulation
+            const resolved = resolveDeckSpec(payload.deck, payload.deckCards, regulation)
             if ("error" in resolved) {
                 socket.emit("errorMessage", resolved.error)
                 return
             }
             const deckSpec: DeckSpec = resolved.deck
 
-            const result = roomManager.join(roomId, socket.id, name, deckSpec, playerRef)
+            const result = roomManager.join(roomId, socket.id, name, deckSpec, playerRef, regulation)
             if ("error" in result) {
                 socket.emit("errorMessage", result.error)
                 return
@@ -631,7 +684,7 @@ io.on("connection", (socket: Socket) => {
     // 「対戦ルームに入る」と同じく**2回目の送信は取り消し**として扱う（join のトグルと揃える）
     socket.on(
         "randomMatch",
-        (payload: { name?: string; deck?: string; deckCards?: Record<string, number> }) => {
+        (payload: { name?: string; deck?: string; deckCards?: Record<string, number>; regulation?: unknown }) => {
             if (matchQueue.has(socket.id)) {
                 matchQueue.remove(socket.id)
                 socket.emit("matchCancelled", {})
@@ -642,7 +695,12 @@ io.on("connection", (socket: Socket) => {
                 socket.emit("errorMessage", "すでに対戦に参加しています")
                 return
             }
-            const resolved = resolveDeckSpec(payload?.deck, payload?.deckCards)
+            const parsedRegulation = parseRegulation(payload?.regulation)
+            if ("error" in parsedRegulation) {
+                socket.emit("errorMessage", parsedRegulation.error)
+                return
+            }
+            const resolved = resolveDeckSpec(payload?.deck, payload?.deckCards, parsedRegulation.regulation)
             if ("error" in resolved) {
                 socket.emit("errorMessage", resolved.error)
                 return
@@ -653,8 +711,14 @@ io.on("connection", (socket: Socket) => {
                 socket.handshake.address,
                 "（ランダムマッチ）",
             )
-            matchQueue.add({ socketId: socket.id, name, deck: resolved.deck, ...(playerRef !== undefined && { playerRef }) })
-            socket.emit("matchQueued", { waiting: matchQueue.size })
+            matchQueue.add({
+                socketId: socket.id,
+                name,
+                deck: resolved.deck,
+                regulation: parsedRegulation.regulation,
+                ...(playerRef !== undefined && { playerRef }),
+            })
+            socket.emit("matchQueued", { waiting: matchQueue.sizeFor(parsedRegulation.regulation) })
             broadcastQueueSize()
             tryMatch()
         },
@@ -679,6 +743,7 @@ io.on("connection", (socket: Socket) => {
             aiName?: string
             aiDeck?: string
             aiDeckCards?: Record<string, number>
+            regulation?: unknown
         }) => {
             if (roomManager.findBySocket(socket.id)) {
                 socket.emit("errorMessage", "すでに対戦に参加しています")
@@ -689,12 +754,17 @@ io.on("connection", (socket: Socket) => {
                 socket.emit("matchCancelled", {})
                 broadcastQueueSize()
             }
-            const mine = resolveDeckSpec(payload?.deck, payload?.deckCards)
+            const parsedRegulation = parseRegulation(payload?.regulation)
+            if ("error" in parsedRegulation) {
+                socket.emit("errorMessage", parsedRegulation.error)
+                return
+            }
+            const mine = resolveDeckSpec(payload?.deck, payload?.deckCards, parsedRegulation.regulation)
             if ("error" in mine) {
                 socket.emit("errorMessage", mine.error)
                 return
             }
-            const theirs = resolveDeckSpec(payload?.aiDeck, payload?.aiDeckCards)
+            const theirs = resolveDeckSpec(payload?.aiDeck, payload?.aiDeckCards, parsedRegulation.regulation)
             if ("error" in theirs) {
                 socket.emit("errorMessage", `AIの${theirs.error}`)
                 return
@@ -713,6 +783,7 @@ io.on("connection", (socket: Socket) => {
                 aiName,
                 theirs.deck,
                 playerRef,
+                parsedRegulation.regulation,
             )
             socket.join(room.roomId)
             socket.emit("joined", { playerId, roomId: room.roomId })

@@ -6,17 +6,28 @@ import { createGame, validateDeckCards } from "./logic/GameState"
 import { decksUseSoulCore } from "./logic/soulCore"
 import { runTurnStart } from "./logic/PhaseManager"
 import { DECK_RECIPES } from "../../data/constants"
+import type { Regulation } from "../../shared/rules/regulation"
 
 // join / randomMatch / startAi が受け取るデッキ指定を DeckSpec に解決する。
-// deckCards（カスタムデッキ）が指定されていれば deck キーより優先する
-export function resolveDeckSpec(deck: unknown, deckCards: unknown): { deck: DeckSpec } | { error: string } {
+// deckCards（カスタムデッキ）が指定されていれば deck キーより優先する。
+// 時代指定時はレシピ指定でも中身を検証する（おまかせ・AI のデッキも時代の禁止・制限に従う。#1292）
+export function resolveDeckSpec(
+    deck: unknown,
+    deckCards: unknown,
+    regulation: Regulation = { kind: "none" },
+): { deck: DeckSpec } | { error: string } {
     if (deckCards !== undefined && deckCards !== null && typeof deckCards === "object" && !Array.isArray(deckCards)) {
-        const deckError = validateDeckCards(deckCards as Record<string, number>)
+        const deckError = validateDeckCards(deckCards as Record<string, number>, regulation)
         if (deckError) return { error: `デッキが不正です: ${deckError}` }
         return { deck: deckCards as DeckSpec }
     }
     const name = String(deck || "sd01_blazing")
-    if (!DECK_RECIPES[name]) return { error: "不明なデッキです" }
+    const recipe = DECK_RECIPES[name]
+    if (!recipe) return { error: "不明なデッキです" }
+    if (regulation.kind === "era") {
+        const deckError = validateDeckCards(recipe.cards, regulation)
+        if (deckError) return { error: `デッキが不正です: ${deckError}` }
+    }
     return { deck: name }
 }
 

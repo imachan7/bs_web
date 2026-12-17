@@ -1,5 +1,7 @@
 // 接続を張らずに対戦相手を待つ（サーバー側は server/src/matchTickets.ts）。
 // 数秒おきに問い合わせ、相手が決まったら roomId を受け取る。socket をつなぐのは呼び出し側が roomId を受け取ってから
+import type { Regulation } from "../../shared/rules/regulation"
+
 const POLL_MS = 3000
 // 続けてこの回数失敗したら諦める（サーバーが止まっていた直後の1〜2回は起動待ちで失敗しうる）
 const MAX_FAILURES = 5
@@ -11,7 +13,7 @@ export type WaitHandlers = {
     onFailed: (message: string) => void
     onGone?: () => void
 }
-export type WaitExtra = { host?: { name: string }; joinOnly?: boolean }
+export type WaitExtra = { host?: { name: string }; joinOnly?: boolean; regulation?: Regulation }
 
 // 待ちを始める。返り値を呼ぶと待ちをやめる（サーバーの列からも外す）
 export function waitForOpponent(pool: string, deck: DeckChoice, handlers: WaitHandlers, extra: WaitExtra = {}): () => void {

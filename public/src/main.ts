@@ -26,6 +26,12 @@ import { installVfxTestPanel } from "./ui/battleVfx"
 import { noteOwnCoreAction } from "./ui/vfx/stateChange"
 import { createAiPacer } from "./ui/aiPacing"
 import { randomId } from "../../shared/randomId"
+import { banlistsFromApi, setBanlists, type Regulation } from "../../shared/rules/regulation"
+
+// 禁止・制限の選択（#1292）。選ぶ画面はまだ無いので当面は制限なしを送る（画面ができたらここへ選択値を入れる）
+function currentRegulation(): Regulation {
+    return { kind: "none" }
+}
 
 // socket.io クライアントは /socket.io/socket.io.js から読み込まれる
 interface SocketLike {
@@ -204,6 +210,7 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
         // Worker もカードデータを取るので、版つきの URL を渡す（本体と同じ URL ならブラウザのキャッシュから読める）
         const workerUrl = new URL(assetUrl("/dist/aiWorker.js"), location.href)
         workerUrl.searchParams.set("cards", assetUrl("/api/cards"))
+        workerUrl.searchParams.set("banlist", assetUrl("/api/banlist"))
         worker = new Worker(workerUrl)
     } catch {
         return fallback()
@@ -438,6 +445,8 @@ function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement
     joinMode = mode
     showWait(1)
     let listed = false
+    // 公開ルームへ入るだけの人は禁止・制限を選んでいないので送らない（部屋の選択に従う）
+    const waitExtra: WaitExtra = extra.joinOnly ? extra : { ...extra, regulation: currentRegulation() }
     stopWaiting = waitForOpponent(pool, deck, {
         // 並んだ直後に一覧を取り直す（自分の公開ルームが出た・ランダムの人数が増えたのをすぐ見せる）
         onWaiting: (waiting) => {
@@ -465,7 +474,7 @@ function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement
             // 盤面を作るデバッグの入口（/api/debug/setup）が要る実際のルームID。入力したルーム名は待ち合わせの名前で、IDとは別（docs/guide/DEBUG_SETUPS.md）
             ;(window as unknown as { ROOM?: string }).ROOM = roomId
             // 同じ内容の join をもう一度送ると、サーバーは参加の取り消しとして扱う
-            const join = () => socket.emit("join", { roomId, name, ...deck })
+            const join = () => socket.emit("join", { roomId, name, ...deck, regulation: currentRegulation() })
             const retry = () => startWaiting(mode, pool, button, showWait, extra)
             const timer = setTimeout(() => {
                 if (!arrival) return
@@ -479,7 +488,7 @@ function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement
             arrival = { timer, join, retry, expired: false }
             connectAndRun(button, join)
         },
-    }, extra)
+    }, waitExtra)
 }
 
 // ---- いまのロビー（待ち人数・対戦中の卓・公開ルームの一覧）。socket は使わず3秒おきに取る ----
@@ -855,6 +864,12 @@ async function init(): Promise<void> {
     const cards = (await (await fetch(assetUrl("/api/cards"))).json()) as CardData[]
     setCardDb(cards)
     setShowcaseCards(cards)
+    // 時代ごとの禁止・制限（おまかせ抽選の絞り込み用。取れなくても対戦の判定はサーバー／Worker がする）
+    try {
+        setBanlists(banlistsFromApi(await (await fetch(assetUrl("/api/banlist"))).json()))
+    } catch {
+        // 時代指定の抽選は候補なしとして止まる（黙って通さない）
+    }
     setDeckRecipes(await (await fetch("/api/deck-recipes")).json())
     // ページを読み直した・タブを開き直したときは、こちらから繋いで席に戻る（盤面を描くのにカードデータが要るので、読み終えてから）
     if (inMatch) socket.connect()
@@ -919,7 +934,7 @@ async function init(): Promise<void> {
         preloadCardArt([...deckCardIdsOf(myDeck), ...deckCardIdsOf(oppDeck)])
 
         // AI対戦のペイロードを組み立てる
-        const payload: Record<string, unknown> = { name }
+        const payload: Record<string, unknown> = { name, regulation: currentRegulation() }
 
         // 自分のデッキ
         if (myDeck.startsWith(CUSTOM_DECK_PREFIX)) {
@@ -968,7 +983,7 @@ async function init(): Promise<void> {
         startAiBattle((byId("ai-opp-deck-select") as HTMLSelectElement).value, byId("start-ai-btn"))
     })
     byId("ai-random-start-btn").addEventListener("click", () => {
-        const oppDeck = pickRandomAiDeckValue()
+        const oppDeck = pickRandomAiDeckValue(currentRegulation())
         if (!oppDeck) {
             // 理由は欄の下の表示と揃える（#1285：未選択／範囲に候補なし等）
             showToast(document.getElementById("ai-deck-random-note")?.textContent || "この範囲に選べるデッキがありません")
