@@ -367,7 +367,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           amount: number
           uniqueByName?: true
-          condition?: { ownTrashAtLeast: number }
+          condition?: { ownTrashAtLeast: number } | { ownLifeAtMost: number }
       }
     | {
           id: string
@@ -844,6 +844,17 @@ export type EffectDefContinuous =
           // トラッシュ/ボイド行き（destroyedCoresToTrash・timed の destroyedCoresTo）と衝突するときはターンプレイヤーが選ぶ
           kind: "destroyedCoresToSelf"
           levels: number[] | null
+      }
+    | {
+          id: string
+          // 破壊されたスピリットの通常コアのうち count 個をリザーブではなくボイドへ送る（BSC22-101 古龍の縄張り Lv1-2）。
+          // ソウルコアはボイドへ行けない。2つ以上あればそれぞれの count を合算してボイドへ送り、
+          // 残りのコアは他の効果（destroyedCoresToSelf・destroyedCoresTo・destroyedCoresToTrash）の行き先、無ければリザーブへ
+          kind: "destroyedCoresPartialToVoid"
+          levels: number[] | null
+          side: "opponent"
+          turn?: "own" | "opponent"
+          count: number
       }
     | {
           id: string

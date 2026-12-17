@@ -1,0 +1,498 @@
+[
+  {
+    "cardId": "BSC22-025",
+    "name": "要塞龍ギガ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "機竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP12000以下の相手のスピリット1体を破壊することで、自分のトラッシュのコア5個までをこのスピリットに置く。\nLv2『このスピリットのバトル時』\n自分のスピリットかリザーブの[ソウルコア]を、自分のスピリットかネクサスに自由に置くことができる。",
+    "effects": [
+      {
+        "id": "BSC22-025-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 12000
+            }
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "trash",
+            "to": "spirit",
+            "target": "self",
+            "count": 5,
+            "upTo": true
+          }
+        }
+      },
+      {
+        "id": "BSC22-025-e2",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveSoulCore",
+          "from": [
+            "field",
+            "reserve"
+          ],
+          "fromFilter": {
+            "kinds": [
+              "spirit"
+            ]
+          },
+          "to": "instance"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-098",
+    "name": "燃えさかる戦場",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\nアタックしている自分のスピリットすべてをBP+3000する。\nLv2『自分のアタックステップ』\n自分のターンの最初のアタックのとき、相手は可能ならスピリットでブロックする。",
+    "effects": [
+      {
+        "id": "BSC22-098-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "attackingOnly": true
+          },
+          "amount": 3000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      },
+      {
+        "id": "BSC22-098-e2",
+        "kind": "mustBlockGrant",
+        "levels": [
+          2
+        ],
+        "firstAttackOnly": true,
+        "phase": "attack",
+        "turn": "own"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-099",
+    "name": "百識の谷",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C,U",
+    "limited": false,
+    "effect": "Lv1『自分のドローステップ』\nドローの枚数を+1枚する。\nドロー後、自分は手札1枚を破棄する。\nLv2『自分のドローステップ』\nドローの枚数を+1枚する。\nさらに、自分のライフが2以下のとき、ドローの枚数を+1枚する。",
+    "effects": [
+      {
+        "id": "BSC22-099-e1",
+        "kind": "drawStepBonus",
+        "levels": [
+          1,
+          2
+        ],
+        "amount": 1
+      },
+      {
+        "id": "BSC22-099-e2",
+        "kind": "step",
+        "step": "draw",
+        "turn": "own",
+        "levels": [
+          1
+        ],
+        "action": {
+          "type": "discard",
+          "from": "hand",
+          "side": "own",
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC22-099-e3",
+        "kind": "drawStepBonus",
+        "levels": [
+          2
+        ],
+        "amount": 1,
+        "condition": {
+          "ownLifeAtMost": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-100",
+    "name": "ルビーの太陽",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\n相手は緑と白のカードを使用するとき、1コスト余分に支払わなければならない。\nLv2\n相手の緑と白のスピリットすべては、スピリット/ネクサス/マジックの効果以外で、コアを置く、または取り除いたとき、疲労する。",
+    "effects": [
+      {
+        "id": "BSC22-100-e1",
+        "kind": "costMod",
+        "levels": [
+          1,
+          2
+        ],
+        "side": "opponent",
+        "colorFilter": [
+          "green",
+          "white"
+        ],
+        "amount": 1,
+        "asSurcharge": true
+      },
+      {
+        "id": "BSC22-100-e2",
+        "kind": "exhaustOnManualCoreAdd",
+        "levels": [
+          2
+        ],
+        "anyPhase": true,
+        "onRemove": true,
+        "colorFilter": "green"
+      },
+      {
+        "id": "BSC22-100-e3",
+        "kind": "exhaustOnManualCoreAdd",
+        "levels": [
+          2
+        ],
+        "anyPhase": true,
+        "onRemove": true,
+        "colorFilter": "white"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-101",
+    "name": "古龍の縄張り",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のターン』\n相手のスピリットが破壊されたとき、そのスピリットのコア1個は、リザーブではなくボイドに置かれる。\nLv2『自分のアタックステップ』\n相手のスピリットが破壊されたとき、自分の手札にある系統：「古竜」を持つスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "BSC22-101-e1",
+        "kind": "destroyedCoresPartialToVoid",
+        "levels": [
+          1,
+          2
+        ],
+        "side": "opponent",
+        "turn": "own",
+        "count": 1
+      },
+      {
+        "id": "BSC22-101-e2",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "summon",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "family": "古竜"
+          },
+          "optional": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-114",
+    "name": "バスタースピア",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n自分か相手のネクサス1つを破壊する。\nこの効果で相手のネクサスを破壊したとき、自分はデッキから2枚ドローする。",
+    "effects": [
+      {
+        "id": "BSC22-114-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "destroy",
+          "nexus": "only",
+          "anySide": true,
+          "count": 1,
+          "drawPerDestroyed": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-115",
+    "name": "アウェイクン",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n自分のリザーブのコア3個までを自分のスピリット1体に置き、デッキから1枚ドローする。\nこの効果で自分のスピリットに[ソウルコア]が置かれたとき、このターンの間、そのスピリットをBP+5000する。",
+    "effects": [
+      {
+        "id": "BSC22-115-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "reserve",
+              "to": "spirit",
+              "count": 3,
+              "upTo": true,
+              "ifSoulCorePlaced": {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "own",
+                "content": [
+                  {
+                    "type": "bp",
+                    "amount": 5000
+                  }
+                ]
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-116",
+    "name": "オフェンシブオーラ",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、アタックしている自分のスピリットすべてをBP+5000する。",
+    "effects": [
+      {
+        "id": "BSC22-116-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "lendSelfThisTurn"
+        }
+      },
+      {
+        "id": "BSC22-116-e2",
+        "kind": "aura",
+        "levels": null,
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "attackingOnly": true
+          },
+          "amount": 5000,
+          "lentOnly": true
+        }
+      }
+    ]
+  }
+]

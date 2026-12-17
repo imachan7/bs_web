@@ -71,7 +71,10 @@ function costModSum(
         if ((effect.asSurcharge === true) !== surchargeOnly) return 0
         if (effect.fromHandOnly === true && zone !== "hand") return 0
         if (effect.zones !== undefined && (zone === "other" || !effect.zones.includes(zone))) return 0
-        if (effect.colorFilter !== undefined && !cardHasColor(cardData, effect.colorFilter)) return 0
+        if (effect.colorFilter !== undefined) {
+            const colors = Array.isArray(effect.colorFilter) ? effect.colorFilter : [effect.colorFilter]
+            if (!colors.some((c) => cardHasColor(cardData, c))) return 0
+        }
         if (effect.colorExclude !== undefined && cardHasColor(cardData, effect.colorExclude)) return 0
         if (effect.familyFilter !== undefined) {
             const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
