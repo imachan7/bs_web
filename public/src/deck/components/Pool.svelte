@@ -75,6 +75,10 @@
     .body { overflow-y: auto; padding: 8px; flex: 1; }
     /* タイルが overflow: hidden なので、行の高さを中身に固定しないと枠の高さに合わせて行が潰れ、タイルが重なる */
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); grid-auto-rows: max-content; gap: 8px; align-content: start; }
+    @media (min-width: 900px) {
+        /* 広い画面では列数だけを増やさず、カード1枚の幅を広げて絵の効果文を読みやすくする（1280・1440 で小さくしない） */
+        .grid { grid-template-columns: repeat(auto-fill, minmax(clamp(110px, calc(110px + (100vw - 1280px) * 0.135), 220px), 1fr)); }
+    }
     .list { display: flex; flex-direction: column; gap: 3px; }
     .group-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; margin: 6px 0 0; padding: 5px 10px; min-height: 28px; flex-shrink: 0; background: #262b40; border-left: 4px solid #8fa8ff; border-radius: 4px; font-size: 13px; color: #e8e8f0; }
     .group-head:first-child { margin-top: 0; }

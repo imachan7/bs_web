@@ -1891,8 +1891,6 @@
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .layout {
         background: var(--t-desk);
-        border-left: 1.5px solid var(--t-border);
-        border-right: 1.5px solid var(--t-border);
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .detail {
