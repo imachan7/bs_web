@@ -4116,6 +4116,7 @@
        "from": "void",
        "to": "spirit",
        "target": "self",
+       "filter": { "kinds": ["ultimate"] },
        "count": 1
       },
       {
