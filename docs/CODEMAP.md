@@ -725,9 +725,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `OG_WIDTH`（const）
 - `OG_HEIGHT`（const）
-- `renderDeckOgPng`（fn）：payload から OG画像（PNG 1200×630）を作る。読めない payload は null
+- `SHARE_WIDTH`（const）
+- `SHARE_HEIGHT`（const）
+- `renderDeckOgPng`（fn）：payload から OG画像（JPEG 品質85・3600×1890）を作る。読めない payload は null
+- `renderDeckSharePng`（fn）：payload から共有画像（PNG 3600×2280、白地＋下部コスト棒グラフ・色内訳）を作る（#917）
 - `buildDeckPageHtml`（fn）：deck.html に og:title / og:image 等を差し込む。deckName が null（読めない payload）なら元のまま
-- `registerDeckOgRoutes`（fn）：/og/d/<payload>.png と /d/<payload> を登録する。deckHtml は版付き HTML（本番）を返す関数
+- `registerDeckOgRoutes`（fn）：/og/d/<payload>.jpg（旧 .png も互換で受ける）・/api/deck-image/<payload>.png・/d/<payload> を登録する
 
 ## server/src/logic/EffectModules.ts
 
@@ -2371,6 +2374,28 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `familyColors`（fn）：系統を持つカードの色のうち最多の色が7割以上ならその色、そうでなければ多色。持つカードが無い系統も多色
 - `buildMentionedFamilies`（fn）：効果文の「系統：「X」「X・Y」」から拾った系統（cardId -> 系統の集合）
 
+## public/src/deck/logic/filterState.ts
+
+- `FilterSummaryInput`（型）：絞り込み条件が指定されているかの純粋判定（PC の検索強調・スマホの下バー件数表示で共用）
+- `activeChipCount`（fn）
+- `hasActiveFilter`（fn）
+
+## public/src/deck/logic/keywords.ts
+
+- `ownedKeywordsOf`（fn）：カード自身が持つキーワード（shared/rules/level.ts の hasKeyword と同じ基準：kind:"keyword" と LABELED_KEYWORDS。付…
+- `buildMentionedKeywords`（fn）：効果文で扱うキーワード（cardId -> キーワード集合）。自身が持つキーワードは「持つ」側で拾うため除く
+- `matchesKeywordFilter`（fn）：キーワード絞り込みの判定。両方オフになったときは系統と同じく「持つ」として扱う
+
+## public/src/deck/logic/poolGroup.ts
+
+- `CARD_TYPE_ORDER`（const）：デッキ欄（DeckPane.svelte）と共用するカード種別の並び順
+- `colorGroupOf`（fn）：多色カードは単色と分けて "multi" 枠に入れる
+- `groupKeyOf`（fn）
+- `groupLabelOf`（fn）
+- `compareByColorTypeCost`（fn）
+- `PoolGroup`（型）
+- `groupPoolCards`（fn）：段階表示（shown = visible.slice(0, limit)）から見出し付きグループを作る。
+
 ## public/src/deck/logic/series.ts
 
 - `seriesOf`（fn）：プロモ（P001・PX01・X003A 等）は「-」が無く番号まで cardId なので、数字より前を弾とする
@@ -2399,6 +2424,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `removeCard`（fn）
 - `validateDeck`（fn）：デッキ全体の制約検証。問題がなければ空配列
 - `replaceDeck`（fn）：デッキ内容を丸ごと差し替える（読込・インポート・構築済みの共通の出口）
+
+## public/src/deck/state/deckImage.svelte.ts
+
+- `CopyDeckImageResult`（型）
+- `deckImageUrl`（fn）
+- `fetchDeckImageBlob`（fn）
+- `copyDeckImageToClipboard`（fn）：Safari ではクリックと同期的に navigator.clipboard.write を呼ばないとユーザー操作扱いが切れるため、
+- `downloadDeckImage`（fn）
 
 ## public/src/deck/state/deckLink.svelte.ts
 

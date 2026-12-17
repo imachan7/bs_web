@@ -1448,7 +1448,7 @@ export function timedRecordsOn(
 ): Board["timedEffects"] {
     const p1 = board.players.p1.field
     const pid: PlayerId = p1.spirits.includes(inst) || p1.nexuses.includes(inst) || p1.ultimates.includes(inst) ? "p1" : "p2"
-    // 「〜のスピリットすべて」の記録はスピリットにだけ当たる（ネクサスは1体指定の記録か、levelCostUp の nexus 指定でだけ受ける）。
+    // 「〜のスピリットすべて」の記録はスピリットにだけ当たる（ネクサスは1体指定の記録か、levelCostUp／level の nexus 指定でだけ受ける）。
     // アルティメットも当たる：kinds の絞り込みは matchesTarget（既定は spirit のみ）が担うので、
     // kinds に ultimate を含まない既存の記録の到達範囲は変わらない（BS29-051-3/051-4 が初の「すべて」＋ultimate 記録）。
     const isSpirit = board.players[pid].field.spirits.includes(inst)
@@ -1466,7 +1466,7 @@ export function timedRecordsOn(
             : t.kind === "braveHost"
               ? bravesOf(board.players[pid], inst).some((b) => b.instanceId === t.braveInstanceId)
               : t.kind === "rule" &&
-                (r.content.some((c) => c.type === "levelCostUp" && c.nexus === true) ? isNexus : isSpirit || isUltimate) &&
+                (r.content.some((c) => (c.type === "levelCostUp" || c.type === "level") && c.nexus === true) ? isNexus : isSpirit || isUltimate) &&
                 (t.pid === undefined || t.pid === pid) &&
                 matchesTarget(board, pid, inst, t.filter, t.selfInstanceId) &&
                 (!resist || continuousEffectReaches(board, pid, inst, { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors, ...(r.sourceInstanceId !== undefined ? { instanceId: r.sourceInstanceId } : {}), ...(r.sourceCardId !== undefined ? { cardId: r.sourceCardId } : {}) }))

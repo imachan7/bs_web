@@ -86,7 +86,12 @@
     section { flex-shrink: 0; }
     h2 { margin: 4px 0; font-size: 14px; color: #ffd968; }
     .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+    .shelf-row { align-items: stretch; gap: 6px; }
+    .shelf-row button { flex: 1 0 auto; white-space: nowrap; }
     .row select { flex: 1; min-width: 0; }
+    @media (max-width: 899px) {
+        .shelf-row button { min-height: 44px; }
+    }
     .label { font-size: 12px; color: #b8bdd4; }
     .list { background: #14161f; border-radius: 8px; padding: 6px; margin-bottom: 6px; max-height: 140px; overflow-y: auto; }
     .saved { display: flex; align-items: center; gap: 6px; padding: 3px 4px; font-size: 12px; }

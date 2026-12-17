@@ -42,6 +42,7 @@
     })
     // スマホでだけ意味を持つ。PC ではどちらの値でも3カラムが全部出る
     let showDeck = $state(false)
+    let searchOpen = $state(false)
 </script>
 
 <!-- タイルの外をタップしたら − ＋ を閉じる（タイル側は伝播を止めている） -->
@@ -50,8 +51,8 @@
 
 <div class="layout" class:show-deck={showDeck}>
     <div class="pool">
-        <div class="poolbody"><Pool /></div>
-        <div class="mbar"><MobileBar onopen={() => (showDeck = true)} /></div>
+        <div class="poolbody"><Pool {searchOpen} onsearchopenchange={(v) => (searchOpen = v)} /></div>
+        <div class="mbar"><MobileBar onopen={() => (showDeck = true)} onsearch={() => (searchOpen = true)} /></div>
     </div>
     <aside class="detail"><DetailColumn /></aside>
     <aside class="deck"><DeckPane onclose={() => (showDeck = false)} /></aside>

@@ -1,6 +1,7 @@
 // UI 点検ページ：場面×画面の大きさを iframe で作って並べる（ビルド不要）
 const SIZES = [
   { id: "pc", name: "PC 1280×800", w: 1280, h: 800, s: 0.3 },
+  { id: "pc1024", name: "PC 1024×768", w: 1024, h: 768, s: 0.35 },
   { id: "mbp", name: "MBP14 1512×860", w: 1512, h: 860, s: 0.25 },
   { id: "mbpf", name: "MBP14 全画面 1512×982", w: 1512, h: 982, s: 0.25 },
   { id: "phone", name: "スマホ 375×667", w: 375, h: 667, s: 0.6 },
@@ -2392,7 +2393,522 @@ const SCENES = [
       }
     },
   },
+  // ---- #1062 PC・スマホ 場のカードの zoom と top 測定（a: 手札1→0枚, b: 相手召喚, c: ステップ移行, d: ターン移行） ----
+  {
+    id: "m1062a", name: "#1062 (a) 手札1枚→0枚（マジック使用で体数不変）",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["BS04-111"], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      const b = snap1062(c.A)
+      const rec = startLayoutRecorder(c.A)
+      await clickSel(c.A, '#hand .card[data-card-id="BS04-111"]')
+      await press(c.A, "メイン効果を使う")
+      await pressOpt(c.A, "この支払いで確定")
+      for (let t = 0; t < 4000 && c.A.querySelectorAll("#hand .card").length > 0; t += 100) await sleep(100)
+      await sleep(1500)
+      const a = snap1062(c.A)
+      c.notes.push(fmt1062("a:手札1→0", b, a))
+      c.notes.push(rec.stop("a:手札1→0"))
+    },
+  },
+  {
+    id: "m1062b", name: "#1062 (b) 相手が1体召喚（5→6→7体）", turn: "opp",
+    board: () => ({
+      me: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ reserve: 10, hand: [FILL[0], FILL[1]], field: { spirits: spirits(5), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      for (let step = 0; step < 2; step++) {
+        const beforeCount = c.A.querySelectorAll("#opp-spirits > .card[data-instance-id]").length
+        await clickSel(c.B, `#hand .card[data-card-id="${FILL[step]}"]`, 200)
+        await press(c.B, "召喚", 200)
+        await waitSel(c.B, '#choice-options .pay-sheet button[data-btn-role="primary"]', 3000).catch(() => {})
+        const b = snap1062(c.A)
+        const rec = startLayoutRecorder(c.A)
+        const sub = [...c.B.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((el) => vis(el) && !el.disabled)
+        if (sub) { sub.click(); await sleep(200) }
+        for (let t = 0; t < 4000 && c.A.querySelectorAll("#opp-spirits > .card[data-instance-id]").length <= beforeCount; t += 100) await sleep(100)
+        await sleep(900)
+        const a = snap1062(c.A)
+        c.notes.push(fmt1062(`b:相手召喚${beforeCount}→${beforeCount + 1}`, b, a))
+        c.notes.push(rec.stop(`b:相手召喚${beforeCount}→${beforeCount + 1}`))
+      }
+    },
+  },
+  {
+    id: "m1062c", name: "#1062 (c) ステップが移る（メイン→アタック）",
+    board: () => ({
+      me: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      const b = snap1062(c.A)
+      const rec = startLayoutRecorder(c.A)
+      await press(c.A, "アタックステップへ", 200)
+      await sleep(800)
+      const a = snap1062(c.A)
+      c.notes.push(fmt1062("c:メイン→アタック", b, a))
+      c.notes.push(rec.stop("c:メイン→アタック"))
+    },
+  },
+  {
+    id: "m1062d", name: "#1062 (d) ターンが移る（自分→相手→自分）", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      const b1 = snap1062(c.A)
+      const rec1 = startLayoutRecorder(c.A)
+      await press(c.A, "ターン終了", 200)
+      for (let t = 0; t < 8000; t += 100) {
+        const isOppTurn = (c.A.querySelector("#turn-info")?.textContent || "").includes("相手")
+        const activeMain = c.A.querySelector('#phase-bar .phase-step.active[data-phase="main"]')
+        if (isOppTurn && activeMain) break
+        await sleep(100)
+      }
+      await sleep(800)
+      const a1 = snap1062(c.A)
+      c.notes.push(fmt1062("d1:自分→相手ターン", b1, a1))
+      c.notes.push(rec1.stop("d1:自分→相手ターン"))
+
+      const b2 = snap1062(c.A)
+      const rec2 = startLayoutRecorder(c.A)
+      await press(c.B, "アタックステップへ", 200)
+      await press(c.B, "ターン終了", 200)
+      for (let t = 0; t < 8000; t += 100) {
+        const isMyTurn = (c.A.querySelector("#turn-info")?.textContent || "").includes("あなた")
+        const activeMain = c.A.querySelector('#phase-bar .phase-step.active[data-phase="main"]')
+        if (isMyTurn && activeMain) break
+        await sleep(100)
+      }
+      await sleep(800)
+      const a2 = snap1062(c.A)
+      c.notes.push(fmt1062("d2:相手→自分ターン", b2, a2))
+      c.notes.push(rec2.stop("d2:相手→自分ターン"))
+    },
+  },
+  {
+    id: "m1062e", name: "#1062 (e) 合体ブレイヴ有無（合体→分離）",
+    board: () => ({
+      me: base({ reserve: 8, hand: [BRAVE1, GRIP], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      await run1062Brave(c, "")
+    },
+  },
+  {
+    id: "m1062LegACD", name: "#1062 legacy (a)(c)(d)",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["BS04-111"], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      c.A.documentElement.dataset.pcTheme = "legacy"
+      await sleep(300)
+      const ba = snap1062(c.A)
+      const recA = startLayoutRecorder(c.A)
+      await clickSel(c.A, '#hand .card[data-card-id="BS04-111"]')
+      await press(c.A, "メイン効果を使う")
+      await pressOpt(c.A, "この支払いで確定")
+      for (let t = 0; t < 4000 && c.A.querySelectorAll("#hand .card").length > 0; t += 100) await sleep(100)
+      await sleep(1500)
+      c.notes.push(fmt1062("L-a:手札1→0", ba, snap1062(c.A)))
+      c.notes.push(recA.stop("L-a:手札1→0"))
+
+      const bc = snap1062(c.A)
+      const recC = startLayoutRecorder(c.A)
+      await press(c.A, "アタックステップへ", 200)
+      await sleep(800)
+      c.notes.push(fmt1062("L-c:メイン→アタック", bc, snap1062(c.A)))
+      c.notes.push(recC.stop("L-c:メイン→アタック"))
+
+      const bd1 = snap1062(c.A)
+      const recD1 = startLayoutRecorder(c.A)
+      await press(c.A, "ターン終了", 200)
+      for (let t = 0; t < 8000; t += 100) {
+        const isOppTurn = (c.A.querySelector("#turn-info")?.textContent || "").includes("相手")
+        const activeMain = c.A.querySelector('#phase-bar .phase-step.active[data-phase="main"]')
+        if (isOppTurn && activeMain) break
+        await sleep(100)
+      }
+      await sleep(800)
+      c.notes.push(fmt1062("L-d1:自分→相手ターン", bd1, snap1062(c.A)))
+      c.notes.push(recD1.stop("L-d1:自分→相手ターン"))
+
+      const bd2 = snap1062(c.A)
+      const recD2 = startLayoutRecorder(c.A)
+      await press(c.B, "アタックステップへ", 200)
+      await press(c.B, "ターン終了", 200)
+      for (let t = 0; t < 8000; t += 100) {
+        const isMyTurn = (c.A.querySelector("#turn-info")?.textContent || "").includes("あなた")
+        const activeMain = c.A.querySelector('#phase-bar .phase-step.active[data-phase="main"]')
+        if (isMyTurn && activeMain) break
+        await sleep(100)
+      }
+      await sleep(800)
+      c.notes.push(fmt1062("L-d2:相手→自分ターン", bd2, snap1062(c.A)))
+      c.notes.push(recD2.stop("L-d2:相手→自分ターン"))
+    },
+  },
+  {
+    id: "m1062LegBE", name: "#1062 legacy (b)(e)", turn: "opp",
+    board: () => ({
+      me: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ reserve: 10, hand: [FILL[0], FILL[1]], field: { spirits: spirits(5), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      c.A.documentElement.dataset.pcTheme = "legacy"
+      await sleep(300)
+      for (let step = 0; step < 2; step++) {
+        const beforeCount = c.A.querySelectorAll("#opp-spirits > .card[data-instance-id]").length
+        await clickSel(c.B, `#hand .card[data-card-id="${FILL[step]}"]`, 200)
+        await press(c.B, "召喚", 200)
+        await waitSel(c.B, '#choice-options .pay-sheet button[data-btn-role="primary"]', 3000).catch(() => {})
+        const b = snap1062(c.A)
+        const rec = startLayoutRecorder(c.A)
+        const sub = [...c.B.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((el) => vis(el) && !el.disabled)
+        if (sub) { sub.click(); await sleep(200) }
+        for (let t = 0; t < 4000 && c.A.querySelectorAll("#opp-spirits > .card[data-instance-id]").length <= beforeCount; t += 100) await sleep(100)
+        await sleep(900)
+        c.notes.push(fmt1062(`L-b:相手召喚${beforeCount}→${beforeCount + 1}`, b, snap1062(c.A)))
+        c.notes.push(rec.stop(`L-b:相手召喚${beforeCount}→${beforeCount + 1}`))
+      }
+      await c.setup({
+        me: base({ reserve: 8, hand: [BRAVE1, GRIP], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+        opp: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      }, { turnPlayer: "me", phase: "main" })
+      await sleep(1000)
+      await run1062Brave(c, "L-")
+    },
+  },
+  {
+    id: "m1062OppBrave", name: "#1062 相手側ブレイヴ下端切れ計測（art＋stack）",
+    board: () => ({
+      me: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: [
+        { cardId: FILL[0], cores: 3, braves: [BRAVE1] },
+        { cardId: FILL[1], cores: 3, braves: [BRAVE1, BRAVE2, BRAVE1] },
+        { cardId: FILL[2], cores: 2 },
+      ], nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      const check = (tag) => {
+        const z = c.A.querySelector("#opp-spirits")
+        const zr = z.getBoundingClientRect()
+        const cs = c.A.defaultView.getComputedStyle(z)
+        const art = c.A.querySelector("#opp-spirits .brave-combined.has-brave-art")
+        const stk = c.A.querySelector("#opp-spirits .brave-stack-badge")
+        const fmt = (el) => {
+          if (!el) return "なし"
+          const r = el.getBoundingClientRect()
+          return `bot=${Math.round(r.bottom)}(過${Math.round(r.bottom - zr.bottom)})`
+        }
+        c.notes.push(`${tag}: zoneBot=${Math.round(zr.bottom)} pad=${cs.paddingTop}/${cs.paddingBottom} art[${fmt(art)}] stack[${fmt(stk)}]`)
+      }
+      check(c.w >= 1100 ? "既定1280" : "1024")
+      if (c.w >= 1100) {
+        c.A.documentElement.dataset.pcTheme = "legacy"
+        await sleep(300)
+        check("legacy1280")
+      }
+    },
+  },
+  {
+    id: "deckKeywordFilter", name: "24 デッキビルダー：キーワード絞り込み（持つ／効果で扱う）",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      const isMobile = doc.defaultView.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(200)
+      }
+      doc.querySelector(".detailbtn")?.click()
+      await sleep(250)
+      const kwSec = [...doc.querySelectorAll(".winbody .sec")].find((s) => s.querySelector("h3")?.textContent?.trim() === "キーワード")
+      if (!kwSec) throw new Error("キーワード欄が見つからない")
+      const findChip = (label) => [...kwSec.querySelectorAll("button.chip")].find((b) => b.textContent.trim() === label)
+      const hasBtn = findChip("キーワードを持つ")
+      const menBtn = findChip("効果で扱う")
+      const clashBtn = findChip("激突")
+      if (!hasBtn || !menBtn || !clashBtn) throw new Error("キーワード切替チップまたは激突チップが無い")
+      if (!hasBtn.classList.contains("active") || !menBtn.classList.contains("active")) {
+        throw new Error("初期状態で「キーワードを持つ」「効果で扱う」の両方がオンでない")
+      }
+      if (isMobile) {
+        for (const b of [hasBtn, menBtn]) {
+          const h = b.getBoundingClientRect().height
+          if (h < 44) throw new Error(`スマホのチップ高さが44px未満: ${b.textContent}=${h}px`)
+        }
+      }
+      // 「効果で扱う」のみ＋「激突」で星創られし場所が出ることを確かめる
+      hasBtn.click()
+      clashBtn.click()
+      await sleep(100)
+      doc.querySelector(".winfoot .apply")?.click()
+      await sleep(300)
+      const names = [...doc.querySelectorAll(".pool .tile .name")].map((el) => el.textContent.trim())
+      if (!names.includes("星創られし場所")) throw new Error(`効果で扱う＋激突で星創られし場所が出ない（${names.length}件）`)
+      c.notes.push(`効果で扱う＋激突で星創られし場所ヒット（${names.length}件）OK`)
+      // 見た目確認のため再度モーダルを開いてキーワード欄を写す
+      doc.querySelector(".detailbtn")?.click()
+      await sleep(250)
+      const kwSec2 = [...doc.querySelectorAll(".winbody .sec")].find((s) => s.querySelector("h3")?.textContent?.trim() === "キーワード")
+      kwSec2?.scrollIntoView({ block: "start" })
+      await sleep(200)
+      c.notes.push("キーワード欄「キーワードを持つ／効果で扱う」表示 OK")
+    },
+  },
+  {
+    id: "deckPoolGroup", name: "25 デッキビルダー：色→タイプ→コスト順の見出しと段階表示",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      // 既定（ID順）では見出しが出ないこと
+      if (doc.querySelectorAll(".pool .group-head").length !== 0) throw new Error("既定のID順で見出しが出ている")
+      const isMobile = doc.defaultView.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(200)
+      }
+      const sel = doc.querySelector('select[aria-label="並び順"]')
+      if (!sel) throw new Error("並び順セレクトが見つからない")
+      sel.value = "group"
+      sel.dispatchEvent(new Event("change", { bubbles: true }))
+      await sleep(300)
+      if (isMobile) {
+        doc.querySelector(".sheet-foot .apply")?.click()
+        await sleep(200)
+      }
+      const heads1 = [...doc.querySelectorAll(".pool .group-head")].map((h) => h.textContent.trim())
+      if (heads1.length === 0) throw new Error("色→タイプ→コスト順で見出しが出ない")
+      if (new Set(heads1).size !== heads1.length) throw new Error(`200件表示で重複見出しがある: ${heads1.join(", ")}`)
+      const more = doc.querySelector(".pool .more")
+      if (!more) throw new Error("もっと見るボタンが無い")
+      if (isMobile) {
+        const h = more.getBoundingClientRect().height
+        if (h < 44) throw new Error(`スマホのもっと見る高さが44px未満: ${h}px`)
+      }
+      more.click()
+      await sleep(300)
+      const heads2 = [...doc.querySelectorAll(".pool .group-head")].map((h) => h.textContent.trim())
+      if (new Set(heads2).size !== heads2.length) throw new Error(`もっと見る後に重複見出しがある: ${heads2.join(", ")}`)
+      c.notes.push(`既定見出しなし・group切替後(${heads1[0]}等)・もっと見る後(${heads2.length}見出し重複なし) OK`)
+    },
+  },
+  {
+    id: "deckSearchLead", name: "26 デッキビルダー：検索主導線とスマホ下バーシート",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      const listBody = doc.querySelector(".pool .body")
+      if (!listBody || !doc.querySelector(".pool .tile")) throw new Error("初期表示でカード一覧が出ていない")
+      const topBefore = listBody.getBoundingClientRect().top
+      const isMobile = doc.defaultView.innerWidth < 900
+      if (isMobile) {
+        const barBtn = doc.querySelector(".msearch")
+        if (!barBtn) throw new Error("MobileBar に検索・絞込ボタンが無い")
+        const br = barBtn.getBoundingClientRect()
+        if (br.height < 44) throw new Error(`MobileBar 検索ボタンの高さが44px未満: ${br.height}px`)
+        if (br.top < doc.defaultView.innerHeight - 100) throw new Error(`検索ボタンが下側に無い: top=${br.top}`)
+        barBtn.click()
+        await sleep(250)
+        const sheet = doc.querySelector(".filters.unfolded")
+        const input = doc.querySelector(".search-input")
+        const applyBtn = doc.querySelector(".sheet-foot .apply")
+        const closeBtn = doc.querySelector(".sheet-foot .ghost")
+        if (!sheet || !input || !applyBtn || !closeBtn) throw new Error("検索シートまたは下部ボタンが無い")
+        if (doc.activeElement !== input) throw new Error("シートを開いたのに検索欄へ焦点が入っていない")
+        const ar = applyBtn.getBoundingClientRect()
+        if (ar.height < 44) throw new Error(`決定ボタンの高さが44px未満: ${ar.height}px`)
+        if (ar.bottom > doc.defaultView.innerHeight + 1) throw new Error(`決定ボタンが画面下に隠れている: bottom=${ar.bottom}/${doc.defaultView.innerHeight}`)
+        // シートは一覧の上に重ねるため一覧の位置が動かないこと
+        const topDuring = listBody.getBoundingClientRect().top
+        if (Math.abs(topDuring - topBefore) > 1) throw new Error(`シート展開で一覧位置がずれた: ${topBefore}->${topDuring}`)
+        c.notes.push(`スマホ下バー(${Math.round(br.height)}px)・シート展開フォーカス・決定下側(${Math.round(ar.height)}px)・一覧ずれ無し OK`)
+      } else {
+        const input = doc.querySelector(".search-input")
+        if (!input || !input.classList.contains("lead")) throw new Error("PC初期表示で検索欄が強調(.lead)されていない")
+        input.value = "破壊"
+        input.dispatchEvent(new Event("input", { bubbles: true }))
+        await sleep(200)
+        const topAfter = listBody.getBoundingClientRect().top
+        if (Math.abs(topAfter - topBefore) > 1) throw new Error(`検索入力で一覧位置がずれた: ${topBefore}->${topAfter}`)
+        // 初期の強調状態を写すため空に戻す
+        input.value = ""
+        input.dispatchEvent(new Event("input", { bubbles: true }))
+        await sleep(200)
+        c.notes.push("PC検索欄強調(.lead)・一覧維持・入力前後で一覧ずれ無し OK")
+      }
+    },
+  },
+  {
+    id: "deckShelfRow", name: "27 デッキビルダー：保存・読み込みボタンの1行配置と折り返し",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      const isMobile = doc.defaultView.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".mdeck")?.click()
+        await sleep(250)
+      }
+      const row = doc.querySelector(".shelf-row")
+      if (!row) throw new Error("shelf-row が見つからない")
+      row.scrollIntoView({ block: "center" })
+      await sleep(150)
+      const checkRow = (tag) => {
+        const rr = row.getBoundingClientRect()
+        const btns = [...row.querySelectorAll("button")]
+        if (btns.length !== 3) throw new Error(`${tag}: ボタン数が3でない(${btns.length})`)
+        const rects = btns.map((b) => ({ b, r: b.getBoundingClientRect(), s: doc.defaultView.getComputedStyle(b) }))
+        for (const { b, r, s } of rects) {
+          if (s.whiteSpace !== "nowrap") throw new Error(`${tag}: nowrap でない(${b.textContent})`)
+          if (b.scrollWidth > b.clientWidth + 1) throw new Error(`${tag}: 文字はみ出し(${b.textContent})`)
+          if (r.right > rr.right + 1 || r.left < rr.left - 1) throw new Error(`${tag}: 行幅からはみ出し(${b.textContent})`)
+          if (isMobile && r.height < 44) throw new Error(`${tag}: スマホ高さ44px未満(${b.textContent}=${r.height}px)`)
+        }
+        // 重なりチェックと高さ揃えチェック
+        for (let i = 0; i < rects.length; i++) {
+          for (let j = i + 1; j < rects.length; j++) {
+            const a = rects[i].r, b = rects[j].r
+            const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+            const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+            if (ox > 0.5 && oy > 0.5) throw new Error(`${tag}: ボタン重なり`)
+          }
+        }
+        const heights = rects.map(({ r }) => Math.round(r.height))
+        if (Math.max(...heights) - Math.min(...heights) > 2) throw new Error(`${tag}: 高さ不揃い(${heights.join(",")})`)
+        const rows = new Set(rects.map(({ r }) => Math.round(r.top))).size
+        if (!isMobile && rows !== 1) throw new Error(`${tag}: PC で1行に収まっていない(${rows}行)`)
+        return `${tag}:${rows}行/h=${heights[0]}px`
+      }
+      const n1 = checkRow("実数")
+      // 3桁（999）でも折れない・はみ出さない・PCで1行を検証（検証後すぐ戻す）
+      const btns = [...row.querySelectorAll("button")]
+      const orig = btns.map((b) => b.textContent)
+      btns[0].textContent = "マイデッキ棚（999）"
+      btns[1].textContent = "構築済みデッキ棚（999）"
+      await sleep(80)
+      const n2 = checkRow("3桁")
+      btns.forEach((b, i) => { b.textContent = orig[i] })
+      await sleep(80)
+      c.notes.push(`${n1} / ${n2}（折れ・はみ出し・重なり無し）OK`)
+    },
+  },
 ]
+
+async function run1062Brave(c, prefix) {
+  const b1 = snap1062(c.A)
+  const rec1 = startLayoutRecorder(c.A)
+  await play(c, BRAVE1, "召喚")
+  ;(await find(c.A, "オードラン", "#choice-options button")).click()
+  await waitSel(c.A, '#my-spirits .card[data-card-id="SD06-001"].has-brave', 4000)
+  await sleep(800)
+  const brEl = c.A.querySelector('#my-spirits .card.has-brave .brave-combined.has-brave-art')
+  const zEl = c.A.querySelector('#my-spirits')
+  if (brEl && zEl) {
+    const br = brEl.getBoundingClientRect(), zr = zEl.getBoundingClientRect()
+    const ovY = c.A.defaultView.getComputedStyle(zEl).overflowY
+    c.notes.push(`${prefix}braveClip: top=${Math.round(br.top)} zoneTop=${Math.round(zr.top)} ovY=${ovY}`)
+  }
+  c.notes.push(fmt1062(`${prefix}e1:合体(無→有)`, b1, snap1062(c.A)))
+  c.notes.push(rec1.stop(`${prefix}e1:合体(無→有)`))
+
+  const b2 = snap1062(c.A)
+  const rec2 = startLayoutRecorder(c.A)
+  const detachBtn = c.A.querySelector('#my-spirits .card.has-brave button.detach-badge[data-detach]')
+  if (!detachBtn) throw new Error("分離ボタンが見つからない")
+  detachBtn.click()
+  await sleep(300)
+  const sub = [...c.A.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((el) => vis(el) && !el.disabled)
+  if (sub) { sub.click(); await sleep(200) }
+  for (let t = 0; t < 4000 && c.A.querySelector('#my-spirits .card.has-brave'); t += 100) await sleep(100)
+  await sleep(800)
+  c.notes.push(fmt1062(`${prefix}e2:分離(有→無)`, b2, snap1062(c.A)))
+  c.notes.push(rec2.stop(`${prefix}e2:分離(有→無)`))
+}
+
+function snap1062(doc) {
+  const win = doc.defaultView
+  const rd = (v) => Math.round(v * 10) / 10
+  const card = (sel) => {
+    const el = doc.querySelector(sel)
+    if (!el) return { zoom: "-", top: null, left: null }
+    const r = el.getBoundingClientRect()
+    return { zoom: win.getComputedStyle(el).zoom || "1", top: rd(r.top), left: rd(r.left) }
+  }
+  const zone = (sel) => {
+    const el = doc.querySelector(sel)
+    if (!el) return { w: 0, h: 0, padT: "-", scroll: "-" }
+    return {
+      w: el.clientWidth, h: el.clientHeight,
+      padT: win.getComputedStyle(el).paddingTop,
+      scroll: el.dataset.pcScroll || el.dataset.rows || "-",
+    }
+  }
+  const rectH = (sel) => {
+    const el = doc.querySelector(sel)
+    return el ? rd(el.getBoundingClientRect().height) : 0
+  }
+  return {
+    my: card("#my-spirits > .card"),
+    opp: card("#opp-spirits > .card"),
+    myZ: zone("#my-spirits"),
+    oppZ: zone("#opp-spirits"),
+    handAreaH: rectH(".my-hand-area"),
+    handH: rectH("#hand"),
+  }
+}
+function fmt1062(label, b, a) {
+  const rd = (v) => Math.round(v * 10) / 10
+  const d = (x, y) => (x == null || y == null ? "-" : rd(y - x))
+  return [
+    `#1062[${label}]`,
+    `mySp zoom:${b.my.zoom}→${a.my.zoom} top:${b.my.top}→${a.my.top}(Δ${d(b.my.top, a.my.top)})`,
+    `oppSp zoom:${b.opp.zoom}→${a.opp.zoom} top:${b.opp.top}→${a.opp.top}(Δ${d(b.opp.top, a.opp.top)})`,
+    `myZone:${b.myZ.w}x${b.myZ.h}→${a.myZ.w}x${a.myZ.h} padT:${b.myZ.padT}→${a.myZ.padT} sc:${b.myZ.scroll}→${a.myZ.scroll}`,
+    `oppZone:${b.oppZ.w}x${b.oppZ.h}→${a.oppZ.w}x${a.oppZ.h} padT:${b.oppZ.padT}→${a.oppZ.padT} sc:${b.oppZ.scroll}→${a.oppZ.scroll}`,
+    `handAreaH:${b.handAreaH}→${a.handAreaH} handH:${b.handH}→${a.handH}`,
+  ].join(" | ")
+}
 
 // ---- 位置の揺れ記録器（毎フレーム getBoundingClientRect と zoom・スクロールバーを記録） ----
 const LAYOUT_REGIONS = [

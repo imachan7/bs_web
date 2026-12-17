@@ -947,17 +947,24 @@
     }
 
     /* スピリット欄は固定高さのまま、入りきらないときだけ欄の中で横スクロールする（縮小・折り返ししない）。
-       通常時は overflow: visible のままにして、疲労合体スピリットのコア増減ボタンやブレイヴ絵の上下はみ出しを切らない */
+       通常時は overflow: visible のままにして、疲労合体スピリットのコア増減ボタンやブレイヴ絵の上下はみ出しを切らない。
+       上端基準＋下余白固定にして、Windows 等の非オーバーレイ横スクロールバー出現時にも縦位置を動かさない（#1062） */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone {
         height: 100%;
         min-height: 0;
         min-width: 0;
-        padding: 4px 10px;
+        padding: 28px 10px 16px;
         gap: 4px 8px;
         flex-wrap: nowrap;
         overflow: visible;
         justify-content: safe center;
-        align-items: center;
+        align-items: flex-start;
+        box-sizing: border-box;
+    }
+
+    /* 相手側（180度回転）はブレイヴの絵・重なり印が下へはみ出すため上下の余白を入れ替える（#1062） */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #opponent-area .field-row > .spirit-zone {
+        padding: 16px 10px 28px;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone[data-pc-scroll="x"] {
@@ -1617,7 +1624,7 @@
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card.has-art.rested,
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card.has-art.rested.heavy-rested {
         zoom: var(--pc-spirit-zoom);
-        align-self: center;
+        align-self: flex-start;
         margin-left: var(--pc-spirit-pad);
         margin-right: var(--pc-spirit-pad);
     }
@@ -2171,12 +2178,15 @@
     /* ---- デッキビルダー：デッキ棚ボタン＆表紙カード設定ボタン ---- */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .shelf-row {
         display: flex;
+        flex-wrap: wrap;
+        align-items: stretch;
         gap: 6px;
         margin-bottom: 8px;
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .shelf-btn {
-        flex: 1;
-        padding: 8px 10px;
+        flex: 1 0 auto;
+        white-space: nowrap;
+        padding: 8px 9px;
         font-size: 12.5px;
         font-weight: 700;
         background: var(--t-panel);
@@ -6132,12 +6142,16 @@
     /* ---- 5.2 スマホ版デッキビルダー：実卓カラー＆デッキ棚・表紙ボタン表示 ---- */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .shelf-row {
         display: flex;
+        flex-wrap: wrap;
+        align-items: stretch;
         gap: 6px;
         margin-bottom: 8px;
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .shelf-btn {
-        flex: 1;
-        padding: 8px 10px;
+        flex: 1 0 auto;
+        white-space: nowrap;
+        min-height: 44px;
+        padding: 8px 9px;
         font-size: 12px;
         font-weight: 700;
         background: var(--t-panel);
