@@ -745,9 +745,9 @@ function placeUnblockable(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
     const { fromMaxBpSelf, ...rest } = found
     if (fromMaxBpSelf && !self) return
     const content: typeof found = fromMaxBpSelf && self ? { ...rest, from: { ...rest.from, maxBp: effectiveBp(state, owner, self) } } : rest
-    const until = action.duration === "battle" && content.from === undefined && !content.fromLowerLevelSelf ? ("attack" as const) : action.duration
+    const until = action.duration === "battle" && content.from === undefined && !content.fromLowerLevelSelf && !content.fromMaxCostSelf ? ("attack" as const) : action.duration
     const period = until === "attack" ? "このターン1回だけ" : action.duration === "turn" ? "このターンの間" : "このバトルの間"
-    const fromLabel = content.from === undefined && !content.fromLowerLevelSelf ? "相手のスピリット" : "条件に合う相手のスピリット"
+    const fromLabel = content.from === undefined && !content.fromLowerLevelSelf && !content.fromMaxCostSelf ? "相手のスピリット" : "条件に合う相手のスピリット"
     if (action.all) {
         const record = { content: [content], target: { kind: "rule" as const, pid: owner, filter, ...(self ? { selfInstanceId: self.instanceId } : {}) }, until, ownerPid: owner }
         if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })

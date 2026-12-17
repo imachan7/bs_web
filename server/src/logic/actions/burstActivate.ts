@@ -7,25 +7,80 @@ import { withBurstColor } from "../fieldEventTriggers"
 import { sourceAtLevels } from "../levelRecheck"
 import { matchesPick } from "./revealAction"
 import { zoneCardCostAs } from "../../../../shared/cost"
+import { randomId } from "../../../../shared/randomId"
 import type { EffectDef, GameState } from "../../type"
+
+function hasKidoBurstRemovedCounter(value: unknown): boolean {
+    if (value === null || typeof value !== "object") return false
+    if (Array.isArray(value)) return value.some(hasKidoBurstRemovedCounter)
+    if ("kidoBurstRemovedOpponentSpirits" in value) return true
+    return Object.values(value).some(hasKidoBurstRemovedCounter)
+}
+
+function bindKidoBurstTrackId<T>(value: T, trackId: string): T {
+    if (value === null || typeof value !== "object") return value
+    if (Array.isArray(value)) return value.map((x) => bindKidoBurstTrackId(x, trackId)) as T
+    const obj = value as Record<string, unknown>
+    if (obj.kidoBurstRemovedOpponentSpirits === true) return { ...obj, kidoBurstRemovedOpponentSpirits: trackId } as T
+    let changed = false
+    const out: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(obj)) {
+        const next = bindKidoBurstTrackId(v, trackId)
+        if (next !== v) changed = true
+        out[k] = next
+    }
+    return changed ? (out as T) : value
+}
+
+function clearKidoBurstRemovedCount(state: GameState, trackId: string | undefined): void {
+    if (trackId === undefined || state.kidoBurstRemovedCounts === undefined) return
+    delete state.kidoBurstRemovedCounts[trackId]
+    if (Object.keys(state.kidoBurstRemovedCounts).length === 0) delete state.kidoBurstRemovedCounts
+}
 
 const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnoringCondition"> = (ctx, action) => {
     const { state, owner, self, sourceName, sourceCardId, chosenCardIndex } = ctx
+    const needsTrack = action.via === "kido" && action.then !== undefined && hasKidoBurstRemovedCounter(action.then)
     // then（BSC17-X01-3）：実際に発動できたときだけ、そのバーストの解決後に続ける。
     // バーストの解決が選択待ちで止まっていたら、burstFinish フレームの後ろへ積む
     // （pushResumeFrames は積んだ順に実行されるので、後から積んだ then が後になる）
-    const runThen = (activatedCardId: string): void => {
+    const runThen = (activatedCardId: string, trackId?: string): void => {
         if (action.then === undefined) return
         // 起導の後続（「そのバースト発動後、〜」）は、発生源が場にいて発揮できるLvのときだけ（Q952・Q954）。
         // バースト発動自体は止めない。選択待ちが残れば再開フレームに判定を添えて運ぶ
         const guard = action.via === "kido" && action.thenLevels !== undefined ? (self ? { instanceId: self.instanceId, levels: action.thenLevels } : null) : undefined
-        if (guard === null) return
-        const boundThen = withBurstColor(action.then, getCard(activatedCardId).colors)
+        if (guard === null) {
+            clearKidoBurstRemovedCount(state, trackId)
+            return
+        }
+        const colorBound = withBurstColor(action.then, getCard(activatedCardId).colors)
+        const boundThen = trackId !== undefined ? bindKidoBurstTrackId(colorBound, trackId) : colorBound
+        const thenFrame = {
+            kind: "action" as const,
+            selfInstanceId: self ? self.instanceId : null,
+            action: boundThen,
+            actorPid: owner,
+            ...(guard !== undefined ? { requiresSourceAtLevels: guard } : {}),
+            ...(trackId !== undefined ? { clearBurstTrackId: trackId } : {}),
+        }
         if (state.pendingChoice) {
-            pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, action: boundThen, actorPid: owner, ...(guard !== undefined ? { requiresSourceAtLevels: guard } : {}) }])
-        } else if (guard === undefined || sourceAtLevels(state, guard)) {
+            pushSameEffectContinuation(state, [
+                ...(trackId !== undefined ? [{ kind: "action" as const, selfInstanceId: null, action: { type: "settleDerived" as const }, actorPid: owner }] : []),
+                thenFrame,
+            ])
+            return
+        }
+        if (trackId !== undefined) {
+            ctx.resolve({ type: "settleDerived" })
+            if (state.pendingChoice) {
+                pushSameEffectContinuation(state, [thenFrame])
+                return
+            }
+        }
+        if (guard === undefined || sourceAtLevels(state, guard)) {
             ctx.resolve(boundThen)
         }
+        clearKidoBurstRemovedCount(state, trackId)
     }
     const treatLifeFor = (id: string): number | undefined => {
         const spec = action.treatOwnLifeAs
@@ -130,12 +185,13 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
             return
         }
         player.hand.splice(idx, 1)
-        if (!activateBurstCard(state, owner, cardId, true, false, action.via, action.targetAll, ctx.srcType, treatLifeFor(cardId))) {
+        const trackId = needsTrack ? randomId() : undefined
+        if (!activateBurstCard(state, owner, cardId, true, false, action.via, action.targetAll, ctx.srcType, treatLifeFor(cardId), trackId)) {
             player.hand.splice(idx, 0, cardId)
             log(state, `${sourceName}：${getCard(cardId).name}は発動を禁じられているため発動できなかった。`)
             return
         }
-        runThen(cardId)
+        runThen(cardId, trackId)
         return
     }
     const cardId = state.players[owner].burst
@@ -148,11 +204,12 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
         requestActivationConfirm(state, owner, `${sourceName}：${getCard(cardId).name}のバーストを、バースト条件を無視して発動しますか？`, { ...action, confirmed: true }, self, undefined, { sourceCardId })
         return
     }
-    if (!activateBurstCard(state, owner, cardId, true, false, action.via, action.targetAll, ctx.srcType, treatLifeFor(cardId))) {
+    const trackId = needsTrack ? randomId() : undefined
+    if (!activateBurstCard(state, owner, cardId, true, false, action.via, action.targetAll, ctx.srcType, treatLifeFor(cardId), trackId)) {
         log(state, `${sourceName}：${getCard(cardId).name}は発動を禁じられているため発動できなかった。`)
         return
     }
-    runThen(cardId)
+    runThen(cardId, trackId)
 }
 
 const handlers = {

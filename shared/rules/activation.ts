@@ -30,6 +30,7 @@ import { instanceSymbolCount } from "./symbols"
 import { boardResistanceAgainst, type EffectAttempt } from "./resistance"
 import { effectActiveOnBoard, entryActive } from "./effectStop"
 import { attackInsteadDenial } from "./onstage"
+import { soulCoreInZone } from "./soulCore"
 import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, hasKeyword, instHasColor, keywordMatches, matchesBraveCondition } from "./level"
 
 // ---- 覚醒・起動能力・指定アタック（UIハイライトとサーバー検証で共有する判定） ----
@@ -520,9 +521,17 @@ function activatableAbilityOf(
                 (e.phaseTurn.turn === "own") === (board.turnPlayer === pid)
             if (!turnOk) continue
         }
-        if (e.condition === "selfInBattle" && !inBattle) continue
-        if (e.condition === "selfAttacking" && board.battle?.attackerInstanceId !== host.instanceId) continue
-        if (e.condition === "selfBlocking" && !battleBlockerIds(board.battle).includes(host.instanceId)) continue
+        if (e.condition !== undefined) {
+            const conds = typeof e.condition === "object" && "allOf" in e.condition ? e.condition.allOf : [e.condition]
+            let condOk = true
+            for (const c of conds) {
+                if (c === "selfInBattle" && !inBattle) { condOk = false; break }
+                if (c === "selfAttacking" && board.battle?.attackerInstanceId !== host.instanceId) { condOk = false; break }
+                if (c === "selfBlocking" && !battleBlockerIds(board.battle).includes(host.instanceId)) { condOk = false; break }
+                if (typeof c === "object" && "soulCoreIn" in c && !soulCoreInZone(board, pid, c.soulCoreIn)) { condOk = false; break }
+            }
+            if (!condOk) continue
+        }
         if (e.action.type === "combineOwnBrave" && e.action.hostSelf && braveCombineOntoSelfCandidates(board, pid, source, e.action).length === 0) continue
         if (
             e.action.type === "combineOwnBrave" &&

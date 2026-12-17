@@ -16,7 +16,8 @@ import {
     runTurnStart,
 } from "./helpers"
 import { destroySpirit } from "../../server/src/logic/removal"
-import { returnNexusToHand, returnSpiritToHand } from "../../server/src/logic/removal"
+import { returnNexusToHand } from "../../server/src/logic/removal"
+import { returnSpiritToHand } from "../../server/src/logic/bounce"
 import { moveSoulCore, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, wouldDeplete } from "../../server/src/logic/soulCore"
 import type { GameState } from "./helpers"
 

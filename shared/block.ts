@@ -201,6 +201,7 @@ export function unblockableReason(
             // 「相手のスピリットが1体もいない間」だけ効く条件（BS25-059）。ブロック宣言のたびに見直す
             if (c.whileOpponentSpiritsNone === true && board.players[attackerPid === "p1" ? "p2" : "p1"].field.spirits.length > 0) continue
             if (c.fromLowerLevelSelf && !(currentLevel(blockerInst).level < currentLevel(attackerInst).level)) continue
+            if (c.fromMaxCostSelf && !(Math.min(...instAllCosts(blockerInst)) <= Math.max(...instAllCosts(attackerInst)))) continue
             if (c.from === undefined) return "このスピリットはブロックされません"
             if (matchesTarget(board, blockerPid, blockerInst, c.from)) return "このスピリットはこの相手にブロックされません"
         }

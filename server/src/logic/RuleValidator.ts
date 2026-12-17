@@ -9,7 +9,7 @@ import { entryActive, hasCombinedEffectsUsable } from "../../../shared/rules/eff
 import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { moveCardCandidates } from "./actions/moveCards"
-import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, PaySource, PlayerId, TimedContent } from "../type"
+import type { ActivatedCondition, CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, PaySource, PlayerId, TimedContent } from "../type"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summon"
 import { summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
 import { summonExtraDiscardPlan } from "./summonCostRules"
@@ -1111,6 +1111,63 @@ export function validateAwaken(
     return null
 }
 
+function activatedConditionDenial(
+    state: GameState,
+    pid: PlayerId,
+    inst: CardInstance,
+    host: CardInstance,
+    cond: ActivatedCondition,
+): string | null {
+    if (cond === "selfInBattle") {
+        if (
+            !state.battle ||
+            (state.battle.attackerInstanceId !== host.instanceId &&
+                state.battle.blockerInstanceId !== host.instanceId)
+        ) {
+            return "このスピリットはバトルに参加していません"
+        }
+        return null
+    }
+    if (cond === "selfAttacking") {
+        if (!state.battle || state.battle.attackerInstanceId !== host.instanceId) {
+            return "このスピリットのアタック中しか発動できません"
+        }
+        return null
+    }
+    if (cond === "selfBlocking") {
+        if (!state.battle || state.battle.blockerInstanceId !== host.instanceId) {
+            return "このスピリットのブロック中しか発動できません"
+        }
+        return null
+    }
+    if ("ownAllHaveTeam" in cond) {
+        return ownAllHaveTeam(state, pid, cond.ownAllHaveTeam) ? null : "自分のスピリット/ネクサスすべてが指定チームを持っていません"
+    }
+    if ("ownAllHaveFamily" in cond) {
+        return ownAllHaveFamily(state, pid, cond.ownAllHaveFamily) ? null : "自分のスピリット/ネクサスすべてが指定系統を持っていません"
+    }
+    if ("ownTeamAtLeast" in cond) {
+        return ownTeamAtLeast(state, pid, cond.ownTeamAtLeast, getCard(inst.cardId).type) ? null : "条件となるチーム所属の自分のスピリットが足りません"
+    }
+    if ("selfHasSoulCore" in cond) {
+        return selfHasSoulCore(state, inst) ? null : "このカードに[ソウルコア]が置かれていません"
+    }
+    if ("soulCoreIn" in cond) {
+        return soulCoreInZone(state, pid, cond.soulCoreIn) ? null : "[ソウルコア]が条件の場所にありません"
+    }
+    if ("ownKeishoExcludedTeamAtLeast" in cond) {
+        return keishoExcludedTeamAtLeast(state, cond.ownKeishoExcludedTeamAtLeast) ? null : "この継召で除外したチーム所属カードが条件に足りません"
+    }
+    if ("selfRested" in cond) {
+        return inst.isRested ? null : "この効果は疲労状態のときしか使えません"
+    }
+    if ("summonedBy" in cond) {
+        return inst.summonedBy === cond.summonedBy ? null : "このスピリットはこの効果が要求する経路で召喚されていません"
+    }
+    const _exhaustive: never = cond
+    throw new Error(`想定外の activated condition: ${JSON.stringify(_exhaustive)}`)
+}
+
 export function validateActivateAbility(
     state: GameState,
     pid: PlayerId,
@@ -1182,63 +1239,11 @@ export function validateActivateAbility(
     if (effect.action.type === "combineOwnBrave" && effect.action.hostSelf && braveCombineOntoSelfCandidates(state, pid, inst, effect.action).length === 0) {
         return "合体させられるブレイヴがいません"
     }
-    if (effect.condition === "selfInBattle") {
-        if (
-            !state.battle ||
-            (state.battle.attackerInstanceId !== host.instanceId &&
-                state.battle.blockerInstanceId !== host.instanceId)
-        ) {
-            return "このスピリットはバトルに参加していません"
-        }
-    }
-    // 『アタック中』窓：self（合体中ブレイヴならホスト）が現在のバトルのアタッカーのときだけ（ブロッカーは含まない）
-    if (effect.condition === "selfAttacking") {
-        if (!state.battle || state.battle.attackerInstanceId !== host.instanceId) {
-            return "このスピリットのアタック中しか発動できません"
-        }
-    }
-    if (effect.condition === "selfBlocking") {
-        if (!state.battle || state.battle.blockerInstanceId !== host.instanceId) {
-            return "このスピリットのブロック中しか発動できません"
-        }
-    }
-    // 自分のスピリット/ネクサスすべてが指定チーム所属のときだけ。0体では不成立
-    if (typeof effect.condition === "object" && "ownAllHaveTeam" in effect.condition) {
-        if (!ownAllHaveTeam(state, pid, effect.condition.ownAllHaveTeam)) {
-            return "自分のスピリット/ネクサスすべてが指定チームを持っていません"
-        }
-    }
-    if (typeof effect.condition === "object" && "ownAllHaveFamily" in effect.condition) {
-        if (!ownAllHaveFamily(state, pid, effect.condition.ownAllHaveFamily)) {
-            return "自分のスピリット/ネクサスすべてが指定系統を持っていません"
-        }
-    }
-    if (typeof effect.condition === "object" && "ownTeamAtLeast" in effect.condition) {
-        if (!ownTeamAtLeast(state, pid, effect.condition.ownTeamAtLeast, getCard(inst.cardId).type)) {
-            return "条件となるチーム所属の自分のスピリットが足りません"
-        }
-    }
-    if (typeof effect.condition === "object" && "selfHasSoulCore" in effect.condition) {
-        if (!selfHasSoulCore(state, inst)) return "このカードに[ソウルコア]が置かれていません"
-    }
-    if (typeof effect.condition === "object" && "soulCoreIn" in effect.condition) {
-        if (!soulCoreInZone(state, pid, effect.condition.soulCoreIn)) {
-            return "[ソウルコア]が条件の場所にありません"
-        }
-    }
-    if (typeof effect.condition === "object" && "ownKeishoExcludedTeamAtLeast" in effect.condition) {
-        if (!keishoExcludedTeamAtLeast(state, effect.condition.ownKeishoExcludedTeamAtLeast)) {
-            return "この継召で除外したチーム所属カードが条件に足りません"
-        }
-    }
-    if (typeof effect.condition === "object" && "selfRested" in effect.condition) {
-        if (!inst.isRested) {
-            return "この効果は疲労状態のときしか使えません"
-        }
-    }
-    if (typeof effect.condition === "object" && "summonedBy" in effect.condition) {
-        if (inst.summonedBy !== effect.condition.summonedBy) {
-            return "このスピリットはこの効果が要求する経路で召喚されていません"
+    if (effect.condition !== undefined) {
+        const conds = typeof effect.condition === "object" && "allOf" in effect.condition ? effect.condition.allOf : [effect.condition]
+        for (const cond of conds) {
+            const denial = activatedConditionDenial(state, pid, inst, host, cond)
+            if (denial !== null) return denial
         }
     }
     // フラッシュ優先権（手札のカードではなくスピリットの能力なので lockFlash は適用しない）。
