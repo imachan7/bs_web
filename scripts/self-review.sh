@@ -41,4 +41,12 @@ printf '%s\n' "$D" | grep -q '^+++ b/data/announcements.json' && warn "data/anno
 h=$(printf '%s\n' "$D" | awk '/^\+\+\+ /{code=($0 ~ /\.(ts|js|mjs|py|sh)$/ && $0 !~ /self-review\.sh$|fetch_wiki_cards\.py$/); next} code && /^\+[^+]/' | grep -E 'batspi\.com|battlespirits\.com')
 [ -n "$h" ] && warn "batspi.com・battlespirits.com を取りに行くコードがある。写し（docs/design/<弾>_QA.md）を読む" "$h"
 
+# 8. 型に optional の軸を足した（#1268。判別共用体で書けない組み合わせを塞げないか）
+h=$(printf '%s\n' "$D" | awk '/^\+\+\+ b\/(server\/src\/types\/|shared\/)/{f=1;next} /^\+\+\+ /{f=0} f&&/^\+[^+]/' | grep -E '^\+\s+[a-zA-Z]+\?:')
+[ -n "$h" ] && warn "型に optional の軸が増えた。判別共用体で書けない組み合わせを塞げないか。塞げないなら理由を報告に書く（#1268）" "$h"
+
+# 9. 分岐の想定外を無言で素通りさせる（ルニヘル型。想定内を列挙し、それ以外は止める）
+h=$(printf '%s\n' "$D" | awk '/^\+\+\+ b\/(server|shared)\//{f=1;next} /^\+\+\+ /{f=0} f&&/^\+[^+]/' | grep -E 'default:\s*(break|return|continue)\b')
+[ -n "$h" ] && warn "default で無言に抜けている。想定外の組み合わせなら止める形（テスト・開発は例外、本番はログ＋不発）にできないか。正常な不発なら理由を報告に書く" "$h"
+
 echo "検査 $n 件（${1:-作業場所}）。出たものは1件ずつ、当たるなら直し、当たらないなら理由を報告に書く"
