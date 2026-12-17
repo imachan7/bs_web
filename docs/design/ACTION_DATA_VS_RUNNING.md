@@ -1,6 +1,6 @@
 # カードに書く型とエンジンが運ぶ型を分ける（#1268 の続き・案）
 
-2026-12-17 の案。Muse・Gemini に意見を求めている段階で、まだ決定ではない。
+2026-12-17 決定（ユーザー了承）。Muse（#1446）と Gemini Neon の意見を受けて、当初の交差型の案から変えた。
 
 ## 問題
 
@@ -24,32 +24,48 @@
 1. **進行状態を、カードに書く型と同じ型に入れている。** 中断・再開のため、エンジンは途中経過を action に積んで運ぶ（`{ ...action, picked, chosenIds }`。設計の3原則の3「action に入れて渡す」）。その欄が `EffectAction` に optional で並ぶので、カードの JSON に `chosenIds` や `spreadRemaining` を書いても通る。内部専用の64種（`InternalAction`。`…Internal`・`resume…`・`…Finish`）も `EffectAction` の union に含まれていて、カードに書けてしまう
 2. **書ける欄でも、取り元・行き先によっては効かない。** 例：`placeCores {from:"void", to:"self"}`（#1424 ルニヘル。#1432 で placeCores だけ型を割った）。`moveCards` は dest ごとにデータで使う欄が5〜31個、`placeCores` は from ごとに4〜16個とばらつく
 
-## 案
+## 決めた形
 
-### 1. カードに書く型とエンジンが運ぶ型を分ける
+### 進行状態の欄に印を付け、カードの検査のときだけ書けなくする
 
-- `EffectAction` は**カードに書ける欄だけ**にする。`sequence`・`if`・`pay` の中の action もデータなので同じ型のままでよい
-- 進行状態はアクションごとの実行中の型に移す（例：`type DestroyRunning = DestroyAction & DestroyProgress`、`DestroyProgress = { picked?; chosenIds?; choosing?; awaiting?; … }`）。ハンドラ・再開フレーム（`ResumeFrame` の action）・`pushResumeFrames` はこちらを持つ。前例：`UTriggerProgress`
-- `InternalAction` を `EffectAction` の union から外し、エンジンの入口は `RunningAction = 各 Running の union | InternalAction` を受ける
-- `validate:types` は `CardData` を `satisfies` で検査しているので、何も足さなくても、カードに進行状態の欄を書けば落ちる
-- 進め方：種別ごと（または数種ずつ）に移し、typecheck が直す場所を全部出す。カードの挙動は変わらないので、smoke 全緑のままが完了条件
+```ts
+// server/src/types/effectAction.ts
+declare global { interface ActionMode {} }
+export type Runtime<T> = ActionMode extends { run: true } ? T : never
 
-### 2. 書ける欄を取り元・行き先で割る
+// server/src/types/runtimeMode.ts（エンジンの tsconfig だけが含む。型ファイルから import しない）
+export {}
+declare global { interface ActionMode { run: true } }
+```
 
-1 の後、残った書ける欄を判別子（`summon.from`・`moveCards.dest`・`return.to`・`removeCores.from`・`placeCores.from`）で union に割る。#1432 の placeCores と同じ形。
+- 進行状態の欄は `picked?: Runtime<PickedTargets>` と書く。エンジンの型検査では `PickedTargets`、カードの検査（`check-card-types.ts` は一時ディレクトリのファイルだけを tsc にかけ、`runtimeMode.ts` が入らない）では `never` になり、カードに書けば落ちる
+- 内部専用の種別も同じ印で、カードの検査のときだけ union から外す（`ActionMode extends { run: true } ? InternalAction : never`）。`internalAction.ts` にカード用の枝（`exhaust`・`return to:"deckTop"`・`summon from:"hand"` など）が混ざっているので、先にそれを effectAction 側へ戻す
+- 入れ子（sequence・if・pay の中）も同じ `EffectAction` なので、エンジンが入れ子に印を貼る経路（`stampOnAttackMill` triggers.ts:971、`withEffectTax` effectTax.ts:65）はそのまま型が通る
+- 欄を足すときは「カードに書ける欄」か「進行状態（`Runtime<…>`）」かを必ず選ぶ
+- 試作（2026-12-17、`destroy.picked` 1欄）：エンジンの typecheck 0件、カードに `picked` を書くと `validate:types` が落ちる、全体の検査は合格・7.7秒で遅くならない
 
-### 採らない案
+### 進め方
 
-- **進行状態を `progress: {…}` という1つの欄にまとめる**：型は単純になるが、216欄を読み書きするエンジン側をすべて書き換えることになり、差分が数倍になる
-- **validate に「この種別では使えない欄」の表を足す**：型と表の二重管理になる。型が正しければ表は要らない
-- **全欄を必須にする**：省略が既定値を意味する欄（`count` など）があり、書き忘れと区別できない
+1. **進行状態の欄に `Runtime<…>` を付ける。死んだ欄は消す。** 欄の一覧は付録（下の分類で直す）。挙動は変わらない。完了条件は typecheck・smoke 全緑と、`as EffectAction` などの cast の件数が増えないこと
+2. **内部専用の種別をカードの検査から外す**（カード用の枝を戻してから）
+3. **書ける欄を取り元・行き先で型を割る**（#1432 の placeCores と同じ形）。事故の起きた種別から1つずつ
 
-## 意見を求めたい点
+### 付録の「書き込まれない欄」23個の分類（Muse・Neon が別々に調べて一致）
 
-1. 1 の分け方（`XxxAction & XxxProgress` の交差型）で、エンジン側の型付けが崩れる所はあるか。特に `{ ...action, picked }` を別の種別の関数へ渡す箇所、`EffectAction` を受ける汎用の関数（`collectActions`・`walk` 系）
-2. 「書き込まれない欄」23個の扱い（付録の右列）。名前から多くは進行状態に見えるが、書く経路が正規表現で拾えていないだけか、本当に誰も書かない死んだ欄か
-3. 1 と 2 の順番。2 を先にすべき理由はあるか
-4. この案より安く同じ効果が出る形があるか
+| 区分 | 欄 | 扱い |
+|:--|:--|:--|
+| 進行状態（正規表現が省略記法 `{...action, x}`・条件付き spread を拾えなかった） | bunshin.fromVoid、linkNexusCoresChoice.designated、moveCoresFromSpirit.plannedCount・movedSoFar、mutualDestroyChoice・mutualKeepChoice の chosenOwn・chosenOpp、simultaneous.memberChosen | `Runtime<…>` を付ける |
+| カードに書ける欄（どのカードもまだ使っていない） | designate.add、fireEffect.soryoOnly、moveCards.exact・exColor・skipTensho、summon.nameExcludesSelf・requireCandidate（データで使用あり。数え違い）、timedEffect.colorOptional | そのまま |
+| 死んだ欄（書く経路が無い。答えは chosenOption・targetInstanceId で運ばれる） | borrowOpponentAttackEffect.borrowEffectId、bunshinStack.pickedId、flipBunshin.pickedId、redistributeCores.countA、directAttack.designatedIds、removeCores.sideIndex | 消す |
+
+付録の「エンジンが書き込む」216欄も同じ正規表現で判定したので、1 の実装では欄ごとに書く側を確かめ、型に落として typecheck に検証させる。
+
+### 採らなかった案
+
+- **交差型（`XxxAction & XxxProgress`）で分ける**（当初の案）：エンジンが入れ子の action にも印を貼るので（上記）、入れ子の型を2系統にするか cast を大量に入れることになる（Neon の指摘）
+- **型引数 `EffectAction<M>` を通す**（Neon の案）：考え方は同じだが、`EffectDef` から `CardData` まで引数を通すのに型ファイル11本・約70か所を触る。グローバルの印なら切り替えは1か所
+- **進行状態を `progress: {…}` の1欄にまとめる**：エンジン側の読み書きをすべて書き換えることになる
+- **validate に「この種別では使えない欄」の表を足す**：型と表の二重管理になり、新しい進行状態の欄を表に足し忘れると素通りする
 
 ## 付録：データで使われない欄の一覧
 
