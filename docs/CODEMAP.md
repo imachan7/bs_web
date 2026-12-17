@@ -2194,6 +2194,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PlaceCoresTo`（型）：placeCores の取り元と行き先・個数の組み合わせ（#1268）。void／destroyed／paidSpirit は
 - `PlaceCoresGatherFrom`（型）
 - `PlaceCoresCommon`（型）
+- `PlaceCoresGatherAction`（型）：placeCoresGather が受ける枝。単一取り元の枝と混ぜると spread が union になって exactOptionalPropertyTypes で落ちる
 - `EffectAction`（型）
 
 ## server/src/types/effectCounter.ts

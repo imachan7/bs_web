@@ -6,7 +6,7 @@ import { noteKeyword } from "../../../../shared/coverage"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInTrash, stampSoulCorePlaced } from "../soulCore"
 import { fireSoulCorePlaced } from "../soulCorePlaced"
-import type { CardInstance, CardType, EffectAction, GameState, PlaceCoresCommon, PlaceCoresTo, PlayerId, ResolvedTargetFilter } from "../../type"
+import type { CardInstance, CardType, EffectAction, GameState, PlaceCoresCommon, PlaceCoresGatherAction, PlaceCoresTo, PlayerId, ResolvedTargetFilter } from "../../type"
 import { coresForLevel, findInstanceAnywhere, getCard, log, opponentOf } from "../GameState"
 import {
     countEffectCounter,
@@ -31,9 +31,10 @@ import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife
 
 type WidePlaceCores = Extract<EffectAction, { type: "placeCores" }>
 // 単一の取り元・従来の行き先・数値/all の個数だけを受ける形。それ以外は placeCoresGather が処理する。
-// WidePlaceCores は取り元の組み合わせで割れた union（#1268）なので、Omit で潰さず枝ごとに書く
+// WidePlaceCores は取り元の組み合わせで割れた union（#1268）なので、Omit で潰さず枝ごとに書く。
+// paidSpirit は pay が destroyed へ書き換えてから実行するので、この経路には来ない
 export type PlaceCoresAction =
-    | (PlaceCoresCommon & { from: "void" | "destroyed" | "paidSpirit"; to: Exclude<PlaceCoresTo, "self">; count: number | "all" })
+    | (PlaceCoresCommon & { from: "void" | "destroyed"; to: Exclude<PlaceCoresTo, "self">; count: number | "all" })
     | (PlaceCoresCommon & { from: "reserve" | "trash" | "self" | "field" | "life"; to: Exclude<PlaceCoresTo, "self">; count: number | "all" })
 
 // 置き先を問い合わせの区分へ（スピリット・ネクサスはフィールド。トラッシュなどはそのまま＝禁止も上限も掛からない）
@@ -301,7 +302,8 @@ function voidCoreRedirectAction(ctx: ActionCtx, action: WidePlaceCores): WidePla
 }
 
 const placeCoresHandler: ActionHandler<"placeCores"> = (ctx, wide) => {
-    if (!isLegacyPlaceCores(wide)) return placeCoresGather(ctx, wide)
+    // paidSpirit は pay が destroyed へ書き換えるのでここには来ない。来ても gather の取り元に無く置けない（従来どおり）
+    if (!isLegacyPlaceCores(wide)) return placeCoresGather(ctx, wide as PlaceCoresGatherAction)
     let current: PlaceCoresAction = wide
     if (current.from === "void") {
         const redirected = voidCoreRedirectAction(ctx, current)
