@@ -6745,7 +6745,7 @@
      "byBattle": true
     },
     "revived": {
-     "rested": true
+     "rested": false
     }
    }
   ]
