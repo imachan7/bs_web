@@ -1630,8 +1630,6 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         for (const a of actions) {
             if (typeof a.type !== "string") {
                 add(id, "action に type が無い")
-            } else if (INTERNAL_ONLY_ACTIONS.has(a.type)) {
-                add(id, `action.type "${a.type}" は内部専用でカードデータには書けない（${INTERNAL_ONLY_ACTIONS.get(a.type)}）`)
             } else if (!VALID_ACTIONS.has(a.type)) {
                 add(id, `未登録の action.type: "${a.type}"（ハンドラが無いため実行時にクラッシュする）`)
             }
@@ -1643,6 +1641,11 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             }
             // timedEffect の suppressTrigger.trigger も同様に検証する（未登録は無言で何も抑止しない）
             if (a.type === "timedEffect") {
+                // target:"braveHost" は placeUnblockable だけが読む。ほかの内容に書くと対象を引けずに黙って空振りする
+                const content = (a as { content?: { type?: unknown }[] }).content ?? []
+                if ((a as { target?: unknown }).target === "braveHost" && content.some((x) => x.type !== "unblockable")) {
+                    add(id, `timedEffect の target:"braveHost" は content が unblockable だけのときに使える`)
+                }
                 for (const x of (a as { content?: { type?: unknown; trigger?: unknown }[] }).content ?? []) {
                     if (x.type === "suppressTrigger" && (typeof x.trigger !== "string" || !VALID_TRIGGERS.has(x.trigger))) {
                         add(id, `未知の trigger（suppressTrigger）: ${String(x.trigger)}`)
@@ -1702,66 +1705,16 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
 // 実装を別の器へ移し替えたときに旧実装が残りがちで、実際 bpBuffAllByArmorColors は
 // aura 方式へ移行した後も4か月ほど残っていた（2026-08-10 に削除）。
 //
-// ⚠️ 内部専用（他のハンドラが ctx.resolve で呼ぶだけで cards.json には書かない）ものは
-// 正当なので、ここに登録して除外する。**除外理由を必ず書くこと**
-// ここに載せた action.type がカードデータに書かれていたら validate:cards で落とす（2026-09-25）。
-// 「先に仕組みだけ入れる」用途でここに載せない（カードが入った時点で落ちて気づけるが、載せっぱなしの原因になる）
-const INTERNAL_ONLY_ACTIONS = new Map<string, string>([
-    ["renjinDestroyedCount", "perRenjinDestroyedSpirit の battleWon が破壊待機の列で解決する形（battleOutcomeTriggers.ts が集める。BS31-X01-3。カードデータには書かない）"],
-    ["battleOpponentLeftCount", "perBattleOpponentLeft の battleWon が消滅/破壊待機の列で解決する形（battleOutcomeTriggers.ts が集める。BS34-X01-e4。カードデータには書かない）"],
-    ["attackEndedZoneFreeSummonInternal", "アタック終了時の手札/トラッシュ無償召喚（BS34-XX02）が選択待ちと重なったときの再開フレーム（handFreeSummon.ts。カードデータには書かない）"],
-    ["returnOpenedToDeckBottom", "openBothCompareCost が開いた2枚を、それぞれの持ち主のデッキの下へ戻す再開フレーム（logic/actions/revealAction.ts。BS29-081-1。カードデータには書かない）"],
-    ["openBothSummonStep", "openBothSummon で開いた2枚を相手・自分の順に無償召喚するか決める再開フレーム（logic/actions/openBothSummon.ts。P15-19-1。カードデータには書かない）"],
-    ["openBothSummonFinish", "openBothSummon で場に出た両者のスピリットの召喚時効果をまとめて解決する再開フレーム（logic/actions/openBothSummon.ts。P15-19-1。カードデータには書かない）"],
-    ["resolveOwnVanishTriggers", "消滅で誘発した効果の列に「消滅したカード自身の『消滅時』ぜんぶ」を1グループとして入れるための再開フレーム（removal.ts。カードデータには書かない）"],
-    ["bunshinSeparate", "重ねた分身を分離するバトル終了時の予約（keywords/bunshin.ts の bunshinStack が atBattleEnd に積む。カードデータには書かない）"],
-    ["rensaActivated", "【連鎖】の[色]の節（if の then）の解決後に if ハンドラが積む（keywords/rensa.ts。027・033 の「【連鎖】が発揮したとき」用）"],
-    ["keywordActivatedInternal", "キーワードラベルを持つ起動効果の解決完了後に doActivateAbility が sequence の末尾に積む（選択待ちを挟んでも ownKeywordActivated を1回出す。BSC23-001-3。カードデータには書かない）"],
-    ["soulDriveActivated", "pay のコスト moveSoulCore to:\"removed\"（ソウルドライブ）の then と派生効果の解決後に pay が積む（keywords/soulDrive.ts。「自分のソウルドライブの効果発揮後」用。カードデータには書かない）"],
-    ["myUnitActivated", "【マイユニット】の lineUp が B を解いた後に積む（keywords/myUnit.ts。「【マイユニット】で並べたとき」用）"],
-    ["uTriggerCounterUse", "ヒットされた側が手札の【トリガーカウンター】1枚を使う（logic/uTriggerCounter.ts。uTrigger の窓から積まれる内部専用で、カードデータには書かない）"],
-    ["uTriggerCounterBraveAfter", "【トリガーカウンター】のブレイヴの召喚が済んだあと、■の発揮と後回しにした召喚時効果の並べを行う（logic/uTriggerCounter.ts の useTriggerCounter が積む内部専用）"],
-    ["resolveHandFreeSummon", "破壊・アルティメットの召喚で誘発した効果の列に並ぶ、手札の「〜のときコストを支払わずに召喚できる」1枚分（removal.ts。手札が発生源なのでカードデータには書かない）"],
-    ["resolveSoulCoreTrashedAfterEffect", "相手の[ソウルコア]が相手のトラッシュに置かれたとき、派生効果の前に提示し解決後に召喚する再開フレーム（handFreeSummon.ts。カードデータには書かない）"],
-    ["funsaiOnBlock", "ブロック宣言時の同時発揮で【粉砕】を他の誘発と同じ列に並べるための再開フレーム（blockDeclared.ts）"],
-    ["tenshoCoreDump", "【転召】のコア支払いを resolveTensho が内部で呼ぶ"],
-    ["tenshoSubstituteChoice", "【転召】の「疲労で代替する」選択を内部で出す"],
-    ["onstageSubstituteChoice", "【オンステージ】の「ネクサスの疲労で代替する」選択を内部で出す（BSC18-039-1）"],
-    ["revealReturnToDeck", "公開したカードをデッキへ戻す後始末を内部で呼ぶ"],
-    ["fireAgain", "ブレイヴの『合体アタック時』効果の後ろに combinedAttackRepeat.ts が足す「もう1度」の確認（BS22-009 の目印 repeatCombinedAttackMarker が有効なときだけ）"],
-    ["noop", "アクションを解決しない pendingChoice（マジック無効化の確認など）のプレースホルダ"],
-    ["summonSequence", "【転召】の対象選択で中断した召喚の続き（召喚時効果以降）を GameEngine が queue へ積む"],
-    ["tenshoResume", "【転召】の途中で誘発が選択待ちを立てたときの再開専用（resolveTensho が再開フレームへ積む）"],
-    ["grantedTriggerAskInternal", "期間つきで与えた任意の誘発（timedEffect の grantTrigger.optional）を発火時に「発動しますか？」と聞いてから解決する包み（triggers.ts が作る。カードデータは grantTrigger に optional を書く）"],
-    ["askBraveBattleContinueInternal", "ホストの破壊でブレイヴを2つ以上残したとき、選択待ちが挟まって後回しになった「どちらでバトルを継続しますか」を再開スタックから聞き直す包み（brave.ts の maybeAskBattleContinue が積む。カードデータには書かない）"],
-    ["trashReturnToHandInternal", "kind:\"trashReturnOnOwnSpiritDestroyed\"／\"trashReturnOnOwnHeavyExhaust\" の「手札に戻しますか？」に答えたときの解決（トラッシュが発生源なのでカードデータには書かない。26RSD05-012・26RBS02-032）"],
-    ["summonFreeFromTrashIndexInternal", "kind:\"trashSummonOnNameSummoned\" の「召喚しますか？」に答えたときの解決（トラッシュが発生源なのでカードデータには書かない。BS11-004 プロミネンスワイバーン）"],
-    ["summonFreeIndexInternal", "無償召喚の余分（転召の祭壇など）の支払い待ちから再開する内部専用（カードデータには書かない）"],
-    ["summonMillChooseInternal", "効果召喚のコスト支払い時の任意デッキ破棄枚数選択から再開する内部専用（カードデータには書かない）"],
-    ["shoraiDecide", "【招雷】の「発動しますか？」の確認と手札のカード選択に答えたときの解決（keywords/shorai.ts。カードデータには書かない）"],
-    ["queueWhenSummonedInternal", "追加コストの支払いで中断した召喚の再開後に、summon.whenSummoned を並べる（whenSummoned.ts）"],
-    ["shoraiDestroySelfInternal", "【招雷】の召喚の解決後に自己破壊する再開フレーム（Q4813：破壊時効果は召喚の後。keywords/shorai.ts）"],
-    ["shoraiTrashReturnInternal", "kind:\"trashReturnOnShoraiSummon\" の「戻しますか？」の確認とその答え（keywords/shorai.ts。トラッシュが発生源なのでカードデータには書かない）"],
-    ["shoraiTrashReturnCoreInternal", "kind:\"trashReturnOnShoraiSummon\" のコアを置く対象を選んだ再開（keywords/shorai.ts）"],
-    ["trashSummonPaidInternal", "【不死】・ミノガメンの支払い待ちから再開する内部専用（カードデータには書かない）"],
-    ["summonBatchPaidInternal", "summon{from:\"hand\"} の repeatWhileChosen＋payCost を、まとめて選び合計を1回で払う手順で解く内部専用（カードデータには書かない）"],
-    ["exhaustPayDecide", "kind:\"exhaustPreventByPay\" の「払って疲労を防ぐか」の確認に答えたときの解決（exhaustSpirit が内部で出す。BS18-014）"],
-    ["payNegateDecide", "「手札を破棄することで効果を受けない」を払うかの確認を、対象確定後に askPayToNegateIfNeeded が内部で出す（BS08竜騎集う円卓Lv2）"],
-    ["finishMagicUse", "選択待ちで止まったマジックを、解決し終えた時点でトラッシュへ置くために使用の入口が積む（magic/inUse.ts。2026-11-05）"],
-    ["useMagicCard", "支払いの選択で止めたマジックの使用を、払った後に続けるためにプロボケイションの使用が積む（magic/effectUse.ts。#525）"],
-    ["resumeMagicAfterEffects", "選択待ちで止まったマジックの、再発揮の確認と「マジックを使用したとき」の誘発を残りのエントリの後に行うために積む（2026-11-11）"],
-    ["resumeMagicEntry", "選択待ちで止まったマジックの残りのエントリを、条件の判定から解決し直すために runMagicActions が積む（2026-11-05）"],
-    ["resolveOwnBattleLoseTriggers", "BPを比べて破壊された敗者の『バトル時』破壊されたときを、破壊待機の列の1件として destroySpirit が積む（TIMING_CHART ＞６-1。2026-11-05）"],
-    ["resolveOwnDestroyTriggers", "破壊で誘発した効果を1列に並べるとき、破壊されたカード自身の『破壊時』を1グループとして列に入れるために destroySpirit が積む（docs/design/TIMING_CHART.md）"],
-    ["applyNexusReviveOnDestroy", "ネクサスの破壊の列の「疲労させて残す」1件分。カードデータ側では kind:\"reviveOnDestroy\" として書く"],
-    ["applyReviveOnDestroy", "同じ列の「フィールドに残る／戻る」1グループ分。reviveOnDestroy はカードデータ側では kind として書くので、この action 名はカードデータに現れない"],
-    ["resolveFushiSummon", "同じ列の【不死】1枚分。【不死】はカードデータ側では keyword として書くので、この action 名はカードデータに現れない"],
-    ["revealApplyOne", "revealで選ばれた1枚をdestへ送る内部専用（resolveInOrderの再開フレームがこの名前で積む）"],
-    ["revealRest", "revealで選ばれなかった残りをrest先へ送る内部専用（revealApplyOne/revealの内側から積む）"],
-    ["burstMagicFreeOrThenPay", "burstMagicFreeEffect の4択（払う／無償メイン／無償フラッシュ／やめる）の再開用の内部専用"],
-    ["summonBatchFlush", "オープンから複数体を同時に召喚し終えたあと、後回しにした召喚時効果をまとめて発揮する（moveRevealed が積む）"],
-    ["revealFinishSummon", "revealApplyOneのdest:summon（tensho既定）で【転召】の対象選択から中断したときの続き"],
-])
+// 内部専用（エンジンが中断・再開のために自分で積むもの）は正当なので除外する。
+// 一覧はここに手写しせず、型宣言（server/src/types/internalAction.ts の InternalAction）
+// から読む。カードデータに書けないことはカードの型検査（check-card-types）が落とす（#1453）。
+const INTERNAL_ACTIONS = (() => {
+    const src = fs.readFileSync(path.resolve(__dirname, "..", "server", "src", "types", "internalAction.ts"), "utf-8")
+    const types = new Set<string>()
+    for (const m of src.matchAll(/type: "([A-Za-z]+)"/g)) if (m[1]) types.add(m[1])
+    if (types.size === 0) throw new Error("validate-cards: internalAction.ts から内部専用の種別を読めません")
+    return types
+})()
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
 const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05"])
@@ -1883,7 +1836,7 @@ export function findUnusedActions(cards: CardData[]): string[] {
     }
     for (const c of cards) walk(c.effects)
     return [...VALID_ACTIONS]
-        .filter((a) => !used.has(a) && !INTERNAL_ONLY_ACTIONS.has(a) && !AWAITING_MIGRATION.has(a) && !STANDARD_POOL_ONLY.has(a))
+        .filter((a) => !used.has(a) && !INTERNAL_ACTIONS.has(a) && !AWAITING_MIGRATION.has(a) && !STANDARD_POOL_ONLY.has(a))
         .sort()
 }
 
@@ -1930,7 +1883,7 @@ function main(): void {
     for (const a of findUnusedActions(cards)) {
         issues.push({
             cardId: "(全体)",
-            message: `action "${a}" はどのカードにも使われていない（実装だけ残っている可能性。内部専用なら INTERNAL_ONLY_ACTIONS に理由つきで登録する）`,
+            message: `action "${a}" はどのカードにも使われていない（実装だけ残っている可能性。内部専用なら InternalAction（server/src/types/internalAction.ts）へ移す）`,
         })
     }
 

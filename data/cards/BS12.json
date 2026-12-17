@@ -3872,7 +3872,14 @@
         ],
         "optional": false,
         "action": {
-          "type": "grantHostUnblockableThisTurn"
+          "type": "timedEffect",
+          "duration": "turn",
+          "target": "braveHost",
+          "content": [
+            {
+              "type": "unblockable"
+            }
+          ]
         }
       },
       {
