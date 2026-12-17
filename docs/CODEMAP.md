@@ -161,7 +161,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/braveExtraCombine.ts
 
 - `braveSlotsUsed`（fn）：追加枠を除いた、通常の合体数。上限との比較はこちらで行う
-- `extraCombineAllowed`（fn）：このブレイヴを、条件・数を無視した追加の合体として受けられるホストか
+- `extraCombineAllowed`（fn）：このブレイヴを、合体条件・数の両方を無視した追加の合体として受けられるホストか（requireHostBraveName 型のみ）
+- `extraCombineCountAllowed`（fn）：このブレイヴを、合体数の上限に関わらず追加で合体できるホストか（requireHostBraveName 型＋hostName 型）
 
 ## shared/rules/cantRefresh.ts
 
@@ -218,7 +219,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `LifeLossQuery`（型）
 - `lifeLossAllowed`（fn）：ライフを減らす処理の制限を1か所に集めた問い合わせ。0〜amount の「減らせる量」を返す。
 - `cantReduceOpponentLife`（fn）：BS11-X06 Lv3「このスピリットが回復状態の間、相手のライフを減らせない」は『このスピリットのアタック時』の効果なので、
-- `mustAttackThisTurn`（fn）：このターンだけの強制アタック（timedEffect の内容 mustAttack）が、恒久的な constraint:"mustAttack" と同じ扱いで掛かっているか
+- `mustAttackThisTurn`（fn）：このターンだけの強制アタック（timedEffect の内容 mustAttack。指定先なしの通常強制のみ）が、恒久的な constraint:"mustAttack" と同じ扱…
 - `mustAttackFirst`（fn）：「このステップの最初に必ずアタックする」（until:"firstAttack"）を受けているか。受けている間は他のスピリットでアタックできない
 - `canBlockWhileRestedThisTurn`（fn）：このターンだけの疲労状態ブロック許可（timedEffect の内容 canBlockWhileRested。constraint:"canBlockWhileRested" のタ…
 - `protectedByBpUpToSelf`（fn）：constraint:"protectOwnLifeByBpUpToSelf"（BS08空帝竜騎プラチナム）：ブロックされなかったアタッカーの
@@ -257,8 +258,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `cantBlockEffectReason`（fn）：個体に今効いている『ブロックできない』効果の理由（無ければ null）。
 - `cantBlockReason`（fn）：ブロッカー側の「ブロックできない」理由（無ければ null）。canBlock（shared/block.ts）の前半。
 - `blockPaymentRequired`（fn）：このアタッカーをこの個体でブロックするのに支払いが要るか（Q330：支払いが要るブロックでは
-- `mustBeAttackTargetIds`（fn）：constraint "mustBeAttackTarget"：attacker がアタックするとき指定しなければならない相手スピリットの instanceId（無ければ空）
-- `mandatoryAttackTargets`（fn）：mustBeAttackTarget の mandatoryAttack（BS31-048-3）：「可能ならアタックしなければならない」指定先。
+- `mustBeAttackTargetIds`（fn）：constraint "mustBeAttackTarget" ＋ timedEffect mustAttack(targetInstanceId)：attacker がアタックす…
+- `mandatoryAttackTargets`（fn）：mustBeAttackTarget の mandatoryAttack（BS31-048-3）＋ timedEffect mustAttack(targetInstanceId)…
 
 ## shared/rules/coreIntake.ts
 

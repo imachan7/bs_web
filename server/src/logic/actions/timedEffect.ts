@@ -68,8 +68,22 @@ function has(state: GameState, inst: CardInstance, action: TimedEffect): boolean
 }
 
 // src：blockCost の破壊は記録した側の効果として耐性を判定し、「その効果を発揮したスピリット」も誘発へ渡すので（ボーン・キャット。#682）、発生源を記録に残す
-function apply(state: GameState, owner: PlayerId, inst: CardInstance, action: TimedEffect, src?: { sourceType?: CardType; sourceColors?: Color[]; sourceInstanceId?: string }): string {
-    const recorded = action.content.filter(isRecorded)
+function apply(
+    state: GameState,
+    owner: PlayerId,
+    inst: CardInstance,
+    action: TimedEffect,
+    src?: { sourceType?: CardType; sourceColors?: Color[]; sourceInstanceId?: string },
+    self?: CardInstance | null,
+): string {
+    const recorded = action.content
+        .filter(isRecorded)
+        .flatMap((c): Content[] => {
+            if (c.type === "mustAttack" && c.targetSelf === true) {
+                return self ? [{ type: "mustAttack", targetInstanceId: self.instanceId }] : []
+            }
+            return [c]
+        })
     if (src && recorded.some((c) => c.type === "blockCost")) {
         recordTimed(state, { content: recorded, target: { kind: "instance", instanceId: inst.instanceId }, until: action.duration, ownerPid: owner, ...src })
     } else if (recorded.length > 0) pushInstanceRecord(state, owner, inst, recorded, action.duration)
@@ -84,7 +98,7 @@ function apply(state: GameState, owner: PlayerId, inst: CardInstance, action: Ti
 function contentLabel(action: TimedEffect): string {
     const cant = action.content.filter((c) => c.type === "cantAttack" || c.type === "cantBlock").map((c) => (c.type === "cantAttack" ? "アタック" : "ブロック"))
     const bp = action.content.flatMap((c) => (c.type === "bp" ? [`BP${c.amount >= 0 ? "+" : ""}${c.amount}${c.amountCounter !== undefined ? "（数に応じて）" : ""}`] : []))
-    const must = action.content.some((c) => c.type === "mustAttack") ? ["可能ならば必ずアタックする"] : []
+    const must = action.content.flatMap((c) => (c.type === "mustAttack" ? [c.targetSelf ? "可能ならばこのスピリットにアタックする" : "可能ならば必ずアタックする"] : []))
     const suppress = action.content.some((c) => c.type === "suppressTrigger") ? ["効果が発揮されない"] : []
     const disabled = action.content.some((c) => c.type === "effectsDisabled") ? ["効果すべてを失い、新たに得ることもない"] : []
     const vanilla = action.content.some((c) => c.type === "vanillaAs") ? ["効果の記述を持たないスピリットとして扱う"] : []
@@ -458,7 +472,7 @@ function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Tim
         // 付け替えたかは持ち主の答えで見る（該当が元から1体だけでも、付け替えたら後から出たものには効かない。
         // 付け替え先が条件不一致・耐性で受けられないときは settled が空になり誰にも効かない。Q956・Q957）
         if (redirectedTargetId(ctx, action) !== undefined) {
-            for (const s of settled) log(state, apply(state, owner, s, action))
+            for (const s of settled) log(state, apply(state, owner, s, action, undefined, self))
             return
         }
     }
@@ -1482,7 +1496,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
     // 呼び出し側が個体を直接渡してきたとき（選択の再開ではない）
     if (targetInstanceId !== undefined && !action.choosing && !action.picked) {
         const found = candidates.find((s) => s.instanceId === targetInstanceId)
-        log(state, found ? apply(state, owner, found, action) : `${sourceName}：対象がいなかった。`)
+        log(state, found ? apply(state, owner, found, action, undefined, self) : `${sourceName}：対象がいなかった。`)
         return
     }
     const count =
@@ -1513,7 +1527,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
     if (settled === null) return
     for (const id of settled) {
         const s = candidates.find((c) => c.instanceId === id)
-        if (s) log(state, apply(state, owner, s, action))
+        if (s) log(state, apply(state, owner, s, action, undefined, self))
     }
 }
 
@@ -1558,7 +1572,7 @@ function placeAny(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Time
     if (settled === null) return
     for (const id of settled) {
         const s = candidates.find((c) => c.instanceId === id)
-        if (s) log(state, apply(state, owner, s, action))
+        if (s) log(state, apply(state, owner, s, action, undefined, self))
     }
 }
 

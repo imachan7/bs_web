@@ -9,7 +9,7 @@ import type { CardData, CardInstance, FamilyFilter, PlayerId } from "../server/s
 import type { Board } from "./board"
 import { card } from "./cardDb"
 import { effectiveCost } from "./cost"
-import { braveSlotsUsed, extraCombineAllowed } from "./rules/braveExtraCombine"
+import { braveSlotsUsed, extraCombineCountAllowed } from "./rules/braveExtraCombine"
 import { activeConstraints, timedContentsOn, zoneSpiritEffectsDisabled, isFlashLockedFor, matchesBraveCondition, summonMinCores, battlers, hostKindOf } from "./rules"
 
 // 召喚（type:"summon"）で場に出せるカードか。
@@ -134,7 +134,7 @@ export function canCombineBraveCount(board: Board, pid: PlayerId, host: CardInst
         )
         if (card(braveCardId).colors.some((col) => heldColors.has(col))) limit = Math.min(limit, n)
     }
-    return n < limit || extraCombineAllowed(board, pid, host, braveCardId)
+    return n < limit || extraCombineCountAllowed(board, pid, host, braveCardId)
 }
 
 export function combineLimitFor(board: Board, pid: PlayerId, host: CardInstance): number {

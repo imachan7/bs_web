@@ -534,11 +534,12 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "trashReturnOnNameSummoned" // トラッシュにあるこのカード自身の効果：自分のスピリットが召喚されたとき、そのカード名が nameIncludes を含めば手札に戻る（強制。同名が複数あればすべて戻る：Q4462）
+          kind: "trashReturnOnNameSummoned" // トラッシュにあるこのカード自身の効果：自分のスピリット/アルティメットが召喚されたとき、条件（nameIncludes／family／cost）を満たせば手札に戻る（強制。同名が複数あればすべて戻る：Q4462・Q20933）
           levels: null
           nameIncludes?: string
           family?: FamilyFilter // あれば召喚されたカードの系統で見る（OR は判定を参照）
           kinds?: ("spirit" | "ultimate")[] // 無ければ ["spirit"]（既存の挙動）
+          cost?: ResolvedTargetFilter["cost"] // あれば召喚された個体のコストで見る（BSC21-011-1）
       }
     | {
           id: string

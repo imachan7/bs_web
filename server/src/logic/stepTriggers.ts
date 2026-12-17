@@ -429,7 +429,7 @@ export function fireStepTriggers(
             if (e.effect.optional && e.effect.action.type === "moveCards" && e.effect.action.requireCandidate === true && moveCardCandidates(state, e.pid, e.effect.action, undefined, e.inst.cardId).length === 0) return
             // 「〜できる」（optional）は実対戦では発動可否を確認する（triggered と同じ扱い）
             if (e.effect.optional && state.interactiveTargets) {
-                requestActivationConfirm(state, e.pid, activationPrompt(e.inst), e.effect.action, e.inst, byName ? { instanceId: e.inst.instanceId, effectId: e.effect.id } : undefined)
+                requestActivationConfirm(state, e.pid, activationPrompt(e.inst), e.effect.action, e.self, byName ? { instanceId: e.inst.instanceId, effectId: e.effect.id } : undefined, { sourceCardId: e.inst.cardId, sourceInstanceId: e.inst.instanceId })
                 return
             }
             // 効果の発生源をログに残す（2026-08-02 UI担当からの指摘）。

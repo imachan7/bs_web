@@ -154,12 +154,18 @@ const refreshSelfBraveThenCombineHandler: ActionHandler<"refreshSelfBraveThenCom
 }
 
 // 付け替えの下準備：合体中のブレイヴを元のホストから外し、combinedBraves から抜く。
-// 分離ではないのでスピリット状態には戻さず、疲労も引き継がない（元のホストの状態も変えない）。
-// 直後に attachBrave する前提で、疲労の合成は attachBrave 側がそのまま行う
-function unlinkCombinedBrave(state: Parameters<ActionHandler<"combineOwnBrave">>[0]["state"], owner: PlayerId, brave: CardInstance): void {
+// 分離ではないのでスピリット状態には戻さない（元のホストの状態も変えない）。
+// inheritRested：元のホストが疲労していれば合体先も疲労する効果（Q20923）では、元のホストの疲労状態をブレイヴへ写してから attachBrave の疲労合成へ渡す
+function unlinkCombinedBrave(
+    state: Parameters<ActionHandler<"combineOwnBrave">>[0]["state"],
+    owner: PlayerId,
+    brave: CardInstance,
+    inheritRested = false,
+): void {
     const player = state.players[owner]
     const host = battlers(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId))
     if (host) {
+        if (inheritRested) brave.isRested = host.isRested
         host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
         if (host.braveRefs.length === 0) delete host.braveRefs
     }
@@ -278,9 +284,54 @@ const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) =
             player.field.combinedBraves.find((sp) => sp.instanceId === action.chosenBraveInstanceId)
         const host = battlers(player).find((sp) => sp.instanceId === targetInstanceId)
         if (brave && host) {
-            if (brave.braveCombined === true) unlinkCombinedBrave(state, owner, brave)
+            if (brave.braveCombined === true) unlinkCombinedBrave(state, owner, brave, action.selfBrave === true)
             attachBrave(state, owner, host, brave)
         }
+        return
+    }
+
+    // selfBrave：合体中の発生源ブレイヴ自身を、現在のホスト以外の自分のスピリットへ合体し直す（BSC21-007-2。Q20923）
+    if (action.selfBrave) {
+        const brave = ctx.srcInstanceId !== undefined ? player.field.combinedBraves.find((b) => b.instanceId === ctx.srcInstanceId) : undefined
+        if (!self || !brave) {
+            log(state, `${sourceName}：合体させられるブレイヴがいなかった。`)
+            return
+        }
+        if (activeConstraints(state, owner, self).some((c) => c.type === "cantSeparate")) {
+            log(state, `${sourceName}：分離できないため合体できなかった。`)
+            return
+        }
+        const hostOpts = { hostKinds: action.hostKinds, hostUncombinedOnly: action.hostUncombinedOnly }
+        const open = new Set(
+            targetableSpirits(state, owner, () => true, action.hostKinds?.includes("ultimate") ? { kinds: ["spirit", "ultimate"] } : undefined).map((s) => s.instanceId),
+        )
+        const hosts = braveCombineCandidates(state, owner, brave.cardId, hostOpts).filter(
+            (id) => id !== self.instanceId && id !== brave.instanceId && open.has(id),
+        )
+        if (hosts.length === 0) {
+            log(state, `${sourceName}：合体させられるスピリットがいなかった。`)
+            return
+        }
+        if (state.interactiveTargets && hosts.length >= 2 && targetInstanceId === undefined) {
+            requestChoice(
+                state,
+                owner,
+                `${sourceName}：${getCard(brave.cardId).name}を合体させる他の自分のスピリットを選んでください`,
+                hosts,
+                false,
+                { ...action, chosenBraveInstanceId: brave.instanceId },
+                self,
+            )
+            return
+        }
+        const hostId = targetInstanceId !== undefined && hosts.includes(targetInstanceId) ? targetInstanceId : hosts[0]
+        const host = battlers(player).find((sp) => sp.instanceId === hostId)
+        if (!host) {
+            log(state, `${sourceName}：合体させられるスピリットがいなかった。`)
+            return
+        }
+        unlinkCombinedBrave(state, owner, brave, true)
+        attachBrave(state, owner, host, brave)
         return
     }
 

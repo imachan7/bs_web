@@ -20,7 +20,7 @@ import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectiveCost } from "../cost"
-import { combineOwnBraveCandidates } from "../summon"
+import { braveCombineCandidates, combineOwnBraveCandidates } from "../summon"
 import { summonVoidToll } from "./summonToll"
 import { summonMinCores } from "./summonLevelCost"
 import { uTriggerDestroyBpBonusOn, activeConstraints, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
@@ -524,6 +524,12 @@ function activatableAbilityOf(
         if (e.condition === "selfAttacking" && board.battle?.attackerInstanceId !== host.instanceId) continue
         if (e.condition === "selfBlocking" && !battleBlockerIds(board.battle).includes(host.instanceId)) continue
         if (e.action.type === "combineOwnBrave" && e.action.hostSelf && braveCombineOntoSelfCandidates(board, pid, source, e.action).length === 0) continue
+        if (
+            e.action.type === "combineOwnBrave" &&
+            e.action.selfBrave &&
+            (activeConstraints(board, pid, host).some((c) => c.type === "cantSeparate") ||
+                braveCombineCandidates(board, pid, source.cardId, { hostKinds: e.action.hostKinds, hostUncombinedOnly: e.action.hostUncombinedOnly }).filter((id) => id !== host.instanceId && id !== source.instanceId).length === 0)
+        ) continue
         if ((e.cost !== undefined || e.action.type === "pay") && !activatedActionResolvable(board, pid, source, e.action)) continue
         // 「ターンに1回」：既定は発生源1体につき1回。onceScope:"name" は同名で1回（キーは server/src/logic/oncePerTurn.ts の onceNameKey と同じ）
         if (e.oncePerTurn) {

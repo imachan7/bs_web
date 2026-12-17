@@ -25,7 +25,7 @@ import { ownSummonedHandItems, presentSoulCoreTrashedHandCards, resolveSoulCoreT
 import { effectiveCost, zoneCardCostAs } from "../../../shared/cost"
 import { askSummonMillCount } from "./summonMillCost"
 import { triggerCounterFree } from "../../../shared/rules/triggerCounterFree"
-import { cardHasColor, handSummonCostPayable, hasKeyword, instColors, instIsVanilla, isOnFieldAnyZone, matchesCostFilter } from "../../../shared/rules"
+import { cardHasColor, handSummonCostPayable, hasKeyword, instColors, instIsVanilla, instMatchesCostFilter, isOnFieldAnyZone, matchesCostFilter } from "../../../shared/rules"
 import { isSpiritCard, matchesPick } from "./actions/revealAction"
 import { resolveTensho } from "./keywords/tensho"
 import { placeSoulCoreOnSummoned, soulCoreInReserve } from "./soulCore"
@@ -166,6 +166,8 @@ function trashReturnOnNameSummonedMatches(
     const summonedCard = getCard(summoned.cardId)
     const kinds = e.kinds ?? ["spirit"]
     if (!kinds.includes(summonedCard.type as "spirit" | "ultimate")) return false
+    if (e.cost !== undefined && !instMatchesCostFilter(summoned, e.cost)) return false
+    if (e.nameIncludes === undefined && e.family === undefined) return e.cost !== undefined
     return (
         (e.nameIncludes !== undefined && summonedCard.name.includes(e.nameIncludes)) ||
         (e.family !== undefined && matchesFamilyFilter(state, pid, summoned, e.family))
