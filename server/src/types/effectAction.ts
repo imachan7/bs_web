@@ -74,6 +74,79 @@ declare global { interface ActionMode {} }
 // エンジンが中断・再開で運ぶ進行状態の欄。カードデータには書けない（runtimeMode.ts）
 export type Runtime<T> = ActionMode extends { run: true } ? T : never
 
+// moveCards の行き先で読む欄を分ける（#1268 ③の1つ目、#1466）。召喚だけの欄を手札行き等に書いても
+// エンジンが読まず無言で消える組み合わせを型で書けなくする。downTo（手札→トラッシュ専用）と
+// askAll（一括召喚の確認）は意味に合わせて枝専用にし、入口では読む前に dest で絞る。
+// summonOrPlace は召喚の枝（配置側で pay:"fieldCoresOnly" は読まれないが、値を消すのは挙動に関わるので別）。
+// upTo は共通（BS26-008 の revealed→hand count:"all" で読まれない件はハンドラの読み漏れとして #1469 で別に扱う）。
+export type MoveCardsCommon = {
+    type: "moveCards"
+    unlessSameNameOnField?: true
+    from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic"
+    alsoFrom?: "trash"
+    pendingZone?: Runtime<"hand" | "trash" | "fieldMagic">
+    declinable?: true
+    side?: "opponent"
+    chooserIsTarget?: true
+    pick?: CardPick
+    upTo?: true
+    onlyEventCard?: true
+    onlyCardIds?: Runtime<string[]>
+    hitCardOnly?: true
+    optional?: true
+    ask?: true
+    orHand?: true
+    requireCandidate?: true
+    lastMovedOnly?: true
+    fromEvent?: true
+    done?: Runtime<string[]>
+    asked?: Runtime<true>
+}
+// count / countCounter / costBudget の「どれか1つは必須」の交差は両枝に掛ける
+export type MoveCardsCount =
+    | { count: number | "all"; countCounter?: EffectCounter; costBudget?: number }
+    | { costBudget: number; count?: number | "all"; countCounter?: EffectCounter }
+    | { countCounter: EffectCounter; count?: number | "all"; costBudget?: number }
+
+export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
+    dest: "summon" | "summonOrPlace"
+    picks?: CardPick[]
+    slotPicked?: Runtime<(number | null)[]>
+    picksQueue?: Runtime<string[]>
+    askAll?: true
+    ignoreSummonCondition?: true
+    tensho?: "asIfDone" | "none"
+    noSummonEffects?: true
+    returnToDeckBottomAtEndStep?: true
+    atEndStep?: EffectAction
+    pay?: "cost"
+    payRequirement?: "soulCore"
+    fullReduction?: true
+    reserveOnly?: true
+    skipOnSummon?: true
+    skipTensho?: true
+    summonedBy?: string
+    destroyAtBattleEnd?: true
+    combineIndex?: Runtime<number>
+    combineToEach?: { filter: TargetFilter }
+    combinePairs?: Runtime<{ hostId: string; deckIdx: number }[]>
+    combineSkipped?: Runtime<string[]>
+}
+
+export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
+    dest: "hand" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "placeNexus" | "cast" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
+    exact?: true
+    exColor?: Color
+    downTo?: number
+    handDiscardModApplied?: Runtime<true>
+    ignoreBurstCondition?: Runtime<true>
+    revealed?: Runtime<true>
+    picked?: Runtime<number[]>
+    pay?: "cost" | "fieldCoresOnly"
+}
+
+export type MoveCardsAction = MoveCardsSummonAction | MoveCardsOtherAction
+
 export type EffectAction =
  | { type: "draw"; count: number; side?: "own" | "both" | "opponent"; fillTo?: number; optional?: true; confirmed?: Runtime<true>; costSkipCoreStep?: true; countCounter?: EffectCounter; countMax?: number; costSacrificeChosen?: Runtime<true>; nth?: number; drawDoublePaid?: Runtime<string | "asking" | "declined">} // 自分がデッキから引く。nth＝デッキの上から nth 枚目を引く（上の nth-1 枚はそのまま残す）。デッキが nth 枚未満なら引かない（2026-11-20）。countMaxはmill.countMaxと同義。side:"both"は自分→相手の順の両者、side:"opponent"は相手だけ（BS30-083-1）、省略時は自分のみ。costSkipCoreStep＝そのコアステップの処理を支払いに使う（GameState.coreStepSkipped）。drawDoublePaid は drawDouble の払い（BS24-094）の答えを運ぶ内部用（払ったネクサスのinstanceId／聞いた直後／払わない）。fillTo＝手札がその枚数になるまで引く（count は見ない。0〜N の upTo とは別の意味）
  | ({ type: "destroy"; picked?: Runtime<PickedTargets>; eachFilter?: ResolvedTargetFilter[]; eachChosen?: Runtime<string[]>; eachOwnSymbolColor?: true; filter?: TargetFilter; anyMax?: Runtime<number>; budget?: { by: "bp" | "cost"; amount?: number; fromFamilyBpSum?: FamilyFilter; counter?: EffectCounter; atLeast?: "paidCost" | number }; suppressOnDestroy?: true; suppressOwnEffects?: true; braveCantRemain?: true; chosenIds?: Runtime<string[]>; asCost?: true; choosing?: Runtime<true>; voidCoreToSelfPerDestroyed?: true; countCounter?: EffectCounter; countPerOpponentTrashMagicColors?: boolean; anySide?: true; side?: "own" | "both"; excludeTarget?: true; eventTargetOnly?: true; chooserIsTarget?: true; drawPerDestroyed?: number; millPerDestroyed?: number; addBpSymbolsToSelf?: true; thenDrawFixed?: number; lowestCost?: true; highestCost?: true; kindSwitch?: Runtime<"asked" | "done">; costSacrificeChosen?: Runtime<true>; upTo?: true; nexus?: "only"; levelFilter?: number[]; target?: "self"; nexusProgress?: Runtime<{ s: number; i: number; d: number }>; nexusExcludeIds?: Runtime<string[]>; awaiting?: Runtime<true>; recordAppend?: Runtime<true>; forbidOpponentDestroyBurst?: true; ifBraveRemained?: EffectAction; destroyRedirect?: { kind: "coresToVoidByLevel" } | { kind: "toDeckBottom" } } & ({ count: number | "any"; all?: true } | { all: true; count?: number | "any" })) // 相手スピリットを破壊（既定。nexus:"only"＝ネクサスを破壊（levelFilter は表示レベルで判定。anySide は自分か相手のネクサスを持ち主が選び非対話は相手側優先。side:"both"＝両陣営それぞれ。awaiting／nexusProgress／nexusExcludeIds は再入用の内部軸。nexusExcludeIds＝ネクサス破壊で破壊耐性により破壊できなかった個体を、残りの候補から外す印。#858）。target:"self"＝このカード自身を破壊（ネクサス自身も可）。side:"own"は自分側で、選ぶのは持ち主＝pay { cost: destroy{side:"own"} } の器）。upTo＝0〜count の好きな数（非対話は count 体まで破壊）。anyMax は内部用（pay が後半を解決しきれる数として渡す「好きなだけ」の上限。BS32-074-1・PB13-02）。thenDrawFixed は破壊処理後に発火（「その後」＝0体でも）。lowestCost は自動選択の基準をコスト最小にする（同コストはBP最大）。drawPerDestroyed は「残る」で残った個体を数えない。addBpSymbolsToSelf＝破壊した個体の破壊した時点の実効BPとシンボルすべて（合体ブレイヴ分・追加分込みの内訳）を、このバトルの間 self へ追加する（SJ15-09-1。内訳は破壊バッチの after 引数で運び、実際に破壊できたときだけ追加する。self 自身を破壊したら追加先が無いので何も起きない）。chooserIsTarget は破壊される側（相手）が選ぶ（実行は発生源の持ち主の効果）。filter省略時はBP不問。anySide の自動選択は実効BP最大（同値は相手側優先）。excludeTarget は誘発が渡す targetInstanceId を避ける。recordAppend は「残りN体」の分割再開フレームの内部印：lastMoved への記録を上書きでなく追記にする（選択のたびに再入しても「この効果で破壊した1体につき」が全数を見られる） // braveCantRemain＝この効果で合体スピリットを破壊したとき、ブレイヴはスピリット状態で残せない（残す確認を出さずトラッシュへ。BS22-016） // ifBraveRemained＝この効果で破壊した合体スピリットのブレイヴがフィールドに残ったときにだけ解決する（破壊できなかった・残さなかったときは解決しない。BS25-074）
@@ -234,7 +307,8 @@ export type EffectAction =
  // interactiveTargets が無い（テスト・自動解決）ときは modes の先頭を選ぶ決定的簡略化
  // pickCountが数値（2以上）のとき「N枚まで」＝1枚ずつ選び、途中でやめられる（BS16-044）。非対話時は
  // matchesPickに合うものを前からN枚まで自動で選ぶ
- | ({ type: "moveCards"; unlessSameNameOnField?: true; from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic"; alsoFrom?: "trash"; pendingZone?: Runtime<"hand" | "trash" | "fieldMagic">; declinable?: true; side?: "opponent"; chooserIsTarget?: true; pick?: CardPick; picks?: CardPick[]; slotPicked?: Runtime<(number | null)[]>; picksQueue?: Runtime<string[]>; upTo?: true; exact?: true; onlyEventCard?: true; onlyCardIds?: Runtime<string[]>; hitCardOnly?: true; dest: "hand" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "summon" | "placeNexus" | "cast" | "summonOrPlace" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"; exColor?: Color; downTo?: number; optional?: true; ask?: true; askAll?: true; handDiscardModApplied?: Runtime<true>; ignoreBurstCondition?: Runtime<true>; ignoreSummonCondition?: true; tensho?: "asIfDone" | "none"; noSummonEffects?: true; orHand?: true; returnToDeckBottomAtEndStep?: true; atEndStep?: EffectAction; pay?: "cost" | "fieldCoresOnly"; payRequirement?: "soulCore"; fullReduction?: true; reserveOnly?: true; skipOnSummon?: true; skipTensho?: true; summonedBy?: string; requireCandidate?: true; lastMovedOnly?: true; fromEvent?: true; revealed?: Runtime<true>; destroyAtBattleEnd?: true; picked?: Runtime<number[]>; done?: Runtime<string[]>; asked?: Runtime<true>; combineIndex?: Runtime<number>; combineToEach?: { filter: TargetFilter }; combinePairs?: Runtime<{ hostId: string; deckIdx: number }[]>; combineSkipped?: Runtime<string[]>} & ({ count: number | "all"; countCounter?: EffectCounter; costBudget?: number } | { costBudget: number; count?: number | "all"; countCounter?: EffectCounter } | { countCounter: EffectCounter; count?: number | "all"; costBudget?: number })) // カードを選んで動かす統合の器。from:"fieldMagic"＝場に残るマジック（dest は trash／hand。BSC18-008）。alsoFrom:"trash"＝from:"hand"／"fieldMagic" のときトラッシュからも選ぶ（BS29-062-1。pendingZone は内部用）。combineToEach＝from:"deck" dest:"summon" 専用。filter に合う自分のスピリットそれぞれに別のデッキのブレイヴを1枚ずつ、全員ぶん選んでから同時に直接合体で召喚する（combinePairs は選び途中の組・内部用。ホストごとに「付けない」で飛ばせる＝combineSkipped）。combineIndex は内部用（ブレイヴの合体先の選択待ちからの再開。BRAVE.md §12.6）。from:"deck"＝自分のデッキ全体から選ぶ（選ぶ本人にだけ中身を見せる。PendingChoice.cardIds）。ask＝「〜すべてを〜できる」：動かす前に「発動する」を1回確認する（断れば動かさず次の手順へ。候補0枚なら聞かない。非対話は発動する扱い）。askAll＝from:"revealed"＋count:"all"＋pick の一括召喚の前に、召喚できる候補が1枚以上あるときだけ1回確認する（断れば召喚せず、カードは公開ゾーンに残る。BS28-034）。handDiscardModApplied は内部用（ownHandDiscardMod の減算済みの印。count を直して入り直したあとの再入で二重に引かない）。picked・done・asked は内部用。countCounter＝count×カウンタの値を枚数に。costBudget＝「コスト合計N以下」（大きい順に自動で選ぶ簡略化）。onlyEventCard＝きっかけの破壊で落ちたカードだけ（burst.destroyedAsTarget が targetInstanceId の枠に入れた cardId）。chooserIsTarget＝ゾーンの持ち主が選ぶ（「相手は、相手の手札1枚を〜」）。lastMovedOnly＝直前の動作で動いたカードだけ（同じ cardId は区別しない簡略化）。fromEvent＝from:"trash"限定、その回に破棄されたカード（state.lastDeckMill）だけ。dest の summon/placeNexus/cast は1枚ずつ送ってから残りを選び直す。exact＝upTo と併用し、ちょうど count 枚か0枚（途中でやめたり候補が足りないときは1枚も動かさない）。pay 省略時はコストを支払わない。pay:"cost"＝通常のコスト（リザーブとフィールドのコア）、"fieldCoresOnly"＝フィールドのコアだけ（placeNexus）。summonedBy＝召喚経路の記録（【Fチェンジ】は "fchange"、【操霊】は "soryo"＝selfSummonCost.viaSoryo もこれで判じる）。requireCandidate＝候補が1枚も無ければ起動そのものを断る（RuleValidator）。downTo＝from:"hand" で手札がこの枚数になるまで（count を解いた時点の手札で決める）。手札から dest:"trash" は「破棄する」（手札を破棄できない効果があれば何もしない）。「好きなだけ破棄する」は count:"all"＋upTo。from:"revealed"＝pick を書かず count:"all" で dest がデッキ/トラッシュ/手札なら「残り」（deckTopOrBottom＝上か下かを1回選ぶ。デッキへは戻す順番を選ばせる）、それ以外は選んだカードを1枚ずつ revealApplyOne へ送る。count:1 の自動選択はコスト最大、2以上は前から。lastMoved は書かない：オープンの記録を「オープンしたカードが〜なら」が読むため
+ | MoveCardsSummonAction
+ | MoveCardsOtherAction // カードを選んで動かす統合の器。from:"fieldMagic"＝場に残るマジック（dest は trash／hand。BSC18-008）。alsoFrom:"trash"＝from:"hand"／"fieldMagic" のときトラッシュからも選ぶ（BS29-062-1。pendingZone は内部用）。combineToEach＝from:"deck" dest:"summon" 専用。filter に合う自分のスピリットそれぞれに別のデッキのブレイヴを1枚ずつ、全員ぶん選んでから同時に直接合体で召喚する（combinePairs は選び途中の組・内部用。ホストごとに「付けない」で飛ばせる＝combineSkipped）。combineIndex は内部用（ブレイヴの合体先の選択待ちからの再開。BRAVE.md §12.6）。from:"deck"＝自分のデッキ全体から選ぶ（選ぶ本人にだけ中身を見せる。PendingChoice.cardIds）。ask＝「〜すべてを〜できる」：動かす前に「発動する」を1回確認する（断れば動かさず次の手順へ。候補0枚なら聞かない。非対話は発動する扱い）。askAll＝from:"revealed"＋count:"all"＋pick の一括召喚の前に、召喚できる候補が1枚以上あるときだけ1回確認する（断れば召喚せず、カードは公開ゾーンに残る。BS28-034）。handDiscardModApplied は内部用（ownHandDiscardMod の減算済みの印。count を直して入り直したあとの再入で二重に引かない）。picked・done・asked は内部用。countCounter＝count×カウンタの値を枚数に。costBudget＝「コスト合計N以下」（大きい順に自動で選ぶ簡略化）。onlyEventCard＝きっかけの破壊で落ちたカードだけ（burst.destroyedAsTarget が targetInstanceId の枠に入れた cardId）。chooserIsTarget＝ゾーンの持ち主が選ぶ（「相手は、相手の手札1枚を〜」）。lastMovedOnly＝直前の動作で動いたカードだけ（同じ cardId は区別しない簡略化）。fromEvent＝from:"trash"限定、その回に破棄されたカード（state.lastDeckMill）だけ。dest の summon/placeNexus/cast は1枚ずつ送ってから残りを選び直す。exact＝upTo と併用し、ちょうど count 枚か0枚（途中でやめたり候補が足りないときは1枚も動かさない）。pay 省略時はコストを支払わない。pay:"cost"＝通常のコスト（リザーブとフィールドのコア）、"fieldCoresOnly"＝フィールドのコアだけ（placeNexus）。summonedBy＝召喚経路の記録（【Fチェンジ】は "fchange"、【操霊】は "soryo"＝selfSummonCost.viaSoryo もこれで判じる）。requireCandidate＝候補が1枚も無ければ起動そのものを断る（RuleValidator）。downTo＝from:"hand" で手札がこの枚数になるまで（count を解いた時点の手札で決める）。手札から dest:"trash" は「破棄する」（手札を破棄できない効果があれば何もしない）。「好きなだけ破棄する」は count:"all"＋upTo。from:"revealed"＝pick を書かず count:"all" で dest がデッキ/トラッシュ/手札なら「残り」（deckTopOrBottom＝上か下かを1回選ぶ。デッキへは戻す順番を選ばせる）、それ以外は選んだカードを1枚ずつ revealApplyOne へ送る。count:1 の自動選択はコスト最大、2以上は前から。lastMoved は書かない：オープンの記録を「オープンしたカードが〜なら」が読むため
  | { type: "removeDeckFromGame" } // 自分のデッキすべてを除外ゾーン（PlayerState.excludedCards。保存則は数える）へ移す。以後どのゾーンにも戻らない
  | { type: "shuffleDeck" } // 自分のデッキをシャッフルする
  | { type: "skipDrawStep" } // このドローステップのドローを行わない（「ドローしないことで」の支払い。step.beforeDraw から呼ぶ）

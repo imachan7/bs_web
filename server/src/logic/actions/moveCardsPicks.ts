@@ -1,13 +1,14 @@
 // 枠ごとに異なる絞り込みで同時にカードを選んで動かす処理（moveCards.picks。Q25449）
 import type { ActionCtx } from "./types"
-import type { CardPick, EffectAction, GameState, PlayerId } from "../../type"
+import type { CardPick, GameState, MoveCardsSummonAction, PlayerId } from "../../type"
 import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { flushSummonBatch, startSummonBatch } from "../summon"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { recordMoved } from "../record"
 
-type MoveCards = Extract<EffectAction, { type: "moveCards" }>
+// picks は召喚の枝だけの欄（#1466）
+type MoveCards = MoveCardsSummonAction
 type PickCandidateFn = (pick: CardPick) => number[]
 
 function zoneOf(state: GameState, pid: PlayerId, from: MoveCards["from"]): string[] {
