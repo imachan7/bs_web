@@ -688,7 +688,8 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
     // 動かした分を記録し、同時召喚の召喚時効果をここでまとめて発揮する
     if (action.count === "all" && action.done !== undefined && (action.asked === true || cands.length === 0)) {
         recordMoved(state, action.done)
-        if (action.done.length > 0 && state.summonBatch !== undefined) flushSummonBatch(state, owner)
+        // 同時召喚バッチの発揮は召喚系だけ。手札行き等で外側のバッチを途中で発揮しない（#1469）
+        if ((dest === "summon" || dest === "summonOrPlace") && action.done.length > 0 && state.summonBatch !== undefined) flushSummonBatch(state, owner)
         return
     }
     // オープン中から動かした枚数も記録する（「その中の〜1枚につき」が revealOpen の記録＝オープンした全枚数を拾わないように）
@@ -724,16 +725,16 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
             })
             return
         }
-        // 対話で召喚する「好きなだけ」（upTo）と、候補にブレイヴがいる場合はまとめて送らず1枚ずつ送る。
+        // 対話の「好きなだけ」（upTo、行き先不問。#1469）と、召喚で候補にブレイヴがいる場合はまとめて送らず1枚ずつ送る。
         // まとめて送ると、選ぶ／選ばないも、ブレイヴの合体先選択（BRAVE.md §12.6）も聞く機会がない（#1430）。
-        // 送った分は done に積んで同じ手順へ戻り、終わりに記録と同時召喚の発揮をまとめる
+        // 送った分は done に積んで同じ手順へ戻り、終わりに記録と（召喚系は）同時召喚の発揮をまとめる
         const sequential =
             state.interactiveTargets &&
-            (dest === "summon" || dest === "summonOrPlace") &&
-            (action.upTo === true || ids.some((id) => getCard(id).type === "brave"))
+            (action.upTo === true ||
+                ((dest === "summon" || dest === "summonOrPlace") && ids.some((id) => getCard(id).type === "brave")))
         if (sequential) {
             const done = action.done ?? []
-            if (done.length === 0 && ids.length >= 2) startSummonBatch(state)
+            if ((dest === "summon" || dest === "summonOrPlace") && done.length === 0 && ids.length >= 2) startSummonBatch(state)
             // distinctNames：既に送ったカードと同名の候補は選べない
             const doneNames = new Set(done.map((id) => getCard(id).name))
             const seenNames = new Set<string>()
@@ -745,14 +746,14 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
             })
             if (pickable.length === 0) {
                 recordMoved(state, done)
-                if (done.length > 0 && state.summonBatch !== undefined) flushSummonBatch(state, owner)
+                if ((dest === "summon" || dest === "summonOrPlace") && done.length > 0 && state.summonBatch !== undefined) flushSummonBatch(state, owner)
                 return
             }
             if (action.upTo === true) {
                 suspend(state, {
                     pid: owner,
                     kind: "card",
-                    prompt: `${sourceName}：召喚するカードを選んでください（好きなだけ。選ばずに終えることもできる）`,
+                    prompt: `${sourceName}：${dest === "hand" ? "手札に加える" : dest === "summon" || dest === "summonOrPlace" ? "召喚する" : ""}カードを選んでください（好きなだけ。選ばずに終えることもできる）`,
                     candidates: [],
                     cardZone: "reveal",
                     cardIndices: pickable,
