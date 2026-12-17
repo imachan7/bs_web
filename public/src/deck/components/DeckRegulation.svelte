@@ -7,6 +7,8 @@
     import { deckCards } from "../state/deck.svelte"
 
     const expanded = new SvelteSet<number>()
+    // 既定は畳む（2026-12-18 ユーザー「畳んで出てくる感じで」）。畳んでいても使える時代の数は見出しに出す
+    let sectionOpen = $state(false)
 
     const rows = $derived.by(() => {
         if (!cardStore.loaded || !cardStore.banlistLoaded || deckCards.size === 0) return []
@@ -18,6 +20,8 @@
         }))
     })
 
+    const passCount = $derived(rows.filter((r) => r.problems.length === 0).length)
+
     function toggle(era: number): void {
         if (expanded.has(era)) expanded.delete(era)
         else expanded.add(era)
@@ -26,7 +30,11 @@
 
 {#if rows.length > 0}
     <section class="reg-section" aria-label="時代ごとの禁止・制限">
-        <h2>時代ごとの禁止・制限</h2>
+        <button type="button" class="reg-toggle" aria-expanded={sectionOpen} onclick={() => (sectionOpen = !sectionOpen)}>
+            <span>時代ごとの禁止・制限（{rows.length}時代中{passCount}で使える）</span>
+            <span>{sectionOpen ? "△" : "▽"}</span>
+        </button>
+        {#if sectionOpen}
         <div class="list reg-list">
             {#each rows as row (row.era)}
                 <div class="reg-item">
@@ -57,12 +65,13 @@
                 </div>
             {/each}
         </div>
+        {/if}
     </section>
 {/if}
 
 <style>
     .reg-section { flex-shrink: 0; }
-    h2 { margin: 4px 0; font-size: 14px; color: #ffd968; }
+    .reg-toggle { display: flex; justify-content: space-between; margin-top: 12px; width: 100%; background: transparent; border: 0; border-top: 1px solid #33363d; border-radius: 0; padding: 10px 2px; font-size: 12px; font-weight: bold; color: #ccc; }
     .reg-list { background: #14161f; border-radius: 8px; padding: 4px 6px; }
     .reg-item + .reg-item { border-top: 1px solid #33363d; }
     .reg-row {

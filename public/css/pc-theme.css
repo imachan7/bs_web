@@ -2142,7 +2142,8 @@
         border: 1px solid var(--t-border-strong);
         border-radius: 0;
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .stats .toggle {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .stats .toggle,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .reg-toggle {
         border: none;
         border-top: 1px solid var(--t-border-strong);
         background: transparent;

@@ -2975,6 +2975,9 @@ const SCENES = [
       for (let i = 0; i < 40 && !doc.querySelector(".reg-section"); i++) await sleep(150)
       const sec = doc.querySelector(".reg-section")
       if (!sec) throw new Error("時代ごとの禁止・制限の欄が出ていない")
+      if (sec.querySelector(".reg-item")) throw new Error("時代ごとの禁止・制限が開いたまま出ている（既定は畳む）")
+      sec.querySelector(".reg-toggle")?.click()
+      for (let i = 0; i < 20 && !sec.querySelector(".reg-item"); i++) await sleep(100)
       const items = [...sec.querySelectorAll(".reg-item")]
       if (items.length !== 6) throw new Error(`時代の行が6つでない: ${items.length}`)
       if (isMobile) {
