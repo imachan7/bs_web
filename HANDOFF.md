@@ -25,6 +25,8 @@
 
 - カードデータは `npm run typecheck` で型検査される（#1289。既存の食い違いは `data/card-types-baseline.json`）。**ベースラインは並行 PR で必ず衝突する**：衝突したら main の版を取って `npm run card-types:update` で作り直す
 - 型の正規化の方針（ユーザー了承の #1268 に沿って Claude が決めた）：count を省略できるのは all:true・target:"self" などの欄があるときだけ（count を省略可にする案は書き忘れを通すので採らない）／triggered の optional は省略せず明示する（「〜することで」は pay が確認を出すので false）／side は既定と同じ値の明示形を消す（destroy・exhaust は `side === undefined` のときだけ付与の kindSwitch の確認を出すため、明示形でその確認が消えていた）
+- **型の optional を減らす（12-17 決定・[ACTION_DATA_VS_RUNNING.md](./docs/design/ACTION_DATA_VS_RUNNING.md)）**：未使用の欄の大半はエンジンが再開で運ぶ進行状態。欄に `Runtime<T>`（グローバルの印 `ActionMode` で切り替え。印はエンジン側の `runtimeMode.ts` だけ）を付け、カードの検査のときだけ `never` にする。交差型で分ける案は、入れ子にも印を貼るので採らない（Neon の指摘、triggers.ts:971 で確認）
+- 進め方：①進行状態の欄に `Runtime` を付け、死んだ6欄を消す（cast の件数を増やさない）→ ②内部専用の種別をカードの検査から外す → ③書ける欄を取り元・行き先で割る。①②は Muse
 - 計画：BS34 は Muse（#1293）、SD31・SD32 は `docs/design/SD31_32_UNITS.md`（#1301）。【六天連鎖】と「自分のシンボルの色数」は BS34 と SD32 で共通の部品として1回だけ作る
 - Gemini は gemini-bg のデーモン経由（work a〜e）。Gemini の道具はコミット・push・ブランチの切り替えができないので、Claude が差分を読んでコミットし PR にして、次のブランチに切り替える。smoke の part 番号は並行の作業で重なるので、依頼のたびに Claude が番号を割り当てる
 
