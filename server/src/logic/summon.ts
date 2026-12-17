@@ -9,7 +9,8 @@ import { countEffectCounter, getAllFamilies, hasSummonedExhaustGrant, payAutoPla
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { refreshLevelAsOverrides } from "./state/continuous"
 import { settleRuleProcessing } from "./ruleProcessing"
-import type { CardData, CardInstance, EffectAction, EffectDefTrigger, GameState, PaySource, PlayerId } from "../type"
+import type { BraveCombineChoice, CardData, CardInstance, EffectAction, EffectDefTrigger, GameState, PaySource, PlayerId } from "../type"
+import { askBraveCombineChoice, braveChoiceHostId } from "./braveCombineChoice"
 import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend } from "./GameState"
 import { attachBrave } from "./brave"
 import { summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
@@ -509,6 +510,7 @@ export function summonFreeFromHandIndex(
         // 指定時は**ダイレクトブレイヴ**（doSummonのbraveTargetInstanceIdと同じ結果になるようにする。
         // 維持コアを置かない・field.combinedBravesへ入れる・host.braveRefsで参照する。BS10-096最後の優勝旗）
         braveTargetInstanceId?: string
+        braveChoice?: BraveCombineChoice // 合体先選択の進行（#1476）。無い＝まだ聞いていない（対話・候補ありなら入口で聞く）。"spirit"／{hostId}＝決まっている
         placeCores?: number // 置くコアの選択待ちで選ばれた数（summonCores.ts）
         placeSoulCore?: true // フィールドの[ソウルコア]を置くコアに充てた（effectCostPay の soulCoreToMaintain）
         costPaid?: true // payCost のコストは置くコアの待ちで払い済み
@@ -534,6 +536,48 @@ export function summonFreeFromHandIndex(
         return
     }
     const card = getCard(cardId)
+    // 合体先選択の共通ゲート（#1476）：対話あり・ブレイヴ・候補ありで、合体先が
+    // まだ決まっていなければ、維持コア・コストの判定より前に必ず聞く。
+    // 決まっている経路（moveCards・bravesOnly・プレイヤー操作・合体先固定）は
+    // braveChoice:"spirit"／{hostId}（または braveTargetInstanceId）を渡して素通りする
+    if (opts?.braveTargetInstanceId === undefined && opts?.braveChoice === undefined) {
+        const asked = askBraveCombineChoice(
+            state,
+            owner,
+            cardId,
+            {
+                type: "summonFreeIndexInternal",
+                zone,
+                index: handIndex,
+                ...(skipTensho ? { skipTensho } : {}),
+                ...(opts?.skipOnSummon ? { skipOnSummon: true as const } : {}),
+                ...(opts?.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+                ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
+                ...(opts?.payCost ? { payCost: true as const } : {}),
+                ...(opts?.payRequirement ? { payRequirement: opts.payRequirement } : {}),
+                ...(opts?.fullReduction ? { fullReduction: true as const } : {}),
+                ...(opts?.costOverride !== undefined ? { costOverride: opts.costOverride } : {}),
+                ...(opts?.paidAsIf !== undefined ? { paidAsIf: opts.paidAsIf } : {}),
+                ...(opts?.reserveOnly ? { reserveOnly: true as const } : {}),
+                ...(opts?.surchargeBatch ? { surchargeBatch: true as const } : {}),
+                ...(opts?.declinable ? { declinable: true as const } : {}),
+                ...(opts?.then !== undefined ? { then: opts.then } : {}),
+                ...(opts?.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: opts.thenTargetInstanceId } : {}),
+                ...(opts?.placeCores !== undefined ? { placeCores: opts.placeCores } : {}),
+                ...(opts?.placeSoulCore ? { placeSoulCore: true as const } : {}),
+                ...(opts?.costPaid ? { costPaid: true as const } : {}),
+                ...(opts?.millDeckCount !== undefined ? { millDeckCount: opts.millDeckCount } : {}),
+                braveChoice: "asked",
+            },
+            null,
+            { sourceName },
+        )
+        if (asked) return
+    }
+    const braveChoiceHost = braveChoiceHostId(opts?.braveChoice)
+    if (opts?.braveTargetInstanceId === undefined && braveChoiceHost !== undefined) {
+        opts = { ...opts, braveTargetInstanceId: braveChoiceHost }
+    }
     // ダイレクトブレイヴは**維持コアを置かない**（合体状態のLv1が0コア。doSummonと同じ規則）
     const maintain = opts?.braveTargetInstanceId !== undefined ? 0 : opts?.placeCores ?? summonMinCores(state, owner, card)
     const payCostActive = opts?.payCost === true && !isTriggerCounterFree(state, owner, opts.summonedBy)
@@ -552,10 +596,13 @@ export function summonFreeFromHandIndex(
             ...(opts?.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
             ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
             ...(opts?.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: opts.braveTargetInstanceId } : {}),
+            ...(opts?.braveChoice !== undefined ? { braveChoice: opts.braveChoice } : {}),
             payCost: true as const,
             ...(opts?.payRequirement ? { payRequirement: opts.payRequirement } : {}),
             ...(opts?.fullReduction ? { fullReduction: true as const } : {}),
             ...(opts?.costOverride !== undefined ? { costOverride: opts.costOverride } : {}),
+            ...(opts?.paidAsIf !== undefined ? { paidAsIf: opts.paidAsIf } : {}),
+            ...(opts?.reserveOnly ? { reserveOnly: true as const } : {}),
             ...(opts?.declinable ? { declinable: true as const } : {}),
         }
         const millRes = askSummonMillCount({
@@ -608,9 +655,12 @@ export function summonFreeFromHandIndex(
         ...(opts?.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
         ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
         ...(opts?.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: opts.braveTargetInstanceId } : {}),
+        ...(opts?.braveChoice !== undefined ? { braveChoice: opts.braveChoice } : {}),
         ...(opts?.payCost ? { payCost: true as const, costPaid: true as const } : {}),
         ...(opts?.fullReduction ? { fullReduction: true as const } : {}),
         ...(opts?.costOverride !== undefined ? { costOverride: opts.costOverride } : {}),
+        ...(opts?.paidAsIf !== undefined ? { paidAsIf: opts.paidAsIf } : {}),
+        ...(opts?.reserveOnly ? { reserveOnly: true as const } : {}),
         ...(opts?.declinable ? { declinable: true as const } : {}),
         ...(opts?.then !== undefined ? { then: opts.then } : {}),
         ...(opts?.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: opts.thenTargetInstanceId } : {}),
@@ -654,7 +704,7 @@ export function summonFreeFromHandIndex(
             ? undefined
             : battlers(player).find((sp) => sp.instanceId === opts.braveTargetInstanceId)
     if (braveHost !== undefined) {
-        attachBrave(state, owner, braveHost, inst)
+        attachBrave(state, owner, braveHost, inst, { summoned: true })
     } else {
         placeSummonedOnField(state, owner, inst)
     }
@@ -733,7 +783,7 @@ export function summonFreeFromTrashIndex(
     owner: PlayerId,
     sourceName: string,
     trashIndex: number,
-    opts?: { payCost?: true; payRequirement?: "soulCore"; fullReduction?: true; paySources?: PaySource[]; skipOnSummon?: true; destroyAtBattleEnd?: true; atEndStep?: EffectAction; sourceCardId?: string; summonedBy?: string; surchargeBatch?: true; placeCores?: number; placeSoulCore?: true; costPaid?: true; reserveOnly?: true; braveTargetInstanceId?: string; declinable?: true; ignoreSummonCondition?: true; millDeckCount?: number },
+    opts?: { payCost?: true; payRequirement?: "soulCore"; fullReduction?: true; paySources?: PaySource[]; skipOnSummon?: true; destroyAtBattleEnd?: true; atEndStep?: EffectAction; sourceCardId?: string; summonedBy?: string; surchargeBatch?: true; placeCores?: number; placeSoulCore?: true; costPaid?: true; reserveOnly?: true; braveTargetInstanceId?: string; braveChoice?: BraveCombineChoice; declinable?: true; ignoreSummonCondition?: true; millDeckCount?: number },
 ): void {
     const player = state.players[owner]
     const cardId = player.trashCards[trashIndex]
@@ -747,6 +797,43 @@ export function summonFreeFromTrashIndex(
         return
     }
     const card = getCard(cardId)
+    // 合体先選択の共通ゲート（#1476。手札版と同じ。維持コア・コストの判定より前に聞く）
+    if (opts?.braveTargetInstanceId === undefined && opts?.braveChoice === undefined) {
+        const asked = askBraveCombineChoice(
+            state,
+            owner,
+            cardId,
+            {
+                type: "summonFreeIndexInternal",
+                zone: "trash",
+                index: trashIndex,
+                ...(opts?.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
+                ...(opts?.skipOnSummon ? { skipOnSummon: true as const } : {}),
+                ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
+                ...(opts?.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+                ...(opts?.atEndStep !== undefined ? { atEndStep: opts.atEndStep } : {}),
+                ...(opts?.sourceCardId !== undefined ? { sourceCardId: opts.sourceCardId } : {}),
+                ...(opts?.payCost ? { payCost: true as const } : {}),
+                ...(opts?.payRequirement ? { payRequirement: opts.payRequirement } : {}),
+                ...(opts?.fullReduction ? { fullReduction: true as const } : {}),
+                ...(opts?.reserveOnly ? { reserveOnly: true as const } : {}),
+                ...(opts?.surchargeBatch ? { surchargeBatch: true as const } : {}),
+                ...(opts?.declinable ? { declinable: true as const } : {}),
+                ...(opts?.placeCores !== undefined ? { placeCores: opts.placeCores } : {}),
+                ...(opts?.placeSoulCore ? { placeSoulCore: true as const } : {}),
+                ...(opts?.costPaid ? { costPaid: true as const } : {}),
+                ...(opts?.millDeckCount !== undefined ? { millDeckCount: opts.millDeckCount } : {}),
+                braveChoice: "asked",
+            },
+            null,
+            { sourceName },
+        )
+        if (asked) return
+    }
+    const braveChoiceHost = braveChoiceHostId(opts?.braveChoice)
+    if (opts?.braveTargetInstanceId === undefined && braveChoiceHost !== undefined) {
+        opts = { ...opts, braveTargetInstanceId: braveChoiceHost }
+    }
     // 合体して出るブレイヴは維持コアを置かない（手札版と同じ）
     const maintain = opts?.braveTargetInstanceId !== undefined ? 0 : opts?.placeCores ?? summonMinCores(state, owner, card)
     const costAt = (n: number) => (opts?.payCost ? effectiveCost(state, owner, card, false, [], opts.summonedBy === "soryo", false, opts.fullReduction === true, "trash", undefined, undefined, true, n) : 0)
@@ -758,6 +845,7 @@ export function summonFreeFromTrashIndex(
             index: trashIndex,
             ...(opts.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
             ...(opts.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: opts.braveTargetInstanceId } : {}),
+            ...(opts.braveChoice !== undefined ? { braveChoice: opts.braveChoice } : {}),
             ...(opts.skipOnSummon ? { skipOnSummon: true as const } : {}),
             ...(opts.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
             ...(opts.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
@@ -808,6 +896,7 @@ export function summonFreeFromTrashIndex(
         index: trashIndex,
         ...(opts?.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
         ...(opts?.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: opts.braveTargetInstanceId } : {}),
+        ...(opts?.braveChoice !== undefined ? { braveChoice: opts.braveChoice } : {}),
         ...(opts?.skipOnSummon ? { skipOnSummon: true as const } : {}),
         ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
         ...(opts?.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
@@ -846,7 +935,7 @@ export function summonFreeFromTrashIndex(
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     if (opts?.skipOnSummon) inst.noOnSummon = true
     const braveHost = opts?.braveTargetInstanceId === undefined ? undefined : battlers(player).find((sp) => sp.instanceId === opts.braveTargetInstanceId)
-    if (braveHost !== undefined) attachBrave(state, owner, braveHost, inst)
+    if (braveHost !== undefined) attachBrave(state, owner, braveHost, inst, { summoned: true })
     else placeSummonedOnField(state, owner, inst)
     // 器BS16：destroyAtBattleEnd（BS16-075スケープゴート）
     if (opts?.destroyAtBattleEnd) inst.destroyAtBattleEnd = true

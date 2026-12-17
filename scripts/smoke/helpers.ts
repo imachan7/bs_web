@@ -525,6 +525,7 @@ export {
     act,
     declareBlock,
     takeLifeAndResolve,
+    takeMissedBraveHostAsks,
     runTurnStart,
 }
 // 基礎BP（Lv の BP）に対する今の実効BPの増分。期間つき効果に加えて、常時効果（アタック／ブロックしている間の BP+ など）も含む

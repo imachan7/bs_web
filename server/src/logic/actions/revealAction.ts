@@ -27,6 +27,7 @@ import { attachBrave } from "../brave"
 import { recordMoved } from "../record"
 import { countedAmount } from "../counted"
 import { placeSummonedOnField } from "../summonPlacement"
+import { askBraveCombineChoice, braveChoiceHostId, resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 
 type RevealDest = NonNullable<Extract<EffectAction, { type: "revealApplyOne" }>["dest"]>
 
@@ -298,17 +299,32 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             return
         }
         case "summon": {
-            // ブレイヴはスピリット状態で召喚する（旧 revealTopSummonFreeOrHand と同じ）
             if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate") {
                 failDest(ctx, action.orHand, cardId, action.fromDeck)
                 return
             }
-            const hostId = action.braveTargetInstanceId
+            // 合体先選択の答え（#1476）：選択待ちからの再開なら運べる形に直して action に載せ直す
+            // （後の置くコア・余分の選択待ちの再開でも失わない）
+            if (action.braveChoice === "asked") {
+                action = { ...action, braveChoice: resolveAskedBraveCombineChoice(state, owner, cardId, ctx.targetInstanceId) }
+            }
+            const hostId = action.braveTargetInstanceId ?? braveChoiceHostId(action.braveChoice)
             const denial = summonDenial(state, { pid: owner, cardId, from: "revealed", cause: "effect", braveTargetInstanceId: hostId, ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })
             if (denial) {
                 log(state, `${sourceName}：${denial}：${card.name}を召喚できなかった。`)
                 failDest(ctx, action.orHand, cardId, action.fromDeck)
                 return
+            }
+            // 合体先選択の共通ゲート（#1476）：対話あり・ブレイヴ・候補ありで合体先が
+            // 決まっていなければ、維持コア・コストの判定より前に必ず聞く。
+            // moveCards 経由は既に聞いて braveChoice:"spirit"／{hostId} を渡してくるので素通りする。
+            // 選択待ちの間カードは元の置き場（公開ゾーン／デッキ）に戻す（askCores と同じ）
+            if (hostId === undefined && action.braveChoice === undefined && action.placeCores === undefined) {
+                const inZone = action.fromRevealed === true || action.fromDeck === true
+                if (inZone) putBack()
+                const asked = askBraveCombineChoice(state, owner, cardId, { ...action, braveChoice: "asked" }, ctx.self ? ctx.self.instanceId : null, { sourceName })
+                if (asked) return
+                if (inZone) takeOut()
             }
             // placeCores が付いていれば、置くコアの選択待ちで pay:"cost" のコストと余分は払い済み（summonCores.ts）
             const maintain = hostId !== undefined ? 0 : action.placeCores ?? summonMinCores(state, owner, card)
@@ -373,7 +389,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             if (action.returnToDeckBottomAtEndStep) inst.returnToDeckBottomAtEndStep = true
             if (action.destroyAtBattleEnd) inst.destroyAtBattleEnd = true
             const braveHost = hostId === undefined ? undefined : battlers(player).find((sp) => sp.instanceId === hostId)
-            if (braveHost !== undefined) attachBrave(state, owner, braveHost, inst)
+            if (braveHost !== undefined) attachBrave(state, owner, braveHost, inst, { summoned: true })
             else placeSummonedOnField(state, owner, inst)
             log(state, `${player.name}は${sourceName}の効果で、${braveHost !== undefined ? `${getCard(braveHost.cardId).name}に合体させて` : ""}${card.name}を${action.pay === "cost" ? `コスト${fullCost}を支払って` : "コストを支払わずに"}召喚した。`)
             if (action.tensho === undefined) {

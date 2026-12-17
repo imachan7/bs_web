@@ -607,7 +607,7 @@ export function resolveHandFreeSummon(state: GameState, pid: PlayerId, cardId: s
         const directHost = combineHosts.length > 0 && !canPayFreeSummonSurcharge(state, pid, card, summonMinCores(state, pid, card)) ? combineHosts[0] : undefined
         const summonOpts =
             then !== undefined || directHost !== undefined
-                ? { ...(then !== undefined ? { then, ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}) } : {}), ...(directHost !== undefined ? { braveTargetInstanceId: directHost } : {}) }
+                ? { ...(then !== undefined ? { then, ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}) } : {}), ...(directHost !== undefined ? { braveTargetInstanceId: directHost, braveChoice: { hostId: directHost } } : {}) }
                 : undefined
         summonFreeFromHandIndex(state, pid, card.name, index, undefined, summonOpts)
     }

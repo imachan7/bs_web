@@ -1064,9 +1064,10 @@ export function takeMissedPayAsks(): string[] {
 // ブレイヴ召喚の合体先選択の聞き漏れの検査（検査用。BS_DEBUG_CHECKS=1 のときだけ働く）。
 // 効果で召喚するブレイヴは合体先を選べる（BRAVE.md §12.6）。合体先の選択を出した経路・
 // 合体先が固定の経路・スピリット状態固定の経路・プレイヤー自身の召喚操作は
-// noteBraveHostChoice で「選択を通った」ことを残し、スピリット状態で場に出る入口
-// （summonPlacement）がそれを消費する。消費する印が無いまま合体先候補があるのに
-// スピリット状態で出たら、その経路が選択を素通りしている（#1430）
+// noteBraveHostChoice で「選択を通った」ことを残し、場に出る入口（スピリット状態は
+// summonPlacement、直接合体は brave.attachBrave の summoned 検査）がそれを消費する。
+// 消費する印が無いまま合体先候補があるのに召喚されたら、その経路が選択を素通りしている
+// （#1430・#1476）
 const braveHostChoiceNotes = new Map<string, number>()
 let missedBraveHostAsks: string[] = []
 

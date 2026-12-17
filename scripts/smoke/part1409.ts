@@ -139,6 +139,9 @@ console.log("=== バースト召喚の直接合体: 維持コア0でソウルコ
     destroySpirit(s, "p1", victim.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" })
     assert(s.pendingChoice?.pid === "p1", "バースト発動確認が出る")
     assert(act(s, "p1", { type: "resolveChoice", option: "発動する" }) === null, "発動する")
+    // 合体先の選択（#1476）でホストを選ぶ
+    assert(s.pendingChoice?.kind === "target", "合体先の選択が出る")
+    assert(act(s, "p1", { type: "resolveChoice", instanceId: host.instanceId }) === null, "ホストに合体する")
     const brave = s.players.p1.field.combinedBraves.find((b) => b.cardId === "BS17-057")
     assert(brave !== undefined, "ブレイヴは直接合体している")
     assert(brave?.cores === 0 && brave?.soulCoreOn === undefined, "合体中のブレイヴにコアもソウルコアも載っていない")

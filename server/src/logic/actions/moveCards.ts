@@ -282,7 +282,7 @@ export function fieldCoresSpendable(state: GameState, pid: PlayerId): { inst: Ca
 const declinableOf = (action: MoveCards): { declinable?: true } => (action.declinable === true || action.optional === true || action.upTo === true || action.ask === true || action.pay !== undefined ? { declinable: true as const } : {})
 
 // 1枚を送る。送れたら true（払えない・種別が違うなどで送れなければゾーンに残して false）
-function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, hostId?: string): boolean {
+function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, hostId?: string, hostAsked?: true): boolean {
     const { state, sourceName } = ctx
     const player = state.players[pid]
     const zone = zoneOf(player, effectiveFrom(action))
@@ -304,8 +304,10 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             surchargeBatch: true,
             ...declinableOf(action),
             ...(hostId !== undefined ? { braveTargetInstanceId: hostId } : {}),
+            // 合体先を聞いたあとなら、その答えを入口のゲートへ渡して二重に聞かない（#1476）
+            ...(hostAsked ? { braveChoice: hostId !== undefined ? { hostId } : ("spirit" as const) } : {}),
         })
-        return zone.length < before
+        return zone.length < before || state.pendingChoice !== null
     }
     // デッキからの召喚は公開ゾーン経由と同じ revealApplyOne に渡す（ブレイヴの合体・コスト支払い・【転召】をそこで持つ）。
     // summonedBy は引き継がない
@@ -322,6 +324,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...(action.skipTensho ? { tensho: "none" as const } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
             ...(hostId !== undefined ? { braveTargetInstanceId: hostId } : {}),
+            ...(hostAsked ? { braveChoice: hostId !== undefined ? { hostId } : ("spirit" as const) } : {}),
             ...declinableOf(action),
         })
         return true
@@ -337,10 +340,11 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...(action.atEndStep !== undefined ? { atEndStep: action.atEndStep, ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}) } : {}),
             ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
             ...(hostId !== undefined ? { braveTargetInstanceId: hostId } : {}),
+            ...(hostAsked ? { braveChoice: hostId !== undefined ? { hostId } : ("spirit" as const) } : {}),
             surchargeBatch: true,
             ...declinableOf(action),
         })
-        return zone.length < before
+        return zone.length < before || state.pendingChoice !== null
     }
     if (action.dest === "exMark") {
         if (action.from !== "trash" || action.exColor === undefined) return false
@@ -447,10 +451,10 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
         if (action.dest === "summon") flushSummonBatch(state, pid)
         if (done.length === 0) log(state, `${sourceName}：${zoneLabel(effectiveFrom(action))}に対象がなかった。`)
     }
-    function deliver(j: number, hostId?: string): void {
+    function deliver(j: number, hostId?: string, hostAsked?: true): void {
         const cardId = zone[j]!
         // 召喚の余分の支払い待ちで止まったときは、払ったあとの再開で召喚される（待ちが立っていれば失敗ではない）
-        if (!sendOne(ctx, action, pid, j, hostId) && !state.pendingChoice) {
+        if (!sendOne(ctx, action, pid, j, hostId, hostAsked) && !state.pendingChoice) {
             end()
             return
         }
@@ -468,7 +472,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     }
     // ブレイヴの合体先の選択待ちからの再開（targetInstanceId＝合体先、無ければスピリット状態。BRAVE.md §12.6）
     if (isSummonMove(action) && action.combineIndex !== undefined) {
-        deliver(action.combineIndex, ctx.targetInstanceId)
+        deliver(action.combineIndex, ctx.targetInstanceId, true)
         return
     }
     // 効果で召喚するブレイヴは合体先を選べる。非対話はスピリット状態（手札からの効果召喚と同じ）
@@ -483,7 +487,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
             deliver(j)
             return
         }
-        noteBraveHostChoice(owner, id)
+        noteBraveHostChoice(pid, id)
         suspend(state, {
             pid: owner,
             kind: "target",
@@ -603,11 +607,13 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         return
     }
     if (dest === "deckTop" || dest === "deckTopOrBottom") return
-    const applyOne = (cardId: string, hostId?: string): EffectAction => ({
+    const applyOne = (cardId: string, hostId?: string, hostAsked?: true): EffectAction => ({
         type: "revealApplyOne",
         cardId,
         srcPid: zone.pid,
         ...(hostId !== undefined ? { braveTargetInstanceId: hostId } : {}),
+        // 合体先を聞いたあとなら、その答えを入口のゲートへ渡して二重に聞かない（#1476）
+        ...(hostAsked ? { braveChoice: hostId !== undefined ? { hostId } : ("spirit" as const) } : {}),
         // 自分の番が来るまで公開ゾーンに残す。まとめて抜くと、前のカードの選択待ちの間どのゾーンにも無いカードができる
         fromRevealed: true,
         dest,
@@ -623,10 +629,10 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         ...declinableOf(action),
     })
     // 取り出した順に送る（途中で選択待ちになったら残りは再開スタックへ）
-    const sendAll = (ids: string[], after?: EffectAction, hostId?: string): void => {
+    const sendAll = (ids: string[], after?: EffectAction, hostId?: string, hostAsked?: true): void => {
         const together = ids.length >= 2 && (dest === "summon" || dest === "summonOrPlace")
         if (together) startSummonBatch(state)
-        const frames = [...ids.map((id) => applyOne(id, hostId)), ...(after ? [after] : []), ...(together ? [{ type: "summonBatchFlush" } as const] : [])]
+        const frames = [...ids.map((id) => applyOne(id, hostId, hostAsked)), ...(after ? [after] : []), ...(together ? [{ type: "summonBatchFlush" } as const] : [])]
         resolveInOrder(state, frames, {
             resolve: (a) => ctx.resolve(a),
             frame: (a) => ({ kind: "action" as const, selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: a }),
@@ -669,7 +675,8 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                 })
                 return
             }
-            sendAll([id], afterOf(rest), hostId)
+            // combineIndex 付きの再開は合体先を聞いたあと（選ばなければスピリット状態）
+            sendAll([id], afterOf(rest), hostId, action.combineIndex !== undefined ? true : undefined)
             return
         }
         const { asked: _asked, ...rest } = action
@@ -835,8 +842,10 @@ function moveCombineToEach(ctx: ActionCtx, action: MoveCardsSummonAction): void 
         }
         delete state.summonSurchargePaid
         if (done.length >= 2) startSummonBatch(state)
+        // 合体先はホストごとに選んだ（選ばないホストには付けない）ので、入口のゲートは素通りする（#1476）
+        for (const id of ids) noteBraveHostChoice(owner, id)
         const frames: EffectAction[] = [
-            ...done.map((p, k) => ({ type: "revealApplyOne", cardId: ids[k]!, srcPid: owner, fromDeck: true, dest: "summon", braveTargetInstanceId: p.hostId }) as EffectAction),
+            ...done.map((p, k) => ({ type: "revealApplyOne", cardId: ids[k]!, srcPid: owner, fromDeck: true, dest: "summon", braveTargetInstanceId: p.hostId, braveChoice: { hostId: p.hostId } }) as EffectAction),
             ...(done.length >= 2 ? [{ type: "summonBatchFlush" } as EffectAction] : []),
         ]
         resolveInOrder(state, frames, {
