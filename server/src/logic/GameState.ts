@@ -46,7 +46,7 @@ import { collectAttackTriggers } from "./attackDeclared"
 import { collectBlockTriggers } from "./blockDeclared"
 import type { CollectedTrigger } from "./blockDeclared"
 import { isTokenCard, setCardLookup } from "../../../shared/cardDb"
-import { checkRegulation, setBanlists, type Regulation } from "../../../shared/rules/regulation"
+import { checkRegulation, NO_REGULATION, setBanlists, type Regulation } from "../../../shared/rules/regulation"
 import { startCoverageIfRequested } from "./coverageRecorder"
 import { applyDeckPolicy } from "./deckPolicy"
 import { handGainDenial } from "./handGate"
@@ -137,9 +137,9 @@ export function shuffle<T>(array: T[]): T[] {
 // カスタムデッキの内容を検証する。問題があれば日本語のエラーメッセージ、なければ null を返す
 // 検証項目: cardId の実在 / 枚数が正の整数 / 合計40枚以上 /
 // 同名（カード名で合算）min(3, limitCount)枚まで（制限カードはlimitCountで3枚未満に絞る） / 禁止カード不可 /
-// 時代指定時はその時代までのカードと改定の禁止・制限＜1＞（shared/rules/regulation.ts。#1292）
+// 対戦の条件（from・to・banlist）は shared/rules/regulation.ts（#1292・#1483）。
 // 既定は制限なしで、その経路は従来どおり（禁止はケルル・ベロスとトークンだけ。deckPolicy.ts）
-export function validateDeckCards(cards: Record<string, number>, regulation: Regulation = { kind: "none" }): string | null {
+export function validateDeckCards(cards: Record<string, number>, regulation: Regulation = NO_REGULATION): string | null {
     let total = 0
     const byName = new Map<string, number>()
     const nameLimit = new Map<string, number>()
@@ -149,8 +149,9 @@ export function validateDeckCards(cards: Record<string, number>, regulation: Reg
         if (typeof count !== "number" || !Number.isInteger(count) || count < 1) {
             return `枚数が不正です: ${cardId} → ${String(count)}`
         }
-        // 時代指定時は改定の一覧だけが正（ケルル・ベロスも一覧に無ければ入る）。トークンは時代によらず不可
-        if (card.limited && (regulation.kind === "none" || isTokenCard(cardId))) {
+        // banlist なしは範囲の指定があってもケルル・ベロスを禁止する（このサイトのふだんの禁止）。
+        // banlist ありのときは改定の一覧だけが正（ケルル・ベロスも一覧に無ければ入る）。トークンは条件によらず不可
+        if (card.limited && (!regulation.banlist || isTokenCard(cardId))) {
             return `禁止カードは入れられません: ${card.name}（${cardId}）`
         }
         total += count

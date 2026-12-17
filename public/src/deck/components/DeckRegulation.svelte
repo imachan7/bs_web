@@ -16,7 +16,7 @@
         return ERAS.map((era, i) => ({
             era: i,
             heading: era.heading,
-            problems: regulationProblems(cards, { kind: "era", era: i }),
+            problems: regulationProblems(cards, { from: null, to: i, banlist: true }),
         }))
     })
 
