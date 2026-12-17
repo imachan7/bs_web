@@ -780,6 +780,20 @@ export function soulCorePaymentError(args: {
     return null
 }
 
+// 任意の「コストの支払いに[ソウルコア]を使用していたら」（IfCond {paidWithSoulCore}）を
+// 効果が参照するか。必須（requiresSoulCorePayment）と違い払わなくても使えるが、
+// 使うかどうかで結果が変わるので、支払い自動モードでも選ぶ機会を残す判定に使う（#1425）
+export function soulCorePaymentChoosable(cardData: CardData, cost: number): boolean {
+    if (cost < 1) return false
+    const refs = (value: unknown): boolean => {
+        if (Array.isArray(value)) return value.some(refs)
+        if (value === null || typeof value !== "object") return false
+        const record = value as Record<string, unknown>
+        return record.paidWithSoulCore === true || Object.values(record).some(refs)
+    }
+    return refs(cardData.effects)
+}
+
 function inPhaseTurn(board: Board, pid: PlayerId, t: { phase: string; turn: "own" | "opponent" | "both" }): boolean {
     if (board.phase !== t.phase) return false
     if (t.turn === "own") return board.turnPlayer === pid
