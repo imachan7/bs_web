@@ -437,5 +437,76 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BSC22-094",
+    "name": "グラン・ドルバルカン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3：フラッシュ『このスピリットのバトル時』\n自分のリザーブのコア1個を自分のトラッシュに置くことで、ただちにバトルを終了する。\nこの効果で自分のトラッシュに[ソウルコア]が置かれたとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BSC22-094-e1",
+        "kind": "activated",
+        "timing": "flashBattle",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": "selfInBattle",
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "placeCores",
+            "from": "reserve",
+            "to": "trash",
+            "count": 1,
+            "ifSoulCorePlaced": {
+              "type": "refresh",
+              "target": "self"
+            }
+          },
+          "then": {
+            "type": "endBattle"
+          }
+        }
+      }
+    ]
   }
 ]
