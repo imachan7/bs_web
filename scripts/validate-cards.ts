@@ -252,6 +252,44 @@ function checkLentEffects(
     }
 }
 
+// placeCores の取り元に void を含む形の検査（#1424）。
+// to:"self"・取り元の配列・count:"any" は複数取り元用の placeCoresGather に回るが、
+// そちらは取り元に void を持たず（ボイド置換・増加禁止・上限も通らない）、
+// from:"void" を書くと無言で何も置かれない。ボイドから自身へは
+// to:"spirit", target:"self"（通常経路）で書く。
+function checkPlaceCoresAxes(
+    c: CardData,
+    add: (cardId: string, message: string) => void,
+): void {
+    const walk = (node: unknown): void => {
+        if (!node || typeof node !== "object") return
+        if (Array.isArray(node)) {
+            for (const x of node) walk(x)
+            return
+        }
+        const a = node as { type?: unknown; from?: unknown; to?: unknown; count?: unknown; target?: unknown; filter?: { kinds?: unknown } }
+        if (a.type === "placeCores") {
+            const froms = Array.isArray(a.from) ? a.from : [a.from]
+            if (froms.includes("void") && (Array.isArray(a.from) || a.to === "self" || a.count === "any")) {
+                add(
+                    c.cardId,
+                    `placeCores の取り元に void を含むのに複数取り元用の形（to:"self"／取り元の配列／count:"any"）になっている（placeCoresGather は void を取り元に持たず無言で何も置かれない。自身へは to:"spirit", target:"self" で書く。#1424）`,
+                )
+            }
+            // アルティメット自身へ置く形は filter.kinds に ultimate が無いと対象判定で外れ、
+            // 無言で「対象がいなかった」になる（BS26-049／BS27-053。#1424）
+            if (c.type === "ultimate" && a.to === "spirit" && a.target === "self" && !(Array.isArray(a.filter?.kinds) && a.filter.kinds.includes("ultimate"))) {
+                add(
+                    c.cardId,
+                    `アルティメットの placeCores target:"self" に filter:{kinds:["ultimate"]} が無い（対象判定で自身が外れて無言で置かれない。#1424）`,
+                )
+            }
+        }
+        for (const value of Object.values(node)) walk(value)
+    }
+    walk(c.effects)
+}
+
 // costMod の mode:"set"（コスト置換。BS05 パントマイスター／ゴッドスピード／BS10-059フォート・ゴレム）の検査。
 //
 // 加算側（costModTotal）は colorFilter / cardType / side / phaseTurn / condition:{ownFamilyCountAtLeast} を見るが、
@@ -1595,6 +1633,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         }
 
         // --- costMod mode:"set"（コスト置換）の検査 ---
+        checkPlaceCoresAxes(c, add)
         checkCostSetEffects(c, add)
         checkKidoEffects(c, add)
         checkBurstByOpponentEffectOnly(c, add)

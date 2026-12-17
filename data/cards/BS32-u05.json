@@ -378,7 +378,8 @@
         "action": {
           "type": "placeCores",
           "from": "void",
-          "to": "self",
+          "to": "spirit",
+          "target": "self",
           "count": 1
         }
       },
