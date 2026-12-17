@@ -9,6 +9,7 @@ import {
     minLevelCores,
     takeMutationAfterSuspend,
     takeLostLookups,
+    takeMissedBraveHostAsks,
     takeMissedPayAsks,
     validateDeckCards,
     viewFor,
@@ -291,6 +292,14 @@ function reportMissedPayAsks(label: string): void {
     }
 }
 
+// ブレイヴ召喚の合体先選択の聞き漏れ（エンジン側 summonPlacement が記録したもの）
+function reportMissedBraveHostAsks(label: string): void {
+    for (const problem of new Set(takeMissedBraveHostAsks())) {
+        invariantViolations++
+        console.error(`  ❌ [合体先選択の聞き漏れ] ${problem}（${label}）`)
+    }
+}
+
 function checkInvariants(state: GameState, before: number, label: string): void {
     // 中断中の盤面変更ガード（エンジン側 GameState.checkNoMutationAfterSuspend が記録したもの）
     for (const problem of takeMutationAfterSuspend()) {
@@ -299,6 +308,7 @@ function checkInvariants(state: GameState, before: number, label: string): void 
     }
     reportLostLookups(label)
     reportMissedPayAsks(label)
+    reportMissedBraveHostAsks(label)
     const after = countCards(state)
     if (after !== before) {
         invariantViolations++
@@ -369,6 +379,7 @@ function act(state: GameState, pid: PlayerId, action: GameAction): string | null
     const before = countCards(state)
     // 聞き漏れの検査は handleAction を通った経路だけを見る。耐性の述語を直接呼ぶ単体テストの記録はここで捨てる
     takeMissedPayAsks()
+    takeMissedBraveHostAsks()
     if (INTERACTIVE) {
         // 対話モードでは例外で走行を止めない（1件の異常で残り全パートが走らなくなるため）。
         // 例外そのものを異常として数え、次のアクションへ進む
@@ -436,6 +447,7 @@ export function noteHarnessError(partName: string, e: Error): void {
 export function summary(): void {
     reportLostLookups("最終集計")
     takeMissedPayAsks() // act を通らない直接呼び出しの記録（実際の経路ではない）
+    takeMissedBraveHostAsks()
     console.log("")
     if (INTERACTIVE) {
         console.log(

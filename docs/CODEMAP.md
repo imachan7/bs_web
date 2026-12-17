@@ -820,6 +820,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `takeLostLookups`（fn）
 - `noteMissedPayAsk`（fn）
 - `takeMissedPayAsks`（fn）
+- `noteBraveHostChoice`（fn）
+- `consumeBraveHostChoice`（fn）
+- `noteMissedBraveHostAsk`（fn）
+- `takeMissedBraveHostAsks`（fn）
 - `viewFor`（fn）
 
 ## server/src/logic/PhaseManager.ts
@@ -1935,6 +1939,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/summonPlacement.ts
 
+- `checkBraveHostAsk`（fn）：ブレイヴがスピリット状態で場に出る直前の検査（BS_DEBUG_CHECKS=1 のときだけ記録する）。
 - `placeSummonedOnField`（fn）
 
 ## server/src/logic/summonSurcharge.ts

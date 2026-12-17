@@ -6,7 +6,7 @@ import type { CollectedTrigger } from "./blockDeclared"
 import type { BraveLeaveDest } from "../types/gameState"
 import { notifyHandGained } from "./fieldEventTriggers"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
-import { committedSummonReserve, findInstanceAnywhere, getCard, log, instMinLevelCores, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
+import { committedSummonReserve, consumeBraveHostChoice, findInstanceAnywhere, getCard, log, instMinLevelCores, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
 
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
 import { fireTrigger } from "./triggers"
@@ -48,6 +48,7 @@ export function attachBrave(state: GameState, pid: PlayerId, host: CardInstance,
     // スピリット状態のブレイヴは合体先にもなれる（BS13-049イリテバン）ため、候補の絞り込みを
     // 1か所でも忘れると「自分自身と合体した」壊れた盤面ができる。全入口の最終防波堤
     if (host.instanceId === brave.instanceId) return
+    consumeBraveHostChoice(pid, brave.cardId)
     const player = state.players[pid]
     // 分離してスピリット状態で field.spirits にいるブレイヴを再合体させる経路（detachBrave.combineToChosenSpirit）
     // では、まずそこから抜く。ダイレクトブレイヴ・召喚直後のインスタンスはそもそも spirits にいないので no-op
