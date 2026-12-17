@@ -2304,6 +2304,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `PlayerState`（型）：プレイヤーの状態
 
+## server/src/types/standardAction.ts
+
+- `StandardOnlyAction`（型）
+
 ## server/src/types/targetFilter.ts
 
 - `TargetFilter`（型）：---- 対象選択の絞り込み軸（TargetFilter） ----

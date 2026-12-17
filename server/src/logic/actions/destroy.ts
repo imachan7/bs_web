@@ -1226,6 +1226,7 @@ const destroySelfHandler = (ctx: ActionCtx): void => {
 }
 
 
+// standard 版（26系）の語彙（types/standardAction.ts）
 const returnOwnNexusToDeckBottomHandler: ActionHandler<"returnOwnNexusToDeckBottom"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
     const filter = normalizeFilter(ctx, action)

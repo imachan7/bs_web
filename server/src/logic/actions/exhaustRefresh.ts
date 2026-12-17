@@ -644,6 +644,7 @@ export function refreshOneOwnCandidates(
     )
 }
 
+// standard 版（26系）の語彙（types/standardAction.ts）
 const refreshOwnNexusHandler: ActionHandler<"refreshOwnNexus"> = (ctx, action) => {
     const { state, owner, self, sourceName, srcType, targetInstanceId } = ctx
     const candidates = targetableNexuses(state, owner, () => true) // 回復状態のネクサスも選べる
@@ -667,6 +668,7 @@ const refreshOwnNexusHandler: ActionHandler<"refreshOwnNexus"> = (ctx, action) =
     recordTargets(state, [nexus.instanceId])
 }
 
+// standard 版（26系）の語彙（types/standardAction.ts）
 const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
     if (action.countCounter !== undefined) {
@@ -975,6 +977,7 @@ function refreshSpiritsOfFamily(ctx: ActionCtx, count: number, family: string): 
 
 // 相手のスピリット1体を指定し、次の相手のリフレッシュステップで回復できなくする（BS11-055 ジャノメ・シールダー）。
 // 「自分のネクサスを好きなだけ指定する。それらを疲労させる」。対話時は1つずつ選び直し（選ばずに終えられる）、非対話は回復状態のすべて
+// standard 版（26系）の語彙（types/standardAction.ts）
 const exhaustOwnNexusesHandler: ActionHandler<"exhaustOwnNexuses"> = (ctx, action) => {
     const { state, owner, self, sourceName, srcType, targetInstanceId } = ctx
     if (!action.started) recordTargets(state, [])
