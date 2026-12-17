@@ -1484,6 +1484,10 @@ export function countEffectCounter(
     // timedEffect の target:"self" は置くときに束縛するので、ここへ来るのは解決時に1回だけ数える経路（countOnce など）
     if ("lastTargetBp" in counter) return countEffectCounter(state, owner, self, "lastBp", sourceType)
     if ("bpOfInstance" in counter) return countAuraCounter(state, owner, counter)
+    if ("kidoBurstRemovedOpponentSpirits" in counter) {
+        const id = counter.kidoBurstRemovedOpponentSpirits
+        return typeof id === "string" ? (state.kidoBurstRemovedCounts?.[id] ?? 0) : 0
+    }
     if ("ownNexusColor" in counter) {
         return countNexusesWeighted(state, owner, (n) => instHasColor(n, counter.ownNexusColor), sourceType)
     }
@@ -1690,6 +1694,8 @@ export function resolveAction(
     treatOwnLifeAs?: number,
     // 効果解決中に[ソウルコア]が持ち主のトラッシュへ置かれたとき、一番外側の resolveAction へ通知する（BS34-X03-1）
     onSoulCoreTrashed?: (pid: PlayerId) => void,
+    // 起導で発動したバースト効果の追跡 id（バースト効果の解決中だけ引き継ぐ。BSC21-X01-2）
+    burstTrackId?: string,
 ): void {
     // 召喚時効果を発揮した印。pay は払えないと発動していないので、確認を済ませたか払った時点で付ける（pay.ts）
     // summonSequence は召喚の手順の続き（内部専用）で、召喚時効果の発揮ではない
@@ -1736,6 +1742,15 @@ export function resolveAction(
               ? state.currentEffectSource.extraSourceTypes
               : undefined
     const srcFamilies = self ? grantedFamilies(state, owner, self) : srcCardId !== undefined ? getCard(srcCardId).family : undefined
+    const outerEffectSource = state.currentEffectSource
+    const isOutermostEffect = outerEffectSource === undefined
+    // 引き継ぐのは「インスタンスを持たない同じカードの解決」だけ（バーストで召喚されたスピリットの召喚時効果は引き継がない）
+    const resumed = state.resumeBurst
+    const inBurst =
+        burst === true ||
+        (outerEffectSource?.burst === true && self === null && owner === outerEffectSource.pid && srcCardId === outerEffectSource.cardId) ||
+        (outerEffectSource === undefined && resumed !== undefined && self === null && owner === resumed.pid && (srcCardId === undefined || srcCardId === resumed.cardId))
+    const activeBurstTrackId = inBurst ? (burstTrackId ?? outerEffectSource?.burstTrackId) : undefined
     const destroyContext: DestroyContext = {
         effectId,
         sourcePid: owner,
@@ -1747,12 +1762,11 @@ export function resolveAction(
         ...(srcInstanceId !== undefined ? { sourceInstanceId: srcInstanceId } : {}),
         ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}),
         ...(srcFamilies !== undefined ? { sourceFamilies: srcFamilies } : {}),
+        ...(activeBurstTrackId !== undefined ? { burstTrackId: activeBurstTrackId } : {}),
     }
 
     // いま解決中の効果の発生源を state に載せる（docs/design/EFFECT_SOURCE_CONTEXT.md。fieldEvent.sourceColorFilter が読む）。
     // ネストした resolveAction は自分の値で上書きし、抜けるときに前の値へ戻す
-    const outerEffectSource = state.currentEffectSource
-    const isOutermostEffect = outerEffectSource === undefined
     const trashedPids = new Set<PlayerId>()
     const notifySoulCoreTrashed = onSoulCoreTrashed ?? (isOutermostEffect ? (p: PlayerId) => trashedPids.add(p) : undefined)
 
@@ -1778,6 +1792,7 @@ export function resolveAction(
         soulCoreAtLeave,
         suppressOpponentBurst,
         treatOwnLifeAs,
+        burstTrackId: activeBurstTrackId,
         ...(notifySoulCoreTrashed !== undefined ? { notifySoulCoreTrashed } : {}),
         // 発生源（色・種別・カード）は、self を差し替えない限り引き継ぐ。効果の途中で発生源は変わらないため
         // （以前は毎回手で渡す形で、渡し忘れた再入だけ【装甲】・色指定の耐性を素通りした。#437 R4-2 色F2）
@@ -1803,17 +1818,12 @@ export function resolveAction(
                 opts?.suppressOpponentBurst ?? (sameSource ? suppressOpponentBurst : undefined),
                 opts?.treatOwnLifeAs ?? (sameSource ? treatOwnLifeAs : undefined),
                 opts?.notifySoulCoreTrashed ?? notifySoulCoreTrashed,
+                opts?.burstTrackId ?? (sameSource ? activeBurstTrackId : undefined),
             )
         },
     }
     noteAction(action)
     const handler = ACTION_HANDLERS[action.type] as (c: ActionCtx, a: EffectAction) => void
-    // 引き継ぐのは「インスタンスを持たない同じカードの解決」だけ（バーストで召喚されたスピリットの召喚時効果は引き継がない）
-    const resumed = state.resumeBurst
-    const inBurst =
-        burst === true ||
-        (outerEffectSource?.burst === true && self === null && owner === outerEffectSource.pid && srcCardId === outerEffectSource.cardId) ||
-        (outerEffectSource === undefined && resumed !== undefined && self === null && owner === resumed.pid && (srcCardId === undefined || srcCardId === resumed.cardId))
     state.currentEffectSource = {
         effectId,
         ...(inBurst ? { burst: true as const } : {}),
@@ -1826,6 +1836,7 @@ export function resolveAction(
         ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
         ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
         ...(inBurst && treatOwnLifeAs !== undefined ? { treatOwnLifeAs } : {}),
+        ...(activeBurstTrackId !== undefined ? { burstTrackId: activeBurstTrackId } : {}),
     }
     // 「効果でコアが置かれた」の検出用スナップショット。**一番外側の効果でだけ**取る
     // （ネストで取ると同じ配置を二重に数える）。監視するカードが場に無ければ何もしない

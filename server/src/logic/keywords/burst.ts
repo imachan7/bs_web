@@ -1006,7 +1006,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
 // 出来事の情報を読む効果（破壊されたスピリットの色・コスト、ライフを減らしたスピリット）は読む先を消して不発にする
 // 戻り値 false＝相手の「バーストを発動できない」で発動できなかった（バースト条件を無視してもカード自身の条件は残る。2026-10-23 ユーザー確認）
 // negateChecked：BS21-052 の無効化を断られた後の呼び直し
-export function activateBurstCard(state: GameState, owner: PlayerId, cardId: string, ignoreCondition = false, negateChecked = false, via?: "kido", targetAll?: true, viaSourceType?: CardType, treatOwnLifeAs?: number): boolean {
+export function activateBurstCard(state: GameState, owner: PlayerId, cardId: string, ignoreCondition = false, negateChecked = false, via?: "kido", targetAll?: true, viaSourceType?: CardType, treatOwnLifeAs?: number, burstTrackId?: string): boolean {
     const player = state.players[owner]
     const card = getCard(cardId)
     const effect = card.effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")
@@ -1019,7 +1019,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     noteCoverage(effect, "burst")
     player.burst = cardId
     player.burstSet = true
-    if (!negateChecked && negateBurstActivation(state, owner, cardId, { kind: "card", ignoreCondition, ...(via !== undefined ? { via } : {}), ...(viaSourceType !== undefined ? { viaSourceType } : {}), ...(targetAll ? { targetAll: true as const } : {}), ...(treatOwnLifeAs !== undefined ? { treatOwnLifeAs } : {}) })) return true
+    if (!negateChecked && negateBurstActivation(state, owner, cardId, { kind: "card", ignoreCondition, ...(via !== undefined ? { via } : {}), ...(viaSourceType !== undefined ? { viaSourceType } : {}), ...(targetAll ? { targetAll: true as const } : {}), ...(treatOwnLifeAs !== undefined ? { treatOwnLifeAs } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}) })) return true
     payBurstActivationFee(state, owner, cardId)
     announceBurstActivation(state, owner, cardId)
     const blocked = burstEffectBlocked(state, owner, cardId)
@@ -1043,7 +1043,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     const burstEffectId = state.currentEffectSource === undefined ? randomId() : undefined
     if (burstEffectId !== undefined) state.resumeEffectId = burstEffectId
     const colorless = !blocked && effect.colorlessWhenVia !== undefined && via === effect.colorlessWhenVia
-    resolveAction(state, owner, null, actionToRun, undefined, colorless ? [] : magicEffectiveColors(state, owner, card, true), card.type, undefined, undefined, cardId, undefined, true, undefined, undefined, undefined, undefined, undefined, treatOwnLifeAs)
+    resolveAction(state, owner, null, actionToRun, undefined, colorless ? [] : magicEffectiveColors(state, owner, card, true), card.type, undefined, undefined, cardId, undefined, true, undefined, undefined, undefined, undefined, undefined, treatOwnLifeAs, undefined, burstTrackId)
     continueBurstActivation(state, {
         kind: "burstFinish",
         stage: "finish",

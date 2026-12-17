@@ -2221,6 +2221,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/effectDef.ts
 
+- `ActivatedCondition`（型）
 - `EffectDef`（型）
 - `MagicCondition`（型）：マジックの条件（判定は shared/magicCondition.ts）
 

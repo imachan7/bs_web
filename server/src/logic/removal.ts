@@ -229,8 +229,8 @@ function enterDestroyWaiting(
     // ただし skipRevive（復活を断ったあとの同じ破壊の続き）は通す
     // 効果の出口を待っている破壊待機のカードのコアが0になったら、消滅の待機に切り替わる（Q26092。『破壊時』は集めない）
     if (cause === "deplete" && inst.waiting?.kind === "destroy" && inst.waiting.effectId !== undefined) {
-        const { event, burstInfo, effectId, derived, soulCoreAtLeave } = inst.waiting
-        inst.waiting = { kind: "vanish", event, ...(burstInfo ? { burstInfo } : {}), ...(effectId !== undefined ? { effectId } : {}), ...(derived ? { derived } : {}), ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}) }
+        const { event, burstInfo, effectId, derived, soulCoreAtLeave, burstTrackId } = inst.waiting
+        inst.waiting = { kind: "vanish", event, ...(burstInfo ? { burstInfo } : {}), ...(effectId !== undefined ? { effectId } : {}), ...(derived ? { derived } : {}), ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}) }
         log(state, `${getCard(inst.cardId).name}はコアがなくなり、消滅した。`)
         return null
     }
@@ -281,10 +281,21 @@ function enterDestroyWaiting(
     // [ソウルコア]が置かれていたかは待機に入るこの時点で控える（BS31-021-1。誘発の解決時には既にリザーブへ移っている。Q5284）。
     // コア除去でごと取られた経路は options で明示的に渡ってくる
     const soulCoreAtLeave = options?.soulCoreAtLeave === true || instanceHasSoulCore(state, inst)
+    const rawTrackId = context?.burstTrackId ?? (state.currentEffectSource?.burst === true ? state.currentEffectSource.burstTrackId : undefined)
+    const trackActor = context?.sourcePid ?? state.currentEffectSource?.pid
+    const burstTrackId =
+        rawTrackId !== undefined &&
+        trackActor !== undefined &&
+        trackActor !== ownerPid &&
+        master.type !== "ultimate" &&
+        context?.battle === undefined &&
+        context?.bpCompare === undefined
+            ? rawTrackId
+            : undefined
     const waiting: WaitingState =
         cause === "deplete"
-            ? { kind: "vanish", event: waitingEventOf(state, inst), ...(state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid ? { byOpponent: true as const } : {}), ...(context?.ownerAction === true ? { ownerAction: true as const } : {}), ...(context?.byAwaken === true ? { byAwaken: true as const } : {}), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}) }
-            : { kind: "destroy", event: waitingEventOf(state, inst), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}) }
+            ? { kind: "vanish", event: waitingEventOf(state, inst), ...(state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid ? { byOpponent: true as const } : {}), ...(context?.ownerAction === true ? { ownerAction: true as const } : {}), ...(context?.byAwaken === true ? { byAwaken: true as const } : {}), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}) }
+            : { kind: "destroy", event: waitingEventOf(state, inst), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}) }
     inst.waiting = waiting
     inst.coresAtDestruction = inst.cores
     // ⚠️ 復活チェックは**ここではやらない**。「フィールドに残る」は破壊を無効にするのではなく
@@ -897,6 +908,7 @@ export function commitPendingDestruction(
     // applyRevived が待機の印を消しているので、この関数は上の行で抜けている
     // 控えは waiting の中にあり、下で待機を消すと一緒に消えるので、ここで読んでおく
     const commitContext = destroyContextOf(inst)
+    const burstTrackId = inst.waiting?.kind === "destroy" || inst.waiting?.kind === "vanish" ? inst.waiting.burstTrackId : undefined
     const braveCantRemain = commitContext?.braveCantRemain === true
     const rawDestroyRedirect = commitContext?.destroyRedirect
     let destroyRedirect: typeof rawDestroyRedirect
@@ -915,6 +927,10 @@ export function commitPendingDestruction(
         return
     }
     const levelAtDestroy = currentLevel(inst).level
+    if (burstTrackId !== undefined && getCard(inst.cardId).type !== "ultimate") {
+        const counts = (state.kidoBurstRemovedCounts ??= {})
+        counts[burstTrackId] = (counts[burstTrackId] ?? 0) + 1
+    }
     // 破壊後バースト用の材料を、トラッシュ行きが確定したこのタイミングで控える。まだ合体中のここで捕える
     // （instColors／instAllCosts が合体中のブレイヴの色・コストを含むため。detachBravesOnLeave の後では読めない）。hostCost はブレイヴぶんを除いたホスト自身のコスト。
     // 発火はここではせず handleAction 末尾の fireQueuedDestroyBursts に委ねる（ブレイヴを残す/残さない確認が残っていることがあるため）
