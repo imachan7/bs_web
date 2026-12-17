@@ -333,7 +333,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // target 未指定（相手のスピリットを指定する書き方）は、filter に合う相手のスピリットが count 体（数でなければ1体）以上いること
     timedEffect: (state, owner, self, action, srcColors, srcType, eventTarget) => {
         if (action.type !== "timedEffect") return false
-        if (action.target === "self") return self !== null
+        if (action.target === "self" || action.target === "braveHost") return self !== null
         if (action.target === "lastBuffed") return state.lastBpBuffTargetId !== undefined && findSpiritAny(state, state.lastBpBuffTargetId) !== null
         // target:"event"（BS29-080-1）：解決中の出来事の主語がいること。主語が渡されていない経路では確かめられないので成立とする
         if (action.target === "event") return eventTarget !== undefined ? findSpiritAny(state, eventTarget) !== null : true
