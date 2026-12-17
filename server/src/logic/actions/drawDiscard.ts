@@ -9,7 +9,7 @@ import { noteCoverage } from "../../../../shared/coverage"
 import { createInstance, draw, getCard, log, opponentOf, pushResumeFrames, pushSameEffectContinuation } from "../GameState"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { burstCardIgnoresEffects, fireDiscardedBurstCheck } from "../keywords/burst"
-import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, findSpiritAny, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
+import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, findSpiritAny, requestActivationConfirm, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
 import { exhaustNexus } from "../state/exhaust"
 import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instanceSymbolCount, hasGlobalConstraint, hasKeyword, isMagicCard } from "../../../../shared/rules"
 import { countedAmount } from "../counted"
@@ -69,6 +69,19 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
                 : action.count
         if (action.countCounter !== undefined && count === 0) {
             log(state, `${sourceName}：カウントが0のためドローしなかった。`)
+            return
+        }
+        // F59（BSC24-X02-1）：条件成立後の任意ドロー（破壊不発時のみドロー確認を出す等）
+        if (action.optional === true && !action.confirmed && state.interactiveTargets) {
+            requestActivationConfirm(
+                state,
+                drawer,
+                `${sourceName}：デッキから${count}枚ドローしますか？`,
+                { ...action, confirmed: true },
+                self,
+                undefined,
+                { sourceCardId: ctx.sourceCardId, sourceType: srcType, sourceColors: srcColors },
+            )
             return
         }
         const handBefore = state.players[drawer].hand.length

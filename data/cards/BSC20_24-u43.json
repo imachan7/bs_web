@@ -1,0 +1,503 @@
+[
+  {
+    "cardId": "BSC24-X01",
+    "name": "古代怪獣ゴモラ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "地竜",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。\nLv2･Lv3『このスピリットのアタック時』\nネクサス1つを破壊することで、自分はデッキから1枚ドローする。\nこの効果でカード名に「城」と入っているネクサスを破壊したとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BSC24-X01-e1",
+        "kind": "constraint",
+        "levels": [1, 2, 3],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true
+        }
+      },
+      {
+        "id": "BSC24-X01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [2, 3],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "nexus": "only",
+            "anySide": true,
+            "count": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "draw",
+                "count": 1
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "last": {
+                    "nameIncludes": "城"
+                  }
+                },
+                "then": {
+                  "type": "refresh",
+                  "target": "self"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-X02",
+    "name": "宇宙恐竜ゼットン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 9,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "地竜",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 17000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nBP15000以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果で相手のスピリット/アルティメットを破壊できなかったとき、自分はデッキから3枚ドローできる。\nLv2･Lv3\nこのスピリットが相手のスピリット/アルティメット/ブレイヴの効果の対象になるたび、自分の手札1枚を破棄することで、その効果を受けない。",
+    "effects": [
+      {
+        "id": "BSC24-X02-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [1, 2, 3],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": ["spirit", "ultimate"],
+                "maxBp": 15000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atMost": 0
+              },
+              "then": {
+                "type": "draw",
+                "count": 3,
+                "optional": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC24-X02-e2",
+        "kind": "targetNegateByHandDiscard",
+        "levels": [2, 3],
+        "target": "self",
+        "bySourceTypes": ["spirit", "ultimate", "brave"],
+        "discardCount": 1
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-X03",
+    "name": "ウルトラマンベリアル",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "冥主",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分のトラッシュにあるカード名に「怪獣」/「星人」と入っているスピリットカード1枚を、コストを支払わずに召喚できる。\nLv2『このスピリットのアタック時』\n疲労状態の相手のスピリット1体を破壊する。\nこのスピリットに[ソウルコア]が置かれているとき、さらに、この効果で破壊された相手のスピリットのコアは、そのスピリットのLvと同じ数だけボイドに置かれる。",
+    "effects": [
+      {
+        "id": "BSC24-X03-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [1, 2],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "declinable": true,
+          "from": "trash",
+          "dest": "summon",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": ["怪獣", "星人"]
+          }
+        }
+      },
+      {
+        "id": "BSC24-X03-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [2],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "selfHasSoulCore": true
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "rested": true
+            },
+            "destroyRedirect": {
+              "kind": "coresToVoidByLevel"
+            }
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "rested": true
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-X04",
+    "name": "宇宙忍者バルタン星人",
+    "type": "spirit",
+    "colors": [
+      "purple",
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "green",
+      "green"
+    ],
+    "family": [
+      "冥主",
+      "忍風"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から5枚オープンできる。\nその中のカード名に「バルタン星人」と入っているスピリットカードをコストを支払わずに好きなだけ召喚する。\n召喚しない、または、残ったカードは破棄する。\nLv2･Lv3『自分のアタックステップ』\n系統：「冥主」/「忍風」/「分身」を持つ自分のスピリットがアタックしたとき、ボイドからコア1個を自分のリザーブに置く。\nまたは、相手のスピリットのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BSC24-X04-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [1, 2, 3],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 5
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "count": "all",
+              "upTo": true,
+              "pick": {
+                "cardType": "spirit",
+                "nameIncludes": "バルタン星人"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC24-X04-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [2, 3],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "family": ["冥主", "忍風", "分身"]
+        },
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "ボイドからコア1個を自分のリザーブに置く",
+              "actions": [
+                {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "reserve",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "label": "相手のスピリットのコア1個を相手のリザーブに置く",
+              "actions": [
+                {
+                  "type": "removeCores",
+                  "side": "opponent",
+                  "from": ["spirit"],
+                  "to": "reserve",
+                  "target": "spread",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-X05",
+    "name": "邪神ガタノゾーア",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 9,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 10,
+        "bp": 30000
+      }
+    ],
+    "symbol": [
+      "blue",
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手のリフレッシュステップ』\n相手のフィールド/リザーブにソウルコアがあるとき、相手は、相手のトラッシュのコアすべてを相手のリザーブに戻せない。\nLv2･Lv3『このスピリットのアタック時』\nコスト8以下の相手のスピリット1体を破壊する。\nこのスピリットに[ソウルコア]が置かれているとき、この効果で破壊した相手のスピリットをデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BSC24-X05-e1",
+        "kind": "globalConstraint",
+        "levels": [1, 2, 3],
+        "phase": "refresh",
+        "turn": "opponent",
+        "condition": {
+          "soulCoreIn": {
+            "whose": "opponent",
+            "zone": "field"
+          }
+        },
+        "constraint": {
+          "type": "noRefreshTrashCoreReturn"
+        }
+      },
+      {
+        "id": "BSC24-X05-e2",
+        "kind": "globalConstraint",
+        "levels": [1, 2, 3],
+        "phase": "refresh",
+        "turn": "opponent",
+        "condition": {
+          "soulCoreIn": {
+            "whose": "opponent",
+            "zone": "reserve"
+          }
+        },
+        "constraint": {
+          "type": "noRefreshTrashCoreReturn"
+        }
+      },
+      {
+        "id": "BSC24-X05-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [2, 3],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "selfHasSoulCore": true
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "cost": {
+                "max": 8
+              }
+            },
+            "destroyRedirect": {
+              "kind": "toDeckBottom"
+            }
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "cost": {
+                "max": 8
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]
