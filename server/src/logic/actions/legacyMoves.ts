@@ -107,20 +107,29 @@ export function legacyRevealToSteps(a: RevealActionT): EffectAction[] {
         ...(a.countFromSelfLevel ? { countFromSelfLevel: true as const } : {}),
         ...(a.destroySelfIf ? { destroySelfIf: a.destroySelfIf } : {}),
     }
-    const pick: EffectAction = {
-        type: "moveCards",
-        from: "revealed",
+    // tensho・noSummonEffects・returnToDeckBottomAtEndStep は召喚の枝だけの欄（#1466）。
+    // 召喚以外の行き先ではエンジンが読まないので付けない
+    const dest = a.dest ?? "hand"
+    const pickCommon = {
+        type: "moveCards" as const,
+        from: "revealed" as const,
         count: pickCount,
-        dest: a.dest ?? "hand",
         // pick を書かない「すべて」は「残り」と区別するため、何にでも合う pick を置く
         pick: a.pick ?? {},
         ...(a.optional ? { optional: true as const } : {}),
-        ...(a.tensho !== undefined ? { tensho: a.tensho } : {}),
-        ...(a.noSummonEffects ? { noSummonEffects: true as const } : {}),
         ...(a.orHand ? { orHand: true as const } : {}),
-        ...(a.returnToDeckBottomAtEndStep ? { returnToDeckBottomAtEndStep: true as const } : {}),
         ...(a.pay ? { pay: a.pay } : {}),
     }
+    const pick: EffectAction =
+        dest === "summon" || dest === "summonOrPlace"
+            ? {
+                  ...pickCommon,
+                  dest,
+                  ...(a.tensho !== undefined ? { tensho: a.tensho } : {}),
+                  ...(a.noSummonEffects ? { noSummonEffects: true as const } : {}),
+                  ...(a.returnToDeckBottomAtEndStep ? { returnToDeckBottomAtEndStep: true as const } : {}),
+              }
+            : { ...pickCommon, dest }
     const rest: EffectAction = { type: "moveCards", from: "revealed", count: "all", dest: a.rest ?? "deckBottom" }
     const pick2: EffectAction[] = a.pick2 ? [{ type: "moveCards", from: "revealed", count: 1, dest: "hand", pick: a.pick2 }] : []
     return pickCount === 0 ? [open, rest] : [open, pick, ...pick2, rest]
@@ -129,15 +138,17 @@ export function legacyRevealToSteps(a: RevealActionT): EffectAction[] {
 // 旧 toHand／toDeck → moveCards
 export function legacyHandDeckToMoveCards(a: Extract<LegacyMoveAction, { type: "toHand" | "toDeck" }>): MoveCards {
     if (a.type === "toHand") {
-        return {
-            type: "moveCards",
-            from: "trash",
+        const common = {
+            type: "moveCards" as const,
+            from: "trash" as const,
             count: a.count,
-            dest: a.dest ?? "hand",
             ...(a.pick ? { pick: a.pick } : {}),
             ...(a.lastMovedOnly ? { lastMovedOnly: true as const } : {}),
-            ...(a.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
         }
+        // destroyAtBattleEnd は召喚の枝だけの欄（#1466）。手札・配置行きでは読まれないので付けない
+        return a.dest === "summon"
+            ? { ...common, dest: a.dest, ...(a.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}) }
+            : { ...common, dest: a.dest ?? "hand" }
     }
     return {
         type: "moveCards",
