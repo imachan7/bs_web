@@ -290,13 +290,19 @@ export function onPaySoulCoreToggle(v: GameView, pay: PayingState): void {
 }
 
 // 召喚・配置の②は置く数を先に決めない。取ったコアの数がそのまま置く数になる（最小は Lv1 の維持コア。2026-11-25 ユーザー案）。効果による召喚・配置も同じ
-// [ソウルコア]を維持コアに置く選び方のときは置く数が決まっているので、従来どおり数を満たすまで取る
+// リザーブの[ソウルコア]を維持コアに置く選び方でも同じ（選んだ順序で通常コアを追加できるかが変わらないように。#1431）。
+// 例外は《真界放》の waiver 配置だけ：[ソウルコア]1個固定で置く数が決まっている（placedCoresForSummon）
 // 効果による召喚・配置は、サーバーが出した置く数の候補（小さい順に1つずつ）の中で決まる
 function effectKeeps(v: GameView, pay: PayingState): number[] | undefined {
     return pay.forMeisai?.placing === true ? v.pendingChoice?.effectCostPay?.keepByOption : undefined
 }
+function waiverPlace(v: GameView, pay: PayingState): boolean {
+    if (pay.placeSoulCore !== true || !summonLevelChoosable(v, pay)) return false
+    const id = payingCardId(v, pay)
+    return id !== undefined && master(id).levels.some((l) => l.soulCoreRequired === true)
+}
 function placeFollowsSources(v: GameView, pay: PayingState): boolean {
-    return pay.step === "place" && pay.placeSoulCore !== true && (summonLevelChoosable(v, pay) || (effectKeeps(v, pay)?.length ?? 0) >= 2)
+    return pay.step === "place" && !waiverPlace(v, pay) && (summonLevelChoosable(v, pay) || (effectKeeps(v, pay)?.length ?? 0) >= 2)
 }
 // この段でまだコアを取れるか。置く数が取った数で決まるときは、効果による召喚・配置だけ候補の最大で止める
 function canTakeMore(v: GameView, pay: PayingState, stage: "cost" | "place"): boolean {
