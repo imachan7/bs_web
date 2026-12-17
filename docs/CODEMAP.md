@@ -725,9 +725,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `OG_WIDTH`（const）
 - `OG_HEIGHT`（const）
-- `renderDeckOgPng`（fn）：payload から OG画像（PNG 1200×630）を作る。読めない payload は null
+- `SHARE_WIDTH`（const）
+- `SHARE_HEIGHT`（const）
+- `renderDeckOgPng`（fn）：payload から OG画像（JPEG 品質85・2400×1260）を作る。読めない payload は null
+- `renderDeckSharePng`（fn）：payload から共有画像（PNG 2400×1520、白地＋下部コスト棒グラフ・色内訳）を作る（#917）
 - `buildDeckPageHtml`（fn）：deck.html に og:title / og:image 等を差し込む。deckName が null（読めない payload）なら元のまま
-- `registerDeckOgRoutes`（fn）：/og/d/<payload>.png と /d/<payload> を登録する。deckHtml は版付き HTML（本番）を返す関数
+- `registerDeckOgRoutes`（fn）：/og/d/<payload>.jpg（旧 .png も互換で受ける）・/api/deck-image/<payload>.png・/d/<payload> を登録する
 
 ## server/src/logic/EffectModules.ts
 
@@ -2400,6 +2403,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `removeCard`（fn）
 - `validateDeck`（fn）：デッキ全体の制約検証。問題がなければ空配列
 - `replaceDeck`（fn）：デッキ内容を丸ごと差し替える（読込・インポート・構築済みの共通の出口）
+
+## public/src/deck/state/deckImage.svelte.ts
+
+- `CopyDeckImageResult`（型）
+- `deckImageUrl`（fn）
+- `fetchDeckImageBlob`（fn）
+- `copyDeckImageToClipboard`（fn）：Safari ではクリックと同期的に navigator.clipboard.write を呼ばないとユーザー操作扱いが切れるため、
+- `downloadDeckImage`（fn）
 
 ## public/src/deck/state/deckLink.svelte.ts
 
