@@ -133,6 +133,8 @@ export interface GameState {
         pid: PlayerId
         groupKey: string // 同じ破壊（同時破壊グループのid、または単体破壊ならinstanceId）をまとめる単位
         cardId: string
+        name: string // 破壊時点のカード名（条件{burstDestroyed.nameContains}用）
+        namesAs?: string[] // 破壊時点の名前扱い付与（namesAsContinuous）
         colors: Color[]
         families: string[] // 破壊時点の系統（付与込み）。条件{burstDestroyed.family}用
         hostCost: number // ホスト自身のコスト（合体中のブレイヴぶんは含まない。braves側で別途足す）

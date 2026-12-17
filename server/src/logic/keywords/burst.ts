@@ -5,7 +5,7 @@ import { battlers, ownCoresTotal } from "../../../../shared/rules/level"
 import { requestActivationConfirm } from "../targeting"
 import { markPayConfirmed, unpayableLine } from "../actions/pay"
 import { negateBurstActivation } from "../burstNegate"
-import { withBurstActivatedVia, withBurstEventCount, withBurstSummonSourceType, withEventCards } from "../eventCards"
+import { matchesBurstDestroyed, withBurstActivatedVia, withBurstDestroyed, withBurstEventCount, withBurstSummonSourceType, withEventCards } from "../eventCards"
 import { burstActivationFee, burstFeeUnpayable, payBurstActivationFee } from "../burstActivationFee"
 import { withEffectTax } from "../effectTax"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
@@ -14,7 +14,7 @@ import { applyKidoTargetAll } from "./kidoTargetAll"
 import { stripBurstSelfMove } from "./opponentDiscardedBurst"
 import { emitEvent, hasBurstMagicFreeEffect, resolveAction } from "../EffectModules"
 import { anyWaiting } from "../../../../shared/rules/waiting"
-import type { BurstEvent, CardInstance, CardType, Color, DeclaredBurst, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, PendingChoice, PlayerId, ResumeFrame } from "../../type"
+import type { BurstDestroyedMember, BurstEvent, CardInstance, CardType, Color, DeclaredBurst, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, PendingChoice, PlayerId, ResumeFrame } from "../../type"
 import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { fireFieldEventTriggers, notifyHandGained } from "../fieldEventTriggers"
@@ -575,7 +575,7 @@ function burstRecord(
         vanishedByOpponentEffect?: boolean
         destroyedBp?: number
         costs?: number[]
-        members?: { colors: Color[]; cost: number; families: string[] }[]
+        members?: BurstDestroyedMember[]
         lifeLossByNoOwnBurst?: boolean
         destroyedCardIds?: string[]
         count?: number
@@ -662,7 +662,7 @@ export function fireBurstOnEvent(
         vanishedByOpponentEffect?: boolean
         destroyedBp?: number
         costs?: number[]
-        members?: { colors: Color[]; cost: number; families: string[] }[]
+        members?: BurstDestroyedMember[]
         lifeLossByNoOwnBurst?: boolean
         destroyedCardIds?: string[]
         count?: number
@@ -958,7 +958,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
                 : { type: "sequence", actions: [baseAction, { type: "draw", count: 1 }] }
             : baseAction
     const effectiveBurstAction: EffectAction = d.stayInTrash ? stripBurstSelfMove(burstAction) : burstAction
-    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstActivatedVia(withBurstSummonSourceType(withBurstEventCount(d.destroyedCardIds ? withEventCards(effectiveBurstAction, d.destroyedCardIds) : effectiveBurstAction, d.eventCount), d.summonSourceType), undefined))
+    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(withBurstEventCount(d.destroyedCardIds ? withEventCards(effectiveBurstAction, d.destroyedCardIds) : effectiveBurstAction, d.eventCount), d.summonSourceType), undefined), d.members))
     const before = fieldInstanceIdsOf(state, d.pid)
     const trashBefore = [...state.players[d.pid].trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算。
@@ -1032,7 +1032,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     // ignoreCondition が無視するのは発動の条件（【バースト：〜】の中。Q450）だけで、「〜のとき」は効果の解決時に見る（CONFIRMED_RULES 2026-10-22）
     const baseAction: EffectAction = burstConditionMet(state, owner, effect.condition, card.type, undefined, treatOwnLifeAs) && !blocked && effect.destroyedMinBp === undefined ? markPayConfirmed(effect.action) : { type: "noop" }
     const prepared = targetAll ? applyKidoTargetAll(baseAction) : baseAction
-    const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstActivatedVia(withBurstSummonSourceType(prepared, undefined), via))
+    const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(prepared, undefined), via), undefined))
     const before = fieldInstanceIdsOf(state, owner)
     const trashBefore = [...player.trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算
@@ -1070,8 +1070,8 @@ export function burstConditionMet(
     condition: Extract<EffectDef, { kind: "burst" }>["condition"],
     // バーストのカードの種類（「2体と数える」重みの発生源種別の限定に使う。F25）
     burstCardType: CardType,
-    // 破壊後バーストのときだけ渡る（破壊されたメンバーごとの色・コスト・系統）
-    members?: { colors: Color[]; cost: number; families: string[] }[],
+    // 破壊後バーストのときだけ渡る（破壊されたメンバーごとの色・コスト・系統・カード名）
+    members?: BurstDestroyedMember[],
     // 発動したバーストの解決中だけ自分のライフをこの値として扱う（BS34-006-1）
     treatOwnLifeAs?: number,
 ): boolean {
@@ -1114,14 +1114,7 @@ export function burstConditionMet(
         return members !== undefined ? members.some((m) => m.colors.includes(c)) : (state.burstEventColors ?? []).includes(c)
     }
     if ("burstDestroyed" in condition) {
-        const { colors, minCost, family } = condition.burstDestroyed
-        const fam = family === undefined ? undefined : Array.isArray(family) ? family : [family]
-        return (members ?? []).some(
-            (m) =>
-                (colors === undefined || colors.some((c) => m.colors.includes(c))) &&
-                (minCost === undefined || m.cost >= minCost) &&
-                (fam === undefined || fam.some((f) => m.families.includes(f))),
-        )
+        return matchesBurstDestroyed(condition.burstDestroyed, members)
     }
     // 器BS16：発生源の持ち主のフィールドに指定系統（配列＝OR）のスピリットがcount体以上いるか
     // （BS16-005ゴエモン・シーフ・ドラゴン：「系統：「覇皇」/「雄将」を持つ自分のスピリットがいるとき」）

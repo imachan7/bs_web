@@ -1,5 +1,5 @@
 // 効果の定義のうち、事象で起きる誘発（召喚時・ステップ・盤面の出来事・破壊時の復活など）
-import type { BurstEvent, CardPick, CardType, Color, EffectAction, FamilyFilter, FieldEvent, Keyword, Phase, ResolvedTargetFilter, SelfRelativeBpFilter, TargetFilter, TriggerEvent } from "../type"
+import type { BurstDestroyedCond, BurstEvent, CardPick, CardType, Color, EffectAction, FamilyFilter, FieldEvent, Keyword, Phase, ResolvedTargetFilter, SelfRelativeBpFilter, TargetFilter, TriggerEvent } from "../type"
 import type { SummonedFrom } from "./cardInstance"
 
 // partnerFilter の maxBp だけ、ResolvedTargetFilter に無い "subjectBp"（イベント主体の実効BP以下）を書ける。
@@ -127,7 +127,7 @@ export type EffectDefTrigger =
               | { ownFieldHasKeywordAny: Keyword[] } // 配列＝OR
               | { opponentHandAtLeast: number } // 相手の手札枚数
               | { burstDestroyedColor: Color } // ownSpiritDestroyed 限定（同時破壊なら全メンバーの色）
-              | { burstDestroyed: { colors?: Color[]; minCost?: number; family?: FamilyFilter } } // ownSpiritDestroyed 限定。同時破壊のうち**1体でも**指定（色はOR・コスト・系統）をすべて満たせば真。メンバーごとに判定するので、別々の個体で満たした組み合わせは偽
+              | { burstDestroyed: BurstDestroyedCond } // ownSpiritDestroyed 限定。同時破壊のうち**1体でも**指定（色はOR・コスト・系統・名前部分一致）をすべて満たせば真。メンバーごとに判定するので、別々の個体で満たした組み合わせは偽
               // destroyedColorFilter は発動可否を絞るのに対し、こちらは action 内側の条件分岐用
               | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } // family 配列＝OR
               | { opponentFamilyCountAtLeast: { family: FamilyFilter; count: number } } // 相手のフィールドのスピリット
