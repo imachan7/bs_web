@@ -16,6 +16,9 @@ import { isOnFieldAnyZone } from "../../../../shared/rules"
 import { heldEffectId } from "../derivedSettle"
 import { settleRuleProcessing } from "../ruleProcessing"
 import { matchesPick } from "./revealAction"
+import { askBraveCombineChoice, braveChoiceHostId, resolveAskedBraveCombineChoice } from "../braveCombineChoice"
+import { braveCombineCandidates } from "../../../../shared/summon"
+import { attachBrave } from "../brave"
 
 type OpenBothStep = Extract<EffectAction, { type: "openBothSummonStep" }>
 type OpenBothFinish = Extract<EffectAction, { type: "openBothSummonFinish" }>
@@ -98,8 +101,19 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
         return
     }
 
-    const maintain = action.placeCores ?? summonMinCores(state, actorPid, card)
-    if (action.placeCores === undefined && !canPayFreeSummonSurcharge(state, actorPid, card, maintain, true)) {
+    // 合体先選択の答え（#1476）：選択待ちからの再開なら運べる形に直す
+    const braveChoice =
+        action.braveChoice === "asked" ? resolveAskedBraveCombineChoice(state, actorPid, cardId, ctx.targetInstanceId) : action.braveChoice
+    const braveHostId = braveChoiceHostId(braveChoice)
+    const maintain = braveHostId !== undefined ? 0 : action.placeCores ?? summonMinCores(state, actorPid, card)
+    // 合体すれば維持コア0で召喚できる場合があるので、候補があるブレイヴは合体前提でも払えるか見る
+    const combinePossible =
+        card.type === "brave" && braveChoice === undefined && braveCombineCandidates(state, actorPid, cardId).length > 0
+    if (
+        action.placeCores === undefined &&
+        !canPayFreeSummonSurcharge(state, actorPid, card, maintain, true) &&
+        !(combinePossible && canPayFreeSummonSurcharge(state, actorPid, card, 0, true))
+    ) {
         log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
         returnToDeckBottom()
         return
@@ -119,17 +133,32 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
         return
     }
 
+    // 合体先選択の共通ゲート（#1476）：召喚する確認の後、置くコア・余分の選択の前に聞く。
+    // 現行データの pick はスピリット限定だが、ブレイヴが選ばれる形になっても聞き漏らさない
+    if (braveChoice === undefined && action.placeCores === undefined && !action.surchargePrepaid) {
+        const canSpiritState = canPayFreeSummonSurcharge(state, actorPid, card, summonMinCores(state, actorPid, card), true)
+        const asked = askBraveCombineChoice(
+            state,
+            actorPid,
+            cardId,
+            { ...action, asked: true, braveChoice: "asked" },
+            self ? self.instanceId : null,
+            { canSpiritState, sourceName },
+        )
+        if (asked) return
+    }
+
     if (action.surchargePrepaid) state.summonSurchargePaid = actorPid
     const owed = surchargeOwed(state, actorPid, card, true)
     const surchargeOnly = owed > 0
-    const resumeBase: OpenBothStep = surchargeOnly ? { ...action, asked: true, surchargePrepaid: true } : { ...action, asked: true }
+    const resumeBase: OpenBothStep = { ...action, asked: true, ...(braveChoice !== undefined ? { braveChoice } : {}), ...(surchargeOnly ? { surchargePrepaid: true as const } : {}) }
     if (action.placeCores === undefined && askSummonCores(state, actorPid, card, owed, resumeBase, surchargeOnly, false, false)) return
     if (action.placeCores !== undefined && player.reserve < maintain + summonVoidToll(state, card)) {
         log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
         returnToDeckBottom()
         return
     }
-    if (action.placeCores === undefined && askSurchargePay(state, actorPid, card, true, maintain, { ...action, asked: true, surchargePrepaid: true })) return
+    if (action.placeCores === undefined && askSurchargePay(state, actorPid, card, true, maintain, { ...action, asked: true, ...(braveChoice !== undefined ? { braveChoice } : {}), surchargePrepaid: true })) return
 
     const placeSoul = action.placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
     const paid = payFreeSummonSurchargeKeeping(state, actorPid, card, true, maintain - (placeSoul ? 1 : 0))
@@ -138,8 +167,13 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
     player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
     const inst = createSummoned(state, actorPid, cardId, maintain, "deck")
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
-    placeSummonedOnField(state, actorPid, inst)
-    log(state, `${player.name}は${sourceName}の効果で、${card.name}をコストを支払わずに召喚した。`)
+    const braveHost =
+        braveHostId !== undefined
+            ? player.field.spirits.find((sp) => sp.instanceId === braveHostId) ?? player.field.ultimates.find((sp) => sp.instanceId === braveHostId)
+            : undefined
+    if (braveHost !== undefined) attachBrave(state, actorPid, braveHost, inst, { summoned: true })
+    else placeSummonedOnField(state, actorPid, inst)
+    log(state, `${player.name}は${sourceName}の効果で、${braveHost !== undefined ? `${getCard(braveHost.cardId).name}に合体させて` : ""}${card.name}をコストを支払わずに召喚した。`)
 
     const nextSummoned = [...action.summoned, { pid: actorPid, instanceId: inst.instanceId }]
     if (!state.winner) resolveTensho(state, actorPid, inst)

@@ -771,6 +771,9 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
             summonFreeFromHandIndex(state, owner, sourceName, handIndex, action.skipTensho, {
                 ...summonOpts,
                 ...(combineTargetInstanceId !== undefined ? { braveTargetInstanceId: combineTargetInstanceId } : {}),
+                // 合体先はここで決まっている（選択済み／効果文で固定／スピリット状態固定）ので
+                // 入口のゲートで二重に聞かない（#1476）
+                braveChoice: combineTargetInstanceId !== undefined ? { hostId: combineTargetInstanceId } : ("spirit" as const),
             })
             // 「この効果で〜が召喚されたとき」（SJ13-02）を後続の if cond.last で読めるようにする。
             // コアの数の待ちで中断しても召喚は再開後に必ず成立するので、ここで記録する
@@ -835,6 +838,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
                     })
                     return
                 }
+                noteBraveHostChoice(owner, cardId)
                 finishBraveSummon(handIndex, combineCandidates[0])
                 return
             }
@@ -851,6 +855,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
                     log(state, `${sourceName}：合体させられるスピリットがいなかった。`)
                     return
                 }
+                noteBraveHostChoice(owner, cardId)
                 finishBraveSummon(handIndex, hostId)
                 return
             }
@@ -858,6 +863,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
             // 合体条件を満たさないときは合体させず、スピリット状態で召喚する
             if (action.combineToSelf) {
                 const toSelf = self && combineCandidates.includes(self.instanceId) ? self.instanceId : undefined
+                noteBraveHostChoice(owner, cardId)
                 finishBraveSummon(handIndex, toSelf)
                 return
             }

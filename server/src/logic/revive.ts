@@ -1,6 +1,7 @@
 // 破壊されたときの復活（「フィールドに残る」の確認）・【不死】・デッキ破棄からの無償召喚
 
 import { createSummoned } from "./summonInstance"
+import { placeSummonedOnField } from "./summonPlacement"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { takeFromTrash } from "./zones/trash"
 import { coreRemovalAllowed } from "./coreGate"
@@ -602,7 +603,9 @@ export function applyFushiSummon(
     const inst = createSummoned(state, info.pid, info.cardId, maintain, "trash")
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     if (freeNexus) inst.noOnSummon = true
-    player.field.spirits.push(inst)
+    // 【不死】持ちは現行データではスピリットのみ。場に出す入口は共通化し、
+    // ブレイヴがこの経路に来たら聞き漏れ検査が拾う（#1476）
+    placeSummonedOnField(state, info.pid, inst)
     log(
         state,
         `${player.name}は【不死】で${card.name}をトラッシュから召喚した。` +
@@ -694,7 +697,8 @@ export function applySpiritMillFreeSummon(
     player.reserve -= cores - placed - (soulMaintain ? 1 : 0)
     const inst = createSummoned(state, info.pid, info.cardId, cores, "trash")
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
-    player.field.spirits.push(inst)
+    // デッキ破棄からの無償召喚持ちは現行データではスピリットのみ（【不死】と同じ扱い。#1476）
+    placeSummonedOnField(state, info.pid, inst)
     log(state, `${player.name}は${card.name}をコストを支払わずに召喚した。`)
     if (!state.winner) resolveTensho(state, info.pid, inst, false, true)
     if (state.winner) return

@@ -19,7 +19,8 @@ import { rensaIgnoresCondition } from "../../../../shared/rules/rensa"
 import { fireRensaActivated, markRensa } from "../keywords/rensa"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { keywordActivatedHandItems } from "../handFreeSummon"
-import { createInstance, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder } from "../GameState"
+import { createInstance, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend } from "../GameState"
+import { askBraveCombineChoice, braveChoiceHostId, resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { attachBrave, countEffectCounter, destroyCombinedBraves, recordBp, recordTimed, findSpiritAny, fireNexusDeployed, fireSummonSequence, flushBounces, markBounce, placeBurst, requestChoice, resolveAction, resolveTensho, tryInteractiveCardChoice, requestCardChoice } from "../EffectModules"
 import { destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
@@ -1131,12 +1132,32 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
         }
         action = { ...action, tenshoDone: true }
     }
-    // 器BS16（P069/P070）：ブレイヴカードのバースト召喚は、合体条件を満たすホストが自分のフィールドに
-    // いれば**直接合体するように**召喚する（ダイレクトブレイヴ＝維持コア0。summonFreeFromHandIndexの
-    // braveTargetInstanceId経路と同じ考え方）。候補が無ければ通常どおりスピリット状態で召喚する。
-    // 候補が複数あっても選択UIは設けず先頭を自動選択する（バーストは確認1回で完結させる簡略化）
+    // ブレイヴカードのバースト召喚は、合体条件を満たすホストがいれば直接合体（ダイレクトブレイヴ＝
+    // 維持コア0）も選べる。対話ありでは他の効果召喚と同じく合体先を聞き、選ばなければスピリット状態で
+    // 召喚する（BRAVE.md §12.6。#1476。以前は候補の先頭へ自動合体する簡略化で、スピリット状態も
+    // 先頭以外の合体先も選べなかった）。非対話は従来どおり先頭へ自動合体する。
+    // 順序は任意確認・転召の後、置くコア／コストの選択の前（維持コアが合体かどうかで変わるため）。
+    // 選んだ合体先は action.combineChoice で運ぶ（後の選択待ちで再入しても失わない）
+    if (action.combineChoice === "asked") {
+        action = { ...action, combineChoice: resolveAskedBraveCombineChoice(state, owner, cardId, ctx.targetInstanceId) }
+    }
+    if (action.combineChoice === undefined) {
+        // 合体先選択の共通ゲート（#1476）。スピリット状態の維持コアが払えないときは、
+        // 合体が唯一の召喚の形なので選ばないを出さない
+        const canSpiritState =
+            action.payCost === true || canPayFreeSummonSurcharge(state, owner, card, summonMinCores(state, owner, card), true)
+        const asked = askBraveCombineChoice(state, owner, cardId, { ...action, combineChoice: "asked" }, ctx.self ? ctx.self.instanceId : null, { canSpiritState })
+        if (asked) {
+            if (state.pendingChoice) state.pendingChoice.sourceCardId = cardId
+            return
+        }
+    }
     const combineHostId =
-        card.type === "brave" ? braveCombineCandidates(state, owner, cardId)[0] : undefined
+        card.type !== "brave"
+            ? undefined
+            : action.combineChoice !== undefined
+              ? braveChoiceHostId(action.combineChoice)
+              : braveCombineCandidates(state, owner, cardId)[0]
     // placeCores が付いていれば、置くコアの選択待ちで payCost のコストと余分は払い済み（summonCores.ts）
     const maintain = combineHostId !== undefined ? 0 : action.placeCores ?? summonMinCores(state, owner, card)
     // payCost（BS15-004ハンゾウ・シノビ・ドラゴン）：通常の召喚コストも支払う（効果文に「コストを支払わずに」が
@@ -1188,7 +1209,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     const combineHost = combineHostId !== undefined ? findSpiritAny(state, combineHostId)?.inst : undefined
     if (combineHost !== undefined) {
-        attachBrave(state, owner, combineHost, inst)
+        attachBrave(state, owner, combineHost, inst, { summoned: true })
     } else {
         placeSummonedOnField(state, owner, inst)
     }
