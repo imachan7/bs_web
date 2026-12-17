@@ -207,11 +207,6 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "freeSummonFromHandOnOwnNexusDeployed" // 手札にあるこのカード自身の効果。通常・効果・復活いずれの配置も含む
-          levels: null // 手札のカードにレベルは無いので常にnull
-      }
-    | {
-          id: string
           kind: "freeSummonFromHandOnOwnSummoned" // 手札にあるこのカード自身の効果（「できる」＝任意）。きっかけの召喚の『召喚時』と同じ列に並ぶ。召喚条件は召喚の直前に判定する（ULTIMATE_PLAN A2）。同名が複数あれば1枚ずつ（Q19150）
           when: "ultimateSummoned" | "shoraiSummoned" | "braveSummoned" | "ownEffectSpiritOrBraveSummoned" // ultimateSummoned＝自分のアルティメットが召喚されたとき／shoraiSummoned＝【招雷】で自分のスピリットが召喚されたとき／braveSummoned＝自分のブレイヴが召喚されたとき（合体した状態・スピリット状態のどちらも。BS30-X02-1）／ownEffectSpiritOrBraveSummoned＝自分の効果で自分のスピリット/ブレイヴが召喚されたとき（BS34-044-1）
           familyFilter?: FamilyFilter // when:"braveSummoned" 用。召喚されたブレイヴの系統の絞り込み（配列＝OR）
@@ -228,8 +223,8 @@ export type EffectDefTrigger =
           id: string
           kind: "freeSummonFromHand" // 手札にあるこのカード自身の効果（「できる」＝任意）。event の出来事で誘発した効果の列に並ぶ
           levels: null // 手札のカードにレベルは無いので常にnull
-          // ownSpiritDestroyed＝破壊で誘発した列に並ぶ（2026-11-05ユーザー確認・TIMING_CHART）／ownUTriggerGuarded＝自分のUトリガーのガードで誘発した列に並ぶ（ULTIMATE_PLAN C12 段5）／coresGainedFromVoid＝ボイドからコアが増えた出来事の列に並ぶ（Q5537）／ownSpiritVanishedByAwaken＝【覚醒】で自分のスピリットが消滅した列に並ぶ（Q5512）／ownMagicUsed＝自分のマジック使用の効果発揮後に並ぶ（Q5581・Q5582）／opponentSoulCoreTrashed＝相手の[ソウルコア]が相手のトラッシュに置かれたとき、その効果発揮後（派生効果前に提示・解決後に召喚。Q5733〜Q5740）／opponentBurstActivated＝相手のバースト発動後（効果解決終了後。Q11697）
-          event: "ownSpiritDestroyed" | "ownUTriggerGuarded" | "coresGainedFromVoid" | "ownSpiritVanishedByAwaken" | "ownMagicUsed" | "ownAttackEnded" | "opponentSoulCoreTrashed" | "opponentBurstActivated" | "ownKeywordActivated"
+          // ownSpiritDestroyed＝破壊で誘発した列に並ぶ（2026-11-05ユーザー確認・TIMING_CHART）／ownUTriggerGuarded＝自分のUトリガーのガードで誘発した列に並ぶ（ULTIMATE_PLAN C12 段5）／coresGainedFromVoid＝ボイドからコアが増えた出来事の列に並ぶ（Q5537）／ownSpiritVanishedByAwaken＝【覚醒】で自分のスピリットが消滅した列に並ぶ（Q5512）／ownMagicUsed＝自分のマジック使用の効果発揮後に並ぶ（Q5581・Q5582）／opponentSoulCoreTrashed＝相手の[ソウルコア]が相手のトラッシュに置かれたとき、その効果発揮後（派生効果前に提示・解決後に召喚。Q5733〜Q5740）／opponentBurstActivated＝相手のバースト発動後（効果解決終了後。Q11697）／ownNexusDeployed＝自分のネクサスが配置されたとき（通常・効果・復活いずれも含む）
+          event: "ownSpiritDestroyed" | "ownUTriggerGuarded" | "coresGainedFromVoid" | "ownSpiritVanishedByAwaken" | "ownMagicUsed" | "ownAttackEnded" | "opponentSoulCoreTrashed" | "opponentBurstActivated" | "ownKeywordActivated" | "ownNexusDeployed"
           keywordActivatedFilter?: Keyword // ownKeywordActivated 限定：発揮されたキーワードで絞る（BSC23-043-1：onstage）
           zones?: ("hand" | "trash")[] // 誘発するゾーン（省略時は ["hand"]）
           attackerFilter?: ResolvedTargetFilter // ownAttackEnded 限定：アタック終了した自分のスピリットの絞り込み

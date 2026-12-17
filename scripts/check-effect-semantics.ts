@@ -297,8 +297,8 @@ const S3_VERIFIED: Record<string, string> = {
     "BS13-X01": "能力の付与（合体できる上限）なので不要のため（2026-09-16 確認）",
     // トウダー: 【不死】キーワードが召喚確認のsuspendを出すため
     "BS14-015": "【不死】キーワードが召喚確認のsuspendを出すため（2026-09-16 確認）",
-    // ティンダロ・ハウンド: freeSummonFromHandOnOwnNexusDeployedが確認待ちを出すため
-    "BS14-060": "freeSummonFromHandOnOwnNexusDeployedが確認待ちを出すため（2026-09-16 確認）",
+    // ティンダロ・ハウンド: freeSummonFromHand(ownNexusDeployed)が確認待ちを出すため
+    "BS14-060": "freeSummonFromHand(ownNexusDeployed)が確認待ちを出すため（2026-09-16 確認）",
     // 神樹の切り株都市: revealTopSummonFreeOrReturnToDeckが発動確認を出すため
     "BS14-081": "revealTopSummonFreeOrReturnToDeckが発動確認を出すため（2026-09-16 確認）",
     // 仁王壁: 能力の付与（ブロックできる）なので不要のため

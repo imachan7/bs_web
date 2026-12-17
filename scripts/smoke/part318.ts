@@ -1,5 +1,5 @@
 // smoke パート318（BS14 青バッチ20枚：BS14-056〜066/072/088〜090/111〜114/X06）
-// 新設した器: effectDef kind:"freeSummonFromHandOnOwnNexusDeployed"（手札のカード自身がネクサス配置時に
+// 器: effectDef kind:"freeSummonFromHand" event:"ownNexusDeployed"（手札のカード自身がネクサス配置時に
 // 無償召喚できる。triggers.notifyNexusDeployedが発火点）／battleWon.loserCostAtMost／
 // action:"summonBurstCardFreeIfOwnNexusAtLeast"／cost.exhaustOwnNexusOne（reviveOnDestroy）／
 // AuraDef.keywordsFilterへの"daifunsai"参照（実体を持たない参照専用キーワード）／
@@ -27,6 +27,7 @@ import type { GameState, PlayerId } from "./helpers"
 import { placeBurst } from "../../server/src/logic/EffectModules"
 import { fireStepTriggers, fireBattleWonTriggers } from "../../server/src/logic/stepTriggers"
 import { notifyNexusDeployed } from "../../server/src/logic/fieldEventTriggers"
+import { doResolveChoice } from "../../server/src/logic/choice"
 import { attachBrave } from "../../server/src/logic/brave"
 import { braveBpBonus, attackTotalOncePerTurnLimitApplies, noSummonTriggerByCost } from "../../shared/rules"
 import { hasMagicRestriction } from "../../shared/cost"
@@ -127,6 +128,35 @@ console.log("=== BS14-060ティンダロ・ハウンド：手札のカード自�
         s.players.p1.field.spirits.some((sp) => sp.cardId === "BS14-060"),
         "自分のネクサスが配置されたとき、手札のこのカードをコストを支払わずに召喚できる",
     )
+}
+{
+    const s = game("t318-060-a-interactive")
+    s.players.p1.hand.push("BS14-060")
+    s.interactiveTargets = true
+    notifyNexusDeployed(s, "p1")
+    assert(s.pendingChoice?.kind === "option", "対話ありで確認待ちが立つ")
+    assert(
+        s.pendingChoice?.prompt === "ティンダロ・ハウンド：手札からコストを支払わずに召喚しますか？",
+        "確認の文言が一致する",
+    )
+    assert(
+        s.pendingChoice?.options?.length === 1 && s.pendingChoice.options[0] === "召喚する" && s.pendingChoice.optional === true && s.pendingChoice.confirm === true,
+        "選択肢と任意・確認フラグが一致する",
+    )
+    doResolveChoice(s, "p1", undefined, "召喚する")
+    if (s.pendingChoice?.options?.[0]) doResolveChoice(s, "p1", undefined, s.pendingChoice.options[0])
+    assert(
+        s.players.p1.field.spirits.some((sp) => sp.cardId === "BS14-060"),
+        "対話ありで確認に答えると召喚される",
+    )
+}
+{
+    const s = game("t318-060-a-nocores")
+    s.players.p1.reserve = 0
+    s.players.p1.hand.push("BS14-060")
+    s.interactiveTargets = true
+    notifyNexusDeployed(s, "p1")
+    assert(s.pendingChoice === null, "維持コアを置けないときは確認待ちが立たない")
 }
 console.log("=== BS14-060 Lv2：BPを比べコスト3以下の相手のスピリットだけを破壊したとき回復する ===")
 {

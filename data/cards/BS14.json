@@ -3735,7 +3735,8 @@
   "effects": [
    {
     "id": "BS14-060-e1",
-    "kind": "freeSummonFromHandOnOwnNexusDeployed",
+    "kind": "freeSummonFromHand",
+    "event": "ownNexusDeployed",
     "levels": null
    },
    {
