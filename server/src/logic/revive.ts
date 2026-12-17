@@ -538,6 +538,8 @@ export function applyFushiSummon(
     prepaid?: true,
     // 置くコアの選択待ちで選ばれた数（未指定は最小レベルの数）
     placeCores?: number,
+    // 置くコアにリザーブの[ソウルコア]を選んだ（#1428）
+    placeSoulCore?: true,
 ): void {
     const player = state.players[info.pid]
     // 確認を出したあとにトラッシュが動いている可能性があるので、位置が食い違えばカードIDで取り直す
@@ -580,7 +582,7 @@ export function applyFushiSummon(
     if (takeFromTrash(state, info.pid, index, "effect") === null) return
     payVoidToll(state, info.pid, card)
     let placedFromField = 0
-    let soulMaintain = false
+    let soulMaintain = placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
     if (!prepaid) {
         const plan = summonPayPlan(state, info.pid, cost + maintain)!
         ;({ placedFromField, soulMaintain } = payAutoPlan(state, info.pid, cost, maintain, plan))
@@ -661,6 +663,7 @@ export function applySpiritMillFreeSummon(
     // 余分を支払い待ち（effectCostPay）で払い済み
     prepaid?: true,
     placeCores?: number,
+    placeSoulCore?: true,
 ): void {
     const player = state.players[info.pid]
     const index =
@@ -678,7 +681,7 @@ export function applySpiritMillFreeSummon(
     }
     // 待ちで払い済みのときも、通行料はここでリザーブから払う（待ちが置くコアと一緒に取り置いてある）
     if (prepaid) payVoidToll(state, info.pid, card)
-    const paid = prepaid ? { placedFromField: 0, soulMaintain: false } : payFreeSummonSurchargeKeeping(state, info.pid, card, false, maintain)
+    const paid = prepaid ? { placedFromField: 0, soulMaintain: placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve" } : payFreeSummonSurchargeKeeping(state, info.pid, card, false, maintain)
     if (paid === null) {
         log(state, `${card.name}：転召の祭壇などの余分のコストを払えず、召喚できなかった。`)
         return

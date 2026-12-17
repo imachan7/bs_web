@@ -131,9 +131,10 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
     }
     if (action.placeCores === undefined && askSurchargePay(state, actorPid, card, true, maintain, { ...action, asked: true, surchargePrepaid: true })) return
 
-    const paid = payFreeSummonSurchargeKeeping(state, actorPid, card, true, maintain)
+    const placeSoul = action.placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
+    const paid = payFreeSummonSurchargeKeeping(state, actorPid, card, true, maintain - (placeSoul ? 1 : 0))
     const placedFromField = paid?.placedFromField ?? 0
-    const soulMaintain = paid?.soulMaintain ?? false
+    const soulMaintain = placeSoul || (paid?.soulMaintain ?? false)
     player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
     const inst = createSummoned(state, actorPid, cardId, maintain, "deck")
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
