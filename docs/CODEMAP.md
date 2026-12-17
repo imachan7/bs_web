@@ -2217,6 +2217,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PlaceCoresGatherFrom`（型）
 - `PlaceCoresCommon`（型）
 - `PlaceCoresGatherAction`（型）：placeCoresGather が受ける枝。単一取り元の枝と混ぜると spread が union になって exactOptionalPropertyTypes で落ちる
+- `Runtime`（型）：エンジンが中断・再開で運ぶ進行状態の欄。カードデータには書けない（runtimeMode.ts）
 - `EffectAction`（型）
 
 ## server/src/types/effectCounter.ts
