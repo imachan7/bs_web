@@ -10,6 +10,7 @@
     } from "../state/filters.svelte"
     import { MERGED_SERIES_LABELS, seriesByEra, seriesGroupOf, seriesLabel } from "../logic/series"
     import { FAMILY_GROUPS, familyColors } from "../logic/families"
+    import { ownedKeywordsOf } from "../logic/keywords"
     import FoldPicker, { type PickerGroup } from "./FoldPicker.svelte"
 
     let { count, children }: { count: number; children?: Snippet } = $props()
@@ -23,6 +24,8 @@
     const draftSeries = new SvelteSet<string>()
     const draftKeywords = new SvelteSet<string>()
     const draftFamilies = new SvelteSet<string>()
+    let draftKeywordHas = $state(true)
+    let draftKeywordMention = $state(true)
     let draftHas = $state(true)
     let draftMention = $state(false)
     const PAIRS = [
@@ -36,6 +39,8 @@
             draft.clear()
             for (const v of real) draft.add(v)
         }
+        draftKeywordHas = filters.keywordHas
+        draftKeywordMention = filters.keywordMention
         draftHas = filters.familyHas
         draftMention = filters.familyMention
         const r = anchor.getBoundingClientRect()
@@ -47,12 +52,16 @@
             real.clear()
             for (const v of draft) real.add(v)
         }
+        filters.keywordHas = draftKeywordHas
+        filters.keywordMention = draftKeywordMention
         filters.familyHas = draftHas
         filters.familyMention = draftMention
         open = false
     }
     function clearDraft() {
         for (const [, draft] of PAIRS) draft.clear()
+        draftKeywordHas = true
+        draftKeywordMention = true
         draftHas = true
         draftMention = false
     }
@@ -75,9 +84,10 @@
         const families = new Set<string>()
         for (const card of cardStore.cards) {
             series.add(seriesGroupOf(card.cardId))
-            for (const e of card.effects) if (e.kind === "keyword") keywords.add(e.keyword)
+            for (const kw of ownedKeywordsOf(card)) keywords.add(kw)
             for (const f of card.family) families.add(f)
         }
+        for (const set of cardStore.mentionedKeywords.values()) for (const kw of set) keywords.add(kw)
         for (const set of cardStore.mentionedFamilies.values()) for (const f of set) families.add(f)
         const sItem = (v: string) => ({ value: v, text: MERGED_SERIES_LABELS[v] ?? (seriesLabel(v) === "" ? v : `${v} ${seriesLabel(v)}`) })
         const all = Array.from(series).sort()
@@ -102,6 +112,8 @@
 
     function reset() {
         for (const s of [filterColors, filterTypes, filterCosts, filterFlags, filterSeries, filterKeywords, filterFamilies, filterNotes]) s.clear()
+        filters.keywordHas = true
+        filters.keywordMention = true
         filters.familyHas = true
         filters.familyMention = false
         filters.search = ""
@@ -184,7 +196,14 @@
                 </div>
             </section>
             <FoldPicker label="弾" selected={draftSeries} groups={options.seriesGroups} />
-            <FoldPicker label="キーワード" selected={draftKeywords} groups={options.keywordGroups} />
+            <FoldPicker label="キーワード" selected={draftKeywords} groups={options.keywordGroups}>
+                {#snippet extra()}
+                    <div class="chips">
+                        <button type="button" class="chip" class:active={draftKeywordHas} onclick={() => (draftKeywordHas = !draftKeywordHas)}>キーワードを持つ</button>
+                        <button type="button" class="chip" class:active={draftKeywordMention} onclick={() => (draftKeywordMention = !draftKeywordMention)}>効果で扱う</button>
+                    </div>
+                {/snippet}
+            </FoldPicker>
             <FoldPicker label="系統" selected={draftFamilies} groups={options.familyGroups}>
                 {#snippet extra()}
                     <div class="chips">

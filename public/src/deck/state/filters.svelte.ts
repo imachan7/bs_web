@@ -2,6 +2,7 @@
 import type { CardData, CardType, Color } from "../../../../server/src/type"
 import { SvelteSet } from "svelte/reactivity"
 import { seriesGroupOf } from "../logic/series"
+import { matchesKeywordFilter } from "../logic/keywords"
 import { cardStore, type NoteStatus } from "./cards.svelte"
 
 export const COST_CHIP_MAX = 8 // コストのチップは 0〜7 と「8以上」
@@ -10,6 +11,8 @@ export type SortOrder = "id" | "cost-asc" | "cost-desc"
 export const filters = $state({
     search: "",
     sort: "id" as SortOrder,
+    keywordHas: true, // 両方外れたときも「持つ」として扱う
+    keywordMention: true,
     familyHas: true, // 両方外れたときも「持つ」として扱う
     familyMention: false,
 })
@@ -36,7 +39,7 @@ export function passesFilter(card: CardData): boolean {
     if (filterFlags.has("burst") && !card.effects.some((e) => e.kind === "burst")) return false
     if (filterFlags.has("flash") && card.flash !== true) return false
     if (filterSeries.size > 0 && !filterSeries.has(seriesGroupOf(card.cardId))) return false
-    if (filterKeywords.size > 0 && !card.effects.some((e) => e.kind === "keyword" && filterKeywords.has(e.keyword))) return false
+    if (!matchesKeywordFilter(card, filterKeywords, cardStore.mentionedKeywords.get(card.cardId), filters.keywordHas, filters.keywordMention)) return false
     if (filterFamilies.size > 0) {
         const useHas = filters.familyHas || !filters.familyMention
         const mentioned = cardStore.mentionedFamilies.get(card.cardId)

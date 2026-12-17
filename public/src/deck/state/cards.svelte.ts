@@ -1,8 +1,9 @@
 // カードと注記の読み込み。読み込み後は変わらないので、$state は読み込み完了の合図（loaded）だけに使う
-import type { CardData } from "../../../../server/src/type"
+import type { CardData, Keyword } from "../../../../server/src/type"
 import { isTokenCard } from "../../../../shared/cardDb"
 import { assetUrl } from "../../assetUrl"
 import { buildMentionedFamilies } from "../logic/families"
+import { buildMentionedKeywords } from "../logic/keywords"
 
 export type NoteStatus = "unimplemented" | "partial" | "simplified"
 export interface CardNote {
@@ -16,7 +17,8 @@ export const cardStore = $state<{
     cards: CardData[]
     notes: Record<string, CardNote>
     mentionedFamilies: Map<string, Set<string>>
-}>({ loaded: false, error: "", cards: [], notes: {}, mentionedFamilies: new Map() })
+    mentionedKeywords: Map<string, Set<Keyword>>
+}>({ loaded: false, error: "", cards: [], notes: {}, mentionedFamilies: new Map(), mentionedKeywords: new Map() })
 
 export async function loadCards(): Promise<void> {
     // card-notes.json と /api/cards は互いに依存しないので並列に取得する。注記は無くても動く
@@ -35,6 +37,7 @@ export async function loadCards(): Promise<void> {
         const cards = ((await res.json()) as CardData[]).filter((c) => !isTokenCard(c.cardId))
         cards.sort((a, b) => a.cardId.localeCompare(b.cardId))
         cardStore.mentionedFamilies = buildMentionedFamilies(cards)
+        cardStore.mentionedKeywords = buildMentionedKeywords(cards)
         cardStore.cards = cards
         cardStore.loaded = true
     } catch (e) {

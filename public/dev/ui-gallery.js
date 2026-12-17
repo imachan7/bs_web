@@ -2392,6 +2392,61 @@ const SCENES = [
       }
     },
   },
+  {
+    id: "deckKeywordFilter", name: "24 デッキビルダー：キーワード絞り込み（持つ／効果で扱う）",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      const isMobile = doc.defaultView.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".foldbtn")?.click()
+        await sleep(200)
+      }
+      doc.querySelector(".detailbtn")?.click()
+      await sleep(250)
+      const kwSec = [...doc.querySelectorAll(".winbody .sec")].find((s) => s.querySelector("h3")?.textContent?.trim() === "キーワード")
+      if (!kwSec) throw new Error("キーワード欄が見つからない")
+      const findChip = (label) => [...kwSec.querySelectorAll("button.chip")].find((b) => b.textContent.trim() === label)
+      const hasBtn = findChip("キーワードを持つ")
+      const menBtn = findChip("効果で扱う")
+      const clashBtn = findChip("激突")
+      if (!hasBtn || !menBtn || !clashBtn) throw new Error("キーワード切替チップまたは激突チップが無い")
+      if (!hasBtn.classList.contains("active") || !menBtn.classList.contains("active")) {
+        throw new Error("初期状態で「キーワードを持つ」「効果で扱う」の両方がオンでない")
+      }
+      if (isMobile) {
+        for (const b of [hasBtn, menBtn]) {
+          const h = b.getBoundingClientRect().height
+          if (h < 44) throw new Error(`スマホのチップ高さが44px未満: ${b.textContent}=${h}px`)
+        }
+      }
+      // 「効果で扱う」のみ＋「激突」で星創られし場所が出ることを確かめる
+      hasBtn.click()
+      clashBtn.click()
+      await sleep(100)
+      doc.querySelector(".winfoot .apply")?.click()
+      await sleep(300)
+      const names = [...doc.querySelectorAll(".pool .tile .name")].map((el) => el.textContent.trim())
+      if (!names.includes("星創られし場所")) throw new Error(`効果で扱う＋激突で星創られし場所が出ない（${names.length}件）`)
+      c.notes.push(`効果で扱う＋激突で星創られし場所ヒット（${names.length}件）OK`)
+      // 見た目確認のため再度モーダルを開いてキーワード欄を写す
+      doc.querySelector(".detailbtn")?.click()
+      await sleep(250)
+      const kwSec2 = [...doc.querySelectorAll(".winbody .sec")].find((s) => s.querySelector("h3")?.textContent?.trim() === "キーワード")
+      kwSec2?.scrollIntoView({ block: "start" })
+      await sleep(200)
+      c.notes.push("キーワード欄「キーワードを持つ／効果で扱う」表示 OK")
+    },
+  },
 ]
 
 // ---- 位置の揺れ記録器（毎フレーム getBoundingClientRect と zoom・スクロールバーを記録） ----
