@@ -1064,8 +1064,9 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "braveExtraCombine" // このブレイヴ自身の特性：要求した名前のブレイヴと合体中の自分のホストに、合体条件・数を無視して1つだけ追加で合体できる（Q20340〜Q20342）
-          requireHostBraveName: string
+          kind: "braveExtraCombine" // このブレイヴ自身の特性：requireHostBraveName＝要求した名前のブレイヴと合体中の自分のホストに、合体条件・数を無視して1つだけ追加で合体できる（Q20340〜Q20342）。hostName＝カード名が完全一致するホストの合体可能なブレイヴ数に数えない（合体条件は通常どおり要る：Q20926）
+          requireHostBraveName?: string
+          hostName?: string
       }
     | {
           id: string

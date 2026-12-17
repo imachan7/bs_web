@@ -29,11 +29,12 @@ import { card } from "../cardDb"
 import { isEndStepLocked } from "./activation"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, keywordGrantTargetMatches } from "./keywordState"
-import { hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
+import { hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan } from "./handImmunity"
 import { rensaIgnoresCondition } from "./rensa"
-import { continuousEffectReaches, hasUntargetableConstraint } from "./resistance"
+import { boardResistanceAgainst, continuousEffectReaches, hasUntargetableConstraint } from "./resistance"
+import { isWaiting } from "./waiting"
 import { handSizeOf, instanceSymbolCount } from "./symbols"
 import { ownFieldSymbolColors } from "../cost"
 import { cardNameContains, instMatchesCostFilter, matchesTarget, resolveSelfRelative } from "./targetFilter"
@@ -1115,9 +1116,9 @@ export function cantReduceOpponentLife(board: Board, source: CardInstance | unde
     )
 }
 
-// このターンだけの強制アタック（timedEffect の内容 mustAttack）が、恒久的な constraint:"mustAttack" と同じ扱いで掛かっているか
+// このターンだけの強制アタック（timedEffect の内容 mustAttack。指定先なしの通常強制のみ）が、恒久的な constraint:"mustAttack" と同じ扱いで掛かっているか
 export function mustAttackThisTurn(board: Board, _pid: PlayerId, inst: CardInstance): boolean {
-    return timedContentsOn(board, inst).some((c) => c.type === "mustAttack")
+    return timedContentsOn(board, inst).some((c) => c.type === "mustAttack" && c.targetInstanceId === undefined)
 }
 
 // 「このステップの最初に必ずアタックする」（until:"firstAttack"）を受けているか。受けている間は他のスピリットでアタックできない
@@ -1934,14 +1935,46 @@ function mustBeAttackTargets(
     return out
 }
 
-// constraint "mustBeAttackTarget"：attacker がアタックするとき指定しなければならない相手スピリットの instanceId（無ければ空）
-export function mustBeAttackTargetIds(board: Board, attackerPid: PlayerId, attacker: CardInstance): string[] {
-    return [...new Set(mustBeAttackTargets(board, attackerPid, attacker).map((t) => t.source.instanceId))]
+// timedEffect の内容 mustAttack（targetInstanceId 付き。BSC21-008-1）：「可能なら指定先へアタックしなければならない」。
+// 指定先が場を離れた・アタックの対象にできない（待機中・耐性・ブロック不可・ブロック支払い要）ときは強制が消える（2026-12-17 確定）
+function timedMustAttackTargetIds(board: Board, attackerPid: PlayerId, attacker: CardInstance): string[] {
+    const opp: PlayerId = attackerPid === "p1" ? "p2" : "p1"
+    const ids: string[] = []
+    for (const c of timedContentsOn(board, attacker)) {
+        if (c.type !== "mustAttack" || c.targetInstanceId === undefined) continue
+        const s = board.players[opp].field.spirits.find((x) => x.instanceId === c.targetInstanceId)
+        if (!s || isWaiting(s)) continue
+        if (cantBlockReason(board, opp, s, attackerPid, attacker, { ignoreRested: true }) !== null) continue
+        if (blockPaymentRequired(board, attackerPid, attacker, s)) continue
+        if (
+            boardResistanceAgainst(board, opp, s, {
+                actorPid: attackerPid,
+                op: "other",
+                scope: "targeted",
+                sourceType: card(attacker.cardId).type,
+                sourceColors: colorlessWhenAttacking(board, attackerPid, attacker) ? [] : instColors(attacker),
+            })
+        ) {
+            continue
+        }
+        if (!ids.includes(s.instanceId)) ids.push(s.instanceId)
+    }
+    return ids
 }
 
-// mustBeAttackTarget の mandatoryAttack（BS31-048-3）：「可能ならアタックしなければならない」指定先。
+// constraint "mustBeAttackTarget" ＋ timedEffect mustAttack(targetInstanceId)：attacker がアタックするとき指定しなければならない相手スピリットの instanceId（無ければ空）
+export function mustBeAttackTargetIds(board: Board, attackerPid: PlayerId, attacker: CardInstance): string[] {
+    return [
+        ...new Set([
+            ...mustBeAttackTargets(board, attackerPid, attacker).map((t) => t.source.instanceId),
+            ...timedMustAttackTargetIds(board, attackerPid, attacker),
+        ]),
+    ]
+}
+
+// mustBeAttackTarget の mandatoryAttack（BS31-048-3）＋ timedEffect mustAttack(targetInstanceId)（BSC21-008-1）：「可能ならアタックしなければならない」指定先。
 // 発生源がブロックできない／ブロックに支払いが要って指定できない間は強制が解ける（Q5308）のは
-// mustBeAttackTargets 側で除いてある。maxBp は指定アタック無効化の判定用（Q5309）
+// mustBeAttackTargets／timedMustAttackTargetIds 側で除いてある。maxBp は指定アタック無効化の判定用（Q5309）
 export function mandatoryAttackTargets(
     board: Board,
     attackerPid: PlayerId,
@@ -1951,6 +1984,9 @@ export function mandatoryAttackTargets(
     for (const t of mustBeAttackTargets(board, attackerPid, attacker)) {
         if (t.constraint.mandatoryAttack !== true) continue
         out.push({ instanceId: t.source.instanceId, ...(t.constraint.attackerMaxBp !== undefined ? { maxBp: t.constraint.attackerMaxBp } : {}) })
+    }
+    for (const id of timedMustAttackTargetIds(board, attackerPid, attacker)) {
+        if (!out.some((t) => t.instanceId === id)) out.push({ instanceId: id })
     }
     return out
 }
