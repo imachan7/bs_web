@@ -146,6 +146,7 @@ const grantFamilyChoiceAllHandler: ActionHandler<"grantFamilyChoiceAll"> = (ctx,
 // 26系【レベルアップ】『アタック/ブロック時』: このバトル中、発生源個体（self）を指定レベルとして扱う。
 // BPもそのレベルの表になる（currentLevel は timedLevel を読むので timed への書き込みで自然に効く）。
 // until:"battle" の記録はバトル終了で自動的に消える
+// standard 版（26系）の語彙（types/standardAction.ts）
 const levelAsSelfThisBattleHandler: ActionHandler<"levelAsSelfThisBattle"> = (ctx, action) => {
     const { state, owner, self, sourceName } = ctx
         if (!self) return
@@ -199,6 +200,7 @@ function pickSingleTarget(
 // 除外したい場合はデータレコードの filter.excludeSelf を使う。2026-10-08 レビュー修正）。
 // 対話時は候補2体以上でプレイヤーが選ぶ（選択の再入は targetInstanceId で戻る）。
 // 非対話・候補1体は自動選択（先頭＝最も場に出たのが古い個体）
+// standard 版（26系）の語彙（types/standardAction.ts）
 const grantKeywordThisTurnHandler: ActionHandler<"grantKeywordThisTurn"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
     const filter = normalizeFilter(ctx, action)
@@ -542,6 +544,7 @@ const treatOwnNexusesAsSpiritsThisTurnHandler: ActionHandler<"treatOwnNexusesAsS
 // 「自分のネクサス1つを、このステップ中スピリットとして扱う」（26RBS02-066/068/069/086。2026-10-11 ユーザー確認）。
 // スピリット扱いの間のコスト・系統はネクサスカードのまま。Lv表は原文の「<コア>Lv BP」。置いたコアも元からあるコアもLvに数える。
 // 戻すのはステップの終わり（PhaseManager.endStepScoped）。置く数は選べる（フィールド/リザーブの合計まで）
+// standard 版（26系）の語彙（types/standardAction.ts）
 const nexusAsSpiritThisStepHandler: ActionHandler<"nexusAsSpiritThisStep"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId, chosenOption } = ctx
     const player = state.players[owner]

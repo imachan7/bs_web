@@ -1725,12 +1725,15 @@ const INTERNAL_ACTIONS = (() => {
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
 const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05"])
 const AWAITING_MIGRATION = new Set<string>([])
-// standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの（2026-10-15 に bs_web_standard から持ち込み）
-const STANDARD_POOL_ONLY = new Set<string>([
-    "bpBuffAll", "bpMinus", "designate", "exhaustOwnNexuses", "fireSoryoSelf", "grantKeywordThisTurn", "heavyExhaust",
-    "levelAsSelfThisBattle", "moveSoulCore", "nexusAsSpiritThisStep", "openAwakenMode", "refreshOwnNexus",
-    "returnLastUsedMagicToHand", "returnOwnNexusToDeckBottom", "spawnToken",
-])
+// standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの。
+// 一覧はここに手写しせず、型宣言（server/src/types/standardAction.ts の StandardOnlyAction）から読む（#1463）
+const STANDARD_ACTIONS = (() => {
+    const src = fs.readFileSync(path.resolve(__dirname, "..", "server", "src", "types", "standardAction.ts"), "utf-8")
+    const types = new Set<string>()
+    for (const m of src.matchAll(/type: "([A-Za-z]+)"/g)) if (m[1]) types.add(m[1])
+    if (types.size === 0) throw new Error("validate-cards: standardAction.ts から standard 版の種別を読めません")
+    return types
+})()
 
 // declared は declare の then の中でだけ置き換わる。外に書くと絞り込みが何も絞らずに通る（DECLARE_UNIFY §1）
 export function findStrayDeclared(cards: CardData[]): { cardId: string; message: string }[] {
@@ -1842,7 +1845,7 @@ export function findUnusedActions(cards: CardData[]): string[] {
     }
     for (const c of cards) walk(c.effects)
     return [...VALID_ACTIONS]
-        .filter((a) => !used.has(a) && !INTERNAL_ACTIONS.has(a) && !AWAITING_MIGRATION.has(a) && !STANDARD_POOL_ONLY.has(a))
+        .filter((a) => !used.has(a) && !INTERNAL_ACTIONS.has(a) && !AWAITING_MIGRATION.has(a) && !STANDARD_ACTIONS.has(a))
         .sort()
 }
 

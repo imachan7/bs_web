@@ -237,6 +237,7 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
 }
 
 // Lv は見ない（「破壊時」から呼ぶと個体のコアはもう外れている。発揮するかは呼び出し側の効果の Lv で決まっている）
+// standard 版（26系）の語彙（types/standardAction.ts）
 const fireSoryoSelfHandler: ActionHandler<"fireSoryoSelf"> = (ctx) => {
     const { state, self, sourceName } = ctx
     const soryo = self

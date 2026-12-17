@@ -10,6 +10,7 @@ import { destroySpirit } from "../removal"
 import { summonMinCores } from "../../../../shared/rules/summonLevelCost"
 import { isTokenCard } from "../../../../shared/cardDb"
 
+// standard 版（26系）の語彙（types/standardAction.ts）
 const spawnTokenHandler: ActionHandler<"spawnToken"> = (ctx, action) => {
     const { state, owner, sourceName } = ctx
     const player = state.players[owner]
