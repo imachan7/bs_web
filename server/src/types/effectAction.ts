@@ -74,6 +74,13 @@ declare global { interface ActionMode {} }
 // エンジンが中断・再開で運ぶ進行状態の欄。カードデータには書けない（runtimeMode.ts）
 export type Runtime<T> = ActionMode extends { run: true } ? T : never
 
+// ブレイヴ召喚の合体先選択の進行（#1476。logic/braveCombineChoice.ts）。
+// "asked"＝合体先の選択待ちからの再開（答えは targetInstanceId）、
+// "spirit"＝選ばずスピリット状態で召喚する（選択済み／効果文で固定）、
+// {hostId}＝選んだ（または効果文で固定された）合体先。
+// 欄が無い＝まだ聞いていない。対話あり・候補ありなら召喚の入口が必ず聞く
+export type BraveCombineChoice = "asked" | "spirit" | { hostId: string }
+
 // moveCards の行き先で読む欄を分ける（#1268 ③の1つ目、#1466）。召喚だけの欄を手札行き等に書いても
 // エンジンが読まず無言で消える組み合わせを型で書けなくする。downTo（手札→トラッシュ専用）と
 // askAll（一括召喚の確認）は意味に合わせて枝専用にし、入口では読む前に dest で絞る。
@@ -153,7 +160,7 @@ export type EffectAction =
 
  | { type: "destroyDuplicateNames"; choosing?: Runtime<true>; keptIds?: Runtime<string[]>} // カード名1つにつき1体だけ残して残りを破壊する。**どれを残すかは持ち主が選ぶ**（効果文に主語が無いので発生源の持ち主。2026-08-24）。choosing / keptIds は内部フィールド
  | { type: "activateBurstIgnoringCondition"; from: "set" | "revealed" | "hand" | "discarded"; side?: "opponent"; stayInTrash?: true; filter?: CardPick; optional?: true; confirmed?: Runtime<true>; handIndex?: Runtime<number>; cardId?: Runtime<string>; then?: EffectAction; via?: "kido"; thenLevels?: number[]; targetAll?: true; treatOwnLifeAs?: { value: number; nameContains?: string } } // targetAll＝発揮されるバースト効果の対象が1体のとき、その対象をすべてにする（Q5601〜Q5603）。side:"opponent"＋stayInTrash＝この個体の効果で破棄した相手のバーストを自分が発動しトラッシュから移動させない（BS34-054-3・Q5714〜Q5717）
- | { type: "summon"; from: "burst"; optional?: true; confirmed?: Runtime<true>; payCost?: true; thenBuffSelf?: number; then?: EffectAction; surchargePrepaid?: Runtime<true>; placeCores?: Runtime<number>; placeSoulCore?: Runtime<true>; tenshoDone?: Runtime<true>; millDeckCount?: Runtime<number>} // optional＝「このスピリットカードを召喚できる」の任意召喚（BS28-018）。confirmed は確認済み（内部用）。tenshoDone＝【バースト転召】の転召（対象のコアをボイドへ）まで済んだ印。再開で頭から再実行されても転召とゲートを繰り返さない（内部用）。 then＝スピリットとして召喚できたときだけ、召喚した個体を self として続けて解決する（「その後、〜をこのスピリットに置く」。BS34-X01-1。合体・ネクサス時は thenBuffSelf と同じく解決しない）。 placeCores＝置くコアの選択待ちで選ばれた数（内部用。付いていれば payCost のコストと余分は待ちで払い済み）。 payCost＝通常の召喚コストも支払う（リザーブのみ）。バースト専用：発動中のバーストのカード自身を召喚する（スピリット/ネクサスのみ）。維持コア不足なら不発
+ | { type: "summon"; from: "burst"; optional?: true; confirmed?: Runtime<true>; payCost?: true; thenBuffSelf?: number; then?: EffectAction; surchargePrepaid?: Runtime<true>; placeCores?: Runtime<number>; placeSoulCore?: Runtime<true>; tenshoDone?: Runtime<true>; millDeckCount?: Runtime<number>; combineChoice?: Runtime<BraveCombineChoice>} // combineChoice＝ブレイヴの合体先選択の進行（内部用。BraveCombineChoice。#1476）。optional＝「このスピリットカードを召喚できる」の任意召喚（BS28-018）。confirmed は確認済み（内部用）。tenshoDone＝【バースト転召】の転召（対象のコアをボイドへ）まで済んだ印。再開で頭から再実行されても転召とゲートを繰り返さない（内部用）。 then＝スピリットとして召喚できたときだけ、召喚した個体を self として続けて解決する（「その後、〜をこのスピリットに置く」。BS34-X01-1。合体・ネクサス時は thenBuffSelf と同じく解決しない）。 placeCores＝置くコアの選択待ちで選ばれた数（内部用。付いていれば payCost のコストと余分は待ちで払い済み）。 payCost＝通常の召喚コストも支払う（リザーブのみ）。バースト専用：発動中のバーストのカード自身を召喚する（スピリット/ネクサスのみ）。維持コア不足なら不発
 
 
 

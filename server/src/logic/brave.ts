@@ -6,7 +6,8 @@ import type { CollectedTrigger } from "./blockDeclared"
 import type { BraveLeaveDest } from "../types/gameState"
 import { notifyHandGained } from "./fieldEventTriggers"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
-import { committedSummonReserve, consumeBraveHostChoice, findInstanceAnywhere, getCard, log, instMinLevelCores, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
+import { committedSummonReserve, consumeBraveHostChoice, findInstanceAnywhere, getCard, log, instMinLevelCores, noteMissedBraveHostAsk, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
+import { braveCombineCandidates } from "../../../shared/summon"
 
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
 import { fireTrigger } from "./triggers"
@@ -44,11 +45,18 @@ import { transferSoulCorePointer } from "./soulCore"
 // ホストが braveRefs で参照する（参照方式。§2.3）。かつては GameEngine.ts の
 // placeSummonedSpirit と EffectModules.ts の summonFreeFromHandIndex に同じ処理が
 // 2箇所書かれていた（2026-08-28、効果による再合体で3箇所目になる前にここへ寄せた）
-export function attachBrave(state: GameState, pid: PlayerId, host: CardInstance, brave: CardInstance): void {
+export function attachBrave(state: GameState, pid: PlayerId, host: CardInstance, brave: CardInstance, opts?: { summoned?: true }): void {
     // スピリット状態のブレイヴは合体先にもなれる（BS13-049イリテバン）ため、候補の絞り込みを
     // 1か所でも忘れると「自分自身と合体した」壊れた盤面ができる。全入口の最終防波堤
     if (host.instanceId === brave.instanceId) return
-    consumeBraveHostChoice(pid, brave.cardId)
+    // 聞き漏れ検査（#1476）：召喚で直接合体する入口は summoned を付ける。合体先選択・
+    // 合体先固定・プレイヤー操作の印（noteBraveHostChoice）が無いまま候補があるのに
+    // 自動合体したら、その経路が選択を素通りしている（バースト召喚の先頭自動合体がこれ）。
+    // 場にいるブレイヴの合体・付け替え（summoned なし）は召喚ではないので対象外
+    const noted = consumeBraveHostChoice(pid, brave.cardId)
+    if (opts?.summoned === true && state.interactiveTargets && !noted && braveCombineCandidates(state, pid, brave.cardId).length > 0) {
+        noteMissedBraveHostAsk(`${getCard(brave.cardId).name}：合体先候補があるのに合体先選択を通らず直接合体で召喚された`)
+    }
     const player = state.players[pid]
     // 分離してスピリット状態で field.spirits にいるブレイヴを再合体させる経路（detachBrave.combineToChosenSpirit）
     // では、まずそこから抜く。ダイレクトブレイヴ・召喚直後のインスタンスはそもそも spirits にいないので no-op

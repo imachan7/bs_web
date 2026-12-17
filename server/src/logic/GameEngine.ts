@@ -562,7 +562,7 @@ export function placeSummonedSpirit(
             ? undefined
             : battlers(player).find((sp) => sp.instanceId === braveTargetInstanceId)
     if (host !== undefined) {
-        attachBrave(state, pid, host, inst)
+        attachBrave(state, pid, host, inst, { summoned: true })
     } else {
         placeSummonedOnField(state, pid, inst)
     }

@@ -1206,6 +1206,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `declineBraveKeep`（fn）：「残さない」が選ばれた（doResolveChoice から呼ぶ）。合体元と同じ領域へ
 - `pickBraveKeepOrder`（fn）：「これから決める」ブレイヴが選ばれた（doResolveChoice から呼ぶ）。その項目を先頭へ移す
 
+## server/src/logic/braveCombineChoice.ts
+
+- `askBraveCombineChoice`（fn）：合体先選択を出す。出した（中断した）ら true。
+- `resolveAskedBraveCombineChoice`（fn）：選択待ちからの再開で、答えを運べる形に直す。選んだ合体先がもう候補でなければ
+- `braveChoiceHostId`（fn）
+
 ## server/src/logic/braveConditionGate.ts
 
 - `separateBravesLostCondition`（fn）：一番外側の効果の出口（EffectModules・magic/resolve）と handleAction の後始末（安全網）で呼ぶ（#885）。
@@ -2258,6 +2264,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PlaceCoresCommon`（型）
 - `PlaceCoresGatherAction`（型）：placeCoresGather が受ける枝。単一取り元の枝と混ぜると spread が union になって exactOptionalPropertyTypes で落ちる
 - `Runtime`（型）：エンジンが中断・再開で運ぶ進行状態の欄。カードデータには書けない（runtimeMode.ts）
+- `BraveCombineChoice`（型）：ブレイヴ召喚の合体先選択の進行（#1476。logic/braveCombineChoice.ts）。
 - `MoveCardsCommon`（型）：moveCards の行き先で読む欄を分ける（#1268 ③の1つ目、#1466）。召喚だけの欄を手札行き等に書いても
 - `MoveCardsCount`（型）：count / countCounter / costBudget の「どれか1つは必須」の交差は両枝に掛ける
 - `MoveCardsSummonAction`（型）

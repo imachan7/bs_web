@@ -5,6 +5,7 @@ import { applyFushiSummon, applySpiritMillFreeSummon } from "../revive"
 import { summonSurcharge } from "../../../../shared/cost"
 import { getCard, pushSameEffectContinuation } from "../GameState"
 import { millForSummonCost } from "../summonMillCost"
+import { resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import type { EffectAction } from "../../type"
 
 const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> = (ctx, action) => {
@@ -13,8 +14,16 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
     // 余分の無い召喚（置くコアの選択だけを挟んだ再開）では印を立てない。同じ効果の次の1体の余分が無料になってしまう
     const zoneCard = action.zone === "hand" ? state.players[owner].hand[action.index] : action.zone === "tegamoto" ? state.players[owner].tegamoto[action.index] : state.players[owner].trashCards[action.index]
     if (zoneCard !== undefined && summonSurcharge(state, owner, getCard(zoneCard), true) > 0) state.summonSurchargePaid = owner
+    // 合体先選択の答え（#1476）：選択待ちからの再開なら targetInstanceId を運べる形に直す
+    const braveChoice =
+        action.braveChoice === "asked" && zoneCard !== undefined
+            ? resolveAskedBraveCombineChoice(state, owner, zoneCard, ctx.targetInstanceId)
+            : action.braveChoice
     const opts = {
         surchargeBatch: true as const,
+        ...(braveChoice !== undefined ? { braveChoice } : {}),
+        ...(action.paidAsIf !== undefined ? { paidAsIf: action.paidAsIf } : {}),
+        ...(action.reserveOnly ? { reserveOnly: true as const } : {}),
         ...(action.payCost ? { payCost: true as const } : {}),
         ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}),
         ...(action.fullReduction ? { fullReduction: true as const } : {}),

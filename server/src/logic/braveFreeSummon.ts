@@ -78,6 +78,8 @@ export function tryBraveFreeSummon(state: GameState, pid: PlayerId, action: Summ
     summonFreeFromHandIndex(state, pid, getCard(source.cardId).name, handIndex, undefined, {
         skipOnSummon: true,
         ...(action.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: action.braveTargetInstanceId } : {}),
+        // プレイヤー自身の召喚操作で合体先は決まっている（#1476）
+        braveChoice: action.braveTargetInstanceId !== undefined ? { hostId: action.braveTargetInstanceId } : ("spirit" as const),
     })
     return null
 }
