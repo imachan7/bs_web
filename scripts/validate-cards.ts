@@ -1706,7 +1706,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
 const INTERNAL_ACTIONS = (() => {
     const src = fs.readFileSync(path.resolve(__dirname, "..", "server", "src", "types", "internalAction.ts"), "utf-8")
     const types = new Set<string>()
-    for (const m of src.matchAll(/type: "([A-Za-z]+)"/g)) types.add(m[1])
+    for (const m of src.matchAll(/type: "([A-Za-z]+)"/g)) if (m[1]) types.add(m[1])
     if (types.size === 0) throw new Error("validate-cards: internalAction.ts から内部専用の種別を読めません")
     return types
 })()
