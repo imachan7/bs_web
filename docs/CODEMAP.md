@@ -2215,7 +2215,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `UTriggerProgress`（型）：【Uトリガー】の途中経過。カードデータには書かない（再開フレームの action に載って中断をまたぐ。ULTIMATE_STAGE6.md）
 - `PlaceCoresTo`（型）：placeCores の取り元と行き先・個数の組み合わせ（#1268）。void／destroyed／paidSpirit は
 - `PlaceCoresGatherFrom`（型）
-- `PlaceCoresCommon`（型）
+- `PlaceCoresCommon`（型）：andThen・eventTargetId はエンジンが運ぶ進行状態の欄（カードデータには書かない）
 - `PlaceCoresGatherAction`（型）：placeCoresGather が受ける枝。単一取り元の枝と混ぜると spread が union になって exactOptionalPropertyTypes で落ちる
 - `EffectAction`（型）
 

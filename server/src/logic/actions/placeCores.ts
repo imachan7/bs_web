@@ -7,7 +7,7 @@ import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInReserve, soulCoreInTrash, stampSoulCorePlaced } from "../soulCore"
 import { fireSoulCorePlaced } from "../soulCorePlaced"
 import type { CardInstance, CardType, EffectAction, GameState, PlaceCoresCommon, PlaceCoresGatherAction, PlaceCoresTo, PlayerId, ResolvedTargetFilter } from "../../type"
-import { coresForLevel, findInstanceAnywhere, getCard, log, opponentOf, pushSameEffectContinuation } from "../GameState"
+import { coresForLevel, findInstanceAnywhere, getCard, log, opponentOf, pushSameEffectContinuation, resolveInOrder } from "../GameState"
 import {
     countEffectCounter,
     destroySpirit,
@@ -705,19 +705,40 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         return
     }
 
-    if (soulPlaced && action.ifSoulCorePlaced) {
-        if (state.pendingChoice) {
-            pushSameEffectContinuation(state, [{
-                kind: "action",
+    const followSteps: EffectAction[] = [
+        ...(action.andThen !== undefined ? [action.andThen] : []),
+        ...(soulPlaced && action.ifSoulCorePlaced ? [action.ifSoulCorePlaced] : []),
+    ]
+    if (followSteps.length > 0) {
+        const scope = state.recordScope
+        const targetOf = (a: EffectAction): string | undefined => (a === action.andThen ? action.eventTargetId : soulPlacedDestId)
+        const makeFrame = (a: EffectAction) => {
+            const target = targetOf(a)
+            return {
+                kind: "action" as const,
                 selfInstanceId: self?.instanceId ?? null,
-                action: action.ifSoulCorePlaced,
-                ...(soulPlacedDestId !== undefined ? { targetInstanceId: soulPlacedDestId } : {}),
-            }])
+                action: a,
+                actorPid: owner,
+                ...(scope !== undefined ? { recordScope: scope } : {}),
+                ...(target !== undefined ? { targetInstanceId: target } : {}),
+                ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}),
+                ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}),
+            }
+        }
+        if (state.pendingChoice) {
+            pushSameEffectContinuation(state, followSteps.map(makeFrame))
         } else {
-            ctx.resolve(action.ifSoulCorePlaced, {
-                ...(soulPlacedDestId !== undefined ? { targetInstanceId: soulPlacedDestId } : {}),
-                sourceColors: ctx.srcColors,
-                sourceType: ctx.srcType,
+            resolveInOrder(state, followSteps, {
+                resolve: (a) => {
+                    if (scope !== undefined) state.recordScope = scope
+                    const target = targetOf(a)
+                    ctx.resolve(a, {
+                        ...(target !== undefined ? { targetInstanceId: target } : {}),
+                        ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}),
+                        ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}),
+                    })
+                },
+                frame: makeFrame,
             })
         }
     }
