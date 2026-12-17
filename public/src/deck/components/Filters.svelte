@@ -161,6 +161,7 @@
     <div class="row tools fold">
         <select bind:value={filters.sort} aria-label="並び順">
             <option value="id">ID順</option>
+            <option value="group">色→タイプ→コスト順</option>
             <option value="cost-asc">コスト昇順</option>
             <option value="cost-desc">コスト降順</option>
         </select>

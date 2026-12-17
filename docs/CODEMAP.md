@@ -2377,6 +2377,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `buildMentionedKeywords`（fn）：効果文で扱うキーワード（cardId -> キーワード集合）。自身が持つキーワードは「持つ」側で拾うため除く
 - `matchesKeywordFilter`（fn）：キーワード絞り込みの判定。両方オフになったときは系統と同じく「持つ」として扱う
 
+## public/src/deck/logic/poolGroup.ts
+
+- `CARD_TYPE_ORDER`（const）：デッキ欄（DeckPane.svelte）と共用するカード種別の並び順
+- `colorGroupOf`（fn）：多色カードは単色と分けて "multi" 枠に入れる
+- `groupKeyOf`（fn）
+- `groupLabelOf`（fn）
+- `compareByColorTypeCost`（fn）
+- `PoolGroup`（型）
+- `groupPoolCards`（fn）：段階表示（shown = visible.slice(0, limit)）から見出し付きグループを作る。
+
 ## public/src/deck/logic/series.ts
 
 - `seriesOf`（fn）：プロモ（P001・PX01・X003A 等）は「-」が無く番号まで cardId なので、数字より前を弾とする

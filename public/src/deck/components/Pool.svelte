@@ -1,6 +1,7 @@
 <script lang="ts">
     import { cardStore } from "../state/cards.svelte"
-    import { visibleCards } from "../state/filters.svelte"
+    import { filters, visibleCards } from "../state/filters.svelte"
+    import { groupPoolCards } from "../logic/poolGroup"
     import Filters from "./Filters.svelte"
     import PoolTile from "./PoolTile.svelte"
     import PoolRow from "./PoolRow.svelte"
@@ -18,6 +19,7 @@
         limit = PAGE
     })
     const shown = $derived(visible.slice(0, limit))
+    const grouped = $derived(filters.sort === "group" ? groupPoolCards(shown, visible) : null)
 </script>
 
 <section class="pool">
@@ -33,13 +35,29 @@
         <p>読み込み中</p>
     {:else}
         <div class="body {mode}">
-            {#each shown as card (card.cardId)}
-                {#if mode === "grid"}
-                    <PoolTile {card} size={artSize} area="pool" />
-                {:else}
-                    <PoolRow {card} />
-                {/if}
-            {/each}
+            {#if grouped}
+                {#each grouped as group (group.key)}
+                    <h3 class="group-head group-{group.colorKey}">
+                        <span>{group.label}</span>
+                        <span class="group-count">{group.totalCount}枚</span>
+                    </h3>
+                    {#each group.cards as card (card.cardId)}
+                        {#if mode === "grid"}
+                            <PoolTile {card} size={artSize} area="pool" />
+                        {:else}
+                            <PoolRow {card} />
+                        {/if}
+                    {/each}
+                {/each}
+            {:else}
+                {#each shown as card (card.cardId)}
+                    {#if mode === "grid"}
+                        <PoolTile {card} size={artSize} area="pool" />
+                    {:else}
+                        <PoolRow {card} />
+                    {/if}
+                {/each}
+            {/if}
             {#if visible.length > limit}
                 <button type="button" class="more" onclick={() => (limit += PAGE)}>
                     もっと見る（残り{visible.length - limit}件）
@@ -56,5 +74,18 @@
     /* タイルが overflow: hidden なので、行の高さを中身に固定しないと枠の高さに合わせて行が潰れ、タイルが重なる */
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); grid-auto-rows: max-content; gap: 8px; align-content: start; }
     .list { display: flex; flex-direction: column; gap: 3px; }
+    .group-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; margin: 6px 0 0; padding: 5px 10px; min-height: 28px; flex-shrink: 0; background: #262b40; border-left: 4px solid #8fa8ff; border-radius: 4px; font-size: 13px; color: #e8e8f0; }
+    .group-head:first-child { margin-top: 0; }
+    .group-head.group-red { border-left-color: var(--c-red); }
+    .group-head.group-purple { border-left-color: var(--c-purple); }
+    .group-head.group-green { border-left-color: var(--c-green); }
+    .group-head.group-white { border-left-color: var(--c-white); }
+    .group-head.group-yellow { border-left-color: var(--c-yellow); }
+    .group-head.group-blue { border-left-color: var(--c-blue); }
+    .group-head.group-multi { border-left-color: #c490ff; }
+    .group-count { font-size: 12px; font-weight: normal; color: #b8bdd4; }
     .more { grid-column: 1 / -1; padding: 10px; }
+    @media (max-width: 899px) {
+        .more { min-height: 44px; font-size: 14px; }
+    }
 </style>

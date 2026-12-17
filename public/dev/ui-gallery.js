@@ -2447,6 +2447,51 @@ const SCENES = [
       c.notes.push("キーワード欄「キーワードを持つ／効果で扱う」表示 OK")
     },
   },
+  {
+    id: "deckPoolGroup", name: "25 デッキビルダー：色→タイプ→コスト順の見出しと段階表示",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      // 既定（ID順）では見出しが出ないこと
+      if (doc.querySelectorAll(".pool .group-head").length !== 0) throw new Error("既定のID順で見出しが出ている")
+      const isMobile = doc.defaultView.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".foldbtn")?.click()
+        await sleep(200)
+      }
+      const sel = doc.querySelector('select[aria-label="並び順"]')
+      if (!sel) throw new Error("並び順セレクトが見つからない")
+      sel.value = "group"
+      sel.dispatchEvent(new Event("change", { bubbles: true }))
+      await sleep(300)
+      const heads1 = [...doc.querySelectorAll(".pool .group-head")].map((h) => h.textContent.trim())
+      if (heads1.length === 0) throw new Error("色→タイプ→コスト順で見出しが出ない")
+      if (new Set(heads1).size !== heads1.length) throw new Error(`200件表示で重複見出しがある: ${heads1.join(", ")}`)
+      const more = doc.querySelector(".pool .more")
+      if (!more) throw new Error("もっと見るボタンが無い")
+      if (isMobile) {
+        const h = more.getBoundingClientRect().height
+        if (h < 44) throw new Error(`スマホのもっと見る高さが44px未満: ${h}px`)
+        // 画面を広く見せるため絞り込みを畳む
+        doc.querySelector(".foldbtn")?.click()
+        await sleep(150)
+      }
+      more.click()
+      await sleep(300)
+      const heads2 = [...doc.querySelectorAll(".pool .group-head")].map((h) => h.textContent.trim())
+      if (new Set(heads2).size !== heads2.length) throw new Error(`もっと見る後に重複見出しがある: ${heads2.join(", ")}`)
+      c.notes.push(`既定見出しなし・group切替後(${heads1[0]}等)・もっと見る後(${heads2.length}見出し重複なし) OK`)
+    },
+  },
 ]
 
 // ---- 位置の揺れ記録器（毎フレーム getBoundingClientRect と zoom・スクロールバーを記録） ----
