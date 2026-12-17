@@ -143,19 +143,6 @@ const grantFamilyChoiceAllHandler: ActionHandler<"grantFamilyChoiceAll"> = (ctx,
         return
 }
 
-const levelOverrideOpponentNexusesHandler: ActionHandler<"levelOverrideOpponentNexuses"> = (ctx, action) => {
-    const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
-        const oppPlayer = state.players[opp]
-        for (const nexus of oppPlayer.field.nexuses) {
-            recordTimed(state, { content: [{ type: "level", set: action.level }], target: { kind: "instance", instanceId: nexus.instanceId }, until: "turn", ownerPid: owner })
-        }
-        log(
-            state,
-            `${sourceName}：${oppPlayer.name}のネクサスすべてを、このターンの間Lv${action.level}として扱う。`,
-        )
-        return
-}
-
 // 26系【レベルアップ】『アタック/ブロック時』: このバトル中、発生源個体（self）を指定レベルとして扱う。
 // BPもそのレベルの表になる（currentLevel は timedLevel を読むので timed への書き込みで自然に効く）。
 // until:"battle" の記録はバトル終了で自動的に消える
@@ -205,20 +192,6 @@ function pickSingleTarget(
         undefined,
     )
 }
-
-// BS12-055ゲッコ・グライダー『このブレイヴの召喚時』：このターンの間、このブレイヴといま合体している
-// ホストはブロックされない。selfはブレイヴ自身のインスタンス（毎回いまのホストをshared/block.tsが引き直す）
-const grantHostUnblockableThisTurnHandler: ActionHandler<"grantHostUnblockableThisTurn"> = (ctx) => {
-    const { state, owner, self, sourceName } = ctx
-    if (!self) {
-        log(state, `${sourceName}：対象がいなかった。`)
-        return
-    }
-    recordTimed(state, { content: [{ type: "unblockable" }], target: { kind: "braveHost", braveInstanceId: self.instanceId }, until: "turn", ownerPid: owner })
-    log(state, `${sourceName}：このターンの間、このブレイヴと合体しているスピリットはブロックされない。`)
-}
-
-
 
 // 26系【激突】付与（飛兵コーンヒーロ『召喚時』／浮岩城塞『配置時』）: 自分のスピリット1体
 // （filterで絞り込み）に、このターンの間キーワードを与える。候補0体なら不発。
@@ -708,7 +681,6 @@ const handlers = {
     treatOwnNexusesAsSpiritsThisTurn: treatOwnNexusesAsSpiritsThisTurnHandler,
     grantKeywordToHandCard: grantKeywordToHandCardHandler,
     grantFamilyChoiceAll: grantFamilyChoiceAllHandler,
-    levelOverrideOpponentNexuses: levelOverrideOpponentNexusesHandler,
     levelAsSelfThisBattle: levelAsSelfThisBattleHandler,
     grantKeywordThisTurn: grantKeywordThisTurnHandler,
     negateOwnBlockConstraint: negateOwnBlockConstraintHandler,
@@ -718,7 +690,6 @@ const handlers = {
     targetChoiceLendThisTurn: targetChoiceLendThisTurnHandler,
     lendSelfThisBattle: lendSelfThisBattleHandler,
     lendSelfThisGame: lendSelfThisGameHandler,
-    grantHostUnblockableThisTurn: grantHostUnblockableThisTurnHandler,
     grantedTriggerAskInternal: grantedTriggerAskInternalHandler,
 } satisfies Partial<ActionRegistry>
 

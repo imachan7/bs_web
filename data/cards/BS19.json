@@ -1672,8 +1672,15 @@
         "atLeast": 1
        },
        "then": {
-        "type": "levelAsSelfThisBattle",
-        "level": 3
+        "type": "timedEffect",
+        "duration": "battle",
+        "target": "self",
+        "content": [
+         {
+          "type": "level",
+          "max": true
+         }
+        ]
        }
       }
      ]
