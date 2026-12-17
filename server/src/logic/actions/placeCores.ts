@@ -719,7 +719,6 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
                 selfInstanceId: self?.instanceId ?? null,
                 action: a,
                 actorPid: owner,
-                ...(scope !== undefined ? { recordScope: scope } : {}),
                 ...(target !== undefined ? { targetInstanceId: target } : {}),
                 ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}),
                 ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}),
@@ -738,7 +737,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
                         ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}),
                     })
                 },
-                frame: makeFrame,
+                frame: (a) => ({ ...makeFrame(a), ...(scope !== undefined ? { recordScope: scope } : {}) }),
             })
         }
     }

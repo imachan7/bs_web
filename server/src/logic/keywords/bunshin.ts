@@ -119,7 +119,7 @@ const bunshinStackHandler: ActionHandler<"bunshinStack"> = (ctx, action) => {
         log(state, `${sourceName}：重ねる回復状態の分身スピリットがいなかった。`)
         return
     }
-    let picked = action.pickedId !== undefined ? candidates.find((s) => s.instanceId === action.pickedId) : undefined
+    let picked: CardInstance | undefined
     if (picked === undefined && state.interactiveTargets && chosenOption === undefined) {
         const labels = candidates.map((_, i) => `分身スピリット（${i + 1}体目）`)
         requestChoice(state, owner, `${sourceName}：分身スピリットを重ねますか？`, [], false, { ...action, hostInstanceId: host.instanceId }, host, "option", [...labels, "重ねない"])
@@ -207,7 +207,7 @@ const flipBunshinHandler: ActionHandler<"flipBunshin"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
     const player = state.players[owner]
     const candidates = targetableSpirits(state, owner, (sp) => sp.bunshinOf !== undefined)
-    const pickedId = action.pickedId ?? targetInstanceId
+    const pickedId = targetInstanceId
     let picked = pickedId !== undefined ? candidates.find((s) => s.instanceId === pickedId) : undefined
     if (picked === undefined) {
         if (candidates.length === 0) {
