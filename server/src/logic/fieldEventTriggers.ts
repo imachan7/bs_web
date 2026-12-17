@@ -2,10 +2,10 @@
 import { emitEffectNoticeFor } from "./effectNotice"
 import { canFireWhileWaiting, isLeaveRelatedTrigger, isReturnWaiting, isTrashWaiting, isVanishWaiting, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
 import { levelStillMet } from "./levelRecheck"
-import { effectSourceTypeMatches, timedContentsOn, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { effectSourceTypeMatches, timedContentsOn } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
-import { canPayFreeSummonSurcharge } from "./summonSurcharge"
+import { ownNexusDeployedHandItems } from "./handFreeSummon"
 import { markPays } from "./actions/pay"
 import { matchesPick } from "./actions/revealAction"
 import { withEventCards, withEventSubjectCost, withLifeReducedCount } from "./eventCards"
@@ -13,10 +13,10 @@ import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, 
 import type { SummonedFrom } from "../types/cardInstance"
 import { battleBlockerIds } from "../type"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
-import { currentLevel, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, suspend, resolveInOrder, withWaitingEvent } from "./GameState"
+import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, withWaitingEvent } from "./GameState"
 import { countSpiritsWeighted, isMagicCard, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, instTeams, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, ownCoresTotal, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
 import { effectActiveOnBoard, isNonContinuousEntry } from "../../../shared/rules/effectStop"
-import { findSpiritAny, requestActivationConfirm, resolveAction, summonFreeFromHandIndex } from "./EffectModules"
+import { findSpiritAny, requestActivationConfirm, resolveAction } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
 import { eventBurstsFrame, fireEventBursts } from "./keywords/burst"
 import type { CollectedTrigger } from "./blockDeclared"
@@ -1265,42 +1265,7 @@ export function fireQueuedHandGained(state: GameState): void {
 // いずれからも呼ぶ。ネクサスを1つ置くたびに1回発火する（「配置されるたび」）
 export function notifyNexusDeployed(state: GameState, ownerPid: PlayerId): void {
     if (state.winner) return
-    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed")
-    tryHandFreeSummonOnOwnNexusDeployed(state, ownerPid)
-}
-
-// 手札のカード自身が持つ「自分のネクサスが配置されたとき、コストを支払わずに召喚できる」
-// （kind:"freeSummonFromHandOnOwnNexusDeployed"。BS14-060 ティンダロ・ハウンド）。
-// tryHandFreeSummonOnLifeDamaged（removal.ts）と同型：実対戦では確認を出し、非対話では自動召喚する
-export function tryHandFreeSummonOnOwnNexusDeployed(state: GameState, pid: PlayerId): void {
-    if (state.pendingChoice || state.winner) return
-    const player = state.players[pid]
-    for (let i = 0; i < player.hand.length; i++) {
-        const cardId = player.hand[i]
-        if (cardId === undefined) continue
-        if (zoneSpiritEffectsDisabled(state, cardId)) continue
-        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnOwnNexusDeployed")
-        if (!effect) continue
-        if (!canPayFreeSummonSurcharge(state, pid, getCard(cardId), summonMinCores(state, pid, getCard(cardId)))) continue
-        noteCoverage(effect, "freeSummonFromHandOnOwnNexusDeployed")
-        if (state.interactiveTargets) {
-            suspend(state, {
-                pid,
-                kind: "option",
-                prompt: `${getCard(cardId).name}：手札からコストを支払わずに召喚しますか？`,
-                candidates: [],
-                options: ["召喚する"],
-                optional: true,
-                confirm: true,
-                handFreeSummon: { pid, cardId },
-                action: { type: "noop" },
-                selfInstanceId: null,
-            })
-            return
-        }
-        summonFreeFromHandIndex(state, pid, getCard(cardId).name, i)
-        return
-    }
+    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, undefined, undefined, ownNexusDeployedHandItems(state, ownerPid))
 }
 
 // ネクサスが「配置」されたときの発火をまとめたもの。通知は2種類あり別物:
