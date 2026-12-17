@@ -129,6 +129,10 @@ export function matchesTarget(
     }
     // minLevel（BS13-023マウンテン・セイカイLv1-3：「Lv2以上の自分のスピリットすべて」。levelの完全一致とは別軸）
     if (filter.minLevel !== undefined && currentLevel(inst).level < filter.minLevel) return false
+    if (filter.notMaxLevel) {
+        const maxLevel = card(inst.cardId).levels.reduce((m, lv) => Math.max(m, lv.level), 0)
+        if (currentLevel(inst).level >= maxLevel) return false
+    }
     // 合体しているか（BS10。docs/design/BRAVE.md）。true=合体スピリット／false=合体していない
     if (filter.combined !== undefined && instIsCombined(inst) !== filter.combined) return false
     // 合体しているブレイヴの系統（ホスト自身の系統は見ない。BS22-067）

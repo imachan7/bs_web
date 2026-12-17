@@ -17,7 +17,7 @@ import { summonPayPlan } from "./summonCores"
 import { effectiveCost } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { askNextPickMany } from "./revivePickMany"
-import type { CardInstance, CardType, Color, EffectAction, EventBurstCheck, PendingChoice, DestroyContext, GameState, PlayerId, ResumeFrame } from "../type"
+import type { BurstDestroyedMember, CardInstance, CardType, Color, EffectAction, EventBurstCheck, PendingChoice, DestroyContext, GameState, PlayerId, ResumeFrame } from "../type"
 import type { WaitingState } from "../types/cardInstance"
 import { currentLevel, draw, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, requestTrashReturn, resolveInOrder, suspend, findBattler } from "./GameState"
 import { soulCoreOnInstance, moveSoulCore, soulCoreLeavesField, wouldDeplete } from "./soulCore"
@@ -912,6 +912,8 @@ export function commitPendingDestruction(
         pid: ownerPid,
         groupKey: inst.waiting?.event ?? state.destroyGroup?.id ?? inst.instanceId,
         cardId: inst.cardId,
+        name: getCard(inst.cardId).name,
+        ...(inst.namesAsContinuous && inst.namesAsContinuous.length > 0 ? { namesAs: [...inst.namesAsContinuous] } : {}),
         colors: instColors(inst),
         families: getAllFamilies().filter((f) => spiritHasFamily(state, ownerPid, inst, f)),
         hostCost: instAllCosts(inst)[0]! - (inst.braveComposite?.cost ?? 0),
@@ -1070,7 +1072,7 @@ export function fireQueuedDestroyBursts(state: GameState): void {
         const player = state.players[pid]
         const colors = new Set<Color>()
         const costs: number[] = []
-        const memberInfos: { colors: Color[]; cost: number; families: string[] }[] = []
+        const memberInfos: BurstDestroyedMember[] = []
         let destroyedBp = 0
         let byOpponentEffect = false
         let vanishedByOpponentEffect = false
@@ -1081,7 +1083,7 @@ export function fireQueuedDestroyBursts(state: GameState): void {
                 .filter((b) => !player.field.spirits.some((s) => s.instanceId === b.instanceId))
                 .reduce((sum, b) => sum + b.cost, 0)
             costs.push(m.hostCost + braveCost)
-            memberInfos.push({ colors: m.colors, cost: m.hostCost + braveCost, families: m.families })
+            memberInfos.push({ colors: m.colors, cost: m.hostCost + braveCost, families: m.families, name: m.name, ...(m.namesAs !== undefined ? { namesAs: m.namesAs } : {}) })
             destroyedBp = Math.max(destroyedBp, m.destroyedBp)
             byOpponentEffect ||= m.byOpponentEffect
             vanishedByOpponentEffect ||= m.vanishedByOpponent === true

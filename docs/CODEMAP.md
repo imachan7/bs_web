@@ -1299,6 +1299,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `withEventSubjectCost`（fn）：「破壊されたスピリットのコストと同じ枚数」。コストは eventInfo に載せて運び、適用の直前に discard の count へ書き換える。
 - `withBurstSummonSourceType`（fn）：「このバースト発動時に『このブレイヴの召喚時』効果が発揮されていたら」（BSC17-006-2。F6）。
 - `withBurstActivatedVia`（fn）：「起導でこのバーストが発動していたら」（BS32）。発動の経路は activateBurstCard の引数で運び、
+- `matchesBurstDestroyed`（fn）：破壊後バーストの破壊メンバー判定（burst.condition と IfCond の両方から使う。BSC24-050-1）。
+- `withBurstDestroyed`（fn）：バースト効果内の if 条件 { burstDestroyed } を宣言記録の members から真偽へ解決する。
 
 ## server/src/logic/exhaustGate.ts
 
@@ -2175,6 +2177,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PresentedHandCard`（型）
 - `HandFreeSummonInfo`（型）：手札/トラッシュのカード自身による召喚の確認待ち1枚分（PendingChoice.handFreeSummon と、
 - `TriggerRecollect`（型）：アタック時・ブロック時の効果を1つ解決するたびに集め直す（#1090。確定規則：先の効果で Lv が
+- `BurstDestroyedMember`（型）
+- `BurstDestroyedCond`（型）
 - `EventBurstCheck`（型）
 - `DeclaredBurst`（型）：発動を宣言したバースト（BURST.md §1.4「宣言と適用は別の時点」）。適用は applyDeclaredBursts が、以降に解決する効果が無くなってから行う。
 - `CostPayDecline`（型）：効果コストの支払い待ちを断ったとき（#1118：払う欄の「やめる」＝発動しない）の後始末。

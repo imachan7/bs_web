@@ -971,6 +971,8 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
           ? false // バースト適用の直前に withBurstSummonSourceType が真偽に解決済み（ここに来たのは出来事の無い発動・誤用）
           : "burstActivatedVia" in cond
           ? false // バースト適用の直前に withBurstActivatedVia が真偽に解決済み（ここに来たのは起導でない発動・誤用）
+          : "burstDestroyed" in cond
+          ? false // バースト適用の直前に withBurstDestroyed が真偽に解決済み（ここに来たのは出来事の無い発動・誤用）
           : "burstColor" in cond
           ? false // ownBurstActivated の発火時に withBurstColor が真偽に解決済み（ここに来たのは出来事の無い発動・誤用。BS33-025-2）
           : self !== null && typeof cond.count === "object" && "ownColorSymbols" in cond.count && rensaIgnoresCondition(state, owner, self)

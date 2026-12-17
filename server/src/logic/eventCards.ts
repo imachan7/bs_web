@@ -1,6 +1,6 @@
 // 出来事で動いた札（破壊されたカード・Uトリガーで置かれたカード）を、moveCards.onlyEventCard の候補に運ぶ。
 // 札の一覧は action に入れて渡す（中断・フレームを挟んでも一緒に運ばれる）
-import type { CardType, EffectAction } from "../type"
+import type { BurstDestroyedCond, BurstDestroyedMember, CardType, EffectAction } from "../type"
 
 export function withEventCards(a: EffectAction, ids: string[]): EffectAction {
     if (a.type === "moveCards" && a.onlyEventCard) return { ...a, onlyCardIds: ids }
@@ -107,5 +107,37 @@ export function withBurstActivatedVia(a: EffectAction, via: "kido" | undefined):
         return { ...a, ...(cond !== undefined ? { cond } : {}), then: withBurstActivatedVia(a.then, via), ...(a.else ? { else: withBurstActivatedVia(a.else, via) } : {}) }
     }
     if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withBurstActivatedVia(x, via)) })) }
+    return a
+}
+
+// 破壊後バーストの破壊メンバー判定（burst.condition と IfCond の両方から使う。BSC24-050-1）。
+// 同時破壊のうち1体でも指定（色OR・コスト・系統OR・名前部分一致／名前扱い）をすべて満たせば真
+export function matchesBurstDestroyed(cond: BurstDestroyedCond, members: BurstDestroyedMember[] | undefined): boolean {
+    const { colors, minCost, family, nameContains } = cond
+    const fam = family === undefined ? undefined : Array.isArray(family) ? family : [family]
+    return (members ?? []).some(
+        (m) =>
+            (colors === undefined || colors.some((c) => m.colors.includes(c))) &&
+            (minCost === undefined || m.cost >= minCost) &&
+            (fam === undefined || fam.some((f) => m.families.includes(f))) &&
+            (nameContains === undefined || m.name.includes(nameContains) || (m.namesAs ?? []).includes(nameContains)),
+    )
+}
+
+// バースト効果内の if 条件 { burstDestroyed } を宣言記録の members から真偽へ解決する。
+// 起導など条件無視発動時は members が undefined で偽になる。降りる範囲は withBurstActivatedVia と同じ
+export function withBurstDestroyed(a: EffectAction, members: BurstDestroyedMember[] | undefined): EffectAction {
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withBurstDestroyed(x, members)) }
+    if (a.type === "if") {
+        const resolveCond = (cond: NonNullable<typeof a.cond>): NonNullable<typeof a.cond> => {
+            if ("burstDestroyed" in cond) return matchesBurstDestroyed(cond.burstDestroyed, members) ? { allOf: [] } : { anyOf: [] }
+            if ("allOf" in cond) return { allOf: cond.allOf.map(resolveCond) }
+            if ("anyOf" in cond) return { anyOf: cond.anyOf.map(resolveCond) }
+            return cond
+        }
+        const cond = a.cond !== undefined ? resolveCond(a.cond) : a.cond
+        return { ...a, ...(cond !== undefined ? { cond } : {}), then: withBurstDestroyed(a.then, members), ...(a.else ? { else: withBurstDestroyed(a.else, members) } : {}) }
+    }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withBurstDestroyed(x, members)) })) }
     return a
 }

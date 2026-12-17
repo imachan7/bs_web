@@ -820,6 +820,32 @@ function checkKidoEffects(c: CardData, add: (cardId: string, message: string) =>
             }
         }
         walkVia(e, false)
+        const walkBurstDestroyed = (node: unknown, allowed: boolean): void => {
+            if (!node || typeof node !== "object") return
+            if (Array.isArray(node)) { for (const x of node) walkBurstDestroyed(x, allowed); return }
+            const obj = node as Record<string, unknown>
+            if ("burstDestroyed" in obj && !allowed) {
+                add(c.cardId, `${e.id ?? e.kind} の burstDestroyed が withBurstDestroyed の降りる範囲の外にある（burst の condition または action の sequence／simultaneous／if／chooseActionMode の中だけ）`)
+            }
+            for (const [key, value] of Object.entries(obj)) {
+                let child = false
+                if (!allowed) {
+                    child = e.kind === "burst" && obj === (e as unknown) && (key === "action" || key === "condition")
+                } else if (obj["type"] === "sequence" || obj["type"] === "simultaneous") {
+                    child = key === "actions"
+                } else if (obj["type"] === "if") {
+                    child = key === "cond" || key === "then" || key === "else"
+                } else if (obj["type"] === "chooseActionMode") {
+                    child = key === "modes"
+                } else if (typeof obj["label"] === "string" && Array.isArray(obj["actions"])) {
+                    child = key === "actions"
+                } else if ("allOf" in obj || "anyOf" in obj) {
+                    child = key === "allOf" || key === "anyOf"
+                }
+                walkBurstDestroyed(value, child)
+            }
+        }
+        walkBurstDestroyed(e, false)
     }
 }
 
