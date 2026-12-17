@@ -123,7 +123,7 @@ export type EffectDefCost =
           amount: number // 軽減後コストに加算する量（amountCounter指定時はamount×カウンタ値）
           amountCounter?: EffectCounter // 指定時、amountはカウンタ1につきの増分にする
           beforeReduction?: true // 指定時、この加算は軽減の前に総コストへ足す
-          colorFilter?: Color // 対象カードの色（省略時は色不問。両陣営に効く）
+          colorFilter?: Color | Color[] // 対象カードの色（配列＝OR。省略時は色不問。両陣営に効く）
           colorExclude?: Color // この色を含むカードは対象外（多色でも含むなら除外）
           familyFilter?: FamilyFilter // 対象カードが持つ系統（配列＝OR。置換の枝と同じ判定）
           cardType?: CardType // 対象カードの種別

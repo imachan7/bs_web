@@ -31,7 +31,7 @@ import { moveCoresFromSpiritPayable } from "./moveCoresFromSpirit"
 import { kyokaBonus } from "../keywords/kyoka"
 import { canLineUp } from "../keywords/myUnit"
 import { bindActivationLevel, fireSoulDrivesHasCandidate } from "../keywords/soulDrive"
-import { availableFromSource, isLegacyPlaceCores, gainTo, placeCoresPoolCandidates } from "./placeCores"
+import { availableFromSource, canMoveSoulFromZone, isLegacyPlaceCores, gainTo, placeCoresPoolCandidates } from "./placeCores"
 import { gatherPayable } from "./placeCoresGather"
 import { refreshOneOwnCandidates } from "./exhaustRefresh"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "../summon"
@@ -515,11 +515,12 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         // 置く数が決まる形は、黒き聖杯・魂の海塔の上限まで含めて全部置けるときだけ（Q3721・Q22432）
         const downToNeed = action.from === "life" && action.downTo !== undefined ? state.players[owner].life - action.downTo : undefined
         if (downToNeed !== undefined && (downToNeed <= 0 || !canPayLife(state, lifeCostQuery(owner, downToNeed, self)))) return false
-        const need = downToNeed !== undefined ? downToNeed
+        const need = action.upTo === true ? 0
+            : downToNeed !== undefined ? downToNeed
             : action.to === "life" && action.fillTo !== undefined ? Math.max(0, action.fillTo - state.players[owner].life)
             : action.countCounter !== undefined && typeof action.count === "number" ? countedAmount(state, owner, self, action.count, action.countCounter, srcType, action.countMax)
             : typeof action.count === "number" ? action.count : 1
-        if (coreGainAllowed(state, { pid: owner, from: action.from, to: gainTo(action.to), count: need, srcType, srcColors }) < need) return false
+        if (need > 0 && coreGainAllowed(state, { pid: owner, from: action.from, to: gainTo(action.to), count: need, srcType, srcColors }) < need) return false
         if (action.to === "spirit" || action.to === "nexus") {
             if (action.target === "self") {
                 if (!self) return false
@@ -533,7 +534,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             }
         }
         if (action.from === "reserve" || action.from === "trash" || action.from === "self" || action.from === "field") {
-            if (typeof action.count === "number" && availableFromSource(state, owner, action.from, self) < action.count) return false
+            if (need > 0 && typeof action.count === "number" && availableFromSource(state, owner, action.from, self, srcType, undefined, canMoveSoulFromZone(action)) < action.count) return false
         }
         return true
     },

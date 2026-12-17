@@ -544,6 +544,27 @@ export function destroyedCoresGoToTrash(state: GameState): boolean {
     return false
 }
 
+// 破壊されたスピリットの通常コアのうちボイドへ送る個数（kind: "destroyedCoresPartialToVoid"、BSC22-101 古龍の縄張り）。
+// アルティメットは対象外。発生源が複数あればそれぞれの count を合算する
+export function destroyedCoresPartialVoidCount(state: GameState, destroyedOwnerPid: PlayerId, inst: CardInstance): number {
+    if (getCard(inst.cardId).type !== "spirit") return 0
+    const pid = opponentOf(destroyedOwnerPid)
+    let total = 0
+    for (const source of effectSources(state, pid)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "destroyedCoresPartialToVoid") continue
+            if (effect.side !== "opponent") continue
+            if (!entryActive(state, pid, source, effect, level)) continue
+            if (effect.turn === "own" && pid !== state.turnPlayer) continue
+            if (effect.turn === "opponent" && pid === state.turnPlayer) continue
+            noteCoverage(effect, "destroyedCoresPartialToVoid")
+            total += effect.count
+        }
+    }
+    return total
+}
+
 // summonCostHandDiscardPay：「スピリットカード**1枚**の召喚に」なので、手札破棄で支払った時点で貸与を使い切る（仮想発生源を1つ取り除く）。
 // 使わずにターンが終われば turnVirtualInstances のリセットで消える
 export function consumeSummonHandDiscardPay(state: GameState, pid: PlayerId): void {
@@ -882,7 +903,10 @@ export function drawStepBonusFor(state: GameState, pid: PlayerId): number {
         const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "drawStepBonus" || !entryActive(state, pid, inst, effect, level)) continue
-            if (effect.condition && "ownTrashAtLeast" in effect.condition && player.trashCards.length < effect.condition.ownTrashAtLeast) continue
+            if (effect.condition) {
+                if ("ownTrashAtLeast" in effect.condition && player.trashCards.length < effect.condition.ownTrashAtLeast) continue
+                if ("ownLifeAtMost" in effect.condition && player.life > effect.condition.ownLifeAtMost) continue
+            }
             if (effect.uniqueByName) {
                 const name = getCard(inst.cardId).name
                 if (counted.has(name)) continue
