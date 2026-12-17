@@ -79,17 +79,19 @@ export function regulationLabel(regulation: Regulation): string {
     return regulation.kind === "none" ? "制限なし" : ERAS[regulation.era]?.heading ?? "時代指定"
 }
 
-// デッキが時代の禁止・制限を通るか。問題があれば対戦者向けのエラー文、なければ null。
-// 制限なしは常に null（ケルル・ベロスの禁止は現行経路 deckPolicy.ts が持つ）。
+// デッキが時代の禁止・制限を通るか。問題をすべて配列で返す（問題がなければ空配列）。
+// 制限なしは常に空配列（ケルル・ベロスの禁止は現行経路 deckPolicy.ts が持つ）。
 // 時代指定時は改定の一覧だけが正で、ケルル・ベロスも一覧に無ければ入れられる（2026-12-17）
-export function checkRegulation(cards: Record<string, number>, regulation: Regulation): string | null {
-    if (regulation.kind === "none") return null
+export function regulationProblems(cards: Record<string, number>, regulation: Regulation): string[] {
+    if (regulation.kind === "none") return []
     const heading = ERAS[regulation.era]?.heading
-    if (heading === undefined) return "禁止・制限の指定が不正です"
+    if (heading === undefined) return ["禁止・制限の指定が不正です"]
     const banlist = banlistForEra(regulation.era)
-    if (!banlist) return `${heading}の禁止・制限データがありません`
+    if (!banlist) return [`${heading}の禁止・制限データがありません`]
     const banned = new Set(banlist.banned)
     const limit1 = new Set(banlist.limit1)
+    const problems: string[] = []
+    const reportedBanned = new Set<string>()
     const byName = new Map<string, number>()
     for (const [cardId, count] of Object.entries(cards)) {
         if (count <= 0) continue
@@ -97,20 +99,38 @@ export function checkRegulation(cards: Record<string, number>, regulation: Regul
         try {
             name = card(cardId).name
         } catch {
-            return `存在しないカードIDが含まれています: ${cardId}`
+            problems.push(`存在しないカードIDが含まれています: ${cardId}`)
+            continue
         }
         const eraIndex = eraIndexOfCardId(cardId)
-        if (eraIndex === null) return `${name}は${heading}の時代区分に入らないカードです`
-        if (eraIndex > regulation.era) return `${name}は${heading}より後のカードです`
-        if (banned.has(name)) return `${name}は${heading}の禁止カードです`
+        if (eraIndex === null) {
+            problems.push(`${name}は${heading}の時代区分に入らないカードです`)
+            continue
+        }
+        if (eraIndex > regulation.era) {
+            problems.push(`${name}は${heading}より後のカードです`)
+            continue
+        }
+        if (banned.has(name)) {
+            if (!reportedBanned.has(name)) {
+                reportedBanned.add(name)
+                problems.push(`${name}は${heading}の禁止カードです`)
+            }
+            continue
+        }
         byName.set(name, (byName.get(name) ?? 0) + count)
     }
     for (const [name, count] of byName) {
         if (limit1.has(name) && count > 1) {
-            return `${name}は${heading}の制限カード＜1＞です（1枚まで、現在${count}枚）`
+            problems.push(`${name}は${heading}の制限カード＜1＞です（1枚まで、現在${count}枚）`)
         }
     }
-    return null
+    return problems
+}
+
+// デッキが時代の禁止・制限を通るか。問題があれば先頭のエラー文、なければ null
+export function checkRegulation(cards: Record<string, number>, regulation: Regulation): string | null {
+    return regulationProblems(cards, regulation)[0] ?? null
 }
 
 // おまかせ抽選の候補を、その regulation を通るデッキだけに絞る（判定はここ、クライアントは呼ぶだけ）

@@ -2,6 +2,7 @@
 const SIZES = [
   { id: "pc", name: "PC 1280×800", w: 1280, h: 800, s: 0.3 },
   { id: "pc1024", name: "PC 1024×768", w: 1024, h: 768, s: 0.35 },
+  { id: "fhd", name: "PC 1920×1080", w: 1920, h: 1080, s: 0.2 },
   { id: "mbp", name: "MBP14 1512×860", w: 1512, h: 860, s: 0.25 },
   { id: "mbpf", name: "MBP14 全画面 1512×982", w: 1512, h: 982, s: 0.25 },
   { id: "phone", name: "スマホ 375×667", w: 375, h: 667, s: 0.6 },
@@ -2936,6 +2937,68 @@ const SCENES = [
       if (!tip.classList.contains("hidden")) throw new Error("2回目のクリックで拡大表示が閉じない")
 
       c.notes.push(`烈火伝編一覧 ${cardBtns.length}件・はみ出し無し・拡大表示 OK`)
+    },
+  },
+  // ビルダーの時代チェック：烈火伝編の禁止（イビルオーラ）＋制限＜1＞2枚（ストームアタック）入りの40枚デッキで × と問題の文を確認
+  {
+    id: "deckRegulationCheck", name: "28 デッキビルダー：時代ごとの禁止・制限チェック（烈火伝編）",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      const deckName = "時代チェック確認"
+      const cards = {
+        "BS01-124": 1, // イビルオーラ（烈火伝編で禁止）
+        "BS14-100": 2, // ストームアタック（烈火伝編で制限＜1＞）
+        "BS01-001": 3, "BS01-002": 3, "BS01-003": 3, "BS01-004": 3,
+        "BS01-005": 3, "BS01-006": 3, "BS01-007": 3, "BS01-008": 3,
+        "BS01-009": 3, "BS01-010": 3, "BS01-011": 3, "BS01-012": 3,
+        "BS01-013": 1,
+      }
+      c.A.defaultView.localStorage.setItem("bsweb:decks", JSON.stringify([
+        { name: deckName, cards, updatedAt: "2026-12-18T00:00:00.000Z" },
+      ]))
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = `/deck.html?deck=${encodeURIComponent(deckName)}`
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      const isMobile = win.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".mdeck")?.click()
+        await sleep(250)
+      }
+      for (let i = 0; i < 40 && !doc.querySelector(".reg-section"); i++) await sleep(150)
+      const sec = doc.querySelector(".reg-section")
+      if (!sec) throw new Error("時代ごとの禁止・制限の欄が出ていない")
+      if (sec.querySelector(".reg-item")) throw new Error("時代ごとの禁止・制限が開いたまま出ている（既定は畳む）")
+      sec.querySelector(".reg-toggle")?.click()
+      for (let i = 0; i < 20 && !sec.querySelector(".reg-item"); i++) await sleep(100)
+      const items = [...sec.querySelectorAll(".reg-item")]
+      if (items.length !== 6) throw new Error(`時代の行が6つでない: ${items.length}`)
+      if (isMobile) {
+        for (const btn of sec.querySelectorAll(".reg-row-btn")) {
+          const h = btn.getBoundingClientRect().height
+          if (h < 44) throw new Error(`スマホの行ボタン高さが44px未満: ${btn.textContent?.trim()}=${Math.round(h)}px`)
+        }
+      }
+      const rekkaBtn = [...sec.querySelectorAll(".reg-row-btn")].find((b) => (b.textContent || "").includes("烈火伝編"))
+      if (!rekkaBtn) throw new Error("烈火伝編の × 行が見つからない")
+      if (!(rekkaBtn.textContent || "").includes("× 2件")) throw new Error(`烈火伝編の件数が2件でない: ${rekkaBtn.textContent}`)
+      rekkaBtn.click()
+      await sleep(200)
+      const probs = [...sec.querySelectorAll(".reg-problems li")].map((li) => li.textContent?.trim() || "")
+      if (probs.length !== 2) throw new Error(`問題の文が2件でない: ${probs.length}`)
+      if (!probs.some((p) => p.includes("イビルオーラは烈火伝編の禁止カードです"))) throw new Error(`禁止の文が無い: ${probs.join(" / ")}`)
+      if (!probs.some((p) => p.includes("ストームアタックは烈火伝編の制限カード＜1＞です"))) throw new Error(`制限の文が無い: ${probs.join(" / ")}`)
+      sec.scrollIntoView({ block: "center" })
+      await sleep(200)
+      if (sec.scrollWidth > sec.clientWidth + 1) throw new Error(`横にはみ出している: ${sec.scrollWidth}/${sec.clientWidth}`)
+      c.notes.push(`6時代表示・烈火伝編 × 2件展開（${probs.join(" / ")}）・はみ出し無し OK`)
     },
   },
 ]
