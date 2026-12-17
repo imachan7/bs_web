@@ -3,7 +3,7 @@ import { effectSources, currentLevel } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import type { GameAction, GameState, PlayerId } from "../type"
-import { getCard, log, summonMinCores, suspend } from "./GameState"
+import { getCard, log, noteBraveHostChoice, summonMinCores, suspend } from "./GameState"
 import { summonFreeFromHandIndex } from "./EffectModules"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { summonDenial } from "./summonGate"
@@ -70,6 +70,8 @@ export function tryBraveFreeSummon(state: GameState, pid: PlayerId, action: Summ
         player.hand.push(cardId)
         handIndex = player.hand.length - 1
     }
+    // プレイヤー自身の召喚操作（合体先は画面で決めて braveTargetInstanceId に入ってくる）
+    noteBraveHostChoice(pid, cardId)
     player.reserve -= 1
     player.trashCores += 1
     log(state, `${player.name}は${getCard(source.cardId).name}の効果で、リザーブのコア1個をトラッシュに置き、${card.name}をコストを支払わずに召喚する。`)
