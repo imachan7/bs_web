@@ -10,7 +10,7 @@ import { noteKeyword } from "../../../../shared/coverage"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { millAllowed } from "../zones/mill"
 import { coreGainAllowed } from "../coreGainCap"
-import type { CardData, CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter, ResumeFrame, TargetFilter } from "../../type"
+import type { CardData, CardInstance, CardType, Color, EffectAction, GameState, PlaceCoresGatherAction, PlayerId, ResolvedTargetFilter, ResumeFrame, TargetFilter } from "../../type"
 import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, resolveInOrder } from "../GameState"
 import { revertDestroyGroupUsage, revertOncePerTurn } from "../triggers"
 import { isOnceUsed, markOnceUsed } from "../oncePerTurn"
@@ -511,7 +511,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // ライフ専用ガード）に当たらず、取り元（reserve/trash/self/field）にcount個以上あるか
     placeCores: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "placeCores") return false
-        if (!isLegacyPlaceCores(action)) return gatherPayable({ state, owner, self } as ActionCtx, action)
+        if (!isLegacyPlaceCores(action)) return gatherPayable({ state, owner, self } as ActionCtx, action as PlaceCoresGatherAction)
         // 置く数が決まる形は、黒き聖杯・魂の海塔の上限まで含めて全部置けるときだけ（Q3721・Q22432）
         const downToNeed = action.from === "life" && action.downTo !== undefined ? state.players[owner].life - action.downTo : undefined
         if (downToNeed !== undefined && (downToNeed <= 0 || !canPayLife(state, lifeCostQuery(owner, downToNeed, self)))) return false
