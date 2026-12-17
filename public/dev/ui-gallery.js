@@ -2547,6 +2547,67 @@ const SCENES = [
       }
     },
   },
+  {
+    id: "deckShelfRow", name: "27 デッキビルダー：保存・読み込みボタンの1行配置と折り返し",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      const isMobile = doc.defaultView.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".mdeck")?.click()
+        await sleep(250)
+      }
+      const row = doc.querySelector(".shelf-row")
+      if (!row) throw new Error("shelf-row が見つからない")
+      row.scrollIntoView({ block: "center" })
+      await sleep(150)
+      const checkRow = (tag) => {
+        const rr = row.getBoundingClientRect()
+        const btns = [...row.querySelectorAll("button")]
+        if (btns.length !== 3) throw new Error(`${tag}: ボタン数が3でない(${btns.length})`)
+        const rects = btns.map((b) => ({ b, r: b.getBoundingClientRect(), s: doc.defaultView.getComputedStyle(b) }))
+        for (const { b, r, s } of rects) {
+          if (s.whiteSpace !== "nowrap") throw new Error(`${tag}: nowrap でない(${b.textContent})`)
+          if (b.scrollWidth > b.clientWidth + 1) throw new Error(`${tag}: 文字はみ出し(${b.textContent})`)
+          if (r.right > rr.right + 1 || r.left < rr.left - 1) throw new Error(`${tag}: 行幅からはみ出し(${b.textContent})`)
+          if (isMobile && r.height < 44) throw new Error(`${tag}: スマホ高さ44px未満(${b.textContent}=${r.height}px)`)
+        }
+        // 重なりチェックと高さ揃えチェック
+        for (let i = 0; i < rects.length; i++) {
+          for (let j = i + 1; j < rects.length; j++) {
+            const a = rects[i].r, b = rects[j].r
+            const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+            const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+            if (ox > 0.5 && oy > 0.5) throw new Error(`${tag}: ボタン重なり`)
+          }
+        }
+        const heights = rects.map(({ r }) => Math.round(r.height))
+        if (Math.max(...heights) - Math.min(...heights) > 2) throw new Error(`${tag}: 高さ不揃い(${heights.join(",")})`)
+        const rows = new Set(rects.map(({ r }) => Math.round(r.top))).size
+        if (!isMobile && rows !== 1) throw new Error(`${tag}: PC で1行に収まっていない(${rows}行)`)
+        return `${tag}:${rows}行/h=${heights[0]}px`
+      }
+      const n1 = checkRow("実数")
+      // 3桁（999）でも折れない・はみ出さない・PCで1行を検証（検証後すぐ戻す）
+      const btns = [...row.querySelectorAll("button")]
+      const orig = btns.map((b) => b.textContent)
+      btns[0].textContent = "マイデッキ棚（999）"
+      btns[1].textContent = "構築済みデッキ棚（999）"
+      await sleep(80)
+      const n2 = checkRow("3桁")
+      btns.forEach((b, i) => { b.textContent = orig[i] })
+      await sleep(80)
+      c.notes.push(`${n1} / ${n2}（折れ・はみ出し・重なり無し）OK`)
+    },
+  },
 ]
 
 // ---- 位置の揺れ記録器（毎フレーム getBoundingClientRect と zoom・スクロールバーを記録） ----
