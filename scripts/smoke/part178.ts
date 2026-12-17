@@ -124,13 +124,13 @@ console.log("=== 皇帝アンプルール：相手のネクサスが無ければ
 {
     const s = base("emperor-no-nexus")
     const before = s.players.p1.reserve
-    resolveAction(s, "p1", null, { type: "pay", cost: { type: "removeCores", side: "own", from: ["reserve"], to: "void", count: 1 }, then: { type: "levelOverrideOpponentNexuses", level: 1} })
+    resolveAction(s, "p1", null, { type: "pay", cost: { type: "removeCores", side: "own", from: ["reserve"], to: "void", count: 1 }, then: { type: "timedEffect", content: [{ type: "level", set: 1, nexus: true }], duration: "turn", all: true } })
     assert(s.players.p1.reserve === before, "リザーブのコアが減らない")
 
     const s2 = base("emperor-with-nexus")
     s2.players.p2.field.nexuses.push(createInstance("BS06-080", s2.turn, 0))
     const before2 = s2.players.p1.reserve
-    resolveAction(s2, "p1", null, { type: "pay", cost: { type: "removeCores", side: "own", from: ["reserve"], to: "void", count: 1 }, then: { type: "levelOverrideOpponentNexuses", level: 1} })
+    resolveAction(s2, "p1", null, { type: "pay", cost: { type: "removeCores", side: "own", from: ["reserve"], to: "void", count: 1 }, then: { type: "timedEffect", content: [{ type: "level", set: 1, nexus: true }], duration: "turn", all: true } })
     assert(s2.players.p1.reserve === before2 - 1, "相手のネクサスがあればコアを払う")
     assert(s2.players.p2.field.nexuses[0]?.timedLevel === 1, "相手のネクサスがLv1として扱われる")
 }

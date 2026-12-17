@@ -209,17 +209,17 @@ console.log("=== 10. lifeCrush：相手のライフがcount以上なら払って
     assert(s.players.p1.reserve === 5, "相手のライフが足りないため払わなかった")
 }
 
-console.log("=== 11. levelOverrideOpponentNexuses：相手のネクサスがいれば払って書き換え、いなければ払わない ===")
+console.log("=== 11. timedEffect（level nexus:true）：相手のネクサスがいれば払って書き換え、いなければ払わない ===")
 {
     const s = game("case11a")
     const nex = createInstance(NEXUS, s.turn, 3)
     s.players.p2.field.nexuses.push(nex)
-    resolveAction(s, "p1", null, { type: "pay", cost: costRemoveOne(), then: { type: "levelOverrideOpponentNexuses", level: 1 } })
+    resolveAction(s, "p1", null, { type: "pay", cost: costRemoveOne(), then: { type: "timedEffect", content: [{ type: "level", set: 1, nexus: true }], duration: "turn", all: true } })
     assert(s.players.p1.reserve === 4, "リザーブ1個を払った")
 }
 {
     const s = game("case11b")
-    resolveAction(s, "p1", null, { type: "pay", cost: costRemoveOne(), then: { type: "levelOverrideOpponentNexuses", level: 1 } })
+    resolveAction(s, "p1", null, { type: "pay", cost: costRemoveOne(), then: { type: "timedEffect", content: [{ type: "level", set: 1, nexus: true }], duration: "turn", all: true } })
     assert(s.players.p1.reserve === 5, "相手のネクサスがいないため払わなかった")
 }
 

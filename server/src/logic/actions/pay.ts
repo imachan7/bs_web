@@ -88,7 +88,7 @@ export const PAYABLE_TYPES = [
     "exhaust",
     "placeCores", "summon",
     "moveCards", "destroyBlockerAfterBattle",
-    "lifeCrush", "levelOverrideOpponentNexuses", "protectLifeByCostThisTurn",
+    "lifeCrush", "protectLifeByCostThisTurn",
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "treatAsUnblocked", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
@@ -344,6 +344,15 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
         }
         const pids = action.side === "own" ? [owner] : action.side === "both" ? [owner, opponentOf(owner)] : [opponentOf(owner)]
+        // ネクサス対象のルール（level／levelCostUp の nexus:true）はスピリットでなくネクサスを数える（BS02-073）
+        if (action.content.some((c) => (c.type === "level" || c.type === "levelCostUp") && c.nexus === true)) {
+            const need = typeof action.count === "number" ? Math.max(1, action.count) : 1
+            const found = pids.reduce(
+                (n, pid) => n + state.players[pid].field.nexuses.filter((nx) => matchesTarget(state, pid, nx, filter, self?.instanceId)).length,
+                0,
+            )
+            return found >= need
+        }
         // 相手側は【装甲】・指定不可を除いて数える（使用の時点で、相手が【装甲】持ちだけなら使えない）。
         // 数の書かれた N 体は N 体いなければ使えない（BSC18-X03-1。Q11625）
         const need = typeof action.count === "number" ? Math.max(1, action.count) : 1
@@ -575,11 +584,6 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
                 ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
                 : action.count
         return count > 0 && state.players[opp].life >= count && lifeLossAllowed(state, { pid: opp, amount: count, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined, floor: action.neverZero ? 1 : 0 }) > 0
-    },
-    // levelOverrideOpponentNexuses：対象の相手ネクサスが1つ以上
-    levelOverrideOpponentNexuses: (state, owner, _self, action) => {
-        if (action.type !== "levelOverrideOpponentNexuses") return false
-        return state.players[opponentOf(owner)].field.nexuses.length >= 1
     },
     // negateLifeDamageFromTarget：印を置く相手（対象未指定なら pickEnemyByBp の自動選択と同じ候補）が存在する
     negateLifeDamageFromTarget: (state, owner, _self, action, srcColors, srcType) => {
