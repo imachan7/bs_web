@@ -265,9 +265,11 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             }
             payVoidToll(state, owner, card)
             payCost(state, owner, cost, undefined, maintain)
-            player.reserve -= maintain
+            const soulMaintain = action.placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
+            player.reserve -= maintain - (soulMaintain ? 1 : 0)
             const inst = createInstance(cardId, state.turn, maintain)
             player.field.nexuses.push(inst)
+            if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
             log(state, `${player.name}は${sourceName}の効果で、${card.name}を${action.pay === "cost" ? `コスト${fullCost}を支払って` : "コストを支払わずに"}配置した。`)
             fireNexusDeployed(state, owner, inst)
             return
@@ -351,11 +353,12 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             if (action.pay === "cost") payVoidToll(state, owner, card)
             const autoPlan = action.pay === "cost" && action.placeCores === undefined && ctx.paySources === undefined ? summonPayPlan(state, owner, cost + maintain) : undefined
             let placedFromField = 0
-            let soulMaintain = false
+            // 置くコアにリザーブの[ソウルコア]を選んだ分は、通常コアの支払いから外す（#1428）
+            let soulMaintain = action.placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
             if (action.pay !== "cost") {
-                const paid = payFreeSummonSurchargeKeeping(state, owner, card, true, maintain)
+                const paid = payFreeSummonSurchargeKeeping(state, owner, card, true, maintain - (soulMaintain ? 1 : 0))
                 placedFromField = paid?.placedFromField ?? 0
-                soulMaintain = paid?.soulMaintain ?? false
+                soulMaintain = soulMaintain || (paid?.soulMaintain ?? false)
             } else if (autoPlan) {
                 ;({ placedFromField, soulMaintain } = payAutoPlan(state, owner, cost, maintain, autoPlan))
             } else {
