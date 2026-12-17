@@ -32,6 +32,7 @@ import {
     opponentOf,
     placedCoresForSummon,
     checkNoMutationAfterSuspend,
+    noteBraveHostChoice,
     noteHandleActionEntry,
     pushResumeFrames,
     suspend,
@@ -149,7 +150,7 @@ import { resolveBattle, resolveDirectedBlock, resolveLifeDamage } from "./battle
 import { resolveForcedBlock } from "./forcedBlock"
 import { markOnceNameUsed } from "./oncePerTurn"
 import { doActivateAbility } from "./activateAbility"
-import { placeSummonedOnField } from "./summonPlacement"
+import { checkBraveHostAsk, placeSummonedOnField } from "./summonPlacement"
 
 // 指定アタックのブロック確定（TIMING_CHART §1.10。2026-11-10 ユーザー確認）。
 // アタック時効果と【バースト】の解決がすべて終わった時点で、指定先が有効ならフラッシュ①を行わずブロック宣言へ移る。
@@ -507,6 +508,7 @@ function doBattleSwapSummon(
     player.hand.splice(handIndex, 1)
     const inst = createInstance(cardId, state.turn, maintain, "freeEffect", "hand")
     inst.isRested = true
+    checkBraveHostAsk(state, pid, inst)
     player.field.spirits.push(inst)
     log(
         state,
@@ -625,6 +627,8 @@ export function doSummon(
     const cardId = player.hand[handIndex]
     if (cardId === undefined) return "手札にカードがありません"
     const card = getCard(cardId)
+    // プレイヤー自身の召喚操作は、合体先を選ぶ／選ばないを画面で決めてから送られてくる
+    if (card.type === "brave") noteBraveHostChoice(pid, cardId)
 
     // 《継召》の除外記録は「直近の召喚」ぶんだけ残る（毎回の召喚で空配列に上書きする）
     state.keishoExcludedCardIds = []

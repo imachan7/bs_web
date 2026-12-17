@@ -17,7 +17,7 @@ import { placeDenial, summonDenial } from "../summonGate"
 import { askSummonCores } from "../summonCores"
 import { resolveFunsai } from "../keywords/funsai"
 import type { CardInstance, EffectAction } from "../../type"
-import { clearBattle, createInstance, currentLevel, draw, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend, findBattler } from "../GameState"
+import { clearBattle, createInstance, currentLevel, draw, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend, findBattler } from "../GameState"
 import { destroyCombinedBrave, returnCombinedBraveToHand, returnCombinedBraveToDeckBottom, returnNexusToHand, returnNexusToDeckBottom, returnSpiritToHand, returnSpiritToDeckBottom, destroyNexus, destroySpirit, emitEvent, findSpiritAny, resistanceAgainst, fireFieldEventTriggers, fireSummonSequence, fireSummonTrigger, fireTrigger, instanceSymbolCount, fireNexusDeployed, countEffectCounter, refreshSpirit, requestCardChoice, requestChoice, requestUpToChoice, requestActivationConfirm, resolveKoboOnBattleEnd, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveTargetChoice } from "../EffectModules"
 import { cardHasColor, cardNameContains, effectiveBp, instColors, hasGlobalConstraint, instBaseCost, instIsCombined, isTrashCardProtected, matchesCostFilter, checkAuraCondition, directAttackFilterOf, mustBeAttackTargetIds, battlers, instEffectsSuppressed, noteHeldKeyword } from "../../../../shared/rules"
 import { entryActive } from "../../../../shared/rules/effectStop"
@@ -823,6 +823,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
                 }
                 if (state.interactiveTargets && combineCandidates.length >= 2) {
                     const { combineHandIndex: _resumeIdx2, ...restForNamedCombine } = action
+                    noteBraveHostChoice(owner, cardId)
                     suspend(state, {
                         pid: owner,
                         kind: "target",
@@ -839,6 +840,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
             }
             // spiritStateOnly（BS12-005星角獣ユニゴーント）：合体先を選ばせず、必ずスピリット状態で出す
             if (action.spiritStateOnly) {
+                noteBraveHostChoice(owner, cardId)
                 finishBraveSummon(handIndex)
                 return
             }
@@ -864,6 +866,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
                 return
             }
             const { combineHandIndex: _resumeIdx, ...restForCombine } = action
+            noteBraveHostChoice(owner, cardId)
             suspend(state, {
                 pid: owner,
                 kind: "target",

@@ -1050,6 +1050,41 @@ export function takeMissedPayAsks(): string[] {
     return found
 }
 
+// ブレイヴ召喚の合体先選択の聞き漏れの検査（検査用。BS_DEBUG_CHECKS=1 のときだけ働く）。
+// 効果で召喚するブレイヴは合体先を選べる（BRAVE.md §12.6）。合体先の選択を出した経路・
+// 合体先が固定の経路・スピリット状態固定の経路・プレイヤー自身の召喚操作は
+// noteBraveHostChoice で「選択を通った」ことを残し、スピリット状態で場に出る入口
+// （summonPlacement）がそれを消費する。消費する印が無いまま合体先候補があるのに
+// スピリット状態で出たら、その経路が選択を素通りしている（#1430）
+const braveHostChoiceNotes = new Map<string, number>()
+let missedBraveHostAsks: string[] = []
+
+export function noteBraveHostChoice(pid: PlayerId, cardId: string): void {
+    if (!DEBUG_CHECKS) return
+    const key = `${pid}:${cardId}`
+    braveHostChoiceNotes.set(key, (braveHostChoiceNotes.get(key) ?? 0) + 1)
+}
+
+export function consumeBraveHostChoice(pid: PlayerId, cardId: string): boolean {
+    if (!DEBUG_CHECKS) return true
+    const key = `${pid}:${cardId}`
+    const n = braveHostChoiceNotes.get(key) ?? 0
+    if (n === 0) return false
+    if (n === 1) braveHostChoiceNotes.delete(key)
+    else braveHostChoiceNotes.set(key, n - 1)
+    return true
+}
+
+export function noteMissedBraveHostAsk(message: string): void {
+    if (DEBUG_CHECKS) missedBraveHostAsks.push(message)
+}
+
+export function takeMissedBraveHostAsks(): string[] {
+    const found = missedBraveHostAsks
+    missedBraveHostAsks = []
+    return found
+}
+
 // ---- クライアントへ送る公開ビュー ----
 
 // ビューへ渡す1個体。**効果の発揮判定にだけ効くレベル置き換え**（levelAsEffectsOnly。
