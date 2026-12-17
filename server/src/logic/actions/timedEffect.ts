@@ -464,8 +464,9 @@ function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Tim
         return
     }
     // 使った時点の対象を付け替えられる。付け替えた後はその個体だけに効き、後から出たスピリットには効かない（2026-11-19 ユーザー確認）。
-    // 個体の記録で置けない content（recorded 以外）が混ざるときは付け替えを聞かず、ルールのまま置く
-    if (action.content.every(isRecorded)) {
+    // 個体の記録で置けない content（recorded 以外）が混ざるとき、およびネクサス対象のルール（nexus:true）は付け替えを聞かず、ルールのまま置く
+    const isNexusRule = action.content.some((c) => (c.type === "level" || c.type === "levelCostUp") && c.nexus === true)
+    if (!isNexusRule && action.content.every(isRecorded)) {
         const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (s) => matchesTarget(state, p, s, filter, self?.instanceId), filter))
         const settled = settleList(ctx, action, now, attemptOf(ctx, "other", "area"))
         if (settled === null) return
@@ -488,7 +489,7 @@ function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Tim
         })
         const who = pid === undefined ? "お互いの" : `${state.players[pid].name}の`
         const lv = action.content.find((c): c is Extract<Content, { type: "level" }> => c.type === "level")!
-        const whoAll = filter.kinds?.includes("ultimate") ? `${who}スピリット／アルティメットすべて` : `${who}スピリットすべて`
+        const whoAll = lv.nexus ? `${who}ネクサスすべて` : filter.kinds?.includes("ultimate") ? `${who}スピリット／アルティメットすべて` : `${who}スピリットすべて`
         log(state, `${sourceName}：${action.duration === "battle" ? "このバトルの間" : "このターンの間"}、${whoAll}を${lv.max ? "最高Lv" : lv.min ? "最低Lv" : `Lv${lv.set}`}として扱う。`)
         return
     }
