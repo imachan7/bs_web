@@ -26,12 +26,8 @@ import { installVfxTestPanel } from "./ui/battleVfx"
 import { noteOwnCoreAction } from "./ui/vfx/stateChange"
 import { createAiPacer } from "./ui/aiPacing"
 import { randomId } from "../../shared/randomId"
-import { banlistsFromApi, setBanlists, type Regulation } from "../../shared/rules/regulation"
-
-// 禁止・制限の選択（#1292）。選ぶ画面はまだ無いので当面は制限なしを送る（画面ができたらここへ選択値を入れる）
-function currentRegulation(): Regulation {
-    return { kind: "none" }
-}
+import { checkRegulation } from "../../shared/rules/regulation"
+import { currentRegulation, installRegulationUi, setBanlistApiData } from "./ui/regulation"
 
 // socket.io クライアントは /socket.io/socket.io.js から読み込まれる
 interface SocketLike {
@@ -417,10 +413,24 @@ function cancelWaiting(): void {
     void refreshLobby()
 }
 
-// デッキの選択肢の値（構築済みのレシピ名か、カスタムデッキの印つきの名前）から、入っているカードの cardId
+// デッキの選択肢の値（構築済みのレシピ名か、カスタムデッキの印つきの名前）から、カード枚数マップを返す
+function deckCardsOf(value: string): Record<string, number> | null {
+    if (value.startsWith(CUSTOM_DECK_PREFIX)) return customDecks.get(value.slice(CUSTOM_DECK_PREFIX.length)) ?? null
+    return deckRecipes[value]?.cards ?? null
+}
+
+// デッキの選択肢の値から、入っているカードの cardId
 function deckCardIdsOf(value: string): string[] {
-    const cards = value.startsWith(CUSTOM_DECK_PREFIX) ? customDecks.get(value.slice(CUSTOM_DECK_PREFIX.length)) : deckRecipes[value]?.cards
-    return Object.keys(cards ?? {})
+    return Object.keys(deckCardsOf(value) ?? {})
+}
+
+// 選んだ時代で自分のデッキが通るか（判定は shared の checkRegulation を呼ぶだけ。#1292）
+function checkMyDeckRegulation(): string | null {
+    const reg = currentRegulation()
+    if (reg.kind === "none") return null
+    const cards = deckCardsOf((byId("deck-select") as HTMLSelectElement).value)
+    if (!cards) return null
+    return checkRegulation(cards, reg)
 }
 
 function selectedDeck(): DeckChoice | null {
@@ -436,10 +446,17 @@ function selectedDeck(): DeckChoice | null {
     return { deckCards }
 }
 
-function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement, showWait: (waiting: number | null) => void, extra: WaitExtra = {}): void {
+function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement, showWait: (waiting: number | null) => void, extra: WaitExtra = {}): boolean {
     const name = (byId("name-input") as HTMLInputElement).value.trim() || "プレイヤー"
     const deck = selectedDeck()
-    if (!deck) return
+    if (!deck) return false
+    if (!extra.joinOnly) {
+        const regErr = checkMyDeckRegulation()
+        if (regErr) {
+            showToast(regErr)
+            return false
+        }
+    }
     preloadCardArt(deckCardIdsOf((byId("deck-select") as HTMLSelectElement).value))
     cancelWaiting()
     joinMode = mode
@@ -489,6 +506,7 @@ function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement
             connectAndRun(button, join)
         },
     }, waitExtra)
+    return true
 }
 
 // ---- いまのロビー（待ち人数・対戦中の卓・公開ルームの一覧）。socket は使わず3秒おきに取る ----
@@ -864,9 +882,9 @@ async function init(): Promise<void> {
     const cards = (await (await fetch(assetUrl("/api/cards"))).json()) as CardData[]
     setCardDb(cards)
     setShowcaseCards(cards)
-    // 時代ごとの禁止・制限（おまかせ抽選の絞り込み用。取れなくても対戦の判定はサーバー／Worker がする）
+    // 時代ごとの禁止・制限（一覧表示・事前判定・おまかせ抽選の絞り込み用。取れなくても対戦の判定はサーバー／Worker がする）
     try {
-        setBanlists(banlistsFromApi(await (await fetch(assetUrl("/api/banlist"))).json()))
+        setBanlistApiData(await (await fetch(assetUrl("/api/banlist"))).json())
     } catch {
         // 時代指定の抽選は候補なしとして止まる（黙って通さない）
     }
@@ -875,6 +893,7 @@ async function init(): Promise<void> {
     if (inMatch) socket.connect()
     rebuildDeckSelects()
     rememberDeckSelection()
+    installRegulationUi()
     installLobbyDeckShowcase()
     rememberLobbyInputs()
     setupEffectTooltip(cardButtonAction)
@@ -916,7 +935,7 @@ async function init(): Promise<void> {
     byId("pub-room-btn").addEventListener("click", () => {
         const pool = `pub:${randomId()}`
         const name = (byId("name-input") as HTMLInputElement).value.trim() || "プレイヤー"
-        startWaiting("random", pool, byId("pub-room-btn"), showPubWait, { host: { name } })
+        if (!startWaiting("random", pool, byId("pub-room-btn"), showPubWait, { host: { name } })) return
         myPubPool = pool
         renderLobby()
     })
@@ -928,6 +947,11 @@ async function init(): Promise<void> {
     // 「デッキ選んで対戦する」は選んだAIデッキで、「ランダム対戦する」は押したその場で
     // 範囲内から抽選したデッキで開始する（開始まで何のデッキか分からない。#1281）
     const startAiBattle = (oppDeck: string, startBtn: HTMLElement) => {
+        const regErr = checkMyDeckRegulation()
+        if (regErr) {
+            showToast(regErr)
+            return
+        }
         const name =
             (byId("name-input") as HTMLInputElement).value.trim() || "プレイヤー"
         const myDeck = (byId("deck-select") as HTMLSelectElement).value
@@ -983,6 +1007,11 @@ async function init(): Promise<void> {
         startAiBattle((byId("ai-opp-deck-select") as HTMLSelectElement).value, byId("start-ai-btn"))
     })
     byId("ai-random-start-btn").addEventListener("click", () => {
+        const regErr = checkMyDeckRegulation()
+        if (regErr) {
+            showToast(regErr)
+            return
+        }
         const oppDeck = pickRandomAiDeckValue(currentRegulation())
         if (!oppDeck) {
             // 理由は欄の下の表示と揃える（#1285：未選択／範囲に候補なし等）

@@ -2833,6 +2833,111 @@ const SCENES = [
       c.notes.push(`${n1} / ${n2}（折れ・はみ出し・重なり無し）OK`)
     },
   },
+  // #1292：ロビーの「禁止・制限」選択・一覧モーダル（烈火伝編：禁止16・制限16）・カード拡大・事前判定
+  {
+    id: "banlistEra", name: "22 禁止・制限の選択と一覧モーダル（烈火伝編）",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      c.A.defaultView.sessionStorage.clear()
+      c.A.defaultView.localStorage.clear()
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("トップ画面の読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/"
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 40 && doc.querySelectorAll("#regulation-select option").length < 7; i++) await sleep(150)
+      const sel = doc.getElementById("regulation-select")
+      const listBtn = doc.getElementById("regulation-list-btn")
+      if (!sel || sel.options.length !== 7) throw new Error(`禁止・制限の選択肢が7でない: ${sel?.options.length}`)
+      if (sel.value !== "none") throw new Error(`既定が制限なしでない: ${sel.value}`)
+      if (!listBtn || !vis(listBtn)) throw new Error("一覧ボタンが見つからない")
+      if (isMobile(c)) {
+        const sr = sel.getBoundingClientRect()
+        const br = listBtn.getBoundingClientRect()
+        if (sr.height < 43 || br.height < 43) throw new Error(`スマホの選択/一覧の高さが44px未満: ${Math.round(sr.height)}/${Math.round(br.height)}`)
+      }
+
+      // 1. 制限なしの一覧確認
+      listBtn.click()
+      await waitSel(doc, "#banlist-modal")
+      const noneText = doc.getElementById("banlist-modal")?.textContent || ""
+      if (!noneText.includes("禁止：冥犬ケルル・ベロスのみ、制限なし")) throw new Error(`制限なし文言が違う: ${noneText}`)
+      const closeBtn0 = isMobile(c) ? doc.querySelector(".bl-close-bottom") : doc.querySelector(".bl-close-top")
+      if (!closeBtn0 || !vis(closeBtn0)) throw new Error("閉じるボタンが見えない")
+      closeBtn0.click()
+      await sleep(150)
+
+      // 2. 時代選択の保存＋デッキが通らないときの事前判定（第一弾〜超星に後の時代のスタートデッキを当てる）
+      sel.value = "era:0"
+      sel.dispatchEvent(new win.Event("change", { bubbles: true }))
+      if (win.localStorage.getItem("bsweb:regulation") !== "era:0") throw new Error("localStorage に保存されていない")
+      const deckSel = doc.getElementById("deck-select")
+      const laterOpt = [...deckSel.options].find((o) => !o.disabled && /^sd(0[3-9]|[1-9]\d)/.test(o.value))
+      if (laterOpt) {
+        deckSel.value = laterOpt.value
+        deckSel.dispatchEvent(new win.Event("change", { bubbles: true }))
+        doc.getElementById("start-ai-btn").click()
+        await sleep(200)
+        const toast = doc.getElementById("toast")
+        const toastText = toast?.textContent || ""
+        if (!toast || toast.classList.contains("hidden") || !/(より後のカードです|禁止カードです|制限カード＜1＞です)/.test(toastText)) {
+          throw new Error(`事前判定の案内が出ていない: ${toastText}`)
+        }
+        if (doc.getElementById("lobby").classList.contains("hidden")) throw new Error("通らないデッキで対戦が始まってしまった")
+        c.notes.push(`事前判定 OK（${toastText}）`)
+      }
+
+      // 3. いちばん長い烈火伝編（禁止16・制限16）の一覧を開く
+      sel.value = "era:5"
+      sel.dispatchEvent(new win.Event("change", { bubbles: true }))
+      listBtn.click()
+      await waitSel(doc, "#banlist-modal")
+      await sleep(200)
+      const modal = doc.getElementById("banlist-modal")
+      const modalText = modal.textContent || ""
+      if (!modalText.includes("烈火伝編") || !modalText.includes("2015/10/17〜2016/03/31・第14回改定")) {
+        throw new Error(`烈火伝編の見出し・適用期間が違う: ${modalText.slice(0, 100)}`)
+      }
+      const cardBtns = [...modal.querySelectorAll(".bl-card-btn")]
+      if (cardBtns.length !== 32) throw new Error(`烈火伝編の件数が32でない: ${cardBtns.length}`)
+      const mr = modal.getBoundingClientRect()
+      if (mr.right > win.innerWidth + 1 || mr.bottom > win.innerHeight + 1 || mr.left < -1 || mr.top < -1) {
+        throw new Error(`モーダルが画面外にはみ出している: ${Math.round(mr.left)},${Math.round(mr.top)},${Math.round(mr.right)}x${Math.round(mr.bottom)} / ${win.innerWidth}x${win.innerHeight}`)
+      }
+      const bodyEl = modal.querySelector(".bl-body")
+      if (bodyEl.scrollWidth > bodyEl.clientWidth + 1) {
+        throw new Error(`一覧が横にはみ出している: ${bodyEl.scrollWidth}/${bodyEl.clientWidth}`)
+      }
+      if (isMobile(c)) {
+        const closeBot = modal.querySelector(".bl-close-bottom")
+        const closeTop = modal.querySelector(".bl-close-top")
+        if (!closeBot || !vis(closeBot)) throw new Error("スマホで下側の閉じるボタンが見えない")
+        if (closeTop && vis(closeTop)) throw new Error("スマホで右上の×が見えている")
+        const cr = closeBot.getBoundingClientRect()
+        if (cr.height < 43) throw new Error(`スマホの閉じるボタン高さ不足: ${Math.round(cr.height)}px`)
+      } else {
+        const closeTop = modal.querySelector(".bl-close-top")
+        const closeBot = modal.querySelector(".bl-close-bottom")
+        if (!closeTop || !vis(closeTop)) throw new Error("PCで×ボタンが見えない")
+        if (closeBot && vis(closeBot)) throw new Error("PCで下側の閉じるボタンが見えている")
+      }
+
+      // 4. カード名を押すと既存の拡大表示（#effect-tooltip）が出ることを確認して閉じる
+      cardBtns[0].click()
+      await sleep(250)
+      const tip = doc.getElementById("effect-tooltip")
+      if (!tip || tip.classList.contains("hidden")) throw new Error("カード名を押しても拡大表示が出ない")
+      cardBtns[0].click()
+      await sleep(150)
+      if (!tip.classList.contains("hidden")) throw new Error("2回目のクリックで拡大表示が閉じない")
+
+      c.notes.push(`烈火伝編一覧 ${cardBtns.length}件・はみ出し無し・拡大表示 OK`)
+    },
+  },
 ]
 
 async function run1062Brave(c, prefix) {
