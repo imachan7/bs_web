@@ -1,6 +1,6 @@
 // ロビーの「禁止・制限」選択と一覧モーダル（#1292。設計は docs/design/BANLIST_ERA.md）
 import { ERAS } from "../../../shared/deckEra"
-import { banlistsFromApi, NO_REGULATION, setBanlists, type Regulation } from "../../../shared/rules/regulation"
+import { banlistsFromApi, isNoRegulation, NO_REGULATION, setBanlists, type Regulation } from "../../../shared/rules/regulation"
 import { cardLargeShown, hideEffectTooltip, showCardLarge } from "./tooltip"
 
 const REGULATION_STORAGE_KEY = "bsweb:regulation"
@@ -41,8 +41,9 @@ function writeStore(key: string, value: string): void {
     }
 }
 
+// 保存文字列は今のまま（"none" / "era:<n>"）。時代1つの選択は to＝その時代・banlist ありとして送る（#1483。画面は後で広げる）
 function encodeRegulation(reg: Regulation): string {
-    return reg.kind === "none" ? "none" : `era:${reg.era}`
+    return isNoRegulation(reg) ? "none" : `era:${reg.to}`
 }
 
 function decodeRegulation(raw: string | null): Regulation {
@@ -50,7 +51,7 @@ function decodeRegulation(raw: string | null): Regulation {
     const m = /^era:(\d+)$/.exec(raw)
     if (!m) return NO_REGULATION
     const era = Number(m[1])
-    if (Number.isInteger(era) && era >= 0 && era < ERAS.length) return { kind: "era", era }
+    if (Number.isInteger(era) && era >= 0 && era < ERAS.length) return { from: null, to: era, banlist: true }
     return NO_REGULATION
 }
 
@@ -262,7 +263,7 @@ export function openBanlistModal(): void {
     const body = document.createElement("div")
     body.className = "bl-body"
 
-    if (reg.kind === "none") {
+    if (isNoRegulation(reg)) {
         title.textContent = "制限なし"
         meta.textContent = "現行の通常ルール"
         const note = document.createElement("p")
@@ -274,8 +275,8 @@ export function openBanlistModal(): void {
         list.appendChild(createCardButton("冥犬ケルル・ベロス", KERUBEROTH_CARD_ID))
         body.appendChild(list)
     } else {
-        const era = banlistEras.find((e) => e.era === reg.era)
-        const heading = era?.heading ?? ERAS[reg.era]?.heading ?? "時代指定"
+        const era = banlistEras.find((e) => e.era === reg.to)
+        const heading = era?.heading ?? (reg.to === null ? undefined : ERAS[reg.to]?.heading) ?? "時代指定"
         title.textContent = heading
         if (era) {
             meta.textContent = formatPeriodMeta(era)

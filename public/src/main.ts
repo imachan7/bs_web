@@ -26,7 +26,7 @@ import { installVfxTestPanel } from "./ui/battleVfx"
 import { noteOwnCoreAction } from "./ui/vfx/stateChange"
 import { createAiPacer } from "./ui/aiPacing"
 import { randomId } from "../../shared/randomId"
-import { checkRegulation } from "../../shared/rules/regulation"
+import { checkRegulation, isNoRegulation, type Regulation } from "../../shared/rules/regulation"
 import { currentRegulation, installRegulationUi, setBanlistApiData } from "./ui/regulation"
 
 // socket.io クライアントは /socket.io/socket.io.js から読み込まれる
@@ -427,7 +427,7 @@ function deckCardIdsOf(value: string): string[] {
 // 選んだ時代で自分のデッキが通るか（判定は shared の checkRegulation を呼ぶだけ。#1292）
 function checkMyDeckRegulation(): string | null {
     const reg = currentRegulation()
-    if (reg.kind === "none") return null
+    if (isNoRegulation(reg)) return null
     const cards = deckCardsOf((byId("deck-select") as HTMLSelectElement).value)
     if (!cards) return null
     return checkRegulation(cards, reg)
@@ -512,7 +512,13 @@ function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement
 // ---- いまのロビー（待ち人数・対戦中の卓・公開ルームの一覧）。socket は使わず3秒おきに取る ----
 // 待ちの問い合わせ（matchWait.ts）と同じ間隔。閉じた部屋が一覧に残って見える時間をこれ以下にするため
 const LOBBY_POLL_MS = 3_000
-type LobbyInfo = { random: number; playing: number; online?: number; rooms: { pool: string; name: string; since: number }[] }
+type LobbyInfo = {
+    random: number
+    playing: number
+    online?: number
+    // 部屋の対戦条件も載る（表示は後で。#1483）
+    rooms: { pool: string; name: string; since: number; regulation: Regulation; regulationLabel: string }[]
+}
 let lobbyInfo: LobbyInfo | null = null
 let lobbyTimer: ReturnType<typeof setInterval> | undefined
 

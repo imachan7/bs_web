@@ -4,8 +4,8 @@ import { banlistForEra, checkRegulation, regulationProblems, type Regulation } f
 
 const EVIL = "BS01-124" // イビルオーラ（烈火伝編で禁止）
 const STORM = "BS14-100" // ストームアタック（烈火伝編で制限＜1＞）
-const REKKA: Regulation = { kind: "era", era: 5 } // 烈火伝編
-const NONE: Regulation = { kind: "none" }
+const REKKA: Regulation = { from: null, to: 5, banlist: true } // 烈火伝編まで・禁止制限あり
+const NONE: Regulation = { from: null, to: null, banlist: false }
 
 console.log("=== 前提: カードと改定データの機械確認 ===")
 {

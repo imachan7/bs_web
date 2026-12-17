@@ -23,8 +23,8 @@ const LATER = "BS31-001" // ムシャトカゲ（烈火伝編）
 const AFTER = "PB14-X01" // シーズグローリー（烈火伝編より後）
 const OTHER = "LM15-01" // ジンライイクサトカゲ（時代区分に入らない）
 const TOKEN = "BS22-T001" // 分身スピリット（トークン）
-const KENJIN: Regulation = { kind: "era", era: 3 } // 剣刃編
-const NONE: Regulation = { kind: "none" }
+const KENJIN: Regulation = { from: null, to: 3, banlist: true } // 剣刃編まで・禁止制限あり
+const NONE: Regulation = { from: null, to: null, banlist: false }
 
 console.log("=== 前提: カードと改定データの機械確認 ===")
 {
@@ -69,15 +69,15 @@ console.log("=== 2. checkRegulation（時代・禁止・制限＜1＞） ===")
     assert(checkRegulation({ [CLOAK]: 1 }, KENJIN) === null, "制限＜1＞は1枚なら通る")
     assert((checkRegulation({ [CLOAK]: 2 }, KENJIN) ?? "").includes("制限カード＜1＞です（1枚まで、現在2枚）"), "制限＜1＞の2枚は弾く")
     assert((checkRegulation({ [LATER]: 1 }, KENJIN) ?? "").includes("剣刃編より後のカードです"), "後の編のカードは弾く")
-    assert((checkRegulation({ [AFTER]: 1 }, { kind: "era", era: 5 }) ?? "").includes("烈火伝編より後のカードです"), "烈火伝編より後は烈火伝編でも弾く")
-    assert((checkRegulation({ [OTHER]: 1 }, { kind: "era", era: 5 }) ?? "").includes("時代区分に入らないカードです"), "その他は弾く")
+    assert((checkRegulation({ [AFTER]: 1 }, { from: null, to: 5, banlist: true }) ?? "").includes("烈火伝編より後のカードです"), "烈火伝編より後は烈火伝編でも弾く")
+    assert((checkRegulation({ [OTHER]: 1 }, { from: null, to: 5, banlist: true }) ?? "").includes("時代区分に入らないカードです"), "その他は弾く")
     assert(checkRegulation({ [EVIL]: 3, [LATER]: 3, [OTHER]: 3 }, NONE) === null, "制限なしは時代の判定をしない")
 }
 
 console.log("=== 3. validateDeckCards（制限なしは今と同じ・時代指定は改定の一覧が正） ===")
 {
     const keruruDeck = cleanDeck(0, { [KERURU]: 1 })
-    assert(validateDeckCards(keruruDeck, { kind: "era", era: 0 }) === null, "ケルル・ベロスは時代指定では入る（当時の一覧に無い）")
+    assert(validateDeckCards(keruruDeck, { from: null, to: 0, banlist: true }) === null, "ケルル・ベロスは時代指定では入る（当時の一覧に無い）")
     assert((validateDeckCards(keruruDeck) ?? "").includes("禁止カード"), "制限なしではケルル・ベロスは今までどおり禁止")
     assert(validateDeckCards(cleanDeck(3), KENJIN) === null, "剣刃編の清い40枚は通る")
     const cloakDeck = cleanDeck(3, { [CLOAK]: 2 })
@@ -90,9 +90,9 @@ console.log("=== 3. validateDeckCards（制限なしは今と同じ・時代指�
 console.log("=== 4. レシピ指定も時代指定では中身を確かめる ===")
 {
     assert("deck" in resolveDeckSpec("sd29", undefined, NONE), "制限なしではレシピはそのまま通る")
-    const denied = resolveDeckSpec("sd29", undefined, { kind: "era", era: 0 })
+    const denied = resolveDeckSpec("sd29", undefined, { from: null, to: 0, banlist: true })
     assert("error" in denied && denied.error.includes("より後のカード"), "烈火伝編のレシピは第一弾〜超星では弾く")
-    assert("deck" in resolveDeckSpec("sd01_blazing", undefined, { kind: "era", era: 0 }), "その時代のレシピは通る")
+    assert("deck" in resolveDeckSpec("sd01_blazing", undefined, { from: null, to: 0, banlist: true }), "その時代のレシピは通る")
 }
 
 console.log("=== 5. 改定データが無いときは黙って通さない ===")
@@ -138,19 +138,19 @@ console.log("=== 8. 待ち合わせ（matchTickets）の分離と食い違い ==
     assert("ticket" in b && b.waiting === 1, "剣刃編の人は制限なしとは組まれず待ち")
     assert(tickets.lobby().random === 2, "ロビーのランダム人数は合計")
     const c = tickets.poll(undefined, "random", { regulation: NONE })
-    assert("roomId" in c && tickets.regulationForRoom(c.roomId)?.kind === "none", "制限なし同士が組まれ、部屋の選択が残る")
+    assert("roomId" in c && JSON.stringify(tickets.regulationForRoom(c.roomId)) === JSON.stringify(NONE), "制限なし同士が組まれ、部屋の選択が残る")
 
     const host = tickets.poll(undefined, "room:abc", { regulation: KENJIN })
     assert("ticket" in host, "合言葉ルームの1人目は待ち")
     const mismatch = tickets.poll(undefined, "room:abc", { regulation: NONE })
-    assert("error" in mismatch && mismatch.error.includes("剣刃編の禁止・制限"), "食い違う人は待ち始めで弾く")
+    assert("error" in mismatch && mismatch.error.includes("剣刃編まで（禁止・制限あり）"), "食い違う人は待ち始めで弾く")
     const guest = tickets.poll(undefined, "room:abc", { regulation: KENJIN })
-    assert("roomId" in guest && tickets.regulationForRoom(guest.roomId)?.kind === "era", "同じ選択なら組まれる")
+    assert("roomId" in guest && JSON.stringify(tickets.regulationForRoom(guest.roomId)) === JSON.stringify(KENJIN), "同じ選択なら組まれる")
 
     const pub = tickets.poll(undefined, "pub:x1", { host: { name: "主" }, regulation: KENJIN })
-    assert("ticket" in pub && tickets.poolRegulation("pub:x1")?.kind === "era", "公開ルームの選択は主のもの")
+    assert("ticket" in pub && JSON.stringify(tickets.poolRegulation("pub:x1")) === JSON.stringify(KENJIN), "公開ルームの選択は主のもの")
     const joinOnly = tickets.poll(undefined, "pub:x1", { joinOnly: true })
-    assert("roomId" in joinOnly && tickets.regulationForRoom(joinOnly.roomId)?.kind === "era", "入るだけの人は部屋の選択で組まれる")
+    assert("roomId" in joinOnly && JSON.stringify(tickets.regulationForRoom(joinOnly.roomId)) === JSON.stringify(KENJIN), "入るだけの人は部屋の選択で組まれる")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1543）")

@@ -457,17 +457,18 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/regulation.ts
 
-- `Regulation`（型）
+- `Regulation`（型）：banlist:true は to 指定があるときだけ（改定データは to の時代のものを使うため）。
 - `NO_REGULATION`（const）
+- `isNoRegulation`（fn）：制限なし（範囲の指定も banlist も無い）か。「制限なし」の判定は全部これに寄せる
 - `Banlist`（型）：改定データ1回分（data/banlist/rev<NN>.json の形。指定はカード名で、同名の別番号もまとめて効く）
 - `ERA_REVISIONS`（const）：時代（ERAS の並び）→ 使う改定番号。編の終わり時点の改定
 - `setBanlists`（fn）
 - `banlistForEra`（fn）
 - `banlistsFromApi`（fn）：GET /api/banlist の応答（区分ごとにカード名と当たる cardId）から、判定に要る名前の列だけ取り出す
 - `parseRegulation`（fn）：外から来た値（socket・HTTP の payload）の検査。未指定は制限なし（現行クライアント互換）。
-- `regulationKey`（fn）：待ち行列を分けるためのキー（同じ選択同士だけ組む）
-- `regulationLabel`（fn）
-- `regulationProblems`（fn）：デッキが時代の禁止・制限を通るか。問題をすべて配列で返す（問題がなければ空配列）。
+- `regulationKey`（fn）：待ち行列を分けるためのキー（条件の組がまったく同じ人どうしだけ組む）
+- `regulationLabel`（fn）：条件がそのまま読める表示用のラベル
+- `regulationProblems`（fn）：デッキが対戦の条件を通るか。問題をすべて配列で返す（問題がなければ空配列）。
 - `checkRegulation`（fn）：デッキが時代の禁止・制限を通るか。問題があれば先頭のエラー文、なければ null
 - `decksPassingRegulation`（fn）：おまかせ抽選の候補を、その regulation を通るデッキだけに絞る（判定はここ、クライアントは呼ぶだけ）
 

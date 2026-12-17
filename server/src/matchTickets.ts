@@ -61,9 +61,7 @@ export class MatchTickets {
             const hostRegulation = this.poolRegulation(pool)
             if (hostRegulation && regulationKey(hostRegulation) !== regulationKey(opts.regulation ?? NO_REGULATION)) {
                 return {
-                    error: hostRegulation.kind === "none"
-                        ? "この部屋は制限なしです"
-                        : `この部屋は${regulationLabel(hostRegulation)}の禁止・制限です`,
+                    error: `この部屋の対戦条件は「${regulationLabel(hostRegulation)}」です`,
                 }
             }
         }
@@ -101,14 +99,26 @@ export class MatchTickets {
     }
 
     // ロビー表示用。公開ルームの名前は利用者の入力なので、表示側で必ずエスケープする
-    lobby(): { random: number; rooms: { pool: string; name: string; since: number }[] } {
+    // rooms には部屋の対戦条件（regulation そのものと表示用ラベル）も載せる（画面が自分のデッキで入れるか判定する材料。#1483）
+    lobby(): {
+        random: number
+        rooms: { pool: string; name: string; since: number; regulation: Regulation; regulationLabel: string }[]
+    } {
         this.sweep()
         let random = 0
-        const rooms: { pool: string; name: string; since: number }[] = []
+        const rooms: { pool: string; name: string; since: number; regulation: Regulation; regulationLabel: string }[] = []
         for (const t of this.tickets.values()) {
             if (t.roomId !== undefined) continue
             if (t.pool.startsWith("random:")) random++
-            else if (t.pool.startsWith("pub:") && t.host) rooms.push({ pool: t.pool, name: t.host.name, since: t.since })
+            else if (t.pool.startsWith("pub:") && t.host) {
+                rooms.push({
+                    pool: t.pool,
+                    name: t.host.name,
+                    since: t.since,
+                    regulation: t.regulation,
+                    regulationLabel: regulationLabel(t.regulation),
+                })
+            }
         }
         return { random, rooms: rooms.sort((a, b) => a.since - b.since) }
     }
