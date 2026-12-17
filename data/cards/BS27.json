@@ -4427,7 +4427,9 @@
       {
        "type": "placeCores",
        "from": "void",
-       "to": "self",
+       "to": "spirit",
+       "target": "self",
+       "filter": { "kinds": ["ultimate"] },
        "count": 2
       }
      ]
