@@ -4173,8 +4173,16 @@
       "count": 1
      },
      "then": {
-      "type": "levelOverrideOpponentNexuses",
-      "level": 1
+      "type": "timedEffect",
+      "content": [
+       {
+        "type": "level",
+        "set": 1,
+        "nexus": true
+       }
+      ],
+      "duration": "turn",
+      "all": true
      }
     }
    }
