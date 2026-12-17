@@ -1696,12 +1696,26 @@ const renjinHandler: ActionHandler<"renjin"> = (ctx, action) => {
 // perRenjinDestroyedSpirit（BS31-X01-3）の解決形。破壊した体数は引数で運び、
 // 解決時点でまだ破壊待機の体数ぶんだけ action を解決する（「残る」で戻った体は数えない）
 const renjinDestroyedCountHandler: ActionHandler<"renjinDestroyedCount"> = (ctx, action) => {
-    const { state } = ctx
-    const stillWaiting = action.destroyedSpiritIds.filter((id) => {
+    const { state, owner, self } = ctx
+    // 再開時は数え直さない（バースト解決で破壊待機が解けた分まで減らさない。#1473）
+    const count = action.remaining ?? action.destroyedSpiritIds.filter((id) => {
         const found = findSpiritAny(state, id)
         return found !== null && isTrashWaiting(found.inst)
     }).length
-    for (let i = 0; i < stillWaiting; i++) ctx.resolve(action.action)
+    for (let i = 0; i < count; i++) {
+        ctx.resolve(action.action)
+        if (state.pendingChoice && i + 1 < count) {
+            // 途中でバースト等の選択待ちが立ったら、残り回数を同じ効果の続きとして積む（#1473。形は #1344 の F）
+            pushSameEffectContinuation(state, [{
+                kind: "action",
+                selfInstanceId: self?.instanceId ?? null,
+                actorPid: owner,
+                action: { ...action, remaining: count - i - 1 },
+            }])
+            return
+        }
+        if (state.winner) return
+    }
 }
 
 // perBattleOpponentLeft（BS34-X01-e4）の解決形。解決時点で発生源が場または破壊待機でLv条件を満たすなら、
