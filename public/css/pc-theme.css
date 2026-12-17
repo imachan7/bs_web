@@ -378,6 +378,24 @@
         color: var(--t-gold-fg);
     }
 
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-player .lobby-field-regulation {
+        order: 5;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-player #regulation-list-btn {
+        padding: 9px 14px;
+        background: var(--t-surface);
+        border: 1.5px solid var(--t-border-strong);
+        border-radius: 2px;
+        color: var(--t-text);
+        font-size: 13px;
+        font-weight: 700;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-player #regulation-list-btn:hover {
+        background: var(--t-surface-hover);
+        border-color: var(--t-gold);
+        color: var(--t-gold);
+    }
+
     /* 左レール下段：いまのロビー（ライブ対戦状況） */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-live {
         grid-column: 1;
@@ -6798,3 +6816,64 @@
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode-ai .ai-deck-random select { padding: 11px 10px; }
 }
+
+/* 禁止・制限一覧モーダルのテーマ合わせ（#pc-deck-picker-modal と同じ色・枠を使う。#1292） */
+:root[data-pc-theme]:not([data-pc-theme="legacy"]) #banlist-modal {
+    background: var(--t-desk, #171d19);
+    border: 2px solid var(--t-gold, #d4a64a);
+    border-radius: 3px;
+    color: var(--t-text, #f4efe4);
+}
+:root[data-pc-theme]:not([data-pc-theme="legacy"]) .bl-head {
+    background: var(--t-rail, #121714);
+    border-bottom: 1.5px solid var(--t-border-strong, #738377);
+}
+:root[data-pc-theme]:not([data-pc-theme="legacy"]) .bl-title {
+    font-family: var(--t-font-display, serif);
+    letter-spacing: 0.04em;
+    padding-left: 10px;
+    border-left: 3px solid var(--t-gold, #d4a64a);
+}
+:root[data-pc-theme]:not([data-pc-theme="legacy"]) .bl-meta,
+:root[data-pc-theme]:not([data-pc-theme="legacy"]) .bl-note,
+:root[data-pc-theme]:not([data-pc-theme="legacy"]) .bl-empty {
+    color: var(--t-muted);
+}
+:root[data-pc-theme]:not([data-pc-theme="legacy"]) .bl-section-head {
+    color: var(--t-gold, #d4a64a);
+    border-bottom-color: var(--t-border, #4d5950);
+}
+:root[data-pc-theme]:not([data-pc-theme="legacy"]) .bl-card-btn {
+    background: var(--t-panel, #1d2420);
+    border: 1px solid var(--t-border-strong, #738377);
+    border-radius: 2px;
+    color: var(--t-text, #f4efe4);
+}
+:root[data-pc-theme]:not([data-pc-theme="legacy"]) .bl-card-btn:hover {
+    background: var(--t-surface-hover, #2e3932);
+    border-color: var(--t-gold, #d4a64a);
+    color: var(--t-gold, #d4a64a);
+}
+:root[data-pc-theme]:not([data-pc-theme="legacy"]) .bl-close-top,
+:root[data-pc-theme]:not([data-pc-theme="legacy"]) .bl-close-bottom {
+    background: var(--t-surface, #252e28);
+    border: 1.5px solid var(--t-border-strong, #738377);
+    border-radius: 2px;
+    color: var(--t-text, #f4efe4);
+}
+:root[data-pc-theme]:not([data-pc-theme="legacy"]) .bl-close-top:hover,
+:root[data-pc-theme]:not([data-pc-theme="legacy"]) .bl-close-bottom:hover {
+    background: var(--t-surface-hover, #2e3932);
+    border-color: var(--t-gold, #d4a64a);
+    color: var(--t-gold, #d4a64a);
+}
+:root[data-pc-theme]:not([data-pc-theme="legacy"]) .bl-foot {
+    background: var(--t-rail, #121714);
+    border-top: 1.5px solid var(--t-border-strong, #738377);
+}
+@media (max-width: 768px) {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #banlist-modal {
+        border-width: 1.5px;
+    }
+}
+

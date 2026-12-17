@@ -2838,6 +2838,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `sendAttack`（fn）：アタックの追加コスト（attackPayToll）：リザーブで払えるならそのまま送り、足りなければ支払いモードへ入る（ブロックと同じ。2026-10-11 ユーザー確認）
 - `onOppSpiritClick`（fn）
 
+## public/src/ui/regulation.ts
+
+- `BanlistCardEntry`（型）
+- `BanlistEraData`（型）
+- `setBanlistApiData`（fn）：GET /api/banlist の応答を受け取り、一覧表示用データと shared の判定データの両方を更新する
+- `currentRegulation`（fn）
+- `installRegulationUi`（fn）
+- `openBanlistModal`（fn）
+- `closeBanlistModal`（fn）
+
 ## public/src/ui/spiritLayout.ts
 
 - `saveSpiritScroll`（fn）
