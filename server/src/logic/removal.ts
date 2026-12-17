@@ -137,6 +137,7 @@ export {
 import {
     summonFreeFromTrashIndex,
     destroyedCoresGoToTrash,
+    destroyedCoresPartialVoidCount,
     emitEvent,
     placeCoresOnSpirit,
     summonFreeFromHandIndex,
@@ -1000,6 +1001,16 @@ export function commitPendingDestruction(
     if (soulCoreOnInstance(player, inst.instanceId)) {
         soulTrashed = moveSoulCore(player, redirect === "trash" || destroyedCoresGoToTrash(state) ? { zone: "trash" } : { zone: "reserve" }, inst)
     }
+    // 破壊によって発揮する部分的ボイド送り（BSC22-101 古龍の縄張り）。常時効果より後から発揮して優先する（BS20_PLAN 101行目・2026-11-16）。
+    // ソウルコアは上で退避済みなので、ここで動かすのは通常コアのみ。残りは他の効果の行き先、無ければリザーブへ
+    if (inst.waiting?.kind === "destroy" && inst.cores > 0) {
+        const partialVoid = destroyedCoresPartialVoidCount(state, ownerPid, inst)
+        if (partialVoid > 0) {
+            const voided = Math.min(partialVoid, inst.cores)
+            inst.cores -= voided
+            log(state, `破壊された${getCard(inst.cardId).name}のコア${voided}個はボイドに置かれた。`)
+        }
+    }
     const baseDest: "reserve" | "trash" | "void" = redirect === "void" ? "void" : redirect === "trash" || destroyedCoresGoToTrash(state) ? "trash" : "reserve"
     // F60（BSC24-X03-2）：破壊されたスピリットのLvと同じ数だけ通常コアをボイドへ。ソウルコアは上でリザーブ等へ退避済み
     if (destroyRedirect?.kind === "coresToVoidByLevel" && inst.cores > 0) {
@@ -1015,7 +1026,7 @@ export function commitPendingDestruction(
         const dest = selfDests[0]!
         dest.cores += inst.cores
         log(state, `破壊された${getCard(inst.cardId).name}のコア${inst.cores}個は${getCard(dest.cardId).name}に置かれた。`)
-    } else if (selfDests.length > 0) {
+    } else if (inst.cores > 0 && selfDests.length > 0) {
         // 「自身に置く」が2体以上：同じ内容で矛盾ではないので、持ち主が置き先を選ぶ
         ;(state.pendingCoreDestinations ??= []).push({
             chooser: ownerPid,
