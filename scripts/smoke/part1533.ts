@@ -31,17 +31,11 @@ const OFFENSIVE = "BSC22-116" // オフェンシブオーラ（赤・マジッ�
 
 const RED_VANILLA = "BS01-002" // ロクケラトプス（赤・スピリット・コスト1）
 const GREEN_VANILLA = "BS01-053" // リーヴォルフ（緑・スピリット・コスト2）
+const GREEN_WHITE = "BS09-027" // 密林の勇者皇ヴォルザ（緑白の多色。試験用の仮カードは renderer を読み込んだ後の part で引けないため実カードにした）
 const WHITE_VANILLA = "BS01-076" // レイ・ブレット（白・スピリット・コスト2）
 const ULTIMATE = "BS24-058" // アルティメット・ドラグサウルス（赤・アルティメット・コスト4）
 const JIEND = "BS20-X01" // 滅龍帝ジエンド・ドラゴニス（destroyedCoresToSelf）
 
-CARD_DB.set("TEST1528-GW", {
-    ...getCard(GREEN_VANILLA),
-    cardId: "TEST1528-GW",
-    name: "場面用緑白多色",
-    colors: ["green", "white"],
-    effects: [],
-})
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -252,7 +246,7 @@ console.log("=== 7. F17: costMod の colorFilter 配列（BSC22-100 ルビーの
     const greenCard = getCard(GREEN_VANILLA)
     const whiteCard = getCard(WHITE_VANILLA)
     const redCard = getCard(RED_VANILLA)
-    const greenWhiteCard = getCard("TEST1528-GW")
+    const greenWhiteCard = getCard(GREEN_WHITE)
     assert(effectiveCost(s, "p2", greenCard) === greenCard.cost + 1, "相手の緑カードは+1コスト")
     assert(effectiveCost(s, "p2", whiteCard) === whiteCard.cost + 1, "相手の白カードは+1コスト")
     assert(effectiveCost(s, "p2", greenWhiteCard) === greenWhiteCard.cost + 1, "相手の緑白多色カードも+1コストだけ（+2にならない）")
