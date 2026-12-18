@@ -60,7 +60,7 @@ void (async () => {
             `og:image:width/height が ${OG_WIDTH}×${OG_HEIGHT} で入る`,
         )
         check(html.includes('name="twitter:card" content="summary_large_image"'), "twitter:card が入る")
-        check(html.includes("デッキ「テスト「&lt;デッキ&gt;」」｜バトスピWeb対戦"), "og:title のデッキ名がエスケープされる")
+        check(html.includes("デッキ「テスト「&lt;デッキ&gt;」」｜BSweb"), "og:title のデッキ名がエスケープされる")
         check(buildDeckPageHtml(deckHtml, payload, null) === deckHtml, "読めない payload では元の HTML のまま")
 
         // 実ルート（404・noindex・immutable キャッシュ）
