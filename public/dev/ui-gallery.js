@@ -3319,6 +3319,7 @@ const SCENES = [
       await waitSel(c.A, hostSel)
       const beforeSlot = c.A.querySelector(`${hostSel} .brave-combined`)?.dataset.braveSlot
       if (beforeSlot !== "left") throw new Error(`初期スロットが left でない: ${beforeSlot}`)
+      const beforeRowH = c.A.querySelector("#my-spirits")?.getBoundingClientRect().height ?? 0
       if (mobile) {
         await clickSel(c.A, hostSel)
         const btn = await find(c.A, "右へ", "#card-dock-buttons button")
@@ -3337,9 +3338,110 @@ const SCENES = [
       }
       const afterSlot = c.A.querySelector(`${hostSel} .brave-combined`)?.dataset.braveSlot
       if (afterSlot !== "right") throw new Error(`入替後のスロットが right でない: ${afterSlot}`)
-      c.notes.push(`異魔神左右入替 (${mobile ? "スマホ下ドック" : "PCカード上"}): left → right・ボタン「右へ」→「左へ」 OK`)
+      const afterRowH = c.A.querySelector("#my-spirits")?.getBoundingClientRect().height ?? 0
+      if (Math.abs(afterRowH - beforeRowH) > 1) throw new Error(`入替で場の行高さが変わった: ${beforeRowH} -> ${afterRowH}`)
+      c.notes.push(`異魔神左右入替 (${mobile ? "スマホ下ドック" : "PCカード上"}): left → right・ボタン「右へ」→「左へ」・行高さ不変(${Math.round(afterRowH)}px) OK`)
     },
   },
+  ...(() => {
+    const imajinCard = {
+      cardId: "BS30-058",
+      name: "テスト異魔神",
+      type: "brave",
+      colors: ["red"],
+      cost: 4,
+      reduction: ["red"],
+      symbol: ["red"],
+      family: ["異魔神"],
+      levels: [{ level: 1, cores: 0, bp: 4000 }],
+      braveLevels: [{ level: 1, cores: 0, bp: 4000 }],
+      braveSlots: { left: { minCost: 3 }, right: { minCost: 3 } },
+      effects: [],
+    }
+    const inspectImajin = async (c, label, opts = {}) => {
+      if (opts.barOnly) delete c.A.documentElement.dataset.brave
+      await waitSel(c.A, "#my-spirits .card.has-brave .brave-combined")
+      if (!opts.barOnly) {
+        // 絵の読み込み完了を待つ（最大3秒）
+        for (let t = 0; t < 3000; t += 150) {
+          const rows = [...c.A.querySelectorAll("#my-spirits .card.has-brave .brave-combined")]
+          if (rows.length > 0 && rows.every((r) => r.classList.contains("has-brave-art"))) break
+          await sleep(150)
+        }
+      }
+      const cards = [...c.A.querySelectorAll("#my-spirits .card.has-brave")]
+      const rows = cards.map((card) => card.querySelector(".brave-combined")).filter(Boolean)
+      const ids = rows.map((r) => r.dataset.instanceId)
+      const slots = rows.map((r) => r.dataset.braveSlot)
+      const sides = cards.map((card, i) => {
+        const cr = card.getBoundingClientRect()
+        const br = rows[i].getBoundingClientRect()
+        return br.left + br.width / 2 < cr.left + cr.width / 2 ? "左出し" : "右出し"
+      })
+      const labels = rows.map((r) => {
+        const l = r.querySelector(".imajin-slot-label")
+        return l && vis(l) ? l.textContent.trim() : "なし"
+      })
+      const detachCount = rows.reduce((n, r) => n + r.querySelectorAll("[data-detach]").length, 0)
+      let pairLit = "-"
+      if (cards.length === 2) {
+        if (isMobile(c)) {
+          cards[0].click()
+          await sleep(400)
+          const dockDetach = [...c.A.querySelectorAll("#card-dock-buttons button")].filter((b) => vis(b) && b.textContent.includes("分離")).length
+          if (dockDetach > 0) throw new Error(`2体合体中なのにスマホドックに分離ボタンが出ている: ${dockDetach}`)
+        } else {
+          cards[0].dispatchEvent(new MouseEvent("mouseover", { bubbles: true }))
+          await sleep(250)
+          if (detachCount > 0) throw new Error(`2体合体中なのにPCに分離ボタンが出ている: ${detachCount}`)
+        }
+        pairLit = String(c.A.querySelectorAll("#my-spirits .card.imajin-pair-highlight").length)
+        if (pairLit !== "2") throw new Error(`左右ペア強調が2体になっていない: ${pairLit}`)
+        if (!isMobile(c)) c.A.querySelector("#my-spirits").dispatchEvent(new MouseEvent("mouseleave"))
+      }
+      let overlap = "なし"
+      if (cards.length >= 2) {
+        const r0 = rows[0].getBoundingClientRect()
+        const r1 = rows[1].getBoundingClientRect()
+        const ox = Math.min(r0.right, r1.right) - Math.max(r0.left, r1.left)
+        const oy = Math.min(r0.bottom, r1.bottom) - Math.max(r0.top, r1.top)
+        if (ox > 1 && oy > 1) overlap = `ブレイヴ重なり(${Math.round(ox)}x${Math.round(oy)}px)`
+      }
+      c.notes.push(`${label}: slots=${JSON.stringify(slots)} 位置=${JSON.stringify(sides)} ラベル=${JSON.stringify(labels)} shared=${ids.length === 2 ? ids[0] === ids[1] : "-"} ペア光=${pairLit} 分離btn=${detachCount} 重なり=${overlap}`)
+    }
+    const rightBoard = () => ({
+      debugCards: [imajinCard],
+      me: base({ field: { spirits: [{ cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "right" }] }, ...spirits(2)], nexuses: [] } }),
+      opp: base(),
+    })
+    const leftBoard = () => ({
+      debugCards: [imajinCard],
+      me: base({ field: { spirits: [{ cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "left" }] }, ...spirits(2)], nexuses: [] } }),
+      opp: base(),
+    })
+    const bothBoard = () => ({
+      debugCards: [imajinCard],
+      me: base({
+        field: {
+          spirits: [
+            { cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "left", sharedKey: "imajin1" }] },
+            { cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "right", sharedKey: "imajin1" }] },
+            ...spirits(2),
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base(),
+    })
+    return [
+      { id: "imajinRight", name: "30b 異魔神ブレイヴ（右に1体・画像あり）", board: rightBoard, run: (c) => inspectImajin(c, "右1体(絵)") },
+      { id: "imajinLeft", name: "30c 異魔神ブレイヴ（左に1体・画像あり）", board: leftBoard, run: (c) => inspectImajin(c, "左1体(絵)") },
+      { id: "imajinBoth", name: "30d 異魔神ブレイヴ（左右に2体・同一実体参照・画像あり）", board: bothBoard, run: (c) => inspectImajin(c, "左右2体(絵)") },
+      { id: "imajinRightBar", name: "30e 異魔神ブレイヴ（右に1体・画像なし帯）", board: rightBoard, run: (c) => inspectImajin(c, "右1体(帯)", { barOnly: true }) },
+      { id: "imajinLeftBar", name: "30f 異魔神ブレイヴ（左に1体・画像なし帯）", board: leftBoard, run: (c) => inspectImajin(c, "左1体(帯)", { barOnly: true }) },
+      { id: "imajinBothBar", name: "30g 異魔神ブレイヴ（左右に2体・画像なし帯）", board: bothBoard, run: (c) => inspectImajin(c, "左右2体(帯)", { barOnly: true }) },
+    ]
+  })(),
 ]
 
 async function run1062Brave(c, prefix) {

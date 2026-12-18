@@ -13,7 +13,7 @@ import { clearDeckFaceUp } from "./zones/deckFaceUp"
 import type { CardData, CardInstance, GameState, Phase, PlayerId } from "../type"
 
 // 場に置く1体の指定。cores を省略するとLv1に必要なコア数（最低でも1個）
-export type DebugBraveSpec = string | { cardId: string; slot?: "left" | "right" | "single" }
+export type DebugBraveSpec = string | { cardId: string; slot?: "left" | "right" | "single"; sharedKey?: string }
 export interface DebugInstance {
     cardId: string
     cores?: number
@@ -155,10 +155,15 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
             p.field.ultimates = toInstances(spec.field.ultimates, state.turn)
             p.field.nexuses = toInstances(spec.field.nexuses, state.turn)
             p.field.combinedBraves = []
+            const sharedBraves = new Map<string, CardInstance>()
             const attachDebugBrave = (host: CardInstance, b: DebugBraveSpec): void => {
                 const cardId = braveCardIdOf(b)
                 const slot = typeof b === "string" ? undefined : b.slot
-                attachBrave(state, pid, host, createInstance(cardId, state.turn, 0), slot !== undefined ? { slot } : undefined)
+                const key = typeof b === "string" ? undefined : b.sharedKey
+                const existing = key !== undefined ? sharedBraves.get(key) : undefined
+                const inst = existing ?? createInstance(cardId, state.turn, 0)
+                if (key !== undefined && !existing) sharedBraves.set(key, inst)
+                attachBrave(state, pid, host, inst, slot !== undefined ? { slot } : undefined)
             }
             ;(spec.field.spirits ?? []).forEach((s, i) => {
                 for (const b of s.braves ?? []) attachDebugBrave(p.field.spirits[i]!, b)

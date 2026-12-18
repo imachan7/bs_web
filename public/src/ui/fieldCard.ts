@@ -2,7 +2,7 @@
 import { coreIcon } from "./coreIcon"
 import type { CardInstance, Color, GameView, PlayerId } from "../../../server/src/type"
 import { COLOR_LABELS } from "../../../data/constants"
-import { braveCombineCandidates, braveExchangeTargets } from "../../../shared/summon"
+import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl } from "../cardArt"
 import { activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost, imajinSwapTargetSlot } from "../../../shared/rules"
 import { payingCardId, paySourceSplitOf, spendableNormals } from "./paying"
@@ -34,6 +34,14 @@ export interface BraveStackEntry {
 const braveStacks = new WeakMap<HTMLElement, BraveStackEntry[]>()
 export function braveStackOf(card: HTMLElement): BraveStackEntry[] {
     return braveStacks.get(card) ?? []
+}
+// 異魔神ブレイヴが左右両方に合体中のとき、片方へのホバー（PC）／選択（スマホ）で同じブレイヴを共有するもう一方の合体元も光らせる
+export function highlightImajinPair(braveInstanceId: string | null): void {
+    document.querySelectorAll(".imajin-pair-highlight").forEach((el) => el.classList.remove("imajin-pair-highlight"))
+    if (braveInstanceId === null) return
+    const cards = [...document.querySelectorAll<HTMLElement>(`.card[data-imajin-brave="${braveInstanceId}"]`)]
+    if (cards.length < 2) return
+    for (const c of cards) c.classList.add("imajin-pair-highlight")
 }
 // PC はカードの上（attach の場所）に付け、スマホは下の欄へ渡す
 function offer(card: HTMLElement, btn: HTMLButtonElement, attach: (b: HTMLButtonElement) => void, brave?: string): void {
@@ -379,13 +387,15 @@ export function fieldCardEl(
                     colors: DISPLAY_ORDER.filter((c) => bm.colors.includes(c)),
                 }
                 if (canManipulateBrave) {
-                    const need = minLevelCores(bm)
-                    const detachBtn = document.createElement("button")
-                    detachBtn.className = "detach-badge"
-                    detachBtn.dataset.detach = brave.instanceId
-                    detachBtn.textContent = "分離"
-                    detachBtn.title = `分離してスピリット状態にする（コア${need}個が必要）`
-                    entry.detachBtn = detachBtn
+                    if (canDetachBrave(view, view.you, brave.instanceId)) {
+                        const need = minLevelCores(bm)
+                        const detachBtn = document.createElement("button")
+                        detachBtn.className = "detach-badge"
+                        detachBtn.dataset.detach = brave.instanceId
+                        detachBtn.textContent = "分離"
+                        detachBtn.title = `分離してスピリット状態にする（コア${need}個が必要）`
+                        entry.detachBtn = detachBtn
+                    }
                     if (braveExchangeTargets(view, view.you, brave.instanceId).length > 0) {
                         const exBtn = document.createElement("button")
                         exBtn.className = "detach-badge exchange-badge"
@@ -452,17 +462,27 @@ export function fieldCardEl(
                     row.appendChild(art)
                 }
                 const slot = (inst.braveRefs ?? []).find((r) => r.instanceId === brave.instanceId)?.slot
-                if (slot === "left" || slot === "right") row.dataset.braveSlot = slot
+                if (slot === "left" || slot === "right") {
+                    row.dataset.braveSlot = slot
+                    el.dataset.imajinBrave = brave.instanceId
+                    if (slot === "right") el.classList.add("has-brave-left")
+                    const slotLabel = document.createElement("span")
+                    slotLabel.className = "imajin-slot-label"
+                    slotLabel.textContent = slot === "left" ? "左" : "右"
+                    row.appendChild(slotLabel)
+                }
                 row.title = slot === "left" ? `左合体中: ${braveName}` : slot === "right" ? `右合体中: ${braveName}` : `合体中: ${braveName}`
-                // メインステップの任意分離（§6.4）。自分のブレイヴだけ、自分のメインステップに出す
+                // メインステップの任意分離（§6.4）。自分のブレイヴだけ、自分のメインステップに出す（判定はサーバーと共有）
                 if (canManipulateBrave) {
-                    const need = minLevelCores(master(brave.cardId))
-                    const btn = document.createElement("button")
-                    btn.className = "detach-badge"
-                    btn.dataset.detach = brave.instanceId
-                    btn.textContent = "分離"
-                    btn.title = `分離してスピリット状態にする（コア${need}個が必要）`
-                    offer(el, btn, (b) => row.appendChild(b), braveName)
+                    if (canDetachBrave(view, view.you, brave.instanceId)) {
+                        const need = minLevelCores(master(brave.cardId))
+                        const btn = document.createElement("button")
+                        btn.className = "detach-badge"
+                        btn.dataset.detach = brave.instanceId
+                        btn.textContent = "分離"
+                        btn.title = `分離してスピリット状態にする（コア${need}個が必要）`
+                        offer(el, btn, (b) => row.appendChild(b), braveName)
+                    }
                     if (braveExchangeTargets(view, view.you, brave.instanceId).length > 0) {
                         const ex = document.createElement("button")
                         ex.className = "detach-badge exchange-badge"

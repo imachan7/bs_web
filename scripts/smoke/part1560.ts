@@ -13,6 +13,7 @@ import { CARD_DB } from "../../server/src/logic/GameState"
 import { attachBrave } from "../../server/src/logic/brave"
 import { setCardLookup } from "../../shared/cardDb"
 import { canSwapImajinSlot, effectiveBp, imajinSwapTargetSlot } from "../../shared/rules"
+import { canDetachBrave } from "../../shared/summon"
 
 // 全体の smoke では先に読まれる画面側のコードがカードの引き先を差し替えるので、テスト用カードを足したサーバー側に戻す（part1553 と同じ）
 setCardLookup(getCard)
@@ -175,6 +176,7 @@ console.log("=== 1. 動く：1体合体（左→右→左）でスピリット�
     refreshLevelAsOverrides(s)
 
     assert(canSwapImajinSlot(s, "p1", brave.instanceId) === true, "左合体中・右条件を満たすので入替可")
+    assert(canDetachBrave(s, "p1", brave.instanceId) === true, "1体合体中なら分離ボタン表示可")
     assert(imajinSwapTargetSlot(s, "p1", brave.instanceId) === "right", "移り先は right")
     assert(effectiveBp(s, "p1", host) === 4000 + 3000 + 1000, "左合体中は左BP+1000が効く（8000）")
 
@@ -234,8 +236,10 @@ console.log("=== 4. 動かない：2体と合体中（反対側の枠が空い�
     refreshLevelAsOverrides(s)
 
     assert(canSwapImajinSlot(s, "p1", brave.instanceId) === false, "2体合体中は入替不可")
+    assert(canDetachBrave(s, "p1", brave.instanceId) === false, "2体合体中は分離ボタンを出さない（validateDetachBraveと一致）")
     const err = handleAction(s, "p1", { type: "swapImajinSlot", braveInstanceId: brave.instanceId })
     assert(err !== null, "2体合体中は弾かれる")
+    assert(handleAction(s, "p1", { type: "detachBrave", braveInstanceId: brave.instanceId }) !== null, "2体合体中は分離も弾かれる")
     assert(hostL.braveRefs?.[0]?.slot === "left" && hostR.braveRefs?.[0]?.slot === "right", "左右そのまま")
 }
 

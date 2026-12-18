@@ -602,6 +602,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `combineOwnBraveCandidates`（fn）：combineOwnBrave で合体させられる自分のブレイヴの一覧：スピリット状態のブレイヴ
 - `braveExchangeMode`（fn）：メインステップの交換（BRAVE.md §6.4.1）で、合体中のブレイヴを to へ移せるか。
 - `braveExchangeTargets`（fn）
+- `detachBraveDenial`（fn）：メインステップの任意分離（§6.4）の可否判定（コア支払い以外）。サーバー validateDetachBrave と画面の分離ボタン表示で共有する
+- `canDetachBrave`（fn）
 - `braveCombinableWithHost`（fn）：【抜刀】の「このスピリットと合体可能な」（公式 Q800・Q802）：合体条件だけを見る（合体禁止中でも true＝Q798）。
 - `canCombineBraveCount`（fn）：このスピリットに合体できるブレイヴの上限数（既定1）。器P。BS13-X01光龍騎神サジット・アポロドラゴン
 - `combineLimitFor`（fn）
@@ -2741,6 +2743,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `dockActionsOf`（fn）
 - `BraveStackEntry`（型）：3つ以上合体したブレイヴの一覧（PC はツールチップ、スマホは下の欄 cardDock で中身と分離・交換を出す）
 - `braveStackOf`（fn）
+- `highlightImajinPair`（fn）：異魔神ブレイヴが左右両方に合体中のとき、片方へのホバー（PC）／選択（スマホ）で同じブレイヴを共有するもう一方の合体元も光らせる
 - `renderField`（fn）
 - `coreButtonsEl`（fn）：コア移動ボタン（+/−、および各レベルへのショートカット）。スピリットとネクサスで共用する
 - `fieldCardEl`（fn）
