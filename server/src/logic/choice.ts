@@ -653,10 +653,12 @@ function resolveChoiceInner(
         if (info.need > 0) log(state, info.surcharge ? `${state.players[info.pid].name}：${getCard(info.sourceCardId).name}のために${info.need}コスト余分に支払った。` : `${getCard(info.sourceCardId).name}：${info.need}コストを支払った。`)
         if (info.announceBurstMagicEffect) announceBurstMagicEffect(state, info.announceBurstMagicEffect.pid, info.announceBurstMagicEffect.cardId, info.announceBurstMagicEffect.timing)
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
+        // コストに[ソウルコア]を使ったことは、続きの召喚の『召喚時』の条件（paidWithSoulCore）が読む（#1489）
+        const soulForCost = auto === null && (plan.soulFromReserve || plan.paySources.some((s) => s.includeSoulCore === true && s.soulCoreToMaintain !== true))
         const resume =
-            placeCores === undefined && !placeSoulCore
+            placeCores === undefined && !placeSoulCore && !soulForCost
                 ? pending.action
-                : ({ ...pending.action, ...(placeCores !== undefined ? { placeCores } : {}), ...(placeSoulCore ? { placeSoulCore: true as const } : {}) } as typeof pending.action)
+                : ({ ...pending.action, ...(placeCores !== undefined ? { placeCores } : {}), ...(placeSoulCore ? { placeSoulCore: true as const } : {}), ...(soulForCost ? { paidWithSoulCore: true as const } : {}) } as typeof pending.action)
         resolveAction(state, pending.actorPid ?? pending.pid, self, resume, info.targetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore === true || soul || plan.paySources.some((s) => s.includeSoulCore === true), pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)

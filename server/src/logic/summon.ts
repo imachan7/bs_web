@@ -513,6 +513,7 @@ export function summonFreeFromHandIndex(
         braveChoice?: BraveCombineChoice // 合体先選択の進行（#1476）。無い＝まだ聞いていない（対話・候補ありなら入口で聞く）。"spirit"／{hostId}＝決まっている
         placeCores?: number // 置くコアの選択待ちで選ばれた数（summonCores.ts）
         placeSoulCore?: true // フィールドの[ソウルコア]を置くコアに充てた（effectCostPay の soulCoreToMaintain）
+        paidWithSoulCore?: true // 置くコアの待ちでコストに[ソウルコア]を使った（#1489。costPaid のときは paySources が来ないため）
         costPaid?: true // payCost のコストは置くコアの待ちで払い済み
         reserveOnly?: true // payCost のコストと置くコアをリザーブだけで払う（BS12-075）
         declinable?: true // 任意の召喚：支払いの選択待ちで「召喚しない」を選べる
@@ -565,6 +566,7 @@ export function summonFreeFromHandIndex(
                 ...(opts?.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: opts.thenTargetInstanceId } : {}),
                 ...(opts?.placeCores !== undefined ? { placeCores: opts.placeCores } : {}),
                 ...(opts?.placeSoulCore ? { placeSoulCore: true as const } : {}),
+                ...(opts?.paidWithSoulCore ? { paidWithSoulCore: true as const } : {}),
                 ...(opts?.costPaid ? { costPaid: true as const } : {}),
                 ...(opts?.millDeckCount !== undefined ? { millDeckCount: opts.millDeckCount } : {}),
                 braveChoice: "asked",
@@ -729,7 +731,7 @@ export function summonFreeFromHandIndex(
     // summonSequence として積み直して選択の解決後に合流する
     // skipOnSummon は召喚されたスピリット自身の召喚時効果だけを止める（inst.noOnSummon を fireSummonSequence が読む）。
     // ほかのカードの「召喚されたとき」・トラッシュからの戻りは通常どおり出す（2026-11-08 ユーザー確認。旧：2026-08-17 は全部止めていた）
-    const paidWithSoulCore = opts?.payCost === true && opts.paySources?.some((s) => s.includeSoulCore === true) === true
+    const paidWithSoulCore = opts?.payCost === true && (opts.paidWithSoulCore === true || opts.paySources?.some((s) => s.includeSoulCore === true) === true)
     const seqFrame = { kind: "action" as const, selfInstanceId: inst.instanceId, action: { type: "summonSequence" as const, ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}), ...(soulTrashed ? { soulCoreTrashed: true as const } : {}) }, ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}) }
     if (opts?.then && !state.winner) {
         const thenFrame = {
@@ -783,7 +785,7 @@ export function summonFreeFromTrashIndex(
     owner: PlayerId,
     sourceName: string,
     trashIndex: number,
-    opts?: { payCost?: true; payRequirement?: "soulCore"; fullReduction?: true; paySources?: PaySource[]; skipOnSummon?: true; destroyAtBattleEnd?: true; atEndStep?: EffectAction; sourceCardId?: string; summonedBy?: string; surchargeBatch?: true; placeCores?: number; placeSoulCore?: true; costPaid?: true; reserveOnly?: true; braveTargetInstanceId?: string; braveChoice?: BraveCombineChoice; declinable?: true; ignoreSummonCondition?: true; millDeckCount?: number },
+    opts?: { payCost?: true; payRequirement?: "soulCore"; fullReduction?: true; paySources?: PaySource[]; skipOnSummon?: true; destroyAtBattleEnd?: true; atEndStep?: EffectAction; sourceCardId?: string; summonedBy?: string; surchargeBatch?: true; placeCores?: number; placeSoulCore?: true; paidWithSoulCore?: true; costPaid?: true; reserveOnly?: true; braveTargetInstanceId?: string; braveChoice?: BraveCombineChoice; declinable?: true; ignoreSummonCondition?: true; millDeckCount?: number },
 ): void {
     const player = state.players[owner]
     const cardId = player.trashCards[trashIndex]
@@ -821,6 +823,7 @@ export function summonFreeFromTrashIndex(
                 ...(opts?.declinable ? { declinable: true as const } : {}),
                 ...(opts?.placeCores !== undefined ? { placeCores: opts.placeCores } : {}),
                 ...(opts?.placeSoulCore ? { placeSoulCore: true as const } : {}),
+                ...(opts?.paidWithSoulCore ? { paidWithSoulCore: true as const } : {}),
                 ...(opts?.costPaid ? { costPaid: true as const } : {}),
                 ...(opts?.millDeckCount !== undefined ? { millDeckCount: opts.millDeckCount } : {}),
                 braveChoice: "asked",
@@ -954,7 +957,7 @@ export function summonFreeFromTrashIndex(
     // 転召持ちを召喚しても転召は無視できない）
     if (!state.winner) resolveTensho(state, owner, inst, false, true)
     // 手札版と同じく、これも「召喚」なので召喚時効果と「召喚されたとき」の誘発が発揮される（2026-08-17 修正）
-    const paidWithSoulCore = opts?.payCost === true && opts.paySources?.some((s) => s.includeSoulCore === true) === true
+    const paidWithSoulCore = opts?.payCost === true && (opts.paidWithSoulCore === true || opts.paySources?.some((s) => s.includeSoulCore === true) === true)
     if (state.pendingChoice) {
         pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence", ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}), ...(soulTrashed ? { soulCoreTrashed: true as const } : {}) }, ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}) }])
     } else {
