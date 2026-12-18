@@ -7,6 +7,7 @@ import { coreGainAllowed } from "./coreGainCap"
 import { coreRemovalAllowed } from "./coreGate"
 import { entryActive, hasCombinedEffectsUsable } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
+import { unknownConditionReason } from "../../../shared/unknownCondition"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { moveCardCandidates } from "./actions/moveCards"
 import type { ActivatedCondition, CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, PaySource, PlayerId, TimedContent } from "../type"
@@ -1195,7 +1196,7 @@ function activatedConditionDenial(
         return braveBothSlotsMet(state, pid, inst, cond.braveBothSlots) ? null : "異魔神ブレイヴの左右の合体元が条件を満たしていません"
     }
     const _exhaustive: never = cond
-    throw new Error(`想定外の activated condition: ${JSON.stringify(_exhaustive)}`)
+    return unknownConditionReason("activated", _exhaustive)
 }
 
 export function validateActivateAbility(

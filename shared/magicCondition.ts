@@ -6,6 +6,7 @@ import type { Board } from "./board"
 import { card } from "./cardDb"
 import { countSpiritsWeighted, instanceSymbolCount, instHasColor, opponentFieldColorCount, spiritHasFamily } from "./rules"
 import { ownFieldSymbolColors } from "./cost"
+import { unknownConditionReason } from "./unknownCondition"
 
 // 満たしていれば null、満たしていなければ理由の文を返す
 export function magicConditionFailure(board: Board, owner: PlayerId, cond: MagicCondition): string | null {
@@ -94,46 +95,6 @@ export function magicConditionFailure(board: Board, owner: PlayerId, cond: Magic
     if ("ownFieldSymbolColorsAtLeast" in cond) {
         return ownFieldSymbolColors(board, owner).size >= cond.ownFieldSymbolColorsAtLeast ? null : `シンボルの色が${cond.ownFieldSymbolColorsAtLeast}色未満`
     }
-    // ここまで来た条件は magicConditionFailure が知らない形。黙って不成立にせず名前を出す（#910）
-    return `知らないマジック条件「${Object.keys(cond).join("、")}」`
-}
-
-// magicConditionFailure が読む MagicCondition の形の一覧。validate:cards がここから
-// マジックの condition／useCondition を照合する（magicConditionUnknownKeys）。
-// 新しい分岐を magicConditionFailure に足したら、対応するキーをここにも足すこと。
-// 忘れると validate:cards が正しいデータを落とす。
-// （BS28-073・075・076：{ ownBurstSet: true } は MagicCondition の書き方ではなく、
-//  知らない形は末尾の ownFieldSymbolColorsAtLeast へ落ちて無言で不成立になっていた。#910）
-const MAGIC_CONDITION_KEYS = new Set([
-    "ownFamilyCountAtLeast", "ownFieldHasMinSymbolSpirit", "ownFieldSymbolColorsAtLeast",
-    "bothFieldsHaveNexus", "all", "ownBattlingSpiritHasFamily", "ownHandHasCardType",
-    "ownSpiritIsBlocking", "ownSpiritCountAtLeast", "opponentSpiritCountAtLeast",
-    "ownFieldHasColorSpirits", "ownFieldHasAllNames", "ownNameIncludesCountAtLeast",
-    "opponentFieldColorsAtLeast", "ownUltimateAttacking", "ownUltimateCountAtLeast",
-    "ownBurstSet", "ownAttackerBeforeBlockHasFamily",
-])
-// 同じ分岐が読む添えキー（型のオプショナル欄）。分岐の主キーと一緒に書いてよい
-const MAGIC_CONDITION_COMPANION_KEYS: Record<string, string[]> = {
-    opponentFieldColorsAtLeast: ["spiritsOnly"],
-}
-
-// MagicCondition の値のうち magicConditionFailure が知らない形を、場所つきのキー名で返す。
-// 知らない形は magicConditionFailure の末尾へ落ちて無言で不成立になるため、
-// validate:cards がこの関数でカードデータを落とす。再帰は all の中も見る。
-export function magicConditionUnknownKeys(condition: unknown, path = "condition"): string[] {
-    if (typeof condition !== "object" || condition === null || Array.isArray(condition)) {
-        return [`${path}:(object ではない)`]
-    }
-    const keys = Object.keys(condition)
-    if (keys.length === 0) return [`${path}:(空の条件)`]
-    const main = keys.filter((k) => MAGIC_CONDITION_KEYS.has(k))
-    if (main.length === 0) return keys.map((k) => `${path}.${k}`)
-    const allowed = new Set(main)
-    for (const k of main) for (const c of MAGIC_CONDITION_COMPANION_KEYS[k] ?? []) allowed.add(c)
-    const bad: string[] = keys.filter((k) => !allowed.has(k)).map((k) => `${path}.${k}`)
-    const obj = condition as Record<string, unknown>
-    if (Array.isArray(obj.all)) {
-        obj.all.forEach((child, i) => bad.push(...magicConditionUnknownKeys(child, `${path}.all[${i}]`)))
-    }
-    return bad
+    const _exhaustive: never = cond
+    return unknownConditionReason("magic", _exhaustive)
 }
