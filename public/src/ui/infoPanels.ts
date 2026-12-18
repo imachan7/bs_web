@@ -1,6 +1,6 @@
 // 情報欄・バースト欄・バトル欄の表示
 import { coreIcon } from "./coreIcon"
-import { deferredStatOffset } from "./deferredStats"
+import { deferredBurstCardId, deferredStatOffset } from "./deferredStats"
 import { renderMat } from "./mat"
 import { attachCardArt } from "../cardArt"
 import { markMillCount, refreshMillTexts } from "./millCount"
@@ -154,8 +154,12 @@ export function renderInfo(
     const myChoiceCandidates = view.pendingChoice?.pid === view.you ? (view.pendingChoice.candidates ?? []) : []
     const zoneChoice = (zone: "reserve" | "trash"): string | undefined =>
         myChoiceCandidates.includes(coreZoneChoiceId(zone, pid)) ? coreZoneChoiceId(zone, pid) : undefined
-    // 演出キュー待ちのライフ減少がある間は減る前の値で出す（#1114）
+    // 演出キュー待ちのライフ・デッキ・手札・バースト・トラッシュの変化がある間は変化前の値で出す（#1114・#1500）
     const displayLife = p.life + deferredStatOffset(pid, "life")
+    const displayDeck = p.deckCount + deferredStatOffset(pid, "deck")
+    const displayHand = Math.max(0, p.handCount - deferredStatOffset(pid, "hand"))
+    const displayTrash = Math.max(0, p.trashCards.length - deferredStatOffset(pid, "trash"))
+    const displayBurstSet = p.burstSet || deferredStatOffset(pid, "burst") > 0
     // ライフダメージのGameEventがあれば演出用クラスを付与（一過性のアニメーションなので毎描画で再生されるだけでよい）
     const items: [string, string][] = [
         // 名前だけ出す。「あなた:」「相手:」は場の位置と枠の色で分かる（2026-11-25 ユーザー指摘）
@@ -176,13 +180,13 @@ export function renderInfo(
         ...((isSelf && p.burstSet && p.burstSetThisTurn
             ? [["burst-status", "バーストはこのターンセット済み"]]
             : []) as [string, string][]),
-        ["deck-n", `デッキ ${p.deckCount}枚`],
-        ["hand-count", isSelf ? `手札 ${p.handCount}枚` : `相手手札 ${p.handCount}枚`],
-        ["trash-n", `トラッシュ ${p.trashCards.length}枚`],
+        ["deck-n", `デッキ ${displayDeck}枚`],
+        ["hand-count", isSelf ? `手札 ${displayHand}枚` : `相手手札 ${displayHand}枚`],
+        ["trash-n", `トラッシュ ${displayTrash}枚`],
     ]
 
     const peekedBurst = view.players[view.you].peekedOpponentBurstCardId
-    if (!isSelf && p.burstSet && peekedBurst !== undefined) items.push(["", `(バースト: ${master(peekedBurst).name})`])
+    if (!isSelf && displayBurstSet && peekedBurst !== undefined) items.push(["", `(バースト: ${master(peekedBurst).name})`])
     if (!isSelf && view.players[view.you].peekedOpponentDeckTopCardId !== undefined) items.push(["", `(デッキの上: ${master(view.players[view.you].peekedOpponentDeckTopCardId!).name})`])
     if (p.deckTopFaceUpCardId !== undefined) items.push(["", `(表向き: ${master(p.deckTopFaceUpCardId).name})`])
     if (!isSelf && view.players[view.you].peekedOpponentCardIds?.length) {
@@ -227,9 +231,9 @@ export function renderInfo(
                 span.append(Object.assign(document.createElement("img"), { src: "/imgs/soulcore.png", className: "soul-core-inline", alt: "[ソウルコア]" }))
             }
         }
-        if (cls === "deck-n") markMillCount(span, "deck", pid, p.deckCount, "デッキ ", "枚")
+        if (cls === "deck-n") markMillCount(span, "deck", pid, displayDeck, "デッキ ", "枚")
         if (cls === "trash-n") {
-            markMillCount(span, "trash", pid, p.trashCards.length, "トラッシュ ", "枚")
+            markMillCount(span, "trash", pid, displayTrash, "トラッシュ ", "枚")
             if (isSelf && (view.trashSummonable?.length ?? 0) > 0) span.classList.add("usable")
         }
         el.appendChild(span)
@@ -283,7 +287,8 @@ export function renderBurst(id: string, view: GameView, pid: PlayerId, isMine: b
         return
     }
 
-    if (!player.burstSet) {
+    const displayBurstSet = player.burstSet || deferredStatOffset(pid, "burst") > 0
+    if (!displayBurstSet) {
         const empty = document.createElement("div")
         empty.className = "burst-slot burst-empty"
         empty.textContent = "バースト"
@@ -300,12 +305,13 @@ export function renderBurst(id: string, view: GameView, pid: PlayerId, isMine: b
         el.classList.add("targetable", "clickable")
     }
 
-    if (isMine && player.burst) {
+    const burstCardId = deferredBurstCardId(pid) ?? player.burst
+    if (isMine && burstCardId) {
         // 自分のバースト：裏向き（相手には見えない）だが、自分にはカード名を出し、
         // 既存の効果ツールチップ（.card + data-cardId）に乗せてホバーで効果を読めるようにする
-        const m = master(player.burst)
+        const m = master(burstCardId)
         el.classList.add("card", "burst-mine")
-        el.dataset.cardId = player.burst
+        el.dataset.cardId = burstCardId
         el.style.setProperty("--c-main", `var(--c-${m.colors[0]})`)
         el.style.setProperty("--c-sub", `var(--c-${m.colors[m.colors.length > 1 ? 1 : 0]})`)
         const lock = document.createElement("div")
@@ -318,7 +324,7 @@ export function renderBurst(id: string, view: GameView, pid: PlayerId, isMine: b
         name.textContent = m.name
         el.appendChild(name)
         // 自分には何をセットしたかを絵で見せる（名前だけの黒い枠では、セットしているのが見えにくかった。2026-11-24 ユーザー指摘）。🔒 は相手には裏向きの印
-        attachCardArt(el, player.burst, m.name)
+        attachCardArt(el, burstCardId, m.name)
     } else {
         // 相手のバースト：伏せてあることだけが公開情報。中身は絶対に出さない
         el.classList.add("burst-back")

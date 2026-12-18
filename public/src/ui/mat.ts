@@ -111,12 +111,13 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
         spreadBadge(reserve, coreZoneChoiceId("reserve", pid))
     }
 
+    const displayDeck = p.deckCount + deferredStatOffset(pid, "deck")
     const deck = slotOf("deck", side, "デッキ", "")
     if (deck) {
         deck.classList.add("mat-deck")
-        if (p.deckCount === 0) deck.classList.add("is-empty")
+        if (displayDeck === 0) deck.classList.add("is-empty")
         deck.dataset.millBox = pid
-        markMillCount(deck.querySelector<HTMLElement>(".mat-n")!, "deck", pid, p.deckCount, "", "枚")
+        markMillCount(deck.querySelector<HTMLElement>(".mat-n")!, "deck", pid, displayDeck, "", "枚")
         const body = document.createElement("div")
         body.className = "mat-deck-body"
         const stack = document.createElement("div")
@@ -125,13 +126,14 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
         deck.appendChild(body)
     }
 
+    const displayTrash = Math.max(0, p.trashCards.length - deferredStatOffset(pid, "trash"))
     const trash = slotOf("trash", side, "トラッシュ", "")
     if (trash) {
         trash.classList.add("mat-trash")
         if (isSelf && (view.trashSummonable?.length ?? 0) > 0) trash.classList.add("usable")
         const cards = document.createElement("div")
         cards.className = "mat-half"
-        markMillCount(cards, "trash", pid, p.trashCards.length, "カード ", "枚")
+        markMillCount(cards, "trash", pid, displayTrash, "カード ", "枚")
         trash.dataset.millBox = pid
         const co = document.createElement("div")
         co.className = "mat-half"

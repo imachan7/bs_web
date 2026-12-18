@@ -297,6 +297,8 @@ function eventBannerText(ev: GameEvent, you: PlayerId): string | null {
             return `🌪 ${ev.cardName} デッキ${ev.position === "top" ? "上" : "下"}へ戻る`
         case "reveal":
             return null // 詳しい表示（showDetailBanner）で出す
+        case "braveRemained":
+            return `${ev.cardName}を残した`
     }
 }
 
@@ -626,7 +628,7 @@ function isVfxQueueHandlingEvents(): boolean {
     return true
 }
 
-// 演出キューの順番が来るまで保留したライフ差分が解放されたとき、情報欄・マットだけ再描画する
+// 演出キューの順番が来るまで保留した数値・バースト差分が更新・解放されたとき、情報欄・マット・バースト欄を再描画する
 let lastInfoView: GameView | null = null
 let lastInfoUi: UiState | null = null
 setDeferredStatsListener((releasedPid, key) => {
@@ -635,6 +637,13 @@ setDeferredStatsListener((releasedPid, key) => {
     const opp: PlayerId = you === "p1" ? "p2" : "p1"
     renderInfo("opp-info", lastInfoView, lastInfoUi, opp, false, key === "life" && releasedPid === opp)
     renderInfo("my-info", lastInfoView, lastInfoUi, you, true, key === "life" && releasedPid === you)
+    if (key === undefined || key === "burst") {
+        renderBurst("opp-burst", lastInfoView, opp, false)
+        renderBurst("my-burst", lastInfoView, you, true)
+    }
+    if (key === undefined || key === "hand") {
+        renderHand(lastInfoView, lastInfoUi)
+    }
 })
 
 function processNewEvents(view: GameView): Set<PlayerId> {
@@ -741,8 +750,8 @@ function processNewEvents(view: GameView): Set<PlayerId> {
         if (vfxHandled && (ev.type === "destroy" || ev.type === "returnToHand" || ev.type === "returnToDeck")) {
             continue
         }
-        // 召喚・ドロー・デッキ破棄は演出の列に専用の演出があるので、左上の一言の札は出さない（相手のトラッシュの欄に重なった）
-        if (vfxHandled && (ev.type === "summon" || ev.type === "draw" || ev.type === "mill")) continue
+        // 召喚・ドロー・デッキ破棄・ブレイヴ残留は演出の列に専用の演出があるので、左上の一言の札は出さない（相手のトラッシュの欄に重なった）
+        if (vfxHandled && (ev.type === "summon" || ev.type === "draw" || ev.type === "mill" || ev.type === "braveRemained")) continue
         const text = eventBannerText(ev, view.you)
         if (text === null || !layer) continue
         const banner = document.createElement("div")

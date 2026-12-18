@@ -124,6 +124,7 @@ export const STUDIO_SECTIONS: readonly StudioSection[] = [
             { id: "removal-deck-bottom", label: "デッキ下へ戻す", tone: "gold" },
             { id: "removal-mill", label: "デッキ破棄 ×5", tone: "blue" },
             { id: "draw-vfx", label: "ドロー (+2枚)", tone: "blue" },
+            { id: "soul-shatter", label: "ソウルコア除外（割れる）", tone: "gold" },
             { id: "reveal-vfx", label: "カードオープン (×3)", tone: "gold" },
         ],
     },
