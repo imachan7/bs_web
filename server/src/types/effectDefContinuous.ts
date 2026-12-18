@@ -1,6 +1,7 @@
 // 効果の定義のうち、場にある間ずっと効く継続効果と付与（〜Grant・〜As・抑制など）
 import type { AuraCondition, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, FamilyFilter, GlobalConstraintDef, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, TargetFilter, TriggerEvent } from "../type"
 import type { EffectDef } from "./effectDef"
+import type { SoulCoreZoneCond } from "./soulCoreCond"
 
 export type EffectDefContinuous =
     | {
@@ -651,7 +652,7 @@ export type EffectDefContinuous =
           cardName?: string // 発生源のカード名（完全一致。合体ブレイヴの効果はホスト名で見る。BS34-002-2・Q5626）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS34-002-2）
           ignoreSuperArmor?: true // 対象の「BP破壊効果」は【超装甲】では防げない（BS34-002-2・Q5627・Q5628）
-          condition?: { selfHasSoulCore: true } | { soulCoreIn: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } } // entryActive が読む
+          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // entryActive が読む
       }
     | {
           id: string

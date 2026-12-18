@@ -84,6 +84,7 @@ export type Keyword =
     | "mugenba" // 無限刃：ラベル専用（LABELED_KEYWORDS）。保持は Lv の条件だけで判定し、ソウルコアが置かれていなくても持っている扱い（2026-12-14 ユーザー回答）。ラベル判定に selfHasSoulCore を読まない
     | "shinGekitotsu" // 真・激突：ラベル専用（LABELED_KEYWORDS）。既存の triggered エントリにラベルを付け、mustBlockGrant・期間つき opponentMustBlock の付与分も含めて spiritHasLabeledKeyword で判定する
     | "rokutenRensha" // 六天連鎖：ラベル専用（LABELED_KEYWORDS）。【連鎖】とは別枠（Q16785・Q28126・Q5642）
+    | "fuuin" // 封印：十二神皇編。ラベル専用（LABELED_KEYWORDS）。挙動は moveSoulCore to:"life"（自分のソウルコアを自分のライフに置く。任意。Q988）と、移動・消滅の後に ownKeywordActivated（keyword:"fuuin"）を発火する keywords/fuuin.ts（#1503）。《神速封印》等の派生も《封印》として扱う（Q992）ため、派生の節にもこのラベルを付ける想定
     | "soloPart" // ソロパート：ラベル専用（LABELED_KEYWORDS）。挙動は immunityGrant（condition selfHasSoulCore）が持ち、エントリの keyword ラベルだけ（BSC23）
 
 // kind:"keywordGrant" で付与できるキーワード（実挙動がエンジン側保持判定か、
