@@ -10,7 +10,6 @@
 import type { CardInstance, DeckSpec, GameState, PlayerId, PlayerState, SoulCoreLocation } from "../type"
 import { buildDeck, instMinLevelCores, getCard, findBattler, nextInstanceSeq } from "./GameState"
 import { requestChoice } from "./targeting"
-import { cardHasTeam } from "../../../shared/rules/level"
 import type { EffectAction } from "../types/effectAction"
 
 // ソウルコアが loc にいるか。soulCore === null（この対戦でソウルコアなし）なら常に false
@@ -63,14 +62,6 @@ export function moveSoulCoreAllowed(
 // トラッシュにソウルコアがあるか（「トラッシュの[ソウルコア]」効果・支払いの判定用）
 export function soulCoreInTrash(player: PlayerState): boolean {
     return player.soulCore !== null && player.soulCore.zone === "trash"
-}
-
-// 直近の《継召》（exTrashReduction）で除外したカードのうち、指定チーム（CardData.team）所属が
-// count枚以上か（26系「この継召で【X】を持つカードをN枚以上除外していたなら」）。
-// GameState.keishoExcludedCardIds は毎回の召喚で上書きされるため、読むのは直近の召喚の《継召》結果だけ
-export function keishoExcludedTeamAtLeast(state: GameState, spec: { team: string; count: number }): boolean {
-    const n = (state.keishoExcludedCardIds ?? []).filter((id) => cardHasTeam(getCard(id), spec.team)).length
-    return n >= spec.count
 }
 
 // [ソウルコア]がこの個体に置かれた時点を刻む（#1348）。ソウルコアで働く継続効果が複数

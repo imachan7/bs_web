@@ -7,6 +7,8 @@ import { trashUnderCards } from "./zones/underCards"
 import { onDeckRemoveTop } from "./zones/deckFaceUp"
 import { isTrashWaiting, isWaiting } from "../../../shared/rules/waiting"
 import { coreRemovalAllowed } from "./coreGate"
+import { autoPayPlan, costPayPlan } from "../../../shared/rules/coreGate"
+export { autoPayPlan, costPayPlan }
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteAction, noteCoverage } from "../../../shared/coverage"
 import { chimeiBase, chimeiBonus } from "./keywords/chimei"
@@ -266,65 +268,6 @@ export function meisaiTollOf(target: CardInstance): number | undefined {
     return getCard(target.cardId).effects.find(
         (e): e is Extract<EffectDef, { kind: "meisai" }> => e.kind === "meisai" && effectActiveAtLevel(e.levels, level),
     )?.cost
-}
-
-// コストの「払えるか」と「おまかせの払い方」の共通の入口（召喚・効果のコストとも）。維持コア（Lv1）を残して払えればその払い方、
-// 払えなければ味方を0個にして消滅させる払い方（COST_MODEL §13。コストはフィールドのコアからも払え、0個になったスピリットは消滅する。#662・#665）
-export function costPayPlan(state: GameState, pid: PlayerId, need: number): { paySources: PaySource[]; soulFromReserve: boolean } | null {
-    return autoPayPlan(state, pid, need, true) ?? autoPayPlan(state, pid, need)
-}
-
-// 「Nコスト支払う」をリザーブ＋フィールドのコアから自動で払う計画（2026-10-08 ユーザー確定: 支払い元はフィールドも含む）。
-// 通常コアのリザーブ → ネクサス → コアの多いスピリット の順、最後にリザーブの[ソウルコア]、
-// それでも足りなければ場の個体の上の[ソウルコア]（#1279）。払えなければ null。
-// ponytail: 支払い元スピリットの維持コア割れ（消滅）も避けない単純な貪欲法。AI が賢く払う必要が出たら見直す
-// keepLevel1：スピリットの維持コア（Lv1）は残す（効果のコスト用。消滅させてまで払わない）
-// keepAlive：ネクサスにも維持を掛け、"current"＝いまのレベルを保つぶんは残す・"lv1"＝Lv1を保つぶんだけ残す（レベルが下がるのは構わない）。AI の支払い計画用
-export function autoPayPlan(state: GameState, pid: PlayerId, need: number, keepLevel1 = false, keepAlive?: "current" | "lv1"): { paySources: PaySource[]; soulFromReserve: boolean } | null {
-    const player = state.players[pid]
-    let rest = need - Math.max(0, normalReserveOf(player))
-    const paySources: PaySource[] = []
-    const fieldInsts = [...player.field.nexuses, ...battlers(player).sort((a, b) => b.cores - a.cores)]
-    for (const inst of fieldInsts) {
-        if (rest <= 0) break
-        const allowed = coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: inst.cores, cause: "cost", actorPid: pid })
-        // 破壊待機の個体は場を離れるので維持コアも払える（2026-10-15 ユーザー確認）
-        const keepFloor = keepAlive === "current" ? instLevels(inst).reduce((m, l) => (l.cores <= inst.cores ? Math.max(m, l.cores) : m), 0) : instMinLevelCores(inst)
-        const spare = keepAlive !== undefined && !isTrashWaiting(inst) ? inst.cores - keepFloor : keepLevel1 && battlers(player).includes(inst) && !isTrashWaiting(inst) ? inst.cores - instMinLevelCores(inst) : Infinity
-        const take = Math.min(rest, normalCoresOn(player, inst), spare, allowed)
-        if (take <= 0) continue
-        paySources.push({ instanceId: inst.instanceId, count: take })
-        rest -= take
-    }
-    let soulFromReserve = false
-    if (rest > 0 && soulCoreInReserve(player)) {
-        soulFromReserve = true
-        rest -= 1
-    }
-    // 最後の手段：場の個体の上の[ソウルコア]（#1279）。数えないと、ソウルコアのみの個体しか
-    // 支払い元が無い場面で「払えない」になり、効果コストの選択肢自体が出なかった。
-    // 維持コアを残す指定（keepLevel1／keepAlive）のときは、その下限を割る取り方はしない
-    if (rest > 0 && player.soulCore?.zone === "instance") {
-        const hostId = player.soulCore.instanceId
-        const host = fieldInsts.find((i) => i.instanceId === hostId)
-        if (host) {
-            const taken = paySources.find((src) => src.instanceId === hostId)?.count ?? 0
-            const allowed = coreRemovalAllowed(state, { ownerPid: pid, target: host, amount: host.cores, cause: "cost", actorPid: pid })
-            const keepFloor = keepAlive === "current" ? instLevels(host).reduce((m, l) => (l.cores <= host.cores ? Math.max(m, l.cores) : m), 0) : instMinLevelCores(host)
-            const keepOk = isTrashWaiting(host) || (keepAlive === undefined && !(keepLevel1 && battlers(player).includes(host))) || host.cores - (taken + 1) >= keepFloor
-            if (keepOk && taken + 1 <= allowed) {
-                const existing = paySources.find((src) => src.instanceId === hostId)
-                if (existing) {
-                    existing.count += 1
-                    existing.includeSoulCore = true
-                } else {
-                    paySources.push({ instanceId: hostId, count: 1, includeSoulCore: true })
-                }
-                rest -= 1
-            }
-        }
-    }
-    return rest > 0 ? null : { paySources, soulFromReserve }
 }
 
 // targetNegateByHandDiscard の1エントリが、この対象化に効くか（払えるかは見ない）。bySourceType(s) を省くと相手の全種別の効果

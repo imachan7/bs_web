@@ -1,55 +1,21 @@
 // 戻すの問い合わせ：「手札に戻らない」を1か所に集める（EFFECT_GATE.md §4 の 5f）
 //
-// 「〜されない」は対象に取られることを防がない（10-30 の一般則）ので、戻す入口（markBounce）がここを聞く。
-// 「手札に戻らない」はデッキへ戻すことを止めない（toDeck 付きの耐性だけデッキも止める）。誰の効果かは解決中の効果の記録（currentEffectSource）で見る
-import { entryActive } from "../../../shared/rules/effectStop"
-import { cantBounceActive, effectSources, hasBounceImmunity, isImajinBrave } from "../../../shared/rules"
+// 判定本体は shared/rules/bounceGate.ts（クライアントの pay 成立判定と共用。#1529）。
+// ここは解決中の効果の記録（currentEffectSource）を渡す薄い包みと、場に残る処理（副作用）だけ
+import { isImajinBrave } from "../../../shared/rules"
+import { bounceDenial as sharedBounceDenial, type BounceTo } from "../../../shared/rules/bounceGate"
 import { effectActiveAtLevel } from "../../../shared/rules/level"
 import { noteCoverage } from "../../../shared/coverage"
 import { trashUnderCards } from "./zones/underCards"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { currentLevel, getCard, log } from "./GameState"
 
-export type BounceTo = "hand" | "deckTop" | "deckBottom" | "burst"
+export type { BounceTo }
+export { bounceRedirectToDeckBottom } from "../../../shared/rules/bounceGate"
 
 // asEffect：払えるかの判定（pay の CHECKERS）は効果の外で呼ばれるので、「効果による戻し」として聞く
 export function bounceDenial(state: GameState, ownerPid: PlayerId, target: CardInstance, to: BounceTo, asEffect = false): string | null {
-    if (to === "burst") return null
-    const byEffect = asEffect || state.currentEffectSource !== undefined
-    if (cantBounceActive(state, ownerPid, target, to === "hand" ? "hand" : "deck", byEffect)) {
-        return to === "hand" ? "スピリットは手札に戻らない" : "効果では手札/デッキに戻らない"
-    }
-    if (to !== "hand" && to !== "deckTop" && to !== "deckBottom") return null
-    const src = state.currentEffectSource
-    if (src && src.pid !== ownerPid && hasBounceImmunity(state, ownerPid, target, src.type, to === "hand" ? "hand" : "deck")) {
-        return to === "hand" ? "相手の効果では手札に戻らない" : "相手の効果では手札/デッキに戻らない"
-    }
-    return null
-}
-
-// globalConstraint opponentBounceToDeckBottom（BS31-X04-3）：手札に戻る相手の
-// スピリット/アルティメットは、戻る原因を問わずデッキの下に戻る。手札に戻る経路は
-// すべてこの判定を呼ぶ。対象に取っていない効果なので、戻される側の装甲は見ない（Q5340）。
-// 手札に戻らない個体・手札を増やせないときは、呼び出し側の既存判定が先に止める（Q5339・Q5341）
-export function bounceRedirectToDeckBottom(state: GameState, ownerPid: PlayerId, target: CardInstance): boolean {
-    const type = getCard(target.cardId).type
-    if (type !== "spirit" && type !== "ultimate") return false
-    for (const pid of ["p1", "p2"] as PlayerId[]) {
-        if (pid === ownerPid) continue
-        for (const source of effectSources(state, pid)) {
-            const level = currentLevel(source).level
-            for (const effect of getCard(source.cardId).effects) {
-                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "opponentBounceToDeckBottom") continue
-                if (!entryActive(state, pid, source, effect, level)) continue
-                if (effect.phase !== undefined && state.phase !== effect.phase) continue
-                if (effect.turn === "own" && pid !== state.turnPlayer) continue
-                if (effect.turn === "opponent" && pid === state.turnPlayer) continue
-                noteCoverage(effect, "globalConstraint")
-                return true
-            }
-        }
-    }
-    return false
+    return sharedBounceDenial(state, ownerPid, target, to, asEffect, state.currentEffectSource)
 }
 
 // kind:"reviveOnDestroy".alsoOnReturn（BS19-X02）：相手の効果で手札・デッキに戻るときも、

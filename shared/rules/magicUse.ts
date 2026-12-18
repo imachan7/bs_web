@@ -1,0 +1,141 @@
+// マジック使用の制限と、コストを支払わずに使用できる候補の共有判定（#1529 PR2）。
+// 使用済みマジック効果名は Board.magicEffectsUsedByName（公開情報）で読む。
+import type { CardData, Color, EffectAction, PaySource, PlayerId } from "../../server/src/type"
+import type { Board } from "../board"
+import { card } from "../cardDb"
+import { hasMagicColorBan, hasMagicCostLock, hasMagicRestriction, magicFreeUseSurcharge, ownFieldSymbolColors } from "../cost"
+import { magicConditionFailure } from "../magicCondition"
+import { handCardBanned, magicUseBanKind, timedMagicLocked } from "./constraints"
+import { summonPayPlan } from "./coreGate"
+import { isMagicCard, magicEffectsOf } from "./magicAs"
+import { onlyUsableDenial } from "./onlyUsableBy"
+
+export function magicUseRestriction(board: Board, pid: PlayerId, cardData: CardData, useTiming: "main" | "flash", paySources?: PaySource[], fromHand = false): string | null {
+    const onlyBy = onlyUsableDenial(board, pid, cardData.cardId)
+    if (onlyBy) return onlyBy
+    const player = board.players[pid]
+    if (timedMagicLocked(board, pid, fromHand, cardData.cardId)) return "効果により、このバトルの間マジックを使用できません"
+    const banKind = magicUseBanKind(board, pid, cardData.colors, cardData.cost, fromHand)
+    if (banKind === "color") return "効果により、この色のマジックは使用できません"
+    if (banKind === "cost") return "効果により、このマジックは使用できません"
+    if (hasMagicRestriction(board, pid, "oncePerTurnAll", fromHand) && (board.magicUsedThisTurn[pid] ?? 0) >= 1) {
+        return "このターンはすでにマジックの効果を使用しているため使用できません"
+    }
+    if (hasMagicRestriction(board, pid, "oncePerTurnOpponent", fromHand) && (board.magicUsedThisTurn[pid] ?? 0) >= 1) {
+        return "このターンはすでにマジックカードを使用しているため使用できません"
+    }
+    if (hasMagicCostLock(board, cardData, fromHand ? pid : undefined)) {
+        return "このコストのマジックは、場の効果によって使用できません"
+    }
+    if (hasMagicColorBan(board, cardData, fromHand ? pid : undefined)) {
+        return "この色のマジックは、場の効果によって使用できません"
+    }
+    if (hasMagicRestriction(board, pid, "reserveOnlyOpponent") && (paySources ?? []).length > 0) {
+        return "このマジックのコストはすべてリザーブから支払わなくてはなりません"
+    }
+    if (
+        hasMagicRestriction(board, pid, "noSpiritCoresOpponent") &&
+        (paySources ?? []).some((src) => player.field.spirits.some((s) => s.instanceId === src.instanceId))
+    ) {
+        return "このマジックのコストは、相手のスピリット上のコアでは支払えません"
+    }
+    const fieldSymbolColors = ownFieldSymbolColors(board, pid)
+    if (
+        hasMagicRestriction(board, pid, "colorLockOpponent", fromHand) &&
+        !cardData.colors.some((c) => fieldSymbolColors.has(c))
+    ) {
+        return "このマジックの色と一致するシンボルが自分のフィールドにないため使用できません"
+    }
+    if (hasMagicRestriction(board, pid, "trashColorLockOpponent", fromHand)) {
+        const lockedColors = new Set<Color>()
+        for (const trashed of board.players[pid].trashCards) {
+            const t = card(trashed)
+            if (!isMagicCard(t, "trash", board, pid)) continue
+            for (const c of t.colors) lockedColors.add(c)
+        }
+        if (cardData.colors.some((c) => lockedColors.has(c))) {
+            return "自分のトラッシュにある同じ色のマジックがあるため、このマジックは使用できません"
+        }
+    }
+    if (
+        board.turnPlayer === pid &&
+        cardData.effects.some((e) => e.kind === "magic" && e.timing === "flash" && e.ownTurnForbidden)
+    ) {
+        return "このマジックは自分のターンでは使用できません"
+    }
+    for (const e of cardData.effects) {
+        if (e.kind !== "magic" || e.timing !== useTiming || !e.useCondition) continue
+        const failure = magicConditionFailure(board, pid, e.useCondition)
+        if (failure) return `${failure}ため、このマジックは使用できません`
+    }
+    const useEntries = cardData.effects.filter((e) => e.kind === "magic" && e.timing === useTiming)
+    const condFailures = useEntries.map((e) => (e.kind === "magic" && e.condition ? magicConditionFailure(board, pid, e.condition) : null))
+    if (condFailures.length > 0 && condFailures.every((f) => f !== null)) return `${condFailures[0]}ため、このマジックは使用できません`
+    const usedKey = `${cardData.name}|${useTiming}`
+    if (
+        cardData.effects.some((e) => e.kind === "magic" && e.timing === useTiming && e.oncePerTurnByName) &&
+        board.magicEffectsUsedByName?.[pid]?.includes(usedKey)
+    ) {
+        return "このカードの効果はこのターンすでに使用しています"
+    }
+    return null
+}
+
+export function effectMagicUseDenial(board: Board, pid: PlayerId, cardData: CardData, timing: "main" | "flash", paySources?: PaySource[], fromHand = false): string | null {
+    const restricted = magicUseRestriction(board, pid, cardData, timing, paySources, fromHand)
+    if (restricted) return restricted
+    if (timing === "flash" && (hasMagicRestriction(board, pid, "noFlashAll", fromHand) || hasMagicRestriction(board, pid, "noFlashOpponent", fromHand))) {
+        return "マジックカードのフラッシュ効果を使用できません"
+    }
+    return null
+}
+
+export function canPayMagicFreeUseSurcharge(board: Board, pid: PlayerId, cardData: CardData): boolean {
+    const n = magicFreeUseSurcharge(board, pid, cardData)
+    if (n === 0) return true
+    const reserveOnly = hasMagicRestriction(board, pid, "reserveOnlyOpponent")
+    return summonPayPlan(board, pid, n, reserveOnly) !== null
+}
+
+export function magicFreeUseTimingOf(board: Board, owner: PlayerId, cardId: string): "main" | "flash" {
+    return board.battle ? "flash" : magicEffectsOf(card(cardId), board, owner).some((e) => e.timing === "main") ? "main" : "flash"
+}
+
+export interface MagicFreeUseCandidate {
+    id: string
+    i: number
+    zone: "hand" | "tegamoto"
+}
+
+export function magicFreeUseCandidates(
+    board: Board,
+    owner: PlayerId,
+    action: Extract<EffectAction, { type: "magicFreeUseFromHandOrTegamoto" }>,
+): { hand: MagicFreeUseCandidate[]; tegamoto: MagicFreeUseCandidate[]; all: MagicFreeUseCandidate[] } {
+    const player = board.players[owner]
+    const matchesFilter = (id: string, fromHand: boolean): boolean => {
+        const timing = magicFreeUseTimingOf(board, owner, id)
+        const cardData = card(id)
+        return (
+            isMagicCard(cardData, fromHand ? "hand" : "tegamoto", board, owner) &&
+            magicEffectsOf(cardData, board, owner).some((e) => e.timing === timing) &&
+            effectMagicUseDenial(board, owner, cardData, timing, undefined, fromHand) === null &&
+            canPayMagicFreeUseSurcharge(board, owner, cardData) &&
+            (action.colorFilter === undefined || cardData.colors.includes(action.colorFilter)) &&
+            (action.familyFilter === undefined ||
+                (Array.isArray(action.familyFilter)
+                    ? action.familyFilter.some((f) => cardData.family.includes(f))
+                    : cardData.family.includes(action.familyFilter)))
+        )
+    }
+    const hand = (player.hand ?? [])
+        .map((id, i) => ({ id, i, zone: "hand" as const }))
+        .filter(({ id }) => matchesFilter(id, true) && handCardBanned(board, owner, id) === null)
+    const tegamoto =
+        action.handOnly === true
+            ? []
+            : player.tegamoto
+                  .map((id, i) => ({ id, i, zone: "tegamoto" as const }))
+                  .filter(({ id }) => matchesFilter(id, false))
+    return { hand, tegamoto, all: [...hand, ...tegamoto] }
+}

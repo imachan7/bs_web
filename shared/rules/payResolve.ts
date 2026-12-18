@@ -1,0 +1,1493 @@
+// 「〜することで〜する」（pay）の成立判定をサーバーとクライアントで共有する（#1529 PR2）。
+// 起動能力の pay に現れる type（cost 9種・then 13種、sequence 込み19種）だけをここで判定し、
+// ボタン表示（shared/rules/activation.ts）と validateActivateAbility が同じ関数を呼ぶ。
+// Board で読めない形（記録を読む軸・相手の手札内容・デッキ内容・バースト中身など）は
+// payActionSupportedForShared で落とし、マジック・誘発の pay はサーバー従来判定へ戻す。
+// 起動 pay にそういう形を書いたら validate の全カード走査で落ちる（範囲外を true で素通りさせない）。
+import type {
+    CardData,
+    CardInstance,
+    CardPick,
+    CardType,
+    Color,
+    EffectAction,
+    MoveCardsAction,
+    PlaceCoresGatherAction,
+    PlayerId,
+    ResolvedTargetFilter,
+    SoulCoreLocation,
+    TargetFilter,
+} from "../../server/src/type"
+import type { Board, BoardPlayer } from "../board"
+import { deckCountOf } from "../board"
+import { card } from "../cardDb"
+import { noteCoverage } from "../coverage"
+import { zoneCardCostAs } from "../cost"
+import { isEndStepLocked } from "./endStepLock"
+import { bounceDenial } from "./bounceGate"
+import { grantedZoneNames, matchesPick } from "./cardPick"
+import { refreshBlockedByRule } from "./cantRefresh"
+import {
+    canDiscardHand,
+    canExhaustNexus,
+    coresToOpponentReserveGoToTrash,
+    costExhaustLocked,
+    hasGlobalConstraint,
+    lifeLossAllowed,
+    timedPlayerRules,
+} from "./constraints"
+import { coreIntakeRefused } from "./coreIntake"
+import {
+    coreRemovalAllowed,
+    costPayPlan,
+    normalCoresOn,
+    normalReserveOf,
+    normalTrashOf,
+    soulCoreOnInstance,
+} from "./coreGate"
+import { entryActive } from "./effectStop"
+import { filterHasRecordAxis, normalizeFilterForPay, SELF_REQUIRED } from "./filterNormalize"
+import { handGainDenial, ownHandDiscardModFor } from "./handGate"
+import { handImmuneFor } from "./handImmunity"
+import { bofuCountFor } from "./keywordState"
+import { kyokaBonus } from "./kyoka"
+import {
+    battlers,
+    bravesOf,
+    currentLevel,
+    effectSources,
+    instBaseCost,
+    instMinLevelCores,
+    isTrashCardProtected,
+} from "./level"
+import { magicFreeUseCandidates } from "./magicUse"
+import { cardIsType } from "./magicAs"
+import { effectSourceTypeMatches, hasNexusEffectImmunity } from "./resistance"
+import {
+    fchangeCostAs,
+    placeDenial,
+    summonDenial,
+    summonFromHandFreeCandidateMatches,
+    summonZoneCards,
+    summonZones,
+} from "./summonGate"
+import { summonMinCores } from "./summonLevelCost"
+import {
+    canTakeCoresFrom,
+    destroyCandidateCountForPay,
+    destroyNexusCandidateCountForPay,
+    findBattlerOnBoard,
+    opponentOf,
+    ownBraveCandidates,
+    ownSideBounceCandidates,
+    ownSideDestroyCandidates,
+    pickAnySideCandidates,
+    pickEnemyCandidates,
+    returnToDeckTopCandidateCountForPay,
+    returnToHandCandidateCountForPay,
+    targetableSpirits,
+    type PayJudgeContext,
+} from "./targetCandidates"
+import { cardNameIs, fieldCandidates, matchesTarget, trashCardNameMatches } from "./targetFilter"
+import { grantedTargetKinds } from "./targetKindsGrant"
+
+export type { PayJudgeContext }
+
+// 起動能力の pay の cost／then に現れる type（#1529 承認コメントの範囲。sequence は入れ子も含む）
+export const ACTIVATED_PAY_TYPES = [
+    "return",
+    "destroy",
+    "exhaust",
+    "moveSoulCore",
+    "moveCards",
+    "removeCores",
+    "discard",
+    "placeCores",
+    "moveCoresFromSpirit",
+    "summon",
+    "draw",
+    "timedEffect",
+    "refresh",
+    "destroyBrave",
+    "bpMinus",
+    "magicFreeUseFromHandOrTegamoto",
+    "endBattle",
+    "negateOpponentEffectsOnOwnOne",
+    "sequence",
+] as const
+
+const ACTIVATED_PAY_TYPE_SET = new Set<string>(ACTIVATED_PAY_TYPES)
+
+type PayAction = Extract<EffectAction, { type: "pay" }>
+
+// matchesPick が読まない CardPick の軸（解決側の別処理が見る）。共有判定では落とす
+const PICK_UNSUPPORTED_AXES = [
+    "distinctColors",
+    "distinctNames",
+    "sameName",
+    "sameTeamAsEventSubject",
+    "atLeastTaxedCost",
+    "lowerCostThanEventTarget",
+    "maxCostAsPaid",
+    "sameColorAsPaid",
+] as const
+
+function pickUnsupported(pick: CardPick | undefined): boolean {
+    if (pick === undefined) return false
+    const rec = pick as Record<string, unknown>
+    if (PICK_UNSUPPORTED_AXES.some((k) => rec[k] !== undefined)) return true
+    const anyOf = (pick as { anyOf?: CardPick[] }).anyOf
+    return anyOf !== undefined && anyOf.some((p) => pickUnsupported(p))
+}
+
+function hasCounter(action: EffectAction): boolean {
+    const rec = action as Record<string, unknown>
+    return rec["countCounter"] !== undefined || rec["targetsCounter"] !== undefined || rec["costPaidAsIfCounter"] !== undefined
+}
+
+// 共有判定でサーバーと同じ答えが出せる形か。hasCounted はサーバーが countEffectCounter を
+// フックで渡す場合だけ true（クライアント・起動 pay の validate では false）
+export function payActionSupportedForShared(action: EffectAction, hasCounted = false): boolean {
+    if (!ACTIVATED_PAY_TYPE_SET.has(action.type)) return false
+    if (!hasCounted && hasCounter(action)) return false
+    const filter = (action as { filter?: TargetFilter }).filter
+    if (filterHasRecordAxis(filter)) return false
+    switch (action.type) {
+        case "sequence":
+            return action.actions.every((a) => payActionSupportedForShared(a, hasCounted))
+        case "draw":
+            return true
+        case "discard":
+            if (action.from === "deck") return false
+            // 相手の手札内容を読む形は Board に無い
+            if (action.cardTypeFilter !== undefined && action.side !== "own") return false
+            if (action.forcedTargetPid !== undefined) return false
+            return true
+        case "timedEffect":
+            return action.target === undefined || action.target === "self" || action.target === "braveHost" || action.target === "event"
+        case "bpMinus":
+            return true
+        case "destroy":
+            if (action.budget !== undefined || action.countPerOpponentTrashMagicColors) return false
+            if (action.eachFilter !== undefined && action.eachFilter.some((f) => filterHasRecordAxis(f as unknown as TargetFilter))) return false
+            return true
+        case "return":
+            return !("budget" in action && action.budget !== undefined) && !("costBudget" in action && action.costBudget !== undefined)
+        case "removeCores":
+            return true
+        case "exhaust":
+            return action.budget === undefined
+        case "refresh":
+            return true
+        case "placeCores": {
+            if (action.from === "paidSpirit") return false
+            if (action.ifSoulCorePlaced !== undefined && !payActionSupportedForShared(action.ifSoulCorePlaced, hasCounted)) return false
+            return true
+        }
+        case "summon":
+            if (action.from !== "hand") return false
+            return !pickUnsupported(action.pick)
+        case "moveCards": {
+            if (action.from === "deck" || action.from === "revealed") return false
+            if (action.side === "opponent") return false
+            if (action.fromEvent || action.lastMovedOnly || action.onlyEventCard || action.onlyCardIds !== undefined || action.hitCardOnly) return false
+            if ("picks" in action && action.picks !== undefined) return false
+            return !pickUnsupported(action.pick)
+        }
+        case "moveSoulCore":
+            return !filterHasRecordAxis(action.fromFilter)
+        default:
+            return true
+    }
+}
+
+// 起動能力の pay が共有判定の範囲外なら理由を返す（validate の全カード走査用。範囲内なら null）
+export function activatedPayUnsupportedReason(action: PayAction): string | null {
+    if (action.limitByKeyword !== undefined) return "起動 pay に limitByKeyword（強襲の代替支払い）は書けない（共有判定の範囲外）"
+    for (const side of ["cost", "then"] as const) {
+        const a = action[side]
+        if (!ACTIVATED_PAY_TYPE_SET.has(a.type)) {
+            return `起動 pay の ${side} に共有判定の範囲外の type "${a.type}" がある（対応は ${ACTIVATED_PAY_TYPES.join(" / ")} のみ。#1529）`
+        }
+        if (!payActionSupportedForShared(a)) {
+            return `起動 pay の ${side}（${a.type}）に共有判定で読めない形がある（記録を読む軸・相手の手札／デッキ内容・countCounter 等。#1529）`
+        }
+    }
+    return null
+}
+
+function countedAmountShared(
+    board: Board,
+    owner: PlayerId,
+    self: CardInstance | null,
+    base: number,
+    counter: Parameters<NonNullable<PayJudgeContext["counted"]>>[0],
+    ctx?: PayJudgeContext,
+    countMax?: number,
+): number {
+    return ctx?.counted ? ctx.counted(counter, self, base, countMax) : base
+}
+
+function handSizeOf(player: BoardPlayer): number {
+    return player.hand?.length ?? player.handCount ?? 0
+}
+
+function discardPayableShared(
+    board: Board,
+    owner: PlayerId,
+    action: Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" | "handAndTegamoto" }>,
+    srcColors: Color[] | undefined,
+    srcType: CardType | undefined,
+    ctx?: PayJudgeContext,
+): boolean {
+    const pids: PlayerId[] =
+        action.side === "both" ? [owner, opponentOf(owner)] : [action.forcedTargetPid ?? (action.side === "own" ? owner : opponentOf(owner))]
+    return pids.every((pid) => {
+        const p = board.players[pid]
+        if (action.from === "burst") {
+            // サーバー（GameState）は burst 本体、クライアント（GameView）は公開情報の burstSet を読む
+            const raw = p as { burst?: string | null }
+            return "you" in board ? p.burstSet : raw.burst !== undefined ? raw.burst !== null : p.burstSet
+        }
+        if (action.from === "tegamoto") return p.tegamoto.length >= 1
+        const handImmune = pid !== owner && handImmuneFor(board, pid, srcType)
+        if (action.from === "handAndTegamoto") return (handImmune ? 0 : handSizeOf(p)) + p.tegamoto.length >= 1
+        if (handImmune) return false
+        if (action.count === "all") return handSizeOf(p) >= 1 && canDiscardHand(board, pid)
+        const n = action.cardTypeFilter
+            ? (p.hand ?? []).filter((id) => cardIsType(board, pid, card(id), action.cardTypeFilter!)).length
+            : handSizeOf(p)
+        const need = action.count ?? 1
+        if (typeof action.count === "number" && action.downTo === undefined && pid === owner) {
+            const effective = need - ownHandDiscardModFor(board, owner, srcColors, srcType, ctx?.effectSource)
+            return effective > 0 && n >= effective
+        }
+        return n >= need
+    })
+}
+
+function summonFromHandPayableShared(
+    board: Board,
+    owner: PlayerId,
+    self: CardInstance | null,
+    action: Extract<EffectAction, { type: "summon"; from: "hand" }>,
+    ctx?: PayJudgeContext,
+): boolean {
+    const summonCtx = {
+        ...(ctx?.effectSource !== undefined ? { effectSource: ctx.effectSource } : {}),
+        ...(ctx?.counted ? { counted: (counter: Parameters<NonNullable<PayJudgeContext["counted"]>>[0], s: CardInstance | null) => ctx.counted!(counter, s, 1) } : {}),
+    }
+    const candidates = summonZones(action).flatMap((zone) =>
+        summonZoneCards(board, owner, zone).filter((id) => summonFromHandFreeCandidateMatches(board, owner, self, action, id, zone, summonCtx)),
+    )
+    if (action.countCounter === undefined) return candidates.length > 0
+    const n = countedAmountShared(board, owner, self, action.count ?? 1, action.countCounter, ctx)
+    if (n === 0) return false
+    if (candidates.length < n) return false
+    const maintain = candidates
+        .map((id) => summonMinCores(board, owner, card(id)))
+        .sort((a, b) => a - b)
+        .slice(0, n)
+        .reduce((a, b) => a + b, 0)
+    return board.players[owner].reserve - n >= maintain
+}
+
+// ---- moveCards ----
+
+function effectiveFrom(action: MoveCardsAction): MoveCardsAction["from"] | "tegamoto" {
+    return action.pendingZone ?? action.from
+}
+
+function zoneCardsOf(player: BoardPlayer, from: string): string[] {
+    return from === "hand" ? (player.hand ?? []) : from === "tegamoto" ? player.tegamoto : player.trashCards
+}
+
+function sameNameOnFieldShared(board: Board, pid: PlayerId, id: string): boolean {
+    const c = card(id)
+    return battlers(board.players[pid]).some((s) => card(s.cardId).type === c.type && cardNameIs(s, c.name))
+}
+
+export function moveCardCandidatesShared(
+    board: Board,
+    owner: PlayerId,
+    action: MoveCardsAction,
+    targetInstanceId?: string,
+    selfCardId?: string,
+    ctx?: PayJudgeContext,
+): number[] {
+    const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
+    const player = board.players[zonePid]
+    const from = effectiveFrom(action)
+    const zone = zoneCardsOf(player, from)
+    const { nameIncludes, ...pickRest } = action.pick ?? {}
+    const nameNeedles = nameIncludes === undefined ? undefined : Array.isArray(nameIncludes) ? nameIncludes : [nameIncludes]
+    const nameOk = (id: string): boolean => {
+        if (nameNeedles === undefined) return true
+        const granted = grantedZoneNames(board, zonePid, id)
+        return nameNeedles.some((n) => (from === "trash" ? trashCardNameMatches(id, n, board) : card(id).name.includes(n)) || granted.includes(n))
+    }
+    const zoneCardCost = (id: string): number =>
+        from === "hand" || from === "trash" ? zoneCardCostAs(board, zonePid, card(id), from) ?? card(id).cost : card(id).cost
+    const fchangeAsCostMatches = (id: string): boolean => {
+        if (!(action.dest === "summon" || action.dest === "summonOrPlace") || action.summonedBy !== "fchange") return false
+        const asCost = fchangeCostAs(board, zonePid, id)
+        return asCost !== undefined && matchesPick(id, pickRest, asCost, selfCardId)
+    }
+    const countedForCondition = ctx?.counted
+        ? (counter: Parameters<NonNullable<PayJudgeContext["counted"]>>[0]) => ctx.counted!(counter, null, 1)
+        : undefined
+    return zone
+        .map((id, j) => ({ id, j }))
+        .filter(
+            ({ id }) =>
+                (matchesPick(id, pickRest, from === "hand" || from === "trash" ? zoneCardCost(id) : undefined, selfCardId, board, zonePid) ||
+                    fchangeAsCostMatches(id)) &&
+                nameOk(id) &&
+                (!action.unlessSameNameOnField || !sameNameOnFieldShared(board, owner, id)) &&
+                (action.dest !== "summon" ||
+                    !summonDenial(
+                        board,
+                        {
+                            pid: owner,
+                            cardId: id,
+                            from: from === "hand" ? "hand" : from === "deck" ? "deck" : "trash",
+                            cause: "effect",
+                            mayCombine: true,
+                            ...(action.pay === "cost" ? { paid: true as const } : {}),
+                            ...("ignoreSummonCondition" in action && action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}),
+                        },
+                        ctx?.effectSource,
+                        countedForCondition,
+                    )) &&
+                (action.dest !== "placeNexus" || placeDenial(id, action.pay !== undefined) === null) &&
+                (!action.onlyEventCard || id === targetInstanceId) &&
+                (from !== "trash" || !isTrashCardProtected(id, board)),
+        )
+        .map(({ j }) => j)
+}
+
+function fieldMagicCandidatesShared(board: Board, owner: PlayerId, action: MoveCardsAction, selfCardId?: string): CardInstance[] {
+    const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
+    return board.players[zonePid].field.magics.filter((m) => matchesPick(m.cardId, action.pick, undefined, selfCardId, board, zonePid))
+}
+
+export function moveCardsPayableShared(
+    board: Board,
+    owner: PlayerId,
+    self: CardInstance | null,
+    action: MoveCardsAction,
+    srcType: CardType | undefined,
+    srcColors?: Color[],
+    ctx?: PayJudgeContext,
+): boolean {
+    if (action.upTo && typeof action.count === "number" && action.from === "hand" && action.dest === "trash") return true
+    if (action.upTo && (action.count === "all" || !(action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast"))) {
+        return action.count === "all"
+    }
+    if (action.from === "hand" && action.dest === "trash" && !canDiscardHand(board, action.side === "opponent" ? opponentOf(owner) : owner)) return false
+    if (
+        (action.from === "trash" || action.from === "deck" || action.from === "tegamoto") &&
+        action.dest === "hand" &&
+        action.alsoFrom === undefined &&
+        handGainDenial(board, { pid: owner, from: action.from === "tegamoto" ? "other" : action.from, cause: "effect", srcColors }, ctx?.effectSource)
+    ) {
+        return false
+    }
+    const found =
+        action.from === "fieldMagic"
+            ? fieldMagicCandidatesShared(board, owner, action, self?.cardId).length +
+              (action.alsoFrom === "trash" ? moveCardCandidatesShared(board, owner, { ...action, from: "trash" }, undefined, undefined, ctx).length : 0)
+            : moveCardCandidatesShared(board, owner, action, undefined, undefined, ctx).length +
+              (action.alsoFrom !== undefined
+                  ? moveCardCandidatesShared(board, owner, { ...action, pendingZone: action.alsoFrom }, undefined, undefined, ctx).length
+                  : 0)
+    if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") {
+        return found >= 1
+    }
+    const need =
+        action.countCounter !== undefined
+            ? countedAmountShared(board, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, ctx)
+            : typeof action.count === "number"
+              ? action.count
+              : 1
+    if (action.from === "hand" && action.dest === "trash") {
+        const pid = action.side === "opponent" ? opponentOf(owner) : owner
+        const effective = need - (pid === owner ? ownHandDiscardModFor(board, owner, srcColors, srcType, ctx?.effectSource) : 0)
+        return effective > 0 && found >= effective
+    }
+    return found >= need
+}
+
+// ---- placeCores ----
+
+type PlaceCoresActionShared = Extract<EffectAction, { type: "placeCores" }>
+
+function isLegacyPlaceCoresShared(action: PlaceCoresActionShared): boolean {
+    return (
+        !Array.isArray(action.from) &&
+        (action.from === "void" ||
+            action.from === "reserve" ||
+            action.from === "trash" ||
+            action.from === "self" ||
+            action.from === "field" ||
+            action.from === "destroyed" ||
+            (action.from === "life" && (action.replacedFromVoid === true || action.downTo !== undefined))) &&
+        action.to !== "self" &&
+        action.count !== "any"
+    )
+}
+
+function gainToShared(to: PlaceCoresActionShared["to"]): string {
+    return to === "spirit" || to === "nexus" ? "field" : to
+}
+
+function canMoveSoulFromZoneShared(action: PlaceCoresActionShared): boolean {
+    return (action.from === "reserve" || action.from === "trash") && action.to !== "life" && action.to !== "deckSide" && action.to !== action.from
+}
+
+function lifeCostQueryShared(pid: PlayerId, amount: number, source: CardInstance | null) {
+    return {
+        pid,
+        amount,
+        cause: "cost" as const,
+        actorPid: pid,
+        sourceType: source ? card(source.cardId).type : undefined,
+        sourceInstance: source ?? undefined,
+    }
+}
+
+function canPayLifeShared(board: Board, pid: PlayerId, amount: number, source: CardInstance | null): boolean {
+    return lifeLossAllowed(board, lifeCostQueryShared(pid, amount, source)) >= amount
+}
+
+function availableFromSourceShared(
+    board: Board,
+    owner: PlayerId,
+    from: string,
+    self: CardInstance | null,
+    srcType: CardType | undefined,
+    downTo?: number,
+    includeSoul = false,
+): number {
+    const player = board.players[owner]
+    switch (from) {
+        case "void":
+            return Number.POSITIVE_INFINITY
+        case "life": {
+            if (downTo !== undefined) {
+                const excess = Math.max(0, player.life - downTo)
+                return excess > 0 && canPayLifeShared(board, owner, excess, self) ? excess : 0
+            }
+            if (player.life <= 0) return 0
+            const allowed = lifeLossAllowed(board, {
+                pid: owner,
+                amount: Number.POSITIVE_INFINITY,
+                cause: "effect",
+                actorPid: owner,
+                sourceType: srcType,
+                sourceInstance: self ?? undefined,
+            })
+            return Math.min(player.life, allowed)
+        }
+        case "reserve":
+            return includeSoul ? player.reserve : normalReserveOf(player)
+        case "trash":
+            return includeSoul ? player.trashCores : normalTrashOf(player)
+        case "self":
+            return self ? self.cores : 0
+        case "destroyed":
+            return self ? normalCoresOn(player, self) : 0
+        case "field":
+            return player.field.nexuses.reduce((sum, n) => sum + n.cores, 0) + battlers(player).reduce((sum, s) => sum + s.cores, 0)
+        default:
+            return 0
+    }
+}
+
+function coreGainAllowedShared(
+    board: Board,
+    a: { pid: PlayerId; from: string; to: string; count: number; srcType?: CardType | undefined; srcColors?: Color[] | undefined },
+    ctx?: PayJudgeContext,
+): number {
+    // coreGainBlocked
+    if (a.to === "life") {
+        if ((a.from === "void" || a.from === "reserve") && isEndStepLocked(board, "lifeChargeFromVoidOrReserve")) return 0
+        if (a.from === "void" && hasGlobalConstraint(board, "noVoidToLife")) return 0
+    }
+    if (a.from === "void" && (a.to === "field" || a.to === "reserve") && board.phase !== "core" && hasGlobalConstraint(board, "voidCoreBlockedOutsideCoreStep")) return 0
+    if (a.from === "void") {
+        const colors = a.srcColors ?? ctx?.effectSource?.colors
+        if (
+            hasGlobalConstraint(board, "noVoidCoreGainByEffect", (effect) => {
+                const c = effect.constraint
+                if (c.type !== "noVoidCoreGainByEffect") return false
+                const except = c.exceptSourceColors
+                if (except !== undefined && colors?.some((col) => except.includes(col))) return false
+                return true
+            })
+        ) {
+            return 0
+        }
+    }
+    // coreGainAllowance
+    if (a.from !== "void" && a.from !== "trash") return a.count
+    if (a.to !== "life" && a.to !== "field" && a.to !== "reserve") return a.count
+    let remaining = Number.POSITIVE_INFINITY
+    for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, sourcePid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "coreGainCap") continue
+                if (!entryActive(board, sourcePid, source, effect, level)) continue
+                const c = effect.constraint
+                if (c.side !== "both" && sourcePid === a.pid) continue
+                if (
+                    c.sourceTypes !== undefined &&
+                    !effectSourceTypeMatches(
+                        c.sourceTypes,
+                        a.srcType,
+                        a.srcType !== undefined && ctx?.effectSource?.type === a.srcType ? ctx.effectSource.extraSourceTypes : undefined,
+                    )
+                ) {
+                    continue
+                }
+                if (!c.from.includes(a.from as "void" | "trash") || !c.to.includes(a.to as "life" | "field" | "reserve")) continue
+                if (effect.phase !== undefined && effect.phase !== board.phase) continue
+                if (effect.turn === "own" && board.turnPlayer !== sourcePid) continue
+                if (effect.turn === "opponent" && board.turnPlayer === sourcePid) continue
+                noteCoverage(effect, "globalConstraint")
+                remaining = Math.min(remaining, c.max - (board.coreGainCountThisTurn?.[a.pid] ?? 0))
+            }
+        }
+    }
+    return Math.max(0, Math.min(a.count, remaining))
+}
+
+function placeCoresPoolCandidatesShared(
+    board: Board,
+    owner: PlayerId,
+    self: CardInstance | null,
+    action: PlaceCoresActionShared,
+): CardInstance[] | typeof SELF_REQUIRED {
+    const player = board.players[owner]
+    const pool = action.anyField
+        ? [...battlers(player), ...player.field.nexuses]
+        : action.anySide
+          ? [...player.field.spirits, ...board.players[opponentOf(owner)].field.spirits]
+          : action.to === "spirit"
+            ? fieldCandidates(player, action.filter)
+            : player.field.nexuses
+    const resolvedFilter = normalizeFilterForPay(board, owner, self, action)
+    if (resolvedFilter === SELF_REQUIRED) return SELF_REQUIRED
+    return pool.filter((inst) => matchesTarget(board, owner, inst, resolvedFilter, self?.instanceId) && !coreIntakeRefused(inst, self?.instanceId))
+}
+
+function gatherPayableShared(board: Board, owner: PlayerId, self: CardInstance | null, action: PlaceCoresGatherAction): boolean {
+    const player = board.players[owner]
+    if (action.to === "self") {
+        if (!self || ![...battlers(player), ...player.field.nexuses].some((s) => s.instanceId === self.instanceId)) return false
+    } else if (action.to !== "life" && action.to !== "reserve" && action.to !== "trash") return false
+    if (typeof action.count !== "number") return true
+    const destSelfId = action.to === "self" ? self?.instanceId : undefined
+    const srcFilter =
+        action.filter !== undefined && (action.to as string) !== "spirit" && (action.to as string) !== "nexus" ? normalizeFilterForPay(board, owner, self, action) : undefined
+    const seen = new Set<string>()
+    let cap = 0
+    const addInst = (inst: CardInstance): void => {
+        if (inst.instanceId === destSelfId || seen.has(inst.instanceId)) return
+        if (srcFilter !== undefined && srcFilter !== SELF_REQUIRED && !matchesTarget(board, owner, inst, srcFilter, self?.instanceId)) return
+        seen.add(inst.instanceId)
+        cap += normalCoresOn(player, inst)
+    }
+    const froms = Array.isArray(action.from) ? action.from : [action.from]
+    for (const f of froms) {
+        if (f === "reserve") cap += normalReserveOf(player)
+        else if (f === "trash") cap += (action.count as unknown) === "all" && action.to !== "life" && action.to !== "trash" ? player.trashCores : normalTrashOf(player)
+        else if (f === "life") {
+            if (player.life > 0 && canPayLifeShared(board, owner, 1, self)) cap += player.life
+        } else if (f === "self" && self) addInst(self)
+        else if (f === "ownSpirits") for (const s of player.field.spirits) addInst(s)
+        else if (f === "field") for (const i of [...player.field.nexuses, ...(action.excludeUltimate ? player.field.spirits : battlers(player))]) addInst(i)
+    }
+    return cap >= action.count
+}
+
+// ---- removeCores ----
+
+type RemoveCoresActionShared = Extract<EffectAction, { type: "removeCores" }>
+type RemoveZone = "spirit" | "nexus" | "field" | "reserve" | "trash" | "life"
+const takesSpiritsShared = (from: RemoveZone[]): boolean => from.includes("spirit") || from.includes("field")
+const takesNexusesShared = (from: RemoveZone[]): boolean => from.includes("nexus") || from.includes("field")
+const takesNexusCandidatesShared = (from: RemoveZone[], filter: { kinds?: readonly string[] } | undefined): boolean =>
+    takesNexusesShared(from) && (filter?.kinds === undefined || filter.kinds.includes("nexus"))
+
+export function removeCoresKyokaBonusShared(
+    board: Board,
+    owner: PlayerId,
+    action: RemoveCoresActionShared,
+    srcType: CardType | undefined,
+): number {
+    if (action.kyokaSettled === true) return 0
+    const from = action.from ?? ["spirit"]
+    if ((action.to ?? "reserve") !== "reserve") return 0
+    const takesOpponentsCore = action.side !== "own" && action.side !== "any"
+    if (takesOpponentsCore && coresToOpponentReserveGoToTrash(board, opponentOf(owner), srcType)) return 0
+    if (action.target === "all") return 0
+    if (action.side === "own") return 0
+    if (!takesSpiritsShared(from) || from.includes("life")) return 0
+    if (action.downTo !== undefined || (action.leaveAtLeast !== undefined && action.count === "all")) return 0
+    return kyokaBonus(board, owner, "coreRemove", srcType)
+}
+
+function amountForShared(inst: CardInstance, count: number | "all" | "toLowerLevel", leaveAtLeast: number | undefined): number {
+    if (count === "all") return leaveAtLeast !== undefined ? Math.max(0, inst.cores - leaveAtLeast) : inst.cores
+    if (count === "toLowerLevel") {
+        const level = currentLevel(inst).level
+        if (level <= 1) return 0
+        const lower = card(inst.cardId).levels.find((l) => l.level === level - 1)?.cores ?? null
+        if (lower === null || inst.cores <= lower) return 0
+        return inst.cores - lower
+    }
+    return leaveAtLeast !== undefined ? Math.min(count, Math.max(0, inst.cores - leaveAtLeast)) : count
+}
+
+function defaultRemoveTarget(action: RemoveCoresActionShared): NonNullable<RemoveCoresActionShared["target"]> {
+    if (action.target !== undefined) return action.target
+    const from = action.from ?? ["spirit"]
+    return takesSpiritsShared(from) || takesNexusesShared(from) ? "one" : "spread"
+}
+
+export function removeCoresAchievableCountForPayShared(
+    board: Board,
+    owner: PlayerId,
+    self: CardInstance | null,
+    action: RemoveCoresActionShared,
+    srcColors: Color[] | undefined,
+    srcType: CardType | undefined,
+    ctx?: PayJudgeContext,
+): number {
+    const opp = opponentOf(owner)
+    const countSpec: number | "all" | "toLowerLevel" =
+        action.count === "any"
+            ? "all"
+            : typeof action.count === "number" && action.countCounter !== undefined
+              ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx)
+              : action.count
+    if (action.from?.includes("life")) {
+        if (action.side === "opponent") {
+            if (action.count === "any") {
+                return lifeLossAllowed(board, { pid: opp, amount: board.players[opp].life, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
+            }
+            const wanted = typeof action.downTo === "number" ? board.players[opp].life - action.downTo : typeof countSpec === "number" ? countSpec : 0
+            return lifeLossAllowed(board, { pid: opp, amount: Math.max(0, wanted), cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
+        }
+        if (action.side !== "own") return 0
+        if (action.count === "any") {
+            return lifeLossAllowed(board, { pid: owner, amount: board.players[owner].life, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
+        }
+        if (typeof countSpec !== "number") return 0
+        return canPayLifeShared(board, owner, countSpec, self) ? board.players[owner].life : 0
+    }
+    const toVoidOrLife = action.to === "void" || action.to === "life"
+    if (defaultRemoveTarget(action) === "self") {
+        if (!self) return 0
+        const own = board.players[owner]
+        if (![...battlers(own), ...own.field.nexuses].some((s) => s.instanceId === self.instanceId)) return 0
+        const amount = amountForShared(self, countSpec, action.leaveAtLeast)
+        return toVoidOrLife ? Math.min(amount, normalCoresOn(own, self)) : amount
+    }
+    const from = action.from ?? ["spirit"]
+    const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+    const side = action.side ?? "opponent"
+    const pids: PlayerId[] = side === "own" ? [owner] : side === "any" ? [owner, opp] : [opp]
+    const perInst: number[] = []
+    let zones = 0
+    for (const pid of pids) {
+        const player = board.players[pid]
+        if (from.includes("reserve")) zones += toVoidOrLife ? normalReserveOf(player) : player.reserve
+        if (from.includes("trash")) zones += toVoidOrLife ? normalTrashOf(player) : player.trashCores
+        if (takesSpiritsShared(from)) {
+            const pool = from.includes("field") ? battlers(player) : player.field.spirits
+            for (const s of pool) {
+                if (!matchesTarget(board, pid, s, filter, self?.instanceId)) continue
+                if (!canTakeCoresFrom(board, pid, s, owner, srcColors, srcType, ctx)) continue
+                const allowed = coreRemovalAllowed(
+                    board,
+                    {
+                        ownerPid: pid,
+                        target: s,
+                        amount: s.cores,
+                        cause: "effect",
+                        actorPid: owner,
+                        sourceType: srcType,
+                        ...(action.to === "trash" || action.to === "void" || action.to === "life" ? {} : { toReserve: true as const }),
+                    },
+                    ctx?.effectSource,
+                )
+                perInst.push(Math.max(0, Math.min(allowed, s.cores - (action.leaveAtLeast ?? 0), ...(toVoidOrLife ? [normalCoresOn(player, s)] : []))))
+            }
+        }
+        if (takesNexusCandidatesShared(from, filter)) {
+            for (const n of player.field.nexuses) {
+                if (!matchesTarget(board, pid, n, filter, self?.instanceId)) continue
+                perInst.push(toVoidOrLife ? normalCoresOn(player, n) : n.cores)
+            }
+        }
+    }
+    if (action.targetsCounter !== undefined) {
+        const n = countedAmountShared(board, owner, self, 1, action.targetsCounter, ctx)
+        return perInst.filter((a) => a > 0).length >= n ? (typeof countSpec === "number" ? countSpec : 1) : 0
+    }
+    if (defaultRemoveTarget(action) === "one") return perInst.length > 0 ? Math.max(...perInst) : 0
+    return zones + perInst.reduce((a, b) => a + b, 0)
+}
+
+// ---- moveSoulCore ----
+
+export function moveSoulCoreAllowedShared(
+    soul: SoulCoreLocation | null | undefined,
+    from: "reserve" | "trash" | "self" | "field" | ("reserve" | "trash" | "self" | "field")[] | undefined,
+    to: "reserve" | "trash" | "instance" | "removed" | "life",
+    selfId: string | undefined,
+): boolean {
+    if (soul === null || soul === undefined) return false
+    if (soul.zone === "removed") return false
+    if (to !== "instance" && soul.zone === to) return false
+    if (from !== undefined) {
+        const list = Array.isArray(from) ? from : [from]
+        const matches = list.some(
+            (f) =>
+                (f === "reserve" && soul.zone === "reserve") ||
+                (f === "trash" && soul.zone === "trash") ||
+                (f === "field" && soul.zone === "instance") ||
+                (f === "self" && soul.zone === "instance" && soul.instanceId === selfId),
+        )
+        if (!matches) return false
+    }
+    return true
+}
+
+function findOwnInstance(board: Board, pid: PlayerId, instanceId: string): CardInstance | undefined {
+    const p = board.players[pid]
+    return [...battlers(p), ...p.field.nexuses, ...p.field.combinedBraves].find((s) => s.instanceId === instanceId)
+}
+
+export function moveSoulCoreSourceInstanceShared(
+    board: Board,
+    owner: PlayerId,
+    self: CardInstance | null,
+    fromFilter: TargetFilter | undefined,
+): CardInstance | undefined {
+    const player = board.players[owner]
+    const soul = player.soulCore
+    if (!soul || soul.zone !== "instance") return undefined
+    if (!fromFilter) return findOwnInstance(board, owner, soul.instanceId)
+    const resolved = fromFilter as unknown as ResolvedTargetFilter
+    const pool: CardInstance[] = [...player.field.spirits, ...(resolved.kinds?.includes("ultimate") ? player.field.ultimates : [])]
+    const fromInst = pool.find((inst) => inst.instanceId === soul.instanceId)
+    if (!fromInst) return undefined
+    return matchesTarget(board, owner, fromInst, resolved, self?.instanceId) ? fromInst : undefined
+}
+
+function moveSoulCoreFromFilterOkShared(board: Board, owner: PlayerId, self: CardInstance | null, fromFilter: TargetFilter | undefined): boolean {
+    if (!fromFilter) return true
+    const soul = board.players[owner].soulCore
+    if (soul && soul.zone !== "instance") return true
+    return moveSoulCoreSourceInstanceShared(board, owner, self, fromFilter) !== undefined
+}
+
+export function moveSoulCoreDestinationCandidatesShared(
+    board: Board,
+    owner: PlayerId,
+    self: CardInstance | null,
+    action: Extract<EffectAction, { type: "moveSoulCore" }>,
+): CardInstance[] {
+    const player = board.players[owner]
+    const soul = player.soulCore
+    if (!soul) return []
+    const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+    const ownInstances: CardInstance[] = [...player.field.spirits, ...player.field.nexuses]
+    return (action.target === "self" ? (self ? [self] : []) : ownInstances.filter((inst) => matchesTarget(board, owner, inst, filter, self?.instanceId))).filter(
+        (inst) => !(soul.zone === "instance" && soul.instanceId === inst.instanceId),
+    )
+}
+
+function moveCoresFromSpiritPayableShared(
+    board: Board,
+    owner: PlayerId,
+    self: CardInstance | null,
+    action: Extract<EffectAction, { type: "moveCoresFromSpirit" }>,
+    srcColors: Color[] | undefined,
+    srcType: CardType | undefined,
+    ctx?: PayJudgeContext,
+): boolean {
+    const opp = opponentOf(owner)
+    const pool = action.anySide
+        ? pickAnySideCandidates(board, owner, () => true, srcColors, srcType, "coreRemove", undefined, undefined, ctx)
+        : pickEnemyCandidates(board, opp, Number.POSITIVE_INFINITY, () => true, srcColors, srcType, "coreRemove", undefined, undefined, ctx)
+    const need = action.exactCount ? action.maxCount : 1
+    return pool.some((s) => {
+        const pid = action.anySide ? (board.players.p1.field.spirits.some((x) => x.instanceId === s.instanceId) ? "p1" : "p2") : opp
+        const others = targetableSpirits(board, pid, (x) => x.instanceId !== s.instanceId && !coreIntakeRefused(x, self?.instanceId), undefined, ctx)
+        if (others.length === 0) return false
+        const allowed = Math.min(
+            action.maxCount,
+            s.cores,
+            coreRemovalAllowed(board, { ownerPid: pid, target: s, amount: s.cores, cause: "effect", actorPid: owner, sourceType: srcType }, ctx?.effectSource),
+        )
+        return allowed >= need
+    })
+}
+
+// 「Nコスト支払う」の肩代わりネクサス（effectCostExhaustDiscount）
+export function effectCostDiscountNexusShared(
+    board: Board,
+    owner: PlayerId,
+    sourceCardId: string | undefined,
+): { nexus: CardInstance; amount: number } | null {
+    if (sourceCardId === undefined || !canExhaustNexus(board, owner)) return null
+    const teams = card(sourceCardId).team ?? []
+    for (const nexus of board.players[owner].field.nexuses) {
+        if (nexus.isRested) continue
+        const level = currentLevel(nexus).level
+        for (const e of card(nexus.cardId).effects) {
+            if (e.kind === "effectCostExhaustDiscount" && teams.includes(e.team) && entryActive(board, owner, nexus, e, level)) {
+                return { nexus, amount: e.amount }
+            }
+        }
+    }
+    return null
+}
+
+export function isReserveTollShared(a: EffectAction): a is Extract<EffectAction, { type: "removeCores" }> & { count: number } {
+    return (
+        a.type === "removeCores" &&
+        a.from?.length === 1 &&
+        a.from[0] === "reserve" &&
+        a.to === "trash" &&
+        typeof a.count === "number" &&
+        a.countCounter === undefined &&
+        a.chooser === undefined &&
+        a.reserveOnly === undefined
+    )
+}
+
+// ---- 判定表 ----
+
+export function canPayResolveShared(
+    board: Board,
+    owner: PlayerId,
+    self: CardInstance | null,
+    action: EffectAction,
+    srcColors: Color[] | undefined,
+    srcType: CardType | undefined,
+    ctx?: PayJudgeContext,
+): boolean {
+    switch (action.type) {
+        case "draw": {
+            const count =
+                action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count ?? 1, action.countCounter, ctx) : action.count
+            const drawer = action.side === "opponent" ? opponentOf(owner) : owner
+            return count >= 1 && deckCountOf(board.players[drawer]) >= count
+        }
+        case "discard":
+            if (action.from === "deck") return false
+            return discardPayableShared(board, owner, action, srcColors, srcType, ctx)
+        case "destroyBrave": {
+            if (action.side === "own") {
+                return self !== null && bravesOf(board.players[owner], self).some((b) => b.cardId === action.cardId)
+            }
+            const oppPlayer = board.players[opponentOf(owner)]
+            return battlers(oppPlayer).some((sp) => bravesOf(oppPlayer, sp).length > 0)
+        }
+        case "sequence": {
+            const open = action.actions.findIndex((a) => a.type === "revealOpen")
+            const head = open < 0 ? action.actions : action.actions.slice(0, open + 1)
+            return head.every((a, i) => {
+                if (i > 0 && a.type === "destroy" && a.filter?.lastTarget === true) return true
+                return canPayResolveShared(board, owner, self, a, srcColors, srcType, ctx)
+            })
+        }
+        case "moveSoulCore": {
+            const player = board.players[owner]
+            if (!moveSoulCoreAllowedShared(player.soulCore, action.from, action.to, self?.instanceId)) return false
+            if (!moveSoulCoreFromFilterOkShared(board, owner, self, action.fromFilter)) return false
+            if (action.to !== "instance") return true
+            return moveSoulCoreDestinationCandidatesShared(board, owner, self, action).length > 0
+        }
+        case "timedEffect": {
+            if (action.target === "self" || action.target === "braveHost") return self !== null
+            if (action.target === "lastBuffed" || action.target === "lastTargets" || action.target === "nextAttack") return false
+            if (action.target === "event") return ctx?.eventTarget !== undefined ? findBattlerOnBoard(board, ctx.eventTarget) !== null : true
+            if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs")) return true
+            const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
+            if (filter.kinds === undefined) {
+                const alsoKinds = grantedTargetKinds(board, owner, self)
+                if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
+            }
+            const pids = action.side === "own" ? [owner] : action.side === "both" ? [owner, opponentOf(owner)] : [opponentOf(owner)]
+            if (action.content.some((c) => (c.type === "level" || c.type === "levelCostUp") && c.nexus === true)) {
+                const need = typeof action.count === "number" ? Math.max(1, action.count) : 1
+                const found = pids.reduce(
+                    (n, pid) => n + board.players[pid].field.nexuses.filter((nx) => matchesTarget(board, pid, nx, filter, self?.instanceId)).length,
+                    0,
+                )
+                return found >= need
+            }
+            const need = typeof action.count === "number" ? Math.max(1, action.count) : 1
+            const found = pids.reduce(
+                (n, pid) =>
+                    n +
+                    (pid === owner
+                        ? fieldCandidates(board.players[pid], filter).filter((s) => matchesTarget(board, pid, s, filter, self?.instanceId)).length
+                        : pickEnemyCandidates(
+                              board,
+                              pid,
+                              Number.POSITIVE_INFINITY,
+                              (s) => matchesTarget(board, pid, s, filter, self?.instanceId),
+                              srcColors,
+                              srcType,
+                              "other",
+                              filter,
+                              undefined,
+                              ctx,
+                          ).length),
+                0,
+            )
+            return found >= need
+        }
+        case "bpMinus": {
+            const opp = opponentOf(owner)
+            const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
+            if (filter.kinds === undefined) {
+                const alsoKinds = grantedTargetKinds(board, owner, self)
+                if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
+            }
+            if (action.all) {
+                return targetableSpirits(board, opp, (s) => matchesTarget(board, opp, s, filter, self?.instanceId), filter, ctx).length > 0
+            }
+            const need = action.countCounter !== undefined ? countedAmountShared(board, owner, self, 1, action.countCounter, ctx) : (action.count ?? 1)
+            if (need <= 0) return false
+            return (
+                pickEnemyCandidates(board, opp, Number.POSITIVE_INFINITY, (s) => matchesTarget(board, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter, undefined, ctx)
+                    .length >= need
+            )
+        }
+        case "destroy": {
+            if (action.budget) return false
+            if (action.target === "self") {
+                return self !== null && [...battlers(board.players[owner]), ...board.players[owner].field.nexuses].some((s) => s.instanceId === self.instanceId)
+            }
+            if (action.nexus === "only") return action.count === "any" || destroyNexusCandidateCountForPay(board, owner, action, srcType, ctx) >= (action.count ?? 1)
+            return action.count === "any" || destroyCandidateCountForPay(board, owner, self?.instanceId, action, srcColors, srcType, ctx) >= (action.count ?? 1)
+        }
+        case "return": {
+            if (action.to !== "hand") {
+                if (action.to === "deckBottom" && action.target === "self") {
+                    return (
+                        self !== null &&
+                        battlers(board.players[owner]).some((s) => s.instanceId === self.instanceId) &&
+                        bounceDenial(board, owner, self, "deckBottom", true, ctx?.effectSource) === null
+                    )
+                }
+                return returnToDeckTopCandidateCountForPay(board, owner, self?.instanceId, action, srcColors, srcType, ctx) >= (typeof action.count === "number" ? action.count : 1)
+            }
+            if (action.costBudget !== undefined) return true
+            if (action.target === "self") {
+                return (
+                    self !== null &&
+                    battlers(board.players[owner]).some((s) => s.instanceId === self.instanceId) &&
+                    bounceDenial(board, owner, self, "hand", true, ctx?.effectSource) === null
+                )
+            }
+            if (action.target === "selfBrave") return self !== null && (self.braveRefs?.length ?? 0) >= 1
+            if (action.target === "ownBrave") return ownBraveCandidates(board, owner, self, action.filter).length >= (action.count ?? 1)
+            const need = action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count ?? 1, action.countCounter, ctx) : (action.count ?? 1)
+            return returnToHandCandidateCountForPay(board, owner, self?.instanceId, action, srcColors, srcType, ctx) >= need
+        }
+        case "removeCores": {
+            if (action.count === "any") return true
+            const achievable = removeCoresAchievableCountForPayShared(board, owner, self, action, srcColors, srcType, ctx)
+            if (typeof action.count !== "number") {
+                const spirits = board.players[action.side === "own" ? owner : opponentOf(owner)].field.spirits.length
+                return achievable >= 1 && (action.targets === undefined || spirits >= action.targets)
+            }
+            const need =
+                (action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx) : action.count) +
+                removeCoresKyokaBonusShared(board, owner, action, srcType)
+            return achievable >= need
+        }
+        case "exhaust": {
+            if (action.target === "self") return self !== null && !self.isRested && !costExhaustLocked(board, owner, self)
+            if (action.count === "any") return true
+            if (action.nexusOnly) {
+                return (
+                    !hasNexusEffectImmunity(board, owner, srcType, ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst) &&
+                    canExhaustNexus(board, owner) &&
+                    board.players[owner].field.nexuses.filter((n) => !n.isRested).length >= (action.count ?? 1)
+                )
+            }
+            if (action.side === "own") {
+                const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+                const count = board.players[owner].field.spirits.filter(
+                    (s) => !s.isRested && !costExhaustLocked(board, owner, s) && matchesTarget(board, owner, s, filter, self?.instanceId),
+                ).length
+                return count >= (action.count ?? 1)
+            }
+            const need = action.countFromBofu
+                ? self
+                    ? bofuCountFor(board, owner, self)
+                    : 0
+                : (action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count ?? 1, action.countCounter, ctx) : (action.count ?? 1)) +
+                  (action.anySide || action.nexus || action.all ? 0 : kyokaBonus(board, owner, "exhaust", srcType))
+            if (need <= 0) return false
+            const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+            const opp = opponentOf(owner)
+            return board.players[opp].field.spirits.filter((s) => !costExhaustLocked(board, opp, s) && matchesTarget(board, opp, s, filter, self?.instanceId)).length >= need
+        }
+        case "refresh": {
+            const refreshable = (s: CardInstance) => srcType === undefined || !refreshBlockedByRule(board, owner, s, { by: "effect", sourceType: srcType })
+            if (action.target === "self") return self !== null && refreshable(self)
+            if (action.eventTargetOnly) {
+                return ctx?.eventTarget !== undefined && board.players[owner].field.spirits.some((s) => s.instanceId === ctx.eventTarget && s.isRested)
+            }
+            if (action.all) {
+                const ids = (action.filter as { instanceIn?: string[] } | undefined)?.instanceIn
+                return ids !== undefined && battlers(board.players[owner]).some((s) => ids.includes(s.instanceId) && s.isRested && refreshable(s))
+            }
+            const filter = normalizeFilterForPay(board, owner, self, action)
+            if (filter === SELF_REQUIRED) return false
+            const candidates = targetableSpirits(board, owner, (s) => matchesTarget(board, owner, s, filter, self?.instanceId), filter, ctx).filter(
+                (s) => s.instanceId !== ctx?.excludedInstanceId && refreshable(s),
+            )
+            return ctx?.excludedInstanceId !== undefined && typeof action.count === "number" ? candidates.length >= action.count : candidates.length > 0
+        }
+        case "placeCores": {
+            if (!isLegacyPlaceCoresShared(action)) return gatherPayableShared(board, owner, self, action as PlaceCoresGatherAction)
+            const downToNeed = action.from === "life" && action.downTo !== undefined ? board.players[owner].life - action.downTo : undefined
+            if (downToNeed !== undefined && (downToNeed <= 0 || !canPayLifeShared(board, owner, downToNeed, self))) return false
+            const need =
+                action.upTo === true
+                    ? 0
+                    : downToNeed !== undefined
+                      ? downToNeed
+                      : action.to === "life" && action.fillTo !== undefined
+                        ? Math.max(0, action.fillTo - board.players[owner].life)
+                        : action.countCounter !== undefined && typeof action.count === "number"
+                          ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx, action.countMax)
+                          : typeof action.count === "number"
+                            ? action.count
+                            : 1
+            if (need > 0 && coreGainAllowedShared(board, { pid: owner, from: action.from as string, to: gainToShared(action.to), count: need, srcType, srcColors }, ctx) < need) {
+                return false
+            }
+            if (action.to === "spirit" || action.to === "nexus") {
+                if (action.target === "self") {
+                    if (!self) return false
+                    if (![...battlers(board.players[owner]), ...board.players[owner].field.nexuses].some((s) => s.instanceId === self.instanceId)) return false
+                } else {
+                    const candidates = placeCoresPoolCandidatesShared(board, owner, self, action)
+                    if (candidates === SELF_REQUIRED || candidates.length < (action.target === "all" ? 1 : (action.targets ?? 1))) return false
+                }
+            }
+            if (action.from === "reserve" || action.from === "trash" || action.from === "self" || action.from === "field") {
+                if (need > 0 && typeof action.count === "number" && availableFromSourceShared(board, owner, action.from, self, srcType, undefined, canMoveSoulFromZoneShared(action)) < action.count) {
+                    return false
+                }
+            }
+            return true
+        }
+        case "summon":
+            if (action.from !== "hand") return false
+            return summonFromHandPayableShared(board, owner, self, action, ctx)
+        case "moveCards":
+            return moveCardsPayableShared(board, owner, self, action, srcType, srcColors, ctx)
+        case "moveCoresFromSpirit":
+            return moveCoresFromSpiritPayableShared(board, owner, self, action, srcColors, srcType, ctx)
+        case "endBattle":
+            return board.battle !== null
+        case "negateOpponentEffectsOnOwnOne":
+            return board.players[owner].field.spirits.length + board.players[owner].field.ultimates.length > 0
+        case "magicFreeUseFromHandOrTegamoto":
+            return magicFreeUseCandidates(board, owner, action).all.length > 0
+        default:
+            return false
+    }
+}
+
+const UNPAYABLE_REASONS_SHARED: Partial<Record<EffectAction["type"], string>> = {
+    draw: "ドローできるデッキの枚数がない",
+    discard: "破棄できるカードが足りない",
+    timedEffect: "指定できるスピリットがいない",
+    destroy: "破壊するスピリットがいない",
+    moveSoulCore: "移せる[ソウルコア]がない",
+    return: "デッキに戻すカードがない",
+    removeCores: "移せるコアが足りない",
+    moveCoresFromSpirit: "コアを移動できる相手のスピリットがいない",
+    placeCores: "置けるコアが足りない",
+    refresh: "回復させる対象がいない",
+    summon: "バーストのカードを召喚できない",
+    destroyBrave: "破壊できる合体中のブレイヴがいない",
+    magicFreeUseFromHandOrTegamoto: "コストを支払わずに使用できるマジックカードがない",
+    bpMinus: "指定できるスピリットがいない",
+    endBattle: "バトル中ではない",
+    negateOpponentEffectsOnOwnOne: "指定できるスピリットがいない",
+}
+
+function destroyUnpayableReasonShared(a: Extract<EffectAction, { type: "destroy" }>): string {
+    if (a.target === "self") return "このスピリットがフィールドにいない"
+    return a.nexus === "only" ? "破壊するネクサスがない" : "破壊するスピリットがいない"
+}
+
+function summonUnpayableReasonShared(action: Extract<EffectAction, { type: "summon"; from: "hand" }>): string {
+    const zones = summonZones(action)
+        .map((z) => (z === "hand" ? "手札" : z === "tegamoto" ? "手元" : "トラッシュ"))
+        .join("/")
+    return `${zones}に召喚できるカードがない`
+}
+
+function moveCardsUnpayableReasonShared(a: MoveCardsAction): string {
+    const zone = a.from === "hand" ? "手札" : a.from === "trash" ? "トラッシュ" : "オープンしたカード"
+    if (a.dest === "trash") return `${zone}に破棄できるカードがない`
+    if (a.dest === "summon") return `${zone}に召喚できるカードがない`
+    if (a.dest === "hand") return `${zone}に回収できるカードがない`
+    if (a.dest === "deckTop" || a.dest === "deckBottom") return `${zone}にデッキへ戻せるカードがない`
+    if (a.dest === "fieldMagic") return `${zone}にフィールドへ置けるカードがない`
+    return `${zone}に動かせるカードがない`
+}
+
+export function unpayableReasonShared(
+    board: Board,
+    owner: PlayerId,
+    self: CardInstance | null,
+    action: EffectAction,
+    srcColors: Color[] | undefined,
+    srcType: CardType | undefined,
+    ctx?: PayJudgeContext,
+): string | null {
+    if (canPayResolveShared(board, owner, self, action, srcColors, srcType, ctx)) return null
+    if (action.type === "sequence") {
+        for (const a of action.actions) {
+            const r = unpayableReasonShared(board, owner, self, a, srcColors, srcType, ctx)
+            if (r !== null) return r
+        }
+    }
+    if (action.type === "exhaust") {
+        if (action.target === "self") return "このスピリットが疲労している"
+        if (action.nexusOnly) return "疲労させられる自分のネクサスがない"
+        return action.side === "own" ? "疲労させられる自分のスピリットがいない" : "疲労させられる相手のスピリットが指定数いない"
+    }
+    if (action.type === "moveCards") return moveCardsUnpayableReasonShared(action)
+    if (action.type === "destroy") return destroyUnpayableReasonShared(action)
+    if (action.type === "return" && action.to === "hand") return "手札に戻すスピリットがいない"
+    if (action.type === "summon" && action.from === "hand") return summonUnpayableReasonShared(action)
+    return UNPAYABLE_REASONS_SHARED[action.type] ?? "条件を満たさない"
+}
+
+// ---- judgePay ----
+
+function needsPaidDestination(then: EffectAction): boolean {
+    const filter = (then as { filter?: TargetFilter }).filter
+    return filter?.maxBpOfPaidDestination === true || filter?.paidDestination === true
+}
+
+function bindPaidDestination(then: EffectAction, instanceId: string): EffectAction {
+    const filter: TargetFilter = { ...(then as { filter?: TargetFilter }).filter }
+    if (filter.maxBpOfPaidDestination === true) {
+        delete filter.maxBpOfPaidDestination
+        filter.maxBpOfInstance = instanceId
+    }
+    if (filter.paidDestination === true) {
+        delete filter.paidDestination
+        filter.instanceIn = filter.instanceIn === undefined ? [instanceId] : filter.instanceIn.filter((id) => id === instanceId)
+    }
+    return { ...then, filter } as EffectAction
+}
+
+function needsPaidSource(then: EffectAction): boolean {
+    return (then as { filter?: TargetFilter }).filter?.maxCostOfPaidSource === true
+}
+
+function bindPaidSourceCost(then: EffectAction, maxCost: number): EffectAction {
+    const filter: TargetFilter = { ...(then as { filter?: TargetFilter }).filter }
+    if (filter.maxCostOfPaidSource === true) {
+        delete filter.maxCostOfPaidSource
+        const prevMax = filter.cost?.max
+        filter.cost = { ...filter.cost, max: prevMax === undefined ? maxCost : Math.min(prevMax, maxCost) }
+    }
+    return { ...then, filter } as EffectAction
+}
+
+function needsPaidSpirit(then: EffectAction): boolean {
+    return (
+        (then.type === "destroy" && then.budget?.atLeast === "paidCost") ||
+        (then.type === "placeCores" && then.from === "paidSpirit") ||
+        (then.type === "activateBurstIgnoringCondition" && (then.filter?.maxCostAsPaid === true || then.filter?.sameColorAsPaid === true))
+    )
+}
+
+// ソウルコアの原始の移動（数値と所在だけ。ログ・誘発は出さない）
+function moveSoulCorePrimitiveShared(player: BoardPlayer, to: SoulCoreLocation, board: Board, owner: PlayerId): void {
+    const from = player.soulCore
+    if (!from) return
+    const dec = (loc: SoulCoreLocation): void => {
+        if (loc.zone === "reserve") player.reserve -= 1
+        else if (loc.zone === "trash") player.trashCores -= 1
+        else if (loc.zone === "life") player.life -= 1
+        else if (loc.zone === "instance") {
+            const inst = findOwnInstance(board, owner, loc.instanceId)
+            if (inst) {
+                inst.cores -= 1
+                delete inst.soulCoreOn
+            }
+        }
+    }
+    const inc = (loc: SoulCoreLocation): void => {
+        if (loc.zone === "reserve") player.reserve += 1
+        else if (loc.zone === "trash") player.trashCores += 1
+        else if (loc.zone === "life") player.life += 1
+        else if (loc.zone === "instance") {
+            const inst = findOwnInstance(board, owner, loc.instanceId)
+            if (inst) {
+                inst.cores += 1
+                inst.soulCoreOn = true
+            }
+        }
+    }
+    dec(from)
+    player.soulCore = to
+    inc(to)
+}
+
+function paidDestinationOkShared(
+    board: Board,
+    owner: PlayerId,
+    self: CardInstance | null,
+    cost: EffectAction,
+    then: EffectAction,
+    srcColors: Color[] | undefined,
+    srcType: CardType | undefined,
+    ctx?: PayJudgeContext,
+): boolean {
+    if (cost.type !== "moveSoulCore" || cost.to !== "instance") return false
+    const original = board.players[owner].soulCore
+    if (!original) return false
+    if (ctx?.refreshContinuous) {
+        // サーバー：実盤面で仮に移して継続効果を作り直し、finally で必ず戻す（従来と同じ）
+        return moveSoulCoreDestinationCandidatesShared(board, owner, self, cost).some((dest) => {
+            try {
+                moveSoulCorePrimitiveShared(board.players[owner], { zone: "instance", instanceId: dest.instanceId }, board, owner)
+                ctx.refreshContinuous!(board)
+                return canPayResolveShared(board, owner, self, bindPaidDestination(then, dest.instanceId), srcColors, srcType, ctx)
+            } finally {
+                moveSoulCorePrimitiveShared(board.players[owner], original, board, owner)
+                ctx.refreshContinuous!(board)
+            }
+        })
+    }
+    // クライアント：GameView を汚さないよう写しで仮に移す（コア数・所在から Lv/BP は再計算される）
+    const clone = structuredClone(board) as Board
+    const cloneSelf = self ? (findOwnInstance(clone, owner, self.instanceId) ?? self) : null
+    return moveSoulCoreDestinationCandidatesShared(clone, owner, cloneSelf, cost).some((dest) => {
+        const player = clone.players[owner]
+        const before = player.soulCore
+        if (!before) return false
+        moveSoulCorePrimitiveShared(player, { zone: "instance", instanceId: dest.instanceId }, clone, owner)
+        try {
+            return canPayResolveShared(clone, owner, cloneSelf, bindPaidDestination(then, dest.instanceId), srcColors, srcType, ctx)
+        } finally {
+            moveSoulCorePrimitiveShared(player, before, clone, owner)
+        }
+    })
+}
+
+function narrowCostByLastRecordShared(
+    board: Board,
+    owner: PlayerId,
+    self: CardInstance | null,
+    action: PayAction,
+    cost: EffectAction,
+): EffectAction | "none" | null {
+    const then = action.then
+    if (then.type === "destroy" && typeof then.budget?.atLeast === "number") {
+        if (cost.type !== "destroy" || cost.side !== "own") return null
+        const oppSpirits = board.players[opponentOf(owner)].field.spirits
+        if (oppSpirits.length === 0) return "none"
+        const sum = oppSpirits.reduce((s, sp) => s + instBaseCost(sp), 0)
+        return { ...cost, filter: { ...cost.filter, cost: { ...cost.filter?.cost, max: sum } } }
+    }
+    if (then.type !== "destroy" || then.side === "own" || then.filter === undefined) return null
+    const same = then.filter.sameCostAsLast === true
+    if (!same && then.filter.maxCostAsLast !== true) return null
+    const opp = opponentOf(owner)
+    const costs = board.players[opp].field.spirits
+        .filter((s) => matchesTarget(board, opp, s, then.filter as unknown as ResolvedTargetFilter, self?.instanceId))
+        .map((s) => instBaseCost(s))
+    if (costs.length === 0) return "none"
+    const axis = same ? { in: [...new Set(costs)] } : { min: Math.min(...costs) }
+    if (cost.type === "destroy" && cost.side === "own") {
+        return { ...cost, filter: { ...cost.filter, cost: { ...cost.filter?.cost, ...axis } } }
+    }
+    return null
+}
+
+function coreCostVanishesSelfShared(
+    board: Board,
+    owner: PlayerId,
+    self: CardInstance,
+    cost: EffectAction,
+    ctx?: PayJudgeContext,
+): boolean {
+    if (cost.type === "moveSoulCore") {
+        return soulCoreOnInstance(board.players[owner], self.instanceId) && self.cores - 1 < instMinLevelCores(self)
+    }
+    if (cost.type === "removeCores" && cost.target === "self" && cost.side === "own") {
+        if (cost.count === "all") return true
+        if (typeof cost.count === "number") {
+            const need = cost.countCounter !== undefined ? countedAmountShared(board, owner, self, cost.count, cost.countCounter, ctx) : cost.count
+            return self.cores - need < instMinLevelCores(self)
+        }
+    }
+    return false
+}
+
+function soulCoreToTrashTreatedAsPaidShared(board: Board, owner: PlayerId, self: CardInstance | null, cost: EffectAction): boolean {
+    if (cost.type !== "moveSoulCore" || cost.to !== "trash" || self === null) return false
+    const c = card(self.cardId)
+    if (c.type !== "spirit") return false
+    return timedPlayerRules(board, owner).some((r) => r.type === "treatSoulCorePaidToTrashForPid" && c.name.includes(r.nameContains))
+}
+
+function anyCapacityShared(
+    board: Board,
+    owner: PlayerId,
+    self: CardInstance | null,
+    cost: EffectAction,
+    ctx?: PayJudgeContext,
+): number | undefined {
+    if (cost.type === "removeCores" && cost.count === "any") {
+        return removeCoresAchievableCountForPayShared(board, owner, self, cost, undefined, undefined, ctx)
+    }
+    if (cost.type === "moveCards" && cost.upTo && typeof cost.count === "number" && cost.from === "hand" && cost.dest === "trash") {
+        if (!canDiscardHand(board, owner)) return 0
+        return Math.min(cost.count, moveCardCandidatesShared(board, owner, cost, undefined, self?.cardId, ctx).length)
+    }
+    if (cost.type === "moveCards" && cost.count === "all" && cost.upTo) {
+        if (cost.from === "hand" && cost.dest === "trash" && !canDiscardHand(board, owner)) return 0
+        return moveCardCandidatesShared(board, owner, cost, undefined, self?.cardId, ctx).length
+    }
+    if (cost.type === "return" && cost.to === "deckBottom" && cost.count === "any" && cost.side === "own") {
+        const candidates = ownSideBounceCandidates(board, owner, self?.instanceId, (cost.filter ?? {}) as unknown as ResolvedTargetFilter, "deckTop", ctx).length
+        return Math.min(candidates, deckCountOf(board.players[owner]))
+    }
+    if (cost.type === "destroy" && cost.side === "own" && cost.count === "any") {
+        return ownSideDestroyCandidates(board, owner, self?.instanceId, (cost.filter ?? {}) as unknown as ResolvedTargetFilter, ctx).length
+    }
+    return undefined
+}
+
+export function judgePayShared(
+    board: Board,
+    owner: PlayerId,
+    self: CardInstance | null,
+    action: PayAction,
+    srcColors: Color[] | undefined,
+    srcType: CardType | undefined,
+    ctx?: PayJudgeContext,
+    skipThen = false,
+): { cost: EffectAction; reason: string | null } {
+    let c: EffectAction = action.cost.type === "destroy" && action.cost.nexus === "only" ? { ...action.cost, asCost: true } : action.cost
+    const narrowed = narrowCostByLastRecordShared(board, owner, self, action, c)
+    if (narrowed !== null) {
+        if (narrowed === "none") {
+            return { cost: c, reason: action.then.type === "activateBurstIgnoringCondition" ? "発動できるバーストがない" : "破壊する相手のスピリットがいない" }
+        }
+        c = narrowed
+        skipThen = true
+    }
+    if (action.costOnly) skipThen = true
+    if (action.cost.type === "revealOpen") skipThen = true
+    const soulPaidAsIf = soulCoreToTrashTreatedAsPaidShared(board, owner, self, c)
+    if (soulPaidAsIf) {
+        // ソウルコアをトラッシュに置いたものとして扱うのでコストの成立判定は不要
+    } else if (isReserveTollShared(c)) {
+        const assist = effectCostDiscountNexusShared(board, owner, self?.cardId)
+        if (costPayPlan(board, owner, Math.max(0, c.count - (assist?.amount ?? 0))) === null) {
+            return { cost: c, reason: UNPAYABLE_REASONS_SHARED.removeCores ?? "コアが足りない" }
+        }
+    } else {
+        const costReason = unpayableReasonShared(board, owner, self, c, srcColors, srcType, ctx)
+        if (costReason !== null) return { cost: c, reason: costReason }
+    }
+    if (!skipThen && !soulPaidAsIf && self && coreCostVanishesSelfShared(board, owner, self, c, ctx) && (action.then.type === "renjin" || ("target" in action.then && action.then.target === "self"))) {
+        return { cost: c, reason: "効果を受けるこのスピリットが消滅する" }
+    }
+    if (!skipThen && !soulPaidAsIf && self && action.thenLevels !== undefined) {
+        const delta = c.type === "moveSoulCore" && soulCoreOnInstance(board.players[owner], self.instanceId) ? 1 : 0
+        const lvAfter = currentLevel({ ...self, cores: Math.max(0, self.cores - delta) }).level
+        if (!action.thenLevels.includes(lvAfter)) {
+            return { cost: c, reason: "コストを支払うと効果を発揮できるLvを満たさなくなる" }
+        }
+    }
+    if (needsPaidDestination(action.then) && !skipThen) {
+        const ok = paidDestinationOkShared(board, owner, self, c, action.then, srcColors, srcType, ctx)
+        return {
+            cost: c,
+            reason: ok ? null : action.then.type === "destroy" ? "破壊する相手のスピリットがいない" : action.then.type === "refresh" ? "回復させる対象がいない" : "条件を満たすスピリットがいない",
+        }
+    }
+    if (needsPaidSource(action.then) && !skipThen) {
+        const src = c.type === "moveSoulCore" ? moveSoulCoreSourceInstanceShared(board, owner, self, c.fromFilter) : undefined
+        const ok = src !== undefined && canPayResolveShared(board, owner, self, bindPaidSourceCost(action.then, instBaseCost(src)), srcColors, srcType, ctx)
+        return { cost: c, reason: ok ? null : action.then.type === "destroy" ? "破壊する相手のスピリットがいない" : "条件を満たすスピリットがいない" }
+    }
+    if (needsPaidSpirit(action.then) && !skipThen) {
+        // 払ったスピリットの値を要る形は共有判定の範囲外（supported で落ち、サーバー従来判定へ戻る）
+        return { cost: c, reason: "条件を満たすスピリットがいない" }
+    }
+    const thenReason = (): string | null => (skipThen ? null : unpayableReasonShared(board, owner, self, action.then, srcColors, srcType, ctx))
+    const capacity = anyCapacityShared(board, owner, self, c, ctx)
+    if (capacity === undefined) return { cost: c, reason: thenReason() }
+    if (skipThen) return { cost: c, reason: null }
+    const thenOk = (): boolean => canPayResolveShared(board, owner, self, action.then, srcColors, srcType, ctx)
+    const probe = ctx?.movedProbe ?? ((_max: number, fn: () => boolean) => fn())
+    let max = capacity
+    while (max >= 0 && !probe(max, thenOk)) max--
+    if (max < 0) return { cost: c, reason: thenReason() ?? "条件を満たさない" }
+    c = c.type === "moveCards" ? { ...c, count: max } : ({ ...c, anyMax: max } as EffectAction)
+    return { cost: c, reason: null }
+}
+
+export function unpayablePayReasonShared(
+    board: Board,
+    owner: PlayerId,
+    action: PayAction,
+    source: CardData,
+    self: CardInstance | null = null,
+    ctx?: PayJudgeContext,
+): string | null {
+    const skipThen = JSON.stringify(action.then).includes('"eventTargetOnly"')
+    return judgePayShared(board, owner, self, action, source.colors, source.type, ctx, skipThen).reason
+}
+
+// chooseActionMode viableOnly の提示絞り（共有版）
+export function viableModeIndexesShared(
+    board: Board,
+    owner: PlayerId,
+    self: CardInstance | null,
+    action: Extract<EffectAction, { type: "chooseActionMode" }>,
+    srcColors: Color[] | undefined,
+    srcType: CardType | undefined,
+    ctx?: PayJudgeContext,
+): number[] | null {
+    if (!action.viableOnly) return null
+    return action.modes.flatMap((m, i) => {
+        const only = m.actions.length === 1 ? m.actions[0]! : null
+        const ok =
+            only?.type === "pay"
+                ? judgePayShared(board, owner, self, only, srcColors, srcType, ctx).reason === null
+                : canPayResolveShared(board, owner, self, { type: "sequence", actions: m.actions }, srcColors, srcType, ctx)
+        return ok ? [i] : []
+    })
+}
+
