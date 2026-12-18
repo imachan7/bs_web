@@ -8,13 +8,17 @@ import { ownHandKeyword, zoneSpiritEffectsDisabled, flashHandSummonKind, hasKeyw
 import { handBurstEffectDenial } from "../../../shared/handBurstEffect"
 import { minLevelCores } from "../../../shared/rules/activation"
 import { payableFieldCores, payingAltPay } from "./paying"
+import { deferredStatOffset } from "./deferredStats"
 import { master, UiState, $ } from "../renderer"
 
 export function renderHand(view: GameView, ui: UiState): void {
     const handEl = $("hand")
     handEl.innerHTML = ""
-    const hand = view.players[view.you].hand
-    if (!hand) return
+    const rawHand = view.players[view.you].hand
+    if (!rawHand) return
+    // ドロー演出の順番が来るまで、新しく引いた末尾のカードを手札に表示しない（#1500）
+    const hiddenDrawn = deferredStatOffset(view.you, "hand")
+    const hand = hiddenDrawn > 0 ? rawHand.slice(0, Math.max(0, rawHand.length - hiddenDrawn)) : rawHand
 
     // 効果解決中の選択待ち（自分宛・kind:"card"・cardZone:"hand"）：候補インデックスをハイライトする
     const handChoiceIndices =

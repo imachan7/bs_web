@@ -843,8 +843,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                         label: ev.cardName,
                         detail: extractLogDetail(ev.logAt),
                         tone: isCounter ? "blue" : "gold",
-                        // 結果が軽い（ドローなど）ならカットインが終わったら進む
-                        ...(isLightEffectDetail(extractLogDetail(ev.logAt)) ? { holdMs: 1000, noStretch: true } : { holdMs: 1200 }),
+                        // 結果が軽い（ドローなど）ならカットイン（1350ms）が終わったら進む
+                        ...(isLightEffectDetail(extractLogDetail(ev.logAt)) ? { holdMs: 1350, noStretch: true } : { holdMs: 1200 }),
                         derived: markDerived(),
                         deferChoice: true,
                         run: () => playMagicCastVfx(card, ev.cardName, ev.timing, isMine, mode, false),
@@ -873,8 +873,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                         label: ev.cardName,
                         detail: extractLogDetail(ev.logAt),
                         tone: "gold",
-                        // 結果が軽い（ドローなど）ならカットインが終わったら進む
-                        ...(isLightEffectDetail(extractLogDetail(ev.logAt)) ? { holdMs: 1000, noStretch: true } : { holdMs: 1200 }),
+                        // 結果が軽い（ドローなど）ならカットイン（1350ms）が終わったら進む
+                        ...(isLightEffectDetail(extractLogDetail(ev.logAt)) ? { holdMs: 1350, noStretch: true } : { holdMs: 1200 }),
                         derived: markDerived(),
                         deferChoice: true,
                         run: () => playMagicCastVfx(card, ev.cardName, ev.timing, isMine, mode, true),
@@ -1135,13 +1135,17 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
             const hadBurstActivation = newEvents.some((e) => e.type === "burst" && e.pid === pid)
             const addedTrash = pv.trashCards.slice(snap.current.trashLen[pid])
 
+            // 両プレイヤーが同名（合言葉ルームの既定名など）でも同じログ行で2回発火しないよう、本人の盤面変化と合わせて判定する（#1500）
+            const didDiscard = addedTrash.length > 0 || (prevSet && !currSet)
             const overwritePrefix = `${pv.name}は既にセットしていたバースト（`
-            const overwriteLine = addedLogsForBurst.find((l) => l.startsWith(overwritePrefix) && l.endsWith("）をトラッシュに置いた。"))
+            const overwriteLine = prevSet && addedTrash.length > 0
+                ? addedLogsForBurst.find((l) => l.startsWith(overwritePrefix) && l.endsWith("）をトラッシュに置いた。"))
+                : undefined
             const overwriteName = overwriteLine
                 ? overwriteLine.slice(overwritePrefix.length, -"）をトラッシュに置いた。".length)
                 : null
 
-            const effectDiscardLogged = addedLogsForBurst.some(
+            const effectDiscardLogged = didDiscard && addedLogsForBurst.some(
                 (l) =>
                     l.endsWith(`：${pv.name}のバーストを破棄した。`) ||
                     (l.startsWith(`${pv.name}は`) && l.endsWith("のコストとして自分のバーストを破棄した。")),
@@ -1166,7 +1170,9 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                     if (matchId) discardedCard = master(matchId)
                 }
                 const cardName = overwriteName ?? discardedCard?.name ?? "バースト"
+                const holdTrash = addedTrash.length > 0
                 holdDeferredStat(pid, "burst", 1, isMine ? (prevCardId ?? discardedCard?.cardId) : undefined)
+                if (holdTrash) holdDeferredStat(pid, "trash", 1)
                 deferredHeld = true
                 queue.push({
                     badge: "バースト破棄",
@@ -1177,13 +1183,15 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                     derived: markDerived(),
                     run: () => {
                         releaseDeferredStat(pid, "burst", 1)
+                        if (holdTrash) releaseDeferredStat(pid, "trash", 1)
                         playBurstDiscardVfx(discardedCard, cardName, isMine)
                     },
                 })
             }
 
             const burstSetLogged = addedLogsForBurst.some((l) => l === `${pv.name}はバーストをセットした。`)
-            if ((!prevSet && currSet) || burstSetLogged) {
+            const didBurstSet = currSet && (!prevSet || overwriteName !== null)
+            if (didBurstSet && ((!prevSet && currSet) || burstSetLogged)) {
                 const showCenterNotice = burstSetLogged && mode === "on" && !majorCutinShown && isIdle
                 queue.push({
                     badge: "バーストセット",

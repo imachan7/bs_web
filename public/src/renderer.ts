@@ -641,6 +641,9 @@ setDeferredStatsListener((releasedPid, key) => {
         renderBurst("opp-burst", lastInfoView, opp, false)
         renderBurst("my-burst", lastInfoView, you, true)
     }
+    if (key === undefined || key === "hand") {
+        renderHand(lastInfoView, lastInfoUi)
+    }
 })
 
 function processNewEvents(view: GameView): Set<PlayerId> {

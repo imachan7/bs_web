@@ -4,7 +4,7 @@
 import type { PlayerId } from "../../../server/src/type"
 import { onVfxQueueIdle } from "./vfx/queue"
 
-export type DeferredStatKey = "life" | "deck" | "hand" | "burst"
+export type DeferredStatKey = "life" | "deck" | "hand" | "burst" | "trash"
 
 const HOLD_MAX_MS = 12000
 // `${pid}:${key}` -> まだ対応する演出の順番が来ていないぶんの加算差分

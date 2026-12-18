@@ -154,10 +154,11 @@ export function renderInfo(
     const myChoiceCandidates = view.pendingChoice?.pid === view.you ? (view.pendingChoice.candidates ?? []) : []
     const zoneChoice = (zone: "reserve" | "trash"): string | undefined =>
         myChoiceCandidates.includes(coreZoneChoiceId(zone, pid)) ? coreZoneChoiceId(zone, pid) : undefined
-    // 演出キュー待ちのライフ・デッキ・手札・バーストの変化がある間は変化前の値で出す（#1114・#1500）
+    // 演出キュー待ちのライフ・デッキ・手札・バースト・トラッシュの変化がある間は変化前の値で出す（#1114・#1500）
     const displayLife = p.life + deferredStatOffset(pid, "life")
     const displayDeck = p.deckCount + deferredStatOffset(pid, "deck")
     const displayHand = Math.max(0, p.handCount - deferredStatOffset(pid, "hand"))
+    const displayTrash = Math.max(0, p.trashCards.length - deferredStatOffset(pid, "trash"))
     const displayBurstSet = p.burstSet || deferredStatOffset(pid, "burst") > 0
     // ライフダメージのGameEventがあれば演出用クラスを付与（一過性のアニメーションなので毎描画で再生されるだけでよい）
     const items: [string, string][] = [
@@ -181,7 +182,7 @@ export function renderInfo(
             : []) as [string, string][]),
         ["deck-n", `デッキ ${displayDeck}枚`],
         ["hand-count", isSelf ? `手札 ${displayHand}枚` : `相手手札 ${displayHand}枚`],
-        ["trash-n", `トラッシュ ${p.trashCards.length}枚`],
+        ["trash-n", `トラッシュ ${displayTrash}枚`],
     ]
 
     const peekedBurst = view.players[view.you].peekedOpponentBurstCardId
@@ -232,7 +233,7 @@ export function renderInfo(
         }
         if (cls === "deck-n") markMillCount(span, "deck", pid, displayDeck, "デッキ ", "枚")
         if (cls === "trash-n") {
-            markMillCount(span, "trash", pid, p.trashCards.length, "トラッシュ ", "枚")
+            markMillCount(span, "trash", pid, displayTrash, "トラッシュ ", "枚")
             if (isSelf && (view.trashSummonable?.length ?? 0) > 0) span.classList.add("usable")
         }
         el.appendChild(span)
