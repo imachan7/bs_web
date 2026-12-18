@@ -6,7 +6,7 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { recordMoved } from "../record"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { takeLifeCores } from "../lifeCores"
+import { needsLifeSoulChoice, takeLifeCores } from "../lifeCores"
 import type { CardInstance, CardType, PendingChoice, EffectDef, GameState, PlayerId, PlayerRuleDef } from "../../type"
 import { createInstance, currentLevel, getCard, log, opponentOf, suspend, findBattler } from "../GameState"
 import { deckMillHandItems } from "../removal"
@@ -383,17 +383,22 @@ export function trySuspendDeckMillNegate(
         payDeckMillNegateCost(state, pid, found.source, found.effect, causingInstanceId, actorPid)
         return true
     }
+    const askLifeSoul =
+        "ownLifeToReserve" in found.effect.cost &&
+        needsLifeSoulChoice(state, pid, found.effect.cost.ownLifeToReserve, "reserve")
     suspend(state, {
         pid,
         kind: "option",
         prompt:
             "ownLifeToReserve" in found.effect.cost
-                ? `${getCard(found.source.cardId).name}：ライフのコア1個をリザーブに置いて、デッキの破棄を無効にしますか？`
+                ? `${getCard(found.source.cardId).name}：ライフのコア${found.effect.cost.ownLifeToReserve}個をリザーブに置いて、デッキの破棄を無効にしますか？`
                 : `${getCard(found.source.cardId).name}：このスピリットを疲労させて、デッキの破棄を無効にしますか？`,
         candidates: [],
-        options: ["無効にする"],
+        options: askLifeSoul
+            ? ["無効にする（[ソウルコア]は残す）", "無効にする（[ソウルコア]を含める）"]
+            : ["無効にする"],
         optional: true,
-        confirm: true,
+        ...(askLifeSoul ? {} : { confirm: true as const }),
         deckMillNegate: {
             pid,
             sourceInstanceId: found.source.instanceId,
@@ -418,10 +423,11 @@ export function payDeckMillNegateCost(
     effect: Extract<EffectDef, { kind: "deckMillNegate" }>,
     causingInstanceId?: string,
     actorPid?: PlayerId,
+    soulFromLife = false,
 ): void {
     const player = state.players[pid]
     if ("ownLifeToReserve" in effect.cost) {
-        const { taken: paid } = takeLifeCores(state, pid, effect.cost.ownLifeToReserve, "reserve")
+        const { taken: paid } = takeLifeCores(state, pid, effect.cost.ownLifeToReserve, "reserve", { ...(soulFromLife ? { soulFromLife: true } : {}) })
         recordLifeLoss(state, pid, paid, source, "cost")
         player.reserve += paid
         log(
@@ -451,6 +457,7 @@ export function payDeckMillNegateCost(
 export function applyDeckMillNegate(
     state: GameState,
     entry: NonNullable<PendingChoice["deckMillNegate"]>,
+    chosenOption?: string,
 ): void {
     const source = effectSources(state, entry.pid).find((s) => s.instanceId === entry.sourceInstanceId)
     const effect = source
@@ -472,7 +479,7 @@ export function applyDeckMillNegate(
         declineDeckMillNegate(state, entry)
         return
     }
-    payDeckMillNegateCost(state, entry.pid, source, effect, entry.causingInstanceId, entry.actorPid)
+    payDeckMillNegateCost(state, entry.pid, source, effect, entry.causingInstanceId, entry.actorPid, chosenOption?.includes("[ソウルコア]を含める") === true)
     // 無効化されて破棄が0枚になった場合も空の記録で上書きする（F7）
     state.lastDeckMill = { pid: entry.pid, cardIds: [] }
 }

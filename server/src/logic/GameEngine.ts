@@ -7,7 +7,7 @@ import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { paySelfCoreToVoidToll } from "./selfCoreVoidToll"
 import { takeFromTrash } from "./zones/trash"
 import { recordLifeLoss, settleAllLifeZero, settleLifeZero } from "./lifeGate"
-import { takeLifeCores } from "./lifeCores"
+import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { askSurchargePay, payFreeSummonSurcharge, payVoidToll } from "./summonSurcharge"
 import { consumeHandCostDelta, consumeSummonCostSetOnce, consumeSummonPayByNexusExhaust, noteSummonExtraDiscard, summonExtraDiscardPlan } from "./summonCostRules"
@@ -1739,23 +1739,66 @@ const KYOSHU_PAY: EffectAction = {
     limitByKeyword: "kyoshu",
 }
 
-export function finishBlockDeclaration(state: GameState, pid: PlayerId, instanceId: string, directed = false, coBlockerInstanceId?: string): string | null {
+export function finishBlockDeclaration(state: GameState, pid: PlayerId, instanceId: string, directed = false, coBlockerInstanceId?: string, lifeSoulAnswers?: boolean[]): string | null {
     if (!state.battle) return "バトルが発生していません"
     const forced = state.battle.forcedBlockerInstanceId === instanceId
     const blockerPid = forced ? opponentOf(pid) : pid
+    const blocker = findBattler(state.players[blockerPid], instanceId)
+    const coBlocker = coBlockerInstanceId !== undefined ? findBattler(state.players[pid], coBlockerInstanceId) : undefined
+    const declaredBlockers = [blocker, coBlocker].filter((b): b is CardInstance => b !== undefined)
+    // ブロックの追加コスト（lifeCoreToReserve）の[ソウルコア]選択は、他の追加コストを払う前にすべて聞き終える（再入時の二重払いを防ぐ）
+    if (!forced) {
+        const answers = lifeSoulAnswers ?? []
+        let ansIdx = 0
+        let planned = 0
+        let soulUsed = false
+        for (const declared of declaredBlockers) {
+            const costAttacker = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
+            for (const c of costAttacker ? timedContentsOn(state, costAttacker) : []) {
+                if (c.type !== "blockCost" || c.cost !== "lifeCoreToReserve") continue
+                if (c.ultimateOnly && getCard(declared.cardId).type !== "ultimate") continue
+                if (ansIdx < answers.length) {
+                    if (answers[ansIdx] === true) soulUsed = true
+                    ansIdx++
+                    planned += c.count
+                    continue
+                }
+                if (!soulUsed && needsLifeSoulChoice(state, pid, planned + c.count, "reserve")) {
+                    const sourceName = costAttacker ? getCard(costAttacker.cardId).name : "ブロックの追加コスト"
+                    suspend(state, {
+                        pid,
+                        kind: "option",
+                        prompt: `${sourceName}：ブロックのためライフからコアを外す際、[ソウルコア]を含めますか？`,
+                        candidates: [],
+                        options: ["[ソウルコア]は残す", "[ソウルコア]を含める"],
+                        optional: false,
+                        blockLifeSoulPick: {
+                            blockerPid: pid,
+                            instanceId,
+                            directed,
+                            ...(coBlockerInstanceId !== undefined ? { coBlockerInstanceId } : {}),
+                            soulAnswers: answers,
+                        },
+                        action: { type: "noop" },
+                        selfInstanceId: instanceId,
+                    })
+                    return null
+                }
+                planned += c.count
+            }
+        }
+    }
     delete state.battle.forcedBlockerInstanceId
     if (forced) state.battle.blockerPid = blockerPid
     state.battle.blockerInstanceId = instanceId
     // 【連刃】の2体目（同時にバトルする。無いバトルは現行どおり）
     if (coBlockerInstanceId !== undefined) state.battle.coBlockerInstanceId = coBlockerInstanceId
-    const blocker = findBattler(state.players[blockerPid], instanceId)
-    const coBlocker = coBlockerInstanceId !== undefined ? findBattler(state.players[pid], coBlockerInstanceId) : undefined
-    const declaredBlockers = [blocker, coBlocker].filter((b): b is CardInstance => b !== undefined)
     // 26系【地鳴】の減算材料：ブロックを宣言したスピリットのカードを宣言時点で記録する（スワップで複数回宣言されたら最後のブロッカーで上書き）
     const lastDeclared = declaredBlockers[declaredBlockers.length - 1]
     if (lastDeclared) state.lastBattleBlockerCardId = lastDeclared.cardId
     // ブロックの追加コスト（アタッカーに掛かっている blockCost）。validateBlock で払えることは確認済み。マジックの破棄は自動選択（最初に見つかったマジック）
     // ブロックの追加コストは宣言したブロッカーごとに払う（【連刃】では2体ぶん）
+    let lifeSoulAnswerIdx = 0
     for (const declared of declaredBlockers) {
         const costAttacker = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
         const selfToll = forced ? 0 : blockSelfCoreToll(state, pid, declared)
@@ -1787,7 +1830,8 @@ export function finishBlockDeclaration(state: GameState, pid: PlayerId, instance
             }
             if (c.cost === "lifeCoreToReserve") {
                 if (c.ultimateOnly && getCard(declared.cardId).type !== "ultimate") continue
-                const { taken } = takeLifeCores(state, pid, c.count, "reserve")
+                const soulFromLife = lifeSoulAnswers?.[lifeSoulAnswerIdx++] === true
+                const { taken } = takeLifeCores(state, pid, c.count, "reserve", { ...(soulFromLife ? { soulFromLife: true } : {}) })
                 recordLifeLoss(state, pid, taken, null, "cost")
                 blockerPlayer.reserve += taken
                 log(state, `${blockerPlayer.name}はブロックのためライフのコア${taken}個をリザーブに置いた。（残りライフ${blockerPlayer.life}）`)

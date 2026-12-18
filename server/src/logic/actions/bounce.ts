@@ -7,7 +7,7 @@ import { handGainDenial } from "../handGate"
 import { bounceDenial, bounceRedirectToDeckBottom } from "../bounceGate"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
-import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "../voidCoreReplace"
+import { hasVoidCoreFromLife } from "../voidCoreReplace"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { findNexus, getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
@@ -474,17 +474,7 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
             }
             if (pid !== owner && voidCore) {
                 if (hasVoidCoreFromLife(state)) {
-                    const placed = takeReplacedVoidCores(state, owner, self, srcType, voidCore, "trash")
-                    if (placed > 0) {
-                        voidCoreToOwnTrash(state, owner, placed)
-                        log(
-                            state,
-                            `${sourceName}：相手のネクサスを手札に戻したため、ライフからコア${placed}個を自分のトラッシュに置いた。`,
-                        )
-                        finishReplacedLifeLoss(state, owner, placed)
-                    } else {
-                        log(state, `${sourceName}：ライフからコアを置けなかった。`)
-                    }
+                    ctx.resolve({ type: "placeCores", from: "life", replacedFromVoid: true, to: "trash", count: voidCore })
                 } else {
                     voidCoreToOwnTrash(state, owner, voidCore)
                     log(

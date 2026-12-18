@@ -17,6 +17,7 @@ import { leaveField, removeFromField } from "../leaveField"
 import { onDeckRemoveTop } from "../zones/deckFaceUp"
 import { isTokenCard } from "../../../../shared/cardDb"
 import { canBunshinFromVoid } from "../../../../shared/rules/activation"
+import { needsLifeSoulChoice } from "../lifeCores"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "../voidCoreReplace"
 
 export const BUNSHIN_CARD_ID = "BS22-T001"
@@ -67,7 +68,12 @@ const bunshinHandler: ActionHandler<"bunshin"> = (ctx, action) => {
         cores = undefined
     }
     let placed = 0
-    let lifeTaken = 0
+    let lifeTaken = action.lifeTaken ?? 0
+    let soulAnswered = action.soulChoiceTarget === "life" && pendingOption !== undefined
+    let soulFromLifeOnce = soulAnswered && pendingOption!.includes("[ソウルコア]を含める")
+    if (soulAnswered) pendingOption = undefined
+    const cleanBunshin = { ...action }
+    delete cleanBunshin.soulChoiceTarget
     // 置いた個体ごとに誘発する。選択待ちで抜ける前に、ここまでに置いた分を済ませる
     const placedInsts: CardInstance[] = []
     const announce = (): void => {
@@ -80,19 +86,41 @@ const bunshinHandler: ActionHandler<"bunshin"> = (ctx, action) => {
         if (cores !== undefined) n = Math.max(1, Math.min(maxHere, Number(cores) || 1))
         else if (maxHere > 1 && state.interactiveTargets) {
             announce()
-            requestChoice(state, owner, `${sourceName}：分身スピリットに置くコアの数を選んでください`, [], false, { ...action, left, ...(fromVoid !== undefined ? { fromVoid } : {}) }, self, "option", Array.from({ length: maxHere }, (_, i) => String(i + 1)), undefined, true)
+            requestChoice(state, owner, `${sourceName}：分身スピリットに置くコアの数を選んでください`, [], false, { ...cleanBunshin, left, ...(fromVoid !== undefined ? { fromVoid } : {}), ...(lifeTaken > 0 ? { lifeTaken } : {}) }, self, "option", Array.from({ length: maxHere }, (_, i) => String(i + 1)), undefined, true)
             return
         }
         cores = undefined
         // 置き先の個体が決まってからライフのコアを外す（#1498）。取れないときは個体を作らずに終わる
         if (replaced && availableReplacedLifeCores(state, owner, self, ctx.srcType, n) < n) break
+        let includeSoulThis = false
+        if (replaced) {
+            if (soulAnswered) {
+                includeSoulThis = soulFromLifeOnce
+                soulAnswered = false
+                soulFromLifeOnce = false
+            } else if (needsLifeSoulChoice(state, owner, Math.min(left, availableReplacedLifeCores(state, owner, self, ctx.srcType, left)), "instance")) {
+                announce()
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：ライフからコアを外す際、[ソウルコア]を含めますか？`,
+                    [],
+                    false,
+                    { ...cleanBunshin, left, ...(fromVoid !== undefined ? { fromVoid } : {}), ...(lifeTaken > 0 ? { lifeTaken } : {}), soulChoiceTarget: "life" },
+                    self,
+                    "option",
+                    ["[ソウルコア]は残す", "[ソウルコア]を含める"],
+                )
+                return
+            }
+        }
         const original = player.deck.shift()!
         onDeckRemoveTop(player, 1)
         const inst = createInstance(BUNSHIN_CARD_ID, state.turn, n)
         inst.bunshinOf = original
         player.field.spirits.push(inst)
         if (replaced) {
-            const taken = takeReplacedVoidCores(state, owner, self, ctx.srcType, n, "instance", inst.instanceId)
+            const taken = takeReplacedVoidCores(state, owner, self, ctx.srcType, n, "instance", inst.instanceId, includeSoulThis)
             lifeTaken += taken
         } else if (!fromVoid) {
             player.reserve -= n
