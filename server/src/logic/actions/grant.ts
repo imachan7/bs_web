@@ -29,7 +29,7 @@ import {
     recordTimed,
     recordPlayerRule,
 } from "../EffectModules"
-import { KEYWORDS, activeConstraints, effectiveBp, instBaseCost, instHasColor, instHasCost, instIsCombined, instIsVanilla, matchesTarget, spiritHasFamily, spiritHasKeyword } from "../../../../shared/rules"
+import { KEYWORDS, activeConstraints, cardHasAccel, effectiveBp, instBaseCost, instHasColor, instHasCost, instIsCombined, instIsVanilla, matchesTarget, spiritHasFamily, spiritHasKeyword } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { normalReserveOf, wouldDeplete } from "../soulCore"
@@ -662,6 +662,9 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
         entry.dest = "tegamoto"
         player.tegamoto.push(entry.cardId)
         log(state, `${sourceName}：${player.name}は使用した${card.name}を手元に置いた。`)
+        // アクセルの効果発揮後（#1514）：手元に置かれたときだけ出来事を起こす。「〜することで」を
+        // 断った場合はこのアクション自体に到達しないので出ない（Q1006）。マジックの手元置きでも出ない
+        if (cardHasAccel(card)) ctx.resolve({ type: "accelActivated" })
         return
     }
     // to === "summonFree"（BS32-X05-2）：使ったそのカードだけを無償召喚する。

@@ -2,6 +2,7 @@
 import { noteCoverage, noteGrantedFrom } from "../coverage"
 
 import type {
+    CardData,
     CardInstance,
     PlayerId,
     ResolvedTargetFilter,
@@ -35,6 +36,13 @@ type KindsFilter = { kinds?: ("spirit" | "ultimate")[]; alsoKinds?: { pid: Playe
 export function filterKinds(filter: KindsFilter | undefined, pid?: PlayerId): ("spirit" | "ultimate")[] {
     const base = filter?.kinds ?? ["spirit"]
     return pid !== undefined && filter?.alsoKinds?.pid === pid ? [...new Set([...base, ...filter.alsoKinds.kinds])] : base
+}
+
+// アクセルを持つカードか（#1514）。handActivated で cost に pay を持つ節があるものだけ。
+// cost: { discardSelf: true } の手札使用効果はアクセルではない。場の個体（matchesTarget）と
+// ゾーンのカード（matchesPick）・手元置きの出来事（redirectUsedMagic）の判定はここ1か所
+export function cardHasAccel(cardData: CardData): boolean {
+    return cardData.effects.some((e) => e.kind === "handActivated" && "pay" in e.cost)
 }
 
 // バトルの相手（勝者から見た敗者／敗者から見た勝者）の種別。カードの種別で判定する（matchesTarget の kinds と同じ読み）
@@ -186,6 +194,7 @@ export function matchesTarget(
         const has = card(inst.cardId).effects.some((e) => e.kind === "burst")
         if (filter.hasBurst !== has) return false
     }
+    if (filter.hasAccel === true && !cardHasAccel(card(inst.cardId))) return false
     if (filter.minSymbols !== undefined && instanceSymbolCount(inst) < filter.minSymbols) return false
     if (filter.symbolCount !== undefined && instanceSymbolCount(inst) !== filter.symbolCount) return false
     if (filter.excludeSelf && selfInstanceId !== undefined) {

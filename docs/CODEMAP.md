@@ -533,6 +533,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/targetFilter.ts
 
 - `filterKinds`（fn）
+- `cardHasAccel`（fn）：アクセルを持つカードか（#1514）。handActivated で cost に pay を持つ節があるものだけ。
 - `battlerKind`（fn）：バトルの相手（勝者から見た敗者／敗者から見た勝者）の種別。カードの種別で判定する（matchesTarget の kinds と同じ読み）
 - `battleKindMatches`（fn）：「BPを比べ相手のスピリットだけを破壊したとき」系の既定判定（ULTIMATE_PLAN B1）：
 - `battlePartnerMatchesKinds`（fn）
