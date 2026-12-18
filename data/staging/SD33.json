@@ -1,0 +1,528 @@
+[
+ {
+  "cardId": "SD33-001",
+  "name": "コレオン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 0,
+  "reduction": [],
+  "family": [
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『自分のメインステップ』\n自分の手札にある系統：「神皇」を持つスピリットカードを召喚するとき、そのコストを-1する。"
+ },
+ {
+  "cardId": "SD33-002",
+  "name": "ビーバン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 2,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\nこのスピリットに[ソウルコア]が置かれているとき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "SD33-003",
+  "name": "壬獣ジャガーエッジ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "十冠",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nBP3000以下の相手のスピリット1体を破壊する。\nこのスピリットに[ソウルコア]が置かれているとき、かわりに、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "SD33-004",
+  "name": "ポニシード",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": ""
+ },
+ {
+  "cardId": "SD33-005",
+  "name": "甲獣サイオウ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "十冠",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットに[ソウルコア]が置かれている間、系統：「皇獣」を持つ自分のスピリットすべてをBP+5000する。\n【封印時】\nLv1･Lv2･Lv3\n系統：「皇獣」を持つ自分のスピリットすべてをBP+10000する。\nこの効果は重複しない。"
+ },
+ {
+  "cardId": "SD33-006",
+  "name": "破壊獣サーベルガイ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nBP4000以下の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "SD33-007",
+  "name": "剛腕マウンテン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP5000以下の相手のスピリットすべてを破壊する。\n【封印時】\nLv2\n系統：「十冠」を持つ自分のスピリットすべてに赤のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "SD33-008",
+  "name": "激走ダッシュランナー",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメットは、可能ならブロックする。\nブロックされたバトルの終了時、相手のライフのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "SD33-009",
+  "name": "丙獣王ブレイゾーマ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 9,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "十冠",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 12000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 15000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 21000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\n自分のライフが3以下のとき、このスピリットカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nBP10000以下の相手のスピリットすべてを破壊する。\nLv2･Lv3『このスピリットのアタック時』\n自分の手札にある系統：「神皇」/「十冠」を持つ赤のスピリットカード1枚を、コストを支払わずに召喚できる。"
+ },
+ {
+  "cardId": "SD33-010",
+  "name": "十二神皇の社",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のメインステップ』\n自分の手札にある本来のコストが8以上のスピリットカードを召喚するとき、そのコストを-1する。\nLv2『相手のアタックステップ』\n相手によって自分のライフが減ったとき、BP7000以下の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "SD33-011",
+  "name": "獣王の爪痕谷",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のドローステップ』\nドローの枚数を+1枚する。\nドロー後、自分は手札1枚を破棄する。\nLv2『相手のアタックステップ』\n相手の効果で自分のスピリットが消滅したとき、自分の手札にある系統：「皇獣」を持つスピリットカード1枚を、コストを支払わずに召喚できる。"
+ },
+ {
+  "cardId": "SD33-012",
+  "name": "ブロークンバッシュ",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n相手のネクサス1つを破壊する。\nまたは、BP9000以下の相手の合体スピリット1体を破壊する。"
+ },
+ {
+  "cardId": "SD33-013",
+  "name": "エンペラーフレイム",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\nBP5000以下の相手のスピリット/アルティメット1体を破壊する。\n《封印時》かわりに、BP15000以下の相手のスピリット/アルティメット1体を破壊する。"
+ },
+ {
+  "cardId": "SD33-014",
+  "name": "ダイナバースト",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\nBP10000以下の相手のスピリット/アルティメット1体を破壊する。\nその後コストを支払うことで、このカードのメイン効果を発揮する。\nメイン：\n自分はデッキから2枚ドローする。"
+ },
+ {
+  "cardId": "SD33-X01",
+  "name": "午の十二神皇エグゼシード",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "神皇",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 15000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 20000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 25000
+   },
+   {
+    "level": 4,
+    "cores": 12,
+    "bp": 35000
+   }
+  ],
+  "symbol": [
+   "red",
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3･Lv4【封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印中】\nLv1･Lv2･Lv3･Lv4\n系統：「神皇」/「十冠」を持つ自分のスピリットすべてに“【走破】『このスピリットのアタック時』相手のスピリット/アルティメット1体を指定してアタックできる。\nそうしたとき、ブロックされたバトルの終了時、このスピリットのシンボル1つにつき、相手のライフのコア1個をリザーブに置く”を与える。\nLv2･Lv3･Lv4『このスピリットのアタック時』\nBP15000以下の相手のスピリット1体を破壊できる。"
+ }
+]
