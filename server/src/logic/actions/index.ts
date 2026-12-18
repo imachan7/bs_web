@@ -6,6 +6,7 @@ import { magicMirrorRepeatHandler, resumeMagicAfterEffectsHandler, resumeMagicEn
 import { finishMagicUseHandler } from "../magic/inUse"
 import { useMagicCardHandler } from "../magic/effectUse"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../handFreeSummon"
+import { applyAttackLifeDamageInternalHandler } from "../battleResolve"
 import battleFlow from "./battleFlow"
 import braveActions from "./braveActions"
 import burstActivate from "./burstActivate"
@@ -88,6 +89,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     resumeMagicAfterEffects: resumeMagicAfterEffectsHandler,
     finishMagicUse: finishMagicUseHandler,
     useMagicCard: useMagicCardHandler,
+    applyAttackLifeDamageInternal: applyAttackLifeDamageInternalHandler,
     ...mill,
     ...pay,
     ...peekHand,

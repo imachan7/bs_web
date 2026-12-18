@@ -55,7 +55,7 @@ export function bounceRedirectToDeckBottom(state: GameState, ownerPid: PlayerId,
 // kind:"reviveOnDestroy".alsoOnReturn（BS19-X02）：相手の効果で手札・デッキに戻るときも、
 // 破壊のときと同じコスト（cost.discardUnderOne のみ対応）で revived の状態で場に残る。
 // optional（「〜できる」）の問い直しは出さず、コストを払えるなら自動で残る。
-// 破壊側の reviveConfirm の確認経路は断ったとき破壊し直す造りなので戻しには流用できない（簡略化）
+// 破壊側の reviveConfirm の確認経路は破壊待機の列にぶら下がる造りなので、戻し待機のこちらには流用できない（簡略化）
 export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target: CardInstance): boolean {
     const level = currentLevel(target).level
     for (const effect of getCard(target.cardId).effects) {

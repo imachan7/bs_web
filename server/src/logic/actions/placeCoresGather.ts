@@ -10,7 +10,7 @@ import { checkNexusDeplete, takeCoresFromSpirit } from "../removal"
 import { matchesTarget } from "../../../../shared/rules"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { takeLifeCores } from "../lifeCores"
+import { needsLifeSoulChoice, takeLifeCores } from "../lifeCores"
 import { minLevelCores, battlers } from "../../../../shared/rules"
 import { lastTargetsOf, recordPlacedCores } from "../record"
 
@@ -66,7 +66,7 @@ function sourcesOf(ctx: ActionCtx, action: WidePlaceCores): Src[] {
     return out
 }
 
-function take(ctx: ActionCtx, action: WidePlaceCores, src: Src, n: number): number {
+function take(ctx: ActionCtx, action: WidePlaceCores, src: Src, n: number, soulFromLife = false): number {
     const { state, owner } = ctx
     const player = state.players[owner]
     if (n <= 0) return 0
@@ -88,8 +88,8 @@ function take(ctx: ActionCtx, action: WidePlaceCores, src: Src, n: number): numb
         // ライフからライフへはデータに無い組み合わせなので触らない（#1498）。行き先は gatherPayable で self/reserve/trash/life に限られる
         let t = want
         if (action.to === "life") player.life -= want
-        else if (action.to === "self") t = takeLifeCores(state, owner, want, "instance", { toInstanceId: ctx.self!.instanceId }).taken
-        else t = takeLifeCores(state, owner, want, action.to === "trash" ? "trash" : "reserve").taken
+        else if (action.to === "self") t = takeLifeCores(state, owner, want, "instance", { soulFromLife, toInstanceId: ctx.self!.instanceId }).taken
+        else t = takeLifeCores(state, owner, want, action.to === "trash" ? "trash" : "reserve", { soulFromLife }).taken
         if (t <= 0) return 0
         recordLifeLoss(state, owner, t, ctx.self, "cost")
         settleLifeZero(state, owner)
@@ -170,17 +170,46 @@ export function placeCoresGather(inCtx: ActionCtx, action: WidePlaceCores): void
             return
         }
     }
-    const { gatherPick: _drop, ...base } = action
+    const { gatherPick: _drop, gatherLifeCount: _dropLife, soulChoiceTarget: _dropSoul, ...base } = action
     const next = (patch: Partial<WidePlaceCores> = {}): WidePlaceCores => ({ ...base, gathered, gatherNeed: need, ...(lifeTaken() ? { lifeTaken: true as const, lifeTakenCount: lifeTakenCount() } : {}), ...patch })
     const pick = action.gatherPick
+    // ライフから取る直前に[ソウルコア]を含めるか聞く。聞いたら true を返し、呼び出し側はただちに抜ける
+    const takeOrAskLife = (src: Src, want: number): "asked" | number => {
+        if (src.key === "life" && action.to !== "life") {
+            const dest = action.to === "self" ? "instance" : action.to === "trash" ? "trash" : "reserve"
+            if (needsLifeSoulChoice(state, owner, want, dest)) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：ライフからコアを外す際、[ソウルコア]を含めますか？`,
+                    [],
+                    false,
+                    next({ gatherPick: "life", gatherLifeCount: want, soulChoiceTarget: "life" }),
+                    self,
+                    "option",
+                    ["[ソウルコア]は残す", "[ソウルコア]を含める"],
+                )
+                return "asked"
+            }
+        }
+        return take(ctx, action, src, want)
+    }
 
     // 直前の問いへの答え（ステッパーの「やめる」は optional のスキップ＝chosenOption なしで戻ってくる）
     if (chosenOption === undefined && pick !== undefined) return finish(ctx, action, gathered, lifeTakenCount())
-    if (chosenOption !== undefined) {
+    if (action.soulChoiceTarget === "life" && action.gatherLifeCount !== undefined && chosenOption !== undefined) {
+        const src = sourcesOf(ctx, action).find((s) => s.key === "life")
+        if (src) gathered += take(ctx, action, src, action.gatherLifeCount, chosenOption.includes("[ソウルコア]を含める"))
+        if (optional && sourcesOf(ctx, action).length <= 1) return finish(ctx, action, gathered, lifeTakenCount())
+    } else if (chosenOption !== undefined) {
         if (chosenOption === "やめる") return finish(ctx, action, gathered, lifeTakenCount())
         if (pick !== undefined) {
             const src = sourcesOf(ctx, action).find((s) => s.key === pick)
-            if (src) gathered += take(ctx, action, src, Math.min(Math.max(0, Number(chosenOption) || 0), src.cap, need - gathered))
+            if (src) {
+                const res = takeOrAskLife(src, Math.min(Math.max(0, Number(chosenOption) || 0), src.cap, need - gathered))
+                if (res === "asked") return
+                gathered += res
+            }
             // 取り元が1つで「好きなだけ」なら、選んだ個数で終える（続けるかを聞き直さない）
             if (optional && sourcesOf(ctx, action).length <= 1) return finish(ctx, action, gathered, lifeTakenCount())
         } else {
@@ -191,7 +220,9 @@ export function placeCoresGather(inCtx: ActionCtx, action: WidePlaceCores): void
                     requestChoice(state, owner, `${sourceName}：${src.label.split("：")[0]}から置くコアの数を選んでください（最大${max}個）`, [], false, next({ gatherPick: src.key }), self, "option", Array.from({ length: max }, (_, i) => String(i + 1)), undefined, true)
                     return
                 }
-                gathered += take(ctx, action, src, max)
+                const res = takeOrAskLife(src, max)
+                if (res === "asked") return
+                gathered += res
             }
         }
     }
@@ -204,9 +235,10 @@ export function placeCoresGather(inCtx: ActionCtx, action: WidePlaceCores): void
             const usable = optional ? srcs.filter((x) => x.key !== "life" && (!x.inst || x.spare > 0)) : srcs
             if (usable.length === 0) break
             const { src, n } = autoPick(usable, need - gathered)
-            const t = take(ctx, action, src, n)
-            if (t <= 0) break
-            gathered += t
+            const res = takeOrAskLife(src, n)
+            if (res === "asked") return
+            if (res <= 0) break
+            gathered += res
             continue
         }
         // 取り元が1つだけなら、聞くのは個数だけ（「好きなだけ」の「やめる」はステッパーに混ぜずスキップボタンへ出す）
