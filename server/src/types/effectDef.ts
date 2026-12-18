@@ -84,9 +84,9 @@ export type EffectDef =
     | {
           id: string
           kind: "handActivated" // 手札にあるこのカードを使う効果
-          timing: "flash" // 現状フラッシュのみ
+          timing: "flash" | "main" // main＝自分のメインステップ・バトル外
           phase?: Phase // 指定時、このステップ中のみ使用できる
-          cost: { discardSelf: true } // 手札にあるこのカード自身を破棄することがコスト（現状これのみ対応）
+          cost: { discardSelf: true } | { pay: number; reduction: Color[] } // pay＝【アクセル：コストN(軽減)】のNと軽減
           asSpiritEffect?: true // resolveActionにsrcColors=このカードの色／srcType="spirit"を渡す印
           action: EffectAction
       }

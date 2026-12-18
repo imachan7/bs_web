@@ -57,6 +57,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `selfSetCost`（fn）：「手札のこのカードを召喚する時、〜なら、コストNにする」が効いているときの N（召喚側が「ターンに1回」の記録に使う）
 - `selfMillDeckSpec`（fn）
 - `effectiveCost`（fn）
+- `handAbilityEffectiveCost`（fn）：【アクセル】など手札からコストを払って使う効果の実効コスト（Q1001・Q1005）。
 - `currentSummonCost`（fn）：召喚する時点のカードのコスト（軽減シンボルを当てる前の総コスト。effectiveCost の totalCost と同じ段）。
 - `cantSummonByCostDenial`（fn）：cantSummonByCostForPid に掛かるか。掛かるなら理由、掛からなければ null。
 - `magicFreeUseSurcharge`（fn）：globalConstraint "opponentSummonCostIncrease"：発生源の持ち主の**相手**が、条件を満たす
@@ -1722,6 +1723,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/magic/usedTriggers.ts
 
+- `bindMagicUseId`（fn）：F16（BS32-039-1・X05-2）：誘発収集時に使ったマジックの一意ID（magicUseId）を action へ結び、
 - `decideMagicUsedTriggers`（fn）：集めるだけで解決しない。「ターンに1回」は処理する時点で消費する（相手側 opponentMagicUsed に oncePerTurn つきの効果はデータに無い）
 - `runMagicUsedTriggers`（fn）：効果が無効にされたマジックも通す（使用宣言とコストの支払いは済んでいるため）
 
@@ -2799,7 +2801,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `payableFieldCores`（fn）：支払いに使える自分のフィールドのコア総数（スピリット/ネクサス上）。
 - `spendableNormals`（fn）：1個体から支払いに使える通常コアの数。[ソウルコア]（専用ボタンで払う）と、コアの下限（GameView.costSpendable。#743）で取れないぶんを除く
-- `payingIsCostOnly`（fn）：コストだけの支払い（ブロックの追加コスト・【迷彩】）。置くコアが無いので[ソウルコア]は「コストに使う」だけ選べる
+- `payingIsCostOnly`（fn）：コストだけの支払い（ブロックの追加コスト・【迷彩】・手札から使う効果）。置くコアが無いので[ソウルコア]は「コストに使う」だけ選べる
 - `payingStageNeeds`（fn）：支払いモードで満たすべきコア数を、コスト（①）と置くコア（②）に分けて返す。
 - `PaySourceSplit`（型）：支払い元ごとのコア内訳（通常コアと[ソウルコア]を分けて持つ。将来[ソウルコア]が稼働したときにバッジを足せる形）
 - `paySourceSplitOf`（fn）
@@ -2837,7 +2839,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `tryPlay`（fn）：軽減後コスト（+維持コア）がリザーブで足りるなら即送信、足りなければ支払いモードを開始する
 - `tryResolveCardChoice`（fn）：pendingChoiceが自分宛かつkind:"card"・cardZone:"hand"、クリックしたhandIndexが候補内なら
 - `onBurstSetClick`（fn）：バーストセットボタン（docs/design/BURST.md）。すでにバーストがセットされている場合は
-- `onHandAbilityClick`（fn）：手札から使う効果（kind:"handActivated"。BS15-011ミーアバット）。
+- `onHandAbilityClick`（fn）
 - `onHandBurstEffectClick`（fn）：手札のマジックのバースト効果を発揮する（handBurstEffectGrant）。通常のマジック使用（onHandClick）とは別操作
 - `onHandClick`（fn）
 - `startMagic`（fn）：使うタイミングが決まったマジックを使用へ進める。選ばせたときだけ timing を送信に付ける

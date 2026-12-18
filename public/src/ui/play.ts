@@ -5,7 +5,7 @@ import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter } f
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds } from "./paying"
 import { canAltSummonFromHand, flashHandSummonKind, isSoulSokuSummon, attackTollTotal, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, timedContentsOn } from "../../../shared/rules"
-import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, selfMillDeckSpec, soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
+import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, handAbilityEffectiveCost, selfMillDeckSpec, soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } from "../../../shared/summon"
 import { blockPayCost } from "../../../shared/block"
 import { magicTimingChoosable, magicUseTiming } from "../../../shared/magicTiming"
@@ -447,11 +447,29 @@ export function onBurstSetClick(handIndex: number): void {
     send({ type: "setBurst", handIndex })
 }
 
-// 手札から使う効果（kind:"handActivated"。BS15-011ミーアバット）。
-// 対象選択はサーバー側の timedEffect（side:"both"）の経路（対話ならPendingChoice）に任せるので、
-// クライアントは useHandAbility を送るだけでよい
 export function onHandAbilityClick(handIndex: number, effectId: string): void {
     if (!view) return
+    const cardId = view.players[view.you].hand?.[handIndex]
+    if (cardId === undefined) return
+    const card = master(cardId)
+    const effect = card.effects.find((e) => e.kind === "handActivated" && e.id === effectId)
+    if (effect && effect.kind === "handActivated" && "pay" in effect.cost) {
+        const cost = handAbilityEffectiveCost(view, view.you, effect.cost.pay, effect.cost.reduction, card)
+        ui.targeting = null
+        ui.awakenTarget = null
+        ui.battleSwapSummon = null
+        ui.braveSummonSelect = null
+        ui.altSummonSelect = null
+        ui.exReductionSelect = null
+        ui.soulCoreOnlySelect = null
+        ui.magicConfirm = null
+        ui.soulSwapSelect = null
+        ui.combineBrave = null
+        ui.paying = { handIndex, forHandAbility: { effectId, need: cost }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
+        initStagedPay(view, ui.paying, { forceCostStage: true })
+        rerender()
+        return
+    }
     send({ type: "useHandAbility", handIndex, effectId })
 }
 

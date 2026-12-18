@@ -1223,6 +1223,25 @@ base = Math.max(totalCost - reduction, 0)
     )
 }
 
+// 【アクセル】など手札からコストを払って使う効果の実効コスト（Q1001・Q1005）。
+// 手札のカードのコストや軽減を変える効果は掛けず、場の自分のシンボルだけで軽減する
+export function handAbilityEffectiveCost(
+    board: Board,
+    pid: PlayerId,
+    pay: number,
+    reduction: Color[],
+    cardData: CardData,
+): number {
+    if (reduction.length === 0) return Math.max(0, pay)
+    const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], true, cardData)]
+    for (const color of new Set(reduction)) {
+        const avail = countSymbols(board.players[pid], [color], true, true, cardData)
+        for (let i = avail; i > 0; i--) units.push([color])
+    }
+    const matched = maxReductionMatch(reduction, () => [], units)
+    return Math.max(0, pay - matched)
+}
+
 // 召喚する時点のカードのコスト（軽減シンボルを当てる前の総コスト。effectiveCost の totalCost と同じ段）。
 // 「コストN以下の〜を召喚できない」は印刷コストでなくこの値で比べる（BS33-004-1。Q5500：トラッシュで
 // コスト3として扱う印刷6は召喚できない）。軽減後の支払い額や余分コスト（surcharge）はカードのコストではない
