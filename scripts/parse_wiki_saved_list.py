@@ -44,7 +44,12 @@ def cell(block, label):
 
 def effect_text(cell_html):
     """効果の欄の HTML を既存データと同じ行の並びにする"""
-    s = re.sub(r"<br\s*/?>", "\n", cell_html)
+    s = re.sub(r'\sstyle="[^"]*"', "", cell_html)
+    s = re.sub(r"<br\s*/?>", "\n", s)
+    # 【アクセル】の名前は画像。既存の【強襲：3】の形に合わせ、手札から使える旨の括弧は次の行
+    s = re.sub(r'<span class="Ability Accele">(.*?)</span>',
+               lambda m: "\x02【アクセル：" + re.sub(r"\s*(\(この効果は手札から使用できる\))\s*$", r"】\n\1", text(m.group(1))), s, flags=re.S)
+    s = re.sub(r'<span class="Koukatxt Accele">\s*</span>', "【アクセル】", s)
     s = re.sub(r'<span class="Koukatxt SCore">\s*</span>', "[ソウルコア]", s)
     for cls, ch in MARK.items():
         s = re.sub(rf'<span class="Koukatxt {cls}">\s*</span>', f"[{ch}]", s)
