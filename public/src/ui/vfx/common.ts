@@ -22,6 +22,7 @@ export interface SignatureSpec {
     callSign: string
     subtitle: string
     accent?: "gold" | "crimson" | "violet" | "emerald" | "silver" | "amber" | "azure"
+    emblem?: string
 }
 
 // 代表的な名スピリット・切り札向けの専用称号（上から優先マッチ）
