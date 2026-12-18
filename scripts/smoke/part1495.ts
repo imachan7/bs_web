@@ -162,6 +162,9 @@ console.log("=== moveSoulCore optional 対話: 候補があっても移動を断
     put(s, "p2", VANILLA, 1)
     assert(act(s, "p1", { type: "attack", instanceId: cat.instanceId }) === null, "アタックする")
     // 発動確認（任意）→ 回復対象 → ソウルコアの置き先（断る）
+    // 置き先の確認が出ること自体を assert する（cond が別の記録を読んでいると
+    // 「条件を満たさなかった」で後半が無言で消え、出なくても通ってしまう）
+    let soulPromptShown = false
     for (let guard = 0; guard < 10 && s.pendingChoice; guard++) {
         const pc = s.pendingChoice
         if (pc.kind === "option" && (pc.options ?? []).includes("発動する")) {
@@ -169,6 +172,7 @@ console.log("=== moveSoulCore optional 対話: 候補があっても移動を断
         } else if (pc.candidates.includes(ally.instanceId) && pc.prompt.includes("回復")) {
             assert(act(s, "p1", { type: "resolveChoice", instanceId: ally.instanceId }) === null, "回復させる")
         } else if (pc.prompt.includes("[ソウルコア]を置く対象")) {
+            soulPromptShown = true
             assert(pc.optional === true, "ソウルコアの移動は断れる")
             assert(act(s, "p1", { type: "resolveChoice" }) === null, "移動を断る")
         } else {
@@ -176,8 +180,36 @@ console.log("=== moveSoulCore optional 対話: 候補があっても移動を断
             break
         }
     }
+    assert(soulPromptShown, "回復したのでソウルコアの置き先を聞かれる（そうしたとき）")
     assert(!ally.isRested, "シャイニーハーツが回復した")
     assert(s.players.p1.soulCore?.zone === "instance" && s.players.p1.soulCore.instanceId === ally.instanceId, "断ったのでソウルコアは移らない")
+}
+
+console.log("=== BSC23-007-2: 回復状態の味方を選んだら「そうしたとき」にならずソウルコア移動は出ない ===")
+{
+    const s = game("msc-not-refreshed", true)
+    const cat = put(s, "p1", KASANE_COSTUME, 1)
+    const ally = put(s, "p1", KASANE, 1)
+    putSoul(s, "p1", ally)
+    put(s, "p2", VANILLA, 1)
+    assert(act(s, "p1", { type: "attack", instanceId: cat.instanceId }) === null, "アタックする")
+    let soulPromptShown = false
+    for (let guard = 0; guard < 10 && s.pendingChoice; guard++) {
+        const pc = s.pendingChoice
+        if (pc.kind === "option" && (pc.options ?? []).includes("発動する")) {
+            assert(act(s, "p1", { type: "resolveChoice", option: "発動する" }) === null, "発動する")
+        } else if (pc.candidates.includes(ally.instanceId) && pc.prompt.includes("回復")) {
+            assert(act(s, "p1", { type: "resolveChoice", instanceId: ally.instanceId }) === null, "回復状態の味方を選ぶ")
+        } else if (pc.prompt.includes("[ソウルコア]を置く対象")) {
+            soulPromptShown = true
+            assert(act(s, "p1", { type: "resolveChoice" }) === null, "移動を断る")
+        } else {
+            assert(false, `想定外の選択待ち: ${pc.prompt}`)
+            break
+        }
+    }
+    assert(!soulPromptShown, "実際に回復していないのでソウルコア移動は聞かれない")
+    assert(s.players.p1.soulCore?.zone === "instance" && s.players.p1.soulCore.instanceId === ally.instanceId, "ソウルコアは移らない")
 }
 
 console.log("=== F36 同型: ラン・ブレイセア／ノア・フルールもソウルコアを置いた間は破壊されない ===")

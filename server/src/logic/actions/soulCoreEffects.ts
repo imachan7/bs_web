@@ -8,7 +8,7 @@ import type { ActionRegistry, ActionHandler } from "./types"
 import type { CardInstance, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { findBattler, findNexus, getCard, log } from "../GameState"
 import { matchesTarget } from "../../../../shared/rules"
-import { requestChoice } from "../targeting"
+import { requestChoice, requestUpToChoice } from "../targeting"
 import { checkExhaustOnCoreChange, recordCorePlaced } from "../state/exhaust"
 import { moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
 import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
@@ -114,8 +114,13 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
         chosen = candidates.find((inst) => inst.instanceId === targetInstanceId)
     } else if (state.interactiveTargets && (candidates.length >= 2 || action.optional === true)) {
         // 複数候補なら選ばせる（選択の再入は targetInstanceId で戻る）。
-        // 「移動できる」（optional）は候補1体でも選ばずに終えられる確認を出す
-        requestChoice(state, owner, `${sourceName}：[ソウルコア]を置く対象を選んでください`, candidates.map((c) => c.instanceId), action.optional === true, action, self)
+        // 「移動できる」（optional）は候補1体でも選ばずに終えられる確認を出す。
+        // requestChoice は候補1件を自動解決してしまうので optional は requestUpToChoice
+        if (action.optional === true) {
+            requestUpToChoice(state, owner, `${sourceName}：[ソウルコア]を置く対象を選んでください`, candidates.map((c) => c.instanceId), action, self)
+        } else {
+            requestChoice(state, owner, `${sourceName}：[ソウルコア]を置く対象を選んでください`, candidates.map((c) => c.instanceId), false, action, self)
+        }
         return
     } else {
         chosen = candidates[0]
