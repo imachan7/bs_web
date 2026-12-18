@@ -11,9 +11,9 @@ const added = new Map<string, Set<number>>()
 let file: string | null = null
 let line = 0
 for (const l of diff.split("\n")) {
-    const f = /^\+\+\+ b\/(.+)$/.exec(l)
-    if (f) {
-        file = /\.ts$/.test(f[1]) && !f[1].startsWith("scripts/smoke/") ? resolve(f[1]) : null
+    const f = /^\+\+\+ b\/(.+)$/.exec(l)?.[1]
+    if (f !== undefined) {
+        file = /\.ts$/.test(f) && !f.startsWith("scripts/smoke/") ? resolve(f) : null
         continue
     }
     const h = /^@@ -\d+(?:,\d+)? \+(\d+)/.exec(l)
