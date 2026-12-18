@@ -24,6 +24,7 @@ interface CardLike {
     name: string
     type?: string
     braveCondition?: unknown
+    braveSlots?: unknown
     team?: string[]
     effect?: string
     effects?: unknown[]
@@ -72,11 +73,13 @@ for (const card of cards) {
     const text = (card.effect ?? "").trim()
     // 合体条件だけのバニラブレイヴ（BS32-059 など）は braveCondition で構造化済みなので対象外
     const braveConditionOnly = card.type === "brave" && card.braveCondition !== undefined && /^合体条件：[^\n]+$/.test(text)
+    // 異魔神の基本ルール文と左右合体条件だけのバニラ（BS35-068）は braveSlots と基本処理で構造化済みなので対象外
+    const imajinBasicOnly = card.type === "brave" && card.braveSlots !== undefined && text.split("\n").every((line) => line === "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。" || /^[左右]合体条件：/.test(line))
     // チーム表記だけのバニラ（BSC23-036 など）は team で構造化済みなので対象外
     const teamOnly = Array.isArray(card.team) && card.team.length > 0 && /^【チーム：[^\n]+】$/.test(text)
     const hasText = text !== "" && !braveConditionOnly && !teamOnly
     const structured = (card.effects ?? []).length > 0
-    if (!hasText || structured) continue
+    if (!hasText || structured || imajinBasicOnly) continue
     const note = notesFile.notes[card.cardId]
     if (!note) {
         add(card.cardId, `${card.name}: 効果文があるのに構造化0件です。card-notes.json に unimplemented として載せてください`)

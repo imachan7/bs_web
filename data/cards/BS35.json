@@ -1,0 +1,402 @@
+[
+  {
+    "cardId": "BS35-067",
+    "name": "武龍魔神",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "異魔神",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト4以上\n【右合体時】『このスピリットのアタック時』\nこのターンの間、系統：「武竜」を持つ自分のスピリット1体をBP+5000する。\nそのスピリットがコスト10以上のとき、さらに、赤のシンボル1つを追加する。\n左合体条件：コスト4以上\n【左合体時】『このスピリットのアタック時』\nターンに1回、自分のトラッシュにある系統：「武竜」を持つスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 4
+      }
+    },
+    "effects": [
+      {
+        "id": "BS35-067-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "right",
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "designate",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "family": "武竜"
+              }
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 5000
+                }
+              ],
+              "duration": "turn",
+              "target": "lastTargets"
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "symbolAdd",
+                  "color": "red",
+                  "count": 1
+                }
+              ],
+              "duration": "turn",
+              "target": "lastTargets",
+              "whileTargetMatches": {
+                "cost": {
+                  "min": 10
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS35-067-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": true,
+        "oncePerTurn": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "summon",
+          "count": 1,
+          "declinable": true,
+          "pick": {
+            "cardType": "spirit",
+            "family": "武竜"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-068",
+    "name": "式鬼魔神",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "異魔神",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト4以上\n左合体条件：コスト4以上",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 6000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 4
+      }
+    },
+    "effects": []
+  },
+  {
+    "cardId": "BS35-069",
+    "name": "忍魔神",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "green",
+      "green"
+    ],
+    "family": [
+      "異魔神",
+      "忍風"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト4以上\n【右合体時】『このスピリットのアタック時』\n自分の手札にある系統：「忍風」を持つスピリットカード1枚を、コストを支払わずに召喚できる。\n左合体条件：コスト4以上\n【左合体時】『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nまたは、相手のネクサス1つを破壊する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 4
+      }
+    },
+    "effects": [
+      {
+        "id": "BS35-069-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "right",
+        "optional": true,
+        "action": {
+          "type": "summon",
+          "from": "hand",
+          "declinable": true,
+          "familyFilter": "忍風"
+        }
+      },
+      {
+        "id": "BS35-069-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "デッキから1枚ドローする",
+              "actions": [
+                {
+                  "type": "draw",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "label": "相手のネクサス1つを破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "nexus": "only",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-070",
+    "name": "機巧魔神",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "white",
+      "white"
+    ],
+    "family": [
+      "異魔神",
+      "機巧"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト4以上\n【右合体時】『このスピリットのアタック/ブロック時』\n自分はデッキから1枚ドローする。\n【超装甲】を持つ自分のスピリットが疲労しているとき、さらに、BP5000以下の相手のスピリット1体を破壊する。\n左合体条件：コスト4以上\n【左合体時】【超装甲：紫/黄】\nこのスピリットは、相手の紫/黄のスピリット/アルティメット/ネクサス/マジックの効果を受けない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 4
+      }
+    },
+    "effects": [
+      {
+        "id": "BS35-070-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "right",
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "keyword": "superArmor",
+                    "rested": true
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "maxBp": 5000
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS35-070-e2",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": null,
+        "whileCombined": "right",
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "keyword": "superArmor",
+                    "rested": true
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "maxBp": 5000
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS35-070-e3",
+        "kind": "keyword",
+        "keyword": "superArmor",
+        "levels": null,
+        "whileCombined": "left",
+        "colors": [
+          "purple",
+          "yellow"
+        ]
+      }
+    ]
+  }
+]
