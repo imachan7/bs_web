@@ -588,7 +588,8 @@
       {
        "type": "if",
        "cond": {
-        "last": {}
+        "count": "lastTargetCount",
+        "atLeast": 1
        },
        "then": {
         "type": "moveSoulCore",

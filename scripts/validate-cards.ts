@@ -290,6 +290,281 @@ function checkPlaceCoresAxes(
     walk(c.effects)
 }
 
+// 記録（recordScope）の消費が枠の入れ子を跨いでいないかの検査（#1491）。
+//
+// 「直前の対象」等の記録は効果ごとの枠に分かれて持たれる（logic/record.ts）。
+// sequence（keepScope なし）と pay は新しい枠を作るので、外側で書いた記録は
+// 内側からは読めず、消費側だけが無言で空振りする（BS34-080 舞華ドロー：
+// 外側 sequence の bpMinus が記録し、if の内側 sequence の destroy が
+// filter.lastTarget を読んで破壊だけ消えた）。
+//
+// 判定は「新しい枠の内側で記録を読むのに、同じ枠の中で前に実行される
+// アクションが1つも無い」形だけを落とす。前に何かあれば、それが記録を
+// 書く側でありうるので通す（書く側の種類までは見ない。誤検出で正しい
+// データを止めないため）。枠の外（効果の入口）で読む形は、誘発側が
+// 記録を渡す場合があるので対象外。
+const RECORD_CONSUMER_KEYS = new Set([
+    "lastTarget",
+    "sameCostAsLastTarget",
+    "sameNameAsLastTarget",
+    "lastTargetMatches",
+    "lastCombined",
+    "lastEmptied",
+])
+const RECORD_COUNTERS = new Set([
+    "lastTargetCount",
+    "lastCost",
+    "lastMoved",
+    "lastDestroyedCount",
+    "lastDestroyedSymbols",
+    "lastDrawn",
+    "lastCores",
+    "lastPlacedCores",
+    "lastEmptiedSpirits",
+    "lastNexusCost",
+    "lastBp",
+])
+
+type RecordNode = Record<string, unknown>
+const isRecordNode = (v: unknown): v is RecordNode =>
+    !!v && typeof v === "object" && !Array.isArray(v) && typeof (v as RecordNode).type === "string"
+
+// 子アクションの組。組の中は順に実行され前の記録を読める。
+// tag が違う組同士はどれか1つだけ実行される（if の分岐・モード選択）ので
+// 互いの記録は読めない。uTrigger の hitBonus は hit の後続なので tag を揃える
+function recordChildGroups(node: RecordNode): { tag: string; actions: RecordNode[] }[] {
+    const t = node.type
+    const list = (v: unknown): RecordNode[] => (Array.isArray(v) ? v.filter(isRecordNode) : [])
+    if (t === "sequence" || t === "simultaneous") return [{ tag: "seq", actions: list(node.actions) }]
+    if (t === "pay") return [{ tag: "seq", actions: [node.cost, node.then].filter(isRecordNode) }]
+    if (t === "if") {
+        return [
+            ...(isRecordNode(node.then) ? [{ tag: "then", actions: [node.then] }] : []),
+            ...(isRecordNode(node.else) ? [{ tag: "else", actions: [node.else] }] : []),
+        ]
+    }
+    if (t === "chooseActionMode") {
+        const modes = Array.isArray(node.modes) ? node.modes : []
+        return modes.map((m, i) => ({ tag: `mode${i}`, actions: m && typeof m === "object" ? list((m as RecordNode).actions) : [] }))
+    }
+    if (t === "uTrigger") {
+        const bonus = Array.isArray(node.hitBonus) ? node.hitBonus : []
+        return [
+            { tag: "hit", actions: list(node.hit) },
+            { tag: "xu", actions: list(node.xu) },
+            ...bonus.map((b) => ({ tag: "hit", actions: b && typeof b === "object" ? list((b as RecordNode).actions) : [] })),
+        ]
+    }
+    const kids: RecordNode[] = []
+    for (const [k, v] of Object.entries(node)) {
+        if (k === "filter" || k === "cond" || k === "condition") continue
+        if (isRecordNode(v)) kids.push(v)
+        else if (Array.isArray(v)) kids.push(...v.filter(isRecordNode))
+    }
+    return kids.map((k, i) => ({ tag: `kid${i}`, actions: [k] }))
+}
+
+const isRecordBoundary = (node: RecordNode): boolean =>
+    (node.type === "sequence" && node.keepScope !== true) || node.type === "pay"
+
+function checkRecordScopeConsumers(
+    c: CardData,
+    add: (cardId: string, message: string) => void,
+): void {
+    type Node = RecordNode
+    const isNode = isRecordNode
+
+    // ノード自身の欄（入れ子アクションの中を除く）にある記録の消費マーカー
+    const consumerKinds = (node: Node): string[] => {
+        const kinds: string[] = []
+        const walk = (n: unknown, depth: number): void => {
+            if (Array.isArray(n)) {
+                for (const x of n) walk(x, depth + 1)
+                return
+            }
+            if (!n || typeof n !== "object") {
+                if (typeof n === "string" && RECORD_COUNTERS.has(n)) kinds.push(n)
+                return
+            }
+            if (depth > 0 && isNode(n)) return
+            for (const [k, v] of Object.entries(n)) {
+                if (RECORD_CONSUMER_KEYS.has(k) && v !== false && v !== undefined && v !== null) kinds.push(k)
+                if ((k === "last" || k === "lastAll") && v && typeof v === "object") kinds.push(`cond.${k}`)
+                if (k === "target" && v === "lastTargets") kinds.push("target:lastTargets")
+                walk(v, depth + 1)
+            }
+        }
+        walk(node, 0)
+        if (node.type === "moveUnder") kinds.push("moveUnder")
+        // { lastTargetBp: true } は timedEffect の content 等、type を持つ入れ子の中にも書ける
+        const walkBp = (n: unknown): void => {
+            if (Array.isArray(n)) {
+                for (const x of n) walkBp(x)
+                return
+            }
+            if (!n || typeof n !== "object") return
+            if ("lastTargetBp" in n) kinds.push("lastTargetBp")
+            for (const v of Object.values(n)) walkBp(v)
+        }
+        walkBp(Object.fromEntries(Object.entries(node).filter(([k]) => !["actions", "then", "else", "cost"].includes(k))))
+        return kinds
+    }
+
+    // depth＝新しい枠（sequence keepScope なし／pay）の入れ子の深さ。
+    // preceding＝同じ枠の中で前に実行されうるアクションの数
+    const walkAction = (node: Node, depth: number, preceding: number): void => {
+        const kinds = consumerKinds(node)
+        if (kinds.length > 0 && depth >= 1 && preceding === 0) {
+            add(
+                c.cardId,
+                `${String(node.type)} が記録（${[...new Set(kinds)].join("・")}）を読むが、同じ記録の枠の中で前に実行されるアクションが無い（sequence keepScope なし／pay は新しい枠を作るため外側の記録は読めず無言で空振りする。内側 sequence に keepScope:true を付けるか、記録する側を同じ枠へ入れる。#1491）`,
+            )
+        }
+        const boundary = isRecordBoundary(node)
+        for (const { actions: group } of recordChildGroups(node)) {
+            let before = boundary ? 0 : preceding
+            for (const kid of group) {
+                walkAction(kid, boundary ? depth + 1 : depth, before)
+                before += 1
+            }
+        }
+    }
+
+    for (const e of c.effects as unknown as Node[]) {
+        for (const v of Object.values(e)) {
+            if (isNode(v) && VALID_ACTIONS.has(v.type as string)) walkAction(v, 0, 0)
+            else if (v && typeof v === "object" && !Array.isArray(v) && isNode((v as Node).action)) {
+                walkAction((v as Node).action as Node, 0, 0)
+            }
+        }
+    }
+}
+
+// 記録（recordScope）の書き側が使われていない形の検査（#1491 の続き）。
+//
+// 明示的に記録を指示する軸（onlyRecordNewlyZero・recordOnlyRefreshed・
+// recordMovedTargets・recordHost）と、記録だけが仕事の designate は、
+// どれも recordTargets（lastTargets）に書く。同じ枠の中で後から読む側が
+// 1つも無ければ、その記録は無言で捨てられている（舞華ドロー修正前は
+// 外側の記録がまさにこれで、内側に無関係な先行アクションがある形は
+// 消費側の検査では落とせない。BSC23-007 は cond.last＝lastMoved を読む
+// 形で書かれていて、記録した lastTargets を誰も読まず後半が死んでいた）。
+//
+// 暗黙の記録（destroy が lastMoved／lastDestroyedCount を書く等）は対象外。
+// 記録は副産物で、読まれないのが通常（全カードで該当アクション4765件中
+// 4560件は後続の消費が無い）ため、落とすと誤検出しか出ない。
+const RECORD_WRITER_AXES = ["onlyRecordNewlyZero", "recordOnlyRefreshed", "recordMovedTargets", "recordHost"]
+const LAST_TARGETS_KEYS = new Set([
+    "lastTarget",
+    "sameCostAsLastTarget",
+    "sameNameAsLastTarget",
+    "maxLv1BpOfLastTarget",
+    "lastTargetMatches",
+    "combineToLastTarget",
+])
+const LAST_TARGETS_COUNTERS = new Set(["lastTargetCount", "lastBp"])
+
+function checkRecordScopeWriters(
+    c: CardData,
+    add: (cardId: string, message: string) => void,
+): void {
+    // ノード自身の欄（入れ子アクションの中を除く）が lastTargets を読むか
+    const readsLastTargets = (node: RecordNode): boolean => {
+        if (node.type === "moveUnder" || node.type === "redistributeCores") return true
+        let found = false
+        const walk = (n: unknown, depth: number): void => {
+            if (found) return
+            if (Array.isArray(n)) {
+                for (const x of n) walk(x, depth + 1)
+                return
+            }
+            if (!n || typeof n !== "object") {
+                if (typeof n === "string" && LAST_TARGETS_COUNTERS.has(n)) found = true
+                return
+            }
+            if (depth > 0 && isRecordNode(n)) return
+            for (const [k, v] of Object.entries(n)) {
+                if (LAST_TARGETS_KEYS.has(k) && v !== false && v !== undefined && v !== null) found = true
+                if (k === "target" && v === "lastTargets") found = true
+                walk(v, depth + 1)
+            }
+        }
+        walk(node, 0)
+        if (found) return true
+        // { lastTargetBp: true } と、instanceId 無しの compareBy instanceBp
+        // （timedEffect の content 等、type を持つ入れ子の中にも書ける）
+        const walkContent = (n: unknown): void => {
+            if (found || !n || typeof n !== "object") return
+            if (Array.isArray(n)) {
+                for (const x of n) walkContent(x)
+                return
+            }
+            const o = n as RecordNode
+            if ("lastTargetBp" in o) found = true
+            if (o.type === "compareBy" && o.by === "instanceBp" && o.instanceId === undefined) found = true
+            for (const v of Object.values(o)) walkContent(v)
+        }
+        walkContent(Object.fromEntries(Object.entries(node).filter(([k]) => !["actions", "then", "else", "cost"].includes(k))))
+        return found
+    }
+
+    // 実行順の列に展開する。scope＝記録の枠の同一性、
+    // path＝分岐（if の then/else 等）の選択の列。書き手の後で消費が
+    // 実行されうるのは、列で後ろにあり分岐の選択が矛盾しないとき
+    type Flat = { node: RecordNode; scope: number; path: string[] }
+    const flatten = (root: RecordNode): Flat[] => {
+        const out: Flat[] = []
+        let scopeSeq = 0
+        const walk = (node: RecordNode, scope: number, path: string[]): void => {
+            const index = out.length
+            out.push({ node, scope, path })
+            const childScope = isRecordBoundary(node) ? ++scopeSeq : scope
+            const groups = recordChildGroups(node)
+            const branching = new Set(groups.map((g) => g.tag)).size > 1
+            for (const { tag, actions } of groups) {
+                const p = branching ? [...path, `${index}:${tag}`] : path
+                for (const kid of actions) walk(kid, childScope, p)
+            }
+        }
+        walk(root, 0, [])
+        return out
+    }
+    const compatible = (writerPath: string[], consumerPath: string[]): boolean => {
+        const chosen = new Map(consumerPath.map((s) => s.split(":") as [string, string]))
+        return writerPath.every((s) => {
+            const [id, gi] = s.split(":")
+            return !chosen.has(id!) || chosen.get(id!) === gi
+        })
+    }
+
+    for (const e of c.effects as unknown as RecordNode[]) {
+        for (const v of Object.values(e)) {
+            const roots: RecordNode[] = []
+            if (isRecordNode(v) && VALID_ACTIONS.has(v.type as string)) roots.push(v)
+            else if (v && typeof v === "object" && !Array.isArray(v) && isRecordNode((v as RecordNode).action)) {
+                roots.push((v as RecordNode).action as RecordNode)
+            }
+            for (const root of roots) {
+                const flat = flatten(root)
+                flat.forEach((item, i) => {
+                    const axes = RECORD_WRITER_AXES.filter((a) => item.node[a] === true)
+                    if (item.node.type === "designate") axes.push("designate")
+                    if (axes.length === 0) return
+                    const used = flat
+                        .slice(i + 1)
+                        .some((f) => f.scope === item.scope && compatible(item.path, f.path) && readsLastTargets(f.node))
+                    if (!used) {
+                        add(
+                            c.cardId,
+                            `${String(item.node.type)}（${axes.join("・")}）が記録（lastTargets）を書くが、同じ記録の枠の中で後から読むアクションが無い（記録が無言で捨てられている。読む側が別の枠にあるなら keepScope:true、cond.last 等の別の記録を読んでいるなら読み方を直す。#1491）`,
+                        )
+                    }
+                })
+            }
+        }
+    }
+}
+
 // costMod の mode:"set"（コスト置換。BS05 パントマイスター／ゴッドスピード／BS10-059フォート・ゴレム）の検査。
 //
 // 加算側（costModTotal）は colorFilter / cardType / side / phaseTurn / condition:{ownFamilyCountAtLeast} を見るが、
@@ -1669,6 +1944,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
 
         // --- costMod mode:"set"（コスト置換）の検査 ---
         checkPlaceCoresAxes(c, add)
+        checkRecordScopeConsumers(c, add)
+        checkRecordScopeWriters(c, add)
         checkCostSetEffects(c, add)
         checkKidoEffects(c, add)
         checkBurstByOpponentEffectOnly(c, add)
