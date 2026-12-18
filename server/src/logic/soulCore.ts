@@ -39,7 +39,7 @@ export function soulCoreInReserve(player: PlayerState): boolean {
 export function moveSoulCoreAllowed(
     soul: SoulCoreLocation | null,
     from: "reserve" | "trash" | "self" | "field" | ("reserve" | "trash" | "self" | "field")[] | undefined,
-    to: "reserve" | "trash" | "instance" | "removed",
+    to: "reserve" | "trash" | "instance" | "removed" | "life",
     selfId: string | undefined,
 ): boolean {
     if (soul === null) return false

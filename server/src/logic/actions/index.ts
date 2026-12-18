@@ -51,6 +51,7 @@ import bunshin from "../keywords/bunshin"
 import shorai from "../keywords/shorai"
 import myUnit from "../keywords/myUnit"
 import soulDrive from "../keywords/soulDrive"
+import fuuin from "../keywords/fuuin"
 import onstage from "../keywords/onstage"
 import ikkidachi from "../keywords/ikkidachi"
 import declare from "./declare"
@@ -113,6 +114,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...shorai,
     ...myUnit,
     ...soulDrive,
+    ...fuuin,
     ...onstage,
     ...ikkidachi,
     ...declare,
