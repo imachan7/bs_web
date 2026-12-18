@@ -59,11 +59,28 @@
             <a id="deck-builder-link" class="btn-link-outline" href="/deck.html">デッキを作る・直す</a>
             <label class="starter-toggle"><input type="checkbox" data-show-starters /> スタートデッキを表示</label>
             <div class="lobby-field lobby-field-regulation">
-                <label for="regulation-select">禁止・制限</label>
-                <div class="regulation-row">
-                    <select id="regulation-select" aria-label="禁止・制限"></select>
-                    <button id="regulation-list-btn" type="button" class="btn-outline">一覧</button>
+                <span class="regulation-label">対戦の条件</span>
+                <div class="regulation-controls">
+                    <label class="regulation-item">
+                        <span class="regulation-sublabel">から</span>
+                        <select id="regulation-from" aria-label="開始時代（から）"></select>
+                    </label>
+                    <label class="regulation-item">
+                        <span class="regulation-sublabel">まで</span>
+                        <select id="regulation-to" aria-label="終了時代（まで）"></select>
+                    </label>
+                    <label class="regulation-item regulation-item-banlist">
+                        <span class="regulation-sublabel">禁止・制限</span>
+                        <div class="regulation-banlist-row">
+                            <select id="regulation-banlist" aria-label="禁止・制限">
+                                <option value="0">なし</option>
+                                <option value="1">あり</option>
+                            </select>
+                            <button id="regulation-list-btn" type="button" class="btn-outline">一覧</button>
+                        </div>
+                    </label>
                 </div>
+                <p id="regulation-banlist-note" class="regulation-note hidden" role="status"></p>
             </div>
         </div>
 

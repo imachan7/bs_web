@@ -2850,16 +2850,21 @@ const SCENES = [
       })
       const doc = frame.contentDocument
       const win = frame.contentWindow
-      for (let i = 0; i < 40 && doc.querySelectorAll("#regulation-select option").length < 7; i++) await sleep(150)
-      const sel = doc.getElementById("regulation-select")
+      for (let i = 0; i < 40 && doc.querySelectorAll("#regulation-to option").length < 7; i++) await sleep(150)
+      const fromSel = doc.getElementById("regulation-from")
+      const toSel = doc.getElementById("regulation-to")
+      const banSel = doc.getElementById("regulation-banlist")
       const listBtn = doc.getElementById("regulation-list-btn")
-      if (!sel || sel.options.length !== 7) throw new Error(`禁止・制限の選択肢が7でない: ${sel?.options.length}`)
-      if (sel.value !== "none") throw new Error(`既定が制限なしでない: ${sel.value}`)
+      if (!fromSel || !toSel || !banSel || toSel.options.length !== 7) throw new Error(`対戦の条件の選択肢が7でない: ${toSel?.options.length}`)
+      if (fromSel.value !== "" || toSel.value !== "" || banSel.value !== "0" || !banSel.disabled) {
+        throw new Error(`既定が指定なし/禁止・制限なし(disabled)でない: from=${fromSel.value} to=${toSel.value} ban=${banSel.value} dis=${banSel.disabled}`)
+      }
       if (!listBtn || !vis(listBtn)) throw new Error("一覧ボタンが見つからない")
       if (isMobile(c)) {
-        const sr = sel.getBoundingClientRect()
-        const br = listBtn.getBoundingClientRect()
-        if (sr.height < 43 || br.height < 43) throw new Error(`スマホの選択/一覧の高さが44px未満: ${Math.round(sr.height)}/${Math.round(br.height)}`)
+        for (const el of [fromSel, toSel, banSel, listBtn]) {
+          const r = el.getBoundingClientRect()
+          if (r.height < 43) throw new Error(`スマホの条件UIの高さが44px未満: ${el.id}=${Math.round(r.height)}`)
+        }
       }
 
       // 1. 制限なしの一覧確認
@@ -2872,10 +2877,14 @@ const SCENES = [
       closeBtn0.click()
       await sleep(150)
 
-      // 2. 時代選択の保存＋デッキが通らないときの事前判定（第一弾〜超星に後の時代のスタートデッキを当てる）
-      sel.value = "era:0"
-      sel.dispatchEvent(new win.Event("change", { bubbles: true }))
-      if (win.localStorage.getItem("bsweb:regulation") !== "era:0") throw new Error("localStorage に保存されていない")
+      // 2. 時代選択の保存＋デッキが通らないときの事前判定（第一弾〜超星までに後の時代のスタートデッキを当てる）
+      toSel.value = "0"
+      toSel.dispatchEvent(new win.Event("change", { bubbles: true }))
+      banSel.value = "1"
+      banSel.dispatchEvent(new win.Event("change", { bubbles: true }))
+      if (win.localStorage.getItem("bsweb:regulation") !== JSON.stringify({ from: null, to: 0, banlist: true })) {
+        throw new Error(`localStorage に新しい形で保存されていない: ${win.localStorage.getItem("bsweb:regulation")}`)
+      }
       const deckSel = doc.getElementById("deck-select")
       const laterOpt = [...deckSel.options].find((o) => !o.disabled && /^sd(0[3-9]|[1-9]\d)/.test(o.value))
       if (laterOpt) {
@@ -2893,8 +2902,8 @@ const SCENES = [
       }
 
       // 3. いちばん長い烈火伝編（禁止16・制限16）の一覧を開く
-      sel.value = "era:5"
-      sel.dispatchEvent(new win.Event("change", { bubbles: true }))
+      toSel.value = "5"
+      toSel.dispatchEvent(new win.Event("change", { bubbles: true }))
       listBtn.click()
       await waitSel(doc, "#banlist-modal")
       await sleep(200)
@@ -2937,6 +2946,146 @@ const SCENES = [
       if (!tip.classList.contains("hidden")) throw new Error("2回目のクリックで拡大表示が閉じない")
 
       c.notes.push(`烈火伝編一覧 ${cardBtns.length}件・はみ出し無し・拡大表示 OK`)
+    },
+  },
+  // #1483：対戦の条件（から・まで・禁止制限）と公開ルーム一覧の条件表示・入れない部屋の薄表示＋理由
+  {
+    id: "lobbyMatchConditions", name: "22b 対戦の条件の選択と公開ルーム一覧（条件つき・入れない部屋）",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      c.A.defaultView.sessionStorage.clear()
+      c.A.defaultView.localStorage.clear()
+      // 古い保存形式 "era:3"（剣刃編）を読み替えられることも確認
+      c.A.defaultView.localStorage.setItem("bsweb:regulation", "era:3")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("トップ画面の読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/"
+      })
+      const win = frame.contentWindow
+      const doc = frame.contentDocument
+
+      // /api/lobby に条件つきの部屋（入れる部屋）と入れない部屋を混ぜて返す
+      const origFetch = win.fetch.bind(win)
+      let mockedLobbyCount = 0
+      win.fetch = async (input, init) => {
+        const url = typeof input === "string" ? input : input?.url ?? ""
+        if (url.startsWith("/api/lobby")) {
+          mockedLobbyCount++
+          const now = Date.now()
+          const body = {
+            random: 1,
+            playing: 2,
+            online: 5,
+            rooms: [
+              {
+                pool: "pub:demo1",
+                name: "アキラ",
+                since: now - 120_000,
+                regulation: { from: null, to: null, banlist: false },
+                regulationLabel: "制限なし",
+              },
+              {
+                pool: "pub:demo2",
+                name: "ユウキ",
+                since: now - 60_000,
+                regulation: { from: 0, to: 5, banlist: false },
+                regulationLabel: "第一弾〜超星から烈火伝編まで（禁止・制限なし）",
+              },
+              {
+                pool: "pub:demo3",
+                name: "ミナ",
+                since: now - 180_000,
+                regulation: { from: null, to: 0, banlist: true },
+                regulationLabel: "第一弾〜超星まで（禁止・制限あり）",
+              },
+            ],
+          }
+          return new win.Response(JSON.stringify(body), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          })
+        }
+        return origFetch(input, init)
+      }
+
+      for (let i = 0; i < 40 && doc.querySelectorAll("#regulation-to option").length < 7; i++) await sleep(150)
+      const fromSel = doc.getElementById("regulation-from")
+      const toSel = doc.getElementById("regulation-to")
+      const banSel = doc.getElementById("regulation-banlist")
+      const banNote = doc.getElementById("regulation-banlist-note")
+      const listBtn = doc.getElementById("regulation-list-btn")
+
+      // 1. 古い "era:3" が {from:null, to:3, banlist:true} に読み替えられていること
+      if (fromSel.value !== "" || toSel.value !== "3" || banSel.value !== "1" || banSel.disabled) {
+        throw new Error(`古い保存の読み替えが合わない: from=${fromSel.value} to=${toSel.value} ban=${banSel.value} dis=${banSel.disabled}`)
+      }
+      if (banNote.classList.contains("hidden") || !banNote.textContent.includes("剣刃編の終わり")) {
+        throw new Error(`禁止・制限ありで使う改定が出ていない: ${banNote.textContent}`)
+      }
+
+      // 2. 「まで」を指定なしに戻すと「禁止・制限」がなし固定・disabled・理由文表示になること
+      toSel.value = ""
+      toSel.dispatchEvent(new win.Event("change", { bubbles: true }))
+      if (!banSel.disabled || banSel.value !== "0" || banNote.classList.contains("hidden") || !banNote.textContent?.trim()) {
+        throw new Error(`まで指定なし時の禁止・制限固定が効いていない: dis=${banSel.disabled} val=${banSel.value} note=${banNote.textContent}`)
+      }
+
+      // 3. 「から」を覇王編(2)、「まで」を剣刃編(3)、「禁止・制限」をあり(1)に設定し、from > to が選べないことと JSON 保存を確認
+      fromSel.value = "2"
+      fromSel.dispatchEvent(new win.Event("change", { bubbles: true }))
+      if (![...toSel.options].find((o) => o.value === "0")?.disabled || ![...toSel.options].find((o) => o.value === "1")?.disabled) {
+        throw new Error("from より前の時代が「まで」で無効になっていない")
+      }
+      toSel.value = "3"
+      toSel.dispatchEvent(new win.Event("change", { bubbles: true }))
+      if (![...fromSel.options].find((o) => o.value === "4")?.disabled || ![...fromSel.options].find((o) => o.value === "5")?.disabled) {
+        throw new Error("to より後の時代が「から」で無効になっていない")
+      }
+      banSel.value = "1"
+      banSel.dispatchEvent(new win.Event("change", { bubbles: true }))
+      const saved = win.localStorage.getItem("bsweb:regulation")
+      if (saved !== JSON.stringify({ from: 2, to: 3, banlist: true })) {
+        throw new Error(`JSON 保存が想定と違う: ${saved}`)
+      }
+
+      // 4. 烈火伝編までのスタートデッキ（sd03 以降・烈火伝編以前）を選んで、公開ルーム一覧の表示を確認
+      const deckSel = doc.getElementById("deck-select")
+      const midOpt = [...deckSel.options].find((o) => !o.disabled && /^sd(0[3-9]|[1-2]\d|3[0-2])$/.test(o.value))
+      if (!midOpt) throw new Error("判定確認用のスタートデッキが見つからない")
+      deckSel.value = midOpt.value
+      deckSel.dispatchEvent(new win.Event("change", { bubbles: true }))
+
+      for (let i = 0; i < 40 && (mockedLobbyCount < 1 || doc.querySelectorAll("#lobby-rooms li").length < 3); i++) await sleep(150)
+      const items = [...doc.querySelectorAll("#lobby-rooms li")]
+      if (items.length !== 3) throw new Error(`公開ルーム一覧が3件でない: ${items.length}`)
+      if (items[0].classList.contains("lobby-room-blocked") || items[1].classList.contains("lobby-room-blocked")) {
+        throw new Error("入れるはずの部屋が薄表示になっている")
+      }
+      if (!items[1].textContent?.includes("第一弾〜超星から烈火伝編まで（禁止・制限なし）")) {
+        throw new Error(`条件つき部屋のラベルが出ていない: ${items[1].textContent}`)
+      }
+      if (!items[2].classList.contains("lobby-room-blocked")) {
+        throw new Error("入れない部屋が薄表示（lobby-room-blocked）になっていない")
+      }
+      const reasonEl = items[2].querySelector(".lobby-room-reason")
+      if (!reasonEl || !reasonEl.textContent?.trim()) {
+        throw new Error("入れない部屋に1件目の理由が表示されていない")
+      }
+
+      // 5. 横はみ出し・スマホのタップ領域（44px以上）を確認
+      if (doc.documentElement.scrollWidth > win.innerWidth + 1) {
+        throw new Error(`画面が横にはみ出している: ${doc.documentElement.scrollWidth}/${win.innerWidth}`)
+      }
+      if (isMobile(c)) {
+        for (const el of [fromSel, toSel, banSel, listBtn, ...doc.querySelectorAll("#lobby-rooms button")]) {
+          const r = el.getBoundingClientRect()
+          if (r.height < 43) throw new Error(`スマホのタップ領域が44px未満: ${el.id || el.textContent}=${Math.round(r.height)}`)
+        }
+      }
+      c.notes.push(`条件3項目・旧保存読替・from>to無効・公開ルーム条件/薄表示(${reasonEl.textContent}) OK`)
     },
   },
   // ビルダーの時代チェック：烈火伝編の禁止（イビルオーラ）＋制限＜1＞2枚（ストームアタック）入りの40枚デッキで × と問題の文を確認

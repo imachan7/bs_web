@@ -26,7 +26,7 @@ import { installVfxTestPanel } from "./ui/battleVfx"
 import { noteOwnCoreAction } from "./ui/vfx/stateChange"
 import { createAiPacer } from "./ui/aiPacing"
 import { randomId } from "../../shared/randomId"
-import { checkRegulation, isNoRegulation, type Regulation } from "../../shared/rules/regulation"
+import { checkRegulation, isNoRegulation, regulationLabel, regulationProblems, type Regulation } from "../../shared/rules/regulation"
 import { currentRegulation, installRegulationUi, setBanlistApiData } from "./ui/regulation"
 
 // socket.io クライアントは /socket.io/socket.io.js から読み込まれる
@@ -532,13 +532,35 @@ function renderLobby(): void {
         li.textContent = "公開ルームはありません"
         ul.append(li)
     }
+    const myDeckSelect = document.getElementById("deck-select") as HTMLSelectElement | null
+    const myCards = myDeckSelect ? deckCardsOf(myDeckSelect.value) : null
     for (const r of lobbyInfo.rooms) {
         const li = document.createElement("li")
+        const info = document.createElement("div")
+        info.className = "lobby-room-info"
+
         const name = document.createElement("span")
         name.className = "lobby-room-name"
         // 名前は利用者の入力なので textContent で入れる
         name.textContent = `${r.name}（待ち ${Math.max(0, Math.floor((Date.now() - r.since) / 60_000))}分）`
-        li.append(name)
+        info.append(name)
+
+        const cond = document.createElement("span")
+        cond.className = "lobby-room-cond"
+        cond.textContent = r.regulationLabel || (r.regulation ? regulationLabel(r.regulation) : "制限なし")
+        info.append(cond)
+
+        // 自分のデッキが判定できるときだけ条件を通るか確かめ、通らない部屋は薄く出して1件目の理由を添える
+        const firstProblem = myCards && r.regulation ? (regulationProblems(myCards, r.regulation)[0] ?? null) : null
+        if (firstProblem) {
+            li.classList.add("lobby-room-blocked")
+            const reason = document.createElement("span")
+            reason.className = "lobby-room-reason"
+            reason.textContent = firstProblem
+            info.append(reason)
+        }
+
+        li.append(info)
         if (r.pool !== myPubPool) {
             const btn = document.createElement("button")
             btn.textContent = "入る"
@@ -900,6 +922,7 @@ async function init(): Promise<void> {
     rebuildDeckSelects()
     rememberDeckSelection()
     installRegulationUi()
+    byId("deck-select").addEventListener("change", () => renderLobby())
     installLobbyDeckShowcase()
     rememberLobbyInputs()
     setupEffectTooltip(cardButtonAction)
