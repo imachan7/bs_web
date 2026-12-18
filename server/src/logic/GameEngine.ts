@@ -82,6 +82,7 @@ import {
     mandatoryAttackTargets,
     blockersMustBeRestedActive,
     isMagicCard,
+    isImajinBrave,
     directAttackFilter,
 } from "../../../shared/rules"
 import {
@@ -1214,7 +1215,7 @@ function doExchangeBrave(state: GameState, pid: PlayerId, braveInstanceId: strin
         if (host.braveRefs.length === 0) delete host.braveRefs
         const at = player.field.combinedBraves.findIndex((b) => b.instanceId === id)
         const [brave] = at === -1 ? [] : player.field.combinedBraves.splice(at, 1)
-        if (brave) brave.isRested = host.isRested
+        if (brave) brave.isRested = isImajinBrave(brave.cardId) ? false : host.isRested
         return brave
     }
     const moving = take(from, braveInstanceId)

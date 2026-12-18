@@ -4,7 +4,7 @@ import type { CardInstance, Color, GameView, PlayerId } from "../../../server/sr
 import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl } from "../cardArt"
-import { activeConstraints, cantActByTimed, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost } from "../../../shared/rules"
+import { activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost } from "../../../shared/rules"
 import { payingCardId, paySourceSplitOf, spendableNormals } from "./paying"
 import { soulCoreRemovableOn, soulCoreSelectableOn } from "./payStages"
 import { coreAllocCanMove } from "./coreAllocSheet"
@@ -969,8 +969,8 @@ export function fieldCardEl(
         }
         // フィールド全体制約（魔帝の墓標）：コア1個しか置いていないスピリット／アルティメットはアタック/ブロック不可（装甲判定込み）
         const singleCoreLocked = instSingleCoreCantAct(view, ownerPid, inst)
-        // このスピリットはアタックできない（カイザレオン大帝Lv1）
-        const cantAttack = activeConstraints(view, ownerPid, inst).some((c) => c.type === "cantAttack")
+        // このスピリットはアタックできない（カイザレオン大帝Lv1・スピリット状態の異魔神ブレイヴ。サーバー validateAttack と共有）
+        const cantAttack = instCantAttack(view, ownerPid, inst)
         // このターンの間だけの全体制約（ヘビィゲート）：コストがmaxCost以下のスピリットはアタック/ブロック不可
         // フィールド全体制約（BS05白夜の虚空／青嵐の虚空／BS02グレートウォール）：コスト条件に合うスピリットはアタック/ブロック不可
         // （道化師クランの付与コストも考慮する instCostCantAct を使う）

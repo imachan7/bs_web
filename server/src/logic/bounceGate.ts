@@ -3,7 +3,7 @@
 // 「〜されない」は対象に取られることを防がない（10-30 の一般則）ので、戻す入口（markBounce）がここを聞く。
 // 「手札に戻らない」はデッキへ戻すことを止めない（toDeck 付きの耐性だけデッキも止める）。誰の効果かは解決中の効果の記録（currentEffectSource）で見る
 import { entryActive } from "../../../shared/rules/effectStop"
-import { cantBounceActive, effectSources, hasBounceImmunity } from "../../../shared/rules"
+import { cantBounceActive, effectSources, hasBounceImmunity, isImajinBrave } from "../../../shared/rules"
 import { effectActiveAtLevel } from "../../../shared/rules/level"
 import { noteCoverage } from "../../../shared/coverage"
 import { trashUnderCards } from "./zones/underCards"
@@ -66,7 +66,7 @@ export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target:
         if (effect.cost?.discardUnderOne === true && (target.underCards?.length ?? 0) < 1) continue
         noteCoverage(effect, "reviveOnDestroy")
         if (effect.cost?.discardUnderOne === true) trashUnderCards(state, ownerPid, target, 1)
-        if ("rested" in effect.revived) target.isRested = effect.revived.rested
+        if ("rested" in effect.revived) target.isRested = isImajinBrave(target.cardId) ? false : effect.revived.rested
         const stayed = "rested" in effect.revived ? (effect.revived.rested ? "疲労" : "回復") + "状態でフィールドに残った" : "フィールドに残った"
         log(state, `${state.players[ownerPid].name}の${getCard(target.cardId).name}は、手札/デッキに戻る代わりに${stayed}。`)
         return true
