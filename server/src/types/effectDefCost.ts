@@ -1,5 +1,5 @@
 // 効果の定義のうち、コスト・軽減・支払い方を変えるもの
-import type { CardPick, CardType, Color, EffectCounter, FamilyFilter, Keyword, Phase } from "../type"
+import type { CardPick, CardType, Color, EffectCounter, FamilyFilter, Keyword, Phase, WhileCombined } from "../type"
 
 export type EffectDefCost =
     | {
@@ -69,7 +69,7 @@ export type EffectDefCost =
           payBy?: "exhaust" // 省略＝破壊。exhaust は破壊でなく疲労（destroy:"self" のときだけ。回復状態の発生源だけが候補）
           destroy: "self" | "brave" // brave＝発生源に合体しているブレイヴ1つ
           treatAs: "braveCost" | "fullReduction" // braveCost＝軽減後の支払うコストから、破壊したブレイヴの印刷コストだけ引く（Q4478）。fullReduction＝軽減シンボルをすべて満たしたものとして軽減を計算する（Q4566）
-          whileCombined?: true
+          whileCombined?: WhileCombined
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
@@ -306,7 +306,7 @@ export type EffectDefCost =
           kinds?: ("spirit" | "ultimate" | "nexus")[] // target:"ownAll"／"opponentAll"用。対象にする場の個体の種別。省略時はスピリットだけ（ULTIMATE_PLAN B1）。nexus は BSC20-019-3
           condition?: { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ有効（entryActive が共通判定。BSC20-019-3）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はこのステップかつturn条件のときのみ有効
-          whileCombined?: true // 合体しているときだけ有効（BS30-058-2。continuous.ts の entryActive が見る）
+          whileCombined?: WhileCombined // 合体しているときだけ有効（BS30-058-2。continuous.ts の entryActive が見る）
           uncombinedOnly?: true // 対象を合体していない個体だけに絞る（BS30-X08-4。continuous.ts の costDelta 適用ループが見る）
           lentOnly?: true // 仮想発生源（lendSelfThisTurn でこのターンだけ貸したもの）からのみ有効。実在する発生源からは適用しない（BS25-010『このターンの間』。発生源が場を離れても残り、後から出た個体にも効く）
       }
@@ -326,7 +326,7 @@ export type EffectDefCost =
           scope?: "allMagicHandAndTegamoto" | "allMagicHand" // 色を問わず、持ち主の手札/手元(tegamoto)または手札のみのマジックカードを無償化
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           condition?: "selfInBattle" | { selfHasSoulCore: true } // 指定時、条件を満たすときのみ有効
-          whileCombined?: true
+          whileCombined?: WhileCombined
           oncePerBattle?: true // 指定時、この発生源が無償化できるのは1バトルにつきマジック1枚だけ
           oncePerStep?: true // 指定時、この発生源が無償化できるのは1ステップにつきマジック1枚だけ（Q5344）
       }

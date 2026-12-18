@@ -5,12 +5,13 @@ import type { ActionHandler } from "./types"
 import type { CardInstance, EffectAction, EffectDef, PlayerId } from "../../type"
 import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { attachBrave, destroyCombinedBrave, destroyCombinedBraves, detachBraveByEffect, detachBraveByOwnerChoice, fireCombinedAttackTrigger, instanceSymbolCount, refreshSpirit, requestChoice, requestActivationConfirm, resolveAction, recordTimed } from "../EffectModules"
-import { activeConstraints, bravesOf, currentLevel, effectActiveAtLevel, instIsCombined, isInBattle, matchesBraveCondition, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, printedSides, battlers } from "../../../../shared/rules"
+import { activeConstraints, bravesOf, currentLevel, effectActiveAtLevel, IMAJIN_SLOT_LEFT, IMAJIN_SLOT_RIGHT, instIsCombined, isInBattle, matchesBraveCondition, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, printedSides, battlers } from "../../../../shared/rules"
 import { flushBraveKeeps, maybeAskBattleContinue } from "../brave"
 import { braveCombineCandidates, canCombineBraveCount, combineOwnBraveCandidates } from "../../../../shared/summon"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { affectableBraves, destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
 import { currentRecordScope, lastDestroyedCountOf, recordDestroyedCount, recordTargets } from "../record"
+import { checkExhaustOnCoreChange, recordCorePlaced } from "../state/exhaust"
 import type { ActionRegistry } from "./types"
 import { opponentBraveHosts } from "./bounce"
 
@@ -418,7 +419,7 @@ const borrowOpponentAttackEffectHandler: ActionHandler<"borrowOpponentAttackEffe
         const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "triggered" || effect.trigger !== "onAttack") continue
-            if (effect.whileCombined === true) continue
+            if (effect.whileCombined !== undefined) continue
             const sides = printedSides(effect)
             if (sides.length !== 1 || sides[0] !== "attack") continue
             if (!effectActiveAtLevel(effect.levels, level)) continue
@@ -480,9 +481,9 @@ const borrowCombinedAttackEffectHandler: ActionHandler<"borrowCombinedAttackEffe
     const candidates: Candidate[] = []
     const isBorrowable = (effect: EffectDef, rewrites: ReturnType<typeof headingRewritesOn>): effect is BorrowEntry => {
         if (effect.kind === "triggered") {
-            return effect.whileCombined === true && firesAs(effect, rewrites).includes("attack")
+            return effect.whileCombined !== undefined && firesAs(effect, rewrites).includes("attack")
         }
-        return effect.kind === "constraint" && effect.whileCombined === true && effect.constraint.type === "canDirectAttack"
+        return effect.kind === "constraint" && effect.whileCombined !== undefined && effect.constraint.type === "canDirectAttack"
     }
     // 見出し（書き換えを足したもの）が『アタック時』の【合体時】エントリ。結果連動型（BPを比べ破壊したとき 等）も含む（#505）。
     // 書き換えは持っている個体（スピリット状態のブレイヴ自身／合体先のホスト）に掛かっているものを見る
@@ -784,6 +785,30 @@ const askBraveBattleContinueInternalHandler: ActionHandler<"askBraveBattleContin
     maybeAskBattleContinue(state, { pid: action.pid, wasAttacker: action.role === "attacker", wasBlocker: action.role === "blocker", wasCoBlocker: action.role === "coBlocker", hostInstanceId: action.hostInstanceId, keptIds: action.keptIds }, false)
 }
 
+const attachImajinSlotInternalHandler: ActionHandler<"attachImajinSlotInternal"> = (ctx, action) => {
+    const { state, chosenOption } = ctx
+    let slot: "left" | "right"
+    if (chosenOption === IMAJIN_SLOT_LEFT) slot = "left"
+    else if (chosenOption === IMAJIN_SLOT_RIGHT) slot = "right"
+    else throw new Error(`attachImajinSlotInternal: 想定外の選択肢: ${String(chosenOption)}`)
+    const player = state.players[action.pid]
+    const host = battlers(player).find((sp) => sp.instanceId === action.hostInstanceId)
+    const brave =
+        action.braveInst ??
+        player.field.spirits.find((sp) => sp.instanceId === action.braveInstanceId) ??
+        player.field.combinedBraves.find((b) => b.instanceId === action.braveInstanceId)
+    if (!host || !brave) return
+    const moved = brave.cores
+    attachBrave(state, action.pid, host, brave, { slot })
+    if (action.afterCombine) {
+        if (moved > 0) {
+            recordCorePlaced(state, host, false)
+            checkExhaustOnCoreChange(state, action.pid, host)
+        }
+        log(state, `${player.name}は${getCard(brave.cardId).name}を${getCard(host.cardId).name}に合体させた。`)
+    }
+}
+
 const handlers = {
     destroyBrave: destroyBraveHandler,
     combineOwnBrave: combineOwnBraveHandler,
@@ -793,6 +818,7 @@ const handlers = {
     detachBrave: detachBraveHandler,
     detachOpponentBrave: detachOpponentBraveHandler,
     askBraveBattleContinueInternal: askBraveBattleContinueInternalHandler,
+    attachImajinSlotInternal: attachImajinSlotInternalHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

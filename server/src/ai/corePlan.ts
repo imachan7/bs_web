@@ -146,8 +146,8 @@ export function evaluateInstanceAtLevel(
             for (const e of getCard(src.cardId).effects) {
                 const levels = (e as { levels?: number[] | null }).levels ?? null
                 if (!effectActiveAtLevel(levels, srcLv)) continue
-                const gated = e as { whileCombined?: true }
-                if (!combinedBraveEntryOk(src, e) || !combinedGateOk(view, me, inst, gated)) continue
+                const gated = e as { whileCombined?: true | "left" | "right" }
+                if (!combinedBraveEntryOk(src, e) || !combinedGateOk(view, me, src, gated, inst)) continue
                 if (e.kind === "triggered" && (e.trigger === "onAttack" || e.trigger === "onBattleStart" || (e.trigger as string) === "onBattle")) {
                     score += anyNode(e.action, (x) => x.type === "uTrigger") ? 30 : 24
                     if (actionHasTimedContent(e.action, ["symbolAdd", "symbolSet", "unblockable"])) score += 18
@@ -172,8 +172,8 @@ export function evaluateInstanceAtLevel(
         for (const e of getCard(src.cardId).effects) {
             const levels = (e as { levels?: number[] | null }).levels ?? null
             if (!effectActiveAtLevel(levels, srcLv)) continue
-            const gated = e as { whileCombined?: true }
-            if (!combinedBraveEntryOk(src, e) || !combinedGateOk(view, me, inst, gated)) continue
+            const gated = e as { whileCombined?: true | "left" | "right" }
+            if (!combinedBraveEntryOk(src, e) || !combinedGateOk(view, me, src, gated, inst)) continue
             if ((e.kind === "aura" && e.aura.target === "ownAll") || CONTINUOUS_VALUE_KINDS.has(e.kind)) {
                 score += 22
             }
@@ -190,8 +190,8 @@ export function evaluateInstanceAtLevel(
             for (const e of getCard(src.cardId).effects) {
                 const levels = (e as { levels?: number[] | null }).levels ?? null
                 if (!effectActiveAtLevel(levels, srcLv)) continue
-                const gated = e as { whileCombined?: true }
-                if (!combinedBraveEntryOk(src, e) || !combinedGateOk(view, me, inst, gated)) continue
+                const gated = e as { whileCombined?: true | "left" | "right" }
+                if (!combinedBraveEntryOk(src, e) || !combinedGateOk(view, me, src, gated, inst)) continue
                 if (e.kind === "triggered" && e.trigger === "onBlock") score += 14
                 else if (e.kind === "keyword" && DEFENSE_KEYWORDS.has(e.keyword) && !inst.isRested) score += 14
             }

@@ -1,8 +1,9 @@
 // 効果1つ（エントリ）単位で「いま発揮されるか」を決める入口（docs/design/ENTRY_ACTIVE.md）。
-import type { CardInstance, Phase, PlayerId, TimedRecord } from "../../server/src/type"
+import type { CardInstance, Phase, PlayerId, TargetFilter, TimedRecord, WhileCombined } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped } from "./level"
+import { braveBothSlotsMet } from "./imajin"
 import { activeConstraints } from "./constraints"
 import type { AuraCondition } from "../../server/src/types/auraCondition"
 import { checkAuraCondition } from "./bp"
@@ -19,7 +20,7 @@ export function entryActive(
     // kind/trigger は combinedBraveEntryOk（合体中のブレイヴは【合体時】だけ。onSummon の誘発は例外）が見る
     effect: {
         levels: number[] | null
-        whileCombined?: true
+        whileCombined?: WhileCombined
         kind?: string
         trigger?: string
         phaseTurn?: { phase?: Phase; turn?: TurnSide }
@@ -31,10 +32,11 @@ export function entryActive(
         keyword?: string
     },
     level: number,
+    host?: CardInstance,
 ): boolean {
     if (!effectActiveAtLevel(effect.levels, level)) return false
     if (!combinedBraveEntryOk(source, effect)) return false
-    if (!combinedGateOk(board, pid, source, effect)) return false
+    if (!combinedGateOk(board, pid, source, effect, host)) return false
     if (effect.phaseTurn && !inActivePeriod(board, pid, effect.phaseTurn)) return false
     if (instEffectsSuppressed(source)) return false
     if (source.timedAttackStepEffectsDisabled?.some((t) => isAttackStepEntry(effect, t))) return false
@@ -65,6 +67,10 @@ export function entryActive(
     if (effect.condition !== null && typeof effect.condition === "object" && "selfLinedUp" in effect.condition) {
         if (!source.linedUpUntilAttackEnd) return false
     }
+    if (effect.condition !== null && typeof effect.condition === "object" && "braveBothSlots" in effect.condition) {
+        const filter = (effect.condition as { braveBothSlots?: TargetFilter }).braveBothSlots
+        if (filter !== undefined && !braveBothSlotsMet(board, pid, source, filter)) return false
+    }
     if (!board.players[pid].field.nexuses.includes(source)) return true
     return !nexusEffectsStopped(board, pid, source) && !nexusEffectsDisabledFor(board, pid, source, effect)
 }
@@ -79,14 +85,29 @@ export function continuousNegatedFor(board: Board, inst: CardInstance, sourceIns
 // 【合体時】（whileCombined）のゲート。合体していれば通る。合体していなくても、
 // combinedEffectsUsable の付与を受けていれば通る（BS30-X08-4。Q20532：Lv は別に
 // effectActiveAtLevel が見るので無視できず、instIsCombined は変えないので対象は
-// 合体アルティメットとしては扱われない）。直接チェックを書く場所はここを通すこと
+// 合体アルティメットとしては扱われない）。"left"/"right" は異魔神ブレイヴの左右合体時（Q566）。
+// host が渡っていればそのホストの該当枠、無ければいずれかのホストの該当枠で合体しているかで判定する。
+// 直接チェックを書く場所はここを通すこと
 export function combinedGateOk(
     board: Board,
     pid: PlayerId,
     inst: CardInstance,
-    effect: { whileCombined?: true },
+    effect: { whileCombined?: WhileCombined },
+    host?: CardInstance,
 ): boolean {
-    if (effect.whileCombined !== true) return true
+    const wc = effect.whileCombined
+    if (wc === undefined) return true
+    if (wc === "left" || wc === "right") {
+        if (host !== undefined && host.instanceId !== inst.instanceId) {
+            return (host.braveRefs ?? []).some((r) => r.instanceId === inst.instanceId && r.slot === wc)
+        }
+        if (inst.braveCombined === true) {
+            return battlers(board.players[pid]).some((h) =>
+                (h.braveRefs ?? []).some((r) => r.instanceId === inst.instanceId && r.slot === wc),
+            )
+        }
+        return (inst.braveRefs ?? []).some((r) => r.slot === wc)
+    }
     if (instIsCombined(inst)) return true
     return hasCombinedEffectsUsable(board, pid, inst)
 }
@@ -96,10 +117,11 @@ export function effectActiveOnBoard(
     board: Board,
     pid: PlayerId,
     inst: CardInstance,
-    effect: { levels: number[] | null; whileCombined?: true; kind?: string; trigger?: string },
+    effect: { levels: number[] | null; whileCombined?: WhileCombined; kind?: string; trigger?: string },
     level: number,
+    host?: CardInstance,
 ): boolean {
-    return effectActiveAtLevel(effect.levels, level) && combinedBraveEntryOk(inst, effect) && combinedGateOk(board, pid, inst, effect)
+    return effectActiveAtLevel(effect.levels, level) && combinedBraveEntryOk(inst, effect) && combinedGateOk(board, pid, inst, effect, host)
 }
 
 const combinedUsableInFlight = new Set<string>()

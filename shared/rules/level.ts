@@ -14,6 +14,7 @@ import type {
     LevelDef,
     PlayerId,
     TriggerEvent,
+    WhileCombined,
 } from "../../server/src/type"
 import type { Board, BoardPlayer } from "../board"
 import type { CardPick } from "../../server/src/types/effectAction"
@@ -243,10 +244,10 @@ export function instIsCombined(inst: CardInstance): boolean {
 // 合体しながら召喚しても働く。ホスト（braveRefs を持つ側）はここでは無関係なので素通り
 export function combinedBraveEntryOk(
     inst: CardInstance,
-    effect: { whileCombined?: true; kind?: string; trigger?: string },
+    effect: { whileCombined?: WhileCombined; kind?: string; trigger?: string },
 ): boolean {
     if (inst.braveCombined !== true) return true
-    if (effect.whileCombined === true) return true
+    if (effect.whileCombined !== undefined) return true
     if (effect.kind === "braveTriggerCounter") return true // 手札で使う効果。合体中も「【トリガーカウンター】を持つ」
     return effect.kind === "triggered" && effect.trigger === "onSummon"
 }
@@ -259,12 +260,12 @@ export function combinedBraveEntryOk(
 // 新しい kind に【合体時】が要るようになったら、型宣言と走査の両方を足すこと
 export function effectActiveOn(
     inst: CardInstance,
-    effect: { levels: number[] | null; whileCombined?: true; kind?: string; trigger?: string },
+    effect: { levels: number[] | null; whileCombined?: WhileCombined; kind?: string; trigger?: string },
     level: number,
 ): boolean {
     if (!effectActiveAtLevel(effect.levels, level)) return false
     if (!combinedBraveEntryOk(inst, effect)) return false
-    return effect.whileCombined !== true || instIsCombined(inst)
+    return effect.whileCombined === undefined || instIsCombined(inst)
 }
 
 // 【合体時】の色条件（X008 神星皇ストライク・アポロドラゴン＝「赤/紫/青のブレイヴとの合体時」）。
@@ -938,21 +939,19 @@ function braveKindTerms(cond: BraveCondition | undefined): BraveConditionTerm[] 
     return cond === undefined ? [] : Array.isArray(cond) ? cond : [cond]
 }
 
-// このブレイヴが対象のスピリットに合体できるか（合体条件。§1.2）。
-// 条件の配列は OR（効果文の読点区切り）。ホスト側の「既にブレイヴが付いている」判定は
-// 呼び出し側（RuleValidator）が見る
-export function matchesBraveCondition(
+function matchesBraveConditionDef(
     board: Board,
     hostOwnerPid: PlayerId,
     host: CardInstance,
     braveCardId: string,
+    cond: BraveCondition | undefined,
     excludeBraveCost = false,
     ignoreExtraMinCost = false,
 ): boolean {
     if (host.bunshinOf !== undefined) return false // 分身スピリットは合体できない（Q785）
     // B13：アルティメットには、合体条件に kind:"ultimate" を持つブレイヴだけが合体できる（ignoreBraveCondition・extraCombine でも通さない）
     const hostIsUltimate = board.players[hostOwnerPid].field.ultimates.includes(host)
-    if (hostIsUltimate && !braveKindTerms(card(braveCardId).braveCondition).some((t) => braveTermKinds(t).includes("ultimate"))) return false
+    if (hostIsUltimate && !braveKindTerms(cond).some((t) => braveTermKinds(t).includes("ultimate"))) return false
     // 器BI：「合体条件を無視して合体できる」（BS13-X05麒麟星獣リーン）。braveConditionLocked のブレイヴには効かない（BS27-X07。Q20447）
     const ignored = braveConditionIgnored(board, hostOwnerPid, host, braveCardId) || extraCombineAllowed(board, hostOwnerPid, host, braveCardId)
     if (ignored) {
@@ -962,7 +961,6 @@ export function matchesBraveCondition(
     }
     const extra = ignoreExtraMinCost ? null : braveExtraMinCostFor(board, hostOwnerPid, host, braveCardId)
     if (extra !== null && instCostWithoutBraves(host) < extra.minCost) return false
-    const cond = card(braveCardId).braveCondition
     if (cond === undefined) return false
     const terms = Array.isArray(cond) ? cond : [cond]
     if (terms.length === 0) return false
@@ -981,6 +979,40 @@ export function matchesBraveCondition(
         if (t.keyword !== undefined && !spiritHasKeyword(board, hostOwnerPid, host, t.keyword)) return false
         return true
     })
+}
+
+// 異魔神ブレイヴの左右の枠のうち、対象ホストが合体条件を満たす枠を返す
+export function matchingImajinSlots(
+    board: Board,
+    hostOwnerPid: PlayerId,
+    host: CardInstance,
+    braveCardId: string,
+    allowedSlots: readonly ("left" | "right")[] = ["left", "right"],
+    excludeBraveCost = false,
+    ignoreExtraMinCost = false,
+): ("left" | "right")[] {
+    const slots = card(braveCardId).braveSlots
+    if (slots === undefined) return []
+    return allowedSlots.filter((slot) =>
+        matchesBraveConditionDef(board, hostOwnerPid, host, braveCardId, slots[slot], excludeBraveCost, ignoreExtraMinCost),
+    )
+}
+
+// このブレイヴが対象のスピリットに合体できるか（合体条件。§1.2）。
+// 条件の配列は OR（効果文の読点区切り）。ホスト側の「既にブレイヴが付いている」判定は
+// 呼び出し側（RuleValidator）が見る
+export function matchesBraveCondition(
+    board: Board,
+    hostOwnerPid: PlayerId,
+    host: CardInstance,
+    braveCardId: string,
+    excludeBraveCost = false,
+    ignoreExtraMinCost = false,
+): boolean {
+    if (card(braveCardId).braveSlots !== undefined) {
+        return matchingImajinSlots(board, hostOwnerPid, host, braveCardId, ["left", "right"], excludeBraveCost, ignoreExtraMinCost).length > 0
+    }
+    return matchesBraveConditionDef(board, hostOwnerPid, host, braveCardId, card(braveCardId).braveCondition, excludeBraveCost, ignoreExtraMinCost)
 }
 
 // このインスタンスが参照すべきレベル表。asSpiritThisTurn の上書きがあればそちらを使う

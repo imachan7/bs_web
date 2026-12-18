@@ -28,7 +28,7 @@ import { canFireWhileWaiting, destroyContextOf, isLeaveRelatedTrigger, waitingEv
 // 外部から EffectModules 経由で import している箇所を壊さないため、再エクスポートで名前を残す
 import type { KeywordInfo } from "../../../shared/rules"
 import type { Keyword } from "../types/keyword"
-import { entryActive } from "../../../shared/rules/effectStop"
+import { combinedGateOk, entryActive } from "../../../shared/rules/effectStop"
 import { instStaticKidoColors, kidoActionColors } from "../../../shared/rules/keywordState"
 import { grantReaches } from "../../../shared/rules/lend"
 import { isCombinedAttackEntry } from "../../../shared/rules/effectHeading"
@@ -37,6 +37,7 @@ export { isTriggerSuppressed }
 import {
     activeConstraints,
     auraAmount, auraAppliesTo,
+    braveBothSlotsMet,
     checkAuraCondition,
     costCantAct,
     countAuraCounter,
@@ -265,7 +266,7 @@ export function fireTrigger(
         // 【合体時】＝合体しているときだけ発揮する（BRAVE.md §12.3）。
         // 『このスピリットの**合体アタック時**』もこの形で表す（＝ブレイヴが付いているときだけの『アタック時』。
         // 2026-08-25 ユーザー確認）
-        if (!entryActive(state, owner, src, effect, src === selfInstance ? level : currentLevel(src).level)) return false
+        if (!entryActive(state, owner, src, effect, src === selfInstance ? level : currentLevel(src).level, selfInstance)) return false
         // 『合体アタック時』は合体していないとそのタイミング自体が起きない。combinedEffectsUsable の
         // 付与（BS30-X08-4）で【合体時】ゲートが通っても発火しない（Q20532）
         if (isCombinedAttackEntry(effect) && !instIsCombined(selfInstance)) return false
@@ -523,6 +524,8 @@ export function fireTrigger(
             } else if ("summonedBy" in effect.condition) {
                 // 26系「【Fチェンジ】で召喚していたなら」：発生源自身（src）の召喚経路が一致するときのみ発火
                 if (src.summonedBy !== effect.condition.summonedBy) return false
+            } else if ("braveBothSlots" in effect.condition) {
+                if (!braveBothSlotsMet(state, owner, src, effect.condition.braveBothSlots)) return false
             }
         }
         if (stopped(printedTrigger(effect, side))) return noteStopped()
@@ -797,7 +800,8 @@ export function fireCombinedAttackTrigger(
                 (e): e is Extract<EffectDef, { kind: "triggered" }> =>
                     e.kind === "triggered" &&
                     firesAt(e, event, sideOf(event, "attacker"), rewrites) &&
-                    e.whileCombined === true &&
+                    e.whileCombined !== undefined &&
+                    combinedGateOk(state, owner, brave, e, host) &&
                     (e.hostKinds === undefined || braveHostKindMatches(state, owner, brave, e.hostKinds)) &&
                     effectActiveAtLevel(e.levels, currentLevel(brave).level),
             )
@@ -884,7 +888,7 @@ function collectGrantedTriggerActions(
                     for (const e of getCard(holder.cardId).effects) {
                         // 見出し（書き換えを足したもの）が『アタック時』の【合体時】エントリ。結果連動型も、その出来事のときに発揮する（#505）
                         const rewrites = headingRewritesOn(state, owner, selfInstance)
-                        if (e.kind !== "triggered" || e.whileCombined !== true || !firesAs(e, rewrites).includes("attack")) continue
+                        if (e.kind !== "triggered" || e.whileCombined === undefined || !firesAs(e, rewrites).includes("attack")) continue
                         if (!firesAt(e, event, sideOf(event, battleRole), rewrites)) continue
                         if (e.levels !== null && !e.levels.includes(lv)) continue
                         // 借りた側（selfInstance）で条件を見る（スピリット状態の 056 は 055 と合体していない）。
