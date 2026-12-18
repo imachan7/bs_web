@@ -2378,7 +2378,7 @@ button:active {
 #choice-options .pay-soul-slot.warn { color: #ffe39b; background: rgba(234, 179, 8, 0.22); border: 1px solid rgba(234, 179, 8, 0.55); font-weight: 600; }
 #choice-options .pay-soul-slot.info { color: #cbd5e1; background: rgba(255, 255, 255, 0.06); }
 #choice-options .pay-soul-slot[hidden] { display: none; }
-#choice-options .pay-soul-chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 100%; padding: 6px 10px; font-size: 12px; border: 1px solid #eab308; border-radius: 6px; background: rgba(234, 179, 8, 0.12); color: #fde68a; cursor: pointer; }
+#choice-options .pay-soul-chip { white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 100%; padding: 6px 10px; font-size: 12px; border: 1px solid #eab308; border-radius: 6px; background: rgba(234, 179, 8, 0.12); color: #fde68a; cursor: pointer; }
 #choice-options .pay-soul-chip.selected { background: #eab308; color: #111; font-weight: 700; }
 #choice-options .pay-soul-chip.selected.maintain { background: #10b981; border-color: #10b981; color: #111; }
 #choice-options .pay-summary { display: flex; flex-direction: column; gap: 3px; }
