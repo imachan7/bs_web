@@ -175,6 +175,8 @@ function resolveSpellInfo(view: GameView, me: PlayerId, move: AiMove): SpellInfo
     return null
 }
 
+// 意図的な部分判定（#1523 表C-3）：AI の近似。数軸だけ見て残りは true（成立扱い）にする。
+// 本判定（ifCondMet 等）とは結果が違うので寄せない
 function evalSimpleCond(view: GameView, me: PlayerId, cond: unknown, meta?: SourceMeta): boolean | "dependsLast" {
     if (!cond || typeof cond !== "object") return true
     const c = cond as Record<string, any>

@@ -1,6 +1,7 @@
 // 【バースト】のセットと発動
 import { handGainDenial } from "../handGate"
 import { noteCoverage } from "../../../../shared/coverage"
+import { unknownCondition } from "../../../../shared/unknownCondition"
 import { battlers, ownCoresTotal } from "../../../../shared/rules/level"
 import { requestActivationConfirm } from "../targeting"
 import { markPayConfirmed, unpayableLine } from "../actions/pay"
@@ -1130,5 +1131,7 @@ export function burstConditionMet(
     }
     // フィールド（スピリット・ネクサス・合体中のブレイヴの上）＋リザーブ＋トラッシュのコアの合計。
     // ライフは含まない（効果文が挙げている3つのゾーンだけ。BS14-X03）
-    return ownCoresTotal(state, pid) >= condition.ownCoresTotalAtLeast
+    if ("ownCoresTotalAtLeast" in condition) return ownCoresTotal(state, pid) >= condition.ownCoresTotalAtLeast
+    const _exhaustive: never = condition
+    return unknownCondition("burst", _exhaustive)
 }
