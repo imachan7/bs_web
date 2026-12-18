@@ -2743,7 +2743,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `dockActionsOf`（fn）
 - `BraveStackEntry`（型）：3つ以上合体したブレイヴの一覧（PC はツールチップ、スマホは下の欄 cardDock で中身と分離・交換を出す）
 - `braveStackOf`（fn）
-- `highlightImajinPair`（fn）：異魔神ブレイヴが左右両方に合体中のとき、片方へのホバー（PC）／選択（スマホ）で同じブレイヴを共有するもう一方の合体元も光らせる
 - `renderField`（fn）
 - `coreButtonsEl`（fn）：コア移動ボタン（+/−、および各レベルへのショートカット）。スピリットとネクサスで共用する
 - `fieldCardEl`（fn）

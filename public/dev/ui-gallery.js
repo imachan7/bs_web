@@ -3360,6 +3360,51 @@ const SCENES = [
     }
     const inspectImajin = async (c, label, opts = {}) => {
       if (opts.barOnly) delete c.A.documentElement.dataset.brave
+      if (opts.dual) {
+        await waitSel(c.A, "#my-spirits .imajin-group > .imajin-center")
+        if (!opts.barOnly) {
+          for (let t = 0; t < 3000; t += 150) {
+            const center = c.A.querySelector("#my-spirits .imajin-group > .imajin-center")
+            if (center?.classList.contains("has-imajin-art")) break
+            await sleep(150)
+          }
+        }
+        const groups = [...c.A.querySelectorAll("#my-spirits .imajin-group")]
+        if (groups.length !== 1) throw new Error(`まとまりが1つではない: ${groups.length}`)
+        const g = groups[0]
+        const left = g.querySelector(":scope > .card.imajin-host-left")
+        const center = g.querySelector(":scope > .imajin-center")
+        const right = g.querySelector(":scope > .card.imajin-host-right")
+        if (!left || !center || !right) throw new Error("まとまり内の [左][異魔神][右] が揃っていない")
+        const lr = left.getBoundingClientRect()
+        const cr = center.getBoundingClientRect()
+        const rr = right.getBoundingClientRect()
+        const gr = g.getBoundingClientRect()
+        const zr = c.A.querySelector("#my-spirits").getBoundingClientRect()
+        if (Math.abs(lr.top - cr.top) > 2 || Math.abs(cr.top - rr.top) > 2) throw new Error("3枚が同じ高さに並んでいない")
+        if (lr.right > cr.left + 2 || cr.right > rr.left + 2) throw new Error("3枚が重なっている")
+        if (gr.width > zr.width + 1) throw new Error(`まとまりが欄の幅を超えている: ${Math.round(gr.width)} > ${Math.round(zr.width)}`)
+        const braveArtCount = g.querySelectorAll(".brave-art").length
+        const labelCount = g.querySelectorAll(".imajin-slot-label").length
+        const detachCount = g.querySelectorAll("[data-detach]").length
+        if (braveArtCount > 0) throw new Error(`両合体なのに .brave-art が出ている: ${braveArtCount}`)
+        if (labelCount > 0) throw new Error(`まとまり形なのに枠ラベルが出ている: ${labelCount}`)
+        if (detachCount > 0) throw new Error(`両合体なのに分離ボタンが出ている: ${detachCount}`)
+        const hasArt = center.classList.contains("has-imajin-art")
+        if (!opts.barOnly && !hasArt) throw new Error("画像ありなのに中央異魔神に絵が乗っていない")
+        // 中央の異魔神を押して説明（#effect-tooltip）が出ることを確認して閉じる
+        center.click()
+        await sleep(250)
+        const tip = c.A.querySelector("#effect-tooltip")
+        const tipShown = !!(tip && !tip.classList.contains("hidden") && tip.textContent.includes(imajinCard.name))
+        if (!tipShown) throw new Error("中央異魔神を押しても説明が出ない")
+        tip.click()
+        await sleep(150)
+        const plainCard = c.A.querySelector("#my-spirits > .card")
+        const hDiff = plainCard ? Math.abs(gr.height - plainCard.getBoundingClientRect().height) : 0
+        c.notes.push(`${label}: まとまり幅=${Math.round(gr.width)}px(欄${Math.round(zr.width)}px) 中央=${Math.round(cr.width)}px 絵=${hasArt ? "あり" : "帯"} ラベル=0 分離btn=0 説明=OK 高さ差=${Math.round(hDiff)}px`)
+        return
+      }
       await waitSel(c.A, "#my-spirits .card.has-brave .brave-combined")
       if (!opts.barOnly) {
         // 絵の読み込み完了を待つ（最大3秒）
@@ -3371,7 +3416,6 @@ const SCENES = [
       }
       const cards = [...c.A.querySelectorAll("#my-spirits .card.has-brave")]
       const rows = cards.map((card) => card.querySelector(".brave-combined")).filter(Boolean)
-      const ids = rows.map((r) => r.dataset.instanceId)
       const slots = rows.map((r) => r.dataset.braveSlot)
       const sides = cards.map((card, i) => {
         const cr = card.getBoundingClientRect()
@@ -3383,31 +3427,7 @@ const SCENES = [
         return l && vis(l) ? l.textContent.trim() : "なし"
       })
       const detachCount = rows.reduce((n, r) => n + r.querySelectorAll("[data-detach]").length, 0)
-      let pairLit = "-"
-      if (cards.length === 2) {
-        if (isMobile(c)) {
-          cards[0].click()
-          await sleep(400)
-          const dockDetach = [...c.A.querySelectorAll("#card-dock-buttons button")].filter((b) => vis(b) && b.textContent.includes("分離")).length
-          if (dockDetach > 0) throw new Error(`2体合体中なのにスマホドックに分離ボタンが出ている: ${dockDetach}`)
-        } else {
-          cards[0].dispatchEvent(new MouseEvent("mouseover", { bubbles: true }))
-          await sleep(250)
-          if (detachCount > 0) throw new Error(`2体合体中なのにPCに分離ボタンが出ている: ${detachCount}`)
-        }
-        pairLit = String(c.A.querySelectorAll("#my-spirits .card.imajin-pair-highlight").length)
-        if (pairLit !== "2") throw new Error(`左右ペア強調が2体になっていない: ${pairLit}`)
-        if (!isMobile(c)) c.A.querySelector("#my-spirits").dispatchEvent(new MouseEvent("mouseleave"))
-      }
-      let overlap = "なし"
-      if (cards.length >= 2) {
-        const r0 = rows[0].getBoundingClientRect()
-        const r1 = rows[1].getBoundingClientRect()
-        const ox = Math.min(r0.right, r1.right) - Math.max(r0.left, r1.left)
-        const oy = Math.min(r0.bottom, r1.bottom) - Math.max(r0.top, r1.top)
-        if (ox > 1 && oy > 1) overlap = `ブレイヴ重なり(${Math.round(ox)}x${Math.round(oy)}px)`
-      }
-      c.notes.push(`${label}: slots=${JSON.stringify(slots)} 位置=${JSON.stringify(sides)} ラベル=${JSON.stringify(labels)} shared=${ids.length === 2 ? ids[0] === ids[1] : "-"} ペア光=${pairLit} 分離btn=${detachCount} 重なり=${overlap}`)
+      c.notes.push(`${label}: slots=${JSON.stringify(slots)} 位置=${JSON.stringify(sides)} ラベル=${JSON.stringify(labels)} 分離btn=${detachCount}`)
     }
     const rightBoard = () => ({
       debugCards: [imajinCard],
@@ -3436,10 +3456,10 @@ const SCENES = [
     return [
       { id: "imajinRight", name: "30b 異魔神ブレイヴ（右に1体・画像あり）", board: rightBoard, run: (c) => inspectImajin(c, "右1体(絵)") },
       { id: "imajinLeft", name: "30c 異魔神ブレイヴ（左に1体・画像あり）", board: leftBoard, run: (c) => inspectImajin(c, "左1体(絵)") },
-      { id: "imajinBoth", name: "30d 異魔神ブレイヴ（左右に2体・同一実体参照・画像あり）", board: bothBoard, run: (c) => inspectImajin(c, "左右2体(絵)") },
+      { id: "imajinBoth", name: "30d 異魔神ブレイヴ（左右に2体・まとまり表示・画像あり）", board: bothBoard, run: (c) => inspectImajin(c, "左右2体(絵)", { dual: true }) },
       { id: "imajinRightBar", name: "30e 異魔神ブレイヴ（右に1体・画像なし帯）", board: rightBoard, run: (c) => inspectImajin(c, "右1体(帯)", { barOnly: true }) },
       { id: "imajinLeftBar", name: "30f 異魔神ブレイヴ（左に1体・画像なし帯）", board: leftBoard, run: (c) => inspectImajin(c, "左1体(帯)", { barOnly: true }) },
-      { id: "imajinBothBar", name: "30g 異魔神ブレイヴ（左右に2体・画像なし帯）", board: bothBoard, run: (c) => inspectImajin(c, "左右2体(帯)", { barOnly: true }) },
+      { id: "imajinBothBar", name: "30g 異魔神ブレイヴ（左右に2体・まとまり表示・画像なし帯）", board: bothBoard, run: (c) => inspectImajin(c, "左右2体(帯)", { dual: true, barOnly: true }) },
     ]
   })(),
 ]

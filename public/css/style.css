@@ -1722,15 +1722,82 @@ button:active {
     border: 1px solid rgba(255, 255, 255, 0.45);
 }
 .card.has-brave-left .imajin-slot-label { right: auto; left: 2px; }
-/* 左右両方に合体中の異魔神：片方へのホバー（PC）／選択（スマホ）でもう一方の合体元＋絵も光らせる（outline/box-shadow のみで揺れない） */
-.spirit-zone .card.imajin-pair-highlight {
-    outline: 2px solid #ffd859;
-    outline-offset: 2px;
-    box-shadow: 0 0 12px 2px rgba(255, 216, 89, 0.8);
+/* 左右両方に合体中の異魔神：場で [左スピリット][異魔神1枚][右スピリット] をひとまとまりに並べる（高さはカードと揃えて揺らさない） */
+.spirit-zone .imajin-group {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: stretch;
+    align-self: flex-start;
+    flex: 0 0 auto;
+    gap: 0;
+    margin-right: 22px;
 }
-.spirit-zone .card.imajin-pair-highlight .brave-combined {
-    box-shadow: 0 0 10px 2px rgba(255, 216, 89, 0.85);
+.spirit-zone .imajin-group > .card {
+    margin-left: 0;
+    margin-right: 0;
 }
+.spirit-zone .imajin-group > .card.imajin-host-left {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+.spirit-zone .imajin-group > .card.imajin-host-right {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+}
+.spirit-zone .imajin-group > .card.imajin-host-left > .core-buttons {
+    left: -26px;
+    right: auto;
+}
+.imajin-center {
+    position: relative;
+    flex: 0 0 auto;
+    width: 30px;
+    height: 76px;
+    min-height: 0;
+    align-self: flex-start;
+    box-sizing: border-box;
+    padding: 3px 2px;
+    border-radius: 0;
+    background: linear-gradient(#22252e, #22252e) padding-box,
+                var(--frame, linear-gradient(135deg, var(--c-main, #333), var(--c-sub, #333))) border-box;
+    border: 2px solid transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    cursor: pointer;
+}
+.imajin-group:has(> .card.has-art) > .imajin-center {
+    height: calc(76px * 985 / 675);
+}
+.imajin-center-name {
+    writing-mode: vertical-rl;
+    font-size: 9px;
+    line-height: 1.1;
+    max-height: 100%;
+    overflow: hidden;
+    color: #cfd3dc;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.imajin-center-art { display: none; }
+:root:is([data-brave="art"], [data-brave="full"]) .imajin-center.has-imajin-art {
+    width: 76px;
+    padding: 0;
+    background: linear-gradient(#111, #111) padding-box,
+                var(--frame, linear-gradient(135deg, var(--c-main, #333), var(--c-sub, #333))) border-box;
+}
+:root:is([data-brave="art"], [data-brave="full"]) .imajin-center.has-imajin-art > .imajin-center-name { display: none; }
+:root:is([data-brave="art"], [data-brave="full"]) .imajin-center.has-imajin-art > .imajin-center-art {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+}
+:root[data-frame="off"] .imajin-center.has-imajin-art { background: linear-gradient(#111, #111) padding-box; }
 /* 合体・交換の移せる先。赤の targetable だと赤のスピリットの縁と見分けられないので、カードの色に無い水色の外枠にする */
 .spirit-zone .card.brave-dest {
     outline: 3px solid #4fd8ff;

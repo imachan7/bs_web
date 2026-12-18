@@ -281,6 +281,11 @@
     .spirit-zone .card.has-brave.has-brave-left { margin-right: 0; margin-left: calc(var(--sp-w) / 2 + 3px); }
     #opponent-area .spirit-zone .card.has-brave { margin-right: 0; margin-left: calc(var(--sp-w) / 2 + 3px); }
     #opponent-area .spirit-zone .card.has-brave.has-brave-left { margin-left: 0; margin-right: calc(var(--sp-w) / 2 + 3px); }
+    /* 左右両方に合体中の異魔神：スマホでも [左][異魔神1枚][右] を1つのまとまりで並べる（375幅で余裕で収まる） */
+    .spirit-zone .imajin-group { margin: 0; }
+    .spirit-zone .imajin-center,
+    .spirit-zone .imajin-group:has(> .card.has-art) > .imajin-center { width: 22px; height: var(--sp-h); }
+    :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .imajin-center.has-imajin-art { width: var(--sp-w); }
     /* ブレイヴ2枚：重ねずに上下に同じ高さで並べる（どちらかを上にすると下の1枚がほとんど隠れた。2026-11-25 ユーザー案）。
        境界はそれぞれの色の縁で分かる。2枚の高さの合計を1枚のときと同じにする（高くするとスピリットの Lv・BP にかかった）。
        絵はイラストの真ん中を切り取る（-95% はイラストの中心を枠の中心に合わせる値）。幅は1枚のときと同じなので、右の余白も同じ */

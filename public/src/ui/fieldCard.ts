@@ -35,14 +35,6 @@ const braveStacks = new WeakMap<HTMLElement, BraveStackEntry[]>()
 export function braveStackOf(card: HTMLElement): BraveStackEntry[] {
     return braveStacks.get(card) ?? []
 }
-// 異魔神ブレイヴが左右両方に合体中のとき、片方へのホバー（PC）／選択（スマホ）で同じブレイヴを共有するもう一方の合体元も光らせる
-export function highlightImajinPair(braveInstanceId: string | null): void {
-    document.querySelectorAll(".imajin-pair-highlight").forEach((el) => el.classList.remove("imajin-pair-highlight"))
-    if (braveInstanceId === null) return
-    const cards = [...document.querySelectorAll<HTMLElement>(`.card[data-imajin-brave="${braveInstanceId}"]`)]
-    if (cards.length < 2) return
-    for (const c of cards) c.classList.add("imajin-pair-highlight")
-}
 // PC はカードの上（attach の場所）に付け、スマホは下の欄へ渡す
 function offer(card: HTMLElement, btn: HTMLButtonElement, attach: (b: HTMLButtonElement) => void, brave?: string): void {
     if (!mobile.matches) {
@@ -58,6 +50,7 @@ function offerCoreButtons(card: HTMLElement, btns: HTMLElement, attach: (b: HTML
 
 function instanceIdOf(el: HTMLElement): string | undefined {
     if (el.dataset.instanceId !== undefined) return el.dataset.instanceId
+    if (el.dataset.imajinGroup !== undefined) return el.dataset.imajinGroup
     return el.querySelector<HTMLElement>(":scope > .card[data-instance-id]")?.dataset.instanceId
 }
 
@@ -133,6 +126,27 @@ function patchCardInPlace(prev: HTMLElement, next: HTMLElement): void {
 }
 
 function patchFieldItem(prev: HTMLElement, next: HTMLElement): HTMLElement {
+    const prevGroup = prev.classList.contains("imajin-group")
+    const nextGroup = next.classList.contains("imajin-group")
+    if (prevGroup !== nextGroup) return next
+    if (prevGroup) {
+        syncElementAttrs(prev, next)
+        const prevChildren = [...prev.children] as HTMLElement[]
+        const nextChildren = [...next.children] as HTMLElement[]
+        if (
+            prevChildren.length === 3 &&
+            nextChildren.length === 3 &&
+            prevChildren[0]!.dataset.instanceId === nextChildren[0]!.dataset.instanceId &&
+            prevChildren[2]!.dataset.instanceId === nextChildren[2]!.dataset.instanceId
+        ) {
+            patchCardInPlace(prevChildren[0]!, nextChildren[0]!)
+            prev.replaceChild(nextChildren[1]!, prevChildren[1]!)
+            patchCardInPlace(prevChildren[2]!, nextChildren[2]!)
+            return prev
+        }
+        prev.replaceChildren(...nextChildren)
+        return prev
+    }
     const prevSlot = prev.classList.contains("nexus-slot")
     const nextSlot = next.classList.contains("nexus-slot")
     if (prevSlot !== nextSlot) return next
@@ -182,6 +196,34 @@ function reconcileFieldZone(zone: HTMLElement, nextItems: HTMLElement[]): void {
     }
 }
 
+function imajinCenterEl(brave: CardInstance): HTMLElement {
+    const bm = master(brave.cardId)
+    const el = document.createElement("div")
+    el.className = "imajin-center"
+    el.dataset.cardId = brave.cardId
+    el.dataset.braveInstanceId = brave.instanceId
+    el.title = `左右合体中: ${bm.name}`
+    el.style.setProperty("--c-main", `var(--c-${bm.colors[0]})`)
+    el.style.setProperty("--c-sub", `var(--c-${bm.colors[bm.colors.length > 1 ? 1 : 0]})`)
+    el.style.setProperty("--frame", frameGradient(displayOrder(instColors(brave))))
+    const nameEl = document.createElement("span")
+    nameEl.className = "imajin-center-name"
+    nameEl.textContent = bm.name
+    el.appendChild(nameEl)
+    const artUrl = cardImageUrl(brave.cardId)
+    if (artUrl !== null) {
+        const art = document.createElement("img")
+        art.className = "imajin-center-art"
+        art.alt = ""
+        art.src = artUrl
+        art.onload = () => el.classList.add("has-imajin-art")
+        art.onerror = () => art.remove()
+        if (art.complete && art.naturalWidth > 0) el.classList.add("has-imajin-art")
+        el.appendChild(art)
+    }
+    return el
+}
+
 export function renderField(
     spiritZoneId: string,
     nexusZoneId: string,
@@ -194,7 +236,46 @@ export function renderField(
     const spiritZone = $(spiritZoneId)
     const nexusZone = $(nexusZoneId)
 
-    const nextSpirits = battlers(player).map((inst) => fieldCardEl(view, ui, inst, isMine, pid))
+    const spirits = battlers(player)
+    // 左右両方に合体中の異魔神ブレイヴ（同じ実体を left/right の2体が参照）を検出し、
+    // 場で [左スピリット][異魔神1枚][右スピリット] のひとまとまりとして並べる
+    const dualByHost = new Map<string, { brave: CardInstance; leftHost: CardInstance; rightHost: CardInstance }>()
+    const dualBraveIds = new Set<string>()
+    for (const brave of player.field.combinedBraves ?? []) {
+        let leftHost: CardInstance | undefined
+        let rightHost: CardInstance | undefined
+        for (const sp of spirits) {
+            const ref = (sp.braveRefs ?? []).find((r) => r.instanceId === brave.instanceId)
+            if (ref?.slot === "left") leftHost = sp
+            else if (ref?.slot === "right") rightHost = sp
+        }
+        if (leftHost && rightHost && leftHost.instanceId !== rightHost.instanceId) {
+            const group = { brave, leftHost, rightHost }
+            dualBraveIds.add(brave.instanceId)
+            dualByHost.set(leftHost.instanceId, group)
+            dualByHost.set(rightHost.instanceId, group)
+        }
+    }
+    const emittedDual = new Set<string>()
+    const nextSpirits: HTMLElement[] = []
+    for (const inst of spirits) {
+        const dual = dualByHost.get(inst.instanceId)
+        if (dual) {
+            if (emittedDual.has(dual.brave.instanceId)) continue
+            emittedDual.add(dual.brave.instanceId)
+            const groupEl = document.createElement("div")
+            groupEl.className = "imajin-group"
+            groupEl.dataset.imajinGroup = `imajin:${dual.brave.instanceId}`
+            const leftEl = fieldCardEl(view, ui, dual.leftHost, isMine, pid, false, dualBraveIds)
+            leftEl.classList.add("imajin-host-left")
+            const rightEl = fieldCardEl(view, ui, dual.rightHost, isMine, pid, false, dualBraveIds)
+            rightEl.classList.add("imajin-host-right")
+            groupEl.append(leftEl, imajinCenterEl(dual.brave), rightEl)
+            nextSpirits.push(groupEl)
+            continue
+        }
+        nextSpirits.push(fieldCardEl(view, ui, inst, isMine, pid))
+    }
     const nextNexuses = [
         ...player.field.nexuses.map((inst) => fieldCardEl(view, ui, inst, isMine, pid, true)),
         // 場に残るマジック（BS19-099 等）。コア移動にはならないので絵と名前だけ出す。選択待ちの候補（moveCards from:"fieldMagic"。BSC18-008）のときだけ
@@ -314,6 +395,7 @@ export function fieldCardEl(
     isMine: boolean,
     ownerPid: PlayerId,
     isNexus = false,
+    suppressBraveIds?: ReadonlySet<string>,
 ): HTMLElement {
     const m = master(inst.cardId)
     const { level } = levelOf(inst)
@@ -371,7 +453,7 @@ export function fieldCardEl(
     // 単独のカードとして場に並ばない（BRAVE.md §2.3）ので、ホストのカードの中に名前とLvを出す。
     // BP・シンボル・コストは既に合体後の値が effectiveBp などから出ている
     if (!isNexus) {
-        const braves = bravesOf(view.players[ownerPid], inst)
+        const braves = bravesOf(view.players[ownerPid], inst).filter((b) => !suppressBraveIds?.has(b.instanceId))
         const canManipulateBrave = isMine && myTurn && view.phase === "main" && !view.battle && view.pendingChoice === null
         if (braves.length >= 3) {
             // 3つ以上合体：1枚の札にまとめてカードの幅に収め、隣のカードに重ねない（#985）。
@@ -464,7 +546,6 @@ export function fieldCardEl(
                 const slot = (inst.braveRefs ?? []).find((r) => r.instanceId === brave.instanceId)?.slot
                 if (slot === "left" || slot === "right") {
                     row.dataset.braveSlot = slot
-                    el.dataset.imajinBrave = brave.instanceId
                     if (slot === "right") el.classList.add("has-brave-left")
                     const slotLabel = document.createElement("span")
                     slotLabel.className = "imajin-slot-label"

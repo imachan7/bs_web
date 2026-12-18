@@ -4,7 +4,7 @@ import { cardImageUrl } from "../cardArt"
 import type { GameView } from "../../../server/src/type"
 import type { UiState } from "../renderer"
 import { cardLargeShown, hideEffectTooltip, showCardLarge } from "./tooltip"
-import { braveStackOf, dockActionsOf, highlightImajinPair } from "./fieldCard"
+import { braveStackOf, dockActionsOf } from "./fieldCard"
 import { magicTimingChoosable } from "../../../shared/magicTiming"
 import { isMagicCard } from "../../../shared/rules"
 
@@ -174,11 +174,9 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
         selected = null
         picking = null
         dock.classList.add("hidden")
-        highlightImajinPair(null)
         return
     }
     card.classList.add("dock-selected")
-    highlightImajinPair(selected.zone === "field" ? (card.dataset.imajinBrave ?? null) : null)
     const nameEl = $("card-dock-name")
     nameEl.textContent = card.querySelector(".name")?.textContent ?? ""
     const info = selected.zone === "hand" ? card.dataset.payInfo : undefined

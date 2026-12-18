@@ -17,7 +17,6 @@ import { loadPayMode, savePayMode, payModeLabel, payModeHint, submitPaying, chan
 import { waitForOpponent, type DeckChoice, type WaitExtra } from "./matchWait"
 import { assetUrl } from "./assetUrl"
 import { installCardDock } from "./ui/cardDock"
-import { highlightImajinPair } from "./ui/fieldCard"
 import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
 import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, startTrashSummon, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
@@ -1108,18 +1107,6 @@ async function init(): Promise<void> {
         })
     }
 
-    // PC で左右両方に合体中の異魔神にカーソルを乗せたとき、同じブレイヴを共有するもう一方の合体元も光らせる
-    for (const id of ["my-spirits", "opp-spirits"]) {
-        byId(id).addEventListener("mouseover", (e) => {
-            if (window.matchMedia("(max-width: 768px)").matches) return
-            const card = (e.target as HTMLElement).closest<HTMLElement>(".card[data-imajin-brave]")
-            highlightImajinPair(card?.dataset.imajinBrave ?? null)
-        })
-        byId(id).addEventListener("mouseleave", () => {
-            if (window.matchMedia("(max-width: 768px)").matches) return
-            highlightImajinPair(null)
-        })
-    }
     byId("my-spirits").addEventListener("click", (e) => {
         if (cardButtonAction(e.target as HTMLElement)) return
         // 合体先の選択中：候補のスピリットをクリックすると合体する
