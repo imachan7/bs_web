@@ -10,6 +10,10 @@ import {
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { CARD_DB } from "../../server/src/logic/GameState"
+import { setCardLookup } from "../../shared/cardDb"
+
+// 全体の smoke では先に読まれる画面側のコードがカードの引き先を差し替えるので、テスト用カードを足したサーバー側に戻す（part1450 と同じ）
+setCardLookup(getCard)
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・赤シンボル1・バニラ）
 const FLASH_MAGIC = "BS01-121" // フレイムダンス（赤・マジック・フラッシュ）

@@ -1230,7 +1230,7 @@ export function handAbilityEffectiveCost(
     pid: PlayerId,
     pay: number,
     reduction: Color[],
-    cardData?: CardData,
+    cardData: CardData,
 ): number {
     if (reduction.length === 0) return Math.max(0, pay)
     const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], true, cardData)]
