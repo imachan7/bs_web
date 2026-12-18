@@ -290,6 +290,140 @@ function checkPlaceCoresAxes(
     walk(c.effects)
 }
 
+// 記録（recordScope）の消費が枠の入れ子を跨いでいないかの検査（#1491）。
+//
+// 「直前の対象」等の記録は効果ごとの枠に分かれて持たれる（logic/record.ts）。
+// sequence（keepScope なし）と pay は新しい枠を作るので、外側で書いた記録は
+// 内側からは読めず、消費側だけが無言で空振りする（BS34-080 舞華ドロー：
+// 外側 sequence の bpMinus が記録し、if の内側 sequence の destroy が
+// filter.lastTarget を読んで破壊だけ消えた）。
+//
+// 判定は「新しい枠の内側で記録を読むのに、同じ枠の中で前に実行される
+// アクションが1つも無い」形だけを落とす。前に何かあれば、それが記録を
+// 書く側でありうるので通す（書く側の種類までは見ない。誤検出で正しい
+// データを止めないため）。枠の外（効果の入口）で読む形は、誘発側が
+// 記録を渡す場合があるので対象外。
+const RECORD_CONSUMER_KEYS = new Set([
+    "lastTarget",
+    "sameCostAsLastTarget",
+    "sameNameAsLastTarget",
+    "lastTargetMatches",
+    "lastCombined",
+    "lastEmptied",
+])
+const RECORD_COUNTERS = new Set([
+    "lastTargetCount",
+    "lastCost",
+    "lastMoved",
+    "lastDestroyedCount",
+    "lastDestroyedSymbols",
+    "lastDrawn",
+    "lastCores",
+    "lastPlacedCores",
+    "lastEmptiedSpirits",
+    "lastNexusCost",
+    "lastBp",
+])
+
+function checkRecordScopeConsumers(
+    c: CardData,
+    add: (cardId: string, message: string) => void,
+): void {
+    type Node = Record<string, unknown>
+    const isNode = (v: unknown): v is Node =>
+        !!v && typeof v === "object" && !Array.isArray(v) && typeof (v as Node).type === "string"
+
+    // ノード自身の欄（入れ子アクションの中を除く）にある記録の消費マーカー
+    const consumerKinds = (node: Node): string[] => {
+        const kinds: string[] = []
+        const walk = (n: unknown, depth: number): void => {
+            if (Array.isArray(n)) {
+                for (const x of n) walk(x, depth + 1)
+                return
+            }
+            if (!n || typeof n !== "object") {
+                if (typeof n === "string" && RECORD_COUNTERS.has(n)) kinds.push(n)
+                return
+            }
+            if (depth > 0 && isNode(n)) return
+            for (const [k, v] of Object.entries(n)) {
+                if (RECORD_CONSUMER_KEYS.has(k) && v !== false && v !== undefined && v !== null) kinds.push(k)
+                if ((k === "last" || k === "lastAll") && v && typeof v === "object") kinds.push(`cond.${k}`)
+                if (k === "target" && v === "lastTargets") kinds.push("target:lastTargets")
+                walk(v, depth + 1)
+            }
+        }
+        walk(node, 0)
+        if (node.type === "moveUnder") kinds.push("moveUnder")
+        // { lastTargetBp: true } は timedEffect の content 等、type を持つ入れ子の中にも書ける
+        const walkBp = (n: unknown): void => {
+            if (Array.isArray(n)) {
+                for (const x of n) walkBp(x)
+                return
+            }
+            if (!n || typeof n !== "object") return
+            if ("lastTargetBp" in n) kinds.push("lastTargetBp")
+            for (const v of Object.values(n)) walkBp(v)
+        }
+        walkBp(Object.fromEntries(Object.entries(node).filter(([k]) => !["actions", "then", "else", "cost"].includes(k))))
+        return kinds
+    }
+
+    // 子アクションの組。組の中は順に実行され前の記録を読める。
+    // 組同士はどれか1つだけ実行される（if の分岐・モード選択）ので互いの記録は読めない
+    const childGroups = (node: Node): Node[][] => {
+        const t = node.type
+        const list = (v: unknown): Node[] => (Array.isArray(v) ? v.filter(isNode) : [])
+        if (t === "sequence" || t === "simultaneous") return [list(node.actions)]
+        if (t === "pay") return [[node.cost, node.then].filter(isNode)]
+        if (t === "if") return [node.then, node.else].filter(isNode).map((k) => [k])
+        if (t === "chooseActionMode") {
+            const modes = Array.isArray(node.modes) ? node.modes : []
+            return modes.map((m) => (m && typeof m === "object" ? list((m as Node).actions) : []))
+        }
+        if (t === "uTrigger") {
+            const bonus = Array.isArray(node.hitBonus) ? node.hitBonus : []
+            return [list(node.hit), list(node.xu), ...bonus.map((b) => (b && typeof b === "object" ? list((b as Node).actions) : []))]
+        }
+        const kids: Node[] = []
+        for (const [k, v] of Object.entries(node)) {
+            if (k === "filter" || k === "cond" || k === "condition") continue
+            if (isNode(v)) kids.push(v)
+            else if (Array.isArray(v)) kids.push(...v.filter(isNode))
+        }
+        return kids.map((k) => [k])
+    }
+
+    // depth＝新しい枠（sequence keepScope なし／pay）の入れ子の深さ。
+    // preceding＝同じ枠の中で前に実行されうるアクションの数
+    const walkAction = (node: Node, depth: number, preceding: number): void => {
+        const kinds = consumerKinds(node)
+        if (kinds.length > 0 && depth >= 1 && preceding === 0) {
+            add(
+                c.cardId,
+                `${String(node.type)} が記録（${[...new Set(kinds)].join("・")}）を読むが、同じ記録の枠の中で前に実行されるアクションが無い（sequence keepScope なし／pay は新しい枠を作るため外側の記録は読めず無言で空振りする。内側 sequence に keepScope:true を付けるか、記録する側を同じ枠へ入れる。#1491）`,
+            )
+        }
+        const boundary = (node.type === "sequence" && node.keepScope !== true) || node.type === "pay"
+        for (const group of childGroups(node)) {
+            let before = boundary ? 0 : preceding
+            for (const kid of group) {
+                walkAction(kid, boundary ? depth + 1 : depth, before)
+                before += 1
+            }
+        }
+    }
+
+    for (const e of c.effects as unknown as Node[]) {
+        for (const v of Object.values(e)) {
+            if (isNode(v) && VALID_ACTIONS.has(v.type as string)) walkAction(v, 0, 0)
+            else if (v && typeof v === "object" && !Array.isArray(v) && isNode((v as Node).action)) {
+                walkAction((v as Node).action as Node, 0, 0)
+            }
+        }
+    }
+}
+
 // costMod の mode:"set"（コスト置換。BS05 パントマイスター／ゴッドスピード／BS10-059フォート・ゴレム）の検査。
 //
 // 加算側（costModTotal）は colorFilter / cardType / side / phaseTurn / condition:{ownFamilyCountAtLeast} を見るが、
@@ -1669,6 +1803,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
 
         // --- costMod mode:"set"（コスト置換）の検査 ---
         checkPlaceCoresAxes(c, add)
+        checkRecordScopeConsumers(c, add)
         checkCostSetEffects(c, add)
         checkKidoEffects(c, add)
         checkBurstByOpponentEffectOnly(c, add)

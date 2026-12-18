@@ -497,6 +497,7 @@
               },
               "then": {
                 "type": "sequence",
+                "keepScope": true,
                 "actions": [
                   {
                     "type": "destroy",
