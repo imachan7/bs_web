@@ -443,7 +443,7 @@ function escapeHtmlAttr(text: string): string {
 // deck.html に og:title / og:image 等を差し込む。deckName が null（読めない payload）なら元のまま
 export function buildDeckPageHtml(baseHtml: string, payload: string, deckName: string | null): string {
     if (deckName === null || !isValidPayload(payload)) return baseHtml
-    const title = `デッキ「${deckName}」｜バトスピWeb対戦`
+    const title = `デッキ「${deckName}」｜BSweb`
     const imageUrl = `${SITE_ORIGIN}/og/d/${payload}.jpg`
     const pageUrl = `${SITE_ORIGIN}/d/${payload}`
     const tags =
