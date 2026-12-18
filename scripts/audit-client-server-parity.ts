@@ -17,8 +17,8 @@
 // トラッシュに全カードを入れる（絞り込みの形によらず、候補がカードプールに存在すれば
 // 必ず候補になるため。新しい絞り込みのカードが増えても盤面の作り直しが要らない）。
 //
-// 食い違いが残っている間は件数を出すだけで失敗にしない（#1529 の PR2・PR3 で判定を
-// shared に寄せて0件にし、その時点で CI 投入と失敗への復帰を判断する）。
+// #1529 PR2・PR3 で判定を shared に寄せて0件になったため、食い違いがあれば失敗にする
+// （終了コード1）。CI への追加は #1529 PR3 の PR 本文で提案する。
 //
 //   npm run audit:parity
 import { createGame, viewFor } from "../server/src/logic/GameState"
@@ -163,5 +163,5 @@ if (mismatches.length === 0) {
         console.log(`      場面: ${m.situation}／${m.variant}`)
         console.log(`      サーバー: 「${m.server}」`)
     }
-    // #1529 PR1 時点では件数を出すだけで失敗にしない（0件化と CI 投入は PR2・PR3）
+    process.exitCode = 1
 }
