@@ -45,6 +45,7 @@ export const STUDIO_SECTIONS: readonly StudioSection[] = [
             { id: "summon-mika", label: "大天使ミカファール", tone: "yellow" },
             { id: "summon-castle", label: "キャッスル・ゴレム", tone: "blue" },
             { id: "summon-yamato", label: "ヤマト・フリード", tone: "red" },
+            { id: "summon-kenjin-brave", label: "剣刃ブレイヴ（紋章）", tone: "red" },
             { id: "summon-normal", label: "通常召喚リング" },
         ],
     },

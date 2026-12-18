@@ -280,6 +280,7 @@ export function previewBattleVfx(kind: string): void {
         "summon-mika": { ids: ["BS02-X08", "BS05-X17"], fallbackColor: "yellow", fallbackName: "大天使ミカファール" },
         "summon-castle": { ids: ["BS04-X16", "BS03-X12"], fallbackColor: "blue", fallbackName: "機動要塞キャッスル・ゴレム" },
         "summon-yamato": { ids: ["BS14-X01", "BS16-X01"], fallbackColor: "red", fallbackName: "龍の覇王ジーク・ヤマト・フリード" },
+        "summon-kenjin-brave": { ids: ["BS23-X07"], fallbackColor: "red", fallbackName: "真・裁きの神剣トゥルース・エデン" },
     }
     if (kind in summonMap) {
         const entry = summonMap[kind]!
