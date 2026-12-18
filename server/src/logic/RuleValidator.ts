@@ -29,7 +29,7 @@ import {
     placedCoresForSummon,
     findBattler,
 } from "./GameState"
-import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveBothSlotsMet, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isImajinBrave, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostsOf, imajinFreeSlots, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk } from "../../../shared/rules"
+import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveBothSlotsMet, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isImajinBrave, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostsOf, imajinFreeSlots, canSwapImajinSlot, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, flashHandSummonKind, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
@@ -1026,6 +1026,14 @@ export function validateExchangeBrave(state: GameState, pid: PlayerId, braveInst
     const timing = checkMainTiming(state, pid)
     if (timing) return timing
     if (!braveExchangeTargets(state, pid, braveInstanceId).includes(toInstanceId)) return "そのスピリットとは交換できません"
+    return null
+}
+
+// メインステップの異魔神ブレイヴ左右入れ替え（Q576）
+export function validateSwapImajinSlot(state: GameState, pid: PlayerId, braveInstanceId: string): string | null {
+    const timing = checkMainTiming(state, pid)
+    if (timing) return timing
+    if (!canSwapImajinSlot(state, pid, braveInstanceId)) return "このブレイヴの左右は入れ替えられません"
     return null
 }
 

@@ -83,6 +83,7 @@ import {
     blockersMustBeRestedActive,
     isMagicCard,
     isImajinBrave,
+    imajinSwapTargetSlot,
     directAttackFilter,
 } from "../../../shared/rules"
 import {
@@ -128,6 +129,7 @@ import {
     validateEndTurn,
     validateCombineBrave,
     validateExchangeBrave,
+    validateSwapImajinSlot,
     validateDetachBrave,
     validateMoveCore,
     validateSwapSoulCore,
@@ -399,6 +401,8 @@ function dispatchAction(
             return doDetachBrave(state, pid, action.braveInstanceId, action.paySources)
         case "exchangeBrave":
             return doExchangeBrave(state, pid, action.braveInstanceId, action.toInstanceId)
+        case "swapImajinSlot":
+            return doSwapImajinSlot(state, pid, action.braveInstanceId)
         case "awaken":
             return doAwaken(state, pid, action.instanceId, action.fromInstanceId, action.count)
         case "attack":
@@ -1226,6 +1230,25 @@ function doExchangeBrave(state: GameState, pid: PlayerId, braveInstanceId: strin
     log(state, back
         ? `${player.name}は${getCard(from.cardId).name}と${getCard(to.cardId).name}のブレイヴを入れ替えた。`
         : `${player.name}は${getCard(moving.cardId).name}を${getCard(to.cardId).name}に合体させ直した。`)
+    return null
+}
+
+// メインステップの異魔神ブレイヴ左右入れ替え（Q576）。スピリット状態にせず slot だけを切り替える（コア・疲労は動かさない）
+function doSwapImajinSlot(state: GameState, pid: PlayerId, braveInstanceId: string): string | null {
+    const error = validateSwapImajinSlot(state, pid, braveInstanceId)
+    if (error) return error
+    const targetSlot = imajinSwapTargetSlot(state, pid, braveInstanceId)
+    if (!targetSlot) return "このブレイヴの左右は入れ替えられません"
+    const player = state.players[pid]
+    const brave = player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
+    const host = battlers(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
+    if (!brave || !host) return "対象のカードが見つかりません"
+    const ref = (host.braveRefs ?? []).find((r) => r.instanceId === braveInstanceId)
+    if (!ref) return "対象のカードが見つかりません"
+    ref.slot = targetSlot
+    refreshLevelAsOverrides(state)
+    const sideLabel = targetSlot === "left" ? "左" : "右"
+    log(state, `${player.name}は${getCard(host.cardId).name}に合体している${getCard(brave.cardId).name}を${sideLabel}合体に入れ替えた。`)
     return null
 }
 

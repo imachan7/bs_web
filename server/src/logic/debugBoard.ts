@@ -6,18 +6,19 @@
 //
 // 進行中のゲームの状態を、渡された盤面で上書きする。対戦画面は既存のものをそのまま使えるよう、
 // 状態の形だけを差し替えて通常の配信（broadcastState）に載せる。
-import { createInstance, getCard } from "./GameState"
+import { CARD_DB, createInstance, getCard } from "./GameState"
 import { refreshLevelAsOverrides } from "./EffectModules"
 import { attachBrave } from "./brave"
 import { clearDeckFaceUp } from "./zones/deckFaceUp"
-import type { CardInstance, GameState, Phase, PlayerId } from "../type"
+import type { CardData, CardInstance, GameState, Phase, PlayerId } from "../type"
 
 // 場に置く1体の指定。cores を省略するとLv1に必要なコア数（最低でも1個）
+export type DebugBraveSpec = string | { cardId: string; slot?: "left" | "right" | "single" }
 export interface DebugInstance {
     cardId: string
     cores?: number
     isRested?: boolean
-    braves?: string[] // 合体させるブレイヴ（スピリット・アルティメット。attachBrave を通すので合体時の誘発も起きる）
+    braves?: DebugBraveSpec[] // 合体させるブレイヴ（スピリット・アルティメット。attachBrave を通すので合体時の誘発も起きる）
 }
 
 export interface DebugPlayerBoard {
@@ -43,6 +44,7 @@ export interface DebugBoard {
     turnPlayer?: PlayerId
     phase?: Phase
     players?: Partial<Record<PlayerId, DebugPlayerBoard>>
+    debugCards?: CardData[] // 点検用の仮カード（ローカル DEBUG_TOOLS 専用）
 }
 
 const PHASES: Phase[] = ["start", "core", "draw", "refresh", "main", "attack", "end"]
@@ -76,12 +78,14 @@ function toInstances(specs: DebugInstance[] | undefined, turn: number): CardInst
 // 盤面を適用する。問題があればエラーメッセージ、成功なら null を返す。
 // **指定した項目だけ**を上書きする（省略した項目は現状のまま）
 export function applyDebugBoard(state: GameState, board: DebugBoard): string | null {
+    for (const c of board.debugCards ?? []) CARD_DB.set(c.cardId, c)
     if (board.phase !== undefined && !PHASES.includes(board.phase)) {
         return `不明なフェーズです: ${board.phase}`
     }
     if (board.turnPlayer !== undefined && board.turnPlayer !== "p1" && board.turnPlayer !== "p2") {
         return `不明な手番です: ${String(board.turnPlayer)}`
     }
+    const braveCardIdOf = (b: DebugBraveSpec): string => (typeof b === "string" ? b : b.cardId)
     // 先に**全部**検証してから書き込む（途中で失敗して盤面が半端に壊れるのを防ぐ）
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const spec = board.players?.[pid]
@@ -98,9 +102,9 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
         }
         const err =
             checkCardIds(spec.field?.spirits?.map((s) => s.cardId), `${pid}のフィールド（スピリット）`) ??
-            checkCardIds(spec.field?.spirits?.flatMap((s) => s.braves ?? []), `${pid}のフィールド（ブレイヴ）`) ??
+            checkCardIds(spec.field?.spirits?.flatMap((s) => (s.braves ?? []).map(braveCardIdOf)), `${pid}のフィールド（ブレイヴ）`) ??
             checkCardIds(spec.field?.ultimates?.map((s) => s.cardId), `${pid}のフィールド（アルティメット）`) ??
-            checkCardIds(spec.field?.ultimates?.flatMap((s) => s.braves ?? []), `${pid}のフィールド（ブレイヴ）`) ??
+            checkCardIds(spec.field?.ultimates?.flatMap((s) => (s.braves ?? []).map(braveCardIdOf)), `${pid}のフィールド（ブレイヴ）`) ??
             checkCardIds(spec.field?.nexuses?.map((s) => s.cardId), `${pid}のフィールド（ネクサス）`)
         if (err) return err
         for (const [label, v] of [
@@ -151,11 +155,16 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
             p.field.ultimates = toInstances(spec.field.ultimates, state.turn)
             p.field.nexuses = toInstances(spec.field.nexuses, state.turn)
             p.field.combinedBraves = []
+            const attachDebugBrave = (host: CardInstance, b: DebugBraveSpec): void => {
+                const cardId = braveCardIdOf(b)
+                const slot = typeof b === "string" ? undefined : b.slot
+                attachBrave(state, pid, host, createInstance(cardId, state.turn, 0), slot !== undefined ? { slot } : undefined)
+            }
             ;(spec.field.spirits ?? []).forEach((s, i) => {
-                for (const braveId of s.braves ?? []) attachBrave(state, pid, p.field.spirits[i]!, createInstance(braveId, state.turn, 0))
+                for (const b of s.braves ?? []) attachDebugBrave(p.field.spirits[i]!, b)
             })
             ;(spec.field.ultimates ?? []).forEach((s, i) => {
-                for (const braveId of s.braves ?? []) attachBrave(state, pid, p.field.ultimates[i]!, createInstance(braveId, state.turn, 0))
+                for (const b of s.braves ?? []) attachDebugBrave(p.field.ultimates[i]!, b)
             })
         }
         // このターン限定の効果は盤面と噛み合わなくなるので落とす

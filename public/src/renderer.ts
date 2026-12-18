@@ -87,6 +87,10 @@ export function master(cardId: string): CardData {
     return card
 }
 
+export function registerDebugCards(cards: CardData[]): void {
+    for (const c of cards) DB.set(c.cardId, c)
+}
+
 export const COLOR_SYMBOLS: Record<string, string> = {
     red: "🔥",
     purple: "💀",

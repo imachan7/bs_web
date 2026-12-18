@@ -3284,6 +3284,62 @@ const SCENES = [
       c.notes.push("自分・相手のリザーブに通常コア数＋ソウルコア印（高さ不変・はみ出し無し） OK")
     },
   },
+  {
+    id: "imajinSwap", name: "30 異魔神ブレイヴの左右入れ替え（Q576：PCカード上／スマホ下ドック）",
+    board: () => ({
+      debugCards: [{
+        // 画像ありの表示で点検するため、絵のある実在のブレイヴの cardId を借りて異魔神の欄だけ差し替える（12-18 ユーザー指示：点検は画像ありが基本）
+        cardId: "BS30-058",
+        name: "テスト異魔神",
+        type: "brave",
+        colors: ["red"],
+        cost: 4,
+        reduction: ["red"],
+        symbol: ["red"],
+        family: ["異魔神"],
+        levels: [{ level: 1, cores: 0, bp: 4000 }],
+        braveLevels: [{ level: 1, cores: 0, bp: 4000 }],
+        braveSlots: { left: { minCost: 3 }, right: { minCost: 3 } },
+        effects: [],
+      }],
+      me: base({
+        field: {
+          spirits: [
+            { cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "left" }] },
+            ...spirits(2),
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const mobile = isMobile(c)
+      const hostSel = `#my-spirits .card[data-card-id="${GRIP}"].has-brave`
+      await waitSel(c.A, hostSel)
+      const beforeSlot = c.A.querySelector(`${hostSel} .brave-combined`)?.dataset.braveSlot
+      if (beforeSlot !== "left") throw new Error(`初期スロットが left でない: ${beforeSlot}`)
+      if (mobile) {
+        await clickSel(c.A, hostSel)
+        const btn = await find(c.A, "右へ", "#card-dock-buttons button")
+        const rect = btn.getBoundingClientRect()
+        if (rect.height < 44) throw new Error(`スマホ入替ボタンの高さが44px未満: ${rect.height}`)
+        btn.click()
+        await sleep(650)
+        await find(c.A, "左へ", "#card-dock-buttons button")
+      } else {
+        const btn = c.A.querySelector(`${hostSel} .swap-slot-badge`)
+        if (!btn || btn.textContent !== "右へ") throw new Error(`PC入替ボタンが見つからない: ${btn?.textContent}`)
+        btn.click()
+        await sleep(650)
+        const afterBtn = c.A.querySelector(`${hostSel} .swap-slot-badge`)
+        if (!afterBtn || afterBtn.textContent !== "左へ") throw new Error(`PC入替後のボタン文言が違う: ${afterBtn?.textContent}`)
+      }
+      const afterSlot = c.A.querySelector(`${hostSel} .brave-combined`)?.dataset.braveSlot
+      if (afterSlot !== "right") throw new Error(`入替後のスロットが right でない: ${afterSlot}`)
+      c.notes.push(`異魔神左右入替 (${mobile ? "スマホ下ドック" : "PCカード上"}): left → right・ボタン「右へ」→「左へ」 OK`)
+    },
+  },
 ]
 
 async function run1062Brave(c, prefix) {
@@ -3930,8 +3986,8 @@ async function buildInner(scene, size, cell, head) {
     for (let t = 0; t < 15000 && !A.contentWindow.ROOM; t += 300) await sleep(300)
     const roomId = A.contentWindow.ROOM
     if (!roomId) throw new Error("対戦が始まらない（ROOM が入らない）")
-    const { me, opp } = scene.board()
-    const mk = (a, p) => ({ turn: 3, turnPlayer: a === "me" ? p.me : p.opp, phase: scene.phase || "main", players: { [p.me]: me, [p.opp]: opp } })
+    const { me, opp, debugCards } = scene.board()
+    const mk = (a, p) => ({ turn: 3, turnPlayer: a === "me" ? p.me : p.opp, phase: scene.phase || "main", players: { [p.me]: me, [p.opp]: opp }, ...(debugCards ? { debugCards } : {}) })
     // A が p1 か p2 かを調べる
     let r = await post(roomId, { turnPlayer: "p1", phase: "main" })
     if (!r.ok) throw new Error("setup 失敗 " + JSON.stringify(r))
