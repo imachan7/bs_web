@@ -8,7 +8,7 @@ import type { CardInstance, Color, EffectDef, SymbolMark, GameState, PlayerId, R
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf, rawLevel } from "../GameState"
 import { ownFieldSymbolColors } from "../../../../shared/cost"
-import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "../../../../shared/rules/effectStop"
+import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive, entryConditionMet, whileEntryHolds } from "../../../../shared/rules/effectStop"
 import { continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { applyColorOverrides } from "./colorOverride"
 import { levelCostModCostIn } from "../../../../shared/rules/summonLevelCost"
@@ -327,9 +327,9 @@ function symbolAddGrantConditionMet(
 
 // kind:"levelAs" の condition 判定（#1523 PR4）。末尾の網羅検査で、型に軸を足して判定を
 // 書き忘れると型検査が落ちる。effect は【連鎖】の条件無視（ownColorSymbolsAtLeast 軸）を
-// 見るために渡す。selfHasSoulCore は entryActive が判定済みのためここでは素通りする
-// （sourceMinLevel／sourceLevels 指定時は entryActive を通らず、この軸は判定されない。
-// 現行データにその組み合わせは0枚。PR #1523 PR4 本文に記載）
+// 見るために渡す。selfHasSoulCore は entryActive と同じ読み（entryConditionMet）でここでも
+// 判定する。sourceMinLevel／sourceLevels 指定時は entryActive を通らないため、ここで判定
+// しないとこの軸が黙って素通りする（現行データにその組み合わせは0枚。#1523 PR5 で塞いだ）
 function levelAsConditionMet(
     state: GameState,
     pid: PlayerId,
@@ -371,8 +371,7 @@ function levelAsConditionMet(
         // 【連鎖：条件《青シンボル》】[青][青]：自分のフィールドの指定色のシンボルがN個以上の間だけ（BS25-X01-2）
         return ownColorSymbolsMet(state, pid, source, effect, cond.ownColorSymbolsAtLeast)
     } else if ("selfHasSoulCore" in cond) {
-        // entryActive が判定済み（上のコメント参照）
-        return true
+        return entryConditionMet(state, pid, source, cond)
     } else if ("anyFieldHasColorSpirit" in cond) {
         // 斬竜刀のガイ：自分か相手のどちらかのフィールドに指定色のスピリットがいる間有効
         const color = cond.anyFieldHasColorSpirit

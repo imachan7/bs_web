@@ -12,6 +12,40 @@ import { rensaIgnoresCondition } from "./rensa"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { matchesTarget } from "./targetFilter"
 
+// condition の横断読み（#1523 表C-8・答え5で現状維持と決まった形）。
+// kind を問わず軸名で読むのは次の4軸だけ：selfHasSoulCore（F1・F26）／soulCoreIn（F5）／
+// selfLinedUp（N9）／braveBothSlots。条件がこの1軸だけの kind 群（keyword・keywordGrant・
+// effectGrant・bpEqualizeFamily・costDelta 等の { selfHasSoulCore } のみ、trashReturnAtStep 等の
+// { soulCoreIn } のみ）は、判定をここ1か所が担う。3軸以上の条件を持つ kind は型ごとの判定関数が
+// 別にあり、そちらでも同名軸を見るが、同じ判定の二重確認になるだけ。
+// selfHasSoulCore だけ読みが他と違い、破壊・消滅待機中の soulCoreAtLeave（場を離れた時点で
+// 置かれていたか）も見る。entryActive を通らない読み口（levelAs の sourceMinLevel／
+// sourceLevels 指定時など）でこの軸を判定するときは、素の selfHasSoulCore ではなくここを通す
+export function entryConditionMet(
+    board: Board,
+    pid: PlayerId,
+    source: CardInstance,
+    condition: unknown,
+): boolean {
+    if (condition === null || typeof condition !== "object") return true
+    if ("selfHasSoulCore" in condition) {
+        const has = selfHasSoulCore(board, source) || ((source.waiting?.kind === "destroy" || source.waiting?.kind === "vanish") && source.waiting.soulCoreAtLeave === true)
+        if (has !== condition.selfHasSoulCore) return false
+    }
+    if ("soulCoreIn" in condition) {
+        const spec = (condition as { soulCoreIn?: SoulCoreZoneCond }).soulCoreIn
+        if (spec !== undefined && !soulCoreInZone(board, pid, spec)) return false
+    }
+    if ("selfLinedUp" in condition) {
+        if (!source.linedUpUntilAttackEnd) return false
+    }
+    if ("braveBothSlots" in condition) {
+        const filter = (condition as { braveBothSlots?: TargetFilter }).braveBothSlots
+        if (filter !== undefined && !braveBothSlotsMet(board, pid, source, filter)) return false
+    }
+    return true
+}
+
 // effectActiveOn（Lv＋【合体時】）に、「持つ効果すべては発揮されない」個体でないこと、場のネクサスなら「個体ごと止められていない」「エントリ単位の停止（targetEffectLevels）に当たらない」を足す。
 // effectSources も同じ個体を外しているが、場を直接走査する呼び出し元（cost.ts の magicRestriction など）はここでしか止まらない
 export function entryActive(
@@ -47,31 +81,7 @@ export function entryActive(
     // globalConstraint の condition はここ1か所で見る（読み側ごとに見ていたため、見ない型では条件が素通りしていた。2026-11-18）。
     // ほかの kind の condition は型が別（誘発の条件など）なので見ない
     if (effect.kind === "globalConstraint" && effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, source)) && !checkAuraCondition(board, pid, effect.condition as AuraCondition, source)) return false
-    // condition の { selfHasSoulCore } は kind を問わずここで読む（F1・F26。条件欄の無い継続の器にも
-    // 同じ形で書けるようにし、後の単位は自分の kind の型に欄を足すだけでよい。誘発・起動の同名条件は
-    // 各読み側でも見るが、同じ判定の二重確認になるだけ）
-    if (
-        effect.condition !== null &&
-        typeof effect.condition === "object" &&
-        "selfHasSoulCore" in effect.condition
-    ) {
-        const has = selfHasSoulCore(board, source) || ((source.waiting?.kind === "destroy" || source.waiting?.kind === "vanish") && source.waiting.soulCoreAtLeave === true)
-        if (has !== effect.condition.selfHasSoulCore) return false
-    }
-    // condition の { soulCoreIn } も同じ形でここで読む（F5。継続の器 levelCostMod に条件欄を足すだけで
-    // 済むようにする。誘発・起動・globalConstraint の同名条件は各読み側でも見るが二重確認になるだけ）
-    if (effect.condition !== null && typeof effect.condition === "object" && "soulCoreIn" in effect.condition) {
-        const spec = (effect.condition as { soulCoreIn?: SoulCoreZoneCond }).soulCoreIn
-        if (spec !== undefined && !soulCoreInZone(board, pid, spec)) return false
-    }
-    // condition の { selfLinedUp } も同じ形でここで読む（N9。マイユニットで並べられている間だけ）
-    if (effect.condition !== null && typeof effect.condition === "object" && "selfLinedUp" in effect.condition) {
-        if (!source.linedUpUntilAttackEnd) return false
-    }
-    if (effect.condition !== null && typeof effect.condition === "object" && "braveBothSlots" in effect.condition) {
-        const filter = (effect.condition as { braveBothSlots?: TargetFilter }).braveBothSlots
-        if (filter !== undefined && !braveBothSlotsMet(board, pid, source, filter)) return false
-    }
+    if (!entryConditionMet(board, pid, source, effect.condition)) return false
     if (!board.players[pid].field.nexuses.includes(source)) return true
     return !nexusEffectsStopped(board, pid, source) && !nexusEffectsDisabledFor(board, pid, source, effect)
 }
