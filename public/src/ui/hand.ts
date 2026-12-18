@@ -2,7 +2,7 @@
 import { handToggleTarget, markSelected } from "../handToggleChoice"
 import type { GameView } from "../../../server/src/type"
 import { CARD_TYPE_LABELS, COLOR_LABELS } from "../../../data/constants"
-import { canCastMagicBySoulCoreOnly, cantSummonByCostDenial, effectiveCost, hasMagicRestriction, magicSurcharge, ownFieldSymbolColors, selfMillDeckSpec, summonSurcharge } from "../../../shared/cost"
+import { canCastMagicBySoulCoreOnly, cantSummonByCostDenial, effectiveCost, handAbilityEffectiveCost, hasMagicRestriction, magicSurcharge, ownFieldSymbolColors, selfMillDeckSpec, summonSurcharge } from "../../../shared/cost"
 import { attachCardArt } from "../cardArt"
 import { ownHandKeyword, zoneSpiritEffectsDisabled, flashHandSummonKind, hasKeyword, burstSetCoresRequired, timedFlashLocked, timedMagicLocked, magicColorBanned, isFlashLockedFor, handCardBanned, onlyUsableDenial, magicUseWindowDenial, isMagicCard, magicEffectsOf } from "../../../shared/rules"
 import { handBurstEffectDenial } from "../../../shared/handBurstEffect"
@@ -330,21 +330,37 @@ export function handCardEl(
             el.appendChild(badge)
         }
 
-        // 手札から使う効果ボタン（kind:"handActivated"。BS15-011ミーアバット）。
-        // 神速召喚の召喚ボタンと同じ並びで、カード本体のクリックとは独立したバッジボタンにする
-        // （マジックではないので castMagic の対象選択UIには乗せない。サーバーは useHandAbility を送る）
         const handAbility = !isHand || zoneSpiritEffectsDisabled(view, cardId) ? undefined : m.effects.find((e) => e.kind === "handActivated")
         if (handAbility && handAbility.kind === "handActivated") {
             const phaseOk = handAbility.phase === undefined || view.phase === handAbility.phase
-            const canUseAbility = inFlash && !flashLocked && phaseOk && !view.pendingChoice
-            const badge = document.createElement("button")
-            badge.className = "hand-ability-badge" + (canUseAbility ? "" : " disabled")
-            badge.dataset.handAbility = String(index)
-            badge.dataset.handAbilityEffectId = handAbility.id
-            badge.textContent = "効果を使う"
-            badge.title = "手札のこのカードを破棄して効果を発動する"
-            badge.disabled = !canUseAbility
-            el.appendChild(badge)
+            const timingOk =
+                handAbility.timing === "main"
+                    ? myMainFree
+                    : inFlash && !isFlashLockedFor(view, view.you, m.type, true)
+            if ("pay" in handAbility.cost) {
+                if (timingOk && phaseOk) {
+                    const abilityCost = handAbilityEffectiveCost(view, view.you, handAbility.cost.pay, handAbility.cost.reduction, m)
+                    const canUseAbility = !view.pendingChoice && reserve + fieldCores >= abilityCost
+                    const badge = document.createElement("button")
+                    badge.className = "hand-ability-badge" + (canUseAbility ? "" : " disabled")
+                    badge.dataset.handAbility = String(index)
+                    badge.dataset.handAbilityEffectId = handAbility.id
+                    badge.textContent = "効果を使う"
+                    badge.title = `コスト${abilityCost}を支払って効果を使用する`
+                    badge.disabled = !canUseAbility
+                    el.appendChild(badge)
+                }
+            } else {
+                const canUseAbility = timingOk && phaseOk && !view.pendingChoice
+                const badge = document.createElement("button")
+                badge.className = "hand-ability-badge" + (canUseAbility ? "" : " disabled")
+                badge.dataset.handAbility = String(index)
+                badge.dataset.handAbilityEffectId = handAbility.id
+                badge.textContent = "効果を使う"
+                badge.title = "手札のこのカードを破棄して効果を発動する"
+                badge.disabled = !canUseAbility
+                el.appendChild(badge)
+            }
         }
 
         // 手札のバースト効果を使うボタン（handBurstEffectGrant）。通常の使用とは別操作で、使える場面でだけ出す
