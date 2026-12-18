@@ -10,6 +10,7 @@ import { coreRemovalAllowed } from "./coreGate"
 import { autoPayPlan, costPayPlan } from "../../../shared/rules/coreGate"
 export { autoPayPlan, costPayPlan }
 import { entryActive } from "../../../shared/rules/effectStop"
+import { unknownCondition } from "../../../shared/unknownCondition"
 import { noteAction, noteCoverage } from "../../../shared/coverage"
 import { chimeiBase, chimeiBonus } from "./keywords/chimei"
 import { recordBp, refreshLevelAsOverrides } from "./state/continuous"
@@ -862,6 +863,43 @@ export function drawStepBonusFor(state: GameState, pid: PlayerId): number {
     return bonus
 }
 
+// kind:"coreStepBonus" の condition 判定（#1523 PR4）。追加コア（coreStepBonusFor）と
+// 行き先変更（coreStepToLifeActive）の両方がこの1関数を通る。末尾の網羅検査で、型に軸を
+// 足して判定を書き忘れると型検査が落ちる。以前は追加コア側が ownLifeAtMost を、行き先変更側が
+// ownLifeAtMost 以外を素通りしていたが、現行データでは ownLifeAtMost は toLife と併用の1枚
+// （BS19-092）だけで、toLife で他軸を使うカードは0枚のため、寄せても挙動は変わらない
+function coreStepBonusConditionMet(
+    state: GameState,
+    pid: PlayerId,
+    inst: CardInstance,
+    cond: NonNullable<Extract<EffectDef, { kind: "coreStepBonus" }>["condition"]>,
+): boolean {
+    const player = state.players[pid]
+    if ("ownFieldHasNames" in cond) {
+        return cond.ownFieldHasNames.every((name) =>
+            player.field.spirits.some((s) => getCard(s.cardId).name === name),
+        )
+    } else if ("ownFieldHasFamily" in cond) {
+        return player.field.spirits.some((s) => spiritHasFamily(state, pid, s, cond.ownFieldHasFamily))
+    } else if ("ownFamilyCountAtLeast" in cond) {
+        return (
+            countSpiritsWeighted(
+                state,
+                pid,
+                pid,
+                (s) => matchesFamilyFilter(state, pid, s, cond.ownFamilyCountAtLeast.family),
+                getCard(inst.cardId).type,
+            ) >= cond.ownFamilyCountAtLeast.count
+        )
+    } else if ("ownFieldOnlySymbolColor" in cond) {
+        return ownFieldOnlySymbolColor(state, pid, cond.ownFieldOnlySymbolColor)
+    } else if ("ownLifeAtMost" in cond) {
+        return player.life <= cond.ownLifeAtMost
+    }
+    const _exhaustive: never = cond
+    return unknownCondition("coreStepBonus", _exhaustive)
+}
+
 // 持ち主のコアステップで得られるコアの追加数（kind:"coreStepBonus"）。フィールド（スピリット＋ネクサス）の発動条件を満たす発生源をすべて合算する。
 // ownFieldHasNames 指定時は、指定カード名すべてが持ち主のスピリットにそろっているときのみ。PhaseManager から呼ぶ
 export function coreStepBonusFor(state: GameState, pid: PlayerId): number {
@@ -880,28 +918,7 @@ export function coreStepBonusFor(state: GameState, pid: PlayerId): number {
                 if (counted.has(name)) continue
                 counted.add(name)
             }
-            if (effect.condition) {
-                const cond = effect.condition
-                const ok =
-                    "ownFieldHasNames" in cond
-                        ? cond.ownFieldHasNames.every((name) =>
-                              player.field.spirits.some((s) => getCard(s.cardId).name === name),
-                          )
-                        : "ownFieldHasFamily" in cond
-                          ? player.field.spirits.some((s) => spiritHasFamily(state, pid, s, cond.ownFieldHasFamily))
-                          : "ownFamilyCountAtLeast" in cond
-                            ? countSpiritsWeighted(
-                                  state,
-                                  pid,
-                                  pid,
-                                  (s) => matchesFamilyFilter(state, pid, s, cond.ownFamilyCountAtLeast.family),
-                                  getCard(inst.cardId).type,
-                              ) >= cond.ownFamilyCountAtLeast.count
-                            : "ownFieldOnlySymbolColor" in cond
-                              ? ownFieldOnlySymbolColor(state, pid, cond.ownFieldOnlySymbolColor)
-                              : true
-                if (!ok) continue
-            }
+            if (effect.condition && !coreStepBonusConditionMet(state, pid, inst, effect.condition)) continue
             noteCoverage(effect, "coreStepBonus")
             bonus += effect.amount
         }
@@ -919,7 +936,7 @@ export function coreStepToLifeActive(state: GameState, pid: PlayerId): boolean {
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "coreStepBonus" || !effect.toLife) continue
             if (!entryActive(state, pid, inst, effect, level)) continue
-            if (effect.condition && "ownLifeAtMost" in effect.condition && player.life > effect.condition.ownLifeAtMost) continue
+            if (effect.condition && !coreStepBonusConditionMet(state, pid, inst, effect.condition)) continue
             noteCoverage(effect, "coreStepBonus")
             return true
         }

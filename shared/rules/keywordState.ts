@@ -14,6 +14,7 @@ import type {
 } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
+import { unknownCondition } from "../unknownCondition"
 import { effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
@@ -466,6 +467,32 @@ export function hasHandKeywordGrant(
     return false
 }
 
+// kind:"familyGrant" の condition 判定（#1523 PR4）。末尾の網羅検査で、型に軸を足して
+// 判定を書き忘れると型検査が落ちる。selfHasSoulCore は呼び出し側で先に通す entryActive が
+// 判定済みのためここでは素通りする（待機中の soulCoreAtLeave を含む entryActive の読みを正とする）
+function familyGrantConditionMet(
+    board: Board,
+    ownerPid: PlayerId,
+    cond: NonNullable<Extract<EffectDef, { kind: "familyGrant" }>["condition"]>,
+): boolean {
+    const player = board.players[ownerPid]
+    if ("ownColorTotalAtLeast" in cond) {
+        // 「スピリットとネクサスが合計N以上」は**場に実在するもの**を数える（分類B。
+        // 仮想発生源を混ぜてはいけないため sources ではなく field を見る。TURN_EFFECT_SOURCES.md §1）
+        const { color, count } = cond.ownColorTotalAtLeast
+        const onField = [...player.field.spirits, ...player.field.nexuses]
+        return onField.filter((s) => instHasColor(s, color)).length >= count
+    } else if ("ownSpiritMatches" in cond) {
+        const condFilter = cond.ownSpiritMatches
+        return fieldCandidates(player, condFilter).some((s) => matchesTarget(board, ownerPid, s, condFilter))
+    } else if ("selfHasSoulCore" in cond) {
+        // entryActive が判定済み（上のコメント参照）
+        return true
+    }
+    const _exhaustive: never = cond
+    return unknownCondition("familyGrant", _exhaustive)
+}
+
 export function spiritHasFamily(
     board: Board,
     ownerPid: PlayerId,
@@ -525,19 +552,7 @@ export function spiritHasFamily(
             // turn（BS07重刀竜ブレイガザウラーLv2-3：『自分のアタックステップ』）は phase と併用する
             if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
             if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
-            if (effect.condition) {
-                if ("ownColorTotalAtLeast" in effect.condition) {
-                    // 「スピリットとネクサスが合計N以上」は**場に実在するもの**を数える（分類B。
-                    // 仮想発生源を混ぜてはいけないため sources ではなく field を見る。TURN_EFFECT_SOURCES.md §1）
-                    const { color, count } = effect.condition.ownColorTotalAtLeast
-                    const onField = [...player.field.spirits, ...player.field.nexuses]
-                    const total = onField.filter((s) => instHasColor(s, color)).length
-                    if (total < count) continue
-                } else if ("ownSpiritMatches" in effect.condition) {
-                    const condFilter = effect.condition.ownSpiritMatches
-                    if (!fieldCandidates(player, condFilter).some((s) => matchesTarget(board, ownerPid, s, condFilter))) continue
-                }
-            }
+            if (effect.condition && !familyGrantConditionMet(board, ownerPid, effect.condition)) continue
             noteCoverage(effect, "familyGrant")
             return true
         }
