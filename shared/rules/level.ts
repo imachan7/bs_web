@@ -91,6 +91,7 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     rokutenRensha: { id: "rokutenRensha", label: "六天連鎖" },
     soloPart: { id: "soloPart", label: "ソロパート" },
     fuuin: { id: "fuuin", label: "封印" },
+    accel: { id: "accel", label: "アクセル" },
 }
 
 // キーワード付与（kind:"keywordGrant"）の形。付与はラベルを与えるだけなので、
@@ -157,6 +158,7 @@ export const KEYWORD_GRANT_FORMS = {
     rokutenRensha: "labelOnly",
     soloPart: "labelOnly", // 実挙動は素持ちの immunityGrant（condition selfHasSoulCore）
     fuuin: "labelOnly", // 実挙動は素持ちの moveSoulCore to:"life"（#1503）
+    accel: "labelOnly", // 実挙動は素持ちの handActivated（cost.pay）。「持つ」の判定は hasAccel 軸（#1514）
 } as const satisfies Record<Keyword, KeywordGrantForm>
 
 // 期間つき付与（timedContent の type:"keyword"）で形が keywordGrant と違うものだけ上書きする。
