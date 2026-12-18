@@ -12,9 +12,8 @@ import { withEventCards, withEventSubjectCost, withLifeReducedCount } from "./ev
 import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
 import type { SummonedFrom } from "../types/cardInstance"
 import { battleBlockerIds } from "../type"
-import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, withWaitingEvent } from "./GameState"
-import { braveBothSlotsMet, countSpiritsWeighted, isMagicCard, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, instTeams, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, ownCoresTotal, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsForWhileCombined, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
+import { effectiveBp, receivesBpPlus, effectSources, instColors, instTeams, isVirtualSource, instMatchesCostFilter, matchesCostFilter, spiritHasKeywordOrLabel, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
 import { effectActiveOnBoard, isNonContinuousEntry } from "../../../shared/rules/effectStop"
 import { findSpiritAny, requestActivationConfirm, resolveAction } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
@@ -23,6 +22,7 @@ import type { CollectedTrigger } from "./blockDeclared"
 import { revertOncePerTurn, revertDestroyGroupUsage, fireTrigger, activationPrompt, confirmPromptIfOptional, isStillOnField } from "./triggers"
 import { derivedHoldId, heldEffectId, holdDerived } from "./derivedSettle"
 import { bindEntry } from "./entryBinding"
+import { fieldEventConditionMet } from "./fieldEventCondition"
 
 // 主体がアルティメット自身の出来事（主体の既定がスピリットでも止めない）
 export const ULTIMATE_SUBJECT_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "ownUltimateBattled", "opponentUltimateAttacked", "ownUltimateAttacked"])
@@ -754,104 +754,16 @@ export function fireFieldEventTriggers(
                 const usedSoFar = inst.magicFreeUseTurn === state.turn ? (inst.magicFreeUseCount ?? 0) : 0
                 if (usedSoFar >= effect.magicFreeUseMaxPerTurn) continue
             }
-            if (effect.condition) {
-                if (effect.condition === "selfInBattle") {
-                    const selfHost = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
-                    if (!state.battle || (state.battle.attackerInstanceId !== selfHost.instanceId && !battleBlockerIds(state.battle).includes(selfHost.instanceId))) continue
-                } else if (effect.condition === "selfIsAttacking") {
-                    // キノコノコ：発生源自身が現在のバトルのアタッカーであるときのみ
-                    // 合体中のブレイヴが発生源なら、アタッカーはホスト（合体スピリットは1体）
-                    const selfAttacker = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
-                    if (!state.battle || state.battle.attackerInstanceId !== selfAttacker.instanceId) continue
-                } else if ("attacksThisTurnAtLeast" in effect.condition) {
-                    if (state.attacksThisTurn < effect.condition.attacksThisTurnAtLeast) continue
-                } else if ("firstAttackOfTurn" in effect.condition) {
-                    // 神鳴る霊峰Lv2：そのターンの最初のアタックのときのみ（triggered.conditionの同名軸と同じ判定）
-                    if (state.attacksThisTurn !== 1) continue
-                } else if ("ownColorTotalAtLeast" in effect.condition) {
-                    // 花の子リップ：発生源の持ち主のスピリット+ネクサス合計が指定色でcount以上
-                    const { color, count } = effect.condition.ownColorTotalAtLeast
-                    const sources = [...player.field.spirits, ...player.field.nexuses]
-                    const total = sources.filter((s) => instHasColor(s, color)).length
-                    if (total < count) continue
-                } else if ("ownFamilyCountAtLeast" in effect.condition) {
-                    // 魔力満ちる泉：発生源の持ち主のフィールドに指定系統のスピリットがcount体以上
-                    const { family, count } = effect.condition.ownFamilyCountAtLeast
-                    const total = countSpiritsWeighted(
-                        state,
-                        pid,
-                        pid,
-                        (s) => matchesFamilyFilter(state, pid, s, family),
-                        getCard(inst.cardId).type,
-                    )
-                    if (total < count) continue
-                } else if ("ownHandAtLeast" in effect.condition) {
-                    if (state.players[pid].hand.length < effect.condition.ownHandAtLeast) continue
-                } else if ("ownFieldHasColorNexus" in effect.condition) {
-                    // 修理屋バラン・バラン：発生源の持ち主のフィールドに指定色のネクサスがある
-                    const color = effect.condition.ownFieldHasColorNexus
-                    if (!player.field.nexuses.some((n) => instHasColor(n, color))) continue
-                } else if ("lastMilledHasEx" in effect.condition) {
-                    if (!(state.lastDeckMill?.cardIds ?? []).some((id) => getCard(id).symbolEx === true)) continue
-                } else if ("lastMilledHasMagic" in effect.condition) {
-                    // PX10 導魔神姫ジェラルディー：破棄されたカードにマジックが含まれるときのみ（state.lastDeckMill）
-                    if (!(state.lastDeckMill?.cardIds ?? []).some((id) => isMagicCard(getCard(id), "trash", state, state.lastDeckMill?.pid))) continue
-                } else if ("lastMilledHasUltimate" in effect.condition) {
-                    // BS25-054：破棄されたカードにアルティメットカードが含まれるときのみ（state.lastDeckMill）
-                    if (!(state.lastDeckMill?.cardIds ?? []).some((id) => getCard(id).type === "ultimate")) continue
-                } else if ("lastFunsaiHasSpirit" in effect.condition) {
-                    // BS11-042 海賊ラッコルセア：直前の【粉砕】で破棄したカードの中にスピリットカードがあったときのみ
-                    // （triggered.conditionの同名軸と同じ判定。GameState.lastFunsai）
-                    if ((state.lastFunsai?.spirits ?? 0) === 0) continue
-                } else if ("lastFunsaiHasCostAtLeast4" in effect.condition) {
-                    // BS15共通器：BS15-053コジロンド・ゴレムLv2-3「コスト4以上のカードを破棄したとき」
-                    if ((state.lastFunsai?.costAtLeast4 ?? 0) === 0) continue
-                } else if ("lastFunsaiHasBurst" in effect.condition) {
-                    if ((state.lastFunsai?.bursts ?? 0) === 0) continue
-                } else if ("burstSummonedSpirit" in effect.condition) {
-                    if (!state.lastBurstActivated?.summoned) continue
-                } else if ("burstEvent" in effect.condition) {
-                    const last = state.lastBurstActivated
-                    const wanted = effect.condition.burstEvent
-                    if (!last || !getCard(last.cardId).effects.some((e) => e.kind === "burst" && e.event === wanted)) continue
-                } else if ("opponentHandAtLeastOwnHand" in effect.condition) {
-                    // BS13-042ナイト・ゴーンLv2：相手の手札枚数が自分の手札枚数以上のときのみ
-                    if (state.players[opponentOf(pid)].hand.length < state.players[pid].hand.length) continue
-                } else if ("opponentMagicUsedAtLeast" in effect.condition) {
-                    // BS13-071巨人港Lv2：このターンに相手がマジックの効果を使用した回数がこれ以上のときのみ
-                    // （state.magicUsedThisTurnはresolveMagicの解決前に加算済み＝この誘発の時点で最新値）
-                    if ((state.magicUsedThisTurn[opponentOf(pid)] ?? 0) < effect.condition.opponentMagicUsedAtLeast) continue
-                } else if ("burstColor" in effect.condition) {
-                    // event: "ownBurstActivated"／"opponentBurstActivated" 限定：発動したバーストがその色のカードだったときのみ（BS33-002-2）
-                    if (!(eventInfo?.burstColors ?? []).includes(effect.condition.burstColor)) continue
-                } else if ("burstActivatedVia" in effect.condition) {
-                    // event: "ownBurstActivated" 限定：指定経路（起導）かつ発揮個体の種別が一致したときのみ（BS34-065-1）
-                    if (eventInfo?.burstActivatedVia !== effect.condition.burstActivatedVia) continue
-                    if (effect.condition.sourceType !== undefined && eventInfo?.burstActivatedByType !== effect.condition.sourceType) continue
-                } else if ("burstCostAtMost" in effect.condition) {
-                    // event: "ownBurstActivated" 限定：発動したバーストのカードのコストがこれ以下のときのみ
-                    // （SD06-007英雄龍ロード・ドラゴン：「発動したカードがコスト5以下のとき」）
-                    if (eventInfo?.burstCost === undefined || eventInfo.burstCost > effect.condition.burstCostAtMost) continue
-                } else if ("ownBurstSet" in effect.condition) {
-                    // BS14-X04氷の覇王ミブロック・バラガン：「自分のバーストをセットしていないとき」
-                    // （triggered.conditionの同名軸と同じ判定。falseなら未セットの間だけ発火）
-                    if (state.players[pid].burstSet !== effect.condition.ownBurstSet) continue
-                } else if ("lifeReducedAtLeast" in effect.condition) {
-                    if ((eventInfo?.lifeReduced ?? 0) < effect.condition.lifeReducedAtLeast) continue
-                } else if ("selfHasSoulCore" in effect.condition) {
-                    // BS31-CP01-1：発生源自身に[ソウルコア]が置かれている間だけ。集める時点で判定する
-                    if (!selfHasSoulCore(state, inst)) continue
-                } else if ("soulCoreIn" in effect.condition) {
-                    if (!soulCoreInZone(state, pid, effect.condition.soulCoreIn)) continue
-                } else if ("selfLinedUp" in effect.condition) {
-                    // N9（BSC23-032-2）：発生源自身がマイユニットで並べられている間だけ
-                    if (!inst.linedUpUntilAttackEnd) continue
-                } else if ("ownCoresTotalAtLeast" in effect.condition) {
-                    if (ownCoresTotal(state, pid) < effect.condition.ownCoresTotalAtLeast) continue
-                } else if ("braveBothSlots" in effect.condition) {
-                    if (!braveBothSlotsMet(state, pid, inst, effect.condition.braveBothSlots)) continue
-                }
-            }
+            if (
+                effect.condition !== undefined &&
+                !fieldEventConditionMet(state, pid, inst, effect.condition, {
+                    burstColors: eventInfo?.burstColors,
+                    burstActivatedVia: eventInfo?.burstActivatedVia,
+                    burstActivatedByType: eventInfo?.burstActivatedByType,
+                    burstCost: eventInfo?.burstCost,
+                    lifeReduced: eventInfo?.lifeReduced,
+                })
+            ) continue
             // repeatPerCount（バラン・バラン「置かれるたび」）: 実破棄枚数ぶんアクションを繰り返す。
             // countMode:"cores"（希望の大灯台Lv1）指定時は、影響を受けたスピリット数(eventCount)ではなく
             // 取り除かれたコア数(eventInfo.coresRemoved)を繰り返し回数にする（省略時は従来どおりeventCount）

@@ -19,11 +19,11 @@ import type {
     TriggerEvent
 } from "../type"
 import {
-    currentLevel, findInstanceAnywhere,
+    currentLevel,
     getCard,
-    log, opponentOf, pushResumeFrames, withWaitingEvent
+    log, pushResumeFrames, withWaitingEvent
 } from "./GameState"
-import { canFireWhileWaiting, destroyContextOf, isLeaveRelatedTrigger, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
+import { canFireWhileWaiting, isLeaveRelatedTrigger, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
 // 共有ルール層（shared/）へ移設した純粋述語。サーバー／クライアントで同一実装を使う。
 // 外部から EffectModules 経由で import している箇所を壊さないため、再エクスポートで名前を残す
 import type { KeywordInfo } from "../../../shared/rules"
@@ -37,7 +37,6 @@ export { isTriggerSuppressed }
 import {
     activeConstraints,
     auraAmount, auraAppliesTo,
-    braveBothSlotsMet,
     checkAuraCondition,
     costCantAct,
     countAuraCounter,
@@ -62,7 +61,7 @@ import {
     instHasTriggerEffect,
     isUntargetableByOpponent, isVirtualSource,
     cardNameContains,
-    matchesTarget, fieldCandidates,
+    matchesTarget,
     battlePartnerMatchesKinds,
     battleKindMatches,
     timedContentsFor,
@@ -82,12 +81,7 @@ import {
     instIsCombined,
     bravesOf,
     braveHostKindMatches,
-    combinedBraveColorsOk, opponentFieldColorCount,
-    ownFieldOnlyColor,
-    ownAllHaveFamily,
-    ownAllHaveTeam,
-    ownTeamAtLeast,
-    ownFamilyNameKindsAtLeast,
+    combinedBraveColorsOk,
 } from "../../../shared/rules"
 export type { KeywordInfo }
 export {
@@ -132,8 +126,7 @@ import {
 } from "./EffectModules"
 import { isOnceUsed, markOnceUsed, revertOnceUsed } from "./oncePerTurn"
 import { finishSummonEffect } from "./keywords/burst"
-import { keishoExcludedTeamAtLeast } from "./soulCore"
-import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
+import { triggeredConditionMet } from "./triggeredCondition"
 import type { CollectedTrigger } from "./blockDeclared"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { derivedHoldId, holdDerived } from "./derivedSettle"
@@ -311,223 +304,15 @@ export function fireTrigger(
                 if (!otherInst || !battlePartnerMatchesKinds(otherInst)) return false
             }
         }
-        if (effect.condition === "selfWasAttacker") {
-            // 26系【地鳴】の『アタック中』窓: selfがこのバトルのアタッカーのときだけ発火
-            if (state.battle?.attackerInstanceId !== selfInstance.instanceId) return false
-        }
-        // blockedByDirectedTarget（onBlocked 限定。BS30-X01-2 後半）は、ほかの軸と組み合わせても
-        // 単独で書いても効くよう、条件の分岐の連なりより前に独立して判定する。
-        // 指定先が場を離れて通常のアタックに戻った場合は directed が立たないので付かない
         if (
             effect.condition !== undefined &&
-            typeof effect.condition === "object" &&
-            "blockedByDirectedTarget" in effect.condition &&
-            blockedByDirectedTarget !== true
+            !triggeredConditionMet(state, owner, src, selfInstance, level, effect.condition, {
+                targetInstanceId,
+                byFushi,
+                byOpponent,
+                blockedByDirectedTarget,
+            })
         ) return false
-        // selfHasSoulCore も単独・battleOpponentMatches との併記（BS34-038-2）のどちらでも効くよう、
-        // 分岐の連なりより前で独立して判定する
-        if (
-            effect.condition !== undefined &&
-            typeof effect.condition === "object" &&
-            "selfHasSoulCore" in effect.condition &&
-            !selfHasSoulCore(state, src)
-        ) return false
-        if (effect.condition && typeof effect.condition === "object") {
-            if ("opponentNexusColorsAtLeast" in effect.condition) {
-                // 溶海竜プレシオスLv3：持ち主から見て相手フィールドのネクサスの色数（重複除く）が
-                // opponentNexusColorsAtLeast 以上のときのみ発火
-                const oppNexuses = state.players[opponentOf(owner)].field.nexuses
-                const colors = new Set(oppNexuses.flatMap((n) => instColors(n)))
-                if (colors.size < effect.condition.opponentNexusColorsAtLeast) return false
-            } else if ("ownSpiritMatches" in effect.condition) {
-                const filter = effect.condition.ownSpiritMatches
-                if (!fieldCandidates(state.players[owner], filter).some((s) => matchesTarget(state, owner, s, filter, src.instanceId))) return false
-            } else if ("anySideSpiritMatches" in effect.condition) {
-                const filter = effect.condition.anySideSpiritMatches
-                const anySide = (["p1", "p2"] as PlayerId[]).some((p) => fieldCandidates(state.players[p], filter).some((s) => matchesTarget(state, owner, s, filter, src.instanceId)))
-                if (!anySide) return false
-            } else if ("ownFieldHasColorNexus" in effect.condition) {
-                // 天使キュリオ：発生源の持ち主のフィールドに指定色のネクサスがあるときのみ発火
-                const color = effect.condition.ownFieldHasColorNexus
-                if (
-                    !state.players[owner].field.nexuses.some((n) => instHasColor(n, color))
-                ) {
-                    return false
-                }
-            } else if ("targetSameLevelAsSelf" in effect.condition) {
-                // 剣竜ステゴラーサウルス：ブロックしてきたスピリット（targetInstanceId）のLvが
-                // selfのLvと同じときのみ発火（未指定/不在なら発火しない）
-                if (targetInstanceId === undefined) return false
-                const target = findInstanceAnywhere(state, targetInstanceId)
-                if (!target) return false
-                if (currentLevel(target).level !== level) return false
-            } else if ("firstAttackOfTurn" in effect.condition) {
-                // ダックル：そのターンの最初のアタックのときのみ発火（doAttackが宣言時に加算する）
-                if (state.attacksThisTurn !== 1) return false
-            } else if ("lastFunsaiHasNexus" in effect.condition) {
-                // 伝説巨人ジュード：直前の【粉砕】で破棄したカードの中にネクサスカードがあったときのみ発火
-                if ((state.lastFunsai?.nexuses ?? 0) === 0) return false
-            } else if ("lastFunsaiHasSpirit" in effect.condition) {
-                // 爆砕巨人ダグラスLv2-3：直前の【粉砕】で破棄したカードの中にスピリットカードがあったときのみ発火
-                if ((state.lastFunsai?.spirits ?? 0) === 0) return false
-            } else if ("targetMinBp" in effect.condition) {
-                // 鍵鎚のヴァルグリンドLv2：ブロックしたスピリット（targetInstanceId）の実効BPがこれ以上のときのみ発火
-                if (targetInstanceId === undefined) return false
-                const found = findSpiritAny(state, targetInstanceId)
-                if (!found) return false
-                if (effectiveBp(state, found.pid, found.inst) < effect.condition.targetMinBp) return false
-            } else if ("targetBlockedMaxBp" in effect.condition) {
-                // SD01-024 人馬機兵アトリーズLv2：ブロックしたスピリット（targetInstanceId）の実効BPが
-                // これ以下のときのみ発火（targetMinBp の鏡）
-                if (targetInstanceId === undefined) return false
-                const found = findSpiritAny(state, targetInstanceId)
-                if (!found) return false
-                if (effectiveBp(state, found.pid, found.inst) > effect.condition.targetBlockedMaxBp) return false
-            } else if ("targetHasColor" in effect.condition) {
-                // 鉄蠍竜スコルド・ゴランLv3：ブロックしたスピリット（targetInstanceId）がこの色を持つときのみ発火
-                if (targetInstanceId === undefined) return false
-                const found = findSpiritAny(state, targetInstanceId)
-                if (!found) return false
-                if (!instHasColor(found.inst, effect.condition.targetHasColor)) return false
-            } else if ("targetMaxCost" in effect.condition) {
-                // 激神皇カタストロフドラゴンLv3：ブロックしたスピリット（targetInstanceId）のコストがこれ以下のときのみ発火
-                if (targetInstanceId === undefined) return false
-                const found = findSpiritAny(state, targetInstanceId)
-                if (!found) return false
-                if (!instMatchesCostFilter(found.inst, { max: effect.condition.targetMaxCost })) return false
-            } else if ("targetMinCost" in effect.condition) {
-                if (targetInstanceId === undefined) return false
-                const found = findSpiritAny(state, targetInstanceId)
-                if (!found) return false
-                if (!instMatchesCostFilter(found.inst, { min: effect.condition.targetMinCost })) return false
-            } else if ("targetNotMaxLevel" in effect.condition) {
-                // BS07神帝獣スフィン・クロスLv3：ブロックしたスピリット（targetInstanceId）が
-                // そのカードの最高Lvに達していないときのみ発火
-                if (targetInstanceId === undefined) return false
-                const found = findSpiritAny(state, targetInstanceId)
-                if (!found) return false
-                const maxLevel = getCard(found.inst.cardId).levels.reduce(
-                    (max, lv) => Math.max(max, lv.level),
-                    0,
-                )
-                if (currentLevel(found.inst).level >= maxLevel) return false
-            } else if ("battleLoserMaxCost" in effect.condition) {
-                // BS07天刃の勇者ヴォルザLv2：直前のバトルで破壊した相手のコストがこれ以下のときのみ。
-                // resolveBattle が onBattleWin を発火させるのは「BP比較で相手だけを破壊した」枝で、
-                // その直前に lastBattleDestroyedCost を必ず記録している。よって値は常に有効で、
-                // **0 を「未記録」と読み替えてはいけない**（コスト0のスピリットが実在する）
-                if (state.lastBattleDestroyedCost > effect.condition.battleLoserMaxCost) return false
-            } else if ("opponentHandAtLeast" in effect.condition) {
-                // BS08ボクルガー：発生源の持ち主から見た相手の手札枚数がこれ以上のときのみ発火。
-                // サーバー内部のstate.players[opp].handは常に実配列（隠匿マスクはviewFor変換時のみ）
-                if (state.players[opponentOf(owner)].hand.length < effect.condition.opponentHandAtLeast) return false
-            } else if ("ownHandAtLeast" in effect.condition) {
-                if (state.players[owner].hand.length < effect.condition.ownHandAtLeast) return false
-            } else if ("bothFieldsHaveMinBpSpirit" in effect.condition) {
-                // BS11-008 爆竜ドラゴニックベアード：お互いのフィールドにBP10000以上のスピリットがいるとき
-                const min = effect.condition.bothFieldsHaveMinBpSpirit
-                const has = (p: PlayerId) =>
-                    state.players[p].field.spirits.some((sp) => effectiveBp(state, p, sp) >= min)
-                if (!has("p1") || !has("p2")) return false
-            } else if ("battleOpponentMatches" in effect.condition) {
-                const battle = state.battle
-                if (!battle) return false
-                const otherId =
-                    battle.attackerInstanceId === src.instanceId
-                        ? battle.blockerInstanceId
-                        : battle.attackerInstanceId
-                if (!otherId) return false
-                const other = findSpiritAny(state, otherId)
-                if (!other || !matchesTarget(state, other.pid, other.inst, effect.condition.battleOpponentMatches, src.instanceId)) return false
-            } else if ("requirePrevAttackerCombined" in effect.condition) {
-                // BS10-047赤ずきん妖精ルージュLv3：直前のアタック宣言が発生源の持ち主自身の
-                // 合体スピリットによるものだったときのみ発火（doAttackがスライドさせるprevAttackerCombinedPid）
-                if (state.prevAttackerCombinedPid !== owner) return false
-            } else if ("ownLifeAtMost" in effect.condition) {
-                // BS12-X05戦神乙女ヴィエルジェ：発生源の持ち主のライフがこの数以下のときのみ発火
-                if (state.players[owner].life > effect.condition.ownLifeAtMost) return false
-            } else if ("selfHasBraveNamed" in effect.condition) {
-                const wanted = effect.condition.selfHasBraveNamed
-                if (!bravesOf(state.players[owner], selfInstance).some((b) => getCard(b.cardId).name === wanted)) return false
-            } else if ("selfHasBraveFamily" in effect.condition) {
-                const f = effect.condition.selfHasBraveFamily
-                const wanted = Array.isArray(f) ? f : [f]
-                if (!bravesOf(state.players[owner], selfInstance).some((b) => getCard(b.cardId).family.some((x) => wanted.includes(x)))) return false
-            } else if ("selfSummonedByFushi" in effect.condition) {
-                // BS13-014闇騎士アグラヴェイン：その召喚が【不死】によるものだったときのみ発火
-                if (byFushi !== true) return false
-            } else if ("selfDestroyedByOwnEffect" in effect.condition) {
-                const dc = destroyContextOf(selfInstance)
-                const want = effect.condition.selfDestroyedByOwnEffect.sourceFamily
-                const fams = dc?.sourceCardId !== undefined ? getCard(dc.sourceCardId).family : []
-                if (dc === undefined || dc.battle !== undefined || dc.sourcePid !== owner || !(Array.isArray(want) ? want : [want]).some((f) => fams.includes(f))) return false
-            } else if ("selfDestroyedByUltimate" in effect.condition) {
-                const dc = destroyContextOf(selfInstance)
-                if (dc?.sourcePid === undefined || dc.sourcePid === owner) return false
-                if (!(dc.battle !== undefined ? dc.battle.byUltimate : dc.sourceType === "ultimate")) return false
-            } else if ("selfDestroyedByOpponent" in effect.condition) {
-                // BS13-010スカルザード：相手によって破壊されたときのみ発火
-                if (byOpponent !== true) return false
-            } else if ("selfVanishedByOpponent" in effect.condition) {
-                // BS25-020フーガ：相手の効果でコアが0個になった消滅のときのみ発火（消滅待機の byOpponent で運ぶ）
-                if (byOpponent !== true) return false
-            } else if ("ownNameIncludesCountAtLeast" in effect.condition) {
-                // BS07マカロニペンタン：持ち主のフィールドに[皇帝アンプルール]/[女帝ペンプレス]がいるときのみ発火
-                const { names, count } = effect.condition.ownNameIncludesCountAtLeast
-                const total = state.players[owner].field.spirits.filter((s) =>
-                    names.some((n) => cardNameContains(s, n)),
-                ).length
-                if (total < count) return false
-            } else if ("ownNexusNameKindsAtLeast" in effect.condition) {
-                // 器BQ：カード名にnameContainsを含む自分のネクサスの「異なるカード名の種類数」（同名は1種類）
-                // がcount以上のときのみ発火（BS13-048古代戦艦アルゴ・ゴレム：「古代戦艦」が4種類）
-                const { nameContains, count } = effect.condition.ownNexusNameKindsAtLeast
-                const kinds = new Set(
-                    state.players[owner].field.nexuses
-                        .filter((n) => cardNameContains(n, nameContains))
-                        .map((n) => getCard(n.cardId).name),
-                )
-                if (kinds.size < count) return false
-            } else if ("ownFamilyNameKindsAtLeast" in effect.condition) {
-                // F14：指定系統の自分のスピリットの異なるカード名の種類数（BSC16-X01-3）
-                if (!ownFamilyNameKindsAtLeast(state, owner, effect.condition.ownFamilyNameKindsAtLeast)) return false
-            } else if ("ownBurstSet" in effect.condition) {
-                // 発生源の持ち主が自分のバーストエリアにカードをセットしている間だけ発火（docs/design/BURST.md）。
-                // false指定時は**セットしていない**間だけ発火（SD06-009キジ・トリアLv2）
-                if (state.players[owner].burstSet !== effect.condition.ownBurstSet) return false
-            } else if ("opponentBurstSet" in effect.condition) {
-                if (state.players[opponentOf(owner)].burstSet !== effect.condition.opponentBurstSet) return false
-            } else if ("opponentFieldColorsAtLeast" in effect.condition) {
-                // BS15共通器：持ち主から見た相手フィールドの色の種類数がこれ以上のときのみ発火
-                const { opponentFieldColorsAtLeast, spiritsOnly } = effect.condition
-                if (opponentFieldColorCount(state, owner, spiritsOnly === true) < opponentFieldColorsAtLeast) return false
-            } else if ("ownFieldOnlyColor" in effect.condition) {
-                // BS15共通器：発生源の持ち主のフィールドが指定色1色だけのときのみ発火
-                const { ownFieldOnlyColor: color, spiritsOnly } = effect.condition
-                if (!ownFieldOnlyColor(state, owner, color, spiritsOnly === true)) return false
-            } else if ("ownAllHaveTeam" in effect.condition) {
-                // 26系「自分のスピリット/ネクサスすべてが【X】を持つなら」：
-                // 1体以上いて全員が指定チーム（CardData.team）所属のときのみ発火。0体では不成立
-                if (!ownAllHaveTeam(state, owner, effect.condition.ownAllHaveTeam)) return false
-            } else if ("ownAllHaveFamily" in effect.condition) {
-                if (!ownAllHaveFamily(state, owner, effect.condition.ownAllHaveFamily)) return false
-            } else if ("ownTeamAtLeast" in effect.condition) {
-                // 26系「【X】を持つ自分のスピリットがN体以上いるなら」：
-                // AuraCondition.ownTeamAtLeastと同じ判定（restedOnly指定時は疲労状態の個体だけを数える）
-                if (!ownTeamAtLeast(state, owner, effect.condition.ownTeamAtLeast, getCard(src.cardId).type)) return false
-            } else if ("soulCoreIn" in effect.condition) {
-                if (!soulCoreInZone(state, owner, effect.condition.soulCoreIn)) return false
-            } else if ("ownKeishoExcludedTeamAtLeast" in effect.condition) {
-                // 26系「この継召で【X】を持つカードをN枚以上除外していたなら」：
-                // 直近の《継召》で除外したカード（keishoExcludedCardIds）で判定する
-                if (!keishoExcludedTeamAtLeast(state, effect.condition.ownKeishoExcludedTeamAtLeast)) return false
-            } else if ("summonedBy" in effect.condition) {
-                // 26系「【Fチェンジ】で召喚していたなら」：発生源自身（src）の召喚経路が一致するときのみ発火
-                if (src.summonedBy !== effect.condition.summonedBy) return false
-            } else if ("braveBothSlots" in effect.condition) {
-                if (!braveBothSlotsMet(state, owner, src, effect.condition.braveBothSlots)) return false
-            }
-        }
         if (stopped(printedTrigger(effect, side))) return noteStopped()
         return true
     }
@@ -892,9 +677,17 @@ function collectGrantedTriggerActions(
                         if (!firesAt(e, event, sideOf(event, battleRole), rewrites)) continue
                         if (e.levels !== null && !e.levels.includes(lv)) continue
                         // 借りた側（selfInstance）で条件を見る（スピリット状態の 056 は 055 と合体していない）。
-                        // ponytail: 読むのは selfHasBraveNamed だけ。ほかの条件付きエントリを貸すカードが出たら fireTrigger の条件判定を関数に切り出して使う
-                        const cond = e.condition
-                        if (typeof cond === "object" && "selfHasBraveNamed" in cond && !bravesOf(state.players[owner], selfInstance).some((b) => getCard(b.cardId).name === cond.selfHasBraveNamed)) continue
+                        // 条件は素通りさせず、通常の誘発と同じ判定を通す（#1532 C-7）。
+                        // 「このスピリット」を読む軸は借りて実際にアタックした個体で読む
+                        if (
+                            e.condition !== undefined &&
+                            !triggeredConditionMet(state, owner, selfInstance, selfInstance, currentLevel(selfInstance).level, e.condition, {
+                                targetInstanceId,
+                                byFushi: undefined,
+                                byOpponent,
+                                blockedByDirectedTarget: undefined,
+                            })
+                        ) continue
                         actions.push({ action: e.action })
                         noteCoverage(effect, "effectGrant")
                     }

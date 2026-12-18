@@ -8,14 +8,14 @@ import { markPays } from "./actions/pay"
 import type { CardInstance, EffectAction, EffectDef, GameState, Phase, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, getCard, log, opponentOf, resolveInOrder, withWaitingEvent } from "./GameState"
 import { isWaiting, waitingEventFor } from "../../../shared/rules/waiting"
-import { braveBothSlotsMet, countSpiritsWeighted, countSymbols, effectiveBp, effectSources, hostsForWhileCombined, hostsOf, instColors, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, instMatchesCostFilter, matchesFamilyFilter, spiritHasKeyword, effectActiveOn, instIsCombined, cardHasColor, ownFieldOnlyColor, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, isTrashReturnAtStep, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers, battlePartnerMatchesKinds, braveHostKindMatches } from "../../../shared/rules"
+import { effectiveBp, effectSources, hostsForWhileCombined, hostsOf, instColors, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, matchesFamilyFilter, spiritHasKeyword, instIsCombined, ownFieldOnlyColor, isTrashReturnAtStep, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers, battlePartnerMatchesKinds, braveHostKindMatches } from "../../../shared/rules"
 import { applyDeclaredBursts, requestActivationConfirm, resolveAction } from "./EffectModules"
 import { claimOnce, isOnceNameUsed, isOnceUsed, markOnceUsed, revertOnceUsed } from "./oncePerTurn"
-import { keishoExcludedTeamAtLeast } from "./soulCore"
-import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
+import { soulCoreInZone } from "../../../shared/rules/soulCore"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { moveCardCandidates } from "./actions/moveCards"
 import { activationPrompt, confirmPromptIfOptional, isStillOnField } from "./triggers"
+import { stepConditionMet } from "./stepCondition"
 
 // バトルの勝者側プレイヤーのフィールド（ネクサス＋スピリット）を走査し、
 // kind: "battleWon" かつ role 一致（role:"any"はどちらの役割でも一致）かつレベル条件を満たす効果を実行する
@@ -192,16 +192,6 @@ export function fireBattleWonTriggers(
     resolveInOrder(state, firing, handlers)
 }
 
-// ステップ誘発の condition を、発火元インスタンスの持ち主 pid 基準で判定する
-export function checkStepCondition(
-    state: GameState,
-    pid: PlayerId,
-    condition: "handNotGreaterThanOpponent",
-): boolean {
-    // 主無き古城Lv2：お互いの手札の枚数が同じか、相手の方が多いとき
-    return state.players[pid].hand.length <= state.players[opponentOf(pid)].hand.length
-}
-
 // ステップ誘発のログに出すステップ名。「どのステップの効果として発動したか」を示す
 export const STEP_LABELS: Record<Phase, string> = {
     start: "スタートステップ",
@@ -269,120 +259,7 @@ export function fireStepTriggers(
                 if (effect.hostKinds !== undefined && !braveHostKindMatches(state, pid, inst, effect.hostKinds)) continue
                 // 「ターンに1回」（BS10-008：この効果自身が追加のエンドステップを生むため、無いと無限ループになる）
                 if (effect.oncePerTurn === true && isOnceUsed(state, pid, inst, effect, "stepUsedTurn")) continue
-                if (effect.condition === "handNotGreaterThanOpponent" && !checkStepCondition(state, pid, effect.condition)) continue
-                if (effect.condition === "selfWasRefreshedThisStep" && !refreshedInstanceIds?.has(inst.instanceId)) continue
-                if (effect.condition && typeof effect.condition === "object" && "ownSymbolColorAtLeast" in effect.condition) {
-                    // ハートレス・ティンLv2：自分のフィールドの指定色シンボルが count 個以上、かつ
-                    // noAttacksThisTurn 指定時はこのターンまだ1度もアタックが行われていないときのみ発火
-                    const { color, count } = effect.condition.ownSymbolColorAtLeast
-                    // シンボルの数え方は countSymbols に一本化する（2026-08-20）。
-                    // symbolFix による固定・バウンス待機の除外・「◯色としても扱う」で得た色も見る
-                    if (countSymbols(player, [color]) < count) continue
-                    if (effect.condition.noAttacksThisTurn && state.attacksThisTurn > 0) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "ownColorTotalAtLeast" in effect.condition) {
-                    // 道化師クラン：自分のフィールドに指定色のスピリット+ネクサスが合計count以上あるときのみ発火
-                    const { color, count } = effect.condition.ownColorTotalAtLeast
-                    const total = instances.filter((s) => instHasColor(s, color)).length
-                    if (total < count) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "ownFamilyCountAtLeast" in effect.condition) {
-                    // 王蛇の住処：自分のフィールドに指定系統（配列＝OR）のスピリットがcount体以上いるときのみ発火
-                    const { family, count } = effect.condition.ownFamilyCountAtLeast
-                    const total = countSpiritsWeighted(
-                        state,
-                        pid,
-                        pid,
-                        (s) => matchesFamilyFilter(state, pid, s, family),
-                        getCard(inst.cardId).type,
-                    )
-                    if (total < count) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "ownHandAtLeast" in effect.condition) {
-                    // 水蛇シーサーペンタ：持ち主の手札が指定枚数以上のときのみ発火（Lvごとに閾値が変わる）
-                    if (state.players[pid].hand.length < effect.condition.ownHandAtLeast) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "opponentDeckNotEmpty" in effect.condition) {
-                    // BS09-058魔本収められし書架Lv2：相手のデッキが0枚のときは発揮しない
-                    if (state.players[opponentOf(pid)].deck.length === 0) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "ownTrashOnlyColor" in effect.condition) {
-                    // BS14-024ツチピッグLv1-2：トラッシュにあるカードが指定色だけのときのみ（0枚は満たさない）
-                    const wantColor = effect.condition.ownTrashOnlyColor
-                    const trash = state.players[pid].trashCards
-                    if (trash.length === 0 || !trash.every((id) => cardHasColor(getCard(id), wantColor))) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "ownSpiritMinCost" in effect.condition) {
-                    // BS09-032飛鋼獣ゲイル・フォッカー：コストが指定値以上の自分のスピリットが1体でもいるときのみ
-                    const min = effect.condition.ownSpiritMinCost
-                    if (!state.players[pid].field.spirits.some((s) => instMatchesCostFilter(s, { min }))) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "ownSpiritMinBp" in effect.condition) {
-                    // BS09-015獄獣ガシャベルス：実効BPが指定値以上の自分のスピリットが1体でもいるときのみ発火
-                    const min = effect.condition.ownSpiritMinBp
-                    if (!state.players[pid].field.spirits.some((s) => effectiveBp(state, pid, s) >= min)) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "ownRefreshedSpiritsAtLeast" in effect.condition) {
-                    // 紫水晶の森Lv2：自分のフィールドに回復状態のスピリットが指定体数以上いるときのみ発火
-                    const refreshed = countSpiritsWeighted(state, pid, pid, (s) => !s.isRested, getCard(inst.cardId).type)
-                    if (refreshed < effect.condition.ownRefreshedSpiritsAtLeast) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "ownBurstSet" in effect.condition) {
-                    // SD06-009キジ・トリアLv2：自分がバーストをセットしている／していない間だけ発火
-                    if (state.players[pid].burstSet !== effect.condition.ownBurstSet) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "opponentBurstSet" in effect.condition) {
-                    // BS15-065大河と絶壁Lv2：相手がバーストをセットしている／していない間だけ発火
-                    if (state.players[opponentOf(pid)].burstSet !== effect.condition.opponentBurstSet) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "noAttacksThisTurn" in effect.condition) {
-                    // BS15-067雪の結晶樹：このターンまだ1度もアタックが行われていないときのみ発火
-                    if (state.attacksThisTurn > 0) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "ownNameIncludesCountAtLeast" in effect.condition) {
-                    // 郵便ペンタン：カード名にいずれかの文字列を含む自分のスピリットが合計count体以上いるときのみ発火
-                    const { names, count } = effect.condition.ownNameIncludesCountAtLeast
-                    const total = countSpiritsWeighted(
-                        state,
-                        pid,
-                        pid,
-                        (s) => names.some((n) => cardNameContains(s, n)),
-                        getCard(inst.cardId).type,
-                    )
-                    if (total < count) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "ownAllHaveTeam" in effect.condition) {
-                    // 26系「自分のスピリット/ネクサスすべてが【X】を持つなら」（step軸。triggeredの条件判定と同じ）
-                    if (!ownAllHaveTeam(state, pid, effect.condition.ownAllHaveTeam)) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "ownAllHaveFamily" in effect.condition) {
-                    if (!ownAllHaveFamily(state, pid, effect.condition.ownAllHaveFamily)) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "ownTeamAtLeast" in effect.condition) {
-                    // 26系「【X】を持つ自分のスピリットがN体以上いるなら」：
-                    // AuraCondition.ownTeamAtLeastと同じ判定（発火元インスタンス自身も数に入る）
-                    if (!ownTeamAtLeast(state, pid, effect.condition.ownTeamAtLeast, getCard(inst.cardId).type)) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "selfHasSoulCore" in effect.condition) {
-                    if (!selfHasSoulCore(state, inst)) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "soulCoreIn" in effect.condition) {
-                    if (!soulCoreInZone(state, pid, effect.condition.soulCoreIn)) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "ownKeishoExcludedTeamAtLeast" in effect.condition) {
-                    // 26系「この継召で【X】を持つカードをN枚以上除外していたなら」（step軸。triggeredの条件判定と同じ）
-                    if (!keishoExcludedTeamAtLeast(state, effect.condition.ownKeishoExcludedTeamAtLeast)) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "summonedBy" in effect.condition) {
-                    // 26系「【Fチェンジ】で召喚されているか」など（step軸。triggeredの条件判定と同じ。発生源自身の召喚経路と突合）
-                    if (inst.summonedBy !== effect.condition.summonedBy) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "ownFieldOnlyColor" in effect.condition) {
-                    if (!ownFieldOnlyColor(state, pid, effect.condition.ownFieldOnlyColor, effect.condition.spiritsOnly === true)) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "braveBothSlots" in effect.condition) {
-                    if (!braveBothSlotsMet(state, pid, inst, effect.condition.braveBothSlots)) continue
-                }
+                if (effect.condition !== undefined && !stepConditionMet(state, pid, inst, effect.condition, refreshedInstanceIds)) continue
                 if (effect.uniqueByName === true) {
                     const key = `${pid}|${card.name}|${effect.id}`
                     if (noStackSeen.has(key)) continue
