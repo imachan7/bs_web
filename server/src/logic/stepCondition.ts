@@ -20,7 +20,7 @@ import {
     ownTeamAtLeast,
 } from "../../../shared/rules"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
-import { keishoExcludedTeamAtLeast } from "./soulCore"
+import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
 
 // inst＝発生源（合体中のブレイヴのこともある）。refreshedInstanceIds はリフレッシュステップで
 // 実際に回復したインスタンスの集合（selfWasRefreshedThisStep の判定。渡されないステップでは undefined）

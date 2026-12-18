@@ -55,6 +55,17 @@ import { grantedTargetKinds } from "../targetKindsGrant"
 import { ownHandDiscardModFor } from "./drawDiscard"
 import { handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { magicFreeUseCandidates } from "./tegamoto"
+import {
+    canPayResolveShared,
+    effectCostDiscountNexusShared,
+    isReserveTollShared,
+    judgePayShared,
+    payActionSupportedForShared,
+    unpayableReasonShared,
+    viableModeIndexesShared,
+    type PayJudgeContext,
+} from "../../../../shared/rules/payResolve"
+import type { Board } from "../../../../shared/board"
 
 // 手札・バースト・手元の破棄が払えるか（判定表の discard から呼ぶ）
 function discardPayable(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" | "handAndTegamoto" }>, srcColors: Color[] | undefined, srcType: CardType | undefined): boolean {
@@ -643,7 +654,20 @@ const anyCapacity = (state: GameState, owner: PlayerId, self: CardInstance | nul
     return undefined
 }
 
-// 判定表に無い type、または判定に落ちた場合は false
+// 共有判定へ渡すサーバー文脈（解決中の一時状態と記録・継続効果の作り直しはサーバーが持つ。#1529 PR2）
+function payJudgeCtx(state: GameState, owner: PlayerId, srcType: CardType | undefined, eventTarget?: string, activated = false): PayJudgeContext {
+    return {
+        ...(activated || state.currentEffectSource === undefined ? {} : { effectSource: state.currentEffectSource }),
+        ...(eventTarget !== undefined ? { eventTarget } : {}),
+        refreshContinuous: (board: Board) => refreshLevelAsOverrides(board as GameState),
+        counted: (counter, self, base, countMax) => countedAmount(state, owner, self, base, counter, srcType, countMax),
+        movedProbe: (max, fn) => withMovedProbe(max, fn),
+    }
+}
+
+// 判定表に無い type、または判定に落ちた場合は false。
+// 起動 pay に現れる type の共有範囲は shared/rules/payResolve.ts が唯一の判定で、
+// 範囲外（記録・相手の手札内容等を読む形）だけサーバー従来の判定表へ戻る
 export const canPayResolve = (
     state: GameState,
     owner: PlayerId,
@@ -653,6 +677,9 @@ export const canPayResolve = (
     srcType: CardType | undefined,
     eventTarget?: string,
 ): boolean => {
+    if (payActionSupportedForShared(action, true)) {
+        return canPayResolveShared(state, owner, self, action, srcColors, srcType, payJudgeCtx(state, owner, srcType, eventTarget))
+    }
     const checker = CHECKERS[action.type]
     if (!checker) return false
     return checker(state, owner, self, action, srcColors, srcType, eventTarget)
@@ -697,6 +724,9 @@ export function unpayableReason(
     state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction,
     srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string,
 ): string | null {
+    if (payActionSupportedForShared(action, true)) {
+        return unpayableReasonShared(state, owner, self, action, srcColors, srcType, payJudgeCtx(state, owner, srcType, eventTarget))
+    }
     if (canPayResolve(state, owner, self, action, srcColors, srcType, eventTarget)) return null
     if (action.type === "sequence" || (action.type === "simultaneous" && !action.actions.some((a) => a.type === "destroy" && a.target === "self"))) {
         for (const a of action.actions) {
@@ -949,8 +979,16 @@ function soulCoreToTrashTreatedAsPaid(state: GameState, owner: PlayerId, self: C
 
 function judgePay(
     state: GameState, owner: PlayerId, self: CardInstance | null, action: Extract<EffectAction, { type: "pay" }>,
-    srcColors: Color[] | undefined, srcType: CardType | undefined, eventTargetId?: string, skipThen = false,
+    srcColors: Color[] | undefined, srcType: CardType | undefined, eventTargetId?: string, skipThen = false, activated = false,
 ): { cost: EffectAction; reason: string | null } {
+    // 共有範囲（起動 pay の type・形）は共有判定が唯一の実装。強襲の代替支払いと範囲外だけ従来判定
+    if (
+        !isKyoshuNexusPay(action) &&
+        payActionSupportedForShared(action.cost, true) &&
+        payActionSupportedForShared(action.then, true)
+    ) {
+        return judgePayShared(state, owner, self, action, srcColors, srcType, payJudgeCtx(state, owner, srcType, eventTargetId, activated), skipThen)
+    }
     // コストの破壊は、破壊されないネクサスを候補から外す（Q1711）。印は払う側のハンドラも読む
     let c: EffectAction = action.cost.type === "destroy" && action.cost.nexus === "only" ? { ...action.cost, asCost: true } : action.cost
     const narrowed = narrowCostByLastRecord(state, owner, self, action, c)
@@ -1034,9 +1072,9 @@ function judgePay(
 }
 
 // 使用・起動の前に、最上位の pay が成立するかを見る（理由は「〜ため」に続く形。成立するなら null）。self はマジックなら null
-export function unpayablePayReason(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "pay" }>, source: CardData, self: CardInstance | null = null): string | null {
+export function unpayablePayReason(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "pay" }>, source: CardData, self: CardInstance | null = null, activated = false): string | null {
     const skipThen = JSON.stringify(action.then).includes('"eventTargetOnly"')
-    return judgePay(state, owner, self, action, source.colors, source.type, undefined, skipThen).reason
+    return judgePay(state, owner, self, action, source.colors, source.type, undefined, skipThen, activated).reason
 }
 
 // chooseActionMode viableOnly（「Aする。または、Bする」）の提示絞り用。成立するモードの番号を返す。
@@ -1048,6 +1086,9 @@ export function viableModeIndexes(
     srcColors: Color[] | undefined, srcType: CardType | undefined,
 ): number[] | null {
     if (!action.viableOnly) return null
+    if (action.modes.every((m) => m.actions.every((a) => a.type === "pay" ? payActionSupportedForShared(a.cost, true) && payActionSupportedForShared(a.then, true) : payActionSupportedForShared(a, true)))) {
+        return viableModeIndexesShared(state, owner, self, action, srcColors, srcType, payJudgeCtx(state, owner, srcType))
+    }
     return action.modes.flatMap((m, i) => {
         const only = m.actions.length === 1 ? m.actions[0]! : null
         const ok = only?.type === "pay"
@@ -1148,21 +1189,11 @@ export function markPayConfirmed(action: EffectAction): EffectAction {
 
 // 発生源（sourceCardId）が team を持つ効果の「Nコスト支払う」を、疲労して肩代わりできるネクサス（〔重複不可〕なので回復状態の先頭の1つだけ）
 export function effectCostDiscountNexus(state: GameState, owner: PlayerId, sourceCardId: string | undefined): { nexus: CardInstance; amount: number } | null {
-    if (sourceCardId === undefined || !canExhaustNexus(state, owner)) return null
-    const teams = getCard(sourceCardId).team ?? []
-    for (const nexus of state.players[owner].field.nexuses) {
-        if (nexus.isRested) continue
-        const level = currentLevel(nexus).level
-        for (const e of getCard(nexus.cardId).effects) {
-            if (e.kind === "effectCostExhaustDiscount" && teams.includes(e.team) && entryActive(state, owner, nexus, e, level)) return { nexus, amount: e.amount }
-        }
-    }
-    return null
+    return effectCostDiscountNexusShared(state, owner, sourceCardId)
 }
 
 // 「Nコスト支払う」の形（リザーブからトラッシュへ決まった数）だけが肩代わりの対象
-const isReserveToll = (a: EffectAction): a is Extract<EffectAction, { type: "removeCores" }> & { count: number } =>
-    a.type === "removeCores" && a.from?.length === 1 && a.from[0] === "reserve" && a.to === "trash" && typeof a.count === "number" && a.countCounter === undefined && a.chooser === undefined && a.reserveOnly === undefined
+const isReserveToll = isReserveTollShared
 
 // pay.oncePerTurn の枠の键となる効果 idを、発生源カードの効果木からこの pay と同じ cost/then の節を探して得る
 // ブレイヴが付ける効果は発生源（self）がホストなので、合体しているブレイヴのカードの効果木も探す

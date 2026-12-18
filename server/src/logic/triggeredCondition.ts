@@ -25,7 +25,7 @@ import {
 } from "../../../shared/rules"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { findSpiritAny } from "./EffectModules"
-import { keishoExcludedTeamAtLeast } from "./soulCore"
+import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
 
 // 出来事の事実。渡されない経路では undefined＝その事実は無い、として判定する。
 // 欄自体は必須にして、呼び出し側が渡し忘れたら型検査で止める

@@ -14,7 +14,8 @@ import type { ActivatedCondition, CardData, CardInstance, CardType, Color, Effec
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summon"
 import { summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
 import { summonExtraDiscardPlan } from "./summonCostRules"
-import { normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance, keishoExcludedTeamAtLeast } from "./soulCore"
+import { normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance } from "./soulCore"
+import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import {
     committedSummonReserve,
@@ -76,6 +77,7 @@ import {
     tenshoCandidates,
     tenshoSpecOf,
     costPayPlan,
+    refreshLevelAsOverrides,
 } from "./EffectModules"
 import { COLOR_LABELS } from "../../../data/constants"
 import { magicConditionFailure } from "../../../shared/magicCondition"
@@ -1264,7 +1266,7 @@ export function validateActivateAbility(
     }
     // 「〜することで」を払えないなら起動できない（COST_MODEL §1。マジックの使用と同じ）
     if (effect.action.type === "pay") {
-        const payFailure = unpayablePayReason(state, pid, effect.action, getCard(inst.cardId), inst)
+        const payFailure = unpayablePayReason(state, pid, effect.action, getCard(inst.cardId), inst, true)
         if (payFailure !== null) return `${payFailure}ため、発動できません`
     }
     if (effect.action.type === "combineOwnBrave" && effect.action.hostSelf && braveCombineOntoSelfCandidates(state, pid, inst, effect.action).length === 0) {
@@ -1296,11 +1298,11 @@ export function validateActivateAbility(
         return "この効果はバトルに1回しか使えません"
     }
     // コスト支払い可否。exhaustSelf は既に疲労していると払えない。cost 省略時は追加コストなし
-    if (effect.cost === undefined && effect.action.type === "pay" && !activatedActionResolvable(state, pid, inst, effect.action)) {
+    if (effect.cost === undefined && effect.action.type === "pay" && !activatedActionResolvable(state, pid, inst, effect.action, undefined, { refreshContinuous: (board) => refreshLevelAsOverrides(board as GameState) })) {
         return "コストを払えないか、効果の対象がいません"
     }
     if (effect.cost !== undefined) {
-        if (!activatedActionResolvable(state, pid, inst, effect.action)) return "効果の対象がいません"
+        if (!activatedActionResolvable(state, pid, inst, effect.action, undefined, { refreshContinuous: (board) => refreshLevelAsOverrides(board as GameState) })) return "効果の対象がいません"
         if ("exhaustSelf" in effect.cost) {
             if (host.isRested) return "すでに疲労しています"
             if (costExhaustLocked(state, pid, host)) return "効果では疲労しない"

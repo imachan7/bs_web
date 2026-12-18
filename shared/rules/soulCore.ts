@@ -5,7 +5,8 @@
 import type { CardInstance, PlayerId } from "../../server/src/type"
 import type { SoulCoreZoneCond } from "../../server/src/types/soulCoreCond"
 import type { Board } from "../board"
-import { hostsOf } from "./level"
+import { card } from "../cardDb"
+import { cardHasTeam, hostsOf } from "./level"
 
 // この個体（合体中のブレイヴならホスト）に[ソウルコア]が置かれているか（部品 A・B 共通）
 export function instanceHasSoulCore(board: Board, inst: CardInstance): boolean {
@@ -18,6 +19,14 @@ export function instanceHasSoulCore(board: Board, inst: CardInstance): boolean {
         if (hostsOf(board.players[pid], inst).some((h) => h.instanceId === soul.instanceId || h.soulCoreOn === true)) return true
     }
     return false
+}
+
+// 直近の《継召》（exTrashReduction）で除外したカードのうち、指定チーム（CardData.team）所属が
+// count枚以上か（26系「この継召で【X】を持つカードをN枚以上除外していたなら」）。
+// 除外したカードは公開情報なので Board で判定できる（#1529。材料は Board.keishoExcludedCardIds）
+export function keishoExcludedTeamAtLeast(board: Board, spec: { team: string; count: number }): boolean {
+    const n = (board.keishoExcludedCardIds ?? []).filter((id) => cardHasTeam(card(id), spec.team)).length
+    return n >= spec.count
 }
 
 // 発生源自身に[ソウルコア]が置かれているか（部品 A。発生源が無い解決では不成立）
