@@ -1,4 +1,4 @@
-// smoke パート1560（#1523 PR2：貸与された誘発の条件判定 C-7 と、entryActive の selfHasSoulCore 待機中判定 #1532）
+// smoke パート1561（#1523 PR2：貸与された誘発の条件判定 C-7 と、entryActive の selfHasSoulCore 待機中判定 #1532）
 // 貸与：フィンヴェール（BS23-031 Lv3）がブレイヴの『合体アタック時』効果を武装コスト5以上の
 // 合体していない自分のスピリットに与える。貸される P031-e2 は「自分のターンの最初のアタックのとき、
 // このスピリットは回復する」なので、最初のアタックでは回復し、2回目のアタックでは回復しない。
@@ -29,7 +29,7 @@ console.log("=== 前提: カードの機械確認 ===")
 
 console.log("=== 1. 貸与で条件が効く：最初のアタックでは回復する ===")
 {
-    const s = board("1560-lend-first")
+    const s = board("1561-lend-first")
     const f = put(s, "p1", FINVEL, 4)
     combine(s, "p1", f, ITTOU)
     const a = put(s, "p1", WINGAL, 1)
@@ -40,7 +40,7 @@ console.log("=== 1. 貸与で条件が効く：最初のアタックでは回復
 
 console.log("=== 2. 貸与で条件が効かない：2回目のアタックでは回復しない（C-7） ===")
 {
-    const s = board("1560-lend-second")
+    const s = board("1561-lend-second")
     const f = put(s, "p1", FINVEL, 4)
     combine(s, "p1", f, ITTOU)
     const first = put(s, "p1", VANILLA, 1)
@@ -74,7 +74,7 @@ function putSoul(s: GameState, pid: PlayerId, cardId: string, cores = 1) {
 
 console.log("=== 3. entryActive：ソウルコアを置いたまま破壊されたヤイバードの『破壊時』が発揮する ===")
 {
-    const s = soulGame("1560-soul-destroy")
+    const s = soulGame("1561-soul-destroy")
     const me = putSoul(s, "p1", YAIBIRD, 1)
     s.players.p1.soulCore = { zone: "instance", instanceId: me.instanceId }
     me.soulCoreOn = true
@@ -85,7 +85,7 @@ console.log("=== 3. entryActive：ソウルコアを置いたまま破壊され�
 
 console.log("=== 4. entryActive：ソウルコアが無ければ発揮しない ===")
 {
-    const s = soulGame("1560-nosoul-destroy")
+    const s = soulGame("1561-nosoul-destroy")
     const me = putSoul(s, "p1", YAIBIRD, 1)
     s.players.p1.soulCore = { zone: "reserve" }
     const opp = putSoul(s, "p2", VANILLA, 1)
@@ -93,4 +93,4 @@ console.log("=== 4. entryActive：ソウルコアが無ければ発揮しない 
     assert(s.players.p2.field.spirits.includes(opp), "ソウルコアが無いので相手スピリットは残る")
 }
 
-console.log("すべてのチェックに合格しました 🎉（part1560）")
+console.log("すべてのチェックに合格しました 🎉（part1561）")
