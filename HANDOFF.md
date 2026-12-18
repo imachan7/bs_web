@@ -40,7 +40,7 @@
 
 - 計画は [TWELVE_GODS.md](./docs/design/TWELVE_GODS.md)（段：封印 → アクセル → 異魔神 → 小さいキーワード → 残り）。根拠の Q&A は `docs/design/<弾>_QA.md` と `TWELVE_GODS_GENERIC_QA.md`
 - 段1 の1本目（Muse）：ライフからコアを外す処理を `server/src/logic/lifeCores.ts` の `takeLifeCores(state, pid, n, dest, opts?: { soulFromLife?: boolean; toInstanceId?: string }): { taken; soulTaken }` に寄せる（今は14ファイル18か所）。`SoulCoreLocation` に `{ zone: "life" }` を足す。行き先 void はソウルコアを除く（Q991）、通常のコアが足りなければソウルコアも外す、両方あれば `soulFromLife` で決める（既定は残す）。ソウルコアがライフに来る経路はまだ無いので挙動は変わらない
-- 段1 の2本目：持ち主に選ばせる（Q990。アタックは `startLifeDamageReplace` と同じ止め方、効果は答えを action に載せて再開）と【封印】の部品（`moveSoulCore to:"life"`・門 `whileSealed`・条件 `ownSealed`・出来事 `ownSealed`）
+- 段1 の2本目：持ち主に選ばせる（Q990。アタックは `startLifeDamageReplace` と同じ止め方、効果は答えを action に載せて再開）と【封印】の部品（`moveSoulCore to:"life"`・門 `whileSealed`・条件 `ownSealed`・既存の出来事 `ownKeywordActivated` にキーワード `fuuin`）
 
 ### 進行中：スマホの対戦画面（ブランチ `feat/mobile-battle-layout`。ユーザーに見せてから PR）
 
