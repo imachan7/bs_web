@@ -1392,33 +1392,40 @@
               }
             },
             {
-              "type": "if",
-              "cond": {
-                "soulCoreIn": {
-                  "whose": "own",
-                  "zone": "life"
+              "type": "sequence",
+              "keepScope": true,
+              "bindCount": "lastMoved",
+              "actions": [
+                {
+                  "type": "moveCards",
+                  "from": "revealed",
+                  "count": "all",
+                  "dest": "trash"
+                },
+                {
+                  "type": "if",
+                  "cond": {
+                    "soulCoreIn": {
+                      "whose": "own",
+                      "zone": "life"
+                    }
+                  },
+                  "then": {
+                    "type": "placeCores",
+                    "from": "void",
+                    "to": "spirit",
+                    "count": 1,
+                    "countCounter": "boundCount"
+                  }
+                },
+                {
+                  "type": "settleDerived"
+                },
+                {
+                  "type": "summon",
+                  "from": "burst"
                 }
-              },
-              "then": {
-                "type": "placeCores",
-                "from": "void",
-                "to": "spirit",
-                "count": 1,
-                "countCounter": "lastMoved"
-              }
-            },
-            {
-              "type": "moveCards",
-              "from": "revealed",
-              "count": "all",
-              "dest": "trash"
-            },
-            {
-              "type": "settleDerived"
-            },
-            {
-              "type": "summon",
-              "from": "burst"
+              ]
             }
           ]
         }

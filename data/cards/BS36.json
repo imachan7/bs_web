@@ -1449,34 +1449,26 @@
                 }
               },
               "then": {
-                "type": "timedEffect",
-                "content": [
-                  {
-                    "type": "grantEntry",
-                    "entry": {
-                      "id": "BS36-077-e1r",
-                      "kind": "fieldEvent",
-                      "event": "ownSpiritBlocked",
-                      "levels": null,
-                      "selfOnly": true,
-                      "action": {
-                        "type": "discard",
-                        "from": "deck",
-                        "side": "opponent",
-                        "count": 3
-                      }
-                    }
-                  }
-                ],
-                "duration": "turn",
-                "all": true,
-                "side": "own",
-                "filter": {
-                  "family": "爆蒼"
-                }
+                "type": "lendSelfThisTurn"
               }
             }
           ]
+        }
+      },
+      {
+        "id": "BS36-077-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBlocked",
+        "levels": null,
+        "lentOnly": true,
+        "subjectFilter": {
+          "family": "爆蒼"
+        },
+        "action": {
+          "type": "discard",
+          "from": "deck",
+          "side": "opponent",
+          "count": 3
         }
       }
     ]
