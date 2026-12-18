@@ -68,7 +68,6 @@ export type EffectDefTrigger =
               | { targetSameLevelAsSelf: true } // onBlocked 用
               | { firstAttackOfTurn: true }
               | { lastFunsaiHasNexus: true }
-              | { lastMilledHasEx: true } // ownChimeiMilled 限定（state.lastDeckMill を見る）
               | { lastFunsaiHasSpirit: true }
               | { targetMinBp: number } // onBlock 用
               | { targetBlockedMaxBp: number } // targetMinBp の鏡（onBlock 用）
@@ -367,6 +366,7 @@ export type EffectDefTrigger =
               | { lastFunsaiHasSpirit: true } // ownFunsaiMilled 限定
               | { lastFunsaiHasCostAtLeast4: true } // ownFunsaiMilled 限定
               | { lastFunsaiHasBurst: true } // ownFunsaiMilled 限定。バースト効果を持つカードを破棄した
+              | { lastMilledHasEx: true } // ownChimeiMilled 限定（state.lastDeckMill を見る。#1532 C-6 で triggered 側から移した）
               | { lastMilledHasMagic: true } // ownDeckMilled 限定（state.lastDeckMill を見る）。破棄されたカードにマジックが含まれる
               | { lastMilledHasUltimate: true } // ownDeckMilled 限定（state.lastDeckMill を見る）。破棄されたカードにアルティメットカードが含まれる（何枚でも1回。Q19133）
               | { opponentHandAtLeastOwnHand: true } // 相手の手札枚数

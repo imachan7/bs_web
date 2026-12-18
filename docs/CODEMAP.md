@@ -1406,6 +1406,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `consumePendingExtraTurn`（fn）：endTurn のターン交代の直前で呼ぶ。積みがあれば1減らして true（呼び出し側はターンプレイヤーを変えずに
 
+## server/src/logic/fieldEventCondition.ts
+
+- `FieldEventConditionCtx`（型）：出来事の事実のうち条件判定が読むもの。渡されない出来事では undefined＝その事実は無い。
+- `fieldEventConditionMet`（fn）：inst＝発生源（合体中のブレイヴのこともある）
+
 ## server/src/logic/fieldEventTriggers.ts
 
 - `ULTIMATE_SUBJECT_EVENTS`（const）：主体がアルティメット自身の出来事（主体の既定がスピリットでも止めない）
@@ -1969,10 +1974,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `VanishPayAnswer`（型）
 - `vanishSaveFor`（fn）：消滅の直前（coreRemoval.ts の wouldDeplete の地点）で呼ぶ。true＝コアを置いて回復状態で残る（消滅しない）
 
+## server/src/logic/stepCondition.ts
+
+- `stepConditionMet`（fn）：inst＝発生源（合体中のブレイヴのこともある）。refreshedInstanceIds はリフレッシュステップで
+
 ## server/src/logic/stepTriggers.ts
 
 - `fireBattleWonTriggers`（fn）：バトルの勝者側プレイヤーのフィールド（ネクサス＋スピリット）を走査し、
-- `checkStepCondition`（fn）：ステップ誘発の condition を、発火元インスタンスの持ち主 pid 基準で判定する
 - `STEP_LABELS`（const）：ステップ誘発のログに出すステップ名。「どのステップの効果として発動したか」を示す
 - `fireStepTriggers`（fn）：指定ステップに到達したときの誘発（ネクサス・スピリット共通）を、
 - `bpWatched`（fn）：BP0到達・BP到達の観測が要るカードが場にいるか（fireBpReachedTriggers と ensureBpSeen の共有判定）
@@ -2085,6 +2093,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `trashSummonPayment`（fn）：支払い指定の候補を組み立て、validateTrashSummon を通る最初のものを返す（無ければ null）。
 - `trashSummonableIndices`（fn）：いま召喚できる自分のトラッシュのインデックス列（GameView.trashSummonable。本人にだけ返す）
 - `doTrashSummon`（fn）
+
+## server/src/logic/triggeredCondition.ts
+
+- `TriggeredConditionCtx`（型）：出来事の事実。渡されない経路では undefined＝その事実は無い、として判定する。
+- `triggeredConditionMet`（fn）：src＝その効果エントリを持っているカードの個体（合体中のブレイヴのこともある）。
 
 ## server/src/logic/triggers.ts
 
