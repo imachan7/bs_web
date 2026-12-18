@@ -73,7 +73,8 @@
 | 書くもの | 器 | 足りない部品と理由 |
 | :-- | :-- | :-- |
 | 【アクセル：コストN(軽減)】 | `handActivated` | **コストの形 `{ pay: number; reduction }`** と、タイミング `main`。今のコストは「このカードを破棄」だけ、タイミングはフラッシュだけ |
-| 「この効果発揮後、オープンして手元に置く」 | `sequence` ＋ `toTegamoto` | なし（効果文どおり後ろに置く。「することで」を断ったら後ろは出ずトラッシュへ） |
+| 使っている間のカードの置き場 | 使用中のカード（`magicsInUse`。`beginMagicUse`／`finishMagicUseOrDefer`） | なし。使っている間は手札にもトラッシュにも無く、既定の行き先はトラッシュ（2026-11-05 ユーザー確認のマジックの手順と同じ） |
+| 「この効果発揮後、オープンして手元に置く」 | `sequence`［A・`settleDerived`・`redirectUsedMagic { to: "tegamoto" }`］ | なし。「この効果発揮後」は A を発揮したときだけ B へ進む（CONJUNCTION）ので、「することで」を断れば手元へ行かずトラッシュに残る（Q1006）。`magicUseId` は `doUseHandAbility` が使い始めに作った id を渡す |
 
 ### 2.3 読み
 
