@@ -1,4 +1,7 @@
 // 枠ごとに異なる絞り込みで同時にカードを選んで動かす処理（moveCards.picks。Q25449）
+// picksOptional のときは枠ごとに「選ばない」も選べる（「1枚ずつ〜できる」。BS38-CP08 #1544）。
+// その場合、前の枠で後の枠の候補を潰す選び方も許すので、最大枚数を保つ候補への絞り込みはしない。
+// 両系統を持つカードはどちらの枠の候補にも入る（絞り込みは系統の有無で見るため）。同じカードの2枠使いは used で防ぐ
 import type { ActionCtx } from "./types"
 import type { CardPick, GameState, MoveCardsSummonAction, PlayerId } from "../../type"
 import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
@@ -78,15 +81,21 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
     const slotCands = picks.map((p) =>
         candsForPick(p).filter((j) => action.dest !== "summon" || canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true)),
     )
+    const slotOptional = action.picksOptional === true
     let picked = action.slotPicked ?? []
-    if (chosenCardIndex !== undefined) picked = [...picked, chosenCardIndex]
+    // slotAsking からの再開は、答えが無ければその枠を「選ばない」で確定する
+    if (action.slotAsking) picked = [...picked, chosenCardIndex ?? null]
+    else if (chosenCardIndex !== undefined) picked = [...picked, chosenCardIndex]
 
     while (picked.length < picks.length) {
         const i = picked.length
         const used = new Set(picked.filter((x): x is number => x !== null))
-        const bestRest = maxSlotMatch(slotCands, i, used)
+        // 自由に選べるのは対話ありのときだけ。自動選択は最大枚数を保つ候補から選ぶ（従来どおり）
+        const freeChoice = slotOptional && state.interactiveTargets
+        const bestRest = freeChoice ? 0 : maxSlotMatch(slotCands, i, used)
         const valid = slotCands[i]!.filter((j) => {
             if (used.has(j)) return false
+            if (freeChoice) return true
             used.add(j)
             const v = 1 + maxSlotMatch(slotCands, i + 1, used)
             used.delete(j)
@@ -96,7 +105,8 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
             picked = [...picked, null]
             continue
         }
-        if (state.interactiveTargets && valid.length >= 2) {
+        // 枠ごとに断れる形では候補が1枚でも聞く（聞かないと「片方だけ」が選べない）
+        if (state.interactiveTargets && (valid.length >= 2 || slotOptional)) {
             const chooser = action.chooserIsTarget ? pid : owner
             suspend(state, {
                 pid: chooser,
@@ -107,8 +117,9 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
                 cardZone: from === "hand" ? "hand" : from === "deck" ? "deck" : "trash",
                 cardOwner: pid,
                 cardIndices: valid,
-                optional: false,
-                action: { ...action, slotPicked: picked },
+                optional: slotOptional,
+                ...(slotOptional ? { resolveOnSkip: true as const } : {}),
+                action: { ...action, slotPicked: picked, slotAsking: true as const },
                 selfInstanceId: self ? self.instanceId : null,
             })
             return
@@ -126,7 +137,7 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
     if (action.dest === "summon") {
         delete state.summonSurchargePaid
         if (ids.length >= 2) startSummonBatch(state)
-        const { picks: _p, slotPicked: _sp, ...rest } = action
+        const { picks: _p, picksOptional: _po, slotPicked: _sp, slotAsking: _sa, ...rest } = action
         ctx.resolve({ ...rest, picksQueue: ids, done: [] }, { chosenCardIndex: undefined })
     }
 }

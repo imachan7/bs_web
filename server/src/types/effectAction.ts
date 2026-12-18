@@ -118,8 +118,8 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     alsoFrom?: "trash"
     pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto"> // 内部用。召喚枝に "tegamoto" が入る経路は無い（alsoFrom は "trash" のみ）
     dest: "summon" | "summonOrPlace"
-    picks?: CardPick[]
     slotPicked?: Runtime<(number | null)[]>
+    slotAsking?: Runtime<true> // 内部用。枠の選択待ちからの再開（スキップ＝chosenCardIndex 無しを、最初の入口と区別する）
     picksQueue?: Runtime<string[]>
     askAll?: true
     ignoreSummonCondition?: true
@@ -139,7 +139,13 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     combineToEach?: { filter: TargetFilter }
     combinePairs?: Runtime<{ hostId: string; deckIdx: number }[]>
     combineSkipped?: Runtime<string[]>
-}
+} & (
+    // picks＝枠ごとに異なる絞り込みで1枚ずつ選ぶ。picksOptional＝枠ごとに「選ばない」も選べる
+    // （「〜1枚ずつを〜召喚できる」は「できる」が1枚ずつにかかる。BS38-CP08、2026-12-19 ユーザー確認 #1544）。
+    // picks 無しの picksOptional は読まれず無言で消える組み合わせなので書けなくする
+    | { picks?: CardPick[]; picksOptional?: never }
+    | { picks: CardPick[]; picksOptional: true }
+)
 
 export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     // from:"tegamoto"／alsoFrom:"tegamoto"＝手元から（「手元かトラッシュにある〜を手札に戻す」BS37-018。#1514）
