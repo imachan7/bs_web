@@ -112,6 +112,12 @@ export function braveCombinableWithHost(board: Board, pid: PlayerId, host: CardI
 // RuleValidator（ダイレクトブレイヴの召喚検証）とbraveCombineCandidatesの両方がここを読む
 // 上限未満か。extraSlotSymbolless 指定の制約は2体目以降にシンボル0のブレイヴしか受け付けない
 export function canCombineBraveCount(board: Board, pid: PlayerId, host: CardInstance, braveCardId: string): boolean {
+    // 異魔神と合体しているスピリットは他のブレイヴと合体できず、他ブレイヴと合体中も異魔神とは合体できない（Q577）
+    const heldIds = (host.braveRefs ?? []).map((r) => r.instanceId)
+    if (heldIds.length > 0) {
+        if (isImajinBrave(braveCardId)) return false
+        if (board.players[pid].field.combinedBraves.some((b) => heldIds.includes(b.instanceId) && isImajinBrave(b.cardId))) return false
+    }
     const n = braveSlotsUsed(board, pid, host)
     const c = activeConstraints(board, pid, host).find((c) => c.type === "combineLimit")
     if (c && c.type === "combineLimit" && c.extraSlotSymbolless && n >= 1 && card(braveCardId).symbol.length > 0) return false

@@ -69,6 +69,7 @@ import { cardIsType,
     trashCardEffectsDisabled,
     battlers,
     instColors,
+    isImajinBrave,
     isMagicCard,
     effectSourceTypeMatches,
 } from "../../../shared/rules"
@@ -310,7 +311,8 @@ function applyNexusRevive(
 ): void {
     if (!exhaustNexus(state, ownerPid, source, ownerPid, getCard(source.cardId).type)) return
     delete inst.waiting
-    inst.isRested = true
+    // 異魔神ブレイヴは疲労できないため回復状態で残る（Q583）
+    inst.isRested = !isImajinBrave(inst.cardId)
     noteCoverage(effect, "reviveOnDestroy")
     log(
         state,
@@ -797,7 +799,8 @@ export function stayOnFieldRevived(state: GameState, ownerPid: PlayerId, inst: C
     // 復活が成立した＝**破壊待機状態が解除された**（TIMING_CHART.md §1.5）。
     // 印を消さないと、以後この個体は「疲労も回復もできず、破壊もされない」ままになる
     delete inst.waiting
-    inst.isRested = rested
+    // 異魔神ブレイヴは疲労できないため回復状態で残る（Q583）
+    inst.isRested = isImajinBrave(inst.cardId) ? false : rested
     // 支払いでコアが維持コアを下回った場合は、待機解除の直後に消滅する
     // （cause:"deplete" は復活判定に入らないので再帰しない。BS09-063花の宮殿＝コア1個の個体）
     if (inst.cores < instMinLevelCores(inst)) {

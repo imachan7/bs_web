@@ -3,7 +3,7 @@
 // 「〜されない／できない」は対象に取られることを防がない（10-30 の一般則）。疲労させる入口
 // （exhaustSpirit／exhaustNexus）がここを聞き、コストの候補だけは呼び出し側が先に外す（canExhaustNexus）
 import { hasNexusEffectImmunity, isExhaustImmuneOnBoard } from "../../../shared/rules/resistance"
-import { hasGlobalConstraint } from "../../../shared/rules"
+import { hasGlobalConstraint, isImajinBrave } from "../../../shared/rules"
 import type { CardInstance, CardType, GameState, PlayerId } from "../type"
 import { canExhaustNexus } from "./state/exhaust"
 
@@ -22,6 +22,8 @@ export function exhaustDenial(state: GameState, a: ExhaustAttempt): string | nul
         }
         return canExhaustNexus(state, a.ownerPid) ? null : "相手のネクサスは疲労させられない"
     }
+    // 異魔神ブレイヴは疲労しない（効果ではなくルールのため打ち消せない。Q564・Q568・Q571）
+    if (isImajinBrave(a.target.cardId)) return "異魔神ブレイヴは疲労しない"
     if (a.actorPid !== undefined && a.actorPid !== a.ownerPid && isExhaustImmuneOnBoard(state, a.ownerPid, a.target, a.sourceType)) {
         return "相手の効果で疲労しない"
     }

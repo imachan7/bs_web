@@ -28,7 +28,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { isEndStepLocked } from "./activation"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
-import { hostsForWhileCombined } from "./imajin"
+import { hostsForWhileCombined, isImajinBrave } from "./imajin"
 import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, keywordGrantTargetMatches } from "./keywordState"
 import { hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
@@ -1852,6 +1852,8 @@ export function cantBlockReason(
     attackerInst: CardInstance | undefined,
     opts?: { ignoreRested?: boolean },
 ): string | null {
+    // 異魔神ブレイヴはスピリット状態でブロックできない（効果ではないため打ち消せない。Q571）
+    if (isImajinBrave(blockerInst.cardId)) return "異魔神ブレイヴはスピリット状態でブロックできません"
     // ブロッカー側の制約（cantBlock / cantBlockLowerBp）。
     // バーストファイアで無効化されている場合はこれらのチェックをスキップする
     const blockerConstraints = activeConstraints(board, blockerPid, blockerInst)

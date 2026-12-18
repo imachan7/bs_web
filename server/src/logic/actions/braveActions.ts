@@ -5,7 +5,7 @@ import type { ActionHandler } from "./types"
 import type { CardInstance, EffectAction, EffectDef, PlayerId } from "../../type"
 import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { attachBrave, destroyCombinedBrave, destroyCombinedBraves, detachBraveByEffect, detachBraveByOwnerChoice, fireCombinedAttackTrigger, instanceSymbolCount, refreshSpirit, requestChoice, requestActivationConfirm, resolveAction, recordTimed } from "../EffectModules"
-import { activeConstraints, bravesOf, currentLevel, effectActiveAtLevel, IMAJIN_SLOT_LEFT, IMAJIN_SLOT_RIGHT, instIsCombined, isInBattle, matchesBraveCondition, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, printedSides, battlers } from "../../../../shared/rules"
+import { activeConstraints, bravesOf, currentLevel, effectActiveAtLevel, IMAJIN_SLOT_LEFT, IMAJIN_SLOT_RIGHT, instIsCombined, isImajinBrave, isInBattle, matchesBraveCondition, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, printedSides, battlers } from "../../../../shared/rules"
 import { flushBraveKeeps, maybeAskBattleContinue } from "../brave"
 import { braveCombineCandidates, canCombineBraveCount, combineOwnBraveCandidates } from "../../../../shared/summon"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
@@ -166,7 +166,7 @@ function unlinkCombinedBrave(
     const player = state.players[owner]
     const host = battlers(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId))
     if (host) {
-        if (inheritRested) brave.isRested = host.isRested
+        if (inheritRested) brave.isRested = isImajinBrave(brave.cardId) ? false : host.isRested
         host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
         if (host.braveRefs.length === 0) delete host.braveRefs
     }

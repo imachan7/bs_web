@@ -127,8 +127,8 @@ export function attachBrave(
             host.underCards = [...(host.underCards ?? []), ...brave.underCards!]
             delete brave.underCards
         }
-        // 合体時の疲労合成：どちらかが疲労状態なら合体スピリットは疲労状態（§1.3）
-        host.isRested = host.isRested || brave.isRested
+        // 合体時の疲労合成：どちらかが疲労状態なら合体スピリットは疲労状態（§1.3）。異魔神は疲労しないので寄与しない（Q569）
+        host.isRested = host.isRested || (!isImajinBrave(brave.cardId) && brave.isRested)
     }
     host.braveRefs = [...(host.braveRefs ?? []), { slot, instanceId: brave.instanceId }]
     // ブレイヴが足すコスト・色・シンボルをここで組み直す（このあとに出る召喚時効果等がコストや色を読むため）
@@ -154,7 +154,7 @@ export function detachBraveByEffect(state: GameState, ownerPid: PlayerId, host: 
     if (host.braveRefs.length === 0) delete host.braveRefs
     const at = player.field.combinedBraves.findIndex((b) => b.instanceId === brave.instanceId)
     if (at !== -1) player.field.combinedBraves.splice(at, 1)
-    brave.isRested = host.isRested
+    brave.isRested = isImajinBrave(brave.cardId) ? false : host.isRested
     player.field.spirits.push(brave)
     refreshLevelAsOverrides(state)
     log(state, `${player.name}は${getCard(host.cardId).name}から${getCard(brave.cardId).name}を分離させた。`)
@@ -175,7 +175,7 @@ export function detachBraveByOwnerChoice(state: GameState, ownerPid: PlayerId, h
     if (host.braveRefs.length === 0) delete host.braveRefs
     const at = player.field.combinedBraves.findIndex((b) => b.instanceId === brave.instanceId)
     if (at !== -1) player.field.combinedBraves.splice(at, 1)
-    brave.isRested = host.isRested // 分離時に疲労状態を引き継ぐ（§12.5）
+    brave.isRested = isImajinBrave(brave.cardId) ? false : host.isRested // 分離時に疲労状態を引き継ぐ（§12.5。異魔神は疲労しない）
     state.pendingBraveKeeps = [...(state.pendingBraveKeeps ?? []), { pid: ownerPid, brave, wasAttacker: false, wasBlocker: false }]
     log(state, `${player.name}の${getCard(host.cardId).name}は分離させられた。`)
     refreshLevelAsOverrides(state)
@@ -425,7 +425,7 @@ export function detachBravesOnLeaveFree(state: GameState, ownerPid: PlayerId, ho
         }
         const at = player.field.combinedBraves.findIndex((b) => b.instanceId === brave.instanceId)
         if (at !== -1) player.field.combinedBraves.splice(at, 1)
-        brave.isRested = rested
+        brave.isRested = isImajinBrave(brave.cardId) ? false : rested
         player.field.spirits.push(brave)
         log(state, `${player.name}の${getCard(brave.cardId).name}は、${rested ? "疲労" : "回復"}状態でフィールドに残った。`)
     }
@@ -455,8 +455,8 @@ export function detachBravesOnLeave(state: GameState, ownerPid: PlayerId, host: 
         }
         const at = player.field.combinedBraves.findIndex((b) => b.instanceId === brave.instanceId)
         if (at !== -1) player.field.combinedBraves.splice(at, 1)
-        // 合体スピリットの疲労状態をそのまま引き継ぐ（合体中は1体なので状態を共有している。§1.3）
-        brave.isRested = host.isRested
+        // 合体スピリットの疲労状態をそのまま引き継ぐ（合体中は1体なので状態を共有している。§1.3。異魔神は疲労しない）
+        brave.isRested = isImajinBrave(brave.cardId) ? false : host.isRested
         state.pendingBraveKeeps = [
             ...(state.pendingBraveKeeps ?? []),
             { pid: ownerPid, brave, wasAttacker, wasBlocker, ...(wasCoBlocker ? { wasCoBlocker } : {}), hostInstanceId: host.instanceId, ...(forcedKeep ? { forced: true } : {}), ...(noKeep ? { noKeep: true as const } : {}), ...(dest !== "trash" ? { dest } : {}), ...(remainedAction && !carried ? { remainedAction } : {}) },
