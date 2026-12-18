@@ -1109,8 +1109,11 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     return true
                 }
                 if (effect.target === "self") {
-                    // 合体中のブレイヴの「このスピリット」は合体スピリット：ブレイヴ側のLv表（braveLevels）とホストの両方に掛ける
-                    const subjects = player.field.combinedBraves.includes(source) ? [source, ...hostsOf(player, source)] : [source]
+                    // 合体中のブレイヴの「このスピリット」は合体スピリット：ブレイヴ側のLv表（braveLevels）とホストの両方に掛ける。
+                    // ただし whileAttacking（『このスピリットのアタック時』）はアタックした合体スピリットだけが対象で、
+                    // 異魔神ブレイヴの2体合体でアタックしていない側の合体元には掛けない（#1543。轟魔神 BS39-058）
+                    const hosts = player.field.combinedBraves.includes(source) ? hostsOf(player, source) : []
+                    const subjects = [source, ...(effect.whileAttacking === true ? hosts.filter((h) => h.instanceId === attackerId) : hosts)]
                     for (const subject of subjects) applyLevelAs(subject, pid)
                 } else if (effect.target === "ownNexusesAll") {
                     // nameContains指定時はカード名にこの文字列を含む自分のネクサスのみ（BS13-072未完成の古代戦艦：羅針盤Lv2）
