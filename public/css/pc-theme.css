@@ -3070,11 +3070,49 @@
     }
 
     .pc-vfx-cutin-visual {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         flex-shrink: 0;
         animation: pcVfxCutinVisualRise 1.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
+    .pc-vfx-cutin-emblem {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 248px;
+        height: 248px;
+        z-index: 0;
+        pointer-events: none;
+        user-select: none;
+        object-fit: contain;
+        filter: drop-shadow(0 0 14px var(--vfx-c1, #C83B2B));
+        animation: pcVfxCutinEmblemSpin 1.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes pcVfxCutinEmblemSpin {
+        0% {
+            opacity: 0;
+            transform: translate(-50%, -50%) scale(0.76) rotate(-14deg);
+        }
+        16% {
+            opacity: 0.92;
+            transform: translate(-50%, -50%) scale(1.03) rotate(-4deg);
+        }
+        78% {
+            opacity: 0.88;
+            transform: translate(-50%, -50%) scale(1.06) rotate(12deg);
+        }
+        100% {
+            opacity: 0;
+            transform: translate(-50%, -50%) scale(1.12) rotate(18deg);
+        }
+    }
+
     .pc-vfx-cutin-art-frame {
+        position: relative;
+        z-index: 1;
         width: 112px;
         aspect-ratio: 675 / 985;
         margin: -34px 0;
@@ -3092,6 +3130,8 @@
     }
 
     .pc-vfx-crest {
+        position: relative;
+        z-index: 1;
         width: 96px;
         height: 96px;
         display: flex;
@@ -3116,6 +3156,8 @@
     }
 
     .pc-vfx-cutin-copy {
+        position: relative;
+        z-index: 2;
         min-width: 0;
         max-width: 680px;
         display: flex;
@@ -6476,6 +6518,10 @@
         padding: 8px 14px;
         gap: 12px;
     }
+    .pc-vfx-cutin-emblem {
+        width: 132px;
+        height: 132px;
+    }
     .pc-vfx-cutin-art-frame {
         width: 58px;
     }
@@ -6887,7 +6933,8 @@
     /* drop-shadow は毎フレームのリペイントが高くつくので、スマホでは消す（形は残る） */
     .pc-vfx-burst-grid,
     .pc-vfx-batto-beam-aura,
-    .pc-vfx-bofu-ribbon {
+    .pc-vfx-bofu-ribbon,
+    .pc-vfx-cutin-emblem {
         filter: none;
     }
 }

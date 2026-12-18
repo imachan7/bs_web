@@ -57,6 +57,14 @@ export function showAceSummonCutin(
 
     const visual = document.createElement("div")
     visual.className = "pc-vfx-cutin-visual"
+    if (spec.emblem) {
+        const emblem = document.createElement("img")
+        emblem.className = "pc-vfx-cutin-emblem"
+        emblem.src = spec.emblem
+        emblem.alt = ""
+        emblem.onerror = () => emblem.remove()
+        visual.appendChild(emblem)
+    }
     if (artUrl) {
         const frame = document.createElement("div")
         frame.className = "pc-vfx-cutin-art-frame"
