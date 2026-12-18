@@ -4,7 +4,8 @@ import { selfHasSoulCore } from "../../../../shared/rules/soulCore"
 import { noteCoverage, noteGrantSource } from "../../../../shared/coverage"
 import { countEffectCounter, fireFieldEventTriggers } from "../EffectModules"
 import { bpWatched } from "../stepTriggers"
-import type { CardInstance, Color, SymbolMark, GameState, PlayerId, ResolvedTargetFilter, TimedContent, TimedRecord, PlayerRuleDef } from "../../type"
+import type { CardInstance, Color, EffectDef, SymbolMark, GameState, PlayerId, ResolvedTargetFilter, TimedContent, TimedRecord, PlayerRuleDef } from "../../type"
+import { unknownCondition } from "../../../../shared/unknownCondition"
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf, rawLevel } from "../GameState"
 import { ownFieldSymbolColors } from "../../../../shared/cost"
 import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "../../../../shared/rules/effectStop"
@@ -286,6 +287,101 @@ function soulCopyActivation(player: GameState["players"][PlayerId], source: Card
 // 種を消してから次周へ進む（発生源が離れた・Lv が上がって効果が止まった分が残らない）。
 // 互いを前提に揺れ続ける盤面では上限で止め、最後の周の結果をそのまま使う
 const LEVEL_AS_REFRESH_MAX_PASSES = 8
+
+// kind:"symbolAddGrant" の condition 判定（#1523 PR4）。末尾の網羅検査で、型に軸を足して
+// 判定を書き忘れると型検査が落ちる。effect は【連鎖】の条件無視（count 軸）を見るために渡す。
+// selfHasSoulCore は entryActive を通らないため、ここで読む（SD30-X01-3）
+function symbolAddGrantConditionMet(
+    state: GameState,
+    pid: PlayerId,
+    source: CardInstance,
+    effect: Extract<EffectDef, { kind: "symbolAddGrant" }>,
+    cond: NonNullable<Extract<EffectDef, { kind: "symbolAddGrant" }>["condition"]>,
+): boolean {
+    const player = state.players[pid]
+    if ("ownFieldHasBraveInSpiritState" in cond) {
+        // BS13-006炎獣ファイオリックLv2-3：持ち主のフィールドにスピリット状態のブレイヴがいる間だけ有効
+        return player.field.spirits.some((sp) => getCard(sp.cardId).type === "brave")
+    } else if ("ownBurstSet" in cond) {
+        // BS16-063釣魂台：発生源の持ち主が自分のバーストエリアにカードをセットしている間だけ有効
+        return player.burstSet
+    } else if ("selfHasSoulCore" in cond) {
+        return selfHasSoulCore(state, source)
+    } else if ("ownMagicUsedThisTurn" in cond) {
+        const pick = cond.ownMagicUsedThisTurn
+        return (state.magicIdsUsedThisTurn?.[pid] ?? []).some((id) => matchesPick(id, pick))
+    } else if ("combinedWithSymbollessBrave" in cond) {
+        // BS19-040【合体時】Lv3：発生源自身がシンボルを持たないブレイヴと合体している間だけ有効
+        const braves = bravesOf(player, source)
+        return braves.length > 0 && braves.some((b) => (getCard(b.cardId).symbol ?? []).length === 0)
+    } else if ("count" in cond) {
+        if (effect.keyword === "rensa" && rensaIgnoresCondition(state, pid, source)) return true
+        const v = countEffectCounter(state, pid, source, cond.count, undefined)
+        if (cond.atLeast !== undefined && v < cond.atLeast) return false
+        if (cond.atMost !== undefined && v > cond.atMost) return false
+        return true
+    }
+    const _exhaustive: never = cond
+    return unknownCondition("symbolAddGrant", _exhaustive)
+}
+
+// kind:"levelAs" の condition 判定（#1523 PR4）。末尾の網羅検査で、型に軸を足して判定を
+// 書き忘れると型検査が落ちる。effect は【連鎖】の条件無視（ownColorSymbolsAtLeast 軸）を
+// 見るために渡す。selfHasSoulCore は entryActive が判定済みのためここでは素通りする
+// （sourceMinLevel／sourceLevels 指定時は entryActive を通らず、この軸は判定されない。
+// 現行データにその組み合わせは0枚。PR #1523 PR4 本文に記載）
+function levelAsConditionMet(
+    state: GameState,
+    pid: PlayerId,
+    source: CardInstance,
+    effect: Extract<EffectDef, { kind: "levelAs" }>,
+    cond: NonNullable<Extract<EffectDef, { kind: "levelAs" }>["condition"]>,
+): boolean {
+    const player = state.players[pid]
+    if ("maxOwnSpirits" in cond) {
+        return player.field.spirits.length <= cond.maxOwnSpirits
+    } else if ("ownFieldHasFamily" in cond) {
+        // 鼠人チューリヒ：発生源の持ち主のフィールドに指定系統を持つスピリットがいる間有効
+        const family = cond.ownFieldHasFamily
+        return player.field.spirits.some((s) => spiritHasFamily(state, pid, s, family))
+    } else if ("ownSpiritCountBelowOpponent" in cond) {
+        // BS08ダークチュンポポLv2：自分のスピリットの体数が相手より少ない間だけ有効
+        return player.field.spirits.length < state.players[opponentOf(pid)].field.spirits.length
+    } else if ("ownSpiritMatches" in cond) {
+        const filter = cond.ownSpiritMatches
+        return fieldCandidates(player, filter).some((s) => matchesTarget(state, pid, s, filter, source.instanceId))
+    } else if ("ownBurstSet" in cond) {
+        // SD06-003ワン・ケンゴー：自分がバーストをセットしている間だけ有効
+        return player.burstSet
+    } else if ("ownLifeAtLeast" in cond) {
+        // BS15-016闇騎士ガウェイン：自分のライフが3以上の間だけ有効
+        return player.life >= cond.ownLifeAtLeast
+    } else if ("opponentTrashAtLeast" in cond) {
+        return state.players[opponentOf(pid)].trashCards.length >= cond.opponentTrashAtLeast
+    } else if ("ownAllSpiritsHaveFamily" in cond) {
+        return ownAllSpiritsHaveFamily(state, pid, cond.ownAllSpiritsHaveFamily)
+    } else if ("ownAllUltimatesHaveFamily" in cond) {
+        return ownAllUltimatesHaveFamily(state, pid, cond.ownAllUltimatesHaveFamily)
+    } else if ("ownTeamAtLeast" in cond) {
+        return ownTeamAtLeast(state, pid, cond.ownTeamAtLeast, getCard(source.cardId).type)
+    } else if ("opponentFieldColorsAtLeast" in cond) {
+        // BS15共通器：BS15-047パンクマウス
+        return opponentFieldColorCount(state, pid, cond.spiritsOnly === true) >= cond.opponentFieldColorsAtLeast
+    } else if ("ownColorSymbolsAtLeast" in cond) {
+        // 【連鎖：条件《青シンボル》】[青][青]：自分のフィールドの指定色のシンボルがN個以上の間だけ（BS25-X01-2）
+        return ownColorSymbolsMet(state, pid, source, effect, cond.ownColorSymbolsAtLeast)
+    } else if ("selfHasSoulCore" in cond) {
+        // entryActive が判定済み（上のコメント参照）
+        return true
+    } else if ("anyFieldHasColorSpirit" in cond) {
+        // 斬竜刀のガイ：自分か相手のどちらかのフィールドに指定色のスピリットがいる間有効
+        const color = cond.anyFieldHasColorSpirit
+        const anySpirits = [...state.players.p1.field.spirits, ...state.players.p2.field.spirits]
+        return anySpirits.some((s) => instHasColor(s, color))
+    }
+    const _exhaustive: never = cond
+    return unknownCondition("levelAs", _exhaustive)
+}
 
 export function refreshLevelAsOverrides(state: GameState): void {
     let prev = levelAsSnapshot(state)
@@ -809,40 +905,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     // BS12-X01金牛龍神ドラゴニック・タウラス）。盤面のシンボル数に効く（軽減計算・ライフダメージ両方）
                     if (!effectActiveOnBoard(state, pid, source, effect, currentLevel(source).level)) continue
                     if (effect.whileSpirit === true && player.field.combinedBraves.some((b) => b.instanceId === source.instanceId)) continue
-                    // condition.ownFieldHasBraveInSpiritState（BS13-006炎獣ファイオリックLv2-3）：
-                    // 持ち主のフィールドにスピリット状態のブレイヴが**いる間**だけ有効
-                    if (
-                        effect.condition &&
-                        "ownFieldHasBraveInSpiritState" in effect.condition &&
-                        !player.field.spirits.some((sp) => getCard(sp.cardId).type === "brave")
-                    ) {
-                        continue
-                    }
-                    // 器BS16：condition.ownBurstSet（BS16-063釣魂台）：発生源の持ち主が自分の
-                    // バーストエリアにカードをセットしている間だけ有効
-                    if (effect.condition && "ownBurstSet" in effect.condition && !player.burstSet) {
-                        continue
-                    }
-                    // condition.selfHasSoulCore（SD30-X01-3）：発生源自身に[ソウルコア]が置かれている間だけ。
-                    // symbolAddGrant は entryActive を通らないため、ほかの条件と同じくこの塊で読む
-                    if (effect.condition && "selfHasSoulCore" in effect.condition && !selfHasSoulCore(state, source)) {
-                        continue
-                    }
-                    if (effect.condition && "ownMagicUsedThisTurn" in effect.condition) {
-                        const pick = effect.condition.ownMagicUsedThisTurn
-                        if (!(state.magicIdsUsedThisTurn?.[pid] ?? []).some((id) => matchesPick(id, pick))) continue
-                    }
-                    // combinedWithSymbollessBrave（BS19-040【合体時】Lv3）：発生源自身が
-                    // シンボルを持たないブレイヴと合体している間だけ有効
-                    if (effect.condition && "combinedWithSymbollessBrave" in effect.condition) {
-                        const braves = bravesOf(player, source)
-                        if (braves.length === 0 || !braves.some((b) => (getCard(b.cardId).symbol ?? []).length === 0)) continue
-                    }
-                    if (effect.condition && "count" in effect.condition && !(effect.keyword === "rensa" && rensaIgnoresCondition(state, pid, source))) {
-                        const v = countEffectCounter(state, pid, source, effect.condition.count, undefined)
-                        if (effect.condition.atLeast !== undefined && v < effect.condition.atLeast) continue
-                        if (effect.condition.atMost !== undefined && v > effect.condition.atMost) continue
-                    }
+                    if (effect.condition && !symbolAddGrantConditionMet(state, pid, source, effect, effect.condition)) continue
                     if (effect.phaseTurn) {
                         if (effect.phaseTurn.phase !== undefined && state.phase !== effect.phaseTurn.phase) continue // phase 省略＝ステップを問わない（『自分のターン』）
                         if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
@@ -1034,57 +1097,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 if (effect.phase !== undefined && state.phase !== effect.phase) continue
                 if (effect.turn === "own" && pid !== state.turnPlayer) continue
                 if (effect.turn === "opponent" && pid === state.turnPlayer) continue
-                if (effect.condition) {
-                    if ("maxOwnSpirits" in effect.condition) {
-                        if (player.field.spirits.length > effect.condition.maxOwnSpirits) continue
-                    } else if ("ownFieldHasFamily" in effect.condition) {
-                        // 鼠人チューリヒ：発生源の持ち主のフィールドに指定系統を持つスピリットがいる間有効
-                        const family = effect.condition.ownFieldHasFamily
-                        if (!player.field.spirits.some((s) => spiritHasFamily(state, pid, s, family))) continue
-                    } else if ("ownSpiritCountBelowOpponent" in effect.condition) {
-                        // BS08ダークチュンポポLv2：自分のスピリットの体数が相手より少ない間だけ有効
-                        const oppCount = state.players[opponentOf(pid)].field.spirits.length
-                        if (player.field.spirits.length >= oppCount) continue
-                    } else if ("ownSpiritMatches" in effect.condition) {
-                        const filter = effect.condition.ownSpiritMatches
-                        if (!fieldCandidates(player, filter).some((s) => matchesTarget(state, pid, s, filter, source.instanceId))) continue
-                    } else if ("ownBurstSet" in effect.condition) {
-                        // SD06-003ワン・ケンゴー：自分がバーストをセットしている間だけ有効
-                        if (!player.burstSet) continue
-                    } else if ("ownLifeAtLeast" in effect.condition) {
-                        // BS15-016闇騎士ガウェイン：自分のライフが3以上の間だけ有効
-                        if (player.life < effect.condition.ownLifeAtLeast) continue
-                    } else if ("opponentTrashAtLeast" in effect.condition) {
-                        if (state.players[opponentOf(pid)].trashCards.length < effect.condition.opponentTrashAtLeast) continue
-                    } else if ("ownAllSpiritsHaveFamily" in effect.condition) {
-                        if (!ownAllSpiritsHaveFamily(state, pid, effect.condition.ownAllSpiritsHaveFamily)) continue
-                    } else if ("ownAllUltimatesHaveFamily" in effect.condition) {
-                        if (!ownAllUltimatesHaveFamily(state, pid, effect.condition.ownAllUltimatesHaveFamily)) continue
-                    } else if ("ownTeamAtLeast" in effect.condition) {
-                        if (!ownTeamAtLeast(state, pid, effect.condition.ownTeamAtLeast, getCard(source.cardId).type)) continue
-                    } else if ("opponentFieldColorsAtLeast" in effect.condition) {
-                        // BS15共通器：BS15-047パンクマウス
-                        if (
-                            opponentFieldColorCount(state, pid, effect.condition.spiritsOnly === true) <
-                            effect.condition.opponentFieldColorsAtLeast
-                        ) {
-                            continue
-                        }
-                    } else if ("ownColorSymbolsAtLeast" in effect.condition) {
-                        // 【連鎖：条件《青シンボル》】[青][青]：自分のフィールドの指定色のシンボルがN個以上の間だけ（BS25-X01-2）
-                        if (!ownColorSymbolsMet(state, pid, source, effect, effect.condition.ownColorSymbolsAtLeast)) continue
-                    } else if ("selfHasSoulCore" in effect.condition) {
-                        // entryActive が判定済み
-                    } else {
-                        // 斬竜刀のガイ：自分か相手のどちらかのフィールドに指定色のスピリットがいる間有効
-                        const color = effect.condition.anyFieldHasColorSpirit
-                        const anySpirits = [
-                            ...state.players.p1.field.spirits,
-                            ...state.players.p2.field.spirits,
-                        ]
-                        if (!anySpirits.some((s) => instHasColor(s, color))) continue
-                    }
-                }
+                if (effect.condition && !levelAsConditionMet(state, pid, source, effect, effect.condition)) continue
                 // subjectFilter（BS32-053-1）：対象個体ごとの絞り込み。全 target 分岐をこの入口に通す。
                 // 欄が無い既存データは素通りする
                 const applyLevelAs = (subject: CardInstance, subjectPid: PlayerId): boolean => {

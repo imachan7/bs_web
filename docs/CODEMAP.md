@@ -390,6 +390,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hostsForWhileCombined`（fn）：whileCombined の指定（true / "left" / "right"）に一致するホストだけを返す
 - `braveBothSlotsMet`（fn）：条件 braveBothSlots：このブレイヴ（発生源が合体元なら、そのブレイヴ）の left と right の合体元が
 
+## shared/rules/immunityCondition.ts
+
+- `immunityGrantConditionMet`（fn）
+
 ## shared/rules/keywordState.ts
 
 - `hostKindOf`（fn）：個体の種別（kind:"keyword" の hostKinds 判定。アルティメットは field.ultimates にいる個体）
