@@ -111,7 +111,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/magicCondition.ts
 
 - `magicConditionFailure`（fn）：満たしていれば null、満たしていなければ理由の文を返す
-- `magicConditionUnknownKeys`（fn）：MagicCondition の値のうち magicConditionFailure が知らない形を、場所つきのキー名で返す。
 
 ## shared/magicTiming.ts
 
@@ -177,7 +176,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `countSpiritsWeighted`（fn）：オーラのカウンタを、発生源の持ち主（sourcePid）基準で数える。
 - `countAuraCounter`（fn）
 - `checkAuraCondition`（fn）：オーラの発動条件を、発生源の持ち主（sourcePid）基準で判定する
-- `auraConditionUnknownKeys`（fn）：AuraCondition の値のうち checkAuraCondition が知らない形を、場所つきのキー名で返す。
 - `auraAppliesTo`（fn）：オーラ1件が対象インスタンス（targetOwnerPid が持ち主）に効くか判定する
 - `auraAmount`（fn）：オーラ1件の増加量（発生源の持ち主 sourcePid 基準でカウンタ・条件を評価する）。
 - `isBpBuffSuppressed`（fn）：「BPを+する」効果が、effectOwnerPid（効果を出す側）にとって発揮されない状態か
@@ -613,6 +611,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonPayOffOptions`（fn）：破壊は召喚コストの支払いの一部なので、手札の cardId を召喚するときに使える個体を列挙する。
 - `summonCostWithPayOff`（fn）：軽減・追加コストを適用した後の支払うコスト（option が無ければ通常どおり）。
 
+## shared/unknownCondition.ts
+
+- `unknownCondition`（fn）：真偽で判定する条件関数用。本番では false（不発）を返す
+- `unknownConditionReason`（fn）：理由の文字列で判定する条件関数用。本番では理由の文字列（不発）を返す
+
 ## server/src/accessLog.ts
 
 - `ACCESS_TAG`（const）：集計側が grep で拾う目印。docker ログには起動ログや例外も混ざるため、
@@ -967,7 +970,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/actions/control.ts
 
-- `ifCondMet`（fn）：if の条件判定。ifHandler と、AI の「払って発揮するか」の判断（server/src/ai/legalMoves.ts）が共用する
 - `summonBurstCardFreeHandler`（fn）：バースト専用（docs/design/BURST.md）：発動中のバーストのカード自身をコストを支払わずに召喚する。
 
 ## server/src/logic/actions/cores.ts
@@ -1465,6 +1467,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `HandGainFrom`（型）
 - `handGainDenial`（fn）：手札にカードを加えてよいか。止めるなら理由、よいなら null。
+
+## server/src/logic/ifCond.ts
+
+- `ifCondMet`（fn）：if の条件判定。ifHandler と、AI の「払って発揮するか」の判断（server/src/ai/legalMoves.ts）が共用する
 
 ## server/src/logic/kagemusha.ts
 

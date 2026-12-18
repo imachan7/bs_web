@@ -6,7 +6,7 @@
 // （クライアントUIが共有層の activatableAbility を通してボタンを出すのと同じ考え方）。
 //
 // ここは「合法かどうか」だけを見る。どれを選ぶかは evaluate.ts が決める。
-import { ifCondMet } from "../logic/actions/control"
+import { ifCondMet } from "../logic/ifCond"
 import type { ActionCtx } from "../logic/actions/types"
 import type { CardData, EffectAction, GameAction, GameState, PaySource, PlayerId } from "../type"
 import { autoPayPlan } from "../logic/EffectModules"

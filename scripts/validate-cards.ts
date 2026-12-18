@@ -16,8 +16,7 @@ import * as path from "node:path"
 import ACTION_HANDLERS from "../server/src/logic/actions/index"
 import { PAYABLE_TYPES } from "../server/src/logic/actions/pay"
 import { findSoulDrivePays } from "../server/src/logic/keywords/soulDrive"
-import { KEYWORDS, KEYWORD_GRANT_FORMS, TIMED_KEYWORD_GRANT_FORMS, auraConditionUnknownKeys } from "../shared/rules"
-import { magicConditionUnknownKeys } from "../shared/magicCondition"
+import { KEYWORDS, KEYWORD_GRANT_FORMS, TIMED_KEYWORD_GRANT_FORMS } from "../shared/rules"
 import { COLOR_LABELS } from "../data/constants"
 import type { CardData, EffectCounter } from "../server/src/type"
 import { isAllowedRuleCounter } from "../server/src/logic/actions/timedEffect"
@@ -928,59 +927,6 @@ function checkConditionFilters(cardId: string, node: unknown, add: (cardId: stri
         for (const axis of LEGACY_FIELD_EVENT_CONDITION_AXES) if (axis in (obj["condition"] as object)) add(cardId, `fieldEvent の condition に旧軸 ${axis} がある（partnerFilter に統合済み。無言で無視される）`)
     }
     for (const v of Object.values(obj)) checkConditionFilters(cardId, v, add)
-}
-
-// AuraCondition 型の欄（constraint／globalConstraint／constraintGrant／aura.aura／
-// directAttack の condition）に、checkAuraCondition が知らない形が書かれていないか。
-// 知らない形は hasOwnFamily へ落ちて無言で別判定になる（BS28-041 の { ownBurstSet: true } が
-// 常に不成立になっていた。#897）。読み手が受理する形の一覧は shared/rules/bp.ts の
-// auraConditionUnknownKeys にあり、こちらは位置だけを探す
-const AURA_CONDITION_KINDS = new Set(["constraint", "globalConstraint", "constraintGrant"])
-function checkAuraConditions(cardId: string, node: unknown, add: (cardId: string, message: string) => void): void {
-    if (!node || typeof node !== "object") return
-    if (Array.isArray(node)) {
-        for (const x of node) checkAuraConditions(cardId, x, add)
-        return
-    }
-    const obj = node as Record<string, unknown>
-    if (typeof obj["kind"] === "string" && AURA_CONDITION_KINDS.has(obj["kind"]) && "condition" in obj) {
-        for (const bad of auraConditionUnknownKeys(obj["condition"])) {
-            add(cardId, `AuraCondition に checkAuraCondition が知らない形 ${bad} がある（hasOwnFamily 扱いに落ちて無言で別判定になる。#897）`)
-        }
-    }
-    if (obj["kind"] === "aura" && typeof obj["aura"] === "object" && obj["aura"] !== null && "condition" in (obj["aura"] as object)) {
-        for (const bad of auraConditionUnknownKeys((obj["aura"] as Record<string, unknown>)["condition"])) {
-            add(cardId, `AuraCondition に checkAuraCondition が知らない形 ${bad} がある（hasOwnFamily 扱いに落ちて無言で別判定になる。#897）`)
-        }
-    }
-    if (obj["type"] === "directAttack" && "condition" in obj) {
-        for (const bad of auraConditionUnknownKeys(obj["condition"])) {
-            add(cardId, `AuraCondition に checkAuraCondition が知らない形 ${bad} がある（hasOwnFamily 扱いに落ちて無言で別判定になる。#897）`)
-        }
-    }
-    for (const v of Object.values(obj)) checkAuraConditions(cardId, v, add)
-}
-
-// マジックの condition／useCondition に、magicConditionFailure が知らない形が書かれていないか。
-// 知らない形は magicConditionFailure の末尾（ownFieldSymbolColorsAtLeast）へ落ちて無言で不成立になる
-// （BS28-073・075・076 の ownBurstSet。#910）。kind:"magic" のエントリだけが対象。
-function checkMagicConditions(cardId: string, node: unknown, add: (cardId: string, message: string) => void): void {
-    if (!node || typeof node !== "object") return
-    if (Array.isArray(node)) {
-        for (const x of node) checkMagicConditions(cardId, x, add)
-        return
-    }
-    const obj = node as Record<string, unknown>
-    if (obj["kind"] === "magic") {
-        for (const key of ["condition", "useCondition"] as const) {
-            if (key in obj) {
-                for (const bad of magicConditionUnknownKeys(obj[key])) {
-                    add(cardId, `マジックの ${key} に magicConditionFailure が知らない形 ${bad} がある（ownFieldSymbolColorsAtLeast へ落ちて無言で不成立になる。#910）`)
-                }
-            }
-        }
-    }
-    for (const v of Object.values(obj)) checkMagicConditions(cardId, v, add)
 }
 
 // pay の cost/then は判定表（PAYABLE_TYPES）にある type しか実際には解決できない
@@ -1983,8 +1929,6 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         checkFieldEventSubjects(id, c.effects, add)
         checkGrantFilters(id, c.effects, add)
         checkConditionFilters(id, c.effects, add)
-        checkAuraConditions(id, c.effects, add)
-        checkMagicConditions(id, c.effects, add)
         checkTimedCounters(id, c.effects, add)
         checkPayGates(c, add)
 

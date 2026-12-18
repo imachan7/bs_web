@@ -10,6 +10,7 @@ import { combinedGateOk, entryActive, hasCombinedEffectsUsable } from "../../../
 import { coreGainAllowance, coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
 import { noteCoverage, noteGrantedFrom, noteKeyword } from "../../../shared/coverage"
+import { unknownCondition } from "../../../shared/unknownCondition"
 import { summonSurcharge, trashCardCostAs, zoneCardCostAs } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { coreZoneChoiceId } from "../../../shared/rules/activation"
@@ -1614,7 +1615,7 @@ function tryReviveOnDestroy(
     // 発生源の持ち主から見た相手フィールドのシンボル色数（重複除く）がこの値以下か
     // （BS06夢中漂う桃幻郷Lv2：相手フィールドにシンボルが1色しかない間）
     const matchesReviveCondition = (
-        condition: { opponentFieldSymbolColorsAtMost: number } | { ownBurstSet: boolean } | { ownFieldOnlyColor: Color; spiritsOnly?: true } | { ownHandAtLeast: number } | { ownLifeAtMost: number } | { ownSpiritMatches: ResolvedTargetFilter } | { selfHasSoulCore: boolean } | { selfLinedUp: true } | undefined,
+        condition: Extract<EffectDef, { kind: "reviveOnDestroy" }>["condition"],
         source: CardInstance,
     ): boolean => {
         if (!condition) return true
@@ -1628,8 +1629,12 @@ function tryReviveOnDestroy(
         if ("ownLifeAtMost" in condition) return player.life <= condition.ownLifeAtMost
         if ("ownBurstSet" in condition) return (player.burst !== null) === condition.ownBurstSet
         if ("ownFieldOnlyColor" in condition) return ownFieldOnlyColor(state, ownerPid, condition.ownFieldOnlyColor, condition.spiritsOnly)
-        const oppColors = ownFieldSymbolColors(state, opponentOf(ownerPid))
-        return oppColors.size <= condition.opponentFieldSymbolColorsAtMost
+        if ("opponentFieldSymbolColorsAtMost" in condition) {
+            const oppColors = ownFieldSymbolColors(state, opponentOf(ownerPid))
+            return oppColors.size <= condition.opponentFieldSymbolColorsAtMost
+        }
+        const _exhaustive: never = condition
+        return unknownCondition("reviveOnDestroy", _exhaustive)
     }
 
     // source＝発生源の個体。scope:"self" は破壊される個体自身、合体中ブレイヴ由来（BS30-063）は

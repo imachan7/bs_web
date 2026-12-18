@@ -83,6 +83,8 @@ function hasSelfInBattleCondition(cond: AuraCondition | undefined): boolean {
     return false
 }
 
+// 意図的な部分判定（#1523 表C-3）：AI の近似。AuraCondition から selfInBattle だけ剥がして
+// 「バトル中なら」の分を成立扱いにする変換で、本判定とは結果が違うので寄せない
 function stripSelfInBattle(cond: AuraCondition | undefined): AuraCondition | undefined {
     if (!cond || typeof cond !== "object") return cond
     if ("selfInBattle" in cond) return cond.selfInBattle ? undefined : cond
