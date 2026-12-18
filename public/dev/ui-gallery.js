@@ -2233,6 +2233,24 @@ const SCENES = [
       c.notes.push(`満額で札が残る・入れ替わる・置くコアに使って召喚 OK（${onField ? "場のカードのソウルコア" : "リザーブのソウルコア"}）：${placed.querySelector(".cores")?.textContent ?? ""}`)
     },
   },
+  {
+    id: "soulPayCostStageAuto", expectNoStateVfx: true, name: "21u 自動払いでも、ソウルコアで払うと効果が出るカードは①から開く（#1489 月下の起導士ミオ）",
+    board: () => ({
+      me: base({ reserve: 9, soulCore: "reserve", hand: ["BS34-CP05"], burst: "BS32-080" }),
+      opp: base({ field: { spirits: [{ cardId: "BS31-003", cores: 1 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const q = (s) => c.A.querySelector(`#choice-options ${s}`)
+      const payMode = c.A.querySelector("#btn-pay-mode")
+      if (!payMode.textContent.includes("自動")) { payMode.click(); await sleep(200) }
+      await play(c, "BS34-CP05", "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      if (!q('[data-ps="next"]')) throw new Error(`①（コスト段）から開いていない：${q(".pay-sheet").textContent.replace(/\s+/g, "").slice(0, 80)}`)
+      const chip = q(".pay-soul-chip")
+      if (!chip) throw new Error("①にソウルコアの札が無い")
+      c.notes.push(`自動払いで①から開き、ソウルコアの札を選べる：${q(".pay-sheet").textContent.replace(/\s+/g, "").slice(0, 60)}`)
+    },
+  },
   // 【連刃】2体目のブロッカー選択（PendingChoice.renjinSecondBlocker）
   {
     id: "renjinSecondBlocker", name: "21q 【連刃】2体目のブロッカー選択", turn: "opp", phase: "main",
