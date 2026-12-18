@@ -1,5 +1,5 @@
 // [ソウルコア]を移す効果アクション moveSoulCore（docs/design/SOULCORE.md §8.1 部品 D）。
-// from（省略＝どこにあっても）→ to（リザーブ／トラッシュ／自分のスピリット・ネクサス1体／ゲームからの除外）。
+// from（省略＝どこにあっても）→ to（リザーブ／トラッシュ／自分のスピリット・ネクサス1体／ゲームからの除外／自分のライフ【封印】）。
 // pay の cost にも書ける（「コア2個か、ソウルコア1個」は chooseOne で並べる）。
 // 位置を書き換えるのは soulCore.ts の moveSoulCore だけ。個体へ置いたときは
 // soulCorePlaced の出来事（部品 G）とコア増加の誘発を通し、個体から取ったときは
@@ -70,7 +70,7 @@ export function moveSoulCoreDestinationCandidates(
 }
 
 const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
-    const { state, owner, self, sourceName, targetInstanceId } = ctx
+    const { state, owner, self, sourceName, targetInstanceId, chosenOption } = ctx
     // 置かれた原因（部品 G）。pay の cost（起導・連刃等）も含め効果による移動として出来事を出す
     const cause = {
         by: "effect" as const,
@@ -96,10 +96,28 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
         }
     }
     if (action.to !== "instance") {
+        // 【封印】は「置くことができる」（Q988）。optional のときは置く前に確認し、断ったら動かさない。
+        // 答えは選択の再入で chosenOption に載って戻る（新しい欄は作らない。#1503）
+        if (action.to === "life" && action.optional === true && state.interactiveTargets) {
+            if (chosenOption === "【封印】しない") {
+                log(state, `${sourceName}：[ソウルコア]をライフに置かなかった。`)
+                return
+            }
+            if (chosenOption !== "【封印】する") {
+                requestChoice(state, owner, `${sourceName}：[ソウルコア]を自分のライフに置きますか？`, [], false, action, self, "option", ["【封印】する", "【封印】しない"])
+                return
+            }
+        }
         const moved = moveSoulCoreWithTrigger(state, owner, { zone: action.to }, cause)
         if (moved && action.to === "trash") ctx.notifySoulCoreTrashed?.(owner)
-        log(state, action.to === "removed" ? `${sourceName}：[ソウルコア]をゲームから除外した。` : `${sourceName}：[ソウルコア]を${action.to === "trash" ? "トラッシュ" : "リザーブ"}に置いた。`)
+        log(state, action.to === "removed" ? `${sourceName}：[ソウルコア]をゲームから除外した。` : `${sourceName}：[ソウルコア]を${action.to === "trash" ? "トラッシュ" : action.to === "life" ? "ライフ" : "リザーブ"}に置いた。`)
         afterLeave()
+        // 【封印】の出来事は、移す→元の個体の消滅→そのあと（ソウルドライブと同じ順。#1503）。
+        // 主体は移した元の個体、無ければ発生源の個体。どちらも無い書き方では起こさない
+        if (moved && action.to === "life") {
+            const subject = fromInst ?? self
+            if (subject) ctx.resolve({ type: "fuuinActivated", source: structuredClone(subject) })
+        }
         return
     }
     const candidates = moveSoulCoreDestinationCandidates(state, owner, self, action)

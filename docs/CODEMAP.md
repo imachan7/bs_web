@@ -2361,6 +2361,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `PlayerState`（型）：プレイヤーの状態
 
+## server/src/types/soulCoreCond.ts
+
+- `SoulCoreZoneCond`（型）：ソウルコアの居場所の条件（部品 E）。継続効果・if・誘発・コスト等の条件欄が
+
 ## server/src/types/standardAction.ts
 
 - `StandardOnlyAction`（型）
