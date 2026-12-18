@@ -1,17 +1,81 @@
 // ライフのコアの出入り（#1498。十二神皇編【封印】の準備）
 // ライフからコアを外す入口はここ1つ。ライフに[ソウルコア]があるときの扱いは
-// 公式 Q988（【封印】で自分の[ソウルコア]を自分のライフに置く）・Q990・Q991 で決まる。
-import type { CardInstance, GameState, PlayerId } from "../type"
+// 公式 Q988（【封印】で自分の[ソウルコア]を自分のライフに置く）・Q990・Q991・Q22727・Q22728 で決まる。
+import type { CardInstance, EffectAction, GameState, PlayerId } from "../type"
 import { stampSoulCorePlaced } from "./soulCore"
+import { requestChoice } from "./targeting"
+
+// void＝元からボイドに置く効果（Q991：[ソウルコア]は置けない）。
+// redirectedVoid＝行き先を変える効果でボイドになった場合（Q22727・Q22728：[ソウルコア]はリザーブへ）
+export type LifeCoreDest = "reserve" | "trash" | "void" | "redirectedVoid" | "instance"
+
+// ライフにある通常のコアの数（[ソウルコア]がライフにあれば1個引く）
+export function normalLifeOf(state: GameState, pid: PlayerId): number {
+    const player = state.players[pid]
+    return player.soulCore?.zone === "life" ? Math.max(0, player.life - 1) : player.life
+}
+
+// ライフから n 個外すとき、持ち主に「[ソウルコア]を含めるか」を聞く必要があるか（Q990・Q991・Q22728）。
+// 対話ありで、ライフに通常コアと[ソウルコア]の両方があり、通常コアだけで n 個足りるときだけ聞く
+export function needsLifeSoulChoice(
+    state: GameState,
+    pid: PlayerId,
+    n: number,
+    dest: LifeCoreDest,
+): boolean {
+    if (!state.interactiveTargets) return false
+    if (dest === "void" || n <= 0) return false
+    const player = state.players[pid]
+    if (player.soulCore?.zone !== "life") return false
+    return player.life - 1 >= n
+}
+
+// 効果アクションでライフからコアを外すときの[ソウルコア]選択（soulCoreInclusionDecision のライフ版）。
+// 答えは action.soulChoiceTarget:"life" の再入（chosenOption）で戻る。
+// 戻り値: true=含める / false=含めない / "asked"=聞いて中断した（呼び出し側はただちに抜ける）
+export function lifeSoulInclusionDecision(
+    state: GameState,
+    actorPid: PlayerId,
+    targetPid: PlayerId,
+    n: number,
+    dest: LifeCoreDest,
+    action: Extract<EffectAction, { soulChoiceTarget?: string }>,
+    self: CardInstance | null,
+    sourceName: string,
+    chosenOption: string | undefined,
+): boolean | "asked" {
+    if (action.soulChoiceTarget === "life" && chosenOption !== undefined) {
+        return chosenOption.includes("[ソウルコア]を含める")
+    }
+    if (!needsLifeSoulChoice(state, targetPid, n, dest)) return false
+    const options =
+        dest === "redirectedVoid"
+            ? ["[ソウルコア]は残す（通常コアをボイドへ）", "[ソウルコア]を含める（リザーブへ）"]
+            : ["[ソウルコア]は残す", "[ソウルコア]を含める"]
+    requestChoice(
+        state,
+        actorPid,
+        `${sourceName}：ライフからコアを外す際、[ソウルコア]を含めますか？`,
+        [],
+        false,
+        { ...action, soulChoiceTarget: "life" },
+        self,
+        "option",
+        options,
+        targetPid,
+    )
+    return "asked"
+}
 
 // ライフからコアを n 個外す。数（life）を減らし、[ソウルコア]を外したときはその所在を dest へ動かす。
 // 行き先の数（reserve・trashCores・個体の cores）を増やすのは呼び出し側。増やす数は戻り値の taken を使う。
+// redirectedVoid で soulTaken が true のときは、[ソウルコア]1個だけリザーブへ置き、残りの taken-1 個がボイド行き。
 // 数は呼び出し側が動かす分担なので、所在はポインタだけを移す（moveSoulCore を通すと数が二重に動く）
 export function takeLifeCores(
     state: GameState,
     pid: PlayerId,
     n: number,
-    dest: "reserve" | "trash" | "void" | "instance",
+    dest: LifeCoreDest,
     opts?: { soulFromLife?: boolean; toInstanceId?: string },
 ): { taken: number; soulTaken: boolean } {
     if (dest === "instance" && opts?.toInstanceId === undefined) {
@@ -26,13 +90,12 @@ export function takeLifeCores(
         // [ソウルコア]はボイドに置けないので外さない（Q991）
         taken = Math.min(n, normal)
     } else if (normal < n) {
-        // 通常のコアで足りなければ[ソウルコア]も外す
+        // 通常のコアで足りなければ[ソウルコア]も外す（redirectedVoid も Q22727 で外してリザーブへ）
         taken = Math.min(n, player.life)
         soulTaken = soulInLife && taken > normal
     } else {
         taken = n
-        // 通常のコアで足りるときは、持ち主が選んだときだけ[ソウルコア]を外す（Q990）。
-        // 選ばせる処理は次の PR で、呼び出し側はまだ soulFromLife を渡さない
+        // 通常のコアで足りるときは、持ち主が選んだときだけ[ソウルコア]を外す（Q990・Q22728）
         soulTaken = soulInLife && opts?.soulFromLife === true && taken >= 1
     }
     if (taken < 0) taken = 0
@@ -46,6 +109,9 @@ export function takeLifeCores(
                 inst.soulCoreOn = true
                 stampSoulCorePlaced(inst)
             }
+        } else if (dest === "redirectedVoid") {
+            // 行き先を変える効果でも[ソウルコア]はボイドに置けずリザーブへ（Q22727）
+            player.soulCore = { zone: "reserve" }
         } else if (dest === "reserve" || dest === "trash") {
             player.soulCore = { zone: dest }
         }

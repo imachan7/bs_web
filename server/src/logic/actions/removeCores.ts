@@ -39,7 +39,7 @@ import { countedAmount } from "../counted"
 import { redirectReentryId, settleList, settleOne } from "../designation"
 import { recordCores, recordEmptiedSpirits, recordLeftCost, recordMoved, lastEmptiedSpiritsOf, lastVanishedOf, recordVanished, lastTargetsOf, recordTargets } from "../record"
 import { canPayLife, lifeCostQuery, lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { takeLifeCores } from "../lifeCores"
+import { lifeSoulInclusionDecision, normalLifeOf, takeLifeCores } from "../lifeCores"
 import { kyokaBonus } from "../keywords/kyoka"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { coreFloorPayApplicable, revealFloorPayCard } from "../state/coreFloorPay"
@@ -1275,24 +1275,50 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
             return
         }
         // ライフからライフへはデータに無い組み合わせなので触らない（#1498）
+        const dest = action.to ?? "trash"
         let taken = n
-        if (action.to === "life") player.life -= n
-        else taken = takeLifeCores(state, owner, n, action.to ?? "trash").taken
+        if (dest === "life") {
+            player.life -= n
+        } else {
+            const answered = action.soulAnswers?.["life"]
+            const soulFromLife =
+                answered !== undefined
+                    ? answered
+                    : lifeSoulInclusionDecision(state, owner, owner, n, dest, continueWith(ctx, action), self, sourceName, undefined)
+            if (soulFromLife === "asked") return
+            taken = takeLifeCores(state, owner, n, dest, { soulFromLife }).taken
+            if (taken <= 0) {
+                log(state, `${sourceName}：ライフのコアを置けないため発動しなかった。`)
+                state.effectFizzled = true
+                return
+            }
+        }
         recordLifeLoss(state, owner, taken, self, "effect")
-        depositTo(state, owner, action.to ?? "trash", taken, "ライフ")
+        depositTo(state, owner, dest, taken, "ライフ")
         if (settleLifeZero(state, owner) !== "lost" && taken > 0) fireFieldEventTriggers(state, owner, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "effect" } })
         return
     }
-    if (action.side !== "own" || typeof count !== "number" || player.life < count || !canPayLife(state, lifeCostQuery(owner, count, self))) {
+    const dest = action.to ?? "trash"
+    const availLife = dest === "void" ? normalLifeOf(state, owner) : player.life
+    if (action.side !== "own" || typeof count !== "number" || availLife < count || !canPayLife(state, lifeCostQuery(owner, count, self))) {
         log(state, `${sourceName}：ライフのコアを置けないため発動しなかった。`)
         state.effectFizzled = true
         return
     }
     let taken = count
-    if (action.to === "life") player.life -= count
-    else taken = takeLifeCores(state, owner, count, action.to ?? "trash").taken
+    if (dest === "life") {
+        player.life -= count
+    } else {
+        const answered = action.soulAnswers?.["life"]
+        const soulFromLife =
+            answered !== undefined
+                ? answered
+                : lifeSoulInclusionDecision(state, owner, owner, count, dest, continueWith(ctx, action), self, sourceName, undefined)
+        if (soulFromLife === "asked") return
+        taken = takeLifeCores(state, owner, count, dest, { soulFromLife }).taken
+    }
     recordLifeLoss(state, owner, taken, self, "cost")
-    depositTo(state, owner, action.to ?? "trash", taken, "ライフ")
+    depositTo(state, owner, dest, taken, "ライフ")
     if (settleLifeZero(state, owner) !== "lost" && taken > 0) fireFieldEventTriggers(state, owner, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "cost" } })
 }
 
@@ -1312,11 +1338,25 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
         log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
         return
     }
+    const dest = action.to ?? "reserve"
     let taken = n
-    if (action.to === "life") player.life -= n
-    else taken = takeLifeCores(state, opp, n, action.to ?? "reserve").taken
+    if (dest === "life") {
+        player.life -= n
+    } else {
+        const answered = action.soulAnswers?.["life"]
+        const soulFromLife =
+            answered !== undefined
+                ? answered
+                : lifeSoulInclusionDecision(state, owner, opp, n, dest, continueWith(ctx, action), self, sourceName, undefined)
+        if (soulFromLife === "asked") return
+        taken = takeLifeCores(state, opp, n, dest, { soulFromLife }).taken
+        if (taken <= 0) {
+            log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
+            return
+        }
+    }
     recordLifeLoss(state, opp, taken, self, "effect")
-    depositTo(state, opp, action.to ?? "reserve", taken, "ライフ")
+    depositTo(state, opp, dest, taken, "ライフ")
     settleLifeZero(state, opp)
 }
 

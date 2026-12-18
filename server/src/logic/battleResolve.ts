@@ -2,7 +2,9 @@
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { addLifeDealt, recordLifeLoss, settleLifeZero } from "./lifeGate"
-import { takeLifeCores } from "./lifeCores"
+import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
+import { requestChoice } from "./targeting"
+import type { ActionHandler } from "./actions/types"
 import { battleBlockerIds, type CardInstance, type DestroyContext, type GameState, type PlayerId, type ResumeFrame } from "../type"
 import { clearBattle, currentLevel, findSpirit, findBattler, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveBattleEndActions, resolveBattleResolveActions, resolveInOrder } from "./GameState"
 import type { CollectedTrigger } from "./blockDeclared"
@@ -144,17 +146,66 @@ function applyNormalLifeDamage(state: GameState, attackerPid: PlayerId, attacker
     //（ブリザードウォール＝1しか減らない）。ライフの残りも超えられない
     const bonus = activeConstraints(state, attackerPid, attacker).reduce((n, c) => n + (c.type === "lifeDamageBonus" && (!c.ifOwnEffectVanishedOpponentSpirit || state.oppSpiritRemovedByEffectThisTurn?.[attackerPid]?.includes("vanish")) && (!c.ifOwnTrashAtLeast || state.players[attackerPid].trashCards.filter((id) => matchesPick(id, c.ifOwnTrashAtLeast!.pick)).length >= c.ifOwnTrashAtLeast.count) ? c.amount : 0), 0)
     const damage = Math.min(instanceSymbolCount(attacker) + bonus, max)
+    const want = Math.min(damage, defender.life)
     const timedTo = timedContentsFor(state, defenderPid).flatMap((c) => (c.type === "lifeDamageCoresTo" ? [c.to] : [])).at(-1)
     const toVoid = activeConstraints(state, attackerPid, attacker).some((c) => c.type === "lifeDamageToVoid") || timedTo === "void"
     const toTrash = !toVoid && (timedTo === "trash" || lifeDamageToTrashByOwnerSource(state, attackerPid, attacker))
-    const { taken: dealt } = takeLifeCores(state, defenderPid, Math.min(damage, defender.life), toVoid ? "void" : toTrash ? "trash" : "reserve")
-    recordLifeLoss(state, defenderPid, dealt, attacker, "attack", attackerPid)
-    if (toVoid) {
-        log(
+    const dest: "reserve" | "trash" | "redirectedVoid" = toVoid ? "redirectedVoid" : toTrash ? "trash" : "reserve"
+    if (needsLifeSoulChoice(state, defenderPid, want, dest)) {
+        const sourceName = getCard(attacker.cardId).name
+        const options =
+            dest === "redirectedVoid"
+                ? ["[ソウルコア]は残す（通常コアをボイドへ）", "[ソウルコア]を含める（リザーブへ）"]
+                : ["[ソウルコア]は残す", "[ソウルコア]を含める"]
+        requestChoice(
             state,
-            `${defender.name}はライフで受けた。ライフ-${dealt}（残り${defender.life}）。コアはボイドへ消えた。`,
+            attackerPid,
+            `${sourceName}：ライフからコアを外す際、[ソウルコア]を含めますか？`,
+            [],
+            false,
+            { type: "applyAttackLifeDamageInternal", attackerPid, attackerInstanceId: attacker.instanceId, damage: want, dest },
+            attacker,
+            "option",
+            options,
+            defenderPid,
         )
-    } else if (toTrash) {
+        return
+    }
+    finishNormalLifeDamage(state, attackerPid, attacker, want, dest, false)
+}
+
+function finishNormalLifeDamage(
+    state: GameState,
+    attackerPid: PlayerId,
+    attacker: CardInstance,
+    want: number,
+    dest: "reserve" | "trash" | "redirectedVoid",
+    soulFromLife: boolean,
+): void {
+    const defenderPid = opponentOf(attackerPid)
+    const defender = state.players[defenderPid]
+    const { taken: dealt, soulTaken } = takeLifeCores(state, defenderPid, want, dest, { soulFromLife })
+    recordLifeLoss(state, defenderPid, dealt, attacker, "attack", attackerPid)
+    if (dest === "redirectedVoid") {
+        if (soulTaken) defender.reserve += 1
+        const voidCount = dealt - (soulTaken ? 1 : 0)
+        if (soulTaken && voidCount > 0) {
+            log(
+                state,
+                `${defender.name}はライフで受けた。ライフ-${dealt}（残り${defender.life}）。[ソウルコア]はリザーブに置かれ、コア${voidCount}個はボイドへ消えた。`,
+            )
+        } else if (soulTaken) {
+            log(
+                state,
+                `${defender.name}はライフで受けた。ライフ-${dealt}（残り${defender.life}）。[ソウルコア]はボイドに置けないためリザーブに置かれた。`,
+            )
+        } else {
+            log(
+                state,
+                `${defender.name}はライフで受けた。ライフ-${dealt}（残り${defender.life}）。コアはボイドへ消えた。`,
+            )
+        }
+    } else if (dest === "trash") {
         defender.trashCores += dealt
         log(
             state,
@@ -168,6 +219,18 @@ function applyNormalLifeDamage(state: GameState, attackerPid: PlayerId, attacker
         )
     }
     afterLifeDamage(state, attackerPid, attacker, dealt)
+}
+
+// アタックによるライフ減少の[ソウルコア]選択からの再開専用（Q990・Q22728）
+export const applyAttackLifeDamageInternalHandler: ActionHandler<"applyAttackLifeDamageInternal"> = (ctx, action) => {
+    const attacker = findBattler(ctx.state.players[action.attackerPid], action.attackerInstanceId) ?? ctx.self
+    if (!attacker) {
+        log(ctx.state, "アタッカーが場を離れたため、ライフダメージは発生しなかった。")
+        clearBattle(ctx.state)
+        return
+    }
+    const soulFromLife = ctx.chosenOption?.includes("[ソウルコア]を含める") === true
+    finishNormalLifeDamage(ctx.state, action.attackerPid, attacker, action.damage, action.dest, soulFromLife)
 }
 
 // ライフが dealt だけ減ったあとの共通処理（通常のライフ減少・置換のどちらも通る）
