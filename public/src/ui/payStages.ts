@@ -872,7 +872,8 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
                 chip.classList.add("selected")
                 if (stage === "place") chip.classList.add("maintain")
             }
-            const stateLabel = usedHere ? (stage === "place" ? "置く（選択中）" : "使う（選択中）") : stage === "place" ? "維持コアに置く" : "支払いに使う"
+            // PC の幅で1行に収める（2026-12-18 ユーザー指摘で「使う（選択中）」をやめ、選択中は ✓ で示す）
+            const stateLabel = `${usedHere ? "✓ " : ""}${stage === "place" ? "維持コアに置く" : "支払いに使う"}`
             chip.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]"> リザーブのソウルコア：${stateLabel}`
             sheet.append(chip)
         }
