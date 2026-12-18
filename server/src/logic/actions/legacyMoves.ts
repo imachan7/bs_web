@@ -209,8 +209,14 @@ export function migrateMoves<T>(x: T): T {
                 return a
         }
     }
+    // bindCount／passEventTarget 付きは平らにするとその欄が落ちるので残す（BS38-RV015 の bindCount が消えた）
     const isKeepScopeSeq = (c: unknown): c is { actions: unknown[] } =>
-        !!c && typeof c === "object" && (c as { type?: string }).type === "sequence" && (c as { keepScope?: boolean }).keepScope === true
+        !!c &&
+        typeof c === "object" &&
+        (c as { type?: string }).type === "sequence" &&
+        (c as { keepScope?: boolean }).keepScope === true &&
+        (c as { bindCount?: unknown }).bindCount === undefined &&
+        (c as { passEventTarget?: unknown }).passEventTarget === undefined
     const walk = (v: unknown): unknown => {
         if (Array.isArray(v)) return v.map(walk)
         if (!v || typeof v !== "object") return v

@@ -75,10 +75,10 @@ const VALID_TRIGGERS = (() => {
 // 「このスピリットが回復するたび」「【転召】の対象になったとき」は印刷テキストが『』を
 // 使わないため、借りる／止める器の対象にもならない。
 const TRIGGER_QUOTE_WORDS: Record<string, string[]> = {
-    onSummon: ["召喚時"],
+    onSummon: ["召喚時", "召喚/破壊時"],
     onDeploy: ["配置時"],
     onAttack: ["アタック時", "アタック/ブロック"],
-    onDestroy: ["破壊時"],
+    onDestroy: ["破壊時", "召喚/破壊時"],
     onVanish: ["消滅時", "消滅/破壊時"],
     onBlock: ["ブロック時", "バトル時"],
     onBlocked: ["アタック時", "ブロック時", "バトル時"],
@@ -1622,7 +1622,7 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
 function checkBurstByOpponentEffectOnly(c: CardData, add: (cardId: string, message: string) => void): void {
     const bursts = (c.effects as { id?: string; kind?: string; event?: string; byOpponentEffectOnly?: unknown }[]).filter((e) => e.kind === "burst")
     if (bursts.length === 0) return
-    const phrases = [...c.effect.matchAll(/【S?バースト(?:転召)?：([^】]*)】/g)].map((m) => m[1]!)
+    const phrases = [...c.effect.matchAll(/【S?バースト(?:転召)?：([^】]*)】|【バースト封印】：([^\n]*)/g)].map((m) => (m[1] ?? m[2])!)
     if (phrases.length !== bursts.length) {
         add(c.cardId, `バースト条件文が ${phrases.length} 個なのに burst エントリが ${bursts.length} 個ある（byOpponentEffectOnly の対応を検査できない）`)
         return
