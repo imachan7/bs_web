@@ -39,13 +39,8 @@
 ### 進行中：十二神皇編（2026-12-18）
 
 - 計画は [TWELVE_GODS.md](./docs/design/TWELVE_GODS.md)（段：封印 → アクセル → 異魔神 → 小さいキーワード → 残り）。根拠の Q&A は `docs/design/<弾>_QA.md` と `TWELVE_GODS_GENERIC_QA.md`
-- 段1 の1本目（Muse #1501、済み）：ライフからコアを外す処理を `server/src/logic/lifeCores.ts` の `takeLifeCores(state, pid, n, dest, opts?: { soulFromLife?: boolean; toInstanceId?: string }): { taken; soulTaken }` に寄せる（今は14ファイル18か所）。`SoulCoreLocation` に `{ zone: "life" }` を足す。行き先 void はソウルコアを除く（Q991）、通常のコアが足りなければソウルコアも外す、両方あれば `soulFromLife` で決める（既定は残す）。ソウルコアがライフに来る経路はまだ無いので挙動は変わらない
-- 段1 の2本目：2a【封印】の部品（Muse #1503。`moveSoulCore to:"life"`・【封印時】は既存の条件 `soulCoreIn` の zone に `"life"` を足して書く（新しい門・条件は作らない）・既存の出来事 `ownKeywordActivated` にキーワード `fuuin`）。2b 持ち主に選ばせる（Q990。アタックは `startLifeDamageReplace` と同じ止め方、効果は答えを action に載せて再開）
-
-- 段2 の器（Gemini b。段1 と並行）：`handActivated` の `cost` に `{ pay: number; reduction: Color[] }`（【アクセル：コストN(軽減)】。場のシンボルで軽減できる Q1001、手札のカードのコストを変える効果は効かない Q1005）、`timing` に `"main"` を足す。使っている間は `beginMagicUse`／`finishMagicUseOrDefer` の使用中の置き場に乗せ、`doUseHandAbility` が作った id を、データの `redirectUsedMagic { to: "tegamoto" }` の `magicUseId` に入れて解決する（マジックの使用にはしない。Q999）。`useHandAbility` に支払いの欄を足し、手札のボタンから支払いのシート（①だけ）を開く
-- 段2 の残り（12-18・Muse #1514、#1503 の後）：絞り込みの軸 `hasAccel?: true`（handActivated で cost に pay）・「【アクセル】の効果発揮後」は `ownKeywordActivated` の keyword `"accel"`（手元に置かれたときに起こす。断ってトラッシュなら起こさない Q1006）。今の器で書ける24枚のデータは Muse #1513（分類は ACCEL_CARDS.md。画像はマージ後に Claude）
-- 段1 2b（12-18・Gemini a）：ライフを減らすとき両方あれば持ち主に聞く（`lifeCores.ts` の `needsLifeSoulChoice`／`lifeSoulInclusionDecision`。`takeLifeCores` の dest に `"redirectedVoid"`＝行き先変更のボイドはソウルコアをリザーブへ Q22727、元からボイドは通常のコアだけ Q991）。**今回はアタックと効果のアクションだけ**。revive.ts（【呪滅撃】含む）・ブロックのコスト・mill.ts・vanishSave.ts・voidCoreReplace.ts は次の PR（それまでは通常のコアから外す今の挙動）
-- 段3 異魔神ブレイヴ（12-18 決定・TWELVE_GODS.md §3.1）：`CardData.braveSlots:{left,right}`（有無で異魔神を決める）・`whileCombined` に `"left"|"right"`・条件の軸 `braveBothSlots: TargetFilter`。3a（合体と門と条件）を Gemini b、3b（離れるとき・疲労・コア）はその後
+- 段1【封印】・段2【アクセル】の部品・段3 の 3a・3b は済み（形は TWELVE_GODS.md §1.5・§2.4・§3.2）。【アクセル】のカード24枚は入った
+- 残り：3c 左右の入れ替え（Gemini c が計画中）／【封印】と異魔神（61枚）のカードデータ／段2 の残りのカード（ACCEL_CARDS.md の段3 待ち）／段4 の設計
 
 ### 進行中：スマホの対戦画面（ブランチ `feat/mobile-battle-layout`。ユーザーに見せてから PR）
 
