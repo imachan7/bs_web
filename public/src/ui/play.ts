@@ -407,14 +407,17 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
         ui.paying.millDeckCount = initialMill
     }
     const levelChoosable = !actAsMagic && (card.type === "spirit" || card.type === "ultimate" || card.type === "nexus" || card.type === "brave") && substituteInstanceId === undefined && braveTargetInstanceId === undefined && soulWaiver !== true
-    initStagedPay(view, ui.paying, { forceCostStage: altAvailable || requiresSoulCore || soulPaymentChoosable, levelChoosable })
+    // ①（コスト段）から開く理由。リザーブだけで埋めて②から始める近道より優先する（#1489：近道が①を上書きし、
+    // ソウルコアでコストを払うか選べず起導などの追加効果が出なかった）
+    const startAtCostStage = altAvailable || requiresSoulCore || soulPaymentChoosable
+    initStagedPay(view, ui.paying, { forceCostStage: startAtCostStage, levelChoosable })
     // ソウルコア必須のマジック（BS31-101-2）はリザーブにあれば最初から選択状態にしておき、外すと確定できなくなる
     if (requiresSoulCore && soulInReserve && cost >= 1) {
         ui.paying.useSoulCore = true
         ui.paying.costReserve = Math.min(reserve - 1, Math.max(0, cost - 1))
     }
     // 自動でリザーブだけで払えるときは、最小の置き方まで埋めて②から始める（押すのは「召喚」1回。増やすなら②で足す）
-    if (chooseInSheet && view) fillFromReserve(view, ui.paying)
+    if (chooseInSheet && !startAtCostStage && view) fillFromReserve(view, ui.paying)
     rerender()
 }
 
