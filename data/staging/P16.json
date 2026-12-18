@@ -1,0 +1,166 @@
+[
+ {
+  "cardId": "P16-04",
+  "name": "蒼き神馬エグゼシード・ブルー",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "神皇",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 15000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印時】\nLv1･Lv2･Lv3『このスピリットのアタック時』\nBP12000以下の相手のスピリット/アルティメット1体を破壊できる。\nこの効果でスピリット/アルティメットを破壊したとき、ターンに1回、このスピリットは回復する。\nLv3『自分のアタックステップ』\nこのスピリットに赤のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "P16-11",
+  "name": "深紅の龍王ウロヴォリアス・スカーレット",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "神皇",
+   "死竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 12000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 17000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 22000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【封印】『このスピリットの召喚時』\n自分のリザーブの[ソウルコア]を自分のライフに置ける。\n【封印時】\nLv1･Lv2･Lv3『自分のターン』\n自分の各ステップの開始時、BP5000以下の相手のスピリット1体を破壊できる。\nLv2･Lv3『自分のアタックステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットによって相手のライフが減るとき、相手のライフのソウルコア以外のコアはボイドに置かれる。"
+ },
+ {
+  "cardId": "P16-21",
+  "name": "獄炎公爵ブラム・ザンド・ノワール",
+  "type": "ultimate",
+  "colors": [
+   "purple"
+  ],
+  "cost": 8,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "ultimate",
+   "ultimate",
+   "ultimate"
+  ],
+  "family": [
+   "邪神",
+   "次代",
+   "死竜"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 15000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 20000
+   },
+   {
+    "level": 5,
+    "cores": 4,
+    "bp": 25000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【召喚条件：自分のライフ3以下】\nLv3･Lv4･Lv5『このアルティメットのアタック時』\n【ソウルドライブ】このアルティメットの[ソウルコア]を ゲームから除外すると、\n相手のスピリット/ネクサスすべてのコア2個ずつを相手のトラッシュに置く。\n相手は、次の『相手のリフレッシュステップ』で、相手のトラッシュのコアすべてを相手のリザーブに戻せない。\nLv4･Lv5『このアルティメットのアタック時』\n相手のスピリット1体のコアを、1個になるように相手のトラッシュに置く。",
+  "summonConditionText": "自分のライフ3以下"
+ },
+ {
+  "cardId": "P16-27",
+  "name": "W勇者の大冒険！",
+  "type": "magic",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "P",
+  "limited": false,
+  "effect": "メイン：\n自分の手札にあるカード名に「十二神皇」を含むスピリットカード1枚を、コストを支払わずに召喚できる。\nさらに、この効果でカード名に「十二神皇エグゼシード」を含むスピリットを召喚したとき、自分の手札にあるカード名に「十二神皇ゲイル・フェニックス」を含むスピリットカード1枚を、コストを支払わずに召喚できる。\nフラッシュ：\nこのターンの間、スピリット1体をBP+3000する。"
+ }
+]
