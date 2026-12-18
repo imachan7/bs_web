@@ -5,7 +5,7 @@ import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
 import { handGainDenial } from "../handGate"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
-import { isMagicCard } from "../../../../shared/rules"
+import { cardHasAccel, isMagicCard } from "../../../../shared/rules"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "../summonSurcharge"
 import { askSummonCores, summonPayPlan } from "../summonCores"
 import { askSummonMillCount } from "../summonMillCost"
@@ -148,6 +148,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.keisho === true && !card.effects.some((e) => e.kind === "exTrashReduction")) return false
     if (pick.hasBurst === true && !card.effects.some((e) => e.kind === "burst")) return false
     if (pick.hasSBurst === true && !card.effects.some((e) => e.kind === "burst" && e.sBurst === true)) return false
+    if (pick.hasAccel === true && !cardHasAccel(card)) return false
     if (pick.burstEvent !== undefined && !card.effects.some((e) => e.kind === "burst" && e.event === pick.burstEvent)) return false
     return true
 }

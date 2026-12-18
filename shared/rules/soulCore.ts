@@ -3,6 +3,7 @@
 // すべてここの判定関数1つを通す。居場所の正は PlayerState.soulCore のポインタで、
 // 個体の soulCoreOn はその写し（moveSoulCore だけが両方を書く）。
 import type { CardInstance, PlayerId } from "../../server/src/type"
+import type { SoulCoreZoneCond } from "../../server/src/types/soulCoreCond"
 import type { Board } from "../board"
 import { hostsOf } from "./level"
 
@@ -25,11 +26,11 @@ export function selfHasSoulCore(board: Board, inst: CardInstance | null | undefi
 }
 
 // 自分／相手の[ソウルコア]が指定の場所にあるか（部品 E）。
-// zone:"field" はスピリット・アルティメット・ネクサスの上（ポインタの instance）
+// zone:"field" はスピリット・アルティメット・ネクサスの上（ポインタの instance）、"life" はライフ（【封印中】）
 export function soulCoreInZone(
     board: Board,
     pid: PlayerId,
-    spec: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" },
+    spec: SoulCoreZoneCond,
 ): boolean {
     const targetPid: PlayerId = spec.whose === "own" ? pid : pid === "p1" ? "p2" : "p1"
     const soul = board.players[targetPid].soulCore

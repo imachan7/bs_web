@@ -6,6 +6,7 @@ import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effe
 import { braveBothSlotsMet } from "./imajin"
 import { activeConstraints } from "./constraints"
 import type { AuraCondition } from "../../server/src/types/auraCondition"
+import type { SoulCoreZoneCond } from "../../server/src/types/soulCoreCond"
 import { checkAuraCondition } from "./bp"
 import { rensaIgnoresCondition } from "./rensa"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
@@ -60,7 +61,7 @@ export function entryActive(
     // condition の { soulCoreIn } も同じ形でここで読む（F5。継続の器 levelCostMod に条件欄を足すだけで
     // 済むようにする。誘発・起動・globalConstraint の同名条件は各読み側でも見るが二重確認になるだけ）
     if (effect.condition !== null && typeof effect.condition === "object" && "soulCoreIn" in effect.condition) {
-        const spec = (effect.condition as { soulCoreIn?: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } }).soulCoreIn
+        const spec = (effect.condition as { soulCoreIn?: SoulCoreZoneCond }).soulCoreIn
         if (spec !== undefined && !soulCoreInZone(board, pid, spec)) return false
     }
     // condition の { selfLinedUp } も同じ形でここで読む（N9。マイユニットで並べられている間だけ）

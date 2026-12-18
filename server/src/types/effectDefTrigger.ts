@@ -1,6 +1,7 @@
 // 効果の定義のうち、事象で起きる誘発（召喚時・ステップ・盤面の出来事・破壊時の復活など）
 import type { BurstDestroyedCond, BurstEvent, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, FieldEvent, Keyword, Phase, ResolvedTargetFilter, SelfRelativeBpFilter, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { SummonedFrom } from "./cardInstance"
+import type { SoulCoreZoneCond } from "./soulCoreCond"
 
 // partnerFilter の maxBp だけ、ResolvedTargetFilter に無い "subjectBp"（イベント主体の実効BP以下）を書ける。
 // 主体はイベントごとに違う（ownSpiritBlocked＝ブロックされた側）ので、解決は fieldEventTriggers が主体を見て行う
@@ -28,7 +29,7 @@ export type EffectDefTrigger =
           step: "end" | "attack" // 戻るステップ（"end"＝自分のエンドステップ、"attack"＝自分のアタックステップ開始時）
           maxCount?: number // cardIdごとの1ターンの上限枚数
           oncePerTurnByName?: true // カード名ごとにターン1回（同名別版も候補に含め、複数枚あれば持ち主が1枚選ぶ。Q26143）
-          condition?: { soulCoreIn: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } } // あれば集める時点で[ソウルコア]の居場所を満たすときだけ戻る（BS34-080-1）
+          condition?: { soulCoreIn: SoulCoreZoneCond } // あれば集める時点で[ソウルコア]の居場所を満たすときだけ戻る（BS34-080-1）
       }
     | {
           id: string
@@ -103,7 +104,7 @@ export type EffectDefTrigger =
               | { ownAllHaveFamily: string }
               | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } } // AuraCondition.ownTeamAtLeast と同じ判定。restedOnly 指定時は疲労状態の個体だけを数える
               | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれているとき（部品 A）
-              | { soulCoreIn: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } } // [ソウルコア]の居場所（部品 E）
+              | { soulCoreIn: SoulCoreZoneCond } // [ソウルコア]の居場所（部品 E）
               | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } } // 直近の《継召》で除外したカードを数える
               | { summonedBy: string } // CardInstance.summonedBy と突合
               | { selfHasBraveNamed: string } // 発火したスピリット（合体スピリットのホスト）に、このカード名のブレイヴが合体している
@@ -188,7 +189,7 @@ export type EffectDefTrigger =
               | { ownAllHaveTeam: string } // triggered/activated と同じ判定
               | { ownAllHaveFamily: string }
               | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれているとき（部品 A）
-              | { soulCoreIn: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } } // [ソウルコア]の居場所（部品 E）
+              | { soulCoreIn: SoulCoreZoneCond } // [ソウルコア]の居場所（部品 E）
               | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } } // 直近の《継召》で除外したカードを数える
               | { summonedBy: string } // CardInstance.summonedBy と突合
               | { ownFieldOnlyColor: Color; spiritsOnly?: true } // 自分のフィールドが指定色1色だけ
@@ -378,7 +379,7 @@ export type EffectDefTrigger =
               | { ownBurstSet: boolean } // false 指定時はしていない間だけ
               | { lifeReducedAtLeast: number } // Q22606：1度の減少数で見る
               | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（BS31-CP01-1。集める時点で判定し、列の解決中に移っても集めた分は発揮する＝triggered 側と同じ）
-              | { soulCoreIn: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } } // [ソウルコア]の居場所（部品 E）
+              | { soulCoreIn: SoulCoreZoneCond } // [ソウルコア]の居場所（部品 E）
               | { ownCoresTotalAtLeast: number } // 自分のフィールド/リザーブ/トラッシュのコア合計（ソウルコアも含む。集める時点で判定。BS32-XX01-2）
               | { selfLinedUp: true } // N9：発生源自身がマイユニットで並べられている間だけ（そのアタックの終わりまで。BSC23-032-2）
               | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たすとき

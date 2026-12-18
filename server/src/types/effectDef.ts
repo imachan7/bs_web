@@ -6,6 +6,7 @@ import type {
 import type { EffectDefTrigger } from "./effectDefTrigger"
 import type { EffectDefContinuous } from "./effectDefContinuous"
 import type { EffectDefCost } from "./effectDefCost"
+import type { SoulCoreZoneCond } from "./soulCoreCond"
 export type { EffectDefCost } from "./effectDefCost"
 export type { EffectDefContinuous } from "./effectDefContinuous"
 export type { EffectDefTrigger } from "./effectDefTrigger"
@@ -18,7 +19,7 @@ export type ActivatedCondition =
     | { ownAllHaveFamily: string }
     | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } }
     | { selfHasSoulCore: true }
-    | { soulCoreIn: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } }
+    | { soulCoreIn: SoulCoreZoneCond }
     | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } }
     | { selfRested: true }
     | { summonedBy: string }
@@ -96,7 +97,7 @@ export type EffectDef =
           kind: "flashSummonFromHand" // 手札のこのカードは phaseTurn の間、フラッシュで【神速】と同じく召喚できる（支払いはリザーブ。shared の flashSummonFromHandNow）
           levels: null
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
-          condition?: { ownLifeLostThisTurn?: true; ownTrashAllColor?: Color; ownTrashHasFamily?: string; ownAllHaveTeam?: string; soulCoreIn?: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } } // 書いたものをすべて満たすときだけ召喚できる。ownTrashAllColor＝自分のトラッシュのカードすべてがその色（0枚は成立。ownTrashOnlyColor と同じ空虚な真）／ownAllHaveTeam＝自分のスピリット/ネクサスすべてがそのチーム
+          condition?: { ownLifeLostThisTurn?: true; ownTrashAllColor?: Color; ownTrashHasFamily?: string; ownAllHaveTeam?: string; soulCoreIn?: SoulCoreZoneCond } // 書いたものをすべて満たすときだけ召喚できる。ownTrashAllColor＝自分のトラッシュのカードすべてがその色（0枚は成立。ownTrashOnlyColor と同じ空虚な真）／ownAllHaveTeam＝自分のスピリット/ネクサスすべてがそのチーム
           oncePerTurn?: true
           onceScope?: "name" // 「自身は同じカード名のこの効果をターンに1回しか使えない」。この許可で召喚した時に枠を消費する（GameEngine.summon）
       }

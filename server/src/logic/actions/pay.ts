@@ -261,6 +261,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     redirectUsedMagic: () => true,
     // soulDriveActivated：ソウルドライブの発揮を伝える内部専用（pay が then の後ろに積む）
     soulDriveActivated: () => true,
+    // fuuinActivated：封印の発揮を伝える内部専用（moveSoulCore ハンドラが移動・消滅の後ろに積む）
+    fuuinActivated: () => true,
+    // accelActivated：アクセルの発揮を伝える内部専用（redirectUsedMagic ハンドラが手元置きの後ろに積む）
+    accelActivated: () => true,
     // keywordActivatedInternal：起動効果の解決完了を伝える内部専用（doActivateAbility が末尾に積む）
     keywordActivatedInternal: () => true,
     // resolveSoulCoreTrashedAfterEffect：内部専用

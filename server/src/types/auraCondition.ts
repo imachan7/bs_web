@@ -1,6 +1,7 @@
 // 継続効果が発揮される条件 AuraCondition
 import { TargetFilter } from "./targetFilter";
 import { Keyword } from "./keyword";
+import type { SoulCoreZoneCond } from "./soulCoreCond";
 import { Color, FamilyFilter, ResolvedTargetFilter, SelfRelativeBpFilter } from "../type";
 
 // 常時BP修正（オーラ）の発動条件。満たすときのみ amount を適用する。
@@ -11,7 +12,7 @@ export type AuraCondition =
     | { firstBattleOfTurn: true } // どちらのターンでもよい
     | { ownAttacksAtLeast: number } // 自分のターン中で、このターンのアタック回数（宣言済みの今のアタックを含む）がN回以上（26RBS02-057「ターンのN回目以降のアタックなら」）
     | { selfHasSoulCore: true } // 発生源自身（合体中のブレイヴはホスト）に[ソウルコア]が置かれている間（部品 A）
-    | { soulCoreIn: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } } // 自分／相手の[ソウルコア]が指定の場所にある間（部品 E）
+    | { soulCoreIn: SoulCoreZoneCond } // 自分／相手の[ソウルコア]が指定の場所にある間（部品 E）
     | "ownReserveNotEmpty" // 自分のリザーブが1個以上
     | { selfBpAtMost: number } // 発生源自身の実効BPがこの値以下の間（kind:"constraint" の condition だけが発生源を渡す。26RBS02-001「このスピリットがBP3000以下なら、アタック/ブロックできない」）
     | { selfBpAtLeast: number } // 発生源自身の実効BPがこの値以上の間（kind:"constraint" の condition だけが発生源を渡す。BS34-059-2「このスピリットがBP20000以上のとき」）
