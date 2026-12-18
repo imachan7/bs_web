@@ -15,7 +15,9 @@ import { doSummonFromTegamoto } from "./tegamotoSummon"
 import { presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 import { doTrashSummon } from "./trashSummon"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
-import { exSymbolsOfTrashCard, findSokuFreeSummonSource, selfSetCost, summonSurcharge } from "../../../shared/cost"
+import { exSymbolsOfTrashCard, findSokuFreeSummonSource, handAbilityEffectiveCost, selfSetCost, summonSurcharge } from "../../../shared/cost"
+import { beginMagicUse, finishMagicUseOrDefer } from "./magic/inUse"
+import { bindMagicUseId } from "./magic/usedTriggers"
 import type { CardInstance, Color, EffectAction, EffectDef, GameAction, GameState, PaySource, PlayerId } from "../type"
 import { settleAllDerived } from "./derivedSettle"
 import {
@@ -385,7 +387,7 @@ function dispatchAction(
             return error
         }
         case "useHandAbility":
-            return doUseHandAbility(state, pid, action.handIndex, action.effectId)
+            return doUseHandAbility(state, pid, action.handIndex, action.effectId, action.paySources, action.paySoulCoreFromReserve)
         case "swapSoulCore":
             return doSwapSoulCore(state, pid, action.fromInstanceId, action.toInstanceId)
         case "moveCore":
@@ -1112,10 +1114,16 @@ export const MAGIC_FREE_OPTIONS = ["コストを支払わずに使用する", "�
 // 体数と読み違えると正しく渡された対象まで捨ててしまうため
 export const COUNT_IS_BODIES = new Set(["destroy", "exhaust", "return"])
 
-// 手札から使うフラッシュ（kind:"handActivated"）。マジックではないので「マジックを使用したとき」系の誘発は出さず、【氷壁】の対象にもならない（resolveMagic 経由ではない）。
-// 解決には srcColors=このカードの色／srcType="spirit" を必ず渡す（装甲・効果耐性が効くように。anySide の候補集めがこれを見る）
-function doUseHandAbility(state: GameState, pid: PlayerId, handIndex: number, effectId: string): string | null {
-    const error = validateUseHandAbility(state, pid, handIndex, effectId)
+// 手札から使う効果（kind:"handActivated"）。マジックの使用ではないので「マジックを使用したとき」系の誘発は出さず、【氷壁】の対象にもならない（Q999）。
+function doUseHandAbility(
+    state: GameState,
+    pid: PlayerId,
+    handIndex: number,
+    effectId: string,
+    paySources?: PaySource[],
+    paySoulCoreFromReserve?: boolean,
+): string | null {
+    const error = validateUseHandAbility(state, pid, handIndex, effectId, paySources, paySoulCoreFromReserve)
     if (error) return error
 
     const player = state.players[pid]
@@ -1128,16 +1136,33 @@ function doUseHandAbility(state: GameState, pid: PlayerId, handIndex: number, ef
     if (!effect) return "効果が見つかりません"
     noteCoverage(effect, "handActivated")
 
-    // コスト：手札にあるこのカード自身を破棄する（現状これのみ対応）
-    if (effect.cost.discardSelf) {
+    if ("discardSelf" in effect.cost) {
         player.hand.splice(handIndex, 1)
         player.trashCards.push(cardId)
         log(state, `${player.name}は手札の${card.name}を破棄して効果を発動した。`)
+        resolveAction(state, pid, null, markPayConfirmed(effect.action), undefined, card.colors, "spirit", undefined, undefined, cardId)
+        if (effect.timing === "flash") passFlashPriority(state, pid)
+        return null
     }
 
-    resolveAction(state, pid, null, markPayConfirmed(effect.action), undefined, card.colors, "spirit", undefined, undefined, cardId)
-    passFlashPriority(state, pid)
-    return null
+    if ("pay" in effect.cost) {
+        const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card)
+        payCostWithSoul(state, pid, cost, paySources, 0, paySoulCoreFromReserve)
+        player.hand.splice(handIndex, 1)
+        // 解決し終えるまでは使用中（手元へ行かなければ finishMagicUseOrDefer でトラッシュへ置く。Q998・Q1006）
+        const magicUseId = beginMagicUse(state, pid, cardId)
+        log(state, `${player.name}は手札の${card.name}の効果を使用した。（コスト${cost}）`)
+        // 本文に「〜することで」がある場合は確認を出して断れるようにするため、markPayConfirmed は掛けない（Q1006）
+        const boundAction = bindMagicUseId(effect.action, magicUseId)
+        const srcType = effect.asSpiritEffect ? "spirit" : card.type
+        resolveAction(state, pid, null, boundAction, undefined, card.colors, srcType, undefined, undefined, cardId)
+        finishMagicUseOrDefer(state, magicUseId)
+        if (effect.timing === "flash") passFlashPriority(state, pid)
+        return null
+    }
+
+    const exhaustive: never = effect.cost
+    throw new Error(`未対応の handActivated cost: ${String(exhaustive)}`)
 }
 
 // メインステップの任意合体（docs/design/BRAVE.md §6.4）

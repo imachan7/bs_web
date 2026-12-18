@@ -257,6 +257,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     loseGame: () => true,
     // settleDerived：区切り自体はいつでも置ける（BS28-034/083 の pay の then に含む。判定表に無いと canPayResolve が偽になる）
     settleDerived: () => true,
+    // この効果発揮後の行き先なので、払えるかの判定には関わらない（COST_MODEL の A と B は効果の本体）
+    redirectUsedMagic: () => true,
     // soulDriveActivated：ソウルドライブの発揮を伝える内部専用（pay が then の後ろに積む）
     soulDriveActivated: () => true,
     // keywordActivatedInternal：起動効果の解決完了を伝える内部専用（doActivateAbility が末尾に積む）
