@@ -1,0 +1,118 @@
+[
+  {
+    "cardId": "SJ16-11",
+    "name": "全魔神",
+    "type": "brave",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "異魔神",
+      "機竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト3以上\n【右合体時】『このスピリットのアタック時』\n相手のデッキを上から1枚破棄できる。\nこの効果でスピリットカードが破棄されたとき、このスピリットはブロックされない。\n左合体条件：コスト3以上\n【左合体時】『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体をデッキの上に戻すことで、自分はデッキから1枚ドローする。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト3以上",
+    "braveSlots": {
+      "left": {
+        "minCost": 3
+      },
+      "right": {
+        "minCost": 3
+      }
+    },
+    "effects": [
+      {
+        "id": "SJ16-11-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "right",
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": "spirit"
+                }
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "unblockable"
+                  }
+                ],
+                "duration": "battle",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SJ16-11-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "deckTop",
+            "count": 1,
+            "filter": {
+              "maxBp": 5000
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,784 @@
+[
+  {
+    "cardId": "BS36-057",
+    "name": "火魔神",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "green"
+    ],
+    "family": [
+      "異魔神",
+      "機竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト3以下\n【右合体時】『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\n左合体条件：コスト3以下\n【左合体時】『このスピリットのアタック時』\nボイドからコア1個を自分のスピリットに置く。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト3以下",
+    "braveSlots": {
+      "left": {
+        "maxCost": 3
+      },
+      "right": {
+        "maxCost": 3
+      }
+    },
+    "effects": [
+      {
+        "id": "BS36-057-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "right",
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS36-057-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-058",
+    "name": "妖魔神",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "yellow"
+    ],
+    "family": [
+      "異魔神",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト4以下\n【右合体時】『このスピリットのアタック時』\n相手のスピリットのコア1個を相手のリザーブに置く。\n左合体条件：コスト4以下\n【左合体時】『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-5000する。\nこの効果でBP0になったスピリットを破壊する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "コスト4以下",
+    "braveSlots": {
+      "left": {
+        "maxCost": 4
+      },
+      "right": {
+        "maxCost": 4
+      }
+    },
+    "effects": [
+      {
+        "id": "BS36-058-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "right",
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS36-058-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 1
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "lastBpBuffTarget": true,
+                "maxBp": 0
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-059",
+    "name": "牙魔神",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [
+      "異魔神",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト3以下\n【右合体時】『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のリザーブに置く。\n左合体条件：コスト3以下\n【左合体時】『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "コスト3以下",
+    "braveSlots": {
+      "left": {
+        "maxCost": 3
+      },
+      "right": {
+        "maxCost": 3
+      }
+    },
+    "effects": [
+      {
+        "id": "BS36-059-e1",
+        "kind": "triggered",
+        "trigger": "onLifeDealt",
+        "heading": "attack",
+        "levels": null,
+        "whileCombined": "right",
+        "optional": false,
+        "action": {
+          "type": "lifeCrush",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS36-059-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 5000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-060",
+    "name": "狼魔神",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "white"
+    ],
+    "family": [
+      "異魔神",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト4以下\n【右合体時】『このスピリットのアタック時』\nこのスピリットをBP+5000する。\n左合体条件：コスト4以下\n【左合体時】『このスピリットのブロック時』\nこのスピリットをBP+5000する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以下",
+    "braveSlots": {
+      "left": {
+        "maxCost": 4
+      },
+      "right": {
+        "maxCost": 4
+      }
+    },
+    "effects": [
+      {
+        "id": "BS36-060-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "right",
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 5000
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      },
+      {
+        "id": "BS36-060-e2",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 5000
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-061",
+    "name": "霊銀魔神",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "異魔神",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト4以上\n【右合体時】『このスピリットのアタック時』\nこのスピリットは相手の合体していないスピリットからブロックされない。\n左合体条件：コスト4以上\n【左合体時】『このスピリットのアタック時』\nこのスピリットはLv1/Lv2の相手のスピリットからブロックされない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 4
+      }
+    },
+    "effects": [
+      {
+        "id": "BS36-061-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "right",
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "unblockable",
+              "opponentOnly": true,
+              "from": {
+                "uncombined": true
+              }
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      },
+      {
+        "id": "BS36-061-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "unblockable",
+              "opponentOnly": true,
+              "from": {
+                "level": [
+                  1,
+                  2
+                ]
+              }
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-062",
+    "name": "プリン魔神",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "yellow"
+    ],
+    "family": [
+      "異魔神",
+      "菓族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト4以下\n【右合体時】『このスピリットのアタック時』\n自分の手札/トラッシュにあるコスト3以下のスピリットカード1枚をコストを支払わずに召喚できる。\n左合体条件：コスト4以下\n【左合体時】『このスピリットのアタック時』\nこのターンの間、コスト7以下の自分のスピリットすべてをBP+5000する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "コスト4以下",
+    "braveSlots": {
+      "left": {
+        "maxCost": 4
+      },
+      "right": {
+        "maxCost": 4
+      }
+    },
+    "effects": [
+      {
+        "id": "BS36-062-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "right",
+        "optional": true,
+        "action": {
+          "type": "summon",
+          "from": "hand",
+          "alsoFrom": "trash",
+          "declinable": true,
+          "costFilter": {
+            "max": 3
+          }
+        }
+      },
+      {
+        "id": "BS36-062-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 5000
+            }
+          ],
+          "duration": "turn",
+          "all": true,
+          "side": "own",
+          "filter": {
+            "cost": {
+              "max": 7
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-063",
+    "name": "天魔神",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "異魔神",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト4以上\n【右合体時】『このスピリットのアタック時』\nBP6000以下の相手のスピリット1体を破壊する。\nそうしたとき、相手のネクサス1つを破壊する。\n左合体条件：コスト4以上\n【左合体時】『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-4000する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 4
+      }
+    },
+    "effects": [
+      {
+        "id": "BS36-063-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "right",
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 6000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "destroy",
+                "nexus": "only",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS36-063-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": false,
+        "action": {
+          "type": "bpMinus",
+          "amount": 4000,
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-064",
+    "name": "蝦魔神",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "異魔神",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト4以下\n【右合体時】『このスピリットのアタック時』\n自分はデッキから2枚ドローする。\nその後、自分は手札2枚を破棄する。\n左合体条件：コスト4以下\n【左合体時】『このスピリットのアタック時』\n相手のスピリット1体を指定する。\nこのターンの間、そのスピリットはブロックできない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以下",
+    "braveSlots": {
+      "left": {
+        "maxCost": 4
+      },
+      "right": {
+        "maxCost": 4
+      }
+    },
+    "effects": [
+      {
+        "id": "BS36-064-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "right",
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS36-064-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "designate",
+              "side": "opponent",
+              "count": 1
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "cantBlock"
+                }
+              ],
+              "duration": "turn",
+              "target": "lastTargets"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-065",
+    "name": "青銅魔神",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "blue"
+    ],
+    "family": [
+      "異魔神",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト4以上\n【右合体時】『このスピリットのアタック時』\n相手のデッキを上から3枚破棄する。\n左合体条件：コスト4以上\n【左合体時】『このスピリットのアタック時』\nコスト4以下の相手のスピリット1体をデッキの上に戻す。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 4
+      }
+    },
+    "effects": [
+      {
+        "id": "BS36-065-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "right",
+        "optional": false,
+        "action": {
+          "type": "discard",
+          "from": "deck",
+          "side": "opponent",
+          "count": 3
+        }
+      },
+      {
+        "id": "BS36-065-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckTop",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 4
+            }
+          }
+        }
+      }
+    ]
+  }
+]

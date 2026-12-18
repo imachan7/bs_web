@@ -370,5 +370,440 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS38-CP03",
+    "name": "爆魔神",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [
+      "異魔神",
+      "機竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n左右合体条件：コスト4以上\n【左合体時/右合体時】『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊する。\n【ダブルドライブ】このブレイヴの左右に系統：「神皇」/「十冠」を持つスピリットが合体しているとき、さらに、自分はデッキから1枚ドローし、ボイドからコア1個をこのスピリットに置く。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "effects": [
+      {
+        "id": "BS38-CP03-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 5000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "braveBothSlots": {
+                  "family": [
+                    "神皇",
+                    "十冠"
+                  ]
+                }
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "draw",
+                    "count": 1
+                  },
+                  {
+                    "type": "placeCores",
+                    "from": "void",
+                    "to": "spirit",
+                    "target": "self",
+                    "count": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 4
+      }
+    }
+  },
+  {
+    "cardId": "BS38-CP08",
+    "name": "海魔神",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異魔神",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C,CP",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nLv1『このブレイヴの召喚時』\n自分の手札にある、系統：「異合」/「殻人」を持つスピリットカード1枚ずつを、コストを支払わずに召喚できる。\n左右合体条件：コスト4以上",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "effects": [
+      {
+        "id": "BS38-CP08-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "declinable": true,
+          "from": "hand",
+          "dest": "summon",
+          "count": 2,
+          "picks": [
+            {
+              "cardType": "spirit",
+              "family": "異合"
+            },
+            {
+              "cardType": "spirit",
+              "family": "殻人"
+            }
+          ]
+        }
+      }
+    ],
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 4
+      }
+    }
+  },
+  {
+    "cardId": "BS38-RV022",
+    "name": "砲凰竜フェニック・キャノン",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "white",
+      "white"
+    ],
+    "family": [
+      "異魔神",
+      "星魂",
+      "機竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nLv1『このブレイヴの召喚時』\nBP7000以下の相手のスピリット1体と、相手のネクサス1つを破壊する。\nまたは、自分の手札にある赤の異魔神ブレイヴカード1枚を、コストを支払わずに召喚できる。\n右合体条件：コスト5以上\n左合体条件：コスト3以上",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveSlots": {
+      "left": {
+        "minCost": 3
+      },
+      "right": {
+        "minCost": 5
+      }
+    },
+    "effects": [
+      {
+        "id": "BS38-RV022-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "BP7000以下の相手のスピリット1体と相手のネクサス1つを破壊する",
+              "actions": [
+                {
+                  "type": "simultaneous",
+                  "actions": [
+                    {
+                      "type": "destroy",
+                      "count": 1,
+                      "filter": {
+                        "maxBp": 7000
+                      }
+                    },
+                    {
+                      "type": "destroy",
+                      "nexus": "only",
+                      "count": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "手札の赤の異魔神ブレイヴカード1枚を召喚する",
+              "actions": [
+                {
+                  "type": "summon",
+                  "declinable": true,
+                  "from": "hand",
+                  "bravesOnly": true,
+                  "pick": {
+                    "color": "red",
+                    "family": "異魔神"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-RV023",
+    "name": "黒翼竜バーン・クロウ",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "異魔神",
+      "星魂",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト5以上\n【右合体時】『このスピリットのアタック時』\n相手のスピリットのコア1個を相手のリザーブに置く。\nこの効果でスピリットが消滅したとき、相手のネクサス1つを破壊する。\n左合体条件：コスト4以上\n【左合体時】『このスピリットのアタック時』\n相手のスピリットのコア1個を相手のリザーブに置くことで、自分はデッキから1枚ドローする。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 5
+      }
+    },
+    "effects": [
+      {
+        "id": "BS38-RV023-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "right",
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "lastEmptied": true
+              },
+              "then": {
+                "type": "destroy",
+                "nexus": "only",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS38-RV023-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "count": 1
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-RV025",
+    "name": "ポッポール",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "異魔神",
+      "星魂",
+      "歌鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n左右合体条件：コスト3以下\n【左合体時/右合体時】『このスピリットの破壊時』\n破壊されたスピリットを分離し、そのスピリットだけを手札に戻す。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "effects": [
+      {
+        "id": "BS38-RV025-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1
+        ],
+        "scope": "self",
+        "whileCombined": true,
+        "revived": {
+          "toHand": true,
+          "braveStay": "refreshed"
+        },
+        "when": {}
+      }
+    ],
+    "braveSlots": {
+      "left": {
+        "maxCost": 3
+      },
+      "right": {
+        "maxCost": 3
+      }
+    }
   }
 ]
