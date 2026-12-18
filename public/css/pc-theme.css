@@ -5262,6 +5262,88 @@
         animation: pcVfxVanishDissolve 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
+    /* ソウルドライブ：ソウルコアがその場で割れて消える演出（画面揺れなし・pointer-events: none） */
+    @keyframes pcVfxSoulHalfLeft {
+        0% { transform: translate(0, 0) rotate(0deg) scale(1.12); opacity: 1; filter: brightness(1.5); }
+        22% { transform: translate(-2px, 0) rotate(-3deg) scale(1.15); opacity: 1; filter: brightness(1.7); }
+        100% { transform: translate(-24px, -10px) rotate(-24deg) scale(0.65); opacity: 0; filter: brightness(1); }
+    }
+    @keyframes pcVfxSoulHalfRight {
+        0% { transform: translate(0, 0) rotate(0deg) scale(1.12); opacity: 1; filter: brightness(1.5); }
+        22% { transform: translate(2px, 0) rotate(3deg) scale(1.15); opacity: 1; filter: brightness(1.7); }
+        100% { transform: translate(24px, 10px) rotate(24deg) scale(0.65); opacity: 0; filter: brightness(1); }
+    }
+    @keyframes pcVfxSoulCrack {
+        0% { transform: translate(-50%, -50%) scaleY(0.1); opacity: 0; }
+        18% { transform: translate(-50%, -50%) scaleY(1.1); opacity: 1; }
+        55% { transform: translate(-50%, -50%) scaleY(1.25); opacity: 0.7; }
+        100% { transform: translate(-50%, -50%) scaleY(1.35); opacity: 0; }
+    }
+    @keyframes pcVfxSoulRing {
+        0% { transform: translate(-50%, -50%) scale(0.35); opacity: 0.95; }
+        100% { transform: translate(-50%, -50%) scale(1.85); opacity: 0; }
+    }
+    @keyframes pcVfxSoulShard {
+        0% { transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(0.9); opacity: 0; }
+        18% { transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(1); opacity: 1; }
+        100% { transform: translate(calc(-50% + var(--sx, 24px)), calc(-50% + var(--sy, -18px))) rotate(calc(var(--rot, 0deg) + 65deg)) scale(0.25); opacity: 0; }
+    }
+    .pc-vfx-soul-shatter {
+        position: absolute;
+        width: 52px;
+        height: 52px;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        z-index: 72;
+    }
+    .pc-vfx-soul-half {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        pointer-events: none;
+    }
+    .pc-vfx-soul-half.is-left {
+        clip-path: polygon(0 0, 56% 0, 44% 52%, 58% 100%, 0 100%);
+        animation: pcVfxSoulHalfLeft 0.76s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-soul-half.is-right {
+        clip-path: polygon(56% 0, 100% 0, 100% 100%, 58% 100%, 44% 52%);
+        animation: pcVfxSoulHalfRight 0.76s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-soul-crack {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 3px;
+        height: 58px;
+        background: linear-gradient(180deg, transparent 0%, #FFF7D6 22%, #F5B942 52%, #FFF7D6 78%, transparent 100%);
+        box-shadow: 0 0 8px rgba(245, 185, 66, 0.85);
+        animation: pcVfxSoulCrack 0.56s ease-out forwards;
+    }
+    .pc-vfx-soul-ring {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        border: 2.5px solid #F5B942;
+        box-shadow: 0 0 10px rgba(245, 185, 66, 0.55);
+        animation: pcVfxSoulRing 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-soul-shard {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 9px;
+        height: 5px;
+        background: linear-gradient(135deg, #FFF5CC 0%, #E6A635 65%, #A66516 100%);
+        clip-path: polygon(50% 0, 100% 50%, 45% 100%, 0 40%);
+        animation: pcVfxSoulShard 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
     @keyframes pcVfxBounceRipple {
         0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0.95; }
         100% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
@@ -6571,6 +6653,17 @@
     .pc-vfx-clash-name {
         max-width: 110px;
         font-size: 10px;
+    }
+    .pc-vfx-soul-shatter {
+        width: 42px;
+        height: 42px;
+    }
+    .pc-vfx-soul-crack {
+        height: 46px;
+    }
+    .pc-vfx-soul-ring {
+        width: 38px;
+        height: 38px;
     }
     .pc-vfx-phase-ribbon.is-center {
         padding: 9px 18px;

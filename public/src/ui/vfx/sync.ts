@@ -4,7 +4,7 @@ import { CARD_TYPE_LABELS } from "../../../../data/constants"
 import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
 import { master, onLeaveVfx } from "../../renderer"
-import { releaseDeferredStat } from "../deferredStats"
+import { holdDeferredStat, notifyDeferredStats, releaseDeferredStat } from "../deferredStats"
 import { getAllDeckCoverIds, SYMBOL_IMG } from "../deckVisuals"
 import { blockObligationReason } from "../infoPanels"
 import { drawAttackVector, playDrawVfx, playEffectPlateVfx, playRevealCardsVfx, showPhaseRibbon } from "./battle"
@@ -13,7 +13,7 @@ import { COLOR_HEX, KEYWORD_VFX_MAP, activeAttackRibbonTimer, snap } from "./com
 import { playKeywordVfx } from "./keywords"
 import { playMagicCastVfx } from "./magic"
 import { centerInBoard, ensureLayers, playVfxQueue, resolveAceSpec, stopVfxQueue } from "./queue"
-import { playBounceToHandVfx, playDeckMillVfx, playDestroyVfx, playReturnToDeckVfx } from "./removal"
+import { playBounceToHandVfx, playDeckMillVfx, playDestroyVfx, playReturnToDeckVfx, playSoulCoreShatterVfx, resolveLeaveOrigin, resolveSoulCoreOrigin } from "./removal"
 import { captureCardStates, consumeOwnCoreSpend, playCardStateChangeVfx, pruneOwnCoreSpends } from "./stateChange"
 import { playLandingPulse, showAceSummonCutin } from "./summon"
 import { playUltimateTriggerVfx } from "./uTrigger"
@@ -21,7 +21,6 @@ import { classifyEffectEvent, playAttackDeclaration, playBlockClash, playCardEff
 import { SignatureSpec } from "./common"
 import { PASSIVE_KEYWORDS, detectKeywordFromText } from "./keywords"
 import { VfxQueueStep, captureCardRects, cardElementById, collectFieldInstances, currentVfxMode, enqueueVfxSteps, isPcVfxEnabled, primaryColorOf, secondaryColorOf } from "./queue"
-import { resolveLeaveOrigin } from "./removal"
 
 // 効果の結果が1行で、場のカードが増えたり減ったりしないもの（ドロー・トラッシュから戻す・BP・回復・疲労・コアの移動など）は軽い効果とし、
 // 演出の表示時間を短くする（2026-12-03 ユーザー指摘：処理がほとんど無い効果で待ちすぎる）
@@ -61,6 +60,7 @@ export function resetBattleVfx(): void {
         burstCardId: { p1: null, p2: null },
         burstRevealed: { p1: false, p2: false },
         trashLen: { p1: 0, p2: 0 },
+        soulCore: { p1: null, p2: null },
     }
     document.getElementById("pc-vfx-layer")?.remove()
 }
@@ -267,6 +267,14 @@ export function previewBattleVfx(kind: string): void {
     }
     if (kind === "reveal-vfx") {
         playRevealCardsVfx(["BS01-001", "SD01-033", "BS14-099"], true)
+        return
+    }
+    if (kind === "soul-shatter") {
+        const myCard = document.querySelector<HTMLElement>("#my-spirits .card")
+        const pos = (myCard ? centerInBoard(myCard) : null)
+            ?? resolveSoulCoreOrigin({ zone: "reserve" }, true)
+            ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 }
+        playSoulCoreShatterVfx(pos)
         return
     }
 
@@ -677,6 +685,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
             burstCardId: { p1: view.players.p1.burst, p2: view.players.p2.burst },
             burstRevealed: { p1: view.players.p1.burstRevealed, p2: view.players.p2.burstRevealed },
             trashLen: { p1: view.players.p1.trashCards.length, p2: view.players.p2.trashCards.length },
+            soulCore: { p1: view.players.p1.soulCore, p2: view.players.p2.soulCore },
         }
         if (isPcVfxEnabled() && currentVfxMode() === "on" && view.turn === 1 && !view.winner) {
             const mine = view.turnPlayer === view.you
@@ -716,12 +725,15 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
         }
 
         // 1. 新規召喚・配置の検出（エースはカットイン、通常召喚・配置も着地演出としてキューに載せる）
+        //    合体していたブレイヴをスピリット状態で場に残しただけ（braveRemained）のときは召喚ではないので除外する（#1500）
+        const braveRemainedIds = new Set(newEvents.filter((e) => e.type === "braveRemained").map((e) => e.instanceId))
         const newlyEntered = allInsts.filter((item) => !snap.current.fieldIds.has(item.inst.instanceId))
         if (newlyEntered.length > 0) {
             const manualCovers = getAllDeckCoverIds()
             let aceCandidate: { item: (typeof newlyEntered)[number]; card: CardData; spec: SignatureSpec } | null = null
             const normalEntered: Array<{ item: (typeof newlyEntered)[number]; card: CardData; color: Color }> = []
             for (const item of newlyEntered) {
+                if (braveRemainedIds.has(item.inst.instanceId)) continue
                 const card = master(item.inst.cardId)
                 const spec = resolveAceSpec(card, manualCovers)
                 const color = primaryColorOf(item.inst, card)
@@ -795,7 +807,29 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
             majorCutinShown = true
         }
 
+        // 3.5 ソウルドライブ等でソウルコアがゲームから除外されたとき、直前にあった盤面位置で割れる演出を出す（#1500）
+        for (const pid of ["p1", "p2"] as const) {
+            const prevSoul = snap.current.soulCore[pid]
+            const currSoul = view.players[pid].soulCore
+            if (prevSoul && prevSoul.zone !== "removed" && currSoul?.zone === "removed") {
+                const isMine = pid === view.you
+                const origin = resolveSoulCoreOrigin(prevSoul, isMine)
+                if (origin) {
+                    queue.push({
+                        badge: "ソウルコア除外",
+                        label: isMine ? "自分のソウルコア" : "相手のソウルコア",
+                        tone: "gold",
+                        holdMs: 780,
+                        noStretch: true,
+                        derived: markDerived(),
+                        run: () => playSoulCoreShatterVfx(origin),
+                    })
+                }
+            }
+        }
+
         // 4. ゲームイベント別演出を発生順にキュー積載（マジック→破壊→破壊時効果→ドロー等の派生連鎖を順番に可視化）
+        let deferredHeld = false
         const hasNonDrawEvents = newEvents.some((e) => e.type !== "draw") || queue.length > 0
         for (let evIdx = 0; evIdx < newEvents.length; evIdx++) {
             const ev = newEvents[evIdx]!
@@ -809,8 +843,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                         label: ev.cardName,
                         detail: extractLogDetail(ev.logAt),
                         tone: isCounter ? "blue" : "gold",
-                        // 結果が軽い（ドローなど）ならカットインが終わったら進む
-                        ...(isLightEffectDetail(extractLogDetail(ev.logAt)) ? { holdMs: 1000, noStretch: true } : { holdMs: 1200 }),
+                        // 結果が軽い（ドローなど）ならカットイン（1350ms）が終わったら進む
+                        ...(isLightEffectDetail(extractLogDetail(ev.logAt)) ? { holdMs: 1350, noStretch: true } : { holdMs: 1200 }),
                         derived: markDerived(),
                         deferChoice: true,
                         run: () => playMagicCastVfx(card, ev.cardName, ev.timing, isMine, mode, false),
@@ -839,8 +873,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                         label: ev.cardName,
                         detail: extractLogDetail(ev.logAt),
                         tone: "gold",
-                        // 結果が軽い（ドローなど）ならカットインが終わったら進む
-                        ...(isLightEffectDetail(extractLogDetail(ev.logAt)) ? { holdMs: 1000, noStretch: true } : { holdMs: 1200 }),
+                        // 結果が軽い（ドローなど）ならカットイン（1350ms）が終わったら進む
+                        ...(isLightEffectDetail(extractLogDetail(ev.logAt)) ? { holdMs: 1350, noStretch: true } : { holdMs: 1200 }),
                         derived: markDerived(),
                         deferChoice: true,
                         run: () => playMagicCastVfx(card, ev.cardName, ev.timing, isMine, mode, true),
@@ -925,6 +959,25 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                     }
                     break
                 }
+                case "braveRemained": {
+                    queue.push({
+                        badge: "残留",
+                        label: `${ev.cardName}を残した`,
+                        tone: "gold",
+                        holdMs: 850,
+                        noStretch: true,
+                        derived: markDerived(),
+                        run: () => {
+                            showPhaseRibbon(
+                                `${ev.cardName}を残した`,
+                                isMine ? "ブレイヴ残留" : "相手のブレイヴ残留",
+                                isMine ? "mine" : "opp",
+                                false,
+                            )
+                        },
+                    })
+                    break
+                }
                 case "mill": {
                     if (ev.cardIds.length > 0) {
                         const cnt = ev.cardIds.length
@@ -962,13 +1015,20 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                         const isPlainTurnDraw = !hasNonDrawEvents && ev.count === 1 && view.phase === "draw"
                         if (!isPlainTurnDraw) {
                             const cnt = ev.count
+                            holdDeferredStat(ev.pid, "deck", cnt)
+                            holdDeferredStat(ev.pid, "hand", cnt)
+                            deferredHeld = true
                             queue.push({
                                 badge: "ドロー",
                                 label: `${isMine ? "自分" : "相手"} +${cnt}枚`,
                                 tone: "blue",
                                 holdMs: 720,
                                 derived: markDerived(),
-                                run: () => playDrawVfx(isMine, cnt),
+                                run: () => {
+                                    releaseDeferredStat(ev.pid, "deck", cnt)
+                                    releaseDeferredStat(ev.pid, "hand", cnt)
+                                    playDrawVfx(isMine, cnt)
+                                },
                             })
                         }
                     }
@@ -1075,13 +1135,17 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
             const hadBurstActivation = newEvents.some((e) => e.type === "burst" && e.pid === pid)
             const addedTrash = pv.trashCards.slice(snap.current.trashLen[pid])
 
+            // 両プレイヤーが同名（合言葉ルームの既定名など）でも同じログ行で2回発火しないよう、本人の盤面変化と合わせて判定する（#1500）
+            const didDiscard = addedTrash.length > 0 || (prevSet && !currSet)
             const overwritePrefix = `${pv.name}は既にセットしていたバースト（`
-            const overwriteLine = addedLogsForBurst.find((l) => l.startsWith(overwritePrefix) && l.endsWith("）をトラッシュに置いた。"))
+            const overwriteLine = prevSet && addedTrash.length > 0
+                ? addedLogsForBurst.find((l) => l.startsWith(overwritePrefix) && l.endsWith("）をトラッシュに置いた。"))
+                : undefined
             const overwriteName = overwriteLine
                 ? overwriteLine.slice(overwritePrefix.length, -"）をトラッシュに置いた。".length)
                 : null
 
-            const effectDiscardLogged = addedLogsForBurst.some(
+            const effectDiscardLogged = didDiscard && addedLogsForBurst.some(
                 (l) =>
                     l.endsWith(`：${pv.name}のバーストを破棄した。`) ||
                     (l.startsWith(`${pv.name}は`) && l.endsWith("のコストとして自分のバーストを破棄した。")),
@@ -1106,6 +1170,10 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                     if (matchId) discardedCard = master(matchId)
                 }
                 const cardName = overwriteName ?? discardedCard?.name ?? "バースト"
+                const holdTrash = addedTrash.length > 0
+                holdDeferredStat(pid, "burst", 1, isMine ? (prevCardId ?? discardedCard?.cardId) : undefined)
+                if (holdTrash) holdDeferredStat(pid, "trash", 1)
+                deferredHeld = true
                 queue.push({
                     badge: "バースト破棄",
                     label: cardName,
@@ -1113,12 +1181,17 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                     holdMs: 1120,
                     noStretch: true,
                     derived: markDerived(),
-                    run: () => playBurstDiscardVfx(discardedCard, cardName, isMine),
+                    run: () => {
+                        releaseDeferredStat(pid, "burst", 1)
+                        if (holdTrash) releaseDeferredStat(pid, "trash", 1)
+                        playBurstDiscardVfx(discardedCard, cardName, isMine)
+                    },
                 })
             }
 
             const burstSetLogged = addedLogsForBurst.some((l) => l === `${pv.name}はバーストをセットした。`)
-            if ((!prevSet && currSet) || burstSetLogged) {
+            const didBurstSet = currSet && (!prevSet || overwriteName !== null)
+            if (didBurstSet && ((!prevSet && currSet) || burstSetLogged)) {
                 const showCenterNotice = burstSetLogged && mode === "on" && !majorCutinShown && isIdle
                 queue.push({
                     badge: "バーストセット",
@@ -1166,6 +1239,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
             }
         }
 
+        if (deferredHeld) notifyDeferredStats()
         if (queue.length > 0) {
             enqueueVfxSteps(queue, false)
         }
@@ -1234,5 +1308,6 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
         burstCardId: { p1: view.players.p1.burst, p2: view.players.p2.burst },
         burstRevealed: { p1: view.players.p1.burstRevealed, p2: view.players.p2.burstRevealed },
         trashLen: { p1: view.players.p1.trashCards.length, p2: view.players.p2.trashCards.length },
+        soulCore: { p1: view.players.p1.soulCore, p2: view.players.p2.soulCore },
     }
 }

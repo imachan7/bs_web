@@ -495,7 +495,9 @@ function keepBrave(
     const player = state.players[entry.pid]
     entry.brave.cores = need
     player.field.spirits.push(entry.brave)
-    log(state, `${player.name}の${getCard(entry.brave.cardId).name}は、コア${need}個を置いてスピリット状態でフィールドに残った。`)
+    const braveName = getCard(entry.brave.cardId).name
+    log(state, `${player.name}の${braveName}は、コア${need}個を置いてスピリット状態でフィールドに残った。`)
+    emitEvent(state, { type: "braveRemained", pid: entry.pid, cardName: braveName, instanceId: entry.brave.instanceId })
     // 同じホストの残りのエントリに「残した」ことを伝える（バトル継続の質問の候補にするため。#869）。
     // エントリは pendingBraveKeeps の仕組みそのもので運ぶ（state の一時フィールドは使わない）
     if ((entry.wasAttacker || entry.wasBlocker || entry.wasCoBlocker) && entry.hostInstanceId !== undefined) {
