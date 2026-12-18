@@ -8,6 +8,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "./lifeGate"
+import { takeLifeCores } from "./lifeCores"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 
 // 場に有効な voidCoreFromLife があるか（お互い両方に効く）
@@ -48,17 +49,21 @@ export function availableReplacedLifeCores(
     return Math.min(life, allowed)
 }
 
-// ライフから取れる分だけ取り除く。勝敗確定と ownLifeLost 発火は、コアを置き終えた後に呼び出し側が finishReplacedLifeLoss で行う
+// ライフから取れる分だけ取り除く。勝敗確定と ownLifeLost 発火は、コアを置き終えた後に呼び出し側が finishReplacedLifeLoss で行う。
+// dest は置き先（[ソウルコア]がライフにあるときの所在の行き先。instance のときは toInstanceId が必須）
 export function takeReplacedVoidCores(
     state: GameState,
     actorPid: PlayerId,
     self: CardInstance | null,
     srcType: CardType | undefined,
     want: number,
+    dest: "reserve" | "trash" | "void" | "instance",
+    toInstanceId?: string,
 ): number {
-    const taken = availableReplacedLifeCores(state, actorPid, self, srcType, want)
+    const allowed = availableReplacedLifeCores(state, actorPid, self, srcType, want)
+    if (allowed <= 0) return 0
+    const { taken } = takeLifeCores(state, actorPid, allowed, dest, toInstanceId !== undefined ? { toInstanceId } : undefined)
     if (taken <= 0) return 0
-    state.players[actorPid].life -= taken
     recordLifeLoss(state, actorPid, taken, self, "effect")
     return taken
 }
@@ -84,9 +89,10 @@ export function takeVoidOrLifeCores(
     want: number,
     sourceName: string,
     srcColors?: Color[],
+    toInstanceId?: string,
 ): { placed: number; fromLife: boolean } {
     if (hasVoidCoreFromLife(state)) {
-        const placed = takeReplacedVoidCores(state, actorPid, self, srcType, want)
+        const placed = takeReplacedVoidCores(state, actorPid, self, srcType, want, to === "field" ? "instance" : "reserve", toInstanceId)
         if (placed <= 0) log(state, `${sourceName}：ライフからコアを置けなかった。`)
         return { placed, fromLife: true }
     }

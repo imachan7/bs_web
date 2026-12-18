@@ -27,6 +27,7 @@ import { recordTargets } from "../record"
 import { placeCoresGather } from "./placeCoresGather"
 import { offerSeimeiReplace, seimeiCoreCountOverride } from "../keywords/seimei"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
+import { takeLifeCores } from "../lifeCores"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "../voidCoreReplace"
 
 type WidePlaceCores = Extract<EffectAction, { type: "placeCores" }>
@@ -106,9 +107,13 @@ export function availableFromSource(
     }
 }
 
+// lifeDest は from:"life" のときの置き先（[ソウルコア]がライフにあるときの所在の行き先。#1498）
+type LifeDest = { dest: "reserve" | "trash" | "void" | "instance"; toInstanceId?: string }
+
 // 取り元から amount 個取り除き、実際に取れた個数を返す（不足時はあるだけ）。
 // field はネクサス（コア最多）→スピリット（実効BP最小）の順（fieldCoreToLifeと同じ優先順）。
 // self・field でスピリットから取るときは takeCoresFromSpirit（保護・下限・消滅）を通す
+
 function takeFromSource(
     state: GameState,
     owner: PlayerId,
@@ -118,6 +123,7 @@ function takeFromSource(
     srcType?: CardType,
     downTo?: number,
     includeSoul = false,
+    lifeDest?: LifeDest,
 ): number {
     if (amount <= 0) return 0
     const player = state.players[owner]
@@ -127,14 +133,16 @@ function takeFromSource(
         case "life":
             if (downTo !== undefined) {
                 const excess = Math.max(0, player.life - downTo)
-                const taken = Math.min(amount, excess)
-                if (taken <= 0 || !canPayLife(state, lifeCostQuery(owner, taken, self))) return 0
-                player.life -= taken
+                const want = Math.min(amount, excess)
+                if (want <= 0 || !canPayLife(state, lifeCostQuery(owner, want, self))) return 0
+                // 置き先の個体は呼び出し側で決まっている（spread の配り先。#1498）
+                const { taken } = takeLifeCores(state, owner, want, lifeDest?.dest ?? "void", lifeDest?.toInstanceId !== undefined ? { toInstanceId: lifeDest.toInstanceId } : undefined)
+                if (taken <= 0) return 0
                 recordLifeLoss(state, owner, taken, self, "cost")
                 settleLifeZero(state, owner)
                 return taken
             }
-            return takeReplacedVoidCores(state, owner, self, srcType, amount)
+            return takeReplacedVoidCores(state, owner, self, srcType, amount, lifeDest?.dest ?? "void", lifeDest?.toInstanceId)
         // 案B-inside: 通常コアだけを取る場合は normal*Of を上限にする。includeSoul 指定時はソウルコアも含めて数値から引く（ポインタ更新は呼び出し側）
         case "reserve": {
             const avail = includeSoul ? player.reserve : normalReserveOf(player)
@@ -194,14 +202,14 @@ function takeFromSource(
 }
 
 // coreGainCap（黒き聖杯）の上限を掛けて取り元から取る。上限で置けなければ0（ログは出す）
-function takeCapped(ctx: ActionCtx, action: PlaceCoresAction, to: string, want: number, includeSoul = includeTrashSoulCore(action)): number {
+function takeCapped(ctx: ActionCtx, action: PlaceCoresAction, to: string, want: number, includeSoul = includeTrashSoulCore(action), lifeDest?: LifeDest): number {
     const { state, owner, self, srcType, sourceName } = ctx
     const allowed = coreGainAllowance(state, owner, srcType, action.from, to)
     if (allowed <= 0) {
         log(state, `${sourceName}：効果により、これ以上コアを置けなかった。`)
         return 0
     }
-    const taken = takeFromSource(state, owner, action.from, self, Math.min(want, allowed), srcType, action.downTo, includeSoul)
+    const taken = takeFromSource(state, owner, action.from, self, Math.min(want, allowed), srcType, action.downTo, includeSoul, lifeDest)
     if (allowed !== Infinity) recordCoreGain(state, owner, taken)
     return taken
 }
@@ -265,7 +273,7 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
         } else {
             t = candidates.find((c) => chosen.includes(c.instanceId)) ?? candidates[0]!
         }
-        const taken = takeCapped(ctx, action, "field", 1)
+        const taken = takeCapped(ctx, action, "field", 1, undefined, { dest: "instance", toInstanceId: t.instanceId })
         if (taken <= 0) break
         if (action.from === "life") lifeTaken += taken
         const targetOwner =
@@ -560,7 +568,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
     if (action.orReserve && action.to !== "reserve") {
         const destLabel = action.to === "life" ? "自分のライフに置く" : "対象の上に置く"
         if (chosenOption === "リザーブに置く") {
-            const taken = takeCapped(ctx, action, "reserve", perTarget)
+            const taken = takeCapped(ctx, action, "reserve", perTarget, undefined, { dest: "reserve" })
             player.reserve += taken
             log(state, `${player.name}は${sourceName}のコア${taken}個をリザーブに置いた。（リザーブ${player.reserve}）`)
             if (action.from === "life" && taken > 0) finishReplacedLifeLoss(state, owner, taken)
@@ -582,7 +590,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
                 return
             }
             if (action.to !== "life") {
-                const taken = takeCapped(ctx, action, "reserve", perTarget)
+                const taken = takeCapped(ctx, action, "reserve", perTarget, undefined, { dest: "reserve" })
                 player.reserve += taken
                 log(state, `${player.name}は${sourceName}のコア${taken}個をリザーブに置いた。（リザーブ${player.reserve}）`)
                 if (action.from === "life" && taken > 0) finishReplacedLifeLoss(state, owner, taken)
@@ -653,7 +661,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             !soulPlaced &&
             isOwnTarget(t) &&
             (action.from === "reserve" ? soulCoreInReserve(player) : action.from === "trash" ? soulCoreInTrash(player) : false)
-        const taken = takeCapped(ctx, action, t ? "field" : action.to, want, willMoveSoul)
+        const taken = takeCapped(ctx, action, t ? "field" : action.to, want, willMoveSoul, t ? { dest: "instance", toInstanceId: t.instanceId } : { dest: action.to === "reserve" ? "reserve" : action.to === "trash" ? "trash" : "void" })
         if (taken <= 0) continue
         const movedSoul = willMoveSoul && taken >= 1
         totalMoved += taken

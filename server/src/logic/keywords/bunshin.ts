@@ -84,18 +84,19 @@ const bunshinHandler: ActionHandler<"bunshin"> = (ctx, action) => {
             return
         }
         cores = undefined
-        if (replaced) {
-            const taken = takeReplacedVoidCores(state, owner, self, ctx.srcType, n)
-            if (taken < n) break
-            lifeTaken += taken
-        } else if (!fromVoid) {
-            player.reserve -= n
-        }
+        // 置き先の個体が決まってからライフのコアを外す（#1498）。取れないときは個体を作らずに終わる
+        if (replaced && availableReplacedLifeCores(state, owner, self, ctx.srcType, n) < n) break
         const original = player.deck.shift()!
         onDeckRemoveTop(player, 1)
         const inst = createInstance(BUNSHIN_CARD_ID, state.turn, n)
         inst.bunshinOf = original
         player.field.spirits.push(inst)
+        if (replaced) {
+            const taken = takeReplacedVoidCores(state, owner, self, ctx.srcType, n, "instance", inst.instanceId)
+            lifeTaken += taken
+        } else if (!fromVoid) {
+            player.reserve -= n
+        }
         placedInsts.push(inst)
         left--
         placed++

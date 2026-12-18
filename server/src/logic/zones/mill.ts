@@ -6,6 +6,7 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { recordMoved } from "../record"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
+import { takeLifeCores } from "../lifeCores"
 import type { CardInstance, CardType, PendingChoice, EffectDef, GameState, PlayerId, PlayerRuleDef } from "../../type"
 import { createInstance, currentLevel, getCard, log, opponentOf, suspend, findBattler } from "../GameState"
 import { deckMillHandItems } from "../removal"
@@ -420,8 +421,7 @@ export function payDeckMillNegateCost(
 ): void {
     const player = state.players[pid]
     if ("ownLifeToReserve" in effect.cost) {
-        const paid = effect.cost.ownLifeToReserve
-        player.life -= paid
+        const { taken: paid } = takeLifeCores(state, pid, effect.cost.ownLifeToReserve, "reserve")
         recordLifeLoss(state, pid, paid, source, "cost")
         player.reserve += paid
         log(
