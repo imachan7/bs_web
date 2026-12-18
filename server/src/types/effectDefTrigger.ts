@@ -1,5 +1,5 @@
 // 効果の定義のうち、事象で起きる誘発（召喚時・ステップ・盤面の出来事・破壊時の復活など）
-import type { BurstDestroyedCond, BurstEvent, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, FieldEvent, Keyword, Phase, ResolvedTargetFilter, SelfRelativeBpFilter, TargetFilter, TriggerEvent } from "../type"
+import type { BurstDestroyedCond, BurstEvent, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, FieldEvent, Keyword, Phase, ResolvedTargetFilter, SelfRelativeBpFilter, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { SummonedFrom } from "./cardInstance"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 
@@ -46,7 +46,7 @@ export type EffectDefTrigger =
           trigger: TriggerEvent
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
-          whileCombined?: true
+          whileCombined?: WhileCombined
           hostKinds?: ("spirit" | "ultimate")[] // ブレイヴ側のエントリ用：合体先の種別がこれに含まれるときだけ発揮する（キーワードの hostKinds と同じ意味。合体条件を無視してスピリットに合体しても「このアルティメット」書きの効果は発揮しない＝Q20486・#882）。判定は誘発を集める所（triggers.ts の matches 等）で braveHostKindMatches を使う
           separateEffect?: true // 『』の見出しの区切り。このエントリから別の見出しの効果になる（BS13-049イリテバンが借りる単位。2026-11-16 ユーザー確認）
           combinedBraveColors?: Color[] // 合体中のブレイヴのいずれかがこの色を持つとき（多色は1色でも該当。2026-09-07確認）
@@ -109,6 +109,7 @@ export type EffectDefTrigger =
               | { summonedBy: string } // CardInstance.summonedBy と突合
               | { selfHasBraveNamed: string } // 発火したスピリット（合体スピリットのホスト）に、このカード名のブレイヴが合体している
               | { selfHasBraveFamily: FamilyFilter } // 同じく、この系統を持つブレイヴが合体している（いずれか。ブレイヴのカード側の系統を見る）
+              | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たすとき
       }
     | {
           id: string
@@ -157,7 +158,7 @@ export type EffectDefTrigger =
           step: Phase
           turn: "own" | "opponent" | "both" // own=持ち主がturnPlayerの時、opponent=非turnPlayerの時、both=常に
           timing?: "end" // 省略時＝開始時。発火点があるのは attack のみ
-          whileCombined?: true
+          whileCombined?: WhileCombined
           hostKinds?: ("spirit" | "ultimate")[] // triggered の同名欄と同じ（ブレイヴ側のエントリ用。#882）
           oncePerTurn?: true // 発生源1体につきターン1回（同名複数体はそれぞれ1回）
           onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤー・カード名ごとに1回
@@ -192,6 +193,7 @@ export type EffectDefTrigger =
               | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } } // 直近の《継召》で除外したカードを数える
               | { summonedBy: string } // CardInstance.summonedBy と突合
               | { ownFieldOnlyColor: Color; spiritsOnly?: true } // 自分のフィールドが指定色1色だけ
+              | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たすとき
       }
     | {
           id: string
@@ -261,7 +263,7 @@ export type EffectDefTrigger =
           loserMinBp?: number // 敗北して破壊された側の実効BP
           loserCostAtMost?: number // 敗北して破壊された側のコスト
           loserKinds?: ("spirit" | "ultimate")[] // 敗北して破壊された側の種別（省略時はスピリットだけ。「スピリット/アルティメットだけを破壊したとき」と書かれたエントリだけ両方を書く。ULTIMATE_PLAN B1）
-          whileCombined?: true
+          whileCombined?: WhileCombined
           selfOnly?: true // 発生源自身が勝利したときのみ
           firstAttackOfTurn?: true
           optional?: true // 「〜できる」＝任意
@@ -286,7 +288,7 @@ export type EffectDefTrigger =
           oncePerTurnPerSubject?: true // 発生源1体と出来事の主体1体の組ごとにターン1回（Q5513）。確認を断ったら消費しない
           maxPerTurn?: number // 発生源1体につき、このターンにこの回数まで（oncePerTurn の回数版。BS19-X06「ターンに3回まで」）
           onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤー・カード名ごとに1回
-          whileCombined?: true
+          whileCombined?: WhileCombined
           combinedBraveColors?: Color[] // 合体中のブレイヴのいずれかがこの色を持つとき
           action: EffectAction
           phase?: Phase // このステップでのみ発火
@@ -380,6 +382,7 @@ export type EffectDefTrigger =
               | { soulCoreIn: SoulCoreZoneCond } // [ソウルコア]の居場所（部品 E）
               | { ownCoresTotalAtLeast: number } // 自分のフィールド/リザーブ/トラッシュのコア合計（ソウルコアも含む。集める時点で判定。BS32-XX01-2）
               | { selfLinedUp: true } // N9：発生源自身がマイユニットで並べられている間だけ（そのアタックの終わりまで。BSC23-032-2）
+              | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たすとき
           repeatPerCount?: boolean // ownFunsaiMilled | opponentHandAdded | opponentCorePlaced | opponentLifeCoreFromVoid | ownUTriggerHit（ヒットした札の数）用。実カウント数ぶんアクションを繰り返す
           countMode?: "cores" | "funsaiSpirits" // ownSpiritCoresRemovedByOpponent 限定。repeatPerCount の回数を「取り除かれたコア数」にする
           // "funsaiSpirits"：event: "ownFunsaiMilled" 限定。回数を直前の【粉砕】で破棄したスピリット枚数にする
@@ -445,7 +448,7 @@ export type EffectDefTrigger =
           perDestroyed?: true // scope:"ownAll" 限定。同時破壊でも破壊された体数ぶん確認する（省略時は同時破壊グループにつき1回。Q22359）
           pickMany?: true // scope:"ownAll" 限定。同時に破壊された対象のうち**戻す体を持ち主が複数選ぶ**（トグル選択）。誘発は同時破壊グループにつき1回（Q22359）。cost（handDiscardOne）は選んだ体数ぶん払う（「破棄した1枚につき1体」。BS13-038・BS10-046。2026-11-10）。perDestroyed とは併用しない
           reviveGroupAll?: true // scope:"ownAll" 限定。同時に破壊された該当スピリットすべてを1回のコストで復活させる（Q5323。BS31-065-1）。pickMany・perDestroyed とは併用しない
-          whileCombined?: true // scope:"self" 専用
+          whileCombined?: WhileCombined // scope:"self" 専用
           lentOnly?: boolean // 仮想発生源（lendSelfThisTurn でこのターンだけ貸した効果）からのみ有効
           optional?: true // 承認でコスト支払い＋復活確定、断ればその場で破壊（非対話は即時確定）。省略時は必ず戻る
           filter?: ResolvedTargetFilter // 復活させる（破壊される）スピリットの絞り込み。scope:"self" でも自身に掛かる

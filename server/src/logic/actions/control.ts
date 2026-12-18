@@ -43,7 +43,7 @@ import { askSummonCores } from "../summonCores"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { placeDenial, summonDenial } from "../summonGate"
 import { stayOnFieldRevived } from "../revive"
-import { combinedSpiritSymbolColors, effectiveBp, iceWallColorsOf, matchesTarget, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast, spiritHasKeyword } from "../../../../shared/rules"
+import { braveBothSlotsMet, combinedSpiritSymbolColors, effectiveBp, iceWallColorsOf, matchesTarget, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast, spiritHasKeyword } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { uTriggerHittingNow } from "../../../../shared/rules/uTrigger"
 import { claimOnce, markOnceUsed } from "../oncePerTurn"
@@ -911,6 +911,10 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
             )
           : "selfSymbolColor" in cond
           ? self !== null && combinedSpiritSymbolColors(state, owner, self).includes(cond.selfSymbolColor)
+          : "braveBothSlots" in cond
+          ? ((src) => src !== null && braveBothSlotsMet(state, owner, src, cond.braveBothSlots))(
+                ctx.srcInstanceId ? (findInstanceAnywhere(state, ctx.srcInstanceId) ?? self) : self,
+            )
           : "selfBlocked" in cond
           ? state.battle !== undefined && state.battle !== null && state.battle.attackerInstanceId === self?.instanceId && state.battle.blockerInstanceId !== null
           : "ownTurn" in cond

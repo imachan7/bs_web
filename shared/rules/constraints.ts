@@ -28,6 +28,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { isEndStepLocked } from "./activation"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
+import { hostsForWhileCombined } from "./imajin"
 import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, keywordGrantTargetMatches } from "./keywordState"
 import { hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
@@ -88,7 +89,7 @@ export function activeConstraintsWithSource(
                 .effects.filter(
                     (e) =>
                         e.kind === "constraint" &&
-                        effectActiveOnBoard(board, pid, inst, e, src === inst ? level : currentLevel(src).level) &&
+                        effectActiveOnBoard(board, pid, src, e, src === inst ? level : currentLevel(src).level, inst) &&
                         (e.whileSpirit !== true || src === inst) &&
                         // whileOwnBurstSet：発生源の持ち主が自分のバーストをセットしている間だけ有効（docs/design/BURST.md）
                         (e.whileOwnBurstSet !== true || board.players[pid].burstSet) &&
@@ -1366,8 +1367,8 @@ function hasImmunityAgainst(
             // target:"self"＝**発生源自身だけ**（「このスピリットは〜受けない」。SD01-005 タルタルガー）。
             // whileCombined のブレイヴでは「このスピリット/アルティメット」＝合体先ホストに寄せる（BS30-055-3）
             if (effect.target === "self") {
-                const selfTargets = effect.whileCombined === true && player.field.combinedBraves.includes(source)
-                    ? hostsOf(player, source)
+                const selfTargets = effect.whileCombined !== undefined && player.field.combinedBraves.includes(source)
+                    ? hostsForWhileCombined(player, source, effect.whileCombined)
                     : [source]
                 if (!selfTargets.some((t) => t.instanceId === inst.instanceId)) continue
             }

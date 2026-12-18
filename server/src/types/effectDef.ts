@@ -1,7 +1,7 @@
 // カード効果の定義（いつ・どんな条件で・何をするか）。type.ts の肥大化を避けるため 2026-09-12 に切り出した（type.tsがre-export）。
 
 import type {
-    CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase
+    CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase, TargetFilter, WhileCombined
 } from "../type"
 import type { EffectDefTrigger } from "./effectDefTrigger"
 import type { EffectDefContinuous } from "./effectDefContinuous"
@@ -23,6 +23,7 @@ export type ActivatedCondition =
     | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } }
     | { selfRested: true }
     | { summonedBy: string }
+    | { braveBothSlots: TargetFilter }
 
 export type EffectDef =
     | EffectDefTrigger
@@ -33,7 +34,7 @@ export type EffectDef =
           kind: "keyword"
           keyword: Keyword
           levels: number[] | null
-          whileCombined?: true // 合体中のみ発揮（一次資料はBRAVE.md §12.3）
+          whileCombined?: WhileCombined // 合体中のみ発揮（一次資料はBRAVE.md §12.3）
           condition?: { selfHasSoulCore: true } // 発生源自身（合体中のブレイヴはホスト）に[ソウルコア]が置かれている間だけ持つ（BS31-079-3。entryActive の F1 の1か所と spiritHasKeyword の走査で読む）
           hostKinds?: ("spirit" | "ultimate")[] // ブレイヴ側のエントリ用：合体先の種別がこれに含まれるときだけホストが持つ（BS29-065【強襲】。合体条件を無視してスピリットに合体しても「このアルティメット」書きのキーワードは持たない＝Q20486）
           outsideFieldOnly?: true // 手札・デッキ・トラッシュなど場の外でだけ持つ（BS23-X01「このカードは【強化】を持つものとして扱う」。場では持たない＝Q4582・Q4583）
@@ -130,7 +131,7 @@ export type EffectDef =
           kind: "activated"
           keyword?: Keyword // 【増幅】等のキーワード能力を持つことを示すラベル（triggered と同型。spiritHasLabeledKeyword が判定）
           oncePerBattle?: true // 〔バトル1回〕。同バトルで発動済みなら拒否（使用済み記録は activatedUsedTurn と別のバトル単位で持ち、clearBattle で消える）
-          whileCombined?: true
+          whileCombined?: WhileCombined
           // 起動の対象は合体中のブレイヴ自身のinstanceIdだが、効果のselfにはホスト（合体スピリット）が渡る
           timing: "flashBattle" | "flash" | "main" | "attackInstead" // attackInstead＝自分のアタックステップでアタックを宣言するかわりに使う（shared/rules/onstage.ts の attackInsteadDenial。優先権は見ない）／flashBattle＝フラッシュ中のバトルのみ／flash＝フラッシュで使えるタイミング全般／
           // main＝自分のメインステップ中の任意のタイミング（バトル中は不可、フラッシュ優先権も見ない）。

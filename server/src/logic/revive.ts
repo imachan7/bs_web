@@ -6,7 +6,7 @@ import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { takeFromTrash } from "./zones/trash"
 import { coreRemovalAllowed } from "./coreGate"
 import { removeCores } from "./coreRemoval"
-import { entryActive, hasCombinedEffectsUsable } from "../../../shared/rules/effectStop"
+import { combinedGateOk, entryActive, hasCombinedEffectsUsable } from "../../../shared/rules/effectStop"
 import { coreGainAllowance, coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
 import { noteCoverage, noteGrantedFrom, noteKeyword } from "../../../shared/coverage"
@@ -1746,7 +1746,8 @@ function tryReviveOnDestroy(
         const braveLevel = currentLevel(brave).level
         for (const effect of getCard(brave.cardId).effects) {
             if (effect.kind !== "reviveOnDestroy") continue
-            if (effect.scope !== "self" || effect.whileCombined !== true) continue
+            if (effect.scope !== "self" || effect.whileCombined === undefined) continue
+            if (!combinedGateOk(state, ownerPid, brave, effect, inst)) continue
             if (!effectActiveAtLevel(effect.levels, braveLevel)) continue
             if (tryEffect({ ...effect, levels: null }, getCard(brave.cardId).name, brave)) return true
         }

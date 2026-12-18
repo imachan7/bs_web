@@ -85,6 +85,7 @@ export interface BraveConditionTerm {
     keyword?: Keyword // このキーワードを持つ（spiritHasKeywordで判定＝一時付与・継続付与も見る。BS15-057カメン・フクロウ：「コスト4以上/【暴風】を持つ」の後半）
 }
 export type BraveCondition = BraveConditionTerm | BraveConditionTerm[]
+export type WhileCombined = true | "left" | "right" // 異魔神ブレイヴの【左合体時】/【右合体時】は【合体時】としても扱う（Q566）
 
 // コスト支払い時に使うコアの割り当て（自分のスピリット上またはネクサス上のコア）
 export interface PaySource {
@@ -284,6 +285,7 @@ export interface CardData {
     braveLevels?: LevelDef[] // 合体状態のレベル表。bp は「合体時BP+」の加算値、cores は**合体スピリット上の**コア数で判定する。
     // Lv1 の cores は 0（合体中のブレイヴはコアを持たないため。これで currentLevel が Lv0 に落ちない）
     braveCondition?: BraveCondition // 合体条件（満たすスピリットにのみ合体できる）
+    braveSlots?: { left: BraveCondition; right: BraveCondition } // 異魔神ブレイヴの左右の合体条件。braveCondition とは併用しない。異魔神の判定はこれの有無のみで行う（Q29235）
     braveConditionText?: string // 合体条件の原文テキスト（wiki 取り込み由来。UI は braveCondition から生成）
     // ---- type === "ultimate" のときだけ持つ（ULTIMATE.md §6）----
     summonCondition?: IfCond // 召喚の宣言時と効果による召喚の前に判定する。条件の数え方は IfCond の count と allOf／anyOf

@@ -29,7 +29,7 @@ import {
     placedCoresForSummon,
     findBattler,
 } from "./GameState"
-import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsOf, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk } from "../../../shared/rules"
+import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveBothSlotsMet, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isImajinBrave, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostsOf, imajinFreeSlots, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, flashHandSummonKind, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
@@ -1003,11 +1003,19 @@ export function validateCombineBrave(
     const timing = checkMainTiming(state, pid)
     if (timing) return timing
     const player = state.players[pid]
-    const brave = findSpirit(player, braveInstanceId)
+    const brave =
+        findSpirit(player, braveInstanceId) ??
+        player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
     if (!brave) return "対象のブレイヴが見つかりません"
-    if (getCard(brave.cardId).type !== "brave") return "ブレイヴカードではありません"
+    const braveCard = getCard(brave.cardId)
+    if (braveCard.type !== "brave") return "ブレイヴカードではありません"
+    // 異魔神ブレイヴで空いた枠があるときだけ、既に1体と合体中でも2体目との合体を通す（Q565・Q11853）
+    const alreadyCombined = player.field.combinedBraves.some((b) => b.instanceId === braveInstanceId)
+    if (alreadyCombined && (!isImajinBrave(brave.cardId) || imajinFreeSlots(player, braveInstanceId).length === 0)) {
+        return "ブレイヴが合体しているため合体できません"
+    }
     if ((brave.braveRefs ?? []).length > 0) return "ブレイヴが合体しているため合体できません"
-    if (!braveCombineCandidates(state, pid, brave.cardId).includes(hostInstanceId)) {
+    if (!braveCombineCandidates(state, pid, brave.cardId, { braveInstanceId }).includes(hostInstanceId)) {
         return "そのスピリットには合体できません"
     }
     return null
@@ -1183,6 +1191,9 @@ function activatedConditionDenial(
     if ("summonedBy" in cond) {
         return inst.summonedBy === cond.summonedBy ? null : "このスピリットはこの効果が要求する経路で召喚されていません"
     }
+    if ("braveBothSlots" in cond) {
+        return braveBothSlotsMet(state, pid, inst, cond.braveBothSlots) ? null : "異魔神ブレイヴの左右の合体元が条件を満たしていません"
+    }
     const _exhaustive: never = cond
     throw new Error(`想定外の activated condition: ${JSON.stringify(_exhaustive)}`)
 }
@@ -1201,13 +1212,13 @@ export function validateActivateAbility(
         state.players[pid].field.nexuses.find((n) => n.instanceId === instanceId) ??
         brave
     if (!inst) return "対象のカードが見つかりません"
-    const host = brave ? hostsOf(state.players[pid], brave)[0] : inst
-    if (!host) return "合体先のスピリットが見つかりません"
-    const level = currentLevel(host).level
     const effect = getCard(inst.cardId).effects.find(
         (e) => e.kind === "activated" && e.id === effectId,
     )
     if (!effect || effect.kind !== "activated") return "起動能力が見つかりません"
+    const host = brave ? hostsForWhileCombined(state.players[pid], brave, effect.whileCombined)[0] : inst
+    if (!host) return "合体先のスピリットが見つかりません"
+    const level = currentLevel(host).level
     if (effect.whileCombined && !brave && !hasCombinedEffectsUsable(state, pid, inst)) return "合体しているときだけ発動できます"
     if (!effect.whileCombined && brave) return "この効果は合体中のブレイヴからは発動できません"
     // ステップ・手番の明示（『自分のアタックステップ』等）。timing だけでは絞れないぶんをここで見る（entryActive も見るが、理由の文言を分けるため先に見る）
@@ -1218,7 +1229,7 @@ export function validateActivateAbility(
             (effect.phaseTurn.turn === "own") === (state.turnPlayer === pid)
         if (!turnOk) return "このターンでは発動できません"
     }
-    if (!entryActive(state, pid, inst, effect, level)) {
+    if (!entryActive(state, pid, inst, effect, level, host)) {
         return "現在のレベルでは発動できません"
     }
     if (effect.ownTurnOnly && state.turnPlayer !== pid) return "このターンでは発動できません"
