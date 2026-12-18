@@ -2933,7 +2933,8 @@ button:active {
     height: 12px;
     vertical-align: -1px;
 }
-/* PC はリザーブのコアの並びにソウルコアが入るので、数の横の印はスマホだけ */
+/* PC はリザーブ・ライフのコアの並びにソウルコアが入るので、数の横の印と通常コア数表示はスマホだけ */
+.mat-n-normal { display: none; }
 @media (min-width: 769px) { .mat-head-soul { display: none; } }
 .card .cores .soul-core-inline {
     margin-left: 2px;
