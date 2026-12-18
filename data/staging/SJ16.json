@@ -1,0 +1,288 @@
+[
+ {
+  "cardId": "SJ16-01",
+  "name": "紅き神馬エグゼシード・レッド",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "神皇",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 15000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "red",
+   "red"
+  ],
+  "flash": false,
+  "rarity": "SJ",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印時】\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。\nブロックされたバトルの終了時、相手のライフのコア1個を相手のリザーブに置き、自分はデッキから1枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットをBP+10000する。"
+ },
+ {
+  "cardId": "SJ16-02",
+  "name": "ゲイル・フェニックス・ピーコック",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 7,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "神皇",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "SJ",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア2個を自分のスピリットに置く。\nLv1･Lv2【封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印時】\nLv1･Lv2『このスピリットのアタック時』\nバトル終了時、ターンに1回、このスピリットは回復する。\nLv2『このスピリットのアタック時』\n相手はバーストを発動できない。"
+ },
+ {
+  "cardId": "SJ16-07",
+  "name": "緋の鳥ゲイル・フェニックス・イグナ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "green",
+   "green"
+  ],
+  "family": [
+   "神皇",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2【封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印時】\nLv1･Lv2『このスピリットのアタック時』\nターンに1回、系統：「神皇」/「十冠」を持つ自分のスピリット1体を回復させる。\nLv2『自分のアタックステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットがアタックしたとき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "SJ16-08",
+  "name": "赤き騎士チキンナイト",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 1,
+  "reduction": [
+   "red",
+   "green"
+  ],
+  "family": [
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "SJ",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは緑としても扱う。\nLv1･Lv2･Lv3『自分のメインステップ』\n自分の手札にある[緋の鳥ゲイル・フェニックス・イグナ]を召喚するとき、そのコストを-1する。"
+ },
+ {
+  "cardId": "SJ16-09",
+  "name": "翠の神馬エグゼシード・グリーン",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "神皇",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 15000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 18000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印時】\nLv1･Lv2･Lv3\n系統：「神皇」/「十冠」を持つ自分のスピリットがアタックしている間、相手はバーストを発動できない。\nLv2･Lv3『このスピリットのアタック時』\nBPを比べ相手のスピリットだけを破壊したとき、このスピリットは回復する。"
+ },
+ {
+  "cardId": "SJ16-10",
+  "name": "緑の獣戦士コレオン",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 1,
+  "reduction": [
+   "red",
+   "green"
+  ],
+  "family": [
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "SJ",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットの色とシンボルは赤としても扱う。\nLv1･Lv2『自分のメインステップ』\n自分の手札にある[翠の神馬エグゼシード・グリーン]を召喚するとき、そのコストを-1する。"
+ },
+ {
+  "cardId": "SJ16-11",
+  "name": "全魔神",
+  "type": "brave",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "異魔神",
+   "機竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "SJ",
+  "limited": false,
+  "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト3以上\n【右合体時】『このスピリットのアタック時』\n相手のデッキを上から1枚破棄できる。\nこの効果でスピリットカードが破棄されたとき、このスピリットはブロックされない。\n左合体条件：コスト3以上\n【左合体時】『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体をデッキの上に戻すことで、自分はデッキから1枚ドローする。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト3以上"
+ }
+]

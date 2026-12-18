@@ -1,0 +1,4952 @@
+[
+ {
+  "cardId": "BS39-001",
+  "name": "レーシングオコジョー",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 2,
+  "reduction": [
+   "red",
+   "white"
+  ],
+  "family": [
+   "皇獣",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のメインステップ』\nこのスピリットに白のシンボル1つを追加する。\nLv2\n自分が《封印》したとき、このターンの間、系統：「神皇」を持つ自分のスピリット1体に赤のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "BS39-002",
+  "name": "丙の整備士メンテナンスドンキー",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "十冠",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚/破壊時』\n相手の合体しているブレイヴ1つを破壊する。\nLv1･Lv2\nこのスピリットは、相手の効果ではフィールドから手札/デッキに戻らず、自分の手札は相手の効果を受けない。"
+ },
+ {
+  "cardId": "BS39-003",
+  "name": "庚午獣ハイレオン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "十冠",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットをBP+4000する。\n自分のライフの[ソウルコア]を、系統：「神皇」/「十冠」を持つ自分のスピリットに置くことで、さらに、このスピリットに赤のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "BS39-004",
+  "name": "シューティングゼブラー",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。\nこの効果でアルティメットを指定したとき、このスピリットをBP+10000する。\n【合体時】Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから2枚ドローする。"
+ },
+ {
+  "cardId": "BS39-005",
+  "name": "甲寅獣マッハ・ティーガ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red",
+   "white"
+  ],
+  "family": [
+   "十冠",
+   "皇獣",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の系統：「神皇」を持つスピリットカードか、系統：「異魔神」を持つブレイヴカード1枚を手札に加える。\n残ったカードは破棄する。\nLv1･Lv2･Lv3\nこのスピリットの色とシンボルは白としても扱う。\nLv2･Lv3『このスピリットのアタック時』\nBP6000以下の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "BS39-006",
+  "name": "壬狐イマージュフォックス",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "十冠",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にあるブレイヴカード1枚を、コストを支払わずに召喚できる。\nこの効果で異魔神ブレイヴが召喚されたとき、相手のネクサス1つを破壊する。\n【合体時】Lv2･Lv3『自分のアタックステップ』\n自分の合体スピリットの効果で相手のスピリットを対象にするとき、相手のアルティメットも対象にできる。"
+ },
+ {
+  "cardId": "BS39-007",
+  "name": "獄炎伯デフェール",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "ultimate",
+   "ultimate",
+   "ultimate"
+  ],
+  "family": [
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "トラッシュにあるこのスピリットカードは、一切の効果を受けない。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のソウルコアが除外されているとき、自分の[獄炎の四魔卿ブラム・ザンド]が持つ【ソウルドライブ】1つを発揮させる。\nLv2･Lv3『自分のアタックステップ』\nこのスピリットか、自分のアルティメットがアタックしたとき、BP10000以上の相手のアルティメット1体を破壊する。"
+ },
+ {
+  "cardId": "BS39-008",
+  "name": "イマジンホース",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【合体時】Lv1･Lv2\n自分の合体スピリットすべてをBP+10000する。\n【合体時】Lv2『自分のアタックステップ』\n自分の合体スピリットすべてに赤のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "BS39-009",
+  "name": "戊の三馬神ゴドルフィン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "十冠",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【バースト：相手の効果によるスピリット/ブレイヴの召喚後】\nこのバースト発動時に効果で召喚された相手のスピリット/ブレイヴすべてを破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『自分のアタックステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットすべてに赤のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "BS39-010",
+  "name": "ティアスネーク",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 1,
+  "reduction": [
+   "purple",
+   "green"
+  ],
+  "family": [
+   "妖蛇"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットの色とシンボルは緑としても扱う。\nLv2\n自分が《封印》したとき、このターンの間、系統：「神皇」を持つ自分のスピリット1体をBP+10000する。"
+ },
+ {
+  "cardId": "BS39-011",
+  "name": "乙の整備士インフィニスネーク",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "十冠",
+   "妖蛇"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットは、相手の効果ではフィールドから手札/デッキに戻らず、自分の手札は相手の効果を受けない。\nLv1･Lv2『相手によるこのスピリットの消滅/破壊時』\n疲労状態の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "BS39-012",
+  "name": "乙巳の司祭アプス",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "十冠",
+   "妖蛇"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nお互い、手札1枚を同時に破棄する。\n相手の破棄したカードのコストが、自分が破棄したカードより低いとき、コアが2個以下の相手のスピリット/アルティメット1体を破壊する。\n【封印時】\nLv2･Lv3『このスピリットの破壊時』\n自分のリザーブのコア1個を自分のライフに置く。"
+ },
+ {
+  "cardId": "BS39-013",
+  "name": "エグゼシード・リバース",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "神皇",
+   "霊獣",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\n自分のデッキを上から3枚破棄できる。\nこの効果でカード名に「十二神皇」と入っているスピリットカードが破棄されたとき、相手のスピリット/アルティメットのコア2個を相手のリザーブに置く。\nLv2･Lv3『このスピリットのアタック時』\nコアが3個以上の相手のスピリット1体を指定してアタックできる。"
+ },
+ {
+  "cardId": "BS39-014",
+  "name": "黒壬龍オブシディアン・ドラゴン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "十冠",
+   "死竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n系統：「神皇」を持つ自分のスピリット1体につき、相手のスピリット/アルティメットのコア1個を相手のトラッシュに置く。\n【合体時】Lv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリット/アルティメット1体を破壊する。\nこの効果で破壊したスピリット/アルティメットが持つシンボルすべてを、このスピリットに追加する。"
+ },
+ {
+  "cardId": "BS39-015",
+  "name": "庚の水晶龍アメジスト・ドラゴン・ソニック",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 7,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "十冠",
+   "死竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから2枚ドローする。\nその後、自分の手札/トラッシュにあるブレイヴカード1枚を、コストを支払わずに召喚できる。\nこの効果で異魔神ブレイヴを召喚したとき、相手のアルティメット1体のコアすべてをリザーブに置く。\n【合体中】Lv2･Lv3『このスピリットのアタック時』\n系統：「神皇」/「十冠」を持つ自分のスピリット1体につき、相手のスピリットのコア1個をリザーブに置く。"
+ },
+ {
+  "cardId": "BS39-016",
+  "name": "ウロヴォリアス・リバース",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 8,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple",
+   "purple",
+   "green"
+  ],
+  "family": [
+   "神皇",
+   "死竜",
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "purple",
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/破壊時』\n相手のスピリット/アルティメットのコア3個を、相手が相手のトラッシュに置く。\n【封印時】\nLv2･Lv3『自分のアタックステップ』\nカード名に「十二神皇」を含む自分のスピリットが相手によって破壊されたとき、相手のスピリット/アルティメットのコア1個をボイドに置く。"
+ },
+ {
+  "cardId": "BS39-017",
+  "name": "ドクロスリーパー",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 1,
+  "reduction": [
+   "red",
+   "green",
+   "ultimate"
+  ],
+  "family": [
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2【スピリットソウル：究極】\n自分がアルティメットカードを召喚するとき、このスピリットに[極](究極シンボル1つ)を追加する。\nLv2\n自分のソウルコアが除外されている間、このスピリットをBP+10000し、このスピリットに緑のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "BS39-018",
+  "name": "ガンナー・ハスキー",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 2,
+  "reduction": [
+   "green",
+   "blue"
+  ],
+  "family": [
+   "剣獣",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのメインステップ』\nこのスピリットに青のシンボル1つを追加する。\nLv1･Lv2\nお互い、マジックのバースト効果で、メイン/フラッシュ効果を発揮できない。\nLv2『相手によるこのスピリットの破壊時』\nボイドからコア2個を自分のリザーブに置く。"
+ },
+ {
+  "cardId": "BS39-019",
+  "name": "弾丸跳獣アークティックヘア",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "遊精",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を自分のリザーブに置く。\n【封印時】\nLv2『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BS39-020",
+  "name": "乙騎士ルースターナイト",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "十冠",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\n《封印時》さらに、ボイドからコア1個をこのスピリットに置く。\n【合体時】Lv2\nこのスピリットをBP+5000する。"
+ },
+ {
+  "cardId": "BS39-021",
+  "name": "丁騎士トラフ・オウル",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "十冠",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2\n系統：「爪鳥」/「遊精」を持つ自分のスピリットが相手によって破壊されたとき、破壊されたスピリット1体ごとに、1コスト支払うことで、疲労状態でフィールドに残る。"
+ },
+ {
+  "cardId": "BS39-022",
+  "name": "庚戌兵パーシュアー・ボルゾイ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green",
+   "blue"
+  ],
+  "family": [
+   "十冠",
+   "剣獣",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nボイドからコア1個をこのスピリットに置く。\nLv2･Lv3『このスピリットのアタック時』\n相手のバーストは発動できない。\n【連鎖：条件《青シンボル》】\n(自分の青シンボルがあるとき、下の効果を続けて発揮する)\n[青]：相手は、手札にあるマジックカードを使用できない。"
+ },
+ {
+  "cardId": "BS39-023",
+  "name": "辛騎士クラウン・クレイン",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "十冠",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\n自分が効果名に「神速」と入っている効果を持つスピリットカードを召喚するとき、相手のスピリット1体を疲労させる。\nこの効果で疲労させたスピリットのコスト1につき、召喚するスピリットカードのコストを-1する。\nLv2･Lv3『このスピリットのアタック時』\nボイドからコア2個を自分のリザーブに置く。"
+ },
+ {
+  "cardId": "BS39-024",
+  "name": "癸酉の大騎士イーグランス",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 7,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "十冠",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット/アルティメット2体を疲労させる。\nLv2･Lv3\nフラッシュ『このスピリットのアタック時』\n自分のリザーブ/トラッシュのコア2個をボイドに置くことで、疲労状態の相手のスピリット/アルティメット1体をデッキの下に戻す。"
+ },
+ {
+  "cardId": "BS39-025",
+  "name": "パンゴン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 2,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットに[ソウルコア]が置かれている間、このスピリットはアタックできず、相手の効果を受けない。\nLv1･Lv2\nお互い、コスト3以下のスピリットカード/アルティメットカードを召喚するとき、軽減シンボルによるコストの軽減はできなくなる。"
+ },
+ {
+  "cardId": "BS39-026",
+  "name": "探索機人ジラフ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "機人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚/ブロック時』\n自分の手札にあるブレイヴカード1枚をオープンして手元に置くことで、ボイドからコア1個をこのスピリットに置く。\nLv2『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。"
+ },
+ {
+  "cardId": "BS39-027",
+  "name": "アクロリス",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "機人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚/アタック時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「異魔神」を持つブレイヴカードを好きなだけオープンして手元に置く。\n残ったカードは好きな順番でデッキの上か下だけに戻す。\nLv1･Lv2『このスピリットのアタック/ブロック時』\nコスト3以下の相手のスピリット1体を手札に戻す。"
+ },
+ {
+  "cardId": "BS39-028",
+  "name": "己の整備士シールドポーラベア",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red",
+   "white",
+   "white"
+  ],
+  "family": [
+   "十冠",
+   "機獣",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットは、相手の効果でフィールドから手札/デッキに戻らず、自分の手札は相手の効果を受けない。\nLv1･Lv2･Lv3『相手のアタックステップ開始時』\n相手の合体スピリット2体を指定できる。\nこのターンの間、指定されたスピリットはアタックできない。\nLv3\nこのスピリットの色とシンボルは赤としても扱う。"
+ },
+ {
+  "cardId": "BS39-029",
+  "name": "丁の駆逐獣艦デストリックス",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "十冠",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『相手のアタックステップ』\n系統：「機獣」を持つ自分のスピリットがブロックしたとき、そのスピリットを回復させる。\nLv2･Lv3【超装甲：赤/緑】\nこのスピリットは、相手の赤/緑のスピリット/アルティメット/ネクサス/マジックの効果を受けない。"
+ },
+ {
+  "cardId": "BS39-030",
+  "name": "勝利の戦姫シグルドリーヴァ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "機人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から7枚オープンできる。\nその中の[己械王ブライオン]と、系統：「異魔神」を持つブレイヴカードすべてをオープンして手元に置く。\n残ったカードは破棄する。\nLv2･Lv3『相手のアタックステップ』\n相手のスピリット/アルティメットがアタックしたとき、系統：「機人」を持つ自分のスピリット1体を回復させる。"
+ },
+ {
+  "cardId": "BS39-031",
+  "name": "新星己獣エアロ・シープ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 7,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "十冠",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "このスピリットカードは、自分の[未の十二神皇グロリアス・シープ]の効果でデッキから破棄されたとき、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚/アタック時』\n相手のスピリット1体を手札に戻す。\n【封印時】\nLv2･Lv3『相手のアタックステップ』\n自分のデッキが破棄されたとき、破棄されたスピリットカード2枚につき、相手のスピリット/アルティメット1体を手札に戻す。"
+ },
+ {
+  "cardId": "BS39-032",
+  "name": "癸の獣戦艦キングオックス5世",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 8,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "十冠",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットが、ターンの最初にアタックするとき、疲労せずにアタックできる。\nLv2･Lv3『自分のアタックステップ』\nシンボル2つ以上を持つ自分のスピリットすべては相手のアルティメットからブロックされない。\n《封印時》さらに、シンボル2つ以上を持つ自分のスピリットすべては相手のスピリットからブロックされない。"
+ },
+ {
+  "cardId": "BS39-033",
+  "name": "マインドラ＆ディヴィク",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 1,
+  "reduction": [
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "想獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットの色とシンボルは青としても扱う。\n【封印時】\nLv2\nカード名に「猿」か「申」と入った自分のスピリットすべては、相手の効果ではフィールドから手札/デッキに戻らない。"
+ },
+ {
+  "cardId": "BS39-034",
+  "name": "ロボロフ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "道化",
+   "漂精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【封印時】\nLv1･Lv2『このスピリットの召喚/アタック時』\n自分のライフの[ソウルコア]と、このスピリットのコア1個を入れ替えることで、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS39-035",
+  "name": "ハムタン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "漂精",
+   "歌鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\n自分のスピリットすべてのコアの数は、相手によってLv1コストより少なくならない。\nLv1･Lv2･Lv3『相手のアタックステップ』\nコスト3以下の相手のスピリットがアタックしたとき、ボイドからコア1個を自分のライフに置く。"
+ },
+ {
+  "cardId": "BS39-036",
+  "name": "果物女王マンゴスティナ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "漂精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ【コスト3(2)(この効果は手札から使用できる)】\nこのターンの間、相手のスピリット1体をBP-3000する。\nこの効果でBP0になったスピリットを破壊する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2･Lv3『自分のメインステップ』\nこのスピリットに[ソウルコア]が置かれている間、自分の【増食】でスピリットを召喚したとき、ボイドからコア1個を召喚されたスピリットに置く。"
+ },
+ {
+  "cardId": "BS39-037",
+  "name": "壬の道化チンチラー",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "十冠",
+   "道化",
+   "漂精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット1体をデッキの下に戻すことで、相手のトラッシュにあるスピリットカード1枚を、コストを支払わずに召喚する。\nただし、召喚するときのコアの移動は相手が行う。\nLv1･Lv2･Lv3『相手によるこのスピリットの消滅/破壊時』\n自分の手札にある黄のスピリットカード1枚を破棄することで、このスピリットは手札に戻る。"
+ },
+ {
+  "cardId": "BS39-038",
+  "name": "美食の妖精ドルチェ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "楽族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚/破壊時』\n自分のトラッシュにある系統：「漂精」を持つスピリットカード1枚を手札に戻す。\nLv2\nフラッシュ『自分のアタックステップ』\n系統：「漂精」を持つ自分のスピリット1体を手札に戻すことで、手札に戻したスピリットのコスト以下の相手のスピリット1体を手札に戻す。"
+ },
+ {
+  "cardId": "BS39-039",
+  "name": "庚の猿王ヴァーリン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "十冠",
+   "想獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ【コスト4(3)(この効果は手札から使用できる)】\n自分の手元にあるスピリットカード1枚を手札に戻す。\nこの効果で黄のスピリットカードを戻したとき、相手のスピリット1体を手札に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。\n【封印時】\nLv2･Lv3『自分のアタックステップ』\n自分のの効果発揮後、このターンの間、このスピリットに黄のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "BS39-040",
+  "name": "火龍果ピタージャ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 10,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "漂精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 12000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 14000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "yellow",
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "このスピリットカードを召喚するとき、系統：「漂精」を持つ自分のスピリット5体までを好きなだけ破壊できる。\nこの効果で破壊したスピリット1体につき、このスピリットカードのコストを-2する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、自分のトラッシュにある系統：「漂精」を持つスピリットカード1枚を手札に戻すことで、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS39-041",
+  "name": "ツインヘッドブルテリア",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "blue"
+  ],
+  "family": [
+   "異合",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットの色とシンボルは緑としても扱う。\nLv1･Lv2\nお互いの手札にあるマジックカードすべてをコスト+3する。\nLv2『相手によるこのスピリットの破壊時』\n系統：「十冠」を持つ自分のスピリット1体を疲労させることで、このスピリットは疲労状態でフィールドに残る。"
+ },
+ {
+  "cardId": "BS39-042",
+  "name": "ハンマーヘッドマン",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "blue"
+  ],
+  "family": [
+   "十冠",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリット1体につき、このスピリットのコストを+1する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットのコスト以下の相手のスピリット/アルティメットすべてはブロックできない。"
+ },
+ {
+  "cardId": "BS39-043",
+  "name": "甲戌兵ツインヘッドコリー",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "十冠",
+   "異合",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nコスト2/4の相手のスピリット1体を破壊することで、ボイドからコア1個をこのスピリットに置く。\n【連鎖：条件《緑シンボル》】\n(自分の緑シンボルがあるとき、下の効果を続けて発揮する)\n[緑][緑]：自分のターンの最初のアタックのとき、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS39-044",
+  "name": "癸亥獣ディザスター・ボア",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "十冠",
+   "爆蒼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ』\n系統：「爆蒼」を持つ自分のスピリット/アルティメットの効果で相手のデッキを破棄したとき、破棄されたカード3枚につき、ボイドからコア1個を自分のスピリットに置く。\nLv2『このスピリットのアタック時』\n相手のデッキを上から3枚破棄する。"
+ },
+ {
+  "cardId": "BS39-045",
+  "name": "持国天将シュトラ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nお互い、効果でアルティメットカードを召喚するとき、コスト6以下の持ち主のアルティメット1体をデッキの下に戻さなければ召喚できない。\nLv1･Lv2『相手によるこのスピリットの破壊時』\n自分の手元のスピリットカード1枚を破棄することで、このスピリットは疲労状態でフィールドに残る。"
+ },
+ {
+  "cardId": "BS39-046",
+  "name": "壬戌兵ツインヘッドビーグル",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "十冠",
+   "異合",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nコスト5以下の相手のスピリット1体を破壊する。\n【連鎖：条件《緑シンボル》】\n(自分の緑シンボルがあるとき、下の効果を続けて発揮する)\n[緑]：ボイドからコア1個をこのスピリットに置く。\n[緑][緑]：疲労状態の相手のスピリット1体をデッキの下に戻す。\nLv2･Lv3\nこのスピリットの色とシンボルは緑としても扱う。"
+ },
+ {
+  "cardId": "BS39-047",
+  "name": "庚戌将ドーベルドッグ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 8,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "十冠",
+   "異合",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 9000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 7,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【Sバースト：自分のライフ減少後】\n相手の合体しているブレイヴすべてをコスト0として扱い、コスト6以下の相手のスピリット/アルティメットすべてを破壊する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\n【封印時】\nLv2･Lv3『自分のアタックステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットがアタックしている間、相手は、手札にあるマジックカードを使用できない。"
+ },
+ {
+  "cardId": "BS39-048",
+  "name": "雷魔神",
+  "type": "brave",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "blue"
+  ],
+  "family": [
+   "異魔神",
+   "戦騎"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nLv1『このブレイヴの召喚時』\n【装甲】/【超装甲】を持つスピリット/アルティメットすべてを破壊する。\nまたは、BP5000以下の相手のスピリット1体を破壊する。\n右合体条件：コスト4以上\n左合体条件：コスト4以上",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "BS39-049",
+  "name": "赤魔神",
+  "type": "brave",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "異魔神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red",
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nLv1『このブレイヴの召喚時』\n合体している相手のブレイヴ1つを破壊する。\n左右合体条件：コスト6以上\n【左合体中/右合体中】『このスピリットのアタック時』\n自分はデッキから1枚ドローする。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 6000
+   }
+  ]
+ },
+ {
+  "cardId": "BS39-050",
+  "name": "時魔神",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "green"
+  ],
+  "family": [
+   "異魔神",
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nトラッシュにあるこのブレイヴカードは、系統：「神皇」を持つ自分のスピリットが召喚されたとき、手札に戻ることができる。\n右合体条件：コスト4以上\n左合体条件：コスト4以上",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "BS39-051",
+  "name": "紫魔神",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "異魔神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "purple",
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nLv1『このブレイヴの召喚時』\n相手のスピリット/アルティメットのコア1個をリザーブに置く。\n左右合体条件：コスト6以上\n【左合体中/右合体中】『このスピリットのアタック時』\n疲労状態の相手のスピリット1体を破壊する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 6000
+   }
+  ]
+ },
+ {
+  "cardId": "BS39-052",
+  "name": "緑魔神",
+  "type": "brave",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "異魔神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "green",
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nLv1『このブレイヴの召喚時』\n疲労状態の相手のスピリット1体を手札に戻す。\n左右合体条件：コスト6以上\n【左合体中/右合体中】『このスピリットのアタック時』\nボイドからコア1個をこのスピリットに置く。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 6000
+   }
+  ]
+ },
+ {
+  "cardId": "BS39-053",
+  "name": "翼魔神",
+  "type": "brave",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "green",
+   "green"
+  ],
+  "family": [
+   "異魔神",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nLv1『このブレイヴの召喚時』\n相手のスピリット/アルティメット2体を疲労させる。\n左右合体条件：コスト4以上\n【左合体時/右合体時】『このスピリットのアタック時』\nこのブレイヴの左右に系統：「爪鳥」/「遊精」を持つスピリットが合体しているとき、疲労状態の相手のスピリット/アルティメット1体を破壊することで、相手のライフのコア1個を相手のリザーブに置く。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ]
+ },
+ {
+  "cardId": "BS39-054",
+  "name": "幻魔神",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "blue"
+  ],
+  "family": [
+   "異魔神",
+   "機人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト4以上\n【右合体中】【超装甲：緑/白/黄】\nこのスピリットは、相手の緑/白/黄のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\n左合体条件：コスト4以上\n【左合体中】【超装甲：赤/紫/青】\nこのスピリットは、相手の赤/紫/青のスピリット/アルティメット/ネクサス/マジックの効果を受けない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "BS39-055",
+  "name": "白魔神",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "異魔神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "white",
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nLv1『このブレイヴの召喚時』\n相手のネクサス1つをデッキの下に戻す。\n左右合体条件：コスト6以上\n【左合体中/右合体中】『このスピリットのアタック時』\n合体していない相手のスピリット/アルティメット1体を手札に戻す。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 6000
+   }
+  ]
+ },
+ {
+  "cardId": "BS39-056",
+  "name": "奇術魔神",
+  "type": "brave",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "異魔神",
+   "道化"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト8以上\n【右合体時】『このスピリットのアタック時』\nこのスピリットに黄のシンボル1つを追加し、Lv1/Lv2の相手のスピリットとLv3/Lv4の相手のアルティメットからブロックされない。\n左合体条件：コスト3以下\n【左合体時】『このスピリットのアタック時』\n相手のスピリット1体を疲労させることで、ボイドからコア1個を自分のスピリットに置く。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト8以上"
+ },
+ {
+  "cardId": "BS39-057",
+  "name": "黄魔神",
+  "type": "brave",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "異魔神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow",
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nLv1『このブレイヴの召喚時』\nこのターンの間、相手のスピリット1体はアタック/ブロックできない。\n左右合体条件：コスト6以上\n【左合体中/右合体中】『このスピリットのアタック時』\n自分のトラッシュにある、黄のマジックカード1枚を手札に戻す。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 6000
+   }
+  ]
+ },
+ {
+  "cardId": "BS39-058",
+  "name": "轟魔神",
+  "type": "brave",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "blue"
+  ],
+  "family": [
+   "異魔神",
+   "造兵"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n左右合体条件：コスト4以上\n【左合体中/右合体中】『このスピリットのアタック時』\nこのスピリットを最高Lvとして扱う。\nさらに、このブレイヴの左右に系統：「異合」/「剣獣」を持つスピリットが合体しているとき、自分は、相手の手札すべてを見て、その中のスピリットカード1枚を破棄する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ]
+ },
+ {
+  "cardId": "BS39-059",
+  "name": "青魔神",
+  "type": "brave",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "異魔神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue",
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nLv1『このブレイヴの召喚時』\nコスト3以下の相手のスピリット2体を破壊する。\n左右合体条件：コスト6以上\n【左合体中/右合体中】『このスピリットのアタック時』\n自分はデッキから2枚ドローした後、手札2枚を破棄する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 6000
+   }
+  ]
+ },
+ {
+  "cardId": "BS39-060",
+  "name": "情熱サーキット",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手のアタックステップ』\n相手によって自分のライフが減ったとき、自分のデッキを上から1枚オープンできる。\nそのカードが系統：「神皇」/「十冠」を持つ赤のスピリットカードのとき、コストを支払わずに召喚できる。\n残ったカードは破棄する。\nLv2『自分のアタックステップ』\n自分のスピリットがブロックされたとき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS39-061",
+  "name": "神皇祀る霊廟",
+  "type": "nexus",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "green"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手のメインステップ』\n相手のスピリット/アルティメットが合体したとき、その合体スピリット/アルティメットを疲労させる。\nLv2\n自分の手札にある系統：「神皇」を持つスピリットカードすべての軽減シンボルは紫としても扱う。"
+ },
+ {
+  "cardId": "BS39-062",
+  "name": "力集める翼風車",
+  "type": "nexus",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手のアタックステップ』\n相手の合体していないスピリットか、相手のアルティメットがアタックしたとき、ボイドからコア1個をこのネクサスに置く。\nLv2\n効果名に「神速」を含む効果を使用するとき、このネクサスのコアをリザーブにあるものとして扱う。"
+ },
+ {
+  "cardId": "BS39-063",
+  "name": "No.24 トリプルヘビー",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手のアタックステップ』\nコスト4以下の相手のスピリット/アルティメットのアタックでは、自分のライフは合計1しか減らされない。\nLv2『自分のメインステップ』\nこのネクサスに[ソウルコア]が置かれている間、自分がスピリットカード/ブレイヴカードを召喚するとき、このネクサスのシンボルを白のシンボル3つにする。"
+ },
+ {
+  "cardId": "BS39-064",
+  "name": "No.14 ゴッドアップルリバー",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【増食】でオープンされたこのネクサスカードは、コストを支払わずに配置できる。\nLv1･Lv2\nお互いのデッキは破棄されない。\n《封印時》さらに、このネクサスは相手の効果で破壊されない。\nLv2『お互いのアタックステップ』\n自分の黄のスピリットが破壊されたとき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS39-065",
+  "name": "No.41 サポートセレブレーション",
+  "type": "nexus",
+  "colors": [
+   "blue",
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "blue"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "blue",
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手のアタックステップ』\n相手の合体スピリットがアタックしたとき、自分はデッキから1枚ドローできる。\nそうしたとき、自分は手札1枚を破棄する。\n【封印時】\nLv2『お互いのアタックステップ』\n自分の【強奪】で、相手のスピリットカードも選べる。\nそのスピリットカードのを、自分がコストを支払わずにただちに発揮できる。\nただし、そのカードはトラッシュから移動しない。"
+ },
+ {
+  "cardId": "BS39-066",
+  "name": "トゥエルブエナジー",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "メイン：\nこのターンの間、自分の手札にあるカード名に「十二神皇」と入っているスピリットカードすべてのコストを、自分のライフと同じ数にする。\nフラッシュ：\nこのターンの間、スピリット1体をBP+3000する。"
+ },
+ {
+  "cardId": "BS39-067",
+  "name": "エグゼフレイム",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "カード名に「エグゼシード」を含む自分のスピリットがいる間、このマジックカードの軽減すべてを満たしたものとして扱う。\nフラッシュ：\nBP合計15000まで相手のスピリット/アルティメットを好きなだけ破壊し、相手のネクサスすべてを破壊する。"
+ },
+ {
+  "cardId": "BS39-068",
+  "name": "デッドリィアッシュ",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n相手のスピリット/アルティメット1体を相手が破壊する。\nその後、自分のスピリット/アルティメット1体を自分が破壊する。\nこの効果で系統：「神皇」を持つ自分のスピリットを破壊したとき、そのスピリットを疲労状態でフィールドに残す。"
+ },
+ {
+  "cardId": "BS39-069",
+  "name": "ヘヴンズベンジェンス",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\nコスト5以下の相手のスピリット/アルティメットすべてのコア1個ずつを相手のリザーブに置く。\n《封印時》かわりに、相手のスピリット/アルティメットすべてのコア1個ずつを相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BS39-070",
+  "name": "チェイスライド",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "〔ターンに1回：同名〕自分のトラッシュにあるカード名：「チェイスライド」1枚は、自分のエンドステップに手札に戻る。\nフラッシュ：\n相手のスピリット1体を疲労させる。"
+ },
+ {
+  "cardId": "BS39-071",
+  "name": "ゼファーヴォルテックス",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【バースト：相手のスピリット/アルティメットのアタック後】\n相手のスピリット/アルティメット1体を疲労させる。\nその後、自分のスピリット1体を回復させる。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n相手のスピリット/アルティメット3体を疲労させる。\nその後、カード名に「ゲイル・フェニックス」を含む自分のスピリットがいるとき、疲労状態の相手のスピリット/アルティメット1体をデッキの下に戻す。"
+ },
+ {
+  "cardId": "BS39-072",
+  "name": "スクランブルブースター",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\nこのバトルの間、自分のスピリット/アルティメット1体は疲労状態でブロックできる。\nそのスピリット/アルティメットがBPを比べ相手のスピリット/アルティメットだけを破壊したとき、自分はデッキから2枚ドローする。"
+ },
+ {
+  "cardId": "BS39-073",
+  "name": "ブライバスター",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "自分のトラッシュにあるこのマジックカードを『自分のエンドステップ』に手札に戻すことで、自分の手札にあるブレイヴカード1枚をオープンして手元に置く。\nフラッシュ：\n相手のスピリット/アルティメット1体を手札に戻す。"
+ },
+ {
+  "cardId": "BS39-074",
+  "name": "スイートシンフォニー",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\nこのバトルが終了したとき、自分のライフが2以下なら、アタックステップを終了する。\n《封印時》かわりに、このターンの間、相手のスピリット1体のシンボルを0にする。\nこのバトルが終了したとき、自分のライフが2以下なら、アタックステップを終了する。"
+ },
+ {
+  "cardId": "BS39-075",
+  "name": "チアリングサポート",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\nコスト2の自分のスピリットすべてを回復させる。\nこの効果で自分のスピリットが3体以上回復したとき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS39-076",
+  "name": "ボアアップ",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\nこのターンの間、系統：「神皇」/「十冠」を持つ自分のスピリットすべてを、そのスピリットが持つ最高Lvとして扱う。\n《封印時》さらに、このターンの間、系統：「爆蒼」を持つ自分のスピリットすべてに、“【粉砕】『このスピリットのアタック時』相手のデッキを上から、このスピリットのLvと同じ枚数破棄する”を与える。"
+ },
+ {
+  "cardId": "BS39-077",
+  "name": "グリードリジェクト",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "系統：「神皇」を持つ自分の青のスピリットがアタックしている間、手札にあるこのマジックカードのコストを4として扱う。\nフラッシュ：\nコスト6以下の相手のスピリット/アルティメット1体を破壊する。\n《封印時》この効果でスピリット/アルティメットを破壊したとき、相手は、相手の手札1枚を破棄する。"
+ },
+ {
+  "cardId": "BS39-RV001",
+  "name": "アクゥイラム",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "空牙"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットをBP+5000する。\n《封印時》さらに、相手の合体しているブレイヴ1つを破壊する。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。"
+ },
+ {
+  "cardId": "BS39-RV002",
+  "name": "星角獣ユニゴーント",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red",
+   "white"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\n系統：「神皇」/「十冠」を持つ自分のスピリットすべては、相手によって破壊されたとき、自分の手札にある系統：「異魔神」を持つブレイヴカード1枚をコストを支払わずに召喚することで、疲労状態でフィールドに残る。\nLv2･Lv3\n自分の異魔神ブレイヴが効果で召喚されたとき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS39-RV003",
+  "name": "獅龍皇子レオグルス",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "white"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP7000以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果でスピリット/アルティメットを破壊したとき、自分はデッキから1枚ドローする。\n《封印時》この「BP破壊効果」の上限を+3000する。"
+ },
+ {
+  "cardId": "BS39-RV004",
+  "name": "グラシャハウンド",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【不死：3/5/6】『お互いのアタックステップ』\nトラッシュにあるこのスピリットカードは、コスト3/5/6の自分のスピリットが破壊されたとき召喚できる。\nLv1･Lv2『このスピリットの召喚/破壊時』\n自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS39-RV005",
+  "name": "ジャイナガン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple",
+   "white",
+   "white"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "妖蛇"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【不死：3/5/7】『お互いのアタックステップ』\nトラッシュにあるこのスピリットカードは、コスト3/5/7の自分のスピリットが破壊されたとき召喚できる。\nLv1･Lv2･Lv3『このスピリットの破壊時』\n相手のスピリット/アルティメット1体のコア2個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BS39-RV006",
+  "name": "蛇皇神帝アスクレピオーズ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 9,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "神皇",
+   "光導",
+   "魔神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 14000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 22000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 28000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "《封印中》セットしているこのカードは相手によって破棄されない。\n【バースト：相手による自分のスピリット破壊後】\n自分のライフが2以下のとき、相手のスピリット/アルティメット1体の[ソウルコア]以外のコアすべてをボイドに置く。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『自分のアタックステップ』\n系統：「神皇」/「妖蛇」を持つ自分のスピリットすべては、BPを比べ破壊されたとき、回復状態でフィールドに残ることができる。"
+ },
+ {
+  "cardId": "BS39-RV007",
+  "name": "コンパス・ミンゴ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ【コスト4(2)(この効果は手札から使用できる)】\n相手のスピリット/アルティメット1体を疲労させる。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を自分のリザーブに置く。"
+ },
+ {
+  "cardId": "BS39-RV008",
+  "name": "一番槍のシベルザ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのアタックステップ』\nシンボル2つ以上のスピリット/アルティメットのアタックでは、お互いのライフは減らない。\nLv2『このスピリットのアタック時』\n自分のターンの最初のアタックのとき、このスピリットは回復する。\n【封印時】\nLv2『このスピリットのアタック時』\nこのスピリットをBP+6000する。"
+ },
+ {
+  "cardId": "BS39-RV009",
+  "name": "ゴクラクチョー",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を自分のリザーブに置く。\n【合体時】Lv2『このスピリットのアタック/ブロック時』\n相手はバーストを発動できない。"
+ },
+ {
+  "cardId": "BS39-RV010",
+  "name": "若武者ウンピョル",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\nバトル終了時、自分の合体スピリットのブレイヴ1つを分離させ、自分のスピリット1体に合体できる。\n【合体時】Lv2『このスピリットのアタック時』\n自分の手札にあるコスト4の緑のスピリットカード1枚を、コストを支払わずに召喚できる。"
+ },
+ {
+  "cardId": "BS39-RV011",
+  "name": "セイルフィッシュ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "空魚"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手のメインステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットすべては、相手のブレイヴの効果を受けない。\nLv2\nこのスピリットは、相手のスピリット/アルティメットの効果を受けない。"
+ },
+ {
+  "cardId": "BS39-RV012",
+  "name": "ドルフィング",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "空魚"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手のアタックステップ開始時』\n相手の合体スピリット/合体アルティメット1体を指定できる。\nこのターンの間、指定されたスピリット/アルティメットはアタックできない。\nLv2【超装甲：緑/白】\nこのスピリットは、相手の緑/白のスピリット/アルティメット/ネクサス/マジックの効果を受けない。"
+ },
+ {
+  "cardId": "BS39-RV013",
+  "name": "衛星ロボ テレスコード",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\nお互い、シンボル2つ以上のスピリット/アルティメットは、ターンに1回しかアタックできない。\nLv2･Lv3【超装甲：紫/緑】\nこのスピリットは、相手の紫/緑のスピリット/アルティメット/ネクサス/マジックの効果を受けない。"
+ },
+ {
+  "cardId": "BS39-RV014",
+  "name": "麒麟星獣リーン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "想獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットは、合体条件を無視して合体できる。\n【封印時】\nLv2･Lv3『相手によるこのスピリットの破壊時』\n相手のスピリット/アルティメット1体を手札に戻すことで、このスピリットは疲労状態でフィールドに残る。\n【合体時】Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-7000する。\nこの効果でBP0になったスピリットを破壊する。"
+ },
+ {
+  "cardId": "BS39-RV015",
+  "name": "星馬コルット",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "戯狩"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの破壊時』\n相手の合体しているブレイヴすべてを手札に戻す。\nLv1･Lv2\n回復状態のこのスピリットは、相手の効果を受けない。"
+ },
+ {
+  "cardId": "BS39-RV016",
+  "name": "星鳥クージャ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "戯狩"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\n系統：「十冠」を持つ自分のスピリットすべては、相手の効果で破壊されたとき、疲労状態でフィールドに残ることができる。\nLv3\n系統：「十冠」を持つ自分のスピリットが相手によって破壊されたとき、自分はデッキから1枚ドローし、ボイドからコア1個を自分のリザーブに置く。"
+ },
+ {
+  "cardId": "BS39-RV017",
+  "name": "妖精神官アンドロメダ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "楽族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に召喚できる。\n召喚後次の効果を発揮する。\n■ヒットしたカードが黄のカードならガードとする。\nガードしたとき、自分のトラッシュにある黄のカード1枚を手札に戻す。\nフラッシュ【コスト4(2)(この効果は手札から使用できる)】\n自分のトラッシュにある黄のカード1枚を手札に戻す。\nこの効果発揮後、このカードは手元に置く。"
+ },
+ {
+  "cardId": "BS39-RV018",
+  "name": "天使コーマ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ【コスト7(2)(この効果は手札から使用できる)】\nこのターンの間、相手のスピリット/アルティメットすべてはアタック/ブロックできない。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2･Lv3【聖命】『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、ボイドからコア1個を自分のライフに置く。"
+ },
+ {
+  "cardId": "BS39-RV019",
+  "name": "大地の狩人コンドラッド",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nコスト3以下のスピリット/ネクサスすべての『このスピリットの召喚時』効果と『このネクサスの配置時』効果は発揮されない。\nLv2\nこのスピリットが相手の効果の対象になるとき、このスピリットを疲労させることで、このスピリットは相手の効果を受けない。"
+ },
+ {
+  "cardId": "BS39-RV020",
+  "name": "ケンタウロス・ゴレム",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "造兵"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのスピリットカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に召喚できる。\n召喚後次の効果を発揮する。\n■ヒットしたカードが青のカードならガードとする。\nガードしたとき、Uトリガーを発揮したアルティメットのコスト1につき、相手のデッキを上から1枚破棄する。"
+ },
+ {
+  "cardId": "BS39-RV021",
+  "name": "人馬巨人トロイデス",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "自分の手元にあるこのスピリットカードのシンボルは、フィールドにあるものとしても扱う。\nフラッシュ【コスト5(3)(この効果は手札から使用できる)】\nコスト3以下の相手のスピリット/アルティメット3体までを破壊する。\nこの効果で破壊したスピリット/アルティメット1体につき、相手のデッキを上から3枚破棄する。\nこの効果発揮後、このカードはオープンして手元に置く。"
+ },
+ {
+  "cardId": "BS39-RV022",
+  "name": "巨人猟兵オライオン",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 7,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のデッキを上から12枚破棄する。\nLv2\n自分の手元のを持つ青のスピリットカード2枚につき、このスピリットに青のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "BS39-RV023",
+  "name": "古代戦艦アルゴ・ゴレム",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 10,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "十冠",
+   "星魂",
+   "造兵"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 14000
+   },
+   {
+    "level": 2,
+    "cores": 5,
+    "bp": 28000
+   }
+  ],
+  "symbol": [
+   "blue",
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nカード名に「古代戦艦」と入っている自分のネクサスが4種類あるとき、相手のスピリット/アルティメットすべてを破壊する。\nLv2『このスピリットのアタック/ブロック時』\nカード名に「古代戦艦」と入っている自分のネクサス1つを疲労させることで、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS39-RV024",
+  "name": "騎士王蛇ペンドラゴン",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "異魔神",
+   "星魂",
+   "妖蛇"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nLv1『このブレイヴの召喚時』\n相手のスピリット/アルティメット1体のコア2個を相手のリザーブに置く。\n左右合体条件：コスト3以上\n【左合体時/右合体時】『このスピリットのアタック時』\n相手のスピリット/アルティメットのコア1個を相手のリザーブに置く。\nこの効果でスピリット/アルティメットが消滅したとき、自分はデッキから1枚ドローする。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ]
+ },
+ {
+  "cardId": "BS39-RV025",
+  "name": "刃狼ベオ・ウルフ",
+  "type": "brave",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "green",
+   "green"
+  ],
+  "family": [
+   "異魔神",
+   "星魂",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト5以上\n【右合体中】『このスピリットのアタック時』\nBPを比べ相手のアルティメットだけを破壊したとき、相手のライフのコア2個を相手のリザーブに置く。\n左合体条件：コスト5以上\n【左合体中】『このスピリットのアタック時』\nBPを比べ相手のスピリットだけを破壊したとき、相手のライフのコア2個を相手のリザーブに置く。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "コスト5以上"
+ },
+ {
+  "cardId": "BS39-RV026",
+  "name": "セイバーシャーク",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "white",
+   "white"
+  ],
+  "family": [
+   "異魔神",
+   "星魂",
+   "空魚"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト3以上\n【右合体時】『このスピリットのブロック時』\nBPを比べ相手のスピリット/アルティメットだけを破壊したとき、相手のライフのコア2個を相手のリザーブに置く。\n左合体条件：コスト3以上\n【左合体時】『相手のアタックステップ開始時』\n相手のスピリット/アルティメット1体を指定できる。\nそのスピリット/アルティメットは、このステップの最初に可能ならアタックする。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 6000
+   }
+  ],
+  "braveConditionText": "コスト3以上"
+ },
+ {
+  "cardId": "BS39-RV027",
+  "name": "レチクル・アームズ",
+  "type": "brave",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "異魔神",
+   "星魂",
+   "造兵"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nLv1『このブレイヴの召喚時』\n相手のデッキを上から3枚破棄する。\n左右合体条件：コスト3以上\n【左合体時/右合体時】【粉砕】『このスピリットのアタック時』\n相手のデッキを上から、このスピリットのLvと同じ枚数破棄する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ]
+ },
+ {
+  "cardId": "BS39-RV028",
+  "name": "そびえる机山群",
+  "type": "nexus",
+  "colors": [
+   "red",
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "white"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red",
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n自分が《封印》したとき、BP6000以下の相手のスピリット/アルティメット1体を破壊する。\nLv2\n系統：「神皇」/「十冠」を持つ自分のスピリットすべては、相手の効果ではフィールドから手札/デッキに戻らない。"
+ },
+ {
+  "cardId": "BS39-RV029",
+  "name": "剣の誕生地",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このネクサスの配置時』\n自分の手札にある系統：「異魔神」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\nLv2『自分のメインステップ』\n自分のブレイヴが召喚されたとき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS39-RV030",
+  "name": "偶像の館",
+  "type": "nexus",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n自分が《封印》したとき、相手のスピリット/アルティメットのコア1個を相手のリザーブに置く。\nLv2\n系統：「神皇」/「十冠」を持つ自分のスピリットが召喚されたとき、相手のスピリット/アルティメット1体のコアを、1個になるように相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BS39-RV031",
+  "name": "終末描かれしキャンバス",
+  "type": "nexus",
+  "colors": [
+   "purple",
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "green"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "purple",
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットすべては、アタックするとき疲労状態の相手のスピリット/アルティメット1体を指定してアタックできる。\n【封印時】\nLv2『自分のアタックステップ』\nBPを比べ系統：「神皇」を持つ自分の紫/緑のスピリットが破壊されたとき、相手のライフのコア1個を相手のリザーブに置く。\nこの効果は重複しない。"
+ },
+ {
+  "cardId": "BS39-RV032",
+  "name": "巨木の門",
+  "type": "nexus",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n自分が《封印》したとき、このターンの間、自分のスピリット1体をBP+10000する。\nLv2\n系統：「神皇」/「十冠」を持つ自分のスピリットが相手によって消滅/破壊されたとき、ボイドからコア1個を自分のリザーブに置く。"
+ },
+ {
+  "cardId": "BS39-RV033",
+  "name": "月光集める塔",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n自分の手札は相手の効果を受けない。\n【封印時】\nLv2\n効果名に「装甲」と入っている効果を持つ自分のスピリットすべては、その効果で指定された色の相手のブレイヴの効果を受けない。"
+ },
+ {
+  "cardId": "BS39-RV034",
+  "name": "遥かなる衛星砲",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n自分が《封印》したとき、相手のスピリット1体を手札に戻す。\nLv2『相手のアタックステップ』\n相手のアルティメットがアタックしたとき、このネクサスを破壊することで、そのアルティメットを手札に戻す。"
+ },
+ {
+  "cardId": "BS39-RV035",
+  "name": "定規山脈",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n自分が《封印》したとき、自分の手元のスピリットカード1枚を手札に戻すことができる。\nLv2『相手のアタックステップ』\nシンボル2つ以上の相手のスピリット/アルティメットのアタックでは、自分のライフは減らない。"
+ },
+ {
+  "cardId": "BS39-RV036",
+  "name": "未完成の古代戦艦：帆",
+  "type": "nexus",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのアタックステップ』\nコスト3以下のスピリット/アルティメットすべてはアタックできない。\nLv2『相手のメインステップ』\n相手は、手札/手元にある効果の記述を持つスピリットカード/アルティメットカードをターンに1枚しか召喚できない。"
+ },
+ {
+  "cardId": "BS39-RV037",
+  "name": "未完成の古代戦艦：羅針盤",
+  "type": "nexus",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "blue",
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n自分が《封印》したとき、コスト5以下の相手のスピリット/アルティメット1体を破壊する。\nLv2\nカード名に「古代戦艦」と入っている自分のネクサスすべてをLv2として扱う。"
+ },
+ {
+  "cardId": "BS39-RV038",
+  "name": "サジッタフレイム",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■ヒットしたカードが赤/白のカードならガードとする。\nフラッシュ：\nBP合計7000まで相手のスピリット/アルティメットを好きなだけ破壊する。\nまたは、相手のネクサス1つを破壊する。"
+ },
+ {
+  "cardId": "BS39-RV039",
+  "name": "ボオーテスコール",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのマジックカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■ヒットしたカードが紫のカードならガードとする。\nフラッシュ：\n召喚コストの支払いと上に置くコアをリザーブから使用することで、自分のトラッシュにある系統：「十冠」を持つ紫のスピリットカード1枚を召喚する。"
+ },
+ {
+  "cardId": "BS39-RV040",
+  "name": "トライアングルトラップ",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのマジックカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■ヒットしたカードが緑のカードならガードとする。\nフラッシュ：\n相手のスピリット/アルティメット1体を疲労させる。\nまたは、コスト3以下の相手のスピリット/アルティメット3体を疲労させる。"
+ },
+ {
+  "cardId": "BS39-RV041",
+  "name": "バキュームシンボル",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのマジックカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■ヒットしたカードが白のカードならガードとする。\nフラッシュ：\nシンボル1つを指定する。\nこのターンの間、相手のスピリット/アルティメットすべては指定したシンボル1つを失う。\nこの効果は、『自分のターン』で使えない。"
+ },
+ {
+  "cardId": "BS39-RVX01",
+  "name": "金牛龍神ドラゴニック・タウラス",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "神皇",
+   "光導",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 16000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【真・激突】『このスピリットのアタック時』\n相手のスピリット/アルティメットは、可能ならブロックする。\nLv2･Lv3『このスピリットのアタック時』\nブロックされたとき、ブロックした相手のスピリット/アルティメットとシンボルの数を比べ、多かった自分のシンボル1つにつき、相手のライフのコア1個を相手のトラッシュに置く。\n【封印中】\nLv3『このスピリットのアタック時』\n系統：「光導」/「星魂」を持つ自分のスピリット1体につき、このスピリットに赤のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "BS39-RVX02",
+  "name": "双魚賊神ピスケガレオン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 7,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "神皇",
+   "光導",
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 16000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のスピリット/アルティメットすべてのコア1個ずつを相手のトラッシュに置く。\n《封印中》さらに、次の自分のスタートステップまで、相手は、アルティメットカードを召喚できない。\nLv2\n系統：「神皇」/「十冠」/「星魂」を持つ自分のスピリットが破壊されたとき、相手は、相手の手札1枚を破棄する。"
+ },
+ {
+  "cardId": "BS39-RVX03",
+  "name": "白羊樹神セフィロ・アリエス",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "神皇",
+   "光導",
+   "遊精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 18000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nお互い、系統：「遊精」/「爪鳥」/「異魔神」を持たないスピリットカード/アルティメットカード/ブレイヴカードを召喚するとき、疲労状態で召喚する。\n【封印中】\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復する。\nLv3\nスピリット/アルティメットすべてのコアは、取り除けない。"
+ },
+ {
+  "cardId": "BS39-RVX04",
+  "name": "宝瓶神機アクア・エリシオン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 7,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "神皇",
+   "光導",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 12000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 16000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『相手のリフレッシュステップ』\n相手の合体していないスピリット/アルティメットすべてと、相手のネクサスすべては回復できない。\n【合体中】Lv2･Lv3\n系統：「神皇」を持つ自分のスピリットすべてに“【超装甲：赤/紫/緑/青】このスピリットは、赤/紫/緑/青の相手のスピリット/アルティメット/ネクサス/マジックの効果を受けない”を与える。\nLv3\n相手のアルティメットすべては回復できない。"
+ },
+ {
+  "cardId": "BS39-RVX05",
+  "name": "戦神乙女ヴィエルジェ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "神皇",
+   "光導",
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 16000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のライフが5以下のとき、ボイドからコア1個を自分のライフに置き、相手のスピリット1体を手札に戻す。\nLv1･Lv2･Lv3『相手のアタックステップ』\nコスト2/3/5/7/11/13の相手のスピリット/アルティメットはアタックできない。\nLv2･Lv3\n系統：「神皇」/「楽族」を持つ自分のスピリットすべては、相手によって破壊されたとき手札に戻る。"
+ },
+ {
+  "cardId": "BS39-RVX06",
+  "name": "天秤造神リブラ・ゴレム",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 8,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "神皇",
+   "光導",
+   "造兵"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 12000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 16000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 24000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n系統：「神皇」を持つ自分のスピリット1体につき、相手のデッキを上から3枚破棄する。\nLv3『このスピリットのアタック時』\nこのスピリットの効果で相手のデッキからスピリットカードが破棄されたとき、系統：「神皇」を持つ自分のスピリット1体を回復させる。\nLv3『このスピリットのアタック時』\nこのスピリットが回復状態の間、相手のライフを減らせない。"
+ },
+ {
+  "cardId": "BS39-X01",
+  "name": "超・十二神皇エグゼシードF",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red",
+   "blue"
+  ],
+  "family": [
+   "神皇",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 15000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 20000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 25000
+   },
+   {
+    "level": 4,
+    "cores": 12,
+    "bp": 35000
+   }
+  ],
+  "symbol": [
+   "red",
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3･Lv4【超封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置くことで、このターンの間、このスピリットを最高Lvとして扱う。\n【封印中】\nLv2･Lv3･Lv4【炎走破】『このスピリットのアタック時』\n系統：「神皇」/「十冠」を持つ自分のスピリットと同じ数まで、このスピリットのBP以下の相手のスピリット/アルティメットを好きなだけ破壊し、相手のスピリット/アルティメット1体を指定してアタックできる。\nそうしたとき、ブロックされたバトルの終了時、このバトルで破壊したスピリット/アルティメット1体につき、相手のライフのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BS39-X02",
+  "name": "巳の十二神皇ティアマドー",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 8,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple",
+   "green",
+   "green"
+  ],
+  "family": [
+   "神皇",
+   "妖蛇"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 16000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 19000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 26000
+   }
+  ],
+  "symbol": [
+   "purple",
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印時】\nLv1･Lv2･Lv3【神撃】『自分のアタックステップ』\n系統：「神皇」を持つ自分のスピリットがアタックしている間、相手は、相手のライフのコア1個をボイドに置かなければ、ブロックできない。\n【封印時】\nLv2･Lv3【神軍】『このスピリットのアタック時』\n自分の手札とトラッシュにある系統：「神皇」を持つスピリットカード1枚ずつを、コストを支払わずに召喚できる。"
+ },
+ {
+  "cardId": "BS39-X03",
+  "name": "超・十二神皇ゲイル・フェニックスZ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 7,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "神皇",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【封印時】\nフラッシュ【雷神速】『お互いのアタックステップ』\n手札にあるこのスピリットカードは、コスト4として召喚できる。\nLv1･Lv2【封印】『このスピリットのアタック/ブロック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印時】\nLv2\nフラッシュ【雷飛翔】『このスピリットのアタック時』\n1コスト支払うことで、系統：「神皇」を持つ自分のスピリット1体を回復させ、このスピリットは、このスピリットのコアの数以下の相手のスピリット/アルティメットからブロックされない。"
+ },
+ {
+  "cardId": "BS39-X04",
+  "name": "己械王ブライオン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 8,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "十冠",
+   "機人",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【超装甲：可変】\nこのスピリットは、このスピリットの色の相手のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\nLv1･Lv2･Lv3\nこのスピリットは自分の手元にあるブレイヴカードの色すべてを得る。\n【合体時】Lv2･Lv3『このスピリットのアタック時』\n自分の手元にある系統：「異魔神」を持つブレイヴカードすべてのシンボルと、【左合体時】効果すべてか、【右合体時】効果すべてを得る。"
+ },
+ {
+  "cardId": "BS39-X05",
+  "name": "美食の妖精神エクレア・シフォン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "楽族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "フラッシュ【コスト8(4)(この効果は手札から使用できる)】\nこのターンの間、相手のスピリット/アルティメットすべてをBP-13000する。\nこの効果でBP0になったスピリット/アルティメットすべてを破壊し、破壊したスピリット1体につき、自分はデッキから1枚ドローする。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2『お互いのアタックステップ』\n自分の手札にあるマジックカード/をコストを支払わずに使用できる。"
+ },
+ {
+  "cardId": "BS39-X06",
+  "name": "戌の十二神皇グリードッグ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 7,
+  "reduction": [
+   "green",
+   "green",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "神皇",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 11000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 15000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 21000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印時】\nLv1･Lv2･Lv3【強奪】『このスピリットのアタック/ブロック時』\n相手の手札すべてを見て、その中のマジックカード1枚を破棄する。\n自分は、そのマジックカードのメイン/フラッシュ効果を、コストを支払わずにただちに発揮できる。\nLv3『お互いのアタックステップ』\nターンに3回まで、相手の手札が減ったとき、系統：「神皇」/「十冠」を持つ自分のスピリット1体を回復させる。"
+ },
+ {
+  "cardId": "BS39-XX01",
+  "name": "起源神皇龍ダイオリジン",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "起源龍",
+   "神皇"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 15000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 20000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 30000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "XX",
+  "limited": false,
+  "effect": "フラッシュ【十冠＆コスト5以上『お互いのアタックステップ』】\n自分の[ソウルコア]をトラッシュに置くことで、手札にあるこのカードを《系統：十冠＆コスト5以上》の自分のスピリットに同じ状態で重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n相手のアルティメット1体を破壊することで、相手のライフのコア1個を相手のリザーブに置く。\nLv2･Lv3\nフラッシュ『お互いのアタックステップ』\nこのスピリットの煌臨元カード1枚を破棄することで、相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "BS39-XX02",
+  "name": "光導神ゾディアック・ピオーズ",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 12,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "光導"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 13000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 16000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 27000
+   }
+  ],
+  "symbol": [
+   "purple",
+   "white"
+  ],
+  "flash": false,
+  "rarity": "XX",
+  "limited": false,
+  "effect": "フラッシュ【光導＆コスト5以上『お互いのアタックステップ』】\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットの煌臨元カード1枚を破棄することで、このスピリットは回復し、ブロックされない。\n煌臨中\nLv2･Lv3\nこのスピリットは相手の効果を受けない。"
+ },
+ {
+  "cardId": "BS39-XX03",
+  "name": "邪神皇デスピアズ",
+  "type": "ultimate",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "ultimate",
+   "ultimate",
+   "ultimate"
+  ],
+  "family": [
+   "邪神"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 16000
+   },
+   {
+    "level": 5,
+    "cores": 5,
+    "bp": 22000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "XX",
+  "limited": false,
+  "effect": "【召喚条件：自分のアルティメット2体以上】\nLv3･Lv4･Lv5『このアルティメットの召喚時』\n相手のスピリット/アルティメット1体を残し、それ以外の相手のスピリット/アルティメットすべてを破壊する。\nLv3･Lv4･Lv5『このアルティメットのアタック/ブロック時』\n相手のライフの[ソウルコア]1個を相手のトラッシュに置く。\nLv4･Lv5\nこのアルティメットは相手の効果を受けない。",
+  "summonConditionText": "自分のアルティメット2体以上"
+ }
+]
