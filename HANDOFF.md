@@ -43,6 +43,7 @@
 - 段1 の2本目：2a【封印】の部品（Muse #1503。`moveSoulCore to:"life"`・【封印時】は既存の条件 `soulCoreIn` の zone に `"life"` を足して書く（新しい門・条件は作らない）・既存の出来事 `ownKeywordActivated` にキーワード `fuuin`）。2b 持ち主に選ばせる（Q990。アタックは `startLifeDamageReplace` と同じ止め方、効果は答えを action に載せて再開）
 
 - 段2 の器（Gemini b。段1 と並行）：`handActivated` の `cost` に `{ pay: number; reduction: Color[] }`（【アクセル：コストN(軽減)】。場のシンボルで軽減できる Q1001、手札のカードのコストを変える効果は効かない Q1005）、`timing` に `"main"` を足す。使っている間は `beginMagicUse`／`finishMagicUseOrDefer` の使用中の置き場に乗せ、`doUseHandAbility` が作った id を、データの `redirectUsedMagic { to: "tegamoto" }` の `magicUseId` に入れて解決する（マジックの使用にはしない。Q999）。`useHandAbility` に支払いの欄を足し、手札のボタンから支払いのシート（①だけ）を開く
+- 段3 異魔神ブレイヴ（12-18 決定・TWELVE_GODS.md §3.1）：`CardData.braveSlots:{left,right}`（有無で異魔神を決める）・`whileCombined` に `"left"|"right"`・条件の軸 `braveBothSlots: TargetFilter`。3a（合体と門と条件）を Gemini b、3b（離れるとき・疲労・コア）はその後
 
 ### 進行中：スマホの対戦画面（ブランチ `feat/mobile-battle-layout`。ユーザーに見せてから PR）
 

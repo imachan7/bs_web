@@ -322,6 +322,15 @@ export function collectFieldInstances(view: GameView): Array<{ pid: PlayerId; in
     return out
 }
 
+const KENJIN_BRAVE_EMBLEM_IDS = new Set([
+    "BS19-X07", "BS19-X08",
+    "BS20-X07", "BS20-X08",
+    "BS21-X07", "BS21-X08",
+    "BS22-X07", "BS22-X08",
+    "BS23-X07", "BS23-X08",
+    "SD10-X02", "SD11-X02",
+])
+
 // 名前を大きく出す演出は X 系のレアとデッキの切り札だけ。アルティメット全部・コスト5以上・M レアにも出ていて多すぎた（2026-12-02 ユーザー指摘）
 export function resolveAceSpec(card: CardData, manualCovers: Set<string>): SignatureSpec | null {
     const rarity = card.rarity.trim().toUpperCase()
@@ -330,19 +339,23 @@ export function resolveAceSpec(card: CardData, manualCovers: Set<string>): Signa
     const isCover = manualCovers.has(card.cardId)
     if (!isHighRarity && !isCover) return null
 
-    const signature = SIGNATURE_PATTERNS.find((entry) => entry.match(card))
-    if (signature) return signature.spec
-    if (isCover) {
-        return { callSign: "切り札降臨", subtitle: "デッキエース 召喚", accent: "gold" }
-    }
     const primary = card.colors[0] ?? "red"
+    const emblem = KENJIN_BRAVE_EMBLEM_IDS.has(card.cardId)
+        ? `/imgs/vfx/kenjin/${primary}.webp`
+        : undefined
+
+    const signature = SIGNATURE_PATTERNS.find((entry) => entry.match(card))
+    if (signature) return emblem ? { ...signature.spec, emblem } : signature.spec
+    if (isCover) {
+        return { callSign: "切り札降臨", subtitle: "デッキエース 召喚", accent: "gold", ...(emblem ? { emblem } : {}) }
+    }
     const subtitle =
         card.type === "brave"
             ? `${rarity}レア ブレイヴ召喚`
             : card.type === "nexus"
                 ? `${rarity}レア ネクサス配置`
                 : `${rarity}レア 降臨`
-    return { callSign: COLOR_CALLSIGN[primary], subtitle, accent: "gold" }
+    return { callSign: COLOR_CALLSIGN[primary], subtitle, accent: "gold", ...(emblem ? { emblem } : {}) }
 }
 
 export function primaryColorOf(inst: CardInstance, card: CardData): Color {
