@@ -949,6 +949,9 @@ export function render(view: GameView, ui: UiState): void {
         const skip = document.createElement("button")
         skip.dataset.skipChoice = "1"
         skip.dataset.btnRole = "ghost"
+        // スマホの2列グリッドで、選択肢ボタン＋断るボタンが偶数個なら断るボタンも半幅にして等幅に並べる
+        // （「発動する」半幅・「発動しない」全幅の不揃いを直す。奇数個なら従来どおり全幅で最後の行に置く）
+        if ((choiceOptionsEl.querySelectorAll(":scope > button").length + 1) % 2 === 0) skip.classList.add("skip-half")
         skip.textContent = myPendingChoice.skipLabel ?? declineLabelOf(myPendingChoice)
         choiceOptionsEl.appendChild(skip)
     }
