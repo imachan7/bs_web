@@ -123,6 +123,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `randomId`（fn）：使い捨ての ID。crypto.randomUUID は https か localhost で開いたページでしか使えない。エンジンは AI 戦でブラウザ（aiWorker）でも動…
 
+## shared/rules/activatedCondition.ts
+
+- `activatedConditionDenial`（fn）：source＝効果を持つカード、host＝レベル・バトル参加・疲労を見るカード
+
 ## shared/rules/activation.ts
 
 - `sokuPayableInstanceIds`（fn）：【覚醒】を現在レベルで持っているか。
