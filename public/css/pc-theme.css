@@ -381,6 +381,10 @@
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-player .lobby-field-regulation {
         order: 5;
     }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-field-regulation .regulation-sublabel,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-field-regulation .regulation-note {
+        color: var(--t-muted);
+    }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-player #regulation-list-btn {
         padding: 9px 14px;
         background: var(--t-surface);
@@ -438,6 +442,16 @@
         padding: 10px 4px;
         font-size: 13px;
         color: var(--t-muted);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-live .lobby-rooms .lobby-room-name {
+        color: var(--t-text);
+        font-weight: 600;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-live .lobby-rooms .lobby-room-cond {
+        color: var(--t-muted);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-live .lobby-rooms li.lobby-room-blocked {
+        opacity: 0.55;
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-live .lobby-rooms button {
         background: var(--t-gold);

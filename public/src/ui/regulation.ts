@@ -1,6 +1,6 @@
-// ロビーの「禁止・制限」選択と一覧モーダル（#1292。設計は docs/design/BANLIST_ERA.md）
+// ロビーの「対戦の条件」選択（から・まで・禁止・制限）と一覧モーダル（#1292・#1483。設計は docs/design/BANLIST_ERA.md）
 import { ERAS } from "../../../shared/deckEra"
-import { banlistsFromApi, isNoRegulation, NO_REGULATION, setBanlists, type Regulation } from "../../../shared/rules/regulation"
+import { banlistsFromApi, NO_REGULATION, parseRegulation, setBanlists, type Regulation } from "../../../shared/rules/regulation"
 import { cardLargeShown, hideEffectTooltip, showCardLarge } from "./tooltip"
 
 const REGULATION_STORAGE_KEY = "bsweb:regulation"
@@ -41,18 +41,28 @@ function writeStore(key: string, value: string): void {
     }
 }
 
-// 保存文字列は今のまま（"none" / "era:<n>"）。時代1つの選択は to＝その時代・banlist ありとして送る（#1483。画面は後で広げる）
+// 保存は新しい形の JSON。古い "none"・"era:<n>" も parseRegulation を通して新しい形に読み替える（#1483）
 function encodeRegulation(reg: Regulation): string {
-    return isNoRegulation(reg) ? "none" : `era:${reg.to}`
+    return JSON.stringify(reg)
 }
 
 function decodeRegulation(raw: string | null): Regulation {
-    if (!raw || raw === "none") return NO_REGULATION
-    const m = /^era:(\d+)$/.exec(raw)
-    if (!m) return NO_REGULATION
-    const era = Number(m[1])
-    if (Number.isInteger(era) && era >= 0 && era < ERAS.length) return { from: null, to: era, banlist: true }
-    return NO_REGULATION
+    if (!raw) return NO_REGULATION
+    if (raw === "none") {
+        const parsed = parseRegulation({ kind: "none" })
+        return "regulation" in parsed ? parsed.regulation : NO_REGULATION
+    }
+    const legacyEra = /^era:(\d+)$/.exec(raw)
+    if (legacyEra) {
+        const parsed = parseRegulation({ kind: "era", era: Number(legacyEra[1]) })
+        return "regulation" in parsed ? parsed.regulation : NO_REGULATION
+    }
+    try {
+        const parsed = parseRegulation(JSON.parse(raw))
+        return "regulation" in parsed ? parsed.regulation : NO_REGULATION
+    } catch {
+        return NO_REGULATION
+    }
 }
 
 function parseRows(rows: unknown): BanlistCardEntry[] {
@@ -96,35 +106,130 @@ export function setBanlistApiData(data: unknown): void {
             limit1: parseRows(row.limit1),
         }]
     })
+    // 「あり」の選択肢に改定の回を出すため、読み込み後に描き直す
+    if (regulationControlEls()) syncRegulationControls(currentRegulation())
+}
+
+function parseEraSelectValue(value: string): number | null {
+    if (value === "") return null
+    const n = Number(value)
+    return Number.isInteger(n) && n >= 0 && n < ERAS.length ? n : null
+}
+
+function regulationControlEls(): {
+    fromSel: HTMLSelectElement
+    toSel: HTMLSelectElement
+    banlistSel: HTMLSelectElement
+    note: HTMLElement | null
+} | null {
+    const fromSel = document.getElementById("regulation-from") as HTMLSelectElement | null
+    const toSel = document.getElementById("regulation-to") as HTMLSelectElement | null
+    const banlistSel = document.getElementById("regulation-banlist") as HTMLSelectElement | null
+    if (!fromSel || !toSel || !banlistSel) return null
+    return { fromSel, toSel, banlistSel, note: document.getElementById("regulation-banlist-note") }
+}
+
+function populateEraSelect(select: HTMLSelectElement): void {
+    select.replaceChildren()
+    const noneOpt = document.createElement("option")
+    noneOpt.value = ""
+    noneOpt.textContent = "指定なし"
+    select.appendChild(noneOpt)
+    ERAS.forEach((era, i) => {
+        const opt = document.createElement("option")
+        opt.value = String(i)
+        opt.textContent = era.heading
+        select.appendChild(opt)
+    })
+}
+
+function readRegulationFromControls(): Regulation | null {
+    const els = regulationControlEls()
+    if (!els || els.fromSel.options.length === 0 || els.toSel.options.length === 0) return null
+    const from = parseEraSelectValue(els.fromSel.value)
+    const to = parseEraSelectValue(els.toSel.value)
+    const banlist = to !== null && els.banlistSel.value === "1"
+    const parsed = parseRegulation({ from, to, banlist })
+    return "regulation" in parsed ? parsed.regulation : selectedRegulation
+}
+
+function syncRegulationControls(reg: Regulation): void {
+    const els = regulationControlEls()
+    if (!els) return
+    els.fromSel.value = reg.from === null ? "" : String(reg.from)
+    els.toSel.value = reg.to === null ? "" : String(reg.to)
+    // from > to になる時代は選べなくする
+    for (const opt of Array.from(els.fromSel.options)) {
+        if (opt.value === "") {
+            opt.disabled = false
+            continue
+        }
+        opt.disabled = reg.to !== null && Number(opt.value) > reg.to
+    }
+    for (const opt of Array.from(els.toSel.options)) {
+        if (opt.value === "") {
+            opt.disabled = false
+            continue
+        }
+        opt.disabled = reg.from !== null && Number(opt.value) < reg.from
+    }
+    const canBanlist = reg.to !== null
+    // 「あり」で使う改定は「まで」の時代のもの。どの時代の禁止・制限かを選択肢の文で見せる（2026-12-18 ユーザー「わかりやすく」）
+    const yesOpt = els.banlistSel.querySelector<HTMLOptionElement>('option[value="1"]')
+    if (yesOpt) {
+        const heading = reg.to === null ? undefined : ERAS[reg.to]?.heading
+        const rev = banlistEras.find((e) => e.era === reg.to)?.rev
+        yesOpt.textContent = heading ? `あり（${heading}）` : "あり"
+    }
+    els.banlistSel.disabled = !canBanlist
+    els.banlistSel.value = canBanlist && reg.banlist ? "1" : "0"
+    if (els.note) {
+        if (canBanlist && reg.banlist) {
+            const heading = ERAS[reg.to]?.heading ?? ""
+            const rev = banlistEras.find((e) => e.era === reg.to)?.rev
+            els.note.textContent = `${heading}の終わり${rev ? `（第${rev}回の改定）` : ""}の禁止・制限を使います`
+            els.note.classList.remove("hidden")
+        } else if (canBanlist) {
+            els.note.textContent = ""
+            els.note.classList.add("hidden")
+        } else {
+            els.note.textContent = "「まで」を選ぶと禁止・制限を指定できます"
+            els.note.classList.remove("hidden")
+        }
+    }
 }
 
 export function currentRegulation(): Regulation {
-    const select = document.getElementById("regulation-select") as HTMLSelectElement | null
-    if (select && select.options.length > 0) return decodeRegulation(select.value)
-    return selectedRegulation
+    return readRegulationFromControls() ?? selectedRegulation
 }
 
 export function installRegulationUi(): void {
-    const select = document.getElementById("regulation-select") as HTMLSelectElement | null
-    if (select && !select.dataset.installed) {
-        select.dataset.installed = "1"
-        select.replaceChildren()
-        const noneOpt = document.createElement("option")
-        noneOpt.value = "none"
-        noneOpt.textContent = "制限なし"
-        select.appendChild(noneOpt)
-        ERAS.forEach((era, i) => {
-            const opt = document.createElement("option")
-            opt.value = `era:${i}`
-            opt.textContent = era.heading
-            select.appendChild(opt)
-        })
+    const els = regulationControlEls()
+    if (els && !els.fromSel.dataset.installed) {
+        els.fromSel.dataset.installed = "1"
+        populateEraSelect(els.fromSel)
+        populateEraSelect(els.toSel)
         selectedRegulation = decodeRegulation(readStore(REGULATION_STORAGE_KEY))
-        select.value = encodeRegulation(selectedRegulation)
-        select.addEventListener("change", () => {
-            selectedRegulation = decodeRegulation(select.value)
+        syncRegulationControls(selectedRegulation)
+
+        const onChange = () => {
+            const from = parseEraSelectValue(els.fromSel.value)
+            const to = parseEraSelectValue(els.toSel.value)
+            // 「まで」が指定なしなら禁止・制限はなしに固定。from > to は disabled で防ぐが万一も補正する
+            const nextRaw =
+                from !== null && to !== null && from > to
+                    ? selectedRegulation
+                    : to === null
+                      ? { from, to: null, banlist: false }
+                      : { from, to, banlist: els.banlistSel.value === "1" }
+            const parsed = parseRegulation(nextRaw)
+            selectedRegulation = "regulation" in parsed ? parsed.regulation : NO_REGULATION
+            syncRegulationControls(selectedRegulation)
             writeStore(REGULATION_STORAGE_KEY, encodeRegulation(selectedRegulation))
-        })
+        }
+        els.fromSel.addEventListener("change", onChange)
+        els.toSel.addEventListener("change", onChange)
+        els.banlistSel.addEventListener("change", onChange)
     }
 
     const listBtn = document.getElementById("regulation-list-btn")
@@ -263,7 +368,7 @@ export function openBanlistModal(): void {
     const body = document.createElement("div")
     body.className = "bl-body"
 
-    if (isNoRegulation(reg)) {
+    if (reg.to === null) {
         title.textContent = "制限なし"
         meta.textContent = "現行の通常ルール"
         const note = document.createElement("p")
@@ -276,7 +381,7 @@ export function openBanlistModal(): void {
         body.appendChild(list)
     } else {
         const era = banlistEras.find((e) => e.era === reg.to)
-        const heading = era?.heading ?? (reg.to === null ? undefined : ERAS[reg.to]?.heading) ?? "時代指定"
+        const heading = era?.heading ?? ERAS[reg.to]?.heading ?? "時代指定"
         title.textContent = heading
         if (era) {
             meta.textContent = formatPeriodMeta(era)
