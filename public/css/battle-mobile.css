@@ -189,7 +189,7 @@
     }
     .field-row > [id^="mat-deck"] { right: 80px; width: 60px; }
     /* ライフ・リザーブはスピリットの横の列（バーストの下）に置く。幅がカード1枚ぶんなので、コアの丸印は出さず「ライフ 5」の1行 */
-    .field-row > [id^="mat-life"].mat-box, .field-row > [id^="mat-reserve"].mat-box { position: static; width: var(--card-w); height: auto; padding: 3px; }
+    .field-row > [id^="mat-life"].mat-box, .field-row > [id^="mat-reserve"].mat-box { position: static; width: var(--card-w); height: auto; padding: 3px 1px; }
     .field-row > #mat-reserve-self.mat-box { position: relative; }
     .field-row > [id^="mat-life"] { grid-area: life; margin-top: 2px; }
     #opponent-area .field-row > [id^="mat-life"] { margin: 0 0 2px; }
@@ -200,11 +200,17 @@
     /* 実際のゲームのライフと同じく、1段に3個まで（5個なら上3・下2）。2026-11-25 ユーザー指摘 */
     [id^="mat-life"].mat-box .mat-cores { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; max-width: calc(3em + 2px); margin: 0 auto; font-size: 13px; min-height: 0; }
     [id^="mat-life"].mat-box .mat-cores .core-icon { width: 1em; margin: 0; }
+    /* 通常スマホのライフはコアの絵を並べるので、見出し横の印は隠す（SE だけ出す） */
+    [id^="mat-life"].mat-box .mat-head-soul { display: none; }
+    /* スマホの「アイコン×数」表示では、ソウルコアがあるとき総数ではなく通常コア数＋ソウルコア印に分けて出す */
+    :is([id^="mat-life"], [id^="mat-reserve"]).mat-box .mat-n-total { display: none; }
+    :is([id^="mat-life"], [id^="mat-reserve"]).mat-box .mat-n-normal { display: inline; }
     [id^="mat-reserve"].mat-box .mat-cores { display: none; }
-    [id^="mat-reserve"].mat-box .mat-head { flex-wrap: nowrap; justify-content: center; align-items: center; }
+    [id^="mat-reserve"].mat-box .mat-head { flex-wrap: nowrap; justify-content: center; align-items: center; gap: 1px; }
     [id^="mat-reserve"].mat-box .mat-head > span:first-child { display: none; }
-    [id^="mat-reserve"].mat-box .mat-n { font-size: 14px; line-height: 16px; white-space: nowrap; }
-    [id^="mat-reserve"].mat-box .mat-n::before { content: "×"; padding-left: 12px; font-size: 11px; background: url(/imgs/ui/core.png) left center / 11px no-repeat; }
+    [id^="mat-reserve"].mat-box .mat-n { font-size: 13px; line-height: 16px; white-space: nowrap; }
+    [id^="mat-reserve"].mat-box .mat-n::before { content: "×"; padding-left: 11px; font-size: 10px; background: url(/imgs/ui/core.png) left center / 10px no-repeat; }
+    [id^="mat-reserve"].mat-box .mat-head-soul { width: 11px; height: 11px; flex: none; vertical-align: 0; }
     /* 手元は、カードがあるときだけ出る小さな欄（ui/mat.ts）。押すと手元の欄（#tegamoto-panel）が開く。
        出ているときは、トラッシュの幅を詰めて場所を作り、情報の行を狭める */
     .field-row > #mat-tegamoto-self.mat-box,
@@ -692,20 +698,19 @@
    カードの幅は .spirit-zone の --sp-w が欄の高さ（--zone-h）から逆算するので、ここでは欄の高さだけ変える */
 @media (max-width: 768px) and (max-height: 666px) {
     :root { --zone-h: 122px; --nexus-h: 54px; --info-h: 36px; --hand-w: 42px; --nexus-w: 40px; --card-w: 38px; }
-    /* 列がカード1枚（38px）ぶんしかないので、ライフ・リザーブは見出しと数を2行に分ける（1行だと数が欄の端で切れた） */
-    :is([id^="mat-life"], [id^="mat-reserve"]).mat-box { padding: 2px 1px; }
-    :is([id^="mat-life"], [id^="mat-reserve"]).mat-box .mat-head { flex-direction: column; align-items: center; font-size: 8px; line-height: 9px; }
-    :is([id^="mat-life"], [id^="mat-reserve"]).mat-box .mat-n { font-size: 13px; line-height: 13px; }
+    /* SE（高さ666px以下）は列の上に空きが無く幅も38pxなので、ライフも見出し＋「コア×通常数＋ソウルコア印」の2行にし、
+       リザーブは見出し無しの1行横並びにする（どちらもソウルコア有無で高さを変えない）。375×667 はバーストの上の空きにコアの絵が入る */
+    .field-row > :is([id^="mat-life"], [id^="mat-reserve"]).mat-box { padding: 2px 0; }
+    [id^="mat-life"].mat-box .mat-cores { display: none; }
+    [id^="mat-life"].mat-box .mat-head { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 1px; font-size: 8px; line-height: 9px; }
+    [id^="mat-life"].mat-box .mat-head > span:first-child { flex-basis: 100%; text-align: center; }
+    [id^="mat-reserve"].mat-box .mat-head { flex-direction: row; flex-wrap: nowrap; justify-content: center; align-items: center; gap: 1px; }
+    :is([id^="mat-life"], [id^="mat-reserve"]).mat-box .mat-n { display: inline; font-size: 11px; line-height: 13px; white-space: nowrap; }
+    :is([id^="mat-life"], [id^="mat-reserve"]).mat-box .mat-n::before { content: "×"; padding-left: 10px; font-size: 9px; background: url(/imgs/ui/core.png) left center / 9px no-repeat; }
+    :is([id^="mat-life"], [id^="mat-reserve"]).mat-box .mat-head-soul { display: inline-block; width: 10px; height: 10px; flex: none; vertical-align: 0; }
     .player-area { padding-top: 2px; padding-bottom: 2px; }
     #status-bar { padding: 2px 8px; }
     #center-info-area { height: 18px; }
-}
-/* SE（高さ666px以下）は列の上に空きが無いので、ライフもリザーブと同じ「コア1個の絵と ×N」にする（コアの絵を並べると列が欄より高くなった）。
-   375×667 はバーストの上の空きにコアの絵が入る（2026-11-25 ユーザー案） */
-@media (max-width: 768px) and (max-height: 666px) {
-    [id^="mat-life"].mat-box .mat-cores { display: none; }
-    [id^="mat-life"].mat-box .mat-n { display: inline; font-size: 13px; line-height: 13px; white-space: nowrap; }
-    [id^="mat-life"].mat-box .mat-n::before { content: "×"; padding-left: 12px; font-size: 11px; background: url(/imgs/ui/core.png) left center / 11px no-repeat; }
 }
 /* 375×667 前後は列の上の空きが小さいので、ライフのコアの絵を少し小さくして2段に収める */
 @media (max-width: 768px) and (min-height: 667px) and (max-height: 760px) {
