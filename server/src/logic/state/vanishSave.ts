@@ -44,6 +44,8 @@ export function vanishSaveApplicable(
     return deficit <= 0 ? null : findVanishSaveEffect(state, ownerPid, inst, srcType, deficit)
 }
 
+export type VanishPayAnswer = number | { count: number; soulFromLife?: boolean }
+
 // 消滅の直前（coreRemoval.ts の wouldDeplete の地点）で呼ぶ。true＝コアを置いて回復状態で残る（消滅しない）
 export function vanishSaveFor(
     state: GameState,
@@ -51,7 +53,7 @@ export function vanishSaveFor(
     inst: CardInstance,
     actorPid: PlayerId | undefined,
     srcType: CardType | undefined,
-    answer: number | undefined,
+    answer: VanishPayAnswer | undefined,
 ): boolean {
     if (actorPid === undefined || actorPid === ownerPid || srcType === undefined) return false
     const deficit = instMinLevelCores(inst) - inst.cores // wouldDeplete の地点なので1以上
@@ -62,20 +64,22 @@ export function vanishSaveFor(
             noteMissedPayAsk(`${getCard(inst.cardId).name}：相手のコア除去（vanishSaveByPay）が置く確認を通らず適用された`)
             return false
         }
+        const count = typeof answer === "number" ? answer : answer.count
+        const soulFromLife = typeof answer === "object" && answer.soulFromLife === true
         // 0＝消滅。不足分に満たない数でも維持コアに届かないので消滅
-        if (answer < deficit) return false
-        placeAndRemain(state, ownerPid, inst, effect, effect.payLifeOne === true ? 1 : Math.min(answer, state.players[ownerPid].reserve))
+        if (count < deficit) return false
+        placeAndRemain(state, ownerPid, inst, effect, effect.payLifeOne === true ? 1 : Math.min(count, state.players[ownerPid].reserve), soulFromLife)
         return true
     }
     // 非対話（テスト・自動解決）は置けるなら不足分だけ置いて残す
-    placeAndRemain(state, ownerPid, inst, effect, deficit)
+    placeAndRemain(state, ownerPid, inst, effect, deficit, false)
     return true
 }
 
-function placeAndRemain(state: GameState, ownerPid: PlayerId, inst: CardInstance, effect: VanishSaveEffect, n: number): void {
+function placeAndRemain(state: GameState, ownerPid: PlayerId, inst: CardInstance, effect: VanishSaveEffect, n: number, soulFromLife: boolean): void {
     const player = state.players[ownerPid]
     const life = effect.payLifeOne === true
-    const taken = life ? takeLifeCores(state, ownerPid, n, "instance", { toInstanceId: inst.instanceId }).taken : n
+    const taken = life ? takeLifeCores(state, ownerPid, n, "instance", { toInstanceId: inst.instanceId, ...(soulFromLife ? { soulFromLife: true } : {}) }).taken : n
     if (!life) player.reserve -= n
     inst.cores += taken
     inst.isRested = false

@@ -16,7 +16,8 @@ import { coreZoneChoiceId } from "../../../shared/rules/activation"
 import { askSummonCores, summonCoreOptions, summonPayPlan } from "./summonCores"
 import { askCostPay, askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "./summonSurcharge"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "./lifeGate"
-import { takeLifeCores } from "./lifeCores"
+import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
+import type { LifeCoreDest } from "./lifeCores"
 import type { CardData, CardInstance, CardType, Color, PendingChoice, DestroyContext, EffectDef, GameState, Phase, PlayerId, ResolvedTargetFilter } from "../type"
 import { millAllowed, noteMilled } from "./zones/mill"
 import { trashUnderCards } from "./zones/underCards"
@@ -175,6 +176,49 @@ function suspendReviveCostPick(
             effectId: effect.id,
             sourceInstanceId: source?.instanceId ?? inst.instanceId,
             ...(context ? { context } : {}),
+        },
+        action: { type: "noop" },
+        selfInstanceId: inst.instanceId,
+    })
+    return "pending"
+}
+
+// ライフからコアを外すコストの[ソウルコア]選択待ち（reviveCostPick.costOptions を再利用）。
+// 選ぶのはライフの持ち主（chooserPid。呪滅撃は相手）で、reviveCostPick.pid は復活主体（ownerPid）のまま運ぶ
+function suspendReviveLifeSoulChoice(
+    state: GameState,
+    ownerPid: PlayerId,
+    chooserPid: PlayerId,
+    inst: CardInstance,
+    effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
+    source: CardInstance | undefined,
+    context: DestroyContext | undefined,
+    dest: LifeCoreDest,
+): "pending" {
+    const costOptions =
+        dest === "redirectedVoid"
+            ? [
+                  { label: "[ソウルコア]は残す（通常コアをボイドへ）", soulFromLife: false },
+                  { label: "[ソウルコア]を含める（リザーブへ）", soulFromLife: true },
+              ]
+            : [
+                  { label: "[ソウルコア]は残す", soulFromLife: false },
+                  { label: "[ソウルコア]を含める", soulFromLife: true },
+              ]
+    suspend(state, {
+        pid: chooserPid,
+        kind: "option",
+        prompt: `${getCard((source ?? inst).cardId).name}：ライフからコアを外す際、[ソウルコア]を含めますか？`,
+        candidates: [],
+        options: costOptions.map((o) => o.label),
+        optional: false,
+        reviveCostPick: {
+            pid: ownerPid,
+            instanceId: inst.instanceId,
+            effectId: effect.id,
+            sourceInstanceId: source?.instanceId ?? inst.instanceId,
+            ...(context ? { context } : {}),
+            costOptions,
         },
         action: { type: "noop" },
         selfInstanceId: inst.instanceId,
@@ -742,7 +786,7 @@ export function applyReviveCostPick(
     entry: NonNullable<PendingChoice["reviveCostPick"]>,
     instanceId?: string,
     cardIndex?: number,
-    source?: { fromHand?: true; tegamotoCardId?: string },
+    source?: { fromHand?: true; tegamotoCardId?: string; soulFromLife?: boolean },
 ): void {
     const player = state.players[entry.pid]
     const inst = findBattler(player, entry.instanceId)
@@ -872,7 +916,7 @@ function tryReviveOnDestroy(
     collect?: { effectId: string; sourceName: string; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId; perDestroyed?: true; pickMany?: true }[],
     // reviveCostPick の選択で持ち主が選んだ対象（スピリット/ネクサスのinstanceId、手札のcardIndex）。
     // 指定時は applyCost がその候補を使う（候補外・既に使えなければ不発）
-    chosen?: { instanceId?: string; cardIndex?: number; fromHand?: true; tegamotoCardId?: string },
+    chosen?: { instanceId?: string; cardIndex?: number; fromHand?: true; tegamotoCardId?: string; soulFromLife?: boolean },
 ): boolean {
     const player = state.players[ownerPid]
     // 消滅待機は直前のLvで解決する（PENDING_STATE §1。コアが0個だと currentLevel が最低Lvに落ちる）
@@ -1249,7 +1293,10 @@ function tryReviveOnDestroy(
         if (effect.cost?.ownLifeOneToReserve) {
             if (player.life <= 0) return false
             if (!canPayLife(state, lifeCostQuery(ownerPid, 1, inst))) return false
-            const { taken } = takeLifeCores(state, ownerPid, 1, "reserve")
+            if (chosen?.soulFromLife === undefined && needsLifeSoulChoice(state, ownerPid, 1, "reserve")) {
+                return suspendReviveLifeSoulChoice(state, ownerPid, ownerPid, inst, effect, source, context, "reserve")
+            }
+            const { taken } = takeLifeCores(state, ownerPid, 1, "reserve", { ...(chosen?.soulFromLife ? { soulFromLife: true } : {}) })
             recordLifeLoss(state, ownerPid, taken, inst, "cost")
             player.reserve += taken
             log(state, `${player.name}はライフのコア${taken}個を自分のリザーブに置いた。（残りライフ${player.life}）`)
@@ -1260,7 +1307,10 @@ function tryReviveOnDestroy(
         if (effect.cost?.ownLifeOneToSelf) {
             if (player.life <= 0) return false
             if (!canPayLife(state, lifeCostQuery(ownerPid, 1, inst))) return false
-            const { taken } = takeLifeCores(state, ownerPid, 1, "instance", { toInstanceId: inst.instanceId })
+            if (chosen?.soulFromLife === undefined && needsLifeSoulChoice(state, ownerPid, 1, "instance")) {
+                return suspendReviveLifeSoulChoice(state, ownerPid, ownerPid, inst, effect, source, context, "instance")
+            }
+            const { taken } = takeLifeCores(state, ownerPid, 1, "instance", { toInstanceId: inst.instanceId, ...(chosen?.soulFromLife ? { soulFromLife: true } : {}) })
             recordLifeLoss(state, ownerPid, taken, inst, "cost")
             inst.cores += taken
             log(state, `${player.name}はライフのコア${taken}個を${getCard(inst.cardId).name}に置いた。（残りライフ${player.life}）`)
@@ -1312,12 +1362,22 @@ function tryReviveOnDestroy(
             if (oppPlayer.life <= 0) return false
             if (!canPayLife(state, lifeCostQuery(opponentOf(ownerPid), 1, inst, ownerPid))) return false
             // Q4730：lifeDamageToVoid の付与（BS24-X02 Lv2-3）が【呪滅撃】のコストにも効くときはボイドへ。
-            // 付与のない既存カード（BS14-X02）はトラッシュのまま
+            // 付与のない既存カード（BS14-X02）はトラッシュのまま。Q22727：ボイド変更時に[ソウルコア]を選んだらリザーブへ
             const toVoid = activeConstraintsWithSource(state, ownerPid, inst).some((c) => c.constraint.type === "lifeDamageToVoid" && c.alsoJumetsugekiCost === true)
-            const { taken } = takeLifeCores(state, oppPid, 1, toVoid ? "void" : "trash")
+            const dest: LifeCoreDest = toVoid ? "redirectedVoid" : "trash"
+            if (chosen?.soulFromLife === undefined && needsLifeSoulChoice(state, oppPid, 1, dest)) {
+                return suspendReviveLifeSoulChoice(state, ownerPid, oppPid, inst, effect, source, context, dest)
+            }
+            const { taken, soulTaken } = takeLifeCores(state, oppPid, 1, dest, { ...(chosen?.soulFromLife ? { soulFromLife: true } : {}) })
             recordLifeLoss(state, oppPid, taken, inst, "cost")
-            if (toVoid) log(state, `${oppPlayer.name}はライフのコア${taken}個をボイドに置いた。（残りライフ${oppPlayer.life}）`)
-            else {
+            if (toVoid) {
+                if (soulTaken) {
+                    oppPlayer.reserve += 1
+                    log(state, `${oppPlayer.name}のライフの[ソウルコア]はボイドに置けないためリザーブに置かれた。（残りライフ${oppPlayer.life}）`)
+                } else {
+                    log(state, `${oppPlayer.name}はライフのコア${taken}個をボイドに置いた。（残りライフ${oppPlayer.life}）`)
+                }
+            } else {
                 oppPlayer.trashCores += taken
                 log(state, `${oppPlayer.name}はライフのコア${taken}個をトラッシュに置いた。（残りライフ${oppPlayer.life}）`)
             }
@@ -1405,7 +1465,11 @@ function tryReviveOnDestroy(
         // 「ボイドからコアを増やせない」制限（coreGainCap）で置けなければ支払い不可
         if (effect.cost?.voidOneToSelf) {
             if (hasVoidCoreFromLife(state)) {
-                const taken = takeReplacedVoidCores(state, ownerPid, source ?? inst, costSourceType(source), 1, "instance", inst.instanceId)
+                if (availableReplacedLifeCores(state, ownerPid, source ?? inst, costSourceType(source), 1) < 1) return false
+                if (chosen?.soulFromLife === undefined && needsLifeSoulChoice(state, ownerPid, 1, "instance")) {
+                    return suspendReviveLifeSoulChoice(state, ownerPid, ownerPid, inst, effect, source, context, "instance")
+                }
+                const taken = takeReplacedVoidCores(state, ownerPid, source ?? inst, costSourceType(source), 1, "instance", inst.instanceId, chosen?.soulFromLife)
                 if (taken < 1) return false
                 inst.cores += 1
                 log(state, `${getCard(inst.cardId).name}：ライフからコア1個を置いた。`)

@@ -9,6 +9,7 @@ import { isResisted, checkExhaustOnCoreChange } from "./EffectModules"
 import { coreRemovalAllowed } from "./coreGate"
 import { coreFloorPayFor } from "./state/coreFloorPay"
 import { vanishSaveFor } from "./state/vanishSave"
+import type { VanishPayAnswer } from "./state/vanishSave"
 import { notifySpiritCoresRemovedByOpponent } from "./triggers"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { leavesNothingBehind } from "./keywords/bunshin"
@@ -62,7 +63,7 @@ export function removeCores(
     // coreFloorByPay の確認（actions/removeCores.ts）への持ち主の答え。undefined＝確認を出せる地点を通らない経路
     floorPayAnswer?: boolean,
     // vanishSaveByPay（BS24-038）の確認（置くコアの数。0＝消滅）への持ち主の答え。undefined＝確認を出せる地点を通らない経路
-    vanishPayAnswer?: number,
+    vanishPayAnswer?: VanishPayAnswer,
     byKagemushaEffect?: boolean,
     onSoulCoreTrashed?: (pid: PlayerId) => void,
 ): number {
@@ -132,7 +133,7 @@ export function removeCoresToTrash(
     includeSoul?: boolean,
     srcType?: CardType,
     floorPayAnswer?: boolean,
-    vanishPayAnswer?: number,
+    vanishPayAnswer?: VanishPayAnswer,
     byKagemushaEffect?: boolean,
     onSoulCoreTrashed?: (pid: PlayerId) => void,
 ): number {
@@ -195,7 +196,7 @@ export function takeCoresFromSpirit(
     actorPid?: PlayerId,
     srcType?: CardType,
     floorPayAnswer?: boolean,
-    vanishPayAnswer?: number,
+    vanishPayAnswer?: VanishPayAnswer,
 ): number {
     const levelBefore = currentLevel(inst).level
     const removed = Math.min(count, effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count, floorPayAnswer))
@@ -223,7 +224,7 @@ export function removeCoresToVoid(
     actorPid?: PlayerId,
     srcType?: CardType,
     floorPayAnswer?: boolean,
-    vanishPayAnswer?: number,
+    vanishPayAnswer?: VanishPayAnswer,
     byKagemushaEffect?: boolean,
 ): number {
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う

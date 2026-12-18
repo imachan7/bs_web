@@ -356,6 +356,20 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
+    // ブロックの追加コスト（blockCost lifeCoreToReserve。BS26-016）の[ソウルコア]選択。action は解決しない
+    if (pending.blockLifeSoulPick) {
+        if (option === undefined || !(pending.options ?? []).includes(option)) return "選択できない候補です"
+        const info = pending.blockLifeSoulPick
+        state.pendingChoice = null
+        if (!state.battle) return null
+        finishBlockDeclaration(state, info.blockerPid, info.instanceId, info.directed, info.coBlockerInstanceId, [
+            ...info.soulAnswers,
+            option.includes("[ソウルコア]を含める"),
+        ])
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
     // BS20-072 Lv2：アタック時効果発揮のコア支払いの応答。action は解決しない。
     // 置くならリザーブ→トラッシュ、置かないならこのバトルの間アタッカーの『アタック/バトル時』効果を出さない。
     // どちらでも resolveAttackDeclared をやり直す
@@ -519,7 +533,17 @@ function resolveChoiceInner(
             if (!picked) return "選択できない候補です"
             const { costOptions: _omit, ...rest } = entry
             state.pendingChoice = null
-            applyReviveCostPick(state, rest, undefined, undefined, picked.cardId !== undefined ? { tegamotoCardId: picked.cardId } : { fromHand: true })
+            applyReviveCostPick(
+                state,
+                rest,
+                undefined,
+                undefined,
+                picked.soulFromLife !== undefined
+                    ? { soulFromLife: picked.soulFromLife }
+                    : picked.cardId !== undefined
+                      ? { tegamotoCardId: picked.cardId }
+                      : { fromHand: true },
+            )
             if (state.winner) return null
             return finishChoiceResolution(state, pending.pid)
         }
@@ -811,7 +835,7 @@ function resolveChoiceInner(
         const entry = pending.deckMillNegate
         state.pendingChoice = null
         if (option !== undefined) {
-            applyDeckMillNegate(state, entry)
+            applyDeckMillNegate(state, entry, option)
         } else {
             declineDeckMillNegate(state, entry)
         }

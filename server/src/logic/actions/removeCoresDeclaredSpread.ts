@@ -1,4 +1,5 @@
 // 配分を宣言してから場の分だけ付け替え（影武者等）を挟み、トラッシュ／リザーブの分はそのまま解決する spread 経路（Q19433）
+import type { VanishPayAnswer } from "../state/vanishSave"
 import type { ActionCtx } from "./types"
 import type { CardInstance, EffectAction, PendingChoice, PlayerId, ResolvedTargetFilter } from "../../type"
 import { coreZoneChoiceId, matchesTarget, battlers } from "../../../../shared/rules"
@@ -31,9 +32,9 @@ export interface DeclaredSpreadOps {
     pickAutoSource: (candidates: DeclaredSpreadSource[], hurting: boolean) => DeclaredSpreadSource
     continueWith: (action: RemoveCoresAction) => RemoveCoresAction
     takeFromZone: (pid: PlayerId, kind: "reserve" | "trash", amount: number, to: Dest, includeSoul: boolean) => number
-    applyToIndividual: (pid: PlayerId, inst: CardInstance, amount: number, to: Dest, includeSoul: boolean, floorPayAnswer: boolean | undefined, vanishPayAnswer: number | undefined) => void
+    applyToIndividual: (pid: PlayerId, inst: CardInstance, amount: number, to: Dest, includeSoul: boolean, floorPayAnswer: boolean | undefined, vanishPayAnswer: VanishPayAnswer | undefined) => void
     floorPayFor: (resume: RemoveCoresAction, pid: PlayerId, inst: CardInstance, amount: number) => boolean | "asked"
-    vanishPayFor: (resume: RemoveCoresAction, pid: PlayerId, inst: CardInstance, amount: number) => number | undefined | "asked"
+    vanishPayFor: (resume: RemoveCoresAction, pid: PlayerId, inst: CardInstance, amount: number) => VanishPayAnswer | undefined | "asked"
     soulFor: (resume: RemoveCoresAction, pid: PlayerId, inst: CardInstance, to: Dest, amount: number) => boolean | "asked"
     soulForZone: (resume: RemoveCoresAction, pid: PlayerId, kind: "reserve" | "trash", choiceId: string, to: Dest, amount: number) => boolean | "asked"
     takesNexus: boolean

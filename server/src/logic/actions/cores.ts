@@ -4,7 +4,7 @@ import { battlers } from "../../../../shared/rules/level"
 import { targetableSpirits } from "../targeting"
 import { redirectReentryId, settleOne } from "../designation"
 import { coreGainBlocked, takeCoreGainAllowance } from "../coreGainCap"
-import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "../voidCoreReplace"
+import { hasVoidCoreFromLife } from "../voidCoreReplace"
 import { coreProtectionFloor, coreProtectionLeaveFloor, coreRemovalAllowed } from "../coreGate"
 import { lastTargetsOf } from "../record"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
@@ -167,17 +167,7 @@ const coreDrainAllOthersHandler: ActionHandler<"coreDrainAllOthers"> = (ctx, act
                     `${sourceName}：この効果で${destroyed}体が消滅したため、自分はデッキから${destroyed}枚ドローした。`,
                 )
             } else if (hasVoidCoreFromLife(state)) {
-                const placed = takeReplacedVoidCores(state, owner, self, srcType, destroyed, "instance", self.instanceId)
-                if (placed > 0) {
-                    self.cores += placed
-                    log(
-                        state,
-                        `${sourceName}：この効果で${destroyed}体が消滅したため、ライフからコア${placed}個を自身の上に置いた。`,
-                    )
-                    finishReplacedLifeLoss(state, owner, placed)
-                } else {
-                    log(state, `${sourceName}：ライフからコアを置けなかった。`)
-                }
+                ctx.resolve({ type: "placeCores", from: "life", replacedFromVoid: true, to: "spirit", target: "self", count: destroyed })
             } else if (coreGainBlocked(state, "void", "field", ctx.srcColors)) {
                 log(state, `${sourceName}：${coreGainBlocked(state, "void", "field", ctx.srcColors)}ため置かなかった。`)
             } else {

@@ -59,10 +59,14 @@ export function takeReplacedVoidCores(
     want: number,
     dest: "reserve" | "trash" | "void" | "instance",
     toInstanceId?: string,
+    soulFromLife?: boolean,
 ): number {
     const allowed = availableReplacedLifeCores(state, actorPid, self, srcType, want)
     if (allowed <= 0) return 0
-    const { taken } = takeLifeCores(state, actorPid, allowed, dest, toInstanceId !== undefined ? { toInstanceId } : undefined)
+    const { taken } = takeLifeCores(state, actorPid, allowed, dest, {
+        ...(toInstanceId !== undefined ? { toInstanceId } : {}),
+        ...(soulFromLife ? { soulFromLife: true } : {}),
+    })
     if (taken <= 0) return 0
     recordLifeLoss(state, actorPid, taken, self, "effect")
     return taken
