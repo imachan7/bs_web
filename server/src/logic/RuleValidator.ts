@@ -49,6 +49,7 @@ import {
     hasMagicCostLock,
     hasMagicColorBan,
     hasMagicRestriction,
+    handAbilityEffectiveCost,
     magicSurcharge,
     ownFieldSymbolColors,
     cantSummonByCostDenial,
@@ -715,6 +716,8 @@ export function validateUseHandAbility(
     pid: PlayerId,
     handIndex: number,
     effectId: string,
+    paySources?: PaySource[],
+    paySoulCoreFromReserve?: boolean,
 ): string | null {
     const player = state.players[pid]
     const cardId = player.hand[handIndex]
@@ -722,14 +725,30 @@ export function validateUseHandAbility(
     const card = getCard(cardId)
     const effect = zoneSpiritEffectsDisabled(state, cardId) ? undefined : card.effects.find((e) => e.kind === "handActivated" && e.id === effectId)
     if (!effect || effect.kind !== "handActivated") return "その効果は使用できません"
-    if (effect.cost.discardSelf && !canDiscardHand(state, pid)) return "手札を破棄できません"
     if (effect.phase !== undefined && state.phase !== effect.phase) {
         return "このステップでは使用できません"
     }
     if (effect.timing === "flash") {
         if (!state.battle) return "フラッシュタイミングではありません"
-        const flashError = validateHandFlash(state, pid)
+        // Q999：スピリットカードの【アクセル】はスピリットの効果。cardType を渡してマジック限定のフラッシュ制限は掛けない
+        const flashError = validateHandFlash(state, pid, card.type)
         if (flashError) return flashError
+    } else if (effect.timing === "main") {
+        const mainError = checkMainTiming(state, pid)
+        if (mainError) return mainError
+    } else {
+        const exhaustive: never = effect.timing
+        throw new Error(`未対応の handActivated timing: ${String(exhaustive)}`)
+    }
+    if ("discardSelf" in effect.cost) {
+        if (!canDiscardHand(state, pid)) return "手札を破棄できません"
+    } else if ("pay" in effect.cost) {
+        const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card)
+        const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve)
+        if (payError) return payError
+    } else {
+        const exhaustive: never = effect.cost
+        throw new Error(`未対応の handActivated cost: ${String(exhaustive)}`)
     }
     return null
 }

@@ -141,6 +141,17 @@ export function submitPaying(): void {
         ui.paying = null
         return
     }
+    if (pay.forHandAbility !== undefined) {
+        send({
+            type: "useHandAbility",
+            handIndex: pay.handIndex,
+            effectId: pay.forHandAbility.effectId,
+            ...(paySources.length > 0 ? { paySources } : {}),
+            ...(pay.useSoulCore === true ? { paySoulCoreFromReserve: true } : {}),
+        })
+        ui.paying = null
+        return
+    }
     sendPlay(
         pay.asMagic === true ? "magic" : card.type,
         pay.handIndex,

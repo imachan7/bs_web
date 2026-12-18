@@ -28,9 +28,9 @@ export function spendableNormals(view: GameView, inst: { instanceId: string; cor
     return Math.min(inst.cores - soulHere, view.costSpendable?.[inst.instanceId] ?? Infinity)
 }
 
-// コストだけの支払い（ブロックの追加コスト・【迷彩】）。置くコアが無いので[ソウルコア]は「コストに使う」だけ選べる
+// コストだけの支払い（ブロックの追加コスト・【迷彩】・手札から使う効果）。置くコアが無いので[ソウルコア]は「コストに使う」だけ選べる
 export function payingIsCostOnly(paying: PayingState): boolean {
-    return paying.forBlock !== undefined || paying.forMeisai !== undefined || paying.forAttack !== undefined
+    return paying.forBlock !== undefined || paying.forMeisai !== undefined || paying.forAttack !== undefined || paying.forHandAbility !== undefined
 }
 
 // 支払いモードで満たすべきコア数を、コスト（①）と置くコア（②）に分けて返す。
@@ -40,6 +40,7 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     if (cardId === undefined) return { cost: 0, place: 0 }
     if (paying.forBlock !== undefined) return { cost: paying.forBlock.need, place: 0 }
     if (paying.forAttack !== undefined) return { cost: paying.forAttack.need, place: 0 }
+    if (paying.forHandAbility !== undefined) return { cost: paying.forHandAbility.need, place: 0 }
     if (paying.forMeisai !== undefined) {
         const cost = paying.forMeisai.placing === true ? Math.min(paying.forMeisai.costNeed ?? 0, paying.forMeisai.need) : paying.forMeisai.need
         return { cost, place: paying.forMeisai.need - cost }
@@ -174,6 +175,8 @@ export interface PayingState {
     forMeisai?: { option: string; cardId: string; need: number; effectCost?: true; placing?: true; costNeed?: number; optionIndex?: number } // effectCost：効果の「Nコスト支払う」（PendingChoice.effectCostPay）。表示文言だけ違う。placing：効果による召喚の置くコア（自動でも確定ボタンまで送らない）
     // 手札のマジックのバースト効果を発揮する支払い（handBurstEffectGrant）。マジックの使用ではないので castMagic ではなく useHandBurstEffect を送る
     forHandBurst?: true
+    // 手札からコストを払って使う効果（kind:"handActivated" の cost.pay）。castMagic ではなく useHandAbility を送る
+    forHandAbility?: { effectId: string; need: number }
     assigned: Record<string, number> // instanceId -> 割り当てたコア数（2段の画面では①と②の合計。サーバーへはこれを送る）
     // 召喚・配置の2段の画面（payStages.ts）。step が立っているときだけ2段として扱い、自動送信しない。
     // ①②は画面の上で分けて数えるだけで、送る形は変えない（②のフィールド取り分 = assigned − costAssigned）
@@ -339,7 +342,8 @@ export function payingMillDeckMax(view: GameView, paying: PayingState): number {
         paying.forAttack !== undefined ||
         paying.forBraveKeep !== undefined ||
         paying.forDetachBraveInstanceId !== undefined ||
-        paying.forHandBurst === true
+        paying.forHandBurst === true ||
+        paying.forHandAbility !== undefined
     ) return 0
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return 0
