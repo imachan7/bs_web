@@ -125,6 +125,7 @@ export function soulCoreWhereText(view: GameView, pid: PlayerId): string | null 
     if (soul.zone === "reserve") return "リザーブ"
     if (soul.zone === "trash") return "トラッシュ"
     if (soul.zone === "removed") return "除外"
+    if (soul.zone === "life") return "ライフ"
     const p = view.players[pid]
     const inst = [...battlers(p), ...p.field.nexuses].find((s) => s.instanceId === soul.instanceId)
     return inst ? master(inst.cardId).name : "フィールド"

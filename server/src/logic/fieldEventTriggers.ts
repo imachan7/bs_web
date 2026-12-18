@@ -309,7 +309,7 @@ export function fireFieldEventTriggers(
         // event: "soulCorePlaced" 限定：[ソウルコア]の持ち主・置き先・原因（部品 G）。
         // subjectSide は持ち主で判定し、効果の持ち主・種別は causePid／causeType、発生源個体は sourceInstanceId で運ぶ
         soulCoreOwnerPid?: PlayerId
-        soulCoreTo?: "instance" | "reserve" | "trash"
+        soulCoreTo?: "instance" | "reserve" | "trash" | "life"
         soulCoreBy?: "awaken" | "effect" | "manual"
         // ネクサスの破壊の列：この instanceId が解決時に破壊待機状態でなければ発揮しない（「残す／戻す」が先に解決したとき。#553）。
         // スピリットの破壊は selfOverride から求める

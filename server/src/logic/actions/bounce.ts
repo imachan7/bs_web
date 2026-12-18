@@ -474,7 +474,7 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
             }
             if (pid !== owner && voidCore) {
                 if (hasVoidCoreFromLife(state)) {
-                    const placed = takeReplacedVoidCores(state, owner, self, srcType, voidCore)
+                    const placed = takeReplacedVoidCores(state, owner, self, srcType, voidCore, "trash")
                     if (placed > 0) {
                         voidCoreToOwnTrash(state, owner, placed)
                         log(
