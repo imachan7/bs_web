@@ -1,5 +1,5 @@
 // 弾（シリーズ）の判定と表示名
-import { ERAS, eraIndexOfSeries } from "../../../../shared/deckEra"
+import { AFTER_ERA_INDEX, AFTER_ERA_LABEL, ERAS, eraIndexOfSeries } from "../../../../shared/deckEra"
 
 const SERIES_LABELS: Record<string, string> = {
     "BS01": "第一弾",
@@ -36,6 +36,9 @@ const SERIES_LABELS: Record<string, string> = {
     "BS32": "烈火伝 第2章",
     "BS33": "烈火伝 第3章",
     "BS34": "烈火伝 第4章",
+    "BS37": "十二神皇編（BS37）",
+    "BS38": "十二神皇編（BS38）",
+    "BS39": "十二神皇編（BS39）",
     "SD01": "紅蓮の稲妻／白銀の機神",
     "SD02": "轟天のヘヴンズドア",
     "SD03": "太陽の合体ドラゴン",
@@ -96,7 +99,8 @@ export function seriesByEra(all: string[]): { heading: string; series: string[] 
         // 弾絞り込みでは BSC は従来どおりコレクション枠（環境区分の判定とは分ける）
         if (s.startsWith("BSC")) return "コレクション"
         const idx = eraIndexOfSeries(s)
+        if (idx === AFTER_ERA_INDEX) return AFTER_ERA_LABEL
         return idx !== null && idx < ERAS.length ? ERAS[idx]!.heading : "プロモ・その他"
     }
-    return [...ERAS.map((e) => e.heading), "コレクション", "プロモ・その他"].map((heading) => ({ heading, series: all.filter((s) => eraOf(s) === heading) }))
+    return [...ERAS.map((e) => e.heading), AFTER_ERA_LABEL, "コレクション", "プロモ・その他"].map((heading) => ({ heading, series: all.filter((s) => eraOf(s) === heading) }))
 }
