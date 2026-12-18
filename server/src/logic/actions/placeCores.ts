@@ -27,7 +27,7 @@ import { recordTargets } from "../record"
 import { placeCoresGather } from "./placeCoresGather"
 import { offerSeimeiReplace, seimeiCoreCountOverride } from "../keywords/seimei"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { takeLifeCores } from "../lifeCores"
+import { needsLifeSoulChoice, normalLifeOf, takeLifeCores } from "../lifeCores"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "../voidCoreReplace"
 
 type WidePlaceCores = Extract<EffectAction, { type: "placeCores" }>
@@ -136,7 +136,10 @@ function takeFromSource(
                 const want = Math.min(amount, excess)
                 if (want <= 0 || !canPayLife(state, lifeCostQuery(owner, want, self))) return 0
                 // 置き先の個体は呼び出し側で決まっている（spread の配り先。#1498）
-                const { taken } = takeLifeCores(state, owner, want, lifeDest?.dest ?? "void", lifeDest?.toInstanceId !== undefined ? { toInstanceId: lifeDest.toInstanceId } : undefined)
+                const { taken } = takeLifeCores(state, owner, want, lifeDest?.dest ?? "void", {
+                    ...(includeSoul ? { soulFromLife: true } : {}),
+                    ...(lifeDest?.toInstanceId !== undefined ? { toInstanceId: lifeDest.toInstanceId } : {}),
+                })
                 if (taken <= 0) return 0
                 recordLifeLoss(state, owner, taken, self, "cost")
                 settleLifeZero(state, owner)
@@ -246,8 +249,10 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
     let left = action.spreadRemaining ?? Math.min(wanted, available)
     let chosen = action.spreadChosen ?? []
     let lifeTaken = action.lifeTakenCount ?? 0
+    let soulAnswered = action.soulChoiceTarget === "life" && ctx.chosenOption !== undefined
+    let soulFromLifeOnce = soulAnswered && ctx.chosenOption!.includes("[ソウルコア]を含める")
     // 誘発が渡す出来事の対象（破壊された相手など）を置き先の選択と誤認しないよう、再入時だけ読む
-    let pick = action.spreadRemaining !== undefined ? targetInstanceId : undefined
+    let pick = action.spreadRemaining !== undefined ? (soulAnswered ? action.upToTargetId : targetInstanceId) : undefined
     while (left > 0 && availableFromSource(state, owner, action.from, self, ctx.srcType, action.downTo) > 0) {
         const pool = placeCoresPoolCandidates(ctx, action)
         if (pool === SELF_REQUIRED) break
@@ -260,20 +265,49 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
             pick = undefined
             if (!t) return
         } else if (state.interactiveTargets && candidates.length > 1) {
+            const { soulChoiceTarget: _dropSoul, upToTargetId: _dropTarget, ...cleanSpread } = action
             requestChoice(
                 state,
                 owner,
                 `${sourceName}：コアを置く${action.anyField ? "対象" : "スピリット"}を選んでください（あと${left}個${action.downTo !== undefined ? "" : "まで"}）`,
                 candidates.map((c) => c.instanceId),
                 action.downTo === undefined,
-                { ...action, spreadRemaining: left, spreadChosen: chosen, ...(lifeTaken > 0 ? { lifeTakenCount: lifeTaken } : {}) },
+                { ...cleanSpread, spreadRemaining: left, spreadChosen: chosen, ...(lifeTaken > 0 ? { lifeTakenCount: lifeTaken } : {}) },
                 self,
             )
             return
         } else {
             t = candidates.find((c) => chosen.includes(c.instanceId)) ?? candidates[0]!
         }
-        const taken = takeCapped(ctx, action, "field", 1, undefined, { dest: "instance", toInstanceId: t.instanceId })
+        let includeSoulThis = false
+        if (action.from === "life" && action.downTo !== undefined) {
+            if (soulAnswered) {
+                includeSoulThis = soulFromLifeOnce
+                soulAnswered = false
+                soulFromLifeOnce = false
+            } else if (needsLifeSoulChoice(state, owner, left, "instance")) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：ライフからコアを外す際、[ソウルコア]を含めますか？`,
+                    [],
+                    false,
+                    {
+                        ...action,
+                        spreadRemaining: left,
+                        spreadChosen: chosen,
+                        ...(lifeTaken > 0 ? { lifeTakenCount: lifeTaken } : {}),
+                        soulChoiceTarget: "life",
+                        upToTargetId: t.instanceId,
+                    },
+                    self,
+                    "option",
+                    ["[ソウルコア]は残す", "[ソウルコア]を含める"],
+                )
+                return
+            }
+        }
+        const taken = takeCapped(ctx, action, "field", 1, includeSoulThis, { dest: "instance", toInstanceId: t.instanceId })
         if (taken <= 0) break
         if (action.from === "life") lifeTaken += taken
         const targetOwner =
@@ -543,7 +577,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             perTarget = n
         }
     } else if (action.count === "all") {
-        perTarget = availableFromSource(state, owner, action.from, self, srcType, undefined, includeTrashSoulCore(action))
+        perTarget = availableFromSource(state, owner, action.from, self, srcType, action.downTo, includeTrashSoulCore(action))
     } else {
         perTarget =
             action.countCounter !== undefined
@@ -607,19 +641,31 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         state.players[owner].field.spirits.includes(t) ||
         state.players[owner].field.ultimates.includes(t) ||
         state.players[owner].field.nexuses.includes(t)
+    const lifeDownTo = action.from === "life" && action.downTo !== undefined && action.to !== "life" && action.to !== "deckSide"
     const zoneHasSoul =
-        action.from === "reserve" ? soulCoreInReserve(player) : action.from === "trash" ? soulCoreInTrash(player) : false
+        action.from === "reserve"
+            ? soulCoreInReserve(player)
+            : action.from === "trash"
+              ? soulCoreInTrash(player)
+              : lifeDownTo
+                ? player.soulCore?.zone === "life"
+                : false
     const ownTargetCount = targetsFinal.filter(isOwnTarget).length
     let includeSoul = false
-    if (canMoveSoulFromZone(action) && zoneHasSoul && perTarget >= 1 && ownTargetCount > 0) {
-        const normalAvail = action.from === "reserve" ? normalReserveOf(player) : normalTrashOf(player)
+    if ((canMoveSoulFromZone(action) || lifeDownTo) && zoneHasSoul && perTarget >= 1 && ownTargetCount > 0) {
+        const normalAvail =
+            action.from === "reserve"
+                ? normalReserveOf(player)
+                : action.from === "trash"
+                  ? normalTrashOf(player)
+                  : normalLifeOf(state, owner)
         if (includeTrashSoulCore(action) || perTarget * ownTargetCount > normalAvail) {
             // 全部置く・通常コアだけでは足りないときは聞かずに[ソウルコア]を含める
             includeSoul = true
         } else if (action.soulChoiceTarget === action.from && chosenOption !== undefined) {
             includeSoul = chosenOption.includes("[ソウルコア]を含める")
         } else if (state.interactiveTargets) {
-            const label = action.from === "reserve" ? "リザーブ" : "トラッシュ"
+            const label = action.from === "reserve" ? "リザーブ" : action.from === "trash" ? "トラッシュ" : "ライフ"
             const resume: PlaceCoresAction = {
                 ...action,
                 count: perTarget,
@@ -660,7 +706,13 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             includeSoul &&
             !soulPlaced &&
             isOwnTarget(t) &&
-            (action.from === "reserve" ? soulCoreInReserve(player) : action.from === "trash" ? soulCoreInTrash(player) : false)
+            (action.from === "reserve"
+                ? soulCoreInReserve(player)
+                : action.from === "trash"
+                  ? soulCoreInTrash(player)
+                  : action.from === "life"
+                    ? player.soulCore?.zone === "life"
+                    : false)
         const taken = takeCapped(ctx, action, t ? "field" : action.to, want, willMoveSoul, t ? { dest: "instance", toInstanceId: t.instanceId } : { dest: action.to === "reserve" ? "reserve" : action.to === "trash" ? "trash" : "void" })
         if (taken <= 0) continue
         const movedSoul = willMoveSoul && taken >= 1
@@ -672,9 +724,11 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             placeCoresOnSpirit(state, t, taken, targetOwner, { from: action.from, srcType: ctx.srcType, srcExtraTypes: ctx.srcExtraTypes, actorPid: owner })
             recordTargets(state, [t.instanceId])
             if (movedSoul) {
-                player.soulCore = { zone: "instance", instanceId: t.instanceId }
-                t.soulCoreOn = true
-                stampSoulCorePlaced(t)
+                if (action.from !== "life") {
+                    player.soulCore = { zone: "instance", instanceId: t.instanceId }
+                    t.soulCoreOn = true
+                    stampSoulCorePlaced(t)
+                }
                 fireSoulCorePlaced(state, owner, { zone: "instance", instanceId: t.instanceId }, soulCause)
                 soulPlaced = true
                 soulPlacedDestId = t.instanceId
@@ -684,7 +738,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
                 case "reserve":
                     player.reserve += taken
                     if (movedSoul) {
-                        player.soulCore = { zone: "reserve" }
+                        if (action.from !== "life") player.soulCore = { zone: "reserve" }
                         fireSoulCorePlaced(state, owner, { zone: "reserve" }, soulCause)
                         soulPlaced = true
                     }
@@ -692,7 +746,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
                 case "trash":
                     voidCoreToOwnTrash(state, owner, taken)
                     if (movedSoul) {
-                        player.soulCore = { zone: "trash" }
+                        if (action.from !== "life") player.soulCore = { zone: "trash" }
                         ctx.notifySoulCoreTrashed?.(owner)
                         fireSoulCorePlaced(state, owner, { zone: "trash" }, soulCause)
                         soulPlaced = true

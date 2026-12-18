@@ -263,6 +263,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     soulDriveActivated: () => true,
     // fuuinActivated：封印の発揮を伝える内部専用（moveSoulCore ハンドラが移動・消滅の後ろに積む）
     fuuinActivated: () => true,
+    // applyAttackLifeDamageInternal：アタックによるライフ減少の[ソウルコア]選択の再開専用（battleResolve.ts）
+    applyAttackLifeDamageInternal: () => true,
     // keywordActivatedInternal：起動効果の解決完了を伝える内部専用（doActivateAbility が末尾に積む）
     keywordActivatedInternal: () => true,
     // resolveSoulCoreTrashedAfterEffect：内部専用

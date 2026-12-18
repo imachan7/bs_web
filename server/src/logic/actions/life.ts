@@ -1,6 +1,6 @@
 // ライフを減らすアクション（ライフを増やすのは placeCores の to:"life"）
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { takeLifeCores } from "../lifeCores"
+import { lifeSoulInclusionDecision, takeLifeCores } from "../lifeCores"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { log } from "../GameState"
 import { fireTrigger } from "../triggers"
@@ -16,7 +16,9 @@ const opponentLifeToReserveHandler: ActionHandler<"opponentLifeToReserve"> = (ct
         log(state, `${sourceName}：${target.name}のライフが無いため発動しなかった。`)
         return
     }
-    const { taken: moved } = takeLifeCores(state, opp, allowed, "reserve")
+    const soulDecision = lifeSoulInclusionDecision(state, ctx.owner, opp, allowed, "reserve", action, ctx.self, sourceName, ctx.chosenOption)
+    if (soulDecision === "asked") return
+    const { taken: moved } = takeLifeCores(state, opp, allowed, "reserve", { soulFromLife: soulDecision })
     recordLifeLoss(state, opp, moved, ctx.self, "effect")
     target.reserve += moved
     log(state, `${sourceName}：${target.name}のライフのコア${moved}個をリザーブに置いた。`)
