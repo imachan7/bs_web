@@ -36,6 +36,14 @@
 - 仕組みは Muse、画面は Gemini。改定のデータは Wiki が 403 を返すので、ユーザーが保存した HTML から Claude が作る
 - 12-18：条件を from（から）・to（まで）・banlist（あり／なし）の組に広げる（設計文書の「対戦の条件」）。公開ルームの一覧に条件を出し、入るときも確かめる。共有層・サーバーは Muse、画面は Gemini。済んだら十二神皇編の計画と実装へ
 
+### 進行中：十二神皇編（2026-12-18）
+
+- 計画は [TWELVE_GODS.md](./docs/design/TWELVE_GODS.md)（段：封印 → アクセル → 異魔神 → 小さいキーワード → 残り）。根拠の Q&A は `docs/design/<弾>_QA.md` と `TWELVE_GODS_GENERIC_QA.md`
+- 段1 の1本目（Muse）：ライフからコアを外す処理を `server/src/logic/lifeCores.ts` の `takeLifeCores(state, pid, n, dest, opts?: { soulFromLife?: boolean; toInstanceId?: string }): { taken; soulTaken }` に寄せる（今は14ファイル18か所）。`SoulCoreLocation` に `{ zone: "life" }` を足す。行き先 void はソウルコアを除く（Q991）、通常のコアが足りなければソウルコアも外す、両方あれば `soulFromLife` で決める（既定は残す）。ソウルコアがライフに来る経路はまだ無いので挙動は変わらない
+- 段1 の2本目：持ち主に選ばせる（Q990。アタックは `startLifeDamageReplace` と同じ止め方、効果は答えを action に載せて再開）と【封印】の部品（`moveSoulCore to:"life"`・門 `whileSealed`・条件 `ownSealed`・既存の出来事 `ownKeywordActivated` にキーワード `fuuin`）
+
+- 段2 の器（Gemini b。段1 と並行）：`handActivated` の `cost` に `{ pay: number; reduction: Color[] }`（【アクセル：コストN(軽減)】。場のシンボルで軽減できる Q1001、手札のカードのコストを変える効果は効かない Q1005）、`timing` に `"main"` を足す。使っている間は `beginMagicUse`／`finishMagicUseOrDefer` の使用中の置き場に乗せ、`doUseHandAbility` が作った id を、データの `redirectUsedMagic { to: "tegamoto" }` の `magicUseId` に入れて解決する（マジックの使用にはしない。Q999）。`useHandAbility` に支払いの欄を足し、手札のボタンから支払いのシート（①だけ）を開く
+
 ### 進行中：スマホの対戦画面（ブランチ `feat/mobile-battle-layout`。ユーザーに見せてから PR）
 
 - 状態（11-25 夜）：ユーザーが実機（Android 412×830 相当）で触りながら直している。点検ページ `/dev/ui-gallery.html`（場面×大きさ5、崩れを自動点検）で各回確かめている
