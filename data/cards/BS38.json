@@ -520,6 +520,7 @@
           "from": "hand",
           "dest": "summon",
           "count": 2,
+          "picksOptional": true,
           "picks": [
             {
               "cardType": "spirit",
