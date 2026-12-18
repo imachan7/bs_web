@@ -10,6 +10,7 @@ import type { CardInstance, CardType, EffectDef, GameState, PlayerId, ResolvedTa
 import { currentLevel, getCard, log, instMinLevelCores, noteMissedPayAsk } from "../GameState"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
+import { takeLifeCores } from "../lifeCores"
 
 type VanishSaveEffect = Extract<EffectDef, { kind: "vanishSaveByPay" }>
 
@@ -74,13 +75,13 @@ export function vanishSaveFor(
 function placeAndRemain(state: GameState, ownerPid: PlayerId, inst: CardInstance, effect: VanishSaveEffect, n: number): void {
     const player = state.players[ownerPid]
     const life = effect.payLifeOne === true
-    if (life) player.life -= n
-    else player.reserve -= n
-    inst.cores += n
+    const taken = life ? takeLifeCores(state, ownerPid, n, "instance", { toInstanceId: inst.instanceId }).taken : n
+    if (!life) player.reserve -= n
+    inst.cores += taken
     inst.isRested = false
     noteCoverage(effect, "vanishSaveByPay")
-    log(state, `${player.name}は${getCard(inst.cardId).name}に${life ? "ライフ" : "リザーブ"}のコア${n}個を置き、回復状態でフィールドに残った。`)
+    log(state, `${player.name}は${getCard(inst.cardId).name}に${life ? "ライフ" : "リザーブ"}のコア${taken}個を置き、回復状態でフィールドに残った。`)
     if (!life) return
-    recordLifeLoss(state, ownerPid, n, inst, "cost")
-    if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: n, lifeLossCause: { pid: ownerPid, kind: "cost" } })
+    recordLifeLoss(state, ownerPid, taken, inst, "cost")
+    if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "cost" } })
 }

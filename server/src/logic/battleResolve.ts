@@ -2,6 +2,7 @@
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { addLifeDealt, recordLifeLoss, settleLifeZero } from "./lifeGate"
+import { takeLifeCores } from "./lifeCores"
 import { battleBlockerIds, type CardInstance, type DestroyContext, type GameState, type PlayerId, type ResumeFrame } from "../type"
 import { clearBattle, currentLevel, findSpirit, findBattler, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveBattleEndActions, resolveBattleResolveActions, resolveInOrder } from "./GameState"
 import type { CollectedTrigger } from "./blockDeclared"
@@ -143,11 +144,10 @@ function applyNormalLifeDamage(state: GameState, attackerPid: PlayerId, attacker
     //（ブリザードウォール＝1しか減らない）。ライフの残りも超えられない
     const bonus = activeConstraints(state, attackerPid, attacker).reduce((n, c) => n + (c.type === "lifeDamageBonus" && (!c.ifOwnEffectVanishedOpponentSpirit || state.oppSpiritRemovedByEffectThisTurn?.[attackerPid]?.includes("vanish")) && (!c.ifOwnTrashAtLeast || state.players[attackerPid].trashCards.filter((id) => matchesPick(id, c.ifOwnTrashAtLeast!.pick)).length >= c.ifOwnTrashAtLeast.count) ? c.amount : 0), 0)
     const damage = Math.min(instanceSymbolCount(attacker) + bonus, max)
-    const dealt = Math.min(damage, defender.life)
     const timedTo = timedContentsFor(state, defenderPid).flatMap((c) => (c.type === "lifeDamageCoresTo" ? [c.to] : [])).at(-1)
     const toVoid = activeConstraints(state, attackerPid, attacker).some((c) => c.type === "lifeDamageToVoid") || timedTo === "void"
     const toTrash = !toVoid && (timedTo === "trash" || lifeDamageToTrashByOwnerSource(state, attackerPid, attacker))
-    defender.life -= dealt
+    const { taken: dealt } = takeLifeCores(state, defenderPid, Math.min(damage, defender.life), toVoid ? "void" : toTrash ? "trash" : "reserve")
     recordLifeLoss(state, defenderPid, dealt, attacker, "attack", attackerPid)
     if (toVoid) {
         log(

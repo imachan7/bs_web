@@ -3,7 +3,7 @@
 // 案B-inside（2026-10-06 ユーザー確定）: ソウルコアもコア。数値（reserve / trashCores / inst.cores）には
 // **最初からソウルコアを含めて数える**。ポインタ (PlayerState.soulCore) は「どのコアが[ソウルコア]か」を
 // 示す。レベル判定・維持コア・「コアの数」の比較・烈神速の閾値は数値をそのまま使えばよい。
-// ポインタと数値の両方を動かしてよい唯一の関数は moveSoulCore（通常コア側の操作はポインタを触らない）。
+// ポインタと数値の両方を動かすのは moveSoulCore（通常コア側の操作はポインタを触らない）。ライフから外す takeLifeCores は数を呼び出し側が動かす分担なのでポインタだけを移す。
 //
 // 通常コアだけを扱いたい場面（通常コアの取り出し上限・「リザーブからコアを置く」の候補数等）では
 // normalReserveOf / normalTrashOf / normalCoresOn を使うこと（ソウルコアぶんを差し引いた数）。
@@ -89,7 +89,7 @@ function soulInstance(player: PlayerState, instanceId: string): CardInstance | u
     )
 }
 
-// ソウルコアを to へ移す。**ポインタと数値の両方を書き換えてよい唯一の関数**（案B-inside）。
+// ソウルコアを to へ移す。**ポインタと数値の両方を書き換える関数**（案B-inside。ライフから外す takeLifeCores はポインタだけ）。
 // 移動元・移動先の数値（reserve / trashCores / inst.cores）を1個ぶんずつ動かす。
 // fromInst は移動元が個体で既に field から splice 済みのときに呼び出し側が渡す（数値調整に必要）。
 // 移動先の妥当性（行き先の実在・「行けない場所はライフとボイド」）の検証は呼び出し側で済ませること。
@@ -104,6 +104,8 @@ export function moveSoulCore(player: PlayerState, to: SoulCoreLocation, fromInst
             player.trashCores -= 1
         } else if (from.zone === "removed") {
             // 除外先にはコア数値が無い（moveSoulCoreAllowed がここへ来る前に止める）
+        } else if (from.zone === "life") {
+            player.life -= 1
         } else {
             const inst = fromInst ?? soulInstance(player, from.instanceId)
             if (inst) {
@@ -119,6 +121,8 @@ export function moveSoulCore(player: PlayerState, to: SoulCoreLocation, fromInst
         player.trashCores += 1
     } else if (to.zone === "removed") {
         // ゲームからの除外（ソウルドライブ）。どのゾーンのコア数にも足さない
+    } else if (to.zone === "life") {
+        player.life += 1
     } else {
         const inst = soulInstance(player, to.instanceId)
         if (inst) {

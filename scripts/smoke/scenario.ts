@@ -67,6 +67,7 @@ function soulCoreWhere(soul: SoulCoreLocation, label: (id: string) => string | u
     if (soul.zone === "reserve") return "リザーブ"
     if (soul.zone === "trash") return "トラッシュ"
     if (soul.zone === "removed") return "除外"
+    if (soul.zone === "life") return "ライフ"
     return label(soul.instanceId) ?? soul.instanceId
 }
 

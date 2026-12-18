@@ -1,5 +1,6 @@
 // ライフを減らすアクション（ライフを増やすのは placeCores の to:"life"）
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
+import { takeLifeCores } from "../lifeCores"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { log } from "../GameState"
 import { fireTrigger } from "../triggers"
@@ -10,12 +11,12 @@ import { fireFieldEventTriggers } from "../fieldEventTriggers"
 const opponentLifeToReserveHandler: ActionHandler<"opponentLifeToReserve"> = (ctx, action) => {
     const { state, opp, sourceName } = ctx
     const target = state.players[opp]
-    const moved = lifeLossAllowed(state, { pid: opp, amount: Math.min(action.count, target.life), cause: "effect", actorPid: ctx.owner, sourceType: ctx.srcType, extraSourceTypes: ctx.srcExtraTypes, sourceInstance: ctx.self ?? undefined })
-    if (moved <= 0) {
+    const allowed = lifeLossAllowed(state, { pid: opp, amount: Math.min(action.count, target.life), cause: "effect", actorPid: ctx.owner, sourceType: ctx.srcType, extraSourceTypes: ctx.srcExtraTypes, sourceInstance: ctx.self ?? undefined })
+    if (allowed <= 0) {
         log(state, `${sourceName}：${target.name}のライフが無いため発動しなかった。`)
         return
     }
-    target.life -= moved
+    const { taken: moved } = takeLifeCores(state, opp, allowed, "reserve")
     recordLifeLoss(state, opp, moved, ctx.self, "effect")
     target.reserve += moved
     log(state, `${sourceName}：${target.name}のライフのコア${moved}個をリザーブに置いた。`)

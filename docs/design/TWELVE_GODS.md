@@ -36,8 +36,8 @@
 | 書くもの | 器 | 足りない部品と理由 |
 | :-- | :-- | :-- |
 | 《封印》（「[ソウルコア]を自分のライフに置ける」） | `moveSoulCore`（`optional`） | **行き先 `to: "life"`**。今の置き場所（`SoulCoreLocation`）にライフが無い。置いたら「自分が《封印》した」出来事を起こす |
-| 【封印時】【封印中】の見出し | `entryActive` の門 | **門 `whileSealed`**。【合体中】の `whileCombined` と同じ置き方（見出しはレベル・合体と同じ並び） |
-| 文の中の《封印時》さらに／かわりに | `if` | **条件の軸 `ownSealed`**。`if` の `then`／`else` で書ける |
+| 【封印時】【封印中】の見出し | 既存の条件 `condition: { soulCoreIn: { whose: "own", zone: "life" } }` | **`soulCoreIn` の `zone` に `"life"`**。新しい門は作らない（ソウルコアの場所の条件がすでにある） |
+| 文の中の《封印時》さらに／かわりに | `if`（条件 `soulCoreIn`、zone `"life"`） | なし（上と同じ値を足すだけ） |
 | 「自分が《封印》したとき」 | 出来事 `ownKeywordActivated`（`keywordActivatedFilter`。【オンステージ】【増幅】と同じ） | キーワードの値 `fuuin` を1つ。《神速封印》《バースト封印》《星座封印》《超封印》も `fuuin` で起こす（Q992）。「《封印》後」のバースト条件は十二神皇編のカードに無いので作らない |
 | 《超封印》「〜置くことで」 | `pay`（コストに `moveSoulCore to:"life"`） | なし |
 | 《神速封印》 | 既存の神速の召喚（リザーブ払い）＋そうしたとき `moveSoulCore` | なし |

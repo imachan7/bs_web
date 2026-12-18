@@ -10,6 +10,7 @@ import { checkNexusDeplete, takeCoresFromSpirit } from "../removal"
 import { matchesTarget } from "../../../../shared/rules"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
+import { takeLifeCores } from "../lifeCores"
 import { minLevelCores, battlers } from "../../../../shared/rules"
 import { lastTargetsOf, recordPlacedCores } from "../record"
 
@@ -81,10 +82,15 @@ function take(ctx: ActionCtx, action: WidePlaceCores, src: Src, n: number): numb
         return t
     }
     if (src.key === "life") {
-        const t = Math.min(n, player.life)
+        const want = Math.min(n, player.life)
         // 払えばライフが0になる分は、床の効果があれば払えない（COST_MODEL §9）
-        if (t <= 0 || !canPayLife(state, lifeCostQuery(owner, t, ctx.self))) return 0
-        player.life -= t
+        if (want <= 0 || !canPayLife(state, lifeCostQuery(owner, want, ctx.self))) return 0
+        // ライフからライフへはデータに無い組み合わせなので触らない（#1498）。行き先は gatherPayable で self/reserve/trash/life に限られる
+        let t = want
+        if (action.to === "life") player.life -= want
+        else if (action.to === "self") t = takeLifeCores(state, owner, want, "instance", { toInstanceId: ctx.self!.instanceId }).taken
+        else t = takeLifeCores(state, owner, want, action.to === "trash" ? "trash" : "reserve").taken
+        if (t <= 0) return 0
         recordLifeLoss(state, owner, t, ctx.self, "cost")
         settleLifeZero(state, owner)
         return t

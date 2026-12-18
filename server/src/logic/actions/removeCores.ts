@@ -39,6 +39,7 @@ import { countedAmount } from "../counted"
 import { redirectReentryId, settleList, settleOne } from "../designation"
 import { recordCores, recordEmptiedSpirits, recordLeftCost, recordMoved, lastEmptiedSpiritsOf, lastVanishedOf, recordVanished, lastTargetsOf, recordTargets } from "../record"
 import { canPayLife, lifeCostQuery, lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
+import { takeLifeCores } from "../lifeCores"
 import { kyokaBonus } from "../keywords/kyoka"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { coreFloorPayApplicable, revealFloorPayCard } from "../state/coreFloorPay"
@@ -1273,10 +1274,13 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
             state.effectFizzled = true
             return
         }
-        player.life -= n
-        recordLifeLoss(state, owner, n, self, "effect")
-        depositTo(state, owner, action.to ?? "trash", n, "ライフ")
-        if (settleLifeZero(state, owner) !== "lost" && n > 0) fireFieldEventTriggers(state, owner, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: n, lifeLossCause: { pid: owner, kind: "effect" } })
+        // ライフからライフへはデータに無い組み合わせなので触らない（#1498）
+        let taken = n
+        if (action.to === "life") player.life -= n
+        else taken = takeLifeCores(state, owner, n, action.to ?? "trash").taken
+        recordLifeLoss(state, owner, taken, self, "effect")
+        depositTo(state, owner, action.to ?? "trash", taken, "ライフ")
+        if (settleLifeZero(state, owner) !== "lost" && taken > 0) fireFieldEventTriggers(state, owner, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "effect" } })
         return
     }
     if (action.side !== "own" || typeof count !== "number" || player.life < count || !canPayLife(state, lifeCostQuery(owner, count, self))) {
@@ -1284,10 +1288,12 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
         state.effectFizzled = true
         return
     }
-    player.life -= count
-    recordLifeLoss(state, owner, count, self, "cost")
-    depositTo(state, owner, action.to ?? "trash", count, "ライフ")
-    if (settleLifeZero(state, owner) !== "lost" && count > 0) fireFieldEventTriggers(state, owner, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: count, lifeLossCause: { pid: owner, kind: "cost" } })
+    let taken = count
+    if (action.to === "life") player.life -= count
+    else taken = takeLifeCores(state, owner, count, action.to ?? "trash").taken
+    recordLifeLoss(state, owner, taken, self, "cost")
+    depositTo(state, owner, action.to ?? "trash", taken, "ライフ")
+    if (settleLifeZero(state, owner) !== "lost" && taken > 0) fireFieldEventTriggers(state, owner, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "cost" } })
 }
 
 // 相手のライフを downTo 個になるまで置く。「ライフの減少」としての後続（ownLifeDamaged等）は呼び出し側が扱う
@@ -1306,9 +1312,11 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
         log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
         return
     }
-    player.life -= n
-    recordLifeLoss(state, opp, n, self, "effect")
-    depositTo(state, opp, action.to ?? "reserve", n, "ライフ")
+    let taken = n
+    if (action.to === "life") player.life -= n
+    else taken = takeLifeCores(state, opp, n, action.to ?? "reserve").taken
+    recordLifeLoss(state, opp, taken, self, "effect")
+    depositTo(state, opp, action.to ?? "reserve", taken, "ライフ")
     settleLifeZero(state, opp)
 }
 
