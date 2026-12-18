@@ -40,6 +40,20 @@ export function braveHostKindMatches(board: Board, ownerPid: PlayerId, src: Card
     return host !== undefined && hostKinds.includes(hostKindOf(board, ownerPid, host))
 }
 
+// kind:"keyword" の condition 判定。selfHasSoulCore はホスト（inst）に置かれている間、
+// soulCoreIn は【封印時】等の置き場所条件（#1553）
+function keywordConditionMet(
+    board: Board,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    cond: NonNullable<Extract<EffectDef, { kind: "keyword" }>["condition"]>,
+): boolean {
+    if ("selfHasSoulCore" in cond) return selfHasSoulCore(board, inst)
+    if ("soulCoreIn" in cond) return soulCoreInZone(board, ownerPid, cond.soulCoreIn)
+    const _exhaustive: never = cond
+    return unknownCondition("keyword", _exhaustive)
+}
+
 // 状態を考慮したキーワード判定：カード静的 ‖ 一時付与（tempKeywords） ‖ 継続付与（keywordGrant）。
 // フィールド上のスピリットを判定する箇所はすべてこちらを使う（手札の神速判定はカード静的な hasKeyword のまま）
 export function spiritHasKeyword(
@@ -58,7 +72,20 @@ export function spiritHasKeyword(
     // 振る舞う。bravesOf(inst) は inst がホストでないとき空配列を返すので安全）。
     // 「持つ」＝現在のレベルで発揮できる状態（Lv表記のあるキーワードはそのLvのときだけ）。
     // 合体中のブレイヴのキーワードはレベルを見ず、合体していれば持つ（2026-10-08 ユーザー確認）
-    if (instHasStaticKeyword(inst, keyword)) return true
+    if (
+        card(inst.cardId).effects.some(
+            (e) =>
+                e.kind === "keyword" &&
+                e.condition === undefined &&
+                e.outsideFieldOnly !== true &&
+                keywordMatches(e.keyword, keyword) &&
+                (e.whileCombined === undefined || instIsCombined(inst)) &&
+                combinedBraveEntryOk(inst, e) &&
+                effectActiveAtLevel(e.levels, currentLevel(inst).level),
+        )
+    ) {
+        return true
+    }
     // 【合体時】キーワードは、合体していなくても combinedEffectsUsable の付与を受けていれば持つ（BS30-X08-4）
     if (
         card(inst.cardId).effects.some(
@@ -68,7 +95,7 @@ export function spiritHasKeyword(
                 keywordMatches(e.keyword, keyword) &&
                 combinedGateOk(board, ownerPid, inst, e) &&
                 // condition つきキーワード（BS31-079-3）は条件を満たす間だけ持つ
-                (e.condition === undefined || selfHasSoulCore(board, inst)) &&
+                (e.condition === undefined || keywordConditionMet(board, ownerPid, inst, e.condition)) &&
                 combinedBraveEntryOk(inst, e) &&
                 effectActiveAtLevel(e.levels, currentLevel(inst).level),
         )
@@ -85,7 +112,7 @@ export function spiritHasKeyword(
                     // hostKinds があるエントリは合体先の種別が合うときだけ合流する（Q20486）
                     (e.hostKinds === undefined || e.hostKinds.includes(hostKindOf(board, ownerPid, inst))) &&
                     // condition つきキーワード（BS31-079-3）はホストにソウルコアがある間だけ合流する
-                    (e.condition === undefined || selfHasSoulCore(board, inst)) &&
+                    (e.condition === undefined || keywordConditionMet(board, ownerPid, inst, e.condition)) &&
                     // 合体中のブレイヴのキーワードは【合体時】のものだけ（BRAVE.md §12 の #8）
                     combinedBraveEntryOk(src, e) &&
                     combinedGateOk(board, ownerPid, src, e, inst),
@@ -488,6 +515,8 @@ function familyGrantConditionMet(
     } else if ("selfHasSoulCore" in cond) {
         // entryActive が判定済み（上のコメント参照）
         return true
+    } else if ("soulCoreIn" in cond) {
+        return soulCoreInZone(board, ownerPid, cond.soulCoreIn)
     }
     const _exhaustive: never = cond
     return unknownCondition("familyGrant", _exhaustive)

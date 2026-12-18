@@ -34,7 +34,7 @@ export function isTriggerSuppressed(board: Board, ownerPid: PlayerId, event: Tri
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && sourcePid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && sourcePid === board.turnPlayer) continue
-                if (effect.condition && !ownColorSymbolsMet(board, sourcePid, inst, effect, effect.condition.ownColorSymbolsAtLeast)) continue
+                if (effect.condition && "ownColorSymbolsAtLeast" in effect.condition && !ownColorSymbolsMet(board, sourcePid, inst, effect, effect.condition.ownColorSymbolsAtLeast)) continue
                 noteCoverage(effect, "triggerSuppression")
                 return true
             }

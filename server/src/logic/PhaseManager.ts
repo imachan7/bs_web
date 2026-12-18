@@ -8,7 +8,7 @@ import { currentLevel, draw, getCard, log, opponentOf, pushResumeFrames, resolve
 import { cardNameContains, effectActiveOn, effectSources, instColors, instIsCombined, isEndStepLocked, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, refreshTrashCoreReturnBlocked, battlers } from "../../../shared/rules"
 import { timedPlayerRules } from "../../../shared/rules/constraints"
 import { effectActiveOnBoard } from "../../../shared/rules/effectStop"
-import { selfHasSoulCore } from "../../../shared/rules/soulCore"
+import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { emitReservedNotice } from "./effectNotice"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { activeConstraints, coreStepBonusFor, coreStepToLifeActive, countEffectCounter, detachBravesOnLeave, drawStepBonusFor, fireStepTriggers, fireRefreshedSideEvents, refreshLevelAsOverrides, refreshSpirit, resolveAction, returnSpiritToDeckBottom } from "./EffectModules"
@@ -397,6 +397,7 @@ function extraStepConditionMet(state: GameState, inst: CardInstance, effect: Ext
     if ("ownFieldStrictlyOnlyColor" in effect.condition) return ownFieldStrictlyOnlyColor(state, state.turnPlayer, effect.condition.ownFieldStrictlyOnlyColor)
     if ("ownFieldHasNames" in effect.condition) return ownFieldHasNames(state, state.turnPlayer, effect.condition.ownFieldHasNames)
     if ("selfHasSoulCore" in effect.condition) return selfHasSoulCore(state, inst)
+    if ("soulCoreIn" in effect.condition) return soulCoreInZone(state, state.turnPlayer, effect.condition.soulCoreIn)
     if ("count" in effect.condition) return countEffectCounter(state, state.turnPlayer, inst, effect.condition.count) >= effect.condition.atLeast
     const _exhaustive: never = effect.condition
     return unknownCondition("extraStepAfterAttackStep", _exhaustive)

@@ -610,7 +610,8 @@ function checkCostSetEffects(
             !(
                 typeof e.condition === "object" &&
                 e.condition !== null &&
-                ("ownNexusAtLeast" in e.condition ||
+                ("soulCoreIn" in e.condition ||
+                    "ownNexusAtLeast" in e.condition ||
                     "ownLifeAtMost" in e.condition ||
                     "ownTrashFamilyCountAtLeast" in e.condition ||
                     "ownBurstSet" in e.condition ||
@@ -626,7 +627,7 @@ function checkCostSetEffects(
         ) {
             add(
                 c.cardId,
-                `costMod mode:"set" の ${e.id ?? e.kind} の condition が ownNexusAtLeast / ownLifeAtMost / ownTrashFamilyCountAtLeast / ownBurstSet / opponentSpiritCostAtMost / ownNoSpirit / ownUltimateAtLeast / ownFamilyCountAtLeast / ownColorSpiritsAtLeast / ownSpiritWithColorOtherThan / ownFieldNameAtLeast / ownFieldHasNames 形式ではない（costSetOverride が参照しないため絞り込みが無言で無視される）`,
+                `costMod mode:"set" の ${e.id ?? e.kind} の condition が soulCoreIn / ownNexusAtLeast / ownLifeAtMost / ownTrashFamilyCountAtLeast / ownBurstSet / opponentSpiritCostAtMost / ownNoSpirit / ownUltimateAtLeast / ownFamilyCountAtLeast / ownColorSpiritsAtLeast / ownSpiritWithColorOtherThan / ownFieldNameAtLeast / ownFieldHasNames 形式ではない（costSetOverride が参照しないため絞り込みが無言で無視される）`,
             )
         }
         if ("amount" in e) {
