@@ -5,7 +5,7 @@ import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
 import { handGainDenial } from "../handGate"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
-import { isMagicCard } from "../../../../shared/rules"
+import { cardHasAccel, isMagicCard } from "../../../../shared/rules"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "../summonSurcharge"
 import { askSummonCores, summonPayPlan } from "../summonCores"
 import { askSummonMillCount } from "../summonMillCost"
@@ -116,7 +116,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((c) => card.colors.includes(c))) return false
     if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, state, pid))) return false
     if (pick.noBurst === true && card.effects.some((e) => e.kind === "burst")) return false
-    if (pick.hasWhileCombined === true && !card.effects.some((e) => "whileCombined" in e && e.whileCombined === true)) return false
+    if (pick.hasWhileCombined === true && !card.effects.some((e) => "whileCombined" in e && e.whileCombined !== undefined)) return false
     if (pick.hasTrigger !== undefined && !card.effects.some((e) => e.kind === "triggered" && e.trigger === pick.hasTrigger)) return false
     // 【スピリットソウル】は印刷文言で持つ（「【スピリットソウル】を持つ」と書いただけのカードは含めない）
     if (pick.hasSpiritSoul === true && !card.effect.includes("【スピリットソウル：")) return false
@@ -148,6 +148,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.keisho === true && !card.effects.some((e) => e.kind === "exTrashReduction")) return false
     if (pick.hasBurst === true && !card.effects.some((e) => e.kind === "burst")) return false
     if (pick.hasSBurst === true && !card.effects.some((e) => e.kind === "burst" && e.sBurst === true)) return false
+    if (pick.hasAccel === true && !cardHasAccel(card)) return false
     if (pick.burstEvent !== undefined && !card.effects.some((e) => e.kind === "burst" && e.event === pick.burstEvent)) return false
     return true
 }

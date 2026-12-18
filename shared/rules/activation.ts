@@ -2,6 +2,7 @@
 import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
 import { battlers } from "./level"
+import { braveBothSlotsMet } from "./imajin"
 import { noteCoverage } from "../coverage"
 
 import type {
@@ -502,8 +503,8 @@ function activatableAbilityOf(
     for (const e of card(source.cardId).effects) {
         if (e.kind !== "activated") continue
         // 【合体時】の起動能力は合体しているブレイヴからのみ、それ以外はホスト自身からのみ拾う
-        if ((e.whileCombined === true) !== whileCombinedOnly) continue
-        if (!entryActive(board, pid, source, e, level)) continue
+        if ((e.whileCombined !== undefined) !== whileCombinedOnly) continue
+        if (!entryActive(board, pid, source, e, level, host)) continue
         // 発動可能タイミング（validateActivateAbility と同じ切り分け）
         if (e.timing === "flashBattle" && !inBattleFlash) continue
         if (e.timing === "flash" && !inBattleFlash && !inOwnMain) continue
@@ -530,6 +531,7 @@ function activatableAbilityOf(
                 if (c === "selfAttacking" && board.battle?.attackerInstanceId !== host.instanceId) { condOk = false; break }
                 if (c === "selfBlocking" && !battleBlockerIds(board.battle).includes(host.instanceId)) { condOk = false; break }
                 if (typeof c === "object" && "soulCoreIn" in c && !soulCoreInZone(board, pid, c.soulCoreIn)) { condOk = false; break }
+                if (typeof c === "object" && "braveBothSlots" in c && !braveBothSlotsMet(board, pid, source, c.braveBothSlots)) { condOk = false; break }
             }
             if (!condOk) continue
         }

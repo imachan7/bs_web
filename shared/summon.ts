@@ -10,7 +10,7 @@ import type { Board } from "./board"
 import { card } from "./cardDb"
 import { effectiveCost } from "./cost"
 import { braveSlotsUsed, extraCombineCountAllowed } from "./rules/braveExtraCombine"
-import { activeConstraints, timedContentsOn, zoneSpiritEffectsDisabled, isFlashLockedFor, matchesBraveCondition, summonMinCores, battlers, hostKindOf } from "./rules"
+import { activeConstraints, timedContentsOn, zoneSpiritEffectsDisabled, isFlashLockedFor, matchesBraveCondition, matchingImajinSlots, imajinFreeSlots, isImajinBrave, summonMinCores, battlers, hostKindOf } from "./rules"
 
 // 召喚（type:"summon"）で場に出せるカードか。
 // **ブレイヴは単体で場に出すとスピリットとして扱われる**ので、こちらも true になる（BRAVE.md §1.1）。
@@ -28,15 +28,25 @@ export function isSummonableCardType(type: CardData["type"]): type is "spirit" |
 //   ・自分のフィールドのスピリットで、まだブレイヴが合体していない
 //   ・そのブレイヴの合体条件を満たす
 // 空配列なら合体先が無い（＝スピリット状態でしか召喚できない）
-export function braveCombineCandidates(board: Board, pid: PlayerId, braveCardId: string, opts?: { hostKinds?: ("spirit" | "ultimate")[] | undefined; hostUncombinedOnly?: true | undefined }): string[] {
+export function braveCombineCandidates(board: Board, pid: PlayerId, braveCardId: string, opts?: { hostKinds?: ("spirit" | "ultimate")[] | undefined; hostUncombinedOnly?: true | undefined; braveInstanceId?: string | undefined }): string[] {
     if (card(braveCardId).type !== "brave") return []
+    const imajinFree =
+        isImajinBrave(braveCardId) && opts?.braveInstanceId !== undefined
+            ? imajinFreeSlots(board.players[pid], opts.braveInstanceId)
+            : undefined
+    if (imajinFree !== undefined && imajinFree.length === 0) return []
     return battlers(board.players[pid])
         // スピリット状態のブレイヴにはブレイヴを合体できない（2026-10-03 ユーザー指摘。例外はイリテバン自身の効果＝combineOwnBrave hostSelf）
         .filter((host) => card(host.cardId).type !== "brave")
+        .filter((host) => opts?.braveInstanceId === undefined || !(host.braveRefs ?? []).some((r) => r.instanceId === opts.braveInstanceId))
         .filter((host) => canCombineBraveCount(board, pid, host, braveCardId))
         // 「このスピリットは合体できない」（BS11-X02 滅神星龍ダークヴルム・ノヴァ）
         .filter((host) => !activeConstraints(board, pid, host).some((c) => c.type === "cantCombine"))
-        .filter((host) => matchesBraveCondition(board, pid, host, braveCardId))
+        .filter((host) =>
+            imajinFree !== undefined
+                ? matchingImajinSlots(board, pid, host, braveCardId, imajinFree).length > 0
+                : matchesBraveCondition(board, pid, host, braveCardId),
+        )
         // combineOwnBrave の合体先の絞り（種別・未合体限定。枠の空きは canCombineBraveCount が別に見る）
         .filter((host) => opts?.hostKinds === undefined || opts.hostKinds.includes(hostKindOf(board, pid, host)))
         .filter((host) => opts?.hostUncombinedOnly !== true || (host.braveRefs ?? []).length === 0)

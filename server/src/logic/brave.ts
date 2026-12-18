@@ -22,7 +22,12 @@ import {
 
     bravesOf,
     effectSources,
+    IMAJIN_SLOT_LEFT,
+    IMAJIN_SLOT_RIGHT,
+    imajinFreeSlots,
     instColors,
+    isImajinBrave,
+    matchingImajinSlots,
 } from "../../../shared/rules"
 import { isWaiting } from "../../../shared/rules/waiting"
 import { instanceHasSoulCore } from "../../../shared/rules/soulCore"
@@ -45,38 +50,87 @@ import { transferSoulCorePointer } from "./soulCore"
 // ホストが braveRefs で参照する（参照方式。§2.3）。かつては GameEngine.ts の
 // placeSummonedSpirit と EffectModules.ts の summonFreeFromHandIndex に同じ処理が
 // 2箇所書かれていた（2026-08-28、効果による再合体で3箇所目になる前にここへ寄せた）
-export function attachBrave(state: GameState, pid: PlayerId, host: CardInstance, brave: CardInstance, opts?: { summoned?: true }): void {
+export function attachBrave(
+    state: GameState,
+    pid: PlayerId,
+    host: CardInstance,
+    brave: CardInstance,
+    opts?: { summoned?: true; slot?: "left" | "right" | "single"; afterCombine?: true },
+): void {
     // スピリット状態のブレイヴは合体先にもなれる（BS13-049イリテバン）ため、候補の絞り込みを
     // 1か所でも忘れると「自分自身と合体した」壊れた盤面ができる。全入口の最終防波堤
     if (host.instanceId === brave.instanceId) return
+    const player = state.players[pid]
     // 聞き漏れ検査（#1476）：召喚で直接合体する入口は summoned を付ける。合体先選択・
     // 合体先固定・プレイヤー操作の印（noteBraveHostChoice）が無いまま候補があるのに
     // 自動合体したら、その経路が選択を素通りしている（バースト召喚の先頭自動合体がこれ）。
     // 場にいるブレイヴの合体・付け替え（summoned なし）は召喚ではないので対象外
-    const noted = consumeBraveHostChoice(pid, brave.cardId)
-    if (opts?.summoned === true && state.interactiveTargets && !noted && braveCombineCandidates(state, pid, brave.cardId).length > 0) {
-        noteMissedBraveHostAsk(`${getCard(brave.cardId).name}：合体先候補があるのに合体先選択を通らず直接合体で召喚された`)
+    if (opts?.slot === undefined) {
+        const noted = consumeBraveHostChoice(pid, brave.cardId)
+        if (opts?.summoned === true && state.interactiveTargets && !noted && braveCombineCandidates(state, pid, brave.cardId, { braveInstanceId: brave.instanceId }).length > 0) {
+            noteMissedBraveHostAsk(`${getCard(brave.cardId).name}：合体先候補があるのに合体先選択を通らず直接合体で召喚された`)
+        }
     }
-    const player = state.players[pid]
-    // 分離してスピリット状態で field.spirits にいるブレイヴを再合体させる経路（detachBrave.combineToChosenSpirit）
-    // では、まずそこから抜く。ダイレクトブレイヴ・召喚直後のインスタンスはそもそも spirits にいないので no-op
-    removeFromField(state, pid, brave)
-    player.field.combinedBraves.push(brave)
-    // ブレイヴが載せていたコアは必ず一度ホストの上に置く（ブレイヴQ&A Q6。BRAVE.md §6 末尾）
-    host.cores += brave.cores
-    brave.cores = 0
-    // スピリット状態のブレイヴに[ソウルコア]が載っていたら、コア数と一緒にホストへ移す
-    // （数値は上で移っているので、ポインタと写しだけ。#1220）
-    transferSoulCorePointer(player, brave, host)
-    // スピリット状態のブレイヴの下にあったカードは、合体したスピリットの下へ移す
-    // （ルールQ&A【毒刃】編 Q890。分離してもホストの下に残り（Q891）、破壊されてもホストと一緒にトラッシュへ行く（Q892））
-    if ((brave.underCards?.length ?? 0) > 0) {
-        host.underCards = [...(host.underCards ?? []), ...brave.underCards!]
-        delete brave.underCards
+    let slot: "left" | "right" | "single"
+    if (opts?.slot !== undefined) {
+        slot = opts.slot
+    } else if (isImajinBrave(brave.cardId)) {
+        // 異魔神ブレイヴ：1体目は条件に合う枠から選択（片方なら自動）、2体目は空いた枠へ自動（Q565・Q11853）
+        if ((host.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId)) return
+        const freeSlots = imajinFreeSlots(player, brave.instanceId)
+        const matched = matchingImajinSlots(state, pid, host, brave.cardId).filter((s) => freeSlots.includes(s))
+        if (matched.length === 0) return
+        if (matched.length === 2 && state.interactiveTargets) {
+            const alreadyOnField =
+                player.field.spirits.some((s) => s.instanceId === brave.instanceId) ||
+                player.field.combinedBraves.some((b) => b.instanceId === brave.instanceId)
+            suspend(state, {
+                pid,
+                kind: "option",
+                prompt: `${getCard(brave.cardId).name}を${getCard(host.cardId).name}の左右どちらに合体させるか選んでください`,
+                candidates: [],
+                options: [IMAJIN_SLOT_LEFT, IMAJIN_SLOT_RIGHT],
+                optional: false,
+                selfInstanceId: host.instanceId,
+                sourceCardId: brave.cardId,
+                action: {
+                    type: "attachImajinSlotInternal",
+                    pid,
+                    hostInstanceId: host.instanceId,
+                    braveInstanceId: brave.instanceId,
+                    ...(alreadyOnField ? {} : { braveInst: brave }),
+                    ...(opts?.afterCombine ? { afterCombine: true as const } : {}),
+                },
+            })
+            return
+        }
+        slot = matched[0]!
+    } else {
+        slot = "single"
     }
-    host.braveRefs = [...(host.braveRefs ?? []), { slot: "single", instanceId: brave.instanceId }]
-    // 合体時の疲労合成：どちらかが疲労状態なら合体スピリットは疲労状態（§1.3）
-    host.isRested = host.isRested || brave.isRested
+    // 異魔神ブレイヴの2体目では実体が既に field.combinedBraves にあるため、追加・コア移動・疲労合成を繰り返さない
+    const alreadyCombined = player.field.combinedBraves.some((b) => b.instanceId === brave.instanceId)
+    if (!alreadyCombined) {
+        // 分離してスピリット状態で field.spirits にいるブレイヴを再合体させる経路（detachBrave.combineToChosenSpirit）
+        // では、まずそこから抜く。ダイレクトブレイヴ・召喚直後のインスタンスはそもそも spirits にいないので no-op
+        removeFromField(state, pid, brave)
+        player.field.combinedBraves.push(brave)
+        // ブレイヴが載せていたコアは必ず一度ホストの上に置く（ブレイヴQ&A Q6。BRAVE.md §6 末尾）
+        host.cores += brave.cores
+        brave.cores = 0
+        // スピリット状態のブレイヴに[ソウルコア]が載っていたら、コア数と一緒にホストへ移す
+        // （数値は上で移っているので、ポインタと写しだけ。#1220）
+        transferSoulCorePointer(player, brave, host)
+        // スピリット状態のブレイヴの下にあったカードは、合体したスピリットの下へ移す
+        // （ルールQ&A【毒刃】編 Q890。分離してもホストの下に残り（Q891）、破壊されてもホストと一緒にトラッシュへ行く（Q892））
+        if ((brave.underCards?.length ?? 0) > 0) {
+            host.underCards = [...(host.underCards ?? []), ...brave.underCards!]
+            delete brave.underCards
+        }
+        // 合体時の疲労合成：どちらかが疲労状態なら合体スピリットは疲労状態（§1.3）
+        host.isRested = host.isRested || brave.isRested
+    }
+    host.braveRefs = [...(host.braveRefs ?? []), { slot, instanceId: brave.instanceId }]
     // ブレイヴが足すコスト・色・シンボルをここで組み直す（このあとに出る召喚時効果等がコストや色を読むため）
     refreshLevelAsOverrides(state)
     // 「スピリットが合体したとき」（BS11-064 闇の聖剣Lv2）。合体の入口はここ1つなので、

@@ -2,7 +2,7 @@
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { findBattler, getCard, log, suspend } from "./GameState"
-import { cardHasColor, costExhaustLocked, hasKeyword, hostsOf, matchesFamilyFilter } from "../../../shared/rules"
+import { cardHasColor, costExhaustLocked, hasKeyword, hostsForWhileCombined, matchesFamilyFilter } from "../../../shared/rules"
 import { effectiveBp, exhaustSpirit, resolveAction } from "./EffectModules"
 import { validateActivateAbility } from "./RuleValidator"
 import { markPayConfirmed } from "./actions/pay"
@@ -37,13 +37,13 @@ export function doActivateAbility(
         player.field.nexuses.find((n) => n.instanceId === instanceId) ??
         brave
     if (!inst) return "対象のカードが見つかりません"
-    // 効果文の「このスピリット」は合体スピリット（ホスト）を指すので、self にはホストを渡す
-    const host = brave ? hostsOf(player, brave)[0] : inst
-    if (!host) return "合体先のスピリットが見つかりません"
     const effect = getCard(inst.cardId).effects.find(
         (e) => e.kind === "activated" && e.id === effectId,
     )
     if (!effect || effect.kind !== "activated") return "起動能力が見つかりません"
+    // 効果文の「このスピリット」は合体スピリット（ホスト）を指すので、self にはホストを渡す
+    const host = brave ? hostsForWhileCombined(player, brave, effect.whileCombined)[0] : inst
+    if (!host) return "合体先のスピリットが見つかりません"
 
     // 選択式コスト（疲労させる自分のスピリット／破棄する手札1枚）の候補。
     // 対話モードで候補2つ以上なら持ち主に選ばせる（COST_MODEL.md §2。#1269）。

@@ -1,5 +1,5 @@
 // 効果の定義のうち、場にある間ずっと効く継続効果と付与（〜Grant・〜As・抑制など）
-import type { AuraCondition, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, FamilyFilter, GlobalConstraintDef, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, TargetFilter, TriggerEvent } from "../type"
+import type { AuraCondition, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, FamilyFilter, GlobalConstraintDef, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { EffectDef } from "./effectDef"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 
@@ -8,7 +8,7 @@ export type EffectDefContinuous =
           id: string
           kind: "aura"
           levels: number[] | null
-          whileCombined?: true
+          whileCombined?: WhileCombined
           aura: AuraDef
           lentOnly?: boolean // 仮想発生源（lendSelfThisTurnで貸した効果）からだけ有効（2026-08-24）
           whileOwnBurstSet?: true
@@ -25,7 +25,7 @@ export type EffectDefContinuous =
           kind: "constraint"
           keyword?: Keyword // 効果の見出しに付くキーワードのラベル（【連鎖】を含む継続効果＝Q774）
           levels: number[] | null
-          whileCombined?: true
+          whileCombined?: WhileCombined
           separateEffect?: true // 『』の見出しの区切り（triggered と同じ。BS13-049イリテバンが借りる単位）
           whileSpirit?: true // ブレイヴがスピリット状態（単独）のときだけ。whileCombinedの逆
           whileOwnBurstSet?: true
@@ -158,7 +158,7 @@ export type EffectDefContinuous =
           // 「相手の効果で」は、currentEffectSourceが持ち主と異なるpidのspirit/brave/magicを指しているかで見る
           levels: number[] | null
           target: "self" | "ownAll" // self=発生源自身／ownAll=持ち主のスピリットすべて
-          whileCombined?: true // target:"self"時は発生源自身が対象
+          whileCombined?: WhileCombined // target:"self"時は発生源自身が対象
       }
     | {
           id: string
@@ -188,7 +188,7 @@ export type EffectDefContinuous =
           bySourceTypes?: CardType[]
           discardCount: number
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
-          whileCombined?: true
+          whileCombined?: WhileCombined
           oncePerTurn?: true // ターンに1回（個体ごと）。払って防いだときだけ消費する
           target?: "self" // 発生源自身が対象になるときだけ
       }
@@ -239,7 +239,7 @@ export type EffectDefContinuous =
           id: string
           kind: "globalConstraint"
           levels: number[] | null
-          whileCombined?: true
+          whileCombined?: WhileCombined
           whileOwnBurstSet?: true
           whileSelfAttacking?: true // アタック中窓。hasGlobalConstraintが見る
           constraint: GlobalConstraintDef // 持ち主を問わず効く。ただしownNexusIndestructibleは持ち主自身のみ
@@ -392,7 +392,7 @@ export type EffectDefContinuous =
           id: string
           kind: "keywordGrant" // 持ち主のfamilyFilter一致スピリットすべてに付与
           levels: number[] | null
-          whileCombined?: true
+          whileCombined?: WhileCombined
           onlyWhileSpiritState?: true // whileCombinedの逆。combinedBravesは合体中もeffectSourcesに含まれ続けるため、付けない継続付与は既定では合体後も効き続ける
           keyword: GrantableKeyword // 参照専用キーワードは付与しても発揮しないので型で書けなくする（#1274。分類は KEYWORD_GRANT_FORMS）
           kyoka?: "bpDestroy" | "coreRemove" | "exhaust" | "refresh" | "bpMinus" | "deckMill" // keyword:"kyoka" のとき、与える【強化】の種類（kyokaBonus が付与分を数える）
@@ -434,7 +434,7 @@ export type EffectDefContinuous =
           target?: "self" | "ownAll" // 省略時 "ownAll"（自分のスピリットすべて）。"self"＝エントリ持ち自身だけ（BS28-031）
           armorKind?: "armor" | "superArmor" // 省略時 "armor"。 "superArmor"＝写すのは【超装甲】だけ（【装甲】とは別の効果。Q843）
           sourceFilter?: ResolvedTargetFilter // 写し元の絞り込み（エントリ持ちでなく、写し元のスピリットに掛ける。armorKind:"superArmor" のときだけ読む）
-          whileCombined?: true
+          whileCombined?: WhileCombined
       }
     | {
           id: string
@@ -450,7 +450,7 @@ export type EffectDefContinuous =
           id: string
           kind: "familyGrant" // 持ち主の対象スピリットに付与
           levels: number[] | null
-          whileCombined?: true
+          whileCombined?: WhileCombined
           target: "ownAll" | "self"
           family?: string
           familyFromChoice?: true // 発生源インスタンスのlentChoiceFamily（貸与時に選んだ系統）
@@ -470,7 +470,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           keyword: "dokuba"
           amount: number
-          whileCombined?: true
+          whileCombined?: WhileCombined
       }
     | {
           id: string
@@ -490,7 +490,7 @@ export type EffectDefContinuous =
           id: string
           kind: "grantTeams"
           levels: number[] | null
-          whileCombined?: true // 【合体時】限定。合体中のブレイヴが発生源になり、target:"self" はホストを指す（symbolAddGrant と同じ。BSC16-031-2）
+          whileCombined?: WhileCombined // 【合体時】限定。合体中のブレイヴが発生源になり、target:"self" はホストを指す（symbolAddGrant と同じ。BSC16-031-2）
           target: "self" // 038-2 は発生源自身だけ
           teams: string[]
       }
@@ -499,7 +499,7 @@ export type EffectDefContinuous =
           kind: "immunityGrant" // target:"self"は発生源自身だけが受けない。whileCombined のブレイヴでは合体先ホストに寄せる（BS30-055-3）
           keyword?: Keyword // 効果の見出しに付くキーワードのラベル（ソロパート。spiritHasLabeledKeyword が判定）
           levels: number[] | null
-          whileCombined?: true // 【合体時】限定。合体中のブレイヴが発生源になり、target:"self" はホストを指す
+          whileCombined?: WhileCombined // 【合体時】限定。合体中のブレイヴが発生源になり、target:"self" はホストを指す
           target: "ownAll" | "self"
           familyFilter?: FamilyFilter
           includeSelf?: boolean // familyFilterに関わらず発生源自身も対象に含む
@@ -554,7 +554,7 @@ export type EffectDefContinuous =
           id: string
           kind: "ultimateSymbolAs"
           levels: number[] | null
-          whileCombined?: true // 【合体時】限定（CP14-X17-3。continuous.ts の entryActive が見る）
+          whileCombined?: WhileCombined // 【合体時】限定（CP14-X17-3。continuous.ts の entryActive が見る）
           familyFilter?: FamilyFilter // 省略＝自分のアルティメットすべて（P14-X02）
           colorFilter?: Color // 対象のアルティメットの色。省略＝すべての色（BS30-041-3「自分の赤のアルティメット」）
           color: Color
@@ -565,7 +565,7 @@ export type EffectDefContinuous =
           id: string
           kind: "exhaustKindSwitch"
           levels: number[] | null
-          whileCombined?: true
+          whileCombined?: WhileCombined
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
@@ -574,7 +574,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           whileAttacking?: true // アタックしている間だけ。宣言前の指定アタックの判定にも効く（colorlessWhenAttacking）。期間の指定が無い「色を無いものとして扱う」
           whileBattling?: true // バトルしている間だけ（アタック側もブロック側も）。whileAttacking とどちらか一方を書く（BS27-071。Q22614・Q22615）
-          whileCombined?: true
+          whileCombined?: WhileCombined
           target: "self" | "ownSpirits" // ownSpirits＝持ち主のスピリットのうち subjectFilter に合うもの
           subjectFilter?: ResolvedTargetFilter // 「アタックしている◯◯のスピリット」の◯◯（fieldEvent の subjectFilter と同じ判定）
       }
@@ -583,7 +583,7 @@ export type EffectDefContinuous =
           kind: "levelAs"
           keyword?: Keyword // 【連鎖】の印。条件の無視（SD11-X02）と「【連鎖】を持つ」の参照に効く
           levels: number[] | null // null＝レベル不問。list＝発生源がその Lv のときだけ（BS08-039 等。entryActive が読む）
-          whileCombined?: true
+          whileCombined?: WhileCombined
           combinedOnly?: true // 対象を合体している個体だけに絞る（BS29-036 竜人職人ガガ Lv1･Lv2。whileCombined は発生源側の条件で別物）
           whileAttacking?: true
           target: "self" | "ownNexusesAll" | "opponentNexusesAll" | "ownSpiritsAll" | "ownSpiritsByKeyword" | "ownSpiritsByFamily" | "ownSpiritsVanilla" | "opponentSpiritsAll" | "opponentBlockersOfOwnKeyword" // ByKeyword＝keywordFilter 一致（Lv不問）／ByFamily＝familyFilter のどれか／Vanilla＝効果の記述を持たないスピリット
@@ -633,7 +633,7 @@ export type EffectDefContinuous =
           kind: "bpAs"
           levels: number[] | null // 発生源のレベル
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
-          whileCombined?: true
+          whileCombined?: WhileCombined
           target: "ownSpiritsByFamily" | "allUltimates" | "opponentBattlers" // allUltimates＝お互いのアルティメットすべて（BS30-X03-2）。opponentBattlers＝相手のスピリット/アルティメットすべて（BS32-XX02-3）。相手側は【装甲】等の判定を通す
           familyFilter?: FamilyFilter // ownSpiritsByFamily のときだけ
           targetLevels?: number[] // 対象の現在レベルがこのどれかのときだけ置き換える（「Lv3/Lv4/Lv5BPを1000にする」は [3,4,5]。Lv6 は変えない）
@@ -693,7 +693,7 @@ export type EffectDefContinuous =
           kind: "symbolAddGrant" // 盤面シンボル数に反映（2026-09-04確認）
           // 軽減計算にもライフダメージにも効く。symbolFixがある個体では固定値に追加分を加算する（固定値が勝つ既存規則は変えない）
           keyword?: Keyword // 効果の見出しに付くキーワードのラベル（triggered と同型。【連鎖】を含む継続効果＝Q774）
-          whileCombined?: true
+          whileCombined?: WhileCombined
           whileSpirit?: true // ブレイヴがスピリット状態（単独）のときだけ。whileCombinedの逆
           levels: number[] | null
           target: "self" | "ownAll" // self=発生源自身／ownAll=持ち主のスピリットすべて
@@ -756,7 +756,7 @@ export type EffectDefContinuous =
           familyFilter?: FamilyFilter
           keywordFilter?: Keyword // 効果で得たキーワードも含む（2026-09-25 ユーザー確認）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
-          whileCombined?: true
+          whileCombined?: WhileCombined
           condition?: { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ有効（F1。読みは entryActive の1か所）
           granted: {
               trigger: TriggerEvent
@@ -787,7 +787,7 @@ export type EffectDefContinuous =
           familyFilter?: FamilyFilter // 対象をこの系統を持つものだけに絞る（フィールド側。BS29-068 翡翠の老木 Lv2「系統：殻人」）
           includeZones?: true // ゾーンにあるスピリットカードにも付与する（BS29-068 翡翠の老木 Lv2「スピリット/スピリットカードすべて」。読み手は revealAction.ts の grantedZoneNames 経由の matchesPick と moveCards の名前チェック）
           selfInZones?: true // target:"self" 用。このスピリット/スピリットカード自身は、手札・デッキ・トラッシュにあるときも名前照合に効く（F32。BSC19-014-1。読み手は grantedZoneNames と trashCardNameMatches。場では通常の自己付与として働く）
-          whileCombined?: true // ブレイヴの【合体時】限定。合体中の間、ホスト（合体スピリット）に付与する（P044 星鎧龍ジーク・ブレイヴ）
+          whileCombined?: WhileCombined // ブレイヴの【合体時】限定。合体中の間、ホスト（合体スピリット）に付与する（P044 星鎧龍ジーク・ブレイヴ）
           lentOnly?: boolean
       }
     | {
@@ -801,7 +801,7 @@ export type EffectDefContinuous =
           kind: "vanillaAsGrant"
           levels: number[] | null
           target: "ownAll" | "chosenInstance" | "self" // chosenInstance＝targetChoiceLendThisTurnで選んだ1体だけ
-          whileCombined?: true
+          whileCombined?: WhileCombined
           familyFilter?: FamilyFilter
           colorFilter?: Color
           lentOnly?: boolean
@@ -872,7 +872,7 @@ export type EffectDefContinuous =
           kind: "constraintGrant" // 持ち主フィールドの対象に付与
           levels: number[] | null
           keyword?: Keyword // 効果の見出しに付くキーワードのラベル（triggered と同型。【連鎖】を含む継続効果＝Q774）
-          whileCombined?: true
+          whileCombined?: WhileCombined
           target: "ownAll" | "opponentAll" // opponentAll＝発生源の持ち主から見て相手のスピリットすべて（BS21_PLAN §3 の N9）
           condition?: AuraCondition
           filter?: ResolvedTargetFilter // 付与先の絞り込み。発生源は selfInstanceId として渡す
@@ -961,7 +961,7 @@ export type EffectDefContinuous =
           id: string
           kind: "magicRestriction"
           levels: number[] | null
-          whileCombined?: true
+          whileCombined?: WhileCombined
           restriction:
               | "oncePerTurnAll" // お互い、ターンに1回しかマジックの効果を使用できない
               | "oncePerTurnOpponent" // 相手は、ターンに1回しかマジックカードを使用できない（バーストの発動は「使用」ではない Q19924）
@@ -1089,7 +1089,7 @@ export type EffectDefContinuous =
           id: string
           kind: "rensaIgnoreCondition" // 合体中のブレイヴの【合体時】効果。ホストスピリットの【連鎖】の条件（if ownColorSymbols）を無視して発揮させる（SD11-X02）
           levels: number[] | null
-          whileCombined?: true
+          whileCombined?: WhileCombined
       }
     | {
           id: string
@@ -1115,7 +1115,7 @@ export type EffectDefContinuous =
           id: string
           kind: "uTriggerForceCritical"
           levels: number[] | null
-          whileCombined?: true
+          whileCombined?: WhileCombined
       }
     | {
           // このアルティメットの Uトリガーを、自分の symbolColor のシンボルの数だけ追加で発揮する（BS29-X06-4。Q19359〜Q19362）。
@@ -1123,7 +1123,7 @@ export type EffectDefContinuous =
           id: string
           kind: "uTriggerRepeat"
           levels: number[] | null
-          whileCombined?: true
+          whileCombined?: WhileCombined
           symbolColor: Color
       }
     | {
@@ -1133,7 +1133,7 @@ export type EffectDefContinuous =
           id: string
           kind: "uTriggerHitReplace"
           levels: number[] | null
-          whileCombined?: true
+          whileCombined?: WhileCombined
           onceScope?: "name"
           maxHitCardCost: number
           action: EffectAction

@@ -14,7 +14,7 @@ import type { SummonedFrom } from "../types/cardInstance"
 import { battleBlockerIds } from "../type"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, withWaitingEvent } from "./GameState"
-import { countSpiritsWeighted, isMagicCard, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, instTeams, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, ownCoresTotal, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
+import { braveBothSlotsMet, countSpiritsWeighted, isMagicCard, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, instTeams, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, ownCoresTotal, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsForWhileCombined, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
 import { effectActiveOnBoard, isNonContinuousEntry } from "../../../shared/rules/effectStop"
 import { findSpiritAny, requestActivationConfirm, resolveAction } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
@@ -848,6 +848,8 @@ export function fireFieldEventTriggers(
                     if (!inst.linedUpUntilAttackEnd) continue
                 } else if ("ownCoresTotalAtLeast" in effect.condition) {
                     if (ownCoresTotal(state, pid) < effect.condition.ownCoresTotalAtLeast) continue
+                } else if ("braveBothSlots" in effect.condition) {
+                    if (!braveBothSlotsMet(state, pid, inst, effect.condition.braveBothSlots)) continue
                 }
             }
             // repeatPerCount（バラン・バラン「置かれるたび」）: 実破棄枚数ぶんアクションを繰り返す。

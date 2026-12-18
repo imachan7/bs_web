@@ -58,11 +58,11 @@ function distinctColorsAssignable(ids: string[]): boolean {
 }
 
 function zoneOf(player: PlayerState, from: MoveCards["from"]): string[] {
-    return from === "hand" ? player.hand : from === "deck" ? player.deck : player.trashCards
+    return from === "hand" ? player.hand : from === "deck" ? player.deck : from === "tegamoto" ? player.tegamoto : player.trashCards
 }
 
 function zoneLabel(from: MoveCards["from"]): string {
-    return from === "hand" ? "手札" : from === "deck" ? "デッキ" : "トラッシュ"
+    return from === "hand" ? "手札" : from === "deck" ? "デッキ" : from === "tegamoto" ? "手元" : "トラッシュ"
 }
 
 // 読み替え・再入で、きっかけのカード・発生源の色と種別・選択結果をそのまま渡す（ctx.resolve は省略した値を引き継がない）
@@ -153,7 +153,7 @@ function zoneCardCost(state: GameState, action: MoveCards, zonePid: PlayerId, id
 
 // カード選択の中断でクライアントへ見せるゾーン（effectiveFrom を cardZone の型へ畳む。
 // "revealed" は表示上 "reveal"）
-function cardPickZone(action: MoveCards): "hand" | "deck" | "trash" | "reveal" {
+function cardPickZone(action: MoveCards): "hand" | "deck" | "trash" | "tegamoto" | "reveal" {
     const z = effectiveFrom(action)
     // fieldMagic は moveFromFieldOrTrash が先に引き取るのでここへは来ない
     return z === "revealed" ? "reveal" : z === "fieldMagic" ? "trash" : z
@@ -221,13 +221,14 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
     if (action.upTo && typeof action.count === "number" && action.from === "hand" && action.dest === "trash") return true
     if (action.upTo && (action.count === "all" || !(action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast"))) return action.count === "all"
     if (action.from === "hand" && action.dest === "trash" && !canDiscardHand(state, action.side === "opponent" ? opponentOf(owner) : owner)) return false
-    if ((action.from === "trash" || action.from === "deck") && action.dest === "hand" && handGainDenial(state, { pid: owner, from: action.from, cause: "effect", srcColors })) return false
+    if ((action.from === "trash" || action.from === "deck" || action.from === "tegamoto") && action.dest === "hand" && action.alsoFrom === undefined && handGainDenial(state, { pid: owner, from: action.from === "tegamoto" ? "other" : action.from, cause: "effect", srcColors })) return false
     // from:"fieldMagic"（F19）は候補が field.magics 側にある（moveCardCandidates はトラッシュを見てしまう）。
     // alsoFrom:"trash" ならトラッシュ側の候補も数える。pay のコストとして書くときの成立判定（BSC18-028-3・032-2）
     const found = action.from === "fieldMagic"
         ? fieldMagicCandidates(state, owner, action, self?.cardId).length +
           (action.alsoFrom === "trash" ? moveCardCandidates(state, owner, { ...action, from: "trash" }).length : 0)
-        : moveCardCandidates(state, owner, action).length
+        : moveCardCandidates(state, owner, action).length +
+          (action.alsoFrom !== undefined ? moveCardCandidates(state, owner, { ...action, pendingZone: action.alsoFrom }).length : 0)
     // 召喚・配置・使用は1枚でもあれば成り立つ（旧 summonFromTrashFree と同じ）
     if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") return found >= 1
     const need = action.countCounter !== undefined ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType) : (typeof action.count === "number" ? action.count : 1)
@@ -929,37 +930,37 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         moveRevealed(ctx, action)
         return
     }
-    // F8①（BS29-062-1）：alsoFrom:"trash"＝手札とトラッシュのどちらからも選ぶ（手本 deployNexus）。
+    // F8①（BS29-062-1）：alsoFrom＝from と alsoFrom のどちらからも選ぶ（手本 deployNexus。
+    // 手札／トラッシュ、手元／トラッシュ＝BS37-018。#1514）。
     // pendingZone が未設定のうちにゾーンを決め、pendingZone を付けて入り直す。両方空なら通常の
     // 対象なしログへ（pendingZone を from にして下へ進む）。対話＋両方ありはゾーンを先に聞く。
-    // 片方だけならそのゾーン。非対話は手札優先・なければトラッシュ
-    if (action.alsoFrom === "trash" && action.pendingZone === undefined) {
+    // 片方だけならそのゾーン。非対話は from 優先・なければ alsoFrom
+    if (action.alsoFrom !== undefined && action.pendingZone === undefined) {
+        const zones = [action.from, action.alsoFrom] as readonly ["hand" | "trash" | "tegamoto", "hand" | "trash" | "tegamoto"]
         if (chosenOption !== undefined) {
-            const zone: "hand" | "trash" = chosenOption === "トラッシュから選ぶ" ? "trash" : "hand"
+            const zone = zones.find((z) => chosenOption === `${zoneLabel(z)}から選ぶ`) ?? zones[0]
             ctx.resolve({ ...action, pendingZone: zone }, carry(ctx))
             return
         }
-        const handCands = moveCardCandidates(state, owner, { ...action, pendingZone: "hand" }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId)
-        const trashCands = moveCardCandidates(state, owner, { ...action, pendingZone: "trash" }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId)
-        if (handCands.length === 0 && trashCands.length === 0) {
-            ctx.resolve({ ...action, pendingZone: "hand" }, carry(ctx))
+        const cands = zones.map((z) => moveCardCandidates(state, owner, { ...action, pendingZone: z }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId))
+        if (cands[0]!.length === 0 && cands[1]!.length === 0) {
+            ctx.resolve({ ...action, pendingZone: zones[0] }, carry(ctx))
             return
         }
-        if (state.interactiveTargets && handCands.length > 0 && trashCands.length > 0) {
+        if (state.interactiveTargets && cands[0]!.length > 0 && cands[1]!.length > 0) {
             suspend(state, {
                 pid: owner,
                 kind: "option",
-                prompt: `${sourceName}：${destLabel(action)}カードを手札／トラッシュのどちらから選びますか`,
+                prompt: `${sourceName}：${destLabel(action)}カードを${zoneLabel(zones[0])}／${zoneLabel(zones[1])}のどちらから選びますか`,
                 candidates: [],
-                options: ["手札から選ぶ", "トラッシュから選ぶ"],
+                options: zones.map((z) => `${zoneLabel(z)}から選ぶ`),
                 optional: action.optional === true,
                 action,
                 selfInstanceId: self ? self.instanceId : null,
             })
             return
         }
-        const zone: "hand" | "trash" = handCands.length > 0 ? "hand" : "trash"
-        ctx.resolve({ ...action, pendingZone: zone }, carry(ctx))
+        ctx.resolve({ ...action, pendingZone: cands[0]!.length > 0 ? zones[0] : zones[1] }, carry(ctx))
         return
     }
     // 相手の手札を動かす効果は、手札が「相手の効果を受けない」なら発揮しない（drawDiscard の手札破棄と同じ判定。2026-11-11 監査で発見）
@@ -986,7 +987,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         return
     }
     // 手札へ戻す禁止は、トラッシュから手札へのときだけ（配置／召喚には掛からない）
-    const denial = (action.from === "trash" || action.from === "deck") && action.dest === "hand" ? handGainDenial(state, { pid: owner, from: action.from, cause: "effect", srcColors: ctx.srcColors }) : null
+    const denial = (action.from === "trash" || action.from === "deck" || action.from === "tegamoto") && action.dest === "hand" && action.alsoFrom === undefined ? handGainDenial(state, { pid: owner, from: action.from === "tegamoto" ? "other" : action.from, cause: "effect", srcColors: ctx.srcColors }) : null
     if (denial) {
         log(state, `${sourceName}：${denial}ため発動しなかった。`)
         return
@@ -1097,14 +1098,15 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             log(state, `${player.name}は${names}をオープンしてフィールドに置いた。`)
             return
         }
-        if (handGainDenial(state, { pid: zonePid, from: action.from === "deck" ? "deck" : "trash", cause: "effect", srcColors: ctx.srcColors })) {
+        const fromZone = effectiveFrom(action)
+        if (handGainDenial(state, { pid: zonePid, from: fromZone === "deck" ? "deck" : fromZone === "trash" ? "trash" : "other", cause: "effect", srcColors: ctx.srcColors })) {
             zone.push(...movedIds)
             recordMoved(state, [])
             log(state, `${player.name}：効果によって手札が増やせないため、${names}は元の場所に残った。`)
             return
         }
         player.hand.push(...movedIds)
-        log(state, `${player.name}は${names}をトラッシュから手札に戻した。`)
+        log(state, `${player.name}は${names}を${zoneLabel(fromZone)}から手札に戻した。`)
         notifyHandGained(state, zonePid, movedIds.length)
     }
 
