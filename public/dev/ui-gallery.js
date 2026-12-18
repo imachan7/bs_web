@@ -385,7 +385,14 @@ const SCENES = [
       const side = () => base({ field: { spirits: spirits(3), nexuses: [] } })
       return { me: side(), opp: side() }
     },
-    run: async () => {},
+    run: async (c) => {
+      const card = c.A.querySelector("#my-spirits .card:not(.rested)")
+      const zr = c.A.querySelector("#my-spirits")?.getBoundingClientRect()
+      if (card && zr) {
+        const cr = card.getBoundingClientRect()
+        c.notes.push(`普段(3体): cardTop=${cr.top.toFixed(1)}px 下余裕=${(zr.bottom - cr.bottom).toFixed(1)}px 行高=${Math.round(zr.height)}px`)
+      }
+    },
   },
   {
     id: "gap2", name: "gap-2 スピリット5体（立ち2・疲労2・合体1）",
@@ -3360,12 +3367,52 @@ const SCENES = [
     }
     const inspectImajin = async (c, label, opts = {}) => {
       if (opts.barOnly) delete c.A.documentElement.dataset.brave
+      const netAngle = (el) => {
+        let sum = 0
+        for (let cur = el; cur && cur.nodeType === 1; cur = cur.parentElement) {
+          const tf = c.A.defaultView.getComputedStyle(cur).transform
+          const m = tf && tf.match(/matrix\(([^)]+)\)/)
+          if (!m) continue
+          const [a, b] = m[1].split(",").map(Number)
+          sum += Math.round(((Math.atan2(b, a) * 180) / Math.PI + 360) % 360)
+        }
+        return ((sum % 360) + 360) % 360
+      }
+      const overlapPx = (a, b) => {
+        const w = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+        const h = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+        return Math.round(w * h)
+      }
+      const checkCover = (host, br, braveEl) => {
+        const cost = host.querySelector(".cost-badge")
+        const lv = host.querySelector(".stat-lv")
+        const bp = host.querySelector(".stat-bp")
+        const cOv = cost ? overlapPx(cost.getBoundingClientRect(), br) : 0
+        const lOv = lv ? overlapPx(lv.getBoundingClientRect(), br) : 0
+        const bOv = bp ? overlapPx(bp.getBoundingClientRect(), br) : 0
+        let costState = ""
+        if (cost && cOv > 0) {
+          const cr = cost.getBoundingClientRect()
+          const hit = c.A.elementFromPoint(cr.left + cr.width / 2, cr.top + cr.height / 2)
+          const inFront = !!(hit && (hit === cost || cost.contains(hit)))
+          if (!inFront) throw new Error(`コストの丸が異魔神の絵に隠れている (hit=${hit?.className})`)
+          costState = "(前面)"
+        }
+        if (lOv > 0 || bOv > 0) {
+          const overlay = host.querySelector(".card-overlay")
+          const oz = Number(overlay ? c.A.defaultView.getComputedStyle(overlay).zIndex : 0) || 0
+          const box = braveEl?.closest(".brave-combined-box")
+          const bz = Number(box ? c.A.defaultView.getComputedStyle(box).zIndex : 0) || 0
+          if (oz <= bz) throw new Error(`Lv/BPが異魔神の絵に隠れている (overlay z=${oz} <= brave z=${bz})`)
+        }
+        return `cost重=${cOv}${costState} lv重=${lOv} bp重=${bOv}`
+      }
       if (opts.dual) {
-        await waitSel(c.A, "#my-spirits .imajin-group > .imajin-center")
+        await waitSel(c.A, "#my-spirits .imajin-group .imajin-bridge > .brave-combined")
         if (!opts.barOnly) {
           for (let t = 0; t < 3000; t += 150) {
-            const center = c.A.querySelector("#my-spirits .imajin-group > .imajin-center")
-            if (center?.classList.contains("has-imajin-art")) break
+            const row = c.A.querySelector("#my-spirits .imajin-group .imajin-bridge > .brave-combined")
+            if (row?.classList.contains("has-brave-art")) break
             await sleep(150)
           }
         }
@@ -3373,36 +3420,47 @@ const SCENES = [
         if (groups.length !== 1) throw new Error(`まとまりが1つではない: ${groups.length}`)
         const g = groups[0]
         const left = g.querySelector(":scope > .card.imajin-host-left")
-        const center = g.querySelector(":scope > .imajin-center")
         const right = g.querySelector(":scope > .card.imajin-host-right")
-        if (!left || !center || !right) throw new Error("まとまり内の [左][異魔神][右] が揃っていない")
+        const bridge = g.querySelector(".imajin-bridge > .brave-combined")
+        if (!left || !right || !bridge) throw new Error("まとまり内の [左][右]＋境目ブレイヴ が揃っていない")
         const lr = left.getBoundingClientRect()
-        const cr = center.getBoundingClientRect()
         const rr = right.getBoundingClientRect()
+        const br = bridge.getBoundingClientRect()
         const gr = g.getBoundingClientRect()
         const zr = c.A.querySelector("#my-spirits").getBoundingClientRect()
-        if (Math.abs(lr.top - cr.top) > 2 || Math.abs(cr.top - rr.top) > 2) throw new Error("3枚が同じ高さに並んでいない")
-        if (lr.right > cr.left + 2 || cr.right > rr.left + 2) throw new Error("3枚が重なっている")
+        // 疲労すると中心で90度回って top は下がるため、中心の高さで揃いを比べる
+        const leftMidY = (lr.top + lr.bottom) / 2
+        const rightMidY = (rr.top + rr.bottom) / 2
+        if (Math.abs(leftMidY - rightMidY) > 2) throw new Error(`左右2体の高さが揃っていない: ${Math.round(leftMidY)} vs ${Math.round(rightMidY)}`)
+        if (lr.right > rr.left + 1) throw new Error("左右2体が重なっている")
+        const seamX = (lr.right + rr.left) / 2
+        const bridgeX = br.left + br.width / 2
+        if (Math.abs(bridgeX - seamX) > 3) throw new Error(`ブレイヴが2体の境目にない: ${Math.round(bridgeX)} vs ${Math.round(seamX)}`)
         if (gr.width > zr.width + 1) throw new Error(`まとまりが欄の幅を超えている: ${Math.round(gr.width)} > ${Math.round(zr.width)}`)
-        const braveArtCount = g.querySelectorAll(".brave-art").length
+        const bridgeDeg = netAngle(bridge)
+        if (bridgeDeg !== 0) throw new Error(`境目異魔神が傾いている: ${bridgeDeg}°`)
+        const hostArtCount = [...left.querySelectorAll(".brave-art"), ...right.querySelectorAll(".brave-art")].filter((el) => !el.closest(".imajin-bridge")).length
         const labelCount = g.querySelectorAll(".imajin-slot-label").length
         const detachCount = g.querySelectorAll("[data-detach]").length
-        if (braveArtCount > 0) throw new Error(`両合体なのに .brave-art が出ている: ${braveArtCount}`)
-        if (labelCount > 0) throw new Error(`まとまり形なのに枠ラベルが出ている: ${labelCount}`)
+        if (hostArtCount > 0) throw new Error(`両合体なのにホスト側に .brave-art が出ている: ${hostArtCount}`)
+        if (labelCount > 0) throw new Error(`両合体なのに枠ラベルが出ている: ${labelCount}`)
         if (detachCount > 0) throw new Error(`両合体なのに分離ボタンが出ている: ${detachCount}`)
-        const hasArt = center.classList.contains("has-imajin-art")
-        if (!opts.barOnly && !hasArt) throw new Error("画像ありなのに中央異魔神に絵が乗っていない")
-        // 中央の異魔神を押して説明（#effect-tooltip）が出ることを確認して閉じる
-        center.click()
+        const hasArt = bridge.classList.contains("has-brave-art")
+        if (!opts.barOnly && !hasArt) throw new Error("画像ありなのに境目ブレイヴに絵が乗っていない")
+        // 境目の異魔神を押して説明（#effect-tooltip）が出ることを確認して閉じる
+        bridge.click()
         await sleep(250)
         const tip = c.A.querySelector("#effect-tooltip")
         const tipShown = !!(tip && !tip.classList.contains("hidden") && tip.textContent.includes(imajinCard.name))
-        if (!tipShown) throw new Error("中央異魔神を押しても説明が出ない")
+        if (!tipShown) throw new Error("境目異魔神を押しても説明が出ない")
         tip.click()
         await sleep(150)
         const plainCard = c.A.querySelector("#my-spirits > .card")
         const hDiff = plainCard ? Math.abs(gr.height - plainCard.getBoundingClientRect().height) : 0
-        c.notes.push(`${label}: まとまり幅=${Math.round(gr.width)}px(欄${Math.round(zr.width)}px) 中央=${Math.round(cr.width)}px 絵=${hasArt ? "あり" : "帯"} ラベル=0 分離btn=0 説明=OK 高さ差=${Math.round(hDiff)}px`)
+        const upPx = Math.round(Math.min(lr.top, rr.top) - br.top)
+        const standingCard = c.A.querySelector("#my-spirits .card:not(.rested)")
+        const cardTop = standingCard ? standingCard.getBoundingClientRect().top.toFixed(1) : "-"
+        c.notes.push(`${label}: cardTop=${cardTop}px まとまり幅=${Math.round(gr.width)}px(欄${Math.round(zr.width)}px) 境目絵=${Math.round(br.width)}x${Math.round(br.height)}px 上出し=${upPx}px 角=${bridgeDeg}° 左(${checkCover(left, br, bridge)}) 右(${checkCover(right, br, bridge)}) 行高=${Math.round(zr.height)}px 高さ差=${Math.round(hDiff)}px`)
         return
       }
       await waitSel(c.A, "#my-spirits .card.has-brave .brave-combined")
@@ -3417,6 +3475,8 @@ const SCENES = [
       const cards = [...c.A.querySelectorAll("#my-spirits .card.has-brave")]
       const rows = cards.map((card) => card.querySelector(".brave-combined")).filter(Boolean)
       const slots = rows.map((r) => r.dataset.braveSlot)
+      const degs = rows.map((r) => netAngle(r))
+      if (degs.some((d) => d !== 0)) throw new Error(`片方異魔神が傾いている: ${JSON.stringify(degs)}`)
       const sides = cards.map((card, i) => {
         const cr = card.getBoundingClientRect()
         const br = rows[i].getBoundingClientRect()
@@ -3427,7 +3487,12 @@ const SCENES = [
         return l && vis(l) ? l.textContent.trim() : "なし"
       })
       const detachCount = rows.reduce((n, r) => n + r.querySelectorAll("[data-detach]").length, 0)
-      c.notes.push(`${label}: slots=${JSON.stringify(slots)} 位置=${JSON.stringify(sides)} ラベル=${JSON.stringify(labels)} 分離btn=${detachCount}`)
+      const covers = cards.map((card, i) => checkCover(card, rows[i].getBoundingClientRect(), rows[i]))
+      const upPxs = cards.map((card, i) => Math.round(card.getBoundingClientRect().top - rows[i].getBoundingClientRect().top))
+      const zr = c.A.querySelector("#my-spirits").getBoundingClientRect()
+      const standingCard = c.A.querySelector("#my-spirits .card:not(.rested)")
+      const cardTop = standingCard ? standingCard.getBoundingClientRect().top.toFixed(1) : "-"
+      c.notes.push(`${label}: cardTop=${cardTop}px slots=${JSON.stringify(slots)} 位置=${JSON.stringify(sides)} 上出し=${JSON.stringify(upPxs)}px 角=${JSON.stringify(degs)} ラベル=${JSON.stringify(labels)} ${covers.join(" ")} 行高=${Math.round(zr.height)}px 分離btn=${detachCount}`)
     }
     const rightBoard = () => ({
       debugCards: [imajinCard],
@@ -3437,6 +3502,11 @@ const SCENES = [
     const leftBoard = () => ({
       debugCards: [imajinCard],
       me: base({ field: { spirits: [{ cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "left" }] }, ...spirits(2)], nexuses: [] } }),
+      opp: base(),
+    })
+    const leftRestedBoard = () => ({
+      debugCards: [imajinCard],
+      me: base({ field: { spirits: [{ cardId: GRIP, cores: 3, isRested: true, braves: [{ cardId: "BS30-058", slot: "left" }] }, ...spirits(2)], nexuses: [] } }),
       opp: base(),
     })
     const bothBoard = () => ({
@@ -3453,6 +3523,34 @@ const SCENES = [
       }),
       opp: base(),
     })
+    const bothRestedBoard = () => ({
+      debugCards: [imajinCard],
+      me: base({
+        field: {
+          spirits: [
+            { cardId: GRIP, cores: 3, isRested: true, braves: [{ cardId: "BS30-058", slot: "left", sharedKey: "imajin1" }] },
+            { cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "right", sharedKey: "imajin1" }] },
+            ...spirits(2),
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base(),
+    })
+    const bothRested2Board = () => ({
+      debugCards: [imajinCard],
+      me: base({
+        field: {
+          spirits: [
+            { cardId: GRIP, cores: 3, isRested: true, braves: [{ cardId: "BS30-058", slot: "left", sharedKey: "imajin1" }] },
+            { cardId: GRIP, cores: 3, isRested: true, braves: [{ cardId: "BS30-058", slot: "right", sharedKey: "imajin1" }] },
+            ...spirits(2),
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base(),
+    })
     return [
       { id: "imajinRight", name: "30b 異魔神ブレイヴ（右に1体・画像あり）", board: rightBoard, run: (c) => inspectImajin(c, "右1体(絵)") },
       { id: "imajinLeft", name: "30c 異魔神ブレイヴ（左に1体・画像あり）", board: leftBoard, run: (c) => inspectImajin(c, "左1体(絵)") },
@@ -3460,6 +3558,9 @@ const SCENES = [
       { id: "imajinRightBar", name: "30e 異魔神ブレイヴ（右に1体・画像なし帯）", board: rightBoard, run: (c) => inspectImajin(c, "右1体(帯)", { barOnly: true }) },
       { id: "imajinLeftBar", name: "30f 異魔神ブレイヴ（左に1体・画像なし帯）", board: leftBoard, run: (c) => inspectImajin(c, "左1体(帯)", { barOnly: true }) },
       { id: "imajinBothBar", name: "30g 異魔神ブレイヴ（左右に2体・まとまり表示・画像なし帯）", board: bothBoard, run: (c) => inspectImajin(c, "左右2体(帯)", { dual: true, barOnly: true }) },
+      { id: "imajinLeftRested", name: "30h 異魔神ブレイヴ（左に1体・疲労・画像あり）", board: leftRestedBoard, run: (c) => inspectImajin(c, "左1体疲労(絵)") },
+      { id: "imajinBothRested", name: "30i 異魔神ブレイヴ（左右に2体・左だけ疲労・画像あり）", board: bothRestedBoard, run: (c) => inspectImajin(c, "左右2体片疲労(絵)", { dual: true }) },
+      { id: "imajinBothRested2", name: "30j 異魔神ブレイヴ（左右に2体・両方疲労・画像あり）", board: bothRested2Board, run: (c) => inspectImajin(c, "左右2体両疲労(絵)", { dual: true }) },
     ]
   })(),
 ]

@@ -20,7 +20,7 @@ export function cardLargeShown(): boolean {
 }
 
 // 効果を出す対象。.tip-card は選択待ちのカードの選択肢・発生源の表示（2026-11-12 ユーザー要望）
-const TIP_SELECTOR = ".card, .brave-combined, .imajin-center, .log-card-name, .tip-card"
+const TIP_SELECTOR = ".card, .brave-combined, .log-card-name, .tip-card"
 
 // 支払いモード中はホバーの効果ツールチップを出さない（2026-10-06 ユーザー要望。
 // コスト支払いでフィールドをクリックするときにチラつくため）
@@ -380,8 +380,8 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
                 e.stopPropagation()
                 return
             }
-            // 左右合体中の異魔神カード（.imajin-center）は押したときも説明を出す（PC/スマホ共通）
-            const imajin = (e.target as HTMLElement).closest<HTMLElement>(".imajin-center")
+            // 左右合体中の異魔神の絵／帯（.imajin-bridge）は押したときも説明を出す（PC/スマホ共通）
+            const imajin = (e.target as HTMLElement).closest<HTMLElement>(".imajin-bridge .brave-combined")
             if (imajin) {
                 e.stopPropagation()
                 showFor(imajin, true)

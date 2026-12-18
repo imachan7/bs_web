@@ -134,14 +134,13 @@ function patchFieldItem(prev: HTMLElement, next: HTMLElement): HTMLElement {
         const prevChildren = [...prev.children] as HTMLElement[]
         const nextChildren = [...next.children] as HTMLElement[]
         if (
-            prevChildren.length === 3 &&
-            nextChildren.length === 3 &&
+            prevChildren.length === 2 &&
+            nextChildren.length === 2 &&
             prevChildren[0]!.dataset.instanceId === nextChildren[0]!.dataset.instanceId &&
-            prevChildren[2]!.dataset.instanceId === nextChildren[2]!.dataset.instanceId
+            prevChildren[1]!.dataset.instanceId === nextChildren[1]!.dataset.instanceId
         ) {
             patchCardInPlace(prevChildren[0]!, nextChildren[0]!)
-            prev.replaceChild(nextChildren[1]!, prevChildren[1]!)
-            patchCardInPlace(prevChildren[2]!, nextChildren[2]!)
+            patchCardInPlace(prevChildren[1]!, nextChildren[1]!)
             return prev
         }
         prev.replaceChildren(...nextChildren)
@@ -196,32 +195,35 @@ function reconcileFieldZone(zone: HTMLElement, nextItems: HTMLElement[]): void {
     }
 }
 
-function imajinCenterEl(brave: CardInstance): HTMLElement {
+function imajinBridgeEl(brave: CardInstance): HTMLElement {
     const bm = master(brave.cardId)
-    const el = document.createElement("div")
-    el.className = "imajin-center"
-    el.dataset.cardId = brave.cardId
-    el.dataset.braveInstanceId = brave.instanceId
-    el.title = `左右合体中: ${bm.name}`
-    el.style.setProperty("--c-main", `var(--c-${bm.colors[0]})`)
-    el.style.setProperty("--c-sub", `var(--c-${bm.colors[bm.colors.length > 1 ? 1 : 0]})`)
-    el.style.setProperty("--frame", frameGradient(displayOrder(instColors(brave))))
+    const box = document.createElement("div")
+    box.className = "brave-combined-box imajin-bridge"
+    const row = document.createElement("div")
+    row.className = "brave-combined"
+    row.dataset.braveInstanceId = brave.instanceId
+    row.dataset.cardId = brave.cardId
+    row.title = `左右合体中: ${bm.name}`
+    row.style.setProperty("--c-main", `var(--c-${bm.colors[0]})`)
+    row.style.setProperty("--c-sub", `var(--c-${bm.colors[bm.colors.length > 1 ? 1 : 0]})`)
+    row.style.setProperty("--frame", frameGradient(displayOrder(instColors(brave))))
     const nameEl = document.createElement("span")
-    nameEl.className = "imajin-center-name"
+    nameEl.className = "brave-name"
     nameEl.textContent = bm.name
-    el.appendChild(nameEl)
+    row.appendChild(nameEl)
     const artUrl = cardImageUrl(brave.cardId)
     if (artUrl !== null) {
         const art = document.createElement("img")
-        art.className = "imajin-center-art"
+        art.className = "brave-art"
         art.alt = ""
         art.src = artUrl
-        art.onload = () => el.classList.add("has-imajin-art")
+        art.onload = () => row.classList.add("has-brave-art")
         art.onerror = () => art.remove()
-        if (art.complete && art.naturalWidth > 0) el.classList.add("has-imajin-art")
-        el.appendChild(art)
+        if (art.complete && art.naturalWidth > 0) row.classList.add("has-brave-art")
+        row.appendChild(art)
     }
-    return el
+    box.appendChild(row)
+    return box
 }
 
 export function renderField(
@@ -268,9 +270,10 @@ export function renderField(
             groupEl.dataset.imajinGroup = `imajin:${dual.brave.instanceId}`
             const leftEl = fieldCardEl(view, ui, dual.leftHost, isMine, pid, false, dualBraveIds)
             leftEl.classList.add("imajin-host-left")
+            leftEl.appendChild(imajinBridgeEl(dual.brave))
             const rightEl = fieldCardEl(view, ui, dual.rightHost, isMine, pid, false, dualBraveIds)
             rightEl.classList.add("imajin-host-right")
-            groupEl.append(leftEl, imajinCenterEl(dual.brave), rightEl)
+            groupEl.append(leftEl, rightEl)
             nextSpirits.push(groupEl)
             continue
         }
@@ -546,6 +549,7 @@ export function fieldCardEl(
                 const slot = (inst.braveRefs ?? []).find((r) => r.instanceId === brave.instanceId)?.slot
                 if (slot === "left" || slot === "right") {
                     row.dataset.braveSlot = slot
+                    box.classList.add("has-imajin-single")
                     if (slot === "right") el.classList.add("has-brave-left")
                     const slotLabel = document.createElement("span")
                     slotLabel.className = "imajin-slot-label"
