@@ -27,6 +27,22 @@ function soulImg(className: string): HTMLImageElement {
     return Object.assign(document.createElement("img"), { src: "/imgs/soulcore.png", className, alt: "[ソウルコア]" })
 }
 
+// ソウルコアがある場所では、PC は総数（.mat-n-total）、スマホの「アイコン×数」は通常コア数（.mat-n-normal）＋印で出す
+function setCoreCount(box: HTMLElement, total: number, hasSoul: boolean): void {
+    const nEl = box.querySelector<HTMLElement>(".mat-n")
+    if (!nEl) return
+    if (!hasSoul) {
+        nEl.textContent = String(total)
+        return
+    }
+    const normal = Math.max(0, total - 1)
+    nEl.replaceChildren(
+        Object.assign(document.createElement("span"), { className: "mat-n-total", textContent: String(total) }),
+        Object.assign(document.createElement("span"), { className: "mat-n-normal", textContent: String(normal) }),
+    )
+    box.firstElementChild!.append(soulImg("soul-core-inline mat-head-soul"))
+}
+
 // soul＝n 個のうち1個がソウルコア。並びの最後の1個をソウルコアの絵にする
 function cores(n: number, soul = false): HTMLDivElement {
     const row = document.createElement("div")
@@ -63,17 +79,20 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
     }
 
     const displayLife = p.life + deferredStatOffset(pid, "life")
-    const life = slotOf("life", side, "ライフ", String(displayLife))
-    life?.classList.add("mat-life")
-    life?.appendChild(cores(displayLife))
+    const life = slotOf("life", side, "ライフ", "")
+    if (life) {
+        life.classList.add("mat-life")
+        const soulInLife = p.soulCore?.zone === "life"
+        setCoreCount(life, displayLife, soulInLife)
+        life.appendChild(cores(displayLife, soulInLife))
+    }
 
-    const reserve = slotOf("reserve", side, "リザーブ", String(p.reserve))
+    const reserve = slotOf("reserve", side, "リザーブ", "")
     if (reserve) {
         reserve.classList.add("mat-reserve")
         const soulHere = p.soulCore?.zone === "reserve"
+        setCoreCount(reserve, p.reserve, soulHere)
         reserve.appendChild(cores(p.reserve, soulHere))
-        // スマホはコアを並べないので、数の横に印を出す（PC では CSS で隠す）
-        if (soulHere) reserve.firstElementChild!.append(soulImg("soul-core-inline mat-head-soul"))
         // renderInfo のリザーブ欄と同じ判定（コアの移動元・取り先として押せる）
         if (isSelf) {
             reserve.dataset.reserve = "self"

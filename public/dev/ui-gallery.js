@@ -3168,6 +3168,122 @@ const SCENES = [
       c.notes.push(`6時代表示・烈火伝編 × 2件展開（${probs.join(" / ")}）・はみ出し無し OK`)
     },
   },
+  // 【封印】ライフ・リザーブの通常コアとソウルコアの区別（PC は総数＋絵並び、スマホは通常コア数＋ソウルコア印、高さ不変・はみ出し無し）
+  {
+    id: "soulCoreLife", name: "29 ライフ＆リザーブのソウルコア区別（自分＆相手）",
+    board: () => ({
+      me: base({ life: 5, reserve: 4, soulCore: "life", field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+      opp: base({ life: 5, reserve: 4, soulCore: "reserve", field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const mobile = isMobile(c)
+      const se = mobile && c.h <= 666
+      const checkCompactSplit = (box, label, expectedNormal) => {
+        const totalEl = box.querySelector(".mat-n-total")
+        const normalEl = box.querySelector(".mat-n-normal")
+        const headSoul = box.querySelector(".mat-head-soul")
+        const nEl = box.querySelector(".mat-n")
+        if (!normalEl || !vis(normalEl) || normalEl.textContent?.trim() !== String(expectedNormal)) {
+          throw new Error(`${label}の通常コア数が違う: ${normalEl?.textContent}`)
+        }
+        if (totalEl && vis(totalEl)) throw new Error(`${label}に総数も出ている`)
+        if (!headSoul || !vis(headSoul)) throw new Error(`${label}にソウルコア印が見えない`)
+        const nRect = nEl.getBoundingClientRect()
+        const soulRect = headSoul.getBoundingClientRect()
+        if (Math.abs(nRect.top - soulRect.top) > 6) {
+          throw new Error(`${label}の数とソウルコア印が同じ行に並んでいない: n=${nRect.top}, soul=${soulRect.top}`)
+        }
+        if (box.scrollWidth > box.clientWidth + 1) {
+          throw new Error(`${label}が横にはみ出している: ${box.scrollWidth}/${box.clientWidth}`)
+        }
+        const hWith = box.getBoundingClientRect().height
+        headSoul.style.display = "none"
+        const hWithout = box.getBoundingClientRect().height
+        headSoul.style.display = ""
+        if (Math.abs(hWith - hWithout) > 0.5) {
+          throw new Error(`${label}の高さが変わった: with=${hWith}, without=${hWithout}`)
+        }
+      }
+      const myLife = c.A.querySelector("#mat-life-self")
+      const myRes = c.A.querySelector("#mat-reserve-self")
+      const oppLife = c.A.querySelector("#mat-life-opp")
+      const oppRes = c.A.querySelector("#mat-reserve-opp")
+      if (!myLife || !myRes || !oppLife || !oppRes) throw new Error("ライフ・リザーブ欄が揃っていない")
+      if (!mobile) {
+        // PC：総数＋コア並び（通常コア数表示と .mat-head-soul は隠す）
+        for (const [label, box, total] of [["自分ライフ", myLife, 5], ["相手リザーブ", oppRes, 4]]) {
+          const row = [...box.querySelectorAll(".mat-cores img")].map((i) => i.alt)
+          if (row.length !== total || row.filter((a) => a === "[ソウルコア]").length !== 1 || row[total - 1] !== "[ソウルコア]") {
+            throw new Error(`PC ${label}のコア並びが違う: ${JSON.stringify(row)}`)
+          }
+          const totalEl = box.querySelector(".mat-n-total")
+          const normalEl = box.querySelector(".mat-n-normal")
+          const headSoul = box.querySelector(".mat-head-soul")
+          if (!totalEl || !vis(totalEl) || totalEl.textContent?.trim() !== String(total)) {
+            throw new Error(`PC ${label}の総数表示が違う: ${totalEl?.textContent}`)
+          }
+          if (normalEl && vis(normalEl)) throw new Error(`PC ${label}にスマホ用通常コア数が出ている`)
+          if (headSoul && vis(headSoul)) throw new Error(`PC ${label}にスマホ用ソウルコア印が出ている`)
+        }
+      } else {
+        // スマホ：相手リザーブは通常3＋ソウルコア印、自分リザーブはソウル無しで4
+        checkCompactSplit(oppRes, "相手リザーブ", 3)
+        if (myRes.querySelector(".mat-head-soul")) throw new Error("ソウルコア無しの自分リザーブに印がある")
+        if (myRes.querySelector(".mat-n")?.textContent?.trim() !== "4") throw new Error("ソウルコア無しの自分リザーブ数が違う")
+        if (!se) {
+          const row = [...myLife.querySelectorAll(".mat-cores img")].map((i) => i.alt)
+          if (row.length !== 5 || row.filter((a) => a === "[ソウルコア]").length !== 1 || row[4] !== "[ソウルコア]") {
+            throw new Error(`通常スマホの自分ライフ並びが違う: ${JSON.stringify(row)}`)
+          }
+          const headSoul = myLife.querySelector(".mat-head-soul")
+          if (headSoul && vis(headSoul)) throw new Error("通常スマホの自分ライフに印が二重に出ている")
+        } else {
+          checkCompactSplit(myLife, "SE 自分ライフ", 4)
+          if (oppLife.querySelector(".mat-head-soul")) throw new Error("ソウルコア無しの相手ライフに印がある")
+          if (oppLife.querySelector(".mat-n")?.textContent?.trim() !== "5") throw new Error("ソウルコア無しの相手ライフ数が違う")
+        }
+      }
+      c.notes.push("ライフ・リザーブの通常コアとソウルコア区別（高さ不変・はみ出し無し） OK")
+    },
+  },
+  // 自分・相手の両方のリザーブにソウルコアがある盤面（スマホの通常数＋ソウルコア印・高さ不変・はみ出し無し）
+  {
+    id: "soulCoreReserve", name: "29b リザーブにソウルコア（自分＆相手）",
+    board: () => ({
+      me: base({ life: 5, reserve: 4, soulCore: "reserve", field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+      opp: base({ life: 5, reserve: 4, soulCore: "reserve", field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const mobile = isMobile(c)
+      for (const [label, sel] of [["自分リザーブ", "#mat-reserve-self"], ["相手リザーブ", "#mat-reserve-opp"]]) {
+        const box = c.A.querySelector(sel)
+        if (!box) throw new Error(`${label}が無い`)
+        if (!mobile) {
+          const row = [...box.querySelectorAll(".mat-cores img")].map((i) => i.alt)
+          if (row.length !== 4 || row.filter((a) => a === "[ソウルコア]").length !== 1 || row[3] !== "[ソウルコア]") {
+            throw new Error(`PC ${label}のコア並びが違う: ${JSON.stringify(row)}`)
+          }
+          if (box.querySelector(".mat-n-total")?.textContent?.trim() !== "4") throw new Error(`PC ${label}の総数が違う`)
+        } else {
+          const normalEl = box.querySelector(".mat-n-normal")
+          const totalEl = box.querySelector(".mat-n-total")
+          const headSoul = box.querySelector(".mat-head-soul")
+          const nEl = box.querySelector(".mat-n")
+          if (!normalEl || !vis(normalEl) || normalEl.textContent?.trim() !== "3") throw new Error(`${label}の通常コア数が違う: ${normalEl?.textContent}`)
+          if (totalEl && vis(totalEl)) throw new Error(`${label}に総数も出ている`)
+          if (!headSoul || !vis(headSoul)) throw new Error(`${label}にソウルコア印が見えない`)
+          if (Math.abs(nEl.getBoundingClientRect().top - headSoul.getBoundingClientRect().top) > 6) throw new Error(`${label}が2行に折れた`)
+          if (box.scrollWidth > box.clientWidth + 1) throw new Error(`${label}が横にはみ出している: ${box.scrollWidth}/${box.clientWidth}`)
+          const hWith = box.getBoundingClientRect().height
+          headSoul.style.display = "none"
+          const hWithout = box.getBoundingClientRect().height
+          headSoul.style.display = ""
+          if (Math.abs(hWith - hWithout) > 0.5) throw new Error(`${label}の高さが変わった: with=${hWith}, without=${hWithout}`)
+        }
+      }
+      c.notes.push("自分・相手のリザーブに通常コア数＋ソウルコア印（高さ不変・はみ出し無し） OK")
+    },
+  },
 ]
 
 async function run1062Brave(c, prefix) {
