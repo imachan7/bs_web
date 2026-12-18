@@ -9,7 +9,7 @@ import { takeFromTrash, trashTakeableByEffect } from "../zones/trash"
 import { flushSummonBatch } from "../summon"
 import { resolveSummonRepeatPaid } from "./summonRepeat"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { takeLifeCores } from "../lifeCores"
+import { lifeSoulInclusionDecision, takeLifeCores } from "../lifeCores"
 import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
 import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -302,7 +302,14 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
             return
         }
-        const { taken: dealt } = takeLifeCores(state, opp, allowed, action.dest === "trash" ? "trash" : action.dest === "void" ? "void" : "reserve")
+        const dest = action.dest === "trash" ? "trash" : action.dest === "void" ? "void" : "reserve"
+        const soulDecision = lifeSoulInclusionDecision(state, owner, opp, allowed, dest, action, self, sourceName, chosenOption)
+        if (soulDecision === "asked") return
+        const { taken: dealt } = takeLifeCores(state, opp, allowed, dest, { soulFromLife: soulDecision })
+        if (dealt <= 0) {
+            log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
+            return
+        }
         recordLifeLoss(state, opp, dealt, self, "effect")
         // dest:"trash" はトラッシュ行き（リザーブと違い、そのままでは再利用されない。BS08機神獣インフェニット・ヴォルスLv3）
         // dest:"void" はボイド行き（ゲームから完全に取り除く。BS15-027虚天帝ホウオウガ）
