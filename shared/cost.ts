@@ -12,6 +12,7 @@ import type { CardPick } from "../server/src/types/effectAction"
 import type { Board } from "./board"
 import { card } from "./cardDb"
 import { entryActive } from "./rules/effectStop"
+import { soulCoreInZone } from "./rules/soulCore"
 import { cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs } from "./rules"
 
 // コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
@@ -594,7 +595,9 @@ function costModAddConditionMet(
     pid: PlayerId,
     cond: NonNullable<Extract<EffectDef, { kind: "costMod"; mode?: undefined }>["condition"]>,
 ): boolean {
-    if ("ownFamilyCountAtLeast" in cond) {
+    if ("soulCoreIn" in cond) {
+        return soulCoreInZone(board, pid, cond.soulCoreIn)
+    } else if ("ownFamilyCountAtLeast" in cond) {
         // 魔力満ちる泉：発生源の持ち主のフィールドに指定系統のスピリットがcount体以上のときのみ
         const { family, count } = cond.ownFamilyCountAtLeast
         const owned = board.players[pid].field.spirits.filter((s) => matchesFamilyFilter(board, pid, s, family)).length
@@ -614,7 +617,9 @@ function costModSetConditionMet(
     pid: PlayerId,
     cond: NonNullable<Extract<EffectDef, { kind: "costMod"; mode: "set" }>["condition"]>,
 ): boolean {
-    if ("ownNexusAtLeast" in cond) {
+    if ("soulCoreIn" in cond) {
+        return soulCoreInZone(board, pid, cond.soulCoreIn)
+    } else if ("ownNexusAtLeast" in cond) {
         return countNexusesWeighted(board, pid) >= cond.ownNexusAtLeast
     } else if ("ownLifeAtMost" in cond) {
         // BS11-X03 星騎士ハーキュリーΩ：自分のライフが3以下の間だけ

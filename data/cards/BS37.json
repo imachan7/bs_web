@@ -3931,5 +3931,75 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS37-037",
+    "name": "エピガーウルス",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red",
+      "white"
+    ],
+    "family": [
+      "機獣",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\nこのスピリットに赤のシンボル1つを追加する。\n【封印時】\nLv2【超装甲：紫/青】\nこのスピリットは、相手の紫/青のスピリット/アルティメット/ネクサス/マジックの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS37-037-e1",
+        "kind": "symbolAddGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "color": "red",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BS37-037-e2",
+        "kind": "keyword",
+        "keyword": "superArmor",
+        "levels": [
+          2
+        ],
+        "colors": [
+          "purple",
+          "blue"
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        }
+      }
+    ]
   }
 ]

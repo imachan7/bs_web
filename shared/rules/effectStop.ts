@@ -123,16 +123,18 @@ export function combinedGateOk(
     return hasCombinedEffectsUsable(board, pid, inst)
 }
 
-// effectActiveOn（Lv＋【合体時】）の盤面版。effectActiveOn を直接呼ぶ場所はこちらへ寄せる
+// effectActiveOn（Lv＋【合体時】）の盤面版。effectActiveOn を直接呼ぶ場所はこちらへ寄せる。
+// condition の横断読み（entryConditionMet）もここで見る：装甲系 keyword の静的判定など
+// entryActive を通らない読み口で soulCoreIn／selfHasSoulCore が素通りしないため（#1553）
 export function effectActiveOnBoard(
     board: Board,
     pid: PlayerId,
     inst: CardInstance,
-    effect: { levels: number[] | null; whileCombined?: WhileCombined; kind?: string; trigger?: string },
+    effect: { levels: number[] | null; whileCombined?: WhileCombined; kind?: string; trigger?: string; condition?: unknown },
     level: number,
     host?: CardInstance,
 ): boolean {
-    return effectActiveAtLevel(effect.levels, level) && combinedBraveEntryOk(inst, effect) && combinedGateOk(board, pid, inst, effect, host)
+    return effectActiveAtLevel(effect.levels, level) && combinedBraveEntryOk(inst, effect) && combinedGateOk(board, pid, inst, effect, host) && entryConditionMet(board, pid, inst, effect.condition)
 }
 
 const combinedUsableInFlight = new Set<string>()

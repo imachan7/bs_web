@@ -1109,5 +1109,259 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS35-005",
+    "name": "甲の使徒レーディア",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "十冠",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにあるスピリットカード/ブレイヴカード1枚を手札に戻す。\n【封印中】\nLv1･Lv2\n系統：「神皇」/「十冠」を持つ自分のスピリットすべては、相手の効果で破壊されたとき、疲労状態でフィールドに残せる。",
+    "effects": [
+      {
+        "id": "BS35-005-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": 1,
+          "dest": "hand",
+          "pick": {
+            "cardType": [
+              "spirit",
+              "brave"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS35-005-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "ownAll",
+        "filter": {
+          "family": [
+            "神皇",
+            "十冠"
+          ]
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "revived": {
+          "rested": true
+        },
+        "optional": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-039",
+    "name": "己械人アイベリクセン -機獣モード-",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のスピリット1体を手札に戻す。\n【封印時】\nLv1･Lv2\nこのスピリットに白のシンボル1つを追加する。\nLv2『相手によるこのスピリットの破壊時』\n自分の手札/トラッシュにある[己械人アイベリクセン]1枚を召喚できる。",
+    "effects": [
+      {
+        "id": "BS35-039-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS35-039-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "color": "white",
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        }
+      },
+      {
+        "id": "BS35-039-e3",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "alsoFrom": "trash",
+          "count": 1,
+          "dest": "summon",
+          "declinable": true,
+          "pick": {
+            "nameIncludes": "己械人アイベリクセン"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-079",
+    "name": "No.44 ビッグミニット",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『お互いのアタックステップ』\n相手のスピリット/アルティメットを手札に戻したとき、ボイドからコア1個を自分のスピリットに置く。\n【封印時】\nLv2\n自分の合体スピリットすべてに“【超装甲：白】このスピリットは、相手の白のスピリット/アルティメット/ネクサス/マジックの効果を受けない”を与える。",
+    "effects": [
+      {
+        "id": "BS35-079-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritReturnedToHand",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "subjectSide": "opponent",
+        "selfMode": "source",
+        "ignoreEventTarget": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS35-079-e2",
+        "kind": "keywordGrant",
+        "levels": [
+          2
+        ],
+        "keyword": "superArmor",
+        "target": "ownAll",
+        "combinedFilter": true,
+        "colors": [
+          "white"
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        }
+      }
+    ]
   }
 ]

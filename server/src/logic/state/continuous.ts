@@ -1,6 +1,6 @@
 // 継続効果を個体へ書き戻す再計算（refreshLevelAsOverrides）と、期間つき効果の記録
 import { ownColorSymbolsMet, rensaIgnoresCondition } from "../../../../shared/rules/rensa"
-import { selfHasSoulCore } from "../../../../shared/rules/soulCore"
+import { selfHasSoulCore, soulCoreInZone } from "../../../../shared/rules/soulCore"
 import { noteCoverage, noteGrantSource } from "../../../../shared/coverage"
 import { countEffectCounter, fireFieldEventTriggers } from "../EffectModules"
 import { bpWatched } from "../stepTriggers"
@@ -307,6 +307,8 @@ function symbolAddGrantConditionMet(
         return player.burstSet
     } else if ("selfHasSoulCore" in cond) {
         return selfHasSoulCore(state, source)
+    } else if ("soulCoreIn" in cond) {
+        return soulCoreInZone(state, pid, cond.soulCoreIn)
     } else if ("ownMagicUsedThisTurn" in cond) {
         const pick = cond.ownMagicUsedThisTurn
         return (state.magicIdsUsedThisTurn?.[pid] ?? []).some((id) => matchesPick(id, pick))

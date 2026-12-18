@@ -8,7 +8,7 @@ import { unknownCondition } from "../unknownCondition"
 import { countSpiritsWeighted } from "./bp"
 import { spiritHasKeywordOrLabel } from "./keywordState"
 import { instHasCost } from "./level"
-import { selfHasSoulCore } from "./soulCore"
+import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 
 export function immunityGrantConditionMet(
     board: Board,
@@ -24,6 +24,8 @@ export function immunityGrantConditionMet(
         // ソロパート（BSC23-001-2）：発生源自身に[ソウルコア]が置かれている間だけ防ぐ。
         // entryActive でも読まれるが、同じ判定の二重確認になるだけ
         return selfHasSoulCore(board, source)
+    } else if ("soulCoreIn" in cond) {
+        return soulCoreInZone(board, ownerPid, cond.soulCoreIn)
     } else if ("ownHasKeyword" in cond) {
         // BS28-010：指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（checkAuraCondition の同名軸と同じ判定）
         const keyword = cond.ownHasKeyword
