@@ -16,7 +16,7 @@ await build({
     minify: true,
     platform: "browser",
     outfile,
-    define: { "process.env.BS_DEBUG_CHECKS": "undefined", "process.env.BS_AI_DELAY_MS": "undefined" },
+    define: { "process.env.BS_DEBUG_CHECKS": "undefined", "process.env.BS_AI_DELAY_MS": "undefined", "process.env.NODE_ENV": '"production"' },
     plugins: [
         {
             name: "aiWorkerShims",

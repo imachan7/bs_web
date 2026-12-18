@@ -1,5 +1,6 @@
 // ターン進行・フェーズ遷移の制御
 import { noteCoverage } from "../../../shared/coverage"
+import { unknownCondition } from "../../../shared/unknownCondition"
 import type { CardInstance, Color, EffectDefTrigger, GameState, PlayerId, TimedRecord } from "../type"
 import { consumePendingExtraTurn } from "./extraTurn"
 import { moveSoulCore, soulCoreInTrash } from "./soulCore"
@@ -397,7 +398,8 @@ function extraStepConditionMet(state: GameState, inst: CardInstance, effect: Ext
     if ("ownFieldHasNames" in effect.condition) return ownFieldHasNames(state, state.turnPlayer, effect.condition.ownFieldHasNames)
     if ("selfHasSoulCore" in effect.condition) return selfHasSoulCore(state, inst)
     if ("count" in effect.condition) return countEffectCounter(state, state.turnPlayer, inst, effect.condition.count) >= effect.condition.atLeast
-    return true
+    const _exhaustive: never = effect.condition
+    return unknownCondition("extraStepAfterAttackStep", _exhaustive)
 }
 
 function extraStepLimitAvailable(state: GameState, inst: CardInstance, effect: ExtraStepEffect): boolean {

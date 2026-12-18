@@ -13,7 +13,7 @@ import { moveCardCandidates } from "../actions/moveCards"
 import { fireEffectHasCandidate } from "../actions/fireEffect"
 import { stripRevealedColor } from "../actions/peekHand"
 import { magicEffectsOf, matchesTarget } from "../../../../shared/rules"
-import { ifCondMet } from "../actions/control"
+import { ifCondMet } from "../ifCond"
 import { removeCoresKyokaBonus, removeCoresTargetCandidateCount } from "../actions/removeCores"
 import { countedAmount } from "../counted"
 
