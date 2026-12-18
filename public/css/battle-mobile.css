@@ -422,6 +422,9 @@
     #choice-options > button { min-height: 44px; }
     #choice-options > .target-choice-note { grid-column: 1 / -1; font-size: 12px; }
     #choice-options > button[data-skip-choice] { grid-column: 1 / -1; min-height: 44px; }
+    /* 選択肢＋断るボタンが偶数個のとき（renderer が skip-half を付ける）は断るボタンも半幅にして等幅に並べる。
+       効果文の行が前にあっても最後のボタンの奇数番目全幅規則（上の last-child）に勝つよう詳細度を上げる */
+    #choice-options > button[data-skip-choice].skip-half:last-child { grid-column: auto; }
     /* 同時誘発の解決順の札は、絵と効果文が入るので2列に割らず横幅いっぱいに縦に並べる */
     #choice-options > button.trigger-order-card { grid-column: 1 / -1; }
     /* 召喚・配置の支払い（①コスト／②置くコア）。シート全体を1つの項目として横幅いっぱいに置き、中は自前で並べる。ボタンは44px以上、はみ出すときはシートの中でスクロール */
