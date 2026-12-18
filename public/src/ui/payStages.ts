@@ -3,7 +3,7 @@
 // サーバーへ送る形（assigned の合計＝paySources）は変えない。リザーブの取り分はサーバーが残りから取るので送らない
 import type { CardInstance, GameView } from "../../../server/src/type"
 import { battlers, flashHandSummonKind, isSoulSokuSummon, minLevelCores, sokuPayableInstanceIds, summonLevelCostBonus, summonMinCores } from "../../../shared/rules"
-import { summonSurcharge } from "../../../shared/cost"
+import { soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { master } from "../renderer"
 import type { UiState } from "../renderer"
 import { payableFieldCores, payingCardId, payingMillDeckCountAffordable, payingMillDeckMax, payingSoulCoreError, payingStageFilled, payingStageNeeds, paySourceSplitOf, type PayingState } from "./paying"
@@ -205,7 +205,9 @@ export function openEffectSummonScreen(v: GameView): void {
     openEffectSummonPay(v)
     const pay = ui().paying
     const min = cp.keepByOption[0] ?? 0
-    if (pay && !cp.requireSoulCore && ui().payMode === "auto" && reservePool(v) >= cp.need + min) fillFromReserve(v, pay)
+    // ソウルコアで払うかで効果が変わるカードは①から開く（#1489。埋めて②から始めるとソウルコアをコストに選べない）
+    const soulChoosable = soulCorePaymentChoosable(master(cp.sourceCardId), cp.need)
+    if (pay && !cp.requireSoulCore && !soulChoosable && ui().payMode === "auto" && reservePool(v) >= cp.need + min) fillFromReserve(v, pay)
 }
 
 // 通常の召喚・配置：②で Lv／置く数を選べるか
