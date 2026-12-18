@@ -780,5 +780,697 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS36-003",
+    "name": "壬馬トラケナー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "十冠",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n系統：「神皇」/「十冠」を持つ自分のスピリットすべては、相手の効果ではフィールドから手札/デッキに戻らない。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\n《封印時》さらに、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS36-003-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "familyFilter": [
+          "神皇",
+          "十冠"
+        ],
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "BS36-003-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "soulCoreIn": {
+                  "whose": "own",
+                  "zone": "life"
+                }
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-015",
+    "name": "死神壬龍ジェット・ザ・リッパー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "十冠",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nコアが2個以下の相手のスピリット1体を破壊することで、自分はデッキから1枚ドローする。\n【封印時】\nLv2･Lv3\n系統：「死竜」を持つ自分のスピリットの効果で、相手のスピリットを消滅/破壊したとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS36-015-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxCores": 2
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS36-015-e2",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          2,
+          3
+        ],
+        "selfMode": "source",
+        "destroyedByOwnEffect": {
+          "sourceType": "spirit",
+          "sourceFamily": [
+            "死竜"
+          ]
+        },
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS36-015-e3",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritVanished",
+        "levels": [
+          2,
+          3
+        ],
+        "selfMode": "source",
+        "destroyedByOwnEffect": {
+          "sourceType": "spirit",
+          "sourceFamily": [
+            "死竜"
+          ]
+        },
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-022",
+    "name": "乙騎士ペリガード",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "十冠",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n系統：「神皇」/「十冠」を持つ自分のスピリットすべてのコアの数は、相手によって2個以下にならない。\nLv2･Lv3『このスピリットのアタック時』\nボイドからコア1個をこのスピリットに置く。\n《封印時》さらに、相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS36-022-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "coreFloorByCost",
+          "floor": 3,
+          "ownOnly": true,
+          "byOpponentOnly": true,
+          "filter": {
+            "family": [
+              "神皇",
+              "十冠"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS36-022-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "soulCoreIn": {
+                  "whose": "own",
+                  "zone": "life"
+                }
+              },
+              "then": {
+                "type": "exhaust",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-036",
+    "name": "乙機獣ドリラスモス",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。\n《封印時》さらに、このスピリットがBPを比べ相手のスピリットだけを破壊したとき、相手のライフのコア1個を相手のリザーブに置く。\nLv2･Lv3『相手のアタックステップ開始時』\n相手のスピリットを好きなだけ指定する。\nこのターンの間、そのスピリットすべては可能ならアタックする。",
+    "effects": [
+      {
+        "id": "BS36-036-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "constraint": {
+          "type": "canBlockWhileRested"
+        }
+      },
+      {
+        "id": "BS36-036-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBattleWon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "selfOnly": true,
+        "partnerFilter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS36-036-e3",
+        "kind": "step",
+        "step": "attack",
+        "turn": "opponent",
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "mustAttack"
+            }
+          ],
+          "duration": "turn",
+          "count": "any"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-071",
+    "name": "No.47 オフィングロープ",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ』\n相手の合体していないスピリットがアタックするとき、相手は、相手のリザーブのコア1個を相手のトラッシュに置かなければアタックできない。\n【封印時】\nLv2『自分のアタックステップ』\n系統：「爆蒼」を持つ自分のスピリットがアタックしている間、相手はマジックカードを使用できない。",
+    "effects": [
+      {
+        "id": "BS36-071-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "constraint": {
+          "type": "attackRequiresCoreToll",
+          "side": "opponent",
+          "filter": {
+            "combined": false
+          }
+        }
+      },
+      {
+        "id": "BS36-071-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "magic",
+          "role": "attacker",
+          "ownBattler": {
+            "family": "爆蒼"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-072",
+    "name": "フレイムバリケード",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\nBP3000以下の相手のスピリットすべてを破壊する。\n《封印時》さらに、このバトルの間、系統：「神皇」/「十冠」を持つ自分のスピリット1体はBP比べでは破壊されない。",
+    "effects": [
+      {
+        "id": "BS36-072-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "maxBp": 3000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "soulCoreIn": {
+                  "whose": "own",
+                  "zone": "life"
+                }
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "noBpCompareDestroy"
+                  }
+                ],
+                "duration": "battle",
+                "side": "own",
+                "count": 1,
+                "filter": {
+                  "family": [
+                    "神皇",
+                    "十冠"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-073",
+    "name": "ポイズンブレス",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、コアが1個の相手のスピリットのアタックでは、自分のライフは減らない。\n《封印時》さらに、相手のスピリットすべてのコアを、それぞれ1個だけになるように相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS36-073-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "lifeGuard",
+                    "from": "attack",
+                    "source": {
+                      "cores": 1,
+                      "kinds": [
+                        "spirit"
+                      ]
+                    },
+                    "max": 0
+                  }
+                }
+              ],
+              "duration": "turn",
+              "side": "own"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "soulCoreIn": {
+                  "whose": "own",
+                  "zone": "life"
+                }
+              },
+              "then": {
+                "type": "removeCores",
+                "side": "opponent",
+                "target": "all",
+                "count": "all",
+                "leaveAtLeast": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-077",
+    "name": "ワイルドクラッシュ",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n相手の合体しているブレイヴ1つを破壊する。\n《封印時》さらに、このターンの間、系統：「爆蒼」を持つ自分のスピリットがブロックされたとき、相手のデッキを上から3枚破棄する。",
+    "effects": [
+      {
+        "id": "BS36-077-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroyBrave"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "soulCoreIn": {
+                  "whose": "own",
+                  "zone": "life"
+                }
+              },
+              "then": {
+                "type": "lendSelfThisTurn"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS36-077-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBlocked",
+        "levels": null,
+        "lentOnly": true,
+        "subjectFilter": {
+          "family": "爆蒼"
+        },
+        "action": {
+          "type": "discard",
+          "from": "deck",
+          "side": "opponent",
+          "count": 3
+        }
+      }
+    ]
   }
 ]
