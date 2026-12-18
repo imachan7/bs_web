@@ -13,6 +13,8 @@ const options = {
     bundle: true,
     outdir: "public/dist",
     minify: !watch,
+    // shared/unknownCondition.ts が本番／開発を分ける（#1523）。監視時は開発扱いで例外にする
+    define: { "process.env.NODE_ENV": watch ? '"development"' : '"production"' },
     plugins: [sveltePlugin()],
 }
 

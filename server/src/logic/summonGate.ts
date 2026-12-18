@@ -146,6 +146,8 @@ export function summonConditionMet(state: GameState, pid: PlayerId, card: CardDa
         }
         return countEffectCounter(state, pid, null, counter)
     }
+    // 意図的な部分判定（#1523 表C-2）：召喚条件に書ける軸は allOf／anyOf／count だけに絞り、
+    // それ以外は一律 false。ifCondMet とは結果が違うので寄せない
     const met = (c: IfCond): boolean =>
         "allOf" in c ? c.allOf.every(met) : "anyOf" in c ? c.anyOf.some(met) : "count" in c ? ((n) => (c.atLeast === undefined || n >= c.atLeast) && (c.atMost === undefined || n <= c.atMost))(countForCondition(c.count)) : false
     return met(card.summonCondition)

@@ -4,6 +4,7 @@ import { reductionColorCount } from "./symbols"
 import { battlers, hostsOf } from "./level"
 import { uTriggerHittingNow } from "./uTrigger"
 import { noteCoverage } from "../coverage"
+import { unknownCondition } from "../unknownCondition"
 
 import type {
     AuraCondition,
@@ -436,65 +437,15 @@ export function checkAuraCondition(
         return player.field.magics.some((m) => card(m.cardId).typeTags?.includes(condition.ownFieldMagicTypeTag))
     }
     // { hasOwnFamily: FamilyFilter }：発生源自身を含んでよい（配列＝いずれかの系統でOR。BS05黄道の虚空）
-    return player.field.spirits.some((s) =>
-        matchesFamilyFilter(board, sourcePid, s, condition.hasOwnFamily),
-    )
+    if ("hasOwnFamily" in condition) {
+        return player.field.spirits.some((s) =>
+            matchesFamilyFilter(board, sourcePid, s, condition.hasOwnFamily),
+        )
+    }
+    const _exhaustive: never = condition
+    return unknownCondition("aura", _exhaustive)
 }
 
-// checkAuraCondition が読む AuraCondition の形の一覧。validate:cards がここから
-// カードデータの condition を照合する（auraConditionUnknownKeys）。
-// 新しい分岐を checkAuraCondition に足したら、対応するキー／文字列をここにも足すこと。
-// 忘れると validate:cards が正しいデータを落とす。
-// （BS28-041：{ ownBurstSet: true } は AuraCondition の書き方ではなく、
-//  知らない形は上の hasOwnFamily へ落ちて無言で不成立になっていた。#897）
-const AURA_CONDITION_STRING_FORMS = new Set(["ownReserveNotEmpty", "hasOwnBurstSet", "opponentAttackerRefreshed"])
-const AURA_CONDITION_OBJECT_KEYS = new Set([
-    "anyOf", "allOf", "selfInBattle", "duringIkkidachi", "duringBattleCompare", "not", "selfNotCombined", "selfRested", "selfBpAtMost", "selfBpAtLeast",
-    "firstBattleOfTurn", "ownAttacksAtLeast", "ownTrashAllColor", "ownTrashOnlyColor",
-    "opponentFieldColorsAtLeast", "ownFieldOnlyColor", "ownFieldOnlySymbolColor", "opponentBurstSet", "ownTeamAtLeast",
-    "ownAllHaveTeam", "ownSpiritMatches", "opponentSpiritMatches", "ownEffectVanishedOpponentSpirit",
-    "ownVanillaSpiritsAtLeast", "allOwnNexusesHaveColor", "allOwnNexusesHaveFamily",
-    "ownNexusCountExactly", "ownFamilyCountAtLeast", "ownFamilyNameKindsAtLeast", "ownNexusAtLeast", "ownNexusColorAtLeast",
-    "ownUltimateAtLeast", "ownFieldHasAllNames", "selfSpiritCores", "ownColorSymbolsAtLeast", "ownSymbolColorsAtLeast",
-    "ownAllSpiritsHaveFamily", "ownAllHaveFamily", "hasOwnColor", "hasOwnColorSpirit",
-    "ownHasKeyword", "ownLifeAtMost", "ownLifeExactly", "opponentHandAtLeast", "uTriggerHitting", "maxOwnSpirits",
-    "battleOpponentMatches", "hasOwnFamily", "ownFieldMagicTypeTag", "selfHasSoulCore", "soulCoreIn", "braveBothSlots",
-])
-// 同じ分岐が読む添えキー（型のオプショナル欄）。分岐の主キーと一緒に書いてよい
-const AURA_CONDITION_COMPANION_KEYS: Record<string, string[]> = {
-    opponentFieldColorsAtLeast: ["spiritsOnly"],
-    ownFieldOnlyColor: ["spiritsOnly"],
-    ownUltimateAtLeast: ["color"],
-    ownAllSpiritsHaveFamily: ["costIn"],
-}
-
-// AuraCondition の値のうち checkAuraCondition が知らない形を、場所つきのキー名で返す。
-// 知らない形は checkAuraCondition の hasOwnFamily へ落ちて無言で別判定になるため、
-// validate:cards がこの関数でカードデータを落とす。再帰は anyOf／allOf／not の中も見る。
-export function auraConditionUnknownKeys(condition: unknown, path = "condition"): string[] {
-    if (typeof condition === "string") {
-        return AURA_CONDITION_STRING_FORMS.has(condition) ? [] : [`${path}:${condition}`]
-    }
-    if (typeof condition !== "object" || condition === null || Array.isArray(condition)) {
-        return [`${path}:(object ではない)`]
-    }
-    const keys = Object.keys(condition)
-    if (keys.length === 0) return [`${path}:(空の条件)`]
-    const main = keys.filter((k) => AURA_CONDITION_OBJECT_KEYS.has(k))
-    if (main.length === 0) return keys.map((k) => `${path}.${k}`)
-    const allowed = new Set(main)
-    for (const k of main) for (const c of AURA_CONDITION_COMPANION_KEYS[k] ?? []) allowed.add(c)
-    const bad: string[] = keys.filter((k) => !allowed.has(k)).map((k) => `${path}.${k}`)
-    const obj = condition as Record<string, unknown>
-    for (const k of ["anyOf", "allOf"] as const) {
-        const children = obj[k]
-        if (Array.isArray(children)) {
-            children.forEach((child, i) => bad.push(...auraConditionUnknownKeys(child, `${path}.${k}[${i}]`)))
-        }
-    }
-    if ("not" in obj) bad.push(...auraConditionUnknownKeys(obj.not, `${path}.not`))
-    return bad
-}
 // 見出し（書き換え後の側を含む）の間だけ効く。アタックシフト等は firesAs で側が増える
 function headingActiveOn(board: Board, ownerPid: PlayerId, inst: CardInstance, heading: "attack" | "block" | "battle", entry?: { id: string; whileCombined?: WhileCombined }): boolean {
     if (heading === "battle") {
