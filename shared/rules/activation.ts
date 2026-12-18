@@ -32,6 +32,9 @@ import { boardResistanceAgainst, type EffectAttempt } from "./resistance"
 import { effectActiveOnBoard, entryActive } from "./effectStop"
 import { attackInsteadDenial } from "./onstage"
 import { soulCoreInZone } from "./soulCore"
+import { costPayPlan } from "./coreGate"
+import { effectCostDiscountNexusShared, judgePayShared, moveCardCandidatesShared, type PayJudgeContext } from "./payResolve"
+import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summonGate"
 import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, hasKeyword, instHasColor, keywordMatches, matchesBraveCondition } from "./level"
 
 // ---- 覚醒・起動能力・指定アタック（UIハイライトとサーバー検証で共有する判定） ----
@@ -244,14 +247,7 @@ export function hasSuperAwaken(board: Board, ownerPid: PlayerId, inst: CardInsta
     return spiritHasKeyword(board, ownerPid, inst, "superAwaken")
 }
 
-// エンドステップを数える封印（BS10-108 ルナティックシール）が、いま指定の制限をかけているか。
-// **両陣営に効く**（誰が発揮したかを問わない）。クライアントもこれを読んでボタンを落とす
-export function isEndStepLocked(
-    board: Board,
-    lock: "attackStep" | "deckMill" | "lifeChargeFromVoidOrReserve" | "summonTrigger",
-): boolean {
-    return board.endStepLocks.some((l) => l.remaining > 0 && l.locks.includes(lock))
-}
+export { isEndStepLocked } from "./endStepLock"
 
 // globalConstraint "summonExhausted"（BS13緑バッチ 器AB）：お互い、条件を満たすカードを召喚するとき、
 // 疲労状態で召喚する（BS13-065八分儀の祠Lv1-2／BS13-X03白羊樹神セフィロ・アリエスLv1-3）。
@@ -361,12 +357,17 @@ export function braveCombineOntoSelfCandidates(board: Board, pid: PlayerId, self
 }
 
 // 起動能力の「〜することで」の後半を解決できるか（COST_MODEL §1。2026-10-16 ユーザー確認：できないなら起動できない）。
-// サーバーとクライアントの両方が同じ関数を呼ぶ。判定するのは destroy・pay の cost（疲労・バースト破棄）・スピリットに置く timedEffect・手札への付与だけ。ほかの action は常に true
-export function activatedActionResolvable(board: Board, pid: PlayerId, source: CardInstance, action: EffectAction, excludedId?: string): boolean {
+// サーバーとクライアントの両方が同じ関数を呼ぶ。pay は shared/rules/payResolve.ts の共有判定（#1529 PR2）。
+// pay 以外は destroy・スピリットに置く timedEffect・手札への付与だけを判定し、ほかの action は常に true（直接起動の従来判定を変えないため）
+export function activatedActionResolvable(board: Board, pid: PlayerId, source: CardInstance, action: EffectAction, excludedId?: string, ctx?: PayJudgeContext): boolean {
     // 「その後」で続く文も、ことで の後半としてすべて解決できなければならない（COST_MODEL）。if の中は条件しだいなので見ない。
     // sequence の中の pay は「払えなければそこだけ不発」で前の文は解決する（ウィンガルのランサー）ので、払えるかを見ない＝最上位の pay だけが起動可否を決める
-    if (action.type === "sequence") return action.actions.every((a) => a.type === "pay" || activatedActionResolvable(board, pid, source, a, excludedId))
-    if (action.type === "pay") return activatedPayResolvable(board, pid, source, action, excludedId)
+    if (action.type === "sequence") return action.actions.every((a) => a.type === "pay" || activatedActionResolvable(board, pid, source, a, excludedId, ctx))
+    if (action.type === "pay") {
+        const src = card(source.cardId)
+        const excludedInstanceId = excludedId ?? (action.cost.type === "return" && action.cost.to === "hand" && action.cost.target === "self" ? source.instanceId : undefined)
+        return judgePayShared(board, pid, source, action, src.colors, src.type, { ...ctx, ...(excludedInstanceId !== undefined ? { excludedInstanceId } : {}) }).reason === null
+    }
     // 対象を見てからやめられる手札からの召喚の候補があるか。起動ボタンは候補が無くても出す（押すと不発で「ターンに1回」は戻る。2026-11-13 ユーザー確認）。
     // activatableAbility の判定には使わず、不発の起動を繰り返さないよう CPU だけが見る（#497）
     // ponytail: 候補の絞り込みは keywordFilter と payCost だけ見る（cancelable を使うのは帝竜騎の6枚だけ）。ほかの絞り込みと併せるカードが出たら server/src/logic/summon.ts の summonFromHandFreeCandidateMatches を共有層へ移す
@@ -463,26 +464,6 @@ function timedTargetsExist(board: Board, pid: PlayerId, source: CardInstance, ac
     return n >= (action.all || typeof action.count !== "number" ? 1 : action.count)
 }
 
-// pay の cost を払えるか（疲労させる自分のスピリット・バーストの破棄だけ。ほかの cost は払える扱い）と、then を解決できるか。
-// サーバーの canPayResolve（server/src/logic/actions/pay.ts）と同じ答えになる範囲だけを共有層に写している
-function activatedPayResolvable(board: Board, pid: PlayerId, source: CardInstance, action: Extract<EffectAction, { type: "pay" }>, excludedId?: string): boolean {
-    const c = action.cost
-    if (c.type === "exhaust" && c.target !== "self" && c.side === "own" && !c.nexusOnly && typeof c.count === "number") {
-        const filter = (c.filter ?? {}) as unknown as NonNullable<Parameters<typeof matchesTarget>[3]>
-        const n = board.players[pid].field.spirits.filter((s) => !s.isRested && matchesTarget(board, pid, s, filter, source.instanceId)).length
-        if (n < c.count) return false
-    }
-    if (c.type === "discard" && c.from === "burst" && c.side === "own" && !board.players[pid].burstSet) return false
-    if (c.type === "discard" && c.from === "hand" && c.side === "own" && typeof c.count === "number" && (board.players[pid].hand?.length ?? c.count) < c.count) return false
-    if (c.type === "placeCores" && c.from === "reserve" && typeof c.count === "number" && board.players[pid].reserve < c.count) return false
-    let nextExcludedId = excludedId
-    if (c.type === "return" && c.to === "hand" && c.target === "self") {
-        if (cantBounceActive(board, pid, source, "hand", true)) return false
-        nextExcludedId = source.instanceId
-    }
-    return action.costOnly === true || activatedActionResolvable(board, pid, source, action.then, nextExcludedId)
-}
-
 function activatableAbilityOf(
     board: Board,
     pid: PlayerId,
@@ -543,6 +524,30 @@ function activatableAbilityOf(
                 braveCombineCandidates(board, pid, source.cardId, { hostKinds: e.action.hostKinds, hostUncombinedOnly: e.action.hostUncombinedOnly }).filter((id) => id !== host.instanceId && id !== source.instanceId).length === 0)
         ) continue
         if ((e.cost !== undefined || e.action.type === "pay") && !activatedActionResolvable(board, pid, source, e.action)) continue
+        // requireCandidate（validateActivateAbility と同じ深さ。sequence/if の中だけ）
+        {
+            const deep: EffectAction[] = []
+            const walk = (a: EffectAction): void => {
+                deep.push(a)
+                if (a.type === "sequence") a.actions.forEach(walk)
+                else if (a.type === "if") {
+                    walk(a.then)
+                    if (a.else) walk(a.else)
+                }
+            }
+            walk(e.action)
+            let requireOk = true
+            for (const a of deep) {
+                if (a.type === "moveCards" && a.requireCandidate === true && moveCardCandidatesShared(board, pid, a, undefined, source.cardId).length === 0) requireOk = false
+                if (
+                    a.type === "summon" &&
+                    a.from === "hand" &&
+                    a.requireCandidate === true &&
+                    !summonZones(a).some((zone) => summonZoneCards(board, pid, zone).some((cardId) => summonFromHandFreeCandidateMatches(board, pid, source, a, cardId, zone)))
+                ) requireOk = false
+            }
+            if (!requireOk) continue
+        }
         // 「ターンに1回」：既定は発生源1体につき1回。onceScope:"name" は同名で1回（キーは server/src/logic/oncePerTurn.ts の onceNameKey と同じ）
         if (e.oncePerTurn) {
             const used =
@@ -615,7 +620,9 @@ function activatableAbilityOf(
             return { effectId: e.id, costLabel: "手札のカードを破棄して効果を発動" }
         }
         if (!("reserveToTrash" in e.cost)) continue
-        if (board.players[pid].reserve < e.cost.reserveToTrash) continue
+        if (e.cost.reserveOnly === true) {
+            if (board.players[pid].reserve < e.cost.reserveToTrash) continue
+        } else if (costPayPlan(board, pid, Math.max(0, e.cost.reserveToTrash - (effectCostDiscountNexusShared(board, pid, source.cardId)?.amount ?? 0))) === null) continue
         return { effectId: e.id, costLabel: `コア${e.cost.reserveToTrash}個を払って効果を発動` }
     }
     return null

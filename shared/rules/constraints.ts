@@ -26,7 +26,7 @@ import type {
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { isEndStepLocked } from "./activation"
+import { isEndStepLocked } from "./endStepLock"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined, isImajinBrave } from "./imajin"
 import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, keywordGrantTargetMatches } from "./keywordState"

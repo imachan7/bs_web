@@ -16,8 +16,7 @@ import * as path from "node:path"
 import ACTION_HANDLERS from "../server/src/logic/actions/index"
 import { PAYABLE_TYPES } from "../server/src/logic/actions/pay"
 import { findSoulDrivePays } from "../server/src/logic/keywords/soulDrive"
-import { KEYWORDS, KEYWORD_GRANT_FORMS, TIMED_KEYWORD_GRANT_FORMS, auraConditionUnknownKeys } from "../shared/rules"
-import { magicConditionUnknownKeys } from "../shared/magicCondition"
+import { KEYWORDS, KEYWORD_GRANT_FORMS, TIMED_KEYWORD_GRANT_FORMS } from "../shared/rules"
 import { COLOR_LABELS } from "../data/constants"
 import type { CardData, EffectCounter } from "../server/src/type"
 import { isAllowedRuleCounter } from "../server/src/logic/actions/timedEffect"
@@ -40,6 +39,9 @@ import {
 } from "../server/src/types/effectDefTrigger"
 import type { ReviveOnDestroyScope } from "../server/src/types/effectDefTrigger"
 import { checkPayGates } from "./payGateCheck"
+import { activatedPayUnsupportedReason } from "../shared/rules/payResolve"
+import { summonConditionCounterSupported } from "../shared/rules/summonGate"
+import type { EffectAction } from "../server/src/type"
 
 const VALID_ACTIONS = new Set(Object.keys(ACTION_HANDLERS))
 const VALID_PAY_TYPES = new Set<string>(PAYABLE_TYPES)
@@ -930,59 +932,6 @@ function checkConditionFilters(cardId: string, node: unknown, add: (cardId: stri
     for (const v of Object.values(obj)) checkConditionFilters(cardId, v, add)
 }
 
-// AuraCondition 型の欄（constraint／globalConstraint／constraintGrant／aura.aura／
-// directAttack の condition）に、checkAuraCondition が知らない形が書かれていないか。
-// 知らない形は hasOwnFamily へ落ちて無言で別判定になる（BS28-041 の { ownBurstSet: true } が
-// 常に不成立になっていた。#897）。読み手が受理する形の一覧は shared/rules/bp.ts の
-// auraConditionUnknownKeys にあり、こちらは位置だけを探す
-const AURA_CONDITION_KINDS = new Set(["constraint", "globalConstraint", "constraintGrant"])
-function checkAuraConditions(cardId: string, node: unknown, add: (cardId: string, message: string) => void): void {
-    if (!node || typeof node !== "object") return
-    if (Array.isArray(node)) {
-        for (const x of node) checkAuraConditions(cardId, x, add)
-        return
-    }
-    const obj = node as Record<string, unknown>
-    if (typeof obj["kind"] === "string" && AURA_CONDITION_KINDS.has(obj["kind"]) && "condition" in obj) {
-        for (const bad of auraConditionUnknownKeys(obj["condition"])) {
-            add(cardId, `AuraCondition に checkAuraCondition が知らない形 ${bad} がある（hasOwnFamily 扱いに落ちて無言で別判定になる。#897）`)
-        }
-    }
-    if (obj["kind"] === "aura" && typeof obj["aura"] === "object" && obj["aura"] !== null && "condition" in (obj["aura"] as object)) {
-        for (const bad of auraConditionUnknownKeys((obj["aura"] as Record<string, unknown>)["condition"])) {
-            add(cardId, `AuraCondition に checkAuraCondition が知らない形 ${bad} がある（hasOwnFamily 扱いに落ちて無言で別判定になる。#897）`)
-        }
-    }
-    if (obj["type"] === "directAttack" && "condition" in obj) {
-        for (const bad of auraConditionUnknownKeys(obj["condition"])) {
-            add(cardId, `AuraCondition に checkAuraCondition が知らない形 ${bad} がある（hasOwnFamily 扱いに落ちて無言で別判定になる。#897）`)
-        }
-    }
-    for (const v of Object.values(obj)) checkAuraConditions(cardId, v, add)
-}
-
-// マジックの condition／useCondition に、magicConditionFailure が知らない形が書かれていないか。
-// 知らない形は magicConditionFailure の末尾（ownFieldSymbolColorsAtLeast）へ落ちて無言で不成立になる
-// （BS28-073・075・076 の ownBurstSet。#910）。kind:"magic" のエントリだけが対象。
-function checkMagicConditions(cardId: string, node: unknown, add: (cardId: string, message: string) => void): void {
-    if (!node || typeof node !== "object") return
-    if (Array.isArray(node)) {
-        for (const x of node) checkMagicConditions(cardId, x, add)
-        return
-    }
-    const obj = node as Record<string, unknown>
-    if (obj["kind"] === "magic") {
-        for (const key of ["condition", "useCondition"] as const) {
-            if (key in obj) {
-                for (const bad of magicConditionUnknownKeys(obj[key])) {
-                    add(cardId, `マジックの ${key} に magicConditionFailure が知らない形 ${bad} がある（ownFieldSymbolColorsAtLeast へ落ちて無言で不成立になる。#910）`)
-                }
-            }
-        }
-    }
-    for (const v of Object.values(obj)) checkMagicConditions(cardId, v, add)
-}
-
 // pay の cost/then は判定表（PAYABLE_TYPES）にある type しか実際には解決できない
 // （actions/pay.ts の CHECKERS に無い type は canPayResolve が false を返し不発になる）。
 // カードデータの段階で落とす
@@ -1014,6 +963,73 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
         }
     }
     for (const v of Object.values(obj)) checkPayActions(cardId, v, add)
+}
+
+// 起動能力の pay は共有判定（shared/rules/payResolve.ts）でボタンとサーバーが同じ答えを出す（#1529 PR2）。
+// cost/then の type が共有範囲外、または Board で読めない形（記録・相手の手札内容・countCounter 等）を
+// 起動 pay に書いたらここで落とす（範囲外を true で素通りさせない）。chooseActionMode の中の pay も見る
+function checkActivatedPaySharedRange(card: CardData, allCards: CardData[], add: (cardId: string, message: string) => void): void {
+    const pays: Extract<EffectAction, { type: "pay" }>[] = []
+    const walk = (node: unknown): void => {
+        if (!node || typeof node !== "object") return
+        if (Array.isArray(node)) {
+            for (const x of node) walk(x)
+            return
+        }
+        const obj = node as Record<string, unknown>
+        if (obj["type"] === "pay") pays.push(node as Extract<EffectAction, { type: "pay" }>)
+        for (const v of Object.values(obj)) walk(v)
+    }
+    for (const e of card.effects) {
+        if (e.kind === "activated") walk(e.action)
+    }
+    for (const pay of pays) {
+        const reason = activatedPayUnsupportedReason(pay)
+        if (reason !== null) add(card.cardId, reason)
+        // 召喚候補の召喚条件カウンタが共有で数えられない形だと、ボタンとサーバーで答えが割れる。
+        // 候補になりうるカード（系統・名前・チームの絞りを通るもの）にそういう条件があれば落とす
+        const summons: Extract<EffectAction, { type: "summon"; from: "hand" }>[] = []
+        const collect = (node: unknown): void => {
+            if (!node || typeof node !== "object") return
+            if (Array.isArray(node)) {
+                for (const x of node) collect(x)
+                return
+            }
+            const obj = node as Record<string, unknown>
+            if (obj["type"] === "summon" && obj["from"] === "hand") summons.push(node as Extract<EffectAction, { type: "summon"; from: "hand" }>)
+            for (const v of Object.values(obj)) collect(v)
+        }
+        collect(pay.then)
+        for (const summon of summons) {
+            const families = summon.familyFilter === undefined ? undefined : [summon.familyFilter].flat()
+            const names = summon.nameIncludes === undefined ? undefined : [summon.nameIncludes].flat()
+            const pick = summon.pick as { family?: string | string[]; team?: string | string[]; cardType?: string | string[] } | undefined
+            const pickFamilies = pick?.family === undefined ? undefined : [pick.family].flat()
+            const pickTeams = pick?.team === undefined ? undefined : [pick.team].flat()
+            for (const cand of allCards) {
+                if (cand.summonCondition === undefined) continue
+                if (families !== undefined && !families.some((f) => cand.family.includes(f))) continue
+                if (names !== undefined && !names.some((n) => cand.name.includes(n))) continue
+                if (pickFamilies !== undefined && !pickFamilies.some((f) => cand.family.includes(f))) continue
+                if (pickTeams !== undefined && !pickTeams.some((t) => (cand.team ?? []).includes(t))) continue
+                let unsupported = false
+                const scanCond = (node: unknown): void => {
+                    if (!node || typeof node !== "object") return
+                    if (Array.isArray(node)) {
+                        for (const x of node) scanCond(x)
+                        return
+                    }
+                    const obj = node as Record<string, unknown>
+                    if ("count" in obj && !summonConditionCounterSupported(obj["count"] as never)) unsupported = true
+                    for (const v of Object.values(obj)) scanCond(v)
+                }
+                scanCond(cand.summonCondition)
+                if (unsupported) {
+                    add(card.cardId, `起動 pay の召喚候補 ${cand.cardId} の召喚条件に共有判定で数えられないカウンタがある（#1529）`)
+                }
+            }
+        }
+    }
 }
 
 // timedEffect の BP の「〜1体につき」は判定のたびに共有層で数え直す。共有層で数えられない数え方は
@@ -1979,12 +1995,11 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
 
         // --- pay の cost/then が判定表にある type か ---
         checkPayActions(id, c.effects, add)
+        checkActivatedPaySharedRange(c, cards, add)
         checkBlockConstraints(id, c.effects, add)
         checkFieldEventSubjects(id, c.effects, add)
         checkGrantFilters(id, c.effects, add)
         checkConditionFilters(id, c.effects, add)
-        checkAuraConditions(id, c.effects, add)
-        checkMagicConditions(id, c.effects, add)
         checkTimedCounters(id, c.effects, add)
         checkPayGates(c, add)
 

@@ -23,6 +23,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `BoardPlayer`（型）
 - `Board`（型）
+- `EffectSourceContext`（型）：解決中の効果の発生源（サーバーの GameState.currentEffectSource のうち判定が読む分）。
+- `deckCountOf`（fn）：デッキの枚数。クライアント（PlayerView）は deckCount、サーバー（PlayerState）は deck 配列から求める
 - `_GameStateIsBoard`（型）
 - `_GameViewIsBoard`（型）
 
@@ -111,7 +113,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/magicCondition.ts
 
 - `magicConditionFailure`（fn）：満たしていれば null、満たしていなければ理由の文を返す
-- `magicConditionUnknownKeys`（fn）：MagicCondition の値のうち magicConditionFailure が知らない形を、場所つきのキー名で返す。
 
 ## shared/magicTiming.ts
 
@@ -134,7 +135,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `canAwakenFromReserve`（fn）：【覚醒】のコア移動元に自分のリザーブを使えるか（kind:"awakenFromReserve" が有効な発生源が
 - `canBunshinFromVoid`（fn）：【分身】で置くコアの出所をボイドに置き換えられるか（kind:"bunshinCoreFromVoid" が有効な発生源が
 - `hasSuperAwaken`（fn）：この個体が【超覚醒】を持つか（＝コアを置いたあと回復するか）。
-- `isEndStepLocked`（fn）：エンドステップを数える封印（BS10-108 ルナティックシール）が、いま指定の制限をかけているか。
 - `summonExhausted`（fn）：globalConstraint "summonExhausted"（BS13緑バッチ 器AB）：お互い、条件を満たすカードを召喚するとき、
 - `canAwaken`（fn）
 - `activatableAbilities`（fn）：起動能力（kind: "activated"）が今このスピリットで発動可能なら {effectId, costLabel} を返す。
@@ -172,12 +172,17 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `instCantAttack`（fn）：異魔神ブレイヴのスピリット状態は効果ではなくルールなので、効果打ち消しでは無効にならない（Q571）
 
+## shared/rules/bounceGate.ts
+
+- `BounceTo`（型）
+- `bounceDenial`（fn）：asEffect：払えるかの判定（pay の成立判定）は効果の外で呼ばれるので、「効果による戻し」として聞く
+- `bounceRedirectToDeckBottom`（fn）：globalConstraint opponentBounceToDeckBottom（BS31-X04-3）：手札に戻る相手の
+
 ## shared/rules/bp.ts
 
 - `countSpiritsWeighted`（fn）：オーラのカウンタを、発生源の持ち主（sourcePid）基準で数える。
 - `countAuraCounter`（fn）
 - `checkAuraCondition`（fn）：オーラの発動条件を、発生源の持ち主（sourcePid）基準で判定する
-- `auraConditionUnknownKeys`（fn）：AuraCondition の値のうち checkAuraCondition が知らない形を、場所つきのキー名で返す。
 - `auraAppliesTo`（fn）：オーラ1件が対象インスタンス（targetOwnerPid が持ち主）に効くか判定する
 - `auraAmount`（fn）：オーラ1件の増加量（発生源の持ち主 sourcePid 基準でカウンタ・条件を評価する）。
 - `isBpBuffSuppressed`（fn）：「BPを+する」効果が、effectOwnerPid（効果を出す側）にとって発揮されない状態か
@@ -195,6 +200,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `RefreshPath`（型）
 - `refreshBlockedByRule`（fn）
+
+## shared/rules/cardPick.ts
+
+- `grantedZoneNames`（fn）
+- `isSpiritCard`（fn）
+- `isSpiritCardInHand`（fn）
+- `matchesPick`（fn）
 
 ## shared/rules/constraints.ts
 
@@ -288,6 +300,26 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `mustBeAttackTargetIds`（fn）：constraint "mustBeAttackTarget" ＋ timedEffect mustAttack(targetInstanceId)：attacker がアタックす…
 - `mandatoryAttackTargets`（fn）：mustBeAttackTarget の mandatoryAttack（BS31-048-3）＋ timedEffect mustAttack(targetInstanceId)…
 
+## shared/rules/coreGate.ts
+
+- `CoreRemovalAttempt`（型）
+- `normalReserveOf`（fn）
+- `normalTrashOf`（fn）
+- `soulCoreOnInstance`（fn）
+- `normalCoresOn`（fn）
+- `soulCoreInReserve`（fn）
+- `coreFloorFor`（fn）
+- `coreProtectionFloor`（fn）
+- `coreProtectionLeaveFloor`（fn）
+- `coreProtectedBy`（fn）
+- `coreRemovalAllowed`（fn）
+- `costRemovalAllowedOn`（fn）
+- `costSpendableOn`（fn）
+- `costSpendableField`（fn）
+- `autoPayPlan`（fn）
+- `costPayPlan`（fn）
+- `summonPayPlan`（fn）
+
 ## shared/rules/coreIntake.ts
 
 - `coreIntakeRefused`（fn）：置く側の発生源が inst 自身なら false（自分の効果なので置ける）
@@ -315,6 +347,17 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isNonContinuousEntry`（fn）
 - `whileEntryHolds`（fn）：whileEntry つきの記録（宣言時の処理に続く BP+ など）は、置いた誘発エントリが今も有効な間だけ効く。
 
+## shared/rules/endStepLock.ts
+
+- `isEndStepLocked`（fn）
+
+## shared/rules/filterNormalize.ts
+
+- `SELF_REQUIRED`（const）
+- `FilterCarrier`（型）
+- `filterHasRecordAxis`（fn）
+- `normalizeFilterForPay`（fn）
+
 ## shared/rules/flashSummon.ts
 
 - `FlashHandSummonKind`（型）
@@ -322,6 +365,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isFlashHandSummon`（fn）
 - `isSokuHandSummon`（fn）
 - `isSoulSokuSummon`（fn）
+
+## shared/rules/handGate.ts
+
+- `HandGainFrom`（型）
+- `handGainDenial`（fn）
+- `ownHandDiscardModFor`（fn）
 
 ## shared/rules/handImmunity.ts
 
@@ -366,6 +415,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `bofuCountBonusFor`（fn）：持ち主フィールドの bofuCountBonus（BS08ゲラン准将Lv2）合計：【暴風】の指定数に加算する。
 - `bofuCountFor`（fn）：このスピリットが持つ【暴風】の実効指定数（静的keywordのcount + bofuCountBonus合計）。
 - `keywordGrantTargetMatches`（fn）：keywordGrant の付与先の絞り込み（装甲の色を組み直す continuous.ts もここを呼ぶ。2か所で欄の読み落としがあった）
+
+## shared/rules/kyoka.ts
+
+- `KyokaKind`（型）：の対象になる効果の種類（effectDef.ts の keyword エントリの kyoka 欄と同じ値）
+- `kyokaBonus`（fn）：効果の使用者（発生源の持ち主）pid の（種類 kind）の数。effectSources＝発生源のうち
 
 ## shared/rules/lend.ts
 
@@ -457,6 +511,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `magicEntryCaptureOf`（fn）
 - `magicEffectsOf`（fn）：そのカードをマジックとして使用するときに使える kind:"magic" エントリ一覧（自身のエントリ＋magicAsGrant の仮想エントリ）
 
+## shared/rules/magicUse.ts
+
+- `magicUseRestriction`（fn）
+- `effectMagicUseDenial`（fn）
+- `canPayMagicFreeUseSurcharge`（fn）
+- `magicFreeUseTimingOf`（fn）
+- `MagicFreeUseCandidate`（型）
+- `magicFreeUseCandidates`（fn）
+
 ## shared/rules/nexusCount.ts
 
 - `nexusCountWeight`（fn）
@@ -471,6 +534,26 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `attackInsteadDenial`（fn）：公式にこの枠の条件を定めた記録は無い。アタック宣言のかわりに使うので、アタックを宣言できない個体には使わせない読み（2026-12-04 実装役。要確認）。
 - `onstageSubstituteOptions`（fn）：【オンステージ】の戻しを疲労で代えられる発生源（globalConstraint "onstageReturnSubstitute"。BSC18-039-1・BSC23-X02-2…
 - `onstageSubstituteSource`（fn）
+
+## shared/rules/payResolve.ts
+
+- `ACTIVATED_PAY_TYPES`（const）：起動能力の pay の cost／then に現れる type（#1529 承認コメントの範囲。sequence は入れ子も含む）
+- `payActionSupportedForShared`（fn）：共有判定でサーバーと同じ答えが出せる形か。hasCounted はサーバーが countEffectCounter を
+- `activatedPayUnsupportedReason`（fn）：起動能力の pay が共有判定の範囲外なら理由を返す（validate の全カード走査用。範囲内なら null）
+- `moveCardCandidatesShared`（fn）
+- `moveCardsPayableShared`（fn）
+- `removeCoresKyokaBonusShared`（fn）
+- `removeCoresAchievableCountForPayShared`（fn）
+- `moveSoulCoreAllowedShared`（fn）
+- `moveSoulCoreSourceInstanceShared`（fn）
+- `moveSoulCoreDestinationCandidatesShared`（fn）
+- `effectCostDiscountNexusShared`（fn）：「Nコスト支払う」の肩代わりネクサス（effectCostExhaustDiscount）
+- `isReserveTollShared`（fn）
+- `canPayResolveShared`（fn）
+- `unpayableReasonShared`（fn）
+- `judgePayShared`（fn）
+- `unpayablePayReasonShared`（fn）
+- `viableModeIndexesShared`（fn）：chooseActionMode viableOnly の提示絞り（共有版）
 
 ## shared/rules/regulation.ts
 
@@ -511,9 +594,25 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/soulCore.ts
 
 - `instanceHasSoulCore`（fn）：この個体（合体中のブレイヴならホスト）に[ソウルコア]が置かれているか（部品 A・B 共通）
+- `keishoExcludedTeamAtLeast`（fn）：直近の《継召》（exTrashReduction）で除外したカードのうち、指定チーム（CardData.team）所属が
 - `selfHasSoulCore`（fn）：発生源自身に[ソウルコア]が置かれているか（部品 A。発生源が無い解決では不成立）
 - `soulCoreInZone`（fn）：自分／相手の[ソウルコア]が指定の場所にあるか（部品 E）。
 - `removableCoresAt`（fn）：行き先 to に応じて、指定の場所（リザーブ／トラッシュ／場の個体）から取り除けるコアの総数を返す。
+
+## shared/rules/summonGate.ts
+
+- `summonConditionCounterSupported`（fn）
+- `SummonAttempt`（型）
+- `placeDenial`（fn）：ネクサスを場へ出す入口の禁止の問い合わせ（コストを支払わずに配置する効果が、配置の前に呼ぶ）。
+- `summonConditionMet`（fn）：召喚条件の判定。支払いでコアが尽きて条件のスピリットが消えても、宣言時に満たしていれば召喚できる（Q487）ので、
+- `summonConditionIgnoreNeedsSoulCore`（fn）：通常の召喚条件を満たさず、支払いに[ソウルコア]を含める summonConditionIgnore（BS34-002-1 等）でだけ
+- `summonDenial`（fn）
+- `SummonZone`（型）
+- `fchangeCostAs`（fn）
+- `SummonCandidateContext`（型）
+- `summonFromHandFreeCandidateMatches`（fn）
+- `summonZones`（fn）
+- `summonZoneCards`（fn）
 
 ## shared/rules/summonLevelCost.ts
 
@@ -546,6 +645,34 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `countTrashSymbols`（fn）：軽減計算用：トラッシュにあるカードのシンボル数（BS10-092／BS10-X05）。
 - `handSizeOf`（fn）：手札の枚数（内容は隠匿されても枚数は公開情報）。BoardPlayer.handCountがあればそれを使い、
 
+## shared/rules/targetCandidates.ts
+
+- `opponentOf`（const）
+- `PayJudgeContext`（型）
+- `probingResistanceAgainst`（fn）
+- `isProbingResisted`（fn）
+- `targetableSpirits`（fn）
+- `targetableNexuses`（fn）
+- `pickEnemyCandidates`（fn）
+- `bothSidesRedirectKeepPid`（fn）
+- `applyBothSidesRedirectToCandidates`（fn）
+- `bothSidesPids`（fn）
+- `pickAnySideCandidates`（fn）
+- `findBattlerOnBoard`（fn）
+- `destroyBpThresholdBonusFor`（fn）
+- `destroyCostThresholdBonusFor`（fn）
+- `destroyBpIgnoresSuperArmor`（fn）
+- `ownSideDestroyCandidates`（fn）
+- `destroyCandidateCountForPay`（fn）
+- `DestroyDenialQuery`（型）
+- `destroyDenial`（fn）
+- `destroyNexusCandidateCountForPay`（fn）
+- `ownSideBounceCandidates`（fn）
+- `returnToHandCandidateCountForPay`（fn）
+- `returnToDeckTopCandidateCountForPay`（fn）
+- `ownBraveCandidates`（fn）
+- `canTakeCoresFrom`（fn）
+
 ## shared/rules/targetFilter.ts
 
 - `filterKinds`（fn）
@@ -561,6 +688,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `trashCardNameMatches`（fn）：トラッシュ（インスタンスを持たない、cardIdだけのゾーン）のカード名照合。cardNameContainsのトラッシュ版。
 - `matchesCostFilter`（fn）：コスト範囲の判定（TargetFilter.cost）。
 - `instMatchesCostFilter`（fn）：フィールド上のインスタンスに対するコスト範囲の判定。実コストに加えて
+
+## shared/rules/targetKindsGrant.ts
+
+- `grantedTargetKinds`（fn）
 
 ## shared/rules/triggerCounterFree.ts
 
@@ -616,6 +747,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SummonPayOffOption`（型）
 - `summonPayOffOptions`（fn）：破壊は召喚コストの支払いの一部なので、手札の cardId を召喚するときに使える個体を列挙する。
 - `summonCostWithPayOff`（fn）：軽減・追加コストを適用した後の支払うコスト（option が無ければ通常どおり）。
+
+## shared/unknownCondition.ts
+
+- `unknownCondition`（fn）：真偽で判定する条件関数用。本番では false（不発）を返す
+- `unknownConditionReason`（fn）：理由の文字列で判定する条件関数用。本番では理由の文字列（不発）を返す
 
 ## server/src/accessLog.ts
 
@@ -797,8 +933,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `emitEvent`（fn）：seq は state.eventSeq で自動採番。GameEngine.handleAction 冒頭で events をクリアするので、配信されるのは1アクション分だけ
 - `resistanceAgainst`（fn）：このインスタンスが、いま解決中の効果を「受けない」状態か。破壊・コア除去・疲労・バウンス等の各ガードから呼ぶ。
 - `meisaiTollOf`（fn）：kind:"meisai" で対象 target に掛かるコスト（無ければ undefined）
-- `costPayPlan`（fn）：コストの「払えるか」と「おまかせの払い方」の共通の入口（召喚・効果のコストとも）。維持コア（Lv1）を残して払えればその払い方、
-- `autoPayPlan`（fn）：「Nコスト支払う」をリザーブ＋フィールドのコアから自動で払う計画（2026-10-08 ユーザー確定: 支払い元はフィールドも含む）。
 - `askPayToNegateIfNeeded`（fn）
 - `gateTargetedApply`（fn）：自動で（または複数体のうちの1体として）決めた対象に効果を当てる直前の関門。聞いて中断したなら "asked"（呼び出し元はその対象を適用せず、残りを再開スタックへ積んで retu…
 - `isResisted`（fn）
@@ -972,7 +1106,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/actions/control.ts
 
-- `ifCondMet`（fn）：if の条件判定。ifHandler と、AI の「払って発揮するか」の判断（server/src/ai/legalMoves.ts）が共用する
 - `summonBurstCardFreeHandler`（fn）：バースト専用（docs/design/BURST.md）：発動中のバーストのカード自身をコストを支払わずに召喚する。
 
 ## server/src/logic/actions/cores.ts
@@ -1058,7 +1191,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PAYABLE_TYPES`（const）：判定表に載っている type だけが pay の cost/then に書ける（scripts/validate-cards.ts が突き合わせる）
 - `hasPendingHostUTrigger`（fn）：pay の成立判定（CHECKER）が使う：待機中のホストの Uトリガーがあるか
 - `removePendingHostUTrigger`（fn）：支払いの本体（logic/uTrigger.ts のハンドラ）が使う：列の早い待機中のホストの Uトリガーを1つ取り除き、そのホストを返す
-- `canPayResolve`（const）：判定表に無い type、または判定に落ちた場合は false
+- `canPayResolve`（const）：判定表に無い type、または判定に落ちた場合は false。
 - `unpayableReason`（fn）：成立しない最初の cost／then の理由を「〜ため」に続く形で返す。全部成立するなら null
 - `unpayableLine`（const）
 - `unpayablePayReason`（fn）：使用・起動の前に、最上位の pay が成立するかを見る（理由は「〜ため」に続く形。成立するなら null）。self はマジックなら null
@@ -1192,9 +1325,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/bounceGate.ts
 
-- `BounceTo`（型）
 - `bounceDenial`（fn）：asEffect：払えるかの判定（pay の CHECKERS）は効果の外で呼ばれるので、「効果による戻し」として聞く
-- `bounceRedirectToDeckBottom`（fn）：globalConstraint opponentBounceToDeckBottom（BS31-X04-3）：手札に戻る相手の
 - `reviveOnReturnStay`（fn）：kind:"reviveOnDestroy".alsoOnReturn（BS19-X02）：相手の効果で手札・デッキに戻るときも、
 
 ## server/src/logic/bounceRedirectChoice.ts
@@ -1281,14 +1412,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/coreGate.ts
 
-- `CoreRemovalAttempt`（型）
-- `coreProtectionFloor`（fn）
-- `coreProtectionLeaveFloor`（fn）：下限（leaveAtLeast）を持つルールだけが張る床（0＝床なし）。全止めのルールは含めない。
-- `coreProtectedBy`（fn）：個体の constraint・場全体の globalConstraint・このバトルのブロッカーへの期間つき効果のどれかが、この取り除きを止めるか
-- `coreRemovalAllowed`（fn）：取り除いてよい数（0〜min(amount, target.cores)）
-- `costRemovalAllowedOn`（fn）：支払いでその個体から取り除けるコアの合計（[ソウルコア]込み）。コアの下限（天守閣・マサムネの
-- `costSpendableOn`（fn）：支払い（コスト・置くコア）に使える通常コアの数。コアの下限と[ソウルコア]を除く（#743）。
-- `costSpendableField`（fn）：「払えるか」を先に見る判定は、[ソウルコア]込みの取り除ける合計で数える（#1279）。
+- `coreRemovalAllowed`（fn）
+- `costRemovalAllowedOn`（fn）
+- `costSpendableOn`（fn）
+- `costSpendableField`（fn）
 
 ## server/src/logic/coreRemoval.ts
 
@@ -1410,6 +1537,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `consumePendingExtraTurn`（fn）：endTurn のターン交代の直前で呼ぶ。積みがあれば1減らして true（呼び出し側はターンプレイヤーを変えずに
 
+## server/src/logic/fieldEventCondition.ts
+
+- `FieldEventConditionCtx`（型）：出来事の事実のうち条件判定が読むもの。渡されない出来事では undefined＝その事実は無い。
+- `fieldEventConditionMet`（fn）：inst＝発生源（合体中のブレイヴのこともある）
+
 ## server/src/logic/fieldEventTriggers.ts
 
 - `ULTIMATE_SUBJECT_EVENTS`（const）：主体がアルティメット自身の出来事（主体の既定がスピリットでも止めない）
@@ -1471,6 +1603,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `HandGainFrom`（型）
 - `handGainDenial`（fn）：手札にカードを加えてよいか。止めるなら理由、よいなら null。
+
+## server/src/logic/ifCond.ts
+
+- `ifCondMet`（fn）：if の条件判定。ifHandler と、AI の「払って発揮するか」の判断（server/src/ai/legalMoves.ts）が共用する
 
 ## server/src/logic/kagemusha.ts
 
@@ -1565,11 +1701,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasKeywordAtLevel`（fn）：静的キーワード（レベル判定つき）‖ 一時付与 ‖ 継続付与のいずれかで keyword を持つか。
 - `hasKoboOnBlock`（fn）：士気高き大本営の光芒版（BS03星降る巡礼地Lv2）：持ち主のスピリットの【光芒】を
 - `resolveKoboOnBattleEnd`（fn）：【光芒】: バトル終了時、アタッカーがレベル有効で光芒を持つなら、
-
-## server/src/logic/keywords/kyoka.ts
-
-- `KyokaKind`（型）：【強化】の対象になる効果の種類（effectDef.ts の keyword エントリの kyoka 欄と同じ値）
-- `kyokaBonus`（fn）：効果の使用者（発生源の持ち主）pid の【強化】（種類 kind）の数。effectSources＝発生源のうち
 
 ## server/src/logic/keywords/kyoshu.ts
 
@@ -1904,7 +2035,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `soulCoreInReserve`（fn）：リザーブにソウルコアがあるか（支払い・「リザーブの[ソウルコア]」効果の判定用）
 - `moveSoulCoreAllowed`（fn）：moveSoulCore アクション（部品 D）が成立するか。from 省略＝どこにあってもよい（配列はOR）。
 - `soulCoreInTrash`（fn）：トラッシュにソウルコアがあるか（「トラッシュの[ソウルコア]」効果・支払いの判定用）
-- `keishoExcludedTeamAtLeast`（fn）：直近の《継召》（exTrashReduction）で除外したカードのうち、指定チーム（CardData.team）所属が
 - `stampSoulCorePlaced`（fn）：[ソウルコア]がこの個体に置かれた時点を刻む（#1348）。ソウルコアで働く継続効果が複数
 - `moveSoulCore`（fn）：ソウルコアを to へ移す。**ポインタと数値の両方を書き換える関数**（案B-inside。ライフから外す takeLifeCores はポインタだけ）。
 - `transferSoulCorePointer`（fn）：ソウルコアのポインタと写しだけを移す
@@ -1969,10 +2099,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `VanishPayAnswer`（型）
 - `vanishSaveFor`（fn）：消滅の直前（coreRemoval.ts の wouldDeplete の地点）で呼ぶ。true＝コアを置いて回復状態で残る（消滅しない）
 
+## server/src/logic/stepCondition.ts
+
+- `stepConditionMet`（fn）：inst＝発生源（合体中のブレイヴのこともある）。refreshedInstanceIds はリフレッシュステップで
+
 ## server/src/logic/stepTriggers.ts
 
 - `fireBattleWonTriggers`（fn）：バトルの勝者側プレイヤーのフィールド（ネクサス＋スピリット）を走査し、
-- `checkStepCondition`（fn）：ステップ誘発の condition を、発火元インスタンスの持ち主 pid 基準で判定する
 - `STEP_LABELS`（const）：ステップ誘発のログに出すステップ名。「どのステップの効果として発動したか」を示す
 - `fireStepTriggers`（fn）：指定ステップに到達したときの誘発（ネクサス・スピリット共通）を、
 - `bpWatched`（fn）：BP0到達・BP到達の観測が要るカードが場にいるか（fireBpReachedTriggers と ensureBpSeen の共有判定）
@@ -2049,10 +2182,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `askCostPay`（fn）
 - `askSurchargePay`（fn）：無償召喚の余分の支払い待ち。resume には余分を払い済みとして扱う続きを渡す。
 
-## server/src/logic/targetKindsGrant.ts
-
-- `grantedTargetKinds`（fn）
-
 ## server/src/logic/targeting.ts
 
 - `targetableSpirits`（fn）：対象の候補にするスピリット・ネクサス。待機中のカードは待機の出来事で誘発した効果の対象にだけなる（waiting.ts canBeTargeted）。
@@ -2085,6 +2214,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `trashSummonPayment`（fn）：支払い指定の候補を組み立て、validateTrashSummon を通る最初のものを返す（無ければ null）。
 - `trashSummonableIndices`（fn）：いま召喚できる自分のトラッシュのインデックス列（GameView.trashSummonable。本人にだけ返す）
 - `doTrashSummon`（fn）
+
+## server/src/logic/triggeredCondition.ts
+
+- `TriggeredConditionCtx`（型）：出来事の事実。渡されない経路では undefined＝その事実は無い、として判定する。
+- `triggeredConditionMet`（fn）：src＝その効果エントリを持っているカードの個体（合体中のブレイヴのこともある）。
 
 ## server/src/logic/triggers.ts
 
