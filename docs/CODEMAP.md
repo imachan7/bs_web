@@ -2685,7 +2685,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `holdDeferredStat`（fn）
 - `releaseDeferredStat`（fn）
 - `flushAllDeferredStats`（fn）
+- `notifyDeferredStats`（fn）
 - `deferredStatOffset`（fn）
+- `deferredBurstCardId`（fn）
 
 ## public/src/ui/effectNotice.ts
 
@@ -2970,6 +2972,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `resolveLeaveOrigin`（fn）：5. 破壊・消滅・手札戻し（バウンス）・デッキ戻し・デッキ破棄ごとの専用演出
 - `playDestroyVfx`（fn）
+- `resolveSoulCoreOrigin`（fn）：ソウルドライブで除外される直前のソウルコアの位置を盤面座標に解決する（PC・スマホ両対応）
+- `playSoulCoreShatterVfx`（fn）：ソウルコアがその場で割れて消える短い演出（画面揺れなし・操作を妨げない）
 - `playBounceToHandVfx`（fn）
 - `playReturnToDeckVfx`（fn）
 - `playDeckMillVfx`（fn）

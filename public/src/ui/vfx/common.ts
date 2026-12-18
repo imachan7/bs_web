@@ -7,7 +7,7 @@
 // - アタック宣言軌跡・ブロックBP激突・ライフダメージ衝撃・ターン/ステップ帯
 // サーバー変更なし・クライアントの GameView 差分と GameEvent のみで駆動する
 
-import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
+import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId, SoulCoreLocation } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
 import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
@@ -261,6 +261,7 @@ export interface VfxSnapshot {
     burstCardId: Record<PlayerId, string | null>
     burstRevealed: Record<PlayerId, boolean>
     trashLen: Record<PlayerId, number>
+    soulCore: Record<PlayerId, SoulCoreLocation | null>
 }
 
 export const snap: { current: VfxSnapshot } = {
@@ -281,6 +282,7 @@ export const snap: { current: VfxSnapshot } = {
         burstCardId: { p1: null, p2: null },
         burstRevealed: { p1: false, p2: false },
         trashLen: { p1: 0, p2: 0 },
+        soulCore: { p1: null, p2: null },
     },
 }
 

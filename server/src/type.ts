@@ -200,6 +200,7 @@ export type GameEvent =
     // pid は**カードの持ち主**（＝戻された側）。sourceName は戻した効果の発生源カード名（分かる場合のみ）
     | { seq: number; type: "returnToHand"; pid: PlayerId; cardName: string; sourceName?: string; instanceId?: string } // フィールドから手札へ戻った（スピリット／ネクサス）
     | { seq: number; type: "returnToDeck"; pid: PlayerId; cardName: string; position: "top" | "bottom"; sourceName?: string; instanceId?: string } // フィールドからデッキへ戻った
+    | { seq: number; type: "braveRemained"; pid: PlayerId; cardName: string; instanceId: string } // 合体していたブレイヴをスピリット状態でフィールドに残した（keepBrave）
 
 // ブロック可否などの制約定義（RuleValidator が参照する宣言的ルール）
 // **エンドステップを数える封印**（BS10-108 ルナティックシール）。

@@ -1,5 +1,5 @@
 // 破壊・消滅・手札戻し（バウンス）・デッキ戻し・デッキ破棄ごとの専用演出
-import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
+import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId, SoulCoreLocation } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
 import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
@@ -66,6 +66,81 @@ export function playDestroyVfx(origin: { x: number; y: number }, cardName: strin
     }
 
     spawnActionTag(layers.overlay, origin.x, origin.y, "破壊", cardName, "destroy")
+}
+
+// ソウルドライブで除外される直前のソウルコアの位置を盤面座標に解決する（PC・スマホ両対応）
+export function resolveSoulCoreOrigin(loc: SoulCoreLocation | null, isMine: boolean): { x: number; y: number } | null {
+    if (!loc || loc.zone === "removed") return null
+    if (loc.zone === "instance") {
+        const cardEl = cardElementById(loc.instanceId)
+        const cPos = cardEl ? centerInBoard(cardEl) : null
+        if (cPos) return { x: cPos.x, y: cPos.y }
+        const cached = snap.current.cardRects.get(loc.instanceId)
+        if (cached) return { x: cached.x, y: cached.y }
+        const zone = document.getElementById(isMine ? "my-spirits" : "opp-spirits")
+        const zPos = zone ? centerInBoard(zone) : null
+        return zPos ? { x: zPos.x, y: zPos.y } : null
+    }
+    const matEl = document.getElementById(
+        loc.zone === "reserve"
+            ? (isMine ? "mat-reserve-self" : "mat-reserve-opp")
+            : (isMine ? "mat-trash-self" : "mat-trash-opp"),
+    )
+    const matPos = matEl ? centerInBoard(matEl) : null
+    if (matPos) return { x: matPos.x, y: matPos.y }
+    const infoEl = document.querySelector(
+        loc.zone === "reserve"
+            ? (isMine ? "#my-info .reserve" : "#opp-info .reserve")
+            : (isMine ? "#my-info .trash-cores" : "#opp-info .trash-cores"),
+    )
+    const infoPos = infoEl ? centerInBoard(infoEl) : null
+    return infoPos ? { x: infoPos.x, y: infoPos.y } : null
+}
+
+// ソウルコアがその場で割れて消える短い演出（画面揺れなし・操作を妨げない）
+export function playSoulCoreShatterVfx(origin: { x: number; y: number }): void {
+    const layers = ensureLayers()
+    if (!layers) return
+
+    const stage = document.createElement("div")
+    stage.className = "pc-vfx-soul-shatter"
+    stage.style.left = `${origin.x}px`
+    stage.style.top = `${origin.y}px`
+
+    const ring = document.createElement("div")
+    ring.className = "pc-vfx-soul-ring"
+    stage.appendChild(ring)
+
+    const leftHalf = document.createElement("img")
+    leftHalf.src = "/imgs/soulcore.png"
+    leftHalf.alt = ""
+    leftHalf.className = "pc-vfx-soul-half is-left"
+    stage.appendChild(leftHalf)
+
+    const rightHalf = document.createElement("img")
+    rightHalf.src = "/imgs/soulcore.png"
+    rightHalf.alt = ""
+    rightHalf.className = "pc-vfx-soul-half is-right"
+    stage.appendChild(rightHalf)
+
+    const crack = document.createElement("div")
+    crack.className = "pc-vfx-soul-crack"
+    stage.appendChild(crack)
+
+    const shardAngles = mobile.matches ? [-140, -40, 45, 135] : [-150, -90, -30, 30, 90, 150]
+    const radius = mobile.matches ? 30 : 40
+    for (const deg of shardAngles) {
+        const rad = (deg * Math.PI) / 180
+        const shard = document.createElement("span")
+        shard.className = "pc-vfx-soul-shard"
+        shard.style.setProperty("--sx", `${Math.round(Math.cos(rad) * radius)}px`)
+        shard.style.setProperty("--sy", `${Math.round(Math.sin(rad) * radius)}px`)
+        shard.style.setProperty("--rot", `${deg + 35}deg`)
+        stage.appendChild(shard)
+    }
+
+    layers.overlay.appendChild(stage)
+    window.setTimeout(() => stage.remove(), 820)
 }
 
 export function playBounceToHandVfx(origin: { x: number; y: number }, cardName: string, ownerIsMine: boolean): void {

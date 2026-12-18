@@ -111,12 +111,13 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
         spreadBadge(reserve, coreZoneChoiceId("reserve", pid))
     }
 
+    const displayDeck = p.deckCount + deferredStatOffset(pid, "deck")
     const deck = slotOf("deck", side, "デッキ", "")
     if (deck) {
         deck.classList.add("mat-deck")
-        if (p.deckCount === 0) deck.classList.add("is-empty")
+        if (displayDeck === 0) deck.classList.add("is-empty")
         deck.dataset.millBox = pid
-        markMillCount(deck.querySelector<HTMLElement>(".mat-n")!, "deck", pid, p.deckCount, "", "枚")
+        markMillCount(deck.querySelector<HTMLElement>(".mat-n")!, "deck", pid, displayDeck, "", "枚")
         const body = document.createElement("div")
         body.className = "mat-deck-body"
         const stack = document.createElement("div")
