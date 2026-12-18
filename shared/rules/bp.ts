@@ -13,12 +13,14 @@ import type {
     CardType,
     PlayerId,
     ResolvedTargetFilter,
+    WhileCombined,
 } from "../../server/src/type"
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { bofuCountFor, matchesFamilyFilter, spiritHasFamily, spiritHasKeywordOrLabel, targetArmorColorCount } from "./keywordState"
-import { continuousNegatedFor, entryActive, whileEntryHolds } from "./effectStop"
+import { combinedGateOk, continuousNegatedFor, entryActive, whileEntryHolds } from "./effectStop"
+import { braveBothSlotsMet } from "./imajin"
 import { firesAs, headingRewritesOn } from "./effectHeading"
 import { triggerStopped } from "./triggerSuppression"
 import { grantReaches } from "./lend"
@@ -276,6 +278,7 @@ export function checkAuraCondition(
     if (condition === "ownReserveNotEmpty") return player.reserve >= 1
     if (typeof condition === "object" && "selfHasSoulCore" in condition) return selfHasSoulCore(board, sourceInst)
     if (typeof condition === "object" && "soulCoreIn" in condition) return soulCoreInZone(board, sourcePid, condition.soulCoreIn)
+    if (typeof condition === "object" && "braveBothSlots" in condition) return braveBothSlotsMet(board, sourcePid, sourceInst, condition.braveBothSlots)
     if (typeof condition === "object" && "firstBattleOfTurn" in condition) return board.attacksThisTurn === 1
     if (typeof condition === "object" && "ownAttacksAtLeast" in condition) return board.turnPlayer === sourcePid && board.attacksThisTurn >= condition.ownAttacksAtLeast
     if (condition === "opponentAttackerRefreshed") {
@@ -455,7 +458,7 @@ const AURA_CONDITION_OBJECT_KEYS = new Set([
     "ownUltimateAtLeast", "ownFieldHasAllNames", "selfSpiritCores", "ownColorSymbolsAtLeast", "ownSymbolColorsAtLeast",
     "ownAllSpiritsHaveFamily", "ownAllHaveFamily", "hasOwnColor", "hasOwnColorSpirit",
     "ownHasKeyword", "ownLifeAtMost", "ownLifeExactly", "opponentHandAtLeast", "uTriggerHitting", "maxOwnSpirits",
-    "battleOpponentMatches", "hasOwnFamily", "ownFieldMagicTypeTag", "selfHasSoulCore", "soulCoreIn",
+    "battleOpponentMatches", "hasOwnFamily", "ownFieldMagicTypeTag", "selfHasSoulCore", "soulCoreIn", "braveBothSlots",
 ])
 // 同じ分岐が読む添えキー（型のオプショナル欄）。分岐の主キーと一緒に書いてよい
 const AURA_CONDITION_COMPANION_KEYS: Record<string, string[]> = {
@@ -493,7 +496,7 @@ export function auraConditionUnknownKeys(condition: unknown, path = "condition")
     return bad
 }
 // 見出し（書き換え後の側を含む）の間だけ効く。アタックシフト等は firesAs で側が増える
-function headingActiveOn(board: Board, ownerPid: PlayerId, inst: CardInstance, heading: "attack" | "block" | "battle", entry?: { id: string; whileCombined?: true }): boolean {
+function headingActiveOn(board: Board, ownerPid: PlayerId, inst: CardInstance, heading: "attack" | "block" | "battle", entry?: { id: string; whileCombined?: WhileCombined }): boolean {
     if (heading === "battle") {
         const isBattling = board.battle?.attackerInstanceId === inst.instanceId || battleBlockerIds(board.battle).includes(inst.instanceId)
         return isBattling && !triggerStopped(board, ownerPid, inst, "onBattleStart")
@@ -513,7 +516,7 @@ export function auraAppliesTo(
     aura: AuraDef,
     targetOwnerPid: PlayerId,
     targetInst: CardInstance,
-    entry?: { id: string; whileCombined?: true }, // 見出しが『合体アタック時』かを見分けるため
+    entry?: { id: string; whileCombined?: WhileCombined }, // 見出しが『合体アタック時』かを見分けるため
 ): boolean {
     // phaseTurn は target を問わず適用する（アルカナプリンス・オベロ：target:"self" での使用）
     if (aura.phaseTurn) {
@@ -531,7 +534,9 @@ export function auraAppliesTo(
         // filter は self でも効く（バトル中限定の軸。2026-08-16 SD02-009 で self では無視されていた不具合が判明）
         if (aura.filter && !matchesTarget(board, targetOwnerPid, targetInst, aura.filter, sourceInst.instanceId)) return false
         // 合体中のブレイヴが【合体時】で言う「このスピリット」はホストを指す（BRAVE.md §12.3。BS14-070ダイヤドカリ）
-        return sourceInst.instanceId === targetInst.instanceId || (targetInst.braveRefs?.some((r) => r.instanceId === sourceInst.instanceId) ?? false)
+        if (sourceInst.instanceId === targetInst.instanceId) return true
+        if (!(targetInst.braveRefs?.some((r) => r.instanceId === sourceInst.instanceId) ?? false)) return false
+        return entry === undefined || combinedGateOk(board, sourcePid, sourceInst, entry, targetInst)
     }
     // target === "chosenInstance"：targetChoiceLendThisTurn で選んだ1体だけ（発生源は仮想発生源）
     if (aura.target === "chosenInstance") {
@@ -661,7 +666,8 @@ function eachLentBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, on
             const lv = currentLevel(source).level
             for (const holder of bravesOf(player, source)) {
                 for (const effect of card(holder.cardId).effects) {
-                    if (effect.kind !== "aura" || effect.aura.type !== "bp" || effect.aura.heading !== "attack" || effect.whileCombined !== true) continue
+                    if (effect.kind !== "aura" || effect.aura.type !== "bp" || effect.aura.heading !== "attack" || effect.whileCombined === undefined) continue
+                    if (!combinedGateOk(board, ownerPid, holder, effect, source)) continue
                     if (effect.levels !== null && !effect.levels.includes(lv)) continue
                     if (!auraAppliesTo(board, ownerPid, inst, effect.aura, ownerPid, inst, effect)) continue
                     const amount = auraAmount(board, ownerPid, effect.aura, inst, card(holder.cardId).type, inst, opts)

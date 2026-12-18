@@ -33,6 +33,7 @@ export type InternalAction =
  | { type: "soulDriveActivated"; source: CardInstance } // 内部専用。pay のコスト moveSoulCore to:"removed"（ソウルドライブ）の then と派生効果を解決し終えた直後に pay が積み、fieldEvent "ownKeywordActivated"（keyword:"soulDrive"）を発火する（keywords/soulDrive.ts。BS33-021-2）。source は発揮した個体の写し（除外で消滅しても主体として渡すため。Q983）
  | { type: "fuuinActivated"; source: CardInstance } // 内部専用。【封印】（moveSoulCore to:"life"）の移動と元の個体の消滅を終えた直後にハンドラが積み、fieldEvent "ownKeywordActivated"（keyword:"fuuin"）を発火する（keywords/fuuin.ts。#1503）。source は封印した個体の写し（自身を消滅させながら封印しても主体として渡すため。Q993）
  | { type: "applyAttackLifeDamageInternal"; attackerPid: PlayerId; attackerInstanceId: string; damage: number; dest: "reserve" | "trash" | "redirectedVoid" } // 内部専用。アタックによるライフ減少で[ソウルコア]を含めるかの選択待ちから再開する（battleResolve.ts。Q990・Q22728）
+ | { type: "accelActivated" } // 内部専用。アクセルのカードが手元に置かれた直後に redirectUsedMagic ハンドラが積み、fieldEvent "ownKeywordActivated"（keyword:"accel"）を発火する（keywords/accel.ts。#1514）。主体の個体は無く、使ったカード自身も運ばない（読む節が無いため）
  | { type: "keywordActivatedInternal"; keyword: Keyword; source: CardInstance; effectId: string } // 内部専用。キーワードラベルを持つ起動効果（activated）の解決完了後に doActivateAbility が sequence の末尾に積み、fieldEvent "ownKeywordActivated" を発火する。選択待ちを挟んでも再開スタック経由で1回だけ発火し、不発（effectFizzled）・キャンセルでは発火しない（BSC23-001-3）。source は発揮した個体の写し（オンステージで場を離れていても主体として渡すため）
  | { type: "rensaActivated"; color: Color; drawFrom: number } // 内部専用。【連鎖】の[色]の節（if の then）を解決し終えた直後に if が積み、fieldEvent "ownKeywordActivated"（keyword:"rensa"）を発火する。drawFrom＝節の解決前の drawCount（節の中でドローしたかの判定用）
  | { type: "funsaiOnBlock" } // 内部専用：ブロック宣言時の同時発揮の列に並べる【粉砕】（blockDeclared.ts）。カードデータには書かない
@@ -100,3 +101,4 @@ export type InternalAction =
  tenshoRest?: { name: string; targetId: string; dest: "trash" | "void" }[]
  } // この手順で召喚したスピリットの召喚時効果は発揮されない（skipOnSummon を常に立てた扱い）
  | { type: "myUnitActivated"; partnerIds: string[] } // 内部専用。lineUp が「AすることでB」の B を解き終えた直後に積み、fieldEvent "ownKeywordActivated"（keyword:"myUnit"、並べたスピリットは eventInfo.myUnitPartners）を発火する
+ | { type: "attachImajinSlotInternal"; pid: PlayerId; hostInstanceId: string; braveInstanceId: string; braveInst?: CardInstance; afterCombine?: true } // 内部専用。異魔神ブレイヴの1体目の合体で左右どちらの枠に合体するかの選択から再開する（Q565）

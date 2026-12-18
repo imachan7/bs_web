@@ -8,7 +8,7 @@ import { markPays } from "./actions/pay"
 import type { CardInstance, EffectAction, EffectDef, GameState, Phase, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, getCard, log, opponentOf, resolveInOrder, withWaitingEvent } from "./GameState"
 import { isWaiting, waitingEventFor } from "../../../shared/rules/waiting"
-import { countSpiritsWeighted, countSymbols, effectiveBp, effectSources, hostsOf, instColors, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, instMatchesCostFilter, matchesFamilyFilter, spiritHasKeyword, effectActiveOn, instIsCombined, cardHasColor, ownFieldOnlyColor, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, isTrashReturnAtStep, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers, battlePartnerMatchesKinds, braveHostKindMatches } from "../../../shared/rules"
+import { braveBothSlotsMet, countSpiritsWeighted, countSymbols, effectiveBp, effectSources, hostsForWhileCombined, hostsOf, instColors, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, instMatchesCostFilter, matchesFamilyFilter, spiritHasKeyword, effectActiveOn, instIsCombined, cardHasColor, ownFieldOnlyColor, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, isTrashReturnAtStep, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers, battlePartnerMatchesKinds, braveHostKindMatches } from "../../../shared/rules"
 import { applyDeclaredBursts, requestActivationConfirm, resolveAction } from "./EffectModules"
 import { claimOnce, isOnceNameUsed, isOnceUsed, markOnceUsed, revertOnceUsed } from "./oncePerTurn"
 import { keishoExcludedTeamAtLeast } from "./soulCore"
@@ -380,12 +380,15 @@ export function fireStepTriggers(
                 if (effect.condition && typeof effect.condition === "object" && "ownFieldOnlyColor" in effect.condition) {
                     if (!ownFieldOnlyColor(state, pid, effect.condition.ownFieldOnlyColor, effect.condition.spiritsOnly === true)) continue
                 }
+                if (effect.condition && typeof effect.condition === "object" && "braveBothSlots" in effect.condition) {
+                    if (!braveBothSlotsMet(state, pid, inst, effect.condition.braveBothSlots)) continue
+                }
                 if (effect.uniqueByName === true) {
                     const key = `${pid}|${card.name}|${effect.id}`
                     if (noStackSeen.has(key)) continue
                     noStackSeen.add(key)
                 }
-                firing.push({ kind: "field", pid, inst, self: player.field.combinedBraves.includes(inst) ? (hostsOf(player, inst)[0] ?? inst) : inst, effect })
+                firing.push({ kind: "field", pid, inst, self: player.field.combinedBraves.includes(inst) ? (hostsForWhileCombined(player, inst, effect.whileCombined)[0] ?? inst) : inst, effect })
             }
         }
     }

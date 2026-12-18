@@ -10,10 +10,12 @@ import type {
     FamilyFilter,
     Keyword,
     PlayerId,
+    WhileCombined,
 } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectiveBp } from "./bp"
+import { hostsForWhileCombined } from "./imajin"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { timedContentsOn, timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
 import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive } from "./effectStop"
@@ -84,7 +86,8 @@ export function spiritHasKeyword(
                     // condition つきキーワード（BS31-079-3）はホストにソウルコアがある間だけ合流する
                     (e.condition === undefined || selfHasSoulCore(board, inst)) &&
                     // 合体中のブレイヴのキーワードは【合体時】のものだけ（BRAVE.md §12 の #8）
-                    combinedBraveEntryOk(src, e),
+                    combinedBraveEntryOk(src, e) &&
+                    combinedGateOk(board, ownerPid, src, e, inst),
             ),
         )
     ) {
@@ -105,7 +108,7 @@ export function noteHeldKeyword(board: Board, ownerPid: PlayerId, inst: CardInst
 // だけで「持つ」を判定する26系キーワード）。TargetFilter.keyword はこの集合のキーワードを
 // spiritHasLabeledKeyword（Lv条件を尊重）で解決し、旧キーワードは従来どおり spiritHasKeyword を使う。
 // 26系キーワードを増やすときはここへ足すだけで参照側（matchesTarget）が追従する
-export const LABELED_KEYWORDS: ReadonlySet<Keyword> = new Set(["zofuku", "suiryu", "chimei", "soryo", "majutsu", "kyoso", "clash", "meisai", "levelup", "fchange", "onstage", "rensa", "myUnit", "bunshin", "batto", "dokuba", "triggerCounter", "shinseimei", "soulDrive", "ikkidachi", "mugenba", "shinGekitotsu", "rokutenRensha", "kido", "soloPart", "fuuin"])
+export const LABELED_KEYWORDS: ReadonlySet<Keyword> = new Set(["zofuku", "suiryu", "chimei", "soryo", "majutsu", "kyoso", "clash", "meisai", "levelup", "fchange", "onstage", "rensa", "myUnit", "bunshin", "batto", "dokuba", "triggerCounter", "shinseimei", "soulDrive", "ikkidachi", "mugenba", "shinGekitotsu", "rokutenRensha", "kido", "soloPart", "fuuin", "accel"])
 
 // mustBlockGrant が target に適用されるかの共通判定（RuleValidator.hasMustBlockAgainst と
 // 【真・激突】の付与分保持判定の1か所化）
@@ -161,7 +164,7 @@ export function spiritHasLabeledKeyword(
             // kind:"keyword" の宣言レコードも levels 付きで拾う（Lv2書きの宣言はLv1では「持たない」）
             if ((effect as { keyword?: Keyword }).keyword !== keyword) continue
             if (!effectActiveAtLevel((effect as { levels?: number[] | null }).levels ?? null, level)) continue
-            if (!combinedGateOk(board, ownerPid, inst, effect as { whileCombined?: true })) continue
+            if (!combinedGateOk(board, ownerPid, src, effect as { whileCombined?: WhileCombined }, inst)) continue
             // 合体中のブレイヴ（src）のエントリは【合体時】のものだけ（BRAVE.md §12 の #8）
             if (!combinedBraveEntryOk(src, effect)) continue
             return true
@@ -188,7 +191,7 @@ export function instHasStaticKeyword(inst: CardInstance, keyword: Keyword): bool
             e.kind === "keyword" &&
             e.outsideFieldOnly !== true &&
             keywordMatches(e.keyword, keyword) &&
-            (e.whileCombined !== true || instIsCombined(inst)) &&
+            (e.whileCombined === undefined || instIsCombined(inst)) &&
             // inst 自身が合体中のブレイヴのときは【合体時】のものだけ（BRAVE.md §12 の #8）
             combinedBraveEntryOk(inst, e) &&
             effectActiveAtLevel(e.levels, level),
@@ -206,7 +209,7 @@ export function iceWallColorsOf(board: Board, ownerPid: PlayerId, inst: CardInst
         const level = currentLevel(src).level
         for (const effect of card(src.cardId).effects) {
             if (effect.kind !== "magicNegate") continue
-            if (!entryActive(board, ownerPid, src, effect, level)) continue
+            if (!entryActive(board, ownerPid, src, effect, level, inst)) continue
             for (const c of effect.colors ?? []) colors.add(c)
         }
     }
@@ -484,8 +487,8 @@ export function spiritHasFamily(
             // 【合体時】は entryActive が見る（BS30-X08-4 の付与も通す）
             // target:"self"（器BH）：発生源自身にしか付与しない。合体中のブレイヴの「このスピリットに」はホスト（symbolAddGrant の BS23-066 と同じ。BSC18-036-3）
             if (effect.target === "self") {
-                const toHost = effect.whileCombined === true && player.field.combinedBraves.includes(source)
-                if (toHost ? !bravesOf(player, inst).includes(source) : source.instanceId !== inst.instanceId) continue
+                const toHost = effect.whileCombined !== undefined && player.field.combinedBraves.includes(source)
+                if (toHost ? !hostsForWhileCombined(player, source, effect.whileCombined).includes(inst) : source.instanceId !== inst.instanceId) continue
             }
             // 器BH：familiesFromOwnField＝持ち主のフィールドのスピリットが（カード静的に）持つ系統すべてを動的に付与する
             // （付与系統の再帰を避けるため getCard(...).family の静的系統だけを見る）

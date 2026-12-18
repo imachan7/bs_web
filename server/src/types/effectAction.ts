@@ -89,9 +89,6 @@ export type BraveCombineChoice = "asked" | "spirit" | { hostId: string }
 export type MoveCardsCommon = {
     type: "moveCards"
     unlessSameNameOnField?: true
-    from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic"
-    alsoFrom?: "trash"
-    pendingZone?: Runtime<"hand" | "trash" | "fieldMagic">
     declinable?: true
     side?: "opponent"
     chooserIsTarget?: true
@@ -116,6 +113,10 @@ export type MoveCardsCount =
     | { countCounter: EffectCounter; count?: number | "all"; costBudget?: number }
 
 export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
+    // 手元からの召喚は summon の onlyFrom:"tegamoto" が持つので、こちらの from に手元は書けない
+    from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic"
+    alsoFrom?: "trash"
+    pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto"> // 内部用。召喚枝に "tegamoto" が入る経路は無い（alsoFrom は "trash" のみ）
     dest: "summon" | "summonOrPlace"
     picks?: CardPick[]
     slotPicked?: Runtime<(number | null)[]>
@@ -141,6 +142,10 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
 }
 
 export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
+    // from:"tegamoto"／alsoFrom:"tegamoto"＝手元から（「手元かトラッシュにある〜を手札に戻す」BS37-018。#1514）
+    from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
+    alsoFrom?: "trash" | "tegamoto"
+    pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto">
     dest: "hand" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "placeNexus" | "cast" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
     exact?: true
     exColor?: Color

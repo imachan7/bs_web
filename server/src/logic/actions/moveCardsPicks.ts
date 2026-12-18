@@ -42,7 +42,8 @@ export function moveCardsPicksCandidates(picks: CardPick[], candsForPick: PickCa
 export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: PickCandidateFn): void {
     const { state, owner, self, sourceName, chosenCardIndex } = ctx
     const pid = action.side === "opponent" ? opponentOf(owner) : owner
-    const from = action.pendingZone ?? action.from
+    // pendingZone の "tegamoto" は手札行き等の枝だけの値で、召喚の枝には入らない（#1514）
+    const from = action.pendingZone !== undefined && action.pendingZone !== "tegamoto" ? action.pendingZone : action.from
     const zone = zoneOf(state, pid, from)
 
     if (action.picksQueue !== undefined) {

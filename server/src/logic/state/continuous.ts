@@ -19,6 +19,7 @@ import {
     effectActiveOn,
     effectiveBp,
     effectSources,
+    hostsForWhileCombined,
     instBaseCost,
     instHasStaticKeyword,
     instAllCosts,
@@ -389,7 +390,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 for (const effect of getCard(brave.cardId).effects) {
                     if (effect.kind !== "keyword") continue
                     if (effect.keyword !== "armor" && effect.keyword !== "heavyArmor" && effect.keyword !== "superArmor") continue
-                    if (!entryActive(state, pid, brave, effect, braveLevel)) continue
+                    if (!entryActive(state, pid, brave, effect, braveLevel, host)) continue
                     // 【重装甲】も同じ理由でホストへ写す（hasHeavyArmorAgainst も state を受け取らない純粋述語。
                     // BS12-055 ゲッコ・グライダー＝【合体時】【重装甲：紫/黄】）。【超装甲】も同じ（BS26-058 等）
                     const granted =
@@ -459,8 +460,8 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
                 // whileCombined の合体中ブレイヴの「このスピリットに」はホスト（symbolAddGrant と同じ。BSC16-031-2）
                 const targets =
-                    effect.whileCombined === true && player.field.combinedBraves.includes(source)
-                        ? hostsOf(player, source)
+                    effect.whileCombined !== undefined && player.field.combinedBraves.includes(source)
+                        ? hostsForWhileCombined(player, source, effect.whileCombined)
                         : [source]
                 for (const target of targets) {
                     noteCoverage(effect, "grantTeams")
@@ -737,7 +738,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     // 「このスピリット」＝ホスト（合体スピリット）に付与する（BRAVE.md §12.3。vanillaAsGrant と同じ考え方）
                     const combinedBrave = player.field.combinedBraves.find((b) => b.instanceId === source.instanceId)
                     if (effect.whileCombined && combinedBrave) {
-                        for (const host of hostsOf(player, source)) {
+                        for (const host of hostsForWhileCombined(player, source, effect.whileCombined)) {
                             if (!host.namesAsContinuous) host.namesAsContinuous = []
                             noteCoverage(effect, "nameAsGrant")
                             if (!host.namesAsContinuous.includes(effect.nameIncludes)) {
@@ -855,8 +856,8 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     const targets =
                         effect.target === "ownAll"
                             ? fieldCandidates(player, effect.filter).filter((sp) => matchesTarget(state, pid, sp, effect.filter as ResolvedTargetFilter | undefined))
-                            : effect.whileCombined === true && player.field.combinedBraves.includes(source)
-                              ? hostsOf(player, source).filter((h) => matchesTarget(state, pid, h, effect.filter as ResolvedTargetFilter | undefined)) // 合体中のブレイヴの「このスピリットに」はホスト（BS23-066）。filter は「合体元が〜のとき」（BSC18-036-2）
+                            : effect.whileCombined !== undefined && player.field.combinedBraves.includes(source)
+                              ? hostsForWhileCombined(player, source, effect.whileCombined).filter((h) => matchesTarget(state, pid, h, effect.filter as ResolvedTargetFilter | undefined)) // 合体中のブレイヴの「このスピリットに」はホスト（BS23-066）。filter は「合体元が〜のとき」（BSC18-036-2）
                               : effect.filter !== undefined
                                 ? matchesTarget(state, pid, source, effect.filter as unknown as ResolvedTargetFilter)
                                     ? [source]

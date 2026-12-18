@@ -1170,11 +1170,14 @@ function doCombineBrave(state: GameState, pid: PlayerId, braveInstanceId: string
     const error = validateCombineBrave(state, pid, braveInstanceId, hostInstanceId)
     if (error) return error
     const player = state.players[pid]
-    const brave = findSpirit(player, braveInstanceId)
+    const brave =
+        findSpirit(player, braveInstanceId) ??
+        player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
     const host = battlers(player).find((sp) => sp.instanceId === hostInstanceId)
     if (!brave || !host) return "対象のカードが見つかりません"
     const moved = brave.cores
-    attachBrave(state, pid, host, brave)
+    attachBrave(state, pid, host, brave, { afterCombine: true })
+    if (state.pendingChoice !== null) return null
     // 効果以外でホストのコアが増えたので、相手の魔帝の寝所などで疲労する（ブレイヴQ&A Q7）
     if (moved > 0) {
         recordCorePlaced(state, host, false)

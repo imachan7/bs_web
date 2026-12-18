@@ -5,7 +5,7 @@
 // 書き換えはすべて「追加」で、元の見出しでも発揮する（Q24527 アタックシフト・Q1953 ドラグノ近衛兵・Q24677 ブレイブチャージ）。
 // 「アタック時効果になる」（印刷の側を変える）効果は今のプールに無い。出たら printedSides の側に足す
 import { noteCoverage } from "../coverage"
-import type { CardInstance, EffectDef, PlayerId, TriggerEvent } from "../../server/src/type"
+import type { CardInstance, EffectDef, PlayerId, TriggerEvent, WhileCombined } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectSources, currentLevel, instIsCombined } from "./level"
@@ -16,12 +16,12 @@ import { timedContentsOn } from "./constraints"
 import { ownColorSymbolsMet } from "./rensa"
 
 export type HeadingSide = "attack" | "block"
-type Headed = { trigger: TriggerEvent; heading?: "attack" | "block" | "attackOrBlock"; id?: string; whileCombined?: true }
+type Headed = { trigger: TriggerEvent; heading?: "attack" | "block" | "attackOrBlock"; id?: string; whileCombined?: WhileCombined }
 export type HeadingRewrites = { blockToAttack: boolean; attackToBlock: boolean; combinedAttackToBlock: boolean }
 
 // 見出しが『合体アタック時』か。データ上は『アタック時』の【合体時】と同じ形なので、印刷文で見分ける（両方の見出しを持つカードは無い）
-export function isCombinedAttackEntry(e: { id?: string; whileCombined?: true }): boolean {
-    return e.whileCombined === true && e.id !== undefined && card(e.id.slice(0, e.id.lastIndexOf("-e"))).effect.includes("合体アタック時")
+export function isCombinedAttackEntry(e: { id?: string; whileCombined?: WhileCombined }): boolean {
+    return e.whileCombined !== undefined && e.id !== undefined && card(e.id.slice(0, e.id.lastIndexOf("-e"))).effect.includes("合体アタック時")
 }
 
 export function printedSides(e: Headed): HeadingSide[] {

@@ -131,6 +131,7 @@ export const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
     rokutenRensha: { label: "六天連鎖", caption: "多色シンボル連鎖", color: "#D4A64A", style: "chain" },
     soloPart: { label: "ソロパート", caption: "ソウルコアで同名を守る", color: "#E0679A", style: "shield" },
     fuuin: { label: "封印", caption: "ソウルコアをライフに置く", color: "#E6A635", style: "soul" },
+    accel: { label: "アクセル", caption: "手札から使って手元に置く", color: "#E6A635", style: "speed" },
 }
 
 // 攻撃宣言の時点で演出を出すキーワード（優先度順）。アタック宣言そのもので効果が出るものだけ。

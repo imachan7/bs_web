@@ -1472,7 +1472,7 @@ const PICK_FIELD_NAMES = new Set([
     "pick", "picks", "milledPick", "magicPick", "hitCardPick", "placedPick",
     "guardIfHitCard", "summonedPick", "destroySelfIf", "until",
     "last", "lastAll", "ownMagicUsedThisTurn", "uTriggerHitCard",
-    "lastMilled", "ownTrashCards", "ownFieldMagics", "ownTrash",
+    "lastMilled", "ownTrashCards", "ownTegamotoCards", "ownFieldMagics", "ownTrash",
 ])
 
 function checkPickObject(
@@ -1791,17 +1791,34 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     prevCores = lv.cores
                 }
             }
-            const terms = c.braveCondition === undefined ? [] : Array.isArray(c.braveCondition) ? c.braveCondition : [c.braveCondition]
-            if (terms.length === 0) add(id, "brave なのに braveCondition（合体条件）が無い")
-            for (const t of terms) {
-                const keys = Object.keys(t as Record<string, unknown>)
-                if (keys.length === 0) add(id, "braveCondition の項が空")
-                for (const k of keys) {
-                    if (!["family", "kind", "minCost", "maxCost", "minSymbols", "symbolColor", "cardName", "vanilla", "keyword"].includes(k)) add(id, `braveCondition に未知のキー: ${k}`)
+            const checkCond = (label: string, cond: unknown): void => {
+                const terms = cond === undefined ? [] : Array.isArray(cond) ? cond : [cond]
+                if (terms.length === 0) add(id, `${label} が空`)
+                for (const t of terms) {
+                    const keys = Object.keys(t as Record<string, unknown>)
+                    if (keys.length === 0) add(id, `${label} の項が空`)
+                    for (const k of keys) {
+                        if (!["family", "kind", "minCost", "maxCost", "minSymbols", "symbolColor", "cardName", "vanilla", "keyword"].includes(k)) add(id, `${label} に未知のキー: ${k}`)
+                    }
                 }
             }
-        } else if (c.braveLevels !== undefined || c.braveCondition !== undefined) {
-            add(id, `type が ${String(c.type)} なのに braveLevels/braveCondition を持つ`)
+            if (c.braveCondition !== undefined && c.braveSlots !== undefined) {
+                add(id, "braveCondition と braveSlots は併用できない")
+            } else if (c.braveSlots !== undefined) {
+                const slots = c.braveSlots as { left?: unknown; right?: unknown }
+                if (slots.left === undefined || slots.right === undefined) {
+                    add(id, "braveSlots には left と right の両方が必要")
+                } else {
+                    checkCond("braveSlots.left", slots.left)
+                    checkCond("braveSlots.right", slots.right)
+                }
+            } else if (c.braveCondition === undefined) {
+                add(id, "brave なのに braveCondition（合体条件）が無い")
+            } else {
+                checkCond("braveCondition", c.braveCondition)
+            }
+        } else if (c.braveLevels !== undefined || c.braveCondition !== undefined || c.braveSlots !== undefined) {
+            add(id, `type が ${String(c.type)} なのに braveLevels/braveCondition/braveSlots を持つ`)
         }
 
         // --- 効果 ---

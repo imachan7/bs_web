@@ -203,8 +203,8 @@ export function classifyInstanceRole(view: GameView, me: PlayerId, inst: CardIns
             for (const e of getCard(src.cardId).effects) {
                 const levels = (e as { levels?: number[] | null }).levels ?? null
                 if (!effectActiveAtLevel(levels, srcLv)) continue
-                const gated = e as { whileCombined?: true }
-                if (!combinedBraveEntryOk(src, e) || !combinedGateOk(view, me, inst, gated)) continue
+                const gated = e as { whileCombined?: true | "left" | "right" }
+                if (!combinedBraveEntryOk(src, e) || !combinedGateOk(view, me, src, gated, inst)) continue
                 if (e.kind === "triggered" && e.trigger === "onAttack") hasAttackTrig = true
                 if ("action" in e && anyNode(e.action, (x) => x.type === "uTrigger")) hasUTrig = true
             }
@@ -315,7 +315,7 @@ function canPlayAnotherHandCardAfter(
 function braveHostAptitudeBonus(view: GameView, me: PlayerId, host: CardInstance | undefined): number {
     if (!host) return 0
     let bonus = 0
-    if (getCard(host.cardId).effects.some((e) => "whileCombined" in e && e.whileCombined === true)) {
+    if (getCard(host.cardId).effects.some((e) => "whileCombined" in e && e.whileCombined !== undefined)) {
         bonus += 12
     }
     const role = classifyInstanceRole(view, me, host)
@@ -647,8 +647,8 @@ function hasIntrinsicAttackGain(view: GameView, me: PlayerId, inst: CardInstance
             for (const e of getCard(src.cardId).effects) {
                 const levels = (e as { levels?: number[] | null }).levels ?? null
                 if (!effectActiveAtLevel(levels, srcLv)) continue
-                const gated = e as { whileCombined?: true }
-                if (!combinedBraveEntryOk(src, e) || !combinedGateOk(view, me, inst, gated)) continue
+                const gated = e as { whileCombined?: true | "left" | "right" }
+                if (!combinedBraveEntryOk(src, e) || !combinedGateOk(view, me, src, gated, inst)) continue
                 if (e.kind === "mustBlockGrant" && oppHasReady) return true
                 if (e.kind === "battleWon" && oppHasReady) return true
                 if (e.kind !== "triggered" || (e.trigger !== "onAttack" && e.trigger !== "onBattleStart")) continue
@@ -724,8 +724,8 @@ function attackOrderScore(
             for (const e of getCard(src.cardId).effects) {
                 const levels = (e as { levels?: number[] | null }).levels ?? null
                 if (!effectActiveAtLevel(levels, srcLv)) continue
-                const gated = e as { whileCombined?: true }
-                if (!combinedBraveEntryOk(src, e) || !combinedGateOk(view, me, inst, gated)) continue
+                const gated = e as { whileCombined?: true | "left" | "right" }
+                if (!combinedBraveEntryOk(src, e) || !combinedGateOk(view, me, src, gated, inst)) continue
                 if (e.kind === "mustBlockGrant") breaker = true
                 if (e.kind !== "triggered" || (e.trigger !== "onAttack" && e.trigger !== "onBattleStart")) continue
                 if (e.oncePerTurn && src.triggeredUsedTurn?.[e.id] === view.turn) continue
