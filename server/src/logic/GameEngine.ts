@@ -7,6 +7,7 @@ import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { paySelfCoreToVoidToll } from "./selfCoreVoidToll"
 import { takeFromTrash } from "./zones/trash"
 import { recordLifeLoss, settleAllLifeZero, settleLifeZero } from "./lifeGate"
+import { takeLifeCores } from "./lifeCores"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { askSurchargePay, payFreeSummonSurcharge, payVoidToll } from "./summonSurcharge"
 import { consumeHandCostDelta, consumeSummonCostSetOnce, consumeSummonPayByNexusExhaust, noteSummonExtraDiscard, summonExtraDiscardPlan } from "./summonCostRules"
@@ -1757,16 +1758,16 @@ export function finishBlockDeclaration(state: GameState, pid: PlayerId, instance
             }
             if (c.cost === "lifeCoreToReserve") {
                 if (c.ultimateOnly && getCard(declared.cardId).type !== "ultimate") continue
-                blockerPlayer.life -= c.count
-                recordLifeLoss(state, pid, c.count, null, "cost")
-                blockerPlayer.reserve += c.count
-                log(state, `${blockerPlayer.name}はブロックのためライフのコア${c.count}個をリザーブに置いた。（残りライフ${blockerPlayer.life}）`)
+                const { taken } = takeLifeCores(state, pid, c.count, "reserve")
+                recordLifeLoss(state, pid, taken, null, "cost")
+                blockerPlayer.reserve += taken
+                log(state, `${blockerPlayer.name}はブロックのためライフのコア${taken}個をリザーブに置いた。（残りライフ${blockerPlayer.life}）`)
                 if (settleLifeZero(state, pid) === "lost") {
                     state.battle = null
                     return null
                 }
                 // この支払いで減ったライフのバーストだけ発動できない（Q4851の続き。BS26-016-2）
-                fireFieldEventTriggers(state, pid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeLossByNoOwnBurst: true, lifeReduced: c.count, lifeLossCause: { pid, kind: "cost" } })
+                fireFieldEventTriggers(state, pid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeLossByNoOwnBurst: true, lifeReduced: taken, lifeLossCause: { pid, kind: "cost" } })
                 continue
             }
             for (let i = 0; i < c.count; i++) {

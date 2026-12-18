@@ -346,6 +346,11 @@ export function assertSoulCoreConsistent(state: GameState): string | null {
         }
         // 除外（ソウルドライブ）はどのゾーンの数値にも含まれない
         if (soul.zone === "removed") continue
+        // ライフ（【封印】Q988）はライフの数に含まれる
+        if (soul.zone === "life") {
+            if (p.life < 1) return `${pid}の[ソウルコア]がライフを指しているのにライフが空`
+            continue
+        }
         const insts = p.field
         const inst =
             insts.spirits.find((s) => s.instanceId === soul.instanceId) ??

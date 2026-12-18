@@ -997,7 +997,7 @@ export function placeCoresOnSpirit(
     inst.cores += baseCount
     if (bonus > 0) {
         if (hasVoidCoreFromLife(state)) {
-            const taken = takeReplacedVoidCores(state, ownerPid, inst, getCard(inst.cardId).type, bonus)
+            const taken = takeReplacedVoidCores(state, ownerPid, inst, getCard(inst.cardId).type, bonus, "instance", inst.instanceId)
             if (taken > 0) {
                 inst.cores += taken
                 log(

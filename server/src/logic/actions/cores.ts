@@ -167,7 +167,7 @@ const coreDrainAllOthersHandler: ActionHandler<"coreDrainAllOthers"> = (ctx, act
                     `${sourceName}：この効果で${destroyed}体が消滅したため、自分はデッキから${destroyed}枚ドローした。`,
                 )
             } else if (hasVoidCoreFromLife(state)) {
-                const placed = takeReplacedVoidCores(state, owner, self, srcType, destroyed)
+                const placed = takeReplacedVoidCores(state, owner, self, srcType, destroyed, "instance", self.instanceId)
                 if (placed > 0) {
                     self.cores += placed
                     log(

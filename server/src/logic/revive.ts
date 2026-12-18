@@ -16,6 +16,7 @@ import { coreZoneChoiceId } from "../../../shared/rules/activation"
 import { askSummonCores, summonCoreOptions, summonPayPlan } from "./summonCores"
 import { askCostPay, askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "./summonSurcharge"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "./lifeGate"
+import { takeLifeCores } from "./lifeCores"
 import type { CardData, CardInstance, CardType, Color, PendingChoice, DestroyContext, EffectDef, GameState, Phase, PlayerId, ResolvedTargetFilter } from "../type"
 import { millAllowed, noteMilled } from "./zones/mill"
 import { trashUnderCards } from "./zones/underCards"
@@ -1236,34 +1237,34 @@ function tryReviveOnDestroy(
             // ただし「ライフは0にならない」が働いている間は払って0にできない＝支払い不可（2026-09-16 ユーザー確定）
             if (player.life <= 0) return false
             if (!canPayLife(state, lifeCostQuery(ownerPid, 1, inst))) return false
-            player.life -= 1
-            recordLifeLoss(state, ownerPid, 1, inst, "cost")
-            log(state, `${player.name}はライフのコア1個をボイドに置いた。（残りライフ${player.life}）`)
-            if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1, lifeLossCause: { pid: ownerPid, kind: "cost" } })
+            const { taken } = takeLifeCores(state, ownerPid, 1, "void")
+            recordLifeLoss(state, ownerPid, taken, inst, "cost")
+            log(state, `${player.name}はライフのコア${taken}個をボイドに置いた。（残りライフ${player.life}）`)
+            if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "cost" } })
             return true
         }
         // 器AR：BS13-036星鳥クージャ「自分のライフのコア1個を自分のリザーブに置くことで」
         if (effect.cost?.ownLifeOneToReserve) {
             if (player.life <= 0) return false
             if (!canPayLife(state, lifeCostQuery(ownerPid, 1, inst))) return false
-            player.life -= 1
-            recordLifeLoss(state, ownerPid, 1, inst, "cost")
-            player.reserve += 1
-            log(state, `${player.name}はライフのコア1個を自分のリザーブに置いた。（残りライフ${player.life}）`)
-            if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1, lifeLossCause: { pid: ownerPid, kind: "cost" } })
+            const { taken } = takeLifeCores(state, ownerPid, 1, "reserve")
+            recordLifeLoss(state, ownerPid, taken, inst, "cost")
+            player.reserve += taken
+            log(state, `${player.name}はライフのコア${taken}個を自分のリザーブに置いた。（残りライフ${player.life}）`)
+            if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "cost" } })
             return true
         }
         // F29（BS33-046-1）：自分のライフのコア1個をこのスピリット自身に置く。noOwnBurst 付きなら自分のバーストは発動できない
         if (effect.cost?.ownLifeOneToSelf) {
             if (player.life <= 0) return false
             if (!canPayLife(state, lifeCostQuery(ownerPid, 1, inst))) return false
-            player.life -= 1
-            recordLifeLoss(state, ownerPid, 1, inst, "cost")
-            inst.cores += 1
-            log(state, `${player.name}はライフのコア1個を${getCard(inst.cardId).name}に置いた。（残りライフ${player.life}）`)
+            const { taken } = takeLifeCores(state, ownerPid, 1, "instance", { toInstanceId: inst.instanceId })
+            recordLifeLoss(state, ownerPid, taken, inst, "cost")
+            inst.cores += taken
+            log(state, `${player.name}はライフのコア${taken}個を${getCard(inst.cardId).name}に置いた。（残りライフ${player.life}）`)
             if (settleLifeZero(state, ownerPid) !== "lost") {
                 fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, {
-                    lifeReduced: 1,
+                    lifeReduced: taken,
                     lifeLossCause: { pid: ownerPid, kind: "cost" },
                     ...(effect.cost.noOwnBurst === true ? { lifeLossByNoOwnBurst: true } : {}),
                 })
@@ -1311,15 +1312,15 @@ function tryReviveOnDestroy(
             // Q4730：lifeDamageToVoid の付与（BS24-X02 Lv2-3）が【呪滅撃】のコストにも効くときはボイドへ。
             // 付与のない既存カード（BS14-X02）はトラッシュのまま
             const toVoid = activeConstraintsWithSource(state, ownerPid, inst).some((c) => c.constraint.type === "lifeDamageToVoid" && c.alsoJumetsugekiCost === true)
-            oppPlayer.life -= 1
-            recordLifeLoss(state, oppPid, 1, inst, "cost")
-            if (toVoid) log(state, `${oppPlayer.name}はライフのコア1個をボイドに置いた。（残りライフ${oppPlayer.life}）`)
+            const { taken } = takeLifeCores(state, oppPid, 1, toVoid ? "void" : "trash")
+            recordLifeLoss(state, oppPid, taken, inst, "cost")
+            if (toVoid) log(state, `${oppPlayer.name}はライフのコア${taken}個をボイドに置いた。（残りライフ${oppPlayer.life}）`)
             else {
-                oppPlayer.trashCores += 1
-                log(state, `${oppPlayer.name}はライフのコア1個をトラッシュに置いた。（残りライフ${oppPlayer.life}）`)
+                oppPlayer.trashCores += taken
+                log(state, `${oppPlayer.name}はライフのコア${taken}個をトラッシュに置いた。（残りライフ${oppPlayer.life}）`)
             }
             // 王都は相手の効果で0になる瞬間も守る（コスト自体は支払われたうえで0を回避する）
-            if (settleLifeZero(state, oppPid) !== "lost") fireFieldEventTriggers(state, oppPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1, lifeLossCause: { pid: ownerPid, kind: "effect" } })
+            if (settleLifeZero(state, oppPid) !== "lost") fireFieldEventTriggers(state, oppPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "effect" } })
             return true
         }
         // BS14-X05神獣鳥アン・ズール：「自分のバースト1つを破棄することで」。
@@ -1402,7 +1403,7 @@ function tryReviveOnDestroy(
         // 「ボイドからコアを増やせない」制限（coreGainCap）で置けなければ支払い不可
         if (effect.cost?.voidOneToSelf) {
             if (hasVoidCoreFromLife(state)) {
-                const taken = takeReplacedVoidCores(state, ownerPid, source ?? inst, costSourceType(source), 1)
+                const taken = takeReplacedVoidCores(state, ownerPid, source ?? inst, costSourceType(source), 1, "instance", inst.instanceId)
                 if (taken < 1) return false
                 inst.cores += 1
                 log(state, `${getCard(inst.cardId).name}：ライフからコア1個を置いた。`)
@@ -1673,7 +1674,7 @@ function tryReviveOnDestroy(
         // BS15-030愛の女神ロヴンLv2：復活成立とセットで、場を離れる前にボイドからコアをリザーブへ置く
         if (effect.alsoVoidCoreToReserve) {
             if (hasVoidCoreFromLife(state)) {
-                const placed = takeReplacedVoidCores(state, ownerPid, source, getCard(source.cardId).type, effect.alsoVoidCoreToReserve)
+                const placed = takeReplacedVoidCores(state, ownerPid, source, getCard(source.cardId).type, effect.alsoVoidCoreToReserve, "reserve")
                 if (placed > 0) {
                     player.reserve += placed
                     log(state, `${sourceName}：ライフからコア${placed}個を${player.name}のリザーブに置いた。`)
@@ -1817,7 +1818,7 @@ function tryReviveOnDestroy(
             const name = getCard(inst.cardId).name
             if (effect.alsoVoidCoreToReserve) {
                 if (hasVoidCoreFromLife(state)) {
-                    const placed = takeReplacedVoidCores(state, ownerPid, source, getCard(source.cardId).type, effect.alsoVoidCoreToReserve)
+                    const placed = takeReplacedVoidCores(state, ownerPid, source, getCard(source.cardId).type, effect.alsoVoidCoreToReserve, "reserve")
                     if (placed > 0) {
                         player.reserve += placed
                         log(state, `${getCard(source.cardId).name}：ライフからコア${placed}個を${player.name}のリザーブに置いた。`)
