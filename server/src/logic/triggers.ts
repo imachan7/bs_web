@@ -11,6 +11,7 @@ import { levelStillMet } from "./levelRecheck"
 // CommonJS の循環require（関数宣言はホイストされ、呼び出しは対戦処理中＝読み込み完了後）で安全に動く。
 // 呼び出し側の互換のため、EffectModules.ts がここの export を再エクスポートしている
 import { noteCoverage } from "../../../shared/coverage"
+import { unknownCondition } from "../../../shared/unknownCondition"
 import { markPays } from "./actions/pay"
 import { wrapWithRepeat } from "./actions/combinedAttackRepeat"
 import type {
@@ -619,6 +620,38 @@ export function hasGrantedTrigger(state: GameState, owner: PlayerId, inst: CardI
     return collectGrantedTriggerActions(state, owner, inst, event, undefined, undefined, wasAttacker, byOpponent).length > 0 || timedContentsOn(state, inst).some((c) => c.type === "grantTrigger" && c.trigger === event)
 }
 
+// 付与された誘発（effectGrant.granted）の発火条件の判定（#1523 PR5。型ごとに1関数）。
+// 文字列の条件は破壊時点で決めた事実（ctx）で見る。運ばれてこない経路（hasGrantedTrigger の
+// 持ち主確認や、ブレイヴだけの破壊）では発火しない。解決時に state.battle を読まない
+function grantedTriggerConditionMet(
+    state: GameState,
+    cond: NonNullable<Extract<EffectDef, { kind: "effectGrant" }>["granted"]["condition"]>,
+    ctx: {
+        targetInstanceId: string | undefined
+        wasAttacker: boolean | undefined // onDestroy・onBattleEnd：この個体がアタッカーだったか（BS14-032・BS31-044）
+        byOpponent: boolean | undefined // 相手によって破壊されたか（onDestroy限定。BS30-028-1）
+    },
+): boolean {
+    if (cond === "selfWasAttacker") return ctx.wasAttacker === true
+    if (cond === "selfDestroyedByOpponent") return ctx.byOpponent === true
+    if (typeof cond === "object" && "targetMaxCost" in cond) {
+        // BS07ライフセービング＝コスト3以下をブロックしたとき。fireTrigger が渡す
+        // targetInstanceId（onBlock ならアタッカー）を見る
+        if (ctx.targetInstanceId === undefined) return false
+        const found = findSpiritAny(state, ctx.targetInstanceId)
+        if (!found) return false
+        return instMatchesCostFilter(found.inst, { max: cond.targetMaxCost })
+    }
+    if (typeof cond === "object" && "targetMaxBp" in cond) {
+        if (ctx.targetInstanceId === undefined) return false
+        const found = findSpiritAny(state, ctx.targetInstanceId)
+        if (!found) return false
+        return effectiveBp(state, found.pid, found.inst) <= cond.targetMaxBp
+    }
+    const _exhaustive: never = cond
+    return unknownCondition("effectGrant.granted", _exhaustive)
+}
+
 // fireTrigger 用: 持ち主(owner)フィールドの kind:"effectGrant" 発生源から、selfInstance に
 // 継続付与された誘発効果（trigger一致）のアクション一覧を集める（アルカナビースト・ケン）。
 // grantId は granted.oncePerTurn の付与だけに付き、値は付与エントリの id（ターン1回の記録のキー）
@@ -647,25 +680,10 @@ function collectGrantedTriggerActions(
             // 貸す効果（lendFrom）は、貸すエントリ自身の見出しで発揮の時を決める（下）
             if (effect.lendFrom === undefined && effect.granted.trigger !== event) continue
             if (!grantReaches(state, owner, source, effect, selfInstance)) continue
-            // 付与された誘発の発火条件。selfWasAttacker（BS14-032）は targetInstanceId を要しないので別分岐にする。
-            // 破壊時点で決めた wasAttacker が真のときだけ発火する。運ばれてこない経路（hasGrantedTrigger の
-            // 持ち主確認や、ブレイヴだけの破壊）では発火しない。解決時に state.battle を読まない
-            if (effect.granted.condition === "selfWasAttacker") {
-                if (wasAttacker !== true) continue
-            } else if (effect.granted.condition === "selfDestroyedByOpponent") {
-                // 『相手によるこのスピリットの破壊時』（BS30-028-1）。破壊時点で決めた byOpponent が
-                // 真のときだけ発火する（運ばれてこない経路では発火しない。selfWasAttacker と同じ筋）
-                if (byOpponent !== true) continue
-            } else if (effect.granted.condition !== undefined) {
-                // BS07ライフセービング＝コスト3以下をブロックしたとき。fireTrigger が渡す
-                // targetInstanceId（onBlock ならアタッカー）を見る
-                if (targetInstanceId === undefined) continue
-                const found = findSpiritAny(state, targetInstanceId)
-                if (!found) continue
-                if ("targetMaxCost" in effect.granted.condition) {
-                    if (!instMatchesCostFilter(found.inst, { max: effect.granted.condition.targetMaxCost })) continue
-                } else if (effectiveBp(state, found.pid, found.inst) > effect.granted.condition.targetMaxBp) continue
-            }
+            if (
+                effect.granted.condition !== undefined &&
+                !grantedTriggerConditionMet(state, effect.granted.condition, { targetInstanceId, wasAttacker, byOpponent })
+            ) continue
             if (effect.lendFrom !== undefined) {
                 const holders = effect.lendFrom === "self" ? [selfInstance] : bravesOf(state.players[owner], source)
                 const lv = effect.lendFrom === "self" ? currentLevel(selfInstance).level : sourceLevel

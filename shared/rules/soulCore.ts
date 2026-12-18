@@ -7,6 +7,7 @@ import type { SoulCoreZoneCond } from "../../server/src/types/soulCoreCond"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { cardHasTeam, hostsOf } from "./level"
+import { unknownCondition } from "../unknownCondition"
 
 // この個体（合体中のブレイヴならホスト）に[ソウルコア]が置かれているか（部品 A・B 共通）
 export function instanceHasSoulCore(board: Board, inst: CardInstance): boolean {
@@ -41,10 +42,35 @@ export function soulCoreInZone(
     pid: PlayerId,
     spec: SoulCoreZoneCond,
 ): boolean {
-    const targetPid: PlayerId = spec.whose === "own" ? pid : pid === "p1" ? "p2" : "p1"
+    // whose／zone は文字列 union なので switch で列挙し、値を足して判定を書き忘れたら
+    // 型検査で落とす（#1523 PR5）
+    let targetPid: PlayerId
+    switch (spec.whose) {
+        case "own":
+            targetPid = pid
+            break
+        case "opponent":
+            targetPid = pid === "p1" ? "p2" : "p1"
+            break
+        default: {
+            const _exhaustive: never = spec.whose
+            return unknownCondition("SoulCoreZoneCond.whose", _exhaustive)
+        }
+    }
     const soul = board.players[targetPid].soulCore
     if (soul === null || soul === undefined) return false
-    return spec.zone === "field" ? soul.zone === "instance" : soul.zone === spec.zone
+    switch (spec.zone) {
+        case "field":
+            return soul.zone === "instance"
+        case "reserve":
+        case "trash":
+        case "life":
+            return soul.zone === spec.zone
+        default: {
+            const _exhaustive: never = spec.zone
+            return unknownCondition("SoulCoreZoneCond.zone", _exhaustive)
+        }
+    }
 }
 
 // 行き先 to に応じて、指定の場所（リザーブ／トラッシュ／場の個体）から取り除けるコアの総数を返す。
