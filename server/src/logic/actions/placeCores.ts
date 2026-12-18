@@ -145,7 +145,7 @@ function takeFromSource(
                 settleLifeZero(state, owner)
                 return taken
             }
-            return takeReplacedVoidCores(state, owner, self, srcType, amount, lifeDest?.dest ?? "void", lifeDest?.toInstanceId)
+            return takeReplacedVoidCores(state, owner, self, srcType, amount, lifeDest?.dest ?? "void", lifeDest?.toInstanceId, includeSoul)
         // 案B-inside: 通常コアだけを取る場合は normal*Of を上限にする。includeSoul 指定時はソウルコアも含めて数値から引く（ポインタ更新は呼び出し側）
         case "reserve": {
             const avail = includeSoul ? player.reserve : normalReserveOf(player)
@@ -280,12 +280,13 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
             t = candidates.find((c) => chosen.includes(c.instanceId)) ?? candidates[0]!
         }
         let includeSoulThis = false
-        if (action.from === "life" && action.downTo !== undefined) {
+        if (action.from === "life" && (action.downTo !== undefined || action.replacedFromVoid === true)) {
+            const needForChoice = action.downTo !== undefined ? left : Math.min(left, availableReplacedLifeCores(state, owner, self, ctx.srcType, left))
             if (soulAnswered) {
                 includeSoulThis = soulFromLifeOnce
                 soulAnswered = false
                 soulFromLifeOnce = false
-            } else if (needsLifeSoulChoice(state, owner, left, "instance")) {
+            } else if (needsLifeSoulChoice(state, owner, needForChoice, "instance")) {
                 requestChoice(
                     state,
                     owner,
@@ -641,18 +642,18 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         state.players[owner].field.spirits.includes(t) ||
         state.players[owner].field.ultimates.includes(t) ||
         state.players[owner].field.nexuses.includes(t)
-    const lifeDownTo = action.from === "life" && action.downTo !== undefined && action.to !== "life" && action.to !== "deckSide"
+    const lifeFrom = action.from === "life" && (action.downTo !== undefined || action.replacedFromVoid === true) && action.to !== "life" && action.to !== "deckSide"
     const zoneHasSoul =
         action.from === "reserve"
             ? soulCoreInReserve(player)
             : action.from === "trash"
               ? soulCoreInTrash(player)
-              : lifeDownTo
+              : lifeFrom
                 ? player.soulCore?.zone === "life"
                 : false
     const ownTargetCount = targetsFinal.filter(isOwnTarget).length
     let includeSoul = false
-    if ((canMoveSoulFromZone(action) || lifeDownTo) && zoneHasSoul && perTarget >= 1 && ownTargetCount > 0) {
+    if ((canMoveSoulFromZone(action) || lifeFrom) && zoneHasSoul && perTarget >= 1 && ownTargetCount > 0) {
         const normalAvail =
             action.from === "reserve"
                 ? normalReserveOf(player)

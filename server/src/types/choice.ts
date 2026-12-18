@@ -246,7 +246,7 @@ export interface PendingChoice {
         effectId: string
         sourceInstanceId: string
         context?: DestroyContext
-        costOptions?: { label: string; cardId?: string }[] // alsoFromTegamoto の破棄元選び（kind:"option"）。cardId なし＝手札から、あり＝手元のそのマジック
+        costOptions?: { label: string; cardId?: string; soulFromLife?: boolean }[] // alsoFromTegamoto の破棄元選び／ライフの[ソウルコア]選択（kind:"option"）。soulFromLife あり＝ライフの[ソウルコア]選択、cardId なし＝手札から、あり＝手元のそのマジック
     }
     reviveDestination?: {
         // 復活で手札に入ったカードの行き先の選択（action は解決しない）。options は["手札に残す","デッキの上に置く"]
@@ -377,6 +377,15 @@ export interface PendingChoice {
         blockerPid: PlayerId
         blockerInstanceId: string
         destroyTollIndex?: number // 疲労でなく破壊（blockCost destroyOwnSpirit）。blockDestroyTolls の何番目の破壊か
+    }
+    blockLifeSoulPick?: {
+        // ブロックの追加コスト（blockCost lifeCoreToReserve。BS26-016）でライフの[ソウルコア]を含めるかの選択待ち。
+        // **action は解決しない**。答えを soulAnswers に足して finishBlockDeclaration をやり直す
+        blockerPid: PlayerId
+        instanceId: string
+        directed: boolean
+        coBlockerInstanceId?: string
+        soulAnswers: boolean[]
     }
     attackEffectsToll?: {
         // BS20-072 Lv2：アタックした側がリザーブのコア1個をトラッシュに置くかの確認待ち。**action は解決しない**。

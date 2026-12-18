@@ -1966,6 +1966,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/state/vanishSave.ts
 
 - `vanishSaveApplicable`（fn）：この個体へのこの除去に効く vanishSaveByPay（この除去で維持コアを割り、払えるもの）。removeCores アクションの確認に使う
+- `VanishPayAnswer`（型）
 - `vanishSaveFor`（fn）：消滅の直前（coreRemoval.ts の wouldDeplete の地点）で呼ぶ。true＝コアを置いて回復状態で残る（消滅しない）
 
 ## server/src/logic/stepTriggers.ts

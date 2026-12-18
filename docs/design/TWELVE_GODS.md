@@ -58,6 +58,13 @@
 
 段1 に「読み」の行は無い。
 
+### 1.5 実装（済み 12-18。#1501・#1516・#1525・#1530）
+
+- ライフからコアを外すのは `server/src/logic/lifeCores.ts` の `takeLifeCores` だけ。`SoulCoreLocation` に `{ zone: "life" }`。行き先 `"void"`（元からボイド）は通常のコアだけ（Q991）、`"redirectedVoid"`（行き先を変える効果でボイド）はソウルコアを選べばリザーブへ（Q22727・Q22728）
+- 両方あり通常のコアだけで足りるときは持ち主に聞く（`needsLifeSoulChoice`／`lifeSoulInclusionDecision`）。アタックは内部専用のアクション `applyAttackLifeDamageInternal`、効果は答えを action に載せて再開、復活のコストは `reviveCostPick` の選択肢、ブロックのコストは `PendingChoice.blockLifeSoulPick`
+- 【封印】は `moveSoulCore to:"life"`、【封印時】は条件 `soulCoreIn` の zone `"life"`、出来事は `ownKeywordActivated` の keyword `"fuuin"`（内部専用 `fuuinActivated`）
+- 簡略化：陰陽童の置換のうち同期の処理から呼ばれる3経路（13枚）は聞かず通常のコアから先に使う（ユーザー了承 12-18。card-notes.json に注記）
+
 ## 2. 【アクセル】
 
 ### 2.1 規則（公式）
@@ -79,6 +86,12 @@
 ### 2.3 読み
 
 段2 に入るときに、マジック1枚・ネクサス1枚・ブレイヴ2枚の【アクセル】を Q&A と並べて詰める。
+
+### 2.4 実装（済み 12-18。#1506・#1517・#1519）
+
+- `handActivated` の `cost` に `{ pay; reduction }`、`timing` に `"main"`。コストは `shared/cost.ts` の `handAbilityEffectiveCost`。使っている間はマジックの使用中の置き場に乗せ、`redirectUsedMagic { to: "tegamoto" }` で手元へ（マジックの使用にはしない。Q999）
+- 絞り込みの軸 `hasAccel: true`（判定は `cardHasAccel` だけ）、counter `ownTegamotoCards`、moveCards の from に `"tegamoto"`。「【アクセル】の効果発揮後」は `ownKeywordActivated` の keyword `"accel"`（手元に置いた直後。断ったら起こさない Q1006）
+- 既知の狭い食い違い：【アクセル】を持つマジックを通常のマジックとして使い、別の効果で手元に置いたときも出来事が出る（取り込み待ちに1枚。そのカードを入れる段で直す。#1519）
 
 ## 3. 異魔神ブレイヴ
 
@@ -111,6 +124,12 @@
 | 異魔神と合体しているスピリットは、ほかのブレイヴと合体できない | Q577 |
 
 分け方：3a＝`braveSlots`・枠を選ぶ合体と2体目・`whileCombined` の枠・`braveBothSlots`（器3つ）／3b＝離れるとき・コア・疲労・スピリット状態の制限・ほかのブレイヴと合体できない／【マイユニット】は段4。
+
+### 3.2 実装（済み 12-18。#1520・#1528）
+
+- 判定は `shared/rules/imajin.ts`（`isImajinBrave`・`braveBothSlotsMet`）。`whileCombined` の枠は `combinedGateOk`／`hostsForWhileCombined`
+- 疲労しないのは `exhaustGate.ts` ほか疲労を写す所、アタックできないのは `shared/rules/attack.ts` の `instCantAttack`（画面とサーバーで共有）、ブロックは `cantBlockReason`、ほかのブレイヴと合体できないのは `canCombineBraveCount`
+- 残り：3c 左右の入れ替え（Q576）
 
 ## 4. 小さいキーワード
 
