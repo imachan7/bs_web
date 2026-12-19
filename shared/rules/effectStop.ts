@@ -170,7 +170,7 @@ export function hasCombinedEffectsUsable(board: Board, pid: PlayerId, inst: Card
 type TurnSide = "own" | "opponent" | "both"
 
 // 「発揮する」エントリか：誘発・起動・Uトリガー（のエントリ）は真、継続効果・召喚ルートは偽。
-// 真＝effectDefTrigger.ts の24種＋activated／handActivated／braveTriggerCounter／magic。
+// 真＝effectDefTrigger.ts の24種＋activated／handActivated／triggerCounterSummon／magic。
 // 偽＝effectDefContinuous.ts（aura／globalConstraint／keyword 等）・effectDefCost.ts・keyword／trashImmunity・
 // effectDef.ts の継続系（funsaiOnBlock 等）・召喚ルート（flashSummonFromHand／altSummonFromHand／battleSwapSummon）。
 // kind が無い・未知の kind は偽（安全側：何も変えない）
@@ -202,7 +202,7 @@ const NON_CONTINUOUS_KINDS: ReadonlySet<string> = new Set([
     "extraStepAfterAttackStep",
     "activated",
     "handActivated",
-    "braveTriggerCounter",
+    "triggerCounterSummon",
     "magic",
 ])
 

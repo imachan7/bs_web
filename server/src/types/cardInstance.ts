@@ -111,7 +111,7 @@ export interface CardInstance {
     colorsAsContinuous?: Color[] // 継続的な「〜の色としても扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（百面相のフラットフェイス／妖精ティングリー）
     colorOverrideContinuous?: Color[] // 継続的な「色とシンボルは◯として扱う」置き換え（colorAs replace:true）。元の色・シンボルを置き換える（BS34-036）
     teamsAsContinuous?: string[] // 継続的な「チーム：◯◯としても扱う」上書き。refreshLevelAsOverridesが毎回再計算する（grantTeams。BS28-038）
-    symbolsForSummonReduction?: { symbols: Color[]; pick?: CardPick } // 「召喚の軽減計算のあいだだけ」置き換わるシンボル（kind:"symbolFix" の summonReductionOnly。countSymbols が forSummon のときだけ読む。BS11-039 天使ティアエル）。pick があるときは召喚中のカードが pick に合うときだけ固定し（BS30-068-1）、pick が無いときは従来どおりスピリットカードの召喚でのみ読む
+    symbolsForSummonReduction?: { symbols: Color[]; pick?: CardPick } | { designatedCount: number; pick: CardPick } // 「召喚の軽減計算のあいだだけ」置き換わるシンボル（kind:"symbolFix" の summonReductionOnly。countSymbols が forSummon のときだけ読む。BS11-039 天使ティアエル）。pick があるときは召喚中のカードが pick に合うときだけ固定し（BS30-068-1）、pick が無いときは従来どおりスピリットカードの召喚でのみ読む
     symbolsOverrideContinuous?: Color[] // 継続的な「シンボルを◯個に固定する」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（kind:"symbolFix"）。instanceSymbolCount / countSymbols が、カード静的なsymbolの代わりにこちらを見る（BS08海底に眠りし古代都市）
     symbolsAddedContinuous?: Color[] // 継続的な「シンボルを追加する」（kind:"symbolAddGrant"。BS12初出）。symbolsOverrideContinuousと異なり**加算**で、固定値が有る個体でも固定値+追加分になる。instanceSymbolCount / countSymbols の両方がこの配列の長さぶんを加算する
     alsoCostsWhenDestroyed?: number[] // 「破壊されたとき、このコストとしても扱う」値（kind:"alsoCostGrant" の whenDestroyedOnly。【不死】の引き金コスト判定だけが読む。BS11-064 闇の聖剣Lv1）
@@ -141,6 +141,7 @@ export interface CardInstance {
     // EffectModules.refreshLevelAsOverridesが毎回全消去→再構築する。hasArmorAgainstが参照する（BS05白夜の虚空Lv2）
     braveImmuneAll?: true // kind:"braveImmuneGrant"のscope:"all"分。相手のブレイヴの効果を色不問で受けない。EffectModules.refreshLevelAsOverridesが毎回全消去→再構築し、shared/rules.hasBraveImmuneAgainstが参照する（BS12-028セイルフィッシュLv2）
     braveImmuneMatchArmorColors?: true // kind:"braveImmuneGrant"のscope:"matchArmorColors"分。自身が持つ【装甲】の色と一致する相手のブレイヴの効果だけ受けない（BS12-067月光集める塔Lv2）
+    braveImmuneMatchArmorFamilyColors?: true // kind:"braveImmuneGrant"のscope:"matchArmorFamilyColors"分。効果名に「装甲」と入っている効果（【装甲】【重装甲】【超装甲】）で指定された色の相手のブレイヴの効果だけ受けない（BS39-RV033月光集める塔【封印時】Lv2）
     grantedMagicNegate?: Extract<EffectDef, { kind: "magicNegate" }>[] // kind:"effectEntryGrant"で継続付与されたmagicNegateエントリ。EffectModules.refreshLevelAsOverridesが毎回全消去→再構築し、triggers.findMagicNegateSourceがcard自身のeffectsと合わせて走査する（BS12-068光の聖剣Lv1）
     timedSymbolLoss?: (SymbolMark | "god")[] // このターンの間、指定したシンボルを1つ失う（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）。その色のシンボルを持たなければ無変化
     returnToDeckBottomAtEndStep?: boolean // このスピリットはエンドステップに持ち主のデッキの下へ戻る

@@ -138,19 +138,32 @@ export function heavyArmorColorsOf(inst: CardInstance, board?: Board): Color[] {
 
 // 第3の耐性軸：相手のブレイヴの効果を受けない（kind:"braveImmuneGrant"）。装甲/重装甲とは別枠
 // （BS12_PLAN.md §1 の1と同じ線引き）。scope:"all"は色不問、scope:"matchArmorColors"は
-// **対象自身が持つ【装甲】の色**と一致するときだけ防ぐ（このスピリット自身の装甲色を都度参照する）
+// **対象自身が持つ【装甲】の色**と一致するときだけ防ぐ（このスピリット自身の装甲色を都度参照する）。
+// scope:"matchArmorFamilyColors"は効果名に「装甲」と入っている効果（【装甲】【重装甲】【超装甲】）
+// で指定された色すべて（BS39-RV033）。静的・付与・一時付与のどれで持っていても数える
 export function hasBraveImmuneAgainst(inst: CardInstance, sourceColors: Color[] | undefined, board?: Board): boolean {
     if (inst.braveImmuneAll) return true
-    if (inst.braveImmuneMatchArmorColors) {
+    const family = inst.braveImmuneMatchArmorFamilyColors === true
+    if (inst.braveImmuneMatchArmorColors || family) {
         if (sourceColors === undefined || sourceColors.length === 0) return false
+        if (instEffectsSuppressed(inst)) return false
+        const keywords = family ? ["armor", "heavyArmor", "superArmor"] : ["armor"]
         const level = currentLevel(inst).level
         const ownArmorColors: Color[] = []
-        for (const e of card(inst.cardId).effects) {
-            if (e.kind !== "keyword" || e.keyword !== "armor") continue
-            if (!(board !== undefined ? effectActiveOnBoard(board, battlerOwnerOf(board, inst), inst, e, level) : effectActiveOn(inst, e, level))) continue
-            for (const c of e.colors ?? []) if (!ownArmorColors.includes(c)) ownArmorColors.push(c)
+        const add = (colors: readonly Color[] | undefined): void => {
+            for (const c of colors ?? []) if (!ownArmorColors.includes(c)) ownArmorColors.push(c)
         }
-        for (const c of inst.armorColorsGranted ?? []) if (!ownArmorColors.includes(c)) ownArmorColors.push(c)
+        for (const e of card(inst.cardId).effects) {
+            if (e.kind !== "keyword" || !keywords.includes(e.keyword)) continue
+            if (!(board !== undefined ? effectActiveOnBoard(board, battlerOwnerOf(board, inst), inst, e, level) : effectActiveOn(inst, e, level))) continue
+            add(e.colors)
+        }
+        add(inst.armorColorsGranted)
+        if (family) {
+            add(inst.heavyArmorColorsGranted)
+            add(inst.superArmorColorsGranted)
+            if (board !== undefined) for (const k of timedKeywords(board, inst)) if (keywords.includes(k.keyword)) add(k.colors)
+        }
         return ownArmorColors.some((c) => sourceColors.includes(c))
     }
     return false

@@ -5343,7 +5343,7 @@
   "effects": [
    {
     "id": "BS27-062-e1",
-    "kind": "braveTriggerCounter",
+    "kind": "triggerCounterSummon",
     "keyword": "triggerCounter",
     "action": {
      "type": "destroy",
@@ -5504,7 +5504,7 @@
   "effects": [
    {
     "id": "BS27-064-e1",
-    "kind": "braveTriggerCounter",
+    "kind": "triggerCounterSummon",
     "keyword": "triggerCounter",
     "guardIfHitCard": {
      "cardType": "spirit"
@@ -5646,7 +5646,7 @@
   "effects": [
    {
     "id": "BS27-066-e1",
-    "kind": "braveTriggerCounter",
+    "kind": "triggerCounterSummon",
     "keyword": "triggerCounter",
     "guardIfHitCard": {
      "color": "white"
