@@ -662,6 +662,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/symbols.ts
 
+- `tegamotoFieldSymbols`（fn）：手元にある「シンボルをフィールドにあるものとしても扱う」（kind:"tegamotoSymbolAsField"）カードのシンボル列。
 - `onlyColors`（fn）：極は色ではないので、色を見る所（「◯のシンボルがある」・シンボルの色・色を写す）はこれで除く。
 - `effectiveColorOverride`（fn）：置き換え継続効果（colorOverrideContinuous）と色の追加（colorsAsContinuous・timedColors）の優先を1か所で決める。
 - `reductionColorCount`（fn）：軽減シンボルの色数（6色のみを数え、究極シンボル等は色として数えない：Q22719）
@@ -1203,7 +1204,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/mill.ts
 
 - `DeckDiscard`（型）
-- `deckDiscardKyokaCount`（fn）：【強化】（青）：相手へのデッキ破棄効果の枚数+n枚。1枚以上破棄するときだけ（Q766）、
+- `deckDiscardKyokaCount`（fn）：【強化】（青）＋ deckMillBonus：相手へのデッキ破棄効果の枚数+n枚。1枚以上破棄するときだけ（Q766）、
 - `discardFromDeck`（fn）
 
 ## server/src/logic/actions/moveCards.ts
@@ -1482,6 +1483,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DebugPlayerBoard`（型）
 - `DebugBoard`（型）
 - `applyDebugBoard`（fn）：盤面を適用する。問題があればエラーメッセージ、成功なら null を返す。
+
+## server/src/logic/deckMillBonus.ts
+
+- `deckMillBonusTotal`（fn）
+- `opponentDeckMillBonus`（fn）：「相手へのデッキ破棄効果」の枚数に足す数の合計（【強化】（青）と deckMillBonus）。相手のデッキを破棄する経路はすべてここを呼ぶ
 
 ## server/src/logic/deckPolicy.ts
 
@@ -2286,6 +2292,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `requestChoice`（fn）：選択を要するアクションの共通ヘルパー。候補が0件なら不発、1件なら即座に解決、
 - `requestUpToChoice`（fn）：「N体まで／Nつまで」（0〜N の好きな数を選べる）用の選択発行。requestChoice と違い、
 - `requestCardChoice`（fn）：requestChoice の kind:"card" 版：自分の手札／トラッシュのカードから選ばせる共通ヘルパー。
+
+## server/src/logic/tegamotoLifeGuard.ts
+
+- `tegamotoLifeDamageGuardDecision`（fn）：相手の効果で targetPid のライフが減る直前に呼ぶ。
+- `tryTegamotoLifeDamageGuard`（fn）：非対話の一括ループ用（voidGainedCores）
 
 ## server/src/logic/tegamotoSummon.ts
 
