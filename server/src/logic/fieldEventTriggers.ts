@@ -780,6 +780,7 @@ export function fireFieldEventTriggers(
                     burstActivatedByType: eventInfo?.burstActivatedByType,
                     burstCost: eventInfo?.burstCost,
                     lifeReduced: eventInfo?.lifeReduced,
+                    whileCombined: effect.whileCombined,
                 })
             ) continue
             // repeatPerCount（バラン・バラン「置かれるたび」）: 実破棄枚数ぶんアクションを繰り返す。
