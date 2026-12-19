@@ -4219,5 +4219,61 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS39-050",
+    "name": "時魔神",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "green"
+    ],
+    "family": [
+      "異魔神",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nトラッシュにあるこのブレイヴカードは、系統：「神皇」を持つ自分のスピリットが召喚されたとき、手札に戻ることができる。\n右合体条件：コスト4以上\n左合体条件：コスト4以上",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 4
+      }
+    },
+    "effects": [
+      {
+        "id": "BS39-050-e1",
+        "kind": "trashReturnOnNameSummoned",
+        "levels": null,
+        "family": "神皇",
+        "optional": true
+      }
+    ]
   }
 ]

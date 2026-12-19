@@ -327,7 +327,7 @@ export type EffectDefCost =
           hasBurst?: true // 指定時は【バースト】効果を持つマジックカードだけ無償化する
           scope?: "allMagicHandAndTegamoto" | "allMagicHand" // 色を問わず、持ち主の手札/手元(tegamoto)または手札のみのマジックカードを無償化
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
-          condition?: "selfInBattle" | { selfHasSoulCore: true } // 指定時、条件を満たすときのみ有効
+          condition?: "selfInBattle" | "selfIsAttacking" | { selfHasSoulCore: true } // 指定時、条件を満たすときのみ有効（selfIsAttacking＝発生源自身がアタック中のときだけ。BSC25-031 一角魔神）
           whileCombined?: WhileCombined
           oncePerBattle?: true // 指定時、この発生源が無償化できるのは1バトルにつきマジック1枚だけ
           oncePerStep?: true // 指定時、この発生源が無償化できるのは1ステップにつきマジック1枚だけ（Q5344）

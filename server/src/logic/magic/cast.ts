@@ -140,8 +140,9 @@ export function consumeOncePerBattleMagicFree(state: GameState, pid: PlayerId, c
     if (hasMagicRestriction(state, pid, "noFreeCastOpponent")) return // 無償化が封じられていたなら消費しない
     const sourceId = findMagicFreeGrantSource(state, pid, cardData, fromTegamoto)
     if (!sourceId) return
+    const player = state.players[pid]
     const effects = getCard(
-        [...battlers(state.players[pid]), ...state.players[pid].field.nexuses].find(
+        [...battlers(player), ...player.field.combinedBraves, ...player.field.nexuses].find(
             (s) => s.instanceId === sourceId,
         )!.cardId,
     ).effects
