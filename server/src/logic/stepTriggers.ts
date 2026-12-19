@@ -8,7 +8,9 @@ import { markPays } from "./actions/pay"
 import type { CardInstance, EffectAction, EffectDef, GameState, Phase, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, getCard, log, opponentOf, resolveInOrder, withWaitingEvent } from "./GameState"
 import { isWaiting, waitingEventFor } from "../../../shared/rules/waiting"
-import { effectiveBp, effectSources, hostsForWhileCombined, hostsOf, instColors, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, matchesFamilyFilter, spiritHasKeyword, instIsCombined, ownFieldOnlyColor, isTrashReturnAtStep, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers, battlePartnerMatchesKinds, braveHostKindMatches } from "../../../shared/rules"
+import { effectiveBp, effectSources, fieldCandidates, hostsForWhileCombined, hostsOf, instColors, matchesTarget, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, matchesFamilyFilter, spiritHasKeyword, instIsCombined, ownFieldOnlyColor, isTrashReturnAtStep, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers, battlePartnerMatchesKinds, braveHostKindMatches } from "../../../shared/rules"
+import { unknownCondition } from "../../../shared/unknownCondition"
+import { canUseOpponentAttackStartMagic, offerOpponentAttackStartMagic } from "./magic/cast"
 import { applyDeclaredBursts, requestActivationConfirm, resolveAction } from "./EffectModules"
 import { claimOnce, isOnceNameUsed, isOnceUsed, markOnceUsed, revertOnceUsed } from "./oncePerTurn"
 import { soulCoreInZone } from "../../../shared/rules/soulCore"
@@ -250,13 +252,13 @@ export function fireStepTriggers(
         }
     }
     if (step === "end" && timing === "enter") firing.push(...collectTrashReturns(state, "end"), ...collectTrashSummons(state), ...collectAtEndStepActions(state))
-    if (step === "attack" && timing === "enter") firing.push(...collectTrashReturns(state, "attack"))
+    if (step === "attack" && timing === "enter") firing.push(...collectTrashReturns(state, "attack"), ...collectOpponentAttackStartMagics(state))
     // ドローステップのドローの前にだけ（Q4763。ドローの後の subStep:"after" には集めない）
     if (step === "draw" && timing === "enter" && subStep === "before") firing.push(...collectHandDrawBonuses(state))
     const restartsAtStart = state.gameRestartCount ?? 0
     resolveInOrder(state, firing, {
         // 集めたあとに場を離れた発生源は発火させない（先に解決した効果で破壊されうる）。ゲームが再開されたら残りはすべて飛ばす
-        skip: (e) => (state.gameRestartCount ?? 0) !== restartsAtStart ? true : e.kind === "atEndStep" ? (e.selfInstanceId !== undefined && !isStillOnField(state, e.pid, e.selfInstanceId)) : e.kind === "trashReturn" || e.kind === "trashSummon" ? !state.players[e.pid].trashCards.includes(e.cardId) : e.kind === "handDrawBonus" ? !state.players[e.pid].hand.includes(e.cardId) : !isStillOnField(state, e.pid, e.inst.instanceId) || !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id }),
+        skip: (e) => (state.gameRestartCount ?? 0) !== restartsAtStart ? true : e.kind === "atEndStep" ? (e.selfInstanceId !== undefined && !isStillOnField(state, e.pid, e.selfInstanceId)) : e.kind === "trashReturn" || e.kind === "trashSummon" ? !state.players[e.pid].trashCards.includes(e.cardId) : e.kind === "handDrawBonus" || e.kind === "opponentAttackStartMagic" ? !state.players[e.pid].hand.includes(e.cardId) : !isStillOnField(state, e.pid, e.inst.instanceId) || !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id }),
         resolve: (e) => withWaitingEvent(state, undefined, () => {
             if (e.kind === "trashReturn") {
                 resolveTrashReturn(state, e)
@@ -268,6 +270,10 @@ export function fireStepTriggers(
             }
             if (e.kind === "handDrawBonus") {
                 resolveHandDrawBonus(state, e)
+                return
+            }
+            if (e.kind === "opponentAttackStartMagic") {
+                offerOpponentAttackStartMagic(state, e.pid, e.cardId)
                 return
             }
             if (e.kind === "atEndStep") {
@@ -309,7 +315,7 @@ export function fireStepTriggers(
             if (state.effectFizzled) revertOnceUsed(state, e.inst, e.effect.id, "stepUsedTurn")
             delete state.effectFizzled
         }),
-        frame: (e) => e.kind === "trashReturn" ? trashReturnFrame(state, e) : e.kind === "trashSummon" ? trashSummonFrame(state, e) : e.kind === "handDrawBonus" ? handDrawBonusFrame(state, e) : e.kind === "atEndStep" ? ({
+        frame: (e) => e.kind === "trashReturn" ? trashReturnFrame(state, e) : e.kind === "trashSummon" ? trashSummonFrame(state, e) : e.kind === "handDrawBonus" ? handDrawBonusFrame(state, e) : e.kind === "opponentAttackStartMagic" ? ({ kind: "opponentAttackStartMagic" as const, pid: e.pid, cardId: e.cardId }) : e.kind === "atEndStep" ? ({
             kind: "action" as const,
             selfInstanceId: e.selfInstanceId ?? null,
             action: e.action,
@@ -333,10 +339,10 @@ export function fireStepTriggers(
         // 同時発揮の解決順はターンプレイヤーが決める（TIMING_CHART.md §0-3）
         askOrder: {
             pid: state.turnPlayer,
-            label: (e) => e.kind === "trashReturn" || e.kind === "trashSummon" || e.kind === "handDrawBonus" ? `${state.players[e.pid].name}の${getCard(e.cardId).name}` : e.kind === "atEndStep" ? `${state.players[e.pid].name}の${e.sourceCardId ? getCard(e.sourceCardId).name : "効果"}` : `${state.players[e.pid].name}の${getCard(e.inst.cardId).name}`,
+            label: (e) => e.kind === "trashReturn" || e.kind === "trashSummon" || e.kind === "handDrawBonus" || e.kind === "opponentAttackStartMagic" ? `${state.players[e.pid].name}の${getCard(e.cardId).name}` : e.kind === "atEndStep" ? `${state.players[e.pid].name}の${e.sourceCardId ? getCard(e.sourceCardId).name : "効果"}` : `${state.players[e.pid].name}の${getCard(e.inst.cardId).name}`,
             // ⚠️ **カード単位**で見る（同じカードの複数エントリはテキスト順で決まっており同時発揮ではない）。
             // 持ち主が違えば別扱い（自分と相手の同名ネクサスは順序が結果を変えうる）
-            key: (e) => e.kind === "trashReturn" || e.kind === "trashSummon" || e.kind === "handDrawBonus" ? `${e.pid}:${e.cardId}` : e.kind === "atEndStep" ? `${e.pid}:${e.sourceCardId ?? ""}` : `${e.pid}:${e.inst.cardId}`,
+            key: (e) => e.kind === "trashReturn" || e.kind === "trashSummon" || e.kind === "handDrawBonus" || e.kind === "opponentAttackStartMagic" ? `${e.pid}:${e.cardId}` : e.kind === "atEndStep" ? `${e.pid}:${e.sourceCardId ?? ""}` : `${e.pid}:${e.inst.cardId}`,
         },
     })
     // ステップの誘発を解決しきったら、次のステップへ進む前に、宣言されたバーストを適用する（効果の中から呼ばれたときは何もしない）
@@ -350,6 +356,7 @@ type StepFiring =
     | { kind: "trashReturn"; pid: PlayerId; cardId: string; step: "end" | "attack"; onceEffectId?: string; matchByName?: true }
     | { kind: "trashSummon"; pid: PlayerId; cardId: string }
     | { kind: "handDrawBonus"; pid: PlayerId; cardId: string }
+    | { kind: "opponentAttackStartMagic"; pid: PlayerId; cardId: string }
     | { kind: "atEndStep"; pid: PlayerId; action: EffectAction; sourceCardId?: string; selfInstanceId?: string }
 type TrashReturn = Extract<StepFiring, { kind: "trashReturn" }>
 type TrashSummon = Extract<StepFiring, { kind: "trashSummon" }>
@@ -363,6 +370,27 @@ function collectAtEndStepActions(state: GameState): StepFiring[] {
     if (mine.length === 0) return []
     state.turnEndActions = records.filter((r) => r.atEndStep !== true)
     return mine.map((r) => ({ kind: "atEndStep" as const, pid: r.ownerPid, action: r.action, ...(r.sourceCardId !== undefined ? { sourceCardId: r.sourceCardId } : {}), ...(r.selfInstanceId !== undefined ? { selfInstanceId: r.selfInstanceId } : {}) }))
+}
+
+function trashReturnConditionMet(
+    state: GameState,
+    pid: PlayerId,
+    cond: NonNullable<Extract<EffectDef, { kind: "trashReturnAtStep" }>["condition"]>,
+): boolean {
+    if ("soulCoreIn" in cond) return soulCoreInZone(state, pid, cond.soulCoreIn)
+    if ("ownSpiritMatches" in cond) {
+        return fieldCandidates(state.players[pid], cond.ownSpiritMatches).some((s) => matchesTarget(state, pid, s, cond.ownSpiritMatches))
+    }
+    const _exhaustive: never = cond
+    return unknownCondition("trashReturnAtStep", _exhaustive)
+}
+
+// ターンプレイヤーの相手の手札から、相手のアタックステップ開始時に使用できるマジックを集める（usableAtOpponentAttackStart。BS35-094-2）
+function collectOpponentAttackStartMagics(state: GameState): StepFiring[] {
+    const holderPid = opponentOf(state.turnPlayer)
+    return state.players[holderPid].hand
+        .filter((cardId) => canUseOpponentAttackStartMagic(state, holderPid, cardId))
+        .map((cardId) => ({ kind: "opponentAttackStartMagic" as const, pid: holderPid, cardId }))
 }
 
 // ターンプレイヤーのトラッシュから、指定ステップ開始時に手札へ戻るカードを集める（kind:"trashReturnAtStep"）。
@@ -380,7 +408,7 @@ function collectTrashReturns(state: GameState, step: "end" | "attack"): TrashRet
         const card = getCard(cardId)
         const eff = card.effects.find((x) => x.kind === "trashReturnAtStep" && x.step === step)
         if (eff?.kind !== "trashReturnAtStep") continue
-        if (eff.condition?.soulCoreIn !== undefined && !soulCoreInZone(state, pid, eff.condition.soulCoreIn)) continue
+        if (eff.condition !== undefined && !trashReturnConditionMet(state, pid, eff.condition)) continue
         if (eff.oncePerTurnByName === true) {
             if (isOnceNameUsed(state, pid, cardId, eff.id)) continue
             if (nameSeen.has(card.name)) continue

@@ -2369,7 +2369,7 @@ for (const card of CARDS) {
             if (trashReturnEff && trashReturnEff.kind === "trashReturnAtStep") {
                 const tb = buildBoard(card)
                 hooks.setup?.(tb.s, card)
-                const spec = trashReturnEff.condition?.soulCoreIn
+                const spec = trashReturnEff.condition !== undefined && "soulCoreIn" in trashReturnEff.condition ? trashReturnEff.condition.soulCoreIn : undefined
                 if (spec) {
                     const holder = tb.s.players[spec.whose === "own" ? "p1" : "p2"]
                     if (spec.zone !== "field") holder.soulCore = { zone: spec.zone }
