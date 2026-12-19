@@ -1012,6 +1012,14 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "tegamotoLifeDamageGuard" // 相手の効果で自分のライフが減るとき、手元のこのカードを破棄することでその1回のライフ減少を無効にする（BS37-049・055・CP03。Q6031・Q6038・Q6093）
+      }
+    | {
+          id: string
+          kind: "tegamotoSymbolAsField" // 自分の手元にあるこのカードのシンボルを、フィールドにあるものとしても扱う（BS37-060・061。Q6046・Q6047・Q6049・Q6050）
+      }
+    | {
+          id: string
           kind: "attackTriggersAsBlockGrant"
           levels: number[] | null
           target: "anyAll" | "ownAll" | "self" // anyAll=両陣営のスピリット／self=発生源自身のみ

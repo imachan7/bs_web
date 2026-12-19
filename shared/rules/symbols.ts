@@ -10,10 +10,25 @@ import type {
 } from "../../server/src/type"
 import type { Board, BoardPlayer } from "../board"
 import { card } from "../cardDb"
+import { noteCoverage } from "../coverage"
 import { battlers, cardMatchesSummonPick } from "./level"
 import { spiritHasFamily } from "./keywordState"
 
 // ---- シンボル ----
+
+// 手元にある「シンボルをフィールドにあるものとしても扱う」（kind:"tegamotoSymbolAsField"）カードのシンボル列。
+// BS37-060・061（Q6046・Q6047・Q6049・Q6050）：他のカード・自身の手元召喚の軽減やフィールドシンボル参照に含める
+export function tegamotoFieldSymbols(player: BoardPlayer): SymbolMark[] {
+    const syms: SymbolMark[] = []
+    for (const cardId of player.tegamoto) {
+        const data = card(cardId)
+        const effect = data.effects.find((e) => e.kind === "tegamotoSymbolAsField")
+        if (!effect) continue
+        noteCoverage(effect, "tegamotoSymbolAsField")
+        syms.push(...data.symbol)
+    }
+    return syms
+}
 
 // 極は色ではないので、色を見る所（「◯のシンボルがある」・シンボルの色・色を写す）はこれで除く。
 // シンボルの数（ライフを減らす数・instanceSymbolCount）は極も1つと数えるので通さない
@@ -119,6 +134,10 @@ export function ownFieldOnlySymbolColor(board: Board, pid: PlayerId, color: Colo
             if (g !== color) return false
         }
     }
+    for (const sym of tegamotoFieldSymbols(p)) {
+        if (sym !== color) return false
+        hasColor = true
+    }
     return hasColor
 }
 
@@ -188,6 +207,9 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
         }
         if (matched && !fixed && inst.timedExtraSymbols) count += inst.timedExtraSymbols
     }
+    for (const sym of tegamotoFieldSymbols(player)) {
+        if (colors.includes(sym)) count++
+    }
     return count
 }
 
@@ -215,10 +237,12 @@ export function flexibleSymbolUnits(player: BoardPlayer, forSummon = false, summ
 // 純粋な究極シンボルは数えないが、色としても扱う究極シンボル（ultimateSymbolAsContinuous）はその色として数える
 export function ownSymbolColorUnits(
     player: BoardPlayer,
-    insts: readonly CardInstance[] = [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses],
+    insts?: readonly CardInstance[],
 ): Color[][] {
+    const includeTegamoto = insts === undefined
+    const targetInsts = insts ?? [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses]
     const units: Color[][] = []
-    for (const inst of insts) {
+    for (const inst of targetInsts) {
         if (inst.colorless) continue
         const { symbols, fixed } = symbolsOf(inst)
         if (symbols.length === 0) continue
@@ -235,6 +259,9 @@ export function ownSymbolColorUnits(
             const first = colorsOf(symbols[0]!)
             if (first.length > 0) for (let i = 0; i < extra; i++) units.push(first)
         }
+    }
+    if (includeTegamoto) {
+        for (const sym of onlyColors(tegamotoFieldSymbols(player))) units.push([sym])
     }
     return units
 }

@@ -1,6 +1,7 @@
 // ライフを減らすアクション（ライフを増やすのは placeCores の to:"life"）
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { lifeSoulInclusionDecision, takeLifeCores } from "../lifeCores"
+import { tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { log } from "../GameState"
 import { fireTrigger } from "../triggers"
@@ -16,6 +17,8 @@ const opponentLifeToReserveHandler: ActionHandler<"opponentLifeToReserve"> = (ct
         log(state, `${sourceName}：${target.name}のライフが無いため発動しなかった。`)
         return
     }
+    const guard = tegamotoLifeDamageGuardDecision(state, ctx.owner, opp, action, ctx.self, sourceName, ctx.chosenOption)
+    if (guard === "asked" || guard === "guarded") return
     const soulDecision = lifeSoulInclusionDecision(state, ctx.owner, opp, allowed, "reserve", action, ctx.self, sourceName, ctx.chosenOption)
     if (soulDecision === "asked") return
     const { taken: moved } = takeLifeCores(state, opp, allowed, "reserve", { soulFromLife: soulDecision })
