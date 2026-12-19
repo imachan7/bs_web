@@ -235,14 +235,17 @@ export function flexibleSymbolUnits(player: BoardPlayer, forSummon = false, summ
 // 自分のフィールドにあるシンボルから作れる異なる色の最大数（Q26613・Q16780・Q16781・Q16787・Q16788・Q16789・Q5752・Q5644）。
 // 2色以上として扱うシンボル1つはどれか1色だけ数える（1シンボル1色の二部グラフ最大マッチング）。
 // 純粋な究極シンボルは数えないが、色としても扱う究極シンボル（ultimateSymbolAsContinuous）はその色として数える
-export function ownSymbolColorUnits(
-    player: BoardPlayer,
-    insts?: readonly CardInstance[],
-): Color[][] {
-    const includeTegamoto = insts === undefined
-    const targetInsts = insts ?? [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses]
+// 自分のフィールドのカードと、フィールドのものとして扱う手元のシンボル（tegamotoSymbolAsField）
+export function ownSymbolColorUnits(player: BoardPlayer): Color[][] {
+    const units = symbolColorUnitsOf([...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses])
+    for (const sym of onlyColors(tegamotoFieldSymbols(player))) units.push([sym])
+    return units
+}
+
+// 渡したカードのシンボルだけ（手元は含めない）
+function symbolColorUnitsOf(insts: readonly CardInstance[]): Color[][] {
     const units: Color[][] = []
-    for (const inst of targetInsts) {
+    for (const inst of insts) {
         if (inst.colorless) continue
         const { symbols, fixed } = symbolsOf(inst)
         if (symbols.length === 0) continue
@@ -259,9 +262,6 @@ export function ownSymbolColorUnits(
             const first = colorsOf(symbols[0]!)
             if (first.length > 0) for (let i = 0; i < extra; i++) units.push(first)
         }
-    }
-    if (includeTegamoto) {
-        for (const sym of onlyColors(tegamotoFieldSymbols(player))) units.push([sym])
     }
     return units
 }
@@ -300,7 +300,7 @@ export function ownSpiritSymbolColorCount(board: Board, ownerPid: PlayerId, fami
     const spirits = board.players[ownerPid].field.spirits.filter((s) =>
         families.some((f) => spiritHasFamily(board, ownerPid, s, f)),
     )
-    return maxColorCountFromUnits(ownSymbolColorUnits(board.players[ownerPid], spirits))
+    return maxColorCountFromUnits(symbolColorUnitsOf(spirits))
 }
 
 // 軽減計算用：トラッシュにあるカードのシンボル数（BS10-092／BS10-X05）。
