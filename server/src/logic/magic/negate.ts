@@ -141,10 +141,10 @@ export function payMagicNegate(
     if ("exhaustSelf" in effect.cost) {
         if (found.nexusPayer) {
             // ノルンの泉：スピリットの代わりにネクサス1つを疲労させる
-            exhaustNexus(state, pid, found.nexusPayer)
+            exhaustNexus(state, pid, found.nexusPayer, { kind: "cost", actorPid: pid, sourceType: undefined })
             log(state, `${getCard(found.nexusPayer.cardId).name}（ネクサス）を代わりに疲労させた。`)
         } else {
-            exhaustSpirit(state, pid, inst)
+            exhaustSpirit(state, pid, inst, { kind: "cost", actorPid: pid, sourceType: undefined })
             // ownHyohekiUsed（BS12-032蹴激皇ヴィーザル）：【氷壁】を発揮して自身を疲労させた時点で発火する。
             // 無効化が実際に成功したかは問わない（2026-09-07 ユーザー確認）
             if (instHasStaticKeyword(inst, "hyoheki")) {

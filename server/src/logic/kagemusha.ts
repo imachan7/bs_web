@@ -44,7 +44,7 @@ function activeRelaxEntries(state: GameState, holder: PlayerId): RelaxEffect[] {
 function freeByExhaustNexuses(state: GameState, holder: PlayerId): { nexus: CardInstance; effect: FreeByExhaustEffect }[] {
     const out: { nexus: CardInstance; effect: FreeByExhaustEffect }[] = []
     for (const nexus of state.players[holder].field.nexuses) {
-        if (nexus.isRested || exhaustDenial(state, { ownerPid: holder, target: nexus, actorPid: holder, sourceType: "nexus" })) continue
+        if (nexus.isRested || exhaustDenial(state, { ownerPid: holder, target: nexus, cause: { kind: "cost", actorPid: holder, sourceType: "nexus" } })) continue
         const level = currentLevel(nexus).level
         for (const e of getCard(nexus.cardId).effects) {
             if (e.kind !== "kagemushaFreeByExhaust") continue
@@ -385,7 +385,7 @@ export function resolveKagemushaChoice(state: GameState, pending: PendingChoice,
         if (nexusPick) {
             const match = freeByExhaustNexuses(state, info.holder).find((x) => x.nexus.instanceId === nexusPick.instanceId)
             if (!match) return "選択できない候補です"
-            exhaustNexus(state, info.holder, match.nexus, info.holder, "nexus")
+            exhaustNexus(state, info.holder, match.nexus, { kind: "cost", actorPid: info.holder, sourceType: "nexus" })
             noteCoverage(match.effect, "kagemushaFreeByExhaust")
             log(state, `${getCard(match.nexus.cardId).name}を疲労させ、${getCard(fp.cardId).name}をコストを支払わずに召喚する。`)
             launchKagemushaSummon(state, baseFrame, fp.queue, fp.currentTargetId, fp.cardId, handIndex, false)

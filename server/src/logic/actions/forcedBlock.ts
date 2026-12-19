@@ -14,7 +14,7 @@ import {
 } from "../EffectModules"
 import { matchesTarget } from "../../../../shared/rules"
 import { redirectReentryId, settleOne } from "../designation"
-import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
+import { attemptOf, exhaustCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 
 const exhaustAndForceBlockHandler: ActionHandler<"exhaustAndForceBlock"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
@@ -56,7 +56,7 @@ const exhaustAndForceBlockHandler: ActionHandler<"exhaustAndForceBlock"> = (ctx,
         return
     }
     const name = getCard(target.inst.cardId).name
-    if (!target.inst.isRested) exhaustSpirit(state, target.pid, target.inst, undefined, owner, srcType, self?.instanceId)
+    if (!target.inst.isRested) exhaustSpirit(state, target.pid, target.inst, exhaustCauseOf(ctx, "targeted"))
     battle.forcedBlockerInstanceId = target.inst.instanceId
     recordTargets(state, [target.inst.instanceId])
     log(state, `${sourceName}：${name}は疲労し、このあとのブロックを宣言する。`)

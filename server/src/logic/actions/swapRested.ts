@@ -5,7 +5,7 @@ import { log } from "../GameState"
 import { bothSidesPids, exhaustSpirit, isResisted, refreshSpirit } from "../EffectModules"
 import { targetableSpirits } from "../targeting"
 import { matchesTarget } from "../../../../shared/rules"
-import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
+import { attemptOf, exhaustCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 
 const swapRestedHandler: ActionHandler<"swapRested"> = (ctx, action) => {
     const { state, owner, self, sourceName, srcType } = ctx
@@ -33,7 +33,7 @@ const swapRestedHandler: ActionHandler<"swapRested"> = (ctx, action) => {
     }
     for (const { pid, inst } of toExhaust) {
         if (pid !== owner && isResisted(state, pid, inst, attempt)) continue
-        if (exhaustSpirit(state, pid, inst, undefined, owner, srcType)) exhausted++
+        if (exhaustSpirit(state, pid, inst, exhaustCauseOf(ctx, "area"))) exhausted++
     }
     log(state, `${sourceName}：スピリット${refreshed}体を回復させ、${exhausted}体を疲労させた。`)
 }
