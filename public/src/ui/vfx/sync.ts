@@ -434,7 +434,8 @@ export function previewBattleVfx(kind: string): void {
     }
     if (kind.startsWith("kw:")) {
         const kw = kind.slice(3) as Keyword
-        if (kw in KEYWORD_VFX_MAP) {
+        const spec = KEYWORD_VFX_MAP[kw]
+        if (spec) {
             const sampleNames: Partial<Record<Keyword, string>> = {
                 clash: "龍星皇メテオヴルム",
                 soku: "天帝ホウオウガ",
@@ -456,7 +457,7 @@ export function previewBattleVfx(kind: string): void {
                 bunshin: "烈の覇王セイリュービ",
             }
             const myCard = document.querySelector<HTMLElement>("#my-spirits .card")
-            playKeywordVfx(kw, sampleNames[kw] ?? KEYWORD_VFX_MAP[kw].label, true, "on", myCard?.dataset.instanceId)
+            playKeywordVfx(kw, sampleNames[kw] ?? spec.label, true, "on", myCard?.dataset.instanceId)
         }
         return
     }
