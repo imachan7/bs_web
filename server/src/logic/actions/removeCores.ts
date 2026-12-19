@@ -39,7 +39,7 @@ import { countedAmount } from "../counted"
 import { redirectReentryId, settleList, settleOne } from "../designation"
 import { recordCores, recordEmptiedSpirits, recordLeftCost, recordMoved, lastEmptiedSpiritsOf, lastVanishedOf, recordVanished, lastTargetsOf, recordTargets } from "../record"
 import { canPayLife, lifeCostQuery, lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { lifeSoulInclusionDecision, needsLifeSoulChoice, normalLifeOf, takeLifeCores } from "../lifeCores"
+import { lifeSoulInclusionDecision, needsLifeSoulChoice, normalLifeOf, opponentLifeDamageToVoid, takeLifeCores } from "../lifeCores"
 import { tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
 import { kyokaBonus } from "../keywords/kyoka"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
@@ -1288,8 +1288,10 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
             return
         }
         // ライフからライフへはデータに無い組み合わせなので触らない（#1498）
-        const dest = action.to ?? "trash"
+        const rawDest = action.to ?? "trash"
+        const dest = rawDest === "reserve" && opponentLifeDamageToVoid(state, owner) ? "redirectedVoid" : rawDest
         let taken = n
+        let soulTaken = false
         if (dest === "life") {
             player.life -= n
         } else {
@@ -1299,7 +1301,9 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
                     ? answered
                     : lifeSoulInclusionDecision(state, owner, owner, n, dest, continueWith(ctx, action), self, sourceName, undefined)
             if (soulFromLife === "asked") return
-            taken = takeLifeCores(state, owner, n, dest, { soulFromLife }).taken
+            const res = takeLifeCores(state, owner, n, dest, { soulFromLife })
+            taken = res.taken
+            soulTaken = res.soulTaken
             if (taken <= 0) {
                 log(state, `${sourceName}：ライフのコアを置けないため発動しなかった。`)
                 state.effectFizzled = true
@@ -1307,7 +1311,12 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
             }
         }
         recordLifeLoss(state, owner, taken, self, "effect")
-        depositTo(state, owner, dest, taken, "ライフ")
+        if (dest === "redirectedVoid") {
+            if (soulTaken) player.reserve += 1
+            log(state, `${sourceName}：${player.name}のライフのコア${taken}個を${soulTaken ? "ボイド（[ソウルコア]はリザーブ）" : "ボイド"}に置いた。`)
+        } else {
+            depositTo(state, owner, dest, taken, "ライフ")
+        }
         if (settleLifeZero(state, owner) !== "lost" && taken > 0) fireFieldEventTriggers(state, owner, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "effect" } })
         return
     }
@@ -1353,8 +1362,10 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
     }
     const guard = tegamotoLifeDamageGuardDecision(state, owner, opp, continueWith(ctx, action), self, sourceName, ctx.chosenOption)
     if (guard === "asked" || guard === "guarded") return
-    const dest = action.to ?? "reserve"
+    const rawDest = action.to ?? "reserve"
+    const dest = rawDest === "reserve" && opponentLifeDamageToVoid(state, opp) ? "redirectedVoid" : rawDest
     let taken = n
+    let soulTaken = false
     if (dest === "life") {
         player.life -= n
     } else {
@@ -1364,14 +1375,21 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
                 ? answered
                 : lifeSoulInclusionDecision(state, owner, opp, n, dest, continueWith(ctx, action), self, sourceName, undefined)
         if (soulFromLife === "asked") return
-        taken = takeLifeCores(state, opp, n, dest, { soulFromLife }).taken
+        const res = takeLifeCores(state, opp, n, dest, { soulFromLife })
+        taken = res.taken
+        soulTaken = res.soulTaken
         if (taken <= 0) {
             log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
             return
         }
     }
     recordLifeLoss(state, opp, taken, self, "effect")
-    depositTo(state, opp, dest, taken, "ライフ")
+    if (dest === "redirectedVoid") {
+        if (soulTaken) player.reserve += 1
+        log(state, `${sourceName}：${player.name}のライフのコア${taken}個を${soulTaken ? "ボイド（[ソウルコア]はリザーブ）" : "ボイド"}に置いた。`)
+    } else {
+        depositTo(state, opp, dest, taken, "ライフ")
+    }
     settleLifeZero(state, opp)
 }
 

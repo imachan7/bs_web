@@ -2,8 +2,19 @@
 // ライフからコアを外す入口はここ1つ。ライフに[ソウルコア]があるときの扱いは
 // 公式 Q988（【封印】で自分の[ソウルコア]を自分のライフに置く）・Q990・Q991・Q22727・Q22728 で決まる。
 import type { CardInstance, EffectAction, GameState, PlayerId } from "../type"
+import { hasGlobalConstraint } from "../../../shared/rules"
 import { stampSoulCorePlaced } from "./soulCore"
 import { requestChoice } from "./targeting"
+
+// 継続効果（BS35-073 等）：相手のライフが減るとき、リザーブではなくボイド（redirectedVoid）へ振り替える（Q22727・Q22728）
+export function opponentLifeDamageToVoid(state: GameState, victimPid: PlayerId): boolean {
+    return hasGlobalConstraint(state, "opponentLifeDamageToVoid", (effect, pid) => {
+        if (pid === victimPid) return false
+        if (effect.phase !== undefined && state.phase !== effect.phase) return false
+        if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === pid)) return false
+        return true
+    })
+}
 
 // void＝元からボイドに置く効果（Q991：[ソウルコア]は置けない）。
 // redirectedVoid＝行き先を変える効果でボイドになった場合（Q22727・Q22728：[ソウルコア]はリザーブへ）
