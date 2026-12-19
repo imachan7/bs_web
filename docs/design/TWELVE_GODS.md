@@ -125,11 +125,12 @@
 
 分け方：3a＝`braveSlots`・枠を選ぶ合体と2体目・`whileCombined` の枠・`braveBothSlots`（器3つ）／3b＝離れるとき・コア・疲労・スピリット状態の制限・ほかのブレイヴと合体できない／【マイユニット】は段4。
 
-### 3.2 実装（済み 12-18。#1520・#1528）
+### 3.2 実装（済み 12-19。#1520・#1528・#1537）
 
 - 判定は `shared/rules/imajin.ts`（`isImajinBrave`・`braveBothSlotsMet`）。`whileCombined` の枠は `combinedGateOk`／`hostsForWhileCombined`
 - 疲労しないのは `exhaustGate.ts` ほか疲労を写す所、アタックできないのは `shared/rules/attack.ts` の `instCantAttack`（画面とサーバーで共有）、ブロックは `cantBlockReason`、ほかのブレイヴと合体できないのは `canCombineBraveCount`
-- 残り：3c 左右の入れ替え（Q576）
+- 左右の入れ替え（Q576）は操作 `swapImajinSlot`、判定は `canSwapImajinSlot`（1体合体のときだけ・cantSeparate／cantCombine 中は不可）。2体合体中は分離させない（`canDetachBrave` を画面とサーバーで共有）
+- 表示（12-18〜19 ユーザーと画像ありで決めた）：左右両方は2体を隙間を空けて並べ、小さな絵1枚を隙間にまたがせる（ラベルなし）。片方だけは絵を付いた側の角に重ね「左」「右」のラベル。スピリットが疲労しても絵は傾けない。コストの丸は絵より手前。スマホは絵をカードの上へ約4割出し、1段のときの余白は異魔神の有無で変えない（場を揺らさない）
 
 ## 4. 小さいキーワード
 

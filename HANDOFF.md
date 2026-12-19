@@ -40,7 +40,7 @@
 
 - 計画は [TWELVE_GODS.md](./docs/design/TWELVE_GODS.md)（段：封印 → アクセル → 異魔神 → 小さいキーワード → 残り）。根拠の Q&A は `docs/design/<弾>_QA.md` と `TWELVE_GODS_GENERIC_QA.md`
 - 段1【封印】・段2【アクセル】の部品・段3 の 3a・3b は済み（形は TWELVE_GODS.md §1.5・§2.4・§3.2）。【アクセル】のカード24枚は入った
-- 残り：3c 左右の入れ替え（Gemini c が計画中）／【封印】と異魔神（61枚）のカードデータ／段2 の残りのカード（ACCEL_CARDS.md の段3 待ち）／段4 の設計
+- 残り：足りない部品のカード（FUUIN_CARDS.md・IMAJIN_CARDS.md の「足りない部品」。部品の形とルールの読みを決めてから出す）／段4 の設計
 
 ### 進行中：スマホの対戦画面（ブランチ `feat/mobile-battle-layout`。ユーザーに見せてから PR）
 
