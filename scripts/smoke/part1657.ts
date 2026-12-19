@@ -130,4 +130,4 @@ assert(s.players.p1.field.spirits.some((x) => x.instanceId === me.instanceId) &&
 assert(foe.isRested, "装甲なしの相手は疲労させられた")
 }
 
-console.log("すべてのチェックに合格しました 🎉（part1648）")
+console.log("すべてのチェックに合格しました 🎉（part1657）")
