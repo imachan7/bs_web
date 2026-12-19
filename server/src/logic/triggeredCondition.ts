@@ -34,6 +34,7 @@ export interface TriggeredConditionCtx {
     byFushi: boolean | undefined // その召喚が【不死】によるものか
     byOpponent: boolean | undefined // 相手によって破壊／消滅したか
     blockedByDirectedTarget: boolean | undefined // 指定アタックの指定先によるブロックか
+    paidOriginalCost: boolean | undefined // 軽減・無償・コスト変更なしで本来のコストを支払って召喚したか（BS37-XX01）
 }
 
 // src＝その効果エントリを持っているカードの個体（合体中のブレイヴのこともある）。
@@ -245,6 +246,8 @@ export function triggeredConditionMet(
         return src.summonedBy === cond.summonedBy
     } else if ("braveBothSlots" in cond) {
         return braveBothSlotsMet(state, owner, src, cond.braveBothSlots)
+    } else if ("paidOriginalCost" in cond) {
+        return ctx.paidOriginalCost === true
     } else if ("blockedByDirectedTarget" in cond || "selfHasSoulCore" in cond) {
         // 単独形は上の独立判定で済んでいる（併記形は battleOpponentMatches の分岐で判定済み）
         return true

@@ -721,6 +721,7 @@ export type ResumeFrame =
           soulCoreTrashed?: true // 召喚コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
           bySokuAction?: true // 【神速】の追加 action を発揮する召喚（F8）
           flashSummonEffectId?: string // flashSummonFromHand の then を発揮する召喚（【神速封印】等）
+          paidOriginalCost?: true // 軽減・無償・コスト変更なしで本来のコストを支払って召喚した（BS37-XX01。Q6084）
       }
     | {
           kind: "endTurn" // ターン終了の途中で誘発が選択待ちになったときの続き（PhaseManager.endTurn を from の区切りから再開する）

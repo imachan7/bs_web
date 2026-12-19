@@ -5116,5 +5116,195 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS37-023",
+    "name": "戦鬼ムルシエラ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "purple",
+      "purple"
+    ],
+    "flash": true,
+    "rarity": "M",
+    "limited": false,
+    "effect": "自分の手元にあるこのカードを召喚するとき、自分のデッキを上から3枚まで破棄できる。\nこの効果で破棄したカード1枚につき、このカードのコストを-1する。\nフラッシュ：\n【アクセル：コスト6(3)】\n(この効果は手札から使用できる)\nコア3個以下の相手のスピリット/アルティメットすべてを破壊する。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS37-023-e1",
+        "kind": "selfSummonCost",
+        "levels": null,
+        "mode": "millDeckUpTo",
+        "from": "tegamoto",
+        "maxCount": 3,
+        "per": -1
+      },
+      {
+        "id": "BS37-023-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "purple",
+            "purple",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "all": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxCores": 3
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-XX01",
+    "name": "赤の起源龍アマテラス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 10,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "起源龍"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 20000
+      },
+      {
+        "level": 3,
+        "cores": 10,
+        "bp": 50000
+      }
+    ],
+    "symbol": [
+      "red",
+      "red",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n本来のコストを支払って召喚したとき、このスピリット以外のスピリット/アルティメットすべてを破壊する。\n【封印時】\nLv3\nこのスピリットは相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS37-XX01-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "paidOriginalCost": true
+        },
+        "action": {
+          "type": "destroy",
+          "all": true,
+          "anySide": true,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "excludeSelf": true
+          }
+        }
+      },
+      {
+        "id": "BS37-XX01-e2",
+        "kind": "constraint",
+        "levels": [
+          3
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "magic",
+            "nexus",
+            "burst",
+            "ultimate"
+          ]
+        }
+      }
+    ]
   }
 ]

@@ -116,8 +116,8 @@ export function handCardEl(
                 magicUseWindowDenial(view, view.you, cardId, "flash") !== null)
 
         const fieldCores = payableFieldCores(view, cardId)
-        // F12（BS33-019-1）：デッキ破棄でコストが下がるカードは最大破棄時のコストで召喚可否を見る
-        const millSpec = m.type === "spirit" || m.type === "brave" || m.type === "ultimate" ? selfMillDeckSpec(view, view.you, m) : null
+        // F12（BS33-019-1）・BS37-023：デッキ破棄でコストが下がるカードは最大破棄時のコストで召喚可否を見る
+        const millSpec = m.type === "spirit" || m.type === "brave" || m.type === "ultimate" ? selfMillDeckSpec(view, view.you, m, false, isHand ? "hand" : "tegamoto") : null
         const maxMill = millSpec ? Math.min(millSpec.maxCount, view.players[view.you].deckCount) : 0
         const minCostWithMill = maxMill > 0 ? effectiveCost(view, view.you, m, false, [], false, isHand, false, costOrigin, undefined, false, false, maxMill) : cost
         const minNeedWithMill = minCostWithMill + minLevelCores(m)

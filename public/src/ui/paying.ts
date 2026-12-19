@@ -352,7 +352,7 @@ export function payingMillDeckMax(view: GameView, paying: PayingState): number {
     if (cardId === undefined) return 0
     const card = master(cardId)
     if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate") return 0
-    const spec = selfMillDeckSpec(view, view.you, card)
+    const spec = selfMillDeckSpec(view, view.you, card, false, paying.fromTegamoto === true ? "tegamoto" : "hand")
     if (!spec) return 0
     return Math.min(spec.maxCount, view.players[view.you].deckCount)
 }
@@ -364,7 +364,7 @@ export function payingMillDeckCountAffordable(view: GameView, paying: PayingStat
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return false
     const card = master(cardId)
-    const millSpec = selfMillDeckSpec(view, view.you, card)
+    const millSpec = selfMillDeckSpec(view, view.you, card, false, paying.fromTegamoto === true ? "tegamoto" : "hand")
     if (millSpec && cantSummonByCostDenial(view, view.you, card, "hand", currentSummonCost(view, view.you, card, "hand") + count * millSpec.per) !== null) return false
     const cost = payingStageNeeds(view, { ...paying, millDeckCount: count }).cost
     const minPlace = paying.braveTargetInstanceId !== undefined ? 0 : summonMinCores(view, view.you, card)
