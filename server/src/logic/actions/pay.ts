@@ -818,23 +818,24 @@ function kyoshuCostTargetsSelf(cost: EffectAction): boolean {
     return "target" in cost && cost.target === "self"
 }
 
-// then が払ったスピリットの値（合計コスト・色）を要るか（BS11-076 の budget.atLeast・X13-17-e3 の CardPick）
+// then が払ったスピリットの値（合計コスト・実効BP・色）を要るか（BS11-076 の budget.atLeast・BS36-008 の budget.fromPaidBp・X13-17-e3 の CardPick）
 function needsPaidSpirit(then: EffectAction): boolean {
-    return (then.type === "destroy" && then.budget?.atLeast === "paidCost") ||
+    return (then.type === "destroy" && (then.budget?.atLeast === "paidCost" || (then.budget?.by === "bp" && then.budget.fromPaidBp === true))) ||
         (then.type === "placeCores" && then.from === "paidSpirit") ||
         (then.type === "activateBurstIgnoringCondition" && (then.filter?.maxCostAsPaid === true || then.filter?.sameColorAsPaid === true))
 }
 
-// 払うスピリットの値。合体中はブレイヴを含む合計コストと、ブレイヴの色を含む色（instBaseCost・instColors）
-function paidValuesOf(inst: CardInstance): { cost: number; colors: Color[]; instanceId: string } {
-    return { cost: instBaseCost(inst), colors: instColors(inst), instanceId: inst.instanceId }
+// 払うスピリットの値。合体中はブレイヴを含む合計コスト・実効BP（Q5874）・色（instBaseCost・effectiveBp・instColors）
+function paidValuesOf(state: GameState, owner: PlayerId, inst: CardInstance): { cost: number; bp: number; colors: Color[]; instanceId: string } {
+    return { cost: instBaseCost(inst), bp: effectiveBp(state, owner, inst), colors: instColors(inst), instanceId: inst.instanceId }
 }
 
-// 払ったスピリットの値を then に入れる。"paidCost"・maxCostAsPaid・sameColorAsPaid を数値・色へ置き換えるのはここだけ
-function bindPaidValues(then: EffectAction, paid: { cost: number; colors: Color[]; instanceId: string }): EffectAction {
+// 払ったスピリットの値を then に入れる。"paidCost"・fromPaidBp・maxCostAsPaid・sameColorAsPaid を数値・色へ置き換えるのはここだけ
+function bindPaidValues(then: EffectAction, paid: { cost: number; bp: number; colors: Color[]; instanceId: string }): EffectAction {
     // 払ったスピリットは破壊待機のまま場に残っている。そのコアを instanceId で指して渡す（効果の出口までコアは乗ったまま）
     if (then.type === "placeCores" && then.from === "paidSpirit") return { ...then, from: "destroyed", fromInstanceId: paid.instanceId }
     if (then.type === "destroy" && then.budget?.atLeast === "paidCost") return { ...then, budget: { ...then.budget, atLeast: paid.cost } }
+    if (then.type === "destroy" && then.budget?.by === "bp" && then.budget.fromPaidBp === true) return { ...then, budget: { by: "bp", fromPaidBp: paid.bp } }
     if (then.type === "activateBurstIgnoringCondition" && then.filter !== undefined) {
         const { maxCostAsPaid, sameColorAsPaid, ...rest } = then.filter
         return {
@@ -858,10 +859,11 @@ function paidSpiritCandidates(
     let pool: CardInstance[] = []
     if (cost.type === "destroy" && cost.side === "own") pool = ownSideDestroyCandidates(state, owner, self?.instanceId, (cost.filter ?? {}) as unknown as ResolvedTargetFilter)
     else if (cost.type === "return" && cost.to === "deckBottom" && cost.side === "own") pool = ownSideBounceCandidates(state, owner, self?.instanceId, (cost.filter ?? {}) as unknown as ResolvedTargetFilter, "deckTop")
+    else if (cost.type === "return" && cost.to === "hand" && cost.side === "own") pool = ownSideBounceCandidates(state, owner, self?.instanceId, (cost.filter ?? {}) as unknown as ResolvedTargetFilter, "hand")
     const opp = state.players[opponentOf(owner)].field.spirits
     const oppTotal = opp.reduce((t, sp) => t + instBaseCost(sp), 0)
     return pool.filter((i) => {
-        const paid = paidValuesOf(i)
+        const paid = paidValuesOf(state, owner, i)
         // 「届くまで」の破壊は予算の判定（destroy の CHECKER は「以内」として読む）を通さず、相手の合計で見る
         if (then.type === "destroy" && then.budget?.atLeast === "paidCost") return opp.length > 0 && oppTotal >= paid.cost
         return canPayResolve(state, owner, self, bindPaidValues(then, paid), srcColors, srcType)
@@ -1498,7 +1500,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             return
         }
         paidId = paid.instanceId
-        then = bindPaidValues(action.then, paidValuesOf(paid))
+        then = bindPaidValues(action.then, paidValuesOf(state, owner, paid))
     }
     // ソウルコアの置き先を then に入れる（BS32-062-2・067-2）。置き先は pay が先に選び、
     // cost にはその個体を明示して渡す（moveSoulCore ハンドラで選び直さない）

@@ -1104,6 +1104,16 @@ function budgetToggleDestroy(
 // 予算の値（効果の解決時に決まる）
 function budgetOf(state: GameState, owner: PlayerId, self: CardInstance | null, action: DestroyAction, srcType: CardType | undefined): number {
     const b = action.budget!
+    // pay の cost で離したスピリットの直前実効BP（BS36-008・Q5874）。数値書きの予算ではないため【強化】は乗らない（Q756）
+    if (typeof b.fromPaidBp === "number") return b.fromPaidBp
+    if (b.fromPaidBp === true) {
+        const msg = "destroy.budget.fromPaidBp が束縛されないまま呼ばれた"
+        if (process.env.NODE_ENV === "production") {
+            log(state, msg)
+            return 0
+        }
+        throw new Error(msg)
+    }
     if (b.fromFamilyBpSum !== undefined) {
         return state.players[owner].field.spirits
             .filter((s) => matchesFamilyFilter(state, owner, s, b.fromFamilyBpSum!))
