@@ -3066,6 +3066,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/ui/payStages.ts
 
 - `installPayStages`（fn）
+- `usableOn`（fn）：1個体から取れる通常コア数。【神速】召喚は sokuPaySourceGrant が許した個体だけ（サーバー validateSummon と同じ共有実装）
 - `initStagedPay`（fn）：すべての手動支払いを支払いシート（pay-sheet）で開くための初期化
 - `reservePayableNow`（fn）：初期描画（mat.ts / infoPanels.ts）と部分更新（updatePayUi）で共有するリザーブの支払い可否判定
 - `soulCoreRemovableOn`（fn）：その個体の[ソウルコア]を支払いで取り除けるか。割り当て済みの通常コアとの合計が、
