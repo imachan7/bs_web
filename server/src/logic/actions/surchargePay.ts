@@ -24,6 +24,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         ...(braveChoice !== undefined ? { braveChoice } : {}),
         ...(action.paidAsIf !== undefined ? { paidAsIf: action.paidAsIf } : {}),
         ...(action.reserveOnly ? { reserveOnly: true as const } : {}),
+        ...(action.sourceKeep !== undefined ? { sourceKeep: action.sourceKeep } : {}),
         ...(action.payCost ? { payCost: true as const } : {}),
         ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}),
         ...(action.fullReduction ? { fullReduction: true as const } : {}),
@@ -74,7 +75,7 @@ const summonMillChooseInternalHandler: ActionHandler<"summonMillChooseInternal">
     if (ctx.state.winner) return
     const next = { ...action.resume, millDeckCount: count } as EffectAction
     if (ctx.state.pendingChoice) {
-        pushSameEffectContinuation(ctx.state, [{ kind: "action", selfInstanceId: ctx.self?.instanceId ?? null, action: next }])
+        pushSameEffectContinuation(ctx.state, [{ kind: "action", selfInstanceId: ctx.self?.instanceId ?? null, actorPid: ctx.owner, action: next }])
         return
     }
     ctx.resolve(next)

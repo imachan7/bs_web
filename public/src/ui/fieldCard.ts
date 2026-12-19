@@ -3,7 +3,7 @@ import { coreIcon } from "./coreIcon"
 import type { CardInstance, Color, GameView, PlayerId } from "../../../server/src/type"
 import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "../../../shared/summon"
-import { attachCardArt, cardImageUrl } from "../cardArt"
+import { attachCardArt, cardImageUrl, preserveImages } from "../cardArt"
 import { activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost, imajinSwapTargetSlot } from "../../../shared/rules"
 import { payingCardId, paySourceSplitOf, spendableNormals } from "./paying"
 import { soulCoreRemovableOn, soulCoreSelectableOn } from "./payStages"
@@ -97,6 +97,8 @@ function patchCoreButtons(prevBtns: HTMLElement, nextBtns: HTMLElement): void {
 }
 
 function patchCardInPlace(prev: HTMLElement, next: HTMLElement): void {
+    // 中身は作り直すが、カード画像の <img> だけは旧要素を使い回す（作り直すとちらつく。#1592）
+    preserveImages(prev, next)
     syncElementAttrs(prev, next)
     const da = dockActions.get(next)
     if (da) dockActions.set(prev, da)
@@ -143,6 +145,7 @@ function patchFieldItem(prev: HTMLElement, next: HTMLElement): HTMLElement {
             patchCardInPlace(prevChildren[1]!, nextChildren[1]!)
             return prev
         }
+        preserveImages(prev, next)
         prev.replaceChildren(...nextChildren)
         return prev
     }

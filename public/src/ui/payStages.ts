@@ -53,6 +53,11 @@ function usableOn(v: GameView, pay: PayingState, inst: Inst): number {
     if ((pay.forBlock !== undefined && inst.instanceId === pay.forBlock.instanceId) || (pay.forAttack !== undefined && inst.instanceId === pay.forAttack.instanceId)) {
         normals = Math.min(normals, Math.max(0, inst.cores - minLevelCores(master(inst.cardId))))
     }
+    // 発生源の Lv 維持の下限（effectCostPay.sourceKeep。BSC18-028）
+    const keep = v.pendingChoice?.effectCostPay?.sourceKeep
+    if (keep !== undefined && keep.instanceId === inst.instanceId) {
+        normals = Math.min(normals, Math.max(0, inst.cores - keep.keepCores))
+    }
     return normals
 }
 
@@ -80,6 +85,11 @@ export function reservePayableNow(v: GameView, pay: PayingState): boolean {
 // 通常コア用の上限（costSpendable、[ソウルコア]を除く数）で見ると、ソウルコアのみの個体で
 // ソウルコア自体が選べなくなった（#1279）
 export function soulCoreRemovableOn(v: GameView, pay: PayingState, source: string): boolean {
+    const keep = v.pendingChoice?.effectCostPay?.sourceKeep
+    if (keep !== undefined && keep.instanceId === source) {
+        const inst = fieldInsts(v).find((i) => i.instanceId === source)
+        if (inst === undefined || inst.cores - (pay.assigned[source] ?? 0) - 1 < keep.keepCores) return false
+    }
     return (v.costRemovalAllowed?.[source] ?? Infinity) > (pay.assigned[source] ?? 0)
 }
 

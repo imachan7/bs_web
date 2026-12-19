@@ -145,7 +145,7 @@ function choiceMoves(state: GameState, pid: PlayerId): AiMove[] {
         const kept: AiMove[] = []
         if (pay && !pay.reserveOnly && !pay.requireSoulCore && !wasteful) {
             ;(choice.options ?? []).forEach((option, i) => {
-                const plan = autoPayPlan(state, pid, pay.need + (pay.keepByOption?.[i] ?? pay.keep ?? 0) + (pay.tollKeep ?? 0), false, "lv1")
+                const plan = autoPayPlan(state, pid, pay.need + (pay.keepByOption?.[i] ?? pay.keep ?? 0) + (pay.tollKeep ?? 0), false, "lv1", pay.sourceKeep)
                 if (plan && !plan.soulFromReserve) kept.push({ action: { type: "resolveChoice", option, paySources: plan.paySources }, reason: `選択：${option}` })
             })
         }

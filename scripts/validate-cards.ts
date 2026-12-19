@@ -46,6 +46,12 @@ import type { EffectAction } from "../server/src/type"
 const VALID_ACTIONS = new Set(Object.keys(ACTION_HANDLERS))
 const VALID_PAY_TYPES = new Set<string>(PAYABLE_TYPES)
 const VALID_KEYWORDS = new Set(Object.keys(KEYWORDS))
+// shared/keywords.ts の表は名前の英字順（末尾に足すと並行の PR が毎回衝突する。2026-12-19）
+const KEYWORD_ORDER_PROBLEM = (() => {
+    const keys = Object.keys(KEYWORDS)
+    const i = keys.findIndex((k, j) => j > 0 && keys[j - 1]!.toLowerCase() > k.toLowerCase())
+    return i < 0 ? null : `shared/keywords.ts の KEYWORD_REGISTRY は名前の英字順に並べる（${keys[i - 1]} の後に ${keys[i]} がある）`
+})()
 const VALID_COLORS = new Set(Object.keys(COLOR_LABELS))
 const VALID_TYPES = new Set(["spirit", "nexus", "magic", "brave", "ultimate"])
 
@@ -939,14 +945,20 @@ function checkConditionFilters(cardId: string, node: unknown, add: (cardId: stri
 // pay の cost/then は判定表（PAYABLE_TYPES）にある type しか実際には解決できない
 // （actions/pay.ts の CHECKERS に無い type は canPayResolve が false を返し不発になる）。
 // カードデータの段階で落とす
-function checkPayActions(cardId: string, node: unknown, add: (cardId: string, message: string) => void): void {
+function checkPayActions(cardId: string, node: unknown, add: (cardId: string, message: string) => void, levels?: { level: number }[]): void {
     if (!node || typeof node !== "object") return
     if (Array.isArray(node)) {
-        for (const x of node) checkPayActions(cardId, x, add)
+        for (const x of node) checkPayActions(cardId, x, add, levels)
         return
     }
     const obj = node as Record<string, unknown>
     if (obj["type"] === "summon" && obj["from"] === "hand" && "chooseEach" in obj) add(cardId, "summon{from:\"hand\"} に実行時専用の内部欄 chooseEach が書かれている（カードデータには書かない）")
+    if ("sourceKeepLevel" in obj) {
+        const lv = obj["sourceKeepLevel"]
+        if (typeof lv !== "number" || !Number.isInteger(lv) || lv < 1) add(cardId, "sourceKeepLevel は1以上の整数で書く")
+        else if (levels !== undefined && !levels.some((l) => l.level === lv)) add(cardId, `sourceKeepLevel ${lv} はこのカードに無い Lv（下限が無言で効かなくなる）`)
+        if ("reserveOnly" in obj) add(cardId, "sourceKeepLevel と reserveOnly は併用できない（reserveOnly が勝ち、下限が無言で消える）")
+    }
     if (obj["type"] === "simultaneous") {
         for (const k of ["choosing", "chosenIds"]) if (k in obj) add(cardId, `simultaneous に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
     }
@@ -966,7 +978,7 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
             }
         }
     }
-    for (const v of Object.values(obj)) checkPayActions(cardId, v, add)
+    for (const v of Object.values(obj)) checkPayActions(cardId, v, add, levels)
 }
 
 // 起動能力の pay は共有判定（shared/rules/payResolve.ts）でボタンとサーバーが同じ答えを出す（#1529 PR2）。
@@ -2002,7 +2014,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         checkTargetFilters(id, actions, add)
 
         // --- pay の cost/then が判定表にある type か ---
-        checkPayActions(id, c.effects, add)
+        checkPayActions(id, c.effects, add, c.levels)
         checkActivatedPaySharedRange(c, cards, add)
         checkBlockConstraints(id, c.effects, add)
         checkFieldEventSubjects(id, c.effects, add)
@@ -2207,6 +2219,7 @@ function main(): void {
     issues.push(...findStrayDeclared(cards))
     issues.push(...findBadSimultaneous(cards))
     issues.push(...findStagingReductionMismatches(cards))
+    if (KEYWORD_ORDER_PROBLEM !== null) issues.push({ cardId: "(全体)", message: KEYWORD_ORDER_PROBLEM })
 
     for (const a of findUnusedActions(cards)) {
         issues.push({

@@ -105,7 +105,7 @@
                 "count": 1,
                 "familyFilter": "衣装",
                 "nameIncludes": "ディアナ・フルール",
-                "reserveOnly": true
+                "sourceKeepLevel": 2
               },
               {
                 "type": "return",

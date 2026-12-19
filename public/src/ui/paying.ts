@@ -25,7 +25,10 @@ export function payableFieldCores(view: GameView, cardId: string): number {
 export function spendableNormals(view: GameView, inst: { instanceId: string; cores: number }): number {
     const soul = view.players[view.you].soulCore
     const soulHere = soul?.zone === "instance" && soul.instanceId === inst.instanceId ? 1 : 0
-    return Math.min(inst.cores - soulHere, view.costSpendable?.[inst.instanceId] ?? Infinity)
+    // 発生源の Lv 維持の下限（effectCostPay.sourceKeep。BSC18-028）では、その数を下回って取れない
+    const keep = view.pendingChoice?.effectCostPay?.sourceKeep
+    const sourceCap = keep !== undefined && keep.instanceId === inst.instanceId ? Math.max(0, inst.cores - keep.keepCores) : Infinity
+    return Math.min(inst.cores - soulHere, view.costSpendable?.[inst.instanceId] ?? Infinity, sourceCap)
 }
 
 // コストだけの支払い（ブロックの追加コスト・【迷彩】・手札から使う効果）。置くコアが無いので[ソウルコア]は「コストに使う」だけ選べる

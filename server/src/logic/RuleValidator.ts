@@ -105,6 +105,7 @@ export function validatePaySources(
     need: number,
     paySources: PaySource[] | undefined,
     paySoulCoreFromReserve?: boolean,
+    sourceKeep?: { instanceId: string; keepCores: number },
 ): string | null {
     const player = state.players[pid]
     const soulFromReserve = paySoulCoreFromReserve === true
@@ -139,6 +140,7 @@ export function validatePaySources(
         // そうでなければ[ソウルコア]を差し引いた通常コア数が支払い上限
         const capacity = src.includeSoulCore === true ? inst.cores : inst.cores - (soulCoreOnInstance(player, src.instanceId) ? 1 : 0)
         if (src.count > capacity) return "支払い元のコアが足りません"
+        if (sourceKeep !== undefined && src.instanceId === sourceKeep.instanceId && inst.cores - src.count < sourceKeep.keepCores) return "このスピリットのコアは、レベルを維持できる数を下回って使うことはできません"
         // 「コアを取り除けない」は**プレイヤーの操作でも取り除けない**
         if (coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: src.count, cause: "cost", actorPid: pid }) < src.count) return "そのカードのコアは支払いに使えません"
         total += src.count

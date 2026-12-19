@@ -2,7 +2,7 @@
 import { coreIcon } from "./coreIcon"
 import { deferredBurstCardId, deferredStatOffset } from "./deferredStats"
 import { renderMat } from "./mat"
-import { attachCardArt } from "../cardArt"
+import { attachCardArt, preserveImages } from "../cardArt"
 import { markMillCount, refreshMillTexts } from "./millCount"
 import { paySourceSplitOf } from "./paying"
 import { reservePayableNow } from "./payStages"
@@ -141,7 +141,7 @@ export function renderInfo(
 ): void {
     const p = view.players[pid]
     const el = $(id)
-    el.innerHTML = ""
+    const next = document.createElement("div")
     // 覚醒モード中にリザーブからコアを移せるか（ディノゾールLv2の効果）
     const awakenInstForHighlight = ui.awakenTarget !== null
         ? battlers(view.players[view.you]).find((s) => s.instanceId === ui.awakenTarget)
@@ -237,8 +237,11 @@ export function renderInfo(
             markMillCount(span, "trash", pid, displayTrash, "トラッシュ ", "枚")
             if (isSelf && (view.trashSummonable?.length ?? 0) > 0) span.classList.add("usable")
         }
-        el.appendChild(span)
+        next.appendChild(span)
     }
+    // ソウルコア等の <img> は旧要素を使い回す（作り直すとちらつく。#1592）
+    preserveImages(el, next)
+    el.replaceChildren(...next.childNodes)
     renderMat(view, ui, pid, isSelf)
     refreshMillTexts()
 }
@@ -261,7 +264,6 @@ export function flashBurstReveal(pid: PlayerId, cardId: string): void {
 export function renderBurst(id: string, view: GameView, pid: PlayerId, isMine: boolean): void {
     const player = view.players[pid]
     const zone = $(id)
-    zone.innerHTML = ""
     lastBurstArgs.set(id, [view, pid, isMine])
 
     const flash = burstFlash.get(pid)
@@ -284,7 +286,8 @@ export function renderBurst(id: string, view: GameView, pid: PlayerId, isMine: b
         name.textContent = m.name
         el.appendChild(name)
         attachCardArt(el, faceUp, m.name)
-        zone.appendChild(el)
+        preserveImages(zone, el)
+        zone.replaceChildren(el)
         return
     }
 
@@ -293,7 +296,7 @@ export function renderBurst(id: string, view: GameView, pid: PlayerId, isMine: b
         const empty = document.createElement("div")
         empty.className = "burst-slot burst-empty"
         empty.textContent = "バースト"
-        zone.appendChild(empty)
+        zone.replaceChildren(empty)
         return
     }
 
@@ -331,7 +334,8 @@ export function renderBurst(id: string, view: GameView, pid: PlayerId, isMine: b
         el.classList.add("burst-back")
     }
 
-    zone.appendChild(el)
+    preserveImages(zone, el)
+    zone.replaceChildren(el)
 }
 
 export function renderBattle(view: GameView): void {

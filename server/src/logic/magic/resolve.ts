@@ -336,7 +336,8 @@ export function runMagicActions(
             const remaining = effects.slice(i + 1).filter(matches)
             pushResumeFrames(
                 state,
-                remaining.map((e) => ({ kind: "action" as const, selfInstanceId: null, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), action: { type: "resumeMagicEntry" as const, cardId, effectId: e.id, ...(magicEntries !== undefined ? { magicEntry: e } : {}), ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(hitCardId !== undefined ? { hitCardId } : {}), ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}), ...(isUse === true ? { isUse: true as const } : {}) }, effectId })),
+                // actorPid：割り込んだ確認（相手のバースト宣言など）に答えた側ではなく、使用者の効果として残りを解決する（#1590）
+                remaining.map((e) => ({ kind: "action" as const, selfInstanceId: null, actorPid: owner, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), action: { type: "resumeMagicEntry" as const, cardId, effectId: e.id, ...(magicEntries !== undefined ? { magicEntry: e } : {}), ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(hitCardId !== undefined ? { hitCardId } : {}), ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}), ...(isUse === true ? { isUse: true as const } : {}) }, effectId })),
             )
             return { effectId, bodySuspended: true, ...(ownerSoulTrashed ? { soulCoreTrashed: true } : {}) }
         }

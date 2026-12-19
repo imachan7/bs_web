@@ -5,6 +5,7 @@ import { millDeck, payAutoPlan, payCostWithSoul } from "./EffectModules"
 import { log, suspend } from "./GameState"
 import { validatePaySources } from "./RuleValidator"
 import { summonCoreOptions, summonPayPlan } from "./summonCores"
+import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 
 export function millForSummonCost(state: GameState, pid: PlayerId, card: CardData, millDeckCount?: number): number {
     if (millDeckCount === undefined || millDeckCount <= 0) return 0
@@ -25,17 +26,18 @@ export function askSummonMillCount(params: {
     costAt: (millCount: number) => number
     resume: EffectAction
     reserveOnly?: boolean
+    sourceKeep?: SourceCoreKeep | undefined
     declinable?: boolean
     viaSoryo?: boolean
     payableAt?: (cost: number) => boolean
     from?: "hand" | "trash" | "deck" | "other"
 }): EffectSummonMillResult {
-    const { state, pid, card, costAt, resume, reserveOnly = false, declinable = false, viaSoryo = false, payableAt, from = "hand" } = params
+    const { state, pid, card, costAt, resume, reserveOnly = false, sourceKeep, declinable = false, viaSoryo = false, payableAt, from = "hand" } = params
     const spec = selfMillDeckSpec(state, pid, card, viaSoryo)
     if (!spec) return { status: "none" }
     const maxMill = Math.min(spec.maxCount, state.players[pid].deck.length)
     if (maxMill <= 0) return { status: "none" }
-    const canPay = payableAt ?? ((c: number) => summonCoreOptions(state, pid, card, c, reserveOnly).length > 0)
+    const canPay = payableAt ?? ((c: number) => summonCoreOptions(state, pid, card, c, reserveOnly, false, sourceKeep).length > 0)
     const valid: number[] = []
     for (let n = 0; n <= maxMill; n++) {
         // 破棄で下げた後のコストが召喚禁止の域に入る枚数は選べない（Q5501）

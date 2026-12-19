@@ -226,7 +226,7 @@ export function tryInteractiveTargetChoice(
             kind: "action",
             selfInstanceId: self ? self.instanceId : null,
             action: remainingAction,
-            ...(chooser !== owner ? { actorPid: owner } : {}),
+            actorPid: owner,
         }])
     }
     return true
@@ -254,6 +254,7 @@ export function tryInteractiveCardChoice(
         pushSameEffectContinuation(state, [{
             kind: "action",
             selfInstanceId: self ? self.instanceId : null,
+            actorPid: pid,
             action: remainingAction,
         }])
     }

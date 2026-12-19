@@ -334,6 +334,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `costRemovalAllowedOn`（fn）
 - `costSpendableOn`（fn）
 - `costSpendableField`（fn）
+- `SourceCoreKeep`（型）：発生源自身からは keepCores 個を下回って取れない支払い制限（「召喚し、このスピリットを戻す」の
 - `autoPayPlan`（fn）
 - `costPayPlan`（fn）
 - `summonPayPlan`（fn）
@@ -2221,6 +2222,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonCoreOptions`（fn）：置けるコアの数の選択肢。ボイドの通行料（BS22-012）はリザーブから払うので、リザーブが足りなければ候補なし
 - `summonCoreLabel`（fn）
 - `askSummonCores`（fn）：Lv が2つ以上選べる、またはリザーブだけでは足りないとき、支払い待ち（effectCostPay）を立てて true。
+- `sourceKeepOf`（fn）：summon / moveCards の sourceKeepLevel（発生源の維持 Lv）を、支払い計画が読む下限に解く。
 
 ## server/src/logic/summonCostRules.ts
 
@@ -2646,6 +2648,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `cardSetDir`（fn）：画像の置き場の弾フォルダ。プロモ（P001・PX01・X014）は番号に「-」が無いので英字の部分で分ける。
 - `preloadCardArt`（fn）：対戦で使うデッキの画像を先に読んでおく（画面に出た時点で初めて読むと、出た瞬間に絵が無い・遅れて出る）。
 - `attachCardArt`（fn）
+- `ImagePool`（型）：再描画で DOM を作り直すとき、旧 DOM の <img> を新 DOM の対応位置へ移し替えて使い回す。
+- `takeImagePool`（fn）
+- `applyImagePool`（fn）
+- `preserveImages`（fn）
 - `hoverArt`（fn）：マウスのある端末で、カードに載せたときの拡大表示（lg）を出す。絵が無いカード・読めないときは何も出さない。
 
 ## public/src/choiceCounter.ts
