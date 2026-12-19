@@ -2196,9 +2196,9 @@ for (const card of CARDS) {
                     refreshLevelAsOverrides(s)
                 }
             }
-            if (selfInst && effects.some((e) => e.kind === "keyword" && (e.keyword === "superArmor" || e.keyword === "heavyArmor"))) {
+            if (selfInst && effects.some((e) => e.kind === "keyword" && (e.keyword === "superArmor" || e.keyword === "heavyArmor" || e.keyword === "superHeavyArmor"))) {
                 for (const e of effects) {
-                    if (e.kind !== "keyword" || (e.keyword !== "superArmor" && e.keyword !== "heavyArmor")) continue
+                    if (e.kind !== "keyword" || (e.keyword !== "superArmor" && e.keyword !== "heavyArmor" && e.keyword !== "superHeavyArmor")) continue
                     const cols = e.colors ?? ["red", "purple", "green", "white", "yellow", "blue"]
                     const sb = buildBoard(card)
                     hooks.setup?.(sb.s, card)

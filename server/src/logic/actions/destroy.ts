@@ -47,7 +47,7 @@ import {
     voidCoreToOwnTrash,
     placeCoresOnSpirit,
 } from "../EffectModules"
-import { battlers, displayLevel, effectiveBp, instanceSymbolMarks, fieldCandidates, instBaseCost, instColors, instHasColor, instMatchesCostFilter, matchesTarget, spiritHasKeyword, uTriggerDestroyBpBonusOn } from "../../../../shared/rules"
+import { battlers, displayLevel, effectiveBp, instanceSymbolMarks, fieldCandidates, instAllCosts, instBaseCost, instColors, instHasColor, instMatchesCostFilter, matchesTarget, spiritHasKeyword, uTriggerDestroyBpBonusOn } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { payCoresFromFieldOrReserveToTrash } from "./cores"
 import { COLOR_LABELS } from "../../../../data/constants"
@@ -371,6 +371,16 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                 // 上限だけだとそれ以下の全員が候補に残っていた（2026-12-03 ユーザー指摘）。最大値ちょうどに絞る
                 filter.maxBp = highest
                 filter.minBp = highest
+            }
+        }
+        // highestCost（F26。BS35-X06-3「最もコストの高い相手のスピリット1体を破壊する」）：候補の扱われている
+        // コスト（合体ブレイヴ・増減・alsoCost 込み）の最大値を cost:{ min, max } へ解決する。
+        // 同値が複数残れば候補全員が一致するので、対話時は対象選択に回る
+        if (filter !== SELF_REQUIRED && action.filter?.highestCost) {
+            const pool = pickEnemyCandidates(state, opp, Infinity, (s) => !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
+            if (pool.length > 0) {
+                const highest = pool.reduce((m, s) => Math.max(m, ...instAllCosts(s)), -1)
+                filter.cost = { ...(filter.cost ?? {}), min: highest, max: highest }
             }
         }
         if (filter === SELF_REQUIRED) {
