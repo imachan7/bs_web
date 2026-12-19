@@ -1,6 +1,7 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
 import { canPayLife, lifeCostQuery } from "./lifeGate"
+import { magicUseTaxDenial } from "./effectTax"
 import { normalLifeOf } from "./lifeCores"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { SummonPayOffOption } from "../../../shared/summonPayOff"
@@ -845,6 +846,9 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
     ) {
         return "このカードの効果はこのターンすでに使用しています"
     }
+    // blocksUse なマジック使用税（BS35-X02-1）：支払えなければマジックカード自体を使用できない（Q5825 の手札耐性は magicUseTaxDenial 内で判定）
+    const taxDenial = magicUseTaxDenial(state, pid, fromHand)
+    if (taxDenial) return taxDenial
     return null
 }
 

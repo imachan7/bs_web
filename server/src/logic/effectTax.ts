@@ -3,36 +3,57 @@
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { effectSources, timedPlayerRules } from "../../../shared/rules"
-import type { EffectAction, GameState, PlayerId } from "../type"
+import { checkAuraCondition } from "../../../shared/rules/bp"
+import { handImmuneFor } from "../../../shared/rules/handImmunity"
+import type { CardType, Color, EffectAction, GameState, PlayerId } from "../type"
 import { currentLevel, getCard, opponentOf } from "./GameState"
+import { canPayResolve } from "./actions/pay"
 
-type Tax = { cost: EffectAction; source: string }
+type Tax = {
+    cost: EffectAction
+    source: string
+    sourceColors?: Color[]
+    sourceType?: CardType
+    blocksUse?: true
+}
 type TaxOn = "magic" | "burst" | "deckMill"
+export type EffectTaxOpts = { fromHand?: boolean | undefined }
 
-function taxCosts(state: GameState, payer: PlayerId, on: TaxOn): Tax[] {
+function taxCosts(state: GameState, payer: PlayerId, on: TaxOn, opts?: EffectTaxOpts): Tax[] {
     const costs: Tax[] = []
     for (const r of timedPlayerRules(state, payer)) if (r.type === "effectTaxForPid" && r.on === on) costs.push({ cost: r.cost, source: r.source ?? "効果" })
     const opp = opponentOf(payer)
     for (const source of effectSources(state, opp)) {
+        const card = getCard(source.cardId)
         const level = currentLevel(source).level
-        for (const e of getCard(source.cardId).effects) {
+        for (const e of card.effects) {
             if (e.kind !== "effectTax" || e.on !== on || !entryActive(state, opp, source, e, level)) continue
             if (e.phaseTurn) {
                 if (state.phase !== e.phaseTurn.phase) continue
                 if (e.phaseTurn.turn === "own" && opp !== state.turnPlayer) continue
                 if (e.phaseTurn.turn === "opponent" && opp === state.turnPlayer) continue
             }
+            if (e.condition && !checkAuraCondition(state, opp, e.condition, source, card.type)) continue
+            // Q5825：手札からマジックカードを使用するとき、手札が相手の効果を受けないなら使用税は掛からない
+            if (on === "magic" && opts?.fromHand === true && handImmuneFor(state, payer, card.type)) continue
             noteCoverage(e, "effectTax")
-            costs.push({ cost: e.cost, source: getCard(source.cardId).name })
+            costs.push({
+                cost: e.cost,
+                source: card.name,
+                sourceColors: card.colors,
+                sourceType: card.type,
+                ...(e.blocksUse ? { blocksUse: true as const } : {}),
+            })
         }
     }
     return costs
 }
 
-export const hasEffectTax = (state: GameState, payer: PlayerId, on: TaxOn): boolean => taxCosts(state, payer, on).length > 0
+export const hasEffectTax = (state: GameState, payer: PlayerId, on: TaxOn, opts?: EffectTaxOpts): boolean => taxCosts(state, payer, on, opts).length > 0
 
-// atLeastTaxedCost は払う時点まで税の対象カードを覚えておく場所が要らないよう、ここで印刷コストの下限に置き換える
-function bindTaxedCost(cost: EffectAction, printedCost: number): EffectAction {
+// atLeastTaxedCost は払う時点まで税の対象カードを覚えておく場所が要らないよう、ここで印刷コストの下限に置き換える。
+// taxSource は Q5826（税の発生源の色・種別で耐性を見る）を removeCores へ渡す
+function bindTaxedCost(cost: EffectAction, printedCost: number, taxSource?: { colors: Color[]; type: CardType }): EffectAction {
     const walk = (v: unknown): unknown => {
         if (Array.isArray(v)) return v.map(walk)
         if (v === null || typeof v !== "object") return v
@@ -41,6 +62,9 @@ function bindTaxedCost(cost: EffectAction, printedCost: number): EffectAction {
         if (out["atLeastTaxedCost"] === true) {
             delete out["atLeastTaxedCost"]
             out["cost"] = { min: printedCost }
+        }
+        if (taxSource !== undefined && out["type"] === "removeCores") {
+            out["taxSource"] = taxSource
         }
         return out
     }
@@ -56,21 +80,46 @@ function describeTaxCost(cost: EffectAction, printed: number): { phrase: string;
     if (cost.type === "removeCores" && cost.from?.length === 1 && cost.from[0] === "reserve" && cost.to === "trash" && typeof cost.count === "number") {
         return { phrase: `リザーブのコア${cost.count}個をトラッシュに置か`, verb: "置き" }
     }
+    if (cost.type === "removeCores" && cost.from?.length === 1 && cost.from[0] === "spirit" && cost.to === "void" && typeof cost.count === "number") {
+        return { phrase: `自分のスピリットのコア${cost.count}個をボイドに置か`, verb: "置き" }
+    }
     return { phrase: "コストを支払わ", verb: "支払い" }
+}
+
+// blocksUse なマジック使用税（BS35-X02-1）：払えなければマジックカード自体を使用できない
+export function magicUseTaxDenial(state: GameState, pid: PlayerId, fromHand: boolean): string | null {
+    for (const t of taxCosts(state, pid, "magic", { fromHand })) {
+        if (!t.blocksUse) continue
+        const taxSource = t.sourceColors !== undefined && t.sourceType !== undefined ? { colors: t.sourceColors, type: t.sourceType } : undefined
+        const bound = bindTaxedCost(t.cost, 0, taxSource)
+        if (!canPayResolve(state, pid, null, bound, t.sourceColors, t.sourceType)) {
+            return `${t.source}の効果により、コストを支払えないためマジックカードを使用できません`
+        }
+    }
+    return null
 }
 
 // 払わせる必要がある税の分だけ pay で包んだ action を返す（無ければ元のまま）。
 // pay は costOnly：包まれる効果の種類は問わず、払えない・断られたら then ごと飛ぶ。
-// tax：外側の発動確認（markPays）では確認済みにならない。確認済みのバースト発動でも払うかは別に聞くため
-export function withEffectTax(state: GameState, payer: PlayerId, on: TaxOn, cardId: string, action: EffectAction): EffectAction {
-    const taxes = taxCosts(state, payer, on)
+// tax：外側の発動確認（markPays）では確認済みにならない。確認済みのバースト発動でも払うかは別に聞くため。
+// blocksUse な税は使用宣言の時点で支払いが必須なので confirmed: true を付けて任意に断れないようにする
+export function withEffectTax(state: GameState, payer: PlayerId, on: TaxOn, cardId: string, action: EffectAction, opts?: EffectTaxOpts): EffectAction {
+    const taxes = taxCosts(state, payer, on, opts)
     if (on === "burst") state.burstTaxUnpaid = action.type === "noop" ? 0 : taxes.length
     if (action.type === "noop") return action
     const card = getCard(cardId)
     let wrapped = action
-    for (const { cost, source } of taxes.reverse()) {
+    for (const { cost, source, sourceColors, sourceType, blocksUse } of taxes.reverse()) {
         const { phrase, verb } = describeTaxCost(cost, card.cost)
-        wrapped = { type: "pay", cost: bindTaxedCost(cost, card.cost), then: wrapped, costOnly: true, tax: { source, target: card.name, phrase, verb } }
+        const taxSource = sourceColors !== undefined && sourceType !== undefined ? { colors: sourceColors, type: sourceType } : undefined
+        wrapped = {
+            type: "pay",
+            cost: bindTaxedCost(cost, card.cost, taxSource),
+            then: wrapped,
+            costOnly: true,
+            ...(blocksUse ? { confirmed: true as const } : {}),
+            tax: { source, target: card.name, phrase, verb },
+        }
     }
     return wrapped
 }

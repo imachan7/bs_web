@@ -307,6 +307,12 @@ export function matchesDirectedAttackFilter(
         return `BP${filter.targetMaxBp}以下のスピリットしか指定できません`
     }
     if (
+        filter.targetMinCores !== undefined &&
+        target.cores < filter.targetMinCores
+    ) {
+        return `コア${filter.targetMinCores}個以上のスピリットしか指定できません`
+    }
+    if (
         filter.targetMaxCores !== undefined &&
         target.cores > filter.targetMaxCores
     ) {

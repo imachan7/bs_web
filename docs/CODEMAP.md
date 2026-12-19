@@ -1556,7 +1556,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/effectTax.ts
 
+- `EffectTaxOpts`（型）
 - `hasEffectTax`（const）
+- `magicUseTaxDenial`（fn）：blocksUse なマジック使用税（BS35-X02-1）：払えなければマジックカード自体を使用できない
 - `withEffectTax`（fn）：払わせる必要がある税の分だけ pay で包んだ action を返す（無ければ元のまま）。
 - `withDeckMillTax`（fn）：デッキ破棄への税（on:"deckMill"）。破棄する側（payer）が相手のデッキを破棄する action を pay で包む。
 - `hasDeckMillTax`（const）

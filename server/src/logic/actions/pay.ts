@@ -316,6 +316,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const head = open < 0 ? action.actions : action.actions.slice(0, open + 1)
         return head.every((a, i) => {
             if (i > 0 && a.type === "destroy" && a.filter?.lastTarget === true) return true
+            // 2手目以降の remainOnFieldSelf（「〜することで〜する。そうしたとき、フィールドに残る」BS35-021 / Q5784）：
+            // 先行アクションが解決できれば支払え、破壊/消滅待機中でなければ残存だけ no-op になる
+            if (i > 0 && a.type === "remainOnFieldSelf") return true
             return canPayResolve(state, owner, self, a, srcColors, srcType, eventTarget)
         })
     },
