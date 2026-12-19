@@ -72,7 +72,7 @@ console.log("=== 1. N2（BS36-016-2）: 相手リザーブ通常コアとの混�
     s.players.p1.reserve = 3 // コスト残り2 + 維持1
     s.players.p2.reserve = 4
     s.players.p2.trashCores = 0
-    const opts = handUsageOptions(s, "p1", 0, "hand")
+    const opts = handUsageOptions(s, "p1", 0)
     assert(opts.some((o) => o.kind === "summon" && o.usable), "handUsageOptions が相手リザーブ込みで召喚可と判定")
     const err = handleAction(s, "p1", { type: "summon", handIndex: 0, oppReserveCores: 3 })
     assert(err === null, `混在支払いで召喚成功: ${String(err)}`)
@@ -137,7 +137,7 @@ console.log("=== 3. F7（BS36-026-1）: 同時破壊で神皇と非神皇が落�
             { pid: "p2", instanceId: god.instanceId },
             { pid: "p2", instanceId: other.instanceId },
         ],
-        { byOpponentEffect: true, sourcePid: "p1", sourceType: "magic" },
+        { sourcePid: "p1", sourceType: "magic" },
     )
     applyDeclaredBursts(s)
     assert(oppSp.isRested === true, "相手のスピリット1体が疲労した")
@@ -159,7 +159,7 @@ console.log("=== 3. F7（BS36-026-1）: 同時破壊で神皇と非神皇が落�
             { pid: "p2", instanceId: god.instanceId },
             { pid: "p2", instanceId: other.instanceId },
         ],
-        { byOpponentEffect: true, sourcePid: "p1", sourceType: "magic" },
+        { sourcePid: "p1", sourceType: "magic" },
     )
     // 1. バースト発動確認
     assert(s.pendingChoice !== null && s.pendingChoice.pid === "p2", "バースト発動確認が出た")
@@ -185,7 +185,7 @@ console.log("=== 3. F7（BS36-026-1）: 同時破壊で神皇と非神皇が落�
     placeBurst(s, "p2", INUWASHER)
     s.players.p2.trashCards.push(UROVORIAS)
     const other = put(s, "p2", VANILLA, 1)
-    destroyTargetsBatch(s, "p1", [{ pid: "p2", instanceId: other.instanceId }], { byOpponentEffect: true, sourcePid: "p1", sourceType: "magic" })
+    destroyTargetsBatch(s, "p1", [{ pid: "p2", instanceId: other.instanceId }], { sourcePid: "p1", sourceType: "magic" })
     applyDeclaredBursts(s)
     assert(!s.players.p2.field.spirits.some((sp) => sp.cardId === UROVORIAS), "前からトラッシュにあった神皇は召喚されない")
     assert(s.players.p2.field.spirits.some((sp) => sp.cardId === INUWASHER), "イヌワッシャー自身は召喚される（Q5902）")

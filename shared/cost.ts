@@ -16,6 +16,7 @@ import { hostsForWhileCombined } from "./rules/imajin"
 import { flashSummonCostAs, isFlashFreeSummon } from "./rules/flashSummon"
 import { checkAuraCondition } from "./rules/bp"
 import { soulCoreInZone } from "./rules/soulCore"
+import { isOpponentSpiritSuppressedDuringSummon } from "./rules/summonSuppression"
 import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel } from "./rules"
 import { countAuraCounter } from "./rules/bp"
 
@@ -115,6 +116,7 @@ function costModSum(
     let total = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
+            if (!isMagicUse && isOpponentSpiritSuppressedDuringSummon(board, usingPid, cardData, pid, source)) continue
             const sourceLevel = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "costMod") continue
@@ -1249,7 +1251,7 @@ export function effectiveCost(
         // 該当カードの軽減シンボルを無いものとして扱う。印刷だけでなく、効果で付与された軽減シンボルも
         // 対象（2026-12-09 ユーザー確認）。どちらも手札のカードだけに効くので fromHand のときだけ。
         // handReductionVoid は excludeSymbols にある色だけを残す（白/青は残る）。両方掛かれば両方落とす
-        const voidKept = fromHand ? handReductionVoidFor(board, cardData) : null
+        const voidKept = fromHand ? handReductionVoidFor(board, cardData, pid) : null
         const reductionColors = (handVoid ? [] : [...baseReduction, ...grantedReduction.extra]).filter(
             (s) => voidKept === null || voidKept.includes(s),
         )
@@ -1264,7 +1266,7 @@ export function effectiveCost(
         // noReductionBySummonCost（BS08超時空重力炉）：コストがmaxCost以下のスピリットカードを
         // 召喚するとき、軽減シンボルによる軽減が一切できなくなる（**カード静的なコスト**で判定）
         const reductionBlockedBySummonCost =
-            !isMagicUse && cardData.type === "spirit" && noReductionBySummonCost(board, cardData.cost, pid)
+            !isMagicUse && cardData.type === "spirit" && noReductionBySummonCost(board, cardData.cost, pid, cardData)
         let reduction = 0
         if (!reductionBlocked && !reductionBlockedBySummonCost) {
             // BS10-092／BS10-X05：フィールドのシンボルに加え、自分のトラッシュにあるカードのシンボルでも
@@ -1510,6 +1512,7 @@ function opponentSummonCostIncrease(board: Board, usingPid: PlayerId, cardData: 
     for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
         if (ownerPid === usingPid) continue
         for (const source of effectSources(board, ownerPid)) {
+            if (isOpponentSpiritSuppressedDuringSummon(board, usingPid, cardData, ownerPid, source)) continue
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue

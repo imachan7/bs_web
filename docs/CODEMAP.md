@@ -405,6 +405,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `handImmuneFor`（fn）
 - `handIgnoresBan`（fn）：bannerPid の効果による使用禁止を、pid が手札から使うカードは受けないか。fromHand が false（手元・トラッシュなど）なら受ける
 
+## shared/rules/handSwap.ts
+
+- `HandSwapEffect`（型）
+- `HandSwapCheckOk`（型）
+- `handSwapCheck`（fn）
+
 ## shared/rules/handUsage.ts
 
 - `HandUsageOption`（型）
@@ -671,6 +677,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonLevelCostBonus`（fn）
 - `summonLv1Lock`（fn）：「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）が
 - `summonMinCores`（fn）：これから場に出すカード（召喚・配置・入れ替え・【不死】・トークンなど）の置くコアの最小。
+
+## shared/rules/summonSuppression.ts
+
+- `suppressesOpponentSpiritsDuringSummon`（fn）
+- `isOpponentSpiritSuppressedDuringSummon`（fn）：summonerPid が cardData を召喚する手続き中、sourceOwnerPid の source が効果を失う相手スピリットか
 
 ## shared/rules/summonToll.ts
 
@@ -1661,6 +1672,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/handBurstEffect.ts
 
+- `resolveMagicBurstEffect`（fn）：マジックカードのバースト効果を発揮する共通本体（handBurstEffectGrant・BS36-043 allowBurstInsteadOfFlash 共用）。
 - `doUseHandBurstEffect`（fn）：発動でも使用でもないので、効果税（on:"burst"）・usedMagicCardIds・【光芒】の回収・ownBurstActivated は通らない。
 
 ## server/src/logic/handFreeSummon.ts
@@ -1695,6 +1707,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `HandGainFrom`（型）
 - `handGainDenial`（fn）：手札にカードを加えてよいか。止めるなら理由、よいなら null。
+
+## server/src/logic/handSwap.ts
+
+- `doHandSwapWithField`（fn）
+- `handSwapWithFieldInternalHandler`（const）
 
 ## server/src/logic/ifCond.ts
 
