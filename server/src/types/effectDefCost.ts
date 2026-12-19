@@ -364,3 +364,8 @@ export type EffectDefCost =
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
           payRequirement: "soulCore" // 召喚コストの支払いに[ソウルコア]を含めることが条件（判定は shared/cost.ts の soulCorePaymentError）
       }
+    | {
+          id: string
+          kind: "suppressOpponentSpiritsDuringSummon" // このスピリットカードが召喚されるとき（召喚宣言〜召喚完了）、相手のスピリットすべては効果すべてを失う（N6。BS36-041・Q5913）
+          levels: null
+      }

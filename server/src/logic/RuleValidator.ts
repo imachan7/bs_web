@@ -252,7 +252,7 @@ export function validateSummon(
         if (typeof swap === "string") return swap
         // 召喚コスト＋維持コアを通常どおり支払えるか。支払い元の妥当性はサーバー専用なので共有層に置かない。
         // フィールドのコアも支払い元にできる（【神速】のリザーブ限定は掛からない）
-        if (summonVoidToll(state, card) > player.reserve) return "リザーブのコアが足りず、ボイドに置けません"
+        if (summonVoidToll(state, card, pid) > player.reserve) return "リザーブのコアが足りず、ボイドに置けません"
         const swapPayError = validatePaySources(state, pid, swap.totalCores, paySources)
         if (swapPayError) {
             return swapPayError === "コアが足りません"
@@ -497,7 +497,7 @@ export function validateSummon(
             : payError
     }
     // ボイドの通行料はリザーブからだけ払う。支払いのあとに残るリザーブで賄えなければ召喚できない
-    const toll = summonVoidToll(state, card)
+    const toll = summonVoidToll(state, card, pid)
     if (toll > 0) {
         const fromField = (paySources ?? []).reduce((sum, src) => sum + src.count, 0)
         if (player.reserve - Math.max(0, soulSokuBase + cost - discardPaid - soulDiscount + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`

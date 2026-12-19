@@ -153,7 +153,7 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
     const surchargeOnly = owed > 0
     const resumeBase: OpenBothStep = { ...action, asked: true, ...(braveChoice !== undefined ? { braveChoice } : {}), ...(surchargeOnly ? { surchargePrepaid: true as const } : {}) }
     if (action.placeCores === undefined && askSummonCores(state, actorPid, card, owed, resumeBase, surchargeOnly, false, false)) return
-    if (action.placeCores !== undefined && player.reserve < maintain + summonVoidToll(state, card)) {
+    if (action.placeCores !== undefined && player.reserve < maintain + summonVoidToll(state, card, actorPid)) {
         log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
         returnToDeckBottom()
         return

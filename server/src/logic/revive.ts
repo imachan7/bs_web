@@ -468,7 +468,7 @@ export function applySpiritMillFreeSummon(
     if (!prepaid) {
         const owed = surchargeOwed(state, info.pid, card, false)
         if (askSummonCores(state, info.pid, card, owed, resume, owed > 0, false, true)) return
-        if (askSurchargePay(state, info.pid, card, false, maintain + summonVoidToll(state, card), resume, { declinable: true })) return
+        if (askSurchargePay(state, info.pid, card, false, maintain + summonVoidToll(state, card, info.pid), resume, { declinable: true })) return
     }
     // 待ちで払い済みのときも、通行料はここでリザーブから払う（待ちが置くコアと一緒に取り置いてある）
     if (prepaid) payVoidToll(state, info.pid, card)

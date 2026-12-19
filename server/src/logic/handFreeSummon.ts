@@ -605,7 +605,7 @@ export function resolveHandFreeSummon(state: GameState, pid: PlayerId, cardId: s
     const minMaintain = combineHosts.length > 0 ? 0 : summonMinCores(state, pid, card)
     if (cost !== undefined) {
         // 有償版：コスト◯として（軽減はさらに効く。Q5251）＋置くコア＋ボイドの通行料を賄えなければ確認自体を出さない
-        const need = effectiveCost(state, pid, card, false, [], false, true, false, undefined, cost) + summonMinCores(state, pid, card) + summonVoidToll(state, card) + surchargeOwed(state, pid, card, false)
+        const need = effectiveCost(state, pid, card, false, [], false, true, false, undefined, cost) + summonMinCores(state, pid, card) + summonVoidToll(state, card, pid) + surchargeOwed(state, pid, card, false)
         if (summonPayPlan(state, pid, need) === null) return
     } else if (!canPayFreeSummonSurcharge(state, pid, card, minMaintain)) return
     if (state.interactiveTargets) {

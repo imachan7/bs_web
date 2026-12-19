@@ -277,7 +277,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             const fullCost = action.pay === "cost" ? effectiveCost(state, owner, card) : 0
             const cost = action.placeCores !== undefined ? 0 : fullCost
             if (action.placeCores === undefined && askCores(fullCost, action)) return
-            if (player.reserve < maintain + cost + summonVoidToll(state, card)) {
+            if (player.reserve < maintain + cost + summonVoidToll(state, card, owner)) {
                 log(state, `${sourceName}：リザーブが足りず${card.name}を配置できなかった。`)
                 player.trashCards.push(cardId)
                 record?.trashedCardIds.push(cardId)
@@ -359,7 +359,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                     resume: action,
                     from: "other",
                     declinable: action.declinable === true,
-                    ...(hostId !== undefined ? { payableAt: (c: number) => normalReserveOf(player) >= summonVoidToll(state, card) && summonPayPlan(state, owner, c + summonVoidToll(state, card)) !== null } : {}),
+                    ...(hostId !== undefined ? { payableAt: (c: number) => normalReserveOf(player) >= summonVoidToll(state, card, owner) && summonPayPlan(state, owner, c + summonVoidToll(state, card, owner)) !== null } : {}),
                 })
                 if (millRes.status === "suspended") return
                 if (millRes.status === "unpayable") {
@@ -378,7 +378,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             if (action.placeCores === undefined && hostId === undefined && askCores(owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly)) return
             // 支払いは手札・トラッシュからの召喚と同じ（リザーブとフィールドのコア。summonPayPlan。ユーザー決定 2026-11-20）。
             // placeCores 付きはコストを置くコアの待ちで払い済みなので、置くコアだけを見る
-            const toll = summonVoidToll(state, card)
+            const toll = summonVoidToll(state, card, owner)
             const cannotPay = action.pay === "cost" ? (action.placeCores !== undefined ? player.reserve < maintain + toll : normalReserveOf(player) < toll || summonPayPlan(state, owner, cost + maintain + toll) === null) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true)
             if (cannotPay) {
                 log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)

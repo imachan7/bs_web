@@ -2,6 +2,7 @@
 import { cardIsType } from "./magicAs"
 import { countNexusesWeighted } from "./nexusCount"
 import { noteCoverage, noteGrantedFrom, noteKeyword } from "../coverage"
+import { isOpponentSpiritSuppressedDuringSummon } from "./summonSuppression"
 
 import type {
     ConstraintDef,
@@ -1201,18 +1202,16 @@ export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwne
     const costs = instAllCosts(inst)
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
+            if (!nexusDeploy && instOwnerPid !== undefined && isOpponentSpiritSuppressedDuringSummon(board, instOwnerPid, card(inst.cardId), pid, source)) continue
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
-                if (effect.kind !== "globalConstraint") continue
-                if (effect.constraint.type !== "noSummonTriggerByCost") continue
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "noSummonTriggerByCost") continue
                 if (nexusDeploy && effect.constraint.includeNexusDeploy !== true) continue
                 if (!nexusDeploy && effect.constraint.excludeUltimate === true && isUltimate) continue
                 if (!entryActive(board, pid, source, effect, level)) continue
                 // side:"opponent"指定時は、発生源の持ち主から見た相手（instOwnerPid）のスピリット/ブレイヴだけを止める
                 // （BS14-088青玉の巨大迷宮Lv2。instOwnerPidが分からなければ安全側＝止めない）
-                if (effect.constraint.side === "opponent" && (instOwnerPid === undefined || instOwnerPid === pid)) {
-                    continue
-                }
+                if (effect.constraint.side === "opponent" && (instOwnerPid === undefined || instOwnerPid === pid)) continue
                 // エントリに区間の指定（phase / turn）があれば、その区間でだけ効く
                 // （BS11-072 は『相手のメインステップ』限定。coreFloorFor と同じ見方）
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
@@ -1231,9 +1230,10 @@ export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwne
 // 召喚するとき、軽減シンボルによるコスト軽減ができなくなる（BS08超時空重力炉・BS32-034ハクドウトカゲ）。
 // side:"opponent" なら発生源の持ち主から見た相手だけ、省略・"both" なら両陣営。
 // **カード静的なコスト**（軽減前の値）で判定する。effectiveCost（shared/cost.ts）から呼ぶ
-export function noReductionBySummonCost(board: Board, staticCost: number, summonerPid?: PlayerId): boolean {
+export function noReductionBySummonCost(board: Board, staticCost: number, summonerPid?: PlayerId, cardData?: CardData): boolean {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
+            if (summonerPid !== undefined && cardData !== undefined && isOpponentSpiritSuppressedDuringSummon(board, summonerPid, cardData, pid, source)) continue
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
@@ -1251,10 +1251,11 @@ export function noReductionBySummonCost(board: Board, staticCost: number, summon
 // 印刷の軽減シンボルだけでなく、効果で付与された軽減シンボルも対象（2026-12-09 ユーザー確認。BS29-069・BS19-078）。
 // 対象のカードについて、すべての発生源の excludeSymbols に共通して含まれるシンボルだけを返す。
 // 対象外のときは null を返す（呼び出し側はそのまま通す）。effectiveCost（shared/cost.ts）から呼ぶ
-export function handReductionVoidFor(board: Board, cardData: CardData): SymbolMark[] | null {
+export function handReductionVoidFor(board: Board, cardData: CardData, summonerPid?: PlayerId): SymbolMark[] | null {
     let kept: SymbolMark[] | null = null
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
+            if (summonerPid !== undefined && isOpponentSpiritSuppressedDuringSummon(board, summonerPid, cardData, pid, source)) continue
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
