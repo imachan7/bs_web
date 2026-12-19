@@ -69,6 +69,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `magicSurcharge`（fn）：マジック使用時の余分コスト（asSurcharge:true。ソウルコア1個でコスト全額を払うときも余分コストは別に払う）
 - `hasMagicSoulCoreOnlyGrant`（fn）：場の発生源から持ち主のマジック使用へ「自分の[ソウルコア]1個でコストすべてを支払える」を付与する（PX15-05）
 - `canCastMagicBySoulCoreOnly`（fn）：マジックを[ソウルコア]1個でコスト全額支払いできるか（カード自身の soulCoreOnlyCast または場の magicSoulCoreOnlyGrant）
+- `hasSummonSoulCoreAsTwo`（fn）：場の発生源から持ち主の召喚コスト支払いへ「[ソウルコア]1個を2コストとして支払える」が効いているか（BS35-076 竜骸山脈）
+- `summonSoulCoreDiscount`（fn）：召喚コストの支払いに[ソウルコア]を使うとき、summonSoulCoreAsTwo で節約できるコア数（0 または 1）。
 
 ## shared/coverage.ts
 

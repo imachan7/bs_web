@@ -12,6 +12,7 @@ import {
     magicSurcharge,
     ownFieldSymbolColors,
     selfMillDeckSpec,
+    summonSoulCoreDiscount,
     summonSurcharge,
 } from "../cost"
 import { handBurstEffectDenial } from "../handBurstEffect"
@@ -156,6 +157,11 @@ function buildSummonOption(
         maxMill > 0
             ? effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, undefined, false, false, maxMill)
             : cost
+    const soulReserveDiscount = !isSoulSoku && soulInReserve ? summonSoulCoreDiscount(board, pid, m, minCostWithMill, true) : 0
+    const soulAnyDiscount =
+        !isSoulSoku && (soulInReserve || player.soulCore?.zone === "instance")
+            ? summonSoulCoreDiscount(board, pid, m, minCostWithMill, true)
+            : 0
     const minNeedWithMill = minCostWithMill + minLvCores
 
     const timingDenial =
@@ -175,13 +181,13 @@ function buildSummonOption(
             extras.altReady ||
             (isSoulSoku
                 ? soulSokuReady && reserve - 1 >= soulSokuSurcharge + minLvCores
-                : reserve >= minNeedWithMill))
+                : reserve >= minNeedWithMill - soulReserveDiscount))
     const usableField =
         denial === null &&
         !usable &&
         (isSoulSoku
             ? soulSokuReady && reserve - 1 >= minLvCores && reserve - 1 + fieldCores >= soulSokuSurcharge + minLvCores
-            : reserve + fieldCores >= minNeedWithMill)
+            : reserve + fieldCores >= minNeedWithMill - soulAnyDiscount)
 
     return {
         kind: "summon",

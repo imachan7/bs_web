@@ -1475,6 +1475,39 @@ export function canCastMagicBySoulCoreOnly(board: Board, pid: PlayerId, cardData
     return hasMagicSoulCoreOnlyGrant(board, pid)
 }
 
+// 場の発生源から持ち主の召喚コスト支払いへ「[ソウルコア]1個を2コストとして支払える」が効いているか（BS35-076 竜骸山脈）
+export function hasSummonSoulCoreAsTwo(board: Board, pid: PlayerId, cardData: CardData): boolean {
+    for (const source of effectSources(board, pid)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "summonSoulCoreAsTwo") continue
+            if (!entryActive(board, pid, source, effect, level)) continue
+            if (cardData.type !== effect.cardType) continue
+            if (effect.familyFilter !== undefined) {
+                const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
+                if (!wanted.some((f) => cardData.family.includes(f))) continue
+            }
+            if (effect.phaseTurn && !inPhaseTurn(board, pid, effect.phaseTurn)) continue
+            noteCoverage(effect, "summonSoulCoreAsTwo")
+            return true
+        }
+    }
+    return false
+}
+
+// 召喚コストの支払いに[ソウルコア]を使うとき、summonSoulCoreAsTwo で節約できるコア数（0 または 1）。
+// 支払うコストが2以上のときだけ1個ぶん節約できる（1コストのときは Q22731 のとおり発揮せず1コストとして払える）
+export function summonSoulCoreDiscount(
+    board: Board,
+    pid: PlayerId,
+    cardData: CardData,
+    cost: number,
+    usingSoulCoreForCost: boolean,
+): number {
+    if (!usingSoulCoreForCost || cost < 2) return 0
+    return hasSummonSoulCoreAsTwo(board, pid, cardData) ? 1 : 0
+}
+
 function opponentSummonCostIncrease(board: Board, usingPid: PlayerId, cardData: CardData): number {
     if (cardData.type !== "spirit") return 0
     let total = 0

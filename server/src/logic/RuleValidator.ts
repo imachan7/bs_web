@@ -57,6 +57,7 @@ import {
     cantSummonByCostDenial,
     currentSummonCost,
     selfMillDeckSpec,
+    summonSoulCoreDiscount,
     soulCorePaymentError,
     summonSurcharge,
 } from "../../../shared/cost"
@@ -486,17 +487,19 @@ export function validateSummon(
     // フィールドのコアはコストにも「置くコア」にも充当できる（need = cost + maintain）
     // 維持コアとして置くときもリザーブの[ソウルコア]は支払いに使える（使い方が違うだけ）
     const soulSokuBase = isSoulSoku ? 1 : 0
-    const payError = validatePaySources(state, pid, soulSokuBase + cost - discardPaid + maintain, paySources, isSoulSoku || paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true)
+    const usingSoulForCost = !isSoulSoku && (paySoulCoreFromReserve === true || (paySources ?? []).some((src) => src.includeSoulCore === true))
+    const soulDiscount = summonSoulCoreDiscount(state, pid, card, cost - discardPaid, usingSoulForCost)
+    const payError = validatePaySources(state, pid, soulSokuBase + cost - discardPaid - soulDiscount + maintain, paySources, isSoulSoku || paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true)
     if (payError) {
         return payError === "コアが足りません"
-            ? `コアが足りません（コスト+置くコアで${soulSokuBase + cost + maintain}個必要）`
+            ? `コアが足りません（コスト+置くコアで${soulSokuBase + cost - soulDiscount + maintain}個必要）`
             : payError
     }
     // ボイドの通行料はリザーブからだけ払う。支払いのあとに残るリザーブで賄えなければ召喚できない
     const toll = summonVoidToll(state, card)
     if (toll > 0) {
         const fromField = (paySources ?? []).reduce((sum, src) => sum + src.count, 0)
-        if (player.reserve - Math.max(0, soulSokuBase + cost - discardPaid + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
+        if (player.reserve - Math.max(0, soulSokuBase + cost - discardPaid - soulDiscount + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
     }
     return null
 }
