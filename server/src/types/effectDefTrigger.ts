@@ -373,6 +373,7 @@ export type EffectDefTrigger =
               | { lastFunsaiHasBurst: true } // ownFunsaiMilled 限定。バースト効果を持つカードを破棄した
               | { lastMilledHasEx: true } // ownChimeiMilled 限定（state.lastDeckMill を見る。#1532 C-6 で triggered 側から移した）
               | { lastMilledHasMagic: true } // ownDeckMilled 限定（state.lastDeckMill を見る）。破棄されたカードにマジックが含まれる
+              | { lastMilledHasSpirit: true } // ownDeckMilled 限定（state.lastDeckMill を見る）。破棄されたカードにスピリットカードが含まれる（BS35-080-2）
               | { lastMilledHasUltimate: true } // ownDeckMilled 限定（state.lastDeckMill を見る）。破棄されたカードにアルティメットカードが含まれる（何枚でも1回。Q19133）
               | { opponentHandAtLeastOwnHand: true } // 相手の手札枚数
               | { opponentMagicUsedAtLeast: number } // opponentMagicUsed 限定。このターンの使用回数
@@ -436,15 +437,28 @@ export type EffectDefTrigger =
           levels: null // デッキのカードにレベルは無いので常にnull
           by: "opponentEffect" | "opponentSpiritEffect" | "opponentUTriggerOnly" | "anyEffect" | "ownEffect" // opponentSpiritEffect＝相手のスピリットの効果で。opponentUTriggerOnly＝相手の【Uトリガー】で置かれたときだけ（通常のデッキ破棄経路では発揮しない。BS29-008-1・024-1）。anyEffect＝お互いのデッキ破棄効果で（自分の効果も含む）。ownEffect＝自分の効果で（freeSummonFromHandOnDiscarded.by と同じ軸・値）
           sourceName?: string // 破棄を引き起こした発生源のカード名一致（BS39-031：自分の［未の十二神皇グロリアス・シープ］の効果で）
-          then?: "castThisMagicFree" | "deployThisNexusFree" | "summonThisSpiritFree" | "destroyMillSource" | "voidOpponentLife" | "returnThisToHand" // thenAction があるときは省略する（then と thenAction の併用はしない）
-          thenAction?: EffectAction // then の代わりに解決するアクション（BS29-008-1：draw count:2。枚数を名前に焼き込んだ then:"draw2" は作らない＝設計の3原則の1。then と併用しない。thenAction があるときはガード（uTriggerGuard は別エントリ）の判定とは無関係に、段2・全員の判定の後にこのアクションを解決する）
+          then: "castThisMagicFree" | "deployThisNexusFree" | "summonThisSpiritFree" | "destroyMillSource" | "voidOpponentLife" | "returnThisToHand"
           // destroyMillSource＝破棄を引き起こした相手のスピリットを破壊（発生源はトラッシュに残る）。最初の1枚で打ち切る（2026-09-21）
           // voidOpponentLife＝lifeCrush count:1 dest:"void" に委譲し、相手のライフのコア1個をボイドに置く
           // returnThisToHand＝強制で手札に戻る（BS25-080。Uトリガーで置かれた経路でも同じく手札へ）
+          thenAction?: never
+          thenSummonThisSpiritFree?: never
           optional?: true // summonThisSpiritFree 専用。非対話は自動召喚
           alsoByOpponentUTrigger?: true // 相手の【Uトリガー】でデッキからトラッシュに置かれたときも発揮（ULTIMATE_PLAN C2：Uトリガーはデッキ破棄ではないので、この欄が無い札は発揮しない）
           thenProtectDeckThisTurn?: true // 破棄された時点で（召喚の成否・確認より先に）このターンの間デッキは相手の効果では破棄されなくなり、その回の残りの破棄も止まる
           thenBlockAllDeckMillThisTurn?: true // then:"destroyMillSource" 専用。破壊解決後、このターンの間自分の効果も含めデッキは破棄されなくなる
+      }
+    | {
+          id: string
+          kind: "onMilledFromDeck" // thenAction 枝（BS29-008-1：draw count:2。BS35-044-1：thenAction 後に任意で自身を無償召喚）。then と併用させないため判別共用体で分離
+          levels: null
+          by: "opponentEffect" | "opponentSpiritEffect" | "opponentUTriggerOnly" | "anyEffect" | "ownEffect"
+          sourceName?: string
+          then?: never
+          thenAction: EffectAction
+          thenSummonThisSpiritFree?: true // thenAction 解決後に自身を任意で無償召喚する（BS35-044-1。Q5813：thenAction を行わなくても召喚できる）
+          alsoByOpponentUTrigger?: true
+          thenProtectDeckThisTurn?: true
       }
     | {
           id: string
