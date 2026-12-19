@@ -1619,7 +1619,13 @@ const atBattleEndHandler: ActionHandler<"atBattleEnd"> = (ctx, action) => {
     }
     state.battleEndActions = [
         ...(state.battleEndActions ?? []),
-        { ownerPid: owner, action: action.action, ...(sourceCardId !== undefined ? { sourceCardId } : {}), ...(action.withSelf && ctx.self ? { selfInstanceId: ctx.self.instanceId } : {}) },
+        {
+            ownerPid: owner,
+            action: action.action,
+            ...(sourceCardId !== undefined ? { sourceCardId } : {}),
+            ...(action.withSelf && ctx.self ? { selfInstanceId: ctx.self.instanceId } : {}),
+            ...(action.onlyIfBlocked ? { onlyIfBlocked: true as const } : {}),
+        },
     ]
     log(state, `${sourceName}：このバトルの終了時に効果を発揮する。`)
 }

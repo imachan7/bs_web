@@ -766,6 +766,7 @@ export function resolveBattleEndActions(state: GameState): void {
     for (let i = 0; i < reserved.length; i++) {
         const r = reserved[i]!
         if (state.winner) break
+        if (r.onlyIfBlocked && state.battle?.blockerInstanceId == null) continue
         resolveAction(state, r.ownerPid, (r.selfInstanceId !== undefined ? findInstanceAnywhere(state, r.selfInstanceId) : undefined) ?? null, r.action, undefined, undefined, undefined, undefined, undefined, r.sourceCardId)
         // 予約の解決が選択待ちで止まったら（分離した分身にコアを置く選ぶなど）、残りは同じ段の続きで解決する
         if (state.pendingChoice) {

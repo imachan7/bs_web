@@ -155,6 +155,8 @@ export const KEYWORD_REGISTRY = {
     hogeki: { label: "砲撃", grant: "labelOnly", labeled: true, vfx: { caption: "オープンした神皇/十冠の数だけライフ減少", color: "#E05232", style: "crush" } },
     // 封印中のアタック時に blockableWhileRested 付与＋バトル終了時に1コスト支払いで回復（Q5829・Q5830）
     hishou: { label: "飛翔", grant: "labelOnly", labeled: true, vfx: { caption: "バトル終了時1コストで回復", color: "#5EB870", style: "speed" } },
+    // 挙動は triggered（destroy＋directAttack→atBattleEnd onlyIfBlocked の lifeCrush destroyedThisBattle。Q6272）
+    ensouha: { label: "炎走破", grant: "labelOnly", labeled: true, vfx: { caption: "破壊＆指定アタック後にライフ減少", color: "#E05232", style: "crush" } },
 } as const satisfies Record<string, KeywordEntry>
 
 export type Keyword = keyof typeof KEYWORD_REGISTRY

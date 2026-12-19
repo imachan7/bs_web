@@ -363,6 +363,8 @@ export interface BattleState {
     uTriggerHitters?: string[]
     // アタック宣言時に attackStepEndPrevented ルールの attackerFilter を評価した結果、このバトル中の効果によるアタックステップ終了が禁じられるプレイヤー
     attackStepEndPreventedFor?: PlayerId[]
+    // このバトル中に、各プレイヤーの効果またはBP比べで破壊され実際にトラッシュへ置かれたスピリット/アルティメットの総数（ブレイヴ・消滅・手札戻し・場残りは数えない。BS39-X01【炎走破】Q6275〜6281）
+    destroyedBattlersBy?: { p1: number; p2: number }
 }
 
 // バトル参加者のブロッカー全員（【連刃】の2体目を含む）。参加者を読む場所はここを通す

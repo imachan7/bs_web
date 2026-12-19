@@ -1191,6 +1191,7 @@ export function countEffectCounter(
     // 26系【地鳴】の減算: このバトルでブロックした相手のスピリットカードのうち、バトル終了時点で
     // 防御側のトラッシュにあったカードのコスト合計（ブロックされていなければ0）
     if (counter === "lastBattleBlockerTrashCost") return state.lastBattleBlockerTrashCost
+    if (counter === "destroyedThisBattle") return state.battle?.destroyedBattlersBy?.[owner] ?? 0
     // 減算算術の被減数になる定数（【地鳴：N】のN）
     if (typeof counter === "object" && "const" in counter) return counter.const
     // selfBofuCount：self の【暴風】静的 keyword の指定数のみ（ボーナス・ブレイヴ合流は見ない）。bofuCountFor（実効指定数）とは別軸
