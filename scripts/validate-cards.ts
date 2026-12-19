@@ -132,7 +132,7 @@ function readEffectDefDeclared(): Map<string, Set<string>> {
         throw new Error("validate-cards: types/effectDef.ts の EffectDef を読み取れませんでした（検査を追随させてください）")
     }
     const declared = new Map<string, Set<string>>()
-    for (const block of typeSrc.split("\n    | {")) {
+    for (const block of typeSrc.split(/\n    \| \(?\{/)) {
         const kindLine = /kind:\s*("[^"]+"(?:\s*\|\s*"[^"]+")*)/.exec(block)
         if (!kindLine?.[1]) continue
         const keys = new Set<string>()
@@ -959,6 +959,17 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
         if (typeof lv !== "number" || !Number.isInteger(lv) || lv < 1) add(cardId, "sourceKeepLevel は1以上の整数で書く")
         else if (levels !== undefined && !levels.some((l) => l.level === lv)) add(cardId, `sourceKeepLevel ${lv} はこのカードに無い Lv（下限が無言で効かなくなる）`)
         if ("reserveOnly" in obj) add(cardId, "sourceKeepLevel と reserveOnly は併用できない（reserveOnly が勝ち、下限が無言で消える）")
+    }
+    if (obj["kind"] === "symbolFix" && "symbols" in obj) {
+        // 多色配列固定（BS35 F12）：空配列・単色系や写し系との併用をデータ段階で閉じる
+        const syms = obj["symbols"]
+        const validColors = new Set(["red", "purple", "green", "white", "yellow", "blue"])
+        if (!Array.isArray(syms) || syms.length === 0 || !syms.every((c) => typeof c === "string" && validColors.has(c))) {
+            add(cardId, "symbolFix の symbols は6色の非空配列で書く")
+        }
+        for (const k of ["color", "count", "copyFromSource", "designatedColorOnSummon"]) {
+            if (k in obj) add(cardId, `symbolFix の symbols と ${k} は併用できない`)
+        }
     }
     if (obj["kind"] === "symbolFix" && "designatedColorOnSummon" in obj) {
         // 指定色シンボル（BSC29-014）は召喚の軽減の間だけの形。組み合わせをデータ段階で閉じる

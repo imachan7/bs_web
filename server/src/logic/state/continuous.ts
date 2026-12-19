@@ -50,6 +50,7 @@ import {
     opponentFieldColorCount,
     ownAllSpiritsHaveFamily,
     ownAllUltimatesHaveFamily,
+    ownSymbolColorCount,
     ownTeamAtLeast,
     spiritHasLabeledKeyword,
     LABELED_KEYWORDS,
@@ -326,6 +327,27 @@ function symbolAddGrantConditionMet(
     }
     const _exhaustive: never = cond
     return unknownCondition("symbolAddGrant", _exhaustive)
+}
+
+// kind:"symbolFix" の condition 判定（BS35 F12）。末尾の網羅検査で、型に軸を足して判定を書き忘れると型検査が落ちる
+function symbolFixConditionMet(
+    state: GameState,
+    pid: PlayerId,
+    source: CardInstance,
+    cond: NonNullable<Extract<EffectDef, { kind: "symbolFix" }>["condition"]>,
+): boolean {
+    const player = state.players[pid]
+    if ("ownBurstSet" in cond) {
+        return player.burstSet
+    } else if ("selfHasSoulCore" in cond) {
+        return selfHasSoulCore(state, source)
+    } else if ("soulCoreIn" in cond) {
+        return soulCoreInZone(state, pid, cond.soulCoreIn)
+    } else if ("ownSymbolColorsAtLeast" in cond) {
+        return ownSymbolColorCount(player) >= cond.ownSymbolColorsAtLeast
+    }
+    const _exhaustive: never = cond
+    return unknownCondition("symbolFix", _exhaustive)
 }
 
 // kind:"levelAs" の condition 判定（#1523 PR4）。末尾の網羅検査で、型に軸を足して判定を
@@ -984,20 +1006,17 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     // 持ち主の対象スピリット（familyFilter一致）のシンボルを、そのスピリット元々の
                     // シンボル1色目でcount個に固定する（継続。BS08海底に眠りし古代都市Lv2）
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
-                    // phaseTurn（BS09-008炎皇帝アグニフォンLv2-3＝『自分のアタックステップ』）
+                    // phaseTurn（BS09-008炎皇帝アグニフォンLv2-3＝『自分のアタックステップ』、BS35-XX02-3＝『自分のターン』）
                     if (effect.phaseTurn) {
-                        if (state.phase !== effect.phaseTurn.phase) continue
+                        if (effect.phaseTurn.phase !== undefined && state.phase !== effect.phaseTurn.phase) continue
                         if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
                         if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
                     }
-                    // condition.ownBurstSet（BS28-043-3）：発生源の持ち主が自分のバーストエリアに
-                    // カードをセットしている間だけ有効（symbolAddGrant の読みと同じ形）
-                    if (effect.condition && "ownBurstSet" in effect.condition && !player.burstSet) {
-                        continue
-                    }
+                    if (effect.condition && !symbolFixConditionMet(state, pid, source, effect.condition)) continue
                     // target:"self" は発生源自身だけ（BS11-039 天使ティアエル）
                     const symbolFixTargets = effect.target === "self" ? [source] : [...((effect.kinds ?? ["spirit"]).includes("spirit") ? player.field.spirits : []), ...((effect.kinds ?? ["spirit"]).includes("ultimate") ? player.field.ultimates : [])]
                     for (const spirit of symbolFixTargets) {
+                        if (effect.filter !== undefined && !matchesTarget(state, pid, spirit, effect.filter, source.instanceId)) continue
                         if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
                         if (effect.familyFilter && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter) && !(effect.orKeyword && spiritHasKeywordOrLabel(state, pid, spirit, effect.orKeyword))) continue
                         if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue
@@ -1008,6 +1027,13 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         // 指定色は召喚中のカードを引数で受け取る読み側（shared/rules/symbols.ts）が決める
                         if (effect.designatedColorOnSummon && effect.summonedPick !== undefined) {
                             spirit.symbolsForSummonReduction = { designatedCount: effect.count ?? 0, pick: effect.summonedPick }
+                            continue
+                        }
+                        // symbols（BS35 F12）：複数色配列への固定（例：6色1つずつ）
+                        if (effect.symbols !== undefined) {
+                            const fixed = [...effect.symbols]
+                            if (effect.summonReductionOnly) spirit.symbolsForSummonReduction = { symbols: fixed, ...(effect.summonedPick !== undefined ? { pick: effect.summonedPick } : {}) }
+                            else spirit.symbolsOverrideContinuous = fixed
                             continue
                         }
                         // color 指定時はその色に固定する（省略時は対象が元々持つシンボルの1色目）
@@ -1333,11 +1359,11 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 if (effect.kind !== "symbolFix" || !effect.copyFromSource) continue
                 if (!entryActive(state, pid, source, effect, level)) continue
                 if (effect.phaseTurn) {
-                    if (state.phase !== effect.phaseTurn.phase) continue
+                    if (effect.phaseTurn.phase !== undefined && state.phase !== effect.phaseTurn.phase) continue
                     if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
                     if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
                 }
-                if (effect.condition && "ownBurstSet" in effect.condition && !player.burstSet) continue
+                if (effect.condition && !symbolFixConditionMet(state, pid, source, effect.condition)) continue
                 const soulGated = effect.condition !== undefined && "selfHasSoulCore" in effect.condition
                 const sourceSymbols = (soulGated ? symbolCopySourceSymbols.get(source.instanceId) : undefined) ?? instanceSymbolColors(source)
                 const activation = soulCopyActivation(player, source)
@@ -1357,6 +1383,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 const symbolFixTargets = effect.target === "self" ? [source] : [...((effect.kinds ?? ["spirit"]).includes("spirit") ? player.field.spirits : []), ...((effect.kinds ?? ["spirit"]).includes("ultimate") ? player.field.ultimates : [])]
                 for (const spirit of symbolFixTargets) {
                     if (effect.target !== "self" && spirit.instanceId === source.instanceId) continue
+                    if (effect.filter !== undefined && !matchesTarget(state, pid, spirit, effect.filter, source.instanceId)) continue
                     if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
                     if (effect.familyFilter && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter) && !(effect.orKeyword && spiritHasKeywordOrLabel(state, pid, spirit, effect.orKeyword))) continue
                     if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue
