@@ -27,7 +27,6 @@ export function immunityGrantConditionMet(
     } else if ("soulCoreIn" in cond) {
         return soulCoreInZone(board, ownerPid, cond.soulCoreIn)
     } else if ("ownHandAtMost" in cond) {
-        // BS35-059-1：自分の手札枚数がこの値以下の間だけ防ぐ
         return (player.handCount ?? player.hand?.length ?? 0) <= cond.ownHandAtMost
     } else if ("ownHasKeyword" in cond) {
         // BS28-010：指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（checkAuraCondition の同名軸と同じ判定）

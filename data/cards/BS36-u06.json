@@ -1,0 +1,495 @@
+[
+  {
+    "cardId": "BS36-016",
+    "name": "戊の四騎龍ホワイトライダー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "十冠",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット/アルティメットのコア2個をリザーブに置く。\nLv2･Lv3『自分のメインステップ』\n自分が系統：「死竜」を持つスピリットカード/ブレイヴカードを召喚するとき、相手のリザーブの[ソウルコア]以外のコアでもコストを支払うことができる。",
+    "effects": [
+      {
+        "id": "BS36-016-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS36-016-e2",
+        "kind": "summonPayFromOppReserve",
+        "levels": [
+          2,
+          3
+        ],
+        "cardTypes": [
+          "spirit",
+          "brave"
+        ],
+        "familyFilter": "死竜",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-026",
+    "name": "丁騎士長イヌワッシャー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "十冠",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【バースト：相手による自分のスピリット消滅/破壊後】\n相手のスピリット1体を疲労させ、このバースト発動時に消滅/破壊された、自分のトラッシュにある系統：「神皇」を持つスピリットカード1枚をコストを支払わずに召喚できる。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック/ブロック時』\nバトル終了時、このスピリットをバーストとしてセットすることで、ボイドからコア1個を自分のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS36-026-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "destroyedAsTarget": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "summon",
+              "count": 1,
+              "optional": true,
+              "onlyEventCard": true,
+              "pick": {
+                "cardType": "spirit",
+                "family": "神皇"
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS36-026-e2",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attackOrBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "returnToBurst",
+            "target": "self"
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "reserve",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-027",
+    "name": "はぐれ忍者ニジロウ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中のコスト3以下のスピリットカードすべてを、コストを支払わずに好きなだけ召喚する。\n残ったカードは破棄する。\nLv2『自分のアタックステップ』\n自分の合体スピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS36-027-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "count": "all",
+              "upTo": true,
+              "pick": {
+                "cardType": "spirit",
+                "cost": {
+                  "max": 3
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS36-027-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDealtLife",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "combined": true
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-028",
+    "name": "蜂人ハーキリー・B",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分のデッキにあるこのスピリットカードはコスト3として扱う。\nLv1･Lv2･Lv3\nこのスピリットは、シンボルを持たないブレイヴの合体条件を無視して合体できる。",
+    "effects": [
+      {
+        "id": "BS36-028-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "scope": "self",
+        "zones": [
+          "deck"
+        ],
+        "setTo": 3
+      },
+      {
+        "id": "BS36-028-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "ignoreBraveCondition",
+          "braveSymbolless": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-X03",
+    "name": "辛速の勇者ソニックワスプ・A",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "十冠",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nカード種類1つを指定する。\nお互いのトラッシュにあるそのカード種類のカードすべてを ゲームから除外する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nボイドからコア1個をこのスピリットに置く。\nバトル終了時、このスピリットを手札に戻すことができる。",
+    "effects": [
+      {
+        "id": "BS36-X03-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": null
+      },
+      {
+        "id": "BS36-X03-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "declare",
+          "what": "cardType",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "moveCards",
+                "from": "trash",
+                "dest": "excluded",
+                "count": "all",
+                "pick": {
+                  "declared": "match"
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "trash",
+                "side": "opponent",
+                "dest": "excluded",
+                "count": "all",
+                "pick": {
+                  "declared": "match"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS36-X03-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS36-X03-e4",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS36-X03-e5",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attackOrBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "target": "self",
+          "count": 1
+        }
+      }
+    ]
+  }
+]

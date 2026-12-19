@@ -168,7 +168,7 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
     if (payError) {
         return payError === "コアが足りません"? `コアが足りません（コスト+置くコアで${cost - soulDiscount + maintain}個必要）`: payError
     }
-    const toll = summonVoidToll(state, card)
+    const toll = summonVoidToll(state, card, pid)
     if (toll > 0) {
         const fromField = (opts.paySources?? []).reduce((sum, src) => sum + src.count, 0)
         if (player.reserve - Math.max(0, cost - soulDiscount + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`

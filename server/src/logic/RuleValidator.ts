@@ -14,6 +14,7 @@ import { moveCardCandidates } from "./actions/moveCards"
 import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, PaySource, PlayerId, TimedContent } from "../type"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summon"
 import { summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
+import { summonOppReservePayAmount, validateSummonOppReserve } from "../../../shared/rules/oppReservePay"
 import { summonExtraDiscardPlan } from "./summonCostRules"
 import { normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance } from "./soulCore"
 import { activatedConditionDenial } from "../../../shared/rules/activatedCondition"
@@ -216,6 +217,7 @@ export function validateSummon(
     fromTegamoto?: boolean,
     cores?: number,
     millDeckCount?: number,
+    oppReserveCores?: number,
 ): string | null {
     const player = state.players[pid]
     const cardId = player.hand[handIndex]
@@ -252,7 +254,7 @@ export function validateSummon(
         if (typeof swap === "string") return swap
         // 召喚コスト＋維持コアを通常どおり支払えるか。支払い元の妥当性はサーバー専用なので共有層に置かない。
         // フィールドのコアも支払い元にできる（【神速】のリザーブ限定は掛からない）
-        if (summonVoidToll(state, card) > player.reserve) return "リザーブのコアが足りず、ボイドに置けません"
+        if (summonVoidToll(state, card, pid) > player.reserve) return "リザーブのコアが足りず、ボイドに置けません"
         const swapPayError = validatePaySources(state, pid, swap.totalCores, paySources)
         if (swapPayError) {
             return swapPayError === "コアが足りません"
@@ -490,17 +492,22 @@ export function validateSummon(
     const soulSokuBase = isSoulSoku ? 1 : 0
     const usingSoulForCost = !isSoulSoku && (paySoulCoreFromReserve === true || (paySources ?? []).some((src) => src.includeSoulCore === true))
     const soulDiscount = summonSoulCoreDiscount(state, pid, card, cost - discardPaid, usingSoulForCost)
-    const payError = validatePaySources(state, pid, soulSokuBase + cost - discardPaid - soulDiscount + maintain, paySources, isSoulSoku || paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true)
+    const remainingCostForOpp = Math.max(0, cost - discardPaid - soulDiscount)
+    const oppReserveError = validateSummonOppReserve(state, pid, card, remainingCostForOpp, oppReserveCores)
+    if (oppReserveError) return oppReserveError
+    const reserveSoulUsed = isSoulSoku || paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true
+    const oppPaid = summonOppReservePayAmount(state, pid, card, remainingCostForOpp, maintain, paySources, reserveSoulUsed, oppReserveCores)
+    const payError = validatePaySources(state, pid, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain, paySources, reserveSoulUsed)
     if (payError) {
         return payError === "コアが足りません"
-            ? `コアが足りません（コスト+置くコアで${soulSokuBase + cost - soulDiscount + maintain}個必要）`
+            ? `コアが足りません（コスト+置くコアで${soulSokuBase + cost - soulDiscount - oppPaid + maintain}個必要）`
             : payError
     }
     // ボイドの通行料はリザーブからだけ払う。支払いのあとに残るリザーブで賄えなければ召喚できない
-    const toll = summonVoidToll(state, card)
+    const toll = summonVoidToll(state, card, pid)
     if (toll > 0) {
         const fromField = (paySources ?? []).reduce((sum, src) => sum + src.count, 0)
-        if (player.reserve - Math.max(0, soulSokuBase + cost - discardPaid - soulDiscount + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
+        if (player.reserve - Math.max(0, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
     }
     return null
 }

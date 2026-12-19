@@ -16,6 +16,8 @@ import {
     summonSurcharge,
 } from "../cost"
 import { handBurstEffectDenial } from "../handBurstEffect"
+import { handSwapCheck } from "./handSwap"
+import { oppReservePayAllowance } from "./oppReservePay"
 import {
     checkHandFlashTimingError,
     checkMainTimingError,
@@ -90,6 +92,18 @@ export type HandUsageOption =
           need: number
           minNeed: number
           action: Extract<GameAction, { type: "useHandBurstEffect" }>
+      }
+    | {
+          kind: "handSwap"
+          effectId: string
+          label: string
+          denial: string | null
+          usable: boolean
+          usableField: boolean
+          cost: number
+          need: number
+          minNeed: number
+          action: Extract<GameAction, { type: "handSwapWithField" }>
       }
 
 export interface HandUsageContext {
@@ -175,19 +189,20 @@ function buildSummonOption(
         cantSummonByCostDenial(board, pid, m, "hand") ??
         timingDenial
 
+    const oppPayMax = !isSoulSoku ? Math.min(minCostWithMill, oppReservePayAllowance(board, pid, m)) : 0
     const usable =
         denial === null &&
         (extras.resshinsokuReady ||
             extras.altReady ||
             (isSoulSoku
                 ? soulSokuReady && reserve - 1 >= soulSokuSurcharge + minLvCores
-                : reserve >= minNeedWithMill - soulReserveDiscount))
+                : reserve >= minNeedWithMill - soulReserveDiscount - oppPayMax))
     const usableField =
         denial === null &&
         !usable &&
         (isSoulSoku
             ? soulSokuReady && reserve - 1 >= minLvCores && reserve - 1 + fieldCores >= soulSokuSurcharge + minLvCores
-            : reserve + fieldCores >= minNeedWithMill - soulAnyDiscount)
+            : reserve + fieldCores >= minNeedWithMill - soulAnyDiscount - oppPayMax)
 
     return {
         kind: "summon",
@@ -406,6 +421,27 @@ export function handUsageOptions(
             need: burstCost,
             minNeed: burstCost,
             action: { type: "useHandBurstEffect", handIndex },
+        })
+    }
+
+    // 5. 手札と場のスピリットの非召喚入れ替え（kind:"handSwapWithField"。BS35-XX02）
+    const handSwap = zoneSpiritEffectsDisabled(board, cardId)
+        ? undefined
+        : m.effects.find((e) => e.kind === "handSwapWithField")
+    if (handSwap && handSwap.kind === "handSwapWithField") {
+        const checked = handSwapCheck(board, pid, handIndex, handSwap.id)
+        const denial = pendingDenial ?? (typeof checked === "string" ? checked : null)
+        options.push({
+            kind: "handSwap",
+            effectId: handSwap.id,
+            label: "入れ替える",
+            denial,
+            usable: denial === null,
+            usableField: false,
+            cost: 0,
+            need: 0,
+            minNeed: 0,
+            action: { type: "handSwapWithField", handIndex, effectId: handSwap.id },
         })
     }
 

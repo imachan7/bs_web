@@ -36,6 +36,7 @@ import {
     isVirtualSource,
     cardNameContains,
     cardNameIs,
+    isCombinedWithSymbollessBrave,
     matchesTarget, fieldCandidates,
     timedContentsOn,
     timedRecordsOn,
@@ -311,13 +312,14 @@ function symbolAddGrantConditionMet(
         return selfHasSoulCore(state, source)
     } else if ("soulCoreIn" in cond) {
         return soulCoreInZone(state, pid, cond.soulCoreIn)
+    } else if ("ownHandAtMost" in cond) {
+        return player.hand.length <= cond.ownHandAtMost
     } else if ("ownMagicUsedThisTurn" in cond) {
         const pick = cond.ownMagicUsedThisTurn
         return (state.magicIdsUsedThisTurn?.[pid] ?? []).some((id) => matchesPick(id, pick))
     } else if ("combinedWithSymbollessBrave" in cond) {
         // BS19-040【合体時】Lv3：発生源自身がシンボルを持たないブレイヴと合体している間だけ有効
-        const braves = bravesOf(player, source)
-        return braves.length > 0 && braves.some((b) => (getCard(b.cardId).symbol ?? []).length === 0)
+        return isCombinedWithSymbollessBrave(state, pid, source)
     } else if ("count" in cond) {
         if (effect.keyword === "rensa" && rensaIgnoresCondition(state, pid, source)) return true
         const v = countEffectCounter(state, pid, source, cond.count, undefined)
@@ -833,7 +835,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                             continue
                         }
                         // 【装甲】などで防げる対象は飛ばす（Q5012。constraintGrant の opponentAll 経路と同じ呼び方）
-                        if (!continuousEffectReaches(state, targetPid, spirit, { pid, type: "spirit", colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
+                        if (!continuousEffectReaches(state, targetPid, spirit, { pid, type: getCard(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
                         // 【転召】を持たない相手のみ。除外判定にはこのスピリットの静的キーワードだけを見る
                         // （spiritHasKeyword は effectsDisabledContinuous を見るため、ここで使うと
                         //   「無効化したせいでキーワードが消え、次の再構築でも無効化され続ける」自己参照になる）

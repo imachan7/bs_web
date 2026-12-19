@@ -90,7 +90,7 @@ function tryTrashSummonOnNameSummoned(state: GameState, pid: PlayerId, summoned:
         // 召喚コスト・維持コアを払えないなら確認自体を出さない（【不死】と同じ方針）
         const maintain = summonMinCores(state, pid, card)
         const cost = m.payCost ? effectiveCost(state, pid, card, false, [], false, false, false, "trash", undefined, undefined, true, 0) : 0
-        const toll = m.payCost ? summonVoidToll(state, card) : 0
+        const toll = m.payCost ? summonVoidToll(state, card, pid) : 0
         if (!summonPayable(state, pid, card, cost, maintain, toll, 0, m.payCost ? { payCost: true } : undefined)) continue
         const restFrames = matches.slice(k + 1).map((r) => ({
             kind: "action" as const,
@@ -136,7 +136,7 @@ export function resolveTrashSummonNameTrigger(
         const card = getCard(cardId)
         const maintain = summonMinCores(state, owner, card)
         const cost = payCost ? effectiveCost(state, owner, card, false, [], false, false, false, "trash", undefined, undefined, true, 0) : 0
-        const toll = payCost ? summonVoidToll(state, card) : 0
+        const toll = payCost ? summonVoidToll(state, card, owner) : 0
         if (!summonPayable(state, owner, card, cost, maintain, toll, 0, payCost ? { payCost: true } : undefined)) return
         if (state.interactiveTargets) {
             suspend(state, {
@@ -414,7 +414,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
     // stillOnField は spirits/ultimates だけなので合体ブレイヴを取りこぼす）。系統は引数で運ぶ（BS30-X02-1）
     if (!state.winner && isOnFieldAnyZone(player, inst.instanceId) && getCard(inst.cardId).type === "brave") {
         const families = getAllFamilies().filter((f) => spiritHasFamily(state, pid, inst, f))
-        items.push(...ownSummonedHandItems(state, pid, "braveSummoned", families))
+        items.push(...ownSummonedHandItems(state, pid, "braveSummoned", families, inst.cardId))
     }
     // 自分の効果でスピリット/ブレイヴが召喚されたとき（手札からの通常の召喚だけ除く。F25・BS34-044-1）
     if (!state.winner && isOnFieldAnyZone(player, inst.instanceId) && (getCard(inst.cardId).type === "spirit" || getCard(inst.cardId).type === "brave") && !(inst.summonedFrom === "hand" && inst.summonedBy === "summon")) {
@@ -664,7 +664,7 @@ export function summonFreeFromHandIndex(
             sourceKeep: opts?.sourceKeep,
             declinable: opts?.declinable === true,
             from: zone === "hand" ? "hand" : zone === "tegamoto" ? "tegamoto" : "other",
-            ...(opts?.braveTargetInstanceId !== undefined ? { payableAt: (c: number) => summonPayable(state, owner, card, c, 0, summonVoidToll(state, card), 0, opts) } : {}),
+            ...(opts?.braveTargetInstanceId !== undefined ? { payableAt: (c: number) => summonPayable(state, owner, card, c, 0, summonVoidToll(state, card, owner), 0, opts) } : {}),
         })
         if (millRes.status === "suspended") return
         if (millRes.status === "unpayable") {
@@ -684,7 +684,7 @@ export function summonFreeFromHandIndex(
     const askCores = opts?.payCost === true && !opts.costPaid && opts.placeCores === undefined && opts.paySources === undefined && opts.braveTargetInstanceId === undefined && state.interactiveTargets
     const fromField = (opts?.paySources ?? []).reduce((sum, s) => sum + s.count, 0)
     // ボイドの通行料はリザーブからだけ払う（BS22-012）。払える見込みは通行料を引いたリザーブで見る
-    const voidToll = opts?.payCost ? summonVoidToll(state, card) : 0 // 無償の経路は canPay…/payFree… が通行料も扱う
+    const voidToll = opts?.payCost ? summonVoidToll(state, card, owner) : 0 // 無償の経路は canPay…/payFree… が通行料も扱う
     let short = voidToll > player.reserve
     if (!short) {
         player.reserve -= voidToll
@@ -926,7 +926,7 @@ export function summonFreeFromTrashIndex(
             declinable: opts.declinable === true,
             viaSoryo: opts.summonedBy === "soryo",
             from: "trash",
-            ...(opts.braveTargetInstanceId !== undefined ? { payableAt: (c: number) => summonPayable(state, owner, card, c, 0, summonVoidToll(state, card), 0, opts) } : {}),
+            ...(opts.braveTargetInstanceId !== undefined ? { payableAt: (c: number) => summonPayable(state, owner, card, c, 0, summonVoidToll(state, card, owner), 0, opts) } : {}),
         })
         if (millRes.status === "suspended") return
         if (millRes.status === "unpayable") {
@@ -945,7 +945,7 @@ export function summonFreeFromTrashIndex(
     }
     const askCores = opts?.payCost === true && !opts.costPaid && opts.placeCores === undefined && opts.paySources === undefined && opts.braveTargetInstanceId === undefined && state.interactiveTargets
     const fromField = (opts?.paySources ?? []).reduce((sum, s) => sum + s.count, 0)
-    const voidToll = opts?.payCost ? summonVoidToll(state, card) : 0
+    const voidToll = opts?.payCost ? summonVoidToll(state, card, owner) : 0
     if (askCores ? summonCoreOptions(state, owner, card, cost, opts?.reserveOnly === true, requireSoul, opts?.sourceKeep).length === 0 : !summonPayable(state, owner, card, cost, maintain, voidToll, fromField, opts, requireSoul)) {
         log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
         return

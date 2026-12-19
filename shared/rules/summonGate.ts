@@ -319,7 +319,7 @@ export interface SummonCandidateContext {
 
 function handSummonCostPayableForPay(board: Board, pid: PlayerId, cardData: CardData, paid: number, fullReduction: boolean): boolean {
     const p = board.players[pid]
-    return p.reserve + costSpendableField(board, pid) >= summonMinCores(board, pid, cardData) + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + summonVoidToll(board, cardData)
+    return p.reserve + costSpendableField(board, pid) >= summonMinCores(board, pid, cardData) + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + summonVoidToll(board, cardData, pid)
 }
 
 export function summonFromHandFreeCandidateMatches(

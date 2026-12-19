@@ -1,7 +1,7 @@
 // カード効果の定義（いつ・どんな条件で・何をするか）。type.ts の肥大化を避けるため 2026-09-12 に切り出した（type.tsがre-export）。
 
 import type {
-    CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase, TargetFilter, WhileCombined
+    CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined
 } from "../type"
 import type { EffectDefTrigger } from "./effectDefTrigger"
 import type { EffectDefContinuous } from "./effectDefContinuous"
@@ -168,6 +168,14 @@ export type EffectDef =
           // 召喚コストは通常どおり支払う
           levels: number[] | null // 手札のカードが対象なので実質レベル不問だが、効果文の見出しに合わせて持つ
           substituteName: string // 手札に戻す対象のカード名。完全一致（部分一致にすると自分自身も対象になりうる）
+      }
+    | {
+          id: string
+          kind: "handSwapWithField" // 手札のこのカードを、自分の場の条件に合うスピリット1体と非召喚で同じ状態のまま入れ替える（元のスピリットは手札に戻る。BS35-XX02）
+          levels: null
+          timing: "flash"
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          targetFilter: ResolvedTargetFilter
       }
     | {
           id: string

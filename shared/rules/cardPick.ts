@@ -76,6 +76,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, board, pid))) return false
     if (pick.noBurst === true && c.effects.some((e) => e.kind === "burst")) return false
     if (pick.hasWhileCombined === true && !c.effects.some((e) => "whileCombined" in e && e.whileCombined !== undefined)) return false
+    if (pick.symbolless === true && c.symbol.length !== 0) return false
     if (pick.hasTrigger !== undefined && !c.effects.some((e) => e.kind === "triggered" && e.trigger === pick.hasTrigger)) return false
     if (pick.hasSpiritSoul === true && !c.effect.includes("【スピリットソウル：")) return false
     if (pick.keyword !== undefined && !hasKeyword(id, pick.keyword)) return false

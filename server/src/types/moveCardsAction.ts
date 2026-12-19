@@ -89,6 +89,7 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     // keyword＝どのキーワードの「残りを破棄」か（§4.2 E の置き換え判定。#1564）。
     // 読むのは from:"revealed" dest:"trash" の枝だけなので、それ以外では書けなくする
     | { from: "revealed"; dest: "trash"; keyword?: Keyword; repeatDone?: Runtime<true> } // repeatDone＝もう1度の発揮の中（内部用。keywordRevealRest thenRepeat をさらに起こさない。#1566）
+    | { from: "trash"; dest: "excluded"; keyword?: never } // トラッシュのカードをゲームから除外（PlayerState.excludedCards。BS36-X03-2・Q5943〜Q5946）
     | {
         from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
         dest: "hand" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "placeNexus" | "cast" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"

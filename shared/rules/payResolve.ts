@@ -113,6 +113,7 @@ export const ACTIVATED_PAY_TYPES = [
     "magicFreeUseFromHandOrTegamoto",
     "endBattle",
     "negateOpponentEffectsOnOwnOne",
+    "returnToBurst",
     "sequence",
 ] as const
 
@@ -1014,6 +1015,22 @@ export function canPayResolveShared(
             if (action.target === "ownBrave") return ownBraveCandidates(board, owner, self, action.filter).length >= (action.count ?? 1)
             const need = action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count ?? 1, action.countCounter, ctx) : (action.count ?? 1)
             return returnToHandCandidateCountForPay(board, owner, self?.instanceId, action, srcColors, srcType, ctx) >= need
+        }
+        case "returnToBurst": {
+            if (board.players[owner].burstSet) return false
+            if (action.target === "self") {
+                return (
+                    self !== null &&
+                    battlers(board.players[owner]).some((s) => s.instanceId === self.instanceId) &&
+                    bounceDenial(board, owner, self, "burst", true, ctx?.effectSource) === null
+                )
+            }
+            const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+            return (
+                board.players[owner].field.spirits.filter(
+                    (s) => matchesTarget(board, owner, s, filter, self?.instanceId) && bounceDenial(board, owner, s, "burst", true, ctx?.effectSource) === null,
+                ).length >= (action.count ?? 1)
+            )
         }
         case "removeCores": {
             if (action.count === "any") return true
