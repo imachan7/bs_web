@@ -1,0 +1,561 @@
+[
+  {
+    "cardId": "BS37-001",
+    "name": "ハクビシンドローン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 1,
+    "reduction": [
+      "red",
+      "white"
+    ],
+    "family": [
+      "皇獣",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットの色とシンボルは白としても扱う。",
+    "effects": [
+      {
+        "id": "BS37-001-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "white"
+        ],
+        "target": "self"
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-002",
+    "name": "暴龍王ネロ・ドラグディウス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "龍帝",
+      "竜騎",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のメインステップ』\n系統：「龍帝」を持つ自分のスピリットが召喚されたとき、自分はデッキから1枚ドローする。\nこの効果は重複しない。\nLv2･Lv3『自分のメインステップ』\n自分が系統：「龍帝」を持つスピリットカードを召喚するとき、このスピリットを疲労させることで、自分のリザーブから3コストまでを支払ったものとして扱う。",
+    "effects": [
+      {
+        "id": "BS37-002-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "main",
+        "turn": "own",
+        "subjectFilter": {
+          "family": "龍帝"
+        },
+        "uniqueByName": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS37-002-e2",
+        "kind": "payAssistByExhaust",
+        "levels": [
+          2,
+          3
+        ],
+        "cost": 3,
+        "via": "any",
+        "phase": "main",
+        "summonedFamily": "龍帝"
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-006",
+    "name": "蒼き雷霆ケラヴノス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。\nLv2･Lv3『このスピリットのアタック時』\nバトル終了時、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS37-006-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true
+        }
+      },
+      {
+        "id": "BS37-006-e2",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "lifeCrush",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-007",
+    "name": "光線獣レーザー・レオン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "white",
+      "white"
+    ],
+    "family": [
+      "皇獣",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手の合体スピリットすべての「合体時BP+」を0として扱い、BP6000以下の相手のスピリット1体を破壊する。\nLv2『自分のアタックステップ』\n相手の合体スピリットすべての「合体時BP+」を0として扱う。",
+    "effects": [
+      {
+        "id": "BS37-007-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "effect",
+              "content": [
+                {
+                  "type": "braveBpBonusZero"
+                }
+              ]
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 6000
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS37-007-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "constraint": {
+          "type": "braveBpBonusZero",
+          "side": "opponent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-008",
+    "name": "丙獣ブラストタイガー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "皇獣",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 21000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS37-009",
+    "name": "黒壬獣ブラッディセイバー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "十冠",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【Sバースト：自分のライフ減少後】\nBP12000以下の相手のスピリット1体を破壊する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\nBP6000以下の相手のスピリット2体を破壊できる。\nこの効果で破壊したスピリット1体につき、このスピリットに赤のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS37-009-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 12000
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS37-009-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 2,
+              "filter": {
+                "maxBp": 6000
+              }
+            },
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "symbolAdd",
+                  "color": "red",
+                  "countCounter": "lastDestroyedCount"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-011",
+    "name": "ヤブサメ・ドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP12000以下の相手のスピリット/アルティメット1体を破壊する。\n【合体時】Lv2『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、BP20000以下の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS37-011-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 12000,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS37-011-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "whileCombined": true,
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 20000,
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-019",
+    "name": "ミストワイバーン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "霊獣",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  }
+]
