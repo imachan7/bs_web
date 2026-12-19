@@ -87,6 +87,8 @@ export type Keyword =
     | "fuuin" // 封印：十二神皇編。ラベル専用（LABELED_KEYWORDS）。挙動は moveSoulCore to:"life"（自分のソウルコアを自分のライフに置く。任意。Q988）と、移動・消滅の後に ownKeywordActivated（keyword:"fuuin"）を発火する keywords/fuuin.ts（#1503）。《神速封印》等の派生も《封印》として扱う（Q992）ため、派生の節にもこのラベルを付ける想定
     | "accel" // アクセル：十二神皇編。ラベル専用（LABELED_KEYWORDS）。挙動は handActivated（cost.pay）の節と redirectUsedMagic to:"tegamoto" が持ち、「アクセルを持つ」の判定は hasAccel 軸だけ（handActivated にラベルは付けない。#1514）。効果発揮後の出来事は ownKeywordActivated（keyword:"accel"）を keywords/accel.ts が発火する
     | "soloPart" // ソロパート：ラベル専用（LABELED_KEYWORDS）。挙動は immunityGrant（condition selfHasSoulCore）が持ち、エントリの keyword ラベルだけ（BSC23）
+    | "friend" // フレンド：十二神皇編。ラベル専用（LABELED_KEYWORDS）。挙動は triggered（onAttack/onBlock）の sequence（revealOpen→moveCards from:"revealed" dest:"summon" exhausted summonedBy:"friend"→残り破棄）が持つ（#1557）
+    | "zoushoku" // 増食：十二神皇編。ラベル専用（LABELED_KEYWORDS）。挙動は triggered（onSummon）の sequence（revealOpen 2→moveCards from:"revealed" dest:"summon" summonedBy:"zoushoku"→残り破棄）が持つ（#1557）
 
 // kind:"keywordGrant" で付与できるキーワード（実挙動がエンジン側保持判定か、
 // ペア付与で実挙動も配る形のもの）。分類の正は shared/rules/level.ts の

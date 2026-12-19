@@ -134,6 +134,7 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     skipOnSummon?: true
     skipTensho?: true
     summonedBy?: string
+    exhausted?: true // 疲労状態で召喚する（【フレンド】#1557）。summonedBy と同じ経路で召喚の入口（createSummoned）まで引数で運ぶ。召喚後の exhaust アクションではない（「疲労させられない」と別物）
     destroyAtBattleEnd?: true
     combineIndex?: Runtime<number>
     combineToEach?: { filter: TargetFilter }

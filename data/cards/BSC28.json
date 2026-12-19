@@ -1,0 +1,1464 @@
+[
+  {
+    "cardId": "BSC28-002",
+    "name": "［学園制服］グリーフィア・ダルク",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2『このスピリットの召喚時』\n【オンステージ】/【フレンド】で召喚されたとき、相手のスピリット1体を手札に戻し、自分はデッキから2枚ドローする。\nLv2【フレンド：2/4/8】『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが系統：「詩姫」を持つコスト2/4/8のスピリットカードのとき、コストを支払わずに疲労状態で召喚できる。\n残ったカードは破棄する。",
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "summonedBy": "onstage"
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "draw",
+              "count": 2
+            }
+          ]
+        },
+        "id": "BSC28-002-e1"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "summonedBy": "friend"
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "draw",
+              "count": 2
+            }
+          ]
+        },
+        "id": "BSC28-002-e2"
+      },
+      {
+        "id": "BSC28-002-e3",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  2,
+                  4,
+                  8
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC28-009",
+    "name": "［学園制服］ホクト・アポロニア",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にあるブレイヴカード1枚を、コストを支払わずに召喚できる。\nLv2･Lv3【フレンド：6/7/8】『このスピリットのアタック/ブロック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが系統：「詩姫」を持つコスト6/7/8のスピリットカードのとき、コストを支払わずに疲労状態で召喚できる。\n残ったカードは破棄する。",
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "summon",
+          "from": "hand",
+          "bravesOnly": true,
+          "declinable": true
+        },
+        "id": "BSC28-009-e1"
+      },
+      {
+        "id": "BSC28-009-e2",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  6,
+                  7,
+                  8
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC28-009-e3",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onBlock",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  6,
+                  7,
+                  8
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC28-011",
+    "name": "［学園制服］リゼ・クロムウェル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3\nBPを比べ相手のスピリットに破壊されたとき、このスピリットは疲労状態でフィールドに残る。\nLv2･Lv3【フレンド：3/4/5】『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが系統：「詩姫」を持つコスト3/4/5のスピリットカードのとき、コストを支払わずに疲労状態で召喚できる。\n残ったカードは破棄する。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "self",
+        "when": {
+          "byBattle": true
+        },
+        "revived": {
+          "rested": true
+        },
+        "id": "BSC28-011-e1"
+      },
+      {
+        "id": "BSC28-011-e2",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  3,
+                  4,
+                  5
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC28-012",
+    "name": "［学園制服］キャンディ・サード",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2【フレンド：5/7/9】『このスピリットのアタック/ブロック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが系統：「詩姫」を持つコスト5/7/9のスピリットカードのとき、コストを支払わずに疲労状態で召喚できる。\n残ったカードは破棄する。\nLv2『このスピリットのアタック時』\n相手は、ブロックするならスピリット2体か、アルティメット2体でないとブロックできない。\nこのスピリットがブロックされたとき、どれか1体とだけバトルする。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC28-012-e1",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  5,
+                  7,
+                  9
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC28-012-e2",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onBlock",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  5,
+                  7,
+                  9
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "kind": "constraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "blockRequiresCount",
+          "count": 2,
+          "ultimateCount": 2
+        },
+        "id": "BSC28-012-e3"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC28-018",
+    "name": "［学園制服］マリモ・イーディス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2【フレンド：3/5/7】『このスピリットのアタック/ブロック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが系統：「詩姫」を持つコスト3/5/7のスピリットカードのとき、コストを支払わずに疲労状態で召喚できる。\n残ったカードは破棄する。\nLv2『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復できる。\nそうしたとき、系統：「制服」を持つ自分のスピリット1体を回復させる。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC28-018-e1",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  3,
+                  5,
+                  7
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC28-018-e2",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onBlock",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  3,
+                  5,
+                  7
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "oncePerTurn": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "target": "self",
+              "recordOnlyRefreshed": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastTargetCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "count": 1,
+                "filter": {
+                  "family": "制服",
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "id": "BSC28-018-e3"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "oncePerTurn": true,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "target": "self",
+              "recordOnlyRefreshed": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastTargetCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "count": 1,
+                "filter": {
+                  "family": "制服",
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "id": "BSC28-018-e4"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC28-035",
+    "name": "［学園制服］アン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ/アブソリューツ】\nLv1･Lv2･Lv3【フレンド：2/3/4/5】『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが系統：「詩姫」を持つコスト2/3/4/5のスピリットカードのとき、コストを支払わずに疲労状態で召喚できる。\n残ったカードは破棄する。",
+    "team": [
+      "プリティアニマルズ",
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC28-035-e1",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  2,
+                  3,
+                  4,
+                  5
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC28-036",
+    "name": "［学園制服］ショコ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ/アブソリューツ】\nLv1･Lv2【フレンド：3/5/7】『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが系統：「詩姫」を持つコスト3/5/7のスピリットカードのとき、コストを支払わずに疲労状態で召喚できる。\n残ったカードは破棄する。",
+    "team": [
+      "プリティアニマルズ",
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC28-036-e1",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  3,
+                  5,
+                  7
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC28-040",
+    "name": "［学園制服］ローリア・シープス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ/シャイニーハーツ】\nLv1･Lv2･Lv3【フレンド：3/4/5】『このスピリットのブロック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが系統：「詩姫」を持つコスト3/4/5のスピリットカードのとき、コストを支払わずに疲労状態で召喚できる。\n残ったカードは破棄する。\nLv1･Lv2･Lv3『相手のアタックステップ』\n自分の「ローリア・シープス」すべては疲労状態でブロックできる。",
+    "team": [
+      "プリティアニマルズ",
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC28-040-e1",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onBlock",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  3,
+                  4,
+                  5
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": [
+            "ローリア・シープス"
+          ]
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "constraint": {
+          "type": "canBlockWhileRested"
+        },
+        "id": "BSC28-040-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC28-042",
+    "name": "［学園制服］ミスティ・ライルビット",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ/シャイニーハーツ】\nLv1･Lv2【フレンド：3/4/5/6】『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが系統：「詩姫」を持つコスト3/4/5/6のスピリットカードのとき、コストを支払わずに疲労状態で召喚できる。\n残ったカードは破棄する。",
+    "team": [
+      "プリティアニマルズ",
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC28-042-e1",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  3,
+                  4,
+                  5,
+                  6
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC28-043",
+    "name": "［学園制服］リオル・ティーダ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ/シャイニーハーツ】\nLv1･Lv2･Lv3【フレンド：3/5/7】『このスピリットのアタック/ブロック時』\n自分のデッキを上から1枚オープンできる。\nそれが系統：「詩姫」を持つコスト3/5/7のスピリットカードのとき、コストを支払わずに疲労状態で召喚できる。\n残ったカードは破棄する。\nLv2･Lv3『このスピリットのアタック時』\nこのターンの間、系統：「制服」を持つ自分のスピリットすべてをBP+3000する。",
+    "team": [
+      "プリティアニマルズ",
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC28-043-e1",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  3,
+                  5,
+                  7
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC28-043-e2",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onBlock",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  3,
+                  5,
+                  7
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "lendSelfThisTurn"
+        },
+        "id": "BSC28-043-e3"
+      },
+      {
+        "kind": "aura",
+        "levels": null,
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": "制服"
+          },
+          "amount": 3000,
+          "lentOnly": true
+        },
+        "id": "BSC28-043-e4"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC28-X01",
+    "name": "［学園制服］ノア・フルール",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n【オンステージ】/【フレンド】で召喚されたとき、自分のライフが5になるように、ボイドからコアを置く。\nLv2･Lv3【フレンド：10以下】『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが系統：「詩姫」を持つコスト10以下のスピリットカードのとき、コストを支払わずに疲労状態で召喚できる。\n残ったカードは破棄する。",
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "summonedBy": "onstage"
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 0,
+          "fillTo": 5
+        },
+        "id": "BSC28-X01-e1"
+      },
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "summonedBy": "friend"
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 0,
+          "fillTo": 5
+        },
+        "id": "BSC28-X01-e2"
+      },
+      {
+        "id": "BSC28-X01-e3",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "cost": {
+                  "max": 10
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

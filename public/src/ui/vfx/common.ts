@@ -132,6 +132,8 @@ export const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
     soloPart: { label: "ソロパート", caption: "ソウルコアで同名を守る", color: "#E0679A", style: "shield" },
     fuuin: { label: "封印", caption: "ソウルコアをライフに置く", color: "#E6A635", style: "soul" },
     accel: { label: "アクセル", caption: "手札から使って手元に置く", color: "#E6A635", style: "speed" },
+    friend: { label: "フレンド", caption: "オープンして疲労召喚", color: "#E0679A", style: "speed" },
+    zoushoku: { label: "増食", caption: "オープンして召喚", color: "#7FB069", style: "speed" },
 }
 
 // 攻撃宣言の時点で演出を出すキーワード（優先度順）。アタック宣言そのもので効果が出るものだけ。
