@@ -8,6 +8,7 @@ import { currentLevel, getCard, log, opponentOf, requestTrashReturn } from "../G
 import { fireTrigger } from "../triggers"
 import { preventExhaustByPay } from "./exhaustPrevent"
 import { exhaustDenial } from "../exhaustGate"
+import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { effectSources, instAllCosts, instColors, instFamilies, instHasColor, refreshBlockedByRule } from "../../../../shared/rules"
 
@@ -46,6 +47,25 @@ export function checkExhaustOnCoreChange(
                     if (!opts.viaEffect && !effect.anyPhase && state.phase !== "main") continue
                 }
                 if (effect.colorFilter !== undefined && !instHasColor(affectedInst, effect.colorFilter)) continue
+                // この疲労は発生源の効果なので、装甲系統・効果耐性を判定する（#1627。
+                // 発生源の色を渡さないと【装甲】/【重装甲】/【超装甲】を判定できない）。
+                // 自分の発生源（scope:"any"）は相手限定の耐性に当たらない
+                const resisted = boardResistanceAgainst(state, affectedPid, affectedInst, {
+                    op: "exhaust",
+                    scope: "area",
+                    actorPid: sourcePid,
+                    sourceType: getCard(source.cardId).type,
+                    sourceColors: instColors(source),
+                    sourceInstanceId: source.instanceId,
+                    sourceCardId: source.cardId,
+                })
+                if (resisted) {
+                    log(
+                        state,
+                        `${getCard(affectedInst.cardId).name}は${getCard(source.cardId).name}の効果を受けなかった（${resisted.label}）。`,
+                    )
+                    continue
+                }
                 log(
                     state,
                     `${getCard(source.cardId).name}の効果で、${getCard(affectedInst.cardId).name}は疲労した。`,
