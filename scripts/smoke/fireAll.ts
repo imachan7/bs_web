@@ -1639,7 +1639,7 @@ for (const card of CARDS) {
             if (hasBurst) {
                 const target = s.players.p2.field.spirits[0]
                 setBattle(s, s.players.p1.field.spirits[0]?.instanceId ?? null, target?.instanceId ?? null)
-                shoot(`${card.cardId} burst`, () => void activateBurstCard(s, "p1", card.cardId, true), s)
+                shoot(`${card.cardId} burst`, () => void activateBurstCard(s, "p1", card.cardId, "set", true), s)
                 fired++
             }
         }
@@ -1662,7 +1662,7 @@ for (const card of CARDS) {
             const burstBefore = totalCards(bb.s)
             const target = bb.s.players.p2.field.spirits[0]
             setBattle(bb.s, bb.s.players.p1.field.spirits[0]?.instanceId ?? null, target?.instanceId ?? null)
-            shoot(`${card.cardId} burst`, () => void activateBurstCard(bb.s, "p1", card.cardId, true), bb.s)
+            shoot(`${card.cardId} burst`, () => void activateBurstCard(bb.s, "p1", card.cardId, "set", true), bb.s)
             fired++
             if (process.env["COV_OUT"] && effects.some((e) => e.kind === "aura" && e.aura.lentOnly)) {
                 for (const inst of [...bb.s.players.p1.field.spirits, ...bb.s.players.p1.field.ultimates]) effectiveBp(bb.s, "p1", inst)

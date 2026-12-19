@@ -245,7 +245,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             log(state, `${sourceName}：${card.name}をデッキの下に戻した。`)
             return
         case "activateBurst":
-            if (!activateBurstCard(state, owner, cardId, action.ignoreBurstCondition === true)) {
+            if (!activateBurstCard(state, owner, cardId, "revealed", action.ignoreBurstCondition === true)) {
                 log(state, `${sourceName}：${card.name}は発動を禁じられているため発動できなかった。`)
                 if (state.revealedCards) state.revealedCards.cardIds.push(cardId)
             }
