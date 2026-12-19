@@ -1,0 +1,4 @@
+#!/bin/sh
+# 既存 ./watch 互換ラッパー。使い方: ./watch [work] [--timeout 秒]
+d=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec "${NODE:-node}" "$d/cli.mjs" watch "$@"

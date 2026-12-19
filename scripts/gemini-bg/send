@@ -1,0 +1,4 @@
+#!/bin/sh
+# 既存 ./send 互換ラッパー。使い方: ./send [work] [--new] < 依頼.md
+d=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec "${NODE:-node}" "$d/send.mjs" "$@"
