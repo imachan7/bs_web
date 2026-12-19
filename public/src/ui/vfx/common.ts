@@ -136,6 +136,7 @@ export const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
     zoushoku: { label: "増食", caption: "オープンして召喚", color: "#7FB069", style: "speed" },
     shingeki: { label: "神撃", caption: "ライフ1個ボイドでブロック", color: "#8A4FBF", style: "clash" },
     shingun: { label: "神軍", caption: "手札とトラッシュから召喚", color: "#8A4FBF", style: "awaken" },
+    jubaku: { label: "呪縛", caption: "各ステップ開始時にコアをトラッシュへ", color: "#8A4FBF", style: "ambush" },
 }
 
 // 攻撃宣言の時点で演出を出すキーワード（優先度順）。アタック宣言そのもので効果が出るものだけ。
