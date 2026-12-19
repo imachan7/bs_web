@@ -166,6 +166,33 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
 
 export type MoveCardsAction = MoveCardsSummonAction | MoveCardsOtherAction
 
+// fireEffect の共通部。trigger 枝（『召喚時』等の誘発を発揮させる）と keyword 枝（【フレンド】【増食】等の
+// ラベル付きエントリを誘発の種類を問わず発揮させる。§4.2 G）は判別共用体で分け、両方書く形は書けない
+type FireEffectCommon = {
+    type: "fireEffect"
+    all?: true
+    filter?: TargetFilter
+    oneEffect?: true
+    count?: number // all と併用し、候補がこの数を超えるときは持ち主がこの数まで選ぶ（BS28-017「自分のスピリット3体の【毒刃】」）
+    ofSelf?: true // 候補を発生源自身だけにする（BS23-060「このスピリットが持つ【分身】」・BS36-046「このスピリットの【増食】」）
+    includeCombinedBraves?: true // 候補に合体中のブレイヴ個体も足す（BS29-032。合体中のブレイヴの『召喚時』も発揮できる＝Q5169）
+    chosenId?: Runtime<string>
+    instanceIds?: Runtime<string[]>
+    awaitingPick?: Runtime<true> // 【分身】のスピリット選択の答えが targetInstanceId で戻ってくる印
+    choosing?: Runtime<true> // count 上限のトグル選択の途中経過
+    chosenIds?: Runtime<string[]>
+}
+export type FireEffectAction =
+    | (FireEffectCommon & {
+          trigger: "onSummon" | "onDestroy" | "onBlock" | "onBattleStart"
+          soryoOnly?: true
+          dokubaOnly?: true // 【毒刃】の節だけを発揮させる（BS28-017・074）
+          bunshinOnly?: true // 【分身】の節を、誘発の種類（召喚時／破壊時）と条件を問わず直接解決する（trigger は使わない）
+      })
+    | (FireEffectCommon & {
+          keyword: Keyword // そのスピリットが今のLvで持つ、そのキーワードのラベル付きエントリを発揮させる（今のLvで持たなければ発揮できない。Q12055・Q12059）
+      })
+
 export type EffectAction =
  | { type: "draw"; count: number; side?: "own" | "both" | "opponent"; fillTo?: number; optional?: true; confirmed?: Runtime<true>; costSkipCoreStep?: true; countCounter?: EffectCounter; countMax?: number; costSacrificeChosen?: Runtime<true>; nth?: number; drawDoublePaid?: Runtime<string | "asking" | "declined">} // 自分がデッキから引く。nth＝デッキの上から nth 枚目を引く（上の nth-1 枚はそのまま残す）。デッキが nth 枚未満なら引かない（2026-11-20）。countMaxはmill.countMaxと同義。side:"both"は自分→相手の順の両者、side:"opponent"は相手だけ（BS30-083-1）、省略時は自分のみ。costSkipCoreStep＝そのコアステップの処理を支払いに使う（GameState.coreStepSkipped）。drawDoublePaid は drawDouble の払い（BS24-094）の答えを運ぶ内部用（払ったネクサスのinstanceId／聞いた直後／払わない）。fillTo＝手札がその枚数になるまで引く（count は見ない。0〜N の upTo とは別の意味）
  | ({ type: "destroy"; picked?: Runtime<PickedTargets>; eachFilter?: ResolvedTargetFilter[]; eachChosen?: Runtime<string[]>; eachOwnSymbolColor?: true; filter?: TargetFilter; anyMax?: Runtime<number>; budget?: { by: "bp" | "cost"; amount?: number; fromFamilyBpSum?: FamilyFilter; counter?: EffectCounter; atLeast?: "paidCost" | number }; suppressOnDestroy?: true; suppressOwnEffects?: true; braveCantRemain?: true; chosenIds?: Runtime<string[]>; asCost?: true; choosing?: Runtime<true>; voidCoreToSelfPerDestroyed?: true; countCounter?: EffectCounter; countPerOpponentTrashMagicColors?: boolean; anySide?: true; side?: "own" | "both"; excludeTarget?: true; eventTargetOnly?: true; chooserIsTarget?: true; drawPerDestroyed?: number; millPerDestroyed?: number; addBpSymbolsToSelf?: true; thenDrawFixed?: number; lowestCost?: true; highestCost?: true; kindSwitch?: Runtime<"asked" | "done">; costSacrificeChosen?: Runtime<true>; upTo?: true; nexus?: "only"; levelFilter?: number[]; target?: "self"; nexusProgress?: Runtime<{ s: number; i: number; d: number }>; nexusExcludeIds?: Runtime<string[]>; awaiting?: Runtime<true>; recordAppend?: Runtime<true>; forbidOpponentDestroyBurst?: true; ifBraveRemained?: EffectAction; destroyRedirect?: { kind: "coresToVoidByLevel" } | { kind: "toDeckBottom" } } & ({ count: number | "any"; all?: true } | { all: true; count?: number | "any" })) // 相手スピリットを破壊（既定。nexus:"only"＝ネクサスを破壊（levelFilter は表示レベルで判定。anySide は自分か相手のネクサスを持ち主が選び非対話は相手側優先。side:"both"＝両陣営それぞれ。awaiting／nexusProgress／nexusExcludeIds は再入用の内部軸。nexusExcludeIds＝ネクサス破壊で破壊耐性により破壊できなかった個体を、残りの候補から外す印。#858）。target:"self"＝このカード自身を破壊（ネクサス自身も可）。side:"own"は自分側で、選ぶのは持ち主＝pay { cost: destroy{side:"own"} } の器）。upTo＝0〜count の好きな数（非対話は count 体まで破壊）。anyMax は内部用（pay が後半を解決しきれる数として渡す「好きなだけ」の上限。BS32-074-1・PB13-02）。thenDrawFixed は破壊処理後に発火（「その後」＝0体でも）。lowestCost は自動選択の基準をコスト最小にする（同コストはBP最大）。drawPerDestroyed は「残る」で残った個体を数えない。addBpSymbolsToSelf＝破壊した個体の破壊した時点の実効BPとシンボルすべて（合体ブレイヴ分・追加分込みの内訳）を、このバトルの間 self へ追加する（SJ15-09-1。内訳は破壊バッチの after 引数で運び、実際に破壊できたときだけ追加する。self 自身を破壊したら追加先が無いので何も起きない）。chooserIsTarget は破壊される側（相手）が選ぶ（実行は発生源の持ち主の効果）。filter省略時はBP不問。anySide の自動選択は実効BP最大（同値は相手側優先）。excludeTarget は誘発が渡す targetInstanceId を避ける。recordAppend は「残りN体」の分割再開フレームの内部印：lastMoved への記録を上書きでなく追記にする（選択のたびに再入しても「この効果で破壊した1体につき」が全数を見られる） // braveCantRemain＝この効果で合体スピリットを破壊したとき、ブレイヴはスピリット状態で残せない（残す確認を出さずトラッシュへ。BS22-016） // ifBraveRemained＝この効果で破壊した合体スピリットのブレイヴがフィールドに残ったときにだけ解決する（破壊できなかった・残さなかったときは解決しない。BS25-074）
@@ -341,7 +368,7 @@ export type EffectAction =
  | { type: "replayOpponentSummonEffect"; chosenId?: Runtime<string>} // バーストのきっかけになった相手の『召喚時』効果を、自分のスピリット1体（選ぶ）が発揮したものとして解決する（BURST.md §7.4。BS18-081）。条件・任意はエントリごとには見ない
  | { type: "revealHandCard"; pick?: CardPick } // 自分の手札の条件に合う1枚を移さずに相手へ見せ、lastMoved に載せる（pay の cost に置く。選べる札は pay が then の解決できるものに絞る）
  | { type: "revealOpponentBurst"; then?: EffectAction[] } // 相手のバーストを両者に公開する（セットされたまま。lastMoved に載せるので続きは if { last } と discardOpponentBurst）。peekOpponentBurst は持ち主だけが見る別物。then＝オープンしたカードの色で続きを解決する形（BS29-082）。色は recordScope から読まず、then の中の filter.colorNotInRevealed の印を、開いたカードの色で colorNotIn へ置き換えて運ぶ（設計の原則3）
- | { type: "fireEffect"; trigger: "onSummon" | "onDestroy" | "onBlock" | "onBattleStart"; all?: true; filter?: TargetFilter; oneEffect?: true; soryoOnly?: true; dokubaOnly?: true; count?: number; bunshinOnly?: true; ofSelf?: true; includeCombinedBraves?: true; chosenId?: Runtime<string>; instanceIds?: Runtime<string[]>; awaitingPick?: Runtime<true>; choosing?: Runtime<true>; chosenIds?: Runtime<string[]>} // chosenId・instanceIds・awaitingPick・choosing・chosenIds は再開用（awaitingPick＝【分身】のスピリット選択の答えが targetInstanceId で戻ってくる。choosing／chosenIds＝count 上限のトグル選択の途中経過）。bunshinOnly＝【分身】の節を、誘発の種類（召喚時／破壊時）と条件を問わず直接解決する（trigger は使わない）。dokubaOnly＝【毒刃】の節だけを発揮させる（BS28-017・074）。count＝all と併用し、候補がこの数を超えるときは持ち主がこの数まで選ぶ（BS28-017「自分のスピリット3体の【毒刃】」）。ofSelf＝候補を発生源自身だけにする（BS23-060「このスピリットが持つ【分身】」）。includeCombinedBraves＝候補に合体中のブレイヴ個体も足す（BS29-032。合体中のブレイヴの『召喚時』も発揮できる＝Q5169）
+ | FireEffectAction
  | { type: "fireSoulDrives"; excludeNames?: string[]; usedColors?: Runtime<Color[]>; awaitingPick?: Runtime<true>} // 他個体の【ソウルドライブ】節を色重複なし・Lv条件あり・コストとタイミング無視で順次発揮させる（Q19439〜Q19441。usedColors・awaitingPick は再開用）
  | { type: "declare"; optional?: true; what: "color" | "family" | "cost" | "level" | "name" | "count"; options?: (string | number)[]; from?: "spirits" | "nexuses"; fromSide?: "opponent"; minSameName?: number; chooser?: "opponent" | "each"; autoFrom?: { ownTrash: CardPick }; then: EffectAction; picked?: Runtime<Partial<Record<PlayerId, string | number>>>}
  | { type: "if"; cond?: IfCond; then: EffectAction; else?: EffectAction; oncePerTurn?: string; rensa?: true } // 「〜とき／〜なら」（docs/design/IF_UNIFY.md §5）。oncePerTurn は then の「ターンに1回」の枠名（発生源の個体ごと。条件を満たさなかった発火では枠を使わない。エントリ全体の oncePerTurn との違い。BS22 X01・X13-01）

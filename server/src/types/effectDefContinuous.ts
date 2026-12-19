@@ -779,6 +779,17 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "keywordRepeat" // キーワード（【フレンド】【増食】）の解決後、もう1度だけ発揮する（§4.2 D。logic/keywords/keywordRepeat.ts）
+          levels: number[] | null
+          keyword: Keyword
+          sourceOnly?: true // 発生源自身のキーワードだけ（BSC28-017「このスピリットの【フレンド】発揮後」）。省略時は自分のスピリットすべてのそのキーワード（BS37-052）
+          when: "afterResolved" | "notSummoned" // afterResolved＝発揮後いつでも。notSummoned＝そのキーワードでスピリットが召喚されなかったときだけ（BS37-052）
+          optional?: true // 「もう1度だけ発揮できる」
+          noStack?: true // 「この効果は重複しない」：同じ効果（同じエントリid）が複数あっても1回だけ
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
           kind: "nameAsGrant" // 持ち主の対象スピリットに付与
           levels: number[] | null
           target: "ownAll" | "self" | "anyAll" // anyAll＝両陣営のスピリットすべて

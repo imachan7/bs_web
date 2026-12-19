@@ -80,6 +80,9 @@ export type InternalAction =
  | { type: "bunshinSeparate"; hostInstanceId: string } // 上に重ねた分身スピリットを疲労状態で分離する（BS25-023。バトル終了時の予約から）
  | { type: "noop" } // 何もしない。magicNegate の確認など、アクション解決以外の pendingChoice のプレースホルダ。カードデータには書かない
  | { type: "fireAgain"; action: EffectAction; confirmed?: true } // 解決後に「同じ効果をもう1度だけ発揮できる」と聞き、承諾されたら action をもう1度解決する（対象は選び直す）
+ | { type: "keywordRepeatWrap"; keyword: Keyword; instanceId: string; action: EffectAction } // 内部専用。【フレンド】【増食】の解決を包み、解決前の自分のスピリット一覧を控えて keywordRepeatAfter を末尾に付ける（§4.2 D。logic/keywords/keywordRepeat.ts）。確認を断れば包んだ列ごと解決されないので、もう1度は起きない
+ | { type: "keywordRepeatAfter"; keyword: Keyword; instanceId: string; beforeIds: string[]; summoned?: boolean; repeaterKeys?: string[] } // 内部専用。キーワード解決後の「もう1度だけ発揮」（kind:"keywordRepeat"）の判定。beforeIds＝解決前にいた自分のスピリット（召喚されたかの判定用）。summoned・repeaterKeys は中断再開用に判定済みの結果を運ぶ
+ | { type: "keywordRepeatFire"; keyword: Keyword; instanceId: string } // 内部専用。keywordRepeat の任意確認に承諾したあと、そのスピリットのキーワードをもう1度発揮する（2回目なのでさらに繰り返さない）
  | { type: "burstMagicFreeOrThenPay"; cardId: string; payTiming?: "main" | "flash"; payCost?: number; drawn?: number; colorless?: true } // burstMagicFreeEffect（BS16-070）の選択肢の解決専用。keywords/burst.tsのtryBurstMagicFreeOrThenPayが積み、actions/control.tsのハンドラがchosenOptionの文言で分岐する。drawn＝バースト効果の解決中に引いた枚数（Q22650：thenPay との合算上限の元になる。無償の分岐には使わない）
  | { type: "applyReviveOnDestroy"; instanceId: string; effectId: string; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId } 
  | { type: "applyNexusReviveOnDestroy"; instanceId: string } 

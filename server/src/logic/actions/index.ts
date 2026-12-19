@@ -54,6 +54,7 @@ import myUnit from "../keywords/myUnit"
 import soulDrive from "../keywords/soulDrive"
 import fuuin from "../keywords/fuuin"
 import accel from "../keywords/accel"
+import keywordRepeat from "../keywords/keywordRepeat"
 import onstage from "../keywords/onstage"
 import ikkidachi from "../keywords/ikkidachi"
 import declare from "./declare"
@@ -119,6 +120,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...soulDrive,
     ...fuuin,
     ...accel,
+    ...keywordRepeat,
     ...onstage,
     ...ikkidachi,
     ...declare,

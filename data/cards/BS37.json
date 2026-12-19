@@ -4001,5 +4001,95 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS37-052",
+    "name": "果物人ブルブルベリィ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2【増食：コスト4以下】『このスピリットの召喚時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「漂精」を持つコスト4以下のスピリットカード1枚を、コストを支払わずに召喚できる。\n召喚しない、または、残ったカードは破棄する。\nLv2\n自分の【増食】でスピリットが召喚されなかったとき、そのスピリットの【増食】をもう1度だけ発揮できる。\nこの効果は重複しない。",
+    "effects": [
+      {
+        "id": "BS37-052-e1",
+        "kind": "triggered",
+        "keyword": "zoushoku",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "summonedBy": "zoushoku",
+              "pick": {
+                "cardType": "spirit",
+                "family": "漂精",
+                "cost": {
+                  "max": 4
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS37-052-e2",
+        "kind": "keywordRepeat",
+        "levels": [
+          2
+        ],
+        "keyword": "zoushoku",
+        "when": "notSummoned",
+        "optional": true,
+        "noStack": true
+      }
+    ]
   }
 ]

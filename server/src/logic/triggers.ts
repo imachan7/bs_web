@@ -14,6 +14,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { markPays } from "./actions/pay"
 import { wrapWithRepeat } from "./actions/combinedAttackRepeat"
+import { isRepeatableKeyword, wrapKeywordAction } from "./keywords/keywordRepeat"
 import type {
     CardInstance, EffectAction, EffectDef, GameState, PlayerId,
     ResolvedTargetFilter, ResumeFrame, TimedContent,
@@ -378,7 +379,11 @@ export function fireTrigger(
             if (!names.includes(name)) state.players[owner].usedOncePerGameNames = [...names, name]
             delete state.effectFizzled
         }
-            const actOf = (a: EffectAction): EffectAction => (event === "onAttack" ? stampOnAttackMill(a) : a)
+            const actOf = (a: EffectAction): EffectAction => {
+                const stamped = event === "onAttack" ? stampOnAttackMill(a) : a
+                // 【フレンド】【増食】は解決後にもう1度だけ発揮する継続効果（keywordRepeat）の判定で包む
+                return isRepeatableKeyword(effect.keyword) ? wrapKeywordAction(stamped, effect.keyword, selfInstance) : stamped
+            }
             // 「〜できる」（optional）は実対戦では発動可否をプレイヤーに確認する。
             // interactiveTargets=false（テスト）では従来どおり常に発動する
             if (effect.optional && state.interactiveTargets) {
@@ -422,7 +427,8 @@ export function fireTrigger(
             if (!names.includes(name)) state.players[owner].usedOncePerGameNames = [...names, name]
         }
         const target = effect.eventTarget === "ignore" ? undefined : targetInstanceId
-        const raw = event === "onAttack" ? stampOnAttackMill(effect.action) : effect.action
+        const stamped = event === "onAttack" ? stampOnAttackMill(effect.action) : effect.action
+        const raw = isRepeatableKeyword(effect.keyword) ? wrapKeywordAction(stamped, effect.keyword, selfInstance) : stamped
         return {
             kind: "action",
             selfInstanceId: selfInstance.instanceId,
@@ -706,7 +712,7 @@ function collectGrantedTriggerActions(
                                 blockedByDirectedTarget: undefined,
                             })
                         ) continue
-                        actions.push({ action: e.action })
+                        actions.push({ action: isRepeatableKeyword(e.keyword) ? wrapKeywordAction(e.action, e.keyword, selfInstance) : e.action })
                         noteCoverage(effect, "effectGrant")
                     }
                 }
@@ -726,9 +732,9 @@ function collectGrantedTriggerActions(
                 // 付与誘発のターン1回（BS29-X01。Q5189）：受け手個体ごとに、付与エントリの id をキーに記録する。
                 // 使用済みなら候補に出さない（記録と巻き戻しは解決側＝fireTrigger の resolveGranted／grantedFrame）
                 if (isOnceUsed(state, owner, selfInstance, { id: effect.id }, "triggeredUsedTurn")) continue
-                actions.push({ action: effect.granted.action, grantId: effect.id })
+                actions.push({ action: isRepeatableKeyword(body) ? wrapKeywordAction(effect.granted.action, body, selfInstance) : effect.granted.action, grantId: effect.id })
             } else {
-                actions.push({ action: effect.granted.action })
+                actions.push({ action: isRepeatableKeyword(body) ? wrapKeywordAction(effect.granted.action, body, selfInstance) : effect.granted.action })
             }
         }
     }

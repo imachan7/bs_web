@@ -1460,5 +1460,468 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BSC28-017",
+    "name": "［学園制服］ゼクシア・テンマ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3【フレンド：7/8/9】『このスピリットのアタック/ブロック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが系統：「詩姫」を持つコスト7/8/9のスピリットカードのとき、コストを支払わずに疲労状態で召喚できる。\n残ったカードは破棄する。\nLv2･Lv3『自分のアタックステップ』\nこのスピリットの【フレンド】発揮後、同じ【フレンド】をもう1度だけ発揮する。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC28-017-e1",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  7,
+                  8,
+                  9
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC28-017-e2",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onBlock",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  7,
+                  8,
+                  9
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        },
+        "eventTarget": "ignore"
+      },
+      {
+        "id": "BSC28-017-e3",
+        "kind": "keywordRepeat",
+        "levels": [
+          2,
+          3
+        ],
+        "keyword": "friend",
+        "sourceOnly": true,
+        "when": "afterResolved",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC28-028",
+    "name": "［学園制服］リアス・ウロヴォルン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2【フレンド】を持つ自分のスピリットすべてに“『このスピリットの破壊時』このスピリットの【フレンド】を発揮する”を与える。\nLv2【フレンド：6/7/8】『このスピリットのアタック/ブロック時』\n自分のデッキを上から1枚オープンできる。\nそれが系統：「詩姫」を持つコスト6/7/8のスピリットカードのとき、コストを支払わずに疲労状態で召喚できる。\n残ったカードは破棄する。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC28-028-e1",
+        "kind": "effectGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAll",
+        "keywordFilter": "friend",
+        "granted": {
+          "trigger": "onDestroy",
+          "action": {
+            "type": "fireEffect",
+            "keyword": "friend",
+            "ofSelf": true
+          }
+        }
+      },
+      {
+        "id": "BSC28-028-e2",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  6,
+                  7,
+                  8
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC28-028-e3",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onBlock",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  6,
+                  7,
+                  8
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        },
+        "eventTarget": "ignore"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC28-031",
+    "name": "［学園制服］フラム・サンドリア",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2【フレンド：4/6/8】『このスピリットのアタック/ブロック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが系統：「詩姫」を持つコスト4/6/8のスピリットカードのとき、コストを支払わずに疲労状態で召喚できる。\n残ったカードは破棄する。\nLv2『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊することで、自分のスピリットが持つ【フレンド】1つを発揮する。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC28-031-e1",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  4,
+                  6,
+                  8
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC28-031-e2",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onBlock",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  4,
+                  6,
+                  8
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        },
+        "eventTarget": "ignore"
+      },
+      {
+        "id": "BSC28-031-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 5000
+            }
+          },
+          "then": {
+            "type": "fireEffect",
+            "keyword": "friend"
+          }
+        }
+      }
+    ]
   }
 ]

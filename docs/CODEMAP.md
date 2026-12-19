@@ -1701,6 +1701,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasJugekiOnBlockReplace`（fn）：持ち主のスピリットの【呪撃】が『ブロック時』へ差し替えられているか（BS06カウンターカース）。
 - `applyJugekiCoreToVoid`（fn）：魔影街Lv1（kind:"jugekiCoreToVoid"）：アタッカー側のフィールドに発生源がある間、
 
+## server/src/logic/keywords/keywordRepeat.ts
+
+- `isRepeatableKeyword`（fn）：もう1度の対象になるキーワード。ほかのラベル付きキーワードは解決の包み方（召喚したか等）が
+- `keywordEntries`（fn）：inst（合体中のブレイヴを含む）が今のLvで持つ、そのキーワードのラベル付きエントリ。
+- `wrapKeywordAction`（fn）：キーワードの解決を「もう1度」の判定で包む。通常の誘発・fireEffect のどちらから発揮しても通す。
+- `fireKeyword`（fn）：inst のキーワードを発揮する。confirm は「オープンできる」の確認をここで出すか
+
 ## server/src/logic/keywords/kidoTargetAll.ts
 
 - `applyKidoTargetAll`（fn）：バースト効果の action を書き換えたコピーを返す（元のカードデータは変更しない）
@@ -2449,6 +2456,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MoveCardsSummonAction`（型）
 - `MoveCardsOtherAction`（型）
 - `MoveCardsAction`（型）
+- `FireEffectAction`（型）
 - `EffectAction`（型）
 
 ## server/src/types/effectCounter.ts

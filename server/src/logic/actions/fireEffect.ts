@@ -9,6 +9,7 @@ import { summonedByBurst } from "../triggers"
 import { requestCardChoice, targetableSpirits } from "../targeting"
 import { bravesOf, currentLevel, effectActiveAtLevel, matchesTarget } from "../../../../shared/rules"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
+import { fireKeyword, keywordEntries } from "../keywords/keywordRepeat"
 
 type FireEffect = Extract<EffectAction, { type: "fireEffect" }>
 type Triggered = Extract<EffectDef, { kind: "triggered" }>
@@ -22,6 +23,8 @@ function effectGroups(state: GameState, owner: PlayerId, inst: CardInstance, act
 
 // 選択肢の文言は効果の見出しのレベル（「Lv1･Lv2の効果」）。同じ見出しが重なったら番号を付ける
 function effectGroupsWithLabel(state: GameState, owner: PlayerId, inst: CardInstance, action: FireEffect): { ids: string[]; label: string }[] {
+    // keyword 枝：今のLvで持つラベル付きエントリだけが候補（Q12055・Q12059）
+    if ("keyword" in action) return groupEffects(keywordEntries(state, owner, inst, action.keyword).map((e) => e.effect))
     const level = currentLevel(inst).level
     const entries = [inst, ...bravesOf(state.players[owner], inst)].flatMap((src) =>
         getCard(src.cardId).effects.filter(
@@ -47,7 +50,7 @@ function combinedBraveMatches(state: GameState, owner: PlayerId, inst: CardInsta
 // 候補判定（マジックの使用可否 targetMissing と共用）：自分のスピリットのうち、この fireEffect で発揮させられる効果を持つものがいるか
 export function fireEffectHasCandidate(state: GameState, owner: PlayerId, action: FireEffect): boolean {
     const player = state.players[owner]
-    if (action.bunshinOnly) return player.field.spirits.some((s) => bunshinEntries(state, owner, s).length > 0)
+    if ("bunshinOnly" in action && action.bunshinOnly) return player.field.spirits.some((s) => bunshinEntries(state, owner, s).length > 0)
     if (action.ofSelf) return true // 発生源自身だけが対象。マジックの使用可否では判定しない
     const filter = action.filter as ResolvedTargetFilter | undefined
     if (player.field.spirits.some((s) => matchesTarget(state, owner, s, filter) && effectGroups(state, owner, s, action).length > 0)) return true
@@ -119,7 +122,7 @@ const fireBunshinHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
 }
 
 const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
-    if (action.bunshinOnly) {
+    if ("bunshinOnly" in action && action.bunshinOnly) {
         fireBunshinHandler(ctx, action)
         return
     }
@@ -127,6 +130,10 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
     const player = state.players[owner]
     const soryoIds = (inst: CardInstance): string[] => getCard(inst.cardId).effects.filter((e) => e.kind === "triggered" && e.keyword === "soryo").map((e) => e.id)
     const fire = (inst: CardInstance, ids?: string[]): void => {
+        if ("keyword" in action) {
+            fireKeyword(state, owner, inst, action.keyword, sourceName, ids !== undefined ? { entryIds: ids } : {})
+            return
+        }
         if (action.soryoOnly) ids = soryoIds(inst)
         // dokubaOnly＝【毒刃】の節だけに絞る（effectGroupsWithLabel が毒刃だけに絞ったグループの id すべて）
         if (action.dokubaOnly && ids === undefined) ids = effectGroupsWithLabel(state, owner, inst, action).flatMap((g) => g.ids)
@@ -138,9 +145,9 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
     // すべて：開始時点の個体を順に。途中で場を離れた個体は飛ばし、選択で中断したら残りを積む
     if (action.all) {
         // filter（excludeSelf 等）は「すべて」でも尊重する（BS25-017「[冥猫蛇アイニ]以外の自分のスピリットすべて」）
-        const allFilter = action.trigger === "onBlock" ? {} : normalizeFilter(ctx, action)
+        const allFilter = "trigger" in action && action.trigger === "onBlock" ? {} : normalizeFilter(ctx, action)
         if (allFilter === SELF_REQUIRED) return
-        const allPool = action.includeCombinedBraves === true ? [...player.field.spirits, ...player.field.combinedBraves] : player.field.spirits
+        const allPool = action.ofSelf ? (self ? [self] : []) : action.includeCombinedBraves === true ? [...player.field.spirits, ...player.field.combinedBraves] : player.field.spirits
         const allMatches = (s: CardInstance): boolean =>
             (player.field.combinedBraves.includes(s) ? combinedBraveMatches(state, owner, s, allFilter, self?.instanceId) : matchesTarget(state, owner, s, allFilter, self?.instanceId)) &&
             effectGroups(state, owner, s, action).length > 0
@@ -198,17 +205,25 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
     }
 
     // 『ブロック時』は「このスピリットの」＝与えられた個体自身だけ（選ばない）
-    const filter = action.trigger === "onBlock" ? {} : normalizeFilter(ctx, action)
+    const filter = "trigger" in action && action.trigger === "onBlock" ? {} : normalizeFilter(ctx, action)
     if (filter === SELF_REQUIRED) return
-    const candidates = action.trigger === "onBlock" ? (self && effectGroups(state, owner, self, action).length > 0 ? [self] : []) : [
+    const candidates = action.ofSelf
+        ? self && effectGroups(state, owner, self, action).length > 0
+            ? [self]
+            : []
+        : "trigger" in action && action.trigger === "onBlock"
+          ? self && effectGroups(state, owner, self, action).length > 0
+              ? [self]
+              : []
+          : [
         ...targetableSpirits(
             state,
             owner,
-            (s) => matchesTarget(state, owner, s, filter, self?.instanceId) && effectGroups(state, owner, s, action).length > 0 && (!action.soryoOnly || soryoIds(s).length > 0),
+            (s) => matchesTarget(state, owner, s, filter, self?.instanceId) && effectGroups(state, owner, s, action).length > 0 && (!("soryoOnly" in action && action.soryoOnly) || soryoIds(s).length > 0),
         ),
         // includeCombinedBraves：合体中のブレイヴ個体も選べる（BS29-032。Q5169）
         ...(action.includeCombinedBraves === true
-            ? player.field.combinedBraves.filter((s) => combinedBraveMatches(state, owner, s, filter, self?.instanceId) && effectGroups(state, owner, s, action).length > 0 && (!action.soryoOnly || soryoIds(s).length > 0))
+            ? player.field.combinedBraves.filter((s) => combinedBraveMatches(state, owner, s, filter, self?.instanceId) && effectGroups(state, owner, s, action).length > 0 && (!("soryoOnly" in action && action.soryoOnly) || soryoIds(s).length > 0))
             : []),
     ]
     const chosenId = action.chosenId ?? targetInstanceId
