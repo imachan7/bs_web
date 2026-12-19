@@ -3,7 +3,7 @@ import type { CardData, GameAction, GameView, PlayerId } from "../../server/src/
 import { master, registerDebugCards, render, setCardDb, showToast, showWaiting, hideWaiting, type UiState } from "./renderer"
 import { handCardEl } from "./ui/hand"
 import { effectiveCost } from "../../shared/cost"
-import { attachCardArt, preloadCardArt } from "./cardArt"
+import { attachCardArt, preloadCardArt, preserveImages } from "./cardArt"
 import { assignPayReserve, initStagedPay, onPaySoulCoreToggle, onPayStageClick, openBravePay, openEffectSummonPay, openEffectSummonScreen, installPayStages, togglePayFieldSoulCore, togglePayReserveSoulCore, updatePayUi } from "./ui/payStages"
 import { coreAllocAnswer, stepCoreAlloc } from "./ui/coreAllocSheet"
 import { driveCoreSpread, stepSpreadPlan } from "./ui/coreSpreadDock"
@@ -248,8 +248,8 @@ export function send(action: GameAction): void {
 function renderTrashPanel(view: GameView, tab: "mine" | "opp"): void {
     const trashContent = document.getElementById("trash-content")
     if (!trashContent) return
-    trashContent.innerHTML = ""
-    
+    const nextTrash = document.createElement("div")
+
     const pid = tab === "mine" ? view.you : opponentOf(view.you)
     const trash = view.players[pid].trashCards || []
     const summonableSet = tab === "mine" && view.trashSummonable ? new Set(view.trashSummonable) : null
@@ -300,15 +300,17 @@ function renderTrashPanel(view: GameView, tab: "mine" | "opp"): void {
             btn.textContent = "召喚"
             item.appendChild(btn)
         }
-        trashContent.appendChild(item)
+        nextTrash.appendChild(item)
     })
+    preserveImages(trashContent, nextTrash)
+    trashContent.replaceChildren(...nextTrash.childNodes)
 }
 
 function renderTegamotoPanel(view: GameView, tab: "mine" | "opp"): void {
     const tegamotoContent = document.getElementById("tegamoto-content")
     if (!tegamotoContent) return
-    tegamotoContent.innerHTML = ""
-    
+    const nextTegamoto = document.createElement("div")
+
     const pid = tab === "mine" ? view.you : opponentOf(view.you)
     const tegamoto = view.players[pid].tegamoto || []
     
@@ -317,7 +319,7 @@ function renderTegamotoPanel(view: GameView, tab: "mine" | "opp"): void {
         if (tab === "mine") {
             const el = handCardEl(view, ui, cardId, index, "tegamoto")
             if (master(cardId).type !== "nexus") el.classList.add("clickable")
-            tegamotoContent.appendChild(el)
+            nextTegamoto.appendChild(el)
             return
         }
         // 相手の欄は、絵・名前・今のコストだけ（使える印は要らない）
@@ -338,8 +340,10 @@ function renderTegamotoPanel(view: GameView, tab: "mine" | "opp"): void {
         el.appendChild(costBadge)
         attachCardArt(el, cardId, m.name)
         el.dataset.cardId = cardId // enable tooltip
-        tegamotoContent.appendChild(el)
+        nextTegamoto.appendChild(el)
     })
+    preserveImages(tegamotoContent, nextTegamoto)
+    tegamotoContent.replaceChildren(...nextTegamoto.childNodes)
 }
 
 export function rerender(): void {

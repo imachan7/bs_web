@@ -1,6 +1,7 @@
 // PC の対戦画面のプレイマット（ライフ・リザーブ・デッキ・トラッシュの枠）。狭い画面では CSS で隠し、情報の行が同じ数を出す
 import type { GameView, PlayerId } from "../../../server/src/type"
 import { coreIcon } from "./coreIcon"
+import { applyImagePool, takeImagePool, type ImagePool } from "../cardArt"
 import { deferredStatOffset } from "./deferredStats"
 import { markMillCount } from "./millCount"
 import { coreZoneChoiceId, canAwakenFromReserve } from "../../../shared/rules"
@@ -59,6 +60,13 @@ function cores(n: number, soul = false): HTMLDivElement {
 
 export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: boolean): void {
     const side = isSelf ? "self" : "opp"
+    // 枠を作り直す前にソウルコア等の <img> を控え、作り直した後に移し替える（ちらつき防止。#1592）
+    const pool: ImagePool = new Map()
+    for (const key of ["life", "reserve", "deck", "trash", "tegamoto"]) {
+        const box = document.getElementById(`mat-${key}-${side}`)
+        if (!box) continue
+        for (const [k, list] of takeImagePool(box)) pool.set(k, [...(pool.get(k) ?? []), ...list])
+    }
     const p = view.players[pid]
     const choices = view.pendingChoice?.pid === view.you ? (view.pendingChoice.candidates ?? []) : []
     const mark = (el: HTMLElement, id: string) => {
@@ -171,5 +179,9 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
     if (tegamoto && n === 0) {
         tegamoto.className = ""
         tegamoto.replaceChildren()
+    }
+    for (const key of ["life", "reserve", "deck", "trash", "tegamoto"]) {
+        const box = document.getElementById(`mat-${key}-${side}`)
+        if (box) applyImagePool(pool, box)
     }
 }

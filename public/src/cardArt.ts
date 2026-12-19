@@ -71,6 +71,39 @@ export function attachCardArt(el: HTMLElement, cardId: string, name: string, siz
     el.appendChild(art)
 }
 
+// 再描画で DOM を作り直すとき、旧 DOM の <img> を新 DOM の対応位置へ移し替えて使い回す。
+// 新規 <img>（loading="lazy"）はキャッシュ済みでもデコード完了まで絵が出ないフレームがあり、
+// コアを1個動かすたびに盤面・手札の全カード画像が作り直されると画面がちらつく（#1592）
+export type ImagePool = Map<string, HTMLImageElement[]>
+
+export function takeImagePool(root: ParentNode): ImagePool {
+    const pool: ImagePool = new Map()
+    for (const img of root.querySelectorAll("img")) {
+        const key = `${img.className}\n${img.getAttribute("src") ?? ""}`
+        const list = pool.get(key)
+        if (list) list.push(img)
+        else pool.set(key, [img])
+    }
+    return pool
+}
+
+export function applyImagePool(pool: ImagePool, root: ParentNode): void {
+    for (const img of [...root.querySelectorAll("img")]) {
+        const key = `${img.className}\n${img.getAttribute("src") ?? ""}`
+        const reused = pool.get(key)?.shift()
+        if (!reused || reused === img) continue
+        reused.alt = img.alt
+        const style = img.getAttribute("style")
+        if (style === null) reused.removeAttribute("style")
+        else reused.setAttribute("style", style)
+        img.replaceWith(reused)
+    }
+}
+
+export function preserveImages(prev: ParentNode, next: ParentNode): void {
+    applyImagePool(takeImagePool(prev), next)
+}
+
 // マウスのある端末で、カードに載せたときの拡大表示（lg）を出す。絵が無いカード・読めないときは何も出さない。
 // lg は載せたときにだけ読む（ふだんの画面では読まない。スマホでは出さない）
 // touch：スマホの長押し。マウスの無い端末では、長押ししたときだけ読む（タップのたびに大きな絵を読まない）
