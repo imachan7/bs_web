@@ -46,6 +46,12 @@ import type { EffectAction } from "../server/src/type"
 const VALID_ACTIONS = new Set(Object.keys(ACTION_HANDLERS))
 const VALID_PAY_TYPES = new Set<string>(PAYABLE_TYPES)
 const VALID_KEYWORDS = new Set(Object.keys(KEYWORDS))
+// shared/keywords.ts の表は名前の英字順（末尾に足すと並行の PR が毎回衝突する。2026-12-19）
+const KEYWORD_ORDER_PROBLEM = (() => {
+    const keys = Object.keys(KEYWORDS)
+    const i = keys.findIndex((k, j) => j > 0 && keys[j - 1]!.toLowerCase() > k.toLowerCase())
+    return i < 0 ? null : `shared/keywords.ts の KEYWORD_REGISTRY は名前の英字順に並べる（${keys[i - 1]} の後に ${keys[i]} がある）`
+})()
 const VALID_COLORS = new Set(Object.keys(COLOR_LABELS))
 const VALID_TYPES = new Set(["spirit", "nexus", "magic", "brave", "ultimate"])
 
@@ -2210,6 +2216,7 @@ function main(): void {
     issues.push(...findStrayDeclared(cards))
     issues.push(...findBadSimultaneous(cards))
     issues.push(...findStagingReductionMismatches(cards))
+    if (KEYWORD_ORDER_PROBLEM !== null) issues.push({ cardId: "(全体)", message: KEYWORD_ORDER_PROBLEM })
 
     for (const a of findUnusedActions(cards)) {
         issues.push({

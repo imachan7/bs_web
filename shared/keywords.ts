@@ -1,6 +1,7 @@
 // キーワード登録の単一表（サーバー・shared・画面で共有）。
 // キーワードを増やすときは KEYWORD_REGISTRY に1行足すだけで、Keyword / GrantableKeyword 型・
 // KEYWORDS・KEYWORD_GRANT_FORMS・LABELED_KEYWORDS・KEYWORD_VFX_MAP がすべて追従する。
+// 行は名前（キー）の英字順に並べる。全員が末尾に足すと並行の PR が毎回衝突するため（2026-12-19。validate-cards が検査する）
 
 // キーワード付与（kind:"keywordGrant"）の形（#1274。validate-cards がこの分類で検査する）
 //   engine   ＝実挙動をエンジンが保持判定（spiritHasKeyword 等）で実行する。ラベル付与だけで効く
@@ -41,120 +42,120 @@ export interface KeywordEntry {
 }
 
 export const KEYWORD_REGISTRY = {
-    // 手札からの召喚判定はカード静的＋handKeywordGrant
-    soku: { label: "神速", grant: "labelOnly", vfx: { caption: "手札から急襲召喚", color: "#2FA85A", style: "ambush" } },
-    // Q16765：通常コア不可／Q16766：【神速】としては扱わない
-    soulSoku: { label: "ソウル神速", grant: "labelOnly", vfx: { caption: "ソウルコアで急襲召喚", color: "#2FA85A", style: "ambush" } },
-    // BS16-X03。【神速】とは別枠
-    resshinsoku: { label: "烈神速", grant: "labelOnly", vfx: { caption: "手札から烈風急襲", color: "#36C269", style: "ambush" } },
-    awaken: { label: "覚醒", grant: "engine", vfx: { caption: "コア集結", color: "#D94A32", style: "awaken" } },
-    // 【覚醒】とは別枠だが「【覚醒】を持つ」参照には含まれる（2026-08-25 ユーザー確認。KEYWORD_INCLUDES）
-    superAwaken: { label: "超覚醒", grant: "engine", vfx: { caption: "コア集結・回復", color: "#E6A635", style: "awaken" } },
-    // 宣言レコードを持つが Lv 条件を尊重するため labeled:true
-    clash: { label: "激突", grant: "engine", labeled: true, vfx: { caption: "相手は可能ならブロック", color: "#D9432F", style: "clash" } },
-    // BS32。挙動は triggered の pay→activateBurstIgnoringCondition
-    kido: { label: "起導", grant: "paired", labeled: true, vfx: { caption: "Sバーストをただちに発動", color: "#D9432F", style: "clash" } },
-    // BS33。挙動は pay moveSoulCore to:"removed"＋keywords/soulDrive.ts（ownKeywordActivated）
-    soulDrive: { label: "ソウルドライブ", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアを除外して発揮", color: "#E6A635", style: "soul" } },
-    // BS31-X01。挙動は triggered の pay→action:"renjin"
-    renjin: { label: "連刃", grant: "labelOnly", vfx: { caption: "相手は可能なら2体でブロック", color: "#D9432F", style: "clash" } },
-    // BS34-X01。挙動は triggered の pay→directAttack（maxTargets:2）＋battleWon（perBattleOpponentLeft）
-    shinRenjin: { label: "真・連刃", grant: "labelOnly", vfx: { caption: "2体まで指定して同時にアタック", color: "#D9432F", style: "clash" } },
-    armor: { label: "装甲", grant: "engine", vfx: { caption: "指定色の効果無効", color: "#C6D3DE", style: "shield" } },
-    // BS12。【装甲】とは別枠（KEYWORD_INCLUDES に入れない。2026-09-03 ユーザー確認）。ブレイヴ効果も防ぐ
-    heavyArmor: { label: "重装甲", grant: "engine", vfx: { caption: "指定色の効果完全無効", color: "#DCE6EF", style: "shield" } },
-    // BS25。【装甲】とは別枠（KEYWORD_INCLUDES に入れない）。アルティメット効果も防ぎ、ブレイヴ効果は防がない（2026-12-04 ユーザー確認）
-    superArmor: { label: "超装甲", grant: "engine", vfx: { caption: "指定色の効果無効（アルティメット込み）", color: "#EDF3F8", style: "shield" } },
-    jugeki: { label: "呪撃", grant: "engine", vfx: { caption: "バトル後 破壊の呪い", color: "#8F4FC4", style: "curse" } },
-    funsai: { label: "粉砕", grant: "engine", vfx: { caption: "相手デッキ破棄", color: "#2F80C7", style: "crush" } },
-    kobo: { label: "光芒", grant: "engine", vfx: { caption: "使用マジック回収", color: "#E8C24E", style: "radiance" } },
-    // 転召の判定はカード静的エントリのみ
-    tensho: { label: "転召", grant: "labelOnly", vfx: { caption: "魂の継承召喚", color: "#C78B36", style: "soul" } },
-    // BS18-X01。【転召】を含む（KEYWORD_INCLUDES）。バースト召喚時のみ転召（BURST.md §7.4）
-    burstTensho: { label: "バースト転召", grant: "labelOnly", vfx: { caption: "バースト継承召喚", color: "#D95A3A", style: "soul" } },
-    bofu: { label: "暴風", grant: "paired", vfx: { caption: "疾風疲労", color: "#2F9E5A", style: "gale" } },
-    // マジックは kind:"magic" timing:"triggerCounter"、ブレイヴは kind:"braveTriggerCounter" に付与
-    triggerCounter: { label: "トリガーカウンター", grant: "labelOnly", labeled: true, vfx: { caption: "ヒットに割り込む", color: "#D4A64A", style: "speed" } },
-    // 【聖命】とは別枠（Q4903）
-    shinseimei: { label: "神聖命", grant: "labelOnly", labeled: true, vfx: { caption: "ライフ回復", color: "#E0B642", style: "holy" } },
-    seimei: { label: "聖命", grant: "paired", vfx: { caption: "ライフ回復", color: "#E0B642", style: "holy" } },
-    // keywordGrant はペア必須。期間付与だけは TIMED_KEYWORD_GRANT_FORMS で engine 上書き
-    kyoshu: { label: "強襲", grant: "paired", vfx: { caption: "ネクサス疲労で回復", color: "#D9662F", style: "assault" } },
-    hyoheki: { label: "氷壁", grant: "paired", vfx: { caption: "相手マジック無効", color: "#88C5E8", style: "shield" } },
-    // 実挙動は revive.ts が保持判定で合成（#1274）
-    jumetsugeki: { label: "呪滅撃", grant: "engine", vfx: { caption: "ライフ貫通の呪い", color: "#A24FD4", style: "curse" } },
-    // kobo.ts の hasKeywordAtLevel が継続付与も見る
-    makobo: { label: "魔光芒", grant: "engine", vfx: { caption: "魔力のマジック回収", color: "#B57AE0", style: "radiance" } },
-    // BS14-062 等の参照側のみ（所持カードはプールに存在しない）
-    daifunsai: { label: "大粉砕", grant: "paired", vfx: { caption: "大規模デッキ破棄", color: "#3695E6", style: "crush" } },
-    // トラッシュのカード静的判定のみ。「フィールドに残る」と同時発揮（BS09_PLAN.md §3）
-    fushi: { label: "不死", grant: "labelOnly", vfx: { caption: "トラッシュからの蘇生", color: "#8C4CC2", style: "soul" } },
-    // 26系。起動効果（activated）の keyword ラベル
-    zofuku: { label: "増幅", grant: "labelOnly", labeled: true, vfx: { caption: "効果増幅", color: "#D95A38", style: "awaken" } },
-    // 26系。起動効果（activated）の keyword ラベル
-    suiryu: { label: "水流", grant: "labelOnly", labeled: true, vfx: { caption: "蒼海効果発動", color: "#3286CC", style: "crush" } },
-    // 26系。triggered（onBattleEnd）の keyword ラベル
-    chimei: { label: "地鳴", grant: "labelOnly", labeled: true, vfx: { caption: "大地振動", color: "#B87A3A", style: "clash" } },
-    // 26系。triggered（onSummon）の keyword ラベル
-    soryo: { label: "操霊", grant: "labelOnly", labeled: true, vfx: { caption: "冥界の霊力操作", color: "#8A4EC2", style: "curse" } },
-    // 26系。activated（flashBattle）の keyword ラベル
-    majutsu: { label: "魔述", grant: "labelOnly", labeled: true, vfx: { caption: "魔導詠唱", color: "#D9B042", style: "radiance" } },
-    // 26系。triggered（onBattleEnd）の keyword ラベル
-    kyoso: { label: "響走", grant: "labelOnly", labeled: true, vfx: { caption: "疾走連動", color: "#32A663", style: "speed" } },
-    // 26系。activated（flash）の openAwakenMode
-    reawaken: { label: "Re覚醒", grant: "labelOnly", vfx: { caption: "再覚醒", color: "#D95638", style: "awaken" } },
-    // 26系。activated（main）の keyword ラベル（summonedBy:"fchange"）
-    fchange: { label: "Fチェンジ", grant: "labelOnly", labeled: true, vfx: { caption: "フラッシュ交代", color: "#D4A64A", style: "speed" } },
-    // 26系。kind:"meisai"（tryMeisaiToll で実適用時のみ支払い）
-    meisai: { label: "迷彩", grant: "labelOnly", labeled: true, vfx: { caption: "対象選択耐性", color: "#6A9E7D", style: "shield" } },
-    // Q774・Q775：シンボルの有無を問わずその Lv で持つ
-    rensa: { label: "連鎖", grant: "labelOnly", labeled: true, vfx: { caption: "混色シンボル連動", color: "#D4A64A", style: "chain" } },
-    // 数値の加算は keywords/kyoka.ts
-    kyoka: { label: "強化", grant: "engine", vfx: { caption: "BP破壊上限・効果増幅", color: "#D95932", style: "awaken" } },
-    batto: { label: "抜刀", grant: "labelOnly", labeled: true, vfx: { caption: "一閃・ブレイヴ展開", color: "#E2B857", style: "batto" } },
-    // 挙動は pay のコスト lineUp＋keywords/myUnit.ts
-    myUnit: { label: "マイユニット", grant: "labelOnly", labeled: true, vfx: { caption: "隣に並べて発揮", color: "#E0679A", style: "radiance" } },
-    // 挙動は action:"bunshin"＋keywords/bunshin.ts
-    bunshin: { label: "分身", grant: "labelOnly", labeled: true, vfx: { caption: "分身スピリット展開", color: "#36A868", style: "speed" } },
-    levelup: { label: "レベルアップ", grant: "labelOnly", labeled: true, vfx: { caption: "レベル上限解放", color: "#E2B857", style: "awaken" } },
-    // 起動効果（activated の attackInstead）に付ける
-    onstage: { label: "オンステージ", grant: "labelOnly", labeled: true, vfx: { caption: "入れ替えて召喚", color: "#D4A64A", style: "speed" } },
-    // BS27。triggered（onBattleStart）の placeUnder＋keywordCountBonus（keywords/dokuba.ts）
-    dokuba: { label: "毒刃", grant: "labelOnly", labeled: true, vfx: { caption: "相手の下に札を仕込む", color: "#8A4FBF", style: "ambush" } },
-    // BS29（Q906〜Q917）。挙動は keywords/bunsan.ts
-    bunsan: { label: "分散", grant: "labelOnly", vfx: { caption: "マジックの対象を増やす", color: "#E6A635", style: "awaken" } },
-    // BS28。挙動は keywords/burst.ts
-    uHand: { label: "Uハンド", grant: "labelOnly", vfx: { caption: "手札からバースト発動", color: "#E6A635", style: "awaken" } },
-    // BS25。宣言エントリの shoraiCosts＋keywords/shorai.ts
-    shorai: { label: "招雷", grant: "labelOnly", vfx: { caption: "破壊とともに召喚", color: "#2F80C7", style: "ambush" } },
-    // 相手のスタートステップの step エントリ＋action:"ikkidachi"（keywords/ikkidachi.ts）
-    ikkidachi: { label: "一騎打", grant: "labelOnly", labeled: true, vfx: { caption: "相手が指定してBP比べ", color: "#D9432F", style: "clash" } },
-    // 保持は Lv 条件のみで判定し selfHasSoulCore を読まない（2026-12-14 ユーザー回答）
-    mugenba: { label: "無限刃", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアの刃", color: "#D4A64A", style: "batto" } },
-    // 本体は mustBlockGrant／opponentMustBlock（付与分も含め spiritHasLabeledKeyword で判定）
-    shinGekitotsu: { label: "真・激突", grant: "paired", labeled: true, vfx: { caption: "可能ならば必ずブロック", color: "#E8563A", style: "clash" } },
-    // 【連鎖】とは別枠（Q16785・Q28126・Q5642）
-    rokutenRensha: { label: "六天連鎖", grant: "labelOnly", labeled: true, vfx: { caption: "多色シンボル連鎖", color: "#D4A64A", style: "chain" } },
-    // 挙動は moveSoulCore to:"life"（Q988）＋keywords/fuuin.ts（#1503）。派生《神速封印》等もこのラベル（Q992）
-    fuuin: { label: "封印", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアをライフに置く", color: "#E6A635", style: "soul" } },
     // 挙動は handActivated＋redirectUsedMagic to:"tegamoto"。「持つ」判定は hasAccel 軸（#1514）
     accel: { label: "アクセル", grant: "labelOnly", labeled: true, vfx: { caption: "手札から使って手元に置く", color: "#E6A635", style: "speed" } },
-    // BSC23。挙動は immunityGrant（condition selfHasSoulCore）
-    soloPart: { label: "ソロパート", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアで同名を守る", color: "#E0679A", style: "shield" } },
+    armor: { label: "装甲", grant: "engine", vfx: { caption: "指定色の効果無効", color: "#C6D3DE", style: "shield" } },
+    awaken: { label: "覚醒", grant: "engine", vfx: { caption: "コア集結", color: "#D94A32", style: "awaken" } },
+    batto: { label: "抜刀", grant: "labelOnly", labeled: true, vfx: { caption: "一閃・ブレイヴ展開", color: "#E2B857", style: "batto" } },
+    bofu: { label: "暴風", grant: "paired", vfx: { caption: "疾風疲労", color: "#2F9E5A", style: "gale" } },
+    // BS29（Q906〜Q917）。挙動は keywords/bunsan.ts
+    bunsan: { label: "分散", grant: "labelOnly", vfx: { caption: "マジックの対象を増やす", color: "#E6A635", style: "awaken" } },
+    // 挙動は action:"bunshin"＋keywords/bunshin.ts
+    bunshin: { label: "分身", grant: "labelOnly", labeled: true, vfx: { caption: "分身スピリット展開", color: "#36A868", style: "speed" } },
+    // BS18-X01。【転召】を含む（KEYWORD_INCLUDES）。バースト召喚時のみ転召（BURST.md §7.4）
+    burstTensho: { label: "バースト転召", grant: "labelOnly", vfx: { caption: "バースト継承召喚", color: "#D95A3A", style: "soul" } },
+    // 26系。triggered（onBattleEnd）の keyword ラベル
+    chimei: { label: "地鳴", grant: "labelOnly", labeled: true, vfx: { caption: "大地振動", color: "#B87A3A", style: "clash" } },
+    // 宣言レコードを持つが Lv 条件を尊重するため labeled:true
+    clash: { label: "激突", grant: "engine", labeled: true, vfx: { caption: "相手は可能ならブロック", color: "#D9432F", style: "clash" } },
+    // BS14-062 等の参照側のみ（所持カードはプールに存在しない）
+    daifunsai: { label: "大粉砕", grant: "paired", vfx: { caption: "大規模デッキ破棄", color: "#3695E6", style: "crush" } },
+    // BS27。triggered（onBattleStart）の placeUnder＋keywordCountBonus（keywords/dokuba.ts）
+    dokuba: { label: "毒刃", grant: "labelOnly", labeled: true, vfx: { caption: "相手の下に札を仕込む", color: "#8A4FBF", style: "ambush" } },
+    // 26系。activated（main）の keyword ラベル（summonedBy:"fchange"）
+    fchange: { label: "Fチェンジ", grant: "labelOnly", labeled: true, vfx: { caption: "フラッシュ交代", color: "#D4A64A", style: "speed" } },
     // 挙動は triggered（onAttack/onBlock）の sequence（revealOpen→moveCards exhausted summonedBy:"friend"。#1557）
     friend: { label: "フレンド", grant: "labelOnly", labeled: true, vfx: { caption: "オープンして疲労召喚", color: "#E0679A", style: "speed" } },
-    // 挙動は triggered（onSummon）の sequence（revealOpen 2→moveCards summonedBy:"zoushoku"。#1557）
-    zoushoku: { label: "増食", grant: "labelOnly", labeled: true, vfx: { caption: "オープンして召喚", color: "#7FB069", style: "speed" } },
-    // 挙動は fieldEvent（anySpiritAttacked）の timedEffect blockCost lifeCoreToVoid（Q6284）
-    shingeki: { label: "神撃", grant: "labelOnly", labeled: true, vfx: { caption: "ライフ1個ボイドでブロック", color: "#8A4FBF", style: "clash" } },
-    // 手札とトラッシュから系統「神皇」のスピリット1枚ずつを無償召喚（Q6285）
-    shingun: { label: "神軍", grant: "labelOnly", labeled: true, vfx: { caption: "手札とトラッシュから召喚", color: "#8A4FBF", style: "awaken" } },
-    // 挙動は step（step:"each", beforeStepAction:true）の removeCores（Q5937〜Q5939）
-    jubaku: { label: "呪縛", grant: "labelOnly", labeled: true, vfx: { caption: "各ステップ開始時にコアをトラッシュへ", color: "#8A4FBF", style: "ambush" } },
-    // 挙動は triggered（onAttack）の sequence（revealOpen→lifeCrush→moveCards dest:"hand"。Q6063）
-    hogeki: { label: "砲撃", grant: "labelOnly", labeled: true, vfx: { caption: "オープンした神皇/十冠の数だけライフ減少", color: "#E05232", style: "crush" } },
+    funsai: { label: "粉砕", grant: "engine", vfx: { caption: "相手デッキ破棄", color: "#2F80C7", style: "crush" } },
+    // トラッシュのカード静的判定のみ。「フィールドに残る」と同時発揮（BS09_PLAN.md §3）
+    fushi: { label: "不死", grant: "labelOnly", vfx: { caption: "トラッシュからの蘇生", color: "#8C4CC2", style: "soul" } },
+    // 挙動は moveSoulCore to:"life"（Q988）＋keywords/fuuin.ts（#1503）。派生《神速封印》等もこのラベル（Q992）
+    fuuin: { label: "封印", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアをライフに置く", color: "#E6A635", style: "soul" } },
+    // BS12。【装甲】とは別枠（KEYWORD_INCLUDES に入れない。2026-09-03 ユーザー確認）。ブレイヴ効果も防ぐ
+    heavyArmor: { label: "重装甲", grant: "engine", vfx: { caption: "指定色の効果完全無効", color: "#DCE6EF", style: "shield" } },
     // 封印中のアタック時に blockableWhileRested 付与＋バトル終了時に1コスト支払いで回復（Q5829・Q5830）
     hishou: { label: "飛翔", grant: "labelOnly", labeled: true, vfx: { caption: "バトル終了時1コストで回復", color: "#5EB870", style: "speed" } },
+    // 挙動は triggered（onAttack）の sequence（revealOpen→lifeCrush→moveCards dest:"hand"。Q6063）
+    hogeki: { label: "砲撃", grant: "labelOnly", labeled: true, vfx: { caption: "オープンした神皇/十冠の数だけライフ減少", color: "#E05232", style: "crush" } },
+    hyoheki: { label: "氷壁", grant: "paired", vfx: { caption: "相手マジック無効", color: "#88C5E8", style: "shield" } },
+    // 相手のスタートステップの step エントリ＋action:"ikkidachi"（keywords/ikkidachi.ts）
+    ikkidachi: { label: "一騎打", grant: "labelOnly", labeled: true, vfx: { caption: "相手が指定してBP比べ", color: "#D9432F", style: "clash" } },
+    // 挙動は step（step:"each", beforeStepAction:true）の removeCores（Q5937〜Q5939）
+    jubaku: { label: "呪縛", grant: "labelOnly", labeled: true, vfx: { caption: "各ステップ開始時にコアをトラッシュへ", color: "#8A4FBF", style: "ambush" } },
+    jugeki: { label: "呪撃", grant: "engine", vfx: { caption: "バトル後 破壊の呪い", color: "#8F4FC4", style: "curse" } },
+    // 実挙動は revive.ts が保持判定で合成（#1274）
+    jumetsugeki: { label: "呪滅撃", grant: "engine", vfx: { caption: "ライフ貫通の呪い", color: "#A24FD4", style: "curse" } },
+    // BS32。挙動は triggered の pay→activateBurstIgnoringCondition
+    kido: { label: "起導", grant: "paired", labeled: true, vfx: { caption: "Sバーストをただちに発動", color: "#D9432F", style: "clash" } },
+    kobo: { label: "光芒", grant: "engine", vfx: { caption: "使用マジック回収", color: "#E8C24E", style: "radiance" } },
+    // 数値の加算は keywords/kyoka.ts
+    kyoka: { label: "強化", grant: "engine", vfx: { caption: "BP破壊上限・効果増幅", color: "#D95932", style: "awaken" } },
+    // keywordGrant はペア必須。期間付与だけは TIMED_KEYWORD_GRANT_FORMS で engine 上書き
+    kyoshu: { label: "強襲", grant: "paired", vfx: { caption: "ネクサス疲労で回復", color: "#D9662F", style: "assault" } },
+    // 26系。triggered（onBattleEnd）の keyword ラベル
+    kyoso: { label: "響走", grant: "labelOnly", labeled: true, vfx: { caption: "疾走連動", color: "#32A663", style: "speed" } },
+    levelup: { label: "レベルアップ", grant: "labelOnly", labeled: true, vfx: { caption: "レベル上限解放", color: "#E2B857", style: "awaken" } },
+    // 26系。activated（flashBattle）の keyword ラベル
+    majutsu: { label: "魔述", grant: "labelOnly", labeled: true, vfx: { caption: "魔導詠唱", color: "#D9B042", style: "radiance" } },
+    // kobo.ts の hasKeywordAtLevel が継続付与も見る
+    makobo: { label: "魔光芒", grant: "engine", vfx: { caption: "魔力のマジック回収", color: "#B57AE0", style: "radiance" } },
+    // 26系。kind:"meisai"（tryMeisaiToll で実適用時のみ支払い）
+    meisai: { label: "迷彩", grant: "labelOnly", labeled: true, vfx: { caption: "対象選択耐性", color: "#6A9E7D", style: "shield" } },
+    // 保持は Lv 条件のみで判定し selfHasSoulCore を読まない（2026-12-14 ユーザー回答）
+    mugenba: { label: "無限刃", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアの刃", color: "#D4A64A", style: "batto" } },
+    // 挙動は pay のコスト lineUp＋keywords/myUnit.ts
+    myUnit: { label: "マイユニット", grant: "labelOnly", labeled: true, vfx: { caption: "隣に並べて発揮", color: "#E0679A", style: "radiance" } },
+    // 起動効果（activated の attackInstead）に付ける
+    onstage: { label: "オンステージ", grant: "labelOnly", labeled: true, vfx: { caption: "入れ替えて召喚", color: "#D4A64A", style: "speed" } },
+    // 26系。activated（flash）の openAwakenMode
+    reawaken: { label: "Re覚醒", grant: "labelOnly", vfx: { caption: "再覚醒", color: "#D95638", style: "awaken" } },
+    // BS31-X01。挙動は triggered の pay→action:"renjin"
+    renjin: { label: "連刃", grant: "labelOnly", vfx: { caption: "相手は可能なら2体でブロック", color: "#D9432F", style: "clash" } },
+    // Q774・Q775：シンボルの有無を問わずその Lv で持つ
+    rensa: { label: "連鎖", grant: "labelOnly", labeled: true, vfx: { caption: "混色シンボル連動", color: "#D4A64A", style: "chain" } },
+    // BS16-X03。【神速】とは別枠
+    resshinsoku: { label: "烈神速", grant: "labelOnly", vfx: { caption: "手札から烈風急襲", color: "#36C269", style: "ambush" } },
+    // 【連鎖】とは別枠（Q16785・Q28126・Q5642）
+    rokutenRensha: { label: "六天連鎖", grant: "labelOnly", labeled: true, vfx: { caption: "多色シンボル連鎖", color: "#D4A64A", style: "chain" } },
+    seimei: { label: "聖命", grant: "paired", vfx: { caption: "ライフ回復", color: "#E0B642", style: "holy" } },
+    // 挙動は fieldEvent（anySpiritAttacked）の timedEffect blockCost lifeCoreToVoid（Q6284）
+    shingeki: { label: "神撃", grant: "labelOnly", labeled: true, vfx: { caption: "ライフ1個ボイドでブロック", color: "#8A4FBF", style: "clash" } },
+    // 本体は mustBlockGrant／opponentMustBlock（付与分も含め spiritHasLabeledKeyword で判定）
+    shinGekitotsu: { label: "真・激突", grant: "paired", labeled: true, vfx: { caption: "可能ならば必ずブロック", color: "#E8563A", style: "clash" } },
+    // 手札とトラッシュから系統「神皇」のスピリット1枚ずつを無償召喚（Q6285）
+    shingun: { label: "神軍", grant: "labelOnly", labeled: true, vfx: { caption: "手札とトラッシュから召喚", color: "#8A4FBF", style: "awaken" } },
+    // BS34-X01。挙動は triggered の pay→directAttack（maxTargets:2）＋battleWon（perBattleOpponentLeft）
+    shinRenjin: { label: "真・連刃", grant: "labelOnly", vfx: { caption: "2体まで指定して同時にアタック", color: "#D9432F", style: "clash" } },
+    // 【聖命】とは別枠（Q4903）
+    shinseimei: { label: "神聖命", grant: "labelOnly", labeled: true, vfx: { caption: "ライフ回復", color: "#E0B642", style: "holy" } },
+    // BS25。宣言エントリの shoraiCosts＋keywords/shorai.ts
+    shorai: { label: "招雷", grant: "labelOnly", vfx: { caption: "破壊とともに召喚", color: "#2F80C7", style: "ambush" } },
+    // 手札からの召喚判定はカード静的＋handKeywordGrant
+    soku: { label: "神速", grant: "labelOnly", vfx: { caption: "手札から急襲召喚", color: "#2FA85A", style: "ambush" } },
+    // BSC23。挙動は immunityGrant（condition selfHasSoulCore）
+    soloPart: { label: "ソロパート", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアで同名を守る", color: "#E0679A", style: "shield" } },
+    // 26系。triggered（onSummon）の keyword ラベル
+    soryo: { label: "操霊", grant: "labelOnly", labeled: true, vfx: { caption: "冥界の霊力操作", color: "#8A4EC2", style: "curse" } },
+    // BS33。挙動は pay moveSoulCore to:"removed"＋keywords/soulDrive.ts（ownKeywordActivated）
+    soulDrive: { label: "ソウルドライブ", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアを除外して発揮", color: "#E6A635", style: "soul" } },
+    // Q16765：通常コア不可／Q16766：【神速】としては扱わない
+    soulSoku: { label: "ソウル神速", grant: "labelOnly", vfx: { caption: "ソウルコアで急襲召喚", color: "#2FA85A", style: "ambush" } },
+    // 26系。起動効果（activated）の keyword ラベル
+    suiryu: { label: "水流", grant: "labelOnly", labeled: true, vfx: { caption: "蒼海効果発動", color: "#3286CC", style: "crush" } },
+    // BS25。【装甲】とは別枠（KEYWORD_INCLUDES に入れない）。アルティメット効果も防ぎ、ブレイヴ効果は防がない（2026-12-04 ユーザー確認）
+    superArmor: { label: "超装甲", grant: "engine", vfx: { caption: "指定色の効果無効（アルティメット込み）", color: "#EDF3F8", style: "shield" } },
+    // 【覚醒】とは別枠だが「【覚醒】を持つ」参照には含まれる（2026-08-25 ユーザー確認。KEYWORD_INCLUDES）
+    superAwaken: { label: "超覚醒", grant: "engine", vfx: { caption: "コア集結・回復", color: "#E6A635", style: "awaken" } },
+    // 転召の判定はカード静的エントリのみ
+    tensho: { label: "転召", grant: "labelOnly", vfx: { caption: "魂の継承召喚", color: "#C78B36", style: "soul" } },
+    // マジックは kind:"magic" timing:"triggerCounter"、ブレイヴは kind:"braveTriggerCounter" に付与
+    triggerCounter: { label: "トリガーカウンター", grant: "labelOnly", labeled: true, vfx: { caption: "ヒットに割り込む", color: "#D4A64A", style: "speed" } },
+    // BS28。挙動は keywords/burst.ts
+    uHand: { label: "Uハンド", grant: "labelOnly", vfx: { caption: "手札からバースト発動", color: "#E6A635", style: "awaken" } },
+    // 26系。起動効果（activated）の keyword ラベル
+    zofuku: { label: "増幅", grant: "labelOnly", labeled: true, vfx: { caption: "効果増幅", color: "#D95A38", style: "awaken" } },
+    // 挙動は triggered（onSummon）の sequence（revealOpen 2→moveCards summonedBy:"zoushoku"。#1557）
+    zoushoku: { label: "増食", grant: "labelOnly", labeled: true, vfx: { caption: "オープンして召喚", color: "#7FB069", style: "speed" } },
 } as const satisfies Record<string, KeywordEntry>
 
 export type Keyword = keyof typeof KEYWORD_REGISTRY
