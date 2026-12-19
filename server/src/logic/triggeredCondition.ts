@@ -15,6 +15,7 @@ import {
     instColors,
     instHasColor,
     instMatchesCostFilter,
+    isCombinedWithSymbollessBrave,
     matchesTarget,
     opponentFieldColorCount,
     ownAllHaveFamily,
@@ -246,6 +247,8 @@ export function triggeredConditionMet(
         return src.summonedBy === cond.summonedBy
     } else if ("braveBothSlots" in cond) {
         return braveBothSlotsMet(state, owner, src, cond.braveBothSlots)
+    } else if ("combinedWithSymbollessBrave" in cond) {
+        return isCombinedWithSymbollessBrave(state, owner, selfInstance)
     } else if ("paidOriginalCost" in cond) {
         return ctx.paidOriginalCost === true
     } else if ("blockedByDirectedTarget" in cond || "selfHasSoulCore" in cond) {

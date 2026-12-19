@@ -1127,6 +1127,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           sourceTypes?: CardType[] // 防ぐ相手の効果の種類（省略＝すべて）。ブレイヴ自身の効果は "brave"、【合体時】は "spirit"
           familyFilter?: string // scope:"self"のときは省略可（familyFilterとscopeは排他）
+          filter?: ResolvedTargetFilter // 付与先の絞り込み（BS36-012：シンボルを持たないブレイヴと合体している自分の合体スピリット）
           scope?: "self"
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
