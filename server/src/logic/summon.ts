@@ -11,7 +11,7 @@ import { refreshLevelAsOverrides } from "./state/continuous"
 import { settleRuleProcessing } from "./ruleProcessing"
 import type { BraveCombineChoice, CardData, CardInstance, EffectAction, EffectDefTrigger, GameState, PaySource, PlayerId } from "../type"
 import { askBraveCombineChoice, braveChoiceHostId } from "./braveCombineChoice"
-import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend } from "./GameState"
+import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, requestTrashReturn, resolveInOrder, suspend } from "./GameState"
 import { attachBrave } from "./brave"
 import { summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
 import { fireSummonTrigger, hasGrantedSummonTrigger, summonedByBurst } from "./triggers"
@@ -190,19 +190,30 @@ function hasTrashSummonTrigger(state: GameState, pid: PlayerId, summoned: CardIn
     )
 }
 
-// トラッシュにあるカード自身の効果（kind:"trashReturnOnNameSummoned"）。条件を満たすカードはすべて手札に戻る
+// トラッシュにあるカード自身の効果（kind:"trashReturnOnNameSummoned"）。既定はすべて強制で戻り、optional:true は1枚ずつ確認する（Q20609）
 function returnTrashOnNameSummoned(state: GameState, pid: PlayerId, summoned: CardInstance): void {
     const player = state.players[pid]
+    const optionalCardIds: string[] = []
     for (let i = player.trashCards.length - 1; i >= 0; i--) {
         const cardId = player.trashCards[i]
         if (cardId === undefined || trashCardEffectsDisabled(state, cardId)) continue
         const card = getCard(cardId)
-        const hit = card.effects.find((e) => e.kind === "trashReturnOnNameSummoned" && trashReturnOnNameSummonedMatches(state, pid, e, summoned))
+        const hit = card.effects.find(
+            (e): e is Extract<EffectDefTrigger, { kind: "trashReturnOnNameSummoned" }> =>
+                e.kind === "trashReturnOnNameSummoned" && trashReturnOnNameSummonedMatches(state, pid, e, summoned),
+        )
         if (!hit) continue
         noteCoverage(hit, "trashReturnOnNameSummoned")
+        if (hit.optional) {
+            optionalCardIds.push(cardId)
+            continue
+        }
         if (takeFromTrash(state, pid, i, "effect") === null) continue
         player.hand.push(cardId)
         log(state, `トラッシュの${card.name}は手札に戻った。`)
+    }
+    for (const cardId of optionalCardIds) {
+        requestTrashReturn(state, pid, cardId)
     }
 }
 

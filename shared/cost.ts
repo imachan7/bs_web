@@ -12,6 +12,7 @@ import type { CardPick } from "../server/src/types/effectAction"
 import type { Board } from "./board"
 import { card } from "./cardDb"
 import { entryActive } from "./rules/effectStop"
+import { hostsForWhileCombined } from "./rules/imajin"
 import { flashSummonCostAs } from "./rules/flashSummon"
 import { soulCoreInZone } from "./rules/soulCore"
 import { cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs } from "./rules"
@@ -451,7 +452,8 @@ export function findMagicFreeGrantSource(
     requireTegamotoScope = false,
     fromHandOnly = !requireTegamotoScope,
 ): string | null {
-    const sources = [...battlers(board.players[pid]), ...board.players[pid].field.nexuses]
+    const player = board.players[pid]
+    const sources = [...battlers(player), ...player.field.combinedBraves, ...player.field.nexuses]
     for (const source of sources) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -483,8 +485,22 @@ export function findMagicFreeGrantSource(
                 if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) continue
                 if (effect.phaseTurn.turn === "opponent" && pid === board.turnPlayer) continue
             }
-            // 『このスピリットのバトル時』（BS07大天使イスフィール）：発生源自身がバトルの当事者のときだけ
-            if (effect.condition === "selfInBattle" && !isSelfInBattle(board, source.instanceId)) continue
+            if (typeof effect.condition === "string") {
+                // 合体中のブレイヴが発生源のときは、該当枠のホストがバトル中／アタック中かを見る
+                const battleTargets = source.braveCombined === true
+                    ? hostsForWhileCombined(player, source, effect.whileCombined)
+                    : [source]
+                if (effect.condition === "selfInBattle") {
+                    // 『このスピリットのバトル時』（BS07大天使イスフィール）：発生源自身がバトルの当事者のときだけ
+                    if (!battleTargets.some((t) => isSelfInBattle(board, t.instanceId))) continue
+                } else if (effect.condition === "selfIsAttacking") {
+                    // 『このスピリットのアタック時』（BSC25-031 一角魔神）：発生源自身がアタックしているときだけ
+                    if (!battleTargets.some((t) => board.battle?.attackerInstanceId === t.instanceId)) continue
+                } else {
+                    unknownCondition("magicFreeGrant.condition", effect.condition)
+                    continue
+                }
+            }
             noteCoverage(effect, "magicFreeGrant")
             return source.instanceId
         }

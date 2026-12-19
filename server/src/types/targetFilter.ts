@@ -83,6 +83,7 @@ export interface TargetFilter {
     sameLevelAsSelf?: true // Lv が self と同じ。maxLevelAsSelf と同じく matchesTarget が selfInstanceId の個体を盤面から探して比べる（常時効果の battleOpponentMatches は発生源を渡す。BS04-041）
     maxLevelAsSelf?: true // Lv が self 以下。matchesTarget は selfInstanceId の個体を盤面から探して比べる（見つからなければ対象なし）
     notMaxLevel?: true // 現在のLvがそのカードの最高Lv未満（「最高Lvではない」。BSC24-052-1）
+    isMaxLevel?: true // 現在のLvがそのカードの最高Lv以上（「最高Lvの〜」。BSC25-032 双頭魔神。Q20944）
     maxCostLastMagic?: true // 直前に使ったマジック（GameState.lastMagicUsed）の**印刷コスト（軽減前）**以下。記録が無ければ対象なし（P033・P076。2026-10-31 ユーザー確認）
     maxCostAsSelf?: true // self と同じかそれ以下のコスト（sameCostAsSelfの以下版）。normalizeFilter が cost 軸（max）へ解決する。self がいなければ対象なし（BS10-X06天蠍神騎スコル・スピア＝「このスピリットのコスト以下の相手」）
     lowerBpThanSelf?: true // self の実効BPより低い（同じBPは含まない。BS26-008 皇帝龍カイゼルドラゴン【合体時】Lv2：「このスピリットよりBPの低い」）。matchesTarget が selfInstanceId の個体の実効BPと比べる（self が場に無ければ対象なし）
