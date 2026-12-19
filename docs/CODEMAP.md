@@ -110,6 +110,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `handBurstEffectDenial`（fn）：使えない理由（使えるなら null）。コストを払えるかは含まない。
 - `noteHandBurstEffectUsed`（fn）：計測点（サーバーが実際に発揮したときだけ呼ぶ。判定関数はクライアントからも呼ばれるため noteCoverage をここに置かない）
 
+## shared/keywords.ts
+
+- `KeywordGrantForm`（型）：キーワード付与（kind:"keywordGrant"）の形（#1274。validate-cards がこの分類で検査する）
+- `KeywordVisualStyle`（型）：キーワードごとの専用演出スタイル定義
+- `KeywordVfxDef`（型）
+- `KeywordEntry`（型）
+- `KEYWORD_REGISTRY`（const）
+- `Keyword`（型）
+- `GrantableKeyword`（型）：kind:"keywordGrant" で付与できるキーワード（KEYWORD_REGISTRY の grant が engine / paired のもの。labelOnly を…
+
 ## shared/magicCondition.ts
 
 - `magicConditionFailure`（fn）：満たしていれば null、満たしていなければ理由の文を返す
@@ -404,7 +414,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `braveHostKindMatches`（fn）：ブレイヴ側の誘発エントリ（triggered・step）の hostKinds 判定（キーワード版と同じ意味。Q20486・#882）。
 - `spiritHasKeyword`（fn）：状態を考慮したキーワード判定：カード静的 ‖ 一時付与（tempKeywords） ‖ 継続付与（keywordGrant）。
 - `noteHeldKeyword`（fn）：計測用：inst が実際に持つ【keyword】のエントリを記録する。合体中のブレイヴ経由のキーワードは
-- `LABELED_KEYWORDS`（const）：ラベルキーワード（kind:"keyword" の宣言エントリを持たず、triggered/activated の keyword ラベル
+- `LABELED_KEYWORDS`（const）：ラベルキーワード（KEYWORD_REGISTRY で labeled:true の項目）。TargetFilter.keyword はこの集合を
 - `mustBlockGrantMatches`（fn）：mustBlockGrant が target に適用されるかの共通判定（RuleValidator.hasMustBlockAgainst と
 - `spiritHasLabeledKeyword`（fn）：効果レコードの keyword ラベル（triggered/activated の effect.keyword、kind:"keyword" の宣言レコード）に
 - `spiritHasKeywordOrLabel`（fn）：キーワードを「持つ」かの共通判定：26系ラベルキーワードは spiritHasLabeledKeyword、旧キーワードは spiritHasKeyword
@@ -437,10 +447,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/level.ts
 
-- `KeywordInfo`（型）：キーワードの存在と表示名を一元管理する（挙動は GameEngine / RuleValidator が hasKeyword で参照する）
-- `KEYWORDS`（const）：キーワード効果のレジストリ。カードデータには名前だけを持たせ、挙動はエンジン側で解決する
-- `KeywordGrantForm`（型）：キーワード付与（kind:"keywordGrant"）の形。付与はラベルを与えるだけなので、
-- `KEYWORD_GRANT_FORMS`（const）
+- `KeywordInfo`（型）：キーワードの存在と表示名（本体は shared/keywords.ts の KEYWORD_REGISTRY）
+- `KEYWORDS`（const）
+- `KEYWORD_GRANT_FORMS`（const）：キーワード付与（kind:"keywordGrant"）の形（本体は shared/keywords.ts の KEYWORD_REGISTRY。validate-cards が検…
 - `TIMED_KEYWORD_GRANT_FORMS`（const）：期間つき付与（timedContent の type:"keyword"）で形が keywordGrant と違うものだけ上書きする。
 - `keywordMatches`（fn）
 - `hasKeyword`（fn）：カード静的なキーワード保持判定（一時付与・継続付与は spiritHasKeyword を使うこと）。配列＝いずれかでOR
@@ -2551,8 +2560,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/keyword.ts
 
-- `Keyword`（型）：キーワード効果。今後同名キーワードを持つカードが多数追加されるため、
-- `GrantableKeyword`（型）：kind:"keywordGrant" で付与できるキーワード（実挙動がエンジン側保持判定か、
 - `KEYWORD_ENTRY_COMMON_AXES`（const）：全キーワード共通で読まれる軸（whileCombined・condition は entryActive、
 - `KeywordEntryAxes`（型）
 - `KEYWORD_ENTRY_AXES`（const）
@@ -3126,9 +3133,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PreviewVfxKind`（型）
 - `SignatureSpec`（型）
 - `SIGNATURE_PATTERNS`（const）：代表的な名スピリット・切り札向けの専用称号（上から優先マッチ）
-- `KeywordVisualStyle`（型）：キーワードごとの専用演出スタイル定義
 - `KeywordVfxSpec`（型）
-- `KEYWORD_VFX_MAP`（const）
+- `KEYWORD_VFX_MAP`（const）：KEYWORD_REGISTRY の vfx 付き項目から導出（帯を持たないキーワードは含めない）
 - `ATTACK_CHECK_KEYWORDS`（const）：攻撃宣言の時点で演出を出すキーワード（優先度順）。アタック宣言そのもので効果が出るものだけ。
 - `KEYWORD_LABEL_LOOKUP`（const）：ラベル長降順でログ・見出しからキーワード名を照合するテーブル
 - `COLOR_CALLSIGN`（const）

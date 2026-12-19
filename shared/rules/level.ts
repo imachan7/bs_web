@@ -1,4 +1,5 @@
 // キーワードの定義・レベルと BP・ブレイヴの合成・盤面の位置（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { KEYWORD_REGISTRY, type KeywordGrantForm } from "../keywords"
 import { isTrashWaiting } from "./waiting"
 import { noteCoverage, noteGrantedFrom } from "../coverage"
 
@@ -9,7 +10,6 @@ import type {
     CardInstance,
     CardType,
     Color,
-    GrantableKeyword,
     Keyword,
     LevelDef,
     PlayerId,
@@ -30,153 +30,22 @@ import { combinedGateOk } from "./effectStop"
 
 // ---- キーワード ----
 
-// キーワードの存在と表示名を一元管理する（挙動は GameEngine / RuleValidator が hasKeyword で参照する）
+// キーワードの存在と表示名（本体は shared/keywords.ts の KEYWORD_REGISTRY）
 export interface KeywordInfo {
     id: Keyword
     label: string
 }
 
-// キーワード効果のレジストリ。カードデータには名前だけを持たせ、挙動はエンジン側で解決する
-export const KEYWORDS: Record<Keyword, KeywordInfo> = {
-    soku: { id: "soku", label: "神速" },
-    soulSoku: { id: "soulSoku", label: "ソウル神速" },
-    resshinsoku: { id: "resshinsoku", label: "烈神速" },
-    awaken: { id: "awaken", label: "覚醒" },
-    superAwaken: { id: "superAwaken", label: "超覚醒" },
-    clash: { id: "clash", label: "激突" },
-    kido: { id: "kido", label: "起導" },
-    soulDrive: { id: "soulDrive", label: "ソウルドライブ" },
-    renjin: { id: "renjin", label: "連刃" },
-    shinRenjin: { id: "shinRenjin", label: "真・連刃" },
-    armor: { id: "armor", label: "装甲" },
-    heavyArmor: { id: "heavyArmor", label: "重装甲" },
-    superArmor: { id: "superArmor", label: "超装甲" },
-    jugeki: { id: "jugeki", label: "呪撃" },
-    funsai: { id: "funsai", label: "粉砕" },
-    daifunsai: { id: "daifunsai", label: "大粉砕" },
-    kobo: { id: "kobo", label: "光芒" },
-    makobo: { id: "makobo", label: "魔光芒" },
-    tensho: { id: "tensho", label: "転召" },
-    burstTensho: { id: "burstTensho", label: "バースト転召" },
-    bofu: { id: "bofu", label: "暴風" },
-    seimei: { id: "seimei", label: "聖命" },
-    shinseimei: { id: "shinseimei", label: "神聖命" },
-    triggerCounter: { id: "triggerCounter", label: "トリガーカウンター" },
-    kyoshu: { id: "kyoshu", label: "強襲" },
-    hyoheki: { id: "hyoheki", label: "氷壁" },
-    fushi: { id: "fushi", label: "不死" },
-    jumetsugeki: { id: "jumetsugeki", label: "呪滅撃" },
-    zofuku: { id: "zofuku", label: "増幅" },
-    suiryu: { id: "suiryu", label: "水流" },
-    chimei: { id: "chimei", label: "地鳴" },
-    soryo: { id: "soryo", label: "操霊" },
-    majutsu: { id: "majutsu", label: "魔述" },
-    kyoso: { id: "kyoso", label: "響走" },
-    reawaken: { id: "reawaken", label: "Re覚醒" },
-    fchange: { id: "fchange", label: "Fチェンジ" },
-    meisai: { id: "meisai", label: "迷彩" },
-    levelup: { id: "levelup", label: "レベルアップ" },
-    rensa: { id: "rensa", label: "連鎖" },
-    myUnit: { id: "myUnit", label: "マイユニット" },
-    kyoka: { id: "kyoka", label: "強化" },
-    bunshin: { id: "bunshin", label: "分身" },
-    batto: { id: "batto", label: "抜刀" },
-    shorai: { id: "shorai", label: "招雷" },
-    dokuba: { id: "dokuba", label: "毒刃" },
-    bunsan: { id: "bunsan", label: "分散" },
-    uHand: { id: "uHand", label: "Uハンド" },
-    onstage: { id: "onstage", label: "オンステージ" },
-    ikkidachi: { id: "ikkidachi", label: "一騎打" },
-    mugenba: { id: "mugenba", label: "無限刃" },
-    shinGekitotsu: { id: "shinGekitotsu", label: "真・激突" },
-    rokutenRensha: { id: "rokutenRensha", label: "六天連鎖" },
-    soloPart: { id: "soloPart", label: "ソロパート" },
-    fuuin: { id: "fuuin", label: "封印" },
-    accel: { id: "accel", label: "アクセル" },
-    friend: { id: "friend", label: "フレンド" },
-    zoushoku: { id: "zoushoku", label: "増食" },
-    shingeki: { id: "shingeki", label: "神撃" },
-    shingun: { id: "shingun", label: "神軍" },
-    jubaku: { id: "jubaku", label: "呪縛" },
-    hogeki: { id: "hogeki", label: "砲撃" },
-    hishou: { id: "hishou", label: "飛翔" },
-    ensouha: { id: "ensouha", label: "炎走破" },
-}
+export const KEYWORDS: Record<Keyword, KeywordInfo> = Object.fromEntries(
+    (Object.keys(KEYWORD_REGISTRY) as Keyword[]).map((id) => [id, { id, label: KEYWORD_REGISTRY[id].label }]),
+) as Record<Keyword, KeywordInfo>
 
-// キーワード付与（kind:"keywordGrant"）の形。付与はラベルを与えるだけなので、
-// 実挙動の置き場がどこかで効くかどうかが決まる（#1274 クイン・メドゥークの【呪滅撃】付与が
-// 名前だけで発揮しなかった事故の再発防止。validate-cards がこの表で検査する）
-//   engine   ＝実挙動をエンジンが保持判定（spiritHasKeyword 等）で実行する。ラベル付与だけで効く
-//   paired   ＝実挙動は素持ちカードの個別記述。付与するカードが effectGrant（granted.keywordBody）／
-//              effectEntryGrant で実挙動も配るペアでなければ効かない
-//   labelOnly＝参照専用（【連鎖】等）か、手札・トラッシュ等場の外でしか意味を持たない。付与しても効かない
-// 新しいキーワードを足すときは、実挙動の置き場を決めてここへ分類すること
-export type KeywordGrantForm = "engine" | "paired" | "labelOnly"
-export const KEYWORD_GRANT_FORMS = {
-    soku: "labelOnly", // 神速：手札からの召喚判定はカード静的＋handKeywordGrant
-    soulSoku: "labelOnly", // ソウル神速：手札からのフラッシュ召喚判定のみ（Q16766：【神速】としては扱わない）
-    resshinsoku: "labelOnly",
-    awaken: "engine",
-    superAwaken: "engine",
-    clash: "engine",
-    kido: "paired",
-    soulDrive: "labelOnly",
-    renjin: "labelOnly", // 実挙動は素持ちの triggered＋action:"renjin"
-    shinRenjin: "labelOnly", // 実挙動は素持ちの triggered＋directAttack（maxTargets:2）と battleWon（perBattleOpponentLeft）
-    armor: "engine",
-    heavyArmor: "engine",
-    superArmor: "engine",
-    jugeki: "engine",
-    funsai: "engine",
-    daifunsai: "paired",
-    kobo: "engine",
-    makobo: "engine", // kobo.ts の hasKeywordAtLevel が継続付与も見る
-    tensho: "labelOnly", // 転召の判定はカード静的エントリのみ
-    burstTensho: "labelOnly",
-    bofu: "paired",
-    seimei: "paired",
-    shinseimei: "labelOnly",
-    triggerCounter: "labelOnly",
-    kyoshu: "paired", // keywordGrant はペア必須。期間付与だけは下の上書きで engine
-    hyoheki: "paired",
-    fushi: "labelOnly", // トラッシュのカード静的判定のみ
-    jumetsugeki: "engine", // revive.ts が保持判定で合成する（#1274）
-    zofuku: "labelOnly",
-    suiryu: "labelOnly",
-    chimei: "labelOnly",
-    soryo: "labelOnly",
-    majutsu: "labelOnly",
-    kyoso: "labelOnly",
-    reawaken: "labelOnly",
-    fchange: "labelOnly",
-    meisai: "labelOnly",
-    levelup: "labelOnly",
-    rensa: "labelOnly",
-    myUnit: "labelOnly",
-    kyoka: "engine",
-    bunshin: "labelOnly",
-    batto: "labelOnly",
-    shorai: "labelOnly",
-    dokuba: "labelOnly",
-    bunsan: "labelOnly",
-    uHand: "labelOnly",
-    onstage: "labelOnly",
-    ikkidachi: "labelOnly",
-    mugenba: "labelOnly",
-    shinGekitotsu: "paired", // 本体は mustBlockGrant／opponentMustBlock。ラベル単独ではブロック義務は立たない
-    rokutenRensha: "labelOnly",
-    soloPart: "labelOnly", // 実挙動は素持ちの immunityGrant（condition selfHasSoulCore）
-    fuuin: "labelOnly", // 実挙動は素持ちの moveSoulCore to:"life"（#1503）
-    accel: "labelOnly", // 実挙動は素持ちの handActivated（cost.pay）。「持つ」の判定は hasAccel 軸（#1514）
-    friend: "labelOnly", // 実挙動は素持ちの triggered の sequence（#1557）
-    zoushoku: "labelOnly", // 実挙動は素持ちの triggered の sequence（#1557）
-    shingeki: "labelOnly", // 実挙動は素持ちの fieldEvent（blockCost lifeCoreToVoid）
-    shingun: "labelOnly", // 実挙動は素持ちの triggered（Q6285）
-    jubaku: "labelOnly", // 実挙動は素持ちの step（step:"each", beforeStepAction:true）（Q5937）
-    hogeki: "labelOnly", // 実挙動は素持ちの triggered の sequence（revealOpen→lifeCrush→hand）（Q6063）
-    hishou: "labelOnly", // 実挙動は素持ちの triggered（blockableWhileRested＋バトル終了時1コスト支払いで回復。Q5829）
-    ensouha: "labelOnly", // 実挙動は素持ちの triggered（destroy＋directAttack→atBattleEnd(onlyIfBlocked) で lifeCrush destroyedThisBattle。Q6272）
-} as const satisfies Record<Keyword, KeywordGrantForm>
+export type { KeywordGrantForm }
+
+// キーワード付与（kind:"keywordGrant"）の形（本体は shared/keywords.ts の KEYWORD_REGISTRY。validate-cards が検査）
+export const KEYWORD_GRANT_FORMS: Record<Keyword, KeywordGrantForm> = Object.fromEntries(
+    (Object.keys(KEYWORD_REGISTRY) as Keyword[]).map((id) => [id, KEYWORD_REGISTRY[id].grant]),
+) as Record<Keyword, KeywordGrantForm>
 
 // 期間つき付与（timedContent の type:"keyword"）で形が keywordGrant と違うものだけ上書きする。
 // kyoshu は kyoshuLimitOf が期間付与の count を読むので単独で効く。
@@ -184,17 +53,6 @@ export const KEYWORD_GRANT_FORMS = {
 export const TIMED_KEYWORD_GRANT_FORMS: Partial<Record<Keyword, KeywordGrantForm>> = {
     kyoshu: "engine",
 }
-
-// GrantableKeyword（types/keyword.ts。keywordGrant の keyword の型）と
-// この表の engine / paired が一致することをコンパイル時に照合する（片方だけ直すと落ちる）
-type GrantableFromForms = {
-    [K in Keyword]: (typeof KEYWORD_GRANT_FORMS)[K] extends "labelOnly" ? never : K
-}[Keyword]
-type _GrantableFormsMatch = (<T>() => T extends GrantableKeyword ? 1 : 2) extends <T>() => T extends GrantableFromForms ? 1 : 2
-    ? true
-    : false
-const _grantableFormsMatch: _GrantableFormsMatch = true
-void _grantableFormsMatch
 
 // キーワードの**包含関係**：左のキーワードを参照する効果は、右のキーワードを持つ個体にも当たる。
 // 【超覚醒】は【覚醒】を含む（効果文が「覚醒」を含む以上、参照されるべき。2026-08-25 ユーザー確認）。
