@@ -2144,8 +2144,8 @@ for (const card of CARDS) {
                     throw new Error(`カードの総数が変わった（神速盤面 ${sbBefore} → ${sbAfter}）`)
                 }
             }
-            // (6c) braveTriggerCounter：相手アルティメットのUトリガーヒット時に手札から召喚する
-            if (effects.some((e) => e.kind === "braveTriggerCounter")) {
+            // (6c) triggerCounterSummon：相手アルティメットのUトリガーヒット時に手札から召喚する
+            if (effects.some((e) => e.kind === "triggerCounterSummon")) {
                 const ultCard = U_TRIGGER_ULTIMATES[0]
                 if (ultCard) {
                     const tb = buildBoard(card)
@@ -2165,7 +2165,7 @@ for (const card of CARDS) {
                     tb.s.phase = "attack"
                     tb.s.interactiveTargets = true
                     const tbBefore = totalCards(tb.s)
-                    shoot(`${card.cardId} braveTriggerCounter`, () => fireTrigger(tb.s, "p2", p2Ult, "onAttack"), tb.s)
+                    shoot(`${card.cardId} triggerCounterSummon`, () => fireTrigger(tb.s, "p2", p2Ult, "onAttack"), tb.s)
                     const tbAfter = totalCards(tb.s)
                     if (tbAfter !== tbBefore) {
                         throw new Error(`カードの総数が変わった（トリガーカウンター盤面 ${tbBefore} → ${tbAfter}）`)

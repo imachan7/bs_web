@@ -960,6 +960,13 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
         else if (levels !== undefined && !levels.some((l) => l.level === lv)) add(cardId, `sourceKeepLevel ${lv} はこのカードに無い Lv（下限が無言で効かなくなる）`)
         if ("reserveOnly" in obj) add(cardId, "sourceKeepLevel と reserveOnly は併用できない（reserveOnly が勝ち、下限が無言で消える）")
     }
+    if (obj["kind"] === "symbolFix" && "designatedColorOnSummon" in obj) {
+        // 指定色シンボル（BSC29-014）は召喚の軽減の間だけの形。組み合わせをデータ段階で閉じる
+        if (obj["summonReductionOnly"] !== true) add(cardId, "symbolFix の designatedColorOnSummon は summonReductionOnly と併用する")
+        if (typeof obj["summonedPick"] !== "object" || obj["summonedPick"] === null) add(cardId, "symbolFix の designatedColorOnSummon には summonedPick が要る（どの召喚で指定するか）")
+        if ("color" in obj) add(cardId, "symbolFix の designatedColorOnSummon と color は併用できない（指定色が勝ち、color が無言で消える）")
+        if (typeof obj["count"] !== "number" || !Number.isInteger(obj["count"]) || obj["count"] < 1) add(cardId, "symbolFix の designatedColorOnSummon には count（1以上の整数）が要る")
+    }
     if (obj["type"] === "removeCores" && typeof obj["soulCore"] === "object" && obj["soulCore"] !== null) {
         // soulCore は判別共用体（#1608）。書けない組み合わせをデータ段階で落とす
         const sc = obj["soulCore"] as Record<string, unknown>

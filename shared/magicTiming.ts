@@ -48,9 +48,10 @@ export function checkHandFlashTimingError(board: Board, pid: PlayerId, cardType?
 export function handAbilityTimingError(
     board: Board,
     pid: PlayerId,
-    timing: Timing,
+    timing: Timing | "onOpponentMagicUse",
     cardType?: CardType,
 ): string | null {
+    if (timing === "onOpponentMagicUse") return "相手がマジックを使用したときにのみ使用できます"
     if (timing === "main") return checkMainTimingError(board, pid)
     if (board.battle) return checkHandFlashTimingError(board, pid, cardType, true)
     return checkMainTimingError(board, pid)
