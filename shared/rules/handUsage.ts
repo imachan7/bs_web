@@ -28,6 +28,7 @@ import {
     canDiscardHand,
     cardHasAccel,
     flashHandSummonKind,
+    flashSummonPayableInstanceIds,
     handCardBanned,
     isMagicCard,
     magicColorBanned,
@@ -36,7 +37,6 @@ import {
     minLevelCores,
     onlyUsableDenial,
     ownHandKeyword,
-    sokuPayableInstanceIds,
     timedFlashLocked,
     timedMagicLocked,
     zoneSpiritEffectsDisabled,
@@ -101,7 +101,7 @@ function defaultFieldCores(board: Board, pid: PlayerId, cardData: CardData): num
     const player = board.players[pid]
     const flashKind = flashHandSummonKind(board, pid, cardData.cardId)
     if (flashKind === "soulSoku" && summonSurcharge(board, pid, cardData) === 0) return 0
-    const allowed = flashKind === "soku" ? sokuPayableInstanceIds(board, pid) : null
+    const allowed = flashSummonPayableInstanceIds(board, pid, cardData.cardId)
     return [...battlers(player), ...player.field.nexuses]
         .filter((i) => allowed === null || allowed.has(i.instanceId))
         .reduce((sum, i) => sum + i.cores, 0)
@@ -134,7 +134,7 @@ export function handUsageOptions(
         const isSoulSoku = flashKind === "soulSoku"
         const soulSokuSurcharge = isSoulSoku ? summonSurcharge(board, pid, m) : 0
         const soulSokuReady = isSoulSoku && soulInReserve
-        const flashSummonable = flashKind === "soku" || soulSokuReady
+        const flashSummonable = flashKind === "soku" || soulSokuReady || flashKind === "flashEffect"
         const resshinsokuReady =
             m.type === "spirit" &&
             ownHandKeyword(board, cardId, "resshinsoku") &&

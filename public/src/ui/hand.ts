@@ -79,7 +79,7 @@ export function handCardEl(
         // 足りないのに使える表示になっていた。2026-12-02 ユーザー指摘）。サーバーの召喚と同じ minLevelCores
         const minLv = m.levels.reduce<(typeof m.levels)[number] | undefined>((best, l) => (best === undefined || l.level < best.level ? l : best), undefined)
         const need = cost + minLevelCores(m)
-        const flashSummonable = flashKind === "soku" || soulSokuReady
+        const flashSummonable = flashKind === "soku" || soulSokuReady || flashKind === "flashEffect"
 
         // 【烈神速】：トラッシュのコア5個以上ならコストを支払わず召喚できる（BS16-X03）。
         // コストはトラッシュのコアから賄うので、reserve >= need の判定は通さない
