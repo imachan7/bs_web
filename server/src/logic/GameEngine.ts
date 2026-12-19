@@ -1,6 +1,7 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
 import { createSummoned } from "./summonInstance"
 import { checkMillSummonPayable, millForSummonCost, paySummonWithMillFallback } from "./summonMillCost"
+import { flashSummonThenEffectId, isSokuSummonPayment } from "./flashSummon"
 import { summonFreeFromHandIndex } from "./summon"
 import { braveExchangeMode } from "../../../shared/summon"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
@@ -75,8 +76,11 @@ import {
     isEndStepLocked,
     burstSetCoresRequired,
     payAssistCandidates,
+    activeFlashSummonFromHand,
+    flashSummonFromHandConditionMet,
     flashHandSummonKind,
     ownHandKeyword,
+    zoneSpiritEffectsDisabled,
     noteHeldKeyword,
     battlers,
     mandatoryAttackTargets,
@@ -574,6 +578,7 @@ export function placeSummonedSpirit(
     paidWithSoulCore?: boolean, // 召喚コストの支払いに[ソウルコア]を使った（部品 C）
     bySokuAction?: boolean, // 【神速】の追加 action を発揮する召喚（F8）
     soulCoreTrashed?: boolean, // 召喚コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
+    flashSummonEffectId?: string, // flashSummonFromHand の then を発揮する召喚（【神速封印】等）
 ): void {
     const player = state.players[pid]
     player.reserve -= reserveDelta
@@ -596,30 +601,11 @@ export function placeSummonedSpirit(
     flushPendingTenshoEvent(state)
     if (state.pendingChoice) {
         pushResumeFrames(state, [
-            { kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence", ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(bySokuAction === true ? { bySokuAction: true as const } : {}), ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
+            { kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence", ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(bySokuAction === true ? { bySokuAction: true as const } : {}), ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}), ...(flashSummonEffectId !== undefined ? { flashSummonEffectId } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
         ])
         return
     }
-    if (!state.winner) fireSummonSequence(state, pid, inst, false, paidWithSoulCore, bySokuAction, soulCoreTrashed)
-}
-
-// メインステップでも召喚コストと上に置くコアをすべてリザーブから出していれば【神速】の召喚として扱う（Q5396・2026-12-13 ユーザー確認）
-function isSokuSummonPayment(
-    state: GameState,
-    cardId: string,
-    opts: {
-        fromTegamoto?: boolean
-        paySources?: PaySource[]
-        altSummonNexusInstanceIds?: string[]
-        payOff?: SummonPayOffOption
-        discardPaid: number
-        shinsokuAssistInstanceIds?: string[]
-    },
-): boolean {
-    if (opts.fromTegamoto === true || !ownHandKeyword(state, cardId, "soku")) return false
-    if (state.isFlashTiming) return true
-    if (opts.paySources?.some((s) => s.count > 0) === true) return false
-    return opts.altSummonNexusInstanceIds === undefined && opts.payOff === undefined && opts.discardPaid === 0 && (opts.shinsokuAssistInstanceIds?.length ?? 0) === 0
+    if (!state.winner) fireSummonSequence(state, pid, inst, false, paidWithSoulCore, bySokuAction, soulCoreTrashed, flashSummonEffectId)
 }
 
 export function doSummon(
@@ -710,9 +696,9 @@ export function doSummon(
         )
     }
     const actualMilled = millForSummonCost(state, pid, card, millDeckCount)
-    // kind:"sokuFreeSummon"（BS19-087）：フラッシュでの【神速】召喚をターンに1回コスト0にする（維持コアは置く。Q16766：【ソウル神速】は対象外）。
+    // kind:"sokuFreeSummon"（BS19-087）：フラッシュでの【神速】召喚をターンに1回コスト0にする（維持コアは置く。Q16766：【ソウル神速】、Q6291/Q16829：flashSummonFromHand は対象外）。
     // 使用時確認は magicFreeGrant と同じ形：interactive で、リザーブで払える見込みがあるときだけ聞く
-    const sokuFreeSource = altSummonNexusInstanceIds === undefined && !isSoulSoku ? findSokuFreeSummonSource(state, pid) : null
+    const sokuFreeSource = altSummonNexusInstanceIds === undefined && isSoku ? findSokuFreeSummonSource(state, pid) : null
     const sokuFree = sokuFreeSource !== null && sokuFreeChoice !== false
     const payOff = payOffInstanceId === undefined ? undefined : summonPayOffOptions(state, pid, cardId).find((o) => o.targetInstanceId === payOffInstanceId)
     const baseCost = Math.max(
@@ -809,6 +795,14 @@ export function doSummon(
         discardPaid,
         ...(shinsokuAssistInstanceIds !== undefined ? { shinsokuAssistInstanceIds } : {}),
     })
+    const flashSummonEffectId = flashSummonThenEffectId(state, pid, cardId, {
+        ...(fromTegamoto !== undefined ? { fromTegamoto } : {}),
+        ...(paySources !== undefined ? { paySources } : {}),
+        ...(altSummonNexusInstanceIds !== undefined ? { altSummonNexusInstanceIds } : {}),
+        ...(payOff !== undefined ? { payOff } : {}),
+        discardPaid,
+        ...(shinsokuAssistInstanceIds !== undefined ? { shinsokuAssistInstanceIds } : {}),
+    })
     payVoidToll(state, pid, card)
     // 破壊（payOff）は召喚コストの支払いより先（2026-11-08 ユーザー確認）。戻ったコアは支払い元に使えるので、
     // 破壊する個体を指していた支払い元はリザーブ払いに読み替える（リザーブ払いは不足分の残りとして払われる）
@@ -848,11 +842,13 @@ export function doSummon(
     // この時点でスピリットはまだ場に出ておらず、summoningInstanceId が立っている間は『転召したとき』の誘発が保留され、場に出た時点で発火する。
     // 召喚時効果は場に出た後（2026-08-13 修正）
     state.summoningInstanceId = inst.instanceId
-    // 【神速】による召喚か（fieldEvent.sokuSummonOnly）。【ソウル神速】は【神速】扱いしない（Q16766）
+    // 【神速】による召喚か（fieldEvent.sokuSummonOnly）。【ソウル神速】（Q16766）・flashSummonFromHand（Q6291・Q16829）は【神速】扱いしない
     if (isSoku) {
         state.summoningBySoku = true
+    } else if (flashKind === "flashEffect") {
         // 「同じカード名のこの効果をターンに1回」＝手札からのフラッシュ召喚の許可を使った時点で枠を取る
-        if (!ownHandKeyword(state, cardId, "soku")) for (const e of card.effects) if (e.kind === "flashSummonFromHand" && e.onceScope === "name") markOnceNameUsed(state, pid, cardId, e.id)
+        const flashEntry = activeFlashSummonFromHand(state, pid, cardId)
+        if (flashEntry?.onceScope === "name") markOnceNameUsed(state, pid, cardId, flashEntry.id)
     }
     state.summoningFromHand = true // 通常召喚は手札から（fieldEvent.fromHandOnly）
     state.summoningPaid = true
@@ -865,12 +861,13 @@ export function doSummon(
                 ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}),
                 ...(soulTrashed ? { soulCoreTrashed: true as const } : {}),
                 ...(bySokuAction ? { bySokuAction: true as const } : {}),
+                ...(flashSummonEffectId !== undefined ? { flashSummonEffectId } : {}),
                 ...(braveTargetInstanceId !== undefined ? { braveTargetInstanceId } : {}),
             },
         ])
         return null
     }
-    placeSummonedSpirit(state, pid, inst, reserveDelta, logText, card.name, braveTargetInstanceId, placeSoulOnSummon, paidWithSoulCore, bySokuAction, soulTrashed)
+    placeSummonedSpirit(state, pid, inst, reserveDelta, logText, card.name, braveTargetInstanceId, placeSoulOnSummon, paidWithSoulCore, bySokuAction, soulTrashed, flashSummonEffectId)
     passFlashPriority(state, pid)
     if (state.winner) state.battle = null
     return null

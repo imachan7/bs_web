@@ -94,12 +94,44 @@ export type EffectDef =
       }
     | {
           id: string
-          kind: "flashSummonFromHand" // 手札のこのカードは phaseTurn の間、フラッシュで【神速】と同じく召喚できる（支払いはリザーブ。shared の flashSummonFromHandNow）
+          kind: "flashSummonFromHand" // 手札のこのカードをフラッシュで召喚できる（shared の activeFlashSummonFromHand）。【神速】としては扱わない（Q6291・Q16829）
+          keyword?: Keyword // ラベル（【雷神速】"raishinsoku"・【神速封印】"fuuin" 等）
           levels: null
-          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 省略時はフラッシュタイミング全般（【神速封印】Q16827）
           condition?: { ownLifeLostThisTurn?: true; ownTrashAllColor?: Color; ownTrashHasFamily?: string; ownAllHaveTeam?: string; soulCoreIn?: SoulCoreZoneCond } // 書いたものをすべて満たすときだけ召喚できる。ownTrashAllColor＝自分のトラッシュのカードすべてがその色（0枚は成立。ownTrashOnlyColor と同じ空虚な真）／ownAllHaveTeam＝自分のスピリット/ネクサスすべてがそのチーム
+          costAs?: number // フラッシュ召喚時の総コスト置換（①総コスト決定の値。軽減は効く。【雷神速】Q6287）
+          payment: "normal" // 支払い元制限なし（フィールドからも払える。【雷神速】Q6287）
+          then?: EffectAction
           oncePerTurn?: true
           onceScope?: "name" // 「自身は同じカード名のこの効果をターンに1回しか使えない」。この許可で召喚した時に枠を消費する（GameEngine.summon）
+      }
+    | {
+          id: string
+          kind: "flashSummonFromHand"
+          keyword?: Keyword
+          levels: null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: { ownLifeLostThisTurn?: true; ownTrashAllColor?: Color; ownTrashHasFamily?: string; ownAllHaveTeam?: string; soulCoreIn?: SoulCoreZoneCond }
+          costAs?: number
+          payment: "reserveOnly" // 召喚コストと上に置くコアをリザーブからのみ支払う
+          alsoInMainReserveOnly?: undefined
+          then?: EffectAction
+          oncePerTurn?: true
+          onceScope?: "name"
+      }
+    | {
+          id: string
+          kind: "flashSummonFromHand"
+          keyword?: Keyword
+          levels: null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: { ownLifeLostThisTurn?: true; ownTrashAllColor?: Color; ownTrashHasFamily?: string; ownAllHaveTeam?: string; soulCoreIn?: SoulCoreZoneCond }
+          costAs?: number
+          payment: "reserveOnly" // リザーブのみ支払い＋自分のメインステップでもリザーブのみ支払いなら then を発揮（【神速封印】Q16828）
+          alsoInMainReserveOnly: true
+          then: EffectAction
+          oncePerTurn?: true
+          onceScope?: "name"
       }
     | {
           id: string

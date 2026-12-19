@@ -33,7 +33,7 @@ import {
 import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isImajinBrave, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostsOf, imajinFreeSlots, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk, canSwapImajinSlot } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
-import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, flashHandSummonKind, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashHandSummonKind, flashSummonPayableInstanceIds, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, detachBraveDenial, isSummonableCardType } from "../../../shared/summon"
 import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
@@ -269,6 +269,10 @@ export function validateSummon(
         const soulSokuEntry = card.effects.find((e) => e.kind === "keyword" && e.keyword === "soulSoku")
         if (soulSokuEntry) noteCoverage(soulSokuEntry, "keyword")
     }
+    if (flashKind === "flashEffect") {
+        const flashEntry = activeFlashSummonFromHand(state, pid, cardId)
+        if (flashEntry) noteCoverage(flashEntry, "flashSummonFromHand")
+    }
     if (!flashSummon) {
         const timing = checkMainTiming(state, pid)
         if (timing) return timing
@@ -288,13 +292,15 @@ export function validateSummon(
         }
     }
 
-    // 【神速】召喚の支払い制限：基礎ルールではリザーブからのみ。kind:"sokuPaySourceGrant" が許可した
-    // インスタンスの上のコアだけ例外的に使える（【ソウル神速】は【神速】として扱わないため除外。Q16766）
-    if (isSoku && paySources && paySources.length > 0) {
-        const allowed = sokuPayableInstanceIds(state, pid)
+    // 【神速】／flashSummonFromHand(reserveOnly) 召喚の支払い制限：基礎ルールではリザーブからのみ。
+    // 【神速】は kind:"sokuPaySourceGrant" が許可した個体だけ例外可。flashSummonFromHand(reserveOnly) は【神速】扱いしないため完全リザーブ限定（Q16829）
+    const payableFieldIds = flashSummonPayableInstanceIds(state, pid, cardId)
+    if (payableFieldIds !== null && paySources && paySources.length > 0) {
         for (const src of paySources) {
-            if (!allowed.has(src.instanceId)) {
-                return "【神速】での召喚は、コアをリザーブから支払う必要があります"
+            if (!payableFieldIds.has(src.instanceId)) {
+                return isSoku
+                    ? "【神速】での召喚は、コアをリザーブから支払う必要があります"
+                    : "この召喚は、コアをリザーブから支払う必要があります"
             }
         }
     }
@@ -348,8 +354,8 @@ export function validateSummon(
         }
         exReductionSymbols = exReductionTrashIndices.flatMap((idx) => exSymbolsOfTrashCard(state, pid, idx))
     }
-    // kind:"sokuFreeSummon"（BS19-087）：フラッシュでの【神速】召喚が無償になるときは、支払い検証もコスト0で行う（【ソウル神速】は対象外。Q16766）
-    const sokuFree = !isSoulSoku &&
+    // kind:"sokuFreeSummon"（BS19-087）：フラッシュでの【神速】召喚が無償になるときは、支払い検証もコスト0で行う（【ソウル神速】Q16766・flashSummonFromHand Q6291/Q16829 は対象外）
+    const sokuFree = isSoku &&
         altSummonNexusInstanceIds === undefined &&
         substituteInstanceId === undefined &&
         findSokuFreeSummonSource(state, pid) !== null &&

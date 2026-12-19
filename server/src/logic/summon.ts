@@ -254,7 +254,7 @@ export function countSummonThisTurn(state: GameState, pid: PlayerId): number {
     return n
 }
 
-export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardInstance, byFushi = false, paidWithSoulCore?: boolean, bySokuAction?: boolean, soulCoreTrashed?: boolean): void {
+export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardInstance, byFushi = false, paidWithSoulCore?: boolean, bySokuAction?: boolean, soulCoreTrashed?: boolean, flashSummonEffectId?: string): void {
     if (state.winner) return
     if (state.summonBatch) {
         state.summonBatch.push(inst.instanceId)
@@ -277,6 +277,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
                         ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
                         ...(bySokuAction === true ? { bySokuAction: true as const } : {}),
                         ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
+                        ...(flashSummonEffectId !== undefined ? { flashSummonEffectId } : {}),
                     },
                     ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
                 },
@@ -291,6 +292,20 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
             if (sokuEntry && sokuEntry.kind === "keyword" && sokuEntry.action !== undefined) {
                 noteCoverage(sokuEntry, "keyword")
                 resolveAction(state, pid, inst, sokuEntry.action, undefined, undefined, undefined, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId, undefined, paidWithSoulCore)
+                if (state.pendingChoice) {
+                    pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}), ...(flashSummonEffectId !== undefined ? { flashSummonEffectId } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) }])
+                    return
+                }
+            }
+        }
+    }
+    if (flashSummonEffectId !== undefined) {
+        refreshLevelAsOverrides(state)
+        if (isOnFieldAnyZone(state.players[pid], inst.instanceId)) {
+            const flashEntry = getCard(inst.cardId).effects.find((e) => e.kind === "flashSummonFromHand" && e.id === flashSummonEffectId && e.then !== undefined)
+            if (flashEntry && flashEntry.kind === "flashSummonFromHand" && flashEntry.then !== undefined) {
+                noteCoverage(flashEntry, "flashSummonFromHand")
+                resolveAction(state, pid, inst, flashEntry.then, undefined, undefined, undefined, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId, undefined, paidWithSoulCore)
                 if (state.pendingChoice) {
                     pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) }])
                     return

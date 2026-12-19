@@ -3,7 +3,7 @@ import type { GameView, PaySource } from "../../../server/src/type"
 import { effectiveCost, master } from "../renderer"
 import { battlers, ownHandKeyword } from "../../../shared/rules"
 import { payingAltPay, spendableNormals } from "./paying"
-import { flashHandSummonKind, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, minLevelCores, sokuPayableInstanceIds } from "../../../shared/rules"
+import { flashHandSummonKind, flashSummonPayableInstanceIds, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, minLevelCores } from "../../../shared/rules"
 import { summonSurcharge } from "../../../shared/cost"
 import { view, ui, send, rerender } from "../main"
 import { sendPlay } from "./play"
@@ -307,9 +307,10 @@ export function assignPayCore(instanceId: string): void {
         return
     }
     const card = master(cardId)
-    // 【神速】／【ソウル神速】召喚の支払い制限（判定はサーバー validateSummon と同一の共有実装）
+    // 【神速】／【ソウル神速】／flashSummonFromHand 召喚の支払い制限（判定はサーバー validateSummon と同一の共有実装）
     const flashKind = pay.asMagic === true ? null : flashHandSummonKind(view, view.you, cardId)
-    if (flashKind === "soku" && !sokuPayableInstanceIds(view, view.you).has(instanceId)) return
+    const payableIds = pay.asMagic === true ? null : flashSummonPayableInstanceIds(view, view.you, cardId)
+    if (payableIds !== null && !payableIds.has(instanceId)) return
     if (flashKind === "soulSoku" && summonSurcharge(view, view.you, card) === 0) return
     // payingRemaining（renderer）と同じ計算にすること。
     // 代替召喚は召喚コスト0、ダイレクトブレイヴは維持コアを置かない

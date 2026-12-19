@@ -157,6 +157,12 @@ export const KEYWORD_REGISTRY = {
     hishou: { label: "飛翔", grant: "labelOnly", labeled: true, vfx: { caption: "バトル終了時1コストで回復", color: "#5EB870", style: "speed" } },
     // 挙動は triggered（destroy＋directAttack→atBattleEnd onlyIfBlocked の lifeCrush destroyedThisBattle。Q6272）
     ensouha: { label: "炎走破", grant: "labelOnly", labeled: true, vfx: { caption: "破壊＆指定アタック後にライフ減少", color: "#E05232", style: "crush" } },
+    // 挙動は flashSummonFromHand（costAs:4, payment:"normal", condition.soulCoreIn。Q6287・Q6291）
+    raishinsoku: { label: "雷神速", grant: "labelOnly", labeled: true, vfx: { caption: "封印時・コスト4で急襲召喚", color: "#36C269", style: "ambush" } },
+    // 挙動は activated（flashBattle・1コスト支払いで神皇1回復＋fromMaxCoresSelf 動的ブロック不可。Q6288〜Q6290）
+    raihishou: { label: "雷飛翔", grant: "labelOnly", labeled: true, vfx: { caption: "1コストで神皇回復＆ブロック不可", color: "#5EB870", style: "speed" } },
+    // 挙動は triggered（onAttack/onBlock・封印中・疲労相手スピ1手札戻しでライフ1減＋ボイド1ずつ神皇/十冠。Q16832〜Q16834）
+    choyaku: { label: "跳躍", grant: "labelOnly", labeled: true, vfx: { caption: "バウンスでライフ減＆コアブースト", color: "#5EB870", style: "speed" } },
 } as const satisfies Record<string, KeywordEntry>
 
 export type Keyword = keyof typeof KEYWORD_REGISTRY
