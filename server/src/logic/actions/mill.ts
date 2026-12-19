@@ -11,17 +11,18 @@ import { countedAmount } from "../counted"
 import { currentRecordScope, recordMoved } from "../record"
 import { chimeiBonus } from "../keywords/chimei"
 import { kyokaBonus } from "../keywords/kyoka"
+import { deckMillBonusTotal } from "../deckMillBonus"
 import { hasDeckMillTax, withDeckMillTax } from "../effectTax"
 
 export type DeckDiscard = Extract<EffectAction, { type: "discard"; from: "deck" }>
 
-// 【強化】（青）：相手へのデッキ破棄効果の枚数+n枚。1枚以上破棄するときだけ（Q766）、
+// 【強化】（青）＋ deckMillBonus：相手へのデッキ破棄効果の枚数+n枚。1枚以上破棄するときだけ（Q766）、
 // 上限（countMax）のある破棄は上限を超えない（Q764）。ハンドラと pay 判定の両方から使う
 export function deckDiscardKyokaCount(state: GameState, owner: PlayerId, action: DeckDiscard, count: number, srcType?: CardType): number {
     if (action.side !== "opponent" || count < 1) return count
-    const kyoka = kyokaBonus(state, owner, "deckMill", srcType)
-    if (kyoka === 0) return count
-    return action.countMax !== undefined ? Math.min(count + kyoka, action.countMax + millCapBonusFor(state, owner)) : count + kyoka
+    const bonus = kyokaBonus(state, owner, "deckMill", srcType) + deckMillBonusTotal(state, owner)
+    if (bonus === 0) return count
+    return action.countMax !== undefined ? Math.min(count + bonus, action.countMax + millCapBonusFor(state, owner)) : count + bonus
 }
 
 export function discardFromDeck(ctx: ActionCtx, action: DeckDiscard): void {

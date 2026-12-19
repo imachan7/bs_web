@@ -968,6 +968,14 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "deckMillBonus" // 自分の「相手へのデッキ破棄効果」の破棄枚数を増やす（【粉砕】専用ではなく一般の相手デッキ破棄＋【粉砕】に効く。BS37-064 ナマケル）
+          levels: number[] | null
+          amountPer: number
+          counter: EffectCounter
+          uniqueByName?: true
+      }
+    | {
+          id: string
           kind: "uTriggerGuard" // Uトリガーで置かれたとき、そのUトリガーをガードする（札側の静的な性質。ultimateMaxCost 以下のコストのアルティメットに対してだけ。省略＝コスト不問）
           levels: number[] | null
           ultimateMaxCost?: number
