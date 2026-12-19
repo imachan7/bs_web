@@ -30,6 +30,7 @@ const FLAP_WING = "BS35-092" // フラップウィング（ソウルコア支払
 const SHIELD_SQUIRREL = "BS35-035" // シールド・スクーロル
 const BIGHORN = "BS35-037" // ビッグホーンガード
 const AIBERIXEN = "BS35-038" // 己械人アイベリクセン
+const IMPERIZER = "BSC24-028" // 無双鉄神インペライザー
 const ONMYODO = "BS32-011" // 陰陽童（ボイド→ライフ置換。Q5802）
 const RED_SPIRIT = "BS01-002" // ライト・ブレイドラ（赤・コスト0）
 const RED_GREEN = "BS23-009" // コーカサストリケラ（赤緑多色）
@@ -226,8 +227,9 @@ console.log("=== 4. BS35-092 フラップウィング（ソウルコア支払い
     assert(hi.isRested && lo1.isRested && lo2.isRested && lo3.isRested, "ソウルコアありで1体＋コスト4以下3体の計4体が疲労する")
 }
 
-console.log("=== 5. BS35-038 己械人アイベリクセン（Q5802：ソウルコア召喚で陰陽童バウンス時の同時処理） ===")
+console.log("=== 5. BS35-038 己械人アイベリクセン / BSC24-028 無双鉄神インペライザー（Q5802：ソウルコア召喚で陰陽童バウンス時の同時処理） ===")
 {
+    // 5-a. BS35-038 非対話：ソウルコア召喚で陰陽童を戻すとライフから置かれる
     const s = setup("bs35-u05-aiberixen")
     enableSoulCore(s)
     const onmyodo = putSpirit(s, "p2", ONMYODO, 1)
@@ -239,6 +241,56 @@ console.log("=== 5. BS35-038 己械人アイベリクセン（Q5802：ソウル�
     assert(!s.players.p2.field.spirits.includes(onmyodo), "陰陽童は手札に戻る")
     assert(aiberixen.cores === coresBefore + 1, "自分の白スピリットにコアが1個置かれる")
     assert(s.players.p1.life === lifeBefore - 1, "同時処理のため陰陽童の置換が働き、ボイドでなくライフから置かれる（Q5802）")
+
+    // 5-b. BS35-038 対話あり：手札に戻す相手スピリット→コアを置く自分の白スピリットの順に選び、再開後に同時解決
+    const si = setup("bs35-u05-aiberixen-interactive")
+    enableSoulCore(si)
+    si.interactiveTargets = true
+    const oppOnmyodo = putSpirit(si, "p2", ONMYODO, 1)
+    const oppOther = putSpirit(si, "p2", RED_SPIRIT, 1)
+    const ownWhite1 = putSpirit(si, "p1", AIBERIXEN, 1)
+    const ownWhite2 = putSpirit(si, "p1", SHIELD_SQUIRREL, 1)
+    const lifeBeforeI = si.players.p1.life
+    const coresBeforeI = ownWhite2.cores
+
+    fireSummonTrigger(si, "p1", ownWhite1, false, undefined, false, true)
+    assert(si.pendingChoice?.kind === "target" && si.pendingChoice.candidates.includes(oppOnmyodo.instanceId) && si.pendingChoice.candidates.includes(oppOther.instanceId), "1回目の選択は手札に戻す相手のスピリット")
+    if (si.pendingChoice?.kind === "target") {
+        handleAction(si, "p1", { type: "resolveChoice", instanceId: oppOnmyodo.instanceId })
+    }
+    assert(si.pendingChoice?.kind === "target" && si.pendingChoice.candidates.includes(ownWhite1.instanceId) && si.pendingChoice.candidates.includes(ownWhite2.instanceId), "2回目の選択はコアを置く自分の白スピリット")
+    if (si.pendingChoice?.kind === "target") {
+        handleAction(si, "p1", { type: "resolveChoice", instanceId: ownWhite2.instanceId })
+    }
+    assert(si.pendingChoice === null, "両方選び終えると同時解決が完了する")
+    assert(!si.players.p2.field.spirits.includes(oppOnmyodo) && si.players.p2.field.spirits.includes(oppOther), "選んだ陰陽童のみが手札に戻る")
+    assert(ownWhite2.cores === coresBeforeI + 1, "選んだ自分の白スピリットにコアが1個置かれる")
+    assert(si.players.p1.life === lifeBeforeI - 1, "対話ありでも同時処理のためライフから置かれる（Q5802）")
+
+    // 5-c. BS35-038 ソウルコアなし：バウンスのみでコアは置かれない
+    const sno = setup("bs35-u05-aiberixen-nosc")
+    enableSoulCore(sno)
+    const oppNo = putSpirit(sno, "p2", ONMYODO, 1)
+    const aibNo = putSpirit(sno, "p1", AIBERIXEN, 1)
+    const lifeNo = sno.players.p1.life
+    const coresNo = aibNo.cores
+    fireSummonTrigger(sno, "p1", aibNo, false, undefined, false, false)
+    assert(!sno.players.p2.field.spirits.includes(oppNo), "ソウルコアなしでも陰陽童は手札に戻る")
+    assert(aibNo.cores === coresNo && sno.players.p1.life === lifeNo, "ソウルコアなしではコアは置かれずライフも減らない")
+
+    // 5-d. BSC24-028 無双鉄神インペライザー：ソウルコア召喚で陰陽童を戻すと、このスピリット以外にライフから置かれる（Q5802）
+    const sb = setup("bs35-u05-imperizer")
+    enableSoulCore(sb)
+    const oppB = putSpirit(sb, "p2", ONMYODO, 1)
+    const allyB = putSpirit(sb, "p1", RED_SPIRIT, 1)
+    const impB = putSpirit(sb, "p1", IMPERIZER, 1)
+    const lifeBeforeB = sb.players.p1.life
+    const allyCoresBeforeB = allyB.cores
+
+    fireSummonTrigger(sb, "p1", impB, false, undefined, false, true)
+    assert(!sb.players.p2.field.spirits.includes(oppB), "BSC24-028 でも陰陽童は手札に戻る")
+    assert(allyB.cores === allyCoresBeforeB + 1, "BSC24-028 はこのスピリット以外の自分のスピリットにコアを1個置く")
+    assert(sb.players.p1.life === lifeBeforeB - 1, "BSC24-028 も同時処理のためボイドでなくライフから置かれる（Q5802）")
 }
 
 console.log("=== 6. BS35-035 シールド・スクーロル / BS35-037 ビッグホーンガード ===")
