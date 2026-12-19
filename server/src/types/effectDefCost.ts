@@ -1,5 +1,5 @@
 // 効果の定義のうち、コスト・軽減・支払い方を変えるもの
-import type { CardPick, CardType, Color, EffectCounter, FamilyFilter, Keyword, Phase, WhileCombined } from "../type"
+import type { CardPick, CardType, Color, EffectCounter, FamilyFilter, Keyword, Phase, TargetFilter, WhileCombined } from "../type"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 
 export type EffectDefCost =
@@ -169,7 +169,7 @@ export type EffectDefCost =
           cardTypeFilter?: CardType // 対象カードの種別
           scope?: "self" // 指定時は「手札にあるこのカード自身」の効果
           anyZone?: true // scope:"self" 限定。「手札にある」と書かれていない「このカードは、召喚するときコスト◯として扱う」（BSC17-X02-2）：効果による召喚（トラッシュ・デッキ等から）でも効く
-          condition?: { soulCoreIn: SoulCoreZoneCond } | { ownNexusAtLeast: number } | { ownLifeAtMost: number } | { ownTrashFamilyCountAtLeast: { family: FamilyFilter; count: number } } | { ownBurstSet: boolean } | { opponentSpiritCostAtMost: number } | { ownNoSpirit: true } | { ownUltimateAtLeast: number; color?: Color } | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } | { ownColorSpiritsAtLeast: { color: Color; count: number } } | { ownSpiritWithColorOtherThan: Color } | { ownFieldNameAtLeast: { nameContains?: string; nameIs?: string; count: number } } | { ownFieldHasNames: string[] } // opponentSpiritCostAtMost＝相手のフィールドにコストがこれ以下のスピリットがいるときのみ有効／ownNoSpirit＝自分のスピリットがいないときのみ有効（26RBS03-017/037）。ownLifeAtMost＝ライフがこれ以下のときのみ有効。ownUltimateAtLeast＝自分のアルティメットがこれ以上いる間だけ有効（アルティメットはスピリットの数に入らない。ULTIMATE_PLAN B1・B7。BS24-010）。color を付けるとその色のアルティメットだけを数える（BS25-007）。ownColorSpiritsAtLeast＝指定色の自分のスピリットがcount体以上いる間だけ有効（色で判定し、シンボル追加だけでは数えない。reductionGrant の同名軸と同じ数え方。BS30-020-1）。ownSpiritWithColorOtherThan＝指定色でない色を持つ自分のスピリットがいる間だけ有効（指定色を含む多色も数える。Q5349。BS31-XX02-1）。ownFieldNameAtLeast＝カード名に nameContains を含む（nameIs は完全一致）自分のスピリットが count 体以上いる間だけ有効（名前扱い込み・待機状態も数える・アルティメットは数えない。F29。BSC19-012-1）。ownFieldHasNames＝指定カード名の自分のスピリットがそれぞれ1体以上いる間だけ有効（数え方は ownFieldNameAtLeast と同じ。SJ15-05-2）
+          condition?: { soulCoreIn: SoulCoreZoneCond } | { ownNexusAtLeast: number } | { ownLifeAtMost: number } | { ownTrashFamilyCountAtLeast: { family: FamilyFilter; count: number } } | { ownBurstSet: boolean } | { opponentSpiritCostAtMost: number } | { ownNoSpirit: true } | { ownUltimateAtLeast: number; color?: Color } | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } | { ownColorSpiritsAtLeast: { color: Color; count: number } } | { ownSpiritWithColorOtherThan: Color } | { ownFieldNameAtLeast: { nameContains?: string; nameIs?: string; count: number } } | { ownFieldHasNames: string[] } | { ownAttackerMatches: TargetFilter } // opponentSpiritCostAtMost＝相手のフィールドにコストがこれ以下のスピリットがいるときのみ有効／ownNoSpirit＝自分のスピリットがいないときのみ有効（26RBS03-017/037）。ownLifeAtMost＝ライフがこれ以下のときのみ有効。ownUltimateAtLeast＝自分のアルティメットがこれ以上いる間だけ有効（アルティメットはスピリットの数に入らない。ULTIMATE_PLAN B1・B7。BS24-010）。color を付けるとその色のアルティメットだけを数える（BS25-007）。ownColorSpiritsAtLeast＝指定色の自分のスピリットがcount体以上いる間だけ有効（色で判定し、シンボル追加だけでは数えない。reductionGrant の同名軸と同じ数え方。BS30-020-1）。ownSpiritWithColorOtherThan＝指定色でない色を持つ自分のスピリットがいる間だけ有効（指定色を含む多色も数える。Q5349。BS31-XX02-1）。ownFieldNameAtLeast＝カード名に nameContains を含む（nameIs は完全一致）自分のスピリットが count 体以上いる間だけ有効（名前扱い込み・待機状態も数える・アルティメットは数えない。F29。BSC19-012-1）。ownFieldHasNames＝指定カード名の自分のスピリットがそれぞれ1体以上いる間だけ有効（数え方は ownFieldNameAtLeast と同じ。SJ15-05-2）。ownAttackerMatches＝自分のアタック中スピリットが条件に合う間だけ有効（AuraCondition の同名軸を共用。BS39-077）
           // scope:"self"用：発生源の持ち主のネクサス数がこれ以上のときのみ有効。ownBurstSet＝バーストセット中(true)／未セット(false)のみ有効
           // ownTrashFamilyCountAtLeast＝トラッシュにある指定系統（配列＝OR）のスピリットカード枚数がcount以上のときのみ有効
       }
@@ -311,6 +311,7 @@ export type EffectDefCost =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はこのステップかつturn条件のときのみ有効
           whileCombined?: WhileCombined // 合体しているときだけ有効（BS30-058-2。continuous.ts の entryActive が見る）
           uncombinedOnly?: true // 対象を合体していない個体だけに絞る（BS30-X08-4。continuous.ts の costDelta 適用ループが見る）
+          combinedOnly?: true // 対象を合体している個体だけに絞る（BS38-064-2。uncombinedOnly と併用しない）
           lentOnly?: true // 仮想発生源（lendSelfThisTurn でこのターンだけ貸したもの）からのみ有効。実在する発生源からは適用しない（BS25-010『このターンの間』。発生源が場を離れても残り、後から出た個体にも効く）
       }
     | {
@@ -326,7 +327,8 @@ export type EffectDefCost =
           levels: number[] | null
           colorFilter?: Color // scope省略時にこの色のマジックのみ無償化（scope指定時は色不問なので省略する）
           hasBurst?: true // 指定時は【バースト】効果を持つマジックカードだけ無償化する
-          scope?: "allMagicHandAndTegamoto" | "allMagicHand" // 色を問わず、持ち主の手札/手元(tegamoto)または手札のみのマジックカードを無償化
+          scope?: "allMagicHandAndTegamoto" | "allMagicHand" | "allAccelHand" | "allMagicAndAccelHand" // 色を問わず、持ち主の手札/手元(tegamoto)または手札のみのマジックカード／【アクセル】を無償化（allAccelHand＝BS37-X05、allMagicAndAccelHand＝BS39-X05）
+          summonInsteadOfTegamoto?: true // allAccelHand 等で無償使用した【アクセル】の使い終わりで、手元に置かずにコストを支払わずに召喚できる（BS37-X05）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           condition?: "selfInBattle" | "selfIsAttacking" | { selfHasSoulCore: true } // 指定時、条件を満たすときのみ有効（selfIsAttacking＝発生源自身がアタック中のときだけ。BSC25-031 一角魔神）
           whileCombined?: WhileCombined

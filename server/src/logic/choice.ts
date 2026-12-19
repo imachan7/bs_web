@@ -7,7 +7,7 @@ import { payMagicCostThenResolve } from "./magic/payThenResolve"
 import { announceBurstMagicEffect } from "./keywords/burstMagicEffect"
 import { handGainDenial } from "./handGate"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
-import { applyBurstNegate, negateBurstActivation } from "./burstNegate"
+import { applyBurstNegate, applyMagicBurstNegateByChoice, negateBurstActivation } from "./burstNegate"
 import { activateBurstCard, applyDeclaredBursts, declareBurst } from "./keywords/burst"
 import { resolveAttackDeclared } from "./attackDeclared"
 import type { GameAction, GameState, PaySource, PendingChoice, PlayerId, ResumeFrame } from "../type"
@@ -246,11 +246,26 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
-    // 相手のバーストの発動を異合の破壊で無効にする確認（BS21-052）。選べば破壊して無効、選ばなければ発動確認を通常どおり再入する
+    // 相手のバーストの発動を無効にする確認（BS21-052 異合破壊／BS36-XX01 magicNegate alsoBurst）。断れば本来の発動を再開する
     if (pending.burstNegate) {
+        const info = pending.burstNegate
+        if (info.magicNegateSourceId !== undefined) {
+            if (option !== undefined && !(pending.options ?? []).includes(option)) return "選択できない候補です"
+            state.pendingChoice = null
+            if (option !== undefined && applyMagicBurstNegateByChoice(state, info)) {
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            if (info.resume.kind === "card") {
+                activateBurstCard(state, info.burstPid, info.cardId, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType, info.resume.treatOwnLifeAs, info.resume.burstTrackId)
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            state.pendingChoice = { ...info.resume.original, burstNegateChecked: true }
+            return resolveChoiceInner(state, info.resume.original.pid, undefined, info.resume.option)
+        }
         if (instanceId !== undefined && !pending.candidates.includes(instanceId)) return "選択できない対象です"
         if (instanceId === undefined && !pending.optional) return "対象を選択してください"
-        const info = pending.burstNegate
         state.pendingChoice = null
         if (instanceId !== undefined) {
             applyBurstNegate(state, pending.pid, instanceId, info)

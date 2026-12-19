@@ -30,12 +30,13 @@ export function flashSummonThenEffectId(
     cardId: string,
     opts: SummonPaymentCheckOpts,
 ): string | undefined {
-    if (opts.fromTegamoto === true || zoneSpiritEffectsDisabled(state, cardId)) return undefined
+    if (zoneSpiritEffectsDisabled(state, cardId)) return undefined
+    const zone = opts.fromTegamoto === true ? "tegamoto" : "hand"
     if (state.isFlashTiming) {
-        const entry = activeFlashSummonFromHand(state, pid, cardId)
+        const entry = activeFlashSummonFromHand(state, pid, cardId, zone)
         return entry?.then !== undefined ? entry.id : undefined
     }
-    if (!isReserveOnlyPayment(opts)) return undefined
+    if (opts.fromTegamoto === true || !isReserveOnlyPayment(opts)) return undefined
     const entry = getCard(cardId).effects.find(
         (e): e is Extract<EffectDef, { kind: "flashSummonFromHand" }> =>
             e.kind === "flashSummonFromHand" &&

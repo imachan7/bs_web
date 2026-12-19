@@ -17,7 +17,7 @@ import { tryShoraiOnBattleEnd } from "./keywords/shorai"
 import { tryTosshinChainBlock } from "./keywords/tosshin"
 import { matchesPick } from "./actions/revealAction"
 import type { EffectAttempt } from "../../../shared/rules"
-import { battlers, blockPaymentRequired, cantBlockReason, effectSources, spiritHasKeywordOrLabel, hasGlobalConstraint, timedBattleContents, timedContentsFor, timedContentsOn, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, bravesOf, effectiveBp } from "../../../shared/rules"
+import { battlers, blockPaymentRequired, cantBlockReason, effectSources, spiritHasKeywordOrLabel, hasGlobalConstraint, timedBattleContents, timedContentsFor, timedContentsOn, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, bravesOf, effectiveBp, instAllCosts } from "../../../shared/rules"
 import { unblockableReason } from "../../../shared/block"
 import {
     activeConstraints,
@@ -707,6 +707,8 @@ function compareBattle(state: GameState): void {
                         ? effectiveBp(state, blockerPid, b) <= when.blockerMaxBp
                         : "blockerMaxLevel" in when
                         ? currentLevel(b).level <= when.blockerMaxLevel
+                        : "blockerMinCost" in when
+                        ? instAllCosts(b).some((cost) => cost >= when.blockerMinCost)
                         : // 発生源が既に場にいなければ効かない（「このスピリットよりBPの低い」のこのスピリットがいないため）
                           (() => {
                               const src = findSpiritAny(state, when.selfInstanceId)

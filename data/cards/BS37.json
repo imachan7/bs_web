@@ -5424,6 +5424,408 @@
     ]
   },
   {
+    "cardId": "BS37-X05",
+    "name": "申の十二神皇ハヌマーリン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "神皇",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットの召喚時』\n自分のリザーブの[ソウルコア]を自分のライフに置ける。\nLv1･Lv2･Lv3『お互いのアタックステップ』\n自分の手札の【アクセル】をコストを支払わずに使用できる。\nそうしたとき、手元に置かずに、コストを支払わずに召喚できる。\n【封印中】\nLv3『自分のアタックステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットがアタックしている間、Lv1/Lv2の相手のスピリットすべてはブロックできない。",
+    "effects": [
+      {
+        "id": "BS37-X05-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "keyword": "fuuin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "reserve",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "BS37-X05-e2",
+        "kind": "magicFreeGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "allAccelHand",
+        "summonInsteadOfTegamoto": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS37-X05-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "allOf": [
+            {
+              "soulCoreIn": {
+                "whose": "own",
+                "zone": "life"
+              }
+            },
+            {
+              "ownAttackerMatches": {
+                "family": [
+                  "神皇",
+                  "十冠"
+                ]
+              }
+            }
+          ]
+        },
+        "target": "opponentAll",
+        "filter": {
+          "level": [
+            1,
+            2
+          ]
+        },
+        "constraint": {
+          "type": "cantBlock"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-026",
+    "name": "ロードバシリー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ『お互いのアタックステップ』\n自分の手元にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nフラッシュ：\n【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\n相手のスピリット1体を疲労させる。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS37-026-e1",
+        "kind": "flashSummonFromHand",
+        "from": "tegamoto",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "payment": "reserveOnly"
+      },
+      {
+        "id": "BS37-026-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "green",
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-028",
+    "name": "蜂人ルリモン・B",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ『お互いのアタックステップ』\n自分の手元にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nフラッシュ：\n【アクセル：コスト2(1)】\n(この効果は手札から使用できる)\nこのターンの間、自分のスピリット1体をBP+5000する。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS37-028-e1",
+        "kind": "flashSummonFromHand",
+        "from": "tegamoto",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "payment": "reserveOnly"
+      },
+      {
+        "id": "BS37-028-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 2,
+          "reduction": [
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "own",
+              "count": 1,
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 5000
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-059",
+    "name": "甲の猿王スグリーヴァ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "十冠",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト3(黄1青1)】\n(この効果は手札から使用できる)\nこのターンの間、系統：「想獣」/「闘神」を持つ自分のスピリットすべては、相手によって破壊されたとき、回復状態でフィールドに残ることができる。\nこの効果発揮後、このカードはオープンして手元に置く。\n【封印時】\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、ボイドからコア1個を自分のライフに置くことで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS37-059-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "yellow",
+            "blue"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "lendSelfThisTurn"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS37-059-e2",
+        "kind": "reviveOnDestroy",
+        "levels": null,
+        "lentOnly": true,
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "filter": {
+          "family": [
+            "想獣",
+            "闘神"
+          ]
+        },
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "rested": false
+        },
+        "optional": true
+      },
+      {
+        "id": "BS37-059-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "oncePerTurn": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "life",
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
     "cardId": "BS37-X06",
     "name": "維持神ヴィシューテン",
     "type": "spirit",
