@@ -1,9 +1,16 @@
 #!/bin/bash
 # 過去に出た不具合の形を差分から拾う（docs/WORKER_RULES.md の「自己点検」）。出たものは人が読んで判断する（誤検出あり）。
-# 使い方: scripts/self-review.sh（作業場所の main から分かれた後の変更）／ scripts/self-review.sh <PR番号>（レビュー）
+# 使い方: scripts/self-review.sh（作業場所の main かまとめ用ブランチから分かれた後の変更）／ scripts/self-review.sh <PR番号>（レビュー）
 # 新しい種類の不具合を直したら、ここに検査を1つ足し、WORKER_RULES.md にも1行足す
 if [ -z "$1" ] || [ "$1" = "--local" ]; then
-  B=$(git merge-base origin/main HEAD) || exit 1
+  # 基準は main とまとめ用ブランチ（origin/feat/*-cards）のうち、いちばん近いもの。main だけだと、まとめ用ブランチに前から入っている変更まで毎回拾う（2026-12-19）
+  B=""; best=""
+  for r in origin/main $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/feat/*-cards'); do
+    b=$(git merge-base "$r" HEAD 2>/dev/null) || continue
+    c=$(git rev-list --count "$b..HEAD")
+    if [ -z "$best" ] || [ "$c" -lt "$best" ]; then best=$c; B=$b; fi
+  done
+  [ -n "$B" ] || exit 1
   D=$(git diff "$B"; git ls-files --others --exclude-standard -- server shared scripts public data | while read -r f; do echo "+++ b/$f"; sed 's/^/+/' "$f"; done)
 else
   D=$(gh pr diff "$1") || exit 1
