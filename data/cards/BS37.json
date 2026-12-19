@@ -5699,5 +5699,86 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS37-X03",
+    "name": "加速癸鳥エアイレイザー",
+    "type": "spirit",
+    "colors": [
+      "green",
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "手札にあるこのカードは、自分のアタックステップに相手がマジックカードを使用したとき、その効果発揮前に次の【アクセル】を使用できる。\n【アクセル：コスト5(緑2白2)】\n(この効果は手札から使用できる)\nただちにそのマジックの効果を無効にする。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットの召喚時』\n相手のスピリット/アルティメット2体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS37-X03-e1",
+        "kind": "handActivated",
+        "timing": "onOpponentMagicUse",
+        "phase": "attack",
+        "turn": "own",
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "green",
+            "green",
+            "white",
+            "white"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "redirectUsedMagic",
+          "to": "tegamoto"
+        }
+      },
+      {
+        "id": "BS37-X03-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
   }
 ]

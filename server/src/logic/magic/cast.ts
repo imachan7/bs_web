@@ -10,7 +10,7 @@ import { destroySpirit } from "../removal"
 import { canPayMagicCost, payMagicCostThenResolve } from "./payThenResolve"
 import { effectMagicUseDenial } from "./effectUse"
 import { askBothSidesRedirect } from "./redirect"
-import { findMagicNegateSource, payMagicNegate } from "./negate"
+import { findHandAccelMagicNegate, findMagicNegateSource, executeHandAccelMagicNegate, payMagicNegate } from "./negate"
 import { resolveMagicEffects } from "./resolve"
 import { askMagicEntryChoice } from "./entryChoice"
 import { decideMagicUsedTriggers, runMagicUsedTriggers } from "./usedTriggers"
@@ -125,6 +125,48 @@ function resolveMagicInner(
             return
         }
         payMagicNegate(state, negate, card)
+        runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed)
+        return
+    }
+
+    // 手札の割り込み【アクセル】によるマジック無効化（BS37-X03）。場の magicNegate と同じ割り込み口を使う
+    const handNegate = findHandAccelMagicNegate(state, owner)
+    if (handNegate) {
+        if (state.interactiveTargets) {
+            suspend(state, {
+                pid: handNegate.pid,
+                kind: "option",
+                prompt: `${handNegate.card.name}：【アクセル】（コスト${handNegate.cost}）で${card.name}の効果を無効にしますか？`,
+                candidates: [],
+                options: ["無効にする"],
+                optional: true,
+                confirm: true,
+                magicNegate: {
+                    casterPid: owner,
+                    cardId,
+                    timing,
+                    targetInstanceId,
+                    ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}),
+                    sourceInstanceId: "",
+                    paidCost,
+                    ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
+                    ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
+                    triggers,
+                    ...(hitCardId !== undefined ? { hitCardId } : {}),
+                    ...(isUse ? { isUse: true as const } : {}),
+                    ...(magicEntries !== undefined ? { magicEntries } : {}),
+                    handAccel: {
+                        handIndex: handNegate.handIndex,
+                        cardId: handNegate.cardId,
+                        effectId: handNegate.effect.id,
+                    },
+                },
+                action: { type: "noop" },
+                selfInstanceId: null,
+            })
+            return
+        }
+        executeHandAccelMagicNegate(state, handNegate, card)
         runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed)
         return
     }

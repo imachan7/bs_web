@@ -3901,5 +3901,95 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS38-XX02",
+    "name": "黄の起源龍デルフィニュート",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起源龍"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にあるスピリットカード/マジックカード3枚までをオープンして手元に置き、オープンしたカード1枚につき、自分はデッキから1枚ドローする。\nその後、この効果でオープンしたカードの【アクセル】すべてを、コストを支払わずに発揮できる。\n【封印中】\nLv3\nこのスピリットは相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS38-XX02-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "openHandToTegamotoAndFireAccels",
+          "upTo": 3,
+          "pick": {
+            "cardType": [
+              "spirit",
+              "magic"
+            ]
+          },
+          "drawPerPlaced": 1
+        }
+      },
+      {
+        "id": "BS38-XX02-e2",
+        "kind": "constraint",
+        "levels": [
+          3
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "magic",
+            "nexus",
+            "burst",
+            "ultimate"
+          ]
+        }
+      }
+    ]
   }
 ]
