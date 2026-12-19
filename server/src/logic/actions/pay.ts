@@ -280,6 +280,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     fuuinActivated: () => true,
     // applyAttackLifeDamageInternal：アタックによるライフ減少の[ソウルコア]選択の再開専用（battleResolve.ts）
     applyAttackLifeDamageInternal: () => true,
+    // applyAttackLifeDamageGuardInternal：アタックによるライフ減少の置換ガード選択の再開専用（battleResolve.ts）
+    applyAttackLifeDamageGuardInternal: () => true,
     // accelActivated：アクセルの発揮を伝える内部専用（redirectUsedMagic ハンドラが手元置きの後ろに積む）
     accelActivated: () => true,
     // keywordActivatedInternal：起動効果の解決完了を伝える内部専用（doActivateAbility が末尾に積む）
