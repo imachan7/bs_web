@@ -7,7 +7,7 @@ import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { battlerKind, battlers, effectSourceTypeMatches, instIsCombined, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { battlerKind, battlers, effectSourceTypeMatches, handCardBanned, instIsCombined, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
 import { millDeck } from "./zones/mill"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
@@ -482,7 +482,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
         const seen: Record<string, number> = {}
         for (let i = 0; i < player.hand.length; i++) {
             const cardId = player.hand[i]
-            if (cardId === undefined || zoneSpiritEffectsDisabled(state, cardId)) continue
+            if (cardId === undefined || zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, ownerPid, cardId) !== null) continue
             const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed")
             if (!effect || effect.kind !== "freeSummonFromHand") continue
             if (effect.byOpponent && !byOpponentEffect) continue

@@ -1479,8 +1479,12 @@ export function isBeforeBlockWindow(board: Board): boolean {
     return !!board.battle && board.battle.blockerInstanceId === null
 }
 
-// 手札のカードを使えない期間つき制約（cantUseHandCardsForPid）に掛かるか。掛かるなら理由、掛からなければ null
+// 手札のカードを使えない制約（cantUseHandCardsForPid・battleLockWhileBattling の lock:"handCards"）に掛かるか。
+// 掛かるなら理由、掛からなければ null。手札のカードを使う入口（画面・サーバー）はすべてここを呼ぶ
 export function handCardBanned(board: Board, pid: PlayerId, cardId: string): string | null {
+    if (battleLockedByConstraint(board, pid, "handCards", cardId, true)) {
+        return "効果により、手札のカードを使用できません"
+    }
     const data = card(cardId)
     for (const c of timedPlayerRules(board, pid, true)) {
         if (c.type !== "cantUseHandCardsForPid") continue
@@ -1516,7 +1520,7 @@ export function timedBattleContents(board: Board): TimedContent[] {
 
 // globalConstraint "battleLockWhileBattling"：holderPid が lock を封じられているか。発生源（合体中のブレイヴはホスト）が
 // 現在のバトルの role である間だけ。見る側は発生源の持ち主の相手（holderPid の相手側の発生源を走査する）
-export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash", cardId?: string, fromHand = false): boolean {
+export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash" | "handCards", cardId?: string, fromHand = false): boolean {
     if (!board.battle) return false
     const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
     for (const source of effectSources(board, opp)) {
@@ -1532,14 +1536,19 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
                 noteCoverage(effect, "globalConstraint")
                 return true
             }
-            const body = c.ownBattler !== undefined
-                ? battlers(board.players[opp]).find((b) => (b.instanceId === board.battle!.attackerInstanceId || battleBlockerIds(board.battle).includes(b.instanceId)) && matchesTarget(board, opp, b, c.ownBattler))
-                : hostsOf(board.players[opp], source)[0] ?? source
+            const bodies = c.ownBattler !== undefined
+                ? battlers(board.players[opp]).filter((b) => (b.instanceId === board.battle!.attackerInstanceId || battleBlockerIds(board.battle).includes(b.instanceId)) && matchesTarget(board, opp, b, c.ownBattler))
+                : (() => {
+                      const hosts = hostsForWhileCombined(board.players[opp], source, effect.whileCombined)
+                      return hosts.length > 0 ? hosts : [source]
+                  })()
+            const body = bodies.find((b) => {
+                const isAttacker = board.battle!.attackerInstanceId === b.instanceId
+                const isBlocker = battleBlockerIds(board.battle).includes(b.instanceId)
+                return c.role === "attacker" ? isAttacker : c.role === "blocker" ? isBlocker : isAttacker || isBlocker
+            })
             if (body === undefined) continue
-            const isAttacker = board.battle.attackerInstanceId === body.instanceId
-            const isBlocker = battleBlockerIds(board.battle).includes(body.instanceId)
-            if (!(c.role === "attacker" ? isAttacker : c.role === "blocker" ? isBlocker : isAttacker || isBlocker)) continue
-            if (!entryActive(board, opp, source, effect, level)) continue
+            if (!entryActive(board, opp, source, effect, level, c.ownBattler === undefined && body !== source ? body : undefined)) continue
             noteCoverage(effect, "globalConstraint")
             return true
         }
