@@ -33,6 +33,7 @@ import type { ResolvedTargetFilter } from "../../type"
 import { lastMovedOf, recordMoved } from "../record"
 import { fieldMagicCandidates, moveFromFieldMagic } from "../zones/fieldMagic"
 import { moveCardsPicksCandidates, moveWithPicks } from "./moveCardsPicks"
+import { keywordRevealRestMod, summonExhaustedAfterMods } from "../keywords/keywordReveal"
 
 type MoveCards = MoveCardsAction
 // 召喚の枝か（dest で絞って召喚だけの欄を読む。#1466）
@@ -302,7 +303,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...(action.pay === "cost" ? { payCost: true as const, ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
             summonedBy: action.summonedBy ?? "freeEffect",
-            ...(action.exhausted ? { exhausted: true as const } : {}),
+            ...(summonExhaustedAfterMods(state, ctx.owner, ctx.self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),
             surchargeBatch: true,
             ...declinableOf(action),
             ...(hostId !== undefined ? { braveTargetInstanceId: hostId } : {}),
@@ -325,7 +326,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...(action.skipTensho ? { tensho: "none" as const } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
             ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
-            ...(action.exhausted ? { exhausted: true as const } : {}),
+            ...(summonExhaustedAfterMods(state, ctx.owner, ctx.self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),
             ...(hostId !== undefined ? { braveTargetInstanceId: hostId } : {}),
             ...(hostAsked ? { braveChoice: hostId !== undefined ? { hostId } : ("spirit" as const) } : {}),
             ...declinableOf(action),
@@ -337,7 +338,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
         const before = zone.length
         summonFreeFromTrashIndex(state, pid, sourceName, j, {
             ...(action.summonedBy ? { summonedBy: action.summonedBy } : {}),
-            ...(action.exhausted ? { exhausted: true as const } : {}),
+            ...(summonExhaustedAfterMods(state, ctx.owner, ctx.self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),
             ...(action.pay === "cost" ? { payCost: true as const, ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
@@ -607,6 +608,39 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
     if (dest === "exMark" || dest === "fieldMagic") return
     if (action.pick === undefined && action.count === "all") {
         if (dest !== "deckTop" && dest !== "deckBottom" && dest !== "deckTopOrBottom" && dest !== "trash" && dest !== "hand") return
+        // §4.2 E：キーワードの「残りを破棄」は、継続効果があれば pick に合うカードだけ行き先を置き換える
+        if (dest === "trash" && !isSummonMove(action) && action.keyword !== undefined && zone.cardIds.length > 0) {
+            const mod = keywordRevealRestMod(state, owner, action.keyword, self)
+            if (mod) {
+                const matching = zone.cardIds.filter((id) => matchesPick(id, mod.pick, undefined, ctx.sourceCardId, state, zone.pid))
+                if (matching.length > 0) {
+                    const destLabel = mod.dest === "hand" ? "手札に加える" : "デッキの上に戻す"
+                    if (mod.optional && state.interactiveTargets && ctx.chosenOption === undefined) {
+                        suspend(state, {
+                            pid: owner,
+                            kind: "option",
+                            prompt: `${sourceName}：オープンされたカードを${destLabel}ことができます`,
+                            candidates: [],
+                            options: [destLabel, "破棄する"],
+                            optional: false,
+                            action,
+                            selfInstanceId: self ? self.instanceId : null,
+                        })
+                        return
+                    }
+                    if (!mod.optional || !state.interactiveTargets || ctx.chosenOption === destLabel) {
+                        const rest = zone.cardIds.filter((id) => !matching.includes(id))
+                        if (rest.length > 0) {
+                            state.players[zone.pid].trashCards.push(...rest)
+                            log(state, `${state.players[zone.pid].name}は残り${rest.length}枚をトラッシュに置いた。`)
+                        }
+                        zone.cardIds = matching
+                        ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: mod.dest })
+                        return
+                    }
+                }
+            }
+        }
         ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: dest })
         return
     }
@@ -630,7 +664,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         ...(isSummonMove(action) && action.returnToDeckBottomAtEndStep ? { returnToDeckBottomAtEndStep: true as const } : {}),
         ...(isSummonMove(action) && action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
         ...(isSummonMove(action) && action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
-        ...(isSummonMove(action) && action.exhausted ? { exhausted: true as const } : {}),
+        ...(isSummonMove(action) && summonExhaustedAfterMods(state, owner, self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),
         ...(action.pay === "cost" && (dest === "summon" || dest === "summonOrPlace") ? { pay: "cost" as const } : {}),
         ...declinableOf(action),
     })
@@ -851,7 +885,7 @@ function moveCombineToEach(ctx: ActionCtx, action: MoveCardsSummonAction): void 
         // 合体先はホストごとに選んだ（選ばないホストには付けない）ので、入口のゲートは素通りする（#1476）
         for (const id of ids) noteBraveHostChoice(owner, id)
         const frames: EffectAction[] = [
-            ...done.map((p, k) => ({ type: "revealApplyOne", cardId: ids[k]!, srcPid: owner, fromDeck: true, dest: "summon", braveTargetInstanceId: p.hostId, braveChoice: { hostId: p.hostId }, ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}), ...(action.exhausted ? { exhausted: true as const } : {}) }) as EffectAction),
+            ...done.map((p, k) => ({ type: "revealApplyOne", cardId: ids[k]!, srcPid: owner, fromDeck: true, dest: "summon", braveTargetInstanceId: p.hostId, braveChoice: { hostId: p.hostId }, ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}), ...(summonExhaustedAfterMods(state, owner, self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}) }) as EffectAction),
             ...(done.length >= 2 ? [{ type: "summonBatchFlush" } as EffectAction] : []),
         ]
         resolveInOrder(state, frames, {

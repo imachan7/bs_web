@@ -481,6 +481,41 @@ export type EffectDefContinuous =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
+          // §4.2 C：そのキーワード（【増食】等）の revealOpen の枚数に delta を足す。
+          // keyword は対象のキーワードであって保持ラベルではない（hasKeyword 等から除外）。
+          // どのキーワードの解決中かは revealOpen.keyword で運ぶ。読み手は keywordReveal.ts
+          id: string
+          kind: "keywordRevealCount"
+          levels: number[] | null
+          keyword: Keyword
+          delta: number
+          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // entryActive の横断読み
+      }
+    | {
+          // §4.2 E：そのキーワードの「残りを破棄する」（moveCards from:"revealed" count:"all"
+          // dest:"trash" keyword 付き）を、pick に合うカードだけ dest へ置き換える。
+          // optional は印刷の「できる」で、解決時に使う人に確認する。sourceOnly＝「このスピリットの」
+          id: string
+          kind: "keywordRevealRest"
+          levels: number[] | null
+          keyword: Keyword
+          sourceOnly?: true
+          pick?: CardPick
+          dest: "hand" | "deckTop"
+          optional?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          // §4.2 H：そのキーワードの召喚（moveCards dest:"summon" exhausted summonedBy:keyword）の
+          // exhausted を打ち消し、回復状態で召喚する。sourceOnly＝「このスピリットの」
+          id: string
+          kind: "keywordSummonRefreshed"
+          levels: number[] | null
+          keyword: Keyword
+          sourceOnly?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
           id: string
           kind: "allTeams" // cardHasTeamが全チームに当たる。カード単体で見る場所だけ
           levels: null
