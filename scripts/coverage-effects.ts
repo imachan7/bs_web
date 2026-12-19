@@ -127,11 +127,19 @@ function main(): void {
     const outFile = path.join(work, "records.txt")
 
     try {
-        execFileSync("npx", ["tsx", "scripts/smoke.ts", "--quiet"], {
-            cwd: REPO,
-            env: { ...process.env, COV_OUT: outFile },
-            stdio: "pipe",
-        })
+        try {
+            execFileSync("npx", ["tsx", "scripts/smoke.ts", "--quiet"], {
+                cwd: REPO,
+                env: { ...process.env, COV_OUT: outFile },
+                stdio: "pipe",
+            })
+        } catch (e) {
+            // CI はこの検査で smoke を兼ねるので、落ちた smoke の出力を捨てずに見せる
+            const err = e as { stdout?: Buffer; stderr?: Buffer }
+            process.stdout.write(err.stdout ?? "")
+            process.stderr.write(err.stderr ?? "")
+            throw e
+        }
         if (!fs.existsSync(outFile)) throw new Error("記録ファイルが出ていません（coverageRecorder が記録先を差せていない）")
 
         const firedEids = new Set<string>()

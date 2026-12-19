@@ -63,11 +63,12 @@ jobs:
         run: npm run validate:images
 
       # 型チェックは smoke と並べて走らせる（どちらも1コアしか使わない）
-      - name: 型チェックとスモークテスト（エンジン単体）
+      # smoke は coverage:check の中で1回だけ回す（smoke の合否に加えて、一度も発火しない効果が基準より増えたら落とす。2026-12-20 ユーザー決定）
+      - name: 型チェックとスモークテスト（エンジン単体・発火の基準）
         run: |
           npm run typecheck > typecheck.log 2>&1 &
           TC=$!
-          SMOKE=0; npm run smoke:quiet || SMOKE=$?
+          SMOKE=0; npm run coverage:check || SMOKE=$?
           TYPE=0; wait $TC || TYPE=$?
           echo "── 型チェック（終了コード $TYPE）"; cat typecheck.log
           echo "── スモーク（終了コード $SMOKE）"
