@@ -2286,5 +2286,197 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS36-056",
+    "name": "癸の爆獣グリズクラッシュ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "十冠",
+      "爆蒼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "手札にあるこのカードは、自分の効果で破棄されるとき、トラッシュに置くかわりに、コストを支払わずに召喚できる。\n【封印中】\nLv2･Lv3『このスピリットのアタック時』\n相手のデッキを上から7枚破棄し、マジックカードを破棄したとき、最もコストの高い相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS36-056-e1",
+        "kind": "freeSummonFromHandOnDiscarded",
+        "by": "ownEffect",
+        "levels": null
+      },
+      {
+        "id": "BS36-056-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 7
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "lastMilled": {
+                    "cardType": "magic"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "highestCost": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-XX01",
+    "name": "白の起源龍メトロポリスタ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "起源龍"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手のターン』\nターンに1回、相手が、マジックの効果か、バースト効果を発揮するとき、自分のデッキを上から3枚破棄することで、その効果を無効にする。\n【封印時】\nLv2･Lv3\n自分のアタックステップ終了後、リフレッシュステップを行う。\n【封印時】\nLv3\nこのスピリットは相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS36-XX01-e1",
+        "kind": "magicNegate",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "turn": "opponent",
+        "oncePerTurn": true,
+        "alsoBurst": true,
+        "cost": {
+          "millSelfDeck": 3
+        }
+      },
+      {
+        "id": "BS36-XX01-e2",
+        "kind": "extraStepAfterAttackStep",
+        "levels": [
+          2,
+          3
+        ],
+        "fixedStep": "refresh",
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "noTurnLimit": true
+      },
+      {
+        "id": "BS36-XX01-e3",
+        "kind": "constraint",
+        "levels": [
+          3
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "magic",
+            "nexus",
+            "burst",
+            "ultimate"
+          ]
+        }
+      }
+    ]
   }
 ]

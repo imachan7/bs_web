@@ -206,8 +206,8 @@ export interface PendingChoice {
     handFreeSummon?: HandFreeSummonInfo
     trashFreeSummon?: {
         // 手札から破棄されてトラッシュに置かれたカード自身による無償召喚
-        // （kind:"freeSummonFromHandOnDiscardedByOpponent"）の確認待ち。**action は解決しない**。
-        // 選べばトラッシュのそのカードをコストを支払わず召喚する（BS09-025忍者サルトベ）
+        // （kind:"freeSummonFromHandOnDiscarded"）の確認待ち。**action は解決しない**。
+        // 選べばトラッシュのそのカードをコストを支払わず召喚する（BS09-025・BS14-040・BS36-056）
         pid: PlayerId
         cardId: string
         trashIndex: number
@@ -587,11 +587,12 @@ export interface PendingChoice {
     // eventCostOptions：同時破壊でコストが割れているとき、発動者が選ぶ候補（pending.options と同じ並び）
     burstActivate?: DeclaredBurst & { eventCostOptions?: number[] }
     burstNegate?: {
-        // BS21-052：相手のバーストの発動を異合の破壊で無効にするかの待ち。action は解決しない。
+        // 相手のバーストの発動を無効にするかの待ち（BS21-052 の異合破壊／magicNegate alsoBurst の確認）。action は解決しない。
         // 断ったときは resume で本来の発動を（確認済みとして）続ける。confirm＝承認された発動確認を burstNegateChecked 付きで再入、
         // card＝activateBurstCard を確認済みで呼び直す
         burstPid: PlayerId
         cardId: string
+        magicNegateSourceId?: string // magicNegate(alsoBurst:true) の確認待ちのときだけ発生源 instanceId を持つ（BS36-XX01）
         resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true; treatOwnLifeAs?: number; burstTrackId?: string }
     }
     burstNegateChecked?: true
