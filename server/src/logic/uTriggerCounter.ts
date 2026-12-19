@@ -15,7 +15,7 @@ import { triggerCounterFree } from "../../../shared/rules/triggerCounterFree"
 import { resolveAction } from "./EffectModules"
 import { flushSummonBatch, startSummonBatch, summonFromHandFreeCandidateMatches } from "./summon"
 import { withCounterHitCost } from "./counterHitCost"
-import { currentLevel, effectSources, isMagicCard } from "../../../shared/rules"
+import { currentLevel, effectSources, handCardBanned, isMagicCard } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 
 type CounterEntry = Extract<EffectDef, { kind: "magic" }>
@@ -79,6 +79,7 @@ function magicTargetsMissing(state: GameState, pid: PlayerId, card: CardData, en
 export function counterCandidates(state: GameState, pid: PlayerId, hitCardIds: string[]): string[] {
     const ids: string[] = []
     for (const cardId of state.players[pid].hand) {
+        if (handCardBanned(state, pid, cardId) !== null) continue
         const card = counterCardOf(state, pid, cardId)
         const magic = counterEntryOf(card)
         if (ids.includes(cardId) || (magic === undefined && braveCounterEntryOf(card) === undefined)) continue
