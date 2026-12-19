@@ -384,7 +384,7 @@ export function instCostDelta(inst: CardInstance): number {
     // 合体しているブレイヴのコストが加算される（BRAVE.md §1.1・§3.1）。
     // instBaseCost が唯一のコスト算出口なので、ここに1項足せば
     // 「コスト◯以下を破壊」「同じコストの相手を疲労」などコストを見る判定すべてに一度で効く
-    return (inst.timedCostDelta ?? 0) + (inst.costDeltaContinuous ?? 0) + (inst.braveComposite?.cost ?? 0)
+    return (inst.timedCostDelta ?? 0) + (inst.costDeltaContinuous ?? 0) + (inst.costAsIncludesBravesContinuous ? 0 : (inst.braveComposite?.cost ?? 0))
 }
 
 // このインスタンスの「本来のコスト」。asSpiritThisTurn（このターンだけスピリットとして扱われている

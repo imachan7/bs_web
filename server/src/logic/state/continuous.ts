@@ -426,6 +426,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.alsoCostsContinuous
             delete inst.costDeltaContinuous
             delete inst.costAsContinuous
+            delete inst.costAsIncludesBravesContinuous
             delete inst.alsoCostsWhenDestroyed
             delete inst.treatedAsVanillaContinuous
             delete inst.effectsDisabledContinuous
@@ -962,10 +963,14 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (continuousNegatedFor(state, spirit, source.instanceId, effect.id)) continue // N10
                         // uncombinedOnly（BS30-X08-4）：合体している個体には足さない
                         if (effect.uncombinedOnly === true && instIsCombined(spirit)) continue
+                        if (effect.combinedOnly === true && !instIsCombined(spirit)) continue
                         if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
                         if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue
                         noteCoverage(effect, "costDelta")
-                        if (effect.setTo !== undefined) spirit.costAsContinuous = effect.setTo
+                        if (effect.setTo !== undefined) {
+                            spirit.costAsContinuous = effect.setTo
+                            if (effect.combinedOnly === true) spirit.costAsIncludesBravesContinuous = true
+                        }
                         else spirit.costDeltaContinuous = (spirit.costDeltaContinuous ?? 0) + (effect.amountPerUnderCard !== undefined ? effect.amountPerUnderCard * (spirit.underCards?.length ?? 0) : (effect.amount ?? 0) * counterValue)
                     }
                     continue
@@ -987,7 +992,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         continue
                     }
                     // target:"self" は発生源自身だけ（BS11-039 天使ティアエル）
-                    const symbolFixTargets = effect.target === "self" ? [source] : player.field.spirits
+                    const symbolFixTargets = effect.target === "self" ? [source] : [...((effect.kinds ?? ["spirit"]).includes("spirit") ? player.field.spirits : []), ...((effect.kinds ?? ["spirit"]).includes("ultimate") ? player.field.ultimates : [])]
                     for (const spirit of symbolFixTargets) {
                         if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
                         if (effect.familyFilter && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter) && !(effect.orKeyword && spiritHasKeywordOrLabel(state, pid, spirit, effect.orKeyword))) continue
@@ -1339,7 +1344,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     }
                     if ((prev ?? -Infinity) < activation) symbolCopyWritten.set(source.instanceId, activation)
                 }
-                const symbolFixTargets = effect.target === "self" ? [source] : player.field.spirits
+                const symbolFixTargets = effect.target === "self" ? [source] : [...((effect.kinds ?? ["spirit"]).includes("spirit") ? player.field.spirits : []), ...((effect.kinds ?? ["spirit"]).includes("ultimate") ? player.field.ultimates : [])]
                 for (const spirit of symbolFixTargets) {
                     if (effect.target !== "self" && spirit.instanceId === source.instanceId) continue
                     if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
