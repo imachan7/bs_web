@@ -168,6 +168,16 @@ const endAttackStepHandler: ActionHandler<"endAttackStep"> = (ctx, action) => {
         return
 }
 
+const endTurnHandler: ActionHandler<"endTurn"> = (ctx, action) => {
+    const { state, owner, sourceName } = ctx
+    if (action.onlyOpponentTurn === true && owner === state.turnPlayer) {
+        log(state, `${sourceName}：自分のターンなのでターンを終了しない。`)
+        return
+    }
+    state.endTurnPending = true
+    log(state, `${sourceName}：このターンを終了させる。`)
+}
+
 const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
         // バトル中のみ有効：フラグを立て、バトル終了直後にターン終了処理側で強制実行する
@@ -1827,6 +1837,7 @@ const handlers = {
     extraAttackStep: extraAttackStepHandler,
     extraTurnSteps: extraTurnStepsHandler,
     endAttackStep: endAttackStepHandler,
+    endTurn: endTurnHandler,
     endAttackStepAfterBattle: endAttackStepAfterBattleHandler,
     swapBattler: swapBattlerHandler,
     lifeCrush: lifeCrushHandler,

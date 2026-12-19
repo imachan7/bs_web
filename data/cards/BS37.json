@@ -5824,5 +5824,136 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS37-X06",
+    "name": "維持神ヴィシューテン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【Sバースト：相手の『このスピリットの召喚時』発揮後】\nこのスピリットカードをコストを支払わずに召喚する。\nその後、『相手のターン』なら、そのターンを終了させる。\nLv1･Lv2\n自分の手元の【アクセル】を持つスピリットカードの枚数以下のコストのマジックカードを、お互い、使用できない。\nLv2『このスピリットのアタック/ブロック時』\n自分の手元の【アクセル】を持つ青のスピリットカード1枚を手札に戻すことで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS37-X06-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "sBurst": true,
+        "summonSourceTypes": [
+          "spirit"
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "burst"
+            },
+            {
+              "type": "endTurn",
+              "onlyOpponentTurn": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS37-X06-e2",
+        "kind": "magicRestriction",
+        "levels": [
+          1,
+          2
+        ],
+        "restriction": "costLimitAll",
+        "maxCost": {
+          "ownTegamotoCards": {
+            "cardType": "spirit",
+            "hasAccel": true
+          }
+        }
+      },
+      {
+        "id": "BS37-X06-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "tegamoto",
+            "dest": "hand",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "color": "blue",
+              "hasAccel": true
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS37-X06-e4",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "tegamoto",
+            "dest": "hand",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "color": "blue",
+              "hasAccel": true
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
   }
 ]
