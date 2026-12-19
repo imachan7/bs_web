@@ -3,7 +3,7 @@ import { handToggleTarget, markSelected } from "../handToggleChoice"
 import type { GameView } from "../../../server/src/type"
 import { CARD_TYPE_LABELS, COLOR_LABELS } from "../../../data/constants"
 import { canCastMagicBySoulCoreOnly, cantSummonByCostDenial, effectiveCost, hasMagicRestriction, magicSurcharge, ownFieldSymbolColors, selfMillDeckSpec, summonSurcharge } from "../../../shared/cost"
-import { attachCardArt } from "../cardArt"
+import { attachCardArt, preserveImages } from "../cardArt"
 import { ownHandKeyword, flashHandSummonKind, hasKeyword, burstSetCoresRequired, timedFlashLocked, timedMagicLocked, magicColorBanned, isFlashLockedFor, handCardBanned, onlyUsableDenial, magicUseWindowDenial, isMagicCard, magicEffectsOf } from "../../../shared/rules"
 import { handUsageOptions } from "../../../shared/rules/handUsage"
 import { minLevelCores } from "../../../shared/rules/activation"
@@ -13,9 +13,11 @@ import { master, UiState, $ } from "../renderer"
 
 export function renderHand(view: GameView, ui: UiState): void {
     const handEl = $("hand")
-    handEl.innerHTML = ""
     const rawHand = view.players[view.you].hand
-    if (!rawHand) return
+    if (!rawHand) {
+        handEl.innerHTML = ""
+        return
+    }
     // ドロー演出の順番が来るまで、新しく引いた末尾のカードを手札に表示しない（#1500）
     const hiddenDrawn = deferredStatOffset(view.you, "hand")
     const hand = hiddenDrawn > 0 ? rawHand.slice(0, Math.max(0, rawHand.length - hiddenDrawn)) : rawHand
@@ -39,9 +41,13 @@ export function renderHand(view: GameView, ui: UiState): void {
         g.indices.push(index)
     })
 
+    const next = document.createElement("div")
     groupedHand.forEach((g, cardId) => {
-        handEl.appendChild(handCardEl(view, ui, cardId, g.indices[0]!, "hand", g, handChoiceIndices))
+        next.appendChild(handCardEl(view, ui, cardId, g.indices[0]!, "hand", g, handChoiceIndices))
     })
+    // カード画像の <img> は旧要素を使い回す（作り直すとちらつく。#1592）
+    preserveImages(handEl, next)
+    handEl.replaceChildren(...next.childNodes)
 }
 
 // 手札・手元で同じ札（コスト・使える印・神速など）を出す。zone が "tegamoto" のときは

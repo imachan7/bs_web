@@ -10,7 +10,7 @@ import type {
     GameView, PlayerId
 } from "../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../data/constants"
-import { attachCardArt, cardImageSrcset, cardImageUrl } from "./cardArt"
+import { attachCardArt, cardImageSrcset, cardImageUrl, preserveImages } from "./cardArt"
 import { holdDeferredStat, setDeferredStatsListener } from "./ui/deferredStats"
 import { startMillCount } from "./ui/millCount"
 import { setCardLookup } from "../../shared/cardDb"
@@ -586,7 +586,6 @@ function renderRevealPanel(view: GameView): void {
         })
         document.getElementById("game")?.appendChild(panel)
     }
-    panel.innerHTML = ""
     panel.dataset.live = live && live.cardIds.length > 0 ? "1" : ""
     const head = document.createElement("div")
     head.className = "reveal-head"
@@ -598,7 +597,10 @@ function renderRevealPanel(view: GameView): void {
     const row = document.createElement("div")
     row.className = "reveal-row"
     for (const id of src.cardIds) row.appendChild(revealCardEl(id))
-    panel.append(head, row)
+    const next = document.createElement("div")
+    next.append(head, row)
+    preserveImages(panel, next)
+    panel.replaceChildren(...next.childNodes)
 }
 
 // PC はバーストの発動で、そのカードを画面の左に大きく出す（盤面のバーストの欄は 55×67 で、何が発動したかが見えにくかった。2026-11-25 ユーザー案）。
@@ -642,6 +644,7 @@ function isVfxQueueHandlingEvents(): boolean {
 }
 
 // 演出キューの順番が来るまで保留した数値・バースト差分が更新・解放されたとき、情報欄・マット・バースト欄を再描画する
+let lastLogKey: string | null = null
 let lastInfoView: GameView | null = null
 let lastInfoUi: UiState | null = null
 setDeferredStatsListener((releasedPid, key) => {
@@ -1553,40 +1556,45 @@ export function render(view: GameView, ui: UiState): void {
     renderBattle(view)
 
     // ログ（内容のヒューリスティックでクラスを付与し、視認性を上げる。サーバーの文字列自体は変更しない）
+    // 内容が前回と同じなら作り直さない（コア移動のたびに全行を作り直すとちらつく。#1592）
     const logEl = $("log")
-    logEl.innerHTML = ""
-    for (const line of view.log) {
-        const div = document.createElement("div")
-        if (cardNameRegex && line.match(cardNameRegex)) {
-            const parts = line.split(cardNameRegex)
-            for (const part of parts) {
-                const card = cardNameMap.get(part)
-                if (card) {
-                    const span = document.createElement("span")
-                    span.className = "log-card-name"
-                    span.dataset.cardId = card.cardId
-                    span.textContent = part
-                    div.appendChild(span)
-                } else {
-                    div.appendChild(document.createTextNode(part))
+    const logKey = view.log.join("\n")
+    if (logKey !== lastLogKey) {
+        lastLogKey = logKey
+        logEl.innerHTML = ""
+        for (const line of view.log) {
+            const div = document.createElement("div")
+            if (cardNameRegex && line.match(cardNameRegex)) {
+                const parts = line.split(cardNameRegex)
+                for (const part of parts) {
+                    const card = cardNameMap.get(part)
+                    if (card) {
+                        const span = document.createElement("span")
+                        span.className = "log-card-name"
+                        span.dataset.cardId = card.cardId
+                        span.textContent = part
+                        div.appendChild(span)
+                    } else {
+                        div.appendChild(document.createTextNode(part))
+                    }
                 }
+            } else {
+                div.textContent = line
             }
-        } else {
-            div.textContent = line
-        }
 
-        if (line.includes("ターン")) {
-            div.className = "log-turn"
-        } else if (line.includes("ステップ")) {
-            div.className = "log-phase"
-        } else if (line.includes("破壊") || line.includes("消滅") || line.includes("ダメージ") || line.includes("ライフ")) {
-            div.className = "log-important"
-        } else if (line.includes("：")) {
-            div.className = "log-effect"
+            if (line.includes("ターン")) {
+                div.className = "log-turn"
+            } else if (line.includes("ステップ")) {
+                div.className = "log-phase"
+            } else if (line.includes("破壊") || line.includes("消滅") || line.includes("ダメージ") || line.includes("ライフ")) {
+                div.className = "log-important"
+            } else if (line.includes("：")) {
+                div.className = "log-effect"
+            }
+            logEl.appendChild(div)
         }
-        logEl.appendChild(div)
+        logEl.scrollTop = logEl.scrollHeight
     }
-    logEl.scrollTop = logEl.scrollHeight
 
     // 勝敗
     if (view.winner) {
