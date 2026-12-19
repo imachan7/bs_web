@@ -130,7 +130,7 @@ export function combinedBraveEntryOk(
 ): boolean {
     if (inst.braveCombined !== true) return true
     if (effect.whileCombined !== undefined) return true
-    if (effect.kind === "braveTriggerCounter") return true // 手札で使う効果。合体中も「【トリガーカウンター】を持つ」
+    if (effect.kind === "triggerCounterSummon") return true // 手札で使う効果。合体中も「【トリガーカウンター】を持つ」
     return effect.kind === "triggered" && effect.trigger === "onSummon"
 }
 

@@ -33,6 +33,7 @@ import type { StandardOnlyAction } from "./standardAction"
 import type { CardPick } from "./cardPick"
 import type { PresentedHandCard } from "./choice"
 import type { IfCond } from "./ifCond"
+import type { AccelAction } from "./effectActionAccel"
 export type { CardPick } from "./cardPick"
 export type { IfCond } from "./ifCond"
 
@@ -341,6 +342,7 @@ export type EffectAction =
  | { type: "returnFieldAndHandToDeckBottom"; picked?: Runtime<PickedTargets>; targetPid?: Runtime<PlayerId>; pickedHandIndices?: Runtime<number[]>} // 対象プレイヤーの手札を非公開で先にデッキの下へ戻し、スピリット/アルティメット/ネクサスは待機状態にして誘発後に戻される側が順番を決めてデッキの下へ戻す（Q5410・Q29480）。Q29481（手札で相手の効果を受けない個別カードを見せて除く選択）は該当カードを足すときに対応する
  | { type: "suppressOpponentBurst"; cond?: IfCond; action: EffectAction } // 解決時点で cond を満たす（省略時は常に）とき、この効果の解決をきっかけに条件を満たす相手のバーストだけを抑止する（F10。2026-12-14 ユーザー確認）
  | { type: "consecutiveAttack" } // バトル終了後、このスピリットで疲労状態でも続けてもう1回アタックする（BS38-CP01【ダブルドライブ】。Q20592〜Q20598）。バトル中は再開スタック末尾へ内部アクションを積み、clearBattle・アタックステップ終了判定の直後に実行する
+ | AccelAction
 
 // selfBuff / timedEffect の bp / voidCoreToSelf / draw / coreGain 共通のカウンタ定義。
 // { ownFamily: string } は自分のフィールドの指定系統スピリット数、{ ownNameIncludes: string } は
