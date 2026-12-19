@@ -817,6 +817,15 @@ function readConstraintEffects(s: GameState, card: CardData, selfInst: ReturnTyp
                 else addedOppUlt++
             }
         }
+        // filter.nameIs：その名前の対象を用意する
+        let addedNameIs = false
+        if (e.filter?.nameIs !== undefined && !s.players[targetPid].field.spirits.some((u) => getCard(u.cardId).name === e.filter!.nameIs)) {
+            const named = CARDS.find((c) => c.type === "spirit" && c.name === e.filter!.nameIs)
+            if (named) {
+                put(s, targetPid, named, maxCores(named))
+                addedNameIs = true
+            }
+        }
         // filter.braveFamily：その系統のブレイヴと合体した対象を用意する
         let addedBraveFamily = false
         let braveFamilyHost: ReturnType<typeof createInstance> | undefined
@@ -870,6 +879,7 @@ function readConstraintEffects(s: GameState, card: CardData, selfInst: ReturnTyp
                 if (braveFamilyHost) delete braveFamilyHost.braveRefs
             }
             if (addedAttacker) p1.field.spirits.pop()
+            if (addedNameIs) s.players[targetPid].field.spirits.pop()
             s.battle = savedBattle
             if (selfInst) {
                 if (savedBraveRefs === undefined) delete selfInst.braveRefs
@@ -3034,6 +3044,12 @@ for (const card of CARDS) {
             if (effects.some((e) => e.kind === "onMilledFromDeck" && e.by !== "opponentUTriggerOnly")) {
                 const mb = buildBoard(card)
                 hooks.setup?.(mb.s, card)
+                // 自身が場にいると noDeckMill 等で破棄自体が止まるカードがあるので場から外す
+                if (mb.selfInst) {
+                    mb.s.players.p1.field.spirits = mb.s.players.p1.field.spirits.filter((u) => u.instanceId !== mb.selfInst!.instanceId)
+                    mb.s.players.p1.field.nexuses = mb.s.players.p1.field.nexuses.filter((u) => u.instanceId !== mb.selfInst!.instanceId)
+                    mb.s.players.p1.field.ultimates = mb.s.players.p1.field.ultimates.filter((u) => u.instanceId !== mb.selfInst!.instanceId)
+                }
                 mb.s.players.p1.deck.unshift(card.cardId)
                 mb.s.turnPlayer = "p2"
                 mb.s.phase = "attack"
