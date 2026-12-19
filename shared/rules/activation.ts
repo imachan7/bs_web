@@ -669,6 +669,14 @@ export function directAttackFilter(
     return directAttackFilterOf(constraint, forced)
 }
 
+// アタック宣言時に疲労せずにアタックできるか（noExhaustOnAttack。BS39-032 癸の獣戦艦キングオックス5世）。
+// 宣言前の判定なので、ターンの最初のアタックは attacksThisTurn === 0（Q6249・Q6324）
+export function noExhaustOnAttack(board: Board, pid: PlayerId, inst: CardInstance): boolean {
+    return activeConstraints(board, pid, inst).some(
+        (c) => c.type === "noExhaustOnAttack" && !(c.firstAttackOfTurnOnly && board.attacksThisTurn > 0),
+    )
+}
+
 // ---- 維持コア ----
 
 // 維持コア数＝そのカードが持つ**最小レベル**の必要コア数。
