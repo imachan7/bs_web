@@ -1633,7 +1633,7 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
     if (chosen === null) {
         // 確認を出す前に積まれていない残り回数は、ここで積む（再入では最初の選択で積み済み）
         if (reentry === undefined && remainingAction && state.pendingChoice) {
-            pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, action: remainingAction }])
+            pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: remainingAction }])
         }
         return
     }

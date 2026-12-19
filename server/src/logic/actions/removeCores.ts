@@ -1260,7 +1260,7 @@ const removeCoresHandler: ActionHandler<"removeCores"> = (ctx, action0) => {
                 if (rest.length > 0) {
                     pushSameEffectContinuation(
                         state,
-                        rest.map((p) => ({ kind: "action" as const, selfInstanceId: ctx.self ? ctx.self.instanceId : null, action: perSide(p) })),
+                        rest.map((p) => ({ kind: "action" as const, selfInstanceId: ctx.self ? ctx.self.instanceId : null, actorPid: owner, action: perSide(p) })),
                     )
                 }
                 return

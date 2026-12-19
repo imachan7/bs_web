@@ -75,7 +75,7 @@ const summonMillChooseInternalHandler: ActionHandler<"summonMillChooseInternal">
     if (ctx.state.winner) return
     const next = { ...action.resume, millDeckCount: count } as EffectAction
     if (ctx.state.pendingChoice) {
-        pushSameEffectContinuation(ctx.state, [{ kind: "action", selfInstanceId: ctx.self?.instanceId ?? null, action: next }])
+        pushSameEffectContinuation(ctx.state, [{ kind: "action", selfInstanceId: ctx.self?.instanceId ?? null, actorPid: ctx.owner, action: next }])
         return
     }
     ctx.resolve(next)

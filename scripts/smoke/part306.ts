@@ -29,9 +29,7 @@ function game(seed: string): GameState {
 
 const costLE3Spirit = ALL_CARDS.find((c) => c.type === "spirit" && c.cost <= 3 && c.levels[0]?.cores === 1)!.cardId
 const costEq6Spirit = ALL_CARDS.find((c) => c.type === "spirit" && c.cost === 6 && c.levels[0]?.cores === 1)!.cardId
-const mainDrawMagic = ALL_CARDS.find(
-    (c) => c.type === "magic" && c.cost <= 3 && c.effects.some((e) => e.kind === "magic" && e.timing === "main" && (e.action as { type: string }).type === "draw"),
-)!.cardId
+const mainDrawMagic = "SD02-017" // ストロングドロー（メインでドローするマジック）
 const anyMagic = ALL_CARDS.find((c) => c.type === "magic")!.cardId
 
 console.log("=== カードデータの機械確認（cardIdのズレ検出） ===")
