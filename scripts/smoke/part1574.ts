@@ -1,8 +1,8 @@
 // smoke パート1574（#1567：ownSpiritSummoned の summonedBy 絞り込みと、
 // 解決完了の出来事 ownKeywordResolved（オープンしたカードのコスト合計・
 // トラッシュに置かれたカード・途中で出た個体は発生源にならない）。docs/design/TWELVE_GODS.md §4.2 F）
-// BS36-047・BS36-X05 は #1563 の部品（costAs／openedBy）が未マージで入れられないため、
-// その節の形は既存カードへ一時的にエントリを足して確かめる（part439 と同じ作法）
+// BS36-047・BS36-X05 は #1568 マージ後に実カードで確かめる（場面3〜6・10）。
+// 場面8・9 のコスト合計の節は【フレンド】版が実カードに無いため一時エントリで確かめる
 import {
 assert,
 createGame,
@@ -28,6 +28,8 @@ const HYOSEI4 = "BS06-055" // コットン・キャンデル（スピリット�
 const COST7 = "BS01-023" // 原始鳥フェニキオス（スピリット・コスト7）
 const COST8 = "BS01-025" // 要塞龍ギガ（スピリット・コスト8）
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
+const KYOHORN = "BS36-047" // 果物人キョ・ホーン（黄・コスト8・漂精。でオープンされたらコスト4扱い／発揮で合計以下を戻す）
+const FROMAGE = "BS36-X05" // 美食の妖精姫フロマージュ（黄・コスト5・楽族。でオープンされたら無償召喚／で召喚したらトラッシュを戻す）
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -38,6 +40,7 @@ assert(getCard(HYOSEI2).cost === 2 && getCard(HYOSEI2).family.includes("漂精")
 assert(getCard(HYOSEI3).cost === 3 && getCard(HYOSEI3).family.includes("漂精"), "HYOSEI3はコスト3の漂精")
 assert(getCard(HYOSEI4).cost === 4 && getCard(HYOSEI4).family.includes("漂精"), "HYOSEI4はコスト4の漂精")
 assert(getCard(COST7).cost === 7 && getCard(COST8).cost === 8, "COST7/8はコスト7/8")
+assert(getCard(KYOHORN).cost === 8 && getCard(FROMAGE).cost === 5, "KYOHORNはコスト8、FROMAGEはコスト5")
 }
 
 function game(seed: string, deckTop: string[]): GameState {
@@ -100,7 +103,7 @@ card.effects = saved
 }
 }
 
-// BS36-047 の節：を発揮したとき、オープンしたカードのコスト合計以下の相手1体を手札に戻す
+// コスト合計の節（BS36-047-e2 と同じ形）。場面8・9 は【フレンド】版が実カードに無いため一時エントリで使う
 const RETURN_BY_OPENED_TOTAL = {
 id: "smoke1574-return",
 kind: "fieldEvent",
@@ -108,16 +111,6 @@ event: "ownKeywordResolved",
 levels: [1, 2, 3],
 keywordActivatedFilter: "zoushoku",
 action: { type: "return", to: "hand", count: 1, filter: { kinds: ["spirit"], maxCostAsOpenedTotal: true}},
-}
-// BS36-X05 の節：で召喚したとき、そのでトラッシュに置かれたカードすべてを手札に戻す
-const RETURN_TRASHED = {
-id: "smoke1574-trash",
-kind: "fieldEvent",
-event: "ownKeywordResolved",
-levels: [1, 2, 3],
-keywordActivatedFilter: "zoushoku",
-summonedOnly: true,
-action: { type: "moveCards", from: "trash", count: "all", dest: "hand", onlyEventCard: true},
 }
 
 console.log("=== 1. summonedBy：で召喚したときだけ誘発する（BS39-036） ===")
@@ -143,10 +136,10 @@ assert(summoned!== undefined, "2: 手札から召喚された")
 assert(summoned!.cores === 1, "2: コアは置かれない（維持コア1個のまま）")
 }
 
-console.log("=== 3. ownKeywordResolved：コスト3と4をオープンしたら7以下が対象（Q5919） ===")
-withEntry(VANILLA, RETURN_BY_OPENED_TOTAL, () => {
+console.log("=== 3. ownKeywordResolved：コスト3と4をオープンしたら7以下が対象（BS36-047、Q5919） ===")
+{
 const s = game("1574-opened-total", [HYOSEI3, HYOSEI4])
-put(s, "p1", VANILLA, 1) // BS36-047 の節の持ち主役
+put(s, "p1", KYOHORN, 1) // Lv1・メインステップ自分のターン
 const zo = put(s, "p1", ZOUSHOKU4, 1)
 put(s, "p2", COST7, 1)
 put(s, "p2", COST8, 1)
@@ -155,42 +148,42 @@ settle(s, "3")
 assert(!s.players.p2.field.spirits.some((i) => i.cardId === COST7), "3: コスト7（3+4以下）は手札に戻された")
 assert(s.players.p2.field.spirits.some((i) => i.cardId === COST8), "3: コスト8は対象にならない")
 assert(s.players.p2.hand.includes(COST7), "3: コスト7は相手の手札にある")
-})
+}
 
-console.log("=== 4. ownKeywordResolved：オープンを断ったら誘発しない ===")
-withEntry(VANILLA, RETURN_BY_OPENED_TOTAL, () => {
+console.log("=== 4. ownKeywordResolved：オープンを断ったら誘発しない（BS36-047） ===")
+{
 const s = game("1574-decline", [HYOSEI3, HYOSEI4])
-put(s, "p1", VANILLA, 1)
+put(s, "p1", KYOHORN, 1)
 const zo = put(s, "p1", ZOUSHOKU4, 1)
 put(s, "p2", COST7, 1)
 fireSummonTrigger(s, "p1", zo)
 settle(s, "4", false)
 assert(s.players.p2.field.spirits.some((i) => i.cardId === COST7), "4: 断ったらコスト7は戻されない")
 assert(s.players.p1.deck[0] === HYOSEI3, "4: オープンもされていない")
-})
+}
 
-console.log("=== 5. ownKeywordResolved：トラッシュに置かれたカードすべてを手札に戻す ===")
-withEntry(VANILLA, RETURN_TRASHED, () => {
+console.log("=== 5. ownKeywordResolved：トラッシュに置かれたカードすべてを手札に戻す（BS36-X05） ===")
+{
 const s = game("1574-trash-return", [HYOSEI2, COST8])
-put(s, "p1", VANILLA, 1) // BS36-X05 の節の持ち主役（解決前から場にいる）
+put(s, "p1", FROMAGE, 2) // Lv2・解決前から場にいる
 s.players.p1.trashCards = [COST7] // 前からトラッシュにある札は戻らない
 const zo = put(s, "p1", ZOUSHOKU, 1)
 fireSummonTrigger(s, "p1", zo)
 settle(s, "5")
 assert(s.players.p1.hand.includes(COST8), "5: そのでトラッシュに置かれたカードは手札に戻った")
 assert(s.players.p1.trashCards.includes(COST7), "5: 前からトラッシュにあったカードは戻らない")
-})
+}
 
-console.log("=== 6. ownKeywordResolved：途中で出た個体では戻せない（Q5952） ===")
-withEntry(HYOSEI2, RETURN_TRASHED, () => {
-const s = game("1574-midway-source", [HYOSEI2, COST8])
+console.log("=== 6. ownKeywordResolved：途中で出た個体では戻せない（BS36-X05、Q5952） ===")
+{
+const s = game("1574-midway-source", [FROMAGE, COST8])
 const zo = put(s, "p1", ZOUSHOKU, 1)
 fireSummonTrigger(s, "p1", zo)
 settle(s, "6")
-assert(s.players.p1.field.spirits.some((i) => i.cardId === HYOSEI2), "6: 節の持ち主がで召喚された")
+assert(s.players.p1.field.spirits.some((i) => i.cardId === FROMAGE), "6: BS36-X05 がでオープンされて召喚された")
 assert(s.players.p1.trashCards.includes(COST8), "6: そののトラッシュは戻せない")
 assert(!s.players.p1.hand.includes(COST8), "6: 手札にも戻っていない")
-})
+}
 
 console.log("=== 7. BSC28-007：このスピリットので召喚したときBP7000以下を破壊 ===")
 {
@@ -238,5 +231,30 @@ assert(s.players.p1.field.spirits.some((i) => i.cardId === "BSC28-X01"), "9: 2�
 assert(!s.players.p2.field.spirits.some((i) => i.cardId === COST8), "9: 1回目の合計8でコスト8が手札に戻された")
 assert(!s.players.p2.field.spirits.some((i) => i.cardId === COST7), "9: 2回目の合計7でコスト7が手札に戻された")
 })
+
+console.log("=== 10. openedBy：BS36-047 はでオープンされたらコスト4扱いで召喚できる ===")
+{
+const s = game("1574-kyohorn-costas", [KYOHORN, COST8])
+const zo = put(s, "p1", ZOUSHOKU4, 1) // コスト4以下の漂精を召喚できる
+fireSummonTrigger(s, "p1", zo)
+settle(s, "10")
+assert(s.players.p1.field.spirits.some((i) => i.cardId === KYOHORN), "10: コスト8の BS36-047 がコスト4扱いで召喚された")
+}
+
+console.log("=== 11. BS39-036：手札から使うフラッシュで BP-3000、BP0を破壊して手元へ ===")
+{
+const s = game("1574-mango-flash", [])
+const attacker = put(s, "p1", HYOSEI4, 1)
+const weak = put(s, "p2", VANILLA, 1) // BP1000
+s.players.p1.hand = [MANGO]
+assert(handleAction(s, "p1", { type: "nextPhase"}) === null, "11: アタックステップへ")
+assert(handleAction(s, "p1", { type: "attack", instanceId: attacker.instanceId}) === null, "11: アタック宣言")
+s.priorityPlayer = "p1"
+const effectId = getCard(MANGO).effects.find((e) => e.kind === "handActivated")!.id
+assert(handleAction(s, "p1", { type: "useHandAbility", handIndex: 0, effectId}) === null, "11: 手札から使う")
+settle(s, "11")
+assert(!s.players.p2.field.spirits.some((i) => i.instanceId === weak.instanceId), "11: BP0になった相手は破壊された")
+assert(s.players.p1.tegamoto.includes(MANGO), "11: 使った BS39-036 は手元へ置かれた")
+}
 
 console.log("すべてのチェックに合格しました 🎉（part1574）")
