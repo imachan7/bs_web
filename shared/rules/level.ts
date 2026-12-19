@@ -95,6 +95,8 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     accel: { id: "accel", label: "アクセル" },
     friend: { id: "friend", label: "フレンド" },
     zoushoku: { id: "zoushoku", label: "増食" },
+    shingeki: { id: "shingeki", label: "神撃" },
+    shingun: { id: "shingun", label: "神軍" },
 }
 
 // キーワード付与（kind:"keywordGrant"）の形。付与はラベルを与えるだけなので、
@@ -164,6 +166,8 @@ export const KEYWORD_GRANT_FORMS = {
     accel: "labelOnly", // 実挙動は素持ちの handActivated（cost.pay）。「持つ」の判定は hasAccel 軸（#1514）
     friend: "labelOnly", // 実挙動は素持ちの triggered の sequence（#1557）
     zoushoku: "labelOnly", // 実挙動は素持ちの triggered の sequence（#1557）
+    shingeki: "labelOnly", // 実挙動は素持ちの fieldEvent（blockCost lifeCoreToVoid）
+    shingun: "labelOnly", // 実挙動は素持ちの triggered（Q6285）
 } as const satisfies Record<Keyword, KeywordGrantForm>
 
 // 期間つき付与（timedContent の type:"keyword"）で形が keywordGrant と違うものだけ上書きする。

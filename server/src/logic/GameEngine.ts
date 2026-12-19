@@ -1851,13 +1851,14 @@ export function finishBlockDeclaration(state: GameState, pid: PlayerId, instance
                 log(state, `${blockerPlayer.name}はブロックのためリザーブのコア${c.count}個をトラッシュに置いた。`)
                 continue
             }
-            if (c.cost === "lifeCoreToReserve") {
+            if (c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid") {
                 if (c.ultimateOnly && getCard(declared.cardId).type !== "ultimate") continue
-                const soulFromLife = lifeSoulAnswers?.[lifeSoulAnswerIdx++] === true
-                const { taken } = takeLifeCores(state, pid, c.count, "reserve", { ...(soulFromLife ? { soulFromLife: true } : {}) })
+                const toVoid = c.cost === "lifeCoreToVoid"
+                const soulFromLife = toVoid ? false : lifeSoulAnswers?.[lifeSoulAnswerIdx++] === true
+                const { taken } = takeLifeCores(state, pid, c.count, toVoid ? "void" : "reserve", { ...(soulFromLife ? { soulFromLife: true } : {}) })
                 recordLifeLoss(state, pid, taken, null, "cost")
-                blockerPlayer.reserve += taken
-                log(state, `${blockerPlayer.name}はブロックのためライフのコア${taken}個をリザーブに置いた。（残りライフ${blockerPlayer.life}）`)
+                if (!toVoid) blockerPlayer.reserve += taken
+                log(state, `${blockerPlayer.name}はブロックのためライフのコア${taken}個を${toVoid ? "ボイド" : "リザーブ"}に置いた。（残りライフ${blockerPlayer.life}）`)
                 if (settleLifeZero(state, pid) === "lost") {
                     state.battle = null
                     return null
