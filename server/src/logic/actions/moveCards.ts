@@ -260,10 +260,11 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
     if (action.dest === "summon") {
         const sourceKeep = sourceKeepOf(self, action.sourceKeepLevel)
         if (action.pay !== "cost") return canPayFreeSummonSurcharge(state, pid, card, summonMinCores(state, pid, card), true, false, sourceKeep)
-        const millSpec = selfMillDeckSpec(state, pid, card, soryo)
+        const srcFrom = effectiveFrom(action)
+        const origin = srcFrom === "deck" || srcFrom === "revealed" ? "deck" : srcFrom === "trash" ? "trash" : srcFrom === "tegamoto" ? "tegamoto" : undefined
+        const millSpec = selfMillDeckSpec(state, pid, card, soryo, origin ?? (srcFrom === "hand" ? "hand" : "other"))
         const maxMill = millSpec ? Math.min(millSpec.maxCount, player.deck.length) : 0
-        const origin = effectiveFrom(action) === "deck" || effectiveFrom(action) === "revealed" ? "deck" : effectiveFrom(action) === "trash" ? "trash" : undefined
-        const cost = effectiveCost(state, pid, card, false, [], soryo, effectiveFrom(action) === "hand", action.fullReduction === true, origin, undefined, undefined, true, maxMill)
+        const cost = effectiveCost(state, pid, card, false, [], soryo, srcFrom === "hand", action.fullReduction === true, origin, undefined, undefined, true, maxMill)
         const totalNeed = summonMinCores(state, pid, card) + cost + summonVoidToll(state, card)
         if (action.payRequirement === "soulCore") {
             return cost >= 1 && summonPayPlan(state, pid, totalNeed, action.reserveOnly === true, true, sourceKeep) !== null

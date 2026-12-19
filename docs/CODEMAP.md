@@ -59,6 +59,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `selfSetCost`（fn）：「手札のこのカードを召喚する時、〜なら、コストNにする」が効いているときの N（召喚側が「ターンに1回」の記録に使う）
 - `selfMillDeckSpec`（fn）
 - `effectiveCost`（fn）
+- `isOriginalSummonCost`（fn）：軽減・無償・コスト変更なしで本来の印刷コストと同額を支払う召喚か（BS37-XX01。Q6084）
 - `handAbilityEffectiveCost`（fn）：【アクセル】など手札からコストを払って使う効果の実効コスト（Q1001・Q1005）。
 - `currentSummonCost`（fn）：召喚する時点のカードのコスト（軽減シンボルを当てる前の総コスト。effectiveCost の totalCost と同じ段）。
 - `cantSummonByCostDenial`（fn）：cantSummonByCostForPid に掛かるか。掛かるなら理由、掛からなければ null。

@@ -2,7 +2,7 @@
 // 付与は kind:"trashSummonGrant"（どのカードを・いつ・どんな支払い条件で）、
 // 操作は GameAction "summonFromTrash"。手札へ一時的に移す包みは使わない
 // （F6 のトラッシュ置換・手札限定の禁止・summoningFromHand の判定がずれるため。#1138）
-import { effectiveCost, exSymbolsOfTrashCard, exTrashReductionCandidateIndices, soulCorePaymentError} from "../../../shared/cost"
+import { effectiveCost, exSymbolsOfTrashCard, exTrashReductionCandidateIndices, isOriginalSummonCost, soulCorePaymentError} from "../../../shared/cost"
 import { noteCoverage} from "../../../shared/coverage"
 import { placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, zoneSpiritEffectsDisabled} from "../../../shared/rules"
 import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
@@ -244,6 +244,7 @@ export function doTrashSummon(state: GameState, pid: PlayerId, trashIndex: numbe
         log(state, `${player.name}はトラッシュのEXシンボル${excluded.length}枚を除外し、《継召》で召喚コストを軽減した。`)
     }
     const cost = trashSummonCost(state, pid, card, symbols)
+    const paidOriginalCost = isOriginalSummonCost(state, pid, card, { fromHand: false, origin: "trash", exReductionSymbols: symbols })
     const maintain = placedCoresForSummon(card, opts.level, {
             placeSoulCoreFromReserve: opts.placeSoulCoreFromReserve,
             cores: opts.cores,
@@ -277,11 +278,12 @@ export function doTrashSummon(state: GameState, pid: PlayerId, trashIndex: numbe
                     ...(placeSoulOnSummon? { placeSoul: true}: {}),
                     ...(paidWithSoulCore? { paidWithSoulCore: true as const}: {}),
                     ...(soulTrashed? { soulCoreTrashed: true as const}: {}),
+                    ...(paidOriginalCost ? { paidOriginalCost: true as const } : {}),
                 },
             ])
         return null
     }
-    placeSummonedSpirit(state, pid, inst, reserveDelta, logText, card.name, undefined, placeSoulOnSummon, paidWithSoulCore, undefined, soulTrashed)
+    placeSummonedSpirit(state, pid, inst, reserveDelta, logText, card.name, undefined, placeSoulOnSummon, paidWithSoulCore, undefined, soulTrashed, undefined, paidOriginalCost)
     passFlashPriority(state, pid)
     if (state.winner) state.battle = null
     return null
