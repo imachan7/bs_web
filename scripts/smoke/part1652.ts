@@ -152,7 +152,7 @@ console.log("=== 4. BS35-044（対話あり：戻すを選んでから続けて�
     assert(guardOpt !== undefined, "グロリアス・シープの確認が出る")
     assert(handleAction(s, "p1", { type: "resolveChoice", option: guardOpt! }) === null, "デッキ6枚破棄でライフを守る")
 
-    assert(s.pendingChoice?.pid === "p1" && s.pendingChoice.kind === "option" && s.pendingChoice.options?.includes("戻す"), "相手スピリットを手札に戻す確認が出る")
+    assert(s.pendingChoice?.pid === "p1" && s.pendingChoice.kind === "option" && s.pendingChoice.options?.includes("戻す") === true, "相手スピリットを手札に戻す確認が出る")
     assert(handleAction(s, "p1", { type: "resolveChoice", option: "戻す" }) === null, "戻すを選ぶ")
 
     assert(s.pendingChoice?.pid === "p1" && s.pendingChoice.kind === "option", "続けて無償召喚の確認が出る")
@@ -177,7 +177,7 @@ console.log("=== 5. BS35-044（対話あり・Q5813：戻すを断っても続�
     const guardOpt = s.pendingChoice!.options!.find((o) => o.includes("未の十二神皇グロリアス・シープ"))!
     assert(handleAction(s, "p1", { type: "resolveChoice", option: guardOpt }) === null, "デッキ6枚破棄")
 
-    assert(s.pendingChoice?.options?.includes("戻す"), "戻す確認が出る")
+    assert(s.pendingChoice?.options?.includes("戻す") === true, "戻す確認が出る")
     assert(handleAction(s, "p1", { type: "resolveChoice" }) === null, "戻すを断る")
     assert(s.players.p2.field.spirits.includes(foe), "相手スピリットは場に残る")
 
