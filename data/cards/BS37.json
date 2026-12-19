@@ -4342,5 +4342,165 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS37-026",
+    "name": "ロードバシリー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ『お互いのアタックステップ』\n自分の手元にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nフラッシュ：\n【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\n相手のスピリット1体を疲労させる。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS37-026-e1",
+        "kind": "flashSummonFromHand",
+        "from": "tegamoto",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "payment": "reserveOnly"
+      },
+      {
+        "id": "BS37-026-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "green",
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-028",
+    "name": "蜂人ルリモン・B",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ『お互いのアタックステップ』\n自分の手元にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nフラッシュ：\n【アクセル：コスト2(1)】\n(この効果は手札から使用できる)\nこのターンの間、自分のスピリット1体をBP+5000する。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS37-028-e1",
+        "kind": "flashSummonFromHand",
+        "from": "tegamoto",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "payment": "reserveOnly"
+      },
+      {
+        "id": "BS37-028-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 2,
+          "reduction": [
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "own",
+              "count": 1,
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 5000
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
   }
 ]

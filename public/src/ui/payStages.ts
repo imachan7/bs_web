@@ -42,8 +42,9 @@ function usableOn(v: GameView, pay: PayingState, inst: Inst): number {
     const soulHere = soul?.zone === "instance" && soul.instanceId === inst.instanceId ? 1 : 0
     const cardId = payingCardId(v, pay)
     if (pay.forMeisai === undefined && pay.asMagic !== true && pay.forHandAbility === undefined && cardId !== undefined) {
-        const flashKind = flashHandSummonKind(v, v.you, cardId)
-        const payableIds = flashSummonPayableInstanceIds(v, v.you, cardId)
+        const zone = pay.fromTegamoto === true ? "tegamoto" : "hand"
+        const flashKind = flashHandSummonKind(v, v.you, cardId, zone)
+        const payableIds = flashSummonPayableInstanceIds(v, v.you, cardId, zone)
         if (payableIds !== null && !payableIds.has(inst.instanceId)) return 0
         if (flashKind === "soulSoku" && (pay.step === "place" || summonSurcharge(v, v.you, master(cardId)) === 0)) return 0
     }
@@ -118,8 +119,9 @@ export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "res
     // 【神速】やアタック／ブロック宣言自身の維持コア制限で取れない個体は除外
     const cardId = payingCardId(v, pay)
     if (pay.forMeisai === undefined && pay.asMagic !== true && pay.forHandAbility === undefined && cardId !== undefined) {
-        const flashKind = flashHandSummonKind(v, v.you, cardId)
-        const payableIds = flashSummonPayableInstanceIds(v, v.you, cardId)
+        const zone = pay.fromTegamoto === true ? "tegamoto" : "hand"
+        const flashKind = flashHandSummonKind(v, v.you, cardId, zone)
+        const payableIds = flashSummonPayableInstanceIds(v, v.you, cardId, zone)
         if (payableIds !== null && !payableIds.has(source)) return false
         if (flashKind === "soulSoku" && (stage === "place" || summonSurcharge(v, v.you, master(cardId)) === 0)) return false
     }
@@ -735,7 +737,7 @@ function levelControls(v: GameView, pay: PayingState, needs: { cost: number; pla
     if (!summonLevelChoosable(v, pay) || cardId === undefined) return out
     const card = master(cardId)
     const reserve = v.players[v.you].reserve
-    const field = payableFieldCores(v, cardId)
+    const field = payableFieldCores(v, cardId, pay.fromTegamoto === true ? "tegamoto" : "hand")
     // Lv ごとのボタンは置かない（置く数と同じことを二重に出していた。2026-11-25 ユーザー指摘）
     // 《真界放》：[ソウルコア]1個だけで Lv2 にする置き方（2026-10-07 ユーザー裁定）は増減では選べないので残す
     if (card.levels.some((l) => l.soulCoreRequired === true) && v.players[v.you].soulCore?.zone === "reserve" && reserve + field >= needs.cost + 1) {

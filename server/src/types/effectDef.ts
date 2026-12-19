@@ -94,7 +94,8 @@ export type EffectDef =
       }
     | {
           id: string
-          kind: "flashSummonFromHand" // 手札のこのカードをフラッシュで召喚できる（shared の activeFlashSummonFromHand）。【神速】としては扱わない（Q6291・Q16829）
+          kind: "flashSummonFromHand" // 手札/手元のこのカードをフラッシュで召喚できる（shared の activeFlashSummonFromHand）。【神速】としては扱わない（Q6291・Q16829）
+          from?: "hand" | "tegamoto" // 省略時は手札（"hand"）。手元専用（BS37-026・BS37-028 等）は "tegamoto"
           keyword?: Keyword // ラベル（【雷神速】"raishinsoku"・【神速封印】"fuuin" 等）
           levels: null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 省略時はフラッシュタイミング全般（【神速封印】Q16827）
@@ -108,12 +109,13 @@ export type EffectDef =
     | {
           id: string
           kind: "flashSummonFromHand"
+          from?: "hand" | "tegamoto"
           keyword?: Keyword
           levels: null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           condition?: { ownLifeLostThisTurn?: true; ownTrashAllColor?: Color; ownTrashHasFamily?: string; ownAllHaveTeam?: string; soulCoreIn?: SoulCoreZoneCond }
           costAs?: number
-          payment: "reserveOnly" // 召喚コストと上に置くコアをリザーブからのみ支払う
+          payment: "reserveOnly" // 召喚コストと上に置くコアをリザーブからのみ支払う（BS37-026・BS37-028 等）
           alsoInMainReserveOnly?: undefined
           then?: EffectAction
           oncePerTurn?: true
@@ -122,6 +124,7 @@ export type EffectDef =
     | {
           id: string
           kind: "flashSummonFromHand"
+          from?: "hand" | "tegamoto"
           keyword?: Keyword
           levels: null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
@@ -130,6 +133,19 @@ export type EffectDef =
           payment: "reserveOnly" // リザーブのみ支払い＋自分のメインステップでもリザーブのみ支払いなら then を発揮（【神速封印】Q16828）
           alsoInMainReserveOnly: true
           then: EffectAction
+          oncePerTurn?: true
+          onceScope?: "name"
+      }
+    | {
+          id: string
+          kind: "flashSummonFromHand"
+          from?: "hand" | "tegamoto"
+          keyword?: Keyword
+          levels: null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: { ownLifeLostThisTurn?: true; ownTrashAllColor?: Color; ownTrashHasFamily?: string; ownAllHaveTeam?: string; soulCoreIn?: SoulCoreZoneCond }
+          payment: "free" // コストを支払わずに召喚する（余分コスト summonSurcharge は払う・上に置くコアは通常どおり。BS35-033・確定規則133行）
+          then?: EffectAction
           oncePerTurn?: true
           onceScope?: "name"
       }
