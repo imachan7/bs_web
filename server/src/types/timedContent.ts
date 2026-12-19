@@ -46,6 +46,7 @@ export type TimedContent =
     | { type: "swapBattleBp" } // このバトルのBP比較で、バトルしている2体のBPを入れ替える（期間は battle のみ。使用者がバトルに参加していないと不発。compareBy があればそちらが優先）
     | { type: "invertBattleWinner" } // このバトルの解決で値が高い方が破壊される（期間は battle のみ。装甲では防げない）
     | { type: "symbolAdd"; color?: SymbolMark; count?: number; countCounter?: "uTriggerHits" | "lastDestroyedSymbols"; declared?: "match" } // 持っているシンボルと同じ色のシンボルを1つ追加する。color 指定時は、その色（または究極）を count 個（既定1）追加する（自分のスピリット1体を filter で選ぶ。26RBS03-X08）。countCounter＝uTrigger の withUTriggerHits がヒットした札の数へ解決する（BS28-X03）／lastDestroyedSymbols＝直前に破壊した個体のシンボル数（BS34-X06-2）
+    | { type: "symbolAddFromOwn"; filter: TargetFilter } // 自分の場の filter に合うスピリットすべてが持つシンボルをすべて追加する（PB16-DD01 光魔神。解決時に色別へ展開して symbolAdd として記録）
     | { type: "symbolSet"; color?: Color; count: number } // シンボルを◯色◯つとして扱う。color 省略時は対象が元々持つシンボルの1色目（kind:"symbolFix" と同じ読み）
     | { type: "symbolLoss"; color?: Color; symbol?: SymbolMark | "god"; anySymbol?: true } // 指定したシンボルを1つ失う。color を省くと使う人が色を選ぶ。anySymbol＝色だけでなく究極・神のシンボルも指定できる（BS33-009-2。Q5511）。選んだシンボルは symbol に焼き込む（god は現プールに持つカードが無く、指定できても失うものが無いだけ）
     | { type: "alsoCost"; cost: number } // 元のコストに加えて、このコストとしても扱う（PX19。tempAlsoCosts へ写す。元のコストは残る）
