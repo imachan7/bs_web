@@ -66,6 +66,7 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
                 ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
                 ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
                 ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
+                ...(action.exhausted ? { exhausted: true as const } : {}),
             }
             if (from === "hand") summonFreeFromHandIndex(state, pid, sourceName, j, action.skipTensho, opts)
             else summonFreeFromTrashIndex(state, pid, sourceName, j, { ...opts, ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}) })

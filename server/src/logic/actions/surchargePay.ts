@@ -34,6 +34,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         ...(action.paidWithSoulCore ? { paidWithSoulCore: true as const } : {}),
         ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
         ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
+        ...(action.exhausted ? { exhausted: true as const } : {}),
         ...(action.declinable ? { declinable: true as const } : {}),
         ...(action.then !== undefined ? { then: action.then } : {}),
         ...(action.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: action.thenTargetInstanceId } : {}),

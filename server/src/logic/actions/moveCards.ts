@@ -302,6 +302,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...(action.pay === "cost" ? { payCost: true as const, ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
             summonedBy: action.summonedBy ?? "freeEffect",
+            ...(action.exhausted ? { exhausted: true as const } : {}),
             surchargeBatch: true,
             ...declinableOf(action),
             ...(hostId !== undefined ? { braveTargetInstanceId: hostId } : {}),
@@ -310,8 +311,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
         })
         return zone.length < before || state.pendingChoice !== null
     }
-    // デッキからの召喚は公開ゾーン経由と同じ revealApplyOne に渡す（ブレイヴの合体・コスト支払い・【転召】をそこで持つ）。
-    // summonedBy は引き継がない
+    // デッキからの召喚は公開ゾーン経由と同じ revealApplyOne に渡す（ブレイヴの合体・コスト支払い・【転召】をそこで持つ）
     if (action.dest === "summon" && action.from === "deck") {
         if (card.type !== "spirit" && card.type !== "brave") return false
         ctx.resolve({
@@ -324,6 +324,8 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
             ...(action.skipTensho ? { tensho: "none" as const } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+            ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
+            ...(action.exhausted ? { exhausted: true as const } : {}),
             ...(hostId !== undefined ? { braveTargetInstanceId: hostId } : {}),
             ...(hostAsked ? { braveChoice: hostId !== undefined ? { hostId } : ("spirit" as const) } : {}),
             ...declinableOf(action),
@@ -335,6 +337,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
         const before = zone.length
         summonFreeFromTrashIndex(state, pid, sourceName, j, {
             ...(action.summonedBy ? { summonedBy: action.summonedBy } : {}),
+            ...(action.exhausted ? { exhausted: true as const } : {}),
             ...(action.pay === "cost" ? { payCost: true as const, ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
@@ -626,6 +629,8 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         ...(action.orHand ? { orHand: true as const } : {}),
         ...(isSummonMove(action) && action.returnToDeckBottomAtEndStep ? { returnToDeckBottomAtEndStep: true as const } : {}),
         ...(isSummonMove(action) && action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+        ...(isSummonMove(action) && action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
+        ...(isSummonMove(action) && action.exhausted ? { exhausted: true as const } : {}),
         ...(action.pay === "cost" && (dest === "summon" || dest === "summonOrPlace") ? { pay: "cost" as const } : {}),
         ...declinableOf(action),
     })
@@ -846,7 +851,7 @@ function moveCombineToEach(ctx: ActionCtx, action: MoveCardsSummonAction): void 
         // 合体先はホストごとに選んだ（選ばないホストには付けない）ので、入口のゲートは素通りする（#1476）
         for (const id of ids) noteBraveHostChoice(owner, id)
         const frames: EffectAction[] = [
-            ...done.map((p, k) => ({ type: "revealApplyOne", cardId: ids[k]!, srcPid: owner, fromDeck: true, dest: "summon", braveTargetInstanceId: p.hostId, braveChoice: { hostId: p.hostId } }) as EffectAction),
+            ...done.map((p, k) => ({ type: "revealApplyOne", cardId: ids[k]!, srcPid: owner, fromDeck: true, dest: "summon", braveTargetInstanceId: p.hostId, braveChoice: { hostId: p.hostId }, ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}), ...(action.exhausted ? { exhausted: true as const } : {}) }) as EffectAction),
             ...(done.length >= 2 ? [{ type: "summonBatchFlush" } as EffectAction] : []),
         ]
         resolveInOrder(state, frames, {
