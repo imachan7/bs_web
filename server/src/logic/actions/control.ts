@@ -1068,7 +1068,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     const soulMaintain = placeSoul || (paid?.soulMaintain ?? false)
     player.reserve -= maintain + cost - placedFromField - (soulMaintain ? 1 : 0)
     player.trashCores += cost
-    const inst = createSummoned(state, owner, cardId, maintain, "burst")
+    const inst = createSummoned(state, owner, cardId, maintain, "burst", undefined, action.exhausted)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     const combineHost = combineHostId !== undefined ? findSpiritAny(state, combineHostId)?.inst : undefined
     if (combineHost !== undefined) {

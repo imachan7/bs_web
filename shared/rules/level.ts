@@ -206,6 +206,9 @@ export function hasKeyword(cardId: string, keyword: Keyword | Keyword[]): boolea
             if (e.outsideFieldOnly) noteCoverage(e, "keyword")
             return true
         }
+        // openedBy / keywordRevealCostAs の keyword 欄は「どのキーワードでオープンされたか」で、
+        // そのキーワードを持つというラベルではない（#1563）
+        if (e.kind === "openedBy" || e.kind === "keywordRevealCostAs") return false
         const label = (e as { keyword?: Keyword }).keyword
         return label !== undefined && LABELED_KEYWORDS.has(label) && wanted.includes(label)
     })
