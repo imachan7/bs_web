@@ -49,8 +49,9 @@ export function moveSoulCoreFromFilterOk(
     return moveSoulCoreSourceInstance(state, owner, self, fromFilter) !== undefined
 }
 
-// to:"instance" の置き先候補。target:"self"＝効果発生源自身、それ以外は filter に合う
-// 自分のスピリット/ネクサス（アルティメットは候補に入らない。既存の候補の出し方そのまま）。
+// to:"instance" の置き先候補。target:"self"＝効果発生源自身、それ以外は destKind の種別で
+// 母集団を決めてから filter で絞る（destKind:"spirit" はネクサスを含めない。#1620）。
+// アルティメットは候補に入らない（既存の候補の出し方そのまま）。
 // 既にソウルコアが載っている個体は置き先にならない（移動にならないため）。
 // ハンドラ・pay の成立判定・pay の置き先と後半の組の判定が同じ候補を見るための共通の入口
 export function moveSoulCoreDestinationCandidates(
@@ -63,10 +64,14 @@ export function moveSoulCoreDestinationCandidates(
     const soul = player.soulCore
     if (soul === null) return []
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-    const ownInstances: CardInstance[] = [...player.field.spirits, ...player.field.nexuses]
-    return (
-        action.target === "self" ? (self ? [self] : []) : ownInstances.filter((inst) => matchesTarget(state, owner, inst, filter, self?.instanceId))
-    ).filter((inst) => !(soul.zone === "instance" && soul.instanceId === inst.instanceId))
+    if (action.target === "self") {
+        return (self ? [self] : []).filter((inst) => !(soul.zone === "instance" && soul.instanceId === inst.instanceId))
+    }
+    const ownInstances: CardInstance[] =
+        action.destKind === "spiritOrNexus" ? [...player.field.spirits, ...player.field.nexuses] : [...player.field.spirits]
+    return ownInstances
+        .filter((inst) => matchesTarget(state, owner, inst, filter, self?.instanceId))
+        .filter((inst) => !(soul.zone === "instance" && soul.instanceId === inst.instanceId))
 }
 
 const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {

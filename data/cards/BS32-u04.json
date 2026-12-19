@@ -418,11 +418,7 @@
             "type": "moveSoulCore",
             "from": "self",
             "to": "instance",
-            "filter": {
-              "kinds": [
-                "spirit"
-              ]
-            }
+            "destKind": "spirit"
           },
           "then": {
             "type": "removeCores",
