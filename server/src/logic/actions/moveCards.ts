@@ -162,7 +162,7 @@ function cardPickZone(action: MoveCards): "hand" | "deck" | "trash" | "tegamoto"
 // 候補（ゾーンのインデックス）。選び終わるまでゾーンは変わらないので、選択の途中でも同じ値になる
 export function moveCardCandidates(state: GameState, owner: PlayerId, action: MoveCards, targetInstanceId?: string, selfCardId?: string): number[] {
     if (isSummonMove(action) && action.picks !== undefined) {
-        const { picks, ...rest } = action
+        const { picks, picksOptional: _po, ...rest } = action
         return moveCardsPicksCandidates(picks, (p) => moveCardCandidates(state, owner, { ...rest, pick: p }, targetInstanceId, selfCardId))
     }
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
@@ -922,7 +922,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         return
     }
     if (isSummonMove(action) && (action.picks !== undefined || action.picksQueue !== undefined)) {
-        const { picks: _p, ...rest } = action
+        const { picks: _p, picksOptional: _po, ...rest } = action
         moveWithPicks(ctx, action, (p) => moveCardCandidates(state, owner, { ...rest, pick: p }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId))
         return
     }

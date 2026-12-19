@@ -29,10 +29,11 @@ import { card } from "../cardDb"
 import { isEndStepLocked } from "./endStepLock"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined, isImajinBrave } from "./imajin"
-import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, keywordGrantTargetMatches } from "./keywordState"
+import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, keywordGrantTargetMatches } from "./keywordState"
 import { hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan } from "./handImmunity"
+import { immunityGrantConditionMet } from "./immunityCondition"
 import { rensaIgnoresCondition } from "./rensa"
 import { boardResistanceAgainst, continuousEffectReaches, hasUntargetableConstraint } from "./resistance"
 import { isWaiting } from "./waiting"
@@ -40,7 +41,6 @@ import { handSizeOf, instanceSymbolCount } from "./symbols"
 import { ownFieldSymbolColors } from "../cost"
 import { cardNameContains, instMatchesCostFilter, matchesTarget, resolveSelfRelative } from "./targetFilter"
 import { lifeGuardBounds } from "./lifeGuard"
-import { selfHasSoulCore } from "./soulCore"
 import { uTriggerHittingNow } from "./uTrigger"
 export { hasArmorAgainst, hasHeavyArmorAgainst, hasSuperArmorAgainst, heavyArmorColorsOf, hasBraveImmuneAgainst } from "./armor"
 
@@ -1388,30 +1388,7 @@ function hasImmunityAgainst(
             // vanillaFilter（BS12-071未完成の古代戦艦：帆＝効果の記述を持たないスピリットのみ）
             if (effect.vanillaFilter === true && !instIsVanilla(inst)) continue
             if (effect.nameIncludes !== undefined && !effect.nameIncludes.some((n) => cardNameContains(inst, n))) continue
-            if (effect.condition) {
-                if ("selfRested" in effect.condition) {
-                    // BS25-038-1：回復状態の間だけ破壊を防ぐ（判定は破壊の瞬間の状態）
-                    if (source.isRested !== effect.condition.selfRested) continue
-                } else if ("selfHasSoulCore" in effect.condition) {
-                    // ソロパート（BSC23-001-2）：発生源自身に[ソウルコア]が置かれている間だけ防ぐ
-                    if (!selfHasSoulCore(board, source)) continue
-                } else if ("ownHasKeyword" in effect.condition) {
-                    // BS28-010：指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（checkAuraCondition の同名軸と同じ判定）
-                    const keyword = effect.condition.ownHasKeyword
-                    if (!player.field.spirits.some((s) => spiritHasKeywordOrLabel(board, ownerPid, s, keyword))) continue
-                } else {
-                    const { cost, count } = effect.condition.ownCostCountAtLeast
-                    // 場のスピリットのコストを条件にする判定なので、道化師クランの付与コストも見る（instHasCost）
-                    const matchCount = countSpiritsWeighted(
-                        board,
-                        ownerPid,
-                        ownerPid,
-                        (s) => instHasCost(s, cost),
-                        card(source.cardId).type,
-                    )
-                    if (matchCount < count) continue
-                }
-            }
+            if (effect.condition && !immunityGrantConditionMet(board, ownerPid, source, effect.condition)) continue
             noteCoverage(effect, "immunityGrant")
             return true
         }

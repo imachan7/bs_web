@@ -2,6 +2,7 @@
 import { handIgnoresBan } from "./rules/handImmunity"
 import { instColors } from "./rules/level"
 import { noteCoverage } from "./coverage"
+import { unknownCondition } from "./unknownCondition"
 // 軽減シンボル・コスト修正・マジック使用制約・無償化の判定を一本化する。
 // クライアントは「軽減後のコスト表示」と「使用可能ハイライト」にこれを使うため、
 // サーバーと実装がズレると『使えるのに使えないように見える』表示バグになる（旧 renderer のミラーで実在した）。
@@ -11,6 +12,7 @@ import type { CardPick } from "../server/src/types/effectAction"
 import type { Board } from "./board"
 import { card } from "./cardDb"
 import { entryActive } from "./rules/effectStop"
+import { soulCoreInZone } from "./rules/soulCore"
 import { cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs } from "./rules"
 
 // コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
@@ -97,19 +99,7 @@ function costModSum(
         // turn（ステップ不問。BS15-068要塞都市ナウマンシティーLv2：見出しが『相手のターン』のみ）
         if (effect.turn === "own" && pid !== board.turnPlayer) return 0
         if (effect.turn === "opponent" && pid === board.turnPlayer) return 0
-        if (effect.condition) {
-            if ("ownFamilyCountAtLeast" in effect.condition) {
-                // 魔力満ちる泉：発生源の持ち主のフィールドに指定系統のスピリットがcount体以上のときのみ
-                const { family, count } = effect.condition.ownFamilyCountAtLeast
-                const owned = board.players[pid].field.spirits.filter((s) =>
-                    matchesFamilyFilter(board, pid, s, family),
-                ).length
-                if (owned < count) return 0
-            } else if ("opponentFieldColorsAtLeast" in effect.condition) {
-                // BS15共通器：虚神。発生源の持ち主から見た相手フィールドの色の種類数がこれ以上のときのみ
-                if (opponentFieldColorCount(board, pid) < effect.condition.opponentFieldColorsAtLeast) return 0
-            }
-        }
+        if (effect.condition && !costModAddConditionMet(board, pid, effect.condition)) return 0
         // beforeReduction が今回集計したい枝と一致するものだけを合計する（省略時=false は従来どおり後で足す枝）
         if ((effect.beforeReduction === true) !== beforeReduction) return 0
         const amt =
@@ -242,32 +232,7 @@ export function reductionGrantSymbols(
                     : [effect.familyFilter]
                 if (!families.some((f) => cardData.family.includes(f))) continue
             }
-            if (effect.condition) {
-                if ("ownColorSpiritsAtLeast" in effect.condition) {
-                    // ティ・ターニャ：ネクサスを数えず、指定色のスピリット数のみで判定
-                    const { color, count } = effect.condition.ownColorSpiritsAtLeast
-                    const total = board.players[pid].field.spirits.filter((s) =>
-                        instHasColor(s, color),
-                    ).length
-                    if (total < count) continue
-                } else if ("opponentFieldColorsAtLeast" in effect.condition) {
-                    // BS15共通器：BS15-070風吹くロリポップ高地
-                    if (
-                        opponentFieldColorCount(board, pid, effect.condition.spiritsOnly === true) <
-                        effect.condition.opponentFieldColorsAtLeast
-                    ) {
-                        continue
-                    }
-                } else if ("opponentBurstSet" in effect.condition) {
-                    // BS25-078-1：相手がバーストをセットしている／していない間だけ付与
-                    const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
-                    if (board.players[oppPid].burstSet !== effect.condition.opponentBurstSet) continue
-                } else {
-                    const { color, count } = effect.condition.ownColorTotalAtLeast
-                    const total = sources.filter((s) => instHasColor(s, color)).length
-                    if (total < count) continue
-                }
-            }
+            if (effect.condition && !reductionGrantConditionMet(board, pid, effect.condition)) continue
             // 器BJ：symbolCountFromFamily＝固定1組ではなく、持ち主のフィールドの指定系統スピリット数ぶん繰り返す
             const repeated: Color[] = effect.symbolCountFromFamily
                 ? new Array(
@@ -287,11 +252,8 @@ export function reductionGrantSymbols(
         if (effect.kind !== "reductionGrant" || !effect.selfOnly) continue
         if (zoneSpiritEffectsDisabled(board, cardData.cardId)) continue
         if (noReductionGrantFrom(board, cardData.type)) continue
-        // BS25-078-1：selfOnly の付与にも condition（opponentBurstSet）を効かせる
-        if (effect.condition && "opponentBurstSet" in effect.condition) {
-            const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
-            if (board.players[oppPid].burstSet !== effect.condition.opponentBurstSet) continue
-        }
+        // BS25-078-1：selfOnly の付与にも condition を効かせる（通常形と同じ1関数。#1523 PR3 C-5）
+        if (effect.condition && !reductionGrantConditionMet(board, pid, effect.condition)) continue
         const repeated: Color[] = effect.symbolCountFromFamily
             ? new Array(
                   board.players[pid].field.spirits.filter((s) =>
@@ -625,71 +587,134 @@ function ownFieldHasNamesMet(board: Board, pid: PlayerId, names: string[]): bool
     return names.every((name) => board.players[pid].field.spirits.some((sp) => cardNameIs(sp, name)))
 }
 
-// scope:"self" のコスト置換の condition（手札の自身形と、F6 のトラッシュの自身形で共通）
-function costSetSelfConditionMet(
+// cost 系4種（costMod 加算／costMod 置換／reductionGrant／selfSummonCost）の condition 判定。
+// 型ごとに1関数に寄せ、末尾の網羅検査で軸の書き忘れを型検査で落とす（#1523 PR3）。
+// pid は発生源の持ち主（selfSummonCost は召喚しようとするプレイヤー）
+function costModAddConditionMet(
     board: Board,
     pid: PlayerId,
-    effect: Extract<EffectDef, { kind: "costMod"; mode: "set" }>,
+    cond: NonNullable<Extract<EffectDef, { kind: "costMod"; mode?: undefined }>["condition"]>,
 ): boolean {
-    if (effect.condition !== undefined && "ownNexusAtLeast" in effect.condition) {
-        if (countNexusesWeighted(board, pid) < effect.condition.ownNexusAtLeast) return false
+    if ("soulCoreIn" in cond) {
+        return soulCoreInZone(board, pid, cond.soulCoreIn)
+    } else if ("ownFamilyCountAtLeast" in cond) {
+        // 魔力満ちる泉：発生源の持ち主のフィールドに指定系統のスピリットがcount体以上のときのみ
+        const { family, count } = cond.ownFamilyCountAtLeast
+        const owned = board.players[pid].field.spirits.filter((s) => matchesFamilyFilter(board, pid, s, family)).length
+        return owned >= count
+    } else if ("opponentFieldColorsAtLeast" in cond) {
+        // BS15共通器：虚神。発生源の持ち主から見た相手フィールドの色の種類数がこれ以上のときのみ
+        return opponentFieldColorCount(board, pid) >= cond.opponentFieldColorsAtLeast
     }
-    // BS11-X03 星騎士ハーキュリーΩ：自分のライフが3以下の間だけ
-    if (effect.condition !== undefined && "ownLifeAtMost" in effect.condition) {
-        if (board.players[pid].life > effect.condition.ownLifeAtMost) return false
-    }
-    // BS12-016骸巨人ギ・ガッシャ：自分のトラッシュに指定系統（配列＝OR）を持つスピリットカードがcount枚以上
-    if (effect.condition !== undefined && "ownTrashFamilyCountAtLeast" in effect.condition) {
-        const { family, count } = effect.condition.ownTrashFamilyCountAtLeast
+    const _exhaustive: never = cond
+    return unknownCondition("costMod", _exhaustive)
+}
+
+// コスト置換（mode:"set"）の condition。自身形（scope:"self"）と場の発生源形で共通
+// （場形は以前3軸だけ判定していた。#1523 PR3 C-4 で全軸に寄せた。現行カードへの影響は0枚）
+function costModSetConditionMet(
+    board: Board,
+    pid: PlayerId,
+    cond: NonNullable<Extract<EffectDef, { kind: "costMod"; mode: "set" }>["condition"]>,
+): boolean {
+    if ("soulCoreIn" in cond) {
+        return soulCoreInZone(board, pid, cond.soulCoreIn)
+    } else if ("ownNexusAtLeast" in cond) {
+        return countNexusesWeighted(board, pid) >= cond.ownNexusAtLeast
+    } else if ("ownLifeAtMost" in cond) {
+        // BS11-X03 星騎士ハーキュリーΩ：自分のライフが3以下の間だけ
+        return board.players[pid].life <= cond.ownLifeAtMost
+    } else if ("ownTrashFamilyCountAtLeast" in cond) {
+        // BS12-016骸巨人ギ・ガッシャ：自分のトラッシュに指定系統（配列＝OR）を持つスピリットカードがcount枚以上
+        const { family, count } = cond.ownTrashFamilyCountAtLeast
         const wanted = Array.isArray(family) ? family : [family]
         const trashCount = board.players[pid].trashCards.filter((id) => {
             const c = card(id)
             return c.type === "spirit" && wanted.some((f) => c.family.includes(f))
         }).length
-        if (trashCount < count) return false
-    }
-    // BS15共通器：虚神。発生源の持ち主が自分のバーストをセットしている間（true）／していない間（false）だけ
-    if (effect.condition !== undefined && "ownBurstSet" in effect.condition) {
-        if (board.players[pid].burstSet !== effect.condition.ownBurstSet) return false
-    }
-    if (effect.condition !== undefined && "opponentSpiritCostAtMost" in effect.condition) {
-        const max = effect.condition.opponentSpiritCostAtMost
+        return trashCount >= count
+    } else if ("ownBurstSet" in cond) {
+        // BS15共通器：虚神。発生源の持ち主が自分のバーストをセットしている間（true）／していない間（false）だけ
+        return board.players[pid].burstSet === cond.ownBurstSet
+    } else if ("opponentSpiritCostAtMost" in cond) {
         const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
-        if (!board.players[oppPid].field.spirits.some((s) => instMatchesCostFilter(s, { max }))) return false
-    }
-    if (effect.condition !== undefined && "ownNoSpirit" in effect.condition) {
-        if (board.players[pid].field.spirits.length > 0) return false
-    }
-    // BS24-010：自分のアルティメットがいる間だけ（アルティメットはスピリットとは別置き。ULTIMATE_PLAN B1・B7）
-    if (effect.condition !== undefined && "ownUltimateAtLeast" in effect.condition) {
-        const { ownUltimateAtLeast, color } = effect.condition
+        return board.players[oppPid].field.spirits.some((sp) => instMatchesCostFilter(sp, { max: cond.opponentSpiritCostAtMost }))
+    } else if ("ownNoSpirit" in cond) {
+        return board.players[pid].field.spirits.length === 0
+    } else if ("ownUltimateAtLeast" in cond) {
+        // BS24-010：自分のアルティメットがいる間だけ（アルティメットはスピリットとは別置き。ULTIMATE_PLAN B1・B7）
         // color（BS25-007「自分の赤のアルティメットがいる間」）：instHasColor は合体で増えた色も見る
-        if (board.players[pid].field.ultimates.filter((u) => color === undefined || instHasColor(u, color)).length < ownUltimateAtLeast) return false
+        const { ownUltimateAtLeast, color } = cond
+        return board.players[pid].field.ultimates.filter((u) => color === undefined || instHasColor(u, color)).length >= ownUltimateAtLeast
+    } else if ("ownFamilyCountAtLeast" in cond) {
+        const { family, count } = cond.ownFamilyCountAtLeast
+        return board.players[pid].field.spirits.filter((sp) => matchesFamilyFilter(board, pid, sp, family)).length >= count
+    } else if ("ownColorSpiritsAtLeast" in cond) {
+        // BS30-020-1：自分の指定色のスピリットがいる間だけ。色で数える（シンボル追加だけの
+        // ウバタマンは青のスピリットではない。Q5213）。reductionGrant の同名軸と同じ数え方
+        const { color, count } = cond.ownColorSpiritsAtLeast
+        return board.players[pid].field.spirits.filter((sp) => instHasColor(sp, color)).length >= count
+    } else if ("ownSpiritWithColorOtherThan" in cond) {
+        // BS31-XX02-1：指定色でない色を持つ自分のスピリットがいる間だけ。指定色を含む多色も
+        // その色を持つので数える（Q5349）。アルティメット・ネクサスは数えず、色を失った個体も数えない
+        const color = cond.ownSpiritWithColorOtherThan
+        return board.players[pid].field.spirits.some((sp) => instColors(sp).some((c) => c !== color))
+    } else if ("ownFieldNameAtLeast" in cond) {
+        // F29（BSC19-012-1）：名前条件の自分のスピリットが count 体以上いる間だけ
+        return ownFieldNameAtLeastMet(board, pid, cond.ownFieldNameAtLeast)
+    } else if ("ownFieldHasNames" in cond) {
+        return ownFieldHasNamesMet(board, pid, cond.ownFieldHasNames)
     }
-    if (effect.condition !== undefined && "ownFamilyCountAtLeast" in effect.condition) {
-        const { family, count } = effect.condition.ownFamilyCountAtLeast
-        if (board.players[pid].field.spirits.filter((s) => matchesFamilyFilter(board, pid, s, family)).length < count) return false
+    const _exhaustive: never = cond
+    return unknownCondition("costMod set", _exhaustive)
+}
+
+// reductionGrant の condition。通常形と selfOnly 形で共通
+// （selfOnly 形は以前 opponentBurstSet だけ判定していた。#1523 PR3 C-5 で全軸に寄せた。現行カードへの影響は0枚）
+function reductionGrantConditionMet(
+    board: Board,
+    pid: PlayerId,
+    cond: NonNullable<Extract<EffectDef, { kind: "reductionGrant" }>["condition"]>,
+): boolean {
+    if ("ownColorTotalAtLeast" in cond) {
+        const { color, count } = cond.ownColorTotalAtLeast
+        // スピリット+ネクサス合計。発生源一覧（effectSources）で数える従来の数え方のまま
+        return effectSources(board, pid).filter((src) => instHasColor(src, color)).length >= count
+    } else if ("ownColorSpiritsAtLeast" in cond) {
+        // ティ・ターニャ：ネクサスを数えず、指定色のスピリット数のみで判定
+        const { color, count } = cond.ownColorSpiritsAtLeast
+        return board.players[pid].field.spirits.filter((sp) => instHasColor(sp, color)).length >= count
+    } else if ("opponentFieldColorsAtLeast" in cond) {
+        // BS15共通器：BS15-070風吹くロリポップ高地
+        return opponentFieldColorCount(board, pid, cond.spiritsOnly === true) >= cond.opponentFieldColorsAtLeast
+    } else if ("opponentBurstSet" in cond) {
+        // BS25-078-1：相手がバーストをセットしている／していない間だけ付与
+        const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
+        return board.players[oppPid].burstSet === cond.opponentBurstSet
     }
-    // BS30-020-1：自分の指定色のスピリットがいる間だけ。色で数える（シンボル追加だけの
-    // ウバタマンは青のスピリットではない。Q5213）。reductionGrant の同名軸と同じ数え方
-    if (effect.condition !== undefined && "ownColorSpiritsAtLeast" in effect.condition) {
-        const { color, count } = effect.condition.ownColorSpiritsAtLeast
-        if (board.players[pid].field.spirits.filter((s) => instHasColor(s, color)).length < count) return false
+    const _exhaustive: never = cond
+    return unknownCondition("reductionGrant", _exhaustive)
+}
+
+function selfSummonCostConditionMet(
+    board: Board,
+    pid: PlayerId,
+    cond: NonNullable<Extract<EffectDef, { kind: "selfSummonCost" }>["condition"]>,
+): boolean {
+    const me = board.players[pid]
+    if ("ownAttacksAtLeast" in cond) {
+        return board.turnPlayer === pid && board.attacksThisTurn >= cond.ownAttacksAtLeast
+    } else if ("ownMagicUsedThisTurn" in cond) {
+        return (board.magicIdsUsedThisTurn?.[pid] ?? []).some((id) => cardMatchesSummonPick(card(id), cond.ownMagicUsedThisTurn))
+    } else if ("ownTrashAllColor" in cond) {
+        return me.trashCards.every((id) => cardHasColor(card(id), cond.ownTrashAllColor))
+    } else if ("ownEffectDestroyedOwnSpirit" in cond) {
+        return (board.ownSpiritDestroyedByOwnEffectColors?.[pid]?.length ?? 0) > 0
+    } else if ("ownFieldNameAtLeast" in cond) {
+        return ownFieldNameAtLeastMet(board, pid, cond.ownFieldNameAtLeast)
     }
-    // BS31-XX02-1：指定色でない色を持つ自分のスピリットがいる間だけ。指定色を含む多色も
-    // その色を持つので数える（Q5349）。アルティメット・ネクサスは数えず、色を失った個体も数えない
-    if (effect.condition !== undefined && "ownSpiritWithColorOtherThan" in effect.condition) {
-        const color = effect.condition.ownSpiritWithColorOtherThan
-        if (!board.players[pid].field.spirits.some((s) => instColors(s).some((c) => c !== color))) return false
-    }
-    // F29（BSC19-012-1）：名前条件の自分のスピリットが count 体以上いる間だけ
-    if (effect.condition !== undefined && "ownFieldNameAtLeast" in effect.condition) {
-        if (!ownFieldNameAtLeastMet(board, pid, effect.condition.ownFieldNameAtLeast)) return false
-    }
-    if (effect.condition !== undefined && "ownFieldHasNames" in effect.condition) {
-        if (!ownFieldHasNamesMet(board, pid, effect.condition.ownFieldHasNames)) return false
-    }
-    return true
+    const _exhaustive: never = cond
+    return unknownCondition("selfSummonCost", _exhaustive)
 }
 
 function zoneCardNameIs(board: Board, cardData: CardData, name: string): boolean {
@@ -723,7 +748,7 @@ export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, 
         if (!effect.zones?.includes(zone)) continue
         if (zoneSpiritEffectsDisabled(board, cardData.cardId)) continue
         if (effect.phaseTurn !== undefined && !inPhaseTurn(board, pid, effect.phaseTurn)) continue
-        if (!costSetSelfConditionMet(board, pid, effect)) continue
+        if (effect.condition && !costModSetConditionMet(board, pid, effect.condition)) continue
         noteCoverage(effect, "costMod")
         takeSelf(effect.setToCounter === "ownLife" ? board.players[pid].life : effect.setTo)
     }
@@ -734,15 +759,7 @@ export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, 
             if (!effect.zones?.includes(zone)) continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue
-            if (effect.condition !== undefined && "ownBurstSet" in effect.condition) {
-                if (board.players[pid].burstSet !== effect.condition.ownBurstSet) continue
-            }
-            if (effect.condition !== undefined && "ownFieldNameAtLeast" in effect.condition) {
-                if (!ownFieldNameAtLeastMet(board, pid, effect.condition.ownFieldNameAtLeast)) continue
-            }
-            if (effect.condition !== undefined && "ownFieldHasNames" in effect.condition) {
-                if (!ownFieldHasNamesMet(board, pid, effect.condition.ownFieldHasNames)) continue
-            }
+            if (effect.condition && !costModSetConditionMet(board, pid, effect.condition)) continue
             if (effect.familyFilter !== undefined) {
                 const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
                 if (!wanted.some((f) => cardData.family.includes(f))) continue
@@ -831,7 +848,7 @@ export function costSetOverride(
                 if (effect.anyZone !== true) continue
             } else if (zone !== "deck" || !effect.zones.includes(zone)) continue
         } else if (zone !== "hand" && effect.anyZone !== true) continue
-        if (!costSetSelfConditionMet(board, pid, effect)) continue
+        if (effect.condition && !costModSetConditionMet(board, pid, effect.condition)) continue
         noteCoverage(effect, "costMod")
         const selfSetTo = effect.setToCounter === "ownLife" ? board.players[pid].life : effect.setTo
         if (result === undefined || selfSetTo < result) result = selfSetTo
@@ -857,18 +874,7 @@ export function costSetOverride(
             if (effect.scope === "self") continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue
-            // BS15共通器：虚神（フィールド発生源版。effectSources(board, pid) は pid 自身の発生源なので、
-            // source の持ち主は常に pid と一致する）
-            if (effect.condition !== undefined && "ownBurstSet" in effect.condition) {
-                if (board.players[pid].burstSet !== effect.condition.ownBurstSet) continue
-            }
-            // F29：場の発生源版でも名前条件を読む（ネクサス配置コストへの経路も同じ effectiveCost）
-            if (effect.condition !== undefined && "ownFieldNameAtLeast" in effect.condition) {
-                if (!ownFieldNameAtLeastMet(board, pid, effect.condition.ownFieldNameAtLeast)) continue
-            }
-            if (effect.condition !== undefined && "ownFieldHasNames" in effect.condition) {
-                if (!ownFieldHasNamesMet(board, pid, effect.condition.ownFieldHasNames)) continue
-            }
+            if (effect.condition && !costModSetConditionMet(board, pid, effect.condition)) continue
             if (effect.familyFilter !== undefined) {
                 const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
                 if (!wanted.some((f) => cardData.family.includes(f))) continue
@@ -964,19 +970,11 @@ export function exSymbolsOfTrashCard(board: Board, pid: PlayerId, index: number)
 // kind:"selfSummonCost"（手札のこのカードの召喚コスト注記）のうち、条件を満たす mode のもの。
 // viaSoryo 付きは【操霊】での召喚（effectiveCost の viaSoryo 引数）のときだけ有効
 function selfSummonCostNotes(board: Board, pid: PlayerId, cardData: CardData, mode: string, viaSoryo: boolean) {
-    const me = board.players[pid]
     if (zoneSpiritEffectsDisabled(board, cardData.cardId)) return []
     return cardData.effects.flatMap((e) => {
         if (e.kind !== "selfSummonCost" || e.mode !== mode) return []
         if (e.viaSoryo && !viaSoryo) return []
-        const c = e.condition
-        if (c !== undefined) {
-            if ("ownAttacksAtLeast" in c && !(board.turnPlayer === pid && board.attacksThisTurn >= c.ownAttacksAtLeast)) return []
-            if ("ownMagicUsedThisTurn" in c && !(board.magicIdsUsedThisTurn?.[pid] ?? []).some((id) => cardMatchesSummonPick(card(id), c.ownMagicUsedThisTurn))) return []
-            if ("ownTrashAllColor" in c && !me.trashCards.every((id) => cardHasColor(card(id), c.ownTrashAllColor))) return []
-            if ("ownEffectDestroyedOwnSpirit" in c && !(board.ownSpiritDestroyedByOwnEffectColors?.[pid]?.length)) return []
-            if ("ownFieldNameAtLeast" in c && !ownFieldNameAtLeastMet(board, pid, c.ownFieldNameAtLeast)) return []
-        }
+        if (e.condition && !selfSummonCostConditionMet(board, pid, e.condition)) return []
         if (e.oncePerTurnName && (board.selfSummonCostUsedNames?.[pid] ?? []).includes(cardData.name)) return []
         noteCoverage(e, "selfSummonCost")
         return [e]

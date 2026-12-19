@@ -7,16 +7,14 @@ import { coreGainAllowed } from "./coreGainCap"
 import { coreRemovalAllowed } from "./coreGate"
 import { entryActive, hasCombinedEffectsUsable } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
-import { unknownConditionReason } from "../../../shared/unknownCondition"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { moveCardCandidates } from "./actions/moveCards"
-import type { ActivatedCondition, CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, PaySource, PlayerId, TimedContent } from "../type"
+import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, PaySource, PlayerId, TimedContent } from "../type"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summon"
 import { summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
 import { summonExtraDiscardPlan } from "./summonCostRules"
 import { normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance } from "./soulCore"
-import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
-import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
+import { activatedConditionDenial } from "../../../shared/rules/activatedCondition"
 import {
     committedSummonReserve,
     coresForLevel,
@@ -31,7 +29,7 @@ import {
     placedCoresForSummon,
     findBattler,
 } from "./GameState"
-import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveBothSlotsMet, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isImajinBrave, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostsOf, imajinFreeSlots, canSwapImajinSlot, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk } from "../../../shared/rules"
+import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isImajinBrave, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostsOf, imajinFreeSlots, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk, canSwapImajinSlot } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, flashHandSummonKind, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
@@ -62,7 +60,7 @@ import {
 } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 export { effectiveCost }
-import { boardResistanceAgainst, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, timedAllFlashLocked, timedContentsOn, timedPlayerRules, magicUseBanKind, braveKeepCores, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
+import { boardResistanceAgainst, timedAllFlashLocked, timedContentsOn, timedPlayerRules, magicUseBanKind, braveKeepCores, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
 import {
     activeConstraints,
     effectiveBp,
@@ -1140,66 +1138,6 @@ export function validateAwaken(
     if (from.cores < count) return "移動元のコアが足りません"
     if (coreRemovalAllowed(state, { ownerPid: pid, target: from, amount: count, cause: "effect", actorPid: pid }) < count) return "そのスピリットのコアは取り除けません"
     return null
-}
-
-function activatedConditionDenial(
-    state: GameState,
-    pid: PlayerId,
-    inst: CardInstance,
-    host: CardInstance,
-    cond: ActivatedCondition,
-): string | null {
-    if (cond === "selfInBattle") {
-        if (
-            !state.battle ||
-            (state.battle.attackerInstanceId !== host.instanceId &&
-                state.battle.blockerInstanceId !== host.instanceId)
-        ) {
-            return "このスピリットはバトルに参加していません"
-        }
-        return null
-    }
-    if (cond === "selfAttacking") {
-        if (!state.battle || state.battle.attackerInstanceId !== host.instanceId) {
-            return "このスピリットのアタック中しか発動できません"
-        }
-        return null
-    }
-    if (cond === "selfBlocking") {
-        if (!state.battle || state.battle.blockerInstanceId !== host.instanceId) {
-            return "このスピリットのブロック中しか発動できません"
-        }
-        return null
-    }
-    if ("ownAllHaveTeam" in cond) {
-        return ownAllHaveTeam(state, pid, cond.ownAllHaveTeam) ? null : "自分のスピリット/ネクサスすべてが指定チームを持っていません"
-    }
-    if ("ownAllHaveFamily" in cond) {
-        return ownAllHaveFamily(state, pid, cond.ownAllHaveFamily) ? null : "自分のスピリット/ネクサスすべてが指定系統を持っていません"
-    }
-    if ("ownTeamAtLeast" in cond) {
-        return ownTeamAtLeast(state, pid, cond.ownTeamAtLeast, getCard(inst.cardId).type) ? null : "条件となるチーム所属の自分のスピリットが足りません"
-    }
-    if ("selfHasSoulCore" in cond) {
-        return selfHasSoulCore(state, inst) ? null : "このカードに[ソウルコア]が置かれていません"
-    }
-    if ("soulCoreIn" in cond) {
-        return soulCoreInZone(state, pid, cond.soulCoreIn) ? null : "[ソウルコア]が条件の場所にありません"
-    }
-    if ("ownKeishoExcludedTeamAtLeast" in cond) {
-        return keishoExcludedTeamAtLeast(state, cond.ownKeishoExcludedTeamAtLeast) ? null : "この継召で除外したチーム所属カードが条件に足りません"
-    }
-    if ("selfRested" in cond) {
-        return inst.isRested ? null : "この効果は疲労状態のときしか使えません"
-    }
-    if ("summonedBy" in cond) {
-        return inst.summonedBy === cond.summonedBy ? null : "このスピリットはこの効果が要求する経路で召喚されていません"
-    }
-    if ("braveBothSlots" in cond) {
-        return braveBothSlotsMet(state, pid, inst, cond.braveBothSlots) ? null : "異魔神ブレイヴの左右の合体元が条件を満たしていません"
-    }
-    const _exhaustive: never = cond
-    return unknownConditionReason("activated", _exhaustive)
 }
 
 export function validateActivateAbility(

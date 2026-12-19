@@ -398,5 +398,970 @@
         ]
       }
     ]
+  },
+  {
+    "cardId": "BS35-001",
+    "name": "ツノマウス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 1,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【封印時】\nLv1･Lv2『このスピリットのアタック時』\nこのスピリットをBP+15000する。",
+    "effects": [
+      {
+        "id": "BS35-001-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amount": 15000,
+          "condition": {
+            "soulCoreIn": {
+              "whose": "own",
+              "zone": "life"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-011",
+    "name": "戊の戦馬サラブレード",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 9,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "十冠",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "red",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP合計20000まで、相手のスピリット/アルティメットを好きなだけ破壊する。\n【封印時】\nLv2『このスピリットのアタック時』\n相手のライフが減ったとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS35-011-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": "any",
+          "budget": {
+            "by": "bp",
+            "amount": 20000
+          },
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS35-011-e2",
+        "kind": "fieldEvent",
+        "event": "opponentLifeDamaged",
+        "levels": [
+          2
+        ],
+        "duringSelfAttack": true,
+        "selfMode": "source",
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-029",
+    "name": "乙騎士エウロス・ファルコン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "十冠",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\nボイドからコア1個をこのスピリットに置くことができる。\nそうしたとき、相手のスピリット1体を疲労させる。\nLv2\nコスト2以下の相手のスピリットすべては回復できない。\n《封印時》さらに、コスト2以下の相手のスピリットすべてはブロックできない。",
+    "effects": [
+      {
+        "id": "BS35-029-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "target": "self",
+            "count": 1
+          },
+          "then": {
+            "type": "exhaust",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS35-029-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "cantRefresh",
+          "side": "opponent",
+          "target": {
+            "cost": {
+              "max": 2
+            }
+          }
+        }
+      },
+      {
+        "id": "BS35-029-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          2
+        ],
+        "target": "opponentAll",
+        "filter": {
+          "cost": {
+            "max": 2
+          }
+        },
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "constraint": {
+          "type": "cantBlock"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-031",
+    "name": "辛騎士ヴァン・イーグル",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "十冠",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【封印時】\nLv1･Lv2\n系統：「爪鳥」を持つ自分のスピリットすべてに“『このスピリットのアタック時』相手はバーストを発動できない”を与える。\nLv1･Lv2『このスピリットのアタック/ブロック時』\nバトル終了時、ターンに1回、このスピリットは回復する。\nLv2『このスピリットのアタック/ブロック時』\n相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS35-031-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "attacker",
+          "ownBattler": {
+            "family": "爪鳥"
+          }
+        }
+      },
+      {
+        "id": "BS35-031-e2",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attackOrBlock",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "oncePerTurn": true,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      },
+      {
+        "id": "BS35-031-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS35-031-e4",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-036",
+    "name": "乙機兵メェーシア",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手のアタックステップ開始時』\n相手のスピリット1体を指定できる。\nそのスピリットは、このステップの最初に可能ならアタックする。\nLv2･Lv3『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。\n【封印時】\nLv2･Lv3\nこのスピリットをBP+6000する。",
+    "effects": [
+      {
+        "id": "BS35-036-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "opponent",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "mustAttack"
+            }
+          ],
+          "duration": "firstAttack",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS35-036-e2",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "constraint": {
+          "type": "canBlockWhileRested"
+        }
+      },
+      {
+        "id": "BS35-036-e3",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 6000,
+          "condition": {
+            "soulCoreIn": {
+              "whose": "own",
+              "zone": "life"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-077",
+    "name": "No.33 ヒルマウンテン",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nお互い、系統：「爪鳥」を持たないコスト4以下のスピリットカードを召喚するとき、疲労状態で召喚する。\n【封印時】\nLv2『自分のアタックステップ』\n系統：「爪鳥」を持つ自分のスピリットが、BPを比べ相手のスピリットだけを破壊したとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS35-077-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "summonExhausted",
+          "cardTypes": [
+            "spirit"
+          ],
+          "familyExclude": "爪鳥",
+          "costFilter": {
+            "max": 4
+          }
+        }
+      },
+      {
+        "id": "BS35-077-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBattleWon",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "selfMode": "source",
+        "subjectFilter": {
+          "family": "爪鳥"
+        },
+        "partnerFilter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-091",
+    "name": "パワーオブウィンド",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、自分のスピリットすべてをBP+3000する。\n《封印時》かわりに、このターンの間、自分のスピリットすべてをBP+10000する。",
+    "effects": [
+      {
+        "id": "BS35-091-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "soulCoreIn": {
+              "whose": "own",
+              "zone": "life"
+            }
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "bp",
+                "amount": 10000
+              }
+            ],
+            "duration": "turn",
+            "all": true,
+            "side": "own"
+          },
+          "else": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "bp",
+                "amount": 3000
+              }
+            ],
+            "duration": "turn",
+            "all": true,
+            "side": "own"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-093",
+    "name": "ゲイルロードフィニッシュ",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット/アルティメット2体を疲労させる。\n《封印中》その後、疲労状態の相手のスピリット/アルティメットすべてを手札に戻す。",
+    "effects": [
+      {
+        "id": "BS35-093-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 2,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "soulCoreIn": {
+                  "whose": "own",
+                  "zone": "life"
+                }
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "count": 1,
+                "all": true,
+                "filter": {
+                  "rested": true,
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-096",
+    "name": "ドリームスラッシュ",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット/アルティメット1体を手札に戻す。\n《封印時》さらに、自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "BS35-096-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "soulCoreIn": {
+                  "whose": "own",
+                  "zone": "life"
+                }
+              },
+              "then": {
+                "type": "refresh",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-005",
+    "name": "甲の使徒レーディア",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "十冠",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにあるスピリットカード/ブレイヴカード1枚を手札に戻す。\n【封印中】\nLv1･Lv2\n系統：「神皇」/「十冠」を持つ自分のスピリットすべては、相手の効果で破壊されたとき、疲労状態でフィールドに残せる。",
+    "effects": [
+      {
+        "id": "BS35-005-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": 1,
+          "dest": "hand",
+          "pick": {
+            "cardType": [
+              "spirit",
+              "brave"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS35-005-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "ownAll",
+        "filter": {
+          "family": [
+            "神皇",
+            "十冠"
+          ]
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "revived": {
+          "rested": true
+        },
+        "optional": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-039",
+    "name": "己械人アイベリクセン -機獣モード-",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のスピリット1体を手札に戻す。\n【封印時】\nLv1･Lv2\nこのスピリットに白のシンボル1つを追加する。\nLv2『相手によるこのスピリットの破壊時』\n自分の手札/トラッシュにある[己械人アイベリクセン]1枚を召喚できる。",
+    "effects": [
+      {
+        "id": "BS35-039-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS35-039-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "color": "white",
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        }
+      },
+      {
+        "id": "BS35-039-e3",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "alsoFrom": "trash",
+          "count": 1,
+          "dest": "summon",
+          "declinable": true,
+          "pick": {
+            "nameIncludes": "己械人アイベリクセン"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-079",
+    "name": "No.44 ビッグミニット",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『お互いのアタックステップ』\n相手のスピリット/アルティメットを手札に戻したとき、ボイドからコア1個を自分のスピリットに置く。\n【封印時】\nLv2\n自分の合体スピリットすべてに“【超装甲：白】このスピリットは、相手の白のスピリット/アルティメット/ネクサス/マジックの効果を受けない”を与える。",
+    "effects": [
+      {
+        "id": "BS35-079-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritReturnedToHand",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "subjectSide": "opponent",
+        "selfMode": "source",
+        "ignoreEventTarget": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS35-079-e2",
+        "kind": "keywordGrant",
+        "levels": [
+          2
+        ],
+        "keyword": "superArmor",
+        "target": "ownAll",
+        "combinedFilter": true,
+        "colors": [
+          "white"
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        }
+      }
+    ]
   }
 ]

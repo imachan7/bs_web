@@ -14,6 +14,7 @@ import type {
 } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
+import { unknownCondition } from "../unknownCondition"
 import { effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
@@ -39,6 +40,20 @@ export function braveHostKindMatches(board: Board, ownerPid: PlayerId, src: Card
     return host !== undefined && hostKinds.includes(hostKindOf(board, ownerPid, host))
 }
 
+// kind:"keyword" の condition 判定。selfHasSoulCore はホスト（inst）に置かれている間、
+// soulCoreIn は【封印時】等の置き場所条件（#1553）
+function keywordConditionMet(
+    board: Board,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    cond: NonNullable<Extract<EffectDef, { kind: "keyword" }>["condition"]>,
+): boolean {
+    if ("selfHasSoulCore" in cond) return selfHasSoulCore(board, inst)
+    if ("soulCoreIn" in cond) return soulCoreInZone(board, ownerPid, cond.soulCoreIn)
+    const _exhaustive: never = cond
+    return unknownCondition("keyword", _exhaustive)
+}
+
 // 状態を考慮したキーワード判定：カード静的 ‖ 一時付与（tempKeywords） ‖ 継続付与（keywordGrant）。
 // フィールド上のスピリットを判定する箇所はすべてこちらを使う（手札の神速判定はカード静的な hasKeyword のまま）
 export function spiritHasKeyword(
@@ -57,7 +72,20 @@ export function spiritHasKeyword(
     // 振る舞う。bravesOf(inst) は inst がホストでないとき空配列を返すので安全）。
     // 「持つ」＝現在のレベルで発揮できる状態（Lv表記のあるキーワードはそのLvのときだけ）。
     // 合体中のブレイヴのキーワードはレベルを見ず、合体していれば持つ（2026-10-08 ユーザー確認）
-    if (instHasStaticKeyword(inst, keyword)) return true
+    if (
+        card(inst.cardId).effects.some(
+            (e) =>
+                e.kind === "keyword" &&
+                e.condition === undefined &&
+                e.outsideFieldOnly !== true &&
+                keywordMatches(e.keyword, keyword) &&
+                (e.whileCombined === undefined || instIsCombined(inst)) &&
+                combinedBraveEntryOk(inst, e) &&
+                effectActiveAtLevel(e.levels, currentLevel(inst).level),
+        )
+    ) {
+        return true
+    }
     // 【合体時】キーワードは、合体していなくても combinedEffectsUsable の付与を受けていれば持つ（BS30-X08-4）
     if (
         card(inst.cardId).effects.some(
@@ -67,7 +95,7 @@ export function spiritHasKeyword(
                 keywordMatches(e.keyword, keyword) &&
                 combinedGateOk(board, ownerPid, inst, e) &&
                 // condition つきキーワード（BS31-079-3）は条件を満たす間だけ持つ
-                (e.condition === undefined || selfHasSoulCore(board, inst)) &&
+                (e.condition === undefined || keywordConditionMet(board, ownerPid, inst, e.condition)) &&
                 combinedBraveEntryOk(inst, e) &&
                 effectActiveAtLevel(e.levels, currentLevel(inst).level),
         )
@@ -84,7 +112,7 @@ export function spiritHasKeyword(
                     // hostKinds があるエントリは合体先の種別が合うときだけ合流する（Q20486）
                     (e.hostKinds === undefined || e.hostKinds.includes(hostKindOf(board, ownerPid, inst))) &&
                     // condition つきキーワード（BS31-079-3）はホストにソウルコアがある間だけ合流する
-                    (e.condition === undefined || selfHasSoulCore(board, inst)) &&
+                    (e.condition === undefined || keywordConditionMet(board, ownerPid, inst, e.condition)) &&
                     // 合体中のブレイヴのキーワードは【合体時】のものだけ（BRAVE.md §12 の #8）
                     combinedBraveEntryOk(src, e) &&
                     combinedGateOk(board, ownerPid, src, e, inst),
@@ -466,6 +494,34 @@ export function hasHandKeywordGrant(
     return false
 }
 
+// kind:"familyGrant" の condition 判定（#1523 PR4）。末尾の網羅検査で、型に軸を足して
+// 判定を書き忘れると型検査が落ちる。selfHasSoulCore は呼び出し側で先に通す entryActive が
+// 判定済みのためここでは素通りする（待機中の soulCoreAtLeave を含む entryActive の読みを正とする）
+function familyGrantConditionMet(
+    board: Board,
+    ownerPid: PlayerId,
+    cond: NonNullable<Extract<EffectDef, { kind: "familyGrant" }>["condition"]>,
+): boolean {
+    const player = board.players[ownerPid]
+    if ("ownColorTotalAtLeast" in cond) {
+        // 「スピリットとネクサスが合計N以上」は**場に実在するもの**を数える（分類B。
+        // 仮想発生源を混ぜてはいけないため sources ではなく field を見る。TURN_EFFECT_SOURCES.md §1）
+        const { color, count } = cond.ownColorTotalAtLeast
+        const onField = [...player.field.spirits, ...player.field.nexuses]
+        return onField.filter((s) => instHasColor(s, color)).length >= count
+    } else if ("ownSpiritMatches" in cond) {
+        const condFilter = cond.ownSpiritMatches
+        return fieldCandidates(player, condFilter).some((s) => matchesTarget(board, ownerPid, s, condFilter))
+    } else if ("selfHasSoulCore" in cond) {
+        // entryActive が判定済み（上のコメント参照）
+        return true
+    } else if ("soulCoreIn" in cond) {
+        return soulCoreInZone(board, ownerPid, cond.soulCoreIn)
+    }
+    const _exhaustive: never = cond
+    return unknownCondition("familyGrant", _exhaustive)
+}
+
 export function spiritHasFamily(
     board: Board,
     ownerPid: PlayerId,
@@ -525,19 +581,7 @@ export function spiritHasFamily(
             // turn（BS07重刀竜ブレイガザウラーLv2-3：『自分のアタックステップ』）は phase と併用する
             if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
             if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
-            if (effect.condition) {
-                if ("ownColorTotalAtLeast" in effect.condition) {
-                    // 「スピリットとネクサスが合計N以上」は**場に実在するもの**を数える（分類B。
-                    // 仮想発生源を混ぜてはいけないため sources ではなく field を見る。TURN_EFFECT_SOURCES.md §1）
-                    const { color, count } = effect.condition.ownColorTotalAtLeast
-                    const onField = [...player.field.spirits, ...player.field.nexuses]
-                    const total = onField.filter((s) => instHasColor(s, color)).length
-                    if (total < count) continue
-                } else if ("ownSpiritMatches" in effect.condition) {
-                    const condFilter = effect.condition.ownSpiritMatches
-                    if (!fieldCandidates(player, condFilter).some((s) => matchesTarget(board, ownerPid, s, condFilter))) continue
-                }
-            }
+            if (effect.condition && !familyGrantConditionMet(board, ownerPid, effect.condition)) continue
             noteCoverage(effect, "familyGrant")
             return true
         }

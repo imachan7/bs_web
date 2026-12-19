@@ -343,7 +343,7 @@ export type EffectDefContinuous =
           affectedSide?: "opponent" | "both" // 止める範囲。省略時は "opponent"（相手だけ）。"both" は両陣営（BS30-015-2）
           kinds?: ("spirit" | "brave" | "ultimate" | "nexus")[] // 止める対象のカテゴリ（『このスピリットの召喚時』は ["spirit"]）。省略時は種別不問（従来どおり）
           keyword?: Keyword // 【連鎖】の印（condition の条件無視が効く）
-          condition?: { ownColorSymbolsAtLeast: { color: Color; count: number } } // 【連鎖】の条件。isTriggerSuppressed の中で ownColorSymbolsMet で見る（entryActive は広げない。#935 論点2）
+          condition?: { ownColorSymbolsAtLeast: { color: Color; count: number } } | { soulCoreIn: SoulCoreZoneCond } // 【連鎖】の条件は isTriggerSuppressed の中で ownColorSymbolsMet で見る（entryActive は広げない。#935 論点2）。soulCoreIn は entryActive が判定（#1553）
       }
     | {
           id: string
@@ -410,7 +410,7 @@ export type EffectDefContinuous =
           costFilter?: { max?: number; min?: number }
           phase?: Phase
           turn?: "own" | "opponent"
-          condition?: { selfHasSoulCore: true }
+          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // どちらも entryActive が判定（#1553）
           vanillaFilter?: true
           braveInSpiritState?: true
           minBp?: number
@@ -425,6 +425,7 @@ export type EffectDefContinuous =
           filter?: ResolvedTargetFilter // 付与先（持ち主のスピリット）の絞り込み。発生源自身も同じ filter を通る
           phase?: Phase
           turn?: "own" | "opponent"
+          condition?: { soulCoreIn: SoulCoreZoneCond } // entryActive が判定（#1553）
       }
     | {
           id: string
@@ -462,7 +463,7 @@ export type EffectDefContinuous =
           costFilter?: number
           phase?: Phase
           turn?: "own" | "opponent"
-          condition?: { ownColorTotalAtLeast: { color: Color; count: number } } | { ownSpiritMatches: ResolvedTargetFilter } | { selfHasSoulCore: true } // ownColorTotalAtLeast はスピリット+ネクサスの合計で数える。ownSpiritMatches は自分の場に絞りに合う個体が1体以上いる間（F21）。selfHasSoulCore は発生源自身に[ソウルコア]が置かれている間（entryActive が読む）
+          condition?: { ownColorTotalAtLeast: { color: Color; count: number } } | { ownSpiritMatches: ResolvedTargetFilter } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // ownColorTotalAtLeast はスピリット+ネクサスの合計で数える。ownSpiritMatches は自分の場に絞りに合う個体が1体以上いる間（F21）。selfHasSoulCore は発生源自身に[ソウルコア]が置かれている間（entryActive が読む）
       }
     | {
           id: string
@@ -512,7 +513,7 @@ export type EffectDefContinuous =
           against: "magic" | "bounce" | "destroy" // 自分自身の効果によるバウンス・破壊は対象外
           toDeck?: true // against:"bounce"限定。デッキの上/下に戻す効果も防ぐ（省略時は手札に戻す効果だけ防ぐ）
           sourceTypes?: CardType[] // bounce・destroy：防ぐ相手の効果の種類（省略＝すべて）。ブレイヴ自身の効果は "brave"、【合体時】は "spirit"
-          condition?: { ownCostCountAtLeast: { cost: number; count: number } } | { selfRested: boolean } | { ownHasKeyword: Keyword } | { selfHasSoulCore: true } // selfRested＝発生源自身が疲労状態(true)／回復状態(false)の間だけ防ぐ（BS25-038-1「回復状態のこのスピリットは〜破壊されない」）。ownHasKeyword＝指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（BS28-010）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ防ぐ（ソロパート BSC23-001-2。判定は aura／triggered の同名軸と同じ selfHasSoulCore）
+          condition?: { ownCostCountAtLeast: { cost: number; count: number } } | { selfRested: boolean } | { ownHasKeyword: Keyword } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // selfRested＝発生源自身が疲労状態(true)／回復状態(false)の間だけ防ぐ（BS25-038-1「回復状態のこのスピリットは〜破壊されない」）。ownHasKeyword＝指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（BS28-010）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ防ぐ（ソロパート BSC23-001-2。判定は aura／triggered の同名軸と同じ selfHasSoulCore）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
@@ -702,7 +703,7 @@ export type EffectDefContinuous =
           count?: number // 省略時1
           counter?: EffectCounter // 指定時はcountを無視（0なら追加しない）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // phase省略＝そのターンの間ずっと
-          condition?: { ownFieldHasBraveInSpiritState: true } | { ownBurstSet: true } | { ownMagicUsedThisTurn: CardPick } | { count: EffectCounter; atLeast?: number; atMost?: number } | { combinedWithSymbollessBrave: true } | { selfHasSoulCore: true } // ownFieldHasBraveInSpiritState＝スピリット状態のブレイヴがいる間。ownMagicUsedThisTurn＝このターンに自分が pick に合うマジックを使用している間。combinedWithSymbollessBrave＝発生源自身がシンボルを持たないブレイヴと合体している間（BS19-040合体時Lv3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間（SD30-X01-3。symbolAddGrant は entryActive を通らないため continuous.ts の塊で読む）
+          condition?: { ownFieldHasBraveInSpiritState: true } | { ownBurstSet: true } | { ownMagicUsedThisTurn: CardPick } | { count: EffectCounter; atLeast?: number; atMost?: number } | { combinedWithSymbollessBrave: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // ownFieldHasBraveInSpiritState＝スピリット状態のブレイヴがいる間。ownMagicUsedThisTurn＝このターンに自分が pick に合うマジックを使用している間。combinedWithSymbollessBrave＝発生源自身がシンボルを持たないブレイヴと合体している間（BS19-040合体時Lv3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間（SD30-X01-3。symbolAddGrant は entryActive を通らないため continuous.ts の塊で読む）
       }
     | {
           id: string
@@ -718,7 +719,7 @@ export type EffectDefContinuous =
           copyFromSource?: true // 発生源自身の現在のシンボル構成をそのまま写す（BS34-039-3）。指定時は count 省略可
           count?: number
           color?: Color
-          condition?: { ownBurstSet: true } | { selfHasSoulCore: true } // ownBurstSet＝自分のバーストがセットされている間だけ（BS28-043-3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ（entryActive が判定）
+          condition?: { ownBurstSet: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // ownBurstSet＝自分のバーストがセットされている間だけ（BS28-043-3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ（entryActive が判定）。soulCoreIn も entryActive（#1553）
           summonReductionOnly?: true // 召喚の軽減計算の間だけ。ライフダメージ等の他のシンボル参照には効かない（2026-09-02確認）
           summonedPick?: CardPick // 召喚するカードの絞り込み（BS30-068-1。summonReductionOnly と併用し、pick に合うカードを召喚するときだけ固定する。刻印に pick を持たせ、軽減計算が召喚中のカードを引数で渡して照合する。pick が無い既存 entry は従来どおりスピリットカードの召喚でのみ読む）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }

@@ -1563,5 +1563,2030 @@
         "minCost": 3
       }
     }
+  },
+  {
+    "cardId": "BS39-001",
+    "name": "レーシングオコジョー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red",
+      "white"
+    ],
+    "family": [
+      "皇獣",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\nこのスピリットに白のシンボル1つを追加する。\nLv2\n自分が《封印》したとき、このターンの間、系統：「神皇」を持つ自分のスピリット1体に赤のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS39-001-e1",
+        "kind": "symbolAddGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "color": "white",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BS39-001-e2",
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "levels": [
+          2
+        ],
+        "keywordActivatedFilter": "fuuin",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "symbolAdd",
+              "color": "red",
+              "count": 1
+            }
+          ],
+          "duration": "turn",
+          "side": "own",
+          "count": 1,
+          "filter": {
+            "family": "神皇"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-010",
+    "name": "ティアスネーク",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 1,
+    "reduction": [
+      "purple",
+      "green"
+    ],
+    "family": [
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットの色とシンボルは緑としても扱う。\nLv2\n自分が《封印》したとき、このターンの間、系統：「神皇」を持つ自分のスピリット1体をBP+10000する。",
+    "effects": [
+      {
+        "id": "BS39-010-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "green"
+        ]
+      },
+      {
+        "id": "BS39-010-e2",
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "levels": [
+          2
+        ],
+        "keywordActivatedFilter": "fuuin",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 10000
+            }
+          ],
+          "duration": "turn",
+          "side": "own",
+          "count": 1,
+          "filter": {
+            "family": "神皇"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-016",
+    "name": "ウロヴォリアス・リバース",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple",
+      "purple",
+      "green"
+    ],
+    "family": [
+      "神皇",
+      "死竜",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "purple",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/破壊時』\n相手のスピリット/アルティメットのコア3個を、相手が相手のトラッシュに置く。\n【封印時】\nLv2･Lv3『自分のアタックステップ』\nカード名に「十二神皇」を含む自分のスピリットが相手によって破壊されたとき、相手のスピリット/アルティメットのコア1個をボイドに置く。",
+    "effects": [
+      {
+        "id": "BS39-016-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "to": "trash",
+          "target": "spread",
+          "count": 3,
+          "chooser": "owner",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS39-016-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "to": "trash",
+          "target": "spread",
+          "count": 3,
+          "chooser": "owner",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS39-016-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "nameContains": "十二神皇"
+        },
+        "byOpponentOnly": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "removeCores",
+          "to": "void",
+          "target": "spread",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-019",
+    "name": "弾丸跳獣アークティックヘア",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "遊精",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を自分のリザーブに置く。\n【封印時】\nLv2『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS39-019-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "BS39-019-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS39-019-e3",
+        "kind": "fieldEvent",
+        "event": "opponentLifeDamaged",
+        "levels": [
+          2
+        ],
+        "duringSelfAttack": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-020",
+    "name": "乙騎士ルースターナイト",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "十冠",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\n《封印時》さらに、ボイドからコア1個をこのスピリットに置く。\n【合体時】Lv2\nこのスピリットをBP+5000する。",
+    "effects": [
+      {
+        "id": "BS39-020-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "count": 1,
+              "target": "self"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "soulCoreIn": {
+                  "whose": "own",
+                  "zone": "life"
+                }
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "count": 1,
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS39-020-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "whileCombined": true,
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 5000
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-039",
+    "name": "庚の猿王ヴァーリン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "十冠",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト4(3)】\n(この効果は手札から使用できる)\n自分の手元にあるスピリットカード1枚を手札に戻す。\nこの効果で黄のスピリットカードを戻したとき、相手のスピリット1体を手札に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。\n【封印時】\nLv2･Lv3『自分のアタックステップ』\n自分の【アクセル】の効果発揮後、このターンの間、このスピリットに黄のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS39-039-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "yellow",
+            "yellow",
+            "yellow"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "tegamoto",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "cardType": "spirit"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": "spirit",
+                  "color": "yellow"
+                }
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "count": 1
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS39-039-e2",
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "levels": [
+          2,
+          3
+        ],
+        "keywordActivatedFilter": "accel",
+        "phase": "attack",
+        "turn": "own",
+        "selfMode": "source",
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "symbolAdd",
+              "color": "yellow",
+              "count": 1
+            }
+          ],
+          "duration": "turn",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-069",
+    "name": "ヘヴンズベンジェンス",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\nコスト5以下の相手のスピリット/アルティメットすべてのコア1個ずつを相手のリザーブに置く。\n《封印時》かわりに、相手のスピリット/アルティメットすべてのコア1個ずつを相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS39-069-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "soulCoreIn": {
+              "whose": "own",
+              "zone": "life"
+            }
+          },
+          "then": {
+            "type": "removeCores",
+            "target": "all",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "else": {
+            "type": "removeCores",
+            "target": "all",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ],
+              "cost": {
+                "max": 5
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-074",
+    "name": "スイートシンフォニー",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\nこのバトルが終了したとき、自分のライフが2以下なら、アタックステップを終了する。\n《封印時》かわりに、このターンの間、相手のスピリット1体のシンボルを0にする。\nこのバトルが終了したとき、自分のライフが2以下なら、アタックステップを終了する。",
+    "effects": [
+      {
+        "id": "BS39-074-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "soulCoreIn": {
+              "whose": "own",
+              "zone": "life"
+            }
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "symbolSet",
+                    "count": 0
+                  }
+                ],
+                "duration": "turn",
+                "side": "opponent",
+                "count": 1
+              },
+              {
+                "type": "endAttackStepAfterBattle",
+                "cond": {
+                  "count": "ownLife",
+                  "atMost": 2
+                }
+              }
+            ]
+          },
+          "else": {
+            "type": "endAttackStepAfterBattle",
+            "cond": {
+              "count": "ownLife",
+              "atMost": 2
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-076",
+    "name": "ボアアップ",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、系統：「神皇」/「十冠」を持つ自分のスピリットすべてを、そのスピリットが持つ最高Lvとして扱う。\n《封印時》さらに、このターンの間、系統：「爆蒼」を持つ自分のスピリットすべてに、“【粉砕】『このスピリットのアタック時』相手のデッキを上から、このスピリットのLvと同じ枚数破棄する”を与える。",
+    "effects": [
+      {
+        "id": "BS39-076-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "level",
+                  "max": true
+                }
+              ],
+              "duration": "turn",
+              "all": true,
+              "side": "own",
+              "filter": {
+                "family": [
+                  "神皇",
+                  "十冠"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "soulCoreIn": {
+                  "whose": "own",
+                  "zone": "life"
+                }
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "keyword",
+                    "keyword": "funsai"
+                  }
+                ],
+                "duration": "turn",
+                "all": true,
+                "side": "own",
+                "filter": {
+                  "family": "爆蒼"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV001",
+    "name": "アクゥイラム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "空牙"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットをBP+5000する。\n《封印時》さらに、相手の合体しているブレイヴ1つを破壊する。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。",
+    "effects": [
+      {
+        "id": "BS39-RV001-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "whileEntry": true,
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 5000
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "soulCoreIn": {
+                  "whose": "own",
+                  "zone": "life"
+                }
+              },
+              "then": {
+                "type": "destroyBrave"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS39-RV001-e2",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV003",
+    "name": "獅龍皇子レオグルス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP7000以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果でスピリット/アルティメットを破壊したとき、自分はデッキから1枚ドローする。\n《封印時》この「BP破壊効果」の上限を+3000する。",
+    "effects": [
+      {
+        "id": "BS39-RV003-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "cond": {
+                "soulCoreIn": {
+                  "whose": "own",
+                  "zone": "life"
+                }
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "maxBp": 10000,
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              },
+              "else": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "maxBp": 7000,
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV008",
+    "name": "一番槍のシベルザ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『お互いのアタックステップ』\nシンボル2つ以上のスピリット/アルティメットのアタックでは、お互いのライフは減らない。\nLv2『このスピリットのアタック時』\n自分のターンの最初のアタックのとき、このスピリットは回復する。\n【封印時】\nLv2『このスピリットのアタック時』\nこのスピリットをBP+6000する。",
+    "effects": [
+      {
+        "id": "BS39-RV008-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "constraint": {
+          "type": "lifeGuard",
+          "from": "attack",
+          "source": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "minSymbols": 2
+          },
+          "max": 0
+        }
+      },
+      {
+        "id": "BS39-RV008-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "firstAttackOfTurn": true
+        },
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      },
+      {
+        "id": "BS39-RV008-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "whileEntry": true,
+          "content": [
+            {
+              "type": "bp",
+              "amount": 6000
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV014",
+    "name": "麒麟星獣リーン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットは、合体条件を無視して合体できる。\n【封印時】\nLv2･Lv3『相手によるこのスピリットの破壊時』\n相手のスピリット/アルティメット1体を手札に戻すことで、このスピリットは疲労状態でフィールドに残る。\n【合体時】Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-7000する。\nこの効果でBP0になったスピリットを破壊する。",
+    "effects": [
+      {
+        "id": "BS39-RV014-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "ignoreBraveCondition"
+        }
+      },
+      {
+        "id": "BS39-RV014-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "soulCoreIn": {
+              "whose": "own",
+              "zone": "life"
+            }
+          },
+          "then": {
+            "type": "pay",
+            "cost": {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            "then": {
+              "type": "remainOnFieldSelf",
+              "rested": true
+            }
+          }
+        }
+      },
+      {
+        "id": "BS39-RV014-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 7000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV028",
+    "name": "そびえる机山群",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red",
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分が《封印》したとき、BP6000以下の相手のスピリット/アルティメット1体を破壊する。\nLv2\n系統：「神皇」/「十冠」を持つ自分のスピリットすべては、相手の効果ではフィールドから手札/デッキに戻らない。",
+    "effects": [
+      {
+        "id": "BS39-RV028-e1",
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "levels": [
+          1,
+          2
+        ],
+        "keywordActivatedFilter": "fuuin",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 6000,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS39-RV028-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "familyFilter": [
+          "神皇",
+          "十冠"
+        ],
+        "against": "bounce",
+        "toDeck": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV030",
+    "name": "偶像の館",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分が《封印》したとき、相手のスピリット/アルティメットのコア1個を相手のリザーブに置く。\nLv2\n系統：「神皇」/「十冠」を持つ自分のスピリットが召喚されたとき、相手のスピリット/アルティメット1体のコアを、1個になるように相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS39-RV030-e1",
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "levels": [
+          1,
+          2
+        ],
+        "keywordActivatedFilter": "fuuin",
+        "action": {
+          "type": "removeCores",
+          "count": 1,
+          "target": "spread",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS39-RV030-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          2
+        ],
+        "subjectFilter": {
+          "family": [
+            "神皇",
+            "十冠"
+          ]
+        },
+        "action": {
+          "type": "removeCores",
+          "count": 0,
+          "downTo": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV031",
+    "name": "終末描かれしキャンバス",
+    "type": "nexus",
+    "colors": [
+      "purple",
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "green"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple",
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットすべては、アタックするとき疲労状態の相手のスピリット/アルティメット1体を指定してアタックできる。\n【封印時】\nLv2『自分のアタックステップ』\nBPを比べ系統：「神皇」を持つ自分の紫/緑のスピリットが破壊されたとき、相手のライフのコア1個を相手のリザーブに置く。\nこの効果は重複しない。",
+    "effects": [
+      {
+        "id": "BS39-RV031-e1",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": [
+            "神皇",
+            "十冠"
+          ]
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "rested",
+          "includeUltimate": true
+        }
+      },
+      {
+        "id": "BS39-RV031-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBattleLost",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": "神皇",
+          "color": [
+            "purple",
+            "green"
+          ]
+        },
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "uniqueByName": true,
+        "action": {
+          "type": "lifeCrush",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV032",
+    "name": "巨木の門",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分が《封印》したとき、このターンの間、自分のスピリット1体をBP+10000する。\nLv2\n系統：「神皇」/「十冠」を持つ自分のスピリットが相手によって消滅/破壊されたとき、ボイドからコア1個を自分のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS39-RV032-e1",
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "levels": [
+          1,
+          2
+        ],
+        "keywordActivatedFilter": "fuuin",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 10000
+            }
+          ],
+          "duration": "turn",
+          "side": "own",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS39-RV032-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          2
+        ],
+        "subjectFilter": {
+          "family": [
+            "神皇",
+            "十冠"
+          ]
+        },
+        "byOpponentOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV034",
+    "name": "遥かなる衛星砲",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分が《封印》したとき、相手のスピリット1体を手札に戻す。\nLv2『相手のアタックステップ』\n相手のアルティメットがアタックしたとき、このネクサスを破壊することで、そのアルティメットを手札に戻す。",
+    "effects": [
+      {
+        "id": "BS39-RV034-e1",
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "levels": [
+          1,
+          2
+        ],
+        "keywordActivatedFilter": "fuuin",
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS39-RV034-e2",
+        "kind": "fieldEvent",
+        "event": "opponentUltimateAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "selfMode": "source",
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "target": "self",
+            "count": 1
+          },
+          "then": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "ultimate"
+              ],
+              "attackingOnly": true
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV035",
+    "name": "定規山脈",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分が《封印》したとき、自分の手元のスピリットカード1枚を手札に戻すことができる。\nLv2『相手のアタックステップ』\nシンボル2つ以上の相手のスピリット/アルティメットのアタックでは、自分のライフは減らない。",
+    "effects": [
+      {
+        "id": "BS39-RV035-e1",
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "levels": [
+          1,
+          2
+        ],
+        "keywordActivatedFilter": "fuuin",
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "tegamoto",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit"
+          }
+        }
+      },
+      {
+        "id": "BS39-RV035-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "constraint": {
+          "type": "lifeGuard",
+          "side": "own",
+          "from": "attack",
+          "source": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "minSymbols": 2
+          },
+          "max": 0
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV037",
+    "name": "未完成の古代戦艦：羅針盤",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue",
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分が《封印》したとき、コスト5以下の相手のスピリット/アルティメット1体を破壊する。\nLv2\nカード名に「古代戦艦」と入っている自分のネクサスすべてをLv2として扱う。",
+    "effects": [
+      {
+        "id": "BS39-RV037-e1",
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "levels": [
+          1,
+          2
+        ],
+        "keywordActivatedFilter": "fuuin",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 5
+            },
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS39-RV037-e2",
+        "kind": "levelAs",
+        "levels": [
+          2
+        ],
+        "target": "ownNexusesAll",
+        "treatAs": 2,
+        "nameContains": "古代戦艦"
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RVX03",
+    "name": "白羊樹神セフィロ・アリエス",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "神皇",
+      "光導",
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nお互い、系統：「遊精」/「爪鳥」/「異魔神」を持たないスピリットカード/アルティメットカード/ブレイヴカードを召喚するとき、疲労状態で召喚する。\n【封印中】\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復する。\nLv3\nスピリット/アルティメットすべてのコアは、取り除けない。",
+    "effects": [
+      {
+        "id": "BS39-RVX03-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "summonExhausted",
+          "cardTypes": [
+            "spirit",
+            "ultimate",
+            "brave"
+          ],
+          "familyExclude": [
+            "遊精",
+            "爪鳥",
+            "異魔神"
+          ]
+        }
+      },
+      {
+        "id": "BS39-RVX03-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS39-RVX03-e2",
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS39-RVX03-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS39-RVX03-e2",
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS39-RVX03-e4",
+        "kind": "globalConstraint",
+        "levels": [
+          3
+        ],
+        "constraint": {
+          "type": "coresProtected",
+          "side": "both",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "causes": [
+            "effect",
+            "cost",
+            "player"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV022",
+    "name": "巨人猟兵オライオン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のデッキを上から12枚破棄する。\nLv2\n自分の手元の【アクセル】を持つ青のスピリットカード2枚につき、このスピリットに青のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS39-RV022-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "discard",
+          "from": "deck",
+          "side": "opponent",
+          "count": 12
+        }
+      },
+      {
+        "id": "BS39-RV022-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "color": "blue",
+        "counter": {
+          "div": [
+            {
+              "ownTegamotoCards": {
+                "cardType": "spirit",
+                "color": "blue",
+                "hasAccel": true
+              }
+            },
+            2
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-033",
+    "name": "マインドラ＆ディヴィク",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 1,
+    "reduction": [
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットの色とシンボルは青としても扱う。\n【封印時】\nLv2\nカード名に「猿」か「申」と入った自分のスピリットすべては、相手の効果ではフィールドから手札/デッキに戻らない。",
+    "effects": [
+      {
+        "id": "BS39-033-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "blue"
+        ]
+      },
+      {
+        "id": "BS39-033-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "nameIncludes": [
+          "猿",
+          "申"
+        ],
+        "against": "bounce",
+        "toDeck": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        }
+      }
+    ]
   }
 ]
