@@ -123,6 +123,7 @@ export type EffectDefTrigger =
           byOpponentEffectOnly?: true // 条件文が相手起因のバースト限定（ownSpiritDestroyed「相手による〜破壊後」／opponentHandAdded「相手の効果によって相手の手札が増えた後」。文面との対応は validate-cards が検査する）
           alsoOnVanishByOpponent?: true // ownSpiritDestroyed＋byOpponentEffectOnly 限定。「相手による自分のスピリット消滅/破壊後」：相手によって消滅したときも発動する（BSC15-005。消滅の事実と相手起因は破壊後バーストの列が info.vanishedByOpponentEffect で運ぶ。通常の破壊バーストは消滅では発動しない）
           destroyedColorFilter?: Color // ownSpiritDestroyed 限定
+          destroyedFamilyFilter?: string // ownSpiritDestroyed 限定。見出しの系統制限（「相手による系統：「詩姫」を持つ自分のスピリット破壊後」。BSC28-021・X02、#1563）。destroyedColorFilter と同じく発動可否を絞る
           destroyedMinBp?: number // ownSpiritDestroyed 限定。発動の条件ではなく効果の条件（満たさなければ発動して不発）
           condition?:
               | { ownLifeAtMost: number } // 自分のライフ
@@ -441,6 +442,31 @@ export type EffectDefTrigger =
           thenProtectDeckThisTurn?: true // 破棄された時点で（召喚の成否・確認より先に）このターンの間デッキは相手の効果では破棄されなくなり、その回の残りの破棄も止まる
           thenBlockAllDeckMillThisTurn?: true // then:"destroyMillSource" 専用。破壊解決後、このターンの間自分の効果も含めデッキは破棄されなくなる
       }
+    | {
+          id: string
+          kind: "openedBy" // 【フレンド】/【増食】でオープンされたこのカード自身の節（TWELVE_GODS.md §4.2 A。#1563）。
+          // 判定は revealOpen が keyword つきのエントリから呼ばれたとき（revealOpen.keyword）と、
+          // キーワードの召喚の選択（moveCards summonedBy が keyword と一致するとき）だけ。
+          // keyword 欄は「このキーワードを持つ」のラベルではない（hasKeyword 等のラベル判定から除外する）
+          levels: null // オープン中のカードにレベルは無い
+          keyword: Keyword // どのキーワードでオープンされたときの節か
+          ownKeywordOnly?: true // 「自分の【フレンド】」＝キーワードの持ち主がこのカードの持ち主と同じときだけ
+          sameTeam?: true // 「同じチームの【フレンド】」＝発揮したスピリットとこのカードがチームを1つ以上共有するときだけ
+      } & (
+          | {
+                timing: "immediate" // オープンした直後、キーワードの選択より先に解決（「ただちに」。Sバーストは activateBurstIgnoringCondition from:"revealed" で書く）
+                action: EffectAction
+            }
+          | {
+                timing: "option" // キーワードの選択と同じ場面の選択肢（手札に加える／無償召喚／無償配置。条件を満たさなくても選べる）
+                dest: "hand" | "summon" | "placeNexus"
+                exhausted?: true // dest:"summon" 限定。疲労状態で召喚する（記載が無ければ回復状態）
+            }
+          | {
+                timing: "costAs" // キーワードの条件の判定でだけ、このカードのコストを cost として扱う
+                cost: number
+            }
+      )
     | {
           id: string
           kind: "reviveOnDestroy" // 破壊される代わりに場に留まる

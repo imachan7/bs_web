@@ -1638,5 +1638,133 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS36-046",
+    "name": "ボンタン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "歌鳥",
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【増食：コスト6以下】『このスピリットの召喚時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「漂精」を持つコスト6以下のスピリットカード1枚を、コストを支払わずに召喚できる。\n召喚しない、または、残ったカードは破棄する。\nLv1･Lv2･Lv3『相手によるこのスピリットの消滅/破壊時』\nこのスピリットの【増食】を発揮できる。",
+    "effects": [
+      {
+        "id": "BS36-046-e1",
+        "kind": "triggered",
+        "keyword": "zoushoku",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "keyword": "zoushoku",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "summonedBy": "zoushoku",
+              "pick": {
+                "cardType": "spirit",
+                "family": "漂精",
+                "cost": {
+                  "max": 6
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash",
+              "keyword": "zoushoku"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS36-046-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "fireEffect",
+          "keyword": "zoushoku",
+          "ofSelf": true
+        }
+      },
+      {
+        "id": "BS36-046-e3",
+        "kind": "triggered",
+        "trigger": "onVanish",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "selfVanishedByOpponent": true
+        },
+        "action": {
+          "type": "fireEffect",
+          "keyword": "zoushoku",
+          "ofSelf": true
+        }
+      }
+    ]
   }
 ]

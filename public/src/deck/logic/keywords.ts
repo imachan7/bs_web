@@ -11,6 +11,8 @@ const NON_OWNED_KEYWORD_KINDS: ReadonlySet<string> = new Set([
     "keywordGrant",
     "handKeywordGrant",
     "trashReturnOnOwnKeywordSpiritDestroyed",
+    "openedBy", // keyword 欄は「どのキーワードでオープンされたか」（#1563）
+    "keywordRevealCostAs",
     "keywordRevealCount",
     "keywordRevealRest",
     "keywordSummonRefreshed",

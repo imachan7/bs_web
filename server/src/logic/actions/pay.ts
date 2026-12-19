@@ -45,6 +45,7 @@ import { bofuCountFor, countEffectCounter, findSpiritAny, millCapBonusFor } from
 import { pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestChoice, targetableSpirits } from "../targeting"
 import { countedAmount } from "../counted"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
+import { fireEffectHasCandidate } from "./fireEffect"
 import { newRecordScope, withMovedProbe } from "../record"
 import { matchesPick } from "./revealAction"
 import { zoneCardCostAs } from "../../../../shared/cost"
@@ -104,7 +105,7 @@ export const PAYABLE_TYPES = [
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "treatAsUnblocked", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
-    "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit",
+    "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -285,6 +286,13 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // fireSoulDrives：発揮できる他のアルティメットが1体以上いなければ発動できない（Q19438・確定規則）
     fireSoulDrives: (state, owner, _self, action) =>
         action.type === "fireSoulDrives" && fireSoulDrivesHasCandidate(state, owner, action),
+    // fireEffect：発揮できる効果を持つ候補がいなければ発動できない（BSC28-031。Q12058 の逆側も同じ）
+    fireEffect: (state, owner, _self, action) =>
+        action.type === "fireEffect" && fireEffectHasCandidate(state, owner, action),
+    // keywordRepeatWrap/After/Fire：内部専用（キーワード解決の包みと、もう1度の判定）
+    keywordRepeatWrap: () => true,
+    keywordRepeatAfter: () => true,
+    keywordRepeatFire: () => true,
     // destroyBrave：side:"own" は発生源（self＝ホスト）に cardId のブレイヴが合体していれば支払える。
     // 相手側（省略形）はブレイヴを壊せる相手の合体スピリットがいるか
     destroyBrave: (state, owner, self, action) => {

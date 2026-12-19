@@ -27,6 +27,9 @@ import { COLOR_LABELS } from "../../../../data/constants"
 import { normalCoresOn } from "../soulCore"
 import { countedAmount } from "../counted"
 import { grantedZoneNames, matchesPick } from "./revealAction"
+import { keywordRevealCost, openedByEntries } from "../keywords/openedBy"
+import type { OpenedByEntry } from "../keywords/openedBy"
+import { noteCoverage } from "../../../../shared/coverage"
 import { ownHandDiscardModFor } from "./drawDiscard"
 import { cardNameIs, matchesTarget } from "../../../../shared/rules/targetFilter"
 import type { ResolvedTargetFilter } from "../../type"
@@ -34,6 +37,7 @@ import { lastMovedOf, recordMoved } from "../record"
 import { fieldMagicCandidates, moveFromFieldMagic } from "../zones/fieldMagic"
 import { moveCardsPicksCandidates, moveWithPicks } from "./moveCardsPicks"
 import { keywordRevealRestMod, summonExhaustedAfterMods } from "../keywords/keywordReveal"
+import { noteKeywordThenRepeat } from "../keywords/keywordSummonReport"
 
 type MoveCards = MoveCardsAction
 // 召喚の枝か（dest で絞って召喚だけの欄を読む。#1466）
@@ -563,7 +567,22 @@ function candidatesForAsk(ctx: ActionCtx, action: MoveCards): boolean {
     // 付与を読む持ち主は、選ぶカードがあるゾーンの持ち主（オープン中のカードは zone.pid）
     const zonePid = action.from === "revealed" ? (ctx.state.revealedCards?.pid ?? ctx.owner) : action.side === "opponent" ? ctx.opp : ctx.owner
     const ids = action.from === "revealed" ? ctx.state.revealedCards?.cardIds ?? [] : zoneOf(p, action.from)
-    return ids.some((id) => matchesPick(id, action.pick, action.from === "hand" || action.from === "trash" ? zoneCardCostAs(ctx.state, zonePid, getCard(id), action.from) : undefined, ctx.sourceCardId, ctx.state, zonePid))
+    // 【フレンド】/【増食】の条件判定はオープン中のコストの扱いを通す（moveRevealed と同じ判定。#1563）
+    const keyword = action.from === "revealed" && isSummonMove(action) && (action.summonedBy === "friend" || action.summonedBy === "zoushoku") ? action.summonedBy : undefined
+    return ids.some((id) =>
+        matchesPick(
+            id,
+            action.pick,
+            keyword !== undefined
+                ? keywordRevealCost(ctx.state, id, keyword, { ownerPid: ctx.owner, zonePid, source: ctx.self })
+                : action.from === "hand" || action.from === "trash"
+                  ? zoneCardCostAs(ctx.state, zonePid, getCard(id), action.from)
+                  : undefined,
+            ctx.sourceCardId,
+            ctx.state,
+            zonePid,
+        ),
+    )
 }
 
 function moveFromFieldOrTrash(ctx: ActionCtx, action: MoveCards): void {
@@ -611,8 +630,9 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         if (dest !== "deckTop" && dest !== "deckBottom" && dest !== "deckTopOrBottom" && dest !== "trash" && dest !== "hand") return
         // §4.2 E：キーワードの「残りを破棄」は、継続効果があれば pick に合うカードだけ行き先を置き換える
         if (dest === "trash" && !isSummonMove(action) && action.keyword !== undefined && zone.cardIds.length > 0) {
-            const mod = keywordRevealRestMod(state, owner, action.keyword, self)
-            if (mod) {
+            const found = keywordRevealRestMod(state, owner, action.keyword, self)
+            if (found) {
+                const mod = found.effect
                 const matching = zone.cardIds.filter((id) => matchesPick(id, mod.pick, undefined, ctx.sourceCardId, state, zone.pid))
                 if (matching.length > 0) {
                     const destLabel = mod.dest === "hand" ? "手札に加える" : "デッキの上に戻す"
@@ -636,6 +656,14 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                             log(state, `${state.players[zone.pid].name}は残り${rest.length}枚をトラッシュに置いた。`)
                         }
                         zone.cardIds = matching
+                        // 置き換えが起きたら「もう1度」を包みへ報告する（判定は keywordRepeatAfter。
+                        // もう1度の発揮の中では repeatDone が付いていて、さらに起きない）
+                        if (mod.thenRepeat && !action.repeatDone) {
+                            noteKeywordThenRepeat(state, owner, action.keyword, self?.instanceId, {
+                                sourceInstanceId: found.src.instanceId,
+                                sourceCardId: found.src.cardId,
+                            })
+                        }
                         ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: mod.dest })
                         return
                     }
@@ -646,7 +674,12 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         return
     }
     if (dest === "deckTop" || dest === "deckTopOrBottom") return
-    const applyOne = (cardId: string, hostId?: string, hostAsked?: true): EffectAction => ({
+    // 【フレンド】/【増食】の召喚の選択（#1563）：条件の判定はオープン中のコストの扱い
+    // （openedBy costAs・keywordRevealCostAs）を通し、オープンしたカード自身の option 節を
+    // 同じ場面の選択肢に足す。どのキーワードかは summonedBy で運ぶ
+    const keyword = isSummonMove(action) && action.count === 1 && (action.summonedBy === "friend" || action.summonedBy === "zoushoku") ? action.summonedBy : undefined
+    const revealCtx = { ownerPid: owner, zonePid: zone.pid, source: self }
+    const applyOne = (cardId: string, hostId?: string, hostAsked?: true, override?: { dest: "hand" | "summon" | "placeNexus"; exhausted?: true }): EffectAction => ({
         type: "revealApplyOne",
         cardId,
         srcPid: zone.pid,
@@ -655,7 +688,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         ...(hostAsked ? { braveChoice: hostId !== undefined ? { hostId } : ("spirit" as const) } : {}),
         // 自分の番が来るまで公開ゾーンに残す。まとめて抜くと、前のカードの選択待ちの間どのゾーンにも無いカードができる
         fromRevealed: true,
-        dest,
+        dest: override?.dest ?? dest,
         ...(!isSummonMove(action) && action.ignoreBurstCondition ? { ignoreBurstCondition: true as const } : {}),
         ...(isSummonMove(action) && action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
         ...(isSummonMove(action) && action.tensho !== undefined ? { tensho: action.tensho } : {}),
@@ -665,8 +698,11 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         ...(isSummonMove(action) && action.returnToDeckBottomAtEndStep ? { returnToDeckBottomAtEndStep: true as const } : {}),
         ...(isSummonMove(action) && action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
         ...(isSummonMove(action) && action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
-        ...(isSummonMove(action) && summonExhaustedAfterMods(state, owner, self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),
-        ...(action.pay === "cost" && (dest === "summon" || dest === "summonOrPlace") ? { pay: "cost" as const } : {}),
+        // option 節の召喚は節の exhausted（疲労状態で召喚できる／記載が無ければ回復状態）が正で、
+        // キーワード本体の exhausted（【フレンド】の疲労召喚）は引き継がない。
+        // 本体の召喚は §4.2 H（回復状態で召喚）の修飾を通す
+        ...(override !== undefined ? (override.exhausted ? { exhausted: true as const } : {}) : isSummonMove(action) && summonExhaustedAfterMods(state, owner, self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),
+        ...(override === undefined && action.pay === "cost" && (dest === "summon" || dest === "summonOrPlace") ? { pay: "cost" as const } : {}),
         ...declinableOf(action),
     })
     // 取り出した順に送る（途中で選択待ちになったら残りは再開スタックへ）
@@ -688,7 +724,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         summonDenial(state, { pid: owner, cardId: id, from: "revealed", cause: "effect", ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) }) === null
     // コストを支払わずに配置する効果では、コストを支払わなければ配置できないネクサス（noFreeSummon）は対象にできない
     const placeable = (id: string): boolean => (dest !== "placeNexus" && dest !== "summonOrPlace") || placeDenial(id, action.pay !== undefined) === null
-    const candidates = (): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => matchesPick(x.id, action.pick, undefined, ctx.sourceCardId, state, zone.pid) && payable(x.id) && summonable(x.id) && placeable(x.id) && (!action.unlessSameNameOnField || !sameNameOnField(state, owner, x.id))).map((x) => x.i)
+    const candidates = (): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => matchesPick(x.id, action.pick, keyword !== undefined ? keywordRevealCost(state, x.id, keyword, revealCtx) : undefined, ctx.sourceCardId, state, zone.pid) && payable(x.id) && summonable(x.id) && placeable(x.id) && (!action.unlessSameNameOnField || !sameNameOnField(state, owner, x.id))).map((x) => x.i)
     // 1枚を送る。効果で召喚するブレイヴは合体先を選べる（BRAVE.md §12.6）。非対話はスピリット状態。
     // 再開（combineIndex）は選んだ位置のカードを、合体先（無ければスピリット状態）で送る
     const sendPicked = (i: number, hostId?: string, doneBase?: string[]): void => {
@@ -732,6 +768,97 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         return
     }
     const cands = candidates()
+    // 【フレンド】/【増食】でオープンされたカード自身の option 節（#1563）：キーワードの条件を
+    // 満たさなくても選べ、使う人がキーワードの召喚とどちらかを選ぶ（Q12073・Q12076）。
+    // 【増食】では条件に合うほかのカード1枚と同時に召喚する（Q5951）
+    if (keyword !== undefined) {
+        type Send = { index: number; dest: "hand" | "summon" | "placeNexus"; exhausted?: true; entry?: OpenedByEntry }
+        const optionSends: Send[] = []
+        zone.cardIds.forEach((id, i) => {
+            for (const entry of openedByEntries(state, id, keyword, revealCtx)) {
+                if (entry.timing !== "option") continue
+                // 召喚・配置できないカードは選択肢に出さない（条件召喚の候補と同じ門）
+                if (entry.dest === "summon" && !summonable(id)) continue
+                if (entry.dest === "placeNexus" && placeDenial(id, false) !== null) continue
+                optionSends.push({ index: i, dest: entry.dest, ...(entry.exhausted ? { exhausted: true as const } : {}), entry })
+            }
+        })
+        if (optionSends.length > 0) {
+            const conditionSends: Send[] = cands.map((i) => ({ index: i, dest: "summon" as const }))
+            const sendLabel = (s: Send): string => {
+                const name = getCard(zone.cardIds[s.index]!).name
+                return s.dest === "hand" ? `${name}を手札に加える` : s.dest === "placeNexus" ? `${name}を配置する` : `${name}を召喚する`
+            }
+            type Choice = { label: string; sends: Send[] }
+            const choices: Choice[] = []
+            if (keyword === "zoushoku") {
+                for (const o of optionSends)
+                    for (const c of conditionSends)
+                        if (c.index !== o.index) choices.push({ label: `${sendLabel(o)}＋${sendLabel(c)}（同時）`, sends: [o, c] })
+            }
+            for (const o of optionSends) choices.push({ label: sendLabel(o), sends: [o] })
+            for (const c of conditionSends) {
+                // option と同じカード・同じ行き先・同じ疲労状態の重複は出さない
+                // （疲労の有無が違う召喚は別の選択肢として残す）
+                const keywordExhausted = isSummonMove(action) && action.exhausted === true
+                if (optionSends.some((o) => o.index === c.index && o.dest === c.dest && (o.exhausted === true) === keywordExhausted)) continue
+                choices.push({ label: sendLabel(c), sends: [c] })
+            }
+            // 同名カードが複数オープンされたときのラベル重複を一意にする（答えはラベルで照合する）
+            const seen = new Map<string, number>()
+            for (const choice of choices) {
+                const n = (seen.get(choice.label) ?? 0) + 1
+                seen.set(choice.label, n)
+                if (n >= 2) choice.label = `${choice.label}（${n}）`
+            }
+            const runChoice = (choice: Choice): void => {
+                for (const s of choice.sends) if (s.entry !== undefined) noteCoverage(s.entry, "openedBy")
+                const frames = choice.sends.map((s) =>
+                    s.entry !== undefined
+                        ? applyOne(zone.cardIds[s.index]!, undefined, undefined, { dest: s.dest, ...(s.exhausted ? { exhausted: true as const } : {}) })
+                        : applyOne(zone.cardIds[s.index]!),
+                )
+                const together = frames.length >= 2
+                if (together) startSummonBatch(state)
+                resolveInOrder(state, [...frames, ...(together ? [{ type: "summonBatchFlush" } as const] : [])], {
+                    resolve: (a) => ctx.resolve(a),
+                    frame: (a) => ({ kind: "action" as const, selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: a }),
+                })
+            }
+            if (ctx.chosenOption !== undefined) {
+                const choice = choices.find((c) => c.label === ctx.chosenOption)
+                if (choice !== undefined) {
+                    runChoice(choice)
+                    return
+                }
+                // 想定外の答え（ラベルが再現できない）は無言で別の処理に回さず止める
+                log(state, `${sourceName}：オープンしたカードの選択を再現できなかった。`)
+                return
+            }
+            if (state.interactiveTargets && (choices.length >= 2 || action.optional === true)) {
+                suspend(state, {
+                    pid: owner,
+                    kind: "option",
+                    prompt: `${sourceName}：オープンしたカードの扱いを選んでください`,
+                    candidates: [],
+                    options: choices.map((c) => c.label),
+                    optional: action.optional === true,
+                    action,
+                    selfInstanceId: self ? self.instanceId : null,
+                })
+                return
+            }
+            // 非対話の自動選択：同時（増食）＞option の召喚・配置＞条件召喚＞option の手札。
+            // 条件召喚できるカード自身の手札 option より条件召喚を優先する決定的な簡略化
+            const auto =
+                choices.find((c) => c.sends.length >= 2) ??
+                choices.find((c) => c.sends[0]!.entry !== undefined && c.sends[0]!.dest !== "hand") ??
+                choices.find((c) => c.sends[0]!.entry === undefined) ??
+                choices[0]!
+            runChoice(auto)
+            return
+        }
+    }
     // count:"all" を1枚ずつ送る経路の終わり（候補が尽きた／「好きなだけ」で選ばずに終えた）。
     // 動かした分を記録し、同時召喚の召喚時効果をここでまとめて発揮する
     if (action.count === "all" && action.done !== undefined && (action.asked === true || cands.length === 0)) {

@@ -494,15 +494,20 @@ export type EffectDefContinuous =
     | {
           // §4.2 E：そのキーワードの「残りを破棄する」（moveCards from:"revealed" count:"all"
           // dest:"trash" keyword 付き）を、pick に合うカードだけ dest へ置き換える。
-          // optional は印刷の「できる」で、解決時に使う人に確認する。sourceOnly＝「このスピリットの」
+          // optional は印刷の「できる」で、解決時に使う人に確認する。sourceOnly＝「このスピリットの」。
+          // sourceTeam＝そのチームを持つ自分のスピリットのキーワードだけ（BSC28-022）。
+          // thenRepeat＝置き換えが起きたとき、そのキーワードをもう1度だけ発揮する（BSC28-022。
+          // keywordRepeat と両方あってももう1度は1回だけ。判定は keywordRepeatAfter）
           id: string
           kind: "keywordRevealRest"
           levels: number[] | null
           keyword: Keyword
           sourceOnly?: true
+          sourceTeam?: string
           pick?: CardPick
           dest: "hand" | "deckTop"
           optional?: true
+          thenRepeat?: true
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
@@ -513,6 +518,18 @@ export type EffectDefContinuous =
           levels: number[] | null
           keyword: Keyword
           sourceOnly?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
+          kind: "keywordRevealCostAs" // 【フレンド】/【増食】でオープンされた pick に合うカードは、キーワードの条件（cost・costIn）の判定でだけ cost として扱う（TWELVE_GODS.md §4.2 B。#1563）。
+          // keyword 欄は「このキーワードを持つ」のラベルではない（hasKeyword 等のラベル判定から除外する）。
+          // openedBy timing:"costAs" と同じ判定関数（keywordRevealCost）を通す
+          levels: number[] | null
+          keyword: Keyword // どのキーワードでオープンされたカードに効くか
+          sourceOnly?: true // 「このスピリットの【フレンド】」＝発生源自身が発揮したキーワードのときだけ
+          pick: CardPick // 対象カードの絞り込み（名前・系統など。コスト軸は判定側が読むので書かない）
+          cost: number // 扱うコスト
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
@@ -811,6 +828,17 @@ export type EffectDefContinuous =
           phaseTurn: { phase: Phase; turn: "own" }
           sourceTypes?: CardType[] // ドローする効果の発生源の種別（省略＝スピリット/マジック。BS24-094「自分のマジックの効果で」）
           cost?: { exhaustSelf: true } // ドロー倍化にこのネクサスの疲労が要る（任意。答えは draw アクションの drawDoublePaid に溜める。BS24-094）
+      }
+    | {
+          id: string
+          kind: "keywordRepeat" // キーワード（【フレンド】【増食】）の解決後、もう1度だけ発揮する（§4.2 D。logic/keywords/keywordRepeat.ts）
+          levels: number[] | null
+          keyword: Keyword
+          sourceOnly?: true // 発生源自身のキーワードだけ（BSC28-017「このスピリットの【フレンド】発揮後」）。省略時は自分のスピリットすべてのそのキーワード（BS37-052）
+          when: "afterResolved" | "notSummoned" // afterResolved＝発揮後いつでも。notSummoned＝そのキーワードでスピリットが召喚されなかったときだけ（BS37-052）
+          optional?: true // 「もう1度だけ発揮できる」
+          noStack?: true // 「この効果は重複しない」：同じ効果（同じエントリid）が複数あっても1回だけ
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
           id: string
