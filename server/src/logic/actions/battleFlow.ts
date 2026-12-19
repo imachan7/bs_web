@@ -1657,7 +1657,7 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
 }
 
 // BS12-X01 金牛龍神ドラゴニック・タウラス：onBlocked（self=アタッカー、targetInstanceId=ブロッカー）で解決する。
-// シンボル数の差ぶん、相手のライフのコアを相手のリザーブへ置く（lifeCrushへ委譲）
+// シンボル数の差ぶん、相手のライフのコアを相手のリザーブ（dest 指定時はトラッシュ／ボイド）へ置く（lifeCrushへ委譲）
 const lifeCoresBySymbolDiffHandler: ActionHandler<"lifeCoresBySymbolDiff"> = (ctx, action) => {
     const { state, self, sourceName, targetInstanceId } = ctx
     if (!self || targetInstanceId === undefined) {
@@ -1675,7 +1675,7 @@ const lifeCoresBySymbolDiffHandler: ActionHandler<"lifeCoresBySymbolDiff"> = (ct
         log(state, `${sourceName}：シンボルの数で上回っていないため発動しなかった。`)
         return
     }
-    lifeCrushHandler(ctx, { type: "lifeCrush", count: diff })
+    lifeCrushHandler(ctx, { type: "lifeCrush", count: diff, ...(action.dest !== undefined ? { dest: action.dest } : {}) })
 }
 
 const TREAT_AS_UNBLOCKED_LABEL = {
