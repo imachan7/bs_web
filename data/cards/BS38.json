@@ -3639,21 +3639,14 @@
       },
       {
         "id": "BS38-CP01-e2",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": null,
         "whileCombined": true,
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 5000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amount": 5000
         }
       },
       {
