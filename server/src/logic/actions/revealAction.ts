@@ -12,7 +12,9 @@ import { askSummonMillCount } from "../summonMillCost"
 import { normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardPick, EffectAction, GameState, Keyword, KeywordResolvedRecord, PlayerId, PlayerState } from "../../type"
-import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames, suspend } from "../GameState"
+import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
+import { openedByEntries } from "../keywords/openedBy"
+import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
 import { isDeckIndexFaceUp, onDeckInsertAt, onDeckRemoveAt, onDeckRemoveTop } from "../zones/deckFaceUp"
 import { emitEvent, payAutoPlan, payCost, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestCardChoice, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
@@ -28,6 +30,7 @@ import { recordMoved } from "../record"
 import { countedAmount } from "../counted"
 import { placeSummonedOnField } from "../summonPlacement"
 import { askBraveCombineChoice, braveChoiceHostId, resolveAskedBraveCombineChoice } from "../braveCombineChoice"
+import { keywordRevealCountDelta } from "../keywords/keywordReveal"
 
 type RevealDest = NonNullable<Extract<EffectAction, { type: "revealApplyOne" }>["dest"]>
 
@@ -122,7 +125,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.hasSpiritSoul === true && !card.effect.includes("【スピリットソウル：")) return false
     if (pick.keyword !== undefined && !hasKeyword(id, pick.keyword)) return false
     // keywordExclude はラベル（効果の見出しの keyword フィールド）で判定。手札のカード用で、kind:"keyword" 宣言も同じ形で拾う
-    if (pick.keywordExclude !== undefined && card.effects.some((e) => (e as { keyword?: Keyword }).keyword === pick.keywordExclude)) return false
+    if (pick.keywordExclude !== undefined && card.effects.some((e) => e.kind !== "openedBy" && e.kind !== "keywordRevealCostAs" && (e as { keyword?: Keyword }).keyword === pick.keywordExclude)) return false
     if (pick.hasEx === true && card.symbolEx !== true) return false
     if (pick.nameIncludes !== undefined) {
         // ゾーンにあるスピリットカードに付いた「カード名に『◯◯』が入っているものとして扱う」
@@ -557,7 +560,7 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
                 : countNexusesWeighted(state, owner, undefined, srcType)
           : action.countCounter !== undefined
             ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
-            : action.count ?? 0
+            : (action.count ?? 0) + (action.keyword ? keywordRevealCountDelta(state, owner, action.keyword) : 0)
     // upTo（F27）：0〜上限の枚数を持ち主が選ぶ。対話では枚数を聞き、選んだ枚数で入り直す（chosenOption で運ぶ）。
     // 非対話は上限まで開く（moveCards の upTo と同じ自動選択）
     if (action.upTo && from !== "burst" && ctx.chosenOption === undefined && state.interactiveTargets) {
@@ -592,6 +595,33 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
     state.revealedCards = { pid: srcPid, cardIds: revealed }
     emitEvent(state, { type: "reveal", pid: srcPid, cardIds: [...revealed] })
     if (action.destroySelfIf && revealed.some((id) => matchesPick(id, action.destroySelfIf, undefined, ctx.sourceCardId))) ctx.resolve({ type: "destroy", target: "self", count: 1 })
+    // 【フレンド】/【増食】でオープンされたカード自身の「ただちに」の節（openedBy timing:"immediate"。
+    // TWELVE_GODS.md §4.2 A、#1563）は、オープンした直後・キーワードの選択より先に解決する。
+    // Sバーストはフィールドの効果の解決を待たない（Q12038）。発動したカードはオープン中から出るので
+    // キーワードでは召喚できない（Q12048）。召喚されなければオープン中に残り、キーワードで召喚できる（Q12071）
+    if (action.keyword !== undefined && !state.pendingChoice) {
+        const keyword = action.keyword
+        const immediates = revealed.flatMap((cardId) =>
+            openedByEntries(state, cardId, keyword, { ownerPid: owner, zonePid: srcPid, source: self })
+                .filter((e) => e.timing === "immediate")
+                .map((e) => {
+                    noteCoverage(e, "openedBy")
+                    // immediate 節で場に出た個体も包みの記録へ書く（発生源から除く分。Q5952）
+                    return action.keywordResolvedRecord ? withKeywordResolvedRecord(e.action, action.keywordResolvedRecord) : e.action
+                }),
+        )
+        resolveInOrder(state, immediates, {
+            resolve: (a) => ctx.resolve(a, { sourceColors: ctx.srcColors, sourceType: ctx.srcType }),
+            frame: (a) => ({
+                kind: "action" as const,
+                selfInstanceId: self ? self.instanceId : null,
+                actorPid: owner,
+                action: a,
+                ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}),
+                ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}),
+            }),
+        })
+    }
 }
 
 // N6（BS29-081-1）：お互いのデッキの上1枚をオープンし、印刷コストを比べる。

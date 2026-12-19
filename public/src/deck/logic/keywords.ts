@@ -11,6 +11,11 @@ const NON_OWNED_KEYWORD_KINDS: ReadonlySet<string> = new Set([
     "keywordGrant",
     "handKeywordGrant",
     "trashReturnOnOwnKeywordSpiritDestroyed",
+    "openedBy", // keyword 欄は「どのキーワードでオープンされたか」（#1563）
+    "keywordRevealCostAs",
+    "keywordRevealCount",
+    "keywordRevealRest",
+    "keywordSummonRefreshed",
 ])
 
 // カード自身が持つキーワード（shared/rules/level.ts の hasKeyword と同じ基準：kind:"keyword" と LABELED_KEYWORDS。付与・参照 kind は除く）

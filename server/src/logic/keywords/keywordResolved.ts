@@ -32,8 +32,9 @@ return { type: "keywordResolvedWrap", keyword, instanceId, action}
 
 // 内側の action の複製に記録の参照を付ける。カードデータの action をそのまま触ると
 // 記録が次の解決へ残るので、複製してから付ける。付けるのは記録へ書く revealOpen／
-// moveCards だけで、入れ子（sequence・if・pay の then 等）の中も辿る
-function withRecord(action: EffectAction, record: KeywordResolvedRecord): EffectAction {
+// moveCards／summon（オープンされたカード自身の immediate 節の召喚）だけで、
+// 入れ子（sequence・if・pay の then 等）の中も辿る
+export function withKeywordResolvedRecord(action: EffectAction, record: KeywordResolvedRecord): EffectAction {
 const copy = structuredClone(action)
 const visit = (node: unknown): void => {
 if (node === null || typeof node!== "object") return
@@ -42,7 +43,7 @@ for (const item of node) visit(item)
 return
 }
 const obj = node as Record<string, unknown>
-if (obj.type === "revealOpen" || obj.type === "moveCards") obj.keywordResolvedRecord = record
+if (obj.type === "revealOpen" || obj.type === "moveCards" || obj.type === "summon") obj.keywordResolvedRecord = record
 for (const value of Object.values(obj)) visit(value)
 }
 visit(copy)
@@ -61,7 +62,7 @@ ctx.resolve({
 type: "sequence",
 keepScope: true,
 actions: [
-withRecord(action.action, record),
+withKeywordResolvedRecord(action.action, record),
 {
 type: "keywordResolvedAfter",
 keyword: action.keyword,

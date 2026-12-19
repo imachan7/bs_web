@@ -481,6 +481,53 @@ export type EffectDefContinuous =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
+          // §4.2 C：そのキーワード（【増食】等）の revealOpen の枚数に delta を足す。
+          // keyword は対象のキーワードであって保持ラベルではない（hasKeyword 等から除外）。
+          // どのキーワードの解決中かは revealOpen.keyword で運ぶ。読み手は keywordReveal.ts
+          id: string
+          kind: "keywordRevealCount"
+          levels: number[] | null
+          keyword: Keyword
+          delta: number
+          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // entryActive の横断読み
+      }
+    | {
+          // §4.2 E：そのキーワードの「残りを破棄する」（moveCards from:"revealed" count:"all"
+          // dest:"trash" keyword 付き）を、pick に合うカードだけ dest へ置き換える。
+          // optional は印刷の「できる」で、解決時に使う人に確認する。sourceOnly＝「このスピリットの」
+          id: string
+          kind: "keywordRevealRest"
+          levels: number[] | null
+          keyword: Keyword
+          sourceOnly?: true
+          pick?: CardPick
+          dest: "hand" | "deckTop"
+          optional?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          // §4.2 H：そのキーワードの召喚（moveCards dest:"summon" exhausted summonedBy:keyword）の
+          // exhausted を打ち消し、回復状態で召喚する。sourceOnly＝「このスピリットの」
+          id: string
+          kind: "keywordSummonRefreshed"
+          levels: number[] | null
+          keyword: Keyword
+          sourceOnly?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
+          kind: "keywordRevealCostAs" // 【フレンド】/【増食】でオープンされた pick に合うカードは、キーワードの条件（cost・costIn）の判定でだけ cost として扱う（TWELVE_GODS.md §4.2 B。#1563）。
+          // keyword 欄は「このキーワードを持つ」のラベルではない（hasKeyword 等のラベル判定から除外する）。
+          // openedBy timing:"costAs" と同じ判定関数（keywordRevealCost）を通す
+          levels: number[] | null
+          keyword: Keyword // どのキーワードでオープンされたカードに効くか
+          sourceOnly?: true // 「このスピリットの【フレンド】」＝発生源自身が発揮したキーワードのときだけ
+          pick: CardPick // 対象カードの絞り込み（名前・系統など。コスト軸は判定側が読むので書かない）
+          cost: number // 扱うコスト
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
           id: string
           kind: "allTeams" // cardHasTeamが全チームに当たる。カード単体で見る場所だけ
           levels: null

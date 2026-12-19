@@ -3590,6 +3590,94 @@
     ]
   },
   {
+    "cardId": "BS39-064",
+    "name": "No.14 ゴッドアップルリバー",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【増食】でオープンされたこのネクサスカードは、コストを支払わずに配置できる。\nLv1･Lv2\nお互いのデッキは破棄されない。\n《封印時》さらに、このネクサスは相手の効果で破壊されない。\nLv2『お互いのアタックステップ』\n自分の黄のスピリットが破壊されたとき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS39-064-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "keyword": "zoushoku",
+        "timing": "option",
+        "dest": "placeNexus"
+      },
+      {
+        "id": "BS39-064-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noDeckMill"
+        }
+      },
+      {
+        "id": "BS39-064-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "constraint": {
+          "type": "ownNexusIndestructible",
+          "selfOnly": true
+        }
+      },
+      {
+        "id": "BS39-064-e4",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "color": "yellow"
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
     "cardId": "BS39-036",
     "name": "果物女王マンゴスティナ",
     "type": "spirit",

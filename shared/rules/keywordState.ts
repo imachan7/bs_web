@@ -189,7 +189,11 @@ export function spiritHasLabeledKeyword(
     for (const src of [inst, ...bravesOf(board.players[ownerPid], inst)]) {
         const level = currentLevel(src).level
         for (const effect of card(src.cardId).effects) {
+            // openedBy / keywordRevealCostAs の keyword 欄は保持ラベルではない（#1563）
+            if (effect.kind === "openedBy" || effect.kind === "keywordRevealCostAs") continue
             // kind:"keyword" の宣言レコードも levels 付きで拾う（Lv2書きの宣言はLv1では「持たない」）
+            // keywordRevealCount／Rest／SummonRefreshed の keyword は対象のキーワードで、保持ラベルではない（§4.2）
+            if (effect.kind === "keywordRevealCount" || effect.kind === "keywordRevealRest" || effect.kind === "keywordSummonRefreshed") continue
             if ((effect as { keyword?: Keyword }).keyword !== keyword) continue
             if (!effectActiveAtLevel((effect as { levels?: number[] | null }).levels ?? null, level)) continue
             if (!combinedGateOk(board, ownerPid, src, effect as { whileCombined?: WhileCombined }, inst)) continue
