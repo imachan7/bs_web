@@ -60,6 +60,23 @@ export function grantedColorsOf(inst: CardInstance): Color[] {
 // 受けた個体は固定値だけを持つ。追加・失う・ブレイヴのシンボルは効かない（公式のルール改定で「シンボル2つに固定する」へ
 // 表記変更。固定の後に1つ加えても2つのまま。2026-09-25 ユーザー確認。BRAVE.md §12 の3 もこの一般則の1例）。
 // 複数の固定が重なったときは期間つき＞継続の順で1つだけ見る（発揮順は見ていない）
+// 指定色シンボル（BSC29-014）で指定する色：召喚中のカードの軽減シンボルに最も多く含まれる色
+// （同数はカードの色の順、次に赤/紫/緑/白/黄/青の順）
+function designatedSymbolColor(summonedCard: CardData): Color {
+    const order: Color[] = ["red", "purple", "green", "white", "yellow", "blue"]
+    const reduction = onlyColors(summonedCard.reduction)
+    let best: Color = onlyColors(summonedCard.colors)[0] ?? "red"
+    let bestCount = -1
+    for (const c of [...onlyColors(summonedCard.colors), ...order]) {
+        const n = reduction.filter((r) => r === c).length
+        if (n > bestCount) {
+            best = c
+            bestCount = n
+        }
+    }
+    return best
+}
+
 function fixedSymbolsOf(inst: CardInstance, forSummon: boolean, summonedCard?: CardData): Color[] | undefined {
     // 召喚の軽減計算の間だけの刻印（symbolFix summonReductionOnly）。
     // pick がある刻印は召喚中のカードが pick に合うときだけ固定する（BS30-068-1。召喚中のカードは
@@ -70,7 +87,13 @@ function fixedSymbolsOf(inst: CardInstance, forSummon: boolean, summonedCard?: C
         const applies = stamp.pick !== undefined
             ? summonedCard !== undefined && cardMatchesSummonPick(summonedCard, stamp.pick)
             : summonedCard === undefined || summonedCard.type === "spirit"
-        if (applies) return stamp.symbols
+        if (applies) {
+            if (!("designatedCount" in stamp)) return stamp.symbols
+            // 指定色（BSC29-014）：召喚中のカードの軽減に最も効く色を指定したものとして数える。
+            // 軽減の間だけの置き換えなので、他の色を選ぶと軽減が減るだけで得は無い
+            const designated = designatedSymbolColor(summonedCard!)
+            return new Array<Color>(stamp.designatedCount).fill(designated)
+        }
     }
     return inst.timedSymbolsOverride ?? inst.symbolsOverrideContinuous
 }

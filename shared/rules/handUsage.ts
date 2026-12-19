@@ -337,10 +337,15 @@ export function handUsageOptions(
             handAbility.phase !== undefined && board.phase !== handAbility.phase
                 ? "このステップでは使用できません"
                 : null
+        const turnDenial =
+            (handAbility.turn === "own" && board.turnPlayer !== pid) ||
+            (handAbility.turn === "opponent" && board.turnPlayer === pid)
+                ? "このターンでは使用できません"
+                : null
         const timingDenial = handAbilityTimingError(board, pid, handAbility.timing, m.type)
         const discardDenial =
             "discardSelf" in handAbility.cost && !canDiscardHand(board, pid) ? "手札を破棄できません" : null
-        const denial = pendingDenial ?? phaseDenial ?? timingDenial ?? discardDenial
+        const denial = pendingDenial ?? phaseDenial ?? turnDenial ?? timingDenial ?? discardDenial
         const label = cardHasAccel(m) ? "アクセルを使う" : "効果を使う"
         if ("pay" in handAbility.cost) {
             const abilityCost = handAbilityEffectiveCost(
