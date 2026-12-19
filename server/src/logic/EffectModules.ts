@@ -30,7 +30,7 @@ import type {
     PlayerId,
     ResolvedTargetFilter,
 } from "../type"
-import { cardIsType, effectSourceTypeMatches, instLevels, battlers, fieldCandidates, isMagicCard, ownFieldOnlySymbolColor } from "../../../shared/rules"
+import { cardIsType, effectSourceTypeMatches, imajinPartnerHost, instLevels, battlers, fieldCandidates, isMagicCard, ownFieldOnlySymbolColor } from "../../../shared/rules"
 import { CARD_DB, currentLevel, findInstanceAnywhere, findNexus, findSpirit, getCard, log, instMinLevelCores, noteMissedPayAsk, opponentOf, pushResumeFrames, suspend, findBattler } from "./GameState"
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
@@ -1141,6 +1141,11 @@ export function countEffectCounter(
     if (counter === "ownReserve") return state.players[owner].reserve
     if (counter === "keishoExcludedCount") return state.keishoExcludedCardIds?.length ?? 0
     if (counter === "selfBp") return self ? effectiveBp(state, owner, self) : 0
+    if (counter === "imajinPartnerBp") {
+        if (!self) return 0
+        const partner = imajinPartnerHost(state.players[owner], self)
+        return partner ? effectiveBp(state, owner, partner) : 0
+    }
     if (typeof counter === "object" && "keishoExcludedFamily" in counter) {
         return (state.keishoExcludedCardIds ?? []).filter((id) => getCard(id).family.some((f) => counter.keishoExcludedFamily.includes(f))).length
     }

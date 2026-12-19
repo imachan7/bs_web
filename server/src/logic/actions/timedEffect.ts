@@ -4,7 +4,7 @@ import type { ActionHandler, ActionRegistry } from "./types"
 import type { AuraCounter, CardInstance, TimedRecord, CardType, Color, EffectAction, EffectCounter, GameState, PlayerId, ResolvedTargetFilter, SymbolMark } from "../../type"
 import { currentLevel, getCard, log, suspend } from "../GameState"
 import { applyMagicBuffBonus, gateTargetedApply, recordBp, findSpiritAny, pickAnySideByBp, pickAnySideCandidates, resistanceAgainst, pickEnemyByBp, pickEnemyCandidates, pickOwnKeywordTarget, recordTimed, refreshLevelAsOverrides, requestChoice, tryInteractiveTargetChoice } from "../EffectModules"
-import { cardIsType, KEYWORDS, bravesOf, countAuraCounter, effectiveBp, instBaseCost, instHasColor, isBpBuffSuppressed, matchesTarget, entryPrintedSides, battlers } from "../../../../shared/rules"
+import { cardIsType, KEYWORDS, bravesOf, countAuraCounter, effectiveBp, fieldCandidates, imajinPartnerHost, instanceSymbolMarks, instBaseCost, instHasColor, isBpBuffSuppressed, matchesTarget, entryPrintedSides, battlers } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { countedAmount } from "../counted"
@@ -117,7 +117,7 @@ function contentLabel(action: TimedEffect): string {
     const untargetable = action.content.some((c) => c.type === "untargetableByOpponentMagic") ? ["相手のマジックの効果では指定されない"] : []
     const indestructible = action.content.some((c) => c.type === "indestructible") ? ["破壊されない"] : []
     const levelCostUp = action.content.flatMap((c) => (c.type === "levelCostUp" ? [`${c.nexus ? "ネクサスの" : ""}Lvコストが+${c.amount}される`] : []))
-    const symbolAdd = action.content.flatMap((c) => (c.type === "symbolAdd" ? [`${c.color !== undefined ? `${symbolLabel(c.color)}の` : ""}シンボルを${c.count ?? 1}つ追加する`] : []))
+    const symbolAdd = action.content.flatMap((c) => (c.type === "symbolAdd" ? [`${c.color !== undefined ? `${symbolLabel(c.color)}の` : ""}シンボルを${c.count ?? 1}つ追加する`] : c.type === "symbolAddFromOwn" ? ["自分のスピリットすべてのシンボルを得る"] : []))
     const reversed = action.content.some((c) => c.type === "uTriggerHitReversed") ? ["ヒット効果の「相手」が「自分」になる"] : []
     return [...bp, ...reversed, ...untargetable, ...indestructible, ...levelCostUp, ...(cant.length > 0 ? [`${cant.join("と")}ができない`] : []), ...must, ...suppress, ...disabled, ...vanilla, ...stepOff, ...rested, ...blockableRested, ...mustBlock, ...granted, ...keywords, ...bpAs, ...blockCost, ...blockCount, ...skipRefresh, ...kindSwitch, ...symbolAdd, ...colorless].join("、")
 }
@@ -348,10 +348,19 @@ function placeSelfBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: T
     if (!found || !self) return
     // 「指定した個体の BP」：指定（designate）した個体を、置くこの時点で amountCounter に束縛する。指定が無ければ 0 として扱う
     // 疲労させた個体が自分自身なら、自分の BP を自分の BP+ に数え直すと終わらないので、置く時点の値で固定する
+    // 「左右に合体しているスピリットの BP を合計」：異魔神ブレイヴのもう片方の合体元を { bpOfInstance } に束縛する（PB16-DD01 光魔神）
     const bound = lastTargetsOf(state)[0] ?? ""
-    const content: typeof found = typeof found.amountCounter === "object" && "lastTargetBp" in found.amountCounter
-        ? { ...found, amountCounter: { bpOfInstance: bound }, ...(bound === self.instanceId ? { countOnce: true as const } : {}) }
-        : found
+    let content: typeof found = found
+    if (typeof found.amountCounter === "object" && "lastTargetBp" in found.amountCounter) {
+        content = { ...found, amountCounter: { bpOfInstance: bound }, ...(bound === self.instanceId ? { countOnce: true as const } : {}) }
+    } else if (found.amountCounter === "imajinPartnerBp") {
+        const partner = imajinPartnerHost(state.players[owner], self)
+        if (!partner) {
+            log(state, `${sourceName}：もう片方に合体しているスピリットがいないためBPを合計しなかった。`)
+            return
+        }
+        content = { ...found, amountCounter: { bpOfInstance: partner.instanceId } }
+    }
     if (content.amount > 0 && isBpBuffSuppressed(state, owner)) {
         log(state, `${sourceName}：BPを+する効果は発揮されなかった。`)
         return
@@ -978,6 +987,37 @@ function placeBattleCompare(ctx: Parameters<ActionHandler<"timedEffect">>[0], ac
     }
 }
 
+// 自分の場の filter に合うスピリットすべてが持つシンボルを self へ一括追加する（PB16-DD01 光魔神）。
+// 解決時点で盤面のシンボル内訳を集計し、色ごとの symbolAdd 記録へ展開して載せる。
+function placeSymbolAddFromOwn(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
+    const { state, owner, self, sourceName } = ctx
+    const content = action.content.find((c): c is Extract<Content, { type: "symbolAddFromOwn" }> => c.type === "symbolAddFromOwn")
+    // 形（target:"self"・content 1つ）は validate-cards が塞ぐ
+    if (!content) return
+    if (!self) {
+        log(state, `${sourceName}：シンボルを追加する対象がいなかった。`)
+        return
+    }
+    const filter = content.filter as unknown as ResolvedTargetFilter
+    const counts = new Map<SymbolMark, number>()
+    let total = 0
+    for (const sp of fieldCandidates(state.players[owner], filter)) {
+        if (!matchesTarget(state, owner, sp, filter, self.instanceId)) continue
+        for (const sym of instanceSymbolMarks(sp)) {
+            counts.set(sym, (counts.get(sym) ?? 0) + 1)
+            total++
+        }
+    }
+    if (total === 0) {
+        log(state, `${sourceName}：追加するシンボルが無かった。`)
+        return
+    }
+    const entries: Content[] = [...counts].map(([color, count]) => ({ type: "symbolAdd", color, count }))
+    recordFrom(ctx, { content: entries, target: { kind: "instance", instanceId: self.instanceId }, until: action.duration, ownerPid: owner })
+    const untilLabel = action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : "このターンの間"
+    log(state, `${sourceName}：${getCard(self.cardId).name}は、${untilLabel}シンボル${total}つを得た。`)
+}
+
 // 1体のシンボル・コストを変える。対象の決め方は旧 type のまま（symbolAdd＝陣営を問わず実効BP最大、cost＝自分のスピリットから、
 // symbolSet＝filter に合う自分のスピリットでバトル中の個体優先）
 function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect, filter: ResolvedTargetFilter): void {
@@ -1365,6 +1405,10 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
     }
     if (action.content.some((c) => c.type === "triggerSwap")) {
         placeTriggerSwap(ctx, action)
+        return
+    }
+    if (action.content.some((c) => c.type === "symbolAddFromOwn")) {
+        placeSymbolAddFromOwn(ctx, action)
         return
     }
     if (!action.content.some((c) => c.type === "bp") && action.content.some((c) => c.type === "symbolAdd" || c.type === "symbolSet" || c.type === "cost" || c.type === "symbolLoss")) {
