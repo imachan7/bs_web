@@ -5,7 +5,7 @@ import { getCard, opponentOf, suspend, findInstanceAnywhere, log, findBattler } 
 import { findMagicFreeGrantSource, hasMagicRestriction, effectiveCost, exSymbolsOfTrashCard, magicEffectiveColors, magicSurcharge } from "../../../../shared/cost"
 import { moveSoulCore, normalReserveOf, wouldDepleteOf } from "../soulCore"
 import { recordMagicUse } from "../record"
-import { emitEvent, payCostWithSoul, resolveAction } from "../EffectModules"
+import { emitEvent, notifyHandReduced, payCostWithSoul, resolveAction } from "../EffectModules"
 import { destroySpirit } from "../removal"
 import { canPayMagicCost, payMagicCostThenResolve } from "./payThenResolve"
 import { effectMagicUseDenial } from "./effectUse"
@@ -398,6 +398,7 @@ export function doCastMagic(
             }
         }
         finishMagicUseOrDefer(state, magicUseId)
+        if (fromHand && !state.pendingChoice) notifyHandReduced(state, pid, 1)
         // フラッシュで使用したら優先権を相手へ移し、再応答の機会を与える
         passFlashPriority(state, pid)
     } else {
@@ -413,6 +414,7 @@ export function doCastMagic(
             }
         }
         finishMagicUseOrDefer(state, magicUseId)
+        if (fromHand && !state.pendingChoice) notifyHandReduced(state, pid, 1)
     }
     if (state.winner) state.battle = null
     return null

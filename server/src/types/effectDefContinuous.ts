@@ -1157,6 +1157,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "godatsuAllowAccel" // 自分の【強奪】で相手のスピリットカードも選べ、その【アクセル】（メイン効果の【アクセル】も含む）をコストを支払わずにただちに発揮できる。カードはトラッシュから移動しない（BS39-065 Lv2・Q22783）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: { soulCoreIn: SoulCoreZoneCond }
+      }
+    | {
+          id: string
           kind: "uTriggerHitSummonCount" // 『Uトリガーがヒットしている間』型の常時効果（CONFIRMED_RULES §7 の②。【トリガーカウンター】より前に効く）。condition.uTriggerHitting に合う自分のアルティメットのUトリガーのヒット効果のうち、トラッシュ/手札からスピリットを召喚する moveCards（dest:"summon"）の枚数を count までに増やせる（任意。BS25-013-2。複数枚あっても最大値だけ効く）
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }

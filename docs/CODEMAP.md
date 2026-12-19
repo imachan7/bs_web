@@ -1587,6 +1587,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `claimGroupOnce`（fn）
 - `fireFieldEventTriggers`（fn）
 - `notifyHandGained`（fn）：フィールドイベント誘発「持ち主から見て相手の手札にカードが加えられたとき」：
+- `notifyHandReduced`（fn）：手札からカードが離れたプレイヤー(pid)の相手側フィールドから発火する（BS39-X06 Lv3）。
 - `queueHandGained`（fn）：破壊の確定で手札に加わった分（BS33-028-2）の「手札が増えた」出来事を列へ積む。
 - `fireQueuedHandGained`（fn）：積まれた「手札が増えた」出来事を出す。ガードは破壊後バーストと同じ（選択待ち・ブレイヴの残す/残さない・
 - `notifyNexusDeployed`（fn）：フィールドイベント誘発「自分のフィールドにネクサスが配置されたとき」（BS04栄光の表彰台Lv2）。
@@ -1607,6 +1608,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/gameRestart.ts
 
 - `restartGame`（fn）：除外ゾーン（excludedCards）とライフのコアは動かさない。
+
+## server/src/logic/handAbility.ts
+
+- `doUseHandAbility`（fn）
 
 ## server/src/logic/handBurstEffect.ts
 
@@ -1723,6 +1728,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `millCapBonusFor`（fn）：持ち主フィールドの millCapBonus（BS06マキシマムブレイク）合計：mill.countMax の上限値に加算する。
 - `hasFunsaiOnBlock`（fn）：持ち主フィールドに funsaiOnBlock（士気高き大本営）が有効な発生源があるか
 - `resolveFunsai`（fn）：【粉砕】の解決：spirit が現在レベルで粉砕を持つなら、相手のデッキを
+
+## server/src/logic/keywords/godatsu.ts
+
+- `hasGodatsuAllowAccel`（fn）：自分の場に有効な godatsuAllowAccel（BS39-065 Lv2）があるか。
 
 ## server/src/logic/keywords/ikkidachi.ts
 

@@ -21,7 +21,7 @@ import type { CollectedTrigger } from "./blockDeclared"
 import type { EventBurstCheck, ResumeFrame, SummonTail } from "../type"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { bravesOf, currentLevel, battlers, matchesFamilyFilter } from "../../../shared/rules"
-import { fireFieldEventTriggers } from "./fieldEventTriggers"
+import { fireFieldEventTriggers, notifyHandReduced } from "./fieldEventTriggers"
 import { ownSummonedHandItems, presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 import { effectiveCost, zoneCardCostAs } from "../../../shared/cost"
 import { askSummonMillCount } from "./summonMillCost"
@@ -711,6 +711,7 @@ export function summonFreeFromHandIndex(
     }
     if (!opts?.payCost && askSurchargePay(state, owner, card, opts?.surchargeBatch === true, maintain, resume, { declinable: opts?.declinable === true, reserveOnly: opts?.reserveOnly === true, sourceKeep: opts?.sourceKeep })) return
     zoneCards.splice(handIndex, 1)
+    if (zone === "hand") notifyHandReduced(state, owner, 1)
     if (voidToll > 0) payVoidToll(state, owner, card)
     // フィールドのコアはコスト優先で充当し、余りを置くコアへ回す（payCost が面倒を見る。
     // 支払い元が維持コア割れしたらそこで消滅する）。無償のときは余分をここで払う

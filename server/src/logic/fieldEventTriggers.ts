@@ -1154,6 +1154,14 @@ export function notifyHandGained(
     fireFieldEventTriggers(state, opponentOf(gainerPid), "opponentHandAdded", undefined, undefined, undefined, count, info)
 }
 
+// 手札からカードが離れたプレイヤー(pid)の相手側フィールドから発火する（BS39-X06 Lv3）。
+// 破棄・使用・召喚・配置・デッキ戻し・手元置き・カードの下置き等、手札が減る経路すべてから呼ぶ。
+// 同じ効果の中でドロー後に破棄して結果的に枚数が減っていなくても、手札から離れた時点で発火する（Q6301・Q6302）
+export function notifyHandReduced(state: GameState, pid: PlayerId, count = 1): void {
+    if (count < 1 || state.winner) return
+    fireFieldEventTriggers(state, opponentOf(pid), "opponentHandReduced", undefined, undefined, undefined, count)
+}
+
 // 破壊の確定で手札に加わった分（BS33-028-2）の「手札が増えた」出来事を列へ積む。
 // 確定の途中で割り込ませず、破壊の列を確定し終えた地点（fireQueuedDestroyBursts の入口）で
 // fireQueuedHandGained が notifyHandGained へ渡す。cause* は手札を増やした効果の発生源
