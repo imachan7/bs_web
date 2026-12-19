@@ -168,7 +168,7 @@ console.log("=== 3. BS36-XX01 白の起源龍メトロポリスタ（magicNegate
 
     const err = handleAction(s, "p2", { type: "castMagic", handIndex: 0 })
     assert(err === null, `相手マジック使用成功 (err=${err})`)
-    assert(s.pendingChoice?.magicNegate?.sourceInstanceId === metro.instanceId, "メトロポリスタの無効化確認が出る")
+    assert(s.pendingChoice?.magicNegate?.source.from === "field" && s.pendingChoice.magicNegate.source.instanceId === metro.instanceId, "メトロポリスタの無効化確認が出る")
     handleAction(s, "p1", { type: "resolveChoice", option: "無効にする" })
     assert(s.pendingChoice === null, "選択待ちが解消された")
     assert(s.players.p1.deck.length === deckBefore - 3, `自デッキを上から3枚破棄した (${deckBefore}→${s.players.p1.deck.length})`)
