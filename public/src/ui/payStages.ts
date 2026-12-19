@@ -37,7 +37,8 @@ function reservePool(v: GameView): number {
 }
 
 // 1個体から取れる通常コア数。【神速】召喚は sokuPaySourceGrant が許した個体だけ（サーバー validateSummon と同じ共有実装）
-function usableOn(v: GameView, pay: PayingState, inst: Inst): number {
+// 支払い元として1個体から取れる通常コアの数（【神速】・リザーブ限定のフラッシュ召喚などの支払い元の制限込み）。場の描画（fieldCard）もこれで光らせる
+export function usableOn(v: GameView, pay: PayingState, inst: Inst): number {
     const soul = v.players[v.you].soulCore
     const soulHere = soul?.zone === "instance" && soul.instanceId === inst.instanceId ? 1 : 0
     const cardId = payingCardId(v, pay)
