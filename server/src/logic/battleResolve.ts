@@ -13,6 +13,7 @@ import { reserveBlockerDestroyByEntries } from "./battleEndDestroy"
 import { destroyCombinedBrave } from "./brave"
 import { destroyDenial } from "./destroyGate"
 import { tryShoraiOnBattleEnd } from "./keywords/shorai"
+import { tryTosshinChainBlock } from "./keywords/tosshin"
 import { matchesPick } from "./actions/revealAction"
 import type { EffectAttempt } from "../../../shared/rules"
 import { battlers, blockPaymentRequired, cantBlockReason, effectSources, spiritHasKeywordOrLabel, hasGlobalConstraint, timedBattleContents, timedContentsFor, timedContentsOn, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, bravesOf, effectiveBp } from "../../../shared/rules"
@@ -471,7 +472,12 @@ export function resolveDirectedBlock(state: GameState): void {
             state.battle.directedOpponents = [...validIds]
             state.battle.battleOpponentLeftTrigger = { sourceInstanceId: attacker.instanceId, effectId: leftEffectId }
         }
+        // 【突進】：最初の指定ブロックが成立したので連鎖を有効化（Q5954）
+        if (state.battle?.tosshin) state.battle.tosshin.active = true
         finishBlockDeclaration(state, defenderPid, validIds[0]!, true, validIds[1])
+    } else if (state.battle?.tosshin) {
+        // 指定先が離脱等して通常アタックに戻った場合は【突進】連鎖を行わない（Q5968）
+        delete state.battle.tosshin
     }
     // アタッカーの『このスピリットのバトル時』は、指定アタックでは**ブロックが確定したこの時点**で
     // 発揮する（アタック宣言の時点ではまだ相手が決まっていないため。BS11-X02 滅神星龍ダークヴルム・ノヴァの
@@ -641,6 +647,15 @@ function compareBattle(state: GameState): void {
     const defenderPid = opponentOf(state.turnPlayer)
     const { attackerPid, blockerPid, attacker, blocker, blockers } = battlersOf(state)
     if (!attacker || !blocker) {
+        if (!state.winner && state.battle.tosshin?.nextTargetId !== undefined) {
+            fireQueuedDestroyBursts(state)
+            applyDeclaredBursts(state, true)
+            if (state.pendingChoice) {
+                pushResumeFrames(state, [{ kind: "battleResolveStart" }])
+                return
+            }
+            if (!state.winner && tryTosshinChainBlock(state)) return
+        }
         endBattleWithoutBlocker(state, attackerPid, blockerPid, attacker)
         return
     }
@@ -856,6 +871,8 @@ function driveBattleResolution(state: GameState, frame: BattleResolveFrame): voi
             pushResumeFrames(state, [{ ...frame, step: step === BURST_STEP || step === 11 ? step : step + 1 }])
             return
         }
+        // 【突進】（BS36-X06。Q5954・Q5966）：破壊処理と破壊後バーストをすべて解決した後、バトル終了より前にブロック宣言へ戻る
+        if (step === BURST_STEP && !state.winner && tryTosshinChainBlock(state)) return
     }
 }
 

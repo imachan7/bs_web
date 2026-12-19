@@ -107,3 +107,4 @@ export type InternalAction =
  } // この手順で召喚したスピリットの召喚時効果は発揮されない（skipOnSummon を常に立てた扱い）
  | { type: "myUnitActivated"; partnerIds: string[] } // 内部専用。lineUp が「AすることでB」の B を解き終えた直後に積み、fieldEvent "ownKeywordActivated"（keyword:"myUnit"、並べたスピリットは eventInfo.myUnitPartners）を発火する
  | { type: "attachImajinSlotInternal"; pid: PlayerId; hostInstanceId: string; braveInstanceId: string; braveInst?: CardInstance; afterCombine?: true } // 内部専用。異魔神ブレイヴの1体目の合体で左右どちらの枠に合体するかの選択から再開する（Q565）
+ | { type: "tosshinNextTarget"; blockerInstanceId: string; choosing?: Runtime<true>; chosenIds?: Runtime<string[]>; picked?: Runtime<PickedTargets> } // 内部専用。【突進】でブロックしたスピリットが破壊されたとき破壊待機の列で解決し、次にブロックさせる最低コストの相手スピリット1体を指定する（keywords/tosshin.ts。Q5954・Q5964）

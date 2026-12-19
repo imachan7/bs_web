@@ -157,6 +157,8 @@ export const KEYWORD_REGISTRY = {
     hishou: { label: "飛翔", grant: "labelOnly", labeled: true, vfx: { caption: "バトル終了時1コストで回復", color: "#5EB870", style: "speed" } },
     // 挙動は triggered（destroy＋directAttack→atBattleEnd onlyIfBlocked の lifeCrush destroyedThisBattle。Q6272）
     ensouha: { label: "炎走破", grant: "labelOnly", labeled: true, vfx: { caption: "破壊＆指定アタック後にライフ減少", color: "#E05232", style: "crush" } },
+    // 挙動は action:"tosshin"（keywords/tosshin.ts）。最低コスト相手スピリットへの指定アタック＋ブロッカー破壊時の連鎖ブロック（Q5954〜Q5969）
+    tosshin: { label: "突進", grant: "labelOnly", labeled: true, vfx: { caption: "最低コストを指定し連鎖ブロック", color: "#2F80C7", style: "clash" } },
 } as const satisfies Record<string, KeywordEntry>
 
 export type Keyword = keyof typeof KEYWORD_REGISTRY

@@ -365,6 +365,8 @@ export interface BattleState {
     attackStepEndPreventedFor?: PlayerId[]
     // このバトル中に、各プレイヤーの効果またはBP比べで破壊され実際にトラッシュへ置かれたスピリット/アルティメットの総数（ブレイヴ・消滅・手札戻し・場残りは数えない。BS39-X01【炎走破】Q6275〜6281）
     destroyedBattlersBy?: { p1: number; p2: number }
+    // 【突進】（BS36-X06。Q5954〜Q5969）。最初の指定ブロック成立で active:true になり、ブロッカー破壊の列で次の指定先（nextTargetId）を控え、タイミング終了後にブロック宣言へ戻す
+    tosshin?: { attackerInstanceId: string; sourceColors: Color[]; active: boolean; nextTargetId?: string }
 }
 
 // バトル参加者のブロッカー全員（【連刃】の2体目を含む）。参加者を読む場所はここを通す
