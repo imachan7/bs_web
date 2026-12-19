@@ -53,6 +53,7 @@ export type EffectCounter =
     | "lastPlacedCores" // 直前の placeCores が実際に置いたコアの数（logic/record.ts。複数取り元を扱う placeCoresGather の経路だけが記録する）
     | "lastEmptiedSpirits" // 直前の removeCores の解決でコアが0個になった体数（logic/record.ts）
     | { lastTargetBp: true } // 直前に指定（designate）した個体の今の BP。bp の amountCounter として置くとき、指定した個体の instanceId を { bpOfInstance } に束縛し直す（timedEffect の target:"self"）
+    | "imajinPartnerBp" // 異魔神ブレイヴのもう片方の枠に合体しているスピリットの今の実効 BP（PB16-DD01 光魔神。timedEffect の target:"self" で { bpOfInstance } に束縛し直す）
     | { bpOfInstance: string } // 指定した個体の今の実効 BP（計算のたびに数え直す。場を離れたら 0）。AuraCounter と同じ
     | "lastBp" // 直前に疲労させた個体の実効BP（logic/record.ts）
     | "burstEventCount" // opponentHandAdded のバースト：増えた枚数。宣言に載せて運び、適用の直前に count へ書き換える（withBurstEventCount）ので、数える側は読まない

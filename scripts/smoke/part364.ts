@@ -226,7 +226,7 @@ console.log("=== 1. 新旧一致：selfBuff を持つ全カード（変換後の
     // P15-06-1 は『アタック時』に「この効果でバーストをセットしたとき」の BP+（期間なし→whileEntry）なので +1
     // BSC22-109-2 は自分のスピリットが召喚されたときの「そのターンの間」BP+4000 なので +1
     // BS36-060-1・-2 は異魔神の右アタック時・左ブロック時の「BP+5000」（そのバトルの間）なので +2
-    assert(entries.length === 64, `期間つきの「このスピリットをBP+」は64件（BS39-RV001-e1・BS39-RV008-e3 で+2）（実際${entries.length}件。アタック時・ブロック時・バトル時の期間なしの BP+ は常時効果へ移した。連鎖前半・バトル相手の条件・Uトリガーのヒットの BP+ は aura に分けた）`)
+    assert(entries.length === 65, `期間つきの「このスピリットをBP+」は65件（BS39-RV001-e1・BS39-RV008-e3 で+2）（PB16-DD01-e3 の左右の BP の合計で+1）（実際${entries.length}件。アタック時・ブロック時・バトル時の期間なしの BP+ は常時効果へ移した。連鎖前半・バトル相手の条件・Uトリガーのヒットの BP+ は aura に分けた）`)
     assert(!JSON.stringify(ALL_CARDS.map((c) => c.effects)).includes('"type":"selfBuff"'), "カードデータに旧 selfBuff は残っていない")
 
     let mismatches = 0
