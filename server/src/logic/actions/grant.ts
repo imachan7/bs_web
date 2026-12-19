@@ -37,6 +37,8 @@ import { destroySpirit } from "../removal"
 import { gateTargetedApply, notifyHandGained, placeCoresOnSpirit, summonFreeFromTrashIndex } from "../EffectModules"
 import { recordTargets } from "../record"
 import { entryActive } from "../../../../shared/rules/effectStop"
+import { summonDenial } from "../../../../shared/rules/summonGate"
+import { summonMinCores } from "../../../../shared/rules/summonLevelCost"
 import { effectSources, timedRecordsOn } from "../../../../shared/rules"
 import { refreshLevelAsOverrides } from "../state/continuous"
 
@@ -637,7 +639,7 @@ const grantedTriggerAskInternalHandler: ActionHandler<"grantedTriggerAskInternal
 // 手元へ置く（039-1）または無償召喚する（X05-2）。
 // すでに手札や別の領域へ移ったカードは追わない（2026-12-13 決定）。場に置かれるマジックも includeFieldPlaced で拾う（Q5430）
 const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, action) => {
-    const { state, owner, sourceName } = ctx
+    const { state, owner, self, sourceName, chosenOption } = ctx
     if (action.magicUseId === undefined) {
         log(state, `${sourceName}：対象のマジックカードが見つからなかった。`)
         return
@@ -651,6 +653,37 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
     const player = state.players[owner]
     const card = getCard(entry.cardId)
     if (action.to === "tegamoto") {
+        // BS37-X05 ハヌマーリン：手札の【アクセル】を無償使用したとき、手元に置かずにコストを支払わずに召喚できる（任意）。
+        // 召喚できない・召喚を断った場合は通常どおり手元に置く
+        if (action.summonInsteadOfTegamoto === true && cardHasAccel(card) && !fromField) {
+            const minCores = summonMinCores(state, owner, card)
+            const availCores = player.reserve + battlers(player).reduce((s, sp) => s + sp.cores, 0)
+            const canSummon =
+                summonDenial(state, { pid: owner, cardId: entry.cardId, from: "trash", cause: "effect" }) === null &&
+                availCores >= minCores
+            if (chosenOption === undefined && canSummon && state.interactiveTargets) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：${card.name}を手元に置かずに、コストを支払わずに召喚しますか？`,
+                    [],
+                    false,
+                    action,
+                    self,
+                    "option",
+                    ["召喚する", "手元に置く"],
+                )
+                return
+            }
+            if (chosenOption === "召喚する" || (chosenOption === undefined && canSummon)) {
+                const inUseIdx = state.magicsInUse?.findIndex((e) => e.id === entry.id) ?? -1
+                if (inUseIdx >= 0) state.magicsInUse!.splice(inUseIdx, 1)
+                if (state.magicsInUse?.length === 0) delete state.magicsInUse
+                player.trashCards.push(entry.cardId)
+                summonFreeFromTrashIndex(state, owner, sourceName, player.trashCards.length - 1)
+                return
+            }
+        }
         if (fromField && entry.fieldInstanceId !== undefined) {
             const idx = player.field.magics.findIndex((m) => m.instanceId === entry.fieldInstanceId)
             if (idx === -1) {

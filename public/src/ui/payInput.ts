@@ -308,8 +308,9 @@ export function assignPayCore(instanceId: string): void {
     }
     const card = master(cardId)
     // 【神速】／【ソウル神速】／flashSummonFromHand 召喚の支払い制限（判定はサーバー validateSummon と同一の共有実装）
-    const flashKind = pay.asMagic === true ? null : flashHandSummonKind(view, view.you, cardId)
-    const payableIds = pay.asMagic === true ? null : flashSummonPayableInstanceIds(view, view.you, cardId)
+    const flashZone = pay.fromTegamoto === true ? "tegamoto" : "hand"
+    const flashKind = pay.asMagic === true ? null : flashHandSummonKind(view, view.you, cardId, flashZone)
+    const payableIds = pay.asMagic === true ? null : flashSummonPayableInstanceIds(view, view.you, cardId, flashZone)
     if (payableIds !== null && !payableIds.has(instanceId)) return
     if (flashKind === "soulSoku" && summonSurcharge(view, view.you, card) === 0) return
     // payingRemaining（renderer）と同じ計算にすること。

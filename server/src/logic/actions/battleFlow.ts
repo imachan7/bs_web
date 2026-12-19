@@ -1704,12 +1704,14 @@ const TREAT_AS_UNBLOCKED_LABEL = {
     levelAtLeastBlocker: "ブロックした相手と同じLv以下なら、ブロックされなかったものとして扱う。",
 } as const
 
-const treatAsUnblockedLabel = (when: "always" | "blockerLevel1" | "levelAtLeastBlocker" | { blockerMaxBp: number } | { blockerMaxLevel: number } | { blockerBpBelowSelf: true }): string =>
+const treatAsUnblockedLabel = (when: "always" | "blockerLevel1" | "levelAtLeastBlocker" | { blockerMaxBp: number } | { blockerMaxLevel: number } | { blockerMinCost: number } | { blockerBpBelowSelf: true }): string =>
     typeof when === "object"
         ? "blockerMaxBp" in when
             ? `BP${when.blockerMaxBp}以下のスピリットにブロックされても、ブロックされなかったものとして扱う。`
             : "blockerMaxLevel" in when
             ? `Lv${when.blockerMaxLevel}以下のスピリットにブロックされても、ブロックされなかったものとして扱う。`
+            : "blockerMinCost" in when
+            ? `コスト${when.blockerMinCost}以上のスピリット/アルティメットにブロックされても、ブロックされなかったものとして扱う。`
             : "このスピリットよりBPの低いスピリットにブロックされても、ブロックされなかったものとして扱う。"
         : TREAT_AS_UNBLOCKED_LABEL[when]
 

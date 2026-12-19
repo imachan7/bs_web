@@ -1,6 +1,6 @@
 // 手札から使う効果（kind:"handActivated"・【アクセル】等）。
 // マジックの使用ではないので「マジックを使用したとき」系の誘発は出さず、【氷壁】の対象にもならない（Q999）。
-import { handAbilityEffectiveCost } from "../../../shared/cost"
+import { findAccelFreeGrant, handAbilityEffectiveCost } from "../../../shared/cost"
 import { noteCoverage } from "../../../shared/coverage"
 import type { EffectDef, GameState, PaySource, PlayerId } from "../type"
 import { getCard, log } from "./GameState"
@@ -44,6 +44,7 @@ export function doUseHandAbility(
     }
 
     if ("pay" in effect.cost) {
+        const accelFree = findAccelFreeGrant(state, pid, card)
         const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card)
         payCostWithSoul(state, pid, cost, paySources, 0, paySoulCoreFromReserve)
         player.hand.splice(handIndex, 1)
@@ -52,7 +53,7 @@ export function doUseHandAbility(
         const magicUseId = beginMagicUse(state, pid, cardId)
         log(state, `${player.name}は手札の${card.name}の効果を使用した。（コスト${cost}）`)
         // 本文に「〜することで」がある場合は確認を出して断れるようにするため、markPayConfirmed は掛けない（Q1006）
-        const boundAction = bindMagicUseId(effect.action, magicUseId)
+        const boundAction = bindMagicUseId(effect.action, magicUseId, accelFree?.summonInsteadOfTegamoto ? true : undefined)
         const srcType = effect.asSpiritEffect ? "spirit" : card.type
         resolveAction(state, pid, null, boundAction, undefined, card.colors, srcType, undefined, undefined, cardId, undefined, undefined, undefined, "accel")
         finishMagicUseOrDefer(state, magicUseId)
