@@ -6,6 +6,7 @@ import { cardHasColor, costExhaustLocked, hasKeyword, hostsForWhileCombined, mat
 import { effectiveBp, exhaustSpirit, resolveAction } from "./EffectModules"
 import { validateActivateAbility } from "./RuleValidator"
 import { markPayConfirmed } from "./actions/pay"
+import { bindEntry } from "./entryBinding"
 import { tryOnstageSubstitute } from "./keywords/onstage"
 import { markNameUsedOnceThisTurn, markOncePerBattleUsed, markOnceUsed, markUsedOnceThisTurn, revertOncePerBattleUsed, revertOnceUsed } from "./oncePerTurn"
 import { passFlashPriority } from "./GameEngine"
@@ -220,7 +221,9 @@ export function doActivateAbility(
     const prevFlash = state.flashEffect
     if (effect.timing === "flash" || effect.timing === "flashBattle") state.flashEffect = true
     try {
-        const markedAction = markPayConfirmed(reserveTollViaPay ? { type: "pay", cost: { type: "removeCores", side: "own", from: ["reserve"], to: "trash", count: (effect.cost as { reserveToTrash: number }).reserveToTrash, ...((effect.cost as { reserveOnly?: true }).reserveOnly ? { reserveOnly: true as const } : {}) }, then: effect.action, costOnly: true } : effect.action)
+        // whileEntry:true を持つ起動効果（【雷飛翔】Q6290 等）は発生源・エントリに束縛してから解決する
+        const boundEffect = bindEntry(effect, inst)
+        const markedAction = markPayConfirmed(reserveTollViaPay ? { type: "pay", cost: { type: "removeCores", side: "own", from: ["reserve"], to: "trash", count: (boundEffect.cost as { reserveToTrash: number }).reserveToTrash, ...((boundEffect.cost as { reserveOnly?: true }).reserveOnly ? { reserveOnly: true as const } : {}) }, then: boundEffect.action, costOnly: true } : boundEffect.action)
         // キーワードラベルを持つ起動効果は、解決完了後に ownKeywordActivated を1回出す。
         // 選択待ちに入っても再開スタック経由で末尾まで届くよう、sequence の末尾に内部 action を積む
         // （以前は選択待ちに入った場合・再開した解決では発火しない簡略化で、オンステージの

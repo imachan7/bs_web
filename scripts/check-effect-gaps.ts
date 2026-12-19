@@ -172,6 +172,12 @@ function analyzeKeywords(text: string): {
 
         let idx = 0
         while ((idx = text.indexOf(fullBracket, idx)) !== -1) {
+            const nextChar = text[idx + fullBracket.length]
+            // 【神速】が【神速封印】のような別キーワード名の前方一致を誤検出しないよう、直後が「】」「：」「:」以外ならスキップ
+            if (nextChar !== undefined && nextChar !== "】" && nextChar !== "：" && nextChar !== ":") {
+                idx += fullBracket.length
+                continue
+            }
             // この出現の前後のコンテキストを取る
             const before = text.slice(Math.max(0, idx - 30), idx)
             const after = text.slice(idx, Math.min(text.length, idx + 50))
