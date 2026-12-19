@@ -143,4 +143,5 @@ export interface TargetFilter {
     instanceIds?: string[] // 指定した個体の instanceId（directAttack が続く action へ書き換えて運ぶ）
     highestBp?: true // 候補の中で実効BPが最も高いものだけ（同値が複数なら対象選択で使い側が選ぶ。destroy の相手側プールで解決）
     highestLevel?: true // 候補の中で現在Lvが最も高いものだけ（同Lvが複数なら対象選択で使い側が選ぶ。exhaust の相手側プールで解決）
+    highestCost?: true // 候補の中でコスト（合体・増減込み）が最も高いものだけ（同値が複数なら対象選択で使う側が選ぶ。destroy の相手側プールで解決。F26・BS35-X06-3）
 }

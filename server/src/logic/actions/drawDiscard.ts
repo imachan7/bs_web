@@ -369,7 +369,7 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
         return
     }
     if (action.from === "hand") {
-        if (action.side === "both") discardBothHands(ctx, action)
+        if (action.side === "both" && action.forcedTargetPid === undefined) discardBothHands(ctx, action)
         else discardHand(ctx, action)
         return
     }
