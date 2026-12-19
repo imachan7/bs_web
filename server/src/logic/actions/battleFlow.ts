@@ -294,12 +294,14 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
         const count = action.countCounter !== undefined ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType, action.countMax) : action.count
         if (count <= 0) {
             log(state, `${sourceName}：カウントが0のため発動しなかった。`)
+            if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
             return
         }
         // neverZero（BS16-X04魁の覇王ミブロック・ブレイヴァー）は、この効果自身によっては0にしない
         const allowed = lifeLossAllowed(state, { pid: opp, amount: Math.min(count, player.life), cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined, floor: action.neverZero ? 1 : 0 })
         if (allowed === 0) {
             log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
+            if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
             return
         }
         const dest = action.dest === "trash" ? "trash" : action.dest === "void" ? "void" : "reserve"
@@ -308,6 +310,7 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
         const { taken: dealt } = takeLifeCores(state, opp, allowed, dest, { soulFromLife: soulDecision })
         if (dealt <= 0) {
             log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
+            if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
             return
         }
         recordLifeLoss(state, opp, dealt, self, "effect")

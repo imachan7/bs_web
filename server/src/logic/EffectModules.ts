@@ -1314,6 +1314,9 @@ export function countEffectCounter(
     if (typeof counter === "object" && "lastMilled" in counter) {
         return state.lastDeckMill?.cardIds.filter((id) => matchesPick(id, counter.lastMilled)).length ?? 0
     }
+    if (typeof counter === "object" && "revealed" in counter) {
+        return state.revealedCards?.cardIds.filter((id) => matchesPick(id, counter.revealed)).length ?? 0
+    }
     if (counter === "ownCombinedSpirits") {
         return state.players[owner].field.spirits.filter((s) => instIsCombined(s)).length
     }
