@@ -426,6 +426,9 @@ export function checkAuraCondition(
     if ("ownLifeExactly" in condition) {
         return player.life === condition.ownLifeExactly
     }
+    if ("ownHandAtMost" in condition) {
+        return handSizeOf(player) <= condition.ownHandAtMost
+    }
     // { opponentHandAtLeast: number }：相手の手札枚数がこれ以上（BS08ブラックウガルルムLv2）
     if ("opponentHandAtLeast" in condition) {
         const oppPid: PlayerId = sourcePid === "p1" ? "p2" : "p1"
