@@ -13,7 +13,7 @@ import type {
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { activeConstraints, hasArmorAgainst, hasBraveImmuneAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, timedPlayerRules } from "./constraints"
+import { activeConstraints, hasArmorAgainst, hasBraveImmuneAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, timedPlayerRules } from "./constraints"
 import { spiritHasFamily } from "./keywordState"
 import { KEYWORDS, currentLevel, effectActiveAtLevel } from "./level"
 import { cardNameContains, matchesTarget } from "./targetFilter"
@@ -178,6 +178,11 @@ function boardResistanceAgainstOne(
     // 実際に防ぐのは attempt.sourceType==="brave" のときだけ
     if (attempt.sourceType === "brave" && hasBraveImmuneAgainst(target, attempt.sourceColors, board)) {
         return { category: "braveImmune", label: "相手のブレイヴの効果を受けない状態" }
+    }
+    // 【超重装甲】（BS36。Q5950）。相手の指定色の全カード種別（スピリット/アルティメット/ブレイヴ/ネクサス/マジック）の
+    // 効果を受けない。【装甲】【重装甲】【超装甲】とは別枠のため armorDisabled・ignoreSuperArmor の影響を受けない
+    if (hasSuperHeavyArmorAgainst(board, target, attempt.sourceColors)) {
+        return { category: "armor", label: `【${KEYWORDS.superHeavyArmor.label}】` }
     }
     if (attempt.sourceType !== "ultimate" && hasHeavyArmorAgainst(target, attempt.sourceColors, board)) {
         return { category: "armor", label: `【${KEYWORDS.heavyArmor.label}】` }
