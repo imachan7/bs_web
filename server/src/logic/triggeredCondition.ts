@@ -52,7 +52,7 @@ export function triggeredConditionMet(
         // 26系【地鳴】の『アタック中』窓: selfがこのバトルのアタッカーのときだけ発火
         return state.battle?.attackerInstanceId === selfInstance.instanceId
     }
-    // blockedByDirectedTarget（onBlocked 限定。BS30-X01-2 後半）と selfHasSoulCore は、
+    // blockedByDirectedTarget（onBlocked／onBattleEnd。BS30-X01-2 後半・BS35-009-1）と selfHasSoulCore は、
     // ほかの軸と組み合わせても単独で書いても効くよう、条件の分岐の連なりより前に独立して判定する。
     // 指定先が場を離れて通常のアタックに戻った場合は directed が立たないので付かない
     if ("blockedByDirectedTarget" in cond && ctx.blockedByDirectedTarget !== true) return false

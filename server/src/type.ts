@@ -323,6 +323,7 @@ export interface BattleState {
     // 効果文が「どれか1体とだけバトルする」なので、BP比較・破壊・バトル終了の処理は blockerInstanceId だけを見る
     // （既存の処理に手を入れずに済ませるための形。BS10-X03巨蟹武神キャンサード）
     directed: boolean // 指定アタックか（canDirectAttack。通常アタックは false）
+    blockedByDirectedTarget?: true // 指定アタックの指定先によるブロックが成立したか（onBattleEnd の condition.blockedByDirectedTarget が読む。BS35-009-1）
     directedTargetInstanceId?: string // 指定アタックで指定された相手スピリット。**アタック宣言の時点ではまだブロックは確定しない**（アタック時効果と【バースト】をすべて解決した後に確定する。2026-09-06 ユーザー確認）。GameEngine.doPass がフラッシュ①を閉じる時点で finishBlockDeclaration へ渡し、正規のブロック宣言として成立させる（疲労状態でも成立する＝『ブロック時』効果は発揮する）。指定先が場を離れた／耐性を得た／アタッカーが効果を失った場合は何もせず、通常のアタックに戻る
     directedCoTargetInstanceId?: string // 2体まで指定する指定アタック（真・連刃等）の2体目
     directedMinLevel?: number // 指定アタック発揮後にLvがこれを下回ったらブロック確定前に無効になる（Q5726）
