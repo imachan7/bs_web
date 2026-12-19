@@ -1086,6 +1086,20 @@ export function selfSetCost(board: Board, pid: PlayerId, cardData: CardData, via
     return selfSummonCostNotes(board, pid, cardData, "setCost", viaSoryo)[0]?.setTo
 }
 
+// 「手札にあるこのカードはコストNとして召喚できる」（任意コスト変更。BS36 五賢龍帝）で選べるコスト値の一覧
+export function optionalSummonCosts(board: Board, cardData: CardData): number[] {
+    if (zoneSpiritEffectsDisabled(board, cardData.cardId)) return []
+    const seen = new Set<number>()
+    const out: number[] = []
+    for (const e of cardData.effects) {
+        if (e.kind !== "optionalSummonCost") continue
+        if (seen.has(e.setTo)) continue
+        seen.add(e.setTo)
+        out.push(e.setTo)
+    }
+    return out
+}
+
 export function selfMillDeckSpec(
     board: Board,
     pid: PlayerId,
@@ -1333,7 +1347,8 @@ base = Math.max(totalCost - reduction, 0)
     )
 }
 
-// 軽減・無償・コスト変更なしで本来の印刷コストと同額を支払う召喚か（BS37-XX01。Q6084）
+// 本来のコストを支払って召喚するか（BS36 五賢龍帝 Q5864・Q5870・Q5871、BS37-XX01 Q6084）。
+// 通常の軽減シンボル・《彷徨う天空寺院》の代替疲労は許可し、コスト変更（setCost・costMod・handCostDelta・millDeck 等）・無償召喚は除外する
 export function isOriginalSummonCost(
     board: Board,
     pid: PlayerId,
@@ -1349,25 +1364,24 @@ export function isOriginalSummonCost(
         millDeckCount?: number
     },
 ): boolean {
-    const exReductionSymbols = opts?.exReductionSymbols ?? []
     const viaSoryo = opts?.viaSoryo ?? false
     const fromHand = opts?.fromHand ?? true
-    const forceFullReduction = opts?.forceFullReduction ?? false
     const origin = opts?.origin
     const costOverride = opts?.costOverride
     const effectSummon = opts?.effectSummon ?? false
     const millDeckCount = opts?.millDeckCount ?? 0
-    if (costOverride !== undefined || forceFullReduction || millDeckCount > 0 || exReductionSymbols.length > 0) return false
+    if (costOverride !== undefined || millDeckCount > 0) return false
+    const flashZone = origin === "tegamoto" ? "tegamoto" : "hand"
+    if (fromHand && (origin === undefined || origin === "tegamoto") && isFlashFreeSummon(board, pid, cardData.cardId, flashZone)) return false
     const setOrigin = origin === "deck" || origin === "trash" ? origin : undefined
-    const flashCostAs = fromHand && origin === undefined ? flashSummonCostAs(board, pid, cardData) : undefined
+    const flashCostAs = fromHand && (origin === undefined || origin === "tegamoto") ? flashSummonCostAs(board, pid, cardData, flashZone) : undefined
     if (flashCostAs !== undefined || selfSetCost(board, pid, cardData, viaSoryo) !== undefined || costSetOverride(board, pid, cardData, fromHand, setOrigin) !== undefined) return false
-    if (handCostDelta(board, pid, cardData, fromHand) !== 0) return false
+    if (handCostDelta(board, pid, cardData, fromHand && origin === undefined) !== 0) return false
     const zone = origin ?? (fromHand ? "hand" : "other")
     if (costModTotal(board, pid, cardData, true, zone, false, effectSummon) !== 0) return false
     if (ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo) !== 0) return false
     if (costModTotal(board, pid, cardData, false, zone, false, effectSummon) !== 0) return false
-    const paid = effectiveCost(board, pid, cardData, false, [], viaSoryo, fromHand, false, origin, undefined, false, effectSummon, 0)
-    return paid - summonSurcharge(board, pid, cardData, effectSummon) === cardData.cost
+    return true
 }
 
 // 【アクセル】など手札からコストを払って使う効果の実効コスト（Q1001・Q1005）。
@@ -1398,10 +1412,11 @@ export function currentSummonCost(
     pid: PlayerId,
     cardData: CardData,
     from: "hand" | "trash" | "deck" | "other" = "hand",
+    costOverride?: number,
 ): number {
     const origin = from === "trash" || from === "deck" ? from : undefined
     const flashCostAs = from === "hand" ? flashSummonCostAs(board, pid, cardData) : undefined
-    const baseCost = Math.max(0, (flashCostAs ?? selfSetCost(board, pid, cardData) ?? costSetOverride(board, pid, cardData, from === "hand", origin) ?? cardData.cost) + handCostDelta(board, pid, cardData, from === "hand"))
+    const baseCost = Math.max(0, (costOverride ?? flashCostAs ?? selfSetCost(board, pid, cardData) ?? costSetOverride(board, pid, cardData, from === "hand", origin) ?? cardData.cost) + handCostDelta(board, pid, cardData, from === "hand"))
     return Math.max(0, baseCost + costModTotal(board, pid, cardData, true, from, false) + ownFamilySpiritCostAdjust(board, pid, cardData, false))
 }
 
