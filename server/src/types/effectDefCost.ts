@@ -344,6 +344,14 @@ export type EffectDefCost =
       }
     | {
           id: string
+          kind: "accelCostMod" // 発生源の持ち主の手札の【アクセル】の総コストを delta だけ変える（軽減シンボルの前。BS37-077-2）
+          levels: number[] | null
+          delta: number
+          whileCombined?: WhileCombined
+          heading?: "attack" // 『このスピリットのアタック時』：発生源（合体中はホスト）がアタックしている間だけ有効
+      }
+    | {
+          id: string
           kind: "magicSoulCoreOnlyGrant" // 発生源が場にありレベル有効の間、持ち主がマジックカードを使用するとき自分の[ソウルコア]1個（リザーブ／自フィールド）でコストすべてを支払える（余分コストは別。バーストの thenPay では読まない。PX15-05）
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }

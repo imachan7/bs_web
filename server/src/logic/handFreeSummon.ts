@@ -61,6 +61,60 @@ export function awakenVanishHandItems(state: GameState, pid: PlayerId, vanished:
     return items
 }
 
+// 自分のスピリットがフィールドを離れたこと（破壊／相手の効果で手札・デッキに戻る）で、
+// 手札のこのカードの freeSummonFromHand（event:"ownSpiritDestroyed"）が誘発するか。
+// 破壊側（removal.ts）と戻る側（returnByOpponentHandItems）で同じ照合を使う
+export type LeftFieldHandCause =
+    | { kind: "destroyed"; byOpponentEffect: boolean; byOpponentSpirit: boolean }
+    | { kind: "returnedByOpponent" }
+
+export function matchesLeftFieldHandCard(
+    state: GameState,
+    pid: PlayerId,
+    cardId: string,
+    left: CardInstance,
+    cause: LeftFieldHandCause,
+): Extract<EffectDef, { kind: "freeSummonFromHand" }> | null {
+    if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) return null
+    const effect = getCard(cardId).effects.find(
+        (e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed" && (cause.kind !== "returnedByOpponent" || e.alsoOnReturnByOpponent === true),
+    )
+    if (!effect || effect.kind !== "freeSummonFromHand") return null
+    if (cause.kind === "destroyed") {
+        if (effect.byOpponent && !cause.byOpponentEffect) return null
+        if (effect.byOpponentSpirit && !cause.byOpponentSpirit) return null
+    }
+    // この kind の filter は色・コストなど静的な軸だけ。self 相対のBP軸はここでは解決しないので除外する
+    if (effect.filter) {
+        const { maxBp: _maxBp, minBp: _minBp, exactBp: _exactBp, ...resolvedFilter } = effect.filter
+        if (!matchesTarget(state, pid, left, resolvedFilter, undefined)) return null
+    }
+    if (!canPayFreeSummonSurcharge(state, pid, getCard(cardId), summonMinCores(state, pid, getCard(cardId)))) return null
+    return effect
+}
+
+// 相手の効果で手札かデッキに戻るとき、手札の「コストを支払わずに召喚できる」
+// （freeSummonFromHand.alsoOnReturnByOpponent。BS37-047-1、Q6023）を戻りの誘発と同じ列に並べる
+export function returnByOpponentHandItems(state: GameState, pid: PlayerId, returned: CardInstance, event: string): FieldEventExtraItem[] {
+    const items: FieldEventExtraItem[] = []
+    const seen: Record<string, number> = {}
+    for (const cardId of state.players[pid].hand) {
+        const effect = matchesLeftFieldHandCard(state, pid, cardId, returned, { kind: "returnedByOpponent" })
+        if (!effect) continue
+        noteCoverage(effect, "freeSummonFromHand")
+        const nth = (seen[cardId] = (seen[cardId] ?? 0) + 1)
+        items.push({
+            groupOnce: `handFreeSummon:${event}:${pid}:${cardId}:${nth}`,
+            key: `handFreeSummonOnReturn:${pid}:${cardId}`,
+            label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
+            action: { type: "resolveHandFreeSummon", pid, cardId },
+            selfInstanceId: null,
+            actorPid: pid,
+        })
+    }
+    return items
+}
+
 function matchesMagicUsedHandCard(
     state: GameState,
     pid: PlayerId,
