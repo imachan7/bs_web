@@ -178,7 +178,8 @@ export interface PendingChoice {
         timing: "main" | "flash" | "triggerCounter"
         targetInstanceId: string | undefined
         eventTargetInstanceId?: string // 【トリガーカウンター】の出来事の主語（timedEffect target:"event" 用）。確認を挟んでも失わないよう再開側へ運ぶ
-        sourceInstanceId: string // 無効化する側の発生源（コストの支払い元）
+        // 無効化する側。場＝コストの支払い元の個体、手札＝割り込み【アクセル】（BS37-X03。確認後に手札のこのカードを再検証して使う）
+        source: { from: "field"; instanceId: string } | { from: "hand"; handIndex: number; cardId: string; effectId: string }
         paidCost: boolean // 使用者が「コストを支払って」使用したか（BS11-X05 魔導双神ジェミナイズ用。中断をまたいで持ち回す）
         paidWithSoulCore?: true // 使用コストの支払いに[ソウルコア]を使った（部品 C）
         soulCoreTrashed?: true // 使用コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
@@ -186,13 +187,6 @@ export interface PendingChoice {
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
         isUse?: true // 【分散】の印（「使用」から来たときだけ立つ）。確認を挟んでも失わないよう、再開側へこの欄で運ぶ
         magicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
-        handAccel?: {
-            // 手札からの割り込み【アクセル】無効化（BS37-X03 加速癸鳥エアイレイザー）。
-            // sourceInstanceId は空文字とし、確認後に手札のこのカードを再検証して使用する
-            handIndex: number
-            cardId: string
-            effectId: string
-        }
     }
     actionTaxNegate?: {
         // 特定動作への割り込み税・無効化（kind:"actionTaxNegate"）の確認待ち。action は解決しない（N4）

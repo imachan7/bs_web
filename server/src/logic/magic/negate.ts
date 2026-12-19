@@ -296,8 +296,8 @@ export function applyMagicNegateChoice(
     info: NonNullable<PendingChoice["magicNegate"]>,
 ): void {
     const card = getCard(info.cardId)
-    if (info.handAccel !== undefined) {
-        const found = findHandAccelMagicNegate(state, info.casterPid, info.handAccel)
+    if (info.source.from === "hand") {
+        const found = findHandAccelMagicNegate(state, info.casterPid, info.source)
         if (!found) {
             resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed)
             return
@@ -308,7 +308,7 @@ export function applyMagicNegateChoice(
     }
     const found = findMagicNegateSource(state, info.casterPid, card)
     // 確認を出したあとに盤面が変わってコストを払えなくなった場合は、無効化せず通常どおり解決する
-    if (!found || found.inst.instanceId !== info.sourceInstanceId) {
+    if (!found || found.inst.instanceId !== info.source.instanceId) {
         resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed)
         return
     }

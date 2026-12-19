@@ -76,7 +76,7 @@ console.log("=== 1. BS37-X03: 自分のアタックステップで相手マジ�
     assert(err === null, `マジック使用成功: ${err}`)
     assert(s.pendingChoice !== null, "BS37-X03の割り込み確認待ちが立つ")
     assert(s.pendingChoice!.pid === "p1", "確認待ちの選択者はp1")
-    assert(s.pendingChoice!.magicNegate?.handAccel?.cardId === AIR_ERASER, "handAccelにBS37-X03が乗っている")
+    assert(s.pendingChoice!.magicNegate?.source.from === "hand" && s.pendingChoice!.magicNegate!.source.cardId === AIR_ERASER, "handAccelにBS37-X03が乗っている")
     assert(s.pendingChoice!.magicNegate?.targetInstanceId === targetSp.instanceId, "Q6068: 相手マジックの対象情報が確認待ちに保持されている")
 
     // 無効にするを選ぶ → マジックは無効化され、スピリットは生存し、BS37-X03は手元に置かれる
@@ -98,7 +98,7 @@ console.log("=== 2. BS37-X03: 確認で断ればマジックは通常解決さ�
     s.players.p2.reserve = 6
 
     handleAction(s, "p2", { type: "castMagic", handIndex: 0, timing: "flash" })
-    assert(s.pendingChoice?.magicNegate?.handAccel?.cardId === AIR_ERASER, "割り込み確認待ちが立つ")
+    assert(s.pendingChoice?.magicNegate?.source.from === "hand" && s.pendingChoice.magicNegate.source.cardId === AIR_ERASER, "割り込み確認待ちが立つ")
     const skipErr = handleAction(s, "p1", { type: "resolveChoice" })
     assert(skipErr === null, `スキップ成功: ${skipErr}`)
     assert(s.players.p1.field.spirits.length === 0, "断ったのでフレイムテンペストが解決されBP1000が破壊された")
