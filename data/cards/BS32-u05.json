@@ -121,11 +121,7 @@
           },
           "to": "instance",
           "target": "one",
-          "filter": {
-            "kinds": [
-              "spirit"
-            ]
-          }
+          "destKind": "spirit"
         }
       }
     ]
