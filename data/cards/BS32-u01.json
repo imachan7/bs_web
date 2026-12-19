@@ -546,7 +546,8 @@
             "target": "one",
             "filter": {
               "onlyColor": "red"
-            }
+            },
+            "destKind": "spirit"
           },
           "then": {
             "type": "refresh",
