@@ -3417,5 +3417,850 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS36-030",
+    "name": "サーベル・フォネウス",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【合体時】Lv1･Lv2『このスピリットのアタック時』\nコスト5以下の相手のスピリット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "BS36-030-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 5
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-031",
+    "name": "乙機獣インドコテリウマー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【重装甲：赤/黄】\nこのスピリットは、相手の赤/黄のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv2･Lv3『相手のアタックステップ開始時』\n相手のスピリット1体を指定できる。\nそのスピリットは、このステップの最初に可能ならアタックする。",
+    "effects": [
+      {
+        "id": "BS36-031-e1",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "red",
+          "yellow"
+        ]
+      },
+      {
+        "id": "BS36-031-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "opponent",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "mustAttack"
+            }
+          ],
+          "duration": "firstAttack",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-033",
+    "name": "丁戦機ヘルヴォル",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ』\nこのスピリットと自分の[丁戦機スルード]すべては疲労状態でブロックできる。\nLv2\nこのスピリットと自分の[丁戦機スルード]すべてに“【重装甲：紫/黄/青】このスピリットは、相手の紫/黄/青のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない”を与える。",
+    "effects": [
+      {
+        "id": "BS36-033-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "constraint": {
+          "type": "canBlockWhileRested"
+        }
+      },
+      {
+        "id": "BS36-033-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameIs": "丁戦機スルード"
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "constraint": {
+          "type": "canBlockWhileRested"
+        }
+      },
+      {
+        "id": "BS36-033-e3",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          2
+        ],
+        "colors": [
+          "purple",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "BS36-033-e4",
+        "kind": "keywordGrant",
+        "levels": [
+          2
+        ],
+        "keyword": "heavyArmor",
+        "colors": [
+          "purple",
+          "yellow",
+          "blue"
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameIs": "丁戦機スルード"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-034",
+    "name": "丁戦機スルード",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\nこのスピリットか、自分の[丁戦機ヘルヴォル]がアタックしたとき、相手の合体していないスピリット1体を手札に戻す。\nLv2･Lv3\nこのスピリットと自分の[丁戦機ヘルヴォル]すべてに“【重装甲：赤/緑/白】このスピリットは、相手の赤/緑/白のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない”を与える。",
+    "effects": [
+      {
+        "id": "BS36-034-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "selfOnly": true,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "combined": false
+          }
+        }
+      },
+      {
+        "id": "BS36-034-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "nameIs": "丁戦機ヘルヴォル",
+          "excludeSelf": true
+        },
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "combined": false
+          }
+        }
+      },
+      {
+        "id": "BS36-034-e3",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          2,
+          3
+        ],
+        "colors": [
+          "red",
+          "green",
+          "white"
+        ]
+      },
+      {
+        "id": "BS36-034-e4",
+        "kind": "keywordGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "keyword": "heavyArmor",
+        "colors": [
+          "red",
+          "green",
+          "white"
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameIs": "丁戦機ヘルヴォル"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-035",
+    "name": "ジャイアント・パンガード",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS36-069",
+    "name": "No.28 ソルジャーストアハウス",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white",
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このネクサスの配置時』\n自分のデッキを上から4枚オープンする。\nその中のブレイヴカード1枚を手札に加える。\n配置コストに[ソウルコア]を使用していたら、さらに、系統：「機人」を持つスピリットカード1枚を手札に加える。\nその後、残ったカードは破棄する。\nLv2『相手のアタックステップ』\n相手のスピリットがアタックしたとき、ボイドからコア1個を系統：「機人」を持つ自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS36-069-e1",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "brave"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "revealed",
+                "count": 1,
+                "dest": "hand",
+                "pick": {
+                  "cardType": "spirit",
+                  "family": "機人"
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS36-069-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "subjectSide": "opponent",
+        "selfMode": "source",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1,
+          "filter": {
+            "family": "機人"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-038",
+    "name": "ハンギョロン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 1,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【合体時】Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-5000する。\nこの効果でBP0になったスピリットを破壊する。",
+    "effects": [
+      {
+        "id": "BS36-038-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-039",
+    "name": "果物人モモピーチ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このスピリットカードが相手の「デッキ破棄効果」で破棄されたとき、自分のトラッシュにあるカードすべてを好きな順番でデッキの下に戻すことができる。\nLv1･Lv2\nお互いのデッキは破棄されない。",
+    "effects": [
+      {
+        "id": "BS36-039-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "opponentEffect",
+        "thenAction": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": "all",
+          "dest": "deckBottom",
+          "ask": true
+        }
+      },
+      {
+        "id": "BS36-039-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noDeckMill"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-042",
+    "name": "美食の妖精サンデー",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS36-076",
+    "name": "ボンビーム",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：相手による自分のスピリット消滅/破壊後】\n自分のトラッシュにある系統：「漂精」/「楽族」/「歌鳥」を持つスピリットカード2枚を手札に戻す。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nこのターンの間、相手のスピリット1体をBP-6000する。\nこの効果でBP0になったとき破壊する。",
+    "effects": [
+      {
+        "id": "BS36-076-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": 2,
+          "dest": "hand",
+          "pick": {
+            "cardType": "spirit",
+            "family": [
+              "漂精",
+              "楽族",
+              "歌鳥"
+            ]
+          }
+        },
+        "thenPay": "flash"
+      },
+      {
+        "id": "BS36-076-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 6000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-048",
+    "name": "ウリマジロ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 0,
+    "reduction": [],
+    "family": [
+      "爆蒼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS36-049",
+    "name": "カモノゲンナイ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "創手"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『お互いのアタックステップ』\n相手のデッキが破棄されたとき、自分はデッキから1枚ドローする。\nその後、自分は手札1枚を破棄する。",
+    "effects": [
+      {
+        "id": "BS36-049-e1",
+        "kind": "fieldEvent",
+        "event": "opponentDeckMilled",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
   }
 ]
