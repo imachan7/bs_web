@@ -269,7 +269,7 @@ for (const via of ["kido", undefined] as const) {
     const a = putSpirit(s, "p1", VANILLA)
     const b = putSpirit(s, "p1", VANILLA)
     const enemy = putSpirit(s, "p2", VANILLA)
-    activateBurstCard(s, "p1", TENKA, true, false, via)
+    activateBurstCard(s, "p1", TENKA, "set", true, false, via)
     const late = putSpirit(s, "p1", VANILLA)
     const red = (inst: typeof a) => instanceSymbolColors(inst).filter((c) => c === "red").length
     const want = via === "kido" ? 2 : 1

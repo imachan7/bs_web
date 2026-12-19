@@ -55,7 +55,7 @@ export function doUseHandBurstEffect(
         pid,
         cardId,
         actionType: action.type,
-        handUse: true,
+        origin: { route: "handUse" },
         ...(entry.thenPay !== undefined && !blocked ? { thenPay: entry.thenPay } : {}),
         ...(burstEffectId !== undefined ? { burstEffectId } : {}),
         before: [...fieldInstanceIdsOf(state, pid)],
