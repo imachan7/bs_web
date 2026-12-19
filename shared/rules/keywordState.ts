@@ -136,7 +136,7 @@ export function noteHeldKeyword(board: Board, ownerPid: PlayerId, inst: CardInst
 // だけで「持つ」を判定する26系キーワード）。TargetFilter.keyword はこの集合のキーワードを
 // spiritHasLabeledKeyword（Lv条件を尊重）で解決し、旧キーワードは従来どおり spiritHasKeyword を使う。
 // 26系キーワードを増やすときはここへ足すだけで参照側（matchesTarget）が追従する
-export const LABELED_KEYWORDS: ReadonlySet<Keyword> = new Set(["zofuku", "suiryu", "chimei", "soryo", "majutsu", "kyoso", "clash", "meisai", "levelup", "fchange", "onstage", "rensa", "myUnit", "bunshin", "batto", "dokuba", "triggerCounter", "shinseimei", "soulDrive", "ikkidachi", "mugenba", "shinGekitotsu", "rokutenRensha", "kido", "soloPart", "fuuin", "accel"])
+export const LABELED_KEYWORDS: ReadonlySet<Keyword> = new Set(["zofuku", "suiryu", "chimei", "soryo", "majutsu", "kyoso", "clash", "meisai", "levelup", "fchange", "onstage", "rensa", "myUnit", "bunshin", "batto", "dokuba", "triggerCounter", "shinseimei", "soulDrive", "ikkidachi", "mugenba", "shinGekitotsu", "rokutenRensha", "kido", "soloPart", "fuuin", "accel", "friend", "zoushoku"])
 
 // mustBlockGrant が target に適用されるかの共通判定（RuleValidator.hasMustBlockAgainst と
 // 【真・激突】の付与分保持判定の1か所化）
