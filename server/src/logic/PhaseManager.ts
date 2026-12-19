@@ -241,9 +241,15 @@ function turnStartSegments(state: GameState): (() => void)[] {
             if (state.winner) return // デッキ切れ敗北時はステップ誘発を発火させない
             fireStepTriggers(state, "draw", undefined, "enter", "after")
         },
-        // リフレッシュステップ：トラッシュのコアをリザーブに戻し、全回復
+        // リフレッシュステップ①：コアを戻すより前に発火する効果（【呪縛】Q5939）。
+        // コアステップ・ドローステップと同じく区間を分け、選択待ちなら再開はコア戻し本体から
         () => {
             state.phase = "refresh"
+            if (stepSkippedByRule(state, pid, "refresh")) return
+            fireStepTriggers(state, "refresh", undefined, "enter", "before")
+        },
+        // リフレッシュステップ②：トラッシュのコアをリザーブに戻し、全回復とコア戻し後のステップ誘発
+        () => {
             if (stepSkippedByRule(state, pid, "refresh")) {
                 log(state, `${player.name}はリフレッシュステップを行えない。`)
                 return
@@ -265,7 +271,7 @@ function turnStartSegments(state: GameState): (() => void)[] {
                 log(state, `${state.players[other].name}もリフレッシュステップを行った。`)
                 refreshStepCore(state, other, false, refreshedInstanceIds)
             }
-            fireStepTriggers(state, "refresh", refreshedInstanceIds)
+            fireStepTriggers(state, "refresh", refreshedInstanceIds, "enter", "after")
             // 1体だけの回復は既存の refresh に委譲する（**どれを回復させるかはそのステップの
             // プレイヤーが選ぶ**。対話では選択待ちで中断し、非対話は実効BP最大を自動選択する。
             // ステップ誘発のあとに置くのは、中断するとこのステップの残りが走らなくなるため）
@@ -341,8 +347,8 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
 }
 
 // turnStartSegments の区間番号（BS15-X04 の追加ステップで使う）
-const EXTRA_STEP_SEGMENTS = { ドローステップ: [3, 4], リフレッシュステップ: [5, 6], メインステップ: [7, 7] } as const
-const MAIN_SEGMENT = 7
+const EXTRA_STEP_SEGMENTS = { ドローステップ: [3, 4], リフレッシュステップ: [5, 7], メインステップ: [8, 8] } as const
+const MAIN_SEGMENT = 8
 export const EXTRA_STEP_OPTIONS = Object.keys(EXTRA_STEP_SEGMENTS) as (keyof typeof EXTRA_STEP_SEGMENTS)[]
 
 // BS15-X04 Lv2・BSC23-024・BSC23-025：選んだステップを通常どおり丸ごと行う（そのステップの効果もすべて発揮する）

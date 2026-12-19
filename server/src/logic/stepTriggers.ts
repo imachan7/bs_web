@@ -247,7 +247,7 @@ export function fireStepTriggers(
             if (isWaiting(inst)) continue
             for (const effect of card.effects) {
                 if (effect.kind !== "step") continue
-                if (effect.step !== step) continue
+                if (effect.step !== step && effect.step !== "each") continue
                 if ((effect.timing ?? "enter") !== timing) continue
                 if (subStep === "before" && effect.beforeStepAction !== true) continue
                 if (subStep === "after" && effect.beforeStepAction === true) continue
