@@ -78,7 +78,7 @@ import {
     payAssistCandidates,
     activeFlashSummonFromHand,
     flashSummonFromHandConditionMet,
-    flashHandSummonKind,
+    flashHandSummonKind, isFlashFreeSummon,
     ownHandKeyword,
     zoneSpiritEffectsDisabled,
     noteHeldKeyword,
@@ -654,7 +654,8 @@ export function doSummon(
         noteCoverage(card.effects.find((e) => e.kind === "altSummonFromHand"), "altSummonFromHand")
         for (const id of altSummonNexusInstanceIds) returnNexusToDeckBottom(state, pid, id)
     }
-    const flashKind = flashHandSummonKind(state, pid, cardId)
+    const flashZone = fromTegamoto === true ? "tegamoto" : "hand"
+    const flashKind = flashHandSummonKind(state, pid, cardId, flashZone)
     const isSoku = flashKind === "soku"
     const isSoulSoku = flashKind === "soulSoku"
     // kind:"payAssistByExhaust"：指定した発生源を疲労させ、召喚コストの一部を肩代わりする
@@ -820,7 +821,7 @@ export function doSummon(
     // 手順が「コストを支払う → 転召 → 維持コアを置く → 召喚完了」なのでここでは引かない
 
     // フラッシュでの手札からの召喚：【神速】は "soku"、【ソウル神速】は "soulSoku"（Q16766：【神速】として扱わない）
-    const inst = createSummoned(state, pid, cardId, maintain, fromTegamoto ? "tegamoto" : "hand", isSoulSoku ? "soulSoku" : isSoku ? "soku" : altSummonNexusInstanceIds !== undefined || sokuFreeChoice === true ? "freeEffect" : "summon")
+    const inst = createSummoned(state, pid, cardId, maintain, fromTegamoto ? "tegamoto" : "hand", isSoulSoku ? "soulSoku" : isSoku ? "soku" : altSummonNexusInstanceIds !== undefined || sokuFreeChoice === true || isFlashFreeSummon(state, pid, cardId, flashZone) ? "freeEffect" : "summon")
     const flashNote = isSoulSoku ? "【ソウル神速】で" : isSoku ? "【神速】で" : ""
     const soulWaiverNote = placeSoulCoreFromReserve === true && maintain === 1 && card.levels.some((l) => l.soulCoreRequired === true) ? "《真界放》で" : ""
     const levelNote = level !== undefined && level > 1 ? `Lv${level}で` : soulWaiverNote
@@ -850,7 +851,7 @@ export function doSummon(
         state.summoningBySoku = true
     } else if (flashKind === "flashEffect") {
         // 「同じカード名のこの効果をターンに1回」＝手札からのフラッシュ召喚の許可を使った時点で枠を取る
-        const flashEntry = activeFlashSummonFromHand(state, pid, cardId)
+        const flashEntry = activeFlashSummonFromHand(state, pid, cardId, flashZone)
         if (flashEntry?.onceScope === "name") markOnceNameUsed(state, pid, cardId, flashEntry.id)
     }
     state.summoningFromHand = true // 通常召喚は手札から（fieldEvent.fromHandOnly）

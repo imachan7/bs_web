@@ -1,7 +1,7 @@
 // 対戦中のクリック操作：手札・スピリットを押したときの召喚・アタック・選択の応答
 import type { CardData, GameAction, GameView, PaySource } from "../../../server/src/type"
 import { battlers, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
-import { handUsageOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
+import { handUsageOptions, tegamotoUsageOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
 import { magicUseTiming } from "../../../shared/magicTiming"
 import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
@@ -320,7 +320,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
         const cardIdForField = zoneCards?.[handIndex]
         // コストも置くコアも、リザーブに加えてフィールドのコアで賄える（2026-08-01）ため、
         // 選択肢に出すレベルの判定にもフィールドのコアを含める
-        const fieldCores = cardIdForField ? payableFieldCores(view, cardIdForField) : 0
+        const fieldCores = cardIdForField ? payableFieldCores(view, cardIdForField, fromTegamoto === true ? "tegamoto" : "hand") : 0
         const lvBonus = summonLevelCostBonus(view, view.you, card)
         const affordableLevels = card.levels.filter((l) => reserve + fieldCores >= cost + l.cores + lvBonus)
         // 《真界放》のwaiver配置（[ソウルコア]1個でLv2）が選べるなら、レベルが1つしか
@@ -520,12 +520,14 @@ function openBraveSummonSelect(handIndex: number, cardId: string): void {
     rerender()
 }
 
-// 共有の handUsageOptions から選ばれた1項目を実行する（PC 確認欄・スマホドック・単独押下の共通口）
+// 共有の handUsageOptions / tegamotoUsageOptions から選ばれた1項目を実行する（PC 確認欄・スマホドック・単独押下の共通口）
 export function executeHandUsageOption(handIndex: number, card: CardData, opt: HandUsageOption, chosen = false): void {
+    const fromTegamoto = "fromTegamoto" in opt.action && opt.action.fromTegamoto === true ? true : undefined
     if (opt.kind === "summon") {
-        proceedHandSummon(handIndex, card)
+        if (fromTegamoto) tryPlay(handIndex, card, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true)
+        else proceedHandSummon(handIndex, card)
     } else if (opt.kind === "magic") {
-        startMagic(handIndex, card, opt.timing, chosen)
+        startMagic(handIndex, card, opt.timing, chosen, fromTegamoto)
     } else if (opt.kind === "handAbility") {
         onHandAbilityClick(handIndex, opt.effectId)
     } else if (opt.kind === "handBurstEffect") {
@@ -642,6 +644,39 @@ export function onHandClick(handIndex: number): void {
         return
     }
     executeHandUsageOption(handIndex, card, available[0]!, false)
+}
+
+// 手元のカードを押したとき：tegamotoUsageOptions の一覧だけを見て実行／確認欄を開く
+export function onTegamotoClick(tegamotoIndex: number): void {
+    if (!view) return
+    if (view.pendingChoice) return
+    if (ui.awakenTarget !== null || ui.soulSwapSelect !== null || ui.paying !== null || ui.directedAttack !== null) return
+    const cardId = view.players[view.you].tegamoto[tegamotoIndex]
+    if (cardId === undefined) return
+    const card: CardData = master(cardId)
+    const inFlash = !!view.battle && view.isFlashTiming && view.priorityPlayer === view.you
+    const options = tegamotoUsageOptions(view, view.you, tegamotoIndex, {
+        fieldCores: payableFieldCores(view, cardId, "tegamoto"),
+        pendingChoice: !!view.pendingChoice,
+    })
+    const available = options.filter((o) => o.usable || o.usableField)
+    if (available.length === 0) return
+    if (available.length >= 2) {
+        ui.magicTiming = null
+        ui.targeting = null
+        ui.braveSummonSelect = null
+        ui.altSummonSelect = null
+        ui.battleSwapSummon = null
+        ui.exReductionSelect = null
+        ui.soulCoreOnlySelect = null
+        ui.abilitySelect = null
+        ui.combineBrave = null
+        ui.burstResetConfirm = null
+        ui.magicConfirm = { handIndex: tegamotoIndex, cardId, choosable: false, inFlash, fromTegamoto: true, options: available }
+        rerender()
+        return
+    }
+    executeHandUsageOption(tegamotoIndex, card, available[0]!, false)
 }
 
 // 使うタイミングが決まったマジックを使用へ進める。選ばせたときだけ timing を送信に付ける

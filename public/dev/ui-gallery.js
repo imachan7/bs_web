@@ -3594,6 +3594,23 @@ const SCENES = [
       }
     },
   },
+  // 手元のカードの使い方（tegamotoUsageOptions）。手元のマジックをメインで使う／手元の BS37-026 を相手のアタックステップのフラッシュで召喚する
+  {
+    id: "tegamotoMagic",
+    name: "31b 手元のマジック BS01-123 をメインステップで使う",
+    board: () => ({ me: base({ reserve: 6, tegamoto: ["BS01-123"], field: { spirits: spirits(2, 0, 2), nexuses: [] } }), opp: base() }),
+    run: async (c) => { await clickSel(c.A, "#mat-tegamoto-self", 600) },
+  },
+  {
+    id: "tegamotoFlashSummon",
+    name: "31c 手元の BS37-026 を相手のアタックステップのフラッシュで召喚（リザーブだけで払う）",
+    turn: "opp", phase: "attack",
+    board: () => ({ me: base({ reserve: 6, tegamoto: ["BS37-026"], field: { spirits: spirits(2, 0, 2), nexuses: [] } }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await clickSel(c.A, "#mat-tegamoto-self", 600)
+    },
+  },
 ]
 
 async function run1062Brave(c, prefix) {

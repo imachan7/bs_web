@@ -9,8 +9,8 @@ import { coreAllocAnswer, stepCoreAlloc } from "./ui/coreAllocSheet"
 import { driveCoreSpread, stepSpreadPlan } from "./ui/coreSpreadDock"
 import { exReductionEffectiveCount, exReductionPickedIndices, exReductionSymbolsFor, payingCardId, payingIsCostOnly, payingRemaining, payingStageNeeds } from "./ui/paying"
 import { setupEffectTooltip } from "./ui/tooltip"
-import { battlers, AWAKEN_FROM_RESERVE, canAwakenFromReserve, minLevelCores, isMagicCard, payAssistCandidates } from "../../shared/rules"
-import { magicUseTiming, magicTimingChoosable } from "../../shared/magicTiming"
+import { battlers, AWAKEN_FROM_RESERVE, canAwakenFromReserve, minLevelCores, payAssistCandidates } from "../../shared/rules"
+import { magicUseTiming } from "../../shared/magicTiming"
 import { braveCombineCandidates, braveExchangeTargets } from "../../shared/summon"
 import { DECK_STORAGE_KEY, CUSTOM_DECK_PREFIX, customDecks, deckRecipes, setDeckRecipes, rebuildDeckSelects, rememberDeckSelection, rememberLobbyInputs, loadChangelog } from "./ui/lobby"
 import { loadPayMode, savePayMode, payModeLabel, payModeHint, submitPaying, changeAltPay, startChoicePaying, assignPayCore } from "./ui/payInput"
@@ -19,7 +19,7 @@ import { assetUrl } from "./assetUrl"
 import { installCardDock } from "./ui/cardDock"
 import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
-import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, proceedHandSummon, executeHandUsageOption, startTrashSummon, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
+import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, proceedHandSummon, executeHandUsageOption, startTrashSummon, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, onTegamotoClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
 import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, pickRandomAiDeckValue, setShowcaseCards } from "./ui/deckShowcase"
 import { installVfxTestPanel } from "./ui/battleVfx"
@@ -1642,33 +1642,13 @@ async function init(): Promise<void> {
         rerender()
     })
     
-    // 手元からのマジック使用・スピリット/ブレイヴの召喚
+    // 手元からのマジック使用・スピリット/ブレイヴの召喚（一覧 tegamotoUsageOptions 経由に統一）
     byId("tegamoto-content").addEventListener("click", (e) => {
         if (activeTegamotoTab !== "mine") return
         const cardEl = closestData(e, "data-tegamoto-index")
         if (cardEl && view) {
-            const index = Number(cardEl.dataset.tegamotoIndex)
-            const cardId = cardEl.dataset.cardId ?? ""
-            const card = master(cardId)
-            const myTurn = view.turnPlayer === view.you
-            const myMainFree = myTurn && view.phase === "main" && !view.battle
-            const inFlash = !!view.battle && view.isFlashTiming && view.priorityPlayer === view.you
             byId("tegamoto-panel").classList.add("hidden")
-            if (card.type !== "magic" && isMagicCard(card, "tegamoto", view, view.you)) {
-                ui.magicTiming = null
-                ui.magicConfirm = {
-                    handIndex: index,
-                    cardId,
-                    choosable: !inFlash && magicTimingChoosable(card, view, view.you),
-                    inFlash,
-                    ...(myMainFree ? { summonable: true as const } : {}),
-                    fromTegamoto: true,
-                }
-                rerender()
-                return
-            }
-            // 手札と同じ支払いの流れ（フィールドのコアからの支払い・レベル選択）を通す（#512）
-            tryPlay(index, card, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true)
+            onTegamotoClick(Number(cardEl.dataset.tegamotoIndex))
         }
     })
 }
