@@ -28,7 +28,7 @@ import { grantReaches } from "./lend"
 import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
 import { countSymbols, handSizeOf, instanceSymbolCount, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
-import { cardNameContains, fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
+import { cardNameContains, fieldCandidates, instMatchesCostFilter, isCombinedWithSymbollessBrave, matchesTarget } from "./targetFilter"
 import { matchesPick } from "./cardPick"
 import { countNexusesWeighted } from "./nexusCount"
 
@@ -284,6 +284,7 @@ export function checkAuraCondition(
     if (typeof condition === "object" && "selfHasSoulCore" in condition) return selfHasSoulCore(board, sourceInst)
     if (typeof condition === "object" && "soulCoreIn" in condition) return soulCoreInZone(board, sourcePid, condition.soulCoreIn)
     if (typeof condition === "object" && "braveBothSlots" in condition) return braveBothSlotsMet(board, sourcePid, sourceInst, condition.braveBothSlots)
+    if (typeof condition === "object" && "combinedWithSymbollessBrave" in condition) return sourceInst !== undefined && isCombinedWithSymbollessBrave(board, sourcePid, sourceInst)
     if (typeof condition === "object" && "firstBattleOfTurn" in condition) return board.attacksThisTurn === 1
     if (typeof condition === "object" && "ownAttacksAtLeast" in condition) return board.turnPlayer === sourcePid && board.attacksThisTurn >= condition.ownAttacksAtLeast
     if (condition === "opponentAttackerRefreshed") {

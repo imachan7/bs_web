@@ -621,7 +621,8 @@ export function braveConditionIgnored(board: Board, hostOwnerPid: PlayerId, host
         (c) =>
             c.type === "ignoreBraveCondition" &&
             (c.braveColor === undefined || cardHasColor(card(braveCardId), c.braveColor)) &&
-            (c.braveFamily === undefined || [c.braveFamily].flat().some((f) => card(braveCardId).family.includes(f))),
+            (c.braveFamily === undefined || [c.braveFamily].flat().some((f) => card(braveCardId).family.includes(f))) &&
+            (c.braveSymbolless !== true || card(braveCardId).symbol.length === 0),
     )
 }
 

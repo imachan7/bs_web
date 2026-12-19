@@ -36,6 +36,7 @@ import {
     isVirtualSource,
     cardNameContains,
     cardNameIs,
+    isCombinedWithSymbollessBrave,
     matchesTarget, fieldCandidates,
     timedContentsOn,
     timedRecordsOn,
@@ -315,8 +316,7 @@ function symbolAddGrantConditionMet(
         return (state.magicIdsUsedThisTurn?.[pid] ?? []).some((id) => matchesPick(id, pick))
     } else if ("combinedWithSymbollessBrave" in cond) {
         // BS19-040【合体時】Lv3：発生源自身がシンボルを持たないブレイヴと合体している間だけ有効
-        const braves = bravesOf(player, source)
-        return braves.length > 0 && braves.some((b) => (getCard(b.cardId).symbol ?? []).length === 0)
+        return isCombinedWithSymbollessBrave(state, pid, source)
     } else if ("count" in cond) {
         if (effect.keyword === "rensa" && rensaIgnoresCondition(state, pid, source)) return true
         const v = countEffectCounter(state, pid, source, cond.count, undefined)
