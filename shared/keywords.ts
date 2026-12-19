@@ -77,6 +77,8 @@ export const KEYWORD_REGISTRY = {
     fushi: { label: "不死", grant: "labelOnly", vfx: { caption: "トラッシュからの蘇生", color: "#8C4CC2", style: "soul" } },
     // 挙動は moveSoulCore to:"life"（Q988）＋keywords/fuuin.ts（#1503）。派生《神速封印》等もこのラベル（Q992）
     fuuin: { label: "封印", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアをライフに置く", color: "#E6A635", style: "soul" } },
+    // 挙動は triggered（onAttack/onBlock）の godatsu（keywords/godatsu.ts。Q6299〜Q6304）
+    godatsu: { label: "強奪", grant: "labelOnly", labeled: true, vfx: { caption: "相手の手札のマジックを奪って発揮", color: "#2F80C7", style: "ambush" } },
     // BS12。【装甲】とは別枠（KEYWORD_INCLUDES に入れない。2026-09-03 ユーザー確認）。ブレイヴ効果も防ぐ
     heavyArmor: { label: "重装甲", grant: "engine", vfx: { caption: "指定色の効果完全無効", color: "#DCE6EF", style: "shield" } },
     // 封印中のアタック時に blockableWhileRested 付与＋バトル終了時に1コスト支払いで回復（Q5829・Q5830）

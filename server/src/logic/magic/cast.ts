@@ -5,7 +5,7 @@ import { getCard, opponentOf, suspend, findInstanceAnywhere, log, findBattler } 
 import { findMagicFreeGrantSource, hasMagicRestriction, effectiveCost, exSymbolsOfTrashCard, magicEffectiveColors, magicSurcharge } from "../../../../shared/cost"
 import { moveSoulCore, normalReserveOf, wouldDepleteOf } from "../soulCore"
 import { recordMagicUse } from "../record"
-import { emitEvent, payCostWithSoul, resolveAction } from "../EffectModules"
+import { emitEvent, queueHandReduced, payCostWithSoul, resolveAction } from "../EffectModules"
 import { destroySpirit } from "../removal"
 import { canPayMagicCost, payMagicCostThenResolve } from "./payThenResolve"
 import { effectMagicUseDenial } from "./effectUse"
@@ -367,6 +367,7 @@ export function doCastMagic(
         player.tegamoto.splice(handIndex, 1)
     } else {
         player.hand.splice(handIndex, 1)
+        queueHandReduced(state, pid, 1)
         consumeHandCostDelta(state, pid, cardId)
     }
     // 解決し終えるまでは使用中（トラッシュへは最後に置く。magic/inUse.ts）

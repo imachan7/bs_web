@@ -18,7 +18,7 @@ import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolv
 import { beginMagicUse } from "../magic/inUse"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { placeDenial, summonDenial } from "../summonGate"
-import { notifyHandGained, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../EffectModules"
+import { notifyHandGained, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { handGainDenial } from "../handGate"
 import { canDiscardHand, instMinLevelCores, isTrashCardProtected, trashCardNameMatches } from "../../../../shared/rules"
 import { effectiveCost } from "../RuleValidator"
@@ -373,6 +373,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
     if (card.type !== (action.dest === "cast" ? "magic" : "nexus") || !affordable(state, pid, action, cardId, false, ctx.self)) return false
     zone.splice(j, 1)
     if (zone === player.deck) onDeckRemoveAt(player, j, 1)
+    if (zone === player.hand) queueHandReduced(state, pid, 1)
     ctx.resolve({ type: "revealApplyOne", cardId, srcPid: pid, dest: action.dest === "cast" ? "cast" : "placeNexus", ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}), ...declinableOf(action) })
     return true
 }
@@ -463,6 +464,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     }
     const end = (): void => {
         recordMoved(state, done)
+        if (action.dest === "trash" && action.from === "hand" && done.length > 0) queueHandReduced(state, pid, done.length)
         if (action.dest === "summon") flushSummonBatch(state, pid)
         if (done.length === 0) log(state, `${sourceName}：${zoneLabel(effectiveFrom(action))}に対象がなかった。`)
     }
@@ -1241,6 +1243,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             zone.splice(j, 1)
             if (zone === player.deck) onDeckRemoveAt(player, j, 1)
         }
+        if (zone === player.hand && movedIds.length > 0) queueHandReduced(state, zonePid, movedIds.length)
         recordMoved(state, movedIds)
         const names = `「${movedIds.map((id) => getCard(id).name).join("、")}」`
         if (toDeck) {

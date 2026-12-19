@@ -7,7 +7,7 @@ import { battlers, currentLevel, isBurstSetDiscardImmune } from "../../../../sha
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { createInstance, draw, getCard, log, opponentOf, pushResumeFrames, pushSameEffectContinuation } from "../GameState"
-import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
 import { burstCardIgnoresEffects, fireDiscardedBurstCheck } from "../keywords/burst"
 import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, findSpiritAny, requestActivationConfirm, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
 import { exhaustNexus } from "../state/exhaust"
@@ -433,6 +433,7 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
             target.trashCards.push(...ids)
             target.hand = []
             log(state, `${target.name}は手札${ids.length}枚をすべて破棄した。`)
+            queueHandReduced(state, targetPid, ids.length)
             if (targetPid !== owner) for (const id of ids) tryFreeSummonOnHandDiscard(state, targetPid, id, srcType, owner)
             return
         }
@@ -459,6 +460,7 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
             target.trashCards.push(cardId)
             recordMoved(state, [cardId])
             log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
+            queueHandReduced(state, targetPid, 1)
             tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
             // count が2以上（BS32-053-2「カード2枚を破棄する」）は、残りを手札へ戻した上で
             // もう一度見て選ぶ。手札が count 未満ならある分だけになる。
@@ -493,6 +495,7 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
             target.trashCards.push(cardId)
             recordMoved(state, [cardId])
             log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
+            queueHandReduced(state, targetPid, 1)
             // BS09-025忍者サルトベ：相手のスピリットの効果で破棄されたカード自身が召喚できる
             tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
             return
@@ -535,6 +538,7 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
                 return
             }
             log(state, `${target.name}は手札「${discardedRandom.join("、")}」をランダムに破棄した。`)
+            queueHandReduced(state, targetPid, discardedIds.length)
             return
         }
         // chooserIsSource：効果文が「自分は相手の**手札すべてを見て**、その中の◯◯カード1枚を破棄する」。
@@ -580,6 +584,7 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
                 tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
             }
             recordMoved(state, discardedIds)
+            if (discardedIds.length > 0) queueHandReduced(state, targetPid, discardedIds.length)
             return
         }
         if (state.interactiveTargets) {
@@ -644,6 +649,7 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
             state,
             `${target.name}は手札「${discarded.join("、")}」を破棄した。`,
         )
+        queueHandReduced(state, targetPid, discardedIds.length)
         return
 }
 
@@ -672,6 +678,7 @@ const randomOpponentHandMagicDiscardHandler: ActionHandler<"randomOpponentHandMa
         target.hand.splice(pick, 1)
         target.trashCards.push(cardId)
         log(state, `${sourceName}：${target.name}の手札から内容を見ないで選んだ「${getCard(cardId).name}」はマジックカードだったため破棄した。`)
+        queueHandReduced(state, opp, 1)
         // BS09-025忍者サルトベ：相手のスピリットの効果で破棄されたカード自身が召喚できる
         tryFreeSummonOnHandDiscard(state, opp, cardId, srcType, owner)
     } else {
