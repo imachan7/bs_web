@@ -3,7 +3,7 @@ import { handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { discardFromDeck } from "./mill"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
-import { battlers, currentLevel } from "../../../../shared/rules/level"
+import { battlers, currentLevel, isBurstSetDiscardImmune } from "../../../../shared/rules/level"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { createInstance, draw, getCard, log, opponentOf, pushResumeFrames, pushSameEffectContinuation } from "../GameState"
@@ -245,6 +245,12 @@ function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, dis
         player.hand.push(cardId)
         recordMoved(state, [cardId])
         log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」を手札に戻した。`)
+        return
+    }
+    // BS39-RV006《封印中》：セットしているこのカードは相手によって破棄されない（Q6321：表にして効果を発揮し、裏向きのセットに戻す＝名前をログに出してセットのまま）
+    if (discarderPid !== pid && isBurstSetDiscardImmune(state, pid, cardId)) {
+        recordMoved(state, [])
+        log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」は相手によって破棄されないため、表にして効果を発揮し、再び裏向きでセットした。`)
         return
     }
     // F28（CP14-X22-3）：発生源の持ち主のバーストは破棄されない（自分の効果でも相手の効果でも）
