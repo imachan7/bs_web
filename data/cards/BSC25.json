@@ -731,5 +731,196 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BSC25-031",
+    "name": "一角魔神",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "異魔神",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト4以上\n【右合体時】『このスピリットのアタック時』\n自分の手札にある赤のマジックカード1枚を、フラッシュタイミングでコストを支払わずに使用できる。\n左合体条件：コスト4以上\n【左合体時】『このスピリットのアタック時』\n自分のデッキを上から3枚オープンできる。\nその中のマジックカード1枚を手札に加える。\n残ったカードは破棄する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 4
+      }
+    },
+    "effects": [
+      {
+        "id": "BSC25-031-e1",
+        "kind": "magicFreeGrant",
+        "levels": null,
+        "whileCombined": "right",
+        "colorFilter": "red",
+        "scope": "allMagicHand",
+        "condition": "selfIsAttacking",
+        "oncePerBattle": true
+      },
+      {
+        "id": "BSC25-031-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "magic"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC25-032",
+    "name": "双頭魔神",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異魔神",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト5以上\n【右合体時】『このスピリットのアタック時』\n最高Lvの自分のスピリット1体につき、BP6000以下の相手のスピリット1体を破壊する。\n左合体条件：コスト5以上\n【左合体時】『このスピリットのアタック時』\nこのターンの間、系統：「竜人」/「海首」を持つ自分のスピリットすべてを、そのスピリットが持つ最高Lvとして扱う。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveSlots": {
+      "left": {
+        "minCost": 5
+      },
+      "right": {
+        "minCost": 5
+      }
+    },
+    "effects": [
+      {
+        "id": "BSC25-032-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "right",
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "countCounter": {
+            "ownSpirits": {
+              "isMaxLevel": true
+            }
+          },
+          "filter": {
+            "maxBp": 6000
+          }
+        }
+      },
+      {
+        "id": "BSC25-032-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "level",
+              "max": true
+            }
+          ],
+          "duration": "turn",
+          "all": true,
+          "side": "own",
+          "filter": {
+            "family": [
+              "竜人",
+              "海首"
+            ]
+          }
+        }
+      }
+    ]
   }
 ]
