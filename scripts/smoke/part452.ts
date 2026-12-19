@@ -64,7 +64,7 @@ console.log("=== 2. BS13-X04：光導/星魂の他のスピリットが疲労し
     s.players.p1.field.spirits.push(leo, a)
     refreshLevelAsOverrides(s)
     leo.isRested = true
-    exhaustSpirit(s, "p1", a)
+    exhaustSpirit(s, "p1", a, { kind: "declaration", actorPid: "p1" })
     assert(a.isRested === true, "疲労させた味方は疲労状態のまま")
     assert((leo.isRested as boolean) === false, "レオが回復した")
 
@@ -74,7 +74,7 @@ console.log("=== 2. BS13-X04：光導/星魂の他のスピリットが疲労し
     s2.players.p1.field.spirits.push(leo2, b)
     refreshLevelAsOverrides(s2)
     leo2.isRested = true
-    exhaustSpirit(s2, "p1", b)
+    exhaustSpirit(s2, "p1", b, { kind: "declaration", actorPid: "p1" })
     assert(leo2.isRested === true, "系統が違う味方の疲労では回復しない")
 }
 

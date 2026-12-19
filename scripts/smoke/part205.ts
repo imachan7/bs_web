@@ -85,7 +85,7 @@ console.log("=== BS01-104 Lv1･Lv2：相手のスピリットが疲労するた
     putNexus(s, "p1", SENBONYARI, 0)
     const own = put(s, "p1", GORADON, 1)
     const before = s.players.p1.hand.length
-    exhaustSpirit(s, "p1", own)
+    exhaustSpirit(s, "p1", own, { kind: "declaration", actorPid: "p1" })
     assert(own.isRested, "自分のスピリットが疲労した（前提）")
     assert(s.players.p1.hand.length === before, "自分のスピリットの疲労ではドローしない（subjectSide:opponent）")
 }

@@ -4,6 +4,7 @@ import { getCard, log, opponentOf, findBattler } from "../GameState"
 import { removeCoresToVoid } from "../EffectModules"
 import { checkNexusDeplete } from "../removal"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
+import { coreCauseOf } from "./filter"
 import { takeLifeCores } from "../lifeCores"
 import { tryTegamotoLifeDamageGuard } from "../tegamotoLifeGuard"
 
@@ -31,7 +32,7 @@ const voidGainedCoresHandler: ActionHandler<"voidGainedCores"> = (ctx) => {
         } else {
             const spirit = pl.instanceId === undefined ? undefined : findBattler(gp, pl.instanceId)
             if (spirit) {
-                removeCoresToVoid(state, g.gainerPid, spirit, pl.n, owner, ctx.srcType)
+                removeCoresToVoid(state, g.gainerPid, spirit, pl.n, coreCauseOf(ctx, "area"))
                 continue
             }
             const nexus = gp.field.nexuses.find((i) => i.instanceId === pl.instanceId)

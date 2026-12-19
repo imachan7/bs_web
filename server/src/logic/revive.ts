@@ -74,6 +74,7 @@ import { cardIsType,
     isImajinBrave,
     isMagicCard,
     effectSourceTypeMatches,
+    boardResistanceAgainst,
 } from "../../../shared/rules"
 
 import {
@@ -354,7 +355,21 @@ function applyNexusRevive(
     source: CardInstance,
     effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
 ): void {
-    if (!exhaustNexus(state, ownerPid, source, ownerPid, getCard(source.cardId).type)) return
+    if (
+        !exhaustNexus(state, ownerPid, source, {
+            kind: "effect",
+            source: {
+                actorPid: ownerPid,
+                sourceType: getCard(source.cardId).type,
+                sourceColors: instColors(source),
+                sourceInstanceId: source.instanceId,
+                sourceCardId: source.cardId,
+                extraSourceTypes: undefined,
+                scope: "area",
+            },
+        })
+    )
+        return
     delete inst.waiting
     // 異魔神ブレイヴは疲労できないため回復状態で残る（Q583）
     inst.isRested = !isImajinBrave(inst.cardId)
@@ -638,7 +653,7 @@ export function applyFushiSummon(
         ;({ placedFromField, soulMaintain } = payAutoPlan(state, info.pid, cost, maintain, plan))
     }
     if (freeNexus) {
-        exhaustSpirit(state, info.pid, freeNexus)
+        exhaustSpirit(state, info.pid, freeNexus, { kind: "cost", actorPid: info.pid, sourceType: undefined })
     } else {
         // コスト0になる制約は**このターン最初の1回だけ**なので、使ったらここで取り除く（BS14-098）
         const freeIndex = state.timedEffects.findIndex(
@@ -1011,21 +1026,39 @@ function tryReviveOnDestroy(
 
     // 復活のコストは効果の一部なので、発生源（ネクサス、無ければ破壊されたスピリット自身）の種類で破棄の制限に聞く
     const costSourceType = (source?: CardInstance): CardType => getCard((source ?? inst).cardId).type
+    // 復活コストで相手に作用する経路の耐性（装甲系統・効果耐性。#1629・#1641。入口でも判定する）
+    const costResisted = (op: "exhaust" | "coreRemove", pid: PlayerId, target: CardInstance, source?: CardInstance): boolean =>
+        boardResistanceAgainst(state, pid, target, {
+            op, scope: "targeted", actorPid: ownerPid, sourceType: costSourceType(source),
+            sourceColors: instColors(source ?? inst), sourceInstanceId: (source ?? inst).instanceId, sourceCardId: (source ?? inst).cardId,
+        }) !== null
 
     // 相手のアルティメットのコア1個を取れる個体（BS26-009）
-    const ultimateCoreCostCandidates = (oppPid: PlayerId): CardInstance[] =>
+    const ultimateCoreCostCandidates = (oppPid: PlayerId, source?: CardInstance): CardInstance[] =>
         state.players[oppPid].field.ultimates.filter(
-            (u) => u.cores > 0 && coreRemovalAllowed(state, { ownerPid: oppPid, target: u, amount: 1, cause: "cost", actorPid: ownerPid }) >= 1,
+            (u) =>
+                u.cores > 0 &&
+                coreRemovalAllowed(state, { ownerPid: oppPid, target: u, amount: 1, cause: "cost", actorPid: ownerPid }) >= 1 &&
+                // 装甲系統・効果耐性で取れない個体は候補に入れない（入口でも判定する。#1641）
+                !costResisted("coreRemove", oppPid, u, source),
         )
 
     // 「相手の〜1体を疲労させることで」の候補（BS24-040）。待機中の個体は疲労できないので候補から除く
     const exhaustOpponentCostCandidates = (
         effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
+        source?: CardInstance,
     ): CardInstance[] => {
         const filter = effect.cost?.exhaustOpponentOne
         if (filter === undefined) return []
         const opp = state.players[opponentOf(ownerPid)]
-        return opp.field.spirits.filter((s) => !s.isRested && !isTrashWaiting(s) && matchesTarget(state, ownerPid, s, filter))
+        // 装甲系統・効果耐性で疲労させられない個体は候補に入れない（#1629。入口でも判定する）
+        return opp.field.spirits.filter(
+            (s) =>
+                !s.isRested &&
+                !isTrashWaiting(s) &&
+                matchesTarget(state, ownerPid, s, filter) &&
+                !costResisted("exhaust", opponentOf(ownerPid), s, source),
+        )
     }
 
     // 「自分の〜1体を疲労させることで」の候補（exhaustOwnFamilyOne・exhaustOwnSameFamilyOne・exhaustOwnOne の共通化。
@@ -1087,7 +1120,7 @@ function tryReviveOnDestroy(
         // 発生源自身を疲労させる（BS17-069）。COST_MODEL.mdのexhaustSelfと同じく既疲労なら不発
         if (effect.cost?.exhaustSelf) {
             if (!source || source.isRested) return false
-            source.isRested = true
+            source.isRested = true // 復活コスト（exhaustSelf）。入口を通さない（#1641 棚卸し）
             return true
         }
         // 発生源自身のコアを払う（BS11-066 発見されし世界樹Lv2＝このネクサス上のコア3個）
@@ -1264,12 +1297,12 @@ function tryReviveOnDestroy(
             )
             if (picked === "pending") return "pending"
             if (picked === undefined) return false
-            exhaustSpirit(state, ownerPid, picked)
+            exhaustSpirit(state, ownerPid, picked, { kind: "cost", actorPid: ownerPid, sourceType: undefined })
             return true
         }
         // 「相手の〜1体を疲労させることで」（BS24-040）。耐性で疲労させられなければ支払い不可＝不発
         if (effect.cost?.exhaustOpponentOne) {
-            const candidates = exhaustOpponentCostCandidates(effect)
+            const candidates = exhaustOpponentCostCandidates(effect, source)
             if (candidates.length === 0) return false
             const picked = pickCostTarget(
                 effect, source, candidates,
@@ -1278,7 +1311,18 @@ function tryReviveOnDestroy(
             )
             if (picked === "pending") return "pending"
             if (picked === undefined) return false
-            return exhaustSpirit(state, opponentOf(ownerPid), picked, undefined, ownerPid, costSourceType(source))
+            return exhaustSpirit(state, opponentOf(ownerPid), picked, {
+                kind: "effect",
+                source: {
+                    actorPid: ownerPid,
+                    sourceType: costSourceType(source),
+                    sourceColors: instColors(source ?? inst),
+                    sourceInstanceId: (source ?? inst).instanceId,
+                    sourceCardId: (source ?? inst).cardId,
+                    extraSourceTypes: undefined,
+                    scope: "targeted",
+                },
+            })
         }
         if (effect.cost?.ownLifeOneToVoid) {
             // BS08太陽石の神殿：持ち主のライフのコア1個をボイドへ（リザーブには戻らない）。
@@ -1333,7 +1377,7 @@ function tryReviveOnDestroy(
         // BS26-009：相手のアルティメット1体（コアのあるもの）のコア1個を相手のリザーブに置く（持ち主が選ぶ）。払えなければ不発
         if (effect.cost?.opponentUltimateCoreOneToReserve) {
             const oppPid = opponentOf(ownerPid)
-            const candidates = ultimateCoreCostCandidates(oppPid)
+            const candidates = ultimateCoreCostCandidates(oppPid, source)
             if (candidates.length === 0) return false
             const picked = pickCostTarget(
                 effect, source, candidates,
@@ -1342,7 +1386,19 @@ function tryReviveOnDestroy(
             )
             if (picked === "pending") return "pending"
             if (picked === undefined) return false
-            if (removeCores(state, oppPid, picked, 1, ownerPid, costSourceType(source)) < 1) return false
+            if (
+                removeCores(state, oppPid, picked, 1, {
+                    kind: "effect",
+                    actorPid: ownerPid,
+                    sourceType: costSourceType(source),
+                    sourceColors: instColors(source ?? inst),
+                    sourceInstanceId: (source ?? inst).instanceId,
+                    sourceCardId: (source ?? inst).cardId,
+                    extraSourceTypes: undefined,
+                    scope: "targeted",
+                }) < 1
+            )
+                return false
             return true
         }
         if (effect.cost?.millSelfCount !== undefined) {
@@ -1412,7 +1468,7 @@ function tryReviveOnDestroy(
             )
             if (picked === "pending") return "pending"
             if (picked === undefined) return false
-            picked.isRested = true
+            picked.isRested = true // 復活コスト（exhaustOwnNexusOne）。入口を通さない（#1641 棚卸し）
             return true
         }
         // BS20-065サイクロ・アームズ【合体時】：「自分のネクサス1つを破壊することで」。
@@ -1533,7 +1589,7 @@ function tryReviveOnDestroy(
         if (cost.opponentMillCount !== undefined) {
             return canPayOpponentMillCount(state, ownerPid, cost.opponentMillCount, costSourceType(source)) ? null : "相手のデッキが足りない"
         }
-        if (cost.opponentUltimateCoreOneToReserve) return ultimateCoreCostCandidates(opponentOf(ownerPid)).length === 0 ? "コアのある相手のアルティメットがいない" : null
+        if (cost.opponentUltimateCoreOneToReserve) return ultimateCoreCostCandidates(opponentOf(ownerPid), source).length === 0 ? "コアのある相手のアルティメットがいない" : null
         if (cost.sourceCoresToTrash !== undefined) return !source || source.cores < cost.sourceCoresToTrash ? "コアが足りない" : null
         if (cost.oneCoreToVoid) return inst.cores <= 1 ? "コアが足りない" : null
         if (cost.oneCoreToTrash) return inst.cores <= 0 ? "コアが足りない" : null
@@ -1557,7 +1613,7 @@ function tryReviveOnDestroy(
             return has ? null : "疲労させられる自分のスピリットがいない"
         }
         if (cost.exhaustOpponentOne) {
-            const has = exhaustOpponentCostCandidates(effect).length > 0
+            const has = exhaustOpponentCostCandidates(effect, source).length > 0
             return has ? null : "疲労させられる相手のスピリットがいない"
         }
         if (cost.destroyOwnNexusOne) return player.field.nexuses.length === 0 ? "破壊できる自分のネクサスがない" : null
