@@ -65,7 +65,7 @@ export type EffectDef =
       }
     | {
           id: string
-          kind: "braveTriggerCounter" // ブレイヴの【トリガーカウンター】。手札から通常のコストで召喚（直接合体も可）し、そのあと action（■）を発揮する。召喚時効果はその後（logic/uTriggerCounter.ts）
+          kind: "triggerCounterSummon" // スピリット／ブレイヴの【トリガーカウンター】。手札から通常のコストで召喚（ブレイヴは直接合体も可）し、そのあと action（■）を発揮する。召喚時効果はその後（logic/uTriggerCounter.ts）
           keyword?: Keyword
           guardIfHitCard?: CardPick // magic の同名欄と同じ。■の解決でヒットした札が合えばそのUトリガー全体をガードする
           action: EffectAction
