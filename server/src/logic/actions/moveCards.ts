@@ -567,6 +567,7 @@ function candidatesForAsk(ctx: ActionCtx, action: MoveCards): boolean {
 }
 
 function moveFromFieldOrTrash(ctx: ActionCtx, action: MoveCards): void {
+    if (action.from !== "fieldMagic") return // 呼び出し側で from:"fieldMagic" のときだけ来る（keyword の枝を型から外すための絞り込み）
     const { state, owner, self, sourceName, chosenOption } = ctx
     const { alsoFrom: _a, pendingZone: _p, ...rest } = action
     const trashAction: MoveCards = { ...rest, from: "trash" }

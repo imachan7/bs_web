@@ -150,11 +150,8 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
 
 export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     // from:"tegamoto"／alsoFrom:"tegamoto"＝手元から（「手元かトラッシュにある〜を手札に戻す」BS37-018。#1514）
-    from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
     alsoFrom?: "trash" | "tegamoto"
     pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto">
-    dest: "hand" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "placeNexus" | "cast" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
-    keyword?: Keyword // どのキーワードの「残りを破棄」か（from:"revealed" count:"all" dest:"trash" のときだけ読む。§4.2 E の置き換え判定。#1564）
     exact?: true
     exColor?: Color
     downTo?: number
@@ -163,7 +160,16 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     revealed?: Runtime<true>
     picked?: Runtime<number[]>
     pay?: "cost" | "fieldCoresOnly"
-}
+} & (
+    // keyword＝どのキーワードの「残りを破棄」か（§4.2 E の置き換え判定。#1564）。
+    // 読むのは from:"revealed" dest:"trash" の枝だけなので、それ以外では書けなくする
+    | { from: "revealed"; dest: "trash"; keyword?: Keyword }
+    | {
+        from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
+        dest: "hand" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "placeNexus" | "cast" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
+        keyword?: never
+    }
+)
 
 export type MoveCardsAction = MoveCardsSummonAction | MoveCardsOtherAction
 
