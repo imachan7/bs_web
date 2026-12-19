@@ -2089,6 +2089,7 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
                     || (a["type"] === "return" && a["to"] === "deckBottom" && a["leaveCount"] === true)
                     || (a["type"] === "return" && a["to"] === "deckBottom" && a["nexus"] === "only" && a["side"] === undefined && a["all"] !== true && a["anySide"] !== true && a["upTo"] !== true && typeof a["count"] === "number")
                     || (a["type"] === "return" && a["to"] === "hand" && typeof a["count"] === "number" && a["all"] !== true && a["target"] === undefined && (a["side"] === undefined || a["side"] === "own"))
+                    || (a["type"] === "return" && (a["to"] === "deckTop" || a["to"] === "deckBottom") && typeof a["count"] === "number" && a["all"] !== true && a["target"] === undefined && a["side"] === undefined && a["anySide"] !== true && a["upTo"] !== true && a["nexus"] === undefined && a["chooserIsTarget"] !== true && a["leaveCount"] !== true && a["budget"] === undefined && a["countCounter"] === undefined)
                     || (a["type"] === "if" && thenObj?.["type"] === "return")
                     || a["type"] === "endBattle"
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "timedEffect" && thenObj["side"] === "own" && thenObj["count"] === 1 && thenObj["all"] !== true && thenObj["target"] === undefined)

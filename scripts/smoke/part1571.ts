@@ -27,6 +27,7 @@ const OPTION_NEXUS = "BS39-064" // No.14 ゴッドアップルリバー（黄・
 const HYOSEI = "BS01-006" // メラット（黄・コスト2・漂精）
 const COST_AS_SOURCE = "BSC28-034" // ［学園制服］セフィ・アリエス（黄・詩姫、プリティアニマルズ。Lv1-3、Lv2-3でプリティアニマルズはコスト3扱い）
 const PRETTY_COST2 = "BSC28-033" // ［学園制服］ダイヤ・ルーン（黄・コスト2・詩姫、プリティアニマルズ／トワイライトゴシック）
+const X02 = "BSC28-X02" // ［烈火の戦国姫］バンリ・ソラ（黄・詩姫。Lv2-3アタック時、相手2体をデッキの上と下に1体ずつ戻す）
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
 
 console.log("=== 前提: カードの機械確認 ===")
@@ -175,6 +176,41 @@ assert(!pc!.options!.some((o) => o.includes("召喚する")), "6: コスト2は�
 assert(handleAction(s, "p1", { type: "resolveChoice"}) === null, "6: 選ばずに終える")
 settle(s, "6")
 assert(s.players.p1.trashCards.includes(PRETTY_COST2), "6: 破棄された")
+}
+
+
+console.log("=== 7. BSC28-X02：相手が1体だけのとき、上か下かを使う人が選べる（下を選ぶ） ===")
+{
+const s = game("1571-x02-one", [])
+const me = put(s, "p1", X02, 3) // Lv2
+put(s, "p2", HYOSEI, 1)
+fireTrigger(s, "p1", me, "onAttack")
+const pc = s.pendingChoice
+assert(pc?.kind === "option", "7: 上か下かの選択が出る")
+assert(pc!.options!.includes("デッキの上") && pc!.options!.includes("デッキの下"), "7: 上・下の両方の選択肢がある")
+assert(handleAction(s, "p1", { type: "resolveChoice", option: "デッキの下"}) === null, "7: 下を選ぶ")
+settle(s, "7")
+assert(!s.players.p2.field.spirits.some((i) => i.cardId === HYOSEI), "7: 相手スピリットが場から戻った")
+assert(s.players.p2.deck[s.players.p2.deck.length - 1] === HYOSEI, "7: デッキの一番下に戻った")
+assert(s.players.p2.deck[0] !== HYOSEI, "7: デッキの上には戻っていない")
+}
+
+console.log("=== 8. BSC28-X02：相手2体は上／下の割り当てを選んで同時に戻す ===")
+{
+const s = game("1571-x02-two", [])
+const me = put(s, "p1", X02, 3) // Lv2
+put(s, "p2", HYOSEI, 1)
+put(s, "p2", PRETTY_COST2, 1)
+fireTrigger(s, "p1", me, "onAttack")
+const pc = s.pendingChoice
+assert(pc !== null && pc.kind !== "option", "8: まず対象選択が出る（上か下かの二択ではない）")
+const top = pc!.candidates.find((id) => s.players.p2.field.spirits.find((i) => i.instanceId === id)?.cardId === HYOSEI)
+assert(top !== undefined, "8: 上に戻す体を選べる")
+assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: top!}) === null, "8: 上に戻す体を選ぶ")
+settle(s, "8")
+assert(s.players.p2.field.spirits.length === 0, "8: 2体とも場から戻った")
+assert(s.players.p2.deck[0] === HYOSEI, "8: 選んだ体がデッキの上に戻った")
+assert(s.players.p2.deck[s.players.p2.deck.length - 1] === PRETTY_COST2, "8: 残りの体がデッキの下に戻った")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1571）")
