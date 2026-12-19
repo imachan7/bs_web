@@ -77,7 +77,7 @@ function setupMain(hand: string[] = [], tegamoto: string[] = [], reserve = 15) {
     assert(s.players.p2.field.spirits.length === 0, "相手のスピリットも破壊されること")
 }
 
-// 5. BS37-XX01（動かない場面①）：軽減シンボルでコスト9以下にして召喚したときは召喚時効果が発揮しない
+// 5. BS37-XX01（通常軽減あり）：軽減シンボルでコスト9にして召喚しても本来のコスト支払いに当たり召喚時効果が発揮する（Q5870・Q6084）
 {
     const s = setupMain(["BS37-XX01"], [], 12)
     const ownRed = createInstance("BS01-001", 1, 1) // 赤シンボル1つ（コスト10→9）
@@ -86,9 +86,10 @@ function setupMain(hand: string[] = [], tegamoto: string[] = [], reserve = 15) {
     s.players.p2.field.spirits.push(oppSp)
     const err = handleAction(s, "p1", { type: "summon", handIndex: 0 })
     assert(err === null, `BS37-XX01 軽減あり召喚が成功すること: ${err}`)
-    assert(s.players.p1.reserve === 2, `コスト9＋維持1=10消費（残2、実際${s.players.p1.reserve}）`)
-    assert(s.players.p1.field.spirits.some((sp) => sp.instanceId === ownRed.instanceId), "軽減あり召喚では自分の他スピリットが破壊されないこと")
-    assert(s.players.p2.field.spirits.some((sp) => sp.instanceId === oppSp.instanceId), "軽減あり召喚では相手のスピリットが破壊されないこと")
+    // リザーブ12 - コスト9 - 維持1 + 自破壊1戻し = 3
+    assert(s.players.p1.reserve === 3, `コスト9＋維持1=10消費＋自破壊1戻し（残3、実際${s.players.p1.reserve}）`)
+    assert(s.players.p1.field.spirits.length === 1 && s.players.p1.field.spirits[0]!.cardId === "BS37-XX01", "通常軽減ありでも自分の他スピリットが破壊され BS37-XX01 自身は残ること")
+    assert(s.players.p2.field.spirits.length === 0, "通常軽減ありでも相手のスピリットが破壊されること")
 }
 
 // 6. BS37-XX01（動かない場面②③）：無償召喚・コスト変更ありの効果召喚では召喚時効果が発揮しない（Q6084）

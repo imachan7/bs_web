@@ -144,6 +144,7 @@ export type EffectDefCost =
               | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } // フィールドに指定系統がcount体以上
               | { opponentFieldColorsAtLeast: number } // 相手フィールドの色の種類数がこれ以上
               | { soulCoreIn: SoulCoreZoneCond } // [ソウルコア]が指定の場所にある間だけ（#1553）
+              | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（F25・BS35-083-2）
       }
     | {
           id: string
@@ -289,6 +290,12 @@ export type EffectDefCost =
       }
     | {
           id: string
+          kind: "optionalSummonCost" // 手札にあるこのカードはコスト setTo としても召喚できる（任意。本来のコストでの召喚と選べる。BS36 五賢龍帝 007/008/009/010/X01。Q5861〜Q5864）
+          levels: null
+          setTo: number
+      }
+    | {
+          id: string
           kind: "soulCoreOnlyCast" // 「自分の◯シンボルがあれば[ソウルコア]だけで使用できる」（26系マジック32枚。2026-10-05ユーザー確定）: 自分のフィールドに color のシンボルが1つ以上あるなら、使用コスト全額をリザーブの[ソウルコア]1個だけで支払って使用できる（軽減シンボルは無関係。ソウルコアは支払いとしてトラッシュへ。リザーブに[ソウルコア]がなければこの道は使えない）。castMagic の useSoulCoreOnly で指定
           levels: null // 使用コストの性質でレベルの概念が無いため常にnull
           color: Color // 「自分の◯シンボル」の色
@@ -363,6 +370,14 @@ export type EffectDefCost =
           levels: null
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
           payRequirement: "soulCore" // 召喚コストの支払いに[ソウルコア]を含めることが条件（判定は shared/cost.ts の soulCorePaymentError）
+      }
+    | {
+          id: string
+          kind: "summonPayFromOppReserve" // 発生源が場にありレベル有効の間、持ち主が条件に合うカードを召喚するとき、相手のリザーブの[ソウルコア]以外のコアからも召喚コストを支払える（自分のコアと混在可・使った相手コアは相手のトラッシュへ。維持コアには使えない。BS36-016-2・Q5891・Q5892）
+          levels: number[] | null
+          cardTypes: ("spirit" | "brave" | "ultimate")[]
+          familyFilter?: FamilyFilter
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
           id: string

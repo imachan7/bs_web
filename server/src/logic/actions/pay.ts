@@ -81,6 +81,7 @@ function discardPayable(state: GameState, owner: PlayerId, action: Extract<Effec
         const handImmune = pid !== owner && handImmuneFor(state, pid, srcType)
         if (action.from === "handAndTegamoto") return (handImmune ? 0 : p.hand.length) + p.tegamoto.length >= 1
         if (handImmune) return false
+        if (action.downToOrLess !== undefined) return p.hand.length >= 1 && canDiscardHand(state, pid)
         if (action.count === "all") return p.hand.length >= 1 && canDiscardHand(state, pid)
         const n = action.cardTypeFilter ? p.hand.filter((id) => cardIsType(state, pid, getCard(id), action.cardTypeFilter!)).length : p.hand.length
         const need = action.count ?? 1
@@ -96,7 +97,7 @@ function discardPayable(state: GameState, owner: PlayerId, action: Extract<Effec
 // 判定表に載っている type だけが pay の cost/then に書ける（scripts/validate-cards.ts が突き合わせる）
 export const PAYABLE_TYPES = [
     "draw", "discard", "setBurstFromHand", "timedEffect",
-    "bpMinus", "destroy", "return", "removeCores", "refresh",
+    "bpMinus", "destroy", "return", "returnToBurst", "removeCores", "refresh",
     "exhaust",
     "placeCores", "summon",
     "moveCards", "destroyBlockerAfterBattle",
@@ -719,6 +720,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     discardUnder: "このスピリットの下のカードが足りない",
     destroyBlockerAfterBattle: "破壊できるブロックしたスピリットがいない",
     return: "デッキに戻すカードがない",
+    returnToBurst: "バーストとしてセットできない",
     removeCores: "移せるコアが足りない",
     moveCoresFromSpirit: "コアを移動できる相手のスピリットがいない",
     placeCores: "置けるコアが足りない",
@@ -1585,6 +1587,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
                 action: a,
                 actorPid: owner,
                 recordScope: scope,
+                ...(aSelf === self && sourceCardId !== undefined ? { sourceCardId } : {}),
                 ...(targetOf(a) !== undefined ? { targetInstanceId: targetOf(a)! } : {}),
                 ...(aColors !== undefined ? { sourceColors: aColors } : {}),
                 ...(useBound ? { sourceColorsBound: true as const } : {}),

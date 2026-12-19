@@ -603,6 +603,7 @@ function burstRecord(
     // destroyedAsTarget：破壊された個体はもう場に無く、トラッシュには cardId でしか残らないので、
     // instanceId ではなく **cardId** を渡す（受け手は recoverMagicFromTrash の onlyBurstDestroyedCard）
     const destroyedCardId = effect.destroyedAsTarget ? selfOverride?.cardId : undefined
+    const destroyedCardIds = effect.destroyedAsTarget ? (eventInfo?.destroyedCardIds ?? (destroyedCardId !== undefined ? [destroyedCardId] : undefined)) : undefined
     const alsoDraw = effect.alsoDrawIfDestroyedColor !== undefined && (eventColors ?? []).includes(effect.alsoDrawIfDestroyedColor)
     // 破壊後バーストのコストが1つの値に決まらない（同時破壊で複数体・値違い）ときは、発動者が使う値を1つ選ぶ
     // （対話：選択肢／非対話：最大値）
@@ -618,7 +619,7 @@ function burstRecord(
         ...(extra?.stayInTrash ? { stayInTrash: true as const } : {}),
         ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),
         ...(destroyedCardId !== undefined ? { destroyedCardId } : {}),
-        ...(effect.destroyedAsTarget && eventInfo?.destroyedCardIds !== undefined ? { destroyedCardIds: eventInfo.destroyedCardIds } : {}),
+        ...(destroyedCardIds !== undefined ? { destroyedCardIds } : {}),
         ...(alsoDraw ? { alsoDraw: true as const } : {}),
         ...(distinctCosts.length > 0 ? { eventCost: Math.max(...distinctCosts) } : {}),
         ...(eventColors && eventColors.length > 0 ? { eventColors } : {}),
