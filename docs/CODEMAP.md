@@ -60,6 +60,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `selfSetCost`（fn）：「手札のこのカードを召喚する時、〜なら、コストNにする」が効いているときの N（召喚側が「ターンに1回」の記録に使う）
 - `selfMillDeckSpec`（fn）
 - `effectiveCost`（fn）
+- `isOriginalSummonCost`（fn）：軽減・無償・コスト変更なしで本来の印刷コストと同額を支払う召喚か（BS37-XX01。Q6084）
 - `handAbilityEffectiveCost`（fn）：【アクセル】など手札からコストを払って使う効果の実効コスト（Q1001・Q1005）。
 - `currentSummonCost`（fn）：召喚する時点のカードのコスト（軽減シンボルを当てる前の総コスト。effectiveCost の totalCost と同じ段）。
 - `cantSummonByCostDenial`（fn）：cantSummonByCostForPid に掛かるか。掛かるなら理由、掛からなければ null。
@@ -1333,6 +1334,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `takeOverBattle`（fn）：Q4774「はい、その通りです。」：バトル中のスピリットが消滅・破壊されて、分離した分身が残ったら、
 - `resolveLifeDamage`（fn）：ライフで受けることを宣言した場でライフダメージを解決する（doTakeLifeから直接呼ばれる）。
 - `applyAttackLifeDamageInternalHandler`（const）：アタックによるライフ減少の[ソウルコア]選択からの再開専用（Q990・Q22728）
+- `applyAttackLifeDamageGuardInternalHandler`（const）：アタックによるライフ減少のデッキ破棄置換（BS35-X04 等）の選択待ちからの再開専用
 - `resumeLifeDamageResolution`（fn）：中断されていたライフ受けの続き（drainResumeStack から呼ぶ）
 - `resolveDirectedBlock`（fn）：指定アタック（canDirectAttack）で指定された相手スピリットを、正規のブロック宣言として
 - `resolveBattle`（fn）：ブロック成立後のバトル解決：BP比較で敗者を破壊（同値は相打ち）
@@ -1430,6 +1432,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/burstNegate.ts
 
 - `negateBurstActivation`（fn）：バーストが発動する全経路（発動確認の承認・非対話の自動発動・効果でめくった／条件を無視した発動）が、効果の解決とバーストカードの公開の前に呼ぶ。
+- `applyMagicBurstNegateByChoice`（fn）：magicNegate(alsoBurst:true) の確認で「無効にする」が選ばれたときの後処理。盤面変化で払えなくなっていたら false（呼び出し側が本来の発動を再開する）
 - `applyBurstNegate`（fn）：破壊することを選んだ：スピリットを破壊し、バーストカードをトラッシュへ置く（発動の後始末や「バースト発動後」の誘発は起きない）
 
 ## server/src/logic/choice.ts
@@ -1596,6 +1599,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `claimGroupOnce`（fn）
 - `fireFieldEventTriggers`（fn）
 - `notifyHandGained`（fn）：フィールドイベント誘発「持ち主から見て相手の手札にカードが加えられたとき」：
+- `queueHandReduced`（fn）：手札からカードが離れた出来事（BS39-X06 Lv3）を列へ積む。
+- `fireQueuedHandReduced`（fn）：積まれた「手札が減った」出来事を出す。ガードは fireQueuedHandGained・破壊後バーストと同じ
 - `queueHandGained`（fn）：破壊の確定で手札に加わった分（BS33-028-2）の「手札が増えた」出来事を列へ積む。
 - `fireQueuedHandGained`（fn）：積まれた「手札が増えた」出来事を出す。ガードは破壊後バーストと同じ（選択待ち・ブレイヴの残す/残さない・
 - `notifyNexusDeployed`（fn）：フィールドイベント誘発「自分のフィールドにネクサスが配置されたとき」（BS04栄光の表彰台Lv2）。
@@ -1617,6 +1622,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `restartGame`（fn）：除外ゾーン（excludedCards）とライフのコアは動かさない。
 
+## server/src/logic/handAbility.ts
+
+- `doUseHandAbility`（fn）
+
 ## server/src/logic/handBurstEffect.ts
 
 - `doUseHandBurstEffect`（fn）：発動でも使用でもないので、効果税（on:"burst"）・usedMagicCardIds・【光芒】の回収・ownBurstActivated は通らない。
@@ -1627,7 +1636,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `awakenVanishHandItems`（fn）：【覚醒】で自分のスピリットが消滅したとき、手札の「コストを支払わずに召喚できる」すべて（Q5512）
 - `presentMagicUsedHandCards`（fn）：マジック本体の効果解決後・派生効果の解決前に手札の該当カードを提示する（Q5582）
 - `magicUsedHandItems`（fn）：自分のマジック使用の効果発揮後に手札から召喚できるカードすべて（Q5581・Q5582）。
-- `tryFreeSummonOnHandDiscard`（fn）：手札のカード自身が持つ「相手のスピリットの効果で手札から破棄されたとき、コストを支払わずに召喚できる」。
+- `tryFreeSummonOnHandDiscard`（fn）：手札のカード自身が持つ「〜の効果で手札から破棄されるとき/破棄されたとき、コストを支払わずに召喚できる」。
 - `tryHandFreeSummonOnLifeDamaged`（fn）：ownLifeDamaged の発火点から呼ぶ。実対戦では確認を出し、非対話では自動で召喚する。
 - `applyHandFreeSummon`（fn）：確認を出したあとに手札/トラッシュから失われていた場合やコストのアタッカーが場を離れていた場合は何もしない。
 - `resumeHandFreeSummonAfterReturn`（fn）：アタッカーを手札に戻し終わったあとの続き（attackEndedZoneFreeSummonInternal の afterReturn）。
@@ -1732,6 +1741,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `millCapBonusFor`（fn）：持ち主フィールドの millCapBonus（BS06マキシマムブレイク）合計：mill.countMax の上限値に加算する。
 - `hasFunsaiOnBlock`（fn）：持ち主フィールドに funsaiOnBlock（士気高き大本営）が有効な発生源があるか
 - `resolveFunsai`（fn）：【粉砕】の解決：spirit が現在レベルで粉砕を持つなら、相手のデッキを
+
+## server/src/logic/keywords/godatsu.ts
+
+- `hasGodatsuAllowAccel`（fn）：自分の場に有効な godatsuAllowAccel（BS39-065 Lv2）があるか。
 
 ## server/src/logic/keywords/ikkidachi.ts
 
@@ -1874,6 +1887,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/lifeCores.ts
 
+- `opponentLifeDamageToVoid`（fn）：継続効果（BS35-073 等）：相手のライフが減るとき、リザーブではなくボイド（redirectedVoid）へ振り替える（Q22727・Q22728）
 - `LifeCoreDest`（型）：void＝元からボイドに置く効果（Q991：[ソウルコア]は置けない）。
 - `normalLifeOf`（fn）：ライフにある通常のコアの数（[ソウルコア]がライフにあれば1個引く）
 - `needsLifeSoulChoice`（fn）：ライフから n 個外すとき、持ち主に「[ソウルコア]を含めるか」を聞く必要があるか（Q990・Q991・Q22728）。
@@ -2298,6 +2312,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `tegamotoLifeDamageGuardDecision`（fn）：相手の効果で targetPid のライフが減る直前に呼ぶ。
 - `tryTegamotoLifeDamageGuard`（fn）：非対話の一括ループ用（voidGainedCores）
+- `attackLifeDamageGuardDecision`（fn）：相手のアタックで defenderPid のライフが減る直前に呼ぶ（battleResolve.ts）。
+- `resolveAttackLifeDamageGuardChoice`（fn）：アタックによるライフ減少の置換ガード選択からの再開用（battleResolve.ts）
 
 ## server/src/logic/tegamotoSummon.ts
 

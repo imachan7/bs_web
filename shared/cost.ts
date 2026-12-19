@@ -1041,12 +1041,20 @@ export function exSymbolsOfTrashCard(board: Board, pid: PlayerId, index: number)
     return as === undefined ? [] : [as]
 }
 
-// kind:"selfSummonCost"（手札のこのカードの召喚コスト注記）のうち、条件を満たす mode のもの。
-// viaSoryo 付きは【操霊】での召喚（effectiveCost の viaSoryo 引数）のときだけ有効
-function selfSummonCostNotes(board: Board, pid: PlayerId, cardData: CardData, mode: string, viaSoryo: boolean) {
+// kind:"selfSummonCost"（手札・手元等のこのカードの召喚コスト注記）のうち、条件を満たす mode のもの。
+// viaSoryo 付きは【操霊】での召喚（effectiveCost の viaSoryo 引数）のときだけ有効。from 付きはその領域からの召喚のときだけ有効
+function selfSummonCostNotes(
+    board: Board,
+    pid: PlayerId,
+    cardData: CardData,
+    mode: string,
+    viaSoryo: boolean,
+    fromOrigin: "hand" | "tegamoto" | "deck" | "trash" | "other" = "hand",
+) {
     if (zoneSpiritEffectsDisabled(board, cardData.cardId)) return []
     return cardData.effects.flatMap((e) => {
         if (e.kind !== "selfSummonCost" || e.mode !== mode) return []
+        if (e.from !== undefined && e.from !== fromOrigin) return []
         if (e.viaSoryo && !viaSoryo) return []
         if (e.condition && !selfSummonCostConditionMet(board, pid, e.condition)) return []
         if (e.oncePerTurnName && (board.selfSummonCostUsedNames?.[pid] ?? []).includes(cardData.name)) return []
@@ -1060,8 +1068,14 @@ export function selfSetCost(board: Board, pid: PlayerId, cardData: CardData, via
     return selfSummonCostNotes(board, pid, cardData, "setCost", viaSoryo)[0]?.setTo
 }
 
-export function selfMillDeckSpec(board: Board, pid: PlayerId, cardData: CardData, viaSoryo = false): { maxCount: number; per: number } | null {
-    const e = selfSummonCostNotes(board, pid, cardData, "millDeckUpTo", viaSoryo)[0]
+export function selfMillDeckSpec(
+    board: Board,
+    pid: PlayerId,
+    cardData: CardData,
+    viaSoryo = false,
+    fromOrigin: "hand" | "tegamoto" | "deck" | "trash" | "other" = "hand",
+): { maxCount: number; per: number } | null {
+    const e = selfSummonCostNotes(board, pid, cardData, "millDeckUpTo", viaSoryo, fromOrigin)[0]
     if (!e || e.maxCount === undefined) return null
     return { maxCount: e.maxCount, per: e.per ?? -1 }
 }
@@ -1201,7 +1215,7 @@ export function effectiveCost(
     const baseCost = Math.max(0, (costOverride ?? flashCostAs ?? selfSetCost(board, pid, cardData, viaSoryo) ?? costSetOverride(board, pid, cardData, fromHand, setOrigin) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand))
     // トラッシュから使うマジックは fromHand:true で origin:"trash" が来るため、出どころを優先する
     const zone = origin ?? (fromHand ? "hand" : "other")
-    const millSpec = millDeckCount > 0 ? selfMillDeckSpec(board, pid, cardData, viaSoryo) : null
+    const millSpec = millDeckCount > 0 ? selfMillDeckSpec(board, pid, cardData, viaSoryo, zone) : null
     const millAdjust = millSpec ? millDeckCount * millSpec.per : 0
     const totalCost = Math.max(0, baseCost + costModTotal(board, pid, cardData, true, zone, isMagicUse, effectSummon) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo) + millAdjust)
     let base: number
@@ -1294,6 +1308,43 @@ base = Math.max(totalCost - reduction, 0)
             opponentMagicCostIncrease(board, pid, cardData, isMagicUse),
         0,
     )
+}
+
+// 軽減・無償・コスト変更なしで本来の印刷コストと同額を支払う召喚か（BS37-XX01。Q6084）
+export function isOriginalSummonCost(
+    board: Board,
+    pid: PlayerId,
+    cardData: CardData,
+    opts?: {
+        exReductionSymbols?: Color[]
+        viaSoryo?: boolean
+        fromHand?: boolean
+        forceFullReduction?: boolean
+        origin?: "deck" | "trash" | "tegamoto"
+        costOverride?: number
+        effectSummon?: boolean
+        millDeckCount?: number
+    },
+): boolean {
+    const exReductionSymbols = opts?.exReductionSymbols ?? []
+    const viaSoryo = opts?.viaSoryo ?? false
+    const fromHand = opts?.fromHand ?? true
+    const forceFullReduction = opts?.forceFullReduction ?? false
+    const origin = opts?.origin
+    const costOverride = opts?.costOverride
+    const effectSummon = opts?.effectSummon ?? false
+    const millDeckCount = opts?.millDeckCount ?? 0
+    if (costOverride !== undefined || forceFullReduction || millDeckCount > 0 || exReductionSymbols.length > 0) return false
+    const setOrigin = origin === "deck" || origin === "trash" ? origin : undefined
+    const flashCostAs = fromHand && origin === undefined ? flashSummonCostAs(board, pid, cardData) : undefined
+    if (flashCostAs !== undefined || selfSetCost(board, pid, cardData, viaSoryo) !== undefined || costSetOverride(board, pid, cardData, fromHand, setOrigin) !== undefined) return false
+    if (handCostDelta(board, pid, cardData, fromHand) !== 0) return false
+    const zone = origin ?? (fromHand ? "hand" : "other")
+    if (costModTotal(board, pid, cardData, true, zone, false, effectSummon) !== 0) return false
+    if (ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo) !== 0) return false
+    if (costModTotal(board, pid, cardData, false, zone, false, effectSummon) !== 0) return false
+    const paid = effectiveCost(board, pid, cardData, false, [], viaSoryo, fromHand, false, origin, undefined, false, effectSummon, 0)
+    return paid - summonSurcharge(board, pid, cardData, effectSummon) === cardData.cost
 }
 
 // 【アクセル】など手札からコストを払って使う効果の実効コスト（Q1001・Q1005）。

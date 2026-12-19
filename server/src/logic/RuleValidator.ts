@@ -369,7 +369,7 @@ export function validateSummon(
         if (payOff === undefined) return "指定した個体を破壊して召喚コストを払うことはできません"
     }
     if (millDeckCount !== undefined && millDeckCount !== 0) {
-        const millSpec = selfMillDeckSpec(state, pid, card)
+        const millSpec = selfMillDeckSpec(state, pid, card, false, fromTegamoto === true ? "tegamoto" : "hand")
         if (!millSpec) return "このカードはデッキ破棄でコストを下げられません"
         if (!Number.isInteger(millDeckCount) || millDeckCount < 0 || millDeckCount > millSpec.maxCount) return `デッキから破棄できる枚数は${millSpec.maxCount}枚までです`
         if (deckMillBlockedByRule(state, pid, false)) return "効果によりデッキを破棄できません"

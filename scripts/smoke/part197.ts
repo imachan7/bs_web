@@ -181,8 +181,10 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 const braveCard = CARDS.find((c) => c.type === "brave" && (c.effects ?? []).length === 0 && (c.braveCondition?.minCost ?? 0) <= (subjectCard.cost ?? 0))
                 if (braveCard) put(s, "p1", braveCard, coresFor(braveCard, 1))
             }
-            if (entryActJson.includes('"selfBraveCount"')) {
-                const braveCard = CARDS.find((c) => c.type === "brave" && (c.effects ?? []).length === 0 && (c.braveCondition?.minCost ?? 0) <= (subjectCard.cost ?? 0))
+            if (entryActJson.includes('"selfBraveCount"') || ((entry["subjectFilter"] ?? {}) as Record<string, unknown>)["combined"] === true) {
+                const braveCard =
+                    CARDS.find((c) => c.type === "brave" && (c.effects ?? []).length === 0 && (c.braveCondition?.minCost ?? 0) <= (subjectCard.cost ?? 0)) ??
+                    CARDS.find((c) => c.type === "brave")
                 if (braveCard) {
                     const brave = createInstance(braveCard.cardId, s.turn, 0)
                     s.players[subjectPid].field.combinedBraves.push(brave)
