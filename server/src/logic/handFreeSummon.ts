@@ -4,7 +4,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import type { CardData, CardInstance, CardType, EffectAction, EffectDef, GameState, Keyword, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import type { HandFreeSummonInfo, MagicUsedDecision, PresentedHandCard } from "../types/choice"
 import type { ActionHandler } from "./actions/types"
-import { findBattler, getCard, log, noteBraveHostChoice, opponentOf, pushResumeFrames, resolveInOrder, summonMinCores, suspend } from "./GameState"
+import { findBattler, getCard, log, noteBraveHostChoice, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, summonMinCores, suspend } from "./GameState"
 import { hasDerivedForEffect, settleDerived } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { effectiveCost } from "../../../shared/cost"
@@ -137,8 +137,8 @@ export function magicUsedHandItems(
     return items
 }
 
-// 手札のカード自身が持つ「相手のスピリットの効果で手札から破棄されたとき、コストを支払わずに召喚できる」。
-// 破棄されてトラッシュに置かれた直後に呼ぶ。true なら、呼び出し側はトラッシュからそのカードを取り除いてある前提で進む
+// 手札のカード自身が持つ「〜の効果で手札から破棄されるとき/破棄されたとき、コストを支払わずに召喚できる」。
+// 破棄されてトラッシュに置かれた直後に呼ぶ。複数枚同時に破棄された場合も1枚ずつ確認・召喚する（Q5928）。
 export function tryFreeSummonOnHandDiscard(
     state: GameState,
     targetPid: PlayerId,
@@ -146,16 +146,35 @@ export function tryFreeSummonOnHandDiscard(
     sourceType: CardType | undefined,
     sourcePid: PlayerId,
 ): boolean {
-    if (sourceType !== "spirit" || sourcePid === targetPid) return false
-    if (state.pendingChoice || state.winner) return false
+    if (state.winner) return false
     if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, targetPid, cardId) !== null) return false
-    const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnDiscardedByOpponent")
-    if (!effect) return false
+    const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnDiscarded")
+    if (!effect || effect.kind !== "freeSummonFromHandOnDiscarded") return false
+    if (effect.by === "opponentSpirit") {
+        if (sourceType !== "spirit" || sourcePid === targetPid) return false
+    } else if (effect.by === "opponent") {
+        if (sourcePid === targetPid) return false
+    } else if (effect.by === "ownEffect") {
+        if (sourcePid !== targetPid) return false
+    } else {
+        const _exhaustive: never = effect.by
+        throw new Error(`想定外の freeSummonFromHandOnDiscarded.by: ${String(_exhaustive)}`)
+    }
     const player = state.players[targetPid]
     if (!canPayFreeSummonSurcharge(state, targetPid, getCard(cardId), summonMinCores(state, targetPid, getCard(cardId)))) return false
     const index = player.trashCards.lastIndexOf(cardId)
     if (index === -1) return false
-    noteCoverage(effect, "freeSummonFromHandOnDiscardedByOpponent")
+    noteCoverage(effect, "freeSummonFromHandOnDiscarded")
+    if (state.pendingChoice) {
+        // 同時に複数枚破棄された2枚目以降：前の確認待ちの解決後に続けて提示する（Q5928）
+        pushSameEffectContinuation(state, [{
+            kind: "action",
+            selfInstanceId: null,
+            actorPid: targetPid,
+            action: { type: "attackEndedZoneFreeSummonInternal", stage: "askNext", candidates: [{ pid: targetPid, cardId, zone: "trash" }] },
+        }])
+        return true
+    }
     if (state.interactiveTargets) {
         suspend(state, {
             pid: targetPid,

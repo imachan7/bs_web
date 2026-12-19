@@ -6,7 +6,9 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import type { CardInstance, EffectDef, PendingChoice, GameState, PlayerId } from "../type"
 import { currentLevel, getCard, log, opponentOf, suspend } from "./GameState"
 import { destroySpirit } from "./removal"
+import { queueHandReduced } from "./fieldEventTriggers"
 import { burstCardIgnoresEffects } from "./keywords/burst"
+import { findMagicNegateSource, payMagicNegate } from "./magic/negate"
 
 type NegateInfo = NonNullable<PendingChoice["burstNegate"]>
 
@@ -29,27 +31,77 @@ function findBurstNegate(state: GameState, burstPid: PlayerId, burstCardId: stri
     return null
 }
 
+function trashNegatedBurstCard(state: GameState, burstPid: PlayerId, cardId: string): void {
+    const holder = state.players[burstPid]
+    if (holder.burst === cardId) {
+        holder.burst = null
+        holder.burstSet = false
+        holder.trashCards.push(cardId)
+    } else {
+        // 【Uハンド】で手札から発動したバースト：宣言の前はまだ手札にあるので、手札から抜いてトラッシュへ置く（Q5970・Q5971）
+        // （スロットに同じカードが別コピーでセットされている場合は、スロット側には触れない）
+        const index = holder.hand.indexOf(cardId)
+        if (index !== -1) {
+            holder.hand.splice(index, 1)
+            holder.trashCards.push(cardId)
+            queueHandReduced(state, burstPid, 1)
+        }
+    }
+}
+
 // バーストが発動する全経路（発動確認の承認・非対話の自動発動・効果でめくった／条件を無視した発動）が、効果の解決とバーストカードの公開の前に呼ぶ。
 // 無効にした・確認を出して中断したなら true（呼び出し側は発動の解決をしない）。
-// 非対話（AI・テスト）は払えるなら自動で破壊して無効にする（実効BPの最も低い1体。reviveOnDestroy の非対話と同じ「払えるなら払う」）
+// 非対話（AI・テスト）は払えるなら自動で無効にする（BS21-052＝実効BPの最も低い1体、BS36-XX01＝magicNegate のコスト支払い）
 export function negateBurstActivation(state: GameState, burstPid: PlayerId, cardId: string, resume: NegateInfo["resume"]): boolean {
     const found = findBurstNegate(state, burstPid, cardId)
-    if (!found) return false
+    if (found) {
+        if (!state.interactiveTargets) {
+            const pick = found.candidates.reduce((min, s) => (effectiveBp(state, found.pid, s) < effectiveBp(state, found.pid, min) ? s : min))
+            applyBurstNegate(state, found.pid, pick.instanceId, { burstPid, cardId, resume })
+            return true
+        }
+        suspend(state, {
+            pid: found.pid,
+            kind: "target",
+            prompt: `相手が${getCard(cardId).name}のバーストを発動しました。${found.candidates.length === 1 ? "" : "破壊するスピリットを選ぶと、"}異合のスピリット1体を破壊して発動を無効にしますか？`,
+            candidates: found.candidates.map((s) => s.instanceId),
+            optional: true,
+            action: { type: "noop" },
+            selfInstanceId: null,
+            burstNegate: { burstPid, cardId, resume },
+        })
+        return true
+    }
+    if (burstCardIgnoresEffects(cardId)) return false
+    const magicNegate = findMagicNegateSource(state, burstPid, getCard(cardId), { forBurst: true })
+    if (!magicNegate) return false
     if (!state.interactiveTargets) {
-        const pick = found.candidates.reduce((min, s) => (effectiveBp(state, found.pid, s) < effectiveBp(state, found.pid, min) ? s : min))
-        applyBurstNegate(state, found.pid, pick.instanceId, { burstPid, cardId, resume })
+        payMagicNegate(state, magicNegate, getCard(cardId))
+        trashNegatedBurstCard(state, burstPid, cardId)
         return true
     }
     suspend(state, {
-        pid: found.pid,
-        kind: "target",
-        prompt: `相手が${getCard(cardId).name}のバーストを発動しました。${found.candidates.length === 1 ? "" : "破壊するスピリットを選ぶと、"}異合のスピリット1体を破壊して発動を無効にしますか？`,
-        candidates: found.candidates.map((s) => s.instanceId),
+        pid: magicNegate.pid,
+        kind: "option",
+        prompt: `${getCard(magicNegate.inst.cardId).name}：${getCard(cardId).name}のバースト効果を無効にしますか？`,
+        candidates: [],
+        options: ["無効にする"],
         optional: true,
+        confirm: true,
         action: { type: "noop" },
-        selfInstanceId: null,
-        burstNegate: { burstPid, cardId, resume },
+        selfInstanceId: magicNegate.inst.instanceId,
+        burstNegate: { burstPid, cardId, resume, magicNegateSourceId: magicNegate.inst.instanceId },
     })
+    return true
+}
+
+// magicNegate(alsoBurst:true) の確認で「無効にする」が選ばれたときの後処理。盤面変化で払えなくなっていたら false（呼び出し側が本来の発動を再開する）
+export function applyMagicBurstNegateByChoice(state: GameState, info: NegateInfo): boolean {
+    const card = getCard(info.cardId)
+    const found = findMagicNegateSource(state, info.burstPid, card, { forBurst: true })
+    if (!found || found.inst.instanceId !== info.magicNegateSourceId) return false
+    payMagicNegate(state, found, card)
+    trashNegatedBurstCard(state, info.burstPid, info.cardId)
     return true
 }
 
@@ -58,19 +110,6 @@ export function applyBurstNegate(state: GameState, pid: PlayerId, instanceId: st
     const found = findBurstNegate(state, info.burstPid, info.cardId)
     if (found) noteCoverage(found.effect, "burstActivationNegate")
     destroySpirit(state, pid, instanceId)
-    const holder = state.players[info.burstPid]
-    if (holder.burst === info.cardId) {
-        holder.burst = null
-        holder.burstSet = false
-        holder.trashCards.push(info.cardId)
-    } else {
-        // 【Uハンド】で手札から発動したバースト：宣言の前はまだ手札にあるので、手札から抜いてトラッシュへ置く
-        // （スロットに同じカードが別コピーでセットされている場合は、スロット側には触れない）
-        const index = holder.hand.indexOf(info.cardId)
-        if (index !== -1) {
-            holder.hand.splice(index, 1)
-            holder.trashCards.push(info.cardId)
-        }
-    }
+    trashNegatedBurstCard(state, info.burstPid, info.cardId)
     log(state, `${getCard(info.cardId).name}のバーストの発動は無効になり、破棄された。`)
 }

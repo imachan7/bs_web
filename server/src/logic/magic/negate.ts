@@ -15,6 +15,7 @@ import { isOnceUsed, markOnceUsed } from "../oncePerTurn"
 import { moveSoulCore, moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
 import { checkExhaustOnCoreChange } from "../state/exhaust"
 import { destroySpirit } from "../removal"
+import { millAllowed, millDeck } from "../zones/mill"
 
 // マジックを無効にできる発生源（kind:"magicNegate"）を、使用者の相手側のフィールドから探す。
 // 見つからない条件（レベル・色・ステップ・ターン・ターン1回・コストが払えない）はすべてここで弾くので、
@@ -57,6 +58,7 @@ export function findMagicNegateSource(
     state: GameState,
     casterPid: PlayerId,
     card: CardData,
+    opts?: { forBurst?: true },
 ): {
     pid: PlayerId
     inst: CardInstance
@@ -79,6 +81,7 @@ export function findMagicNegateSource(
             ...(inst.grantedMagicNegate ?? []),
         ]
         for (const effect of entries) {
+            if (opts?.forBurst && !effect.alsoBurst) continue
             if (!entryActive(state, defenderPid, inst, effect, level)) continue
             if (effect.phase !== undefined && state.phase !== effect.phase) continue
             // 【氷壁】を持つスピリットだけ、発揮タイミングを置き換えられる
@@ -90,7 +93,7 @@ export function findMagicNegateSource(
             // 【氷壁】の色判定もすり抜ける。BS15_PLAN.md §7.3）
             if (
                 effect.colors !== undefined &&
-                !effect.colors.some((c) => magicEffectiveColors(state, casterPid, card).includes(c))
+                !effect.colors.some((c) => (opts?.forBurst ? card.colors : magicEffectiveColors(state, casterPid, card)).includes(c))
             )
                 continue
             if (effect.oncePerTurn && isOnceUsed(state, defenderPid, inst, effect, "magicNegateUsedTurn")) continue
@@ -114,6 +117,11 @@ export function findMagicNegateSource(
                         : player.field.spirits.find((s) => player.soulCore?.zone === "instance" && s.instanceId === player.soulCore.instanceId)
                 if (!soulInst) continue
                 if (coreRemovalAllowed(state, { ownerPid: defenderPid, target: soulInst, amount: 1, cause: "cost", actorPid: defenderPid }) < 1) continue
+            } else if ("millSelfDeck" in effect.cost) {
+                // COST_MODEL：デッキが指定枚数未満、または破棄制限で全量破棄できないなら使えない（BS36-XX01）
+                const n = effect.cost.millSelfDeck
+                if (state.players[defenderPid].deck.length < n) continue
+                if (millAllowed(state, { pid: defenderPid, count: n, actorPid: defenderPid, sourceType: getCard(inst.cardId).type }) < n) continue
             }
             // cost:{none} は支払い無し（SD02-014 魔法監視塔Lv2）。そのまま発動できる
             if (isHyoheki) noteKeyword(getCard(inst.cardId).effects, "hyoheki")
@@ -182,6 +190,10 @@ export function payMagicNegate(
             }
             return
         }
+    } else if ("millSelfDeck" in effect.cost) {
+        const n = effect.cost.millSelfDeck
+        millDeck(state, pid, n, pid, { sourceType: getCard(inst.cardId).type, sourceInstanceId: inst.instanceId })
+        log(state, `${getCard(inst.cardId).name}：自分のデッキを上から${n}枚破棄した。`)
     }
     if (effect.oncePerTurn) markOnceUsed(state, pid, inst, effect, "magicNegateUsedTurn")
     log(state, `${getCard(inst.cardId).name}の効果で、${card.name}の効果は無効になった。`)
