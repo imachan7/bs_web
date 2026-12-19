@@ -21,7 +21,6 @@ import type { CardPick } from "../../server/src/types/effectAction"
 import { card } from "../cardDb"
 import { minLevelCoresOf } from "./activation"
 import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, trashFrozen } from "./constraints"
-import { hasFullEffectImmunity } from "./resistance"
 import { effectiveColorOverride, grantedColorsOf, instanceSymbolColors, instanceSymbolCount } from "./symbols"
 import { LABELED_KEYWORDS, cardFamilies, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { cardNameContains, instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
@@ -248,8 +247,36 @@ export function battlers(player: BoardPlayer): CardInstance[] {
     return [...player.field.spirits, ...player.field.ultimates]
 }
 
+const whileInTegamotoCache = new Map<string, boolean>()
+
+function hasWhileInTegamotoEffect(cardId: string): boolean {
+    const cached = whileInTegamotoCache.get(cardId)
+    if (cached !== undefined) return cached
+    const hit = card(cardId).effects.some((e) => "whileInTegamoto" in e && e.whileInTegamoto === true)
+    whileInTegamotoCache.set(cardId, hit)
+    return hit
+}
+
 export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
     const player = board.players[pid]
+    const tegamotoSources: CardInstance[] = []
+    for (let idx = 0; idx < player.tegamoto.length; idx++) {
+        const cardId = player.tegamoto[idx]!
+        if (!hasWhileInTegamotoEffect(cardId)) continue
+        tegamotoSources.push({
+            instanceId: `tegamoto:${pid}:${idx}:${cardId}`,
+            cardId,
+            cores: 0,
+            isRested: false,
+            summonedTurn: 0,
+            tempBpBuff: 0,
+            immuneToOpponentThisTurn: false,
+            blockConstraintNegatedThisTurn: false,
+            tempAlsoCosts: [],
+            timedColors: [],
+            inTegamoto: true,
+        })
+    }
     return [
         // フィールドに実在するスピリット。「持つ効果すべては発揮されない」を受けている個体は外す
         // （kind:"spiritEffectsDisabledGrant"。BS07ルナースラッシュ）
@@ -276,23 +303,7 @@ export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
         ...player.gameVirtualInstances, // 同上のこのゲーム限定版（lendSelfThisGame。消えない）
         ...player.field.magics, // 場に残るマジック（BS19-099 等。中身の継続効果・fieldEvent がこの行だけで効く。手札/トラッシュでは発生源でない
         // 手元にある間だけ働く継続効果（whileInTegamoto:true。BS38-RV012 等）。entryActive が inTegamoto と排他に判定するため場の効果とは混ざらない
-        ...player.tegamoto
-            .filter((cardId) => card(cardId).effects.some((e) => "whileInTegamoto" in e && e.whileInTegamoto === true))
-            .map(
-                (cardId, idx): CardInstance => ({
-                    instanceId: `tegamoto:${pid}:${idx}:${cardId}`,
-                    cardId,
-                    cores: 0,
-                    isRested: false,
-                    summonedTurn: 0,
-                    tempBpBuff: 0,
-                    immuneToOpponentThisTurn: false,
-                    blockConstraintNegatedThisTurn: false,
-                    tempAlsoCosts: [],
-                    timedColors: [],
-                    inTegamoto: true,
-                }),
-            ),
+        ...tegamotoSources,
     ]
 }
 
@@ -318,7 +329,40 @@ function restedNexusEffectsDisabled(board: Board): boolean {
 // 引数省略時（呼び出し互換用）はtargetLevels／phase指定の効果を無条件に無視する（判定できないので止めない側に倒す）
 // entry 指定時は targetEffectLevels（止める対象のエントリの Lv 指定）を持つ効果をそのエントリについて判定する。
 // entry 省略時は targetEffectLevels を持つ効果を無視する（個体丸ごとは止めない。エントリ単位は entryActive が見る）
-let checkingNexusDisable = false
+// 自分の場のネクサス以外の発生源が constraintGrant(target:"ownAllNexuses", immuneToEffects) で
+// ネクサスへ相手効果耐性を与えているか。nexusEffectsDisabledFor から呼ばれるため effectSources は使わない
+function nexusImmuneToOpponentEffect(board: Board, pid: PlayerId, sourceType: CardType): boolean {
+    const own = board.players[pid]
+    const sources = [
+        ...own.field.spirits.filter((s) => !instEffectsSuppressed(s)),
+        ...own.field.ultimates.filter((s) => !instEffectsSuppressed(s)),
+        ...own.field.combinedBraves.filter((b) => !instEffectsSuppressed(b) && hostsOf(own, b).some((h) => !instEffectsSuppressed(h))),
+        ...own.turnVirtualInstances,
+        ...own.battleVirtualInstances,
+        ...own.gameVirtualInstances,
+        ...own.field.magics,
+    ]
+    for (const source of sources) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "constraintGrant" || effect.target !== "ownAllNexuses") continue
+            if (effect.constraint.type !== "immuneToEffects") continue
+            if (effect.constraint.from === "own") continue
+            const against = effect.constraint.against
+            if (against !== undefined && !(Array.isArray(against) ? against.includes(sourceType) : against === sourceType)) continue
+            if (!effectActiveAtLevel(effect.levels, level) || !combinedBraveEntryOk(source, effect) || !combinedGateOk(board, pid, source, effect)) continue
+            if (effect.phaseTurn) {
+                if (board.phase !== effect.phaseTurn.phase) continue
+                if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) continue
+                if (effect.phaseTurn.turn === "opponent" && pid === board.turnPlayer) continue
+            }
+            if (effect.turn === "own" && pid !== board.turnPlayer) continue
+            if (effect.turn === "opponent" && pid === board.turnPlayer) continue
+            return true
+        }
+    }
+    return false
+}
 
 export function nexusEffectsDisabledFor(
     board: Board,
@@ -326,7 +370,6 @@ export function nexusEffectsDisabledFor(
     nexus?: CardInstance,
     entry?: { levels: number[] | null },
 ): boolean {
-    if (checkingNexusDisable) return false
     if (timedPlayerRules(board, pid).some((c) => c.type === "nexusEffectsDisabledForPid")) return true
     const opp = board.players[pid === "p1" ? "p2" : "p1"]
     const sources = [
@@ -349,16 +392,7 @@ export function nexusEffectsDisabledFor(
             if (effect.targetEffectLevels && (!entry || (entry.levels !== null && !entry.levels.some((l) => effect.targetEffectLevels!.includes(l))))) continue
             if (effect.phase !== undefined && effect.phase !== board.phase) continue
             if (effect.coresBelowOpponentUnderCards && (!nexus || (nexus.coresOverride ?? nexus.cores) >= battlers(board.players[pid]).reduce((n, b) => n + (b.underCards?.length ?? b.underCount ?? 0), 0))) continue
-            if (nexus !== undefined) {
-                checkingNexusDisable = true
-                let immune = false
-                try {
-                    immune = hasFullEffectImmunity(board, pid, nexus, card(source.cardId).type, "opponent", source.instanceId, source.cardId)
-                } finally {
-                    checkingNexusDisable = false
-                }
-                if (immune) continue
-            }
+            if (nexus !== undefined && nexusImmuneToOpponentEffect(board, pid, card(source.cardId).type)) continue
             noteCoverage(effect, "nexusEffectsDisabled")
             return true
         }
@@ -466,8 +500,10 @@ export function cardHasColor(cardData: CardData, color: Color): boolean {
 // import の循環は増えない（#937 論点1）
 export function cardMatchesSummonPick(c: CardData, pick: CardPick, board?: Board, pid?: PlayerId): boolean {
     if (pick.cardType !== undefined && !([] as string[]).concat(pick.cardType).includes(c.type)) return false
-    const fams = board !== undefined && pid !== undefined ? cardFamilies(board, pid, c) : (c.family ?? [])
-    if (pick.family !== undefined && !([] as string[]).concat(pick.family as string | string[]).some((f) => fams.includes(f))) return false
+    if (pick.family !== undefined) {
+        const fams = board !== undefined && pid !== undefined ? cardFamilies(board, pid, c) : (c.family ?? [])
+        if (!([] as string[]).concat(pick.family as string | string[]).some((f) => fams.includes(f))) return false
+    }
     if (pick.cost !== undefined && !matchesCostFilter(c.cost, typeof pick.cost === "number" ? { min: pick.cost, max: pick.cost } : pick.cost)) return false
     if (pick.color !== undefined && !([] as Color[]).concat(pick.color).some((col) => cardHasColor(c, col))) return false
     if (pick.name !== undefined && c.name !== pick.name) return false

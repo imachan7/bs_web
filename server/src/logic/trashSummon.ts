@@ -34,8 +34,9 @@ export interface TrashSummonOptions {
     exReductionTrashIndices?: number[] | undefined
 }
 
-// いま有効な trashSummonGrant のうち、このカードに合うもの（無ければ null）
-function grantFor(state: GameState, pid: PlayerId, cardId: string): TrashSummonGrant | null {
+// いま有効な trashSummonGrant を1回だけ集める（トラッシュ候補の走査で毎回 effectSources を作り直さないため）
+function activeTrashSummonGrants(state: GameState, pid: PlayerId): TrashSummonGrant[] {
+    const out: TrashSummonGrant[] = []
     for (const source of effectSources(state, pid)) {
         const sourceLevel = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
@@ -46,21 +47,30 @@ function grantFor(state: GameState, pid: PlayerId, cardId: string): TrashSummonG
                 if (effect.phaseTurn.turn === "own" && state.turnPlayer !== pid) continue
                 if (effect.phaseTurn.turn === "opponent" && state.turnPlayer === pid) continue
             }
-            if (!matchesPick(cardId, effect.pick, undefined, undefined, state, pid)) continue
-            return effect
+            out.push(effect)
         }
+    }
+    return out
+}
+
+// いま有効な trashSummonGrant のうち、このカードに合うもの（無ければ null）
+function grantFor(state: GameState, pid: PlayerId, cardId: string, grants?: readonly TrashSummonGrant[]): TrashSummonGrant | null {
+    const list = grants ?? activeTrashSummonGrants(state, pid)
+    for (const effect of list) {
+        if (!matchesPick(cardId, effect.pick, undefined, undefined, state, pid)) continue
+        return effect
     }
     return null
 }
 
 // トラッシュにあるこのカード自身が持つフラッシュ召喚許可（N1：BSC20-006-1。無ければ null）
 function selfFlashGrantFor(state: GameState, pid: PlayerId, cardId: string): FlashSummonFromTrash | null {
-    if (trashCardEffectsDisabled(state, cardId)) return null
     for (const effect of getCard(cardId).effects) {
         if (effect.kind !== "flashSummonFromTrash") continue
         if (state.phase !== effect.phaseTurn.phase) continue
         if (effect.phaseTurn.turn === "own" && state.turnPlayer !== pid) continue
         if (effect.phaseTurn.turn === "opponent" && state.turnPlayer === pid) continue
+        if (trashCardEffectsDisabled(state, cardId)) return null
         return effect
     }
     return null
@@ -209,11 +219,18 @@ export function trashSummonPayment(state: GameState, pid: PlayerId, trashIndex: 
 // いま召喚できる自分のトラッシュのインデックス列（GameView.trashSummonable。本人にだけ返す）
 export function trashSummonableIndices(state: GameState, pid: PlayerId): number[] {
     if (state.winner || state.pendingChoice) return []
+    const mainOk = checkMainTiming(state, pid) === null
+    const grants = mainOk ? activeTrashSummonGrants(state, pid) : []
+    const flashOk = state.isFlashTiming && (!state.battle || state.priorityPlayer === pid)
+    if (grants.length === 0 && !flashOk) return []
     const result: number[] = []
     state.players[pid].trashCards.forEach((cardId, i) => {
-            if (activeTrashSummonPermit(state, pid, cardId) === null) return
-            if (trashSummonPayment(state, pid, i) !== null) result.push(i)
-        })
+        const permitted =
+            (grants.length > 0 && grantFor(state, pid, cardId, grants) !== null) ||
+            (flashOk && selfFlashGrantFor(state, pid, cardId) !== null)
+        if (!permitted) return
+        if (trashSummonPayment(state, pid, i) !== null) result.push(i)
+    })
     return result
 }
 

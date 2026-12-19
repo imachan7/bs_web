@@ -64,12 +64,14 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
             if (!asSpirit && !asMagic) return false
         }
     }
-    const fams = board !== undefined && pid !== undefined ? cardFamilies(board, pid, c) : c.family
-    if (pick.family !== undefined) {
-        const wanted = Array.isArray(pick.family) ? pick.family : [pick.family]
-        if (!wanted.some((f) => fams.includes(f))) return false
+    if (pick.family !== undefined || pick.familyAll !== undefined) {
+        const fams = board !== undefined && pid !== undefined ? cardFamilies(board, pid, c) : c.family
+        if (pick.family !== undefined) {
+            const wanted = Array.isArray(pick.family) ? pick.family : [pick.family]
+            if (!wanted.some((f) => fams.includes(f))) return false
+        }
+        if (pick.familyAll !== undefined && !pick.familyAll.every((f) => fams.includes(f))) return false
     }
-    if (pick.familyAll !== undefined && !pick.familyAll.every((f) => fams.includes(f))) return false
     if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((col) => c.colors.includes(col))) return false
     if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, board, pid))) return false
     if (pick.noBurst === true && c.effects.some((e) => e.kind === "burst")) return false

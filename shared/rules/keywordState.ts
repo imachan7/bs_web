@@ -556,11 +556,15 @@ function familyGrantConditionMet(
 // 対象カード自身が持つ familyGrant(target:"self", alsoOutsideField:true) の条件を満たす分を静的系統に加える
 export function cardFamilies(board: Board, ownerPid: PlayerId, c: CardData): string[] {
     const base = c.family
-    if (zoneSpiritEffectsDisabled(board, c.cardId)) return base
     let extra: string[] | undefined
+    let checkedDisabled = false
     for (const effect of c.effects) {
         if (effect.kind !== "familyGrant" || effect.target !== "self" || effect.alsoOutsideField !== true) continue
         if (effect.family === undefined) continue
+        if (!checkedDisabled) {
+            if (zoneSpiritEffectsDisabled(board, c.cardId)) return base
+            checkedDisabled = true
+        }
         if (effect.condition && !familyGrantConditionMet(board, ownerPid, effect.condition)) continue
         noteCoverage(effect, "familyGrant")
         if (!base.includes(effect.family)) {
