@@ -18,7 +18,7 @@ import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolv
 import { beginMagicUse } from "../magic/inUse"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { placeDenial, summonDenial } from "../summonGate"
-import { notifyHandGained, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../EffectModules"
+import { notifyHandGained, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { handGainDenial } from "../handGate"
 import { canDiscardHand, instMinLevelCores, isTrashCardProtected, trashCardNameMatches } from "../../../../shared/rules"
 import { effectiveCost } from "../RuleValidator"
@@ -260,10 +260,11 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
     if (action.dest === "summon") {
         const sourceKeep = sourceKeepOf(self, action.sourceKeepLevel)
         if (action.pay !== "cost") return canPayFreeSummonSurcharge(state, pid, card, summonMinCores(state, pid, card), true, false, sourceKeep)
-        const millSpec = selfMillDeckSpec(state, pid, card, soryo)
+        const srcFrom = effectiveFrom(action)
+        const origin = srcFrom === "deck" || srcFrom === "revealed" ? "deck" : srcFrom === "trash" ? "trash" : srcFrom === "tegamoto" ? "tegamoto" : undefined
+        const millSpec = selfMillDeckSpec(state, pid, card, soryo, origin ?? (srcFrom === "hand" ? "hand" : "other"))
         const maxMill = millSpec ? Math.min(millSpec.maxCount, player.deck.length) : 0
-        const origin = effectiveFrom(action) === "deck" || effectiveFrom(action) === "revealed" ? "deck" : effectiveFrom(action) === "trash" ? "trash" : undefined
-        const cost = effectiveCost(state, pid, card, false, [], soryo, effectiveFrom(action) === "hand", action.fullReduction === true, origin, undefined, undefined, true, maxMill)
+        const cost = effectiveCost(state, pid, card, false, [], soryo, srcFrom === "hand", action.fullReduction === true, origin, undefined, undefined, true, maxMill)
         const totalNeed = summonMinCores(state, pid, card) + cost + summonVoidToll(state, card)
         if (action.payRequirement === "soulCore") {
             return cost >= 1 && summonPayPlan(state, pid, totalNeed, action.reserveOnly === true, true, sourceKeep) !== null
@@ -373,6 +374,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
     if (card.type !== (action.dest === "cast" ? "magic" : "nexus") || !affordable(state, pid, action, cardId, false, ctx.self)) return false
     zone.splice(j, 1)
     if (zone === player.deck) onDeckRemoveAt(player, j, 1)
+    if (zone === player.hand) queueHandReduced(state, pid, 1)
     ctx.resolve({ type: "revealApplyOne", cardId, srcPid: pid, dest: action.dest === "cast" ? "cast" : "placeNexus", ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}), ...declinableOf(action) })
     return true
 }
@@ -463,6 +465,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     }
     const end = (): void => {
         recordMoved(state, done)
+        if (action.dest === "trash" && action.from === "hand" && done.length > 0) queueHandReduced(state, pid, done.length)
         if (action.dest === "summon") flushSummonBatch(state, pid)
         if (done.length === 0) log(state, `${sourceName}：${zoneLabel(effectiveFrom(action))}に対象がなかった。`)
     }
@@ -1241,6 +1244,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             zone.splice(j, 1)
             if (zone === player.deck) onDeckRemoveAt(player, j, 1)
         }
+        if (zone === player.hand && movedIds.length > 0) queueHandReduced(state, zonePid, movedIds.length)
         recordMoved(state, movedIds)
         const names = `「${movedIds.map((id) => getCard(id).name).join("、")}」`
         if (toDeck) {

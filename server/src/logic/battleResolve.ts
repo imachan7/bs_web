@@ -2,7 +2,8 @@
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { addLifeDealt, recordLifeLoss, settleLifeZero } from "./lifeGate"
-import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
+import { needsLifeSoulChoice, opponentLifeDamageToVoid, takeLifeCores } from "./lifeCores"
+import { attackLifeDamageGuardDecision, resolveAttackLifeDamageGuardChoice } from "./tegamotoLifeGuard"
 import { requestChoice } from "./targeting"
 import type { ActionHandler } from "./actions/types"
 import { battleBlockerIds, type CardInstance, type DestroyContext, type GameState, type PlayerId, type ResumeFrame } from "../type"
@@ -129,6 +130,16 @@ export function resolveLifeDamage(state: GameState, unblockedFired = false): voi
         return
     }
 
+    // 相手によって自分のライフが減るときの置換ガード（BS35-X04：デッキ上6枚破棄でライフ減らない。Q5832）
+    if (defender.life > 0) {
+        const guard = attackLifeDamageGuardDecision(state, attackerPid, defenderPid, attacker)
+        if (guard === "asked") return
+        if (guard === "guarded") {
+            finishUnblockedBattle(state, attackerPid, attacker)
+            return
+        }
+    }
+
     // 持ち主の任意で、通常のライフ減少の代わりにコアを動かす（BS17-051・X06）。確認や解決が済んだら settle で続きを行う
     const replace = startLifeDamageReplace(state, attackerPid, attacker)
     if (replace) {
@@ -149,7 +160,7 @@ function applyNormalLifeDamage(state: GameState, attackerPid: PlayerId, attacker
     const damage = Math.min(instanceSymbolCount(attacker) + bonus, max)
     const want = Math.min(damage, defender.life)
     const timedTo = timedContentsFor(state, defenderPid).flatMap((c) => (c.type === "lifeDamageCoresTo" ? [c.to] : [])).at(-1)
-    const toVoid = activeConstraints(state, attackerPid, attacker).some((c) => c.type === "lifeDamageToVoid") || timedTo === "void"
+    const toVoid = activeConstraints(state, attackerPid, attacker).some((c) => c.type === "lifeDamageToVoid") || timedTo === "void" || opponentLifeDamageToVoid(state, defenderPid)
     const toTrash = !toVoid && (timedTo === "trash" || lifeDamageToTrashByOwnerSource(state, attackerPid, attacker))
     const dest: "reserve" | "trash" | "redirectedVoid" = toVoid ? "redirectedVoid" : toTrash ? "trash" : "reserve"
     if (needsLifeSoulChoice(state, defenderPid, want, dest)) {
@@ -232,6 +243,28 @@ export const applyAttackLifeDamageInternalHandler: ActionHandler<"applyAttackLif
     }
     const soulFromLife = ctx.chosenOption?.includes("[ソウルコア]を含める") === true
     finishNormalLifeDamage(ctx.state, action.attackerPid, attacker, action.damage, action.dest, soulFromLife)
+}
+
+// アタックによるライフ減少のデッキ破棄置換（BS35-X04 等）の選択待ちからの再開専用
+export const applyAttackLifeDamageGuardInternalHandler: ActionHandler<"applyAttackLifeDamageGuardInternal"> = (ctx, action) => {
+    const attacker = findBattler(ctx.state.players[action.attackerPid], action.attackerInstanceId) ?? ctx.self
+    if (!attacker) {
+        log(ctx.state, "アタッカーが場を離れたため、ライフダメージは発生しなかった。")
+        clearBattle(ctx.state)
+        return
+    }
+    const defenderPid = opponentOf(action.attackerPid)
+    if (resolveAttackLifeDamageGuardChoice(ctx.state, defenderPid, ctx.chosenOption)) {
+        finishUnblockedBattle(ctx.state, action.attackerPid, attacker)
+        return
+    }
+    const limit = lifeDamageLimit(ctx.state, defenderPid, attacker)
+    const replace = startLifeDamageReplace(ctx.state, action.attackerPid, attacker)
+    if (replace) {
+        if (replace.immediate) resumeLifeDamageResolution(ctx.state, replace.frame)
+        return
+    }
+    applyNormalLifeDamage(ctx.state, action.attackerPid, attacker, limit.max)
 }
 
 // ライフが dealt だけ減ったあとの共通処理（通常のライフ減少・置換のどちらも通る）

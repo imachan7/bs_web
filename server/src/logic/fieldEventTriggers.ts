@@ -192,6 +192,7 @@ export function fireFieldEventTriggers(
         // （BS33-028-2）では currentEffectSource が原因を指していないため、控えた原因で判定する
         causeColors?: Color[]
         causeExtraTypes?: CardType[]
+        causeUsedVia?: string
         refreshExtraSourceTypes?: CardType[]
         cause?: "kyoshu"
         // event: "anySpiritVanished" 限定：消滅した個体の持ち主自身の行動による消滅か（vanishedBy:"ownerAction"）／【覚醒】による消滅か（vanishedBy:"awaken"）
@@ -203,6 +204,7 @@ export function fireFieldEventTriggers(
         // event: "opponentSpiritDestroyed" 限定：破壊した側（発火する側）の効果による破壊のときの、その発生源の種別とカードID（destroyedByOwnEffect の判定に使う）
         ownEffectSourceType?: CardType
         ownEffectExtraSourceTypes?: CardType[] // 同上：スピリットカードをマジックとして使用した効果の元の種別（BS32-X05 C）
+        ownEffectUsedVia?: string // 同上：効果の発揮経路（"accel"＝【アクセル】等。BS37-016）
         ownEffectSourceCardId?: string
         ownEffectSourceFamilies?: string[]
         // destroyedByOwnEffect.sourceKeyword の判定に使う発生源の個体（場にいなければ sourceKeyword は不成立）
@@ -556,9 +558,14 @@ export function fireFieldEventTriggers(
                 // 消滅（opponentSpiritVanished）の原因種別は causeType に載る。破壊の ownEffectSourceType と同じ軸で見る
                 const ownType = event === "opponentSpiritVanished" ? eventInfo.causeType : eventInfo.ownEffectSourceType
                 const ownExtra = event === "opponentSpiritVanished" ? eventInfo.causeExtraTypes : eventInfo.ownEffectExtraSourceTypes
+                const ownUsedVia = event === "opponentSpiritVanished" ? eventInfo.causeUsedVia : eventInfo.ownEffectUsedVia
                 const wantTypes = want.sourceTypes ?? (want.sourceType !== undefined ? [want.sourceType] : undefined)
                 if (wantTypes !== undefined) {
-                    if (!effectSourceTypeMatches(wantTypes, ownType, ownExtra)) continue
+                    const wantCardTypes = wantTypes.filter((t): t is CardType => t !== "accel")
+                    const matched =
+                        (wantTypes.includes("accel") && ownUsedVia === "accel") ||
+                        (wantCardTypes.length > 0 && effectSourceTypeMatches(wantCardTypes, ownType, ownExtra))
+                    if (!matched) continue
                 } else if (event === "opponentSpiritVanished" ? eventInfo.causeType === undefined : eventInfo.byOwnEffect !== true) {
                     // sourceType／sourceTypes 省略＝種別を問わない「自分の効果で」。破壊は byOwnEffect の印、消滅は causeType の有無だけを見る
                     continue
@@ -1152,6 +1159,45 @@ export function notifyHandGained(
               }
             : undefined
     fireFieldEventTriggers(state, opponentOf(gainerPid), "opponentHandAdded", undefined, undefined, undefined, count, info)
+}
+
+// 手札からカードが離れたプレイヤー(pid)の相手側フィールドから発火する内部関数（BS39-X06 Lv3）。
+// 各所からは直接呼ばず queueHandReduced で積み、fireQueuedHandReduced からここへ渡す
+function notifyHandReduced(state: GameState, pid: PlayerId, count = 1): void {
+    if (count < 1 || state.winner) return
+    fireFieldEventTriggers(state, opponentOf(pid), "opponentHandReduced", undefined, undefined, undefined, count)
+}
+
+// 手札からカードが離れた出来事（BS39-X06 Lv3）を列へ積む。
+// 破棄・使用・召喚・配置・デッキ戻し・手元置き・カードの下置き等、手札が減る経路すべてから無条件に呼ぶ。
+// 同じ効果の中でドロー後に破棄して結果的に枚数が減っていなくても、手札から離れた時点で積む（Q6301・Q6302）
+export function queueHandReduced(state: GameState, pid: PlayerId, count = 1): void {
+    if (count < 1 || state.winner) return
+    ;(state.pendingHandReducedQueue ??= []).push({ pid, count })
+}
+
+// 積まれた「手札が減った」出来事を出す。ガードは fireQueuedHandGained・破壊後バーストと同じ
+// （選択待ち・ブレイヴの残す/残さない・コアの行き先選びが決着するまで待つ）。
+// 同じ持ち主の分は枚数を合計して1回の出来事にまとめる
+export function fireQueuedHandReduced(state: GameState): void {
+    if (state.pendingChoice || state.winner) return
+    if ((state.pendingBraveKeeps?.length ?? 0) > 0 || (state.pendingCoreDestinations?.length ?? 0) > 0) return
+    const queue = state.pendingHandReducedQueue
+    if (!queue || queue.length === 0) return
+    delete state.pendingHandReducedQueue
+    const merged: typeof queue = []
+    for (const e of queue) {
+        const kept = merged.find((m) => m.pid === e.pid)
+        if (kept) kept.count += e.count
+        else merged.push({ ...e })
+    }
+    for (const e of merged) {
+        if (state.pendingChoice || state.winner) {
+            ;(state.pendingHandReducedQueue ??= []).push(e) // 誘発で選択待ちが立ったら残りは次の地点へ
+            continue
+        }
+        notifyHandReduced(state, e.pid, e.count)
+    }
 }
 
 // 破壊の確定で手札に加わった分（BS33-028-2）の「手札が増えた」出来事を列へ積む。

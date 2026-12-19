@@ -229,6 +229,7 @@ export interface DestroyContext {
     sourcePid?: PlayerId // 破壊を引き起こした効果の持ち主（相手の効果による破壊か判定する）
     sourceType?: CardType
     extraSourceTypes?: CardType[] // スピリットカードをマジックとして使用した効果（sourceType:"magic"）の元の種別（["spirit"]）。「スピリットの効果で破壊されたとき」等の判定（effectSourceTypeMatches）が破壊待機を挟んでも読めるよう文脈に載せて運ぶ（BS32-X05 C）
+    usedVia?: string // 効果の発揮経路（"accel"＝【アクセル】等。destroyedByOwnEffect の判定が破壊待機を挟んでも読めるよう運ぶ。BS37-016）
     trashedCount?: number // この破壊で実際にトラッシュへ置かれた体数（removal.ts の commitPendingDestruction が数える。手札へ戻った個体・トークンは数えない。BS22-073 Q25205）
     ownerAction?: true // 消滅（deplete）限定：持ち主自身の行動（コストの支払い・コアの手動移動・【転召】）で維持コアを割った。待機に ownerAction として載り、anySpiritVanished の vanishedBy:"ownerAction" が読む
     byAwaken?: true // 消滅（deplete）限定：【覚醒】のコア移動で維持コアを割った（Q5512）

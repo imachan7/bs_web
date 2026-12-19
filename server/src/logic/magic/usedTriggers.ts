@@ -12,21 +12,24 @@ import { revertOncePerTurn } from "../triggers"
 type Held = MagicUsedDecision["own"][number]
 
 // F16（BS32-039-1・X05-2）：誘発収集時に使ったマジックの一意ID（magicUseId）を action へ結び、
-// 誘発解決中の別マジック割り込みや同名2連発でも取り違えないようにする
-export function bindMagicUseId(a: EffectAction, magicUseId: string | undefined): EffectAction {
+// 誘発解決中の別マジック割り込みや同名2連発でも取り違えないようにする。
+// summonInsteadOfTegamoto（BS37-X05）：【アクセル】無償化で手元置きのかわりに無償召喚できる印を明示的に渡す
+export function bindMagicUseId(a: EffectAction, magicUseId: string | undefined, summonInsteadOfTegamoto?: true): EffectAction {
     if (magicUseId === undefined) return a
-    if (a.type === "redirectUsedMagic") return { ...a, magicUseId }
+    if (a.type === "redirectUsedMagic") {
+        return { ...a, magicUseId, ...(summonInsteadOfTegamoto && a.to === "tegamoto" ? { summonInsteadOfTegamoto: true as const } : {}) }
+    }
     if (a.type === "sequence" || a.type === "simultaneous") {
-        return { ...a, actions: a.actions.map((x) => bindMagicUseId(x, magicUseId)) }
+        return { ...a, actions: a.actions.map((x) => bindMagicUseId(x, magicUseId, summonInsteadOfTegamoto)) }
     }
     if (a.type === "if") {
-        return { ...a, then: bindMagicUseId(a.then, magicUseId), ...(a.else ? { else: bindMagicUseId(a.else, magicUseId) } : {}) }
+        return { ...a, then: bindMagicUseId(a.then, magicUseId, summonInsteadOfTegamoto), ...(a.else ? { else: bindMagicUseId(a.else, magicUseId, summonInsteadOfTegamoto) } : {}) }
     }
     if (a.type === "pay") {
-        return { ...a, then: bindMagicUseId(a.then, magicUseId) }
+        return { ...a, then: bindMagicUseId(a.then, magicUseId, summonInsteadOfTegamoto) }
     }
     if (a.type === "chooseActionMode") {
-        return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => bindMagicUseId(x, magicUseId)) })) }
+        return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => bindMagicUseId(x, magicUseId, summonInsteadOfTegamoto)) })) }
     }
     return a
 }
