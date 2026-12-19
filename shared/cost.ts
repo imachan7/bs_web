@@ -809,7 +809,7 @@ function zoneCardNameIs(board: Board, cardData: CardData, name: string): boolean
 // 場の形は発生源が有効になった時点と入った時点の遅い方なので、場の形が必ず後か同時。よって
 // 場の形があればそれを使い、無ければ自身形を使う（#1138 承認）。同時の場合のターンプレイヤー
 // 選択（Q5280）は未対応で場の形を採る（既知の制限）
-export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, zone: "hand" | "trash"): number | undefined {
+export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, zone: "hand" | "trash" | "deck"): number | undefined {
     let selfResult: number | undefined
     let fieldResult: number | undefined
     const takeSelf = (v: number): void => {
