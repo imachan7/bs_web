@@ -150,7 +150,7 @@ function buildSummonOption(
     const cost = isSoulSoku ? 1 + soulSokuSurcharge : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin)
     const minLvCores = minLevelCores(m)
     const need = cost + minLvCores
-    const millSpec = m.type === "spirit" || m.type === "brave" || m.type === "ultimate" ? selfMillDeckSpec(board, pid, m) : null
+    const millSpec = m.type === "spirit" || m.type === "brave" || m.type === "ultimate" ? selfMillDeckSpec(board, pid, m, false, zone) : null
     const maxMill = millSpec ? Math.min(millSpec.maxCount, deckCountOf(player)) : 0
     const minCostWithMill =
         maxMill > 0

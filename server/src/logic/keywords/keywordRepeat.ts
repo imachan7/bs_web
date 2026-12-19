@@ -61,6 +61,7 @@ export function keywordEntries(
                     byFushi: undefined,
                     byOpponent: undefined,
                     blockedByDirectedTarget: undefined,
+                    paidOriginalCost: undefined,
                 })
             ) continue
             const key = JSON.stringify(effect.action)

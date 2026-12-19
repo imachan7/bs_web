@@ -4275,5 +4275,766 @@
         "optional": true
       }
     ]
+  },
+  {
+    "cardId": "BS39-RV006",
+    "name": "蛇皇神帝アスクレピオーズ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 9,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "神皇",
+      "光導",
+      "魔神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 14000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 22000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 28000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "《封印中》セットしているこのカードは相手によって破棄されない。\n【バースト：相手による自分のスピリット破壊後】\n自分のライフが2以下のとき、相手のスピリット/アルティメット1体の[ソウルコア]以外のコアすべてをボイドに置く。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『自分のアタックステップ』\n系統：「神皇」/「妖蛇」を持つ自分のスピリットすべては、BPを比べ破壊されたとき、回復状態でフィールドに残ることができる。",
+    "effects": [
+      {
+        "id": "BS39-RV006-e1",
+        "kind": "burstSetDiscardImmunity",
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        }
+      },
+      {
+        "id": "BS39-RV006-e2",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "subjectSide": "own",
+        "condition": {
+          "ownLifeAtMost": 2
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "target": "one",
+              "count": "all",
+              "to": "void",
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "soulCore": {
+                "exclude": true
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS39-RV006-e3",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "filter": {
+          "family": [
+            "神皇",
+            "妖蛇"
+          ]
+        },
+        "when": {
+          "byBattle": true
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "revived": {
+          "rested": false
+        },
+        "optional": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RVX01",
+    "name": "金牛龍神ドラゴニック・タウラス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "神皇",
+      "光導",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 16000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【真・激突】『このスピリットのアタック時』\n相手のスピリット/アルティメットは、可能ならブロックする。\nLv2･Lv3『このスピリットのアタック時』\nブロックされたとき、ブロックした相手のスピリット/アルティメットとシンボルの数を比べ、多かった自分のシンボル1つにつき、相手のライフのコア1個を相手のトラッシュに置く。\n【封印中】\nLv3『このスピリットのアタック時』\n系統：「光導」/「星魂」を持つ自分のスピリット1体につき、このスピリットに赤のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS39-RVX01-e1",
+        "kind": "triggered",
+        "keyword": "shinGekitotsu",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "opponentMustBlock",
+              "includeUltimate": true,
+              "shinGekitotsu": true
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      },
+      {
+        "id": "BS39-RVX01-e2",
+        "kind": "triggered",
+        "trigger": "onBlocked",
+        "heading": "attack",
+        "eventTarget": "use",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "lifeCoresBySymbolDiff",
+          "dest": "trash"
+        }
+      },
+      {
+        "id": "BS39-RVX01-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "timedEffect",
+          "target": "self",
+          "duration": "battle",
+          "content": [
+            {
+              "type": "symbolAdd",
+              "color": "red",
+              "count": 1,
+              "countCounter": {
+                "ownSpirits": {
+                  "family": [
+                    "光導",
+                    "星魂"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-065",
+    "name": "No.41 サポートセレブレーション",
+    "type": "nexus",
+    "colors": [
+      "blue",
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue",
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ』\n相手の合体スピリットがアタックしたとき、自分はデッキから1枚ドローできる。\nそうしたとき、自分は手札1枚を破棄する。\n【封印時】\nLv2『お互いのアタックステップ』\n自分の【強奪】で、相手のスピリットカードも選べる。\nそのスピリットカードの【アクセル】を、自分がコストを支払わずにただちに発揮できる。\nただし、そのカードはトラッシュから移動しない。",
+    "effects": [
+      {
+        "id": "BS39-065-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "subjectSide": "opponent",
+        "subjectFilter": {
+          "combined": true
+        },
+        "selfMode": "source",
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDrawn",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "discard",
+                "from": "hand",
+                "side": "own",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS39-065-e2",
+        "kind": "godatsuAllowAccel",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-X06",
+    "name": "戌の十二神皇グリードッグ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "神皇",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 11000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 21000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印時】\nLv1･Lv2･Lv3【強奪】『このスピリットのアタック/ブロック時』\n相手の手札すべてを見て、その中のマジックカード1枚を破棄する。\n自分は、そのマジックカードのメイン/フラッシュ効果を、コストを支払わずにただちに発揮できる。\nLv3『お互いのアタックステップ』\nターンに3回まで、相手の手札が減ったとき、系統：「神皇」/「十冠」を持つ自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "BS39-X06-e1",
+        "kind": "triggered",
+        "keyword": "fuuin",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "self",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "BS39-X06-e2",
+        "kind": "triggered",
+        "keyword": "godatsu",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "optional": false,
+        "action": {
+          "type": "godatsu"
+        }
+      },
+      {
+        "id": "BS39-X06-e3",
+        "kind": "triggered",
+        "keyword": "godatsu",
+        "trigger": "onBlock",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "godatsu"
+        }
+      },
+      {
+        "id": "BS39-X06-e4",
+        "kind": "fieldEvent",
+        "event": "opponentHandReduced",
+        "levels": [
+          3
+        ],
+        "phase": "attack",
+        "maxPerTurn": 3,
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "family": [
+              "神皇",
+              "十冠"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-012",
+    "name": "乙巳の司祭アプス",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "十冠",
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nお互い、手札1枚を同時に破棄する。\n相手の破棄したカードのコストが、自分が破棄したカードより低いとき、コアが2個以下の相手のスピリット/アルティメット1体を破壊する。\n【封印時】\nLv2･Lv3『このスピリットの破壊時』\n自分のリザーブのコア1個を自分のライフに置く。",
+    "effects": [
+      {
+        "id": "BS39-012-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "simultaneousHandDiscard",
+          "compare": {
+            "when": "opponentCostLower",
+            "then": {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxCores": 2
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "BS39-012-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "reserve",
+          "to": "life",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-X05",
+    "name": "美食の妖精神エクレア・シフォン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト8(4)】\n(この効果は手札から使用できる)\nこのターンの間、相手のスピリット/アルティメットすべてをBP-13000する。\nこの効果でBP0になったスピリット/アルティメットすべてを破壊し、破壊したスピリット1体につき、自分はデッキから1枚ドローする。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2『お互いのアタックステップ』\n自分の手札にあるマジックカード/【アクセル】をコストを支払わずに使用できる。",
+    "effects": [
+      {
+        "id": "BS39-X05-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 8,
+          "reduction": [
+            "yellow",
+            "yellow",
+            "yellow",
+            "yellow"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 13000,
+              "all": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastTargetCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "simultaneous",
+                "actions": [
+                  {
+                    "type": "destroy",
+                    "count": 0,
+                    "all": true,
+                    "filter": {
+                      "lastTarget": true
+                    },
+                    "drawPerDestroyed": 1
+                  },
+                  {
+                    "type": "destroy",
+                    "count": 0,
+                    "all": true,
+                    "filter": {
+                      "lastTarget": true,
+                      "kinds": [
+                        "ultimate"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS39-X05-e2",
+        "kind": "magicFreeGrant",
+        "levels": [
+          2
+        ],
+        "scope": "allMagicAndAccelHand",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-077",
+    "name": "グリードリジェクト",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "系統：「神皇」を持つ自分の青のスピリットがアタックしている間、手札にあるこのマジックカードのコストを4として扱う。\nフラッシュ：\nコスト6以下の相手のスピリット/アルティメット1体を破壊する。\n《封印時》この効果でスピリット/アルティメットを破壊したとき、相手は、相手の手札1枚を破棄する。",
+    "effects": [
+      {
+        "id": "BS39-077-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "scope": "self",
+        "zones": [
+          "hand"
+        ],
+        "setTo": 4,
+        "condition": {
+          "ownAttackerMatches": {
+            "color": "blue",
+            "family": "神皇"
+          }
+        }
+      },
+      {
+        "id": "BS39-077-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "cost": {
+                  "max": 6
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "allOf": [
+                  {
+                    "soulCoreIn": {
+                      "whose": "own",
+                      "zone": "life"
+                    }
+                  },
+                  {
+                    "count": "lastDestroyedCount",
+                    "atLeast": 1
+                  }
+                ]
+              },
+              "then": {
+                "type": "discard",
+                "from": "hand",
+                "side": "opponent",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
   }
 ]

@@ -81,7 +81,8 @@ export type EffectDefContinuous =
           id: string
           kind: "magicNegate" // カード自体は通常どおりトラッシュへ。「マジック使用時」誘発は発揮される
           levels: number[] | null
-          cost: { selfCoresToVoid: number } | { selfCoresToTrash: number } | { exhaustSelf: true } | { none: true } | { moveSoulCore: { from: "self" | "ownSpirit"; to: "trash" } } // exhaustSelf=発生源を疲労（回復状態でなければ使えない）。selfCoresToTrash=selfCoresToVoid と同じ判定・支払いで行き先が持ち主のトラッシュ（BS21-X04 Lv3）。moveSoulCore=ソウルコアそのものをトラッシュへ置く（通常コア不可。from:"self"＝発生源上、"ownSpirit"＝自分のスピリット上）
+          cost: { selfCoresToVoid: number } | { selfCoresToTrash: number } | { exhaustSelf: true } | { none: true } | { moveSoulCore: { from: "self" | "ownSpirit"; to: "trash" } } | { millSelfDeck: number } // exhaustSelf=発生源を疲労（回復状態でなければ使えない）。selfCoresToTrash=selfCoresToVoid と同じ判定・支払いで行き先が持ち主のトラッシュ（BS21-X04 Lv3）。moveSoulCore=ソウルコアそのものをトラッシュへ置く（通常コア不可。from:"self"＝発生源上、"ownSpirit"＝自分のスピリット上）。millSelfDeck=自分のデッキを上からN枚破棄（N枚未満・破棄制限でN枚破棄できないときは不可：COST_MODEL。BS36-XX01）
+          alsoBurst?: true // 相手のバースト効果（【Uハンド】含む）発揮時にも無効にできる（マジック・バースト間で oncePerTurn を共有。BS36-XX01・Q5970・Q5971）
           colors?: Color[]
           phase?: Phase
           turn?: "own" | "opponent"
@@ -1024,6 +1025,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "lifeDamageDeckMillGuard" // 相手によって自分のライフが減るとき、自分のデッキを上から millCount 枚破棄することでそのライフ減少を無効にする（BS35-X04-2。アタック・効果の両方。Q5832）
+          levels: number[] | null
+          millCount: number
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
           kind: "tegamotoSymbolAsField" // 自分の手元にあるこのカードのシンボルを、フィールドにあるものとしても扱う（BS37-060・061。Q6046・Q6047・Q6049・Q6050）
       }
     | {
@@ -1170,6 +1178,13 @@ export type EffectDefContinuous =
           kind: "rensaIgnoreCondition" // 合体中のブレイヴの【合体時】効果。ホストスピリットの【連鎖】の条件（if ownColorSymbols）を無視して発揮させる（SD11-X02）
           levels: number[] | null
           whileCombined?: WhileCombined
+      }
+    | {
+          id: string
+          kind: "godatsuAllowAccel" // 自分の【強奪】で相手のスピリットカードも選べ、その【アクセル】（メイン効果の【アクセル】も含む）をコストを支払わずにただちに発揮できる。カードはトラッシュから移動しない（BS39-065 Lv2・Q22783）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: { soulCoreIn: SoulCoreZoneCond }
       }
     | {
           id: string

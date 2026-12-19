@@ -31,7 +31,7 @@ import type { CollectedTrigger } from "./blockDeclared"
 import { COST_PAYMENT, hasPendingEffectFrames, holdDerived } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { hasGrantedTrigger } from "./triggers"
-import { fireFieldEventTriggers, fireQueuedHandGained, notifyHandGained, queueHandGained } from "./fieldEventTriggers"
+import { fireFieldEventTriggers, fireQueuedHandGained, fireQueuedHandReduced, notifyHandGained, queueHandGained } from "./fieldEventTriggers"
 import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
@@ -668,6 +668,7 @@ function collectDestroyTriggers(
         destroyedBp: effectiveBp(state, ownerPid, inst),
         ...(ownEffect?.sourceType !== undefined ? { ownEffectSourceType: ownEffect.sourceType } : {}),
         ...(ownEffect?.extraSourceTypes !== undefined ? { ownEffectExtraSourceTypes: ownEffect.extraSourceTypes } : {}),
+        ...(ownEffect?.usedVia !== undefined ? { ownEffectUsedVia: ownEffect.usedVia } : {}),
         ...(ownEffect?.sourceCardId !== undefined ? { ownEffectSourceCardId: ownEffect.sourceCardId } : {}),
         ...(ownEffect?.sourceFamilies !== undefined ? { ownEffectSourceFamilies: ownEffect.sourceFamilies } : {}),
         ...(ownEffect?.sourceInstanceId !== undefined ? { ownEffectSourceInstanceId: ownEffect.sourceInstanceId } : {}),
@@ -686,6 +687,7 @@ function collectDestroyTriggers(
         fireFieldEventTriggers(state, vanishWaiting.coreRemoval.actorPid, "opponentSpiritVanished", { pid: ownerPid, inst }, colors, undefined, undefined, {
             ...(vanishWaiting.coreRemoval.srcType !== undefined ? { causeType: vanishWaiting.coreRemoval.srcType } : {}),
             ...(vanishWaiting.coreRemoval.extraSourceTypes !== undefined ? { causeExtraTypes: vanishWaiting.coreRemoval.extraSourceTypes } : {}),
+            ...(vanishWaiting.coreRemoval.usedVia !== undefined ? { causeUsedVia: vanishWaiting.coreRemoval.usedVia } : {}),
             vanishEvent: vanishWaiting.event,
             eventTargetIds: [inst.instanceId],
             ...(vanishWaiting.coreRemoval.sourceInstanceId !== undefined ? { sourceInstanceId: vanishWaiting.coreRemoval.sourceInstanceId } : {}),
@@ -1119,8 +1121,10 @@ export function fireQueuedDestroyBursts(state: GameState): void {
     if ((state.pendingBraveKeeps?.length ?? 0) > 0) return
     // コアの行き先選び（destroyedCoresToSelf）も同じく、決着するまで待つ
     if ((state.pendingCoreDestinations?.length ?? 0) > 0) return
-    // 確定で手札に加わった分（BS33-028-2）の「手札が増えた」はこの地点でバーストより先に出す
+    // 確定で手札に加わった分（BS33-028-2）の「手札が増えた」と、手札から離れた分の「手札が減った」はこの地点でバーストより先に出す
     fireQueuedHandGained(state)
+    if (state.pendingChoice || state.winner) return
+    fireQueuedHandReduced(state)
     if (state.pendingChoice || state.winner) return
     const queue = state.pendingBurstDestroyQueue
     if (!queue || queue.length === 0) return

@@ -60,6 +60,11 @@ export type EffectDef =
       }
     | {
           id: string
+          kind: "burstSetDiscardImmunity" // セットしているこのカードは相手によって破棄されない（BS39-RV006《封印中》。Q6321：表にして効果を発揮し、裏向きのセットに戻す）。判定は shared/rules/level.ts の isBurstSetDiscardImmune（drawDiscard の discardBurstOf が呼ぶ）。自分の効果・コストでの破棄は止めない
+          condition?: { soulCoreIn: SoulCoreZoneCond } // 《封印中》＝自分のライフに[ソウルコア]がある間だけ
+      }
+    | {
+          id: string
           kind: "braveTriggerCounter" // ブレイヴの【トリガーカウンター】。手札から通常のコストで召喚（直接合体も可）し、そのあと action（■）を発揮する。召喚時効果はその後（logic/uTriggerCounter.ts）
           keyword?: Keyword
           guardIfHitCard?: CardPick // magic の同名欄と同じ。■の解決でヒットした札が合えばそのUトリガー全体をガードする

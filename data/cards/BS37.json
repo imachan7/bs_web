@@ -5118,6 +5118,429 @@
     ]
   },
   {
+    "cardId": "BS37-016",
+    "name": "獅死龍王リチャード1世",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの破壊時』\n相手のスピリット/リザーブのコア1個を相手のトラッシュに置くことで、このスピリットは疲労状態でフィールドに残る。\nLv2･Lv3『このスピリットのアタック時』\n自分の【アクセル】の効果で、相手のスピリット/アルティメットが消滅/破壊されたとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS37-016-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "from": [
+              "spirit",
+              "reserve"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 1
+          },
+          "then": {
+            "type": "remainOnFieldSelf",
+            "rested": true
+          }
+        }
+      },
+      {
+        "id": "BS37-016-e2",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": "selfIsAttacking",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "destroyedByOwnEffect": {
+          "sourceType": "accel"
+        },
+        "action": {
+          "type": "opponentLifeToReserve",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS37-016-e3",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritVanished",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": "selfIsAttacking",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "destroyedByOwnEffect": {
+          "sourceType": "accel"
+        },
+        "action": {
+          "type": "opponentLifeToReserve",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-023",
+    "name": "戦鬼ムルシエラ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "purple",
+      "purple"
+    ],
+    "flash": true,
+    "rarity": "M",
+    "limited": false,
+    "effect": "自分の手元にあるこのカードを召喚するとき、自分のデッキを上から3枚まで破棄できる。\nこの効果で破棄したカード1枚につき、このカードのコストを-1する。\nフラッシュ：\n【アクセル：コスト6(3)】\n(この効果は手札から使用できる)\nコア3個以下の相手のスピリット/アルティメットすべてを破壊する。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS37-023-e1",
+        "kind": "selfSummonCost",
+        "levels": null,
+        "mode": "millDeckUpTo",
+        "from": "tegamoto",
+        "maxCount": 3,
+        "per": -1
+      },
+      {
+        "id": "BS37-023-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "purple",
+            "purple",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "all": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxCores": 3
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-XX01",
+    "name": "赤の起源龍アマテラス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 10,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "起源龍"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 20000
+      },
+      {
+        "level": 3,
+        "cores": 10,
+        "bp": 50000
+      }
+    ],
+    "symbol": [
+      "red",
+      "red",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n本来のコストを支払って召喚したとき、このスピリット以外のスピリット/アルティメットすべてを破壊する。\n【封印時】\nLv3\nこのスピリットは相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS37-XX01-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "paidOriginalCost": true
+        },
+        "action": {
+          "type": "destroy",
+          "all": true,
+          "anySide": true,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "excludeSelf": true
+          }
+        }
+      },
+      {
+        "id": "BS37-XX01-e2",
+        "kind": "constraint",
+        "levels": [
+          3
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "magic",
+            "nexus",
+            "burst",
+            "ultimate"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-X05",
+    "name": "申の十二神皇ハヌマーリン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "神皇",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットの召喚時』\n自分のリザーブの[ソウルコア]を自分のライフに置ける。\nLv1･Lv2･Lv3『お互いのアタックステップ』\n自分の手札の【アクセル】をコストを支払わずに使用できる。\nそうしたとき、手元に置かずに、コストを支払わずに召喚できる。\n【封印中】\nLv3『自分のアタックステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットがアタックしている間、Lv1/Lv2の相手のスピリットすべてはブロックできない。",
+    "effects": [
+      {
+        "id": "BS37-X05-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "keyword": "fuuin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "reserve",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "BS37-X05-e2",
+        "kind": "magicFreeGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "allAccelHand",
+        "summonInsteadOfTegamoto": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS37-X05-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "allOf": [
+            {
+              "soulCoreIn": {
+                "whose": "own",
+                "zone": "life"
+              }
+            },
+            {
+              "ownAttackerMatches": {
+                "family": [
+                  "神皇",
+                  "十冠"
+                ]
+              }
+            }
+          ]
+        },
+        "target": "opponentAll",
+        "filter": {
+          "level": [
+            1,
+            2
+          ]
+        },
+        "constraint": {
+          "type": "cantBlock"
+        }
+      }
+    ]
+  },
+  {
     "cardId": "BS37-026",
     "name": "ロードバシリー",
     "type": "spirit",

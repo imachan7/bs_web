@@ -6,7 +6,7 @@ import { isReturnWaiting, isTrashWaiting } from "../../../../shared/rules/waitin
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { redirectReentryId, settleList, settleOne } from "../designation"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
-import type { CardInstance, Color, EffectAction, GameState, Keyword, PlayerId, TargetFilter } from "../../type"
+import type { CardInstance, CardType, Color, EffectAction, GameState, Keyword, PlayerId, TargetFilter } from "../../type"
 import { currentLevel, getCard, log } from "../GameState"
 import { resolveInOrder } from "../GameState"
 import { currentRecordScope, lastMovedOf, lastTargetsOf, recordMoved, recordTargets } from "../record"
@@ -344,11 +344,7 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
             }
             exhaustSpirit(state, found.pid, found.inst, action.bofuSourcePid, action.bofuSourcePid ?? owner, action.bofuSourcePid !== undefined ? "spirit" : srcType, self?.instanceId)
             log(state, exhaustLog(sourceName, getCard(found.inst.cardId).name, action.bofuSourcePid !== undefined))
-            // noRefreshUntilOwnEndSteps（BS12-078カシオペアシール）：疲労させた「そのスピリット」に立てる
-            if (action.noRefreshUntilOwnEndSteps !== undefined) {
-                found.inst.noRefreshUntilOwnEndSteps = action.noRefreshUntilOwnEndSteps
-                log(state, `${getCard(found.inst.cardId).name}：『自分のエンドステップ』を${action.noRefreshUntilOwnEndSteps}回行うまで回復できない。`)
-            }
+            applyNoRefreshMarks(state, found.inst, action, owner, srcColors, srcType)
             chainNext()
             // upTo：1体処理するたびに残数で聞き直す（再開スタックには積まない。2026-09-28）
             if (action.upTo) {
@@ -435,19 +431,39 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
             exhaustSpirit(state, found.pid, found.inst, action.bofuSourcePid, action.bofuSourcePid ?? owner, action.bofuSourcePid !== undefined ? "spirit" : srcType, self?.instanceId)
             exhausted += 1
             log(state, exhaustLog(sourceName, getCard(found.inst.cardId).name, action.bofuSourcePid !== undefined))
-            // noRefreshUntilOwnEndSteps（BS12-078カシオペアシール）：疲労させた「そのスピリット」に立てる
-            if (action.noRefreshUntilOwnEndSteps !== undefined) {
-                found.inst.noRefreshUntilOwnEndSteps = action.noRefreshUntilOwnEndSteps
-                log(state, `${getCard(found.inst.cardId).name}：『自分のエンドステップ』を${action.noRefreshUntilOwnEndSteps}回行うまで回復できない。`)
-            }
+            applyNoRefreshMarks(state, found.inst, action, owner, srcColors, srcType)
         }
         if (exhausted === 0 && ids.length === 0) log(state, `${sourceName}の疲労付与：対象がいなかった。`)
         recordTargets(state, exhaustedIds)
 }
 
+// 疲労させた個体に回復不可の印を立てる（単体・複数・全体で共有）
+function applyNoRefreshMarks(
+    state: GameState,
+    inst: CardInstance,
+    action: { noRefreshUntilOwnEndSteps?: number; noRefreshUntilGameEnd?: true },
+    actorPid: PlayerId,
+    srcColors: Color[] | undefined,
+    srcType: CardType | undefined,
+): void {
+    // noRefreshUntilOwnEndSteps（BS12-078カシオペアシール）：疲労させた「そのスピリット」に立てる
+    if (action.noRefreshUntilOwnEndSteps !== undefined) {
+        inst.noRefreshUntilOwnEndSteps = action.noRefreshUntilOwnEndSteps
+        log(state, `${getCard(inst.cardId).name}：『自分のエンドステップ』を${action.noRefreshUntilOwnEndSteps}回行うまで回復できない。`)
+    }
+    // noRefreshUntilGameEnd（BS35-XX01 緑の起源龍ヴィリジオラス。Q5840・Q5842）
+    if (action.noRefreshUntilGameEnd === true) {
+        inst.noRefreshUntilGameEnd = [
+            ...(inst.noRefreshUntilGameEnd ?? []),
+            { actorPid, sourceColors: srcColors ? [...srcColors] : [], sourceType: srcType ?? "spirit" },
+        ]
+        log(state, `${getCard(inst.cardId).name}：ゲーム中回復できない。`)
+    }
+}
+
 // 「すべて」の疲労は範囲の効果（attempt が "area"）。両陣営は bothSidesPids（封印された魔導書の片側への変更を見る）
 function exhaustAllTargets(ctx: ActionCtx, action: ExhaustNum): void {
-    const { state, owner, opp, self, sourceName, srcType } = ctx
+    const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
     const filter = normalizeFilter(ctx, action)
     if (filter === SELF_REQUIRED) {
         log(state, `${sourceName}：条件の参照元がいなかった。`)
@@ -468,6 +484,7 @@ function exhaustAllTargets(ctx: ActionCtx, action: ExhaustNum): void {
     let exhausted = 0
     for (const t of settled) {
         exhaustSpirit(state, t.pid, t.inst, undefined, owner, srcType)
+        applyNoRefreshMarks(state, t.inst, action, owner, srcColors, srcType)
         exhausted++
     }
     log(state, `${sourceName}：条件を満たす${exhausted}体を疲労させた。`)

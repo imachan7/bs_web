@@ -629,12 +629,13 @@ function checkCostSetEffects(
                     "ownColorSpiritsAtLeast" in e.condition ||
                     "ownSpiritWithColorOtherThan" in e.condition ||
                     "ownFieldNameAtLeast" in e.condition ||
-                    "ownFieldHasNames" in e.condition)
+                    "ownFieldHasNames" in e.condition ||
+                    "ownAttackerMatches" in e.condition)
             )
         ) {
             add(
                 c.cardId,
-                `costMod mode:"set" の ${e.id ?? e.kind} の condition が soulCoreIn / ownNexusAtLeast / ownLifeAtMost / ownTrashFamilyCountAtLeast / ownBurstSet / opponentSpiritCostAtMost / ownNoSpirit / ownUltimateAtLeast / ownFamilyCountAtLeast / ownColorSpiritsAtLeast / ownSpiritWithColorOtherThan / ownFieldNameAtLeast / ownFieldHasNames 形式ではない（costSetOverride が参照しないため絞り込みが無言で無視される）`,
+                `costMod mode:"set" の ${e.id ?? e.kind} の condition が soulCoreIn / ownNexusAtLeast / ownLifeAtMost / ownTrashFamilyCountAtLeast / ownBurstSet / opponentSpiritCostAtMost / ownNoSpirit / ownUltimateAtLeast / ownFamilyCountAtLeast / ownColorSpiritsAtLeast / ownSpiritWithColorOtherThan / ownFieldNameAtLeast / ownFieldHasNames / ownAttackerMatches 形式ではない（costSetOverride が参照しないため絞り込みが無言で無視される）`,
             )
         }
         if ("amount" in e) {
@@ -958,6 +959,16 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
         if (typeof lv !== "number" || !Number.isInteger(lv) || lv < 1) add(cardId, "sourceKeepLevel は1以上の整数で書く")
         else if (levels !== undefined && !levels.some((l) => l.level === lv)) add(cardId, `sourceKeepLevel ${lv} はこのカードに無い Lv（下限が無言で効かなくなる）`)
         if ("reserveOnly" in obj) add(cardId, "sourceKeepLevel と reserveOnly は併用できない（reserveOnly が勝ち、下限が無言で消える）")
+    }
+    if (obj["type"] === "removeCores" && typeof obj["soulCore"] === "object" && obj["soulCore"] !== null) {
+        // soulCore は判別共用体（#1608）。書けない組み合わせをデータ段階で落とす
+        const sc = obj["soulCore"] as Record<string, unknown>
+        const to = typeof obj["to"] === "string" ? obj["to"] : "reserve"
+        if ("nonSoulTo" in sc) {
+            if (sc["nonSoulTo"] === to) add(cardId, "removeCores の soulCore.nonSoulTo が to と同じ（振り替えにならない）")
+            if (to !== "reserve" && to !== "trash") add(cardId, "removeCores の soulCore.nonSoulTo は to が reserve／trash のときだけ（[ソウルコア]の行き先がボイド／ライフにはできない）")
+        }
+        if ("exclude" in sc && "nonSoulTo" in sc) add(cardId, "removeCores の soulCore に exclude と nonSoulTo の両方がある（判別共用体のどちらか一方）")
     }
     if (obj["type"] === "simultaneous") {
         for (const k of ["choosing", "chosenIds"]) if (k in obj) add(cardId, `simultaneous に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)

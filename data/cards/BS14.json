@@ -2342,7 +2342,8 @@
   "effects": [
    {
     "id": "BS14-040-e1",
-    "kind": "freeSummonFromHandOnDiscardedByOpponent",
+    "kind": "freeSummonFromHandOnDiscarded",
+    "by": "opponent",
     "levels": null
    },
    {
