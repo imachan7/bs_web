@@ -4443,5 +4443,88 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS38-RV006",
+    "name": "戦車皇ディルガン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットは、相手の効果では疲労しない。\n【封印時】\nLv2･Lv3『相手のアタックステップ開始時』\n最もコアの置かれている相手のスピリット/アルティメット1体を破壊できる。",
+    "effects": [
+      {
+        "id": "BS38-RV006-e1",
+        "kind": "exhaustImmunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "self"
+      },
+      {
+        "id": "BS38-RV006-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "opponent",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "optional": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "highestCores": true,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
   }
 ]
