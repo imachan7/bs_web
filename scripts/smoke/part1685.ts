@@ -36,14 +36,14 @@ s.players.p1.reserve = 10
 s.players.p2.reserve = 10
 s.players.p1.deck = Array.from({ length: 40}, () => VANILLA)
 s.players.p2.deck = Array.from({ length: 40}, () => VANILLA)
-return s
+    return s
 }
 
 function put(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
 const inst = createInstance(cardId, s.turn, cores)
 s.players[pid].field.spirits.push(inst)
 refreshLevelAsOverrides(s)
-return inst
+    return inst
 }
 
 console.log("=== 1. N2: 左合体ホストのアタック中だけ手札が-1 ===")

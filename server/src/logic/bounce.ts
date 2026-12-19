@@ -14,13 +14,10 @@ import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
 import { recordLeftCost } from "./record"
 import { isTokenCard } from "../../../shared/cardDb"
 import { leaveField } from "./leaveField"
-import { handCardBanned, instBaseCost, instColors, matchesTarget, timedPlayerRules, zoneSpiritEffectsDisabled } from "../../../shared/rules"
-import { noteCoverage } from "../../../shared/coverage"
-import type { FieldEventExtraItem } from "./fieldEventTriggers"
-import { canPayFreeSummonSurcharge } from "./summonSurcharge"
-import { summonMinCores } from "./GameState"
+import { instBaseCost, instColors, timedPlayerRules } from "../../../shared/rules"
 import { randomId } from "../../../shared/randomId"
 import { emitEvent } from "./EffectModules"
+import { returnByOpponentHandItems } from "./handFreeSummon"
 
 // **その場では移さず、バウンス待機状態にするだけ**（バトスピ Wiki「バウンスについて」）。
 // 「手札に戻ったとき」の誘発と実際の移動は、戻す効果の解決が終わってから
@@ -183,34 +180,6 @@ export function flushBounces(state: GameState, order?: string[]): void {
         }
     }
     flushBouncesAfterOrder(state, fresh, order)
-}
-
-// 相手の効果で手札かデッキに戻るとき、手札の「コストを支払わずに召喚できる」
-// （freeSummonFromHand.alsoOnReturnByOpponent。BS37-047-1、Q6023）を戻りの誘発と同じ列に並べる
-function returnByOpponentHandItems(state: GameState, pid: PlayerId, returned: CardInstance, event: string): FieldEventExtraItem[] {
-    const items: FieldEventExtraItem[] = []
-    const seen: Record<string, number> = {}
-    for (const cardId of state.players[pid].hand) {
-        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
-        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed" && e.alsoOnReturnByOpponent === true)
-        if (!effect || effect.kind !== "freeSummonFromHand") continue
-        if (effect.filter) {
-            const { maxBp: _maxBp, minBp: _minBp, exactBp: _exactBp, ...resolvedFilter } = effect.filter
-            if (!matchesTarget(state, pid, returned, resolvedFilter, undefined)) continue
-        }
-        if (!canPayFreeSummonSurcharge(state, pid, getCard(cardId), summonMinCores(state, pid, getCard(cardId)))) continue
-        noteCoverage(effect, "freeSummonFromHand")
-        const nth = (seen[cardId] = (seen[cardId] ?? 0) + 1)
-        items.push({
-            groupOnce: `handFreeSummon:${event}:${pid}:${cardId}:${nth}`,
-            key: `handFreeSummonOnReturn:${pid}:${cardId}`,
-            label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
-            action: { type: "resolveHandFreeSummon", pid, cardId },
-            selfInstanceId: null,
-            actorPid: pid,
-        })
-    }
-    return items
 }
 
 // flushBounces の後半：出来事の番号を付け、「戻ったとき」系の誘発を列で解決してから移す。
