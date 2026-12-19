@@ -36,6 +36,11 @@
 - 仕組みは Muse、画面は Gemini。改定のデータは Wiki が 403 を返すので、ユーザーが保存した HTML から Claude が作る
 - 12-18：条件を from（から）・to（まで）・banlist（あり／なし）の組に広げる（設計文書の「対戦の条件」）。公開ルームの一覧に条件を出し、入るときも確かめる。共有層・サーバーは Muse、画面は Gemini。済んだら十二神皇編の計画と実装へ
 
+### 進行中：手札の使い方の一覧（2026-12-19 ユーザー方針。Gemini a）
+
+- エンジンに使い方を足したら UI が付いてくる形にする。`shared/rules/handUsage.ts` の `handUsageOptions(board, pid, handIndex)` が「今できる使い方」の一覧（kind＝summon／magic(main|flash)／handAbility／handBurstEffect、label、denial、action）を返し、画面（hand.ts・cardDock.ts）は一覧だけを見る：1つでも使えれば光る、2つ以上ならマジックのメイン/フラッシュと同じ部品で選ばせる。サーバーも時点と状態の判定を同じ部品から取る
+- 挙動の変更は1点：timing "flash" の handActivated（アクセル28件・BS15-011）はメインステップでも使える。次の段で手元・トラッシュからの使用も同じ一覧へ
+
 ### 進行中：十二神皇編（2026-12-18）
 
 - 計画は [TWELVE_GODS.md](./docs/design/TWELVE_GODS.md)（段：封印 → アクセル → 異魔神 → 小さいキーワード → 残り）。根拠の Q&A は `docs/design/<弾>_QA.md` と `TWELVE_GODS_GENERIC_QA.md`

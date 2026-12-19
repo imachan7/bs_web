@@ -1311,6 +1311,8 @@ export function validateAttack(
     paySoulCoreFromReserve?: boolean,
     // mustAttackNow から呼ぶとき：「最初にアタックしなければならない」個体の確認は飛ばす（その確認が mustAttackNow を呼ぶので循環する）
     ignoreAttackOrder = false,
+    // 疲労状態でも続けてアタックする効果（BS38-CP01【ダブルドライブ】。Q20592）
+    allowRested = false,
 ): string | null {
     if (state.turnPlayer !== pid) return "自分のターンではありません"
     if (state.phase !== "attack") return "アタックステップではありません"
@@ -1318,7 +1320,7 @@ export function validateAttack(
     if (state.battle) return "バトルの解決中です"
     const inst = findBattler(state.players[pid], instanceId)
     if (!inst) return "対象のスピリットが見つかりません"
-    if (inst.isRested) return "疲労しているためアタックできません"
+    if (!allowRested && inst.isRested) return "疲労しているためアタックできません"
     if (cantActByTimed(state, inst)) return "このターンの間、このスピリットはアタックできません"
     if (currentLevel(inst).level < 1) return "レベル1未満のためアタックできません"
     const first = ignoreAttackOrder

@@ -58,6 +58,10 @@ jobs:
       - name: 起動能力のボタンとサーバー判定の食い違い
         run: npm run audit:parity
 
+      # カード画像が本番バケット（GCS）に配信されているか（抜けと通信エラーを分けて出す）
+      - name: カード画像の配信漏れ検査
+        run: npm run validate:images
+
       # 型チェックは smoke と並べて走らせる（どちらも1コアしか使わない）
       - name: 型チェックとスモークテスト（エンジン単体）
         run: |

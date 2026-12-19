@@ -8,6 +8,7 @@ import { useMagicCardHandler } from "../magic/effectUse"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../handFreeSummon"
 import { applyAttackLifeDamageInternalHandler } from "../battleResolve"
 import battleFlow from "./battleFlow"
+import consecutiveAttack from "./consecutiveAttack"
 import braveActions from "./braveActions"
 import burstActivate from "./burstActivate"
 import bounce from "./bounce"
@@ -69,6 +70,7 @@ import moveCoresFromSpirit from "./moveCoresFromSpirit"
 
 const ACTION_HANDLERS: ActionRegistry = {
     ...battleFlow,
+    ...consecutiveAttack,
     ...braveActions,
     ...burstActivate,
     ...bounce,

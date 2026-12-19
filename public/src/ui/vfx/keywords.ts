@@ -42,6 +42,7 @@ export function playKeywordVfx(
     if (!layers) return
 
     const spec = KEYWORD_VFX_MAP[kw]
+    if (!spec) return
     const cardEl = sourceInstanceId ? cardElementById(sourceInstanceId) : null
     const cardPos = cardEl ? centerInBoard(cardEl) : null
 
