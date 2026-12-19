@@ -150,10 +150,8 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
 
 export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     // from:"tegamoto"／alsoFrom:"tegamoto"＝手元から（「手元かトラッシュにある〜を手札に戻す」BS37-018。#1514）
-    from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
     alsoFrom?: "trash" | "tegamoto"
     pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto">
-    dest: "hand" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "placeNexus" | "cast" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
     exact?: true
     exColor?: Color
     downTo?: number
@@ -162,7 +160,16 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     revealed?: Runtime<true>
     picked?: Runtime<number[]>
     pay?: "cost" | "fieldCoresOnly"
-}
+} & (
+    // keyword＝どのキーワードの「残りを破棄」か（§4.2 E の置き換え判定。#1564）。
+    // 読むのは from:"revealed" dest:"trash" の枝だけなので、それ以外では書けなくする
+    | { from: "revealed"; dest: "trash"; keyword?: Keyword }
+    | {
+        from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
+        dest: "hand" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "placeNexus" | "cast" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
+        keyword?: never
+    }
+)
 
 export type MoveCardsAction = MoveCardsSummonAction | MoveCardsOtherAction
 
@@ -332,7 +339,7 @@ export type EffectAction =
  | { type: "shuffleDeck" } // 自分のデッキをシャッフルする
  | { type: "skipDrawStep" } // このドローステップのドローを行わない（「ドローしないことで」の支払い。step.beforeDraw から呼ぶ）
  | { type: "designate"; picked?: Runtime<PickedTargets>; side?: "own" | "opponent"; filter?: TargetFilter; count?: number; upTo?: true; add?: true; budget?: { by: "bp" | "cost"; amount: number }; chosen?: Runtime<string[]>; awaiting?: Runtime<true>; choosing?: Runtime<true>} // budget＝合計がこの値まで好きなだけ（count は見ない。BSC18-009）。選んだ個体を直前の対象（recordTargets）に書き、後ろの効果は filter.lastTarget で使う。相手側は装甲などの「指定されない」を通す。add＝直前の指定を消さずに足す。chosen／awaiting は内部用
- | { type: "revealOpen"; declared?: "match"; from?: "ownDeck" | "opponentDeck" | "burst"; count?: number; upTo?: true; countCounter?: EffectCounter; countPer?: { ownColorTotal: Color } | { ownNexuses: true } | { ownSymbols: Color } | { keishoExcluded: true }; countFromSelfLevel?: true; destroySelfIf?: CardPick; keyword?: Keyword } // デッキの上からオープンするだけ（バーストならバーストをオープン）。公開ゾーン（GameState.revealedCards）に置き、lastMoved に書く。選ぶ・残りを送るのは moveCards from:"revealed"。upTo＝0〜上限の枚数を持ち主が選ぶ（F27。BSC18-024-2。非対話は上限まで開く）。keyword＝【フレンド】/【増食】のエントリから呼ばれた印（#1563。オープンしたカードの openedBy timing:"immediate" を、キーワードの選択より先に解決するために運ぶ）
+ | { type: "revealOpen"; keyword?: Keyword; declared?: "match"; from?: "ownDeck" | "opponentDeck" | "burst"; count?: number; upTo?: true; countCounter?: EffectCounter; countPer?: { ownColorTotal: Color } | { ownNexuses: true } | { ownSymbols: Color } | { keishoExcluded: true }; countFromSelfLevel?: true; destroySelfIf?: CardPick } // keyword＝どのキーワードの解決中のオープンか（【フレンド】/【増食】のエントリから呼ばれた印。オープンしたカードの openedBy timing:"immediate" をキーワードの選択より先に解決するために運び、修飾 §4.2 も読む。#1563・#1564）。デッキの上からオープンするだけ（バーストならバーストをオープン）。公開ゾーン（GameState.revealedCards）に置き、lastMoved に書く。選ぶ・残りを送るのは moveCards from:"revealed"。upTo＝0〜上限の枚数を持ち主が選ぶ（F27。BSC18-024-2。非対話は上限まで開く）
  | { type: "openBothCompareCost"; then: EffectAction } // お互いのデッキの上1枚をオープンし、印刷コストを比べ、自分の方が以上なら then を解決する（BS29-081-1・N6）。どちらかのデッキが0枚ならオープンも比較も then もなし。開いた2枚は then の解決より先に積んだ再開フレーム（returnOpenedToDeckBottom）でそれぞれのデッキの下へ戻す。then は素の timedEffect（if で包まない。Q914・Q915）で書く
  | { type: "openBothSummon"; pick?: CardPick } // お互いのデッキの上1枚を同時にオープンし、条件（既定はスピリットカード）に合うなら相手・自分の順で持ち主が任意に無償召喚する（P15-19-1・N1）。召喚しない・対象外のカードは持ち主のデッキの下へ戻し、両者の召喚時効果はターンプレイヤーの指定順で解決する（Q17965・Q17966）
  | { type: "grantFamilyChoiceAll"; targetFamily: string } // targetFamily持ちが自分のフィールドにも手札にも1枚もなければ不発。あれば全系統から選び、CardInstance.lentChoiceFamily に載せた仮想発生源を積む（lendSelfThisTurnと同じ貸与。以後は familyGrant の familyFromChoice エントリが継続付与する）

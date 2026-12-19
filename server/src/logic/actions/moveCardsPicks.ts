@@ -9,6 +9,7 @@ import { flushSummonBatch, startSummonBatch } from "../summon"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { recordMoved } from "../record"
+import { summonExhaustedAfterMods } from "../keywords/keywordReveal"
 
 // picks は召喚の枝だけの欄（#1466）
 type MoveCards = MoveCardsSummonAction
@@ -66,7 +67,7 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
                 ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
                 ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
                 ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
-                ...(action.exhausted ? { exhausted: true as const } : {}),
+                ...(summonExhaustedAfterMods(state, owner, self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),
             }
             if (from === "hand") summonFreeFromHandIndex(state, pid, sourceName, j, action.skipTensho, opts)
             else summonFreeFromTrashIndex(state, pid, sourceName, j, { ...opts, ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}) })

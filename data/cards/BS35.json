@@ -1414,8 +1414,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 2,
-              "keyword": "zoushoku"
+              "keyword": "zoushoku",
+              "count": 2
             },
             {
               "type": "moveCards",
@@ -1436,7 +1436,8 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "trash"
+              "dest": "trash",
+              "keyword": "zoushoku"
             }
           ]
         }
@@ -1494,8 +1495,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 2,
-              "keyword": "zoushoku"
+              "keyword": "zoushoku",
+              "count": 2
             },
             {
               "type": "moveCards",
@@ -1516,7 +1517,8 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "trash"
+              "dest": "trash",
+              "keyword": "zoushoku"
             }
           ]
         }
@@ -1594,8 +1596,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 2,
-              "keyword": "zoushoku"
+              "keyword": "zoushoku",
+              "count": 2
             },
             {
               "type": "moveCards",
@@ -1616,7 +1618,8 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "trash"
+              "dest": "trash",
+              "keyword": "zoushoku"
             }
           ]
         }
@@ -1681,8 +1684,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 2,
-              "keyword": "zoushoku"
+              "keyword": "zoushoku",
+              "count": 2
             },
             {
               "type": "moveCards",
@@ -1703,9 +1706,79 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "trash"
+              "dest": "trash",
+              "keyword": "zoushoku"
             }
           ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-082",
+    "name": "No.19 マウンテンペアー",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n系統：「漂精」を持つ自分のスピリットが破壊されたとき、自分のトラッシュにある系統：「楽族」を持つスピリットカード1枚を手札に戻す。\nLv2\nこのネクサスに[ソウルコア]が置かれている間、自分の【増食】でオープンする枚数を+1枚する。",
+    "effects": [
+      {
+        "id": "BS35-082-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2
+        ],
+        "subjectFilter": {
+          "family": "漂精"
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": 1,
+          "dest": "hand",
+          "pick": {
+            "cardType": "spirit",
+            "family": "楽族"
+          }
+        }
+      },
+      {
+        "id": "BS35-082-e2",
+        "kind": "keywordRevealCount",
+        "levels": [
+          2
+        ],
+        "keyword": "zoushoku",
+        "delta": 1,
+        "condition": {
+          "selfHasSoulCore": true
         }
       }
     ]

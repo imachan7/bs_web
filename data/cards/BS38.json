@@ -3323,8 +3323,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 2,
-              "keyword": "zoushoku"
+              "keyword": "zoushoku",
+              "count": 2
             },
             {
               "type": "moveCards",
@@ -3347,7 +3347,8 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "trash"
+              "dest": "trash",
+              "keyword": "zoushoku"
             }
           ]
         }

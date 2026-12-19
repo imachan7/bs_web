@@ -118,8 +118,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 1,
-              "keyword": "friend"
+              "keyword": "friend",
+              "count": 1
             },
             {
               "type": "moveCards",
@@ -143,7 +143,8 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "trash"
+              "dest": "trash",
+              "keyword": "friend"
             }
           ]
         }
@@ -229,8 +230,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 1,
-              "keyword": "friend"
+              "keyword": "friend",
+              "count": 1
             },
             {
               "type": "moveCards",
@@ -254,7 +255,8 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "trash"
+              "dest": "trash",
+              "keyword": "friend"
             }
           ]
         }
@@ -276,8 +278,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 1,
-              "keyword": "friend"
+              "keyword": "friend",
+              "count": 1
             },
             {
               "type": "moveCards",
@@ -301,7 +303,8 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "trash"
+              "dest": "trash",
+              "keyword": "friend"
             }
           ]
         }
@@ -385,8 +388,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 1,
-              "keyword": "friend"
+              "keyword": "friend",
+              "count": 1
             },
             {
               "type": "moveCards",
@@ -410,7 +413,8 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "trash"
+              "dest": "trash",
+              "keyword": "friend"
             }
           ]
         }
@@ -474,8 +478,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 1,
-              "keyword": "friend"
+              "keyword": "friend",
+              "count": 1
             },
             {
               "type": "moveCards",
@@ -499,7 +503,8 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "trash"
+              "dest": "trash",
+              "keyword": "friend"
             }
           ]
         }
@@ -521,8 +526,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 1,
-              "keyword": "friend"
+              "keyword": "friend",
+              "count": 1
             },
             {
               "type": "moveCards",
@@ -546,7 +551,8 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "trash"
+              "dest": "trash",
+              "keyword": "friend"
             }
           ]
         }
@@ -623,8 +629,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 1,
-              "keyword": "friend"
+              "keyword": "friend",
+              "count": 1
             },
             {
               "type": "moveCards",
@@ -648,7 +654,8 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "trash"
+              "dest": "trash",
+              "keyword": "friend"
             }
           ]
         }
@@ -670,8 +677,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 1,
-              "keyword": "friend"
+              "keyword": "friend",
+              "count": 1
             },
             {
               "type": "moveCards",
@@ -695,7 +702,8 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "trash"
+              "dest": "trash",
+              "keyword": "friend"
             }
           ]
         }
@@ -840,8 +848,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 1,
-              "keyword": "friend"
+              "keyword": "friend",
+              "count": 1
             },
             {
               "type": "moveCards",
@@ -866,7 +874,8 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "trash"
+              "dest": "trash",
+              "keyword": "friend"
             }
           ]
         }
@@ -930,8 +939,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 1,
-              "keyword": "friend"
+              "keyword": "friend",
+              "count": 1
             },
             {
               "type": "moveCards",
@@ -955,7 +964,8 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "trash"
+              "dest": "trash",
+              "keyword": "friend"
             }
           ]
         }
@@ -1026,8 +1036,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 1,
-              "keyword": "friend"
+              "keyword": "friend",
+              "count": 1
             },
             {
               "type": "moveCards",
@@ -1051,7 +1061,8 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "trash"
+              "dest": "trash",
+              "keyword": "friend"
             }
           ]
         }
@@ -1137,8 +1148,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 1,
-              "keyword": "friend"
+              "keyword": "friend",
+              "count": 1
             },
             {
               "type": "moveCards",
@@ -1163,7 +1174,8 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "trash"
+              "dest": "trash",
+              "keyword": "friend"
             }
           ]
         }
@@ -1234,8 +1246,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 1,
-              "keyword": "friend"
+              "keyword": "friend",
+              "count": 1
             },
             {
               "type": "moveCards",
@@ -1259,7 +1271,8 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "trash"
+              "dest": "trash",
+              "keyword": "friend"
             }
           ]
         }
@@ -1282,8 +1295,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 1,
-              "keyword": "friend"
+              "keyword": "friend",
+              "count": 1
             },
             {
               "type": "moveCards",
@@ -1307,7 +1320,8 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "trash"
+              "dest": "trash",
+              "keyword": "friend"
             }
           ]
         }
@@ -1446,8 +1460,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 1,
-              "keyword": "friend"
+              "keyword": "friend",
+              "count": 1
             },
             {
               "type": "moveCards",
@@ -1469,7 +1483,8 @@
               "type": "moveCards",
               "from": "revealed",
               "count": "all",
-              "dest": "trash"
+              "dest": "trash",
+              "keyword": "friend"
             }
           ]
         }
@@ -2947,6 +2962,256 @@
           "pick": {
             "color": "yellow"
           }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC28-CP01",
+    "name": "［謎の転校生］サワエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2【フレンド：3以下】『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが系統：「詩姫」を持つコスト3以下のスピリットカードのとき、コストを支払わずに疲労状態で召喚できる。\n残ったカードは破棄する。\nLv2『自分のアタックステップ』\nこのスピリットの【フレンド】でオープンされたカードは、自分のデッキの上に戻すことができる。",
+    "effects": [
+      {
+        "id": "BSC28-CP01-e1",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "keyword": "friend",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "cost": {
+                  "max": 3
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash",
+              "keyword": "friend"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC28-CP01-e2",
+        "kind": "keywordRevealRest",
+        "levels": [
+          2
+        ],
+        "keyword": "friend",
+        "sourceOnly": true,
+        "dest": "deckTop",
+        "optional": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC28-006",
+    "name": "［学園制服］バンリ・ソラ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2【フレンド：5/6/7】『このスピリットのアタック/ブロック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが系統：「詩姫」を持つコスト5/6/7のスピリットカードのとき、コストを支払わずに疲労状態で召喚できる。\n残ったカードは破棄する。\nLv2『自分のアタックステップ』\nこのスピリットの【フレンド】でスピリットカードを召喚するとき、回復状態で召喚する。",
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC28-006-e1",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "keyword": "friend",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  5,
+                  6,
+                  7
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash",
+              "keyword": "friend"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC28-006-e2",
+        "kind": "triggered",
+        "keyword": "friend",
+        "trigger": "onBlock",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "keyword": "friend",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "exhausted": true,
+              "summonedBy": "friend",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫",
+                "costIn": [
+                  5,
+                  6,
+                  7
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash",
+              "keyword": "friend"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC28-006-e3",
+        "kind": "keywordSummonRefreshed",
+        "levels": [
+          2
+        ],
+        "keyword": "friend",
+        "sourceOnly": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
         }
       }
     ]
