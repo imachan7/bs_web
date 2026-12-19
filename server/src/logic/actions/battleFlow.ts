@@ -10,6 +10,7 @@ import { flushSummonBatch } from "../summon"
 import { resolveSummonRepeatPaid } from "./summonRepeat"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { lifeSoulInclusionDecision, takeLifeCores } from "../lifeCores"
+import { tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
 import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
 import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -301,6 +302,12 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
         const allowed = lifeLossAllowed(state, { pid: opp, amount: Math.min(count, player.life), cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined, floor: action.neverZero ? 1 : 0 })
         if (allowed === 0) {
             log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
+            if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
+            return
+        }
+        const guard = tegamotoLifeDamageGuardDecision(state, owner, opp, action, self, sourceName, chosenOption)
+        if (guard === "asked") return
+        if (guard === "guarded") {
             if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
             return
         }
