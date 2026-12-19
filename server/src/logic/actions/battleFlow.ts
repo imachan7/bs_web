@@ -15,7 +15,7 @@ import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReser
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { summonBurstCardFreeHandler } from "./control"
 import { placeDenial, summonDenial } from "../summonGate"
-import { askSummonCores } from "../summonCores"
+import { askSummonCores, sourceKeepOf } from "../summonCores"
 import { resolveFunsai } from "../keywords/funsai"
 import type { CardInstance, EffectAction } from "../../type"
 import { clearBattle, createInstance, currentLevel, draw, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend, findBattler } from "../GameState"
@@ -747,6 +747,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
         const pairState = (): { namePairUsed?: string[] } => (action.namePair ? { namePairUsed: [...pairUsed] } : {})
         // summonFreeFromHandIndex へ渡す追加指定（コストを支払う／召喚時効果を発揮させない／
         // フィールドのコアからの支払い指定）
+        const sourceKeep = sourceKeepOf(self, action.sourceKeepLevel)
         const summonOpts = {
             ...(action.payCost ? { payCost: action.payCost } : {}),
             ...(action.payCost && action.fullReduction ? { fullReduction: true as const } : {}),
@@ -755,6 +756,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
             ...(action.payCost && ctx.paySources ? { paySources: ctx.paySources } : {}),
             ...(action.reserveOnly ? { reserveOnly: true as const } : {}),
+            ...(sourceKeep !== undefined ? { sourceKeep } : {}),
             ...(action.declinable || action.upTo || action.cancelable ? { declinable: true as const } : {}),
             // 召喚経路の記録（CardInstance.summonedBy）。未指定なら「その他の効果による無償召喚」
             summonedBy: action.summonedBy ?? "freeEffect",

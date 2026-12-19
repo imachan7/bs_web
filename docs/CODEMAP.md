@@ -334,6 +334,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `costRemovalAllowedOn`（fn）
 - `costSpendableOn`（fn）
 - `costSpendableField`（fn）
+- `SourceCoreKeep`（型）：発生源自身からは keepCores 個を下回って取れない支払い制限（「召喚し、このスピリットを戻す」の
 - `autoPayPlan`（fn）
 - `costPayPlan`（fn）
 - `summonPayPlan`（fn）
@@ -2202,6 +2203,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonCoreOptions`（fn）：置けるコアの数の選択肢。ボイドの通行料（BS22-012）はリザーブから払うので、リザーブが足りなければ候補なし
 - `summonCoreLabel`（fn）
 - `askSummonCores`（fn）：Lv が2つ以上選べる、またはリザーブだけでは足りないとき、支払い待ち（effectCostPay）を立てて true。
+- `sourceKeepOf`（fn）：summon / moveCards の sourceKeepLevel（発生源の維持 Lv）を、支払い計画が読む下限に解く。
 
 ## server/src/logic/summonCostRules.ts
 
