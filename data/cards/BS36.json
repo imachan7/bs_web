@@ -1885,5 +1885,205 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS36-047",
+    "name": "果物人キョ・ホーン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【増食】でオープンされたこのスピリットカードはコスト4として扱う。\nLv1･Lv2･Lv3『自分のメインステップ』\n自分のスピリットが【増食】を発揮したとき、その効果でオープンしたカードのコスト合計以下の相手のスピリット1体を手札に戻す。\nLv2･Lv3『自分のアタックステップ』\n系統：「漂精」/「楽族」を持つ自分のスピリットすべては、Lv2/Lv3の相手のスピリットからブロックされない。",
+    "effects": [
+      {
+        "id": "BS36-047-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "keyword": "zoushoku",
+        "timing": "costAs",
+        "cost": 4
+      },
+      {
+        "id": "BS36-047-e2",
+        "kind": "fieldEvent",
+        "event": "ownKeywordResolved",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "keywordActivatedFilter": "zoushoku",
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "maxCostAsOpenedTotal": true
+          }
+        },
+        "phase": "main",
+        "turn": "own"
+      },
+      {
+        "id": "BS36-047-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": [
+            "漂精",
+            "楽族"
+          ]
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "level": [
+              2,
+              3
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-X05",
+    "name": "美食の妖精姫フロマージュ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【増食】でオープンされたこのスピリットカードは、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3\n系統：「楽族」/「漂精」を持つ自分のスピリットが相手の効果で破壊されたとき、同じ状態でフィールドに残すことができる。\nLv2･Lv3『自分のメインステップ』\n【増食】でスピリットを召喚したとき、その【増食】でトラッシュに置かれたカードすべてを手札に戻す。",
+    "effects": [
+      {
+        "id": "BS36-X05-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "keyword": "zoushoku",
+        "timing": "option",
+        "dest": "summon"
+      },
+      {
+        "id": "BS36-X05-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "optional": true,
+        "filter": {
+          "family": [
+            "楽族",
+            "漂精"
+          ]
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "revived": {
+          "keepState": true
+        }
+      },
+      {
+        "id": "BS36-X05-e3",
+        "kind": "fieldEvent",
+        "event": "ownKeywordResolved",
+        "levels": [
+          2,
+          3
+        ],
+        "keywordActivatedFilter": "zoushoku",
+        "summonedOnly": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": "all",
+          "dest": "hand",
+          "onlyEventCard": true
+        },
+        "phase": "main",
+        "turn": "own"
+      }
+    ]
   }
 ]

@@ -36,6 +36,7 @@ const RECORD_AXES = [
     "sameCostAsLast",
     "sameCostAsAnyLast",
     "maxCostAsLast",
+    "maxCostAsOpenedTotal",
     "maxCostLastMagic",
     "maxBpPer",
     "maxCostPer",

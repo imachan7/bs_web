@@ -24,6 +24,7 @@ import { resolveAction } from "../EffectModules"
 import { requestActivationConfirm } from "../targeting"
 import { triggeredConditionMet } from "../triggeredCondition"
 import { beginKeywordWrap, endKeywordWrap, type KeywordWrapReport } from "./keywordSummonReport"
+import { wrapKeywordResolved } from "./keywordResolved"
 
 type Triggered = Extract<EffectDef, { kind: "triggered" }>
 type KeywordRepeat = Extract<EffectDef, { kind: "keywordRepeat" }>
@@ -112,8 +113,10 @@ export function fireKeyword(
     log(state, `${sourceName}：${getCard(inst.cardId).name}の【${KEYWORDS[keyword].label}】を発揮させる。`)
     for (const { effect, src } of entries) {
         noteCoverage(effect, "triggered")
+        // 解決完了の出来事（ownKeywordResolved。§4.2 F）はもう1度（keywordRepeat）の内側で包み、
+        // 発揮1回ごとに起こす。2回目（isRepeat）も内側の包みは通る
         const action = wrapKeywordAction(
-            opts.isRepeat === true ? stampRepeatDone(effect.action, keyword) : effect.action,
+            wrapKeywordResolved(opts.isRepeat === true ? stampRepeatDone(effect.action, keyword) : effect.action, keyword, inst.instanceId),
             keyword,
             inst,
             opts.isRepeat === true,

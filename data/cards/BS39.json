@@ -3821,5 +3821,111 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS39-036",
+    "name": "果物女王マンゴスティナ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\nこのターンの間、相手のスピリット1体をBP-3000する。\nこの効果でBP0になったスピリットを破壊する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2･Lv3『自分のメインステップ』\nこのスピリットに[ソウルコア]が置かれている間、自分の【増食】でスピリットを召喚したとき、ボイドからコア1個を召喚されたスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS39-036-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "yellow",
+            "yellow"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 3000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS39-036-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "main",
+        "turn": "own",
+        "summonedBy": "zoushoku",
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "selfMode": "source",
+        "summonedSpiritAsTarget": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1
+        }
+      }
+    ]
   }
 ]

@@ -1782,5 +1782,142 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS35-X03",
+    "name": "酉の十二神皇ゲイル・フェニックス",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "神皇",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2【封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印中】\nLv1･Lv2【飛翔】『このスピリットのアタック時』\nバトル終了時、1コスト支払うことで、このスピリットは回復する。\n(相手は疲労状態のスピリット/アルティメットでブロックできる)\nLv2『このスピリットのアタック時』\n系統：「神皇」か「十冠」を持つ自分のスピリット1体につき、このスピリットをBP+5000する。",
+    "effects": [
+      {
+        "id": "BS35-X03-e1",
+        "kind": "triggered",
+        "keyword": "fuuin",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "self",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "BS35-X03-e2",
+        "kind": "triggered",
+        "keyword": "hishou",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "timedEffect",
+          "target": "self",
+          "duration": "battle",
+          "content": [
+            {
+              "type": "blockableWhileRested"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS35-X03-e3",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "eventTarget": "ignore",
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "reserve"
+            ],
+            "count": 1,
+            "to": "trash"
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS35-X03-e4",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amountPer": 5000,
+          "counter": {
+            "ownFamily": [
+              "神皇",
+              "十冠"
+            ]
+          }
+        }
+      }
+    ]
   }
 ]

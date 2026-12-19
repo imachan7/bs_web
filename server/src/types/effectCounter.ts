@@ -68,6 +68,7 @@ export type EffectCounter =
     | "lastFunsaiSpirits" // 直前の【粉砕】で破棄したカードのうちスピリットカードの枚数（GameState.lastFunsai。BS04二刀流のアムブローズ）
     | "lastMilledMagic" // 直前のデッキ破棄（GameState.lastDeckMill）で破棄したカードのうちマジックカードの枚数（BS24-084「この効果でマジックカードが破棄されるたび」）
     | { lastMilled: CardPick } // 直前のデッキ破棄（GameState.lastDeckMill）で破棄したカードのうち pick に合う枚数（F7。BS31-019-2）
+    | { revealed: CardPick } // オープン中（state.revealedCards）のカードのうち pick に合う枚数（【砲撃】BS37-X01）
     | "ownCombinedSpirits" // 自分のフィールドの合体スピリット数（braveRefsを持つホストの数。instIsCombinedで判定。BS10-029木星神龍ノブナガード・ゼウシスLv2-3＝「自分の合体スピリット1体につき」）
     | "ownBraveSpirits" // 自分のフィールドで**スピリット状態のブレイヴ**数（card.type==="brave"かつfield.spiritsにいる個体。合体中はfield.combinedBravesなので対象外。BS12-004ドラゴン・フェゼント：「自分のスピリット状態のブレイヴ1体につき」）
     | "ownCombinedBraves" // 自分の合体スピリットに合体しているブレイヴの合計数（braveRefs の長さの総和。スピリット状態のブレイヴは数えない）
@@ -113,6 +114,7 @@ export type EffectCounter =
     | "selfBofuCount"
     | "uTriggerHits" // 【Uトリガー】の中でヒットした札の枚数（uTriggerStart が action.count に書き換えて運ぶ）
     | "eventSubjectCost" // 出来事の主体（破壊されたスピリット）の場を離れる直前のコスト。適用の直前に eventInfo.costs[0] で discard の count へ書き換える（withEventSubjectCost。P14-06）
+    | "openedCostTotal" // その【フレンド】【増食】の解決でオープンしたカードの印刷コスト合計（Q5919：3と4なら7）。適用の直前に eventInfo.openedCostTotal で count／filter の maxCostAsOpenedTotal へ書き換える（withOpenedCostTotal。#1567）
     | "lifeReducedThisEvent" // そのライフ減少の出来事で減ったライフの数。適用の直前に eventInfo.lifeReduced で draw の count へ書き換える（withLifeReducedCount。BS24-090）
     | "coresGainedThisEvent" // そのボイドからのコア増加の出来事で増えたコアの数。適用の直前に増えた数で count へ書き換える（withCoresGainedCount。BS33-020）
     | "uTriggerHitCardCost" // 【Uトリガー】の中でヒットした札の印刷コストの合計（uTriggerHitEffects が action.count に書き換えて運ぶ。「コスト1につき」BS24-058）

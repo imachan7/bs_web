@@ -297,6 +297,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `burstActivationForbidden`（fn）：globalConstraint "noBurstActivationByEvent"／"noBurstActivationByColor"：holderPid のバーストが発動で…
 - `attackEffectsTollActive`（fn）：globalConstraint "attackEffectsToll"（BS20-072 Lv2）：attackerPid の今回のアタックに効いているか。
 - `mustAttackOnceBlocksEnd`（fn）：globalConstraint "opponentMustAttackOnce"：pid がアタックを1回もしていないのに、アタックを強いられているか。
+- `attackerAllowsRestedBlock`（fn）：アタッカー側の期間つき効果（TimedContent blockableWhileRested。BS35-X03【飛翔】、Q5829・Q5830）により、
 - `blockersMustBeRestedActive`（fn）：ブロックのルール変更（制約 blockersMustBeRested。BS32-018-2、Q5392）がこのブロッカーに効いているか。
 - `cantBlockEffectReason`（fn）：個体に今効いている『ブロックできない』効果の理由（無ければ null）。
 - `cantBlockReason`（fn）：ブロッカー側の「ブロックできない」理由（無ければ null）。canBlock（shared/block.ts）の前半。
@@ -1530,6 +1531,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `withBurstActivatedVia`（fn）：「起導でこのバーストが発動していたら」（BS32）。発動の経路は activateBurstCard の引数で運び、
 - `matchesBurstDestroyed`（fn）：破壊後バーストの破壊メンバー判定（burst.condition と IfCond の両方から使う。BSC24-050-1）。
 - `withBurstDestroyed`（fn）：バースト効果内の if 条件 { burstDestroyed } を宣言記録の members から真偽へ解決する。
+- `withOpenedCostTotal`（fn）：「オープンしたカードのコスト合計」（BS36-047。Q5919）。合計は eventInfo に載せて運び、
 
 ## server/src/logic/exhaustGate.ts
 
@@ -1707,6 +1709,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `keywordEntries`（fn）：inst（合体中のブレイヴを含む）が今のLvで持つ、そのキーワードのラベル付きエントリ。
 - `wrapKeywordAction`（fn）：キーワードの解決を「もう1度」の判定で包む。通常の誘発・fireEffect のどちらから発揮しても通す。
 - `fireKeyword`（fn）：inst のキーワードを発揮する。confirm は「オープンできる」の確認をここで出すか
+
+## server/src/logic/keywords/keywordResolved.ts
+
+- `isResolvedKeyword`（fn）：解決完了の出来事を起こすキーワード。ほかのラベル付きキーワードは解決の包み方
+- `wrapKeywordResolved`（fn）：キーワードの解決を出来事の判定で包む。通常の誘発・付与誘発のどちらから発揮しても通す
+- `withKeywordResolvedRecord`（fn）：内側の action の複製に記録の参照を付ける。カードデータの action をそのまま触ると
 
 ## server/src/logic/keywords/keywordReveal.ts
 
@@ -2261,7 +2269,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/triggers.ts
 
-- `summonedByBurst`（fn）：selfInstance が持つ、指定イベントの誘発効果を実行する。
+- `summonedByBurst`（fn）
 - `fireSummonTrigger`（fn）：『このスピリットの召喚時』効果の発火。解決中だけ GameState.resolvingSummonTriggerPid を立て、
 - `hasGrantedSummonTrigger`（fn）：付与された『召喚時』（継続付与・この個体への一時付与）があるか。効果の中の召喚で、誘発しない件を列に積まないための先読み
 - `revertOncePerTurn`（fn）：「ターンに1回」の消費を戻す（発揮しなかったと分かったとき）。GameEngine の revertActivatedUse の誘発版
@@ -2473,6 +2481,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PlaceCoresCommon`（型）
 - `PlaceCoresGatherAction`（型）：placeCoresGather が受ける枝。単一取り元の枝と混ぜると spread が union になって exactOptionalPropertyTypes で落ちる
 - `Runtime`（型）：エンジンが中断・再開で運ぶ進行状態の欄。カードデータには書けない（runtimeMode.ts）
+- `KeywordResolvedRecord`（型）：【フレンド】【増食】の解決で起きたことの記録（§4.2 F、#1567）。
 - `BraveCombineChoice`（型）：ブレイヴ召喚の合体先選択の進行（#1476。logic/braveCombineChoice.ts）。
 - `MoveCardsCommon`（型）：moveCards の行き先で読む欄を分ける（#1268 ③の1つ目、#1466）。召喚だけの欄を手札行き等に書いても
 - `MoveCardsCount`（型）：count / countCounter / costBudget の「どれか1つは必須」の交差は両枝に掛ける

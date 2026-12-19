@@ -1128,6 +1128,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             player.burstSet = false
         }
         const inst = createInstance(cardId, state.turn, 0)
+        action.keywordResolvedRecord?.arrivedInstanceIds.push(inst.instanceId)
         player.field.nexuses.push(inst)
         log(state, `${player.name}はバーストとして${card.name}を配置した。`)
         fireNexusDeployed(state, owner, inst)
@@ -1146,6 +1147,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             player.burstSet = false
         }
         player.trashCards.push(cardId)
+        action.keywordResolvedRecord?.trashedCardIds.push(cardId)
         log(state, `${sourceName}：${denial}：${card.name}をトラッシュへ置いた。`)
         return
     }
@@ -1266,6 +1268,8 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     player.reserve -= maintain + cost - placedFromField - (soulMaintain ? 1 : 0)
     player.trashCores += cost
     const inst = createSummoned(state, owner, cardId, maintain, "burst", undefined, action.exhausted)
+    // immediate 節の召喚はキーワードの召喚ではないので arrived だけ書く（発生源から除く分。Q5952）
+    action.keywordResolvedRecord?.arrivedInstanceIds.push(inst.instanceId)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     const combineHost = combineHostId !== undefined ? findSpiritAny(state, combineHostId)?.inst : undefined
     if (combineHost !== undefined) {
