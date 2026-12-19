@@ -4,7 +4,7 @@ import { placeDenial } from "../summonGate"
 import { grantedBpDestroySwitch, KIND_SWITCH_ULTIMATE } from "../exhaustKindSwitch"
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { canBeTargeted, destroyContextOf, isTrashWaiting } from "../../../../shared/rules/waiting"
-import { hasNexusEffectImmunity, isMagicCard } from "../../../../shared/rules"
+import { boardResistanceAgainst, hasNexusEffectImmunity, isMagicCard } from "../../../../shared/rules"
 import { takeFromTrash } from "../zones/trash"
 import { coreRemovalAllowed } from "../coreGate"
 import { kyokaBonus } from "../keywords/kyoka"
@@ -747,6 +747,14 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
         const nexusImmune = hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
         const matchesIn = (pid: PlayerId) => (n: CardInstance) =>
             !nexusImmune &&
+            boardResistanceAgainst(state, pid, n, {
+                op: "destroy",
+                scope: "area",
+                actorPid: owner,
+                ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
+                ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
+            }) === null &&
             canBeTargeted(state, n) &&
             (action.levelFilter === undefined || action.levelFilter.includes(displayLevel(n).level)) &&
             matchesTarget(state, pid, n, filter, self?.instanceId) &&

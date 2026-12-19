@@ -8,6 +8,7 @@ import { magicConditionFailure } from "../magicCondition"
 import { handCardBanned, magicUseBanKind, timedMagicLocked } from "./constraints"
 import { summonPayPlan } from "./coreGate"
 import { isMagicCard, magicEffectsOf } from "./magicAs"
+import { cardHasFamily } from "./keywordState"
 import { onlyUsableDenial } from "./onlyUsableBy"
 
 export function magicUseRestriction(board: Board, pid: PlayerId, cardData: CardData, useTiming: "main" | "flash", paySources?: PaySource[], fromHand = false): string | null {
@@ -122,10 +123,7 @@ export function magicFreeUseCandidates(
             effectMagicUseDenial(board, owner, cardData, timing, undefined, fromHand) === null &&
             canPayMagicFreeUseSurcharge(board, owner, cardData) &&
             (action.colorFilter === undefined || cardData.colors.includes(action.colorFilter)) &&
-            (action.familyFilter === undefined ||
-                (Array.isArray(action.familyFilter)
-                    ? action.familyFilter.some((f) => cardData.family.includes(f))
-                    : cardData.family.includes(action.familyFilter)))
+            (action.familyFilter === undefined || cardHasFamily(board, owner, cardData, action.familyFilter))
         )
     }
     const hand = (player.hand ?? [])

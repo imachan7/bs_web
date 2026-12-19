@@ -3,7 +3,7 @@ import type { ActionHandler, ActionRegistry } from "./types"
 import type { EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import { getCard, log } from "../GameState"
 import { emitEvent, requestCardChoice, requestChoice, resolveMagic } from "../EffectModules"
-import { handCardBanned, instColors, isMagicCard, magicEffectsOf } from "../../../../shared/rules"
+import { cardHasFamily, handCardBanned, instColors, isMagicCard, magicEffectsOf } from "../../../../shared/rules"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { magicEffectConditionFailure } from "../magic/resolve"
 import { canPayMagicFreeUseSurcharge, payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
@@ -40,10 +40,7 @@ export function magicFreeUseCandidates(
             effectMagicUseDenial(state, owner, getCard(id), timing, undefined, fromHand) === null &&
             canPayMagicFreeUseSurcharge(state, owner, getCard(id)) &&
             (action.colorFilter === undefined || getCard(id).colors.includes(action.colorFilter)) &&
-            (action.familyFilter === undefined ||
-                (Array.isArray(action.familyFilter)
-                    ? action.familyFilter.some((f) => getCard(id).family.includes(f))
-                    : getCard(id).family.includes(action.familyFilter)))
+            (action.familyFilter === undefined || cardHasFamily(state, owner, getCard(id), action.familyFilter))
         )
     }
     const hand = player.hand
@@ -215,7 +212,7 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
     }
     if (chosenCardIndex !== undefined) {
         const cardId = player.hand[chosenCardIndex]
-        if (cardId === undefined || !matchesPick(cardId, action.pick, zoneCardCostAs(state, owner, getCard(cardId), "hand"))) {
+        if (cardId === undefined || !matchesPick(cardId, action.pick, zoneCardCostAs(state, owner, getCard(cardId), "hand"), undefined, state, owner)) {
             finish(placed)
             return
         }
@@ -236,7 +233,7 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
         finish(placed)
         return
     }
-    const indices = player.hand.map((_, i) => i).filter((i) => matchesPick(player.hand[i]!, action.pick, zoneCardCostAs(state, owner, getCard(player.hand[i]!), "hand")))
+    const indices = player.hand.map((_, i) => i).filter((i) => matchesPick(player.hand[i]!, action.pick, zoneCardCostAs(state, owner, getCard(player.hand[i]!), "hand"), undefined, state, owner))
     if (indices.length === 0) {
         finish(placed)
         return

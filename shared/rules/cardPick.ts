@@ -7,6 +7,7 @@ import { noteCoverage } from "../coverage"
 import { currentLevel, effectSources } from "./level"
 import { entryActive } from "./effectStop"
 import { cardHasTeam, hasKeyword, isVanillaCard } from "./level"
+import { cardFamilies, cardHasFamily } from "./keywordState"
 import { isMagicCard } from "./magicAs"
 import { cardHasAccel } from "./targetFilter"
 
@@ -25,8 +26,7 @@ export function grantedZoneNames(board: Board, pid: PlayerId, cardId: string): s
             if (effect.kind !== "nameAsGrant" || effect.includeZones !== true) continue
             if (!entryActive(board, pid, source, effect, level)) continue
             if (effect.familyFilter !== undefined) {
-                const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
-                if (!wanted.some((f) => c.family.includes(f))) continue
+                if (!cardHasFamily(board, pid, c, effect.familyFilter)) continue
             }
             if (!out.includes(effect.nameIncludes)) out.push(effect.nameIncludes)
         }
@@ -64,11 +64,12 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
             if (!asSpirit && !asMagic) return false
         }
     }
+    const fams = board !== undefined && pid !== undefined ? cardFamilies(board, pid, c) : c.family
     if (pick.family !== undefined) {
         const wanted = Array.isArray(pick.family) ? pick.family : [pick.family]
-        if (!wanted.some((f) => c.family.includes(f))) return false
+        if (!wanted.some((f) => fams.includes(f))) return false
     }
-    if (pick.familyAll !== undefined && !pick.familyAll.every((f) => c.family.includes(f))) return false
+    if (pick.familyAll !== undefined && !pick.familyAll.every((f) => fams.includes(f))) return false
     if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((col) => c.colors.includes(col))) return false
     if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, board, pid))) return false
     if (pick.noBurst === true && c.effects.some((e) => e.kind === "burst")) return false

@@ -16,42 +16,66 @@ import { activeConstraints, coreStepBonusFor, coreStepToLifeActive, countEffectC
 const SECOND_MAIN_STEP = false
 
 // 器BJ：カード名条件・コア条件に合う自分のネクサスを、アタックステップの間だけスピリットとして扱う
-// （BS13-048古代戦艦アルゴ・ゴレムLv2）。treatOwnNexusesAsSpiritsThisTurnHandler（BS03ゴーレムクラフト）と
-// 同じ「同じインスタンスのままfield.nexuses→field.spiritsへ移す」手口だが、asSpiritThisTurnそのものを
-// 積んだうえでasSpiritAttackStepScopedを立てる（戻すタイミングを分けるための目印）。
-// PhaseManager.toAttackPhase から毎回呼ぶ（既に変換済み・別経路でasSpiritThisTurn済みの個体は除外する）
-function applyAttackStepNexusAsSpirit(state: GameState): void {
+// （BS13-048古代戦艦アルゴ・ゴレムLv2・BS36-XX02青の起源龍パンゲアLv2-3）。
+// アタックステップ開始時（toAttackPhase）と継続再計算（refreshLevelAsOverrides）の双方から呼び、
+// ステップ途中のLv低下・場離脱で発生源の効果が止まった瞬間にネクサスへ戻す（Q28703）
+export function applyAttackStepNexusAsSpirit(state: GameState): void {
+    if (state.phase !== "attack") return
     for (const pid of ["p1", "p2"] as const) {
         const player = state.players[pid]
+        const activeEffects: Extract<import("../type").EffectDef, { kind: "nexusAsSpiritDuringAttackStep" }>[] = []
         for (const inst of effectSources(state, pid)) {
             const level = currentLevel(inst).level
             for (const effect of getCard(inst.cardId).effects) {
                 if (effect.kind !== "nexusAsSpiritDuringAttackStep") continue
                 if (!effectActiveOnBoard(state, pid, inst, effect, level)) continue
-                const minCores = effect.minCores ?? 1
-                const targets = player.field.nexuses.filter(
-                    (n) =>
-                        n.cores >= minCores &&
-                        n.asSpiritThisTurn === undefined &&
-                        (effect.nameContains === undefined || cardNameContains(n, effect.nameContains)),
-                )
-                if (targets.length === 0) continue
-                noteCoverage(effect, "nexusAsSpiritDuringAttackStep")
-                for (const nexus of targets) {
-                    player.field.nexuses.splice(player.field.nexuses.indexOf(nexus), 1)
-                    nexus.asSpiritThisTurn = {
-                        cost: effect.cost,
-                        family: [...effect.family],
-                        levels: effect.spiritLevels.map((l) => ({ ...l })),
-                    }
-                    nexus.asSpiritAttackStepScoped = true
-                    player.field.spirits.push(nexus)
-                }
-                log(
-                    state,
-                    `${player.name}のネクサス${targets.length}つ（${targets.map((n) => getCard(n.cardId).name).join("・")}）は、アタックステップの間スピリットとして扱われる。`,
-                )
+                activeEffects.push(effect)
             }
+        }
+        // 既に継続変換されていた個体のうち、有効な発生源が無くなったものを即座にネクサスへ戻す（Q28703）
+        for (const inst of [...player.field.spirits]) {
+            if (inst.asSpiritContinuousSource !== true) continue
+            const stillActive = activeEffects.some((e) => e.nameContains === undefined || cardNameContains(inst, e.nameContains))
+            if (stillActive) continue
+            delete inst.asSpiritThisTurn
+            delete inst.asSpiritAttackStepScoped
+            delete inst.asSpiritContinuousSource
+            delete inst.asSpiritCantCombine
+            player.field.spirits.splice(player.field.spirits.indexOf(inst), 1)
+            player.field.nexuses.push(inst)
+            detachBravesOnLeave(state, pid, inst)
+            // Q28703：アタック中に戻ったらアタック中スピリット無しの状態でバトル継続し、同一バトル中に再変換されてもアタッカーには戻らない
+            if (state.battle?.attackerInstanceId === inst.instanceId) {
+                state.battle.attackerInstanceId = ""
+            }
+            log(state, `${player.name}の${getCard(inst.cardId).name}はネクサスに戻った。`)
+        }
+        for (const effect of activeEffects) {
+            const minCores = effect.minCores ?? 1
+            const targets = player.field.nexuses.filter(
+                (n) =>
+                    n.cores >= minCores &&
+                    n.asSpiritThisTurn === undefined &&
+                    (effect.nameContains === undefined || cardNameContains(n, effect.nameContains)),
+            )
+            if (targets.length === 0) continue
+            noteCoverage(effect, "nexusAsSpiritDuringAttackStep")
+            for (const nexus of targets) {
+                player.field.nexuses.splice(player.field.nexuses.indexOf(nexus), 1)
+                nexus.asSpiritThisTurn = {
+                    cost: effect.cost,
+                    family: [...effect.family],
+                    levels: effect.spiritLevels.map((l) => ({ ...l })),
+                }
+                nexus.asSpiritAttackStepScoped = true
+                nexus.asSpiritContinuousSource = true
+                if (effect.cantCombine === true) nexus.asSpiritCantCombine = true
+                player.field.spirits.push(nexus)
+            }
+            log(
+                state,
+                `${player.name}のネクサス${targets.length}つ（${targets.map((n) => getCard(n.cardId).name).join("・")}）は、アタックステップの間スピリットとして扱われる。`,
+            )
         }
     }
 }
@@ -68,6 +92,8 @@ export function revertAttackStepNexusAsSpirit(state: GameState, battleOnly = fal
             delete inst.asSpiritThisTurn
             delete inst.asSpiritAttackStepScoped
             delete inst.asSpiritBattleScoped
+            delete inst.asSpiritContinuousSource
+            delete inst.asSpiritCantCombine
             field.spirits.splice(field.spirits.indexOf(inst), 1)
             field.nexuses.push(inst)
             detachBravesOnLeave(state, pid, inst)

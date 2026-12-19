@@ -1388,11 +1388,11 @@ export function countEffectCounter(
     if ("ownTrashCards" in counter) {
         const pick = counter.ownTrashCards
         // F6：トラッシュにある間のコスト置換（trashCardCostAs）でコストの絞り込みを見る
-        return state.players[owner].trashCards.filter((id) => matchesPick(id, pick, trashCardCostAs(state, owner, getCard(id)))).length
+        return state.players[owner].trashCards.filter((id) => matchesPick(id, pick, trashCardCostAs(state, owner, getCard(id)), undefined, state, owner)).length
     }
     if ("ownTegamotoCards" in counter) {
         const pick = counter.ownTegamotoCards
-        return state.players[owner].tegamoto.filter((id) => matchesPick(id, pick)).length
+        return state.players[owner].tegamoto.filter((id) => matchesPick(id, pick, undefined, undefined, state, owner)).length
     }
     if ("ownFieldMagics" in counter) {
         const pick = counter.ownFieldMagics

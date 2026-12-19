@@ -3,6 +3,7 @@ import { ownColorSymbolsMet, rensaIgnoresCondition } from "../../../../shared/ru
 import { selfHasSoulCore, soulCoreInZone } from "../../../../shared/rules/soulCore"
 import { noteCoverage, noteGrantSource } from "../../../../shared/coverage"
 import { countEffectCounter, fireFieldEventTriggers } from "../EffectModules"
+import { applyAttackStepNexusAsSpirit } from "../PhaseManager"
 import { bpWatched } from "../stepTriggers"
 import type { CardInstance, Color, EffectDef, SymbolMark, GameState, PlayerId, ResolvedTargetFilter, TimedContent, TimedRecord, PlayerRuleDef } from "../../type"
 import { unknownCondition } from "../../../../shared/unknownCondition"
@@ -389,9 +390,10 @@ export function refreshLevelAsOverrides(state: GameState): void {
     for (let pass = 0; pass < LEVEL_AS_REFRESH_MAX_PASSES; pass++) {
         refreshLevelAsOverridesOnce(state, prev)
         const next = levelAsSnapshot(state)
-        if (levelAsSnapshotEqual(prev, next)) return
+        if (levelAsSnapshotEqual(prev, next)) break
         prev = next
     }
+    if (state.phase === "attack") applyAttackStepNexusAsSpirit(state)
 }
 
 function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnapshot): void {

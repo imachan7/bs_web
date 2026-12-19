@@ -10,7 +10,7 @@ import { onDeckRemoveTop } from "./zones/deckFaceUp"
 import { trashUnderCards } from "./zones/underCards"
 import { matchesPick } from "./actions/revealAction"
 import { isWaiting, isTrashWaiting } from "../../../shared/rules/waiting"
-import { timedContentsOn, countSymbols } from "../../../shared/rules"
+import { cardHasFamily, timedContentsOn, countSymbols } from "../../../shared/rules"
 import { bravesOf, currentLevel, effectSources, instBaseCost } from "../../../shared/rules/level"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { instEffectsSuppressed, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
@@ -85,11 +85,7 @@ function uTriggerPlacedCostDelta(ctx: ActionCtx, cardId: string): number {
             if (effect.kind !== "uTriggerPlacedCostBonus") continue
             if (effect.payUnderCard === true) continue // 払いで加算する分（BS25-069-2）は placedCostPaid を通してのみ効く
             if (!entryActive(state, opp, source, effect, level)) continue
-            // 置かれた札はデッキのカードなので、系統はカード静的な family だけを見る
-            if (effect.familyFilter !== undefined) {
-                const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
-                if (!wanted.some((f) => placed.family.includes(f))) continue
-            }
+            if (effect.familyFilter !== undefined && !cardHasFamily(state, opp, placed, effect.familyFilter)) continue
             if (effect.cardTypeFilter !== undefined && !effect.cardTypeFilter.includes(placed.type)) continue
             noteCoverage(effect, "uTriggerPlacedCostBonus")
             delta += effect.amount
@@ -109,10 +105,7 @@ function uTriggerPlacedCostPayAmount(ctx: ActionCtx, cardId: string): number {
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "uTriggerPlacedCostBonus" || effect.payUnderCard !== true) continue
             if (!entryActive(state, opp, source, effect, level)) continue
-            if (effect.familyFilter !== undefined) {
-                const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
-                if (!wanted.some((f) => placed.family.includes(f))) continue
-            }
+            if (effect.familyFilter !== undefined && !cardHasFamily(state, opp, placed, effect.familyFilter)) continue
             if (effect.cardTypeFilter !== undefined && !effect.cardTypeFilter.includes(placed.type)) continue
             noteCoverage(effect, "uTriggerPlacedCostBonus")
             delta += effect.amount
