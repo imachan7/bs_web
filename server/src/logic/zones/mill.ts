@@ -8,7 +8,7 @@ import { recordMoved } from "../record"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { needsLifeSoulChoice, takeLifeCores } from "../lifeCores"
 import type { CardInstance, CardType, PendingChoice, EffectDef, GameState, PlayerId, PlayerRuleDef } from "../../type"
-import { createInstance, currentLevel, findInstanceAnywhere, getCard, log, opponentOf, suspend, findBattler } from "../GameState"
+import { createInstance, currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushSameEffectContinuation, suspend, findBattler } from "../GameState"
 import { deckMillHandItems } from "../removal"
 import { returnSpiritToDeckBottom } from "../bounce"
 import { spiritMillFreeSummonOrConfirm } from "../revive"
@@ -555,7 +555,22 @@ export function resolveMilledFromDeck(
             // カードはトラッシュに残したまま。解決の時点は段2・全員の判定の後（呼び出し側のまま）
             if (effect.thenAction !== undefined) {
                 noteCoverage(effect, "onMilledFromDeck")
-                resolveAction(state, pid, null, effect.thenAction, undefined, getCard(cardId).colors, "spirit")
+                resolveAction(state, pid, null, effect.thenAction, undefined, getCard(cardId).colors, "spirit", undefined, undefined, cardId)
+                if (effect.thenSummonThisSpiritFree) {
+                    if (state.pendingChoice) {
+                        pushSameEffectContinuation(state, [
+                            {
+                                kind: "action",
+                                selfInstanceId: null,
+                                actorPid: pid,
+                                action: { type: "moveCards", from: "trash", dest: "summon", count: 1, ask: true, onlyCardIds: [cardId] },
+                            },
+                        ])
+                    } else {
+                        const idx = player.trashCards.lastIndexOf(cardId)
+                        if (idx !== -1) spiritMillFreeSummonOrConfirm(state, pid, idx)
+                    }
+                }
                 break
             }
             const idx = player.trashCards.lastIndexOf(cardId)

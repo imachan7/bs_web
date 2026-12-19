@@ -388,6 +388,23 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
         })()
         // interactive の選択後に再入するときは excludeTarget を落とす（選んだ対象を除外と誤読しないため。destroy・exhaust と同じ）
         const { countPerOpponentNexus: _cpn, excludeTarget: _excludeTarget, ...actionForChoice } = action
+        if (action.ask === true && state.interactiveTargets && pool.length > 0 && action.chosenIds === undefined && action.picked === undefined && action.choosing !== true) {
+            const { ask: _ask, ...confirmed } = actionForChoice
+            suspend(state, {
+                pid: owner,
+                kind: "option",
+                prompt: own
+                    ? `${sourceName}：自分のスピリットを手札に戻しますか？`
+                    : `${sourceName}：相手のスピリットを手札に戻しますか？`,
+                candidates: [],
+                options: ["戻す"],
+                optional: true,
+                confirm: true,
+                action: confirmed,
+                selfInstanceId: self ? self.instanceId : null,
+            })
+            return
+        }
         let ids: string[] | null
         if (state.interactiveTargets) {
             ids = pickTargets(ctx, { ...actionForChoice, count: resolvedCount }, {
