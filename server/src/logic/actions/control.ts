@@ -812,6 +812,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         a.kindSwitch === undefined
     const supported = (a: EffectAction): boolean => {
         if (a.type === "if") return a.else === undefined && (supportedDestroyBrave(a.then) || supportedNexusDestroy(a.then) || supportedDestroyAll(a.then) || supportedEnemyDestroy(a.then))
+        if (supportedDestroyBrave(a)) return true
         if (a.type !== "destroy") return false
         if (a.target === "self" || a.all === true || (a.side === "own" && typeof a.count === "number")) return a.nexus === undefined
         if (a.nexus === "only") return supportedNexusDestroy(a)
@@ -910,6 +911,66 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         }
         return false
     }
+    const pickDestroyBrave = (db: Extract<EffectAction, { type: "destroyBrave" }>): boolean => {
+        if (db.side === "own") return false
+        const braveFilter = db.filter === undefined ? undefined : normalizeFilter(ctx, { filter: db.filter })
+        if (braveFilter === SELF_REQUIRED) return false
+        const hosts = destroyBraveHostCandidates(ctx, "targeted", braveFilter, undefined, db.hostKinds).filter((h) =>
+            destroyableBravesOfHost(ctx, h, "targeted", braveFilter, opp).some((b) => !braveTargets.some((x) => x.brave.instanceId === b.instanceId)),
+        )
+        let hostId = picked[pickIdx++]
+        if (hostId === undefined) {
+            if (hosts.length === 0) {
+                log(state, `${sourceName}：ブレイヴを破壊できる相手の合体スピリットがいなかった。`)
+                return false
+            }
+            if (state.interactiveTargets && hosts.length >= 2) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：ブレイヴを破壊する相手の合体スピリットを選んでください`,
+                    hosts.map((h) => h.instanceId),
+                    false,
+                    { ...action, choosing: true, chosenIds: picked },
+                    self,
+                )
+                return true
+            }
+            hostId = hosts[0]!.instanceId
+            picked.push(hostId)
+        }
+        const host = hosts.find((h) => h.instanceId === hostId)
+        if (!host) return false
+        const options = destroyableBravesOfHost(ctx, host, "targeted", braveFilter, opp).filter(
+            (b) => !braveTargets.some((x) => x.brave.instanceId === b.instanceId),
+        )
+        if (options.length === 0) return false
+        let brave: CardInstance | undefined
+        if (options.length === 1) {
+            brave = options[0]
+        } else {
+            let braveId = picked[pickIdx++]
+            if (braveId === undefined) {
+                if (state.interactiveTargets) {
+                    requestChoice(
+                        state,
+                        owner,
+                        `${sourceName}：破壊するブレイヴを選んでください`,
+                        options.map((b) => b.instanceId),
+                        false,
+                        { ...action, choosing: true, chosenIds: picked },
+                        self,
+                    )
+                    return true
+                }
+                braveId = options[0]!.instanceId
+                picked.push(braveId)
+            }
+            brave = options.find((b) => b.instanceId === braveId)
+        }
+        if (brave) braveTargets.push({ host, brave })
+        return false
+    }
     for (const a of action.actions) {
         if (a.type === "if") {
             if (!ifCondMet(ctx, a.cond)) continue
@@ -925,64 +986,11 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
                 if (bucket && a.then.drawPerDestroyed && bucket.ids.length > 0) memberDraws.push({ ...bucket, count: a.then.drawPerDestroyed })
                 continue
             }
-            const db = a.then
-            if (db.type !== "destroyBrave" || db.side === "own") continue
-            const braveFilter = db.filter === undefined ? undefined : normalizeFilter(ctx, { filter: db.filter })
-            if (braveFilter === SELF_REQUIRED) continue
-            const hosts = destroyBraveHostCandidates(ctx, "targeted", braveFilter, undefined, db.hostKinds).filter((h) =>
-                destroyableBravesOfHost(ctx, h, "targeted", braveFilter, opp).some((b) => !braveTargets.some((x) => x.brave.instanceId === b.instanceId)),
-            )
-            let hostId = picked[pickIdx++]
-            if (hostId === undefined) {
-                if (hosts.length === 0) {
-                    log(state, `${sourceName}：ブレイヴを破壊できる相手の合体スピリットがいなかった。`)
-                    continue
-                }
-                if (state.interactiveTargets && hosts.length >= 2) {
-                    requestChoice(
-                        state,
-                        owner,
-                        `${sourceName}：ブレイヴを破壊する相手の合体スピリットを選んでください`,
-                        hosts.map((h) => h.instanceId),
-                        false,
-                        { ...action, choosing: true, chosenIds: picked },
-                        self,
-                    )
-                    return
-                }
-                hostId = hosts[0]!.instanceId
-                picked.push(hostId)
-            }
-            const host = hosts.find((h) => h.instanceId === hostId)
-            if (!host) continue
-            const options = destroyableBravesOfHost(ctx, host, "targeted", braveFilter, opp).filter(
-                (b) => !braveTargets.some((x) => x.brave.instanceId === b.instanceId),
-            )
-            if (options.length === 0) continue
-            let brave: CardInstance | undefined
-            if (options.length === 1) {
-                brave = options[0]
-            } else {
-                let braveId = picked[pickIdx++]
-                if (braveId === undefined) {
-                    if (state.interactiveTargets) {
-                        requestChoice(
-                            state,
-                            owner,
-                            `${sourceName}：破壊するブレイヴを選んでください`,
-                            options.map((b) => b.instanceId),
-                            false,
-                            { ...action, choosing: true, chosenIds: picked },
-                            self,
-                        )
-                        return
-                    }
-                    braveId = options[0]!.instanceId
-                    picked.push(braveId)
-                }
-                brave = options.find((b) => b.instanceId === braveId)
-            }
-            if (brave) braveTargets.push({ host, brave })
+            if (a.then.type === "destroyBrave" && pickDestroyBrave(a.then)) return
+            continue
+        }
+        if (a.type === "destroyBrave") {
+            if (pickDestroyBrave(a)) return
             continue
         }
         if (a.type !== "destroy" || a.target === "self") continue
