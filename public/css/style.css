@@ -2498,6 +2498,20 @@ button:active {
 #choice-options .trigger-order-name {
     font-weight: 700;
 }
+#choice-options .trigger-order-owner {
+    display: inline-block;
+    margin-right: 6px;
+    padding: 1px 7px;
+    border-radius: 2px;
+    background: #D4A64A;
+    color: #111411;
+    font-size: 11px;
+    font-weight: 900;
+    vertical-align: 1px;
+}
+#choice-options .trigger-order-owner.is-opp {
+    background: #7A8680;
+}
 #choice-options .trigger-order-target {
     font-size: 12.5px;
     font-weight: 800;
