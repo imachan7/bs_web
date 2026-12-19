@@ -192,6 +192,7 @@ export function fireFieldEventTriggers(
         // （BS33-028-2）では currentEffectSource が原因を指していないため、控えた原因で判定する
         causeColors?: Color[]
         causeExtraTypes?: CardType[]
+        causeUsedVia?: string
         refreshExtraSourceTypes?: CardType[]
         cause?: "kyoshu"
         // event: "anySpiritVanished" 限定：消滅した個体の持ち主自身の行動による消滅か（vanishedBy:"ownerAction"）／【覚醒】による消滅か（vanishedBy:"awaken"）
@@ -203,6 +204,7 @@ export function fireFieldEventTriggers(
         // event: "opponentSpiritDestroyed" 限定：破壊した側（発火する側）の効果による破壊のときの、その発生源の種別とカードID（destroyedByOwnEffect の判定に使う）
         ownEffectSourceType?: CardType
         ownEffectExtraSourceTypes?: CardType[] // 同上：スピリットカードをマジックとして使用した効果の元の種別（BS32-X05 C）
+        ownEffectUsedVia?: string // 同上：効果の発揮経路（"accel"＝【アクセル】等。BS37-016）
         ownEffectSourceCardId?: string
         ownEffectSourceFamilies?: string[]
         // destroyedByOwnEffect.sourceKeyword の判定に使う発生源の個体（場にいなければ sourceKeyword は不成立）
@@ -556,9 +558,14 @@ export function fireFieldEventTriggers(
                 // 消滅（opponentSpiritVanished）の原因種別は causeType に載る。破壊の ownEffectSourceType と同じ軸で見る
                 const ownType = event === "opponentSpiritVanished" ? eventInfo.causeType : eventInfo.ownEffectSourceType
                 const ownExtra = event === "opponentSpiritVanished" ? eventInfo.causeExtraTypes : eventInfo.ownEffectExtraSourceTypes
+                const ownUsedVia = event === "opponentSpiritVanished" ? eventInfo.causeUsedVia : eventInfo.ownEffectUsedVia
                 const wantTypes = want.sourceTypes ?? (want.sourceType !== undefined ? [want.sourceType] : undefined)
                 if (wantTypes !== undefined) {
-                    if (!effectSourceTypeMatches(wantTypes, ownType, ownExtra)) continue
+                    const wantCardTypes = wantTypes.filter((t): t is CardType => t !== "accel")
+                    const matched =
+                        (wantTypes.includes("accel") && ownUsedVia === "accel") ||
+                        (wantCardTypes.length > 0 && effectSourceTypeMatches(wantCardTypes, ownType, ownExtra))
+                    if (!matched) continue
                 } else if (event === "opponentSpiritVanished" ? eventInfo.causeType === undefined : eventInfo.byOwnEffect !== true) {
                     // sourceType／sourceTypes 省略＝種別を問わない「自分の効果で」。破壊は byOwnEffect の印、消滅は causeType の有無だけを見る
                     continue

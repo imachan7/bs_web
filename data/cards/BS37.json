@@ -5116,5 +5116,121 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS37-016",
+    "name": "獅死龍王リチャード1世",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの破壊時』\n相手のスピリット/リザーブのコア1個を相手のトラッシュに置くことで、このスピリットは疲労状態でフィールドに残る。\nLv2･Lv3『このスピリットのアタック時』\n自分の【アクセル】の効果で、相手のスピリット/アルティメットが消滅/破壊されたとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS37-016-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "from": [
+              "spirit",
+              "reserve"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 1
+          },
+          "then": {
+            "type": "remainOnFieldSelf",
+            "rested": true
+          }
+        }
+      },
+      {
+        "id": "BS37-016-e2",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": "selfIsAttacking",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "destroyedByOwnEffect": {
+          "sourceType": "accel"
+        },
+        "action": {
+          "type": "opponentLifeToReserve",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS37-016-e3",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritVanished",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": "selfIsAttacking",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "destroyedByOwnEffect": {
+          "sourceType": "accel"
+        },
+        "action": {
+          "type": "opponentLifeToReserve",
+          "count": 1
+        }
+      }
+    ]
   }
 ]
