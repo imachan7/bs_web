@@ -74,6 +74,19 @@ declare global { interface ActionMode {} }
 // エンジンが中断・再開で運ぶ進行状態の欄。カードデータには書けない（runtimeMode.ts）
 export type Runtime<T> = ActionMode extends { run: true } ? T : never
 
+// 【フレンド】【増食】の解決で起きたことの記録（§4.2 F、#1567）。
+// 包み（keywordResolvedWrap）が1つ作り、内側の revealOpen／moveCards と末尾の
+// keywordResolvedAfter が同じ参照を持つ。開いた札・トラッシュに置かれた札・召喚した個体は
+// それぞれの時点でここへ書き、解決の前後の差分では推し量らない
+// （残りをデッキに戻す修飾や、途中で場を離れた個体でも数えられる）。
+// arrivedInstanceIds はその解決で場に出た個体（召喚・配置）で、発生源から除く分（Q5952）
+export type KeywordResolvedRecord = {
+    openedCardIds: string[]
+    trashedCardIds: string[]
+    summonedInstanceIds: string[]
+    arrivedInstanceIds: string[]
+}
+
 // ブレイヴ召喚の合体先選択の進行（#1476。logic/braveCombineChoice.ts）。
 // "asked"＝合体先の選択待ちからの再開（答えは targetInstanceId）、
 // "spirit"＝選ばずスピリット状態で召喚する（選択済み／効果文で固定）、
@@ -105,6 +118,7 @@ export type MoveCardsCommon = {
     fromEvent?: true
     done?: Runtime<string[]>
     asked?: Runtime<true>
+    keywordResolvedRecord?: Runtime<KeywordResolvedRecord> // 内部用。【フレンド】【増食】の包みが付け、残りをトラッシュに置いた札と召喚した個体を revealRest／revealApplyOne が書く（§4.2 F）
 }
 // count / countCounter / costBudget の「どれか1つは必須」の交差は両枝に掛ける
 export type MoveCardsCount =
@@ -332,7 +346,7 @@ export type EffectAction =
  | { type: "shuffleDeck" } // 自分のデッキをシャッフルする
  | { type: "skipDrawStep" } // このドローステップのドローを行わない（「ドローしないことで」の支払い。step.beforeDraw から呼ぶ）
  | { type: "designate"; picked?: Runtime<PickedTargets>; side?: "own" | "opponent"; filter?: TargetFilter; count?: number; upTo?: true; add?: true; budget?: { by: "bp" | "cost"; amount: number }; chosen?: Runtime<string[]>; awaiting?: Runtime<true>; choosing?: Runtime<true>} // budget＝合計がこの値まで好きなだけ（count は見ない。BSC18-009）。選んだ個体を直前の対象（recordTargets）に書き、後ろの効果は filter.lastTarget で使う。相手側は装甲などの「指定されない」を通す。add＝直前の指定を消さずに足す。chosen／awaiting は内部用
- | { type: "revealOpen"; declared?: "match"; from?: "ownDeck" | "opponentDeck" | "burst"; count?: number; upTo?: true; countCounter?: EffectCounter; countPer?: { ownColorTotal: Color } | { ownNexuses: true } | { ownSymbols: Color } | { keishoExcluded: true }; countFromSelfLevel?: true; destroySelfIf?: CardPick } // デッキの上からオープンするだけ（バーストならバーストをオープン）。公開ゾーン（GameState.revealedCards）に置き、lastMoved に書く。選ぶ・残りを送るのは moveCards from:"revealed"。upTo＝0〜上限の枚数を持ち主が選ぶ（F27。BSC18-024-2。非対話は上限まで開く）
+ | { type: "revealOpen"; declared?: "match"; from?: "ownDeck" | "opponentDeck" | "burst"; count?: number; upTo?: true; countCounter?: EffectCounter; countPer?: { ownColorTotal: Color } | { ownNexuses: true } | { ownSymbols: Color } | { keishoExcluded: true }; countFromSelfLevel?: true; destroySelfIf?: CardPick; keywordResolvedRecord?: Runtime<KeywordResolvedRecord> } // デッキの上からオープンするだけ（バーストならバーストをオープン）。公開ゾーン（GameState.revealedCards）に置き、lastMoved に書く。選ぶ・残りを送るのは moveCards from:"revealed"。upTo＝0〜上限の枚数を持ち主が選ぶ（F27。BSC18-024-2。非対話は上限まで開く）
  | { type: "openBothCompareCost"; then: EffectAction } // お互いのデッキの上1枚をオープンし、印刷コストを比べ、自分の方が以上なら then を解決する（BS29-081-1・N6）。どちらかのデッキが0枚ならオープンも比較も then もなし。開いた2枚は then の解決より先に積んだ再開フレーム（returnOpenedToDeckBottom）でそれぞれのデッキの下へ戻す。then は素の timedEffect（if で包まない。Q914・Q915）で書く
  | { type: "openBothSummon"; pick?: CardPick } // お互いのデッキの上1枚を同時にオープンし、条件（既定はスピリットカード）に合うなら相手・自分の順で持ち主が任意に無償召喚する（P15-19-1・N1）。召喚しない・対象外のカードは持ち主のデッキの下へ戻し、両者の召喚時効果はターンプレイヤーの指定順で解決する（Q17965・Q17966）
  | { type: "grantFamilyChoiceAll"; targetFamily: string } // targetFamily持ちが自分のフィールドにも手札にも1枚もなければ不発。あれば全系統から選び、CardInstance.lentChoiceFamily に載せた仮想発生源を積む（lendSelfThisTurnと同じ貸与。以後は familyGrant の familyFromChoice エントリが継続付与する）

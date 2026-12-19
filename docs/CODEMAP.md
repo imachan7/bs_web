@@ -2449,6 +2449,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PlaceCoresCommon`（型）
 - `PlaceCoresGatherAction`（型）：placeCoresGather が受ける枝。単一取り元の枝と混ぜると spread が union になって exactOptionalPropertyTypes で落ちる
 - `Runtime`（型）：エンジンが中断・再開で運ぶ進行状態の欄。カードデータには書けない（runtimeMode.ts）
+- `KeywordResolvedRecord`（型）：【フレンド】【増食】の解決で起きたことの記録（§4.2 F、#1567）。
 - `BraveCombineChoice`（型）：ブレイヴ召喚の合体先選択の進行（#1476。logic/braveCombineChoice.ts）。
 - `MoveCardsCommon`（型）：moveCards の行き先で読む欄を分ける（#1268 ③の1つ目、#1466）。召喚だけの欄を手札行き等に書いても
 - `MoveCardsCount`（型）：count / countCounter / costBudget の「どれか1つは必須」の交差は両枝に掛ける

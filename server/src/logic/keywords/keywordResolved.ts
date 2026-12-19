@@ -4,19 +4,22 @@
 // 包んだ列は「オープンできる」の確認の内側に入るので、断ったら出来事は起きない
 // （発揮していない。2026-12-19 ユーザー確認）。
 //
-// オープンした札は解決前後の差分で求める：その解決で召喚された個体（summonedBy 一致）と、
-// トラッシュ・手札へ増えた札。残りの行き先がトラッシュ以外（手札に戻す修飾）でも拾える形。
+// オープンした札・トラッシュに置かれた札・召喚した個体は、解決の前後の差分では
+// 推し量らない。包みが記録（KeywordResolvedRecord）を1つ作り、内側の revealOpen／
+// moveCards と末尾の keywordResolvedAfter に同じ参照を渡す。それぞれのハンドラが
+// その時点で記録へ書き、keywordResolvedAfter は読むだけ。残りをデッキに戻す修飾
+// （§4.2 E）で戻した札もオープンした札に入り、途中で場を離れた個体も数えられる。
 // 召喚したスピリットの召喚時効果は効果の出口（派生の列）で解決されるため、この出来事の
 // 誘発も同じ列に並び、ターンプレイヤーが順序を決める（Q5920）。
 // その解決の途中で場に出た個体は発生源にならない（BS36-X05 がオープンされて召喚されても
-// そののトラッシュは戻せない。Q5952）ので、解決前に場にいなかった個体を除く。
+// そののトラッシュは戻せない。Q5952）ので、記録の arrivedInstanceIds を除く。
 import type { ActionHandler, ActionRegistry} from "../actions/types"
-import type { EffectAction, GameState, Keyword, PlayerId} from "../../type"
+import type { EffectAction, Keyword, KeywordResolvedRecord} from "../../type"
 import { findInstanceAnywhere, getCard} from "../GameState"
 import { fireFieldEventTriggers} from "../fieldEventTriggers"
 
 // 解決完了の出来事を起こすキーワード。ほかのラベル付きキーワードは解決の包み方
-// （オープンした札の求め方）が違うので、ここに足すときは差分の意味をそのキーワードでも確かめる
+// （オープンした札の記録の仕方）が違うので、ここに足すときは記録の意味をそのキーワードでも確かめる
 export function isResolvedKeyword(keyword: Keyword | undefined): keyword is "friend" | "zoushoku" {
 return keyword === "friend" || keyword === "zoushoku"
 }
@@ -27,37 +30,43 @@ if (!isResolvedKeyword(keyword)) return action
 return { type: "keywordResolvedWrap", keyword, instanceId, action}
 }
 
-function fieldIds(state: GameState, pid: PlayerId): string[] {
-const f = state.players[pid].field
-return [...f.spirits,...f.ultimates,...f.nexuses,...f.combinedBraves].map((i) => i.instanceId)
+// 内側の action の複製に記録の参照を付ける。カードデータの action をそのまま触ると
+// 記録が次の解決へ残るので、複製してから付ける。付けるのは記録へ書く revealOpen／
+// moveCards だけで、入れ子（sequence・if・pay の then 等）の中も辿る
+function withRecord(action: EffectAction, record: KeywordResolvedRecord): EffectAction {
+const copy = structuredClone(action)
+const visit = (node: unknown): void => {
+if (node === null || typeof node!== "object") return
+if (Array.isArray(node)) {
+for (const item of node) visit(item)
+return
 }
-
-// after から before の分を取り除いた残り（同じ cardId が複数あるときは枚数で数える）
-function multisetDiff(after: string[], before: string[]): string[] {
-const rest = [...before]
-const out: string[] = []
-for (const id of after) {
-const i = rest.indexOf(id)
-if (i >= 0) rest.splice(i, 1)
-else out.push(id)
+const obj = node as Record<string, unknown>
+if (obj.type === "revealOpen" || obj.type === "moveCards") obj.keywordResolvedRecord = record
+for (const value of Object.values(obj)) visit(value)
 }
-return out
+visit(copy)
+return copy
 }
 
 const keywordResolvedWrapHandler: ActionHandler<"keywordResolvedWrap"> = (ctx, action) => {
-const { state, owner} = ctx
+const record: KeywordResolvedRecord = action.record?? {
+openedCardIds: [],
+trashedCardIds: [],
+summonedInstanceIds: [],
+arrivedInstanceIds: [],
+}
+action.record = record
 ctx.resolve({
 type: "sequence",
 keepScope: true,
 actions: [
-action.action,
+withRecord(action.action, record),
 {
 type: "keywordResolvedAfter",
 keyword: action.keyword,
 instanceId: action.instanceId,
-beforeFieldIds: fieldIds(state, owner),
-beforeTrash: [...state.players[owner].trashCards],
-beforeHand: [...state.players[owner].hand],
+record,
 },
 ],
 })
@@ -65,15 +74,7 @@ beforeHand: [...state.players[owner].hand],
 
 const keywordResolvedAfterHandler: ActionHandler<"keywordResolvedAfter"> = (ctx, action) => {
 const { state, owner} = ctx
-const player = state.players[owner]
-const beforeField = new Set(action.beforeFieldIds)
-const f = player.field
-// その解決で場に出た個体。召喚されたスピリットは summonedBy で見分ける
-const arrived = [...f.spirits,...f.ultimates,...f.nexuses,...f.combinedBraves].filter((i) =>!beforeField.has(i.instanceId))
-const summoned = arrived.filter((i) => i.summonedBy === action.keyword)
-const trashed = multisetDiff(player.trashCards, action.beforeTrash)
-const toHand = multisetDiff(player.hand, action.beforeHand)
-const openedCardIds = [...summoned.map((i) => i.cardId),...trashed,...toHand]
+const record = action.record
 const holder = findInstanceAnywhere(state, action.instanceId)
 if (holder === undefined) return
 fireFieldEventTriggers(
@@ -86,15 +87,15 @@ undefined,
 undefined,
 {
 keyword: action.keyword,
-keywordSummoned: summoned.length > 0,
-openedCardIds,
-keywordTrashedCardIds: trashed,
-openedCostTotal: openedCardIds.reduce((n, id) => n + getCard(id).cost, 0),
+keywordSummoned: record.summonedInstanceIds.length > 0,
+openedCardIds: [...record.openedCardIds],
+keywordTrashedCardIds: [...record.trashedCardIds],
+openedCostTotal: record.openedCardIds.reduce((n, id) => n + getCard(id).cost, 0),
 },
 undefined,
 undefined,
 // 途中で場に出た個体は発生源にならない（Q5952）
-arrived.map((i) => i.instanceId),
+[...record.arrivedInstanceIds],
 )
 }
 

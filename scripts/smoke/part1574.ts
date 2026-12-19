@@ -204,4 +204,29 @@ assert(s.players.p1.field.spirits.some((i) => i.cardId === SHIJI5), "7: で詩�
 assert(!s.players.p2.field.spirits.some((i) => i.instanceId === weak.instanceId), "7: BP7000以下の相手は破壊された")
 }
 
+console.log("=== 8. ownKeywordResolved：残りをデッキの上に戻してもオープンしたコスト合計に入る ===")
+// §4.2 E の keywordRevealRest は「残りを破棄」をデッキの上へ置き換える。
+// この PR の土台にはまだ無いので、残りの行き先を deckTop にした形で同じ場面を作る。
+// オープンした札は開いた時点で記録されるため、戻した札（コスト4）も合計7に入る
+withEntry(VANILLA, RETURN_BY_OPENED_TOTAL, () => {
+const card = getCard(ZOUSHOKU4) as { effects: { keyword?: string; action?: { actions?: { dest?: string }[] } }[] }
+const entry = card.effects.find((e) => e.keyword === "zoushoku")!
+const rest = entry.action!.actions!.find((a) => a.dest === "trash")!
+rest.dest = "deckTop"
+try {
+const s = game("1574-rest-deck-top", [HYOSEI3, HYOSEI4])
+put(s, "p1", VANILLA, 1) // BS36-047 の節の持ち主役
+const zo = put(s, "p1", ZOUSHOKU4, 1)
+put(s, "p2", COST7, 1)
+put(s, "p2", COST8, 1)
+fireSummonTrigger(s, "p1", zo)
+settle(s, "8")
+assert(s.players.p1.deck[0] === HYOSEI4, "8: 残り（コスト4）はデッキの上に戻った")
+assert(!s.players.p2.field.spirits.some((i) => i.cardId === COST7), "8: コスト7（3+4以下）は手札に戻された")
+assert(s.players.p2.field.spirits.some((i) => i.cardId === COST8), "8: コスト8は対象にならない")
+} finally {
+rest.dest = "trash"
+}
+})
+
 console.log("すべてのチェックに合格しました 🎉（part1574）")
