@@ -139,6 +139,7 @@ export const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
     jubaku: { label: "呪縛", caption: "各ステップ開始時にコアをトラッシュへ", color: "#8A4FBF", style: "ambush" },
     hogeki: { label: "砲撃", caption: "オープンした神皇/十冠の数だけライフ減少", color: "#E05232", style: "crush" },
     hishou: { label: "飛翔", caption: "バトル終了時1コストで回復", color: "#5EB870", style: "speed" },
+    ensouha: { label: "炎走破", caption: "破壊＆指定アタック後にライフ減少", color: "#E05232", style: "crush" },
 }
 
 // 攻撃宣言の時点で演出を出すキーワード（優先度順）。アタック宣言そのもので効果が出るものだけ。

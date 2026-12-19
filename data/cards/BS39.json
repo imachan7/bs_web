@@ -3927,5 +3927,151 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS39-X01",
+    "name": "超・十二神皇エグゼシードF",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "blue"
+    ],
+    "family": [
+      "神皇",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 15000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 20000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 25000
+      },
+      {
+        "level": 4,
+        "cores": 12,
+        "bp": 35000
+      }
+    ],
+    "symbol": [
+      "red",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3･Lv4【超封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置くことで、このターンの間、このスピリットを最高Lvとして扱う。\n【封印中】\nLv2･Lv3･Lv4【炎走破】『このスピリットのアタック時』\n系統：「神皇」/「十冠」を持つ自分のスピリットと同じ数まで、このスピリットのBP以下の相手のスピリット/アルティメットを好きなだけ破壊し、相手のスピリット/アルティメット1体を指定してアタックできる。\nそうしたとき、ブロックされたバトルの終了時、このバトルで破壊したスピリット/アルティメット1体につき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS39-X01-e1",
+        "kind": "triggered",
+        "keyword": "fuuin",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "life"
+          },
+          "then": {
+            "type": "timedEffect",
+            "target": "self",
+            "duration": "turn",
+            "content": [
+              {
+                "type": "level",
+                "max": true
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS39-X01-e2",
+        "kind": "triggered",
+        "keyword": "ensouha",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3,
+          4
+        ],
+        "optional": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "countCounter": {
+                "ownSpirits": {
+                  "family": [
+                    "神皇",
+                    "十冠"
+                  ]
+                }
+              },
+              "upTo": true,
+              "filter": {
+                "maxBp": "selfBp",
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "directAttack",
+              "constraint": {
+                "type": "canDirectAttack",
+                "targetFilter": "any",
+                "includeUltimate": true
+              },
+              "then": [
+                {
+                  "type": "atBattleEnd",
+                  "onlyIfBlocked": true,
+                  "action": {
+                    "type": "lifeCrush",
+                    "count": 1,
+                    "countCounter": "destroyedThisBattle"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
   }
 ]

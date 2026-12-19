@@ -94,6 +94,7 @@ export type Keyword =
     | "jubaku" // 呪縛：十二神皇編。ラベル専用（LABELED_KEYWORDS）。挙動は step（step:"each", beforeStepAction:true）の removeCores が持つ（Q5937〜Q5939）
     | "hogeki" // 砲撃：十二神皇編。ラベル専用（LABELED_KEYWORDS）。挙動は triggered（onAttack）の sequence（revealOpen→lifeCrush→moveCards from:"revealed" dest:"hand"）が持つ（Q6063）
     | "hishou" // 飛翔：十二神皇編。ラベル専用（LABELED_KEYWORDS）。封印中のアタック時に自身へ blockableWhileRested を付与し、バトル終了時に1コスト支払うことで回復する（Q5829・Q5830）
+    | "ensouha" // 炎走破：十二神皇編。ラベル専用（LABELED_KEYWORDS）。封印中のアタック時に神皇/十冠の数までBP以下を破壊し指定アタック、ブロックされたバトル終了時にこのバトルで破壊した数だけ相手ライフをリザーブへ（Q6272〜Q6281）
 
 // kind:"keywordGrant" で付与できるキーワード（実挙動がエンジン側保持判定か、
 // ペア付与で実挙動も配る形のもの）。分類の正は shared/rules/level.ts の

@@ -100,6 +100,7 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     jubaku: { id: "jubaku", label: "呪縛" },
     hogeki: { id: "hogeki", label: "砲撃" },
     hishou: { id: "hishou", label: "飛翔" },
+    ensouha: { id: "ensouha", label: "炎走破" },
 }
 
 // キーワード付与（kind:"keywordGrant"）の形。付与はラベルを与えるだけなので、
@@ -174,6 +175,7 @@ export const KEYWORD_GRANT_FORMS = {
     jubaku: "labelOnly", // 実挙動は素持ちの step（step:"each", beforeStepAction:true）（Q5937）
     hogeki: "labelOnly", // 実挙動は素持ちの triggered の sequence（revealOpen→lifeCrush→hand）（Q6063）
     hishou: "labelOnly", // 実挙動は素持ちの triggered（blockableWhileRested＋バトル終了時1コスト支払いで回復。Q5829）
+    ensouha: "labelOnly", // 実挙動は素持ちの triggered（destroy＋directAttack→atBattleEnd(onlyIfBlocked) で lifeCrush destroyedThisBattle。Q6272）
 } as const satisfies Record<Keyword, KeywordGrantForm>
 
 // 期間つき付与（timedContent の type:"keyword"）で形が keywordGrant と違うものだけ上書きする。
