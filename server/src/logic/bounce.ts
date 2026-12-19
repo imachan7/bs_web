@@ -14,7 +14,11 @@ import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
 import { recordLeftCost } from "./record"
 import { isTokenCard } from "../../../shared/cardDb"
 import { leaveField } from "./leaveField"
-import { instBaseCost, instColors, timedPlayerRules } from "../../../shared/rules"
+import { handCardBanned, instBaseCost, instColors, matchesTarget, timedPlayerRules, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { noteCoverage } from "../../../shared/coverage"
+import type { FieldEventExtraItem } from "./fieldEventTriggers"
+import { canPayFreeSummonSurcharge } from "./summonSurcharge"
+import { summonMinCores } from "./GameState"
 import { randomId } from "../../../shared/randomId"
 import { emitEvent } from "./EffectModules"
 
@@ -181,6 +185,34 @@ export function flushBounces(state: GameState, order?: string[]): void {
     flushBouncesAfterOrder(state, fresh, order)
 }
 
+// 相手の効果で手札かデッキに戻るとき、手札の「コストを支払わずに召喚できる」
+// （freeSummonFromHand.alsoOnReturnByOpponent。BS37-047-1、Q6023）を戻りの誘発と同じ列に並べる
+function returnByOpponentHandItems(state: GameState, pid: PlayerId, returned: CardInstance, event: string): FieldEventExtraItem[] {
+    const items: FieldEventExtraItem[] = []
+    const seen: Record<string, number> = {}
+    for (const cardId of state.players[pid].hand) {
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
+        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed" && e.alsoOnReturnByOpponent === true)
+        if (!effect || effect.kind !== "freeSummonFromHand") continue
+        if (effect.filter) {
+            const { maxBp: _maxBp, minBp: _minBp, exactBp: _exactBp, ...resolvedFilter } = effect.filter
+            if (!matchesTarget(state, pid, returned, resolvedFilter, undefined)) continue
+        }
+        if (!canPayFreeSummonSurcharge(state, pid, getCard(cardId), summonMinCores(state, pid, getCard(cardId)))) continue
+        noteCoverage(effect, "freeSummonFromHand")
+        const nth = (seen[cardId] = (seen[cardId] ?? 0) + 1)
+        items.push({
+            groupOnce: `handFreeSummon:${event}:${pid}:${cardId}:${nth}`,
+            key: `handFreeSummonOnReturn:${pid}:${cardId}`,
+            label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
+            action: { type: "resolveHandFreeSummon", pid, cardId },
+            selfInstanceId: null,
+            actorPid: pid,
+        })
+    }
+    return items
+}
+
 // flushBounces の後半：出来事の番号を付け、「戻ったとき」系の誘発を列で解決してから移す。
 // 順番選択を挟んだときは、選び終えた順（order）を持ってここから再開する
 export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId; inst: CardInstance }[], order?: string[]): void {
@@ -197,11 +229,16 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
     }
     // バーストは判定しない（skipBurst）。「手札に戻った後」のバーストは今のプールに無い。足すときは、移した後（moveReturned）で判定する
     const items: CollectedTrigger[] = []
+    const handItemKeys = new Set<string>()
     for (const m of fresh) {
         const w = m.inst.waiting
         // 分身は手札に入らないので「手札に戻ったとき」は誘発しない（Q788）
         if (w?.kind !== "return" || m.inst.bunshinOf !== undefined || getCard(m.inst.cardId).type === "nexus") continue
-        if (w.to !== "burst") fireFieldEventTriggers(state, m.pid, "ownSpiritReturned", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true, ...(w.sourceType !== undefined ? { returnSourceType: w.sourceType } : {}), ...(w.extraSourceTypes !== undefined ? { returnExtraSourceTypes: w.extraSourceTypes } : {}) }, undefined, undefined, undefined, true, items)
+        // 同時に複数体戻っても、手札の1枚につき誘発は1回（BS37-047-1）
+        const handItems = w.byOpponent === true && w.to !== "burst" && getCard(m.inst.cardId).type === "spirit"
+            ? returnByOpponentHandItems(state, m.pid, m.inst, event).filter((i) => !handItemKeys.has(i.groupOnce ?? i.key) && (handItemKeys.add(i.groupOnce ?? i.key), true))
+            : undefined
+        if (w.to !== "burst") fireFieldEventTriggers(state, m.pid, "ownSpiritReturned", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true, ...(w.sourceType !== undefined ? { returnSourceType: w.sourceType } : {}), ...(w.extraSourceTypes !== undefined ? { returnExtraSourceTypes: w.extraSourceTypes } : {}) }, undefined, handItems, undefined, true, items)
         if (w.to !== "hand") continue
         fireFieldEventTriggers(state, m.pid, "ownSpiritReturnedToHand", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true }, undefined, undefined, undefined, true, items)
         // 「**相手の**スピリットが手札に戻ったとき」を書けるように、両者のフィールド発生源にも配る（subjectSide で主体の陣営を絞る）

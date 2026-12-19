@@ -46,6 +46,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasMagicFreeGrant`（fn）：マジック無償化（kind: "magicFreeGrant"）の判定。使用者pid自身のフィールドに、
 - `findMagicFreeGrantSource`（fn）：hasMagicFreeGrant の実体。無償化を成立させている**発生源のinstanceId**を返す（無ければ null）。
 - `findAccelFreeGrant`（fn）：手札の【アクセル】無償化（magicFreeGrant の scope:"allAccelHand"／"allMagicAndAccelHand"。BS37-X05・BS39-X0…
+- `accelCostModTotal`（fn）：手札の【アクセル】の総コスト増減（kind:"accelCostMod"。BS37-077-2）。
 - `isSelfInBattle`（fn）：発生源自身が現在のバトルの当事者（アタッカー/ブロッカー）か。
 - `findSokuFreeSummonSource`（fn）：【神速】での召喚の無償化（kind: "sokuFreeSummon"）の判定。フラッシュタイミングの手札からの召喚で、
 - `magicEffectiveColors`（fn）：kind:"ownMagicColorless"（BS15-015吸血令嬢エサルフリーダ Lv1-3）：発生源自身が現在のバトルの当事者

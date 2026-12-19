@@ -576,6 +576,31 @@ export function findAccelFreeGrant(
     return fallback
 }
 
+// 手札の【アクセル】の総コスト増減（kind:"accelCostMod"。BS37-077-2）。
+// heading:"attack" は発生源（合体中はホスト）がアタックしている間だけ有効
+export function accelCostModTotal(board: Board, pid: PlayerId, cardData: CardData): number {
+    if (!cardHasAccel(cardData)) return 0
+    const player = board.players[pid]
+    const sources = [...battlers(player), ...player.field.combinedBraves, ...player.field.nexuses]
+    let total = 0
+    for (const source of sources) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "accelCostMod") continue
+            if (!entryActive(board, pid, source, effect, level)) continue
+            if (effect.heading === "attack") {
+                const battleTargets = source.braveCombined === true
+                    ? hostsForWhileCombined(player, source, effect.whileCombined)
+                    : [source]
+                if (!battleTargets.some((t) => board.battle?.attackerInstanceId === t.instanceId)) continue
+            }
+            noteCoverage(effect, "accelCostMod")
+            total += effect.delta
+        }
+    }
+    return total
+}
+
 // 発生源自身が現在のバトルの当事者（アタッカー/ブロッカー）か。
 // magicFreeGrant / magicRepeatGrant の condition:"selfInBattle" が共用する
 export function isSelfInBattle(board: Board, instanceId: string): boolean {
@@ -1394,6 +1419,8 @@ export function handAbilityEffectiveCost(
     cardData: CardData,
 ): number {
     if (findAccelFreeGrant(board, pid, cardData) !== null) return 0
+    // 総コスト決定段の増減（accelCostMod）は軽減シンボルの前に反映する（BS37-077-2）
+    pay = Math.max(0, pay + accelCostModTotal(board, pid, cardData))
     if (reduction.length === 0) return Math.max(0, pay)
     const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], true, cardData)]
     for (const color of new Set(reduction)) {
