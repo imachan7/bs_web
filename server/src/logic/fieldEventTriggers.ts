@@ -8,7 +8,7 @@ import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { ownNexusDeployedHandItems } from "./handFreeSummon"
 import { markPays } from "./actions/pay"
 import { matchesPick } from "./actions/revealAction"
-import { withEventCards, withEventSubjectCost, withLifeReducedCount } from "./eventCards"
+import { withEventCards, withEventSubjectCost, withLifeReducedCount, withOpenedCostTotal } from "./eventCards"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
 import type { SummonedFrom } from "../types/cardInstance"
 import { battleBlockerIds } from "../type"
@@ -250,7 +250,7 @@ export function fireFieldEventTriggers(
         bySoku?: boolean
         // 同上：《継召》で召喚されたか（keishoSummonOnly の判定に使う。26RBS02-079）
         byKeisho?: boolean
-        // 同上：召喚の由来（CardInstance.summonedBy。【招雷】は "shorai"。shoraiSummonOnly の判定に使う。BS25-X02）
+        // 同上：召喚の由来（CardInstance.summonedBy。【招雷】は "shorai"。summonedBy の判定に使う。BS25-X02。#1567）
         summonedBy?: string | undefined
         // event: "ownSpiritDestroyed" 限定：消滅（維持コア割れ）で、その原因が相手の効果だったか（byOpponentVanishOnly の判定に使う。26RBS02-079）
         vanishedByOpponent?: boolean
@@ -289,7 +289,16 @@ export function fireFieldEventTriggers(
         // undefined＝リフレッシュステップ・ネクサスの効果由来。refreshSourceTypeFilterの判定に使う。BS14-085賛美するパイプオルガン）
         refreshSourceType?: CardType
         // event: "ownKeywordActivated" 限定：発揮されたキーワード（【増幅】/【水流】等のラベルID）
+        // event: "ownKeywordResolved" でも同じ欄で解決したキーワードを運ぶ（keywordActivatedFilter が読む。#1567）
         keyword?: Keyword
+        // event: "ownKeywordResolved" 限定：その解決でスピリットが召喚されたか（summonedOnly が読む。#1567）
+        keywordSummoned?: boolean
+        // event: "ownKeywordResolved" 限定：その解決でオープンしたカードの cardId 一覧（召喚された札・トラッシュ／手札へ行った札。#1567）
+        openedCardIds?: string[]
+        // event: "ownKeywordResolved" 限定：その解決でトラッシュに置かれたカードの cardId 一覧（moveCards.onlyEventCard の候補に使う。#1567）
+        keywordTrashedCardIds?: string[]
+        // event: "ownKeywordResolved" 限定：オープンしたカードの印刷コスト合計（Q5919。filter.maxCostAsOpenedTotal と countCounter:"openedCostTotal" へ bindEventAction が結ぶ。#1567）
+        openedCostTotal?: number
         // extraSources で渡した場を離れた個体は、「このスピリットが〜したとき」（eventTargetIsSelf）の
         // 節だけ拾う（呼び出し元が決める。BSC23-013-3）
         extraSourcesSelfOnly?: true
@@ -737,8 +746,10 @@ export function fireFieldEventTriggers(
                 }
             }
             if (effect.keishoSummonOnly && eventInfo?.byKeisho !== true) continue
-            // 【招雷】の効果で召喚されたときのみ（BS25-X02-2）
-            if (effect.shoraiSummonOnly && eventInfo?.summonedBy !== "shorai") continue
+            // 召喚の由来で絞る（【招雷】で召喚されたときのみ＝BS25-X02-2。【フレンド】【増食】で召喚したとき＝#1567）
+            if (effect.summonedBy !== undefined && eventInfo?.summonedBy !== effect.summonedBy) continue
+            // その解決で召喚したときのみ（BS36-X05「【増食】でスピリットを召喚したとき」。#1567）
+            if (effect.summonedOnly && eventInfo?.keywordSummoned !== true) continue
             if (effect.byOpponentVanishOnly && eventInfo?.vanishedByOpponent !== true) continue
             if (effect.byKagemushaEffect && eventInfo?.byKagemushaEffect !== true) continue
             if (effect.fromHandOnly && eventInfo?.fromHand !== true) continue
@@ -1210,9 +1221,9 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
 // action に入れるので、確認の中断や後回しのフレームを挟んでも対象が一緒に運ばれる（CLAUDE.md 設計の3原則の3）
 function bindEventAction(
     effect: { action: EffectAction; placedPick?: CardPick },
-    eventInfo: { eventTargetIds?: string[]; vanished?: boolean; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[]; effectOwnerPid?: PlayerId; burstColors?: Color[] } | undefined,
+    eventInfo: { eventTargetIds?: string[]; vanished?: boolean; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[]; effectOwnerPid?: PlayerId; burstColors?: Color[]; openedCostTotal?: number; keywordTrashedCardIds?: string[] } | undefined,
 ): EffectAction {
-    const action = withBurstColor(withEffectOwnerPid(
+    const bound = withBurstColor(withEffectOwnerPid(
         withDestroyedGroupIds(
             withDiscardedCard(
                 withEventSubjectCost(
@@ -1225,8 +1236,12 @@ function bindEventAction(
         ),
         eventInfo?.effectOwnerPid,
     ), eventInfo?.burstColors)
+    const action = withOpenedCostTotal(bound, eventInfo?.openedCostTotal)
     const placed = eventInfo?.uTriggerPlacedCardIds
-    return placed === undefined ? action : withEventCards(action, placed.filter((id) => matchesPick(id, effect.placedPick ?? {})))
+    if (placed !== undefined) return withEventCards(action, placed.filter((id) => matchesPick(id, effect.placedPick ?? {})))
+    // その【増食】でトラッシュに置かれたカードすべて（BS36-X05。#1567）
+    const trashed = eventInfo?.keywordTrashedCardIds
+    return trashed === undefined ? action : withEventCards(action, trashed)
 }
 
 // if の条件 { burstColor }（「発動したバーストが赤のカードだったら」。BS33-025-2）を、

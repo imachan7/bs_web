@@ -331,6 +331,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
             ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
             ...(summonExhaustedAfterMods(state, ctx.owner, ctx.self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),
+            ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
             ...(hostId !== undefined ? { braveTargetInstanceId: hostId } : {}),
             ...(hostAsked ? { braveChoice: hostId !== undefined ? { hostId } : ("spirit" as const) } : {}),
             ...declinableOf(action),
@@ -367,7 +368,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
     if (card.type !== (action.dest === "cast" ? "magic" : "nexus") || !affordable(state, pid, action, cardId)) return false
     zone.splice(j, 1)
     if (zone === player.deck) onDeckRemoveAt(player, j, 1)
-    ctx.resolve({ type: "revealApplyOne", cardId, srcPid: pid, dest: action.dest === "cast" ? "cast" : "placeNexus", ...declinableOf(action) })
+    ctx.resolve({ type: "revealApplyOne", cardId, srcPid: pid, dest: action.dest === "cast" ? "cast" : "placeNexus", ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}), ...declinableOf(action) })
     return true
 }
 
@@ -653,6 +654,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                         const rest = zone.cardIds.filter((id) => !matching.includes(id))
                         if (rest.length > 0) {
                             state.players[zone.pid].trashCards.push(...rest)
+                            action.keywordResolvedRecord?.trashedCardIds.push(...rest)
                             log(state, `${state.players[zone.pid].name}は残り${rest.length}枚をトラッシュに置いた。`)
                         }
                         zone.cardIds = matching
@@ -664,13 +666,13 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                                 sourceCardId: found.src.cardId,
                             })
                         }
-                        ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: mod.dest })
+                        ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: mod.dest, ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) })
                         return
                     }
                 }
             }
         }
-        ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: dest })
+        ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: dest, ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) })
         return
     }
     if (dest === "deckTop" || dest === "deckTopOrBottom") return
@@ -702,6 +704,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         // キーワード本体の exhausted（【フレンド】の疲労召喚）は引き継がない。
         // 本体の召喚は §4.2 H（回復状態で召喚）の修飾を通す
         ...(override !== undefined ? (override.exhausted ? { exhausted: true as const } : {}) : isSummonMove(action) && summonExhaustedAfterMods(state, owner, self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),
+        ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
         ...(override === undefined && action.pay === "cost" && (dest === "summon" || dest === "summonOrPlace") ? { pay: "cost" as const } : {}),
         ...declinableOf(action),
     })
@@ -1013,7 +1016,7 @@ function moveCombineToEach(ctx: ActionCtx, action: MoveCardsSummonAction): void 
         // 合体先はホストごとに選んだ（選ばないホストには付けない）ので、入口のゲートは素通りする（#1476）
         for (const id of ids) noteBraveHostChoice(owner, id)
         const frames: EffectAction[] = [
-            ...done.map((p, k) => ({ type: "revealApplyOne", cardId: ids[k]!, srcPid: owner, fromDeck: true, dest: "summon", braveTargetInstanceId: p.hostId, braveChoice: { hostId: p.hostId }, ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}), ...(summonExhaustedAfterMods(state, owner, self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}) }) as EffectAction),
+            ...done.map((p, k) => ({ type: "revealApplyOne", cardId: ids[k]!, srcPid: owner, fromDeck: true, dest: "summon", braveTargetInstanceId: p.hostId, braveChoice: { hostId: p.hostId }, ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}), ...(summonExhaustedAfterMods(state, owner, self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}), ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) }) as EffectAction),
             ...(done.length >= 2 ? [{ type: "summonBatchFlush" } as EffectAction] : []),
         ]
         resolveInOrder(state, frames, {

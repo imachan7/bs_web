@@ -141,3 +141,30 @@ export function withBurstDestroyed(a: EffectAction, members: BurstDestroyedMembe
     if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withBurstDestroyed(x, members)) })) }
     return a
 }
+
+// 「オープンしたカードのコスト合計」（BS36-047。Q5919）。合計は eventInfo に載せて運び、
+// 適用の直前に filter.maxCostAsOpenedTotal を cost.max へ、countCounter:"openedCostTotal" を
+// count へ書き換える。出来事の外で書かれた分は束縛されず、filter は対象なし・count は0になる
+export function withOpenedCostTotal(a: EffectAction, n: number | undefined): EffectAction {
+    if (n === undefined) return a
+    const bind = (v: unknown): unknown => {
+        if (Array.isArray(v)) return v.map(bind)
+        if (v === null || typeof v !== "object") return v
+        const o = v as Record<string, unknown>
+        const out: Record<string, unknown> = {}
+        for (const [k, x] of Object.entries(o)) out[k] = bind(x)
+        const f = out.filter as Record<string, unknown> | undefined
+        if (f && f.maxCostAsOpenedTotal === true) {
+            const { maxCostAsOpenedTotal: _m, ...rest } = f
+            const cost = (rest.cost as Record<string, unknown> | undefined) ?? {}
+            out.filter = { ...rest, cost: { ...cost, max: typeof cost.max === "number" ? Math.min(cost.max, n) : n } }
+        }
+        if (out.countCounter === "openedCostTotal") {
+            delete out.countCounter
+            const unit = typeof out.count === "number" ? out.count : 1
+            out.count = unit * n
+        }
+        return out
+    }
+    return bind(a) as EffectAction
+}
