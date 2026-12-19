@@ -265,7 +265,7 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
         const millSpec = selfMillDeckSpec(state, pid, card, soryo, origin ?? (srcFrom === "hand" ? "hand" : "other"))
         const maxMill = millSpec ? Math.min(millSpec.maxCount, player.deck.length) : 0
         const cost = effectiveCost(state, pid, card, false, [], soryo, srcFrom === "hand", action.fullReduction === true, origin, undefined, undefined, true, maxMill)
-        const totalNeed = summonMinCores(state, pid, card) + cost + summonVoidToll(state, card)
+        const totalNeed = summonMinCores(state, pid, card) + cost + summonVoidToll(state, card, pid)
         if (action.payRequirement === "soulCore") {
             return cost >= 1 && summonPayPlan(state, pid, totalNeed, action.reserveOnly === true, true, sourceKeep) !== null
         }
@@ -728,7 +728,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         })
     }
     // 通常のコストを支払う召喚は、リザーブとフィールドのコアで払えるカードに限る（支払い方は revealApplyOne が置くコアの待ちで聞く）。公開中の札はデッキ出どころ（F2）
-    const payable = (id: string): boolean => action.pay !== "cost" || (dest !== "summon" && dest !== "summonOrPlace") || summonPayPlan(state, owner, summonMinCores(state, owner, getCard(id)) + effectiveCost(state, owner, getCard(id), false, [], false, false, false, "deck", undefined, undefined, getCard(id).type !== "nexus") + summonVoidToll(state, getCard(id))) !== null
+    const payable = (id: string): boolean => action.pay !== "cost" || (dest !== "summon" && dest !== "summonOrPlace") || summonPayPlan(state, owner, summonMinCores(state, owner, getCard(id)) + effectiveCost(state, owner, getCard(id), false, [], false, false, false, "deck", undefined, undefined, getCard(id).type !== "nexus") + summonVoidToll(state, getCard(id), owner)) !== null
     // 召喚を禁じられているカード（コストを支払わなければ召喚できない等）は対象にできない＝候補に入れず、残りのカードとして後の手順へ回る
     const summonable = (id: string): boolean =>
         (action.dest !== "summon" && action.dest !== "summonOrPlace") ||

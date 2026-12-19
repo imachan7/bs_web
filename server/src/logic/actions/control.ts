@@ -1283,7 +1283,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             costAt,
             resume: action,
             from: "other",
-            ...(combineHostId !== undefined ? { payableAt: (c: number) => normalReserveOf(player) >= c + summonVoidToll(state, card) } : {}),
+            ...(combineHostId !== undefined ? { payableAt: (c: number) => normalReserveOf(player) >= c + summonVoidToll(state, card, owner) } : {}),
         })
         if (millRes.status === "suspended") return
         if (millRes.status === "unpayable") {
@@ -1298,7 +1298,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     const surchargeOnly = !action.payCost && owed > 0
     const resumeAction = millDeckCount > 0 || action.millDeckCount !== undefined ? { ...action, millDeckCount } : action
     if (combineHostId === undefined && action.placeCores === undefined && askSummonCores(state, owner, card, owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly, false, action.optional === true)) return
-    if (action.payCost ? normalReserveOf(player) < maintain + cost + summonVoidToll(state, card) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true)) {
+    if (action.payCost ? normalReserveOf(player) < maintain + cost + summonVoidToll(state, card, owner) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true)) {
         log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
         return
     }

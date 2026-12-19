@@ -44,7 +44,7 @@ export function summonPayPlan(state: GameState, pid: PlayerId, need: number, res
 // 置けるコアの数の選択肢。ボイドの通行料（BS22-012）はリザーブから払うので、リザーブが足りなければ候補なし
 export function summonCoreOptions(state: GameState, pid: PlayerId, card: CardData, cost: number, reserveOnly = false, requireSoulForCost = false, sourceKeep?: SourceCoreKeep): { level: number; cores: number }[] {
     if (requireSoulForCost && cost < 1) return []
-    const toll = summonVoidToll(state, card)
+    const toll = summonVoidToll(state, card, pid)
     if (normalReserveOf(state.players[pid]) < toll) return []
     // 置く数は Lv の境目に限らない。効果による召喚はアタックステップでも起き、後からコアを動かせないため（2026-11-12 ユーザー指摘）
     const bonus = summonLevelCostBonus(state, pid, card)
@@ -68,7 +68,7 @@ export function askSummonCores(state: GameState, pid: PlayerId, card: CardData, 
     const options = summonCoreOptions(state, pid, card, cost, reserveOnly, requireSoulForCost, sourceKeep)
     const first = options[0]
     if (first === undefined) return false
-    const toll = summonVoidToll(state, card)
+    const toll = summonVoidToll(state, card, pid)
     if (!requireSoulForCost && options.length < 2 && normalReserveOf(state.players[pid]) >= cost + first.cores + toll) return false
     suspend(state, {
         pid,

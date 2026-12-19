@@ -22,7 +22,7 @@ export function surchargeOwed(state: GameState, pid: PlayerId, cardData: CardDat
 // 余分に加えて、続けて置くコア（extraNeeded）も賄えるか。余分が無いときは従来どおりリザーブだけで見る
 export function canPayFreeSummonSurcharge(state: GameState, pid: PlayerId, cardData: CardData, extraNeeded = 0, batch = false, reserveOnly = false, sourceKeep?: SourceCoreKeep): boolean {
     // ボイドの通行料（BS22-012）はリザーブから先に引かれるものとして、残りで余分と置くコアを賄えるかを見る
-    const toll = summonVoidToll(state, cardData)
+    const toll = summonVoidToll(state, cardData, pid)
     if (toll === 0) return canPayFreeSummonSurchargeBase(state, pid, cardData, extraNeeded, batch, reserveOnly, sourceKeep)
     const player = state.players[pid]
     if (player.reserve < toll) return false
@@ -37,7 +37,7 @@ export function canPayFreeSummonSurcharge(state: GameState, pid: PlayerId, cardD
 // 召喚するカードに掛かるボイドの通行料を払う（リザーブから引くだけ。トラッシュには数えない）。払えなければ何もせず false。
 // コストを払う経路（payCost 系）は、コストの支払いの前にこれを呼ぶ。無償の経路は payFreeSummonSurchargeKeeping が内側で呼ぶ
 export function payVoidToll(state: GameState, pid: PlayerId, cardData: CardData): boolean {
-    const toll = summonVoidToll(state, cardData)
+    const toll = summonVoidToll(state, cardData, pid)
     if (toll === 0) return true
     const player = state.players[pid]
     if (player.reserve < toll) return false
@@ -56,7 +56,7 @@ function canPayFreeSummonSurchargeBase(state: GameState, pid: PlayerId, cardData
 // 召喚した個体へ placeSoulCoreOnSummoned で置く。payAutoPlan と同じ約束）。
 // 払えないときは何も動かさず null
 export function payFreeSummonSurchargeKeeping(state: GameState, pid: PlayerId, cardData: CardData, batch: boolean, maintain: number, reserveOnly = false, sourceKeep?: SourceCoreKeep): { placedFromField: number; soulMaintain: boolean } | null {
-    const toll = summonVoidToll(state, cardData)
+    const toll = summonVoidToll(state, cardData, pid)
     if (toll === 0) return payFreeSummonSurchargeBase(state, pid, cardData, batch, maintain, reserveOnly, sourceKeep)
     if (!payVoidToll(state, pid, cardData)) return null
     const placed = payFreeSummonSurchargeBase(state, pid, cardData, batch, maintain, reserveOnly, sourceKeep)

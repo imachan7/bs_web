@@ -50,7 +50,7 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
     const totals = (idx: number[], lv: number[] = []): { cost: number; keep: number; toll: number } => {
         const cards = idx.map((i) => getCard(player.hand[i]!))
         const surcharge = Math.max(0, ...cards.map((c) => summonSurcharge(state, owner, c, true)))
-        return { cost: cards.reduce((sum, c) => sum + baseCost(c), 0) + surcharge, keep: cards.reduce((sum, c, k) => sum + (lv[k] ?? summonMinCores(state, owner, c)), 0), toll: cards.reduce((sum, c) => sum + summonVoidToll(state, c), 0) }
+        return { cost: cards.reduce((sum, c) => sum + baseCost(c), 0) + surcharge, keep: cards.reduce((sum, c, k) => sum + (lv[k] ?? summonMinCores(state, owner, c)), 0), toll: cards.reduce((sum, c) => sum + summonVoidToll(state, c, owner), 0) }
     }
     const affordable = (idx: number[]): boolean => {
         const t = totals(idx)
@@ -151,7 +151,7 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
         const done = lv.reduce((sum, n) => sum + n, 0)
         const card = getCard(player.hand[idx[lv.length]!]!)
         // 味方を消滅させる払い方も含めて選べる Lv を出す（単体の召喚と同じ。summonCores.ts）
-        const options = summonCoreOptions(state, owner, card, t.cost + t.toll - summonVoidToll(state, card) + done + rest)
+        const options = summonCoreOptions(state, owner, card, t.cost + t.toll - summonVoidToll(state, card, owner) + done + rest)
         if (options.length < 2) {
             lv.push(options[0]?.cores ?? summonMinCores(state, owner, card))
             return false
