@@ -7204,7 +7204,7 @@
     "subjectFilter": {
      "excludeSelf": true
     },
-    "shoraiSummonOnly": true,
+    "summonedBy": "shorai",
     "selfMode": "source",
     "action": {
      "type": "refresh",

@@ -1237,6 +1237,7 @@ export function countEffectCounter(
     if (counter === "burstEventCost") return state.burstEventCost ?? 0
     if (counter === "burstEventCount") return 0 // 適用の直前に count へ書き換え済み（withBurstEventCount）。ここへ来るのは宣言に枚数が載らなかった経路だけ
     if (counter === "eventSubjectCost") return 0 // 適用の直前に count へ書き換え済み（withEventSubjectCost）
+    if (counter === "openedCostTotal") return 0 // 適用の直前に count へ書き換え済み（withOpenedCostTotal）。ここへ来るのは出来事の外で書かれた経路だけ
     if (counter === "lifeReducedThisEvent") return 0 // 適用の直前に count へ書き換え済み（withLifeReducedCount）。ここへ来るのは eventInfo に減少数が載らなかった経路だけ
     if (counter === "coresGainedThisEvent") return 0 // 適用の直前に count へ書き換え済み（withCoresGainedCount）。ここへ来るのは増加数が載らなかった経路だけ
     if (counter === "blockerCost") {
@@ -1312,6 +1313,9 @@ export function countEffectCounter(
     // されている（millDeck）ので、前の破棄を数えない
     if (typeof counter === "object" && "lastMilled" in counter) {
         return state.lastDeckMill?.cardIds.filter((id) => matchesPick(id, counter.lastMilled)).length ?? 0
+    }
+    if (typeof counter === "object" && "revealed" in counter) {
+        return state.revealedCards?.cardIds.filter((id) => matchesPick(id, counter.revealed)).length ?? 0
     }
     if (counter === "ownCombinedSpirits") {
         return state.players[owner].field.spirits.filter((s) => instIsCombined(s)).length

@@ -54,5 +54,6 @@
 ## 3. Claude の確認（2026-12-19）
 
 - `battleWon` の勝者の条件（`winnerFamilyFilter` ほか `winner*`）を読むのは stepTriggers.ts の通常の経路だけ。battleOutcomeTriggers.ts の3つの別経路（`onBattleOpponentLeft`・`perBattleOpponentLeft`・`perRenjinDestroyedSpirit`）は読まない。今その組み合わせを書いたカードは0枚（4エントリとも `winner*` なし）なので挙動の不具合ではない。BS36-X06 ③を入れるときは、勝者の条件の判定を1つの関数にして4経路から呼ぶ（#1523 と同じ形。経路ごとに足さない）
-- BS39-X02【神軍】「手札とトラッシュにある…1枚ずつを…召喚できる」は同時の召喚（1文の複数対象は同時）。`sequence` の2手に分けず、`picks`＋`picksOptional`（#1544、BS38-CP08 と同じ）で書けるかを先に見る
+- BS39-X02【神軍】は `simultaneous` に moveCards の召喚（from:hand／trash）をメンバーとして足して書いた（#1573）。picks には手を入れていない
+- BS38-CP01【ダブルドライブ】の「続けてもう1回アタックできる」は**1ターンに合計1回**（2026-12-19 ユーザー確認「合計一回」。続けてのアタックの後に3回目は無く、回復して通常のアタックをした後にもう一度は付かない）。Q20592〜20598 の場面（疲労でも可・間に他のアタックを挟めない・片方が離れたら不可・アタックステップ終了なら不可・使わず通常のアタックは可）はこの上に乗る
 - BS38-057・BS38-X02 の「既存で書ける」は `uTrigger`＋`hitBonus`（BS25 で5エントリ使用）で確かめた
