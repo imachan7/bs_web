@@ -74,6 +74,9 @@ export function fieldEventConditionMet(
     } else if ("lastMilledHasMagic" in cond) {
         // PX10 導魔神姫ジェラルディー：破棄されたカードにマジックが含まれるときのみ（state.lastDeckMill）
         return (state.lastDeckMill?.cardIds?? []).some((id) => isMagicCard(getCard(id), "trash", state, state.lastDeckMill?.pid))
+    } else if ("lastMilledHasSpirit" in cond) {
+        // BS35-080 城壁都市ウォールシープス：破棄されたカードにスピリットカードが含まれるときのみ（state.lastDeckMill）
+        return (state.lastDeckMill?.cardIds?? []).some((id) => getCard(id).type === "spirit")
     } else if ("lastMilledHasUltimate" in cond) {
         // BS25-054：破棄されたカードにアルティメットカードが含まれるときのみ（state.lastDeckMill）
         return (state.lastDeckMill?.cardIds?? []).some((id) => getCard(id).type === "ultimate")

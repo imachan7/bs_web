@@ -93,7 +93,7 @@ function makePending(seed: string) {
 console.log("=== 破壊待機状態のスピリットは疲労も回復もできない ===")
 {
     const { s, inst } = makePending("pending-rest")
-    exhaustSpirit(s, "p1", inst)
+    exhaustSpirit(s, "p1", inst, { kind: "declaration", actorPid: "p1" })
     assert(!inst.isRested, "疲労させられない")
     inst.isRested = true
     refreshSpirit(s, "p1", inst)

@@ -5,7 +5,7 @@ import { costSpendableField } from "./coreGate"
 import { cardHasFamily, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { braveCombinableWithHost } from "../../../shared/summon"
 import { noteCoverage } from "../../../shared/coverage"
-import { countEffectCounter, getAllFamilies, hasSummonedExhaustGrant, payAutoPlan, payCostWithSoul, resolveAction, spiritHasFamily } from "./EffectModules"
+import { countEffectCounter, getAllFamilies, summonedExhaustGrantSource, payAutoPlan, payCostWithSoul, resolveAction, spiritHasFamily } from "./EffectModules"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { refreshLevelAsOverrides } from "./state/continuous"
 import { settleRuleProcessing } from "./ruleProcessing"
@@ -484,7 +484,20 @@ export function finishSummonSequence(state: GameState, pid: PlayerId, inst: Card
         // 天使長ファニム：召喚した側（pid）から見た相手が summonedExhaustGrant を持つ間、
         // 召喚されたこのスピリットは疲労する
         () => {
-            if (stillOnField() && hasSummonedExhaustGrant(state, opponentOf(pid), inst)) exhaustSpirit(state, pid, inst, undefined, opponentOf(pid), "spirit")
+            const grantSource = stillOnField() ? summonedExhaustGrantSource(state, opponentOf(pid), inst) : null
+            if (grantSource)
+                exhaustSpirit(state, pid, inst, {
+                    kind: "effect",
+                    source: {
+                        actorPid: opponentOf(pid),
+                        sourceType: getCard(grantSource.cardId).type,
+                        sourceColors: instColors(grantSource),
+                        sourceInstanceId: grantSource.instanceId,
+                        sourceCardId: grantSource.cardId,
+                        extraSourceTypes: undefined,
+                        scope: "area",
+                    },
+                })
         },
     ]
     const last = tail.end ?? stages.length

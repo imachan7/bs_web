@@ -186,7 +186,7 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
         }
         player.hand.splice(idx, 1)
         const trackId = needsTrack ? randomId() : undefined
-        if (!activateBurstCard(state, owner, cardId, true, false, action.via, action.targetAll, ctx.srcType, treatLifeFor(cardId), trackId)) {
+        if (!activateBurstCard(state, owner, cardId, "hand", true, false, action.via, action.targetAll, ctx.srcType, treatLifeFor(cardId), trackId)) {
             player.hand.splice(idx, 0, cardId)
             log(state, `${sourceName}：${getCard(cardId).name}は発動を禁じられているため発動できなかった。`)
             return
@@ -205,7 +205,7 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
         return
     }
     const trackId = needsTrack ? randomId() : undefined
-    if (!activateBurstCard(state, owner, cardId, true, false, action.via, action.targetAll, ctx.srcType, treatLifeFor(cardId), trackId)) {
+    if (!activateBurstCard(state, owner, cardId, "set", true, false, action.via, action.targetAll, ctx.srcType, treatLifeFor(cardId), trackId)) {
         log(state, `${sourceName}：${getCard(cardId).name}は発動を禁じられているため発動できなかった。`)
         return
     }

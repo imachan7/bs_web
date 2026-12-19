@@ -742,6 +742,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `triggerCounterFree`（fn）
 
+## shared/rules/triggerOrderText.ts
+
+- `triggerOrderEffectText`（fn）
+
 ## shared/rules/triggerSuppression.ts
 
 - `SuppressedKind`（型）：止める対象のカテゴリ。『このスピリットの召喚時』『このブレイヴの召喚時』『このアルティメットの
@@ -989,7 +993,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `destroyBpIgnoresSuperArmor`（fn）：発生源の持ち主の「BP破壊効果」が【超装甲】では防げないか（kind:"destroyBpThresholdBonus" の ignoreSuperArmor。BS34-002-2…
 - `tryLifeDamageMillGuard`（fn）：kind:"lifeDamageMillGuard"：defenderPid のライフが減る直前に呼ぶ。発生源が有効なら持ち主のデッキを上から1枚破棄し、そのカードが match …
 - `tryOwnLifeFloorByCost`（fn）：kind:"ownLifeFloor" の costSelfToTrash 版：自分のライフが0になるとき、このネクサスをトラッシュに置いてライフを0にしない。呼び出し側が lif…
-- `hasSummonedExhaustGrant`（fn）：kind:"summonedExhaustGrant"：ownerPid のフィールドに「相手のスピリットは召喚されたとき疲労する」を持つ有効な発生源があるか（condition.…
+- `summonedExhaustGrantSource`（fn）：kind:"summonedExhaustGrant"：「相手のスピリットは召喚されたとき疲労する」を持つ有効な発生源（無ければ null。
 - `hasBurstMagicFreeEffect`（fn）：kind:"burstMagicFreeEffect"：ownerPid のフィールドに、自分のバーストがマジックで発動したときコストを支払わずメイン/フラッシュを発揮できる発生源…
 - `hasLifeDamageNegate`（fn）：kind:"lifeDamageNegate"：ブロックされなかったアタッカーの実効BPが、発生源（defenderPid側）の実効BP以下のとき、ライフダメージそのものを打ち消す…
 - `drawStepBonusFor`（fn）：持ち主のドローステップで引く枚数の追加数（kind: "drawStepBonus"）。uniqueByName は同名の発生源を1回だけ数える
@@ -1196,6 +1200,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/filter.ts
 
 - `attemptOf`（fn）：耐性判定（EffectModules.resistanceAgainst / isResisted）へ渡す「何をしようとしているか」を
+- `exhaustCauseOf`（fn）：疲労・コア除去の入口へ渡す原因を ActionCtx から組み立てる（#1641）。
+- `coreCauseOf`（fn）
 - `FilterCarrier`（型）：normalizeFilter に渡せるアクションの形。filter を持つアクションはすべてこれを満たす。
 - `SELF_REQUIRED`（const）：self 相対のBP指定が必要なのに self が不在だったことを表す。
 - `normalizeFilter`（fn）：action.filter を ResolvedTargetFilter へ解決する。
@@ -1296,7 +1302,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `moveSoulCoreSourceInstance`（fn）：[ソウルコア]が載っている場の個体のうち fromFilter（省略時は場のスピリット／アルティメット／ネクサス）に合うものを返す
 - `moveSoulCoreFromFilterOk`（fn）：fromFilter 指定時、[ソウルコア]が載っている場の個体が条件を満たすかを見る（ULTIMATE_PLAN B1: kinds 未指定はスピリットのみ）。
-- `moveSoulCoreDestinationCandidates`（fn）：to:"instance" の置き先候補。target:"self"＝効果発生源自身、それ以外は filter に合う
+- `moveSoulCoreDestinationCandidates`（fn）：to:"instance" の置き先候補。target:"self"＝効果発生源自身、それ以外は destKind の種別で
 - `swapLifeSoulCoreWithSelfCoreAllowed`（fn）：自分のライフの[ソウルコア]と発生源スピリットのコア1個を入れ替えられるか（BS39-034。Q6252・Q6253）。
 
 ## server/src/logic/actions/summonRepeat.ts
@@ -1472,6 +1478,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/coreRemoval.ts
 
 - `SoulCoreRemovalOpts`（型）：removeCores の soulCore（#1608）の受け渡し。exclude＝[ソウルコア]はその場に残す／nonSoulTo＝通常コアだけ行き先を振り替える（[ソウルコア…
+- `CoreRemovalCause`（型）：コアを取り除く原因（#1641）。効果による除去は発生源（種別・色・個体・範囲）を必須で持ち、
 - `canTakeCoresFrom`（fn）：相手のスピリットからコアを奪う効果が、そのスピリットに届くか（＝耐性で弾かれないか）。
 - `removeCores`（fn）：コアを取り除き、維持コア（Lv1）を下回ったら消滅させる。
 - `removeCoresToTrash`（fn）：コアを取り除いて持ち主のトラッシュへ置き、維持コア（Lv1）を下回ったら消滅させる。actorPid の扱いは removeCores と同じ
@@ -1585,8 +1592,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/exhaustGate.ts
 
+- `ExhaustEffectSource`（型）：効果による疲労の発生源。色・種別が不明な経路（無色マジック等）も undefined を明示して書く
+- `ExhaustCause`（型）
+- `exhaustCauseActor`（fn）：原因から疲労イベント・判定が読む実行者と発生源種別を取り出す
 - `ExhaustAttempt`（型）
 - `exhaustDenial`（fn）
+- `exhaustBoardResistance`（fn）：入口の最後の砦：効果による疲労が盤面耐性（装甲系統・効果耐性・対象にならない等）で
 
 ## server/src/logic/exhaustKindSwitch.ts
 
@@ -1724,7 +1735,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `fireEventBursts`（fn）：kind:"burst" の走査本体（docs/design/BURST.md）。fireFieldEventTriggers の末尾から呼ぶほか、
 - `eventBurstsFrame`（fn）：バーストの確認を後回しにするフレーム。条件を満たした時点でセットされていたカードを控える
 - `burstCardIgnoresEffects`（fn）：セットしているバーストカード自身が「効果を受けない」耐性を持つか。持つなら発動を止める効果をすべて無視して発動できる（Q7012）。
-- `burstActivationBlockedFor`（fn）：条件無視発動（activateBurstIgnoringCondition）が、払う前に成立判定で見る「発動できない」一式。
+- `burstActivationBlockedFor`（fn）：条件無視発動（activateBurstIgnoringCondition）のセット中バーストが、払う前に成立判定で見る「発動できない」一式。
 - `fireBurstOnEvent`（fn）
 - `uHandColors`（fn）：【Uハンド】（BS28）を持つ自分のアルティメットが場にいる色。levels が有効なエントリだけ読む
 - `fireUHandOnEvent`（fn）：【Uハンド】のバーストを1枚発動する（先頭の候補だけ）。確認で断られた・無効化された場合は
@@ -1755,6 +1766,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `millCapBonusFor`（fn）：持ち主フィールドの millCapBonus（BS06マキシマムブレイク）合計：mill.countMax の上限値に加算する。
 - `hasFunsaiOnBlock`（fn）：持ち主フィールドに funsaiOnBlock（士気高き大本営）が有効な発生源があるか
 - `resolveFunsai`（fn）：【粉砕】の解決：spirit が現在レベルで粉砕を持つなら、相手のデッキを
+
+## server/src/logic/keywords/fushi.ts
+
+- `fushiCandidates`（fn）
+- `fushiSummonOrConfirm`（fn）：【不死】の確認で「召喚する」が選ばれたときの後処理。**コストはここで支払う**
+- `applyFushiSummon`（fn）
 
 ## server/src/logic/keywords/godatsu.ts
 
@@ -2125,9 +2142,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `applyReviveEntry`（fn）：集めておいた「フィールドに残る／戻る」エントリを1つだけ適用する（列から選ばれたときに呼ぶ）。
 - `destroyedCostsOf`（fn）：この破壊で【不死】の確認が出るトラッシュのカード位置を列挙する（**副作用なし**）。
 - `destroyedFamiliesOf`（fn）：破壊された個体が【不死：系統】の引き金として持つ系統の一覧（静的な系統。BS13-014 闇騎士アグラヴェイン）
-- `fushiCandidates`（fn）
-- `fushiSummonOrConfirm`（fn）：【不死】の確認で「召喚する」が選ばれたときの後処理。**コストはここで支払う**
-- `applyFushiSummon`（fn）
 - `spiritMillFreeSummonOrConfirm`（fn）：器AR：BS13-034ミノガメン「相手のデッキ破棄効果で破棄されたこのカードは、コストを支払わずに
 - `declineSpiritMillFreeSummon`（fn）
 - `applySpiritMillFreeSummon`（fn）
@@ -2214,7 +2228,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/state/exhaustPrevent.ts
 
 - `EXHAUST_PAY_LABEL`（const）
-- `ExhaustCause`（型）
+- `ExhaustPreventCause`（型）：疲労させる効果の発生源（確認をまたいで再開するときも入口の耐性判定に同じ情報が要る。#1641）
 - `preventExhaustByPay`（fn）：true＝この疲労は呼び出し元では進めない（防いだ、または答えが出るまで保留した）。
 
 ## server/src/logic/state/vanishSave.ts
@@ -2542,6 +2556,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `BurstDestroyedMember`（型）
 - `BurstDestroyedCond`（型）
 - `EventBurstCheck`（型）
+- `BurstOrigin`（型）：バーストのカードの出どころ。thenPay・発動コストの「手札にあるカード」のコスト増減（BS18-060）は
+- `BurstFinishOrigin`（型）：burstFinish フレームの経路。宣言の適用（uHand・trash はスロットに触れない）と直接発動（エリア経由で後始末する）と
 - `DeclaredBurst`（型）：発動を宣言したバースト（BURST.md §1.4「宣言と適用は別の時点」）。適用は applyDeclaredBursts が、以降に解決する効果が無くなってから行う。
 - `CostPayDecline`（型）：効果コストの支払い待ちを断ったとき（#1118：払う欄の「やめる」＝発動しない）の後始末。
 - `PendingChoice`（型）：効果解決中のプレイヤー選択（v1は対象選択のみ）。resolveAction が候補2件以上のときに

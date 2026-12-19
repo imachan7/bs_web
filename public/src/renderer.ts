@@ -1,5 +1,6 @@
 // 受け取った状態をDOMへ反映する描画処理
 import { isWaiting } from "../../shared/rules/waiting"
+import { triggerOrderEffectText } from "../../shared/rules/triggerOrderText"
 import type { HandUsageOption } from "../../shared/rules/handUsage"
 import { onlyColors } from "../../shared/rules/symbols"
 import { battlers } from "../../shared/rules/level"
@@ -1079,7 +1080,7 @@ export function render(view: GameView, ui: UiState): void {
             // 同時誘発の解決順（triggerOrder）は、カード名だけではどの効果か分からないので
             // 絵・名前・効果文を並べた札にする（2026-11-27 ユーザー指摘）
             const src = myPendingChoice.triggerOrder?.cards?.[i]
-            if (src) appendTriggerOrderCard(b, src)
+            if (src) appendTriggerOrderCard(b, src, view.you)
             else b.textContent = opt
             choiceOptionsEl.appendChild(b)
         }
@@ -1794,7 +1795,7 @@ function extractEffectExcerpt(card: CardData | null, processLabel: string, headi
 }
 
 // 同時誘発の解決順の札：左にカードの絵、右にカード名（太字）とその効果の文
-function appendTriggerOrderCard(b: HTMLButtonElement, src: { cardId: string; effectId?: string; targetCardId?: string }): void {
+function appendTriggerOrderCard(b: HTMLButtonElement, src: { cardId: string; effectId?: string; targetCardId?: string; ownerPid?: PlayerId }, you: PlayerId): void {
     const card = master(src.cardId)
     b.classList.add("trigger-order-card", "tip-card")
     b.dataset.cardId = src.cardId
@@ -1812,7 +1813,16 @@ function appendTriggerOrderCard(b: HTMLButtonElement, src: { cardId: string; eff
     body.className = "trigger-order-body"
     const name = document.createElement("span")
     name.className = "trigger-order-name"
-    name.textContent = card.name
+    // どれが相手のスピリットの効果か分かるように、持ち主を名前の前に出す（2026-12-19 ユーザー指摘）
+    if (src.ownerPid !== undefined) {
+        const owner = document.createElement("span")
+        const isOpp = src.ownerPid !== you
+        owner.className = `trigger-order-owner${isOpp ? " is-opp" : ""}`
+        owner.textContent = isOpp ? "相手" : "自分"
+        name.append(owner, document.createTextNode(card.name))
+    } else {
+        name.textContent = card.name
+    }
     const text = document.createElement("span")
     text.className = "trigger-order-text"
     text.textContent = triggerOrderEffectText(card, src.effectId)
@@ -1825,36 +1835,6 @@ function appendTriggerOrderCard(b: HTMLButtonElement, src: { cardId: string; eff
     }
     body.append(text)
     b.appendChild(body)
-}
-
-// 誘発の種類 → 印刷された見出しの語（shared/rules/effectHeading.ts と同じ対応）
-const TRIGGER_HEADINGS: Record<string, string> = {
-    onAttack: "アタック時",
-    onBlock: "ブロック時",
-    onSummon: "召喚時",
-    onDestroy: "破壊時",
-    onBattleEnd: "バトル終了時",
-    onBattleStart: "バトル時",
-}
-
-const KIND_TEXT_HINTS: Record<string, string> = {
-    reviveOnDestroy: "残る",
-    fieldEvent: "とき",
-}
-
-function triggerOrderEffectText(card: CardData, effectId?: string): string {
-    if (effectId !== undefined) {
-        const entry = card.effects.find((e) => e.id === effectId)
-        const trigger = entry !== undefined && "trigger" in entry ? entry.trigger : undefined
-        // 誘発の名前が無いエントリは、本文に必ず出る語で節を探す（ネクサスの「フィールドに残る」「〜が破壊されたとき」など）
-        const heading = trigger !== undefined ? TRIGGER_HEADINGS[trigger] : entry !== undefined ? KIND_TEXT_HINTS[entry.kind] : undefined
-        // 同じ見出しの効果が2つあるカードは、エントリの並び（＝印刷の順）で何番目かを見る
-        const same = (e: (typeof card.effects)[number]): boolean => (trigger !== undefined ? "trigger" in e && e.trigger === trigger : e.kind === entry?.kind)
-        const nth = card.effects.filter(same).findIndex((e) => e.id === effectId)
-        const excerpt = heading !== undefined ? extractEffectExcerpt(card, "", heading, Math.max(0, nth)) : null
-        if (excerpt !== null) return excerpt
-    }
-    return card.effect
 }
 
 function renderPendingChoiceBanner(

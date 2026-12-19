@@ -113,7 +113,7 @@ export function doActivateAbility(
     if (effect.cost === undefined) {
         log(state, `${player.name}の${getCard(inst.cardId).name}の効果を発動した。`)
     } else if ("exhaustSelf" in effect.cost) {
-        exhaustSpirit(state, pid, host)
+        exhaustSpirit(state, pid, host, { kind: "cost", actorPid: pid, sourceType: undefined })
         log(
             state,
             `${player.name}の${getCard(inst.cardId).name}の効果を発動した。（このスピリットを疲労）`,
@@ -164,7 +164,7 @@ export function doActivateAbility(
         const chosen =
             candidates.find((s) => s.instanceId === chosenCost?.instanceId) ??
             candidates.reduce((min, s) => (effectiveBp(state, pid, s) < effectiveBp(state, pid, min) ? s : min))
-        exhaustSpirit(state, pid, chosen)
+        exhaustSpirit(state, pid, chosen, { kind: "cost", actorPid: pid, sourceType: undefined })
         log(
             state,
             `${player.name}の${getCard(inst.cardId).name}の効果を発動した。（${getCard(chosen.cardId).name}を疲労）`,
@@ -173,7 +173,7 @@ export function doActivateAbility(
         // 手札1枚を破棄し、このスピリット自身を疲労させる。対話モードでは破棄する1枚を持ち主が選び、非対話は末尾
         const cardId = player.hand.splice(chosenCost?.cardIndex ?? player.hand.length - 1, 1)[0]!
         player.trashCards.push(cardId)
-        exhaustSpirit(state, pid, host)
+        exhaustSpirit(state, pid, host, { kind: "cost", actorPid: pid, sourceType: undefined })
         log(
             state,
             `${player.name}の${getCard(inst.cardId).name}の効果を発動した。（手札の${getCard(cardId).name}を破棄し、このスピリットを疲労）`,

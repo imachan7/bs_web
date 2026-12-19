@@ -331,7 +331,7 @@ export function applyTenshoSubstitute(
         returnSpiritToHand(state, ownerPid, inst)
     } else {
         log(state, `【転召】${getCard(inst.cardId).name}は疲労し、コアをそのまま維持した。`)
-        exhaustSpirit(state, ownerPid, inst)
+        exhaustSpirit(state, ownerPid, inst, { kind: "rule", actorPid: ownerPid, sourceType: undefined })
     }
     fireTenshoEvent(state, ownerPid, inst)
 }

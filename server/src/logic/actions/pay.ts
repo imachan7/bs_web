@@ -1424,7 +1424,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             return
         }
         if (ctx.chosenOption === undefined || ctx.chosenOption === "疲労して肩代わりする") {
-            exhaustNexus(state, owner, assist.nexus, owner, srcType)
+            exhaustNexus(state, owner, assist.nexus, { kind: "cost", actorPid: owner, sourceType: srcType })
             assistExhaustedId = assist.nexus.instanceId
             log(state, `${getCard(assist.nexus.cardId).name}を疲労させ、${assist.amount}コスト支払ったものとして扱った。`)
             // 肩代わりで0コストになったら払わない

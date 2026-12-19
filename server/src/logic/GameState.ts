@@ -590,7 +590,7 @@ export function resolveInOrder<T>(
 function triggerOrderSourceCard(
     state: GameState,
     frames: ResumeFrame[],
-): { cardId: string; effectId?: string; targetCardId?: string } | null {
+): { cardId: string; effectId?: string; targetCardId?: string; ownerPid?: PlayerId } | null {
     const first = frames.find((f): f is Extract<ResumeFrame, { kind: "action" }> => f.kind === "action")
     if (!first) return null
     const src = triggerOrderSource(state, first)
@@ -601,29 +601,42 @@ function triggerOrderSourceCard(
     return watched && first.levelRecheck?.instanceId !== watched.instanceId && watched.cardId !== src.cardId ? { ...src, targetCardId: watched.cardId } : src
 }
 
-function triggerOrderSource(state: GameState, first: Extract<ResumeFrame, { kind: "action" }>): { cardId: string; effectId?: string } | null {
+// 順番選択の札に「自分の／相手の」を出すための発生源の持ち主（2026-12-19 ユーザー指摘）
+function instanceOwnerPid(state: GameState, instanceId: string | null | undefined): PlayerId | undefined {
+    if (instanceId === null || instanceId === undefined) return undefined
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const f = state.players[pid].field
+        if ([...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves, ...f.magics].some((x) => x.instanceId === instanceId)) return pid
+    }
+    return undefined
+}
+
+function triggerOrderSource(state: GameState, first: Extract<ResumeFrame, { kind: "action" }>): { cardId: string; effectId?: string; ownerPid?: PlayerId } | null {
+    const ownerPid = instanceOwnerPid(state, first.levelRecheck?.instanceId) ?? instanceOwnerPid(state, first.selfInstanceId) ?? first.actorPid ?? first.burst?.pid
+    const withOwner = <T extends { cardId: string; effectId?: string }>(src: T): T & { ownerPid?: PlayerId } =>
+        ownerPid !== undefined ? { ...src, ownerPid } : src
     // 誘発のフレームは発生源（合体中のブレイヴならブレイヴ自身）と効果を levelRecheck に持っている
     if (first.levelRecheck !== undefined) {
         const src = findInstanceAnywhere(state, first.levelRecheck.instanceId)
-        if (src) return { cardId: src.cardId, effectId: first.levelRecheck.effectId }
+        if (src) return withOwner({ cardId: src.cardId, effectId: first.levelRecheck.effectId })
     }
     // 破壊の列の項目（「フィールドに残る」・【不死】など）は、フレームの持ち主が破壊されたスピリットなので、アクションが持つ効果・カードを先に見る
     const a = first.action as { effectId?: unknown; cardId?: unknown }
     const effectId = typeof a.effectId === "string" ? a.effectId : first.effectId
     if (effectId !== undefined) {
         const m = /^(.+)-e\d+$/.exec(effectId)
-        if (m && CARD_DB.has(m[1]!)) return { cardId: m[1]!, effectId }
+        if (m && CARD_DB.has(m[1]!)) return withOwner({ cardId: m[1]!, effectId })
     }
-    if (typeof a.cardId === "string" && CARD_DB.has(a.cardId)) return { cardId: a.cardId }
+    if (typeof a.cardId === "string" && CARD_DB.has(a.cardId)) return withOwner({ cardId: a.cardId })
     const self = first.selfInstanceId !== null ? findInstanceAnywhere(state, first.selfInstanceId) : undefined
     // 破壊されたカード自身の『破壊時』『バトルで破壊されたとき』は、そのカードの該当する最初のエントリの文を出す
     const ownTrigger = first.action.type === "resolveOwnDestroyTriggers" ? "onDestroy" : first.action.type === "resolveOwnBattleLoseTriggers" ? "onBattleLose" : first.action.type === "resolveOwnVanishTriggers" ? "onVanish" : undefined
     if (self && ownTrigger !== undefined) {
         const entry = getCard(self.cardId).effects.find((e) => "trigger" in e && e.trigger === ownTrigger)
-        if (entry) return { cardId: self.cardId, effectId: entry.id }
+        if (entry) return withOwner({ cardId: self.cardId, effectId: entry.id })
     }
-    if (self) return { cardId: self.cardId, ...(first.effectId !== undefined ? { effectId: first.effectId } : {}) }
-    if (first.burst) return { cardId: first.burst.cardId, ...(first.effectId !== undefined ? { effectId: first.effectId } : {}) }
+    if (self) return withOwner({ cardId: self.cardId, ...(first.effectId !== undefined ? { effectId: first.effectId } : {}) })
+    if (first.burst) return withOwner({ cardId: first.burst.cardId, ...(first.effectId !== undefined ? { effectId: first.effectId } : {}) })
     return null
 }
 

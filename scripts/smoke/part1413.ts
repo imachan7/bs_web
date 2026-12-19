@@ -148,7 +148,7 @@ console.log("=== F1 動く：赤のバーストで025-2の疲労と赤シンボ�
     put(s, "p1", "BS33-025", 1)
     const mine = put(s, "p1", "BS33-021", 1) // 緑シンボルだけ
     const foe = put(s, "p2", VANILLA, 1)
-    assert(activateBurstCard(s, "p1", RED_BURST, true), "赤のバーストを発動する")
+    assert(activateBurstCard(s, "p1", RED_BURST, "set", true), "赤のバーストを発動する")
     assert(foe.isRested, "相手のスピリット1体が疲労した")
     // 赤シンボル追加の置き先を選ぶ
     assert(s.pendingChoice?.candidates?.includes(mine.instanceId) === true, "自分のスピリットを選べる")
@@ -162,7 +162,7 @@ console.log("=== F1 動かない：赤でないバーストでは疲労だけ起
     put(s, "p1", "BS33-025", 1)
     const mine = put(s, "p1", "BS33-021", 1)
     const foe = put(s, "p2", VANILLA, 1)
-    assert(activateBurstCard(s, "p1", GREEN_BURST, true), "緑のバーストを発動する")
+    assert(activateBurstCard(s, "p1", GREEN_BURST, "set", true), "緑のバーストを発動する")
     assert(foe.isRested, "相手のスピリット1体が疲労した")
     assert(!instanceSymbolColors(mine).includes("red"), "赤シンボルは追加されない")
     assert(!s.pendingChoice, "選択待ちは残らない")

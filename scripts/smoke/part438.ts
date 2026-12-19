@@ -75,10 +75,10 @@ console.log("=== 1. coreFloorByCost byOpponentOnly：相手の減少は床で止
         assert(coreFloorFor(s, target1, "p1", "p2") === 1, "相手が減らす場合はLv1コア(1)が床になる")
         assert(coreFloorFor(s, target1, "p1", "p1") === 0, "自分が減らす場合は床が無い")
 
-        const removedByOpponent = removeCores(s, "p1", target1, 10, "p2")
+        const removedByOpponent = removeCores(s, "p1", target1, 10, { kind: "effect", actorPid: "p2", sourceType: undefined, sourceColors: undefined, sourceInstanceId: undefined, sourceCardId: undefined, extraSourceTypes: undefined, scope: "area" })
         assert(removedByOpponent === 4 && target1.cores === 1, "相手による除去は床(1個)で止まる")
 
-        const removedByOwner = removeCores(s, "p1", target2, 10, "p1")
+        const removedByOwner = removeCores(s, "p1", target2, 10, { kind: "effect", actorPid: "p1", sourceType: undefined, sourceColors: undefined, sourceInstanceId: undefined, sourceCardId: undefined, extraSourceTypes: undefined, scope: "area" })
         assert(removedByOwner === 5, "自分による除去は床を無視してすべて取り除ける")
         assert(!s.players.p1.field.spirits.includes(target2), "維持コアを下回ったので消滅した")
     })

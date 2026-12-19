@@ -168,11 +168,7 @@
             "from": "self",
             "to": "instance",
             "target": "one",
-            "filter": {
-              "kinds": [
-                "spirit"
-              ]
-            }
+            "destKind": "spirit"
           },
           "then": {
             "type": "timedEffect",

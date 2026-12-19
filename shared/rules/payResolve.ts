@@ -808,11 +808,16 @@ export function moveSoulCoreDestinationCandidatesShared(
     const player = board.players[owner]
     const soul = player.soulCore
     if (!soul) return []
+    if (action.target === "self") {
+        return (self ? [self] : []).filter((inst) => !(soul.zone === "instance" && soul.instanceId === inst.instanceId))
+    }
+    // 置き先の母集団は destKind で決める（"spirit" はネクサスを含めない。#1620）
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-    const ownInstances: CardInstance[] = [...player.field.spirits, ...player.field.nexuses]
-    return (action.target === "self" ? (self ? [self] : []) : ownInstances.filter((inst) => matchesTarget(board, owner, inst, filter, self?.instanceId))).filter(
-        (inst) => !(soul.zone === "instance" && soul.instanceId === inst.instanceId),
-    )
+    const ownInstances: CardInstance[] =
+        action.destKind === "spiritOrNexus" ? [...player.field.spirits, ...player.field.nexuses] : [...player.field.spirits]
+    return ownInstances
+        .filter((inst) => matchesTarget(board, owner, inst, filter, self?.instanceId))
+        .filter((inst) => !(soul.zone === "instance" && soul.instanceId === inst.instanceId))
 }
 
 function moveCoresFromSpiritPayableShared(

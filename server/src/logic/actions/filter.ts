@@ -15,6 +15,8 @@ import type { EffectAttempt } from "../../../../shared/rules"
 import { effectiveBp, iceWallColorsOf, instAllCosts, matchesFamilyFilter, matchesTarget, battlers } from "../../../../shared/rules"
 import { currentLevel, findInstanceAnywhere, getCard } from "../GameState"
 import type { ActionCtx } from "./types"
+import type { ExhaustCause } from "../exhaustGate"
+import type { CoreRemovalCause } from "../coreRemoval"
 import { countEffectCounter } from "../EffectModules"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { lastMovedOf, lastTargetsOf } from "../record"
@@ -39,6 +41,47 @@ export function attemptOf(
         ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}),
         ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}),
         ...(extra?.ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}),
+    }
+}
+
+// 疲労・コア除去の入口へ渡す原因を ActionCtx から組み立てる（#1641）。
+// 発生源の色・種別・個体は ctx が持つものをそのまま運び、currentEffectSource から補完しない。
+// scope は attemptOf と同じく呼び出し側が決める
+export function exhaustCauseOf(
+    ctx: ActionCtx,
+    scope: "targeted" | "area",
+    extra?: {
+        bofu?: { pid: import("../../type").PlayerId; instanceId: string | undefined }
+        // 【暴風】のように実行者・発生源種別が ctx と違う経路だけ上書きする
+        actorPid?: import("../../type").PlayerId
+        sourceType?: import("../../type").CardType
+    },
+): ExhaustCause {
+    return {
+        kind: "effect",
+        source: {
+            actorPid: extra?.actorPid ?? ctx.owner,
+            sourceType: extra?.sourceType ?? ctx.srcType,
+            sourceColors: ctx.srcColors,
+            sourceInstanceId: ctx.srcInstanceId,
+            sourceCardId: ctx.sourceCardId,
+            extraSourceTypes: ctx.srcExtraTypes,
+            scope,
+        },
+        ...(extra?.bofu !== undefined ? { bofu: extra.bofu } : {}),
+    }
+}
+
+export function coreCauseOf(ctx: ActionCtx, scope: "targeted" | "area"): CoreRemovalCause {
+    return {
+        kind: "effect",
+        actorPid: ctx.owner,
+        sourceType: ctx.srcType,
+        sourceColors: ctx.srcColors,
+        sourceInstanceId: ctx.srcInstanceId,
+        sourceCardId: ctx.sourceCardId,
+        extraSourceTypes: ctx.srcExtraTypes,
+        scope,
     }
 }
 
