@@ -5232,5 +5232,122 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS37-X05",
+    "name": "申の十二神皇ハヌマーリン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "神皇",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットの召喚時』\n自分のリザーブの[ソウルコア]を自分のライフに置ける。\nLv1･Lv2･Lv3『お互いのアタックステップ』\n自分の手札の【アクセル】をコストを支払わずに使用できる。\nそうしたとき、手元に置かずに、コストを支払わずに召喚できる。\n【封印中】\nLv3『自分のアタックステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットがアタックしている間、Lv1/Lv2の相手のスピリットすべてはブロックできない。",
+    "effects": [
+      {
+        "id": "BS37-X05-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "keyword": "fuuin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "reserve",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "BS37-X05-e2",
+        "kind": "magicFreeGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "allAccelHand",
+        "summonInsteadOfTegamoto": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS37-X05-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "allOf": [
+            {
+              "soulCoreIn": {
+                "whose": "own",
+                "zone": "life"
+              }
+            },
+            {
+              "ownAttackerMatches": {
+                "family": [
+                  "神皇",
+                  "十冠"
+                ]
+              }
+            }
+          ]
+        },
+        "target": "opponentAll",
+        "filter": {
+          "level": [
+            1,
+            2
+          ]
+        },
+        "constraint": {
+          "type": "cantBlock"
+        }
+      }
+    ]
   }
 ]

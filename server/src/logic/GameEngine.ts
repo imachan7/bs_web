@@ -16,7 +16,7 @@ import { doSummonFromTegamoto } from "./tegamotoSummon"
 import { presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 import { doTrashSummon } from "./trashSummon"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
-import { exSymbolsOfTrashCard, findSokuFreeSummonSource, handAbilityEffectiveCost, selfSetCost, summonSurcharge } from "../../../shared/cost"
+import { exSymbolsOfTrashCard, findAccelFreeGrant, findSokuFreeSummonSource, handAbilityEffectiveCost, selfSetCost, summonSurcharge } from "../../../shared/cost"
 import { beginMagicUse, finishMagicUseOrDefer } from "./magic/inUse"
 import { bindMagicUseId } from "./magic/usedTriggers"
 import type { CardInstance, Color, EffectAction, EffectDef, GameAction, GameState, PaySource, PlayerId } from "../type"
@@ -1166,6 +1166,7 @@ function doUseHandAbility(
     }
 
     if ("pay" in effect.cost) {
+        const accelFree = findAccelFreeGrant(state, pid, card)
         const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card)
         payCostWithSoul(state, pid, cost, paySources, 0, paySoulCoreFromReserve)
         player.hand.splice(handIndex, 1)
@@ -1173,7 +1174,7 @@ function doUseHandAbility(
         const magicUseId = beginMagicUse(state, pid, cardId)
         log(state, `${player.name}は手札の${card.name}の効果を使用した。（コスト${cost}）`)
         // 本文に「〜することで」がある場合は確認を出して断れるようにするため、markPayConfirmed は掛けない（Q1006）
-        const boundAction = bindMagicUseId(effect.action, magicUseId)
+        const boundAction = bindMagicUseId(effect.action, magicUseId, accelFree?.summonInsteadOfTegamoto ? true : undefined)
         const srcType = effect.asSpiritEffect ? "spirit" : card.type
         resolveAction(state, pid, null, boundAction, undefined, card.colors, srcType, undefined, undefined, cardId, undefined, undefined, undefined, "accel")
         finishMagicUseOrDefer(state, magicUseId)
