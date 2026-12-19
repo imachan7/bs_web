@@ -29,6 +29,7 @@ import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, 
 import { countSymbols, handSizeOf, instanceSymbolCount, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { cardNameContains, fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
+import { matchesPick } from "./cardPick"
 import { countNexusesWeighted } from "./nexusCount"
 
 // ---- 常時BP修正（オーラ）と実効BP ----
@@ -226,6 +227,9 @@ export function countAuraCounter(
         return board.players[sourcePid].field.magics.filter(
             (m) => typeTag === undefined || (card(m.cardId).typeTags?.includes(typeTag) ?? false),
         ).length
+    }
+    if ("ownTegamotoCards" in counter) {
+        return board.players[sourcePid].tegamoto.filter((id) => matchesPick(id, counter.ownTegamotoCards)).length
     }
     // { enemyCost: {max,min} }：相手フィールドのコスト条件を満たすスピリット数
     if ("enemyCost" in counter) {
