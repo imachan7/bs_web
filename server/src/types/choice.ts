@@ -83,14 +83,23 @@ export type EventBurstCheck = {
     handCardIds?: string[]
 }
 
+// バーストのカードの出どころ。thenPay・発動コストの「手札にあるカード」のコスト増減（BS18-060）は
+// hand のときだけ効くので、出どころなしを許さず必ず運ぶ（#1626）
+export type BurstOrigin = "set" | "uHand" | "hand" | "trash" | "revealed" // uHand＝【Uハンド】宣言（スロットに触れない）、hand＝手札からバーストエリア経由の直接発動
+// burstFinish フレームの経路。宣言の適用（uHand・trash はスロットに触れない）と直接発動（エリア経由で後始末する）と
+// 手札のバースト効果の発揮（発動ではない）で後始末が違うので、経路ごとに出どころを持つ
+export type BurstFinishOrigin =
+    | { route: "declared"; origin: "set" | "uHand" | "trash" }
+    | { route: "direct"; origin: BurstOrigin }
+    | { route: "handUse" }
+
 // 発動を宣言したバースト（BURST.md §1.4「宣言と適用は別の時点」）。適用は applyDeclaredBursts が、以降に解決する効果が無くなってから行う。
 // 効果の条件・発揮できない・税は適用の時点で判定するので、ここには出来事の情報だけを持つ
 export type DeclaredBurst = {
     pid: PlayerId
     cardId: string
     event: FieldEvent // 一致したバースト効果の event
-    fromHand?: true // 【Uハンド】で手札から発動した宣言。適用・後始末はスロットを見ない
-    fromTrash?: true // 破棄されたセット中のバーストの宣言（BS28・BS34-054-3）。カードは既にトラッシュにあるので、適用・後始末はスロットを見ない
+    origin: "set" | "uHand" | "trash" // uHand＝【Uハンド】で手札から、trash＝破棄されたセット中のバースト（BS28・BS34-054-3）。どちらも適用・後始末はスロットを見ない
     cardOwnerPid?: PlayerId // 発動者（pid）とカードの持ち主が異なる場合の持ち主（BS34-054-3）。省略時は pid
     stayInTrash?: true // 発動したカードをトラッシュから移動させない（自己移動・thenPay・手札戻しを抑止。Q5714・Q5716・Q5717）
     targetInstanceId?: string
@@ -594,7 +603,7 @@ export interface PendingChoice {
         burstPid: PlayerId
         cardId: string
         magicNegateSourceId?: string // magicNegate(alsoBurst:true) の確認待ちのときだけ発生源 instanceId を持つ（BS36-XX01）
-        resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true; treatOwnLifeAs?: number; burstTrackId?: string }
+        resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; origin: BurstOrigin; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true; treatOwnLifeAs?: number; burstTrackId?: string }
     }
     burstNegateChecked?: true
     burstThenPay?: {
@@ -784,7 +793,11 @@ export type ResumeFrame =
           byOpponentEffect: boolean // 同上（byOpponentEffectOnly）。相手によって破壊された（効果 or バトル敗北）か。BS12-005星角獣ユニゴーント
           sourceInstanceId?: string // 同上。その効果を発揮したスピリットのインスタンスID（DestroyContext.sourceInstanceId）
       }
-    | { kind: "burstFinish"; stage: "finish" | "settle" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; thenPay?: "main" | "flash"; colorless?: true; toHand?: true; handUse?: true; fromHand?: true; fromTrash?: true; cardOwnerPid?: PlayerId; stayInTrash?: true; via?: "kido"; viaSourceType?: CardType; conditionFailed?: true; drawBaseline?: number; burstEffectId?: string; before: string[]; trashBefore?: string[]; trashReturnOnly?: true } // trashBefore＝発動開始時点の持ち主のトラッシュ（trashReturnOnOwnBurstActivated 用。BSC15-003）。trashReturnOnly＝場の『自分のバースト発動後』誘発の選択待ちで後回しにしたトラッシュ戻しだけを行う再開
+    // trashBefore＝発動開始時点の持ち主のトラッシュ（trashReturnOnOwnBurstActivated 用。BSC15-003）。
+    // origin は必須（handUse＝手札のバースト効果を発揮する操作で、発動ではない）。trashReturnOnly は
+    // 場の『自分のバースト発動後』誘発の選択待ちで後回しにしたトラッシュ戻しだけを行う再開で、thenPay も後始末も無い
+    | { kind: "burstFinish"; stage: "finish" | "settle" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; origin: BurstFinishOrigin; thenPay?: "main" | "flash"; colorless?: true; toHand?: true; cardOwnerPid?: PlayerId; stayInTrash?: true; via?: "kido"; viaSourceType?: CardType; conditionFailed?: true; drawBaseline?: number; burstEffectId?: string; before: string[]; trashBefore?: string[]; trashReturnOnly?: never }
+    | { kind: "burstFinish"; stage: "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; before: string[]; trashBefore: string[]; trashReturnOnly: true }
     | {
           // 戻す待機のカードを移した後の通知（バーストとしてセットした）の続き。移動はすでに済んでいる
           kind: "bounceFlush"

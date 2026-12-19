@@ -740,6 +740,16 @@ export function hasSummonedExhaustGrant(state: GameState, ownerPid: PlayerId, su
             const pt = effect.phaseTurn
             if (pt && (state.phase !== pt.phase || (pt.turn !== "both" && (pt.turn === "own") !== (state.turnPlayer === ownerPid)))) continue
             if (effect.filter && !matchesTarget(state, opponentOf(ownerPid), summoned, effect.filter, source.instanceId)) continue
+            // この疲労も発生源の効果なので装甲系統・効果耐性を判定する（#1627 と同型）
+            if (boardResistanceAgainst(state, opponentOf(ownerPid), summoned, {
+                op: "exhaust",
+                scope: "area",
+                actorPid: ownerPid,
+                sourceType: getCard(source.cardId).type,
+                sourceColors: instColors(source),
+                sourceInstanceId: source.instanceId,
+                sourceCardId: source.cardId,
+            })) continue
             noteCoverage(effect, "summonedExhaustGrant")
             return true
         }

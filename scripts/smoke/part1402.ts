@@ -171,7 +171,7 @@ console.log("=== F28 条件1：置くコアの合計はリザーブを超えな�
     setBurst(s, "p1", "BS32-054")
     const cardsBefore = countCards(s)
     const coresBefore = totalCores(s, "p1")
-    assert(activateBurstCard(s, "p1", "BS32-054", true), "054のSバーストを発動する")
+    assert(activateBurstCard(s, "p1", "BS32-054", "set", true), "054のSバーストを発動する")
     answer(s, "p1", "手札から選ぶ")
     answerCard(s, "p1", 0)
     answerCard(s, "p1", 0) // 手札が空になったのでトラッシュの候補が直接出る
@@ -199,7 +199,7 @@ console.log("=== F28：リザーブ0個でも場のコアを1枚ずつ置くコ�
     setBurst(s, "p1", "BS32-054")
     const cardsBefore = countCards(s)
     const coresBefore = totalCores(s, "p1")
-    assert(activateBurstCard(s, "p1", "BS32-054", true), "054のSバーストを発動する")
+    assert(activateBurstCard(s, "p1", "BS32-054", "set", true), "054のSバーストを発動する")
     answer(s, "p1", "手札から選ぶ")
     answerCard(s, "p1", 0)
     answerCard(s, "p1", 0)
@@ -281,7 +281,7 @@ for (const from of ["hand", "burst"] as const) {
     else setBurst(s, "p1", "BS32-071")
     const coresBefore = totalCores(s, "p1")
     if (from === "hand") resolveAction(s, "p1", null, { type: "deployNexus", from: "hand" } as never)
-    else assert(activateBurstCard(s, "p1", "BS32-071", true), "071のSバーストを発動する")
+    else assert(activateBurstCard(s, "p1", "BS32-071", "set", true), "071のSバーストを発動する")
     if (s.pendingChoice?.cardIndices) answerCard(s, "p1", 0)
     answer(s, "p1", "コア1個（Lv1）")
     const nexus = s.players.p1.field.nexuses[0]
@@ -320,7 +320,7 @@ console.log("=== F28 条件2：配置時効果は全部出た後に選んだ順�
     s.players.p1.hand = [TEST_DEPLOY_CHOICE, TEST_DEPLOY_DRAW]
     setBurst(s, "p1", "BS32-054")
     const handBefore = s.players.p1.hand.length
-    assert(activateBurstCard(s, "p1", "BS32-054", true), "054のSバーストを発動する")
+    assert(activateBurstCard(s, "p1", "BS32-054", "set", true), "054のSバーストを発動する")
     answerCard(s, "p1", 0)
     answerCard(s, "p1", 1)
     answer(s, "p1", "コア0個（Lv1）")
@@ -342,14 +342,14 @@ console.log("=== F28 動かない：0枚でも召喚だけ行う／途中で終�
 {
     const s = game("1402-f28-zero")
     setBurst(s, "p1", "BS32-054")
-    assert(activateBurstCard(s, "p1", "BS32-054", true), "ネクサスが無くても発動できる")
+    assert(activateBurstCard(s, "p1", "BS32-054", "set", true), "ネクサスが無くても発動できる")
     answer(s, "p1", "コア1個（Lv1）")
     assert(spiritIds(s, "p1").includes("BS32-054") && nexusIds(s, "p1").length === 0, "配置0枚で召喚だけ行う")
 
     const s2 = game("1402-f28-decline")
     s2.players.p1.hand = ["BS32-071"]
     setBurst(s2, "p1", "BS32-054")
-    assert(activateBurstCard(s2, "p1", "BS32-054", true), "054を発動する")
+    assert(activateBurstCard(s2, "p1", "BS32-054", "set", true), "054を発動する")
     skip(s2, "p1")
     answer(s2, "p1", "コア1個（Lv1）")
     assert(spiritIds(s2, "p1").includes("BS32-054") && nexusIds(s2, "p1").length === 0, "配置を断っても召喚は行う")
@@ -467,7 +467,7 @@ console.log("=== F27：配置を止められたらトラッシュへ行く ===")
     const s = game("1402-f27-denied")
     setBurst(s, "p1", TEST_NO_FREE)
     const cardsBefore = countCards(s)
-    assert(activateBurstCard(s, "p1", TEST_NO_FREE, true), "配置禁止ネクサスのSバーストを発動する")
+    assert(activateBurstCard(s, "p1", TEST_NO_FREE, "set", true), "配置禁止ネクサスのSバーストを発動する")
     assert(nexusIds(s, "p1").length === 0, "配置されない")
     assert(s.players.p1.trashCards.includes(TEST_NO_FREE), "トラッシュへ行く")
     assert(s.players.p1.burst === null, "セット枠は空になる")

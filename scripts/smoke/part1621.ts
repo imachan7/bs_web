@@ -125,12 +125,12 @@ console.log("=== 3. BS36-052 癸の爆獣バビレーサー（ownAttackerMatches
     s.battle = null
     assert(handleAction(s, "p1", { type: "attack", instanceId: b.instanceId }) === null, "十冠でアタック宣言")
     assert(burstActivationCostActive(s, "p2"), "封印中Lv2＋十冠アタック中はバースト発動コスト有効")
-    assert(burstActivationFee(s, "p2", BURST_CARD) === getCard(BURST_CARD).cost, "軽減なしならカードコストそのまま要求")
+    assert(burstActivationFee(s, "p2", BURST_CARD, "set") === getCard(BURST_CARD).cost, "軽減なしならカードコストそのまま要求")
 
     // コア不足なら発動不可（Q5923）
     s.players.p2.reserve = 0
     s.players.p2.field.spirits = []
-    assert(burstFeeUnpayable(s, "p2", BURST_CARD), "Q5923: コア不足なら発動不可")
+    assert(burstFeeUnpayable(s, "p2", BURST_CARD, "set"), "Q5923: コア不足なら発動不可")
 
     // Lv1 に下がると不成立
     b.cores = 1

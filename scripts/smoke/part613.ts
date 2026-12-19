@@ -153,7 +153,7 @@ console.log("=== 068-1. 払えば効果が出る ===")
     const s = burstGame("b1", true)
     const trash0 = s.players.p2.trashCores
     const h0 = s.players.p2.hand.length
-    activateBurstCard(s, "p2", BURST_CARD)
+    activateBurstCard(s, "p2", BURST_CARD, "set")
     const pc = s.pendingChoice
     assert(pc !== null && pc.pid === "p2", `発動者p2が聞かれる（実際: ${String(pc?.pid)}）`)
     handleAction(s, "p2", { type: "resolveChoice", option: "発動する" })
@@ -168,7 +168,7 @@ console.log("=== 068-2. 払わなければ効果は出ずバーストはトラ�
 {
     const s = burstGame("b2", true)
     const h0 = s.players.p2.hand.length
-    activateBurstCard(s, "p2", BURST_CARD)
+    activateBurstCard(s, "p2", BURST_CARD, "set")
     handleAction(s, "p2", { type: "resolveChoice" })
     assert(s.pendingChoice === null, "選択待ちは終わる")
     assert(s.players.p2.hand.length === h0 && s.players.p2.reserve === 12, "ドローされず、コアも動かない")
@@ -181,7 +181,7 @@ console.log("=== 068-2b. 断ったら thenPay の支払い確認も出ない／�
     const THEN_PAY: EffectDef[] = [BURST_DRAW2_THEN, { id: "T-m2", kind: "magic", timing: "main", action: { type: "draw", count: 1 } }]
     const s = burstGame("b2b", true)
     setEffects(BURST_CARD, THEN_PAY)
-    activateBurstCard(s, "p2", BURST_CARD)
+    activateBurstCard(s, "p2", BURST_CARD, "set")
     const prompt = s.pendingChoice?.prompt ?? ""
     assert(prompt.startsWith("焔竜の城塞都市：") && prompt.endsWith("置きますか？"), `確認文に税の内容が入る（実際: ${prompt}）`)
     handleAction(s, "p2", { type: "resolveChoice" })
@@ -189,7 +189,7 @@ console.log("=== 068-2b. 断ったら thenPay の支払い確認も出ない／�
     restore()
     const t = burstGame("b2c", true)
     setEffects(BURST_CARD, THEN_PAY)
-    activateBurstCard(t, "p2", BURST_CARD)
+    activateBurstCard(t, "p2", BURST_CARD, "set")
     handleAction(t, "p2", { type: "resolveChoice", option: "発動する" })
     assert(t.pendingChoice !== null, "払えば thenPay の確認が出る")
     restore()
@@ -200,7 +200,7 @@ console.log("=== 068-3. リザーブ1個なら聞かれずに不発 ===")
     const s = burstGame("b3", true)
     s.players.p2.reserve = 1
     const h0 = s.players.p2.hand.length
-    activateBurstCard(s, "p2", BURST_CARD)
+    activateBurstCard(s, "p2", BURST_CARD, "set")
     assert(s.pendingChoice === null, "聞かれない")
     assert(s.players.p2.hand.length === h0 && s.players.p2.trashCards.includes(BURST_CARD), "不発でバーストはトラッシュへ")
     restore()
@@ -210,7 +210,7 @@ console.log("=== 068-4. メインステップの発動には掛からない ==="
 {
     const s = burstGame("b4", false, "main")
     const h0 = s.players.p2.hand.length
-    activateBurstCard(s, "p2", BURST_CARD)
+    activateBurstCard(s, "p2", BURST_CARD, "set")
     assert(s.players.p2.hand.length === h0 + 2 && s.players.p2.reserve === 12, "税なしで効果が出る")
     restore()
 }
@@ -220,12 +220,12 @@ console.log("=== 068-5. ネクサスが場に無ければ掛からない／非�
     const s = burstGame("b5", false)
     s.players.p1.field.nexuses = []
     const h0 = s.players.p2.hand.length
-    activateBurstCard(s, "p2", BURST_CARD)
+    activateBurstCard(s, "p2", BURST_CARD, "set")
     assert(s.players.p2.hand.length === h0 + 2 && s.players.p2.reserve === 12, "ネクサスが無ければ税なし")
     restore()
     const t = burstGame("b6", false)
     const t0 = t.players.p2.hand.length
-    activateBurstCard(t, "p2", BURST_CARD)
+    activateBurstCard(t, "p2", BURST_CARD, "set")
     assert(t.players.p2.hand.length === t0 + 2 && t.players.p2.reserve === 10, "非対話は自動で2個払って効果が出る")
     restore()
 }

@@ -134,7 +134,7 @@ console.log("=== N1② 起導で発動したときだけ「起導で発動して
     const s2 = game("1390-via-normal")
     setBurst(s2, "p1", TEST_SBURST)
     const hand2 = s2.players.p1.hand.length
-    assert(activateBurstCard(s2, "p1", TEST_SBURST, true), "起導でない条件無視発動")
+    assert(activateBurstCard(s2, "p1", TEST_SBURST, "set", true), "起導でない条件無視発動")
     assert(s2.players.p1.hand.length === hand2 + 1, "通常経由では条件部分は起きず後続だけ起きて1枚引く（Q453）")
 }
 console.log("=== N1③ 消滅したら後続は落ちる（対話なし：runThen の経路） ===")

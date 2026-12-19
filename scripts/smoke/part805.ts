@@ -70,7 +70,7 @@ console.log("=== E3: activateBurstCard 経由（効果でめくった発動）�
     const s = game("e3", true)
     put(s, "p1", BLD, 1)
     const yashi = put(s, "p1", YASHI, 1)
-    activateBurstCard(s, "p2", HYOGAN, true)
+    activateBurstCard(s, "p2", HYOGAN, "set", true)
     const pc = s.pendingChoice
     assert(pc !== null && pc.pid === "p1" && pc.burstNegate !== undefined, "052 の持ち主 p1 に確認が出る")
     assert(act(s, "p1", { type: "resolveChoice", instanceId: yashi.instanceId }) === null, "破壊を選ぶ")
@@ -82,7 +82,7 @@ console.log("=== E4: activateBurstCard 経由：断れば普通に解決 ===")
     const s = game("e4", true)
     put(s, "p1", BLD, 1)
     const yashi = put(s, "p1", YASHI, 1)
-    activateBurstCard(s, "p2", HYOGAN, true)
+    activateBurstCard(s, "p2", HYOGAN, "set", true)
     assert(act(s, "p1", { type: "resolveChoice" }) === null, "断る")
     let guard = 0
     while (s.pendingChoice && guard++ < 5) {
@@ -97,7 +97,7 @@ console.log("=== E5: activateBurstCard 経由・非対話：自動で無効 ==="
     const s = game("e5", false)
     put(s, "p1", BLD, 1)
     const yashi = put(s, "p1", YASHI, 1)
-    activateBurstCard(s, "p2", HYOGAN, true)
+    activateBurstCard(s, "p2", HYOGAN, "set", true)
     assert(!has(s, "p1", yashi.instanceId) && s.players.p2.life === 5 && s.players.p2.trashCards.includes(HYOGAN) && s.players.p2.burst === null, "異合が破壊され、バーストは無効")
 }
 console.log("=== E6: アタックステップ以外では無効にしない ===")
@@ -105,7 +105,7 @@ console.log("=== E6: アタックステップ以外では無効にしない ==="
     const s = game("e6", false, "main")
     put(s, "p1", BLD, 1)
     const yashi = put(s, "p1", YASHI, 1)
-    activateBurstCard(s, "p2", HYOGAN, true)
+    activateBurstCard(s, "p2", HYOGAN, "set", true)
     assert(has(s, "p1", yashi.instanceId) && s.players.p2.life === 6, "メインステップなので無効にならない（効果が起きる）")
 }
 console.log("すべてのチェックに合格しました 🎉（part805）")

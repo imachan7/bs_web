@@ -598,11 +598,7 @@
          "team": "シャイニーハーツ"
         },
         "to": "instance",
-        "filter": {
-         "kinds": [
-          "spirit"
-         ]
-        },
+        "destKind": "spirit",
         "optional": true
        }
       }
