@@ -6,7 +6,7 @@ import { noteCoverage, noteGrantedFrom, noteKeyword } from "../coverage"
 import { timedKeywords } from "./constraints"
 import { effectActiveOnBoard, entryActive } from "./effectStop"
 import { keywordGrantTargetMatches } from "./keywordState"
-import { battlerOwnerOf, currentLevel, effectActiveOn, effectSources, instEffectsSuppressed } from "./level"
+import { battlerOwnerOf, bravesOf, currentLevel, effectActiveOn, effectSources, instEffectsSuppressed } from "./level"
 
 // untargetableByOpponentと異なり範囲効果（destroy{all}/exhaust{all}等）にも効く「効果を受けない」判定。
 // srcType が spirit/magic のときのみ判定する（ネクサスの効果・自分自身の効果は通す。BS04ワルキューレ・ヒルド）
@@ -109,6 +109,57 @@ export function hasSuperArmorAgainst(board: Board, inst: CardInstance, sourceCol
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "keywordGrant" || effect.keyword !== "superArmor") continue
+            if (instIsUlt && !effect.filter?.kinds?.includes("ultimate")) continue
+            if (!instIsUlt && effect.filter?.kinds !== undefined && !effect.filter.kinds.includes("spirit")) continue
+            if (!entryActive(board, instPid, source, effect, sourceLevel)) continue
+            if (!keywordGrantTargetMatches(board, instPid, source, effect, inst)) continue
+            if (!(effect.colors ?? []).some((c) => sourceColors.includes(c))) continue
+            noteCoverage(effect, "keywordGrant")
+            return true
+        }
+    }
+    return false
+}
+
+// 【超重装甲】（BS36・Q5950）。相手の指定色の全カード種別（スピリット/アルティメット/ブレイヴ/ネクサス/マジック）の
+// 効果を受けない。発生源種別の除外は呼び出し側＝resistance.ts の判定表が持つ（全種別を防ぐため除外なし）。
+// 静的・一時付与・合体中ブレイヴ・継続付与（keywordGrant）をすべて board から直接走査する
+export function hasSuperHeavyArmorAgainst(board: Board, inst: CardInstance, sourceColors: Color[] | undefined): boolean {
+    if (sourceColors === undefined || sourceColors.length === 0) return false
+    if (instEffectsSuppressed(inst)) return false
+    const instPid = battlerOwnerOf(board, inst)
+    const level = currentLevel(inst).level
+    const staticSuperHeavy = card(inst.cardId).effects.some(
+        (e) =>
+            e.kind === "keyword" &&
+            e.keyword === "superHeavyArmor" &&
+            effectActiveOnBoard(board, instPid, inst, e, level) &&
+            (e.colors?.some((c) => sourceColors.includes(c)) ?? false),
+    )
+    if (staticSuperHeavy) {
+        noteKeyword(card(inst.cardId).effects, "superHeavyArmor", level)
+        return true
+    }
+    if (timedKeywords(board, inst).some((k) => k.keyword === "superHeavyArmor" && (k.colors?.some((c) => sourceColors.includes(c)) ?? false))) {
+        return true
+    }
+    // 合体中のブレイヴが持つ静的【超重装甲】のホストへの反映
+    for (const brave of bravesOf(board.players[instPid], inst)) {
+        const braveLevel = currentLevel(brave).level
+        for (const effect of card(brave.cardId).effects) {
+            if (effect.kind !== "keyword" || effect.keyword !== "superHeavyArmor") continue
+            if (!entryActive(board, instPid, brave, effect, braveLevel, inst)) continue
+            if (!(effect.colors ?? []).some((c) => sourceColors.includes(c))) continue
+            noteKeyword(card(brave.cardId).effects, "superHeavyArmor", braveLevel)
+            return true
+        }
+    }
+    // 継続付与の【超重装甲】（kind:"keywordGrant" の keyword:"superHeavyArmor"）
+    const instIsUlt = board.players[instPid].field.ultimates.includes(inst)
+    for (const source of effectSources(board, instPid)) {
+        const sourceLevel = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "keywordGrant" || effect.keyword !== "superHeavyArmor") continue
             if (instIsUlt && !effect.filter?.kinds?.includes("ultimate")) continue
             if (!instIsUlt && effect.filter?.kinds !== undefined && !effect.filter.kinds.includes("spirit")) continue
             if (!entryActive(board, instPid, source, effect, sourceLevel)) continue
