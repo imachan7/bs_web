@@ -79,7 +79,7 @@ export function activeConstraintsWithSource(
     // 「持つ効果すべては発揮されない」を受けている個体は制約を1つも出さない
     // （自前の kind:"constraint" だけでなく、他の発生源からの継続付与 constraintGrant も含めて打ち切る。
     //  BS07ルナースラッシュ＝ブロックしてきた相手を無力化する用途なので、広く止める側に倒している）
-    if (instEffectsSuppressed(inst)) return []
+    if (instEffectsSuppressed(inst)) return inst.asSpiritCantCombine === true ? [{ constraint: { type: "cantCombine" }, sourceInstanceId: inst.instanceId }] : []
     const level = currentLevel(inst).level
     // 合体しているブレイヴの constraint も、ホストが出す制約としてここに合流させる
     // （合体スピリットは1体として振る舞う。BS10バズーカ・アームズ：canBlockUnblockable）
@@ -154,14 +154,16 @@ export function activeConstraintsWithSource(
             // この制約は判定対象のスピリット自身が持つ kind:"constraint" なので、数える側の発生源はスピリット
             return countSpiritsWeighted(board, pid, pid, (s) => instHasCost(s, cost), "spirit") >= count
         })
-    // constraintGrant：持ち主フィールドの発生源から、ownAll/filter/phaseTurn条件に合致する制約を合成する
-    const granted: ConstraintWithSource[] = []
+    // constraintGrant：持ち主フィールドの発生源から、ownAll/ownAllNexuses/filter/phaseTurn条件に合致する制約を合成する
+    const granted: ConstraintWithSource[] = inst.asSpiritCantCombine === true ? [{ constraint: { type: "cantCombine" }, sourceInstanceId: inst.instanceId }] : []
+    const isNexus = board.players[pid].field.nexuses.includes(inst)
     const sources = effectSources(board, pid)
     for (const source of sources) {
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "constraintGrant") continue
             if (effect.target === "opponentAll") continue
+            if (effect.target === "ownAllNexuses" ? !isNexus : isNexus) continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
             // 【合体時】は entryActive が見る（BS30-X08-4 の付与も通す）
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue

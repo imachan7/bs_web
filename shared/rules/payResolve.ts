@@ -707,10 +707,13 @@ export function removeCoresAchievableCountForPayShared(
         if (from.includes("reserve")) zones += toVoidOrLife ? normalReserveOf(player) : player.reserve
         if (from.includes("trash")) zones += toVoidOrLife ? normalTrashOf(player) : player.trashCores
         if (takesSpiritsShared(from)) {
+            const effActor = action.taxSource ? opp : owner
+            const effColors = action.taxSource ? action.taxSource.colors : srcColors
+            const effType = action.taxSource ? action.taxSource.type : srcType
             const pool = from.includes("field") ? battlers(player) : player.field.spirits
             for (const s of pool) {
                 if (!matchesTarget(board, pid, s, filter, self?.instanceId)) continue
-                if (!canTakeCoresFrom(board, pid, s, owner, srcColors, srcType, ctx)) continue
+                if (!canTakeCoresFrom(board, pid, s, effActor, effColors, effType, ctx)) continue
                 const allowed = coreRemovalAllowed(
                     board,
                     {
@@ -718,8 +721,8 @@ export function removeCoresAchievableCountForPayShared(
                         target: s,
                         amount: s.cores,
                         cause: "effect",
-                        actorPid: owner,
-                        sourceType: srcType,
+                        actorPid: effActor,
+                        sourceType: effType,
                         ...(action.to === "trash" || action.to === "void" || action.to === "life" ? {} : { toReserve: true as const }),
                     },
                     ctx?.effectSource,

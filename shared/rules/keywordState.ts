@@ -462,7 +462,7 @@ export function flashSummonFromHandConditionMet(
     const color = c.ownTrashAllColor
     if (color !== undefined && !me.trashCards.every((id) => cardHasColor(card(id), color))) return false
     const family = c.ownTrashHasFamily
-    if (family !== undefined && !me.trashCards.some((id) => (card(id).family ?? []).includes(family))) return false
+    if (family !== undefined && !me.trashCards.some((id) => cardHasFamily(board, pid, card(id), family))) return false
     if (c.ownAllHaveTeam !== undefined && !ownAllHaveTeam(board, pid, c.ownAllHaveTeam)) return false
     if (c.soulCoreIn && !soulCoreInZone(board, pid, c.soulCoreIn)) return false
     return true
@@ -509,7 +509,7 @@ export function hasHandKeywordGrant(
             noteCoverage(effect, "handKeywordGrant")
             if (!entryActive(board, pid, source, effect, level)) continue
             if (cardData.type !== (effect.cardType ?? "spirit")) continue
-            if (effect.familyFilter !== undefined && !cardData.family.includes(effect.familyFilter)) continue
+            if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
             // vanillaFilter：手札のカードなので静的判定でよい（BS10-085浮遊する岩塊Lv2）
             if (effect.vanillaFilter === true && !isVanillaCard(cardData)) continue
             if (effect.phaseTurn) {
@@ -549,6 +549,35 @@ function familyGrantConditionMet(
     }
     const _exhaustive: never = cond
     return unknownCondition("familyGrant", _exhaustive)
+}
+
+// 場の外（手札・トラッシュ・デッキ・オープン・手元等）のカード状態での系統一覧（BS38-RV011 イグア・バギー：
+// 《封印時》このスピリット/スピリットカードは系統：「十冠」を得る）。
+// 対象カード自身が持つ familyGrant(target:"self", alsoOutsideField:true) の条件を満たす分を静的系統に加える
+export function cardFamilies(board: Board, ownerPid: PlayerId, c: CardData): string[] {
+    const base = c.family
+    let extra: string[] | undefined
+    let checkedDisabled = false
+    for (const effect of c.effects) {
+        if (effect.kind !== "familyGrant" || effect.target !== "self" || effect.alsoOutsideField !== true) continue
+        if (effect.family === undefined) continue
+        if (!checkedDisabled) {
+            if (zoneSpiritEffectsDisabled(board, c.cardId)) return base
+            checkedDisabled = true
+        }
+        if (effect.condition && !familyGrantConditionMet(board, ownerPid, effect.condition)) continue
+        noteCoverage(effect, "familyGrant")
+        if (!base.includes(effect.family)) {
+            extra ??= [...base]
+            if (!extra.includes(effect.family)) extra.push(effect.family)
+        }
+    }
+    return extra ?? base
+}
+
+export function cardHasFamily(board: Board, ownerPid: PlayerId, c: CardData, filter: FamilyFilter): boolean {
+    const fams = cardFamilies(board, ownerPid, c)
+    return Array.isArray(filter) ? filter.some((f) => fams.includes(f)) : fams.includes(filter)
 }
 
 export function spiritHasFamily(

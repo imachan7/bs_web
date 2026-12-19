@@ -229,7 +229,7 @@ export function countAuraCounter(
         ).length
     }
     if ("ownTegamotoCards" in counter) {
-        return board.players[sourcePid].tegamoto.filter((id) => matchesPick(id, counter.ownTegamotoCards)).length
+        return board.players[sourcePid].tegamoto.filter((id) => matchesPick(id, counter.ownTegamotoCards, undefined, undefined, board, sourcePid)).length
     }
     // { enemyCost: {max,min} }：相手フィールドのコスト条件を満たすスピリット数
     if ("enemyCost" in counter) {
