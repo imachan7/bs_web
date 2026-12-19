@@ -1120,23 +1120,23 @@
         "kind": "magic",
         "timing": "main",
         "action": {
-          "type": "draw",
-          "count": 3
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "trash",
+              "count": 2
+            }
+          ]
         }
       },
       {
-       "id": "SD02-017-e2",
-       "kind": "magic",
-       "timing": "main",
-       "action": {
-        "type": "moveCards",
-        "from": "hand",
-        "dest": "trash",
-        "count": 2
-       }
-      },
-      {
-        "id": "SD02-017-e3",
+        "id": "SD02-017-e2",
         "kind": "magic",
         "timing": "flash",
         "action": {

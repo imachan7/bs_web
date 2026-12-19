@@ -620,7 +620,7 @@ export function fireCombinedAttackTrigger(
             const remaining = entries.slice(i + 1)
             pushResumeFrames(
                 state,
-                remaining.map((x) => ({ kind: "action" as const, selfInstanceId: host.instanceId, action: x.effect.action, sourceCardId: x.src.cardId, sourceInstanceId: x.src.instanceId })),
+                remaining.map((x) => ({ kind: "action" as const, selfInstanceId: host.instanceId, actorPid: owner, action: x.effect.action, sourceCardId: x.src.cardId, sourceInstanceId: x.src.instanceId })),
             )
             return
         }
