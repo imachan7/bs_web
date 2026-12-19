@@ -2487,11 +2487,9 @@
           "type": "moveSoulCore",
           "from": "trash",
           "to": "instance",
+            "destKind": "spirit",
           "filter": {
-            "family": "武竜",
-            "kinds": [
-              "spirit"
-            ]
+            "family": "武竜"
           }
         }
       }

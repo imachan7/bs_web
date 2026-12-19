@@ -147,7 +147,7 @@ withBaltanName(() => {
     // 3b. 起導による条件無視発動→通常側
     const s2 = game("f57-kido")
     s2.players.p1.trashCards.push(VIPER, COST1_LV3)
-    activateBurstCard(s2, "p1", BALTAN_CLONE, true, false, "kido")
+    activateBurstCard(s2, "p1", BALTAN_CLONE, "set", true, false, "kido")
     assert(!s2.players.p1.field.spirits.some((sp) => sp.cardId === VIPER), "起導の条件無視発動では代替側にならずコスト4のバルタン星人は出ない")
     assert(s2.players.p1.field.spirits.some((sp) => sp.cardId === COST1_LV3), "起導の条件無視発動では通常側でコスト3以下が出る")
 
