@@ -1,5 +1,6 @@
 // 受け取った状態をDOMへ反映する描画処理
 import { isWaiting } from "../../shared/rules/waiting"
+import type { HandUsageOption } from "../../shared/rules/handUsage"
 import { onlyColors } from "../../shared/rules/symbols"
 import { battlers } from "../../shared/rules/level"
 import { summonPayOffOptions } from "../../shared/summonPayOff"
@@ -195,7 +196,15 @@ export interface UiState {
     // 対象はホストの instanceId。候補は表示のたびに activatableAbilities で引き直す
     abilitySelect: { hostInstanceId: string } | null
     // 手札のマジックを使う前の確認待ち（メイン＋フラッシュ両方使えるときはタイミング選択も同じ欄にまとめる）
-    magicConfirm: { handIndex: number; cardId: string; choosable: boolean; inFlash: boolean; summonable?: true; fromTegamoto?: true } | null
+    magicConfirm: {
+        handIndex: number
+        cardId: string
+        choosable: boolean
+        inFlash: boolean
+        summonable?: true
+        fromTegamoto?: true
+        options?: HandUsageOption[]
+    } | null
     magicTiming: "main" | "flash" | null
     // [ソウルコア]の1:1交換モード（メインステップ・§1.4）: fromInstanceId＝[ソウルコア]が載った自分の個体。
     // 次にクリックした通常コア1個以上の自分の個体と交換する
@@ -1107,6 +1116,7 @@ export function render(view: GameView, ui: UiState): void {
         show("choice-options", true)
     } else if (ui.magicConfirm) {
         const card = master(ui.magicConfirm.cardId)
+        const usageOptions = ui.magicConfirm.options
         const cost = effectiveCost(view, view.you, card, false, [], false, !ui.magicConfirm.fromTegamoto, false, undefined, undefined, true)
         const head = document.createElement("div")
         head.className = "magic-confirm-head"
@@ -1115,10 +1125,36 @@ export function render(view: GameView, ui: UiState): void {
         title.textContent = card.name
         const costEl = document.createElement("div")
         costEl.className = "magic-confirm-cost"
-        costEl.textContent = cost < card.cost ? `コスト ${String(cost)}（軽減後・元 ${String(card.cost)}）` : `コスト ${String(cost)}`
+        if (usageOptions && usageOptions.length > 0) {
+            const single = usageOptions.length === 1 ? usageOptions[0] : undefined
+            costEl.textContent = single
+                ? single.cost !== undefined
+                    ? single.cost < card.cost
+                        ? `コスト ${String(single.cost)}（軽減後・元 ${String(card.cost)}）`
+                        : `コスト ${String(single.cost)}`
+                    : "手札破棄"
+                : usageOptions
+                      .map((o) => (o.cost !== undefined ? `${o.label}（コスト ${String(o.cost)}）` : `${o.label}（手札破棄）`))
+                      .join(" ／ ")
+        } else {
+            costEl.textContent = cost < card.cost ? `コスト ${String(cost)}（軽減後・元 ${String(card.cost)}）` : `コスト ${String(cost)}`
+        }
         head.append(title, costEl)
         choiceOptionsEl.appendChild(head)
-        if (ui.magicConfirm.summonable) {
+        if (usageOptions && usageOptions.length > 0) {
+            for (const [idx, opt] of usageOptions.entries()) {
+                const btn = document.createElement("button")
+                btn.dataset.magicConfirmOption = String(idx)
+                btn.dataset.btnRole = "primary"
+                btn.textContent = opt.label
+                choiceOptionsEl.appendChild(btn)
+            }
+            const cancel = document.createElement("button")
+            cancel.dataset.magicConfirm = "cancel"
+            cancel.dataset.btnRole = "ghost"
+            cancel.textContent = "やめる"
+            choiceOptionsEl.appendChild(cancel)
+        } else if (ui.magicConfirm.summonable) {
             const summon = document.createElement("button")
             summon.dataset.magicConfirm = "summon"
             summon.dataset.btnRole = "primary"
@@ -1404,9 +1440,12 @@ export function render(view: GameView, ui: UiState): void {
     } else if (ui.magicConfirm) {
         const card = master(ui.magicConfirm.cardId)
         const cost = effectiveCost(view, view.you, card)
-        $("targeting-info").textContent = ui.magicConfirm.choosable
-            ? `${card.name}（コスト${String(cost)}）：メイン効果とフラッシュ効果のどちらを使うか選んでください`
-            : `${card.name}（コスト${String(cost)}）を使いますか？`
+        const usageOptions = ui.magicConfirm.options
+        $("targeting-info").textContent = usageOptions && usageOptions.length >= 2
+            ? `${card.name}：${usageOptions.map((o) => o.label).join("／")}から選んでください`
+            : ui.magicConfirm.choosable
+                ? `${card.name}（コスト${String(cost)}）：メイン効果とフラッシュ効果のどちらを使うか選んでください`
+                : `${card.name}（コスト${String(cost)}）を使いますか？`
     } else if (ui.abilitySelect) {
         $("targeting-info").textContent = "起動：使う効果を選んでください"
     } else if (ui.soulCoreOnlySelect) {
