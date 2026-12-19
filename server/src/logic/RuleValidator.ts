@@ -29,11 +29,11 @@ import {
     placedCoresForSummon,
     findBattler,
 } from "./GameState"
-import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isImajinBrave, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostsOf, imajinFreeSlots, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk } from "../../../shared/rules"
+import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isImajinBrave, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostsOf, imajinFreeSlots, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk, canSwapImajinSlot } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, flashHandSummonKind, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
-import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, isSummonableCardType } from "../../../shared/summon"
+import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, detachBraveDenial, isSummonableCardType } from "../../../shared/summon"
 import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
 // effectiveCost は多数の箇所から RuleValidator 経由で import されているため再エクスポートで名前を残す
@@ -1030,6 +1030,14 @@ export function validateExchangeBrave(state: GameState, pid: PlayerId, braveInst
     return null
 }
 
+// メインステップの異魔神ブレイヴ左右入れ替え（Q576）
+export function validateSwapImajinSlot(state: GameState, pid: PlayerId, braveInstanceId: string): string | null {
+    const timing = checkMainTiming(state, pid)
+    if (timing) return timing
+    if (!canSwapImajinSlot(state, pid, braveInstanceId)) return "このブレイヴの左右は入れ替えられません"
+    return null
+}
+
 // メインステップの任意分離（§6.4）。**効果による分離（コア不要）とは別の手順**で、
 // スピリット状態のLv1維持コスト以上のコアを置く必要がある
 export function validateDetachBrave(
@@ -1040,16 +1048,9 @@ export function validateDetachBrave(
 ): string | null {
     const timing = checkMainTiming(state, pid)
     if (timing) return timing
-    const player = state.players[pid]
-    const brave = player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
-    if (!brave) return "合体しているブレイヴが見つかりません"
-    // 異魔神ブレイヴ（実体1つ・参照2本）は片方だけ外す形が未確定なので、当面は対象外にする（§11.6）
-    const hosts = battlers(player).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
-    if (hosts.length !== 1) return "このブレイヴは分離できません"
-    if (activeConstraints(state, pid, hosts[0]!).some((c) => c.type === "cantSeparate")) {
-        return "この合体スピリットは分離できません"
-    }
-    if (cantSpiritStateBrave(state, pid)) return "相手の効果により、ブレイヴをスピリット状態にできません"
+    const denial = detachBraveDenial(state, pid, braveInstanceId)
+    if (denial) return denial
+    const brave = state.players[pid].field.combinedBraves.find((b) => b.instanceId === braveInstanceId)!
     // 分離は「置くコア」だけの支払い。[ソウルコア]はコスト（→トラッシュ）としてのみ使えるため含められない
     if (paySources?.some((s) => s.includeSoulCore === true)) return "[ソウルコア]はコストとしてのみ支払えます"
     return validatePaySources(state, pid, braveKeepCores(brave), paySources)

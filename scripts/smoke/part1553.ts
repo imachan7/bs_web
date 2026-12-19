@@ -345,6 +345,9 @@ console.log("=== 5. シンボル：2体それぞれにブレイヴのシンボ�
     assert(instanceSymbolCount(uncombined) === 1, `5: 非合体スピリットには足されない（実際=${instanceSymbolCount(uncombined)}）`)
     assert(countSymbols(s.players.p1, ["red"]) === 3, `5: 盤面の赤シンボル合計=3（実際=${countSymbols(s.players.p1, ["red"])}）`)
     assert(countSymbols(s.players.p1, ["blue"]) === 2, `5: 盤面の青シンボル合計=2（実際=${countSymbols(s.players.p1, ["blue"])}）`)
+    // Q579：「白としても扱う」ホストは、足された異魔神のシンボルも白として数える（timedColors は refreshLevelAsOverrides が作り直すので、その後に置く）
+    hostLeft.timedColors = ["white"]
+    assert(countSymbols(s.players.p1, ["white"]) === 2, `5: 白としても扱う左ホストは青1+赤1を白2つとして数える（実際=${countSymbols(s.players.p1, ["white"])}）`)
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1553）")

@@ -1653,6 +1653,7 @@
 
     /* フィールドカード：大きさは行の高さ（--pc-spirit-zoom）だけで決め、席の幅は疲労・回復で変えない */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .imajin-group,
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card.has-art.rested,
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card.has-art.rested.heavy-rested {
         zoom: var(--pc-spirit-zoom);

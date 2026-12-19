@@ -374,10 +374,18 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
     document.addEventListener(
         "click",
         (e) => {
-            if (!longPressed) return
-            longPressed = false
-            e.preventDefault()
-            e.stopPropagation()
+            if (longPressed) {
+                longPressed = false
+                e.preventDefault()
+                e.stopPropagation()
+                return
+            }
+            // 左右合体中の異魔神の絵／帯（.imajin-bridge）は押したときも説明を出す（PC/スマホ共通）
+            const imajin = (e.target as HTMLElement).closest<HTMLElement>(".imajin-bridge .brave-combined")
+            if (imajin) {
+                e.stopPropagation()
+                showFor(imajin, true)
+            }
         },
         true,
     )

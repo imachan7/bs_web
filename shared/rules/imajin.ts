@@ -2,7 +2,8 @@
 import type { CardInstance, PlayerId, ResolvedTargetFilter, TargetFilter, WhileCombined } from "../../server/src/type"
 import type { Board, BoardPlayer } from "../board"
 import { card } from "../cardDb"
-import { battlers, bravesOf, hostsOf } from "./level"
+import { battlers, bravesOf, hostsOf, matchingImajinSlots } from "./level"
+import { activeConstraints } from "./constraints"
 import { matchesTarget } from "./targetFilter"
 
 export const IMAJIN_SLOT_LEFT = "左に合体"
@@ -62,4 +63,28 @@ export function braveBothSlotsMet(
         if (!left || !right) return false
         return matchesTarget(board, ownerPid, left, resolved, source.instanceId) && matchesTarget(board, ownerPid, right, resolved, source.instanceId)
     })
+}
+
+// メインステップの合体/分離/交換で、1体合体中の異魔神ブレイヴの左右を入れ替えられるか（Q576）。
+// 1体合体（反対側の枠が空いている）のときだけ。2体合体中は対象外。
+// 合体・分離を禁じる効果（cantSeparate・cantCombine）がかかっているスピリットでは入れ替えできない。
+// 反対側の枠の合体条件を満たすなら移り先の枠（"left" | "right"）を返し、不可なら null
+export function imajinSwapTargetSlot(board: Board, pid: PlayerId, braveInstanceId: string): "left" | "right" | null {
+    const player = board.players[pid]
+    const brave = player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
+    if (!brave || !isImajinBrave(brave.cardId)) return null
+    const hosts = battlers(player).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
+    if (hosts.length !== 1) return null
+    const host = hosts[0]!
+    const ref = (host.braveRefs ?? []).find((r) => r.instanceId === braveInstanceId)
+    if (!ref || (ref.slot !== "left" && ref.slot !== "right")) return null
+    const constraints = activeConstraints(board, pid, host)
+    if (constraints.some((c) => c.type === "cantSeparate" || c.type === "cantCombine")) return null
+    const targetSlot: "left" | "right" = ref.slot === "left" ? "right" : "left"
+    // 交換（Q71）と同じく、今合体しているブレイヴ自身のコストを除いて反対側の合体条件を見る
+    return matchingImajinSlots(board, pid, host, brave.cardId, [targetSlot], true).length > 0 ? targetSlot : null
+}
+
+export function canSwapImajinSlot(board: Board, pid: PlayerId, braveInstanceId: string): boolean {
+    return imajinSwapTargetSlot(board, pid, braveInstanceId) !== null
 }

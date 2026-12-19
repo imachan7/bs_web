@@ -467,10 +467,17 @@ app.post("/api/debug/setup", express.json({ limit: "256kb" }), (req, res) => {
         res.status(409).json({ ok: false, error: "対戦がまだ始まっていません（2人揃ってから実行してください）" })
         return
     }
-    const error = applyDebugBoard(room.game, (body.board ?? {}) as DebugBoard)
+    const debugBoard = (body.board ?? {}) as DebugBoard
+    const error = applyDebugBoard(room.game, debugBoard)
     if (error) {
         res.status(400).json({ ok: false, error })
         return
+    }
+    if ((debugBoard.debugCards?.length ?? 0) > 0) {
+        for (const pid of ["p1", "p2"] as const) {
+            const player = room.players[pid]
+            if (player?.connected) io.to(player.socketId).emit("debugCards", debugBoard.debugCards)
+        }
     }
     broadcastState(room)
     res.json({ ok: true })

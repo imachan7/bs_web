@@ -390,6 +390,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `imajinFreeSlots`（fn）：異魔神ブレイヴの空いている枠（1体目は左右両方、2体目は空いた側だけ。Q11853）
 - `hostsForWhileCombined`（fn）：whileCombined の指定（true / "left" / "right"）に一致するホストだけを返す
 - `braveBothSlotsMet`（fn）：条件 braveBothSlots：このブレイヴ（発生源が合体元なら、そのブレイヴ）の left と right の合体元が
+- `imajinSwapTargetSlot`（fn）：メインステップの合体/分離/交換で、1体合体中の異魔神ブレイヴの左右を入れ替えられるか（Q576）。
+- `canSwapImajinSlot`（fn）
 
 ## shared/rules/immunityCondition.ts
 
@@ -740,6 +742,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `combineOwnBraveCandidates`（fn）：combineOwnBrave で合体させられる自分のブレイヴの一覧：スピリット状態のブレイヴ
 - `braveExchangeMode`（fn）：メインステップの交換（BRAVE.md §6.4.1）で、合体中のブレイヴを to へ移せるか。
 - `braveExchangeTargets`（fn）
+- `detachBraveDenial`（fn）：メインステップの任意分離（§6.4）の可否判定（コア支払い以外）。サーバー validateDetachBrave と画面の分離ボタン表示で共有する
+- `canDetachBrave`（fn）
 - `braveCombinableWithHost`（fn）：【抜刀】の「このスピリットと合体可能な」（公式 Q800・Q802）：合体条件だけを見る（合体禁止中でも true＝Q798）。
 - `canCombineBraveCount`（fn）：このスピリットに合体できるブレイヴの上限数（既定1）。器P。BS13-X01光龍騎神サジット・アポロドラゴン
 - `combineLimitFor`（fn）
@@ -1065,6 +1069,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `validateCastMagic`（fn）
 - `validateCombineBrave`（fn）：メインステップの任意合体（docs/design/BRAVE.md §6.4）。
 - `validateExchangeBrave`（fn）：メインステップの交換（§6.4.1）
+- `validateSwapImajinSlot`（fn）：メインステップの異魔神ブレイヴ左右入れ替え（Q576）
 - `validateDetachBrave`（fn）：メインステップの任意分離（§6.4）。**効果による分離（コア不要）とは別の手順**で、
 - `validateMoveCore`（fn）
 - `validateAwaken`（fn）
@@ -1445,7 +1450,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/debugBoard.ts
 
-- `DebugInstance`（型）：場に置く1体の指定。cores を省略するとLv1に必要なコア数（最低でも1個）
+- `DebugBraveSpec`（型）：場に置く1体の指定。cores を省略するとLv1に必要なコア数（最低でも1個）
+- `DebugInstance`（型）
 - `DebugPlayerBoard`（型）
 - `DebugBoard`（型）
 - `applyDebugBoard`（fn）：盤面を適用する。問題があればエラーメッセージ、成功なら null を返す。
@@ -2767,6 +2773,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `setCardDb`（fn）
 - `master`（fn）
+- `registerDebugCards`（fn）
 - `COLOR_SYMBOLS`（const）
 - `levelOf`（const）：main.ts など既存の呼び出しを壊さないための別名（実体は shared/rules.currentLevel）
 - `spiritHasKeywordView`（const）：main.ts など既存の呼び出しを壊さないための別名（実体は shared/rules.spiritHasKeyword）

@@ -21,7 +21,7 @@ function edgeOf(el: HTMLElement): { left: number; right: number } {
     const a = el.getBoundingClientRect()
     const boxLeft = a.left + a.width / 2 - widthOf(el) / 2
     const boxRight = boxLeft + widthOf(el)
-    for (const part of el.querySelectorAll<HTMLElement>(":scope > .brave-combined-box, :scope > .cost-badge")) {
+    for (const part of el.querySelectorAll<HTMLElement>(":scope > .brave-combined-box, :scope > .cost-badge, :scope > .card > .cost-badge")) {
         const b = part.getBoundingClientRect()
         left = Math.max(left, boxLeft - b.left)
         right = Math.max(right, b.right - boxRight)
@@ -70,7 +70,7 @@ function markHidden(zone: HTMLElement): void {
         return
     }
     const z = zone.getBoundingClientRect()
-    const cards = [...zone.querySelectorAll<HTMLElement>(":scope > .card")].map((e) => e.getBoundingClientRect())
+    const cards = [...zone.querySelectorAll<HTMLElement>(":scope > .card, :scope > .imajin-group")].map((e) => e.getBoundingClientRect())
     const set = (key: "above" | "below", n: number): void => {
         if (n > 0) zone.dataset[key] = String(n)
         else delete zone.dataset[key]
@@ -114,7 +114,7 @@ export function saveSpiritScroll(): void {
 
 // 消えるカードの席（.leave-slot）が残っている間は、段の割り振りを変えずに保つ（#1006）。
 // 席の幅がカードとわずかに違うと pack() で別の段へ押し出され、残りのカードが演出の途中で段を移るのを防ぐ
-const itemKey = (el: HTMLElement): string | undefined => el.dataset.instanceId ?? el.dataset.slot
+const itemKey = (el: HTMLElement): string | undefined => el.dataset.instanceId ?? el.dataset.imajinGroup ?? el.dataset.slot
 interface SavedZoneLayout {
     rowOf: Map<string, number>
     edgeMargin: Map<string, { left: string; right: string }>
@@ -124,7 +124,7 @@ const lastZoneLayout = new Map<string, SavedZoneLayout>()
 
 // PC の場は CSS の固定席で並べ、横に収まらないときだけ欄の中で横スクロールを有効にして位置を復元する
 function layoutPcZone(zone: HTMLElement, items: HTMLElement[], keptLeft: number): void {
-    const hasCard = items.some((el) => el.classList.contains("card"))
+    const hasCard = items.some((el) => el.classList.contains("card") || el.classList.contains("imajin-group"))
     if (!hasCard) {
         zone.scrollLeft = 0
         return
@@ -162,7 +162,7 @@ export function layoutSpirits(): void {
         const inner = zone.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight)
         const gap = px(cs.columnGap)
         // カードの大きさは段数で変わらない（CSS の --card-w）ので、欄の高さに入る段数を先に出す。段の間は .sp-break の2px
-        const cardH = Math.max(...items.map((el) => (el.classList.contains("card") ? el.offsetHeight : 0)), 1)
+        const cardH = Math.max(...items.map((el) => (el.classList.contains("card") || el.classList.contains("imajin-group") ? el.offsetHeight : 0)), 1)
         const maxRows = Math.max(1, Math.floor((zone.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom) + 2) / (cardH + 2)))
 
         // 段への分け方：前から順に、幅（合体のブレイヴ・疲労の横向きも含む）が入る一番上の段へ入れる。1段は per 体まで。
@@ -276,7 +276,7 @@ export function revealBattlingSpirits(ids: (string | null | undefined)[]): void 
     for (const zoneId of ZONES) {
         const zone = document.getElementById(zoneId)
         if (!zone) continue
-        const card = ids.map((id) => (id == null ? null : zone.querySelector<HTMLElement>(`:scope > .card[data-instance-id="${CSS.escape(id)}"]`))).find((c) => c != null)
+        const card = ids.map((id) => (id == null ? null : zone.querySelector<HTMLElement>(`.card[data-instance-id="${CSS.escape(id)}"]`))).find((c) => c != null)
         const id = card?.dataset.instanceId
         if (id === undefined || zone.dataset.rows !== "vscroll") {
             if (id === undefined) shownBattler.delete(zoneId)

@@ -1,6 +1,6 @@
 // サーバー通信、ユーザー操作の受付、状態購読
 import type { CardData, GameAction, GameView, PlayerId } from "../../server/src/type"
-import { master, render, setCardDb, showToast, showWaiting, hideWaiting, type UiState } from "./renderer"
+import { master, registerDebugCards, render, setCardDb, showToast, showWaiting, hideWaiting, type UiState } from "./renderer"
 import { handCardEl } from "./ui/hand"
 import { effectiveCost } from "../../shared/cost"
 import { attachCardArt, preloadCardArt } from "./cardArt"
@@ -678,6 +678,9 @@ socket.on("opponentBack", () => {
 
 // ---- 席に戻る ----
 // サーバー上の対局（socket 経由の state）が決着前のあいだだけ目印を立て、繋がるたびに席へ戻してもらう
+socket.on("debugCards", (cards: CardData[]) => {
+    registerDebugCards(cards)
+})
 socket.on("state", (v: GameView) => {
     if (arrival) clearTimeout(arrival.timer)
     arrival = null
@@ -776,6 +779,13 @@ function cardButtonAction(t: HTMLElement): boolean {
         ui.awakenTarget = null
         ui.paying = null
         rerender()
+        return true
+    }
+    // 異魔神ブレイヴの左右入れ替えバッジ（Q576）：対象選択モードに入らずそのまま送る
+    const swapImajinBtn = t.closest<HTMLElement>("[data-swap-imajin]")
+    if (swapImajinBtn) {
+        if (!view) return true
+        send({ type: "swapImajinSlot", braveInstanceId: String(swapImajinBtn.dataset.swapImajin) })
         return true
     }
     // 分離バッジ（§6.4）：リザーブで払えるならそのまま送り、足りなければ支払いモードへ入る

@@ -10,7 +10,7 @@ import type { Board } from "./board"
 import { card } from "./cardDb"
 import { effectiveCost } from "./cost"
 import { braveSlotsUsed, extraCombineCountAllowed } from "./rules/braveExtraCombine"
-import { activeConstraints, timedContentsOn, zoneSpiritEffectsDisabled, isFlashLockedFor, matchesBraveCondition, matchingImajinSlots, imajinFreeSlots, isImajinBrave, summonMinCores, battlers, hostKindOf } from "./rules"
+import { activeConstraints, cantSpiritStateBrave, timedContentsOn, zoneSpiritEffectsDisabled, isFlashLockedFor, matchesBraveCondition, matchingImajinSlots, imajinFreeSlots, isImajinBrave, summonMinCores, battlers, hostKindOf } from "./rules"
 
 // 召喚（type:"summon"）で場に出せるカードか。
 // **ブレイヴは単体で場に出すとスピリットとして扱われる**ので、こちらも true になる（BRAVE.md §1.1）。
@@ -98,6 +98,25 @@ export function braveExchangeMode(board: Board, pid: PlayerId, braveInstanceId: 
 
 export function braveExchangeTargets(board: Board, pid: PlayerId, braveInstanceId: string): string[] {
     return battlers(board.players[pid]).filter((to) => braveExchangeMode(board, pid, braveInstanceId, to.instanceId) !== null).map((to) => to.instanceId)
+}
+
+// メインステップの任意分離（§6.4）の可否判定（コア支払い以外）。サーバー validateDetachBrave と画面の分離ボタン表示で共有する
+export function detachBraveDenial(board: Board, pid: PlayerId, braveInstanceId: string): string | null {
+    const player = board.players[pid]
+    const brave = player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
+    if (!brave) return "合体しているブレイヴが見つかりません"
+    // 異魔神ブレイヴ（実体1つ・参照2本）は片方だけ外す形が未確定なので対象外（§11.6）
+    const hosts = battlers(player).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
+    if (hosts.length !== 1) return "このブレイヴは分離できません"
+    if (activeConstraints(board, pid, hosts[0]!).some((c) => c.type === "cantSeparate")) {
+        return "この合体スピリットは分離できません"
+    }
+    if (cantSpiritStateBrave(board, pid)) return "相手の効果により、ブレイヴをスピリット状態にできません"
+    return null
+}
+
+export function canDetachBrave(board: Board, pid: PlayerId, braveInstanceId: string): boolean {
+    return detachBraveDenial(board, pid, braveInstanceId) === null
 }
 
 // 【抜刀】の「このスピリットと合体可能な」（公式 Q800・Q802）：合体条件だけを見る（合体禁止中でも true＝Q798）。

@@ -243,6 +243,8 @@
         --pf: 6px;
         --pn: 0px;
         --br-top: 2px;
+        /* スマホの異魔神の絵をカードの上辺より上へ出す量（絵の高さ ≒ --sp-w * 0.78 の半分）。2段以上は --pf に収める */
+        --imajin-top: calc(var(--sp-w) * 0.39);
         flex-wrap: wrap;
         align-content: flex-start;
         align-items: flex-start;
@@ -252,6 +254,14 @@
         padding: var(--pf) 6px var(--pn);
         overflow-x: auto;
         overflow-y: hidden;
+    }
+    .spirit-zone:is([data-rows="2"], [data-rows="3"], [data-rows="vscroll"]) { --imajin-top: var(--pf); }
+    /* 1段のときは異魔神の有無・画像あり/なしにかかわらず同じ余白を空けて欄内に異魔神の絵を収める（合体・分離で場が上下に揺れず、padding-top を変えないので spiritLayout の段数計算や行高さにも影響しない） */
+    #player-area .spirit-zone:not([data-rows="2"]):not([data-rows="3"]):not([data-rows="vscroll"]) > :is(.card, .imajin-group) {
+        margin-top: calc(var(--imajin-top) - var(--pf) + 2px);
+    }
+    #opponent-area .spirit-zone:not([data-rows="2"]):not([data-rows="3"]):not([data-rows="vscroll"]) > :is(.card, .imajin-group) {
+        margin-bottom: calc(var(--imajin-top) - var(--pf) + 2px);
     }
     #opponent-area .spirit-zone { padding: var(--pn) 6px var(--pf); flex-wrap: wrap-reverse; }
     /* 段の間は .sp-break の高さで取る（改行用の要素も1行として数えられ、row-gap を使うと2回入るため） */
@@ -278,28 +288,44 @@
     }
     /* 合体したブレイヴは、ホストの右へ半分はみ出す。絵は段の中（上へ --br-top まで）に収める。右斜め上の見せ方は PC より浅い */
     .spirit-zone .card.has-brave { margin-right: calc(var(--sp-w) / 2 + 3px); }
+    .spirit-zone .card.has-brave.has-brave-left { margin-right: 0; margin-left: calc(var(--sp-w) / 2 + 3px); }
     #opponent-area .spirit-zone .card.has-brave { margin-right: 0; margin-left: calc(var(--sp-w) / 2 + 3px); }
+    #opponent-area .spirit-zone .card.has-brave.has-brave-left { margin-left: 0; margin-right: calc(var(--sp-w) / 2 + 3px); }
+    /* 左右両方に合体中の異魔神：スマホでも2体を隣り合わせに並べ、絵の幅の半分の隙間を空けて境目の真ん中に絵をまたがせる */
+    .spirit-zone .imajin-group { margin: 0; --imajin-gap: 28px; gap: var(--imajin-gap); }
+    :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .imajin-group { --imajin-gap: calc(var(--sp-w) * 0.5); }
+    .spirit-zone .imajin-host-left > .imajin-bridge { width: 26px; left: calc(100% + 3px + var(--imajin-gap) / 2); top: 2px; bottom: 2px; transform: translateX(-50%); }
+    :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .imajin-host-left > .imajin-bridge:has(> .has-brave-art) { width: var(--sp-w); left: calc(100% + 3px + var(--imajin-gap) / 2); top: calc(var(--imajin-top) * -1); bottom: auto; transform: translateX(-50%); }
+    .spirit-zone .imajin-host-left.rested:not(.heavy-rested) > .imajin-bridge { left: calc((var(--sp-h) - var(--sp-w)) / -2); top: calc(-3px - var(--imajin-gap) / 2); bottom: auto; width: 26px; height: var(--sp-h); transform-origin: 0 0; transform: rotate(-90deg) translateX(-50%); }
+    :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .imajin-host-left.rested:not(.heavy-rested) > .imajin-bridge:has(> .has-brave-art) { left: calc((var(--sp-h) - var(--sp-w)) / -2 - var(--imajin-top)); top: calc(-3px - var(--imajin-gap) / 2); bottom: auto; width: var(--sp-w); height: auto; transform-origin: 0 0; transform: rotate(-90deg) translateX(-50%); }
     /* ブレイヴ2枚：重ねずに上下に同じ高さで並べる（どちらかを上にすると下の1枚がほとんど隠れた。2026-11-25 ユーザー案）。
        境界はそれぞれの色の縁で分かる。2枚の高さの合計を1枚のときと同じにする（高くするとスピリットの Lv・BP にかかった）。
        絵はイラストの真ん中を切り取る（-95% はイラストの中心を枠の中心に合わせる値）。幅は1枚のときと同じなので、右の余白も同じ */
     :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .brave-combined-box:has(> .brave-combined:nth-child(2)) > .brave-combined.has-brave-art { position: relative; left: 0; top: 0; aspect-ratio: 295 / 115; }
     :root[data-brave="art"] .spirit-zone .brave-combined-box:has(> .brave-combined:nth-child(2)) > .brave-combined.has-brave-art > .brave-art { top: -95%; }
-    :root[data-brave] .spirit-zone .brave-combined-box:has(> .has-brave-art) { top: calc(var(--br-top) * -1); }
+    :root[data-brave] .spirit-zone .brave-combined-box:not(.imajin-bridge):has(> .has-brave-art) { top: calc(var(--br-top) * -1); }
+    :root[data-brave] .spirit-zone .brave-combined-box.has-imajin-single:has(> .has-brave-art) { top: calc(var(--imajin-top) * -1); }
     :root[data-brave] .spirit-zone .brave-combined.has-brave-art { max-height: calc(var(--sp-h) + var(--br-top)); }
     :root[data-brave] .spirit-zone:has(.has-brave-art) { padding-top: var(--pf); }
     :root[data-brave] #opponent-area .spirit-zone:has(.has-brave-art) { padding-top: var(--pn); }
     /* 疲労は元の大きさのまま90度回し、回った幅（縦長の高さ）と実際の幅の差を左右に空ける。縮めると Lv・BP が読みにくかった（2026-11-25 ユーザー判断：縮めず、入りきらない分は縦スクロール）。
        絵のないカードも回るので同じ余白を取る */
     .spirit-zone .card.rested:not(.heavy-rested),
-    .spirit-zone .card[data-side="opp"].rested:not(.heavy-rested) { margin-left: calc((var(--sp-h) - var(--sp-w)) / 2); margin-right: calc((var(--sp-h) - var(--sp-w)) / 2); }
+    .spirit-zone .card[data-side="opp"].rested:not(.heavy-rested),
+    .spirit-zone .imajin-group > .card.has-art.rested:not(.heavy-rested) { margin-left: calc((var(--sp-h) - var(--sp-w)) / 2); margin-right: calc((var(--sp-h) - var(--sp-w)) / 2); }
     /* 合体中の疲労：ブレイヴの絵は立てたまま、横倒しのスピリットの右（相手は左）に半分重ねて並べる。カードと一緒に回すと横倒しで下の段へはみ出した。
        枠をカードの左上に置いて逆向きに90度回すと、カードの回転と打ち消し合って、見た目ではスピリットの右上（相手は点対称で左下）に立つ。上からの位置＝重ねる幅（カードの幅の1割。375×667 では2割でも能力値の文字にかかった。横倒しでは重なる所に BP の数字が来るので、立っているとき（約30px）より浅くする）。
        回すと重なり順が DOM の順になり、後ろにあるスピリットの絵・能力値（z-index 1）がブレイヴの上に来たので、その上（コスト・コアの印 10 より下）に置く */
-    :root .spirit-zone .card.rested:not(.heavy-rested) > .brave-combined-box { left: 0; right: auto; top: calc(var(--sp-w) * 0.1); bottom: auto; transform-origin: 0 0; transform: rotate(-90deg); z-index: 2; }
+    :root .spirit-zone .card.rested:not(.heavy-rested) > .brave-combined-box:not(.imajin-bridge) { left: 0; right: auto; top: calc(var(--sp-w) * 0.1); bottom: auto; transform-origin: 0 0; transform: rotate(-90deg); z-index: 2; }
+    :root .spirit-zone .card.rested:not(.heavy-rested) > .brave-combined-box.has-imajin-single { left: calc(var(--imajin-top) * -1); top: calc(var(--sp-w) * 0.25); }
+    :root .spirit-zone .card.has-brave-left.rested:not(.heavy-rested) > .brave-combined-box:not(.imajin-bridge) { left: 0; right: auto; top: calc(100% - var(--sp-w) * 0.1); bottom: auto; transform-origin: 0 0; transform: rotate(-90deg) translateX(-100%); z-index: 2; }
+    :root .spirit-zone .card.has-brave-left.rested:not(.heavy-rested) > .brave-combined-box.has-imajin-single { left: calc(var(--imajin-top) * -1); top: calc(100% - var(--sp-w) * 0.25); }
     /* 能力値（Lv・BP・コア）はブレイヴの絵より上に描く（重なり方によってはブレイヴが Lv を隠した。2026-11-25 ユーザー指摘）。コスト・コアの印（10）より下 */
     .spirit-zone .card.has-brave > .card-overlay { z-index: 3; }
     #player-area .spirit-zone .card.rested.has-brave:not(.heavy-rested) { margin-right: calc((var(--sp-h) - var(--sp-w)) / 2 + var(--sp-w) * 0.9 + 3px); }
+    #player-area .spirit-zone .card.rested.has-brave.has-brave-left:not(.heavy-rested) { margin-right: calc((var(--sp-h) - var(--sp-w)) / 2); margin-left: calc((var(--sp-h) - var(--sp-w)) / 2 + var(--sp-w) * 0.9 + 3px); }
     #opponent-area .spirit-zone .card.rested.has-brave:not(.heavy-rested) { margin-left: calc((var(--sp-h) - var(--sp-w)) / 2 + var(--sp-w) * 0.9 + 3px); margin-right: calc((var(--sp-h) - var(--sp-w)) / 2); }
+    #opponent-area .spirit-zone .card.rested.has-brave.has-brave-left:not(.heavy-rested) { margin-left: calc((var(--sp-h) - var(--sp-w)) / 2); margin-right: calc((var(--sp-h) - var(--sp-w)) / 2 + var(--sp-w) * 0.9 + 3px); }
 
     .spirit-zone .card .name, .nexus-zone .card .name { margin: 0; font-size: 8px; width: 100%; max-width: 100%; box-sizing: border-box; }
 
@@ -722,9 +748,14 @@
 /* 背の低い画面はカードが小さく（375×667 で47px）、ブレイヴを右半分に重ねると Lv・BP の文字にかかった。重ねるのは右端の2割にし、そのぶん右を空ける */
 @media (max-width: 768px) and (max-height: 700px) {
     .spirit-zone { gap: 0 14px; }
-    :root[data-brave] .spirit-zone .card:not(.rested) > .brave-combined-box:has(> .has-brave-art) { left: calc(100% - var(--sp-w) * 0.2); }
+    :root[data-brave] .spirit-zone .card:not(.rested) > .brave-combined-box:not(.imajin-bridge):has(> .has-brave-art) { left: calc(100% - var(--sp-w) * 0.2); }
+    :root[data-brave] .spirit-zone .card:not(.rested) > .brave-combined-box.has-imajin-single:has(> .has-brave-art) { left: calc(100% - var(--sp-w) * 0.4); top: calc(var(--imajin-top) * -1); }
+    :root[data-brave] .spirit-zone .card.has-brave-left:not(.rested) > .brave-combined-box:has(> .has-brave-art) { left: auto; right: calc(100% - var(--sp-w) * 0.2); }
+    :root[data-brave] .spirit-zone .card.has-brave-left:not(.rested) > .brave-combined-box.has-imajin-single:has(> .has-brave-art) { left: auto; right: calc(100% - var(--sp-w) * 0.4); top: calc(var(--imajin-top) * -1); }
     .spirit-zone .card.has-brave:not(.rested) { margin-right: calc(var(--sp-w) * 0.8 + 3px); }
+    .spirit-zone .card.has-brave.has-brave-left:not(.rested) { margin-right: 0; margin-left: calc(var(--sp-w) * 0.8 + 3px); }
     #opponent-area .spirit-zone .card.has-brave:not(.rested) { margin-right: 0; margin-left: calc(var(--sp-w) * 0.8 + 3px); }
+    #opponent-area .spirit-zone .card.has-brave.has-brave-left:not(.rested) { margin-left: 0; margin-right: calc(var(--sp-w) * 0.8 + 3px); }
     /* 375×667（カード幅47px）以下は「×N」だけに縮め、左上のコスト丸と重ねない（#985） */
     .spirit-zone .brave-stack-badge .brave-stack-dots,
     .spirit-zone .brave-stack-badge .brave-stack-label { display: none; }
@@ -736,9 +767,14 @@
 /* SE（カード38px）は BP の数字がカードの幅いっぱいになるので、ブレイヴは重ねずに右へ並べる */
 @media (max-width: 768px) and (max-height: 666px) {
     .spirit-zone { gap: 0 16px; }
-    :root[data-brave] .spirit-zone .card:not(.rested) > .brave-combined-box:has(> .has-brave-art) { left: calc(100% + 2px); }
+    :root[data-brave] .spirit-zone .card:not(.rested) > .brave-combined-box:not(.imajin-bridge):has(> .has-brave-art) { left: calc(100% + 2px); }
+    :root[data-brave] .spirit-zone .card:not(.rested) > .brave-combined-box.has-imajin-single:has(> .has-brave-art) { left: calc(100% - var(--sp-w) * 0.25); top: calc(var(--imajin-top) * -1); }
+    :root[data-brave] .spirit-zone .card.has-brave-left:not(.rested) > .brave-combined-box:has(> .has-brave-art) { left: auto; right: calc(100% + 2px); }
+    :root[data-brave] .spirit-zone .card.has-brave-left:not(.rested) > .brave-combined-box.has-imajin-single:has(> .has-brave-art) { left: auto; right: calc(100% - var(--sp-w) * 0.25); top: calc(var(--imajin-top) * -1); }
     .spirit-zone .card.has-brave:not(.rested) { margin-right: calc(var(--sp-w) + 5px); }
+    .spirit-zone .card.has-brave.has-brave-left:not(.rested) { margin-right: 0; margin-left: calc(var(--sp-w) + 5px); }
     #opponent-area .spirit-zone .card.has-brave:not(.rested) { margin-right: 0; margin-left: calc(var(--sp-w) + 5px); }
+    #opponent-area .spirit-zone .card.has-brave.has-brave-left:not(.rested) { margin-left: 0; margin-right: calc(var(--sp-w) + 5px); }
     .spirit-zone .brave-stack-badge { font-size: 7.5px; padding: 0 2px; }
     .spirit-zone .card.has-brave-stack:not(.has-art) .name { margin-top: 8px; }
     .spirit-zone .symbols.symbols-compact { bottom: -4px; right: -4px; font-size: 8px; padding: 0 2px; }
