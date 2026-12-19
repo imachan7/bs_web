@@ -1426,6 +1426,15 @@ export function countEffectCounter(
         const filter = counter.ownSpirits as unknown as ResolvedTargetFilter
         return countSpiritsWeighted(state, owner, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), sourceType, filter)
     }
+    if ("distinctNameSpirits" in counter) {
+        const filter = counter.distinctNameSpirits as unknown as ResolvedTargetFilter
+        const names = new Set<string>()
+        for (const s of fieldCandidates(state.players[owner], filter)) {
+            if (!matchesTarget(state, owner, s, filter, self?.instanceId)) continue
+            names.add(getCard(s.cardId).name)
+        }
+        return names.size
+    }
     if ("ownNameIncludes" in counter) {
         return countSpiritsWeighted(
             state,

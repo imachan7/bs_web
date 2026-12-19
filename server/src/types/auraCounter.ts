@@ -1,4 +1,5 @@
 // 継続効果の量に使う数え方 AuraCounter
+import type { CardPick } from "./effectAction";
 import { TargetFilter } from "./targetFilter";
 import { Keyword } from "./keyword";
 import { Color } from "../type";
@@ -47,4 +48,5 @@ export type AuraCounter =
     | { ownNexusColor: Color } // 自分フィールドの指定色ネクサス数（EffectCounterの同名軸と同じ判定）
     | { ownKeyword: Keyword | Keyword[] } // 自分フィールドで指定キーワードを持つスピリット数（EffectCounterの同名軸と同じ判定）
     | { ownFieldMagics: { typeTag?: string } } // 自分フィールドに残っているマジック（field.magics）で条件に合う枚数（BSC23-048-2）
+    | { ownTegamotoCards: CardPick } // 自分の手元で pick に合うカードの枚数（EffectCounterの同名軸と同じ判定。BS37-065）
     | { enemyCost: { max?: number; min?: number } }
