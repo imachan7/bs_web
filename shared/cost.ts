@@ -1014,6 +1014,7 @@ export function exTrashReductionCandidateIndices(board: Board, pid: PlayerId, ca
     const result: number[] = []
     const trash = board.players[pid].trashCards
     for (let i = 0; i < trash.length; i++) {
+        if (trashFrozen(board, pid, trash[i]!)) continue
         if (card(trash[i]!).symbolEx === true || trashCardAsEx(board, pid, i) !== undefined) result.push(i)
     }
     return result

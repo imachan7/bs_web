@@ -301,12 +301,12 @@ export function zoneSpiritEffectsDisabled(board: Board, cardId: string): boolean
     return card(cardId).type === "spirit" && hasGlobalConstraint(board, "handTrashSpiritEffectsDisabled")
 }
 // PX19：トラッシュのカードが効果を受けない／自身の効果を使えない（Q18473・Q18475）。トラッシュの枚数やシンボルを数えるだけの参照は止めない
-export function trashFrozen(board: Board): boolean {
-    return hasGlobalConstraint(board, "trashFrozen")
+export function trashFrozen(board: Board, trashOwnerPid?: PlayerId, cardId?: string): boolean {
+    return hasGlobalConstraint(board, "trashFrozen", (e, srcPid) => e.constraint.type === "trashFrozen" && (!e.constraint.opponentOnly || (trashOwnerPid !== undefined && trashOwnerPid !== srcPid)) && (e.constraint.cardTypes === undefined || (cardId !== undefined && e.constraint.cardTypes.includes(card(cardId).type))))
 }
 // トラッシュにあるカード自身の効果の発揮を止めるか。トラッシュだけで効く呼び出し元は zoneSpiritEffectsDisabled ではなくこちらを使う
-export function trashCardEffectsDisabled(board: Board, cardId: string): boolean {
-    return zoneSpiritEffectsDisabled(board, cardId) || trashFrozen(board)
+export function trashCardEffectsDisabled(board: Board, cardId: string, trashOwnerPid?: PlayerId): boolean {
+    return zoneSpiritEffectsDisabled(board, cardId) || trashFrozen(board, trashOwnerPid, cardId)
 }
 // 効果のコストとして疲労させられないか（BS23-071。Q22553）。スピリットだけが対象で、アタック・ブロック宣言の疲労はここを通らない
 export function costExhaustLocked(board: Board, pid: PlayerId, inst: CardInstance): boolean {

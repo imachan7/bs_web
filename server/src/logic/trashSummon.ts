@@ -70,7 +70,7 @@ function selfFlashGrantFor(state: GameState, pid: PlayerId, cardId: string): Fla
         if (state.phase !== effect.phaseTurn.phase) continue
         if (effect.phaseTurn.turn === "own" && state.turnPlayer !== pid) continue
         if (effect.phaseTurn.turn === "opponent" && state.turnPlayer === pid) continue
-        if (trashCardEffectsDisabled(state, cardId)) return null
+        if (trashCardEffectsDisabled(state, cardId, pid)) return null
         return effect
     }
     return null

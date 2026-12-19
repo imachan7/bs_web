@@ -361,7 +361,7 @@ export function moveCardCandidatesShared(
                     )) &&
                 (action.dest !== "placeNexus" || placeDenial(id, action.pay !== undefined) === null) &&
                 (!action.onlyEventCard || id === targetInstanceId) &&
-                (from !== "trash" || !isTrashCardProtected(id, board)),
+                (from !== "trash" || !isTrashCardProtected(id, board, zonePid)),
         )
         .map(({ j }) => j)
 }

@@ -386,7 +386,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             const c = getCard(cardId)
             // colors 省略時は色を問わない（SD02-006 鼬の暗殺者ウィゼーブ）
             if (c.type !== "nexus" || placeDenial(cardId, false) !== null) return false
-            if (zone === "trash" && !trashTakeableByEffect(state, cardId)) return false
+            if (zone === "trash" && !trashTakeableByEffect(state, cardId, owner)) return false
             if (action.nameContains !== undefined && !c.name.includes(action.nameContains)) return false
             return action.colors === undefined || action.colors.some((col) => cardHasColor(c, col))
         }
@@ -1011,7 +1011,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
                 // 「〜まで」「〜できる」だけが選ばずに終われる。【オンステージ】のような必須の1枚は候補がある限り選ばせる
                 const optionalPick = action.upTo === true || action.declinable === true || action.cancelable === true
                 const matchesInZone = (candidateId: string, zone: SummonZone): boolean =>
-                    (zone !== "trash" || !isTrashCardProtected(candidateId, state)) && matchesCardId(candidateId, zone)
+                    (zone !== "trash" || !isTrashCardProtected(candidateId, state, owner)) && matchesCardId(candidateId, zone)
                 const indicesInZone = (zone: SummonZone): number[] => {
                     const cards = summonZoneCards(state, owner, zone)
                     const idxs: number[] = []

@@ -395,7 +395,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 placedFromField = payCost(state, owner, cost, action.placeCores === undefined ? ctx.paySources : undefined, maintain)
             }
             player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
-            const inst = createSummoned(state, owner, cardId, maintain, action.summonedFrom ?? "deck", action.summonedBy, action.exhausted)
+            const inst = createSummoned(state, owner, cardId, maintain, action.summonedFrom ?? "deck", action.summonedBy, action.exhausted, owner)
             record?.summonedInstanceIds.push(inst.instanceId)
             record?.arrivedInstanceIds.push(inst.instanceId)
             if (soulMaintain) placeSoulCoreOnSummoned(player, inst)

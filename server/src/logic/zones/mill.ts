@@ -546,7 +546,7 @@ export function resolveMilledFromDeck(
         (cause?.sourceInstanceId !== undefined ? findInstanceAnywhere(state, cause.sourceInstanceId)?.cardId : undefined) ??
         (state.currentEffectSource?.pid === actorPid ? state.currentEffectSource.cardId : undefined)
     for (const cardId of milled) {
-        if (trashCardEffectsDisabled(state, cardId)) continue
+        if (trashCardEffectsDisabled(state, cardId, pid)) continue
         for (const effect of getCard(cardId).effects) {
             if (effect.kind !== "onMilledFromDeck") continue
             if (!onMilledByMatches(effect, byOpponent, onlyAlsoByUTrigger, cause)) continue

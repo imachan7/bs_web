@@ -1278,7 +1278,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     const soulMaintain = placeSoul || (paid?.soulMaintain ?? false)
     player.reserve -= maintain + cost - placedFromField - (soulMaintain ? 1 : 0)
     player.trashCores += cost
-    const inst = createSummoned(state, owner, cardId, maintain, "burst", undefined, action.exhausted)
+    const inst = createSummoned(state, owner, cardId, maintain, "burst", undefined, action.exhausted, owner)
     // immediate 節の召喚はキーワードの召喚ではないので arrived だけ書く（発生源から除く分。Q5952）
     action.keywordResolvedRecord?.arrivedInstanceIds.push(inst.instanceId)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)

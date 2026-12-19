@@ -179,8 +179,8 @@ export function isVanillaCard(cardData: CardData): boolean {
 // **トラッシュにあるカードを対象にする効果は、候補を絞り込む箇所でこれを1つ呼ぶこと**
 // （noTrashRecoveryのように各ハンドラ冒頭へ個別に書くと、書き忘れの経路が残る。
 // BS10-108ルナティックシール：「トラッシュにあるこのマジックカードは、一切の効果を受けない」＝自分の効果からも守られる）
-export function isTrashCardProtected(cardId: string, board?: Board): boolean {
-    if (board !== undefined && trashFrozen(board)) return true
+export function isTrashCardProtected(cardId: string, board?: Board, trashOwnerPid?: PlayerId): boolean {
+    if (board !== undefined && trashFrozen(board, trashOwnerPid, cardId)) return true
     const found = card(cardId).effects.find((e) => e.kind === "trashImmunity")
     if (found) noteCoverage(found, "trashImmunity")
     return found !== undefined
