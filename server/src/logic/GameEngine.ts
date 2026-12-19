@@ -18,6 +18,7 @@ import { presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from
 import { doTrashSummon } from "./trashSummon"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { exSymbolsOfTrashCard, findSokuFreeSummonSource, handAbilityEffectiveCost, isOriginalSummonCost, selfSetCost, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
+import { summonOppReservePayAmount } from "../../../shared/rules/oppReservePay"
 import { beginMagicUse, finishMagicUseOrDefer } from "./magic/inUse"
 import { bindMagicUseId } from "./magic/usedTriggers"
 import type { CardInstance, Color, EffectAction, EffectDef, GameAction, GameState, PaySource, PlayerId } from "../type"
@@ -389,7 +390,7 @@ function dispatchAction(
             const braveFree = tryBraveFreeSummon(state, pid, action)
             if (braveFree !== undefined) return braveFree
             if (action.fromTegamoto) return doSummonFromTegamoto(state, pid, action)
-            return doSummon(state, pid, action.handIndex, action.paySources, action.level, action.substituteInstanceId, action.discardHandIndices, action.braveTargetInstanceId, action.altSummonNexusInstanceIds, action.shinsokuAssistInstanceIds, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.sokuFreeChoice, action.extraDiscardHandIndices, action.payOffInstanceId, undefined, action.cores, action.millDeckCount)
+            return doSummon(state, pid, action.handIndex, action.paySources, action.level, action.substituteInstanceId, action.discardHandIndices, action.braveTargetInstanceId, action.altSummonNexusInstanceIds, action.shinsokuAssistInstanceIds, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.sokuFreeChoice, action.extraDiscardHandIndices, action.payOffInstanceId, undefined, action.cores, action.millDeckCount, undefined, action.oppReserveCores)
         }
         case "summonFromTrash":
             return doTrashSummon(state, pid, action.trashIndex, action)
@@ -640,8 +641,9 @@ export function doSummon(
     cores?: number, // 置くコアの数（level より優先）
     millDeckCount?: number,
     tegamotoIndex?: number, // 手元から召喚するときの元の手元インデックス（コスト計算後、手札から抜くのと同時に手元からも抜く）
+    oppReserveCores?: number, // kind:"summonPayFromOppReserve"（BS36-016-2）：相手のリザーブの通常コアから召喚コストに充当する個数
 ): string | null {
-    const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount)
+    const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores)
     if (error) return error
 
     const player = state.players[pid]
@@ -775,7 +777,9 @@ export function doSummon(
     const soulSokuBase = isSoulSoku ? 1 : 0
     const paidWithSoulCore = isSoulSoku || paySoulCoreFromReserve === true || paySources?.some((src) => src.includeSoulCore === true)
     const soulDiscount = !isSoulSoku ? summonSoulCoreDiscount(state, pid, card, cost - discardPaid, paidWithSoulCore === true) : 0
-    const millPay = checkMillSummonPayable(state, pid, card, millDeckCount, soulSokuBase + cost - discardPaid - soulDiscount + maintain, paySources, isSoulSoku || paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true)
+    const reserveSoulUsed = isSoulSoku || paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true
+    const oppPaid = summonOppReservePayAmount(state, pid, card, Math.max(0, cost - discardPaid - soulDiscount), maintain, paySources, reserveSoulUsed, oppReserveCores)
+    const millPay = checkMillSummonPayable(state, pid, card, millDeckCount, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain, paySources, reserveSoulUsed)
     if (!millPay.ok) return null
     const paidOriginalCost = !sokuFree && altSummonNexusInstanceIds === undefined && !isSoulSoku && payOff === undefined && shinsokuDiscount === 0 && discardPaid === 0 && actualMilled === 0 && isOriginalSummonCost(state, pid, card, { fromHand: true, ...(fromTegamoto === true ? { origin: "tegamoto" as const } : {}), exReductionSymbols })
     consumeSummonCostSetOnce(state, pid, card); consumeHandCostDelta(state, pid, cardId)
@@ -828,7 +832,13 @@ export function doSummon(
         // 読み替えるとリザーブから引かれて負になっていた（2026-12-03 ユーザー指摘）
         if (payOff.payBy !== "exhaust") paySources = paySources?.filter((src) => src.instanceId !== payOff.targetInstanceId)
     }
-    const { placedFromField, soulMaintain: millFallbackSoulMaintain, soulTrashed } = paySummonWithMillFallback(state, pid, soulSokuBase + cost - discardPaid - soulDiscount, maintain, paySources, isSoulSoku || paySoulCoreFromReserve, millPay.fallbackPlan)
+    if (oppPaid > 0) {
+        const opp = state.players[opponentOf(pid)]
+        opp.reserve -= oppPaid
+        opp.trashCores += oppPaid
+        log(state, `${player.name}は召喚コストのうち${oppPaid}を相手のリザーブのコアから支払い、相手のトラッシュに置いた。`)
+    }
+    const { placedFromField, soulMaintain: millFallbackSoulMaintain, soulTrashed } = paySummonWithMillFallback(state, pid, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid, maintain, paySources, isSoulSoku || paySoulCoreFromReserve, millPay.fallbackPlan)
     // ⚠️ 維持コアをリザーブから引くのは**場に出す時点**（placeSummonedSpirit）。
     // 手順が「コストを支払う → 転召 → 維持コアを置く → 召喚完了」なのでここでは引かない
 

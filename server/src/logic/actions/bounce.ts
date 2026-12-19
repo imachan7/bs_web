@@ -1095,6 +1095,16 @@ const returnToBurstHandler: ActionHandler<"returnToBurst"> = (ctx, action) => {
         log(state, `${sourceName}：バーストが既にセットされているため、発動しなかった。`)
         return
     }
+    if (action.target === "self") {
+        if (!self || !battlers(player).some((s) => s.instanceId === self.instanceId) || isTrashWaiting(self)) {
+            log(state, `${sourceName}：バーストとしてセットするスピリットがフィールドにいなかった。`)
+            return
+        }
+        markBounce(state, owner, self, "burst", sourceName)
+        flushBounces(state)
+        recordMoved(state, [self.cardId])
+        return
+    }
     const filter = action.filter === undefined ? undefined : normalizeFilter(ctx, { filter: action.filter })
     const candidates = targetableSpirits(
         state,
