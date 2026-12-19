@@ -128,6 +128,8 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
                 const t = findSpiritAny(state, id)
                 return t !== null && matchesTarget(state, t.pid, t.inst, f, self?.instanceId)
             }))(normalizeFilter(ctx, { filter: cond.lastTargetMatches }))
+          : "lastPlacedOnSelf" in cond
+          ? self !== null && lastTargetsOf(state).includes(self.instanceId)
           : "event" in cond
           ? "destroyedColor" in cond.event
               ? (state.burstEventColors ?? []).includes(cond.event.destroyedColor)
