@@ -1,6 +1,8 @@
 // 自分の「相手へのデッキ破棄効果」の枚数加算（kind: "deckMillBonus"。BS37-064 ナマケル）
 import { noteCoverage } from "../../../shared/coverage"
 import { currentLevel, effectSources } from "../../../shared/rules"
+import { kyokaBonus } from "./keywords/kyoka"
+import type { CardType } from "../type"
 import { entryActive } from "../../../shared/rules/effectStop"
 import type { GameState, PlayerId } from "../type"
 import { getCard } from "./GameState"
@@ -24,4 +26,9 @@ export function deckMillBonusTotal(state: GameState, ownerPid: PlayerId): number
         }
     }
     return total
+}
+
+// 「相手へのデッキ破棄効果」の枚数に足す数の合計（【強化】（青）と deckMillBonus）。相手のデッキを破棄する経路はすべてここを呼ぶ
+export function opponentDeckMillBonus(state: GameState, ownerPid: PlayerId, srcType?: CardType): number {
+    return kyokaBonus(state, ownerPid, "deckMill", srcType) + deckMillBonusTotal(state, ownerPid)
 }

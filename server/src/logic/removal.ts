@@ -11,8 +11,7 @@ import { battlerKind, battlers, effectSourceTypeMatches, handCardBanned, instIsC
 import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
 import { millDeck } from "./zones/mill"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
-import { kyokaBonus } from "./keywords/kyoka"
-import { deckMillBonusTotal } from "./deckMillBonus"
+import { opponentDeckMillBonus } from "./deckMillBonus"
 import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge, surchargeOwed } from "./summonSurcharge"
 import { summonPayPlan } from "./summonCores"
@@ -1369,7 +1368,7 @@ export function applyDestroyBatchAfter(
     if (after.millPerDestroyed) {
         // 破棄されるのは効果の持ち主から見た相手のデッキ。体数ぶんの破棄も「相手へのデッキ破棄効果」なので
         // 【強化】（青）および deckMillBonus の加算を最終枚数に足す（BS19_PLAN §2.1）
-        const bonus = kyokaBonus(state, ownerPid, "deckMill") + deckMillBonusTotal(state, ownerPid)
+        const bonus = opponentDeckMillBonus(state, ownerPid)
         millDeck(state, opponentOf(ownerPid), destroyed * after.millPerDestroyed + bonus, ownerPid)
     }
     if (after.addBpSymbols) {

@@ -10,8 +10,7 @@ import { canDiscardHand, hasGlobalConstraint, isMagicCard } from "../../../../sh
 import { countedAmount } from "../counted"
 import { currentRecordScope, recordMoved } from "../record"
 import { chimeiBonus } from "../keywords/chimei"
-import { kyokaBonus } from "../keywords/kyoka"
-import { deckMillBonusTotal } from "../deckMillBonus"
+import { opponentDeckMillBonus } from "../deckMillBonus"
 import { hasDeckMillTax, withDeckMillTax } from "../effectTax"
 
 export type DeckDiscard = Extract<EffectAction, { type: "discard"; from: "deck" }>
@@ -20,7 +19,7 @@ export type DeckDiscard = Extract<EffectAction, { type: "discard"; from: "deck" 
 // 上限（countMax）のある破棄は上限を超えない（Q764）。ハンドラと pay 判定の両方から使う
 export function deckDiscardKyokaCount(state: GameState, owner: PlayerId, action: DeckDiscard, count: number, srcType?: CardType): number {
     if (action.side !== "opponent" || count < 1) return count
-    const bonus = kyokaBonus(state, owner, "deckMill", srcType) + deckMillBonusTotal(state, owner)
+    const bonus = opponentDeckMillBonus(state, owner, srcType)
     if (bonus === 0) return count
     return action.countMax !== undefined ? Math.min(count + bonus, action.countMax + millCapBonusFor(state, owner)) : count + bonus
 }
