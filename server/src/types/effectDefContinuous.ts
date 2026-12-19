@@ -1100,11 +1100,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "effectTax" // cost（相手視点で解決する）を支払わなければ効果を発揮できない
+          kind: "effectTax" // cost（相手視点で解決する）を支払わなければ効果を発揮できない（blocksUse 指定時はカードを使用できない）
           levels: number[] | null
           on: "magic" | "burst" | "deckMill" // deckMill＝このカードの持ち主のデッキを破棄する効果（破棄する側が払う。084）
           cost: EffectAction
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // turnは発生源の持ち主から見る
+          condition?: AuraCondition // 発生源が有効になる盤面条件（BS35-X02-1：自分の合体スピリットがアタックしている間）
+          blocksUse?: true // 払えなければ使用自体を禁止し、使用宣言後は任意に断れない（BS35-X02-1）
       }
     | {
           id: string
