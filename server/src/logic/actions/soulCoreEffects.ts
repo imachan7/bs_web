@@ -5,13 +5,13 @@
 // soulCorePlaced の出来事（部品 G）とコア増加の誘発を通し、個体から取ったときは
 // コア減少の誘発と、維持コアを下回ったときの消滅を通す。
 import type { ActionRegistry, ActionHandler } from "./types"
-import type { CardInstance, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
+import type { CardInstance, EffectAction, GameState, PlayerId, PlayerState, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { findBattler, findNexus, getCard, log } from "../GameState"
 import { matchesTarget } from "../../../../shared/rules"
 import { requestChoice, requestUpToChoice } from "../targeting"
 import { checkExhaustOnCoreChange, recordCorePlaced } from "../state/exhaust"
-import { moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
-import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
+import { moveSoulCore, moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
+import { fireSoulCorePlaced, moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { checkNexusDeplete, destroySpirit } from "../removal"
 
 // [ソウルコア]が載っている場の個体のうち fromFilter（省略時は場のスピリット／アルティメット／ネクサス）に合うものを返す
@@ -155,6 +155,39 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
     afterLeave()
 }
 
-const handlers = { moveSoulCore: moveSoulCoreHandler } satisfies Partial<ActionRegistry>
+// 自分のライフの[ソウルコア]と発生源スピリットのコア1個を入れ替えられるか（BS39-034。Q6252・Q6253）。
+// ライフに[ソウルコア]が実在し（通常コアでの代用不可）、発生源が場にいてコア1個以上を持つこと
+export function swapLifeSoulCoreWithSelfCoreAllowed(player: PlayerState, self: CardInstance | null): boolean {
+    if (player.soulCore === null || player.soulCore.zone !== "life") return false
+    if (player.life < 1) return false
+    if (self === null || self.cores < 1) return false
+    return findBattler(player, self.instanceId) !== undefined
+}
+
+const swapLifeSoulCoreWithSelfCoreHandler: ActionHandler<"swapLifeSoulCoreWithSelfCore"> = (ctx) => {
+    const { state, owner, self, sourceName } = ctx
+    const player = state.players[owner]
+    if (!swapLifeSoulCoreWithSelfCoreAllowed(player, self)) {
+        log(state, `${sourceName}：ライフの[ソウルコア]と入れ替えられるコアがなかった。`)
+        return
+    }
+    // ライフの増減・バースト・消滅・敗北を起こさないため（Q6252・Q6253）、ライフ減少やコア除去を通さず、
+    // ライフ数・個体のコア数を変えない同時交換として moveSoulCore にポインタ移行だけを担わせる
+    player.life += 1
+    self!.cores -= 1
+    moveSoulCore(player, { zone: "instance", instanceId: self!.instanceId })
+    log(state, `${sourceName}：自分のライフの[ソウルコア]と${getCard(self!.cardId).name}のコア1個を入れ替えた。`)
+    fireSoulCorePlaced(state, owner, { zone: "instance", instanceId: self!.instanceId }, {
+        by: "effect",
+        effectPid: owner,
+        ...(ctx.srcType !== undefined ? { effectType: ctx.srcType } : {}),
+        ...(ctx.srcInstanceId !== undefined ? { effectInstanceId: ctx.srcInstanceId } : {}),
+    })
+}
+
+const handlers = {
+    moveSoulCore: moveSoulCoreHandler,
+    swapLifeSoulCoreWithSelfCore: swapLifeSoulCoreWithSelfCoreHandler,
+} satisfies Partial<ActionRegistry>
 
 export default handlers
