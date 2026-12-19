@@ -112,7 +112,7 @@ function proceedToCast(
 ): void {
     const card = getCard(cardId)
     // Q6300：トラッシュにあるカードの効果を使えない効果が働いていれば発揮できない
-    if (trashCardEffectsDisabled(state, cardId)) {
+    if (trashCardEffectsDisabled(state, cardId, opponentOf(owner))) {
         log(state, `【強奪】：トラッシュのカードの効果を使えないため「${card.name}」の効果を発揮できなかった。`)
         return
     }

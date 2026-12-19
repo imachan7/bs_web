@@ -199,7 +199,7 @@ function returnTrashOnHeavyExhaust(state: GameState, pid: PlayerId): void {
     if (state.turnPlayer !== pid) return
     const player = state.players[pid]
     const index = player.trashCards.findIndex((cardId) =>
-        !trashCardEffectsDisabled(state, cardId) &&
+        !trashCardEffectsDisabled(state, cardId, pid) &&
         getCard(cardId).effects.some(
             (e) =>
                 e.kind === "trashReturnOnOwnHeavyExhaust" &&

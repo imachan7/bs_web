@@ -519,7 +519,7 @@
         ],
         "optional": false,
         "action": {
-          "type": "sequence",
+          "type": "simultaneous",
           "actions": [
             {
               "type": "return",

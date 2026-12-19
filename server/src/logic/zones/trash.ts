@@ -11,8 +11,8 @@ import { getCard, log } from "../GameState"
 export type TrashTakeBy = "effect" | "rule"
 
 // 効果がトラッシュから動かせるカードか（候補を作るときに使う。選ばせてから取り出せない、を避けるため）
-export function trashTakeableByEffect(state: GameState, cardId: string): boolean {
-    return !isTrashCardProtected(cardId, state)
+export function trashTakeableByEffect(state: GameState, cardId: string, trashOwnerPid?: PlayerId): boolean {
+    return !isTrashCardProtected(cardId, state, trashOwnerPid)
 }
 
 // index のカードを取り出して返す。無い・保護されていて取り出せないときは null（トラッシュはそのまま。保護のときはログを出す）
@@ -20,7 +20,7 @@ export function takeFromTrash(state: GameState, pid: PlayerId, index: number, by
     const trash = state.players[pid].trashCards
     const cardId = trash[index]
     if (cardId === undefined) return null
-    if (by === "effect" && !trashTakeableByEffect(state, cardId)) {
+    if (by === "effect" && !trashTakeableByEffect(state, cardId, pid)) {
         log(state, `${getCard(cardId).name}はトラッシュで効果を受けないため、動かなかった。`)
         return null
     }

@@ -357,7 +357,7 @@ function returnTrashOnOwnBurstActivated(state: GameState, pid: PlayerId, trashBe
         const at = remaining.indexOf(cardId)
         if (at === -1) continue
         remaining.splice(at, 1)
-        if (trashCardEffectsDisabled(state, cardId)) continue
+        if (trashCardEffectsDisabled(state, cardId, pid)) continue
         const card = getCard(cardId)
         const hit = card.effects.find((e) => e.kind === "trashReturnOnOwnBurstActivated")
         if (!hit) continue

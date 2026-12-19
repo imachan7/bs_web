@@ -227,7 +227,7 @@ export function tryTrashReturnOnShoraiSummon(state: GameState, pid: PlayerId, in
     const player = state.players[pid]
     for (let i = player.trashCards.length - 1; i >= 0; i--) {
         const cardId = player.trashCards[i]
-        if (cardId === undefined || trashCardEffectsDisabled(state, cardId)) continue
+        if (cardId === undefined || trashCardEffectsDisabled(state, cardId, pid)) continue
         const hit = getCard(cardId).effects.find((e) => e.kind === "trashReturnOnShoraiSummon")
         if (!hit) continue
         noteCoverage(hit, "trashReturnOnShoraiSummon")
