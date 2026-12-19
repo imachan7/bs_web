@@ -1737,6 +1737,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ONSTAGE_SUBSTITUTE_RETURN`（const）
 - `tryOnstageSubstitute`（fn）：【オンステージ】の起動能力の解決入口（doActivateAbility から）。
 
+## server/src/logic/keywords/openedBy.ts
+
+- `OpenedByEntry`（型）
+- `KeywordRevealContext`（型）：キーワードを発揮した側の材料。ownerPid＝キーワードの持ち主、zonePid＝オープンしたカードの持ち主、
+- `openedByEntries`（fn）：オープンしたカードが持つ openedBy のうち、このキーワード・持ち主・チームの条件を満たすもの
+- `keywordRevealCost`（fn）：キーワードの条件（cost・costIn）の判定でだけ使う「扱うコスト」。無ければ undefined（印刷コストで判定する）。
+
 ## server/src/logic/keywords/opponentDiscardedBurst.ts
 
 - `stripBurstSelfMove`（fn）
