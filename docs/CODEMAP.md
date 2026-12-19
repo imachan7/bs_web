@@ -973,7 +973,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `destroyBpIgnoresSuperArmor`（fn）：発生源の持ち主の「BP破壊効果」が【超装甲】では防げないか（kind:"destroyBpThresholdBonus" の ignoreSuperArmor。BS34-002-2…
 - `tryLifeDamageMillGuard`（fn）：kind:"lifeDamageMillGuard"：defenderPid のライフが減る直前に呼ぶ。発生源が有効なら持ち主のデッキを上から1枚破棄し、そのカードが match …
 - `tryOwnLifeFloorByCost`（fn）：kind:"ownLifeFloor" の costSelfToTrash 版：自分のライフが0になるとき、このネクサスをトラッシュに置いてライフを0にしない。呼び出し側が lif…
-- `hasSummonedExhaustGrant`（fn）：kind:"summonedExhaustGrant"：ownerPid のフィールドに「相手のスピリットは召喚されたとき疲労する」を持つ有効な発生源があるか（condition.…
+- `summonedExhaustGrantSource`（fn）：kind:"summonedExhaustGrant"：「相手のスピリットは召喚されたとき疲労する」を持つ有効な発生源（無ければ null。
 - `hasBurstMagicFreeEffect`（fn）：kind:"burstMagicFreeEffect"：ownerPid のフィールドに、自分のバーストがマジックで発動したときコストを支払わずメイン/フラッシュを発揮できる発生源…
 - `hasLifeDamageNegate`（fn）：kind:"lifeDamageNegate"：ブロックされなかったアタッカーの実効BPが、発生源（defenderPid側）の実効BP以下のとき、ライフダメージそのものを打ち消す…
 - `drawStepBonusFor`（fn）：持ち主のドローステップで引く枚数の追加数（kind: "drawStepBonus"）。uniqueByName は同名の発生源を1回だけ数える
@@ -1176,6 +1176,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/filter.ts
 
 - `attemptOf`（fn）：耐性判定（EffectModules.resistanceAgainst / isResisted）へ渡す「何をしようとしているか」を
+- `exhaustCauseOf`（fn）：疲労・コア除去の入口へ渡す原因を ActionCtx から組み立てる（#1641）。
+- `coreCauseOf`（fn）
 - `FilterCarrier`（型）：normalizeFilter に渡せるアクションの形。filter を持つアクションはすべてこれを満たす。
 - `SELF_REQUIRED`（const）：self 相対のBP指定が必要なのに self が不在だったことを表す。
 - `normalizeFilter`（fn）：action.filter を ResolvedTargetFilter へ解決する。
@@ -1448,6 +1450,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/coreRemoval.ts
 
+- `CoreRemovalCause`（型）：コアを取り除く原因（#1641）。効果による除去は発生源（種別・色・個体・範囲）を必須で持ち、
 - `canTakeCoresFrom`（fn）：相手のスピリットからコアを奪う効果が、そのスピリットに届くか（＝耐性で弾かれないか）。
 - `removeCores`（fn）：コアを取り除き、維持コア（Lv1）を下回ったら消滅させる。
 - `removeCoresToTrash`（fn）：コアを取り除いて持ち主のトラッシュへ置き、維持コア（Lv1）を下回ったら消滅させる。actorPid の扱いは removeCores と同じ
@@ -1554,8 +1557,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/exhaustGate.ts
 
+- `ExhaustEffectSource`（型）：効果による疲労の発生源。色・種別が不明な経路（無色マジック等）も undefined を明示して書く
+- `ExhaustCause`（型）
+- `exhaustCauseActor`（fn）：原因から疲労イベント・判定が読む実行者と発生源種別を取り出す
 - `ExhaustAttempt`（型）
 - `exhaustDenial`（fn）
+- `exhaustBoardResistance`（fn）：入口の最後の砦：効果による疲労が盤面耐性（装甲系統・効果耐性・対象にならない等）で
 
 ## server/src/logic/exhaustKindSwitch.ts
 
@@ -2156,7 +2163,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/state/exhaustPrevent.ts
 
 - `EXHAUST_PAY_LABEL`（const）
-- `ExhaustCause`（型）
+- `ExhaustPreventCause`（型）：疲労させる効果の発生源（確認をまたいで再開するときも入口の耐性判定に同じ情報が要る。#1641）
 - `preventExhaustByPay`（fn）：true＝この疲労は呼び出し元では進めない（防いだ、または答えが出るまで保留した）。
 
 ## server/src/logic/state/vanishSave.ts

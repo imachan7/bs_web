@@ -30,7 +30,7 @@ import { matchesPick } from "./revealAction"
 import { withBoundCount } from "../eventCards"
 import { destroyAllTargetList, destroyTargetList, ownSideDestroyCandidates } from "./destroy"
 import { returnToHandCandidateCountForPay } from "./bounce"
-import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
+import { attemptOf, exhaustCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { viableModeIndexes, unpayableLine } from "./pay"
 import { redirectedTargetId, settleList } from "../designation"
 import { endBattleNow } from "../battleResolve"
@@ -605,7 +605,7 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
     for (const id of passed) {
         const found = findSpiritAny(state, id)
         if (!found || found.inst.isRested) continue
-        exhaustSpirit(state, found.pid, found.inst, undefined, owner, srcType)
+        exhaustSpirit(state, found.pid, found.inst, exhaustCauseOf(ctx, "targeted"))
         log(state, `${sourceName}：${getCard(found.inst.cardId).name}は疲労した。`)
     }
     for (const id of refreshPicks) {

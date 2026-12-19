@@ -97,7 +97,7 @@ function take(ctx: ActionCtx, action: WidePlaceCores, src: Src, n: number, soulF
     }
     const inst = src.inst
     if (!inst) return 0
-    if (battlers(player).includes(inst)) return takeCoresFromSpirit(state, owner, inst, n)
+    if (battlers(player).includes(inst)) return takeCoresFromSpirit(state, owner, inst, n, { kind: "ownMove", actorPid: owner })
     const t = Math.min(n, normalCoresOn(player, inst))
     inst.cores -= t
     checkNexusDeplete(state, owner, inst, owner)

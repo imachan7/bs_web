@@ -6,6 +6,7 @@ import { battlers, coresToOpponentReserveGoToTrash, effectActiveAtLevel, effectS
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { isResisted, checkExhaustOnCoreChange } from "./EffectModules"
+import { boardResistanceAgainst } from "../../../shared/rules/resistance"
 import { coreRemovalAllowed } from "./coreGate"
 import { coreFloorPayFor } from "./state/coreFloorPay"
 import { vanishSaveFor } from "./state/vanishSave"
@@ -15,6 +16,41 @@ import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { leavesNothingBehind } from "./keywords/bunshin"
 import { destroySpirit } from "./removal"
 import { lastVanishedOf, recordVanished } from "./record"
+
+// コアを取り除く原因（#1641）。効果による除去は発生源（種別・色・個体・範囲）を必須で持ち、
+// 入口（removeCores 系）で盤面耐性を見る。自分の効果による移動は ownMove で、
+// 相手限定の耐性を通さないことが型で明示される。コスト支払い・手動操作・ルール処理は
+// この入口を通らない（直接代入の棚卸しは PR 本文）
+export type CoreRemovalCause =
+    | {
+          kind: "effect"
+          actorPid: PlayerId
+          sourceType: CardType | undefined
+          sourceColors: Color[] | undefined
+          sourceInstanceId: string | undefined
+          sourceCardId: string | undefined
+          extraSourceTypes: CardType[] | undefined
+          scope: "targeted" | "area"
+      }
+    | { kind: "ownMove"; actorPid: PlayerId }
+
+// 入口の最後の砦：相手の効果によるコア除去が盤面耐性で防がれるなら理由を返す。
+// 候補側の絞り込み（canTakeCoresFrom 等）は残す（二重判定）。
+// 迷彩・円卓の支払いは対象確定の関門の仕事で、ここでは resistanceAgainst を呼ばない
+function coreRemovalResistance(state: GameState, ownerPid: PlayerId, inst: CardInstance, cause: CoreRemovalCause): string | null {
+    if (cause.kind !== "effect" || cause.actorPid === ownerPid) return null
+    const resisted = boardResistanceAgainst(state, ownerPid, inst, {
+        op: "coreRemove",
+        scope: cause.scope,
+        actorPid: cause.actorPid,
+        ...(cause.sourceType !== undefined ? { sourceType: cause.sourceType } : {}),
+        ...(cause.extraSourceTypes !== undefined ? { extraSourceTypes: cause.extraSourceTypes } : {}),
+        ...(cause.sourceColors !== undefined ? { sourceColors: cause.sourceColors } : {}),
+        ...(cause.sourceInstanceId !== undefined ? { sourceInstanceId: cause.sourceInstanceId } : {}),
+        ...(cause.sourceCardId !== undefined ? { sourceCardId: cause.sourceCardId } : {}),
+    })
+    return resisted ? resisted.label : null
+}
 
 // 相手のスピリットからコアを奪う効果が、そのスピリットに届くか（＝耐性で弾かれないか）。
 // 範囲でまとめて奪う効果は候補を自前で走査するため pickEnemyByBp 等の経路を通らず、【装甲】を素通りしていた（2026-08-10 修正）。
@@ -53,9 +89,7 @@ export function removeCores(
     ownerPid: PlayerId,
     inst: CardInstance,
     count: number,
-    actorPid?: PlayerId,
-    // このコア除去を引き起こした効果の種別（coresToOpponentReserveGoToTrash の判定に使う。省略時＝ネクサス扱いと同じ「対象外」に倒す）
-    srcType?: CardType,
+    cause: CoreRemovalCause,
     // §1.3の持ち主選択で[ソウルコア]を含める答えが戻ってきたとき（ソウルコア1個ぶんも移す。案A-outsideのため数値には含めない）
     includeSoul?: boolean,
     // 行き先がライフのとき（リザーブを経由するだけ）。「リザーブに置かれない」保護と opponentSpiritCoresToReserve の対象にしない
@@ -68,6 +102,13 @@ export function removeCores(
     onSoulCoreTrashed?: (pid: PlayerId) => void,
 ): number {
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
+    const actorPid = cause.actorPid
+    const srcType = cause.kind === "effect" ? cause.sourceType : undefined
+    const resisted = coreRemovalResistance(state, ownerPid, inst, cause)
+    if (resisted) {
+        log(state, `${getCard(inst.cardId).name}は効果を受けなかった（${resisted}）。`)
+        return 0
+    }
     const player = state.players[ownerPid]
     const levelBefore = currentLevel(inst).level
     // coreReturnBonus：効果でリザーブへ置かれるコアの数を+する（両陣営の発生源が効く）。元のコア数を超えては取れないので inst.cores で頭打ちにする
@@ -128,16 +169,22 @@ export function removeCoresToTrash(
     ownerPid: PlayerId,
     inst: CardInstance,
     count: number,
-    actorPid?: PlayerId,
+    cause: CoreRemovalCause,
     // §1.3の持ち主選択で[ソウルコア]を含める答えが戻ってきたとき（ソウルコア1個ぶんも移す。数値には含めない）
     includeSoul?: boolean,
-    srcType?: CardType,
     floorPayAnswer?: boolean,
     vanishPayAnswer?: VanishPayAnswer,
     byKagemushaEffect?: boolean,
     onSoulCoreTrashed?: (pid: PlayerId) => void,
 ): number {
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
+    const actorPid = cause.actorPid
+    const srcType = cause.kind === "effect" ? cause.sourceType : undefined
+    const resisted = coreRemovalResistance(state, ownerPid, inst, cause)
+    if (resisted) {
+        log(state, `${getCard(inst.cardId).name}は効果を受けなかった（${resisted}）。`)
+        return 0
+    }
     const player = state.players[ownerPid]
     const levelBefore = currentLevel(inst).level
     // coreReturnBonus の includeTrash 版：トラッシュ行きにも加算する
@@ -193,11 +240,17 @@ export function takeCoresFromSpirit(
     ownerPid: PlayerId,
     inst: CardInstance,
     count: number,
-    actorPid?: PlayerId,
-    srcType?: CardType,
+    cause: CoreRemovalCause,
     floorPayAnswer?: boolean,
     vanishPayAnswer?: VanishPayAnswer,
 ): number {
+    const actorPid = cause.actorPid
+    const srcType = cause.kind === "effect" ? cause.sourceType : undefined
+    const resisted = coreRemovalResistance(state, ownerPid, inst, cause)
+    if (resisted) {
+        log(state, `${getCard(inst.cardId).name}は効果を受けなかった（${resisted}）。`)
+        return 0
+    }
     const levelBefore = currentLevel(inst).level
     const removed = Math.min(count, effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count, floorPayAnswer))
     inst.cores -= removed
@@ -221,13 +274,19 @@ export function removeCoresToVoid(
     ownerPid: PlayerId,
     inst: CardInstance,
     count: number,
-    actorPid?: PlayerId,
-    srcType?: CardType,
+    cause: CoreRemovalCause,
     floorPayAnswer?: boolean,
     vanishPayAnswer?: VanishPayAnswer,
     byKagemushaEffect?: boolean,
 ): number {
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
+    const actorPid = cause.actorPid
+    const srcType = cause.kind === "effect" ? cause.sourceType : undefined
+    const resisted = coreRemovalResistance(state, ownerPid, inst, cause)
+    if (resisted) {
+        log(state, `${getCard(inst.cardId).name}は効果を受けなかった（${resisted}）。`)
+        return 0
+    }
     const player = state.players[ownerPid]
     const levelBefore = currentLevel(inst).level
     // ソウルコアはボイドへ行けない（SOULCORE.md §1・§4）。通常コアの数で頭打ちにする

@@ -232,7 +232,7 @@ console.log("=== BS06-083 希望の大灯台Lv1：コアを2個取られたら�
     putNexus(s, "p1", "BS06-083", 0) // Lv1
     const spirit = put(s, "p1", "BS06-021", 3) // コア3個
     const reserveBefore = s.players.p1.reserve
-    removeCores(s, "p1", spirit, 2, "p2") // 相手の効果で2個取り除く
+    removeCores(s, "p1", spirit, 2, { kind: "effect", actorPid: "p2", sourceType: undefined, sourceColors: undefined, sourceInstanceId: undefined, sourceCardId: undefined, extraSourceTypes: undefined, scope: "area" }) // 相手の効果で2個取り除く
     assert(
         s.players.p1.reserve === reserveBefore + 2 + 2,
         `取り除かれたコア(2個はリザーブへ)に加え、ボイドから2個がリザーブへ追加される（実際の増加: ${String(s.players.p1.reserve - reserveBefore)}）`,

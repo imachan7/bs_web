@@ -77,10 +77,10 @@ console.log("=== 1. F33 (BS33-051 水師オット): 動く場面（獣頭アル�
     moveSoulCore(s.players.p1, { zone: "instance", instanceId: otto.instanceId }) // コア2（ソウルコア含む）
     const ult = putUltimate(s, "p1", JUTO_ULT, 3)
 
-    const removedUlt = removeCores(s, "p1", ult, 3, "p2", "magic")
+    const removedUlt = removeCores(s, "p1", ult, 3, { kind: "effect", actorPid: "p2", sourceType: "magic", sourceColors: undefined, sourceInstanceId: undefined, sourceCardId: undefined, extraSourceTypes: undefined, scope: "area" })
     assert(removedUlt === 1 && ult.cores === 2, `獣頭アルティメットは相手効果で2個で止まる (removed=${removedUlt}, cores=${ult.cores})`)
 
-    const removedOtto = removeCores(s, "p1", otto, 2, "p2", "magic")
+    const removedOtto = removeCores(s, "p1", otto, 2, { kind: "effect", actorPid: "p2", sourceType: "magic", sourceColors: undefined, sourceInstanceId: undefined, sourceCardId: undefined, extraSourceTypes: undefined, scope: "area" })
     assert(removedOtto === 0 && otto.cores === 2, `ソウルコア含むコア2の獣頭スピリットは相手効果で1個も取れない (removed=${removedOtto}, cores=${otto.cores})`)
 }
 
@@ -94,10 +94,10 @@ console.log("=== 2. F33 (BS33-051 水師オット): 動かない場面（自分�
 
     assert(costSpendableOn(s, "p1", ownJutoUlt) === 3, `自分のコスト支払いでは2個以下にもできる (spendable=${costSpendableOn(s, "p1", ownJutoUlt)})`)
 
-    const removedNonJuto = removeCores(s, "p1", ownNonJutoUlt, 3, "p2", "magic")
+    const removedNonJuto = removeCores(s, "p1", ownNonJutoUlt, 3, { kind: "effect", actorPid: "p2", sourceType: "magic", sourceColors: undefined, sourceInstanceId: undefined, sourceCardId: undefined, extraSourceTypes: undefined, scope: "area" })
     assert(removedNonJuto === 3 && ownNonJutoUlt.cores === 0, `獣頭でない自分のアルティメットは0個まで取れる (removed=${removedNonJuto})`)
 
-    const removedOpp = removeCores(s, "p2", oppJuto, 2, "p1", "magic")
+    const removedOpp = removeCores(s, "p2", oppJuto, 2, { kind: "effect", actorPid: "p1", sourceType: "magic", sourceColors: undefined, sourceInstanceId: undefined, sourceCardId: undefined, extraSourceTypes: undefined, scope: "area" })
     assert(removedOpp === 2 && oppJuto.cores === 0, `相手の獣頭スピリットは0個まで取れる (removed=${removedOpp})`)
 }
 

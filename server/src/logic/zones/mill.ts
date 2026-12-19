@@ -436,7 +436,7 @@ export function payDeckMillNegateCost(
         )
         if (paid > 0 && settleLifeZero(state, pid) !== "lost") fireFieldEventTriggers(state, pid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: paid, lifeLossCause: { pid, kind: "cost" } })
     } else {
-        exhaustSpirit(state, pid, source)
+        exhaustSpirit(state, pid, source, { kind: "cost", actorPid: pid, sourceType: undefined })
         log(state, `${getCard(source.cardId).name}：${player.name}はこのスピリットを疲労させ、デッキの破棄を無効にした。`)
     }
     // BS15共通器：thenReturnCauseToDeckBottom（BS15-042オリンピアの天使アラトロンLv2）

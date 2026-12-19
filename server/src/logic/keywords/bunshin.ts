@@ -189,7 +189,7 @@ export function separateStackedBunshin(state: GameState, pid: PlayerId, host: Ca
     if (stacked === undefined) return null
     delete host.stackedBunshin
     const player = state.players[pid]
-    stacked.isRested = true
+    stacked.isRested = true // 疲労状態で分離する召喚相当。効果による疲労ではないので入口を通さない（#1641 棚卸し）
     stacked.cores = 0
     player.field.spirits.push(stacked)
     log(state, `${player.name}の分身スピリットは、疲労状態で分離した。`)

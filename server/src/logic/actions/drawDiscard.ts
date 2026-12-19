@@ -96,13 +96,13 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
                 // この分岐が到達不能になる（BS24-094 の対話時の倍化が効かない既存バグ。#869）
                 if (action.drawDoublePaid === "asking") {
                     if (ctx.chosenOption === "疲労させて倍にする") {
-                        exhaustNexus(state, owner, dd, owner, srcType)
+                        exhaustNexus(state, owner, dd, { kind: "cost", actorPid: owner, sourceType: srcType })
                         log(state, `${getCard(dd.cardId).name}を疲労させ、ドロー枚数を倍にする。`)
                         paidInstanceId = dd.instanceId
                     }
                 } else if (typeof action.drawDoublePaid === "string") paidInstanceId = action.drawDoublePaid
                 else if (!state.interactiveTargets) {
-                    exhaustNexus(state, owner, dd, owner, srcType)
+                    exhaustNexus(state, owner, dd, { kind: "cost", actorPid: owner, sourceType: srcType })
                     log(state, `${getCard(dd.cardId).name}を疲労させ、ドロー枚数を倍にする。`)
                     paidInstanceId = dd.instanceId
                 } else if (state.interactiveTargets) {

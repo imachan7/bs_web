@@ -39,7 +39,7 @@ import {
     recordBp,
 } from "../EffectModules"
 import { battlerOwnerOf, fieldCandidates, KEYWORDS, timedContentsOn, cardNameContains, effectActiveAtLevel, effectiveBp, hasArmorAgainst, hasFullEffectImmunity, hasMagicImmunity, instColors, instHasColor, instHasCost, isVanillaCard, matchesFamilyFilter, matchesTarget, spiritHasFamily, spiritHasKeyword, instMatchesCostFilter, instIsCombined, bravesOf } from "../../../../shared/rules"
-import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
+import { attemptOf, exhaustCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { detachBraveByEffect } from "../brave"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { countedAmount } from "../counted"
@@ -118,7 +118,7 @@ const exhaustBody: ActionHandler<"exhaust"> = (ctx, action) => {
             const sofar = action.excludeIds ?? []
             const exhaustedNow = !found.isRested
             if (exhaustedNow) {
-                exhaustSpirit(state, owner, found, undefined, owner, srcType)
+                exhaustSpirit(state, owner, found, exhaustCauseOf(ctx, "targeted"))
                 log(state, exhaustLog(sourceName, getCard(found.cardId).name, false))
                 recordTargets(state, [...sofar, found.instanceId])
             } else {
@@ -134,7 +134,7 @@ const exhaustBody: ActionHandler<"exhaust"> = (ctx, action) => {
         }
         const all = candidates().filter((s) => !s.isRested) // 非対話は実際に疲労する分だけ
         for (const s of all) {
-            exhaustSpirit(state, owner, s, undefined, owner, srcType)
+            exhaustSpirit(state, owner, s, exhaustCauseOf(ctx, "area"))
             log(state, exhaustLog(sourceName, getCard(s.cardId).name, false))
         }
         if (all.length === 0) log(state, `${sourceName}の疲労付与：対象がいなかった。`)
@@ -192,7 +192,7 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
                 log(state, `${getCard(self.cardId).name}は${sourceName}の効果を受けないため疲労しなかった。`)
                 return
             }
-            exhaustSpirit(state, selfPid, self, undefined, owner, srcType)
+            exhaustSpirit(state, selfPid, self, exhaustCauseOf(ctx, "area"))
             log(state, exhaustLog(sourceName, getCard(self.cardId).name, false))
             return
         }
@@ -210,7 +210,7 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
                     log(state, `${sourceName}の疲労付与：対象がいなかった。`)
                     return
                 }
-                exhaustSpirit(state, owner, found, undefined, owner, srcType)
+                exhaustSpirit(state, owner, found, exhaustCauseOf(ctx, "targeted"))
                 log(state, exhaustLog(sourceName, getCard(found.cardId).name, false))
                 recordTargets(state, [found.instanceId])
                 return
@@ -233,7 +233,7 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
             for (const id of ids) {
                 const target = state.players[owner].field.spirits.find((s) => s.instanceId === id)
                 if (!target || target.isRested) continue
-                exhaustSpirit(state, owner, target, undefined, owner, srcType)
+                exhaustSpirit(state, owner, target, exhaustCauseOf(ctx, "targeted"))
                 log(state, exhaustLog(sourceName, getCard(target.cardId).name, false))
                 exhausted.push(target.instanceId)
             }
@@ -342,7 +342,7 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
                 chainNext()
                 return
             }
-            exhaustSpirit(state, found.pid, found.inst, action.bofuSourcePid, action.bofuSourcePid ?? owner, action.bofuSourcePid !== undefined ? "spirit" : srcType, self?.instanceId)
+            exhaustSpirit(state, found.pid, found.inst, exhaustCauseOf(ctx, "targeted", action.bofuSourcePid !== undefined ? { bofu: { pid: action.bofuSourcePid, instanceId: self?.instanceId }, actorPid: action.bofuSourcePid, sourceType: "spirit" } : undefined))
             log(state, exhaustLog(sourceName, getCard(found.inst.cardId).name, action.bofuSourcePid !== undefined))
             // noRefreshUntilOwnEndSteps（BS12-078カシオペアシール）：疲労させた「そのスピリット」に立てる
             if (action.noRefreshUntilOwnEndSteps !== undefined) {
@@ -432,7 +432,7 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
             const found = findSpiritAny(state, id)
             if (!found || found.inst.isRested) continue
             exhaustedIds.push(id)
-            exhaustSpirit(state, found.pid, found.inst, action.bofuSourcePid, action.bofuSourcePid ?? owner, action.bofuSourcePid !== undefined ? "spirit" : srcType, self?.instanceId)
+            exhaustSpirit(state, found.pid, found.inst, exhaustCauseOf(ctx, "targeted", action.bofuSourcePid !== undefined ? { bofu: { pid: action.bofuSourcePid, instanceId: self?.instanceId }, actorPid: action.bofuSourcePid, sourceType: "spirit" } : undefined))
             exhausted += 1
             log(state, exhaustLog(sourceName, getCard(found.inst.cardId).name, action.bofuSourcePid !== undefined))
             // noRefreshUntilOwnEndSteps（BS12-078カシオペアシール）：疲労させた「そのスピリット」に立てる
@@ -467,8 +467,7 @@ function exhaustAllTargets(ctx: ActionCtx, action: ExhaustNum): void {
     if (settled === null) return
     let exhausted = 0
     for (const t of settled) {
-        exhaustSpirit(state, t.pid, t.inst, undefined, owner, srcType)
-        exhausted++
+        if (exhaustSpirit(state, t.pid, t.inst, exhaustCauseOf(ctx, "area"))) exhausted++
     }
     log(state, `${sourceName}：条件を満たす${exhausted}体を疲労させた。`)
 }
@@ -496,7 +495,7 @@ function exhaustOwnNexus(ctx: ActionCtx, action: ExhaustNum): void {
     }
     if (nexus === undefined) nexus = [...candidates].sort((a, b) => a.cores - b.cores)[0]
     if (!nexus) return
-    exhaustNexus(state, owner, nexus, owner, srcType, action.viaKyoshu ? "kyoshu" : undefined, self?.instanceId)
+    exhaustNexus(state, owner, nexus, { kind: "cost", actorPid: owner, sourceType: srcType, sourceInstanceId: self?.instanceId, ...(action.viaKyoshu ? { kyoshu: true as const } : {}) })
     log(state, exhaustLog(sourceName, getCard(nexus.cardId).name, false))
     recordTargets(state, [nexus.instanceId])
 }
@@ -519,8 +518,8 @@ function exhaustNexusOrSpirit(ctx: ActionCtx, action: ExhaustNum): void {
         if (settled === null) return
         for (const t of settled) {
             if (oppField.spirits.includes(t)) {
-                if (exhaustSpirit(state, opp, t, undefined, owner, srcType)) exhausted++
-            } else if (exhaustNexus(state, opp, t, owner, srcType)) exhausted++
+                if (exhaustSpirit(state, opp, t, exhaustCauseOf(ctx, "area"))) exhausted++
+            } else if (exhaustNexus(state, opp, t, exhaustCauseOf(ctx, "area"))) exhausted++
         }
         log(state, `${sourceName}：相手の${label}${exhausted}個を疲労させた。`)
         return
@@ -557,8 +556,8 @@ function exhaustNexusOrSpirit(ctx: ActionCtx, action: ExhaustNum): void {
                 return
             }
         }
-        if (nexus) exhaustNexus(state, opp, nexus, owner, srcType)
-        else if (spirit) exhaustSpirit(state, opp, spirit, undefined, owner, srcType)
+        if (nexus) exhaustNexus(state, opp, nexus, exhaustCauseOf(ctx, "targeted"))
+        else if (spirit) exhaustSpirit(state, opp, spirit, exhaustCauseOf(ctx, "targeted"))
         else {
             log(state, `${sourceName}の疲労付与：対象がいなかった。`)
             return
@@ -591,12 +590,12 @@ function exhaustNexusOrSpirit(ctx: ActionCtx, action: ExhaustNum): void {
             remaining--
             continue
         }
-        if (exhaustSpirit(state, opp, target, undefined, owner, srcType)) exhausted++
+        if (exhaustSpirit(state, opp, target, exhaustCauseOf(ctx, "targeted"))) exhausted++
         remaining--
     }
     for (const n of [...nexusCandidates()].sort((a, b) => Number(a.isRested) - Number(b.isRested))) {
         if (remaining <= 0) break
-        if (exhaustNexus(state, opp, n, owner, srcType)) exhausted++
+        if (exhaustNexus(state, opp, n, exhaustCauseOf(ctx, "targeted"))) exhausted++
         remaining--
     }
     if (exhausted === 0) {
@@ -617,8 +616,7 @@ function exhaustSpiritsOfColor(ctx: ActionCtx, chosen: Color, side?: "opponent")
             if (!instHasColor(s, chosen)) continue
             // 装甲・疲労免疫・範囲免疫は「相手の効果」を防ぐものなので、自分側のスピリットには適用しない
             if (isResisted(state, pid, s, attemptOf(ctx, "exhaust", "area"))) continue
-            exhaustSpirit(state, pid, s, undefined, owner, srcType)
-            exhausted++
+            if (exhaustSpirit(state, pid, s, exhaustCauseOf(ctx, "area"))) exhausted++
         }
     }
     log(
@@ -701,11 +699,11 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
             return true
         }
         if (action.escalate && !target.isRested) {
-            exhaustSpirit(state, opp, target, undefined, owner, srcType)
+            exhaustSpirit(state, opp, target, exhaustCauseOf(ctx, "targeted"))
             log(state, exhaustLog(sourceName, getCard(target.cardId).name, false))
             return true
         }
-        heavyExhaustSpirit(state, opp, target, owner, srcType)
+        heavyExhaustSpirit(state, opp, target, exhaustCauseOf(ctx, "targeted"))
         if (target.heavyRested) log(state, `${sourceName}の効果で、${getCard(target.cardId).name}は重疲労した。`)
         return true
     }
@@ -984,7 +982,7 @@ const exhaustOwnNexusesHandler: ActionHandler<"exhaustOwnNexuses"> = (ctx, actio
     if (targetInstanceId !== undefined) {
         const picked = state.players[owner].field.nexuses.find((n) => n.instanceId === targetInstanceId && !n.isRested)
         if (picked) {
-            exhaustNexus(state, owner, picked, owner, srcType)
+            exhaustNexus(state, owner, picked, exhaustCauseOf(ctx, "targeted"))
             log(state, exhaustLog(sourceName, getCard(picked.cardId).name, false))
             recordTargets(state, [...lastTargetsOf(state), picked.instanceId])
         }
@@ -996,7 +994,7 @@ const exhaustOwnNexusesHandler: ActionHandler<"exhaustOwnNexuses"> = (ctx, actio
         return
     }
     for (const n of open) {
-        exhaustNexus(state, owner, n, owner, srcType)
+        exhaustNexus(state, owner, n, exhaustCauseOf(ctx, "area"))
         log(state, exhaustLog(sourceName, getCard(n.cardId).name, false))
     }
     recordTargets(state, [...lastTargetsOf(state), ...open.map((n) => n.instanceId)])

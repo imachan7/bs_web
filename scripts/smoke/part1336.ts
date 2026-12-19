@@ -324,14 +324,14 @@ console.log("=== BSC18-015-3 Lv3：ほかのプリティアニマルズのコス
     lion.isRested = true
     const other = put(s, "p1", LEONA_LION, 1)
     other.tempAlsoCosts = [6] // コスト6としても扱う（付与コスト）
-    exhaustSpirit(s, "p1", other)
+    exhaustSpirit(s, "p1", other, { kind: "declaration", actorPid: "p1" })
     assert(!lion.isRested, "コスト6以上のプリティアニマルズが疲労したので回復")
 
     const s2 = game("lion-refresh-cost5")
     const lion2 = put(s2, "p1", LEONA_LION, 4)
     lion2.isRested = true
     const other2 = put(s2, "p1", LEONA_LION, 1) // コスト5
-    exhaustSpirit(s2, "p1", other2)
+    exhaustSpirit(s2, "p1", other2, { kind: "declaration", actorPid: "p1" })
     assert(lion2.isRested, "コスト5では回復しない")
 
     const s3 = game("lion-refresh-lv2")
@@ -339,7 +339,7 @@ console.log("=== BSC18-015-3 Lv3：ほかのプリティアニマルズのコス
     lion3.isRested = true
     const other3 = put(s3, "p1", LEONA_LION, 1)
     other3.tempAlsoCosts = [6]
-    exhaustSpirit(s3, "p1", other3)
+    exhaustSpirit(s3, "p1", other3, { kind: "declaration", actorPid: "p1" })
     assert(lion3.isRested, "Lv2 では回復しない")
     refreshSpirit(s3, "p1", lion3)
 }

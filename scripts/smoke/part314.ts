@@ -265,7 +265,7 @@ console.log("=== BS14-068ストラスト：合体時、相手のターンにこ�
     host.braveRefs = [{ slot: "single", instanceId: strast.instanceId }]
     s.turnPlayer = "p2"
     const deckBefore = s.players.p1.deck.length
-    exhaustSpirit(s, "p1", host)
+    exhaustSpirit(s, "p1", host, { kind: "declaration", actorPid: "p1" })
     assert(s.players.p1.deck.length === deckBefore - 1, "相手のターンに合体スピリットが疲労したのでドロー")
 }
 

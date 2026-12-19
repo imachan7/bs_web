@@ -7,6 +7,7 @@ import { effectiveBp } from "../../../../shared/rules"
 import { recordTargets } from "../record"
 import type { EffectAction } from "../../type"
 import { pickWithinBudget } from "./budgetPick"
+import { exhaustCauseOf } from "./filter"
 
 type ExhaustAction = Extract<EffectAction, { type: "exhaust" }>
 
@@ -32,7 +33,7 @@ export function exhaustWithinBudget(ctx: ActionCtx, action: ExhaustAction): void
     for (const id of chosen) {
         const s = [...state.players[opp].field.spirits, ...state.players[opp].field.ultimates].find((x) => x.instanceId === id)!
         const wasRested = s.isRested
-        exhaustSpirit(state, opp, s, undefined, owner, srcType)
+        exhaustSpirit(state, opp, s, exhaustCauseOf(ctx, "targeted"))
         log(state, wasRested ? `${sourceName}：${getCard(s.cardId).name}はすでに疲労している。` : `${sourceName}：${getCard(s.cardId).name}は疲労した。`)
     }
     recordTargets(state, chosen)

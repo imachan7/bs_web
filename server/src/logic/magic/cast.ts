@@ -348,7 +348,7 @@ export function doCastMagic(
         if (assist) {
             const src = [...battlers(player), ...player.field.nexuses].find((s) => s.instanceId === assist.instanceId)
             if (src) {
-                src.isRested = true
+                src.isRested = true // コスト肩代わり。効果による疲労ではないので入口を通さない（#1641 棚卸し）
                 noteCoverage(getCard(src.cardId).effects.find((e) => e.kind === "payAssistByExhaust"), "payAssistByExhaust")
                 if (assist.oncePerTurn) player.payAssistUsedThisTurn = [...(player.payAssistUsedThisTurn ?? []), assist.instanceId]
                 magicAssistDiscount = Math.min(cost, assist.discount)
