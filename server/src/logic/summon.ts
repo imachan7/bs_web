@@ -70,7 +70,7 @@ function tryTrashSummonOnNameSummoned(state: GameState, pid: PlayerId, summoned:
     for (let i = 0; i < player.trashCards.length; i++) {
         const cardId = player.trashCards[i]
         if (cardId === undefined) continue
-        if (trashCardEffectsDisabled(state, cardId)) continue
+        if (trashCardEffectsDisabled(state, cardId, pid)) continue
         const card = getCard(cardId)
         const hit = card.effects.find(
             (e): e is Extract<EffectDefTrigger, { kind: "trashSummonOnNameSummoned" }> =>
@@ -85,7 +85,7 @@ function tryTrashSummonOnNameSummoned(state: GameState, pid: PlayerId, summoned:
     for (let k = 0; k < matches.length; k++) {
         const m = matches[k]!
         const idx = player.trashCards.indexOf(m.cardId)
-        if (idx === -1 || trashCardEffectsDisabled(state, m.cardId)) continue
+        if (idx === -1 || trashCardEffectsDisabled(state, m.cardId, pid)) continue
         const card = getCard(m.cardId)
         // 召喚コスト・維持コアを払えないなら確認自体を出さない（【不死】と同じ方針）
         const maintain = summonMinCores(state, pid, card)
@@ -132,7 +132,7 @@ export function resolveTrashSummonNameTrigger(
     if (cardId === undefined) return
     const payCost = action.payCost === true
     if (action.ask) {
-        if (trashCardEffectsDisabled(state, cardId)) return
+        if (trashCardEffectsDisabled(state, cardId, owner)) return
         const card = getCard(cardId)
         const maintain = summonMinCores(state, owner, card)
         const cost = payCost ? effectiveCost(state, owner, card, false, [], false, false, false, "trash", undefined, undefined, true, 0) : 0
@@ -197,7 +197,7 @@ function returnTrashOnNameSummoned(state: GameState, pid: PlayerId, summoned: Ca
     const optionalCardIds: string[] = []
     for (let i = player.trashCards.length - 1; i >= 0; i--) {
         const cardId = player.trashCards[i]
-        if (cardId === undefined || trashCardEffectsDisabled(state, cardId)) continue
+        if (cardId === undefined || trashCardEffectsDisabled(state, cardId, pid)) continue
         const card = getCard(cardId)
         const hit = card.effects.find(
             (e): e is Extract<EffectDefTrigger, { kind: "trashReturnOnNameSummoned" }> =>
@@ -747,7 +747,7 @@ export function summonFreeFromHandIndex(
     player.reserve -= maintain - placedFromField - (soulToPlace ? 1 : 0)
     if (zone === "hand") state.summoningFromHand = true // 効果による手札からの召喚（fieldEvent.fromHandOnly。BS11-X05）。手元からは手札召喚にしない（F9）
     if (opts?.payCost) state.summoningPaid = true
-    const inst = createSummoned(state, owner, cardId, maintain, zone, opts?.summonedBy, opts?.exhausted)
+    const inst = createSummoned(state, owner, cardId, maintain, zone, opts?.summonedBy, opts?.exhausted, owner)
     if (soulToPlace) placeSoulCoreOnSummoned(player, inst)
     if (opts?.skipOnSummon) inst.noOnSummon = true
     if (opts?.destroyAtBattleEnd) inst.destroyAtBattleEnd = true
@@ -994,7 +994,7 @@ export function summonFreeFromTrashIndex(
     }
     player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
     if (opts?.payCost) state.summoningPaid = true
-    const inst = createSummoned(state, owner, cardId, maintain, "trash", opts?.summonedBy, opts?.exhausted)
+    const inst = createSummoned(state, owner, cardId, maintain, "trash", opts?.summonedBy, opts?.exhausted, owner)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     if (opts?.skipOnSummon) inst.noOnSummon = true
     const braveHost = opts?.braveTargetInstanceId === undefined ? undefined : battlers(player).find((sp) => sp.instanceId === opts.braveTargetInstanceId)

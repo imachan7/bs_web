@@ -404,7 +404,7 @@ function collectTrashReturns(state: GameState, step: "end" | "attack"): TrashRet
     const out: TrashReturn[] = []
     for (let i = trash.length - 1; i >= 0; i--) {
         const cardId = trash[i]
-        if (cardId === undefined || !isTrashReturnAtStep(cardId, step) || trashCardEffectsDisabled(state, cardId)) continue
+        if (cardId === undefined || !isTrashReturnAtStep(cardId, step) || trashCardEffectsDisabled(state, cardId, pid)) continue
         const card = getCard(cardId)
         const eff = card.effects.find((x) => x.kind === "trashReturnAtStep" && x.step === step)
         if (eff?.kind !== "trashReturnAtStep") continue
@@ -462,7 +462,7 @@ function trashReturnFrame(state: GameState, e: TrashReturn): ResumeFrame {
 function collectTrashSummons(state: GameState): StepFiring[] {
     const pid = state.turnPlayer
     return state.players[pid].trashCards
-        .map((cardId) => (cardId !== undefined && !trashCardEffectsDisabled(state, cardId) && getCard(cardId).effects.some((x) => x.kind === "trashSummonAtEndStep") ? { kind: "trashSummon" as const, pid, cardId } : null))
+        .map((cardId) => (cardId !== undefined && !trashCardEffectsDisabled(state, cardId, pid) && getCard(cardId).effects.some((x) => x.kind === "trashSummonAtEndStep") ? { kind: "trashSummon" as const, pid, cardId } : null))
         .filter((x): x is TrashSummon => x !== null)
 }
 

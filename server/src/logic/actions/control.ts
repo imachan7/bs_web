@@ -14,6 +14,7 @@ import { placeSummonedOnField } from "../summonPlacement"
 import { askSummonMillCount } from "../summonMillCost"
 import { normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
 import type { CardInstance, EffectAction, EffectDef, GameState, MoveCardsSummonAction, PlayerId, TargetFilter } from "../../type"
+import { placeCoresPoolCandidates, type PlaceCoresAction } from "./placeCores"
 import { burstTenshoTargets, hasBurstTensho } from "../keywords/tensho"
 import { fireRensaActivated, markRensa } from "../keywords/rensa"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
@@ -213,12 +214,32 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
         | { kind: "nexusDeckBottom"; count: number }
         | { kind: "hand"; side: "opponent" | "own"; count: number; filter?: TargetFilter }
         | { kind: "deck"; to: "deckTop" | "deckBottom"; count: number; filter?: TargetFilter }
+        | { kind: "placeCores"; action: PlaceCoresAction }
         | { kind: "endBattle" }
         | null
+    const supportedPlaceCores = (a: EffectAction): a is PlaceCoresAction =>
+        a.type === "placeCores" &&
+        a.from === "void" &&
+        a.to === "spirit" &&
+        (a.target === undefined || a.target === "one") &&
+        typeof a.count === "number" &&
+        a.targets === undefined &&
+        a.targetsCounter === undefined &&
+        a.anyField !== true &&
+        a.anySide !== true &&
+        a.spread !== true &&
+        a.upTo !== true &&
+        a.fillTo === undefined &&
+        a.upToLevel === undefined &&
+        a.andThen === undefined
     const members: (Member | "unsupported")[] = action.actions.map((a): Member | "unsupported" => {
         const m = a.type === "if" ? (ifCondMet(ctx, a.cond) ? a.then : null) : a
         if (m === null) return null
         if (m.type === "endBattle") return { kind: "endBattle" }
+        if (supportedPlaceCores(m)) {
+            if (a.type === "if" && a.else !== undefined) return "unsupported"
+            return { kind: "placeCores", action: m }
+        }
         if (m.type === "return" && m.to === "deckBottom" && m.leaveCount === true) {
             return { kind: "leave", count: typeof m.count === "number" ? m.count : 1, ...(m.filter !== undefined ? { filter: m.filter } : {}) }
         }
@@ -250,7 +271,7 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
         return
     }
     const hasEndBattle = members.some((m) => m !== null && m !== "unsupported" && m.kind === "endBattle")
-    const hasReturnMember = members.some((m) => m !== null && m !== "unsupported" && m.kind !== "endBattle")
+    const hasReturnMember = members.some((m) => m !== null && m !== "unsupported" && m.kind !== "endBattle" && m.kind !== "placeCores")
     const memberChosen = members.map((_, i) => [...(action.memberChosen?.[i] ?? [])])
     // pickTargets の選択の途中経過（choosing／chosenIds）は、選び中のメンバー（choosingMember）に畳み込む
     if (action.choosingMember !== undefined && action.chosenIds !== undefined) memberChosen[action.choosingMember] = [...action.chosenIds]
@@ -258,6 +279,10 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
     const candidatesFor = (m: Exclude<Member, null | { kind: "endBattle" }>): CardInstance[] => {
         if (m.kind === "nexusDeckBottom") {
             return targetableNexuses(state, opp, (n) => !isReturnWaiting(n))
+        }
+        if (m.kind === "placeCores") {
+            const res = placeCoresPoolCandidates(ctx, m.action)
+            return res === SELF_REQUIRED ? [] : res
         }
         const resolvedFilter = m.filter === undefined ? undefined : normalizeFilter(ctx, { filter: m.filter })
         if (resolvedFilter === SELF_REQUIRED) return []
@@ -298,7 +323,7 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
     // 選び済みの対象は後のメンバーの候補から除く（上／下の割り当てで後ろのメンバーだけ選ばれている形でも、
     // 前のメンバーが同じ体を選び直さない。leave の chosen は「残す体」なので除かない）
     members.forEach((m, i) => {
-        if (m === null || m === "unsupported" || m.kind === "leave" || m.kind === "endBattle") return
+        if (m === null || m === "unsupported" || m.kind === "leave" || m.kind === "endBattle" || m.kind === "placeCores") return
         for (const id of memberChosen[i] ?? []) moved.add(id)
     })
     const deckTopIds: string[] = []
@@ -306,6 +331,7 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
     const nexusDeckBottomIds: string[] = []
     const oppHandIds: string[] = []
     const ownHandIds: string[] = []
+    const placeCoresPicks: { action: PlaceCoresAction; id: string }[] = []
     for (let i = 0; i < members.length; i++) {
         const m = members[i]
         if (m === undefined || m === null || m === "unsupported" || m.kind === "endBattle") continue
@@ -316,7 +342,7 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
             for (const s of rawPool) if (!oppPoolIds.includes(s.instanceId)) oppPoolIds.push(s.instanceId)
         }
         const candidates = rawPool.filter((s) => !moved.has(s.instanceId))
-        const need = Math.min(m.count, candidates.length)
+        const need = m.kind === "placeCores" ? Math.min(1, candidates.length) : Math.min(m.count, candidates.length)
         const member = m
         const settleMember = (): void => {
             if (member.kind === "leave") {
@@ -336,6 +362,8 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
                     moved.add(id)
                     nexusDeckBottomIds.push(id)
                 }
+            } else if (member.kind === "placeCores") {
+                for (const id of chosen) placeCoresPicks.push({ action: member.action, id })
             } else {
                 const dest = member.side === "own" ? ownHandIds : oppHandIds
                 for (const id of chosen) {
@@ -359,10 +387,12 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
                       ? `${sourceName}：デッキの下に戻す相手のネクサスを選んでください`
                       : m.kind === "deck"
                         ? `${sourceName}：デッキの${m.to === "deckTop" ? "上" : "下"}に戻す相手のスピリットを選んでください`
-                        : m.side === "own"
-                          ? `${sourceName}：手札に戻す自分のスピリットを選んでください`
-                          : `${sourceName}：手札に戻す相手のスピリットを選んでください`
-            const verb = m.kind === "leave" ? "残す" : m.kind === "nexusDeckBottom" ? "デッキの下に戻す" : m.kind === "deck" ? `デッキの${m.to === "deckTop" ? "上" : "下"}に戻す` : "手札に戻す"
+                        : m.kind === "placeCores"
+                          ? `${sourceName}：コアを置く自分のスピリットを選んでください`
+                          : m.side === "own"
+                            ? `${sourceName}：手札に戻す自分のスピリットを選んでください`
+                            : `${sourceName}：手札に戻す相手のスピリットを選んでください`
+            const verb = m.kind === "leave" ? "残す" : m.kind === "nexusDeckBottom" ? "デッキの下に戻す" : m.kind === "deck" ? `デッキの${m.to === "deckTop" ? "上" : "下"}に戻す` : m.kind === "placeCores" ? "コアを置く" : "手札に戻す"
             const ids = pickTargets(ctx, { ...rest, ...(isCurrent ? { choosing: true as const } : {}), memberChosen, choosingMember: i, chosenIds: chosen }, {
                 candidates: candidates.map((s) => s.instanceId),
                 count: need,
@@ -378,11 +408,14 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
         } else if (m.kind === "nexusDeckBottom") {
             chosen = candidates.slice(0, need).map((n) => n.instanceId)
         } else {
-            const targetPid = m.kind === "hand" && m.side === "own" ? owner : opp
+            const targetPid = (m.kind === "hand" && m.side === "own") || m.kind === "placeCores" ? owner : opp
             chosen = [...candidates].sort((a, b) => effectiveBp(state, targetPid, b) - effectiveBp(state, targetPid, a)).slice(0, need).map((s) => s.instanceId)
         }
         settleMember()
         memberChosen[i] = chosen
+    }
+    const runPlaceCores = (): void => {
+        for (const p of placeCoresPicks) ctx.resolve(p.action, { targetInstanceId: p.id })
     }
     const finishEndBattle = (): void => {
         if (!hasEndBattle) return
@@ -396,6 +429,7 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
     const oppIds = [...deckTopIds, ...deckBottomIds, ...oppHandIds]
     if (oppIds.length + ownHandIds.length + nexusDeckBottomIds.length === 0) {
         if (hasReturnMember) log(state, `${sourceName}：戻す対象がいなかった。`)
+        runPlaceCores()
         recordMoved(state, [])
         finishEndBattle()
         return
@@ -418,6 +452,8 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
               )
     if (passedOpp === null) return
     const passedSet = new Set([...passedOpp, ...ownHandIds])
+    // 同時解決のため、バウンス待機に入れる前にコアを置く（BS35-038 Q5802：相手の陰陽童を手札に戻してもライフから置かれる）
+    runPlaceCores()
     const movedCards: string[] = []
     for (const id of deckTopIds) {
         const found = findSpiritAny(state, id)
@@ -1278,7 +1314,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     const soulMaintain = placeSoul || (paid?.soulMaintain ?? false)
     player.reserve -= maintain + cost - placedFromField - (soulMaintain ? 1 : 0)
     player.trashCores += cost
-    const inst = createSummoned(state, owner, cardId, maintain, "burst", undefined, action.exhausted)
+    const inst = createSummoned(state, owner, cardId, maintain, "burst", undefined, action.exhausted, owner)
     // immediate 節の召喚はキーワードの召喚ではないので arrived だけ書く（発生源から除く分。Q5952）
     action.keywordResolvedRecord?.arrivedInstanceIds.push(inst.instanceId)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)

@@ -255,8 +255,9 @@ export { isEndStepLocked } from "./endStepLock"
 // （呼び出し側がexhaustSpiritを経由せず直接isRestedを立てる。BS13_PLAN.md §1 #24）
 export function summonExhausted(
     board: Board,
-    summonedCard: { type: CardType; family: string[]; cost: number },
+    summonedCard: { type: CardType; family: string[]; cost: number; colors?: Color[] },
     summoningPid?: PlayerId,
+    summonByEffect?: { actorPid: PlayerId },
 ): boolean {
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of effectSources(board, sourcePid)) {
@@ -268,10 +269,19 @@ export function summonExhausted(
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && sourcePid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && sourcePid === board.turnPlayer) continue
-                const { cardTypes, familyExclude, costFilter, opponentOnly } = effect.constraint
+                const { cardTypes, familyExclude, colorExclude, costFilter, opponentOnly, byEffectOnly } = effect.constraint
                 if (effect.constraint.self || cardTypes === undefined) continue
                 if (opponentOnly && (summoningPid === undefined || summoningPid === sourcePid)) continue
+                if (byEffectOnly) {
+                    if (summonByEffect === undefined) continue
+                    // Q5795：自分の効果で相手が召喚する場合は回復状態のまま
+                    if (opponentOnly && summonByEffect.actorPid === sourcePid) continue
+                }
                 if (!cardTypes.includes(summonedCard.type)) continue
+                if (colorExclude !== undefined) {
+                    const cols = summonedCard.colors ?? ("cardId" in summonedCard ? card((summonedCard as CardData).cardId).colors : [])
+                    if (cols.some((c) => (Array.isArray(colorExclude) ? colorExclude.includes(c) : c === colorExclude))) continue
+                }
                 const fams = summoningPid !== undefined && "cardId" in summonedCard ? cardFamilies(board, summoningPid, summonedCard as CardData) : summonedCard.family
                 if (familyExclude && fams.some((f) => (Array.isArray(familyExclude) ? familyExclude.includes(f) : f === familyExclude))) continue
                 if (costFilter?.max !== undefined && summonedCard.cost > costFilter.max) continue
