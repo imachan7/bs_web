@@ -289,6 +289,12 @@ export type EffectDefCost =
       }
     | {
           id: string
+          kind: "optionalSummonCost" // 手札にあるこのカードはコスト setTo としても召喚できる（任意。本来のコストでの召喚と選べる。BS36 五賢龍帝 007/008/009/010/X01。Q5861〜Q5864）
+          levels: null
+          setTo: number
+      }
+    | {
+          id: string
           kind: "soulCoreOnlyCast" // 「自分の◯シンボルがあれば[ソウルコア]だけで使用できる」（26系マジック32枚。2026-10-05ユーザー確定）: 自分のフィールドに color のシンボルが1つ以上あるなら、使用コスト全額をリザーブの[ソウルコア]1個だけで支払って使用できる（軽減シンボルは無関係。ソウルコアは支払いとしてトラッシュへ。リザーブに[ソウルコア]がなければこの道は使えない）。castMagic の useSoulCoreOnly で指定
           levels: null // 使用コストの性質でレベルの概念が無いため常にnull
           color: Color // 「自分の◯シンボル」の色
