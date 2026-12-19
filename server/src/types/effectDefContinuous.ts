@@ -968,6 +968,14 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "deckMillBonus" // 自分の「相手へのデッキ破棄効果」の破棄枚数を増やす（【粉砕】専用ではなく一般の相手デッキ破棄＋【粉砕】に効く。BS37-064 ナマケル）
+          levels: number[] | null
+          amountPer: number
+          counter: EffectCounter
+          uniqueByName?: true
+      }
+    | {
+          id: string
           kind: "uTriggerGuard" // Uトリガーで置かれたとき、そのUトリガーをガードする（札側の静的な性質。ultimateMaxCost 以下のコストのアルティメットに対してだけ。省略＝コスト不問）
           levels: number[] | null
           ultimateMaxCost?: number
@@ -1009,6 +1017,14 @@ export type EffectDefContinuous =
           keepToHandIfKeyword?: Keyword
           attackerFilter?: { maxLevel?: number; keywordExclude?: Keyword }
           turn?: "own" | "opponent"
+      }
+    | {
+          id: string
+          kind: "tegamotoLifeDamageGuard" // 相手の効果で自分のライフが減るとき、手元のこのカードを破棄することでその1回のライフ減少を無効にする（BS37-049・055・CP03。Q6031・Q6038・Q6093）
+      }
+    | {
+          id: string
+          kind: "tegamotoSymbolAsField" // 自分の手元にあるこのカードのシンボルを、フィールドにあるものとしても扱う（BS37-060・061。Q6046・Q6047・Q6049・Q6050）
       }
     | {
           id: string

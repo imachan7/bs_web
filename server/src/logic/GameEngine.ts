@@ -632,6 +632,7 @@ export function doSummon(
     fromTegamoto?: boolean, // 手元から召喚する（validateSummon と同じ意味）
     cores?: number, // 置くコアの数（level より優先）
     millDeckCount?: number,
+    tegamotoIndex?: number, // 手元から召喚するときの元の手元インデックス（コスト計算後、手札から抜くのと同時に手元からも抜く）
 ): string | null {
     const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount)
     if (error) return error
@@ -770,6 +771,7 @@ export function doSummon(
     consumeHandCostDelta(state, pid, cardId)
     // **召喚するカードを先に手札から抜く**：破棄の対象に自分自身が混ざらないようにする
     player.hand.splice(handIndex, 1)
+    if (tegamotoIndex !== undefined) player.tegamoto.splice(tegamotoIndex, 1)
     if (extraIds.length > 0) {
         noteSummonExtraDiscard(card)
         for (const id of extraIds) {

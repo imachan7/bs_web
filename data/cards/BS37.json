@@ -4342,5 +4342,779 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS37-064",
+    "name": "ナマケル",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "爆蒼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分の手元の【アクセル】を持つスピリットカード1枚につき、自分の「相手へのデッキ破棄効果」の枚数を+1枚する。\nこの効果は重複しない。\nLv2『自分のエンドステップ』\n相手のデッキを上から1枚破棄する。",
+    "effects": [
+      {
+        "id": "BS37-064-e1",
+        "kind": "deckMillBonus",
+        "levels": [
+          1,
+          2
+        ],
+        "amountPer": 1,
+        "counter": {
+          "ownTegamotoCards": {
+            "cardType": "spirit",
+            "hasAccel": true
+          }
+        },
+        "uniqueByName": true
+      },
+      {
+        "id": "BS37-064-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "discard",
+          "from": "deck",
+          "side": "opponent",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-065",
+    "name": "巨人王子バラタ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分の手元の【アクセル】を持つスピリットカード1枚につき、このスピリットをBP+3000する。",
+    "effects": [
+      {
+        "id": "BS37-065-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amountPer": 3000,
+          "counter": {
+            "ownTegamotoCards": {
+              "cardType": "spirit",
+              "hasAccel": true
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-CP01",
+    "name": "加速戦士リボル・レッド",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "加速戦士",
+      "十冠"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "メイン【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\n自分のデッキを上から3枚オープンできる。\nその中の【アクセル】を持つカードすべてを手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2･Lv3『このスピリットのアタック時』\nカード名の異なる、カード名に「加速戦士」と入っているスピリット1体につき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS37-CP01-e1",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "red",
+            "red"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "sequence",
+              "keepScope": true,
+              "actions": [
+                {
+                  "type": "revealOpen",
+                  "count": 3
+                },
+                {
+                  "type": "moveCards",
+                  "from": "revealed",
+                  "count": "all",
+                  "dest": "hand",
+                  "pick": {
+                    "hasAccel": true
+                  }
+                },
+                {
+                  "type": "moveCards",
+                  "from": "revealed",
+                  "count": "all",
+                  "dest": "deckBottom"
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS37-CP01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1,
+          "countCounter": {
+            "distinctNameSpirits": {
+              "nameContains": "加速戦士"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-CP02",
+    "name": "加速戦士ゲイル・グリーン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "加速戦士",
+      "十冠"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "メイン【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\n自分のデッキを上から3枚オープンできる。\nその中の【アクセル】を持つカードすべてを手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットの召喚時』\nカード名の異なる、カード名に「加速戦士」と入っているスピリット1体につき、ボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS37-CP02-e1",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "green",
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "sequence",
+              "keepScope": true,
+              "actions": [
+                {
+                  "type": "revealOpen",
+                  "count": 3
+                },
+                {
+                  "type": "moveCards",
+                  "from": "revealed",
+                  "count": "all",
+                  "dest": "hand",
+                  "pick": {
+                    "hasAccel": true
+                  }
+                },
+                {
+                  "type": "moveCards",
+                  "from": "revealed",
+                  "count": "all",
+                  "dest": "deckBottom"
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS37-CP02-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1,
+          "countCounter": {
+            "distinctNameSpirits": {
+              "nameContains": "加速戦士"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-049",
+    "name": "レーシングペンタン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "漂精",
+      "歌鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手元にあるこのカードは、相手の効果で自分のライフが減るとき、破棄することで、自分のライフは減らない。\nフラッシュ：\n【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\nこのターンの間、相手のスピリット/アルティメット1体のシンボルを0に固定する。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS37-049-e1",
+        "kind": "tegamotoLifeDamageGuard"
+      },
+      {
+        "id": "BS37-049-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "yellow",
+            "yellow"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "symbolSet",
+                  "count": 0
+                }
+              ],
+              "duration": "turn",
+              "side": "opponent",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-055",
+    "name": "猿道士オンコット",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "十冠",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の効果で自分のライフが減るとき、自分の手元にあるこのカードを破棄することで、自分のライフは減らない。\nフラッシュ：\n【アクセル：コスト8(4)】\n(この効果は手札から使用できる)\nこのターンの間、自分の黄のスピリットすべてに黄のシンボル1つを追加する。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS37-055-e1",
+        "kind": "tegamotoLifeDamageGuard"
+      },
+      {
+        "id": "BS37-055-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 8,
+          "reduction": [
+            "yellow",
+            "yellow",
+            "yellow",
+            "yellow"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "symbolAdd",
+                  "color": "yellow",
+                  "count": 1
+                }
+              ],
+              "duration": "turn",
+              "side": "own",
+              "all": true,
+              "filter": {
+                "color": "yellow"
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-060",
+    "name": "巨人王子ラクシュマナ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 1,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の手元にあるこのカードのシンボルは、フィールドにあるものとしても扱う。\nメイン【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\n自分はデッキから2枚ドローした後、手札2枚を破棄する。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS37-060-e1",
+        "kind": "tegamotoSymbolAsField"
+      },
+      {
+        "id": "BS37-060-e2",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "blue",
+            "blue"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 2
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-061",
+    "name": "巨人王子シャトルグナ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の手元にあるこのスピリットカードのシンボルは、フィールドにあるものとしても扱う。\nフラッシュ：\n【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\nコスト4以下の相手のスピリット1体を破壊する。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS37-061-e1",
+        "kind": "tegamotoSymbolAsField"
+      },
+      {
+        "id": "BS37-061-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "blue",
+            "blue"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "cost": {
+                  "max": 4
+                }
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-CP03",
+    "name": "加速戦士イエロー・マーリン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "加速戦士",
+      "十冠"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "相手の効果で自分のライフが減るとき、自分の手元にあるこのスピリットカードを破棄することで、自分のライフは減らない。\nメイン【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\n自分のデッキを上から3枚オープンできる。\nその中の【アクセル】を持つカードすべてを手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS37-CP03-e1",
+        "kind": "tegamotoLifeDamageGuard"
+      },
+      {
+        "id": "BS37-CP03-e2",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "yellow",
+            "yellow"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "sequence",
+              "keepScope": true,
+              "actions": [
+                {
+                  "type": "revealOpen",
+                  "count": 3
+                },
+                {
+                  "type": "moveCards",
+                  "from": "revealed",
+                  "count": "all",
+                  "dest": "hand",
+                  "pick": {
+                    "hasAccel": true
+                  }
+                },
+                {
+                  "type": "moveCards",
+                  "from": "revealed",
+                  "count": "all",
+                  "dest": "deckBottom"
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
   }
 ]
