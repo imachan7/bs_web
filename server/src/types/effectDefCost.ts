@@ -343,6 +343,14 @@ export type EffectDefCost =
       }
     | {
           id: string
+          kind: "summonSoulCoreAsTwo" // 発生源が場にありレベル有効の間、持ち主が条件に合うスピリットカードの召喚コストを支払うとき、任意で[ソウルコア]1個を2コスト分として支払える（BS35-076 竜骸山脈。Q22731：支払うコストが1のときは効果を発揮せず1コストとして払える）
+          levels: number[] | null
+          cardType: "spirit"
+          familyFilter?: FamilyFilter
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
           kind: "trashSummonGrant" // 発生源が場にある間、持ち主は自分のトラッシュにある pick に合うカードを、召喚コストを通常どおり支払って召喚できる（F8。BS31-088-2）。道そのものは GameAction "summonFromTrash"（logic/trashSummon.ts）で、ここは「どのカードを・いつ・どんな支払い条件で」の付与だけを持つ
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はこのステップかつturn条件のときのみ有効（BS31-088-2 は自分のメインステップ）
