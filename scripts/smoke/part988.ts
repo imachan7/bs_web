@@ -24,7 +24,7 @@ console.log("=== バーストを発動すると、cardId つきの burst イベ�
 {
     const s = game("burst-event-cardid")
     placeBurst(s, "p1", BURST)
-    activateBurstCard(s, "p1", BURST, true)
+    activateBurstCard(s, "p1", BURST, "set", true)
     const burstEvents = s.events.filter((e) => e.type === "burst")
     assert(burstEvents.length === 1, "burst イベントが1件積まれる")
     const ev = burstEvents[0]

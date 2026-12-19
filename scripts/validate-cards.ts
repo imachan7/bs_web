@@ -965,6 +965,15 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
     if (obj["type"] === "directAttack") {
         for (const k of ["designatedId", "confirmed"]) if (k in obj) add(cardId, `directAttack に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
     }
+    if (obj["type"] === "moveSoulCore") {
+        // 置き先の種別は destKind だけが表す（filter.kinds はネクサスを spirit 側に読むため併記禁止。#1620）
+        const needsDest = obj["to"] === "instance" && obj["target"] !== "self"
+        if (needsDest && obj["destKind"] !== "spirit" && obj["destKind"] !== "spiritOrNexus")
+            add(cardId, 'moveSoulCore to:"instance"（target:"self" 以外）は destKind: "spirit" | "spiritOrNexus" が必須（置き先の種別を効果文どおりに書く）')
+        if (!needsDest && "destKind" in obj) add(cardId, 'moveSoulCore の destKind は to:"instance"（target:"self" 以外）だけに書く')
+        const f = obj["filter"] as Record<string, unknown> | undefined
+        if (f && typeof f === "object" && "kinds" in f) add(cardId, "moveSoulCore の filter に kinds は書けない（置き先の種別は destKind。kinds はネクサスを spirit 側に読む）")
+    }
     if (obj["type"] === "coreRemove") add(cardId, "coreRemove は廃止（removeCores に統合済み。docs/design/CORE_UNIFY_REMOVE.md §3）")
     if (obj["kind"] === "step" && "cost" in obj) add(cardId, "step に cost が書かれている（廃止済み。「〜することで」は pay で書く）")
     if (obj["type"] === "pay") {

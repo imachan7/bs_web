@@ -80,8 +80,8 @@ console.log("=== 3. バーストの発動料（異海双龍ハスターク）も
     s.players.p1.field.spirits = [createInstance(ROKU, 1, 2), createInstance(ROKU, 1, 1)]
     s.players.p2.field.spirits = [createInstance(HASTARK, 1, 1)]
     refreshLevelAsOverrides(s)
-    assert(burstActivationFee(s, "p1", SANSATSU) === 3, "発動料は三札之術の実質コスト3")
-    assert(!burstFeeUnpayable(s, "p1", SANSATSU), "リザーブ1＋スピリット2コア・1コアで発動料3を払える（維持コアを残すと2しか払えない）")
+    assert(burstActivationFee(s, "p1", SANSATSU, "set") === 3, "発動料は三札之術の実質コスト3")
+    assert(!burstFeeUnpayable(s, "p1", SANSATSU, "set"), "リザーブ1＋スピリット2コア・1コアで発動料3を払える（維持コアを残すと2しか払えない）")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1043）")
