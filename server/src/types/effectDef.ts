@@ -1,7 +1,7 @@
 // カード効果の定義（いつ・どんな条件で・何をするか）。type.ts の肥大化を避けるため 2026-09-12 に切り出した（type.tsがre-export）。
 
 import type {
-    CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase, TargetFilter, WhileCombined
+    CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined
 } from "../type"
 import type { EffectDefTrigger } from "./effectDefTrigger"
 import type { EffectDefContinuous } from "./effectDefContinuous"
@@ -82,6 +82,7 @@ export type EffectDef =
           mainForbidden?: boolean // trueならこのエントリがtimingとして採用されるメインステップでの使用そのものを拒否
           ownTurnForbidden?: true // trueなら発生源の持ち主のターン中は使用不可
           usableAtOpponentMainEnd?: true // timing:"flash"限定：相手がメインステップ終了を宣言した瞬間にも使用できる
+          usableAtOpponentAttackStart?: true // timing:"flash"限定：相手のアタックステップ開始時にも手札から使用できる（BS35-094-2）
           oncePerTurnByName?: true // 「自身は同じカード名のこの効果をターンに1回しか使えない」：プレイヤーごとに、そのカード名のその効果（timing）をターンに1回。2回目は使用できない（2026-10-08 ユーザー確定）
           oncePerTurn?: true // 使用者ごと・カード名ごとにそのターン1回だけ発揮。2枚目は使用はできるが効果は発揮されない
           condition?: MagicCondition // 「〜とき、〜する」：使うことはでき、解決の時点で満たさなければこのエントリは発揮しない
@@ -167,6 +168,14 @@ export type EffectDef =
           // 召喚コストは通常どおり支払う
           levels: number[] | null // 手札のカードが対象なので実質レベル不問だが、効果文の見出しに合わせて持つ
           substituteName: string // 手札に戻す対象のカード名。完全一致（部分一致にすると自分自身も対象になりうる）
+      }
+    | {
+          id: string
+          kind: "handSwapWithField" // 手札のこのカードを、自分の場の条件に合うスピリット1体と非召喚で同じ状態のまま入れ替える（元のスピリットは手札に戻る。BS35-XX02）
+          levels: null
+          timing: "flash"
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          targetFilter: ResolvedTargetFilter
       }
     | {
           id: string

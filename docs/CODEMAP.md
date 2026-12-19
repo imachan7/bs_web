@@ -405,6 +405,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `handImmuneFor`（fn）
 - `handIgnoresBan`（fn）：bannerPid の効果による使用禁止を、pid が手札から使うカードは受けないか。fromHand が false（手元・トラッシュなど）なら受ける
 
+## shared/rules/handSwap.ts
+
+- `HandSwapEffect`（型）
+- `HandSwapCheckOk`（型）
+- `handSwapCheck`（fn）
+
 ## shared/rules/handUsage.ts
 
 - `HandUsageOption`（型）
@@ -731,6 +737,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `battleKindMatches`（fn）：「BPを比べ相手のスピリットだけを破壊したとき」系の既定判定（ULTIMATE_PLAN B1）：
 - `battlePartnerMatchesKinds`（fn）
 - `fieldCandidates`（fn）：対象の候補を場から集める共通の入口。kinds に ultimate があるときだけ field.ultimates も含める
+- `isCombinedWithSymbollessBrave`（fn）：ホストに現在シンボル数0のブレイヴが1つ以上合体しているか（BS36 F1。TargetFilter・AuraCondition・triggered・symbolAddGrant …
 - `matchesTarget`（fn）
 - `resolveSelfRelative`（fn）：self 相対の軸を、ActionCtx なしで self の個体から数値の軸へ解決する（block.ts／GameEngine 用。クライアントも通る）。
 - `cardNameContains`（fn）：カード名に指定文字列を含むか。「カード名に『◯◯』と入っているスピリット」の共通判定。
@@ -1694,6 +1701,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `HandGainFrom`（型）
 - `handGainDenial`（fn）：手札にカードを加えてよいか。止めるなら理由、よいなら null。
 
+## server/src/logic/handSwap.ts
+
+- `doHandSwapWithField`（fn）
+- `handSwapWithFieldInternalHandler`（const）
+
 ## server/src/logic/ifCond.ts
 
 - `ifCondMet`（fn）：if の条件判定。ifHandler と、AI の「払って発揮するか」の判断（server/src/ai/legalMoves.ts）が共用する
@@ -1952,7 +1964,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `usableMagicTarget`（fn）
 - `doCastMagic`（fn）
 - `offerOpponentMainEndMagic`（fn）：kind:"magic" usableAtOpponentMainEnd（BS15-079プロボケイション）：相手（＝これからアタックステップに
-- `applyProvocationUse`（fn）：プロボケイションの使用確定：コストを払い、手札から取り除いてフラッシュ効果を解決する
+- `applyProvocationUse`（fn）：プロボケイション／マジックロープの使用確定：コストを払い、手札から取り除いてフラッシュ効果を解決する
+- `canUseOpponentAttackStartMagic`（fn）：kind:"magic" usableAtOpponentAttackStart（BS35-094 マジックロープ）：相手のアタックステップ開始時に
+- `offerOpponentAttackStartMagic`（fn）：相手のアタックステップ開始時に手札から使用できるマジックの確認（非対話は自動使用）
 
 ## server/src/logic/magic/effectUse.ts
 

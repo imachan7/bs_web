@@ -468,8 +468,8 @@ export function tryAttackEndedZoneFreeSummon(state: GameState, pid: PlayerId, at
 }
 
 // 自分の召喚をきっかけにした、手札の「召喚できる」すべて（1枚ずつ列に並ぶ。Q19150）。
-// summonedFamilies は when:"braveSummoned" のとき召喚されたブレイヴの系統（引数で運ぶ。#935 論点3）
-export function ownSummonedHandItems(state: GameState, pid: PlayerId, when: "ultimateSummoned" | "shoraiSummoned" | "braveSummoned" | "ownEffectSpiritOrBraveSummoned", summonedFamilies?: string[]): CollectedTrigger[] {
+// summonedFamilies・summonedCardId は when:"braveSummoned" のとき召喚されたブレイヴの情報（引数で運ぶ。#935 論点3・BS36 F1）
+export function ownSummonedHandItems(state: GameState, pid: PlayerId, when: "ultimateSummoned" | "shoraiSummoned" | "braveSummoned" | "ownEffectSpiritOrBraveSummoned", summonedFamilies?: string[], summonedCardId?: string): CollectedTrigger[] {
     const items: CollectedTrigger[] = []
     for (const cardId of state.players[pid].hand) {
         if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
@@ -478,6 +478,9 @@ export function ownSummonedHandItems(state: GameState, pid: PlayerId, when: "ult
         if (effect.familyFilter !== undefined) {
             const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
             if (!wanted.some((f) => (summonedFamilies ?? []).includes(f))) continue
+        }
+        if (effect.bravePick !== undefined) {
+            if (summonedCardId === undefined || !matchesPick(summonedCardId, effect.bravePick, undefined, cardId, state, pid)) continue
         }
         noteCoverage(effect, "freeSummonFromHandOnOwnSummoned")
         items.push({

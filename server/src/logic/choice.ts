@@ -4,6 +4,7 @@ import { soulCorePaymentError } from "../../../shared/cost"
 import { isReturnWaiting, isTrashWaiting } from "../../../shared/rules/waiting"
 import { summonPayPlan } from "./summonCores"
 import { payMagicCostThenResolve } from "./magic/payThenResolve"
+import { offerOpponentAttackStartMagic } from "./magic/cast"
 import { announceBurstMagicEffect } from "./keywords/burstMagicEffect"
 import { handGainDenial } from "./handGate"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
@@ -916,9 +917,11 @@ function resolveChoiceInner(
             log(state, `${getCard(entry.cardId).name}：使用しなかった。`)
         }
         if (state.winner) return null
-        // 使わなかった直接ターン終了は endTurn に任せる（phase が main なのでアタックステップを経由する）
-        if (option === undefined && entry.endTurnIfDeclined) endTurn(state)
-        else toAttackPhase(state)
+        if (!entry.atAttackStart) {
+            // 使わなかった直接ターン終了は endTurn に任せる（phase が main なのでアタックステップを経由する）
+            if (option === undefined && entry.endTurnIfDeclined) endTurn(state)
+            else toAttackPhase(state)
+        }
         return finishChoiceResolution(state, pending.pid)
     }
 
@@ -1405,6 +1408,10 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         if (frame.kind === "endTurn") {
             // ターン終了の途中の選択待ちが片付いたので、止めた区切りから続ける
             endTurn(state, frame.from)
+            continue
+        }
+        if (frame.kind === "opponentAttackStartMagic") {
+            offerOpponentAttackStartMagic(state, frame.pid, frame.cardId)
             continue
         }
         if (frame.kind === "turnStart") {

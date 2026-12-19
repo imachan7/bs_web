@@ -16,7 +16,7 @@ import { card } from "../cardDb"
 import { activeConstraints, hasArmorAgainst, hasBraveImmuneAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, timedPlayerRules } from "./constraints"
 import { spiritHasFamily } from "./keywordState"
 import { KEYWORDS, currentLevel, effectActiveAtLevel } from "./level"
-import { cardNameContains } from "./targetFilter"
+import { cardNameContains, matchesTarget } from "./targetFilter"
 
 // ---- 効果耐性の一本化（2026-08-10） ----
 //
@@ -262,8 +262,10 @@ export function isExhaustImmuneOnBoard(board: Board, targetOwnerPid: PlayerId, i
                 if (source.instanceId !== inst.instanceId) continue
             } else if (effect.familyFilter !== undefined) {
                 if (!spiritHasFamily(board, targetOwnerPid, inst, effect.familyFilter)) continue
+            } else if (effect.filter !== undefined) {
+                if (!matchesTarget(board, targetOwnerPid, inst, effect.filter, source.instanceId)) continue
             } else {
-                continue // familyFilter・scopeのどちらも無いデータは対象なしに倒す（書き漏れの検出用）
+                continue // familyFilter・filter・scopeのいずれも無いデータは対象なしに倒す（書き漏れの検出用）
             }
             if (effect.phaseTurn) {
                 if (board.phase !== effect.phaseTurn.phase) continue

@@ -6,6 +6,7 @@ import { magicMirrorRepeatHandler, resumeMagicAfterEffectsHandler, resumeMagicEn
 import { finishMagicUseHandler } from "../magic/inUse"
 import { useMagicCardHandler } from "../magic/effectUse"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../handFreeSummon"
+import { handSwapWithFieldInternalHandler } from "../handSwap"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
 import battleFlow from "./battleFlow"
 import consecutiveAttack from "./consecutiveAttack"
@@ -141,6 +142,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...returnAllToDeckBottom,
     ...moveCoresFromSpirit,
     resolveSoulCoreTrashedAfterEffect: resolveSoulCoreTrashedAfterEffectHandler,
+    handSwapWithFieldInternal: handSwapWithFieldInternalHandler,
 }
 
 export default ACTION_HANDLERS
