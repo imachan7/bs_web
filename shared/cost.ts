@@ -15,6 +15,7 @@ import { entryActive } from "./rules/effectStop"
 import { hostsForWhileCombined } from "./rules/imajin"
 import { flashSummonCostAs } from "./rules/flashSummon"
 import { soulCoreInZone } from "./rules/soulCore"
+import { countAuraCounter } from "./rules/bp"
 import { cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs } from "./rules"
 
 // コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
@@ -341,7 +342,9 @@ export function hasMagicCostLock(board: Board, cardData: CardData, handUser?: Pl
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
-                if (effect.maxCost === undefined || cardData.cost > effect.maxCost) continue
+                if (effect.maxCost === undefined) continue
+                const maxCost = typeof effect.maxCost === "number" ? effect.maxCost : countAuraCounter(board, ownerPid, effect.maxCost, source, card(source.cardId).type)
+                if (cardData.cost > maxCost) continue
                 if (
                     effect.requireOwnKeyword !== undefined &&
                     !board.players[ownerPid].field.spirits.some((s) =>
@@ -1339,6 +1342,7 @@ export function cantSummonByCostDenial(
     for (const r of timedPlayerRules(board, pid, from === "hand")) {
         if (r.type !== "cantSummonByCostForPid") continue
         if (!r.cardTypes.includes(cardData.type)) continue
+        if (r.maxCost === undefined) return "効果により、このカードは召喚できません"
         const cost = chosenCost ?? currentSummonCost(board, pid, cardData, from)
         if (cost <= r.maxCost) return `効果により、コスト${r.maxCost}以下のカードは召喚できません`
     }

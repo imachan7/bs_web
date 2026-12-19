@@ -162,6 +162,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DirectAttackFilter`（型）：指定アタック（canDirectAttack）の対象条件（targetFilter状態条件＋targetMinBpのBP条件）
 - `directAttackFilterOf`（fn）：canDirectAttack の定義から対象条件を組む。forced＝相手の効果で指定が決まっている個体（mustBeAttackTarget）
 - `directAttackFilter`（fn）：指定アタック（canDirectAttack）を現在レベルで持っていれば、その対象条件を返す
+- `noExhaustOnAttack`（fn）：アタック宣言時に疲労せずにアタックできるか（noExhaustOnAttack。BS39-032 癸の獣戦艦キングオックス5世）。
 - `handSummonCostPayable`（fn）：維持コア数＝そのカードが持つ**最小レベル**の必要コア数。
 - `viewCostSpendableField`（fn）：画面側の「払いに使える場のコアの数」。サーバーが GameView.costRemovalAllowed（[ソウルコア]込みの
 - `minLevelCores`（fn）
@@ -1077,6 +1078,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `toAttackPhase`（fn）：メインステップ → アタックステップ
 - `EndTurnStage`（型）：ターン終了処理：エンドステップを経て相手のターンを開始する
 - `endTurn`（fn）
+- `endTurnSkippingEndStep`（fn）：効果で今のターンをただちに終了させる（BS37-X06 維持神ヴィシューテン。Q6077・Q6078：エンドステップを行わず終了する）
 
 ## server/src/logic/RuleValidator.ts
 

@@ -44,7 +44,7 @@ import {
     suspend,
     findBattler,
 } from "./GameState"
-import { endTurn, toAttackPhase } from "./PhaseManager"
+import { endTurn, endTurnSkippingEndStep, toAttackPhase } from "./PhaseManager"
 import { checkNexusDeplete, fireQueuedDestroyBursts } from "./removal"
 import { destroyCombinedBrave, separateBravesCantCombine } from "./brave"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
@@ -91,6 +91,7 @@ import {
     isImajinBrave,
     imajinSwapTargetSlot,
     directAttackFilter,
+    noExhaustOnAttack,
 } from "../../../shared/rules"
 import {
     placeBurst,
@@ -260,6 +261,12 @@ export function handleAction(
     // 宣言したバーストは、以降に解決する効果が無くなったここで適用する（BURST.md §1.4）。
     // 適用した効果が盤面を動かすので、後始末をもう一度通す。そこで新しく宣言されたバーストがあれば、続けて適用する
     while (applyDeclaredBursts(state) > 0) settleAfterResolution(state)
+    // 効果によるターン終了予約（BS37-X06）：派生効果・宣言済みバーストがすべて終わった地点でエンドステップ無しで終了する
+    if (state.endTurnPending && !state.winner && !state.pendingChoice && state.resumeStack.length === 0 && (state.declaredBursts?.length ?? 0) === 0) {
+        endTurnSkippingEndStep(state)
+        settleAfterResolution(state)
+        while (applyDeclaredBursts(state) > 0) settleAfterResolution(state)
+    }
     // 「BPがN以上になった時」は今の効果の処理が終わってから発揮されるので、解決しきったここで判定する
     if (!state.pendingChoice && state.resumeStack.length === 0 && !state.winner) fireBpReachedTriggers(state)
     // 最後の網：ライフを減らした経路が勝敗の確定（settleLifeZero）を呼び忘れていても、ここで負けにする
@@ -1408,7 +1415,7 @@ function doAttack(
     const card = getCard(inst.cardId)
 
     const directNoExhaust = targetSpiritInstanceId !== undefined && directAttackFilter(state, pid, inst)?.noExhaust === true
-    if (!directNoExhaust) inst.isRested = true
+    if (!directNoExhaust && !noExhaustOnAttack(state, pid, inst)) inst.isRested = true
     // 「このステップの最初に」の義務は、最初のアタック宣言で（誰が宣言しても）消える（2026-10-08 ユーザー確認）
     state.timedEffects = state.timedEffects.filter((r) => r.until !== "firstAttack")
     // 『自分の合体スピリットの次にアタックしたとき』用に、直前のアタック宣言を1つだけ覚える。
