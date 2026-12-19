@@ -3020,6 +3020,46 @@
     "effects": [
       {
         "id": "BS36-018-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "activateWhenDiscardedByOpponent": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "simultaneous",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "rested": true,
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                },
+                {
+                  "type": "destroyBrave"
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS36-018-e2",
         "kind": "aura",
         "levels": [
           2,
