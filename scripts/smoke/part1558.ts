@@ -168,7 +168,7 @@ console.log("=== 3. 疲労しない／スピリット状態でアタック・ブ
     // 動く：効果で疲労しない・疲労召喚でも回復・疲労状態で残すでも回復・疲労ホストから分離しても回復
     const s = game("row3-no-exhaust")
     const imajin = put(s, "p1", TEST_IMAJIN, 0)
-    const exhausted = exhaustSpirit(s, "p1", imajin, undefined, "p2", "magic")
+    const exhausted = exhaustSpirit(s, "p1", imajin, { kind: "effect", source: { actorPid: "p2", sourceType: "magic", sourceColors: undefined, sourceInstanceId: undefined, sourceCardId: undefined, extraSourceTypes: undefined, scope: "targeted" } })
     assert(!exhausted && !imajin.isRested, "異魔神は効果で疲労しない（Q568）")
 
     const nx = createInstance(TEST_SUMMON_EXHAUST_NEXUS, s.turn, 0)
@@ -191,7 +191,7 @@ console.log("=== 3. 疲労しない／スピリット状態でアタック・ブ
 
     // 動かない：通常ブレイヴは効果・疲労召喚・疲労残しで疲労する
     const nb = put(s, "p1", NORMAL_BRAVE, 1)
-    assert(exhaustSpirit(s, "p1", nb, undefined, "p2", "magic") && nb.isRested, "通常ブレイヴは効果で疲労する")
+    assert(exhaustSpirit(s, "p1", nb, { kind: "effect", source: { actorPid: "p2", sourceType: "magic", sourceColors: undefined, sourceInstanceId: undefined, sourceCardId: undefined, extraSourceTypes: undefined, scope: "targeted" } }) && nb.isRested, "通常ブレイヴは効果で疲労する")
     const summonedNormal = createSummoned(s, "p1", NORMAL_BRAVE, 1, "hand")
     assert(summonedNormal.isRested, "通常ブレイヴは疲労召喚の効果で疲労状態になる")
     nb.isRested = false

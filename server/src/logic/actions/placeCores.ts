@@ -161,7 +161,7 @@ function takeFromSource(
         }
         case "self": {
             if (!self) return 0
-            if (battlers(player).includes(self)) return takeCoresFromSpirit(state, owner, self, amount)
+            if (battlers(player).includes(self)) return takeCoresFromSpirit(state, owner, self, amount, { kind: "ownMove", actorPid: owner })
             const taken = Math.min(amount, normalCoresOn(player, self))
             self.cores -= taken
             checkNexusDeplete(state, owner, self, owner)
@@ -194,7 +194,7 @@ function takeFromSource(
                 const spirits = battlers(player).filter((s) => s.cores > 0 && !exhausted.has(s.instanceId))
                 if (spirits.length === 0) break
                 const t = spirits.reduce((worst, s) => (effectiveBp(state, owner, s) < effectiveBp(state, owner, worst) ? s : worst))
-                const got = takeCoresFromSpirit(state, owner, t, remaining)
+                const got = takeCoresFromSpirit(state, owner, t, remaining, { kind: "ownMove", actorPid: owner })
                 if (got === 0) exhausted.add(t.instanceId)
                 remaining -= got
                 taken += got

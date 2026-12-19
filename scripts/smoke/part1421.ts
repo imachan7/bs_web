@@ -199,9 +199,9 @@ console.log("=== 8. 026-1 相手の効果では家臣のコアが4個で止ま�
     const s = game("cores-protected")
     put(s, "p1", YUKINOJOU, 1)
     const ally = put(s, "p1", YUKINOJOU, 5)
-    const removed = removeCores(s, "p1", ally, 5, "p2", "magic")
+    const removed = removeCores(s, "p1", ally, 5, { kind: "effect", actorPid: "p2", sourceType: "magic", sourceColors: undefined, sourceInstanceId: undefined, sourceCardId: undefined, extraSourceTypes: undefined, scope: "area" })
     assert(removed === 1 && ally.cores === 4, `相手の効果では4個で止まる (removed=${removed}, cores=${ally.cores})`)
-    const removedOwn = removeCores(s, "p1", ally, 5, "p1", "magic")
+    const removedOwn = removeCores(s, "p1", ally, 5, { kind: "effect", actorPid: "p1", sourceType: "magic", sourceColors: undefined, sourceInstanceId: undefined, sourceCardId: undefined, extraSourceTypes: undefined, scope: "area" })
     assert(removedOwn === 4 && ally.cores === 0, `自分の効果では3個以下にできる (removed=${removedOwn}, cores=${ally.cores})`)
 }
 
