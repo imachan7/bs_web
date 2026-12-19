@@ -7,6 +7,7 @@ import { card as cardDb } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { entryActive } from "./effectStop"
 import { currentLevel, effectSources } from "./level"
+import { cardHasFamily } from "./keywordState"
 
 export type MagicCheckZone = "hand" | "tegamoto" | "deck" | "trash" | "revealed" | "field"
 
@@ -25,7 +26,7 @@ function grantedMagicEntriesWithSource(board: Board, ownerPid: PlayerId, target:
             // 同じ付与エントリが複数体から重なっても仮想フラッシュ効果は1回だけ（BS32-X05-1。X05が2体いても1回）
             if (granted.some((g) => g.entry.id === `${e.id}:grant`)) continue
             if (!entryActive(board, ownerPid, source, e, level)) continue
-            if (!target.family.some((f) => e.families.includes(f))) continue
+            if (!cardHasFamily(board, ownerPid, target, e.families)) continue
             noteCoverage(e, "magicAsGrant")
             granted.push({
                 entry: {

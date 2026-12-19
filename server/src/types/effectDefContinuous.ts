@@ -240,6 +240,7 @@ export type EffectDefContinuous =
           id: string
           kind: "globalConstraint"
           levels: number[] | null
+          whileInTegamoto?: true // 手元にある間だけ働く（effectSources が player.tegamoto から合成し、entryActive が場と手元を排他に判定）
           whileCombined?: WhileCombined
           whileOwnBurstSet?: true
           whileSelfAttacking?: true // アタック中窓。hasGlobalConstraintが見る
@@ -454,6 +455,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           whileCombined?: WhileCombined
           target: "ownAll" | "self"
+          alsoOutsideField?: true // target:"self" 専用：手札・トラッシュ・デッキ等、場の外のカード状態でも系統を得る（BS38-RV011 イグア・バギー）
           family?: string
           familyFromChoice?: true // 発生源インスタンスのlentChoiceFamily（貸与時に選んだ系統）
           familiesFromOwnField?: true // 持ち主のフィールドのスピリットが（カード静的に）持つ系統すべてを動的に付与
@@ -722,13 +724,14 @@ export type EffectDefContinuous =
     | {
           id: string
           kind: "nexusAsSpiritDuringAttackStep" // 自分のネクサスをお互いのアタックステップ中だけスピリット扱いにする
-          // field.nexuses→field.spiritsへ同じインスタンスのまま移し、ステップ終了で戻す
+          // field.nexuses→field.spiritsへ同じインスタンスのまま移し、ステップ終了・発生源喪失で戻す
           levels: number[] | null
           nameContains?: string
           minCores?: number
           cost: number
           family: string[]
           spiritLevels: LevelDef[]
+          cantCombine?: true // スピリットとして扱う間は合体できない（Q5974：BS36-XX02）
       }
     | {
           id: string
@@ -940,7 +943,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           keyword?: Keyword // 効果の見出しに付くキーワードのラベル（triggered と同型。【連鎖】を含む継続効果＝Q774）
           whileCombined?: WhileCombined
-          target: "ownAll" | "opponentAll" // opponentAll＝発生源の持ち主から見て相手のスピリットすべて（BS21_PLAN §3 の N9）
+          target: "ownAll" | "opponentAll" | "ownAllNexuses" // opponentAll＝発生源の持ち主から見て相手のスピリットすべて（BS21_PLAN §3 の N9）。ownAllNexuses＝自分のネクサスすべて（BS36-XX02）
           condition?: AuraCondition
           filter?: ResolvedTargetFilter // 付与先の絞り込み。発生源は selfInstanceId として渡す
           // filter に移していない唯一の残り。ラベル系キーワード（【激突】）は matchesTarget だと見方が変わる（要判断。BS07-X25）

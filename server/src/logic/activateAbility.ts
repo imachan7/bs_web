@@ -2,7 +2,7 @@
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { findBattler, getCard, log, suspend } from "./GameState"
-import { cardHasColor, costExhaustLocked, hasKeyword, hostsForWhileCombined, matchesFamilyFilter } from "../../../shared/rules"
+import { cardHasColor, cardHasFamily, costExhaustLocked, hasKeyword, hostsForWhileCombined, matchesFamilyFilter } from "../../../shared/rules"
 import { effectiveBp, exhaustSpirit, resolveAction } from "./EffectModules"
 import { validateActivateAbility } from "./RuleValidator"
 import { markPayConfirmed } from "./actions/pay"
@@ -65,10 +65,9 @@ export function doActivateAbility(
             prompt: `${getCard(inst.cardId).name}：疲労させる自分のスピリットを選んでください`,
         }
     } else if (cost !== undefined && "discardHandFamily" in cost) {
-        const wanted = Array.isArray(cost.discardHandFamily) ? cost.discardHandFamily : [cost.discardHandFamily]
         costPick = {
             kind: "card",
-            indices: handIndices((cardId) => getCard(cardId).type === "spirit" && wanted.some((f) => getCard(cardId).family.includes(f))),
+            indices: handIndices((cardId) => getCard(cardId).type === "spirit" && cardHasFamily(state, pid, getCard(cardId), cost.discardHandFamily)),
             prompt: discardPrompt,
         }
     } else if (cost !== undefined && "discardHandColor" in cost) {

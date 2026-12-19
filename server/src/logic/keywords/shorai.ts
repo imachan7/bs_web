@@ -14,7 +14,7 @@ import { isSpiritCardInHand } from "../actions/revealAction"
 import { claimOnce, isOnceUsed, revertOnceUsed } from "../oncePerTurn"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
-import { battlers, effectActiveAtLevel, effectSources, noteHeldKeyword } from "../../../../shared/rules"
+import { battlers, cardHasFamily, effectActiveAtLevel, effectSources, noteHeldKeyword } from "../../../../shared/rules"
 import { trashCardEffectsDisabled } from "../../../../shared/rules/constraints"
 import { noteCoverage } from "../../../../shared/coverage"
 import { trashCardCostAs, zoneCardCostAs } from "../../../../shared/cost"
@@ -50,7 +50,7 @@ function shoraiHandCandidates(state: GameState, pid: PlayerId, inst: CardInstanc
         .map((cardId, index) => ({ cardId, index }))
         .filter(({ cardId }) => {
             const card = getCard(cardId)
-            return isSpiritCardInHand(state, pid, cardId, true) && costs.includes(zoneCardCostAs(state, pid, card, "hand") ?? card.cost) && card.family.some((f) => selfFamily.includes(f))
+            return isSpiritCardInHand(state, pid, cardId, true) && costs.includes(zoneCardCostAs(state, pid, card, "hand") ?? card.cost) && cardHasFamily(state, pid, card, selfFamily)
         })
         .map(({ index }) => index)
 }
@@ -77,7 +77,7 @@ function shoraiTrashCandidates(state: GameState, pid: PlayerId, inst: CardInstan
         .filter(({ cardId }) => {
             const card = getCard(cardId)
             // F6：トラッシュにある間のコスト置換で指定コストを見る
-            return card.type === "spirit" && costs.includes(trashCardCostAs(state, pid, card) ?? card.cost) && card.family.some((f) => selfFamily.includes(f))
+            return card.type === "spirit" && costs.includes(trashCardCostAs(state, pid, card) ?? card.cost) && cardHasFamily(state, pid, card, selfFamily)
         })
         .map(({ index }) => index)
 }

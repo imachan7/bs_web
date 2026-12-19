@@ -5,6 +5,7 @@ import type { CardData, CardInstance, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { currentLevel, effectSources } from "./level"
+import { cardHasFamily } from "./keywordState"
 import { entryActive } from "./effectStop"
 import { minLevelCores } from "./activation"
 import { continuousEffectReaches } from "./resistance"
@@ -40,11 +41,8 @@ export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: Card
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "levelCostMod") continue
                 if (!entryActive(board, owner, source, effect, currentLevel(source).level)) continue
-                // familyFilter（F7）：これから出すカードの印刷系統で見る（場に出た後は continuous.ts が付与系統込みで見る）
-                if (effect.familyFilter !== undefined) {
-                    const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
-                    if (!wanted.some((f) => cardData.family.includes(f))) continue
-                }
+                // familyFilter（F7）：これから出すカードの系統で見る（場の外での系統付与も含む）
+                if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
                 // costIn（BS32-X02-2）：これから出すカードは印刷コストで見る（場に出た後は continuous.ts が instAllCosts で見る）
                 if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
                 const hitsPid = effect.target === "opponentNexusesAll" ? owner !== pid && nexus : effect.target === "opponentAll" ? owner !== pid && !nexus : owner === pid && !nexus
@@ -79,10 +77,7 @@ export function summonLv1Lock(board: Board, pid: PlayerId, cardData: CardData): 
                 if (!entryActive(board, owner, source, effect, currentLevel(source).level)) continue
                 const hitsPid = effect.target === "opponentAll" ? owner !== pid : effect.target === "ownAll" ? owner === pid : false
                 if (!hitsPid) continue
-                if (effect.familyFilter !== undefined) {
-                    const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
-                    if (!wanted.some((f) => cardData.family.includes(f))) continue
-                }
+                if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
                 if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
                 lock = lock === undefined ? effect.setLv1.value : Math.min(lock, effect.setLv1.value)
             }

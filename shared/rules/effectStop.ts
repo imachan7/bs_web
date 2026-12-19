@@ -55,6 +55,7 @@ export function entryActive(
     // kind/trigger は combinedBraveEntryOk（合体中のブレイヴは【合体時】だけ。onSummon の誘発は例外）が見る
     effect: {
         levels: number[] | null
+        whileInTegamoto?: true
         whileCombined?: WhileCombined
         kind?: string
         trigger?: string
@@ -69,6 +70,7 @@ export function entryActive(
     level: number,
     host?: CardInstance,
 ): boolean {
+    if (Boolean(effect.whileInTegamoto) !== (source.inTegamoto === true)) return false
     if (!effectActiveAtLevel(effect.levels, level)) return false
     if (!combinedBraveEntryOk(source, effect)) return false
     if (!combinedGateOk(board, pid, source, effect, host)) return false

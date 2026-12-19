@@ -2,7 +2,7 @@
 import { requestUpToChoice, targetableSpirits } from "../targeting"
 import { canBeTargeted } from "../../../../shared/rules/waiting"
 import type { ActionHandler } from "./types"
-import type { CardInstance, EffectAction, EffectDef, PlayerId } from "../../type"
+import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { attachBrave, destroyCombinedBrave, destroyCombinedBraves, detachBraveByEffect, detachBraveByOwnerChoice, fireCombinedAttackTrigger, instanceSymbolCount, refreshSpirit, requestChoice, requestActivationConfirm, resolveAction, recordTimed } from "../EffectModules"
 import { activeConstraints, bravesOf, currentLevel, effectActiveAtLevel, IMAJIN_SLOT_LEFT, IMAJIN_SLOT_RIGHT, instIsCombined, isImajinBrave, isInBattle, matchesBraveCondition, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, printedSides, battlers } from "../../../../shared/rules"
@@ -10,7 +10,7 @@ import { flushBraveKeeps, maybeAskBattleContinue } from "../brave"
 import { braveCombineCandidates, canCombineBraveCount, combineOwnBraveCandidates } from "../../../../shared/summon"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { affectableBraves, destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
-import { currentRecordScope, lastDestroyedCountOf, recordDestroyedCount, recordTargets } from "../record"
+import { currentRecordScope, lastDestroyedCountOf, lastTargetsOf, recordDestroyedCount, recordTargets } from "../record"
 import { checkExhaustOnCoreChange, recordCorePlaced } from "../state/exhaust"
 import type { ActionRegistry } from "./types"
 import { opponentBraveHosts } from "./bounce"
@@ -174,6 +174,38 @@ function unlinkCombinedBrave(
     if (idx >= 0) player.field.combinedBraves.splice(idx, 1)
 }
 
+// combineOwnBrave のブレイヴ候補（braveFromLastTarget 指定時は直前の recordTargets の個体だけ。BS35-087-1）
+export function combineOwnBraveFilteredCandidates(
+    state: GameState,
+    owner: PlayerId,
+    action: Extract<EffectAction, { type: "combineOwnBrave" }>,
+): CardInstance[] {
+    const base = combineOwnBraveCandidates(state, owner, action)
+    if (action.braveFromLastTarget !== true) return base
+    const lastIds = new Set(action.braveFromLastTargetIds ?? lastTargetsOf(state))
+    return base.filter((sp) => lastIds.has(sp.instanceId))
+}
+
+// combineOwnBrave の合体先候補（hostFilter 指定時は TargetFilter で絞る。BS35-087-1）
+export function combineOwnBraveHostIds(
+    state: GameState,
+    owner: PlayerId,
+    brave: CardInstance,
+    action: Extract<EffectAction, { type: "combineOwnBrave" }>,
+    self: CardInstance | null,
+): string[] {
+    const hostOpts = { hostKinds: action.hostKinds, hostUncombinedOnly: action.hostUncombinedOnly }
+    const raw = braveCombineCandidates(state, owner, brave.cardId, hostOpts).filter((id) => id !== brave.instanceId)
+    if (action.hostFilter === undefined) return raw
+    const resolved = normalizeFilter({ state, owner, self } as Parameters<typeof normalizeFilter>[0], { filter: action.hostFilter })
+    if (resolved === SELF_REQUIRED) return []
+    const player = state.players[owner]
+    return raw.filter((id) => {
+        const host = battlers(player).find((sp) => sp.instanceId === id)
+        return host !== undefined && matchesTarget(state, owner, host, resolved, self?.instanceId)
+    })
+}
+
 const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
     const player = state.players[owner]
@@ -287,6 +319,7 @@ const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) =
         if (brave && host) {
             if (brave.braveCombined === true) unlinkCombinedBrave(state, owner, brave, action.selfBrave === true)
             attachBrave(state, owner, host, brave)
+            recordTargets(state, [host.instanceId])
         }
         return
     }
@@ -337,13 +370,15 @@ const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) =
     }
 
     // 合体させられるブレイヴの候補（スピリット状態＋alsoCombinedBraves のときは合体中も＝付け替え）。
-    // 候補の作り方は pay の CHECKER と同じ（shared/summon.ts の combineOwnBraveCandidates）。
+    // 候補の作り方は pay の CHECKER と同じ（combineOwnBraveFilteredCandidates／combineOwnBraveHostIds）。
     // 合体先の候補が1つも無いブレイヴは選ばせない。スピリット状態のものは対象にならない個体も除く
-    const hostOpts = { hostKinds: action.hostKinds, hostUncombinedOnly: action.hostUncombinedOnly }
     const targetable = new Set(targetableSpirits(state, owner, () => true).map((s) => s.instanceId))
-    const braves = combineOwnBraveCandidates(state, owner, action).filter(
+    const open = new Set(
+        targetableSpirits(state, owner, () => true, action.hostKinds?.includes("ultimate") ? { kinds: ["spirit", "ultimate"] } : undefined).map((s) => s.instanceId),
+    )
+    const braves = combineOwnBraveFilteredCandidates(state, owner, action).filter(
         (sp) =>
-            braveCombineCandidates(state, owner, sp.cardId, hostOpts).length > 0 &&
+            combineOwnBraveHostIds(state, owner, sp, action, self).some((id) => open.has(id)) &&
             (sp.braveCombined === true || targetable.has(sp.instanceId)),
     )
     if (braves.length === 0) {
@@ -367,10 +402,7 @@ const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) =
     // 候補には自分自身が混ざる。自分自身とは合体できないので外す。
     // 合体先として開く種別は hostKinds に従う："ultimate" があるときだけアルティメットも開き、
     // 無いときは従来どおりスピリットだけ（BS11-078 ブレイヴフラッシュは「自分のスピリット1体に合体させる」）
-    const open = new Set(
-        targetableSpirits(state, owner, () => true, action.hostKinds?.includes("ultimate") ? { kinds: ["spirit", "ultimate"] } : undefined).map((s) => s.instanceId),
-    )
-    const hosts = braveCombineCandidates(state, owner, brave.cardId, hostOpts).filter((id) => id !== brave.instanceId && open.has(id))
+    const hosts = combineOwnBraveHostIds(state, owner, brave, action, self).filter((id) => open.has(id))
     if (state.interactiveTargets && hosts.length >= 2) {
         requestChoice(
             state,
@@ -390,6 +422,7 @@ const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) =
     }
     if (brave.braveCombined === true) unlinkCombinedBrave(state, owner, brave)
     attachBrave(state, owner, host, brave)
+    recordTargets(state, [host.instanceId])
 }
 
 // 器G：自分のスピリット状態のブレイヴ／自分の合体スピリットのブレイヴ（発生源自身を含む）が持つ

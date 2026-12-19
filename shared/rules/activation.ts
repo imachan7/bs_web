@@ -24,7 +24,7 @@ import { braveCombineCandidates, combineOwnBraveCandidates } from "../summon"
 import { summonVoidToll } from "./summonToll"
 import { summonMinCores } from "./summonLevelCost"
 import { uTriggerDestroyBpBonusOn, activeConstraints, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
-import { hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
+import { cardFamilies, cardHasFamily, hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
 import { fieldCandidates, matchesTarget } from "./targetFilter"
 import { instanceSymbolCount } from "./symbols"
 import { boardResistanceAgainst, type EffectAttempt } from "./resistance"
@@ -96,7 +96,7 @@ export function payAssistCandidates(
                 if (effect.kind !== "summonPayByNexusExhaustGrant") continue
                 if (!entryActive(board, pid, source, effect, level)) continue
                 if (effect.phaseTurn && (effect.phaseTurn.phase !== board.phase || (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) || (effect.phaseTurn.turn === "opponent" && pid === board.turnPlayer))) continue
-                if (!cardMatchesSummonPick(summoned, effect.pick)) continue
+                if (!cardMatchesSummonPick(summoned, effect.pick, board, pid)) continue
                 grantCost = Math.max(grantCost ?? 0, effect.costPerNexus)
             }
         }
@@ -124,7 +124,7 @@ export function payAssistCandidates(
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if ((effect.via ?? "shinsoku") === "shinsoku" && !summoning.flash) continue
             if (effect.minBaseCost !== undefined && summoned.cost < effect.minBaseCost) continue
-            if (effect.summonedFamily !== undefined && summoned.family?.includes(effect.summonedFamily) !== true) continue
+            if (effect.summonedFamily !== undefined && !cardHasFamily(board, pid, summoned, effect.summonedFamily)) continue
             if (effect.summonedNameIncludes !== undefined) {
                 const names = Array.isArray(effect.summonedNameIncludes) ? effect.summonedNameIncludes : [effect.summonedNameIncludes]
                 if (!names.some((n) => summoned.name.includes(n))) continue
@@ -272,7 +272,8 @@ export function summonExhausted(
                 if (effect.constraint.self || cardTypes === undefined) continue
                 if (opponentOnly && (summoningPid === undefined || summoningPid === sourcePid)) continue
                 if (!cardTypes.includes(summonedCard.type)) continue
-                if (familyExclude && summonedCard.family.some((f) => (Array.isArray(familyExclude) ? familyExclude.includes(f) : f === familyExclude))) continue
+                const fams = summoningPid !== undefined && "cardId" in summonedCard ? cardFamilies(board, summoningPid, summonedCard as CardData) : summonedCard.family
+                if (familyExclude && fams.some((f) => (Array.isArray(familyExclude) ? familyExclude.includes(f) : f === familyExclude))) continue
                 if (costFilter?.max !== undefined && summonedCard.cost > costFilter.max) continue
                 if (costFilter?.min !== undefined && summonedCard.cost < costFilter.min) continue
                 return true
@@ -377,10 +378,9 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     }
     if (action.type === "timedEffect") return timedTargetsExist(board, pid, source, action)
     if (action.type === "grantKeywordToHandCard") {
-        const fams = action.familyFilter === undefined ? undefined : [action.familyFilter].flat()
         return (board.players[pid].hand ?? []).some((id) => {
             const c = card(id)
-            return c !== null && (action.cardType === undefined || c.type === action.cardType) && (fams === undefined || fams.some((f) => c.family.includes(f)))
+            return c !== null && (action.cardType === undefined || c.type === action.cardType) && (action.familyFilter === undefined || cardHasFamily(board, pid, c, action.familyFilter))
         })
     }
     // 相手のスピリット1体以上を手札に戻す単純な形だけ。対象がいなければ起動できない（BS23-030 の合体スピリットだけがアタックしている場面）
@@ -566,9 +566,9 @@ function activatableAbilityOf(
         if ("discardHandFamily" in e.cost) {
             if (!canDiscardHand(board, pid)) continue
             // 手札に指定系統のスピリットカードが無ければ発動できない（BS13-062光り輝く大銀河Lv2）
-            const wanted = Array.isArray(e.cost.discardHandFamily) ? e.cost.discardHandFamily : [e.cost.discardHandFamily]
+            const wanted = e.cost.discardHandFamily
             const hasCard = (board.players[pid].hand ?? []).some(
-                (cardId) => card(cardId).type === "spirit" && wanted.some((f) => card(cardId).family.includes(f)),
+                (cardId) => card(cardId).type === "spirit" && cardHasFamily(board, pid, card(cardId), wanted),
             )
             if (!hasCard) continue
             return { effectId: e.id, costLabel: "手札のカードを破棄して効果を発動" }

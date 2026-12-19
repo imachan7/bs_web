@@ -426,6 +426,7 @@ export function removeCoresTargetCandidateCount(
                 const cores = removableCoresAt(state, pid, { kind: "instance", inst: n }, to)
                 if (cores <= leaveAtLeast) continue
                 if (!matchesTarget(state, pid, n, filter)) continue
+                if (!canTakeCoresFrom(state, pid, n, owner, srcColors, srcType)) continue
                 candidates += 1
             }
         }
@@ -501,6 +502,7 @@ export function removeCoresAchievableCountForPay(
         if (takesNexusCandidates(from, filter)) {
             for (const n of player.field.nexuses) {
                 if (!matchesTarget(state, pid, n, filter, self?.instanceId)) continue
+                if (!canTakeCoresFrom(state, pid, n, owner, srcColors, srcType)) continue
                 perInst.push(toVoidOrLife ? normalCoresOn(player, n) : n.cores)
             }
         }
@@ -597,6 +599,7 @@ const resolveAllTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
             for (const n of state.players[pid].field.nexuses) {
                 if (n.cores <= 0) continue
                 if (!matchesTarget(state, pid, n, filter, self?.instanceId)) continue
+                if (!canTakeCoresFrom(state, pid, n, owner, srcColors, srcType)) continue
                 list.push({ pid, inst: n })
             }
         }
@@ -685,6 +688,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
                 for (const n of state.players[pid].field.nexuses) {
                     if (excludeIds.includes(n.instanceId)) continue
                     if (!matchesTarget(state, pid, n, filter, self?.instanceId)) continue
+                    if (!canTakeCoresFrom(state, pid, n, owner, srcColors, srcType)) continue
                     list.push({ pid, inst: n })
                 }
             }
@@ -904,6 +908,7 @@ function spreadCandidatesFor(
                 for (const n of player.field.nexuses) {
                     if (removableCoresAt(state, pid, { kind: "instance", inst: n }, to) <= 0) continue
                     if (!matchesTarget(state, pid, n, filter, self?.instanceId)) continue
+                    if (!canTakeCoresFrom(state, pid, n, owner, srcColors, srcType)) continue
                     out.push({ pid, kind: "nexus", inst: n })
                 }
             } else if (zone === "reserve" && removableCoresAt(state, pid, { kind: "reserve" }, to) > 0) out.push({ pid, kind: "reserve" })
