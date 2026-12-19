@@ -45,6 +45,7 @@ import {
     mustBeAttackTargetIds,
 } from "../../../shared/rules"
 import { mandatoryDirectAttackTargetIds } from "../../../shared/block"
+import { hasSummonSoulCoreAsTwo } from "../../../shared/cost"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { anyNode, burstRank, magicTags, tagsOfAction, type MoveTags } from "./moveTags"
 
@@ -248,7 +249,8 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
         if (card.type === "spirit" || card.type === "ultimate") {
             const millDeckCount = bestMillDeckCount(state, pid, card)
             const needSoulForCond = card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, "hand", true)
-            const paySoulRes = needSoulForCond && soulCoreInReserve(player) ? (true as const) : undefined
+            const soulAsTwo = hasSummonSoulCoreAsTwo(state, pid, card)
+            const paySoulRes = (needSoulForCond || soulAsTwo) && soulCoreInReserve(player) ? (true as const) : undefined
             const checkSummon = (lv: number, ps?: PaySource[]) =>
                 validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, paySoulRes, undefined, undefined, undefined, undefined, undefined, undefined, millDeckCount)
             const summonOpts = payLevels(state, pid, levelsDesc, true, checkSummon)

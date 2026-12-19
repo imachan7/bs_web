@@ -22,6 +22,7 @@ import {
 
     bravesOf,
     effectSources,
+    hostsOf,
     IMAJIN_SLOT_LEFT,
     IMAJIN_SLOT_RIGHT,
     imajinFreeSlots,
@@ -171,8 +172,11 @@ export function detachBraveByOwnerChoice(state: GameState, ownerPid: PlayerId, h
         log(state, `${getCard(host.cardId).name}は分離できなかった。`)
         return
     }
-    host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
-    if (host.braveRefs.length === 0) delete host.braveRefs
+    // 異魔神ブレイヴが別のスピリットとも合体しているときは、もう1体からも分離してスピリット状態にする（Q5791）
+    for (const h of hostsOf(player, brave)) {
+        h.braveRefs = (h.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
+        if (h.braveRefs.length === 0) delete h.braveRefs
+    }
     const at = player.field.combinedBraves.findIndex((b) => b.instanceId === brave.instanceId)
     if (at !== -1) player.field.combinedBraves.splice(at, 1)
     brave.isRested = isImajinBrave(brave.cardId) ? false : host.isRested // 分離時に疲労状態を引き継ぐ（§12.5。異魔神は疲労しない）
@@ -284,7 +288,7 @@ export function destroyCombinedBraves(state: GameState, ownerPid: PlayerId, targ
         delete brave.braveCombined
         // 効果の中なら、列と確定は効果の出口（derivedSettle）。待機に入れる（スピリットとの参照・合体の印は今切る）
         const effectId = context?.effectId ?? state.currentEffectSource?.effectId
-        brave.waiting = { kind: "destroy", event, ...(effectId !== undefined ? { effectId } : {}), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}) }
+        brave.waiting = { kind: "destroy", event, ...(context !== undefined ? { context } : {}), ...(effectId !== undefined ? { effectId } : {}), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}) }
         const name = getCard(brave.cardId).name
         log(state, `${player.name}の${getCard(host.cardId).name}のブレイヴ「${name}」は破壊された。`)
         emitEvent(state, { type: "destroy", pid: ownerPid, cardName: name })
@@ -300,7 +304,11 @@ export function destroyCombinedBraves(state: GameState, ownerPid: PlayerId, targ
 export function collectBraveDestroyItems(state: GameState, ownerPid: PlayerId, braves: CardInstance[], items: CollectedTrigger[]): void {
     const subject = braves[0]
     for (const b of braves) fireTrigger(state, ownerPid, b, "onDestroy", undefined, undefined, undefined, undefined, undefined, undefined, items, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, b.waiting?.kind === "destroy" ? b.waiting.soulCoreAtLeave : undefined)
-    if (subject) fireFieldEventTriggers(state, ownerPid, "ownBraveOnlyDestroyed", { pid: ownerPid, inst: subject }, instColors(subject), undefined, undefined, undefined, undefined, undefined, undefined, undefined, items)
+    if (subject) {
+        const ctx = subject.waiting?.kind === "destroy" ? subject.waiting.context : undefined
+        const byOpponentEffect = ctx?.sourcePid !== undefined && ctx.sourcePid !== ownerPid && ctx.battle === undefined && ctx.bpCompare !== true
+        fireFieldEventTriggers(state, ownerPid, "ownBraveOnlyDestroyed", { pid: ownerPid, inst: subject }, instColors(subject), undefined, undefined, { byOpponentEffect }, undefined, undefined, undefined, undefined, items)
+    }
 }
 
 export function resumeBraveDestroy(state: GameState, frame: BraveDestroyFrame): void {
