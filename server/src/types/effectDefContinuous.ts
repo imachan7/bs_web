@@ -761,27 +761,56 @@ export type EffectDefContinuous =
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // phase省略＝そのターンの間ずっと
           condition?: { ownFieldHasBraveInSpiritState: true } | { ownBurstSet: true } | { ownMagicUsedThisTurn: CardPick } | { count: EffectCounter; atLeast?: number; atMost?: number } | { combinedWithSymbollessBrave: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // ownFieldHasBraveInSpiritState＝スピリット状態のブレイヴがいる間。ownMagicUsedThisTurn＝このターンに自分が pick に合うマジックを使用している間。combinedWithSymbollessBrave＝発生源自身がシンボルを持たないブレイヴと合体している間（BS19-040合体時Lv3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間（SD30-X01-3。symbolAddGrant は entryActive を通らないため continuous.ts の塊で読む）
       }
-    | {
+    | ({
           id: string
-          kind: "symbolFix" // 元々持つシンボルの1色目でcount個に固定する（copyFromSource時は発生源のシンボルを写す）
+          kind: "symbolFix" // 元々持つシンボルの1色目でcount個に固定する（symbols時は複数色配列に固定、copyFromSource時は発生源のシンボルを写す）
+          keyword?: Keyword // 効果の見出しに付くキーワードのラベル（【六天連鎖】等）
           levels: number[] | null
           target: "ownAll" | "self"
           kinds?: ("spirit" | "ultimate")[] // target:"ownAll" の対象種別。省略時はスピリットだけ（BS38-046-2 はアルティメットも）
+          filter?: ResolvedTargetFilter // 対象の絞り込み（BS35-049-2 の vanilla・isMaxLevel、BS35-XX02-3 の attackingOnly 等）
           familyFilter?: FamilyFilter
           nameContains?: string // カード名に含む文字列（BS34-039-3）
           orKeyword?: Keyword // familyFilter とOR。このキーワード（ラベル専用の【連鎖】等を含む）を持つスピリットも対象（「系統：「異合」を持つ／【連鎖】を持つ」）
           colorFilter?: Color // target:"ownAll" の絞り。その色を持つスピリットだけ（familyFilterと併用ならAND）
           minCores?: number // target:"ownAll" の絞り。載っているコアがこの数以上のスピリットだけ。毎回の再計算で判定するのでコアが減れば外れる
           minBp?: number // target:"ownAll" の絞り。実効BPがこの値以上のスピリットだけ。毎回の再計算で判定するので下がれば外れる
-          copyFromSource?: true // 発生源自身の現在のシンボル構成をそのまま写す（BS34-039-3）。指定時は count 省略可
-          count?: number
-          color?: Color
-          condition?: { ownBurstSet: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // ownBurstSet＝自分のバーストがセットされている間だけ（BS28-043-3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ（entryActive が判定）。soulCoreIn も entryActive（#1553）
+          condition?: { ownBurstSet: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownSymbolColorsAtLeast: number } // ownBurstSet＝自分のバーストがセットされている間だけ（BS28-043-3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ（entryActive が判定）。soulCoreIn も entryActive（#1553）。ownSymbolColorsAtLeast＝自分のフィールドのシンボル色数がこれ以上（1シンボル1色・究極シンボル除外。BS35-XX02-3）
           summonReductionOnly?: true // 召喚の軽減計算の間だけ。ライフダメージ等の他のシンボル参照には効かない（2026-09-02確認）
           summonedPick?: CardPick // 召喚するカードの絞り込み（BS30-068-1。summonReductionOnly と併用し、pick に合うカードを召喚するときだけ固定する。刻印に pick を持たせ、軽減計算が召喚中のカードを引数で渡して照合する。pick が無い既存 entry は従来どおりスピリットカードの召喚でのみ読む）
-          designatedColorOnSummon?: true // 「〜を召喚するとき、色1色を指定し、このネクサスのシンボルを指定した色のシンボル count 個にする」（BSC29-014）。summonReductionOnly＋summonedPick 必須・color は書かない。指定色は軽減計算が召喚中のカードを引数で受け取り、その軽減に最も効く色として決める（読み側 shared/rules/symbols.ts）
-          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
-      }
+          phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // phase 省略＝そのターンの間ずっと（BS35-XX02-3）
+      } & (
+          | {
+                symbols: [Color, ...Color[]] // 複数色配列への固定（BS35-XX02-3 の6色1つずつ等）
+                count?: never
+                color?: never
+                copyFromSource?: never
+                designatedColorOnSummon?: never
+            }
+          | {
+                copyFromSource: true // 発生源自身の現在のシンボル構成をそのまま写す（BS34-039-3）
+                symbols?: never
+                count?: never
+                color?: never
+                designatedColorOnSummon?: never
+            }
+          | {
+                designatedColorOnSummon: true // 「〜を召喚するとき、色1色を指定し、このネクサスのシンボルを指定した色のシンボル count 個にする」（BSC29-014）。指定色は軽減計算が召喚中のカードを引数で受け取り、その軽減に最も効く色として決める（読み側 shared/rules/symbols.ts）
+                count: number
+                summonReductionOnly: true
+                summonedPick: CardPick
+                symbols?: never
+                color?: never
+                copyFromSource?: never
+            }
+          | {
+                count: number
+                color?: Color
+                symbols?: never
+                copyFromSource?: never
+                designatedColorOnSummon?: never
+            }
+      ))
     | {
           id: string
           kind: "braveStatsAs" // スピリット状態のブレイヴのコスト・系統・BP・シンボルを上書き（合体中は対象外＝BRAVE.md §12.7）
