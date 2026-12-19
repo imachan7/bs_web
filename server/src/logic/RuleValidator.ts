@@ -1,6 +1,7 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
 import { canPayLife, lifeCostQuery } from "./lifeGate"
+import { normalLifeOf } from "./lifeCores"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { SummonPayOffOption } from "../../../shared/summonPayOff"
 import { coreGainAllowed } from "./coreGainCap"
@@ -82,7 +83,7 @@ import { magicConditionFailure } from "../../../shared/magicCondition"
 import { isOnceUsed, isOncePerBattleUsed, usedCountThisTurn, usedNameCountThisTurn } from "./oncePerTurn"
 import { effectCostDiscountNexus, unpayablePayReason } from "./actions/pay"
 import { magicTargetMissing } from "./magic/targetRequirement"
-import { magicUseTiming } from "../../../shared/magicTiming"
+import { checkHandFlashTimingError, checkMainTimingError, handAbilityTimingError, magicUseTiming } from "../../../shared/magicTiming"
 
 
 
@@ -91,10 +92,7 @@ import { magicUseTiming } from "../../../shared/magicTiming"
 
 
 export function checkMainTiming(state: GameState, pid: PlayerId): string | null {
-    if (state.turnPlayer !== pid) return "自分のターンではありません"
-    if (state.phase !== "main") return "メインステップではありません"
-    if (state.battle) return "バトル中は使用できません"
-    return null
+    return checkMainTimingError(state, pid)
 }
 
 // コスト支払いの妥当性検証。paySources 未指定・空ならリザーブのみで cost を賄えるか見る。
@@ -702,16 +700,10 @@ function validateSummonHandDiscard(
 // バトル中に手札のカードを使うときの共通検証（フラッシュマジック・神速召喚・kind:"handActivated" の3者で共有。BS15_PLAN.md §7.2）。
 // 優先権を持つプレイヤーのみ／lockFlash 適用中は使えない
 export function validateHandFlash(state: GameState, pid: PlayerId, cardType?: CardType, fromHand = true): string | null {
-    if (!state.isFlashTiming) return "フラッシュタイミングではありません"
-    if (pid !== state.priorityPlayer) return "現在フラッシュの優先権がありません"
-    if (isFlashLockedFor(state, pid, cardType, fromHand)) {
-        return "効果により、フラッシュで手札のカードを使用できません"
-    }
-    return null
+    return checkHandFlashTimingError(state, pid, cardType, fromHand)
 }
 
-// 手札から使うフラッシュ（kind:"handActivated"）の検証。バトル中の共通判定は validateHandFlash に任せ、
-// ここは手札に実在するかとタイミング（phase一致）だけを見る
+// 手札から使う効果（kind:"handActivated"）の検証。タイミング判定は shared/magicTiming.ts の handAbilityTimingError を画面と共有する
 export function validateUseHandAbility(
     state: GameState,
     pid: PlayerId,
@@ -731,18 +723,13 @@ export function validateUseHandAbility(
     if (effect.phase !== undefined && state.phase !== effect.phase) {
         return "このステップでは使用できません"
     }
-    if (effect.timing === "flash") {
-        if (!state.battle) return "フラッシュタイミングではありません"
-        // Q999：スピリットカードの【アクセル】はスピリットの効果。cardType を渡してマジック限定のフラッシュ制限は掛けない
-        const flashError = validateHandFlash(state, pid, card.type)
-        if (flashError) return flashError
-    } else if (effect.timing === "main") {
-        const mainError = checkMainTiming(state, pid)
-        if (mainError) return mainError
-    } else {
+    if (effect.timing !== "flash" && effect.timing !== "main") {
         const exhaustive: never = effect.timing
         throw new Error(`未対応の handActivated timing: ${String(exhaustive)}`)
     }
+    // Q999：スピリットカードの【アクセル】はスピリットの効果。cardType を渡してマジック限定のフラッシュ制限は掛けない
+    const timingError = handAbilityTimingError(state, pid, effect.timing, card.type)
+    if (timingError) return timingError
     if ("discardSelf" in effect.cost) {
         if (!canDiscardHand(state, pid)) return "手札を破棄できません"
     } else if ("pay" in effect.cost) {
@@ -1326,6 +1313,8 @@ export function validateAttack(
     paySoulCoreFromReserve?: boolean,
     // mustAttackNow から呼ぶとき：「最初にアタックしなければならない」個体の確認は飛ばす（その確認が mustAttackNow を呼ぶので循環する）
     ignoreAttackOrder = false,
+    // 疲労状態でも続けてアタックする効果（BS38-CP01【ダブルドライブ】。Q20592）
+    allowRested = false,
 ): string | null {
     if (state.turnPlayer !== pid) return "自分のターンではありません"
     if (state.phase !== "attack") return "アタックステップではありません"
@@ -1333,7 +1322,7 @@ export function validateAttack(
     if (state.battle) return "バトルの解決中です"
     const inst = findBattler(state.players[pid], instanceId)
     if (!inst) return "対象のスピリットが見つかりません"
-    if (inst.isRested) return "疲労しているためアタックできません"
+    if (!allowRested && inst.isRested) return "疲労しているためアタックできません"
     if (cantActByTimed(state, inst)) return "このターンの間、このスピリットはアタックできません"
     if (currentLevel(inst).level < 1) return "レベル1未満のためアタックできません"
     const first = ignoreAttackOrder
@@ -1499,8 +1488,9 @@ export function validateBlock(
             timedReserveToll += c.count
             continue
         }
-        if (c.cost === "lifeCoreToReserve" && (!c.ultimateOnly || getCard(inst.cardId).type === "ultimate")) {
-            if (state.players[pid].life < c.count || !canPayLife(state, lifeCostQuery(pid, c.count, null, opponentOf(pid)))) return "ライフのコアが足りないためブロックできません"
+        if ((c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid") && (!c.ultimateOnly || getCard(inst.cardId).type === "ultimate")) {
+            const availLife = c.cost === "lifeCoreToVoid" ? normalLifeOf(state, pid) : state.players[pid].life
+            if (availLife < c.count || !canPayLife(state, lifeCostQuery(pid, c.count, null, opponentOf(pid)))) return "ライフのコアが足りないためブロックできません"
         }
         if (c.cost === "fieldCoreToTrash") {
             const tollError = validateFieldCoreBlockToll(state, pid, instanceId, c.count, paySources)

@@ -1638,5 +1638,452 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS36-046",
+    "name": "ボンタン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "歌鳥",
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【増食：コスト6以下】『このスピリットの召喚時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「漂精」を持つコスト6以下のスピリットカード1枚を、コストを支払わずに召喚できる。\n召喚しない、または、残ったカードは破棄する。\nLv1･Lv2･Lv3『相手によるこのスピリットの消滅/破壊時』\nこのスピリットの【増食】を発揮できる。",
+    "effects": [
+      {
+        "id": "BS36-046-e1",
+        "kind": "triggered",
+        "keyword": "zoushoku",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "keyword": "zoushoku",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "summonedBy": "zoushoku",
+              "pick": {
+                "cardType": "spirit",
+                "family": "漂精",
+                "cost": {
+                  "max": 6
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash",
+              "keyword": "zoushoku"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS36-046-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "fireEffect",
+          "keyword": "zoushoku",
+          "ofSelf": true
+        }
+      },
+      {
+        "id": "BS36-046-e3",
+        "kind": "triggered",
+        "trigger": "onVanish",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "selfVanishedByOpponent": true
+        },
+        "action": {
+          "type": "fireEffect",
+          "keyword": "zoushoku",
+          "ofSelf": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-X02",
+    "name": "辰の十二神皇ウロヴォリアス",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "神皇",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 11000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 16000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 21000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットの召喚時』\n自分のリザーブの[ソウルコア]を自分のライフに置ける。\n【封印中】\nLv1･Lv2･Lv3【呪縛】『相手のターン』\n相手の各ステップの開始時、相手のリザーブ/スピリットのコア1個を相手のトラッシュに置ける。\nLv2･Lv3『自分のターン』\n系統：「神皇」/「十冠」を持つ自分のスピリットが相手によって消滅/破壊されたとき、消滅/破壊されたスピリット1体につき、相手のライフのコア1個をボイドに置く。",
+    "effects": [
+      {
+        "id": "BS36-X02-e1",
+        "kind": "triggered",
+        "keyword": "fuuin",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "reserve",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "BS36-X02-e2",
+        "kind": "step",
+        "keyword": "jubaku",
+        "step": "each",
+        "beforeStepAction": true,
+        "turn": "opponent",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit",
+            "reserve"
+          ],
+          "to": "trash",
+          "target": "spread",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS36-X02-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          2,
+          3
+        ],
+        "turn": "own",
+        "selfMode": "source",
+        "perDestroyed": true,
+        "byOpponentOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "subjectFilter": {
+          "family": [
+            "神皇",
+            "十冠"
+          ]
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "void"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-047",
+    "name": "果物人キョ・ホーン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【増食】でオープンされたこのスピリットカードはコスト4として扱う。\nLv1･Lv2･Lv3『自分のメインステップ』\n自分のスピリットが【増食】を発揮したとき、その効果でオープンしたカードのコスト合計以下の相手のスピリット1体を手札に戻す。\nLv2･Lv3『自分のアタックステップ』\n系統：「漂精」/「楽族」を持つ自分のスピリットすべては、Lv2/Lv3の相手のスピリットからブロックされない。",
+    "effects": [
+      {
+        "id": "BS36-047-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "keyword": "zoushoku",
+        "timing": "costAs",
+        "cost": 4
+      },
+      {
+        "id": "BS36-047-e2",
+        "kind": "fieldEvent",
+        "event": "ownKeywordResolved",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "keywordActivatedFilter": "zoushoku",
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "maxCostAsOpenedTotal": true
+          }
+        },
+        "phase": "main",
+        "turn": "own"
+      },
+      {
+        "id": "BS36-047-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": [
+            "漂精",
+            "楽族"
+          ]
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "level": [
+              2,
+              3
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-X05",
+    "name": "美食の妖精姫フロマージュ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【増食】でオープンされたこのスピリットカードは、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3\n系統：「楽族」/「漂精」を持つ自分のスピリットが相手の効果で破壊されたとき、同じ状態でフィールドに残すことができる。\nLv2･Lv3『自分のメインステップ』\n【増食】でスピリットを召喚したとき、その【増食】でトラッシュに置かれたカードすべてを手札に戻す。",
+    "effects": [
+      {
+        "id": "BS36-X05-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "keyword": "zoushoku",
+        "timing": "option",
+        "dest": "summon"
+      },
+      {
+        "id": "BS36-X05-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "optional": true,
+        "filter": {
+          "family": [
+            "楽族",
+            "漂精"
+          ]
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "revived": {
+          "keepState": true
+        }
+      },
+      {
+        "id": "BS36-X05-e3",
+        "kind": "fieldEvent",
+        "event": "ownKeywordResolved",
+        "levels": [
+          2,
+          3
+        ],
+        "keywordActivatedFilter": "zoushoku",
+        "summonedOnly": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": "all",
+          "dest": "hand",
+          "onlyEventCard": true
+        },
+        "phase": "main",
+        "turn": "own"
+      }
+    ]
   }
 ]

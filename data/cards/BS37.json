@@ -4001,5 +4001,346 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS37-052",
+    "name": "果物人ブルブルベリィ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2【増食：コスト4以下】『このスピリットの召喚時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「漂精」を持つコスト4以下のスピリットカード1枚を、コストを支払わずに召喚できる。\n召喚しない、または、残ったカードは破棄する。\nLv2\n自分の【増食】でスピリットが召喚されなかったとき、そのスピリットの【増食】をもう1度だけ発揮できる。\nこの効果は重複しない。",
+    "effects": [
+      {
+        "id": "BS37-052-e1",
+        "kind": "triggered",
+        "keyword": "zoushoku",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "keyword": "zoushoku",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "optional": true,
+              "summonedBy": "zoushoku",
+              "pick": {
+                "cardType": "spirit",
+                "family": "漂精",
+                "cost": {
+                  "max": 4
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash",
+              "keyword": "zoushoku"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS37-052-e2",
+        "kind": "keywordRepeat",
+        "levels": [
+          2
+        ],
+        "keyword": "zoushoku",
+        "when": "notSummoned",
+        "optional": true,
+        "noStack": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-003",
+    "name": "甲獣キャノン・ピューマ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "皇獣",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは白としても扱う。\nLv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\n自分はデッキから1枚ドローする。\n【封印時】\nLv2･Lv3『自分のアタックステップ』\n自分の【砲撃】でオープンするカードを3枚にする。",
+    "effects": [
+      {
+        "id": "BS37-003-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "white"
+        ]
+      },
+      {
+        "id": "BS37-003-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS37-003-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS37-003-e4",
+        "kind": "keywordRevealCount",
+        "levels": [
+          2,
+          3
+        ],
+        "keyword": "hogeki",
+        "delta": 1,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-X01",
+    "name": "寅の十二神皇リボル・ティーガ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "white"
+    ],
+    "family": [
+      "神皇",
+      "皇獣",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 17000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 27000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印中】\nLv1･Lv2･Lv3【砲撃】『このスピリットのアタック時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「神皇」/「十冠」を持つスピリットカード1枚につき、相手のライフのコア1個を相手のリザーブに置く。\nそれらのカードは手札に加える。\n【封印中】\nLv2･Lv3\n自分の【砲撃】で相手のライフが減らなかったとき、このターンの間、自分の赤のスピリットすべてをBP+10000する。",
+    "effects": [
+      {
+        "id": "BS37-X01-e1",
+        "kind": "triggered",
+        "keyword": "fuuin",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "self",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "BS37-X01-e2",
+        "kind": "triggered",
+        "keyword": "hogeki",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "keyword": "hogeki",
+              "count": 2
+            },
+            {
+              "type": "lifeCrush",
+              "count": 1,
+              "countCounter": {
+                "revealed": {
+                  "cardType": "spirit",
+                  "family": [
+                    "神皇",
+                    "十冠"
+                  ]
+                }
+              },
+              "ifNotReduced": {
+                "type": "if",
+                "cond": {
+                  "allOf": [
+                    {
+                      "soulCoreIn": {
+                        "whose": "own",
+                        "zone": "life"
+                      }
+                    },
+                    {
+                      "self": {
+                        "minLevel": 2
+                      }
+                    }
+                  ]
+                },
+                "then": {
+                  "type": "timedEffect",
+                  "duration": "turn",
+                  "all": true,
+                  "side": "own",
+                  "filter": {
+                    "color": "red"
+                  },
+                  "content": [
+                    {
+                      "type": "bp",
+                      "amount": 10000
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand"
+            }
+          ]
+        }
+      }
+    ]
   }
 ]

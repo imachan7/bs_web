@@ -13,6 +13,7 @@ const VERIFIED: Record<string, Heading | null> = {
     "BS23-043-e4": "attack", // 与える効果の“”の中に見出しがある（自身への付与のエントリ）
     "BS29-056-e2": "attack", // 『このアルティメットの合体アタック時』の onBattleLose。本文の「破壊されたとき」は triggersOf が onBattleWin にしか当てないため読んで登録
     "BS30-062-e2": "attack", // 『このスピリット/アルティメットの合体アタック時』の onBlocked。本文は「ブロックしたスピリット/アルティメットは…」で triggersOf の「ブロックされたとき」に当たらないため読んで登録
+    "BS38-CP01-e3": "attack", // 【左合体中/右合体中】『このスピリットのアタック時』の下の【ダブルドライブ】onBattleEnd。本文は「バトル終了後」で triggersOf の「バトル終了時」に当たらないため読んで登録
 }
 
 function headingKind(text: string): Heading | "other" {

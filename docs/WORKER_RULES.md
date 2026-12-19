@@ -66,6 +66,7 @@ scripts/self-review.sh
 - export を足したら `npm run codemap`、カード効果を実装したら `npm run gaps:update`。
 - カードデータの型検査は、触ったファイルだけなら `npm run validate:types -- <ファイル...>`（複数・カンマ区切り・glob・`--changed` 可）で数秒で回る。型定義（`server/src/type.ts`・`server/src/types/`）を変えた場合は指定なしで全体を回す（#1268）。
 - ❌ や `error TS` が出たら、終了コードが0でも失敗。落ちたまま報告しない。
+- **カードを足す PR は、取り込み中の編のまとめ用ブランチへ出す（main へ出さない）**。十二神皇編は `feat/twelve-gods-cards`。main は揃った弾だけ（12-19）。まとめ用ブランチへの PR は CI が走らないので、上の完了条件に `npm run smoke:quiet` も足して手元で回す。
 
 ## 報告（PR 本文。表で最大30行）
 - 変更したファイルと、何をどこに足したか

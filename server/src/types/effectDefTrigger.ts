@@ -123,6 +123,7 @@ export type EffectDefTrigger =
           byOpponentEffectOnly?: true // 条件文が相手起因のバースト限定（ownSpiritDestroyed「相手による〜破壊後」／opponentHandAdded「相手の効果によって相手の手札が増えた後」。文面との対応は validate-cards が検査する）
           alsoOnVanishByOpponent?: true // ownSpiritDestroyed＋byOpponentEffectOnly 限定。「相手による自分のスピリット消滅/破壊後」：相手によって消滅したときも発動する（BSC15-005。消滅の事実と相手起因は破壊後バーストの列が info.vanishedByOpponentEffect で運ぶ。通常の破壊バーストは消滅では発動しない）
           destroyedColorFilter?: Color // ownSpiritDestroyed 限定
+          destroyedFamilyFilter?: string // ownSpiritDestroyed 限定。見出しの系統制限（「相手による系統：「詩姫」を持つ自分のスピリット破壊後」。BSC28-021・X02、#1563）。destroyedColorFilter と同じく発動可否を絞る
           destroyedMinBp?: number // ownSpiritDestroyed 限定。発動の条件ではなく効果の条件（満たさなければ発動して不発）
           condition?:
               | { ownLifeAtMost: number } // 自分のライフ
@@ -155,7 +156,7 @@ export type EffectDefTrigger =
           keyword?: Keyword // ラベルのみ（spiritHasLabeledKeyword が判定。一騎打の step エントリ用）
           // ⚠️ ステップ開始時に自動で発揮する（timing:"end" 指定時のみ終了時）。
           // 『自分のメインステップ』でも「ステップ開始時」の明記が無い（任意タイミングで使う）ものは kind:"activated" timing:"main" を使う
-          step: Phase
+          step: Phase | "each" // "each"＝スタート〜エンドの全7ステップ開始時（【呪縛】Q5937）
           turn: "own" | "opponent" | "both" // own=持ち主がturnPlayerの時、opponent=非turnPlayerの時、both=常に
           timing?: "end" // 省略時＝開始時。発火点があるのは attack のみ
           whileCombined?: WhileCombined
@@ -167,7 +168,7 @@ export type EffectDefTrigger =
           levels: number[] | null
           action: EffectAction
           optional?: true // triggered.optional と同じ
-          beforeStepAction?: true // step:"draw" | "core" 限定。「ドローしないことで〜」「コアを置かないことで〜」用
+          beforeStepAction?: true // step:"draw" | "core" | "refresh" | "each" 限定。「ドローしないことで〜」「コアを置かないことで〜」「リフレッシュでコアを戻す前」（Q5938・Q5939）用
           // 指定が無ければ本体の後（2026-08-27）
           condition?:
               | "handNotGreaterThanOpponent" // 持ち主の手札枚数が相手以下
@@ -347,7 +348,8 @@ export type EffectDefTrigger =
           eventSourceAsTarget?: true // coresGainedFromVoid・opponentDeckMilled 限定。アクションの対象を「その効果を発揮した発生源の個体」（eventInfo.sourceInstanceId）にする。場にいなければ対象なしで不発（BS18-001・BS31-X06-2）
           byOpponentSpiritEffectOnly?: true // ownSpiritDestroyed 限定。DestroyContext.sourceType=="spirit" かつ sourcePid が持ち主と異なるとき
           refreshSourceTypeFilter?: CardType[] // anySpiritRefreshed 限定。回復させた効果の発生源種別（配列＝OR）
-          keywordActivatedFilter?: Keyword // ownKeywordActivated 限定。「【増幅】を発揮した時」＝zofuku 限定
+          keywordActivatedFilter?: Keyword // ownKeywordActivated／ownKeywordResolved 限定。「【増幅】を発揮した時」＝zofuku 限定。ownKeywordResolved では解決したキーワード（friend／zoushoku）と突合する（#1567。keyword 欄はラベル＝「そのキーワードを持つ」判定に使うため、絞り込みには使わない）
+          summonedOnly?: true // ownKeywordResolved 限定。その解決でスピリットが召喚されたときだけ（BS36-X05「【増食】でスピリットを召喚したとき」。#1567）
           rensaColor?: Color // ownKeywordActivated + keywordActivatedFilter:"rensa" 限定。【連鎖】の[色]の節が発揮したときだけ
           myUnitPartnerFilter?: CardPick // ownKeywordActivated + keywordActivatedFilter:"myUnit" 限定。並べたスピリットのどれかがこの絞りに合うときだけ（「【マイユニット】で「ラビィ・ダーリン」を並べたとき」BSC18-001-3）
           myUnitPartnerIsSelf?: true // 同上。発生源自身が並べられたときだけ（「このスピリットを【マイユニット】で並べたとき」BSC18-014-2）。self はアタックしている並べた側のスピリットになる
@@ -405,7 +407,7 @@ export type EffectDefTrigger =
           subjectNotInBattle?: true // 主体が今のバトルのアタッカーでもブロッカーでもないときのみ
           subjectBlockingSelf?: true // 主体が、発生源自身がアタッカーの今のバトルのブロッカーであるときのみ（SD29-X01-3。合体中のブレイヴが発生源ならホストで見る。連刃の2体目も含む。condition は単一の union で selfIsAttacking と selfHasSoulCore を併記できないため1軸に両方を含める）
           keishoSummonOnly?: true // ownSpiritSummoned 限定。《継召》（トラッシュのEXシンボル持ちを除外してコスト軽減）による召喚のみ
-          shoraiSummonOnly?: true // ownSpiritSummoned 限定。【招雷】の効果による召喚のみ（eventInfo.summonedBy === "shorai"。BS25-X02）
+          summonedBy?: string // ownSpiritSummoned／anySpiritSummoned 限定。召喚の由来（eventInfo.summonedBy）と一致するときだけ（【招雷】は "shorai"＝BS25-X02、【フレンド】は "friend"、【増食】は "zoushoku"。#1567 で shoraiSummonOnly を一般化）
           byOpponentVanishOnly?: true // ownSpiritDestroyed 限定。消滅（維持コア割れ。破壊ではない）で、その原因が相手の効果のとき
           byKagemushaEffect?: true // ownSpiritDestroyed 限定。【影武者】によって対象になった効果そのもので消滅/破壊されたとき（2026-12-14 ユーザー確認）
           sokuSummonOnly?: true // ownSpiritSummoned 限定。⚠️ keywordFilter:"soku"（召喚されたカードが【神速】を持つ）とは別物
@@ -441,6 +443,31 @@ export type EffectDefTrigger =
           thenProtectDeckThisTurn?: true // 破棄された時点で（召喚の成否・確認より先に）このターンの間デッキは相手の効果では破棄されなくなり、その回の残りの破棄も止まる
           thenBlockAllDeckMillThisTurn?: true // then:"destroyMillSource" 専用。破壊解決後、このターンの間自分の効果も含めデッキは破棄されなくなる
       }
+    | {
+          id: string
+          kind: "openedBy" // 【フレンド】/【増食】でオープンされたこのカード自身の節（TWELVE_GODS.md §4.2 A。#1563）。
+          // 判定は revealOpen が keyword つきのエントリから呼ばれたとき（revealOpen.keyword）と、
+          // キーワードの召喚の選択（moveCards summonedBy が keyword と一致するとき）だけ。
+          // keyword 欄は「このキーワードを持つ」のラベルではない（hasKeyword 等のラベル判定から除外する）
+          levels: null // オープン中のカードにレベルは無い
+          keyword: Keyword // どのキーワードでオープンされたときの節か
+          ownKeywordOnly?: true // 「自分の【フレンド】」＝キーワードの持ち主がこのカードの持ち主と同じときだけ
+          sameTeam?: true // 「同じチームの【フレンド】」＝発揮したスピリットとこのカードがチームを1つ以上共有するときだけ
+      } & (
+          | {
+                timing: "immediate" // オープンした直後、キーワードの選択より先に解決（「ただちに」。Sバーストは activateBurstIgnoringCondition from:"revealed" で書く）
+                action: EffectAction
+            }
+          | {
+                timing: "option" // キーワードの選択と同じ場面の選択肢（手札に加える／無償召喚／無償配置。条件を満たさなくても選べる）
+                dest: "hand" | "summon" | "placeNexus"
+                exhausted?: true // dest:"summon" 限定。疲労状態で召喚する（記載が無ければ回復状態）
+            }
+          | {
+                timing: "costAs" // キーワードの条件の判定でだけ、このカードのコストを cost として扱う
+                cost: number
+            }
+      )
     | {
           id: string
           kind: "reviveOnDestroy" // 破壊される代わりに場に留まる

@@ -970,6 +970,10 @@ export function commitPendingDestruction(
     })
     removeFromField(state, ownerPid, inst)
     trashUnderCards(state, ownerPid, inst) // 下のカードは場を離れるとき破棄（BS19-X02。トラッシュでは下のカードが先）
+    const isDestroyedToTrash =
+        inst.waiting?.kind === "destroy" &&
+        (inst.bunshinOf !== undefined || getCard(inst.cardId).type === "spirit" || getCard(inst.cardId).type === "ultimate")
+    let trashed = false
     if (inst.bunshinOf !== undefined) {
         // BS33-028-2（2026-12-14 ユーザー確認）：破壊（消滅ではない）の処理の中で、元のカードだけを手札へ。
         // 破壊として数え、コアは通常どおりリザーブへ。「手札が増えたとき」は列へ積み確定後に出す
@@ -981,13 +985,19 @@ export function commitPendingDestruction(
         } else {
             player.trashCards.push(inst.bunshinOf) // Q787：元のカードが表向きでトラッシュへ（BP0でもデッキ下へは行かない）
             if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
+            trashed = true
         }
     } else if (!token) {
         if (toDeckBottom) player.deck.push(inst.cardId)
         else {
             player.trashCards.push(inst.cardId)
             if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
+            trashed = true
         }
+    }
+    if (trashed && isDestroyedToTrash && state.battle && commitContext?.sourcePid !== undefined) {
+        const counts = (state.battle.destroyedBattlersBy ??= { p1: 0, p2: 0 })
+        counts[commitContext.sourcePid]++
     }
     // 破壊されたスピリット上のコアは通常リザーブへ戻るが、destroyedCoresToTrash が有効な間、またはバトル中に
     // 期間つきの destroyedCoresTo（timedEffect）がこのプレイヤーを指している間は、その行き先へ置く（void はどこにも足さない）。

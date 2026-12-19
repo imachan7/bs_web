@@ -187,6 +187,7 @@ const ACTION_BEARING_KINDS = new Set([
     "activated",
     "burst", // バーストエリアから発動する側のエントリ（levels概念が無く、貸与対象にもならない。BS14-110天災之禍風：同カードにlendSelfThisTurnを持つ）
     "handActivated", // 手札から使う側のエントリ（BS15-011ミーアバット）。発動側であって貸与対象ではない
+    "openedBy", // オープンされたカード自身の節（#1563）。貸与対象ではない
 ])
 
 // lendSelfThisTurn を持つカードの「貸される側」の効果エントリを検査する。
@@ -2088,12 +2089,14 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
                     || (a["type"] === "return" && a["to"] === "deckBottom" && a["leaveCount"] === true)
                     || (a["type"] === "return" && a["to"] === "deckBottom" && a["nexus"] === "only" && a["side"] === undefined && a["all"] !== true && a["anySide"] !== true && a["upTo"] !== true && typeof a["count"] === "number")
                     || (a["type"] === "return" && a["to"] === "hand" && typeof a["count"] === "number" && a["all"] !== true && a["target"] === undefined && (a["side"] === undefined || a["side"] === "own"))
+                    || (a["type"] === "return" && (a["to"] === "deckTop" || a["to"] === "deckBottom") && typeof a["count"] === "number" && a["all"] !== true && a["target"] === undefined && a["side"] === undefined && a["anySide"] !== true && a["upTo"] !== true && a["nexus"] === undefined && a["chooserIsTarget"] !== true && a["leaveCount"] !== true && a["budget"] === undefined && a["countCounter"] === undefined)
                     || (a["type"] === "if" && thenObj?.["type"] === "return")
                     || a["type"] === "endBattle"
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "timedEffect" && thenObj["side"] === "own" && thenObj["count"] === 1 && thenObj["all"] !== true && thenObj["target"] === undefined)
                     || (a["type"] === "refresh" && a["all"] !== true && a["anySide"] !== true && a["target"] === undefined && a["eventTargetOnly"] !== true && a["upTo"] !== true && a["countCounter"] === undefined && (a["count"] === undefined || typeof a["count"] === "number") && a["thenLevelUpThisTurn"] !== true && a["thenBpIfCombined"] === undefined && a["thenCantAttackThisTurn"] !== true && a["recordOnlyRefreshed"] !== true)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "refresh" && thenObj["all"] !== true && thenObj["anySide"] !== true && thenObj["target"] === undefined && thenObj["eventTargetOnly"] !== true && thenObj["upTo"] !== true && thenObj["countCounter"] === undefined && (thenObj["count"] === undefined || typeof thenObj["count"] === "number") && thenObj["thenLevelUpThisTurn"] !== true && thenObj["thenBpIfCombined"] === undefined && thenObj["thenCantAttackThisTurn"] !== true && thenObj["recordOnlyRefreshed"] !== true)
-                if (!ok) out.push({ cardId, message: "simultaneous の中には destroy{all}・destroy{target:self}・destroy{side:own,count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:only,count:数}・if の then の destroyBrave（単体選択）・if の then の destroy{nexus:only,count:数}・if の then の相手側を選ぶ destroy{count:数}・相手側を選ぶ exhaust{count:数}・自分のスピリットを選ぶ refresh と return メンバー（return{to:deckBottom,leaveCount}・if の then の return） だけ書ける" })
+                    || (a["type"] === "moveCards" && a["dest"] === "summon" && (a["from"] === "hand" || a["from"] === "trash") && a["count"] === 1 && a["picks"] === undefined && a["alsoFrom"] === undefined && a["combineToEach"] === undefined && a["side"] === undefined && a["chooserIsTarget"] !== true && a["pay"] === undefined)
+                if (!ok) out.push({ cardId, message: "simultaneous の中には destroy{all}・destroy{target:self}・destroy{side:own,count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:only,count:数}・if の then の destroyBrave（単体選択）・if の then の destroy{nexus:only,count:数}・if の then の相手側を選ぶ destroy{count:数}・相手側を選ぶ exhaust{count:数}・自分のスピリットを選ぶ refresh・moveCards{from:hand|trash,dest:summon,count:1} と return メンバー（return{to:deckBottom,leaveCount}・if の then の return） だけ書ける" })
             }
         }
         for (const v of Object.values(r)) walk(v, cardId)

@@ -8,6 +8,8 @@
 // サーバー変更なし・クライアントの GameView 差分と GameEvent のみで駆動する
 
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId, SoulCoreLocation } from "../../../../server/src/type"
+import { KEYWORD_REGISTRY, type KeywordVisualStyle } from "../../../../shared/keywords"
+export type { KeywordVisualStyle }
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
 import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
@@ -52,23 +54,6 @@ export const SIGNATURE_PATTERNS: ReadonlyArray<{ match: (card: CardData) => bool
     { match: (c) => c.name.includes("覇王"), spec: { callSign: "覇王降臨", subtitle: "覇王カード 顕現", accent: "gold" } },
 ]
 
-// キーワードごとの専用演出スタイル定義
-export type KeywordVisualStyle =
-    | "clash"
-    | "ambush"
-    | "batto"
-    | "speed"
-    | "gale"
-    | "curse"
-    | "crush"
-    | "awaken"
-    | "holy"
-    | "assault"
-    | "shield"
-    | "radiance"
-    | "soul"
-    | "chain"
-
 export interface KeywordVfxSpec {
     label: string
     caption: string
@@ -76,66 +61,13 @@ export interface KeywordVfxSpec {
     style: KeywordVisualStyle
 }
 
-export const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
-    clash: { label: "激突", caption: "相手は可能ならブロック", color: "#D9432F", style: "clash" },
-    kido: { label: "起導", caption: "Sバーストをただちに発動", color: "#D9432F", style: "clash" },
-    soulDrive: { label: "ソウルドライブ", caption: "ソウルコアを除外して発揮", color: "#E6A635", style: "soul" },
-    renjin: { label: "連刃", caption: "相手は可能なら2体でブロック", color: "#D9432F", style: "clash" },
-    shinRenjin: { label: "真・連刃", caption: "2体まで指定して同時にアタック", color: "#D9432F", style: "clash" },
-    soku: { label: "神速", caption: "手札から急襲召喚", color: "#2FA85A", style: "ambush" },
-    soulSoku: { label: "ソウル神速", caption: "ソウルコアで急襲召喚", color: "#2FA85A", style: "ambush" },
-    resshinsoku: { label: "烈神速", caption: "手札から烈風急襲", color: "#36C269", style: "ambush" },
-    bofu: { label: "暴風", caption: "疾風疲労", color: "#2F9E5A", style: "gale" },
-    jugeki: { label: "呪撃", caption: "バトル後 破壊の呪い", color: "#8F4FC4", style: "curse" },
-    jumetsugeki: { label: "呪滅撃", caption: "ライフ貫通の呪い", color: "#A24FD4", style: "curse" },
-    funsai: { label: "粉砕", caption: "相手デッキ破棄", color: "#2F80C7", style: "crush" },
-    daifunsai: { label: "大粉砕", caption: "大規模デッキ破棄", color: "#3695E6", style: "crush" },
-    awaken: { label: "覚醒", caption: "コア集結", color: "#D94A32", style: "awaken" },
-    superAwaken: { label: "超覚醒", caption: "コア集結・回復", color: "#E6A635", style: "awaken" },
-    reawaken: { label: "Re覚醒", caption: "再覚醒", color: "#D95638", style: "awaken" },
-    seimei: { label: "聖命", caption: "ライフ回復", color: "#E0B642", style: "holy" },
-    shinseimei: { label: "神聖命", caption: "ライフ回復", color: "#E0B642", style: "holy" },
-    triggerCounter: { label: "トリガーカウンター", caption: "ヒットに割り込む", color: "#D4A64A", style: "speed" },
-    kyoshu: { label: "強襲", caption: "ネクサス疲労で回復", color: "#D9662F", style: "assault" },
-    armor: { label: "装甲", caption: "指定色の効果無効", color: "#C6D3DE", style: "shield" },
-    heavyArmor: { label: "重装甲", caption: "指定色の効果完全無効", color: "#DCE6EF", style: "shield" },
-    superArmor: { label: "超装甲", caption: "指定色の効果無効（アルティメット込み）", color: "#EDF3F8", style: "shield" },
-    hyoheki: { label: "氷壁", caption: "相手マジック無効", color: "#88C5E8", style: "shield" },
-    kobo: { label: "光芒", caption: "使用マジック回収", color: "#E8C24E", style: "radiance" },
-    makobo: { label: "魔光芒", caption: "魔力のマジック回収", color: "#B57AE0", style: "radiance" },
-    tensho: { label: "転召", caption: "魂の継承召喚", color: "#C78B36", style: "soul" },
-    burstTensho: { label: "バースト転召", caption: "バースト継承召喚", color: "#D95A3A", style: "soul" },
-    fushi: { label: "不死", caption: "トラッシュからの蘇生", color: "#8C4CC2", style: "soul" },
-    rensa: { label: "連鎖", caption: "混色シンボル連動", color: "#D4A64A", style: "chain" },
-    myUnit: { label: "マイユニット", caption: "隣に並べて発揮", color: "#E0679A", style: "radiance" },
-    kyoka: { label: "強化", caption: "BP破壊上限・効果増幅", color: "#D95932", style: "awaken" },
-    batto: { label: "抜刀", caption: "一閃・ブレイヴ展開", color: "#E2B857", style: "batto" },
-    bunshin: { label: "分身", caption: "分身スピリット展開", color: "#36A868", style: "speed" },
-    meisai: { label: "迷彩", caption: "対象選択耐性", color: "#6A9E7D", style: "shield" },
-    zofuku: { label: "増幅", caption: "効果増幅", color: "#D95A38", style: "awaken" },
-    uHand: { label: "Uハンド", caption: "手札からバースト発動", color: "#E6A635", style: "awaken" },
-    suiryu: { label: "水流", caption: "蒼海効果発動", color: "#3286CC", style: "crush" },
-    chimei: { label: "地鳴", caption: "大地振動", color: "#B87A3A", style: "clash" },
-    soryo: { label: "操霊", caption: "冥界の霊力操作", color: "#8A4EC2", style: "curse" },
-    majutsu: { label: "魔述", caption: "魔導詠唱", color: "#D9B042", style: "radiance" },
-    kyoso: { label: "響走", caption: "疾走連動", color: "#32A663", style: "speed" },
-    fchange: { label: "Fチェンジ", caption: "フラッシュ交代", color: "#D4A64A", style: "speed" },
-    levelup: { label: "レベルアップ", caption: "レベル上限解放", color: "#E2B857", style: "awaken" },
-    shorai: { label: "招雷", caption: "破壊とともに召喚", color: "#2F80C7", style: "ambush" },
-    dokuba: { label: "毒刃", caption: "相手の下に札を仕込む", color: "#8A4FBF", style: "ambush" },
-    bunsan: { label: "分散", caption: "マジックの対象を増やす", color: "#E6A635", style: "awaken" },
-    onstage: { label: "オンステージ", caption: "入れ替えて召喚", color: "#D4A64A", style: "speed" },
-    ikkidachi: { label: "一騎打", caption: "相手が指定してBP比べ", color: "#D9432F", style: "clash" },
-    mugenba: { label: "無限刃", caption: "ソウルコアの刃", color: "#D4A64A", style: "batto" },
-    shinGekitotsu: { label: "真・激突", caption: "可能ならば必ずブロック", color: "#E8563A", style: "clash" },
-    rokutenRensha: { label: "六天連鎖", caption: "多色シンボル連鎖", color: "#D4A64A", style: "chain" },
-    soloPart: { label: "ソロパート", caption: "ソウルコアで同名を守る", color: "#E0679A", style: "shield" },
-    fuuin: { label: "封印", caption: "ソウルコアをライフに置く", color: "#E6A635", style: "soul" },
-    accel: { label: "アクセル", caption: "手札から使って手元に置く", color: "#E6A635", style: "speed" },
-    friend: { label: "フレンド", caption: "オープンして疲労召喚", color: "#E0679A", style: "speed" },
-    zoushoku: { label: "増食", caption: "オープンして召喚", color: "#7FB069", style: "speed" },
-    doubleDrive: { label: "ダブルドライブ", caption: "左右合体の追加効果", color: "#2F8C4C", style: "awaken" },
-}
+// KEYWORD_REGISTRY の vfx 付き項目から導出（帯を持たないキーワードは含めない）
+export const KEYWORD_VFX_MAP: Partial<Record<Keyword, KeywordVfxSpec>> = Object.fromEntries(
+    (Object.keys(KEYWORD_REGISTRY) as Keyword[]).flatMap((id) => {
+        const entry = KEYWORD_REGISTRY[id]
+        return "vfx" in entry && entry.vfx ? [[id, { label: entry.label, ...entry.vfx }]] : []
+    }),
+)
 
 // 攻撃宣言の時点で演出を出すキーワード（優先度順）。アタック宣言そのもので効果が出るものだけ。
 // 【呪撃】【呪滅撃】（ブロックされてバトルの後）・【聖命】（ライフを減らしたとき）・【光芒】（バトル終了時）などは、

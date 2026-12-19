@@ -178,6 +178,21 @@ function settleAfterResolution(state: GameState): void {
     // バトルがどの経路（解決・ライフ受け・endBattle 効果）で終了しても、
     // サイレントウォールの遅延効果（アタックステップ終了）を一元的に処理する
     forceEndTurnIfFlagged(state)
+    // バトル終了後に続けてアタックする予約（BS38-CP01【ダブルドライブ】。Q20593・Q20596）。
+    // アタックステップ終了（forceEndTurnIfFlagged）の直後に処理する
+    if (
+        state.consecutiveAttackPending &&
+        !state.battle &&
+        !state.pendingChoice &&
+        state.resumeStack.length === 0 &&
+        (state.declaredBursts?.length ?? 0) === 0 &&
+        !state.winner
+    ) {
+        const pending = state.consecutiveAttackPending
+        delete state.consecutiveAttackPending
+        const err = doAttack(state, pending.pid, pending.instanceId, undefined, undefined, undefined, true)
+        if (err !== null) log(state, `続けてアタックできなかった（${err}）。`)
+    }
     // levelAs はスピリット数が変わるたび（召喚・破壊）に再計算が要る
     if (!state.winner) refreshLevelAsOverrides(state)
     // ルール処理の安全網（Lv1 コスト割れの消滅 → 合体条件・合体数上限の分離）
@@ -1427,8 +1442,9 @@ function doAttack(
     targetSpiritInstanceId?: string,
     paySources?: PaySource[],
     paySoulCoreFromReserve?: boolean,
+    allowRested = false,
 ): string | null {
-    const error = validateAttack(state, pid, instanceId, targetSpiritInstanceId, paySources, paySoulCoreFromReserve)
+    const error = validateAttack(state, pid, instanceId, targetSpiritInstanceId, paySources, paySoulCoreFromReserve, false, allowRested)
     if (error) return error
 
     const player = state.players[pid]
@@ -1851,13 +1867,14 @@ export function finishBlockDeclaration(state: GameState, pid: PlayerId, instance
                 log(state, `${blockerPlayer.name}はブロックのためリザーブのコア${c.count}個をトラッシュに置いた。`)
                 continue
             }
-            if (c.cost === "lifeCoreToReserve") {
+            if (c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid") {
                 if (c.ultimateOnly && getCard(declared.cardId).type !== "ultimate") continue
-                const soulFromLife = lifeSoulAnswers?.[lifeSoulAnswerIdx++] === true
-                const { taken } = takeLifeCores(state, pid, c.count, "reserve", { ...(soulFromLife ? { soulFromLife: true } : {}) })
+                const toVoid = c.cost === "lifeCoreToVoid"
+                const soulFromLife = toVoid ? false : lifeSoulAnswers?.[lifeSoulAnswerIdx++] === true
+                const { taken } = takeLifeCores(state, pid, c.count, toVoid ? "void" : "reserve", { ...(soulFromLife ? { soulFromLife: true } : {}) })
                 recordLifeLoss(state, pid, taken, null, "cost")
-                blockerPlayer.reserve += taken
-                log(state, `${blockerPlayer.name}はブロックのためライフのコア${taken}個をリザーブに置いた。（残りライフ${blockerPlayer.life}）`)
+                if (!toVoid) blockerPlayer.reserve += taken
+                log(state, `${blockerPlayer.name}はブロックのためライフのコア${taken}個を${toVoid ? "ボイド" : "リザーブ"}に置いた。（残りライフ${blockerPlayer.life}）`)
                 if (settleLifeZero(state, pid) === "lost") {
                     state.battle = null
                     return null

@@ -531,7 +531,7 @@ function matchBurstForEvent(
     return undefined
 }
 
-// subjectSide / subjectKinds / byOpponentEffectOnly / destroyedColorFilter の照合
+// subjectSide / subjectKinds / byOpponentEffectOnly / destroyedColorFilter / destroyedFamilyFilter の照合
 // （fieldEvent の同名軸と同じ判定）。true＝その出来事でこのバースト効果が発動する
 function burstEventMatches(
     effect: Extract<EffectDef, { kind: "burst" }>,
@@ -539,7 +539,7 @@ function burstEventMatches(
     event: FieldEvent,
     selfOverride: { pid: PlayerId; cardId?: string } | undefined,
     eventColors: Color[] | undefined,
-    eventInfo?: { byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; summonSourceType?: CardType },
+    eventInfo?: { byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; summonSourceType?: CardType; members?: { families: string[] }[] },
 ): boolean {
     // F26：実際の opponentSummonEffectResolved のときだけ発生源の種別で絞る。
     // 代替条件（burstAltEventFromOpponentSummon）や起導・条件無視の発動では見ない
@@ -558,6 +558,16 @@ function burstEventMatches(
     // 消滅は byOpponentEffect に入らないので、通常の破壊バーストは消滅では発動しない
     if (effect.byOpponentEffectOnly && !eventInfo?.byOpponentEffect && !(effect.alsoOnVanishByOpponent && eventInfo?.vanishedByOpponentEffect)) return false
     if (effect.destroyedColorFilter !== undefined && !(eventColors ?? []).includes(effect.destroyedColorFilter)) return false
+    // destroyedFamilyFilter（見出しの系統制限。BSC28-021・X02、#1563）：同時破壊なら1体でもその系統なら発動する。
+    // members が無い軽量な出来事は主体カードの系統で見る
+    if (effect.destroyedFamilyFilter !== undefined) {
+        const families = eventInfo?.members !== undefined
+            ? eventInfo.members.flatMap((m) => m.families)
+            : selfOverride?.cardId !== undefined
+              ? getCard(selfOverride.cardId).family
+              : []
+        if (!families.includes(effect.destroyedFamilyFilter)) return false
+    }
     return true
 }
 

@@ -68,6 +68,7 @@ export function restartGame(state: GameState): void {
     delete state.turnEndActions
     state.endAttackStepAfterBattle = false
     delete state.endAttackStepCondCheck
+    delete state.consecutiveAttackPending
     for (const k of [
         "extraStepAfterAttackUsed", "extraMainStep", "secondMainStep", "skipMainStepNow", "oweSecondMain", "secondMainDone",
         "extraTurnStepsPending", "extraAttackStepPending", "lastAttackerCombinedPid", "prevAttackerCombinedPid",

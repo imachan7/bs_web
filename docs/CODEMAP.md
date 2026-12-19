@@ -110,6 +110,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `handBurstEffectDenial`（fn）：使えない理由（使えるなら null）。コストを払えるかは含まない。
 - `noteHandBurstEffectUsed`（fn）：計測点（サーバーが実際に発揮したときだけ呼ぶ。判定関数はクライアントからも呼ばれるため noteCoverage をここに置かない）
 
+## shared/keywords.ts
+
+- `KeywordGrantForm`（型）：キーワード付与（kind:"keywordGrant"）の形（#1274。validate-cards がこの分類で検査する）
+- `KeywordVisualStyle`（型）：キーワードごとの専用演出スタイル定義
+- `KeywordVfxDef`（型）
+- `KeywordEntry`（型）
+- `KEYWORD_REGISTRY`（const）
+- `Keyword`（型）
+- `GrantableKeyword`（型）：kind:"keywordGrant" で付与できるキーワード（KEYWORD_REGISTRY の grant が engine / paired のもの。labelOnly を…
+
 ## shared/magicCondition.ts
 
 - `magicConditionFailure`（fn）：満たしていれば null、満たしていなければ理由の文を返す
@@ -118,6 +128,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `magicUseTiming`（fn）：使えないタイミングを求められたら null
 - `magicTimingChoosable`（fn）：メインステップで「メイン効果／フラッシュ効果」を選ばせるか。フラッシュ側がすべて「メインステップでは使えない」なら選ばせない
+- `checkMainTimingError`（fn）：自分のメインステップ（バトル中でない）かの共通判定（サーバー・画面で共有）。使えれば null、不可なら理由
+- `checkHandFlashTimingError`（fn）：バトル中に手札のカードを使うときの共通判定（フラッシュマジック・神速召喚・kind:"handActivated" の3者で共有）。使えれば null
+- `handAbilityTimingError`（fn）：手札から使う効果（kind:"handActivated"）を今のタイミングで使えるか（サーバー・画面で共有）。使えれば null、不可なら理由。
 
 ## shared/randomId.ts
 
@@ -297,6 +310,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `burstActivationForbidden`（fn）：globalConstraint "noBurstActivationByEvent"／"noBurstActivationByColor"：holderPid のバーストが発動で…
 - `attackEffectsTollActive`（fn）：globalConstraint "attackEffectsToll"（BS20-072 Lv2）：attackerPid の今回のアタックに効いているか。
 - `mustAttackOnceBlocksEnd`（fn）：globalConstraint "opponentMustAttackOnce"：pid がアタックを1回もしていないのに、アタックを強いられているか。
+- `attackerAllowsRestedBlock`（fn）：アタッカー側の期間つき効果（TimedContent blockableWhileRested。BS35-X03【飛翔】、Q5829・Q5830）により、
 - `blockersMustBeRestedActive`（fn）：ブロックのルール変更（制約 blockersMustBeRested。BS32-018-2、Q5392）がこのブロッカーに効いているか。
 - `cantBlockEffectReason`（fn）：個体に今効いている『ブロックできない』効果の理由（無ければ null）。
 - `cantBlockReason`（fn）：ブロッカー側の「ブロックできない」理由（無ければ null）。canBlock（shared/block.ts）の前半。
@@ -382,6 +396,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `handImmuneFor`（fn）
 - `handIgnoresBan`（fn）：bannerPid の効果による使用禁止を、pid が手札から使うカードは受けないか。fromHand が false（手元・トラッシュなど）なら受ける
 
+## shared/rules/handUsage.ts
+
+- `HandUsageOption`（型）
+- `HandUsageContext`（型）
+- `handUsageOptions`（fn）：手札のカードで今できる使い方の一覧を返す（光り・押したときの選択・スマホの欄で共有）
+
 ## shared/rules/imajin.ts
 
 - `IMAJIN_SLOT_LEFT`（const）
@@ -403,7 +423,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `braveHostKindMatches`（fn）：ブレイヴ側の誘発エントリ（triggered・step）の hostKinds 判定（キーワード版と同じ意味。Q20486・#882）。
 - `spiritHasKeyword`（fn）：状態を考慮したキーワード判定：カード静的 ‖ 一時付与（tempKeywords） ‖ 継続付与（keywordGrant）。
 - `noteHeldKeyword`（fn）：計測用：inst が実際に持つ【keyword】のエントリを記録する。合体中のブレイヴ経由のキーワードは
-- `LABELED_KEYWORDS`（const）：ラベルキーワード（kind:"keyword" の宣言エントリを持たず、triggered/activated の keyword ラベル
+- `LABELED_KEYWORDS`（const）：ラベルキーワード（KEYWORD_REGISTRY で labeled:true の項目）。TargetFilter.keyword はこの集合を
 - `mustBlockGrantMatches`（fn）：mustBlockGrant が target に適用されるかの共通判定（RuleValidator.hasMustBlockAgainst と
 - `spiritHasLabeledKeyword`（fn）：効果レコードの keyword ラベル（triggered/activated の effect.keyword、kind:"keyword" の宣言レコード）に
 - `spiritHasKeywordOrLabel`（fn）：キーワードを「持つ」かの共通判定：26系ラベルキーワードは spiritHasLabeledKeyword、旧キーワードは spiritHasKeyword
@@ -436,10 +456,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/level.ts
 
-- `KeywordInfo`（型）：キーワードの存在と表示名を一元管理する（挙動は GameEngine / RuleValidator が hasKeyword で参照する）
-- `KEYWORDS`（const）：キーワード効果のレジストリ。カードデータには名前だけを持たせ、挙動はエンジン側で解決する
-- `KeywordGrantForm`（型）：キーワード付与（kind:"keywordGrant"）の形。付与はラベルを与えるだけなので、
-- `KEYWORD_GRANT_FORMS`（const）
+- `KeywordInfo`（型）：キーワードの存在と表示名（本体は shared/keywords.ts の KEYWORD_REGISTRY）
+- `KEYWORDS`（const）
+- `KEYWORD_GRANT_FORMS`（const）：キーワード付与（kind:"keywordGrant"）の形（本体は shared/keywords.ts の KEYWORD_REGISTRY。validate-cards が検…
 - `TIMED_KEYWORD_GRANT_FORMS`（const）：期間つき付与（timedContent の type:"keyword"）で形が keywordGrant と違うものだけ上書きする。
 - `keywordMatches`（fn）
 - `hasKeyword`（fn）：カード静的なキーワード保持判定（一時付与・継続付与は spiritHasKeyword を使うこと）。配列＝いずれかでOR
@@ -1064,7 +1083,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `nexusMillPayAmount`（fn）：ネクサスの配置コストをデッキ破棄で支払う枚数を決める。
 - `summonHandDiscardPayAmount`（fn）：スピリットの召喚コストのうち、手札破棄で支払う枚数を決める。「どこまで手札破棄で払うか」は**プレイヤーが選ぶ**
 - `validateHandFlash`（fn）：バトル中に手札のカードを使うときの共通検証（フラッシュマジック・神速召喚・kind:"handActivated" の3者で共有。BS15_PLAN.md §7.2）。
-- `validateUseHandAbility`（fn）：手札から使うフラッシュ（kind:"handActivated"）の検証。バトル中の共通判定は validateHandFlash に任せ、
+- `validateUseHandAbility`（fn）：手札から使う効果（kind:"handActivated"）の検証。タイミング判定は shared/magicTiming.ts の handAbilityTimingError …
 - `magicUseRestriction`（fn）：マジックの「使用」の制限（タイミング以外）。手札・手元からの使用と、効果による使用（magic/effectUse.ts）が共有する。
 - `validateCastMagic`（fn）
 - `validateCombineBrave`（fn）：メインステップの任意合体（docs/design/BRAVE.md §6.4）。
@@ -1530,6 +1549,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `withBurstActivatedVia`（fn）：「起導でこのバーストが発動していたら」（BS32）。発動の経路は activateBurstCard の引数で運び、
 - `matchesBurstDestroyed`（fn）：破壊後バーストの破壊メンバー判定（burst.condition と IfCond の両方から使う。BSC24-050-1）。
 - `withBurstDestroyed`（fn）：バースト効果内の if 条件 { burstDestroyed } を宣言記録の members から真偽へ解決する。
+- `withOpenedCostTotal`（fn）：「オープンしたカードのコスト合計」（BS36-047。Q5919）。合計は eventInfo に載せて運び、
 
 ## server/src/logic/exhaustGate.ts
 
@@ -1701,12 +1721,34 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasJugekiOnBlockReplace`（fn）：持ち主のスピリットの【呪撃】が『ブロック時』へ差し替えられているか（BS06カウンターカース）。
 - `applyJugekiCoreToVoid`（fn）：魔影街Lv1（kind:"jugekiCoreToVoid"）：アタッカー側のフィールドに発生源がある間、
 
+## server/src/logic/keywords/keywordRepeat.ts
+
+- `isRepeatableKeyword`（fn）：もう1度の対象になるキーワード。ほかのラベル付きキーワードは解決の包み方（召喚したか等）が
+- `keywordEntries`（fn）：inst（合体中のブレイヴを含む）が今のLvで持つ、そのキーワードのラベル付きエントリ。
+- `wrapKeywordAction`（fn）：キーワードの解決を「もう1度」の判定で包む。通常の誘発・fireEffect のどちらから発揮しても通す。
+- `fireKeyword`（fn）：inst のキーワードを発揮する。confirm は「オープンできる」の確認をここで出すか
+
+## server/src/logic/keywords/keywordResolved.ts
+
+- `isResolvedKeyword`（fn）：解決完了の出来事を起こすキーワード。ほかのラベル付きキーワードは解決の包み方
+- `wrapKeywordResolved`（fn）：キーワードの解決を出来事の判定で包む。通常の誘発・付与誘発のどちらから発揮しても通す
+- `withKeywordResolvedRecord`（fn）：内側の action の複製に記録の参照を付ける。カードデータの action をそのまま触ると
+
 ## server/src/logic/keywords/keywordReveal.ts
 
 - `keywordRevealCountDelta`（fn）：C：そのキーワードの revealOpen の枚数に足す delta の合計
 - `keywordRevealRestMod`（fn）：E：そのキーワードの「残りを破棄」の置き換え。複数あっても最初に見つかった1つだけ効く
 - `keywordSummonRefreshed`（fn）：H：そのキーワードの召喚の exhausted を打ち消して回復状態で召喚するか
 - `summonExhaustedAfterMods`（fn）：moveCards の召喚で実際に疲労状態にするか。summonedBy がキーワード名のときだけ H を読む
+
+## server/src/logic/keywords/keywordSummonReport.ts
+
+- `KeywordThenRepeat`（型）
+- `KeywordWrapReport`（型）
+- `beginKeywordWrap`（fn）
+- `endKeywordWrap`（fn）
+- `noteKeywordSummoned`（fn）：そのキーワードの召喚が実際に起きた（召喚した個体が出た）ことの報告。
+- `noteKeywordThenRepeat`（fn）：残りを手札に加えたことで「もう1度」が決まったことの報告（keywordRevealRest thenRepeat）
 
 ## server/src/logic/keywords/kidoTargetAll.ts
 
@@ -1736,6 +1778,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ONSTAGE_SUBSTITUTE_REST_SUBJECT`（const）
 - `ONSTAGE_SUBSTITUTE_RETURN`（const）
 - `tryOnstageSubstitute`（fn）：【オンステージ】の起動能力の解決入口（doActivateAbility から）。
+
+## server/src/logic/keywords/openedBy.ts
+
+- `OpenedByEntry`（型）
+- `KeywordRevealContext`（型）：キーワードを発揮した側の材料。ownerPid＝キーワードの持ち主、zonePid＝オープンしたカードの持ち主、
+- `openedByEntries`（fn）：オープンしたカードが持つ openedBy のうち、このキーワード・持ち主・チームの条件を満たすもの
+- `keywordRevealCost`（fn）：キーワードの条件（cost・costIn）の判定でだけ使う「扱うコスト」。無ければ undefined（印刷コストで判定する）。
 
 ## server/src/logic/keywords/opponentDiscardedBurst.ts
 
@@ -2238,7 +2287,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/triggers.ts
 
-- `summonedByBurst`（fn）：selfInstance が持つ、指定イベントの誘発効果を実行する。
+- `summonedByBurst`（fn）
 - `fireSummonTrigger`（fn）：『このスピリットの召喚時』効果の発火。解決中だけ GameState.resolvingSummonTriggerPid を立て、
 - `hasGrantedSummonTrigger`（fn）：付与された『召喚時』（継続付与・この個体への一時付与）があるか。効果の中の召喚で、誘発しない件を列に積まないための先読み
 - `revertOncePerTurn`（fn）：「ターンに1回」の消費を戻す（発揮しなかったと分かったとき）。GameEngine の revertActivatedUse の誘発版
@@ -2450,12 +2499,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PlaceCoresCommon`（型）
 - `PlaceCoresGatherAction`（型）：placeCoresGather が受ける枝。単一取り元の枝と混ぜると spread が union になって exactOptionalPropertyTypes で落ちる
 - `Runtime`（型）：エンジンが中断・再開で運ぶ進行状態の欄。カードデータには書けない（runtimeMode.ts）
+- `KeywordResolvedRecord`（型）：【フレンド】【増食】の解決で起きたことの記録（§4.2 F、#1567）。
 - `BraveCombineChoice`（型）：ブレイヴ召喚の合体先選択の進行（#1476。logic/braveCombineChoice.ts）。
 - `MoveCardsCommon`（型）：moveCards の行き先で読む欄を分ける（#1268 ③の1つ目、#1466）。召喚だけの欄を手札行き等に書いても
 - `MoveCardsCount`（型）：count / countCounter / costBudget の「どれか1つは必須」の交差は両枝に掛ける
 - `MoveCardsSummonAction`（型）
 - `MoveCardsOtherAction`（型）
 - `MoveCardsAction`（型）
+- `FireEffectAction`（型）
 - `EffectAction`（型）
 
 ## server/src/types/effectCounter.ts
@@ -2518,8 +2569,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/keyword.ts
 
-- `Keyword`（型）：キーワード効果。今後同名キーワードを持つカードが多数追加されるため、
-- `GrantableKeyword`（型）：kind:"keywordGrant" で付与できるキーワード（実挙動がエンジン側保持判定か、
 - `KEYWORD_ENTRY_COMMON_AXES`（const）：全キーワード共通で読まれる軸（whileCombined・condition は entryActive、
 - `KeywordEntryAxes`（型）
 - `KEYWORD_ENTRY_AXES`（const）
@@ -3024,6 +3073,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `onBurstSetClick`（fn）：バーストセットボタン（docs/design/BURST.md）。すでにバーストがセットされている場合は
 - `onHandAbilityClick`（fn）
 - `onHandBurstEffectClick`（fn）：手札のマジックのバースト効果を発揮する（handBurstEffectGrant）。通常のマジック使用（onHandClick）とは別操作
+- `executeHandUsageOption`（fn）：共有の handUsageOptions から選ばれた1項目を実行する（PC 確認欄・スマホドック・単独押下の共通口）
+- `proceedHandSummon`（fn）：召喚・配置を選ぶと決まった手札カードをそのまま進める（PC の確認欄・スマホのドック共通）
 - `onHandClick`（fn）
 - `startMagic`（fn）：使うタイミングが決まったマジックを使用へ進める。選ばせたときだけ timing を送信に付ける
 - `tryResolveChoice`（fn）：pendingChoiceが自分宛かつクリックしたinstanceIdが候補内なら resolveChoice を送信する。
@@ -3093,9 +3144,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PreviewVfxKind`（型）
 - `SignatureSpec`（型）
 - `SIGNATURE_PATTERNS`（const）：代表的な名スピリット・切り札向けの専用称号（上から優先マッチ）
-- `KeywordVisualStyle`（型）：キーワードごとの専用演出スタイル定義
 - `KeywordVfxSpec`（型）
-- `KEYWORD_VFX_MAP`（const）
+- `KEYWORD_VFX_MAP`（const）：KEYWORD_REGISTRY の vfx 付き項目から導出（帯を持たないキーワードは含めない）
 - `ATTACK_CHECK_KEYWORDS`（const）：攻撃宣言の時点で演出を出すキーワード（優先度順）。アタック宣言そのもので効果が出るものだけ。
 - `KEYWORD_LABEL_LOOKUP`（const）：ラベル長降順でログ・見出しからキーワード名を照合するテーブル
 - `COLOR_CALLSIGN`（const）

@@ -8,6 +8,7 @@ import { useMagicCardHandler } from "../magic/effectUse"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../handFreeSummon"
 import { applyAttackLifeDamageInternalHandler } from "../battleResolve"
 import battleFlow from "./battleFlow"
+import consecutiveAttack from "./consecutiveAttack"
 import braveActions from "./braveActions"
 import burstActivate from "./burstActivate"
 import bounce from "./bounce"
@@ -53,7 +54,9 @@ import shorai from "../keywords/shorai"
 import myUnit from "../keywords/myUnit"
 import soulDrive from "../keywords/soulDrive"
 import fuuin from "../keywords/fuuin"
+import keywordResolved from "../keywords/keywordResolved"
 import accel from "../keywords/accel"
+import keywordRepeat from "../keywords/keywordRepeat"
 import onstage from "../keywords/onstage"
 import ikkidachi from "../keywords/ikkidachi"
 import declare from "./declare"
@@ -67,6 +70,7 @@ import moveCoresFromSpirit from "./moveCoresFromSpirit"
 
 const ACTION_HANDLERS: ActionRegistry = {
     ...battleFlow,
+    ...consecutiveAttack,
     ...braveActions,
     ...burstActivate,
     ...bounce,
@@ -118,7 +122,9 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...myUnit,
     ...soulDrive,
     ...fuuin,
+    ...keywordResolved,
     ...accel,
+    ...keywordRepeat,
     ...onstage,
     ...ikkidachi,
     ...declare,
