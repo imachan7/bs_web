@@ -3573,5 +3573,108 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS38-CP01",
+    "name": "超・炎魔神",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "white",
+      "white"
+    ],
+    "family": [
+      "異魔神",
+      "機竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nLv1『このブレイヴの召喚時』\n相手のバースト1つを破棄する。\n左右合体条件：コスト4以上\n【左合体中/右合体中】『このスピリットのアタック時』\nこのスピリットをBP+5000する。\n【ダブルドライブ】このブレイヴの左右に系統：「神皇」を持つスピリットが合体している間、バトル終了後、このスピリットは、続けてもう1回だけアタックできる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 4
+      }
+    },
+    "effects": [
+      {
+        "id": "BS38-CP01-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "discard",
+          "from": "burst",
+          "side": "opponent",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS38-CP01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 5000
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      },
+      {
+        "id": "BS38-CP01-e3",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": true,
+        "oncePerTurn": true,
+        "eventTarget": "ignore",
+        "condition": {
+          "braveBothSlots": {
+            "family": "神皇"
+          }
+        },
+        "action": {
+          "type": "consecutiveAttack"
+        }
+      }
+    ]
   }
 ]
