@@ -3747,5 +3747,159 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS38-RVX02",
+    "name": "魔羯邪神シュタイン・ボルグ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "神皇",
+      "光導",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 14000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 22000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/破壊時』\n系統：「神皇」/「十冠」を持つ自分のスピリット1体につき、自分のトラッシュにある紫のカード1枚を手札に戻す。\nLv2･Lv3『自分のアタックステップ』\n系統：「神皇」を持つ自分のスピリットがアタックしたとき、相手のスピリット/アルティメットのコア1個を相手のトラッシュに置く。\n《封印中》この効果でトラッシュに置かれる、[ソウルコア]以外のコアすべてはボイドに置かれる。",
+    "effects": [
+      {
+        "id": "BS38-RVX02-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "countCounter": {
+            "ownSpirits": {
+              "family": [
+                "神皇",
+                "十冠"
+              ]
+            }
+          },
+          "pick": {
+            "color": "purple"
+          }
+        }
+      },
+      {
+        "id": "BS38-RVX02-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "countCounter": {
+            "ownSpirits": {
+              "family": [
+                "神皇",
+                "十冠"
+              ]
+            }
+          },
+          "pick": {
+            "color": "purple"
+          }
+        }
+      },
+      {
+        "id": "BS38-RVX02-e3",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "family": [
+            "神皇"
+          ]
+        },
+        "action": {
+          "type": "if",
+          "cond": {
+            "soulCoreIn": {
+              "whose": "own",
+              "zone": "life"
+            }
+          },
+          "then": {
+            "type": "removeCores",
+            "target": "spread",
+            "count": 1,
+            "to": "trash",
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            },
+            "soulCore": {
+              "nonSoulTo": "void"
+            }
+          },
+          "else": {
+            "type": "removeCores",
+            "target": "spread",
+            "count": 1,
+            "to": "trash",
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
   }
 ]

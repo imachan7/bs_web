@@ -1736,11 +1736,15 @@ export function resolveAction(
         (outerEffectSource?.burst === true && self === null && owner === outerEffectSource.pid && srcCardId === outerEffectSource.cardId) ||
         (outerEffectSource === undefined && resumed !== undefined && self === null && owner === resumed.pid && (srcCardId === undefined || srcCardId === resumed.cardId))
     const activeBurstTrackId = inBurst ? (burstTrackId ?? outerEffectSource?.burstTrackId) : undefined
+    const activeUsedVia =
+        usedVia ??
+        (outerEffectSource?.pid === owner && self === null && srcCardId === outerEffectSource.cardId ? outerEffectSource.usedVia : undefined)
     const destroyContext: DestroyContext = {
         effectId,
         sourcePid: owner,
         ...(srcType !== undefined ? { sourceType: srcType } : {}),
         ...(extraSourceTypes !== undefined ? { extraSourceTypes } : {}),
+        ...(activeUsedVia !== undefined ? { usedVia: activeUsedVia } : {}),
         // 発生源の色（「相手の**赤の**スピリット/マジックの効果では破壊されない」の判定用）
         ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
         // 発生源インスタンス（「その効果を発揮したスピリット」を対象にする軸用）
@@ -1772,7 +1776,7 @@ export function resolveAction(
         chosenOption,
         chosenCardIndex,
         paySources,
-        usedVia,
+        usedVia: activeUsedVia,
         paidWithSoulCore,
         soulCoreAtLeave,
         suppressOpponentBurst,
@@ -1797,7 +1801,7 @@ export function resolveAction(
                 undefined,
                 undefined,
                 sameSource ? srcInstanceId : undefined,
-                opts?.usedVia ?? (sameSource ? usedVia : undefined),
+                opts?.usedVia ?? (sameSource ? activeUsedVia : undefined),
                 opts?.paidWithSoulCore ?? (sameSource ? paidWithSoulCore : undefined),
                 opts?.soulCoreAtLeave ?? (sameSource ? soulCoreAtLeave : undefined),
                 opts?.suppressOpponentBurst ?? (sameSource ? suppressOpponentBurst : undefined),
@@ -1818,6 +1822,7 @@ export function resolveAction(
         ...(srcColors !== undefined ? { colors: srcColors } : {}),
         ...(srcInstanceId !== undefined ? { instanceId: srcInstanceId } : {}),
         ...(srcCardId !== undefined ? { cardId: srcCardId } : {}),
+        ...(activeUsedVia !== undefined ? { usedVia: activeUsedVia } : {}),
         ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
         ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
         ...(inBurst && treatOwnLifeAs !== undefined ? { treatOwnLifeAs } : {}),
