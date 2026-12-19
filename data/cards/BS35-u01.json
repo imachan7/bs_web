@@ -1,0 +1,717 @@
+[
+  {
+    "cardId": "BS35-002",
+    "name": "魂剣竜リンドウ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n系統：「武竜」を持つ自分のスピリットにソウルコアが置かれている間、このスピリットをBP+5000する。",
+    "effects": [
+      {
+        "id": "BS35-002-e1",
+        "kind": "aura",
+        "levels": [1, 2, 3],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 5000,
+          "condition": {
+            "ownSpiritMatches": {
+              "family": "武竜",
+              "hasSoulCore": true
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-003",
+    "name": "魂槍竜ヒサメ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nLv2『このスピリットのアタック時』\nBP3000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS35-003-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [1, 2],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS35-003-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [2],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 3000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-004",
+    "name": "炎狼ヴォルファイア",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nBP4000以下の相手のスピリットすべてを破壊する。\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、かわりに、BP8000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS35-004-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [1, 2, 3],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "selfHasSoulCore": true
+          },
+          "then": {
+            "type": "chooseActionMode",
+            "modes": [
+              {
+                "label": "BP4000以下の相手のスピリットすべてを破壊する",
+                "actions": [
+                  {
+                    "type": "destroy",
+                    "count": 1,
+                    "all": true,
+                    "filter": {
+                      "maxBp": 4000
+                    }
+                  }
+                ]
+              },
+              {
+                "label": "このスピリットの[ソウルコア]をトラッシュに置き、BP8000以下の相手のスピリット1体を破壊する",
+                "actions": [
+                  {
+                    "type": "pay",
+                    "cost": {
+                      "type": "moveSoulCore",
+                      "from": "self",
+                      "to": "trash"
+                    },
+                    "then": {
+                      "type": "destroy",
+                      "count": 1,
+                      "filter": {
+                        "maxBp": 8000
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "all": true,
+            "filter": {
+              "maxBp": 4000
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-006",
+    "name": "魂騎竜セイガ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "武竜",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS35-007",
+    "name": "庚獣竜ドラリオン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "十冠",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP5000以下の相手のスピリット2体を破壊する。\nこの効果でスピリットを破壊したとき、自分の手札にあるブレイヴカード1枚を、コストを支払わずに召喚できる。\n【合体時】Lv2･Lv3『自分のアタックステップ』\n自分の合体スピリットすべてをBP+5000する。",
+    "effects": [
+      {
+        "id": "BS35-007-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [1, 2, 3],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 2,
+              "filter": {
+                "maxBp": 5000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "then": {
+                "type": "summon",
+                "from": "hand",
+                "bravesOnly": true,
+                "declinable": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS35-007-e2",
+        "kind": "aura",
+        "levels": [2, 3],
+        "whileCombined": true,
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "combined": true
+          },
+          "amount": 5000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-008",
+    "name": "魂侍龍サムライ・ドラゴン・ヘヴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。\n【合体時】さらに、このスピリットをBP+5000する。\nLv2･Lv3『このスピリットのアタック時』\nバトル終了時、このスピリットの[ソウルコア]を自分のトラッシュに置くことで、系統：「武竜」を持つ自分のスピリットすべてを回復させる。",
+    "effects": [
+      {
+        "id": "BS35-008-e1",
+        "kind": "constraint",
+        "levels": [1, 2, 3],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true
+        }
+      },
+      {
+        "id": "BS35-008-e2",
+        "kind": "aura",
+        "levels": [1, 2, 3],
+        "whileCombined": true,
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amount": 5000
+        }
+      },
+      {
+        "id": "BS35-008-e3",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [2, 3],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "refresh",
+            "all": true,
+            "filter": {
+              "family": "武竜"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-009",
+    "name": "爆走ラピード",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を指定してアタックできる。\nブロックされたバトルの終了時、相手のライフのコア1個を相手のリザーブに置く。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS35-009-e1",
+        "kind": "constraint",
+        "levels": [1, 2, 3],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any"
+        }
+      },
+      {
+        "id": "BS35-009-e2",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [1, 2, 3],
+        "optional": false,
+        "condition": {
+          "blockedByDirectedTarget": true
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS35-009-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [2, 3],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-087",
+    "name": "烈火槍激破",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n系統：「剣刃」を持つ自分のスピリット状態のブレイヴ1体を回復できる。\nその後、そのブレイヴを系統：「主君」を持つ自分のスピリット1体に合体させることで、自分のトラッシュのコアすべてをその合体スピリットに置く。\nこの効果は、メインステップで使えない。",
+    "effects": [
+      {
+        "id": "BS35-087-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "mainForbidden": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "count": 1,
+              "upTo": true,
+              "filter": {
+                "family": "剣刃",
+                "braveInSpiritState": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "lastTargetMatches": {
+                  "braveInSpiritState": true
+                }
+              },
+              "then": {
+                "type": "pay",
+                "cost": {
+                  "type": "combineOwnBrave",
+                  "braveFromLastTarget": true,
+                  "hostFilter": {
+                    "family": "主君"
+                  }
+                },
+                "then": {
+                  "type": "placeCores",
+                  "from": "trash",
+                  "to": "spirit",
+                  "count": "all",
+                  "filter": {
+                    "lastTarget": true
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-X01",
+    "name": "魂皆伝ブゲイシャー・ドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ開始時』\n自分のトラッシュのコアを、系統：「武竜」を持つ自分のスピリットに好きなだけ置く。\nこの効果でこのスピリットにコアを置いたとき、相手のネクサス1つを破壊する。\nLv2･Lv3\nフラッシュ『自分のアタックステップ』\n1コスト支払うことで、BP6000以下の相手のスピリット1体を破壊する。\nまたは、[ソウルコア]で1コスト支払うことで、BP12000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS35-X01-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [1, 2, 3],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "trash",
+              "to": "spirit",
+              "count": "all",
+              "upTo": true,
+              "spread": true,
+              "filter": {
+                "family": "武竜"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "lastPlacedOnSelf": true
+              },
+              "then": {
+                "type": "destroy",
+                "nexus": "only",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS35-X01-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [2, 3],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "cost": {
+          "reserveToTrash": 1
+        },
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 6000
+          }
+        }
+      },
+      {
+        "id": "BS35-X01-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [2, 3],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": ["field", "reserve"],
+            "to": "trash"
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 12000
+            }
+          }
+        }
+      }
+    ]
+  }
+]

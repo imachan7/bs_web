@@ -1138,6 +1138,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/actions/braveActions.ts
 
+- `combineOwnBraveFilteredCandidates`（fn）：combineOwnBrave のブレイヴ候補（braveFromLastTarget 指定時は直前の recordTargets の個体だけ。BS35-087-1）
+- `combineOwnBraveHostIds`（fn）：combineOwnBrave の合体先候補（hostFilter 指定時は TargetFilter で絞る。BS35-087-1）
 - `withDesignatedInstanceIds`（fn）：指定した個体の instanceId を、続く action 内の空の instanceIds へ書き換えて運ぶ（入れ子の directAttack は触らない）
 
 ## server/src/logic/actions/budgetPick.ts

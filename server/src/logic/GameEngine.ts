@@ -1793,6 +1793,7 @@ export function finishBlockDeclaration(state: GameState, pid: PlayerId, instance
     delete state.battle.forcedBlockerInstanceId
     if (forced) state.battle.blockerPid = blockerPid
     state.battle.blockerInstanceId = instanceId
+    if (directed) state.battle.blockedByDirectedTarget = true
     // 【連刃】の2体目（同時にバトルする。無いバトルは現行どおり）
     if (coBlockerInstanceId !== undefined) state.battle.coBlockerInstanceId = coBlockerInstanceId
     // 26系【地鳴】の減算材料：ブロックを宣言したスピリットのカードを宣言時点で記録する（スワップで複数回宣言されたら最後のブロッカーで上書き）
