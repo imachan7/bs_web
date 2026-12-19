@@ -468,15 +468,17 @@ export function flashSummonFromHandConditionMet(
     return true
 }
 
-// kind:"flashSummonFromHand"（【雷神速】・【神速封印】等）：いまフラッシュタイミングで有効なエントリを返す
+// kind:"flashSummonFromHand"（【雷神速】・【神速封印】・BS35-033・BS37-026 等）：いまフラッシュタイミングで有効なエントリを返す
 export function activeFlashSummonFromHand(
     board: Board,
     pid: PlayerId,
     cardId: string,
+    zone: "hand" | "tegamoto" = "hand",
 ): Extract<EffectDef, { kind: "flashSummonFromHand" }> | undefined {
     if (zoneSpiritEffectsDisabled(board, cardId)) return undefined
     for (const e of card(cardId).effects) {
         if (e.kind !== "flashSummonFromHand") continue
+        if ((e.from ?? "hand") !== zone) continue
         if (e.phaseTurn !== undefined) {
             if (board.phase !== e.phaseTurn.phase || !(e.phaseTurn.turn === "both" || (e.phaseTurn.turn === "own") === (pid === board.turnPlayer))) continue
         }
@@ -486,8 +488,8 @@ export function activeFlashSummonFromHand(
     return undefined
 }
 
-export function flashSummonFromHandNow(board: Board, pid: PlayerId, cardId: string): boolean {
-    return activeFlashSummonFromHand(board, pid, cardId) !== undefined
+export function flashSummonFromHandNow(board: Board, pid: PlayerId, cardId: string, zone: "hand" | "tegamoto" = "hand"): boolean {
+    return activeFlashSummonFromHand(board, pid, cardId, zone) !== undefined
 }
 
 // 緑芽吹く原野Lv2（kind:"handKeywordGrant"）：持ち主の手札にある条件一致のカードが
