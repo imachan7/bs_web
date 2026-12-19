@@ -763,6 +763,7 @@ export type EffectDefContinuous =
           kind: "symbolFix" // 元々持つシンボルの1色目でcount個に固定する（copyFromSource時は発生源のシンボルを写す）
           levels: number[] | null
           target: "ownAll" | "self"
+          kinds?: ("spirit" | "ultimate")[] // target:"ownAll" の対象種別。省略時はスピリットだけ（BS38-046-2 はアルティメットも）
           familyFilter?: FamilyFilter
           nameContains?: string // カード名に含む文字列（BS34-039-3）
           orKeyword?: Keyword // familyFilter とOR。このキーワード（ラベル専用の【連鎖】等を含む）を持つスピリットも対象（「系統：「異合」を持つ／【連鎖】を持つ」）

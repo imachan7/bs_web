@@ -5036,5 +5036,201 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS39-047",
+    "name": "庚戌将ドーベルドッグ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "十冠",
+      "異合",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 7,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【Sバースト：自分のライフ減少後】\n相手の合体しているブレイヴすべてをコスト0として扱い、コスト6以下の相手のスピリット/アルティメットすべてを破壊する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\n【封印時】\nLv2･Lv3『自分のアタックステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットがアタックしている間、相手は、手札にあるマジックカードを使用できない。",
+    "effects": [
+      {
+        "id": "BS39-047-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "all": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "costIgnoringBraves": {
+                  "max": 6
+                }
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS39-047-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "magic",
+          "role": "attacker",
+          "fromHandOnly": true,
+          "ownBattler": {
+            "family": [
+              "神皇",
+              "十冠"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV021",
+    "name": "人馬巨人トロイデス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の手元にあるこのスピリットカードのシンボルは、フィールドにあるものとしても扱う。\nフラッシュ：\n【アクセル：コスト5(3)】\n(この効果は手札から使用できる)\nコスト3以下の相手のスピリット/アルティメット3体までを破壊する。\nこの効果で破壊したスピリット/アルティメット1体につき、相手のデッキを上から3枚破棄する。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS39-RV021-e1",
+        "kind": "tegamotoSymbolAsField"
+      },
+      {
+        "id": "BS39-RV021-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "blue",
+            "blue"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 3,
+              "upTo": true,
+              "filter": {
+                "cost": {
+                  "max": 3
+                },
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "millPerDestroyed": 3
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
   }
 ]
