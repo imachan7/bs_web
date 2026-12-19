@@ -522,6 +522,18 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "keywordRevealCostAs" // 【フレンド】/【増食】でオープンされた pick に合うカードは、キーワードの条件（cost・costIn）の判定でだけ cost として扱う（TWELVE_GODS.md §4.2 B。#1563）。
+          // keyword 欄は「このキーワードを持つ」のラベルではない（hasKeyword 等のラベル判定から除外する）。
+          // openedBy timing:"costAs" と同じ判定関数（keywordRevealCost）を通す
+          levels: number[] | null
+          keyword: Keyword // どのキーワードでオープンされたカードに効くか
+          sourceOnly?: true // 「このスピリットの【フレンド】」＝発生源自身が発揮したキーワードのときだけ
+          pick: CardPick // 対象カードの絞り込み（名前・系統など。コスト軸は判定側が読むので書かない）
+          cost: number // 扱うコスト
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
           kind: "allTeams" // cardHasTeamが全チームに当たる。カード単体で見る場所だけ
           levels: null
       }

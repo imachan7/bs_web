@@ -206,8 +206,10 @@ export function hasKeyword(cardId: string, keyword: Keyword | Keyword[]): boolea
             if (e.outsideFieldOnly) noteCoverage(e, "keyword")
             return true
         }
-        // keywordRevealCount／Rest／SummonRefreshed の keyword は対象のキーワードで、保持ラベルではない（§4.2）
-        if (e.kind === "keywordRevealCount" || e.kind === "keywordRevealRest" || e.kind === "keywordSummonRefreshed") return false
+        // openedBy / keywordRevealCostAs の keyword 欄は「どのキーワードでオープンされたか」で、
+        // そのキーワードを持つというラベルではない（#1563）。keywordRevealCount／Rest／SummonRefreshed の
+        // keyword も対象のキーワードで、保持ラベルではない（§4.2）
+        if (e.kind === "openedBy" || e.kind === "keywordRevealCostAs" || e.kind === "keywordRevealCount" || e.kind === "keywordRevealRest" || e.kind === "keywordSummonRefreshed") return false
         const label = (e as { keyword?: Keyword }).keyword
         return label !== undefined && LABELED_KEYWORDS.has(label) && wanted.includes(label)
     })

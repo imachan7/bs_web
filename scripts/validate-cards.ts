@@ -187,6 +187,7 @@ const ACTION_BEARING_KINDS = new Set([
     "activated",
     "burst", // バーストエリアから発動する側のエントリ（levels概念が無く、貸与対象にもならない。BS14-110天災之禍風：同カードにlendSelfThisTurnを持つ）
     "handActivated", // 手札から使う側のエントリ（BS15-011ミーアバット）。発動側であって貸与対象ではない
+    "openedBy", // オープンされたカード自身の節（#1563）。貸与対象ではない
 ])
 
 // lendSelfThisTurn を持つカードの「貸される側」の効果エントリを検査する。
@@ -2088,6 +2089,7 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
                     || (a["type"] === "return" && a["to"] === "deckBottom" && a["leaveCount"] === true)
                     || (a["type"] === "return" && a["to"] === "deckBottom" && a["nexus"] === "only" && a["side"] === undefined && a["all"] !== true && a["anySide"] !== true && a["upTo"] !== true && typeof a["count"] === "number")
                     || (a["type"] === "return" && a["to"] === "hand" && typeof a["count"] === "number" && a["all"] !== true && a["target"] === undefined && (a["side"] === undefined || a["side"] === "own"))
+                    || (a["type"] === "return" && (a["to"] === "deckTop" || a["to"] === "deckBottom") && typeof a["count"] === "number" && a["all"] !== true && a["target"] === undefined && a["side"] === undefined && a["anySide"] !== true && a["upTo"] !== true && a["nexus"] === undefined && a["chooserIsTarget"] !== true && a["leaveCount"] !== true && a["budget"] === undefined && a["countCounter"] === undefined)
                     || (a["type"] === "if" && thenObj?.["type"] === "return")
                     || a["type"] === "endBattle"
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "timedEffect" && thenObj["side"] === "own" && thenObj["count"] === 1 && thenObj["all"] !== true && thenObj["target"] === undefined)
