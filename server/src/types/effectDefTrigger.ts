@@ -81,6 +81,7 @@ export type EffectDefTrigger =
               | { battleLoserMaxCost: number } // onBattleWin 専用
               | { opponentHandAtLeast: number } // 相手の手札枚数
               | { ownHandAtLeast: number } // 発火しないので確認も出ない
+              | { ownHandAtMost: number } // 自分の手札枚数がこれ以下（BS36-053・054）
               | { bothFieldsHaveMinBpSpirit: number } // 両陣営のフィールドにそれぞれ実効BPがこの値以上のスピリットがいる
               | { battleOpponentMatches: SelfRelativeBpFilter } // いま成立しているバトルの、発生源がアタッカーならブロッカー・ブロッカーならアタッカーが絞り込みに合う（AuraCondition 側は発生源でなく持ち主から見た相手側で引く）
               | { battleOpponentMatches: SelfRelativeBpFilter; selfHasSoulCore: true } // 同上＋発生源自身に[ソウルコア]が置かれている（BS34-038-2）

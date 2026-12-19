@@ -144,6 +144,7 @@ export type EffectDefCost =
               | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } // フィールドに指定系統がcount体以上
               | { opponentFieldColorsAtLeast: number } // 相手フィールドの色の種類数がこれ以上
               | { soulCoreIn: SoulCoreZoneCond } // [ソウルコア]が指定の場所にある間だけ（#1553）
+              | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（F25・BS35-083-2）
       }
     | {
           id: string
@@ -369,4 +370,17 @@ export type EffectDefCost =
           levels: null
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
           payRequirement: "soulCore" // 召喚コストの支払いに[ソウルコア]を含めることが条件（判定は shared/cost.ts の soulCorePaymentError）
+      }
+    | {
+          id: string
+          kind: "summonPayFromOppReserve" // 発生源が場にありレベル有効の間、持ち主が条件に合うカードを召喚するとき、相手のリザーブの[ソウルコア]以外のコアからも召喚コストを支払える（自分のコアと混在可・使った相手コアは相手のトラッシュへ。維持コアには使えない。BS36-016-2・Q5891・Q5892）
+          levels: number[] | null
+          cardTypes: ("spirit" | "brave" | "ultimate")[]
+          familyFilter?: FamilyFilter
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
+          kind: "suppressOpponentSpiritsDuringSummon" // このスピリットカードが召喚されるとき（召喚宣言〜召喚完了）、相手のスピリットすべては効果すべてを失う（N6。BS36-041・Q5913）
+          levels: null
       }

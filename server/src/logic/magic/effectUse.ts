@@ -10,6 +10,7 @@ import { recordMagicUse } from "../record"
 import { beginMagicUse, finishMagicUseOrDefer } from "./inUse"
 import { resolveMagic } from "./cast"
 import { askMagicEntryChoice } from "./entryChoice"
+import { resolveMagicBurstEffect } from "../handBurstEffect"
 import type { ActionHandler } from "../actions/types"
 
 export function effectMagicUseDenial(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash", paySources?: PaySource[], fromHand = false): string | null {
@@ -58,5 +59,10 @@ export function useMagicByEffect(state: GameState, pid: PlayerId, cardId: string
 }
 
 export const useMagicCardHandler: ActionHandler<"useMagicCard"> = (ctx, action) => {
+    if (action.asBurst === true) {
+        if (action.inUse === true) ctx.state.magicsInUse?.pop()
+        resolveMagicBurstEffect(ctx.state, ctx.owner, action.cardId)
+        return
+    }
     useMagicByEffect(ctx.state, ctx.owner, action.cardId, action.timing, action.paidCost, action.usedVia, action.inUse === true, action.hitCardId, action.ultimateInstanceId, action.fromHand === true, action.magicEntries)
 }

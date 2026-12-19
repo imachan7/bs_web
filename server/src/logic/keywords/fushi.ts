@@ -142,7 +142,7 @@ export function fushiSummonOrConfirm(state: GameState, ownerPid: PlayerId, trash
     const maintain = summonMinCores(state, ownerPid, card)
     // 非対話（テスト）の既定：味方のコアを削らずに通常どおり払えるならそちらを優先する（召喚時効果も発揮できて得なため）。
     // そうでなければ、未疲労のLv2魔門があれば無償召喚を使う（BS15-064冥府へ続く魔門）。どちらの道を選ぶかの好みで、払えるかの判定ではない
-    if (autoPayPlan(state, ownerPid, fushiCostOf(state, ownerPid, card) + maintain + summonVoidToll(state, card), true) === null) {
+    if (autoPayPlan(state, ownerPid, fushiCostOf(state, ownerPid, card) + maintain + summonVoidToll(state, card, ownerPid), true) === null) {
         const freeSource = fushiFreeExhaustSource(state, ownerPid, card)
         if (freeSource !== null && canPayFreeSummonSurcharge(state, ownerPid, card, maintain)) {
             applyFushiSummon(state, { pid: ownerPid, cardId, trashIndex, freeNexusInstanceId: freeSource }, true)
@@ -184,7 +184,7 @@ export function applyFushiSummon(
     }
     // 無償（魔門）でも相手の転召の祭壇などの余分は払う（2026-10-15）
     const cost = freeNexus ? surchargeOwed(state, info.pid, card, false) : fushiCostOf(state, info.pid, card)
-    const voidToll = summonVoidToll(state, card)
+    const voidToll = summonVoidToll(state, card, info.pid)
     if (voidToll > player.reserve) {
         log(state, `${player.name}はボイドにコアを置けず、${card.name}を召喚できなかった。`)
         return

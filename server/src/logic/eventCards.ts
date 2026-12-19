@@ -4,7 +4,9 @@ import type { BurstDestroyedCond, BurstDestroyedMember, CardType, EffectAction }
 
 export function withEventCards(a: EffectAction, ids: string[]): EffectAction {
     if (a.type === "moveCards" && a.onlyEventCard) return { ...a, onlyCardIds: ids }
-    if (a.type === "sequence") return { ...a, actions: a.actions.map((x) => withEventCards(x, ids)) }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withEventCards(x, ids)) }
+    if (a.type === "if") return { ...a, then: withEventCards(a.then, ids), ...(a.else ? { else: withEventCards(a.else, ids) } : {}) }
+    if (a.type === "pay") return { ...a, then: withEventCards(a.then, ids) }
     return a
 }
 

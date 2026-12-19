@@ -26,6 +26,8 @@ export function immunityGrantConditionMet(
         return selfHasSoulCore(board, source)
     } else if ("soulCoreIn" in cond) {
         return soulCoreInZone(board, ownerPid, cond.soulCoreIn)
+    } else if ("ownHandAtMost" in cond) {
+        return (player.handCount ?? player.hand?.length ?? 0) <= cond.ownHandAtMost
     } else if ("ownHasKeyword" in cond) {
         // BS28-010：指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（checkAuraCondition の同名軸と同じ判定）
         const keyword = cond.ownHasKeyword

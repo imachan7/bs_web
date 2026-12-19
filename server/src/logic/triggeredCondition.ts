@@ -142,6 +142,8 @@ export function triggeredConditionMet(
         return state.players[opponentOf(owner)].hand.length >= cond.opponentHandAtLeast
     } else if ("ownHandAtLeast" in cond) {
         return state.players[owner].hand.length >= cond.ownHandAtLeast
+    } else if ("ownHandAtMost" in cond) {
+        return state.players[owner].hand.length <= cond.ownHandAtMost
     } else if ("bothFieldsHaveMinBpSpirit" in cond) {
         // BS11-008 爆竜ドラゴニックベアード：お互いのフィールドにBP10000以上のスピリットがいるとき
         const min = cond.bothFieldsHaveMinBpSpirit

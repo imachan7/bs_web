@@ -6,13 +6,15 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { currentLevel, effectSources } from "./level"
 import { entryActive } from "./effectStop"
+import { isOpponentSpiritSuppressedDuringSummon } from "./summonSuppression"
 
 // Q4338：コストは印刷のコストで見る。発生源の陣営は問わず、召喚する側のリザーブから払う
-export function summonVoidToll(board: Board, cardData: CardData): number {
+export function summonVoidToll(board: Board, cardData: CardData, summonerPid: PlayerId): number {
     if (cardData.type !== "spirit") return 0
     let total = 0
     for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, ownerPid)) {
+            if (isOpponentSpiritSuppressedDuringSummon(board, summonerPid, cardData, ownerPid, source)) continue
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "summonPayToll") continue

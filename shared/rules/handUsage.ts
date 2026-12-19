@@ -19,6 +19,7 @@ import {
 } from "../cost"
 import { handBurstEffectDenial } from "../handBurstEffect"
 import { handSwapCheck } from "./handSwap"
+import { oppReservePayAllowance } from "./oppReservePay"
 import {
     checkHandFlashTimingError,
     checkMainTimingError,
@@ -191,19 +192,20 @@ function buildSummonOption(
         cantSummonByCostDenial(board, pid, m, "hand", optionalCost !== undefined ? currentSummonCost(board, pid, m, "hand", optionalCost) : undefined) ??
         timingDenial
 
+    const oppPayMax = !isSoulSoku ? Math.min(minCostWithMill, oppReservePayAllowance(board, pid, m)) : 0
     const usable =
         denial === null &&
         (extras.resshinsokuReady ||
             extras.altReady ||
             (isSoulSoku
                 ? soulSokuReady && reserve - 1 >= soulSokuSurcharge + minLvCores
-                : reserve >= minNeedWithMill - soulReserveDiscount))
+                : reserve >= minNeedWithMill - soulReserveDiscount - oppPayMax))
     const usableField =
         denial === null &&
         !usable &&
         (isSoulSoku
             ? soulSokuReady && reserve - 1 >= minLvCores && reserve - 1 + fieldCores >= soulSokuSurcharge + minLvCores
-            : reserve + fieldCores >= minNeedWithMill - soulAnyDiscount)
+            : reserve + fieldCores >= minNeedWithMill - soulAnyDiscount - oppPayMax)
 
     return {
         kind: "summon",
