@@ -1,5 +1,5 @@
 // 効果の定義のうち、場にある間ずっと効く継続効果と付与（〜Grant・〜As・抑制など）
-import type { AuraCondition, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, FamilyFilter, GlobalConstraintDef, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, TargetFilter, TriggerEvent, WhileCombined } from "../type"
+import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, FamilyFilter, GlobalConstraintDef, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { EffectDef } from "./effectDef"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 
@@ -81,7 +81,8 @@ export type EffectDefContinuous =
           id: string
           kind: "magicNegate" // カード自体は通常どおりトラッシュへ。「マジック使用時」誘発は発揮される
           levels: number[] | null
-          cost: { selfCoresToVoid: number } | { selfCoresToTrash: number } | { exhaustSelf: true } | { none: true } | { moveSoulCore: { from: "self" | "ownSpirit"; to: "trash" } } // exhaustSelf=発生源を疲労（回復状態でなければ使えない）。selfCoresToTrash=selfCoresToVoid と同じ判定・支払いで行き先が持ち主のトラッシュ（BS21-X04 Lv3）。moveSoulCore=ソウルコアそのものをトラッシュへ置く（通常コア不可。from:"self"＝発生源上、"ownSpirit"＝自分のスピリット上）
+          cost: { selfCoresToVoid: number } | { selfCoresToTrash: number } | { exhaustSelf: true } | { none: true } | { moveSoulCore: { from: "self" | "ownSpirit"; to: "trash" } } | { millSelfDeck: number } // exhaustSelf=発生源を疲労（回復状態でなければ使えない）。selfCoresToTrash=selfCoresToVoid と同じ判定・支払いで行き先が持ち主のトラッシュ（BS21-X04 Lv3）。moveSoulCore=ソウルコアそのものをトラッシュへ置く（通常コア不可。from:"self"＝発生源上、"ownSpirit"＝自分のスピリット上）。millSelfDeck=自分のデッキを上からN枚破棄（N枚未満・破棄制限でN枚破棄できないときは不可：COST_MODEL。BS36-XX01）
+          alsoBurst?: true // 相手のバースト効果（【Uハンド】含む）発揮時にも無効にできる（マジック・バースト間で oncePerTurn を共有。BS36-XX01・Q5970・Q5971）
           colors?: Color[]
           phase?: Phase
           turn?: "own" | "opponent"
@@ -765,6 +766,7 @@ export type EffectDefContinuous =
           kind: "symbolFix" // 元々持つシンボルの1色目でcount個に固定する（copyFromSource時は発生源のシンボルを写す）
           levels: number[] | null
           target: "ownAll" | "self"
+          kinds?: ("spirit" | "ultimate")[] // target:"ownAll" の対象種別。省略時はスピリットだけ（BS38-046-2 はアルティメットも）
           familyFilter?: FamilyFilter
           nameContains?: string // カード名に含む文字列（BS34-039-3）
           orKeyword?: Keyword // familyFilter とOR。このキーワード（ラベル専用の【連鎖】等を含む）を持つスピリットも対象（「系統：「異合」を持つ／【連鎖】を持つ」）
@@ -1066,7 +1068,7 @@ export type EffectDefContinuous =
               | "noFlashOpponent" // 相手は、マジックカードのフラッシュ効果を使用できない
               | "noSpiritCoresOpponent" // 相手は、マジックのコストを支払うときスピリット上のコアでは支払えない
               | "colorBanAll" // お互い、colors のいずれかの色のマジックカードを使用できない（BS19-066「お互い、緑/白/黄のマジックカードを使用できない」）
-          maxCost?: number // restriction:"costLimitAll"専用：カード記載のコスト（軽減前）がこの値以下のマジックを使用できなくする
+          maxCost?: number | AuraCounter // restriction:"costLimitAll"専用：カード記載のコスト（軽減前）がこの値以下のマジックを使用できなくする（AuraCounter 指定時は参照のたびに持ち主基準で数える。BS37-X06）
           colors?: Color[] // restriction:"colorBanAll"専用：使用できない色
           requireOwnKeyword?: Keyword // 指定時、持ち主のフィールドにこのキーワードを持つスピリットがいる間のみ有効
           requireOwnFamily?: FamilyFilter // 指定時、持ち主のフィールドにこの系統を持つスピリットがいる間のみ有効（アルティメットは「スピリット」に数えない）
@@ -1180,6 +1182,13 @@ export type EffectDefContinuous =
           kind: "rensaIgnoreCondition" // 合体中のブレイヴの【合体時】効果。ホストスピリットの【連鎖】の条件（if ownColorSymbols）を無視して発揮させる（SD11-X02）
           levels: number[] | null
           whileCombined?: WhileCombined
+      }
+    | {
+          id: string
+          kind: "godatsuAllowAccel" // 自分の【強奪】で相手のスピリットカードも選べ、その【アクセル】（メイン効果の【アクセル】も含む）をコストを支払わずにただちに発揮できる。カードはトラッシュから移動しない（BS39-065 Lv2・Q22783）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: { soulCoreIn: SoulCoreZoneCond }
       }
     | {
           id: string

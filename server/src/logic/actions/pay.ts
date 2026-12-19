@@ -256,6 +256,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     endBattle: (state) => state.battle !== null,
     // peekOpponentHand：相手の手札が1枚以上あるか
     peekOpponentHand: (state, owner) => state.players[opponentOf(owner)].hand.length >= 1,
+    // godatsu：【強奪】相手の手札が1枚以上あるか
+    godatsu: (state, owner) => state.players[opponentOf(owner)].hand.length >= 1,
+    godatsuResume: () => true,
     peekOpponentBurst: (state, owner) => state.players[opponentOf(owner)].burst !== null,
     revealHandCard: (state, owner, self, action) => action.type === "revealHandCard" && state.players[owner].hand.some((id) => matchesPick(id, action.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), self?.cardId, state, owner)),
     // 繰り返すバースト効果の中身が、いま解決できるとき（選べる対象がなければ偽）

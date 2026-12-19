@@ -60,6 +60,7 @@ import keywordRepeat from "../keywords/keywordRepeat"
 import onstage from "../keywords/onstage"
 import ikkidachi from "../keywords/ikkidachi"
 import tosshin from "../keywords/tosshin"
+import godatsu from "../keywords/godatsu"
 import declare from "./declare"
 import fireEffect from "./fireEffect"
 import forcedBlock from "./forcedBlock"
@@ -130,6 +131,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...onstage,
     ...ikkidachi,
     ...tosshin,
+    ...godatsu,
     ...declare,
     ...fireEffect,
     ...forcedBlock,

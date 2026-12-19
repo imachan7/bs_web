@@ -13,14 +13,16 @@ import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { askSurchargePay, payFreeSummonSurcharge, payVoidToll } from "./summonSurcharge"
 import { consumeHandCostDelta, consumeSummonCostSetOnce, consumeSummonPayByNexusExhaust, noteSummonExtraDiscard, summonExtraDiscardPlan } from "./summonCostRules"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
+import { doUseHandAbility } from "./handAbility"
 import { presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 import { doTrashSummon } from "./trashSummon"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
-import { exSymbolsOfTrashCard, findSokuFreeSummonSource, handAbilityEffectiveCost, selfSetCost, summonSurcharge } from "../../../shared/cost"
+import { exSymbolsOfTrashCard, findSokuFreeSummonSource, handAbilityEffectiveCost, isOriginalSummonCost, selfSetCost, summonSurcharge } from "../../../shared/cost"
 import { beginMagicUse, finishMagicUseOrDefer } from "./magic/inUse"
 import { bindMagicUseId } from "./magic/usedTriggers"
 import type { CardInstance, Color, EffectAction, EffectDef, GameAction, GameState, PaySource, PlayerId } from "../type"
 import { settleAllDerived } from "./derivedSettle"
+import { queueHandReduced } from "./fieldEventTriggers"
 import {
     clearBattle,
     coresForLevel,
@@ -42,7 +44,7 @@ import {
     suspend,
     findBattler,
 } from "./GameState"
-import { endTurn, toAttackPhase } from "./PhaseManager"
+import { endTurn, endTurnSkippingEndStep, toAttackPhase } from "./PhaseManager"
 import { checkNexusDeplete, fireQueuedDestroyBursts } from "./removal"
 import { destroyCombinedBrave, separateBravesCantCombine } from "./brave"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
@@ -78,7 +80,7 @@ import {
     payAssistCandidates,
     activeFlashSummonFromHand,
     flashSummonFromHandConditionMet,
-    flashHandSummonKind,
+    flashHandSummonKind, isFlashFreeSummon,
     ownHandKeyword,
     zoneSpiritEffectsDisabled,
     noteHeldKeyword,
@@ -89,6 +91,7 @@ import {
     isImajinBrave,
     imajinSwapTargetSlot,
     directAttackFilter,
+    noExhaustOnAttack,
 } from "../../../shared/rules"
 import {
     placeBurst,
@@ -258,6 +261,12 @@ export function handleAction(
     // 宣言したバーストは、以降に解決する効果が無くなったここで適用する（BURST.md §1.4）。
     // 適用した効果が盤面を動かすので、後始末をもう一度通す。そこで新しく宣言されたバーストがあれば、続けて適用する
     while (applyDeclaredBursts(state) > 0) settleAfterResolution(state)
+    // 効果によるターン終了予約（BS37-X06）：派生効果・宣言済みバーストがすべて終わった地点でエンドステップ無しで終了する
+    if (state.endTurnPending && !state.winner && !state.pendingChoice && state.resumeStack.length === 0 && (state.declaredBursts?.length ?? 0) === 0) {
+        endTurnSkippingEndStep(state)
+        settleAfterResolution(state)
+        while (applyDeclaredBursts(state) > 0) settleAfterResolution(state)
+    }
     // 「BPがN以上になった時」は今の効果の処理が終わってから発揮されるので、解決しきったここで判定する
     if (!state.pendingChoice && state.resumeStack.length === 0 && !state.winner) fireBpReachedTriggers(state)
     // 最後の網：ライフを減らした経路が勝敗の確定（settleLifeZero）を呼び忘れていても、ここで負けにする
@@ -410,7 +419,7 @@ function dispatchAction(
             return error
         }
         case "useHandAbility":
-            return doUseHandAbility(state, pid, action.handIndex, action.effectId, action.paySources, action.paySoulCoreFromReserve)
+            return doUseHandAbility(state, pid, action.handIndex, action.effectId, passFlashPriority, action.paySources, action.paySoulCoreFromReserve)
         case "swapSoulCore":
             return doSwapSoulCore(state, pid, action.fromInstanceId, action.toInstanceId)
         case "moveCore":
@@ -534,6 +543,7 @@ function doBattleSwapSummon(
     const placedFromField = payCost(state, pid, cost, paySources, maintain)
     player.reserve -= maintain - placedFromField
     player.hand.splice(handIndex, 1)
+    queueHandReduced(state, pid, 1)
     const inst = createInstance(cardId, state.turn, maintain, "freeEffect", "hand")
     inst.isRested = true
     checkBraveHostAsk(state, pid, inst)
@@ -579,7 +589,7 @@ export function placeSummonedSpirit(
     paidWithSoulCore?: boolean, // 召喚コストの支払いに[ソウルコア]を使った（部品 C）
     bySokuAction?: boolean, // 【神速】の追加 action を発揮する召喚（F8）
     soulCoreTrashed?: boolean, // 召喚コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
-    flashSummonEffectId?: string, // flashSummonFromHand の then を発揮する召喚（【神速封印】等）
+    flashSummonEffectId?: string, paidOriginalCost?: boolean, // flashSummonFromHand の then／本来のコスト支払い（BS37-XX01）
 ): void {
     const player = state.players[pid]
     player.reserve -= reserveDelta
@@ -602,11 +612,11 @@ export function placeSummonedSpirit(
     flushPendingTenshoEvent(state)
     if (state.pendingChoice) {
         pushResumeFrames(state, [
-            { kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence", ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(bySokuAction === true ? { bySokuAction: true as const } : {}), ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}), ...(flashSummonEffectId !== undefined ? { flashSummonEffectId } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
+            { kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence", ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(bySokuAction === true ? { bySokuAction: true as const } : {}), ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}), ...(flashSummonEffectId !== undefined ? { flashSummonEffectId } : {}), ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
         ])
         return
     }
-    if (!state.winner) fireSummonSequence(state, pid, inst, false, paidWithSoulCore, bySokuAction, soulCoreTrashed, flashSummonEffectId)
+    if (!state.winner) fireSummonSequence(state, pid, inst, false, paidWithSoulCore, bySokuAction, soulCoreTrashed, flashSummonEffectId, paidOriginalCost)
 }
 
 export function doSummon(
@@ -654,7 +664,8 @@ export function doSummon(
         noteCoverage(card.effects.find((e) => e.kind === "altSummonFromHand"), "altSummonFromHand")
         for (const id of altSummonNexusInstanceIds) returnNexusToDeckBottom(state, pid, id)
     }
-    const flashKind = flashHandSummonKind(state, pid, cardId)
+    const flashZone = fromTegamoto === true ? "tegamoto" : "hand"
+    const flashKind = flashHandSummonKind(state, pid, cardId, flashZone)
     const isSoku = flashKind === "soku"
     const isSoulSoku = flashKind === "soulSoku"
     // kind:"payAssistByExhaust"：指定した発生源を疲労させ、召喚コストの一部を肩代わりする
@@ -764,8 +775,8 @@ export function doSummon(
     const soulSokuBase = isSoulSoku ? 1 : 0
     const millPay = checkMillSummonPayable(state, pid, card, millDeckCount, soulSokuBase + cost - discardPaid + maintain, paySources, isSoulSoku || paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true)
     if (!millPay.ok) return null
-    consumeSummonCostSetOnce(state, pid, card)
-    consumeHandCostDelta(state, pid, cardId)
+    const paidOriginalCost = !sokuFree && altSummonNexusInstanceIds === undefined && !isSoulSoku && payOff === undefined && shinsokuDiscount === 0 && discardPaid === 0 && actualMilled === 0 && isOriginalSummonCost(state, pid, card, { fromHand: true, ...(fromTegamoto === true ? { origin: "tegamoto" as const } : {}), exReductionSymbols })
+    consumeSummonCostSetOnce(state, pid, card); consumeHandCostDelta(state, pid, cardId)
     // **召喚するカードを先に手札から抜く**：破棄の対象に自分自身が混ざらないようにする
     player.hand.splice(handIndex, 1)
     if (tegamotoIndex !== undefined) player.tegamoto.splice(tegamotoIndex, 1)
@@ -789,6 +800,7 @@ export function doSummon(
         // 「スピリットカード**1枚**の召喚に」＝実際に使った時点で貸与を使い切る
         consumeSummonHandDiscardPay(state, pid)
     }
+    queueHandReduced(state, pid, 1 + extraIds.length + discardIds.length)
     const paidWithSoulCore = isSoulSoku || paySoulCoreFromReserve === true || paySources?.some((src) => src.includeSoulCore === true)
     const bySokuAction = isSokuSummonPayment(state, cardId, {
         ...(fromTegamoto !== undefined ? { fromTegamoto } : {}),
@@ -820,7 +832,7 @@ export function doSummon(
     // 手順が「コストを支払う → 転召 → 維持コアを置く → 召喚完了」なのでここでは引かない
 
     // フラッシュでの手札からの召喚：【神速】は "soku"、【ソウル神速】は "soulSoku"（Q16766：【神速】として扱わない）
-    const inst = createSummoned(state, pid, cardId, maintain, fromTegamoto ? "tegamoto" : "hand", isSoulSoku ? "soulSoku" : isSoku ? "soku" : altSummonNexusInstanceIds !== undefined || sokuFreeChoice === true ? "freeEffect" : "summon")
+    const inst = createSummoned(state, pid, cardId, maintain, fromTegamoto ? "tegamoto" : "hand", isSoulSoku ? "soulSoku" : isSoku ? "soku" : altSummonNexusInstanceIds !== undefined || sokuFreeChoice === true || isFlashFreeSummon(state, pid, cardId, flashZone) ? "freeEffect" : "summon")
     const flashNote = isSoulSoku ? "【ソウル神速】で" : isSoku ? "【神速】で" : ""
     const soulWaiverNote = placeSoulCoreFromReserve === true && maintain === 1 && card.levels.some((l) => l.soulCoreRequired === true) ? "《真界放》で" : ""
     const levelNote = level !== undefined && level > 1 ? `Lv${level}で` : soulWaiverNote
@@ -850,7 +862,7 @@ export function doSummon(
         state.summoningBySoku = true
     } else if (flashKind === "flashEffect") {
         // 「同じカード名のこの効果をターンに1回」＝手札からのフラッシュ召喚の許可を使った時点で枠を取る
-        const flashEntry = activeFlashSummonFromHand(state, pid, cardId)
+        const flashEntry = activeFlashSummonFromHand(state, pid, cardId, flashZone)
         if (flashEntry?.onceScope === "name") markOnceNameUsed(state, pid, cardId, flashEntry.id)
     }
     state.summoningFromHand = true // 通常召喚は手札から（fieldEvent.fromHandOnly）
@@ -864,13 +876,13 @@ export function doSummon(
                 ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}),
                 ...(soulTrashed ? { soulCoreTrashed: true as const } : {}),
                 ...(bySokuAction ? { bySokuAction: true as const } : {}),
-                ...(flashSummonEffectId !== undefined ? { flashSummonEffectId } : {}),
+                ...(flashSummonEffectId !== undefined ? { flashSummonEffectId } : {}), ...(paidOriginalCost ? { paidOriginalCost: true as const } : {}),
                 ...(braveTargetInstanceId !== undefined ? { braveTargetInstanceId } : {}),
             },
         ])
         return null
     }
-    placeSummonedSpirit(state, pid, inst, reserveDelta, logText, card.name, braveTargetInstanceId, placeSoulOnSummon, paidWithSoulCore, bySokuAction, soulTrashed, flashSummonEffectId)
+    placeSummonedSpirit(state, pid, inst, reserveDelta, logText, card.name, braveTargetInstanceId, placeSoulOnSummon, paidWithSoulCore, bySokuAction, soulTrashed, flashSummonEffectId, paidOriginalCost)
     passFlashPriority(state, pid)
     if (state.winner) state.battle = null
     return null
@@ -1049,6 +1061,7 @@ function doSetBurst(state: GameState, pid: PlayerId, handIndex: number): string 
     player.hand.splice(handIndex, 1)
     placeBurst(state, pid, cardId)
     player.burstSetThisTurn = true
+    queueHandReduced(state, pid, 1)
     return null
 }
 
@@ -1089,6 +1102,7 @@ function doSetNexus(
     // -1調整はリザーブ由来のときだけ（doSummonと同じ理由）
     player.reserve -= maintain - placedFromField - (placeSoulOnNexus && (placeSoulCoreFromReserve === true || autoPlaceSoulNexus) ? 1 : 0)
     player.hand.splice(handIndex, 1)
+    queueHandReduced(state, pid, 1)
 
     const nexusInst = createInstance(cardId, state.turn, maintain)
     player.field.nexuses.push(nexusInst)
@@ -1133,57 +1147,6 @@ export const MAGIC_FREE_OPTIONS = ["コストを支払わずに使用する", "�
 // ホワイトリストなのは、同じ count でもコアの個数（coreCharge）や「何体分として数えるか」（timedEffect の countAs）が混ざっており、
 // 体数と読み違えると正しく渡された対象まで捨ててしまうため
 export const COUNT_IS_BODIES = new Set(["destroy", "exhaust", "return"])
-
-// 手札から使う効果（kind:"handActivated"）。マジックの使用ではないので「マジックを使用したとき」系の誘発は出さず、【氷壁】の対象にもならない（Q999）。
-function doUseHandAbility(
-    state: GameState,
-    pid: PlayerId,
-    handIndex: number,
-    effectId: string,
-    paySources?: PaySource[],
-    paySoulCoreFromReserve?: boolean,
-): string | null {
-    const error = validateUseHandAbility(state, pid, handIndex, effectId, paySources, paySoulCoreFromReserve)
-    if (error) return error
-
-    const player = state.players[pid]
-    const cardId = player.hand[handIndex]
-    if (cardId === undefined) return "手札にカードがありません"
-    const card = getCard(cardId)
-    const effect = card.effects.find(
-        (e): e is Extract<EffectDef, { kind: "handActivated" }> => e.kind === "handActivated" && e.id === effectId,
-    )
-    if (!effect) return "効果が見つかりません"
-    noteCoverage(effect, "handActivated")
-
-    if ("discardSelf" in effect.cost) {
-        player.hand.splice(handIndex, 1)
-        player.trashCards.push(cardId)
-        log(state, `${player.name}は手札の${card.name}を破棄して効果を発動した。`)
-        resolveAction(state, pid, null, markPayConfirmed(effect.action), undefined, card.colors, "spirit", undefined, undefined, cardId)
-        if (effect.timing === "flash") passFlashPriority(state, pid)
-        return null
-    }
-
-    if ("pay" in effect.cost) {
-        const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card)
-        payCostWithSoul(state, pid, cost, paySources, 0, paySoulCoreFromReserve)
-        player.hand.splice(handIndex, 1)
-        // 解決し終えるまでは使用中（手元へ行かなければ finishMagicUseOrDefer でトラッシュへ置く。Q998・Q1006）
-        const magicUseId = beginMagicUse(state, pid, cardId)
-        log(state, `${player.name}は手札の${card.name}の効果を使用した。（コスト${cost}）`)
-        // 本文に「〜することで」がある場合は確認を出して断れるようにするため、markPayConfirmed は掛けない（Q1006）
-        const boundAction = bindMagicUseId(effect.action, magicUseId)
-        const srcType = effect.asSpiritEffect ? "spirit" : card.type
-        resolveAction(state, pid, null, boundAction, undefined, card.colors, srcType, undefined, undefined, cardId, undefined, undefined, undefined, "accel")
-        finishMagicUseOrDefer(state, magicUseId)
-        if (effect.timing === "flash") passFlashPriority(state, pid)
-        return null
-    }
-
-    const exhaustive: never = effect.cost
-    throw new Error(`未対応の handActivated cost: ${String(exhaustive)}`)
-}
 
 // メインステップの任意合体（docs/design/BRAVE.md §6.4）
 function doCombineBrave(state: GameState, pid: PlayerId, braveInstanceId: string, hostInstanceId: string): string | null {
@@ -1453,7 +1416,7 @@ function doAttack(
     const card = getCard(inst.cardId)
 
     const directNoExhaust = targetSpiritInstanceId !== undefined && directAttackFilter(state, pid, inst)?.noExhaust === true
-    if (!directNoExhaust) inst.isRested = true
+    if (!directNoExhaust && !noExhaustOnAttack(state, pid, inst)) inst.isRested = true
     // 「このステップの最初に」の義務は、最初のアタック宣言で（誰が宣言しても）消える（2026-10-08 ユーザー確認）
     state.timedEffects = state.timedEffects.filter((r) => r.until !== "firstAttack")
     // 『自分の合体スピリットの次にアタックしたとき』用に、直前のアタック宣言を1つだけ覚える。

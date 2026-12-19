@@ -8,12 +8,12 @@ import { master } from "../renderer"
 // 支払いに使える自分のフィールドのコア総数（スピリット/ネクサス上）。
 // 【神速】召喚のときは基礎ルールでリザーブのみのため、sokuPaySourceGrant が許可した対象だけ数える
 // 【ソウル神速】は余分（COST_MODEL §11）のみフィールドから支払える（判定はサーバー validateSummon と同一の共有実装）
-export function payableFieldCores(view: GameView, cardId: string): number {
+export function payableFieldCores(view: GameView, cardId: string, zone: "hand" | "tegamoto" = "hand"): number {
     const player = view.players[view.you]
     const card = master(cardId)
-    const flashKind = flashHandSummonKind(view, view.you, cardId)
+    const flashKind = flashHandSummonKind(view, view.you, cardId, zone)
     if (flashKind === "soulSoku" && summonSurcharge(view, view.you, card) === 0) return 0
-    const allowed = flashSummonPayableInstanceIds(view, view.you, cardId)
+    const allowed = flashSummonPayableInstanceIds(view, view.you, cardId, zone)
     // コアの下限（天守閣・マサムネなど）で取れないぶんは数えない。下限の判定はサーバーにしか無いので
     // GameView.costRemovalAllowed（[ソウルコア]込みの取り除ける合計）を使う（#743・#1279）
     return [...battlers(player), ...player.field.nexuses]
@@ -352,7 +352,7 @@ export function payingMillDeckMax(view: GameView, paying: PayingState): number {
     if (cardId === undefined) return 0
     const card = master(cardId)
     if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate") return 0
-    const spec = selfMillDeckSpec(view, view.you, card)
+    const spec = selfMillDeckSpec(view, view.you, card, false, paying.fromTegamoto === true ? "tegamoto" : "hand")
     if (!spec) return 0
     return Math.min(spec.maxCount, view.players[view.you].deckCount)
 }
@@ -364,10 +364,10 @@ export function payingMillDeckCountAffordable(view: GameView, paying: PayingStat
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return false
     const card = master(cardId)
-    const millSpec = selfMillDeckSpec(view, view.you, card)
+    const millSpec = selfMillDeckSpec(view, view.you, card, false, paying.fromTegamoto === true ? "tegamoto" : "hand")
     if (millSpec && cantSummonByCostDenial(view, view.you, card, "hand", currentSummonCost(view, view.you, card, "hand") + count * millSpec.per) !== null) return false
     const cost = payingStageNeeds(view, { ...paying, millDeckCount: count }).cost
     const minPlace = paying.braveTargetInstanceId !== undefined ? 0 : summonMinCores(view, view.you, card)
-    const totalCores = view.players[view.you].reserve + payableFieldCores(view, cardId)
+    const totalCores = view.players[view.you].reserve + payableFieldCores(view, cardId, paying.fromTegamoto === true ? "tegamoto" : "hand")
     return totalCores >= cost + minPlace
 }

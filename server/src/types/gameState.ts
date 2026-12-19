@@ -31,6 +31,7 @@ export interface GameState {
     gameRestartCount?: number // restartGame の実行回数。0超＝使用済み（どちらのプレイヤーが使っても）。再開で消さない。stepTriggers・endTurn が「この誘発の解決中に再開したか」を前後の比較で見る
     extraTurnStepsPending?: true // GX08：アタックステップ終了後にコア〜アタックの各ステップを1回ずつ行う予約（PhaseManager.endTurn が消費。ターン終了で消える）
     extraAttackStepPending?: true // **アタックステップとエンドステップをもう1回ずつ行う**（BS10-008 火星神龍アレス・ドラグーン）。
+    endTurnPending?: true // 効果で今のターンをただちに終了させる予約（BS37-X06 維持神ヴィシューテン）。派生効果・宣言済みバースト・ドローステップの通常ドローまで待ってからエンドステップ無しで終了する（Q6077〜Q6079・Q6081）
     // PhaseManager.endTurn が「エンドステップの誘発を解決した直後・一時状態のリセット群の前」でこれを見て、
     // ターンプレイヤーを交代せずアタックステップへ戻す。**一度使ったら消す**（同じターンに何度も戻らないため）。
     // ⚠️ この位置より後ろでリセットするとターン終了時の一時状態（tempBpBuff 等）が消えてしまうので、
@@ -151,6 +152,10 @@ export interface GameState {
     // fireQueuedHandGained が notifyHandGained へ渡す。cause* は手札を増やした効果の発生源
     // （028 の持ち主・種別・色）で、確定時点では currentEffectSource が破壊した側の効果を指しているため控えて運ぶ
     pendingHandGainedQueue?: { pid: PlayerId; count: number; causePid: PlayerId; causeType: CardType; causeColors: Color[] }[]
+    // 手札からカードが離れたときの「手札が減った」出来事の列（BS39-X06 Lv3）。
+    // 手札から抜く各所が queueHandReduced で積み、選択待ち・ブレイヴ残し・コア行き先選びが
+    // 決着した地点（fireQueuedHandGained と同じ地点）で fireQueuedHandReduced がまとめて出す
+    pendingHandReducedQueue?: { pid: PlayerId; count: number }[]
     burstEventColors?: Color[] // 破壊後バースト発動時、破壊された全メンバーの色の和集合（burstEventCostと同じ寿命）。条件{burstDestroyedColor}が読む
     burstTaxUnpaid?: number // 発動中のバーストに掛かった税のうち、まだ払われていない数。0でなければ thenPay も止める（effectTax.ts）
     burstEventLifeDamagerId?: string // event:"ownLifeDamaged"のバースト発動時、ライフを減らしたスピリットのinstanceId（burstEventCostと同じ寿命。取れなければundefined）

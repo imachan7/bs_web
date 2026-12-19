@@ -33,7 +33,8 @@ import {
 import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isImajinBrave, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostsOf, imajinFreeSlots, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk, canSwapImajinSlot } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
-import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashHandSummonKind, flashSummonPayableInstanceIds, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashHandSummonKind, flashSummonPayableInstanceIds, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
+import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, detachBraveDenial, isSummonableCardType } from "../../../shared/summon"
 import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
@@ -259,10 +260,12 @@ export function validateSummon(
         return null
     }
 
-    const flashKind = flashHandSummonKind(state, pid, cardId)
+    const flashZone = fromTegamoto === true ? "tegamoto" : "hand"
+    const flashKind = flashHandSummonKind(state, pid, cardId, flashZone)
     const flashSummon = flashKind !== null
     const isSoku = flashKind === "soku"
     const isSoulSoku = flashKind === "soulSoku"
+    const isFlashFree = isFlashFreeSummon(state, pid, cardId, flashZone)
     if (isSoku && ownHandKeyword(state, cardId, "soku")) {
         const sokuEntry = card.effects.find((e) => e.kind === "keyword" && e.keyword === "soku")
         if (sokuEntry) noteCoverage(sokuEntry, "keyword")
@@ -272,19 +275,19 @@ export function validateSummon(
         if (soulSokuEntry) noteCoverage(soulSokuEntry, "keyword")
     }
     if (flashKind === "flashEffect") {
-        const flashEntry = activeFlashSummonFromHand(state, pid, cardId)
+        const flashEntry = activeFlashSummonFromHand(state, pid, cardId, flashZone)
         if (flashEntry) noteCoverage(flashEntry, "flashSummonFromHand")
     }
     if (!flashSummon) {
         const timing = checkMainTiming(state, pid)
         if (timing) return timing
     } else {
-        // フラッシュ中の【神速】／【ソウル神速】召喚：優先権・lockFlash は validateHandFlash に共有
-        const flashError = validateHandFlash(state, pid)
+        // フラッシュ中の【神速】／【ソウル神速】／flashSummonFromHand 召喚：優先権・lockFlash は validateHandFlash に共有
+        const flashError = validateHandFlash(state, pid, undefined, !fromTegamoto)
         if (flashError) return flashError
     }
 
-    const denial = summonDenial(state, { pid, cardId, from: "hand", cause: "normal", paid: true, braveTargetInstanceId, ...(flashSummon ? { flash: true as const } : {}) })
+    const denial = summonDenial(state, { pid, cardId, from: "hand", cause: "normal", ...(isFlashFree ? {} : { paid: true as const }), braveTargetInstanceId, ...(flashSummon ? { flash: true as const } : {}) })
     if (denial) return denial
 
     if (isSoulSoku) {
@@ -296,7 +299,7 @@ export function validateSummon(
 
     // 【神速】／flashSummonFromHand(reserveOnly) 召喚の支払い制限：基礎ルールではリザーブからのみ。
     // 【神速】は kind:"sokuPaySourceGrant" が許可した個体だけ例外可。flashSummonFromHand(reserveOnly) は【神速】扱いしないため完全リザーブ限定（Q16829）
-    const payableFieldIds = flashSummonPayableInstanceIds(state, pid, cardId)
+    const payableFieldIds = flashSummonPayableInstanceIds(state, pid, cardId, flashZone)
     if (payableFieldIds !== null && paySources && paySources.length > 0) {
         for (const src of paySources) {
             if (!payableFieldIds.has(src.instanceId)) {
@@ -364,12 +367,12 @@ export function validateSummon(
         sokuFreeChoice !== false
     let payOff: SummonPayOffOption | undefined
     if (payOffInstanceId !== undefined) {
-        if (altSummon !== null || sokuFree || isSoulSoku) return "この召喚では破壊による支払いは使えません"
+        if (altSummon !== null || sokuFree || isSoulSoku || isFlashFree) return "この召喚では破壊による支払いは使えません"
         payOff = summonPayOffOptions(state, pid, cardId).find((o) => o.targetInstanceId === payOffInstanceId)
         if (payOff === undefined) return "指定した個体を破壊して召喚コストを払うことはできません"
     }
     if (millDeckCount !== undefined && millDeckCount !== 0) {
-        const millSpec = selfMillDeckSpec(state, pid, card)
+        const millSpec = selfMillDeckSpec(state, pid, card, false, fromTegamoto === true ? "tegamoto" : "hand")
         if (!millSpec) return "このカードはデッキ破棄でコストを下げられません"
         if (!Number.isInteger(millDeckCount) || millDeckCount < 0 || millDeckCount > millSpec.maxCount) return `デッキから破棄できる枚数は${millSpec.maxCount}枚までです`
         if (deckMillBlockedByRule(state, pid, false)) return "効果によりデッキを破棄できません"
@@ -391,7 +394,7 @@ export function validateSummon(
     const cost = Math.max(0, costBeforeAssist - shinsokuDiscount)
     if (card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, "hand", true)) {
         // 代替コスト・無償化は召喚コストに[ソウルコア]を使用できない（Q5624）
-        if (sokuFree || altSummon !== null) return "召喚条件を満たしていません"
+        if (sokuFree || altSummon !== null || isFlashFree) return "召喚条件を満たしていません"
         const soulError = soulCorePaymentError({
             cost,
             paySoulCoreFromReserve: isSoulSoku || paySoulCoreFromReserve === true,
@@ -407,7 +410,7 @@ export function validateSummon(
             : "【ソウル神速】で上に置くコアはリザーブから支払う必要があります"
     }
     const noFree = card.effects.find((e) => e.kind === "noFreeSummon")
-    if (noFree && sokuFree) {
+    if (noFree && (sokuFree || isFlashFree)) {
         noteCoverage(noFree, "noFreeSummon")
         return "コストを支払わなければ召喚できません"
     }
@@ -415,7 +418,7 @@ export function validateSummon(
     const needsCost = card.effects.find((e) => e.kind === "summonNeedsCost")
     if (needsCost) {
         const printedPaid = altSummon !== null ? summonSurcharge(state, pid, card) : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, undefined, undefined, false, millDeckCount ?? 0)
-        if (sokuFree || printedPaid <= 0) {
+        if (sokuFree || isFlashFree || printedPaid <= 0) {
             noteCoverage(needsCost, "summonNeedsCost")
             return "1コスト以上支払わなければ召喚できません"
         }
@@ -894,6 +897,10 @@ export function validateCastMagic(
 
     const useTiming = magicUseTiming(card, !!state.battle, timing, state, pid)
     if (useTiming === null) return timing === "main" ? "フラッシュタイミングではメイン効果を使用できません" : "このマジックにはその効果がありません"
+    if (fromTegamoto === true) {
+        const tegOpt = tegamotoUsageOptions(state, pid, handIndex).find((o) => o.kind === "magic" && o.timing === useTiming)
+        if (tegOpt?.denial !== undefined && tegOpt.denial !== null) return tegOpt.denial
+    }
     const restricted = magicUseRestriction(state, pid, card, useTiming, paySources, !fromTegamoto)
     if (restricted) return restricted
     const allMagicEffects = magicEffectsOf(card, state, pid)

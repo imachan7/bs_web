@@ -2277,5 +2277,62 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS35-033",
+    "name": "大鳥樹エンシェント・モア",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 8,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "green",
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【封印時】\nフラッシュ『お互いのアタックステップ』\n手札にあるこのスピリットカードは、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "BS35-033-e1",
+        "kind": "flashSummonFromHand",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "payment": "free"
+      }
+    ]
   }
 ]

@@ -195,7 +195,7 @@ const NON_CONTINUOUS_KINDS: ReadonlySet<string> = new Set([
     "trashSummonOnNameSummoned",
     "handDrawStepBonus",
     "freeSummonFromHand",
-    "freeSummonFromHandOnDiscardedByOpponent",
+    "freeSummonFromHandOnDiscarded",
     "freeSummonFromHandOnLifeDamaged",
     "freeSummonFromHandOnOwnDeckMill",
     "freeSummonFromHandOnOwnSummoned",
