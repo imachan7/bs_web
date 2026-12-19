@@ -217,7 +217,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
     if ((a as { nexus?: string }).nexus === "only" && action.type !== "destroy" || a.all || a.target === "self" || a.target === "selfBrave" || a.target === "ownBrave" || a.costBudget !== undefined || a.countCounter !== undefined) return null
     // 「その〜」（前の効果の対象）は前の部分が対象を取れなければ何もしない
     if (a.filter?.lastTarget) return true
-    if (action.type === "timedEffect" && action.content.every((c) => c.type === "playerRule")) return null
+    if (action.type === "timedEffect" && action.content.every((c) => c.type === "playerRule" || c.type === "swapBattleBp")) return null
     // braveCostAs だけの節は後ろの破壊の補正で、単独では対象を要らない（sequence では後続の節が可否を決める）
     if (action.type === "timedEffect" && action.content.every((c) => c.type === "braveCostAs")) return true
     // 「ブロックしている自分のスピリット1体は〜」は指定ではない（フェザーバリアはブロック前にも使え、対象がいなければ何も起きない）
