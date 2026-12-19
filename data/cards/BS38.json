@@ -3271,5 +3271,224 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS38-057",
+    "name": "黄金道化ゴールデンハム",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "次代",
+      "道化",
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：コスト2以上の自分のスピリット1体以上】\n【WUトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nヒットしたUトリガー1回につき、自分の手札/トラッシュにある系統：「漂精」を持つスピリットカード1枚を、コストを支払わずに好きなだけ召喚できる。\n【ダブルヒット】：Uトリガーが2回ヒットしたら、さらに、このアルティメットはブロックされない。\n(WUトリガー：相手デッキの上から2枚をトラッシュに置く。それらのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "コスト2以上の自分のスピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "cost": {
+            "min": 2
+          }
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS38-057-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 2,
+          "hit": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "alsoFrom": "trash",
+              "dest": "summon",
+              "pick": {
+                "cardType": "spirit",
+                "family": "漂精"
+              },
+              "count": 1,
+              "countCounter": "uTriggerHits",
+              "upTo": true
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": 2,
+              "actions": [
+                {
+                  "type": "timedEffect",
+                  "content": [
+                    {
+                      "type": "unblockable"
+                    }
+                  ],
+                  "duration": "battle",
+                  "target": "self"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-X02",
+    "name": "獄土の四魔卿マグナマイザー",
+    "type": "ultimate",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "邪神",
+      "次代",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 14000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 25000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：コスト3以上の自分のスピリット/アルティメット1体以上】\n【Lv3･Lv4『このアルティメットのアタック時』】\nヒットしたUトリガー1回につき、相手のスピリット/アルティメットのコア2個を相手のトラッシュに置く。\n【ダブルヒット】：Uトリガーが2回以上ヒットしたら、相手のライフのコア1個を相手のトラッシュに置く。\n【トリプルヒット】：Uトリガーが3回ヒットしたら、自分は相手の手札2枚を内容を見ないで破棄する。\n(TUトリガー：相手デッキの上から3枚をトラッシュに置く。それらのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "コスト3以上の自分のスピリット/アルティメット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "cost": {
+            "min": 3
+          },
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS38-X02-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 3,
+          "hit": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "field"
+              ],
+              "to": "trash",
+              "target": "spread",
+              "count": 2,
+              "countCounter": "uTriggerHits",
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": 2,
+              "actions": [
+                {
+                  "type": "lifeCrush",
+                  "count": 1,
+                  "dest": "trash"
+                }
+              ]
+            },
+            {
+              "need": 3,
+              "actions": [
+                {
+                  "type": "discard",
+                  "from": "hand",
+                  "side": "opponent",
+                  "count": 2,
+                  "random": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
   }
 ]
