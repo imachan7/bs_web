@@ -83,7 +83,7 @@ import { magicConditionFailure } from "../../../shared/magicCondition"
 import { isOnceUsed, isOncePerBattleUsed, usedCountThisTurn, usedNameCountThisTurn } from "./oncePerTurn"
 import { effectCostDiscountNexus, unpayablePayReason } from "./actions/pay"
 import { magicTargetMissing } from "./magic/targetRequirement"
-import { magicUseTiming } from "../../../shared/magicTiming"
+import { checkHandFlashTimingError, checkMainTimingError, handAbilityTimingError, magicUseTiming } from "../../../shared/magicTiming"
 
 
 
@@ -92,10 +92,7 @@ import { magicUseTiming } from "../../../shared/magicTiming"
 
 
 export function checkMainTiming(state: GameState, pid: PlayerId): string | null {
-    if (state.turnPlayer !== pid) return "自分のターンではありません"
-    if (state.phase !== "main") return "メインステップではありません"
-    if (state.battle) return "バトル中は使用できません"
-    return null
+    return checkMainTimingError(state, pid)
 }
 
 // コスト支払いの妥当性検証。paySources 未指定・空ならリザーブのみで cost を賄えるか見る。
@@ -703,16 +700,10 @@ function validateSummonHandDiscard(
 // バトル中に手札のカードを使うときの共通検証（フラッシュマジック・神速召喚・kind:"handActivated" の3者で共有。BS15_PLAN.md §7.2）。
 // 優先権を持つプレイヤーのみ／lockFlash 適用中は使えない
 export function validateHandFlash(state: GameState, pid: PlayerId, cardType?: CardType, fromHand = true): string | null {
-    if (!state.isFlashTiming) return "フラッシュタイミングではありません"
-    if (pid !== state.priorityPlayer) return "現在フラッシュの優先権がありません"
-    if (isFlashLockedFor(state, pid, cardType, fromHand)) {
-        return "効果により、フラッシュで手札のカードを使用できません"
-    }
-    return null
+    return checkHandFlashTimingError(state, pid, cardType, fromHand)
 }
 
-// 手札から使うフラッシュ（kind:"handActivated"）の検証。バトル中の共通判定は validateHandFlash に任せ、
-// ここは手札に実在するかとタイミング（phase一致）だけを見る
+// 手札から使う効果（kind:"handActivated"）の検証。タイミング判定は shared/magicTiming.ts の handAbilityTimingError を画面と共有する
 export function validateUseHandAbility(
     state: GameState,
     pid: PlayerId,
@@ -730,18 +721,13 @@ export function validateUseHandAbility(
     if (effect.phase !== undefined && state.phase !== effect.phase) {
         return "このステップでは使用できません"
     }
-    if (effect.timing === "flash") {
-        if (!state.battle) return "フラッシュタイミングではありません"
-        // Q999：スピリットカードの【アクセル】はスピリットの効果。cardType を渡してマジック限定のフラッシュ制限は掛けない
-        const flashError = validateHandFlash(state, pid, card.type)
-        if (flashError) return flashError
-    } else if (effect.timing === "main") {
-        const mainError = checkMainTiming(state, pid)
-        if (mainError) return mainError
-    } else {
+    if (effect.timing !== "flash" && effect.timing !== "main") {
         const exhaustive: never = effect.timing
         throw new Error(`未対応の handActivated timing: ${String(exhaustive)}`)
     }
+    // Q999：スピリットカードの【アクセル】はスピリットの効果。cardType を渡してマジック限定のフラッシュ制限は掛けない
+    const timingError = handAbilityTimingError(state, pid, effect.timing, card.type)
+    if (timingError) return timingError
     if ("discardSelf" in effect.cost) {
         if (!canDiscardHand(state, pid)) return "手札を破棄できません"
     } else if ("pay" in effect.cost) {
