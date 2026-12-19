@@ -179,8 +179,10 @@ export function fireFieldEventTriggers(
         // event: "ownSpiritReducedLife" 限定：アタックによるライフ減少か（battleResolve のライフダメージの段だけが載せる。
         // byAttackOnly の判定に使う。効果による減少の発火点は載せない。BS29-X05）
         byAttack?: boolean
-        // event: "coresGainedFromVoid" | "lifeCorePlaced" 限定：コアが増えた側（subjectSide はこの陣営で判定する）
+        // event: "coresGainedFromVoid" | "lifeCorePlaced" | "anyHandAdded" 限定：コア／手札が増えた側（subjectSide はこの陣営で判定する）
         gainerPid?: PlayerId
+        // event: "anyHandAdded" 限定：手札が増えた直後の手札枚数（handCountAtLeast の判定に使う。N3・BS35-X06）
+        handCountAfter?: number
         // event: "anyEffectDrewAtLeastTwo" 限定：2枚以上引かせた効果の持ち主（returnFieldAndHandToDeckBottom へ結ぶ）
         effectOwnerPid?: PlayerId
         // この出来事をきっかけに条件を満たすバーストの発動を止める対象陣営（F10）
@@ -454,8 +456,8 @@ export function fireFieldEventTriggers(
                 const partner = findSpiritAny(state, targetInstanceId)
                 if (!partner || !battlePartnerMatchesKinds(partner.inst)) continue
             }
-            // コア増加イベントの主体は「コアが増えた側」（selfOverride を持たない）
-            const gainerEvent = event === "coresGainedFromVoid" || event === "lifeCorePlaced" || event === "soulCorePlaced"
+            // コア／手札増加イベントの主体は「増えた側」（selfOverride を持たない）
+            const gainerEvent = event === "coresGainedFromVoid" || event === "lifeCorePlaced" || event === "soulCorePlaced" || event === "anyHandAdded"
             if (gainerEvent) {
                 const subjectPid = event === "soulCorePlaced" ? eventInfo?.soulCoreOwnerPid : eventInfo?.gainerPid
                 if (effect.subjectSide === "own" && subjectPid !== pid) continue
@@ -498,6 +500,7 @@ export function fireFieldEventTriggers(
                 }
             }
             if (effect.byAnyEffectOnly && eventInfo?.causePid === undefined) continue
+            if (effect.handCountAtLeast !== undefined && (eventInfo?.handCountAfter === undefined || eventInfo.handCountAfter < effect.handCountAtLeast)) continue
             // ownLifeDamaged・opponentDrewByEffect：発生源の種別（eventInfo.causeType）で絞る。種別が取れなければ発火しない
             if ((event === "ownLifeDamaged" || event === "opponentDrewByEffect") && effect.sourceTypes !== undefined) {
                 if (!effectSourceTypeMatches(effect.sourceTypes, eventInfo?.causeType, eventInfo?.causeExtraTypes)) continue
@@ -979,7 +982,7 @@ export function fireFieldEventTriggers(
                     state,
                     c.actionPid,
                     activationPrompt(e.inst),
-                    bindEventAction(e.effect, bindInfo),
+                    bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined),
                     c.actionSelf,
                     // oncePerTurn／oncePerTurnPerSubject／同時破壊グループの仮消費どれも、断ったときにここで戻す
                     // （revertDestroyGroupUsageは対象キーが無ければ何もしないので常に渡してよい）
@@ -990,7 +993,7 @@ export function fireFieldEventTriggers(
             } else {
                 delete state.effectFizzled
                 // 中の pay が確認で止まったとき、断った／不発で消費を戻せるよう渡す（triggered と同じ）
-                const action = markPays(bindEventAction(e.effect, bindInfo), { onceRevert: { instanceId: e.inst.instanceId, effectId: onceKey } })
+                const action = markPays(bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined), { onceRevert: { instanceId: e.inst.instanceId, effectId: onceKey } })
                 emitEffectNoticeFor(state, c.actionPid, e.inst, e.effect)
                 resolveAction(state, c.actionPid, c.actionSelf, action, c.actionTargetId, c.srcColors, c.srcType, undefined, undefined, c.srcCardId, undefined, undefined, c.srcInstanceId, undefined, paidOf(e) ? true : undefined)
                 // コストを払えないなどで何も起きなかったら、「ターンに1回」／同時破壊グループの消費を戻す（2026-09-16／fix/destroyed-trigger-once）
@@ -1025,7 +1028,7 @@ export function fireFieldEventTriggers(
                 kind: "action" as const,
                 selfInstanceId: c.actionSelf.instanceId,
                 ...frameWaitingEvent(related, subjectOf(e)),
-                action: claimsAtResolve(e) ? markPays(bindEventAction(e.effect, bindInfo), { onceRevert: { instanceId: e.inst.instanceId, effectId: onceKey } }) : bindEventAction(e.effect, bindInfo),
+                action: claimsAtResolve(e) ? markPays(bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined), { onceRevert: { instanceId: e.inst.instanceId, effectId: onceKey } }) : bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined),
                 actorPid: c.actionPid,
                 levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id },
                 ...(claimsAtResolve(e) ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id, ...(onceKey !== e.effect.id ? { key: onceKey } : {}) } } : {}),
@@ -1159,7 +1162,34 @@ export function notifyHandGained(
                   ...(cause?.causeColors !== undefined ? { causeColors: cause.causeColors } : {}),
               }
             : undefined
+    const handCountAfter = state.players[gainerPid].hand.length
     fireFieldEventTriggers(state, opponentOf(gainerPid), "opponentHandAdded", undefined, undefined, undefined, count, info)
+    // N3（BS35-X06-2）：お互いの手札が増えた出来事（ドローステップ含む・増えた後の手札枚数と対象 pid を引数で渡す）
+    const anyHandInfo = {
+        ...(info ?? {}),
+        gainerPid,
+        handCountAfter,
+    }
+    const anyHandItems: CollectedTrigger[] = []
+    for (const fieldPid of [state.turnPlayer, opponentOf(state.turnPlayer)] as PlayerId[]) {
+        if (state.winner) break
+        fireFieldEventTriggers(state, fieldPid, "anyHandAdded", undefined, undefined, undefined, count, anyHandInfo, undefined, undefined, undefined, true, anyHandItems)
+    }
+    if (anyHandItems.length > 0 && !state.winner) {
+        const holdFor = derivedHoldId(state, "anyHandAdded")
+        if (holdFor !== undefined) {
+            holdDerived(state, holdFor, anyHandItems)
+        } else if (state.pendingChoice) {
+            pushResumeFrames(state, anyHandItems.map((i) => i.frame))
+        } else {
+            resolveInOrder(state, anyHandItems, {
+                skip: (i) => i.skip?.() === true,
+                resolve: (i) => i.run(),
+                frame: (i) => i.frame,
+                askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
+            })
+        }
+    }
 }
 
 // 手札からカードが離れたプレイヤー(pid)の相手側フィールドから発火する内部関数（BS39-X06 Lv3）。
@@ -1269,8 +1299,9 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
 function bindEventAction(
     effect: { action: EffectAction; placedPick?: CardPick },
     eventInfo: { eventTargetIds?: string[]; vanished?: boolean; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[]; effectOwnerPid?: PlayerId; burstColors?: Color[]; openedCostTotal?: number; keywordTrashedCardIds?: string[] } | undefined,
+    handGainerPid?: PlayerId,
 ): EffectAction {
-    const bound = withBurstColor(withEffectOwnerPid(
+    const bound = withHandGainerPid(withBurstColor(withEffectOwnerPid(
         withDestroyedGroupIds(
             withDiscardedCard(
                 withEventSubjectCost(
@@ -1282,13 +1313,29 @@ function bindEventAction(
             eventInfo?.destroyedGroupIds,
         ),
         eventInfo?.effectOwnerPid,
-    ), eventInfo?.burstColors)
+    ), eventInfo?.burstColors), handGainerPid)
     const action = withOpenedCostTotal(bound, eventInfo?.openedCostTotal)
     const placed = eventInfo?.uTriggerPlacedCardIds
     if (placed !== undefined) return withEventCards(action, placed.filter((id) => matchesPick(id, effect.placedPick ?? {})))
     // その【増食】でトラッシュに置かれたカードすべて（BS36-X05。#1567）
     const trashed = eventInfo?.keywordTrashedCardIds
     return trashed === undefined ? action : withEventCards(action, trashed)
+}
+
+// anyHandAdded（N3・BS35-X06-2）限定：手札が増えた側の pid を、discard(from:"hand", side:"both") の
+// forcedTargetPid へ結んで運ぶ（中断や後回しのフレームを挟んでも対象プレイヤーが失われない）
+function withHandGainerPid(action: EffectAction, pid: PlayerId | undefined): EffectAction {
+    if (pid === undefined) return action
+    const bind = (v: unknown): unknown => {
+        if (Array.isArray(v)) return v.map(bind)
+        if (v === null || typeof v !== "object") return v
+        const o = v as Record<string, unknown>
+        const out: Record<string, unknown> = {}
+        for (const [k, x] of Object.entries(o)) out[k] = bind(x)
+        if (out.type === "discard" && out.from === "hand" && out.side === "both" && out.forcedTargetPid === undefined) out.forcedTargetPid = pid
+        return out
+    }
+    return bind(action) as EffectAction
 }
 
 // if の条件 { burstColor }（「発動したバーストが赤のカードだったら」。BS33-025-2）を、
