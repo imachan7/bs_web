@@ -79,7 +79,7 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
         }
         for (const i of [...idx].sort((a, b) => b - a)) player.hand.splice(i, 1)
         player.reserve -= t.keep - placed - (soulMaintain ? 1 : 0)
-        const insts = cards.map((id, k) => ({ ...createSummoned(state, owner, id, lv[k] ?? summonMinCores(state, owner, getCard(id)), "hand"), noOnSummon: true as const }))
+        const insts = cards.map((id, k) => ({ ...createSummoned(state, owner, id, lv[k] ?? summonMinCores(state, owner, getCard(id)), "hand", undefined, undefined, owner), noOnSummon: true as const }))
         // 維持コアに回した[ソウルコア]は先頭の個体へ置く
         if (soulMaintain && insts[0]) placeSoulCoreOnSummoned(player, insts[0])
         for (const i of insts) placeSummonedOnField(state, owner, i)

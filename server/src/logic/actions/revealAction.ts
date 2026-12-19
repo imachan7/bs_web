@@ -11,7 +11,7 @@ import { askSummonCores, summonPayPlan } from "../summonCores"
 import { askSummonMillCount } from "../summonMillCost"
 import { normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
-import type { CardPick, EffectAction, GameState, Keyword, KeywordResolvedRecord, PlayerId, PlayerState } from "../../type"
+import type { CardInstance, CardPick, EffectAction, GameState, Keyword, KeywordResolvedRecord, PlayerId, PlayerState } from "../../type"
 import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
 import { openedByEntries } from "../keywords/openedBy"
 import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
@@ -20,7 +20,7 @@ import { emitEvent, payAutoPlan, payCost, fireSummonSequence, countSummonThisTur
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
 import { placeDenial, summonDenial } from "../summonGate"
-import { cardFamilies, cardHasFamily, hasKeyword, instHasColor, countSymbols, countNexusesWeighted, battlers, effectSources } from "../../../../shared/rules"
+import { cardFamilies, cardHasFamily, hasKeyword, instHasColor, instanceSymbolUnits, countSymbols, countNexusesWeighted, battlers, effectSources } from "../../../../shared/rules"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { effectiveCost } from "../../../../shared/cost"
@@ -95,7 +95,7 @@ export function isSpiritCardInHand(state: GameState, pid: PlayerId, cardId: stri
 // selfCardId＝発生源のカード（differentNameFromSelf の比較相手）
 // state・pid＝ゾーンのカードに対する付与を読むときに渡す（F6① nameAsGrant・F6② handAsSpiritCard）。
 // 渡さない呼び出しは従来どおりカード印刷だけで判定する
-export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number, selfCardId?: string, state?: GameState, pid?: PlayerId): boolean {
+export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number, selfCardId?: string, state?: GameState, pid?: PlayerId, selfInstance?: CardInstance | null): boolean {
     if (!pick) return true
     const card = getCard(id)
     if (pick.differentNameFromSelf === true && selfCardId !== undefined && card.name === getCard(selfCardId).name) return false
@@ -118,7 +118,13 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     }
     if (pick.familyAll !== undefined && !pick.familyAll.every((f) => fams.includes(f))) return false
     if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((c) => card.colors.includes(c))) return false
-    if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, state, pid))) return false
+    // F19（BS35-071-3）：発生源（合体スピリットならブレイヴ込み）が現在持つシンボルの色のいずれかと同じ色
+    if (pick.sameColorAsSelfSymbols === true) {
+        if (!selfInstance) return false
+        const symColors = new Set(instanceSymbolUnits(selfInstance).flat())
+        if (symColors.size === 0 || !card.colors.some((c) => symColors.has(c))) return false
+    }
+    if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, state, pid, selfInstance))) return false
     if (pick.noBurst === true && card.effects.some((e) => e.kind === "burst")) return false
     if (pick.hasWhileCombined === true && !card.effects.some((e) => "whileCombined" in e && e.whileCombined !== undefined)) return false
     if (pick.hasTrigger !== undefined && !card.effects.some((e) => e.kind === "triggered" && e.trigger === pick.hasTrigger)) return false
@@ -395,7 +401,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 placedFromField = payCost(state, owner, cost, action.placeCores === undefined ? ctx.paySources : undefined, maintain)
             }
             player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
-            const inst = createSummoned(state, owner, cardId, maintain, action.summonedFrom ?? "deck", action.summonedBy, action.exhausted)
+            const inst = createSummoned(state, owner, cardId, maintain, action.summonedFrom ?? "deck", action.summonedBy, action.exhausted, owner)
             record?.summonedInstanceIds.push(inst.instanceId)
             record?.arrivedInstanceIds.push(inst.instanceId)
             if (soulMaintain) placeSoulCoreOnSummoned(player, inst)

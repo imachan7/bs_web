@@ -132,7 +132,7 @@ function readEffectDefDeclared(): Map<string, Set<string>> {
         throw new Error("validate-cards: types/effectDef.ts の EffectDef を読み取れませんでした（検査を追随させてください）")
     }
     const declared = new Map<string, Set<string>>()
-    for (const block of typeSrc.split("\n    | {")) {
+    for (const block of typeSrc.split(/\n    \| \(?\{/)) {
         const kindLine = /kind:\s*("[^"]+"(?:\s*\|\s*"[^"]+")*)/.exec(block)
         if (!kindLine?.[1]) continue
         const keys = new Set<string>()
@@ -959,6 +959,17 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
         if (typeof lv !== "number" || !Number.isInteger(lv) || lv < 1) add(cardId, "sourceKeepLevel は1以上の整数で書く")
         else if (levels !== undefined && !levels.some((l) => l.level === lv)) add(cardId, `sourceKeepLevel ${lv} はこのカードに無い Lv（下限が無言で効かなくなる）`)
         if ("reserveOnly" in obj) add(cardId, "sourceKeepLevel と reserveOnly は併用できない（reserveOnly が勝ち、下限が無言で消える）")
+    }
+    if (obj["kind"] === "symbolFix" && "symbols" in obj) {
+        // 多色配列固定（BS35 F12）：空配列・単色系や写し系との併用をデータ段階で閉じる
+        const syms = obj["symbols"]
+        const validColors = new Set(["red", "purple", "green", "white", "yellow", "blue"])
+        if (!Array.isArray(syms) || syms.length === 0 || !syms.every((c) => typeof c === "string" && validColors.has(c))) {
+            add(cardId, "symbolFix の symbols は6色の非空配列で書く")
+        }
+        for (const k of ["color", "count", "copyFromSource", "designatedColorOnSummon"]) {
+            if (k in obj) add(cardId, `symbolFix の symbols と ${k} は併用できない`)
+        }
     }
     if (obj["kind"] === "symbolFix" && "designatedColorOnSummon" in obj) {
         // 指定色シンボル（BSC29-014）は召喚の軽減の間だけの形。組み合わせをデータ段階で閉じる
@@ -2140,7 +2151,9 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
                     || (a["type"] === "refresh" && a["all"] !== true && a["anySide"] !== true && a["target"] === undefined && a["eventTargetOnly"] !== true && a["upTo"] !== true && a["countCounter"] === undefined && (a["count"] === undefined || typeof a["count"] === "number") && a["thenLevelUpThisTurn"] !== true && a["thenBpIfCombined"] === undefined && a["thenCantAttackThisTurn"] !== true && a["recordOnlyRefreshed"] !== true)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "refresh" && thenObj["all"] !== true && thenObj["anySide"] !== true && thenObj["target"] === undefined && thenObj["eventTargetOnly"] !== true && thenObj["upTo"] !== true && thenObj["countCounter"] === undefined && (thenObj["count"] === undefined || typeof thenObj["count"] === "number") && thenObj["thenLevelUpThisTurn"] !== true && thenObj["thenBpIfCombined"] === undefined && thenObj["thenCantAttackThisTurn"] !== true && thenObj["recordOnlyRefreshed"] !== true)
                     || (a["type"] === "moveCards" && a["dest"] === "summon" && (a["from"] === "hand" || a["from"] === "trash") && a["count"] === 1 && a["picks"] === undefined && a["alsoFrom"] === undefined && a["combineToEach"] === undefined && a["side"] === undefined && a["chooserIsTarget"] !== true && a["pay"] === undefined)
-                if (!ok) out.push({ cardId, message: "simultaneous の中には destroy{all}・destroy{target:self}・destroy{side:own,count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:only,count:数}・if の then の destroyBrave（単体選択）・if の then の destroy{nexus:only,count:数}・if の then の相手側を選ぶ destroy{count:数}・相手側を選ぶ exhaust{count:数}・自分のスピリットを選ぶ refresh・moveCards{from:hand|trash,dest:summon,count:1} と return メンバー（return{to:deckBottom,leaveCount}・if の then の return） だけ書ける" })
+                    || (a["type"] === "placeCores" && a["from"] === "void" && a["to"] === "spirit" && (a["target"] === undefined || a["target"] === "one") && typeof a["count"] === "number" && a["targets"] === undefined && a["targetsCounter"] === undefined && a["anyField"] !== true && a["anySide"] !== true && a["spread"] !== true && a["upTo"] !== true && a["fillTo"] === undefined && a["upToLevel"] === undefined && a["andThen"] === undefined)
+                    || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "placeCores" && thenObj["from"] === "void" && thenObj["to"] === "spirit" && (thenObj["target"] === undefined || thenObj["target"] === "one") && typeof thenObj["count"] === "number" && thenObj["targets"] === undefined && thenObj["targetsCounter"] === undefined && thenObj["anyField"] !== true && thenObj["anySide"] !== true && thenObj["spread"] !== true && thenObj["upTo"] !== true && thenObj["fillTo"] === undefined && thenObj["upToLevel"] === undefined && thenObj["andThen"] === undefined)
+                if (!ok) out.push({ cardId, message: "simultaneous の中には destroy{all}・destroy{target:self}・destroy{side:own,count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:only,count:数}・if の then の destroyBrave（単体選択）・if の then の destroy{nexus:only,count:数}・if の then の相手側を選ぶ destroy{count:数}・相手側を選ぶ exhaust{count:数}・自分のスピリットを選ぶ refresh・moveCards{from:hand|trash,dest:summon,count:1}・placeCores{from:void,to:spirit,target:one,count:数} と return メンバー（return{to:deckBottom,leaveCount}・if の then の return） だけ書ける" })
             }
         }
         for (const v of Object.values(r)) walk(v, cardId)

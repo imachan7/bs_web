@@ -487,7 +487,7 @@ export function fireFieldEventTriggers(
             // currentEffectSource が無い＝効果によらない増加（ドローステップ等）では発火しない。
             // opponentSpiritExhaustedByOwnSpiritEffect＝疲労させた効果の種別（eventInfo.causeType）の絞り込み。
             // 省略時はスピリット/ブレイヴの効果だけ（マジックで疲労させても発火しない）
-            if (effect.sourceTypes !== undefined && event !== "opponentSpiritExhaustedByOwnSpiritEffect" && event !== "opponentSpiritCoresEmptied" && event !== "opponentSpiritCoresToReserve" && event !== "ownLifeDamaged") {
+            if (effect.sourceTypes !== undefined && event !== "opponentSpiritExhaustedByOwnSpiritEffect" && event !== "opponentSpiritCoresEmptied" && event !== "opponentSpiritCoresToReserve" && event !== "ownLifeDamaged" && event !== "opponentDrewByEffect") {
                 // 遅れて出す手札増加（BS33-028-2）は控えた原因（causePid/causeType）で判定する。
                 // 確定時点の currentEffectSource は破壊した側の効果を指しているため、そのままでは誤判定になる
                 if (event === "opponentHandAdded" && eventInfo?.causeType !== undefined) {
@@ -498,8 +498,8 @@ export function fireFieldEventTriggers(
                 }
             }
             if (effect.byAnyEffectOnly && eventInfo?.causePid === undefined) continue
-            // ownLifeDamaged：アタックならアタッカー、効果なら発生源の種別（eventInfo.causeType）。種別が取れなければ発火しない
-            if (event === "ownLifeDamaged" && effect.sourceTypes !== undefined) {
+            // ownLifeDamaged・opponentDrewByEffect：発生源の種別（eventInfo.causeType）で絞る。種別が取れなければ発火しない
+            if ((event === "ownLifeDamaged" || event === "opponentDrewByEffect") && effect.sourceTypes !== undefined) {
                 if (!effectSourceTypeMatches(effect.sourceTypes, eventInfo?.causeType, eventInfo?.causeExtraTypes)) continue
             }
             if (event === "opponentSpiritExhaustedByOwnSpiritEffect" || event === "opponentSpiritCoresEmptied" || event === "opponentSpiritCoresToReserve") {
@@ -780,6 +780,7 @@ export function fireFieldEventTriggers(
                     burstActivatedByType: eventInfo?.burstActivatedByType,
                     burstCost: eventInfo?.burstCost,
                     lifeReduced: eventInfo?.lifeReduced,
+                    whileCombined: effect.whileCombined,
                 })
             ) continue
             // repeatPerCount（バラン・バラン「置かれるたび」）: 実破棄枚数ぶんアクションを繰り返す。
@@ -1247,7 +1248,7 @@ export function notifyNexusDeployed(state: GameState, ownerPid: PlayerId): void 
 // 経路ごとに2行書くと同じ呼び忘れが再発するので、配置の経路はすべてこの1本を通す。
 // **破壊されたネクサスの復活（destroy.ts）とスピリット化の解除（PhaseManager）は「配置」ではない**ので、
 // ここは通さず notifyNexusDeployed だけを呼ぶ（2026-08-28 ユーザー判断）
-export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: CardInstance, fromHand?: boolean): void {
+export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: CardInstance, fromHand?: boolean, paidWithSoulCore?: boolean): void {
     // ネクサスの『このネクサスの配置時』は `onDeploy`。スピリットの『召喚時』（onSummon）とは
     // **別のカテゴリ**なので分けている（SEMANTICS_AUDIT.md §3.17）。
     // `fireSummonTrigger` を通さないのは、そこで見ている noSummonTriggerByCost（コストの低い
@@ -1259,7 +1260,7 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
         notifyNexusDeployed(state, ownerPid)
         return
     }
-    fireTrigger(state, ownerPid, inst, "onDeploy", undefined, undefined, undefined, undefined, fromHand === true)
+    fireTrigger(state, ownerPid, inst, "onDeploy", undefined, undefined, undefined, undefined, fromHand === true, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore)
     notifyNexusDeployed(state, ownerPid)
 }
 

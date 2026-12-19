@@ -482,7 +482,7 @@ export function applySpiritMillFreeSummon(
     // 召喚コストは無料だが、Lv1 に要るコアは通常の召喚と同じくリザーブから置く（フィールドのコアで賄えたぶんは除く）
     const cores = soulMaintain ? maintain : Math.min(maintain - placed, player.reserve) + placed
     player.reserve -= cores - placed - (soulMaintain ? 1 : 0)
-    const inst = createSummoned(state, info.pid, info.cardId, cores, "trash")
+    const inst = createSummoned(state, info.pid, info.cardId, cores, "trash", undefined, undefined, info.pid)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     // デッキ破棄からの無償召喚持ちは現行データではスピリットのみ（【不死】と同じ扱い。#1476）
     placeSummonedOnField(state, info.pid, inst)
