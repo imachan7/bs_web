@@ -1702,6 +1702,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasJugekiOnBlockReplace`（fn）：持ち主のスピリットの【呪撃】が『ブロック時』へ差し替えられているか（BS06カウンターカース）。
 - `applyJugekiCoreToVoid`（fn）：魔影街Lv1（kind:"jugekiCoreToVoid"）：アタッカー側のフィールドに発生源がある間、
 
+## server/src/logic/keywords/keywordRepeat.ts
+
+- `isRepeatableKeyword`（fn）：もう1度の対象になるキーワード。ほかのラベル付きキーワードは解決の包み方（召喚したか等）が
+- `keywordEntries`（fn）：inst（合体中のブレイヴを含む）が今のLvで持つ、そのキーワードのラベル付きエントリ。
+- `wrapKeywordAction`（fn）：キーワードの解決を「もう1度」の判定で包む。通常の誘発・fireEffect のどちらから発揮しても通す。
+- `fireKeyword`（fn）：inst のキーワードを発揮する。confirm は「オープンできる」の確認をここで出すか
+
 ## server/src/logic/keywords/keywordResolved.ts
 
 - `isResolvedKeyword`（fn）：解決完了の出来事を起こすキーワード。ほかのラベル付きキーワードは解決の包み方
@@ -1714,6 +1721,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `keywordRevealRestMod`（fn）：E：そのキーワードの「残りを破棄」の置き換え。複数あっても最初に見つかった1つだけ効く
 - `keywordSummonRefreshed`（fn）：H：そのキーワードの召喚の exhausted を打ち消して回復状態で召喚するか
 - `summonExhaustedAfterMods`（fn）：moveCards の召喚で実際に疲労状態にするか。summonedBy がキーワード名のときだけ H を読む
+
+## server/src/logic/keywords/keywordSummonReport.ts
+
+- `KeywordThenRepeat`（型）
+- `KeywordWrapReport`（型）
+- `beginKeywordWrap`（fn）
+- `endKeywordWrap`（fn）
+- `noteKeywordSummoned`（fn）：そのキーワードの召喚が実際に起きた（召喚した個体が出た）ことの報告。
+- `noteKeywordThenRepeat`（fn）：残りを手札に加えたことで「もう1度」が決まったことの報告（keywordRevealRest thenRepeat）
 
 ## server/src/logic/keywords/kidoTargetAll.ts
 
@@ -2252,7 +2268,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/triggers.ts
 
-- `summonedByBurst`（fn）：selfInstance が持つ、指定イベントの誘発効果を実行する。
+- `summonedByBurst`（fn）
 - `fireSummonTrigger`（fn）：『このスピリットの召喚時』効果の発火。解決中だけ GameState.resolvingSummonTriggerPid を立て、
 - `hasGrantedSummonTrigger`（fn）：付与された『召喚時』（継続付与・この個体への一時付与）があるか。効果の中の召喚で、誘発しない件を列に積まないための先読み
 - `revertOncePerTurn`（fn）：「ターンに1回」の消費を戻す（発揮しなかったと分かったとき）。GameEngine の revertActivatedUse の誘発版
@@ -2471,6 +2487,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MoveCardsSummonAction`（型）
 - `MoveCardsOtherAction`（型）
 - `MoveCardsAction`（型）
+- `FireEffectAction`（型）
 - `EffectAction`（型）
 
 ## server/src/types/effectCounter.ts

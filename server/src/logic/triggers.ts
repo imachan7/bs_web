@@ -15,6 +15,7 @@ import { unknownCondition } from "../../../shared/unknownCondition"
 import { markPays } from "./actions/pay"
 import { wrapWithRepeat } from "./actions/combinedAttackRepeat"
 import { isResolvedKeyword, wrapKeywordResolved } from "./keywords/keywordResolved"
+import { isRepeatableKeyword, wrapKeywordAction } from "./keywords/keywordRepeat"
 import type {
     CardInstance, EffectAction, EffectDef, GameState, PlayerId,
     ResolvedTargetFilter, ResumeFrame, TimedContent,
@@ -144,6 +145,13 @@ export { resolveMagicEffects, MAGIC_REPEAT_OPTIONS, applyMagicRepeatChoice } fro
 // battleRole はバトルの結果で起きる誘発のとき、selfInstance がアタッカーかブロッカーか。
 // 見出し（heading）を持つエントリはその側で発揮するときだけ発火する（shared/rules/effectHeading.ts）。
 // バーストの効果による、owner 側の召喚か（burstSummonOnly の判定。BS17-044）
+// 【フレンド】【増食】の解決の包み。もう1度（keywordRepeat。§4.2 D）が外側、
+// 解決完了の出来事（ownKeywordResolved。§4.2 F）が内側で、出来事は発揮1回ごとに起こる
+function wrapKeywordResolution(action: EffectAction, keyword: Keyword | undefined, inst: CardInstance): EffectAction {
+    const inner = isResolvedKeyword(keyword) ? wrapKeywordResolved(action, keyword, inst.instanceId) : action
+    return isRepeatableKeyword(keyword) ? wrapKeywordAction(inner, keyword, inst) : inner
+}
+
 export function summonedByBurst(state: GameState, owner: PlayerId): boolean {
     return state.currentEffectSource?.burst === true && state.currentEffectSource.pid === owner
 }
@@ -381,8 +389,7 @@ export function fireTrigger(
         }
             const actOf = (a: EffectAction): EffectAction => {
                 const stamped = event === "onAttack" ? stampOnAttackMill(a) : a
-                // 【フレンド】【増食】は解決完了の出来事（ownKeywordResolved）の判定で包む（#1567）
-                return isResolvedKeyword(effect.keyword) ? wrapKeywordResolved(stamped, effect.keyword, selfInstance.instanceId) : stamped
+                return wrapKeywordResolution(stamped, effect.keyword, selfInstance)
             }
             // 「〜できる」（optional）は実対戦では発動可否をプレイヤーに確認する。
             // interactiveTargets=false（テスト）では従来どおり常に発動する
@@ -428,7 +435,7 @@ export function fireTrigger(
         }
         const target = effect.eventTarget === "ignore" ? undefined : targetInstanceId
         const stamped = event === "onAttack" ? stampOnAttackMill(effect.action) : effect.action
-        const raw = isResolvedKeyword(effect.keyword) ? wrapKeywordResolved(stamped, effect.keyword, selfInstance.instanceId) : stamped
+        const raw = wrapKeywordResolution(stamped, effect.keyword, selfInstance)
         return {
             kind: "action",
             selfInstanceId: selfInstance.instanceId,
@@ -712,7 +719,7 @@ function collectGrantedTriggerActions(
                                 blockedByDirectedTarget: undefined,
                             })
                         ) continue
-                        actions.push({ action: isResolvedKeyword(e.keyword) ? wrapKeywordResolved(e.action, e.keyword, selfInstance.instanceId) : e.action })
+                        actions.push({ action: wrapKeywordResolution(e.action, e.keyword, selfInstance) })
                         noteCoverage(effect, "effectGrant")
                     }
                 }
@@ -732,9 +739,9 @@ function collectGrantedTriggerActions(
                 // 付与誘発のターン1回（BS29-X01。Q5189）：受け手個体ごとに、付与エントリの id をキーに記録する。
                 // 使用済みなら候補に出さない（記録と巻き戻しは解決側＝fireTrigger の resolveGranted／grantedFrame）
                 if (isOnceUsed(state, owner, selfInstance, { id: effect.id }, "triggeredUsedTurn")) continue
-                actions.push({ action: isResolvedKeyword(body) ? wrapKeywordResolved(effect.granted.action, body, selfInstance.instanceId) : effect.granted.action, grantId: effect.id })
+                actions.push({ action: wrapKeywordResolution(effect.granted.action, body, selfInstance), grantId: effect.id })
             } else {
-                actions.push({ action: isResolvedKeyword(body) ? wrapKeywordResolved(effect.granted.action, body, selfInstance.instanceId) : effect.granted.action })
+                actions.push({ action: wrapKeywordResolution(effect.granted.action, body, selfInstance) })
             }
         }
     }

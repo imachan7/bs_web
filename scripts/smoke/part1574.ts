@@ -75,11 +75,11 @@ assert(handleAction(s, pc.pid, { type: "resolveChoice"}) === null, `${label}: �
 continue
 }
 const opt = pc.options?.includes("発動する")? "発動する": pc.options?.[0]
-assert(handleAction(s, pc.pid, { type: "resolveChoice", option: opt}) === null, `${label}: 選択肢に答える（${pc.prompt}）`)
+assert(handleAction(s, pc.pid, { type: "resolveChoice", option: opt ?? ""}) === null, `${label}: 選択肢に答える（${pc.prompt}）`)
 } else if (pc.kind === "card") {
-assert(handleAction(s, pc.pid, { type: "resolveChoice", cardIndex: pc.cardIndices?.[0]}) === null, `${label}: カードを選ぶ（${pc.prompt}）`)
+assert(handleAction(s, pc.pid, { type: "resolveChoice", cardIndex: pc.cardIndices?.[0] ?? 0}) === null, `${label}: カードを選ぶ（${pc.prompt}）`)
 } else if (pc.kind === "target") {
-assert(handleAction(s, pc.pid, { type: "resolveChoice", targetInstanceId: pc.candidates?.[0]}) === null, `${label}: 対象を選ぶ（${pc.prompt}）`)
+assert(handleAction(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates?.[0] ?? ""}) === null, `${label}: 対象を選ぶ（${pc.prompt}）`)
 } else {
 assert(false, `${label}: 想定外の選択待ち ${pc.kind}`)
 break
@@ -219,6 +219,24 @@ settle(s, "8")
 assert(s.players.p1.deck[0] === COST8, "8: オープンしたカード（コスト8）はデッキの上に戻った")
 assert(!s.players.p2.field.spirits.some((i) => i.cardId === COST8), "8: コスト8（オープンした合計以下）は手札に戻された")
 assert(s.players.p2.hand.includes(COST8), "8: コスト8は相手の手札にある")
+})
+
+console.log("=== 9. ownKeywordResolved：もう1度の発揮でも1回ごとに起こる（keywordRepeat の内側） ===")
+// BSC28-017 Lv2：このスピリットの【フレンド】発揮後、もう1度だけ発揮する。
+// 1回目（コスト8をオープン）でコスト8、2回目（コスト7をオープン）でコスト7が戻る
+withEntry(VANILLA, RETURN_BY_OPENED_TOTAL_FRIEND, () => {
+const s = game("1574-repeat-resolved", ["PX14-03", "BSC28-X01"])
+s.phase = "attack"
+put(s, "p1", VANILLA, 1)
+const tenma = put(s, "p1", "BSC28-017", 2) // Lv2
+put(s, "p2", COST8, 1)
+put(s, "p2", COST7, 1)
+fireTrigger(s, "p1", tenma, "onAttack")
+settle(s, "9")
+assert(s.players.p1.field.spirits.some((i) => i.cardId === "PX14-03"), "9: 1回目でコスト8の詩姫が召喚された")
+assert(s.players.p1.field.spirits.some((i) => i.cardId === "BSC28-X01"), "9: 2回目でコスト7の詩姫が召喚された")
+assert(!s.players.p2.field.spirits.some((i) => i.cardId === COST8), "9: 1回目の合計8でコスト8が手札に戻された")
+assert(!s.players.p2.field.spirits.some((i) => i.cardId === COST7), "9: 2回目の合計7でコスト7が手札に戻された")
 })
 
 console.log("すべてのチェックに合格しました 🎉（part1574）")
