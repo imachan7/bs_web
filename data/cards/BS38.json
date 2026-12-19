@@ -3669,5 +3669,83 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS38-CP02",
+    "name": "超・風魔神",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異魔神",
+      "戦騎"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n左右合体条件：コスト4以上\n【左合体中/右合体中】『このスピリットのアタック時』\n相手のバーストは発動できない。\n【ダブルドライブ】さらに、このブレイヴの左右に系統：「神皇」を持つスピリットが合体している間、\n相手は手札のカードを使用できない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 4
+      }
+    },
+    "effects": [
+      {
+        "id": "BS38-CP02-e1",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "attacker"
+        }
+      },
+      {
+        "id": "BS38-CP02-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "keyword": "doubleDrive",
+        "condition": {
+          "braveBothSlots": {
+            "family": "神皇"
+          }
+        },
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "handCards",
+          "role": "attacker"
+        }
+      }
+    ]
   }
 ]

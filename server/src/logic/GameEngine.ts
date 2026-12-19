@@ -157,6 +157,7 @@ import { doResolveChoice } from "./choice"
 import { trashSpiritStateBravesWhenForbidden } from "./braveConditionGate"
 import { settleRuleProcessing } from "./ruleProcessing"
 import { resolveBattle, resolveDirectedBlock, resolveLifeDamage } from "./battleResolve"
+import { tryTosshinChainBlock } from "./keywords/tosshin"
 import { resolveForcedBlock } from "./forcedBlock"
 import { markOnceNameUsed } from "./oncePerTurn"
 import { doActivateAbility } from "./activateAbility"
@@ -1959,6 +1960,10 @@ function doPass(state: GameState, pid: PlayerId): string | null {
         // マジックミラーが写せるのは「このフラッシュタイミングで」相手が直前に使用したマジックなので、タイミングが閉じた時点で記録も切る。
         // 無いとフラッシュ①で使われたマジックを②で写せてしまう
         delete state.lastMagicCast
+        if (state.battle && state.battle.tosshin?.nextTargetId !== undefined) {
+            // 【突進】（Q5962）：フラッシュ中の効果でブロッカーが破壊され次の指定先があるなら、バトル解決へ進まずブロック宣言へ戻る
+            if (tryTosshinChainBlock(state)) return null
+        }
         if (state.battle && state.battle.blockerInstanceId) {
             // ブロック後のフラッシュ終了 → バトルを解決する
             resolveBattle(state)

@@ -88,3 +88,19 @@ export function imajinSwapTargetSlot(board: Board, pid: PlayerId, braveInstanceI
 export function canSwapImajinSlot(board: Board, pid: PlayerId, braveInstanceId: string): boolean {
     return imajinSwapTargetSlot(board, pid, braveInstanceId) !== null
 }
+
+// 異魔神ブレイヴに合体しているホストの「もう片方の枠」に合体しているホストを返す（2体合体していなければ null）。
+// 1体のスピリットは異魔神ブレイヴ1つとしか合体できない（Q577）ため、left/right の参照は高々1件。
+export function imajinPartnerHost(
+    player: BoardPlayer,
+    host: CardInstance,
+): CardInstance | null {
+    const ref = (host.braveRefs ?? []).find((r) => r.slot === "left" || r.slot === "right")
+    if (!ref) return null
+    const otherSlot: "left" | "right" = ref.slot === "left" ? "right" : "left"
+    return (
+        battlers(player).find((h) =>
+            (h.braveRefs ?? []).some((r) => r.instanceId === ref.instanceId && r.slot === otherSlot),
+        ) ?? null
+    )
+}

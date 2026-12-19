@@ -7,7 +7,7 @@ import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { battlerKind, battlers, effectSourceTypeMatches, instIsCombined, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { battlerKind, battlers, effectSourceTypeMatches, handCardBanned, instIsCombined, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
 import { millDeck } from "./zones/mill"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
@@ -46,6 +46,7 @@ import { isTokenCard } from "../../../shared/cardDb"
 import { trashUnderCards } from "./zones/underCards"
 import { leaveField, removeFromField } from "./leaveField"
 import { collectBattleOutcomeTriggers, collectBattleOpponentLeftTriggers, collectNormalBattleOpponentLeftTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
+import { collectTosshinTriggers } from "./keywords/tosshin"
 import { awakenVanishHandItems, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 export { tryFreeSummonOnHandDiscard, tryHandFreeSummonOnLifeDamaged, applyHandFreeSummon, declineHandFreeSummon, tryAttackEndedZoneFreeSummon, ownSummonedHandItems, uTriggerGuardedHandItems, deckMillHandItems, resolveHandFreeSummon, resolveAttackEndedZoneFreeSummonInternal } from "./handFreeSummon"
 import type { BattleWinner } from "./battleOutcomeTriggers"
@@ -481,7 +482,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
         const seen: Record<string, number> = {}
         for (let i = 0; i < player.hand.length; i++) {
             const cardId = player.hand[i]
-            if (cardId === undefined || zoneSpiritEffectsDisabled(state, cardId)) continue
+            if (cardId === undefined || zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, ownerPid, cardId) !== null) continue
             const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed")
             if (!effect || effect.kind !== "freeSummonFromHand") continue
             if (effect.byOpponent && !byOpponentEffect) continue
@@ -740,6 +741,10 @@ function collectDestroyTriggers(
     // 通常バトルの相手離脱の誘発（BSC22-071-1・BSC22-X03-2）。コスト支払い消滅は上の late へ積む
     if (!(vanishWaiting?.ownerAction === true && vanishWaiting.effectId === undefined)) {
         collectNormalBattleOpponentLeftTriggers(state, ownerPid, inst, items, battleOutcomeSeen)
+    }
+    // 【突進】（BS36-X06。Q5954・Q5964）：ブロックしたスピリットが破壊されたとき（消滅除く）、破壊待機の列へ次の対象指定を並べる
+    if (vanishWaiting === undefined) {
+        collectTosshinTriggers(state, ownerPid, inst, byBattle, byOpponentEffect, items, battleOutcomeSeen)
     }
     return { pid: opponentOf(ownerPid), event: "opponentSpiritDestroyed", subject: { pid: ownerPid, cardId: inst.cardId }, colors, info: { destroyedBp: effectiveBp(state, ownerPid, inst), costs: instAllCosts(inst) } }
 }

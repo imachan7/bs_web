@@ -1048,9 +1048,13 @@ function checkTimedCounters(cardId: string, node: unknown, add: (cardId: string,
     }
     const obj = node as Record<string, unknown>
     if (obj["type"] === "timedEffect") {
-        for (const c of (obj["content"] as Record<string, unknown>[] | undefined) ?? []) {
+        const contents = (obj["content"] as Record<string, unknown>[] | undefined) ?? []
+        if (contents.some((c) => c["type"] === "symbolAddFromOwn") && (obj["target"] !== "self" || obj["all"] === true || contents.length !== 1)) {
+            add(cardId, "timedEffect の symbolAddFromOwn は target:\"self\" で、content はそれ1つだけにする（ハンドラはこの形しか解決しない）")
+        }
+        for (const c of contents) {
             const counter = c["amountCounter"] as EffectCounter | undefined
-            if (c["type"] === "bp" && counter !== undefined && counter !== "uTriggerHits" && c["countOnce"] !== true && !isAllowedRuleCounter(counter) && !(typeof counter === "object" && "lastTargetBp" in counter)) {
+            if (c["type"] === "bp" && counter !== undefined && counter !== "uTriggerHits" && counter !== "imajinPartnerBp" && c["countOnce"] !== true && !isAllowedRuleCounter(counter) && !(typeof counter === "object" && "lastTargetBp" in counter)) {
                 add(cardId, `timedEffect の BP の数え方 ${JSON.stringify(counter)} は共有層で数え直せない（shared/rules.ts の countAuraCounter に足すか、countOnce を書く）`)
             }
         }

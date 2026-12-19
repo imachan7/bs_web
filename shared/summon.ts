@@ -10,7 +10,7 @@ import type { Board } from "./board"
 import { card } from "./cardDb"
 import { effectiveCost } from "./cost"
 import { braveSlotsUsed, extraCombineCountAllowed } from "./rules/braveExtraCombine"
-import { activeConstraints, cantSpiritStateBrave, timedContentsOn, zoneSpiritEffectsDisabled, isFlashLockedFor, matchesBraveCondition, matchingImajinSlots, imajinFreeSlots, isImajinBrave, summonMinCores, battlers, hostKindOf } from "./rules"
+import { activeConstraints, cantSpiritStateBrave, timedContentsOn, zoneSpiritEffectsDisabled, handCardBanned, isFlashLockedFor, matchesBraveCondition, matchingImajinSlots, imajinFreeSlots, isImajinBrave, summonMinCores, battlers, hostKindOf } from "./rules"
 
 // 召喚（type:"summon"）で場に出せるカードか。
 // **ブレイヴは単体で場に出すとスピリットとして扱われる**ので、こちらも true になる（BRAVE.md §1.1）。
@@ -205,6 +205,8 @@ export function battleSwapSummonCheck(
 ): BattleSwapSummonOption | string {
     const cardId = board.players[pid].hand?.[handIndex]
     if (cardId === undefined) return "手札にカードがありません"
+    const banned = handCardBanned(board, pid, cardId)
+    if (banned) return banned
     const cardData = card(cardId)
     if (cardData.type !== "spirit") return "スピリットカードではありません"
     const swap = zoneSpiritEffectsDisabled(board, cardId) ? undefined : cardData.effects.find((e) => e.kind === "battleSwapSummon")
