@@ -8,9 +8,9 @@ import { noteCoverage } from "../../../../shared/coverage"
 import { cardHasAccel, currentLevel, effectActiveAtLevel, effectSources, handImmuneFor, isMagicCard, soulCoreInZone, trashCardEffectsDisabled } from "../../../../shared/rules"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
 import type { EffectAction, EffectDef, GameState, MagicEntryDef, PlayerId } from "../../type"
-import { getCard, log, opponentOf, pushResumeFrames } from "../GameState"
+import { getCard, log, opponentOf } from "../GameState"
 import { resolveAction } from "../EffectModules"
-import { notifyHandReduced } from "../fieldEventTriggers"
+import { queueHandReduced } from "../fieldEventTriggers"
 import { recordMoved } from "../record"
 import { requestCardChoice, requestChoice } from "../targeting"
 
@@ -191,18 +191,7 @@ const godatsuHandler: ActionHandler<"godatsu"> = (ctx) => {
     oppPlayer.trashCards.push(cardId)
     recordMoved(state, [cardId])
     log(state, `${sourceName}の【強奪】：${oppPlayer.name}の手札「${getCard(cardId).name}」を破棄した。`)
-    notifyHandReduced(state, opp, 1)
-    if (state.pendingChoice) {
-        pushResumeFrames(state, [
-            {
-                kind: "action",
-                selfInstanceId: self ? self.instanceId : null,
-                action: { type: "godatsuResume", stage: "cast", cardId, ...(allowAccel ? { allowAccel: true as const } : {}) },
-                actorPid: owner,
-            },
-        ])
-        return
-    }
+    queueHandReduced(state, opp, 1)
     proceedToCast(state, owner, self, cardId, allowAccel)
 }
 
@@ -223,18 +212,7 @@ const godatsuResumeHandler: ActionHandler<"godatsuResume"> = (ctx, action) => {
         oppPlayer.trashCards.push(cardId)
         recordMoved(state, [cardId])
         log(state, `${sourceName}の【強奪】：${oppPlayer.name}の手札「${getCard(cardId).name}」を破棄した。`)
-        notifyHandReduced(state, opp, 1)
-        if (state.pendingChoice) {
-            pushResumeFrames(state, [
-                {
-                    kind: "action",
-                    selfInstanceId: self ? self.instanceId : null,
-                    action: { type: "godatsuResume", stage: "cast", cardId, ...(allowAccel ? { allowAccel: true as const } : {}) },
-                    actorPid: owner,
-                },
-            ])
-            return
-        }
+        queueHandReduced(state, opp, 1)
         proceedToCast(state, owner, self, cardId, allowAccel)
         return
     }

@@ -31,7 +31,7 @@ export const FIELD_EVENTS = [
     "anySpiritDeclaredBlock", // 両陣営どちらかのスピリットがブロックを宣言したとき（self=ブロックしたスピリット。BS14-083氷結した瀑布：バトル参加者のBPで判定するため、アタッカー側の anySpiritAttacked と対になる）
     "ownFunsaiMilled", // 自分のスピリットの【粉砕】が相手のデッキをトラッシュへ送ったとき（発火は粉砕解決ごとに1回。repeatPerCount指定時は実破棄枚数ぶんアクションを繰り返す）
     "opponentHandAdded", // 持ち主から見て相手の手札にカードが加えられたとき（notifyHandGainedから発火。犬人マードック／英雄の喪失）
-    "opponentHandReduced", // 持ち主から見て相手の手札からカードが離れたとき（notifyHandReducedから発火。結果として枚数が減っていなくても・手札の使用でも発火：Q6301・Q6302。BS39-X06）
+    "opponentHandReduced", // 持ち主から見て相手の手札からカードが離れたとき（queueHandReduced→fireQueuedHandReduced から発火。結果として枚数が減っていなくても・手札の使用でも発火：Q6301・Q6302。BS39-X06）
     "ownSpiritCoresRemovedByOpponent", // 自分のスピリット上のコアが相手の効果でリザーブ/トラッシュへ置かれたとき（eventCount=影響を受けた自分のスピリット数。極光の大地）
     "ownSpiritSummoned", // 自分のフィールドにスピリットが召喚されたとき（doSummonの召喚時効果・転召の解決後に発火）。**self には召喚されたスピリットが渡る**（selfOverride）ため、maxBpFromSelf で「召喚されたスピリットのBP以下」を表現できる（BS04七龍帝の玉座Lv2／鋼葉の樹林Lv2）
     "anySpiritSummoned", // 両陣営どちらかのスピリットが召喚されたとき、両者のフィールド発生源から発火（ownSpiritSummoned と同じ地点・同じ eventInfo。self には召喚されたスピリットが渡る。subjectSide で召喚された側を絞る）

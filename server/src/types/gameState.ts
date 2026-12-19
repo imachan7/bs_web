@@ -151,6 +151,10 @@ export interface GameState {
     // fireQueuedHandGained が notifyHandGained へ渡す。cause* は手札を増やした効果の発生源
     // （028 の持ち主・種別・色）で、確定時点では currentEffectSource が破壊した側の効果を指しているため控えて運ぶ
     pendingHandGainedQueue?: { pid: PlayerId; count: number; causePid: PlayerId; causeType: CardType; causeColors: Color[] }[]
+    // 手札からカードが離れたときの「手札が減った」出来事の列（BS39-X06 Lv3）。
+    // 手札から抜く各所が queueHandReduced で積み、選択待ち・ブレイヴ残し・コア行き先選びが
+    // 決着した地点（fireQueuedHandGained と同じ地点）で fireQueuedHandReduced がまとめて出す
+    pendingHandReducedQueue?: { pid: PlayerId; count: number }[]
     burstEventColors?: Color[] // 破壊後バースト発動時、破壊された全メンバーの色の和集合（burstEventCostと同じ寿命）。条件{burstDestroyedColor}が読む
     burstTaxUnpaid?: number // 発動中のバーストに掛かった税のうち、まだ払われていない数。0でなければ thenPay も止める（effectTax.ts）
     burstEventLifeDamagerId?: string // event:"ownLifeDamaged"のバースト発動時、ライフを減らしたスピリットのinstanceId（burstEventCostと同じ寿命。取れなければundefined）

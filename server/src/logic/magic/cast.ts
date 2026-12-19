@@ -5,7 +5,7 @@ import { getCard, opponentOf, suspend, findInstanceAnywhere, log, findBattler } 
 import { findMagicFreeGrantSource, hasMagicRestriction, effectiveCost, exSymbolsOfTrashCard, magicEffectiveColors, magicSurcharge } from "../../../../shared/cost"
 import { moveSoulCore, normalReserveOf, wouldDepleteOf } from "../soulCore"
 import { recordMagicUse } from "../record"
-import { emitEvent, notifyHandReduced, payCostWithSoul, resolveAction } from "../EffectModules"
+import { emitEvent, queueHandReduced, payCostWithSoul, resolveAction } from "../EffectModules"
 import { destroySpirit } from "../removal"
 import { canPayMagicCost, payMagicCostThenResolve } from "./payThenResolve"
 import { effectMagicUseDenial } from "./effectUse"
@@ -367,6 +367,7 @@ export function doCastMagic(
         player.tegamoto.splice(handIndex, 1)
     } else {
         player.hand.splice(handIndex, 1)
+        queueHandReduced(state, pid, 1)
         consumeHandCostDelta(state, pid, cardId)
     }
     // 解決し終えるまでは使用中（トラッシュへは最後に置く。magic/inUse.ts）
@@ -398,7 +399,6 @@ export function doCastMagic(
             }
         }
         finishMagicUseOrDefer(state, magicUseId)
-        if (fromHand && !state.pendingChoice) notifyHandReduced(state, pid, 1)
         // フラッシュで使用したら優先権を相手へ移し、再応答の機会を与える
         passFlashPriority(state, pid)
     } else {
@@ -414,7 +414,6 @@ export function doCastMagic(
             }
         }
         finishMagicUseOrDefer(state, magicUseId)
-        if (fromHand && !state.pendingChoice) notifyHandReduced(state, pid, 1)
     }
     if (state.winner) state.battle = null
     return null

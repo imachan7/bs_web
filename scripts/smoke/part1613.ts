@@ -1,5 +1,6 @@
 // smoke パート1613（【強奪】：BS39-X06 戌の十二神皇グリードッグ・BS39-065 No.41 サポートセレブレーション）
 // Q6299〜Q6304・Q22783 の検証
+import { fireQueuedDestroyBursts } from "../../server/src/logic/removal"
 import { assert, createGame, createInstance, getCard, handleAction, resolveAction } from "./helpers"
 
 function makeState(interactive = false) {
@@ -213,6 +214,7 @@ console.log("=== 7. BS39-X06 Lv3 opponentHandReduced（Q6301・Q6302・ターン
 
     // 1回目：相手の手札を1枚破棄 → 回復
     resolveAction(s, "p1", null, { type: "discard", from: "hand", side: "opponent", count: 1 })
+    fireQueuedDestroyBursts(s)
     assert(!dog.isRested, "1回目：相手手札破棄で BS39-X06（神皇）が回復する")
 
     // 2回目（Q6302）：相手が3枚ドロー後2枚破棄（結果的に手札は+1枚だが離れたので発火）→ 回復
@@ -221,6 +223,7 @@ console.log("=== 7. BS39-X06 Lv3 opponentHandReduced（Q6301・Q6302・ターン
     const strongDrawMain = getCard("SD02-017").effects.find((e) => e.kind === "magic" && e.timing === "main")
     assert(strongDrawMain !== undefined && strongDrawMain.kind === "magic", "ストロングドローのメイン効果あり")
     if (strongDrawMain && strongDrawMain.kind === "magic") resolveAction(s, "p2", null, strongDrawMain.action)
+    fireQueuedDestroyBursts(s)
     assert(s.players.p2.hand.length === handBefore + 1, `手札枚数は結果的に増えている (${handBefore}→${s.players.p2.hand.length})`)
     assert(!dog.isRested, "2回目（Q6302）：ドロー後に破棄して結果的に減っていなくても回復する")
 
@@ -239,6 +242,7 @@ console.log("=== 7. BS39-X06 Lv3 opponentHandReduced（Q6301・Q6302・ターン
     // 4回目（ターン3回上限）：同じターン4回目の手札減少では回復しない
     dog.isRested = true
     resolveAction(s, "p1", null, { type: "discard", from: "hand", side: "opponent", count: 1 })
+    fireQueuedDestroyBursts(s)
     assert(dog.isRested, "4回目：ターン3回上限を超えたので回復しない")
 }
 {
@@ -250,6 +254,7 @@ console.log("=== 7. BS39-X06 Lv3 opponentHandReduced（Q6301・Q6302・ターン
     s.players.p1.field.spirits.push(dog)
     s.players.p2.hand = ["BS01-001"]
     resolveAction(s, "p1", null, { type: "discard", from: "hand", side: "opponent", count: 1 })
+    fireQueuedDestroyBursts(s)
     assert(dog.isRested, "メインステップでは opponentHandReduced が発揮しない")
 }
 {
@@ -260,7 +265,32 @@ console.log("=== 7. BS39-X06 Lv3 opponentHandReduced（Q6301・Q6302・ターン
     s.players.p1.field.spirits.push(dog)
     s.players.p2.hand = ["BS01-001"]
     resolveAction(s, "p1", null, { type: "discard", from: "hand", side: "opponent", count: 1 })
+    fireQueuedDestroyBursts(s)
     assert(dog.isRested, "Lv2 では BS39-X06 Lv3 の opponentHandReduced が発揮しない")
+}
+
+console.log("=== 8. BS39-X06 Lv3 対話：対象選択で中断するマジック使用後にも回復が発揮する（Q6301） ===")
+{
+    const s = makeState(true)
+    const dog = createInstance("BS39-X06", 1, 4) // Lv3（BP12000）
+    dog.isRested = true
+    const sp1 = createInstance("BS01-001", 1, 1) // BP1000（破壊対象1）
+    const sp2 = createInstance("BS01-001", 1, 1) // BP1000（破壊対象2）
+    s.players.p1.field.spirits.push(dog, sp1, sp2)
+    s.players.p2.hand = ["BS01-121"] // フレイムダンス（フラッシュ：BP4000以下の相手スピリット1体破壊）
+
+    const atkErr = handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId })
+    assert(atkErr === null, `アタック成功 (err=${atkErr})`)
+    const castErr = handleAction(s, "p2", { type: "castMagic", handIndex: 0 })
+    assert(castErr === null, `対象選択つきマジック使用成功 (err=${castErr})`)
+    assert(s.pendingChoice !== null, `対象選択の選択待ちが立っている (kind=${s.pendingChoice?.kind})`)
+    assert(dog.isRested, "選択待ちの間はまだ BS39-X06 Lv3 の回復は発揮していない")
+
+    const pickErr = handleAction(s, "p2", { type: "resolveChoice", instanceId: sp2.instanceId })
+    assert(pickErr === null, `対象選択の解決成功 (err=${pickErr})`)
+    assert(s.pendingChoice === null, "選択待ちが解消された")
+    assert(!s.players.p1.field.spirits.some((sp) => sp.instanceId === sp2.instanceId), "選んだ対象（sp2）が破壊された")
+    assert(!dog.isRested, "選択解決後に BS39-X06 Lv3 の回復が発揮した（Q6301）")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1613）")

@@ -22,7 +22,7 @@ import { beginMagicUse, finishMagicUseOrDefer } from "./magic/inUse"
 import { bindMagicUseId } from "./magic/usedTriggers"
 import type { CardInstance, Color, EffectAction, EffectDef, GameAction, GameState, PaySource, PlayerId } from "../type"
 import { settleAllDerived } from "./derivedSettle"
-import { notifyHandReduced } from "./fieldEventTriggers"
+import { queueHandReduced } from "./fieldEventTriggers"
 import {
     clearBattle,
     coresForLevel,
@@ -536,6 +536,7 @@ function doBattleSwapSummon(
     const placedFromField = payCost(state, pid, cost, paySources, maintain)
     player.reserve -= maintain - placedFromField
     player.hand.splice(handIndex, 1)
+    queueHandReduced(state, pid, 1)
     const inst = createInstance(cardId, state.turn, maintain, "freeEffect", "hand")
     inst.isRested = true
     checkBraveHostAsk(state, pid, inst)
@@ -560,7 +561,6 @@ function doBattleSwapSummon(
         pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence" } }])
     } else {
         fireSummonSequence(state, pid, inst)
-        if (!state.pendingChoice) notifyHandReduced(state, pid, 1)
     }
     passFlashPriority(state, pid)
     if (state.winner) state.battle = null
@@ -792,6 +792,7 @@ export function doSummon(
         // 「スピリットカード**1枚**の召喚に」＝実際に使った時点で貸与を使い切る
         consumeSummonHandDiscardPay(state, pid)
     }
+    queueHandReduced(state, pid, 1 + extraIds.length + discardIds.length)
     const paidWithSoulCore = isSoulSoku || paySoulCoreFromReserve === true || paySources?.some((src) => src.includeSoulCore === true)
     const bySokuAction = isSokuSummonPayment(state, cardId, {
         ...(fromTegamoto !== undefined ? { fromTegamoto } : {}),
@@ -874,7 +875,6 @@ export function doSummon(
         return null
     }
     placeSummonedSpirit(state, pid, inst, reserveDelta, logText, card.name, braveTargetInstanceId, placeSoulOnSummon, paidWithSoulCore, bySokuAction, soulTrashed, flashSummonEffectId)
-    if (!state.pendingChoice) notifyHandReduced(state, pid, 1 + extraIds.length + discardIds.length)
     passFlashPriority(state, pid)
     if (state.winner) state.battle = null
     return null
@@ -1053,7 +1053,7 @@ function doSetBurst(state: GameState, pid: PlayerId, handIndex: number): string 
     player.hand.splice(handIndex, 1)
     placeBurst(state, pid, cardId)
     player.burstSetThisTurn = true
-    notifyHandReduced(state, pid, 1)
+    queueHandReduced(state, pid, 1)
     return null
 }
 
@@ -1094,6 +1094,7 @@ function doSetNexus(
     // -1調整はリザーブ由来のときだけ（doSummonと同じ理由）
     player.reserve -= maintain - placedFromField - (placeSoulOnNexus && (placeSoulCoreFromReserve === true || autoPlaceSoulNexus) ? 1 : 0)
     player.hand.splice(handIndex, 1)
+    queueHandReduced(state, pid, 1)
 
     const nexusInst = createInstance(cardId, state.turn, maintain)
     player.field.nexuses.push(nexusInst)
@@ -1108,7 +1109,6 @@ function doSetNexus(
     // ownSpiritSummoned のフィールドイベントは field.spirits だけが対象でネクサスには意図的に効かないため、スピリットとは別の経路
     const presentedHand = soulTrashed ? presentSoulCoreTrashedHandCards(state, pid) : undefined
     fireNexusDeployed(state, pid, nexusInst, true)
-    if (!state.pendingChoice) notifyHandReduced(state, pid, 1)
     if (soulTrashed && !state.winner) {
         if (state.pendingChoice) {
             pushResumeFrames(state, [

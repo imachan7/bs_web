@@ -31,7 +31,7 @@ import type { CollectedTrigger } from "./blockDeclared"
 import { COST_PAYMENT, hasPendingEffectFrames, holdDerived } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { hasGrantedTrigger } from "./triggers"
-import { fireFieldEventTriggers, fireQueuedHandGained, notifyHandGained, queueHandGained } from "./fieldEventTriggers"
+import { fireFieldEventTriggers, fireQueuedHandGained, fireQueuedHandReduced, notifyHandGained, queueHandGained } from "./fieldEventTriggers"
 import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
@@ -1119,8 +1119,10 @@ export function fireQueuedDestroyBursts(state: GameState): void {
     if ((state.pendingBraveKeeps?.length ?? 0) > 0) return
     // コアの行き先選び（destroyedCoresToSelf）も同じく、決着するまで待つ
     if ((state.pendingCoreDestinations?.length ?? 0) > 0) return
-    // 確定で手札に加わった分（BS33-028-2）の「手札が増えた」はこの地点でバーストより先に出す
+    // 確定で手札に加わった分（BS33-028-2）の「手札が増えた」と、手札から離れた分の「手札が減った」はこの地点でバーストより先に出す
     fireQueuedHandGained(state)
+    if (state.pendingChoice || state.winner) return
+    fireQueuedHandReduced(state)
     if (state.pendingChoice || state.winner) return
     const queue = state.pendingBurstDestroyQueue
     if (!queue || queue.length === 0) return

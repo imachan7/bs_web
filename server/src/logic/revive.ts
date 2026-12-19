@@ -26,7 +26,7 @@ import { currentLevel, findInstanceAnywhere, getCard, log, instMinLevelCores, su
 
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
 import { revertDestroyGroupUsage } from "./triggers"
-import { fireFieldEventTriggers, notifyHandGained, notifyHandReduced } from "./fieldEventTriggers"
+import { fireFieldEventTriggers, notifyHandGained, queueHandReduced } from "./fieldEventTriggers"
 import { checkNexusDeplete, destroySpirit, destroyNexus, tryFreeSummonOnHandDiscard } from "./removal"
 import { returnSpiritToHand } from "./bounce"
 import { destroyDenial } from "./destroyGate"
@@ -1209,7 +1209,7 @@ function tryReviveOnDestroy(
                 if (!state.interactiveTargets) {
                     const cardId = player.hand.splice(indices[indices.length - 1]!, 1)[0]!
                     player.trashCards.push(cardId)
-                    notifyHandReduced(state, ownerPid, 1)
+                    queueHandReduced(state, ownerPid, 1)
                     return true
                 }
                 return suspendReviveCostPick(
@@ -1220,7 +1220,7 @@ function tryReviveOnDestroy(
             }
             const cardId = player.hand.splice(index, 1)[0]!
             player.trashCards.push(cardId)
-            notifyHandReduced(state, ownerPid, 1)
+            queueHandReduced(state, ownerPid, 1)
             return true
         }
         if (effect.cost?.millSelfOneMatching) {
@@ -1439,7 +1439,7 @@ function tryReviveOnDestroy(
             const cardId = opp.hand.splice(pick, 1)[0]!
             opp.trashCards.push(cardId)
             log(state, `${opp.name}は手札「${getCard(cardId).name}」を破棄した。`)
-            notifyHandReduced(state, oppPid, 1)
+            queueHandReduced(state, oppPid, 1)
             tryFreeSummonOnHandDiscard(state, oppPid, cardId, costSourceType(source), ownerPid)
             return true
         }
