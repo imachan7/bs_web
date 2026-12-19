@@ -20,7 +20,7 @@ import { emitEvent, payAutoPlan, payCost, fireSummonSequence, countSummonThisTur
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
 import { placeDenial, summonDenial } from "../summonGate"
-import { hasKeyword, instHasColor, countSymbols, countNexusesWeighted, battlers, effectSources } from "../../../../shared/rules"
+import { cardFamilies, cardHasFamily, hasKeyword, instHasColor, countSymbols, countNexusesWeighted, battlers, effectSources } from "../../../../shared/rules"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { effectiveCost } from "../../../../shared/cost"
@@ -63,8 +63,7 @@ export function grantedZoneNames(state: GameState, pid: PlayerId, cardId: string
             if (effect.kind !== "nameAsGrant" || effect.includeZones !== true) continue
             if (!entryActive(state, pid, source, effect, level)) continue
             if (effect.familyFilter !== undefined) {
-                const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
-                if (!wanted.some((f) => card.family.includes(f))) continue
+                if (!cardHasFamily(state, pid, card, effect.familyFilter)) continue
             }
             if (!out.includes(effect.nameIncludes)) out.push(effect.nameIncludes)
         }
@@ -112,11 +111,12 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
             if (!asSpirit && !asMagic) return false
         }
     }
+    const fams = state !== undefined && pid !== undefined ? cardFamilies(state, pid, card) : card.family
     if (pick.family !== undefined) {
         const wanted = Array.isArray(pick.family) ? pick.family : [pick.family]
-        if (!wanted.some((f) => card.family.includes(f))) return false
+        if (!wanted.some((f) => fams.includes(f))) return false
     }
-    if (pick.familyAll !== undefined && !pick.familyAll.every((f) => card.family.includes(f))) return false
+    if (pick.familyAll !== undefined && !pick.familyAll.every((f) => fams.includes(f))) return false
     if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((c) => card.colors.includes(c))) return false
     if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, state, pid))) return false
     if (pick.noBurst === true && card.effects.some((e) => e.kind === "burst")) return false

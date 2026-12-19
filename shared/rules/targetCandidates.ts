@@ -431,7 +431,8 @@ if (card(q.target.cardId).type!== "nexus") return null
 if (hasGlobalConstraint(board, "nexusIndestructible")) return "破壊耐性"
 if (
 q.cause === "effect" &&
-hasNexusEffectImmunity(board, q.actorPid, q.sourceType, q.extraSourceTypes?? ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst)
+(hasNexusEffectImmunity(board, q.actorPid, q.sourceType, q.extraSourceTypes?? ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst) ||
+(q.actorPid!== undefined && boardResistanceAgainst(board, q.ownerPid, q.target, { op: "destroy", scope: "area", actorPid: q.actorPid, ...(q.sourceType!== undefined? { sourceType: q.sourceType}: {}), ...(q.extraSourceTypes!== undefined? { extraSourceTypes: q.extraSourceTypes}: ctx?.effectSource?.extraSourceTypes!== undefined? { extraSourceTypes: ctx.effectSource.extraSourceTypes}: {}), ...(ctx?.effectSource?.burst === true? { burst: true}: {})})!== null))
 ) {
 return "効果を受けない状態"
 }

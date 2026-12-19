@@ -2,7 +2,7 @@
 import { createSummoned } from "./summonInstance"
 import { takeFromTrash } from "./zones/trash"
 import { costSpendableField } from "./coreGate"
-import { trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { cardHasFamily, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { braveCombinableWithHost } from "../../../shared/summon"
 import { noteCoverage } from "../../../shared/coverage"
 import { countEffectCounter, getAllFamilies, hasSummonedExhaustGrant, payAutoPlan, payCostWithSoul, resolveAction, spiritHasFamily } from "./EffectModules"
@@ -1049,14 +1049,10 @@ export function summonFromHandFreeCandidateMatches(
     }
     if (action.sameFamilyAsSelf) {
         if (!selfFamily) return false
-        if (!candidate.family.some((f) => selfFamily.includes(f))) return false
+        if (!cardHasFamily(state, owner, candidate, selfFamily)) return false
     }
     // familyFilter（配列＝OR）：selfの系統全部とのOR判定にしたくない場合の直接指定
-    // （BS05火龍王ボルケノス：系統「竜人」限定。カード静的な family のみ＝手札カード判定のため）
-    if (action.familyFilter !== undefined) {
-        const wanted = Array.isArray(action.familyFilter) ? action.familyFilter : [action.familyFilter]
-        if (!wanted.some((f) => candidate.family.includes(f))) return false
-    }
+    if (action.familyFilter !== undefined && !cardHasFamily(state, owner, candidate, action.familyFilter)) return false
     // costFilter：数値指定時はコストが完全一致するもののみ（BS05シーサーズ：コスト2）。
     // {max,min}指定時は範囲一致（BS06リクラメーション：コスト4以下）
     // 手札にある間のコスト置換（zoneCardCostAs）で候補判定を見る（トラッシュは既存経路のまま）

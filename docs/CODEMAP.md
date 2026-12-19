@@ -69,6 +69,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `magicSurcharge`（fn）：マジック使用時の余分コスト（asSurcharge:true。ソウルコア1個でコスト全額を払うときも余分コストは別に払う）
 - `hasMagicSoulCoreOnlyGrant`（fn）：場の発生源から持ち主のマジック使用へ「自分の[ソウルコア]1個でコストすべてを支払える」を付与する（PX15-05）
 - `canCastMagicBySoulCoreOnly`（fn）：マジックを[ソウルコア]1個でコスト全額支払いできるか（カード自身の soulCoreOnlyCast または場の magicSoulCoreOnlyGrant）
+- `hasSummonSoulCoreAsTwo`（fn）：場の発生源から持ち主の召喚コスト支払いへ「[ソウルコア]1個を2コストとして支払える」が効いているか（BS35-076 竜骸山脈）
+- `summonSoulCoreDiscount`（fn）：召喚コストの支払いに[ソウルコア]を使うとき、summonSoulCoreAsTwo で節約できるコア数（0 または 1）。
 
 ## shared/coverage.ts
 
@@ -450,6 +452,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `activeFlashSummonFromHand`（fn）：kind:"flashSummonFromHand"（【雷神速】・【神速封印】・BS35-033・BS37-026 等）：いまフラッシュタイミングで有効なエントリを返す
 - `flashSummonFromHandNow`（fn）
 - `hasHandKeywordGrant`（fn）：緑芽吹く原野Lv2（kind:"handKeywordGrant"）：持ち主の手札にある条件一致のカードが
+- `cardFamilies`（fn）：場の外（手札・トラッシュ・デッキ・オープン・手元等）のカード状態での系統一覧（BS38-RV011 イグア・バギー：
+- `cardHasFamily`（fn）
 - `spiritHasFamily`（fn）
 - `matchesFamilyFilter`（fn）：FamilyFilter（string | string[]）共通の判定：配列指定時はいずれかの系統を持てばよい（OR）
 - `bofuCountBonusFor`（fn）：持ち主フィールドの bofuCountBonus（BS08ゲラン准将Lv2）合計：【暴風】の指定数に加算する。
@@ -491,7 +495,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `battlers`（fn）：「効果の発生源」をすべて返す器。**フィールドに実在する発生源＋実在しないが効果を出す発生源**の両方を返す。
 - `effectSources`（fn）
 - `nexusEffectsStopped`（fn）：場のネクサス1つの効果が止められているか。常在効果は effectSources が外すが、誘発・ステップ効果は
-- `nexusEffectsDisabledFor`（fn）：pid のネクサスの効果が、相手の kind:"nexusEffectsDisabled" によって発揮されない状態か
+- `nexusEffectsDisabledFor`（fn）
 - `isVirtualSource`（fn）：このインスタンスがターン限定の仮想発生源（マジックが貸した継続効果）かどうか。
 - `instHasCost`（fn）：状態を考慮したコスト判定：カード本来のコスト ‖ 一時的に「コストとしても扱う」値（tempAlsoCosts） ‖
 - `instCostDelta`（fn）：このインスタンスに掛かっている**コストの増減の合計**（「このターンの間、コスト+3する」など）。
@@ -1069,6 +1073,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/PhaseManager.ts
 
+- `applyAttackStepNexusAsSpirit`（fn）：器BJ：カード名条件・コア条件に合う自分のネクサスを、アタックステップの間だけスピリットとして扱う
 - `revertAttackStepNexusAsSpirit`（fn）：applyAttackStepNexusAsSpirit の戻し。asSpiritAttackStepScoped が付いた個体だけを field.nexuses へ戻す
 - `AfterExtraStep`（型）
 - `driveTurnStart`（fn）：ターン開始処理のステップ列を fromIndex から順に実行する。
@@ -1553,7 +1558,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/effectTax.ts
 
+- `EffectTaxOpts`（型）
 - `hasEffectTax`（const）
+- `magicUseTaxDenial`（fn）：blocksUse なマジック使用税（BS35-X02-1）：払えなければマジックカード自体を使用できない
 - `withEffectTax`（fn）：払わせる必要がある税の分だけ pay で包んだ action を返す（無ければ元のまま）。
 - `withDeckMillTax`（fn）：デッキ破棄への税（on:"deckMill"）。破棄する側（payer）が相手のデッキを破棄する action を pay で包む。
 - `hasDeckMillTax`（const）

@@ -1,6 +1,7 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
 import { canPayLife, lifeCostQuery } from "./lifeGate"
+import { magicUseTaxDenial } from "./effectTax"
 import { normalLifeOf } from "./lifeCores"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { SummonPayOffOption } from "../../../shared/summonPayOff"
@@ -33,7 +34,7 @@ import {
 import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isImajinBrave, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostsOf, imajinFreeSlots, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk, canSwapImajinSlot } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
-import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashHandSummonKind, flashSummonPayableInstanceIds, handCardBanned, isFlashFreeSummon, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashHandSummonKind, flashSummonPayableInstanceIds, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, detachBraveDenial, isSummonableCardType } from "../../../shared/summon"
 import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
@@ -57,6 +58,7 @@ import {
     cantSummonByCostDenial,
     currentSummonCost,
     selfMillDeckSpec,
+    summonSoulCoreDiscount,
     soulCorePaymentError,
     summonSurcharge,
 } from "../../../shared/cost"
@@ -486,17 +488,19 @@ export function validateSummon(
     // フィールドのコアはコストにも「置くコア」にも充当できる（need = cost + maintain）
     // 維持コアとして置くときもリザーブの[ソウルコア]は支払いに使える（使い方が違うだけ）
     const soulSokuBase = isSoulSoku ? 1 : 0
-    const payError = validatePaySources(state, pid, soulSokuBase + cost - discardPaid + maintain, paySources, isSoulSoku || paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true)
+    const usingSoulForCost = !isSoulSoku && (paySoulCoreFromReserve === true || (paySources ?? []).some((src) => src.includeSoulCore === true))
+    const soulDiscount = summonSoulCoreDiscount(state, pid, card, cost - discardPaid, usingSoulForCost)
+    const payError = validatePaySources(state, pid, soulSokuBase + cost - discardPaid - soulDiscount + maintain, paySources, isSoulSoku || paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true)
     if (payError) {
         return payError === "コアが足りません"
-            ? `コアが足りません（コスト+置くコアで${soulSokuBase + cost + maintain}個必要）`
+            ? `コアが足りません（コスト+置くコアで${soulSokuBase + cost - soulDiscount + maintain}個必要）`
             : payError
     }
     // ボイドの通行料はリザーブからだけ払う。支払いのあとに残るリザーブで賄えなければ召喚できない
     const toll = summonVoidToll(state, card)
     if (toll > 0) {
         const fromField = (paySources ?? []).reduce((sum, src) => sum + src.count, 0)
-        if (player.reserve - Math.max(0, soulSokuBase + cost - discardPaid + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
+        if (player.reserve - Math.max(0, soulSokuBase + cost - discardPaid - soulDiscount + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
     }
     return null
 }
@@ -845,6 +849,9 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
     ) {
         return "このカードの効果はこのターンすでに使用しています"
     }
+    // blocksUse なマジック使用税（BS35-X02-1）：支払えなければマジックカード自体を使用できない（Q5825 の手札耐性は magicUseTaxDenial 内で判定）
+    const taxDenial = magicUseTaxDenial(state, pid, fromHand)
+    if (taxDenial) return taxDenial
     return null
 }
 
@@ -1257,11 +1264,9 @@ export function validateActivateAbility(
             if (coreRemovalAllowed(state, { ownerPid: pid, target: host, amount: effect.cost.selfCoresToTrash, cause: "cost", actorPid: pid }) < effect.cost.selfCoresToTrash) return "コアを取り除けません"
         } else if ("discardHandFamily" in effect.cost) {
             if (!canDiscardHand(state, pid)) return "手札を破棄できません"
-            const wanted = Array.isArray(effect.cost.discardHandFamily)
-                ? effect.cost.discardHandFamily
-                : [effect.cost.discardHandFamily]
+            const wanted = effect.cost.discardHandFamily
             const hasCard = state.players[pid].hand.some(
-                (cardId) => getCard(cardId).type === "spirit" && wanted.some((f) => getCard(cardId).family.includes(f)),
+                (cardId) => getCard(cardId).type === "spirit" && cardHasFamily(state, pid, getCard(cardId), wanted),
             )
             if (!hasCard) return "破棄できるカードが手札にありません"
         } else if ("discardHandColor" in effect.cost) {

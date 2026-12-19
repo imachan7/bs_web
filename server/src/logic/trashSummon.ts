@@ -2,7 +2,7 @@
 // 付与は kind:"trashSummonGrant"（どのカードを・いつ・どんな支払い条件で）、
 // 操作は GameAction "summonFromTrash"。手札へ一時的に移す包みは使わない
 // （F6 のトラッシュ置換・手札限定の禁止・summoningFromHand の判定がずれるため。#1138）
-import { effectiveCost, exSymbolsOfTrashCard, exTrashReductionCandidateIndices, isOriginalSummonCost, soulCorePaymentError} from "../../../shared/cost"
+import { effectiveCost, exSymbolsOfTrashCard, exTrashReductionCandidateIndices, isOriginalSummonCost, soulCorePaymentError, summonSoulCoreDiscount } from "../../../shared/cost"
 import { noteCoverage} from "../../../shared/coverage"
 import { placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, zoneSpiritEffectsDisabled} from "../../../shared/rules"
 import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
@@ -34,8 +34,9 @@ export interface TrashSummonOptions {
     exReductionTrashIndices?: number[] | undefined
 }
 
-// いま有効な trashSummonGrant のうち、このカードに合うもの（無ければ null）
-function grantFor(state: GameState, pid: PlayerId, cardId: string): TrashSummonGrant | null {
+// いま有効な trashSummonGrant を1回だけ集める（トラッシュ候補の走査で毎回 effectSources を作り直さないため）
+function activeTrashSummonGrants(state: GameState, pid: PlayerId): TrashSummonGrant[] {
+    const out: TrashSummonGrant[] = []
     for (const source of effectSources(state, pid)) {
         const sourceLevel = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
@@ -46,21 +47,30 @@ function grantFor(state: GameState, pid: PlayerId, cardId: string): TrashSummonG
                 if (effect.phaseTurn.turn === "own" && state.turnPlayer !== pid) continue
                 if (effect.phaseTurn.turn === "opponent" && state.turnPlayer === pid) continue
             }
-            if (!matchesPick(cardId, effect.pick, undefined, undefined, state, pid)) continue
-            return effect
+            out.push(effect)
         }
+    }
+    return out
+}
+
+// いま有効な trashSummonGrant のうち、このカードに合うもの（無ければ null）
+function grantFor(state: GameState, pid: PlayerId, cardId: string, grants?: readonly TrashSummonGrant[]): TrashSummonGrant | null {
+    const list = grants ?? activeTrashSummonGrants(state, pid)
+    for (const effect of list) {
+        if (!matchesPick(cardId, effect.pick, undefined, undefined, state, pid)) continue
+        return effect
     }
     return null
 }
 
 // トラッシュにあるこのカード自身が持つフラッシュ召喚許可（N1：BSC20-006-1。無ければ null）
 function selfFlashGrantFor(state: GameState, pid: PlayerId, cardId: string): FlashSummonFromTrash | null {
-    if (trashCardEffectsDisabled(state, cardId)) return null
     for (const effect of getCard(cardId).effects) {
         if (effect.kind !== "flashSummonFromTrash") continue
         if (state.phase !== effect.phaseTurn.phase) continue
         if (effect.phaseTurn.turn === "own" && state.turnPlayer !== pid) continue
         if (effect.phaseTurn.turn === "opponent" && state.turnPlayer === pid) continue
+        if (trashCardEffectsDisabled(state, cardId)) return null
         return effect
     }
     return null
@@ -152,14 +162,16 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
     if (opts.paySources?.some((s) => s.soulCoreToMaintain === true) && maintain < 1) {
         return "このカードはコアを置かないため[ソウルコア]を維持コアにできません"
     }
-    const payError = validatePaySources(state, pid, cost + maintain, opts.paySources, opts.paySoulCoreFromReserve === true || opts.placeSoulCoreFromReserve === true)
+    const usingSoulForCost = opts.paySoulCoreFromReserve === true || (opts.paySources ?? []).some((src) => src.includeSoulCore === true)
+    const soulDiscount = summonSoulCoreDiscount(state, pid, card, cost, usingSoulForCost)
+    const payError = validatePaySources(state, pid, cost - soulDiscount + maintain, opts.paySources, opts.paySoulCoreFromReserve === true || opts.placeSoulCoreFromReserve === true)
     if (payError) {
-        return payError === "コアが足りません"? `コアが足りません（コスト+置くコアで${cost + maintain}個必要）`: payError
+        return payError === "コアが足りません"? `コアが足りません（コスト+置くコアで${cost - soulDiscount + maintain}個必要）`: payError
     }
     const toll = summonVoidToll(state, card)
     if (toll > 0) {
         const fromField = (opts.paySources?? []).reduce((sum, src) => sum + src.count, 0)
-        if (player.reserve - Math.max(0, cost + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
+        if (player.reserve - Math.max(0, cost - soulDiscount + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
     }
     return null
 }
@@ -177,7 +189,8 @@ export function trashSummonPayment(state: GameState, pid: PlayerId, trashIndex: 
             levelCostBonus: summonLevelCostBonus(state, pid, card),
             lv1Lock: summonLv1Lock(state, pid, card),
         })
-    const need = cost + maintain
+    const soulDiscount = summonSoulCoreDiscount(state, pid, card, cost, true)
+    const need = cost - soulDiscount + maintain
     const tries: TrashSummonOptions[] = []
     if (soulCoreInReserve(player)) {
         tries.push({ level, paySoulCoreFromReserve: true})
@@ -209,11 +222,18 @@ export function trashSummonPayment(state: GameState, pid: PlayerId, trashIndex: 
 // いま召喚できる自分のトラッシュのインデックス列（GameView.trashSummonable。本人にだけ返す）
 export function trashSummonableIndices(state: GameState, pid: PlayerId): number[] {
     if (state.winner || state.pendingChoice) return []
+    const mainOk = checkMainTiming(state, pid) === null
+    const grants = mainOk ? activeTrashSummonGrants(state, pid) : []
+    const flashOk = state.isFlashTiming && (!state.battle || state.priorityPlayer === pid)
+    if (grants.length === 0 && !flashOk) return []
     const result: number[] = []
     state.players[pid].trashCards.forEach((cardId, i) => {
-            if (activeTrashSummonPermit(state, pid, cardId) === null) return
-            if (trashSummonPayment(state, pid, i) !== null) result.push(i)
-        })
+        const permitted =
+            (grants.length > 0 && grantFor(state, pid, cardId, grants) !== null) ||
+            (flashOk && selfFlashGrantFor(state, pid, cardId) !== null)
+        if (!permitted) return
+        if (trashSummonPayment(state, pid, i) !== null) result.push(i)
+    })
     return result
 }
 
@@ -254,8 +274,9 @@ export function doTrashSummon(state: GameState, pid: PlayerId, trashIndex: numbe
     const taken = takeFromTrash(state, pid, summonIndex, "rule")
     if (taken === null) return "トラッシュにカードがありません"
     const paidWithSoulCore = opts.paySoulCoreFromReserve === true || opts.paySources?.some((src) => src.includeSoulCore === true)
+    const soulDiscount = summonSoulCoreDiscount(state, pid, card, cost, paidWithSoulCore === true)
     payVoidToll(state, pid, card)
-    const { placedFromField, soulTrashed } = payCostWithSoul(state, pid, cost, opts.paySources, maintain, opts.paySoulCoreFromReserve)
+    const { placedFromField, soulTrashed } = payCostWithSoul(state, pid, cost - soulDiscount, opts.paySources, maintain, opts.paySoulCoreFromReserve)
     const inst = createSummoned(state, pid, cardId, maintain, "trash", "summon")
     const levelNote = opts.level !== undefined && opts.level > 1? `Lv${opts.level}で`: ""
     const logText = `${player.name}はトラッシュから${card.name}を${levelNote}召喚した。（コスト${cost}）`

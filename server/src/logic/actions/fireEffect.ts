@@ -21,11 +21,47 @@ function effectGroups(state: GameState, owner: PlayerId, inst: CardInstance, act
     return effectGroupsWithLabel(state, owner, inst, action).map((g) => g.ids)
 }
 
+function hasByOpponentDestroyOrVanishCond(e: Triggered): boolean {
+    const c = e.condition
+    if (typeof c !== "object" || c === null) return false
+    if (e.trigger === "onDestroy" && "selfDestroyedByOpponent" in c && c.selfDestroyedByOpponent === true) return true
+    if (e.trigger === "onVanish" && "selfVanishedByOpponent" in c && c.selfVanishedByOpponent === true) return true
+    return false
+}
+
+// 『相手によるこのスピリットの消滅/破壊時』はデータ上 onDestroy(selfDestroyedByOpponent) と
+// onVanish(selfVanishedByOpponent) の2エントリに分けて書くカードがある（BS35-012・021）。
+// 同じカード内で対になっている onVanish 側を省き、1つの効果として扱う
+function byOpponentDestroyOrVanishEntries(state: GameState, owner: PlayerId, src: CardInstance, level: number): Triggered[] {
+    const matched = getCard(src.cardId).effects.filter(
+        (e): e is Triggered =>
+            e.kind === "triggered" &&
+            // Q5782：【呪滅撃】は『相手によるこのスピリットの破壊時』でも発揮させられない
+            e.keyword !== "jumetsugeki" &&
+            hasByOpponentDestroyOrVanishCond(e) &&
+            entryActive(state, owner, src, e, level),
+    )
+    const sig = (e: Triggered): string => {
+        const c = typeof e.condition === "object" && e.condition !== null ? { ...(e.condition as Record<string, unknown>) } : e.condition ?? null
+        if (typeof c === "object" && c !== null) {
+            delete c["selfDestroyedByOpponent"]
+            delete c["selfVanishedByOpponent"]
+        }
+        return JSON.stringify([e.levels, c, e.optional ?? false, e.whileCombined ?? false, e.action])
+    }
+    const destroySigs = new Set(matched.filter((e) => e.trigger === "onDestroy").map(sig))
+    return matched.filter((e) => e.trigger === "onDestroy" || !destroySigs.has(sig(e)))
+}
+
 // 選択肢の文言は効果の見出しのレベル（「Lv1･Lv2の効果」）。同じ見出しが重なったら番号を付ける
 function effectGroupsWithLabel(state: GameState, owner: PlayerId, inst: CardInstance, action: FireEffect): { ids: string[]; label: string }[] {
     // keyword 枝：今のLvで持つラベル付きエントリだけが候補（Q12055・Q12059）
     if ("keyword" in action) return groupEffects(keywordEntries(state, owner, inst, action.keyword).map((e) => e.effect))
     const level = currentLevel(inst).level
+    if (action.trigger === "onDestroyOrVanishByOpponent") {
+        const entries = [inst, ...bravesOf(state.players[owner], inst)].flatMap((src) => byOpponentDestroyOrVanishEntries(state, owner, src, level))
+        return groupEffects(entries)
+    }
     const entries = [inst, ...bravesOf(state.players[owner], inst)].flatMap((src) =>
         getCard(src.cardId).effects.filter(
             (e): e is Triggered =>
@@ -137,9 +173,22 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
         if (action.soryoOnly) ids = soryoIds(inst)
         // dokubaOnly＝【毒刃】の節だけに絞る（effectGroupsWithLabel が毒刃だけに絞ったグループの id すべて）
         if (action.dokubaOnly && ids === undefined) ids = effectGroupsWithLabel(state, owner, inst, action).flatMap((g) => g.ids)
-        log(state, `${sourceName}：${getCard(inst.cardId).name}の${{ onSummon: "『召喚時』", onDestroy: "『破壊時』", onBlock: "『ブロック時』", onBattleStart: "『バトル時』" }[action.trigger]}効果を発揮させる。`)
-        if (action.trigger === "onSummon") fireSummonTrigger(state, owner, inst, false, ids)
-        else fireTrigger(state, owner, inst, action.trigger, undefined, undefined, undefined, undefined, undefined, ids)
+        log(state, `${sourceName}：${getCard(inst.cardId).name}の${{ onSummon: "『召喚時』", onDestroy: "『破壊時』", onDestroyOrVanishByOpponent: "『相手による消滅/破壊時』", onBlock: "『ブロック時』", onBattleStart: "『バトル時』" }[action.trigger]}効果を発揮させる。`)
+        if (action.trigger === "onSummon") {
+            fireSummonTrigger(state, owner, inst, false, ids)
+        } else if (action.trigger === "onDestroyOrVanishByOpponent") {
+            // 相手による消滅/破壊時効果は byOpponent = true で発火し、エントリ自身の trigger（onDestroy / onVanish）を使う
+            const allEntries = [inst, ...bravesOf(state.players[owner], inst)].flatMap((src) => getCard(src.cardId).effects)
+            const groups = ids !== undefined ? [ids] : effectGroups(state, owner, inst, action)
+            for (const g of groups) {
+                const entry = allEntries.find((e): e is Triggered => e.kind === "triggered" && g.includes(e.id))
+                if (!entry) continue
+                fireTrigger(state, owner, inst, entry.trigger, undefined, undefined, undefined, true, undefined, g)
+                if (state.winner || state.pendingChoice) return
+            }
+        } else {
+            fireTrigger(state, owner, inst, action.trigger, undefined, undefined, undefined, undefined, undefined, ids)
+        }
     }
 
     // すべて：開始時点の個体を順に。途中で場を離れた個体は飛ばし、選択で中断したら残りを積む
