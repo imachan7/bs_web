@@ -8,7 +8,7 @@ import { recordMoved } from "../record"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { needsLifeSoulChoice, takeLifeCores } from "../lifeCores"
 import type { CardInstance, CardType, PendingChoice, EffectDef, GameState, PlayerId, PlayerRuleDef } from "../../type"
-import { createInstance, currentLevel, getCard, log, opponentOf, suspend, findBattler } from "../GameState"
+import { createInstance, currentLevel, findInstanceAnywhere, getCard, log, opponentOf, suspend, findBattler } from "../GameState"
 import { deckMillHandItems } from "../removal"
 import { returnSpiritToDeckBottom } from "../bounce"
 import { spiritMillFreeSummonOrConfirm } from "../revive"
@@ -174,8 +174,8 @@ export function millDeck(
     count: number,
     actorPid?: PlayerId,
     // sourceInstanceId：破棄を起こした効果の発生源の個体（【粉砕】のように resolveAction の外で破棄するときは
-    // 呼び出し側が渡す。opponentDeckMilled の bySelfEffectOnly が読む）
-    cause?: { sourceType?: CardType; extraSourceTypes?: CardType[]; funsai?: true; sourceInstanceId?: string; uTriggerHit?: true; onAttackEffect?: true },
+    // 呼び出し側が渡す。opponentDeckMilled の bySelfEffectOnly や onMilledFromDeck の sourceName が読む）
+    cause?: { sourceType?: CardType; extraSourceTypes?: CardType[]; funsai?: true; sourceInstanceId?: string; sourceCardId?: string; uTriggerHit?: true; onAttackEffect?: true },
     // skipNegate: kind:"deckMillNegate" の確認で「無効にしない」が選ばれたあとの破棄。
     // 再び確認待ちへ積んで無限に確認を出すのを防ぐ（destroySpirit の skipRevive と同型）
     // until：このカードを破棄したところで止める（「〜が出るまで破棄する」）
@@ -499,30 +499,58 @@ export function declineDeckMillNegate(
     )
 }
 
+function onMilledByMatches(
+    effect: Extract<EffectDef, { kind: "onMilledFromDeck" }>,
+    byOpponent: boolean,
+    onlyAlsoByUTrigger: true | undefined,
+    cause: { sourceType?: CardType; extraSourceTypes?: CardType[] } | undefined,
+): boolean {
+    switch (effect.by) {
+        case "opponentEffect":
+            return byOpponent && (onlyAlsoByUTrigger !== true || effect.alsoByOpponentUTrigger === true)
+        case "opponentSpiritEffect":
+            // 「相手の**スピリット**の効果で」（BS08鳳翼の聖剣）は発生源の種別まで一致を要求する。
+            // 種別が渡っていない呼び出しでは、限定を緩めない側に倒して発火させない
+            return (
+                byOpponent &&
+                (onlyAlsoByUTrigger !== true || effect.alsoByOpponentUTrigger === true) &&
+                effectSourceTypeMatches(["spirit"], cause?.sourceType, cause?.extraSourceTypes)
+            )
+        case "opponentUTriggerOnly":
+            return onlyAlsoByUTrigger === true
+        case "anyEffect":
+            return onlyAlsoByUTrigger !== true || effect.alsoByOpponentUTrigger === true
+        case "ownEffect":
+            return !byOpponent && onlyAlsoByUTrigger !== true
+        default: {
+            const _exhaustive: never = effect.by
+            throw new Error(`未対応の onMilledFromDeck.by: ${String(_exhaustive)}`)
+        }
+    }
+}
+
 // 破棄されたカードのうち kind:"onMilledFromDeck" を持つものを解決する。
 // 発火したカードは**トラッシュから取り除いてから**処理する（マジックは即時発揮、ネクサスは無償配置）
 export function resolveMilledFromDeck(
     state: GameState,
     pid: PlayerId,
     milled: string[],
-    cause?: { sourceType?: CardType; extraSourceTypes?: CardType[] },
+    cause?: { sourceType?: CardType; extraSourceTypes?: CardType[]; sourceInstanceId?: string; sourceCardId?: string },
     onlyAlsoByUTrigger?: true,
     byOpponent = true,
 ): void {
     const player = state.players[pid]
+    const actorPid = byOpponent ? opponentOf(pid) : pid
+    const sourceCardId =
+        cause?.sourceCardId ??
+        (cause?.sourceInstanceId !== undefined ? findInstanceAnywhere(state, cause.sourceInstanceId)?.cardId : undefined) ??
+        (state.currentEffectSource?.pid === actorPid ? state.currentEffectSource.cardId : undefined)
     for (const cardId of milled) {
         if (trashCardEffectsDisabled(state, cardId)) continue
         for (const effect of getCard(cardId).effects) {
             if (effect.kind !== "onMilledFromDeck") continue
-            // 相手のUトリガーで置かれた経路（onlyAlsoByUTrigger）は、alsoByOpponentUTrigger 持ちか
-            // by:"opponentUTriggerOnly" の札だけ。逆に通常のミル経路では opponentUTriggerOnly の
-            // 効果は発揮しない（Uトリガーで置かれたときだけ。BS29-008-1・024-1）
-            if (onlyAlsoByUTrigger === true && effect.alsoByOpponentUTrigger !== true && effect.by !== "opponentUTriggerOnly") continue
-            if (onlyAlsoByUTrigger !== true && effect.by === "opponentUTriggerOnly") continue
-            if (!byOpponent && effect.by !== "anyEffect") continue
-            // 「相手の**スピリット**の効果で」（BS08鳳翼の聖剣）は発生源の種別まで一致を要求する。
-            // 種別が渡っていない呼び出しでは、限定を緩めない側に倒して発火させない
-            if (effect.by === "opponentSpiritEffect" && !effectSourceTypeMatches(["spirit"], cause?.sourceType, cause?.extraSourceTypes)) continue
+            if (!onMilledByMatches(effect, byOpponent, onlyAlsoByUTrigger, cause)) continue
+            if (effect.sourceName !== undefined && (sourceCardId === undefined || getCard(sourceCardId).name !== effect.sourceName)) continue
             // F8②（BS29-008-1）：thenAction＝then の代わりに解決するアクション（draw count:2）。
             // カードはトラッシュに残したまま。解決の時点は段2・全員の判定の後（呼び出し側のまま）
             if (effect.thenAction !== undefined) {
