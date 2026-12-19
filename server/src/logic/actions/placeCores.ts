@@ -236,12 +236,15 @@ export function placeCoresPoolCandidates(
 // （選んだ体数が targets を超えない範囲なら、先に指定した場合と同じ結果）。非対話は先に選んだ個体から順
 function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
+    const player = state.players[owner]
+    if (action.spreadRemaining === undefined) recordTargets(state, [])
     const blocked = coreGainBlocked(state, action.from, gainTo(action.to), ctx.srcColors)
     if (blocked) {
         log(state, `${sourceName}：${blocked}ため発動しなかった。`)
         return
     }
-    const available = availableFromSource(state, owner, action.from, self, ctx.srcType, action.downTo)
+    const allowSoul = canMoveSoulFromZone(action)
+    const available = availableFromSource(state, owner, action.from, self, ctx.srcType, action.downTo, allowSoul)
     // countCounter（「〜1個につき」）は配り始める時点で数える（BS33-029-2。配る途中で置いたコアは数え直さない）
     const wanted = action.countCounter !== undefined && action.count !== "all"
         ? countedAmount(state, owner, self, action.count, action.countCounter, ctx.srcType, action.countMax)
@@ -249,11 +252,11 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
     let left = action.spreadRemaining ?? Math.min(wanted, available)
     let chosen = action.spreadChosen ?? []
     let lifeTaken = action.lifeTakenCount ?? 0
-    let soulAnswered = action.soulChoiceTarget === "life" && ctx.chosenOption !== undefined
-    let soulFromLifeOnce = soulAnswered && ctx.chosenOption!.includes("[ソウルコア]を含める")
+    let soulAnswered = (action.soulChoiceTarget === "life" || action.soulChoiceTarget === action.from) && ctx.chosenOption !== undefined
+    let soulFromChoiceOnce = soulAnswered && ctx.chosenOption!.includes("[ソウルコア]を含める")
     // 誘発が渡す出来事の対象（破壊された相手など）を置き先の選択と誤認しないよう、再入時だけ読む
     let pick = action.spreadRemaining !== undefined ? (soulAnswered ? action.upToTargetId : targetInstanceId) : undefined
-    while (left > 0 && availableFromSource(state, owner, action.from, self, ctx.srcType, action.downTo) > 0) {
+    while (left > 0 && availableFromSource(state, owner, action.from, self, ctx.srcType, action.downTo, allowSoul) > 0) {
         const pool = placeCoresPoolCandidates(ctx, action)
         if (pool === SELF_REQUIRED) break
         const full = action.targets !== undefined && chosen.length >= action.targets
@@ -264,7 +267,7 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
             t = candidates.find((c) => c.instanceId === pick)
             pick = undefined
             if (!t) return
-        } else if (state.interactiveTargets && candidates.length > 1) {
+        } else if (state.interactiveTargets && (candidates.length > 1 || action.upTo === true)) {
             const { soulChoiceTarget: _dropSoul, upToTargetId: _dropTarget, ...cleanSpread } = action
             requestChoice(
                 state,
@@ -279,13 +282,17 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
         } else {
             t = candidates.find((c) => chosen.includes(c.instanceId)) ?? candidates[0]!
         }
+        const targetOwner =
+            player.field.spirits.includes(t) || player.field.ultimates.includes(t) || player.field.nexuses.includes(t)
+                ? owner
+                : opponentOf(owner)
         let includeSoulThis = false
         if (action.from === "life" && (action.downTo !== undefined || action.replacedFromVoid === true)) {
             const needForChoice = action.downTo !== undefined ? left : Math.min(left, availableReplacedLifeCores(state, owner, self, ctx.srcType, left))
             if (soulAnswered) {
-                includeSoulThis = soulFromLifeOnce
+                includeSoulThis = soulFromChoiceOnce
                 soulAnswered = false
-                soulFromLifeOnce = false
+                soulFromChoiceOnce = false
             } else if (needsLifeSoulChoice(state, owner, needForChoice, "instance")) {
                 requestChoice(
                     state,
@@ -307,18 +314,58 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
                 )
                 return
             }
+        } else if (allowSoul && targetOwner === owner) {
+            const zoneHasSoul = action.from === "trash" ? soulCoreInTrash(player) : action.from === "reserve" ? soulCoreInReserve(player) : false
+            if (zoneHasSoul) {
+                const normalAvail = action.from === "trash" ? normalTrashOf(player) : normalReserveOf(player)
+                if (normalAvail <= 0) {
+                    includeSoulThis = true
+                } else if (soulAnswered) {
+                    includeSoulThis = soulFromChoiceOnce
+                    soulAnswered = false
+                    soulFromChoiceOnce = false
+                } else if (state.interactiveTargets) {
+                    const label = action.from === "trash" ? "トラッシュ" : "リザーブ"
+                    requestChoice(
+                        state,
+                        owner,
+                        `${sourceName}：${label}からコアを置く際、[ソウルコア]を含めますか？`,
+                        [],
+                        false,
+                        {
+                            ...action,
+                            spreadRemaining: left,
+                            spreadChosen: chosen,
+                            ...(lifeTaken > 0 ? { lifeTakenCount: lifeTaken } : {}),
+                            soulChoiceTarget: action.from,
+                            upToTargetId: t.instanceId,
+                        },
+                        self,
+                        "option",
+                        ["[ソウルコア]は残す", "[ソウルコア]を含める"],
+                    )
+                    return
+                }
+            }
         }
         const taken = takeCapped(ctx, action, "field", 1, includeSoulThis, { dest: "instance", toInstanceId: t.instanceId })
         if (taken <= 0) break
         if (action.from === "life") lifeTaken += taken
-        const targetOwner =
-            state.players[owner].field.spirits.includes(t) || state.players[owner].field.ultimates.includes(t) || state.players[owner].field.nexuses.includes(t)
-                ? owner
-                : opponentOf(owner)
         placeCoresOnSpirit(state, t, taken, targetOwner, { from: action.from, srcType: ctx.srcType, srcExtraTypes: ctx.srcExtraTypes, actorPid: owner })
-        recordTargets(state, [t.instanceId])
-        log(state, `${sourceName}：${action.from === "life" ? "ライフから" : action.from === "trash" ? "トラッシュから" : ""}コア${taken}個を${getCard(t.cardId).name}に置いた。`)
+        if (includeSoulThis && action.from !== "life" && targetOwner === owner) {
+            player.soulCore = { zone: "instance", instanceId: t.instanceId }
+            t.soulCoreOn = true
+            stampSoulCorePlaced(t)
+            fireSoulCorePlaced(state, owner, { zone: "instance", instanceId: t.instanceId }, {
+                by: "effect",
+                effectPid: owner,
+                ...(ctx.srcType !== undefined ? { effectType: ctx.srcType } : {}),
+                ...(self ? { effectInstanceId: self.instanceId } : {}),
+            })
+        }
         if (!chosen.includes(t.instanceId)) chosen = [...chosen, t.instanceId]
+        recordTargets(state, chosen)
+        log(state, `${sourceName}：${action.from === "life" ? "ライフから" : action.from === "trash" ? "トラッシュから" : ""}コア${taken}個を${getCard(t.cardId).name}に置いた。`)
         left--
     }
     if (action.from === "life" && lifeTaken > 0) {
