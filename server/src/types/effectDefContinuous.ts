@@ -1,5 +1,5 @@
 // 効果の定義のうち、場にある間ずっと効く継続効果と付与（〜Grant・〜As・抑制など）
-import type { AuraCondition, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, FamilyFilter, GlobalConstraintDef, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, TargetFilter, TriggerEvent, WhileCombined } from "../type"
+import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, FamilyFilter, GlobalConstraintDef, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { EffectDef } from "./effectDef"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 
@@ -763,6 +763,7 @@ export type EffectDefContinuous =
           kind: "symbolFix" // 元々持つシンボルの1色目でcount個に固定する（copyFromSource時は発生源のシンボルを写す）
           levels: number[] | null
           target: "ownAll" | "self"
+          kinds?: ("spirit" | "ultimate")[] // target:"ownAll" の対象種別。省略時はスピリットだけ（BS38-046-2 はアルティメットも）
           familyFilter?: FamilyFilter
           nameContains?: string // カード名に含む文字列（BS34-039-3）
           orKeyword?: Keyword // familyFilter とOR。このキーワード（ラベル専用の【連鎖】等を含む）を持つスピリットも対象（「系統：「異合」を持つ／【連鎖】を持つ」）
@@ -1064,7 +1065,7 @@ export type EffectDefContinuous =
               | "noFlashOpponent" // 相手は、マジックカードのフラッシュ効果を使用できない
               | "noSpiritCoresOpponent" // 相手は、マジックのコストを支払うときスピリット上のコアでは支払えない
               | "colorBanAll" // お互い、colors のいずれかの色のマジックカードを使用できない（BS19-066「お互い、緑/白/黄のマジックカードを使用できない」）
-          maxCost?: number // restriction:"costLimitAll"専用：カード記載のコスト（軽減前）がこの値以下のマジックを使用できなくする
+          maxCost?: number | AuraCounter // restriction:"costLimitAll"専用：カード記載のコスト（軽減前）がこの値以下のマジックを使用できなくする（AuraCounter 指定時は参照のたびに持ち主基準で数える。BS37-X06）
           colors?: Color[] // restriction:"colorBanAll"専用：使用できない色
           requireOwnKeyword?: Keyword // 指定時、持ち主のフィールドにこのキーワードを持つスピリットがいる間のみ有効
           requireOwnFamily?: FamilyFilter // 指定時、持ち主のフィールドにこの系統を持つスピリットがいる間のみ有効（アルティメットは「スピリット」に数えない）

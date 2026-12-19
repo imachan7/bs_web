@@ -95,99 +95,8 @@ export type KeywordResolvedRecord = {
 // 欄が無い＝まだ聞いていない。対話あり・候補ありなら召喚の入口が必ず聞く
 export type BraveCombineChoice = "asked" | "spirit" | { hostId: string }
 
-// moveCards の行き先で読む欄を分ける（#1268 ③の1つ目、#1466）。召喚だけの欄を手札行き等に書いても
-// エンジンが読まず無言で消える組み合わせを型で書けなくする。downTo（手札→トラッシュ専用）と
-// askAll（一括召喚の確認）は意味に合わせて枝専用にし、入口では読む前に dest で絞る。
-// summonOrPlace は召喚の枝（配置側で pay:"fieldCoresOnly" は読まれないが、値を消すのは挙動に関わるので別）。
-// upTo は共通（BS26-008 の revealed→hand count:"all" で読まれない件はハンドラの読み漏れとして #1469 で別に扱う）。
-export type MoveCardsCommon = {
-    type: "moveCards"
-    unlessSameNameOnField?: true
-    declinable?: true
-    side?: "opponent"
-    chooserIsTarget?: true
-    pick?: CardPick
-    upTo?: true
-    onlyEventCard?: true
-    onlyCardIds?: Runtime<string[]>
-    hitCardOnly?: true
-    optional?: true
-    ask?: true
-    orHand?: true
-    requireCandidate?: true
-    lastMovedOnly?: true
-    fromEvent?: true
-    done?: Runtime<string[]>
-    asked?: Runtime<true>
-    keywordResolvedRecord?: Runtime<KeywordResolvedRecord> // 内部用。【フレンド】【増食】の包みが付け、残りをトラッシュに置いた札と召喚した個体を revealRest／revealApplyOne が書く（§4.2 F）
-}
-// count / countCounter / costBudget の「どれか1つは必須」の交差は両枝に掛ける
-export type MoveCardsCount =
-    | { count: number | "all"; countCounter?: EffectCounter; costBudget?: number }
-    | { costBudget: number; count?: number | "all"; countCounter?: EffectCounter }
-    | { countCounter: EffectCounter; count?: number | "all"; costBudget?: number }
-
-export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
-    // 手元からの召喚は summon の onlyFrom:"tegamoto" が持つので、こちらの from に手元は書けない
-    from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic"
-    alsoFrom?: "trash"
-    pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto"> // 内部用。召喚枝に "tegamoto" が入る経路は無い（alsoFrom は "trash" のみ）
-    dest: "summon" | "summonOrPlace"
-    slotPicked?: Runtime<(number | null)[]>
-    slotAsking?: Runtime<true> // 内部用。枠の選択待ちからの再開（スキップ＝chosenCardIndex 無しを、最初の入口と区別する）
-    picksQueue?: Runtime<string[]>
-    askAll?: true
-    ignoreSummonCondition?: true
-    tensho?: "asIfDone" | "none"
-    noSummonEffects?: true
-    returnToDeckBottomAtEndStep?: true
-    atEndStep?: EffectAction
-    pay?: "cost"
-    payRequirement?: "soulCore"
-    fullReduction?: true
-    reserveOnly?: true
-    sourceKeepLevel?: number // 発生源自身のコアは、この Lv を維持できる数を下回って支払い・置くコアに使えない（「召喚し、このスピリットを戻す」同時解決。BSC18-028）
-    skipOnSummon?: true
-    skipTensho?: true
-    summonedBy?: string
-    exhausted?: true // 疲労状態で召喚する（【フレンド】#1557）。summonedBy と同じ経路で召喚の入口（createSummoned）まで引数で運ぶ。召喚後の exhaust アクションではない（「疲労させられない」と別物）
-    destroyAtBattleEnd?: true
-    combineIndex?: Runtime<number>
-    combineToEach?: { filter: TargetFilter }
-    combinePairs?: Runtime<{ hostId: string; deckIdx: number }[]>
-    combineSkipped?: Runtime<string[]>
-} & (
-    // picks＝枠ごとに異なる絞り込みで1枚ずつ選ぶ。picksOptional＝枠ごとに「選ばない」も選べる
-    // （「〜1枚ずつを〜召喚できる」は「できる」が1枚ずつにかかる。BS38-CP08、2026-12-19 ユーザー確認 #1544）。
-    // picks 無しの picksOptional は読まれず無言で消える組み合わせなので書けなくする
-    | { picks?: CardPick[]; picksOptional?: never }
-    | { picks: CardPick[]; picksOptional: true }
-)
-
-export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
-    // from:"tegamoto"／alsoFrom:"tegamoto"＝手元から（「手元かトラッシュにある〜を手札に戻す」BS37-018。#1514）
-    alsoFrom?: "trash" | "tegamoto"
-    pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto">
-    exact?: true
-    exColor?: Color
-    downTo?: number
-    handDiscardModApplied?: Runtime<true>
-    ignoreBurstCondition?: Runtime<true>
-    revealed?: Runtime<true>
-    picked?: Runtime<number[]>
-    pay?: "cost" | "fieldCoresOnly"
-} & (
-    // keyword＝どのキーワードの「残りを破棄」か（§4.2 E の置き換え判定。#1564）。
-    // 読むのは from:"revealed" dest:"trash" の枝だけなので、それ以外では書けなくする
-    | { from: "revealed"; dest: "trash"; keyword?: Keyword; repeatDone?: Runtime<true> } // repeatDone＝もう1度の発揮の中（内部用。keywordRevealRest thenRepeat をさらに起こさない。#1566）
-    | {
-        from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
-        dest: "hand" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "placeNexus" | "cast" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
-        keyword?: never
-    }
-)
-
-export type MoveCardsAction = MoveCardsSummonAction | MoveCardsOtherAction
+export type { MoveCardsAction, MoveCardsCommon, MoveCardsCount, MoveCardsOtherAction, MoveCardsSummonAction } from "./moveCardsAction"
+import type { MoveCardsAction, MoveCardsOtherAction, MoveCardsSummonAction } from "./moveCardsAction"
 
 // fireEffect の共通部。trigger 枝（『召喚時』等の誘発を発揮させる）と keyword 枝（【フレンド】【増食】等の
 // ラベル付きエントリを誘発の種類を問わず発揮させる。§4.2 G）は判別共用体で分け、両方書く形は書けない
@@ -218,7 +127,7 @@ export type FireEffectAction =
 
 export type EffectAction =
  | { type: "draw"; count: number; side?: "own" | "both" | "opponent"; fillTo?: number; optional?: true; confirmed?: Runtime<true>; costSkipCoreStep?: true; countCounter?: EffectCounter; countMax?: number; costSacrificeChosen?: Runtime<true>; nth?: number; drawDoublePaid?: Runtime<string | "asking" | "declined">} // 自分がデッキから引く。nth＝デッキの上から nth 枚目を引く（上の nth-1 枚はそのまま残す）。デッキが nth 枚未満なら引かない（2026-11-20）。countMaxはmill.countMaxと同義。side:"both"は自分→相手の順の両者、side:"opponent"は相手だけ（BS30-083-1）、省略時は自分のみ。costSkipCoreStep＝そのコアステップの処理を支払いに使う（GameState.coreStepSkipped）。drawDoublePaid は drawDouble の払い（BS24-094）の答えを運ぶ内部用（払ったネクサスのinstanceId／聞いた直後／払わない）。fillTo＝手札がその枚数になるまで引く（count は見ない。0〜N の upTo とは別の意味）
- | ({ type: "destroy"; picked?: Runtime<PickedTargets>; eachFilter?: ResolvedTargetFilter[]; eachChosen?: Runtime<string[]>; eachOwnSymbolColor?: true; filter?: TargetFilter; anyMax?: Runtime<number>; budget?: { by: "bp" | "cost"; amount?: number; fromFamilyBpSum?: FamilyFilter; counter?: EffectCounter; atLeast?: "paidCost" | number }; suppressOnDestroy?: true; suppressOwnEffects?: true; braveCantRemain?: true; chosenIds?: Runtime<string[]>; asCost?: true; choosing?: Runtime<true>; voidCoreToSelfPerDestroyed?: true; countCounter?: EffectCounter; countPerOpponentTrashMagicColors?: boolean; anySide?: true; side?: "own" | "both"; excludeTarget?: true; eventTargetOnly?: true; chooserIsTarget?: true; drawPerDestroyed?: number; millPerDestroyed?: number; addBpSymbolsToSelf?: true; thenDrawFixed?: number; lowestCost?: true; highestCost?: true; kindSwitch?: Runtime<"asked" | "done">; costSacrificeChosen?: Runtime<true>; upTo?: true; nexus?: "only"; levelFilter?: number[]; target?: "self"; nexusProgress?: Runtime<{ s: number; i: number; d: number }>; nexusExcludeIds?: Runtime<string[]>; awaiting?: Runtime<true>; recordAppend?: Runtime<true>; forbidOpponentDestroyBurst?: true; ifBraveRemained?: EffectAction; destroyRedirect?: { kind: "coresToVoidByLevel" } | { kind: "toDeckBottom" } } & ({ count: number | "any"; all?: true } | { all: true; count?: number | "any" })) // 相手スピリットを破壊（既定。nexus:"only"＝ネクサスを破壊（levelFilter は表示レベルで判定。anySide は自分か相手のネクサスを持ち主が選び非対話は相手側優先。side:"both"＝両陣営それぞれ。awaiting／nexusProgress／nexusExcludeIds は再入用の内部軸。nexusExcludeIds＝ネクサス破壊で破壊耐性により破壊できなかった個体を、残りの候補から外す印。#858）。target:"self"＝このカード自身を破壊（ネクサス自身も可）。side:"own"は自分側で、選ぶのは持ち主＝pay { cost: destroy{side:"own"} } の器）。upTo＝0〜count の好きな数（非対話は count 体まで破壊）。anyMax は内部用（pay が後半を解決しきれる数として渡す「好きなだけ」の上限。BS32-074-1・PB13-02）。thenDrawFixed は破壊処理後に発火（「その後」＝0体でも）。lowestCost は自動選択の基準をコスト最小にする（同コストはBP最大）。drawPerDestroyed は「残る」で残った個体を数えない。addBpSymbolsToSelf＝破壊した個体の破壊した時点の実効BPとシンボルすべて（合体ブレイヴ分・追加分込みの内訳）を、このバトルの間 self へ追加する（SJ15-09-1。内訳は破壊バッチの after 引数で運び、実際に破壊できたときだけ追加する。self 自身を破壊したら追加先が無いので何も起きない）。chooserIsTarget は破壊される側（相手）が選ぶ（実行は発生源の持ち主の効果）。filter省略時はBP不問。anySide の自動選択は実効BP最大（同値は相手側優先）。excludeTarget は誘発が渡す targetInstanceId を避ける。recordAppend は「残りN体」の分割再開フレームの内部印：lastMoved への記録を上書きでなく追記にする（選択のたびに再入しても「この効果で破壊した1体につき」が全数を見られる） // braveCantRemain＝この効果で合体スピリットを破壊したとき、ブレイヴはスピリット状態で残せない（残す確認を出さずトラッシュへ。BS22-016） // ifBraveRemained＝この効果で破壊した合体スピリットのブレイヴがフィールドに残ったときにだけ解決する（破壊できなかった・残さなかったときは解決しない。BS25-074）
+ | ({ type: "destroy"; picked?: Runtime<PickedTargets>; eachFilter?: ResolvedTargetFilter[]; eachChosen?: Runtime<string[]>; eachOwnSymbolColor?: true; filter?: TargetFilter; anyMax?: Runtime<number>; budget?: { by: "bp" | "cost"; amount?: number; fromFamilyBpSum?: FamilyFilter; counter?: EffectCounter; atLeast?: "paidCost" | number }; suppressOnDestroy?: true; suppressOwnEffects?: true; braveCantRemain?: true; chosenIds?: Runtime<string[]>; asCost?: true; choosing?: Runtime<true>; voidCoreToSelfPerDestroyed?: true; countCounter?: EffectCounter; countPerOpponentTrashMagicColors?: boolean; anySide?: true; side?: "own" | "both"; excludeTarget?: true; eventTargetOnly?: true; chooserIsTarget?: true; drawPerDestroyed?: number; millPerDestroyed?: number; addBpSymbolsToSelf?: true; thenDrawFixed?: number; lowestCost?: true; highestCost?: true; highestCores?: true; kindSwitch?: Runtime<"asked" | "done">; costSacrificeChosen?: Runtime<true>; upTo?: true; nexus?: "only"; levelFilter?: number[]; target?: "self"; nexusProgress?: Runtime<{ s: number; i: number; d: number }>; nexusExcludeIds?: Runtime<string[]>; awaiting?: Runtime<true>; recordAppend?: Runtime<true>; forbidOpponentDestroyBurst?: true; ifBraveRemained?: EffectAction; destroyRedirect?: { kind: "coresToVoidByLevel" } | { kind: "toDeckBottom" } } & ({ count: number | "any"; all?: true } | { all: true; count?: number | "any" })) // 相手スピリットを破壊（既定。nexus:"only"＝ネクサスを破壊（levelFilter は表示レベルで判定。anySide は自分か相手のネクサスを持ち主が選び非対話は相手側優先。side:"both"＝両陣営それぞれ。awaiting／nexusProgress／nexusExcludeIds は再入用の内部軸。nexusExcludeIds＝ネクサス破壊で破壊耐性により破壊できなかった個体を、残りの候補から外す印。#858）。target:"self"＝このカード自身を破壊（ネクサス自身も可）。side:"own"は自分側で、選ぶのは持ち主＝pay { cost: destroy{side:"own"} } の器）。upTo＝0〜count の好きな数（非対話は count 体まで破壊）。anyMax は内部用（pay が後半を解決しきれる数として渡す「好きなだけ」の上限。BS32-074-1・PB13-02）。thenDrawFixed は破壊処理後に発火（「その後」＝0体でも）。lowestCost は自動選択の基準をコスト最小にする（同コストはBP最大）。drawPerDestroyed は「残る」で残った個体を数えない。addBpSymbolsToSelf＝破壊した個体の破壊した時点の実効BPとシンボルすべて（合体ブレイヴ分・追加分込みの内訳）を、このバトルの間 self へ追加する（SJ15-09-1。内訳は破壊バッチの after 引数で運び、実際に破壊できたときだけ追加する。self 自身を破壊したら追加先が無いので何も起きない）。chooserIsTarget は破壊される側（相手）が選ぶ（実行は発生源の持ち主の効果）。filter省略時はBP不問。anySide の自動選択は実効BP最大（同値は相手側優先）。excludeTarget は誘発が渡す targetInstanceId を避ける。recordAppend は「残りN体」の分割再開フレームの内部印：lastMoved への記録を上書きでなく追記にする（選択のたびに再入しても「この効果で破壊した1体につき」が全数を見られる） // braveCantRemain＝この効果で合体スピリットを破壊したとき、ブレイヴはスピリット状態で残せない（残す確認を出さずトラッシュへ。BS22-016） // ifBraveRemained＝この効果で破壊した合体スピリットのブレイヴがフィールドに残ったときにだけ解決する（破壊できなかった・残さなかったときは解決しない。BS25-074）
 
  | { type: "destroyDuplicateNames"; choosing?: Runtime<true>; keptIds?: Runtime<string[]>} // カード名1つにつき1体だけ残して残りを破壊する。**どれを残すかは持ち主が選ぶ**（効果文に主語が無いので発生源の持ち主。2026-08-24）。choosing / keptIds は内部フィールド
  | { type: "activateBurstIgnoringCondition"; from: "set" | "revealed" | "hand" | "discarded"; side?: "opponent"; stayInTrash?: true; filter?: CardPick; optional?: true; confirmed?: Runtime<true>; handIndex?: Runtime<number>; cardId?: Runtime<string>; then?: EffectAction; via?: "kido"; thenLevels?: number[]; targetAll?: true; treatOwnLifeAs?: { value: number; nameContains?: string } } // targetAll＝発揮されるバースト効果の対象が1体のとき、その対象をすべてにする（Q5601〜Q5603）。side:"opponent"＋stayInTrash＝この個体の効果で破棄した相手のバーストを自分が発動しトラッシュから移動させない（BS34-054-3・Q5714〜Q5717）
@@ -239,6 +148,7 @@ export type EffectAction =
  | { type: "bunshinStack"; hostInstanceId?: Runtime<string>;} // バトル中の自分の分身スピリット（self）に、回復状態の別の自分の分身スピリット1体を上に重ねる（BS25-023。keywords/bunshin.ts）。hostInstanceId／pickedId は選択から戻る再入用
  | { type: "flipBunshin";} // 自分の分身1体を表にし、スピリットなら無償召喚・他種別は破棄（BS33-076。keywords/bunshin.ts）
  | { type: "moveSoulCore"; from?: "reserve" | "trash" | "self" | "field" | ("reserve" | "trash" | "self" | "field")[]; fromFilter?: TargetFilter; to: "reserve" | "trash" | "instance" | "removed" | "life"; target?: "self" | "one"; filter?: TargetFilter; optional?: true } // optional＝「移動できる」。to:"instance" で置き先候補が1体でも、選ばずに終えられる確認を出す（BSC23-007-2）。to:"life"（【封印】）でも置くかどうかの確認を出す（Q988。#1503） // [ソウルコア]を移す（部品 D）。from 省略＝どこにあっても（配列＝OR。self＝発生源自身の上、field＝場の個体の上）。fromFilter は場の個体に載っているときの絞り込み（kinds 未指定はスピリットのみ）。to:"removed" はゲームからの除外（ソウルドライブ。除外したソウルコアは再使用できない）。to:"life" は自分のライフ（【封印】。ライフの数に含め、移動と元の個体の消滅の後に ownKeywordActivated keyword:"fuuin" を発火する。keywords/fuuin.ts）。to:"instance" は自分のスピリット・ネクサス1体（target:"self"＝発生源自身、省略時は filter に合う自分の個体1体）。pay の cost に書ける（「コア2個か、ソウルコア1個」は chooseOne で並べる）
+ | { type: "swapLifeSoulCoreWithSelfCore" } // 自分のライフの[ソウルコア]と発生源スピリット（self）のコア1個を同時に入れ替える（BS39-034。Q6252・Q6253）。ライフ増減・バースト・消滅・敗北を起こさない。通常コアをソウルコアの代わりにできない。pay の cost に書ける
  | { type: "placeUnderSelf"; from: "hand" | "deck"; upTo: number; count?: Runtime<number>; declared?: "match" } // 自分の手札をupTo枚、発生源のスピリットの下に裏向きで置く（BS19-X02）。対話・非対話とも手札末尾から置けるだけ置く（決定的簡略化）。from:"deck" は山札の上からupTo枚（BS23-018）。count／declared は declare{what:"count"} で選んだ枚数（0〜upTo。BS25-069-1）
  | { type: "placeUnder"; count: number; countBonusKeyword?: "dokuba"; placedEventFired?: Runtime<true>} // 相手のデッキの上から1枚ずつ、置く側が選んだ相手のスピリット/アルティメットの下へ裏向きで置くのを count 回（【毒刃】。BS27）。選ぶたびに残り枚数を action に載せて再入する。countBonusKeyword＝発生源に合体中のブレイヴの keywordCountBonus を最初の1回だけ足す。placedEventFired は内部用（cardPlacedUnderOpponent の出来事は1回の解決で1回だけ出すための印。再入側で立てる）
  | { type: "moveUnder" } // 直前の指定（designate。recordTargets の先頭）の個体の下のカードすべてを、それ以外の相手のスピリット/アルティメット1体の下へ裏向きのまま移す（BS27-078。Q25334：指定した個体が破壊されなくても移す）。移し先が居なければ何もしない（下のカードは指定した個体が場を離れるとき破棄される）
@@ -304,13 +214,13 @@ export type EffectAction =
  // all＝countを無視し、各自の手札すべて（枚数は各自バラバラ。count自体は0を置く）
  // countCounter指定時はcountを無視し、EffectCounterの値を破棄枚数として使う（0ならログのみ）
  | { type: "renjin"; levels?: number[] } // 【連刃】（BS31-X01-3 の pay の then）：このバトルに2体ブロックの義務を立てる（BattleState.renjin）。指定アタックと競合したら後から発揮した方が残る（Q943）。levels 指定時は義務判定で発生源の現在Lvと照らす（Q18673：Lv低下で一時無効・復帰で再有効）
- | { type: "treatAsUnblocked"; when?: "blockerLevel1" | "levelAtLeastBlocker" | { blockerMaxBp: number } | { blockerMaxLevel: number } | { blockerBpBelowSelf: true }; attackerSideOnly?: true } // このバトルの解決で、when を満たせば BP を比べずブロックされなかったものとして扱う（when を省くと無条件）。blockerBpBelowSelf＝ブロッカーの実効BPが発生源（このスピリット）の実効BPより低いとき。attackerSideOnly＝使用者が現在のバトルのアタッカー側（state.battle.attackerPid === ctx.owner）のときだけ記録する（BS34-047-2）
+ | { type: "treatAsUnblocked"; when?: "blockerLevel1" | "levelAtLeastBlocker" | { blockerMaxBp: number } | { blockerMaxLevel: number } | { blockerMinCost: number } | { blockerBpBelowSelf: true }; attackerSideOnly?: true } // このバトルの解決で、when を満たせば BP を比べずブロックされなかったものとして扱う（when を省くと無条件）。blockerBpBelowSelf＝ブロッカーの実効BPが発生源（このスピリット）の実効BPより低いとき。attackerSideOnly＝使用者が現在のバトルのアタッカー側（state.battle.attackerPid === ctx.owner）のときだけ記録する（BS34-047-2）
  // 継続効果を期間つきで置く（ACTION_VOCABULARY §3）。対象は相手のスピリット、選ぶのは発生源の持ち主。
  // 内容をすべて既に持つ個体は候補にしない。all:true は個体を選ばず「条件に合うものすべて」をルールとして置く
  // （解決後に場に出たスピリットにも効く。いまは期間 turn だけ）。side と内容 bp は all のときだけ
  // target:"self" は「このスピリット自身をBP+」（旧 selfBuff 相当）：対象は常に発生源自身で、filter/side/count/targetInstanceIdは見ない
 // target:"lastBuffed" は「そのスピリット」：直前の timedEffect が BP を上げた個体（state.lastBpBuffTargetId）に BP を足す。その個体が場にいなければ何もしない。content は bp のみ
- | { type: "timedEffect"; content: TimedContent[]; duration: "turn" | "battle" | "nextRefresh" | "nextOpponentRefreshEnd" | "nextOpponentAttackStep" | "step" | "firstAttack" | "firstAttackBattle" | "beforeBlock" | "effect"; colorOptional?: true; count?: number | "any"; anyMax?: number; choosing?: true; chosenIds?: Runtime<string[]>; countCounter?: EffectCounter; filter?: TargetFilter; all?: true; side?: "own" | "both" | "opponent"; target?: "self" | "braveHost" | "lastBuffed" | "lastTargets" | "nextAttack" | "event"; eventTargetInstanceId?: Runtime<string>; kyokaSettled?: Runtime<true>; picked?: Runtime<PickedTargets>; whileEntry?: true | { sourceInstanceId: string; effectId: string; slot?: number }; whileTargetMatches?: ResolvedTargetFilter; whileCondition?: AuraCondition } // whileTargetMatches・whileCondition は TimedRecord の同名の欄（whileCondition＝条件が成り立つ間だけ効く。BSC18-032-3）。whileEntry: true は宣言時の処理に続く BP+・シンボル追加（アタック時の期間の書いていない効果）の印。誘発の発火側（triggers.ts・fieldEventTriggers.ts の entryBinding）が発生源とエントリ id に束縛し直し、記録はそのエントリが有効な間だけ効く。slot はエントリの中のどの手か（#888：同じエントリの別の手は別の記録として重ね、同じ手の再発火は重複除去で重ねない）。kyokaSettled は内部用（【強化】の負のBP加算の判断済み。keywords/kyoka.ts）。target:"event"＝解決中の出来事の主語（BS29-080-1。選ばない）。主語は ctx.targetInstanceId ではなく eventTargetInstanceId で運ぶ（ctx.resolve は targetInstanceId を引き継がないため、if の中に入ると落ちる。counterHitCost.ts の withEventTarget が解決時に印を付ける）side:"opponent"＝相手の陣営が対象（BS26-060・BS27-067・BS27-082・BS29-X01 など。placeBp の自動選択は相手の陣営から選ぶ）
+ | { type: "timedEffect"; content: TimedContent[]; duration: "turn" | "battle" | "nextRefresh" | "nextOpponentRefreshEnd" | "nextOpponentAttackStep" | "nextOwnStart" | "step" | "firstAttack" | "firstAttackBattle" | "beforeBlock" | "effect"; colorOptional?: true; count?: number | "any"; anyMax?: number; choosing?: true; chosenIds?: Runtime<string[]>; countCounter?: EffectCounter; filter?: TargetFilter; all?: true; side?: "own" | "both" | "opponent"; target?: "self" | "braveHost" | "lastBuffed" | "lastTargets" | "nextAttack" | "event"; eventTargetInstanceId?: Runtime<string>; kyokaSettled?: Runtime<true>; picked?: Runtime<PickedTargets>; whileEntry?: true | { sourceInstanceId: string; effectId: string; slot?: number }; whileTargetMatches?: ResolvedTargetFilter; whileCondition?: AuraCondition } // whileTargetMatches・whileCondition は TimedRecord の同名の欄（whileCondition＝条件が成り立つ間だけ効く。BSC18-032-3）。whileEntry: true は宣言時の処理に続く BP+・シンボル追加（アタック時の期間の書いていない効果）の印。誘発の発火側（triggers.ts・fieldEventTriggers.ts の entryBinding）が発生源とエントリ id に束縛し直し、記録はそのエントリが有効な間だけ効く。slot はエントリの中のどの手か（#888：同じエントリの別の手は別の記録として重ね、同じ手の再発火は重複除去で重ねない）。kyokaSettled は内部用（【強化】の負のBP加算の判断済み。keywords/kyoka.ts）。target:"event"＝解決中の出来事の主語（BS29-080-1。選ばない）。主語は ctx.targetInstanceId ではなく eventTargetInstanceId で運ぶ（ctx.resolve は targetInstanceId を引き継がないため、if の中に入ると落ちる。counterHitCost.ts の withEventTarget が解決時に印を付ける）side:"opponent"＝相手の陣営が対象（BS26-060・BS27-067・BS27-082・BS29-X01 など。placeBp の自動選択は相手の陣営から選ぶ）
  | { type: "markUnblockableByIceWallColorThisTurn" } // 【氷壁】を持つ自分のスピリット1体を指定し、このターンの間、その【氷壁】の色と同じ色の相手のスピリットからブロックされない（指定時点の色で記録。このターン中に【氷壁】が無効化されても保持＝Q25026〜Q25028）
  | { type: "pay"; cost: EffectAction; then: EffectAction; thenLevels?: number[]; confirmed?: Runtime<true>; tax?: Runtime<{ source: string; target: string; phrase: string; verb: string }>; costOnly?: true; bindSourceAtActivation?: true; onceRevert?: Runtime<{ instanceId: string; effectId: string }>; eventTargetId?: Runtime<string>; limitByKeyword?: "kyoshu"; oncePerTurn?: true; paidChoosing?: Runtime<true>; kyoshuPayVia?: Runtime<"nexus" | { instanceId: string; effectId: string } | { pickLabel: string }>} // thenLevels＝コストを支払った後の発生源のLvがここに含まれないときは払えない（BS34-046-2） // bindSourceAtActivation＝コスト支払い前の発生源のLv・色を then へ束縛する（Q19432） // kyoshuPayVia は内部用（強襲の支払い方の選択結果。pay が写しに載せて運ぶ。BS32-051-2。pickLabel は「文言は選んだが、発生源自身を対象にする付与が複数あるので発生源の選択待ち」の印で、答えが来たら instanceId/effectId に置き換える。#1207 差し戻し1） // oncePerTurn＝この発生源・この効果 id でターンに1回まで（BS21_PLAN §2 の5。【強襲】と同じ中身だが【強襲】の回数・【強襲】を参照する効果には数えないので limitByKeyword は使わない） // costOnly＝then が空振りでもコストは払うので then は成立判定しない。「〜することで〜する」の汎用の器（COST_MODEL.md §1）：cost・thenとも書いてある数どおりに解決できるときだけ発揮する。対応typeは actions/pay.ts の PAYABLE_TYPES
  // 手札がdiscardCount枚未満なら不発（部分的な破棄はしない）。破棄は COST_MODEL.md §2どおり interactiveTargets 時は持ち主が1枚ずつ選び、自動選択は手札末尾
@@ -331,6 +241,7 @@ export type EffectAction =
  | { type: "extraTurnSteps" } // このターンのアタックステップ終了後に、コア・ドロー・リフレッシュ・メイン・アタックの各ステップを1回ずつ行う（GameState.extraTurnStepsPending）。自分のターンでなければ不発
  | { type: "extraAttackStep" } // アタックステップとエンドステップを順番にもう1回ずつ行う（GameState.extraAttackStepPending を立てる）。既に立っていれば何もしない
  | { type: "endAttackStep"; onlyOpponentTurn?: boolean; taxNegateCheckedIds?: Runtime<string[]>} // 今行っているアタックステップの終了フラグを立てる（onlyOpponentTurn=true時は自分のターンなら発動しない）。taxNegateCheckedIds は actionTaxNegate の確認済み発生源（内部用）
+ | { type: "endTurn"; onlyOpponentTurn?: true } // 今のターンを終了させる（onlyOpponentTurn=true 時は自分のターンなら発動しない。BS37-X06 維持神ヴィシューテン）。エンドステップは行わず、派生効果・宣言済みバースト・ドローステップの通常ドローを終えた地点でターンを閉じる（Q6077〜Q6079・Q6081）
  // interactiveTargets では**両プレイヤーが順に**色を選ぶ。選択の進捗は chosenOwn / chosenOpp / awaiting に持たせて再入する
  // （相手に選ばせる段は PendingChoice.actorPid で「選択者＝相手・実行者＝発生源の持ち主」にする）。
  // 自動選択は従来どおり、お互い自分フィールドで最多の色を自動指定する

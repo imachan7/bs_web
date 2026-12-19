@@ -163,6 +163,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DirectAttackFilter`（型）：指定アタック（canDirectAttack）の対象条件（targetFilter状態条件＋targetMinBpのBP条件）
 - `directAttackFilterOf`（fn）：canDirectAttack の定義から対象条件を組む。forced＝相手の効果で指定が決まっている個体（mustBeAttackTarget）
 - `directAttackFilter`（fn）：指定アタック（canDirectAttack）を現在レベルで持っていれば、その対象条件を返す
+- `noExhaustOnAttack`（fn）：アタック宣言時に疲労せずにアタックできるか（noExhaustOnAttack。BS39-032 癸の獣戦艦キングオックス5世）。
 - `handSummonCostPayable`（fn）：維持コア数＝そのカードが持つ**最小レベル**の必要コア数。
 - `viewCostSpendableField`（fn）：画面側の「払いに使える場のコアの数」。サーバーが GameView.costRemovalAllowed（[ソウルコア]込みの
 - `minLevelCores`（fn）
@@ -1080,6 +1081,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `toAttackPhase`（fn）：メインステップ → アタックステップ
 - `EndTurnStage`（型）：ターン終了処理：エンドステップを経て相手のターンを開始する
 - `endTurn`（fn）
+- `endTurnSkippingEndStep`（fn）：効果で今のターンをただちに終了させる（BS37-X06 維持神ヴィシューテン。Q6077・Q6078：エンドステップを行わず終了する）
 
 ## server/src/logic/RuleValidator.ts
 
@@ -1288,6 +1290,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `moveSoulCoreSourceInstance`（fn）：[ソウルコア]が載っている場の個体のうち fromFilter（省略時は場のスピリット／アルティメット／ネクサス）に合うものを返す
 - `moveSoulCoreFromFilterOk`（fn）：fromFilter 指定時、[ソウルコア]が載っている場の個体が条件を満たすかを見る（ULTIMATE_PLAN B1: kinds 未指定はスピリットのみ）。
 - `moveSoulCoreDestinationCandidates`（fn）：to:"instance" の置き先候補。target:"self"＝効果発生源自身、それ以外は filter に合う
+- `swapLifeSoulCoreWithSelfCoreAllowed`（fn）：自分のライフの[ソウルコア]と発生源スピリットのコア1個を入れ替えられるか（BS39-034。Q6252・Q6253）。
 
 ## server/src/logic/actions/summonRepeat.ts
 
@@ -2557,11 +2560,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `Runtime`（型）：エンジンが中断・再開で運ぶ進行状態の欄。カードデータには書けない（runtimeMode.ts）
 - `KeywordResolvedRecord`（型）：【フレンド】【増食】の解決で起きたことの記録（§4.2 F、#1567）。
 - `BraveCombineChoice`（型）：ブレイヴ召喚の合体先選択の進行（#1476。logic/braveCombineChoice.ts）。
-- `MoveCardsCommon`（型）：moveCards の行き先で読む欄を分ける（#1268 ③の1つ目、#1466）。召喚だけの欄を手札行き等に書いても
-- `MoveCardsCount`（型）：count / countCounter / costBudget の「どれか1つは必須」の交差は両枝に掛ける
-- `MoveCardsSummonAction`（型）
-- `MoveCardsOtherAction`（型）
-- `MoveCardsAction`（型）
 - `FireEffectAction`（型）
 - `EffectAction`（型）
 
@@ -2639,6 +2637,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/lifeGuard.ts
 
 - `LifeGuardDef`（型）：軸はすべて AND。「A または B」は lifeGuard を2つ並べて書く（1つにすると AND になる）。
+
+## server/src/types/moveCardsAction.ts
+
+- `MoveCardsCommon`（型）：moveCards の行き先で読む欄を分ける（#1268 ③の1つ目、#1466）。召喚だけの欄を手札行き等に書いても
+- `MoveCardsCount`（型）：count / countCounter / costBudget の「どれか1つは必須」の交差は両枝に掛ける
+- `MoveCardsSummonAction`（型）
+- `MoveCardsOtherAction`（型）
+- `MoveCardsAction`（型）
 
 ## server/src/types/myUnitAction.ts
 

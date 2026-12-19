@@ -311,6 +311,7 @@ export type EffectDefCost =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はこのステップかつturn条件のときのみ有効
           whileCombined?: WhileCombined // 合体しているときだけ有効（BS30-058-2。continuous.ts の entryActive が見る）
           uncombinedOnly?: true // 対象を合体していない個体だけに絞る（BS30-X08-4。continuous.ts の costDelta 適用ループが見る）
+          combinedOnly?: true // 対象を合体している個体だけに絞る（BS38-064-2。uncombinedOnly と併用しない）
           lentOnly?: true // 仮想発生源（lendSelfThisTurn でこのターンだけ貸したもの）からのみ有効。実在する発生源からは適用しない（BS25-010『このターンの間』。発生源が場を離れても残り、後から出た個体にも効く）
       }
     | {

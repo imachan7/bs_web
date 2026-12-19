@@ -31,6 +31,7 @@ export interface GameState {
     gameRestartCount?: number // restartGame の実行回数。0超＝使用済み（どちらのプレイヤーが使っても）。再開で消さない。stepTriggers・endTurn が「この誘発の解決中に再開したか」を前後の比較で見る
     extraTurnStepsPending?: true // GX08：アタックステップ終了後にコア〜アタックの各ステップを1回ずつ行う予約（PhaseManager.endTurn が消費。ターン終了で消える）
     extraAttackStepPending?: true // **アタックステップとエンドステップをもう1回ずつ行う**（BS10-008 火星神龍アレス・ドラグーン）。
+    endTurnPending?: true // 効果で今のターンをただちに終了させる予約（BS37-X06 維持神ヴィシューテン）。派生効果・宣言済みバースト・ドローステップの通常ドローまで待ってからエンドステップ無しで終了する（Q6077〜Q6079・Q6081）
     // PhaseManager.endTurn が「エンドステップの誘発を解決した直後・一時状態のリセット群の前」でこれを見て、
     // ターンプレイヤーを交代せずアタックステップへ戻す。**一度使ったら消す**（同じターンに何度も戻らないため）。
     // ⚠️ この位置より後ろでリセットするとターン終了時の一時状態（tempBpBuff 等）が消えてしまうので、

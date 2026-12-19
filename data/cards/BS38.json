@@ -3903,6 +3903,631 @@
     ]
   },
   {
+    "cardId": "BS38-039",
+    "name": "壬の道化ジャグリンガリアン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "十冠",
+      "道化",
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "《封印時》このスピリット/スピリットカードをコスト2として扱う。\nLv1･Lv2･Lv3\n自分が《封印》したとき、相手のスピリット/アルティメット1体を手札に戻す。\nLv2･Lv3『自分のアタックステップ』\n系統：「漂精」を持つ自分のスピリットがコスト4以上の相手のスピリット/アルティメットとBPを比べるとき、BPを比べずにブロックされなかったものとして扱う。",
+    "effects": [
+      {
+        "id": "BS38-039-e1",
+        "kind": "costDelta",
+        "levels": null,
+        "target": "self",
+        "setTo": 2,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        }
+      },
+      {
+        "id": "BS38-039-e2",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "setTo": 2,
+        "scope": "self",
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        }
+      },
+      {
+        "id": "BS38-039-e3",
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "keywordActivatedFilter": "fuuin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS38-039-e4",
+        "kind": "effectGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "familyFilter": "漂精",
+        "granted": {
+          "trigger": "onAttack",
+          "action": {
+            "type": "treatAsUnblocked",
+            "when": {
+              "blockerMinCost": 4
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-046",
+    "name": "丁の爆獣ドリルサイクラッシャー",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "十冠",
+      "爆蒼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n最もコストの低い相手のスピリット/アルティメット1体を破壊する。\nこの効果で破壊したスピリット/アルティメットのコスト1につき、相手のデッキを上から1枚破棄する。\n【封印時】\nLv2･Lv3『自分のアタックステップ』\n系統：「爆蒼」を持つ自分のスピリット/アルティメットすべてのシンボルを青のシンボル2つにする。",
+    "effects": [
+      {
+        "id": "BS38-046-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "lowestCost": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 1,
+              "countCounter": {
+                "lastCost": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS38-046-e2",
+        "kind": "symbolFix",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "kinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "familyFilter": "爆蒼",
+        "count": 2,
+        "color": "blue",
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-064",
+    "name": "No.39 ハイウィズダム",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\n自分が《封印》したとき、自分のライフが5以下なら、ボイドからコア1個を自分のライフに置く。\nLv2\n自分の合体スピリットすべてをコスト2として扱う。",
+    "effects": [
+      {
+        "id": "BS38-064-e1",
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "keywordActivatedFilter": "fuuin",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "main",
+        "turn": "own",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownLife",
+            "atMost": 5
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "life",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS38-064-e2",
+        "kind": "costDelta",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "setTo": 2,
+        "combinedOnly": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-074",
+    "name": "マジシャンズポーション",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのマジックカードは、一切の効果を受けない。\nフラッシュ：\nこのターンの間、相手のスピリット/アルティメット1体をBP-2000する。\n《封印時》さらに、系統：「神皇」/「十冠」を持つ自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "BS38-074-e1",
+        "kind": "trashImmunity"
+      },
+      {
+        "id": "BS38-074-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 2000,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "soulCoreIn": {
+                  "whose": "own",
+                  "zone": "life"
+                }
+              },
+              "then": {
+                "type": "refresh",
+                "count": 1,
+                "filter": {
+                  "family": [
+                    "神皇",
+                    "十冠"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-RV017",
+    "name": "コグマル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "小玩"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の効果で自分のライフが減るとき、自分の手元にあるこのスピリットカードを破棄することで、自分のライフは減らない。\nメイン【アクセル：コスト1(0)】\n(この効果は手札から使用できる)\n自分のデッキを上から2枚オープンする。\nそのカードを好きな順番でデッキの上に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS38-RV017-e1",
+        "kind": "tegamotoLifeDamageGuard"
+      },
+      {
+        "id": "BS38-RV017-e2",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 1,
+          "reduction": []
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "sequence",
+              "keepScope": true,
+              "actions": [
+                {
+                  "type": "revealOpen",
+                  "count": 2
+                },
+                {
+                  "type": "moveCards",
+                  "from": "revealed",
+                  "count": "all",
+                  "dest": "deckTop"
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-RV038",
+    "name": "デルタバリア",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、一切の効果を受けない。\nフラッシュ：\nこのターンの間、相手の効果と、相手のコスト4以上のスピリット/アルティメットのアタックでは、自分のライフは0にならない。\n《封印中》さらに、相手のアタックステップなら、このバトル終了時、ボイドからコア1個を自分のライフに置く。",
+    "effects": [
+      {
+        "id": "BS38-RV038-e1",
+        "kind": "trashImmunity"
+      },
+      {
+        "id": "BS38-RV038-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "lifeGuard",
+                    "from": "attack",
+                    "source": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ],
+                      "cost": {
+                        "min": 4
+                      }
+                    },
+                    "floor": 1
+                  }
+                },
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "lifeGuard",
+                    "byOpponentOnly": true,
+                    "floor": 1
+                  }
+                }
+              ],
+              "duration": "turn",
+              "side": "own"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "allOf": [
+                  {
+                    "soulCoreIn": {
+                      "whose": "own",
+                      "zone": "life"
+                    }
+                  },
+                  {
+                    "opponentAttackStepNow": true
+                  }
+                ]
+              },
+              "then": {
+                "type": "atBattleEnd",
+                "action": {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "life",
+                  "count": 1
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-RV006",
+    "name": "戦車皇ディルガン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットは、相手の効果では疲労しない。\n【封印時】\nLv2･Lv3『相手のアタックステップ開始時』\n最もコアの置かれている相手のスピリット/アルティメット1体を破壊できる。",
+    "effects": [
+      {
+        "id": "BS38-RV006-e1",
+        "kind": "exhaustImmunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "self"
+      },
+      {
+        "id": "BS38-RV006-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "opponent",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "optional": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "highestCores": true,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
     "cardId": "BS38-XX02",
     "name": "黄の起源龍デルフィニュート",
     "type": "spirit",
