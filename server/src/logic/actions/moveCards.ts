@@ -9,7 +9,7 @@ import type { ActionCtx, ActionHandler, ActionRegistry, ResolveOpts } from "./ty
 import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, MoveCardsAction, MoveCardsSummonAction, PlayerId, PlayerState } from "../../type"
 import { createInstance, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushSameEffectContinuation, resolveInOrder, shuffle, suspend } from "../GameState"
 import { braveCombineCandidates } from "../../../../shared/summon"
-import { summonPayPlan } from "../summonCores"
+import { sourceKeepOf, summonPayPlan } from "../summonCores"
 import { fchangeCostAs, flushSummonBatch, startSummonBatch } from "../summon"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { checkNexusDeplete } from "../removal"
@@ -253,20 +253,22 @@ function viaSoryo(action: MoveCards): boolean {
 }
 
 // 払えるか（自動で選ぶときに払えないカードを避ける。pay:"cost" の召喚は候補そのものから外す＝旧 summonFromTrashFree.payCost と同じ）
-function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: string, soryo = false): boolean {
+function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: string, soryo = false, self: CardInstance | null = null): boolean {
     const player = state.players[pid]
     const card = getCard(cardId)
     const fieldCores = costSpendableField(state, pid)
     if (action.dest === "summon") {
-        if (action.pay !== "cost") return canPayFreeSummonSurcharge(state, pid, card, summonMinCores(state, pid, card), true)
+        const sourceKeep = sourceKeepOf(self, action.sourceKeepLevel)
+        if (action.pay !== "cost") return canPayFreeSummonSurcharge(state, pid, card, summonMinCores(state, pid, card), true, false, sourceKeep)
         const millSpec = selfMillDeckSpec(state, pid, card, soryo)
         const maxMill = millSpec ? Math.min(millSpec.maxCount, player.deck.length) : 0
         const origin = effectiveFrom(action) === "deck" || effectiveFrom(action) === "revealed" ? "deck" : effectiveFrom(action) === "trash" ? "trash" : undefined
         const cost = effectiveCost(state, pid, card, false, [], soryo, effectiveFrom(action) === "hand", action.fullReduction === true, origin, undefined, undefined, true, maxMill)
         const totalNeed = summonMinCores(state, pid, card) + cost + summonVoidToll(state, card)
         if (action.payRequirement === "soulCore") {
-            return cost >= 1 && summonPayPlan(state, pid, totalNeed, action.reserveOnly === true, true) !== null
+            return cost >= 1 && summonPayPlan(state, pid, totalNeed, action.reserveOnly === true, true, sourceKeep) !== null
         }
+        if (sourceKeep !== undefined) return summonPayPlan(state, pid, totalNeed, action.reserveOnly === true, false, sourceKeep) !== null
         return player.reserve + fieldCores >= totalNeed
     }
     if (action.dest === "cast") return action.pay === "cost" ? canPayMagicCost(state, pid, effectiveCost(state, pid, card, false, [], false, true, false, effectiveFrom(action) === "trash" ? "trash" : undefined)) : true
@@ -290,6 +292,7 @@ const declinableOf = (action: MoveCards): { declinable?: true } => (action.decli
 // 1枚を送る。送れたら true（払えない・種別が違うなどで送れなければゾーンに残して false）
 function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, hostId?: string, hostAsked?: true): boolean {
     const { state, sourceName } = ctx
+    const sourceKeep = sourceKeepOf(ctx.self, isSummonMove(action) ? action.sourceKeepLevel : undefined)
     const player = state.players[pid]
     const zone = zoneOf(player, effectiveFrom(action))
     const cardId = zone[j]
@@ -305,6 +308,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
         const before = zone.length
         summonFreeFromHandIndex(state, pid, sourceName, j, action.skipTensho, {
             ...(action.pay === "cost" ? { payCost: true as const, ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) } : {}),
+            ...(sourceKeep !== undefined ? { sourceKeep } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
             summonedBy: action.summonedBy ?? "freeEffect",
             ...(summonExhaustedAfterMods(state, ctx.owner, ctx.self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),
@@ -345,6 +349,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...(action.summonedBy ? { summonedBy: action.summonedBy } : {}),
             ...(summonExhaustedAfterMods(state, ctx.owner, ctx.self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),
             ...(action.pay === "cost" ? { payCost: true as const, ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) } : {}),
+            ...(sourceKeep !== undefined ? { sourceKeep } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
             ...(action.atEndStep !== undefined ? { atEndStep: action.atEndStep, ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}) } : {}),
@@ -365,7 +370,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
     if (action.dest === "cast" && action.pay === "cost") return castWithCost(ctx, pid, zone, j, effectiveFrom(action) === "trash" ? "trash" : undefined)
     if (action.dest === "placeNexus" && action.pay === "fieldCoresOnly") return deployByFieldCores(ctx, pid, zone, j, action.from === "hand" ? "hand" : "trash")
     // コストを支払わない配置／使用：オープンしたカードと同じ送り先の処理に渡す
-    if (card.type !== (action.dest === "cast" ? "magic" : "nexus") || !affordable(state, pid, action, cardId)) return false
+    if (card.type !== (action.dest === "cast" ? "magic" : "nexus") || !affordable(state, pid, action, cardId, false, ctx.self)) return false
     zone.splice(j, 1)
     if (zone === player.deck) onDeckRemoveAt(player, j, 1)
     ctx.resolve({ type: "revealApplyOne", cardId, srcPid: pid, dest: action.dest === "cast" ? "cast" : "placeNexus", ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}), ...declinableOf(action) })
@@ -521,7 +526,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     const choosable = cands.filter(
         (j) =>
             (action.costBudget === undefined || zoneCardCost(state, action, pid, zone[j]!) <= action.costBudget) &&
-            (action.dest !== "summon" || (action.pay !== "cost" ? canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true) : affordable(state, pid, action, zone[j]!, viaSoryo(action)))) &&
+            (action.dest !== "summon" || (action.pay !== "cost" ? canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true, false, sourceKeepOf(self, isSummonMove(action) ? action.sourceKeepLevel : undefined)) : affordable(state, pid, action, zone[j]!, viaSoryo(action), self))) &&
             (!(action.dest === "cast" && action.pay === "cost") || affordable(state, pid, action, zone[j]!)) &&
             // F1：既に送ったカードと合わせて色の割り当てが存在する候補だけ（担当は保存しない）
             (action.pick?.distinctColors !== true || distinctColorsAssignable([...done, zone[j]!])) &&
@@ -558,7 +563,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
         deliver(choosable[choosable.length - 1]!)
         return
     }
-    const pool = choosable.filter((j) => affordable(state, pid, action, zone[j]!, viaSoryo(action)))
+    const pool = choosable.filter((j) => affordable(state, pid, action, zone[j]!, viaSoryo(action), self))
     const best = (pool.length > 0 ? pool : choosable).reduce((b, j) => (getCard(zone[j]!).cost >= getCard(zone[b]!).cost ? j : b))
     deliverAskingHost(best)
 }

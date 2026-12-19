@@ -104,7 +104,8 @@
                 "alsoFrom": "tegamoto",
                 "count": 1,
                 "familyFilter": "衣装",
-                "nameIncludes": "ディアナ・フルール"
+                "nameIncludes": "ディアナ・フルール",
+                "sourceKeepLevel": 2
               },
               {
                 "type": "return",

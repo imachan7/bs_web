@@ -314,6 +314,7 @@ export interface PendingChoice {
         tollKeep?: number // ボイドの通行料（リザーブから後で払う）のぶん。選ばれた置くコアの数に足して keep にする
         keep?: number // 払ったあとリザーブに残さなければならない数（余分のあと召喚で置くコア）。支払いはこれを割り込めない
         reserveOnly?: true // フィールドのコアを支払い元にできない（paySources 付きの答えは拒否する）
+        sourceKeep?: { instanceId: string; keepCores: number } // 発生源自身からは keepCores 個を下回って取れない（summon の sourceKeepLevel。シートの上限とサーバーの拒否の両方に使う）
         requireSoulCore?: true // 支払いに[ソウルコア]を含めることが必須（F55：BSC24-043-2 等）
         surcharge?: true // 召喚の余分（転召の祭壇など。logic/summonSurcharge.ts）の支払い。ログの文面だけが変わる
         decline?: CostPayDecline // 断ったときの後始末（#1118）

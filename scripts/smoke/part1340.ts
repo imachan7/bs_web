@@ -139,7 +139,8 @@ console.log("=== F19コスト BSC18-028-3 アタックステップ開始時に�
     toAttackStep(s2)
     assert(s2.players.p1.field.spirits.includes(diana2) && s2.players.p1.hand.includes(DIANA_X), "【歌】が無ければ発揮しない")
 
-    // 置くコアはフィールドのコアでも賄える（効果文にリザーブ限定の記載は無い。#1584）
+    // 置くコアはフィールドのコアでも賄える（効果文にリザーブ限定の記載は無い。#1584）。
+    // ただし自身のコアは Lv2 を維持する範囲まで（2026-12-19 ユーザー裁定）。Lv2・リザーブ1個なら置けるのは1個だけ
     const s3 = game("diana-field-cores", true)
     put(s3, "p1", DIANA, 2)
     placeMagic(s3, "p1", ANGEL)
@@ -148,8 +149,6 @@ console.log("=== F19コスト BSC18-028-3 アタックステップ開始時に�
     toAttackStep(s3)
     assert(s3.pendingChoice?.options?.includes("発動する") === true, "発動確認が出る")
     assert(act(s3, "p1", { type: "resolveChoice", option: "発動する" }) === null, "発動する")
-    assert(s3.pendingChoice?.options?.includes("コア3個（Lv3）") === true, `リザーブ1個でもフィールドのコアでLv3まで選べる（実際: ${s3.pendingChoice?.options}）`)
-    assert(act(s3, "p1", { type: "resolveChoice", option: "コア1個（Lv1）" }) === null, "コア1個で召喚する")
     const summoned3 = s3.players.p1.field.spirits.find((i) => i.cardId === DIANA_X)
     assert(s3.pendingChoice === null && summoned3?.cores === 1, `［漆黒の女神］をコア1個で召喚した（実際: ${summoned3?.cores}）`)
     assert(s3.players.p1.reserve === 2, "戻ったこのスピリットのコア2個がリザーブへ（1-1+2）")
@@ -160,8 +159,9 @@ console.log("=== F19コスト BSC18-028-3 アタックステップ開始時に�
     s4.players.p1.hand = [DIANA_X]
     s4.players.p1.reserve = 0
     toAttackStep(s4)
-    assert(s4.players.p1.field.spirits.some((i) => i.cardId === DIANA_X), "リザーブが無くてもフィールドのコアで召喚できる")
+    assert(!s4.players.p1.field.spirits.some((i) => i.cardId === DIANA_X), "自身のコアしか無く Lv2 維持では置けないときは召喚できない")
     assert(s4.players.p1.deck[s4.players.p1.deck.length - 1] === DIANA, "このスピリットはデッキの下へ戻る")
+    assert(s4.players.p1.reserve === 2, "このスピリットのコア2個がリザーブへ")
 }
 
 console.log("=== whileCondition BSC18-032-3 【歌】がある間、BPを比べ破壊した相手のスピリットのコアはボイドへ／歌が無ければリザーブへ ===")
