@@ -1768,6 +1768,125 @@
     ]
   },
   {
+    "cardId": "BS36-X02",
+    "name": "辰の十二神皇ウロヴォリアス",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "神皇",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 11000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 16000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 21000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットの召喚時』\n自分のリザーブの[ソウルコア]を自分のライフに置ける。\n【封印中】\nLv1･Lv2･Lv3【呪縛】『相手のターン』\n相手の各ステップの開始時、相手のリザーブ/スピリットのコア1個を相手のトラッシュに置ける。\nLv2･Lv3『自分のターン』\n系統：「神皇」/「十冠」を持つ自分のスピリットが相手によって消滅/破壊されたとき、消滅/破壊されたスピリット1体につき、相手のライフのコア1個をボイドに置く。",
+    "effects": [
+      {
+        "id": "BS36-X02-e1",
+        "kind": "triggered",
+        "keyword": "fuuin",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "reserve",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "BS36-X02-e2",
+        "kind": "step",
+        "keyword": "jubaku",
+        "step": "each",
+        "beforeStepAction": true,
+        "turn": "opponent",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit",
+            "reserve"
+          ],
+          "to": "trash",
+          "target": "spread",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS36-X02-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          2,
+          3
+        ],
+        "turn": "own",
+        "selfMode": "source",
+        "perDestroyed": true,
+        "byOpponentOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "subjectFilter": {
+          "family": [
+            "神皇",
+            "十冠"
+          ]
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "void"
+        }
+      }
+    ]
+  },
+  {
     "cardId": "BS36-047",
     "name": "果物人キョ・ホーン",
     "type": "spirit",

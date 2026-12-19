@@ -1777,11 +1777,14 @@ for (const card of CARDS) {
         fired += fireFieldEvents(s, card, selfInst, effects, shoot)
         // (5) ステップ誘発：カードが持つステップを、自分ターン／相手ターンの両方で撃つ
         const steps = new Set<Phase>()
-        for (const e of effects) if (e.kind === "step") steps.add(e.step)
+        for (const e of effects) if (e.kind === "step") {
+            if (e.step === "each") for (const p of PHASES) steps.add(p)
+            else steps.add(e.step)
+        }
         for (const st of steps.size > 0 ? [...steps] : []) {
             // condition.soulCoreIn（ソウルコアがトラッシュ／フィールドにあるとき）は、その場所にソウルコアを置いてからも撃つ
             const soulSpecs = effects.flatMap((e) =>
-                e.kind === "step" && e.step === st && e.condition && typeof e.condition === "object" && "soulCoreIn" in e.condition ? [e.condition.soulCoreIn] : [],
+                e.kind === "step" && (e.step === st || e.step === "each") && e.condition && typeof e.condition === "object" && "soulCoreIn" in e.condition ? [e.condition.soulCoreIn] : [],
             )
             for (const spec of [undefined, ...soulSpecs]) {
                 const holder = spec === undefined ? undefined : s.players[spec.whose === "own" ? "p1" : "p2"]

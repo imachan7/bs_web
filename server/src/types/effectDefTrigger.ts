@@ -156,7 +156,7 @@ export type EffectDefTrigger =
           keyword?: Keyword // ラベルのみ（spiritHasLabeledKeyword が判定。一騎打の step エントリ用）
           // ⚠️ ステップ開始時に自動で発揮する（timing:"end" 指定時のみ終了時）。
           // 『自分のメインステップ』でも「ステップ開始時」の明記が無い（任意タイミングで使う）ものは kind:"activated" timing:"main" を使う
-          step: Phase
+          step: Phase | "each" // "each"＝スタート〜エンドの全7ステップ開始時（【呪縛】Q5937）
           turn: "own" | "opponent" | "both" // own=持ち主がturnPlayerの時、opponent=非turnPlayerの時、both=常に
           timing?: "end" // 省略時＝開始時。発火点があるのは attack のみ
           whileCombined?: WhileCombined
@@ -168,7 +168,7 @@ export type EffectDefTrigger =
           levels: number[] | null
           action: EffectAction
           optional?: true // triggered.optional と同じ
-          beforeStepAction?: true // step:"draw" | "core" 限定。「ドローしないことで〜」「コアを置かないことで〜」用
+          beforeStepAction?: true // step:"draw" | "core" | "refresh" | "each" 限定。「ドローしないことで〜」「コアを置かないことで〜」「リフレッシュでコアを戻す前」（Q5938・Q5939）用
           // 指定が無ければ本体の後（2026-08-27）
           condition?:
               | "handNotGreaterThanOpponent" // 持ち主の手札枚数が相手以下
