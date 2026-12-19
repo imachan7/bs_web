@@ -405,6 +405,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `handImmuneFor`（fn）
 - `handIgnoresBan`（fn）：bannerPid の効果による使用禁止を、pid が手札から使うカードは受けないか。fromHand が false（手元・トラッシュなど）なら受ける
 
+## shared/rules/handSwap.ts
+
+- `HandSwapEffect`（型）
+- `HandSwapCheckOk`（型）
+- `handSwapCheck`（fn）
+
 ## shared/rules/handUsage.ts
 
 - `HandUsageOption`（型）
@@ -1687,6 +1693,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `HandGainFrom`（型）
 - `handGainDenial`（fn）：手札にカードを加えてよいか。止めるなら理由、よいなら null。
+
+## server/src/logic/handSwap.ts
+
+- `doHandSwapWithField`（fn）
+- `handSwapWithFieldInternalHandler`（const）
 
 ## server/src/logic/ifCond.ts
 

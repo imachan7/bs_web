@@ -532,6 +532,8 @@ export function executeHandUsageOption(handIndex: number, card: CardData, opt: H
         onHandAbilityClick(handIndex, opt.effectId)
     } else if (opt.kind === "handBurstEffect") {
         onHandBurstEffectClick(handIndex)
+    } else if (opt.kind === "handSwap") {
+        send(opt.action)
     } else {
         const exhaustive: never = opt
         throw new Error(`未対応の HandUsageOption: ${String(exhaustive)}`)
