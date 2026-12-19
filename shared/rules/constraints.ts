@@ -1766,6 +1766,19 @@ export function mustAttackOnceBlocksEnd(board: Board, pid: PlayerId, canDeclare:
     return true
 }
 
+// アタッカー側の期間つき効果（TimedContent blockableWhileRested。BS35-X03【飛翔】、Q5829・Q5830）により、
+// 相手は疲労状態のスピリット/アルティメットでもブロックできるか。
+// 「回復状態でないとブロックできない」ルールを変更する効果のため耐性（【超装甲：緑】等）を見ない
+export function attackerAllowsRestedBlock(
+    board: Board,
+    blockerPid: PlayerId,
+    attackerPid: PlayerId,
+    attackerInst: CardInstance | undefined,
+): boolean {
+    if (!attackerInst || blockerPid === attackerPid) return false
+    return timedContentsOn(board, attackerInst).some((c) => c.type === "blockableWhileRested")
+}
+
 // ブロックのルール変更（制約 blockersMustBeRested。BS32-018-2、Q5392）がこのブロッカーに効いているか。
 // アタッカー側の制約で、相手側のスピリット（スピリット状態のブレイヴ含む）にだけ効く。アルティメットは対象外。
 // ブロック成立時の回復（GameEngine.exhaustDeclaredBlocker）も同じ判定を読む
@@ -1844,6 +1857,7 @@ export function cantBlockReason(
     if (blockerInst.isRested && !opts?.ignoreRested) {
         const canBlockRested =
             mustBeRested ||
+            attackerAllowsRestedBlock(board, blockerPid, attackerPid, attackerInst) ||
             blockerConstraints.some((c) => {
                 if (c.type !== "canBlockWhileRested") return false
                 if (c.filter === undefined) return true

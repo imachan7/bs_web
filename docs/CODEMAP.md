@@ -297,6 +297,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `burstActivationForbidden`（fn）：globalConstraint "noBurstActivationByEvent"／"noBurstActivationByColor"：holderPid のバーストが発動で…
 - `attackEffectsTollActive`（fn）：globalConstraint "attackEffectsToll"（BS20-072 Lv2）：attackerPid の今回のアタックに効いているか。
 - `mustAttackOnceBlocksEnd`（fn）：globalConstraint "opponentMustAttackOnce"：pid がアタックを1回もしていないのに、アタックを強いられているか。
+- `attackerAllowsRestedBlock`（fn）：アタッカー側の期間つき効果（TimedContent blockableWhileRested。BS35-X03【飛翔】、Q5829・Q5830）により、
 - `blockersMustBeRestedActive`（fn）：ブロックのルール変更（制約 blockersMustBeRested。BS32-018-2、Q5392）がこのブロッカーに効いているか。
 - `cantBlockEffectReason`（fn）：個体に今効いている『ブロックできない』効果の理由（無ければ null）。
 - `cantBlockReason`（fn）：ブロッカー側の「ブロックできない」理由（無ければ null）。canBlock（shared/block.ts）の前半。
