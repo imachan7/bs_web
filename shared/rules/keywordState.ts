@@ -1,4 +1,5 @@
 // 盤面の付与効果を考慮したキーワード・系統の判定（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { KEYWORD_REGISTRY } from "../keywords"
 import { noteCoverage, noteKeyword } from "../coverage"
 
 import type {
@@ -132,11 +133,11 @@ export function noteHeldKeyword(board: Board, ownerPid: PlayerId, inst: CardInst
     for (const b of bravesOf(board.players[ownerPid], inst)) noteKeyword(card(b.cardId).effects, keyword)
 }
 
-// ラベルキーワード（kind:"keyword" の宣言エントリを持たず、triggered/activated の keyword ラベル
-// だけで「持つ」を判定する26系キーワード）。TargetFilter.keyword はこの集合のキーワードを
-// spiritHasLabeledKeyword（Lv条件を尊重）で解決し、旧キーワードは従来どおり spiritHasKeyword を使う。
-// 26系キーワードを増やすときはここへ足すだけで参照側（matchesTarget）が追従する
-export const LABELED_KEYWORDS: ReadonlySet<Keyword> = new Set(["zofuku", "suiryu", "chimei", "soryo", "majutsu", "kyoso", "clash", "meisai", "levelup", "fchange", "onstage", "rensa", "myUnit", "bunshin", "batto", "dokuba", "triggerCounter", "shinseimei", "soulDrive", "ikkidachi", "mugenba", "shinGekitotsu", "rokutenRensha", "kido", "soloPart", "fuuin", "accel", "friend", "zoushoku", "shingeki", "shingun", "jubaku", "hogeki", "hishou"])
+// ラベルキーワード（KEYWORD_REGISTRY で labeled:true の項目）。TargetFilter.keyword はこの集合を
+// spiritHasLabeledKeyword（Lv条件を尊重）で解決し、旧キーワードは従来どおり spiritHasKeyword を使う
+export const LABELED_KEYWORDS: ReadonlySet<Keyword> = new Set(
+    (Object.keys(KEYWORD_REGISTRY) as Keyword[]).filter((k) => "labeled" in KEYWORD_REGISTRY[k] && KEYWORD_REGISTRY[k].labeled === true),
+)
 
 // mustBlockGrant が target に適用されるかの共通判定（RuleValidator.hasMustBlockAgainst と
 // 【真・激突】の付与分保持判定の1か所化）
