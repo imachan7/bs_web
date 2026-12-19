@@ -84,7 +84,8 @@
               "spirit"
             ]
           },
-          "to": "instance"
+          "to": "instance",
+          "destKind": "spiritOrNexus"
         }
       }
     ]

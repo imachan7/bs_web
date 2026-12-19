@@ -246,11 +246,9 @@
             "to": "instance",
             "target": "one",
             "filter": {
-              "kinds": [
-                "spirit"
-              ],
               "excludeSelf": true
-            }
+            },
+            "destKind": "spirit"
           },
           "then": {
             "type": "refresh",
