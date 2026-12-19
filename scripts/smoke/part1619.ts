@@ -74,7 +74,7 @@ console.log("=== 1. removeCores soulCore nonSoulTo：通常コアはボイド、
     const choice = s2.pendingChoice!
     const include = choice.options?.find((o) => o.includes("含める"))
     assert(include !== undefined, "含める選択肢がある")
-    handleAction(s2, choice.pid, { type: "resolveChoice", option: include })
+    handleAction(s2, choice.pid, { type: "resolveChoice", option: include! })
     assert(s2.players.p2.soulCore?.zone === "trash", "[ソウルコア]はトラッシュへ置かれる")
     assert(s2.players.p2.trashCores === 1, "トラッシュのコアは[ソウルコア]1個だけ（通常コアはボイド）")
 
