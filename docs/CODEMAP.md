@@ -1834,6 +1834,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `applyTenshoSubstituteCrossSource`（fn）：tenshoCoreSubstituteのfamilyFilter/costFilter版（BS12-061剣の誕生地）：疲労するのは対象スピリット
 - `tenshoDumpAndDestroy`（fn）：【転召】の最終段：対象の上のコアをすべて dest へ置き、維持コア割れなら消滅させる。
 
+## server/src/logic/keywords/tosshin.ts
+
+- `isTosshinTargetValid`（fn）：【突進】の指定対象になれるか（Q5955・Q5956・Q5967）：
+- `tosshinCandidates`（fn）：【突進】で指定できる相手スピリットのうち最もコストが低い個体群（Q5956）
+- `collectTosshinTriggers`（fn）：破壊待機の列へ【突進】の次の対象指定を並べる（Q5954・Q5964・Q5965）。
+- `tryTosshinChainBlock`（fn）：【突進】で指定した次のスピリットへブロック宣言タイミングから強制ブロックさせる（Q5954・Q5962・Q5966・Q5967）。
+
 ## server/src/logic/leaveField.ts
 
 - `removeFromField`（fn）：場にいなければ false（何も動かさない）
@@ -2171,7 +2178,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/stepTriggers.ts
 
-- `fireBattleWonTriggers`（fn）：バトルの勝者側プレイヤーのフィールド（ネクサス＋スピリット）を走査し、
+- `matchesBattleWinnerCondition`（fn）：バトルの勝者側プレイヤーのフィールド（ネクサス＋スピリット）を走査し、
+- `fireBattleWonTriggers`（fn）
 - `STEP_LABELS`（const）：ステップ誘発のログに出すステップ名。「どのステップの効果として発動したか」を示す
 - `fireStepTriggers`（fn）：指定ステップに到達したときの誘発（ネクサス・スピリット共通）を、
 - `bpWatched`（fn）：BP0到達・BP到達の観測が要るカードが場にいるか（fireBpReachedTriggers と ensureBpSeen の共有判定）

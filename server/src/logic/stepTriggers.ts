@@ -28,6 +28,33 @@ import { stepConditionMet } from "./stepCondition"
 // turn:"own" 指定時は winnerPid が turnPlayer のときのみ、vanillaWinnerOnly 指定時は
 // 勝利したスピリットがバニラのときのみ発火する。
 // 勝敗が決着したら（state.winner が立ったら）残りは打ち切る。
+// battleWon の勝者側の絞り込み条件（winner* ほか）。
+// 通常経路（stepTriggers.ts）と battleOutcomeTriggers.ts の3経路（perRenjinDestroyedSpirit・perBattleOpponentLeft・onBattleOpponentLeft）の
+// 全4経路からここだけを呼ぶ（STAGE4 §3）
+export function matchesBattleWinnerCondition(
+    state: GameState,
+    winnerPid: PlayerId,
+    winnerInst: CardInstance,
+    sourceInst: CardInstance,
+    effect: Extract<EffectDef, { kind: "battleWon" }>,
+): boolean {
+    if (effect.firstAttackOfTurn && state.attacksThisTurn !== 1) return false
+    if (effect.vanillaWinnerOnly && !instIsVanilla(winnerInst)) return false
+    if (effect.winnerNameContains !== undefined && !cardNameContains(winnerInst, effect.winnerNameContains)) return false
+    if (effect.winnerFamilyFilter !== undefined && !matchesFamilyFilter(state, winnerPid, winnerInst, effect.winnerFamilyFilter)) return false
+    if (effect.winnerMinCores !== undefined && winnerInst.cores < effect.winnerMinCores) return false
+    if (effect.winnerIsLentBuffTarget && sourceInst.lentBuffTargetId !== winnerInst.instanceId) return false
+    if (effect.winnerIsLentChoiceTarget && sourceInst.lentChoiceInstanceId !== winnerInst.instanceId) return false
+    if (effect.winnerKeywordFilter !== undefined) {
+        const needs = Array.isArray(effect.winnerKeywordFilter) ? effect.winnerKeywordFilter : [effect.winnerKeywordFilter]
+        if (!needs.some((kw) => spiritHasKeyword(state, winnerPid, winnerInst, kw))) return false
+    }
+    if (effect.winnerExcludeSelf && winnerInst.instanceId === sourceInst.instanceId) return false
+    if (effect.winnerCombinedOnly && !instIsCombined(winnerInst)) return false
+    if (effect.winnerColorFilter !== undefined && !instHasColor(winnerInst, effect.winnerColorFilter)) return false
+    return true
+}
+
 export function fireBattleWonTriggers(
     state: GameState,
     winnerPid: PlayerId,
@@ -61,54 +88,7 @@ export function fireBattleWonTriggers(
             if (!entryActive(state, winnerPid, inst, effect, level)) continue
             if (effect.turn === "own" && winnerPid !== state.turnPlayer) continue
             if (effect.turn === "opponent" && winnerPid === state.turnPlayer) continue
-            // そのターンの最初のアタックで勝利したときのみ（BS08太陽石の神殿）
-            if (effect.firstAttackOfTurn && state.attacksThisTurn !== 1) continue
-            if (effect.vanillaWinnerOnly && !instIsVanilla(winnerInst)) continue
-            // 勝利したスピリットのカード名で絞る（BS04獣使いドヴェルグ＝「鎧装獣」／ニーベルングリング＝「ジーク」）
-            if (
-                effect.winnerNameContains !== undefined &&
-                !cardNameContains(winnerInst, effect.winnerNameContains)
-            ) {
-                continue
-            }
-            // BS04ドラゴンズラッシュ：勝利したスピリットが指定系統を持つときのみ発火（配列＝OR）
-            if (
-                effect.winnerFamilyFilter !== undefined &&
-                !matchesFamilyFilter(state, winnerPid, winnerInst, effect.winnerFamilyFilter)
-            ) {
-                continue
-            }
-            // BS02エメラルドに輝く鍾乳洞Lv2：勝利したスピリットのコアが指定数以上のときのみ発火
-            if (effect.winnerMinCores !== undefined && winnerInst.cores < effect.winnerMinCores) {
-                continue
-            }
-            // BS07ニードルショット：「**そのスピリットが**、BPを比べ〜」＝直前の文でBP増加した1体に限る。
-            // 貸与のときに仮想発生源へ写した lentBuffTargetId と照合する
-            if (effect.winnerIsLentBuffTarget && inst.lentBuffTargetId !== winnerInst.instanceId) {
-                continue
-            }
-            // BS13-078ネバーギブアップ：targetChoiceLendThisTurnで選んだ1体に限る。
-            // 貸与のときに仮想発生源へ写した lentChoiceInstanceId と照合する
-            if (effect.winnerIsLentChoiceTarget && inst.lentChoiceInstanceId !== winnerInst.instanceId) {
-                continue
-            }
-            // BS03熾烈極める最前線Lv2：勝利したスピリットが指定キーワードを持つときのみ発火（＝覚醒持ち）
-            // 配列＝OR（どれか1つ持っていれば発火する。1回だけ）
-            if (effect.winnerKeywordFilter !== undefined) {
-                const needs = Array.isArray(effect.winnerKeywordFilter)
-                    ? effect.winnerKeywordFilter
-                    : [effect.winnerKeywordFilter]
-                if (!needs.some((kw) => spiritHasKeyword(state, winnerPid, winnerInst, kw))) continue
-            }
-            if (effect.winnerExcludeSelf && winnerInst.instanceId === inst.instanceId) continue
-            // BS11-062 オールトの竜巣Lv2：勝利したのが**合体スピリット**のときのみ発火
-            if (effect.winnerCombinedOnly && !instIsCombined(winnerInst)) {
-                continue
-            }
-            // BS15-005虚獣チャンプボンゴル：勝利したスピリットがこの色を持つときのみ発火
-            if (effect.winnerColorFilter !== undefined && !instHasColor(winnerInst, effect.winnerColorFilter)) {
-                continue
-            }
+            if (!matchesBattleWinnerCondition(state, winnerPid, winnerInst, inst, effect)) continue
             // 「BPを比べ相手のスピリットだけを破壊したとき」の既定（ULTIMATE_PLAN B1）：
             // 敗者の種別が loserKinds（省略時はスピリットだけ）に合わないときは発揮しない
             if (loserInst !== undefined && !battlePartnerMatchesKinds(loserInst, effect.loserKinds)) {
