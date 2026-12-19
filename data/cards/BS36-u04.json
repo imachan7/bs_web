@@ -262,5 +262,460 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS36-008",
+    "name": "五賢龍帝ピウス",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "white"
+    ],
+    "family": [
+      "龍帝",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red",
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "手札にあるこのスピリットカードはコスト5として召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n本来のコストを支払って召喚したとき、BP合計15000まで相手のスピリットを好きなだけ破壊する。\nLv2･Lv3『相手のアタックステップ』\n相手のスピリットがアタックしたとき、カード名に「五賢龍帝」と入っている自分のスピリット1体を手札に戻すことで、戻したスピリットのBP合計まで相手のスピリットを好きなだけ破壊する。",
+    "effects": [
+      {
+        "id": "BS36-008-e1",
+        "kind": "optionalSummonCost",
+        "levels": null,
+        "setTo": 5
+      },
+      {
+        "id": "BS36-008-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "paidOriginalCost": true
+        },
+        "action": {
+          "type": "destroy",
+          "count": "any",
+          "budget": {
+            "by": "bp",
+            "amount": 15000
+          }
+        }
+      },
+      {
+        "id": "BS36-008-e3",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "subjectSide": "opponent",
+        "selfMode": "source",
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "nameContains": "五賢龍帝"
+            }
+          },
+          "then": {
+            "type": "destroy",
+            "count": "any",
+            "budget": {
+              "by": "bp",
+              "fromPaidBp": true
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-X01",
+    "name": "五賢龍帝アウレリウス",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple"
+    ],
+    "cost": 12,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "purple"
+    ],
+    "family": [
+      "龍帝",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 25000
+      }
+    ],
+    "symbol": [
+      "red",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "手札にあるこのスピリットカードはコスト5として召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n本来のコストを支払って召喚したとき、相手のスピリット/アルティメットすべてを破壊する。\nその後、自分のトラッシュにあるカード名に「五賢龍帝」と入っているスピリットカードを、本来のコストを支払ったものとして、コストを支払わずに好きなだけ召喚する。\nLv2･Lv3『このスピリットのアタック時』\nBP6000以上の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS36-X01-e1",
+        "kind": "optionalSummonCost",
+        "levels": null,
+        "setTo": 5
+      },
+      {
+        "id": "BS36-X01-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "paidOriginalCost": true
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "all": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "summon",
+              "count": "all",
+              "upTo": true,
+              "pick": {
+                "cardType": "spirit",
+                "nameIncludes": "五賢龍帝"
+              },
+              "asPaidOriginalCost": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS36-X01-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "minBp": 6000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-CP01",
+    "name": "庚天獣レディアント・ペガス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "十冠",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から5枚オープンできる。\nその中のブレイヴカードと、系統：「神皇」を持つスピリットカード1枚ずつを手札に加える。\n残ったカードは破棄する。\n【合体時】Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を指定してアタックできる。\nBP10000以下の相手のスピリットにブロックされたとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS36-CP01-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 5
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "cardType": "brave"
+                },
+                {
+                  "cardType": "spirit",
+                  "family": "神皇"
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS36-CP01-e2",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any"
+        }
+      },
+      {
+        "id": "BS36-CP01-e3",
+        "kind": "triggered",
+        "trigger": "onBlocked",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "condition": {
+          "battleOpponentMatches": {
+            "kinds": [
+              "spirit"
+            ],
+            "maxBp": 10000
+          }
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-CP02",
+    "name": "丁騎士ウェッジテイル",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "十冠",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から5枚オープンできる。\nその中のブレイヴカードと、系統：「神皇」を持つスピリットカード1枚ずつを手札に加える。\n残ったカードは破棄する。\n【合体時】Lv2･Lv3『自分のアタックステップ』\n自分の緑の合体スピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS36-CP02-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 5
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "cardType": "brave"
+                },
+                {
+                  "cardType": "spirit",
+                  "family": "神皇"
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS36-CP02-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDealtLife",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "color": "green",
+          "combined": true
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1
+        }
+      }
+    ]
   }
 ]

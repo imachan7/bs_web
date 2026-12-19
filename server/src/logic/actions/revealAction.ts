@@ -428,7 +428,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                             kind: "action",
                             selfInstanceId: inst.instanceId,
                             actorPid: owner,
-                            action: { type: "revealFinishSummon", ...(action.noSummonEffects ? { noSummonEffects: true as const } : {}), ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}) },
+                            action: { type: "revealFinishSummon", ...(action.noSummonEffects ? { noSummonEffects: true as const } : {}), ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}), ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}) },
                         },
                     ])
                     return
@@ -439,7 +439,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                     log(state, `${sourceName}：『召喚時』効果は発揮されない。`)
                     return
                 }
-                if (!state.winner) fireSummonSequence(state, owner, inst)
+                if (!state.winner) fireSummonSequence(state, owner, inst, false, undefined, undefined, undefined, undefined, action.asPaidOriginalCost)
                 return
             }
             if (action.noSummonEffects) {
@@ -451,11 +451,11 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             // 召喚時効果は fireSummonTrigger のみ（fieldEvent ownSpiritSummoned は起こさない。旧revealAndSummonKeywordの挙動を踏襲）
             if (action.tensho === "asIfDone") {
                 countSummonThisTurn(state, owner)
-                if (!state.winner) fireSummonTrigger(state, owner, inst)
+                if (!state.winner) fireSummonTrigger(state, owner, inst, false, undefined, false, undefined, action.asPaidOriginalCost)
                 return
             }
             // none：転召させない。効果は通常どおり
-            if (!state.winner) fireSummonSequence(state, owner, inst)
+            if (!state.winner) fireSummonSequence(state, owner, inst, false, undefined, undefined, undefined, undefined, action.asPaidOriginalCost)
             return
         }
     }
@@ -472,7 +472,7 @@ const revealFinishSummonHandler: ActionHandler<"revealFinishSummon"> = (ctx, act
         countSummonThisTurn(state, owner)
         return
     }
-    fireSummonSequence(state, owner, self)
+    fireSummonSequence(state, owner, self, false, undefined, undefined, undefined, undefined, action.asPaidOriginalCost)
 }
 
 const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {

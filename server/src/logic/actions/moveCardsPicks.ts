@@ -3,21 +3,26 @@
 // その場合、前の枠で後の枠の候補を潰す選び方も許すので、最大枚数を保つ候補への絞り込みはしない。
 // 両系統を持つカードはどちらの枠の候補にも入る（絞り込みは系統の有無で見るため）。同じカードの2枠使いは used で防ぐ
 import type { ActionCtx } from "./types"
-import type { CardPick, GameState, MoveCardsSummonAction, PlayerId } from "../../type"
-import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
+import type { CardPick, GameState, MoveCardsOtherAction, MoveCardsSummonAction, PlayerId } from "../../type"
+import { getCard, log, opponentOf, pushSameEffectContinuation, resolveInOrder, suspend } from "../GameState"
 import { flushSummonBatch, startSummonBatch } from "../summon"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
-import { summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../EffectModules"
+import { notifyHandGained, summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { recordMoved } from "../record"
 import { summonExhaustedAfterMods } from "../keywords/keywordReveal"
+import { handGainDenial } from "../handGate"
 
-// picks は召喚の枝だけの欄（#1466）
-type MoveCards = MoveCardsSummonAction
+// picks は召喚の枝と dest:"hand" の picks 枝の欄（#1466・BS36 F2）
+type MoveCards = MoveCardsSummonAction | Extract<MoveCardsOtherAction, { dest: "hand"; picks: CardPick[] }>
 type PickCandidateFn = (pick: CardPick) => number[]
 
 function zoneOf(state: GameState, pid: PlayerId, from: MoveCards["from"]): string[] {
+    if (from === "revealed") return state.revealedCards?.cardIds ?? []
     const player = state.players[pid]
-    return from === "hand" ? player.hand : from === "deck" ? player.deck : player.trashCards
+    if (from === "hand") return player.hand
+    if (from === "deck") return player.deck
+    if (from === "tegamoto") return player.tegamoto
+    return player.trashCards
 }
 
 // 枠 start..末尾 で重複なく割り当てられる最大枚数（二部最大マッチング）
@@ -46,9 +51,9 @@ export function moveCardsPicksCandidates(picks: CardPick[], candsForPick: PickCa
 export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: PickCandidateFn): void {
     const { state, owner, self, sourceName, chosenCardIndex } = ctx
     const pid = action.side === "opponent" ? opponentOf(owner) : owner
-    // pendingZone の "tegamoto" は手札行き等の枝だけの値で、召喚の枝には入らない（#1514）
-    const from = action.pendingZone !== undefined && action.pendingZone !== "tegamoto" ? action.pendingZone : action.from
-    const zone = zoneOf(state, pid, from)
+    const from = action.pendingZone !== undefined ? action.pendingZone : action.from
+    const zonePid = from === "revealed" ? (state.revealedCards?.pid ?? owner) : pid
+    const zone = zoneOf(state, zonePid, from)
 
     if (action.picksQueue !== undefined) {
         const queue = action.picksQueue
@@ -67,6 +72,7 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
                 ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
                 ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
                 ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
+                ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
                 ...(summonExhaustedAfterMods(state, owner, self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),
             }
             if (from === "hand") summonFreeFromHandIndex(state, pid, sourceName, j, action.skipTensho, opts)
@@ -110,14 +116,16 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
         // 枠ごとに断れる形では候補が1枚でも聞く（聞かないと「片方だけ」が選べない）
         if (state.interactiveTargets && (valid.length >= 2 || slotOptional)) {
             const chooser = action.chooserIsTarget ? pid : owner
+            const cardZone = from === "revealed" ? "reveal" : from === "fieldMagic" ? "trash" : from
+            const verb = action.dest === "hand" ? "手札に加える" : "召喚する"
             suspend(state, {
                 pid: chooser,
                 ...(chooser !== owner ? { actorPid: owner } : {}),
                 kind: "card",
-                prompt: `${sourceName}：召喚するカードを選んでください（${i + 1}/${picks.length}枠目）`,
+                prompt: `${sourceName}：${verb}カードを選んでください（${i + 1}/${picks.length}枠目）`,
                 candidates: [],
-                cardZone: from === "hand" ? "hand" : from === "deck" ? "deck" : "trash",
-                cardOwner: pid,
+                cardZone,
+                cardOwner: zonePid,
                 cardIndices: valid,
                 optional: slotOptional,
                 ...(slotOptional ? { resolveOnSkip: true as const } : {}),
@@ -141,5 +149,41 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
         if (ids.length >= 2) startSummonBatch(state)
         const { picks: _p, picksOptional: _po, slotPicked: _sp, slotAsking: _sa, ...rest } = action
         ctx.resolve({ ...rest, picksQueue: ids, done: [] }, { chosenCardIndex: undefined })
+        return
     }
+    if (action.dest === "hand") {
+        if (from === "revealed") {
+            const frames = ids.map((cardId) => ({
+                type: "revealApplyOne" as const,
+                cardId,
+                srcPid: zonePid,
+                fromRevealed: true as const,
+                dest: "hand" as const,
+                ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
+            }))
+            resolveInOrder(state, frames, {
+                resolve: (a) => ctx.resolve(a),
+                frame: (a) => ({ kind: "action" as const, selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: a }),
+            })
+            recordMoved(state, ids)
+            return
+        }
+        const denial = from === "trash" || from === "deck" || from === "tegamoto"
+            ? handGainDenial(state, { pid: owner, from: from === "tegamoto" ? "other" : from, cause: "effect", srcColors: ctx.srcColors })
+            : null
+        if (denial) {
+            recordMoved(state, [])
+            log(state, `${sourceName}：${denial}ため発動しなかった。`)
+            return
+        }
+        for (const j of [...selected].sort((a, b) => b - a)) zone.splice(j, 1)
+        state.players[owner].hand.push(...ids)
+        notifyHandGained(state, owner, ids.length)
+        recordMoved(state, ids)
+        log(state, `${state.players[owner].name}は${sourceName}の効果で、${ids.map((id) => getCard(id).name).join("・")}を手札に加えた。`)
+        return
+    }
+    const msg = `moveWithPicks: 未対応の dest "${action.dest}"`
+    if (process.env.NODE_ENV === "production") log(state, msg)
+    else throw new Error(msg)
 }

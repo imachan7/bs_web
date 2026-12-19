@@ -166,7 +166,7 @@ function cardPickZone(action: MoveCards): "hand" | "deck" | "trash" | "tegamoto"
 
 // 候補（ゾーンのインデックス）。選び終わるまでゾーンは変わらないので、選択の途中でも同じ値になる
 export function moveCardCandidates(state: GameState, owner: PlayerId, action: MoveCards, targetInstanceId?: string, selfCardId?: string, selfInstance?: CardInstance | null): number[] {
-    if (isSummonMove(action) && action.picks !== undefined) {
+    if ((isSummonMove(action) || action.dest === "hand") && action.picks !== undefined) {
         const { picks, picksOptional: _po, ...rest } = action
         return moveCardsPicksCandidates(picks, (p) => moveCardCandidates(state, owner, { ...rest, pick: p }, targetInstanceId, selfCardId, selfInstance))
     }
@@ -311,6 +311,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...(action.pay === "cost" ? { payCost: true as const, ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) } : {}),
             ...(sourceKeep !== undefined ? { sourceKeep } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
+            ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
             summonedBy: action.summonedBy ?? "freeEffect",
             ...(summonExhaustedAfterMods(state, ctx.owner, ctx.self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),
             surchargeBatch: true,
@@ -331,6 +332,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             fromDeck: true,
             dest: "summon",
             ...(action.pay === "cost" ? { pay: "cost" as const } : {}),
+            ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
             ...(action.skipTensho ? { tensho: "none" as const } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
@@ -352,6 +354,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...(action.pay === "cost" ? { payCost: true as const, ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) } : {}),
             ...(sourceKeep !== undefined ? { sourceKeep } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
+            ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
             ...(action.atEndStep !== undefined ? { atEndStep: action.atEndStep, ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}) } : {}),
             ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
@@ -717,6 +720,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         ...(override !== undefined ? (override.exhausted ? { exhausted: true as const } : {}) : isSummonMove(action) && summonExhaustedAfterMods(state, owner, self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),
         ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
         ...(override === undefined && action.pay === "cost" && (dest === "summon" || dest === "summonOrPlace") ? { pay: "cost" as const } : {}),
+        ...(override === undefined && isSummonMove(action) && action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
         ...declinableOf(action),
     })
     // 取り出した順に送る（途中で選択待ちになったら残りは再開スタックへ）
@@ -1102,9 +1106,20 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         moveCombineToEach(ctx, action)
         return
     }
-    if (isSummonMove(action) && (action.picks !== undefined || action.picksQueue !== undefined)) {
+    if ((isSummonMove(action) || action.dest === "hand") && (("picks" in action && action.picks !== undefined) || ("picksQueue" in action && action.picksQueue !== undefined))) {
         const { picks: _p, picksOptional: _po, ...rest } = action
-        moveWithPicks(ctx, action, (p) => moveCardCandidates(state, owner, { ...rest, pick: p }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self))
+        const candsForPick = (p: CardPick): number[] => {
+            if (action.from === "revealed") {
+                const zone = state.revealedCards
+                if (!zone) return []
+                return zone.cardIds
+                    .map((id, i) => ({ id, i }))
+                    .filter((x) => matchesPick(x.id, p, zoneCardCostAs(state, zone.pid, getCard(x.id), "deck"), ctx.sourceCardId, state, zone.pid, self))
+                    .map((x) => x.i)
+            }
+            return moveCardCandidates(state, owner, { ...rest, pick: p }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
+        }
+        moveWithPicks(ctx, action, candsForPick)
         return
     }
     if (action.from === "revealed") {

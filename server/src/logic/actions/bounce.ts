@@ -286,7 +286,7 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             return
         }
         // 効果による手札増禁止がフィールドからの手札戻しに掛かるなら発揮しない（BS15-052）
-        const bounceDenied = handGainDenial(state, { pid: opp, from: "field", cause: "effect", srcColors: ctx.srcColors })
+        const bounceDenied = handGainDenial(state, { pid: action.side === "own" ? owner : opp, from: "field", cause: "effect", srcColors: ctx.srcColors })
         if (bounceDenied) {
             log(state, `${sourceName}：${bounceDenied}ため発動しなかった。`)
             return
@@ -328,6 +328,15 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             const found0 = findSpiritAny(state, targetInstanceId)
             if (!found0) {
                 log(state, `${sourceName}の手札戻し：対象がいなかった。`)
+                return
+            }
+            if (action.side === "own") {
+                if (found0.pid !== owner || !matchesTarget(state, owner, found0.inst, filter, self?.instanceId) || bounceDenial(state, owner, found0.inst, "hand") !== null) {
+                    log(state, `${getCard(found0.inst.cardId).name}は${sourceName}の対象条件を満たさない。`)
+                    return
+                }
+                returnSpiritToHand(state, owner, found0.inst, sourceName, action.coresToTrash)
+                recordMoved(state, [found0.inst.cardId])
                 return
             }
             const bounceAttempt = attemptOf(ctx, "bounce", "targeted")

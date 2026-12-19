@@ -51,7 +51,6 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     noSummonEffects?: true
     returnToDeckBottomAtEndStep?: true
     atEndStep?: EffectAction
-    pay?: "cost"
     payRequirement?: "soulCore"
     fullReduction?: true
     reserveOnly?: true
@@ -66,6 +65,11 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     combinePairs?: Runtime<{ hostId: string; deckIdx: number }[]>
     combineSkipped?: Runtime<string[]>
 } & (
+    // 無償召喚を「本来のコストを支払ったものとして」扱う欄（BS36-X01・Q5935）。
+    // コスト支払い召喚（pay:"cost"）との併用は意味が矛盾するため判別共用体で塞ぐ
+    | { pay?: "cost"; asPaidOriginalCost?: never }
+    | { pay?: never; asPaidOriginalCost: true }
+) & (
     // picks＝枠ごとに異なる絞り込みで1枚ずつ選ぶ。picksOptional＝枠ごとに「選ばない」も選べる
     // （「〜1枚ずつを〜召喚できる」は「できる」が1枚ずつにかかる。BS38-CP08、2026-12-19 ユーザー確認 #1544）。
     // picks 無しの picksOptional は読まれず無言で消える組み合わせなので書けなくする
@@ -94,7 +98,24 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
         from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
         dest: "hand" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "placeNexus" | "cast" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
         keyword?: never
+        picks?: never
+        picksOptional?: never
     }
+    | (
+        {
+            from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
+            dest: "hand"
+            keyword?: never
+            slotPicked?: Runtime<(number | null)[]>
+            slotAsking?: Runtime<true>
+            picksQueue?: Runtime<string[]>
+        } & (
+            // dest:"hand" の picks（BS36-CP01・CP02）。枠ごとに別条件で1枚ずつ手札に加える。
+            // picks 無しの picksOptional と、hand 以外の dest での picks は型で塞ぐ
+            | { picks: CardPick[]; picksOptional?: never }
+            | { picks: CardPick[]; picksOptional: true }
+        )
+    )
 )
 
 export type MoveCardsAction = MoveCardsSummonAction | MoveCardsOtherAction
