@@ -754,8 +754,11 @@ function compareBattle(state: GameState): void {
     if (compareByCost) {
         log(state, "バトル解決：BPの代わりにコストを比較する。")
     }
-    // swapBattleBp（BS17-082）：BPを比べるときだけ入れ替える。ログ・破壊記録の BP は実際の値のまま
-    const swapBp = !compareByLevel && !compareByCores && !compareByCost && battleContents.some((c) => c.type === "swapBattleBp")
+    // swapBattleBp（BS17-082・BS35-097）：BPを比べるときだけ入れ替える。ログ・破壊記録の BP は実際の値のまま
+    // バトルしている当事者のどちらかがこの効果を受けない耐性を持つ場合は入れ替え自体が不発（Q25483）
+    const swapRecords = !compareByLevel && !compareByCores && !compareByCost
+        ? state.timedEffects.filter((r) => r.target.kind === "battle" && r.content.some((c) => c.type === "swapBattleBp"))
+        : []
     const timedInvert = battleContents.some((c) => c.type === "invertBattleWinner")
     const attackerInvert = activeConstraints(state, attackerPid, attacker).find((c) => c.type === "invertBattleWinner")
     const invert = timedInvert || attackerInvert !== undefined
@@ -772,6 +775,27 @@ function compareBattle(state: GameState): void {
             state,
             `${getCard(b.cardId).name}（BP${blockerBp}）が${getCard(attacker.cardId).name}（BP${attackerBp}）をブロック！`,
         )
+        const swapBp = swapRecords.some((r) => {
+            const attempt: EffectAttempt = {
+                op: "other",
+                scope: "area",
+                actorPid: r.ownerPid,
+                sourceType: r.sourceType ?? "magic",
+                ...(r.sourceColors !== undefined ? { sourceColors: r.sourceColors } : {}),
+                ...(r.sourceCardId !== undefined ? { sourceCardId: r.sourceCardId } : {}),
+            }
+            const attResisted = resistanceAgainst(state, attackerPid, attacker, attempt)
+            if (attResisted) {
+                log(state, `${getCard(attacker.cardId).name}は効果を受けなかったためBPは入れ替わらなかった（${attResisted.label}）。`)
+                return false
+            }
+            const blkResisted = resistanceAgainst(state, blockerPid, b, attempt)
+            if (blkResisted) {
+                log(state, `${getCard(b.cardId).name}は効果を受けなかったためBPは入れ替わらなかった（${blkResisted.label}）。`)
+                return false
+            }
+            return true
+        })
         const attackerValue = compareByLevel
             ? currentLevel(attacker).level
             : compareByCores
