@@ -19,7 +19,7 @@ import { assetUrl } from "./assetUrl"
 import { installCardDock } from "./ui/cardDock"
 import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
-import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, startTrashSummon, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
+import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, proceedHandSummon, executeHandUsageOption, startTrashSummon, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
 import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, pickRandomAiDeckValue, setShowcaseCards } from "./ui/deckShowcase"
 import { installVfxTestPanel } from "./ui/battleVfx"
@@ -940,17 +940,9 @@ async function init(): Promise<void> {
     // お知らせ（Gitコミット履歴）を非同期で取得・表示
     loadChangelog()
     installDisplaySettings()
-    installCardDock(cardButtonAction, (handIndex, cardId, timing) => {
+    installCardDock(cardButtonAction, (handIndex, cardId, option, chosen) => {
         ui.magicTiming = null
-        const card = master(cardId)
-        if (timing !== undefined) {
-            startMagic(handIndex, card, timing, true)
-            return
-        }
-        const inFlash = !!view?.battle && view.isFlashTiming && view.priorityPlayer === view.you
-        startMagic(handIndex, card, magicUseTiming(card, inFlash, undefined, view ?? undefined, view?.you) ?? "flash")
-    }, (handIndex, cardId) => {
-        tryPlay(handIndex, master(cardId), undefined)
+        executeHandUsageOption(handIndex, master(cardId), option, chosen)
     })
     installPayStages({ view: () => view, ui, rerender, submitPaying })
     installStatusMenu()
@@ -1439,6 +1431,14 @@ async function init(): Promise<void> {
                 choice === "single" ? undefined : choice)
             return
         }
+        const confirmOptEl = closestData(e, "data-magic-confirm-option")
+        if (confirmOptEl && ui.magicConfirm?.options) {
+            const { handIndex, cardId, options } = ui.magicConfirm
+            const opt = options[Number(confirmOptEl.dataset.magicConfirmOption)]
+            ui.magicConfirm = null
+            if (opt) executeHandUsageOption(handIndex, master(cardId), opt, options.length >= 2)
+            return
+        }
         const magicConfirmEl = closestData(e, "data-magic-confirm")
         if (magicConfirmEl && ui.magicConfirm) {
             const { handIndex, cardId, inFlash, fromTegamoto } = ui.magicConfirm
@@ -1450,7 +1450,8 @@ async function init(): Promise<void> {
             }
             const card = master(cardId)
             if (action === "summon") {
-                tryPlay(handIndex, card, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamoto)
+                if (fromTegamoto) tryPlay(handIndex, card, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamoto)
+                else proceedHandSummon(handIndex, card)
             } else if (action === "main" || action === "flash") {
                 startMagic(handIndex, card, action, true, fromTegamoto)
             } else {

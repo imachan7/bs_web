@@ -1,7 +1,8 @@
 // マジックをどのタイミングの効果として使うか。メインステップではメイン効果とフラッシュ効果のどちらも使える
 // （requested で選ぶ。省略時はメイン効果を優先する）。バトル中のフラッシュタイミングではフラッシュ効果だけ
-import type { CardData, PlayerId } from "../server/src/type"
+import type { CardData, CardType, PlayerId } from "../server/src/type"
 import type { Board } from "./board"
+import { isFlashLockedFor } from "./rules/activation"
 import { magicEffectsOf } from "./rules/magicAs"
 
 type Timing = "main" | "flash"
@@ -22,4 +23,35 @@ export function magicTimingChoosable(card: CardData, board?: Board, pid?: Player
         hasTiming(card, "main", board, pid) &&
         magicEffectsOf(card, board, pid).some((e) => e.timing === "flash" && !e.mainForbidden)
     )
+}
+
+// 自分のメインステップ（バトル中でない）かの共通判定（サーバー・画面で共有）。使えれば null、不可なら理由
+export function checkMainTimingError(board: Board, pid: PlayerId): string | null {
+    if (board.turnPlayer !== pid) return "自分のターンではありません"
+    if (board.phase !== "main") return "メインステップではありません"
+    if (board.battle) return "バトル中は使用できません"
+    return null
+}
+
+// バトル中に手札のカードを使うときの共通判定（フラッシュマジック・神速召喚・kind:"handActivated" の3者で共有）。使えれば null
+export function checkHandFlashTimingError(board: Board, pid: PlayerId, cardType?: CardType, fromHand = true): string | null {
+    if (!board.isFlashTiming) return "フラッシュタイミングではありません"
+    if (pid !== board.priorityPlayer) return "現在フラッシュの優先権がありません"
+    if (isFlashLockedFor(board, pid, cardType, fromHand)) {
+        return "効果により、フラッシュで手札のカードを使用できません"
+    }
+    return null
+}
+
+// 手札から使う効果（kind:"handActivated"）を今のタイミングで使えるか（サーバー・画面で共有）。使えれば null、不可なら理由。
+// timing:"flash" はマジックのフラッシュ効果と同じく、自分のメインステップ（バトル中でない）かバトル中のフラッシュタイミングで使える（12-19 ユーザー確認）
+export function handAbilityTimingError(
+    board: Board,
+    pid: PlayerId,
+    timing: Timing,
+    cardType?: CardType,
+): string | null {
+    if (timing === "main") return checkMainTimingError(board, pid)
+    if (board.battle) return checkHandFlashTimingError(board, pid, cardType, true)
+    return checkMainTimingError(board, pid)
 }

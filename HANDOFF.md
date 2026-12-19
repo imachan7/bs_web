@@ -43,6 +43,8 @@
 
 ### 進行中：十二神皇編（2026-12-18）
 
+- **カードの PR は `feat/twelve-gods-cards` へ出す（main へ出さない）**。弾が揃ったら、その弾の分を main へ戻す（12-19 ユーザー決定。12-13〜19 に main へ直接入れて途中の弾が本番に出たため、#1583 で抜いた）。エンジンの共通部品は main へ。まとめ用ブランチへの PR は CI が走らないので、マージ前に手元で typecheck・validate 一式・smoke:quiet を回す。main を取り込む PR は merge commit
+
 - 計画は [TWELVE_GODS.md](./docs/design/TWELVE_GODS.md)（段：封印 → アクセル → 異魔神 → 小さいキーワード → 残り）。根拠の Q&A は `docs/design/<弾>_QA.md` と `TWELVE_GODS_GENERIC_QA.md`
 - 段1【封印】・段2【アクセル】の部品・段3 の 3a・3b は済み（形は TWELVE_GODS.md §1.5・§2.4・§3.2）。【アクセル】のカード24枚は入った
 - 残り：足りない部品のカード（FUUIN_CARDS.md・IMAJIN_CARDS.md の「足りない部品」。部品の形とルールの読みを決めてから出す）
