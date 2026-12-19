@@ -12,7 +12,7 @@ export function returnTrashOnOwnKeywordSpiritDestroyed(state: GameState, pid: Pl
     const player = state.players[pid]
     for (let i = player.trashCards.length - 1; i >= 0; i--) {
         const cardId = player.trashCards[i]
-        if (cardId === undefined || trashCardEffectsDisabled(state, cardId)) continue
+        if (cardId === undefined || trashCardEffectsDisabled(state, cardId, pid)) continue
         const card = getCard(cardId)
         const hit = card.effects.find((e) => e.kind === "trashReturnOnOwnKeywordSpiritDestroyed" && spiritHasKeywordOrLabel(state, pid, destroyed, e.keyword))
         if (!hit) continue

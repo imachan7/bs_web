@@ -30,7 +30,7 @@ export type EffectDefTrigger =
           step: "end" | "attack" // 戻るステップ（"end"＝自分のエンドステップ、"attack"＝自分のアタックステップ開始時）
           maxCount?: number // cardIdごとの1ターンの上限枚数
           oncePerTurnByName?: true // カード名ごとにターン1回（同名別版も候補に含め、複数枚あれば持ち主が1枚選ぶ。Q26143）
-          condition?: { soulCoreIn: SoulCoreZoneCond } // あれば集める時点で[ソウルコア]の居場所を満たすときだけ戻る（BS34-080-1）
+          condition?: { soulCoreIn: SoulCoreZoneCond } | { ownSpiritMatches: ResolvedTargetFilter } // あれば集める時点で条件を満たすときだけ戻る（BS34-080-1・BS35-094-1）
       }
     | {
           id: string

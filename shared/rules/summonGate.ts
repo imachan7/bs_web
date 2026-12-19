@@ -239,7 +239,7 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
         }
     }
 
-    if (a.cause === "effect" && a.from === "trash" && trashFrozen(board)) return "トラッシュのカードは効果を受けない"
+    if (a.cause === "effect" && a.from === "trash" && trashFrozen(board, a.pid, a.cardId)) return "トラッシュのカードは効果を受けない"
 
     if (a.cause === "effect" && !a.paid && (card.type === "brave" || card.type === "spirit")) {
         for (const p of both) {

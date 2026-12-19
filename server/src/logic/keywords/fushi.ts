@@ -65,7 +65,7 @@ export function fushiCandidates(
         const card = getCard(cardId)
         // 【不死】で召喚するのはスピリットに限らない：ブレイヴカードならスピリット状態で場に出る（BS20-X07）
         if (card.type !== "spirit" && card.type !== "brave") continue
-        if (trashCardEffectsDisabled(state, cardId)) continue
+        if (trashCardEffectsDisabled(state, cardId, ownerPid)) continue
         const hit = card.effects.some((e) => {
             if (e.kind !== "keyword" || e.keyword !== "fushi") return false
             if ((e.triggerCosts ?? []).some((c) => destroyedCosts.includes(c))) return true
@@ -222,7 +222,7 @@ export function applyFushiSummon(
     }
     // 維持コアはリザーブからスピリットの上へ（無償召喚でも通常どおり要る）
     player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
-    const inst = createSummoned(state, info.pid, info.cardId, maintain, "trash")
+    const inst = createSummoned(state, info.pid, info.cardId, maintain, "trash", undefined, undefined, info.pid)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     if (freeNexus) inst.noOnSummon = true
     // 【不死】持ちは現行データではスピリットのみ。場に出す入口は共通化し、

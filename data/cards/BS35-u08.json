@@ -1,0 +1,432 @@
+[
+  {
+    "cardId": "BS35-049",
+    "name": "妖戒王子キッドラキュラ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手によるこのスピリットの消滅/破壊時』\n自分のトラッシュにある[妖戒王子キッドラキュラ]以外の系統：「妖戒」を持つスピリットカード2枚を、コストを支払わずに召喚できる。\nLv3『自分のアタックステップ』\n効果の記述を持たない自分のスピリットが最高Lvの間、そのスピリットのシンボルを黄のシンボル2つにする。",
+    "effects": [
+      {
+        "id": "BS35-049-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "summon",
+          "count": 2,
+          "pick": {
+            "cardType": "spirit",
+            "family": "妖戒",
+            "nameExcludes": "妖戒王子キッドラキュラ"
+          }
+        }
+      },
+      {
+        "id": "BS35-049-e2",
+        "kind": "triggered",
+        "trigger": "onVanish",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "selfVanishedByOpponent": true
+        },
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "summon",
+          "count": 2,
+          "pick": {
+            "cardType": "spirit",
+            "family": "妖戒",
+            "nameExcludes": "妖戒王子キッドラキュラ"
+          }
+        }
+      },
+      {
+        "id": "BS35-049-e3",
+        "kind": "symbolFix",
+        "levels": [
+          3
+        ],
+        "target": "ownAll",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "filter": {
+          "vanilla": true,
+          "isMaxLevel": true
+        },
+        "color": "yellow",
+        "count": 2
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-071",
+    "name": "魔神姫",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "異魔神",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト4以上\n【右合体時】『このスピリットのアタック時』\n自分がマジックカードを使用したとき、その効果発揮後、相手のスピリットのコア2個を相手のリザーブに置く。\n左合体条件：コスト4以上\n【左合体時】『このスピリットのアタック時』\n自分のトラッシュにある、このスピリットのシンボルと同じ色のマジックカード1枚を手札に戻す。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 4
+      }
+    },
+    "effects": [
+      {
+        "id": "BS35-071-e1",
+        "kind": "fieldEvent",
+        "event": "ownMagicUsed",
+        "levels": null,
+        "whileCombined": "right",
+        "condition": "selfIsAttacking",
+        "action": {
+          "type": "removeCores",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 2
+        }
+      },
+      {
+        "id": "BS35-071-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": "magic",
+            "sameColorAsSelfSymbols": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-099",
+    "name": "イエローサン",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、相手のスピリット/アルティメットすべてをBP-7000する。\nこの効果でBP0になったスピリット/アルティメットすべてを破壊する。",
+    "effects": [
+      {
+        "id": "BS35-099-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 7000,
+              "all": true,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "all": true,
+              "count": 1,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-056",
+    "name": "海傭師団スナ・メリー",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 1,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手によるこのスピリットの消滅/破壊時』\nコスト3以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS35-056-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 3
+            }
+          }
+        }
+      },
+      {
+        "id": "BS35-056-e2",
+        "kind": "triggered",
+        "trigger": "onVanish",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "selfVanishedByOpponent": true
+        },
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 3
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-058",
+    "name": "海傭師団コジラク",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nコスト2以下の相手のスピリット1体を破壊する。\n自分の手札1枚を破棄することで、かわりに、コスト4以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS35-058-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "コスト2以下の相手のスピリット1体を破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "cost": {
+                      "max": 2
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "label": "自分の手札1枚を破棄して、コスト4以下の相手のスピリット1体を破壊する",
+              "actions": [
+                {
+                  "type": "pay",
+                  "costOnly": true,
+                  "cost": {
+                    "type": "moveCards",
+                    "from": "hand",
+                    "dest": "trash",
+                    "count": 1
+                  },
+                  "then": {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                      "cost": {
+                        "max": 4
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

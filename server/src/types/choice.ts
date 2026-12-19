@@ -464,13 +464,15 @@ export interface PendingChoice {
         newBodyLimit: number | null // 分散の体数上限のうち新規に選べる体の残り枠。null＝上限なし
     }
     provocationUse?: {
-        // 「相手のメインステップ終了時に使用できる」マジックの使用確認待ち（BS15-079プロボケイション）。
-        // action は解決しない。選べばコストを払って使用し、選ばなければ何もせずアタックステップへ進む
+        // 「相手のメインステップ終了時に使用できる」（BS15-079）または「相手のアタックステップ開始時に使用できる」（BS35-094）マジックの使用確認待ち。
+        // action は解決しない。選べばコストを払って使用し、選ばなければ何もせず先へ進む
         pid: PlayerId
         cardId: string
         // メインから直接ターン終了した経路。使わなければアタックステップを経てそのままターンを終える。
         // 使ったらアタックステップで止めてターンプレイヤーへ返す（指定したスピリットがアタックするため）
         endTurnIfDeclined?: true
+        // 相手のアタックステップ開始時（toAttackPhase の fireStepTriggers 内）の確認。既にアタックステップへ入っているため toAttackPhase を再実行しない
+        atAttackStart?: true
     }
     deckMillNegate?: {
         // 「デッキの破棄を、コストを払って無効にできる」の確認待ち。reviveConfirm と同じく **action は解決しない**。
@@ -736,7 +738,12 @@ export type ResumeFrame =
       }
     | {
           kind: "endTurn" // ターン終了の途中で誘発が選択待ちになったときの続き（PhaseManager.endTurn を from の区切りから再開する）
-          from: "start" | "afterAttackEnd" | "afterEndStep" | "afterTurnEndActions"
+          from: "start" | "afterAutoAttackEnter" | "afterAttackEnd" | "afterEndStep" | "afterTurnEndActions"
+      }
+    | {
+          kind: "opponentAttackStartMagic" // 相手のアタックステップ開始時に手札から使用できるマジック（usableAtOpponentAttackStart）の確認
+          pid: PlayerId
+          cardId: string
       }
     | {
           kind: "turnStart" // ターン開始処理（start→core→draw前→ドロー→refresh→main）の続き。

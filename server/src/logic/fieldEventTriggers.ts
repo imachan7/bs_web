@@ -487,7 +487,7 @@ export function fireFieldEventTriggers(
             // currentEffectSource が無い＝効果によらない増加（ドローステップ等）では発火しない。
             // opponentSpiritExhaustedByOwnSpiritEffect＝疲労させた効果の種別（eventInfo.causeType）の絞り込み。
             // 省略時はスピリット/ブレイヴの効果だけ（マジックで疲労させても発火しない）
-            if (effect.sourceTypes !== undefined && event !== "opponentSpiritExhaustedByOwnSpiritEffect" && event !== "opponentSpiritCoresEmptied" && event !== "opponentSpiritCoresToReserve" && event !== "ownLifeDamaged") {
+            if (effect.sourceTypes !== undefined && event !== "opponentSpiritExhaustedByOwnSpiritEffect" && event !== "opponentSpiritCoresEmptied" && event !== "opponentSpiritCoresToReserve" && event !== "ownLifeDamaged" && event !== "opponentDrewByEffect") {
                 // 遅れて出す手札増加（BS33-028-2）は控えた原因（causePid/causeType）で判定する。
                 // 確定時点の currentEffectSource は破壊した側の効果を指しているため、そのままでは誤判定になる
                 if (event === "opponentHandAdded" && eventInfo?.causeType !== undefined) {
@@ -498,8 +498,8 @@ export function fireFieldEventTriggers(
                 }
             }
             if (effect.byAnyEffectOnly && eventInfo?.causePid === undefined) continue
-            // ownLifeDamaged：アタックならアタッカー、効果なら発生源の種別（eventInfo.causeType）。種別が取れなければ発火しない
-            if (event === "ownLifeDamaged" && effect.sourceTypes !== undefined) {
+            // ownLifeDamaged・opponentDrewByEffect：発生源の種別（eventInfo.causeType）で絞る。種別が取れなければ発火しない
+            if ((event === "ownLifeDamaged" || event === "opponentDrewByEffect") && effect.sourceTypes !== undefined) {
                 if (!effectSourceTypeMatches(effect.sourceTypes, eventInfo?.causeType, eventInfo?.causeExtraTypes)) continue
             }
             if (event === "opponentSpiritExhaustedByOwnSpiritEffect" || event === "opponentSpiritCoresEmptied" || event === "opponentSpiritCoresToReserve") {
@@ -780,6 +780,7 @@ export function fireFieldEventTriggers(
                     burstActivatedByType: eventInfo?.burstActivatedByType,
                     burstCost: eventInfo?.burstCost,
                     lifeReduced: eventInfo?.lifeReduced,
+                    whileCombined: effect.whileCombined,
                 })
             ) continue
             // repeatPerCount（バラン・バラン「置かれるたび」）: 実破棄枚数ぶんアクションを繰り返す。
