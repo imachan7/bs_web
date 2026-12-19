@@ -3304,5 +3304,118 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS36-XX02",
+    "name": "青の起源龍パンゲア",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起源龍"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n自分のネクサスすべては相手の効果を受けない。\nLv2･Lv3『お互いのアタックステップ』\nコアが1個以上置かれている自分のネクサスすべては、ネクサスとしての効果を失い“コスト：6/系統：「十冠」/<1>Lv1/BP20000/効果の記述なし”のスピリットとして扱う。\n【封印時】\nLv3\nこのスピリットは相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS36-XX02-e1",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAllNexuses",
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "magic",
+            "nexus",
+            "burst",
+            "ultimate"
+          ]
+        }
+      },
+      {
+        "id": "BS36-XX02-e2",
+        "kind": "nexusAsSpiritDuringAttackStep",
+        "levels": [
+          2,
+          3
+        ],
+        "minCores": 1,
+        "cost": 6,
+        "family": [
+          "十冠"
+        ],
+        "spiritLevels": [
+          {
+            "level": 1,
+            "cores": 1,
+            "bp": 20000
+          }
+        ],
+        "cantCombine": true
+      },
+      {
+        "id": "BS36-XX02-e3",
+        "kind": "constraint",
+        "levels": [
+          3
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "magic",
+            "nexus",
+            "burst",
+            "ultimate"
+          ]
+        }
+      }
+    ]
   }
 ]

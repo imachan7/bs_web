@@ -16,8 +16,8 @@ import { hostsForWhileCombined } from "./rules/imajin"
 import { flashSummonCostAs, isFlashFreeSummon } from "./rules/flashSummon"
 import { checkAuraCondition } from "./rules/bp"
 import { soulCoreInZone } from "./rules/soulCore"
+import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel } from "./rules"
 import { countAuraCounter } from "./rules/bp"
-import { cardHasAccel, cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs } from "./rules"
 
 // コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
 // 走査し、レベル有効な costMod のうち条件（colorFilter・cardType・side・phaseTurn。すべて省略時は
@@ -83,8 +83,7 @@ function costModSum(
         }
         if (effect.colorExclude !== undefined && cardHasColor(cardData, effect.colorExclude)) return 0
         if (effect.familyFilter !== undefined) {
-            const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
-            if (!wanted.some((f) => cardData.family.includes(f))) return 0
+            if (!cardHasFamily(board, usingPid, cardData, effect.familyFilter)) return 0
         }
         if (effect.effectSummonOnly === true && !effectSummon) return 0
         if (effect.cardType !== undefined && !matchesType([effect.cardType])) return 0
@@ -231,10 +230,7 @@ export function reductionGrantSymbols(
             if (effect.turn === "opponent" && pid === board.turnPlayer) continue
             // familyFilter は対象が手札のカードのため、カード静的な family のみで判定する（配列＝OR）
             if (effect.familyFilter !== undefined) {
-                const families = Array.isArray(effect.familyFilter)
-                    ? effect.familyFilter
-                    : [effect.familyFilter]
-                if (!families.some((f) => cardData.family.includes(f))) continue
+                if (!cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
             }
             if (effect.condition && !reductionGrantConditionMet(board, pid, effect.condition)) continue
             // 器BJ：symbolCountFromFamily＝固定1組ではなく、持ち主のフィールドの指定系統スピリット数ぶん繰り返す
@@ -705,7 +701,7 @@ function costModSetConditionMet(
         const wanted = Array.isArray(family) ? family : [family]
         const trashCount = board.players[pid].trashCards.filter((id) => {
             const c = card(id)
-            return c.type === "spirit" && wanted.some((f) => c.family.includes(f))
+            return c.type === "spirit" && cardHasFamily(board, pid, c, family)
         }).length
         return trashCount >= count
     } else if ("ownBurstSet" in cond) {
@@ -838,8 +834,7 @@ export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, 
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue
             if (effect.condition && !costModSetConditionMet(board, pid, effect.condition)) continue
             if (effect.familyFilter !== undefined) {
-                const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
-                if (!wanted.some((f) => cardData.family.includes(f))) continue
+                if (!cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
             }
             if (effect.keywordFilter !== undefined && !hasKeyword(cardData.cardId, effect.keywordFilter)) continue
             if (effect.colorFilter !== undefined && !cardData.colors.includes(effect.colorFilter)) continue
@@ -953,8 +948,7 @@ export function costSetOverride(
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue
             if (effect.condition && !costModSetConditionMet(board, pid, effect.condition)) continue
             if (effect.familyFilter !== undefined) {
-                const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
-                if (!wanted.some((f) => cardData.family.includes(f))) continue
+                if (!cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
             }
             if (effect.keywordFilter !== undefined && !hasKeyword(cardData.cardId, effect.keywordFilter)) continue
             if (effect.colorFilter !== undefined && !cardData.colors.includes(effect.colorFilter)) continue
@@ -1137,7 +1131,7 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
             if (effect.minCost !== undefined && cardData.cost < effect.minCost) continue
             // pick.cardType を書かないエントリは従来どおりスピリットだけ（ブレイヴ・アルティメットへ効かせるには cardType を明示する）
             if (cardData.type !== "spirit" && !(effect.pick?.cardType !== undefined)) continue
-            if (effect.pick && !cardMatchesSummonPick(cardData, effect.pick)) continue
+            if (effect.pick && !cardMatchesSummonPick(cardData, effect.pick, board, pid)) continue
             if (effect.opponentSpiritVanishedThisTurn && board.spiritVanishedThisTurn?.[pid === "p1" ? "p2" : "p1"] !== true) continue
             noteCoverage(effect, "symbolWhenSummoning")
             const toCost = effect.toOwnSpiritsCost

@@ -1,7 +1,7 @@
 // 召喚を止める禁止の問い合わせ。召喚の制限は効果文に「通常の召喚」と書かれていなければ、効果による召喚にも効く
 // （2026-10-29 ユーザー確認。docs/design/EFFECT_GATE.md §4 PR 2a）。新しい禁止はここへ足す
 import { noteCoverage } from "../../../shared/coverage"
-import { onlyUsableDenial, effectSources, instIsVanilla, isVanillaCard, timedPlayerRules, trashFrozen, countSpiritsWeighted, instMatchesCostFilter, matchesTarget } from "../../../shared/rules"
+import { cardHasFamily, onlyUsableDenial, effectSources, instIsVanilla, isVanillaCard, timedPlayerRules, trashFrozen, countSpiritsWeighted, instMatchesCostFilter, matchesTarget } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { cantSummonByCostDenial } from "../../../shared/cost"
@@ -70,10 +70,7 @@ function summonConditionIgnoreMatches(
             }
             if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
             if (effect.colorFilter !== undefined && !card.colors.includes(effect.colorFilter)) continue
-            if (effect.familyFilter !== undefined) {
-                const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
-                if (!wanted.some((f) => card.family.includes(f))) continue
-            }
+            if (effect.familyFilter !== undefined && !cardHasFamily(state, pid, card, effect.familyFilter)) continue
             if (effect.maxPrintedCost !== undefined && card.cost > effect.maxPrintedCost) continue
             if (effect.nameIncludes !== undefined && !card.name.includes(effect.nameIncludes)) continue
             noteCoverage(effect, "summonConditionIgnore")
@@ -98,10 +95,7 @@ export function summonConditionMet(state: GameState, pid: PlayerId, card: CardDa
             for (const effect of getCard(source.cardId).effects) {
                 if (effect.kind !== "summonConditionUltimatesAsSpirits") continue
                 if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
-                if (effect.familyFilter !== undefined) {
-                    const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
-                    if (!wanted.some((f) => card.family.includes(f))) continue
-                }
+                if (effect.familyFilter !== undefined && !cardHasFamily(state, pid, card, effect.familyFilter)) continue
                 if (effect.selfAsSpirits !== undefined) {
                     noteCoverage(effect, "summonConditionUltimatesAsSpirits")
                     nexusAs.push(effect.selfAsSpirits)

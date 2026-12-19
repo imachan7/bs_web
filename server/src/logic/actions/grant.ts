@@ -29,7 +29,7 @@ import {
     recordTimed,
     recordPlayerRule,
 } from "../EffectModules"
-import { KEYWORDS, activeConstraints, cardHasAccel, effectiveBp, instBaseCost, instHasColor, instHasCost, instIsCombined, instIsVanilla, matchesTarget, spiritHasFamily, spiritHasKeyword } from "../../../../shared/rules"
+import { KEYWORDS, activeConstraints, cardHasAccel, cardHasFamily, effectiveBp, instBaseCost, instHasColor, instHasCost, instIsCombined, instIsVanilla, matchesTarget, spiritHasFamily, spiritHasKeyword } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { normalReserveOf, wouldDeplete } from "../soulCore"
@@ -69,10 +69,7 @@ const grantKeywordToHandCardHandler: ActionHandler<"grantKeywordToHandCard"> = (
             .filter((i) => {
                 const c = getCard(player.hand[i]!)
                 if (action.cardType !== undefined && c.type !== action.cardType) return false
-                if (action.familyFilter !== undefined) {
-                    const wanted = Array.isArray(action.familyFilter) ? action.familyFilter : [action.familyFilter]
-                    if (!wanted.some((f) => c.family.includes(f))) return false
-                }
+                if (action.familyFilter !== undefined && !cardHasFamily(state, owner, c, action.familyFilter)) return false
                 return true
             })
         if (indices.length === 0) {
@@ -114,7 +111,7 @@ const grantFamilyChoiceAllHandler: ActionHandler<"grantFamilyChoiceAll"> = (ctx,
             getCard(s.cardId).family.includes(action.targetFamily),
         )
         const inHand = state.players[owner].hand.some((cardId) =>
-            getCard(cardId).family.includes(action.targetFamily),
+            cardHasFamily(state, owner, getCard(cardId), action.targetFamily),
         )
         if (!onField && !inHand) {
             return
