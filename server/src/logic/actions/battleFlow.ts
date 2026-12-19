@@ -9,7 +9,7 @@ import { takeFromTrash, trashTakeableByEffect } from "../zones/trash"
 import { flushSummonBatch } from "../summon"
 import { resolveSummonRepeatPaid } from "./summonRepeat"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { lifeSoulInclusionDecision, takeLifeCores } from "../lifeCores"
+import { lifeSoulInclusionDecision, opponentLifeDamageToVoid, takeLifeCores } from "../lifeCores"
 import { tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
 import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
 import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "../soulCore"
@@ -311,10 +311,17 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
             return
         }
-        const dest = action.dest === "trash" ? "trash" : action.dest === "void" ? "void" : "reserve"
+        const dest =
+            action.dest === "trash"
+                ? "trash"
+                : action.dest === "void"
+                  ? "void"
+                  : opponentLifeDamageToVoid(state, opp)
+                    ? "redirectedVoid"
+                    : "reserve"
         const soulDecision = lifeSoulInclusionDecision(state, owner, opp, allowed, dest, action, self, sourceName, chosenOption)
         if (soulDecision === "asked") return
-        const { taken: dealt } = takeLifeCores(state, opp, allowed, dest, { soulFromLife: soulDecision })
+        const { taken: dealt, soulTaken } = takeLifeCores(state, opp, allowed, dest, { soulFromLife: soulDecision })
         if (dealt <= 0) {
             log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
             if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
@@ -323,11 +330,24 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
         recordLifeLoss(state, opp, dealt, self, "effect")
         // dest:"trash" はトラッシュ行き（リザーブと違い、そのままでは再利用されない。BS08機神獣インフェニット・ヴォルスLv3）
         // dest:"void" はボイド行き（ゲームから完全に取り除く。BS15-027虚天帝ホウオウガ）
-        if (action.dest === "trash") player.trashCores += dealt
-        else if (action.dest !== "void") player.reserve += dealt
+        // dest:"redirectedVoid" はリザーブ→ボイド振り替え（BS35-073。[ソウルコア]はボイドに置けずリザーブへ。Q22727・Q22728）
+        if (dest === "trash") player.trashCores += dealt
+        else if (dest === "redirectedVoid") {
+            if (soulTaken) player.reserve += 1
+        } else if (dest !== "void") player.reserve += dealt
+        const destLabel =
+            dest === "trash"
+                ? "トラッシュ"
+                : dest === "void"
+                  ? "ボイド"
+                  : dest === "redirectedVoid"
+                    ? soulTaken
+                        ? "ボイド（[ソウルコア]はリザーブ）"
+                        : "ボイド"
+                    : "リザーブ"
         log(
             state,
-            `${sourceName}：${player.name}のライフからコア${dealt}個を${action.dest === "trash" ? "トラッシュ" : action.dest === "void" ? "ボイド" : "リザーブ"}に置いた。（残りライフ${player.life}）`,
+            `${sourceName}：${player.name}のライフからコア${dealt}個を${destLabel}に置いた。（残りライフ${player.life}）`,
         )
         if (dealt > 0) emitEvent(state, { type: "lifeDamage", pid: opp, amount: dealt })
         if (player.life <= 0 && !state.winner && settleLifeZero(state, opp) === "lost") return
@@ -1657,7 +1677,7 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
 }
 
 // BS12-X01 金牛龍神ドラゴニック・タウラス：onBlocked（self=アタッカー、targetInstanceId=ブロッカー）で解決する。
-// シンボル数の差ぶん、相手のライフのコアを相手のリザーブへ置く（lifeCrushへ委譲）
+// シンボル数の差ぶん、相手のライフのコアを相手のリザーブ（dest 指定時はトラッシュ／ボイド）へ置く（lifeCrushへ委譲）
 const lifeCoresBySymbolDiffHandler: ActionHandler<"lifeCoresBySymbolDiff"> = (ctx, action) => {
     const { state, self, sourceName, targetInstanceId } = ctx
     if (!self || targetInstanceId === undefined) {
@@ -1675,7 +1695,7 @@ const lifeCoresBySymbolDiffHandler: ActionHandler<"lifeCoresBySymbolDiff"> = (ct
         log(state, `${sourceName}：シンボルの数で上回っていないため発動しなかった。`)
         return
     }
-    lifeCrushHandler(ctx, { type: "lifeCrush", count: diff })
+    lifeCrushHandler(ctx, { type: "lifeCrush", count: diff, ...(action.dest !== undefined ? { dest: action.dest } : {}) })
 }
 
 const TREAT_AS_UNBLOCKED_LABEL = {

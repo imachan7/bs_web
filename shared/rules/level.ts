@@ -24,7 +24,7 @@ import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExt
 import { effectiveColorOverride, grantedColorsOf, instanceSymbolColors, instanceSymbolCount } from "./symbols"
 import { LABELED_KEYWORDS, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { cardNameContains, instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
-import { selfHasSoulCore } from "./soulCore"
+import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { extraCombineAllowed } from "./braveExtraCombine"
 import { combinedGateOk } from "./effectStop"
 
@@ -188,6 +188,16 @@ export function isTrashCardProtected(cardId: string, board?: Board): boolean {
 
 // トラッシュにあるこのカードが、持ち主の指定ステップ開始時に手札へ戻るか（kind:"trashReturnAtStep"）。
 // isTrashCardProtectedと同じくカード静的なデータだけで判定する
+// セットしているこのカードが相手によって破棄されないか（kind:"burstSetDiscardImmunity"。BS39-RV006《封印中》Q6321）。
+// isTrashCardProtected と同じくカード静的なデータ＋盤面の[ソウルコア]の場所だけで判定する（場の個体ではないため）
+export function isBurstSetDiscardImmune(board: Board, pid: PlayerId, cardId: string): boolean {
+    const found = card(cardId).effects.find((e) => e.kind === "burstSetDiscardImmunity")
+    if (!found || found.kind !== "burstSetDiscardImmunity") return false
+    if (found.condition !== undefined && !soulCoreInZone(board, pid, found.condition.soulCoreIn)) return false
+    noteCoverage(found, "burstSetDiscardImmunity")
+    return true
+}
+
 export function isTrashReturnAtStep(cardId: string, step: "end" | "attack" = "end"): boolean {
     return card(cardId).effects.some((e) => e.kind === "trashReturnAtStep" && e.step === step)
 }

@@ -486,6 +486,7 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
         a.viaKyoshu !== true &&
         a.untilRefreshedCount === undefined &&
         a.noRefreshUntilOwnEndSteps === undefined &&
+        a.noRefreshUntilGameEnd === undefined &&
         a.excludeIds === undefined &&
         a.excludeTarget !== true)
     if (!action.actions.every(supported)) {
