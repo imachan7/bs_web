@@ -157,8 +157,8 @@ export const KEYWORD_REGISTRY = {
     hishou: { label: "飛翔", grant: "labelOnly", labeled: true, vfx: { caption: "バトル終了時1コストで回復", color: "#5EB870", style: "speed" } },
     // 挙動は triggered（destroy＋directAttack→atBattleEnd onlyIfBlocked の lifeCrush destroyedThisBattle。Q6272）
     ensouha: { label: "炎走破", grant: "labelOnly", labeled: true, vfx: { caption: "破壊＆指定アタック後にライフ減少", color: "#E05232", style: "crush" } },
-    // 異魔神ブレイヴの左右に指定条件のスピリットが合体しているときに発揮する追加効果（Q584・Q28127）
-    doubleDrive: { label: "ダブルドライブ", grant: "labelOnly", labeled: true },
+    // 挙動は globalConstraint（battleLockWhileBattling lock:"handCards"、braveBothSlots 神皇）と CP01 の consecutiveAttack。表示だけの印
+    doubleDrive: { label: "ダブルドライブ", grant: "labelOnly", labeled: true, vfx: { caption: "左右に神皇が合体しているときの効果", color: "#C9A227", style: "speed" } },
 } as const satisfies Record<string, KeywordEntry>
 
 export type Keyword = keyof typeof KEYWORD_REGISTRY

@@ -715,6 +715,8 @@ export function validateUseHandAbility(
     const player = state.players[pid]
     const cardId = player.hand[handIndex]
     if (cardId === undefined) return "手札にカードがありません"
+    const banned = handCardBanned(state, pid, cardId)
+    if (banned) return banned
     const card = getCard(cardId)
     const effect = zoneSpiritEffectsDisabled(state, cardId) ? undefined : card.effects.find((e) => e.kind === "handActivated" && e.id === effectId)
     if (!effect || effect.kind !== "handActivated") return "その効果は使用できません"
