@@ -5,9 +5,9 @@ import type { ActionHandler } from "./types"
 import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { attachBrave, destroyCombinedBrave, destroyCombinedBraves, detachBraveByEffect, detachBraveByOwnerChoice, fireCombinedAttackTrigger, instanceSymbolCount, refreshSpirit, requestChoice, requestActivationConfirm, resolveAction, recordTimed } from "../EffectModules"
-import { activeConstraints, bravesOf, currentLevel, effectActiveAtLevel, IMAJIN_SLOT_LEFT, IMAJIN_SLOT_RIGHT, instIsCombined, isImajinBrave, isInBattle, matchesBraveCondition, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, printedSides, battlers } from "../../../../shared/rules"
+import { activeConstraints, bravesOf, currentLevel, effectActiveAtLevel, IMAJIN_SLOT_LEFT, IMAJIN_SLOT_RIGHT, instIsCombined, isImajinBrave, isInBattle, matchesBraveCondition, matchingImajinSlots, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, printedSides, battlers } from "../../../../shared/rules"
 import { flushBraveKeeps, maybeAskBattleContinue } from "../brave"
-import { braveCombineCandidates, canCombineBraveCount, combineOwnBraveCandidates } from "../../../../shared/summon"
+import { braveCombineCandidates, canCombineBraveCount, combineLimitFor, combineOwnBraveCandidates } from "../../../../shared/summon"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { affectableBraves, destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
 import { currentRecordScope, lastDestroyedCountOf, lastTargetsOf, recordDestroyedCount, recordTargets } from "../record"
@@ -842,10 +842,82 @@ const attachImajinSlotInternalHandler: ActionHandler<"attachImajinSlotInternal">
     }
 }
 
+// 合体元交換（N3・BS36-020。CONFIRMED_RULES 2026-12-20）：
+// 自分の合体スピリット1体のブレイヴの合体先をこのスピリット（self）へ付け替える。
+// コア・疲労状態は各スピリットに残し、合体条件を満たすブレイヴだけが対象。
+// 異魔神ブレイヴは交換した片側の合体元だけを入れ替える。
+const swapCombinedHostHandler: ActionHandler<"swapCombinedHost"> = (ctx, action) => {
+    const { state, owner, self, sourceName, targetInstanceId } = ctx
+    const player = state.players[owner]
+    if (!self || !player.field.spirits.some((s) => s.instanceId === self.instanceId) || !canBeTargeted(state, self)) {
+        log(state, `${sourceName}：交換する対象のスピリットが場にいなかった。`)
+        return
+    }
+    if (activeConstraints(state, owner, self).some((c) => c.type === "cantCombine")) {
+        log(state, `${sourceName}：このスピリットは合体できないため交換できなかった。`)
+        return
+    }
+    const canTakeHostBraves = (host: CardInstance): boolean => {
+        const refs = host.braveRefs ?? []
+        if (refs.length === 0) return false
+        if (activeConstraints(state, owner, host).some((c) => c.type === "cantSeparate")) return false
+        const selfCurrent = (self.braveRefs ?? []).length
+        if (selfCurrent + refs.length > combineLimitFor(state, owner, self)) return false
+        for (const ref of refs) {
+            const brave = player.field.combinedBraves.find((b) => b.instanceId === ref.instanceId)
+            if (!brave) return false
+            if (!canCombineBraveCount(state, owner, self, brave.cardId)) return false
+            if (isImajinBrave(brave.cardId)) {
+                if (ref.slot !== "left" && ref.slot !== "right") return false
+                if ((self.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId)) return false
+                if (matchingImajinSlots(state, owner, self, brave.cardId, [ref.slot]).length === 0) return false
+            } else {
+                if (!matchesBraveCondition(state, owner, self, brave.cardId)) return false
+            }
+        }
+        return true
+    }
+    const hosts = targetableSpirits(
+        state,
+        owner,
+        (sp) => sp.instanceId !== self.instanceId && canTakeHostBraves(sp),
+    )
+    if (hosts.length === 0) {
+        log(state, `${sourceName}：交換できる自分の合体スピリットがいなかった。`)
+        return
+    }
+    const chosen =
+        (targetInstanceId !== undefined ? hosts.find((h) => h.instanceId === targetInstanceId) : undefined) ??
+        (state.interactiveTargets && hosts.length >= 2 ? undefined : hosts[0]!)
+    if (!chosen) {
+        requestChoice(
+            state,
+            owner,
+            `${sourceName}：交換する自分の合体スピリットを選んでください`,
+            hosts.map((h) => h.instanceId),
+            false,
+            action,
+            self,
+        )
+        return
+    }
+    const movedRefs = [...(chosen.braveRefs ?? [])]
+    // 元のホストから参照だけを外し、combinedBraves の実体は残すことで
+    // コア・疲労状態を各スピリットに残したまま付け替える（異魔神のもう片方の合体元も保つ）
+    delete chosen.braveRefs
+    for (const ref of movedRefs) {
+        const brave = player.field.combinedBraves.find((b) => b.instanceId === ref.instanceId)
+        if (!brave) continue
+        attachBrave(state, owner, self, brave, { slot: ref.slot })
+    }
+    log(state, `${player.name}は${getCard(self.cardId).name}と${getCard(chosen.cardId).name}を交換した。`)
+}
+
 const handlers = {
     destroyBrave: destroyBraveHandler,
     combineOwnBrave: combineOwnBraveHandler,
     refreshSelfBraveThenCombine: refreshSelfBraveThenCombineHandler,
+    swapCombinedHost: swapCombinedHostHandler,
     borrowCombinedAttackEffect: borrowCombinedAttackEffectHandler,
     borrowOpponentAttackEffect: borrowOpponentAttackEffectHandler,
     detachBrave: detachBraveHandler,
