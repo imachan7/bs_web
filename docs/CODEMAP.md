@@ -128,6 +128,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `magicUseTiming`（fn）：使えないタイミングを求められたら null
 - `magicTimingChoosable`（fn）：メインステップで「メイン効果／フラッシュ効果」を選ばせるか。フラッシュ側がすべて「メインステップでは使えない」なら選ばせない
+- `checkMainTimingError`（fn）：自分のメインステップ（バトル中でない）かの共通判定（サーバー・画面で共有）。使えれば null、不可なら理由
+- `checkHandFlashTimingError`（fn）：バトル中に手札のカードを使うときの共通判定（フラッシュマジック・神速召喚・kind:"handActivated" の3者で共有）。使えれば null
+- `handAbilityTimingError`（fn）：手札から使う効果（kind:"handActivated"）を今のタイミングで使えるか（サーバー・画面で共有）。使えれば null、不可なら理由。
 
 ## shared/randomId.ts
 
@@ -392,6 +395,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `handImmuneFor`（fn）
 - `handIgnoresBan`（fn）：bannerPid の効果による使用禁止を、pid が手札から使うカードは受けないか。fromHand が false（手元・トラッシュなど）なら受ける
+
+## shared/rules/handUsage.ts
+
+- `HandUsageOption`（型）
+- `HandUsageContext`（型）
+- `handUsageOptions`（fn）：手札のカードで今できる使い方の一覧を返す（光り・押したときの選択・スマホの欄で共有）
 
 ## shared/rules/imajin.ts
 
@@ -1074,7 +1083,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `nexusMillPayAmount`（fn）：ネクサスの配置コストをデッキ破棄で支払う枚数を決める。
 - `summonHandDiscardPayAmount`（fn）：スピリットの召喚コストのうち、手札破棄で支払う枚数を決める。「どこまで手札破棄で払うか」は**プレイヤーが選ぶ**
 - `validateHandFlash`（fn）：バトル中に手札のカードを使うときの共通検証（フラッシュマジック・神速召喚・kind:"handActivated" の3者で共有。BS15_PLAN.md §7.2）。
-- `validateUseHandAbility`（fn）：手札から使うフラッシュ（kind:"handActivated"）の検証。バトル中の共通判定は validateHandFlash に任せ、
+- `validateUseHandAbility`（fn）：手札から使う効果（kind:"handActivated"）の検証。タイミング判定は shared/magicTiming.ts の handAbilityTimingError …
 - `magicUseRestriction`（fn）：マジックの「使用」の制限（タイミング以外）。手札・手元からの使用と、効果による使用（magic/effectUse.ts）が共有する。
 - `validateCastMagic`（fn）
 - `validateCombineBrave`（fn）：メインステップの任意合体（docs/design/BRAVE.md §6.4）。
@@ -3064,6 +3073,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `onBurstSetClick`（fn）：バーストセットボタン（docs/design/BURST.md）。すでにバーストがセットされている場合は
 - `onHandAbilityClick`（fn）
 - `onHandBurstEffectClick`（fn）：手札のマジックのバースト効果を発揮する（handBurstEffectGrant）。通常のマジック使用（onHandClick）とは別操作
+- `executeHandUsageOption`（fn）：共有の handUsageOptions から選ばれた1項目を実行する（PC 確認欄・スマホドック・単独押下の共通口）
+- `proceedHandSummon`（fn）：召喚・配置を選ぶと決まった手札カードをそのまま進める（PC の確認欄・スマホのドック共通）
 - `onHandClick`（fn）
 - `startMagic`（fn）：使うタイミングが決まったマジックを使用へ進める。選ばせたときだけ timing を送信に付ける
 - `tryResolveChoice`（fn）：pendingChoiceが自分宛かつクリックしたinstanceIdが候補内なら resolveChoice を送信する。

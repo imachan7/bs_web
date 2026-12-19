@@ -1,6 +1,8 @@
 // 対戦中のクリック操作：手札・スピリットを押したときの召喚・アタック・選択の応答
 import type { CardData, GameAction, GameView, PaySource } from "../../../server/src/type"
-import { battlers, ownHandKeyword, onlyColors, zoneSpiritEffectsDisabled, isMagicCard, magicEffectsOf } from "../../../shared/rules"
+import { battlers, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
+import { handUsageOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
+import { magicUseTiming } from "../../../shared/magicTiming"
 import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds } from "./paying"
@@ -8,7 +10,6 @@ import { canAltSummonFromHand, flashHandSummonKind, isSoulSokuSummon, attackToll
 import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, handAbilityEffectiveCost, selfMillDeckSpec, soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } from "../../../shared/summon"
 import { blockPayCost } from "../../../shared/block"
-import { magicTimingChoosable, magicUseTiming } from "../../../shared/magicTiming"
 import { toggleDiscardPay, startChoicePaying, assignPayCore } from "./payInput"
 import { fillFromReserve, initStagedPay } from "./payStages"
 import { stepCoreAlloc } from "./coreAllocSheet"
@@ -519,6 +520,80 @@ function openBraveSummonSelect(handIndex: number, cardId: string): void {
     rerender()
 }
 
+// 共有の handUsageOptions から選ばれた1項目を実行する（PC 確認欄・スマホドック・単独押下の共通口）
+export function executeHandUsageOption(handIndex: number, card: CardData, opt: HandUsageOption, chosen = false): void {
+    if (opt.kind === "summon") {
+        proceedHandSummon(handIndex, card)
+    } else if (opt.kind === "magic") {
+        startMagic(handIndex, card, opt.timing, chosen)
+    } else if (opt.kind === "handAbility") {
+        onHandAbilityClick(handIndex, opt.effectId)
+    } else if (opt.kind === "handBurstEffect") {
+        onHandBurstEffectClick(handIndex)
+    } else {
+        const exhaustive: never = opt
+        throw new Error(`未対応の HandUsageOption: ${String(exhaustive)}`)
+    }
+}
+
+// 召喚・配置を選ぶと決まった手札カードをそのまま進める（PC の確認欄・スマホのドック共通）
+export function proceedHandSummon(handIndex: number, card: CardData): void {
+    if (!view) return
+    const myTurn = view.turnPlayer === view.you
+    const myMainFree = myTurn && view.phase === "main" && !view.battle
+    const inFlash = !!view.battle && view.isFlashTiming && view.priorityPlayer === view.you
+    if (myMainFree) {
+        if (card.type === "brave") {
+            openBraveSummonSelect(handIndex, card.cardId)
+            return
+        }
+        if (card.type === "spirit") {
+            ui.magicConfirm = null
+            const alt = canAltSummonFromHand(view, view.you, handIndex)
+            if (alt.ok) {
+                ui.targeting = null
+                ui.awakenTarget = null
+                ui.paying = null
+                ui.directedAttack = null
+                ui.battleSwapSummon = null
+                ui.braveSummonSelect = null
+                ui.exReductionSelect = null
+                ui.altSummonSelect = { handIndex, cardId: card.cardId, candidateNexusIds: alt.candidateNexusIds }
+                rerender()
+                return
+            }
+            tryPlay(handIndex, card, undefined)
+            return
+        }
+        if (card.type === "nexus" || card.type === "ultimate") {
+            ui.magicConfirm = null
+            tryPlay(handIndex, card, undefined)
+            return
+        }
+    }
+    if ((card.type === "spirit" || card.type === "brave" || card.type === "ultimate") && inFlash) {
+        const swapOpt = card.type === "spirit" ? canBattleSwapSummon(view, view.you, handIndex) : null
+        const flashKind = flashHandSummonKind(view, view.you, card.cardId)
+        if (swapOpt) {
+            ui.battleSwapSummon = { handIndex, substituteInstanceIds: swapOpt.substituteInstanceIds }
+            rerender()
+            return
+        }
+        if (flashKind !== null && card.type === "brave") {
+            openBraveSummonSelect(handIndex, card.cardId)
+            return
+        }
+        if (flashKind !== null) {
+            tryPlay(handIndex, card, undefined)
+            return
+        }
+        if (ownHandKeyword(view, card.cardId, "resshinsoku") && view.players[view.you].trashCores >= 5) {
+            send({ type: "resshinsokuSummon", handIndex })
+            return
+        }
+    }
+}
+
 export function onHandClick(handIndex: number): void {
     if (!view) return
     // 選択待ち中は通常の手札操作（召喚等）をすべて抑止する。自分宛のkind:"card"・cardZone:"hand"
@@ -540,95 +615,18 @@ export function onHandClick(handIndex: number): void {
     if (cardId === undefined) return
     const card: CardData = master(cardId)
 
-    const myTurn = view.turnPlayer === view.you
-    const myMainFree = myTurn && view.phase === "main" && !view.battle
-    // フラッシュ中で自分が優先権を持つとき（攻撃側・防御側どちらでも使用可）
-    const inFlash =
-        !!view.battle && view.isFlashTiming && view.priorityPlayer === view.you
+    const inFlash = !!view.battle && view.isFlashTiming && view.priorityPlayer === view.you
+    const options = handUsageOptions(view, view.you, handIndex, {
+        fieldCores: payableFieldCores(view, cardId),
+        summonConditionUnmet: view.summonConditionUnmet?.includes(cardId) === true,
+        pendingChoice: !!view.pendingChoice,
+    })
+    const available = options.filter((o) => o.usable || o.usableField)
+    if (available.length === 0) return
 
-    if (myMainFree) {
-        // マジックカードとしても扱うスピリット等（BS32-040 雪ガール 等）は、召喚とマジック使用の選択を出す
-        if (card.type !== "magic" && isMagicCard(card, "hand", view, view.you)) {
-            ui.magicTiming = null
-            ui.targeting = null
-            ui.braveSummonSelect = null
-            ui.altSummonSelect = null
-            ui.battleSwapSummon = null
-            ui.exReductionSelect = null
-            ui.soulCoreOnlySelect = null
-            ui.abilitySelect = null
-            ui.combineBrave = null
-            ui.burstResetConfirm = null
-            ui.magicConfirm = { handIndex, cardId, choosable: magicTimingChoosable(card, view, view.you), inFlash: false, summonable: true }
-            rerender()
-            return
-        }
-        // ブレイヴは「スピリット状態で召喚」と「合体した状態で召喚」を毎回選ばせる
-        // （2026-08-28 ユーザー指示。合体先が無くても選択は出す＝何が起きるか分かるように）
-        if (card.type === "brave") {
-            openBraveSummonSelect(handIndex, cardId)
-            return
-        }
-        if (card.type === "spirit") {
-            ui.magicConfirm = null
-            // 代替召喚（BS10-058）を持つカードは、通常召喚と代替召喚のどちらで出すか選ばせる
-            const alt = canAltSummonFromHand(view, view.you, handIndex)
-            if (alt.ok) {
-                ui.targeting = null
-                ui.awakenTarget = null
-                ui.paying = null
-                ui.directedAttack = null
-                ui.battleSwapSummon = null
-                ui.braveSummonSelect = null
-                ui.exReductionSelect = null
-                ui.altSummonSelect = { handIndex, cardId, candidateNexusIds: alt.candidateNexusIds }
-                rerender()
-                return
-            }
-            tryPlay(handIndex, card, undefined)
-            return
-        }
-        if (card.type === "nexus" || card.type === "ultimate") {
-            ui.magicConfirm = null
-            tryPlay(handIndex, card, undefined)
-            return
-        }
-    }
-
-    // 神速召喚・ソウル神速召喚・入れ替え召喚（フラッシュで手札のスピリットを使用）
-    if ((card.type === "spirit" || card.type === "brave" || card.type === "ultimate") && inFlash) {
-        const swapOpt = card.type === "spirit" ? canBattleSwapSummon(view, view.you, handIndex) : null
-        const flashKind = flashHandSummonKind(view, view.you, cardId)
-
-        // 現在「神速」と「入れ替え召喚」を両方持つカードは存在しないため、排他的に処理する
-        if (swapOpt) {
-            ui.battleSwapSummon = { handIndex, substituteInstanceIds: swapOpt.substituteInstanceIds }
-            rerender()
-            return
-        }
-
-        // ブレイヴの神速も、メインと同じく「スピリット状態／合体」を選ばせる
-        if (flashKind !== null && card.type === "brave") {
-            openBraveSummonSelect(handIndex, cardId)
-            return
-        }
-        if (flashKind !== null) {
-            tryPlay(handIndex, card, undefined)
-            return
-        }
-
-        // 【烈神速】：お互いのアタックステップ、トラッシュのコア5個以上でコストを支払わず召喚する
-        // （置き先は distributeCores の配分画面でまとめて決める。ui/coreAllocSheet.ts）
-        if (ownHandKeyword(view, cardId, "resshinsoku") && view.players[view.you].trashCores >= 5) {
-            send({ type: "resshinsokuSummon", handIndex })
-            return
-        }
-    }
-
-    // 手札のマジック（マジックとして扱うスピリット等も含む）は確認欄を挟んでから使う。確認欄の「使う」またはスマホのドックから進む
-    const isMagic = isMagicCard(card, "hand", view, view.you)
-    const hasFlashMagic = isMagic && (card.flash || magicEffectsOf(card, view, view.you).some((e) => e.timing === "flash"))
-    if (isMagic && (myMainFree || (inFlash && hasFlashMagic))) {
+    // 使える項目が2つ以上（メイン＋フラッシュ、召喚＋アクセル等）なら既存の確認欄で選ばせる。
+    // 1つだけならそのまま進む（マジック単独のみ従来の確認欄を挟む）
+    if (available.length >= 2 || available[0]!.kind === "magic") {
         ui.magicTiming = null
         ui.targeting = null
         ui.braveSummonSelect = null
@@ -639,10 +637,11 @@ export function onHandClick(handIndex: number): void {
         ui.abilitySelect = null
         ui.combineBrave = null
         ui.burstResetConfirm = null
-        ui.magicConfirm = { handIndex, cardId, choosable: !inFlash && magicTimingChoosable(card, view, view.you), inFlash }
+        ui.magicConfirm = { handIndex, cardId, choosable: false, inFlash, options: available }
         rerender()
         return
     }
+    executeHandUsageOption(handIndex, card, available[0]!, false)
 }
 
 // 使うタイミングが決まったマジックを使用へ進める。選ばせたときだけ timing を送信に付ける
