@@ -1,0 +1,79 @@
+// の修飾のうち、オープン枚数（C）・残りの行き先（E）・回復状態で召喚（H）。
+// 設計は docs/design/TWELVE_GODS.md §4.2。どのキーワードの解決中かは action の欄
+// （revealOpen.keyword／moveCards の keyword・summonedBy）で運び、ここは継続効果を読むだけ
+import { entryActive} from "../../../../shared/rules/effectStop"
+import { currentLevel, effectSources} from "../../../../shared/rules"
+import { noteCoverage} from "../../../../shared/coverage"
+import type { CardInstance, EffectDef, GameState, Keyword, PlayerId} from "../../type"
+import { getCard} from "../GameState"
+
+type RevealCountMod = Extract<EffectDef, { kind: "keywordRevealCount"}>
+type RevealRestMod = Extract<EffectDef, { kind: "keywordRevealRest"}>
+type SummonRefreshedMod = Extract<EffectDef, { kind: "keywordSummonRefreshed"}>
+
+// 発生源の持ち主の場で有効な、指定 kind・keyword の継続効果を列挙する。
+// sourceOnly（「このスピリットの」）は、キーワードを発揮した個体が発生源自身のときだけ
+function* activeMods<K extends RevealCountMod | RevealRestMod | SummonRefreshedMod>(
+state: GameState,
+owner: PlayerId,
+keyword: Keyword,
+kind: K["kind"],
+keywordSource: CardInstance | null,
+): Generator<{ src: CardInstance; effect: K}> {
+for (const src of effectSources(state, owner)) {
+const level = currentLevel(src).level
+for (const effect of getCard(src.cardId).effects) {
+if (effect.kind!== kind) continue
+const mod = effect as K
+if (mod.keyword!== keyword) continue
+if ("sourceOnly" in mod && mod.sourceOnly === true && keywordSource?.instanceId!== src.instanceId) continue
+if (!entryActive(state, owner, src, mod, level)) continue
+if (kind === "keywordRevealCount") noteCoverage(mod, "keywordRevealCount")
+else if (kind === "keywordRevealRest") noteCoverage(mod, "keywordRevealRest")
+else noteCoverage(mod, "keywordSummonRefreshed")
+yield { src, effect: mod}
+}
+}
+}
+
+// C：そのキーワードの revealOpen の枚数に足す delta の合計
+export function keywordRevealCountDelta(state: GameState, owner: PlayerId, keyword: Keyword): number {
+let total = 0
+for (const { effect} of activeMods<RevealCountMod>(state, owner, keyword, "keywordRevealCount", null)) total += effect.delta
+return total
+}
+
+// E：そのキーワードの「残りを破棄」の置き換え。複数あっても最初に見つかった1つだけ効く
+export function keywordRevealRestMod(
+state: GameState,
+owner: PlayerId,
+keyword: Keyword,
+keywordSource: CardInstance | null,
+): RevealRestMod | undefined {
+for (const { effect} of activeMods<RevealRestMod>(state, owner, keyword, "keywordRevealRest", keywordSource)) return effect
+return undefined
+}
+
+// H：そのキーワードの召喚の exhausted を打ち消して回復状態で召喚するか
+export function keywordSummonRefreshed(
+state: GameState,
+owner: PlayerId,
+keyword: Keyword,
+keywordSource: CardInstance | null,
+): boolean {
+for (const _ of activeMods<SummonRefreshedMod>(state, owner, keyword, "keywordSummonRefreshed", keywordSource)) return true
+return false
+}
+
+// moveCards の召喚で実際に疲労状態にするか。summonedBy がキーワード名のときだけ H を読む
+export function summonExhaustedAfterMods(
+state: GameState,
+owner: PlayerId,
+keywordSource: CardInstance | null,
+summonedBy: string | undefined,
+exhausted: true | undefined,
+): boolean {
+if (!exhausted) return false
+if (summonedBy === undefined) return true
+return!keywordSummonRefreshed(state, owner, summonedBy as Keyword, keywordSource)
+}
