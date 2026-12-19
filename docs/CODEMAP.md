@@ -1530,6 +1530,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `withBurstActivatedVia`（fn）：「起導でこのバーストが発動していたら」（BS32）。発動の経路は activateBurstCard の引数で運び、
 - `matchesBurstDestroyed`（fn）：破壊後バーストの破壊メンバー判定（burst.condition と IfCond の両方から使う。BSC24-050-1）。
 - `withBurstDestroyed`（fn）：バースト効果内の if 条件 { burstDestroyed } を宣言記録の members から真偽へ解決する。
+- `withOpenedCostTotal`（fn）：「オープンしたカードのコスト合計」（BS36-047。Q5919）。合計は eventInfo に載せて運び、
 
 ## server/src/logic/exhaustGate.ts
 
@@ -1700,6 +1701,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `hasJugekiOnBlockReplace`（fn）：持ち主のスピリットの【呪撃】が『ブロック時』へ差し替えられているか（BS06カウンターカース）。
 - `applyJugekiCoreToVoid`（fn）：魔影街Lv1（kind:"jugekiCoreToVoid"）：アタッカー側のフィールドに発生源がある間、
+
+## server/src/logic/keywords/keywordResolved.ts
+
+- `isResolvedKeyword`（fn）：解決完了の出来事を起こすキーワード。ほかのラベル付きキーワードは解決の包み方
+- `wrapKeywordResolved`（fn）：キーワードの解決を出来事の判定で包む。通常の誘発・付与誘発のどちらから発揮しても通す
 
 ## server/src/logic/keywords/kidoTargetAll.ts
 
