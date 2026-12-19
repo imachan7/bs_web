@@ -14,8 +14,9 @@ import { card } from "./cardDb"
 import { entryActive } from "./rules/effectStop"
 import { hostsForWhileCombined } from "./rules/imajin"
 import { flashSummonCostAs } from "./rules/flashSummon"
+import { checkAuraCondition } from "./rules/bp"
 import { soulCoreInZone } from "./rules/soulCore"
-import { cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs } from "./rules"
+import { cardHasAccel, cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs } from "./rules"
 
 // コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
 // 走査し、レベル有効な costMod のうち条件（colorFilter・cardType・side・phaseTurn。すべて省略時は
@@ -467,8 +468,10 @@ export function findMagicFreeGrantSource(
             if (effect.oncePerStep && board.oncePerStepMagicFreeUsed?.includes(source.instanceId)) {
                 continue
             }
+            // allAccelHand は【アクセル】専用なのでマジック無償化では読まない（BS37-X05）
+            if (effect.scope === "allAccelHand") continue
             const isAllHandAndTegamoto = effect.scope === "allMagicHandAndTegamoto"
-            const isAllHand = effect.scope === "allMagicHand"
+            const isAllHand = effect.scope === "allMagicHand" || effect.scope === "allMagicAndAccelHand"
             if (isAllHand && !fromHandOnly) continue
             const isAllScope = isAllHandAndTegamoto || isAllHand
             // scope と colorFilter の両方を持つ発生源（BS09-X39 アンブロシウス＝「黄のマジックすべて」）は、手札・手元の両方で色を見る
@@ -506,6 +509,57 @@ export function findMagicFreeGrantSource(
         }
     }
     return null
+}
+
+// 手札の【アクセル】無償化（magicFreeGrant の scope:"allAccelHand"／"allMagicAndAccelHand"。BS37-X05・BS39-X05）。
+// 複数の発生源が重なるときは summonInsteadOfTegamoto つき（BS37-X05）を優先して返す。
+// phaseTurn（お互いのアタックステップ）によりメイン【アクセル】は対象外（Q6074）、
+// アタックステップ中の割り込み【アクセル】も handAbilityEffectiveCost 経由で無償になる（Q6075）
+export function findAccelFreeGrant(
+    board: Board,
+    pid: PlayerId,
+    cardData: CardData,
+): { sourceInstanceId: string; summonInsteadOfTegamoto: boolean } | null {
+    if (!cardHasAccel(cardData)) return null
+    const player = board.players[pid]
+    const sources = [...battlers(player), ...player.field.combinedBraves, ...player.field.nexuses]
+    let fallback: { sourceInstanceId: string; summonInsteadOfTegamoto: boolean } | null = null
+    for (const source of sources) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "magicFreeGrant") continue
+            if (effect.scope !== "allAccelHand" && effect.scope !== "allMagicAndAccelHand") continue
+            if (!entryActive(board, pid, source, effect, level)) continue
+            if (effect.oncePerBattle && board.battle?.oncePerBattleMagicFreeUsed?.includes(source.instanceId)) continue
+            if (effect.oncePerStep && board.oncePerStepMagicFreeUsed?.includes(source.instanceId)) continue
+            if (effect.phaseTurn) {
+                if (board.phase !== effect.phaseTurn.phase) continue
+                if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) continue
+                if (effect.phaseTurn.turn === "opponent" && pid === board.turnPlayer) continue
+            }
+            if (typeof effect.condition === "string") {
+                const battleTargets = source.braveCombined === true
+                    ? hostsForWhileCombined(player, source, effect.whileCombined)
+                    : [source]
+                if (effect.condition === "selfInBattle") {
+                    if (!battleTargets.some((t) => isSelfInBattle(board, t.instanceId))) continue
+                } else if (effect.condition === "selfIsAttacking") {
+                    if (!battleTargets.some((t) => board.battle?.attackerInstanceId === t.instanceId)) continue
+                } else {
+                    unknownCondition("magicFreeGrant.condition", effect.condition)
+                    continue
+                }
+            }
+            noteCoverage(effect, "magicFreeGrant")
+            if (effect.summonInsteadOfTegamoto === true) {
+                return { sourceInstanceId: source.instanceId, summonInsteadOfTegamoto: true }
+            }
+            if (fallback === null) {
+                fallback = { sourceInstanceId: source.instanceId, summonInsteadOfTegamoto: false }
+            }
+        }
+    }
+    return fallback
 }
 
 // 発生源自身が現在のバトルの当事者（アタッカー/ブロッカー）か。
@@ -682,6 +736,8 @@ function costModSetConditionMet(
         return ownFieldNameAtLeastMet(board, pid, cond.ownFieldNameAtLeast)
     } else if ("ownFieldHasNames" in cond) {
         return ownFieldHasNamesMet(board, pid, cond.ownFieldHasNames)
+    } else if ("ownAttackerMatches" in cond) {
+        return checkAuraCondition(board, pid, cond)
     }
     const _exhaustive: never = cond
     return unknownCondition("costMod set", _exhaustive)
@@ -1300,6 +1356,7 @@ export function handAbilityEffectiveCost(
     reduction: Color[],
     cardData: CardData,
 ): number {
+    if (findAccelFreeGrant(board, pid, cardData) !== null) return 0
     if (reduction.length === 0) return Math.max(0, pay)
     const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], true, cardData)]
     for (const color of new Set(reduction)) {

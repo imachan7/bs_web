@@ -4830,5 +4830,211 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS39-X05",
+    "name": "美食の妖精神エクレア・シフォン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト8(4)】\n(この効果は手札から使用できる)\nこのターンの間、相手のスピリット/アルティメットすべてをBP-13000する。\nこの効果でBP0になったスピリット/アルティメットすべてを破壊し、破壊したスピリット1体につき、自分はデッキから1枚ドローする。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2『お互いのアタックステップ』\n自分の手札にあるマジックカード/【アクセル】をコストを支払わずに使用できる。",
+    "effects": [
+      {
+        "id": "BS39-X05-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 8,
+          "reduction": [
+            "yellow",
+            "yellow",
+            "yellow",
+            "yellow"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 13000,
+              "all": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastTargetCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "simultaneous",
+                "actions": [
+                  {
+                    "type": "destroy",
+                    "count": 0,
+                    "all": true,
+                    "filter": {
+                      "lastTarget": true
+                    },
+                    "drawPerDestroyed": 1
+                  },
+                  {
+                    "type": "destroy",
+                    "count": 0,
+                    "all": true,
+                    "filter": {
+                      "lastTarget": true,
+                      "kinds": [
+                        "ultimate"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS39-X05-e2",
+        "kind": "magicFreeGrant",
+        "levels": [
+          2
+        ],
+        "scope": "allMagicAndAccelHand",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-077",
+    "name": "グリードリジェクト",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "系統：「神皇」を持つ自分の青のスピリットがアタックしている間、手札にあるこのマジックカードのコストを4として扱う。\nフラッシュ：\nコスト6以下の相手のスピリット/アルティメット1体を破壊する。\n《封印時》この効果でスピリット/アルティメットを破壊したとき、相手は、相手の手札1枚を破棄する。",
+    "effects": [
+      {
+        "id": "BS39-077-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "scope": "self",
+        "zones": [
+          "hand"
+        ],
+        "setTo": 4,
+        "condition": {
+          "ownAttackerMatches": {
+            "color": "blue",
+            "family": "神皇"
+          }
+        }
+      },
+      {
+        "id": "BS39-077-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "cost": {
+                  "max": 6
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "allOf": [
+                  {
+                    "soulCoreIn": {
+                      "whose": "own",
+                      "zone": "life"
+                    }
+                  },
+                  {
+                    "count": "lastDestroyedCount",
+                    "atLeast": 1
+                  }
+                ]
+              },
+              "then": {
+                "type": "discard",
+                "from": "hand",
+                "side": "opponent",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
   }
 ]
