@@ -788,12 +788,12 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
     if (hasMagicRestriction(state, pid, "oncePerTurnOpponent", fromHand) && (state.magicUsedThisTurn[pid] ?? 0) >= 1) {
         return "このターンはすでにマジックカードを使用しているため使用できません"
     }
-    // どちらかのフィールドに発生源があれば、お互い指定コスト以下のマジックを使用できない
-    if (hasMagicCostLock(state, card, fromHand ? pid : undefined)) {
+    // どちらかのフィールドに発生源があれば、お互い（opponentOnly指定時は相手のみ）指定コスト以下のマジックを使用できない
+    if (hasMagicCostLock(state, card, fromHand ? pid : undefined, pid)) {
         return "このコストのマジックは、場の効果によって使用できません"
     }
-    // どちらかのフィールドに発生源があれば、お互い指定色のマジックを使用できない（BS19-066）
-    if (hasMagicColorBan(state, card, fromHand ? pid : undefined)) {
+    // どちらかのフィールドに発生源があれば、お互い（opponentOnly指定時は相手のみ）指定色のマジックを使用できない（BS19-066・BS35-065）
+    if (hasMagicColorBan(state, card, fromHand ? pid : undefined, pid)) {
         return "この色のマジックは、場の効果によって使用できません"
     }
     // 相手フィールドに発生源があれば、マジックのコストはすべてリザーブから支払う（フィールドのコアを支払い元にできない）

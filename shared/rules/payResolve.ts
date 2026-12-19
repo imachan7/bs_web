@@ -160,6 +160,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             return true
         case "discard":
             if (action.from === "deck") return false
+            if (action.downToOrLess !== undefined) return action.forcedTargetPid === undefined
             // 相手の手札内容を読む形は Board に無い
             if (action.cardTypeFilter !== undefined && action.side !== "own") return false
             if (action.forcedTargetPid !== undefined) return false
@@ -254,6 +255,7 @@ function discardPayableShared(
         const handImmune = pid !== owner && handImmuneFor(board, pid, srcType)
         if (action.from === "handAndTegamoto") return (handImmune ? 0 : handSizeOf(p)) + p.tegamoto.length >= 1
         if (handImmune) return false
+        if (action.downToOrLess !== undefined) return handSizeOf(p) >= 1 && canDiscardHand(board, pid)
         if (action.count === "all") return handSizeOf(p) >= 1 && canDiscardHand(board, pid)
         const n = action.cardTypeFilter
             ? (p.hand ?? []).filter((id) => cardIsType(board, pid, card(id), action.cardTypeFilter!)).length

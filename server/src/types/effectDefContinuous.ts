@@ -568,7 +568,7 @@ export type EffectDefContinuous =
           against: "magic" | "bounce" | "destroy" // 自分自身の効果によるバウンス・破壊は対象外
           toDeck?: true // against:"bounce"限定。デッキの上/下に戻す効果も防ぐ（省略時は手札に戻す効果だけ防ぐ）
           sourceTypes?: CardType[] // bounce・destroy：防ぐ相手の効果の種類（省略＝すべて）。ブレイヴ自身の効果は "brave"、【合体時】は "spirit"
-          condition?: { ownCostCountAtLeast: { cost: number; count: number } } | { selfRested: boolean } | { ownHasKeyword: Keyword } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownHandAtMost: number } // selfRested＝発生源自身が疲労状態(true)／回復状態(false)の間だけ防ぐ（BS25-038-1「回復状態のこのスピリットは〜破壊されない」）。ownHasKeyword＝指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（BS28-010）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ防ぐ（ソロパート BSC23-001-2。判定は aura／triggered の同名軸と同じ selfHasSoulCore）。ownHandAtMost＝自分の手札枚数がこれ以下（BS36-053）
+          condition?: { ownCostCountAtLeast: { cost: number; count: number } } | { selfRested: boolean } | { ownHasKeyword: Keyword } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownHandAtMost: number } // selfRested＝発生源自身が疲労状態(true)／回復状態(false)の間だけ防ぐ（BS25-038-1「回復状態のこのスピリットは〜破壊されない」）。ownHasKeyword＝指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（BS28-010）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ防ぐ（ソロパート BSC23-001-2。判定は aura／triggered の同名軸と同じ selfHasSoulCore）。ownHandAtMost＝自分の手札枚数がこれ以下（BS36-053・BS35-059-1）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
@@ -1101,6 +1101,11 @@ export type EffectDefContinuous =
               | "colorBanAll" // お互い、colors のいずれかの色のマジックカードを使用できない（BS19-066「お互い、緑/白/黄のマジックカードを使用できない」）
           maxCost?: number | AuraCounter // restriction:"costLimitAll"専用：カード記載のコスト（軽減前）がこの値以下のマジックを使用できなくする（AuraCounter 指定時は参照のたびに持ち主基準で数える。BS37-X06）
           colors?: Color[] // restriction:"colorBanAll"専用：使用できない色
+          colorExclude?: Color // restriction:"colorBanAll"専用：この色を含まないマジックを使用できなくする（F24・BS35-065-2）
+          opponentOnly?: true // restriction:"costLimitAll"／"colorBanAll"用：発生源の持ち主の相手だけに効かせる（F24・BS35-065-2・072-2）
+          fromHandOnly?: true // restriction:"costLimitAll"／"colorBanAll"用：手札からの使用だけに効かせる（F24・BS35-065-2・072-2）
+          condition?: AuraCondition // 発生源が有効になる盤面条件（F24・BS35-065-2）
+          lentOnly?: true // lendSelfThisTurn で貸した仮想発生源からのみ有効（F24・BS35-072-2）
           requireOwnKeyword?: Keyword // 指定時、持ち主のフィールドにこのキーワードを持つスピリットがいる間のみ有効
           requireOwnFamily?: FamilyFilter // 指定時、持ち主のフィールドにこの系統を持つスピリットがいる間のみ有効（アルティメットは「スピリット」に数えない）
           phase?: Phase

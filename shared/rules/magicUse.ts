@@ -25,10 +25,10 @@ export function magicUseRestriction(board: Board, pid: PlayerId, cardData: CardD
     if (hasMagicRestriction(board, pid, "oncePerTurnOpponent", fromHand) && (board.magicUsedThisTurn[pid] ?? 0) >= 1) {
         return "このターンはすでにマジックカードを使用しているため使用できません"
     }
-    if (hasMagicCostLock(board, cardData, fromHand ? pid : undefined)) {
+    if (hasMagicCostLock(board, cardData, fromHand ? pid : undefined, pid)) {
         return "このコストのマジックは、場の効果によって使用できません"
     }
-    if (hasMagicColorBan(board, cardData, fromHand ? pid : undefined)) {
+    if (hasMagicColorBan(board, cardData, fromHand ? pid : undefined, pid)) {
         return "この色のマジックは、場の効果によって使用できません"
     }
     if (hasMagicRestriction(board, pid, "reserveOnlyOpponent") && (paySources ?? []).length > 0) {
