@@ -515,10 +515,12 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                       }
                     : undefined
             const dbe = entry["destroyedByOwnEffect"] as { sourceType?: string; sourceTypes?: string[]; sourceFamily?: string | string[] } | undefined
+            const dbeWant = dbe?.sourceTypes?.[0] ?? dbe?.sourceType
             const destroyedByOwnEffectInfo = dbe !== undefined
                 ? {
                       byOwnEffect: true as const,
-                      ownEffectSourceType: (dbe.sourceTypes?.[0] ?? dbe.sourceType ?? "spirit") as never,
+                      ownEffectSourceType: (dbeWant === "accel" ? "spirit" : dbeWant ?? "spirit") as never,
+                      ...(dbeWant === "accel" ? { ownEffectUsedVia: "accel", causeUsedVia: "accel" } : {}),
                       ...(dbe.sourceFamily !== undefined
                           ? { ownEffectSourceFamilies: Array.isArray(dbe.sourceFamily) ? dbe.sourceFamily : [dbe.sourceFamily] }
                           : {}),
