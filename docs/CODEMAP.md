@@ -1202,7 +1202,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/mill.ts
 
 - `DeckDiscard`（型）
-- `deckDiscardKyokaCount`（fn）：【強化】（青）：相手へのデッキ破棄効果の枚数+n枚。1枚以上破棄するときだけ（Q766）、
+- `deckDiscardKyokaCount`（fn）：【強化】（青）＋ deckMillBonus：相手へのデッキ破棄効果の枚数+n枚。1枚以上破棄するときだけ（Q766）、
 - `discardFromDeck`（fn）
 
 ## server/src/logic/actions/moveCards.ts
@@ -1480,6 +1480,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DebugPlayerBoard`（型）
 - `DebugBoard`（型）
 - `applyDebugBoard`（fn）：盤面を適用する。問題があればエラーメッセージ、成功なら null を返す。
+
+## server/src/logic/deckMillBonus.ts
+
+- `deckMillBonusTotal`（fn）
+- `opponentDeckMillBonus`（fn）：「相手へのデッキ破棄効果」の枚数に足す数の合計（【強化】（青）と deckMillBonus）。相手のデッキを破棄する経路はすべてここを呼ぶ
 
 ## server/src/logic/deckPolicy.ts
 
