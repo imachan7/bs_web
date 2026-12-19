@@ -182,7 +182,8 @@ function tryBurstThenPay(
     }
     const entry = card.effects.find((e): e is Extract<EffectDef, { kind: "magic" }> => e.kind === "magic" && e.timing === thenPay)
     if (!entry) return
-    const cost = effectiveCost(state, pid, card)
+    // セット中のバーストは手札ではないので「手札にあるカード」のコスト増減は効かない（BS18-060。handUse＝手札から発揮したときだけ手札扱い）
+    const cost = effectiveCost(state, pid, card, false, [], false, handUse === true)
     // 払えないなら払う確認は出さず不発（2026-10-02 ユーザー確認。バースト自体の発動確認は済んでいる）。
     // 簡略化：判定するのはコストのコアだけで、効果本体（entry.action）が解決できるかは見ない
     if (!canPayMagicCost(state, pid, cost)) {
@@ -235,7 +236,7 @@ function tryBurstMagicFreeOrThenPay(
     const mainEntry = magicEntry("main")
     const flashEntry = flashBlocked ? undefined : magicEntry("flash")
     const payEntry = thenPay !== undefined && !(thenPay === "flash" && flashBlocked) ? magicEntry(thenPay) : undefined
-    const payCost = payEntry ? effectiveCost(state, pid, card) : 0
+    const payCost = payEntry ? effectiveCost(state, pid, card, false, [], false, false) : 0
     const canPay = payEntry !== undefined && canPayMagicCost(state, pid, payCost)
     const resolveFree = (entry: ReturnType<typeof magicEntry>): void => {
         if (!entry) return

@@ -7,7 +7,8 @@ import { getCard, log } from "./GameState"
 import { burstCardIgnoresEffects } from "./keywords/burst"
 
 export function burstActivationFee(state: GameState, holderPid: PlayerId, cardId: string): number {
-    const cardCostFee = burstActivationCostActive(state, holderPid) ? effectiveCost(state, holderPid, getCard(cardId)) : 0
+    // セット中のバーストは手札ではないので「手札にあるカード」のコスト増減は効かない（BS18-060）
+    const cardCostFee = burstActivationCostActive(state, holderPid) ? effectiveCost(state, holderPid, getCard(cardId), false, [], false, false) : 0
     const fixedFee = burstCardIgnoresEffects(cardId) ? 0 : burstFixedActivationFee(state, holderPid)
     return cardCostFee + fixedFee
 }
