@@ -434,10 +434,6 @@ export function checkAuraCondition(
         const oppPid: PlayerId = sourcePid === "p1" ? "p2" : "p1"
         return handSizeOf(board.players[oppPid]) >= condition.opponentHandAtLeast
     }
-    // { ownHandAtMost: number }：自分の手札枚数がこれ以下（BS36-053 辛異獣ツインヘッドライオン）
-    if ("ownHandAtMost" in condition) {
-        return handSizeOf(player) <= condition.ownHandAtMost
-    }
     if ("uTriggerHitting" in condition) return uTriggerHittingNow(board, sourcePid, condition.uTriggerHitting)
     if ("maxOwnSpirits" in condition) {
         return player.field.spirits.length <= condition.maxOwnSpirits

@@ -25,7 +25,6 @@ export type AuraCondition =
     | { ownLifeExactly: number } // 自分のライフがちょうどこの値の間（BS31-XX02-3）
     | { ownHandAtMost: number } // 自分の手札枚数がこの値以下の間（BS35-057・BS35-062）
     | { opponentHandAtLeast: number } // 相手の手札枚数がこれ以上（PlayerView.handCountと同じ「非公開だが枚数だけは見える」情報。BoardPlayer.handCountがあればそれを、無ければhand.length（サーバー内部は常に実配列）を使う。BS08ブラックウガルルムLv2：相手の手札5枚以上
-    | { ownHandAtMost: number } // 自分の手札枚数がこれ以下（BS36-053 辛異獣ツインヘッドライオン）
     | "hasOwnBurstSet" // 自分がバーストエリアにカードをセットしている間（docs/design/BURST.md）
     | { ownTrashOnlyColor: Color } // 自分のトラッシュにあるカードがこの色のカードだけの間（トラッシュ0枚なら該当色以外のカードが無いので成立＝空虚な真。BS14-003スカートゥース：「自分のトラッシュにあるカードが赤のカードだけの間」）
     | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 持ち主から見た相手フィールドの色の種類数がこれ以上（shared/rules.opponentFieldColorCount。BS15共通器）
