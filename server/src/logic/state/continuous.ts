@@ -422,6 +422,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.superArmorColorsGranted
             delete inst.braveImmuneAll
             delete inst.braveImmuneMatchArmorColors
+            delete inst.braveImmuneMatchArmorFamilyColors
             delete inst.grantedMagicNegate
             delete inst.alsoCostsContinuous
             delete inst.costDeltaContinuous
@@ -643,6 +644,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (!matchesTarget(state, pid, spirit, effect.filter, source.instanceId)) continue
                         noteCoverage(effect, "braveImmuneGrant")
                         if (effect.scope === "all") spirit.braveImmuneAll = true
+                        else if (effect.scope === "matchArmorFamilyColors") spirit.braveImmuneMatchArmorFamilyColors = true
                         else spirit.braveImmuneMatchArmorColors = true
                     }
                     continue
@@ -999,10 +1001,16 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue
                         if (effect.minCores !== undefined && spirit.cores < effect.minCores) continue
                         if (effect.minBp !== undefined && effectiveBp(state, pid, spirit) < effect.minBp) continue
+                        noteCoverage(effect, "symbolFix")
+                        // designatedColorOnSummon（BSC29-014）：召喚の軽減計算の間だけ、指定した色 count 個にする。
+                        // 指定色は召喚中のカードを引数で受け取る読み側（shared/rules/symbols.ts）が決める
+                        if (effect.designatedColorOnSummon && effect.summonedPick !== undefined) {
+                            spirit.symbolsForSummonReduction = { designatedCount: effect.count ?? 0, pick: effect.summonedPick }
+                            continue
+                        }
                         // color 指定時はその色に固定する（省略時は対象が元々持つシンボルの1色目）
                         const baseColor = effect.color ?? onlyColors(getCard(spirit.cardId).symbol)[0]
                         if (!baseColor) continue
-                        noteCoverage(effect, "symbolFix")
                         const fixed = new Array<Color>(effect.count ?? 0).fill(baseColor)
                         // summonReductionOnly：召喚の軽減計算のあいだだけ使う置き場へ入れる。
                         // summonedPick（BS30-068-1）は刻印に一緒に持たせ、読み側が召喚中のカードと照合する

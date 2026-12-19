@@ -422,7 +422,7 @@ export type EffectDefContinuous =
           kind: "braveImmuneGrant" // 【装甲】【重装甲】とは別枠の第3の耐性軸
           levels: number[] | null
           target: "self" | "ownAll" // self=発生源自身／ownAll=持ち主のスピリットすべて
-          scope: "all" | "matchArmorColors" // matchArmorColors=対象が持つ【装甲】の色と一致する色の相手ブレイヴだけ防ぐ
+          scope: "all" | "matchArmorColors" | "matchArmorFamilyColors" // matchArmorColors=対象が持つ【装甲】の色と一致する色の相手ブレイヴだけ防ぐ。matchArmorFamilyColors=効果名に「装甲」と入っている効果（【装甲】【重装甲】【超装甲】）で指定された色（BS39-RV033）
           filter?: ResolvedTargetFilter // 付与先（持ち主のスピリット）の絞り込み。発生源自身も同じ filter を通る
           phase?: Phase
           turn?: "own" | "opponent"
@@ -776,6 +776,7 @@ export type EffectDefContinuous =
           condition?: { ownBurstSet: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // ownBurstSet＝自分のバーストがセットされている間だけ（BS28-043-3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ（entryActive が判定）。soulCoreIn も entryActive（#1553）
           summonReductionOnly?: true // 召喚の軽減計算の間だけ。ライフダメージ等の他のシンボル参照には効かない（2026-09-02確認）
           summonedPick?: CardPick // 召喚するカードの絞り込み（BS30-068-1。summonReductionOnly と併用し、pick に合うカードを召喚するときだけ固定する。刻印に pick を持たせ、軽減計算が召喚中のカードを引数で渡して照合する。pick が無い既存 entry は従来どおりスピリットカードの召喚でのみ読む）
+          designatedColorOnSummon?: true // 「〜を召喚するとき、色1色を指定し、このネクサスのシンボルを指定した色のシンボル count 個にする」（BSC29-014）。summonReductionOnly＋summonedPick 必須・color は書かない。指定色は軽減計算が召喚中のカードを引数で受け取り、その軽減に最も効く色として決める（読み側 shared/rules/symbols.ts）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {

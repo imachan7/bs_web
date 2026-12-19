@@ -2365,7 +2365,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/uTriggerCounter.ts
 
 - `counterEntryOf`（fn）
-- `braveCounterEntryOf`（fn）
+- `summonCounterEntryOf`（fn）
 - `handCounterGrant`（fn）：手札のマジックに【トリガーカウンター】を与える継続効果（BS27-037）の発生源。書き込まず、判定のたびに見る
 - `counterCardOf`（fn）：手札のカードの【トリガーカウンター】を判定するときに見るカード。もともと持たないマジックには与えた分（ガードだけ。元の効果は付かない）を足す
 - `counterGuardPick`（fn）：ガード判定に使うヒットした札の絞り込み

@@ -4390,7 +4390,7 @@
   "effects": [
    {
     "id": "BS26-052-e1",
-    "kind": "braveTriggerCounter",
+    "kind": "triggerCounterSummon",
     "keyword": "triggerCounter",
     "action": {
      "type": "destroy",
@@ -4558,7 +4558,7 @@
   "effects": [
    {
     "id": "BS26-054-e1",
-    "kind": "braveTriggerCounter",
+    "kind": "triggerCounterSummon",
     "keyword": "triggerCounter",
     "action": {
      "type": "removeCores",
@@ -4714,7 +4714,7 @@
   "effects": [
    {
     "id": "BS26-056-e1",
-    "kind": "braveTriggerCounter",
+    "kind": "triggerCounterSummon",
     "keyword": "triggerCounter",
     "guardIfHitCard": {
      "cardType": "spirit"
@@ -4968,7 +4968,7 @@
   "effects": [
    {
     "id": "BS26-059-e1",
-    "kind": "braveTriggerCounter",
+    "kind": "triggerCounterSummon",
     "keyword": "triggerCounter",
     "action": {
      "type": "lendSelfThisTurn"
@@ -5045,7 +5045,7 @@
   "effects": [
    {
     "id": "BS26-060-e1",
-    "kind": "braveTriggerCounter",
+    "kind": "triggerCounterSummon",
     "keyword": "triggerCounter",
     "action": {
      "type": "timedEffect",
@@ -5254,7 +5254,7 @@
   "effects": [
    {
     "id": "BS26-062-e1",
-    "kind": "braveTriggerCounter",
+    "kind": "triggerCounterSummon",
     "keyword": "triggerCounter",
     "action": {
      "type": "destroy",
