@@ -213,8 +213,11 @@ function discardBothHands(ctx: ActionCtx, action: DiscardAction): void {
             log(state, `${ctx.sourceName}の手札破棄：${state.players[pid].name}の手札は効果を受けなかった。`)
             continue
         }
-        if (action.count === "all" ? state.players[pid].hand.length === 0 : (action.count ?? 1) <= 0) continue
-        const one: EffectAction = { type: "discard", from: "hand", side: "own", count: action.count ?? 1 }
+        if (action.downToOrLess === undefined && (action.count === "all" ? state.players[pid].hand.length === 0 : (action.count ?? 1) <= 0)) continue
+        const one: EffectAction =
+            action.downToOrLess !== undefined
+                ? { type: "discard", from: "hand", side: "own", downToOrLess: action.downToOrLess }
+                : { type: "discard", from: "hand", side: "own", count: action.count ?? 1 }
         if (state.pendingChoice) {
             pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, action: one, actorPid: pid }])
             return
@@ -295,7 +298,7 @@ function discardTegamotoOf(state: GameState, pid: PlayerId, sourceName: string):
 }
 
 // 個数指定の手元破棄（BS24-012）。手元は公開情報なので、破棄するカードは効果の持ち主が選ぶ（Q4646）
-function discardTegamotoCount(ctx: ActionCtx, action: DiscardAction, pid: PlayerId): void {
+function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { downToOrLess?: never }>, pid: PlayerId): void {
     const { state, owner, self, sourceName } = ctx
     const target = state.players[pid]
     if (action.count === "all") {
@@ -379,7 +382,120 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
     }
 }
 
+// F23（BS35-059-2・084-2・X06-2。Q5821・Q5836）：手札が downToOrLess 枚以下（0〜downToOrLess 枚を残す形）
+// になるように、破棄される本人が1枚ずつ選んで破棄する。downToOrLess を超えている間はキャンセル不可、
+// 以下になってからはキャンセル可で追加破棄を続けられる。非対話では最低必要枚数だけ末尾から破棄する
+function discardHandDownToOrLess(
+    ctx: ActionCtx,
+    action: Extract<DiscardAction, { downToOrLess: number }>,
+): void {
+    const { state, owner, opp, self, sourceName, srcColors, srcType, chosenCardIndex } = ctx
+    const targetPid = action.forcedTargetPid ?? (action.side === "own" ? owner : opp)
+    const target = state.players[targetPid]
+    const limit = action.downToOrLess
+    if (!canDiscardHand(state, targetPid)) {
+        log(state, `${state.players[targetPid].name}は、効果によりメインステップに手札を破棄できない。`)
+        return
+    }
+    if (owner !== targetPid && handImmuneFor(state, targetPid, srcType)) {
+        log(state, `${sourceName}の手札破棄：${target.name}の手札は効果を受けなかった。`)
+        return
+    }
+    if (chosenCardIndex !== undefined) {
+        const cardId = target.hand[chosenCardIndex]
+        if (cardId === undefined) {
+            log(state, `${sourceName}の手札破棄：対象がいなかった。`)
+            return
+        }
+        target.hand.splice(chosenCardIndex, 1)
+        target.trashCards.push(cardId)
+        recordMoved(state, [cardId])
+        log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
+        queueHandReduced(state, targetPid, 1)
+        tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
+        if (target.hand.length > 0) {
+            const next: Extract<DiscardAction, { downToOrLess: number }> = {
+                type: "discard",
+                from: "hand",
+                side: action.side,
+                downToOrLess: limit,
+                forcedTargetPid: targetPid,
+                handDiscardModApplied: true,
+            }
+            if (state.pendingChoice) {
+                pushSameEffectContinuation(state, [{
+                    kind: "action",
+                    selfInstanceId: self ? self.instanceId : null,
+                    action: next,
+                    actorPid: owner,
+                    ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+                    ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                }])
+            } else {
+                ctx.resolve(next)
+            }
+        }
+        return
+    }
+    if (target.hand.length === 0) {
+        recordMoved(state, [])
+        log(state, `${sourceName}：${target.name}の手札がなかった。`)
+        return
+    }
+    if (state.interactiveTargets) {
+        const mustDiscard = target.hand.length > limit
+        const indices = target.hand.map((_, i) => i)
+        const prompt = mustDiscard
+            ? `${sourceName}：手札が${limit}枚以下になるように破棄するカードを選んでください（あと最低${target.hand.length - limit}枚）`
+            : `${sourceName}：さらに手札を破棄しますか？（0〜${limit}枚を残せます）`
+        requestCardChoice(
+            state,
+            owner,
+            prompt,
+            "hand",
+            indices,
+            !mustDiscard,
+            {
+                type: "discard",
+                from: "hand",
+                side: action.side,
+                downToOrLess: limit,
+                forcedTargetPid: targetPid,
+                handDiscardModApplied: true,
+            },
+            self,
+            true,
+            false,
+            targetPid,
+        )
+        return
+    }
+    const mustCount = target.hand.length - limit
+    if (mustCount <= 0) {
+        recordMoved(state, [])
+        log(state, `${sourceName}：${target.name}の手札は${limit}枚以下のため破棄しなかった。`)
+        return
+    }
+    const discarded: string[] = []
+    const discardedIds: string[] = []
+    for (let i = 0; i < mustCount; i++) {
+        const cardId = target.hand.pop()
+        if (cardId === undefined) break
+        target.trashCards.push(cardId)
+        discardedIds.push(cardId)
+        discarded.push(getCard(cardId).name)
+        tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
+    }
+    recordMoved(state, discardedIds)
+    log(state, `${target.name}は手札「${discarded.join("、")}」を破棄した。`)
+    queueHandReduced(state, targetPid, discardedIds.length)
+}
+
 function discardHand(ctx: ActionCtx, action: DiscardAction): void {
+    if (action.downToOrLess !== undefined) {
+        discardHandDownToOrLess(ctx, action)
+        return
+    }
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId, chosenCardIndex } = ctx
     const targetPid = action.forcedTargetPid ?? (action.side === "own" ? owner : opp)
     const target = state.players[targetPid]

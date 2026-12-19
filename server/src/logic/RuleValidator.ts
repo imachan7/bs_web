@@ -55,6 +55,7 @@ import {
     hasMagicRestriction,
     handAbilityEffectiveCost,
     magicSurcharge,
+    optionalSummonCosts,
     ownFieldSymbolColors,
     cantSummonByCostDenial,
     currentSummonCost,
@@ -218,6 +219,7 @@ export function validateSummon(
     cores?: number,
     millDeckCount?: number,
     oppReserveCores?: number,
+    useOptionalCost?: number,
 ): string | null {
     const player = state.players[pid]
     const cardId = player.hand[handIndex]
@@ -385,13 +387,19 @@ export function validateSummon(
         const millDenial = cantSummonByCostDenial(state, pid, card, "hand", currentSummonCost(state, pid, card, "hand") + millDeckCount * millSpec.per)
         if (millDenial) return millDenial
     }
+    if (useOptionalCost !== undefined) {
+        if (fromTegamoto === true) return "手元からの召喚ではコスト変更を選べません"
+        if (!optionalSummonCosts(state, card).includes(useOptionalCost)) return "このカードはそのコストとして召喚できません"
+        const optDenial = cantSummonByCostDenial(state, pid, card, "hand", currentSummonCost(state, pid, card, "hand", useOptionalCost))
+        if (optDenial) return optDenial
+    }
     const costBeforeAssist = sokuFree
         ? 0
         : altSummon !== null || isSoulSoku
           ? summonSurcharge(state, pid, card)
           : payOff !== undefined
             ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols)
-            : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, undefined, undefined, false, millDeckCount ?? 0)
+            : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0)
     if (exactAssistDiscount > 0 && shinsokuDiscount > costBeforeAssist) {
         return "支払うコストを超える数のネクサスは疲労させられません"
     }
@@ -421,7 +429,7 @@ export function validateSummon(
     // kind:"summonNeedsCost"：肩代わり（ネクサスの疲労）は払ったものとして数えるが、軽減で0になるコスト・無償化は払ったことにならない
     const needsCost = card.effects.find((e) => e.kind === "summonNeedsCost")
     if (needsCost) {
-        const printedPaid = altSummon !== null ? summonSurcharge(state, pid, card) : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, undefined, undefined, false, millDeckCount ?? 0)
+        const printedPaid = altSummon !== null ? summonSurcharge(state, pid, card) : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0)
         if (sokuFree || isFlashFree || printedPaid <= 0) {
             noteCoverage(needsCost, "summonNeedsCost")
             return "1コスト以上支払わなければ召喚できません"
@@ -788,12 +796,12 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
     if (hasMagicRestriction(state, pid, "oncePerTurnOpponent", fromHand) && (state.magicUsedThisTurn[pid] ?? 0) >= 1) {
         return "このターンはすでにマジックカードを使用しているため使用できません"
     }
-    // どちらかのフィールドに発生源があれば、お互い指定コスト以下のマジックを使用できない
-    if (hasMagicCostLock(state, card, fromHand ? pid : undefined)) {
+    // どちらかのフィールドに発生源があれば、お互い（opponentOnly指定時は相手のみ）指定コスト以下のマジックを使用できない
+    if (hasMagicCostLock(state, card, fromHand ? pid : undefined, pid)) {
         return "このコストのマジックは、場の効果によって使用できません"
     }
-    // どちらかのフィールドに発生源があれば、お互い指定色のマジックを使用できない（BS19-066）
-    if (hasMagicColorBan(state, card, fromHand ? pid : undefined)) {
+    // どちらかのフィールドに発生源があれば、お互い（opponentOnly指定時は相手のみ）指定色のマジックを使用できない（BS19-066・BS35-065）
+    if (hasMagicColorBan(state, card, fromHand ? pid : undefined, pid)) {
         return "この色のマジックは、場の効果によって使用できません"
     }
     // 相手フィールドに発生源があれば、マジックのコストはすべてリザーブから支払う（フィールドのコアを支払い元にできない）
