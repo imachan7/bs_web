@@ -487,7 +487,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 : undefined
             const causeInfo0 = bpZeroInfo ?? (event === "ownLifeDamaged" || event === "ownLifeLost"
                 ? { lifeReduced: 2, ...(entry["byOpponentEffectOnly"] === true ? { lifeLossCause: { pid: "p2" as PlayerId, kind: "effect" as const } } : {}) }
-                : event === "opponentSpiritExhaustedByOwnSpiritEffect"
+                : event === "opponentSpiritExhaustedByOwnSpiritEffect" || (event === "opponentDrewByEffect" && entry["sourceTypes"] !== undefined)
                 ? { causeType: ((entry["sourceTypes"] as string[] | undefined)?.[0] ?? "spirit") as never }
                 : entry["refreshSourceTypeFilter"] !== undefined
                 ? { refreshSourceType: ((entry["refreshSourceTypeFilter"] as string[])[0] ?? "spirit") as never }

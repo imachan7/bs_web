@@ -165,7 +165,7 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
     const placedFromField = paid?.placedFromField ?? 0
     const soulMaintain = placeSoul || (paid?.soulMaintain ?? false)
     player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
-    const inst = createSummoned(state, actorPid, cardId, maintain, "deck")
+    const inst = createSummoned(state, actorPid, cardId, maintain, "deck", undefined, undefined, effectOwner)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     const braveHost =
         braveHostId !== undefined
