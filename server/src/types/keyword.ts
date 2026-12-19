@@ -89,6 +89,7 @@ export type Keyword =
     | "soloPart" // ソロパート：ラベル専用（LABELED_KEYWORDS）。挙動は immunityGrant（condition selfHasSoulCore）が持ち、エントリの keyword ラベルだけ（BSC23）
     | "friend" // フレンド：十二神皇編。ラベル専用（LABELED_KEYWORDS）。挙動は triggered（onAttack/onBlock）の sequence（revealOpen→moveCards from:"revealed" dest:"summon" exhausted summonedBy:"friend"→残り破棄）が持つ（#1557）
     | "zoushoku" // 増食：十二神皇編。ラベル専用（LABELED_KEYWORDS）。挙動は triggered（onSummon）の sequence（revealOpen 2→moveCards from:"revealed" dest:"summon" summonedBy:"zoushoku"→残り破棄）が持つ（#1557）
+    | "doubleDrive" // ダブルドライブ：十二神皇編。ラベル専用（LABELED_KEYWORDS）。異魔神ブレイヴの左右合体条件を満たしたときの追加効果に付ける（Q584・Q20599）
 
 // kind:"keywordGrant" で付与できるキーワード（実挙動がエンジン側保持判定か、
 // ペア付与で実挙動も配る形のもの）。分類の正は shared/rules/level.ts の

@@ -23,7 +23,7 @@ import { effectiveCost } from "../cost"
 import { braveCombineCandidates, combineOwnBraveCandidates } from "../summon"
 import { summonVoidToll } from "./summonToll"
 import { summonMinCores } from "./summonLevelCost"
-import { uTriggerDestroyBpBonusOn, activeConstraints, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
+import { uTriggerDestroyBpBonusOn, activeConstraints, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
 import { hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
 import { fieldCandidates, matchesTarget } from "./targetFilter"
 import { instanceSymbolCount } from "./symbols"
@@ -785,6 +785,8 @@ export function altSummonFromHandCheck(
 ): AltSummonFromHandOption | string {
     const cardId = board.players[pid].hand?.[handIndex]
     if (cardId === undefined) return "手札にカードがありません"
+    const banned = handCardBanned(board, pid, cardId)
+    if (banned) return banned
     const cardData = card(cardId)
     if (cardData.type !== "spirit") return "スピリットカードではありません"
     const alt = zoneSpiritEffectsDisabled(board, cardId) ? undefined : cardData.effects.find((e) => e.kind === "altSummonFromHand")

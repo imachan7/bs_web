@@ -95,6 +95,7 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     accel: { id: "accel", label: "アクセル" },
     friend: { id: "friend", label: "フレンド" },
     zoushoku: { id: "zoushoku", label: "増食" },
+    doubleDrive: { id: "doubleDrive", label: "ダブルドライブ" },
 }
 
 // キーワード付与（kind:"keywordGrant"）の形。付与はラベルを与えるだけなので、
@@ -164,6 +165,7 @@ export const KEYWORD_GRANT_FORMS = {
     accel: "labelOnly", // 実挙動は素持ちの handActivated（cost.pay）。「持つ」の判定は hasAccel 軸（#1514）
     friend: "labelOnly", // 実挙動は素持ちの triggered の sequence（#1557）
     zoushoku: "labelOnly", // 実挙動は素持ちの triggered の sequence（#1557）
+    doubleDrive: "labelOnly", // 実挙動は素持ちの異魔神ブレイヴの左右合体効果（Q584・Q20599）
 } as const satisfies Record<Keyword, KeywordGrantForm>
 
 // 期間つき付与（timedContent の type:"keyword"）で形が keywordGrant と違うものだけ上書きする。

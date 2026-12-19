@@ -101,11 +101,12 @@ export function handCardEl(
             hasMagicRestriction(view, view.you, "colorLockOpponent", isHand) &&
             !m.colors.some((c) => ownFieldSymbolColors(view, view.you).has(c))
         // battleLock "magic"（BS16-X06）：メイン・フラッシュとも使用不可（バースト発動は別経路なので掛からない）
+        const handBanned = isHand && handCardBanned(view, view.you, cardId) !== null
         const magicBattleLocked =
             isMagic &&
             (timedMagicLocked(view, view.you, isHand, cardId) ||
                 magicColorBanned(view, view.you, m.colors, m.cost, isHand) ||
-                (isHand && handCardBanned(view, view.you, cardId) !== null) ||
+                handBanned ||
                 (inFlash && isFlashLockedFor(view, view.you, "magic", isHand)) ||
                 magicUseWindowDenial(view, view.you, cardId, "flash") !== null)
 
@@ -121,6 +122,7 @@ export function handCardEl(
         const summonStateOk =
             m.type !== "magic" &&
             !view.pendingChoice &&
+            !handBanned &&
             !(isHand && view.summonConditionUnmet?.includes(cardId)) &&
             onlyUsableDenial(view, view.you, cardId) === null &&
             cantSummonByCostDenial(view, view.you, m, "hand") === null &&
@@ -338,9 +340,10 @@ export function handCardEl(
         if (handAbility && handAbility.kind === "handActivated") {
             const phaseOk = handAbility.phase === undefined || view.phase === handAbility.phase
             const timingOk =
-                handAbility.timing === "main"
+                !handBanned &&
+                (handAbility.timing === "main"
                     ? myMainFree
-                    : inFlash && !isFlashLockedFor(view, view.you, m.type, true)
+                    : inFlash && !isFlashLockedFor(view, view.you, m.type, true))
             if ("pay" in handAbility.cost) {
                 if (timingOk && phaseOk) {
                     const abilityCost = handAbilityEffectiveCost(view, view.you, handAbility.cost.pay, handAbility.cost.reduction, m)

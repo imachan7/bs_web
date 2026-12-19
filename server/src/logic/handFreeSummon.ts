@@ -1,5 +1,5 @@
 // 手札のカード自身が誘発してコストを支払わずに召喚できる効果（kind:"freeSummonFromHand"）の監視
-import { matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { handCardBanned, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardData, CardInstance, CardType, EffectAction, EffectDef, GameState, Keyword, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import type { HandFreeSummonInfo, MagicUsedDecision, PresentedHandCard } from "../types/choice"
@@ -22,7 +22,7 @@ import { matchesPick } from "./actions/revealAction"
 export function coresGainedFromVoidHandItems(state: GameState, pid: PlayerId, gained: number): FieldEventExtraItem[] {
     const items: FieldEventExtraItem[] = []
     for (const cardId of state.players[pid].hand) {
-        if (zoneSpiritEffectsDisabled(state, cardId)) continue
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
         const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "coresGainedFromVoid")
         if (!effect || effect.kind !== "freeSummonFromHand") continue
         noteCoverage(effect, "freeSummonFromHand")
@@ -43,7 +43,7 @@ export function awakenVanishHandItems(state: GameState, pid: PlayerId, vanished:
     const items: FieldEventExtraItem[] = []
     const seen: Record<string, number> = {}
     for (const cardId of state.players[pid].hand) {
-        if (zoneSpiritEffectsDisabled(state, cardId)) continue
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
         const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritVanishedByAwaken")
         if (!effect || effect.kind !== "freeSummonFromHand") continue
         if (!canPayFreeSummonSurcharge(state, pid, getCard(cardId), summonMinCores(state, pid, getCard(cardId)))) continue
@@ -67,7 +67,7 @@ function matchesMagicUsedHandCard(
     magicCard: CardData,
     handCardId: string,
 ): Extract<EffectDef, { kind: "freeSummonFromHand" }> | null {
-    if (zoneSpiritEffectsDisabled(state, handCardId)) return null
+    if (zoneSpiritEffectsDisabled(state, handCardId) || handCardBanned(state, pid, handCardId) !== null) return null
     const effect = getCard(handCardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownMagicUsed")
     if (!effect || effect.kind !== "freeSummonFromHand") return null
     if (effect.phase !== undefined && state.phase !== effect.phase) return null
@@ -148,7 +148,7 @@ export function tryFreeSummonOnHandDiscard(
 ): boolean {
     if (sourceType !== "spirit" || sourcePid === targetPid) return false
     if (state.pendingChoice || state.winner) return false
-    if (zoneSpiritEffectsDisabled(state, cardId)) return false
+    if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, targetPid, cardId) !== null) return false
     const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnDiscardedByOpponent")
     if (!effect) return false
     const player = state.players[targetPid]
@@ -182,7 +182,7 @@ export function tryHandFreeSummonOnLifeDamaged(state: GameState, pid: PlayerId):
     const player = state.players[pid]
     const candidates: ZoneCandidate[] = []
     for (const cardId of player.hand) {
-        if (zoneSpiritEffectsDisabled(state, cardId)) continue
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
         const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnLifeDamaged")
         if (!effect || effect.kind !== "freeSummonFromHandOnLifeDamaged") continue
         if (effect.phaseTurn) {
@@ -411,6 +411,7 @@ export function tryAttackEndedZoneFreeSummon(state: GameState, pid: PlayerId, at
     const scanZone = (zone: "hand" | "trash", cards: readonly string[]) => {
         for (const cardId of cards) {
             if (zoneSpiritEffectsDisabled(state, cardId)) continue
+            if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
             const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownAttackEnded")
             if (!effect || effect.kind !== "freeSummonFromHand") continue
             const zones = effect.zones ?? ["hand"]
@@ -452,7 +453,7 @@ export function tryAttackEndedZoneFreeSummon(state: GameState, pid: PlayerId, at
 export function ownSummonedHandItems(state: GameState, pid: PlayerId, when: "ultimateSummoned" | "shoraiSummoned" | "braveSummoned" | "ownEffectSpiritOrBraveSummoned", summonedFamilies?: string[]): CollectedTrigger[] {
     const items: CollectedTrigger[] = []
     for (const cardId of state.players[pid].hand) {
-        if (zoneSpiritEffectsDisabled(state, cardId)) continue
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
         const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnOwnSummoned" && e.when === when)
         if (!effect || effect.kind !== "freeSummonFromHandOnOwnSummoned") continue
         if (effect.familyFilter !== undefined) {
@@ -475,7 +476,7 @@ export function ownSummonedHandItems(state: GameState, pid: PlayerId, when: "ult
 export function uTriggerGuardedHandItems(state: GameState, pid: PlayerId): FieldEventExtraItem[] {
     const items: FieldEventExtraItem[] = []
     for (const cardId of state.players[pid].hand) {
-        if (zoneSpiritEffectsDisabled(state, cardId)) continue
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
         const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownUTriggerGuarded")
         if (!effect) continue
         noteCoverage(effect, "freeSummonFromHand")
@@ -495,7 +496,7 @@ export function uTriggerGuardedHandItems(state: GameState, pid: PlayerId): Field
 export function opponentBurstActivatedHandItems(state: GameState, pid: PlayerId): FieldEventExtraItem[] {
     const items: FieldEventExtraItem[] = []
     for (const cardId of state.players[pid].hand) {
-        if (zoneSpiritEffectsDisabled(state, cardId)) continue
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
         const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "opponentBurstActivated")
         if (!effect) continue
         noteCoverage(effect, "freeSummonFromHand")
@@ -514,7 +515,7 @@ export function opponentBurstActivatedHandItems(state: GameState, pid: PlayerId)
 export function keywordActivatedHandItems(state: GameState, pid: PlayerId, keyword: Keyword): FieldEventExtraItem[] {
     const items: FieldEventExtraItem[] = []
     for (const cardId of state.players[pid].hand) {
-        if (zoneSpiritEffectsDisabled(state, cardId)) continue
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
         const effect = getCard(cardId).effects.find(
             (e) => e.kind === "freeSummonFromHand" && e.event === "ownKeywordActivated" && (e.keywordActivatedFilter === undefined || e.keywordActivatedFilter === keyword),
         )
@@ -536,7 +537,7 @@ export function keywordActivatedHandItems(state: GameState, pid: PlayerId, keywo
 export function ownNexusDeployedHandItems(state: GameState, pid: PlayerId): FieldEventExtraItem[] {
     const items: FieldEventExtraItem[] = []
     for (const cardId of state.players[pid].hand) {
-        if (zoneSpiritEffectsDisabled(state, cardId)) continue
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
         const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownNexusDeployed")
         if (!effect) continue
         noteCoverage(effect, "freeSummonFromHand")
@@ -556,7 +557,7 @@ export function ownNexusDeployedHandItems(state: GameState, pid: PlayerId): Fiel
 export function deckMillHandItems(state: GameState, pid: PlayerId, milledCardIds: string[]): FieldEventExtraItem[] {
     const items: FieldEventExtraItem[] = []
     for (const cardId of state.players[pid].hand) {
-        if (zoneSpiritEffectsDisabled(state, cardId)) continue
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
         const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnOwnDeckMill")
         if (!effect || effect.kind !== "freeSummonFromHandOnOwnDeckMill") continue
         // F22：破棄されたカードの絞り込みは印刷だけで判定する（バースト効果の有無も印刷で決まる）
@@ -577,6 +578,7 @@ export function deckMillHandItems(state: GameState, pid: PlayerId, milledCardIds
 // 実対戦では確認を出し、非対話では自動で召喚する
 export function resolveHandFreeSummon(state: GameState, pid: PlayerId, cardId: string, cost?: number, then?: EffectAction, thenTargetInstanceId?: string): void {
     if (state.pendingChoice || state.winner) return
+    if (handCardBanned(state, pid, cardId) !== null) return
     const index = state.players[pid].hand.indexOf(cardId)
     if (index === -1) return
     const card = getCard(cardId)
@@ -614,7 +616,7 @@ export function resolveHandFreeSummon(state: GameState, pid: PlayerId, cardId: s
 }
 
 function matchesSoulCoreTrashedHandCard(state: GameState, holderPid: PlayerId, handCardId: string): Extract<EffectDef, { kind: "freeSummonFromHand" }> | null {
-    if (zoneSpiritEffectsDisabled(state, handCardId)) return null
+    if (zoneSpiritEffectsDisabled(state, handCardId) || handCardBanned(state, holderPid, handCardId) !== null) return null
     const effect = getCard(handCardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "opponentSoulCoreTrashed")
     if (!effect || effect.kind !== "freeSummonFromHand") return null
     return effect

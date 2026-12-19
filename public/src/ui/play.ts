@@ -1,6 +1,6 @@
 // 対戦中のクリック操作：手札・スピリットを押したときの召喚・アタック・選択の応答
 import type { CardData, GameAction, GameView, PaySource } from "../../../server/src/type"
-import { battlers, ownHandKeyword, onlyColors, zoneSpiritEffectsDisabled, isMagicCard, magicEffectsOf } from "../../../shared/rules"
+import { battlers, handCardBanned, ownHandKeyword, onlyColors, zoneSpiritEffectsDisabled, isMagicCard, magicEffectsOf } from "../../../shared/rules"
 import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds } from "./paying"
@@ -451,6 +451,7 @@ export function onHandAbilityClick(handIndex: number, effectId: string): void {
     if (!view) return
     const cardId = view.players[view.you].hand?.[handIndex]
     if (cardId === undefined) return
+    if (handCardBanned(view, view.you, cardId) !== null) return
     const card = master(cardId)
     const effect = card.effects.find((e) => e.kind === "handActivated" && e.id === effectId)
     if (effect && effect.kind === "handActivated" && "pay" in effect.cost) {
@@ -538,6 +539,7 @@ export function onHandClick(handIndex: number): void {
     const hand = view.players[view.you].hand
     const cardId = hand?.[handIndex]
     if (cardId === undefined) return
+    if (handCardBanned(view, view.you, cardId) !== null) return
     const card: CardData = master(cardId)
 
     const myTurn = view.turnPlayer === view.you
