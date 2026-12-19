@@ -1429,9 +1429,11 @@ export function countEffectCounter(
     if ("distinctNameSpirits" in counter) {
         const filter = counter.distinctNameSpirits as unknown as ResolvedTargetFilter
         const names = new Set<string>()
-        for (const s of fieldCandidates(state.players[owner], filter)) {
-            if (!matchesTarget(state, owner, s, filter, self?.instanceId)) continue
-            names.add(getCard(s.cardId).name)
+        for (const p of ["p1", "p2"] as const) {
+            for (const s of fieldCandidates(state.players[p], filter)) {
+                if (!matchesTarget(state, p, s, filter, self?.instanceId)) continue
+                names.add(getCard(s.cardId).name)
+            }
         }
         return names.size
     }

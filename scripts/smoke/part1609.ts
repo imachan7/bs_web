@@ -122,7 +122,7 @@ try {
 
 const distinctCounter: EffectCounter = { distinctNameSpirits: { nameContains: "ドラグ" } }
 
-console.log("=== 3. EffectCounter distinctNameSpirits: 成立する場面（同名重複除外・条件外と相手除外） ===")
+console.log("=== 3. EffectCounter distinctNameSpirits: 成立する場面（同名重複除外・条件外除外・相手の場の同名は1種類） ===")
 {
     const s = game("distinct-hit")
     // 自分の場：ドラグノ偵察兵×2、ドラグサウルス×1、ドラグノ祈祷師×1、ロクケラトプス×1 → 3種類
@@ -131,19 +131,19 @@ console.log("=== 3. EffectCounter distinctNameSpirits: 成立する場面（同�
     put(s, "p1", DRAG_2, 1)
     put(s, "p1", DRAG_3, 1)
     put(s, "p1", VANILLA, 1)
-    // 相手の場にも別名スピリットを置くが数えない
+    // 相手の場の同名は、自分の場と合わせて1種類
     put(s, "p2", DRAG_1, 1)
     put(s, "p2", DRAG_2, 1)
 
     const n = countEffectCounter(s, "p1", null, distinctCounter)
-    assert(n === 3, `同名重複・条件外・相手を除いて3種類（実際=${n}）`)
+    assert(n === 3, `同名重複・条件外を除き、相手の場の同名も1種類で3種類（実際=${n}）`)
 
     const handBefore = s.players.p1.hand.length
     resolveAction(s, "p1", null, { type: "draw", count: 1, countCounter: distinctCounter })
     assert(s.players.p1.hand.length === handBefore + 3, `種類数ぶん3枚ドロー（増分=${s.players.p1.hand.length - handBefore}）`)
 }
 
-console.log("=== 4. EffectCounter distinctNameSpirits: 成立しない場面（条件一致なし・相手のみ） ===")
+console.log("=== 4. EffectCounter distinctNameSpirits: 相手の場だけ・条件一致なし ===")
 {
     const s = game("distinct-miss")
     put(s, "p1", VANILLA, 1)
@@ -151,11 +151,17 @@ console.log("=== 4. EffectCounter distinctNameSpirits: 成立しない場面（�
     put(s, "p2", DRAG_2, 1)
 
     const n = countEffectCounter(s, "p1", null, distinctCounter)
-    assert(n === 0, `自分の条件一致スピリットがいなければ0（実際=${n}）`)
+    assert(n === 2, `相手の場の2種類も数える（実際=${n}）`)
 
     const handBefore = s.players.p1.hand.length
     resolveAction(s, "p1", null, { type: "draw", count: 1, countCounter: distinctCounter })
-    assert(s.players.p1.hand.length === handBefore, `0種類なのでドロー増分0（増分=${s.players.p1.hand.length - handBefore}）`)
+    assert(s.players.p1.hand.length === handBefore + 2, `相手の場の種類数ぶん2枚ドロー（増分=${s.players.p1.hand.length - handBefore}）`)
+
+    const t = game("distinct-none")
+    put(t, "p1", VANILLA, 1)
+    put(t, "p2", VANILLA, 1)
+    const m = countEffectCounter(t, "p1", null, distinctCounter)
+    assert(m === 0, `条件に合うスピリットがどちらの場にもいなければ0（実際=${m}）`)
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1609）")
