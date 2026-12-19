@@ -122,7 +122,7 @@ console.log("=== 4. トラッシュ行きの primitive: includeSoul でソウル
     enableSoulCore(s)
     const carrier = putSoulCarrier(s, 1)
     s.players.p2.trashCores = 0
-    removeCoresToTrash(s, "p2", carrier, 2, "p1", true)
+    removeCoresToTrash(s, "p2", carrier, 2, { kind: "effect", actorPid: "p1", sourceType: undefined, sourceColors: undefined, sourceInstanceId: undefined, sourceCardId: undefined, extraSourceTypes: undefined, scope: "area" }, true)
     assert(soulCoreInTrash(s.players.p2), "ソウルコアはトラッシュへ")
     assert(carrier.cores === 0, "通常コア1個＋[ソウルコア]1個の両方が取り除かれた")
     assert(s.players.p2.trashCores === 2, "トラッシュコアは通常コア1＋[ソウルコア]1の2個")

@@ -58,7 +58,7 @@ export function collectBlockTriggers(
     const attackerId = battle.attackerInstanceId
     for (const inst of exhausted) {
         const colors = instColors(inst)
-        for (const ev of exhaustedEvents(pid, inst)) {
+        for (const ev of exhaustedEvents(pid, inst, { kind: "declaration", actorPid: pid })) {
             fireFieldEventTriggers(state, ev.pid, ev.event, { pid, inst }, colors, undefined, undefined, ev.info, undefined, undefined, undefined, undefined, items)
             checks?.push({ pid: ev.pid, event: ev.event, subject: { pid, cardId: inst.cardId }, colors, info: ev.info })
         }

@@ -149,7 +149,7 @@ console.log("=== 3. F14 動かない場面: アルティメットの強襲／ソ
     s1.players.p1.soulCore = { zone: "instance", instanceId: nx1.instanceId }
     refreshLevelAsOverrides(s1)
 
-    exhaustNexus(s1, "p1", nx1, "p1", "ultimate", "kyoshu", ult.instanceId)
+    exhaustNexus(s1, "p1", nx1, { kind: "cost", actorPid: "p1", sourceType: "ultimate", sourceInstanceId: ult.instanceId, kyoshu: true })
     assert(timedContentsOn(s1, ult).length === 0, "アルティメットの強襲では blockCost が付かない")
 
     // (b) ソウルコアの無いネクサスの強襲疲労では発揮しない

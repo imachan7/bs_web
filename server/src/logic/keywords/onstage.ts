@@ -44,7 +44,7 @@ export function tryOnstageSubstitute(
     const options = onstageSubstituteOptions(state, pid, host).filter((opt) => {
         const target = opt.restTarget === "subject" ? host : opt.source
         if (getCard(target.cardId).type === "nexus") return true
-        return exhaustDenial(state, { ownerPid: pid, target, actorPid: pid, sourceType: getCard(opt.source.cardId).type }) === null
+        return exhaustDenial(state, { ownerPid: pid, target, cause: { kind: "cost", actorPid: pid, sourceType: getCard(opt.source.cardId).type } }) === null
     })
     if (options.length === 0) return false
     const thenAction: EffectAction = after.length > 0 ? { type: "sequence", actions: [markedAction.then, ...after] } : markedAction.then

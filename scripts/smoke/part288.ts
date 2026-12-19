@@ -153,11 +153,11 @@ console.log("=== §F byOpponentEffectOnly：ownSpiritExhaustedはネクサスの
     s.players.p2.field.spirits.push(enemy)
     refreshLevelAsOverrides(s)
     // 相手の「ネクサス」の効果で疲労した場合は発火しない
-    exhaustSpirit(s, "p1", mySpirit, undefined, "p2", "nexus")
+    exhaustSpirit(s, "p1", mySpirit, { kind: "effect", source: { actorPid: "p2", sourceType: "nexus", sourceColors: undefined, sourceInstanceId: undefined, sourceCardId: undefined, extraSourceTypes: undefined, scope: "targeted" } })
     assert(s.players.p2.field.spirits.length === 1, "ネクサスの効果による疲労では白煙の大山脈は発火しない")
     mySpirit.isRested = false
     // 相手の「スピリット」の効果で疲労した場合は発火する
-    exhaustSpirit(s, "p1", mySpirit, undefined, "p2", "spirit")
+    exhaustSpirit(s, "p1", mySpirit, { kind: "effect", source: { actorPid: "p2", sourceType: "spirit", sourceColors: undefined, sourceInstanceId: undefined, sourceCardId: undefined, extraSourceTypes: undefined, scope: "targeted" } })
     assert(s.players.p2.field.spirits.length === 0, "相手のスピリット/ブレイヴ/マジックの効果による疲労では発火する（BP以下の相手を破壊）")
 }
 

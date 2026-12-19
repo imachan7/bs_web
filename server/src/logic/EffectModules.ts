@@ -727,9 +727,9 @@ export function tryOwnLifeFloorByCost(state: GameState, pid: PlayerId): boolean 
     return false
 }
 
-// kind:"summonedExhaustGrant"：ownerPid のフィールドに「相手のスピリットは召喚されたとき疲労する」を持つ有効な発生源があるか（condition.selfRested は発生源自身が疲労状態のときのみ）。
-// GameEngine.doSummon が、召喚した側から見た相手（=この付与の持ち主）に対して呼ぶ
-export function hasSummonedExhaustGrant(state: GameState, ownerPid: PlayerId, summoned: CardInstance): boolean {
+// kind:"summonedExhaustGrant"：「相手のスピリットは召喚されたとき疲労する」を持つ有効な発生源（無ければ null。
+// condition.selfRested は発生源自身が疲労状態のときのみ）。疲労の入口へ発生源を渡すため個体を返す（#1641）
+export function summonedExhaustGrantSource(state: GameState, ownerPid: PlayerId, summoned: CardInstance): CardInstance | null {
     for (const source of effectSources(state, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
@@ -740,11 +740,21 @@ export function hasSummonedExhaustGrant(state: GameState, ownerPid: PlayerId, su
             const pt = effect.phaseTurn
             if (pt && (state.phase !== pt.phase || (pt.turn !== "both" && (pt.turn === "own") !== (state.turnPlayer === ownerPid)))) continue
             if (effect.filter && !matchesTarget(state, opponentOf(ownerPid), summoned, effect.filter, source.instanceId)) continue
+            // この疲労も発生源の効果なので装甲系統・効果耐性を判定する（#1627 と同型）
+            if (boardResistanceAgainst(state, opponentOf(ownerPid), summoned, {
+                op: "exhaust",
+                scope: "area",
+                actorPid: ownerPid,
+                sourceType: getCard(source.cardId).type,
+                sourceColors: instColors(source),
+                sourceInstanceId: source.instanceId,
+                sourceCardId: source.cardId,
+            })) continue
             noteCoverage(effect, "summonedExhaustGrant")
-            return true
+            return source
         }
     }
-    return false
+    return null
 }
 
 // kind:"burstMagicFreeEffect"：ownerPid のフィールドに、自分のバーストがマジックで発動したときコストを支払わずメイン/フラッシュを発揮できる発生源が有効か

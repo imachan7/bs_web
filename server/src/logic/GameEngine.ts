@@ -545,7 +545,7 @@ function doBattleSwapSummon(
     player.hand.splice(handIndex, 1)
     queueHandReduced(state, pid, 1)
     const inst = createInstance(cardId, state.turn, maintain, "freeEffect", "hand")
-    inst.isRested = true
+    inst.isRested = true // 疲労状態で召喚。効果による疲労ではないので入口を通さない（#1641 棚卸し）
     checkBraveHostAsk(state, pid, inst)
     player.field.spirits.push(inst)
     log(
@@ -676,7 +676,7 @@ export function doSummon(
         const candidates = new Map(payAssistCandidates(state, pid, { cardId: summonCardId, flash: isSoku }).map((c) => [c.instanceId, c]))
         for (const id of shinsokuAssistInstanceIds) {
             const inst = [...player.field.spirits, ...player.field.nexuses].find((s) => s.instanceId === id)
-            if (inst) inst.isRested = true
+            if (inst) inst.isRested = true // コスト肩代わり。入口を通さない（#1641 棚卸し）
             noteCoverage(inst ? getCard(inst.cardId).effects.find((e) => e.kind === "payAssistByExhaust") : undefined, "payAssistByExhaust")
             const c = candidates.get(id)
             if (c?.byGrant) {
@@ -897,7 +897,7 @@ function payOffDestroy(state: GameState, pid: PlayerId, option: SummonPayOffOpti
     noteCoverage(getCard(host.cardId).effects.find((e) => e.kind === "summonPayOff"), "summonPayOff")
     if (option.payBy === "exhaust") {
         log(state, `${player.name}は${getCard(host.cardId).name}を疲労させることで、召喚コストの軽減をすべて満たしたものとして扱った。`)
-        exhaustSpirit(state, pid, host)
+        exhaustSpirit(state, pid, host, { kind: "cost", actorPid: pid, sourceType: undefined })
         return
     }
     if (option.treatAs === "fullReduction") {
@@ -1593,7 +1593,7 @@ export function destroyBlockToll(state: GameState, pid: PlayerId, sp: CardInstan
 }
 
 export function exhaustBlockToll(state: GameState, pid: PlayerId, sp: CardInstance): void {
-    exhaustSpirit(state, pid, sp)
+    exhaustSpirit(state, pid, sp, { kind: "cost", actorPid: pid, sourceType: undefined })
     log(state, `${state.players[pid].name}はブロックのため${getCard(sp.cardId).name}を疲労させた。`)
 }
 

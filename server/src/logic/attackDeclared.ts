@@ -41,7 +41,7 @@ export function collectAttackTriggers(
     const events = [
         { pid, event: "anySpiritAttacked" as const, info: attacked },
         { pid: opponentOf(pid), event: "anySpiritAttacked" as const, info: attacked },
-        ...(exhausted ? exhaustedEvents(pid, inst) : []),
+        ...(exhausted ? exhaustedEvents(pid, inst, { kind: "declaration", actorPid: pid }) : []),
     ]
     for (const ev of events) {
         // バースト判定（EventBurstCheck）にはアタックしたスピリットを target として載せる。

@@ -117,7 +117,7 @@ console.log("=== 2. N8（BS34-052-2）: 宣言時支払いの固定額3コスト
     s.players.p2.burstSet = true
     s.players.p2.reserve = 5
 
-    assert(burstActivationFee(s, "p2", SANSATSU) === 3, "バースト発動料は3コスト")
+    assert(burstActivationFee(s, "p2", SANSATSU, "set") === 3, "バースト発動料は3コスト")
     assert(effectiveCost(s, "p2", getCard(SILENT_WALL)) === 7, "マジック使用コストは4+3=7")
 
     assert(handleAction(s, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "アタック宣言")
@@ -151,7 +151,7 @@ console.log("=== 2. N8（BS34-052-2）: 宣言時支払いの固定額3コスト
     putSpirit(s2x, "p1", JINBEA, 2)
     putSpirit(s2x, "p1", JINBEA, 2)
     putUltimate(s2x, "p1", TIDAL, 1)
-    assert(burstActivationFee(s2x, "p2", SANSATSU) === 6, "ジンベア2体でバースト発動料+6")
+    assert(burstActivationFee(s2x, "p2", SANSATSU, "set") === 6, "ジンベア2体でバースト発動料+6")
     assert(effectiveCost(s2x, "p2", getCard(SILENT_WALL)) === 10, "ジンベア2体でマジックコスト4+6=10")
 
     // 動かない：3コスト払えないときはバーストは発動できずセットしたまま残る
@@ -177,16 +177,16 @@ console.log("=== 2. N8（BS34-052-2）: 宣言時支払いの固定額3コスト
     sNo.phase = "attack"
     sNo.turnPlayer = "p1"
     putSpirit(sNo, "p1", JINBEA, 2)
-    assert(burstActivationFee(sNo, "p2", SANSATSU) === 0, "タイダル・ブルー不在なら0")
+    assert(burstActivationFee(sNo, "p2", SANSATSU, "set") === 0, "タイダル・ブルー不在なら0")
     assert(effectiveCost(sNo, "p2", getCard(SILENT_WALL)) === 4, "タイダル・ブルー不在ならマジックは通常コスト4")
     putUltimate(sNo, "p1", TIDAL, 1)
     sNo.players.p1.field.spirits[0]!.cores = 1 // Lv1に下げる
     refreshLevelAsOverrides(sNo)
-    assert(burstActivationFee(sNo, "p2", SANSATSU) === 0, "ジンベアLv1なら0")
+    assert(burstActivationFee(sNo, "p2", SANSATSU, "set") === 0, "ジンベアLv1なら0")
     sNo.players.p1.field.spirits[0]!.cores = 2
     refreshLevelAsOverrides(sNo)
     sNo.turnPlayer = "p2" // 相手のアタックステップ
-    assert(burstActivationFee(sNo, "p2", SANSATSU) === 0, "相手のアタックステップなら0")
+    assert(burstActivationFee(sNo, "p2", SANSATSU, "set") === 0, "相手のアタックステップなら0")
 }
 
 console.log("=== 3. F2残り（BS34-051）: 獣頭のスピリット/アルティメットの数値指定コスト破壊上限+2 ===")

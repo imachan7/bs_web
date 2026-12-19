@@ -39,7 +39,7 @@ console.log("=== 2. 発動を宣言したら相手にも cardId が見える ===
 {
     const s = game("burst-reveal-declared")
     placeBurst(s, "p2", BURST)
-    declareBurst(s, { pid: "p2", cardId: BURST, event: "ownLifeDamaged" })
+    declareBurst(s, { pid: "p2", cardId: BURST, event: "ownLifeDamaged", origin: "set" })
     const vOpp = viewFor(s, "p1")
     assert(vOpp.players.p2.burst === BURST, "宣言後は相手視点にも cardId が見える")
     assert(vOpp.players.p2.burstRevealed === true, "宣言後は burstRevealed が true")
@@ -50,7 +50,7 @@ console.log("=== 3. 宣言の列から外れた後（効果の後の「コスト
 {
     const s = game("burst-reveal-resolving")
     placeBurst(s, "p2", BURST)
-    declareBurst(s, { pid: "p2", cardId: BURST, event: "ownLifeDamaged" })
+    declareBurst(s, { pid: "p2", cardId: BURST, event: "ownLifeDamaged", origin: "set" })
     // 適用に入ると宣言の列からは外れる（applyDeclaredBursts と同じ）。カードはまだバーストエリアにある
     s.declaredBursts = []
     const vOpp = viewFor(s, "p1")
@@ -67,7 +67,7 @@ console.log("=== 4. トラッシュに置かれたら何も見えない ===")
 {
     const s = game("burst-reveal-trashed")
     placeBurst(s, "p2", BURST)
-    declareBurst(s, { pid: "p2", cardId: BURST, event: "ownLifeDamaged" })
+    declareBurst(s, { pid: "p2", cardId: BURST, event: "ownLifeDamaged", origin: "set" })
     // 発動後にトラッシュへ置かれた状態（applyDeclaredBursts の後始末と同じ形）
     s.declaredBursts = []
     delete s.currentEffectSource

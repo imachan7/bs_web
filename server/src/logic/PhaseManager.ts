@@ -478,7 +478,7 @@ function extraStepSources(state: GameState, excludedKeys: readonly string[] = []
     const player = state.players[state.turnPlayer]
     const seen = new Set<string>(excludedKeys)
     const out: ExtraStepCandidate[] = []
-    for (const inst of battlers(player)) {
+    for (const inst of [...battlers(player), ...player.field.nexuses]) {
         const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "extraStepAfterAttackStep") continue
