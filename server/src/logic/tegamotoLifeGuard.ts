@@ -75,6 +75,7 @@ function applyGuardCandidate(state: GameState, targetPid: PlayerId, c: GuardCand
     const milled = millDeck(state, targetPid, c.effect.millCount, targetPid, {
         sourceType: getCard(c.source.cardId).type,
         sourceInstanceId: c.source.instanceId,
+        sourceCardId: c.source.cardId,
     })
     if (milled < c.effect.millCount) return false
     log(state, `${player.name}は${c.name}の効果でデッキを上から${milled}枚破棄し、ライフの減少を防いだ。`)

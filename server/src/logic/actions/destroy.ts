@@ -478,6 +478,11 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                     const c = pickEnemyCandidates(state, opp, limitBp, matchesFilter, srcColors, srcType, "other", filter, ignoreSuperArmor)
                     // lowestCost：最低コストの同点だけが候補（同点なら使用者が選ぶ。BS19_PLAN §2.2）
                     if (c.length === 0) return c
+                    // highestCores（BS38-RV006）：置かれているコアが最も多い同点だけが候補（同数は自分が1体選ぶ。Q6169）
+                    if (action.highestCores) {
+                        const high = Math.max(...c.map((x) => x.cores))
+                        return c.filter((x) => x.cores === high)
+                    }
                     // highestCost（BS26-X05）：いまのコスト（合体・増減込み）が最も高い同点だけが候補
                     if (action.highestCost) {
                         const high = Math.max(...c.map((x) => instBaseCost(x)))
@@ -509,7 +514,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                     ? pool.filter((sp) => !picked.has(sp.instanceId)).reduce<CardInstance | null>((b, sp) => (b === null || effectiveBp(state, owner, sp) > effectiveBp(state, owner, b) ? sp : b), null)
                     : action.anySide
                       ? pickAnySideByBp(state, owner, limitBp, fresh, srcColors, srcType, "other", true, ignoreSuperArmor)?.inst ?? null
-                      : action.highestCost
+                      : action.highestCost || action.highestCores
                         ? pool.filter((sp) => !picked.has(sp.instanceId)).reduce<CardInstance | null>((b, sp) => (b === null || effectiveBp(state, opp, sp) > effectiveBp(state, opp, b) ? sp : b), null)
                       : action.lowestCost
                         ? pickEnemyLowestCost(state, opp, fresh, srcColors, srcType)
