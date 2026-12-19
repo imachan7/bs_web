@@ -21,6 +21,8 @@ const COST8 = "PX14-03" // ［お嬢様アイドル］グリーフィア・ダ�
 const HYOSEI = "BS01-006" // メラット（黄・コスト2・漂精）
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
 const COST7 = "BSC28-X01" // ［学園制服］ノア・フルール（黄・コスト7・詩姫。【フレンド】で召喚されたときライフが5になるように置く）
+const NEI = "BSC28-022" // ［学園制服］ネイ・ランテイル（黄・コスト2・詩姫。破棄されるマジックを手札に加えたときもう1度）
+const MAGIC = "BS01-114" // バスタースピア（赤・マジック）
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -30,6 +32,9 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard(COST8).cost === 8 && getCard(COST8).family.includes("詩姫") && getCard(COST8).type === "spirit", "COST8はコスト8の詩姫スピリット")
     assert(getCard(HYOSEI).cost === 2 && getCard(HYOSEI).family.includes("漂精"), "HYOSEIはコスト2の漂精")
     assert(getCard(COST7).cost === 7 && getCard(COST7).family.includes("詩姫"), "COST7はコスト7の詩姫")
+    assert(getCard(NEI).name === "［学園制服］ネイ・ランテイル" && (getCard(NEI).team ?? []).includes("トワイライトゴシック"), "NEIはネイ・ランテイル")
+    assert(getCard(MAGIC).type === "magic", "MAGICはマジックカード")
+    assert((getCard(RIAS).team ?? []).includes("トワイライトゴシック"), "RIASはトワイライトゴシック")
 }
 
 function game(seed: string, deckTop: string[]): GameState {
@@ -147,6 +152,48 @@ console.log("=== 6. D: 召喚されたときは notSummoned のもう1度は無�
     settleCores(s, "6")
     assert(s.pendingChoice === null, "6: もう1度の確認は出ない")
     assert(s.players.p1.field.spirits.some((i) => i.cardId === HYOSEI), "6: 漂精が召喚された")
+}
+
+console.log("=== 7. D: keywordRepeatが無い【フレンド】では召喚時効果は後続アクションより先に解決されない ===")
+{
+    // TENMA Lv1 は【フレンド】を持つが、もう1度（Lv2･Lv3）は持たない。
+    // 同じ効果の後続（ドロー）より先に召喚時効果が解決されたら、区切りを挟みすぎている
+    const s = game("1573-d-no-settle", [COST7, VANILLA])
+    s.interactiveTargets = false // 中断を挟まず、同じ列の中で順番を見る
+    put(s, "p1", TENMA, 1) // Lv1
+    s.players.p1.life = 3
+    resolveAction(s, "p1", null, {
+        type: "sequence",
+        actions: [{ type: "fireEffect", keyword: "friend" }, { type: "draw", count: 1 }],
+    })
+    assert(s.pendingChoice === null, "7: 選択待ちが残らない")
+    assert(s.players.p1.life === 5, "7: 召喚時効果は効果全体の出口で解決された")
+    const drawAt = s.log.findLastIndex((l) => l.includes("1枚ドローした"))
+    const lifeAt = s.log.findIndex((l) => l.includes("ライフに置いた"))
+    assert(drawAt >= 0 && lifeAt >= 0 && drawAt < lifeAt, `7: 後続のドローが召喚時効果より先（draw=${drawAt} life=${lifeAt}）`)
+}
+
+console.log("=== 8. D/E: 残りのマジックを手札に加えたときもう1度だけ発揮し、2回目ではさらに起きない ===")
+{
+    // BSC28-017（もう1度は自分の【フレンド】だけ）と BSC28-022（トワイライトゴシックの
+    // 【フレンド】だけ）は、チームが違うため同じ解決に両方は掛からない。ここでは
+    // 017 も場に置いたうえで、022 のもう1度が1回だけ起き、2回目の中では起きないことを見る
+    const s = game("1573-d-then-repeat", [MAGIC, MAGIC, VANILLA])
+    const rias = put(s, "p1", RIAS, 2) // Lv2【フレンド：6/7/8】トワイライトゴシック
+    put(s, "p1", NEI, 1)
+    put(s, "p1", TENMA, 2) // Lv2（もう1度持ち。ただし自分の【フレンド】だけ）
+    fireTrigger(s, "p1", rias, "onAttack")
+    activate(s, "8-1回目")
+    assert(s.pendingChoice?.kind === "option" && s.pendingChoice.options?.includes("手札に加える") === true, "8: 残りのマジックを手札に加える確認が出る")
+    assert(handleAction(s, "p1", { type: "resolveChoice", option: "手札に加える" }) === null, "8: 手札に加える")
+    assert(s.players.p1.hand.filter((c) => c === MAGIC).length === 1, "8: マジック1枚が手札に入った")
+    // もう1度の発揮（2回目の「オープンできる」確認）
+    activate(s, "8-2回目")
+    assert(s.pendingChoice?.kind === "option" && s.pendingChoice.options?.includes("手札に加える") === true, "8: 2回目も残りの確認が出る")
+    assert(handleAction(s, "p1", { type: "resolveChoice", option: "手札に加える" }) === null, "8: 2回目も手札に加える")
+    assert(s.pendingChoice === null, "8: 3回目は無い")
+    assert(s.players.p1.hand.filter((c) => c === MAGIC).length === 2, "8: マジック2枚が手札に入った")
+    assert(s.players.p1.deck[0] === VANILLA, "8: オープンは2回だけ")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1573）")

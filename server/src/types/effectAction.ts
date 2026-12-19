@@ -163,7 +163,7 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
 } & (
     // keyword＝どのキーワードの「残りを破棄」か（§4.2 E の置き換え判定。#1564）。
     // 読むのは from:"revealed" dest:"trash" の枝だけなので、それ以外では書けなくする
-    | { from: "revealed"; dest: "trash"; keyword?: Keyword }
+    | { from: "revealed"; dest: "trash"; keyword?: Keyword; repeatDone?: Runtime<true> } // repeatDone＝もう1度の発揮の中（内部用。keywordRevealRest thenRepeat をさらに起こさない。#1566）
     | {
         from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
         dest: "hand" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "placeNexus" | "cast" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
@@ -259,7 +259,7 @@ export type EffectAction =
 | { type: "refresh"; recordOnlyRefreshed?: true; target?: "self"; countCounter?: EffectCounter; filter?: TargetFilter; all?: boolean; anySide?: true; count?: number; chosenByPlayer?: true; eventTargetOnly?: true; thenLevelUpThisTurn?: true; thenCantAttackThisTurn?: true; thenBpIfCombined?: number; upTo?: true; kyokaSettled?: Runtime<true>; excludeIds?: Runtime<string[]>} // recordOnlyRefreshed＝実際に状態が変わった（疲労→回復・重疲労→疲労）個体だけを直前の対象として記録する（変わらなければ空を記録。BS31-103-1「この効果で回復したスピリット」）。// excludeIds は内部用（複数体を1体ずつ選ぶ連鎖で選んだ分を除く）。thenBpIfCombined＝回復させた1体が合体スピリットのとき、さらにこのターンの間その1体をBP+する（SJ14-19。回復と同じ action で運ぶ）。 自分のスピリット1体を回復（回復状態も選べる。確定規則298行目）（family は spiritHasFamily 判定＝付与系統も考慮）。eventTargetOnly＝誘発が渡す targetInstanceId だけを回復対象にする（選択しない）。chosenByPlayer は内部フラグ（これが無い targetInstanceId は誘発が渡すイベント対象であって回復対象ではない）。**interactiveTargets ならプレイヤーが選ぶ**（2026-08-23。候補1体なら聞かない）。count＝その体数まで回復（実効BP最大から順。cantAttackThisTurn は付与しない）。all も cantAttackThisTurn を付与しない。upTo の count は上限で、選ばずに終えたら以降も回復させない。thenCantAttackThisTurn＝回復させたそのスピリットはこのターンアタックできない。thenLevelUpThisTurn＝実際に回復させた対象へ levelUpThisTurn と同じ処理を続ける。kyokaSettled は内部用（【強化】の体数加算の判断済み。keywords/kyoka.ts）
 | { type: "swapRested"; filter?: TargetFilter } // 両陣営のスピリットについて疲労状態の回復と回復状態の疲労を同時に行う（Q26587）
  | { type: "endAttackStepAfterBattle"; excludeCombined?: true; cond?: IfCond; alsoOutsideBattle?: true; taxNegateCheckedIds?: Runtime<string[]>} // バトル外はno-op（alsoOutsideBattle で終了。Q22606）。excludeCombined＝合体スピリットのバトルでは不発。cond＝バトル終了時に if と同じ条件型で判定（F17。BS23-081・BSC16-037）。taxNegateCheckedIds は actionTaxNegate の確認済み発生源（内部用）
- | { type: "remainOnFieldSelf"; rested: boolean } // 発生源（self）がいま破壊待機中なら破壊を取り消してフィールドに残る（rested＝疲労状態で残す）。破壊待機でなければ何もしない。『破壊時』効果の中で、直前のアクションの結果を見てから使う（BS20-X02）
+ | { type: "remainOnFieldSelf"; rested: boolean | "keep" } // 発生源（self）がいま破壊待機中なら破壊を取り消してフィールドに残る（rested＝疲労状態で残す。"keep"＝同じ状態で残す。BSC28-022）。破壊待機でなければ何もしない。『破壊時』効果の中で、直前のアクションの結果を見てから使う（BS20-X02）
  | { type: "destroyBlockerAfterBattle" } // 現在のバトルのブロッカーを**バトル終了後**（＞７。【呪撃】と同じ位置）に破壊する予約を立てる（BattleState.endBattleDestroy）。
  // self は発生源自身（fieldEvent 側で selfMode:"source" を指定する）。コアが足りない／バトルがない／ブロッカーがいないときは不発（ログのみ）。
  // **支払いでレベルが下がっても予約は残る**（発揮はコストを払った時点で成立している。2026-08-16 ユーザー確認）。

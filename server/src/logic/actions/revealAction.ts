@@ -29,6 +29,7 @@ import { countedAmount } from "../counted"
 import { placeSummonedOnField } from "../summonPlacement"
 import { askBraveCombineChoice, braveChoiceHostId, resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import { keywordRevealCountDelta } from "../keywords/keywordReveal"
+import { noteKeywordSummoned } from "../keywords/keywordSummonReport"
 
 type RevealDest = NonNullable<Extract<EffectAction, { type: "revealApplyOne" }>["dest"]>
 
@@ -393,6 +394,11 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             const braveHost = hostId === undefined ? undefined : battlers(player).find((sp) => sp.instanceId === hostId)
             if (braveHost !== undefined) attachBrave(state, owner, braveHost, inst, { summoned: true })
             else placeSummonedOnField(state, owner, inst)
+            // 【フレンド】【増食】の召喚が実際に起きたことを包みへ報告する（§4.2 D の
+            // notSummoned 判定。召喚時効果で場を離れても「召喚された」まま）
+            if (action.summonedBy === "friend" || action.summonedBy === "zoushoku") {
+                noteKeywordSummoned(state, owner, action.summonedBy, ctx.self?.instanceId)
+            }
             log(state, `${player.name}は${sourceName}の効果で、${braveHost !== undefined ? `${getCard(braveHost.cardId).name}に合体させて` : ""}${card.name}を${action.pay === "cost" ? `コスト${fullCost}を支払って` : "コストを支払わずに"}召喚した。`)
             if (action.tensho === undefined) {
                 if (!state.winner) resolveTensho(state, owner, inst)

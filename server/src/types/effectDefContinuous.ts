@@ -494,15 +494,20 @@ export type EffectDefContinuous =
     | {
           // §4.2 E：そのキーワードの「残りを破棄する」（moveCards from:"revealed" count:"all"
           // dest:"trash" keyword 付き）を、pick に合うカードだけ dest へ置き換える。
-          // optional は印刷の「できる」で、解決時に使う人に確認する。sourceOnly＝「このスピリットの」
+          // optional は印刷の「できる」で、解決時に使う人に確認する。sourceOnly＝「このスピリットの」。
+          // sourceTeam＝そのチームを持つ自分のスピリットのキーワードだけ（BSC28-022）。
+          // thenRepeat＝置き換えが起きたとき、そのキーワードをもう1度だけ発揮する（BSC28-022。
+          // keywordRepeat と両方あってももう1度は1回だけ。判定は keywordRepeatAfter）
           id: string
           kind: "keywordRevealRest"
           levels: number[] | null
           keyword: Keyword
           sourceOnly?: true
+          sourceTeam?: string
           pick?: CardPick
           dest: "hand" | "deckTop"
           optional?: true
+          thenRepeat?: true
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {

@@ -2,7 +2,7 @@
 // 設計は docs/design/TWELVE_GODS.md §4.2。どのキーワードの解決中かは action の欄
 // （revealOpen.keyword／moveCards の keyword・summonedBy）で運び、ここは継続効果を読むだけ
 import { entryActive} from "../../../../shared/rules/effectStop"
-import { currentLevel, effectSources} from "../../../../shared/rules"
+import { cardHasTeam, currentLevel, effectSources} from "../../../../shared/rules"
 import { noteCoverage} from "../../../../shared/coverage"
 import type { CardInstance, EffectDef, GameState, Keyword, PlayerId} from "../../type"
 import { getCard} from "../GameState"
@@ -27,6 +27,7 @@ if (effect.kind!== kind) continue
 const mod = effect as K
 if (mod.keyword!== keyword) continue
 if ("sourceOnly" in mod && mod.sourceOnly === true && keywordSource?.instanceId!== src.instanceId) continue
+if ("sourceTeam" in mod && mod.sourceTeam !== undefined && (keywordSource === null || !cardHasTeam(getCard(keywordSource.cardId), mod.sourceTeam))) continue
 if (!entryActive(state, owner, src, mod, level)) continue
 if (kind === "keywordRevealCount") noteCoverage(mod, "keywordRevealCount")
 else if (kind === "keywordRevealRest") noteCoverage(mod, "keywordRevealRest")
@@ -44,13 +45,14 @@ return total
 }
 
 // E：そのキーワードの「残りを破棄」の置き換え。複数あっても最初に見つかった1つだけ効く
+// （「この効果は重複しない」もこれで満たす）。src は thenRepeat の発生源表示に使う
 export function keywordRevealRestMod(
 state: GameState,
 owner: PlayerId,
 keyword: Keyword,
 keywordSource: CardInstance | null,
-): RevealRestMod | undefined {
-for (const { effect} of activeMods<RevealRestMod>(state, owner, keyword, "keywordRevealRest", keywordSource)) return effect
+): { src: CardInstance; effect: RevealRestMod} | undefined {
+for (const found of activeMods<RevealRestMod>(state, owner, keyword, "keywordRevealRest", keywordSource)) return found
 return undefined
 }
 

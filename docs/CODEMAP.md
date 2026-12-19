@@ -1715,6 +1715,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `keywordSummonRefreshed`（fn）：H：そのキーワードの召喚の exhausted を打ち消して回復状態で召喚するか
 - `summonExhaustedAfterMods`（fn）：moveCards の召喚で実際に疲労状態にするか。summonedBy がキーワード名のときだけ H を読む
 
+## server/src/logic/keywords/keywordSummonReport.ts
+
+- `KeywordThenRepeat`（型）
+- `KeywordWrapReport`（型）
+- `beginKeywordWrap`（fn）
+- `endKeywordWrap`（fn）
+- `noteKeywordSummoned`（fn）：そのキーワードの召喚が実際に起きた（召喚した個体が出た）ことの報告。
+- `noteKeywordThenRepeat`（fn）：残りを手札に加えたことで「もう1度」が決まったことの報告（keywordRevealRest thenRepeat）
+
 ## server/src/logic/keywords/kidoTargetAll.ts
 
 - `applyKidoTargetAll`（fn）：バースト効果の action を書き換えたコピーを返す（元のカードデータは変更しない）

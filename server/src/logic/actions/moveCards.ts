@@ -34,6 +34,7 @@ import { lastMovedOf, recordMoved } from "../record"
 import { fieldMagicCandidates, moveFromFieldMagic } from "../zones/fieldMagic"
 import { moveCardsPicksCandidates, moveWithPicks } from "./moveCardsPicks"
 import { keywordRevealRestMod, summonExhaustedAfterMods } from "../keywords/keywordReveal"
+import { noteKeywordThenRepeat } from "../keywords/keywordSummonReport"
 
 type MoveCards = MoveCardsAction
 // 召喚の枝か（dest で絞って召喚だけの欄を読む。#1466）
@@ -611,8 +612,9 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         if (dest !== "deckTop" && dest !== "deckBottom" && dest !== "deckTopOrBottom" && dest !== "trash" && dest !== "hand") return
         // §4.2 E：キーワードの「残りを破棄」は、継続効果があれば pick に合うカードだけ行き先を置き換える
         if (dest === "trash" && !isSummonMove(action) && action.keyword !== undefined && zone.cardIds.length > 0) {
-            const mod = keywordRevealRestMod(state, owner, action.keyword, self)
-            if (mod) {
+            const found = keywordRevealRestMod(state, owner, action.keyword, self)
+            if (found) {
+                const mod = found.effect
                 const matching = zone.cardIds.filter((id) => matchesPick(id, mod.pick, undefined, ctx.sourceCardId, state, zone.pid))
                 if (matching.length > 0) {
                     const destLabel = mod.dest === "hand" ? "手札に加える" : "デッキの上に戻す"
@@ -636,6 +638,14 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                             log(state, `${state.players[zone.pid].name}は残り${rest.length}枚をトラッシュに置いた。`)
                         }
                         zone.cardIds = matching
+                        // 置き換えが起きたら「もう1度」を包みへ報告する（判定は keywordRepeatAfter。
+                        // もう1度の発揮の中では repeatDone が付いていて、さらに起きない）
+                        if (mod.thenRepeat && !action.repeatDone) {
+                            noteKeywordThenRepeat(state, owner, action.keyword, self?.instanceId, {
+                                sourceInstanceId: found.src.instanceId,
+                                sourceCardId: found.src.cardId,
+                            })
+                        }
                         ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: mod.dest })
                         return
                     }

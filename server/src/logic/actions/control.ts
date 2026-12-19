@@ -1387,8 +1387,9 @@ const burstMagicFreeOrThenPayHandler: ActionHandler<"burstMagicFreeOrThenPay"> =
 const remainOnFieldSelfHandler: ActionHandler<"remainOnFieldSelf"> = (ctx, action) => {
     const { state, owner, self, sourceName } = ctx
     if (!self || !isTrashWaiting(self)) return
-    stayOnFieldRevived(state, owner, self, action.rested)
-    log(state, `${sourceName}は${action.rested ? "疲労" : "回復"}状態でフィールドに残った。`)
+    const rested = action.rested === "keep" ? self.isRested : action.rested
+    stayOnFieldRevived(state, owner, self, rested)
+    log(state, `${sourceName}は${rested ? "疲労" : "回復"}状態でフィールドに残った。`)
 }
 
 const suppressOpponentBurstHandler: ActionHandler<"suppressOpponentBurst"> = (ctx, action) => {
