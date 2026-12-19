@@ -55,6 +55,7 @@ export const KEYWORD_ENTRY_AXES: Partial<Record<Keyword, KeywordEntryAxes>> = {
     armor: { axes: ["colors", "colorsFrom"], exactlyOneOf: [["colors", "colorsFrom"]], colorsFromValues: ["opponentFieldSymbols"] },
     heavyArmor: { axes: ["colors", "colorsFrom"], exactlyOneOf: [["colors", "colorsFrom"]], colorsFromValues: ["opponentFieldSymbols", "selfColors"] },
     superArmor: { axes: ["colors", "colorsFrom"], exactlyOneOf: [["colors", "colorsFrom"]], colorsFromValues: ["selfColors"] },
+    superHeavyArmor: { axes: ["colors"], required: ["colors"] },
     // count＝指定数（省略時は読み手が1として扱う）
     bofu: { axes: ["count"] },
     kyoshu: { axes: ["count"] },
@@ -91,6 +92,7 @@ export const KEYWORD_GRANT_AXES: Partial<Record<Keyword, KeywordEntryAxes>> = {
     armor: { axes: ["colors"], required: ["colors"] },
     heavyArmor: { axes: ["colors"], required: ["colors"] },
     superArmor: { axes: ["colors"], required: ["colors"] },
+    superHeavyArmor: { axes: ["colors"], required: ["colors"] },
     kyoka: { axes: ["kyoka", "exceptUltimate"], required: ["kyoka"], requires: { exceptUltimate: "kyoka" } },
     bofu: { axes: ["count"] },
     kyoshu: { axes: ["count"] },
@@ -99,12 +101,13 @@ export const KEYWORD_GRANT_AXES: Partial<Record<Keyword, KeywordEntryAxes>> = {
 }
 
 // 期間つき付与（timedContent の type:"keyword"）の軸。colors を読むのは
-// hasArmorAgainst／hasSuperArmorAgainst だけで、重装甲の期間つき付与は色が読まれない
+// hasArmorAgainst／hasSuperArmorAgainst／hasSuperHeavyArmorAgainst だけで、重装甲の期間つき付与は色が読まれない
 // （heavyArmorColorsGranted は継続付与と静的エントリからしか再構築されない）。
 // count を読むのは kyoshuLimitOf と bunsan の指定数判定
 export const TIMED_KEYWORD_AXES: Partial<Record<Keyword, KeywordEntryAxes>> = {
     armor: { axes: ["colors"], required: ["colors"] },
     superArmor: { axes: ["colors"], required: ["colors"] },
+    superHeavyArmor: { axes: ["colors"], required: ["colors"] },
     kyoshu: { axes: ["count"] },
     bunsan: { axes: ["count"] },
 }

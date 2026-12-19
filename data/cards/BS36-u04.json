@@ -1,0 +1,266 @@
+[
+  {
+    "cardId": "BS36-007",
+    "name": "五賢龍帝ハドリアヌス",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "blue"
+    ],
+    "family": [
+      "龍帝",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red",
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのスピリットカードはコスト5として召喚できる。\nLv1･Lv2『このスピリットの召喚時』\n本来のコストを支払って召喚したとき、自分の手札/トラッシュにあるネクサスカード3枚までを、コストを支払わずに配置する。\nLv2\nカード名に「五賢龍帝」と入っている自分のスピリットすべてを、そのスピリットが持つ最高Lvとして扱う。",
+    "effects": [
+      {
+        "id": "BS36-007-e1",
+        "kind": "optionalSummonCost",
+        "levels": null,
+        "setTo": 5
+      },
+      {
+        "id": "BS36-007-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "paidOriginalCost": true
+        },
+        "action": {
+          "type": "deployNexus",
+          "from": "hand",
+          "alsoFrom": "trash",
+          "count": 3,
+          "optional": true
+        }
+      },
+      {
+        "id": "BS36-007-e3",
+        "kind": "levelAs",
+        "levels": [
+          2
+        ],
+        "target": "ownSpiritsAll",
+        "treatAs": "max",
+        "nameContains": "五賢龍帝"
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-009",
+    "name": "五賢龍帝ネルウァ",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "green"
+    ],
+    "cost": 9,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "green"
+    ],
+    "family": [
+      "龍帝",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red",
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのスピリットカードはコスト5として召喚できる。\nLv1･Lv2『このスピリットの召喚時』\n本来のコストを支払って召喚したとき、相手のスピリットすべてを疲労させる。\nLv2『このスピリットのアタック時』\n相手の合体しているブレイヴ1つを破壊する。\nまたは、相手のネクサス1つを破壊する。",
+    "effects": [
+      {
+        "id": "BS36-009-e1",
+        "kind": "optionalSummonCost",
+        "levels": null,
+        "setTo": 5
+      },
+      {
+        "id": "BS36-009-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "paidOriginalCost": true
+        },
+        "action": {
+          "type": "exhaust",
+          "count": 1,
+          "all": true
+        }
+      },
+      {
+        "id": "BS36-009-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "相手の合体しているブレイヴ1つを破壊する",
+              "actions": [
+                {
+                  "type": "destroyBrave"
+                }
+              ]
+            },
+            {
+              "label": "相手のネクサス1つを破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "nexus": "only",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS36-010",
+    "name": "五賢龍帝トラヤヌス",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "yellow"
+    ],
+    "cost": 10,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "yellow"
+    ],
+    "family": [
+      "龍帝",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "red",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのスピリットカードはコスト5として召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n本来のコストを支払って召喚したとき、カード名に「五賢龍帝」と入っている自分のスピリット1体につき、自分のトラッシュのコア1個を自分のライフに置く。\n(ライフは最大5まで)\nLv3『このスピリットのアタック時』\n相手のスピリット1体を指定してアタックできる。",
+    "effects": [
+      {
+        "id": "BS36-010-e1",
+        "kind": "optionalSummonCost",
+        "levels": null,
+        "setTo": 5
+      },
+      {
+        "id": "BS36-010-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "paidOriginalCost": true
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "trash",
+          "to": "life",
+          "count": 1,
+          "countCounter": {
+            "ownNameIncludes": "五賢龍帝"
+          },
+          "maxLife": 5
+        }
+      },
+      {
+        "id": "BS36-010-e3",
+        "kind": "constraint",
+        "levels": [
+          3
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any"
+        }
+      }
+    ]
+  }
+]

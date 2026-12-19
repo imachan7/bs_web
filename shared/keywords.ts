@@ -158,6 +158,8 @@ export const KEYWORD_REGISTRY = {
     superArmor: { label: "超装甲", grant: "engine", vfx: { caption: "指定色の効果無効（アルティメット込み）", color: "#EDF3F8", style: "shield" } },
     // 【覚醒】とは別枠だが「【覚醒】を持つ」参照には含まれる（2026-08-25 ユーザー確認。KEYWORD_INCLUDES）
     superAwaken: { label: "超覚醒", grant: "engine", vfx: { caption: "コア集結・回復", color: "#E6A635", style: "awaken" } },
+    // BS36（Q5950）。【装甲】【重装甲】【超装甲】とは別枠。相手の指定色の全カード種別（スピリット/アルティメット/ブレイヴ/ネクサス/マジック）の効果を受けない
+    superHeavyArmor: { label: "超重装甲", grant: "engine", vfx: { caption: "指定色の全効果無効", color: "#F2F7FB", style: "shield" } },
     // 転召の判定はカード静的エントリのみ
     tensho: { label: "転召", grant: "labelOnly", vfx: { caption: "魂の継承召喚", color: "#C78B36", style: "soul" } },
     // 挙動は action:"tosshin"（keywords/tosshin.ts）。最低コスト相手スピリットへの指定アタック＋ブロッカー破壊時の連鎖ブロック（Q5954〜Q5969）

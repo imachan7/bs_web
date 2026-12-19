@@ -6,10 +6,12 @@ import { card } from "../cardDb"
 import {
     canCastMagicBySoulCoreOnly,
     cantSummonByCostDenial,
+    currentSummonCost,
     effectiveCost,
     handAbilityEffectiveCost,
     hasMagicRestriction,
     magicSurcharge,
+    optionalSummonCosts,
     ownFieldSymbolColors,
     selfMillDeckSpec,
     summonSoulCoreDiscount,
@@ -144,6 +146,7 @@ function buildSummonOption(
     fieldCores: number,
     ctx: HandUsageContext | undefined,
     extras: HandOnlySummonExtras,
+    optionalCost?: number,
 ): Extract<HandUsageOption, { kind: "summon" }> {
     const player = board.players[pid]
     const cardId = m.cardId
@@ -162,14 +165,14 @@ function buildSummonOption(
     const soulSokuReady = isSoulSoku && soulInReserve
     const flashSummonable = flashKind === "soku" || soulSokuReady || flashKind === "flashEffect"
 
-    const cost = isSoulSoku ? 1 + soulSokuSurcharge : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin)
+    const cost = isSoulSoku ? 1 + soulSokuSurcharge : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost)
     const minLvCores = minLevelCores(m)
     const need = cost + minLvCores
     const millSpec = m.type === "spirit" || m.type === "brave" || m.type === "ultimate" ? selfMillDeckSpec(board, pid, m, false, zone) : null
     const maxMill = millSpec ? Math.min(millSpec.maxCount, deckCountOf(player)) : 0
     const minCostWithMill =
         maxMill > 0
-            ? effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, undefined, false, false, maxMill)
+            ? effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost, false, false, maxMill)
             : cost
     const soulReserveDiscount = !isSoulSoku && soulInReserve ? summonSoulCoreDiscount(board, pid, m, minCostWithMill, true) : 0
     const soulAnyDiscount =
@@ -186,7 +189,7 @@ function buildSummonOption(
         pendingDenial ??
         (ctx?.summonConditionUnmet ? "召喚条件を満たしていません" : null) ??
         onlyUsableDenial(board, pid, cardId) ??
-        cantSummonByCostDenial(board, pid, m, "hand") ??
+        cantSummonByCostDenial(board, pid, m, "hand", optionalCost !== undefined ? currentSummonCost(board, pid, m, "hand", optionalCost) : undefined) ??
         timingDenial
 
     const oppPayMax = !isSoulSoku ? Math.min(minCostWithMill, oppReservePayAllowance(board, pid, m)) : 0
@@ -206,7 +209,7 @@ function buildSummonOption(
 
     return {
         kind: "summon",
-        label: m.type === "nexus" ? "配置する" : "召喚する",
+        label: optionalCost !== undefined ? `コスト${optionalCost}として召喚する` : m.type === "nexus" ? "配置する" : "召喚する",
         denial,
         usable,
         usableField,
@@ -216,9 +219,11 @@ function buildSummonOption(
         action:
             !isHand
                 ? { type: "summon", handIndex: index, fromTegamoto: true }
-                : extras.resshinsokuReady && !myMainFree
-                  ? { type: "resshinsokuSummon", handIndex: index }
-                  : { type: "summon", handIndex: index },
+                : optionalCost !== undefined
+                  ? { type: "summon", handIndex: index, useOptionalCost: optionalCost }
+                  : extras.resshinsokuReady && !myMainFree
+                    ? { type: "resshinsokuSummon", handIndex: index }
+                    : { type: "summon", handIndex: index },
     }
 }
 
@@ -340,6 +345,11 @@ export function handUsageOptions(
                 altReady,
             }),
         )
+        for (const optCost of optionalSummonCosts(board, m)) {
+            options.push(
+                buildSummonOption(board, pid, handIndex, m, "hand", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS, optCost),
+            )
+        }
     }
 
     // 2. マジック（メイン効果／フラッシュ効果。magicAs のスピリット等も含む）
