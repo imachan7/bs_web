@@ -74,6 +74,19 @@ declare global { interface ActionMode {} }
 // エンジンが中断・再開で運ぶ進行状態の欄。カードデータには書けない（runtimeMode.ts）
 export type Runtime<T> = ActionMode extends { run: true } ? T : never
 
+// 【フレンド】【増食】の解決で起きたことの記録（§4.2 F、#1567）。
+// 包み（keywordResolvedWrap）が1つ作り、内側の revealOpen／moveCards と末尾の
+// keywordResolvedAfter が同じ参照を持つ。開いた札・トラッシュに置かれた札・召喚した個体は
+// それぞれの時点でここへ書き、解決の前後の差分では推し量らない
+// （残りをデッキに戻す修飾や、途中で場を離れた個体でも数えられる）。
+// arrivedInstanceIds はその解決で場に出た個体（召喚・配置）で、発生源から除く分（Q5952）
+export type KeywordResolvedRecord = {
+    openedCardIds: string[]
+    trashedCardIds: string[]
+    summonedInstanceIds: string[]
+    arrivedInstanceIds: string[]
+}
+
 // ブレイヴ召喚の合体先選択の進行（#1476。logic/braveCombineChoice.ts）。
 // "asked"＝合体先の選択待ちからの再開（答えは targetInstanceId）、
 // "spirit"＝選ばずスピリット状態で召喚する（選択済み／効果文で固定）、
@@ -105,6 +118,7 @@ export type MoveCardsCommon = {
     fromEvent?: true
     done?: Runtime<string[]>
     asked?: Runtime<true>
+    keywordResolvedRecord?: Runtime<KeywordResolvedRecord> // 内部用。【フレンド】【増食】の包みが付け、残りをトラッシュに置いた札と召喚した個体を revealRest／revealApplyOne が書く（§4.2 F）
 }
 // count / countCounter / costBudget の「どれか1つは必須」の交差は両枝に掛ける
 export type MoveCardsCount =
@@ -206,7 +220,7 @@ export type EffectAction =
 
  | { type: "destroyDuplicateNames"; choosing?: Runtime<true>; keptIds?: Runtime<string[]>} // カード名1つにつき1体だけ残して残りを破壊する。**どれを残すかは持ち主が選ぶ**（効果文に主語が無いので発生源の持ち主。2026-08-24）。choosing / keptIds は内部フィールド
  | { type: "activateBurstIgnoringCondition"; from: "set" | "revealed" | "hand" | "discarded"; side?: "opponent"; stayInTrash?: true; filter?: CardPick; optional?: true; confirmed?: Runtime<true>; handIndex?: Runtime<number>; cardId?: Runtime<string>; then?: EffectAction; via?: "kido"; thenLevels?: number[]; targetAll?: true; treatOwnLifeAs?: { value: number; nameContains?: string } } // targetAll＝発揮されるバースト効果の対象が1体のとき、その対象をすべてにする（Q5601〜Q5603）。side:"opponent"＋stayInTrash＝この個体の効果で破棄した相手のバーストを自分が発動しトラッシュから移動させない（BS34-054-3・Q5714〜Q5717）
- | { type: "summon"; from: "burst"; optional?: true; confirmed?: Runtime<true>; payCost?: true; exhausted?: true; thenBuffSelf?: number; then?: EffectAction; surchargePrepaid?: Runtime<true>; placeCores?: Runtime<number>; placeSoulCore?: Runtime<true>; tenshoDone?: Runtime<true>; millDeckCount?: Runtime<number>; combineChoice?: Runtime<BraveCombineChoice>} // combineChoice＝ブレイヴの合体先選択の進行（内部用。BraveCombineChoice。#1476）。optional＝「このスピリットカードを召喚できる」の任意召喚（BS28-018）。confirmed は確認済み（内部用）。tenshoDone＝【バースト転召】の転召（対象のコアをボイドへ）まで済んだ印。再開で頭から再実行されても転召とゲートを繰り返さない（内部用）。 then＝スピリットとして召喚できたときだけ、召喚した個体を self として続けて解決する（「その後、〜をこのスピリットに置く」。BS34-X01-1。合体・ネクサス時は thenBuffSelf と同じく解決しない）。 placeCores＝置くコアの選択待ちで選ばれた数（内部用。付いていれば payCost のコストと余分は待ちで払い済み）。 payCost＝通常の召喚コストも支払う（リザーブのみ）。バースト専用：発動中のバーストのカード自身を召喚する（スピリット/ネクサスのみ）。維持コア不足なら不発
+ | { type: "summon"; from: "burst"; optional?: true; confirmed?: Runtime<true>; payCost?: true; exhausted?: true; thenBuffSelf?: number; then?: EffectAction; surchargePrepaid?: Runtime<true>; placeCores?: Runtime<number>; placeSoulCore?: Runtime<true>; tenshoDone?: Runtime<true>; millDeckCount?: Runtime<number>; combineChoice?: Runtime<BraveCombineChoice>; keywordResolvedRecord?: Runtime<KeywordResolvedRecord>} // combineChoice＝ブレイヴの合体先選択の進行（内部用。BraveCombineChoice。#1476）。optional＝「このスピリットカードを召喚できる」の任意召喚（BS28-018）。confirmed は確認済み（内部用）。tenshoDone＝【バースト転召】の転召（対象のコアをボイドへ）まで済んだ印。再開で頭から再実行されても転召とゲートを繰り返さない（内部用）。 then＝スピリットとして召喚できたときだけ、召喚した個体を self として続けて解決する（「その後、〜をこのスピリットに置く」。BS34-X01-1。合体・ネクサス時は thenBuffSelf と同じく解決しない）。 placeCores＝置くコアの選択待ちで選ばれた数（内部用。付いていれば payCost のコストと余分は待ちで払い済み）。 payCost＝通常の召喚コストも支払う（リザーブのみ）。バースト専用：発動中のバーストのカード自身を召喚する（スピリット/ネクサスのみ）。維持コア不足なら不発
 
 
 
@@ -254,7 +268,7 @@ export type EffectAction =
  | { type: "fireShorai" } // 破壊済み（破壊待機中）のスピリットの【招雷】を発揮する（BS25-070-1）。すでに破壊されているので自己破壊はせず手札からの無償召喚だけ行う。対象は誘発が渡すイベント対象（targetInstanceId）
  | { type: "endBattle" } // 今行っているバトルをただちに終了（BP比較・ライフダメージなし。バトル外はno-op）
  | { type: "swapBattler" } // バトルしている自分のスピリット1体を、疲労状態の自分のスピリット1体と入れ替える（テレポートチェンジ。バトル外・使用者がバトル非参加・疲労スピリット不在はno-op）
- | { type: "lifeCrush"; count: number; countCounter?: EffectCounter; countMax?: number; dest?: "trash" | "void"; neverZero?: true; soulChoiceTarget?: Runtime<string> } // 相手のライフのコアcount個を相手のリザーブへ。dest:"trash"は相手のトラッシュ（再利用されないぶんリソースが減る）、"void"はゲームから取り除く。neverZero＝**この効果によっては**相手のライフを0にしない（下限1。このアクション自身だけの下限）。ライフ0以下で勝敗決定
+ | { type: "lifeCrush"; count: number; countCounter?: EffectCounter; countMax?: number; dest?: "trash" | "void"; neverZero?: true; ifNotReduced?: EffectAction; soulChoiceTarget?: Runtime<string> } // 相手のライフのコアcount個を相手のリザーブへ。dest:"trash"は相手のトラッシュ（再利用されないぶんリソースが減る）、"void"はゲームから取り除く。neverZero＝**この効果によっては**相手のライフを0にしない（下限1。このアクション自身だけの下限）。ifNotReduced＝相手のライフが減らなかったときに解決するアクション（【砲撃】BS37-X01）。ライフ0以下で勝敗決定
  | { type: "randomOpponentHandMagicDiscard" } // 内容を見ないで（＝ランダムに）選び、マジックカードならトラッシュへ、それ以外は手札に残す（誰も選ばないので決定的簡略化はしない。SEMANTICS_AUDIT.md §3.14）。手札0枚なら不発
 | { type: "refresh"; recordOnlyRefreshed?: true; target?: "self"; countCounter?: EffectCounter; filter?: TargetFilter; all?: boolean; anySide?: true; count?: number; chosenByPlayer?: true; eventTargetOnly?: true; thenLevelUpThisTurn?: true; thenCantAttackThisTurn?: true; thenBpIfCombined?: number; upTo?: true; kyokaSettled?: Runtime<true>; excludeIds?: Runtime<string[]>} // recordOnlyRefreshed＝実際に状態が変わった（疲労→回復・重疲労→疲労）個体だけを直前の対象として記録する（変わらなければ空を記録。BS31-103-1「この効果で回復したスピリット」）。// excludeIds は内部用（複数体を1体ずつ選ぶ連鎖で選んだ分を除く）。thenBpIfCombined＝回復させた1体が合体スピリットのとき、さらにこのターンの間その1体をBP+する（SJ14-19。回復と同じ action で運ぶ）。 自分のスピリット1体を回復（回復状態も選べる。確定規則298行目）（family は spiritHasFamily 判定＝付与系統も考慮）。eventTargetOnly＝誘発が渡す targetInstanceId だけを回復対象にする（選択しない）。chosenByPlayer は内部フラグ（これが無い targetInstanceId は誘発が渡すイベント対象であって回復対象ではない）。**interactiveTargets ならプレイヤーが選ぶ**（2026-08-23。候補1体なら聞かない）。count＝その体数まで回復（実効BP最大から順。cantAttackThisTurn は付与しない）。all も cantAttackThisTurn を付与しない。upTo の count は上限で、選ばずに終えたら以降も回復させない。thenCantAttackThisTurn＝回復させたそのスピリットはこのターンアタックできない。thenLevelUpThisTurn＝実際に回復させた対象へ levelUpThisTurn と同じ処理を続ける。kyokaSettled は内部用（【強化】の体数加算の判断済み。keywords/kyoka.ts）
 | { type: "swapRested"; filter?: TargetFilter } // 両陣営のスピリットについて疲労状態の回復と回復状態の疲労を同時に行う（Q26587）
@@ -366,7 +380,7 @@ export type EffectAction =
  | { type: "shuffleDeck" } // 自分のデッキをシャッフルする
  | { type: "skipDrawStep" } // このドローステップのドローを行わない（「ドローしないことで」の支払い。step.beforeDraw から呼ぶ）
  | { type: "designate"; picked?: Runtime<PickedTargets>; side?: "own" | "opponent"; filter?: TargetFilter; count?: number; upTo?: true; add?: true; budget?: { by: "bp" | "cost"; amount: number }; chosen?: Runtime<string[]>; awaiting?: Runtime<true>; choosing?: Runtime<true>} // budget＝合計がこの値まで好きなだけ（count は見ない。BSC18-009）。選んだ個体を直前の対象（recordTargets）に書き、後ろの効果は filter.lastTarget で使う。相手側は装甲などの「指定されない」を通す。add＝直前の指定を消さずに足す。chosen／awaiting は内部用
- | { type: "revealOpen"; keyword?: Keyword; declared?: "match"; from?: "ownDeck" | "opponentDeck" | "burst"; count?: number; upTo?: true; countCounter?: EffectCounter; countPer?: { ownColorTotal: Color } | { ownNexuses: true } | { ownSymbols: Color } | { keishoExcluded: true }; countFromSelfLevel?: true; destroySelfIf?: CardPick } // keyword＝どのキーワードの解決中のオープンか（【フレンド】/【増食】のエントリから呼ばれた印。オープンしたカードの openedBy timing:"immediate" をキーワードの選択より先に解決するために運び、修飾 §4.2 も読む。#1563・#1564）。デッキの上からオープンするだけ（バーストならバーストをオープン）。公開ゾーン（GameState.revealedCards）に置き、lastMoved に書く。選ぶ・残りを送るのは moveCards from:"revealed"。upTo＝0〜上限の枚数を持ち主が選ぶ（F27。BSC18-024-2。非対話は上限まで開く）
+ | { type: "revealOpen"; keyword?: Keyword; declared?: "match"; from?: "ownDeck" | "opponentDeck" | "burst"; count?: number; upTo?: true; countCounter?: EffectCounter; countPer?: { ownColorTotal: Color } | { ownNexuses: true } | { ownSymbols: Color } | { keishoExcluded: true }; countFromSelfLevel?: true; destroySelfIf?: CardPick; keywordResolvedRecord?: Runtime<KeywordResolvedRecord> } // keyword＝どのキーワードの解決中のオープンか（【フレンド】/【増食】のエントリから呼ばれた印。オープンしたカードの openedBy timing:"immediate" をキーワードの選択より先に解決するために運び、修飾 §4.2 も読む。#1563・#1564）。デッキの上からオープンするだけ（バーストならバーストをオープン）。公開ゾーン（GameState.revealedCards）に置き、lastMoved に書く。選ぶ・残りを送るのは moveCards from:"revealed"。upTo＝0〜上限の枚数を持ち主が選ぶ（F27。BSC18-024-2。非対話は上限まで開く）
  | { type: "openBothCompareCost"; then: EffectAction } // お互いのデッキの上1枚をオープンし、印刷コストを比べ、自分の方が以上なら then を解決する（BS29-081-1・N6）。どちらかのデッキが0枚ならオープンも比較も then もなし。開いた2枚は then の解決より先に積んだ再開フレーム（returnOpenedToDeckBottom）でそれぞれのデッキの下へ戻す。then は素の timedEffect（if で包まない。Q914・Q915）で書く
  | { type: "openBothSummon"; pick?: CardPick } // お互いのデッキの上1枚を同時にオープンし、条件（既定はスピリットカード）に合うなら相手・自分の順で持ち主が任意に無償召喚する（P15-19-1・N1）。召喚しない・対象外のカードは持ち主のデッキの下へ戻し、両者の召喚時効果はターンプレイヤーの指定順で解決する（Q17965・Q17966）
  | { type: "grantFamilyChoiceAll"; targetFamily: string } // targetFamily持ちが自分のフィールドにも手札にも1枚もなければ不発。あれば全系統から選び、CardInstance.lentChoiceFamily に載せた仮想発生源を積む（lendSelfThisTurnと同じ貸与。以後は familyGrant の familyFromChoice エントリが継続付与する）

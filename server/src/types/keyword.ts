@@ -91,6 +91,8 @@ export type Keyword =
     | "zoushoku" // 増食：十二神皇編。ラベル専用（LABELED_KEYWORDS）。挙動は triggered（onSummon）の sequence（revealOpen 2→moveCards from:"revealed" dest:"summon" summonedBy:"zoushoku"→残り破棄）が持つ（#1557）
     | "shingeki" // 神撃：十二神皇編。ラベル専用（LABELED_KEYWORDS）。挙動は fieldEvent（anySpiritAttacked）の timedEffect blockCost lifeCoreToVoid が持つ（Q6284）
     | "shingun" // 神軍：十二神皇編。ラベル専用（LABELED_KEYWORDS）。手札とトラッシュから系統「神皇」のスピリットカード1枚ずつを無償召喚（Q6285）
+    | "jubaku" // 呪縛：十二神皇編。ラベル専用（LABELED_KEYWORDS）。挙動は step（step:"each", beforeStepAction:true）の removeCores が持つ（Q5937〜Q5939）
+    | "hogeki" // 砲撃：十二神皇編。ラベル専用（LABELED_KEYWORDS）。挙動は triggered（onAttack）の sequence（revealOpen→lifeCrush→moveCards from:"revealed" dest:"hand"）が持つ（Q6063）
     | "hishou" // 飛翔：十二神皇編。ラベル専用（LABELED_KEYWORDS）。封印中のアタック時に自身へ blockableWhileRested を付与し、バトル終了時に1コスト支払うことで回復する（Q5829・Q5830）
 
 // kind:"keywordGrant" で付与できるキーワード（実挙動がエンジン側保持判定か、
