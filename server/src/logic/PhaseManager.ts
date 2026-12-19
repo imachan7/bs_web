@@ -14,6 +14,8 @@ import { applyDeclaredBursts } from "./keywords/burst"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { activeConstraints, coreStepBonusFor, coreStepToLifeActive, countEffectCounter, detachBravesOnLeave, drawStepBonusFor, fireStepTriggers, fireRefreshedSideEvents, refreshLevelAsOverrides, refreshSpirit, resolveAction, returnSpiritToDeckBottom } from "./EffectModules"
 
+import { validateEndTurn } from "./RuleValidator"
+
 const SECOND_MAIN_STEP = false
 
 // 器BJ：カード名条件・コア条件に合う自分のネクサスを、アタックステップの間だけスピリットとして扱う
@@ -626,11 +628,12 @@ export function toAttackPhase(state: GameState): void {
 // ターン終了は区切りごとに進む。誘発が選択待ちを立てたら、そこで止めて「続きはここから」を再開スタックに積む
 // （#437 F1：以前は終了時の誘発の選択待ちを無視して交代・相手のターン開始まで走り、選択と残りの誘発が相手のターンに解決された。
 // 再開も頭からやり直していたので、エンドステップの誘発が2回出うる）
-export type EndTurnStage = "start" | "afterAttackEnd" | "afterEndStep" | "afterTurnEndActions"
+export type EndTurnStage = "start" | "afterAutoAttackEnter" | "afterAttackEnd" | "afterEndStep" | "afterTurnEndActions"
 const END_TURN_STAGES: EndTurnStage[] = ["start", "afterAttackEnd", "afterEndStep", "afterTurnEndActions"]
 
 export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
-    const at = END_TURN_STAGES.indexOf(from)
+    if (from === "afterAutoAttackEnter" && !state.battle && validateEndTurn(state, state.turnPlayer) !== null) return
+    const at = from === "afterAutoAttackEnter" ? 0 : END_TURN_STAGES.indexOf(from)
     if (at < 1) {
         // アタックする／しないに関わらず、アタックステップは必ず経由する（2026-09-17 ユーザー確認。smoke part343）。
         // メインステップから直接ターンを終了したときも、ここでアタックステップへ入って開始時の誘発を出してから
@@ -641,9 +644,10 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
             toAttackPhase(state)
             if (state.winner) return
             if (state.pendingChoice) {
-                pushResumeFrames(state, [{ kind: "endTurn", from: "start" }])
+                pushResumeFrames(state, [{ kind: "endTurn", from: "afterAutoAttackEnter" }])
                 return
             }
+            if (!state.battle && validateEndTurn(state, state.turnPlayer) !== null) return
         }
         // 「アタックステップ終了時」の誘発（紫水晶の森Lv2）。エンドステップへ移る直前に、
         // まだ phase が "attack" のまま発火させる（『自分のアタックステップ』の turn/phase 判定を効かせるため）
