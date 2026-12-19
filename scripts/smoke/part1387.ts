@@ -17,6 +17,7 @@ import { createStartedGame } from "../../server/src/matchSetup"
 import { decksUseSoulCore, moveSoulCore, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance } from "../../server/src/logic/soulCore"
 import { pumpAiSync } from "../../server/src/ai/runner"
 import type { DeckSpec } from "../../server/src/type"
+import { SMOKE_SEED_ENV, formatSoulCoreViolation, installSeededRandom } from "./selfPlayTrace"
 
 const VANILLA = "BS01-002" // ロクケラトプス
 
@@ -158,26 +159,49 @@ console.log("=== 3. ソウルコア有効（soulCore:true）での AI 自己対�
         { label: "BS31赤vsBS31青", p1: bs31RedDeck, p2: bs31BlueDeck },
     ]
 
+    // 種は毎回出す。環境変数で同じ種を渡せば、シャッフルも AI の手も同じ対戦になる（#1670）
+    const seeded = installSeededRandom()
+    console.log(
+        `part1387 自己対戦の乱数の種: ${seeded.seed}` +
+            `（再現: ${SMOKE_SEED_ENV}=${seeded.seed} npx tsx scripts/smoke/part1387.ts）`,
+    )
+    let violated = false
     for (const m of matchups) {
+        if (violated) break
+        const recentMoves: string[] = []
+        const reportIfViolated = (s: GameState, label: string): boolean => {
+            const problem = assertSoulCoreConsistent(s)
+            if (problem === null) return false
+            console.error(formatSoulCoreViolation(s, problem, seeded.seed, recentMoves))
+            assert(false, `毎手不変条件（${label}）: ${problem}`)
+            return true
+        }
         const s = engineCreateGame(`ai-soulcore-${m.label}`, { p1: "AI1", p2: "AI2" }, { p1: m.p1, p2: m.p2 }, "p1", { soulCore: true })
         s.interactiveTargets = true
         runTurnStart(s)
+        if (reportIfViolated(s, `${m.label}:開始`)) {
+            violated = true
+            break
+        }
         checkSoul(s, `${m.label}:開始`)
 
         let total = 0
         let stalled = false
-        while (!s.winner && total < 6000) {
+        while (!s.winner && total < 6000 && !violated) {
             let actedThisRound = 0
             for (const pid of ["p1", "p2"] as PlayerId[]) {
-                if (s.winner) break
+                if (s.winner || violated) break
+                const logBefore = s.log.length
                 const n = pumpAiSync(s, pid, 1)
                 if (n > 0) {
                     actedThisRound += n
                     total += n
-                    const problem = assertSoulCoreConsistent(s)
-                    if (problem !== null) {
-                        assert(false, `毎手不変条件（${m.label} ${total}手目）: ${problem}`)
-                    }
+                    const lines = s.log.slice(logBefore)
+                    recentMoves.push(
+                        `${m.label} ${total}手目 ${pid}: ${lines.length > 0 ? lines.join(" / ") : "(ログなし)"}`,
+                    )
+                    if (recentMoves.length > 30) recentMoves.shift()
+                    violated = reportIfViolated(s, `${m.label} ${total}手目`)
                 }
             }
             if (actedThisRound === 0) {
@@ -185,10 +209,16 @@ console.log("=== 3. ソウルコア有効（soulCore:true）での AI 自己対�
                 break
             }
         }
+        if (violated) break
         assert(!stalled, `AI自己対戦(${m.label})が詰まらず進む（${total}手・ターン${s.turn}）`)
         assert(s.winner !== null, `AI自己対戦(${m.label})が決着する（勝者: ${s.winner ?? "なし"}・${total}手）`)
+        if (reportIfViolated(s, `${m.label}:終了`)) {
+            violated = true
+            break
+        }
         checkSoul(s, `${m.label}:終了`)
     }
+    seeded.restore()
 }
 
 summary()
