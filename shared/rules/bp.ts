@@ -291,6 +291,13 @@ export function checkAuraCondition(
         const atk = battlers(board.players[oppPid]).find((s) => s.instanceId === board.battle?.attackerInstanceId)
         return !!atk && !atk.isRested
     }
+    if (typeof condition === "object" && "ownAttackerMatches" in condition) {
+        const atkId = board.battle?.attackerInstanceId
+        if (atkId === undefined) return false
+        const filter = condition.ownAttackerMatches as unknown as ResolvedTargetFilter
+        const atk = fieldCandidates(player, filter).find((s) => s.instanceId === atkId)
+        return atk !== undefined && matchesTarget(board, sourcePid, atk, filter)
+    }
     // "hasOwnBurstSet"：自分がバーストエリアにカードをセットしている間（docs/design/BURST.md）。
     // 文字列リテラル判定は "in" 演算子より前に置く（プリミティブに in を使うと例外になる）
     if (condition === "hasOwnBurstSet") return player.burstSet

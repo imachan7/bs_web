@@ -2181,5 +2181,110 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS36-052",
+    "name": "癸の爆獣バビレーサー",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "十冠",
+      "爆蒼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『お互いのアタックステップ』\n系統：「爆蒼」を持つ自分のスピリットがアタック/ブロックしたとき、相手のデッキを上から2枚破棄する。\n【封印時】\nLv2『自分のアタックステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットがアタックしている間、相手がバーストを発動するとき、相手はそのカードのコストを支払わなければ発動できない。",
+    "effects": [
+      {
+        "id": "BS36-052-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "ownOnly": true,
+        "levels": [
+          1,
+          2
+        ],
+        "subjectFilter": {
+          "family": "爆蒼"
+        },
+        "action": {
+          "type": "discard",
+          "from": "deck",
+          "side": "opponent",
+          "count": 2
+        }
+      },
+      {
+        "id": "BS36-052-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDeclaredBlock",
+        "levels": [
+          1,
+          2
+        ],
+        "subjectFilter": {
+          "family": "爆蒼"
+        },
+        "action": {
+          "type": "discard",
+          "from": "deck",
+          "side": "opponent",
+          "count": 2
+        }
+      },
+      {
+        "id": "BS36-052-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "allOf": [
+            {
+              "soulCoreIn": {
+                "whose": "own",
+                "zone": "life"
+              }
+            },
+            {
+              "ownAttackerMatches": {
+                "family": [
+                  "神皇",
+                  "十冠"
+                ]
+              }
+            }
+          ]
+        },
+        "constraint": {
+          "type": "burstActivationCost"
+        }
+      }
+    ]
   }
 ]

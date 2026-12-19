@@ -1175,7 +1175,7 @@ function doUseHandAbility(
         // 本文に「〜することで」がある場合は確認を出して断れるようにするため、markPayConfirmed は掛けない（Q1006）
         const boundAction = bindMagicUseId(effect.action, magicUseId)
         const srcType = effect.asSpiritEffect ? "spirit" : card.type
-        resolveAction(state, pid, null, boundAction, undefined, card.colors, srcType, undefined, undefined, cardId)
+        resolveAction(state, pid, null, boundAction, undefined, card.colors, srcType, undefined, undefined, cardId, undefined, undefined, undefined, "accel")
         finishMagicUseOrDefer(state, magicUseId)
         if (effect.timing === "flash") passFlashPriority(state, pid)
         return null
