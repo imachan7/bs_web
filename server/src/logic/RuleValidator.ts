@@ -1,6 +1,7 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
 import { canPayLife, lifeCostQuery } from "./lifeGate"
+import { normalLifeOf } from "./lifeCores"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { SummonPayOffOption } from "../../../shared/summonPayOff"
 import { coreGainAllowed } from "./coreGainCap"
@@ -1497,8 +1498,9 @@ export function validateBlock(
             timedReserveToll += c.count
             continue
         }
-        if (c.cost === "lifeCoreToReserve" && (!c.ultimateOnly || getCard(inst.cardId).type === "ultimate")) {
-            if (state.players[pid].life < c.count || !canPayLife(state, lifeCostQuery(pid, c.count, null, opponentOf(pid)))) return "ライフのコアが足りないためブロックできません"
+        if ((c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid") && (!c.ultimateOnly || getCard(inst.cardId).type === "ultimate")) {
+            const availLife = c.cost === "lifeCoreToVoid" ? normalLifeOf(state, pid) : state.players[pid].life
+            if (availLife < c.count || !canPayLife(state, lifeCostQuery(pid, c.count, null, opponentOf(pid)))) return "ライフのコアが足りないためブロックできません"
         }
         if (c.cost === "fieldCoreToTrash") {
             const tollError = validateFieldCoreBlockToll(state, pid, instanceId, c.count, paySources)

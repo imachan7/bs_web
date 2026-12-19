@@ -134,6 +134,8 @@ export const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
     accel: { label: "アクセル", caption: "手札から使って手元に置く", color: "#E6A635", style: "speed" },
     friend: { label: "フレンド", caption: "オープンして疲労召喚", color: "#E0679A", style: "speed" },
     zoushoku: { label: "増食", caption: "オープンして召喚", color: "#7FB069", style: "speed" },
+    shingeki: { label: "神撃", caption: "ライフ1個ボイドでブロック", color: "#8A4FBF", style: "clash" },
+    shingun: { label: "神軍", caption: "手札とトラッシュから召喚", color: "#8A4FBF", style: "awaken" },
 }
 
 // 攻撃宣言の時点で演出を出すキーワード（優先度順）。アタック宣言そのもので効果が出るものだけ。
