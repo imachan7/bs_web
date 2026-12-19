@@ -4830,5 +4830,218 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS39-031",
+    "name": "新星己獣エアロ・シープ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このスピリットカードは、自分の[未の十二神皇グロリアス・シープ]の効果でデッキから破棄されたとき、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚/アタック時』\n相手のスピリット1体を手札に戻す。\n【封印時】\nLv2･Lv3『相手のアタックステップ』\n自分のデッキが破棄されたとき、破棄されたスピリットカード2枚につき、相手のスピリット/アルティメット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "BS39-031-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "ownEffect",
+        "sourceName": "未の十二神皇グロリアス・シープ",
+        "then": "summonThisSpiritFree",
+        "optional": true
+      },
+      {
+        "id": "BS39-031-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS39-031-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS39-031-e4",
+        "kind": "fieldEvent",
+        "event": "ownDeckMilled",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "countCounter": {
+            "div": [
+              {
+                "lastMilled": {
+                  "cardType": "spirit"
+                }
+              },
+              2
+            ]
+          },
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-034",
+    "name": "ロボロフ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "道化",
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【封印時】\nLv1･Lv2『このスピリットの召喚/アタック時』\n自分のライフの[ソウルコア]と、このスピリットのコア1個を入れ替えることで、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS39-034-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "swapLifeSoulCoreWithSelfCore"
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS39-034-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "swapLifeSoulCoreWithSelfCore"
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ]
   }
 ]

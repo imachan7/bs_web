@@ -789,6 +789,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         a.upTo !== true &&
         a.lowestCost !== true &&
         a.highestCost !== true &&
+        a.highestCores !== true &&
         a.kindSwitch === undefined &&
         a.levelFilter === undefined
     const supportedDestroyAll = (a: EffectAction): boolean =>
@@ -807,6 +808,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         a.upTo !== true &&
         a.lowestCost !== true &&
         a.highestCost !== true &&
+        a.highestCores !== true &&
         a.kindSwitch === undefined
     const supported = (a: EffectAction): boolean => {
         if (a.type === "if") return a.else === undefined && (supportedDestroyBrave(a.then) || supportedNexusDestroy(a.then) || supportedDestroyAll(a.then) || supportedEnemyDestroy(a.then))
