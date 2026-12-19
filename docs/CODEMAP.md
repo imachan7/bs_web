@@ -726,6 +726,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `triggerCounterFree`（fn）
 
+## shared/rules/triggerOrderText.ts
+
+- `triggerOrderEffectText`（fn）
+
 ## shared/rules/triggerSuppression.ts
 
 - `SuppressedKind`（型）：止める対象のカテゴリ。『このスピリットの召喚時』『このブレイヴの召喚時』『このアルティメットの
