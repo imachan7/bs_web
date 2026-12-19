@@ -110,6 +110,7 @@ export type EffectDefTrigger =
               | { selfHasBraveNamed: string } // 発火したスピリット（合体スピリットのホスト）に、このカード名のブレイヴが合体している
               | { selfHasBraveFamily: FamilyFilter } // 同じく、この系統を持つブレイヴが合体している（いずれか。ブレイヴのカード側の系統を見る）
               | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たすとき
+              | { paidOriginalCost: true } // onSummon 限定。軽減・無償・コスト変更なしで本来のコストを支払って召喚したとき（BS37-XX01。Q6084）
       }
     | {
           id: string

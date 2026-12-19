@@ -1358,8 +1358,8 @@ const summonSequenceHandler: ActionHandler<"summonSequence"> = (ctx, action) => 
     if (!self) return
     // triggerOnly：召喚時と「召喚されたとき」の列が止まったあと、召喚時だけを再開する
     if (action.tail) finishSummonSequence(state, owner, self, action.tail)
-    else if (action.triggerOnly) fireSummonTrigger(state, owner, self, action.byFushi === true, undefined, action.byBurst === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true)
-    else fireSummonSequence(state, owner, self, action.byFushi === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.bySokuAction === true, action.soulCoreTrashed === true, action.flashSummonEffectId)
+    else if (action.triggerOnly) fireSummonTrigger(state, owner, self, action.byFushi === true, undefined, action.byBurst === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.paidOriginalCost === true)
+    else fireSummonSequence(state, owner, self, action.byFushi === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.bySokuAction === true, action.soulCoreTrashed === true, action.flashSummonEffectId, action.paidOriginalCost === true)
 }
 
 const summonBatchFlushHandler: ActionHandler<"summonBatchFlush"> = (ctx) => {
