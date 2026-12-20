@@ -25,7 +25,7 @@
     "validate:gaps": "tsx scripts/check-effect-gaps.ts --check && tsx scripts/check-effect-headings.ts",
     "validate:size": "tsx scripts/check-file-size.ts",
     "validate:rules": "bash scripts/check-worker-rules.sh",
-    "validate:candidates": "tsx scripts/check-raw-candidates.ts",
+    "validate:candidates": "tsx scripts/check-raw-candidates.ts && tsx scripts/audit-ui-coverage.ts",
     "validate:images": "tsx scripts/check-card-images.ts",
     "validate:types": "tsx scripts/check-card-types.ts",
     "gaps:report": "tsx scripts/check-effect-gaps.ts",
@@ -41,6 +41,7 @@
     "audit:immunity": "tsx scripts/audit-immunity.ts",
     "audit:paths": "tsx scripts/audit-paths.ts",
     "audit:parity": "tsx scripts/audit-client-server-parity.ts",
+    "audit:ui": "tsx scripts/audit-ui-coverage.ts",
     "audit:spec": "tsx scripts/audit-spec-vs-data.ts",
     "status": "tsx scripts/status.ts",
     "validate:banlist": "tsx scripts/check-banlist.ts"
