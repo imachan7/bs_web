@@ -1,6 +1,6 @@
 // 盤面の出来事（fieldEvent）で起きる誘発の収集と解決。手札を得た・ネクサスを配置したときの通知もここ
 import { emitEffectNoticeFor } from "./effectNotice"
-import { canFireWhileWaiting, isLeaveRelatedTrigger, isReturnWaiting, isTrashWaiting, isVanishWaiting, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
+import { canFireWhileWaiting, isDestroyWaiting, isLeaveRelatedTrigger, isReturnWaiting, isTrashWaiting, isVanishWaiting, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
 import { levelStillMet } from "./levelRecheck"
 import { effectSourceTypeMatches, timedContentsOn } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
@@ -605,6 +605,26 @@ export function fireFieldEventTriggers(
                     if (!ownKillerIds.has(eventInfo.killerInstanceId)) continue
                 }
             }
+            if (effect.bySelfCombinedBraveWhileCombinedEffect) {
+                const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                const combinedBraveIds = new Set(bravesOf(player, host).map((b) => b.instanceId))
+                if (event === "opponentSpiritVanished") {
+                    if (eventInfo?.causeType === undefined || eventInfo.sourceInstanceId === undefined) continue
+                    if (!combinedBraveIds.has(eventInfo.sourceInstanceId)) continue
+                } else if (event === "opponentSpiritDestroyed") {
+                    // バトル破壊は除外し（byOwnEffect 必須）、合体中ブレイヴの【合体時】効果による破壊だけ（SD34-008 Q16808）
+                    if (selfOverride === undefined || isVanishWaiting(selfOverride.inst)) continue
+                    if (eventInfo?.byOwnEffect !== true || eventInfo.ownEffectSourceInstanceId === undefined) continue
+                    if (!combinedBraveIds.has(eventInfo.ownEffectSourceInstanceId)) continue
+                } else {
+                    const msg = `想定外のイベントに対する bySelfCombinedBraveWhileCombinedEffect: ${event}`
+                    if (process.env.NODE_ENV === "production") {
+                        log(state, msg)
+                        continue
+                    }
+                    throw new Error(msg)
+                }
+            }
             if (effect.vanishedBy === "ownerAction" && eventInfo?.ownerAction !== true) continue
             if (effect.vanishedBy === "awaken" && eventInfo?.byAwaken !== true) continue
             // 下のカード1枚につき繰り返す効果は、下のカードが無い消滅では出さない（repeatTimes の既定は1回）
@@ -912,9 +932,9 @@ export function fireFieldEventTriggers(
     ]
 
     // 「〜が破壊されたとき」は、同じ列の「フィールドに残る」が先に解決して破壊が無かったことになれば発揮しない
-    // （RESUME_STACK.md §7 ①。破壊されたカード自身の『破壊時』と同じガード）
+    // （RESUME_STACK.md §7 ①。破壊されたカード自身の『破壊時』と同じガード）。消滅待機から始まる発火は vanishEvent 側で見る
     const destroyGuard =
-        (event === "ownSpiritDestroyed" || event === "opponentSpiritDestroyed") && selfOverride !== undefined && isTrashWaiting(selfOverride.inst)
+        (event === "ownSpiritDestroyed" || event === "opponentSpiritDestroyed") && selfOverride !== undefined && isDestroyWaiting(selfOverride.inst)
             ? selfOverride.inst.instanceId
             : eventInfo?.pendingDestructionOf
     // 「疲労したとき」は、解決する時点で主語のスピリットが疲労状態でなくなっていれば発揮しない（同じ列で先に回復を解決したとき。
@@ -936,7 +956,9 @@ export function fireFieldEventTriggers(
     // この項目が見ているカード（待機の出来事を引く）。破壊の列の項目は見張り先、fieldEvent は破壊の見張り先か主語
     const subjectOf = (e: PoolItem): CardInstance | undefined =>
         e.extra !== undefined
-            ? (e.extra.requiresPendingDestructionOf !== undefined ? findInstanceAnywhere(state, e.extra.requiresPendingDestructionOf) ?? undefined : undefined)
+            ? ((e.extra.requiresPendingDestructionOf ?? e.extra.selfInstanceId) !== null && (e.extra.requiresPendingDestructionOf ?? e.extra.selfInstanceId) !== undefined
+                  ? findInstanceAnywhere(state, (e.extra.requiresPendingDestructionOf ?? e.extra.selfInstanceId)!) ?? undefined
+                  : undefined)
             : destroyGuard !== undefined
               ? findInstanceAnywhere(state, destroyGuard) ?? undefined
               : selfOverride?.inst
@@ -958,8 +980,9 @@ export function fireFieldEventTriggers(
         // 仮想発生源はフィールドに実体が無いので在否を見ない
         skip: (e) =>
             groupOnceUsed(state, groupOnceOf(e)) ||
+            (e.extra !== undefined && e.extra.requiresPendingDestructionOf !== undefined && !isDestroyWaiting(findInstanceAnywhere(state, e.extra.requiresPendingDestructionOf))) ||
             (e.extra === undefined && !isVirtualSource(e.inst) && !extraSources?.some((x) => x.instanceId === e.inst.instanceId) && !isStillOnField(state, pid, e.inst.instanceId)) ||
-            (e.extra === undefined && destroyGuard !== undefined && !(event === "ownNexusDestroyed" && e.effect.alsoOnVanishByOpponent === true) && !isTrashWaiting(findInstanceAnywhere(state, destroyGuard))) ||
+            (e.extra === undefined && destroyGuard !== undefined && !(event === "ownNexusDestroyed" && e.effect.alsoOnVanishByOpponent === true) && !(e.effect.alsoOnVanishByOpponent === true ? isTrashWaiting(findInstanceAnywhere(state, destroyGuard)) : isDestroyWaiting(findInstanceAnywhere(state, destroyGuard)))) ||
             (e.extra === undefined && event === "ownNexusDestroyed" && e.effect.alsoOnVanishByOpponent === true && isTrashWaiting(e.inst)) ||
             (e.extra === undefined && restGuard !== undefined && !restStateHolds(state, restGuard)) ||
             (e.extra === undefined && returnGuard !== undefined && !isReturnWaiting(findInstanceAnywhere(state, returnGuard))) ||
@@ -1032,7 +1055,7 @@ export function fireFieldEventTriggers(
                 actorPid: c.actionPid,
                 levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id },
                 ...(claimsAtResolve(e) ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id, ...(onceKey !== e.effect.id ? { key: onceKey } : {}) } } : {}),
-                ...(destroyGuard !== undefined ? { requiresPendingDestructionOf: destroyGuard } : {}),
+                ...(destroyGuard !== undefined && e.effect.alsoOnVanishByOpponent !== true ? { requiresPendingDestructionOf: destroyGuard } : {}),
                 ...(e.groupOnce !== undefined ? { groupOnce: e.groupOnce } : {}),
                 ...(restGuard !== undefined ? { requiresRestStateOf: restGuard } : {}),
                 ...(returnGuard !== undefined ? { requiresReturnWaitingOf: returnGuard } : {}),
