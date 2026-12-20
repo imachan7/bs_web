@@ -13,20 +13,26 @@ import { matchesFamilyFilter } from "./keywordState"
 import { matchesTarget } from "./targetFilter"
 import { entryActive } from "./effectStop"
 
-export function grantedTargetKinds(board: Board, actorPid: PlayerId, self: CardInstance | null, inUTriggerHit = false, onlyHitOnly = false): ResolvedTargetFilter["alsoKinds"] {
-    if (self === null) return undefined
+// kidoBurstOnly（BS38-005）：自分の【起導】で発動したバースト効果の解決中（inKidoBurst）だけ効く。
+// バースト効果の解決中は self === null のため、kidoBurstOnly の枝だけは self を見ずに判定する
+export function grantedTargetKinds(board: Board, actorPid: PlayerId, self: CardInstance | null, inUTriggerHit = false, onlyHitOnly = false, inKidoBurst = false): ResolvedTargetFilter["alsoKinds"] {
     for (const source of effectSources(board, actorPid)) {
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "targetKindsGrant") continue
-            if (onlyHitOnly && effect.uTriggerHitOnly !== true) continue
             if (!entryActive(board, actorPid, source, effect, currentLevel(source).level)) continue
-            if (effect.uTriggerHitOnly === true && inUTriggerHit !== true) continue
             if (effect.turn === "own" && board.turnPlayer !== actorPid) continue
-            if (effect.sourceFilter !== undefined) {
-                if (!matchesTarget(board, actorPid, self, effect.sourceFilter)) continue
+            if (effect.kidoBurstOnly === true) {
+                if (inKidoBurst !== true) continue
             } else {
-                if (card(self.cardId).type !== "spirit") continue
-                if (effect.sourceFamily === undefined || !matchesFamilyFilter(board, actorPid, self, effect.sourceFamily)) continue
+                if (onlyHitOnly && effect.uTriggerHitOnly !== true) continue
+                if (self === null) continue
+                if (effect.uTriggerHitOnly === true && inUTriggerHit !== true) continue
+                if (effect.sourceFilter !== undefined) {
+                    if (!matchesTarget(board, actorPid, self, effect.sourceFilter)) continue
+                } else {
+                    if (card(self.cardId).type !== "spirit") continue
+                    if (effect.sourceFamily === undefined || !matchesFamilyFilter(board, actorPid, self, effect.sourceFamily)) continue
+                }
             }
             noteCoverage(effect, "targetKindsGrant")
             return { pid: actorPid === "p1" ? "p2" : "p1", kinds: ["spirit", ...effect.kinds] }

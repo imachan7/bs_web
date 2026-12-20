@@ -1380,7 +1380,7 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, sourceCardId, srcColors, srcType, targetInstanceId } = ctx
     const battle = state.battle
     if (action.designatedId !== undefined && action.confirmed) {
-        if (!self || !battle || battle.blockerInstanceId !== null || battle.directedTargetInstanceId !== undefined || battle.attackerInstanceId !== self.instanceId) return
+        if (!self || !battle || battle.blockerInstanceId !== null || (!action.allowRedesignate && battle.directedTargetInstanceId !== undefined) || battle.attackerInstanceId !== self.instanceId) return
         const target = battlers(state.players[opp]).find((c) => c.instanceId === action.designatedId)
         if (!target) return
         battle.directed = true
@@ -1390,7 +1390,7 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
         log(state, `${state.players[owner].name}の${getCard(self.cardId).name}は${getCard(target.cardId).name}を指定してアタックする。`)
         return
     }
-    if (!self || !battle || battle.blockerInstanceId !== null || battle.directedTargetInstanceId !== undefined || battle.attackerInstanceId !== self.instanceId) {
+    if (!self || !battle || battle.blockerInstanceId !== null || (!action.allowRedesignate && battle.directedTargetInstanceId !== undefined) || battle.attackerInstanceId !== self.instanceId) {
         log(state, `${sourceName}：指定してアタックする相手を立てられなかった。`)
         return
     }
@@ -1516,7 +1516,7 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
                 owner,
                 `${sourceName}：指定してアタックする相手のスピリットを選んでください`,
                 candidates.map((c) => c.instanceId),
-                { type: "directAttack", constraint: action.constraint, ...(action.condition !== undefined ? { condition: action.condition } : {}), ...(action.then ? { then: action.then } : {}) },
+                { type: "directAttack", constraint: action.constraint, ...(action.condition !== undefined ? { condition: action.condition } : {}), ...(action.allowRedesignate ? { allowRedesignate: true as const } : {}), ...(action.then ? { then: action.then } : {}) },
                 self,
             )
         }

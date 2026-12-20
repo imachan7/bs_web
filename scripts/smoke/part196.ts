@@ -166,8 +166,10 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             // バトルを成立させる（バトル中でないと印が付かない付与効果のため）。
             // **『ブロック時』の付与は自分がブロック側**なので、そのときだけ向きを入れ替える
             // （向きが逆だと「ブロックした相手のコストが3以下なら」のような条件が読めない）
+            const grantedAction = granted?.["action"] as Record<string, unknown> | undefined
             const blockSide = trigger === "onBlock"
             const foeInst = s.players.p2.field.spirits[0]?.instanceId ?? null
+            // directAttack（指定アタック：SD33-X01【走破】等）はブロック宣言前（blockerInstanceId === null）の『アタック時』にしか立てられない
             s.battle = blockSide
                 ? {
                       attackerInstanceId: foeInst ?? target.instanceId,
@@ -176,12 +178,11 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
                   }
                 : {
                       attackerInstanceId: target.instanceId,
-                      blockerInstanceId: foeInst,
+                      blockerInstanceId: grantedAction?.["type"] === "directAttack" ? null : foeInst,
                       directed: false,
                   }
             refreshLevelAsOverrides(s)
             // 「【暴風】で疲労させた相手を戻す」付与（ヤツノカンゾウ）は、付与先の【暴風】で疲労させた記録が要る
-            const grantedAction = granted?.["action"] as Record<string, unknown> | undefined
             const grantedFilter = grantedAction?.["filter"] as Record<string, unknown> | undefined
             if (grantedAction?.["type"] === "return" && grantedAction["to"] === "hand" && grantedFilter?.["bofuExhausted"] !== undefined && foeInst) {
                 s.bofuExhaustedThisBattle = [{ pid: "p2", instanceId: foeInst, bofuSourceInstanceId: target.instanceId }]
@@ -244,6 +245,12 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
                 if ((entry["condition"] as Record<string, unknown> | undefined)?.["selfHasSoulCore"] === true) {
                     enableSoulCore(s)
                     s.players.p1.soulCore = { zone: "instance", instanceId: srcInst.instanceId }
+                }
+                // 【封印】中（ソウルコアが自分のライフにある間）の付与（SD33-X01-2）は、ソウルコアをライフに置く
+                const soulCoreIn = (entry["condition"] as Record<string, unknown> | undefined)?.["soulCoreIn"] as { whose?: string; zone?: string } | undefined
+                if (soulCoreIn?.zone === "life" && soulCoreIn.whose === "own") {
+                    enableSoulCore(s)
+                    s.players.p1.soulCore = { zone: "life" }
                 }
             }
             refreshLevelAsOverrides(s)
