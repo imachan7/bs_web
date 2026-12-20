@@ -2091,7 +2091,8 @@ const INTERNAL_ACTIONS = (() => {
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
 const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05"])
-const AWAITING_MIGRATION = new Set<string>([])
+// 十二神皇編の揃っていない弾（BS38・BS39 ほか）のカードだけが使う action。カードはまとめ用ブランチにあり、弾が揃って main に入ったら空に戻す（2026-12-20）
+const AWAITING_MIGRATION = new Set<string>(["consecutiveAttack", "godatsu", "openHandToTegamotoAndFireAccels", "simultaneousHandDiscard", "swapLifeSoulCoreWithSelfCore"])
 // standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの。
 // 一覧はここに手写しせず、型宣言（server/src/types/standardAction.ts の StandardOnlyAction）から読む（#1463）
 const STANDARD_ACTIONS = (() => {
