@@ -6,7 +6,7 @@ import { noteCoverage, noteGrantedFrom, noteKeyword } from "../coverage"
 import { timedKeywords } from "./constraints"
 import { effectActiveOnBoard, entryActive } from "./effectStop"
 import { keywordGrantTargetMatches } from "./keywordState"
-import { battlerOwnerOf, currentLevel, effectActiveOn, effectSources, instEffectsSuppressed } from "./level"
+import { battlerOwnerOf, bravesOf, currentLevel, effectActiveOn, effectSources, instEffectsSuppressed } from "./level"
 
 // untargetableByOpponentと異なり範囲効果（destroy{all}/exhaust{all}等）にも効く「効果を受けない」判定。
 // srcType が spirit/magic のときのみ判定する（ネクサスの効果・自分自身の効果は通す。BS04ワルキューレ・ヒルド）
@@ -121,6 +121,57 @@ export function hasSuperArmorAgainst(board: Board, inst: CardInstance, sourceCol
     return false
 }
 
+// 【超重装甲】（BS36・Q5950）。相手の指定色の全カード種別（スピリット/アルティメット/ブレイヴ/ネクサス/マジック）の
+// 効果を受けない。発生源種別の除外は呼び出し側＝resistance.ts の判定表が持つ（全種別を防ぐため除外なし）。
+// 静的・一時付与・合体中ブレイヴ・継続付与（keywordGrant）をすべて board から直接走査する
+export function hasSuperHeavyArmorAgainst(board: Board, inst: CardInstance, sourceColors: Color[] | undefined): boolean {
+    if (sourceColors === undefined || sourceColors.length === 0) return false
+    if (instEffectsSuppressed(inst)) return false
+    const instPid = battlerOwnerOf(board, inst)
+    const level = currentLevel(inst).level
+    const staticSuperHeavy = card(inst.cardId).effects.some(
+        (e) =>
+            e.kind === "keyword" &&
+            e.keyword === "superHeavyArmor" &&
+            effectActiveOnBoard(board, instPid, inst, e, level) &&
+            (e.colors?.some((c) => sourceColors.includes(c)) ?? false),
+    )
+    if (staticSuperHeavy) {
+        noteKeyword(card(inst.cardId).effects, "superHeavyArmor", level)
+        return true
+    }
+    if (timedKeywords(board, inst).some((k) => k.keyword === "superHeavyArmor" && (k.colors?.some((c) => sourceColors.includes(c)) ?? false))) {
+        return true
+    }
+    // 合体中のブレイヴが持つ静的【超重装甲】のホストへの反映
+    for (const brave of bravesOf(board.players[instPid], inst)) {
+        const braveLevel = currentLevel(brave).level
+        for (const effect of card(brave.cardId).effects) {
+            if (effect.kind !== "keyword" || effect.keyword !== "superHeavyArmor") continue
+            if (!entryActive(board, instPid, brave, effect, braveLevel, inst)) continue
+            if (!(effect.colors ?? []).some((c) => sourceColors.includes(c))) continue
+            noteKeyword(card(brave.cardId).effects, "superHeavyArmor", braveLevel)
+            return true
+        }
+    }
+    // 継続付与の【超重装甲】（kind:"keywordGrant" の keyword:"superHeavyArmor"）
+    const instIsUlt = board.players[instPid].field.ultimates.includes(inst)
+    for (const source of effectSources(board, instPid)) {
+        const sourceLevel = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "keywordGrant" || effect.keyword !== "superHeavyArmor") continue
+            if (instIsUlt && !effect.filter?.kinds?.includes("ultimate")) continue
+            if (!instIsUlt && effect.filter?.kinds !== undefined && !effect.filter.kinds.includes("spirit")) continue
+            if (!entryActive(board, instPid, source, effect, sourceLevel)) continue
+            if (!keywordGrantTargetMatches(board, instPid, source, effect, inst)) continue
+            if (!(effect.colors ?? []).some((c) => sourceColors.includes(c))) continue
+            noteCoverage(effect, "keywordGrant")
+            return true
+        }
+    }
+    return false
+}
+
 // 器AJ：instがその時点で実際に持つ【重装甲】の色を列挙する（静的keyword＋heavyArmorColorsGranted。
 // hasHeavyArmorAgainstと同じ元データを「含むか」ではなく「一覧」で返す版。BS13-030リーサルウェポンドラゴン：
 // 「このスピリットが持つ【重装甲】と同じ色」を色ごとに1体ずつ選ぶために使う。重複除去して返す）
@@ -138,19 +189,32 @@ export function heavyArmorColorsOf(inst: CardInstance, board?: Board): Color[] {
 
 // 第3の耐性軸：相手のブレイヴの効果を受けない（kind:"braveImmuneGrant"）。装甲/重装甲とは別枠
 // （BS12_PLAN.md §1 の1と同じ線引き）。scope:"all"は色不問、scope:"matchArmorColors"は
-// **対象自身が持つ【装甲】の色**と一致するときだけ防ぐ（このスピリット自身の装甲色を都度参照する）
+// **対象自身が持つ【装甲】の色**と一致するときだけ防ぐ（このスピリット自身の装甲色を都度参照する）。
+// scope:"matchArmorFamilyColors"は効果名に「装甲」と入っている効果（【装甲】【重装甲】【超装甲】）
+// で指定された色すべて（BS39-RV033）。静的・付与・一時付与のどれで持っていても数える
 export function hasBraveImmuneAgainst(inst: CardInstance, sourceColors: Color[] | undefined, board?: Board): boolean {
     if (inst.braveImmuneAll) return true
-    if (inst.braveImmuneMatchArmorColors) {
+    const family = inst.braveImmuneMatchArmorFamilyColors === true
+    if (inst.braveImmuneMatchArmorColors || family) {
         if (sourceColors === undefined || sourceColors.length === 0) return false
+        if (instEffectsSuppressed(inst)) return false
+        const keywords = family ? ["armor", "heavyArmor", "superArmor"] : ["armor"]
         const level = currentLevel(inst).level
         const ownArmorColors: Color[] = []
-        for (const e of card(inst.cardId).effects) {
-            if (e.kind !== "keyword" || e.keyword !== "armor") continue
-            if (!(board !== undefined ? effectActiveOnBoard(board, battlerOwnerOf(board, inst), inst, e, level) : effectActiveOn(inst, e, level))) continue
-            for (const c of e.colors ?? []) if (!ownArmorColors.includes(c)) ownArmorColors.push(c)
+        const add = (colors: readonly Color[] | undefined): void => {
+            for (const c of colors ?? []) if (!ownArmorColors.includes(c)) ownArmorColors.push(c)
         }
-        for (const c of inst.armorColorsGranted ?? []) if (!ownArmorColors.includes(c)) ownArmorColors.push(c)
+        for (const e of card(inst.cardId).effects) {
+            if (e.kind !== "keyword" || !keywords.includes(e.keyword)) continue
+            if (!(board !== undefined ? effectActiveOnBoard(board, battlerOwnerOf(board, inst), inst, e, level) : effectActiveOn(inst, e, level))) continue
+            add(e.colors)
+        }
+        add(inst.armorColorsGranted)
+        if (family) {
+            add(inst.heavyArmorColorsGranted)
+            add(inst.superArmorColorsGranted)
+            if (board !== undefined) for (const k of timedKeywords(board, inst)) if (keywords.includes(k.keyword)) add(k.colors)
+        }
         return ownArmorColors.some((c) => sourceColors.includes(c))
     }
     return false

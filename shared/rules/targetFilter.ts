@@ -69,6 +69,11 @@ export function fieldCandidates(player: Board["players"][PlayerId], filter: Kind
     return [...(kinds.includes("spirit") ? player.field.spirits : []), ...(kinds.includes("ultimate") ? player.field.ultimates : [])]
 }
 
+// ホストに現在シンボル数0のブレイヴが1つ以上合体しているか（BS36 F1。TargetFilter・AuraCondition・triggered・symbolAddGrant で共用）
+export function isCombinedWithSymbollessBrave(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
+    return bravesOf(board.players[ownerPid], inst).some((b) => instanceSymbolCount(b) === 0)
+}
+
 export function matchesTarget(
     board: Board,
     ownerPid: PlayerId,
@@ -142,12 +147,18 @@ export function matchesTarget(
         const maxLevel = card(inst.cardId).levels.reduce((m, lv) => Math.max(m, lv.level), 0)
         if (currentLevel(inst).level >= maxLevel) return false
     }
+    if (filter.isMaxLevel) {
+        const maxLevel = card(inst.cardId).levels.reduce((m, lv) => Math.max(m, lv.level), 0)
+        if (maxLevel === 0 || currentLevel(inst).level < maxLevel) return false
+    }
     // 合体しているか（BS10。docs/design/BRAVE.md）。true=合体スピリット／false=合体していない
     if (filter.combined !== undefined && instIsCombined(inst) !== filter.combined) return false
     // 合体しているブレイヴの系統（ホスト自身の系統は見ない。BS22-067）
     if (filter.braveFamily !== undefined && !bravesOf(board.players[ownerPid], inst).some((b) => matchesFamilyFilter(board, ownerPid, b, filter.braveFamily!))) return false
     // 合体しているブレイヴのカード名（BSC16-023-2。名前扱い込みは cardNameIs）
     if (filter.braveName !== undefined && !bravesOf(board.players[ownerPid], inst).some((b) => cardNameIs(b, filter.braveName!))) return false
+    if (filter.combinedWithSymbollessBrave === true && !isCombinedWithSymbollessBrave(board, ownerPid, inst)) return false
+    if (filter.symbolless === true && instanceSymbolCount(inst) !== 0) return false
     // スピリット状態のブレイヴ＝カード種別がブレイヴで、合体していない個体。
     // 合体中のブレイヴは field.combinedBraves にいて field.spirits の走査に入らないので、
     // ここへ来る時点で「スピリット状態」だが、braveCombined でも二重に確かめておく

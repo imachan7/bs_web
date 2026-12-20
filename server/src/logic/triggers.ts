@@ -16,6 +16,7 @@ import { markPays } from "./actions/pay"
 import { wrapWithRepeat } from "./actions/combinedAttackRepeat"
 import { isResolvedKeyword, wrapKeywordResolved } from "./keywords/keywordResolved"
 import { isRepeatableKeyword, wrapKeywordAction } from "./keywords/keywordRepeat"
+import { bindGrantSourceToAction, type GrantSourceRef } from "./keywords/souha"
 import type {
     CardInstance, EffectAction, EffectDef, GameState, PlayerId,
     ResolvedTargetFilter, ResumeFrame, TimedContent,
@@ -169,6 +170,7 @@ export function fireSummonTrigger(
     // 召喚の時点の値を運ぶ（効果の出口へ回すと、解決時にはバーストの効果の中ではない）
     byBurst: boolean = summonedByBurst(state, owner),
     paidWithSoulCore?: boolean, // 召喚コストの支払いに[ソウルコア]を使った（部品 C。IfCond が読む）
+    paidOriginalCost?: boolean, // 軽減・無償・コスト変更なしで本来のコストを支払って召喚した（BS37-XX01。Q6084）
 ): void {
     // globalConstraint "noSummonTriggerByCost"（BS08共鳴する音叉の塔）：コストが低いスピリットの
     // 『このスピリットの召喚時』効果は発揮されない
@@ -179,7 +181,7 @@ export function fireSummonTrigger(
     // 召喚時効果の中で別のスピリットが召喚されたら積み重ねる。選択待ちで止まったら、handleAction の事後フックが内側から順に閉じる
     ;(state.summonEffectSources ??= []).push({ pid: owner, instanceId: selfInstance.instanceId, cardId: selfInstance.cardId, level: currentLevel(selfInstance).level, cost: getCard(selfInstance.cardId).cost, colors: instColors(selfInstance) })
     state.resolvingSummonTriggerPid = owner
-    fireTrigger(state, owner, selfInstance, "onSummon", undefined, undefined, byFushi, undefined, undefined, onlyEffectIds, undefined, undefined, byBurst, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore)
+    fireTrigger(state, owner, selfInstance, "onSummon", undefined, undefined, byFushi, undefined, undefined, onlyEffectIds, undefined, undefined, byBurst, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore, undefined, paidOriginalCost)
     if (!state.pendingChoice) {
         delete state.resolvingSummonTriggerPid
         finishSummonEffect(state)
@@ -237,6 +239,7 @@ export function fireTrigger(
     blockedByDirectedTarget?: boolean, // onBlocked：このブロックが指定アタックの指定先によるものか（condition.blockedByDirectedTarget の判定に使う。BS30-X01-2 後半）
     paidWithSoulCore?: boolean, // onSummon：召喚コストの支払いに[ソウルコア]を使った（部品 C）
     soulCoreAtLeave?: boolean, // onDestroy／onVanish：破壊／消滅の時点で[ソウルコア]が置かれていた（BS31-021-1）
+    paidOriginalCost?: boolean, // onSummon：軽減・無償・コスト変更なしで本来のコストを支払って召喚した（BS37-XX01）
 ): void {
     // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4）
     if (!canFireWhileWaiting(selfInstance, event)) return
@@ -321,6 +324,7 @@ export function fireTrigger(
                 byFushi,
                 byOpponent,
                 blockedByDirectedTarget,
+                paidOriginalCost,
             })
         ) return false
         if (stopped(printedTrigger(effect, side))) return noteStopped()
@@ -347,7 +351,7 @@ export function fireTrigger(
             return other != null && matchesTarget(state, other.pid, other.inst, g.targetFilter as unknown as ResolvedTargetFilter)
         })
         .map((g): EffectAction => (g.optional ? { type: "grantedTriggerAskInternal", action: g.action } : g.action))
-    const grantedActions: { action: EffectAction; grantId?: string }[] = onlyEffectIds !== undefined || asCard !== undefined ? [] : [
+    const grantedActions: { action: EffectAction; grantId?: string; grantSource?: GrantSourceRef }[] = onlyEffectIds !== undefined || asCard !== undefined ? [] : [
         ...collectGrantedTriggerActions(state, owner, selfInstance, event, targetInstanceId, battleRole, wasAttacker, byOpponent).filter(() => !stopped(event) || noteStopped()),
         ...tempGranted.map((action) => ({ action })),
     ]
@@ -519,8 +523,10 @@ export function fireTrigger(
         for (const g of grantedActions) {
             sink.push({
                 key,
-                // 付与された誘発はエントリ id が無いことがあるので、grantId かアクションの中身で識別する
-                firedKey: `${selfInstance.instanceId}:granted:${g.grantId ?? JSON.stringify(g.action)}`,
+                // 付与された誘発はエントリ id が無いことがあるので、付与元か grantId かアクションの中身で識別する
+                firedKey: g.grantSource !== undefined
+                    ? `${selfInstance.instanceId}:granted:${g.grantSource.instanceId}:${g.grantSource.effectId}`
+                    : `${selfInstance.instanceId}:granted:${g.grantId ?? JSON.stringify(g.action)}`,
                 sourceInstanceId: selfInstance.instanceId,
                 label,
                 run: () => resolveGranted(g),
@@ -677,13 +683,13 @@ function collectGrantedTriggerActions(
     battleRole?: "attacker" | "blocker",
     wasAttacker?: boolean, // onDestroy・onBattleEnd：この個体がアタッカーだったか（resolveOwnDestroyTriggers／fireBattleEndFor から渡す。BS14-032・BS31-044）
     byOpponent?: boolean, // 相手によって破壊されたか（onDestroy限定。granted.condition の selfDestroyedByOpponent が読む。BS30-028-1）
-): { action: EffectAction; grantId?: string }[] {
+): { action: EffectAction; grantId?: string; grantSource?: GrantSourceRef }[] {
     // effectSources()：このターンだけの仮想発生源（マジックが貸した継続効果。BS03ブリッツ）も含める。
     // 破壊後に誘発する『バトル時』破壊されたとき等は、場を離れた直前の状態を見るので、誘発している個体自身も発生源に含める
     // ponytail: 同時に場を離れた別の発生源は拾わない。要るカードが出たら破壊直前の発生源を控える
     const fieldSources = effectSources(state, owner)
     const sources = fieldSources.includes(selfInstance) ? fieldSources : [...fieldSources, selfInstance]
-    const actions: { action: EffectAction; grantId?: string }[] = []
+    const actions: { action: EffectAction; grantId?: string; grantSource?: GrantSourceRef }[] = []
     const grantedBodies = new Set<Keyword>()
     const grantedKidoColors = new Set<string>()
     for (const source of sources) {
@@ -717,6 +723,7 @@ function collectGrantedTriggerActions(
                                 byFushi: undefined,
                                 byOpponent,
                                 blockedByDirectedTarget: undefined,
+                                paidOriginalCost: undefined,
                             })
                         ) continue
                         actions.push({ action: wrapKeywordResolution(e.action, e.keyword, selfInstance) })
@@ -735,13 +742,15 @@ function collectGrantedTriggerActions(
                 if (grantedBodies.has(body) || instHasStaticKeyword(selfInstance, body)) continue
                 grantedBodies.add(body)
             }
+            const grantSource: GrantSourceRef = { instanceId: source.instanceId, effectId: effect.id }
+            const boundAction = bindGrantSourceToAction(effect.granted.action, grantSource)
             if (effect.granted.oncePerTurn === true) {
                 // 付与誘発のターン1回（BS29-X01。Q5189）：受け手個体ごとに、付与エントリの id をキーに記録する。
                 // 使用済みなら候補に出さない（記録と巻き戻しは解決側＝fireTrigger の resolveGranted／grantedFrame）
                 if (isOnceUsed(state, owner, selfInstance, { id: effect.id }, "triggeredUsedTurn")) continue
-                actions.push({ action: wrapKeywordResolution(effect.granted.action, body, selfInstance), grantId: effect.id })
+                actions.push({ action: wrapKeywordResolution(boundAction, body, selfInstance), grantId: effect.id, grantSource })
             } else {
-                actions.push({ action: wrapKeywordResolution(effect.granted.action, body, selfInstance) })
+                actions.push({ action: wrapKeywordResolution(boundAction, body, selfInstance), grantSource })
             }
         }
     }

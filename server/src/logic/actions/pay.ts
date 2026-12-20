@@ -36,9 +36,9 @@ import { gatherPayable } from "./placeCoresGather"
 import { refreshOneOwnCandidates } from "./exhaustRefresh"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "../summon"
 import { fieldCoresSpendable, moveCardCandidates, moveCardsPayable } from "./moveCards"
-import { moveSoulCoreDestinationCandidates, moveSoulCoreFromFilterOk, moveSoulCoreSourceInstance } from "./soulCoreEffects"
+import { moveSoulCoreDestinationCandidates, moveSoulCoreFromFilterOk, moveSoulCoreSourceInstance, swapLifeSoulCoreWithSelfCoreAllowed } from "./soulCoreEffects"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
-import { braveCombineCandidates, combineOwnBraveCandidates } from "../../../../shared/summon"
+import { combineOwnBraveFilteredCandidates, combineOwnBraveHostIds } from "./braveActions"
 import { braveCombineOntoSelfCandidates } from "../../../../shared/rules/activation"
 import { normalReserveOf } from "../soulCore"
 import { bofuCountFor, countEffectCounter, findSpiritAny, millCapBonusFor } from "../EffectModules"
@@ -46,7 +46,7 @@ import { pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestCh
 import { countedAmount } from "../counted"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { fireEffectHasCandidate } from "./fireEffect"
-import { newRecordScope, withMovedProbe } from "../record"
+import { lastTargetsOf, newRecordScope, withMovedProbe } from "../record"
 import { matchesPick } from "./revealAction"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import { deckDiscardKyokaCount } from "./mill"
@@ -81,6 +81,7 @@ function discardPayable(state: GameState, owner: PlayerId, action: Extract<Effec
         const handImmune = pid !== owner && handImmuneFor(state, pid, srcType)
         if (action.from === "handAndTegamoto") return (handImmune ? 0 : p.hand.length) + p.tegamoto.length >= 1
         if (handImmune) return false
+        if (action.downToOrLess !== undefined) return p.hand.length >= 1 && canDiscardHand(state, pid)
         if (action.count === "all") return p.hand.length >= 1 && canDiscardHand(state, pid)
         const n = action.cardTypeFilter ? p.hand.filter((id) => cardIsType(state, pid, getCard(id), action.cardTypeFilter!)).length : p.hand.length
         const need = action.count ?? 1
@@ -96,13 +97,13 @@ function discardPayable(state: GameState, owner: PlayerId, action: Extract<Effec
 // 判定表に載っている type だけが pay の cost/then に書ける（scripts/validate-cards.ts が突き合わせる）
 export const PAYABLE_TYPES = [
     "draw", "discard", "setBurstFromHand", "timedEffect",
-    "bpMinus", "destroy", "return", "removeCores", "refresh",
+    "bpMinus", "destroy", "return", "returnToBurst", "removeCores", "refresh",
     "exhaust",
     "placeCores", "summon",
     "moveCards", "destroyBlockerAfterBattle",
     "lifeCrush", "protectLifeByCostThisTurn",
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
-    "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "treatAsUnblocked", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
+    "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect",
@@ -223,7 +224,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     toTegamoto: (state, owner, _self, action) => {
         if (action.type !== "toTegamoto") return false
-        return action.count === "any" || state.players[owner].hand.filter((id) => matchesPick(id, action.pick, zoneCardCostAs(state, owner, getCard(id), "hand"))).length >= action.count
+        return action.count === "any" || state.players[owner].hand.filter((id) => matchesPick(id, action.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), undefined, state, owner)).length >= action.count
     },
     // バースト条件を無視して発動：セット中のバーストが、filter の盤面に依らない軸（種類・名前など）に合うこと。
     // 払ったスピリットとの関係（maxCostAsPaid・sameColorAsPaid）は、pay が払う個体を選んで値に置き換えてから見る（payHandler）
@@ -256,8 +257,11 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     endBattle: (state) => state.battle !== null,
     // peekOpponentHand：相手の手札が1枚以上あるか
     peekOpponentHand: (state, owner) => state.players[opponentOf(owner)].hand.length >= 1,
+    // godatsu：【強奪】相手の手札が1枚以上あるか
+    godatsu: (state, owner) => state.players[opponentOf(owner)].hand.length >= 1,
+    godatsuResume: () => true,
     peekOpponentBurst: (state, owner) => state.players[opponentOf(owner)].burst !== null,
-    revealHandCard: (state, owner, self, action) => action.type === "revealHandCard" && state.players[owner].hand.some((id) => matchesPick(id, action.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), self?.cardId)),
+    revealHandCard: (state, owner, self, action) => action.type === "revealHandCard" && state.players[owner].hand.some((id) => matchesPick(id, action.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), self?.cardId, state, owner)),
     // 繰り返すバースト効果の中身が、いま解決できるとき（選べる対象がなければ偽）
     repeatBurstEffect: (state, owner, self, _action, srcColors, srcType) => {
         const last = lastBurstAction(state, owner)
@@ -277,6 +281,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     fuuinActivated: () => true,
     // applyAttackLifeDamageInternal：アタックによるライフ減少の[ソウルコア]選択の再開専用（battleResolve.ts）
     applyAttackLifeDamageInternal: () => true,
+    // applyAttackLifeDamageGuardInternal：アタックによるライフ減少の置換ガード選択の再開専用（battleResolve.ts）
+    applyAttackLifeDamageGuardInternal: () => true,
     // accelActivated：アクセルの発揮を伝える内部専用（redirectUsedMagic ハンドラが手元置きの後ろに積む）
     accelActivated: () => true,
     // keywordActivatedInternal：起動効果の解決完了を伝える内部専用（doActivateAbility が末尾に積む）
@@ -311,6 +317,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const head = open < 0 ? action.actions : action.actions.slice(0, open + 1)
         return head.every((a, i) => {
             if (i > 0 && a.type === "destroy" && a.filter?.lastTarget === true) return true
+            // 2手目以降の remainOnFieldSelf（「〜することで〜する。そうしたとき、フィールドに残る」BS35-021 / Q5784）：
+            // 先行アクションが解決できれば支払え、破壊/消滅待機中でなければ残存だけ no-op になる
+            if (i > 0 && a.type === "remainOnFieldSelf") return true
             return canPayResolve(state, owner, self, a, srcColors, srcType, eventTarget)
         })
     },
@@ -336,14 +345,15 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         // 行き先の個体が1体でもあること（ハンドラと同じ候補）
         return moveSoulCoreDestinationCandidates(state, owner, self, action).length > 0
     },
+    swapLifeSoulCoreWithSelfCore: (state, owner, self, action) =>
+        action.type === "swapLifeSoulCoreWithSelfCore" && swapLifeSoulCoreWithSelfCoreAllowed(state.players[owner], self),
     // combineOwnBrave：合体させられるブレイヴと合体先の組が1つでもあること
     // （ブレイヴの候補はハンドラと同じ combineOwnBraveCandidates で見る）。
     // hostSelf は発生源自身への合体だけを見る。通常形はブレイヴごとに合体先候補があるか
     combineOwnBrave: (state, owner, self, action) => {
         if (action.type !== "combineOwnBrave") return false
         if (action.hostSelf) return self !== null && braveCombineOntoSelfCandidates(state, owner, self, action).length > 0
-        const hostOpts = { hostKinds: action.hostKinds, hostUncombinedOnly: action.hostUncombinedOnly }
-        return combineOwnBraveCandidates(state, owner, action).some((sp) => braveCombineCandidates(state, owner, sp.cardId, hostOpts).some((id) => id !== sp.instanceId))
+        return combineOwnBraveFilteredCandidates(state, owner, action).some((sp) => combineOwnBraveHostIds(state, owner, sp, action, self).length > 0)
     },
     // discardUnder：発生源のスピリットの下に count 枚あること（BS19-X02）
     discardUnder: (state, owner, self, action) => action.type === "discardUnder" && self !== null && (self.underCards?.length ?? 0) >= action.count,
@@ -366,8 +376,12 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.target === "event") return eventTarget !== undefined ? findSpiritAny(state, eventTarget) !== null : true
         if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs")) return true
         const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
+        const inKidoBurst = (action as { kidoBurst?: true }).kidoBurst === true
         if (filter.kinds === undefined) {
-            const alsoKinds = grantedTargetKinds(state, owner, self)
+            const alsoKinds = grantedTargetKinds(state, owner, self, false, false, inKidoBurst)
+            if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
+        } else if (inKidoBurst && filter.kinds.includes("spirit")) {
+            const alsoKinds = grantedTargetKinds(state, owner, self, false, true, true)
             if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
         }
         const pids = action.side === "own" ? [owner] : action.side === "both" ? [owner, opponentOf(owner)] : [opponentOf(owner)]
@@ -392,8 +406,12 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.type !== "bpMinus") return false
         const opp = opponentOf(owner)
         const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
+        const inKidoBurst = (action as { kidoBurst?: true }).kidoBurst === true
         if (filter.kinds === undefined) {
-            const alsoKinds = grantedTargetKinds(state, owner, self)
+            const alsoKinds = grantedTargetKinds(state, owner, self, false, false, inKidoBurst)
+            if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
+        } else if (inKidoBurst && filter.kinds.includes("spirit")) {
+            const alsoKinds = grantedTargetKinds(state, owner, self, false, true, true)
             if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
         }
         if (action.all) {
@@ -657,7 +675,7 @@ const anyCapacity = (state: GameState, owner: PlayerId, self: CardInstance | nul
         return ownSideDestroyCandidates(state, owner, self?.instanceId, (cost.filter ?? {}) as unknown as ResolvedTargetFilter).length
     }
     if (cost.type === "toTegamoto" && cost.count === "any") {
-        return Math.min(state.players[owner].hand.filter((id) => matchesPick(id, cost.pick, zoneCardCostAs(state, owner, getCard(id), "hand"))).length, cost.upTo ?? Infinity)
+        return Math.min(state.players[owner].hand.filter((id) => matchesPick(id, cost.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), undefined, state, owner)).length, cost.upTo ?? Infinity)
     }
     return undefined
 }
@@ -706,9 +724,11 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     destroy: "破壊するスピリットがいない",
     simultaneous: "破壊するスピリットがいない",
     moveSoulCore: "移せる[ソウルコア]がない",
+    swapLifeSoulCoreWithSelfCore: "ライフの[ソウルコア]と入れ替えられるコアがない",
     discardUnder: "このスピリットの下のカードが足りない",
     destroyBlockerAfterBattle: "破壊できるブロックしたスピリットがいない",
     return: "デッキに戻すカードがない",
+    returnToBurst: "バーストとしてセットできない",
     removeCores: "移せるコアが足りない",
     moveCoresFromSpirit: "コアを移動できる相手のスピリットがいない",
     placeCores: "置けるコアが足りない",
@@ -806,23 +826,24 @@ function kyoshuCostTargetsSelf(cost: EffectAction): boolean {
     return "target" in cost && cost.target === "self"
 }
 
-// then が払ったスピリットの値（合計コスト・色）を要るか（BS11-076 の budget.atLeast・X13-17-e3 の CardPick）
+// then が払ったスピリットの値（合計コスト・実効BP・色）を要るか（BS11-076 の budget.atLeast・BS36-008 の budget.fromPaidBp・X13-17-e3 の CardPick）
 function needsPaidSpirit(then: EffectAction): boolean {
-    return (then.type === "destroy" && then.budget?.atLeast === "paidCost") ||
+    return (then.type === "destroy" && (then.budget?.atLeast === "paidCost" || (then.budget?.by === "bp" && then.budget.fromPaidBp === true))) ||
         (then.type === "placeCores" && then.from === "paidSpirit") ||
         (then.type === "activateBurstIgnoringCondition" && (then.filter?.maxCostAsPaid === true || then.filter?.sameColorAsPaid === true))
 }
 
-// 払うスピリットの値。合体中はブレイヴを含む合計コストと、ブレイヴの色を含む色（instBaseCost・instColors）
-function paidValuesOf(inst: CardInstance): { cost: number; colors: Color[]; instanceId: string } {
-    return { cost: instBaseCost(inst), colors: instColors(inst), instanceId: inst.instanceId }
+// 払うスピリットの値。合体中はブレイヴを含む合計コスト・実効BP（Q5874）・色（instBaseCost・effectiveBp・instColors）
+function paidValuesOf(state: GameState, owner: PlayerId, inst: CardInstance): { cost: number; bp: number; colors: Color[]; instanceId: string } {
+    return { cost: instBaseCost(inst), bp: effectiveBp(state, owner, inst), colors: instColors(inst), instanceId: inst.instanceId }
 }
 
-// 払ったスピリットの値を then に入れる。"paidCost"・maxCostAsPaid・sameColorAsPaid を数値・色へ置き換えるのはここだけ
-function bindPaidValues(then: EffectAction, paid: { cost: number; colors: Color[]; instanceId: string }): EffectAction {
+// 払ったスピリットの値を then に入れる。"paidCost"・fromPaidBp・maxCostAsPaid・sameColorAsPaid を数値・色へ置き換えるのはここだけ
+function bindPaidValues(then: EffectAction, paid: { cost: number; bp: number; colors: Color[]; instanceId: string }): EffectAction {
     // 払ったスピリットは破壊待機のまま場に残っている。そのコアを instanceId で指して渡す（効果の出口までコアは乗ったまま）
     if (then.type === "placeCores" && then.from === "paidSpirit") return { ...then, from: "destroyed", fromInstanceId: paid.instanceId }
     if (then.type === "destroy" && then.budget?.atLeast === "paidCost") return { ...then, budget: { ...then.budget, atLeast: paid.cost } }
+    if (then.type === "destroy" && then.budget?.by === "bp" && then.budget.fromPaidBp === true) return { ...then, budget: { by: "bp", fromPaidBp: paid.bp } }
     if (then.type === "activateBurstIgnoringCondition" && then.filter !== undefined) {
         const { maxCostAsPaid, sameColorAsPaid, ...rest } = then.filter
         return {
@@ -846,10 +867,11 @@ function paidSpiritCandidates(
     let pool: CardInstance[] = []
     if (cost.type === "destroy" && cost.side === "own") pool = ownSideDestroyCandidates(state, owner, self?.instanceId, (cost.filter ?? {}) as unknown as ResolvedTargetFilter)
     else if (cost.type === "return" && cost.to === "deckBottom" && cost.side === "own") pool = ownSideBounceCandidates(state, owner, self?.instanceId, (cost.filter ?? {}) as unknown as ResolvedTargetFilter, "deckTop")
+    else if (cost.type === "return" && cost.to === "hand" && cost.side === "own") pool = ownSideBounceCandidates(state, owner, self?.instanceId, (cost.filter ?? {}) as unknown as ResolvedTargetFilter, "hand")
     const opp = state.players[opponentOf(owner)].field.spirits
     const oppTotal = opp.reduce((t, sp) => t + instBaseCost(sp), 0)
     return pool.filter((i) => {
-        const paid = paidValuesOf(i)
+        const paid = paidValuesOf(state, owner, i)
         // 「届くまで」の破壊は予算の判定（destroy の CHECKER は「以内」として読む）を通さず、相手の合計で見る
         if (then.type === "destroy" && then.budget?.atLeast === "paidCost") return opp.length > 0 && oppTotal >= paid.cost
         return canPayResolve(state, owner, self, bindPaidValues(then, paid), srcColors, srcType)
@@ -1486,7 +1508,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             return
         }
         paidId = paid.instanceId
-        then = bindPaidValues(action.then, paidValuesOf(paid))
+        then = bindPaidValues(action.then, paidValuesOf(state, owner, paid))
     }
     // ソウルコアの置き先を then に入れる（BS32-062-2・067-2）。置き先は pay が先に選び、
     // cost にはその個体を明示して渡す（moveSoulCore ハンドラで選び直さない）
@@ -1531,25 +1553,29 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     // コストを払って then に進む直前で「ターンに1回」の枠を取る（断った場合はここへ来ない＝消費しない）
     if (action.oncePerTurn === true && self && payOnceKey !== undefined) markOnceUsed(state, owner, self, { id: payOnceKey }, "triggeredUsedTurn")
     const scope = newRecordScope()
+    const resolvedCost: EffectAction =
+        cost.type === "combineOwnBrave" && cost.braveFromLastTarget === true && cost.braveFromLastTargetIds === undefined
+            ? { ...cost, braveFromLastTargetIds: lastTargetsOf(state) }
+            : cost
     // then には「そのスピリット」（イベント対象）、cost には払うと決めた個体を明示する
-    const targetOf = (a: EffectAction): string | undefined => (a === then ? eventTargetId : a === cost ? paidId : undefined)
+    const targetOf = (a: EffectAction): string | undefined => (a === then ? eventTargetId : a === resolvedCost ? paidId : undefined)
     // 【マイユニット】は並べたあと B を解き、そのあと「並べたとき」を発火するので、B は lineUp に渡して解かせる
-    if (cost.type === "lineUp") {
-        ctx.resolve({ ...cost, andThen: then, ...(eventTargetId !== undefined ? { eventTargetId } : {}) })
+    if (resolvedCost.type === "lineUp") {
+        ctx.resolve({ ...resolvedCost, andThen: then, ...(eventTargetId !== undefined ? { eventTargetId } : {}) })
         return
     }
     // コストの placeCores に ifSoulCorePlaced があるとき、ソウルコア誘発は then の後に解決するため andThen で渡す
-    if (!tollCovered && cost.type === "placeCores" && cost.ifSoulCorePlaced !== undefined) {
+    if (!tollCovered && resolvedCost.type === "placeCores" && resolvedCost.ifSoulCorePlaced !== undefined) {
         ctx.resolve(
-            { ...cost, andThen: then, ...(eventTargetId !== undefined ? { eventTargetId } : {}) },
+            { ...resolvedCost, andThen: then, ...(eventTargetId !== undefined ? { eventTargetId } : {}) },
             paidId !== undefined ? { targetInstanceId: paidId } : undefined,
         )
         return
     }
     // 強襲の代替 cost だけ発生源（altSource）を self として解決する（exhaust target:"self" は P055 自身、
     // moveCards の発生源は BS32-051）。then は強襲したスピリット（self）のまま
-    const selfOf = (a: EffectAction): CardInstance | null => (a === cost && altSource !== undefined ? altSource : self)
-    resolveInOrder(state, tollCovered ? [then] : [cost, then], {
+    const selfOf = (a: EffectAction): CardInstance | null => (a === resolvedCost && altSource !== undefined ? altSource : self)
+    resolveInOrder(state, tollCovered ? [then] : [resolvedCost, then], {
         resolve: (a) => {
             state.recordScope = scope
             const target = targetOf(a)
@@ -1571,6 +1597,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
                 action: a,
                 actorPid: owner,
                 recordScope: scope,
+                ...(aSelf === self && sourceCardId !== undefined ? { sourceCardId } : {}),
                 ...(targetOf(a) !== undefined ? { targetInstanceId: targetOf(a)! } : {}),
                 ...(aColors !== undefined ? { sourceColors: aColors } : {}),
                 ...(useBound ? { sourceColorsBound: true as const } : {}),

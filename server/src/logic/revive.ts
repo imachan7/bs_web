@@ -1,5 +1,4 @@
 // 破壊されたときの復活（「フィールドに残る」の確認）・【不死】・デッキ破棄からの無償召喚
-
 import { createSummoned } from "./summonInstance"
 import { placeSummonedOnField } from "./summonPlacement"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
@@ -9,24 +8,24 @@ import { removeCores } from "./coreRemoval"
 import { combinedGateOk, entryActive, hasCombinedEffectsUsable } from "../../../shared/rules/effectStop"
 import { coreGainAllowance, coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
-import { noteCoverage, noteGrantedFrom, noteKeyword } from "../../../shared/coverage"
+import { noteCoverage, noteGrantedFrom } from "../../../shared/coverage"
 import { unknownCondition } from "../../../shared/unknownCondition"
-import { summonSurcharge, trashCardCostAs, zoneCardCostAs } from "../../../shared/cost"
+import { trashCardCostAs, zoneCardCostAs } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { coreZoneChoiceId } from "../../../shared/rules/activation"
-import { askSummonCores, summonCoreOptions, summonPayPlan } from "./summonCores"
-import { askCostPay, askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "./summonSurcharge"
+import { askSummonCores } from "./summonCores"
+import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "./summonSurcharge"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "./lifeGate"
 import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import type { LifeCoreDest } from "./lifeCores"
-import type { CardData, CardInstance, CardType, Color, PendingChoice, DestroyContext, EffectDef, GameState, Phase, PlayerId, ResolvedTargetFilter } from "../type"
+import type { CardInstance, CardType, PendingChoice, DestroyContext, EffectDef, GameState, Phase, PlayerId, ResolvedTargetFilter } from "../type"
 import { millAllowed, noteMilled } from "./zones/mill"
 import { trashUnderCards } from "./zones/underCards"
 import { currentLevel, findInstanceAnywhere, getCard, log, instMinLevelCores, summonMinCores, opponentOf, pushResumeFrames, suspend, findBattler } from "./GameState"
 
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
 import { revertDestroyGroupUsage } from "./triggers"
-import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
+import { fireFieldEventTriggers, notifyHandGained, queueHandReduced } from "./fieldEventTriggers"
 import { checkNexusDeplete, destroySpirit, destroyNexus, tryFreeSummonOnHandDiscard } from "./removal"
 import { returnSpiritToHand } from "./bounce"
 import { destroyDenial } from "./destroyGate"
@@ -40,54 +39,11 @@ import { removeFromField } from "./leaveField"
 import { placeSoulCoreOnSummoned, soulCoreLeavesField } from "./soulCore"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { onDeckInsertAt, onDeckRemoveTop } from "./zones/deckFaceUp"
-
 import { handGainDenial } from "./handGate"
 import { bounceRedirectToDeckBottom } from "./bounceGate"
-import {
-    effectiveCost,
-    ownFieldSymbolColors,
-} from "../../../shared/cost"
-import { cardIsType,
-    canDiscardHand,
-    handImmuneFor,
-    hostsOf,
-    effectActiveAtLevel,
-    effectiveBp,
-    effectSources,
-    hasArmorAgainst,
-    hasHeavyArmorAgainst,
-    spiritHasKeyword,
-    instHasColor,
-    instIsCombined,
-    instIsVanilla,
-    isVirtualSource,
-    instMatchesCostFilter,
-    matchesFamilyFilter,
-    ownFieldOnlyColor,
-    timedPlayerRules,
-    hasGlobalConstraint,
-    activeConstraintsWithSource,
-    zoneSpiritEffectsDisabled,
-    trashCardEffectsDisabled,
-    battlers,
-    instColors,
-    isImajinBrave,
-    isMagicCard,
-    effectSourceTypeMatches,
-    boardResistanceAgainst,
-} from "../../../shared/rules"
-
-import {
-    autoPayPlan,
-    payAutoPlan,
-    payCost,
-    canExhaustNexus,
-    exhaustNexus,
-    exhaustSpirit,
-    fireSummonSequence,
-    resolveAction,
-    resolveTensho,
-} from "./EffectModules"
+import { ownFieldSymbolColors } from "../../../shared/cost"
+import { cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isImajinBrave, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst } from "../../../shared/rules"
+import { canExhaustNexus, exhaustNexus, exhaustSpirit, fireSummonSequence, resolveAction, resolveTensho } from "./EffectModules"
 
 // 「破壊される代わりに復活**できる**」の確認を保留リストへ積む。
 // 破壊はこの時点では行わない（対象は場に残ったまま）。承認・拒否は handleAction の末尾で確認したあと、
@@ -457,239 +413,7 @@ export function destroyedFamiliesOf(inst: CardInstance): string[] {
     return getCard(inst.cardId).family
 }
 
-// 【不死】召喚で実際に払うコスト。このターン最初の1回だけ0になる制約があれば0
-// （BS14-098ダークリボーン。維持コアはここに含まない＝通常どおり要る）
-function fushiCostOf(state: GameState, ownerPid: PlayerId, card: CardData): number {
-    if (timedPlayerRules(state, ownerPid).some((c) => c.type === "freeFushiSummonForPid")) return summonSurcharge(state, ownerPid, card, true)
-    return effectiveCost(state, ownerPid, card, false, [], false, false, false, "trash", undefined, undefined, true)
-}
-
-// 通常のコスト＋維持コアを、リザーブとフィールドのコアで払えるか（支払い元はフィールドも含む。2026-10-15 ユーザー確認）
-function fushiPayable(state: GameState, ownerPid: PlayerId, card: CardData): boolean {
-    return summonCoreOptions(state, ownerPid, card, fushiCostOf(state, ownerPid, card)).length > 0
-}
-
-// kind:"fushiFreeByExhaust"（BS15-064冥府へ続く魔門Lv2）：未疲労のこのネクサスがあれば、
-// カード記載コストが effect.maxCost 以下の【不死】スピリットを、このネクサスを疲労させることで
-// コストを支払わずに召喚できる（維持コアは通常どおり要る）。該当する発生源のinstanceIdを返す
-// （複数あれば最初に見つかったものを使う。決定的簡略化）
-function fushiFreeExhaustSource(state: GameState, ownerPid: PlayerId, card: CardData): string | null {
-    const player = state.players[ownerPid]
-    for (const nexus of player.field.nexuses) {
-        if (nexus.isRested) continue
-        const level = currentLevel(nexus).level
-        const hit = getCard(nexus.cardId).effects.some(
-            // F6：トラッシュにある間のコスト置換で上限を見る
-            (e) => e.kind === "fushiFreeByExhaust" && entryActive(state, ownerPid, nexus, e, level) && (trashCardCostAs(state, ownerPid, card) ?? card.cost) <= e.maxCost,
-        )
-        if (hit) {
-            noteCoverage(getCard(nexus.cardId).effects.find((e) => e.kind === "fushiFreeByExhaust"), "fushiFreeByExhaust")
-        }
-        if (hit) return nexus.instanceId
-    }
-    return null
-}
-
-export function fushiCandidates(
-    state: GameState,
-    ownerPid: PlayerId,
-    destroyedCosts: number[],
-    destroyedFamilies: string[] = [],
-): number[] {
-    // 『お互いのアタックステップ』：アタックステップ以外では発揮しない
-    if (state.phase !== "attack") return []
-    const player = state.players[ownerPid]
-    const found: number[] = []
-    for (let i = 0; i < player.trashCards.length; i++) {
-        const cardId = player.trashCards[i]
-        if (cardId === undefined) continue
-        const card = getCard(cardId)
-        // 【不死】で召喚するのはスピリットに限らない：ブレイヴカードならスピリット状態で場に出る（BS20-X07）
-        if (card.type !== "spirit" && card.type !== "brave") continue
-        if (trashCardEffectsDisabled(state, cardId)) continue
-        const hit = card.effects.some((e) => {
-            if (e.kind !== "keyword" || e.keyword !== "fushi") return false
-            if ((e.triggerCosts ?? []).some((c) => destroyedCosts.includes(c))) return true
-            const triggerFamilies = e.triggerFamilies
-            if (triggerFamilies === undefined) return false
-            const families = Array.isArray(triggerFamilies) ? triggerFamilies : [triggerFamilies]
-            return families.some((f) => destroyedFamilies.includes(f))
-        })
-        if (!hit) continue
-        const maintain = summonMinCores(state, ownerPid, card)
-        // 通常どおりコスト+維持コアを払えるか。払えなくても、未疲労のLv2魔門があり
-        // コストがmaxCost以下なら、維持コアだけで無償召喚の候補になる（BS15-064）
-        const canPayNormally = fushiPayable(state, ownerPid, card)
-        const canPayFree = canPayFreeSummonSurcharge(state, ownerPid, card, maintain) && fushiFreeExhaustSource(state, ownerPid, card) !== null
-        if (!canPayNormally && !canPayFree) continue
-        noteKeyword(getCard(cardId).effects, "fushi")
-        found.push(i)
-    }
-    return found
-}
-
-function suspendFushiSummon(state: GameState, ownerPid: PlayerId, trashIndex: number): void {
-    const cardId = state.players[ownerPid].trashCards[trashIndex]
-    if (cardId === undefined) return
-    const card = getCard(cardId)
-    const player = state.players[ownerPid]
-    const maintain = summonMinCores(state, ownerPid, card)
-    const canPayNormally = fushiPayable(state, ownerPid, card)
-    const freeSource = fushiFreeExhaustSource(state, ownerPid, card)
-    const canPayFree = freeSource !== null && canPayFreeSummonSurcharge(state, ownerPid, card, maintain)
-    // 払える側だけ選択肢に出す（COST_MODEL.md §1：払えない道は提示しない）。
-    // 魔門（BS15-064 Lv2）で無償召喚できないときは、従来どおり「召喚する」1つだけの確認にする
-    const options: string[] = []
-    if (canPayFree) {
-        if (canPayNormally) options.push("コストを支払って召喚する")
-        options.push("魔門を疲労させて無償で召喚する")
-    } else if (canPayNormally) {
-        options.push("召喚する")
-    }
-    if (options.length === 0) return
-    suspend(state, {
-        pid: ownerPid,
-        kind: "option",
-        prompt: canPayFree
-            ? `${card.name}：【不死】でトラッシュから召喚しますか？（通常のコスト${String(fushiCostOf(state, ownerPid, card))}）`
-            : `${card.name}：【不死】でトラッシュからコスト${String(fushiCostOf(state, ownerPid, card))}を支払って召喚しますか？`,
-        candidates: [],
-        options,
-        optional: true,
-        confirm: true,
-        fushiSummon: {
-            pid: ownerPid,
-            cardId,
-            trashIndex,
-            ...(canPayFree ? { freeNexusInstanceId: freeSource } : {}),
-        },
-        action: { type: "noop" },
-        selfInstanceId: null,
-    })
-}
-
-// 【不死】の確認で「召喚する」が選ばれたときの後処理。**コストはここで支払う**
-// 【不死】1枚を解決する。実対戦では「召喚しますか？」の確認を出し、非対話では確認せず召喚する
-// （既存の任意効果と同じ簡略化）。破壊で誘発した効果の列から呼ばれる
-export function fushiSummonOrConfirm(state: GameState, ownerPid: PlayerId, trashIndex: number): void {
-    if (state.interactiveTargets) {
-        suspendFushiSummon(state, ownerPid, trashIndex)
-        return
-    }
-    const cardId = state.players[ownerPid].trashCards[trashIndex]
-    if (cardId === undefined) return
-    const player = state.players[ownerPid]
-    const card = getCard(cardId)
-    const maintain = summonMinCores(state, ownerPid, card)
-    // 非対話（テスト）の既定：味方のコアを削らずに通常どおり払えるならそちらを優先する（召喚時効果も発揮できて得なため）。
-    // そうでなければ、未疲労のLv2魔門があれば無償召喚を使う（BS15-064冥府へ続く魔門）。どちらの道を選ぶかの好みで、払えるかの判定ではない
-    if (autoPayPlan(state, ownerPid, fushiCostOf(state, ownerPid, card) + maintain + summonVoidToll(state, card), true) === null) {
-        const freeSource = fushiFreeExhaustSource(state, ownerPid, card)
-        if (freeSource !== null && canPayFreeSummonSurcharge(state, ownerPid, card, maintain)) {
-            applyFushiSummon(state, { pid: ownerPid, cardId, trashIndex, freeNexusInstanceId: freeSource }, true)
-            return
-        }
-    }
-    applyFushiSummon(state, { pid: ownerPid, cardId, trashIndex })
-}
-
-export function applyFushiSummon(
-    state: GameState,
-    info: NonNullable<PendingChoice["fushiSummon"]>,
-    // true指定時：info.freeNexusInstanceId のネクサスを疲労させ、コストを支払わずに召喚する
-    // （維持コアは通常どおり要る）。召喚時効果は発揮されない（skipOnSummonと同じ印。BS15-064冥府へ続く魔門Lv2）
-    useFree?: true,
-    // 支払い待ち（effectCostPay）で払い済み。維持コアだけリザーブから置く
-    prepaid?: true,
-    // 置くコアの選択待ちで選ばれた数（未指定は最小レベルの数）
-    placeCores?: number,
-    // 置くコアにリザーブの[ソウルコア]を選んだ（#1428）
-    placeSoulCore?: true,
-): void {
-    const player = state.players[info.pid]
-    // 確認を出したあとにトラッシュが動いている可能性があるので、位置が食い違えばカードIDで取り直す
-    const index =
-        player.trashCards[info.trashIndex] === info.cardId
-            ? info.trashIndex
-            : player.trashCards.indexOf(info.cardId)
-    if (index === -1) return
-    const card = getCard(info.cardId)
-    const maintain = placeCores ?? summonMinCores(state, info.pid, card)
-    const freeNexus =
-        useFree && info.freeNexusInstanceId !== undefined
-            ? player.field.nexuses.find((n) => n.instanceId === info.freeNexusInstanceId && !n.isRested)
-            : undefined
-    if (useFree && !freeNexus) {
-        log(state, `${player.name}は魔門を疲労させて【不死】を無償で召喚できなかった。`)
-        return
-    }
-    // 無償（魔門）でも相手の転召の祭壇などの余分は払う（2026-10-15）
-    const cost = freeNexus ? surchargeOwed(state, info.pid, card, false) : fushiCostOf(state, info.pid, card)
-    const voidToll = summonVoidToll(state, card)
-    if (voidToll > player.reserve) {
-        log(state, `${player.name}はボイドにコアを置けず、${card.name}を召喚できなかった。`)
-        return
-    }
-    if (!prepaid) {
-        const payable = summonPayPlan(state, info.pid, cost + maintain + voidToll) !== null
-        if (!payable) {
-            log(state, `${player.name}は【不死】のコストを支払えず、${card.name}を召喚できなかった。`)
-            return
-        }
-        const resume = { type: "trashSummonPaidInternal", via: freeNexus ? "fushiFree" : "fushi", cardId: info.cardId, trashIndex: index, ...(freeNexus ? { freeNexusInstanceId: freeNexus.instanceId } : {}) } as const
-        const asked = askSummonCores(state, info.pid, card, cost, resume, freeNexus !== undefined, false, true)
-            ? true
-            : freeNexus
-            ? askSurchargePay(state, info.pid, card, false, maintain, resume, { declinable: true })
-            : askCostPay(state, info.pid, cost, maintain, `【不死】${card.name}：${cost}コストを支払ってください`, info.cardId, resume, { declineLabel: "発動しない" })
-        if (asked) return
-    }
-    if (takeFromTrash(state, info.pid, index, "effect") === null) return
-    payVoidToll(state, info.pid, card)
-    let placedFromField = 0
-    let soulMaintain = placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
-    if (!prepaid) {
-        const plan = summonPayPlan(state, info.pid, cost + maintain)!
-        ;({ placedFromField, soulMaintain } = payAutoPlan(state, info.pid, cost, maintain, plan))
-    }
-    if (freeNexus) {
-        exhaustSpirit(state, info.pid, freeNexus, { kind: "cost", actorPid: info.pid, sourceType: undefined })
-    } else {
-        // コスト0になる制約は**このターン最初の1回だけ**なので、使ったらここで取り除く（BS14-098）
-        const freeIndex = state.timedEffects.findIndex(
-            (r) => r.target.kind === "player" && r.target.pid === info.pid && r.content.some((c) => c.type === "playerRule" && c.rule.type === "freeFushiSummonForPid"),
-        )
-        if (freeIndex !== -1) state.timedEffects.splice(freeIndex, 1)
-    }
-    // 維持コアはリザーブからスピリットの上へ（無償召喚でも通常どおり要る）
-    player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
-    const inst = createSummoned(state, info.pid, info.cardId, maintain, "trash")
-    if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
-    if (freeNexus) inst.noOnSummon = true
-    // 【不死】持ちは現行データではスピリットのみ。場に出す入口は共通化し、
-    // ブレイヴがこの経路に来たら聞き漏れ検査が拾う（#1476）
-    placeSummonedOnField(state, info.pid, inst)
-    log(
-        state,
-        `${player.name}は【不死】で${card.name}をトラッシュから召喚した。` +
-            (freeNexus ? `（${getCard(freeNexus.cardId).name}を疲労させ、コストを支払わずに）` : `（コスト${String(cost)}）`),
-    )
-    // 「召喚」なので【転召】は通常どおり解決する（無償召喚でも必ず行う。skipOnSummonと同じ規則）
-    if (!state.winner) resolveTensho(state, info.pid, inst, false, true)
-    if (state.winner) return
-    // 魔門を疲労させた無償召喚は、このスピリット自身の召喚時効果だけを止める（inst.noOnSummon。ほかのカードの「召喚されたとき」は出る。RESUME_STACK §6）
-    if (freeNexus) log(state, `${card.name}：『召喚時』効果は発揮されない。`)
-    if (state.pendingChoice) {
-        // 【転召】の途中で中断したら、召喚時効果以降は再開フレームに任せる（doSummon と同じ形）
-        pushResumeFrames(state, [
-            { kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence", byFushi: true } },
-        ])
-        return
-    }
-    // 【不死】も「召喚」なので、召喚時効果だけでなく「自分のスピリットが召喚されたとき」の
-    // フィールド誘発も通常どおり起こす（byFushi=true。BS09-013ミミズクロ／BS09-071イモータルドロー）
-    fireSummonSequence(state, info.pid, inst, true)
-}
+export { applyFushiSummon, fushiCandidates, fushiSummonOrConfirm } from "./keywords/fushi"
 
 // 器AR：BS13-034ミノガメン「相手のデッキ破棄効果で破棄されたこのカードは、コストを支払わずに
 // 召喚できる。さらに、このターンの間、自分のデッキは破棄されない」。「できる」＝任意なので確認を出す
@@ -744,7 +468,7 @@ export function applySpiritMillFreeSummon(
     if (!prepaid) {
         const owed = surchargeOwed(state, info.pid, card, false)
         if (askSummonCores(state, info.pid, card, owed, resume, owed > 0, false, true)) return
-        if (askSurchargePay(state, info.pid, card, false, maintain + summonVoidToll(state, card), resume, { declinable: true })) return
+        if (askSurchargePay(state, info.pid, card, false, maintain + summonVoidToll(state, card, info.pid), resume, { declinable: true })) return
     }
     // 待ちで払い済みのときも、通行料はここでリザーブから払う（待ちが置くコアと一緒に取り置いてある）
     if (prepaid) payVoidToll(state, info.pid, card)
@@ -758,7 +482,7 @@ export function applySpiritMillFreeSummon(
     // 召喚コストは無料だが、Lv1 に要るコアは通常の召喚と同じくリザーブから置く（フィールドのコアで賄えたぶんは除く）
     const cores = soulMaintain ? maintain : Math.min(maintain - placed, player.reserve) + placed
     player.reserve -= cores - placed - (soulMaintain ? 1 : 0)
-    const inst = createSummoned(state, info.pid, info.cardId, cores, "trash")
+    const inst = createSummoned(state, info.pid, info.cardId, cores, "trash", undefined, undefined, info.pid)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     // デッキ破棄からの無償召喚持ちは現行データではスピリットのみ（【不死】と同じ扱い。#1476）
     placeSummonedOnField(state, info.pid, inst)
@@ -1242,6 +966,7 @@ function tryReviveOnDestroy(
                 if (!state.interactiveTargets) {
                     const cardId = player.hand.splice(indices[indices.length - 1]!, 1)[0]!
                     player.trashCards.push(cardId)
+                    queueHandReduced(state, ownerPid, 1)
                     return true
                 }
                 return suspendReviveCostPick(
@@ -1252,6 +977,7 @@ function tryReviveOnDestroy(
             }
             const cardId = player.hand.splice(index, 1)[0]!
             player.trashCards.push(cardId)
+            queueHandReduced(state, ownerPid, 1)
             return true
         }
         if (effect.cost?.millSelfOneMatching) {
@@ -1493,6 +1219,7 @@ function tryReviveOnDestroy(
             const cardId = opp.hand.splice(pick, 1)[0]!
             opp.trashCards.push(cardId)
             log(state, `${opp.name}は手札「${getCard(cardId).name}」を破棄した。`)
+            queueHandReduced(state, oppPid, 1)
             tryFreeSummonOnHandDiscard(state, oppPid, cardId, costSourceType(source), ownerPid)
             return true
         }
@@ -1504,9 +1231,9 @@ function tryReviveOnDestroy(
         if (effect.cost?.trashCardsToHandAll) {
             // PX14-05：自分のトラッシュにある pick に合うカードすべてを手札に戻すことがコスト（最低 min 枚）
             const { pick, min } = effect.cost.trashCardsToHandAll
-            const matched = player.trashCards.filter((id) => matchesPick(id, pick, trashCardCostAs(state, ownerPid, getCard(id))))
+            const matched = player.trashCards.filter((id) => matchesPick(id, pick, trashCardCostAs(state, ownerPid, getCard(id)), undefined, state, ownerPid))
             if (matched.length < min) return false
-            player.trashCards = player.trashCards.filter((id) => !matchesPick(id, pick, trashCardCostAs(state, ownerPid, getCard(id))))
+            player.trashCards = player.trashCards.filter((id) => !matchesPick(id, pick, trashCardCostAs(state, ownerPid, getCard(id)), undefined, state, ownerPid))
             player.hand.push(...matched)
             log(state, `${player.name}はトラッシュのカード${matched.length}枚を手札に戻した。`)
             notifyHandGained(state, ownerPid, matched.length)
@@ -1622,7 +1349,7 @@ function tryReviveOnDestroy(
             return state.players[oppPid].hand.length === 0 || !canDiscardHand(state, oppPid) || handImmuneFor(state, oppPid, costSourceType(source)) ? "相手の手札を破棄できない" : null
         }
         if (cost.discardUnderOne) return (inst.underCards?.length ?? 0) < 1 ? "下のカードがない" : null
-        if (cost.trashCardsToHandAll) return handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect" }) || player.trashCards.filter((id) => matchesPick(id, cost.trashCardsToHandAll!.pick, trashCardCostAs(state, ownerPid, getCard(id)))).length < cost.trashCardsToHandAll.min ? "トラッシュに戻せるカードがない" : null
+        if (cost.trashCardsToHandAll) return handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect" }) || player.trashCards.filter((id) => matchesPick(id, cost.trashCardsToHandAll!.pick, trashCardCostAs(state, ownerPid, getCard(id)), undefined, state, ownerPid)).length < cost.trashCardsToHandAll.min ? "トラッシュに戻せるカードがない" : null
         if (cost.destroySelf) {
             if (!source || isTrashWaiting(source) || !battlers(player).some((s) => s.instanceId === source.instanceId)) return "破壊できない"
             if (destroyDenial(state, { ownerPid: ownerPid, target: source, cause: "effect", actorPid: ownerPid, sourceType: "spirit" }) !== null) return "破壊できない"
@@ -1635,7 +1362,7 @@ function tryReviveOnDestroy(
         }
         if (cost.revealHandCard) {
             const pick = cost.revealHandCard
-            const has = player.hand.some((id) => matchesPick(id, pick, zoneCardCostAs(state, ownerPid, getCard(id), "hand")))
+            const has = player.hand.some((id) => matchesPick(id, pick, zoneCardCostAs(state, ownerPid, getCard(id), "hand"), undefined, state, ownerPid))
             return has ? null : "見せられる手札がない"
         }
         return null

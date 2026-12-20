@@ -12,7 +12,7 @@ import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { findNexus, getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { applyBothSidesRedirectToCandidates, returnNexusToDeckBottom, returnNexusToDeckTop, voidCoreToOwnTrash, bothSidesPids, askPayToNegateIfNeeded, gateTargetedApply, resistanceAgainst, detachBravesOnLeave, findSpiritAny, isResisted, notifyHandGained, pickAnySideByBp, pickAnySideCandidates, pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestChoice, requestUpToChoice, returnNexusToHand, returnSpiritToDeckBottom, markBounce, flushBounces, returnSpiritToDeckTop, returnSpiritToHand, tryInteractiveTargetChoice } from "../EffectModules"
-import { bravesOf, burstZoneChoiceId, countNexusesWeighted, effectiveBp, heavyArmorColorsOf, instColors, hasGlobalConstraint, hasNexusEffectImmunity, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
+import { boardResistanceAgainst, bravesOf, burstZoneChoiceId, countNexusesWeighted, effectiveBp, heavyArmorColorsOf, instColors, hasGlobalConstraint, hasNexusEffectImmunity, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
 import { markNexusBounce } from "../returnMoveOrder"
 import { burstCardIgnoresEffects } from "../keywords/burst"
 import { instBaseCost } from "../../../../shared/rules/level"
@@ -286,7 +286,7 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             return
         }
         // 効果による手札増禁止がフィールドからの手札戻しに掛かるなら発揮しない（BS15-052）
-        const bounceDenied = handGainDenial(state, { pid: opp, from: "field", cause: "effect", srcColors: ctx.srcColors })
+        const bounceDenied = handGainDenial(state, { pid: action.side === "own" ? owner : opp, from: "field", cause: "effect", srcColors: ctx.srcColors })
         if (bounceDenied) {
             log(state, `${sourceName}：${bounceDenied}ため発動しなかった。`)
             return
@@ -328,6 +328,15 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             const found0 = findSpiritAny(state, targetInstanceId)
             if (!found0) {
                 log(state, `${sourceName}の手札戻し：対象がいなかった。`)
+                return
+            }
+            if (action.side === "own") {
+                if (found0.pid !== owner || !matchesTarget(state, owner, found0.inst, filter, self?.instanceId) || bounceDenial(state, owner, found0.inst, "hand") !== null) {
+                    log(state, `${getCard(found0.inst.cardId).name}は${sourceName}の対象条件を満たさない。`)
+                    return
+                }
+                returnSpiritToHand(state, owner, found0.inst, sourceName, action.coresToTrash)
+                recordMoved(state, [found0.inst.cardId])
                 return
             }
             const bounceAttempt = attemptOf(ctx, "bounce", "targeted")
@@ -388,6 +397,23 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
         })()
         // interactive の選択後に再入するときは excludeTarget を落とす（選んだ対象を除外と誤読しないため。destroy・exhaust と同じ）
         const { countPerOpponentNexus: _cpn, excludeTarget: _excludeTarget, ...actionForChoice } = action
+        if (action.ask === true && state.interactiveTargets && pool.length > 0 && action.chosenIds === undefined && action.picked === undefined && action.choosing !== true) {
+            const { ask: _ask, ...confirmed } = actionForChoice
+            suspend(state, {
+                pid: owner,
+                kind: "option",
+                prompt: own
+                    ? `${sourceName}：自分のスピリットを手札に戻しますか？`
+                    : `${sourceName}：相手のスピリットを手札に戻しますか？`,
+                candidates: [],
+                options: ["戻す"],
+                optional: true,
+                confirm: true,
+                action: confirmed,
+                selfInstanceId: self ? self.instanceId : null,
+            })
+            return
+        }
         let ids: string[] | null
         if (state.interactiveTargets) {
             ids = pickTargets(ctx, { ...actionForChoice, count: resolvedCount }, {
@@ -454,7 +480,17 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
         const voidCore = action.to === "hand" ? action.voidCoreToOwnTrashIfOpponent : undefined
         const nexusImmune = hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
         const bounceOne = (pid: PlayerId, nexus: CardInstance): void => {
-            if (nexusImmune) {
+            if (
+                nexusImmune ||
+                boardResistanceAgainst(state, pid, nexus, {
+                    op: "bounce",
+                    scope: "area",
+                    actorPid: owner,
+                    ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                    ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
+                    ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
+                }) !== null
+            ) {
                 log(state, `${getCard(nexus.cardId).name}は${sourceName}の効果を受けなかった（効果を受けない状態）。`)
                 return
             }
@@ -1066,6 +1102,16 @@ const returnToBurstHandler: ActionHandler<"returnToBurst"> = (ctx, action) => {
     const player = state.players[owner]
     if (player.burstSet) {
         log(state, `${sourceName}：バーストが既にセットされているため、発動しなかった。`)
+        return
+    }
+    if (action.target === "self") {
+        if (!self || !battlers(player).some((s) => s.instanceId === self.instanceId) || isTrashWaiting(self)) {
+            log(state, `${sourceName}：バーストとしてセットするスピリットがフィールドにいなかった。`)
+            return
+        }
+        markBounce(state, owner, self, "burst", sourceName)
+        flushBounces(state)
+        recordMoved(state, [self.cardId])
         return
     }
     const filter = action.filter === undefined ? undefined : normalizeFilter(ctx, { filter: action.filter })

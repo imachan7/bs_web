@@ -17,6 +17,12 @@ import { leavesNothingBehind } from "./keywords/bunshin"
 import { destroySpirit } from "./removal"
 import { lastVanishedOf, recordVanished } from "./record"
 
+// removeCores の soulCore（#1608）の受け渡し。exclude＝[ソウルコア]はその場に残す／nonSoulTo＝通常コアだけ行き先を振り替える（[ソウルコア]は本来の行き先へ）
+export interface SoulCoreRemovalOpts {
+    exclude?: true
+    nonSoulTo?: "reserve" | "trash" | "void"
+}
+
 // コアを取り除く原因（#1641）。効果による除去は発生源（種別・色・個体・範囲）を必須で持ち、
 // 入口（removeCores 系）で盤面耐性を見る。自分の効果による移動は ownMove で、
 // 相手限定の耐性を通さないことが型で明示される。コスト支払い・手動操作・ルール処理は
@@ -100,6 +106,7 @@ export function removeCores(
     vanishPayAnswer?: VanishPayAnswer,
     byKagemushaEffect?: boolean,
     onSoulCoreTrashed?: (pid: PlayerId) => void,
+    soulOpts?: SoulCoreRemovalOpts,
 ): number {
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
     const actorPid = cause.actorPid
@@ -122,7 +129,7 @@ export function removeCores(
     // 含めない指定なら、取り除き上限は[ソウルコア]を差し引いた通常コア数
     const soulHere = soulCoreOnInstance(player, inst.instanceId)
     // 通常コアだけでは足りない（全部取るときを含む）なら、聞かずに[ソウルコア]も取る（SOULCORE.md §5）
-    const includeSoulUnit = soulHere && !viaLife && allowed > 0 && (includeSoul === true || count + bonus > allowed - 1)
+    const includeSoulUnit = soulOpts?.exclude !== true && soulHere && !viaLife && allowed > 0 && (includeSoul === true || count + bonus > allowed - 1)
     const soulUnits = includeSoulUnit ? 1 : 0
     const capacity = Math.max(0, allowed - (soulHere && !includeSoulUnit ? 1 : 0))
     const removed = Math.min(count + bonus, capacity)
@@ -132,7 +139,15 @@ export function removeCores(
     if (includeSoulUnit && moveSoulCore(player, { zone: redirectToTrash ? "trash" : "reserve" })) {
         onSoulCoreTrashed?.(ownerPid)
     }
-    if (redirectToTrash) {
+    if (soulOpts?.nonSoulTo !== undefined && !redirectToTrash) {
+        // 通常コアだけ振り替え先へ（[ソウルコア]は上の moveSoulCore でリザーブへ済み）
+        if (soulOpts.nonSoulTo === "trash") player.trashCores += removed - soulUnits
+        else if (soulOpts.nonSoulTo === "reserve") player.reserve += removed - soulUnits
+        log(
+            state,
+            `${player.name}の${getCard(inst.cardId).name}からコア${removed}個を取り除き、[ソウルコア]以外を${soulOpts.nonSoulTo === "void" ? "ボイド" : soulOpts.nonSoulTo === "trash" ? "トラッシュ" : "リザーブ"}に置いた。`,
+        )
+    } else if (redirectToTrash) {
         player.trashCores += removed - soulUnits
         log(
             state,
@@ -176,6 +191,7 @@ export function removeCoresToTrash(
     vanishPayAnswer?: VanishPayAnswer,
     byKagemushaEffect?: boolean,
     onSoulCoreTrashed?: (pid: PlayerId) => void,
+    soulOpts?: SoulCoreRemovalOpts,
 ): number {
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
     const actorPid = cause.actorPid
@@ -195,17 +211,27 @@ export function removeCoresToTrash(
     const soulHere = soulCoreOnInstance(player, inst.instanceId)
     const allowed = effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count + bonus, floorPayAnswer)
     // 通常コアだけでは足りない（全部取るときを含む）なら、聞かずに[ソウルコア]も取る（SOULCORE.md §5）
-    const includeSoulUnit = soulHere && allowed > 0 && (includeSoul === true || count + bonus > allowed - 1)
+    const includeSoulUnit = soulOpts?.exclude !== true && soulHere && allowed > 0 && (includeSoul === true || count + bonus > allowed - 1)
     const soulUnits = includeSoulUnit ? 1 : 0
     const capacity = Math.max(0, allowed - (soulHere && !includeSoulUnit ? 1 : 0))
     const removed = Math.min(count + bonus, capacity)
     inst.cores -= Math.max(0, removed - soulUnits)
     if (includeSoulUnit && moveSoulCore(player, { zone: "trash" })) onSoulCoreTrashed?.(ownerPid)
-    player.trashCores += removed - soulUnits
-    log(
-        state,
-        `${player.name}の${getCard(inst.cardId).name}のコア${removed}個をトラッシュに置いた。`,
-    )
+    if (soulOpts?.nonSoulTo !== undefined) {
+        // 通常コアだけ振り替え先へ（BS38-RVX02《封印中》：[ソウルコア]はトラッシュ、それ以外はボイド）
+        if (soulOpts.nonSoulTo === "trash") player.trashCores += removed - soulUnits
+        else if (soulOpts.nonSoulTo === "reserve") player.reserve += removed - soulUnits
+        log(
+            state,
+            `${player.name}の${getCard(inst.cardId).name}のコア${removed}個を取り除き、[ソウルコア]以外を${soulOpts.nonSoulTo === "void" ? "ボイド" : soulOpts.nonSoulTo === "trash" ? "トラッシュ" : "リザーブ"}に置いた。`,
+        )
+    } else {
+        player.trashCores += removed - soulUnits
+        log(
+            state,
+            `${player.name}の${getCard(inst.cardId).name}のコア${removed}個をトラッシュに置いた。`,
+        )
+    }
     if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
     if (wouldDeplete(state, ownerPid, inst)) {
         if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
@@ -230,7 +256,8 @@ function markVanishByCoreRemoval(state: GameState, inst: CardInstance, actorPid:
     if (w?.kind !== "vanish" || w.coreRemoval !== undefined) return
     const sourceInstanceId = state.currentEffectSource?.pid === actorPid ? state.currentEffectSource.instanceId : undefined
     const extraSourceTypes = state.currentEffectSource?.pid === actorPid ? state.currentEffectSource.extraSourceTypes : undefined
-    w.coreRemoval = { actorPid, ...(srcType !== undefined ? { srcType } : {}), ...(extraSourceTypes !== undefined ? { extraSourceTypes } : {}), ...(sourceInstanceId !== undefined ? { sourceInstanceId } : {}) }
+    const usedVia = state.currentEffectSource?.pid === actorPid ? state.currentEffectSource.usedVia : undefined
+    w.coreRemoval = { actorPid, ...(srcType !== undefined ? { srcType } : {}), ...(extraSourceTypes !== undefined ? { extraSourceTypes } : {}), ...(usedVia !== undefined ? { usedVia } : {}), ...(sourceInstanceId !== undefined ? { sourceInstanceId } : {}) }
     w.levelAtVanish = levelBefore
     recordVanished(state, [...lastVanishedOf(state), inst.instanceId])
 }

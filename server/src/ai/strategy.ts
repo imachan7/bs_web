@@ -89,7 +89,12 @@ function isUltimateCoreCard(card: CardData): boolean {
 }
 
 function isControlCard(card: CardData): boolean {
-    if (hasKeyword(card.cardId, "armor") || hasKeyword(card.cardId, "heavyArmor") || hasKeyword(card.cardId, "superArmor")) {
+    if (
+        hasKeyword(card.cardId, "armor") ||
+        hasKeyword(card.cardId, "heavyArmor") ||
+        hasKeyword(card.cardId, "superArmor") ||
+        hasKeyword(card.cardId, "superHeavyArmor")
+    ) {
         return true
     }
     return anyNode(
@@ -233,7 +238,8 @@ export function classifyInstanceRole(view: GameView, me: PlayerId, inst: CardIns
             activeConstraints(view, me, inst).some((c) => c.type === "canBlockWhileRested") ||
             instHasTriggerEffect(inst, "onBlock") ||
             spiritHasKeyword(view, me, inst, "heavyArmor") ||
-            spiritHasKeyword(view, me, inst, "superArmor")
+            spiritHasKeyword(view, me, inst, "superArmor") ||
+            spiritHasKeyword(view, me, inst, "superHeavyArmor")
         if (hasWall) return "wall"
     }
 

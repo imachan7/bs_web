@@ -19,13 +19,14 @@ const run = (script: string, ...args: string[]): string =>
 
 // BSC15〜BSC19 は単位表が1枚（BSC_UNITS.md）で、単位名に弾の接頭辞が付く（例 BSC16-u01）
 const unitsFile = fs.existsSync(path.join(design, `${set}_UNITS.md`)) ? `${set}_UNITS.md` : "BSC_UNITS.md"
+const sharedBsc = unitsFile === "BSC_UNITS.md"
 const units = fs.readFileSync(path.join(design, unitsFile), "utf8").split("\n")
 const row = units.find((l) => l.startsWith(`| ${unit} `) || l.startsWith(`| ${set}-${unit} `))
 if (row === undefined) throw new Error(`${unit} が ${unitsFile} に無い`)
 const cols = row.split("|")
 // 単位表の列の並びは表ごとに違う（BSC20_24 は表名・カード・枚数・依存）ので、行全体から拾う
-const ids = [...row.matchAll(/[A-Z]+[0-9]+-[A-Z]?[0-9]+/g)].map((m) => m[0])
-const parts = [...cols.slice(2).join("|").replace(/[A-Z]+[0-9]+-[A-Z]?[0-9]+/g, "").matchAll(/\b[FN][0-9]+\b/g)].map((m) => m[0])
+const ids = [...row.matchAll(/[A-Z]+[0-9]+-[A-Z]*[0-9]+/g)].map((m) => m[0])
+const parts = [...cols.slice(2).join("|").replace(/[A-Z]+[0-9]+-[A-Z]*[0-9]+/g, "").matchAll(/\b[FN][0-9]+\b/g)].map((m) => m[0])
 type StagingCard = { cardId: string; name: string; type: string; cost: number; effect?: string }
 const readStaging = (s: string): StagingCard[] =>
     fs.existsSync(path.join(__dirname, `../data/staging/${s}.json`))
@@ -33,7 +34,7 @@ const readStaging = (s: string): StagingCard[] =>
         : []
 // 単位に他弾のカードが混ざることがある（BSC17-u03 の BSC15-007、CP14-X09 等）ので、
 // BSC のときは BSC15〜BSC19 の staging を全部読む
-const stagingSets = set.startsWith("BSC") ? [...new Set(["BSC15", "BSC16", "BSC17", "BSC18", "BSC19", ...ids.map((id) => id.split("-")[0]!)])] : [set]
+const stagingSets = sharedBsc ? [...new Set(["BSC15", "BSC16", "BSC17", "BSC18", "BSC19", ...ids.map((id) => id.split("-")[0]!)])] : [set]
 const staging = stagingSets.flatMap(readStaging)
 const groups = [...new Set([set, ...ids.map((id) => id.split("-")[0]!)])]
     .filter((s) => fs.existsSync(path.join(__dirname, `../data/staging/${s}.json`)))
@@ -42,7 +43,7 @@ const groups = [...new Set([set, ...ids.map((id) => id.split("-")[0]!)])]
 const section = (text: string, head: RegExp, id: string): string =>
     text.split(head).find((s) => s.startsWith(`${id} `))?.trimEnd() ?? ""
 const plans = fs.readdirSync(design)
-    .filter((f) => (set.startsWith("BSC") && !set.includes("_") ? /^BSC1[5-9]_PLAN_/.test(f) : f.startsWith(`${set}_PLAN_`)))
+    .filter((f) => (sharedBsc ? /^BSC1[5-9]_PLAN_/.test(f) : f.startsWith(`${set}_PLAN_`)))
     .map((f) => fs.readFileSync(path.join(design, f), "utf8")).join("\n")
 
 // 「既存で書ける」の表は節の番号で引く（この単位のカードの節が出てくる行だけ）
@@ -79,4 +80,4 @@ fs.unlinkSync(tmp)
 console.log(`\n${rules}`)
 
 const known = new Set([...loadAllCards().map((c) => c.cardId), ...staging.map((c) => c.cardId)])
-for (const m of fs.readFileSync(path.join(design, "PATTERNS.md"), "utf8").matchAll(/`([A-Z]+[0-9]+-[A-Z]?[0-9]+)`/g)) if (!known.has(m[1]!)) throw new Error(`PATTERNS.md の手本 ${m[1]} が無い`)
+for (const m of fs.readFileSync(path.join(design, "PATTERNS.md"), "utf8").matchAll(/`([A-Z]+[0-9]+-[A-Z]*[0-9]+)`/g)) if (!known.has(m[1]!)) throw new Error(`PATTERNS.md の手本 ${m[1]} が無い`)

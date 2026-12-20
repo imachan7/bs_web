@@ -28,7 +28,8 @@ import { grantReaches } from "./lend"
 import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
 import { countSymbols, handSizeOf, instanceSymbolCount, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
-import { cardNameContains, fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
+import { cardNameContains, fieldCandidates, instMatchesCostFilter, isCombinedWithSymbollessBrave, matchesTarget } from "./targetFilter"
+import { matchesPick } from "./cardPick"
 import { countNexusesWeighted } from "./nexusCount"
 
 // ---- 常時BP修正（オーラ）と実効BP ----
@@ -227,6 +228,9 @@ export function countAuraCounter(
             (m) => typeTag === undefined || (card(m.cardId).typeTags?.includes(typeTag) ?? false),
         ).length
     }
+    if ("ownTegamotoCards" in counter) {
+        return board.players[sourcePid].tegamoto.filter((id) => matchesPick(id, counter.ownTegamotoCards, undefined, undefined, board, sourcePid)).length
+    }
     // { enemyCost: {max,min} }：相手フィールドのコスト条件を満たすスピリット数
     if ("enemyCost" in counter) {
         const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
@@ -280,12 +284,20 @@ export function checkAuraCondition(
     if (typeof condition === "object" && "selfHasSoulCore" in condition) return selfHasSoulCore(board, sourceInst)
     if (typeof condition === "object" && "soulCoreIn" in condition) return soulCoreInZone(board, sourcePid, condition.soulCoreIn)
     if (typeof condition === "object" && "braveBothSlots" in condition) return braveBothSlotsMet(board, sourcePid, sourceInst, condition.braveBothSlots)
+    if (typeof condition === "object" && "combinedWithSymbollessBrave" in condition) return sourceInst !== undefined && isCombinedWithSymbollessBrave(board, sourcePid, sourceInst)
     if (typeof condition === "object" && "firstBattleOfTurn" in condition) return board.attacksThisTurn === 1
     if (typeof condition === "object" && "ownAttacksAtLeast" in condition) return board.turnPlayer === sourcePid && board.attacksThisTurn >= condition.ownAttacksAtLeast
     if (condition === "opponentAttackerRefreshed") {
         const oppPid: PlayerId = sourcePid === "p1" ? "p2" : "p1"
         const atk = battlers(board.players[oppPid]).find((s) => s.instanceId === board.battle?.attackerInstanceId)
         return !!atk && !atk.isRested
+    }
+    if (typeof condition === "object" && "ownAttackerMatches" in condition) {
+        const atkId = board.battle?.attackerInstanceId
+        if (atkId === undefined) return false
+        const filter = condition.ownAttackerMatches as unknown as ResolvedTargetFilter
+        const atk = fieldCandidates(player, filter).find((s) => s.instanceId === atkId)
+        return atk !== undefined && matchesTarget(board, sourcePid, atk, filter)
     }
     // "hasOwnBurstSet"：自分がバーストエリアにカードをセットしている間（docs/design/BURST.md）。
     // 文字列リテラル判定は "in" 演算子より前に置く（プリミティブに in を使うと例外になる）
@@ -413,6 +425,9 @@ export function checkAuraCondition(
     }
     if ("ownLifeExactly" in condition) {
         return player.life === condition.ownLifeExactly
+    }
+    if ("ownHandAtMost" in condition) {
+        return handSizeOf(player) <= condition.ownHandAtMost
     }
     // { opponentHandAtLeast: number }：相手の手札枚数がこれ以上（BS08ブラックウガルルムLv2）
     if ("opponentHandAtLeast" in condition) {

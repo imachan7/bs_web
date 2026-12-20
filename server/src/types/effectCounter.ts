@@ -14,6 +14,7 @@ export type EffectCounter =
     | "ownSpiritsCostTotal" // 自分のスピリット/アルティメットの印刷コストの合計（合体中のブレイヴは含まない）
     | { ownFieldCostTotal: TargetFilter } // 絞り込みに合う自分のスピリット/アルティメットの今のコスト合計（Q5587）
     | "ownHand" // 自分の手札枚数（IfCond count「自分の手札が4枚以下なら」。26RBS01-107 ほか）
+    | "ownSetBursts" // 自分のセットしているバーストの枚数（0 か 1。召喚条件「自分のバーストがセットされている」用。BS38-049）
     | "lastDestroyedChimei" // 直前に破壊したカードの【地鳴】で指定された枚数（効果で増えたぶん込み。26RBS01-125）
     | "opponentCoresTotal" // 相手のフィールド・リザーブ・トラッシュのコアの合計（ownCoresTotal の相手版）
     | { div: [EffectCounter, number] } // 1つ目 ÷ 2つ目（切り捨て）。「◯2体につき1体」（26RDB01-052）
@@ -53,6 +54,7 @@ export type EffectCounter =
     | "lastPlacedCores" // 直前の placeCores が実際に置いたコアの数（logic/record.ts。複数取り元を扱う placeCoresGather の経路だけが記録する）
     | "lastEmptiedSpirits" // 直前の removeCores の解決でコアが0個になった体数（logic/record.ts）
     | { lastTargetBp: true } // 直前に指定（designate）した個体の今の BP。bp の amountCounter として置くとき、指定した個体の instanceId を { bpOfInstance } に束縛し直す（timedEffect の target:"self"）
+    | "imajinPartnerBp" // 異魔神ブレイヴのもう片方の枠に合体しているスピリットの今の実効 BP（PB16-DD01 光魔神。timedEffect の target:"self" で { bpOfInstance } に束縛し直す）
     | { bpOfInstance: string } // 指定した個体の今の実効 BP（計算のたびに数え直す。場を離れたら 0）。AuraCounter と同じ
     | "lastBp" // 直前に疲労させた個体の実効BP（logic/record.ts）
     | "burstEventCount" // opponentHandAdded のバースト：増えた枚数。宣言に載せて運び、適用の直前に count へ書き換える（withBurstEventCount）ので、数える側は読まない
@@ -87,6 +89,7 @@ export type EffectCounter =
     | { waitingEventSubjects: true | string[]; vanished?: true } // 同時に破壊／消滅した対象（eventTargetIds）のうち、解決時点でまだ破壊待機中の個数（vanished:true なら消滅した個数）。bindEventTargets が true を配列へ束縛し、mergeKey 統合時に widenEventTargets が配列を広げる（BS32-046-1）
     | { ownFieldCards: TargetFilter } // 絞り込みに合う自分のスピリットとネクサスの数
     | { ownSpirits: TargetFilter } // 絞り込みに合う自分のスピリットの数（declare の then の中なら declared を書ける）
+    | { distinctNameSpirits: TargetFilter } // 両方の場のスピリットのうち、絞り込みに合うもののカード名の種類数（同名は場をまたいでも1種類）。持ち主の書かれていない範囲は両陣営（CONFIRMED_RULES 88行）
     | { ownFamily: string | string[] } // 配列＝いずれかの系統でOR（BS10-X02双魚賊神ピスケガレオン：「光導」/「星魂」）
     | { ownNameIncludes: string }
     | { anyNameIncludes: string } // 両陣営のフィールドでカード名にこの文字列を含むスピリット数（ownNameIncludesの両陣営版。BS06アルカナナイト・ヘクス：修飾なしの「スピリット」）
@@ -119,3 +122,4 @@ export type EffectCounter =
     | "coresGainedThisEvent" // そのボイドからのコア増加の出来事で増えたコアの数。適用の直前に増えた数で count へ書き換える（withCoresGainedCount。BS33-020）
     | "uTriggerHitCardCost" // 【Uトリガー】の中でヒットした札の印刷コストの合計（uTriggerHitEffects が action.count に書き換えて運ぶ。「コスト1につき」BS24-058）
     | { kidoBurstRemovedOpponentSpirits: true | string } // 起導で発動したバースト効果で消滅/破壊が確定した相手スピリット数（true は起導の入口で trackId 文字列へ束縛して運ぶ。BSC21-X01-2）
+    | "destroyedThisBattle" // このバトル中に自分の効果または自分のBP比べで破壊され実際にトラッシュへ置かれたスピリット/アルティメットの総数（BattleState.destroyedBattlersBy。BS39-X01【炎走破】）

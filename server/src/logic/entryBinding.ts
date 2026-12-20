@@ -6,7 +6,7 @@
 import type { CardInstance, EffectDef } from "../type"
 
 export function bindEntry<T extends EffectDef>(effect: T, src: CardInstance): T {
-    if (effect.kind !== "triggered" && effect.kind !== "fieldEvent") return effect
+    if (effect.kind !== "triggered" && effect.kind !== "fieldEvent" && effect.kind !== "activated") return effect
     const slots = new Map<object, number>()
     let next = 0
     const walk = (v: unknown): unknown => {

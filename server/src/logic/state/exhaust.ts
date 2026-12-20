@@ -199,7 +199,7 @@ function returnTrashOnHeavyExhaust(state: GameState, pid: PlayerId): void {
     if (state.turnPlayer !== pid) return
     const player = state.players[pid]
     const index = player.trashCards.findIndex((cardId) =>
-        !trashCardEffectsDisabled(state, cardId) &&
+        !trashCardEffectsDisabled(state, cardId, pid) &&
         getCard(cardId).effects.some(
             (e) =>
                 e.kind === "trashReturnOnOwnHeavyExhaust" &&
@@ -226,6 +226,22 @@ export function refreshSpirit(
     // noRefreshUntilOwnEndSteps（BS12-078カシオペアシール）：残り回数がある間はリフレッシュステップ・
     // 効果による回復のいずれも通さない（refreshSpiritの唯一の入口で判定するため両方に効く）
     if ((inst.noRefreshUntilOwnEndSteps ?? 0) > 0) return false
+    // noRefreshUntilGameEnd（BS35-XX01 ヴィリジオラス。Q5840：発生源が場を離れてもゲーム中続く、
+    // Q5842：発生源の色・種別に対する耐性を持つ間は回復できる）
+    if (
+        inst.noRefreshUntilGameEnd?.some(
+            (m) =>
+                boardResistanceAgainst(state, ownerPid, inst, {
+                    op: "other",
+                    scope: "targeted",
+                    actorPid: m.actorPid,
+                    sourceType: m.sourceType,
+                    sourceColors: m.sourceColors,
+                }) === null,
+        )
+    ) {
+        return false
+    }
     // スクルディアの指定は場面を限っていないので、効果による回復も止める
     if (isRefreshBlockedByMark(state, ownerPid, inst)) return false
     // 効果による回復（sourceType が渡る）だけここで cantRefresh を見る。リフレッシュステップは PhaseManager が見る

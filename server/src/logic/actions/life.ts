@@ -1,6 +1,7 @@
 // ライフを減らすアクション（ライフを増やすのは placeCores の to:"life"）
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { lifeSoulInclusionDecision, takeLifeCores } from "../lifeCores"
+import { lifeSoulInclusionDecision, opponentLifeDamageToVoid, takeLifeCores } from "../lifeCores"
+import { tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { log } from "../GameState"
 import { fireTrigger } from "../triggers"
@@ -16,12 +17,20 @@ const opponentLifeToReserveHandler: ActionHandler<"opponentLifeToReserve"> = (ct
         log(state, `${sourceName}：${target.name}のライフが無いため発動しなかった。`)
         return
     }
-    const soulDecision = lifeSoulInclusionDecision(state, ctx.owner, opp, allowed, "reserve", action, ctx.self, sourceName, ctx.chosenOption)
+    const guard = tegamotoLifeDamageGuardDecision(state, ctx.owner, opp, action, ctx.self, sourceName, ctx.chosenOption)
+    if (guard === "asked" || guard === "guarded") return
+    const dest = opponentLifeDamageToVoid(state, opp) ? "redirectedVoid" : "reserve"
+    const soulDecision = lifeSoulInclusionDecision(state, ctx.owner, opp, allowed, dest, action, ctx.self, sourceName, ctx.chosenOption)
     if (soulDecision === "asked") return
-    const { taken: moved } = takeLifeCores(state, opp, allowed, "reserve", { soulFromLife: soulDecision })
+    const { taken: moved, soulTaken } = takeLifeCores(state, opp, allowed, dest, { soulFromLife: soulDecision })
     recordLifeLoss(state, opp, moved, ctx.self, "effect")
-    target.reserve += moved
-    log(state, `${sourceName}：${target.name}のライフのコア${moved}個をリザーブに置いた。`)
+    if (dest === "redirectedVoid") {
+        if (soulTaken) target.reserve += 1
+        log(state, `${sourceName}：${target.name}のライフのコア${moved}個を${soulTaken ? "ボイド（[ソウルコア]はリザーブ）" : "ボイド"}に置いた。`)
+    } else {
+        target.reserve += moved
+        log(state, `${sourceName}：${target.name}のライフのコア${moved}個をリザーブに置いた。`)
+    }
     if (settleLifeZero(state, opp) === "lost") return
     fireFieldEventTriggers(state, opp, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: moved, lifeLossCause: { pid: ctx.owner, kind: "effect" } })
     if (ctx.srcType === "spirit" && ctx.self) fireFieldEventTriggers(state, ctx.owner, "ownSpiritReducedLife", { pid: ctx.owner, inst: ctx.self })

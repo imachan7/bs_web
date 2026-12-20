@@ -200,6 +200,8 @@ export function spiritHasLabeledKeyword(
             if (!combinedGateOk(board, ownerPid, src, effect as { whileCombined?: WhileCombined }, inst)) continue
             // 合体中のブレイヴ（src）のエントリは【合体時】のものだけ（BRAVE.md §12 の #8）
             if (!combinedBraveEntryOk(src, effect)) continue
+            // Q6291：【封印時】の【雷神速】は、自分が《封印》していないときは持たない扱い
+            if (effect.kind === "flashSummonFromHand" && effect.condition?.soulCoreIn !== undefined && !soulCoreInZone(board, ownerPid, effect.condition.soulCoreIn)) continue
             return true
         }
     }
@@ -445,27 +447,49 @@ export function familiesSuppressed(board: Board, inst: CardInstance): boolean {
     return false
 }
 
-// kind:"flashSummonFromHand"（26RDB01-021「フラッシュ『相手のアタックステップ』手札のこのカードは、
-// 召喚コストの支払いと上に置くコアをリザーブから使用して召喚できる」）：いまがそのステップなら、
-// 【神速】と同じ扱い（フラッシュで手札から召喚・支払いはリザーブ）で召喚できる
-export function flashSummonFromHandNow(board: Board, pid: PlayerId, cardId: string): boolean {
+// kind:"flashSummonFromHand" の条件・ターン回数制限を満たすか（フラッシュ召喚・メインステップのリザーブ限定発揮の共通判定）
+export function flashSummonFromHandConditionMet(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    e: Extract<EffectDef, { kind: "flashSummonFromHand" }>,
+): boolean {
     const me = board.players[pid]
-    if (zoneSpiritEffectsDisabled(board, cardId)) return false
-    return card(cardId).effects.some((e) => {
-        if (e.kind !== "flashSummonFromHand") return false
-        if (board.phase !== e.phaseTurn.phase || !(e.phaseTurn.turn === "both" || (e.phaseTurn.turn === "own") === (pid === board.turnPlayer))) return false
-        if (e.onceScope === "name" && me.onceByNameUsed?.[card(cardId).name + e.id.slice(e.id.lastIndexOf("-e"))] === board.turn) return false
-        const c = e.condition
-        if (c === undefined) return true
-        if (c.ownLifeLostThisTurn && board.lifeLostThisTurn?.[pid] !== true) return false
-        const color = c.ownTrashAllColor
-        if (color !== undefined && (!me.trashCards.every((id) => cardHasColor(card(id), color)))) return false
-        const family = c.ownTrashHasFamily
-        if (family !== undefined && !me.trashCards.some((id) => (card(id).family ?? []).includes(family))) return false
-        if (c.ownAllHaveTeam !== undefined && !ownAllHaveTeam(board, pid, c.ownAllHaveTeam)) return false
-        if (c.soulCoreIn && !soulCoreInZone(board, pid, c.soulCoreIn)) return false
-        return true
-    })
+    if (e.onceScope === "name" && me.onceByNameUsed?.[card(cardId).name + e.id.slice(e.id.lastIndexOf("-e"))] === board.turn) return false
+    const c = e.condition
+    if (c === undefined) return true
+    if (c.ownLifeLostThisTurn && board.lifeLostThisTurn?.[pid] !== true) return false
+    const color = c.ownTrashAllColor
+    if (color !== undefined && !me.trashCards.every((id) => cardHasColor(card(id), color))) return false
+    const family = c.ownTrashHasFamily
+    if (family !== undefined && !me.trashCards.some((id) => cardHasFamily(board, pid, card(id), family))) return false
+    if (c.ownAllHaveTeam !== undefined && !ownAllHaveTeam(board, pid, c.ownAllHaveTeam)) return false
+    if (c.soulCoreIn && !soulCoreInZone(board, pid, c.soulCoreIn)) return false
+    return true
+}
+
+// kind:"flashSummonFromHand"（【雷神速】・【神速封印】・BS35-033・BS37-026 等）：いまフラッシュタイミングで有効なエントリを返す
+export function activeFlashSummonFromHand(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    zone: "hand" | "tegamoto" = "hand",
+): Extract<EffectDef, { kind: "flashSummonFromHand" }> | undefined {
+    if (zoneSpiritEffectsDisabled(board, cardId)) return undefined
+    for (const e of card(cardId).effects) {
+        if (e.kind !== "flashSummonFromHand") continue
+        if ((e.from ?? "hand") !== zone) continue
+        if (e.phaseTurn !== undefined) {
+            if (board.phase !== e.phaseTurn.phase || !(e.phaseTurn.turn === "both" || (e.phaseTurn.turn === "own") === (pid === board.turnPlayer))) continue
+        }
+        if (!flashSummonFromHandConditionMet(board, pid, cardId, e)) continue
+        return e
+    }
+    return undefined
+}
+
+export function flashSummonFromHandNow(board: Board, pid: PlayerId, cardId: string, zone: "hand" | "tegamoto" = "hand"): boolean {
+    return activeFlashSummonFromHand(board, pid, cardId, zone) !== undefined
 }
 
 // 緑芽吹く原野Lv2（kind:"handKeywordGrant"）：持ち主の手札にある条件一致のカードが
@@ -485,7 +509,7 @@ export function hasHandKeywordGrant(
             noteCoverage(effect, "handKeywordGrant")
             if (!entryActive(board, pid, source, effect, level)) continue
             if (cardData.type !== (effect.cardType ?? "spirit")) continue
-            if (effect.familyFilter !== undefined && !cardData.family.includes(effect.familyFilter)) continue
+            if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
             // vanillaFilter：手札のカードなので静的判定でよい（BS10-085浮遊する岩塊Lv2）
             if (effect.vanillaFilter === true && !isVanillaCard(cardData)) continue
             if (effect.phaseTurn) {
@@ -525,6 +549,35 @@ function familyGrantConditionMet(
     }
     const _exhaustive: never = cond
     return unknownCondition("familyGrant", _exhaustive)
+}
+
+// 場の外（手札・トラッシュ・デッキ・オープン・手元等）のカード状態での系統一覧（BS38-RV011 イグア・バギー：
+// 《封印時》このスピリット/スピリットカードは系統：「十冠」を得る）。
+// 対象カード自身が持つ familyGrant(target:"self", alsoOutsideField:true) の条件を満たす分を静的系統に加える
+export function cardFamilies(board: Board, ownerPid: PlayerId, c: CardData): string[] {
+    const base = c.family
+    let extra: string[] | undefined
+    let checkedDisabled = false
+    for (const effect of c.effects) {
+        if (effect.kind !== "familyGrant" || effect.target !== "self" || effect.alsoOutsideField !== true) continue
+        if (effect.family === undefined) continue
+        if (!checkedDisabled) {
+            if (zoneSpiritEffectsDisabled(board, c.cardId)) return base
+            checkedDisabled = true
+        }
+        if (effect.condition && !familyGrantConditionMet(board, ownerPid, effect.condition)) continue
+        noteCoverage(effect, "familyGrant")
+        if (!base.includes(effect.family)) {
+            extra ??= [...base]
+            if (!extra.includes(effect.family)) extra.push(effect.family)
+        }
+    }
+    return extra ?? base
+}
+
+export function cardHasFamily(board: Board, ownerPid: PlayerId, c: CardData, filter: FamilyFilter): boolean {
+    const fams = cardFamilies(board, ownerPid, c)
+    return Array.isArray(filter) ? filter.some((f) => fams.includes(f)) : fams.includes(filter)
 }
 
 export function spiritHasFamily(

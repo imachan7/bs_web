@@ -9,7 +9,7 @@ import { battlePartnerMatchesKinds, effectSources, hostsOf, instColors, isVirtua
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
-import { fireBattleWonTriggers } from "./stepTriggers"
+import { fireBattleWonTriggers, matchesBattleWinnerCondition } from "./stepTriggers"
 import { fireTrigger, isStillOnField } from "./triggers"
 import { resolveAction } from "./EffectModules"
 import { levelStillMet } from "./levelRecheck"
@@ -82,6 +82,7 @@ export function collectRenjinDestroyedTriggers(
             if (!entryActive(state, attackerPid, inst, effect, level)) continue
             if (effect.turn === "own" && attackerPid !== state.turnPlayer) continue
             if (effect.turn === "opponent" && attackerPid === state.turnPlayer) continue
+            if (!matchesBattleWinnerCondition(state, attackerPid, attacker, inst, effect)) continue
             const key = `renjinDestroyed:${inst.instanceId}:${effect.id}`
             if (seen !== undefined) {
                 if (seen.has(key)) continue
@@ -142,6 +143,7 @@ export function collectBattleOpponentLeftTriggers(
     const effect = card.effects.find((e) => e.id === effectId && e.kind === "battleWon" && e.perBattleOpponentLeft === true)
     if (!effect || effect.kind !== "battleWon") return
     if (!entryActive(state, attackerPid, source, effect, currentLevel(source).level)) return
+    if (!matchesBattleWinnerCondition(state, attackerPid, source, source, effect)) return
     if (seen !== undefined) {
         const key = `battleOpponentLeft:${sourceInstanceId}:${effectId}`
         if (seen.has(key)) return
@@ -254,6 +256,7 @@ export function collectNormalBattleOpponentLeftTriggers(
                 if (!entryActive(state, triggerPid, inst, effect, level)) continue
                 if (effect.turn === "own" && triggerPid !== state.turnPlayer) continue
                 if (effect.turn === "opponent" && triggerPid === state.turnPlayer) continue
+                if (!matchesBattleWinnerCondition(state, triggerPid, partner, inst, effect)) continue
                 if (!battlePartnerMatchesKinds(leavingInst, effect.loserKinds)) continue
                 const key = `normalBattleOpponentLeft:${inst.instanceId}:${effect.id}:${partner.instanceId}`
                 if (seen !== undefined) {

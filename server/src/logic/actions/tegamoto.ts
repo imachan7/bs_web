@@ -3,8 +3,9 @@ import type { ActionHandler, ActionRegistry } from "./types"
 import type { EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import { getCard, log } from "../GameState"
 import { emitEvent, requestCardChoice, requestChoice, resolveMagic } from "../EffectModules"
-import { handCardBanned, instColors, isMagicCard, magicEffectsOf } from "../../../../shared/rules"
+import { cardHasFamily, handCardBanned, instColors, isMagicCard, magicEffectsOf } from "../../../../shared/rules"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
+import { resolveMagicBurstEffect } from "../handBurstEffect"
 import { magicEffectConditionFailure } from "../magic/resolve"
 import { canPayMagicFreeUseSurcharge, payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
 import { recordMagicUse, recordMoved } from "../record"
@@ -40,10 +41,7 @@ export function magicFreeUseCandidates(
             effectMagicUseDenial(state, owner, getCard(id), timing, undefined, fromHand) === null &&
             canPayMagicFreeUseSurcharge(state, owner, getCard(id)) &&
             (action.colorFilter === undefined || getCard(id).colors.includes(action.colorFilter)) &&
-            (action.familyFilter === undefined ||
-                (Array.isArray(action.familyFilter)
-                    ? action.familyFilter.some((f) => getCard(id).family.includes(f))
-                    : getCard(id).family.includes(action.familyFilter)))
+            (action.familyFilter === undefined || cardHasFamily(state, owner, getCard(id), action.familyFilter))
         )
     }
     const hand = player.hand
@@ -74,7 +72,9 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
         return
     }
 
-    const doUse = (zone: "hand" | "tegamoto", idx: number, cardId: string): void => {
+    const hasBurstEffect = (cardId: string): boolean => getCard(cardId).effects.some((e) => e.kind === "burst")
+
+    const doUse = (zone: "hand" | "tegamoto", idx: number, cardId: string, asBurst = false): void => {
         if (zone === "hand") {
             player.hand.splice(idx, 1)
         } else {
@@ -84,16 +84,27 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
         self.magicFreeUseTurn = state.turn
         self.magicFreeUseCount = usedSoFar + 1
         const cardData = getCard(cardId)
+        const timing = magicFreeUseTimingOf(state, owner, cardId)
+        const fromHand = zone === "hand"
+        if (asBurst) {
+            log(
+                state,
+                `${player.name}は${sourceName}の効果で、${zone === "hand" ? "手札" : "手元"}の${cardData.name}をフラッシュ効果のかわりにバースト効果を発揮した。`,
+            )
+            const resume = { type: "useMagicCard" as const, cardId, timing, paidCost: false, asBurst: true as const, ...(fromHand ? { fromHand: true as const } : {}) }
+            if (payMagicFreeUseSurcharge(state, owner, cardData, resume, { magicReturn: { cardId, to: zone }, magicFreeUseInstanceId: self.instanceId }) === "paid") {
+                resolveMagicBurstEffect(state, owner, cardId)
+            }
+            return
+        }
         log(
             state,
             `${player.name}は${sourceName}の効果で、${zone === "hand" ? "手札" : "手元"}の${cardData.name}をコストを支払わずに使用した。`,
         )
-        const timing = magicFreeUseTimingOf(state, owner, cardId)
         // paidCost=false：BS11-X05自身のpaidCostOnlyから連鎖しない。
         // usedVia="majutsu"：発生源が【魔述】の起動効果を持つ場合だけ（26系「【魔述】でこのカードを使用していたなら」）。
         // 同じアクションをBS11-X05も使うため、魔述持ちか静的に判定してから渡す
         const viaMajutsu = getCard(self.cardId).effects.some((e) => e.kind === "activated" && e.keyword === "majutsu")
-        const fromHand = zone === "hand"
         const resume = { type: "useMagicCard" as const, cardId, timing, paidCost: false, ...(viaMajutsu ? { usedVia: "majutsu" as const } : {}), ...(fromHand ? { fromHand: true as const } : {}) }
         // 余分を払えないカードは候補に出していない（matchesFilter）
         if (payMagicFreeUseSurcharge(state, owner, cardData, resume, { magicReturn: { cardId, to: zone }, magicFreeUseInstanceId: self.instanceId }) === "paid") useMagicByEffect(state, owner, cardId, timing, false, resume.usedVia, false, undefined, undefined, fromHand)
@@ -101,19 +112,33 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
 
     if (chosenOption !== undefined) {
         const zone: "hand" | "tegamoto" = chosenOption.startsWith("手札：") ? "hand" : "tegamoto"
-        const cardName = chosenOption.slice(3)
+        const asBurst = action.allowBurstInsteadOfFlash === true && chosenOption.endsWith("（バースト効果）")
+        const rawName = chosenOption.slice(3)
+        const cardName = rawName.endsWith("（バースト効果）")
+            ? rawName.slice(0, -"（バースト効果）".length)
+            : rawName.endsWith("（フラッシュ効果）")
+              ? rawName.slice(0, -"（フラッシュ効果）".length)
+              : rawName
         const pool = zone === "hand" ? handCandidates : tegamotoCandidates
         const found = pool.find(({ id }) => getCard(id).name === cardName)
         if (!found) {
             log(state, `${sourceName}：対象がいなかった。`)
             return
         }
-        doUse(zone, found.i, found.id)
+        doUse(zone, found.i, found.id, asBurst)
         return
     }
 
     if (state.interactiveTargets) {
-        const options = all.map(({ id, zone }) => `${zone === "hand" ? "手札" : "手元"}：${getCard(id).name}`)
+        const options: string[] = []
+        for (const { id, zone } of all) {
+            const label = `${zone === "hand" ? "手札" : "手元"}：${getCard(id).name}`
+            if (action.allowBurstInsteadOfFlash === true && hasBurstEffect(id)) {
+                options.push(`${label}（フラッシュ効果）`, `${label}（バースト効果）`)
+            } else {
+                options.push(label)
+            }
+        }
         requestChoice(
             state,
             owner,
@@ -128,12 +153,12 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
         return
     }
 
-    // 非対話：コストが最も高いものを自動選択（決定的簡略化。手札を優先）
+    // 非対話：コストが最も高いものを自動選択（決定的簡略化。手札を優先。allowBurstInsteadOfFlash 時はバースト持ちならバースト効果を優先）
     let best = all[0]!
     for (const c of all) {
         if (getCard(c.id).cost > getCard(best.id).cost) best = c
     }
-    doUse(best.zone, best.i, best.id)
+    doUse(best.zone, best.i, best.id, action.allowBurstInsteadOfFlash === true && hasBurstEffect(best.id))
 }
 
 // N5（BS29-062-3）：手元のマジックのフラッシュ効果を「使用せずに」アルティメットの効果として発揮する。
@@ -215,7 +240,7 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
     }
     if (chosenCardIndex !== undefined) {
         const cardId = player.hand[chosenCardIndex]
-        if (cardId === undefined || !matchesPick(cardId, action.pick, zoneCardCostAs(state, owner, getCard(cardId), "hand"))) {
+        if (cardId === undefined || !matchesPick(cardId, action.pick, zoneCardCostAs(state, owner, getCard(cardId), "hand"), undefined, state, owner)) {
             finish(placed)
             return
         }
@@ -236,7 +261,7 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
         finish(placed)
         return
     }
-    const indices = player.hand.map((_, i) => i).filter((i) => matchesPick(player.hand[i]!, action.pick, zoneCardCostAs(state, owner, getCard(player.hand[i]!), "hand")))
+    const indices = player.hand.map((_, i) => i).filter((i) => matchesPick(player.hand[i]!, action.pick, zoneCardCostAs(state, owner, getCard(player.hand[i]!), "hand"), undefined, state, owner))
     if (indices.length === 0) {
         finish(placed)
         return

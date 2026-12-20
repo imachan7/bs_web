@@ -1,0 +1,138 @@
+[
+  {
+    "cardId": "PB16-DD01",
+    "name": "光魔神",
+    "type": "brave",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 12,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "異魔神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 12000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができず、1コスト以上支払わなければ召喚できない。\nLv1『このブレイヴの召喚時』\n自分のデッキすべてを破棄する。\nその後、自分のトラッシュにある系統：「神皇」を持つスピリットカード12枚までを、コストを支払わずに召喚できる。\nただし、『このスピリットの召喚時』効果は発揮されない。\n左右合体条件：コスト5以上\n【左合体時/右合体時】『このスピリットのアタック時』\n【ダブルドライブ】このブレイヴの左右に系統：「神皇」を持つスピリットが合体しているとき、このスピリットは、左右に合体しているスピリットのBPを合計し、系統：「神皇」を持つ自分のスピリットすべてのシンボルを得る。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 6000
+      }
+    ],
+    "braveSlots": {
+      "left": {
+        "minCost": 5
+      },
+      "right": {
+        "minCost": 5
+      }
+    },
+    "effects": [
+      {
+        "id": "PB16-DD01-e1",
+        "kind": "summonNeedsCost",
+        "levels": null
+      },
+      {
+        "id": "PB16-DD01-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "own",
+              "count": 0,
+              "downTo": 0
+            },
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "summon",
+              "count": 12,
+              "upTo": true,
+              "skipOnSummon": true,
+              "pick": {
+                "cardType": "spirit",
+                "family": "神皇"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "PB16-DD01-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "doubleDrive",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "condition": {
+          "braveBothSlots": {
+            "family": "神皇"
+          }
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "target": "self",
+              "duration": "battle",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 1,
+                  "amountCounter": "imajinPartnerBp"
+                }
+              ]
+            },
+            {
+              "type": "timedEffect",
+              "target": "self",
+              "duration": "battle",
+              "content": [
+                {
+                  "type": "symbolAddFromOwn",
+                  "filter": {
+                    "family": "神皇"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

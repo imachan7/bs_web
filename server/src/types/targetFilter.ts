@@ -83,6 +83,7 @@ export interface TargetFilter {
     sameLevelAsSelf?: true // Lv が self と同じ。maxLevelAsSelf と同じく matchesTarget が selfInstanceId の個体を盤面から探して比べる（常時効果の battleOpponentMatches は発生源を渡す。BS04-041）
     maxLevelAsSelf?: true // Lv が self 以下。matchesTarget は selfInstanceId の個体を盤面から探して比べる（見つからなければ対象なし）
     notMaxLevel?: true // 現在のLvがそのカードの最高Lv未満（「最高Lvではない」。BSC24-052-1）
+    isMaxLevel?: true // 現在のLvがそのカードの最高Lv以上（「最高Lvの〜」。BSC25-032 双頭魔神。Q20944）
     maxCostLastMagic?: true // 直前に使ったマジック（GameState.lastMagicUsed）の**印刷コスト（軽減前）**以下。記録が無ければ対象なし（P033・P076。2026-10-31 ユーザー確認）
     maxCostAsSelf?: true // self と同じかそれ以下のコスト（sameCostAsSelfの以下版）。normalizeFilter が cost 軸（max）へ解決する。self がいなければ対象なし（BS10-X06天蠍神騎スコル・スピア＝「このスピリットのコスト以下の相手」）
     lowerBpThanSelf?: true // self の実効BPより低い（同じBPは含まない。BS26-008 皇帝龍カイゼルドラゴン【合体時】Lv2：「このスピリットよりBPの低い」）。matchesTarget が selfInstanceId の個体の実効BPと比べる（self が場に無ければ対象なし）
@@ -116,6 +117,8 @@ export interface TargetFilter {
     // BS10 に20枚以上ある（「相手の合体スピリット1体を破壊」／「合体していない相手のスピリット1体を手札に戻す」）
     braveFamily?: FamilyFilter // この系統を持つブレイヴと合体しているスピリットだけ（ホスト自身の系統ではなく、合体しているブレイヴのカード側を見る。配列＝いずれか）
     braveName?: string // このカード名のブレイヴと合体しているスピリットだけ（braveFamily の兄弟。ホスト自身の名前ではなく、合体しているブレイヴのカード名を見る。BSC16-023-2）
+    combinedWithSymbollessBrave?: true // シンボルを持たないブレイヴと合体しているスピリットだけ（合体中のブレイヴの現在シンボル数が0のものが1つ以上。BS36 F1）
+    symbolless?: true // 現在シンボル数が0の個体だけ（ブレイヴ自身のシンボル0判定等。BS36 F1）
     braveInSpiritState?: true // **スピリット状態のブレイヴ**だけ（＝カード種別がブレイヴで、合体せず field.spirits にいる個体）。
     // BS10-083 魔星輝く古戦場Lv2／BS10-086 巨星望む大樹／BS10-X06 天蠍神騎スコル・スピア
     hasBurst?: boolean // カードの effects に kind:"burst" を持つものだけ（docs/design/BURST.md）。false指定時は**持たない**ものだけ（BS15-034ミブロック・ジーナス：「バースト効果を持たない相手のスピリット」）
@@ -140,4 +143,5 @@ export interface TargetFilter {
     instanceIds?: string[] // 指定した個体の instanceId（directAttack が続く action へ書き換えて運ぶ）
     highestBp?: true // 候補の中で実効BPが最も高いものだけ（同値が複数なら対象選択で使い側が選ぶ。destroy の相手側プールで解決）
     highestLevel?: true // 候補の中で現在Lvが最も高いものだけ（同Lvが複数なら対象選択で使い側が選ぶ。exhaust の相手側プールで解決）
+    highestCost?: true // 候補の中でコスト（合体・増減込み）が最も高いものだけ（同値が複数なら対象選択で使う側が選ぶ。destroy の相手側プールで解決。F26・BS35-X06-3）
 }

@@ -10,6 +10,7 @@ import { coreRemovalAllowed } from "./coreGate"
 import { autoPayPlan, costPayPlan } from "../../../shared/rules/coreGate"
 export { autoPayPlan, costPayPlan }
 import { entryActive } from "../../../shared/rules/effectStop"
+import { isOpponentSpiritSuppressedDuringSummon } from "../../../shared/rules/summonSuppression"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { noteAction, noteCoverage } from "../../../shared/coverage"
 import { chimeiBase, chimeiBonus } from "./keywords/chimei"
@@ -30,7 +31,7 @@ import type {
     PlayerId,
     ResolvedTargetFilter,
 } from "../type"
-import { cardIsType, effectSourceTypeMatches, instLevels, battlers, fieldCandidates, isMagicCard, ownFieldOnlySymbolColor } from "../../../shared/rules"
+import { cardIsType, effectSourceTypeMatches, imajinPartnerHost, instLevels, battlers, fieldCandidates, isMagicCard, ownFieldOnlySymbolColor } from "../../../shared/rules"
 import { CARD_DB, currentLevel, findInstanceAnywhere, findNexus, findSpirit, getCard, log, instMinLevelCores, noteMissedPayAsk, opponentOf, pushResumeFrames, suspend, findBattler } from "./GameState"
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
@@ -731,6 +732,7 @@ export function tryOwnLifeFloorByCost(state: GameState, pid: PlayerId): boolean 
 // condition.selfRested は発生源自身が疲労状態のときのみ）。疲労の入口へ発生源を渡すため個体を返す（#1641）
 export function summonedExhaustGrantSource(state: GameState, ownerPid: PlayerId, summoned: CardInstance): CardInstance | null {
     for (const source of effectSources(state, ownerPid)) {
+        if (isOpponentSpiritSuppressedDuringSummon(state, opponentOf(ownerPid), getCard(summoned.cardId), ownerPid, source)) continue
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "summonedExhaustGrant") continue
@@ -1143,6 +1145,7 @@ export function countEffectCounter(
     if (counter === "opponentHand") return state.players[opp].hand.length
     if (counter === "opponentHandPlusTegamoto") return state.players[opp].hand.length + state.players[opp].tegamoto.length
     if (counter === "ownHand") return state.players[owner].hand.length
+    if (counter === "ownSetBursts") return state.players[owner].burstSet ? 1 : 0
     if (counter === "ownSpiritsCostTotal") return battlers(state.players[owner]).reduce((n, s) => n + getCard(s.cardId).cost, 0)
     if (counter === "lastDestroyedChimei") return lastMovedOf(state).filter((id) => chimeiBase(id) > 0).reduce((n, id) => n + chimeiBase(id) + chimeiBonus(state, owner), 0)
     if (counter === "ownOtherSpirits") {
@@ -1151,6 +1154,11 @@ export function countEffectCounter(
     if (counter === "ownReserve") return state.players[owner].reserve
     if (counter === "keishoExcludedCount") return state.keishoExcludedCardIds?.length ?? 0
     if (counter === "selfBp") return self ? effectiveBp(state, owner, self) : 0
+    if (counter === "imajinPartnerBp") {
+        if (!self) return 0
+        const partner = imajinPartnerHost(state.players[owner], self)
+        return partner ? effectiveBp(state, owner, partner) : 0
+    }
     if (typeof counter === "object" && "keishoExcludedFamily" in counter) {
         return (state.keishoExcludedCardIds ?? []).filter((id) => getCard(id).family.some((f) => counter.keishoExcludedFamily.includes(f))).length
     }
@@ -1201,6 +1209,7 @@ export function countEffectCounter(
     // 26系【地鳴】の減算: このバトルでブロックした相手のスピリットカードのうち、バトル終了時点で
     // 防御側のトラッシュにあったカードのコスト合計（ブロックされていなければ0）
     if (counter === "lastBattleBlockerTrashCost") return state.lastBattleBlockerTrashCost
+    if (counter === "destroyedThisBattle") return state.battle?.destroyedBattlersBy?.[owner] ?? 0
     // 減算算術の被減数になる定数（【地鳴：N】のN）
     if (typeof counter === "object" && "const" in counter) return counter.const
     // selfBofuCount：self の【暴風】静的 keyword の指定数のみ（ボーナス・ブレイヴ合流は見ない）。bofuCountFor（実効指定数）とは別軸
@@ -1392,11 +1401,11 @@ export function countEffectCounter(
     if ("ownTrashCards" in counter) {
         const pick = counter.ownTrashCards
         // F6：トラッシュにある間のコスト置換（trashCardCostAs）でコストの絞り込みを見る
-        return state.players[owner].trashCards.filter((id) => matchesPick(id, pick, trashCardCostAs(state, owner, getCard(id)))).length
+        return state.players[owner].trashCards.filter((id) => matchesPick(id, pick, trashCardCostAs(state, owner, getCard(id)), undefined, state, owner)).length
     }
     if ("ownTegamotoCards" in counter) {
         const pick = counter.ownTegamotoCards
-        return state.players[owner].tegamoto.filter((id) => matchesPick(id, pick)).length
+        return state.players[owner].tegamoto.filter((id) => matchesPick(id, pick, undefined, undefined, state, owner)).length
     }
     if ("ownFieldMagics" in counter) {
         const pick = counter.ownFieldMagics
@@ -1429,6 +1438,17 @@ export function countEffectCounter(
     if ("ownSpirits" in counter) {
         const filter = counter.ownSpirits as unknown as ResolvedTargetFilter
         return countSpiritsWeighted(state, owner, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), sourceType, filter)
+    }
+    if ("distinctNameSpirits" in counter) {
+        const filter = counter.distinctNameSpirits as unknown as ResolvedTargetFilter
+        const names = new Set<string>()
+        for (const p of ["p1", "p2"] as const) {
+            for (const s of fieldCandidates(state.players[p], filter)) {
+                if (!matchesTarget(state, p, s, filter, self?.instanceId)) continue
+                names.add(getCard(s.cardId).name)
+            }
+        }
+        return names.size
     }
     if ("ownNameIncludes" in counter) {
         return countSpiritsWeighted(
@@ -1729,11 +1749,15 @@ export function resolveAction(
         (outerEffectSource?.burst === true && self === null && owner === outerEffectSource.pid && srcCardId === outerEffectSource.cardId) ||
         (outerEffectSource === undefined && resumed !== undefined && self === null && owner === resumed.pid && (srcCardId === undefined || srcCardId === resumed.cardId))
     const activeBurstTrackId = inBurst ? (burstTrackId ?? outerEffectSource?.burstTrackId) : undefined
+    const activeUsedVia =
+        usedVia ??
+        (outerEffectSource?.pid === owner && self === null && srcCardId === outerEffectSource.cardId ? outerEffectSource.usedVia : undefined)
     const destroyContext: DestroyContext = {
         effectId,
         sourcePid: owner,
         ...(srcType !== undefined ? { sourceType: srcType } : {}),
         ...(extraSourceTypes !== undefined ? { extraSourceTypes } : {}),
+        ...(activeUsedVia !== undefined ? { usedVia: activeUsedVia } : {}),
         // 発生源の色（「相手の**赤の**スピリット/マジックの効果では破壊されない」の判定用）
         ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
         // 発生源インスタンス（「その効果を発揮したスピリット」を対象にする軸用）
@@ -1765,7 +1789,7 @@ export function resolveAction(
         chosenOption,
         chosenCardIndex,
         paySources,
-        usedVia,
+        usedVia: activeUsedVia,
         paidWithSoulCore,
         soulCoreAtLeave,
         suppressOpponentBurst,
@@ -1790,7 +1814,7 @@ export function resolveAction(
                 undefined,
                 undefined,
                 sameSource ? srcInstanceId : undefined,
-                opts?.usedVia ?? (sameSource ? usedVia : undefined),
+                opts?.usedVia ?? (sameSource ? activeUsedVia : undefined),
                 opts?.paidWithSoulCore ?? (sameSource ? paidWithSoulCore : undefined),
                 opts?.soulCoreAtLeave ?? (sameSource ? soulCoreAtLeave : undefined),
                 opts?.suppressOpponentBurst ?? (sameSource ? suppressOpponentBurst : undefined),
@@ -1811,6 +1835,7 @@ export function resolveAction(
         ...(srcColors !== undefined ? { colors: srcColors } : {}),
         ...(srcInstanceId !== undefined ? { instanceId: srcInstanceId } : {}),
         ...(srcCardId !== undefined ? { cardId: srcCardId } : {}),
+        ...(activeUsedVia !== undefined ? { usedVia: activeUsedVia } : {}),
         ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
         ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
         ...(inBurst && treatOwnLifeAs !== undefined ? { treatOwnLifeAs } : {}),
@@ -1904,7 +1929,7 @@ export function resolveAction(
 export { isTriggerSuppressed, fireSummonTrigger, fireTrigger, fireCombinedAttackTrigger, battleOpponentConditionedOnBattleStartIds, applyBothSidesRedirectToCandidates, bothSidesPids, bothSidesRedirectKeepPid, notifySpiritCoresRemovedByOpponent, findMagicNegateSource, resolveMagic, applyMagicSideChoice, applyMagicRepeatChoice, applyMagicNegateChoice, declineMagicNegateChoice, revertOncePerTurn, revertDestroyGroupUsage } from "./triggers"
 export { applyJugekiCoreToVoid } from "./keywords/jugeki"
 export { fireBattleWonTriggers, fireStepTriggers, fireBpReachedTriggers, ensureBpSeen, battleBp } from "./stepTriggers"
-export { fireFieldEventTriggers, notifyHandGained, notifyNexusDeployed, fireNexusDeployed } from "./fieldEventTriggers"
+export { fireFieldEventTriggers, notifyHandGained, queueHandReduced, notifyNexusDeployed, fireNexusDeployed } from "./fieldEventTriggers"
 
 // ---- スピリット／ネクサスの除去・ブレイヴ・復活（removal.ts・brave.ts・revive.ts へ分割）----
 // 呼び出し側を変えずに済むよう、ここから再エクスポートする

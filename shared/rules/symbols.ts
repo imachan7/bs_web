@@ -10,10 +10,25 @@ import type {
 } from "../../server/src/type"
 import type { Board, BoardPlayer } from "../board"
 import { card } from "../cardDb"
+import { noteCoverage } from "../coverage"
 import { battlers, cardMatchesSummonPick } from "./level"
 import { spiritHasFamily } from "./keywordState"
 
 // ---- シンボル ----
+
+// 手元にある「シンボルをフィールドにあるものとしても扱う」（kind:"tegamotoSymbolAsField"）カードのシンボル列。
+// BS37-060・061（Q6046・Q6047・Q6049・Q6050）：他のカード・自身の手元召喚の軽減やフィールドシンボル参照に含める
+export function tegamotoFieldSymbols(player: BoardPlayer): SymbolMark[] {
+    const syms: SymbolMark[] = []
+    for (const cardId of player.tegamoto) {
+        const data = card(cardId)
+        const effect = data.effects.find((e) => e.kind === "tegamotoSymbolAsField")
+        if (!effect) continue
+        noteCoverage(effect, "tegamotoSymbolAsField")
+        syms.push(...data.symbol)
+    }
+    return syms
+}
 
 // 極は色ではないので、色を見る所（「◯のシンボルがある」・シンボルの色・色を写す）はこれで除く。
 // シンボルの数（ライフを減らす数・instanceSymbolCount）は極も1つと数えるので通さない
@@ -45,6 +60,23 @@ export function grantedColorsOf(inst: CardInstance): Color[] {
 // 受けた個体は固定値だけを持つ。追加・失う・ブレイヴのシンボルは効かない（公式のルール改定で「シンボル2つに固定する」へ
 // 表記変更。固定の後に1つ加えても2つのまま。2026-09-25 ユーザー確認。BRAVE.md §12 の3 もこの一般則の1例）。
 // 複数の固定が重なったときは期間つき＞継続の順で1つだけ見る（発揮順は見ていない）
+// 指定色シンボル（BSC29-014）で指定する色：召喚中のカードの軽減シンボルに最も多く含まれる色
+// （同数はカードの色の順、次に赤/紫/緑/白/黄/青の順）
+function designatedSymbolColor(summonedCard: CardData): Color {
+    const order: Color[] = ["red", "purple", "green", "white", "yellow", "blue"]
+    const reduction = onlyColors(summonedCard.reduction)
+    let best: Color = onlyColors(summonedCard.colors)[0] ?? "red"
+    let bestCount = -1
+    for (const c of [...onlyColors(summonedCard.colors), ...order]) {
+        const n = reduction.filter((r) => r === c).length
+        if (n > bestCount) {
+            best = c
+            bestCount = n
+        }
+    }
+    return best
+}
+
 function fixedSymbolsOf(inst: CardInstance, forSummon: boolean, summonedCard?: CardData): Color[] | undefined {
     // 召喚の軽減計算の間だけの刻印（symbolFix summonReductionOnly）。
     // pick がある刻印は召喚中のカードが pick に合うときだけ固定する（BS30-068-1。召喚中のカードは
@@ -55,7 +87,13 @@ function fixedSymbolsOf(inst: CardInstance, forSummon: boolean, summonedCard?: C
         const applies = stamp.pick !== undefined
             ? summonedCard !== undefined && cardMatchesSummonPick(summonedCard, stamp.pick)
             : summonedCard === undefined || summonedCard.type === "spirit"
-        if (applies) return stamp.symbols
+        if (applies) {
+            if (!("designatedCount" in stamp)) return stamp.symbols
+            // 指定色（BSC29-014）：召喚中のカードの軽減に最も効く色を指定したものとして数える。
+            // 軽減の間だけの置き換えなので、他の色を選ぶと軽減が減るだけで得は無い
+            const designated = designatedSymbolColor(summonedCard!)
+            return new Array<Color>(stamp.designatedCount).fill(designated)
+        }
     }
     return inst.timedSymbolsOverride ?? inst.symbolsOverrideContinuous
 }
@@ -118,6 +156,10 @@ export function ownFieldOnlySymbolColor(board: Board, pid: PlayerId, color: Colo
         for (const g of grantedColorsOf(inst)) {
             if (g !== color) return false
         }
+    }
+    for (const sym of tegamotoFieldSymbols(p)) {
+        if (sym !== color) return false
+        hasColor = true
     }
     return hasColor
 }
@@ -188,6 +230,9 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
         }
         if (matched && !fixed && inst.timedExtraSymbols) count += inst.timedExtraSymbols
     }
+    for (const sym of tegamotoFieldSymbols(player)) {
+        if (colors.includes(sym)) count++
+    }
     return count
 }
 
@@ -213,10 +258,15 @@ export function flexibleSymbolUnits(player: BoardPlayer, forSummon = false, summ
 // 自分のフィールドにあるシンボルから作れる異なる色の最大数（Q26613・Q16780・Q16781・Q16787・Q16788・Q16789・Q5752・Q5644）。
 // 2色以上として扱うシンボル1つはどれか1色だけ数える（1シンボル1色の二部グラフ最大マッチング）。
 // 純粋な究極シンボルは数えないが、色としても扱う究極シンボル（ultimateSymbolAsContinuous）はその色として数える
-export function ownSymbolColorUnits(
-    player: BoardPlayer,
-    insts: readonly CardInstance[] = [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses],
-): Color[][] {
+// 自分のフィールドのカードと、フィールドのものとして扱う手元のシンボル（tegamotoSymbolAsField）
+export function ownSymbolColorUnits(player: BoardPlayer): Color[][] {
+    const units = symbolColorUnitsOf([...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses])
+    for (const sym of onlyColors(tegamotoFieldSymbols(player))) units.push([sym])
+    return units
+}
+
+// 渡したカードのシンボルだけ（手元は含めない）
+function symbolColorUnitsOf(insts: readonly CardInstance[]): Color[][] {
     const units: Color[][] = []
     for (const inst of insts) {
         if (inst.colorless) continue
@@ -273,7 +323,7 @@ export function ownSpiritSymbolColorCount(board: Board, ownerPid: PlayerId, fami
     const spirits = board.players[ownerPid].field.spirits.filter((s) =>
         families.some((f) => spiritHasFamily(board, ownerPid, s, f)),
     )
-    return maxColorCountFromUnits(ownSymbolColorUnits(board.players[ownerPid], spirits))
+    return maxColorCountFromUnits(symbolColorUnitsOf(spirits))
 }
 
 // 軽減計算用：トラッシュにあるカードのシンボル数（BS10-092／BS10-X05）。

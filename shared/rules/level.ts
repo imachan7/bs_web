@@ -22,9 +22,9 @@ import { card } from "../cardDb"
 import { minLevelCoresOf } from "./activation"
 import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, trashFrozen } from "./constraints"
 import { effectiveColorOverride, grantedColorsOf, instanceSymbolColors, instanceSymbolCount } from "./symbols"
-import { LABELED_KEYWORDS, spiritHasFamily, spiritHasKeyword } from "./keywordState"
+import { LABELED_KEYWORDS, cardFamilies, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { cardNameContains, instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
-import { selfHasSoulCore } from "./soulCore"
+import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { extraCombineAllowed } from "./braveExtraCombine"
 import { combinedGateOk } from "./effectStop"
 
@@ -130,7 +130,7 @@ export function combinedBraveEntryOk(
 ): boolean {
     if (inst.braveCombined !== true) return true
     if (effect.whileCombined !== undefined) return true
-    if (effect.kind === "braveTriggerCounter") return true // 手札で使う効果。合体中も「【トリガーカウンター】を持つ」
+    if (effect.kind === "triggerCounterSummon") return true // 手札で使う効果。合体中も「【トリガーカウンター】を持つ」
     return effect.kind === "triggered" && effect.trigger === "onSummon"
 }
 
@@ -179,8 +179,8 @@ export function isVanillaCard(cardData: CardData): boolean {
 // **トラッシュにあるカードを対象にする効果は、候補を絞り込む箇所でこれを1つ呼ぶこと**
 // （noTrashRecoveryのように各ハンドラ冒頭へ個別に書くと、書き忘れの経路が残る。
 // BS10-108ルナティックシール：「トラッシュにあるこのマジックカードは、一切の効果を受けない」＝自分の効果からも守られる）
-export function isTrashCardProtected(cardId: string, board?: Board): boolean {
-    if (board !== undefined && trashFrozen(board)) return true
+export function isTrashCardProtected(cardId: string, board?: Board, trashOwnerPid?: PlayerId): boolean {
+    if (board !== undefined && trashFrozen(board, trashOwnerPid, cardId)) return true
     const found = card(cardId).effects.find((e) => e.kind === "trashImmunity")
     if (found) noteCoverage(found, "trashImmunity")
     return found !== undefined
@@ -188,6 +188,16 @@ export function isTrashCardProtected(cardId: string, board?: Board): boolean {
 
 // トラッシュにあるこのカードが、持ち主の指定ステップ開始時に手札へ戻るか（kind:"trashReturnAtStep"）。
 // isTrashCardProtectedと同じくカード静的なデータだけで判定する
+// セットしているこのカードが相手によって破棄されないか（kind:"burstSetDiscardImmunity"。BS39-RV006《封印中》Q6321）。
+// isTrashCardProtected と同じくカード静的なデータ＋盤面の[ソウルコア]の場所だけで判定する（場の個体ではないため）
+export function isBurstSetDiscardImmune(board: Board, pid: PlayerId, cardId: string): boolean {
+    const found = card(cardId).effects.find((e) => e.kind === "burstSetDiscardImmunity")
+    if (!found || found.kind !== "burstSetDiscardImmunity") return false
+    if (found.condition !== undefined && !soulCoreInZone(board, pid, found.condition.soulCoreIn)) return false
+    noteCoverage(found, "burstSetDiscardImmunity")
+    return true
+}
+
 export function isTrashReturnAtStep(cardId: string, step: "end" | "attack" = "end"): boolean {
     return card(cardId).effects.some((e) => e.kind === "trashReturnAtStep" && e.step === step)
 }
@@ -237,8 +247,36 @@ export function battlers(player: BoardPlayer): CardInstance[] {
     return [...player.field.spirits, ...player.field.ultimates]
 }
 
+const whileInTegamotoCache = new Map<string, boolean>()
+
+function hasWhileInTegamotoEffect(cardId: string): boolean {
+    const cached = whileInTegamotoCache.get(cardId)
+    if (cached !== undefined) return cached
+    const hit = card(cardId).effects.some((e) => "whileInTegamoto" in e && e.whileInTegamoto === true)
+    whileInTegamotoCache.set(cardId, hit)
+    return hit
+}
+
 export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
     const player = board.players[pid]
+    const tegamotoSources: CardInstance[] = []
+    for (let idx = 0; idx < player.tegamoto.length; idx++) {
+        const cardId = player.tegamoto[idx]!
+        if (!hasWhileInTegamotoEffect(cardId)) continue
+        tegamotoSources.push({
+            instanceId: `tegamoto:${pid}:${idx}:${cardId}`,
+            cardId,
+            cores: 0,
+            isRested: false,
+            summonedTurn: 0,
+            tempBpBuff: 0,
+            immuneToOpponentThisTurn: false,
+            blockConstraintNegatedThisTurn: false,
+            tempAlsoCosts: [],
+            timedColors: [],
+            inTegamoto: true,
+        })
+    }
     return [
         // フィールドに実在するスピリット。「持つ効果すべては発揮されない」を受けている個体は外す
         // （kind:"spiritEffectsDisabledGrant"。BS07ルナースラッシュ）
@@ -264,6 +302,8 @@ export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
         ...player.battleVirtualInstances, // 同上のこのバトル限定版（lendSelfThisBattle。clearBattle で消える）
         ...player.gameVirtualInstances, // 同上のこのゲーム限定版（lendSelfThisGame。消えない）
         ...player.field.magics, // 場に残るマジック（BS19-099 等。中身の継続効果・fieldEvent がこの行だけで効く。手札/トラッシュでは発生源でない
+        // 手元にある間だけ働く継続効果（whileInTegamoto:true。BS38-RV012 等）。entryActive が inTegamoto と排他に判定するため場の効果とは混ざらない
+        ...tegamotoSources,
     ]
 }
 
@@ -289,6 +329,42 @@ function restedNexusEffectsDisabled(board: Board): boolean {
 // 引数省略時（呼び出し互換用）はtargetLevels／phase指定の効果を無条件に無視する（判定できないので止めない側に倒す）
 // entry 指定時は targetEffectLevels（止める対象のエントリの Lv 指定）を持つ効果をそのエントリについて判定する。
 // entry 省略時は targetEffectLevels を持つ効果を無視する（個体丸ごとは止めない。エントリ単位は entryActive が見る）
+// 自分の場のネクサス以外の発生源が constraintGrant(target:"ownAllNexuses", immuneToEffects) で
+// ネクサスへ相手効果耐性を与えているか。nexusEffectsDisabledFor から呼ばれるため effectSources は使わない
+function nexusImmuneToOpponentEffect(board: Board, pid: PlayerId, sourceType: CardType): boolean {
+    const own = board.players[pid]
+    const sources = [
+        ...own.field.spirits.filter((s) => !instEffectsSuppressed(s)),
+        ...own.field.ultimates.filter((s) => !instEffectsSuppressed(s)),
+        ...own.field.combinedBraves.filter((b) => !instEffectsSuppressed(b) && hostsOf(own, b).some((h) => !instEffectsSuppressed(h))),
+        ...own.turnVirtualInstances,
+        ...own.battleVirtualInstances,
+        ...own.gameVirtualInstances,
+        ...own.field.magics,
+    ]
+    for (const source of sources) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "constraintGrant" || effect.target !== "ownAllNexuses") continue
+            if (effect.constraint.type !== "immuneToEffects") continue
+            if (effect.constraint.from === "own") continue
+            if (effect.constraint.sourceTeam !== undefined) continue
+            const against = effect.constraint.against
+            if (against !== undefined && !(Array.isArray(against) ? against.includes(sourceType) : against === sourceType)) continue
+            if (!effectActiveAtLevel(effect.levels, level) || !combinedBraveEntryOk(source, effect) || !combinedGateOk(board, pid, source, effect)) continue
+            if (effect.phaseTurn) {
+                if (board.phase !== effect.phaseTurn.phase) continue
+                if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) continue
+                if (effect.phaseTurn.turn === "opponent" && pid === board.turnPlayer) continue
+            }
+            if (effect.turn === "own" && pid !== board.turnPlayer) continue
+            if (effect.turn === "opponent" && pid === board.turnPlayer) continue
+            return true
+        }
+    }
+    return false
+}
+
 export function nexusEffectsDisabledFor(
     board: Board,
     pid: PlayerId,
@@ -317,6 +393,7 @@ export function nexusEffectsDisabledFor(
             if (effect.targetEffectLevels && (!entry || (entry.levels !== null && !entry.levels.some((l) => effect.targetEffectLevels!.includes(l))))) continue
             if (effect.phase !== undefined && effect.phase !== board.phase) continue
             if (effect.coresBelowOpponentUnderCards && (!nexus || (nexus.coresOverride ?? nexus.cores) >= battlers(board.players[pid]).reduce((n, b) => n + (b.underCards?.length ?? b.underCount ?? 0), 0))) continue
+            if (nexus !== undefined && nexusImmuneToOpponentEffect(board, pid, card(source.cardId).type)) continue
             noteCoverage(effect, "nexusEffectsDisabled")
             return true
         }
@@ -374,7 +451,7 @@ export function instCostDelta(inst: CardInstance): number {
     // 合体しているブレイヴのコストが加算される（BRAVE.md §1.1・§3.1）。
     // instBaseCost が唯一のコスト算出口なので、ここに1項足せば
     // 「コスト◯以下を破壊」「同じコストの相手を疲労」などコストを見る判定すべてに一度で効く
-    return (inst.timedCostDelta ?? 0) + (inst.costDeltaContinuous ?? 0) + (inst.braveComposite?.cost ?? 0)
+    return (inst.timedCostDelta ?? 0) + (inst.costDeltaContinuous ?? 0) + (inst.costAsIncludesBravesContinuous ? 0 : (inst.braveComposite?.cost ?? 0))
 }
 
 // このインスタンスの「本来のコスト」。asSpiritThisTurn（このターンだけスピリットとして扱われている
@@ -422,9 +499,12 @@ export function cardHasColor(cardData: CardData, color: Color): boolean {
 // symbolWhenSummoning の pick（shared/cost.ts）と symbolFix の summonedPick（shared/rules/symbols.ts の
 // 刻印の照合。BS30-068-1）が共用する。symbols.ts が既にこのファイルを読むので、ここに置いても
 // import の循環は増えない（#937 論点1）
-export function cardMatchesSummonPick(c: CardData, pick: CardPick): boolean {
+export function cardMatchesSummonPick(c: CardData, pick: CardPick, board?: Board, pid?: PlayerId): boolean {
     if (pick.cardType !== undefined && !([] as string[]).concat(pick.cardType).includes(c.type)) return false
-    if (pick.family !== undefined && !([] as string[]).concat(pick.family as string | string[]).some((f) => (c.family ?? []).includes(f))) return false
+    if (pick.family !== undefined) {
+        const fams = board !== undefined && pid !== undefined ? cardFamilies(board, pid, c) : (c.family ?? [])
+        if (!([] as string[]).concat(pick.family as string | string[]).some((f) => fams.includes(f))) return false
+    }
     if (pick.cost !== undefined && !matchesCostFilter(c.cost, typeof pick.cost === "number" ? { min: pick.cost, max: pick.cost } : pick.cost)) return false
     if (pick.color !== undefined && !([] as Color[]).concat(pick.color).some((col) => cardHasColor(c, col))) return false
     if (pick.name !== undefined && c.name !== pick.name) return false

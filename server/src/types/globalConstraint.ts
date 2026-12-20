@@ -34,7 +34,13 @@ export type GlobalConstraintDef =
     | { type: "noHandGainByEffect"; exceptSourceColors?: Color[]; from?: ("deck" | "trash" | "revealed" | "field" | "other")[] } // exceptSourceColors に一致する色を含む発生源の効果は止めない（多色含む）。from 省略時は全出所を止める
     | { type: "noVoidCoreGainByEffect"; exceptSourceColors?: Color[] } // コアステップのルール処理は対象外。創界神・創界石ネクサスは未実装のため除外分岐なし（Q609・Q1384）
     | { type: "burstAltEventFromOpponentSummon"; alsoOn?: "ownLifeDamaged" | "ownSpiritDestroyed" } // 発生源の持ち主だけ：バースト条件が opponentSummonEffectResolved のバーストは alsoOn の事象でも発動できる（省略は ownLifeDamaged。ownSpiritDestroyed のときは「相手による」の判定を通す）
-    | { type: "ownSetBurstAlsoOn"; events: ("ownLifeDamaged" | "ownSpiritDestroyedOrVanishByOpponent")[] } // 発生源の持ち主のセット中バーストすべて（手札のバーストには効かない：Q11699）に発動条件を追加する（BSC20-X03）
+    | {
+          type: "ownSetBurstAlsoOn"
+          events: ("ownLifeDamaged" | "ownSpiritDestroyedOrVanishByOpponent" | "opponentAttacked")[]
+          color?: Color // 指定時はこの色を持つ自分のセット中バーストだけに適用（BS38-CP06）
+          recheckSourceOnApply?: true // 宣言から解決までに発生源の効果が失われたら発動不可でセット状態に戻す（Q22774。BS38-CP06）
+          lifeAs?: { name: string; life: number } // この追加条件で発動したバーストがこのカード名のとき、解決中の自分のライフを life として扱う（BS38-CP06。Lv2破棄時発動には適用されない：Q22775）
+      } // 発生源の持ち主のセット中バースト（手札のバーストには効かない：Q11699・Q22773）に発動条件を追加する（BSC20-X03・BS38-CP06）
     | CantRefreshDef
     | { type: "refreshOnlyOneUncombined" } // 両陣営とも、リフレッシュステップで合体していないスピリットは1体しか回復できない（どれかはそのステップのプレイヤーが選ぶ）
     | { type: "noRefreshTrashCoreReturn"; side?: "opponent" | "both" } // リフレッシュステップの手順でトラッシュのコアをリザーブに戻せない（F61・BSC24-X05-1。既定 side:"opponent"＝発生源の持ち主の相手だけ。同ステップ中の効果による戻しは止めない）
@@ -74,7 +80,7 @@ export type GlobalConstraintDef =
     | { type: "coresToOpponentReserveGoToTrash" } // 発生源の持ち主から見た相手のリザーブへ、スピリット/ブレイヴ/マジックの効果で置かれるコアはその相手のトラッシュへ振り替えられる（両陣営の発生源が効く＝主語なし）。ネクサスの効果・ルール処理は対象外。removeCores〈removal.ts〉の共通フックで判定
       // （removeCores/removeCoresToTrash/removeCoresToVoid の共通フックで判定。coreSqueezeAll/One・coreDrainAllOthers・coreToVoidOwn など
       // 直接コアを操作する一部アクションはこの経路を通らないため対象外＝簡略化）
-    | { type: "trashFrozen" } // お互いのトラッシュのカードは、効果を受けず自身の効果も使えない（PX19。発生源が場にいる間だけ。判定は shared/rules/constraints.ts の trashFrozen。数を数えるだけの参照は止めない）
+    | { type: "trashFrozen"; opponentOnly?: true; cardTypes?: CardType[] } // トラッシュのカードは、効果を受けず自身の効果も使えない（PX19・BS35-027。発生源が場にいる間だけ。opponentOnly＝相手トラッシュのみ、cardTypes＝指定種別のみ。判定は shared/rules/constraints.ts の trashFrozen。数を数えるだけの参照は止めない）
     | { type: "noTrashRecovery" } // お互い、トラッシュからカードを手札に戻せない（recoverSpiritFromTrash / recoverMagicFromTrash / recoverAllMagicFromTrashByColorChoice の各ハンドラ冒頭で判定）
     | { type: "noOpponentTriggerByColor"; color?: Color; triggers: TriggerEvent[]; bothSides?: true } // 発生源の持ち主から見た相手の、指定色のスピリットの、指定した『〇〇時』効果は発揮されない（color 省略時は色を問わない）。bothSides 指定時は「相手」限定を外し、発生源の持ち主自身のスピリットも含めて両陣営が対象（主語の無い効果文＝CONJUNCTION.md／SEMANTICS_AUDIT.md §3.17の既存規則）
     // （noSummonTriggerByCost と違い両陣営ではなく片側だけ）。
@@ -97,7 +103,7 @@ export type GlobalConstraintDef =
     | { type: "coreFloorWhileBlockingKeyword"; keyword: Keyword; floor: number } // 発生源の持ち主の、keyword を持つスピリットをブロックしている相手のスピリット上のコアは、効果で floor 個より少なくならない（コアの動かし方を問わない。coreFloorFor が読む）
     | { type: "coreFloorOwnNamedByOpponent"; nameContains: string; floor: number } // 発生源自身と、持ち主のカード名に nameContains を含むスピリットのコアは、相手の効果では floor 個より少なくならない（actorPid が相手のときだけ床を張る。coreFloorFor が読む）
     | { type: "coreFloorByCost"; floor?: number; ownOnly?: true; filter?: ResolvedTargetFilter; byOpponentOnly?: true } // 両陣営のスピリット上のコアは、効果によってそのカードのコスト（Lv1コスト）を下回るまで取り除けない。「Lv1コスト」＝Lv1に必要なコア数（レベル表の表記。2026-08-14 ユーザー確認）。ownOnly＝発生源の持ち主のスピリットだけ。filter＝それに合うスピリットだけ。removeCores/removeCoresToTrash/removeCoresToVoid の共通処理で判定し、コアの動かし方を問わず効く＝移動（moveCoresLeavingOne）と入れ替え（swapOpponentCores）も下限を割れない。入れ替えは同時の1つの動きなので、割るときは入れ替え自体を行わない（2026-08-24 ユーザー確認）
-    | { type: "summonExhausted"; self?: true; opponentOnly?: true; cardTypes?: CardType[]; familyExclude?: FamilyFilter; costFilter?: { max?: number; min?: number } } // お互い、条件を満たすカードを召喚するとき、疲労状態で召喚する。ダイレクトブレイヴでは合体先のスピリットが疲労する（BS13_PLAN.md §1 #14）。「疲労する」であって「疲労状態になる」ではないため ownSpiritExhausted は発火せず、【装甲】等の耐性でも防げない（同 #24）。phase で「メインステップ」に絞る＝神速による召喚は対象外
+    | { type: "summonExhausted"; self?: true; opponentOnly?: true; byEffectOnly?: true; cardTypes?: CardType[]; familyExclude?: FamilyFilter; colorExclude?: Color | Color[]; costFilter?: { max?: number; min?: number } } // お互い、条件を満たすカードを召喚するとき、疲労状態で召喚する。byEffectOnly＝効果召喚のみ（opponentOnly 併用時は自分の効果による相手召喚を除く。Q5795）。colorExclude＝指定色を含むカードを除外（多色含む）。ダイレクトブレイヴでは合体先のスピリットが疲労する（BS13_PLAN.md §1 #14）。「疲労する」であって「疲労状態になる」ではないため ownSpiritExhausted は発火せず、【装甲】等の耐性でも防げない（同 #24）。phase で「メインステップ」に絞る＝神速による召喚は対象外
     | { type: "handImmuneForPid"; includeNexus?: true } // 発生源の持ち主の手札は、相手のスピリット/ブレイヴ/マジックの効果を受けない（ネクサスの効果は防がない＝効果文に列挙が無いため意図的。EffectModules.handImmuneFor が判定し、discardOpponent 等の手札を対象に取る処理の冒頭で弾く）。includeNexus 指定時はネクサスの効果も防ぐ
     | { type: "noDrawOutsideDrawStep" } // お互い、ドローステップ以外でドローできない（GameState.draw の共通経路冒頭で判定。ドローステップ自身は fromDrawStep 引数で除外）
     | { type: "summonLimitByCostForOpponent"; maxCost: number; limit: number } // 発生源の持ち主から見た相手は、コストが maxCost 以下のスピリットをターンに limit 体までしか召喚できない（RuleValidator.validateSummon が、相手フィールドの CardInstance.summonedTurn で自分のこのターンの該当召喚数を数えて判定。神速召喚も対象）
@@ -130,9 +136,10 @@ export type GlobalConstraintDef =
     | { type: "handGainOnlyInDrawStep" } // 両陣営とも、ドローステップ以外では手札を増やせない（ドロー・バウンス・トラッシュ回収など、手札が増える経路すべて。handGainDenial と draw の共通経路が止める。BS19-103）
     | { type: "magicOnlyOwnFieldSymbolColors" } // 両陣営とも、それぞれの自分のフィールドにあるシンボルと同じ色のマジックカードしか使用できない（magicColorBanned が判定。BS19-112）
     | { type: "attackEffectsToll" } // 発生源の持ち主から見た相手のスピリットがアタックしたとき、そのアタックの間『このスピリットのアタック/バトル時』効果すべてを発揮するには、アタックした側が自分のリザーブのコア1個を自分のトラッシュに置く（置かななければ発揮しない。リザーブが空なら置けず発揮されない。BS20-072 Lv2）
-    | { type: "battleLockWhileBattling"; lock: "burst" | "magic" | "flash"; role: "attacker" | "blocker" | "either"; colors?: Color[]; ownBattler?: ResolvedTargetFilter; uTriggerHitting?: ResolvedTargetFilter } // 発生源（合体中のブレイヴはホスト）が現在のバトルの role である間、発生源の持ち主の**相手**は lock を封じられる（burst＝発動できない／magic＝使用できない／flash＝フラッシュで手札のカードを使えない）。期間の書かれていない『アタック時／ブロック時／バトル時』の「〜できない」はこれ（誘発ではない）。colors は lock:"burst" 限定でその色のバーストカードだけ。ownBattler＝発生源自身でなく、持ち主のバトル当事者（role の側）が絞り込みに合うとき（SD28-003「系統：殻人を持つ自分のアルティメットがバトルしている間」）。読み手は burstActivationForbidden・timedMagicLocked・timedFlashLocked（battleLockedByConstraint） uTriggerHitting＝このバトルでヒットしている持ち主のアルティメット（絞り込みに合うもの）がいる間だけ効く（role・ownBattler は見ない。BS26-X05 は role:"either" で書く）
+    | { type: "battleLockWhileBattling"; lock: "burst" | "magic" | "flash" | "handCards"; role: "attacker" | "blocker" | "either"; colors?: Color[]; fromHandOnly?: true; ownBattler?: ResolvedTargetFilter; uTriggerHitting?: ResolvedTargetFilter } // 発生源（合体中のブレイヴはホスト）が現在のバトルの role である間、発生源の持ち主の**相手**は lock を封じられる（burst＝発動できない／magic＝使用できない／flash＝フラッシュで手札のカードを使えない／handCards＝手札のカードを使用できない。Q20600〜Q20603）。期間の書かれていない『アタック時／ブロック時／バトル時』の「〜できない」はこれ（誘発ではない）。colors は lock:"burst" 限定でその色のバーストカードだけ。ownBattler＝発生源自身でなく、持ち主のバトル当事者（role の側）が絞り込みに合うとき（SD28-003「系統：殻人を持つ自分のアルティメットがバトルしている間」）。読み手は burstActivationForbidden・timedMagicLocked・timedFlashLocked・handCardBanned（battleLockedByConstraint） uTriggerHitting＝このバトルでヒットしている持ち主のアルティメット（絞り込みに合うもの）がいる間だけ効く（role・ownBattler は見ない。BS26-X05 は role:"either" で書く）
     | { type: "burstOnlyOwnFieldSymbolColors" } // 発生源の持ち主の相手は、その相手自身のフィールドにあるシンボルと同じ色のバーストカードしか発動できない（発動できないバーストはセットされたまま残る。burstActivationForbidden が判定。BS20-X06）
     | { type: "burstMagicBanByOwnNexusCost" } // 発生源の持ち主の相手は、持ち主のフィールドのネクサスの今のコスト（instAllCosts）のどれかと印刷コストが同じバーストを発動できず、同じコストのマジックカードを使用できない（BS32-052-2。burstActivationForbidden と magicColorBanned が共通の集合計算で判定）
     | { type: "summonConditionExcludeSpiritCost"; maxCost: number } // Q22604：アルティメットの召喚条件を数えるとき、コスト maxCost 以下のスピリットは数に入れない
     | { type: "noDefeatAtZeroLife"; onlySymbolColor?: Color } // 発生源の持ち主は、ライフが0になっても敗北しない（BS32-XX02-1。onlySymbolColor 指定時は自分のフィールドのシンボルがその色だけの間。Q5484〜Q5488・Q12487）
     | { type: "opponentActivationUseCost"; on: ("burst" | "magic")[]; amount: number } // 発生源の持ち主の相手は、on に含まれる種別（バースト発動／マジックカード使用）の宣言時に amount コスト余分に支払わなければ発動・使用できない（BS34-052-2。Q5709〜Q5712）
+    | { type: "opponentLifeDamageToVoid" } // 発生源の持ち主から見た相手のライフが減るとき、リザーブではなくボイド（redirectedVoid）に置かれる（BS35-073-2。アタック・効果の両方。Q22727・Q22728）

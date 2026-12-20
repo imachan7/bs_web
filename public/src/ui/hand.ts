@@ -2,10 +2,9 @@
 import { handToggleTarget, markSelected } from "../handToggleChoice"
 import type { GameView } from "../../../server/src/type"
 import { CARD_TYPE_LABELS, COLOR_LABELS } from "../../../data/constants"
-import { canCastMagicBySoulCoreOnly, cantSummonByCostDenial, effectiveCost, hasMagicRestriction, magicSurcharge, ownFieldSymbolColors, selfMillDeckSpec, summonSurcharge } from "../../../shared/cost"
 import { attachCardArt, preserveImages } from "../cardArt"
-import { ownHandKeyword, flashHandSummonKind, hasKeyword, burstSetCoresRequired, timedFlashLocked, timedMagicLocked, magicColorBanned, isFlashLockedFor, handCardBanned, onlyUsableDenial, magicUseWindowDenial, isMagicCard, magicEffectsOf } from "../../../shared/rules"
-import { handUsageOptions } from "../../../shared/rules/handUsage"
+import { burstSetCoresRequired } from "../../../shared/rules"
+import { handUsageOptions, tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { minLevelCores } from "../../../shared/rules/activation"
 import { payableFieldCores, payingAltPay } from "./paying"
 import { deferredStatOffset } from "./deferredStats"
@@ -65,124 +64,38 @@ export function handCardEl(
     const g = group ?? { count: 1, indices: [index] }
     const myTurn = view.turnPlayer === view.you
     const myMainFree = myTurn && view.phase === "main" && !view.battle
-    // フラッシュ中で自分が優先権を持つとき（攻撃側・防御側どちらでも使用可）
-    const inFlash =
-        !!view.battle && view.isFlashTiming && view.priorityPlayer === view.you
-    // ディバインチェイン等でこのバトルの間フラッシュの手札使用を封じられているか
-    const flashLocked = timedFlashLocked(view, view.you, isHand)
     const reserve = view.players[view.you].reserve
-    const soulInReserve = view.players[view.you].soulCore?.zone === "reserve"
 
     {
         const m = master(cardId)
-        const flashKind = flashHandSummonKind(view, view.you, cardId)
-        const isSoulSoku = flashKind === "soulSoku"
-        const soulSokuSurcharge = isSoulSoku ? summonSurcharge(view, view.you, m) : 0
-        const soulSokuReady = isSoulSoku && soulInReserve
-        const costOrigin = zone === "tegamoto" ? "tegamoto" : undefined
-        const cost = isSoulSoku ? 1 + soulSokuSurcharge : effectiveCost(view, view.you, m, false, [], false, true, false, costOrigin)
-        // 置くコアはいちばん低いレベルのぶん（アルティメットは Lv3 から。Lv1 で数えるとアルティメットの置くコアが0になり、
-        // 足りないのに使える表示になっていた。2026-12-02 ユーザー指摘）。サーバーの召喚と同じ minLevelCores
         const minLv = m.levels.reduce<(typeof m.levels)[number] | undefined>((best, l) => (best === undefined || l.level < best.level ? l : best), undefined)
-        const need = cost + minLevelCores(m)
-        const flashSummonable = flashKind === "soku" || soulSokuReady
+        const fieldCores = payableFieldCores(view, cardId, zone)
 
-        // 【烈神速】：トラッシュのコア5個以上ならコストを支払わず召喚できる（BS16-X03）。
-        // コストはトラッシュのコアから賄うので、reserve >= need の判定は通さない
-        const resshinsokuReady =
-            m.type === "spirit" &&
-            ownHandKeyword(view, cardId, "resshinsoku") &&
-            view.players[view.you].trashCores >= 5
-
-        const isMagic = isMagicCard(m, zone, view, view.you)
-        const magicEffs = isMagic ? magicEffectsOf(m, view, view.you) : []
-        const hasFlashMagic = isMagic && (m.flash || magicEffs.some((e) => e.timing === "flash"))
-        const hasMainMagic = isMagic && magicEffs.some((e) => e.timing === "main")
-        const magicCost = isMagic ? effectiveCost(view, view.you, m, false, [], false, isHand, false, costOrigin, undefined, true) : cost
-
-        // 力奪う凱旋門：相手フィールドに発生源があれば、自分のフィールドのシンボル色と一致しない
-        // 色のマジックは使用不可（クリック自体は可能だが usable ハイライトからは除外する）
-        const magicColorLocked =
-            isMagic &&
-            hasMagicRestriction(view, view.you, "colorLockOpponent", isHand) &&
-            !m.colors.some((c) => ownFieldSymbolColors(view, view.you).has(c))
-        // battleLock "magic"（BS16-X06）：メイン・フラッシュとも使用不可（バースト発動は別経路なので掛からない）
-        const magicBattleLocked =
-            isMagic &&
-            (timedMagicLocked(view, view.you, isHand, cardId) ||
-                magicColorBanned(view, view.you, m.colors, m.cost, isHand) ||
-                (isHand && handCardBanned(view, view.you, cardId) !== null) ||
-                (inFlash && isFlashLockedFor(view, view.you, "magic", isHand)) ||
-                magicUseWindowDenial(view, view.you, cardId, "flash") !== null)
-
-        const fieldCores = payableFieldCores(view, cardId)
-        // F12（BS33-019-1）：デッキ破棄でコストが下がるカードは最大破棄時のコストで召喚可否を見る
-        const millSpec = m.type === "spirit" || m.type === "brave" || m.type === "ultimate" ? selfMillDeckSpec(view, view.you, m) : null
-        const maxMill = millSpec ? Math.min(millSpec.maxCount, view.players[view.you].deckCount) : 0
-        const minCostWithMill = maxMill > 0 ? effectiveCost(view, view.you, m, false, [], false, isHand, false, costOrigin, undefined, false, false, maxMill) : cost
-        const minNeedWithMill = minCostWithMill + minLevelCores(m)
-        const summonTimingValid =
-            myMainFree ||
-            (inFlash && !flashLocked && (flashSummonable || resshinsokuReady))
-        const summonStateOk =
-            m.type !== "magic" &&
-            !view.pendingChoice &&
-            !(isHand && view.summonConditionUnmet?.includes(cardId)) &&
-            onlyUsableDenial(view, view.you, cardId) === null &&
-            cantSummonByCostDenial(view, view.you, m, "hand") === null &&
-            summonTimingValid
-        const summonUsable =
-            summonStateOk &&
-            (resshinsokuReady ||
-                (isSoulSoku ? soulSokuReady && reserve - 1 >= soulSokuSurcharge + minLevelCores(m) : reserve >= minNeedWithMill))
-        const summonUsableField =
-            summonStateOk &&
-            !summonUsable &&
-            (isSoulSoku
-                ? soulSokuReady && reserve - 1 >= minLevelCores(m) && reserve - 1 + fieldCores >= soulSokuSurcharge + minLevelCores(m)
-                : reserve + fieldCores >= minNeedWithMill)
-
-        const magicTimingValid =
-            isMagic &&
-            ((myMainFree && (hasMainMagic || hasFlashMagic || m.type === "magic")) ||
-                (inFlash && !flashLocked && hasFlashMagic))
-        const magicStateOk =
-            isMagic &&
-            !view.pendingChoice &&
-            onlyUsableDenial(view, view.you, cardId) === null &&
-            !magicColorLocked &&
-            !magicBattleLocked &&
-            magicTimingValid
-        const soulCoreOnlyReady =
-            isMagic &&
-            canCastMagicBySoulCoreOnly(view, view.you, m) &&
-            (view.players[view.you].soulCore?.zone === "reserve" || view.players[view.you].soulCore?.zone === "instance")
-        const soulSurcharge = soulCoreOnlyReady ? magicSurcharge(view, view.you, m) : 0
-        const normalRes = reserve - (view.players[view.you].soulCore?.zone === "reserve" ? 1 : 0)
-        const magicUsable = magicStateOk && (reserve >= magicCost || (soulCoreOnlyReady && normalRes >= soulSurcharge))
-        const magicUsableField = magicStateOk && !magicUsable && (reserve + fieldCores >= magicCost)
-
-        // 手札は共有の handUsageOptions の一覧だけを見て光り・必要コアを決める（手元は既存の計算を保つ）
-        const handOpts = isHand
+        // 手札は handUsageOptions、手元は tegamotoUsageOptions の一覧だけを見て光り・必要コアを決める
+        const usageOpts = isHand
             ? handUsageOptions(view, view.you, index, {
                   fieldCores,
                   summonConditionUnmet: view.summonConditionUnmet?.includes(cardId) === true,
                   pendingChoice: !!view.pendingChoice,
               })
-            : null
-        const okHandOpts = handOpts?.filter((o) => o.denial === null) ?? []
-        const isUsableState = handOpts ? okHandOpts.length > 0 : (m.type === "magic" ? magicStateOk : (summonStateOk || magicStateOk))
-        const usable = handOpts ? handOpts.some((o) => o.usable) : (m.type === "magic" ? magicUsable : (summonUsable || magicUsable))
-        const usableField = !usable && (handOpts ? handOpts.some((o) => o.usableField) : (m.type === "magic" ? magicUsableField : (summonUsableField || magicUsableField)))
-        const primaryOpt = handOpts
-            ? (okHandOpts.find((o) => o.kind === "summon") ?? okHandOpts[0])
-            : undefined
-        const summonPrimary = handOpts ? primaryOpt?.kind === "summon" : (m.type !== "magic" && summonStateOk)
-        const magicOnlyView = handOpts ? primaryOpt?.kind === "magic" : (m.type === "magic" || (!summonStateOk && magicStateOk))
-        const abilityPayOnly = handOpts ? (primaryOpt?.kind === "handAbility" && primaryOpt.cost !== undefined) : false
-        const dispCost = primaryOpt ? (primaryOpt.cost ?? 0) : (magicOnlyView ? magicCost : cost)
-        const dispNeed = primaryOpt ? primaryOpt.need : (magicOnlyView ? magicCost : need)
-        const dispMinNeed = primaryOpt ? primaryOpt.minNeed : (magicOnlyView ? magicCost : minNeedWithMill)
+            : tegamotoUsageOptions(view, view.you, index, {
+                  fieldCores,
+                  pendingChoice: !!view.pendingChoice,
+              })
+        const okOpts = usageOpts.filter((o) => o.denial === null)
+        const isUsableState = okOpts.length > 0
+        const usable = usageOpts.some((o) => o.usable)
+        const usableField = !usable && usageOpts.some((o) => o.usableField)
+        const primaryOpt = okOpts.find((o) => o.kind === "summon") ?? okOpts[0]
+        const summonOpt = usageOpts.find((o) => o.kind === "summon")
+        const cost = summonOpt?.cost ?? usageOpts[0]?.cost ?? m.cost
+        const summonPrimary = primaryOpt?.kind === "summon"
+        const magicOnlyView = primaryOpt?.kind === "magic"
+        const abilityPayOnly = primaryOpt?.kind === "handAbility" && primaryOpt.cost !== undefined
+        const dispCost = primaryOpt?.cost ?? cost
+        const dispNeed = primaryOpt?.need ?? cost + minLevelCores(m)
+        const dispMinNeed = primaryOpt?.minNeed ?? dispNeed
+        const minCostWithMill = summonPrimary && dispMinNeed < dispNeed ? dispMinNeed - minLevelCores(m) : dispCost
 
         let targetable = false
         let activeIndex = index
@@ -210,7 +123,7 @@ export function handCardEl(
                 const fromField = Math.max(0, dispMinNeed - reserve)
                 // 場のコアは、リザーブで足りないときだけ出す（足りるときに場の合計を出しても見比べに要らない）
                 const fieldPart = reserve >= dispMinNeed ? "" : usableField ? ` → 場から${fromField}` : `・場 ${fieldCores}`
-                const millPart = summonPrimary && maxMill > 0 && minCostWithMill < cost ? `（破棄で最大コスト${minCostWithMill}）` : ""
+                const millPart = summonPrimary && minCostWithMill < dispCost ? `（破棄で最大コスト${minCostWithMill}）` : ""
                 el.dataset.payInfo = `必要 ${dispNeed}（コスト${dispCost}${lvPart}）${millPart}／ リザーブ ${reserve}${fieldPart}`
             }
         }

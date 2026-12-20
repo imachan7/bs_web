@@ -3,7 +3,7 @@ import type { GameView, PaySource } from "../../../server/src/type"
 import { effectiveCost, master } from "../renderer"
 import { battlers, ownHandKeyword } from "../../../shared/rules"
 import { payingAltPay, spendableNormals } from "./paying"
-import { flashHandSummonKind, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, minLevelCores, sokuPayableInstanceIds } from "../../../shared/rules"
+import { flashHandSummonKind, flashSummonPayableInstanceIds, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, minLevelCores } from "../../../shared/rules"
 import { summonSurcharge } from "../../../shared/cost"
 import { view, ui, send, rerender } from "../main"
 import { sendPlay } from "./play"
@@ -172,6 +172,7 @@ export function submitPaying(): void {
         pay.cores,
         pay.asMagic,
         pay.millDeckCount,
+        pay.useOptionalCost,
     )
     ui.paying = null
 }
@@ -307,14 +308,16 @@ export function assignPayCore(instanceId: string): void {
         return
     }
     const card = master(cardId)
-    // 【神速】／【ソウル神速】召喚の支払い制限（判定はサーバー validateSummon と同一の共有実装）
-    const flashKind = pay.asMagic === true ? null : flashHandSummonKind(view, view.you, cardId)
-    if (flashKind === "soku" && !sokuPayableInstanceIds(view, view.you).has(instanceId)) return
+    // 【神速】／【ソウル神速】／flashSummonFromHand 召喚の支払い制限（判定はサーバー validateSummon と同一の共有実装）
+    const flashZone = pay.fromTegamoto === true ? "tegamoto" : "hand"
+    const flashKind = pay.asMagic === true ? null : flashHandSummonKind(view, view.you, cardId, flashZone)
+    const payableIds = pay.asMagic === true ? null : flashSummonPayableInstanceIds(view, view.you, cardId, flashZone)
+    if (payableIds !== null && !payableIds.has(instanceId)) return
     if (flashKind === "soulSoku" && summonSurcharge(view, view.you, card) === 0) return
     // payingRemaining（renderer）と同じ計算にすること。
     // 代替召喚は召喚コスト0、ダイレクトブレイヴは維持コアを置かない
     const isMagicUse = pay.asMagic === true || card.type === "magic"
-    const cost = pay.altSummonNexusInstanceIds ? 0 : effectiveCost(view, view.you, card, false, [], false, !(isMagicUse && pay.fromTegamoto === true), false, pay.fromTegamoto === true ? "tegamoto" : undefined, undefined, isMagicUse, false, isMagicUse ? 0 : (pay.millDeckCount ?? 0))
+    const cost = pay.altSummonNexusInstanceIds ? 0 : effectiveCost(view, view.you, card, false, [], false, !(isMagicUse && pay.fromTegamoto === true), false, pay.fromTegamoto === true ? "tegamoto" : undefined, isMagicUse ? undefined : pay.useOptionalCost, isMagicUse, false, isMagicUse ? 0 : (pay.millDeckCount ?? 0))
     // [ソウルコア]を維持コアに使う選択の《真界放》マーカー付きはwaiver配置（1コア）
     const maintain =
         isMagicUse || pay.braveTargetInstanceId !== undefined

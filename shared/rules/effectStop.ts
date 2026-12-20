@@ -55,6 +55,7 @@ export function entryActive(
     // kind/trigger は combinedBraveEntryOk（合体中のブレイヴは【合体時】だけ。onSummon の誘発は例外）が見る
     effect: {
         levels: number[] | null
+        whileInTegamoto?: true
         whileCombined?: WhileCombined
         kind?: string
         trigger?: string
@@ -69,6 +70,7 @@ export function entryActive(
     level: number,
     host?: CardInstance,
 ): boolean {
+    if (Boolean(effect.whileInTegamoto) !== (source.inTegamoto === true)) return false
     if (!effectActiveAtLevel(effect.levels, level)) return false
     if (!combinedBraveEntryOk(source, effect)) return false
     if (!combinedGateOk(board, pid, source, effect, host)) return false
@@ -168,7 +170,7 @@ export function hasCombinedEffectsUsable(board: Board, pid: PlayerId, inst: Card
 type TurnSide = "own" | "opponent" | "both"
 
 // 「発揮する」エントリか：誘発・起動・Uトリガー（のエントリ）は真、継続効果・召喚ルートは偽。
-// 真＝effectDefTrigger.ts の24種＋activated／handActivated／braveTriggerCounter／magic。
+// 真＝effectDefTrigger.ts の24種＋activated／handActivated／triggerCounterSummon／magic。
 // 偽＝effectDefContinuous.ts（aura／globalConstraint／keyword 等）・effectDefCost.ts・keyword／trashImmunity・
 // effectDef.ts の継続系（funsaiOnBlock 等）・召喚ルート（flashSummonFromHand／altSummonFromHand／battleSwapSummon）。
 // kind が無い・未知の kind は偽（安全側：何も変えない）
@@ -193,14 +195,14 @@ const NON_CONTINUOUS_KINDS: ReadonlySet<string> = new Set([
     "trashSummonOnNameSummoned",
     "handDrawStepBonus",
     "freeSummonFromHand",
-    "freeSummonFromHandOnDiscardedByOpponent",
+    "freeSummonFromHandOnDiscarded",
     "freeSummonFromHandOnLifeDamaged",
     "freeSummonFromHandOnOwnDeckMill",
     "freeSummonFromHandOnOwnSummoned",
     "extraStepAfterAttackStep",
     "activated",
     "handActivated",
-    "braveTriggerCounter",
+    "triggerCounterSummon",
     "magic",
 ])
 

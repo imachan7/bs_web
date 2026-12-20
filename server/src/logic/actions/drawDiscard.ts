@@ -3,11 +3,11 @@ import { handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { discardFromDeck } from "./mill"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
-import { battlers, currentLevel } from "../../../../shared/rules/level"
+import { battlers, currentLevel, isBurstSetDiscardImmune } from "../../../../shared/rules/level"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { createInstance, draw, getCard, log, opponentOf, pushResumeFrames, pushSameEffectContinuation } from "../GameState"
-import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
 import { burstCardIgnoresEffects, fireDiscardedBurstCheck } from "../keywords/burst"
 import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, findSpiritAny, requestActivationConfirm, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
 import { exhaustNexus } from "../state/exhaust"
@@ -76,7 +76,7 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
             requestActivationConfirm(
                 state,
                 drawer,
-                `${sourceName}：デッキから${count}枚ドローしますか？`,
+                `${sourceName}：${action.from === "bottom" ? "デッキの下から" : "デッキから"}${count}枚ドローしますか？`,
                 { ...action, confirmed: true },
                 self,
                 undefined,
@@ -114,14 +114,16 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
         // side:"both"指定時は自分→相手の順で両者が引く（BS03巨猫ブリンクス：お互いドロー）。
         // 封印された魔導書Lv1が働くと片側だけになる（ドローは受ける側の利得なので相手が外れる）
         const burstForbiddenFor = ctx.suppressOpponentBurst === true ? opp : undefined
+        const extraTypes = state.currentEffectSource?.type === srcType ? state.currentEffectSource?.extraSourceTypes : undefined
+        const fromBottom = action.from === "bottom"
         if (action.side === "both") {
             const pids = bothSidesPids(state, srcType, true)
             for (const pid of [owner, opp]) {
                 if (!pids.includes(pid)) continue
-                draw(state, pid, count * drawDoubleMultiplier(state, pid, srcType !== undefined ? { srcType } : {}), undefined, action.nth, burstForbiddenFor)
+                draw(state, pid, count * drawDoubleMultiplier(state, pid, srcType !== undefined ? { srcType } : {}), undefined, action.nth, burstForbiddenFor, srcType, extraTypes, fromBottom)
             }
         } else {
-            draw(state, drawer, count * drawDoubleMultiplier(state, drawer, { ...(srcType !== undefined ? { srcType } : {}), ...(paidInstanceId !== undefined ? { paidInstanceId } : {}) }), undefined, action.nth, burstForbiddenFor)
+            draw(state, drawer, count * drawDoubleMultiplier(state, drawer, { ...(srcType !== undefined ? { srcType } : {}), ...(paidInstanceId !== undefined ? { paidInstanceId } : {}) }), undefined, action.nth, burstForbiddenFor, srcType, extraTypes, fromBottom)
         }
         // 「ドローしたカード1枚につき」が読む（自分が引いたカードだけ。相手が引いた分は0）
         recordDrawn(state, drawer === owner ? state.players[owner].hand.length - handBefore : 0)
@@ -212,8 +214,11 @@ function discardBothHands(ctx: ActionCtx, action: DiscardAction): void {
             log(state, `${ctx.sourceName}の手札破棄：${state.players[pid].name}の手札は効果を受けなかった。`)
             continue
         }
-        if (action.count === "all" ? state.players[pid].hand.length === 0 : (action.count ?? 1) <= 0) continue
-        const one: EffectAction = { type: "discard", from: "hand", side: "own", count: action.count ?? 1 }
+        if (action.downToOrLess === undefined && (action.count === "all" ? state.players[pid].hand.length === 0 : (action.count ?? 1) <= 0)) continue
+        const one: EffectAction =
+            action.downToOrLess !== undefined
+                ? { type: "discard", from: "hand", side: "own", downToOrLess: action.downToOrLess }
+                : { type: "discard", from: "hand", side: "own", count: action.count ?? 1 }
         if (state.pendingChoice) {
             pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, action: one, actorPid: pid }])
             return
@@ -245,6 +250,12 @@ function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, dis
         player.hand.push(cardId)
         recordMoved(state, [cardId])
         log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」を手札に戻した。`)
+        return
+    }
+    // BS39-RV006《封印中》：セットしているこのカードは相手によって破棄されない（Q6321：表にして効果を発揮し、裏向きのセットに戻す＝名前をログに出してセットのまま）
+    if (discarderPid !== pid && isBurstSetDiscardImmune(state, pid, cardId)) {
+        recordMoved(state, [])
+        log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」は相手によって破棄されないため、表にして効果を発揮し、再び裏向きでセットした。`)
         return
     }
     // F28（CP14-X22-3）：発生源の持ち主のバーストは破棄されない（自分の効果でも相手の効果でも）
@@ -288,7 +299,7 @@ function discardTegamotoOf(state: GameState, pid: PlayerId, sourceName: string):
 }
 
 // 個数指定の手元破棄（BS24-012）。手元は公開情報なので、破棄するカードは効果の持ち主が選ぶ（Q4646）
-function discardTegamotoCount(ctx: ActionCtx, action: DiscardAction, pid: PlayerId): void {
+function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { downToOrLess?: never }>, pid: PlayerId): void {
     const { state, owner, self, sourceName } = ctx
     const target = state.players[pid]
     if (action.count === "all") {
@@ -359,7 +370,7 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
         return
     }
     if (action.from === "hand") {
-        if (action.side === "both") discardBothHands(ctx, action)
+        if (action.side === "both" && action.forcedTargetPid === undefined) discardBothHands(ctx, action)
         else discardHand(ctx, action)
         return
     }
@@ -372,7 +383,120 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
     }
 }
 
+// F23（BS35-059-2・084-2・X06-2。Q5821・Q5836）：手札が downToOrLess 枚以下（0〜downToOrLess 枚を残す形）
+// になるように、破棄される本人が1枚ずつ選んで破棄する。downToOrLess を超えている間はキャンセル不可、
+// 以下になってからはキャンセル可で追加破棄を続けられる。非対話では最低必要枚数だけ末尾から破棄する
+function discardHandDownToOrLess(
+    ctx: ActionCtx,
+    action: Extract<DiscardAction, { downToOrLess: number }>,
+): void {
+    const { state, owner, opp, self, sourceName, srcColors, srcType, chosenCardIndex } = ctx
+    const targetPid = action.forcedTargetPid ?? (action.side === "own" ? owner : opp)
+    const target = state.players[targetPid]
+    const limit = action.downToOrLess
+    if (!canDiscardHand(state, targetPid)) {
+        log(state, `${state.players[targetPid].name}は、効果によりメインステップに手札を破棄できない。`)
+        return
+    }
+    if (owner !== targetPid && handImmuneFor(state, targetPid, srcType)) {
+        log(state, `${sourceName}の手札破棄：${target.name}の手札は効果を受けなかった。`)
+        return
+    }
+    if (chosenCardIndex !== undefined) {
+        const cardId = target.hand[chosenCardIndex]
+        if (cardId === undefined) {
+            log(state, `${sourceName}の手札破棄：対象がいなかった。`)
+            return
+        }
+        target.hand.splice(chosenCardIndex, 1)
+        target.trashCards.push(cardId)
+        recordMoved(state, [cardId])
+        log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
+        queueHandReduced(state, targetPid, 1)
+        tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
+        if (target.hand.length > 0) {
+            const next: Extract<DiscardAction, { downToOrLess: number }> = {
+                type: "discard",
+                from: "hand",
+                side: action.side,
+                downToOrLess: limit,
+                forcedTargetPid: targetPid,
+                handDiscardModApplied: true,
+            }
+            if (state.pendingChoice) {
+                pushSameEffectContinuation(state, [{
+                    kind: "action",
+                    selfInstanceId: self ? self.instanceId : null,
+                    action: next,
+                    actorPid: owner,
+                    ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+                    ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                }])
+            } else {
+                ctx.resolve(next)
+            }
+        }
+        return
+    }
+    if (target.hand.length === 0) {
+        recordMoved(state, [])
+        log(state, `${sourceName}：${target.name}の手札がなかった。`)
+        return
+    }
+    if (state.interactiveTargets) {
+        const mustDiscard = target.hand.length > limit
+        const indices = target.hand.map((_, i) => i)
+        const prompt = mustDiscard
+            ? `${sourceName}：手札が${limit}枚以下になるように破棄するカードを選んでください（あと最低${target.hand.length - limit}枚）`
+            : `${sourceName}：さらに手札を破棄しますか？（0〜${limit}枚を残せます）`
+        requestCardChoice(
+            state,
+            owner,
+            prompt,
+            "hand",
+            indices,
+            !mustDiscard,
+            {
+                type: "discard",
+                from: "hand",
+                side: action.side,
+                downToOrLess: limit,
+                forcedTargetPid: targetPid,
+                handDiscardModApplied: true,
+            },
+            self,
+            true,
+            false,
+            targetPid,
+        )
+        return
+    }
+    const mustCount = target.hand.length - limit
+    if (mustCount <= 0) {
+        recordMoved(state, [])
+        log(state, `${sourceName}：${target.name}の手札は${limit}枚以下のため破棄しなかった。`)
+        return
+    }
+    const discarded: string[] = []
+    const discardedIds: string[] = []
+    for (let i = 0; i < mustCount; i++) {
+        const cardId = target.hand.pop()
+        if (cardId === undefined) break
+        target.trashCards.push(cardId)
+        discardedIds.push(cardId)
+        discarded.push(getCard(cardId).name)
+        tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
+    }
+    recordMoved(state, discardedIds)
+    log(state, `${target.name}は手札「${discarded.join("、")}」を破棄した。`)
+    queueHandReduced(state, targetPid, discardedIds.length)
+}
+
 function discardHand(ctx: ActionCtx, action: DiscardAction): void {
+    if (action.downToOrLess !== undefined) {
+        discardHandDownToOrLess(ctx, action)
+        return
+    }
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId, chosenCardIndex } = ctx
     const targetPid = action.forcedTargetPid ?? (action.side === "own" ? owner : opp)
     const target = state.players[targetPid]
@@ -427,7 +551,8 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
             target.trashCards.push(...ids)
             target.hand = []
             log(state, `${target.name}は手札${ids.length}枚をすべて破棄した。`)
-            if (targetPid !== owner) for (const id of ids) tryFreeSummonOnHandDiscard(state, targetPid, id, srcType, owner)
+            queueHandReduced(state, targetPid, ids.length)
+            for (const id of ids) tryFreeSummonOnHandDiscard(state, targetPid, id, srcType, owner)
             return
         }
         // ownHandDiscardMod（BS28-071-2）：破棄される側が効果の持ち主のときだけ枚数を減らす。
@@ -453,6 +578,7 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
             target.trashCards.push(cardId)
             recordMoved(state, [cardId])
             log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
+            queueHandReduced(state, targetPid, 1)
             tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
             // count が2以上（BS32-053-2「カード2枚を破棄する」）は、残りを手札へ戻した上で
             // もう一度見て選ぶ。手札が count 未満ならある分だけになる。
@@ -487,6 +613,7 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
             target.trashCards.push(cardId)
             recordMoved(state, [cardId])
             log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
+            queueHandReduced(state, targetPid, 1)
             // BS09-025忍者サルトベ：相手のスピリットの効果で破棄されたカード自身が召喚できる
             tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
             return
@@ -529,6 +656,7 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
                 return
             }
             log(state, `${target.name}は手札「${discardedRandom.join("、")}」をランダムに破棄した。`)
+            queueHandReduced(state, targetPid, discardedIds.length)
             return
         }
         // chooserIsSource：効果文が「自分は相手の**手札すべてを見て**、その中の◯◯カード1枚を破棄する」。
@@ -574,6 +702,7 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
                 tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
             }
             recordMoved(state, discardedIds)
+            if (discardedIds.length > 0) queueHandReduced(state, targetPid, discardedIds.length)
             return
         }
         if (state.interactiveTargets) {
@@ -638,6 +767,7 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
             state,
             `${target.name}は手札「${discarded.join("、")}」を破棄した。`,
         )
+        queueHandReduced(state, targetPid, discardedIds.length)
         return
 }
 
@@ -666,6 +796,7 @@ const randomOpponentHandMagicDiscardHandler: ActionHandler<"randomOpponentHandMa
         target.hand.splice(pick, 1)
         target.trashCards.push(cardId)
         log(state, `${sourceName}：${target.name}の手札から内容を見ないで選んだ「${getCard(cardId).name}」はマジックカードだったため破棄した。`)
+        queueHandReduced(state, opp, 1)
         // BS09-025忍者サルトベ：相手のスピリットの効果で破棄されたカード自身が召喚できる
         tryFreeSummonOnHandDiscard(state, opp, cardId, srcType, owner)
     } else {
@@ -692,9 +823,111 @@ const randomOpponentHandMagicDiscardHandler: ActionHandler<"randomOpponentHandMa
 
 
 
+// お互いが手札1枚を選び終えてから同時に破棄し、必要なら破棄したカードのコストを比べて後続へ進む（BS39-012）。
+// 選んだカードの情報は state の一時欄や recordScope を使わず、action の引数で受け渡す
+const simultaneousHandDiscardHandler: ActionHandler<"simultaneousHandDiscard"> = (ctx, action) => {
+    const { state, owner, opp, self, sourceName, srcColors, srcType, chosenCardIndex } = ctx
+    const ownerPlayer = state.players[owner]
+    const oppPlayer = state.players[opp]
+    const ownerCan = canDiscardHand(state, owner) && ownerPlayer.hand.length > 0
+    const oppCan = canDiscardHand(state, opp) && !handImmuneFor(state, opp, srcType) && oppPlayer.hand.length > 0
+
+    const finishSimultaneous = (ownerIdx: number | undefined, oppIdx: number | undefined): void => {
+        const ownerCardId = ownerIdx !== undefined ? ownerPlayer.hand[ownerIdx] : undefined
+        const oppCardId = oppIdx !== undefined ? oppPlayer.hand[oppIdx] : undefined
+        if (ownerIdx !== undefined && ownerCardId !== undefined) {
+            ownerPlayer.hand.splice(ownerIdx, 1)
+            ownerPlayer.trashCards.push(ownerCardId)
+            queueHandReduced(state, owner, 1)
+            log(state, `${ownerPlayer.name}は手札「${getCard(ownerCardId).name}」を破棄した。`)
+        }
+        if (oppIdx !== undefined && oppCardId !== undefined) {
+            oppPlayer.hand.splice(oppIdx, 1)
+            oppPlayer.trashCards.push(oppCardId)
+            queueHandReduced(state, opp, 1)
+            log(state, `${oppPlayer.name}は手札「${getCard(oppCardId).name}」を破棄した。`)
+        }
+        if (ownerCardId === undefined && oppCardId === undefined) {
+            log(state, `${sourceName}の手札破棄：お互い破棄できる手札がなかった。`)
+            return
+        }
+        if (ownerCardId !== undefined) tryFreeSummonOnHandDiscard(state, owner, ownerCardId, srcType, owner)
+        if (oppCardId !== undefined) tryFreeSummonOnHandDiscard(state, opp, oppCardId, srcType, owner)
+
+        if (!action.compare) return
+        // Q6229：自分か相手どちらかの手札が破棄できなかったときは比較・後続効果を発揮しない
+        if (ownerCardId === undefined || oppCardId === undefined) return
+        if (action.compare.when === "opponentCostLower") {
+            if (getCard(oppCardId).cost < getCard(ownerCardId).cost) {
+                if (state.pendingChoice) {
+                    pushSameEffectContinuation(state, [{
+                        kind: "action",
+                        selfInstanceId: self ? self.instanceId : null,
+                        action: action.compare.then,
+                        actorPid: owner,
+                        ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+                        ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                    }])
+                } else {
+                    ctx.resolve(action.compare.then)
+                }
+            }
+            return
+        }
+        const _exhaustive: never = action.compare.when
+        throw new Error(`想定外の simultaneousHandDiscard.compare.when: ${String(_exhaustive)}`)
+    }
+
+    const askOpponentOrFinish = (ownerIdx: number | undefined): void => {
+        if (state.interactiveTargets && oppCan && oppPlayer.hand.length >= 2) {
+            requestCardChoice(
+                state,
+                owner,
+                `${sourceName}：同時に破棄する手札を1枚選んでください`,
+                "hand",
+                oppPlayer.hand.map((_, i) => i),
+                false,
+                { ...action, stage: "pickOpponent", ...(ownerIdx !== undefined ? { ownerCardIndex: ownerIdx } : {}) },
+                self,
+                false,
+                false,
+                opp,
+            )
+            return
+        }
+        const oppIdx = oppCan ? oppPlayer.hand.length - 1 : undefined
+        finishSimultaneous(ownerIdx, oppIdx)
+    }
+
+    if (action.stage === "pickOpponent") {
+        finishSimultaneous(action.ownerCardIndex, chosenCardIndex)
+        return
+    }
+    if (action.stage === "pickOwner") {
+        askOpponentOrFinish(chosenCardIndex)
+        return
+    }
+    if (state.interactiveTargets && ownerCan && ownerPlayer.hand.length >= 2) {
+        requestCardChoice(
+            state,
+            owner,
+            `${sourceName}：同時に破棄する手札を1枚選んでください`,
+            "hand",
+            ownerPlayer.hand.map((_, i) => i),
+            false,
+            { ...action, stage: "pickOwner" },
+            self,
+        )
+        return
+    }
+    const ownerIdx = ownerCan ? ownerPlayer.hand.length - 1 : undefined
+    askOpponentOrFinish(ownerIdx)
+}
+
 const handlers = {
     draw: drawHandler,
     discard: discardHandler,
+    simultaneousHandDiscard: simultaneousHandDiscardHandler,
     randomOpponentHandMagicDiscard: randomOpponentHandMagicDiscardHandler,
     noop: noopHandler,
 } satisfies Partial<ActionRegistry>

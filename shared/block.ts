@@ -6,6 +6,7 @@
 // エラー理由の文字列を返し、ブロック可能なら null を返す（サーバーはその文字列をそのまま拒否理由に使う）。
 import type { CardInstance, PlayerId } from "../server/src/type"
 import type { Board } from "./board"
+import { coreRemovalAllowed } from "./rules/coreGate"
 import { card } from "./cardDb"
 import { COLOR_LABELS } from "../data/constants"
 import {
@@ -39,6 +40,7 @@ import {
     directAttackFilter,
     cantBlockReason,
     blockPaymentRequired,
+    effectSources,
     type DirectAttackFilter,
 } from "./rules"
 
@@ -164,6 +166,57 @@ export function blockExhaustSpiritRequired(board: Board, attackerPid: PlayerId, 
     return activeConstraints(board, attackerPid, attackerInst).some((c) => c.type === "blockExhaustSpirit")
 }
 
+// 制約 blockSpiritAllCoresToTrash の「支払い1回ぶん」を、効いている制約の数だけ並べたもの（発生源つき）。
+// 耐性の判定は発生源（付与したスピリット）で行うため、発生源の個体IDを運ぶ（BS37-X02 Q6066）
+export function blockSpiritCoreTolls(
+    board: Board,
+    attackerPid: PlayerId,
+    attackerInst: CardInstance | undefined,
+): { sourceInstanceId: string }[] {
+    if (!attackerInst) return []
+    return activeConstraintsWithSource(board, attackerPid, attackerInst)
+        .filter((e) => e.constraint.type === "blockSpiritAllCoresToTrash")
+        .map((e) => ({ sourceInstanceId: e.sourceInstanceId }))
+}
+
+export function blockSpiritCoreRequired(board: Board, attackerPid: PlayerId, attackerInst: CardInstance | undefined): boolean {
+    return blockSpiritCoreTolls(board, attackerPid, attackerInst).length > 0
+}
+
+// blockSpiritAllCoresToTrash でコアすべてをトラッシュに置けるスピリット。
+// ブロックするスピリット自身は除く（コアすべてを置くと消滅してブロックが成立しないため）。
+// 発生源の効果を受けない個体（装甲など）と、コアすべてを取り除けない個体（コア保護・下限）は選べない（Q6066）
+export function blockSpiritCoreCandidates(
+    board: Board,
+    blockerPid: PlayerId,
+    blockerInstanceId: string,
+    attackerPid: PlayerId,
+    toll: { sourceInstanceId: string },
+): CardInstance[] {
+    const source = effectSources(board, attackerPid).find((s) => s.instanceId === toll.sourceInstanceId)
+    return board.players[blockerPid].field.spirits.filter(
+        (sp) =>
+            sp.instanceId !== blockerInstanceId &&
+            sp.cores > 0 &&
+            boardResistanceAgainst(board, blockerPid, sp, {
+                op: "coreRemove",
+                scope: "area",
+                actorPid: attackerPid,
+                ...(source !== undefined
+                    ? { sourceType: card(source.cardId).type, sourceColors: instColors(source), sourceInstanceId: source.instanceId, sourceCardId: source.cardId }
+                    : {}),
+            }) === null &&
+            coreRemovalAllowed(board, {
+                ownerPid: blockerPid,
+                target: sp,
+                amount: sp.cores,
+                cause: "effect",
+                actorPid: attackerPid,
+                ...(source !== undefined ? { sourceType: card(source.cardId).type } : {}),
+            }) >= sp.cores,
+    )
+}
+
 export function canBlock(
     board: Board,
     blockerPid: PlayerId,
@@ -202,6 +255,7 @@ export function unblockableReason(
             if (c.whileOpponentSpiritsNone === true && board.players[attackerPid === "p1" ? "p2" : "p1"].field.spirits.length > 0) continue
             if (c.fromLowerLevelSelf && !(currentLevel(blockerInst).level < currentLevel(attackerInst).level)) continue
             if (c.fromMaxCostSelf && !(Math.min(...instAllCosts(blockerInst)) <= Math.max(...instAllCosts(attackerInst)))) continue
+            if (c.fromMaxCoresSelf && !(blockerInst.cores <= attackerInst.cores)) continue
             if (c.from === undefined) return "このスピリットはブロックされません"
             if (matchesTarget(board, blockerPid, blockerInst, c.from)) return "このスピリットはこの相手にブロックされません"
         }
@@ -304,6 +358,12 @@ export function matchesDirectedAttackFilter(
         effectiveBp(board, targetPid, target) > filter.targetMaxBp
     ) {
         return `BP${filter.targetMaxBp}以下のスピリットしか指定できません`
+    }
+    if (
+        filter.targetMinCores !== undefined &&
+        target.cores < filter.targetMinCores
+    ) {
+        return `コア${filter.targetMinCores}個以上のスピリットしか指定できません`
     }
     if (
         filter.targetMaxCores !== undefined &&

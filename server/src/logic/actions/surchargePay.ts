@@ -26,6 +26,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         ...(action.reserveOnly ? { reserveOnly: true as const } : {}),
         ...(action.sourceKeep !== undefined ? { sourceKeep: action.sourceKeep } : {}),
         ...(action.payCost ? { payCost: true as const } : {}),
+        ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
         ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}),
         ...(action.fullReduction ? { fullReduction: true as const } : {}),
         ...(action.costPaid ? { costPaid: true as const } : {}),

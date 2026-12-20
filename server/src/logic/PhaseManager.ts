@@ -4,54 +4,81 @@ import { unknownCondition } from "../../../shared/unknownCondition"
 import type { CardInstance, Color, EffectDefTrigger, GameState, PlayerId, TimedRecord } from "../type"
 import { consumePendingExtraTurn } from "./extraTurn"
 import { moveSoulCore, soulCoreInTrash } from "./soulCore"
-import { currentLevel, draw, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
+import { clearBattle, currentLevel, draw, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
 import { cardNameContains, effectActiveOn, effectSources, instColors, instIsCombined, isEndStepLocked, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, refreshTrashCoreReturnBlocked, battlers } from "../../../shared/rules"
 import { timedPlayerRules } from "../../../shared/rules/constraints"
 import { effectActiveOnBoard } from "../../../shared/rules/effectStop"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { emitReservedNotice } from "./effectNotice"
+import { applyDeclaredBursts } from "./keywords/burst"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { activeConstraints, coreStepBonusFor, coreStepToLifeActive, countEffectCounter, detachBravesOnLeave, drawStepBonusFor, fireStepTriggers, fireRefreshedSideEvents, refreshLevelAsOverrides, refreshSpirit, resolveAction, returnSpiritToDeckBottom } from "./EffectModules"
+
+import { validateEndTurn } from "./RuleValidator"
 
 const SECOND_MAIN_STEP = false
 
 // 器BJ：カード名条件・コア条件に合う自分のネクサスを、アタックステップの間だけスピリットとして扱う
-// （BS13-048古代戦艦アルゴ・ゴレムLv2）。treatOwnNexusesAsSpiritsThisTurnHandler（BS03ゴーレムクラフト）と
-// 同じ「同じインスタンスのままfield.nexuses→field.spiritsへ移す」手口だが、asSpiritThisTurnそのものを
-// 積んだうえでasSpiritAttackStepScopedを立てる（戻すタイミングを分けるための目印）。
-// PhaseManager.toAttackPhase から毎回呼ぶ（既に変換済み・別経路でasSpiritThisTurn済みの個体は除外する）
-function applyAttackStepNexusAsSpirit(state: GameState): void {
+// （BS13-048古代戦艦アルゴ・ゴレムLv2・BS36-XX02青の起源龍パンゲアLv2-3）。
+// アタックステップ開始時（toAttackPhase）と継続再計算（refreshLevelAsOverrides）の双方から呼び、
+// ステップ途中のLv低下・場離脱で発生源の効果が止まった瞬間にネクサスへ戻す（Q28703）
+export function applyAttackStepNexusAsSpirit(state: GameState): void {
+    if (state.phase !== "attack") return
     for (const pid of ["p1", "p2"] as const) {
         const player = state.players[pid]
+        const activeEffects: Extract<import("../type").EffectDef, { kind: "nexusAsSpiritDuringAttackStep" }>[] = []
         for (const inst of effectSources(state, pid)) {
             const level = currentLevel(inst).level
             for (const effect of getCard(inst.cardId).effects) {
                 if (effect.kind !== "nexusAsSpiritDuringAttackStep") continue
                 if (!effectActiveOnBoard(state, pid, inst, effect, level)) continue
-                const minCores = effect.minCores ?? 1
-                const targets = player.field.nexuses.filter(
-                    (n) =>
-                        n.cores >= minCores &&
-                        n.asSpiritThisTurn === undefined &&
-                        (effect.nameContains === undefined || cardNameContains(n, effect.nameContains)),
-                )
-                if (targets.length === 0) continue
-                noteCoverage(effect, "nexusAsSpiritDuringAttackStep")
-                for (const nexus of targets) {
-                    player.field.nexuses.splice(player.field.nexuses.indexOf(nexus), 1)
-                    nexus.asSpiritThisTurn = {
-                        cost: effect.cost,
-                        family: [...effect.family],
-                        levels: effect.spiritLevels.map((l) => ({ ...l })),
-                    }
-                    nexus.asSpiritAttackStepScoped = true
-                    player.field.spirits.push(nexus)
-                }
-                log(
-                    state,
-                    `${player.name}のネクサス${targets.length}つ（${targets.map((n) => getCard(n.cardId).name).join("・")}）は、アタックステップの間スピリットとして扱われる。`,
-                )
+                activeEffects.push(effect)
             }
+        }
+        // 既に継続変換されていた個体のうち、有効な発生源が無くなったものを即座にネクサスへ戻す（Q28703）
+        for (const inst of [...player.field.spirits]) {
+            if (inst.asSpiritContinuousSource !== true) continue
+            const stillActive = activeEffects.some((e) => e.nameContains === undefined || cardNameContains(inst, e.nameContains))
+            if (stillActive) continue
+            delete inst.asSpiritThisTurn
+            delete inst.asSpiritAttackStepScoped
+            delete inst.asSpiritContinuousSource
+            delete inst.asSpiritCantCombine
+            player.field.spirits.splice(player.field.spirits.indexOf(inst), 1)
+            player.field.nexuses.push(inst)
+            detachBravesOnLeave(state, pid, inst)
+            // Q28703：アタック中に戻ったらアタック中スピリット無しの状態でバトル継続し、同一バトル中に再変換されてもアタッカーには戻らない
+            if (state.battle?.attackerInstanceId === inst.instanceId) {
+                state.battle.attackerInstanceId = ""
+            }
+            log(state, `${player.name}の${getCard(inst.cardId).name}はネクサスに戻った。`)
+        }
+        for (const effect of activeEffects) {
+            const minCores = effect.minCores ?? 1
+            const targets = player.field.nexuses.filter(
+                (n) =>
+                    n.cores >= minCores &&
+                    n.asSpiritThisTurn === undefined &&
+                    (effect.nameContains === undefined || cardNameContains(n, effect.nameContains)),
+            )
+            if (targets.length === 0) continue
+            noteCoverage(effect, "nexusAsSpiritDuringAttackStep")
+            for (const nexus of targets) {
+                player.field.nexuses.splice(player.field.nexuses.indexOf(nexus), 1)
+                nexus.asSpiritThisTurn = {
+                    cost: effect.cost,
+                    family: [...effect.family],
+                    levels: effect.spiritLevels.map((l) => ({ ...l })),
+                }
+                nexus.asSpiritAttackStepScoped = true
+                nexus.asSpiritContinuousSource = true
+                if (effect.cantCombine === true) nexus.asSpiritCantCombine = true
+                player.field.spirits.push(nexus)
+            }
+            log(
+                state,
+                `${player.name}のネクサス${targets.length}つ（${targets.map((n) => getCard(n.cardId).name).join("・")}）は、アタックステップの間スピリットとして扱われる。`,
+            )
         }
     }
 }
@@ -68,6 +95,8 @@ export function revertAttackStepNexusAsSpirit(state: GameState, battleOnly = fal
             delete inst.asSpiritThisTurn
             delete inst.asSpiritAttackStepScoped
             delete inst.asSpiritBattleScoped
+            delete inst.asSpiritContinuousSource
+            delete inst.asSpiritCantCombine
             field.spirits.splice(field.spirits.indexOf(inst), 1)
             field.nexuses.push(inst)
             detachBravesOnLeave(state, pid, inst)
@@ -173,6 +202,8 @@ function turnStartSegments(state: GameState): (() => void)[] {
                 delete nexus.coresLinkedTo
                 delete nexus.coresOverride
             }
+            // 「次の自分のスタートステップまで」の記録は、置いた側のスタートステップ開始時に切れる（BS39-RVX02）
+            state.timedEffects = state.timedEffects.filter((r) => !(r.until === "nextOwnStart" && r.ownerPid === pid))
             fireStepTriggers(state, "start")
         },
         // コアステップ①：コアを置くより前に発火する効果（「コアを置かないことで〜する」）。
@@ -312,10 +343,18 @@ export type AfterExtraStep = { mode: "attack" } | { mode: "continueExtraStep"; e
 // 全ステップを完走したら levelAs を再計算する。
 // until 指定時はその区間で止め、ドロー／リフレッシュならターン終了処理（または追加ステップの続き／追加アタック）へ戻る
 export function driveTurnStart(state: GameState, fromIndex: number, until?: number, afterExtraStep?: AfterExtraStep): void {
+    const canEndTurnNow = (): boolean =>
+        state.endTurnPending === true && !state.winner && !state.pendingChoice && state.resumeStack.length === 0 && (state.declaredBursts?.length ?? 0) === 0
+    // Q6081：ドローステップの通常ドロー（区間4）の直前で予約されたときは通常ドローを行ってから終了する
+    if (fromIndex !== 4 && canEndTurnNow()) {
+        endTurnSkippingEndStep(state)
+        return
+    }
     const segments = turnStartSegments(state)
     const last = until ?? segments.length - 1
     for (let i = fromIndex; i <= last; i++) {
         segments[i]!()
+        while (!state.winner && !state.pendingChoice && applyDeclaredBursts(state) > 0) {}
         if (state.winner) return
         if (state.pendingChoice) {
             pushResumeFrames(state, [
@@ -326,6 +365,10 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
                     ...(afterExtraStep !== undefined ? { afterExtraStep } : {}),
                 },
             ])
+            return
+        }
+        if (i !== 3 && canEndTurnNow()) {
+            endTurnSkippingEndStep(state)
             return
         }
     }
@@ -437,7 +480,7 @@ function extraStepSources(state: GameState, excludedKeys: readonly string[] = []
     const player = state.players[state.turnPlayer]
     const seen = new Set<string>(excludedKeys)
     const out: ExtraStepCandidate[] = []
-    for (const inst of battlers(player)) {
+    for (const inst of [...battlers(player), ...player.field.nexuses]) {
         const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "extraStepAfterAttackStep") continue
@@ -585,11 +628,12 @@ export function toAttackPhase(state: GameState): void {
 // ターン終了は区切りごとに進む。誘発が選択待ちを立てたら、そこで止めて「続きはここから」を再開スタックに積む
 // （#437 F1：以前は終了時の誘発の選択待ちを無視して交代・相手のターン開始まで走り、選択と残りの誘発が相手のターンに解決された。
 // 再開も頭からやり直していたので、エンドステップの誘発が2回出うる）
-export type EndTurnStage = "start" | "afterAttackEnd" | "afterEndStep" | "afterTurnEndActions"
+export type EndTurnStage = "start" | "afterAutoAttackEnter" | "afterAttackEnd" | "afterEndStep" | "afterTurnEndActions"
 const END_TURN_STAGES: EndTurnStage[] = ["start", "afterAttackEnd", "afterEndStep", "afterTurnEndActions"]
 
 export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
-    const at = END_TURN_STAGES.indexOf(from)
+    if (from === "afterAutoAttackEnter" && !state.battle && validateEndTurn(state, state.turnPlayer) !== null) return
+    const at = from === "afterAutoAttackEnter" ? 0 : END_TURN_STAGES.indexOf(from)
     if (at < 1) {
         // アタックする／しないに関わらず、アタックステップは必ず経由する（2026-09-17 ユーザー確認。smoke part343）。
         // メインステップから直接ターンを終了したときも、ここでアタックステップへ入って開始時の誘発を出してから
@@ -600,9 +644,10 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
             toAttackPhase(state)
             if (state.winner) return
             if (state.pendingChoice) {
-                pushResumeFrames(state, [{ kind: "endTurn", from: "start" }])
+                pushResumeFrames(state, [{ kind: "endTurn", from: "afterAutoAttackEnter" }])
                 return
             }
+            if (!state.battle && validateEndTurn(state, state.turnPlayer) !== null) return
         }
         // 「アタックステップ終了時」の誘発（紫水晶の森Lv2）。エンドステップへ移る直前に、
         // まだ phase が "attack" のまま発火させる（『自分のアタックステップ』の turn/phase 判定を効かせるため）
@@ -731,47 +776,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
             }
         }
 
-        // ターン終了時までのBP増減と、このターン限りのアタック不可状態をリセット
-        for (const pid of ["p1", "p2"] as const) {
-            state.players[pid].tempHandKeywordGrants = []
-            delete state.players[pid].minAttackCostThisTurn
-            delete state.players[pid].maxAttackSymbolsThisTurn
-            // このターンだけの仮想発生源（マジックが貸した継続効果）もリセット（BS05リアニメイト。TURN_EFFECT_SOURCES.md §4.2）
-            state.players[pid].turnVirtualInstances = []
-            // 「ターンに1回、ブロックしても疲労しない」の消費記録（BS07ブリシンガメンの首飾りLv2）
-            state.players[pid].noRestWhenBlockingUsedThisTurn = []
-            state.players[pid].payAssistUsedThisTurn = []
-            // バーストのセットはターン1回（docs/design/BURST.md。setBurstFromHandはこの制限を受けない）
-            state.players[pid].burstSetThisTurn = false
-            // 「このバトルの間」の貸与は clearBattle で切れるのが本筋だが、バトルが成立しないまま
-            // ターンが終わる経路のために念のためここでも空にする（lendSelfThisBattle）
-            state.players[pid].battleVirtualInstances = []
-            for (const inst of battlers(state.players[pid])) {
-                // バトル終了で消えるはずのBP増減も、バトルが成立しないまま終わる経路のために念のため消す
-                delete inst.attackedThisTurn
-                inst.blockConstraintNegatedThisTurn = false
-                inst.tempAlsoCosts = []
-                delete inst.lifeDealtThisTurn
-                delete inst.lifeDealtGuardedThisTurn
-            }
-        }
-        // このターンの間スピリットとして扱われていたネクサス（BS03ゴーレムクラフト）をネクサスへ戻す。
-        // **フィールドに残っている個体だけが戻る**：破壊・手札戻しなどで場を離れたものは既に
-        // field.spirits から抜けているので、ここで復活することはない（破壊されたネクサスはトラッシュのまま）。
-        // 上の一時状態リセットより後に置くのは、戻す前に spirits として tempBpBuff 等を消しておくため。
-        // 疲労状態はそのまま引き継ぐ（アタックして疲労した個体は疲労したネクサスとして戻る）
-        for (const pid of ["p1", "p2"] as const) {
-            const field = state.players[pid].field
-            for (const inst of [...field.spirits]) {
-                if (inst.asSpiritThisTurn === undefined) continue
-                delete inst.asSpiritThisTurn
-                delete inst.asSpiritAttackStepScoped
-                field.spirits.splice(field.spirits.indexOf(inst), 1)
-                field.nexuses.push(inst)
-                detachBravesOnLeave(state, pid, inst) // 合体していたブレイヴを外す（BRAVE.md §6.1.1）
-                log(state, `${state.players[pid].name}の${getCard(inst.cardId).name}はネクサスに戻った。`)
-            }
-        }
+        resetPerTurnPlayerState(state)
         // atTurnEnd（BS16-068）：エンドステップの誘発の後・このターンの期間つき効果を消す前に、
         // 記録した順で解決する（発生源が場を離れていても解決する。Q22394〜Q22396）
         if (state.turnEndActions && state.turnEndActions.length > 0) {
@@ -795,10 +800,11 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     // 遅延アタックステップ終了フラグ（サイレントウォール）もリセット
     state.endAttackStepAfterBattle = false
     delete state.endAttackStepCondCheck
+    delete state.endTurnPending
     // このターン限りの全体制約（ヘビィゲート）もリセット
     // バトル限定の記録も、バトルが成立しないまま終わる経路のためにここで消す
     // 「次のリフレッシュステップで」等の記録だけはターンをまたいで残す
-    state.timedEffects = state.timedEffects.filter((r) => r.until === "nextRefresh" || r.until === "nextOpponentRefreshEnd" || r.until === "nextOpponentAttackStep")
+    state.timedEffects = state.timedEffects.filter((r) => r.until === "nextRefresh" || r.until === "nextOpponentRefreshEnd" || r.until === "nextOpponentAttackStep" || r.until === "nextOwnStart")
     refreshLevelAsOverrides(state)
     delete state.extraStepAfterAttackUsed
     delete state.extraMainStep
@@ -852,6 +858,57 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     if (!consumePendingExtraTurn(state)) state.turnPlayer = state.turnPlayer === "p1" ? "p2" : "p1"
     state.turn += 1
     runTurnStart(state)
+}
+
+// ターン終了時に両プレイヤーの「このターンの間」の状態を片付ける共通処理（endTurn と endTurnSkippingEndStep の両方で使う）
+function resetPerTurnPlayerState(state: GameState): void {
+    for (const pid of ["p1", "p2"] as const) {
+        state.players[pid].tempHandKeywordGrants = []
+        delete state.players[pid].minAttackCostThisTurn
+        delete state.players[pid].maxAttackSymbolsThisTurn
+        // このターンだけの仮想発生源（マジックが貸した継続効果）もリセット（BS05リアニメイト。TURN_EFFECT_SOURCES.md §4.2）
+        state.players[pid].turnVirtualInstances = []
+        // 「ターンに1回、ブロックしても疲労しない」の消費記録（BS07ブリシンガメンの首飾りLv2）
+        state.players[pid].noRestWhenBlockingUsedThisTurn = []
+        state.players[pid].payAssistUsedThisTurn = []
+        // バーストのセットはターン1回（docs/design/BURST.md。setBurstFromHandはこの制限を受けない）
+        state.players[pid].burstSetThisTurn = false
+        // 「このバトルの間」の貸与は clearBattle で切れるのが本筋だが、バトルが成立しないまま
+        // ターンが終わる経路のために念のためここでも空にする（lendSelfThisBattle）
+        state.players[pid].battleVirtualInstances = []
+        for (const inst of battlers(state.players[pid])) {
+            delete inst.attackedThisTurn
+            inst.blockConstraintNegatedThisTurn = false
+            inst.tempAlsoCosts = []
+            delete inst.lifeDealtThisTurn
+            delete inst.lifeDealtGuardedThisTurn
+        }
+    }
+    for (const pid of ["p1", "p2"] as const) {
+        const field = state.players[pid].field
+        for (const inst of [...field.spirits]) {
+            if (inst.asSpiritThisTurn === undefined) continue
+            delete inst.asSpiritThisTurn
+            delete inst.asSpiritAttackStepScoped
+            field.spirits.splice(field.spirits.indexOf(inst), 1)
+            field.nexuses.push(inst)
+            detachBravesOnLeave(state, pid, inst)
+            log(state, `${state.players[pid].name}の${getCard(inst.cardId).name}はネクサスに戻った。`)
+        }
+    }
+}
+
+// 効果で今のターンをただちに終了させる（BS37-X06 維持神ヴィシューテン。Q6077・Q6078：エンドステップを行わず終了する）
+export function endTurnSkippingEndStep(state: GameState): void {
+    delete state.endTurnPending
+    if (state.battle) clearBattle(state)
+    state.isFlashTiming = false
+    state.flashCount = 0
+    delete state.extraAttackStepPending
+    delete state.turnEndActions
+    endStepScoped(state)
+    resetPerTurnPlayerState(state)
+    endTurn(state, "afterTurnEndActions")
 }
 
 // pid の「次のリフレッシュステップで」の記録（寿命 nextRefresh）を一覧から取り除いて返す。

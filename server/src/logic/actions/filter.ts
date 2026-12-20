@@ -87,9 +87,11 @@ export function coreCauseOf(ctx: ActionCtx, scope: "targeted" | "area"): CoreRem
 
 // normalizeFilter に渡せるアクションの形。filter を持つアクションはすべてこれを満たす。
 // uTriggerHit：段4 で印を付けた Uトリガーのヒット効果の action（BS29-002-2。targetKindsGrant の uTriggerHitOnly が読む）
+// kidoBurst：【起導】で発動したバースト効果の action（BS38-005。targetKindsGrant の kidoBurstOnly が読む）
 export interface FilterCarrier {
     filter?: TargetFilter
     uTriggerHit?: true
+    kidoBurst?: true
 }
 
 // self 相対のBP指定が必要なのに self が不在だったことを表す。
@@ -393,13 +395,12 @@ export function normalizeFilter(
     if (resolved.instanceIds !== undefined && resolved.instanceIds.length === 0) return SELF_REQUIRED
 
     if (resolved.kinds === undefined) {
-        const alsoKinds = grantedTargetKinds(ctx.state, ctx.owner, ctx.self, action.uTriggerHit === true)
+        const alsoKinds = grantedTargetKinds(ctx.state, ctx.owner, ctx.self, action.uTriggerHit === true, false, action.kidoBurst === true)
         if (alsoKinds !== undefined) resolved.alsoKinds = alsoKinds
-    } else if (action.uTriggerHit === true) {
-        // Uトリガーのヒット効果のときだけ、uTriggerHitOnly の付与は kinds の明示も広げる
-        // （BS29-002-2。Q5104：「相手のスピリット1体」のヒット破壊も相手のアルティメットを選べる。
-        // SD27-005 は kinds 明示のとき広げない従来のままにするため、uTriggerHitOnly だけを読む）
-        const alsoKinds = grantedTargetKinds(ctx.state, ctx.owner, ctx.self, true, true)
+    } else if (action.uTriggerHit === true || (action.kidoBurst === true && resolved.kinds.includes("spirit"))) {
+        // Uトリガーのヒット効果（BS29-002-2。Q5104）および【起導】で発動したバースト効果（BS38-005。Q6103）では、
+        // kinds が明示されていても相手のアルティメットを選べる（SD27-005 は kinds 明示のとき広げない従来のまま）
+        const alsoKinds = grantedTargetKinds(ctx.state, ctx.owner, ctx.self, action.uTriggerHit === true, true, action.kidoBurst === true)
         if (alsoKinds !== undefined) resolved.alsoKinds = alsoKinds
     }
     return resolved

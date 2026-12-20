@@ -11,16 +11,16 @@ import { askSummonCores, summonPayPlan } from "../summonCores"
 import { askSummonMillCount } from "../summonMillCost"
 import { normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
-import type { CardPick, EffectAction, GameState, Keyword, KeywordResolvedRecord, PlayerId, PlayerState } from "../../type"
+import type { CardInstance, CardPick, EffectAction, GameState, Keyword, KeywordResolvedRecord, PlayerId, PlayerState } from "../../type"
 import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
-import { openedByEntries } from "../keywords/openedBy"
+import { openedByEntries, openedBySourceEntries } from "../keywords/openedBy"
 import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
 import { isDeckIndexFaceUp, onDeckInsertAt, onDeckRemoveAt, onDeckRemoveTop } from "../zones/deckFaceUp"
 import { emitEvent, payAutoPlan, payCost, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestCardChoice, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
 import { placeDenial, summonDenial } from "../summonGate"
-import { hasKeyword, instHasColor, countSymbols, countNexusesWeighted, battlers, effectSources } from "../../../../shared/rules"
+import { cardFamilies, cardHasFamily, hasKeyword, instHasColor, instanceSymbolUnits, countSymbols, countNexusesWeighted, battlers, effectSources } from "../../../../shared/rules"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { effectiveCost } from "../../../../shared/cost"
@@ -63,8 +63,7 @@ export function grantedZoneNames(state: GameState, pid: PlayerId, cardId: string
             if (effect.kind !== "nameAsGrant" || effect.includeZones !== true) continue
             if (!entryActive(state, pid, source, effect, level)) continue
             if (effect.familyFilter !== undefined) {
-                const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
-                if (!wanted.some((f) => card.family.includes(f))) continue
+                if (!cardHasFamily(state, pid, card, effect.familyFilter)) continue
             }
             if (!out.includes(effect.nameIncludes)) out.push(effect.nameIncludes)
         }
@@ -96,7 +95,7 @@ export function isSpiritCardInHand(state: GameState, pid: PlayerId, cardId: stri
 // selfCardId＝発生源のカード（differentNameFromSelf の比較相手）
 // state・pid＝ゾーンのカードに対する付与を読むときに渡す（F6① nameAsGrant・F6② handAsSpiritCard）。
 // 渡さない呼び出しは従来どおりカード印刷だけで判定する
-export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number, selfCardId?: string, state?: GameState, pid?: PlayerId): boolean {
+export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number, selfCardId?: string, state?: GameState, pid?: PlayerId, selfInstance?: CardInstance | null): boolean {
     if (!pick) return true
     const card = getCard(id)
     if (pick.differentNameFromSelf === true && selfCardId !== undefined && card.name === getCard(selfCardId).name) return false
@@ -112,15 +111,23 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
             if (!asSpirit && !asMagic) return false
         }
     }
+    const fams = state !== undefined && pid !== undefined ? cardFamilies(state, pid, card) : card.family
     if (pick.family !== undefined) {
         const wanted = Array.isArray(pick.family) ? pick.family : [pick.family]
-        if (!wanted.some((f) => card.family.includes(f))) return false
+        if (!wanted.some((f) => fams.includes(f))) return false
     }
-    if (pick.familyAll !== undefined && !pick.familyAll.every((f) => card.family.includes(f))) return false
+    if (pick.familyAll !== undefined && !pick.familyAll.every((f) => fams.includes(f))) return false
     if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((c) => card.colors.includes(c))) return false
-    if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, state, pid))) return false
+    // F19（BS35-071-3）：発生源（合体スピリットならブレイヴ込み）が現在持つシンボルの色のいずれかと同じ色
+    if (pick.sameColorAsSelfSymbols === true) {
+        if (!selfInstance) return false
+        const symColors = new Set(instanceSymbolUnits(selfInstance).flat())
+        if (symColors.size === 0 || !card.colors.some((c) => symColors.has(c))) return false
+    }
+    if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, state, pid, selfInstance))) return false
     if (pick.noBurst === true && card.effects.some((e) => e.kind === "burst")) return false
     if (pick.hasWhileCombined === true && !card.effects.some((e) => "whileCombined" in e && e.whileCombined !== undefined)) return false
+    if (pick.symbolless === true && card.symbol.length !== 0) return false
     if (pick.hasTrigger !== undefined && !card.effects.some((e) => e.kind === "triggered" && e.trigger === pick.hasTrigger)) return false
     // 【スピリットソウル】は印刷文言で持つ（「【スピリットソウル】を持つ」と書いただけのカードは含めない）
     if (pick.hasSpiritSoul === true && !card.effect.includes("【スピリットソウル：")) return false
@@ -271,7 +278,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             const fullCost = action.pay === "cost" ? effectiveCost(state, owner, card) : 0
             const cost = action.placeCores !== undefined ? 0 : fullCost
             if (action.placeCores === undefined && askCores(fullCost, action)) return
-            if (player.reserve < maintain + cost + summonVoidToll(state, card)) {
+            if (player.reserve < maintain + cost + summonVoidToll(state, card, owner)) {
                 log(state, `${sourceName}：リザーブが足りず${card.name}を配置できなかった。`)
                 player.trashCards.push(cardId)
                 record?.trashedCardIds.push(cardId)
@@ -353,7 +360,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                     resume: action,
                     from: "other",
                     declinable: action.declinable === true,
-                    ...(hostId !== undefined ? { payableAt: (c: number) => normalReserveOf(player) >= summonVoidToll(state, card) && summonPayPlan(state, owner, c + summonVoidToll(state, card)) !== null } : {}),
+                    ...(hostId !== undefined ? { payableAt: (c: number) => normalReserveOf(player) >= summonVoidToll(state, card, owner) && summonPayPlan(state, owner, c + summonVoidToll(state, card, owner)) !== null } : {}),
                 })
                 if (millRes.status === "suspended") return
                 if (millRes.status === "unpayable") {
@@ -372,7 +379,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             if (action.placeCores === undefined && hostId === undefined && askCores(owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly)) return
             // 支払いは手札・トラッシュからの召喚と同じ（リザーブとフィールドのコア。summonPayPlan。ユーザー決定 2026-11-20）。
             // placeCores 付きはコストを置くコアの待ちで払い済みなので、置くコアだけを見る
-            const toll = summonVoidToll(state, card)
+            const toll = summonVoidToll(state, card, owner)
             const cannotPay = action.pay === "cost" ? (action.placeCores !== undefined ? player.reserve < maintain + toll : normalReserveOf(player) < toll || summonPayPlan(state, owner, cost + maintain + toll) === null) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true)
             if (cannotPay) {
                 log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
@@ -395,7 +402,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 placedFromField = payCost(state, owner, cost, action.placeCores === undefined ? ctx.paySources : undefined, maintain)
             }
             player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
-            const inst = createSummoned(state, owner, cardId, maintain, action.summonedFrom ?? "deck", action.summonedBy, action.exhausted)
+            const inst = createSummoned(state, owner, cardId, maintain, action.summonedFrom ?? "deck", action.summonedBy, action.exhausted, owner)
             record?.summonedInstanceIds.push(inst.instanceId)
             record?.arrivedInstanceIds.push(inst.instanceId)
             if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
@@ -421,7 +428,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                             kind: "action",
                             selfInstanceId: inst.instanceId,
                             actorPid: owner,
-                            action: { type: "revealFinishSummon", ...(action.noSummonEffects ? { noSummonEffects: true as const } : {}), ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}) },
+                            action: { type: "revealFinishSummon", ...(action.noSummonEffects ? { noSummonEffects: true as const } : {}), ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}), ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}) },
                         },
                     ])
                     return
@@ -432,7 +439,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                     log(state, `${sourceName}：『召喚時』効果は発揮されない。`)
                     return
                 }
-                if (!state.winner) fireSummonSequence(state, owner, inst)
+                if (!state.winner) fireSummonSequence(state, owner, inst, false, undefined, undefined, undefined, undefined, action.asPaidOriginalCost)
                 return
             }
             if (action.noSummonEffects) {
@@ -444,11 +451,11 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             // 召喚時効果は fireSummonTrigger のみ（fieldEvent ownSpiritSummoned は起こさない。旧revealAndSummonKeywordの挙動を踏襲）
             if (action.tensho === "asIfDone") {
                 countSummonThisTurn(state, owner)
-                if (!state.winner) fireSummonTrigger(state, owner, inst)
+                if (!state.winner) fireSummonTrigger(state, owner, inst, false, undefined, false, undefined, action.asPaidOriginalCost)
                 return
             }
             // none：転召させない。効果は通常どおり
-            if (!state.winner) fireSummonSequence(state, owner, inst)
+            if (!state.winner) fireSummonSequence(state, owner, inst, false, undefined, undefined, undefined, undefined, action.asPaidOriginalCost)
             return
         }
     }
@@ -465,7 +472,7 @@ const revealFinishSummonHandler: ActionHandler<"revealFinishSummon"> = (ctx, act
         countSummonThisTurn(state, owner)
         return
     }
-    fireSummonSequence(state, owner, self)
+    fireSummonSequence(state, owner, self, false, undefined, undefined, undefined, undefined, action.asPaidOriginalCost)
 }
 
 const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
@@ -605,6 +612,7 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
     // TWELVE_GODS.md §4.2 A、#1563）は、オープンした直後・キーワードの選択より先に解決する。
     // Sバーストはフィールドの効果の解決を待たない（Q12038）。発動したカードはオープン中から出るので
     // キーワードでは召喚できない（Q12048）。召喚されなければオープン中に残り、キーワードで召喚できる（Q12071）
+    const postOpen: EffectAction[] = []
     if (action.keyword !== undefined && !state.pendingChoice) {
         const keyword = action.keyword
         const immediates = revealed.flatMap((cardId) =>
@@ -616,7 +624,28 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
                     return action.keywordResolvedRecord ? withKeywordResolvedRecord(e.action, action.keywordResolvedRecord) : e.action
                 }),
         )
-        resolveInOrder(state, immediates, {
+        postOpen.push(...immediates)
+    }
+    // 特定カード名の効果でオープンされたカードの召喚宣言（openedBy sourceName timing:"onHandReturn"。BS38-002・006。Q6095・Q6105）。
+    // オープンした時点で召喚するかを宣言し、ライフ減少後・手札に加えるタイミングで無償召喚する
+    const srcCard = self ? getCard(self.cardId) : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId) : undefined
+    if (srcCard !== undefined && !state.pendingChoice) {
+        const srcNames = [srcCard.name]
+        const declareCandidates: { index: number; exhausted?: true }[] = []
+        revealed.forEach((cardId, index) => {
+            const matched = openedBySourceEntries(cardId, srcNames, { ownerPid: owner, zonePid: srcPid, source: self }).find(
+                (e) => e.timing === "onHandReturn" && e.dest === "summon",
+            )
+            if (matched === undefined) return
+            if (summonDenial(state, { pid: srcPid, cardId, from: "revealed", cause: "effect" }) !== null) return
+            declareCandidates.push({ index, ...(matched.exhausted ? { exhausted: true as const } : {}) })
+        })
+        if (declareCandidates.length > 0) {
+            postOpen.push({ type: "declareOpenedSummon", candidates: declareCandidates, cursor: 0, declared: [] })
+        }
+    }
+    if (postOpen.length > 0) {
+        resolveInOrder(state, postOpen, {
             resolve: (a) => ctx.resolve(a, { sourceColors: ctx.srcColors, sourceType: ctx.srcType }),
             frame: (a) => ({
                 kind: "action" as const,
@@ -628,6 +657,50 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
             }),
         })
     }
+}
+
+// 特定カード名の効果でオープンされたカードの召喚宣言を1枚ずつ取る（BS38-002・006。Q6095・Q6105）
+const declareOpenedSummonHandler: ActionHandler<"declareOpenedSummon"> = (ctx, action) => {
+    const { state, self, chosenOption } = ctx
+    const zone = state.revealedCards
+    if (!zone) return
+    const declared = [...action.declared]
+    const markDeclared = (cand: { index: number; exhausted?: true }): void => {
+        declared.push(cand)
+        const cid = zone.cardIds[cand.index]
+        if (cid === undefined) return
+        const entry = getCard(cid).effects.find((e) => e.kind === "openedBy" && "sourceName" in e && e.timing === "onHandReturn")
+        if (entry !== undefined) noteCoverage(entry, "openedBy")
+    }
+    if (action.cursor > 0 && chosenOption === "召喚する") {
+        const prev = action.candidates[action.cursor - 1]
+        if (prev !== undefined) markDeclared(prev)
+    }
+    if (!state.interactiveTargets) {
+        for (let i = action.cursor; i < action.candidates.length; i++) {
+            markDeclared(action.candidates[i]!)
+        }
+        if (declared.length > 0) zone.declaredSummons = declared
+        return
+    }
+    if (action.cursor >= action.candidates.length) {
+        if (declared.length > 0) zone.declaredSummons = declared
+        return
+    }
+    const cand = action.candidates[action.cursor]!
+    const cardId = zone.cardIds[cand.index]
+    if (cardId === undefined) return
+    suspend(state, {
+        pid: zone.pid,
+        kind: "option",
+        prompt: `${getCard(cardId).name}：手札に加えるタイミングでコストを支払わずに召喚する効果を発揮しますか？`,
+        candidates: [],
+        options: ["召喚する"],
+        optional: true,
+        resolveOnSkip: true,
+        action: { ...action, cursor: action.cursor + 1, declared },
+        selfInstanceId: self ? self.instanceId : null,
+    })
 }
 
 // N6（BS29-081-1）：お互いのデッキの上1枚をオープンし、印刷コストを比べる。
@@ -692,6 +765,7 @@ const handlers = {
     revealApplyOne: revealApplyOneHandler,
     revealRest: revealRestHandler,
     revealFinishSummon: revealFinishSummonHandler,
+    declareOpenedSummon: declareOpenedSummonHandler,
     openBothCompareCost: openBothCompareCostHandler,
     returnOpenedToDeckBottom: returnOpenedToDeckBottomHandler,
 } satisfies Partial<ActionRegistry>

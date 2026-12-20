@@ -113,6 +113,11 @@ export type DeclaredBurst = {
     eventCount?: number // opponentHandAdded：増えた枚数。適用の直前に placeCores.countCounter:"burstEventCount" の count へ置き換える
     destroyedBp?: number // 破壊後バーストの出来事で破壊されたスピリットの BP（同時破壊は最大値）。destroyedMinBp を適用時に見るため値で運ぶ
     summonSourceType?: CardType // opponentSummonEffectResolved：発揮されていた『召喚時』効果の発生源の種別（BSC17-006-2。適用の直前に if 条件へ解決する。F6）
+    alsoOnSource?: {
+        addedEvent: "ownLifeDamaged" | "ownSpiritDestroyedOrVanishByOpponent" | "opponentAttacked"
+        recheckOnApply?: true
+        lifeAs?: { name: string; life: number }
+    } // ownSetBurstAlsoOn で追加された条件により宣言したときの情報（解決直前の生存再検証・lifeAs に使用。BS38-CP06）
 }
 
 // 効果コストの支払い待ちを断ったとき（#1118：払う欄の「やめる」＝発動しない）の後始末。
@@ -187,7 +192,8 @@ export interface PendingChoice {
         timing: "main" | "flash" | "triggerCounter"
         targetInstanceId: string | undefined
         eventTargetInstanceId?: string // 【トリガーカウンター】の出来事の主語（timedEffect target:"event" 用）。確認を挟んでも失わないよう再開側へ運ぶ
-        sourceInstanceId: string // 無効化する側の発生源（コストの支払い元）
+        // 無効化する側。場＝コストの支払い元の個体、手札＝割り込み【アクセル】（BS37-X03。確認後に手札のこのカードを再検証して使う）
+        source: { from: "field"; instanceId: string } | { from: "hand"; handIndex: number; cardId: string; effectId: string }
         paidCost: boolean // 使用者が「コストを支払って」使用したか（BS11-X05 魔導双神ジェミナイズ用。中断をまたいで持ち回す）
         paidWithSoulCore?: true // 使用コストの支払いに[ソウルコア]を使った（部品 C）
         soulCoreTrashed?: true // 使用コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
@@ -215,8 +221,8 @@ export interface PendingChoice {
     handFreeSummon?: HandFreeSummonInfo
     trashFreeSummon?: {
         // 手札から破棄されてトラッシュに置かれたカード自身による無償召喚
-        // （kind:"freeSummonFromHandOnDiscardedByOpponent"）の確認待ち。**action は解決しない**。
-        // 選べばトラッシュのそのカードをコストを支払わず召喚する（BS09-025忍者サルトベ）
+        // （kind:"freeSummonFromHandOnDiscarded"）の確認待ち。**action は解決しない**。
+        // 選べばトラッシュのそのカードをコストを支払わず召喚する（BS09-025・BS14-040・BS36-056）
         pid: PlayerId
         cardId: string
         trashIndex: number
@@ -387,6 +393,7 @@ export interface PendingChoice {
         blockerPid: PlayerId
         blockerInstanceId: string
         destroyTollIndex?: number // 疲労でなく破壊（blockCost destroyOwnSpirit）。blockDestroyTolls の何番目の破壊か
+        spiritCoreTollIndex?: number // 疲労でなくコアすべてをトラッシュへ（制約 blockSpiritAllCoresToTrash）。blockSpiritCoreTolls の何番目の支払いか
     }
     blockLifeSoulPick?: {
         // ブロックの追加コスト（blockCost lifeCoreToReserve。BS26-016）でライフの[ソウルコア]を含めるかの選択待ち。
@@ -463,13 +470,15 @@ export interface PendingChoice {
         newBodyLimit: number | null // 分散の体数上限のうち新規に選べる体の残り枠。null＝上限なし
     }
     provocationUse?: {
-        // 「相手のメインステップ終了時に使用できる」マジックの使用確認待ち（BS15-079プロボケイション）。
-        // action は解決しない。選べばコストを払って使用し、選ばなければ何もせずアタックステップへ進む
+        // 「相手のメインステップ終了時に使用できる」（BS15-079）または「相手のアタックステップ開始時に使用できる」（BS35-094）マジックの使用確認待ち。
+        // action は解決しない。選べばコストを払って使用し、選ばなければ何もせず先へ進む
         pid: PlayerId
         cardId: string
         // メインから直接ターン終了した経路。使わなければアタックステップを経てそのままターンを終える。
         // 使ったらアタックステップで止めてターンプレイヤーへ返す（指定したスピリットがアタックするため）
         endTurnIfDeclined?: true
+        // 相手のアタックステップ開始時（toAttackPhase の fireStepTriggers 内）の確認。既にアタックステップへ入っているため toAttackPhase を再実行しない
+        atAttackStart?: true
     }
     deckMillNegate?: {
         // 「デッキの破棄を、コストを払って無効にできる」の確認待ち。reviveConfirm と同じく **action は解決しない**。
@@ -596,11 +605,12 @@ export interface PendingChoice {
     // eventCostOptions：同時破壊でコストが割れているとき、発動者が選ぶ候補（pending.options と同じ並び）
     burstActivate?: DeclaredBurst & { eventCostOptions?: number[] }
     burstNegate?: {
-        // BS21-052：相手のバーストの発動を異合の破壊で無効にするかの待ち。action は解決しない。
+        // 相手のバーストの発動を無効にするかの待ち（BS21-052 の異合破壊／magicNegate alsoBurst の確認）。action は解決しない。
         // 断ったときは resume で本来の発動を（確認済みとして）続ける。confirm＝承認された発動確認を burstNegateChecked 付きで再入、
         // card＝activateBurstCard を確認済みで呼び直す
         burstPid: PlayerId
         cardId: string
+        magicNegateSourceId?: string // magicNegate(alsoBurst:true) の確認待ちのときだけ発生源 instanceId を持つ（BS36-XX01）
         resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; origin: BurstOrigin; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true; treatOwnLifeAs?: number; burstTrackId?: string }
     }
     burstNegateChecked?: true
@@ -729,10 +739,17 @@ export type ResumeFrame =
           paidWithSoulCore?: true // 召喚コストの支払いに[ソウルコア]を使った（部品 C）
           soulCoreTrashed?: true // 召喚コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
           bySokuAction?: true // 【神速】の追加 action を発揮する召喚（F8）
+          flashSummonEffectId?: string // flashSummonFromHand の then を発揮する召喚（【神速封印】等）
+          paidOriginalCost?: true // 軽減・無償・コスト変更なしで本来のコストを支払って召喚した（BS37-XX01。Q6084）
       }
     | {
           kind: "endTurn" // ターン終了の途中で誘発が選択待ちになったときの続き（PhaseManager.endTurn を from の区切りから再開する）
-          from: "start" | "afterAttackEnd" | "afterEndStep" | "afterTurnEndActions"
+          from: "start" | "afterAutoAttackEnter" | "afterAttackEnd" | "afterEndStep" | "afterTurnEndActions"
+      }
+    | {
+          kind: "opponentAttackStartMagic" // 相手のアタックステップ開始時に手札から使用できるマジック（usableAtOpponentAttackStart）の確認
+          pid: PlayerId
+          cardId: string
       }
     | {
           kind: "turnStart" // ターン開始処理（start→core→draw前→ドロー→refresh→main）の続き。

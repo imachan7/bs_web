@@ -1,0 +1,566 @@
+[
+  {
+    "cardId": "BS35-097",
+    "name": "フルーツチェンジ",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\nこのバトルの間、BPを比べるとき、お互いのバトルしているスピリット/アルティメットのBPを入れ替える。",
+    "effects": [
+      {
+        "id": "BS35-097-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "swapBattleBp"
+            }
+          ],
+          "duration": "battle"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-X05",
+    "name": "果物王ドリアルバ27世",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ開始時』\nこのターンの間、系統：「漂精」を持つ自分のスピリット1体につき、相手のスピリット/アルティメットすべてをBP-3000する。\nLv2･Lv3\n相手のスピリット/アルティメットがBP0になったとき、そのスピリット/アルティメットすべてを疲労させる。\nLv3『このスピリットのアタック時』\nBP0の相手のスピリット1体を破壊することで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS35-X05-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "both",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "lendSelfThisTurn"
+        }
+      },
+      {
+        "id": "BS35-X05-e2",
+        "kind": "aura",
+        "levels": null,
+        "aura": {
+          "type": "bp",
+          "target": "opponentAll",
+          "amountPer": -3000,
+          "counter": {
+            "ownFamily": "漂精"
+          },
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "lentOnly": true
+        }
+      },
+      {
+        "id": "BS35-X05-e3",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritBpReachedZero",
+        "levels": [
+          2,
+          3
+        ],
+        "selfMode": "source",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "exhaust",
+          "all": true,
+          "filter": {
+            "eventTargets": true,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS35-X05-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 0
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-057",
+    "name": "イノツチブタ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分はデッキから2枚ドローする。\nその後、自分は手札2枚を破棄する。\nLv1･Lv2\n自分の手札が3枚以下の間、このスピリットをBP+5000する。",
+    "effects": [
+      {
+        "id": "BS35-057-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS35-057-e2",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 5000,
+          "condition": {
+            "ownHandAtMost": 3
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-062",
+    "name": "海傭師団シャーガ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ開始時』\nコスト4以下の相手のスピリット1体を破壊する。\n自分の手札が3枚以下のとき、かわりに、このスピリットのコスト以下の相手のスピリット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\n自分の手札が2枚以下の間、相手は、手札にあるマジックカードを使用できない。",
+    "effects": [
+      {
+        "id": "BS35-062-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownHand",
+            "atMost": 3
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxCostAsSelf": true
+            }
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "cost": {
+                "max": 4
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "BS35-062-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "ownHandAtMost": 2
+        },
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "magic",
+          "role": "attacker",
+          "fromHandOnly": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-060",
+    "name": "フォクシカ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nコスト3以下のスピリットすべてを破壊する。\n自分の手札が0枚のとき、かわりに、コスト10以下の相手のスピリットすべてを破壊する。",
+    "effects": [
+      {
+        "id": "BS35-060-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownHand",
+            "atMost": 0
+          },
+          "then": {
+            "type": "destroy",
+            "all": true,
+            "filter": {
+              "cost": {
+                "max": 10
+              }
+            }
+          },
+          "else": {
+            "type": "destroy",
+            "all": true,
+            "anySide": true,
+            "filter": {
+              "cost": {
+                "max": 3
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS35-061",
+    "name": "イノヒョウゾウ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS35-063",
+    "name": "キメライオン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから2枚ドローする。\nその後、自分は手札1枚を破棄する。\nLv2･Lv3『このスピリットのアタック時』\nボイドからコア2個を自分のネクサスに置く。\n【合体時】Lv3『このスピリットのアタック時』\n相手は、合体スピリットでしかブロックできない。",
+    "effects": [
+      {
+        "id": "BS35-063-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS35-063-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "nexus",
+          "target": "one",
+          "count": 2
+        }
+      },
+      {
+        "id": "BS35-063-e3",
+        "kind": "constraint",
+        "levels": [
+          3
+        ],
+        "whileCombined": true,
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "anyOf": [
+              {
+                "kinds": [
+                  "spirit"
+                ],
+                "combined": false
+              },
+              {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

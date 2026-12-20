@@ -13,10 +13,10 @@ import type {
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { activeConstraints, hasArmorAgainst, hasBraveImmuneAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, timedPlayerRules } from "./constraints"
+import { activeConstraints, hasArmorAgainst, hasBraveImmuneAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, timedPlayerRules } from "./constraints"
 import { spiritHasFamily } from "./keywordState"
-import { KEYWORDS, currentLevel, effectActiveAtLevel } from "./level"
-import { cardNameContains } from "./targetFilter"
+import { KEYWORDS, currentLevel, effectActiveAtLevel, instTeams } from "./level"
+import { cardNameContains, matchesTarget } from "./targetFilter"
 
 // ---- 効果耐性の一本化（2026-08-10） ----
 //
@@ -179,6 +179,11 @@ function boardResistanceAgainstOne(
     if (attempt.sourceType === "brave" && hasBraveImmuneAgainst(target, attempt.sourceColors, board)) {
         return { category: "braveImmune", label: "相手のブレイヴの効果を受けない状態" }
     }
+    // 【超重装甲】（BS36。Q5950）。相手の指定色の全カード種別（スピリット/アルティメット/ブレイヴ/ネクサス/マジック）の
+    // 効果を受けない。【装甲】【重装甲】【超装甲】とは別枠のため armorDisabled・ignoreSuperArmor の影響を受けない
+    if (hasSuperHeavyArmorAgainst(board, target, attempt.sourceColors)) {
+        return { category: "armor", label: `【${KEYWORDS.superHeavyArmor.label}】` }
+    }
     if (attempt.sourceType !== "ultimate" && hasHeavyArmorAgainst(target, attempt.sourceColors, board)) {
         return { category: "armor", label: `【${KEYWORDS.heavyArmor.label}】` }
     }
@@ -193,7 +198,15 @@ function boardResistanceAgainstOne(
     if (!armorDisabled && attempt.sourceType !== "brave" && attempt.sourceType !== "ultimate" && hasArmorAgainst(board, target, attempt.sourceColors)) {
         return { category: "armor", label: `【${KEYWORDS.armor.label}】` }
     }
-    if (attempt.burst === true && activeConstraints(board, targetOwnerPid, target, false).some((c) => c.type === "immuneToEffects" && (Array.isArray(c.against) ? c.against.includes("burst") : c.against === "burst"))) {
+    if (
+        attempt.burst === true &&
+        activeConstraints(board, targetOwnerPid, target, false).some(
+            (c) =>
+                c.type === "immuneToEffects" &&
+                (Array.isArray(c.against) ? c.against.includes("burst") : c.against === "burst") &&
+                (c.sourceTeam === undefined || sourceHasTeam(board, c.sourceTeam, attempt.sourceInstanceId, attempt.sourceCardId)),
+        )
+    ) {
         return { category: "fullImmune", label: "相手のバースト効果を受けない" }
     }
     if (hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "opponent", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst)) {
@@ -262,8 +275,10 @@ export function isExhaustImmuneOnBoard(board: Board, targetOwnerPid: PlayerId, i
                 if (source.instanceId !== inst.instanceId) continue
             } else if (effect.familyFilter !== undefined) {
                 if (!spiritHasFamily(board, targetOwnerPid, inst, effect.familyFilter)) continue
+            } else if (effect.filter !== undefined) {
+                if (!matchesTarget(board, targetOwnerPid, inst, effect.filter, source.instanceId)) continue
             } else {
-                continue // familyFilter・scopeのどちらも無いデータは対象なしに倒す（書き漏れの検出用）
+                continue // familyFilter・filter・scopeのいずれも無いデータは対象なしに倒す（書き漏れの検出用）
             }
             if (effect.phaseTurn) {
                 if (board.phase !== effect.phaseTurn.phase) continue
@@ -312,6 +327,7 @@ export function hasFullEffectImmunity(
         if (c.type !== "immuneToEffects") return false
         if (c.from !== "any" && c.from !== actor) return false
         if (c.exceptSelf === true && sourceInstanceId === inst.instanceId) return false
+        if (c.sourceTeam !== undefined && !sourceHasTeam(board, c.sourceTeam, sourceInstanceId, sourceCardId)) return false
         if (
             c.exceptSourceNameContains !== undefined &&
             sourceMatchesNameException(board, c.exceptSourceNameContains, c.exceptSourceTypes, srcType, sourceInstanceId, sourceCardId, isBurst)
@@ -323,6 +339,24 @@ export function hasFullEffectImmunity(
         if (srcType !== "spirit" && srcType !== "magic") return false
         return c.against === undefined || againstIncludes(c.against, srcType)
     })
+}
+
+function sourceHasTeam(
+    board: Board,
+    team: string,
+    sourceInstanceId: string | undefined,
+    sourceCardId: string | undefined,
+): boolean {
+    if (sourceInstanceId !== undefined) {
+        for (const pid of ["p1", "p2"] as const) {
+            const p = board.players[pid]
+            const found = [...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses, ...p.field.combinedBraves].find(
+                (s) => s.instanceId === sourceInstanceId,
+            )
+            if (found) return instTeams(board, pid, found).includes(team)
+        }
+    }
+    return sourceCardId !== undefined && (card(sourceCardId).team?.includes(team) ?? false)
 }
 
 function sourceMatchesNameException(

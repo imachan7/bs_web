@@ -5,12 +5,12 @@ import { getCard, opponentOf, suspend, findInstanceAnywhere, log, findBattler } 
 import { findMagicFreeGrantSource, hasMagicRestriction, effectiveCost, exSymbolsOfTrashCard, magicEffectiveColors, magicSurcharge } from "../../../../shared/cost"
 import { moveSoulCore, normalReserveOf, wouldDepleteOf } from "../soulCore"
 import { recordMagicUse } from "../record"
-import { emitEvent, payCostWithSoul, resolveAction } from "../EffectModules"
+import { emitEvent, queueHandReduced, payCostWithSoul, resolveAction } from "../EffectModules"
 import { destroySpirit } from "../removal"
 import { canPayMagicCost, payMagicCostThenResolve } from "./payThenResolve"
 import { effectMagicUseDenial } from "./effectUse"
 import { askBothSidesRedirect } from "./redirect"
-import { findMagicNegateSource, payMagicNegate } from "./negate"
+import { findHandAccelMagicNegate, findMagicNegateSource, executeHandAccelMagicNegate, payMagicNegate } from "./negate"
 import { resolveMagicEffects } from "./resolve"
 import { askMagicEntryChoice } from "./entryChoice"
 import { decideMagicUsedTriggers, runMagicUsedTriggers } from "./usedTriggers"
@@ -18,6 +18,7 @@ import { beginMagicUse, finishMagicUseOrDefer } from "./inUse"
 import { magicEntryCaptureOf, handCardBanned, matchesTarget, magicPayAssistCandidates, battlers } from "../../../../shared/rules"
 import { noteCoverage } from "../../../../shared/coverage"
 import { validateCastMagic } from "../RuleValidator"
+import { magicTargetMissing } from "./targetRequirement"
 import { consumeHandCostDelta } from "../summonCostRules"
 import { magicUseTiming } from "../../../../shared/magicTiming"
 import { passFlashPriority, MAGIC_FREE_OPTIONS, COUNT_IS_BODIES } from "../GameEngine"
@@ -110,7 +111,7 @@ function resolveMagicInner(
                     timing,
                     targetInstanceId,
                     ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}),
-                    sourceInstanceId: negate.inst.instanceId,
+                    source: { from: "field", instanceId: negate.inst.instanceId },
                     paidCost,
                     ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
                     ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
@@ -129,8 +130,45 @@ function resolveMagicInner(
         return
     }
 
+    // 手札の割り込み【アクセル】によるマジック無効化（BS37-X03）。場の magicNegate と同じ割り込み口を使う
+    const handNegate = findHandAccelMagicNegate(state, owner)
+    if (handNegate) {
+        if (state.interactiveTargets) {
+            suspend(state, {
+                pid: handNegate.pid,
+                kind: "option",
+                prompt: `${handNegate.card.name}：【アクセル】（コスト${handNegate.cost}）で${card.name}の効果を無効にしますか？`,
+                candidates: [],
+                options: ["無効にする"],
+                optional: true,
+                confirm: true,
+                magicNegate: {
+                    casterPid: owner,
+                    cardId,
+                    timing,
+                    targetInstanceId,
+                    ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}),
+                    source: { from: "hand", handIndex: handNegate.handIndex, cardId: handNegate.cardId, effectId: handNegate.effect.id },
+                    paidCost,
+                    ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
+                    ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
+                    triggers,
+                    ...(hitCardId !== undefined ? { hitCardId } : {}),
+                    ...(isUse ? { isUse: true as const } : {}),
+                    ...(magicEntries !== undefined ? { magicEntries } : {}),
+                },
+                action: { type: "noop" },
+                selfInstanceId: null,
+            })
+            return
+        }
+        executeHandAccelMagicNegate(state, handNegate, card)
+        runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed)
+        return
+    }
+
     if (askBothSidesRedirect(state, owner, card, flashTiming, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore, magicEntries, soulCoreTrashed)) return
-    resolveMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore, magicEntries, soulCoreTrashed)
+    resolveMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore, magicEntries, soulCoreTrashed, fromHand)
 }
 
 // oncePerBattle の magicFreeGrant を「このバトルで1枚使った」として記録する。
@@ -140,8 +178,9 @@ export function consumeOncePerBattleMagicFree(state: GameState, pid: PlayerId, c
     if (hasMagicRestriction(state, pid, "noFreeCastOpponent")) return // 無償化が封じられていたなら消費しない
     const sourceId = findMagicFreeGrantSource(state, pid, cardData, fromTegamoto)
     if (!sourceId) return
+    const player = state.players[pid]
     const effects = getCard(
-        [...battlers(state.players[pid]), ...state.players[pid].field.nexuses].find(
+        [...battlers(player), ...player.field.combinedBraves, ...player.field.nexuses].find(
             (s) => s.instanceId === sourceId,
         )!.cardId,
     ).effects
@@ -366,6 +405,7 @@ export function doCastMagic(
         player.tegamoto.splice(handIndex, 1)
     } else {
         player.hand.splice(handIndex, 1)
+        queueHandReduced(state, pid, 1)
         consumeHandCostDelta(state, pid, cardId)
     }
     // 解決し終えるまでは使用中（トラッシュへは最後に置く。magic/inUse.ts）
@@ -459,16 +499,52 @@ export function offerOpponentMainEndMagic(
     return "suspended"
 }
 
-// プロボケイションの使用確定：コストを払い、手札から取り除いてフラッシュ効果を解決する
+// プロボケイション／マジックロープの使用確定：コストを払い、手札から取り除いてフラッシュ効果を解決する
 export function applyProvocationUse(state: GameState, entry: NonNullable<PendingChoice["provocationUse"]>): void {
     const player = state.players[entry.pid]
     const handIndex = player.hand.indexOf(entry.cardId)
     if (handIndex === -1) return
     const card = getCard(entry.cardId)
-    const cost = effectiveCost(state, entry.pid, card)
+    const cost = effectiveCost(state, entry.pid, card, false, [], false, true, false, undefined, undefined, true)
     if (!canPayMagicCost(state, entry.pid, cost)) return
     player.hand.splice(handIndex, 1)
     log(state, `${player.name}は${card.name}を使用した。（コスト${cost}）`)
     // 支払い（対話ではどのコアから払うかを聞く）の後、通常の使用と同じ手続き（使用回数の記録・無効化・使用時の誘発・使用中の扱い）で解決する（#525）
-    payMagicCostThenResolve(state, entry.pid, card.cardId, cost, { type: "useMagicCard", cardId: card.cardId, timing: "flash", paidCost: true }, { decline: { magicReturn: { cardId: card.cardId, to: "hand" } } })
+    payMagicCostThenResolve(state, entry.pid, card.cardId, cost, { type: "useMagicCard", cardId: card.cardId, timing: "flash", paidCost: true, fromHand: true }, { decline: { magicReturn: { cardId: card.cardId, to: "hand" } } })
+}
+
+// kind:"magic" usableAtOpponentAttackStart（BS35-094 マジックロープ）：相手のアタックステップ開始時に
+// 手札から使用できる条件（コスト・使用禁止・対象有無）を満たしているか
+export function canUseOpponentAttackStartMagic(state: GameState, holderPid: PlayerId, cardId: string): boolean {
+    const card = getCard(cardId)
+    if (!card.effects.some((e) => e.kind === "magic" && e.timing === "flash" && e.usableAtOpponentAttackStart === true)) return false
+    const cost = effectiveCost(state, holderPid, card, false, [], false, true, false, undefined, undefined, true)
+    if (!canPayMagicCost(state, holderPid, cost)) return false
+    if (handCardBanned(state, holderPid, cardId) !== null || effectMagicUseDenial(state, holderPid, card, "flash", undefined, true) !== null) return false
+    if (magicTargetMissing(state, holderPid, card, "flash")) return false
+    return true
+}
+
+// 相手のアタックステップ開始時に手札から使用できるマジックの確認（非対話は自動使用）
+export function offerOpponentAttackStartMagic(state: GameState, holderPid: PlayerId, cardId: string): void {
+    if (!state.players[holderPid].hand.includes(cardId)) return
+    if (!canUseOpponentAttackStartMagic(state, holderPid, cardId)) return
+    const card = getCard(cardId)
+    const cost = effectiveCost(state, holderPid, card, false, [], false, true, false, undefined, undefined, true)
+    if (!state.interactiveTargets) {
+        applyProvocationUse(state, { pid: holderPid, cardId, atAttackStart: true })
+        return
+    }
+    suspend(state, {
+        pid: holderPid,
+        kind: "option",
+        prompt: `${card.name}：コスト${cost}を支払って使用しますか？`,
+        candidates: [],
+        options: ["使用する"],
+        optional: true,
+        confirm: true,
+        provocationUse: { pid: holderPid, cardId, atAttackStart: true },
+        action: { type: "noop" },
+        selfInstanceId: null,
+    })
 }

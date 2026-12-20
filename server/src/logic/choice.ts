@@ -1,13 +1,15 @@
 // 効果解決中のプレイヤー選択（pendingChoice）への応答と、再開スタックの消化
-import { blockDestroyTolls } from "../../../shared/block"
+import { blockDestroyTolls, blockSpiritCoreTolls } from "../../../shared/block"
+import { payBlockSpiritCoreToll, payBlockSpiritCoreTolls } from "./blockSpiritCoreToll"
 import { soulCorePaymentError } from "../../../shared/cost"
 import { isReturnWaiting, isTrashWaiting } from "../../../shared/rules/waiting"
 import { summonPayPlan } from "./summonCores"
 import { payMagicCostThenResolve } from "./magic/payThenResolve"
+import { offerOpponentAttackStartMagic } from "./magic/cast"
 import { announceBurstMagicEffect } from "./keywords/burstMagicEffect"
 import { handGainDenial } from "./handGate"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
-import { applyBurstNegate, negateBurstActivation } from "./burstNegate"
+import { applyBurstNegate, applyMagicBurstNegateByChoice, negateBurstActivation } from "./burstNegate"
 import { activateBurstCard, applyDeclaredBursts, declareBurst } from "./keywords/burst"
 import { resolveAttackDeclared } from "./attackDeclared"
 import type { GameAction, GameState, PaySource, PendingChoice, PlayerId, ResumeFrame } from "../type"
@@ -246,11 +248,26 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
-    // 相手のバーストの発動を異合の破壊で無効にする確認（BS21-052）。選べば破壊して無効、選ばなければ発動確認を通常どおり再入する
+    // 相手のバーストの発動を無効にする確認（BS21-052 異合破壊／BS36-XX01 magicNegate alsoBurst）。断れば本来の発動を再開する
     if (pending.burstNegate) {
+        const info = pending.burstNegate
+        if (info.magicNegateSourceId !== undefined) {
+            if (option !== undefined && !(pending.options ?? []).includes(option)) return "選択できない候補です"
+            state.pendingChoice = null
+            if (option !== undefined && applyMagicBurstNegateByChoice(state, info)) {
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            if (info.resume.kind === "card") {
+                activateBurstCard(state, info.burstPid, info.cardId, info.resume.origin, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType, info.resume.treatOwnLifeAs, info.resume.burstTrackId)
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            state.pendingChoice = { ...info.resume.original, burstNegateChecked: true }
+            return resolveChoiceInner(state, info.resume.original.pid, undefined, info.resume.option)
+        }
         if (instanceId !== undefined && !pending.candidates.includes(instanceId)) return "選択できない対象です"
         if (instanceId === undefined && !pending.optional) return "対象を選択してください"
-        const info = pending.burstNegate
         state.pendingChoice = null
         if (instanceId !== undefined) {
             applyBurstNegate(state, pending.pid, instanceId, info)
@@ -340,13 +357,17 @@ function resolveChoiceInner(
     // ブロックのコスト（blockExhaustSpirit）で疲労させるスピリットの選択待ち。action は解決しない
     if (pending.blockExhaustPick) {
         if (instanceId === undefined || !pending.candidates.includes(instanceId)) return "選択できない対象です"
-        const { blockerPid, blockerInstanceId, destroyTollIndex } = pending.blockExhaustPick
+        const { blockerPid, blockerInstanceId, destroyTollIndex, spiritCoreTollIndex } = pending.blockExhaustPick
         const chosen = findBattler(state.players[blockerPid], instanceId)
         state.pendingChoice = null
         if (!state.battle || !chosen) return null
-        if (destroyTollIndex === undefined) {
+        if (spiritCoreTollIndex !== undefined) {
+            const toll = blockSpiritCoreTolls(state, opponentOf(blockerPid), findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[spiritCoreTollIndex]
+            if (toll) payBlockSpiritCoreToll(state, blockerPid, chosen, toll)
+            payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, spiritCoreTollIndex + 1, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
+        } else if (destroyTollIndex === undefined) {
             exhaustBlockToll(state, blockerPid, chosen)
-            payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0)
+            payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
         } else {
             const rec = blockDestroyTolls(state, findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[destroyTollIndex]
             if (rec) destroyBlockToll(state, blockerPid, chosen, rec)
@@ -901,9 +922,11 @@ function resolveChoiceInner(
             log(state, `${getCard(entry.cardId).name}：使用しなかった。`)
         }
         if (state.winner) return null
-        // 使わなかった直接ターン終了は endTurn に任せる（phase が main なのでアタックステップを経由する）
-        if (option === undefined && entry.endTurnIfDeclined) endTurn(state)
-        else toAttackPhase(state)
+        if (!entry.atAttackStart) {
+            // 使わなかった直接ターン終了は endTurn に任せる（phase が main なのでアタックステップを経由する）
+            if (option === undefined && entry.endTurnIfDeclined) endTurn(state)
+            else toAttackPhase(state)
+        }
         return finishChoiceResolution(state, pending.pid)
     }
 
@@ -1371,7 +1394,7 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         setWaitingEvent(state, undefined)
         if (frame.kind === "placeSummon") {
             // 【転召】の対象選択で中断していた召喚の続き。維持コアを置いて場に出し、召喚時効果へ進む
-            placeSummonedSpirit(state, frame.pid, frame.inst, frame.reserveDelta, frame.logText, frame.cardName, frame.braveTargetInstanceId, frame.placeSoul === true ? true : undefined, frame.paidWithSoulCore, frame.bySokuAction, frame.soulCoreTrashed)
+            placeSummonedSpirit(state, frame.pid, frame.inst, frame.reserveDelta, frame.logText, frame.cardName, frame.braveTargetInstanceId, frame.placeSoul === true ? true : undefined, frame.paidWithSoulCore, frame.bySokuAction, frame.soulCoreTrashed, frame.flashSummonEffectId, frame.paidOriginalCost)
             continue
         }
         if (frame.kind === "kagemushaStep") {
@@ -1390,6 +1413,10 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         if (frame.kind === "endTurn") {
             // ターン終了の途中の選択待ちが片付いたので、止めた区切りから続ける
             endTurn(state, frame.from)
+            continue
+        }
+        if (frame.kind === "opponentAttackStartMagic") {
+            offerOpponentAttackStartMagic(state, frame.pid, frame.cardId)
             continue
         }
         if (frame.kind === "turnStart") {
