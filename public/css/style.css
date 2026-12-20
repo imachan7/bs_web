@@ -1889,6 +1889,16 @@ button:active {
 .imajin-host-left > .imajin-bridge:hover {
     z-index: 26;
 }
+/* 橋の帯の分離ボタンは絵の上に乗るので、文字と地を強くして読めるようにする */
+.imajin-bridge .brave-combined > .detach-badge {
+    font-size: 10px;
+    padding: 2px 0;
+    background: rgba(0, 0, 0, 0.85);
+}
+/* 右ホストのコスト丸が橋の絵に隠れないよう、右ホスト側を橋より前に出す（スマホと同じ前後関係） */
+.spirit-zone .imajin-group > .card.imajin-host-right:not(.rested) {
+    z-index: 3;
+}
 /* 180度回転した左ホスト（相手の通常時・自分の重疲労）では、橋のローカル座標が反転して
    2体の間ではなく左ホストの外に出る（#1716 実画面で確認）。中心が境目に来るよう左右を鏡像にする */
 .spirit-zone .card[data-side="opp"].imajin-host-left:not(.rested) > .imajin-bridge,

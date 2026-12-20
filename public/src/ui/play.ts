@@ -7,9 +7,10 @@ import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter } f
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds } from "./paying"
 import { canAltSummonFromHand, flashHandSummonKind, isSoulSokuSummon, attackTollTotal, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, timedContentsOn } from "../../../shared/rules"
-import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, handAbilityEffectiveCost, hasSummonSoulCoreAsTwo, selfMillDeckSpec, soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
+import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, handAbilityEffectiveCost, hasSummonSoulCoreAsTwo, onSummonMovesReserveSoulCore, selfMillDeckSpec, soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } from "../../../shared/summon"
-import { blockPayCost } from "../../../shared/block"
+import { blockFieldCoreTollCount, blockPayCost } from "../../../shared/block"
+import { oppReservePayAllowance } from "../../../shared/rules/oppReservePay"
 import { toggleDiscardPay, startChoicePaying, assignPayCore } from "./payInput"
 import { fillFromReserve, initStagedPay } from "./payStages"
 import { stepCoreAlloc } from "./coreAllocSheet"
@@ -117,6 +118,7 @@ export function sendPlay(
     asMagic?: boolean, // マジックカードとしても扱うスピリット等をマジックとして使用する（BS32-040 等）
     millDeckCount?: number, // F12（BS33-019-1）：召喚時にデッキ上から破棄する枚数
     useOptionalCost?: number, // N1（BS36 五賢龍帝）：任意コスト変更（コスト5として召喚等）で選んだコスト値
+    oppReserveCores?: number, // kind:"summonPayFromOppReserve"（BS36-016-2）：相手リザーブから充当する個数（0＝使わない明示）
 ): void {
     const tg = fromTegamoto === true ? { fromTegamoto: true as const } : {}
     const effectiveType: CardData["type"] = asMagic === true ? "magic" : cardType
@@ -135,14 +137,15 @@ export function sendPlay(
             ...(altSummonNexusInstanceIds ? { altSummonNexusInstanceIds } : {}),
             ...(shinsokuAssistInstanceIds && shinsokuAssistInstanceIds.length > 0 ? { shinsokuAssistInstanceIds } : {}),
             ...(exReductionTrashIndices && exReductionTrashIndices.length > 0 ? { exReductionTrashIndices } : {}),
-            ...(paySoulCoreFromReserve ? { paySoulCoreFromReserve } : {}),
+            ...(paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve } : {}),
             ...(placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve } : {}),
             ...(payOffInstanceId ? { payOffInstanceId } : {}),
             ...(millDeckCount !== undefined && millDeckCount > 0 ? { millDeckCount } : {}),
             ...(useOptionalCost !== undefined ? { useOptionalCost } : {}),
+            ...(oppReserveCores !== undefined ? { oppReserveCores } : {}),
         })
     } else if (effectiveType === "nexus") {
-        send({ type: "setNexus", handIndex, ...(paySources ? { paySources } : {}), ...(level !== undefined ? { level } : {}), ...(cores !== undefined ? { cores } : {}), ...(millPay !== undefined ? { millPay } : {}), ...(paySoulCoreFromReserve ? { paySoulCoreFromReserve } : {}), ...(placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve } : {}) })
+        send({ type: "setNexus", handIndex, ...(paySources ? { paySources } : {}), ...(level !== undefined ? { level } : {}), ...(cores !== undefined ? { cores } : {}), ...(millPay !== undefined ? { millPay } : {}), ...(paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve } : {}), ...(placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve } : {}) })
     } else if (effectiveType === "magic") {
         // **マジックのときだけ** castMagic を送る。かつてここは「それ以外はすべて castMagic」
         // という取りこぼしの受け皿になっており、ブレイヴが追加されたときに
@@ -356,13 +359,17 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     // 自動即送信せず支払いシートを開いて選ばせる（#1425。メイン／フラッシュ共通）
     const soulLoc = view.players[view.you].soulCore
     const soulPayable = soulInReserve || (soulLoc?.zone === "instance" && (view.costRemovalAllowed?.[soulLoc.instanceId] ?? Infinity) > 0)
-    const soulPaymentChoosable = !isSoulSoku && soulPayable && (soulCorePaymentChoosable(card, cost) || (!actAsMagic && cost >= 2 && hasSummonSoulCoreAsTwo(view, view.you, card)))
+    // 召喚時【封印】（リザーブのソウルコアをライフへ）は、自動即送信の維持コア優先配置で
+    // ソウルコアを持ち去られると封印できないので、シートを開いて置くかどうか選ばせる（#1731）
+    const soulPaymentChoosable = !isSoulSoku && soulPayable && (soulCorePaymentChoosable(card, cost) || (!actAsMagic && cost >= 2 && hasSummonSoulCoreAsTwo(view, view.you, card)) || (!actAsMagic && soulInReserve && onSummonMovesReserveSoulCore(card)))
+    // 相手リザーブ払い（BS36-016-2）：充当数を選べるよう、自分のコアで足りていても支払いシートの①から開く（#1715）
+    const oppReserveAllowance = !actAsMagic && !isSoulSoku && altSummonNexusInstanceIds === undefined && isSummonableCardType(card.type) ? oppReservePayAllowance(view, view.you, card) : 0
     // waiver配置は維持コア1個を[ソウルコア]が担うため、通常コアはコストぶんだけで足りる
-    if (soulWaiver === true && !soulPaymentChoosable && ui.payMode === "auto" && !altAvailable && soulInReserve && reserve - 1 >= cost) {
+    if (soulWaiver === true && !soulPaymentChoosable && oppReserveAllowance === 0 && ui.payMode === "auto" && !altAvailable && soulInReserve && reserve - 1 >= cost) {
         sendPlay(card.type, handIndex, targetInstanceId, undefined, undefined, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, exReductionTrashIndices, undefined, true, undefined, fromTegamoto, undefined, asMagic, undefined, useOptionalCost)
         return
     }
-    if (!chooseInSheet && ui.payMode === "auto" && !altAvailable && !requiresSoulCore && !soulPaymentChoosable && soulWaiver !== true && (!isSoulSoku || soulInReserve) && reserve - (soulInReserve ? 1 : 0) >= (isSoulSoku ? cost - 1 : cost) + maintain) {
+    if (!chooseInSheet && ui.payMode === "auto" && !altAvailable && !requiresSoulCore && !soulPaymentChoosable && oppReserveAllowance === 0 && soulWaiver !== true && (!isSoulSoku || soulInReserve) && reserve - (soulInReserve ? 1 : 0) >= (isSoulSoku ? cost - 1 : cost) + maintain) {
         sendPlay(card.type, handIndex, targetInstanceId, undefined, level, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, undefined, isSoulSoku ? true : undefined, undefined, undefined, fromTegamoto, cores, asMagic, undefined, useOptionalCost)
         return
     }
@@ -413,12 +420,19 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     const levelChoosable = !actAsMagic && (card.type === "spirit" || card.type === "ultimate" || card.type === "nexus" || card.type === "brave") && substituteInstanceId === undefined && braveTargetInstanceId === undefined && soulWaiver !== true
     // ①（コスト段）から開く理由。リザーブだけで埋めて②から始める近道より優先する（#1489：近道が①を上書きし、
     // ソウルコアでコストを払うか選べず起導などの追加効果が出なかった）
-    const startAtCostStage = altAvailable || requiresSoulCore || soulPaymentChoosable
+    const startAtCostStage = altAvailable || requiresSoulCore || soulPaymentChoosable || oppReserveAllowance > 0
     initStagedPay(view, ui.paying, { forceCostStage: startAtCostStage, levelChoosable })
     // ソウルコア必須のマジック（BS31-101-2）はリザーブにあれば最初から選択状態にしておき、外すと確定できなくなる
     if (requiresSoulCore && soulInReserve && cost >= 1) {
         ui.paying.useSoulCore = true
         ui.paying.costReserve = Math.min(reserve - 1, Math.max(0, cost - 1))
+    }
+    // 相手リザーブ払いの初期値：自分のコア（リザーブ通常＋フィールド）で足りない分だけ充当しておく。
+    // 自分のコアで足りる盤面では0（温存したいときだけステッパーで増やす）
+    if (oppReserveAllowance > 0) {
+        const cardIdForOpp = zoneCards?.[handIndex]
+        const ownPayable = reserve - (soulInReserve ? 1 : 0) + (cardIdForOpp ? payableFieldCores(view, cardIdForOpp, fromTegamoto === true ? "tegamoto" : "hand") : 0)
+        ui.paying.oppReserveCores = Math.min(oppReserveAllowance, cost, Math.max(0, cost + maintain - ownPayable))
     }
     // 自動でリザーブだけで払えるときは、最小の置き方まで埋めて②から始める（押すのは「召喚」1回。増やすなら②で足す）
     if (chooseInSheet && !startAtCostStage && view) fillFromReserve(view, ui.paying)
@@ -797,16 +811,19 @@ export function onMySpiritClick(instanceId: string): void {
     if (canDefend && !view.battle?.blockerInstanceId) {
         const designated = activeDesignatedBlockerIds(view, view.you)
         if (designated.length > 0 && !designated.includes(instanceId)) return
-        // ブロックの追加コスト（blockPayCost）：リザーブで払えるならそのまま送り、足りなければ支払いモードへ入る
+        // ブロックの追加コスト（blockPayCost＋fieldCoreToTrash）：リザーブで払えるならそのまま送り、足りなければ支払いモードへ入る。
+        // fieldCoreToTrash（BS25-015）はフィールドのコアでしか払えないので、必ず支払いモードで払い元を選ばせる（#1715）
         const attackerPid = opponentOf(view.you)
         const attackerId = view.battle?.attackerInstanceId
         const attacker = battlers(view.players[attackerPid]).find((s) => s.instanceId === attackerId)
-        const need = blockPayCost(view, attackerPid, attacker)
+        const payNeed = blockPayCost(view, attackerPid, attacker)
+        const fieldNeed = blockFieldCoreTollCount(view, attacker)
+        const need = payNeed + fieldNeed
         const me = view.players[view.you]
         // [ソウルコア]が使える位置（リザーブ・自分の場）にあるときは、使うかを選ばせるため必ず支払いモードへ（2026-10-08 ユーザー要望）
         const soulSelectable = me.soulCore !== null && me.soulCore.zone !== "trash" && me.soulCore.zone !== "removed"
-        if (need > 0 && (soulSelectable || !(ui.payMode === "auto" && me.reserve >= need))) {
-            ui.paying = { handIndex: -1, forBlock: { instanceId, need }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
+        if (need > 0 && (fieldNeed > 0 || soulSelectable || !(ui.payMode === "auto" && me.reserve >= need))) {
+            ui.paying = { handIndex: -1, forBlock: { instanceId, need, fieldNeed }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
             initStagedPay(view, ui.paying)
             rerender()
             return

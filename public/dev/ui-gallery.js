@@ -3444,7 +3444,7 @@ const SCENES = [
         const detachCount = g.querySelectorAll("[data-detach]").length
         if (hostArtCount > 0) throw new Error(`両合体なのにホスト側に .brave-art が出ている: ${hostArtCount}`)
         if (labelCount > 0) throw new Error(`両合体なのに枠ラベルが出ている: ${labelCount}`)
-        if (detachCount > 0) throw new Error(`両合体なのに分離ボタンが出ている: ${detachCount}`)
+        if (detachCount !== 1) throw new Error(`両合体の分離ボタンは橋に1つのはず: ${detachCount}`)
         const hasArt = bridge.classList.contains("has-brave-art")
         if (!opts.barOnly && !hasArt) throw new Error("画像ありなのに境目ブレイヴに絵が乗っていない")
         // 境目の異魔神を押して説明（#effect-tooltip）が出ることを確認して閉じる
