@@ -273,8 +273,27 @@ export function renderField(
             groupEl.dataset.imajinGroup = `imajin:${dual.brave.instanceId}`
             const leftEl = fieldCardEl(view, ui, dual.leftHost, isMine, pid, false, dualBraveIds)
             leftEl.classList.add("imajin-host-left")
-            leftEl.appendChild(imajinBridgeEl(dual.brave))
+            const bridge = imajinBridgeEl(dual.brave)
+            leftEl.appendChild(bridge)
             const rightEl = fieldCardEl(view, ui, dual.rightHost, isMine, pid, false, dualBraveIds)
+            // 左右合体中の任意分離（§6.4。両方から外れる）は橋の帯に出す。ホスト側の帯は suppress で消えているのでここが唯一の入口
+            const canManipulateBrave = isMine && view.turnPlayer === view.you && view.phase === "main" && !view.battle && view.pendingChoice === null
+            if (canManipulateBrave && canDetachBrave(view, view.you, dual.brave.instanceId)) {
+                const braveName = master(dual.brave.cardId).name
+                const need = minLevelCores(master(dual.brave.cardId))
+                const makeDetachBtn = (): HTMLButtonElement => {
+                    const btn = document.createElement("button")
+                    btn.className = "detach-badge"
+                    btn.dataset.detach = dual.brave.instanceId
+                    btn.textContent = "分離"
+                    btn.title = `分離してスピリット状態にする（コア${need}個が必要）`
+                    return btn
+                }
+                const bridgeRow = bridge.querySelector<HTMLElement>(".brave-combined")!
+                offer(leftEl, makeDetachBtn(), (b) => bridgeRow.appendChild(b), braveName)
+                // スマホは下の欄に出すので、右ホストを押したときも出るよう両ホストに登録する
+                if (mobile.matches) offer(rightEl, makeDetachBtn(), () => {}, braveName)
+            }
             rightEl.classList.add("imajin-host-right")
             groupEl.append(leftEl, rightEl)
             nextSpirits.push(groupEl)

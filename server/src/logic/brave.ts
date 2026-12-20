@@ -146,13 +146,17 @@ export function attachBrave(
 // 分離したブレイヴはホストの疲労状態を引き継ぐ（§12.5：ルール改定で移動元が疲労していると移動先も疲労になる）
 export function detachBraveByEffect(state: GameState, ownerPid: PlayerId, host: CardInstance, brave: CardInstance): void {
     const player = state.players[ownerPid]
+    // 異魔神ブレイヴが別のスピリットとも合体しているときは、もう1体からも分離してスピリット状態にする（Q5791）
+    const hosts = hostsOf(player, brave)
     // BS13-005強暴竜ディラノ・レックス：【超覚醒】を持つ自分の合体スピリットは分離できない（全入口共通の最終防波堤）
-    if (activeConstraints(state, ownerPid, host).some((c) => c.type === "cantSeparate")) {
+    if (hosts.some((h) => activeConstraints(state, ownerPid, h).some((c) => c.type === "cantSeparate"))) {
         log(state, `${getCard(host.cardId).name}は分離できなかった。`)
         return
     }
-    host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
-    if (host.braveRefs.length === 0) delete host.braveRefs
+    for (const h of hosts) {
+        h.braveRefs = (h.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
+        if (h.braveRefs.length === 0) delete h.braveRefs
+    }
     const at = player.field.combinedBraves.findIndex((b) => b.instanceId === brave.instanceId)
     if (at !== -1) player.field.combinedBraves.splice(at, 1)
     brave.isRested = isImajinBrave(brave.cardId) ? false : host.isRested

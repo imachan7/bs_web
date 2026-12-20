@@ -2,7 +2,7 @@
 import type { GameView, PaySource } from "../../../server/src/type"
 import { effectiveCost, master } from "../renderer"
 import { battlers, ownHandKeyword } from "../../../shared/rules"
-import { payingAltPay, spendableNormals } from "./paying"
+import { payingAltPay, payingOppReserveMax, spendableNormals } from "./paying"
 import { flashHandSummonKind, flashSummonPayableInstanceIds, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, minLevelCores } from "../../../shared/rules"
 import { summonSurcharge } from "../../../shared/cost"
 import { view, ui, send, rerender } from "../main"
@@ -152,6 +152,13 @@ export function submitPaying(): void {
         ui.paying = null
         return
     }
+    const soulNoneExplicit =
+        pay.asMagic !== true &&
+        card.type !== "magic" &&
+        pay.useSoulCore !== true &&
+        pay.placeSoulCore !== true &&
+        pay.soulPayInstanceId === undefined &&
+        view.players[view.you].soulCore?.zone === "reserve"
     sendPlay(
         pay.asMagic === true ? "magic" : card.type,
         pay.handIndex,
@@ -165,14 +172,18 @@ export function submitPaying(): void {
         pay.altSummonNexusInstanceIds,
         pay.shinsokuAssistInstanceIds,
         pay.exReductionTrashIndices,
-        pay.useSoulCore === true ? true : undefined,
-        pay.placeSoulCore === true,
+        // [ソウルコア]がリザーブにあって「使わない」を選んだときは false を明示する。
+        // 省略するとサーバーが自動支払いとみなして維持コアに[ソウルコア]を優先配置してしまう（#1715）
+        pay.useSoulCore === true ? true : soulNoneExplicit ? false : undefined,
+        pay.placeSoulCore === true ? true : soulNoneExplicit ? false : undefined,
         pay.payOffInstanceId,
         pay.fromTegamoto,
         pay.cores,
         pay.asMagic,
         pay.millDeckCount,
         pay.useOptionalCost,
+        // 相手リザーブ払い（BS36-016-2）：使える場面では0も明示する（省略だとサーバーが不足分を自動充当する）
+        payingOppReserveMax(view, pay) > 0 || (pay.oppReserveCores ?? 0) > 0 ? (pay.oppReserveCores ?? 0) : undefined,
     )
     ui.paying = null
 }
