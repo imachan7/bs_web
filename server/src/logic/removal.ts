@@ -702,6 +702,7 @@ function collectDestroyTriggers(
     // 持ち主自身の行動＝コストの支払い（待機の ownerAction）か、自分の効果によるコア除去（coreRemoval.actorPid が持ち主）
     if (vanishWaiting !== undefined) {
         const ownerAction = vanishWaiting.ownerAction === true || vanishWaiting.coreRemoval?.actorPid === ownerPid
+        const vanishedByOpponent = vanishWaiting.byOpponent === true || (vanishWaiting.coreRemoval !== undefined && vanishWaiting.coreRemoval.actorPid !== ownerPid)
         const underCount = inst.underCards?.length ?? 0
         // 効果の外のコスト支払いによる消滅は、使ったマジックの効果の後・召喚時効果と同じ列まで遅らせる（derivedSettle の COST_PAYMENT）
         const late: CollectedTrigger[] | undefined = vanishWaiting.ownerAction === true && vanishWaiting.effectId === undefined ? [] : undefined
@@ -711,6 +712,7 @@ function collectDestroyTriggers(
                 eventTargetIds: [inst.instanceId],
                 ownerAction,
                 byAwaken: vanishWaiting.byAwaken === true,
+                vanishedByOpponent,
                 families,
                 costs: instAllCosts(inst),
             }, [inst], undefined, undefined, true, late ?? items,

@@ -2,6 +2,7 @@
 import { takeFromTrash } from "./zones/trash"
 import { deckFaceUpEntries, onDeckRemoveAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { recordEffectDraw } from "./effectDrawStreak"
+import { isGrantedEffectStillActive } from "./keywords/souha"
 import { currentRecordScope } from "./record"
 import { costRemovalAllowedOn, costSpendableOn } from "./coreGate"
 import { summonConditionIgnoreNeedsSoulCore, summonConditionMet } from "./summonGate"
@@ -781,6 +782,7 @@ export function resolveBattleEndActions(state: GameState): void {
         const r = reserved[i]!
         if (state.winner) break
         if (r.onlyIfBlocked && state.battle?.blockerInstanceId == null) continue
+        if (r.grantSource !== undefined && !isGrantedEffectStillActive(state, r.ownerPid, r.selfInstanceId, r.grantSource)) continue
         resolveAction(state, r.ownerPid, (r.selfInstanceId !== undefined ? findInstanceAnywhere(state, r.selfInstanceId) : undefined) ?? null, r.action, undefined, undefined, undefined, undefined, undefined, r.sourceCardId)
         // 予約の解決が選択待ちで止まったら（分離した分身にコアを置く選ぶなど）、残りは同じ段の続きで解決する
         if (state.pendingChoice) {
@@ -858,7 +860,8 @@ export function clearBattle(state: GameState): void {
 // globalConstraint "noDrawOutsideDrawStep"（BS08豚人チョウハッカイ）は、この引数がfalseの
 // すべてのドロー（効果によるドロー）をここで一律に無効化する（draw 等の共通経路）
 // nth（2026-11-20）：デッキの上から nth 枚目を引く（上の nth-1 枚は残す）。デッキが nth 枚未満なら引かない
-export function draw(state: GameState, pid: PlayerId, count: number, fromDrawStep?: boolean, nth?: number, burstForbiddenFor?: PlayerId, sourceType?: CardType, extraSourceTypes?: readonly CardType[]): void {
+// fromBottom（BSC28-001・013）：デッキの下から引く（ドロー制限・誘発は共通経路を通す）
+export function draw(state: GameState, pid: PlayerId, count: number, fromDrawStep?: boolean, nth?: number, burstForbiddenFor?: PlayerId, sourceType?: CardType, extraSourceTypes?: readonly CardType[], fromBottom?: boolean): void {
     // BS11-065 満天の牧草地：『お互いのメインステップ』お互いドローできない
     if (state.phase === "main" && hasGlobalConstraint(state, "noDrawInMain")) {
         log(state, `${state.players[pid].name}は、効果によりメインステップにドローできない。`)
@@ -910,7 +913,12 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
         return
     }
     for (let i = 0; i < count; i++) {
-        const cardId = nth !== undefined ? player.deck.splice(nth - 1, 1)[0] : player.deck.shift()
+        const cardId =
+            nth !== undefined
+                ? player.deck.splice(nth - 1, 1)[0]
+                : fromBottom === true
+                  ? player.deck.pop()
+                  : player.deck.shift()
         // デッキが0枚なら引けないだけ（負けはスタートステップで判定する。PhaseManager.ts）。引けた枚数で後を続ける
         if (cardId === undefined) {
             log(state, `${player.name}はデッキが0枚のため、カードを${count - i}枚引けなかった。`)
@@ -918,6 +926,7 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
             break
         }
         if (nth !== undefined) onDeckRemoveAt(player, nth - 1, 1)
+        else if (fromBottom === true) onDeckRemoveAt(player, player.deck.length, 1)
         else onDeckRemoveTop(player, 1)
         player.hand.push(cardId)
     }

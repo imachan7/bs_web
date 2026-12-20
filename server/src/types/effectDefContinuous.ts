@@ -571,18 +571,25 @@ export type EffectDefContinuous =
           condition?: { ownCostCountAtLeast: { cost: number; count: number } } | { selfRested: boolean } | { ownHasKeyword: Keyword } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownHandAtMost: number } // selfRested＝発生源自身が疲労状態(true)／回復状態(false)の間だけ防ぐ（BS25-038-1「回復状態のこのスピリットは〜破壊されない」）。ownHasKeyword＝指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（BS28-010）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ防ぐ（ソロパート BSC23-001-2。判定は aura／triggered の同名軸と同じ selfHasSoulCore）。ownHandAtMost＝自分の手札枚数がこれ以下（BS36-053・BS35-059-1）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
-    | {
+    | ({
           // sourceFamily の自分のスピリットの効果が選ぶ・当たる相手の側に、アルティメットも加える（SD27-005。Q19723）。
           // 数える効果・ブロックの人数の制限には効かない（Q19725・Q19726）
           id: string
           kind: "targetKindsGrant"
           levels: number[] | null
           turn?: "own" // 省略＝自分のターンの制限なし（BS29-002-2 は Uトリガーのヒット効果の最中に読む）
-          sourceFamily?: FamilyFilter // 旧形（SD27-005）。sourceFilter とどちらか一方
-          sourceFilter?: ResolvedTargetFilter // ヒット効果の発生源（Uトリガーのアルティメット）への絞り込み。nameContains・combined・kinds の既存の軸で見る（BS29-002-2）
           kinds: "ultimate"[]
-          uTriggerHitOnly?: true // 指定時は Uトリガーのヒット効果（段4 で印を付けた action）のときだけ効く（BS29-002-2）
-      }
+      } & (
+          | {
+                kidoBurstOnly: true // 自分の【起導】で発動したバースト効果の解決中だけ効く（BS38-005。Q6103・Q6104。thenPay のフラッシュ効果は除く）
+            }
+          | {
+                kidoBurstOnly?: undefined
+                sourceFamily?: FamilyFilter // 旧形（SD27-005）。sourceFilter とどちらか一方
+                sourceFilter?: ResolvedTargetFilter // ヒット効果の発生源（Uトリガーのアルティメット）への絞り込み。nameContains・combined・kinds の既存の軸で見る（BS29-002-2）
+                uTriggerHitOnly?: true // 指定時は Uトリガーのヒット効果（段4 で印を付けた action）のときだけ効く（BS29-002-2）
+            }
+      ))
     | {
           // 自分の colorFilter のアルティメットカードの召喚条件を無視する（SD28-007）。バースト効果による召喚には効かない（Q19740）
           id: string
@@ -760,6 +767,7 @@ export type EffectDefContinuous =
           counter?: EffectCounter // 指定時はcountを無視（0なら追加しない）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // phase省略＝そのターンの間ずっと
           condition?: { ownFieldHasBraveInSpiritState: true } | { ownBurstSet: true } | { ownMagicUsedThisTurn: CardPick } | { count: EffectCounter; atLeast?: number; atMost?: number } | { combinedWithSymbollessBrave: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownHandAtMost: number } // ownFieldHasBraveInSpiritState＝スピリット状態のブレイヴがいる間。ownMagicUsedThisTurn＝このターンに自分が pick に合うマジックを使用している間。combinedWithSymbollessBrave＝発生源自身がシンボルを持たないブレイヴと合体している間（BS19-040合体時Lv3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間（SD30-X01-3。symbolAddGrant は entryActive を通らないため continuous.ts の塊で読む）。ownHandAtMost＝自分の手札枚数がこれ以下（BS36-053）
+          uniqueByName?: true // 「この効果は重複しない」：同名の発生源は1回分だけ適用する（BSC28-024-1）
       }
     | ({
           id: string
@@ -845,7 +853,7 @@ export type EffectDefContinuous =
           keywordFilter?: Keyword // 効果で得たキーワードも含む（2026-09-25 ユーザー確認）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileCombined?: WhileCombined
-          condition?: { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ有効（F1。読みは entryActive の1か所）
+          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // 発生源自身に[ソウルコア]が置かれている間／指定ゾーンに[ソウルコア]がある間だけ有効（F1・SD33-X01。読みは entryActive の1か所）
           granted: {
               trigger: TriggerEvent
               action: EffectAction

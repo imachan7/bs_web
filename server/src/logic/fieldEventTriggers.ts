@@ -627,6 +627,7 @@ export function fireFieldEventTriggers(
             }
             if (effect.vanishedBy === "ownerAction" && eventInfo?.ownerAction !== true) continue
             if (effect.vanishedBy === "awaken" && eventInfo?.byAwaken !== true) continue
+            if (effect.vanishedBy === "opponentEffect" && eventInfo?.vanishedByOpponent !== true) continue
             // 下のカード1枚につき繰り返す効果は、下のカードが無い消滅では出さない（repeatTimes の既定は1回）
             if (event === "anySpiritVanished" && effect.repeatPerCount && !eventCount) continue
             if (effect.destroyedMaxBp !== undefined && !(eventInfo?.destroyedBp !== undefined && eventInfo.destroyedBp <= effect.destroyedMaxBp)) continue

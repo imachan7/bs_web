@@ -376,8 +376,12 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.target === "event") return eventTarget !== undefined ? findSpiritAny(state, eventTarget) !== null : true
         if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs")) return true
         const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
+        const inKidoBurst = (action as { kidoBurst?: true }).kidoBurst === true
         if (filter.kinds === undefined) {
-            const alsoKinds = grantedTargetKinds(state, owner, self)
+            const alsoKinds = grantedTargetKinds(state, owner, self, false, false, inKidoBurst)
+            if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
+        } else if (inKidoBurst && filter.kinds.includes("spirit")) {
+            const alsoKinds = grantedTargetKinds(state, owner, self, false, true, true)
             if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
         }
         const pids = action.side === "own" ? [owner] : action.side === "both" ? [owner, opponentOf(owner)] : [opponentOf(owner)]
@@ -402,8 +406,12 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.type !== "bpMinus") return false
         const opp = opponentOf(owner)
         const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
+        const inKidoBurst = (action as { kidoBurst?: true }).kidoBurst === true
         if (filter.kinds === undefined) {
-            const alsoKinds = grantedTargetKinds(state, owner, self)
+            const alsoKinds = grantedTargetKinds(state, owner, self, false, false, inKidoBurst)
+            if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
+        } else if (inKidoBurst && filter.kinds.includes("spirit")) {
+            const alsoKinds = grantedTargetKinds(state, owner, self, false, true, true)
             if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
         }
         if (action.all) {
