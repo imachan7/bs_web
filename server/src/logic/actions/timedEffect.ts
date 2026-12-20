@@ -1019,7 +1019,7 @@ function placeSymbolAddFromOwn(ctx: Parameters<ActionHandler<"timedEffect">>[0],
 }
 
 // 1体のシンボル・コストを変える。対象の決め方は旧 type のまま（symbolAdd＝陣営を問わず実効BP最大、cost＝自分のスピリットから、
-// symbolSet＝filter に合う自分のスピリットでバトル中の個体優先）
+// symbolSet＝side:"own" は自分の場、省略・side:"opponent" は相手の場）
 function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect, filter: ResolvedTargetFilter): void {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
     const content = action.content.find((c): c is Extract<Content, { type: "symbolAdd" | "symbolSet" | "cost" }> =>
@@ -1125,7 +1125,8 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             if (moved === null) return
             target = moved ?? null
         }
-    } else if (action.side === undefined) {
+    } else if (action.side === undefined || action.side === "opponent") {
+        // side 省略も side:"opponent" 明示も相手の場から選ぶ（BS37-049・BS33-044。明示形が自分の場扱いに落ちていた。#1720）
         const candidates = pickEnemyCandidates(state, opp, Infinity, (s) => matchesFilter(s, opp), srcColors, srcType, "other", filter)
         if (tryInteractiveTargetChoice(state, owner, self, `${sourceName}：シンボルを変えるスピリットを選んでください`, candidates, action, null)) return
         const best = pickEnemyByBp(state, opp, Infinity, (s) => matchesFilter(s, opp), srcColors, srcType)
@@ -1134,7 +1135,12 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             if (moved === null) return
             target = moved ?? null
         }
-    } else target = pickOwnBpTarget(state, owner, filter, self?.instanceId)
+    } else if (action.side === "own") target = pickOwnBpTarget(state, owner, filter, self?.instanceId)
+    else {
+        // side:"both" の1体指定は想定外（すべてに掛ける形は all でルール記録へ進む）。黙って自分の場扱いにしない
+        log(state, `${sourceName}：この陣営の指定は未対応のため発揮しなかった。`)
+        return
+    }
     if (!target) {
         log(state, `${sourceName}：対象がいなかった。`)
         return
