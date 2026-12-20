@@ -756,7 +756,7 @@ export function removeCoresAchievableCountForPayShared(
 
 export function moveSoulCoreAllowedShared(
     soul: SoulCoreLocation | null | undefined,
-    from: "reserve" | "trash" | "self" | "field" | ("reserve" | "trash" | "self" | "field")[] | undefined,
+    from: "reserve" | "trash" | "self" | "field" | "life" | ("reserve" | "trash" | "self" | "field" | "life")[] | undefined,
     to: "reserve" | "trash" | "instance" | "removed" | "life",
     selfId: string | undefined,
 ): boolean {
@@ -770,7 +770,8 @@ export function moveSoulCoreAllowedShared(
                 (f === "reserve" && soul.zone === "reserve") ||
                 (f === "trash" && soul.zone === "trash") ||
                 (f === "field" && soul.zone === "instance") ||
-                (f === "self" && soul.zone === "instance" && soul.instanceId === selfId),
+                (f === "self" && soul.zone === "instance" && soul.instanceId === selfId) ||
+                (f === "life" && soul.zone === "life"),
         )
         if (!matches) return false
     }
@@ -926,6 +927,7 @@ export function canPayResolveShared(
         case "moveSoulCore": {
             const player = board.players[owner]
             if (!moveSoulCoreAllowedShared(player.soulCore, action.from, action.to, self?.instanceId)) return false
+            if (player.soulCore?.zone === "life" && (player.life < 1 || !canPayLifeShared(board, owner, 1, self))) return false
             if (!moveSoulCoreFromFilterOkShared(board, owner, self, action.fromFilter)) return false
             if (action.to !== "instance") return true
             return moveSoulCoreDestinationCandidatesShared(board, owner, self, action).length > 0

@@ -422,6 +422,21 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
     // 自分の効果でスピリット/ブレイヴが召喚されたとき（手札からの通常の召喚だけ除く。F25・BS34-044-1）
     if (!state.winner && isOnFieldAnyZone(player, inst.instanceId) && (getCard(inst.cardId).type === "spirit" || getCard(inst.cardId).type === "brave") && !(inst.summonedFrom === "hand" && inst.summonedBy === "summon")) {
         items.push(...ownSummonedHandItems(state, pid, "ownEffectSpiritOrBraveSummoned"))
+        // 相手の効果によってスピリット/ブレイヴが召喚された後（N1・BS39-009）。
+        // 召喚された個体はバースト判定の引数（info）で運び、state の一時欄に置かない（原則3）
+        const effectActorPid = state.currentEffectSource?.pid ?? pid
+        const summonedByEffectId = state.currentEffectSource?.effectId
+        checks.push({
+            pid: opponentOf(effectActorPid),
+            event: "opponentEffectSummoned",
+            subject: { pid, cardId: inst.cardId },
+            colors: instColors(inst),
+            info: {
+                byOpponentEffect: true,
+                summonedInstanceId: inst.instanceId,
+                ...(summonedByEffectId !== undefined ? { summonedByEffectId } : {}),
+            },
+        })
     }
     const presentedOppSoulCoreHand = holdId === undefined && soulCoreTrashed === true ? presentSoulCoreTrashedHandCards(state, pid) : undefined
     if (holdId !== undefined) holdDerived(state, holdId, items)
