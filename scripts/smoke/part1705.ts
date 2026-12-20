@@ -231,4 +231,28 @@ console.log("=== 7. F10＋onceScope:name BS38-X03 対話選択と同名ターン
     assert(s2.players.p1.trashCores === 3 && s2.players.p1.reserve === resBefore2, "通常【封印】のアタックでは BS38-X03 は誘発しない")
 }
 
+console.log("=== 【ソウル神速】（BS38-RV010-1）：相手のアタック中にフラッシュで召喚できる／ソウルコアが無ければできない ===")
+{
+    const s = game("rv010-soulsoku")
+    const atk = put(s, "p1", VANILLA, 1)
+    handleAction(s, "p1", { type: "nextPhase" })
+    handleAction(s, "p1", { type: "attack", instanceId: atk.instanceId })
+    assert(s.isFlashTiming && s.priorityPlayer === "p2", "p2にフラッシュ優先権")
+    s.players.p2.hand = [HERCULE]
+    s.players.p2.soulCore = { zone: "reserve" }
+    const err = handleAction(s, "p2", { type: "summon", handIndex: 0, level: 1 })
+    assert(err === null, `【ソウル神速】で召喚できる: ${err}`)
+    assert(s.players.p2.field.spirits.some((sp) => sp.cardId === HERCULE && sp.summonedBy === "soulSoku"), "ハーキュリーΩが【ソウル神速】で召喚された")
+}
+{
+    const s = game("rv010-no-soulcore")
+    const atk = put(s, "p1", VANILLA, 1)
+    handleAction(s, "p1", { type: "nextPhase" })
+    handleAction(s, "p1", { type: "attack", instanceId: atk.instanceId })
+    s.players.p2.hand = [HERCULE]
+    s.players.p2.soulCore = { zone: "trash" }
+    const err = handleAction(s, "p2", { type: "summon", handIndex: 0, level: 1 })
+    assert(err !== null, "リザーブにソウルコアが無ければフラッシュで召喚できない")
+}
+
 console.log("すべてのチェックに合格しました 🎉（part1705）")
