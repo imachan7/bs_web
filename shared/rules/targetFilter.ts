@@ -14,7 +14,7 @@ import { card } from "../cardDb"
 import { effectiveBp } from "./bp"
 import { instanceHasSoulCore } from "./soulCore"
 import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, trashCardEffectsDisabled } from "./constraints"
-import { familiesSuppressed, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel } from "./keywordState"
+import { familiesSuppressed, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordNameContaining, spiritHasKeywordOrLabel } from "./keywordState"
 import { bravesOf, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
 import { instanceSymbolCount, reductionColorCount } from "./symbols"
 import { headingRewritesOn } from "./effectHeading"
@@ -173,6 +173,7 @@ export function matchesTarget(
         const wanted = Array.isArray(filter.keyword) ? filter.keyword : [filter.keyword]
         if (!wanted.some((k) => spiritHasKeywordOrLabel(board, ownerPid, inst, k))) return false
     }
+    if (filter.keywordNameContains !== undefined && !spiritHasKeywordNameContaining(board, ownerPid, inst, filter.keywordNameContains)) return false
     // 配列の keyword との組み合わせは不一致扱い
     if (filter.keywordCount !== undefined && (typeof filter.keyword !== "string" || staticKeywordCount(inst, filter.keyword) !== filter.keywordCount)) return false
     // keyword の否定（BS07剣王獣ビャク・ガロウLv2＝【転召】を持たない相手）

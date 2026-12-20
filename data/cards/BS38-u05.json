@@ -1,0 +1,904 @@
+[
+  {
+    "cardId": "BS38-RV028",
+    "name": "血塗られた魔具",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『お互いのアタックステップ』\nコアが2個以下のスピリット/アルティメットがアタックしたとき、そのスピリット/アルティメットのコアすべてを持ち主のトラッシュに置く。\nLv2『自分のドローステップ』\n自分の手札にある系統：「光導」/「星魂」を持つスピリットカード1枚を破棄することで、ドローの枚数を+2枚する。",
+    "effects": [
+      {
+        "id": "BS38-RV028-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "maxCores": 2,
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "selfMode": "source",
+        "action": {
+          "type": "removeCores",
+          "target": "event",
+          "to": "trash",
+          "count": "all"
+        }
+      },
+      {
+        "id": "BS38-RV028-e2",
+        "kind": "step",
+        "step": "draw",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "trash",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "family": [
+                "光導",
+                "星魂"
+              ]
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-022",
+    "name": "獄風の魔術師セントール",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "ultimate",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "green",
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を疲労させる。\n【連鎖：条件《究極シンボル》】\n(自分の究極シンボルがあるとき、下の効果を続けて発揮する)\n[極]：疲労状態の相手のスピリット/アルティメット1体を相手の手札に戻す。\n[極][極]：ターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS38-022-e1",
+        "kind": "triggered",
+        "keyword": "rensa",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "ultimate"
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "count": 1,
+                "filter": {
+                  "rested": true,
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "ultimate"
+                },
+                "atLeast": 2
+              },
+              "oncePerTurn": "BS38-022-e1",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-023",
+    "name": "乙の跳獣女王アルレ・クィーン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 9,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "十冠",
+      "遊精",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【Sバースト：自分のライフ減少後】\nこのスピリットカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n疲労状態の相手のスピリット/アルティメットすべてを好きな順番でデッキの下に戻す。\nLv2･Lv3『お互いのアタックステップ』\n[乙の跳獣女王アルレ・クィーン]以外の系統：「神皇」/「十冠」を持つ自分のスピリットが疲労したとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS38-023-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "BS38-023-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "all": true,
+          "filter": {
+            "rested": true,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS38-023-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritExhausted",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "nameExcludes": [
+            "乙の跳獣女王アルレ・クィーン"
+          ],
+          "family": [
+            "神皇",
+            "十冠"
+          ]
+        },
+        "selfMode": "source",
+        "ignoreEventTarget": true,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-052",
+    "name": "獄風極天クルビデンス",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "邪神",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 4,
+        "bp": 17000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\n【Uハンド：赤/緑】Lv3･Lv4\n自分の手札にある赤/緑のカードがバースト条件を満たしたとき、そのバーストを手札から発動できる。\n(Uハンドは相手の「バーストを発動できない」効果を受けず、ターンに1回しか使えない)\nLv4『自分のアタックステップ』\n系統：「邪神」を持つ自分のアルティメットすべてに緑のシンボル1つを追加する。",
+    "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "cost": {
+            "min": 1
+          }
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS38-052-e1",
+        "kind": "keyword",
+        "keyword": "uHand",
+        "color": "red",
+        "levels": [
+          3,
+          4
+        ]
+      },
+      {
+        "id": "BS38-052-e2",
+        "kind": "keyword",
+        "keyword": "uHand",
+        "color": "green",
+        "levels": [
+          3,
+          4
+        ]
+      },
+      {
+        "id": "BS38-052-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          4
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "target": "ownAll",
+        "filter": {
+          "family": "邪神",
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "color": "green",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-053",
+    "name": "黄金の大翼ライチョークス",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "次代",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：コスト3以上の自分のスピリット/アルティメット1体以上】\n【Uトリガー】Lv3･Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手のスピリットすべてを疲労させる。\nUトリガー後、自分のライフが3以下なら、さらに、XUトリガーを行う。\n【XUトリガー】XUトリガーがヒットしたとき、疲労状態の相手のスピリット1体につき、このアルティメットに究極シンボル1つを追加する。\n(Uトリガー/XUトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "コスト3以上の自分のスピリット/アルティメット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "cost": {
+            "min": 3
+          },
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS38-053-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "exhaust",
+              "count": 1,
+              "all": true
+            }
+          ],
+          "xu": [
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownLife",
+                "atMost": 3
+              },
+              "then": {
+                "type": "uTrigger",
+                "count": 1,
+                "hit": [
+                  {
+                    "type": "timedEffect",
+                    "content": [
+                      {
+                        "type": "symbolAdd",
+                        "color": "ultimate",
+                        "countCounter": {
+                          "opponentSpirits": {
+                            "rested": true
+                          }
+                        }
+                      }
+                    ],
+                    "duration": "battle",
+                    "target": "self"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-071",
+    "name": "インファナルウィンド",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット2体を疲労させ、ボイドからコア1個ずつを自分のアルティメットすべてに置く。\n自分のソウルコアが除外されているとき、かわりに、相手のスピリットすべてを疲労させ、ボイドからコア3個ずつを自分のアルティメットすべてに置く。",
+    "effects": [
+      {
+        "id": "BS38-071-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "soulCoreIn": {
+              "whose": "own",
+              "zone": "removed"
+            }
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "exhaust",
+                "count": 1,
+                "all": true
+              },
+              {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "all",
+                "count": 3,
+                "filter": {
+                  "kinds": [
+                    "ultimate"
+                  ]
+                }
+              }
+            ]
+          },
+          "else": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "exhaust",
+                "count": 2
+              },
+              {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "all",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "ultimate"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-RV009",
+    "name": "コロコーン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nフラッシュ『お互いのアタックステップ』\n効果名に「神速」と入っている効果を持つ自分のスピリット1体を手札に戻すことで、このスピリットは回復する。\nLv2『相手によるこのスピリットの破壊時』\n自分のリザーブのコア1個を自分のトラッシュに置くことで、このスピリットは手札に戻る。",
+    "effects": [
+      {
+        "id": "BS38-RV009-e1",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "keywordNameContains": "神速"
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS38-RV009-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "cost": {
+          "reserveOneToTrash": true
+        },
+        "revived": {
+          "toHand": true
+        },
+        "optional": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-RV010",
+    "name": "星騎士ハーキュリーΩ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ【ソウル神速】『お互いのアタックステップ』\n手札にあるこのスピリットカードは、リザーブの[ソウルコア]1個で召喚コストすべてを支払うことができ、リザーブのコアを上に置くことで召喚できる。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、効果名に「神速」と入っている効果を持つ自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "BS38-RV010-e1",
+        "kind": "keyword",
+        "keyword": "soulSoku",
+        "levels": null
+      },
+      {
+        "id": "BS38-RV010-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS38-RV010-e2",
+          "then": {
+            "type": "refresh",
+            "filter": {
+              "keywordNameContains": "神速"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS38-RV010-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS38-RV010-e2",
+          "then": {
+            "type": "refresh",
+            "filter": {
+              "keywordNameContains": "神速"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-X03",
+    "name": "乙の白騎士アルパイン・ビット",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "十冠",
+      "遊精",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2･Lv3『お互いのアタックステップ』\n効果名に「神速」を含む効果を持つ自分のスピリットがアタック/ブロックしたとき、自分のトラッシュのコアを、自分のリザーブ/緑のスピリットに好きなだけ置く。\nこの効果はターンに1回しか使えない。",
+    "effects": [
+      {
+        "id": "BS38-X03-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": null
+      },
+      {
+        "id": "BS38-X03-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "keywordNameContains": "神速"
+        },
+        "selfMode": "source",
+        "ignoreEventTarget": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS38-X03-e2",
+          "onceScope": "name",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "placeCores",
+                "from": "trash",
+                "to": "spirit",
+                "count": "all",
+                "upTo": true,
+                "spread": true,
+                "filter": {
+                  "color": "green"
+                }
+              },
+              {
+                "type": "placeCores",
+                "from": "trash",
+                "to": "reserve",
+                "count": "all",
+                "upTo": true
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS38-X03-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDeclaredBlock",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "keywordNameContains": "神速"
+        },
+        "selfMode": "source",
+        "ignoreEventTarget": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS38-X03-e2",
+          "onceScope": "name",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "placeCores",
+                "from": "trash",
+                "to": "spirit",
+                "count": "all",
+                "upTo": true,
+                "spread": true,
+                "filter": {
+                  "color": "green"
+                }
+              },
+              {
+                "type": "placeCores",
+                "from": "trash",
+                "to": "reserve",
+                "count": "all",
+                "upTo": true
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

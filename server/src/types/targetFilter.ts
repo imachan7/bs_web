@@ -36,6 +36,7 @@ export interface TargetFilter {
     level?: number[] // currentLevel がこれに含まれる
     minLevel?: number // currentLevel がこれ以上（levelの完全一致とは別軸。BS13-023マウンテン・セイカイLv1-3：「Lv2以上の自分のスピリットすべて」）
     keyword?: Keyword | Keyword[] // 配列はOR。 指定キーワード持ち（一時付与・継続付与も考慮）
+    keywordNameContains?: string // 効果名（キーワード名）にこの文字列を含む効果を持つ（BS38 F10：Q6154・Q6171・Q6173。《神速封印》等の派生名も含め、通常《封印》とは区別する）
     vanilla?: boolean // true＝効果の記述を持たない／false＝持つ
     minSymbols?: number // シンボル数がこれ以上
     symbolCount?: number // シンボル数が**これと完全一致**（minSymbols＝以上とは別軸。「シンボル1つを持つ相手のスピリット」「シンボル2つを持つ相手の合体スピリット」。instanceSymbolCountで判定＝合体しているブレイヴのシンボルも数える。BS12初出）
