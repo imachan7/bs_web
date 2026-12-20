@@ -6,7 +6,7 @@ import { battlers, ownCoresTotal } from "../../../../shared/rules/level"
 import { requestActivationConfirm } from "../targeting"
 import { markPayConfirmed, unpayableLine } from "../actions/pay"
 import { negateBurstActivation } from "../burstNegate"
-import { matchesBurstDestroyed, withBurstActivatedVia, withBurstDestroyed, withBurstEventCount, withBurstSummonSourceType, withEventCards } from "../eventCards"
+import { matchesBurstDestroyed, stampKidoBurst, withBurstActivatedVia, withBurstDestroyed, withBurstEventCount, withBurstSummonSourceType, withEventCards } from "../eventCards"
 import { burstActivationFee, burstFeeUnpayable, payBurstActivationFee } from "../burstActivationFee"
 import { withEffectTax } from "../effectTax"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
@@ -1054,7 +1054,8 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     // ignoreCondition が無視するのは発動の条件（【バースト：〜】の中。Q450）だけで、「〜のとき」は効果の解決時に見る（CONFIRMED_RULES 2026-10-22）
     const baseAction: EffectAction = burstConditionMet(state, owner, effect.condition, card.type, undefined, treatOwnLifeAs) && !blocked && effect.destroyedMinBp === undefined ? markPayConfirmed(effect.action) : { type: "noop" }
     const prepared = targetAll ? applyKidoTargetAll(baseAction) : baseAction
-    const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(prepared, undefined), via), undefined))
+    const kidoStamped = via === "kido" ? stampKidoBurst(prepared) : prepared
+    const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(kidoStamped, undefined), via), undefined))
     const before = fieldInstanceIdsOf(state, owner)
     const trashBefore = [...player.trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算
