@@ -5,7 +5,7 @@ import type { CardPick, EffectAction, PlayerId } from "../../type"
 import { findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, summonMinCores, suspend } from "../GameState"
 import { onDeckRemoveTop } from "../zones/deckFaceUp"
 import { emitEvent, fireSummonSequence, resolveTensho } from "../EffectModules"
-import { summonDenial } from "../summonGate"
+import { paySummonConditionExhaust, summonConditionIgnoreExhaustSources, summonDenial } from "../summonGate"
 import { createSummoned } from "../summonInstance"
 import { placeSummonedOnField } from "../summonPlacement"
 import { askSummonCores } from "../summonCores"
@@ -165,6 +165,7 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
     const placedFromField = paid?.placedFromField ?? 0
     const soulMaintain = placeSoul || (paid?.soulMaintain ?? false)
     player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
+    paySummonConditionExhaust(state, actorPid, card, summonConditionIgnoreExhaustSources(state, actorPid, card, "revealed")[0])
     const inst = createSummoned(state, actorPid, cardId, maintain, "deck", undefined, undefined, effectOwner)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     const braveHost =

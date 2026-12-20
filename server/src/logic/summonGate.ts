@@ -1,14 +1,15 @@
 // 召喚を止める禁止の問い合わせ。召喚の制限は効果文に「通常の召喚」と書かれていなければ、効果による召喚にも効く
 // （2026-10-29 ユーザー確認。docs/design/EFFECT_GATE.md §4 PR 2a）。新しい禁止はここへ足す
 import { noteCoverage } from "../../../shared/coverage"
-import { cardHasFamily, onlyUsableDenial, effectSources, instIsVanilla, isVanillaCard, timedPlayerRules, trashFrozen, countSpiritsWeighted, instMatchesCostFilter, matchesTarget } from "../../../shared/rules"
+import { canExhaustNexus, cardHasFamily, costExhaustLocked, onlyUsableDenial, effectSources, instIsVanilla, isVanillaCard, timedPlayerRules, trashFrozen, countSpiritsWeighted, instMatchesCostFilter, matchesTarget } from "../../../shared/rules"
+import { isWaiting } from "../../../shared/rules/waiting"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { cantSummonByCostDenial } from "../../../shared/cost"
-import type { CardData, Color, EffectCounter, EffectDef, GameState, PlayerId, ResolvedTargetFilter } from "../type"
+import type { CardData, CardInstance, Color, EffectCounter, EffectDef, GameState, PlayerId, ResolvedTargetFilter } from "../type"
 import type { IfCond } from "../types/effectAction"
 import { countEffectCounter } from "./EffectModules"
-import { currentLevel, getCard, opponentOf } from "./GameState"
+import { currentLevel, getCard, log, opponentOf } from "./GameState"
 
 export interface SummonAttempt {
     pid: PlayerId
@@ -51,33 +52,77 @@ function globalConstraintsOf(state: GameState, pid: PlayerId, type: string, with
     return out
 }
 
-function summonConditionIgnoreMatches(
+// 無視の払い方：plain＝無条件、soul＝支払いに[ソウルコア]を含める、exhaust＝発生源を疲労させる（SD36-005）
+type SummonConditionIgnoreMode = "plain" | "soul" | "exhaust"
+
+function summonConditionIgnoreSources(
     state: GameState,
     pid: PlayerId,
     card: CardData,
     from: SummonAttempt["from"],
-    requiresSoulCorePayment: boolean,
-): boolean {
+    mode: SummonConditionIgnoreMode,
+): CardInstance[] {
+    const out: CardInstance[] = []
     for (const source of effectSources(state, pid)) {
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "summonConditionIgnore") continue
-            if ((effect.requiresSoulCorePayment === true) !== requiresSoulCorePayment) continue
-            // ソウルコア支払い必須の無視はコストを支払う召喚（バースト含む）すべてに効く。通常無視はバーストを除外（Q19740）
-            if (requiresSoulCorePayment) {
+            const effectMode: SummonConditionIgnoreMode = effect.exhaustSelf === true ? "exhaust" : effect.requiresSoulCorePayment === true ? "soul" : "plain"
+            if (effectMode !== mode) continue
+            // ソウルコア支払い必須の無視はコストを支払う召喚（バースト含む）すべてに効く。通常無視はバーストを除外（Q19740）。
+            // 疲労で無視するものはバースト召喚・魂状態（手元）が対象外（SD36-005。Q24211・Q24213）
+            if (mode === "soul") {
                 if (effect.burstOnly === true && from !== "burst") continue
+            } else if (mode === "exhaust") {
+                if (from === "burst" || from === "tegamoto") continue
             } else {
                 if (effect.burstOnly === true ? from !== "burst" : from === "burst") continue
             }
             if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+            if (mode === "exhaust") {
+                // 疲労させられない発生源は候補にならない（疲労済み・待機中・ネクサス疲労禁止・効果では疲労しない）
+                if (source.isRested || isWaiting(source) || costExhaustLocked(state, pid, source)) continue
+                if (state.players[pid].field.nexuses.includes(source) && !canExhaustNexus(state, pid)) continue
+            }
             if (effect.colorFilter !== undefined && !card.colors.includes(effect.colorFilter)) continue
             if (effect.familyFilter !== undefined && !cardHasFamily(state, pid, card, effect.familyFilter)) continue
             if (effect.maxPrintedCost !== undefined && card.cost > effect.maxPrintedCost) continue
             if (effect.nameIncludes !== undefined && !card.name.includes(effect.nameIncludes)) continue
             noteCoverage(effect, "summonConditionIgnore")
-            return true
+            out.push(source)
+            break
         }
     }
-    return false
+    return out
+}
+
+function summonConditionIgnoreMatches(
+    state: GameState,
+    pid: PlayerId,
+    card: CardData,
+    from: SummonAttempt["from"],
+    mode: SummonConditionIgnoreMode,
+): boolean {
+    return summonConditionIgnoreSources(state, pid, card, from, mode).length > 0
+}
+
+// 発生源を疲労させることで召喚条件を無視できる発生源（SD36-005）。条件を満たしている・条件が無いときは空
+export function summonConditionIgnoreExhaustSources(
+    state: GameState,
+    pid: PlayerId,
+    card: CardData,
+    from: SummonAttempt["from"] = "hand",
+): CardInstance[] {
+    if (card.summonCondition === undefined) return []
+    if (summonConditionMet(state, pid, card, from)) return []
+    return summonConditionIgnoreSources(state, pid, card, from, "exhaust")
+}
+
+// 召喚の宣言時点で掴んだ候補を、成立する直前に疲労させる（SD36-005）。
+// 候補が複数あるときは先頭を使う（選ばせる簡略化。PR本文に明記）
+export function paySummonConditionExhaust(state: GameState, pid: PlayerId, card: CardData, source: CardInstance | undefined): void {
+    if (source === undefined || source.isRested) return
+    source.isRested = true // 召喚条件無視のコスト。宣言・コストの疲労として入口を通さない
+    log(state, `${state.players[pid].name}は${getCard(source.cardId).name}を疲労させ、${card.name}の召喚条件を無視した。`)
 }
 
 // 召喚条件の判定。支払いでコアが尽きて条件のスピリットが消えても、宣言時に満たしていれば召喚できる（Q487）ので、
@@ -86,8 +131,9 @@ function summonConditionIgnoreMatches(
 // ただし burstOnly:true のエントリ（BS28-066）はその逆で、バースト効果による召喚のときにだけ効く
 export function summonConditionMet(state: GameState, pid: PlayerId, card: CardData, from: SummonAttempt["from"] = "hand"): boolean {
     if (card.summonCondition === undefined) return true
-    if (summonConditionIgnoreMatches(state, pid, card, from, false)) return true
+    if (summonConditionIgnoreMatches(state, pid, card, from, "plain")) return true
     let countOwnUltimatesAsSpirits = false
+    const selfOnlyUltimateIds = new Set<string>()
     let minSpiritCost: number | undefined
     const nexusAs: NonNullable<Extract<EffectDef, { kind: "summonConditionUltimatesAsSpirits" }>["selfAsSpirits"]>[] = []
     if (card.type === "ultimate") {
@@ -102,7 +148,9 @@ export function summonConditionMet(state: GameState, pid: PlayerId, card: CardDa
                     continue
                 }
                 noteCoverage(effect, "summonConditionUltimatesAsSpirits")
-                countOwnUltimatesAsSpirits = true
+                // selfOnly（SD36-002。Q19750）：発生源自身1体だけをスピリットとして数える。他のアルティメットは数えない
+                if (effect.selfOnly === true) selfOnlyUltimateIds.add(source.instanceId)
+                else countOwnUltimatesAsSpirits = true
             }
         }
         for (const p of ["p1", "p2"] as const) {
@@ -117,11 +165,11 @@ export function summonConditionMet(state: GameState, pid: PlayerId, card: CardDa
         }
     }
     const countForCondition = (counter: EffectCounter): number => {
-        if (typeof counter === "object" && "ownSpirits" in counter && (countOwnUltimatesAsSpirits || minSpiritCost !== undefined || nexusAs.length > 0)) {
+        if (typeof counter === "object" && "ownSpirits" in counter && (countOwnUltimatesAsSpirits || selfOnlyUltimateIds.size > 0 || minSpiritCost !== undefined || nexusAs.length > 0)) {
             const baseFilter = counter.ownSpirits as unknown as ResolvedTargetFilter
             const baseKinds = baseFilter.kinds ?? ["spirit"]
             const kinds: ("spirit" | "ultimate")[] =
-                countOwnUltimatesAsSpirits && baseKinds.includes("spirit") && !baseKinds.includes("ultimate") ? [...baseKinds, "ultimate"] : baseKinds
+                (countOwnUltimatesAsSpirits || selfOnlyUltimateIds.size > 0) && baseKinds.includes("spirit") && !baseKinds.includes("ultimate") ? [...baseKinds, "ultimate"] : baseKinds
             const filter: ResolvedTargetFilter = kinds === baseKinds ? baseFilter : { ...baseFilter, kinds }
             // ponytail: 絞り込みは color と cost だけ読む（ほかの欄を持つ条件にはネクサスを数えない）。足りなければ matchesTarget を通す
             const { color, cost, kinds: _kinds, ...rest } = baseFilter as { color?: Color | Color[]; cost?: { min?: number; max?: number }; kinds?: unknown }
@@ -133,6 +181,8 @@ export function summonConditionMet(state: GameState, pid: PlayerId, card: CardDa
                 pid,
                 (s) =>
                     matchesTarget(state, pid, s, filter) &&
+                    // selfOnly の発生源以外のアルティメットは、全体を数える効果が無い限り数えない
+                    (countOwnUltimatesAsSpirits || getCard(s.cardId).type !== "ultimate" || selfOnlyUltimateIds.has(s.instanceId) || baseKinds.includes("ultimate")) &&
                     (minSpiritCost === undefined || getCard(s.cardId).type === "ultimate" || instMatchesCostFilter(s, { min: minSpiritCost })),
                 undefined,
                 filter,
@@ -158,7 +208,7 @@ export function summonConditionIgnoreNeedsSoulCore(
 ): boolean {
     if (!paid || card.summonCondition === undefined) return false
     if (summonConditionMet(state, pid, card, from)) return false
-    return summonConditionIgnoreMatches(state, pid, card, from, true)
+    return summonConditionIgnoreMatches(state, pid, card, from, "soul")
 }
 
 export function summonDenial(state: GameState, a: SummonAttempt): string | null {
@@ -170,7 +220,8 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
         card.type === "ultimate" &&
         a.ignoreCondition !== true &&
         !summonConditionMet(state, a.pid, card, a.from) &&
-        !(a.paid === true && summonConditionIgnoreNeedsSoulCore(state, a.pid, card, a.from, true))
+        !(a.paid === true && summonConditionIgnoreNeedsSoulCore(state, a.pid, card, a.from, true)) &&
+        summonConditionIgnoreExhaustSources(state, a.pid, card, a.from).length === 0
     ) {
         return "召喚条件を満たしていません"
     }

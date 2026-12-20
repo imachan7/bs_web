@@ -17,7 +17,7 @@ import { resolveTensho} from "./keywords/tensho"
 import { checkMainTiming, validatePaySources, validateSummonCores, validateSummonLevel} from "./RuleValidator"
 import { soulCoreInReserve} from "./soulCore"
 import { fireSummonSequence} from "./summon"
-import { summonDenial} from "./summonGate"
+import { paySummonConditionExhaust, summonConditionIgnoreExhaustSources, summonDenial} from "./summonGate"
 import { createSummoned} from "./summonInstance"
 import { payVoidToll} from "./summonSurcharge"
 import { takeFromTrash} from "./zones/trash"
@@ -277,6 +277,7 @@ export function doTrashSummon(state: GameState, pid: PlayerId, trashIndex: numbe
     const soulDiscount = summonSoulCoreDiscount(state, pid, card, cost, paidWithSoulCore === true)
     payVoidToll(state, pid, card)
     const { placedFromField, soulTrashed } = payCostWithSoul(state, pid, cost - soulDiscount, opts.paySources, maintain, opts.paySoulCoreFromReserve)
+    paySummonConditionExhaust(state, pid, card, summonConditionIgnoreExhaustSources(state, pid, card, "trash")[0])
     const inst = createSummoned(state, pid, cardId, maintain, "trash", "summon")
     const levelNote = opts.level !== undefined && opts.level > 1? `Lv${opts.level}で`: ""
     const logText = `${player.name}はトラッシュから${card.name}を${levelNote}召喚した。（コスト${cost}）`

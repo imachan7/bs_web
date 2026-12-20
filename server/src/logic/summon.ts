@@ -13,7 +13,7 @@ import type { BraveCombineChoice, CardData, CardInstance, EffectAction, EffectDe
 import { askBraveCombineChoice, braveChoiceHostId } from "./braveCombineChoice"
 import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, requestTrashReturn, resolveInOrder, suspend } from "./GameState"
 import { attachBrave } from "./brave"
-import { summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
+import { paySummonConditionExhaust, summonConditionIgnoreExhaustSources, summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
 import { fireSummonTrigger, hasGrantedSummonTrigger, summonedByBurst } from "./triggers"
 import { heldEffectId, holdDerived, takeCostItems } from "./derivedSettle"
 import { eventBurstsFrame, fireEventBursts } from "./EffectModules"
@@ -581,6 +581,7 @@ export function summonFreeFromHandIndex(
         return
     }
     const card = getCard(cardId)
+    const conditionExhaustSource = summonConditionIgnoreExhaustSources(state, owner, card, zone)[0]
     // 合体先選択の共通ゲート（#1476）：対話あり・ブレイヴ・候補ありで、合体先が
     // まだ決まっていなければ、維持コア・コストの判定より前に必ず聞く。
     // 決まっている経路（moveCards・bravesOnly・プレイヤー操作・合体先固定）は
@@ -750,6 +751,7 @@ export function summonFreeFromHandIndex(
     player.reserve -= maintain - placedFromField - (soulToPlace ? 1 : 0)
     if (zone === "hand") state.summoningFromHand = true // 効果による手札からの召喚（fieldEvent.fromHandOnly。BS11-X05）。手元からは手札召喚にしない（F9）
     if (opts?.payCost) state.summoningPaid = true
+    paySummonConditionExhaust(state, owner, card, conditionExhaustSource)
     const inst = createSummoned(state, owner, cardId, maintain, zone, opts?.summonedBy, opts?.exhausted, owner)
     if (soulToPlace) placeSoulCoreOnSummoned(player, inst)
     if (opts?.skipOnSummon) inst.noOnSummon = true
@@ -854,6 +856,7 @@ export function summonFreeFromTrashIndex(
         return
     }
     const card = getCard(cardId)
+    const conditionExhaustSource = opts?.ignoreSummonCondition === true ? undefined : summonConditionIgnoreExhaustSources(state, owner, card, "trash")[0]
     // 合体先選択の共通ゲート（#1476。手札版と同じ。維持コア・コストの判定より前に聞く）
     if (opts?.braveTargetInstanceId === undefined && opts?.braveChoice === undefined) {
         const asked = askBraveCombineChoice(
@@ -999,6 +1002,7 @@ export function summonFreeFromTrashIndex(
     }
     player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
     if (opts?.payCost) state.summoningPaid = true
+    paySummonConditionExhaust(state, owner, card, conditionExhaustSource)
     const inst = createSummoned(state, owner, cardId, maintain, "trash", opts?.summonedBy, opts?.exhausted, owner)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     if (opts?.skipOnSummon) inst.noOnSummon = true
