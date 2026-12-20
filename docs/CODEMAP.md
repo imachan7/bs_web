@@ -1910,6 +1910,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `tryShoraiOnBattleEnd`（fn）：N5：バトル終了時の【招雷】。バトルに参加して生き残っている個体に fireBattleEndFor から呼ぶ
 - `tryTrashReturnOnShoraiSummon`（fn）：082-1：【招雷】で自分のスピリットが召喚されたとき、トラッシュのこのカード自身が手札に戻る。
 
+## server/src/logic/keywords/souha.ts
+
+- `GrantSourceRef`（型）
+- `bindGrantSourceToAction`（fn）：effectGrant で付与したアクション内の requireGrantActive つき atBattleEnd に付与元を結ぶ
+- `isGrantedEffectStillActive`（fn）：バトル終了時に、付与元の effectGrant がいまも対象（selfInstanceId）へ届いているか（Q16801）
+
 ## server/src/logic/keywords/soulDrive.ts
 
 - `bindActivationLevel`（fn）：発揮時点のLv（selfLevel）を定数へ束縛する（Q19432：ソウルコア除外でLvが下がる前の値で解決する）

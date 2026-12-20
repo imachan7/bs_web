@@ -846,7 +846,7 @@ export type EffectDefContinuous =
           keywordFilter?: Keyword // 効果で得たキーワードも含む（2026-09-25 ユーザー確認）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileCombined?: WhileCombined
-          condition?: { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ有効（F1。読みは entryActive の1か所）
+          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // 発生源自身に[ソウルコア]が置かれている間／指定ゾーンに[ソウルコア]がある間だけ有効（F1・SD33-X01。読みは entryActive の1か所）
           granted: {
               trigger: TriggerEvent
               action: EffectAction
