@@ -132,7 +132,7 @@ function connectAndRun(button: HTMLElement, action: () => void): void {
 
 
 export let view: GameView | null = null
-export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, exReductionSelect: null, soulCoreOnlySelect: null, magicConfirm: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
+export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, imajinSideChoice: null, exReductionSelect: null, soulCoreOnlySelect: null, magicConfirm: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
 let activeTrashTab: "mine" | "opp" = "mine"
 let activeTegamotoTab: "mine" | "opp" = "mine"
 let lastErrorText: string = ""
@@ -629,6 +629,7 @@ onGame("state", (v: GameView) => {
     ui.altSummonSelect = null // 代替召喚の方法選択もリセット
     ui.battleSwapSummon = null // 入れ替え召喚の対象選択もリセット
     ui.combineBrave = null // 合体・交換の対象選択もリセット
+    ui.imajinSideChoice = null // 異魔神の左右選択もリセット
     // 効果による召喚・配置は、置く数の選択も含めて手札からの召喚と同じ2段の支払い画面で開く
     openEffectSummonScreen(v)
     rerender()
@@ -776,6 +777,36 @@ function cardButtonAction(t: HTMLElement): boolean {
         }
         return true
     }
+    // 異魔神の左右合体で「分離」「交換」を押したとき：まず左か右かを選ばせる（#1736）
+    const sideModeBtn = t.closest<HTMLElement>("[data-imajin-side-mode]")
+    if (sideModeBtn) {
+        ui.imajinSideChoice = {
+            braveInstanceId: String(sideModeBtn.dataset.imajinSideMode),
+            mode: sideModeBtn.dataset.imajinSideKind === "exchange" ? "exchange" : "detach",
+        }
+        rerender()
+        return true
+    }
+    const sideCancelBtn = t.closest<HTMLElement>("[data-imajin-side-cancel]")
+    if (sideCancelBtn) {
+        ui.imajinSideChoice = null
+        rerender()
+        return true
+    }
+    // 左右を選んだあとの交換：交換先の選択モードへ（外す側を持っていく）
+    const exchangeSideBtn = t.closest<HTMLElement>("[data-exchange-side]")
+    if (exchangeSideBtn) {
+        if (!view) return true
+        const braveInstanceId = String(exchangeSideBtn.dataset.exchangeSide)
+        const fromHostInstanceId = String(exchangeSideBtn.dataset.exchangeFromHost)
+        ui.imajinSideChoice = null
+        ui.combineBrave = { braveInstanceId, candidateIds: braveExchangeTargets(view, view.you, braveInstanceId, fromHostInstanceId), exchange: true, fromHostInstanceId }
+        ui.targeting = null
+        ui.awakenTarget = null
+        ui.paying = null
+        rerender()
+        return true
+    }
     // 交換バッジ（§6.4.1）：合体先の選択モードを交換として使う
     const exchangeBtn = t.closest<HTMLElement>("[data-exchange]")
     if (exchangeBtn) {
@@ -802,6 +833,13 @@ function cardButtonAction(t: HTMLElement): boolean {
         const braveInstanceId = String(detachBtn.dataset.detach)
         const brave = view.players[view.you].field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
         if (!brave) return true
+        // 異魔神の片方だけ分離（#1736）は合体継続で置くコアが要らないので、そのまま送る
+        const hostInstanceId = detachBtn.dataset.detachHost
+        ui.imajinSideChoice = null
+        if (hostInstanceId !== undefined) {
+            send({ type: "detachBrave", braveInstanceId, hostInstanceId })
+            return true
+        }
         const need = minLevelCores(master(brave.cardId))
         if (ui.payMode === "auto" && view.players[view.you].reserve - (view.players[view.you].soulCore?.zone === "reserve" ? 1 : 0) >= need) {
             send({ type: "detachBrave", braveInstanceId })
@@ -1114,7 +1152,7 @@ async function init(): Promise<void> {
             const hostInstanceId = card ? String(card.dataset.instanceId) : ""
             if (ui.combineBrave.candidateIds.includes(hostInstanceId)) {
                 send(ui.combineBrave.exchange
-                    ? { type: "exchangeBrave", braveInstanceId: ui.combineBrave.braveInstanceId, toInstanceId: hostInstanceId }
+                    ? { type: "exchangeBrave", braveInstanceId: ui.combineBrave.braveInstanceId, toInstanceId: hostInstanceId, ...(ui.combineBrave.fromHostInstanceId !== undefined ? { fromHostInstanceId: ui.combineBrave.fromHostInstanceId } : {}) }
                     : { type: "combineBrave", braveInstanceId: ui.combineBrave.braveInstanceId, hostInstanceId })
             }
             ui.combineBrave = null

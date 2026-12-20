@@ -400,8 +400,17 @@ export function detachBraveVoluntary(
     host: CardInstance,
     brave: CardInstance,
     paySources?: PaySource[],
+    hostOnly = false,
 ): void {
     const player = state.players[pid]
+    // 異魔神の左右合体で片方だけ外すときは、残りと合体したままなので参照を1本切るだけ（§11.6）
+    if (hostOnly) {
+        host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
+        if (host.braveRefs.length === 0) delete host.braveRefs
+        refreshLevelAsOverrides(state)
+        log(state, `${player.name}は${getCard(host.cardId).name}から${getCard(brave.cardId).name}を分離させた。`)
+        return
+    }
     const need = braveKeepCores(brave)
     // コストは0・置くコアが need。payCost の戻り値は「フィールドのコアから置くコアへ回った数」
     const placedFromField = payCost(state, pid, 0, paySources, need)

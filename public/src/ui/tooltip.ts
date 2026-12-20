@@ -382,7 +382,7 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
             }
             // 左右合体中の異魔神の絵／帯（.imajin-bridge）は押したときも説明を出す（PC/スマホ共通）。
             // 帯の中の分離ボタンは操作なので説明に回さず、main.ts の分離処理へ通す
-            if ((e.target as HTMLElement).closest("[data-detach]")) return
+            if ((e.target as HTMLElement).closest("[data-detach], [data-imajin-side-mode], [data-imajin-side-cancel], [data-exchange-side]")) return
             const imajin = (e.target as HTMLElement).closest<HTMLElement>(".imajin-bridge .brave-combined")
             if (imajin) {
                 e.stopPropagation()

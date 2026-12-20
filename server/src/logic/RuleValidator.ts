@@ -1053,10 +1053,10 @@ export function validateCombineBrave(
 }
 
 // メインステップの交換（§6.4.1）
-export function validateExchangeBrave(state: GameState, pid: PlayerId, braveInstanceId: string, toInstanceId: string): string | null {
+export function validateExchangeBrave(state: GameState, pid: PlayerId, braveInstanceId: string, toInstanceId: string, fromHostInstanceId?: string): string | null {
     const timing = checkMainTiming(state, pid)
     if (timing) return timing
-    if (!braveExchangeTargets(state, pid, braveInstanceId).includes(toInstanceId)) return "そのスピリットとは交換できません"
+    if (!braveExchangeTargets(state, pid, braveInstanceId, fromHostInstanceId).includes(toInstanceId)) return "そのスピリットとは交換できません"
     return null
 }
 
@@ -1075,15 +1075,19 @@ export function validateDetachBrave(
     pid: PlayerId,
     braveInstanceId: string,
     paySources?: PaySource[],
+    hostInstanceId?: string,
 ): string | null {
     const timing = checkMainTiming(state, pid)
     if (timing) return timing
-    const denial = detachBraveDenial(state, pid, braveInstanceId)
+    const denial = detachBraveDenial(state, pid, braveInstanceId, hostInstanceId)
     if (denial) return denial
     const brave = state.players[pid].field.combinedBraves.find((b) => b.instanceId === braveInstanceId)!
     // 分離は「置くコア」だけの支払い。[ソウルコア]はコスト（→トラッシュ）としてのみ使えるため含められない
     if (paySources?.some((s) => s.includeSoulCore === true)) return "[ソウルコア]はコストとしてのみ支払えます"
-    return validatePaySources(state, pid, braveKeepCores(brave), paySources)
+    // 片方だけ外して合体継続するときは、スピリット状態にならないので置くコアは要らない
+    const hostCount = battlers(state.players[pid]).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId)).length
+    const need = hostInstanceId !== undefined && hostCount > 1 ? 0 : braveKeepCores(brave)
+    return validatePaySources(state, pid, need, paySources)
 }
 
 export function validateMoveCore(

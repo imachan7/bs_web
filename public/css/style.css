@@ -1724,6 +1724,8 @@ button:active {
    異魔神は交換と左右入れ替えが両方出る（#1716）ので、そのときは左右入れ替えをさらにもう1段上へ積む */
 .exchange-badge, .swap-slot-badge { bottom: 18px; }
 .brave-combined:has(> .exchange-badge) > .swap-slot-badge { bottom: 35px; }
+/* 帯の中では relative で縦に積むので、absolute 前提の下端ずらしは重なりの原因になる（#1736） */
+.brave-combined > .exchange-badge, .brave-combined > .swap-slot-badge { bottom: auto; }
 
 /* 異魔神ブレイヴ：右に付いたスピリット（slot:"right"）はブレイヴを左上に振る（実物は異魔神が真ん中・左右にスピリット） */
 .card.has-brave-left > .brave-combined-box { left: auto; right: 100%; }
@@ -1894,6 +1896,13 @@ button:active {
     font-size: 10px;
     padding: 2px 0;
     background: rgba(0, 0, 0, 0.85);
+}
+/* 左右選択では4ボタン（左だけ／右だけ／両方／やめる）が橋の絵に収まるよう詰める（#1736） */
+.imajin-bridge .brave-combined:has(> [data-imajin-side-cancel]) > .detach-badge {
+    font-size: 9px;
+    line-height: 1.1;
+    padding: 0;
+    margin-top: 1px;
 }
 /* 右ホストのコスト丸が橋の絵に隠れないよう、右ホスト側を橋より前に出す（スマホと同じ前後関係） */
 .spirit-zone .imajin-group > .card.imajin-host-right:not(.rested) {
