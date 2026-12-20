@@ -138,10 +138,10 @@ export function detachBraveDenial(board: Board, pid: PlayerId, braveInstanceId: 
     const player = board.players[pid]
     const brave = player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
     if (!brave) return "合体しているブレイヴが見つかりません"
-    // 異魔神ブレイヴ（実体1つ・参照2本）は片方だけ外す形が未確定なので対象外（§11.6）
+    // 異魔神ブレイヴの左右合体（実体1つ・参照2本）は両方から外してスピリット状態にする（§11.1 Q11854・§11.6）。片方だけは外さない
     const hosts = battlers(player).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
-    if (hosts.length !== 1) return "このブレイヴは分離できません"
-    if (activeConstraints(board, pid, hosts[0]!).some((c) => c.type === "cantSeparate")) {
+    if (hosts.length === 0 || hosts.length > 2) return "このブレイヴは分離できません"
+    if (hosts.some((host) => activeConstraints(board, pid, host).some((c) => c.type === "cantSeparate"))) {
         return "この合体スピリットは分離できません"
     }
     if (cantSpiritStateBrave(board, pid)) return "相手の効果により、ブレイヴをスピリット状態にできません"

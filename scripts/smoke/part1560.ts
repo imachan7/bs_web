@@ -236,10 +236,10 @@ console.log("=== 4. 動かない：2体と合体中（反対側の枠が空い�
     refreshLevelAsOverrides(s)
 
     assert(canSwapImajinSlot(s, "p1", brave.instanceId) === false, "2体合体中は入替不可")
-    assert(canDetachBrave(s, "p1", brave.instanceId) === false, "2体合体中は分離ボタンを出さない（validateDetachBraveと一致）")
+    // 任意分離は両方から外れる形でできる（#1730。part1730 で確認）
+    assert(canDetachBrave(s, "p1", brave.instanceId) === true, "2体合体中でも分離ボタンは出る")
     const err = handleAction(s, "p1", { type: "swapImajinSlot", braveInstanceId: brave.instanceId })
     assert(err !== null, "2体合体中は弾かれる")
-    assert(handleAction(s, "p1", { type: "detachBrave", braveInstanceId: brave.instanceId }) !== null, "2体合体中は分離も弾かれる")
     assert(hostL.braveRefs?.[0]?.slot === "left" && hostR.braveRefs?.[0]?.slot === "right", "左右そのまま")
 }
 
