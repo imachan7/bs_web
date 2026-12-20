@@ -90,6 +90,7 @@ function costModSum(
         if (effect.cardType !== undefined && !matchesType([effect.cardType])) return 0
         if (effect.cardTypes !== undefined && !matchesType(effect.cardTypes)) return 0
         if (effect.costIn !== undefined && !effect.costIn.includes(cardData.cost)) return 0
+        if (effect.minOriginalCost !== undefined && cardData.cost < effect.minOriginalCost) return 0
         // side:"opponent"：発生源の持ち主（pid）から見て相手（usingPid !== pid）のカードのみ
         if (effect.side === "opponent" && usingPid === pid) return 0
         if (effect.side === "own" && usingPid !== pid) return 0
