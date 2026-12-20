@@ -518,18 +518,31 @@ function braveManipulationMoves(state: GameState, pid: PlayerId): AiMove[] {
                 added: true,
             })
         }
-        for (const toId of braveExchangeTargets(state, pid, brave.instanceId)) {
-            if (validateExchangeBrave(state, pid, brave.instanceId, toId) !== null) continue
+        // 異魔神の左右合体は片方だけ外して合体継続もできる（#1736）
+        const hosts = battlers(player).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId))
+        if (hosts.length > 1) {
+            for (const host of hosts) {
+                if (validateDetachBrave(state, pid, brave.instanceId, undefined, host.instanceId) !== null) continue
+                moves.push({
+                    action: { type: "detachBrave", braveInstanceId: brave.instanceId, hostInstanceId: host.instanceId },
+                    reason: `${card.name}を${getCard(host.cardId).name}からだけ分離`,
+                    added: true,
+                })
+            }
+        }
+        const exchangeFromHosts: (string | undefined)[] = hosts.length > 1 ? hosts.map((h) => h.instanceId) : [undefined]
+        for (const fromHostId of exchangeFromHosts) for (const toId of braveExchangeTargets(state, pid, brave.instanceId, fromHostId)) {
+            if (validateExchangeBrave(state, pid, brave.instanceId, toId, fromHostId) !== null) continue
             const to = battlers(player).find((sp) => sp.instanceId === toId)
             if (!to) continue
-            if (braveExchangeMode(state, pid, brave.instanceId, toId) === "swap") {
+            if (braveExchangeMode(state, pid, brave.instanceId, toId, fromHostId) === "swap") {
                 const otherId = (to.braveRefs ?? [])[0]?.instanceId ?? ""
                 const key = [brave.instanceId, otherId].sort().join(":")
                 if (seenSwaps.has(key)) continue
                 seenSwaps.add(key)
             }
             moves.push({
-                action: { type: "exchangeBrave", braveInstanceId: brave.instanceId, toInstanceId: toId },
+                action: { type: "exchangeBrave", braveInstanceId: brave.instanceId, toInstanceId: toId, ...(fromHostId !== undefined ? { fromHostInstanceId: fromHostId } : {}) },
                 reason: `${card.name}を${getCard(to.cardId).name}へ交換`,
                 added: true,
             })

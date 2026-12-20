@@ -432,9 +432,9 @@ function dispatchAction(
         case "combineBrave":
             return doCombineBrave(state, pid, action.braveInstanceId, action.hostInstanceId)
         case "detachBrave":
-            return doDetachBrave(state, pid, action.braveInstanceId, action.paySources)
+            return doDetachBrave(state, pid, action.braveInstanceId, action.paySources, action.hostInstanceId)
         case "exchangeBrave":
-            return doExchangeBrave(state, pid, action.braveInstanceId, action.toInstanceId)
+            return doExchangeBrave(state, pid, action.braveInstanceId, action.toInstanceId, action.fromHostInstanceId)
         case "swapImajinSlot":
             return doSwapImajinSlot(state, pid, action.braveInstanceId)
         case "awaken":
@@ -1195,26 +1195,29 @@ function doCombineBrave(state: GameState, pid: PlayerId, braveInstanceId: string
 }
 
 // メインステップの任意分離（§6.4）。コアの支払いは detachBraveVoluntary が行う
-function doDetachBrave(state: GameState, pid: PlayerId, braveInstanceId: string, paySources?: PaySource[]): string | null {
-    const error = validateDetachBrave(state, pid, braveInstanceId, paySources)
+function doDetachBrave(state: GameState, pid: PlayerId, braveInstanceId: string, paySources?: PaySource[], hostInstanceId?: string): string | null {
+    const error = validateDetachBrave(state, pid, braveInstanceId, paySources, hostInstanceId)
     if (error) return error
     const player = state.players[pid]
     const brave = player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
-    const host = battlers(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
+    const hosts = battlers(player).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
+    const host = hostInstanceId === undefined ? hosts[0] : hosts.find((sp) => sp.instanceId === hostInstanceId)
     if (!brave || !host) return "対象のカードが見つかりません"
-    detachBraveVoluntary(state, pid, host, brave, paySources)
+    detachBraveVoluntary(state, pid, host, brave, paySources, hostInstanceId !== undefined && hosts.length > 1)
     return null
 }
 
 // メインステップのブレイヴの交換（BRAVE.md §6.4.1）。スピリット状態を経ずに付け直すので、コアは動かさない。
 // 疲労は移動元を引き継ぐ（外すときに写し、attachBrave の疲労合成で移動先へ伝わる。§12.5）
-function doExchangeBrave(state: GameState, pid: PlayerId, braveInstanceId: string, toInstanceId: string): string | null {
-    const error = validateExchangeBrave(state, pid, braveInstanceId, toInstanceId)
+function doExchangeBrave(state: GameState, pid: PlayerId, braveInstanceId: string, toInstanceId: string, fromHostInstanceId?: string): string | null {
+    const error = validateExchangeBrave(state, pid, braveInstanceId, toInstanceId, fromHostInstanceId)
     if (error) return error
-    const plan = braveExchangePlan(state, pid, braveInstanceId, toInstanceId)
+    const plan = braveExchangePlan(state, pid, braveInstanceId, toInstanceId, fromHostInstanceId)
     if (!plan) return "そのスピリットとは交換できません"
     const player = state.players[pid]
-    const from = battlers(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
+    const from = fromHostInstanceId === undefined
+        ? battlers(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
+        : battlers(player).find((sp) => sp.instanceId === fromHostInstanceId)
     const to = battlers(player).find((sp) => sp.instanceId === toInstanceId)
     if (!from || !to) return "対象のカードが見つかりません"
     // 入れ替えで戻るブレイヴの枠も、外す前に同じ判定で決める（異魔神は元の左右を優先。#1716）
@@ -1224,8 +1227,10 @@ function doExchangeBrave(state: GameState, pid: PlayerId, braveInstanceId: strin
     const take = (host: CardInstance, id: string): CardInstance | undefined => {
         host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== id)
         if (host.braveRefs.length === 0) delete host.braveRefs
+        // 異魔神の左右合体で片方だけ交換するときは、実体は残りのホストと合体したまま combinedBraves に残す
+        const stillCombined = battlers(player).some((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === id))
         const at = player.field.combinedBraves.findIndex((b) => b.instanceId === id)
-        const [brave] = at === -1 ? [] : player.field.combinedBraves.splice(at, 1)
+        const brave = at === -1 ? undefined : stillCombined ? player.field.combinedBraves[at] : player.field.combinedBraves.splice(at, 1)[0]
         if (brave) brave.isRested = isImajinBrave(brave.cardId) ? false : host.isRested
         return brave
     }
