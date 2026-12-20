@@ -15,7 +15,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { activeConstraints, hasArmorAgainst, hasBraveImmuneAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, timedPlayerRules } from "./constraints"
 import { spiritHasFamily } from "./keywordState"
-import { KEYWORDS, currentLevel, effectActiveAtLevel } from "./level"
+import { KEYWORDS, currentLevel, effectActiveAtLevel, instTeams } from "./level"
 import { cardNameContains, matchesTarget } from "./targetFilter"
 
 // ---- 効果耐性の一本化（2026-08-10） ----
@@ -198,7 +198,15 @@ function boardResistanceAgainstOne(
     if (!armorDisabled && attempt.sourceType !== "brave" && attempt.sourceType !== "ultimate" && hasArmorAgainst(board, target, attempt.sourceColors)) {
         return { category: "armor", label: `【${KEYWORDS.armor.label}】` }
     }
-    if (attempt.burst === true && activeConstraints(board, targetOwnerPid, target, false).some((c) => c.type === "immuneToEffects" && (Array.isArray(c.against) ? c.against.includes("burst") : c.against === "burst"))) {
+    if (
+        attempt.burst === true &&
+        activeConstraints(board, targetOwnerPid, target, false).some(
+            (c) =>
+                c.type === "immuneToEffects" &&
+                (Array.isArray(c.against) ? c.against.includes("burst") : c.against === "burst") &&
+                (c.sourceTeam === undefined || sourceHasTeam(board, c.sourceTeam, attempt.sourceInstanceId, attempt.sourceCardId)),
+        )
+    ) {
         return { category: "fullImmune", label: "相手のバースト効果を受けない" }
     }
     if (hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "opponent", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst)) {
@@ -319,6 +327,7 @@ export function hasFullEffectImmunity(
         if (c.type !== "immuneToEffects") return false
         if (c.from !== "any" && c.from !== actor) return false
         if (c.exceptSelf === true && sourceInstanceId === inst.instanceId) return false
+        if (c.sourceTeam !== undefined && !sourceHasTeam(board, c.sourceTeam, sourceInstanceId, sourceCardId)) return false
         if (
             c.exceptSourceNameContains !== undefined &&
             sourceMatchesNameException(board, c.exceptSourceNameContains, c.exceptSourceTypes, srcType, sourceInstanceId, sourceCardId, isBurst)
@@ -330,6 +339,24 @@ export function hasFullEffectImmunity(
         if (srcType !== "spirit" && srcType !== "magic") return false
         return c.against === undefined || againstIncludes(c.against, srcType)
     })
+}
+
+function sourceHasTeam(
+    board: Board,
+    team: string,
+    sourceInstanceId: string | undefined,
+    sourceCardId: string | undefined,
+): boolean {
+    if (sourceInstanceId !== undefined) {
+        for (const pid of ["p1", "p2"] as const) {
+            const p = board.players[pid]
+            const found = [...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses, ...p.field.combinedBraves].find(
+                (s) => s.instanceId === sourceInstanceId,
+            )
+            if (found) return instTeams(board, pid, found).includes(team)
+        }
+    }
+    return sourceCardId !== undefined && (card(sourceCardId).team?.includes(team) ?? false)
 }
 
 function sourceMatchesNameException(
