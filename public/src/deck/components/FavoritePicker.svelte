@@ -40,10 +40,11 @@
 <style>
     .backdrop { position: fixed; inset: 0; z-index: 30; background: #0008; }
     .win { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, calc(100vw - 24px)); max-height: min(70vh, 560px); display: flex; flex-direction: column; background: #1f2230; border: 1px solid #555; border-radius: 10px; box-shadow: 0 8px 28px #000a; }
-    .winhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #3a3d44; font-size: 14px; }
-    .winbody { flex: 1; min-height: 0; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
-    .hint { margin: 4px; color: #b8bdd4; font-size: 13px; line-height: 1.7; }
-    .row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px; background: #2c3044; border: 1px solid #555; color: #cdd2e8; font-size: 14px; text-align: left; }
+    /* 余白はリスト管理（Filters.svelte の .win.manage）と揃える */
+    .winhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid #3a3d44; font-size: 14px; }
+    .winbody { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+    .hint { margin: 0; color: #b8bdd4; font-size: 13px; line-height: 1.8; }
+    .row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px 12px; background: #2c3044; border: 1px solid #555; color: #cdd2e8; font-size: 14px; text-align: left; }
     .row:hover { background: #3a4059; }
     .row.on { border-color: #ffd23e; }
     .row .mark { color: #ffd23e; font-size: 16px; }
@@ -51,7 +52,7 @@
     .row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .row .n { color: #b8bdd4; font-size: 12px; }
     .row.new { justify-content: center; background: transparent; border-style: dashed; }
-    .winfoot { display: flex; justify-content: flex-end; padding: 8px 12px; border-top: 1px solid #3a3d44; }
+    .winfoot { display: flex; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid #3a3d44; }
     .ghost { background: transparent; border: 1px solid #555; color: #cdd2e8; }
     .apply { background: #4a6cd4; border: 1px solid #7fa0ff; color: #fff; padding: 4px 18px; }
     @media (max-width: 899px) {

@@ -241,42 +241,48 @@
                 </div>
             </div>
         </div>
-        <div class="row tools fold">
-            <select bind:value={filters.sort} aria-label="並び順">
-                <option value="id">ID順</option>
-                <option value="group">色→タイプ→コスト順</option>
-                <option value="cost-asc">コスト昇順</option>
-                <option value="cost-desc">コスト降順</option>
-            </select>
-            {@render children?.()}
+        <!-- ボタン類は意味ごとの行に分け、PC・スマホで同じ並びにする（幅で折り返し位置が変わると
+             配置がばらばらに見える。2026-12-20 ユーザー）。各行は「伸びる主役＋固定幅の脇役」で、
+             スマホでは主役が残り幅を取るだけ。行内の高さも揃える -->
+        <div class="tools fold">
+            <div class="toolrow">
+                <select class="sortsel" bind:value={filters.sort} aria-label="並び順">
+                    <option value="id">ID順</option>
+                    <option value="group">色→タイプ→コスト順</option>
+                    <option value="cost-asc">コスト昇順</option>
+                    <option value="cost-desc">コスト降順</option>
+                </select>
+                {@render children?.()}
+            </div>
             <!-- お気に入りは毎回使う枠なので、詳しい絞り込みに埋めず常に見える所に置く。
-                 選択が追加先も兼ねる：個別リストを選ぶと☆で即追加／解除でき、絞り込みは隣の切替で別に掛ける -->
-            <span class="favsel" class:used={filters.favoriteList !== ""}>
-                <select value={filters.favoriteList} aria-label="お気に入りの追加先リスト" onchange={pickFavoriteList}>
+                 選択が追加先も兼ねる：個別リストを選ぶと☆で即追加／解除でき、絞り込みは隣の切替で別に掛ける。
+                 「リスト内だけ」は未選択時も場所を保って無効表示にし、選ぶたびにボタンが増減しないようにする。
+                 追加先の案内文と表示枚数は上の案内行（スマホは一覧上の1行・決定ボタン）に出ているので、ここには重ねない -->
+            <div class="toolrow">
+                <select class="favselect" class:used={filters.favoriteList !== ""} value={filters.favoriteList} aria-label="お気に入りの追加先リスト" onchange={pickFavoriteList}>
                     <option value="">★お気に入り：追加先なし</option>
                     <option value="all">★全リストを見る（{favoriteCardCount()}枚）</option>
                     {#each favoriteLists.list as list (list.id)}
                         <option value={list.id}>★追加先：{list.name}（{list.cards.length}枚）</option>
                     {/each}
                 </select>
-                {#if filters.favoriteList !== ""}
-                    <button
-                        type="button"
-                        class="chip favonly"
-                        class:active={filters.favoriteOnly}
-                        aria-pressed={filters.favoriteOnly}
-                        title="選んだリストに入っているカードだけを表示"
-                        onclick={() => (filters.favoriteOnly = !filters.favoriteOnly)}
-                    >リスト内だけ</button>
-                {/if}
+                <button
+                    type="button"
+                    class="chip favonly"
+                    class:active={filters.favoriteOnly}
+                    aria-pressed={filters.favoriteOnly}
+                    disabled={filters.favoriteList === ""}
+                    title={filters.favoriteList === "" ? "追加先リストを選ぶと使えます" : "選んだリストに入っているカードだけを表示"}
+                    onclick={() => (filters.favoriteOnly = !filters.favoriteOnly)}
+                >リスト内だけ</button>
                 <button type="button" class="ghost" title="リストの作成・名前変更・削除" onclick={() => (manageOpen = true)}>リスト管理</button>
-            </span>
-            {#if favTarget}<span class="favtarget">☆を押すと「{favTarget.name}」に入ります</span>{/if}
-            <button type="button" class="ghost" onclick={reset}>条件クリア</button>
-            <span class="count">{count} / {cardStore.cards.length} 枚を表示中</span>
-            <button type="button" class="detailbtn" class:used={detailCount > 0} aria-expanded={open} bind:this={anchor} onclick={() => (open ? (open = false) : openPanel())}>
-                詳しい絞り込み{detailCount > 0 ? `（${detailCount}）` : ""}
-            </button>
+            </div>
+            <div class="toolrow">
+                <button type="button" class="detailbtn" class:used={detailCount > 0} aria-expanded={open} bind:this={anchor} onclick={() => (open ? (open = false) : openPanel())}>
+                    詳しい絞り込み{detailCount > 0 ? `（${detailCount}）` : ""}
+                </button>
+                <button type="button" class="ghost" onclick={reset}>条件クリア</button>
+            </div>
         </div>
     </div>
     <div class="sheet-foot">
@@ -343,16 +349,18 @@
         <div class="winhead"><b>お気に入りリスト</b><button type="button" class="ghost" aria-label="閉じる" onclick={() => (manageOpen = false)}>×</button></div>
         <div class="winbody">
             {#if favoriteLists.list.length === 0}
-                <p class="hint">リストがまだありません。「白 汎用」「紫 汎用」のように、色ごとの汎用リストを作れます。作ったら追加先に選んで、カードの☆を押すだけで入れられます</p>
+                <p class="hint">リストがまだありません。「白 汎用」「紫 汎用」のように作れます。作ったら追加先に選んで、カードの☆を押すだけで入れられます</p>
             {/if}
             {#each favoriteLists.list as list (list.id)}
                 <div class="mrow">
-                    <span class="mname">★{list.name}</span>
-                    <span class="mn">{list.cards.length}枚</span>
-                    <button type="button" class="ghost" onclick={() => renameFavoriteList(list.id, prompt("新しいリスト名を入力してください", list.name)?.trim() ?? "")}>名前</button>
+                    <span class="mmeta">
+                        <span class="mname">★{list.name}</span>
+                        <span class="mn">{list.cards.length}枚</span>
+                    </span>
+                    <button type="button" class="ghost mbtn" onclick={() => renameFavoriteList(list.id, prompt("新しいリスト名を入力してください", list.name)?.trim() ?? "")}>名前</button>
                     <button
                         type="button"
-                        class="ghost danger"
+                        class="ghost danger mbtn"
                         onclick={() => {
                             if (!confirm(`リスト「${list.name}」を削除しますか？`)) return
                             if (filters.favoriteList === list.id) { filters.favoriteList = ""; filters.favoriteOnly = false }
@@ -361,19 +369,21 @@
                     >削除</button>
                 </div>
             {/each}
+            <!-- 新規作成は☆のシート（FavoritePicker）と同じ、リストの並びの最後の破線ボタンに置く。
+                 フッターに置くと閉じると並んで詰まって見える（2026-12-20 ユーザー） -->
+            <button
+                type="button"
+                class="mnew"
+                onclick={() => {
+                    const id = createFavoriteList(prompt("新しいリスト名を入力してください（例：白 汎用）")?.trim() ?? "")
+                    if (id !== null) {
+                        filters.favoriteList = id
+                        filters.favoriteOnly = false
+                    }
+                }}
+            >＋ 新しいリスト</button>
         </div>
         <div class="winfoot">
-            <button
-                    type="button"
-                    class="ghost"
-                    onclick={() => {
-                        const id = createFavoriteList(prompt("新しいリスト名を入力してください（例：白 汎用）")?.trim() ?? "")
-                        if (id !== null) {
-                            filters.favoriteList = id
-                            filters.favoriteOnly = false
-                        }
-                    }}
-                >＋ 新しいリスト</button>
             <span class="sp"></span>
             <button type="button" class="apply" onclick={() => (manageOpen = false)}>閉じる</button>
         </div>
@@ -406,17 +416,30 @@
     /* 混色は虹色の下線、押すと紫で塗る（プールの混色グループ見出しと同じ紫） */
     .chip-multi { box-shadow: inset 0 -3px 0 #c490ff; }
     .chip.active.chip-multi { background: linear-gradient(90deg, #a43a32, #6e34a0, #2f4aa0); border-color: #c490ff; }
-    .favsel { display: inline-flex; gap: 4px; align-items: center; }
-    .favsel select { box-shadow: inset 0 -3px 0 #ffd23e; max-width: 220px; }
-    .favsel.used select { border-color: #ffd23e; color: #ffd23e; }
-    .favtarget { font-size: 12px; color: #ffd23e; white-space: nowrap; }
-    .chip.favonly { white-space: nowrap; }
+    /* ボタン類の行（並び順／お気に入り／詳しい絞り込み）。PC・スマホとも同じ3行・同じ順で、
+       行内の高さと間隔（8px）を揃える。スマホは高さだけ44pxにし、主役（select・詳しい絞り込み）が残り幅を取る */
+    .tools { display: flex; flex-direction: column; gap: 8px; }
+    .toolrow { display: flex; gap: 8px; align-items: stretch; }
+    .toolrow select, .toolrow button { min-height: 34px; white-space: nowrap; }
+    .sortsel { flex: 1 1 160px; max-width: 260px; min-width: 0; }
+    .favselect { flex: 1 1 auto; min-width: 0; box-shadow: inset 0 -3px 0 #ffd23e; }
+    .favselect.used { border-color: #ffd23e; color: #ffd23e; }
+    .chip.favonly { flex: none; padding: 6px 12px; font-size: 13px; }
+    .chip.favonly:disabled { opacity: 0.45; cursor: default; }
+    .chip.favonly:disabled:hover { background: #2c3044; }
     .backdrop.dim { background: #0008; z-index: 30; }
-    .win.manage { z-index: 31; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 24px)); }
-    .hint { margin: 4px 0; color: #b8bdd4; font-size: 13px; line-height: 1.7; }
-    .mrow { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #3a3d44; }
-    .mname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .win.manage { z-index: 31; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 24px)); }
+    .win.manage .winhead { padding: 14px 16px; }
+    .win.manage .winbody { padding: 12px 16px 16px; gap: 10px; }
+    .win.manage .winfoot { padding: 12px 16px; }
+    .hint { margin: 0; color: #b8bdd4; font-size: 13px; line-height: 1.8; }
+    .mrow { display: flex; align-items: center; gap: 10px; padding: 12px; background: #242838; border: 1px solid #3a3d44; border-radius: 8px; }
+    .mmeta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .mname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
     .mn { color: #b8bdd4; font-size: 12px; }
+    .mbtn { flex: none; min-height: 40px; padding: 8px 14px; white-space: nowrap; }
+    .mnew { width: 100%; min-height: 48px; padding: 12px; background: transparent; border: 1px dashed #555; color: #cdd2e8; font-size: 14px; }
+    .mnew:hover { background: #2c3044; }
     .danger { color: #ff9a9a; }
     /* タイプは統計のタイプ内訳と同じ色 */
     .type-spirit { box-shadow: inset 0 -3px 0 #6ea8ff; }
@@ -449,8 +472,7 @@
     .sheet-foot { display: none; }
     .ghost { background: transparent; border: 1px solid #555; color: #cdd2e8; }
     .ghost:hover { background: #2c3044; }
-    .count { margin-left: auto; white-space: nowrap; font-size: 12px; color: #b8bdd4; }
-    .detailbtn { background: #2c3044; border: 1px solid #7fa0ff; color: #cdd2e8; }
+    .detailbtn { flex: 1 1 auto; max-width: 260px; background: #2c3044; border: 1px solid #7fa0ff; color: #cdd2e8; }
     .detailbtn.used { background: #4a6cd4; color: #fff; }
     .backdrop { position: fixed; inset: 0; z-index: 20; }
     .win { position: fixed; z-index: 21; top: var(--top); left: var(--left); width: 520px; max-height: min(70vh, calc(100vh - var(--top) - 8px)); display: flex; flex-direction: column; background: #1f2230; border: 1px solid #555; border-radius: 10px; box-shadow: 0 8px 28px #000a; }
@@ -475,11 +497,18 @@
         .sheet-foot { display: flex; gap: 8px; align-items: center; flex-shrink: 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #3a3d44; background: #1f2230; }
         .filters .item.pc-only { display: none; }
         .win { inset: 0; width: auto; max-height: none; border-radius: 0; border: 0; }
-        .win.manage { transform: none; }
-        .favsel select { max-width: 180px; }
+        /* リスト管理は全画面にせず、☆のシートと同じ下からのシートにする */
+        .win.manage { inset: auto 0 0 0; width: auto; max-height: 80dvh; transform: none; border-radius: 14px 14px 0 0; border: 0; }
+        .win.manage .winfoot { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+        .mbtn { min-height: 44px; }
         .row { gap: 8px 14px; }
         .chip { min-height: 44px; padding: 8px 12px; font-size: 14px; }
         .chip.cost { min-width: 44px; }
-        .detailbtn, .ghost, .apply, .tools select { min-height: 44px; }
+        /* ボタン類の行はPCと同じ並びのまま、高さだけ指で押せる44pxにする。
+           主役の最大幅を外して残り幅を取り、脇役は文字幅のまま（潰れて縦書きにならない） */
+        .toolrow select, .toolrow button { min-height: 44px; }
+        .sortsel, .detailbtn { max-width: none; }
+        .chip.favonly { padding: 8px 10px; font-size: 14px; }
+        .ghost, .apply { min-height: 44px; }
     }
 </style>
