@@ -369,7 +369,7 @@ function resolveChoiceInner(
                       resume.handIndex,
                       resume.paySources,
                       resume.level,
-                      resume.substituteInstanceId,
+                      undefined, // 入れ替え召喚は疲労の支払いが無いのでこの選択待ちには来ない
                       resume.discardHandIndices,
                       resume.braveTargetInstanceId,
                       resume.altSummonNexusInstanceIds,

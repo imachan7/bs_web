@@ -400,7 +400,6 @@ export interface PendingChoice {
                   handIndex: number
                   paySources?: PaySource[]
                   level?: number
-                  substituteInstanceId?: string
                   discardHandIndices?: number[]
                   braveTargetInstanceId?: string
                   altSummonNexusInstanceIds?: string[]
