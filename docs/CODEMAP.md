@@ -2894,6 +2894,17 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `unpinDetail`（fn）
 - `pressPoolCard`（fn）：プールのカードを押したとき。− ＋ はカードに常に出ているので押しても出さない。スマホ（幅900未満）は詳細カラムが無いので画面いっぱいの欄で開く
 
+## public/src/deck/state/favorites.svelte.ts
+
+- `FavoriteList`（型）
+- `favoriteLists`（const）
+- `isFavorite`（fn）
+- `favoriteCardCount`（fn）
+- `toggleInList`（fn）
+- `createFavoriteList`（fn）：リストを作る。cardId を渡すとそのカードを入れた状態で作る
+- `renameFavoriteList`（fn）
+- `deleteFavoriteList`（fn）
+
 ## public/src/deck/state/filters.svelte.ts
 
 - `COST_CHIP_MAX`（const）

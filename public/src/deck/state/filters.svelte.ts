@@ -5,6 +5,7 @@ import { seriesGroupOf } from "../logic/series"
 import { matchesKeywordFilter } from "../logic/keywords"
 import { compareByColorTypeCost, groupKeyOf } from "../logic/poolGroup"
 import { cardStore, type NoteStatus } from "./cards.svelte"
+import { favoriteLists } from "./favorites.svelte"
 
 export { groupKeyOf }
 export const COST_CHIP_MAX = 8 // コストのチップは 0〜7 と「8以上」
@@ -17,11 +18,12 @@ export const filters = $state({
     keywordMention: true,
     familyHas: true, // 両方外れたときも「持つ」として扱う
     familyMention: false,
+    favoriteList: "", // ""=絞らない / "all"=全リスト / それ以外はリスト id。色などほかの絞り込みとは重ねられる
 })
 export const filterColors = new SvelteSet<Color>()
 export const filterTypes = new SvelteSet<CardType>()
 export const filterCosts = new SvelteSet<number>() // COST_CHIP_MAX は「それ以上」
-export const filterFlags = new SvelteSet<string>() // "burst" | "flash"（選んだものすべてを満たす）
+export const filterFlags = new SvelteSet<string>() // "burst" | "flash" | "multicolor"（選んだものすべてを満たす）
 export const filterSeries = new SvelteSet<string>()
 export const filterKeywords = new SvelteSet<string>()
 export const filterFamilies = new SvelteSet<string>()
@@ -40,6 +42,14 @@ export function passesFilter(card: CardData): boolean {
     }
     if (filterFlags.has("burst") && !card.effects.some((e) => e.kind === "burst")) return false
     if (filterFlags.has("flash") && card.flash !== true) return false
+    if (filters.favoriteList !== "") {
+        const inList = filters.favoriteList === "all"
+            ? favoriteLists.list.some((l) => l.cards.includes(card.cardId))
+            : favoriteLists.list.find((l) => l.id === filters.favoriteList)?.cards.includes(card.cardId) === true
+        if (!inList) return false
+    }
+    // 混色は色の選択と重ねられる（赤＋混色＝赤を含む2色以上）。色の選択自体は「どれかを含む」のまま
+    if (filterFlags.has("multicolor") && card.colors.length < 2) return false
     if (filterSeries.size > 0 && !filterSeries.has(seriesGroupOf(card.cardId))) return false
     if (!matchesKeywordFilter(card, filterKeywords, cardStore.mentionedKeywords.get(card.cardId), filters.keywordHas, filters.keywordMention)) return false
     if (filterFamilies.size > 0) {
