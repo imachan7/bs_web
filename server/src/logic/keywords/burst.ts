@@ -20,7 +20,7 @@ import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeF
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { fireFieldEventTriggers, notifyHandGained } from "../fieldEventTriggers"
 import { opponentBurstActivatedHandItems } from "../handFreeSummon"
-import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectActiveAtLevel, effectSources, isMagicCard, timedAllFlashLocked, timedContentsFor, timedPlayerRules, trashCardEffectsDisabled } from "../../../../shared/rules"
+import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectActiveAtLevel, effectSources, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { takeFromTrash } from "../zones/trash"
 import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { randomId } from "../../../../shared/randomId"
@@ -454,8 +454,18 @@ function burstActivationBlocked(
     const timed = timedContentsFor(state, holderPid)
     // 「このスピリットのバトル時、相手はバーストを発動できない」（BS15-X03）。colors 指定時はその色のバーストカードだけ（BS19-060）
     if (timed.some((c) => c.type === "battleLock" && c.lock === "burst" && (c.colors === undefined || getCard(burstCardId).colors.some((col) => c.colors!.includes(col))))) return true
-    // playerRule "noBurstActivation"（N13）。byEvent 指定時はそのバースト条件のバーストだけ
-    return timed.some((c) => c.type === "playerRule" && c.rule.type === "noBurstActivation" && (c.rule.byEvent === undefined || c.rule.byEvent === event))
+    // playerRule "noBurstActivation"（N13）。byEvent 指定時はそのバースト条件のバーストだけ。
+    // whileOwnAttackerMatches 指定時は、記録を置いた側のフィルタに合うスピリットがアタックしている間だけ（BS37-074 Q20582）
+    return timedRecordsFor(state, holderPid).some((r) =>
+        r.content.some((c) => {
+            if (c.type !== "playerRule" || c.rule.type !== "noBurstActivation") return false
+            if (c.rule.byEvent !== undefined && c.rule.byEvent !== event) return false
+            if (c.rule.whileOwnAttackerMatches === undefined) return true
+            if (!state.battle) return false
+            const attacker = battlers(state.players[r.ownerPid]).find((s) => s.instanceId === state.battle!.attackerInstanceId)
+            return attacker !== undefined && matchesTarget(state, r.ownerPid, attacker, c.rule.whileOwnAttackerMatches)
+        }),
+    )
 }
 
 

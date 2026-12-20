@@ -342,6 +342,67 @@ function putUltimate(s: GameState, pid: PlayerId, card: CardData, cores: number)
     s.players[pid].field.ultimates.push(inst)
     return inst
 }
+// 【合体時】の前提を組む：ブレイヴを1枚合体させ、後始末の関数を返す（既に合体していれば何もしない）
+function combineWithBrave(s: GameState, pid: PlayerId, inst: ReturnType<typeof createInstance>): () => void {
+    if (inst.braveRefs?.length) return () => {}
+    const br = CARDS.find((c) => c.type === "brave")
+    if (!br) return () => {}
+    const brInst = createInstance(br.cardId, s.turn, 0)
+    brInst.braveCombined = true
+    s.players[pid].field.combinedBraves.push(brInst)
+    const savedBraveRefs = inst.braveRefs
+    inst.braveRefs = [{ slot: "single", instanceId: brInst.instanceId }]
+    return () => {
+        if (savedBraveRefs === undefined) delete inst.braveRefs
+        else inst.braveRefs = savedBraveRefs
+        const zone = s.players[pid].field.combinedBraves
+        const idx = zone.findIndex((x) => x.instanceId === brInst.instanceId)
+        if (idx >= 0) zone.splice(idx, 1)
+    }
+}
+// 条件の中の ownSpiritMatches（allOf の中も含む）をすべて拾う
+function ownSpiritMatchFilters(cond: unknown, acc: Record<string, unknown>[] = []): Record<string, unknown>[] {
+    if (Array.isArray(cond)) {
+        for (const v of cond) ownSpiritMatchFilters(v, acc)
+        return acc
+    }
+    if (cond === null || typeof cond !== "object") return acc
+    for (const [k, v] of Object.entries(cond as Record<string, unknown>)) {
+        if (k === "ownSpiritMatches" && v !== null && typeof v === "object") acc.push(v as Record<string, unknown>)
+        else ownSpiritMatchFilters(v, acc)
+    }
+    return acc
+}
+// ownSpiritMatches の前提を組む：合う自分のスピリットがいなければ実データから置き、
+// combined 指定があれば合体させる。後始末の関数を返す
+function satisfyOwnSpiritMatches(s: GameState, cond: unknown): () => void {
+    const p1 = s.players.p1
+    const cleanups: (() => void)[] = []
+    for (const f of ownSpiritMatchFilters(cond)) {
+        const kinds = (f["kinds"] as string[] | undefined) ?? ["spirit"]
+        const pool = [...p1.field.spirits, ...p1.field.ultimates]
+        if (pool.some((inst) => matchesTarget(s, "p1", inst, f as never))) continue
+        const cand = CARDS.find((c) => {
+            if (!kinds.includes(c.type)) return false
+            if (typeof f["nameIs"] === "string" && c.name !== f["nameIs"]) return false
+            if (typeof f["nameContains"] === "string" && !c.name.includes(f["nameContains"])) return false
+            if (f["family"] !== undefined && ![f["family"]].flat().some((fam) => (c.family ?? []).includes(fam as never))) return false
+            if (f["color"] !== undefined && ![f["color"]].flat().some((col) => c.colors.includes(col as never))) return false
+            return true
+        })
+        if (!cand) continue
+        const inst = cand.type === "ultimate" ? putUltimate(s, "p1", cand, maxCores(cand)) : put(s, "p1", cand, maxCores(cand))
+        const zone = cand.type === "ultimate" ? p1.field.ultimates : p1.field.spirits
+        cleanups.push(() => {
+            const idx = zone.findIndex((x) => x.instanceId === inst.instanceId)
+            if (idx >= 0) zone.splice(idx, 1)
+        })
+        if (f["combined"] === true) cleanups.push(combineWithBrave(s, "p1", inst))
+    }
+    return () => {
+        for (const fn of cleanups.reverse()) fn()
+    }
+}
 // そのカードの最高レベルに必要なコア数
 // 盤面の p1 のスピリット／アルティメットから合体条件を満たすものを選ぶ（合体先は盤面を作るときに ensureBraveHost が置く）
 function braveHostFor(s: GameState, braveInstanceId: string, braveCardId: string): ReturnType<typeof createInstance> | undefined {
@@ -743,6 +804,7 @@ function readConstraintEffects(s: GameState, card: CardData, selfInst: ReturnTyp
                 }
             }
             const prevCores = coresForLevels(card, selfInst, e.levels)
+            const undoCombine = e.whileCombined && card.type !== "brave" ? combineWithBrave(s, "p1", selfInst) : () => {}
             try {
                 if (hasSelfSoulCoreCond(e.condition)) {
                     withSoulCoreOn(s, selfInst, () => activeConstraints(s, "p1", selfInst))
@@ -750,6 +812,7 @@ function readConstraintEffects(s: GameState, card: CardData, selfInst: ReturnTyp
                     activeConstraints(s, "p1", selfInst)
                 }
             } finally {
+                undoCombine()
                 selfInst.cores = prevCores
                 p1.burstSet = savedBurstSet
                 for (let i = 0; i < addedUlt; i++) p1.field.ultimates.pop()
@@ -977,7 +1040,8 @@ function readRefreshEffects(s: GameState, card: CardData, selfInst: ReturnType<t
     }
 }
 
-// globalConstraint のうち battleLockWhileBattling の読み出し：合体・シンボル数・バトルを組んで判定を通す
+// globalConstraint の読み出し：battleLockWhileBattling は合体・シンボル数・バトルを組み、
+// それ以外は条件（ownSpiritMatches 等）の前提を組んで hasGlobalConstraint を通す
 function readGlobalConstraintEffects(s: GameState, card: CardData, selfInst: ReturnType<typeof createInstance> | null, effects: EffectDef[]): void {
     const p1 = s.players.p1
     const p2 = s.players.p2
@@ -985,7 +1049,27 @@ function readGlobalConstraintEffects(s: GameState, card: CardData, selfInst: Ret
         ? p1.field.spirits.find((sp) => sp.braveRefs?.some((r) => r.instanceId === selfInst.instanceId)) ?? null
         : null
     for (const e of effects) {
-        if (e.kind !== "globalConstraint" || e.constraint.type !== "battleLockWhileBattling") continue
+        if (e.kind !== "globalConstraint") continue
+        if (e.constraint.type !== "battleLockWhileBattling") {
+            if (!selfInst) continue
+            const prevCores = coresForLevels(card, selfInst, e.levels)
+            const savedTurn = s.turnPlayer
+            const savedPhase = s.phase
+            const undoMatches = satisfyOwnSpiritMatches(s, e.condition)
+            const undoCombine = e.whileCombined && card.type !== "brave" ? combineWithBrave(s, "p1", selfInst) : () => {}
+            s.phase = e.phase ?? s.phase
+            s.turnPlayer = e.turn === "opponent" ? "p2" : "p1"
+            try {
+                hasGlobalConstraint(s, e.constraint.type)
+            } finally {
+                undoCombine()
+                undoMatches()
+                s.turnPlayer = savedTurn
+                s.phase = savedPhase
+                selfInst.cores = prevCores
+            }
+            continue
+        }
         let battler = card.type === "brave" ? (combinedHost ?? selfInst) : selfInst
         if (!battler) continue
         let addedBattler = false
@@ -1241,6 +1325,11 @@ function readAuraEffects(s: GameState, card: CardData, selfInst: ReturnType<type
                 addedCombinedBrave = true
             }
         }
+        // 異魔神ブレイヴの枠限定 aura（whileCombined: "right" 等）は、合体済みの枠が
+        // 左のままだと適用されないので、読み出しの間だけ枠を合わせる
+        const hostRef = combinedHost?.braveRefs?.find((r) => r.instanceId === selfInst?.instanceId)
+        const savedSlot = hostRef?.slot
+        if (hostRef && (e.whileCombined === "left" || e.whileCombined === "right")) hostRef.slot = e.whileCombined
         const selfTarget = card.type === "brave" ? (combinedHost ?? selfInst) : selfInst
         const targets = e.aura.target === "self" ? (selfTarget ? [selfTarget] : []) : [...p1.field.spirits, ...p1.field.ultimates]
         const prevCores = selfTarget ? coresForLevels(card, selfTarget, e.levels) : undefined
@@ -1270,6 +1359,7 @@ function readAuraEffects(s: GameState, card: CardData, selfInst: ReturnType<type
                 else selfInst.braveRefs = savedBraveRefs
             }
             if (selfTarget && prevCores !== undefined) selfTarget.cores = prevCores
+            if (hostRef && savedSlot !== undefined) hostRef.slot = savedSlot
             if (addedVirtual) p1.turnVirtualInstances.pop()
             if (addedCombinedBrave) {
                 p1.field.combinedBraves.pop()
@@ -1418,6 +1508,16 @@ function readCostModEffects(s: GameState, card: CardData, effects: EffectDef[]):
             if (e.condition && "ownLifeAtMost" in e.condition) p1.life = Math.min(p1.life, e.condition.ownLifeAtMost)
             if (e.condition && "ownBurstSet" in e.condition) p1.burstSet = e.condition.ownBurstSet
             if (e.condition && "ownNoSpirit" in e.condition) p1.field.spirits = []
+            let addedNamed = 0
+            if (e.condition && "ownFieldHasNames" in e.condition && !("ownNoSpirit" in e.condition)) {
+                for (const name of e.condition.ownFieldHasNames) {
+                    if (p1.field.spirits.some((inst) => getCard(inst.cardId).name === name)) continue
+                    const named = CARDS.find((c) => c.type === "spirit" && c.name === name)
+                    if (!named) continue
+                    put(s, "p1", named, maxCores(named))
+                    addedNamed++
+                }
+            }
             try {
                 // cardDb 側のオブジェクトでないと __eid が刻まれておらず計測点が "?" になる
                 const cardObj = getCard(card.cardId)
@@ -1431,6 +1531,7 @@ function readCostModEffects(s: GameState, card: CardData, effects: EffectDef[]):
                 for (let i = 0; i < addedUltimates; i++) p1.field.ultimates.pop()
                 for (let i = 0; i < addedNexuses; i++) p1.field.nexuses.pop()
                 for (let i = 0; i < addedTrash; i++) p1.trashCards.pop()
+                for (let i = 0; i < addedNamed; i++) p1.field.spirits.pop()
             }
             continue
         }
@@ -2139,7 +2240,7 @@ for (const card of CARDS) {
             if (effects.some((e) => e.kind === "levelAs" || e.kind === "costDelta" || e.kind === "symbolAddGrant")) {
                 shoot(`${card.cardId} refresh-continuous`, () => readRefreshEffects(s, card, selfInst, effects), s)
             }
-            if (effects.some((e) => e.kind === "globalConstraint" && e.constraint.type === "battleLockWhileBattling")) {
+            if (effects.some((e) => e.kind === "globalConstraint")) {
                 shoot(`${card.cardId} battleLock`, () => readGlobalConstraintEffects(s, card, selfInst, effects), s)
             }
         }
@@ -2614,6 +2715,42 @@ for (const card of CARDS) {
                 const sbAfter = totalCards(sb.s)
                 if (sbAfter !== sbBefore) {
                     throw new Error(`カードの総数が変わった（神速盤面 ${sbBefore} → ${sbAfter}）`)
+                }
+            }
+            // (6c) payAssistByExhaust：条件に合うスピリットを、発生源を疲労させて肩代わりで召喚する
+            if (selfInst && effects.some((e) => e.kind === "payAssistByExhaust" && e.via !== "magic")) {
+                for (const e of effects) {
+                    if (e.kind !== "payAssistByExhaust" || e.via === "magic") continue
+                    const flash = (e.via ?? "shinsoku") === "shinsoku"
+                    const cand = CARDS.find((c) => {
+                        if (c.type !== "spirit" || c.cardId === card.cardId) return false
+                        if (e.summonedFamily !== undefined && !(c.family ?? []).includes(e.summonedFamily)) return false
+                        if (e.summonedNameIncludes !== undefined && ![e.summonedNameIncludes].flat().some((n) => c.name.includes(n))) return false
+                        if (e.minBaseCost !== undefined && c.cost < e.minBaseCost) return false
+                        if (flash && !(c.effects ?? []).some((x) => x.kind === "keyword" && x.keyword === "soku")) return false
+                        return true
+                    })
+                    if (!cand) continue
+                    const pb = buildBoard(card)
+                    hooks.setup?.(pb.s, card)
+                    if (!pb.selfInst) continue
+                    coresForLevels(card, pb.selfInst, e.levels)
+                    pb.selfInst.isRested = false
+                    pb.s.players.p1.hand.push(cand.cardId)
+                    pb.s.players.p1.reserve = Math.max(pb.s.players.p1.reserve, 20)
+                    pb.s.turnPlayer = flash ? "p2" : "p1"
+                    pb.s.phase = e.phase ?? (flash ? "attack" : "main")
+                    if (flash) pb.s.isFlashTiming = true
+                    const handIndex = pb.s.players.p1.hand.length - 1
+                    const pbBefore = totalCards(pb.s)
+                    shoot(
+                        `${card.cardId} payAssistByExhaust:${e.id}`,
+                        () => void handleAction(pb.s, "p1", { type: "summon", handIndex, shinsokuAssistInstanceIds: [pb.selfInst!.instanceId] } as never),
+                        pb.s,
+                    )
+                    if (totalCards(pb.s) !== pbBefore) {
+                        throw new Error(`カードの総数が変わった（payAssist盤面 ${pbBefore} → ${totalCards(pb.s)}）`)
+                    }
                 }
             }
             // (6c) triggerCounterSummon：相手アルティメットのUトリガーヒット時に手札から召喚する
