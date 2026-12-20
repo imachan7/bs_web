@@ -9,6 +9,7 @@ import {
     refreshLevelAsOverrides,
     runTurnStart,
 } from "./helpers"
+import { instColors } from "../../shared/rules/level"
 import type { GameState, PlayerId } from "./helpers"
 
 const AMETHYST = "SD34-008" // 水晶龍アメジスト・ドラゴン（紫・コスト6・Lv2=3コア）
@@ -447,6 +448,18 @@ console.log("=== 12. 破壊待機→消滅待機（破壊後バースト）：�
     }
     assert(sNg.log.some((line) => line.includes("丙の道化トラペイズマウスはコアがなくなり、消滅した。")), `消滅待機へ切り替わった（log=${sNg.log.slice(-6).join(" | ")}）`)
     assert(!burstOfferedNg && sNg.players.p2.burst === SOKOKIDAN && sNg.players.p2.hand.length === 0, `消滅待機へ変わったため破壊後バーストは発動しない（offered=${burstOfferedNg}, burst=${sNg.players.p2.burst}, hand=${sNg.players.p2.hand.length}）`)
+}
+
+console.log("=== ダークネスワイバーン（SD34-005-2）：合体中のアタックの間だけ色が無い ===")
+{
+    const s = game("sd34-005-colorless")
+    const wyv = putSpirit(s, "p1", "SD34-005", 3)
+    const brave = putSpirit(s, "p1", "BS13-052", 1)
+    assert(handleAction(s, "p1", { type: "combineBrave", braveInstanceId: brave.instanceId, hostInstanceId: wyv.instanceId }) === null, "イビルグライダーを合体させる")
+    assert(instColors(wyv).length > 0, "アタックする前は色がある")
+    handleAction(s, "p1", { type: "nextPhase" })
+    assert(handleAction(s, "p1", { type: "attack", instanceId: wyv.instanceId }) === null, "合体したワイバーンでアタック")
+    assert(instColors(wyv).length === 0, "合体中のアタックの間は色が無い")
 }
 
 console.log("✅ part1693 全テスト通過")
