@@ -465,31 +465,41 @@ export type EffectDefTrigger =
           alsoByOpponentUTrigger?: true
           thenProtectDeckThisTurn?: true
       }
-    | {
+    | ({
           id: string
-          kind: "openedBy" // 【フレンド】/【増食】でオープンされたこのカード自身の節（TWELVE_GODS.md §4.2 A。#1563）。
-          // 判定は revealOpen が keyword つきのエントリから呼ばれたとき（revealOpen.keyword）と、
-          // キーワードの召喚の選択（moveCards summonedBy が keyword と一致するとき）だけ。
+          kind: "openedBy" // 【フレンド】/【増食】・特定カード名の効果でオープンされたこのカード自身の節（TWELVE_GODS.md §4.2 A。#1563・BS38-002/006）。
+          // 判定は revealOpen が keyword つきのエントリ／特定カード名から呼ばれたときと、
+          // キーワードの召喚の選択（moveCards summonedBy が keyword と一致するとき）・手札回収時（timing:"onHandReturn"）だけ。
           // keyword 欄は「このキーワードを持つ」のラベルではない（hasKeyword 等のラベル判定から除外する）
           levels: null // オープン中のカードにレベルは無い
-          keyword: Keyword // どのキーワードでオープンされたときの節か
-          ownKeywordOnly?: true // 「自分の【フレンド】」＝キーワードの持ち主がこのカードの持ち主と同じときだけ
-          sameTeam?: true // 「同じチームの【フレンド】」＝発揮したスピリットとこのカードがチームを1つ以上共有するときだけ
       } & (
+          | ({
+                keyword: Keyword // どのキーワードでオープンされたときの節か
+                ownKeywordOnly?: true // 「自分の【フレンド】」＝キーワードの持ち主がこのカードの持ち主と同じときだけ
+                sameTeam?: true // 「同じチームの【フレンド】」＝発揮したスピリットとこのカードがチームを1つ以上共有するときだけ
+            } & (
+                | {
+                      timing: "immediate" // オープンした直後、キーワードの選択より先に解決（「ただちに」。Sバーストは activateBurstIgnoringCondition from:"revealed" で書く）
+                      action: EffectAction
+                  }
+                | {
+                      timing: "option" // キーワードの選択と同じ場面の選択肢（手札に加える／無償召喚／無償配置。条件を満たさなくても選べる）
+                      dest: "hand" | "summon" | "placeNexus"
+                      exhausted?: true // dest:"summon" 限定。疲労状態で召喚する（記載が無ければ回復状態）
+                  }
+                | {
+                      timing: "costAs" // キーワードの条件の判定でだけ、このカードのコストを cost として扱う
+                      cost: number
+                  }
+            ))
           | {
-                timing: "immediate" // オープンした直後、キーワードの選択より先に解決（「ただちに」。Sバーストは activateBurstIgnoringCondition from:"revealed" で書く）
-                action: EffectAction
+                sourceName: string // 特定カード名の効果でオープンされたときの節（BS38-002・006。Q6095・Q6105）
+                ownSourceOnly?: true // 「自分の[〜]の効果で」＝発生源の持ち主がこのカードの持ち主と同じときだけ
+                timing: "onHandReturn" // オープン時に召喚を宣言し、【砲撃】等で手札に加えるタイミングで無償召喚する
+                dest: "summon"
+                exhausted?: true // 疲労状態で召喚する（記載が無ければ回復状態）
             }
-          | {
-                timing: "option" // キーワードの選択と同じ場面の選択肢（手札に加える／無償召喚／無償配置。条件を満たさなくても選べる）
-                dest: "hand" | "summon" | "placeNexus"
-                exhausted?: true // dest:"summon" 限定。疲労状態で召喚する（記載が無ければ回復状態）
-            }
-          | {
-                timing: "costAs" // キーワードの条件の判定でだけ、このカードのコストを cost として扱う
-                cost: number
-            }
-      )
+      ))
     | {
           id: string
           kind: "reviveOnDestroy" // 破壊される代わりに場に留まる

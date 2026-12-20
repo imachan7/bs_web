@@ -55,7 +55,7 @@ export interface GameState {
     lastBattleDestroyedCardId?: string // トラッシュから探す用（インスタンスは破壊後に消える）
     lastBattleDestroyedInstanceId?: string // 直前のバトル解決でBP比較により破壊された側の instanceId
     // （action:"battleLoserCoresToVoid" が読む。破壊待機中＝コアがまだ乗っている間に呼ぶ前提。BS10-065 ヘッジボルグ）
-    revealedCards?: { pid: PlayerId; cardIds: string[] } // 「デッキを上からN枚オープンする」の公開ゾーン（両者に見える一時領域）。
+    revealedCards?: { pid: PlayerId; cardIds: string[]; declaredSummons?: { index: number; exhausted?: true }[] } // 「デッキを上からN枚オープンする」の公開ゾーン（両者に見える一時領域）。declaredSummons は特定カード名の効果でオープン時に召喚宣言した位置（BS38-002・006。Q6095）
     // deckReveal が積み、手札に加える／デッキの下に戻す処理が終わったら消す。cardZone:"reveal" の選択元になる
     // 「手札1枚を破棄することで、その効果を受けない」（BS08竜騎集う円卓Lv2）の答え。
     // **1回の対象化につき1つ**だけ立ち、resume を解決し終えたら消える。
