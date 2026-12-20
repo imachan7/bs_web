@@ -1630,6 +1630,13 @@ button:active {
     width: 100%;
     margin-top: 2px;
     background: rgba(0, 0, 0, 0.65);
+    /* 帯が狭く「分離」「合体」が縦に折り返して読めなくなるので、1行に固定する */
+    white-space: nowrap;
+}
+/* 帯の箱自体をコア ± 列（z-index: 10）より前に出す。箱に z が無いと中のボタンの z-index: 11 が効かず、
+   ± 列が「分離」「合体」の右側に被さる。絵のあるブレイヴ（art/full）では箱に z を付けると絵の前後が壊れるので付けない */
+.brave-combined-box:has(> .brave-combined:not(.has-brave-art)) {
+    z-index: 11;
 }
 /* カーソルのある環境では、合体スピリットに載せたときだけ出す（タッチでは載せられないので常に出す） */
 @media (hover: hover) {
