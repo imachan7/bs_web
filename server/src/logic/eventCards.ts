@@ -131,6 +131,16 @@ export function withBurstActivatedFromHand(a: EffectAction, fromHand: boolean): 
     return a
 }
 
+// 【起導】で発動したバースト効果の action 群に kidoBurst の印を付ける（BS38-005。Q6103・Q6104）。
+// バースト効果本体だけに刻印し、thenPay で後から解決するマジックのフラッシュ/メイン効果には付けない
+export function stampKidoBurst(a: EffectAction): EffectAction {
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map(stampKidoBurst) }
+    if (a.type === "if") return { ...a, then: stampKidoBurst(a.then), ...(a.else !== undefined ? { else: stampKidoBurst(a.else) } : {}) }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map(stampKidoBurst) })) }
+    if (a.type === "pay") return { ...a, then: stampKidoBurst(a.then), kidoBurst: true } as unknown as EffectAction
+    return { ...a, kidoBurst: true } as unknown as EffectAction
+}
+
 // 破壊後バーストの破壊メンバー判定（burst.condition と IfCond の両方から使う。BSC24-050-1）。
 // 同時破壊のうち1体でも指定（色OR・コスト・系統OR・名前部分一致／名前扱い）をすべて満たせば真
 export function matchesBurstDestroyed(cond: BurstDestroyedCond, members: BurstDestroyedMember[] | undefined): boolean {

@@ -114,6 +114,11 @@ export type DeclaredBurst = {
     eventCount?: number // opponentHandAdded：増えた枚数。適用の直前に placeCores.countCounter:"burstEventCount" の count へ置き換える
     destroyedBp?: number // 破壊後バーストの出来事で破壊されたスピリットの BP（同時破壊は最大値）。destroyedMinBp を適用時に見るため値で運ぶ
     summonSourceType?: CardType // opponentSummonEffectResolved：発揮されていた『召喚時』効果の発生源の種別（BSC17-006-2。適用の直前に if 条件へ解決する。F6）
+    alsoOnSource?: {
+        addedEvent: "ownLifeDamaged" | "ownSpiritDestroyedOrVanishByOpponent" | "opponentAttacked"
+        recheckOnApply?: true
+        lifeAs?: { name: string; life: number }
+    } // ownSetBurstAlsoOn で追加された条件により宣言したときの情報（解決直前の生存再検証・lifeAs に使用。BS38-CP06）
 }
 
 // 効果コストの支払い待ちを断ったとき（#1118：払う欄の「やめる」＝発動しない）の後始末。

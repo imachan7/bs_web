@@ -762,7 +762,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/targetKindsGrant.ts
 
-- `grantedTargetKinds`（fn）
+- `grantedTargetKinds`（fn）：kidoBurstOnly（BS38-005）：自分の【起導】で発動したバースト効果の解決中（inKidoBurst）だけ効く。
 
 ## shared/rules/triggerCounterFree.ts
 
@@ -1618,6 +1618,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `withBurstSummonSourceType`（fn）：「このバースト発動時に『このブレイヴの召喚時』効果が発揮されていたら」（BSC17-006-2。F6）。
 - `withBurstActivatedVia`（fn）：「起導でこのバーストが発動していたら」（BS32）。発動の経路は activateBurstCard の引数で運び、
 - `withBurstActivatedFromHand`（fn）：「このバーストが手札から発動していたら」（BS38-076・RV021・RV041。F21）。
+- `stampKidoBurst`（fn）：【起導】で発動したバースト効果の action 群に kidoBurst の印を付ける（BS38-005。Q6103・Q6104）。
 - `matchesBurstDestroyed`（fn）：破壊後バーストの破壊メンバー判定（burst.condition と IfCond の両方から使う。BSC24-050-1）。
 - `withBurstDestroyed`（fn）：バースト効果内の if 条件 { burstDestroyed } を宣言記録の members から真偽へ解決する。
 - `withOpenedCostTotal`（fn）：「オープンしたカードのコスト合計」（BS36-047。Q5919）。合計は eventInfo に載せて運び、
@@ -1891,8 +1892,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/keywords/openedBy.ts
 
 - `OpenedByEntry`（型）
+- `OpenedByKeywordEntry`（型）
+- `OpenedBySourceEntry`（型）
 - `KeywordRevealContext`（型）：キーワードを発揮した側の材料。ownerPid＝キーワードの持ち主、zonePid＝オープンしたカードの持ち主、
 - `openedByEntries`（fn）：オープンしたカードが持つ openedBy のうち、このキーワード・持ち主・チームの条件を満たすもの
+- `openedBySourceEntries`（fn）：オープンしたカードが持つ openedBy のうち、発生源のカード名（namesAs を含む）・持ち主の条件を満たすもの（BS38-002・006。Q6095・Q6105）
 - `keywordRevealCost`（fn）：キーワードの条件（cost・costIn）の判定でだけ使う「扱うコスト」。無ければ undefined（印刷コストで判定する）。
 
 ## server/src/logic/keywords/opponentDiscardedBurst.ts
@@ -1913,6 +1917,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `tryShoraiOnBattleEnd`（fn）：N5：バトル終了時の【招雷】。バトルに参加して生き残っている個体に fireBattleEndFor から呼ぶ
 - `tryTrashReturnOnShoraiSummon`（fn）：082-1：【招雷】で自分のスピリットが召喚されたとき、トラッシュのこのカード自身が手札に戻る。
+
+## server/src/logic/keywords/souha.ts
+
+- `GrantSourceRef`（型）
+- `bindGrantSourceToAction`（fn）：effectGrant で付与したアクション内の requireGrantActive つき atBattleEnd に付与元を結ぶ
+- `isGrantedEffectStillActive`（fn）：バトル終了時に、付与元の effectGrant がいまも対象（selfInstanceId）へ届いているか（Q16801）
 
 ## server/src/logic/keywords/soulDrive.ts
 
