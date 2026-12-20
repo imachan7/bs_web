@@ -1671,6 +1671,7 @@ const atBattleEndHandler: ActionHandler<"atBattleEnd"> = (ctx, action) => {
             ...(sourceCardId !== undefined ? { sourceCardId } : {}),
             ...(action.withSelf && ctx.self ? { selfInstanceId: ctx.self.instanceId } : {}),
             ...(action.onlyIfBlocked ? { onlyIfBlocked: true as const } : {}),
+            ...(action.grantSource !== undefined ? { grantSource: action.grantSource } : {}),
         },
     ]
     log(state, `${sourceName}：このバトルの終了時に効果を発揮する。`)

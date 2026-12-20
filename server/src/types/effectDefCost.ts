@@ -135,6 +135,7 @@ export type EffectDefCost =
           fromHandOnly?: true // 「手札にある」カードだけ（トラッシュ・デッキから使うカードには効かない。BS31-059-2）
           zones?: ("hand" | "tegamoto" | "deck" | "trash")[] // 加算が効くゾーン。未指定は全ゾーン（従来どおり。BSC23-049-1）
           costIn?: number[] // 対象カードの印刷のコストがこの一覧のどれか
+          minOriginalCost?: number // 対象カードの印刷のコストがこの値以上（SD33-010）
           side?: "opponent" | "own" // 指定時は「発生源の持ち主から見て相手／自分」のカードのみに適用
           cardName?: string // 対象カードのカード名（完全一致）。手札以外からの召喚は区別しない（BS23-046の簡略化）
           keywordFilter?: Keyword // 対象カードが静的に持つキーワード（手札のカードはLv表記を問わず印刷キーワードで見る。BS24-014）

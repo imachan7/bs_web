@@ -657,7 +657,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
     }
     const dest = action.dest
     if (dest === "exMark" || dest === "fieldMagic" || dest === "excluded") return
-    if (action.pick === undefined && action.count === "all") {
+    if (action.pick === undefined && action.count === "all" && !(dest === "hand" && zone.declaredSummons !== undefined && zone.declaredSummons.length > 0)) {
         if (dest !== "deckTop" && dest !== "deckBottom" && dest !== "deckTopOrBottom" && dest !== "trash" && dest !== "hand") return
         // §4.2 E：キーワードの「残りを破棄」は、継続効果があれば pick に合うカードだけ行き先を置き換える
         if (dest === "trash" && !isSummonMove(action) && action.keyword !== undefined && zone.cardIds.length > 0) {
@@ -908,6 +908,36 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         return
     }
     if (action.count === "all") {
+        // オープン時に召喚宣言されたカード（openedBy sourceName timing:"onHandReturn"。BS38-002・006。Q6095・Q6105）は、
+        // 手札に加えるタイミングで手札に加えずコストを支払わずに召喚し、残りを手札に加える
+        if (dest === "hand" && zone.declaredSummons !== undefined && zone.declaredSummons.length > 0) {
+            const declaredMap = new Map(zone.declaredSummons.map((d) => [d.index, d]))
+            delete zone.declaredSummons
+            const handIds: string[] = []
+            const summonItems: { cardId: string; exhausted?: true }[] = []
+            for (const i of cands) {
+                const cid = zone.cardIds[i]!
+                const decl = declaredMap.get(i)
+                if (decl !== undefined) {
+                    summonItems.push({ cardId: cid, ...(decl.exhausted ? { exhausted: true as const } : {}) })
+                } else {
+                    handIds.push(cid)
+                }
+            }
+            recordMoved(state, handIds)
+            const handFrames = handIds.map((id) => applyOne(id))
+            const summonFrames = summonItems.map((s) =>
+                applyOne(s.cardId, undefined, undefined, { dest: "summon", ...(s.exhausted ? { exhausted: true as const } : {}) }),
+            )
+            const together = summonFrames.length >= 2
+            if (together) startSummonBatch(state)
+            const cleanup: EffectAction[] = action.pick === undefined ? [{ type: "revealRest", destPid: zone.pid, rest: "hand", ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) }] : []
+            resolveInOrder(state, [...handFrames, ...summonFrames, ...(together ? [{ type: "summonBatchFlush" } as const] : []), ...cleanup], {
+                resolve: (a) => ctx.resolve(a),
+                frame: (a) => ({ kind: "action" as const, selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: a }),
+            })
+            return
+        }
         let ids = cands.map((i) => zone.cardIds[i]!)
         if (action.pick?.distinctNames === true) {
             const seen = new Set<string>()
