@@ -430,6 +430,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `IMAJIN_SLOT_RIGHT`（const）
 - `isImajinBrave`（fn）：異魔神かどうかは braveSlots の有無だけで決める（系統「異魔神」は見ない。Q29235）
 - `imajinFreeSlots`（fn）：異魔神ブレイヴの空いている枠（1体目は左右両方、2体目は空いた側だけ。Q11853）
+- `hostAvailableImajinSlots`（fn）：ホスト側でまだ埋まっていない異魔神の枠（左右に1つずつ合体できるスピリット BS38-RVX01 で、
 - `hostsForWhileCombined`（fn）：whileCombined の指定（true / "left" / "right"）に一致するホストだけを返す
 - `braveBothSlotsMet`（fn）：条件 braveBothSlots：このブレイヴ（発生源が合体元なら、そのブレイヴ）の left と right の合体元が
 - `imajinSwapTargetSlot`（fn）：メインステップの合体/分離/交換で、1体合体中の異魔神ブレイヴの左右を入れ替えられるか（Q576）。

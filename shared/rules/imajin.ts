@@ -27,6 +27,20 @@ export function imajinFreeSlots(player: BoardPlayer, braveInstanceId: string): (
     return (["left", "right"] as const).filter((slot) => !used.has(slot))
 }
 
+// ホスト側でまだ埋まっていない異魔神の枠（左右に1つずつ合体できるスピリット BS38-RVX01 で、
+// 既に left 枠と合体済みのホストは right のみ、right 枠と合体済みのホストは left のみを返す。2026-12-20 ユーザー確認）
+export function hostAvailableImajinSlots(
+    host: CardInstance,
+    braveFreeSlots: readonly ("left" | "right")[] = ["left", "right"],
+): ("left" | "right")[] {
+    const usedOnHost = new Set(
+        (host.braveRefs ?? [])
+            .map((r) => r.slot)
+            .filter((s): s is "left" | "right" => s === "left" || s === "right"),
+    )
+    return braveFreeSlots.filter((s) => !usedOnHost.has(s))
+}
+
 // whileCombined の指定（true / "left" / "right"）に一致するホストだけを返す
 export function hostsForWhileCombined(
     player: BoardPlayer,
@@ -81,6 +95,7 @@ export function imajinSwapTargetSlot(board: Board, pid: PlayerId, braveInstanceI
     const constraints = activeConstraints(board, pid, host)
     if (constraints.some((c) => c.type === "cantSeparate" || c.type === "cantCombine")) return null
     const targetSlot: "left" | "right" = ref.slot === "left" ? "right" : "left"
+    if (!hostAvailableImajinSlots(host, [targetSlot]).includes(targetSlot)) return null
     // 交換（Q71）と同じく、今合体しているブレイヴ自身のコストを除いて反対側の合体条件を見る
     return matchingImajinSlots(board, pid, host, brave.cardId, [targetSlot], true).length > 0 ? targetSlot : null
 }

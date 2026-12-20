@@ -487,8 +487,8 @@ function activatableAbilityOf(
     const level = currentLevel(host).level
     for (const e of card(source.cardId).effects) {
         if (e.kind !== "activated") continue
-        // 【合体時】の起動能力は合体しているブレイヴからのみ、それ以外はホスト自身からのみ拾う
-        if ((e.whileCombined !== undefined) !== whileCombinedOnly) continue
+        // 合体中ブレイヴは【合体時】の起動能力のみ。ホスト自身は両方拾う（whileCombined の合体判定は下の entryActive が見る）
+        if (whileCombinedOnly && e.whileCombined === undefined) continue
         if (!entryActive(board, pid, source, e, level, host)) continue
         // 発動可能タイミング（validateActivateAbility と同じ切り分け）
         if (e.timing === "flashBattle" && !inBattleFlash) continue
