@@ -1192,6 +1192,13 @@ export function notifyHandGained(
     }
 }
 
+// お互いの効果によって自分の手札が破棄されたとき（BS38-065）。
+// 破棄の経路（drawDiscard／moveCards の dest:"trash"／起動コスト／強奪 等）から呼ぶ。手札の使用・召喚・配置等は含まない
+export function notifyHandDiscardedByEffect(state: GameState, pid: PlayerId, count = 1): void {
+    if (count < 1 || state.winner) return
+    fireFieldEventTriggers(state, pid, "ownHandDiscardedByEffect", undefined, undefined, undefined, count)
+}
+
 // 手札からカードが離れたプレイヤー(pid)の相手側フィールドから発火する内部関数（BS39-X06 Lv3）。
 // 各所からは直接呼ばず queueHandReduced で積み、fireQueuedHandReduced からここへ渡す
 function notifyHandReduced(state: GameState, pid: PlayerId, count = 1): void {

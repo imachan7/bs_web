@@ -112,6 +112,25 @@ export function withBurstActivatedVia(a: EffectAction, via: "kido" | undefined):
     return a
 }
 
+// 「このバーストが手札から発動していたら」（BS38-076・RV021・RV041。F21）。
+// 発動元のゾーンは宣言・直接発動の origin から運び、適用の直前に if の条件を真偽へ解決する（state の一時欄に置かない）。
+// 降りる範囲は withBurstActivatedVia と同じ（sequence／simultaneous／if／chooseActionMode）。範囲外は validate-cards が落とす
+export function withBurstActivatedFromHand(a: EffectAction, fromHand: boolean): EffectAction {
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withBurstActivatedFromHand(x, fromHand)) }
+    if (a.type === "if") {
+        const resolveCond = (cond: NonNullable<typeof a.cond>): NonNullable<typeof a.cond> => {
+            if ("burstActivatedFromHand" in cond) return fromHand ? { allOf: [] } : { anyOf: [] }
+            if ("allOf" in cond) return { allOf: cond.allOf.map(resolveCond) }
+            if ("anyOf" in cond) return { anyOf: cond.anyOf.map(resolveCond) }
+            return cond
+        }
+        const cond = a.cond !== undefined ? resolveCond(a.cond) : a.cond
+        return { ...a, ...(cond !== undefined ? { cond } : {}), then: withBurstActivatedFromHand(a.then, fromHand), ...(a.else ? { else: withBurstActivatedFromHand(a.else, fromHand) } : {}) }
+    }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withBurstActivatedFromHand(x, fromHand)) })) }
+    return a
+}
+
 // 破壊後バーストの破壊メンバー判定（burst.condition と IfCond の両方から使う。BSC24-050-1）。
 // 同時破壊のうち1体でも指定（色OR・コスト・系統OR・名前部分一致／名前扱い）をすべて満たせば真
 export function matchesBurstDestroyed(cond: BurstDestroyedCond, members: BurstDestroyedMember[] | undefined): boolean {

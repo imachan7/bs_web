@@ -1148,6 +1148,9 @@ function checkKidoEffects(c: CardData, add: (cardId: string, message: string) =>
             if ("burstActivatedVia" in obj && !allowed) {
                 add(c.cardId, `${e.id ?? e.kind} の burstActivatedVia が withBurstActivatedVia の降りる範囲の外にある（burst の action の sequence／simultaneous／if／chooseActionMode の中だけ。範囲外は黙って偽になる）`)
             }
+            if ("burstActivatedFromHand" in obj && !allowed) {
+                add(c.cardId, `${e.id ?? e.kind} の burstActivatedFromHand が withBurstActivatedFromHand の降りる範囲の外にある（burst の action の sequence／simultaneous／if／chooseActionMode の中だけ。範囲外は黙って偽になる）`)
+            }
             for (const [key, value] of Object.entries(obj)) {
                 let child = false
                 if (!allowed) {

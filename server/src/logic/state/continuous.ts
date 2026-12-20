@@ -1206,7 +1206,10 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         }
                         if ((prev ?? -Infinity) < activation) levelCopyWritten.set(source.instanceId, activation)
                     }
-                    for (const spirit of player.field.spirits) {
+                    const kindList = effect.kinds ?? ["spirit"]
+                    const subjects = [...(kindList.includes("spirit") ? player.field.spirits : []), ...(kindList.includes("ultimate") ? player.field.ultimates : [])]
+                    for (const spirit of subjects) {
+                        if (effect.combinedOnly && !instIsCombined(spirit)) continue
                         if (effect.treatAs === "source" && spirit.instanceId === source.instanceId) continue
                         if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
                         // costMinFilter（BS11-047 海王神獣トライ・ポセイドス＝コスト7以上）
