@@ -1887,6 +1887,16 @@ button:active {
 .imajin-host-left > .imajin-bridge:hover {
     z-index: 26;
 }
+/* 橋の帯の分離ボタンは絵の上に乗るので、文字と地を強くして読めるようにする */
+.imajin-bridge .brave-combined > .detach-badge {
+    font-size: 10px;
+    padding: 2px 0;
+    background: rgba(0, 0, 0, 0.85);
+}
+/* 右ホストのコスト丸が橋の絵に隠れないよう、右ホスト側を橋より前に出す（スマホと同じ前後関係） */
+.spirit-zone .imajin-group > .card.imajin-host-right:not(.rested) {
+    z-index: 3;
+}
 /* 合体・交換の移せる先。赤の targetable だと赤のスピリットの縁と見分けられないので、カードの色に無い水色の外枠にする */
 .spirit-zone .card.brave-dest {
     outline: 3px solid #4fd8ff;
