@@ -14,7 +14,7 @@ export function doSummonFromTegamoto(state: GameState, pid: PlayerId, action: Ex
     // 召喚コスト計算（Q6047・Q6050：自身の手元シンボルも軽減に使う）の間は手元に残したままにし、
     // doSummon がカードを移動する時点で手元からも抜く
     player.hand.push(cardId)
-    const error = doSummon(state, pid, player.hand.length - 1, action.paySources, action.level, action.substituteInstanceId, action.discardHandIndices, action.braveTargetInstanceId, action.altSummonNexusInstanceIds, action.shinsokuAssistInstanceIds, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.sokuFreeChoice, action.extraDiscardHandIndices, action.payOffInstanceId, true, action.cores, action.millDeckCount, action.handIndex)
+    const error = doSummon(state, pid, player.hand.length - 1, action.paySources, action.level, action.substituteInstanceId, action.discardHandIndices, action.braveTargetInstanceId, action.altSummonNexusInstanceIds, action.shinsokuAssistInstanceIds, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.sokuFreeChoice, action.extraDiscardHandIndices, action.payOffInstanceId, true, action.cores, action.millDeckCount, action.handIndex, action.oppReserveCores, action.useOptionalCost)
     const asking = error === null ? state.pendingChoice?.sokuFreeChoice : undefined
     const stayedInHand = error === null && asking === undefined && player.hand[player.hand.length - 1] === cardId
     if (error !== null || asking !== undefined || stayedInHand) {

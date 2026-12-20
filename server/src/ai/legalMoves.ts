@@ -44,7 +44,7 @@ import {
     instMinLevelCores,
     mustBeAttackTargetIds,
 } from "../../../shared/rules"
-import { mandatoryDirectAttackTargetIds } from "../../../shared/block"
+import { blockFieldCoreTollCount, blockPayCost, mandatoryDirectAttackTargetIds } from "../../../shared/block"
 import { hasSummonSoulCoreAsTwo } from "../../../shared/cost"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { anyNode, burstRank, magicTags, tagsOfAction, type MoveTags } from "./moveTags"
@@ -604,13 +604,56 @@ function flashMoves(state: GameState, pid: PlayerId): AiMove[] {
     return moves
 }
 
+// ブロックの追加コスト（blockPayCost＋fieldCoreToTrash）を払う paySources を組み立てる。
+// fieldCoreToTrash 分はフィールドのコアでしか払えないので、その分以上を場から取る（#1715）。
+// 余裕のある個体（ネクサス・維持コアを割らないスピリット）から先に取り、ブロッカー自身は最後
+function blockPaySources(state: GameState, pid: PlayerId, blockerId: string): PaySource[] | undefined {
+    const attackerPid = opponentOf(pid)
+    const attacker = state.battle ? battlers(state.players[attackerPid]).find((s) => s.instanceId === state.battle?.attackerInstanceId) : undefined
+    const payNeed = blockPayCost(state, attackerPid, attacker)
+    const fieldNeed = blockFieldCoreTollCount(state, attacker)
+    if (payNeed + fieldNeed === 0) return undefined
+    const player = state.players[pid]
+    const fieldAmount = Math.max(fieldNeed, payNeed + fieldNeed - normalReserveOf(player))
+    if (fieldAmount <= 0) return undefined
+    const soul = player.soulCore
+    const insts = [...battlers(player), ...player.field.nexuses].map((inst) => {
+        const soulHere = soul?.zone === "instance" && soul.instanceId === inst.instanceId ? 1 : 0
+        const normals = Math.max(0, inst.cores - soulHere)
+        const safe = getCard(inst.cardId).type === "nexus" ? normals : Math.max(0, Math.min(normals, inst.cores - instMinLevelCores(inst)))
+        return { inst, normals, safe }
+    })
+    const ordered = [...insts].sort((a, b) =>
+        Number(a.inst.instanceId === blockerId) - Number(b.inst.instanceId === blockerId) ||
+        Number(getCard(b.inst.cardId).type === "nexus") - Number(getCard(a.inst.cardId).type === "nexus") ||
+        b.safe - a.safe,
+    )
+    const sources: PaySource[] = []
+    let left = fieldAmount
+    for (const pass of ["safe", "normals"] as const) {
+        for (const { inst, safe, normals } of ordered) {
+            if (left <= 0) break
+            const already = sources.find((src) => src.instanceId === inst.instanceId)?.count ?? 0
+            const cap = inst.instanceId === blockerId ? safe : pass === "safe" ? safe : normals
+            const add = Math.min(left, Math.max(0, cap - already))
+            if (add <= 0) continue
+            const existing = sources.find((src) => src.instanceId === inst.instanceId)
+            if (existing) existing.count += add
+            else sources.push({ instanceId: inst.instanceId, count: add })
+            left -= add
+        }
+    }
+    return left <= 0 ? sources : undefined
+}
+
 // ブロック宣言（防御側・フラッシュ窓の外）
 function blockMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves: AiMove[] = []
     for (const inst of battlers(state.players[pid])) {
-        if (validateBlock(state, pid, inst.instanceId) !== null) continue
+        const paySources = blockPaySources(state, pid, inst.instanceId)
+        if (validateBlock(state, pid, inst.instanceId, paySources) !== null) continue
         moves.push({
-            action: { type: "block", instanceId: inst.instanceId },
+            action: { type: "block", instanceId: inst.instanceId, ...(paySources ? { paySources } : {}) },
             reason: `${getCard(inst.cardId).name}でブロック`,
         })
     }
