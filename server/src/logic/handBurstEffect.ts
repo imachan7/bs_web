@@ -12,31 +12,14 @@ import { randomId } from "../../../shared/randomId"
 
 type BurstEntry = Extract<EffectDef, { kind: "burst" }>
 
-// 発動でも使用でもないので、効果税（on:"burst"）・usedMagicCardIds・【光芒】の回収・ownBurstActivated は通らない。
-// 簡略化：kind:"burst" エントリが複数あるカードは先頭の1つを使う（現状そのようなマジックは無い）
-export function doUseHandBurstEffect(
-    state: GameState,
-    pid: PlayerId,
-    handIndex: number,
-    paySources?: PaySource[],
-    paySoulCoreFromReserve?: boolean,
-): string | null {
+// マジックカードのバースト効果を発揮する共通本体（handBurstEffectGrant・BS36-043 allowBurstInsteadOfFlash 共用）。
+// 発動でもマジック使用でもないので、効果税・usedMagicCardIds・ownBurstActivated は通らず、thenPay（Q5915）だけ通る
+export function resolveMagicBurstEffect(state: GameState, pid: PlayerId, cardId: string): void {
     const player = state.players[pid]
-    const cardId = player.hand[handIndex]
-    const denial = handBurstEffectDenial(state, pid, cardId)
-    if (denial || cardId === undefined) return denial
     const card = getCard(cardId)
-    const cost = effectiveCost(state, pid, card)
-    const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve)
-    if (payError) return payError
     const entry = card.effects.find((e): e is BurstEntry => e.kind === "burst")
-    if (!entry) return "バースト効果を持つマジックカードではありません"
-    noteHandBurstEffectUsed(state, pid)
-
-    payCost(state, pid, cost, paySources, 0, paySoulCoreFromReserve)
-    player.hand.splice(handIndex, 1)
+    if (!entry) return
     player.trashCards.push(cardId)
-    log(state, `${player.name}は手札の${card.name}のバースト効果を発揮した。（コスト${cost}）`)
 
     const blocked = burstEffectBlocked(state, pid, cardId)
     const action: EffectAction = burstConditionMet(state, pid, entry.condition, card.type) && !blocked ? markPayConfirmed(entry.action) : { type: "noop" }
@@ -60,5 +43,32 @@ export function doUseHandBurstEffect(
         ...(burstEffectId !== undefined ? { burstEffectId } : {}),
         before: [...fieldInstanceIdsOf(state, pid)],
     })
+}
+
+// 発動でも使用でもないので、効果税（on:"burst"）・usedMagicCardIds・【光芒】の回収・ownBurstActivated は通らない。
+// 簡略化：kind:"burst" エントリが複数あるカードは先頭の1つを使う（現状そのようなマジックは無い）
+export function doUseHandBurstEffect(
+    state: GameState,
+    pid: PlayerId,
+    handIndex: number,
+    paySources?: PaySource[],
+    paySoulCoreFromReserve?: boolean,
+): string | null {
+    const player = state.players[pid]
+    const cardId = player.hand[handIndex]
+    const denial = handBurstEffectDenial(state, pid, cardId)
+    if (denial || cardId === undefined) return denial
+    const card = getCard(cardId)
+    const cost = effectiveCost(state, pid, card)
+    const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve)
+    if (payError) return payError
+    const entry = card.effects.find((e): e is BurstEntry => e.kind === "burst")
+    if (!entry) return "バースト効果を持つマジックカードではありません"
+    noteHandBurstEffectUsed(state, pid)
+
+    payCost(state, pid, cost, paySources, 0, paySoulCoreFromReserve)
+    player.hand.splice(handIndex, 1)
+    log(state, `${player.name}は手札の${card.name}のバースト効果を発揮した。（コスト${cost}）`)
+    resolveMagicBurstEffect(state, pid, cardId)
     return null
 }

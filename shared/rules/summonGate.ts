@@ -17,6 +17,7 @@ import { timedPlayerRules, trashFrozen } from "./constraints"
 import { costSpendableField } from "./coreGate"
 import { entryActive } from "./effectStop"
 import { cardHasColor, currentLevel, effectSources, hasKeyword, instIsVanilla, isVanillaCard } from "./level"
+import { cardHasFamily } from "./keywordState"
 import { onlyUsableDenial } from "./onlyUsableBy"
 import { summonMinCores } from "./summonLevelCost"
 import { summonVoidToll } from "./summonToll"
@@ -100,10 +101,7 @@ function summonConditionIgnoreMatches(
             }
             if (!entryActive(board, pid, source, effect, currentLevel(source).level)) continue
             if (effect.colorFilter !== undefined && !card.colors.includes(effect.colorFilter)) continue
-            if (effect.familyFilter !== undefined) {
-                const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
-                if (!wanted.some((f: string) => card.family.includes(f))) continue
-            }
+            if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, card, effect.familyFilter)) continue
             if (effect.maxPrintedCost !== undefined && card.cost > effect.maxPrintedCost) continue
             if (effect.nameIncludes !== undefined && !card.name.includes(effect.nameIncludes)) continue
             noteCoverage(effect, "summonConditionIgnore")
@@ -128,10 +126,7 @@ export function summonConditionMet(board: Board, pid: PlayerId, card: CardData, 
             for (const effect of cardDataOf(source.cardId).effects) {
                 if (effect.kind !== "summonConditionUltimatesAsSpirits") continue
                 if (!entryActive(board, pid, source, effect, currentLevel(source).level)) continue
-                if (effect.familyFilter !== undefined) {
-                    const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
-                    if (!wanted.some((f: string) => card.family.includes(f))) continue
-                }
+                if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, card, effect.familyFilter)) continue
                 if (effect.selfAsSpirits !== undefined) {
                     noteCoverage(effect, "summonConditionUltimatesAsSpirits")
                     nexusAs.push(effect.selfAsSpirits)
@@ -244,7 +239,7 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
         }
     }
 
-    if (a.cause === "effect" && a.from === "trash" && trashFrozen(board)) return "トラッシュのカードは効果を受けない"
+    if (a.cause === "effect" && a.from === "trash" && trashFrozen(board, a.pid, a.cardId)) return "トラッシュのカードは効果を受けない"
 
     if (a.cause === "effect" && !a.paid && (card.type === "brave" || card.type === "spirit")) {
         for (const p of both) {
@@ -324,7 +319,7 @@ export interface SummonCandidateContext {
 
 function handSummonCostPayableForPay(board: Board, pid: PlayerId, cardData: CardData, paid: number, fullReduction: boolean): boolean {
     const p = board.players[pid]
-    return p.reserve + costSpendableField(board, pid) >= summonMinCores(board, pid, cardData) + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + summonVoidToll(board, cardData)
+    return p.reserve + costSpendableField(board, pid) >= summonMinCores(board, pid, cardData) + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + summonVoidToll(board, cardData, pid)
 }
 
 export function summonFromHandFreeCandidateMatches(
@@ -349,12 +344,9 @@ export function summonFromHandFreeCandidateMatches(
     }
     if (action.sameFamilyAsSelf) {
         if (!selfFamily) return false
-        if (!candidate.family.some((f) => selfFamily.includes(f))) return false
+        if (!cardHasFamily(board, owner, candidate, selfFamily)) return false
     }
-    if (action.familyFilter !== undefined) {
-        const wanted = Array.isArray(action.familyFilter) ? action.familyFilter : [action.familyFilter]
-        if (!wanted.some((f: string) => candidate.family.includes(f))) return false
-    }
+    if (action.familyFilter !== undefined && !cardHasFamily(board, owner, candidate, action.familyFilter)) return false
     const candidateCost = zone === "hand" ? zoneCardCostAs(board, owner, candidate, "hand") ?? candidate.cost : candidate.cost
     if (action.costFilter !== undefined) {
         const costFilter = action.costFilter

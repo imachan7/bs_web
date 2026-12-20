@@ -6,7 +6,7 @@ import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "..
 import { attachCardArt, cardImageUrl, preserveImages } from "../cardArt"
 import { activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost, imajinSwapTargetSlot } from "../../../shared/rules"
 import { payingCardId, paySourceSplitOf, spendableNormals } from "./paying"
-import { soulCoreRemovableOn, soulCoreSelectableOn } from "./payStages"
+import { soulCoreRemovableOn, soulCoreSelectableOn, usableOn } from "./payStages"
 import { coreAllocCanMove } from "./coreAllocSheet"
 import { plannedOf } from "./coreSpreadDock"
 import { master, COLOR_SYMBOLS, levelOf, canBlockAttacker, canAwaken, activatableAbilities, UiState, matchesDirectedAttackFilter, $ } from "../renderer"
@@ -879,7 +879,7 @@ export function fieldCardEl(
             const split = paySourceSplitOf(ui.paying, inst.instanceId)
             // 案B-inside: coresには[ソウルコア]が含まれる。[ソウルコア]は専用ボタンで支払うため、
             // クリック割り当ての上限は通常コア数にする（2026-10-06）
-            const normals = spendableNormals(view, inst)
+            const normals = Math.min(spendableNormals(view, inst), usableOn(view, ui.paying, inst))
             if (split.normal > 0 || split.soul > 0) {
                 const badge = document.createElement("div")
                 badge.className = "pay-badge"
@@ -970,7 +970,7 @@ export function fieldCardEl(
             const split = paySourceSplitOf(ui.paying, inst.instanceId)
             // 案B-inside: coresには[ソウルコア]が含まれる。[ソウルコア]は専用ボタンで支払うため、
             // クリック割り当ての上限は通常コア数にする（2026-10-06）
-            const normals = spendableNormals(view, inst)
+            const normals = Math.min(spendableNormals(view, inst), usableOn(view, ui.paying, inst))
             if (split.normal > 0 || split.soul > 0) {
                 const badge = document.createElement("div")
                 badge.className = "pay-badge"

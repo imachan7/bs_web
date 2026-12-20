@@ -4,7 +4,9 @@ import type { BurstDestroyedCond, BurstDestroyedMember, CardType, EffectAction }
 
 export function withEventCards(a: EffectAction, ids: string[]): EffectAction {
     if (a.type === "moveCards" && a.onlyEventCard) return { ...a, onlyCardIds: ids }
-    if (a.type === "sequence") return { ...a, actions: a.actions.map((x) => withEventCards(x, ids)) }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withEventCards(x, ids)) }
+    if (a.type === "if") return { ...a, then: withEventCards(a.then, ids), ...(a.else ? { else: withEventCards(a.else, ids) } : {}) }
+    if (a.type === "pay") return { ...a, then: withEventCards(a.then, ids) }
     return a
 }
 
@@ -108,6 +110,16 @@ export function withBurstActivatedVia(a: EffectAction, via: "kido" | undefined):
     }
     if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withBurstActivatedVia(x, via)) })) }
     return a
+}
+
+// 【起導】で発動したバースト効果の action 群に kidoBurst の印を付ける（BS38-005。Q6103・Q6104）。
+// バースト効果本体だけに刻印し、thenPay で後から解決するマジックのフラッシュ/メイン効果には付けない
+export function stampKidoBurst(a: EffectAction): EffectAction {
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map(stampKidoBurst) }
+    if (a.type === "if") return { ...a, then: stampKidoBurst(a.then), ...(a.else !== undefined ? { else: stampKidoBurst(a.else) } : {}) }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map(stampKidoBurst) })) }
+    if (a.type === "pay") return { ...a, then: stampKidoBurst(a.then), kidoBurst: true } as unknown as EffectAction
+    return { ...a, kidoBurst: true } as unknown as EffectAction
 }
 
 // 破壊後バーストの破壊メンバー判定（burst.condition と IfCond の両方から使う。BSC24-050-1）。

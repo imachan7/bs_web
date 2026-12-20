@@ -19,9 +19,11 @@ export type AuraCondition =
     | { selfNotCombined: true } // 発生源自身が合体していない間（合体したらその場で外れる。auraAmount だけが発生源を渡す）
     | { selfRested: boolean } // 発生源自身が疲労状態(true)／回復状態(false)の間（auraAmount だけが発生源を渡す。それ以外の呼び出しでは不成立。26RBS03-035）
     | "opponentAttackerRefreshed" // アタックしている相手のスピリットが回復状態（疲労していない）のとき（バトル中のアタッカーが相手側の場合のみ。26RBS03-043）
+    | { ownAttackerMatches: TargetFilter } // 自分のスピリット（filter.kinds 指定時はその種別）のうち絞り込みに合うものがアタックしている間（BS36-052 バビレーサー等）
     | { ownHasKeyword: Keyword } // 自分フィールドに指定キーワードを持つスピリットがいる（spiritHasKeywordで判定、付与キーワードも考慮。ブロントライデント）
     | { ownLifeAtMost: number } // 自分のライフ（コア数）がこの値以下（BS06鉄拳のカクタスガルー：ライフ3以下の間BP+3000）
     | { ownLifeExactly: number } // 自分のライフがちょうどこの値の間（BS31-XX02-3）
+    | { ownHandAtMost: number } // 自分の手札枚数がこの値以下の間（BS35-057・BS35-062）
     | { opponentHandAtLeast: number } // 相手の手札枚数がこれ以上（PlayerView.handCountと同じ「非公開だが枚数だけは見える」情報。BoardPlayer.handCountがあればそれを、無ければhand.length（サーバー内部は常に実配列）を使う。BS08ブラックウガルルムLv2：相手の手札5枚以上
     | "hasOwnBurstSet" // 自分がバーストエリアにカードをセットしている間（docs/design/BURST.md）
     | { ownTrashOnlyColor: Color } // 自分のトラッシュにあるカードがこの色のカードだけの間（トラッシュ0枚なら該当色以外のカードが無いので成立＝空虚な真。BS14-003スカートゥース：「自分のトラッシュにあるカードが赤のカードだけの間」）
@@ -61,3 +63,4 @@ export type AuraCondition =
     | { ownUltimateAtLeast: number; color?: Color }
     | { ownFieldMagicTypeTag: string } // 自分のフィールドに残っているマジック（field.magics）に、指定した【タイプ：X】を持つものがある間（BSC18-030-3・032-3【歌】。F18）
     | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たす間
+    | { combinedWithSymbollessBrave: true } // 発生源自身がシンボルを持たないブレイヴと合体している間（BS36 F1）

@@ -1,0 +1,123 @@
+// カードを選んで動かす器（moveCards）の型。effectAction.ts の大きさの上限（120KB）のため 2026-12-19 に切り出した。
+// 使う側は従来どおり type.ts（effectAction.ts の再 export）から import する
+import type { Color, EffectCounter, Keyword, TargetFilter } from "../type"
+import type { CardPick } from "./cardPick"
+import type { EffectAction, KeywordResolvedRecord, Runtime } from "./effectAction"
+
+// moveCards の行き先で読む欄を分ける（#1268 ③の1つ目、#1466）。召喚だけの欄を手札行き等に書いても
+// エンジンが読まず無言で消える組み合わせを型で書けなくする。downTo（手札→トラッシュ専用）と
+// askAll（一括召喚の確認）は意味に合わせて枝専用にし、入口では読む前に dest で絞る。
+// summonOrPlace は召喚の枝（配置側で pay:"fieldCoresOnly" は読まれないが、値を消すのは挙動に関わるので別）。
+// upTo は共通（BS26-008 の revealed→hand count:"all" で読まれない件はハンドラの読み漏れとして #1469 で別に扱う）。
+export type MoveCardsCommon = {
+    type: "moveCards"
+    unlessSameNameOnField?: true
+    declinable?: true
+    side?: "opponent"
+    chooserIsTarget?: true
+    pick?: CardPick
+    upTo?: true
+    onlyEventCard?: true
+    onlyCardIds?: Runtime<string[]>
+    hitCardOnly?: true
+    optional?: true
+    ask?: true
+    orHand?: true
+    requireCandidate?: true
+    lastMovedOnly?: true
+    fromEvent?: true
+    done?: Runtime<string[]>
+    asked?: Runtime<true>
+    keywordResolvedRecord?: Runtime<KeywordResolvedRecord> // 内部用。【フレンド】【増食】の包みが付け、残りをトラッシュに置いた札と召喚した個体を revealRest／revealApplyOne が書く（§4.2 F）
+}
+// count / countCounter / costBudget の「どれか1つは必須」の交差は両枝に掛ける
+export type MoveCardsCount =
+    | { count: number | "all"; countCounter?: EffectCounter; costBudget?: number }
+    | { costBudget: number; count?: number | "all"; countCounter?: EffectCounter }
+    | { countCounter: EffectCounter; count?: number | "all"; costBudget?: number }
+
+export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
+    // 手元からの召喚は summon の onlyFrom:"tegamoto" が持つので、こちらの from に手元は書けない
+    from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic"
+    alsoFrom?: "trash"
+    pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto"> // 内部用。召喚枝に "tegamoto" が入る経路は無い（alsoFrom は "trash" のみ）
+    dest: "summon" | "summonOrPlace"
+    slotPicked?: Runtime<(number | null)[]>
+    slotAsking?: Runtime<true> // 内部用。枠の選択待ちからの再開（スキップ＝chosenCardIndex 無しを、最初の入口と区別する）
+    picksQueue?: Runtime<string[]>
+    askAll?: true
+    ignoreSummonCondition?: true
+    tensho?: "asIfDone" | "none"
+    noSummonEffects?: true
+    returnToDeckBottomAtEndStep?: true
+    atEndStep?: EffectAction
+    payRequirement?: "soulCore"
+    fullReduction?: true
+    reserveOnly?: true
+    sourceKeepLevel?: number // 発生源自身のコアは、この Lv を維持できる数を下回って支払い・置くコアに使えない（「召喚し、このスピリットを戻す」同時解決。BSC18-028）
+    skipOnSummon?: true
+    skipTensho?: true
+    summonedBy?: string
+    exhausted?: true // 疲労状態で召喚する（【フレンド】#1557）。summonedBy と同じ経路で召喚の入口（createSummoned）まで引数で運ぶ。召喚後の exhaust アクションではない（「疲労させられない」と別物）
+    destroyAtBattleEnd?: true
+    combineIndex?: Runtime<number>
+    noDirectCombineToBatch?: true // 1回の効果で同時召喚するスピリットをブレイヴの直接合体先候補から除外する（Q26623。SD35-014）
+    directCombineAllowedHosts?: Runtime<string[]> // 内部用。noDirectCombineToBatch の開始時に場にいたスピリット/アルティメットの instanceId 一覧
+    combineToEach?: { filter: TargetFilter }
+    combinePairs?: Runtime<{ hostId: string; deckIdx: number }[]>
+    combineSkipped?: Runtime<string[]>
+} & (
+    // 無償召喚を「本来のコストを支払ったものとして」扱う欄（BS36-X01・Q5935）。
+    // コスト支払い召喚（pay:"cost"）との併用は意味が矛盾するため判別共用体で塞ぐ
+    | { pay?: "cost"; asPaidOriginalCost?: never }
+    | { pay?: never; asPaidOriginalCost: true }
+) & (
+    // picks＝枠ごとに異なる絞り込みで1枚ずつ選ぶ。picksOptional＝枠ごとに「選ばない」も選べる
+    // （「〜1枚ずつを〜召喚できる」は「できる」が1枚ずつにかかる。BS38-CP08、2026-12-19 ユーザー確認 #1544）。
+    // picks 無しの picksOptional は読まれず無言で消える組み合わせなので書けなくする
+    | { picks?: CardPick[]; picksOptional?: never }
+    | { picks: CardPick[]; picksOptional: true }
+)
+
+export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
+    // from:"tegamoto"／alsoFrom:"tegamoto"＝手元から（「手元かトラッシュにある〜を手札に戻す」BS37-018。#1514）
+    alsoFrom?: "trash" | "tegamoto"
+    pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto">
+    exact?: true
+    exColor?: Color
+    downTo?: number
+    handDiscardModApplied?: Runtime<true>
+    ignoreBurstCondition?: Runtime<true>
+    revealed?: Runtime<true>
+    picked?: Runtime<number[]>
+    pay?: "cost" | "fieldCoresOnly"
+} & (
+    // keyword＝どのキーワードの「残りを破棄」か（§4.2 E の置き換え判定。#1564）。
+    // 読むのは from:"revealed" dest:"trash" の枝だけなので、それ以外では書けなくする
+    | { from: "revealed"; dest: "trash"; keyword?: Keyword; repeatDone?: Runtime<true> } // repeatDone＝もう1度の発揮の中（内部用。keywordRevealRest thenRepeat をさらに起こさない。#1566）
+    | { from: "trash"; dest: "excluded"; keyword?: never } // トラッシュのカードをゲームから除外（PlayerState.excludedCards。BS36-X03-2・Q5943〜Q5946）
+    | {
+        from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
+        dest: "hand" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "placeNexus" | "cast" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
+        keyword?: never
+        picks?: never
+        picksOptional?: never
+    }
+    | (
+        {
+            from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
+            dest: "hand"
+            keyword?: never
+            slotPicked?: Runtime<(number | null)[]>
+            slotAsking?: Runtime<true>
+            picksQueue?: Runtime<string[]>
+        } & (
+            // dest:"hand" の picks（BS36-CP01・CP02）。枠ごとに別条件で1枚ずつ手札に加える。
+            // picks 無しの picksOptional と、hand 以外の dest での picks は型で塞ぐ
+            | { picks: CardPick[]; picksOptional?: never }
+            | { picks: CardPick[]; picksOptional: true }
+        )
+    )
+)
+
+export type MoveCardsAction = MoveCardsSummonAction | MoveCardsOtherAction

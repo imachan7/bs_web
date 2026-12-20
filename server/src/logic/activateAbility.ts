@@ -2,10 +2,11 @@
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { findBattler, getCard, log, suspend } from "./GameState"
-import { cardHasColor, costExhaustLocked, hasKeyword, hostsForWhileCombined, matchesFamilyFilter } from "../../../shared/rules"
+import { cardHasColor, cardHasFamily, costExhaustLocked, hasKeyword, hostsForWhileCombined, matchesFamilyFilter } from "../../../shared/rules"
 import { effectiveBp, exhaustSpirit, resolveAction } from "./EffectModules"
 import { validateActivateAbility } from "./RuleValidator"
 import { markPayConfirmed } from "./actions/pay"
+import { bindEntry } from "./entryBinding"
 import { tryOnstageSubstitute } from "./keywords/onstage"
 import { markNameUsedOnceThisTurn, markOncePerBattleUsed, markOnceUsed, markUsedOnceThisTurn, revertOncePerBattleUsed, revertOnceUsed } from "./oncePerTurn"
 import { passFlashPriority } from "./GameEngine"
@@ -64,10 +65,9 @@ export function doActivateAbility(
             prompt: `${getCard(inst.cardId).name}：疲労させる自分のスピリットを選んでください`,
         }
     } else if (cost !== undefined && "discardHandFamily" in cost) {
-        const wanted = Array.isArray(cost.discardHandFamily) ? cost.discardHandFamily : [cost.discardHandFamily]
         costPick = {
             kind: "card",
-            indices: handIndices((cardId) => getCard(cardId).type === "spirit" && wanted.some((f) => getCard(cardId).family.includes(f))),
+            indices: handIndices((cardId) => getCard(cardId).type === "spirit" && cardHasFamily(state, pid, getCard(cardId), cost.discardHandFamily)),
             prompt: discardPrompt,
         }
     } else if (cost !== undefined && "discardHandColor" in cost) {
@@ -220,7 +220,9 @@ export function doActivateAbility(
     const prevFlash = state.flashEffect
     if (effect.timing === "flash" || effect.timing === "flashBattle") state.flashEffect = true
     try {
-        const markedAction = markPayConfirmed(reserveTollViaPay ? { type: "pay", cost: { type: "removeCores", side: "own", from: ["reserve"], to: "trash", count: (effect.cost as { reserveToTrash: number }).reserveToTrash, ...((effect.cost as { reserveOnly?: true }).reserveOnly ? { reserveOnly: true as const } : {}) }, then: effect.action, costOnly: true } : effect.action)
+        // whileEntry:true を持つ起動効果（【雷飛翔】Q6290 等）は発生源・エントリに束縛してから解決する
+        const boundEffect = bindEntry(effect, inst)
+        const markedAction = markPayConfirmed(reserveTollViaPay ? { type: "pay", cost: { type: "removeCores", side: "own", from: ["reserve"], to: "trash", count: (boundEffect.cost as { reserveToTrash: number }).reserveToTrash, ...((boundEffect.cost as { reserveOnly?: true }).reserveOnly ? { reserveOnly: true as const } : {}) }, then: boundEffect.action, costOnly: true } : boundEffect.action)
         // キーワードラベルを持つ起動効果は、解決完了後に ownKeywordActivated を1回出す。
         // 選択待ちに入っても再開スタック経由で末尾まで届くよう、sequence の末尾に内部 action を積む
         // （以前は選択待ちに入った場合・再開した解決では発火しない簡略化で、オンステージの

@@ -9,7 +9,8 @@ import { takeFromTrash, trashTakeableByEffect } from "../zones/trash"
 import { flushSummonBatch } from "../summon"
 import { resolveSummonRepeatPaid } from "./summonRepeat"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { lifeSoulInclusionDecision, takeLifeCores } from "../lifeCores"
+import { lifeSoulInclusionDecision, opponentLifeDamageToVoid, takeLifeCores } from "../lifeCores"
+import { tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
 import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
 import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -20,7 +21,7 @@ import { resolveFunsai } from "../keywords/funsai"
 import type { CardInstance, EffectAction } from "../../type"
 import { clearBattle, createInstance, currentLevel, draw, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend, findBattler } from "../GameState"
 import { destroyCombinedBrave, returnCombinedBraveToHand, returnCombinedBraveToDeckBottom, returnNexusToHand, returnNexusToDeckBottom, returnSpiritToHand, returnSpiritToDeckBottom, destroyNexus, destroySpirit, emitEvent, findSpiritAny, resistanceAgainst, fireFieldEventTriggers, fireSummonSequence, fireSummonTrigger, fireTrigger, instanceSymbolCount, fireNexusDeployed, countEffectCounter, refreshSpirit, requestCardChoice, requestChoice, requestUpToChoice, requestActivationConfirm, resolveKoboOnBattleEnd, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveTargetChoice } from "../EffectModules"
-import { cardHasColor, cardNameContains, effectiveBp, instColors, hasGlobalConstraint, instBaseCost, instIsCombined, isTrashCardProtected, matchesCostFilter, checkAuraCondition, directAttackFilterOf, mustBeAttackTargetIds, battlers, instEffectsSuppressed, noteHeldKeyword } from "../../../../shared/rules"
+import { cardHasColor, cardHasFamily, cardNameContains, effectiveBp, instColors, hasGlobalConstraint, instBaseCost, instIsCombined, isTrashCardProtected, matchesCostFilter, checkAuraCondition, directAttackFilterOf, mustBeAttackTargetIds, battlers, instEffectsSuppressed, noteHeldKeyword } from "../../../../shared/rules"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
 import { braveCombineCandidates } from "../../../../shared/summon"
@@ -167,6 +168,16 @@ const endAttackStepHandler: ActionHandler<"endAttackStep"> = (ctx, action) => {
         return
 }
 
+const endTurnHandler: ActionHandler<"endTurn"> = (ctx, action) => {
+    const { state, owner, sourceName } = ctx
+    if (action.onlyOpponentTurn === true && owner === state.turnPlayer) {
+        log(state, `${sourceName}：自分のターンなのでターンを終了しない。`)
+        return
+    }
+    state.endTurnPending = true
+    log(state, `${sourceName}：このターンを終了させる。`)
+}
+
 const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
         // バトル中のみ有効：フラグを立て、バトル終了直後にターン終了処理側で強制実行する
@@ -304,10 +315,23 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
             return
         }
-        const dest = action.dest === "trash" ? "trash" : action.dest === "void" ? "void" : "reserve"
+        const guard = tegamotoLifeDamageGuardDecision(state, owner, opp, action, self, sourceName, chosenOption)
+        if (guard === "asked") return
+        if (guard === "guarded") {
+            if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
+            return
+        }
+        const dest =
+            action.dest === "trash"
+                ? "trash"
+                : action.dest === "void"
+                  ? "void"
+                  : opponentLifeDamageToVoid(state, opp)
+                    ? "redirectedVoid"
+                    : "reserve"
         const soulDecision = lifeSoulInclusionDecision(state, owner, opp, allowed, dest, action, self, sourceName, chosenOption)
         if (soulDecision === "asked") return
-        const { taken: dealt } = takeLifeCores(state, opp, allowed, dest, { soulFromLife: soulDecision })
+        const { taken: dealt, soulTaken } = takeLifeCores(state, opp, allowed, dest, { soulFromLife: soulDecision })
         if (dealt <= 0) {
             log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
             if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
@@ -316,11 +340,24 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
         recordLifeLoss(state, opp, dealt, self, "effect")
         // dest:"trash" はトラッシュ行き（リザーブと違い、そのままでは再利用されない。BS08機神獣インフェニット・ヴォルスLv3）
         // dest:"void" はボイド行き（ゲームから完全に取り除く。BS15-027虚天帝ホウオウガ）
-        if (action.dest === "trash") player.trashCores += dealt
-        else if (action.dest !== "void") player.reserve += dealt
+        // dest:"redirectedVoid" はリザーブ→ボイド振り替え（BS35-073。[ソウルコア]はボイドに置けずリザーブへ。Q22727・Q22728）
+        if (dest === "trash") player.trashCores += dealt
+        else if (dest === "redirectedVoid") {
+            if (soulTaken) player.reserve += 1
+        } else if (dest !== "void") player.reserve += dealt
+        const destLabel =
+            dest === "trash"
+                ? "トラッシュ"
+                : dest === "void"
+                  ? "ボイド"
+                  : dest === "redirectedVoid"
+                    ? soulTaken
+                        ? "ボイド（[ソウルコア]はリザーブ）"
+                        : "ボイド"
+                    : "リザーブ"
         log(
             state,
-            `${sourceName}：${player.name}のライフからコア${dealt}個を${action.dest === "trash" ? "トラッシュ" : action.dest === "void" ? "ボイド" : "リザーブ"}に置いた。（残りライフ${player.life}）`,
+            `${sourceName}：${player.name}のライフからコア${dealt}個を${destLabel}に置いた。（残りライフ${player.life}）`,
         )
         if (dealt > 0) emitEvent(state, { type: "lifeDamage", pid: opp, amount: dealt })
         if (player.life <= 0 && !state.winner && settleLifeZero(state, opp) === "lost") return
@@ -349,7 +386,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             const c = getCard(cardId)
             // colors 省略時は色を問わない（SD02-006 鼬の暗殺者ウィゼーブ）
             if (c.type !== "nexus" || placeDenial(cardId, false) !== null) return false
-            if (zone === "trash" && !trashTakeableByEffect(state, cardId)) return false
+            if (zone === "trash" && !trashTakeableByEffect(state, cardId, owner)) return false
             if (action.nameContains !== undefined && !c.name.includes(action.nameContains)) return false
             return action.colors === undefined || action.colors.some((col) => cardHasColor(c, col))
         }
@@ -974,7 +1011,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
                 // 「〜まで」「〜できる」だけが選ばずに終われる。【オンステージ】のような必須の1枚は候補がある限り選ばせる
                 const optionalPick = action.upTo === true || action.declinable === true || action.cancelable === true
                 const matchesInZone = (candidateId: string, zone: SummonZone): boolean =>
-                    (zone !== "trash" || !isTrashCardProtected(candidateId, state)) && matchesCardId(candidateId, zone)
+                    (zone !== "trash" || !isTrashCardProtected(candidateId, state, owner)) && matchesCardId(candidateId, zone)
                 const indicesInZone = (zone: SummonZone): number[] => {
                     const cards = summonZoneCards(state, owner, zone)
                     const idxs: number[] = []
@@ -1313,10 +1350,7 @@ const summonBatchPaidInternalHandler: ActionHandler<"summonBatchPaidInternal"> =
     const matchesCardId = (candidateId: string): boolean => {
         const candidate = getCard(candidateId)
         if (candidate.type !== "spirit") return false
-        if (action.familyFilter !== undefined) {
-            const wanted = Array.isArray(action.familyFilter) ? action.familyFilter : [action.familyFilter]
-            if (!wanted.some((f) => candidate.family.includes(f))) return false
-        }
+        if (action.familyFilter !== undefined && !cardHasFamily(state, owner, candidate, action.familyFilter)) return false
         const cf = action.costFilter
         if (!matchesCostFilter(zoneCardCostAs(state, owner, candidate, "hand") ?? candidate.cost, typeof cf === "number" ? { in: [cf] } : cf)) return false
         return summonDenial(state, { pid: owner, cardId: candidateId, from: "hand", cause: "effect", paid: true }) === null
@@ -1331,8 +1365,8 @@ const summonSequenceHandler: ActionHandler<"summonSequence"> = (ctx, action) => 
     if (!self) return
     // triggerOnly：召喚時と「召喚されたとき」の列が止まったあと、召喚時だけを再開する
     if (action.tail) finishSummonSequence(state, owner, self, action.tail)
-    else if (action.triggerOnly) fireSummonTrigger(state, owner, self, action.byFushi === true, undefined, action.byBurst === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true)
-    else fireSummonSequence(state, owner, self, action.byFushi === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.bySokuAction === true, action.soulCoreTrashed === true)
+    else if (action.triggerOnly) fireSummonTrigger(state, owner, self, action.byFushi === true, undefined, action.byBurst === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.paidOriginalCost === true)
+    else fireSummonSequence(state, owner, self, action.byFushi === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.bySokuAction === true, action.soulCoreTrashed === true, action.flashSummonEffectId, action.paidOriginalCost === true)
 }
 
 const summonBatchFlushHandler: ActionHandler<"summonBatchFlush"> = (ctx) => {
@@ -1346,7 +1380,7 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, sourceCardId, srcColors, srcType, targetInstanceId } = ctx
     const battle = state.battle
     if (action.designatedId !== undefined && action.confirmed) {
-        if (!self || !battle || battle.blockerInstanceId !== null || battle.directedTargetInstanceId !== undefined || battle.attackerInstanceId !== self.instanceId) return
+        if (!self || !battle || battle.blockerInstanceId !== null || (!action.allowRedesignate && battle.directedTargetInstanceId !== undefined) || battle.attackerInstanceId !== self.instanceId) return
         const target = battlers(state.players[opp]).find((c) => c.instanceId === action.designatedId)
         if (!target) return
         battle.directed = true
@@ -1356,7 +1390,7 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
         log(state, `${state.players[owner].name}の${getCard(self.cardId).name}は${getCard(target.cardId).name}を指定してアタックする。`)
         return
     }
-    if (!self || !battle || battle.blockerInstanceId !== null || battle.directedTargetInstanceId !== undefined || battle.attackerInstanceId !== self.instanceId) {
+    if (!self || !battle || battle.blockerInstanceId !== null || (!action.allowRedesignate && battle.directedTargetInstanceId !== undefined) || battle.attackerInstanceId !== self.instanceId) {
         log(state, `${sourceName}：指定してアタックする相手を立てられなかった。`)
         return
     }
@@ -1482,7 +1516,7 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
                 owner,
                 `${sourceName}：指定してアタックする相手のスピリットを選んでください`,
                 candidates.map((c) => c.instanceId),
-                { type: "directAttack", constraint: action.constraint, ...(action.condition !== undefined ? { condition: action.condition } : {}), ...(action.then ? { then: action.then } : {}) },
+                { type: "directAttack", constraint: action.constraint, ...(action.condition !== undefined ? { condition: action.condition } : {}), ...(action.allowRedesignate ? { allowRedesignate: true as const } : {}), ...(action.then ? { then: action.then } : {}) },
                 self,
             )
         }
@@ -1650,7 +1684,7 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
 }
 
 // BS12-X01 金牛龍神ドラゴニック・タウラス：onBlocked（self=アタッカー、targetInstanceId=ブロッカー）で解決する。
-// シンボル数の差ぶん、相手のライフのコアを相手のリザーブへ置く（lifeCrushへ委譲）
+// シンボル数の差ぶん、相手のライフのコアを相手のリザーブ（dest 指定時はトラッシュ／ボイド）へ置く（lifeCrushへ委譲）
 const lifeCoresBySymbolDiffHandler: ActionHandler<"lifeCoresBySymbolDiff"> = (ctx, action) => {
     const { state, self, sourceName, targetInstanceId } = ctx
     if (!self || targetInstanceId === undefined) {
@@ -1668,7 +1702,7 @@ const lifeCoresBySymbolDiffHandler: ActionHandler<"lifeCoresBySymbolDiff"> = (ct
         log(state, `${sourceName}：シンボルの数で上回っていないため発動しなかった。`)
         return
     }
-    lifeCrushHandler(ctx, { type: "lifeCrush", count: diff })
+    lifeCrushHandler(ctx, { type: "lifeCrush", count: diff, ...(action.dest !== undefined ? { dest: action.dest } : {}) })
 }
 
 const TREAT_AS_UNBLOCKED_LABEL = {
@@ -1677,12 +1711,14 @@ const TREAT_AS_UNBLOCKED_LABEL = {
     levelAtLeastBlocker: "ブロックした相手と同じLv以下なら、ブロックされなかったものとして扱う。",
 } as const
 
-const treatAsUnblockedLabel = (when: "always" | "blockerLevel1" | "levelAtLeastBlocker" | { blockerMaxBp: number } | { blockerMaxLevel: number } | { blockerBpBelowSelf: true }): string =>
+const treatAsUnblockedLabel = (when: "always" | "blockerLevel1" | "levelAtLeastBlocker" | { blockerMaxBp: number } | { blockerMaxLevel: number } | { blockerMinCost: number } | { blockerBpBelowSelf: true }): string =>
     typeof when === "object"
         ? "blockerMaxBp" in when
             ? `BP${when.blockerMaxBp}以下のスピリットにブロックされても、ブロックされなかったものとして扱う。`
             : "blockerMaxLevel" in when
             ? `Lv${when.blockerMaxLevel}以下のスピリットにブロックされても、ブロックされなかったものとして扱う。`
+            : "blockerMinCost" in when
+            ? `コスト${when.blockerMinCost}以上のスピリット/アルティメットにブロックされても、ブロックされなかったものとして扱う。`
             : "このスピリットよりBPの低いスピリットにブロックされても、ブロックされなかったものとして扱う。"
         : TREAT_AS_UNBLOCKED_LABEL[when]
 
@@ -1798,6 +1834,7 @@ const handlers = {
     extraAttackStep: extraAttackStepHandler,
     extraTurnSteps: extraTurnStepsHandler,
     endAttackStep: endAttackStepHandler,
+    endTurn: endTurnHandler,
     endAttackStepAfterBattle: endAttackStepAfterBattleHandler,
     swapBattler: swapBattlerHandler,
     lifeCrush: lifeCrushHandler,

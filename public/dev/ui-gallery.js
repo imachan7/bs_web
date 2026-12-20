@@ -3563,6 +3563,54 @@ const SCENES = [
       { id: "imajinBothRested2", name: "30j 異魔神ブレイヴ（左右に2体・両方疲労・画像あり）", board: bothRested2Board, run: (c) => inspectImajin(c, "左右2体両疲労(絵)", { dual: true }) },
     ]
   })(),
+  // 【アクセル】メインステップで召喚とアクセルの両方ができるとき、カードを押すと両方選べる（PC 確認欄／スマホ下ドック >= 44px）
+  {
+    id: "accelHand",
+    name: "31 【アクセル】BS37-004 スピノスレッガー（メインステップで召喚／アクセル両選択）",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["BS37-004", GRIP], field: { spirits: spirits(2, 0, 2), nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const card = c.A.querySelector('#hand .card[data-card-id="BS37-004"]')
+      if (!card) throw new Error("手札に BS37-004 が無い")
+      if (!card.classList.contains("usable")) throw new Error(`BS37-004 が usable になっていない: ${card.className}`)
+      await clickSel(c.A, '#hand .card[data-card-id="BS37-004"]', 500)
+      if (isMobile(c)) {
+        await waitSel(c.A, "#card-dock-buttons button")
+        const btns = [...c.A.querySelectorAll("#card-dock-buttons button")].filter(vis)
+        const labels = btns.map((b) => (b.textContent || "").trim())
+        if (!labels.some((l) => l.includes("召喚"))) throw new Error(`スマホドックに「召喚」が無い: ${labels.join(", ")}`)
+        if (!labels.some((l) => l.includes("アクセルを使う"))) throw new Error(`スマホドックに「アクセルを使う」が無い: ${labels.join(", ")}`)
+        for (const b of btns) {
+          const h = b.getBoundingClientRect().height
+          if (h < 44) throw new Error(`スマホドックボタンの高さが44px未満: ${b.textContent}=${h}px`)
+        }
+        c.notes.push(`スマホドック OK（${labels.join(" / ")}、高さ>=44px）`)
+      } else {
+        await find(c.A, "召喚する", "#choice-options button")
+        await find(c.A, "アクセルを使う", "#choice-options button")
+        c.notes.push("PC確認欄：召喚する / アクセルを使う OK")
+      }
+    },
+  },
+  // 手元のカードの使い方（tegamotoUsageOptions）。手元のマジックをメインで使う／手元の BS37-026 を相手のアタックステップのフラッシュで召喚する
+  {
+    id: "tegamotoMagic",
+    name: "31b 手元のマジック BS01-123 をメインステップで使う",
+    board: () => ({ me: base({ reserve: 6, tegamoto: ["BS01-123"], field: { spirits: spirits(2, 0, 2), nexuses: [] } }), opp: base() }),
+    run: async (c) => { await clickSel(c.A, "#mat-tegamoto-self", 600) },
+  },
+  {
+    id: "tegamotoFlashSummon",
+    name: "31c 手元の BS37-026 を相手のアタックステップのフラッシュで召喚（リザーブだけで払う）",
+    turn: "opp", phase: "attack",
+    board: () => ({ me: base({ reserve: 6, tegamoto: ["BS37-026"], field: { spirits: spirits(2, 0, 2), nexuses: [] } }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await clickSel(c.A, "#mat-tegamoto-self", 600)
+    },
+  },
 ]
 
 async function run1062Brave(c, prefix) {

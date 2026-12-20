@@ -229,6 +229,7 @@ export interface DestroyContext {
     sourcePid?: PlayerId // 破壊を引き起こした効果の持ち主（相手の効果による破壊か判定する）
     sourceType?: CardType
     extraSourceTypes?: CardType[] // スピリットカードをマジックとして使用した効果（sourceType:"magic"）の元の種別（["spirit"]）。「スピリットの効果で破壊されたとき」等の判定（effectSourceTypeMatches）が破壊待機を挟んでも読めるよう文脈に載せて運ぶ（BS32-X05 C）
+    usedVia?: string // 効果の発揮経路（"accel"＝【アクセル】等。destroyedByOwnEffect の判定が破壊待機を挟んでも読めるよう運ぶ。BS37-016）
     trashedCount?: number // この破壊で実際にトラッシュへ置かれた体数（removal.ts の commitPendingDestruction が数える。手札へ戻った個体・トークンは数えない。BS22-073 Q25205）
     ownerAction?: true // 消滅（deplete）限定：持ち主自身の行動（コストの支払い・コアの手動移動・【転召】）で維持コアを割った。待機に ownerAction として載り、anySpiritVanished の vanishedBy:"ownerAction" が読む
     byAwaken?: true // 消滅（deplete）限定：【覚醒】のコア移動で維持コアを割った（Q5512）
@@ -322,6 +323,7 @@ export interface BattleState {
     // 効果文が「どれか1体とだけバトルする」なので、BP比較・破壊・バトル終了の処理は blockerInstanceId だけを見る
     // （既存の処理に手を入れずに済ませるための形。BS10-X03巨蟹武神キャンサード）
     directed: boolean // 指定アタックか（canDirectAttack。通常アタックは false）
+    blockedByDirectedTarget?: true // 指定アタックの指定先によるブロックが成立したか（onBattleEnd の condition.blockedByDirectedTarget が読む。BS35-009-1）
     directedTargetInstanceId?: string // 指定アタックで指定された相手スピリット。**アタック宣言の時点ではまだブロックは確定しない**（アタック時効果と【バースト】をすべて解決した後に確定する。2026-09-06 ユーザー確認）。GameEngine.doPass がフラッシュ①を閉じる時点で finishBlockDeclaration へ渡し、正規のブロック宣言として成立させる（疲労状態でも成立する＝『ブロック時』効果は発揮する）。指定先が場を離れた／耐性を得た／アタッカーが効果を失った場合は何もせず、通常のアタックに戻る
     directedCoTargetInstanceId?: string // 2体まで指定する指定アタック（真・連刃等）の2体目
     directedMinLevel?: number // 指定アタック発揮後にLvがこれを下回ったらブロック確定前に無効になる（Q5726）
@@ -331,7 +333,7 @@ export interface BattleState {
     skipBpCompare?: true // 器AV：バトル解決時にBP比較（とその結果の破壊）自体を飛ばす。outcomeが"none"になり、勝敗判定・onBattleWin/onBattleLose・fireBattleWonTriggersは発火しない。【呪撃】・endBattleDestroy等のBP比較に依らない処理はそのまま動く（BS13-082ペガサスフラップ）
     battleEndedFired?: 1 | 2 // fieldEvent:"battleEnded" の1バトル1回ガード（1＝ターン側発火済み、2＝両者発火済み）
     usedMagicCardIds?: { p1: string[]; p2: string[] } // このバトル中に使用されたマジックのcardId（光芒用）
-    treatAsUnblocked?: ("always" | "blockerLevel1" | "levelAtLeastBlocker" | { blockerMaxBp: number } | { blockerMaxLevel: number } | { blockerBpBelowSelf: true; selfInstanceId: string })[] // バトルの解決で条件を満たせば、BPを比べずブロックされなかったものとして扱う（action treatAsUnblocked）。blockerBpBelowSelf の selfInstanceId は置くときに発生源を埋める
+    treatAsUnblocked?: ("always" | "blockerLevel1" | "levelAtLeastBlocker" | { blockerMaxBp: number } | { blockerMaxLevel: number } | { blockerMinCost: number } | { blockerBpBelowSelf: true; selfInstanceId: string })[] // バトルの解決で条件を満たせば、BPを比べずブロックされなかったものとして扱う（action treatAsUnblocked）。blockerBpBelowSelf の selfInstanceId は置くときに発生源を埋める
     // oncePerBattle 指定の magicFreeGrant / magicRepeatGrant を、このバトルで既に使い切った発生源のinstanceId
     // （BS07大天使イスフィール＝無償で使えるのは「1枚」だけ）。**無償化と再発揮で別リストに分ける**のは
     // 消費点が違うため: 無償化は resolveMagic の冒頭（コスト判定はその手前で済んでいる）、
@@ -363,6 +365,10 @@ export interface BattleState {
     uTriggerHitters?: string[]
     // アタック宣言時に attackStepEndPrevented ルールの attackerFilter を評価した結果、このバトル中の効果によるアタックステップ終了が禁じられるプレイヤー
     attackStepEndPreventedFor?: PlayerId[]
+    // このバトル中に、各プレイヤーの効果またはBP比べで破壊され実際にトラッシュへ置かれたスピリット/アルティメットの総数（ブレイヴ・消滅・手札戻し・場残りは数えない。BS39-X01【炎走破】Q6275〜6281）
+    destroyedBattlersBy?: { p1: number; p2: number }
+    // 【突進】（BS36-X06。Q5954〜Q5969）。最初の指定ブロック成立で active:true になり、ブロッカー破壊の列で次の指定先（nextTargetId）を控え、タイミング終了後にブロック宣言へ戻す
+    tosshin?: { attackerInstanceId: string; sourceColors: Color[]; active: boolean; nextTargetId?: string }
 }
 
 // バトル参加者のブロッカー全員（【連刃】の2体目を含む）。参加者を読む場所はここを通す
@@ -384,7 +390,7 @@ export type TimedRecord = {
         | { kind: "battle" } // このバトルの解決方法（比べるもの・勝敗の逆転）。until は "battle"（「このターンの間」なら "turn"＝以後のバトルすべて）
         | { kind: "braveHost"; braveInstanceId: string } // そのブレイヴがいま合体しているホスト。読むたびに引き直す（分離したら誰にも当たらない）
         | { kind: "nextAttack"; pid: PlayerId; filter: ResolvedTargetFilter } // 次にアタックする指定条件の1体に付与する予約（consumeNextAttackTimedEffects が消費する）
-    until: "turn" | "battle" | "attack" | "nextRefresh" | "nextOpponentRefreshEnd" | "nextOpponentAttackStep" | "step" | "firstAttack" | "firstAttackBattle" | "beforeBlock" | "effect" // effect＝一番外側の効果の解決が終わる（選択待ちで止まっていない）ときに消える（resolveAction）。 firstAttackBattle＝このターンの最初のアタックのバトルの間だけ効き、バトル終了かターン終了で消える（BSC22-134-1）。 beforeBlock＝そのアタックのブロック宣言前のフラッシュの間だけ効く（ブロックが宣言されたら効かなくなり、バトル終了で消える）。 step＝いまのステップの終わりで消える（PhaseManager.endStepScoped）。attack＝対象の個体がアタックしたバトルの終了かターン終了の早い方で消える（「ターンに1回」）。nextRefresh＝ターン終了では消えず、対象のプレイヤー（個体なら持ち主）の次のリフレッシュステップで使って消える。nextOpponentRefreshEnd＝ターン終了では消えず、記録を置いた側（ownerPid）の相手の次のリフレッシュステップ終了時に消える（ステップ回復・効果回復の両方を止める。追加のリフレッシュも1回に数える）。nextOpponentAttackStep＝ターン終了では消えず、記録を置いた側（ownerPid）の相手のアタックステップ開始時に消える
+    until: "turn" | "battle" | "attack" | "nextRefresh" | "nextOpponentRefreshEnd" | "nextOpponentAttackStep" | "nextOwnStart" | "step" | "firstAttack" | "firstAttackBattle" | "beforeBlock" | "effect" // effect＝一番外側の効果の解決が終わる（選択待ちで止まっていない）ときに消える（resolveAction）。 firstAttackBattle＝このターンの最初のアタックのバトルの間だけ効き、バトル終了かターン終了で消える（BSC22-134-1）。 beforeBlock＝そのアタックのブロック宣言前のフラッシュの間だけ効く（ブロックが宣言されたら効かなくなり、バトル終了で消える）。 step＝いまのステップの終わりで消える（PhaseManager.endStepScoped）。attack＝対象の個体がアタックしたバトルの終了かターン終了の早い方で消える（「ターンに1回」）。nextRefresh＝ターン終了では消えず、対象のプレイヤー（個体なら持ち主）の次のリフレッシュステップで使って消える。nextOpponentRefreshEnd＝ターン終了では消えず、記録を置いた側（ownerPid）の相手の次のリフレッシュステップ終了時に消える（ステップ回復・効果回復の両方を止める。追加のリフレッシュも1回に数える）。nextOpponentAttackStep＝ターン終了では消えず、記録を置いた側（ownerPid）の相手のアタックステップ開始時に消える。nextOwnStart＝ターン終了では消えず、記録を置いた側（ownerPid）の次のスタートステップ開始時に消える（BS39-RVX02）
     ownerPid: PlayerId
     sourceInstanceId?: string // 発生源が場を離れたら効かなくなる記録だけが付ける（braveBpBonusZero）。blockCost の記録は、コストの破壊を起こした効果の発生源として持つ（GameEngine.destroyBlockToll が DestroyContext へ渡す）
     sourceCardId?: string // 発生源のカードID（immuneToEffects の発生源カード名例外の判定に使う）
@@ -416,7 +422,7 @@ export type PlayerRuleDef =
     | { type: "handReductionVoidForPid"; cardType?: CardType; keywordExclude?: Keyword } // 手札にある、cardType が一致し keywordExclude を持たないカードすべての軽減シンボルを無いものとして扱う（BS19-078「相手の手札にある【連鎖】を持たないマジックカードすべての軽減シンボルすべてを無いものとして扱う」）
     | { type: "noDeckMill"; by?: "any" | "opponent" } // このターンの間デッキが破棄されない。by:"opponent" は相手の効果による破棄だけ止める（BS13-034）。既定は any
     | { type: "noBurstSpiritSummonForPid" } // バースト効果でスピリットを召喚できない（バーストの発動自体は止めない。ブレイヴは対象外）
-    | { type: "cantSummonByCostForPid"; maxCost: number; cardTypes: CardType[] } // このターンの間、現在のコストが maxCost 以下の cardTypes を召喚できない（BS33-004-1）。コストは印刷値でなく召喚する時点の値（Q5500・Q5501）。判定は shared/cost.ts の cantSummonByCostDenial、入口は summonGate.summonDenial
+    | { type: "cantSummonByCostForPid"; maxCost?: number; cardTypes: CardType[] } // 現在のコストが maxCost 以下の cardTypes を召喚できない（BS33-004-1。maxCost 省略時はコストを問わず cardTypes の召喚を禁じる。BS39-RVX02）。コストは印刷値でなく召喚する時点の値（Q5500・Q5501）。判定は shared/cost.ts の cantSummonByCostDenial、入口は summonGate.summonDenial
     | { type: "noBurstEffectForPid"; cost?: { min: number; max: number }; declared?: "match" } // バースト効果の解決だけが飛ぶ（発動は成立し、カードはトラッシュへ行く。誘発も起きる）。cost は印刷コストで比べ、省略時はすべてのバースト。declared は declare の then の中だけ（cost に置き換わる）
     | { type: "cantUseMagicForPid"; colors?: Color[] | "event"; allowColors?: "opponentFieldSymbols"; costs?: number[] | "ownerRestedNexuses"; declared?: "match" } // allowColors は、掛かった側のフィールドにシンボルを持つ色のマジックだけ使える（使うたびに見る）。costs は印刷コストが一致するマジックを禁じ、"ownerRestedNexuses" は掛けた側の疲労状態のネクサスのコストを使うたびに集める。declared は declare の then の中だけ（costs に置き換わる）。手札・手元・トラッシュなどどこからでも、その色をいずれか持つマジックを使用できない。"event"は置く時点で、直前に召喚時効果を発揮したカードの色すべてに解く（timedEffect.ts）
     | { type: "effectTaxForPid"; on: "magic" | "burst"; cost: EffectAction; source?: string } // 課された側が使うマジック／発動するバーストの効果は、cost を支払わなければ発揮できない（使用・発動は成立する。effectTax.ts）。source は確認文に出す税の発生源名で、timedEffect が置くときに埋める（カードデータには書かない）
@@ -424,7 +430,7 @@ export type PlayerRuleDef =
     | { type: "negateOwnBlockConstraintForPid" } // このプレイヤーのスピリットすべての『ブロックできない』効果をこのターンの間無効にする（後から出た個体にも効く。アルティメットは対象外。BSC22-119）
     | { type: "cantAttackByCostForPid"; costs: number[]; minCost?: number } // このプレイヤーのスピリットのうち、コストが配列のいずれかと一致するものはアタックできない（ブロックは可。globalConstraint opponentCantAttackByCost の期間つき版）
     | { type: "trashCardAsEx"; cardId: string; color: Color } // トラッシュにある cardId の1枚のシンボル1つを color のEXシンボルとして扱う（寿命 step。《継召》の除外候補になる。26RBS03-X04）
-    | { type: "noBurstActivation"; byEvent?: BurstEvent } // このプレイヤーはバーストを発動できない（セットは残る。判定は fireBurstOnEvent）。byEvent＝そのバースト条件（【自分のライフ減少後】等）のバーストだけ
+    | { type: "noBurstActivation"; byEvent?: BurstEvent; whileOwnAttackerMatches?: ResolvedTargetFilter } // このプレイヤーはバーストを発動できない（セットは残る。判定は burstActivationBlocked）。byEvent＝そのバースト条件（【自分のライフ減少後】等）のバーストだけ。whileOwnAttackerMatches＝記録を置いた側の、フィルタに合うスピリットがアタックしている間だけ（BS37-074 Q20582。発生源が場を離れても記録の寿命の間は効く）
     | { type: "attackBlockSelfCoreToVoidToll"; count?: number; kinds?: ("spirit" | "ultimate")[] } // プレイヤーと個体の両方を対象にし、効果を受けない個体はコアをボイドに置けず宣言不可（Q25451）
     | { type: "treatSoulCorePaidToTrashForPid"; nameContains: string } // このターンの間、カード名に nameContains を含む自分のスピリットすべての効果の pay（moveSoulCore to:"trash"）を、実際にソウルコアを動かさずにトラッシュに置いたものとして発揮できる（後から場に出た個体にも効く。Q22713）
     | { type: "attackStepEndPrevented"; byEffectOf: "opponent"; attackerFilter?: ResolvedTargetFilter } // このターンの間、attackerFilter に合うスピリット/アルティメットがアタックしたとき、byEffectOf 側の効果によってアタックステップを終了できない（BS34-070-2）

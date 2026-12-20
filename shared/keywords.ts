@@ -56,12 +56,18 @@ export const KEYWORD_REGISTRY = {
     burstTensho: { label: "バースト転召", grant: "labelOnly", vfx: { caption: "バースト継承召喚", color: "#D95A3A", style: "soul" } },
     // 26系。triggered（onBattleEnd）の keyword ラベル
     chimei: { label: "地鳴", grant: "labelOnly", labeled: true, vfx: { caption: "大地振動", color: "#B87A3A", style: "clash" } },
+    // 挙動は triggered（onAttack/onBlock・封印中・疲労相手スピ1手札戻しでライフ1減＋ボイド1ずつ神皇/十冠。Q16832〜Q16834）
+    choyaku: { label: "跳躍", grant: "labelOnly", labeled: true, vfx: { caption: "バウンスでライフ減＆コアブースト", color: "#5EB870", style: "speed" } },
     // 宣言レコードを持つが Lv 条件を尊重するため labeled:true
     clash: { label: "激突", grant: "engine", labeled: true, vfx: { caption: "相手は可能ならブロック", color: "#D9432F", style: "clash" } },
     // BS14-062 等の参照側のみ（所持カードはプールに存在しない）
     daifunsai: { label: "大粉砕", grant: "paired", vfx: { caption: "大規模デッキ破棄", color: "#3695E6", style: "crush" } },
     // BS27。triggered（onBattleStart）の placeUnder＋keywordCountBonus（keywords/dokuba.ts）
     dokuba: { label: "毒刃", grant: "labelOnly", labeled: true, vfx: { caption: "相手の下に札を仕込む", color: "#8A4FBF", style: "ambush" } },
+    // 挙動は globalConstraint（battleLockWhileBattling lock:"handCards"、braveBothSlots 神皇）と CP01 の consecutiveAttack。表示だけの印
+    doubleDrive: { label: "ダブルドライブ", grant: "labelOnly", labeled: true, vfx: { caption: "左右に神皇が合体しているときの効果", color: "#C9A227", style: "speed" } },
+    // 挙動は triggered（destroy＋directAttack→atBattleEnd onlyIfBlocked の lifeCrush destroyedThisBattle。Q6272）
+    ensouha: { label: "炎走破", grant: "labelOnly", labeled: true, vfx: { caption: "破壊＆指定アタック後にライフ減少", color: "#E05232", style: "crush" } },
     // 26系。activated（main）の keyword ラベル（summonedBy:"fchange"）
     fchange: { label: "Fチェンジ", grant: "labelOnly", labeled: true, vfx: { caption: "フラッシュ交代", color: "#D4A64A", style: "speed" } },
     // 挙動は triggered（onAttack/onBlock）の sequence（revealOpen→moveCards exhausted summonedBy:"friend"。#1557）
@@ -71,6 +77,8 @@ export const KEYWORD_REGISTRY = {
     fushi: { label: "不死", grant: "labelOnly", vfx: { caption: "トラッシュからの蘇生", color: "#8C4CC2", style: "soul" } },
     // 挙動は moveSoulCore to:"life"（Q988）＋keywords/fuuin.ts（#1503）。派生《神速封印》等もこのラベル（Q992）
     fuuin: { label: "封印", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアをライフに置く", color: "#E6A635", style: "soul" } },
+    // 挙動は triggered（onAttack/onBlock）の godatsu（keywords/godatsu.ts。Q6299〜Q6304）
+    godatsu: { label: "強奪", grant: "labelOnly", labeled: true, vfx: { caption: "相手の手札のマジックを奪って発揮", color: "#2F80C7", style: "ambush" } },
     // BS12。【装甲】とは別枠（KEYWORD_INCLUDES に入れない。2026-09-03 ユーザー確認）。ブレイヴ効果も防ぐ
     heavyArmor: { label: "重装甲", grant: "engine", vfx: { caption: "指定色の効果完全無効", color: "#DCE6EF", style: "shield" } },
     // 封印中のアタック時に blockableWhileRested 付与＋バトル終了時に1コスト支払いで回復（Q5829・Q5830）
@@ -107,6 +115,10 @@ export const KEYWORD_REGISTRY = {
     myUnit: { label: "マイユニット", grant: "labelOnly", labeled: true, vfx: { caption: "隣に並べて発揮", color: "#E0679A", style: "radiance" } },
     // 起動効果（activated の attackInstead）に付ける
     onstage: { label: "オンステージ", grant: "labelOnly", labeled: true, vfx: { caption: "入れ替えて召喚", color: "#D4A64A", style: "speed" } },
+    // 挙動は activated（flashBattle・1コスト支払いで神皇1回復＋fromMaxCoresSelf 動的ブロック不可。Q6288〜Q6290）
+    raihishou: { label: "雷飛翔", grant: "labelOnly", labeled: true, vfx: { caption: "1コストで神皇回復＆ブロック不可", color: "#5EB870", style: "speed" } },
+    // 挙動は flashSummonFromHand（costAs:4, payment:"normal", condition.soulCoreIn。Q6287・Q6291）
+    raishinsoku: { label: "雷神速", grant: "labelOnly", labeled: true, vfx: { caption: "封印時・コスト4で急襲召喚", color: "#36C269", style: "ambush" } },
     // 26系。activated（flash）の openAwakenMode
     reawaken: { label: "Re覚醒", grant: "labelOnly", vfx: { caption: "再覚醒", color: "#D95638", style: "awaken" } },
     // BS31-X01。挙動は triggered の pay→action:"renjin"
@@ -136,6 +148,8 @@ export const KEYWORD_REGISTRY = {
     soloPart: { label: "ソロパート", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアで同名を守る", color: "#E0679A", style: "shield" } },
     // 26系。triggered（onSummon）の keyword ラベル
     soryo: { label: "操霊", grant: "labelOnly", labeled: true, vfx: { caption: "冥界の霊力操作", color: "#8A4EC2", style: "curse" } },
+    // 挙動は keywords/souha.ts（directAttack→atBattleEnd onlyIfBlocked requireGrantActive の lifeCrush selfSymbols。Q16800〜Q16805）
+    souha: { label: "走破", grant: "labelOnly", labeled: true, vfx: { caption: "指定アタック後にシンボル数ぶんライフ減少", color: "#E05232", style: "crush" } },
     // BS33。挙動は pay moveSoulCore to:"removed"＋keywords/soulDrive.ts（ownKeywordActivated）
     soulDrive: { label: "ソウルドライブ", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアを除外して発揮", color: "#E6A635", style: "soul" } },
     // Q16765：通常コア不可／Q16766：【神速】としては扱わない
@@ -146,9 +160,13 @@ export const KEYWORD_REGISTRY = {
     superArmor: { label: "超装甲", grant: "engine", vfx: { caption: "指定色の効果無効（アルティメット込み）", color: "#EDF3F8", style: "shield" } },
     // 【覚醒】とは別枠だが「【覚醒】を持つ」参照には含まれる（2026-08-25 ユーザー確認。KEYWORD_INCLUDES）
     superAwaken: { label: "超覚醒", grant: "engine", vfx: { caption: "コア集結・回復", color: "#E6A635", style: "awaken" } },
+    // BS36（Q5950）。【装甲】【重装甲】【超装甲】とは別枠。相手の指定色の全カード種別（スピリット/アルティメット/ブレイヴ/ネクサス/マジック）の効果を受けない
+    superHeavyArmor: { label: "超重装甲", grant: "engine", vfx: { caption: "指定色の全効果無効", color: "#F2F7FB", style: "shield" } },
     // 転召の判定はカード静的エントリのみ
     tensho: { label: "転召", grant: "labelOnly", vfx: { caption: "魂の継承召喚", color: "#C78B36", style: "soul" } },
-    // マジックは kind:"magic" timing:"triggerCounter"、ブレイヴは kind:"braveTriggerCounter" に付与
+    // 挙動は action:"tosshin"（keywords/tosshin.ts）。最低コスト相手スピリットへの指定アタック＋ブロッカー破壊時の連鎖ブロック（Q5954〜Q5969）
+    tosshin: { label: "突進", grant: "labelOnly", labeled: true, vfx: { caption: "最低コストを指定し連鎖ブロック", color: "#2F80C7", style: "clash" } },
+    // マジックは kind:"magic" timing:"triggerCounter"、スピリット／ブレイヴは kind:"triggerCounterSummon" に付与
     triggerCounter: { label: "トリガーカウンター", grant: "labelOnly", labeled: true, vfx: { caption: "ヒットに割り込む", color: "#D4A64A", style: "speed" } },
     // BS28。挙動は keywords/burst.ts
     uHand: { label: "Uハンド", grant: "labelOnly", vfx: { caption: "手札からバースト発動", color: "#E6A635", style: "awaken" } },

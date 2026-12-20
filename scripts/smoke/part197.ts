@@ -181,8 +181,10 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 const braveCard = CARDS.find((c) => c.type === "brave" && (c.effects ?? []).length === 0 && (c.braveCondition?.minCost ?? 0) <= (subjectCard.cost ?? 0))
                 if (braveCard) put(s, "p1", braveCard, coresFor(braveCard, 1))
             }
-            if (entryActJson.includes('"selfBraveCount"')) {
-                const braveCard = CARDS.find((c) => c.type === "brave" && (c.effects ?? []).length === 0 && (c.braveCondition?.minCost ?? 0) <= (subjectCard.cost ?? 0))
+            if (entryActJson.includes('"selfBraveCount"') || ((entry["subjectFilter"] ?? {}) as Record<string, unknown>)["combined"] === true) {
+                const braveCard =
+                    CARDS.find((c) => c.type === "brave" && (c.effects ?? []).length === 0 && (c.braveCondition?.minCost ?? 0) <= (subjectCard.cost ?? 0)) ??
+                    CARDS.find((c) => c.type === "brave")
                 if (braveCard) {
                     const brave = createInstance(braveCard.cardId, s.turn, 0)
                     s.players[subjectPid].field.combinedBraves.push(brave)
@@ -485,7 +487,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 : undefined
             const causeInfo0 = bpZeroInfo ?? (event === "ownLifeDamaged" || event === "ownLifeLost"
                 ? { lifeReduced: 2, ...(entry["byOpponentEffectOnly"] === true ? { lifeLossCause: { pid: "p2" as PlayerId, kind: "effect" as const } } : {}) }
-                : event === "opponentSpiritExhaustedByOwnSpiritEffect"
+                : event === "opponentSpiritExhaustedByOwnSpiritEffect" || (event === "opponentDrewByEffect" && entry["sourceTypes"] !== undefined)
                 ? { causeType: ((entry["sourceTypes"] as string[] | undefined)?.[0] ?? "spirit") as never }
                 : entry["refreshSourceTypeFilter"] !== undefined
                 ? { refreshSourceType: ((entry["refreshSourceTypeFilter"] as string[])[0] ?? "spirit") as never }
@@ -515,10 +517,12 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                       }
                     : undefined
             const dbe = entry["destroyedByOwnEffect"] as { sourceType?: string; sourceTypes?: string[]; sourceFamily?: string | string[] } | undefined
+            const dbeWant = dbe?.sourceTypes?.[0] ?? dbe?.sourceType
             const destroyedByOwnEffectInfo = dbe !== undefined
                 ? {
                       byOwnEffect: true as const,
-                      ownEffectSourceType: (dbe.sourceTypes?.[0] ?? dbe.sourceType ?? "spirit") as never,
+                      ownEffectSourceType: (dbeWant === "accel" ? "spirit" : dbeWant ?? "spirit") as never,
+                      ...(dbeWant === "accel" ? { ownEffectUsedVia: "accel", causeUsedVia: "accel" } : {}),
                       ...(dbe.sourceFamily !== undefined
                           ? { ownEffectSourceFamilies: Array.isArray(dbe.sourceFamily) ? dbe.sourceFamily : [dbe.sourceFamily] }
                           : {}),
@@ -633,13 +637,17 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 const causeInfo7 = firstSummonInfo ? { ...causeInfo6, ...firstSummonInfo } : causeInfo6
                 const byAnyEffectInfo = entry["byAnyEffectOnly"] === true ? { causePid: "p2" as const } : undefined
                 const summonedTargetInfo = entry["summonedSpiritAsTarget"] === true ? { sourceInstanceId: fireSubject.inst.instanceId } : undefined
-                const causeInfo8 = { ...causeInfo7, ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(summonedTargetInfo ?? {}) }
+                const anyHandInfo = event === "anyHandAdded" ? { gainerPid: "p2" as const, handCountAfter: Math.max(s.players.p2.hand.length, Number(entry["handCountAtLeast"] ?? 1)) } : undefined
+                if (event === "anyHandAdded" && anyHandInfo !== undefined) {
+                    while (s.players.p2.hand.length < anyHandInfo.handCountAfter) s.players.p2.hand.push("BS01-002")
+                }
+                const causeInfo8 = { ...causeInfo7, ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}) }
                 if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
                     const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
                     s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }
                 }
                 fireFieldEventTriggers(s, "p1", event as never, fireSubject, undefined,
-                    partnerId ?? s.players.p2.field.spirits[0]?.instanceId, event === "opponentHandAdded" ? 1 : undefined, causeInfo8)
+                    partnerId ?? s.players.p2.field.spirits[0]?.instanceId, event === "opponentHandAdded" || event === "anyHandAdded" ? 1 : undefined, causeInfo8)
             }
             // 選択待ちは先頭で解消する
             for (let i = 0; i < 20 && s.pendingChoice; i++) {

@@ -59,7 +59,18 @@ export interface ExhaustAttempt {
 export function exhaustDenial(state: GameState, a: ExhaustAttempt): string | null {
     const { actorPid, sourceType } = exhaustCauseActor(a.cause)
     if (state.players[a.ownerPid].field.nexuses.includes(a.target)) {
-        if (a.cause.kind === "effect" && hasNexusEffectImmunity(state, actorPid, sourceType, a.cause.source.extraSourceTypes, state.currentEffectSource?.burst)) {
+        if (
+            a.cause.kind === "effect" &&
+            (hasNexusEffectImmunity(state, actorPid, sourceType, a.cause.source.extraSourceTypes, state.currentEffectSource?.burst) ||
+                boardResistanceAgainst(state, a.ownerPid, a.target, {
+                    op: "other",
+                    scope: "area",
+                    actorPid,
+                    ...(sourceType !== undefined ? { sourceType } : {}),
+                    ...(a.cause.source.extraSourceTypes !== undefined ? { extraSourceTypes: a.cause.source.extraSourceTypes } : {}),
+                    ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
+                }) !== null)
+        ) {
             return "効果を受けない状態"
         }
         return canExhaustNexus(state, a.ownerPid) ? null : "相手のネクサスは疲労させられない"

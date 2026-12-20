@@ -3,8 +3,8 @@
 import { placeDenial } from "../summonGate"
 import { grantedBpDestroySwitch, KIND_SWITCH_ULTIMATE } from "../exhaustKindSwitch"
 import { targetableSpirits, targetableNexuses } from "../targeting"
-import { canBeTargeted, destroyContextOf, isTrashWaiting } from "../../../../shared/rules/waiting"
-import { hasNexusEffectImmunity, isMagicCard } from "../../../../shared/rules"
+import { canBeTargeted, destroyContextOf, isDestroyWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
+import { boardResistanceAgainst, hasNexusEffectImmunity, isMagicCard } from "../../../../shared/rules"
 import { takeFromTrash } from "../zones/trash"
 import { coreRemovalAllowed } from "../coreGate"
 import { kyokaBonus } from "../keywords/kyoka"
@@ -47,7 +47,7 @@ import {
     voidCoreToOwnTrash,
     placeCoresOnSpirit,
 } from "../EffectModules"
-import { battlers, displayLevel, effectiveBp, instanceSymbolMarks, fieldCandidates, instBaseCost, instColors, instHasColor, instMatchesCostFilter, matchesTarget, spiritHasKeyword, uTriggerDestroyBpBonusOn } from "../../../../shared/rules"
+import { battlers, displayLevel, effectiveBp, instanceSymbolMarks, fieldCandidates, instAllCosts, instBaseCost, instColors, instHasColor, instMatchesCostFilter, matchesTarget, spiritHasKeyword, uTriggerDestroyBpBonusOn } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { payCoresFromFieldOrReserveToTrash } from "./cores"
 import { COLOR_LABELS } from "../../../../data/constants"
@@ -373,6 +373,16 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                 filter.minBp = highest
             }
         }
+        // highestCost（F26。BS35-X06-3「最もコストの高い相手のスピリット1体を破壊する」）：候補の扱われている
+        // コスト（合体ブレイヴ・増減・alsoCost 込み）の最大値を cost:{ min, max } へ解決する。
+        // 同値が複数残れば候補全員が一致するので、対話時は対象選択に回る
+        if (filter !== SELF_REQUIRED && action.filter?.highestCost) {
+            const pool = pickEnemyCandidates(state, opp, Infinity, (s) => !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
+            if (pool.length > 0) {
+                const highest = pool.reduce((m, s) => Math.max(m, ...instAllCosts(s)), -1)
+                filter.cost = { ...(filter.cost ?? {}), min: highest, max: highest }
+            }
+        }
         if (filter === SELF_REQUIRED) {
             log(state, `${sourceName}の破壊効果：BP参照元がいなかった。`)
             return
@@ -478,6 +488,11 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                     const c = pickEnemyCandidates(state, opp, limitBp, matchesFilter, srcColors, srcType, "other", filter, ignoreSuperArmor)
                     // lowestCost：最低コストの同点だけが候補（同点なら使用者が選ぶ。BS19_PLAN §2.2）
                     if (c.length === 0) return c
+                    // highestCores（BS38-RV006）：置かれているコアが最も多い同点だけが候補（同数は自分が1体選ぶ。Q6169）
+                    if (action.highestCores) {
+                        const high = Math.max(...c.map((x) => x.cores))
+                        return c.filter((x) => x.cores === high)
+                    }
                     // highestCost（BS26-X05）：いまのコスト（合体・増減込み）が最も高い同点だけが候補
                     if (action.highestCost) {
                         const high = Math.max(...c.map((x) => instBaseCost(x)))
@@ -509,7 +524,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                     ? pool.filter((sp) => !picked.has(sp.instanceId)).reduce<CardInstance | null>((b, sp) => (b === null || effectiveBp(state, owner, sp) > effectiveBp(state, owner, b) ? sp : b), null)
                     : action.anySide
                       ? pickAnySideByBp(state, owner, limitBp, fresh, srcColors, srcType, "other", true, ignoreSuperArmor)?.inst ?? null
-                      : action.highestCost
+                      : action.highestCost || action.highestCores
                         ? pool.filter((sp) => !picked.has(sp.instanceId)).reduce<CardInstance | null>((b, sp) => (b === null || effectiveBp(state, opp, sp) > effectiveBp(state, opp, b) ? sp : b), null)
                       : action.lowestCost
                         ? pickEnemyLowestCost(state, opp, fresh, srcColors, srcType)
@@ -747,6 +762,14 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
         const nexusImmune = hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
         const matchesIn = (pid: PlayerId) => (n: CardInstance) =>
             !nexusImmune &&
+            boardResistanceAgainst(state, pid, n, {
+                op: "destroy",
+                scope: "area",
+                actorPid: owner,
+                ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
+                ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
+            }) === null &&
             canBeTargeted(state, n) &&
             (action.levelFilter === undefined || action.levelFilter.includes(displayLevel(n).level)) &&
             matchesTarget(state, pid, n, filter, self?.instanceId) &&
@@ -1091,6 +1114,16 @@ function budgetToggleDestroy(
 // 予算の値（効果の解決時に決まる）
 function budgetOf(state: GameState, owner: PlayerId, self: CardInstance | null, action: DestroyAction, srcType: CardType | undefined): number {
     const b = action.budget!
+    // pay の cost で離したスピリットの直前実効BP（BS36-008・Q5874）。数値書きの予算ではないため【強化】は乗らない（Q756）
+    if (typeof b.fromPaidBp === "number") return b.fromPaidBp
+    if (b.fromPaidBp === true) {
+        const msg = "destroy.budget.fromPaidBp が束縛されないまま呼ばれた"
+        if (process.env.NODE_ENV === "production") {
+            log(state, msg)
+            return 0
+        }
+        throw new Error(msg)
+    }
     if (b.fromFamilyBpSum !== undefined) {
         return state.players[owner].field.spirits
             .filter((s) => matchesFamilyFilter(state, owner, s, b.fromFamilyBpSum!))
@@ -1535,8 +1568,8 @@ const destroyBlockerAfterBattleHandler: ActionHandler<"destroyBlockerAfterBattle
 const resolveOwnDestroyTriggersHandler: ActionHandler<"resolveOwnDestroyTriggers"> = (ctx, action) => {
     const { state } = ctx
     const found = findSpiritAny(state, action.instanceId)
-    // 列に並べたあとで場から消えた／破壊が無かったことになった個体は発揮しない
-    if (!found || !isTrashWaiting(found.inst)) return
+    // 列に並べたあとで場から消えた／破壊が無かったことになった／消滅待機へ切り替わった個体は発揮しない（CONFIRMED_RULES 19行）
+    if (!found || !isDestroyWaiting(found.inst)) return
     // 破壊時点で決めた wasAttacker をそのまま渡す。解決時に引き直さない（付与誘発の selfWasAttacker が読む）
     fireTrigger(state, found.pid, found.inst, "onDestroy", undefined, undefined, undefined, action.byOpponent === true, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, action.wasAttacker, undefined, undefined, action.soulCoreAtLeave)
 }

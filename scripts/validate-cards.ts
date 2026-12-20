@@ -81,9 +81,9 @@ const VALID_TRIGGERS = (() => {
 // 「このスピリットが回復するたび」「【転召】の対象になったとき」は印刷テキストが『』を
 // 使わないため、借りる／止める器の対象にもならない。
 const TRIGGER_QUOTE_WORDS: Record<string, string[]> = {
-    onSummon: ["召喚時", "召喚/破壊時"],
+    onSummon: ["召喚時", "召喚/破壊時", "召喚/アタック時", "召喚/ブロック時"],
     onDeploy: ["配置時"],
-    onAttack: ["アタック時", "アタック/ブロック"],
+    onAttack: ["アタック時", "アタック/ブロック", "アタック/破壊時"],
     onDestroy: ["破壊時", "召喚/破壊時"],
     onVanish: ["消滅時", "消滅/破壊時"],
     onBlock: ["ブロック時", "バトル時"],
@@ -132,7 +132,7 @@ function readEffectDefDeclared(): Map<string, Set<string>> {
         throw new Error("validate-cards: types/effectDef.ts の EffectDef を読み取れませんでした（検査を追随させてください）")
     }
     const declared = new Map<string, Set<string>>()
-    for (const block of typeSrc.split("\n    | {")) {
+    for (const block of typeSrc.split(/\n    \| \(?\{/)) {
         const kindLine = /kind:\s*("[^"]+"(?:\s*\|\s*"[^"]+")*)/.exec(block)
         if (!kindLine?.[1]) continue
         const keys = new Set<string>()
@@ -629,12 +629,13 @@ function checkCostSetEffects(
                     "ownColorSpiritsAtLeast" in e.condition ||
                     "ownSpiritWithColorOtherThan" in e.condition ||
                     "ownFieldNameAtLeast" in e.condition ||
-                    "ownFieldHasNames" in e.condition)
+                    "ownFieldHasNames" in e.condition ||
+                    "ownAttackerMatches" in e.condition)
             )
         ) {
             add(
                 c.cardId,
-                `costMod mode:"set" の ${e.id ?? e.kind} の condition が soulCoreIn / ownNexusAtLeast / ownLifeAtMost / ownTrashFamilyCountAtLeast / ownBurstSet / opponentSpiritCostAtMost / ownNoSpirit / ownUltimateAtLeast / ownFamilyCountAtLeast / ownColorSpiritsAtLeast / ownSpiritWithColorOtherThan / ownFieldNameAtLeast / ownFieldHasNames 形式ではない（costSetOverride が参照しないため絞り込みが無言で無視される）`,
+                `costMod mode:"set" の ${e.id ?? e.kind} の condition が soulCoreIn / ownNexusAtLeast / ownLifeAtMost / ownTrashFamilyCountAtLeast / ownBurstSet / opponentSpiritCostAtMost / ownNoSpirit / ownUltimateAtLeast / ownFamilyCountAtLeast / ownColorSpiritsAtLeast / ownSpiritWithColorOtherThan / ownFieldNameAtLeast / ownFieldHasNames / ownAttackerMatches 形式ではない（costSetOverride が参照しないため絞り込みが無言で無視される）`,
             )
         }
         if ("amount" in e) {
@@ -704,7 +705,7 @@ const FILTER_FIELD_NAMES = new Set([
     // IfCond の絞り込み
     "self", "blockedAttacker", "lastBuffed", "lastTargetMatches",
     // count（EffectCounter／AuraCounter）の絞り込み軸
-    "ownSpirits", "opponentSpirits", "ownFieldCards", "ownFieldCostTotal", "lastVanished", "ownSpiritsMatching",
+    "ownSpirits", "opponentSpirits", "ownFieldCards", "ownFieldCostTotal", "lastVanished", "ownSpiritsMatching", "distinctNameSpirits",
     // そのほかの絞り込み欄
     "target", "source", "from", "braveFilter", "eachFilter", "exhaustOpponentOne", "exhaustOwnOne",
     "opponentFilter", "targetFilter", "per",
@@ -959,6 +960,34 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
         else if (levels !== undefined && !levels.some((l) => l.level === lv)) add(cardId, `sourceKeepLevel ${lv} はこのカードに無い Lv（下限が無言で効かなくなる）`)
         if ("reserveOnly" in obj) add(cardId, "sourceKeepLevel と reserveOnly は併用できない（reserveOnly が勝ち、下限が無言で消える）")
     }
+    if (obj["kind"] === "symbolFix" && "symbols" in obj) {
+        // 多色配列固定（BS35 F12）：空配列・単色系や写し系との併用をデータ段階で閉じる
+        const syms = obj["symbols"]
+        const validColors = new Set(["red", "purple", "green", "white", "yellow", "blue"])
+        if (!Array.isArray(syms) || syms.length === 0 || !syms.every((c) => typeof c === "string" && validColors.has(c))) {
+            add(cardId, "symbolFix の symbols は6色の非空配列で書く")
+        }
+        for (const k of ["color", "count", "copyFromSource", "designatedColorOnSummon"]) {
+            if (k in obj) add(cardId, `symbolFix の symbols と ${k} は併用できない`)
+        }
+    }
+    if (obj["kind"] === "symbolFix" && "designatedColorOnSummon" in obj) {
+        // 指定色シンボル（BSC29-014）は召喚の軽減の間だけの形。組み合わせをデータ段階で閉じる
+        if (obj["summonReductionOnly"] !== true) add(cardId, "symbolFix の designatedColorOnSummon は summonReductionOnly と併用する")
+        if (typeof obj["summonedPick"] !== "object" || obj["summonedPick"] === null) add(cardId, "symbolFix の designatedColorOnSummon には summonedPick が要る（どの召喚で指定するか）")
+        if ("color" in obj) add(cardId, "symbolFix の designatedColorOnSummon と color は併用できない（指定色が勝ち、color が無言で消える）")
+        if (typeof obj["count"] !== "number" || !Number.isInteger(obj["count"]) || obj["count"] < 1) add(cardId, "symbolFix の designatedColorOnSummon には count（1以上の整数）が要る")
+    }
+    if (obj["type"] === "removeCores" && typeof obj["soulCore"] === "object" && obj["soulCore"] !== null) {
+        // soulCore は判別共用体（#1608）。書けない組み合わせをデータ段階で落とす
+        const sc = obj["soulCore"] as Record<string, unknown>
+        const to = typeof obj["to"] === "string" ? obj["to"] : "reserve"
+        if ("nonSoulTo" in sc) {
+            if (sc["nonSoulTo"] === to) add(cardId, "removeCores の soulCore.nonSoulTo が to と同じ（振り替えにならない）")
+            if (to !== "reserve" && to !== "trash") add(cardId, "removeCores の soulCore.nonSoulTo は to が reserve／trash のときだけ（[ソウルコア]の行き先がボイド／ライフにはできない）")
+        }
+        if ("exclude" in sc && "nonSoulTo" in sc) add(cardId, "removeCores の soulCore に exclude と nonSoulTo の両方がある（判別共用体のどちらか一方）")
+    }
     if (obj["type"] === "simultaneous") {
         for (const k of ["choosing", "chosenIds"]) if (k in obj) add(cardId, `simultaneous に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
     }
@@ -1069,9 +1098,13 @@ function checkTimedCounters(cardId: string, node: unknown, add: (cardId: string,
     }
     const obj = node as Record<string, unknown>
     if (obj["type"] === "timedEffect") {
-        for (const c of (obj["content"] as Record<string, unknown>[] | undefined) ?? []) {
+        const contents = (obj["content"] as Record<string, unknown>[] | undefined) ?? []
+        if (contents.some((c) => c["type"] === "symbolAddFromOwn") && (obj["target"] !== "self" || obj["all"] === true || contents.length !== 1)) {
+            add(cardId, "timedEffect の symbolAddFromOwn は target:\"self\" で、content はそれ1つだけにする（ハンドラはこの形しか解決しない）")
+        }
+        for (const c of contents) {
             const counter = c["amountCounter"] as EffectCounter | undefined
-            if (c["type"] === "bp" && counter !== undefined && counter !== "uTriggerHits" && c["countOnce"] !== true && !isAllowedRuleCounter(counter) && !(typeof counter === "object" && "lastTargetBp" in counter)) {
+            if (c["type"] === "bp" && counter !== undefined && counter !== "uTriggerHits" && counter !== "imajinPartnerBp" && c["countOnce"] !== true && !isAllowedRuleCounter(counter) && !(typeof counter === "object" && "lastTargetBp" in counter)) {
                 add(cardId, `timedEffect の BP の数え方 ${JSON.stringify(counter)} は共有層で数え直せない（shared/rules.ts の countAuraCounter に足すか、countOnce を書く）`)
             }
         }
@@ -2058,8 +2091,8 @@ const INTERNAL_ACTIONS = (() => {
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
 const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05"])
-// 十二神皇編のカードは feat/twelve-gods-cards に置き、弾が揃ったら main へ戻す（2026-12-19 ユーザー決定）。そのカードだけが使う種別
-const AWAITING_MIGRATION = new Set<string>(["consecutiveAttack"])
+// 十二神皇編の揃っていない弾（BS38・BS39 ほか）のカードだけが使う action。カードはまとめ用ブランチにあり、弾が揃って main に入ったら空に戻す（2026-12-20）
+const AWAITING_MIGRATION = new Set<string>(["consecutiveAttack", "godatsu", "openHandToTegamotoAndFireAccels", "simultaneousHandDiscard", "swapLifeSoulCoreWithSelfCore"])
 // standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの。
 // 一覧はここに手写しせず、型宣言（server/src/types/standardAction.ts の StandardOnlyAction）から読む（#1463）
 const STANDARD_ACTIONS = (() => {
@@ -2101,12 +2134,13 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
             for (const a of (r["actions"] as Record<string, unknown>[] | undefined) ?? []) {
                 const thenObj = a["then"] as Record<string, unknown> | undefined
                 const ok = (a["type"] === "destroy" && (((a["target"] === "self" || a["all"] === true || (a["side"] === "own" && typeof a["count"] === "number")) && !a["nexus"]) ||
-                    (a["nexus"] === "only" && a["side"] === undefined && typeof a["count"] === "number" && a["filter"] === undefined && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["anySide"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["kindSwitch"] === undefined && a["levelFilter"] === undefined) ||
-                    (!a["nexus"] && a["side"] === undefined && typeof a["count"] === "number" && a["anySide"] !== true && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["countPerOpponentTrashMagicColors"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["kindSwitch"] === undefined)))
+                    (a["nexus"] === "only" && a["side"] === undefined && typeof a["count"] === "number" && a["filter"] === undefined && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["anySide"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined && a["levelFilter"] === undefined) ||
+                    (!a["nexus"] && a["side"] === undefined && typeof a["count"] === "number" && a["anySide"] !== true && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["countPerOpponentTrashMagicColors"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined)))
+                    || (a["type"] === "destroyBrave" && a["side"] === undefined && a["allHosts"] !== true && a["allBraves"] !== true && a["recordHost"] !== true)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroyBrave" && thenObj["side"] === undefined && thenObj["allHosts"] !== true && thenObj["allBraves"] !== true && thenObj["recordHost"] !== true)
-                    || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroy" && thenObj["nexus"] === "only" && thenObj["side"] === undefined && typeof thenObj["count"] === "number" && thenObj["filter"] === undefined && thenObj["eachFilter"] === undefined && thenObj["countCounter"] === undefined && thenObj["anySide"] !== true && thenObj["chooserIsTarget"] !== true && thenObj["upTo"] !== true && thenObj["lowestCost"] !== true && thenObj["highestCost"] !== true && thenObj["kindSwitch"] === undefined && thenObj["levelFilter"] === undefined)
+                    || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroy" && thenObj["nexus"] === "only" && thenObj["side"] === undefined && typeof thenObj["count"] === "number" && thenObj["filter"] === undefined && thenObj["eachFilter"] === undefined && thenObj["countCounter"] === undefined && thenObj["anySide"] !== true && thenObj["chooserIsTarget"] !== true && thenObj["upTo"] !== true && thenObj["lowestCost"] !== true && thenObj["highestCost"] !== true && thenObj["highestCores"] !== true && thenObj["kindSwitch"] === undefined && thenObj["levelFilter"] === undefined)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroy" && thenObj["all"] === true && !thenObj["nexus"])
-                    || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroy" && thenObj["all"] !== true && !thenObj["nexus"] && thenObj["side"] === undefined && typeof thenObj["count"] === "number" && thenObj["anySide"] !== true && thenObj["eachFilter"] === undefined && thenObj["countCounter"] === undefined && thenObj["countPerOpponentTrashMagicColors"] !== true && thenObj["chooserIsTarget"] !== true && thenObj["upTo"] !== true && thenObj["lowestCost"] !== true && thenObj["highestCost"] !== true && thenObj["kindSwitch"] === undefined)
+                    || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroy" && thenObj["all"] !== true && !thenObj["nexus"] && thenObj["side"] === undefined && typeof thenObj["count"] === "number" && thenObj["anySide"] !== true && thenObj["eachFilter"] === undefined && thenObj["countCounter"] === undefined && thenObj["countPerOpponentTrashMagicColors"] !== true && thenObj["chooserIsTarget"] !== true && thenObj["upTo"] !== true && thenObj["lowestCost"] !== true && thenObj["highestCost"] !== true && thenObj["highestCores"] !== true && thenObj["kindSwitch"] === undefined)
                     || (a["type"] === "exhaust" && typeof a["count"] === "number" && a["all"] !== true && a["anySide"] !== true && a["upTo"] !== true && a["nexus"] === undefined && a["nexusOnly"] !== true && a["target"] === undefined && a["side"] === undefined && a["chooserIsTarget"] !== true && a["budget"] === undefined && a["countCounter"] === undefined && a["countFromBofu"] !== true && a["viaKyoshu"] !== true && a["untilRefreshedCount"] === undefined && a["noRefreshUntilOwnEndSteps"] === undefined && a["excludeIds"] === undefined && a["excludeTarget"] !== true)
                     || (a["type"] === "return" && a["to"] === "deckBottom" && a["leaveCount"] === true)
                     || (a["type"] === "return" && a["to"] === "deckBottom" && a["nexus"] === "only" && a["side"] === undefined && a["all"] !== true && a["anySide"] !== true && a["upTo"] !== true && typeof a["count"] === "number")
@@ -2118,7 +2152,9 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
                     || (a["type"] === "refresh" && a["all"] !== true && a["anySide"] !== true && a["target"] === undefined && a["eventTargetOnly"] !== true && a["upTo"] !== true && a["countCounter"] === undefined && (a["count"] === undefined || typeof a["count"] === "number") && a["thenLevelUpThisTurn"] !== true && a["thenBpIfCombined"] === undefined && a["thenCantAttackThisTurn"] !== true && a["recordOnlyRefreshed"] !== true)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "refresh" && thenObj["all"] !== true && thenObj["anySide"] !== true && thenObj["target"] === undefined && thenObj["eventTargetOnly"] !== true && thenObj["upTo"] !== true && thenObj["countCounter"] === undefined && (thenObj["count"] === undefined || typeof thenObj["count"] === "number") && thenObj["thenLevelUpThisTurn"] !== true && thenObj["thenBpIfCombined"] === undefined && thenObj["thenCantAttackThisTurn"] !== true && thenObj["recordOnlyRefreshed"] !== true)
                     || (a["type"] === "moveCards" && a["dest"] === "summon" && (a["from"] === "hand" || a["from"] === "trash") && a["count"] === 1 && a["picks"] === undefined && a["alsoFrom"] === undefined && a["combineToEach"] === undefined && a["side"] === undefined && a["chooserIsTarget"] !== true && a["pay"] === undefined)
-                if (!ok) out.push({ cardId, message: "simultaneous の中には destroy{all}・destroy{target:self}・destroy{side:own,count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:only,count:数}・if の then の destroyBrave（単体選択）・if の then の destroy{nexus:only,count:数}・if の then の相手側を選ぶ destroy{count:数}・相手側を選ぶ exhaust{count:数}・自分のスピリットを選ぶ refresh・moveCards{from:hand|trash,dest:summon,count:1} と return メンバー（return{to:deckBottom,leaveCount}・if の then の return） だけ書ける" })
+                    || (a["type"] === "placeCores" && a["from"] === "void" && a["to"] === "spirit" && (a["target"] === undefined || a["target"] === "one") && typeof a["count"] === "number" && a["targets"] === undefined && a["targetsCounter"] === undefined && a["anyField"] !== true && a["anySide"] !== true && a["spread"] !== true && a["upTo"] !== true && a["fillTo"] === undefined && a["upToLevel"] === undefined && a["andThen"] === undefined)
+                    || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "placeCores" && thenObj["from"] === "void" && thenObj["to"] === "spirit" && (thenObj["target"] === undefined || thenObj["target"] === "one") && typeof thenObj["count"] === "number" && thenObj["targets"] === undefined && thenObj["targetsCounter"] === undefined && thenObj["anyField"] !== true && thenObj["anySide"] !== true && thenObj["spread"] !== true && thenObj["upTo"] !== true && thenObj["fillTo"] === undefined && thenObj["upToLevel"] === undefined && thenObj["andThen"] === undefined)
+                if (!ok) out.push({ cardId, message: "simultaneous の中には destroy{all}・destroy{target:self}・destroy{side:own,count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:only,count:数}・if の then の destroyBrave（単体選択）・if の then の destroy{nexus:only,count:数}・if の then の相手側を選ぶ destroy{count:数}・相手側を選ぶ exhaust{count:数}・自分のスピリットを選ぶ refresh・moveCards{from:hand|trash,dest:summon,count:1}・placeCores{from:void,to:spirit,target:one,count:数} と return メンバー（return{to:deckBottom,leaveCount}・if の then の return） だけ書ける" })
             }
         }
         for (const v of Object.values(r)) walk(v, cardId)

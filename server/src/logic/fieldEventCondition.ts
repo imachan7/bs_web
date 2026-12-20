@@ -1,13 +1,13 @@
 // 盤面の出来事（kind:"fieldEvent"）の条件判定。fieldEventTriggers.ts から切り出した（#1523 PR2）。
 // 末尾の網羅検査で、型に軸を足して判定を書き忘れると型検査が落ちる
-import type { CardInstance, CardType, Color, EffectDef, GameState, PlayerId } from "../type"
+import type { CardInstance, CardType, Color, EffectDef, GameState, PlayerId, WhileCombined } from "../type"
 import { battleBlockerIds } from "../type"
 import { getCard, opponentOf } from "./GameState"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import {
     braveBothSlotsMet,
     countSpiritsWeighted,
-    hostsOf,
+    hostsForWhileCombined,
     instHasColor,
     isMagicCard,
     matchesFamilyFilter,
@@ -23,6 +23,7 @@ export interface FieldEventConditionCtx {
     burstActivatedByType: CardType | undefined // バーストを発揮した個体の種別
     burstCost: number | undefined // 発動したバーストのカードのコスト
     lifeReduced: number | undefined // その出来事で減ったライフの数
+    whileCombined: WhileCombined | undefined // 異魔神ブレイヴの左右どちらの合体先を見るか（BS35-071-2）
 }
 
 // inst＝発生源（合体中のブレイヴのこともある）
@@ -35,13 +36,13 @@ export function fieldEventConditionMet(
 ): boolean {
     const player = state.players[pid]
     if (cond === "selfInBattle") {
-        const selfHost = inst.braveCombined === true? (hostsOf(player, inst)[0]?? inst): inst
-        return state.battle != null && (state.battle.attackerInstanceId === selfHost.instanceId || battleBlockerIds(state.battle).includes(selfHost.instanceId))
+        const selfHosts = inst.braveCombined === true ? hostsForWhileCombined(player, inst, ctx.whileCombined) : [inst]
+        return state.battle != null && selfHosts.some((h) => state.battle!.attackerInstanceId === h.instanceId || battleBlockerIds(state.battle!).includes(h.instanceId))
     } else if (cond === "selfIsAttacking") {
         // キノコノコ：発生源自身が現在のバトルのアタッカーであるときのみ
-        // 合体中のブレイヴが発生源なら、アタッカーはホスト（合体スピリットは1体）
-        const selfAttacker = inst.braveCombined === true? (hostsOf(player, inst)[0]?? inst): inst
-        return state.battle?.attackerInstanceId === selfAttacker.instanceId
+        // 合体中のブレイヴが発生源なら、アタッカーはホスト（異魔神ブレイヴは whileCombined の側だけを見る）
+        const selfAttackers = inst.braveCombined === true ? hostsForWhileCombined(player, inst, ctx.whileCombined) : [inst]
+        return selfAttackers.some((h) => state.battle?.attackerInstanceId === h.instanceId)
     } else if ("attacksThisTurnAtLeast" in cond) {
         return state.attacksThisTurn >= cond.attacksThisTurnAtLeast
     } else if ("firstAttackOfTurn" in cond) {
@@ -74,6 +75,9 @@ export function fieldEventConditionMet(
     } else if ("lastMilledHasMagic" in cond) {
         // PX10 導魔神姫ジェラルディー：破棄されたカードにマジックが含まれるときのみ（state.lastDeckMill）
         return (state.lastDeckMill?.cardIds?? []).some((id) => isMagicCard(getCard(id), "trash", state, state.lastDeckMill?.pid))
+    } else if ("lastMilledHasSpirit" in cond) {
+        // BS35-080 城壁都市ウォールシープス：破棄されたカードにスピリットカードが含まれるときのみ（state.lastDeckMill）
+        return (state.lastDeckMill?.cardIds?? []).some((id) => getCard(id).type === "spirit")
     } else if ("lastMilledHasUltimate" in cond) {
         // BS25-054：破棄されたカードにアルティメットカードが含まれるときのみ（state.lastDeckMill）
         return (state.lastDeckMill?.cardIds?? []).some((id) => getCard(id).type === "ultimate")

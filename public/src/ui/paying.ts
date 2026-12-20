@@ -1,19 +1,19 @@
 // コスト支払いモードの状態と、残りコスト・軽減の計算
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { CardData, Color, GameView, PaySource } from "../../../server/src/type"
-import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, cantSummonByCostDenial, currentSummonCost, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError, summonSurcharge } from "../../../shared/cost"
-import { battlers, flashHandSummonKind, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, sokuPayableInstanceIds, handSizeOf, payAssistCandidates } from "../../../shared/rules"
+import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, cantSummonByCostDenial, currentSummonCost, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
+import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, handSizeOf, payAssistCandidates } from "../../../shared/rules"
 import { master } from "../renderer"
 
 // 支払いに使える自分のフィールドのコア総数（スピリット/ネクサス上）。
 // 【神速】召喚のときは基礎ルールでリザーブのみのため、sokuPaySourceGrant が許可した対象だけ数える
 // 【ソウル神速】は余分（COST_MODEL §11）のみフィールドから支払える（判定はサーバー validateSummon と同一の共有実装）
-export function payableFieldCores(view: GameView, cardId: string): number {
+export function payableFieldCores(view: GameView, cardId: string, zone: "hand" | "tegamoto" = "hand"): number {
     const player = view.players[view.you]
     const card = master(cardId)
-    const flashKind = flashHandSummonKind(view, view.you, cardId)
+    const flashKind = flashHandSummonKind(view, view.you, cardId, zone)
     if (flashKind === "soulSoku" && summonSurcharge(view, view.you, card) === 0) return 0
-    const allowed = flashKind === "soku" ? sokuPayableInstanceIds(view, view.you) : null
+    const allowed = flashSummonPayableInstanceIds(view, view.you, cardId, zone)
     // コアの下限（天守閣・マサムネなど）で取れないぶんは数えない。下限の判定はサーバーにしか無いので
     // GameView.costRemovalAllowed（[ソウルコア]込みの取り除ける合計）を使う（#743・#1279）
     return [...battlers(player), ...player.field.nexuses]
@@ -64,7 +64,7 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     const isSoulSoku = !isMagicUse && !fromTrash && paying.forChoiceCardIndex === undefined && isSoulSokuSummon(view, view.you, cardId)
     const millDeckCount = !isMagicUse && !fromTrash && !isSoulSoku && paying.forChoiceCardIndex === undefined ? (paying.millDeckCount ?? 0) : 0
     const costOrigin = fromTrash ? "trash" : paying.fromTegamoto === true ? "tegamoto" : undefined
-    const cost = paying.altSummonNexusInstanceIds ? 0 : isSoulSoku ? 1 + summonSurcharge(view, view.you, card) : payOff !== undefined ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols) : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, costOrigin, undefined, isMagicUse, false, millDeckCount)
+    const cost = paying.altSummonNexusInstanceIds ? 0 : isSoulSoku ? 1 + summonSurcharge(view, view.you, card) : payOff !== undefined ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols) : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, costOrigin, isMagicUse ? undefined : paying.useOptionalCost, isMagicUse, false, millDeckCount)
     // 置くコア数。サーバー（placedCoresForSummon）と同じ計算。《真界放》マーカー付きで
     // [ソウルコア]を維持コアに使う選択ならwaiver配置（1コア）になる
     const maintain =
@@ -76,7 +76,10 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     // kind:"payAssistByExhaust"（BS16-021）：疲労させたスピリット1体につきeffect.cost分、
     // 召喚コストを肩代わりする（置くコアには使えない）
     const shinsokuDiscount = payingShinsokuAssistDiscount(view, paying)
-    return { cost: Math.max(0, cost - Math.min(alt.used, cost) - shinsokuDiscount), place: maintain }
+    const baseCost = Math.max(0, cost - Math.min(alt.used, cost) - shinsokuDiscount)
+    const soulForCost = paying.useSoulCore === true || (paying.soulPayInstanceId !== undefined && paying.soulPayMode !== "maintain")
+    const soulDiscount = !isMagicUse && !isSoulSoku ? summonSoulCoreDiscount(view, view.you, card, baseCost, soulForCost) : 0
+    return { cost: baseCost - soulDiscount, place: maintain }
 }
 
 // 支払い元ごとのコア内訳（通常コアと[ソウルコア]を分けて持つ。将来[ソウルコア]が稼働したときにバッジを足せる形）
@@ -212,6 +215,7 @@ export interface PayingState {
     // summon アクションと一緒に送る（省略/空配列＝使わない）
     exReductionTrashIndices?: number[]
     millDeckCount?: number // F12（BS33-019-1）：召喚時にデッキ上から破棄する枚数（0〜maxCount）
+    useOptionalCost?: number // N1（BS36 五賢龍帝）：任意コスト変更（コスト5として召喚等）で選んだコスト値
 }
 
 // この支払いで使える代替コストの種類と上限。
@@ -352,7 +356,7 @@ export function payingMillDeckMax(view: GameView, paying: PayingState): number {
     if (cardId === undefined) return 0
     const card = master(cardId)
     if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate") return 0
-    const spec = selfMillDeckSpec(view, view.you, card)
+    const spec = selfMillDeckSpec(view, view.you, card, false, paying.fromTegamoto === true ? "tegamoto" : "hand")
     if (!spec) return 0
     return Math.min(spec.maxCount, view.players[view.you].deckCount)
 }
@@ -364,10 +368,10 @@ export function payingMillDeckCountAffordable(view: GameView, paying: PayingStat
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return false
     const card = master(cardId)
-    const millSpec = selfMillDeckSpec(view, view.you, card)
+    const millSpec = selfMillDeckSpec(view, view.you, card, false, paying.fromTegamoto === true ? "tegamoto" : "hand")
     if (millSpec && cantSummonByCostDenial(view, view.you, card, "hand", currentSummonCost(view, view.you, card, "hand") + count * millSpec.per) !== null) return false
     const cost = payingStageNeeds(view, { ...paying, millDeckCount: count }).cost
     const minPlace = paying.braveTargetInstanceId !== undefined ? 0 : summonMinCores(view, view.you, card)
-    const totalCores = view.players[view.you].reserve + payableFieldCores(view, cardId)
+    const totalCores = view.players[view.you].reserve + payableFieldCores(view, cardId, paying.fromTegamoto === true ? "tegamoto" : "hand")
     return totalCores >= cost + minPlace
 }

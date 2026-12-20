@@ -1,7 +1,7 @@
 // カード効果の定義（いつ・どんな条件で・何をするか）。type.ts の肥大化を避けるため 2026-09-12 に切り出した（type.tsがre-export）。
 
 import type {
-    CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase, TargetFilter, WhileCombined
+    CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined
 } from "../type"
 import type { EffectDefTrigger } from "./effectDefTrigger"
 import type { EffectDefContinuous } from "./effectDefContinuous"
@@ -60,7 +60,12 @@ export type EffectDef =
       }
     | {
           id: string
-          kind: "braveTriggerCounter" // ブレイヴの【トリガーカウンター】。手札から通常のコストで召喚（直接合体も可）し、そのあと action（■）を発揮する。召喚時効果はその後（logic/uTriggerCounter.ts）
+          kind: "burstSetDiscardImmunity" // セットしているこのカードは相手によって破棄されない（BS39-RV006《封印中》。Q6321：表にして効果を発揮し、裏向きのセットに戻す）。判定は shared/rules/level.ts の isBurstSetDiscardImmune（drawDiscard の discardBurstOf が呼ぶ）。自分の効果・コストでの破棄は止めない
+          condition?: { soulCoreIn: SoulCoreZoneCond } // 《封印中》＝自分のライフに[ソウルコア]がある間だけ
+      }
+    | {
+          id: string
+          kind: "triggerCounterSummon" // スピリット／ブレイヴの【トリガーカウンター】。手札から通常のコストで召喚（ブレイヴは直接合体も可）し、そのあと action（■）を発揮する。召喚時効果はその後（logic/uTriggerCounter.ts）
           keyword?: Keyword
           guardIfHitCard?: CardPick // magic の同名欄と同じ。■の解決でヒットした札が合えばそのUトリガー全体をガードする
           action: EffectAction
@@ -77,6 +82,7 @@ export type EffectDef =
           mainForbidden?: boolean // trueならこのエントリがtimingとして採用されるメインステップでの使用そのものを拒否
           ownTurnForbidden?: true // trueなら発生源の持ち主のターン中は使用不可
           usableAtOpponentMainEnd?: true // timing:"flash"限定：相手がメインステップ終了を宣言した瞬間にも使用できる
+          usableAtOpponentAttackStart?: true // timing:"flash"限定：相手のアタックステップ開始時にも手札から使用できる（BS35-094-2）
           oncePerTurnByName?: true // 「自身は同じカード名のこの効果をターンに1回しか使えない」：プレイヤーごとに、そのカード名のその効果（timing）をターンに1回。2回目は使用できない（2026-10-08 ユーザー確定）
           oncePerTurn?: true // 使用者ごと・カード名ごとにそのターン1回だけ発揮。2枚目は使用はできるが効果は発揮されない
           condition?: MagicCondition // 「〜とき、〜する」：使うことはでき、解決の時点で満たさなければこのエントリは発揮しない
@@ -86,20 +92,69 @@ export type EffectDef =
     | {
           id: string
           kind: "handActivated" // 手札にあるこのカードを使う効果
-          timing: "flash" | "main" // main＝自分のメインステップ・バトル外
+          timing: "flash" | "main" | "onOpponentMagicUse" // main＝自分のメインステップ・バトル外／onOpponentMagicUse＝相手がマジックを使用した効果発揮前の割り込み（BS37-X03）
           phase?: Phase // 指定時、このステップ中のみ使用できる
+          turn?: "own" | "opponent" | "both" // 指定時、そのターン中のみ使用できる（省略時は制限なし）
           cost: { discardSelf: true } | { pay: number; reduction: Color[] } // pay＝【アクセル：コストN(軽減)】のNと軽減
           asSpiritEffect?: true // resolveActionにsrcColors=このカードの色／srcType="spirit"を渡す印
           action: EffectAction
       }
     | {
           id: string
-          kind: "flashSummonFromHand" // 手札のこのカードは phaseTurn の間、フラッシュで【神速】と同じく召喚できる（支払いはリザーブ。shared の flashSummonFromHandNow）
+          kind: "flashSummonFromHand" // 手札/手元のこのカードをフラッシュで召喚できる（shared の activeFlashSummonFromHand）。【神速】としては扱わない（Q6291・Q16829）
+          from?: "hand" | "tegamoto" // 省略時は手札（"hand"）。手元専用（BS37-026・BS37-028 等）は "tegamoto"
+          keyword?: Keyword // ラベル（【雷神速】"raishinsoku"・【神速封印】"fuuin" 等）
           levels: null
-          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 省略時はフラッシュタイミング全般（【神速封印】Q16827）
           condition?: { ownLifeLostThisTurn?: true; ownTrashAllColor?: Color; ownTrashHasFamily?: string; ownAllHaveTeam?: string; soulCoreIn?: SoulCoreZoneCond } // 書いたものをすべて満たすときだけ召喚できる。ownTrashAllColor＝自分のトラッシュのカードすべてがその色（0枚は成立。ownTrashOnlyColor と同じ空虚な真）／ownAllHaveTeam＝自分のスピリット/ネクサスすべてがそのチーム
+          costAs?: number // フラッシュ召喚時の総コスト置換（①総コスト決定の値。軽減は効く。【雷神速】Q6287）
+          payment: "normal" // 支払い元制限なし（フィールドからも払える。【雷神速】Q6287）
+          then?: EffectAction
           oncePerTurn?: true
           onceScope?: "name" // 「自身は同じカード名のこの効果をターンに1回しか使えない」。この許可で召喚した時に枠を消費する（GameEngine.summon）
+      }
+    | {
+          id: string
+          kind: "flashSummonFromHand"
+          from?: "hand" | "tegamoto"
+          keyword?: Keyword
+          levels: null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: { ownLifeLostThisTurn?: true; ownTrashAllColor?: Color; ownTrashHasFamily?: string; ownAllHaveTeam?: string; soulCoreIn?: SoulCoreZoneCond }
+          costAs?: number
+          payment: "reserveOnly" // 召喚コストと上に置くコアをリザーブからのみ支払う（BS37-026・BS37-028 等）
+          alsoInMainReserveOnly?: undefined
+          then?: EffectAction
+          oncePerTurn?: true
+          onceScope?: "name"
+      }
+    | {
+          id: string
+          kind: "flashSummonFromHand"
+          from?: "hand" | "tegamoto"
+          keyword?: Keyword
+          levels: null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: { ownLifeLostThisTurn?: true; ownTrashAllColor?: Color; ownTrashHasFamily?: string; ownAllHaveTeam?: string; soulCoreIn?: SoulCoreZoneCond }
+          costAs?: number
+          payment: "reserveOnly" // リザーブのみ支払い＋自分のメインステップでもリザーブのみ支払いなら then を発揮（【神速封印】Q16828）
+          alsoInMainReserveOnly: true
+          then: EffectAction
+          oncePerTurn?: true
+          onceScope?: "name"
+      }
+    | {
+          id: string
+          kind: "flashSummonFromHand"
+          from?: "hand" | "tegamoto"
+          keyword?: Keyword
+          levels: null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: { ownLifeLostThisTurn?: true; ownTrashAllColor?: Color; ownTrashHasFamily?: string; ownAllHaveTeam?: string; soulCoreIn?: SoulCoreZoneCond }
+          payment: "free" // コストを支払わずに召喚する（余分コスト summonSurcharge は払う・上に置くコアは通常どおり。BS35-033・確定規則133行）
+          then?: EffectAction
+          oncePerTurn?: true
+          onceScope?: "name"
       }
     | {
           id: string
@@ -113,6 +168,14 @@ export type EffectDef =
           // 召喚コストは通常どおり支払う
           levels: number[] | null // 手札のカードが対象なので実質レベル不問だが、効果文の見出しに合わせて持つ
           substituteName: string // 手札に戻す対象のカード名。完全一致（部分一致にすると自分自身も対象になりうる）
+      }
+    | {
+          id: string
+          kind: "handSwapWithField" // 手札のこのカードを、自分の場の条件に合うスピリット1体と非召喚で同じ状態のまま入れ替える（元のスピリットは手札に戻る。BS35-XX02）
+          levels: null
+          timing: "flash"
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          targetFilter: ResolvedTargetFilter
       }
     | {
           id: string

@@ -15,6 +15,7 @@ import {
     instColors,
     instHasColor,
     instMatchesCostFilter,
+    isCombinedWithSymbollessBrave,
     matchesTarget,
     opponentFieldColorCount,
     ownAllHaveFamily,
@@ -34,6 +35,7 @@ export interface TriggeredConditionCtx {
     byFushi: boolean | undefined // その召喚が【不死】によるものか
     byOpponent: boolean | undefined // 相手によって破壊／消滅したか
     blockedByDirectedTarget: boolean | undefined // 指定アタックの指定先によるブロックか
+    paidOriginalCost: boolean | undefined // 軽減・無償・コスト変更なしで本来のコストを支払って召喚したか（BS37-XX01）
 }
 
 // src＝その効果エントリを持っているカードの個体（合体中のブレイヴのこともある）。
@@ -51,7 +53,7 @@ export function triggeredConditionMet(
         // 26系【地鳴】の『アタック中』窓: selfがこのバトルのアタッカーのときだけ発火
         return state.battle?.attackerInstanceId === selfInstance.instanceId
     }
-    // blockedByDirectedTarget（onBlocked 限定。BS30-X01-2 後半）と selfHasSoulCore は、
+    // blockedByDirectedTarget（onBlocked／onBattleEnd。BS30-X01-2 後半・BS35-009-1）と selfHasSoulCore は、
     // ほかの軸と組み合わせても単独で書いても効くよう、条件の分岐の連なりより前に独立して判定する。
     // 指定先が場を離れて通常のアタックに戻った場合は directed が立たないので付かない
     if ("blockedByDirectedTarget" in cond && ctx.blockedByDirectedTarget !== true) return false
@@ -140,6 +142,8 @@ export function triggeredConditionMet(
         return state.players[opponentOf(owner)].hand.length >= cond.opponentHandAtLeast
     } else if ("ownHandAtLeast" in cond) {
         return state.players[owner].hand.length >= cond.ownHandAtLeast
+    } else if ("ownHandAtMost" in cond) {
+        return state.players[owner].hand.length <= cond.ownHandAtMost
     } else if ("bothFieldsHaveMinBpSpirit" in cond) {
         // BS11-008 爆竜ドラゴニックベアード：お互いのフィールドにBP10000以上のスピリットがいるとき
         const min = cond.bothFieldsHaveMinBpSpirit
@@ -245,6 +249,10 @@ export function triggeredConditionMet(
         return src.summonedBy === cond.summonedBy
     } else if ("braveBothSlots" in cond) {
         return braveBothSlotsMet(state, owner, src, cond.braveBothSlots)
+    } else if ("combinedWithSymbollessBrave" in cond) {
+        return isCombinedWithSymbollessBrave(state, owner, selfInstance)
+    } else if ("paidOriginalCost" in cond) {
+        return ctx.paidOriginalCost === true
     } else if ("blockedByDirectedTarget" in cond || "selfHasSoulCore" in cond) {
         // 単独形は上の独立判定で済んでいる（併記形は battleOpponentMatches の分岐で判定済み）
         return true

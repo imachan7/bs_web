@@ -23,8 +23,8 @@ import { effectiveCost } from "../cost"
 import { braveCombineCandidates, combineOwnBraveCandidates } from "../summon"
 import { summonVoidToll } from "./summonToll"
 import { summonMinCores } from "./summonLevelCost"
-import { uTriggerDestroyBpBonusOn, activeConstraints, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
-import { hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
+import { uTriggerDestroyBpBonusOn, activeConstraints, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
+import { cardFamilies, cardHasFamily, hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
 import { fieldCandidates, matchesTarget } from "./targetFilter"
 import { instanceSymbolCount } from "./symbols"
 import { boardResistanceAgainst, type EffectAttempt } from "./resistance"
@@ -96,7 +96,7 @@ export function payAssistCandidates(
                 if (effect.kind !== "summonPayByNexusExhaustGrant") continue
                 if (!entryActive(board, pid, source, effect, level)) continue
                 if (effect.phaseTurn && (effect.phaseTurn.phase !== board.phase || (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) || (effect.phaseTurn.turn === "opponent" && pid === board.turnPlayer))) continue
-                if (!cardMatchesSummonPick(summoned, effect.pick)) continue
+                if (!cardMatchesSummonPick(summoned, effect.pick, board, pid)) continue
                 grantCost = Math.max(grantCost ?? 0, effect.costPerNexus)
             }
         }
@@ -124,7 +124,7 @@ export function payAssistCandidates(
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if ((effect.via ?? "shinsoku") === "shinsoku" && !summoning.flash) continue
             if (effect.minBaseCost !== undefined && summoned.cost < effect.minBaseCost) continue
-            if (effect.summonedFamily !== undefined && summoned.family?.includes(effect.summonedFamily) !== true) continue
+            if (effect.summonedFamily !== undefined && !cardHasFamily(board, pid, summoned, effect.summonedFamily)) continue
             if (effect.summonedNameIncludes !== undefined) {
                 const names = Array.isArray(effect.summonedNameIncludes) ? effect.summonedNameIncludes : [effect.summonedNameIncludes]
                 if (!names.some((n) => summoned.name.includes(n))) continue
@@ -255,8 +255,9 @@ export { isEndStepLocked } from "./endStepLock"
 // （呼び出し側がexhaustSpiritを経由せず直接isRestedを立てる。BS13_PLAN.md §1 #24）
 export function summonExhausted(
     board: Board,
-    summonedCard: { type: CardType; family: string[]; cost: number },
+    summonedCard: { type: CardType; family: string[]; cost: number; colors?: Color[] },
     summoningPid?: PlayerId,
+    summonByEffect?: { actorPid: PlayerId },
 ): boolean {
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of effectSources(board, sourcePid)) {
@@ -268,11 +269,21 @@ export function summonExhausted(
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && sourcePid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && sourcePid === board.turnPlayer) continue
-                const { cardTypes, familyExclude, costFilter, opponentOnly } = effect.constraint
+                const { cardTypes, familyExclude, colorExclude, costFilter, opponentOnly, byEffectOnly } = effect.constraint
                 if (effect.constraint.self || cardTypes === undefined) continue
                 if (opponentOnly && (summoningPid === undefined || summoningPid === sourcePid)) continue
+                if (byEffectOnly) {
+                    if (summonByEffect === undefined) continue
+                    // Q5795：自分の効果で相手が召喚する場合は回復状態のまま
+                    if (opponentOnly && summonByEffect.actorPid === sourcePid) continue
+                }
                 if (!cardTypes.includes(summonedCard.type)) continue
-                if (familyExclude && summonedCard.family.some((f) => (Array.isArray(familyExclude) ? familyExclude.includes(f) : f === familyExclude))) continue
+                if (colorExclude !== undefined) {
+                    const cols = summonedCard.colors ?? ("cardId" in summonedCard ? card((summonedCard as CardData).cardId).colors : [])
+                    if (cols.some((c) => (Array.isArray(colorExclude) ? colorExclude.includes(c) : c === colorExclude))) continue
+                }
+                const fams = summoningPid !== undefined && "cardId" in summonedCard ? cardFamilies(board, summoningPid, summonedCard as CardData) : summonedCard.family
+                if (familyExclude && fams.some((f) => (Array.isArray(familyExclude) ? familyExclude.includes(f) : f === familyExclude))) continue
                 if (costFilter?.max !== undefined && summonedCard.cost > costFilter.max) continue
                 if (costFilter?.min !== undefined && summonedCard.cost < costFilter.min) continue
                 return true
@@ -377,10 +388,9 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     }
     if (action.type === "timedEffect") return timedTargetsExist(board, pid, source, action)
     if (action.type === "grantKeywordToHandCard") {
-        const fams = action.familyFilter === undefined ? undefined : [action.familyFilter].flat()
         return (board.players[pid].hand ?? []).some((id) => {
             const c = card(id)
-            return c !== null && (action.cardType === undefined || c.type === action.cardType) && (fams === undefined || fams.some((f) => c.family.includes(f)))
+            return c !== null && (action.cardType === undefined || c.type === action.cardType) && (action.familyFilter === undefined || cardHasFamily(board, pid, c, action.familyFilter))
         })
     }
     // 相手のスピリット1体以上を手札に戻す単純な形だけ。対象がいなければ起動できない（BS23-030 の合体スピリットだけがアタックしている場面）
@@ -566,9 +576,9 @@ function activatableAbilityOf(
         if ("discardHandFamily" in e.cost) {
             if (!canDiscardHand(board, pid)) continue
             // 手札に指定系統のスピリットカードが無ければ発動できない（BS13-062光り輝く大銀河Lv2）
-            const wanted = Array.isArray(e.cost.discardHandFamily) ? e.cost.discardHandFamily : [e.cost.discardHandFamily]
+            const wanted = e.cost.discardHandFamily
             const hasCard = (board.players[pid].hand ?? []).some(
-                (cardId) => card(cardId).type === "spirit" && wanted.some((f) => card(cardId).family.includes(f)),
+                (cardId) => card(cardId).type === "spirit" && cardHasFamily(board, pid, card(cardId), wanted),
             )
             if (!hasCard) continue
             return { effectId: e.id, costLabel: "手札のカードを破棄して効果を発動" }
@@ -624,6 +634,7 @@ export interface DirectAttackFilter {
     targetHighestBp?: true // 指定時は相手のフィールドで**実効BPが最大**のスピリットしか指定できない（同値が複数なら全部が候補。BS12-008 グランド・ドラグキャッスル）
     targetMinBp?: number // 指定時は相手スピリットの実効BPがこれ以上のもののみ指定できる（BS05シンクロニシティ：BP4000以上）
     targetMaxBp?: number // 指定時は相手スピリットの実効BPがこれ以下のもののみ指定できる（targetMinBpの鏡。BS24-079）
+    targetMinCores?: number // 指定時は相手スピリットのコアがこれ以上のもののみ指定できる（BS35-016：コア2個以上）
     targetMaxCores?: number
     targetMinCost?: number // 指定時は相手スピリットのコストがこれ以上のもののみ指定できる（BS05天焦がす大聖火Lv2：コスト5以上）
     targetMaxCost?: number // 指定時は相手スピリットのコストがこれ以下のもののみ指定できる（EX006輝星龍ジークヴルム・デネブ：コスト4以下）
@@ -642,6 +653,7 @@ export function directAttackFilterOf(
     if (forced.length > 0) filter.onlyInstanceIds = forced
     if (constraint.targetMinBp !== undefined) filter.targetMinBp = constraint.targetMinBp
     if (constraint.targetMaxBp !== undefined) filter.targetMaxBp = constraint.targetMaxBp
+    if (constraint.targetMinCores !== undefined) filter.targetMinCores = constraint.targetMinCores
     if (constraint.targetMaxCores !== undefined) filter.targetMaxCores = constraint.targetMaxCores
     if (constraint.targetMinCost !== undefined) filter.targetMinCost = constraint.targetMinCost
     if (constraint.targetMaxCost !== undefined) filter.targetMaxCost = constraint.targetMaxCost
@@ -669,6 +681,14 @@ export function directAttackFilter(
     return directAttackFilterOf(constraint, forced)
 }
 
+// アタック宣言時に疲労せずにアタックできるか（noExhaustOnAttack。BS39-032 癸の獣戦艦キングオックス5世）。
+// 宣言前の判定なので、ターンの最初のアタックは attacksThisTurn === 0（Q6249・Q6324）
+export function noExhaustOnAttack(board: Board, pid: PlayerId, inst: CardInstance): boolean {
+    return activeConstraints(board, pid, inst).some(
+        (c) => c.type === "noExhaustOnAttack" && !(c.firstAttackOfTurnOnly && board.attacksThisTurn > 0),
+    )
+}
+
 // ---- 維持コア ----
 
 // 維持コア数＝そのカードが持つ**最小レベル**の必要コア数。
@@ -681,7 +701,7 @@ export function directAttackFilter(
 // fieldCores：払いに使える場のコアの数（コアの下限を除く。#743）。サーバーは coreGate.ts の costSpendableField を渡す。省略時は GameView.costSpendable で数える
 export function handSummonCostPayable(board: Board, pid: PlayerId, cardData: CardData, paid = 0, fieldCores = viewCostSpendableField(board, pid), fullReduction = false): boolean {
     const p = board.players[pid]
-    return p.reserve + fieldCores >= summonMinCores(board, pid, cardData) + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + summonVoidToll(board, cardData)
+    return p.reserve + fieldCores >= summonMinCores(board, pid, cardData) + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + summonVoidToll(board, cardData, pid)
 }
 
 // 画面側の「払いに使える場のコアの数」。サーバーが GameView.costRemovalAllowed（[ソウルコア]込みの
@@ -785,6 +805,8 @@ export function altSummonFromHandCheck(
 ): AltSummonFromHandOption | string {
     const cardId = board.players[pid].hand?.[handIndex]
     if (cardId === undefined) return "手札にカードがありません"
+    const banned = handCardBanned(board, pid, cardId)
+    if (banned) return banned
     const cardData = card(cardId)
     if (cardData.type !== "spirit") return "スピリットカードではありません"
     const alt = zoneSpiritEffectsDisabled(board, cardId) ? undefined : cardData.effects.find((e) => e.kind === "altSummonFromHand")

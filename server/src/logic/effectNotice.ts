@@ -56,6 +56,8 @@ const FIELD_EVENT: Record<string, RegExp> = {
     anySpiritVanished: /消滅/,
     opponentSpiritBpReachedZero: /BP/,
     opponentHandAdded: /手札/,
+    anyHandAdded: /手札/,
+    opponentHandReduced: /手札/,
     opponentDrew: /ドロー/,
     ownDrew: /ドロー/,
     opponentDrewByEffect: /ドロー/,

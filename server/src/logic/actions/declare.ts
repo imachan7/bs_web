@@ -1,6 +1,6 @@
 // 「〜を指定する。指定した〜」（DECLARE_UNIFY.md）。指定した値で then の中の declared を置き換えてから解決する
 import type { ActionHandler, ActionRegistry } from "./types"
-import type { CardInstance, Color, EffectAction, PlayerId } from "../../type"
+import type { CardInstance, CardType, Color, EffectAction, PlayerId } from "../../type"
 import { getCard, log } from "../GameState"
 import { requestChoice } from "../EffectModules"
 import { cardNameIs, instBaseCost, instColors } from "../../../../shared/rules"
@@ -12,6 +12,15 @@ type DeclareAction = Extract<EffectAction, { type: "declare" }>
 type Value = string | number
 
 const ALL_COLORS: Color[] = ["red", "purple", "green", "white", "yellow", "blue"]
+// Q5945・Q5949：カード種類の指定は5種（契約カード等は不可）
+const ALL_CARD_TYPES: CardType[] = ["spirit", "ultimate", "brave", "nexus", "magic"]
+const CARD_TYPE_LABELS: Record<CardType, string> = {
+    spirit: "スピリット",
+    ultimate: "アルティメット",
+    brave: "ブレイヴ",
+    nexus: "ネクサス",
+    magic: "マジック",
+}
 
 // ponytail: 系統は印刷された系統だけを見る（付与された系統は候補に出ない）。付与系統を指定したいカードが出たら spiritHasFamily 側の一覧を使う
 function valuesOf(what: DeclareAction["what"], inst: CardInstance): Value[] {
@@ -23,6 +32,7 @@ function valuesOf(what: DeclareAction["what"], inst: CardInstance): Value[] {
 
 function labelOf(what: DeclareAction["what"], v: Value): string {
     if (what === "color") return COLOR_LABELS[v as Color]
+    if (what === "cardType") return CARD_TYPE_LABELS[v as CardType]
     if (what === "cost") return `コスト${String(v)}`
     if (what === "count") return `${String(v)}枚`
     return String(v)
@@ -31,6 +41,7 @@ function labelOf(what: DeclareAction["what"], v: Value): string {
 function cardValuesOf(what: DeclareAction["what"], cardId: string): Value[] {
     const card = getCard(cardId)
     if (what === "color") return card.colors
+    if (what === "cardType") return [card.type]
     if (what === "family") return card.family
     if (what === "name") return [card.name]
     return [card.cost]
@@ -56,6 +67,7 @@ function substitute(node: unknown, what: DeclareAction["what"], values: Value[])
     else if (obj["declared"] === "match") {
         const v = values[0]!
         if (what === "color") out["color"] = v
+        else if (what === "cardType") out["cardType"] = v
         else if (what === "family") out["family"] = v
         else if (what === "level") out["level"] = [v]
         else if (what === "count") out["count"] = v
@@ -85,6 +97,7 @@ const declareHandler: ActionHandler<"declare"> = (ctx, action) => {
             const order: Value[] = action.what === "color" ? ALL_COLORS : [...new Set(seen)]
             return order.filter((v) => seen.includes(v))
         }
+        if (action.what === "cardType") return ALL_CARD_TYPES
         return action.what === "color" ? ALL_COLORS : []
     }
 
@@ -105,6 +118,9 @@ const declareHandler: ActionHandler<"declare"> = (ctx, action) => {
                 const pick = action.autoFrom.ownTrash
                 const ids = state.players[next].trashCards.filter((id) => matchesPick(id, pick, trashCardCostAs(state, next, getCard(id))))
                 picked[next] = mostFrequent(candidates, ids.map((id) => cardValuesOf(action.what, id)))
+            } else if (action.what === "cardType") {
+                const ids = state.players[opp].trashCards
+                picked[next] = mostFrequent(candidates, ids.map((id) => cardValuesOf("cardType", id)))
             } else {
                 const pool = action.from
                     ? zoneOf(next)
@@ -114,7 +130,7 @@ const declareHandler: ActionHandler<"declare"> = (ctx, action) => {
                 picked[next] = mostFrequent(candidates, pool.map((i) => valuesOf(action.what, i)))
             }
         } else {
-            const what = { color: "色", family: "系統", name: "カード名", level: "Lv", count: "枚数" }[action.what as string] ?? "コスト"
+            const what = { color: "色", cardType: "カード種類", family: "系統", name: "カード名", level: "Lv", count: "枚数" }[action.what as string] ?? "コスト"
             requestChoice(
                 state,
                 owner,

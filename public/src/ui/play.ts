@@ -1,13 +1,13 @@
 // 対戦中のクリック操作：手札・スピリットを押したときの召喚・アタック・選択の応答
 import type { CardData, GameAction, GameView, PaySource } from "../../../server/src/type"
 import { battlers, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
-import { handUsageOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
+import { handUsageOptions, tegamotoUsageOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
 import { magicUseTiming } from "../../../shared/magicTiming"
 import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds } from "./paying"
 import { canAltSummonFromHand, flashHandSummonKind, isSoulSokuSummon, attackTollTotal, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, timedContentsOn } from "../../../shared/rules"
-import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, handAbilityEffectiveCost, selfMillDeckSpec, soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
+import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, handAbilityEffectiveCost, hasSummonSoulCoreAsTwo, selfMillDeckSpec, soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } from "../../../shared/summon"
 import { blockPayCost } from "../../../shared/block"
 import { toggleDiscardPay, startChoicePaying, assignPayCore } from "./payInput"
@@ -116,6 +116,7 @@ export function sendPlay(
     cores?: number, // 置くコアの数（level より優先。召喚・配置のみ）
     asMagic?: boolean, // マジックカードとしても扱うスピリット等をマジックとして使用する（BS32-040 等）
     millDeckCount?: number, // F12（BS33-019-1）：召喚時にデッキ上から破棄する枚数
+    useOptionalCost?: number, // N1（BS36 五賢龍帝）：任意コスト変更（コスト5として召喚等）で選んだコスト値
 ): void {
     const tg = fromTegamoto === true ? { fromTegamoto: true as const } : {}
     const effectiveType: CardData["type"] = asMagic === true ? "magic" : cardType
@@ -138,6 +139,7 @@ export function sendPlay(
             ...(placeSoulCoreFromReserve ? { placeSoulCoreFromReserve } : {}),
             ...(payOffInstanceId ? { payOffInstanceId } : {}),
             ...(millDeckCount !== undefined && millDeckCount > 0 ? { millDeckCount } : {}),
+            ...(useOptionalCost !== undefined ? { useOptionalCost } : {}),
         })
     } else if (effectiveType === "nexus") {
         send({ type: "setNexus", handIndex, ...(paySources ? { paySources } : {}), ...(level !== undefined ? { level } : {}), ...(cores !== undefined ? { cores } : {}), ...(millPay !== undefined ? { millPay } : {}), ...(paySoulCoreFromReserve ? { paySoulCoreFromReserve } : {}), ...(placeSoulCoreFromReserve ? { placeSoulCoreFromReserve } : {}) })
@@ -211,7 +213,7 @@ export function startTrashSummon(trashIndex: number): void {
 }
 
 // 軽減後コスト（+維持コア）がリザーブで足りるなら即送信、足りなければ支払いモードを開始する
-export function tryPlay(handIndex: number, card: CardData, targetInstanceId: string | undefined, level?: number, substituteInstanceId?: string, braveTargetInstanceId?: string, altSummonNexusInstanceIds?: string[], exReductionTrashIndices?: number[], soulOnlyDeclined?: boolean, soulWaiver?: boolean, fromTegamoto?: boolean, cores?: number, asMagic?: boolean): void {
+export function tryPlay(handIndex: number, card: CardData, targetInstanceId: string | undefined, level?: number, substituteInstanceId?: string, braveTargetInstanceId?: string, altSummonNexusInstanceIds?: string[], exReductionTrashIndices?: number[], soulOnlyDeclined?: boolean, soulWaiver?: boolean, fromTegamoto?: boolean, cores?: number, asMagic?: boolean, useOptionalCost?: number): void {
     if (!view) return
     const actAsMagic = asMagic === true || card.type === "magic"
     // 手元（tegamoto）から出すときは、途中の選択画面の状態にも印を持たせて送信まで運ぶ（#512）
@@ -280,7 +282,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     }
     // 代替召喚（kind:"altSummonFromHand"）は召喚コストを支払わない。維持コアは通常どおり必要
     const isSoulSoku = !actAsMagic && isSoulSokuSummon(view, view.you, card.cardId)
-    const cost = altSummonNexusInstanceIds ? 0 : isSoulSoku ? 1 + summonSurcharge(view, view.you, card) : effectiveCost(view, view.you, card, false, exReductionSymbolsFor(view, exReductionTrashIndices), false, !(actAsMagic && fromTegamoto === true), false, fromTegamoto === true ? "tegamoto" : undefined, undefined, actAsMagic)
+    const cost = altSummonNexusInstanceIds ? 0 : isSoulSoku ? 1 + summonSurcharge(view, view.you, card) : effectiveCost(view, view.you, card, false, exReductionSymbolsFor(view, exReductionTrashIndices), false, !(actAsMagic && fromTegamoto === true), false, fromTegamoto === true ? "tegamoto" : undefined, actAsMagic ? undefined : useOptionalCost, actAsMagic)
     
     const reserve = view.players[view.you].reserve
     // 栄光の表彰台Lv1：ネクサスの配置コストを、コアの代わりにデッキ破棄で払える。
@@ -306,7 +308,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     // 手札破棄はどこまで代替で払うか、デッキ破棄はコアで払うかデッキで払うかをプレイヤーが選ぶ
     // （そのまま確定すれば従来どおり全額コア払いになる）
     const payOffAvailable = !actAsMagic && isSummonableCardType(card.type) && summonPayOffOptions(view, view.you, card.cardId).length > 0
-    const millDeckSpec = !actAsMagic && !altSummonNexusInstanceIds && isSummonableCardType(card.type) ? selfMillDeckSpec(view, view.you, card) : null
+    const millDeckSpec = !actAsMagic && !altSummonNexusInstanceIds && isSummonableCardType(card.type) ? selfMillDeckSpec(view, view.you, card, false, fromTegamoto === true ? "tegamoto" : "hand") : null
     const millDeckMax = millDeckSpec ? Math.min(millDeckSpec.maxCount, view.players[view.you].deckCount) : 0
     const altAvailable = millPayable > 0 || handDiscardPayable > 0 || payOffAvailable || millDeckMax > 0
     // 案B-inside: reserveには[ソウルコア]が含まれる。auto即送信は通常コアで足りるときだけにして、
@@ -320,7 +322,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
         const cardIdForField = zoneCards?.[handIndex]
         // コストも置くコアも、リザーブに加えてフィールドのコアで賄える（2026-08-01）ため、
         // 選択肢に出すレベルの判定にもフィールドのコアを含める
-        const fieldCores = cardIdForField ? payableFieldCores(view, cardIdForField) : 0
+        const fieldCores = cardIdForField ? payableFieldCores(view, cardIdForField, fromTegamoto === true ? "tegamoto" : "hand") : 0
         const lvBonus = summonLevelCostBonus(view, view.you, card)
         const affordableLevels = card.levels.filter((l) => reserve + fieldCores >= cost + l.cores + lvBonus)
         // 《真界放》のwaiver配置（[ソウルコア]1個でLv2）が選べるなら、レベルが1つしか
@@ -354,14 +356,14 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     // 自動即送信せず支払いシートを開いて選ばせる（#1425。メイン／フラッシュ共通）
     const soulLoc = view.players[view.you].soulCore
     const soulPayable = soulInReserve || (soulLoc?.zone === "instance" && (view.costRemovalAllowed?.[soulLoc.instanceId] ?? Infinity) > 0)
-    const soulPaymentChoosable = !isSoulSoku && soulPayable && soulCorePaymentChoosable(card, cost)
+    const soulPaymentChoosable = !isSoulSoku && soulPayable && (soulCorePaymentChoosable(card, cost) || (!actAsMagic && cost >= 2 && hasSummonSoulCoreAsTwo(view, view.you, card)))
     // waiver配置は維持コア1個を[ソウルコア]が担うため、通常コアはコストぶんだけで足りる
     if (soulWaiver === true && !soulPaymentChoosable && ui.payMode === "auto" && !altAvailable && soulInReserve && reserve - 1 >= cost) {
-        sendPlay(card.type, handIndex, targetInstanceId, undefined, undefined, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, exReductionTrashIndices, undefined, true, undefined, fromTegamoto, undefined, asMagic)
+        sendPlay(card.type, handIndex, targetInstanceId, undefined, undefined, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, exReductionTrashIndices, undefined, true, undefined, fromTegamoto, undefined, asMagic, undefined, useOptionalCost)
         return
     }
     if (!chooseInSheet && ui.payMode === "auto" && !altAvailable && !requiresSoulCore && !soulPaymentChoosable && soulWaiver !== true && (!isSoulSoku || soulInReserve) && reserve - (soulInReserve ? 1 : 0) >= (isSoulSoku ? cost - 1 : cost) + maintain) {
-        sendPlay(card.type, handIndex, targetInstanceId, undefined, level, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, undefined, isSoulSoku ? true : undefined, undefined, undefined, fromTegamoto, cores, asMagic)
+        sendPlay(card.type, handIndex, targetInstanceId, undefined, level, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, undefined, isSoulSoku ? true : undefined, undefined, undefined, fromTegamoto, cores, asMagic, undefined, useOptionalCost)
         return
     }
     // コアが足りない、または代替コストを選べる → 支払いモードを開始（他のモードは排他的に解除する）
@@ -390,7 +392,8 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
         ...(cores !== undefined ? { cores } : {}),
         ...(substituteInstanceId ? { substituteInstanceId } : {}),
         ...(braveTargetInstanceId ? { braveTargetInstanceId } : {}),
-        ...(altSummonNexusInstanceIds ? { altSummonNexusInstanceIds } : {})
+        ...(altSummonNexusInstanceIds ? { altSummonNexusInstanceIds } : {}),
+        ...(useOptionalCost !== undefined ? { useOptionalCost } : {}),
     }
     // §8.4：自動ではソウルコアを使わない（通常コアだけで足りないときは支払い画面で注意を出し、手動でソウルコアの札を選ばせる）
     // waiver配置（[ソウルコア]1個のみでLv2）を選んだときは[ソウルコア]の使い方を「維持コア」に
@@ -520,16 +523,21 @@ function openBraveSummonSelect(handIndex: number, cardId: string): void {
     rerender()
 }
 
-// 共有の handUsageOptions から選ばれた1項目を実行する（PC 確認欄・スマホドック・単独押下の共通口）
+// 共有の handUsageOptions / tegamotoUsageOptions から選ばれた1項目を実行する（PC 確認欄・スマホドック・単独押下の共通口）
 export function executeHandUsageOption(handIndex: number, card: CardData, opt: HandUsageOption, chosen = false): void {
+    const fromTegamoto = "fromTegamoto" in opt.action && opt.action.fromTegamoto === true ? true : undefined
     if (opt.kind === "summon") {
-        proceedHandSummon(handIndex, card)
+        const useOptionalCost = opt.action.type === "summon" ? opt.action.useOptionalCost : undefined
+        if (fromTegamoto) tryPlay(handIndex, card, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true)
+        else proceedHandSummon(handIndex, card, useOptionalCost)
     } else if (opt.kind === "magic") {
-        startMagic(handIndex, card, opt.timing, chosen)
+        startMagic(handIndex, card, opt.timing, chosen, fromTegamoto)
     } else if (opt.kind === "handAbility") {
         onHandAbilityClick(handIndex, opt.effectId)
     } else if (opt.kind === "handBurstEffect") {
         onHandBurstEffectClick(handIndex)
+    } else if (opt.kind === "handSwap") {
+        send(opt.action)
     } else {
         const exhaustive: never = opt
         throw new Error(`未対応の HandUsageOption: ${String(exhaustive)}`)
@@ -537,7 +545,7 @@ export function executeHandUsageOption(handIndex: number, card: CardData, opt: H
 }
 
 // 召喚・配置を選ぶと決まった手札カードをそのまま進める（PC の確認欄・スマホのドック共通）
-export function proceedHandSummon(handIndex: number, card: CardData): void {
+export function proceedHandSummon(handIndex: number, card: CardData, useOptionalCost?: number): void {
     if (!view) return
     const myTurn = view.turnPlayer === view.you
     const myMainFree = myTurn && view.phase === "main" && !view.battle
@@ -549,30 +557,32 @@ export function proceedHandSummon(handIndex: number, card: CardData): void {
         }
         if (card.type === "spirit") {
             ui.magicConfirm = null
-            const alt = canAltSummonFromHand(view, view.you, handIndex)
-            if (alt.ok) {
-                ui.targeting = null
-                ui.awakenTarget = null
-                ui.paying = null
-                ui.directedAttack = null
-                ui.battleSwapSummon = null
-                ui.braveSummonSelect = null
-                ui.exReductionSelect = null
-                ui.altSummonSelect = { handIndex, cardId: card.cardId, candidateNexusIds: alt.candidateNexusIds }
-                rerender()
-                return
+            if (useOptionalCost === undefined) {
+                const alt = canAltSummonFromHand(view, view.you, handIndex)
+                if (alt.ok) {
+                    ui.targeting = null
+                    ui.awakenTarget = null
+                    ui.paying = null
+                    ui.directedAttack = null
+                    ui.battleSwapSummon = null
+                    ui.braveSummonSelect = null
+                    ui.exReductionSelect = null
+                    ui.altSummonSelect = { handIndex, cardId: card.cardId, candidateNexusIds: alt.candidateNexusIds }
+                    rerender()
+                    return
+                }
             }
-            tryPlay(handIndex, card, undefined)
+            tryPlay(handIndex, card, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, useOptionalCost)
             return
         }
         if (card.type === "nexus" || card.type === "ultimate") {
             ui.magicConfirm = null
-            tryPlay(handIndex, card, undefined)
+            tryPlay(handIndex, card, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, useOptionalCost)
             return
         }
     }
     if ((card.type === "spirit" || card.type === "brave" || card.type === "ultimate") && inFlash) {
-        const swapOpt = card.type === "spirit" ? canBattleSwapSummon(view, view.you, handIndex) : null
+        const swapOpt = card.type === "spirit" && useOptionalCost === undefined ? canBattleSwapSummon(view, view.you, handIndex) : null
         const flashKind = flashHandSummonKind(view, view.you, card.cardId)
         if (swapOpt) {
             ui.battleSwapSummon = { handIndex, substituteInstanceIds: swapOpt.substituteInstanceIds }
@@ -584,10 +594,10 @@ export function proceedHandSummon(handIndex: number, card: CardData): void {
             return
         }
         if (flashKind !== null) {
-            tryPlay(handIndex, card, undefined)
+            tryPlay(handIndex, card, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, useOptionalCost)
             return
         }
-        if (ownHandKeyword(view, card.cardId, "resshinsoku") && view.players[view.you].trashCores >= 5) {
+        if (useOptionalCost === undefined && ownHandKeyword(view, card.cardId, "resshinsoku") && view.players[view.you].trashCores >= 5) {
             send({ type: "resshinsokuSummon", handIndex })
             return
         }
@@ -642,6 +652,39 @@ export function onHandClick(handIndex: number): void {
         return
     }
     executeHandUsageOption(handIndex, card, available[0]!, false)
+}
+
+// 手元のカードを押したとき：tegamotoUsageOptions の一覧だけを見て実行／確認欄を開く
+export function onTegamotoClick(tegamotoIndex: number): void {
+    if (!view) return
+    if (view.pendingChoice) return
+    if (ui.awakenTarget !== null || ui.soulSwapSelect !== null || ui.paying !== null || ui.directedAttack !== null) return
+    const cardId = view.players[view.you].tegamoto[tegamotoIndex]
+    if (cardId === undefined) return
+    const card: CardData = master(cardId)
+    const inFlash = !!view.battle && view.isFlashTiming && view.priorityPlayer === view.you
+    const options = tegamotoUsageOptions(view, view.you, tegamotoIndex, {
+        fieldCores: payableFieldCores(view, cardId, "tegamoto"),
+        pendingChoice: !!view.pendingChoice,
+    })
+    const available = options.filter((o) => o.usable || o.usableField)
+    if (available.length === 0) return
+    if (available.length >= 2) {
+        ui.magicTiming = null
+        ui.targeting = null
+        ui.braveSummonSelect = null
+        ui.altSummonSelect = null
+        ui.battleSwapSummon = null
+        ui.exReductionSelect = null
+        ui.soulCoreOnlySelect = null
+        ui.abilitySelect = null
+        ui.combineBrave = null
+        ui.burstResetConfirm = null
+        ui.magicConfirm = { handIndex: tegamotoIndex, cardId, choosable: false, inFlash, fromTegamoto: true, options: available }
+        rerender()
+        return
+    }
+    executeHandUsageOption(tegamotoIndex, card, available[0]!, false)
 }
 
 // 使うタイミングが決まったマジックを使用へ進める。選ばせたときだけ timing を送信に付ける
