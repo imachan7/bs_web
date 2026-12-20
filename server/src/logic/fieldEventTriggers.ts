@@ -411,6 +411,7 @@ export function fireFieldEventTriggers(
             // 個体ごとの枠は集める時点で取る。名前スコープ・主体ごとの枠は resolve の直前に取る（同名の1体目が不発なら2体目が使える／2体同時誘発で片方を断っても戻せる）
             const onceKey = effect.oncePerTurnPerSubject && selfOverride !== undefined ? `${effect.id}@${selfOverride.inst.instanceId}` : effect.id
             if ((effect.oncePerTurn === true || effect.oncePerTurnPerSubject === true) && isOnceUsed(state, pid, inst, { id: onceKey, ...(effect.onceScope ? { onceScope: effect.onceScope } : {}) }, "triggeredUsedTurn")) continue
+            if (effect.oncePerGameByName === true && (state.players[pid].usedOncePerGameNames ?? []).includes(getCard(inst.cardId).name)) continue
             if (effect.maxPerTurn !== undefined && usedCountThisTurn(state, inst, effect.id) >= effect.maxPerTurn) continue
             // 【合体時】の色条件（X008）
             if (!combinedBraveColorsOk(state.players[pid], inst, effect.combinedBraveColors)) continue
@@ -973,6 +974,14 @@ export function fireFieldEventTriggers(
             }
             const onceKey = onceKeyOf(e.effect)
             if (claimsAtResolve(e) && !claimOnce(state, pid, e.inst, { id: onceKey, ...(e.effect.onceScope ? { onceScope: e.effect.onceScope } : {}) }, "triggeredUsedTurn")) return
+            // 「ゲーム中に1回」は発揮する直前に記録する（同名2体が同時に集まっても2体目はここで止まる。不発なら下で戻す）
+            if (e.effect.oncePerGameByName === true) {
+                const name = getCard(e.inst.cardId).name
+                const names = state.players[pid].usedOncePerGameNames ?? []
+                if (names.includes(name)) return
+                state.players[pid].usedOncePerGameNames = [...names, name]
+                delete state.effectFizzled
+            }
             const c = contextOf(e.inst, e.effect)
             // 「〜できる」（optional）は実対戦では発動可否を確認する（triggered/step/battleWonと同じ扱い。
             // interactiveTargets=false（テスト）では従来どおり常に発動する。BS08聖なる柱状彫刻Lv2）
@@ -999,6 +1008,10 @@ export function fireFieldEventTriggers(
                 // コストを払えないなどで何も起きなかったら、「ターンに1回」／同時破壊グループの消費を戻す（2026-09-16／fix/destroyed-trigger-once）
                 if (state.effectFizzled) {
                     if (e.effect.oncePerTurn || e.effect.oncePerTurnPerSubject) revertOncePerTurn(state, e.inst, onceKey)
+                    if (e.effect.oncePerGameByName === true) {
+                        const name = getCard(e.inst.cardId).name
+                        state.players[pid].usedOncePerGameNames = (state.players[pid].usedOncePerGameNames ?? []).filter((n) => n !== name)
+                    }
                     if (e.effect.maxPerTurn !== undefined) {
                         const rec = e.inst.triggeredUsedCount?.[e.effect.id]
                         if (rec !== undefined && rec.turn === state.turn && rec.count > 0) rec.count -= 1
@@ -1032,6 +1045,7 @@ export function fireFieldEventTriggers(
                 actorPid: c.actionPid,
                 levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id },
                 ...(claimsAtResolve(e) ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id, ...(onceKey !== e.effect.id ? { key: onceKey } : {}) } } : {}),
+                ...(e.effect.oncePerGameByName === true ? { oncePerGameClaim: { pid, name: getCard(e.inst.cardId).name } } : {}),
                 ...(destroyGuard !== undefined ? { requiresPendingDestructionOf: destroyGuard } : {}),
                 ...(e.groupOnce !== undefined ? { groupOnce: e.groupOnce } : {}),
                 ...(restGuard !== undefined ? { requiresRestStateOf: restGuard } : {}),

@@ -290,8 +290,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // resolveSoulCoreTrashedAfterEffect：内部専用
     resolveSoulCoreTrashedAfterEffect: () => true,
     // fireSoulDrives：発揮できる他のアルティメットが1体以上いなければ発動できない（Q19438・確定規則）
-    fireSoulDrives: (state, owner, _self, action) =>
-        action.type === "fireSoulDrives" && fireSoulDrivesHasCandidate(state, owner, action),
+    fireSoulDrives: (state, owner, self, action) =>
+        action.type === "fireSoulDrives" && fireSoulDrivesHasCandidate(state, owner, action, self),
     // fireEffect：発揮できる効果を持つ候補がいなければ発動できない（BSC28-031。Q12058 の逆側も同じ）
     fireEffect: (state, owner, _self, action) =>
         action.type === "fireEffect" && fireEffectHasCandidate(state, owner, action),
