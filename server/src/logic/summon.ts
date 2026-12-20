@@ -20,7 +20,7 @@ import { eventBurstsFrame, fireEventBursts } from "./EffectModules"
 import type { CollectedTrigger } from "./blockDeclared"
 import type { EventBurstCheck, ResumeFrame, SummonTail } from "../type"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { bravesOf, currentLevel, battlers, matchesFamilyFilter } from "../../../shared/rules"
+import { bravesOf, currentLevel, battlers, headingRewritesOn, matchesFamilyFilter } from "../../../shared/rules"
 import { fireFieldEventTriggers, queueHandReduced } from "./fieldEventTriggers"
 import { ownSummonedHandItems, presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 import { effectiveCost, isOriginalSummonCost, zoneCardCostAs } from "../../../shared/cost"
@@ -348,7 +348,10 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
     const holdId = heldEffectId(state)
     const byBurst = summonedByBurst(state, pid)
     const level = currentLevel(inst).level
+    // 『召喚時』が『アタック時』に変更されているスピリット自身は召喚時効果を持たない扱い（SD36-004。Q19758）
+    const summonToAttack = headingRewritesOn(state, pid, inst).summonToAttack
     const hasOwnSummonTrigger = inst.noOnSummon !== true && [inst, ...bravesOf(player, inst)].some((src) =>
+        !(summonToAttack && src === inst) &&
         getCard(src.cardId).effects.some((e) => e.kind === "triggered" && e.trigger === "onSummon" && entryActive(state, pid, src, e, level)),
     )
     if (hasOwnSummonTrigger || (holdId !== undefined && inst.noOnSummon !== true && hasGrantedSummonTrigger(state, pid, inst))) {

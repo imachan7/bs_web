@@ -1053,6 +1053,14 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "summonTriggersAsAttackGrant" // 対象スピリットの『このスピリットの召喚時』効果すべてを『このスピリットのアタック時』効果に変更する（置き換え。召喚時は不発で、召喚時効果を持たない扱い。SD36-004。Q19756〜Q19759）
+          levels: number[] | null
+          target: "ownAll"
+          colors: Color[] // 対象スピリットの色（どれか1色でも合えば対象。多色が2回発揮されないよう配列1エントリで書く）
+          turn?: "own" | "opponent" // 発生源の持ち主基準（『自分のターン』＝own）
+      }
+    | {
+          id: string
           kind: "lifeDamageMillGuard" // 持ち主のライフが相手のアタックで減るとき、デッキ上1枚を破棄し、matchに一致すればライフが減らない
           // 「〜できる」は自動適用の簡略化
           levels: number[] | null
