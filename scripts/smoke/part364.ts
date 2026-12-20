@@ -11,6 +11,7 @@ import {
 import type { GameState, PlayerId } from "./helpers"
 import { ALL_CARDS } from "../../server/src/logic/GameState"
 import { countedAmount } from "../../server/src/logic/counted"
+import { checkEntryBaseline } from "./entryBaseline"
 import type { CardData, CardInstance, EffectAction, EffectCounter } from "../../server/src/type"
 
 function game(seed: string): GameState {
@@ -204,29 +205,15 @@ function oldSelfBuffBp(cardId: string, action: OldSelfBuff, seed: string): numbe
 
 console.log("=== 1. 新旧一致：selfBuff を持つ全カード（変換後の timedEffect target:self と解決直後のBPを比べる） ===")
 {
-    const entries: { cardId: string; action: OldSelfBuff }[] = []
+    const entries: { cardId: string; entryId: string; action: OldSelfBuff }[] = []
     for (const c of ALL_CARDS) {
-        const found: OldSelfBuff[] = []
-        collectSelfBuffActions(c.effects, found)
-        for (const a of found) entries.push({ cardId: c.cardId, action: a })
+        for (const e of c.effects) {
+            const found: OldSelfBuff[] = []
+            collectSelfBuffActions(e, found)
+            for (const a of found) entries.push({ cardId: c.cardId, entryId: e.id, action: a })
+        }
     }
-    // BS16-024 は『自分のアタックステップ』見出しの継続効果としてオーラへ移したので 82-1
-    // BS29-004-3 は【合体時】合体アタック時のドローと組で「そのバトルの間」の期間が読みで確定しているので +1
-    // BS29-041・047・048（2か所）のUトリガーのヒットの BP+ は、SD26-007 と同じ timedEffect＋whileEntry なので +4
-    // BS29-055-3・BS29-059-3 は pay の then の「そのバトルの間、BP+7000」なので +2
-    // BS30-002-1・BS30-003-2 は『アタック時』の「そのバトルの間」の BP+（sequence の中）なので +2
-    // BS30-X01-2 後半は指定したアルティメットにブロックされたときの「このバトルの間」BP+15000 なので +1
-    // BSC18-003-3 は【マイユニット】（pay の then）の「このバトルの間、BP+5000」なので +1
-    // BSC19-039-3 は【合体時】『ブロック時』の「BP+3000し、コアを置く」の BP+（そのバトルの間）なので +1
-    // BSC18-027-3 も同じ形（BP+10000）なので +1
-    // BS31-005-3 は相手のアルティメットにブロックされたときの「そのバトルの間」BP+10000 なので +1
-    // BS31-008-2 は覚醒でソウルコアが置かれたときの「このターンの間」BP+5000 なので +1
-    // SD29-X01-2 は「または、このターンの間、このスピリットをBP+5000する」なので +1
-    // BS33-XX01-1 は「自分の赤のスピリットがアタックしたとき、このターンの間、このスピリットをBP+10000する」なので +1
-    // P15-06-1 は『アタック時』に「この効果でバーストをセットしたとき」の BP+（期間なし→whileEntry）なので +1
-    // BSC22-109-2 は自分のスピリットが召喚されたときの「そのターンの間」BP+4000 なので +1
-    // BS36-060-1・-2 は異魔神の右アタック時・左ブロック時の「BP+5000」（そのバトルの間）なので +2
-    assert(entries.length === 68, `期間つきの「このスピリットをBP+」は68件（BS36-051-e1 で+1）（BS39-RV001-e1・BS39-RV008-e3 で+2）（PB16-DD01-e3 の左右の BP の合計で+1）（SD35-005-e2 で+1）（BSC28-004-e2 で+1）（実際${entries.length}件。アタック時・ブロック時・バトル時の期間なしの BP+ は常時効果へ移した。連鎖前半・バトル相手の条件・Uトリガーのヒットの BP+ は aura に分けた）`)
+    checkEntryBaseline("期間つきの「このスピリットをBP+」", entries.map((e) => e.entryId), "self-bp-baseline.json", "SELF_BP_BASELINE_UPDATE", "part364.ts")
     assert(!JSON.stringify(ALL_CARDS.map((c) => c.effects)).includes('"type":"selfBuff"'), "カードデータに旧 selfBuff は残っていない")
 
     let mismatches = 0
@@ -247,7 +234,7 @@ console.log("=== 1. 新旧一致：selfBuff を持つ全カード（変換後の
             console.log(`  不一致: ${cardId} action=${JSON.stringify(action)} old=${oldBp} new=${newBp}`)
         }
     }
-    console.log(`不一致: ${mismatches}件 / 82件中カウントが0だった盤面: ${zeroCount}件`)
+    console.log(`不一致: ${mismatches}件 / ${entries.length}件中カウントが0だった盤面: ${zeroCount}件`)
     assert(mismatches === 0, "全selfBuffカードで新旧のBPが一致すること")
 }
 

@@ -1,12 +1,14 @@
 name: 検証（typecheck / smoke / E2E）
 
-# main 宛の PR で検証を回す。main への push では回さない（main 保護で「最新の main を取り込んだ PR だけマージ可」なので、
+# main 宛と、弾のまとめ用ブランチ（feat/*-cards）宛の PR で検証を回す。main への push では回さない（main 保護で「最新の main を取り込んだ PR だけマージ可」なので、
 # squash 後の main は PR で検証した中身と同じ。2026-11-07 に重複実行をやめた）。
+# まとめ用ブランチ宛は、単位ごとの検査を手元で1本ずつ回すと1回15〜20分かかり詰まるため（2026-12-20）。デプロイは workflow_dispatch だけなので影響しない
 # デプロイは Actions 画面の「Run workflow」（workflow_dispatch）で main を選んだときだけ行う（そのときも verify を通す）。
 on:
   pull_request:
     branches:
       - main
+      - "feat/*-cards"
   workflow_dispatch:
     inputs:
       force:
