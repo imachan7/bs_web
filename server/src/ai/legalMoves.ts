@@ -473,14 +473,19 @@ function coreMoves(state: GameState, pid: PlayerId): AiMove[] {
     return moves
 }
 
-// メインステップでのブレイヴ任意合体（旧ポリシーとの互換のため added 扱い）
+// メインステップでのブレイヴ任意合体（旧ポリシーとの互換のため added 扱い）。
+// スピリット状態のブレイヴに加え、1体と合体中の異魔神ブレイヴの2体目合体も挙げる（#1714。
+// 空いた枠の条件への絞り込みは braveCombineCandidates の braveInstanceId が行う）
 function combineBraveMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves: AiMove[] = []
     const player = state.players[pid]
-    for (const inst of player.field.spirits) {
+    const spiritState = player.field.spirits.filter(
+        (inst) => getCard(inst.cardId).type === "brave" && (inst.braveRefs ?? []).length === 0,
+    )
+    const combinedImajin = player.field.combinedBraves.filter((inst) => getCard(inst.cardId).braveSlots !== undefined)
+    for (const inst of [...spiritState, ...combinedImajin]) {
         const card = getCard(inst.cardId)
-        if (card.type !== "brave" || (inst.braveRefs ?? []).length > 0) continue
-        for (const hostId of braveCombineCandidates(state, pid, inst.cardId)) {
+        for (const hostId of braveCombineCandidates(state, pid, inst.cardId, { braveInstanceId: inst.instanceId })) {
             if (validateCombineBrave(state, pid, inst.instanceId, hostId) !== null) continue
             const host = battlers(player).find((sp) => sp.instanceId === hostId)
             const hostName = host ? getCard(host.cardId).name : hostId
