@@ -764,7 +764,7 @@ function checkFilterAxes(
         for (const [key, value] of Object.entries(obj)) {
             // activateBurstIgnoringCondition の filter は CardPick（TargetFilter ではない）なので照らさない
             // （ownTrashCards と同じ扱い。BS28-040-1 の filter:{cardType:"magic"} が誤検出される）
-            if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter")) {
+            if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter") && !(obj["type"] === "bpMinus" && key === "per")) {
                 if (value && typeof value === "object" && !Array.isArray(value)) {
                     checkFilterObject(cardId, effectId, key, value as Record<string, unknown>, add)
                 } else if (Array.isArray(value)) {

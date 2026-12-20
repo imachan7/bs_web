@@ -158,8 +158,9 @@ function applyTimedCopies(state: GameState): void {
             if (c.type === "untargetableByOpponentMagic") inst.untargetableByOpponentMagicTimed = true
             if (c.type === "countAs") inst.countAsThisTurn = { pid: r.ownerPid, count: c.count, ...(c.sourceTypes ? { sourceTypes: c.sourceTypes } : {}) }
             if (c.type === "noLifeDamage") {
-                inst.lifeDamageNegatedFor = r.ownerPid
-                if (c.includeEffects) inst.lifeDamageEffectsNegatedFor = r.ownerPid
+                const protectedPid = c.forOpponent ? opponentOf(r.ownerPid) : r.ownerPid
+                inst.lifeDamageNegatedFor = protectedPid
+                if (c.includeEffects) inst.lifeDamageEffectsNegatedFor = protectedPid
             }
             if (c.type === "lifeCap") inst.lifeCapThisTurn = Math.min(inst.lifeCapThisTurn ?? Number.POSITIVE_INFINITY, c.max)
         }

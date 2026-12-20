@@ -3,8 +3,10 @@
 // - kind:"lifeDamageDeckMillGuard"（BS35-X04）：相手によるライフ減少時（アタック・効果の両方）、デッキ上 N 枚破棄（Q5832）
 import type { CardInstance, EffectAction, GameState, PlayerId } from "../type"
 import { noteCoverage } from "../../../shared/coverage"
-import { effectSources } from "../../../shared/rules"
+import { battlers, effectSources } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
+import { returnSpiritToDeckBottom } from "./bounce"
+import { bounceDenial } from "./bounceGate"
 import { currentLevel, getCard, log } from "./GameState"
 import { requestChoice } from "./targeting"
 import { millAllowed, millDeck } from "./zones/mill"
@@ -16,7 +18,14 @@ type GuardCandidate =
     | {
           kind: "deckMill"
           source: CardInstance
-          effect: Extract<ReturnType<typeof getCard>["effects"][number], { kind: "lifeDamageDeckMillGuard" }>
+          effect: Extract<ReturnType<typeof getCard>["effects"][number], { kind: "lifeDamageDeckMillGuard"; millCount: number }>
+          name: string
+          label: string
+      }
+    | {
+          kind: "selfToDeckBottom"
+          source: CardInstance
+          effect: Extract<ReturnType<typeof getCard>["effects"][number], { kind: "lifeDamageDeckMillGuard"; cost: "selfToDeckBottom" }>
           name: string
           label: string
       }
@@ -37,11 +46,24 @@ function guardCandidates(state: GameState, targetPid: PlayerId, cause: "effect" 
         const data = getCard(source.cardId)
         for (const effect of data.effects) {
             if (effect.kind !== "lifeDamageDeckMillGuard") continue
+            if (effect.byAttackOnly && cause !== "attack") continue
             if (!entryActive(state, targetPid, source, effect, level)) continue
             if (effect.phaseTurn) {
                 if (state.phase !== effect.phaseTurn.phase) continue
                 if (effect.phaseTurn.turn === "own" && targetPid !== state.turnPlayer) continue
                 if (effect.phaseTurn.turn === "opponent" && targetPid === state.turnPlayer) continue
+            }
+            if (effect.cost === "selfToDeckBottom") {
+                if (!battlers(player).some((s) => s.instanceId === source.instanceId)) continue
+                if (bounceDenial(state, targetPid, source, "deckBottom", true) !== null) continue
+                list.push({
+                    kind: "selfToDeckBottom",
+                    source,
+                    effect,
+                    name: data.name,
+                    label: `${data.name}：このスピリットをデッキの下に戻してライフを守る`,
+                })
+                continue
             }
             // 「〜することで」のコスト支払いなので、指定枚数を破棄できなければ選べない（COST_MODEL）
             if (player.deck.length < effect.millCount) continue
@@ -69,6 +91,14 @@ function applyGuardCandidate(state: GameState, targetPid: PlayerId, c: GuardCand
         player.tegamoto.splice(c.index, 1)
         player.trashCards.push(cardId)
         log(state, `${player.name}は手元の${data.name}を破棄し、効果によるライフの減少を防いだ。`)
+        return true
+    }
+    if (c.kind === "selfToDeckBottom") {
+        if (!battlers(player).some((s) => s.instanceId === c.source.instanceId)) return false
+        if (bounceDenial(state, targetPid, c.source, "deckBottom", true) !== null) return false
+        noteCoverage(c.effect, "lifeDamageDeckMillGuard")
+        returnSpiritToDeckBottom(state, targetPid, c.source, c.name)
+        log(state, `${player.name}は${c.name}をデッキの下に戻し、ライフの減少を防いだ。`)
         return true
     }
     noteCoverage(c.effect, "lifeDamageDeckMillGuard")

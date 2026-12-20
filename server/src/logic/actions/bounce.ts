@@ -1089,8 +1089,9 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
         for (const id of passed) {
             const found = findSpiritAny(state, id)
             if (!found) continue
-            markBounce(state, found.pid, found.inst, position === "top" ? "deckTop" : "deckBottom", sourceName)
-            moved.push(found.inst.cardId)
+            if (markBounce(state, found.pid, found.inst, position === "top" ? "deckTop" : "deckBottom", sourceName)) {
+                moved.push(found.inst.cardId)
+            }
         }
         flushBounces(state, passed)
         recordMoved(state, moved)

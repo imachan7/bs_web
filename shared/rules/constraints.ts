@@ -96,10 +96,8 @@ export function activeConstraintsWithSource(
                         (e.whileOwnBurstSet !== true || board.players[pid].burstSet) &&
                         // BS15共通器：condition／phaseTurn（aura.condition／aura.phaseTurnと同じ判定式。BS15-060バンディット・アームズ）
                         (e.condition === undefined || (e.keyword === "rensa" && rensaIgnoresCondition(board, pid, inst)) || checkAuraCondition(board, pid, e.condition, inst)) &&
-                        (e.phaseTurn === undefined ||
-                            (board.phase === e.phaseTurn.phase &&
-                                (e.phaseTurn.turn === "both" ||
-                                    (e.phaseTurn.turn === "own") === (pid === board.turnPlayer)))),
+                        (e.phaseTurn === undefined || (board.phase === e.phaseTurn.phase && (e.phaseTurn.turn === "both" || (e.phaseTurn.turn === "own") === (pid === board.turnPlayer)))) &&
+                        (e.turn === undefined || e.turn === "both" || (e.turn === "own") === (pid === board.turnPlayer)),
                 )
                 .map((e) => { noteCoverage(e, "constraint"); return (e as { constraint: ConstraintDef }).constraint }),
         )
@@ -1467,7 +1465,7 @@ export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyw
 export function timedRecordsFor(board: Board, pid: PlayerId, fromHand = false): TimedRecord[] {
     const open = isBeforeBlockWindow(board)
     return board.timedEffects.filter((r) =>
-        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && (r.until !== "firstAttackBattle" || (board.battle !== null && board.attacksThisTurn === 1)) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType),
+        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && (r.until !== "firstAttackBattle" || (board.battle !== null && board.attacksThisTurn === 1)) && (r.until !== "nextOpponentTurn" || board.turnPlayer !== r.ownerPid) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType),
     )
 }
 

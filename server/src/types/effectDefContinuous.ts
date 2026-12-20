@@ -31,6 +31,7 @@ export type EffectDefContinuous =
           whileOwnBurstSet?: true
           condition?: AuraCondition
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          turn?: "own" | "opponent" | "both"
           constraint: ConstraintDef
       }
     | {
@@ -1064,6 +1065,17 @@ export type EffectDefContinuous =
           kind: "lifeDamageDeckMillGuard" // 相手によって自分のライフが減るとき、自分のデッキを上から millCount 枚破棄することでそのライフ減少を無効にする（BS35-X04-2。アタック・効果の両方。Q5832）
           levels: number[] | null
           millCount: number
+          cost?: never
+          byAttackOnly?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
+          kind: "lifeDamageDeckMillGuard" // 相手によって自分のライフが減るとき、このスピリットをデッキの下に戻すことでそのライフ減少を無効にする（BSC28-041-1。Q12068）
+          levels: number[] | null
+          cost: "selfToDeckBottom"
+          millCount?: never
+          byAttackOnly?: true
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
