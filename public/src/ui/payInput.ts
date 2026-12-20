@@ -76,7 +76,7 @@ export function submitPaying(): void {
             ...(sources.length > 0 ? { paySources: sources } : {}),
             ...(pay.useSoulCore === true ? { paySoulCoreFromReserve: true } : {}),
             // 効果による召喚・配置で置くコアに充てる選択（#1428。送らないと通常コアが優先されて消える）
-            ...(pay.placeSoulCore === true ? { placeSoulCoreFromReserve: true as const } : {}),
+            placeSoulCoreFromReserve: pay.placeSoulCore === true, // 「置かない」も明示する（省略は自動配置になる。#1721）
         }
         if (pay.forBlock !== undefined) send({ type: "block", instanceId: pay.forBlock.instanceId, ...payment })
         else if (pay.forAttack !== undefined) send({ type: "attack", instanceId: pay.forAttack.instanceId, ...(pay.forAttack.targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId: pay.forAttack.targetSpiritInstanceId } : {}), ...payment })
@@ -106,7 +106,7 @@ export function submitPaying(): void {
             ...(pay.cores !== undefined ? { cores: pay.cores } : {}),
             ...(paySources.length > 0 ? { paySources } : {}),
             ...(pay.useSoulCore === true ? { paySoulCoreFromReserve: true } : {}),
-            ...(pay.placeSoulCore === true ? { placeSoulCoreFromReserve: true } : {}),
+            placeSoulCoreFromReserve: pay.placeSoulCore === true,
             ...(pay.exReductionTrashIndices && pay.exReductionTrashIndices.length > 0 ? { exReductionTrashIndices: pay.exReductionTrashIndices } : {}),
         })
         ui.paying = null
