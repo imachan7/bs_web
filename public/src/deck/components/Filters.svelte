@@ -133,8 +133,21 @@
         keywords: filterKeywords.size,
         families: filterFamilies.size,
         notes: filterNotes.size,
-        favorites: filters.favoriteList === "" ? 0 : 1,
+        favorites: filters.favoriteOnly && filters.favoriteList !== "" ? 1 : 0,
     }))
+
+    // 追加先リスト（絞り込み段の選択が追加先も兼ねる。2026-12-20 ユーザー）
+    const favTarget = $derived(
+        filters.favoriteList === "" || filters.favoriteList === "all"
+            ? null
+            : favoriteLists.list.find((l) => l.id === filters.favoriteList) ?? null,
+    )
+    function pickFavoriteList(e: Event) {
+        filters.favoriteList = (e.currentTarget as HTMLSelectElement).value
+        // 個別リストは「追加先」として選び、リスト外のカードを足せるよう絞らない。
+        // 全リストは見るための選択なので絞る。リスト内だけ見たいときは隣の切替で
+        filters.favoriteOnly = filters.favoriteList === "all"
+    }
 
     function closeSheet() {
         onsearchopenchange?.(false)
@@ -171,12 +184,13 @@
         filters.search = ""
         filters.sort = "id"
         filters.favoriteList = ""
+        filters.favoriteOnly = false
     }
 </script>
 
 <!-- スマホ閉じ時だけ見える固定高の1行案内（一覧の上に常設し高さを変えない） -->
 <div class="mstatus">
-    <span class="mstatus-text">{hasFilter ? `絞り込み中：${count} / ${cardStore.cards.length} 枚` : `全 ${cardStore.cards.length} 枚（下の「検索・絞込」から探せます）`}</span>
+    <span class="mstatus-text">{hasFilter ? `絞り込み中：${count} / ${cardStore.cards.length} 枚` : `全 ${cardStore.cards.length} 枚（下の「検索・絞込」から探せます）`}{favTarget ? `　☆追加先「${favTarget.name}」` : ""}</span>
 </div>
 
 <div class="filters" class:unfolded={searchOpen} style:--vvt="{vvTop}px" style:--vvh={vvHeight !== null ? `${vvHeight}px` : "100dvh"}>
@@ -190,7 +204,7 @@
             bind:value={filters.search}
         />
     </div>
-    <p class="guide">{hasFilter ? `絞り込み中：${count} / ${cardStore.cards.length} 枚を表示` : "名前・効果文で検索、または下のチップで絞り込めます"}</p>
+    <p class="guide">{hasFilter ? `絞り込み中：${count} / ${cardStore.cards.length} 枚を表示` : "名前・効果文で検索、または下のチップで絞り込めます"}{favTarget ? `　☆を押すと「${favTarget.name}」に入ります` : ""}</p>
     <div class="sheet-body">
         <div class="row">
             <div class="item fold">
@@ -235,17 +249,29 @@
                 <option value="cost-desc">コスト降順</option>
             </select>
             {@render children?.()}
-            <!-- お気に入りは毎回使う枠なので、詳しい絞り込みに埋めず常に見える所に置く。リスト単位で選べて、色などとは重ねられる -->
+            <!-- お気に入りは毎回使う枠なので、詳しい絞り込みに埋めず常に見える所に置く。
+                 選択が追加先も兼ねる：個別リストを選ぶと☆で即追加／解除でき、絞り込みは隣の切替で別に掛ける -->
             <span class="favsel" class:used={filters.favoriteList !== ""}>
-                <select bind:value={filters.favoriteList} aria-label="お気に入りリストで絞り込む">
-                    <option value="">★お気に入り：絞らない</option>
-                    <option value="all">★全リスト（{favoriteCardCount()}枚）</option>
+                <select value={filters.favoriteList} aria-label="お気に入りの追加先リスト" onchange={pickFavoriteList}>
+                    <option value="">★お気に入り：追加先なし</option>
+                    <option value="all">★全リストを見る（{favoriteCardCount()}枚）</option>
                     {#each favoriteLists.list as list (list.id)}
-                        <option value={list.id}>★{list.name}（{list.cards.length}枚）</option>
+                        <option value={list.id}>★追加先：{list.name}（{list.cards.length}枚）</option>
                     {/each}
                 </select>
+                {#if filters.favoriteList !== ""}
+                    <button
+                        type="button"
+                        class="chip favonly"
+                        class:active={filters.favoriteOnly}
+                        aria-pressed={filters.favoriteOnly}
+                        title="選んだリストに入っているカードだけを表示"
+                        onclick={() => (filters.favoriteOnly = !filters.favoriteOnly)}
+                    >リスト内だけ</button>
+                {/if}
                 <button type="button" class="ghost" title="リストの作成・名前変更・削除" onclick={() => (manageOpen = true)}>リスト管理</button>
             </span>
+            {#if favTarget}<span class="favtarget">☆を押すと「{favTarget.name}」に入ります</span>{/if}
             <button type="button" class="ghost" onclick={reset}>条件クリア</button>
             <span class="count">{count} / {cardStore.cards.length} 枚を表示中</span>
             <button type="button" class="detailbtn" class:used={detailCount > 0} aria-expanded={open} bind:this={anchor} onclick={() => (open ? (open = false) : openPanel())}>
@@ -317,7 +343,7 @@
         <div class="winhead"><b>お気に入りリスト</b><button type="button" class="ghost" aria-label="閉じる" onclick={() => (manageOpen = false)}>×</button></div>
         <div class="winbody">
             {#if favoriteLists.list.length === 0}
-                <p class="hint">リストがまだありません。「白 汎用」「紫 汎用」のように、色ごとの汎用リストを作れます。カードの☆からも作れます</p>
+                <p class="hint">リストがまだありません。「白 汎用」「紫 汎用」のように、色ごとの汎用リストを作れます。作ったら追加先に選んで、カードの☆を押すだけで入れられます</p>
             {/if}
             {#each favoriteLists.list as list (list.id)}
                 <div class="mrow">
@@ -329,7 +355,7 @@
                         class="ghost danger"
                         onclick={() => {
                             if (!confirm(`リスト「${list.name}」を削除しますか？`)) return
-                            if (filters.favoriteList === list.id) filters.favoriteList = ""
+                            if (filters.favoriteList === list.id) { filters.favoriteList = ""; filters.favoriteOnly = false }
                             deleteFavoriteList(list.id)
                         }}
                     >削除</button>
@@ -337,7 +363,17 @@
             {/each}
         </div>
         <div class="winfoot">
-            <button type="button" class="ghost" onclick={() => createFavoriteList(prompt("新しいリスト名を入力してください（例：白 汎用）")?.trim() ?? "")}>＋ 新しいリスト</button>
+            <button
+                    type="button"
+                    class="ghost"
+                    onclick={() => {
+                        const id = createFavoriteList(prompt("新しいリスト名を入力してください（例：白 汎用）")?.trim() ?? "")
+                        if (id !== null) {
+                            filters.favoriteList = id
+                            filters.favoriteOnly = false
+                        }
+                    }}
+                >＋ 新しいリスト</button>
             <span class="sp"></span>
             <button type="button" class="apply" onclick={() => (manageOpen = false)}>閉じる</button>
         </div>
@@ -373,6 +409,8 @@
     .favsel { display: inline-flex; gap: 4px; align-items: center; }
     .favsel select { box-shadow: inset 0 -3px 0 #ffd23e; max-width: 220px; }
     .favsel.used select { border-color: #ffd23e; color: #ffd23e; }
+    .favtarget { font-size: 12px; color: #ffd23e; white-space: nowrap; }
+    .chip.favonly { white-space: nowrap; }
     .backdrop.dim { background: #0008; z-index: 30; }
     .win.manage { z-index: 31; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 24px)); }
     .hint { margin: 4px 0; color: #b8bdd4; font-size: 13px; line-height: 1.7; }

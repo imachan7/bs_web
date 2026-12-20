@@ -1,11 +1,18 @@
 <script lang="ts">
     import { createFavoriteList, favoriteLists, toggleInList } from "../state/favorites.svelte"
+    import { filters } from "../state/filters.svelte"
 
     let { cardId, cardName, onclose }: { cardId: string; cardName: string; onclose: () => void } = $props()
 
     function newList() {
         const name = prompt("新しいリスト名を入力してください（例：白 汎用）")?.trim() ?? ""
-        if (name !== "") createFavoriteList(name, cardId)
+        if (name === "") return
+        const id = createFavoriteList(name, cardId)
+        // 作ったリストをそのまま追加先にして、次からは☆だけで入れられるようにする
+        if (id !== null) {
+            filters.favoriteList = id
+            filters.favoriteOnly = false
+        }
     }
 </script>
 

@@ -2899,11 +2899,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `FavoriteList`（型）
 - `favoriteLists`（const）
 - `isFavorite`（fn）
+- `isInFavoriteList`（fn）
 - `favoriteCardCount`（fn）
 - `toggleInList`（fn）
-- `createFavoriteList`（fn）：リストを作る。cardId を渡すとそのカードを入れた状態で作る
+- `createFavoriteList`（fn）：リストを作る。cardId を渡すとそのカードを入れた状態で作る。作れたら id を返す（呼び出し側が追加先に選ぶ）
 - `renameFavoriteList`（fn）
 - `deleteFavoriteList`（fn）
+- `favoritePicker`（const）：リスト選択シートの対象。シートは App 直下で描く（タイルの中で描くとタイルの重なり順に閉じ込められ、
+- `openFavoritePicker`（fn）
+- `closeFavoritePicker`（fn）
 
 ## public/src/deck/state/filters.svelte.ts
 

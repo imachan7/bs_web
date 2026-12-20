@@ -50,6 +50,10 @@ export function isFavorite(cardId: string): boolean {
     return favoriteLists.list.some((l) => l.cards.includes(cardId))
 }
 
+export function isInFavoriteList(listId: string, cardId: string): boolean {
+    return favoriteLists.list.find((l) => l.id === listId)?.cards.includes(cardId) === true
+}
+
 export function favoriteCardCount(): number {
     return new Set(favoriteLists.list.flatMap((l) => l.cards)).size
 }
@@ -64,15 +68,20 @@ export function toggleInList(listId: string, cardId: string): void {
     })
 }
 
-// リストを作る。cardId を渡すとそのカードを入れた状態で作る
-export function createFavoriteList(name: string, cardId?: string): void {
+// リストを作る。cardId を渡すとそのカードを入れた状態で作る。作れたら id を返す（呼び出し側が追加先に選ぶ）
+export function createFavoriteList(name: string, cardId?: string): string | null {
     const trimmed = name.trim()
-    if (trimmed === "") return
-    if (read().some((l) => l.name === trimmed)) return showToast("同名のリストが既にあります")
+    if (trimmed === "") return null
+    if (read().some((l) => l.name === trimmed)) {
+        showToast("同名のリストが既にあります")
+        return null
+    }
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
     update((lists) => {
-        lists.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name: trimmed, cards: cardId ? [cardId] : [] })
+        lists.push({ id, name: trimmed, cards: cardId ? [cardId] : [] })
     })
     showToast(`リスト「${trimmed}」を作りました`)
+    return id
 }
 
 export function renameFavoriteList(id: string, name: string): void {
