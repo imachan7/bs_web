@@ -61,6 +61,8 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     exhausted?: true // 疲労状態で召喚する（【フレンド】#1557）。summonedBy と同じ経路で召喚の入口（createSummoned）まで引数で運ぶ。召喚後の exhaust アクションではない（「疲労させられない」と別物）
     destroyAtBattleEnd?: true
     combineIndex?: Runtime<number>
+    noDirectCombineToBatch?: true // 1回の効果で同時召喚するスピリットをブレイヴの直接合体先候補から除外する（Q26623。SD35-014）
+    directCombineAllowedHosts?: Runtime<string[]> // 内部用。noDirectCombineToBatch の開始時に場にいたスピリット/アルティメットの instanceId 一覧
     combineToEach?: { filter: TargetFilter }
     combinePairs?: Runtime<{ hostId: string; deckIdx: number }[]>
     combineSkipped?: Runtime<string[]>
