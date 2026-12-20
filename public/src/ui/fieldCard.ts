@@ -4,7 +4,7 @@ import type { CardInstance, Color, GameView, PlayerId } from "../../../server/sr
 import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl, preserveImages } from "../cardArt"
-import { activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost, imajinSwapTargetSlot } from "../../../shared/rules"
+import { activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost, imajinSwapTargetSlot, isImajinBrave } from "../../../shared/rules"
 import { payingCardId, paySourceSplitOf, spendableNormals } from "./paying"
 import { soulCoreRemovableOn, soulCoreSelectableOn, usableOn } from "./payStages"
 import { coreAllocCanMove } from "./coreAllocSheet"
@@ -579,6 +579,16 @@ export function fieldCardEl(
                         ex.title = "別のスピリットに合体させ直す（コアは動かない）"
                         offer(el, ex, (b) => row.appendChild(b), braveName)
                     }
+                    // 異魔神ブレイヴの2体目合体（#1714）：空いた枠に入れる候補があるときだけ帯に「合体」を出す。
+                    // 候補は braveInstanceId を渡して空いた枠の条件に絞る（埋まった側だけ満たすホストを出さない）
+                    if (isImajinBrave(brave.cardId) && braveCombineCandidates(view, view.you, brave.cardId, { braveInstanceId: brave.instanceId }).length > 0) {
+                        const comb = document.createElement("button")
+                        comb.className = "detach-badge combine-badge"
+                        comb.dataset.combine = brave.instanceId
+                        comb.textContent = "合体"
+                        comb.title = "もう1体のスピリットにも合体する（空いた枠の条件を満たすスピリットを選ぶ）"
+                        offer(el, comb, (b) => row.appendChild(b), braveName)
+                    }
                     const swapSlot = imajinSwapTargetSlot(view, view.you, brave.instanceId)
                     if (swapSlot !== null) {
                         const swap = document.createElement("button")
@@ -1050,7 +1060,7 @@ export function fieldCardEl(
         // メインステップの任意合体（BRAVE.md §6.4）：スピリット状態のブレイヴにだけ「合体」を出す。
         // 候補の列挙は braveCombineCandidates に一本化する（サーバーの受理条件と同じ実装）
         if (myTurn && view.phase === "main" && !view.battle && master(inst.cardId).type === "brave") {
-            const candidates = braveCombineCandidates(view, view.you, inst.cardId)
+            const candidates = braveCombineCandidates(view, view.you, inst.cardId, { braveInstanceId: inst.instanceId })
             if (candidates.length > 0) {
                 const badge = document.createElement("button")
                 badge.className = "combine-badge"
