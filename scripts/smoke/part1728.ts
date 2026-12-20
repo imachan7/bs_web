@@ -1,4 +1,4 @@
-// smoke パート1725（#1715 支払い入口の漏れ3件：相手リザーブ払いの充当数・fieldCoreToTrash ブロックのAI列挙・「ソウルコア使わない」の明示）
+// smoke パート1728（#1715 支払い入口の漏れ3件：相手リザーブ払いの充当数・fieldCoreToTrash ブロックのAI列挙・「ソウルコア使わない」の明示）
 import {
     act,
     assert,
