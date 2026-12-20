@@ -604,6 +604,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
         // BS02-101リフレクションアーマー）も含める。keywordGrant/colorAs/levelAsはいずれも
         // 「誰が継続効果を出しているか」を問うA分類の走査のため、TURN_EFFECT_SOURCES.md §1 に沿う
         const sources = effectSources(state, pid)
+        const uniqueSymbolAddSeen = new Set<string>()
         for (const source of sources) {
             for (const effect of getCard(source.cardId).effects) {
                 if (effect.kind === "keywordGrant" && (effect.keyword === "armor" || effect.keyword === "heavyArmor" || effect.keyword === "superArmor")) {
@@ -946,6 +947,11 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                             ? countEffectCounter(state, pid, source, effect.counter, undefined)
                             : (effect.count ?? 1)
                     if (count <= 0) continue
+                    if (effect.uniqueByName === true) {
+                        const key = `${getCard(source.cardId).name}|${effect.id}`
+                        if (uniqueSymbolAddSeen.has(key)) continue
+                        uniqueSymbolAddSeen.add(key)
+                    }
                     const targets =
                         effect.target === "ownAll"
                             ? fieldCandidates(player, effect.filter).filter((sp) => matchesTarget(state, pid, sp, effect.filter as ResolvedTargetFilter | undefined))
