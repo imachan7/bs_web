@@ -348,6 +348,7 @@
     "phase": "attack",
     "turn": "own",
     "subjectFilter": {
+     "excludeSelf": true,
      "team": "シャイニーハーツ",
      "summonedBy": "onstage"
     },
