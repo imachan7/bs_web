@@ -1,5 +1,6 @@
 // 効果解決中のプレイヤー選択（pendingChoice）への応答と、再開スタックの消化
-import { blockDestroyTolls } from "../../../shared/block"
+import { blockDestroyTolls, blockSpiritCoreTolls } from "../../../shared/block"
+import { payBlockSpiritCoreToll, payBlockSpiritCoreTolls } from "./blockSpiritCoreToll"
 import { soulCorePaymentError } from "../../../shared/cost"
 import { isReturnWaiting, isTrashWaiting } from "../../../shared/rules/waiting"
 import { summonPayPlan } from "./summonCores"
@@ -356,13 +357,17 @@ function resolveChoiceInner(
     // ブロックのコスト（blockExhaustSpirit）で疲労させるスピリットの選択待ち。action は解決しない
     if (pending.blockExhaustPick) {
         if (instanceId === undefined || !pending.candidates.includes(instanceId)) return "選択できない対象です"
-        const { blockerPid, blockerInstanceId, destroyTollIndex } = pending.blockExhaustPick
+        const { blockerPid, blockerInstanceId, destroyTollIndex, spiritCoreTollIndex } = pending.blockExhaustPick
         const chosen = findBattler(state.players[blockerPid], instanceId)
         state.pendingChoice = null
         if (!state.battle || !chosen) return null
-        if (destroyTollIndex === undefined) {
+        if (spiritCoreTollIndex !== undefined) {
+            const toll = blockSpiritCoreTolls(state, opponentOf(blockerPid), findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[spiritCoreTollIndex]
+            if (toll) payBlockSpiritCoreToll(state, blockerPid, chosen, toll)
+            payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, spiritCoreTollIndex + 1, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
+        } else if (destroyTollIndex === undefined) {
             exhaustBlockToll(state, blockerPid, chosen)
-            payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0)
+            payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
         } else {
             const rec = blockDestroyTolls(state, findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[destroyTollIndex]
             if (rec) destroyBlockToll(state, blockerPid, chosen, rec)

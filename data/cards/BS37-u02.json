@@ -1,0 +1,696 @@
+[
+  {
+    "cardId": "BS37-021",
+    "name": "十字騎竜クルセイダス",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から5枚オープンできる。\nその中のブレイヴカードと、系統：「神皇」を持つスピリットカード1枚ずつを手札に加える。\n残ったカードは破棄する。\n【合体時】Lv2『相手によるこのスピリットの破壊時』\n相手のスピリット1体のコア2個を相手のリザーブに置く。\nこの効果でスピリットが消滅したとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS37-021-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 5
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "brave"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "family": "神皇"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS37-021-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "one",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "lastVanished": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "lifeCrush",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-022",
+    "name": "飛甲竜スティールホーンドラゴン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "十冠",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット/アルティメットすべてのコアを、それぞれ1個だけになるように相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS37-022-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "reserve",
+          "target": "all",
+          "count": "all",
+          "leaveAtLeast": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-X02",
+    "name": "六冥魔導シャミーラム",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "呪鬼",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの破壊時』\nこのスピリットは手札に戻ることができる。\nそうしたとき、自分は、相手の手札1枚を内容を見ないで破棄する。\n【合体時】Lv2･Lv3『自分のアタックステップ』\n系統：「異魔神」を持つブレイヴと合体している自分のスピリットがアタックしている間、相手は、相手のスピリット1体のコアすべてを相手のトラッシュに置かなければブロックできない。",
+    "effects": [
+      {
+        "id": "BS37-X02-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "discard",
+                "from": "hand",
+                "side": "opponent",
+                "count": 1,
+                "random": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS37-X02-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "target": "ownAll",
+        "filter": {
+          "braveFamily": "異魔神"
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "blockSpiritAllCoresToTrash"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-024",
+    "name": "チャトランナー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 1,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS37-032",
+    "name": "丁騎士ヘビークイック",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "十冠",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【Sバースト：相手による自分のスピリット破壊後】\n自分の手札にある、ブレイヴカードと、系統：「爪鳥」を持つスピリットカード1枚ずつを、コストを支払わずに召喚できる。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\n【合体時】Lv2『このスピリットのアタック/ブロック時』\nボイドからコア2個を自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS37-032-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "count": 2,
+              "picks": [
+                {
+                  "cardType": "brave"
+                },
+                {
+                  "cardType": "spirit",
+                  "family": "爪鳥"
+                }
+              ],
+              "picksOptional": true
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS37-032-e2",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "heading": "attackOrBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS37-074",
+    "name": "兜魔神",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [
+      "異魔神",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト4以上\n【右合体中】『このスピリットのアタック時』\nこのスピリットをBP+5000し、自分はデッキから1枚ドローする。\n左合体条件：コスト4以上\n【左合体中】『このスピリットのアタック時』\nこのターンの間、自分の合体スピリットがアタックしている間、相手のバーストは発動できない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "effects": [
+      {
+        "id": "BS37-074-e1",
+        "kind": "aura",
+        "levels": null,
+        "whileCombined": "right",
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 5000,
+          "heading": "attack"
+        }
+      },
+      {
+        "id": "BS37-074-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "whileCombined": "right",
+        "levels": null,
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS37-074-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "whileCombined": "left",
+        "levels": null,
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "opponent",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "noBurstActivation",
+                "whileOwnAttackerMatches": {
+                  "combined": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 4
+      }
+    }
+  },
+  {
+    "cardId": "BS37-067",
+    "name": "エレファント・ギア",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "爆蒼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS37-068",
+    "name": "辛の異獣クロヒョウザン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "十冠",
+      "異合",
+      "爆蒼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から5枚オープンできる。\nその中のブレイヴカードと、系統：「神皇」を持つスピリットカード1枚ずつを手札に加える。\n残ったカードは破棄する。\n【合体時】Lv2『自分のアタックステップ』\n自分の合体スピリットがアタックしたとき、相手のデッキを上から2枚破棄する。\nこの効果でマジックカードが破棄されたとき、このターンの間、相手はマジックカードを使用できない。",
+    "effects": [
+      {
+        "id": "BS37-068-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 5
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "brave"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "family": "神皇"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS37-068-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "combined": true
+        },
+        "phase": "attack",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "whileCombined": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": "magic"
+                }
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "opponent",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "cantUseMagicForPid"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

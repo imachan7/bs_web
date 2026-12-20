@@ -25,6 +25,7 @@ import {
 } from "../../../shared/rules"
 import {
     blockExhaustSpiritRequired,
+    blockSpiritCoreRequired,
     blockPayCost,
     blockReserveToTrashCount,
     canBlock,
@@ -61,7 +62,8 @@ export function blockObligationReason(view: GameView, defenderPid: PlayerId): st
     if (
         blockPayCost(view, attackerPid, attacker) > 0 ||
         blockReserveToTrashCount(view, attackerPid, attacker) > 0 ||
-        blockExhaustSpiritRequired(view, attackerPid, attacker)
+        blockExhaustSpiritRequired(view, attackerPid, attacker) ||
+        blockSpiritCoreRequired(view, attackerPid, attacker)
     ) {
         return null
     }

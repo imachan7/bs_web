@@ -1325,6 +1325,11 @@ function readAuraEffects(s: GameState, card: CardData, selfInst: ReturnType<type
                 addedCombinedBrave = true
             }
         }
+        // 異魔神ブレイヴの枠限定 aura（whileCombined: "right" 等）は、合体済みの枠が
+        // 左のままだと適用されないので、読み出しの間だけ枠を合わせる
+        const hostRef = combinedHost?.braveRefs?.find((r) => r.instanceId === selfInst?.instanceId)
+        const savedSlot = hostRef?.slot
+        if (hostRef && (e.whileCombined === "left" || e.whileCombined === "right")) hostRef.slot = e.whileCombined
         const selfTarget = card.type === "brave" ? (combinedHost ?? selfInst) : selfInst
         const targets = e.aura.target === "self" ? (selfTarget ? [selfTarget] : []) : [...p1.field.spirits, ...p1.field.ultimates]
         const prevCores = selfTarget ? coresForLevels(card, selfTarget, e.levels) : undefined
@@ -1354,6 +1359,7 @@ function readAuraEffects(s: GameState, card: CardData, selfInst: ReturnType<type
                 else selfInst.braveRefs = savedBraveRefs
             }
             if (selfTarget && prevCores !== undefined) selfTarget.cores = prevCores
+            if (hostRef && savedSlot !== undefined) hostRef.slot = savedSlot
             if (addedVirtual) p1.turnVirtualInstances.pop()
             if (addedCombinedBrave) {
                 p1.field.combinedBraves.pop()
