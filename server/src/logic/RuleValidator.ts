@@ -1570,14 +1570,17 @@ export function validateBlock(
     if (blockExhaustSpiritRequired(state, opponentOf(pid), costAttacker) && !state.players[pid].field.spirits.some((sp) => sp.instanceId !== instanceId && !sp.isRested)) {
         return "疲労させるスピリットがいないためブロックできません"
     }
-    // 制約 blockSpiritAllCoresToTrash：発生源ごとに1体ずつ別のスピリットのコアすべてを置くので、
-    // 候補の和集合が支払いの数に足りなければブロックできない（destroyOwnSpirit と同じ数え方）
+    // 制約 blockSpiritAllCoresToTrash：コアすべて（count 省略）は発生源ごとに別の1体から置くので、
+    // 候補の和集合がコアすべての支払い数に足りなければブロックできない（destroyOwnSpirit と同じ数え方）
     const spiritCoreTolls = blockSpiritCoreTolls(state, opponentOf(pid), costAttacker)
     if (spiritCoreTolls.length > 0) {
         const pools = spiritCoreTolls.map((toll) => blockSpiritCoreCandidates(state, pid, instanceId, opponentOf(pid), toll))
+        const allCoreCount = spiritCoreTolls.filter((toll) => toll.count === undefined).length
         const union = new Set(pools.flatMap((pool) => pool.map((sp) => sp.instanceId)))
-        if (pools.some((pool) => pool.length === 0) || union.size < spiritCoreTolls.length) {
-            return "コアすべてをトラッシュに置けるスピリットがいないためブロックできません"
+        if (pools.some((pool) => pool.length === 0) || (allCoreCount > 0 && union.size < allCoreCount)) {
+            return allCoreCount === spiritCoreTolls.length
+                ? "コアすべてをトラッシュに置けるスピリットがいないためブロックできません"
+                : "コアをトラッシュに置けるスピリットがいないためブロックできません"
         }
     }
     // 義務があり、ブロックできるスピリットがいるなら、アルティメットで済ませて義務を逃れることはできない（2026-11-29 ユーザー確認）
