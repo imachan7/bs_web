@@ -136,13 +136,13 @@ export function sendPlay(
             ...(shinsokuAssistInstanceIds && shinsokuAssistInstanceIds.length > 0 ? { shinsokuAssistInstanceIds } : {}),
             ...(exReductionTrashIndices && exReductionTrashIndices.length > 0 ? { exReductionTrashIndices } : {}),
             ...(paySoulCoreFromReserve ? { paySoulCoreFromReserve } : {}),
-            ...(placeSoulCoreFromReserve ? { placeSoulCoreFromReserve } : {}),
+            ...(placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve } : {}),
             ...(payOffInstanceId ? { payOffInstanceId } : {}),
             ...(millDeckCount !== undefined && millDeckCount > 0 ? { millDeckCount } : {}),
             ...(useOptionalCost !== undefined ? { useOptionalCost } : {}),
         })
     } else if (effectiveType === "nexus") {
-        send({ type: "setNexus", handIndex, ...(paySources ? { paySources } : {}), ...(level !== undefined ? { level } : {}), ...(cores !== undefined ? { cores } : {}), ...(millPay !== undefined ? { millPay } : {}), ...(paySoulCoreFromReserve ? { paySoulCoreFromReserve } : {}), ...(placeSoulCoreFromReserve ? { placeSoulCoreFromReserve } : {}) })
+        send({ type: "setNexus", handIndex, ...(paySources ? { paySources } : {}), ...(level !== undefined ? { level } : {}), ...(cores !== undefined ? { cores } : {}), ...(millPay !== undefined ? { millPay } : {}), ...(paySoulCoreFromReserve ? { paySoulCoreFromReserve } : {}), ...(placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve } : {}) })
     } else if (effectiveType === "magic") {
         // **マジックのときだけ** castMagic を送る。かつてここは「それ以外はすべて castMagic」
         // という取りこぼしの受け皿になっており、ブレイヴが追加されたときに

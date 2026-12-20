@@ -871,7 +871,7 @@ export function doSummon(
     // ただし召喚時効果がリザーブのソウルコアを動かすカード（【封印】『召喚時』）では、
     // 先に持ち去ると効果が不発になるので自動では回さない（#1731。明示で置く選択は残る。
     // 通常コアで維持コアを賄えないときは従来どおり回す）
-    const autoPlaceSoul = paySources === undefined && paySoulCoreFromReserve !== true && !isSoulSoku && !(onSummonMovesReserveSoulCore(card) && normalReserveOf(player) >= maintain - placedFromField)
+    const autoPlaceSoul = paySources === undefined && placeSoulCoreFromReserve === undefined && paySoulCoreFromReserve !== true && !isSoulSoku && !(onSummonMovesReserveSoulCore(card) && normalReserveOf(player) >= maintain - placedFromField)
     const placeSoulOnSummon = millFallbackSoulMaintain || ((placeSoulCoreFromReserve === true || soulFromFieldToMaintain || autoPlaceSoul) && maintain >= 1 && soulCoreInReserve(player))
     // -1調整（リザーブから[ソウルコア]ぶんを引く）はリザーブ由来のときだけ。フィールド由来は placedFromField に既に含まれ、payCost がリザーブへ移し済みなので引かない
     const reserveDelta = maintain - placedFromField - (placeSoulOnSummon && !soulFromFieldToMaintain ? 1 : 0)
