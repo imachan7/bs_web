@@ -1284,12 +1284,6 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
         const claimEff = frame.onceClaim.key !== undefined ? { id: frame.onceClaim.key } : (eff as { id: string; onceScope?: "name" })
         if (!src || !eff || !owner || !claimOnce(state, owner, src, claimEff, slot)) return
     }
-    if (frame.oncePerGameClaim !== undefined) {
-        const names = state.players[frame.oncePerGameClaim.pid].usedOncePerGameNames ?? []
-        if (names.includes(frame.oncePerGameClaim.name)) return
-        state.players[frame.oncePerGameClaim.pid].usedOncePerGameNames = [...names, frame.oncePerGameClaim.name]
-        delete state.effectFizzled
-    }
     // logText：ステップ誘発の「〜の効果が発動した」を、再開経路でも同じ位置に残す
     if (frame.logText !== undefined) log(state, frame.logText)
     claimGroupOnce(state, frame.groupOnce)
@@ -1364,11 +1358,6 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
         undefined,
         frame.burstTrackId,
     )
-    if (frame.oncePerGameClaim !== undefined && state.effectFizzled) {
-        const claim = frame.oncePerGameClaim
-        state.players[claim.pid].usedOncePerGameNames = (state.players[claim.pid].usedOncePerGameNames ?? []).filter((n) => n !== claim.name)
-        delete state.effectFizzled
-    }
     if (frame.clearBurstTrackId !== undefined && state.kidoBurstRemovedCounts !== undefined) {
         delete state.kidoBurstRemovedCounts[frame.clearBurstTrackId]
         if (Object.keys(state.kidoBurstRemovedCounts).length === 0) delete state.kidoBurstRemovedCounts

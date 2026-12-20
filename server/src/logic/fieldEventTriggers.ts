@@ -907,11 +907,22 @@ export function fireFieldEventTriggers(
         | { extra?: undefined; inst: CardInstance; effect: Extract<EffectDef, { kind: "fieldEvent" }>; groupOnce?: string }
         | { extra: FieldEventExtraItem }
     const extras = extraItems ?? []
+    // 「ゲーム中に1回」（oncePerGameByName）の枠は、解決に入れるこの入口1か所で取る。
+    // 使用済みの同名は入れない（同名2体が同時に集まっても2体目は入らない）。
+    // 不発・発動確認の断り・後で飛ばされても戻さない（triggered の entryFrame が
+    // フレームを作る時点で記録するのと同じ扱い。SD36-X02）
     const pool: PoolItem[] = [
         ...extras.filter((e) => e.first === true).map((extra) => ({ extra })),
         ...queue,
         ...extras.filter((e) => e.first !== true).map((extra) => ({ extra })),
-    ]
+    ].filter((e: PoolItem) => {
+        if (e.extra !== undefined || e.effect.oncePerGameByName !== true) return true
+        const name = getCard(e.inst.cardId).name
+        const names = state.players[pid].usedOncePerGameNames ?? []
+        if (names.includes(name)) return false
+        state.players[pid].usedOncePerGameNames = [...names, name]
+        return true
+    })
 
     // 「〜が破壊されたとき」は、同じ列の「フィールドに残る」が先に解決して破壊が無かったことになれば発揮しない
     // （RESUME_STACK.md §7 ①。破壊されたカード自身の『破壊時』と同じガード）
@@ -975,14 +986,6 @@ export function fireFieldEventTriggers(
             }
             const onceKey = onceKeyOf(e.effect)
             if (claimsAtResolve(e) && !claimOnce(state, pid, e.inst, { id: onceKey, ...(e.effect.onceScope ? { onceScope: e.effect.onceScope } : {}) }, "triggeredUsedTurn")) return
-            // 「ゲーム中に1回」は発揮する直前に記録する（同名2体が同時に集まっても2体目はここで止まる。不発なら下で戻す）
-            if (e.effect.oncePerGameByName === true) {
-                const name = getCard(e.inst.cardId).name
-                const names = state.players[pid].usedOncePerGameNames ?? []
-                if (names.includes(name)) return
-                state.players[pid].usedOncePerGameNames = [...names, name]
-                delete state.effectFizzled
-            }
             const c = contextOf(e.inst, e.effect)
             // 「〜できる」（optional）は実対戦では発動可否を確認する（triggered/step/battleWonと同じ扱い。
             // interactiveTargets=false（テスト）では従来どおり常に発動する。BS08聖なる柱状彫刻Lv2）
@@ -1009,10 +1012,6 @@ export function fireFieldEventTriggers(
                 // コストを払えないなどで何も起きなかったら、「ターンに1回」／同時破壊グループの消費を戻す（2026-09-16／fix/destroyed-trigger-once）
                 if (state.effectFizzled) {
                     if (e.effect.oncePerTurn || e.effect.oncePerTurnPerSubject) revertOncePerTurn(state, e.inst, onceKey)
-                    if (e.effect.oncePerGameByName === true) {
-                        const name = getCard(e.inst.cardId).name
-                        state.players[pid].usedOncePerGameNames = (state.players[pid].usedOncePerGameNames ?? []).filter((n) => n !== name)
-                    }
                     if (e.effect.maxPerTurn !== undefined) {
                         const rec = e.inst.triggeredUsedCount?.[e.effect.id]
                         if (rec !== undefined && rec.turn === state.turn && rec.count > 0) rec.count -= 1
@@ -1046,7 +1045,6 @@ export function fireFieldEventTriggers(
                 actorPid: c.actionPid,
                 levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id },
                 ...(claimsAtResolve(e) ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id, ...(onceKey !== e.effect.id ? { key: onceKey } : {}) } } : {}),
-                ...(e.effect.oncePerGameByName === true ? { oncePerGameClaim: { pid, name: getCard(e.inst.cardId).name } } : {}),
                 ...(destroyGuard !== undefined ? { requiresPendingDestructionOf: destroyGuard } : {}),
                 ...(e.groupOnce !== undefined ? { groupOnce: e.groupOnce } : {}),
                 ...(restGuard !== undefined ? { requiresRestStateOf: restGuard } : {}),
