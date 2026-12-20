@@ -867,8 +867,9 @@ export function doSummon(
     // フィールドの[ソウルコア]を維持コアに使う指定（soulCoreToMaintain。payCost が一旦リザーブへ移している）でも、
     // placeSoulCoreOnSummoned で新しい個体へ置く
     const soulFromFieldToMaintain = paySources?.some((s) => s.soulCoreToMaintain === true) === true
-    // 自動の支払い（paySources 指定なし）では維持コアにソウルコアを優先して回す（SOULCORE.md §2）
-    const autoPlaceSoul = paySources === undefined && placeSoulCoreFromReserve === undefined && paySoulCoreFromReserve !== true && !isSoulSoku
+    // 自動の支払い（paySources 指定なし）では維持コアにソウルコアを優先して回す（SOULCORE.md §2）。
+    // placeSoulCoreFromReserve: false は「使わない」の明示なので自動配置しない（#1715）
+    const autoPlaceSoul = paySources === undefined && paySoulCoreFromReserve !== true && placeSoulCoreFromReserve === undefined && !isSoulSoku
     const placeSoulOnSummon = millFallbackSoulMaintain || ((placeSoulCoreFromReserve === true || soulFromFieldToMaintain || autoPlaceSoul) && maintain >= 1 && soulCoreInReserve(player))
     // -1調整（リザーブから[ソウルコア]ぶんを引く）はリザーブ由来のときだけ。フィールド由来は placedFromField に既に含まれ、payCost がリザーブへ移し済みなので引かない
     const reserveDelta = maintain - placedFromField - (placeSoulOnSummon && !soulFromFieldToMaintain ? 1 : 0)
@@ -1117,7 +1118,7 @@ function doSetNexus(
     // [ソウルコア]を維持コアとして置く（2026-10-06）
     const soulFromFieldToMaintainNexus = paySources?.some((s) => s.soulCoreToMaintain === true) === true
     // 自動配置（paySources未指定）も維持コアはソウルコア優先（doSummonと同じ・#1096）
-    const autoPlaceSoulNexus = paySources === undefined && paySoulCoreFromReserve !== true && placeSoulCoreFromReserve === undefined
+    const autoPlaceSoulNexus = paySources === undefined && paySoulCoreFromReserve !== true && placeSoulCoreFromReserve === undefined // false＝使わない明示（#1715）
     const placeSoulOnNexus = (placeSoulCoreFromReserve === true || soulFromFieldToMaintainNexus || autoPlaceSoulNexus) && maintain >= 1 && soulCoreInReserve(player)
     // -1調整はリザーブ由来のときだけ（doSummonと同じ理由）
     player.reserve -= maintain - placedFromField - (placeSoulOnNexus && (placeSoulCoreFromReserve === true || autoPlaceSoulNexus) ? 1 : 0)
@@ -1542,17 +1543,15 @@ export function doBlock(state: GameState, pid: PlayerId, instanceId: string, pay
     if (error) return error
     if (!state.battle) return "バトルが発生していません"
     const payNeed = blockPayCost(state, opponentOf(pid), findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId))
-    if (payNeed > 0) {
-        payCost(state, pid, payNeed, paySources, 0, paySoulCoreFromReserve)
-        log(state, `${state.players[pid].name}はブロックのため${String(payNeed)}コストを支払った。`)
-    }
     // blockCost fieldCoreToTrash（BS25-015）：ブロックの追加コストとしてフィールドのコアをトラッシュに置く。
-    // validateBlock で paySources が全ぶん賄っていることを確認済み。コア0になった個体の消滅は payCost が担う。
+    // validateBlock で paySources がその分を賄っていることを確認済み。コア0になった個体の消滅は payCost が担う。
     // 効果でブロックを強制された宣言（forcedBlockerInstanceId）では払わせない（reserveCoreToTrash と同じ）
     const fieldToll = state.battle.forcedBlockerInstanceId === instanceId ? 0 : blockFieldCoreTollCount(state, findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId))
-    if (fieldToll > 0) {
-        payCost(state, pid, fieldToll, paySources, 0)
-        log(state, `${state.players[pid].name}はブロックのためフィールドのコア${String(fieldToll)}個をトラッシュに置いた。`)
+    // blockPayCost と fieldCoreToTrash が同時にあるときも支払いは1回（paySources を二重に引かない。#1715）
+    if (payNeed + fieldToll > 0) {
+        payCost(state, pid, payNeed + fieldToll, paySources, 0, paySoulCoreFromReserve)
+        if (payNeed > 0) log(state, `${state.players[pid].name}はブロックのため${String(payNeed)}コストを支払った。`)
+        if (fieldToll > 0) log(state, `${state.players[pid].name}はブロックのためフィールドのコア${String(fieldToll)}個をトラッシュに置いた。`)
     }
 
     // 制約 blockExhaustSpirit：ブロックするスピリット以外の回復状態のスピリット1体を疲労させる（validateBlock 確認済み）。対話時は候補が2体以上ならブロックする側が選び、非対話は先頭

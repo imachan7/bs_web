@@ -11,7 +11,7 @@ import type {
     ResolvedTargetFilter,
 } from "../type"
 import { getCard } from "../logic/GameState"
-import { blockPayCost, blockRequiredCount, blockReserveToTrashCount, canBlock } from "../../../shared/block"
+import { blockFieldCoreTollCount, blockPayCost, blockRequiredCount, blockReserveToTrashCount, canBlock } from "../../../shared/block"
 import { effectiveCost, magicEffectiveColors } from "../../../shared/cost"
 import {
     activeConstraints,
@@ -448,7 +448,7 @@ export function computeGuaranteedDamage(
         const totalAttacks = 1 + extraAttacks
 
         if (sym > 0 && !lifeBlocked) {
-            const payNeed = blockPayCost(view, attackerPid, a)
+            const payNeed = blockPayCost(view, attackerPid, a) + blockFieldCoreTollCount(view, a)
             const reserveToll = blockReserveToTrashCount(view, attackerPid, a)
             for (let k = 0; k < totalAttacks; k++) {
                 slots.push({ attacker: a, symbols: sym, payNeed, reserveToll, req1Edges: [], reqMultiEdges: [] })
@@ -607,7 +607,7 @@ export function canWinCombatAgainstBlockers(
     const validBlockers = battlers(theirs).filter((b) => canBlock(view, opp, b, me, simAttacker) === null)
     if (validBlockers.length === 0) return true
 
-    const payNeed = blockPayCost(view, me, simAttacker)
+    const payNeed = blockPayCost(view, me, simAttacker) + blockFieldCoreTollCount(view, simAttacker)
     const reserveToll = blockReserveToTrashCount(view, me, simAttacker)
     if (payNeed > 0 || reserveToll > 0) {
         const budgets = defenderCoreBudgets(view, opp)
