@@ -10,7 +10,7 @@ import { getCard, log } from "./GameState"
 import { targetableSpirits } from "./targeting"
 import { bravesOf, matchesTarget } from "../../../shared/rules"
 
-type BraveOp = "destroy" | "other"
+type BraveOp = "destroy" | "bounce" | "other"
 type Scope = "targeted" | "area"
 type BraveProbeCtx = Pick<ActionCtx, "state" | "owner" | "opp" | "self" | "srcColors" | "srcType">
 
