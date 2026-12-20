@@ -3,7 +3,7 @@ import { createSummoned } from "./summonInstance"
 import { checkMillSummonPayable, millForSummonCost, paySummonWithMillFallback } from "./summonMillCost"
 import { flashSummonThenEffectId, isSokuSummonPayment } from "./flashSummon"
 import { summonFreeFromHandIndex } from "./summon"
-import { braveExchangeMode } from "../../../shared/summon"
+import { braveExchangePlan } from "../../../shared/summon"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { paySelfCoreToVoidToll } from "./selfCoreVoidToll"
 import { takeFromTrash } from "./zones/trash"
@@ -1208,11 +1208,16 @@ function doDetachBrave(state: GameState, pid: PlayerId, braveInstanceId: string,
 function doExchangeBrave(state: GameState, pid: PlayerId, braveInstanceId: string, toInstanceId: string): string | null {
     const error = validateExchangeBrave(state, pid, braveInstanceId, toInstanceId)
     if (error) return error
-    const swap = braveExchangeMode(state, pid, braveInstanceId, toInstanceId) === "swap"
+    const plan = braveExchangePlan(state, pid, braveInstanceId, toInstanceId)
+    if (!plan) return "そのスピリットとは交換できません"
     const player = state.players[pid]
     const from = battlers(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
     const to = battlers(player).find((sp) => sp.instanceId === toInstanceId)
     if (!from || !to) return "対象のカードが見つかりません"
+    // 入れ替えで戻るブレイヴの枠も、外す前に同じ判定で決める（異魔神は元の左右を優先。#1716）
+    const backId = plan.mode === "swap" ? to.braveRefs![0]!.instanceId : undefined
+    const backPlan = backId === undefined ? null : braveExchangePlan(state, pid, backId, from.instanceId)
+    if (backId !== undefined && !backPlan) return "そのスピリットとは交換できません"
     const take = (host: CardInstance, id: string): CardInstance | undefined => {
         host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== id)
         if (host.braveRefs.length === 0) delete host.braveRefs
@@ -1222,10 +1227,10 @@ function doExchangeBrave(state: GameState, pid: PlayerId, braveInstanceId: strin
         return brave
     }
     const moving = take(from, braveInstanceId)
-    const back = swap ? take(to, to.braveRefs![0]!.instanceId) : undefined
+    const back = backId === undefined ? undefined : take(to, backId)
     if (!moving) return "対象のブレイヴが見つかりません"
-    attachBrave(state, pid, to, moving)
-    if (back) attachBrave(state, pid, from, back)
+    attachBrave(state, pid, to, moving, { slot: plan.slot })
+    if (back && backPlan) attachBrave(state, pid, from, back, { slot: backPlan.slot })
     log(state, back
         ? `${player.name}は${getCard(from.cardId).name}と${getCard(to.cardId).name}のブレイヴを入れ替えた。`
         : `${player.name}は${getCard(moving.cardId).name}を${getCard(to.cardId).name}に合体させ直した。`)

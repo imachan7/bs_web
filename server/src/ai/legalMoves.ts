@@ -25,12 +25,15 @@ import {
     validateBlock,
     validateCastMagic,
     validateCombineBrave,
+    validateDetachBrave,
     validateEndTurn,
+    validateExchangeBrave,
     validateMoveCore,
     validatePass,
     validateSetBurst,
     validateSetNexus,
     validateSummon,
+    validateSwapImajinSlot,
     validateTakeLife,
 } from "../logic/RuleValidator"
 import {
@@ -46,7 +49,7 @@ import {
 } from "../../../shared/rules"
 import { blockFieldCoreTollCount, blockPayCost, mandatoryDirectAttackTargetIds } from "../../../shared/block"
 import { hasSummonSoulCoreAsTwo } from "../../../shared/cost"
-import { braveCombineCandidates } from "../../../shared/summon"
+import { braveCombineCandidates, braveExchangeMode, braveExchangeTargets } from "../../../shared/summon"
 import { anyNode, burstRank, magicTags, tagsOfAction, type MoveTags } from "./moveTags"
 
 // 1手の候補。reason は対戦ログとテストのために持つ（AIがなぜその手を選んだかを後から追えるように）
@@ -499,6 +502,49 @@ function combineBraveMoves(state: GameState, pid: PlayerId): AiMove[] {
     return moves
 }
 
+// メインステップでのブレイヴ分離・交換・異魔神の左右入れ替え（#1716。旧ポリシーとの互換のため added 扱い）。
+// 分離のコアはリザーブから払える形だけ列挙する（フィールドのコアを支払い元にする形は出さない）。
+// 入れ替え（swap）は両方向から同じ手になるので、ブレイヴの組ごとに1手だけ出す
+function braveManipulationMoves(state: GameState, pid: PlayerId): AiMove[] {
+    const moves: AiMove[] = []
+    const player = state.players[pid]
+    const seenSwaps = new Set<string>()
+    for (const brave of player.field.combinedBraves) {
+        const card = getCard(brave.cardId)
+        if (validateDetachBrave(state, pid, brave.instanceId) === null) {
+            moves.push({
+                action: { type: "detachBrave", braveInstanceId: brave.instanceId },
+                reason: `${card.name}を分離`,
+                added: true,
+            })
+        }
+        for (const toId of braveExchangeTargets(state, pid, brave.instanceId)) {
+            if (validateExchangeBrave(state, pid, brave.instanceId, toId) !== null) continue
+            const to = battlers(player).find((sp) => sp.instanceId === toId)
+            if (!to) continue
+            if (braveExchangeMode(state, pid, brave.instanceId, toId) === "swap") {
+                const otherId = (to.braveRefs ?? [])[0]?.instanceId ?? ""
+                const key = [brave.instanceId, otherId].sort().join(":")
+                if (seenSwaps.has(key)) continue
+                seenSwaps.add(key)
+            }
+            moves.push({
+                action: { type: "exchangeBrave", braveInstanceId: brave.instanceId, toInstanceId: toId },
+                reason: `${card.name}を${getCard(to.cardId).name}へ交換`,
+                added: true,
+            })
+        }
+        if (validateSwapImajinSlot(state, pid, brave.instanceId) === null) {
+            moves.push({
+                action: { type: "swapImajinSlot", braveInstanceId: brave.instanceId },
+                reason: `${card.name}の左右を入れ替え`,
+                added: true,
+            })
+        }
+    }
+    return moves
+}
+
 // 自分のメインステップ
 // トラッシュから召喚（kind:"trashSummonGrant"。F8）：召喚できるカードごとに、[ソウルコア]を含む支払い方で1手
 function trashSummonMoves(state: GameState, pid: PlayerId): AiMove[] {
@@ -525,6 +571,7 @@ function mainStepMoves(state: GameState, pid: PlayerId): AiMove[] {
         ...trashSummonMoves(state, pid),
         ...abilityMoves(state, pid),
         ...combineBraveMoves(state, pid),
+        ...braveManipulationMoves(state, pid),
         ...coreMoves(state, pid),
         ...burstMoves(state, pid),
     ]
