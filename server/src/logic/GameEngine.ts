@@ -868,7 +868,7 @@ export function doSummon(
     // placeSoulCoreOnSummoned で新しい個体へ置く
     const soulFromFieldToMaintain = paySources?.some((s) => s.soulCoreToMaintain === true) === true
     // 自動の支払い（paySources 指定なし）では維持コアにソウルコアを優先して回す（SOULCORE.md §2）
-    const autoPlaceSoul = paySources === undefined && paySoulCoreFromReserve !== true && !isSoulSoku
+    const autoPlaceSoul = paySources === undefined && placeSoulCoreFromReserve === undefined && paySoulCoreFromReserve !== true && !isSoulSoku
     const placeSoulOnSummon = millFallbackSoulMaintain || ((placeSoulCoreFromReserve === true || soulFromFieldToMaintain || autoPlaceSoul) && maintain >= 1 && soulCoreInReserve(player))
     // -1調整（リザーブから[ソウルコア]ぶんを引く）はリザーブ由来のときだけ。フィールド由来は placedFromField に既に含まれ、payCost がリザーブへ移し済みなので引かない
     const reserveDelta = maintain - placedFromField - (placeSoulOnSummon && !soulFromFieldToMaintain ? 1 : 0)
