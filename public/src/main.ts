@@ -133,7 +133,8 @@ function connectAndRun(button: HTMLElement, action: () => void): void {
 
 export let view: GameView | null = null
 export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, exReductionSelect: null, soulCoreOnlySelect: null, magicConfirm: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
-let activeTrashTab: "mine" | "opp" = "mine"
+type TrashTab = "mine" | "opp" | "myExcluded" | "oppExcluded"
+let activeTrashTab: TrashTab = "mine"
 let activeTegamotoTab: "mine" | "opp" = "mine"
 let lastErrorText: string = ""
 // joined の種別を区別する（"room" = 合言葉ルーム、"random" / "ai" = 即対戦）
@@ -245,13 +246,32 @@ export function send(action: GameAction): void {
     else socket.emit("action", action)
 }
 
-function renderTrashPanel(view: GameView, tab: "mine" | "opp"): void {
+// トラッシュ／除外ゾーン（excludedCards。公開ゾーンなので相手分も出す。#1717）の一覧
+function renderTrashPanel(view: GameView, tab: TrashTab): void {
     const trashContent = document.getElementById("trash-content")
     if (!trashContent) return
     const nextTrash = document.createElement("div")
 
-    const pid = tab === "mine" ? view.you : opponentOf(view.you)
-    const trash = view.players[pid].trashCards || []
+    const excluded = tab === "myExcluded" || tab === "oppExcluded"
+    const pid = tab === "mine" || tab === "myExcluded" ? view.you : opponentOf(view.you)
+    const trash = (excluded ? view.players[pid].excludedCards : view.players[pid].trashCards) || []
+    // タブに枚数を出す（除外があることに気づけるように）
+    const tabLabels: [string, string, number][] = [
+        ["tab-my-trash", "自分", view.players[view.you].trashCards.length],
+        ["tab-opp-trash", "相手", view.players[opponentOf(view.you)].trashCards.length],
+        ["tab-my-excluded", "自分の除外", view.players[view.you].excludedCards.length],
+        ["tab-opp-excluded", "相手の除外", view.players[opponentOf(view.you)].excludedCards.length],
+    ]
+    for (const [id, label, n] of tabLabels) {
+        const btn = document.getElementById(id)
+        if (btn) btn.textContent = `${label}(${n})`
+    }
+    if (trash.length === 0) {
+        const empty = document.createElement("div")
+        empty.className = "trash-empty"
+        empty.textContent = excluded ? "除外されたカードはありません" : "トラッシュにカードはありません"
+        nextTrash.appendChild(empty)
+    }
     const summonableSet = tab === "mine" && view.trashSummonable ? new Set(view.trashSummonable) : null
     const firstSummonableIndex = new Map<string, number>()
     
@@ -1572,14 +1592,19 @@ async function init(): Promise<void> {
         byId("trash-panel").classList.toggle("hidden")
         rerender()
     })
+    const selectTrashTab = (tab: TrashTab): void => {
+        activeTrashTab = tab
+        byId("tab-my-trash").classList.toggle("active", tab === "mine")
+        byId("tab-opp-trash").classList.toggle("active", tab === "opp")
+        byId("tab-my-excluded").classList.toggle("active", tab === "myExcluded")
+        byId("tab-opp-excluded").classList.toggle("active", tab === "oppExcluded")
+    }
     // PC のマットのトラッシュの枠から、その側のタブで開く
     for (const [id, tab] of [["mat-trash-self", "mine"], ["mat-trash-opp", "opp"]] as const) {
         byId(id).addEventListener("click", (e) => {
             // コア選択の候補として押したときは、中身を開かず選択を優先する
             if ((e.target as HTMLElement).closest("[data-corezone]")) return
-            activeTrashTab = tab
-            byId("tab-my-trash").classList.toggle("active", tab === "mine")
-            byId("tab-opp-trash").classList.toggle("active", tab === "opp")
+            selectTrashTab(tab)
             byId("trash-panel").classList.remove("hidden")
             rerender()
         })
@@ -1595,18 +1620,12 @@ async function init(): Promise<void> {
         byId("trash-panel").classList.add("hidden")
         startTrashSummon(idx)
     })
-    byId("tab-my-trash").addEventListener("click", () => {
-        activeTrashTab = "mine"
-        byId("tab-my-trash").classList.add("active")
-        byId("tab-opp-trash").classList.remove("active")
-        rerender()
-    })
-    byId("tab-opp-trash").addEventListener("click", () => {
-        activeTrashTab = "opp"
-        byId("tab-opp-trash").classList.add("active")
-        byId("tab-my-trash").classList.remove("active")
-        rerender()
-    })
+    for (const [id, tab] of [["tab-my-trash", "mine"], ["tab-opp-trash", "opp"], ["tab-my-excluded", "myExcluded"], ["tab-opp-excluded", "oppExcluded"]] as const) {
+        byId(id).addEventListener("click", () => {
+            selectTrashTab(tab)
+            rerender()
+        })
+    }
 
     // 手元 UI
     byId("btn-my-tegamoto").addEventListener("click", () => {
@@ -1651,6 +1670,10 @@ async function init(): Promise<void> {
             onTegamotoClick(Number(cardEl.dataset.tegamotoIndex))
         }
     })
+
+    // UI点検ページ（dev/ui-gallery.js）が入室ボタンを押す前に、初期化が終わったかを見る印。
+    // カードデータの取得が遅いと、固定の待ち時間では押しても反応しないことがあった（#1717）
+    ;(window as unknown as { __bsReady?: true }).__bsReady = true
 }
 
 installPcThemeSwitcher()

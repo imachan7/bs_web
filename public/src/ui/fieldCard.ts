@@ -4,7 +4,7 @@ import type { CardInstance, Color, GameView, PlayerId } from "../../../server/sr
 import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl, preserveImages } from "../cardArt"
-import { activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost, imajinSwapTargetSlot } from "../../../shared/rules"
+import { activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost, imajinSwapTargetSlot, ownSymbolColorCount, stepConditionMet } from "../../../shared/rules"
 import { payingCardId, paySourceSplitOf, spendableNormals } from "./paying"
 import { soulCoreRemovableOn, soulCoreSelectableOn, usableOn } from "./payStages"
 import { coreAllocCanMove } from "./coreAllocSheet"
@@ -431,14 +431,19 @@ export function fieldCardEl(
     el.dataset.cardId = inst.cardId
     el.dataset.side = isMine ? "mine" : "opp"
 
-    // 現在のフェーズで発動しているステップ効果があるか
+    // 現在のフェーズで発動しているステップ効果があるか。step:"each"（【呪縛】）は全ステップ、
+    // condition（soulCoreIn 等）はサーバーの発火判定と同じ stepConditionMet で見る（#1717）。
+    // selfWasRefreshedThisStep だけは判定材料（このステップで回復した個体）が配信されないので、
+    // 不成立と決めつけず従来どおり出す
     const hasActiveStepEffect = m.effects.some((e) => {
         if (e.kind !== "step") return false
-        if (e.step !== view.phase) return false
+        if (e.step !== view.phase && e.step !== "each") return false
         const isOwnerTurn = view.turnPlayer === ownerPid
         if (e.turn === "own" && !isOwnerTurn) return false
         if (e.turn === "opponent" && isOwnerTurn) return false
-        return effectActiveAtLevel(e.levels, level)
+        if (!effectActiveAtLevel(e.levels, level)) return false
+        if (e.condition === undefined || e.condition === "selfWasRefreshedThisStep") return true
+        return stepConditionMet(view, ownerPid, inst, e.condition, undefined)
     })
     if (hasActiveStepEffect) {
         el.classList.add("step-active")
@@ -446,6 +451,40 @@ export function fieldCardEl(
         badge.className = "step-active-badge"
         badge.textContent = "発動中"
         el.appendChild(badge)
+    }
+
+    // 【封印中】/【封印時】と【六天連鎖】の「いま有効か」（#1717）。封印は持ち主の[ソウルコア]が
+    // ライフにあるか、六天連鎖は自分のシンボル色数（条件の色数は効果文の見出しから読む）
+    const stateBadges: { text: string; active: boolean; title: string }[] = []
+    if (/【封印[中時]】|《封印[中時]》/.test(m.effect)) {
+        const sealed = view.players[ownerPid].soulCore?.zone === "life"
+        stateBadges.push({
+            text: sealed ? "封印中" : "封印未",
+            active: sealed,
+            title: sealed ? "[ソウルコア]がライフにあり、封印中の効果が有効" : "[ソウルコア]がライフになく、封印中の効果は無効",
+        })
+    }
+    const rokuten = m.effect.match(/【六天連鎖：条件《シンボル(\d+)色》】/)
+    if (rokuten) {
+        const need = Number(rokuten[1])
+        const colors = ownSymbolColorCount(view.players[ownerPid])
+        stateBadges.push({
+            text: `六天 ${colors}/${need}色`,
+            active: colors >= need,
+            title: `【六天連鎖】自分のシンボル${colors}色（条件${need}色以上${colors >= need ? "を満たしている" : "に届いていない"}）`,
+        })
+    }
+    if (stateBadges.length > 0) {
+        const wrap = document.createElement("div")
+        wrap.className = "state-badges"
+        for (const b of stateBadges) {
+            const badge = document.createElement("div")
+            badge.className = `state-badge ${b.active ? "active" : "inactive"}`
+            badge.textContent = b.text
+            badge.title = b.title
+            wrap.appendChild(badge)
+        }
+        el.appendChild(wrap)
     }
 
     if (inst.asSpiritThisTurn) {
