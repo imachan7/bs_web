@@ -2600,10 +2600,18 @@ for (const card of CARDS) {
                 }
                 for (const e of effects) {
                     if (e.kind === "openedBy") {
-                        const opener = findOpener(e.keyword, e.sameTeam === true)
+                        const opener =
+                            "keyword" in e
+                                ? findOpener(e.keyword, e.sameTeam === true)
+                                : (() => {
+                                      const c = CARDS.find((x) => x.name === e.sourceName)
+                                      const entry = c?.effects.find((x): x is Extract<EffectDef, { kind: "triggered" }> => x.kind === "triggered" && JSON.stringify(x.action).includes('"revealOpen"'))
+                                      return c && entry ? { card: c, entry } : undefined
+                                  })()
                         if (!opener) continue
                         const ob = buildBoard(card)
                         hooks.setup?.(ob.s, card)
+                        if ("sourceName" in e) ob.s.players.p1.soulCore = { zone: "life" }
                         if (ob.selfInst) {
                             for (const zone of [ob.s.players.p1.field.spirits, ob.s.players.p1.field.ultimates, ob.s.players.p1.field.nexuses]) {
                                 const i = zone.findIndex((x) => x.instanceId === ob.selfInst!.instanceId)
@@ -3233,6 +3241,12 @@ for (const card of CARDS) {
                         hooks.setup?.(gb.s, card)
                         if (!gb.selfInst) continue
                         coresForLevels(card, gb.selfInst, e.levels)
+                        gb.s.turnPlayer = "p1"
+                        if (e.kidoBurstOnly === true) {
+                            shoot(`${e.id} targetKindsGrant`, () => void grantedTargetKinds(gb.s, "p1", null, false, false, true), gb.s)
+                            fired++
+                            continue
+                        }
                         const fams = e.sourceFilter?.family !== undefined ? [e.sourceFilter.family].flat() : null
                         const cols = e.sourceFilter?.color !== undefined ? [e.sourceFilter.color].flat() : null
                         const srcCard = CARDS.find(

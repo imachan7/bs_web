@@ -13,7 +13,7 @@ import { normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardPick, EffectAction, GameState, Keyword, KeywordResolvedRecord, PlayerId, PlayerState } from "../../type"
 import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
-import { openedByEntries } from "../keywords/openedBy"
+import { openedByEntries, openedBySourceEntries } from "../keywords/openedBy"
 import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
 import { isDeckIndexFaceUp, onDeckInsertAt, onDeckRemoveAt, onDeckRemoveTop } from "../zones/deckFaceUp"
 import { emitEvent, payAutoPlan, payCost, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestCardChoice, requestChoice, resolveTensho } from "../EffectModules"
@@ -612,6 +612,7 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
     // TWELVE_GODS.md §4.2 A、#1563）は、オープンした直後・キーワードの選択より先に解決する。
     // Sバーストはフィールドの効果の解決を待たない（Q12038）。発動したカードはオープン中から出るので
     // キーワードでは召喚できない（Q12048）。召喚されなければオープン中に残り、キーワードで召喚できる（Q12071）
+    const postOpen: EffectAction[] = []
     if (action.keyword !== undefined && !state.pendingChoice) {
         const keyword = action.keyword
         const immediates = revealed.flatMap((cardId) =>
@@ -623,7 +624,28 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
                     return action.keywordResolvedRecord ? withKeywordResolvedRecord(e.action, action.keywordResolvedRecord) : e.action
                 }),
         )
-        resolveInOrder(state, immediates, {
+        postOpen.push(...immediates)
+    }
+    // 特定カード名の効果でオープンされたカードの召喚宣言（openedBy sourceName timing:"onHandReturn"。BS38-002・006。Q6095・Q6105）。
+    // オープンした時点で召喚するかを宣言し、ライフ減少後・手札に加えるタイミングで無償召喚する
+    const srcCard = self ? getCard(self.cardId) : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId) : undefined
+    if (srcCard !== undefined && !state.pendingChoice) {
+        const srcNames = [srcCard.name]
+        const declareCandidates: { index: number; exhausted?: true }[] = []
+        revealed.forEach((cardId, index) => {
+            const matched = openedBySourceEntries(cardId, srcNames, { ownerPid: owner, zonePid: srcPid, source: self }).find(
+                (e) => e.timing === "onHandReturn" && e.dest === "summon",
+            )
+            if (matched === undefined) return
+            if (summonDenial(state, { pid: srcPid, cardId, from: "revealed", cause: "effect" }) !== null) return
+            declareCandidates.push({ index, ...(matched.exhausted ? { exhausted: true as const } : {}) })
+        })
+        if (declareCandidates.length > 0) {
+            postOpen.push({ type: "declareOpenedSummon", candidates: declareCandidates, cursor: 0, declared: [] })
+        }
+    }
+    if (postOpen.length > 0) {
+        resolveInOrder(state, postOpen, {
             resolve: (a) => ctx.resolve(a, { sourceColors: ctx.srcColors, sourceType: ctx.srcType }),
             frame: (a) => ({
                 kind: "action" as const,
@@ -635,6 +657,50 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
             }),
         })
     }
+}
+
+// 特定カード名の効果でオープンされたカードの召喚宣言を1枚ずつ取る（BS38-002・006。Q6095・Q6105）
+const declareOpenedSummonHandler: ActionHandler<"declareOpenedSummon"> = (ctx, action) => {
+    const { state, self, chosenOption } = ctx
+    const zone = state.revealedCards
+    if (!zone) return
+    const declared = [...action.declared]
+    const markDeclared = (cand: { index: number; exhausted?: true }): void => {
+        declared.push(cand)
+        const cid = zone.cardIds[cand.index]
+        if (cid === undefined) return
+        const entry = getCard(cid).effects.find((e) => e.kind === "openedBy" && "sourceName" in e && e.timing === "onHandReturn")
+        if (entry !== undefined) noteCoverage(entry, "openedBy")
+    }
+    if (action.cursor > 0 && chosenOption === "召喚する") {
+        const prev = action.candidates[action.cursor - 1]
+        if (prev !== undefined) markDeclared(prev)
+    }
+    if (!state.interactiveTargets) {
+        for (let i = action.cursor; i < action.candidates.length; i++) {
+            markDeclared(action.candidates[i]!)
+        }
+        if (declared.length > 0) zone.declaredSummons = declared
+        return
+    }
+    if (action.cursor >= action.candidates.length) {
+        if (declared.length > 0) zone.declaredSummons = declared
+        return
+    }
+    const cand = action.candidates[action.cursor]!
+    const cardId = zone.cardIds[cand.index]
+    if (cardId === undefined) return
+    suspend(state, {
+        pid: zone.pid,
+        kind: "option",
+        prompt: `${getCard(cardId).name}：手札に加えるタイミングでコストを支払わずに召喚する効果を発揮しますか？`,
+        candidates: [],
+        options: ["召喚する"],
+        optional: true,
+        resolveOnSkip: true,
+        action: { ...action, cursor: action.cursor + 1, declared },
+        selfInstanceId: self ? self.instanceId : null,
+    })
 }
 
 // N6（BS29-081-1）：お互いのデッキの上1枚をオープンし、印刷コストを比べる。
@@ -699,6 +765,7 @@ const handlers = {
     revealApplyOne: revealApplyOneHandler,
     revealRest: revealRestHandler,
     revealFinishSummon: revealFinishSummonHandler,
+    declareOpenedSummon: declareOpenedSummonHandler,
     openBothCompareCost: openBothCompareCostHandler,
     returnOpenedToDeckBottom: returnOpenedToDeckBottomHandler,
 } satisfies Partial<ActionRegistry>
