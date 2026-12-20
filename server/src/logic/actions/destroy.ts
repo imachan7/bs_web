@@ -3,7 +3,7 @@
 import { placeDenial } from "../summonGate"
 import { grantedBpDestroySwitch, KIND_SWITCH_ULTIMATE } from "../exhaustKindSwitch"
 import { targetableSpirits, targetableNexuses } from "../targeting"
-import { canBeTargeted, destroyContextOf, isTrashWaiting } from "../../../../shared/rules/waiting"
+import { canBeTargeted, destroyContextOf, isDestroyWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
 import { boardResistanceAgainst, hasNexusEffectImmunity, isMagicCard } from "../../../../shared/rules"
 import { takeFromTrash } from "../zones/trash"
 import { coreRemovalAllowed } from "../coreGate"
@@ -1568,8 +1568,8 @@ const destroyBlockerAfterBattleHandler: ActionHandler<"destroyBlockerAfterBattle
 const resolveOwnDestroyTriggersHandler: ActionHandler<"resolveOwnDestroyTriggers"> = (ctx, action) => {
     const { state } = ctx
     const found = findSpiritAny(state, action.instanceId)
-    // 列に並べたあとで場から消えた／破壊が無かったことになった個体は発揮しない
-    if (!found || !isTrashWaiting(found.inst)) return
+    // 列に並べたあとで場から消えた／破壊が無かったことになった／消滅待機へ切り替わった個体は発揮しない（CONFIRMED_RULES 19行）
+    if (!found || !isDestroyWaiting(found.inst)) return
     // 破壊時点で決めた wasAttacker をそのまま渡す。解決時に引き直さない（付与誘発の selfWasAttacker が読む）
     fireTrigger(state, found.pid, found.inst, "onDestroy", undefined, undefined, undefined, action.byOpponent === true, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, action.wasAttacker, undefined, undefined, action.soulCoreAtLeave)
 }
