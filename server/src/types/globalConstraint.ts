@@ -34,7 +34,13 @@ export type GlobalConstraintDef =
     | { type: "noHandGainByEffect"; exceptSourceColors?: Color[]; from?: ("deck" | "trash" | "revealed" | "field" | "other")[] } // exceptSourceColors に一致する色を含む発生源の効果は止めない（多色含む）。from 省略時は全出所を止める
     | { type: "noVoidCoreGainByEffect"; exceptSourceColors?: Color[] } // コアステップのルール処理は対象外。創界神・創界石ネクサスは未実装のため除外分岐なし（Q609・Q1384）
     | { type: "burstAltEventFromOpponentSummon"; alsoOn?: "ownLifeDamaged" | "ownSpiritDestroyed" } // 発生源の持ち主だけ：バースト条件が opponentSummonEffectResolved のバーストは alsoOn の事象でも発動できる（省略は ownLifeDamaged。ownSpiritDestroyed のときは「相手による」の判定を通す）
-    | { type: "ownSetBurstAlsoOn"; events: ("ownLifeDamaged" | "ownSpiritDestroyedOrVanishByOpponent")[] } // 発生源の持ち主のセット中バーストすべて（手札のバーストには効かない：Q11699）に発動条件を追加する（BSC20-X03）
+    | {
+          type: "ownSetBurstAlsoOn"
+          events: ("ownLifeDamaged" | "ownSpiritDestroyedOrVanishByOpponent" | "opponentAttacked")[]
+          color?: Color // 指定時はこの色を持つ自分のセット中バーストだけに適用（BS38-CP06）
+          recheckSourceOnApply?: true // 宣言から解決までに発生源の効果が失われたら発動不可でセット状態に戻す（Q22774。BS38-CP06）
+          lifeAs?: { name: string; life: number } // この追加条件で発動したバーストがこのカード名のとき、解決中の自分のライフを life として扱う（BS38-CP06。Lv2破棄時発動には適用されない：Q22775）
+      } // 発生源の持ち主のセット中バースト（手札のバーストには効かない：Q11699・Q22773）に発動条件を追加する（BSC20-X03・BS38-CP06）
     | CantRefreshDef
     | { type: "refreshOnlyOneUncombined" } // 両陣営とも、リフレッシュステップで合体していないスピリットは1体しか回復できない（どれかはそのステップのプレイヤーが選ぶ）
     | { type: "noRefreshTrashCoreReturn"; side?: "opponent" | "both" } // リフレッシュステップの手順でトラッシュのコアをリザーブに戻せない（F61・BSC24-X05-1。既定 side:"opponent"＝発生源の持ち主の相手だけ。同ステップ中の効果による戻しは止めない）
