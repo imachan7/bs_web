@@ -91,6 +91,8 @@ export const KEYWORD_REGISTRY = {
     // 挙動は step（step:"each", beforeStepAction:true）の removeCores（Q5937〜Q5939）
     jubaku: { label: "呪縛", grant: "labelOnly", labeled: true, vfx: { caption: "各ステップ開始時にコアをトラッシュへ", color: "#8A4FBF", style: "ambush" } },
     jugeki: { label: "呪撃", grant: "engine", vfx: { caption: "バトル後 破壊の呪い", color: "#8F4FC4", style: "curse" } },
+    // 挙動は step（step:"each", beforeStepAction:true）の return（Q12084）
+    juka: { label: "呪歌", grant: "labelOnly", labeled: true, vfx: { caption: "各ステップ開始時に相手をデッキ下へ", color: "#B57AE0", style: "curse" } },
     // 実挙動は revive.ts が保持判定で合成（#1274）
     jumetsugeki: { label: "呪滅撃", grant: "engine", vfx: { caption: "ライフ貫通の呪い", color: "#A24FD4", style: "curse" } },
     // BS32。挙動は triggered の pay→activateBurstIgnoringCondition

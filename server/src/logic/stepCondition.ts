@@ -126,6 +126,8 @@ export function stepConditionMet(
         return ownFieldOnlyColor(state, pid, cond.ownFieldOnlyColor, cond.spiritsOnly === true)
     } else if ("braveBothSlots" in cond) {
         return braveBothSlotsMet(state, pid, inst, cond.braveBothSlots)
+    } else if ("ownFieldMagicTypeTag" in cond) {
+        return player.field.magics.some((m) => getCard(m.cardId).typeTags?.includes(cond.ownFieldMagicTypeTag))
     }
     const _exhaustive: never = cond
     return unknownCondition("step", _exhaustive)

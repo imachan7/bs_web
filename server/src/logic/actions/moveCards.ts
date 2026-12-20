@@ -27,7 +27,7 @@ import { COLOR_LABELS } from "../../../../data/constants"
 import { normalCoresOn } from "../soulCore"
 import { countedAmount } from "../counted"
 import { grantedZoneNames, matchesPick } from "./revealAction"
-import { keywordRevealCost, openedByEntries } from "../keywords/openedBy"
+import { keywordRevealCost, openedByEntries, resolveKeywordRevealCostMod } from "../keywords/openedBy"
 import type { OpenedByEntry } from "../keywords/openedBy"
 import { noteCoverage } from "../../../../shared/coverage"
 import { ownHandDiscardModFor } from "./drawDiscard"
@@ -711,6 +711,15 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
     // 同じ場面の選択肢に足す。どのキーワードかは summonedBy で運ぶ
     const keyword = isSummonMove(action) && action.count === 1 && (action.summonedBy === "friend" || action.summonedBy === "zoushoku") ? action.summonedBy : undefined
     const revealCtx = { ownerPid: owner, zonePid: zone.pid, source: self }
+    let revealCostDeltas: Record<number, number> | undefined = isSummonMove(action) ? action.revealCostDeltas : undefined
+    let chosenOptionForMove = ctx.chosenOption
+    if (keyword !== undefined && isSummonMove(action)) {
+        const mod = resolveKeywordRevealCostMod(ctx, action, zone, keyword, revealCtx)
+        if (mod.suspended) return
+        action = mod.action
+        revealCostDeltas = mod.action.revealCostDeltas
+        if (mod.consumedOption) chosenOptionForMove = undefined
+    }
     const applyOne = (cardId: string, hostId?: string, hostAsked?: true, override?: { dest: "hand" | "summon" | "placeNexus"; exhausted?: true }): EffectAction => ({
         type: "revealApplyOne",
         cardId,
@@ -758,7 +767,13 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         summonDenial(state, { pid: owner, cardId: id, from: "revealed", cause: "effect", ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) }) === null
     // コストを支払わずに配置する効果では、コストを支払わなければ配置できないネクサス（noFreeSummon）は対象にできない
     const placeable = (id: string): boolean => (dest !== "placeNexus" && dest !== "summonOrPlace") || placeDenial(id, action.pay !== undefined) === null
-    const candidates = (): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => matchesPick(x.id, action.pick, keyword !== undefined ? keywordRevealCost(state, x.id, keyword, revealCtx) : zoneCardCostAs(state, zone.pid, getCard(x.id), "deck"), ctx.sourceCardId, state, zone.pid, self) && payable(x.id) && summonable(x.id) && placeable(x.id) && (!action.unlessSameNameOnField || !sameNameOnField(state, owner, x.id))).map((x) => x.i)
+    const revealCardCost = (id: string, i: number): number | undefined => {
+        if (keyword === undefined) return zoneCardCostAs(state, zone.pid, getCard(id), "deck")
+        const base = keywordRevealCost(state, id, keyword, revealCtx)
+        const delta = revealCostDeltas?.[i]
+        return delta === undefined ? base : Math.max(0, (base ?? getCard(id).cost) + delta)
+    }
+    const candidates = (): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => matchesPick(x.id, action.pick, revealCardCost(x.id, x.i), ctx.sourceCardId, state, zone.pid, self) && payable(x.id) && summonable(x.id) && placeable(x.id) && (!action.unlessSameNameOnField || !sameNameOnField(state, owner, x.id))).map((x) => x.i)
     // 1枚を送る。効果で召喚するブレイヴは合体先を選べる（BRAVE.md §12.6）。非対話はスピリット状態。
     // 再開（combineIndex）は選んだ位置のカードを、合体先（無ければスピリット状態）で送る
     const sendPicked = (i: number, hostId?: string, doneBase?: string[]): void => {
@@ -860,8 +875,8 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                     frame: (a) => ({ kind: "action" as const, selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: a }),
                 })
             }
-            if (ctx.chosenOption !== undefined) {
-                const choice = choices.find((c) => c.label === ctx.chosenOption)
+            if (chosenOptionForMove !== undefined) {
+                const choice = choices.find((c) => c.label === chosenOptionForMove)
                 if (choice !== undefined) {
                     runChoice(choice)
                     return

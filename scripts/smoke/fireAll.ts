@@ -2556,7 +2556,7 @@ for (const card of CARDS) {
             // (6c) openedBy／keywordRevealCostAs：デッキ上からキーワードでオープンされる場面でしか読まれない。
             // 開く側は同じキーワードの revealOpen＋moveCards{summonedBy} を持つ誘発から欄だけで選ぶ。
             // 非対話だと開く側の条件召喚が option より優先されて計測されない形があるので対話ありで撃つ
-            if (effects.some((e) => e.kind === "openedBy" || e.kind === "keywordRevealCostAs")) {
+            if (effects.some((e) => e.kind === "openedBy" || e.kind === "keywordRevealCostAs" || e.kind === "keywordRevealCostMod")) {
                 const findOpener = (keyword: string, sameTeam: boolean) => {
                     const cands: { card: CardData; entry: Extract<EffectDef, { kind: "triggered" }>; pickMismatch: boolean }[] = []
                     for (const c of CARDS) {
@@ -2635,13 +2635,17 @@ for (const card of CARDS) {
                         shoot(`${card.cardId} openedBy:${e.id}`, () => fireOpener(ob.s, openerInst, opener.entry), ob.s)
                         if (totalCards(ob.s) !== obBefore) throw new Error(`カードの総数が変わった（openedBy盤面 ${obBefore} → ${totalCards(ob.s)}）`)
                         fired++
-                    } else if (e.kind === "keywordRevealCostAs" && selfInst) {
+                    } else if ((e.kind === "keywordRevealCostAs" || e.kind === "keywordRevealCostMod") && selfInst) {
                         const revealed = CARDS.find((c) => c.cardId !== card.cardId && matchesPick(c.cardId, e.pick))
                         if (!revealed) continue
                         const kb = buildBoard(card)
                         hooks.setup?.(kb.s, card)
                         if (!kb.selfInst) continue
                         coresForLevels(card, kb.selfInst, e.levels)
+                        if (e.kind === "keywordRevealCostMod") {
+                            kb.s.players.p1.soulCore = { zone: "instance", instanceId: kb.selfInst.instanceId }
+                            kb.selfInst.soulCoreOn = true
+                        }
                         kb.s.players.p1.deck.unshift(FILLER.spirit.cardId)
                         kb.s.players.p1.deck.unshift(revealed.cardId)
                         kb.s.turnPlayer = e.phaseTurn?.turn === "opponent" ? "p2" : "p1"
@@ -2651,18 +2655,18 @@ for (const card of CARDS) {
                         const ownEntry = effects.find(
                             (x): x is Extract<EffectDef, { kind: "triggered" }> => x.kind === "triggered" && x.keyword === e.keyword,
                         )
-                        if (e.sourceOnly && ownEntry) {
+                        if (e.kind === "keywordRevealCostAs" && e.sourceOnly && ownEntry) {
                             const kbBefore = totalCards(kb.s)
-                            shoot(`${card.cardId} keywordRevealCostAs:${e.id}`, () => fireOpener(kb.s, kb.selfInst!, ownEntry), kb.s)
-                            if (totalCards(kb.s) !== kbBefore) throw new Error(`カードの総数が変わった（keywordRevealCostAs盤面 ${kbBefore} → ${totalCards(kb.s)}）`)
+                            shoot(`${card.cardId} ${e.kind}:${e.id}`, () => fireOpener(kb.s, kb.selfInst!, ownEntry), kb.s)
+                            if (totalCards(kb.s) !== kbBefore) throw new Error(`カードの総数が変わった（${e.kind}盤面 ${kbBefore} → ${totalCards(kb.s)}）`)
                         } else {
                             const opener = findOpener(e.keyword, false)
                             if (!opener) continue
                             const openerInst = put(kb.s, "p1", opener.card, maxCores(opener.card))
                             coresForLevels(opener.card, openerInst, opener.entry.levels)
                             const kbBefore = totalCards(kb.s)
-                            shoot(`${card.cardId} keywordRevealCostAs:${e.id}`, () => fireOpener(kb.s, openerInst, opener.entry), kb.s)
-                            if (totalCards(kb.s) !== kbBefore) throw new Error(`カードの総数が変わった（keywordRevealCostAs盤面 ${kbBefore} → ${totalCards(kb.s)}）`)
+                            shoot(`${card.cardId} ${e.kind}:${e.id}`, () => fireOpener(kb.s, openerInst, opener.entry), kb.s)
+                            if (totalCards(kb.s) !== kbBefore) throw new Error(`カードの総数が変わった（${e.kind}盤面 ${kbBefore} → ${totalCards(kb.s)}）`)
                         }
                         fired++
                     }

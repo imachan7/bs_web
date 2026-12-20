@@ -96,7 +96,9 @@ export function continueBurstActivation(state: GameState, frame: BurstFinishFram
         } else {
             drawn = frame.drawBaseline !== undefined ? (state.drawCount?.[frame.pid] ?? 0) - frame.drawBaseline : undefined
         }
-        if (!taxUnpaid && !frame.stayInTrash) tryBurstThenPay(state, frame.pid, frame.cardId, frame.thenPay, frame.origin.route === "handUse" ? "handUse" : frame.origin.origin, drawn, frame.colorless)
+        // バースト解決中に placeSelfOnField でフィールドへ置いた場合、直後の thenPay は出さない（BSC28-057。Q26180）
+        const placedOnField = state.players[frame.pid].field.magics.some((m) => m.cardId === frame.cardId && !frame.before.includes(m.instanceId))
+        if (!taxUnpaid && !frame.stayInTrash && !placedOnField) tryBurstThenPay(state, frame.pid, frame.cardId, frame.thenPay, frame.origin.route === "handUse" ? "handUse" : frame.origin.origin, drawn, frame.colorless)
         if (state.winner) return
         if (state.pendingChoice) {
             pushResumeFrames(state, [{ ...frame, stage: "settle" }])
