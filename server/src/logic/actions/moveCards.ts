@@ -43,6 +43,15 @@ type MoveCards = MoveCardsAction
 // 召喚の枝か（dest で絞って召喚だけの欄を読む。#1466）
 const isSummonMove = (action: MoveCards): action is MoveCardsSummonAction => action.dest === "summon" || action.dest === "summonOrPlace"
 
+// noDirectCombineToBatch の召喚では、効果開始時に場にいた個体だけをブレイヴの直接合体先候補にする（Q26623）
+function directCombineHosts(state: GameState, pid: PlayerId, cardId: string, action: MoveCardsSummonAction): { hosts: string[]; excludedAll: boolean } {
+    const raw = braveCombineCandidates(state, pid, cardId)
+    if (action.noDirectCombineToBatch !== true) return { hosts: raw, excludedAll: false }
+    const allowed = new Set(action.directCombineAllowedHosts ?? [])
+    const hosts = raw.filter((hid) => allowed.has(hid))
+    return { hosts, excludedAll: raw.length > 0 && hosts.length === 0 }
+}
+
 // F1（BS30-040-1）：色が互いに異なるカードを1枚ずつ選ぶ。選んだカードの集まりに、互いに違う色を
 // 1つずつ割り当てられるか（二部マッチング。最大6枚×6色なので総当たりで足りる）を見るだけにし、
 // 「担当」は保存しない（#933 承認）。色は印刷の色（getCard(id).colors）。色を持たないカードは割り当てられない
@@ -461,6 +470,9 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     const player = state.players[pid]
     const zone = zoneOf(player, effectiveFrom(action))
     const done = action.done ?? []
+    if (isSummonMove(action) && action.noDirectCombineToBatch === true && action.directCombineAllowedHosts === undefined) {
+        action = { ...action, directCombineAllowedHosts: battlers(state.players[pid]).map((b) => b.instanceId) }
+    }
     // 1回の効果で続けて召喚するあいだだけ余分の支払い済みを持つ
     if (done.length === 0 && action.dest === "summon" && action.combineIndex === undefined) {
         delete state.summonSurchargePaid
@@ -503,9 +515,10 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
             deliver(j)
             return
         }
-        const hosts = getCard(id).type === "brave" && state.interactiveTargets ? braveCombineCandidates(state, pid, id) : []
+        const { hosts, excludedAll } = getCard(id).type === "brave" && state.interactiveTargets ? directCombineHosts(state, pid, id, action) : { hosts: [], excludedAll: false }
         if (hosts.length === 0) {
-            deliver(j)
+            if (excludedAll) noteBraveHostChoice(pid, id)
+            deliver(j, undefined, excludedAll ? true : undefined)
             return
         }
         noteBraveHostChoice(pid, id)
@@ -639,6 +652,9 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
     const { state, owner, self, sourceName, chosenCardIndex } = ctx
     const zone = state.revealedCards
     if (!zone) return
+    if (isSummonMove(action) && action.noDirectCombineToBatch === true && action.directCombineAllowedHosts === undefined) {
+        action = { ...action, directCombineAllowedHosts: battlers(state.players[owner]).map((b) => b.instanceId) }
+    }
     const dest = action.dest
     if (dest === "exMark" || dest === "fieldMagic" || dest === "excluded") return
     if (action.pick === undefined && action.count === "all") {
@@ -755,7 +771,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
             action.count === "all" && done !== undefined ? { ...rest, done: [...done, id] } : left > 0 ? { ...rest, count: left, upTo: true as const } : undefined
         if (isSummonMove(action)) {
             const { combineIndex: _c, asked: _asked, ...rest } = action
-            const hosts = hostId === undefined && action.combineIndex === undefined && getCard(id).type === "brave" && state.interactiveTargets ? braveCombineCandidates(state, owner, id) : []
+            const { hosts, excludedAll } = hostId === undefined && action.combineIndex === undefined && getCard(id).type === "brave" && state.interactiveTargets ? directCombineHosts(state, owner, id, action) : { hosts: [], excludedAll: false }
             if (hosts.length > 0) {
                 noteBraveHostChoice(owner, id)
                 suspend(state, {
@@ -770,8 +786,9 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                 })
                 return
             }
-            // combineIndex 付きの再開は合体先を聞いたあと（選ばなければスピリット状態）
-            sendAll([id], afterOf(rest), hostId, action.combineIndex !== undefined ? true : undefined)
+            // combineIndex 付きの再開、または noDirectCombineToBatch で合体先候補が0になったときは選択済み（スピリット状態）として送る
+            if (excludedAll) noteBraveHostChoice(owner, id)
+            sendAll([id], afterOf(rest), hostId, action.combineIndex !== undefined || excludedAll ? true : undefined)
             return
         }
         const { asked: _asked, ...rest } = action
