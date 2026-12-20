@@ -85,7 +85,8 @@ export function payCostWithSoul(
     if (paySources) {
         for (const src of paySources) {
             const inst = findBattler(player, src.instanceId)
-            if (inst && !isTrashWaiting(inst) && wouldDeplete(state, pid, inst)) {
+            // 破壊待機の個体のコアを0個にしたら消滅待機に切り替える（CONFIRMED_RULES 19行目）
+            if (inst && (!isTrashWaiting(inst) || inst.waiting?.kind === "destroy") && wouldDeplete(state, pid, inst)) {
                 destroySpirit(state, pid, inst.instanceId, "deplete", { ownerAction: true })
                 continue
             }
