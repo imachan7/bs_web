@@ -9,6 +9,7 @@ import {
     runTurnStart,
     effectiveCost,
 } from "./helpers"
+import { drawStepBonusFor } from "../../server/src/logic/EffectModules"
 import type { GameState, PlayerId } from "./helpers"
 
 const SHA = "SD33-010" // 十二神皇の社（赤・ネクサス・コスト3）
@@ -316,6 +317,15 @@ console.log("=== 9. N1: Q16802 ブロックされなかった場合／Q16804 指
     assert(handleAction(s2, "p2", { type: "takeLife" }) === null, "ライフで受ける")
     assert(s2.battle === null, "バトル終了")
     assert(s2.players.p2.life === 3, `アタックの2点だけ減り【走破】の追加減少は起きない (実際:${s2.players.p2.life})`)
+}
+
+console.log("=== 獣王の爪痕谷：ドローステップの枚数+1（SD33-011-1） ===")
+{
+    const s = game("sd33-011-draw")
+    assert(drawStepBonusFor(s, "p1") === 0, "爪痕谷が無ければ加算なし")
+    putNexus(s, "p1", TSUMETO, 0)
+    refreshLevelAsOverrides(s)
+    assert(drawStepBonusFor(s, "p1") === 1, `爪痕谷があればドローステップの枚数+1（実測: ${drawStepBonusFor(s, "p1")}）`)
 }
 
 console.log("✅ part1701 全テスト通過")
