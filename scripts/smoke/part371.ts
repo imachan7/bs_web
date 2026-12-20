@@ -2,6 +2,7 @@
 import { assert, createGame, getCard, resolveAction, playerHas } from "./helpers"
 import type { EffectAction, PlayerId } from "../../server/src/type"
 import { ALL_CARDS } from "../../server/src/logic/GameState"
+import { checkEntryBaseline } from "./entryBaseline"
 
 // 制約の type → p1 が使ったときに効くプレイヤー（旧 type と同じ）
 const EXPECTED: Record<string, PlayerId | "both"> = {
@@ -34,26 +35,25 @@ const EXPECTED: Record<string, PlayerId | "both"> = {
     negateOwnBlockConstraintForPid: "p1",
 }
 
-function collect(): { cardId: string; action: Extract<EffectAction, { type: "timedEffect" }> }[] {
-    const out: { cardId: string; action: Extract<EffectAction, { type: "timedEffect" }> }[] = []
-    const walk = (o: unknown, cardId: string): void => {
-        if (Array.isArray(o)) return o.forEach((x) => walk(x, cardId))
+function collect(): { cardId: string; entryId: string; action: Extract<EffectAction, { type: "timedEffect" }> }[] {
+    const out: { cardId: string; entryId: string; action: Extract<EffectAction, { type: "timedEffect" }> }[] = []
+    const walk = (o: unknown, cardId: string, entryId: string): void => {
+        if (Array.isArray(o)) return o.forEach((x) => walk(x, cardId, entryId))
         if (!o || typeof o !== "object") return
         const r = o as Record<string, unknown>
         if (r.type === "timedEffect" && (r.content as { type: string }[]).some((c) => c.type === "playerRule")) {
-            out.push({ cardId, action: r as unknown as Extract<EffectAction, { type: "timedEffect" }> })
+            out.push({ cardId, entryId, action: r as unknown as Extract<EffectAction, { type: "timedEffect" }> })
         }
-        Object.values(r).forEach((v) => walk(v, cardId))
+        Object.values(r).forEach((v) => walk(v, cardId, entryId))
     }
-    for (const c of ALL_CARDS) walk(c.effects, c.cardId)
+    for (const c of ALL_CARDS) for (const e of c.effects) walk(e, c.cardId, e.id)
     return out
 }
 
 console.log("=== 1. 移したカードデータ15か所が、正しい制約を正しいプレイヤーに積む ===")
 {
     const entries = collect()
-    // BS10-073 エンジェドールは期間つき効果の unblockable へ移した（part385）。レッドウォール・ヒノキ・ゴレム・コンドラッド・サテライド・バード・秘密の花園を足した
-    assert(entries.length === 86, `playerRule は86か所（BSC28-057-e1 で+1）（BS37-068-e2・074-e3 で+2）（SD35-015-e1 で+1）（BS36-075-e1 で+1）（BS39-RVX02-e1 で+1）（BS38-RV038-e2 で+1）（BS36-073-e1 で+1）（BSC25-038-e2 で+1）（BS37-041-e1 で+1）（BSC21-010-e1 で+1）（BSC22-119-e1 で+1）（BSC23-051-e1 で+1）（BS34-070-e2 で+1）（BS34-029-e1 で+1）（BS34-060-e2 で+1）（BS33-079-e1・X06-e1 で+2）（BS33-075-e1 で+1）（BS33-004-e1 で+1）（BS32-078-e1 で+1）（BSC15-014-e1 で+1）（BS30-047-e2 で+1）（BS29-020-e1・045-e1 で+2）（BS28-065-e2・080-e2 で+2）（BS27-054・X02 で+3）（BS26 の 045 などで+2）（BS25-041-e1 で+1）（SD23-009-e1・014-e1 で+2）（SD19-014-e2・SD20-014-e2 で+2。SD24-013-e2・015-e1 で+2。配布系の GX14 で+1）（P13-03 で+1）（BS14-112 封渦斬は battleLock へ移して-1。BS05-076 で+1。BS23-078・065 で+2。BS18 の 054・059・060・078・X06 で+5。プロモの P029・P043・P045・P077・PX10 で+5。BS19-078 で+1。構築済みデッキの SD14-003・SD15-003 で+2。BS20-004 で+1。BS21-048・072・080 で+3。BS22-015・052・080 で+3。BS23-003・084 で+2。SD23-006 で+1）（実際: ${entries.length}）`)
+    checkEntryBaseline("playerRule", entries.map((e) => e.entryId), "player-rule-baseline.json", "PLAYER_RULE_BASELINE_UPDATE", "part371.ts")
     for (const { cardId, action } of entries) {
         // 雷神砲カノン・アームズと海賊将エドワードは直前に破棄したカードの色を読むので、単独で解決しても何も置かない（part281・part426）
         // アブラカダブラは召喚時効果を発揮したスピリットの色（バーストの発動イベント）を読むので、単独では置かない（part622）
