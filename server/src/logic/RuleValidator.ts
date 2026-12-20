@@ -38,7 +38,7 @@ import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashHandSummonKind, flashSummonPayableInstanceIds, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, detachBraveDenial, isSummonableCardType } from "../../../shared/summon"
-import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
+import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
 // effectiveCost は多数の箇所から RuleValidator 経由で import されているため再エクスポートで名前を残す
 import {
@@ -1482,7 +1482,7 @@ function forcedBlockers(state: GameState, pid: PlayerId): CardInstance[] {
     if (!state.battle) return []
     const attackerPid = opponentOf(pid)
     const attacker = findBattler(state.players[attackerPid], state.battle.attackerInstanceId)
-    if (blockPayCost(state, attackerPid, attacker) > 0 || blockReserveToTrashCount(state, attackerPid, attacker) > 0 || blockFieldCoreTollCount(state, attacker) > 0 || blockExhaustSpiritRequired(state, attackerPid, attacker)) return []
+    if (blockPayCost(state, attackerPid, attacker) > 0 || blockReserveToTrashCount(state, attackerPid, attacker) > 0 || blockFieldCoreTollCount(state, attacker) > 0 || blockExhaustSpiritRequired(state, attackerPid, attacker) || blockSpiritCoreRequired(state, attackerPid, attacker)) return []
     return battlers(state.players[pid]).filter(
         (s) => timedContentsOn(state, s).some((c) => c.type === "mustBlock") && currentLevel(s).level >= 1 && !instCostCantAct(state, s) && canBlock(state, pid, s, attackerPid, attacker) === null,
     )
@@ -1566,6 +1566,16 @@ export function validateBlock(
     if (reserveToll > 0 && state.players[pid].reserve < reserveToll) return `リザーブのコアが${String(reserveToll)}個ないためブロックできません`
     if (blockExhaustSpiritRequired(state, opponentOf(pid), costAttacker) && !state.players[pid].field.spirits.some((sp) => sp.instanceId !== instanceId && !sp.isRested)) {
         return "疲労させるスピリットがいないためブロックできません"
+    }
+    // 制約 blockSpiritAllCoresToTrash：発生源ごとに1体ずつ別のスピリットのコアすべてを置くので、
+    // 候補の和集合が支払いの数に足りなければブロックできない（destroyOwnSpirit と同じ数え方）
+    const spiritCoreTolls = blockSpiritCoreTolls(state, opponentOf(pid), costAttacker)
+    if (spiritCoreTolls.length > 0) {
+        const pools = spiritCoreTolls.map((toll) => blockSpiritCoreCandidates(state, pid, instanceId, opponentOf(pid), toll))
+        const union = new Set(pools.flatMap((pool) => pool.map((sp) => sp.instanceId)))
+        if (pools.some((pool) => pool.length === 0) || union.size < spiritCoreTolls.length) {
+            return "コアすべてをトラッシュに置けるスピリットがいないためブロックできません"
+        }
     }
     // 義務があり、ブロックできるスピリットがいるなら、アルティメットで済ませて義務を逃れることはできない（2026-11-29 ユーザー確認）
     if (!checkingDuty && getCard(inst.cardId).type === "ultimate" && !(state.battle.designatedBlockerIds ?? []).includes(instanceId)) {
@@ -1734,7 +1744,7 @@ function hasLegalBlocker(
         // コストの支払いは任意なので、支払いが要るブロックは強制できない
         if (state.battle) {
             const atk = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
-            if (blockPayCost(state, opponentOf(pid), atk) > 0 || blockReserveToTrashCount(state, opponentOf(pid), atk) > 0 || blockFieldCoreTollCount(state, atk) > 0 || blockExhaustSpiritRequired(state, opponentOf(pid), atk)) return false
+            if (blockPayCost(state, opponentOf(pid), atk) > 0 || blockReserveToTrashCount(state, opponentOf(pid), atk) > 0 || blockFieldCoreTollCount(state, atk) > 0 || blockExhaustSpiritRequired(state, opponentOf(pid), atk) || blockSpiritCoreRequired(state, opponentOf(pid), atk)) return false
         }
         if (forcedBy && blockForceResisted(state, pid, s, forcedBy)) return false
         return true
@@ -1802,7 +1812,8 @@ export function renjinObligation(state: GameState, pid: PlayerId): { legal: Card
         blockPayCost(state, opponentOf(pid), attacker) === 0 &&
         blockReserveToTrashCount(state, opponentOf(pid), attacker) === 0 &&
         blockFieldCoreTollCount(state, attacker) === 0 &&
-        !blockExhaustSpiritRequired(state, opponentOf(pid), attacker)
+        !blockExhaustSpiritRequired(state, opponentOf(pid), attacker) &&
+        !blockSpiritCoreRequired(state, opponentOf(pid), attacker)
     const affected = !tollFree
         ? []
         : legal.filter(
@@ -1882,6 +1893,7 @@ export function blockerDesignateOffer(
         blockReserveToTrashCount(state, attackerPid, attacker) > 0 ||
         blockFieldCoreTollCount(state, attacker) > 0 ||
         blockExhaustSpiritRequired(state, attackerPid, attacker) ||
+        blockSpiritCoreRequired(state, attackerPid, attacker) ||
         blockDestroyTolls(state, attacker).length > 0
     ) {
         return null
