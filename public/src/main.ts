@@ -760,11 +760,14 @@ function cardButtonAction(t: HTMLElement): boolean {
     if (combineBtn) {
         if (!view) return true
         const braveInstanceId = String(combineBtn.dataset.combine)
-        const brave = battlers(view.players[view.you]).find((sp) => sp.instanceId === braveInstanceId)
+        // スピリット状態のブレイヴと、1体と合体中の異魔神ブレイヴ（2体目合体。#1714）の両方を引く
+        const brave =
+            battlers(view.players[view.you]).find((sp) => sp.instanceId === braveInstanceId) ??
+            view.players[view.you].field.combinedBraves.find((sp) => sp.instanceId === braveInstanceId)
         if (brave) {
             ui.combineBrave = {
                 braveInstanceId,
-                candidateIds: braveCombineCandidates(view, view.you, brave.cardId),
+                candidateIds: braveCombineCandidates(view, view.you, brave.cardId, { braveInstanceId }),
             }
             ui.targeting = null
             ui.awakenTarget = null
