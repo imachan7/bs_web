@@ -3441,7 +3441,7 @@ const SCENES = [
         if (bridgeDeg !== 0) throw new Error(`境目異魔神が傾いている: ${bridgeDeg}°`)
         const hostArtCount = [...left.querySelectorAll(".brave-art"), ...right.querySelectorAll(".brave-art")].filter((el) => !el.closest(".imajin-bridge")).length
         const labelCount = g.querySelectorAll(".imajin-slot-label").length
-        const detachCount = g.querySelectorAll("[data-detach]").length
+        const detachCount = g.querySelectorAll("[data-imajin-side-mode][data-imajin-side-kind=\"detach\"]").length
         if (hostArtCount > 0) throw new Error(`両合体なのにホスト側に .brave-art が出ている: ${hostArtCount}`)
         if (labelCount > 0) throw new Error(`両合体なのに枠ラベルが出ている: ${labelCount}`)
         if (detachCount !== 1) throw new Error(`両合体の分離ボタンは橋に1つのはず: ${detachCount}`)
