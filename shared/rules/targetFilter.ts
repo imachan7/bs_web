@@ -14,6 +14,7 @@ import { card } from "../cardDb"
 import { effectiveBp } from "./bp"
 import { instanceHasSoulCore } from "./soulCore"
 import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, trashCardEffectsDisabled } from "./constraints"
+import { isImajinBrave } from "./imajin"
 import { familiesSuppressed, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel } from "./keywordState"
 import { bravesOf, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
 import { instanceSymbolCount, reductionColorCount } from "./symbols"
@@ -163,6 +164,7 @@ export function matchesTarget(
     // 合体中のブレイヴは field.combinedBraves にいて field.spirits の走査に入らないので、
     // ここへ来る時点で「スピリット状態」だが、braveCombined でも二重に確かめておく
     if (filter.braveInSpiritState === true && !(card(inst.cardId).type === "brave" && !instIsCombined(inst))) return false
+    if (filter.imajinOnly === true && !isImajinBrave(inst.cardId)) return false
     if (filter.hasSpiritSoul === true && !card(inst.cardId).effect.includes("【スピリットソウル：")) return false
     // keyword（参照判定）: ラベルキーワード（LABELED_KEYWORDS＝【増幅】/【水流】/【地鳴】/【操霊】）は
     // spiritHasLabeledKeyword で判定する（Lv2書きの【地鳴】はLv1では「持たない」＝Lv条件を尊重。

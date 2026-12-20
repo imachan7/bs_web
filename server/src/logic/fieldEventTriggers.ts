@@ -13,7 +13,7 @@ import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, 
 import type { SummonedFrom } from "../types/cardInstance"
 import { battleBlockerIds } from "../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, withWaitingEvent } from "./GameState"
-import { effectiveBp, receivesBpPlus, effectSources, instColors, instTeams, isVirtualSource, instMatchesCostFilter, matchesCostFilter, spiritHasKeywordOrLabel, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
+import { effectiveBp, receivesBpPlus, effectSources, instColors, instFamilies, instTeams, isVirtualSource, instMatchesCostFilter, matchesCostFilter, spiritHasKeywordOrLabel, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
 import { effectActiveOnBoard, isNonContinuousEntry } from "../../../shared/rules/effectStop"
 import { findSpiritAny, requestActivationConfirm, resolveAction } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
@@ -59,6 +59,25 @@ function bindEventSubjectTeamPick(action: EffectAction, teams: string[]): Effect
         let changed = false
         const actions = action.actions.map((a) => {
             const bound = bindEventSubjectTeamPick(a, teams)
+            if (bound === undefined) return a
+            changed = true
+            return bound
+        })
+        return changed ? { ...action, actions } : undefined
+    }
+    return undefined
+}
+
+// pick の sameFamilyAsEventSubject をイベント主体の系統集合（family 配列）に置き換えた action を返す（BS38-RVX05-2）
+function bindEventSubjectFamilyPick(action: EffectAction, families: string[]): EffectAction | undefined {
+    if (action.type === "moveCards" && action.pick?.sameFamilyAsEventSubject) {
+        const { sameFamilyAsEventSubject: _s, ...pickRest } = action.pick
+        return { ...action, pick: { ...pickRest, family: families } }
+    }
+    if (action.type === "sequence") {
+        let changed = false
+        const actions = action.actions.map((a) => {
+            const bound = bindEventSubjectFamilyPick(a, families)
             if (bound === undefined) return a
             changed = true
             return bound
@@ -831,7 +850,10 @@ export function fireFieldEventTriggers(
             const actionAfterLower = lowerBound ?? effect.action
             const subjectTeams = selfOverride !== undefined ? instTeams(state, selfOverride.pid, selfOverride.inst) : []
             const teamBound = bindEventSubjectTeamPick(actionAfterLower, subjectTeams)
-            const boundEffect = teamBound !== undefined || lowerBound !== undefined ? { ...effect, action: teamBound ?? actionAfterLower } : effect
+            const actionAfterTeam = teamBound ?? actionAfterLower
+            const subjectFamilies = eventInfo?.families ?? (selfOverride !== undefined ? instFamilies(selfOverride.inst) : [])
+            const familyBound = bindEventSubjectFamilyPick(actionAfterTeam, subjectFamilies)
+            const boundEffect = familyBound !== undefined || teamBound !== undefined || lowerBound !== undefined ? { ...effect, action: familyBound ?? actionAfterTeam } : effect
             firing.push({ inst, effect: bindEntry(boundEffect, inst), repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
         }
     }

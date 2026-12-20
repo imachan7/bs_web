@@ -365,6 +365,13 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
     // 合体した状態で出たブレイヴは対象にならない（合体スピリットは既に場にいたものが状態を変えただけ）。
     // 単体でスピリットとして召喚されたブレイヴは field.spirits に入るので、そちらは対象になる
     // アルティメットも召喚の出来事を起こす。受け手が主体の種別で絞る（fieldEvent・burst とも既定はスピリットだけ）
+    // 召喚フラグはこの召喚ぶんを読み取ってすぐ消す（召喚時効果の中で起きた無償召喚へ親の summoningPaid 等が漏れるのを防ぐ。BS38-RVX05-2）
+    const summoningBySoku = state.summoningBySoku === true
+    const summoningFromHand = state.summoningFromHand === true
+    const summoningPaid = state.summoningPaid === true
+    delete state.summoningBySoku
+    delete state.summoningFromHand
+    delete state.summoningPaid
     const stillOnField = (): boolean => [...player.field.spirits, ...player.field.ultimates].some((s) => s.instanceId === inst.instanceId)
     if (!state.winner && stillOnField()) {
         // 【不死】による召喚も「召喚」なのでこのイベントを起こす。byFushi は
@@ -381,13 +388,13 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
             // 召喚の由来（【招雷】は "shorai"。051-1 の「かわりに」・082-1 のトラッシュ誘発が読む）
             summonedBy: inst.summonedBy,
             // 【神速】による召喚か（doSummon が立てる。BS11-065 満天の牧草地Lv2）
-            bySoku: state.summoningBySoku === true,
+            bySoku: summoningBySoku,
             // 《継召》での召喚か。keishoExcludedCardIds は手札からの通常召喚のたびに上書きされるので、手札からの召喚に限って読む
-            byKeisho: state.summoningFromHand === true && (state.keishoExcludedCardIds?.length ?? 0) > 0,
+            byKeisho: summoningFromHand && (state.keishoExcludedCardIds?.length ?? 0) > 0,
             // 手札からの召喚か（doSummon / summonFreeFromHandIndex が立てる。BS11-X05 魔導双神ジェミナイズ）
-            fromHand: state.summoningFromHand === true,
+            fromHand: summoningFromHand,
             summonedFrom: inst.summonedFrom,
-            paidCost: state.summoningPaid === true,
+            paidCost: summoningPaid,
             paidWithSoulCore: paidWithSoulCore === true,
             // 召喚されたスピリットがバニラ（効果の記述を持たない）かどうか（BS10-080炎の結晶石Lv2）
             vanilla: instIsVanilla(inst),
@@ -430,14 +437,11 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
     })
     const tail: SummonTail = {
         stage: 0,
-        paidCost: state.summoningPaid === true,
+        paidCost: summoningPaid,
         ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
         ...(holdId === undefined && soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
         ...(presentedOppSoulCoreHand !== undefined ? { presentedOppSoulCoreHand } : {}),
     }
-    delete state.summoningBySoku
-    delete state.summoningFromHand
-    delete state.summoningPaid
     if (state.winner) return
     const tailFrame = (t: SummonTail): ResumeFrame => ({ kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", tail: t } })
     if (state.pendingChoice) {
