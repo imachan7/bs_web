@@ -183,6 +183,7 @@
         "phase": "attack",
         "turn": "own",
         "subjectFilter": {
+          "excludeSelf": true,
           "team": "アブソリューツ",
           "summonedBy": "onstage"
         },
