@@ -148,6 +148,8 @@ export const KEYWORD_REGISTRY = {
     soloPart: { label: "ソロパート", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアで同名を守る", color: "#E0679A", style: "shield" } },
     // 26系。triggered（onSummon）の keyword ラベル
     soryo: { label: "操霊", grant: "labelOnly", labeled: true, vfx: { caption: "冥界の霊力操作", color: "#8A4EC2", style: "curse" } },
+    // 挙動は keywords/souha.ts（directAttack→atBattleEnd onlyIfBlocked requireGrantActive の lifeCrush selfSymbols。Q16800〜Q16805）
+    souha: { label: "走破", grant: "labelOnly", labeled: true, vfx: { caption: "指定アタック後にシンボル数ぶんライフ減少", color: "#E05232", style: "crush" } },
     // BS33。挙動は pay moveSoulCore to:"removed"＋keywords/soulDrive.ts（ownKeywordActivated）
     soulDrive: { label: "ソウルドライブ", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアを除外して発揮", color: "#E6A635", style: "soul" } },
     // Q16765：通常コア不可／Q16766：【神速】としては扱わない
