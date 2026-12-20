@@ -10,6 +10,8 @@
     import { consumeLocationHashDeckLink } from "./state/deckLink.svelte"
     import Toast from "./components/Toast.svelte"
     import HoverTip from "./components/HoverTip.svelte"
+    import FavoritePicker from "./components/FavoritePicker.svelte"
+    import { closeFavoritePicker, favoritePicker } from "./state/favorites.svelte"
 
     loadCards()
     // リンク（#d= / #ds= #943）があればそちらを優先し、無ければロビーの「編集する」リンク（?deck=デッキ名）から自動で読み込む
@@ -60,6 +62,10 @@
 {#if detail.mobile}<div class="full"><DetailColumn mobile /></div>{/if}
 <Toast />
 <HoverTip />
+<!-- お気に入りシートはここ（最上位）で描く。タイルの中で描くと重なり順に閉じ込められる -->
+{#if favoritePicker.target}
+    <FavoritePicker cardId={favoritePicker.target.cardId} cardName={favoritePicker.target.cardName} onclose={closeFavoritePicker} />
+{/if}
 
 <style>
     .layout {

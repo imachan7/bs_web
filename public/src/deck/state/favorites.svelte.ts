@@ -91,3 +91,15 @@ export function deleteFavoriteList(id: string): void {
         if (i >= 0) lists.splice(i, 1)
     })
 }
+
+// リスト選択シートの対象。シートは App 直下で描く（タイルの中で描くとタイルの重なり順に閉じ込められ、
+// 後ろのタイルや詳細ポップアップより下に出てしまう。2026-12-20）
+export const favoritePicker = $state<{ target: { cardId: string; cardName: string } | null }>({ target: null })
+
+export function openFavoritePicker(cardId: string, cardName: string): void {
+    favoritePicker.target = { cardId, cardName }
+}
+
+export function closeFavoritePicker(): void {
+    favoritePicker.target = null
+}
