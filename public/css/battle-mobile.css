@@ -794,3 +794,21 @@
     .spirit-zone .soul-core-badge { width: 12px; height: 12px; bottom: 25px; }
     .spirit-zone .card[data-side="opp"]:not(.rested) > .soul-core-badge { bottom: 0; }
 }
+/* 画像なし表示の刷新（2026-12-20）：シンボルは右上の札に（PC と同じ考え方）。
+   上の .nexus-zone .symbols（右下）や symbols-compact（右下）より後に置いて勝たせる */
+@media (max-width: 768px) {
+    .spirit-zone .card:not(.has-art) > .symbols,
+    .nexus-zone .card:not(.has-art) > .symbols,
+    .spirit-zone .card:not(.has-art) > .symbols.symbols-compact,
+    .nexus-zone .card:not(.has-art) > .symbols.symbols-compact {
+        top: -4px;
+        right: -4px;
+        bottom: auto;
+    }
+    .spirit-zone .card:not(.has-art) .name,
+    .nexus-zone .card:not(.has-art) .name { padding: 1px 4px; font-size: 8px; }
+    .spirit-zone .card:not(.has-art) > .card-overlay .stats,
+    .spirit-zone .card:not(.has-art) > .card-overlay .cores,
+    .nexus-zone .card:not(.has-art) > .card-overlay .stats,
+    .nexus-zone .card:not(.has-art) > .card-overlay .cores { font-size: 10px; }
+}

@@ -2959,6 +2959,117 @@ button:active {
 .spirit-zone .card.has-art.rested.heavy-rested > .card-overlay .stat-lv,
 .spirit-zone .card.has-art.rested.heavy-rested > .card-overlay .stat-bp { display: block; }
 
+/* ---- 画像なし表示の刷新（2026-12-20 ユーザー指示）----
+   絵が無いカードも「色地＋名前だけの旧表示」にせず、今の画面に合わせる。
+   色はカードの色を暗く沈めたグラデーション、名前は上の札、Lv・BP・コアは
+   画像表示と同じく下の帯に載せる。シンボルと枚数バッジは右上に出す
+   （2026-12-20 ユーザー「個人的には右上に出すのがいい」） */
+.card:not(.has-art) {
+    background: linear-gradient(160deg,
+        color-mix(in srgb, var(--c-main, #3a3f4e) 36%, #1b1e28),
+        color-mix(in srgb, var(--c-sub, #3a3f4e) 22%, #14161e) 58%,
+        #101218);
+    border-color: color-mix(in srgb, var(--c-main, #3a3f4e) 55%, #3a3f4e);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 4px 6px rgba(0, 0, 0, 0.3);
+}
+.card:not(.has-art)::before { height: 6px; }
+.card:not(.has-art) .name {
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+/* 手札・トラッシュ等の枚数バッジも右上へ（スマホの手札と揃える） */
+.card:not(.has-art) > .count-badge {
+    top: -6px;
+    right: -6px;
+    bottom: auto;
+}
+/* 場のスピリット：名前の札（上）＋能力値の帯（下）。大きさは変えない */
+.spirit-zone .card:not(.has-art) {
+    justify-content: flex-start;
+    padding: 4px;
+    background: linear-gradient(160deg,
+            color-mix(in srgb, var(--c-main, #3a3f4e) 38%, #1b1e28),
+            color-mix(in srgb, var(--c-sub, #3a3f4e) 24%, #14161e) 58%,
+            #101218) padding-box,
+        var(--frame, linear-gradient(135deg, var(--c-main, #333), var(--c-sub, #333))) border-box;
+}
+.spirit-zone .card:not(.has-art) .name,
+.nexus-zone .card:not(.has-art) .name {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    margin: 8px 0 0;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(8, 10, 16, 0.62);
+    font-size: 9px;
+    line-height: 1.2;
+    text-align: left;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    flex: none;
+}
+.spirit-zone .card:not(.has-art) > .card-overlay,
+.nexus-zone .card:not(.has-art) > .card-overlay {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: auto;
+    padding: 2px 2px 3px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 5px;
+    background: linear-gradient(to bottom, rgba(8, 10, 16, 0.55), rgba(8, 10, 16, 0.85));
+    color: #fff;
+    text-shadow: 0 1px 2px #000;
+}
+.spirit-zone .card:not(.has-art) > .card-overlay .stats,
+.spirit-zone .card:not(.has-art) > .card-overlay .cores,
+.nexus-zone .card:not(.has-art) > .card-overlay .stats,
+.nexus-zone .card:not(.has-art) > .card-overlay .cores {
+    margin: 0;
+    line-height: 1.15;
+    font-weight: 700;
+}
+/* シンボルは右上の小さな札に（画像なしのときだけ。画像表示は従来の右下のまま） */
+.spirit-zone .card:not(.has-art) > .symbols,
+.nexus-zone .card:not(.has-art) > .symbols {
+    top: -5px;
+    right: -5px;
+    bottom: auto;
+    padding: 2px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 999px;
+    background: rgba(8, 10, 16, 0.88);
+}
+.spirit-zone .card:not(.has-art) > .symbols.symbols-compact,
+.nexus-zone .card:not(.has-art) > .symbols.symbols-compact {
+    top: -6px;
+    right: -5px;
+    bottom: auto;
+}
+/* ネクサスは六角形の地を色で沈め、札と帯は内側に収める */
+.nexus-zone .card:not(.has-art)::after {
+    background: linear-gradient(160deg,
+        color-mix(in srgb, var(--c-main, #333) 42%, #1b1e28),
+        color-mix(in srgb, var(--c-sub, #333) 26%, #14161e) 58%,
+        #101218);
+}
+.nexus-zone .card:not(.has-art) { justify-content: flex-start; padding: 7px 4px 6px; }
+.nexus-zone .card:not(.has-art) .name { padding: 1px 4px; }
+.nexus-zone .card:not(.has-art) > .card-overlay { width: 100%; }
+.nexus-zone .card:not(.has-art) > .card-overlay .cores { white-space: nowrap; }
+/* 場に残るマジック・バースト欄の画像なしも同じ地と札に */
+.field-magic:not(.has-art) .name,
+.burst-slot.card:not(.has-art) .name {
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: rgba(8, 10, 16, 0.62);
+}
+
 /* ---- コストバッジを種別ごとの形にする（デッキビルダーと同じ形。deck.css から移植） ----
    スピリットは丸（既定）、ネクサスは六角形、ブレイヴは八角形、マジックは0度と45度のひし形を重ねる */
 .cost-badge.cost-nexus,
@@ -3456,7 +3567,7 @@ body:has(#notice-banner:not(.hidden)) {
 
 /* 画像なし（文字表示）は、並びを逆にして各要素を逆回転し、文字を正位置に戻す */
 .card[data-side="opp"]:not(.has-art):not(.rested) { flex-direction: column-reverse; }
-.card[data-side="opp"]:not(.has-art):not(.rested) > *:not(.card-art),
+.card[data-side="opp"]:not(.has-art):not(.rested) > *:not(.card-art):not(.card-overlay),
 .card[data-side="opp"]:not(.has-art):not(.rested) > .card-overlay > * { transform: rotate(180deg); }
 
 /* 疲労時（90度／-90度回転）は画像あり・画像なし問わず、カード本体は横向きのまま中身の文字・コスト・シンボルを正位置へ揃える */
