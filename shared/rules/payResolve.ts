@@ -700,7 +700,11 @@ export function removeCoresAchievableCountForPayShared(
         return toVoidOrLife ? Math.min(amount, normalCoresOn(own, self)) : amount
     }
     const from = action.from ?? ["spirit"]
-    const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+    const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
+    if (filter.kinds === undefined) {
+        const alsoKinds = grantedTargetKinds(board, owner, self)
+        if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
+    }
     const side = action.side ?? "opponent"
     const pids: PlayerId[] = side === "own" ? [owner] : side === "any" ? [owner, opp] : [opp]
     const perInst: number[] = []
@@ -713,7 +717,7 @@ export function removeCoresAchievableCountForPayShared(
             const effActor = action.taxSource ? opp : owner
             const effColors = action.taxSource ? action.taxSource.colors : srcColors
             const effType = action.taxSource ? action.taxSource.type : srcType
-            const pool = from.includes("field") ? battlers(player) : player.field.spirits
+            const pool = from.includes("field") || (filter.alsoKinds?.pid === pid && filter.alsoKinds.kinds.includes("ultimate")) ? battlers(player) : player.field.spirits
             for (const s of pool) {
                 if (!matchesTarget(board, pid, s, filter, self?.instanceId)) continue
                 if (!canTakeCoresFrom(board, pid, s, effActor, effColors, effType, ctx)) continue

@@ -5,7 +5,7 @@ import type { ActionHandler } from "./types"
 import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { attachBrave, destroyCombinedBrave, destroyCombinedBraves, detachBraveByEffect, detachBraveByOwnerChoice, fireCombinedAttackTrigger, instanceSymbolCount, refreshSpirit, requestChoice, requestActivationConfirm, resolveAction, recordTimed } from "../EffectModules"
-import { activeConstraints, bravesOf, currentLevel, effectActiveAtLevel, IMAJIN_SLOT_LEFT, IMAJIN_SLOT_RIGHT, instIsCombined, isImajinBrave, isInBattle, matchesBraveCondition, matchingImajinSlots, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, printedSides, battlers } from "../../../../shared/rules"
+import { activeConstraints, bravesOf, currentLevel, effectActiveAtLevel, hostAvailableImajinSlots, IMAJIN_SLOT_LEFT, IMAJIN_SLOT_RIGHT, instIsCombined, isImajinBrave, isInBattle, matchesBraveCondition, matchingImajinSlots, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, printedSides, battlers } from "../../../../shared/rules"
 import { flushBraveKeeps, maybeAskBattleContinue } from "../brave"
 import { braveCombineCandidates, canCombineBraveCount, combineLimitFor, combineOwnBraveCandidates } from "../../../../shared/summon"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
@@ -870,6 +870,7 @@ const swapCombinedHostHandler: ActionHandler<"swapCombinedHost"> = (ctx, action)
             if (isImajinBrave(brave.cardId)) {
                 if (ref.slot !== "left" && ref.slot !== "right") return false
                 if ((self.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId)) return false
+                if (!hostAvailableImajinSlots(self, [ref.slot]).includes(ref.slot)) return false
                 if (matchingImajinSlots(state, owner, self, brave.cardId, [ref.slot]).length === 0) return false
             } else {
                 if (!matchesBraveCondition(state, owner, self, brave.cardId)) return false
