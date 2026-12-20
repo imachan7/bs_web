@@ -11,19 +11,23 @@ import {
     currentLevel,
     effectActiveAtLevel,
     hasKeyword,
+    imajinSwapTargetSlot,
     instEffectsSuppressed,
     instHasTriggerEffect,
     instIsCombined,
     instMinLevelCores,
     instanceSymbolCount,
+    isImajinBrave,
     isMagicCard,
     isVanillaCard,
+    matchesBraveCondition,
     minLevelCoresOf,
     onlyColors,
     spiritHasKeyword,
     spiritHasKeywordOrLabel,
 } from "../../../shared/rules"
 import { braveLevelOf, combinedBraveEntryOk } from "../../../shared/rules/level"
+import { braveCombineCandidates, braveExchangeMode } from "../../../shared/summon"
 import { combinedGateOk } from "../../../shared/rules/effectStop"
 import type { AiMove } from "./legalMoves"
 import { anyNode, tagsOfAction } from "./moveTags"
@@ -390,6 +394,46 @@ export function scoreTacticalMove(
     if (action.type === "combineBrave") {
         const host = battlers(mine).find((b) => b.instanceId === action.hostInstanceId)
         return 72 + braveHostAptitudeBonus(view, me, host)
+    }
+
+    // 分離・交換・左右入れ替え（#1716）はどれも可逆な手なので、合体（72）のような固定の高得点にすると
+    // 往復を繰り返してメインステップが終わらない。盤面の適性が上がるときだけ「アタックステップへ進む」
+    // （20）より上にし、上がらない手は 0（ターン終了の 5 より下）にして選ばせない
+    if (action.type === "exchangeBrave") {
+        // 入れ替え（swap）は両ホストともブレイヴを持ち続けるので適性の差が出ない。最小限として選ばない
+        if (braveExchangeMode(view, me, action.braveInstanceId, action.toInstanceId) !== "move") return 0
+        const from = battlers(mine).find((b) => (b.braveRefs ?? []).some((r) => r.instanceId === action.braveInstanceId))
+        const to = battlers(mine).find((b) => b.instanceId === action.toInstanceId)
+        // 移り先は合体した後の姿で適性を見る（合体前は役割判定でアタッカーにならないホストが多い）
+        const toCombined = to && (to.braveRefs ?? []).length === 0
+            ? { ...to, braveRefs: [{ slot: "single" as const, instanceId: action.braveInstanceId }] }
+            : to
+        const diff = braveHostAptitudeBonus(view, me, toCombined) - braveHostAptitudeBonus(view, me, from)
+        return diff > 0 ? 60 + diff : 0
+    }
+
+    if (action.type === "detachBrave") {
+        const brave = mine.field.combinedBraves.find((b) => b.instanceId === action.braveInstanceId)
+        const host = battlers(mine).find((b) => (b.braveRefs ?? []).some((r) => r.instanceId === action.braveInstanceId))
+        if (!brave || !host || host.isRested || isImajinBrave(brave.cardId)) return 0
+        // 分離してもすぐ合体し直せる盤面では、合体（72）が分離の直後に選ばれて往復する。
+        // どこにも合体し直せないときだけ、スピリット状態の体数を増やす手として選ぶ
+        const recombine = braveCombineCandidates(view, me, brave.cardId).length > 0 || matchesBraveCondition(view, me, host, brave.cardId)
+        return recombine ? 0 : 65
+    }
+
+    if (action.type === "swapImajinSlot") {
+        const brave = mine.field.combinedBraves.find((b) => b.instanceId === action.braveInstanceId)
+        const host = battlers(mine).find((b) => (b.braveRefs ?? []).some((r) => r.instanceId === action.braveInstanceId))
+        const target = imajinSwapTargetSlot(view, me, action.braveInstanceId)
+        if (!brave || !host || target === null) return 0
+        const current = (host.braveRefs ?? []).find((r) => r.instanceId === action.braveInstanceId)?.slot
+        const level = currentLevel(host).level
+        const slotEffects = (slot: string | undefined) =>
+            getCard(brave.cardId).effects.filter(
+                (e) => "whileCombined" in e && e.whileCombined === slot && effectActiveAtLevel((e as { levels?: number[] | null }).levels ?? null, level),
+            ).length
+        return slotEffects(target) > slotEffects(current) ? 60 : 0
     }
 
     if (action.type === "awaken") {
