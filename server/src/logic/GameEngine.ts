@@ -18,7 +18,7 @@ import { doHandSwapWithField } from "./handSwap"
 import { presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 import { doTrashSummon } from "./trashSummon"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
-import { exSymbolsOfTrashCard, findSokuFreeSummonSource, handAbilityEffectiveCost, isOriginalSummonCost, selfSetCost, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
+import { exSymbolsOfTrashCard, findSokuFreeSummonSource, handAbilityEffectiveCost, isOriginalSummonCost, onSummonMovesReserveSoulCore, selfSetCost, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
 import { summonOppReservePayAmount } from "../../../shared/rules/oppReservePay"
 import { beginMagicUse, finishMagicUseOrDefer } from "./magic/inUse"
 import { bindMagicUseId } from "./magic/usedTriggers"
@@ -868,8 +868,11 @@ export function doSummon(
     // placeSoulCoreOnSummoned で新しい個体へ置く
     const soulFromFieldToMaintain = paySources?.some((s) => s.soulCoreToMaintain === true) === true
     // 自動の支払い（paySources 指定なし）では維持コアにソウルコアを優先して回す（SOULCORE.md §2）。
-    // placeSoulCoreFromReserve: false は「使わない」の明示なので自動配置しない（#1715）
-    const autoPlaceSoul = paySources === undefined && paySoulCoreFromReserve !== true && placeSoulCoreFromReserve === undefined && !isSoulSoku
+    // placeSoulCoreFromReserve: false は「使わない」の明示なので自動配置しない（#1715）。
+    // ただし召喚時効果がリザーブのソウルコアを動かすカード（【封印】『召喚時』）では、
+    // 先に持ち去ると効果が不発になるので自動では回さない（#1731。明示で置く選択は残る。
+    // 通常コアで維持コアを賄えないときは従来どおり回す）
+    const autoPlaceSoul = paySources === undefined && placeSoulCoreFromReserve === undefined && paySoulCoreFromReserve !== true && !isSoulSoku && !(onSummonMovesReserveSoulCore(card) && normalReserveOf(player) >= maintain - placedFromField)
     const placeSoulOnSummon = millFallbackSoulMaintain || ((placeSoulCoreFromReserve === true || soulFromFieldToMaintain || autoPlaceSoul) && maintain >= 1 && soulCoreInReserve(player))
     // -1調整（リザーブから[ソウルコア]ぶんを引く）はリザーブ由来のときだけ。フィールド由来は placedFromField に既に含まれ、payCost がリザーブへ移し済みなので引かない
     const reserveDelta = maintain - placedFromField - (placeSoulOnSummon && !soulFromFieldToMaintain ? 1 : 0)
