@@ -5,7 +5,7 @@ import type { CardPick, EffectAction, PlayerId } from "../../type"
 import { findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, summonMinCores, suspend } from "../GameState"
 import { onDeckRemoveTop } from "../zones/deckFaceUp"
 import { emitEvent, fireSummonSequence, resolveTensho } from "../EffectModules"
-import { paySummonConditionExhaust, summonConditionIgnoreExhaustSources, summonDenial } from "../summonGate"
+import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, resolveAskedSummonConditionExhaustChoice, summonConditionExhaustChosenId, summonDenial } from "../summonGate"
 import { createSummoned } from "../summonInstance"
 import { placeSummonedOnField } from "../summonPlacement"
 import { askSummonCores } from "../summonCores"
@@ -104,6 +104,11 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
     // 合体先選択の答え（#1476）：選択待ちからの再開なら運べる形に直す
     const braveChoice =
         action.braveChoice === "asked" ? resolveAskedBraveCombineChoice(state, actorPid, cardId, ctx.targetInstanceId) : action.braveChoice
+    // 召喚条件を疲労で無視する発生源の選択の答え（SD36-005）も同じく運べる形に直す
+    const conditionExhaustChoice =
+        action.conditionExhaustChoice === "asked"
+            ? resolveAskedSummonConditionExhaustChoice(state, actorPid, card, "revealed", ctx.targetInstanceId)
+            : action.conditionExhaustChoice
     const braveHostId = braveChoiceHostId(braveChoice)
     const maintain = braveHostId !== undefined ? 0 : action.placeCores ?? summonMinCores(state, actorPid, card)
     // 合体すれば維持コア0で召喚できる場合があるので、候補があるブレイヴは合体前提でも払えるか見る
@@ -148,24 +153,38 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
         if (asked) return
     }
 
+    // 召喚条件を疲労で無視できる発生源が2つ以上あるときはどれを疲労させるか選ばせる
+    // （SD36-005。置くコア・余分の選択より前に聞く）
+    if (conditionExhaustChoice === undefined && action.placeCores === undefined && !action.surchargePrepaid) {
+        const asked = askSummonConditionExhaustChoice(
+            state,
+            actorPid,
+            card,
+            "revealed",
+            { ...action, asked: true, ...(braveChoice !== undefined ? { braveChoice } : {}), conditionExhaustChoice: "asked" },
+            self ? self.instanceId : null,
+        )
+        if (asked) return
+    }
+
     if (action.surchargePrepaid) state.summonSurchargePaid = actorPid
     const owed = surchargeOwed(state, actorPid, card, true)
     const surchargeOnly = owed > 0
-    const resumeBase: OpenBothStep = { ...action, asked: true, ...(braveChoice !== undefined ? { braveChoice } : {}), ...(surchargeOnly ? { surchargePrepaid: true as const } : {}) }
+    const resumeBase: OpenBothStep = { ...action, asked: true, ...(braveChoice !== undefined ? { braveChoice } : {}), ...(conditionExhaustChoice !== undefined ? { conditionExhaustChoice } : {}), ...(surchargeOnly ? { surchargePrepaid: true as const } : {}) }
     if (action.placeCores === undefined && askSummonCores(state, actorPid, card, owed, resumeBase, surchargeOnly, false, false)) return
     if (action.placeCores !== undefined && player.reserve < maintain + summonVoidToll(state, card, actorPid)) {
         log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
         returnToDeckBottom()
         return
     }
-    if (action.placeCores === undefined && askSurchargePay(state, actorPid, card, true, maintain, { ...action, asked: true, ...(braveChoice !== undefined ? { braveChoice } : {}), surchargePrepaid: true })) return
+    if (action.placeCores === undefined && askSurchargePay(state, actorPid, card, true, maintain, { ...action, asked: true, ...(braveChoice !== undefined ? { braveChoice } : {}), ...(conditionExhaustChoice !== undefined ? { conditionExhaustChoice } : {}), surchargePrepaid: true })) return
 
     const placeSoul = action.placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
     const paid = payFreeSummonSurchargeKeeping(state, actorPid, card, true, maintain - (placeSoul ? 1 : 0))
     const placedFromField = paid?.placedFromField ?? 0
     const soulMaintain = placeSoul || (paid?.soulMaintain ?? false)
     player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
-    paySummonConditionExhaust(state, actorPid, card, summonConditionIgnoreExhaustSources(state, actorPid, card, "revealed")[0])
+    paySummonConditionIgnoreByExhaust(state, actorPid, card, "revealed", summonConditionExhaustChosenId(conditionExhaustChoice))()
     const inst = createSummoned(state, actorPid, cardId, maintain, "deck", undefined, undefined, effectOwner)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     const braveHost =

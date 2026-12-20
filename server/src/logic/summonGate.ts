@@ -6,10 +6,11 @@ import { isWaiting } from "../../../shared/rules/waiting"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { cantSummonByCostDenial } from "../../../shared/cost"
-import type { CardData, CardInstance, Color, EffectCounter, EffectDef, GameState, PlayerId, ResolvedTargetFilter } from "../type"
+import type { CardData, CardInstance, Color, EffectAction, EffectCounter, EffectDef, GameState, PendingChoice, PlayerId, ResolvedTargetFilter, SummonConditionExhaustChoice } from "../type"
 import type { IfCond } from "../types/effectAction"
 import { countEffectCounter } from "./EffectModules"
-import { currentLevel, getCard, log, opponentOf } from "./GameState"
+import { currentLevel, getCard, log, opponentOf, suspend } from "./GameState"
+import { exhaustNexus, exhaustSpirit } from "./state/exhaust"
 
 export interface SummonAttempt {
     pid: PlayerId
@@ -117,12 +118,112 @@ export function summonConditionIgnoreExhaustSources(
     return summonConditionIgnoreSources(state, pid, card, from, "exhaust")
 }
 
-// 召喚の宣言時点で掴んだ候補を、成立する直前に疲労させる（SD36-005）。
-// 候補が複数あるときは先頭を使う（選ばせる簡略化。PR本文に明記）
-export function paySummonConditionExhaust(state: GameState, pid: PlayerId, card: CardData, source: CardInstance | undefined): void {
-    if (source === undefined || source.isRested) return
-    source.isRested = true // 召喚条件無視のコスト。宣言・コストの疲労として入口を通さない
-    log(state, `${state.players[pid].name}は${getCard(source.cardId).name}を疲労させ、${card.name}の召喚条件を無視した。`)
+// 召喚条件を疲労で無視できる発生源が2つ以上あるとき、どれを疲労させるか選ばせる
+// （SD36-005。2026-12-20 ユーザー確認。候補1つ・非対話は自動で聞かない）。
+// resumeAction は選択の答えを受けて同じ召喚を再開する action で、
+// conditionExhaustChoice: "asked" を載せてあること。再開側は
+// resolveAskedSummonConditionExhaustChoice で答えを {sourceId} に直して運び直す
+export function askSummonConditionExhaustChoice(
+    state: GameState,
+    pid: PlayerId,
+    card: CardData,
+    from: SummonAttempt["from"],
+    resumeAction: EffectAction,
+    selfInstanceId: string | null,
+): boolean {
+    if (!state.interactiveTargets) return false
+    const candidates = summonConditionIgnoreExhaustSources(state, pid, card, from)
+    if (candidates.length <= 1) return false
+    suspend(state, {
+        pid,
+        kind: "target",
+        prompt: `${card.name}の召喚条件を無視するために疲労させるカードを選んでください`,
+        candidates: candidates.map((source) => source.instanceId),
+        optional: false,
+        action: resumeAction,
+        selfInstanceId,
+    })
+    return true
+}
+
+// 選択待ちからの再開で、答えを運べる形に直す。選んだ発生源がもう候補でなければ
+// （選択の間に盤面が動いた等）自動選択（先頭）に倒す
+export function resolveAskedSummonConditionExhaustChoice(
+    state: GameState,
+    pid: PlayerId,
+    card: CardData,
+    from: SummonAttempt["from"],
+    targetInstanceId: string | undefined,
+): SummonConditionExhaustChoice | undefined {
+    if (targetInstanceId === undefined) return undefined
+    const candidates = summonConditionIgnoreExhaustSources(state, pid, card, from)
+    return candidates.some((source) => source.instanceId === targetInstanceId) ? { sourceId: targetInstanceId } : undefined
+}
+
+// プレイヤー自身の召喚操作（手札／トラッシュ）用。答えを持って元の操作をやり直す
+// （choice.ts の summonConditionExhaustPick）。効果召喚は askSummonConditionExhaustChoice の方
+export function askSummonConditionExhaustPick(
+    state: GameState,
+    pid: PlayerId,
+    card: CardData,
+    from: SummonAttempt["from"],
+    resume: NonNullable<PendingChoice["summonConditionExhaustPick"]>["resume"],
+): boolean {
+    if (!state.interactiveTargets) return false
+    const candidates = summonConditionIgnoreExhaustSources(state, pid, card, from)
+    if (candidates.length <= 1) return false
+    suspend(state, {
+        pid,
+        kind: "target",
+        prompt: `${card.name}の召喚条件を無視するために疲労させるカードを選んでください`,
+        candidates: candidates.map((source) => source.instanceId),
+        optional: false,
+        action: { type: "noop" },
+        selfInstanceId: null,
+        summonConditionExhaustPick: { resume },
+    })
+    return true
+}
+
+// 手札からのプレイヤー召喚用：doSummon の引数をそのまま渡せる形（undefined は落として resume にする。
+// GameEngine が上限行数に近いので、resume の組み立てはこちらに置く）
+type HandSummonResume = Extract<NonNullable<PendingChoice["summonConditionExhaustPick"]>["resume"], { kind: "hand" }>
+export function askSummonConditionExhaustPickHand(
+    state: GameState,
+    pid: PlayerId,
+    card: CardData,
+    from: SummonAttempt["from"],
+    args: { [K in keyof HandSummonResume]?: HandSummonResume[K] | undefined } & { handIndex: number },
+): boolean {
+    const resume = Object.fromEntries(Object.entries(args).filter(([, value]) => value !== undefined)) as HandSummonResume
+    return askSummonConditionExhaustPick(state, pid, card, from, { ...resume, kind: "hand" })
+}
+
+export function summonConditionExhaustChosenId(choice: SummonConditionExhaustChoice | undefined): string | undefined {
+    return choice !== undefined && choice !== "asked" ? choice.sourceId : undefined
+}
+
+// 召喚条件を発生源の疲労で無視する支払い（SD36-005）。候補は宣言時点で掴み、
+// 返した関数を召喚が成立する直前に呼んで疲労させる（支払いで発生源のLvが下がっても掴んだ候補を使う）。
+// 候補が複数あるときは対話時に選ばせた発生源（chosenSourceId）を使い、無ければ先頭を使う。
+// 疲労はコストとして疲労の入口を通す（payAssistByExhaust の肩代わりと同じ通し方）
+export function paySummonConditionIgnoreByExhaust(
+    state: GameState,
+    pid: PlayerId,
+    card: CardData,
+    from: SummonAttempt["from"] = "hand",
+    chosenSourceId?: string,
+): () => void {
+    const candidates = summonConditionIgnoreExhaustSources(state, pid, card, from)
+    const source = candidates.find((candidate) => candidate.instanceId === chosenSourceId) ?? candidates[0]
+    return () => {
+        if (source === undefined || source.isRested) return
+        const cause = { kind: "cost", actorPid: pid, sourceType: getCard(source.cardId).type, sourceInstanceId: source.instanceId } as const
+        const exhausted = state.players[pid].field.nexuses.includes(source)
+            ? exhaustNexus(state, pid, source, cause)
+            : exhaustSpirit(state, pid, source, cause)
+        if (exhausted) log(state, `${state.players[pid].name}は${getCard(source.cardId).name}を疲労させ、${card.name}の召喚条件を無視した。`)
+    }
 }
 
 // 召喚条件の判定。支払いでコアが尽きて条件のスピリットが消えても、宣言時に満たしていれば召喚できる（Q487）ので、

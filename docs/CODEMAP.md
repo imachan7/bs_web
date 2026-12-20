@@ -2334,7 +2334,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SummonAttempt`（型）
 - `placeDenial`（fn）：ネクサスを場へ出す入口の禁止の問い合わせ（コストを支払わずに配置する効果が、配置の前に呼ぶ）。
 - `summonConditionIgnoreExhaustSources`（fn）：発生源を疲労させることで召喚条件を無視できる発生源（SD36-005）。条件を満たしている・条件が無いときは空
-- `paySummonConditionExhaust`（fn）：召喚の宣言時点で掴んだ候補を、成立する直前に疲労させる（SD36-005）。
+- `askSummonConditionExhaustChoice`（fn）：召喚条件を疲労で無視できる発生源が2つ以上あるとき、どれを疲労させるか選ばせる
+- `resolveAskedSummonConditionExhaustChoice`（fn）：選択待ちからの再開で、答えを運べる形に直す。選んだ発生源がもう候補でなければ
+- `askSummonConditionExhaustPick`（fn）：プレイヤー自身の召喚操作（手札／トラッシュ）用。答えを持って元の操作をやり直す
+- `askSummonConditionExhaustPickHand`（fn）
+- `summonConditionExhaustChosenId`（fn）
+- `paySummonConditionIgnoreByExhaust`（fn）：召喚条件を発生源の疲労で無視する支払い（SD36-005）。候補は宣言時点で掴み、
 - `summonConditionMet`（fn）：召喚条件の判定。支払いでコアが尽きて条件のスピリットが消えても、宣言時に満たしていれば召喚できる（Q487）ので、
 - `summonConditionIgnoreNeedsSoulCore`（fn）：通常の召喚条件を満たさず、支払いに[ソウルコア]を含める summonConditionIgnore（BS34-002-1 等）でだけ
 - `summonDenial`（fn）
@@ -2630,6 +2635,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `Runtime`（型）：エンジンが中断・再開で運ぶ進行状態の欄。カードデータには書けない（runtimeMode.ts）
 - `KeywordResolvedRecord`（型）：【フレンド】【増食】の解決で起きたことの記録（§4.2 F、#1567）。
 - `BraveCombineChoice`（型）：ブレイヴ召喚の合体先選択の進行（#1476。logic/braveCombineChoice.ts）。
+- `SummonConditionExhaustChoice`（型）：召喚条件を疲労で無視する発生源の選択の進行（SD36-005。logic/summonGate.ts）。
 - `FireEffectAction`（型）
 - `EffectAction`（型）
 

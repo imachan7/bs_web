@@ -113,4 +113,21 @@ console.log("=== 4. F2: 邪神域が既に疲労済みなら無視できない�
     assert(summonConditionIgnoreExhaustSources(s2, "p1", getCard(DUSK), "tegamoto").length === 0, "4e: 魂状態（手元）は対象外")
 }
 
+console.log("=== 5. F2: 邪神域が2枚あるときは選んだ方が疲労する（2026-12-20 ユーザー確認） ===")
+{
+    const s = game("f2-choose")
+    s.interactiveTargets = true
+    const first = putNexus(s, "p1", JASHIN, 1)
+    const second = putNexus(s, "p1", JASHIN, 1)
+    s.players.p1.life = 5
+    s.players.p1.hand = [DUSK]
+    const err = handleAction(s, "p1", { type: "summon", handIndex: 0 })
+    assert(err === null, `5a: 召喚の宣言は通る（err=${err}）`)
+    assert(s.pendingChoice !== null && s.pendingChoice.candidates.length === 2, "5b: 疲労させる邪神域を選ぶ待ちになる")
+    const err2 = handleAction(s, "p1", { type: "resolveChoice", instanceId: second.instanceId })
+    assert(err2 === null, `5c: 選択に答えられる（err=${err2}）`)
+    assert(s.players.p1.field.ultimates.some((u) => u.cardId === DUSK), "5d: ダスクドラゴンが場に出た")
+    assert(second.isRested && !first.isRested, "5e: 選んだ2枚目だけが疲労した")
+}
+
 console.log("すべてのチェックに合格しました 🎉（part1691）")

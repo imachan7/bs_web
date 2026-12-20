@@ -17,7 +17,7 @@ import { resolveTensho} from "./keywords/tensho"
 import { checkMainTiming, validatePaySources, validateSummonCores, validateSummonLevel} from "./RuleValidator"
 import { soulCoreInReserve} from "./soulCore"
 import { fireSummonSequence} from "./summon"
-import { paySummonConditionExhaust, summonConditionIgnoreExhaustSources, summonDenial} from "./summonGate"
+import { askSummonConditionExhaustPick, paySummonConditionIgnoreByExhaust, summonDenial } from "./summonGate"
 import { createSummoned} from "./summonInstance"
 import { payVoidToll} from "./summonSurcharge"
 import { takeFromTrash} from "./zones/trash"
@@ -32,6 +32,7 @@ export interface TrashSummonOptions {
     paySoulCoreFromReserve?: boolean | undefined
     placeSoulCoreFromReserve?: boolean | undefined
     exReductionTrashIndices?: number[] | undefined
+    conditionExhaustSourceId?: string | undefined // 召喚条件を疲労で無視する発生源の選択の答え（SD36-005）
 }
 
 // いま有効な trashSummonGrant を1回だけ集める（トラッシュ候補の走査で毎回 effectSources を作り直さないため）
@@ -243,6 +244,20 @@ export function doTrashSummon(state: GameState, pid: PlayerId, trashIndex: numbe
     const player = state.players[pid]
     const cardId = player.trashCards[trashIndex]!
     const card = getCard(cardId)
+    // SD36-005：疲労で無視できる発生源が2つ以上あるときはどれを疲労させるか選ばせる
+    if (opts.conditionExhaustSourceId === undefined) {
+        const asked = askSummonConditionExhaustPick(state, pid, card, "trash", {
+            kind: "trash",
+            trashIndex,
+            ...(opts.level !== undefined ? { level: opts.level } : {}),
+            ...(opts.cores !== undefined ? { cores: opts.cores } : {}),
+            ...(opts.paySources !== undefined ? { paySources: opts.paySources } : {}),
+            ...(opts.paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve: opts.paySoulCoreFromReserve } : {}),
+            ...(opts.placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve: opts.placeSoulCoreFromReserve } : {}),
+            ...(opts.exReductionTrashIndices !== undefined ? { exReductionTrashIndices: opts.exReductionTrashIndices } : {}),
+        })
+        if (asked) return null
+    }
     const permit = activeTrashSummonPermit(state, pid, cardId)
     // 計測の検査（part160）は kind を文字列のまま探すので、分けて書く
     if (permit?.kind === "trashSummonGrant") noteCoverage(permit.effect, "trashSummonGrant")
@@ -277,7 +292,7 @@ export function doTrashSummon(state: GameState, pid: PlayerId, trashIndex: numbe
     const soulDiscount = summonSoulCoreDiscount(state, pid, card, cost, paidWithSoulCore === true)
     payVoidToll(state, pid, card)
     const { placedFromField, soulTrashed } = payCostWithSoul(state, pid, cost - soulDiscount, opts.paySources, maintain, opts.paySoulCoreFromReserve)
-    paySummonConditionExhaust(state, pid, card, summonConditionIgnoreExhaustSources(state, pid, card, "trash")[0])
+    paySummonConditionIgnoreByExhaust(state, pid, card, "trash", opts.conditionExhaustSourceId)()
     const inst = createSummoned(state, pid, cardId, maintain, "trash", "summon")
     const levelNote = opts.level !== undefined && opts.level > 1? `Lv${opts.level}で`: ""
     const logText = `${player.name}はトラッシュから${card.name}を${levelNote}召喚した。（コスト${cost}）`

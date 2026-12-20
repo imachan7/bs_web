@@ -95,6 +95,12 @@ export type KeywordResolvedRecord = {
 // 欄が無い＝まだ聞いていない。対話あり・候補ありなら召喚の入口が必ず聞く
 export type BraveCombineChoice = "asked" | "spirit" | { hostId: string }
 
+// 召喚条件を疲労で無視する発生源の選択の進行（SD36-005。logic/summonGate.ts）。
+// "asked"＝選択待ちからの再開（答えは targetInstanceId）、{sourceId}＝選んだ発生源。
+// 欄が無い＝まだ聞いていない。対話あり・候補2つ以上なら召喚の入口が必ず聞く
+// （2026-12-20 ユーザー確認。候補1つ・非対話は自動）
+export type SummonConditionExhaustChoice = "asked" | { sourceId: string }
+
 export type { MoveCardsAction, MoveCardsCommon, MoveCardsCount, MoveCardsOtherAction, MoveCardsSummonAction } from "./moveCardsAction"
 import type { MoveCardsAction, MoveCardsOtherAction, MoveCardsSummonAction } from "./moveCardsAction"
 

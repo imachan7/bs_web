@@ -390,6 +390,43 @@ export interface PendingChoice {
         destroyTollIndex?: number // 疲労でなく破壊（blockCost destroyOwnSpirit）。blockDestroyTolls の何番目の破壊か
         spiritCoreTollIndex?: number // 疲労でなくコアすべてをトラッシュへ（制約 blockSpiritAllCoresToTrash）。blockSpiritCoreTolls の何番目の支払いか
     }
+    summonConditionExhaustPick?: {
+        // 召喚条件を疲労で無視できる発生源が2つ以上あるとき、どれを疲労させるかの選択待ち
+        // （SD36-005。2026-12-20 ユーザー確認）。**action は解決しない**。
+        // 答え（選んだ発生源）を持って元の召喚操作をやり直す
+        resume:
+            | {
+                  kind: "hand"
+                  handIndex: number
+                  paySources?: PaySource[]
+                  level?: number
+                  substituteInstanceId?: string
+                  discardHandIndices?: number[]
+                  braveTargetInstanceId?: string
+                  altSummonNexusInstanceIds?: string[]
+                  shinsokuAssistInstanceIds?: string[]
+                  exReductionTrashIndices?: number[]
+                  paySoulCoreFromReserve?: boolean
+                  placeSoulCoreFromReserve?: boolean
+                  sokuFreeChoice?: boolean
+                  extraDiscardHandIndices?: number[]
+                  payOffInstanceId?: string
+                  cores?: number
+                  millDeckCount?: number
+                  oppReserveCores?: number
+                  useOptionalCost?: number
+              }
+            | {
+                  kind: "trash"
+                  trashIndex: number
+                  level?: number
+                  cores?: number
+                  paySources?: PaySource[]
+                  paySoulCoreFromReserve?: boolean
+                  placeSoulCoreFromReserve?: boolean
+                  exReductionTrashIndices?: number[]
+              }
+    }
     blockLifeSoulPick?: {
         // ブロックの追加コスト（blockCost lifeCoreToReserve。BS26-016）でライフの[ソウルコア]を含めるかの選択待ち。
         // **action は解決しない**。答えを soulAnswers に足して finishBlockDeclaration をやり直す
