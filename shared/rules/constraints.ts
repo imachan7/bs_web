@@ -1910,7 +1910,7 @@ export function blockPaymentRequired(
         return true
     }
     return activeConstraints(board, attackerPid, attackerInst).some(
-        (c) => c.type === "blockPayCost" || c.type === "blockReserveToTrash" || c.type === "blockExhaustSpirit",
+        (c) => c.type === "blockPayCost" || c.type === "blockReserveToTrash" || c.type === "blockExhaustSpirit" || c.type === "blockSpiritAllCoresToTrash",
     )
 }
 

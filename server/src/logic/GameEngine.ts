@@ -159,6 +159,7 @@ import {
 import { doCastMagic } from "./magic/cast"
 import { effectActiveAtLevel } from "./EffectModules"
 import { doResolveChoice } from "./choice"
+import { payBlockSpiritCoreTolls } from "./blockSpiritCoreToll"
 import { trashSpiritStateBravesWhenForbidden } from "./braveConditionGate"
 import { settleRuleProcessing } from "./ruleProcessing"
 import { resolveBattle, resolveDirectedBlock, resolveLifeDamage } from "./battleResolve"
@@ -1567,7 +1568,7 @@ export function doBlock(state: GameState, pid: PlayerId, instanceId: string, pay
         }
         exhaustBlockToll(state, pid, candidates[0]!)
     }
-    return payBlockDestroyTolls(state, pid, instanceId, 0)
+    return payBlockSpiritCoreTolls(state, pid, instanceId, 0, () => payBlockDestroyTolls(state, pid, instanceId, 0))
 }
 
 // blockCost destroyOwnSpirit：ブロックするスピリット以外の自分のスピリットを、発生源ごとに1体ずつ選んで破壊する（from 番目から）。
