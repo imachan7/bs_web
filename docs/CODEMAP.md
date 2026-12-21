@@ -1848,7 +1848,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/keywords/keywordReveal.ts
 
-- `keywordRevealCountDelta`（fn）：C：そのキーワードの revealOpen の枚数に足す delta の合計
+- `keywordRevealCount`（fn）：C：そのキーワードの revealOpen の枚数。mode: "set"（「N枚にする」）があれば
 - `keywordRevealRestMod`（fn）：E：そのキーワードの「残りを破棄」の置き換え。複数あっても最初に見つかった1つだけ効く
 - `keywordSummonRefreshed`（fn）：H：そのキーワードの召喚の exhausted を打ち消して回復状態で召喚するか
 - `summonExhaustedAfterMods`（fn）：moveCards の召喚で実際に疲労状態にするか。summonedBy がキーワード名のときだけ H を読む
