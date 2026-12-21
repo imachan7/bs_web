@@ -1615,6 +1615,11 @@ button:active {
 .detach-badge:hover {
     filter: brightness(1.2);
 }
+/* 交換先が無い側（左右合体の交換。2026-12-21） */
+.detach-badge:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
 /* 帯の中のボタン（分離・交換・合体・左右入れ替え）はホストの色（--c-sub）を引くと
    白スピリットで白地に白文字になって読めないので、暗い地に固定する（#1714）。
    複数出る（異魔神の分離・合体・左右入れ替え）と absolute の下端で重なるので、
@@ -1897,7 +1902,7 @@ button:active {
     padding: 2px 0;
     background: rgba(0, 0, 0, 0.85);
 }
-/* 左右選択では4ボタン（左だけ／右だけ／両方／やめる）が橋の絵に収まるよう詰める（#1736） */
+/* 左右選択では3ボタン（左だけ／右だけ／やめる等）が橋の絵に収まるよう詰める（#1736） */
 .imajin-bridge .brave-combined:has(> [data-imajin-side-cancel]) > .detach-badge {
     font-size: 9px;
     line-height: 1.1;
