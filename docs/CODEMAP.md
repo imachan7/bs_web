@@ -2978,8 +2978,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/renderer.ts
 
-- `toggleOrderPick`（fn）
-- `takeOrderPicks`（fn）
 - `setCardDb`（fn）
 - `master`（fn）
 - `registerDebugCards`（fn）
@@ -3143,6 +3141,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `startMillCount`（fn）：何枚でも合わせて1秒ほどで数え終わるようにする（1枚ずつの間は 60〜150ms）
 - `refreshMillTexts`（fn）：描画した直後にも呼ぶ（数えている途中で描き直されたとき、光らせるクラスを付け直すため）
 - `markMillCount`（fn）：数える対象の文字の要素に印を付ける。base は破棄の後の（本当の）枚数
+
+## public/src/ui/orderPick.ts
+
+- `toggleOrderPick`（fn）
+- `takeOrderPicks`（fn）
+- `renderOrderPick`（fn）
 
 ## public/src/ui/payInput.ts
 
