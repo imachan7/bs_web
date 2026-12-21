@@ -222,7 +222,7 @@ export interface UiState {
     // 任意合体モード（BRAVE.md §6.4）：合体させるスピリット状態のブレイヴを選んだ状態。
     // candidateIds は合体先に選べる自分のスピリット（braveCombineCandidates と同じ判定）
     combineBrave: { braveInstanceId: string; candidateIds: string[]; exchange?: true; fromHostInstanceId?: string } | null // exchange＝合体中のブレイヴの交換（§6.4.1）。fromHostInstanceId＝異魔神の左右合体で外す側（#1736）
-    // 異魔神の左右合体で「分離」「交換」を押したあとの、左か右か（分離は両方も）の選択（#1736）
+    // 異魔神の左右合体で「分離」「交換」を押したあとの、左か右かの選択（#1736）
     imajinSideChoice: { braveInstanceId: string; mode: "detach" | "exchange" } | null
     // 増減式の選択（PendingChoice.stepper）でいま表示している数。選択が変わったら null に戻す
     stepper: number | null
@@ -1454,7 +1454,7 @@ export function render(view: GameView, ui: UiState): void {
                 : `${card.name}（コスト${String(cost)}）を使いますか？`
     } else if (ui.imajinSideChoice) {
         $("targeting-info").textContent = ui.imajinSideChoice.mode === "detach"
-            ? "⚔ 分離する側を選んでください（左だけ／右だけ／両方）"
+            ? "⚔ 分離する側を選んでください（左だけ／右だけ）"
             : "⚔ 交換する側を選んでください（左／右）"
     } else if (ui.abilitySelect) {
         $("targeting-info").textContent = "起動：使う効果を選んでください"
