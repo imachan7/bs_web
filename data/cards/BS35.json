@@ -1776,6 +1776,7 @@
           2
         ],
         "keyword": "zoushoku",
+        "mode": "add",
         "delta": 1,
         "condition": {
           "selfHasSoulCore": true

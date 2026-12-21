@@ -30,7 +30,7 @@ import { recordMoved } from "../record"
 import { countedAmount } from "../counted"
 import { placeSummonedOnField } from "../summonPlacement"
 import { askBraveCombineChoice, braveChoiceHostId, resolveAskedBraveCombineChoice } from "../braveCombineChoice"
-import { keywordRevealCountDelta } from "../keywords/keywordReveal"
+import { keywordRevealCount } from "../keywords/keywordReveal"
 import { noteKeywordSummoned } from "../keywords/keywordSummonReport"
 
 type RevealDest = NonNullable<Extract<EffectAction, { type: "revealApplyOne" }>["dest"]>
@@ -573,7 +573,7 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
                 : countNexusesWeighted(state, owner, undefined, srcType)
           : action.countCounter !== undefined
             ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
-            : (action.count ?? 0) + (action.keyword ? keywordRevealCountDelta(state, owner, action.keyword) : 0)
+            : action.keyword ? keywordRevealCount(state, owner, action.keyword, action.count ?? 0) : (action.count ?? 0)
     // upTo（F27）：0〜上限の枚数を持ち主が選ぶ。対話では枚数を聞き、選んだ枚数で入り直す（chosenOption で運ぶ）。
     // 非対話は上限まで開く（moveCards の upTo と同じ自動選択）
     if (action.upTo && from !== "burst" && ctx.chosenOption === undefined && state.interactiveTargets) {
