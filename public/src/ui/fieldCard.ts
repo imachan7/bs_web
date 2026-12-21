@@ -1178,9 +1178,10 @@ export function fieldCardEl(
                 offer(el, badge, (b) => cardActions(el).appendChild(b))
             }
         }
-        // 任意合体モード中：合体先に選べるスピリットを強調する
+        // 任意合体・交換モード中：合体先・交換先に選べるスピリットを、ほかの対象選択と同じ
+        // 水色の枠（targetable）で強調する（2026-12-21 ユーザー指示）
         if (ui.combineBrave !== null && ui.combineBrave.candidateIds.includes(inst.instanceId)) {
-            el.classList.add("brave-dest", "clickable")
+            el.classList.add("brave-dest", "targetable", "clickable")
         }
         // 起動能力（フラッシュ中のバトル／自分のメインステップで任意発動）：バッジのクリックで発動。
         // 出す条件は共有層の activatableAbilities が一手に判定する（サーバーの受理条件と同じ実装）。

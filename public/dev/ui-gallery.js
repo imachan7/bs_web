@@ -3660,6 +3660,48 @@ const SCENES = [
       { id: "imajinBothRested", name: "30i 異魔神ブレイヴ（左右に2体・左だけ疲労・画像あり）", board: bothRestedBoard, run: (c) => inspectImajin(c, "左右2体片疲労(絵)", { dual: true }) },
       { id: "imajinBothRested2", name: "30j 異魔神ブレイヴ（左右に2体・両方疲労・画像あり）", board: bothRested2Board, run: (c) => inspectImajin(c, "左右2体両疲労(絵)", { dual: true }) },
       { id: "imajinBothOpp", name: "30k 異魔神ブレイヴ（相手側・左右に2体・画像あり）", board: bothOppBoard, run: (c) => inspectImajin(c, "相手左右2体(絵)", { dual: true, zone: "#opp-spirits" }) },
+      {
+        id: "imajinExchangeHighlight", name: "30l 異魔神ブレイヴ（交換先候補に水色の枠・画像あり）",
+        board: () => ({
+          debugCards: [imajinCard],
+          me: base({
+            field: {
+              spirits: [
+                { cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "left", sharedKey: "imajin1" }] },
+                { cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "right", sharedKey: "imajin1" }] },
+                { cardId: GRIP, cores: 3 },
+                ...spirits(1),
+              ],
+              nexuses: [],
+            },
+          }),
+          opp: base(),
+        }),
+        run: async (c) => {
+          await waitSel(c.A, "#my-spirits .imajin-group")
+          if (isMobile(c)) {
+            await clickSel(c.A, "#my-spirits .imajin-host-left")
+            await press(c.A, "交換")
+          } else {
+            const exchangeBtn = c.A.querySelector("[data-imajin-side-mode][data-imajin-side-kind=\"exchange\"]")
+            if (!exchangeBtn) throw new Error("PCの交換ボタンが見つからない")
+            exchangeBtn.click()
+            await sleep(400)
+            const leftBtn = c.A.querySelector("[data-exchange-side]")
+            if (!leftBtn) throw new Error("PCの左右選択ボタンが見つからない")
+            leftBtn.click()
+            await sleep(400)
+          }
+          const candidates = [...c.A.querySelectorAll("#my-spirits .card.brave-dest")]
+          if (candidates.length === 0) throw new Error("交換先候補（brave-dest）がいない")
+          for (const el of candidates) {
+            if (!el.classList.contains("targetable")) throw new Error(`交換先候補に水色の枠（targetable）が無い: ${el.className}`)
+            const outline = c.A.defaultView.getComputedStyle(el).outlineColor
+            if (!outline.includes("34, 211, 238") && !outline.includes("79, 216, 255")) throw new Error(`交換先候補の枠が水色でない: ${outline}`)
+          }
+          c.notes.push(`交換先候補の水色枠 (${isMobile(c) ? "スマホ" : "PC"}): 候補${candidates.length}体に targetable OK`)
+        },
+      },
     ]
   })(),
   // 【アクセル】メインステップで召喚とアクセルの両方ができるとき、カードを押すと両方選べる（PC 確認欄／スマホ下ドック >= 44px）
