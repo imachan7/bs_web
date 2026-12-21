@@ -50,6 +50,8 @@ import { layoutSpirits, revealBattlingSpirits, saveSpiritScroll } from "./ui/spi
 import { syncEffectNotice, enqueueNotices, type NoticeInput } from "./ui/effectNotice"
 import { isPcVfxEnabled, onVfxQueueIdle, syncBattleVfx } from "./ui/battleVfx"
 import { renderHand } from "./ui/hand"
+import { renderOrderPick } from "./ui/orderPick"
+export { toggleOrderPick, takeOrderPicks } from "./ui/orderPick"
 import { renderInfo, renderBurst, renderBattle, flashBurstReveal, blockObligationReason } from "./ui/infoPanels"
 export { activeConstraints, cantActByTimed, hasArmorAgainst, hasGlobalConstraint, hasKeyword, instHasCost, instHasColor, isUntargetableByOpponent }
 
@@ -1107,6 +1109,10 @@ export function render(view: GameView, ui: UiState): void {
         // デッキの中身は cardIds（cardIndices と同じ並び）で選ぶ本人にだけ届く
         const revealed = view.revealedCards?.cardIds ?? []
         const deckIds = myPendingChoice.cardIds
+        if (myPendingChoice.prompt.includes("順番")) {
+            renderOrderPick(choiceOptionsEl, myPendingChoice.prompt, myPendingChoice.cardIndices ?? [],
+                (pos, idx) => myPendingChoice.cardZone === "deck" ? deckIds?.[pos] : revealed[idx], master)
+        } else {
         for (const [pos, idx] of (myPendingChoice.cardIndices ?? []).entries()) {
             const cardId = myPendingChoice.cardZone === "deck" ? deckIds?.[pos] : revealed[idx]
             if (cardId === undefined) continue
@@ -1117,6 +1123,7 @@ export function render(view: GameView, ui: UiState): void {
             b.classList.add("tip-card")
             b.dataset.cardId = cardId
             choiceOptionsEl.appendChild(b)
+        }
         }
         appendInlineSkip()
         show("choice-options", true)
