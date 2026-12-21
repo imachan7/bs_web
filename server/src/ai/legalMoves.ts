@@ -15,7 +15,9 @@ import { summonConditionIgnoreNeedsSoulCore } from "../logic/summonGate"
 import { getCard } from "../logic/GameState"
 import { trashSummonableIndices, trashSummonPayment } from "../logic/trashSummon"
 import { counterCandidates, counterCardOf, counterEntryOf, magicCounterCost } from "../logic/uTriggerCounter"
-import { cantSummonByCostDenial, currentSummonCost, effectiveCost, selfMillDeckSpec } from "../../../shared/cost"
+import { cantSummonByCostDenial, currentSummonCost, effectiveCost, selfMillDeckSpec, summonSurcharge } from "../../../shared/cost"
+import { summonMinCores } from "../../../shared/rules/summonLevelCost"
+import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { magicTimingChoosable } from "../../../shared/magicTiming"
 import { isMagicCard } from "../../../shared/rules"
 import {
@@ -120,6 +122,46 @@ function counterWindowPayableOptions(state: GameState, pid: PlayerId, choice: No
     return payable
 }
 
+// 任意の効果召喚・配置で、場のスピリットを消滅させずに維持コア（とコスト・余分）を
+// 賄えるカードだけを候補に残す。賄えないカードを選ぶと、コア配置の待ちで AI が
+// 「召喚しない」を選び（vanishOnly）、同じカードが再び候補に出て選び直す無限ループになる
+// （#1744 トゥルース・エデン）。判定はコア配置の待ちで kept を作る条件（autoPayPlan の
+// Lv1 維持・リザーブのソウルコア不使用）と揃える
+function summonCardPayableWithoutVanish(state: GameState, pid: PlayerId, choice: NonNullable<GameState["pendingChoice"]>, cardIndex: number): boolean {
+    if (!choice.optional) return true
+    const act = choice.action as Record<string, unknown> | undefined
+    if (!act) return true
+    const isSummonPick =
+        act.type === "summon" ||
+        act.type === "deployNexus" ||
+        (act.type === "moveCards" && (act.dest === "summon" || act.dest === "placeNexus" || act.dest === "summonOrPlace"))
+    if (!isSummonPick) return true
+    if (act.reserveOnly === true || act.payRequirement === "soulCore") return true
+    const owner = choice.cardOwner ?? pid
+    const zoneCards =
+        choice.cardZone === "hand"
+            ? state.players[owner].hand
+            : choice.cardZone === "trash"
+              ? state.players[owner].trashCards
+              : choice.cardZone === "tegamoto"
+                ? state.players[owner].tegamoto
+                : choice.cardZone === "deck"
+                  ? (choice.cardIds ?? [])
+                  : (state.revealedCards?.cardIds ?? [])
+    const cardId = choice.cardZone === "deck" ? zoneCards[(choice.cardIndices ?? []).indexOf(cardIndex)] : zoneCards[cardIndex]
+    if (!cardId) return true
+    const card = getCard(cardId)
+    if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate" && card.type !== "nexus") return true
+    const toll = summonVoidToll(state, card, pid)
+    if (normalReserveOf(state.players[pid]) < toll) return false
+    const surcharge = state.summonSurchargePaid === pid ? 0 : summonSurcharge(state, pid, card)
+    const cost = act.pay === "cost" || act.payCost === true ? effectiveCost(state, pid, card, false, [], false, choice.cardZone === "hand") : 0
+    const need = summonMinCores(state, pid, card) + surcharge + toll + cost
+    if (need <= 0) return true
+    const plan = autoPayPlan(state, pid, need, false, "lv1")
+    return plan !== null && !plan.soulFromReserve
+}
+
 // 選択待ち（pendingChoice）への応答を列挙する。
 // 候補は pendingChoice がすでに絞り込んで持っているので、ここでは形に変換するだけでよい
 function choiceMoves(state: GameState, pid: PlayerId): AiMove[] {
@@ -165,6 +207,7 @@ function choiceMoves(state: GameState, pid: PlayerId): AiMove[] {
         }
     } else {
         for (const cardIndex of choice.cardIndices ?? []) {
+            if (!summonCardPayableWithoutVanish(state, pid, choice, cardIndex)) continue
             moves.push({ action: { type: "resolveChoice", cardIndex }, reason: `カードを選択：${cardIndex}` })
         }
     }
