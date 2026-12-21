@@ -6478,6 +6478,7 @@
    {
     "id": "BS03-115-e1",
     "kind": "funsaiBonus",
+    "scope": "ownAll",
     "levels": [
      1,
      2

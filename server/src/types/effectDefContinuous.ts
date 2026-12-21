@@ -1006,8 +1006,9 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "funsaiBonus" // 持ち主のスピリットの【粉砕】の破棄枚数
+          kind: "funsaiBonus" // 【粉砕】の破棄枚数への加算。scope は必須（省略＝全体、と読むと「このスピリットの【粉砕】」が他にも乗る。#1751）
           levels: number[] | null
+          scope: "self" | "ownAll" // self＝発生源自身の【粉砕】だけ／ownAll＝持ち主のスピリットすべての【粉砕】
           amount?: number // amountPerSymbolColor / amountPerBurstCount指定時は無視される
           amountPerSymbolColor?: Color
           amountPerBurstCount?: true // 自分と相手のバースト1つにつき+1（合計0〜2）

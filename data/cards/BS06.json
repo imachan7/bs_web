@@ -6502,6 +6502,7 @@
    {
     "id": "BS06-114-e2",
     "kind": "funsaiBonus",
+    "scope": "ownAll",
     "levels": null,
     "lentOnly": true,
     "amount": 3
