@@ -4136,6 +4136,7 @@
    {
     "id": "BS04-071-e2",
     "kind": "funsaiBonus",
+    "scope": "self",
     "levels": [
      2
     ],
@@ -4144,6 +4145,7 @@
    {
     "id": "BS04-071-e3",
     "kind": "funsaiBonus",
+    "scope": "self",
     "levels": [
      3
     ],

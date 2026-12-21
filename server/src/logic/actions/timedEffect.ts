@@ -441,7 +441,7 @@ function placeLastTargets(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
 
 // all:true：個体を選ばず、条件をルールとして置く（判定は shared/rules.ts の cantActByTimedRule）
 function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect, filter: ResolvedTargetFilter): void {
-    const { state, owner, opp, self, sourceName } = ctx
+    const { state, owner, opp, self, sourceName, srcType, srcColors } = ctx
     const skipOnly = action.duration === "nextRefresh" && action.content.every((c) => c.type === "cantRefresh")
     // バトル期間のルールとして置けるのは Lv の置き換えと効果の無効化と BP（ほかの content は期間切れの扱いを確かめていない）。
     // BP は clearBattle が until:"battle" の記録を消し、timedRuleBp がルールを読み、continuous.ts の写しは
@@ -510,6 +510,15 @@ function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Tim
         ownerPid: owner,
         ...(ctx.srcType ? { sourceType: ctx.srcType } : {}),
     })
+    // 全体対象のBP+マジックでも magicBuffBonus（「さらに対象をBP+」）は乗る（#1751）。
+    // 対象は使った時点で条件に合う個体（ルール記録は後から出た個体にも効くが、ボーナスは使用時の対象だけ）
+    if (action.content.some((c) => c.type === "bp" && c.amount > 0)) {
+        for (const p of pid === undefined ? [owner, opp] : [pid]) {
+            for (const s of targetableSpirits(state, p, (x) => matchesTarget(state, p, x, filter, self?.instanceId), filter)) {
+                applyMagicBuffBonus(state, s, srcType, srcColors)
+            }
+        }
+    }
     const who = pid === undefined ? "" : `${state.players[pid].name}の`
     if (skipOnly) {
         log(state, `${sourceName}：${who}スピリットすべては、次のリフレッシュステップで回復できない。`)
