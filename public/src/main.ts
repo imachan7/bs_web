@@ -1,6 +1,6 @@
 // サーバー通信、ユーザー操作の受付、状態購読
 import type { CardData, GameAction, GameView, PlayerId } from "../../server/src/type"
-import { master, registerDebugCards, render, setCardDb, showToast, showWaiting, hideWaiting, type UiState } from "./renderer"
+import { master, registerDebugCards, render, setCardDb, showToast, showWaiting, hideWaiting, toggleOrderPick, takeOrderPicks, type UiState } from "./renderer"
 import { handCardEl } from "./ui/hand"
 import { effectiveCost } from "../../shared/cost"
 import { attachCardArt, preloadCardArt, preserveImages } from "./cardArt"
@@ -1444,6 +1444,27 @@ async function init(): Promise<void> {
                 return
             }
             send({ type: "resolveChoice", option })
+            return
+        }
+        const orderEl = closestData(e, "data-order-index")
+        if (orderEl) {
+            toggleOrderPick(Number(orderEl.dataset.orderIndex))
+            rerender()
+            return
+        }
+        if (closestData(e, "data-order-confirm")) {
+            // 振った順番を、サーバーの1枚ずつの選択へ順に答える形でまとめて送る
+            const picks = takeOrderPicks()
+            const removed: number[] = []
+            const sendNext = (): void => {
+                const next = picks.shift()
+                if (next === undefined) return
+                const cardIndex = next - removed.filter((r) => r < next).length
+                removed.push(next)
+                send({ type: "resolveChoice", cardIndex })
+                if (picks.length > 0) window.setTimeout(sendNext, 450)
+            }
+            sendNext()
             return
         }
         const cardEl = closestData(e, "data-card-index")

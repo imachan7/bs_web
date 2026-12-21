@@ -325,6 +325,9 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
     })
     document.addEventListener("mouseover", (e) => {
         if (effectTooltipSuppressed) return // 支払いモード中は出さない
+        // スマホのタップでも mouseover が合成されて詳細が盤面を覆っていた（2026-12-21 ユーザー指摘）。
+        // ホバーできない環境では mouseover で出さず、詳細は長押しだけにする
+        if (window.matchMedia("(hover: none)").matches) return
         const card = (e.target as HTMLElement).closest<HTMLElement>(TIP_SELECTOR)
         if (card && card !== currentHoverCard) {
             currentHoverCard = card

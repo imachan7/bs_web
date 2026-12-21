@@ -2978,6 +2978,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/renderer.ts
 
+- `toggleOrderPick`（fn）
+- `takeOrderPicks`（fn）
 - `setCardDb`（fn）
 - `master`（fn）
 - `registerDebugCards`（fn）
