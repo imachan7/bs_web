@@ -26,6 +26,8 @@ import {
     IMAJIN_SLOT_LEFT,
     IMAJIN_SLOT_RIGHT,
     imajinFreeSlots,
+    imajinDualSwapHosts,
+    imajinSwapTargetSlot,
     instColors,
     isImajinBrave,
     matchingImajinSlots,
@@ -753,3 +755,29 @@ function takeBraveKeep(
     return entry
 }
 
+
+// メインステップの異魔神ブレイヴ左右入れ替え（Q576）。スピリット状態にせず slot だけを切り替える
+// （コア・疲労は動かさない）。2体合体中は左ホストと右ホストの枠を入れ替える（右と左の交換。
+// 2026-12-21 ユーザー指定）。検証は呼び出し側（validateSwapImajinSlot）で済んでいる前提
+export function swapImajinSlots(state: GameState, pid: PlayerId, braveInstanceId: string): string | null {
+    const player = state.players[pid]
+    const brave = player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
+    if (!brave) return "対象のカードが見つかりません"
+    const dual = imajinDualSwapHosts(state, pid, braveInstanceId)
+    if (dual) {
+        ;(dual.left.braveRefs ?? []).find((r) => r.instanceId === braveInstanceId)!.slot = "right"
+        ;(dual.right.braveRefs ?? []).find((r) => r.instanceId === braveInstanceId)!.slot = "left"
+        refreshLevelAsOverrides(state)
+        log(state, `${player.name}は${getCard(brave.cardId).name}の左右を入れ替えた（${getCard(dual.right.cardId).name}が左、${getCard(dual.left.cardId).name}が右）。`)
+        return null
+    }
+    const targetSlot = imajinSwapTargetSlot(state, pid, braveInstanceId)
+    if (!targetSlot) return "このブレイヴの左右は入れ替えられません"
+    const host = battlers(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
+    const ref = host ? (host.braveRefs ?? []).find((r) => r.instanceId === braveInstanceId) : undefined
+    if (!host || !ref) return "対象のカードが見つかりません"
+    ref.slot = targetSlot
+    refreshLevelAsOverrides(state)
+    log(state, `${player.name}は${getCard(host.cardId).name}に合体している${getCard(brave.cardId).name}を${targetSlot === "left" ? "左" : "右"}合体に入れ替えた。`)
+    return null
+}

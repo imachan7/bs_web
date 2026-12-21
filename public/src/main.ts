@@ -9,7 +9,7 @@ import { coreAllocAnswer, stepCoreAlloc } from "./ui/coreAllocSheet"
 import { driveCoreSpread, stepSpreadPlan } from "./ui/coreSpreadDock"
 import { exReductionEffectiveCount, exReductionPickedIndices, exReductionSymbolsFor, payingCardId, payingIsCostOnly, payingRemaining, payingStageNeeds } from "./ui/paying"
 import { setupEffectTooltip } from "./ui/tooltip"
-import { battlers, AWAKEN_FROM_RESERVE, canAwakenFromReserve, minLevelCores, payAssistCandidates } from "../../shared/rules"
+import { battlers, AWAKEN_FROM_RESERVE, canAwakenFromReserve, minLevelCores, payAssistCandidates, imajinDualSwapHosts } from "../../shared/rules"
 import { magicUseTiming } from "../../shared/magicTiming"
 import { braveCombineCandidates, braveExchangeTargets } from "../../shared/summon"
 import { DECK_STORAGE_KEY, CUSTOM_DECK_PREFIX, customDecks, deckRecipes, setDeckRecipes, rebuildDeckSelects, rememberDeckSelection, rememberLobbyInputs, loadChangelog } from "./ui/lobby"
@@ -800,7 +800,12 @@ function cardButtonAction(t: HTMLElement): boolean {
         const braveInstanceId = String(exchangeSideBtn.dataset.exchangeSide)
         const fromHostInstanceId = String(exchangeSideBtn.dataset.exchangeFromHost)
         ui.imajinSideChoice = null
-        ui.combineBrave = { braveInstanceId, candidateIds: braveExchangeTargets(view, view.you, braveInstanceId, fromHostInstanceId), exchange: true, fromHostInstanceId }
+        // 交換先には反対側のホストも含める（選ぶと右と左が入れ替わる。2026-12-21 ユーザー指定）
+        const dual = imajinDualSwapHosts(view, view.you, braveInstanceId)
+        const partnerId = dual === null ? null : (dual.left.instanceId === fromHostInstanceId ? dual.right.instanceId : dual.left.instanceId)
+        const candidateIds = braveExchangeTargets(view, view.you, braveInstanceId, fromHostInstanceId)
+        if (partnerId !== null && !candidateIds.includes(partnerId)) candidateIds.push(partnerId)
+        ui.combineBrave = { braveInstanceId, candidateIds, exchange: true, fromHostInstanceId }
         ui.targeting = null
         ui.awakenTarget = null
         ui.paying = null
@@ -1151,9 +1156,16 @@ async function init(): Promise<void> {
             const card = closestData(e, "data-instance-id")
             const hostInstanceId = card ? String(card.dataset.instanceId) : ""
             if (ui.combineBrave.candidateIds.includes(hostInstanceId)) {
-                send(ui.combineBrave.exchange
-                    ? { type: "exchangeBrave", braveInstanceId: ui.combineBrave.braveInstanceId, toInstanceId: hostInstanceId, ...(ui.combineBrave.fromHostInstanceId !== undefined ? { fromHostInstanceId: ui.combineBrave.fromHostInstanceId } : {}) }
-                    : { type: "combineBrave", braveInstanceId: ui.combineBrave.braveInstanceId, hostInstanceId })
+                // 交換先に反対側のホストを選んだら、右と左の入れ替えとして送る
+                const dual = ui.combineBrave.exchange && view ? imajinDualSwapHosts(view, view.you, ui.combineBrave.braveInstanceId) : null
+                const isPartner = dual !== null && ui.combineBrave.fromHostInstanceId !== undefined
+                    && hostInstanceId !== ui.combineBrave.fromHostInstanceId
+                    && (dual.left.instanceId === hostInstanceId || dual.right.instanceId === hostInstanceId)
+                send(isPartner
+                    ? { type: "swapImajinSlot", braveInstanceId: ui.combineBrave.braveInstanceId }
+                    : ui.combineBrave.exchange
+                        ? { type: "exchangeBrave", braveInstanceId: ui.combineBrave.braveInstanceId, toInstanceId: hostInstanceId, ...(ui.combineBrave.fromHostInstanceId !== undefined ? { fromHostInstanceId: ui.combineBrave.fromHostInstanceId } : {}) }
+                        : { type: "combineBrave", braveInstanceId: ui.combineBrave.braveInstanceId, hostInstanceId })
             }
             ui.combineBrave = null
             rerender()
