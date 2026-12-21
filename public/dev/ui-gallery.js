@@ -106,6 +106,44 @@ const SCENES = [
   { id: "lampRes", name: "7b 効果配置でリザーブが残っている（＋で置く数が増える）", board: lampResBoard, run: async (c) => { await lampToPay(c); await press(c.A, "＋", 500) } },
   { id: "lampOpen", name: "8 自分のカードをオープン中", board: lampBoard, run: lampToOpen },
   {
+    id: "orderOpen", name: "8b オープンしたカードを戻す順番選択（セカンドサイト）",
+    board: () => ({ me: base({ reserve: 6, hand: ["BS06-107", GRIP], deck: ["BS01-030", "SD06-001", "BS17-010", "BS17-019", GRIP, GRIP], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
+      await press(c.A, "メイン効果を使う")
+      await pressOpt(c.A, "この支払いで確定")
+      await waitSel(c.A, "#choice-options button[data-order-index], #choice-options button[data-card-index]")
+      await sleep(1200)
+    },
+  },
+  {
+    id: "orderOpenPicked", name: "8c 戻す順番選択で2枚に順番を振った状態",
+    board: () => ({ me: base({ reserve: 6, hand: ["BS06-107", GRIP], deck: ["BS01-030", "SD06-001", "BS17-010", "BS17-019", GRIP, GRIP], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
+      await press(c.A, "メイン効果を使う")
+      await pressOpt(c.A, "この支払いで確定")
+      await waitSel(c.A, "#choice-options button[data-order-index]")
+      const btns = [...c.A.querySelectorAll("#choice-options button[data-order-index]")]
+      btns[1]?.click(); await sleep(500)
+      const btns2 = [...c.A.querySelectorAll("#choice-options button[data-order-index]")]
+      ;(btns2.find((b) => !b.classList.contains("order-picked")) || btns2[0])?.click()
+      await sleep(800)
+    },
+  },
+  {
+    id: "orderConfirm", name: "8d 戻す順番を全部振って決定した後",
+    board: () => ({ me: base({ reserve: 6, hand: ["BS06-107", GRIP], deck: ["BS01-030", "SD06-001", "BS17-010", "BS17-019", GRIP, GRIP], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
+      await press(c.A, "メイン効果を使う")
+      await pressOpt(c.A, "この支払いで確定")
+      await waitSel(c.A, "#choice-options button[data-order-index]")
+      for (const i of [2, 0, 1]) { [...c.A.querySelectorAll("#choice-options button[data-order-index]")][i]?.click(); await sleep(400) }
+      await press(c.A, "決定（この順番で戻す）", 2000)
+    },
+  },
+  {
     id: "oppOpen", name: "9 相手のカードをオープン中", turn: "opp",
     board: () => ({ me: base(), opp: base({ reserve: 3, hand: [LAMP], deck: [NEXUS, GRIP, GRIP, GRIP], field: { spirits: spirits(2, 0, 3), nexuses: [] } }) }),
     run: async (c) => { // B が打つ。B はスマホ幅なので手札を押して欄のボタン
@@ -220,6 +258,40 @@ const SCENES = [
       await play(c, "BS16-001", "召喚")
       await pressOpt(c.A, "召喚")
       await waitSel(c.A, "#opp-spirits .card.targetable")
+    },
+  },
+  // 試作：対象選択中に相手ネクサスをタップ（スマホのタップで合成される mouseover まで再現）
+  {
+    id: "targetDetailTap", name: "12c 対象選択中に相手ネクサスをタップ",
+    board: () => ({ me: base({ burst: BURST, hand: ["BS16-001", GRIP] }), opp: base({ field: { spirits: [{ cardId: "BS02-010", cores: 1 }, ...spirits(5)], nexuses: [{ cardId: NEXUS, cores: 0 }] } }) }),
+    run: async (c) => {
+      await play(c, "BS16-001", "召喚")
+      await pressOpt(c.A, "召喚")
+      await waitSel(c.A, "#opp-spirits .card.targetable")
+      const nx = c.A.querySelector("#opp-nexuses .card")
+      const W = c.A.defaultView
+      nx.dispatchEvent(new W.PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }))
+      nx.dispatchEvent(new W.MouseEvent("mouseover", { bubbles: true }))
+      nx.dispatchEvent(new W.PointerEvent("pointerup", { bubbles: true, pointerType: "touch" }))
+      if (W.innerWidth <= 768) nx.click() // PC はホバー表示のまま撮る
+      await sleep(900)
+    },
+  },
+  // 試作：対象選択中に候補スピリットを長押し（詳細だけ見て選択は決まらない）
+  {
+    id: "targetDetailLong", name: "12d 対象選択中に候補を長押し",
+    board: () => ({ me: base({ burst: BURST, hand: ["BS16-001", GRIP] }), opp: base({ field: { spirits: [{ cardId: "BS02-010", cores: 1 }, ...spirits(5)], nexuses: [{ cardId: NEXUS, cores: 0 }] } }) }),
+    run: async (c) => {
+      await play(c, "BS16-001", "召喚")
+      await pressOpt(c.A, "召喚")
+      await waitSel(c.A, "#opp-spirits .card.targetable")
+      const card = c.A.querySelector('#opp-spirits .card[data-card-id="BS02-010"]')
+      const W = c.A.defaultView
+      card.dispatchEvent(new W.PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }))
+      await sleep(800)
+      card.dispatchEvent(new W.PointerEvent("pointerup", { bubbles: true, pointerType: "touch" }))
+      card.click()
+      await sleep(900)
     },
   },
   // スピリットがいっぱいで縦スクロールのとき、見えない段のスピリットがアタックしたら、そこまでスクロールして見せる
