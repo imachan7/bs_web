@@ -48,7 +48,7 @@ import {
 } from "./GameState"
 import { endTurn, endTurnSkippingEndStep, toAttackPhase } from "./PhaseManager"
 import { checkNexusDeplete, fireQueuedDestroyBursts } from "./removal"
-import { destroyCombinedBrave, separateBravesCantCombine } from "./brave"
+import { destroyCombinedBrave, separateBravesCantCombine, swapImajinSlots } from "./brave"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { SummonPayOffOption } from "../../../shared/summonPayOff"
 import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalCoresOn, normalReserveOf } from "./soulCore"
@@ -91,7 +91,6 @@ import {
     blockersMustBeRestedActive,
     isMagicCard,
     isImajinBrave,
-    imajinSwapTargetSlot,
     directAttackFilter,
     noExhaustOnAttack,
 } from "../../../shared/rules"
@@ -1245,23 +1244,11 @@ function doExchangeBrave(state: GameState, pid: PlayerId, braveInstanceId: strin
     return null
 }
 
-// メインステップの異魔神ブレイヴ左右入れ替え（Q576）。スピリット状態にせず slot だけを切り替える（コア・疲労は動かさない）
+// メインステップの異魔神ブレイヴ左右入れ替え（Q576）。実処理は brave.ts の swapImajinSlots
 function doSwapImajinSlot(state: GameState, pid: PlayerId, braveInstanceId: string): string | null {
     const error = validateSwapImajinSlot(state, pid, braveInstanceId)
     if (error) return error
-    const targetSlot = imajinSwapTargetSlot(state, pid, braveInstanceId)
-    if (!targetSlot) return "このブレイヴの左右は入れ替えられません"
-    const player = state.players[pid]
-    const brave = player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
-    const host = battlers(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
-    if (!brave || !host) return "対象のカードが見つかりません"
-    const ref = (host.braveRefs ?? []).find((r) => r.instanceId === braveInstanceId)
-    if (!ref) return "対象のカードが見つかりません"
-    ref.slot = targetSlot
-    refreshLevelAsOverrides(state)
-    const sideLabel = targetSlot === "left" ? "左" : "右"
-    log(state, `${player.name}は${getCard(host.cardId).name}に合体している${getCard(brave.cardId).name}を${sideLabel}合体に入れ替えた。`)
-    return null
+    return swapImajinSlots(state, pid, braveInstanceId)
 }
 
 // メインステップの1:1交換（docs/design/SOULCORE.md §1.4）: [ソウルコア]1個と通常コア1個を同時に交換する。

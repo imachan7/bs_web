@@ -225,7 +225,7 @@ console.log("=== 3. 動かない：反対側の合体条件を満たさない ==
     assert(host.braveRefs?.[0]?.slot === "left", "slot は left のまま")
 }
 
-console.log("=== 4. 動かない：2体と合体中（反対側の枠が空いていない） ===")
+console.log("=== 4. 動く：2体と合体中でも右と左を入れ替えられる（2026-12-21 ユーザー指定） ===")
 {
     const s = game("swap-two-hosts")
     const hostL = put(s, "p1", TEST_HOST_BOTH, 2)
@@ -235,12 +235,12 @@ console.log("=== 4. 動かない：2体と合体中（反対側の枠が空い�
     attachBrave(s, "p1", hostR, brave, { slot: "right" })
     refreshLevelAsOverrides(s)
 
-    assert(canSwapImajinSlot(s, "p1", brave.instanceId) === false, "2体合体中は入替不可")
+    assert(canSwapImajinSlot(s, "p1", brave.instanceId) === true, "2体合体中でも左右入替可")
     // 任意分離は両方から外れる形でできる（#1730。part1730 で確認）
     assert(canDetachBrave(s, "p1", brave.instanceId) === true, "2体合体中でも分離ボタンは出る")
     const err = handleAction(s, "p1", { type: "swapImajinSlot", braveInstanceId: brave.instanceId })
-    assert(err !== null, "2体合体中は弾かれる")
-    assert(hostL.braveRefs?.[0]?.slot === "left" && hostR.braveRefs?.[0]?.slot === "right", "左右そのまま")
+    assert(err === null, "2体合体中でも左右入替が通る")
+    assert(hostL.braveRefs?.[0]?.slot === "right" && hostR.braveRefs?.[0]?.slot === "left", "左右が入れ替わる")
 }
 
 console.log("=== 5. 動かない：cantSeparate / cantCombine がかかっているスピリット ===")
