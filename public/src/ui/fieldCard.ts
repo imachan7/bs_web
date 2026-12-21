@@ -277,12 +277,12 @@ export function renderField(
             leftEl.appendChild(bridge)
             const rightEl = fieldCardEl(view, ui, dual.rightHost, isMine, pid, false, dualBraveIds)
             // 左右合体中の任意分離・交換（§6.4）は橋の帯に出す。ホスト側の帯は suppress で消えているのでここが唯一の入口。
-            // まず「分離」「交換」を押し、そのあと左か右か（分離は両方も）を選ぶ（#1736。2026-12-21 ユーザー指定）。
+            // まず「分離」「交換」を押し、そのあと左か右かを選ぶ（#1736。2026-12-21 ユーザー指定。
+            // 分離の「両方」は同日「一旦いらん」で選択肢から外した。サーバー側の経路は残す）。
             // スマホはスピリットを押すと下の欄に同じボタンが出る（offer 経由）
             const canManipulateBrave = isMine && view.turnPlayer === view.you && view.phase === "main" && !view.battle && view.pendingChoice === null
             if (canManipulateBrave) {
                 const braveName = master(dual.brave.cardId).name
-                const need = minLevelCores(master(dual.brave.cardId))
                 const bridgeRow = bridge.querySelector<HTMLElement>(".brave-combined")!
                 const offerBtn = (make: () => HTMLButtonElement): void => {
                     offer(leftEl, make(), (b) => bridgeRow.appendChild(b), braveName)
@@ -291,18 +291,20 @@ export function renderField(
                 }
                 const choice = ui.imajinSideChoice?.braveInstanceId === dual.brave.instanceId ? ui.imajinSideChoice : null
                 if (choice === null) {
-                    const canDetach = [dual.leftHost, dual.rightHost, undefined].some((h) => canDetachBrave(view, view.you, dual.brave.instanceId, h?.instanceId))
+                    const canDetach = [dual.leftHost, dual.rightHost].some((h) => canDetachBrave(view, view.you, dual.brave.instanceId, h.instanceId))
                     if (canDetach) offerBtn(() => {
                         const btn = document.createElement("button")
                         btn.className = "detach-badge"
                         btn.dataset.imajinSideMode = dual.brave.instanceId
                         btn.dataset.imajinSideKind = "detach"
                         btn.textContent = "分離"
-                        btn.title = "分離する側を選ぶ（左だけ／右だけ／両方）"
+                        btn.title = "分離する側を選ぶ（左だけ／右だけ）"
                         return btn
                     })
-                    const canExchange = [dual.leftHost, dual.rightHost].some((h) => braveExchangeTargets(view, view.you, dual.brave.instanceId, h.instanceId).length > 0)
-                    if (canExchange) offerBtn(() => {
+                    // 交換先が無い盤面でも「交換」は出す（候補が無いとボタンごと消えて
+                    // 交換できないように見えた。2026-12-21 ユーザー指摘）。押したあとの
+                    // 左右選択で、候補が無い側は押せない形にする
+                    offerBtn(() => {
                         const btn = document.createElement("button")
                         btn.className = "detach-badge exchange-badge"
                         btn.dataset.imajinSideMode = dual.brave.instanceId
@@ -312,18 +314,17 @@ export function renderField(
                         return btn
                     })
                 } else if (choice.mode === "detach") {
-                    const variants: { label: string; host?: CardInstance; title: string }[] = [
+                    const variants: { label: string; host: CardInstance; title: string }[] = [
                         { label: "左だけ", host: dual.leftHost, title: `${master(dual.leftHost.cardId).name}からだけ分離する（右とは合体したまま）` },
                         { label: "右だけ", host: dual.rightHost, title: `${master(dual.rightHost.cardId).name}からだけ分離する（左とは合体したまま）` },
-                        { label: "両方", title: `両方から分離してスピリット状態にする（コア${need}個が必要）` },
                     ]
                     for (const variant of variants) {
-                        if (!canDetachBrave(view, view.you, dual.brave.instanceId, variant.host?.instanceId)) continue
+                        if (!canDetachBrave(view, view.you, dual.brave.instanceId, variant.host.instanceId)) continue
                         offerBtn(() => {
                             const btn = document.createElement("button")
                             btn.className = "detach-badge"
                             btn.dataset.detach = dual.brave.instanceId
-                            if (variant.host) btn.dataset.detachHost = variant.host.instanceId
+                            btn.dataset.detachHost = variant.host.instanceId
                             btn.textContent = variant.label
                             btn.title = variant.title
                             return btn
@@ -338,14 +339,17 @@ export function renderField(
                     })
                 } else {
                     for (const [label, host, other] of [["左", dual.leftHost, dual.rightHost], ["右", dual.rightHost, dual.leftHost]] as const) {
-                        if (braveExchangeTargets(view, view.you, dual.brave.instanceId, host.instanceId).length === 0) continue
+                        const hasTarget = braveExchangeTargets(view, view.you, dual.brave.instanceId, host.instanceId).length > 0
                         offerBtn(() => {
                             const btn = document.createElement("button")
                             btn.className = "detach-badge exchange-badge"
                             btn.dataset.exchangeSide = dual.brave.instanceId
                             btn.dataset.exchangeFromHost = host.instanceId
                             btn.textContent = label
-                            btn.title = `${master(host.cardId).name}側を交換する（${master(other.cardId).name}とは合体したまま）`
+                            btn.disabled = !hasTarget
+                            btn.title = hasTarget
+                                ? `${master(host.cardId).name}側を交換する（${master(other.cardId).name}とは合体したまま）`
+                                : `${master(host.cardId).name}側の交換先がいない`
                             return btn
                         })
                     }
