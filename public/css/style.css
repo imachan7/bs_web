@@ -1904,6 +1904,31 @@ button:active {
     padding: 0;
     margin-top: 1px;
 }
+/* PCでホバーして出る分離・交換・合体ボタンは、文字9px・高さ約13pxで押しにくかったので
+   大きくする（2026-12-21 ユーザー指摘）。ホバーの間だけ絵に重なるので高さは取ってよい */
+@media (min-width: 769px) {
+    .brave-combined > .detach-badge {
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1.2;
+        padding: 4px 0;
+        margin-top: 3px;
+        border: 1px solid rgba(255, 255, 255, 0.45);
+        border-radius: 6px;
+        background: rgba(0, 0, 0, 0.85);
+    }
+    /* 3つ（分離・交換・左右入れ替え）出ると絵の枠（高さ約66px）に収まらないので、
+       ホバー中だけ枠を下へ伸ばす */
+    .card:hover .brave-combined.has-brave-art:has(> .detach-badge) {
+        aspect-ratio: 295 / 330;
+    }
+    .imajin-bridge .brave-combined:has(> [data-imajin-side-cancel]) > .detach-badge {
+        font-size: 11px;
+        padding: 1px 0;
+        margin-top: 2px;
+        border: none;
+    }
+}
 /* 橋は両ホストの絵より手前、コストの丸（z-index:10）と Lv・BP（z-index:3）は橋より手前。
    ホスト自体に z-index を付けると stacking context ができて、絵ごと橋の前に出てしまう
    （右ホストが橋に被った。2026-12-21 ユーザー指摘）ので、通常時はどちらにも付けない。
