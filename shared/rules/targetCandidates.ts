@@ -16,7 +16,7 @@ import { battlers, bravesOf, currentLevel, displayLevel, effectSources, instHasC
 import { matchesFamilyFilter} from "./keywordState"
 import { boardResistanceAgainst, effectSourceTypeMatches, hasNexusEffectImmunity, type EffectAttempt, type Resistance} from "./resistance"
 import { effectiveBp} from "./bp"
-import { cardNameContains, fieldCandidates, matchesTarget} from "./targetFilter"
+import { cardNameContains, fieldCandidates, matchesTarget, type KindsFilter} from "./targetFilter"
 import { canBeTargeted, isTrashWaiting} from "./waiting"
 import { bounceDenial} from "./bounceGate"
 
@@ -95,7 +95,7 @@ actorPid: pid,
 })!== null
 }
 
-export function targetableSpirits(board: Board, pid: PlayerId, pred: (s: CardInstance) => boolean = () => true, filter?: { kinds?: ("spirit" | "ultimate")[]}, ctx?: PayJudgeContext): CardInstance[] {
+export function targetableSpirits(board: Board, pid: PlayerId, pred: (s: CardInstance) => boolean = () => true, filter?: KindsFilter, ctx?: PayJudgeContext): CardInstance[] {
 return fieldCandidates(board.players[pid], filter).filter((s) => canBeTargeted(board, s) &&!ownEffectImmune(board, pid, s, ctx) && pred(s))
 }
 
@@ -111,7 +111,7 @@ extraPredicate: (s: CardInstance) => boolean = () => true,
 sourceColors?: Color[],
 sourceType?: CardType,
 op: EffectAttempt["op"] = "other",
-filter?: { kinds?: ("spirit" | "ultimate")[]},
+filter?: KindsFilter,
 ignoreSuperArmor?: boolean,
 ctx?: PayJudgeContext,
 ): CardInstance[] {
@@ -187,7 +187,7 @@ matches: (s: CardInstance) => boolean,
 sourceColors?: Color[],
 sourceType?: CardType,
 op: EffectAttempt["op"] = "other",
-filter?: { kinds?: ("spirit" | "ultimate")[]},
+filter?: KindsFilter,
 ignoreSuperArmor?: boolean,
 ctx?: PayJudgeContext,
 ): CardInstance[] {
