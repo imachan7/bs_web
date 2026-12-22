@@ -581,16 +581,25 @@
         ],
         "optional": true,
         "action": {
-          "type": "pay",
-          "cost": {
-            "type": "return",
-            "to": "hand",
-            "target": "self",
-            "count": 1
-          },
-          "then": {
-            "type": "refresh"
-          }
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh"
+              }
+            }
+          ]
         }
       },
       {
@@ -602,16 +611,25 @@
         ],
         "optional": true,
         "action": {
-          "type": "pay",
-          "cost": {
-            "type": "return",
-            "to": "hand",
-            "target": "self",
-            "count": 1
-          },
-          "then": {
-            "type": "refresh"
-          }
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh"
+              }
+            }
+          ]
         },
         "eventTarget": "ignore"
       }
