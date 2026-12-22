@@ -2960,32 +2960,7 @@ button:active {
     cursor: help;
 }
 
-/* 効果文の【…】を実物風の札で描く（effectText.ts） */
-.kwb {
-    display: inline-flex;
-    align-items: center;
-    background: linear-gradient(#2a2a2a, #050505);
-    color: #fff;
-    border: 1px solid #d4af37;
-    border-radius: 3px;
-    padding: 0 .3em;
-    margin: 0 .1em;
-    font-weight: 700;
-    font-size: .92em;
-    line-height: 1.45;
-    white-space: nowrap;
-    letter-spacing: .05em;
-}
-.kwb::before {
-    content: "❮";
-    color: #f0c419;
-    margin-right: .15em;
-}
-.kwb::after {
-    content: "❯";
-    color: #f0c419;
-    margin-left: .15em;
-}
+/* 効果文の【…】の札は public/css/effect-badge.css にまとめた（対戦画面・デッキビルダー共通） */
 
 /* ---- 盤面のカードを画像表示にする ----
    画像が読み込めたときだけ .has-art が付く（無ければ従来のテキスト表示）。

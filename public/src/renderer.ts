@@ -54,7 +54,7 @@ import { renderHand } from "./ui/hand"
 import { renderOrderPick } from "./ui/orderPick"
 export { toggleOrderPick, takeOrderPicks } from "./ui/orderPick"
 import { renderInfo, renderBurst, renderBattle, flashBurstReveal, blockObligationReason } from "./ui/infoPanels"
-import { burstEffectSection } from "./effectText"
+import { burstEffectSection, effectInlineHtml } from "./effectText"
 export { activeConstraints, cantActByTimed, hasArmorAgainst, hasGlobalConstraint, hasKeyword, instHasCost, instHasColor, isUntargetableByOpponent }
 
 // ---- カードマスターデータ（起動時に /api/cards から取得。実体は data/cards/BS0N.json） ----
@@ -1056,7 +1056,7 @@ export function render(view: GameView, ui: UiState): void {
         if (thenPay) {
             const text = document.createElement("div")
             text.className = "choice-effect-text"
-            text.textContent = `${thenPay.timing === "flash" ? "フラッシュ" : "メイン"}：${magicEffectText(thenPay.cardId, thenPay.timing)}`
+            text.innerHTML = effectInlineHtml(`${thenPay.timing === "flash" ? "フラッシュ" : "メイン"}：${magicEffectText(thenPay.cardId, thenPay.timing)}`, escapeHtml, master(thenPay.cardId).colors)
             choiceOptionsEl.appendChild(text)
             // 払えるか・場のコアまで使うことになるかを先に見せる（2026-12-03 ユーザー指摘）
             const reserve = view.players[view.you].reserve
@@ -1074,7 +1074,7 @@ export function render(view: GameView, ui: UiState): void {
             // 絵・名前・効果文を並べた札にする（2026-11-27 ユーザー指摘）
             const src = myPendingChoice.triggerOrder?.cards?.[i]
             if (src) appendTriggerOrderCard(b, src, view.you)
-            else b.textContent = opt
+            else b.innerHTML = effectInlineHtml(opt, escapeHtml)
             choiceOptionsEl.appendChild(b)
         }
         appendInlineSkip()
@@ -1814,7 +1814,7 @@ function appendTriggerOrderCard(b: HTMLButtonElement, src: { cardId: string; eff
     }
     const text = document.createElement("span")
     text.className = "trigger-order-text"
-    text.textContent = triggerOrderEffectText(card, src.effectId)
+    text.innerHTML = effectInlineHtml(triggerOrderEffectText(card, src.effectId), escapeHtml, card.colors)
     body.append(name)
     if (src.targetCardId !== undefined) {
         const target = document.createElement("span")
@@ -1887,14 +1887,15 @@ function renderPendingChoiceBanner(
     prompt.className = "choice-ctx-prompt"
     // 直前にカード名と「処理中：〇〇効果」を出しているので、案内の頭の「カード名：」「カード名の破壊時効果：」は重ねて出さない（2026-12-02 ユーザー指摘）
     const colon = choice.prompt.indexOf("：")
-    prompt.textContent = card && colon > 0 && choice.prompt.startsWith(card.name) ? choice.prompt.slice(colon + 1) : choice.prompt
+    const promptText = card && colon > 0 && choice.prompt.startsWith(card.name) ? choice.prompt.slice(colon + 1) : choice.prompt
+    prompt.innerHTML = effectInlineHtml(promptText, escapeHtml, card?.colors)
 
     wrap.append(head, prompt)
 
     if (excerpt) {
         const ex = document.createElement("div")
         ex.className = "choice-ctx-excerpt"
-        ex.textContent = excerpt
+        ex.innerHTML = effectInlineHtml(excerpt, escapeHtml, card?.colors)
         wrap.appendChild(ex)
     }
 

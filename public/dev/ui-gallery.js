@@ -4358,10 +4358,10 @@ const SCENES = [
       }
       await sleep(900)
       const lines = [...c.A.querySelectorAll("#effect-tooltip .tooltip-effect-line")]
-      const fuuin = lines.filter((l) => l.textContent.trim() === "封印時" && l.querySelector(".kwb") !== null)
-      if (fuuin.length === 0) throw new Error("詳細に【封印時】だけの行が無い")
+      const fuuin = lines.filter((l) => l.textContent.trim() === "封印時" && l.querySelector(".kwb.kwb-seal") !== null)
+      if (fuuin.length === 0) throw new Error("詳細に【封印時】だけの行（.kwb-seal）が無い")
       if (!fuuin.every((l) => l.classList.contains("tooltip-effect-highlight"))) throw new Error("【封印時】の行が見出し強調されていない")
-      c.notes.push(`【封印時】${fuuin.length}行が見出し強調・札表示 OK`)
+      c.notes.push(`【封印時】${fuuin.length}行が見出し強調・.kwb-seal 札表示 OK`)
       // スマホは詳細の先頭がカード画像で【封印時】の行がスクロール先にあるため、写しに見える位置まで送る
       if (isMobile(c)) { fuuin[0].scrollIntoView({ block: "center" }); await sleep(400) }
     },
@@ -4405,11 +4405,76 @@ const SCENES = [
         await sleep(350)
       }
       const kwbs = [...doc.querySelectorAll(".tip .kwb, .detail .kwb, .kwb")]
-      const labels = kwbs.map((el) => el.textContent.trim())
-      for (const expected of ["封印", "封印時", "飛翔"]) {
-        if (!labels.includes(expected)) throw new Error(`デッキビルダーの詳細に「${expected}」の札が無い（検出: ${labels.join(", ")}）`)
+      const pairs = kwbs.map((el) => ({ text: el.textContent.trim(), cls: [...el.classList] }))
+      for (const [label, cls] of [["封印", "kwb-seal"], ["封印時", "kwb-seal"], ["飛翔", "kwb-keyword"]]) {
+        if (!pairs.some((p) => p.text === label && p.cls.includes(cls))) {
+          throw new Error(`デッキビルダーの詳細に「${label}」(.${cls}) の札が無い（検出: ${pairs.map((p) => `${p.text}[${p.cls.join(".")}]`).join(", ")}）`)
+        }
       }
-      c.notes.push(`BS35-X03 の札表示 OK（${labels.join("・")}）`)
+      c.notes.push(`BS35-X03 の札表示 OK（${pairs.map((p) => p.text).join("・")}）`)
+    },
+  },
+  // 効果文の【…】の札 8種類すべて（実在カード5枚）を一覧表示して見た目とスマホ幅での折り返しを確かめる
+  {
+    id: "effectBadgeKinds",
+    name: "34 効果文の札 8種類一覧（神速・封印時・合体時・左合体時・バースト・Sバースト・Uトリガー・召喚条件・アクセル）",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        hand: ["BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"],
+        field: { spirits: spirits(2, 0, 2), nexuses: [] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const ids = ["BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"]
+      const W = c.A.defaultView
+      // ヘッドレスでもホバーで本番の #effect-tooltip を組み立てさせる
+      const origMatchMedia = W.matchMedia.bind(W)
+      W.matchMedia = (q) => q.includes("hover") ? { matches: false, media: q, addEventListener() {}, removeEventListener() {} } : origMatchMedia(q)
+      const panel = c.A.createElement("div")
+      panel.id = "badge-kinds-showcase"
+      panel.style.cssText = [
+        "position:fixed;inset:8px;z-index:99999;overflow:auto;background:#141720;color:#e5e7eb;",
+        "border:1px solid #334155;border-radius:10px;padding:10px;display:grid;gap:8px;",
+        isMobile(c) ? "grid-template-columns:1fr;font-size:12px;" : "grid-template-columns:repeat(2,minmax(0,1fr));font-size:13px;",
+      ].join("")
+      for (const id of ids) {
+        const card = c.A.querySelector(`#hand .card[data-card-id="${id}"]`)
+        if (!card) throw new Error(`手札に ${id} が無い`)
+        card.dispatchEvent(new W.MouseEvent("mouseover", { bubbles: true }))
+        await sleep(60)
+        const tip = c.A.querySelector("#effect-tooltip")
+        if (!tip) throw new Error("#effect-tooltip が見つからない")
+        const box = c.A.createElement("div")
+        box.style.cssText = "background:#1e2230;border:1px solid #334155;border-radius:8px;padding:8px 10px;min-width:0;line-height:1.6;"
+        const head = c.A.createElement("div")
+        head.style.cssText = "font-weight:700;margin-bottom:4px;color:#f8fafc;font-size:12px;"
+        head.textContent = `${id} ${tip.querySelector("strong")?.textContent ?? ""}`
+        box.appendChild(head)
+        for (const line of tip.querySelectorAll(".tooltip-effect-line")) {
+          box.appendChild(line.cloneNode(true))
+        }
+        panel.appendChild(box)
+      }
+      c.A.querySelector("#effect-tooltip")?.classList.add("hidden")
+      c.A.body.appendChild(panel)
+      await sleep(200)
+      const kinds = ["keyword", "seal", "brave", "burst", "sburst", "utrigger", "condition", "accel"]
+      for (const k of kinds) {
+        if (!panel.querySelector(`.kwb.kwb-${k}`)) throw new Error(`一覧に .kwb-${k} が出ていない`)
+      }
+      // すべての札が親の欄の横幅からはみ出していないか検査する
+      for (const el of panel.querySelectorAll(".kwb")) {
+        const box = el.closest("div[style]")
+        if (!box) continue
+        const br = box.getBoundingClientRect()
+        const er = el.getBoundingClientRect()
+        if (er.right > br.right + 1.5 || er.left < br.left - 1.5) {
+          throw new Error(`札「${el.textContent.trim()}」が欄からはみ出している（札:${Math.round(er.left)}..${Math.round(er.right)} / 欄:${Math.round(br.left)}..${Math.round(br.right)}）`)
+        }
+      }
+      c.notes.push(`8種類すべての札（${kinds.join("・")}）表示・折り返し収まり OK`)
     },
   },
   // メインステップで神速封印の召喚を選べる（#1756）。方式の一覧から項目が出る
