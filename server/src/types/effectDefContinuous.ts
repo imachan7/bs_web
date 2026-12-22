@@ -1104,6 +1104,12 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "beforeOwnLifeDamagedFromHand" // 相手の効果で自分のライフが減るとき、手札にあるこのカードを破棄することでその1回のライフ減少量を maxDamage 以下に抑える（BS38-073。Q25489）
+          maxDamage: number // 0＝減らない、1＝1しか減らない
+          thenPay: "flash" | "main" | "none" // 破棄後、コストを支払って自身のマジック効果を発揮するか
+      }
+    | {
+          id: string
           kind: "lifeDamageDeckMillGuard" // 相手によって自分のライフが減るとき、自分のデッキを上から millCount 枚破棄することでそのライフ減少を無効にする（BS35-X04-2。アタック・効果の両方。Q5832）
           levels: number[] | null
           millCount: number

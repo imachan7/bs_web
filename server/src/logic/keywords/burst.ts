@@ -19,7 +19,7 @@ import type { BurstDestroyedMember, BurstFinishOrigin, BurstOrigin, BurstEvent, 
 import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { bindEventTargets, fireFieldEventTriggers, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
-import { opponentBurstActivatedHandItems } from "../handFreeSummon"
+import { opponentBurstActivatedHandItems, ownBurstActivatedHandItems } from "../handFreeSummon"
 import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectActiveAtLevel, effectSources, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { takeFromTrash } from "../zones/trash"
 import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
@@ -318,7 +318,7 @@ export function fireOwnBurstActivated(
             ...(viaSourceType !== undefined ? { burstActivatedByType: viaSourceType } : {}),
         },
         undefined,
-        undefined,
+        ownBurstActivatedHandItems(state, pid, getCard(cardId).colors),
         excludeInstanceIds,
     )
     // トラッシュにあるこのカードが自分のバースト発動後に手札に戻る（BSC15-003）。

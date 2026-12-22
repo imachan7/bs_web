@@ -71,7 +71,7 @@ const exhaustHandler: ActionHandler<"exhaust"> = (ctx, action) => {
         action = { ...action, kindSwitch: "done", ...(ctx.chosenOption === KIND_SWITCH_ULTIMATE ? { filter: { ...action.filter, kinds: ["ultimate" as const] } } : {}) }
     }
     const scope = currentRecordScope(state)
-    const spirits = () => [...state.players.p1.field.spirits, ...state.players.p2.field.spirits]
+    const spirits = () => [...state.players.p1.field.spirits, ...state.players.p1.field.ultimates, ...state.players.p2.field.spirits, ...state.players.p2.field.ultimates]
     const before = new Set(spirits().filter((s) => s.isRested).map((s) => s.instanceId))
     exhaustDepth++
     try {

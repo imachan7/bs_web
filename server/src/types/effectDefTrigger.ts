@@ -273,6 +273,28 @@ export type EffectDefTrigger =
           then?: never
       }
     | {
+          // 「手札にあるこのスピリットカードは、自分の◯のバースト発動後、コストを支払わずに召喚できる」（BS38-030。Q6129）。
+          // 色を絞らないときは "any" を明示し、省略による既定値を作らない
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownBurstActivated"
+          burstColor: Color | "any"
+          keywordActivatedFilter?: never
+          zones?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
+      }
+    | {
           id: string
           kind: "battleWon"
           role: "attacker" | "blocker" | "any" // ネクサスのバトル結果誘発。any＝どちらの役割でも
