@@ -62,7 +62,7 @@ import { useMagicByEffect } from "./magic/effectUse"
 import { resumeBraveDestroy } from "./brave"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
-import { doTrashSummon } from "./trashSummon"
+import { doPlayerSummonAction } from "./playerSummon"
 import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit } from "./GameEngine"
 import { doActivateAbility, revertActivatedUse } from "./activateAbility"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
@@ -366,47 +366,12 @@ function resolveChoiceInner(
     }
 
     // 召喚条件を疲労で無視する発生源の選択待ち（SD36-005）。action は解決せず、
-    // 答え（選んだ発生源）を持って元の召喚操作をやり直す
+    // 答え（選んだ発生源）を操作に載せて、元の召喚操作と同じ経路でやり直す
     if (pending.summonConditionExhaustPick) {
         if (instanceId === undefined || !pending.candidates.includes(instanceId)) return "選択できない対象です"
         const resume = pending.summonConditionExhaustPick.resume
         state.pendingChoice = null
-        const error =
-            resume.kind === "hand"
-                ? doSummon(
-                      state,
-                      pending.pid,
-                      resume.handIndex,
-                      resume.paySources,
-                      resume.level,
-                      undefined, // 入れ替え召喚は疲労の支払いが無いのでこの選択待ちには来ない
-                      resume.discardHandIndices,
-                      resume.braveTargetInstanceId,
-                      resume.altSummonNexusInstanceIds,
-                      resume.shinsokuAssistInstanceIds,
-                      resume.exReductionTrashIndices,
-                      resume.paySoulCoreFromReserve,
-                      resume.placeSoulCoreFromReserve,
-                      resume.sokuFreeChoice,
-                      resume.extraDiscardHandIndices,
-                      resume.payOffInstanceId,
-                      undefined,
-                      resume.cores,
-                      resume.millDeckCount,
-                      undefined,
-                      resume.oppReserveCores,
-                      resume.useOptionalCost,
-                      instanceId,
-                  )
-                : doTrashSummon(state, pending.pid, resume.trashIndex, {
-                      ...(resume.level !== undefined ? { level: resume.level } : {}),
-                      ...(resume.cores !== undefined ? { cores: resume.cores } : {}),
-                      ...(resume.paySources !== undefined ? { paySources: resume.paySources } : {}),
-                      ...(resume.paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve: resume.paySoulCoreFromReserve } : {}),
-                      ...(resume.placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve: resume.placeSoulCoreFromReserve } : {}),
-                      ...(resume.exReductionTrashIndices !== undefined ? { exReductionTrashIndices: resume.exReductionTrashIndices } : {}),
-                      conditionExhaustSourceId: instanceId,
-                  })
+        const error = doPlayerSummonAction(state, pending.pid, { ...resume, conditionExhaustSourceId: instanceId })
         if (error) return error
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)

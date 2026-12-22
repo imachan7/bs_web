@@ -172,6 +172,9 @@ export function askSummonConditionExhaustPick(
     if (!state.interactiveTargets) return false
     const candidates = summonConditionIgnoreExhaustSources(state, pid, card, from)
     if (candidates.length <= 1) return false
+    // クライアントが最初から答えを送ってきた場合は候補に入っているときだけ受け付ける。
+    // 候補外の id は答えとして扱わず、改めて選ばせる
+    if (resume.conditionExhaustSourceId !== undefined && candidates.some((source) => source.instanceId === resume.conditionExhaustSourceId)) return false
     suspend(state, {
         pid,
         kind: "target",
@@ -183,20 +186,6 @@ export function askSummonConditionExhaustPick(
         summonConditionExhaustPick: { resume },
     })
     return true
-}
-
-// 手札からのプレイヤー召喚用：doSummon の引数をそのまま渡せる形（undefined は落として resume にする。
-// GameEngine が上限行数に近いので、resume の組み立てはこちらに置く）
-type HandSummonResume = Extract<NonNullable<PendingChoice["summonConditionExhaustPick"]>["resume"], { kind: "hand" }>
-export function askSummonConditionExhaustPickHand(
-    state: GameState,
-    pid: PlayerId,
-    card: CardData,
-    from: SummonAttempt["from"],
-    args: { [K in keyof HandSummonResume]?: HandSummonResume[K] | undefined } & { handIndex: number },
-): boolean {
-    const resume = Object.fromEntries(Object.entries(args).filter(([, value]) => value !== undefined)) as HandSummonResume
-    return askSummonConditionExhaustPick(state, pid, card, from, { ...resume, kind: "hand" })
 }
 
 export function summonConditionExhaustChosenId(choice: SummonConditionExhaustChoice | undefined): string | undefined {

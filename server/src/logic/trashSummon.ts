@@ -8,7 +8,7 @@ import { placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, zoneSpiritEf
 import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
 import { entryActive} from "../../../shared/rules/effectStop"
 import { summonVoidToll} from "../../../shared/rules/summonToll"
-import type { CardData, Color, EffectDef, GameState, PaySource, PlayerId} from "../type"
+import type { CardData, Color, EffectDef, GameAction, GameState, PaySource, PlayerId} from "../type"
 import { matchesPick} from "./actions/revealAction"
 import { autoPayPlan, effectSources, payCostWithSoul, tenshoCandidates, tenshoSpecOf} from "./EffectModules"
 import { currentLevel, getCard, instMinLevelCores, log, pushResumeFrames} from "./GameState"
@@ -238,26 +238,17 @@ export function trashSummonableIndices(state: GameState, pid: PlayerId): number[
     return result
 }
 
-export function doTrashSummon(state: GameState, pid: PlayerId, trashIndex: number, opts: TrashSummonOptions = {}): string | null {
+export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<GameAction, { type: "summonFromTrash" }>): string | null {
+    const trashIndex = action.trashIndex
+    const opts: TrashSummonOptions = action
     const error = validateTrashSummon(state, pid, trashIndex, opts)
     if (error) return error
     const player = state.players[pid]
     const cardId = player.trashCards[trashIndex]!
     const card = getCard(cardId)
     // SD36-005：疲労で無視できる発生源が2つ以上あるときはどれを疲労させるか選ばせる
-    if (opts.conditionExhaustSourceId === undefined) {
-        const asked = askSummonConditionExhaustPick(state, pid, card, "trash", {
-            kind: "trash",
-            trashIndex,
-            ...(opts.level !== undefined ? { level: opts.level } : {}),
-            ...(opts.cores !== undefined ? { cores: opts.cores } : {}),
-            ...(opts.paySources !== undefined ? { paySources: opts.paySources } : {}),
-            ...(opts.paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve: opts.paySoulCoreFromReserve } : {}),
-            ...(opts.placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve: opts.placeSoulCoreFromReserve } : {}),
-            ...(opts.exReductionTrashIndices !== undefined ? { exReductionTrashIndices: opts.exReductionTrashIndices } : {}),
-        })
-        if (asked) return null
-    }
+    // （操作そのものを resume に入れ、答えを載せてやり直す）
+    if (askSummonConditionExhaustPick(state, pid, card, "trash", action)) return null
     const permit = activeTrashSummonPermit(state, pid, cardId)
     // 計測の検査（part160）は kind を文字列のまま探すので、分けて書く
     if (permit?.kind === "trashSummonGrant") noteCoverage(permit.effect, "trashSummonGrant")

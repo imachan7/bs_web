@@ -1072,6 +1072,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `placeSummonedSpirit`（fn）：【転召】まで解決し終えたスピリットを、維持コアを置いて実際にフィールドへ出す（docs/design/RESUME_STACK.md §6）。転召の対象選択で中断した場合は Res…
 - `doSummon`（fn）
 - `ResshinsokuInfo`（型）
+- `doResshinsokuSummon`（fn）：【烈神速】：トラッシュのコアをすべて自分のフィールド/リザーブに好きに置いてから、
 - `applyResshinsokuAllocation`（fn）：置き先ごとの数をまとめて受け取る（配分画面。#740）。合計が残り全部のときだけ受け付ける
 - `applyResshinsokuDestination`（fn）
 - `finishResshinsokuSummon`（fn）：コアの配置がすべて終わったところで、通常の無償召喚と同じ手順で手札から召喚する（Q19299）。
@@ -2145,6 +2146,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `pickTargets`（fn）：対話で選ばせる。確定した対象を返す。選択待ちを立てたら null。非対話では呼ばない（呼び出し側の自動選択を使う）
 - `gatePickedTargets`（fn）：選び終えた対象に、1体ずつ耐性（手札を破棄して受けない、を含む）を通す。通った対象を返す。確認を出したら null。
 
+## server/src/logic/playerSummon.ts
+
+- `doPlayerSummonAction`（fn）：プレイヤー自身の召喚操作（手札／手元／トラッシュ）の入口。handleAction の dispatch と、
+
 ## server/src/logic/record.ts
 
 - `newRecordScope`（fn）
@@ -2373,7 +2378,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `askSummonConditionExhaustChoice`（fn）：召喚条件を疲労で無視できる発生源が2つ以上あるとき、どれを疲労させるか選ばせる
 - `resolveAskedSummonConditionExhaustChoice`（fn）：選択待ちからの再開で、答えを運べる形に直す。選んだ発生源がもう候補でなければ
 - `askSummonConditionExhaustPick`（fn）：プレイヤー自身の召喚操作（手札／トラッシュ）用。答えを持って元の操作をやり直す
-- `askSummonConditionExhaustPickHand`（fn）
 - `summonConditionExhaustChosenId`（fn）
 - `paySummonConditionIgnoreByExhaust`（fn）：召喚条件を発生源の疲労で無視する支払い（SD36-005）。候補は宣言時点で掴み、
 - `summonConditionMet`（fn）：召喚条件の判定。支払いでコアが尽きて条件のスピリットが消えても、宣言時に満たしていれば召喚できる（Q487）ので、
