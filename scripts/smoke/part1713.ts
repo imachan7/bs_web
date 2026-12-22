@@ -23,6 +23,11 @@ const FLAME_DANCE = "BS01-121" // フレイムダンス（赤・マジック・�
 const RED_BURST = "BS14-091" // 双光気弾（赤・マジック・バースト：相手による破壊後2ドロー）
 const ULT_REFRESH = "BS24-039" // ワイバーンベリル（白・スピリット・Lv2 ownUltimateAttacked で回復）
 const STRONG_DRAW = "SD02-017" // ストロングドロー（青・マジック・メイン3ドロー2破棄）
+const SPIRIT_RV019 = "BS38-RV019" // 黒獣王ケフェウス（Lv2：自分のアタックステップ、合体スピリットを最高Lvとして扱う）
+const SPIRIT_RV020 = "BS38-RV020" // 星海獣シー・サーペンダー（Lv2：相手のアタックステップ、コスト4以下はアタックできない）
+const DAMAS = "BS19-009" // 流星の剣使いダマスクス（赤スピリット・コスト5・最高Lv3）
+const CANNON = "BS10-062" // 砲凰竜フェニック・キャノン（赤ブレイヴ・合体条件：コスト3以上）
+const COST4 = "BS01-038" // スケル・バイパー（紫スピリット・コスト4）
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -283,6 +288,43 @@ console.log("=== 7. N3（BS38-X06-e2）：動かない場面（ソウルコア�
     handleAction(s, "p1", { type: "attack", instanceId: x06.instanceId })
     assert(s.players.p1.hand.length === 2, `ソウルコア無しでは手札バーストは発動しない（hand=${s.players.p1.hand.length}）`)
     assert(s.players.p1.soulCore?.zone !== "removed", "ソウルコア除外も起きていない")
+}
+
+console.log("=== 8. BS38-RV019 Lv2：自分のアタックステップの間、合体スピリットだけ最高Lv ===")
+{
+    const s = game("rv019")
+    setTurn(s, "p1")
+    putUnit(s, "p1", SPIRIT_RV019, 3)
+    const host = putUnit(s, "p1", DAMAS, 1)
+    const solo = putUnit(s, "p1", DAMAS, 1)
+    const brave = createInstance(CANNON, s.turn, 0)
+    brave.braveCombined = true
+    s.players.p1.field.combinedBraves.push(brave)
+    host.braveRefs = [{ slot: "single", instanceId: brave.instanceId }]
+    refreshLevelAsOverrides(s)
+    assert(currentLevel(host).level === 1, `メインステップでは合体していても通常Lv（実際=${currentLevel(host).level}）`)
+    handleAction(s, "p1", { type: "nextPhase" })
+    assert(currentLevel(host).level === 3, `アタックステップでは合体スピリットが最高Lv3（実際=${currentLevel(host).level}）`)
+    assert(currentLevel(solo).level === 1, `合体していないスピリットは通常Lv（実際=${currentLevel(solo).level}）`)
+}
+
+console.log("=== 9. BS38-RV020 Lv2：相手のアタックステップ、コスト4以下の相手のスピリットはアタックできない ===")
+{
+    for (const lv2 of [true, false]) {
+        const s = game(lv2 ? "rv020_lv2" : "rv020_lv1")
+        setTurn(s, "p1")
+        putUnit(s, "p2", SPIRIT_RV020, lv2 ? 4 : 1)
+        const small = putUnit(s, "p1", COST4, 1)
+        const big = putUnit(s, "p1", DAMAS, 1)
+        handleAction(s, "p1", { type: "nextPhase" })
+        const errSmall = handleAction(s, "p1", { type: "attack", instanceId: small.instanceId })
+        if (lv2) {
+            assert(errSmall !== null, "Lv2 ならコスト4のスピリットはアタックできない")
+            assert(handleAction(s, "p1", { type: "attack", instanceId: big.instanceId }) === null, "コスト5のスピリットはアタックできる")
+        } else {
+            assert(errSmall === null, "Lv1 ならコスト4のスピリットもアタックできる")
+        }
+    }
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1713）")
