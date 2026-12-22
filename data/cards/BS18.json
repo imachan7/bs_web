@@ -3159,6 +3159,7 @@
        "from": "revealed",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit"
        },
@@ -5823,6 +5824,7 @@
      "type": "moveCards",
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "family": "覇皇"
@@ -6770,6 +6772,7 @@
        "from": "revealed",
        "count": 5,
        "dest": "summon",
+       "pay": "free",
        "upTo": true,
        "pick": {
         "cardType": "spirit",

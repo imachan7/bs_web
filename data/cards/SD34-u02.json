@@ -59,6 +59,7 @@
               "from": "hand",
               "alsoFrom": "trash",
               "dest": "summon",
+              "pay": "free",
               "declinable": true,
               "count": 1,
               "pick": {

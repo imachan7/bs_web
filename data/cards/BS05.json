@@ -194,6 +194,7 @@
      "skipOnSummon": true,
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "color": "purple",
@@ -4274,6 +4275,7 @@
        "from": "revealed",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "keyword": "tensho"

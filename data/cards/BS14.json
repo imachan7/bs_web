@@ -1066,6 +1066,7 @@
      "declinable": true,
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "family": "魔影",
@@ -6150,6 +6151,7 @@
      "type": "moveCards",
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "cost": {

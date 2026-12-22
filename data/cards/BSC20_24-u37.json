@@ -125,6 +125,7 @@
               "type": "moveCards",
               "from": "hand",
               "dest": "summon",
+              "pay": "free",
               "count": "all",
               "upTo": true,
               "pick": {

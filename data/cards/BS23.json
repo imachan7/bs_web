@@ -1224,6 +1224,7 @@
      "declinable": true,
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "color": "purple",
@@ -7182,6 +7183,7 @@
      "type": "moveCards",
      "from": "hand",
      "dest": "summon",
+     "pay": "free",
      "count": "all",
      "upTo": true,
      "skipOnSummon": true,
@@ -7642,6 +7644,7 @@
      "type": "moveCards",
      "from": "hand",
      "dest": "summon",
+     "pay": "free",
      "count": "all",
      "upTo": true,
      "skipOnSummon": true,

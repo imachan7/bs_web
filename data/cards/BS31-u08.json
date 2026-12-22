@@ -233,6 +233,7 @@
       "type": "moveCards",
       "from": "trash",
       "dest": "summon",
+      "pay": "free",
       "count": 1,
       "optional": true,
       "pick": {

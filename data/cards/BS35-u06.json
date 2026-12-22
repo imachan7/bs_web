@@ -268,7 +268,8 @@
             "cardType": "spirit"
           },
           "count": 1,
-          "dest": "summon"
+          "dest": "summon",
+          "pay": "free"
         }
       }
     ]

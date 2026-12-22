@@ -49,6 +49,7 @@
      "from": "hand",
      "count": 1,
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": [
        "spirit",

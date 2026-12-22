@@ -451,6 +451,7 @@
               "type": "moveCards",
               "from": "trash",
               "dest": "summon",
+              "pay": "free",
               "count": 1,
               "pick": {
                 "cardType": "spirit",
@@ -947,6 +948,7 @@
                   "from": "revealed",
                   "count": 1,
                   "dest": "summon",
+                  "pay": "free",
                   "pick": {
                     "family": "機人",
                     "anyOf": [
@@ -2531,6 +2533,7 @@
           "declinable": true,
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "count": "all",
           "costBudget": 6,
           "pick": {
@@ -4061,6 +4064,7 @@
               "from": "revealed",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "optional": true,
               "summonedBy": "zoushoku",
               "pick": {
