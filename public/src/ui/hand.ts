@@ -166,7 +166,7 @@ export function handCardEl(
         // 支払いモードで「破棄してコストに充てる」ために選んだ手札（BS08ビクティム）。
         // 手札は同名カードをまとめて表示しているので、この束から何枚選ばれているかを出す
         if (isHand && ui.paying !== null) {
-            const picked = g.indices.filter((i) => ui.paying!.discardHandIndices.includes(i)).length
+            const picked = g.indices.filter((i) => ui.paying!.discardHandIndices.includes(i) || ui.paying!.extraDiscardHandIndices?.includes(i)).length
             if (picked > 0) {
                 el.classList.add("pay-discard")
                 const badge = document.createElement("div")
@@ -175,10 +175,20 @@ export function handCardEl(
                 el.appendChild(badge)
             }
             // 破棄に選べる手札（＝召喚するカード自身以外）はクリックできると分かるようにする
-            if (payingAltPay(view, ui.paying).kind === "handDiscard" && (ui.paying.fromTegamoto === true || !g.indices.includes(ui.paying.handIndex))) {
+            const altDiscardable = payingAltPay(view, ui.paying).kind === "handDiscard" && (ui.paying.fromTegamoto === true || !g.indices.includes(ui.paying.handIndex))
+            if (altDiscardable) {
                 el.classList.add("clickable")
                 el.classList.remove("unusable")
             }
+        }
+
+        // 召喚の追加コストで破棄する手札を選んでいる間は、候補だけを光らせる
+        if (ui.extraDiscardPick !== null) {
+            const eligible = isHand && g.indices.some((i) => ui.extraDiscardPick!.eligible.includes(i))
+            el.classList.toggle("targetable", eligible)
+            el.classList.toggle("clickable", eligible)
+            el.classList.toggle("unusable", !eligible)
+            markSelected(el, isHand ? g.indices.filter((i) => ui.extraDiscardPick!.picked.includes(i)).length : 0)
         }
 
         const costBadge = document.createElement("div")

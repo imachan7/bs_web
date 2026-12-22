@@ -21,7 +21,8 @@ import { placeDenial, summonDenial } from "../summonGate"
 import { notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { handGainDenial } from "../handGate"
 import { canDiscardHand, instMinLevelCores, isTrashCardProtected, trashCardNameMatches } from "../../../../shared/rules"
-import { effectiveCost } from "../RuleValidator"
+import { effectiveCost, validatePaySources } from "../RuleValidator"
+import { payCostWithSoul } from "../payCost"
 import { selfMillDeckSpec, zoneCardCostAs } from "../../../../shared/cost"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { normalCoresOn } from "../soulCore"
@@ -446,7 +447,7 @@ function castWithCost(ctx: ActionCtx, pid: PlayerId, zone: string[], j: number, 
     }
     const cost = effectiveCost(state, pid, card, false, [], false, true, false, origin)
     // 支払い元の指定が無いときは払い方を聞く（対話）／自動で払う。払う間、カードは使用中に置く（magic/inUse.ts）
-    if (!ctx.paySources) {
+    if (!ctx.paySources && ctx.paySoulCoreFromReserve !== true) {
         if (!canPayMagicCost(state, pid, cost)) {
             log(state, `${sourceName}：${card.name}のコストを支払えないため発動しなかった。`)
             return false
@@ -457,18 +458,17 @@ function castWithCost(ctx: ActionCtx, pid: PlayerId, zone: string[], j: number, 
         payMagicCostThenResolve(state, pid, cardId, cost, { type: "useMagicCard", cardId, timing, paidCost: true, inUse: true }, { decline: { magicReturn: { cardId, to: "trash" } } })
         return true
     }
-    const fromField = (ctx.paySources ?? []).reduce((sum, src) => {
-        const inst = battlers(player).find((i) => i.instanceId === src.instanceId) ?? player.field.nexuses.find((i) => i.instanceId === src.instanceId)
-        return sum + Math.min(Math.max(0, src.count), inst?.cores ?? 0)
-    }, 0)
-    if (player.reserve + fromField < cost) {
-        log(state, `${sourceName}：${card.name}のコストを支払えないため発動しなかった。`)
+    const payError = validatePaySources(state, pid, cost, ctx.paySources, ctx.paySoulCoreFromReserve)
+    if (payError !== null) {
+        log(state, `${sourceName}：${card.name}のコストを支払えないため発動しなかった（${payError}）。`)
         return false
     }
     zone.splice(j, 1)
-    payCost(state, pid, cost, ctx.paySources)
+    const { soulTrashed } = payCostWithSoul(state, pid, cost, ctx.paySources, 0, ctx.paySoulCoreFromReserve)
+    if (soulTrashed) ctx.notifySoulCoreTrashed?.(pid)
+    const paidWithSoulCore = ctx.paySoulCoreFromReserve === true || ctx.paySources?.some((s) => s.includeSoulCore === true) === true
     log(state, `${player.name}はトラッシュの${card.name}を手札にあるときと同様に使用した。（コスト${cost}）`)
-    useMagicByEffect(state, pid, cardId, timing, true)
+    useMagicByEffect(state, pid, cardId, timing, true, undefined, false, undefined, undefined, false, undefined, paidWithSoulCore)
     return true
 }
 
