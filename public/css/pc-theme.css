@@ -1622,21 +1622,6 @@
         transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.14s ease;
     }
 
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand > .card:not(.has-art) {
-        background: var(--t-card-bg);
-        border: 1.5px solid var(--t-card-border);
-        color: var(--t-text);
-        padding: 10px 8px 8px;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand > .card:not(.has-art) .name {
-        padding-left: 14px;
-        color: var(--t-text);
-        margin-bottom: 5px;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand > .card:not(.has-art) .stats {
-        color: var(--t-muted);
-        line-height: 1.4;
-    }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand > .card.clickable:hover {
         transform: translateY(-18px) scale(1.06);
         z-index: 35;
@@ -1685,19 +1670,7 @@
         box-shadow: none;
         border-radius: 3px;
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone .card:not(.has-art) {
-        background:
-            linear-gradient(var(--t-card-bg), var(--t-card-bg)) padding-box,
-            var(--frame, linear-gradient(135deg, var(--c-main, #555), var(--c-sub, #555))) border-box;
-        color: var(--t-text);
-    }
     /* 場のスピリットはテキスト表示でも名前を隠し、疲労時に Lv・BP と重ならないようにする（ネクサスの名前は残す） */
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone .card:not(.has-art) .name {
-        display: none;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone .card:not(.has-art) .cores {
-        color: var(--t-reserve);
-    }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone .card.clickable:hover {
         box-shadow: none;
         outline: 2px solid var(--t-gold);

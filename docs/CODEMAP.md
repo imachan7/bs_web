@@ -368,6 +368,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `sideOf`（fn）
 - `headingRewritesOn`（fn）
 
+## shared/rules/effectSections.ts
+
+- `isEffectHeadingLine`（fn）
+- `isEffectBadgeOnlyLine`（fn）
+- `effectSections`（fn）：札だけの行は独立した節にせず、次の節の頭に付ける（【封印時】の次の Lv 見出し、
+
 ## shared/rules/effectStop.ts
 
 - `entryConditionMet`（fn）：condition の横断読み（#1523 表C-8・答え5で現状維持と決まった形）。
@@ -664,6 +670,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `selfHasSoulCore`（fn）：発生源自身に[ソウルコア]が置かれているか（部品 A。発生源が無い解決では不成立）
 - `soulCoreInZone`（fn）：自分／相手の[ソウルコア]が指定の場所にあるか（部品 E）。
 - `removableCoresAt`（fn）：行き先 to に応じて、指定の場所（リザーブ／トラッシュ／場の個体）から取り除けるコアの総数を返す。
+
+## shared/rules/stepCondition.ts
+
+- `stepConditionMet`（fn）：inst＝発生源（合体中のブレイヴのこともある）。refreshedInstanceIds はリフレッシュステップで
 
 ## shared/rules/summonGate.ts
 
@@ -2301,10 +2311,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `VanishPayAnswer`（型）
 - `vanishSaveFor`（fn）：消滅の直前（coreRemoval.ts の wouldDeplete の地点）で呼ぶ。true＝コアを置いて回復状態で残る（消滅しない）
 
-## server/src/logic/stepCondition.ts
-
-- `stepConditionMet`（fn）：inst＝発生源（合体中のブレイヴのこともある）。refreshedInstanceIds はリフレッシュステップで
-
 ## server/src/logic/stepTriggers.ts
 
 - `matchesBattleWinnerCondition`（fn）：バトルの勝者側プレイヤーのフィールド（ネクサス＋スピリット）を走査し、
@@ -2800,6 +2806,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `maxBp`（fn）：スピリット状態の最高レベルBP（ネクサス・マジックは null）。ブレイヴもスピリット状態のBPを表示する
 - `braveConditionText`（fn）：合体条件の表示文言（例: "系統：「神星」" "コスト3以上" "「○○」" "効果の記述を持たないスピリット"）
+- `braveSlotsText`（fn）：異魔神ブレイヴの左右の合体条件（braveSlots）。左右が同じなら1回だけ書く
 - `braveBpGain`（fn）：合体時に加算されるBP（braveLevels の最高値。cores は常に0なので levels は1件想定）
 
 ## public/src/deck/logic/deckImport.ts
@@ -2977,6 +2984,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `EffectSegment`（型）
 - `effectLineSegments`（fn）：バースト効果の「召喚する／配置する」は、「コストを支払わずに」と書かれていなくても無償
+- `burstConditionText`（fn）：【バースト：条件】／【Sバースト：条件】の条件部分。見出しが無ければ空
+- `burstEffectSection`（fn）：バーストの効果文から、【バースト…】／【Sバースト…】の行と、その直後の本文（次の見出し行の手前まで）だけを取り出す。
 
 ## public/src/handToggleChoice.ts
 
@@ -3105,7 +3114,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `NoticeKind`（型）
 - `NoticeInput`（型）
-- `effectBodyText`（fn）：見出し行から次の見出し行の手前までの本文。見出し行は Lv1･Lv2『…』／【合体時】Lv2『…』のように行頭が見出しの形
+- `effectBodyText`（fn）：見出し行のある節の本文。見出し行は Lv1･Lv2『…』／【合体時】Lv2『…』のように行頭が見出しの形。
 - `clearEffectNotice`（fn）
 - `enqueueNotices`（fn）
 - `syncEffectNotice`（fn）：描画のたびに呼ぶ。ステップが進んだ古い通知は画面とキューから即座に外し、発生源のカードが場にいるときだけ光らせ直す
@@ -3318,7 +3327,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `getBurstGridTexture`（fn）
 - `buildBurstFlipCard`（fn）：裏面（/imgs/card-back.jpg）から表面（カード画像 or 属性クレスト面）へ高速3D回転して開くカード要素
 - `buildBurstCrestFace`（fn）
-- `extractBurstCondition`（fn）
 - `playBurstSetVfx`（fn）：バーストをセットしたときの短い演出（裏向きカードがバースト枠へ収まる。自分・相手とも）
 - `playBurstDiscardVfx`（fn）：セット中のバーストが効果や上書きで破棄されたときの短い演出（裏向き→表向きで正体を見せてトラッシュへ消える）
 

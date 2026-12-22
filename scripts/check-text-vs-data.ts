@@ -65,7 +65,7 @@ interface RuleDef {
 
 // ---- 節の切り方（scripts/check-effect-gaps.ts の BLOCK_HEADER_RE / COMBINED_HEADER_RE を踏襲） ----
 const BLOCK_HEADER_RE =
-    /^(?:(?:フラッシュ|メイン)(?:：?$|\s*【[^】]*】$)|Lv\d(?:[･・/]Lv\d)*(?:：フラッシュ)?(?:\s*(?:【[^】]*】|『[^』]*』|[/･・]))*\s*$)/
+    /^(?:(?:フラッシュ|メイン)(?:：?$|\s*【[^】]*】$)|(?:【[^】]+】)?Lv\d(?:[･・/]Lv\d)*(?:：フラッシュ)?(?:\s*(?:【[^】]*】|『[^』]*』|[/･・]))*\s*$)/
 const COMBINED_HEADER_RE = /^【(?:合体時|合体中|左合体時|右合体時|左合体中|右合体中)】/
 const BURST_HEADER_RE = /^【S?バースト：[^】]+】$/
 
@@ -116,6 +116,14 @@ function entriesForBlock(effects: CardEffect[], block: TextBlock): CardEffect[] 
     if (h.startsWith("【バースト") || h.startsWith("【Sバースト")) {
         const bursts = pool.filter((e) => e.kind === "burst")
         if (bursts.length > 0) return bursts
+    } else if (h !== "") {
+        // バースト見出しでない節には burst エントリを当てない
+        const nonBursts = pool.filter((e) => e.kind !== "burst")
+        if (nonBursts.length > 0) pool = nonBursts
+    }
+    if (COMBINED_HEADER_RE.test(h)) {
+        const combined = pool.filter((e) => e.whileCombined === true)
+        if (combined.length > 0) pool = combined
     }
     if (h.startsWith("メイン【アクセル") || h.startsWith("フラッシュ【アクセル") || h.startsWith("フラッシュ") || h.startsWith("メイン")) {
         const timing = h.startsWith("メイン") ? "main" : "flash"
@@ -123,8 +131,26 @@ function entriesForBlock(effects: CardEffect[], block: TextBlock): CardEffect[] 
         if (matched.length > 0) return matched
     }
     if (block.levels !== null) {
-        const byLv = pool.filter((e) => !Array.isArray(e.levels) || e.levels.some((lv) => block.levels!.includes(lv)))
-        if (byLv.length > 0) pool = byLv
+        // 見出しのレベルと完全一致するエントリがあれば優先し、別節の重複レベルを除外する
+        const exactLv = pool.filter(
+            (e) =>
+                Array.isArray(e.levels) &&
+                e.levels.length === block.levels!.length &&
+                block.levels!.every((lv) => e.levels!.includes(lv))
+        )
+        if (exactLv.length > 0) {
+            pool = exactLv
+        } else {
+            const byLv = pool.filter((e) => !Array.isArray(e.levels) || e.levels.some((lv) => block.levels!.includes(lv)))
+            if (byLv.length > 0) pool = byLv
+        }
+    }
+    if (/『自分(?:の|のターン)/.test(h)) {
+        const own = pool.filter((e) => e.turn === "own")
+        if (own.length > 0) pool = own
+    } else if (/『相手(?:の|のターン)/.test(h)) {
+        const opp = pool.filter((e) => e.turn === "opponent")
+        if (opp.length > 0) pool = opp
     }
     if (h.includes("召喚時』")) {
         const t = pool.filter((e) => e.kind === "triggered" && e.trigger === "onSummon")
@@ -178,6 +204,44 @@ const SYMBOL_WORDS = new Set(["赤", "紫", "緑", "白", "黄", "青", "究極"
 const FREE_SUMMON_RE = /コストを支払わず(?:に)?|ノーコスト/
 // 効果による召喚ではなく、通常召喚の手順・キーワード説明に過ぎない文言
 const NON_EFFECT_SUMMON_RE = /【神速】|手札からフラッシュ|召喚条件|召喚コストの支払い/
+// 文末の可能動詞（〜ける／〜せる／〜れる／〜られる）。使役（〜させる）・受け身（〜される／置かれる等）・非可能（続ける／くれる）は除く
+const POTENTIAL_VERB_RE = /(?:ける|せる|れる|られる)[」”\)）]*$/
+const NON_POTENTIAL_VERB_RE = /(?:させる|される|置かれる|続ける|くれる|受けられる|与えられる)[」”\)）]*$/
+// 効果自体が任意確認を持つ kind（optional 欄を書かない仕様）
+const INHERENTLY_OPTIONAL_KINDS = new Set(["activated", "seimeiReplace", "lifeDamageReplace", "handSwapWithField"])
+// 可能動詞の任意確認が漏れていないか検査する対象 kind（継続・キーワードは除く）
+const ACTIONABLE_KINDS = new Set([
+    "triggered",
+    "fieldEvent",
+    "step",
+    "magic",
+    "burst",
+    "handActivated",
+    "flashSummonFromHand",
+    "reviveOnDestroy",
+    "battleWon",
+])
+
+function entryHasOptionalAction(e: CardEffect): boolean {
+    if (e.optional === true || INHERENTLY_OPTIONAL_KINDS.has(e.kind)) return true
+    if (
+        collectNodes(
+            e,
+            (n) =>
+                n.optional === true ||
+                n.declinable === true ||
+                n.upTo === true ||
+                n.ask === true ||
+                n.type === "pay" ||
+                (n.type === "chooseActionMode" &&
+                    Array.isArray(n.modes) &&
+                    n.modes.some((m) => Array.isArray((m as Record<string, unknown>).actions) && ((m as Record<string, unknown>).actions as unknown[]).length === 0))
+        ).length > 0
+    ) {
+        return true
+    }
+    return false
+}
 
 // ---- 規則表（言い回しの正規表現 → エントリに期待する値） ----
 const RULES: RuleDef[] = [
@@ -188,6 +252,8 @@ const RULES: RuleDef[] = [
         check: (block, sentence, entries) => {
             // バースト効果の節の召喚は書かれていなくても無償（公式 Q5010・Q19265）
             if (/^【S?バースト/.test(block.header ?? "")) return null
+            // 【不死】の説明文（「破壊されたとき召喚できる」）はキーワード自体で処理されるため除外
+            if (/^【不死/.test(block.header ?? "") || /^【不死/.test(block.body)) return null
             if (FREE_SUMMON_RE.test(sentence) || NON_EFFECT_SUMMON_RE.test(sentence)) return null
             for (const e of entries) {
                 if (e.kind === "burst") continue
@@ -235,7 +301,7 @@ const RULES: RuleDef[] = [
                 .filter((n) => !SYMBOL_WORDS.has(n) && !n.includes("/"))
             if (names.length === 0) return null
             for (const e of entries) {
-                const bad = collectNodes(e, (n) => typeof n.nameIncludes === "string" && names.includes(n.nameIncludes))
+                const bad = collectNodes(e, (n) => n.kind !== "nameAsGrant" && typeof n.nameIncludes === "string" && names.includes(n.nameIncludes))
                 if (bad.length > 0) {
                     return { entryId: e.id, detail: `[${String(bad[0]!.nameIncludes)}] が name でなく nameIncludes になっている` }
                 }
@@ -277,23 +343,37 @@ const RULES: RuleDef[] = [
     },
     {
         name: "optional-flag",
-        label: "「〜オープンできる／ドローできる／指定してアタックできる」等の任意効果に optional 等があるか",
-        pattern: /(?:オープンできる|ドローできる|指定してアタックできる|指定し、そのスピリットにアタックできる|ライフに置ける)/,
-        check: (_block, sentence, entries) => {
+        label: "「〜オープンできる／ドローできる／指定してアタックできる」や文末の可能動詞に optional 等があるか",
+        pattern: /(?:オープンできる|ドローできる|指定してアタックできる|指定し、そのスピリットにアタックできる|ライフに置ける|(?:ける|せる|れる|られる)[」”\)）]*$)/,
+        check: (block, sentence, entries, card) => {
             if (/ことで、/.test(sentence)) return null
             const wantsReveal = /オープンできる/.test(sentence)
             const wantsDraw = /ドローできる/.test(sentence)
-            const wantsDirect = /指定してアタックできる|指定し、そのスピリットにアタックできる/.test(sentence)
+            // 「指定してアタックできる」は directAttack が既定で requestUpToChoice（0体選択可）を出すため任意。
+            // 「指定し、そのスピリットにアタックできる」（Q19704）だけ optional:true が要る
+            const wantsDirect = /指定し、そのスピリットにアタックできる/.test(sentence)
             const wantsLife = /ライフに置ける/.test(sentence)
+            const isPotential = POTENTIAL_VERB_RE.test(sentence) && !NON_POTENTIAL_VERB_RE.test(sentence)
+            // 「かわりに〜ドローできる」は lifeDamageReplace 自体が任意確認を出す（アタック時節に書かれても別エントリになる）
+            const drawCoveredByLifeReplace = wantsDraw && /かわりに/.test(sentence) && card.effects.some((x) => x.kind === "lifeDamageReplace")
             for (const e of entries) {
                 if (e.optional === true || e.kind === "activated") continue
                 if (wantsReveal) {
                     const opens = collectNodes(e, (n) => n.type === "revealOpen")
-                    if (opens.length > 0 && opens.every((o) => o.upTo !== true && o.optional !== true)) {
+                    const wrappedAsOptional =
+                        collectNodes(e, (n) => n.type === "pay" && (n.cost as Record<string, unknown> | undefined)?.type === "revealOpen").length > 0 ||
+                        collectNodes(
+                            e,
+                            (n) =>
+                                n.type === "chooseActionMode" &&
+                                Array.isArray(n.modes) &&
+                                n.modes.some((m) => Array.isArray((m as Record<string, unknown>).actions) && ((m as Record<string, unknown>).actions as unknown[]).length === 0)
+                        ).length > 0
+                    if (opens.length > 0 && !wrappedAsOptional && opens.every((o) => o.upTo !== true && o.optional !== true)) {
                         return { entryId: e.id, detail: `revealOpen に optional/upTo が無い` }
                     }
                 }
-                if (wantsDraw) {
+                if (wantsDraw && !drawCoveredByLifeReplace && e.kind !== "lifeDamageReplace") {
                     const draws = collectNodes(e, (n) => n.type === "draw")
                     if (draws.length > 0 && draws.every((d) => d.optional !== true) && !hasKeyVal(e, "type", "pay")) {
                         return { entryId: e.id, detail: `draw に optional:true が無い` }
@@ -310,6 +390,16 @@ const RULES: RuleDef[] = [
                     if (ms.length > 0 && ms.every((m) => m.optional !== true)) {
                         return { entryId: e.id, detail: `moveSoulCore(to:"life") に optional:true が無い` }
                     }
+                }
+            }
+            if (isPotential) {
+                // 【覚醒】【超覚醒】の説明文（「〜好きなだけ置ける」）はキーワード自体で処理されるため除外
+                if (/【超?覚醒/.test(block.header ?? "") || /^【超?覚醒/.test(block.body)) return null
+                // 節内（またはカード内の置換・手札入替など任意kind）に任意確認が1つでもあれば合格
+                if (entries.some((e) => entryHasOptionalAction(e))) return null
+                const actionable = entries.filter((e) => ACTIONABLE_KINDS.has(e.kind))
+                if (actionable.length > 0) {
+                    return { entryId: actionable[0]!.id, detail: `可能動詞の任意文言なのに optional 等が無い` }
                 }
             }
             return null
@@ -354,8 +444,19 @@ const RULES: RuleDef[] = [
             const isReturn = /(?:スピリット\/アルティメット|アルティメット\/スピリット|スピリットかアルティメット)[^。、]*(?:手札に戻|デッキ[^。、]*戻)(?!った|るとき)/.test(sentence)
             for (const e of entries) {
                 if (isCore) {
-                    const rcs = collectNodes(e, (n) => n.type === "removeCores" && !(Array.isArray(n.from) && n.from.includes("life")))
-                    for (const rc of rcs) {
+                    // 盤面（spirit/field）から取る removeCores だけを検査する（self・reserve/trash/life のみは対象外）
+                    const rcs = collectNodes(e, (n) => {
+                        if (n.type !== "removeCores" || n.target === "self") return false
+                        const from = Array.isArray(n.from) ? n.from : ["spirit"]
+                        if (from.includes("life")) return false
+                        return from.includes("spirit") || from.includes("field")
+                    })
+                    const hasUltCore = rcs.some((rc) => {
+                        const from = Array.isArray(rc.from) ? rc.from : ["spirit"]
+                        return from.includes("field") && rc.filter !== undefined && filterHasUltimate(rc.filter)
+                    })
+                    if (rcs.length > 0 && !hasUltCore) {
+                        const rc = rcs[0]!
                         const from = Array.isArray(rc.from) ? rc.from : ["spirit"]
                         if (!from.includes("field")) {
                             return { entryId: e.id, detail: `removeCores の from(${JSON.stringify(rc.from ?? "省略→spirit")}) に "field" が無くアルティメットが漏れる` }
@@ -363,9 +464,7 @@ const RULES: RuleDef[] = [
                         if (rc.filter !== undefined && !filterHasUltimate(rc.filter)) {
                             return { entryId: e.id, detail: `removeCores の filter.kinds に "ultimate" が無い` }
                         }
-                        if (rc.filter === undefined) {
-                            return { entryId: e.id, detail: `removeCores の filter 省略（既定スピリットのみ）でアルティメットが漏れる` }
-                        }
+                        return { entryId: e.id, detail: `removeCores の filter 省略（既定スピリットのみ）でアルティメットが漏れる` }
                     }
                 }
                 const checks: [boolean, string][] = [
@@ -376,7 +475,9 @@ const RULES: RuleDef[] = [
                 for (const [cond, actType] of checks) {
                     if (!cond) continue
                     const acts = collectNodes(e, (n) => n.type === actType && n.target !== "self" && n.nexus !== "only")
-                    if (acts.length > 0 && acts.every((a) => !filterHasUltimate(a.filter))) {
+                    const supportsUlt = (a: Record<string, unknown>): boolean =>
+                        filterHasUltimate(a.filter) || (Array.isArray(a.eachFilter) && a.eachFilter.some((f) => filterHasUltimate(f)))
+                    if (acts.length > 0 && acts.every((a) => !supportsUlt(a))) {
                         return { entryId: e.id, detail: `${actType} の filter.kinds に "ultimate" が無い` }
                     }
                 }
@@ -392,7 +493,7 @@ const RULES: RuleDef[] = [
             if (/ことで|ことによって/.test(block.body)) return null
             for (const e of entries) {
                 const action = e.action as Record<string, unknown> | undefined
-                if (action && action.type === "pay") {
+                if (action && action.type === "pay" && action.costOnly !== true) {
                     return { entryId: e.id, detail: `「そうしたとき」なのに action.type が "pay"（コスト扱い）になっている` }
                 }
             }
@@ -405,7 +506,7 @@ const RULES: RuleDef[] = [
         pattern: /この効果はターンに1回しか使えない|同じカード名のこの効果はターンに1回/,
         check: (_block, _sentence, entries) => {
             for (const e of entries) {
-                if (e.oncePerTurn === true && e.onceScope !== "name") {
+                if (e.kind !== "magic" && e.oncePerTurn === true && e.onceScope !== "name") {
                     return { entryId: e.id, detail: `oncePerTurn:true に onceScope:"name" が無い` }
                 }
             }

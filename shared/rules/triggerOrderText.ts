@@ -4,8 +4,8 @@
 // fieldEvent で Lv3･Lv4【Uトリガー】の節が出た。2026-12-19 ユーザー報告）。
 // 節の見出し（『〜時』『自分のアタックステップ』等）と Lv 指定で対応付ける。
 import type { CardData } from "../../server/src/type"
-
-const EFFECT_HEADING_LINE = /^(Lv\d(･Lv\d)*($|『|：|【)|(【[^】]*】)+($|Lv|『)|『|メイン：|フラッシュ：|【バースト)/
+import { effectSections, isEffectBadgeOnlyLine, isEffectHeadingLine } from "./effectSections"
+import { KEYWORD_REGISTRY } from "../keywords"
 
 const TRIGGER_HEADINGS: Record<string, string> = {
     onAttack: "アタック時",
@@ -38,20 +38,20 @@ interface Section {
 function sectionsOf(card: CardData): Section[] {
     // 「(Uトリガー：〜)」のような括弧の注釈は判断に要らないので出さない
     const lines = card.effect.split("\n").map((l) => l.trim()).filter((l) => l.length > 0 && !/^[（(].*[)）]$/.test(l))
-    const out: Section[] = []
-    for (const line of lines) {
-        if (EFFECT_HEADING_LINE.test(line) || out.length === 0) {
-            const lv = /((?:Lv\d･?)+)/.exec(line)
-            out.push({
-                heading: line,
-                lines: [line],
-                levels: lv ? [...lv[1]!.matchAll(/Lv(\d)/g)].map((m) => Number(m[1])) : null,
-            })
-        } else {
-            out[out.length - 1]!.lines.push(line)
+    // 【封印時】だけの行は節の頭に付いている（effectSections。#1761）。
+    // 見出しと Lv は、札だけの行の次にある見出し行から取る
+    return effectSections(lines.join("\n")).map((section) => {
+        // 見出しは札だけの行＋その次の見出し行まで（札の次が本文なら札だけが見出し）
+        const headEnd = section.findIndex((l) => !isEffectBadgeOnlyLine(l))
+        const headingLines = headEnd === -1 ? section : section.slice(0, isEffectHeadingLine(section[headEnd]!) ? headEnd + 1 : headEnd)
+        const heading = (headingLines.length > 0 ? headingLines : [section[0]!]).join("\n")
+        const lv = /((?:Lv\d･?)+)/.exec(heading)
+        return {
+            heading,
+            lines: section,
+            levels: lv ? [...lv[1]!.matchAll(/Lv(\d)/g)].map((m) => Number(m[1])) : null,
         }
-    }
-    return out
+    })
 }
 
 type Entry = CardData["effects"][number]
@@ -90,6 +90,14 @@ export function triggerOrderEffectText(card: CardData, effectId?: string): strin
     const sections = sectionsOf(card)
     const words = headingWords(entry)
     let candidates = words.length > 0 ? sections.filter((s) => words.some((w) => s.heading.includes(w))) : []
+    // キーワードのラベルを持つエントリは、見出しにその【キーワード】がある節を優先する
+    // （BS37-X01 は【封印】と【封印時】【砲撃】で見出しも Lv も同じで、誘発の種類だけでは分けられない。#1761）
+    const keyword = "keyword" in entry ? entry.keyword : undefined
+    if (keyword !== undefined) {
+        const label = `【${KEYWORD_REGISTRY[keyword].label}`
+        const byKeyword = candidates.filter((s) => s.heading.includes(label))
+        if (byKeyword.length > 0) candidates = byKeyword
+    }
     if (candidates.length === 0) {
         const hints = bodyHints(entry)
         if (hints.length > 0) candidates = sections.filter((s) => s.lines.some((l) => hints.some((h) => l.includes(h))))

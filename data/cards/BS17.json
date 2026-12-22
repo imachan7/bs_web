@@ -4255,6 +4255,7 @@
     "via": "any",
     "minBaseCost": 8,
     "oncePerTurn": true,
+    "onceScope": "name",
     "phase": "main"
    }
   ]
@@ -4877,6 +4878,7 @@
     "phase": "attack",
     "turn": "own",
     "oncePerTurn": true,
+    "onceScope": "name",
     "action": {
      "type": "draw",
      "count": 1

@@ -98,7 +98,7 @@
         "pay": "free",
         "pick": {
          "cardType": "spirit",
-         "nameIncludes": "金狐角"
+         "name": "金狐角"
         },
         "count": 1
        }
@@ -164,7 +164,7 @@
         "pay": "free",
         "pick": {
          "cardType": "spirit",
-         "nameIncludes": "銀狼角"
+         "name": "銀狼角"
         },
         "count": 1
        }

@@ -27,9 +27,9 @@ export function cardSetDir(cardId: string): string {
     return dash >= 0 ? cardId.slice(0, dash) : cardId.replace(/\d+$/, "")
 }
 
-// 画像が読み込めたときだけ .has-art（縦長レイアウト）を付ける。
-// 盤面は更新のたびに DOM を作り直すので、毎回「onload まで四角いテキスト表示 → 縦長に切り替わる」
-// とカードが一瞬大きくなる。一度読めた画像は ID を覚えておき、作成時点で .has-art を付ける
+// 配置は画像ありの1つにそろえる（2026-12-22 利用者決定）。画像が無い・読み込みに
+// 失敗したときも .has-art の配置のまま、絵の場所を「色の地＋カード名」の板
+// （.card-art-plate）に差し替えるだけ。画像なし専用の配置は持たない
 const artLoaded = new Set<string>()
 const artMissing = new Set<string>()
 
@@ -48,6 +48,12 @@ export function preloadCardArt(cardIds: Iterable<string>): void {
 
 export function attachCardArt(el: HTMLElement, cardId: string, name: string, size: "lg" | "md" = "md"): void {
     el.title = name
+    el.classList.add("has-art")
+    // 絵の場所の板。絵が読めたら絵が上に重なって隠れ、読めなければこの板が見える
+    const plate = document.createElement("div")
+    plate.className = "card-art-plate"
+    plate.textContent = name
+    el.appendChild(plate)
     const url = cardImageUrl(cardId, size)
     if (url === null || artMissing.has(cardId)) return
     const art = document.createElement("img")
@@ -57,15 +63,12 @@ export function attachCardArt(el: HTMLElement, cardId: string, name: string, siz
     art.loading = "lazy"
     art.src = url
     if (size === "md") art.srcset = cardImageSrcset(cardId) ?? ""
-    if (artLoaded.has(cardId)) el.classList.add("has-art")
     art.onload = () => {
         artLoaded.add(cardId)
-        el.classList.add("has-art")
     }
     art.onerror = () => {
         artMissing.add(cardId)
         artLoaded.delete(cardId)
-        el.classList.remove("has-art")
         art.remove()
     }
     el.appendChild(art)
