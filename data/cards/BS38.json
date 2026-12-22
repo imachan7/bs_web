@@ -287,11 +287,20 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": [
+            "field"
+          ],
           "count": 1,
           "countCounter": {
             "ownFamily": "十冠"
           },
-          "target": "spread"
+          "target": "spread",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
         }
       }
     ]
@@ -3880,6 +3889,9 @@
           },
           "then": {
             "type": "removeCores",
+            "from": [
+              "field"
+            ],
             "target": "spread",
             "count": 1,
             "to": "trash",
@@ -3895,6 +3907,9 @@
           },
           "else": {
             "type": "removeCores",
+            "from": [
+              "field"
+            ],
             "target": "spread",
             "count": 1,
             "to": "trash",

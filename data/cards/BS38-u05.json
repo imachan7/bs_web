@@ -49,6 +49,7 @@
           ]
         },
         "selfMode": "source",
+        "attackerAsTarget": true,
         "action": {
           "type": "removeCores",
           "target": "event",
