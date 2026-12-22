@@ -1,0 +1,762 @@
+[
+  {
+    "cardId": "BSC29-007",
+    "name": "アイツのカード",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "purple"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\nカード名に「ヴルム」を含む自分のスピリットが召喚されたとき、自分はデッキから2枚ドローできる。\nLv2『自分のドローステップ』\nドローするかわりに、自分のデッキを上から3枚オープンできる。\nその中のカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの上に戻す。",
+    "limitCount": 1,
+    "effects": [
+      {
+        "id": "BSC29-007-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "main",
+        "turn": "own",
+        "optional": true,
+        "subjectFilter": {
+          "nameContains": "ヴルム"
+        },
+        "action": {
+          "type": "draw",
+          "count": 2
+        }
+      },
+      {
+        "id": "BSC29-007-e2",
+        "kind": "step",
+        "step": "draw",
+        "turn": "own",
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "beforeStepAction": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "skipDrawStep"
+            },
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {}
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckTop"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-009",
+    "name": "光と闇の聖剣",
+    "type": "nexus",
+    "colors": [
+      "purple",
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple",
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\n相手のスピリットが合体したとき、その合体スピリットを疲労させる。\nLv2\n自分の合体スピリットが相手によって破壊されたとき、破壊されたスピリットを分離し、そのスピリットだけを手札に戻す。",
+    "effects": [
+      {
+        "id": "BSC29-009-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritCombined",
+        "levels": [
+          1,
+          2
+        ],
+        "subjectSide": "opponent",
+        "action": {
+          "type": "exhaust",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC29-009-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "ownAll",
+        "filter": {
+          "combined": true
+        },
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "toHand": true,
+          "braveStay": "refreshed"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-013",
+    "name": "究極の力",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ』\n相手によって自分のライフが減ったとき、自分のデッキを上から1枚オープンできる。\nそのカードがアルティメットカードのとき、手札に加える。\n他のカードのときは破棄する。\nLv2『自分のアタックステップ』\n自分のアルティメットがアタックしたとき、BP5000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC29-013-e1",
+        "kind": "fieldEvent",
+        "event": "ownLifeDamaged",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "ultimate"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC29-013-e2",
+        "kind": "fieldEvent",
+        "event": "ownUltimateAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 5000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-019",
+    "name": "大切なもの",
+    "type": "magic",
+    "colors": [
+      "red",
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "メイン：\n自分はデッキから2枚ドローする。\nまたは、自分のトラッシュにあるコスト3以下のスピリットカード1枚を、コストを支払わずに召喚する。\nフラッシュ：\nこのターンの間、スピリット1体をBP+3000する。",
+    "effects": [
+      {
+        "id": "BSC29-019-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "デッキから2枚ドロー",
+              "actions": [
+                {
+                  "type": "draw",
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "label": "トラッシュのコスト3以下のスピリットを召喚",
+              "actions": [
+                {
+                  "type": "moveCards",
+                  "from": "trash",
+                  "count": 1,
+                  "dest": "summon",
+                  "pay": "free",
+                  "pick": {
+                    "cardType": "spirit",
+                    "cost": {
+                      "max": 3
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC29-019-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ],
+          "duration": "turn",
+          "side": "both",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-025",
+    "name": "ホワイトリターン",
+    "type": "magic",
+    "colors": [
+      "white",
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット1体を手札に戻す。\nまたは、相手のスピリット1体を疲労させる。\nその後、自分のカード名：「終焉の騎神ラグナ・ロック」がいるとき、自分のスピリットすべてを回復し、相手のスピリットすべてを疲労させる。",
+    "effects": [
+      {
+        "id": "BSC29-025-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "相手のスピリット1体を手札に戻す",
+                  "actions": [
+                    {
+                      "type": "return",
+                      "to": "hand",
+                      "count": 1
+                    }
+                  ]
+                },
+                {
+                  "label": "相手のスピリット1体を疲労させる",
+                  "actions": [
+                    {
+                      "type": "exhaust",
+                      "count": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "nameIs": "終焉の騎神ラグナ・ロック"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "refresh",
+                    "all": true
+                  },
+                  {
+                    "type": "exhaust",
+                    "all": true
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-029",
+    "name": "お告げ",
+    "type": "magic",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "メイン：\n自分のデッキを上から5枚オープンする。\nその中のカード名に「十二神皇」と入ったスピリットカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nフラッシュ：\nこのターンの間、スピリット1体をBP+2000する。",
+    "effects": [
+      {
+        "id": "BSC29-029-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 5
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "nameIncludes": "十二神皇"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC29-029-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 2000
+            }
+          ],
+          "duration": "turn",
+          "side": "both",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-030",
+    "name": "・・・",
+    "type": "magic",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "green",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nスピリット/アルティメットすべてを疲労させる。",
+    "effects": [
+      {
+        "id": "BSC29-030-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "exhaust",
+          "all": true,
+          "anySide": true,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "LM16-05",
+    "name": "バトルスピリッツ ダブルドライブ",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red",
+      "green"
+    ],
+    "flash": false,
+    "rarity": "LM",
+    "limited": false,
+    "effect": "Lv1･Lv2\n系統：「神皇」/「十冠」を持つ自分のスピリットが召喚されたとき、自分はデッキから1枚ドローする。\nこの効果はターンに1回しか使えない。\n【封印時】\nLv2『相手のアタックステップ』\n自分のライフが減ったとき、減ったライフのコア1個につき、ボイドからコア1個を自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "LM16-05-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "subjectFilter": {
+          "family": [
+            "神皇",
+            "十冠"
+          ]
+        },
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "LM16-05-e2",
+        "kind": "fieldEvent",
+        "event": "ownLifeLost",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1,
+          "countCounter": "lifeReducedThisEvent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "LM16-06",
+    "name": "お正月だよ！ バトルスピリッツ",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "LM",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分の合体スピリットすべてに“【超装甲：紫/青】このスピリットは、相手の紫/青のスピリット/アルティメット/ネクサス/マジックの効果を受けない”を与える。\nLv2『自分のエンドステップ』\n自分の合体スピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "LM16-06-e1",
+        "kind": "keywordGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "keyword": "superArmor",
+        "target": "ownAll",
+        "combinedFilter": true,
+        "colors": [
+          "purple",
+          "blue"
+        ]
+      },
+      {
+        "id": "LM16-06-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "combined": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "LM16-09",
+    "name": "ファイア＆ウィンド",
+    "type": "magic",
+    "colors": [
+      "red",
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "LM",
+    "limited": false,
+    "effect": "フラッシュ：\nBP5000以下の相手のスピリット/アルティメット1体を破壊する。\nまたは、相手のスピリット/アルティメット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "LM16-09-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "BP5000以下の相手のスピリット/アルティメット1体を破壊",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ],
+                    "maxBp": 5000
+                  }
+                }
+              ]
+            },
+            {
+              "label": "相手のスピリット/アルティメット1体を疲労",
+              "actions": [
+                {
+                  "type": "exhaust",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

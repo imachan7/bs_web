@@ -1745,7 +1745,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `withEventCards`（fn）
 - `withBurstEventCount`（fn）：「このバースト発動時に増えた相手のカード1枚につき」。増えた枚数は宣言に載せて運び、適用の直前に count へ書き換える。
-- `withLifeReducedCount`（fn）：「減ったライフ1つにつき、1枚ドロー」。減った数は eventInfo に載せて運び、適用の直前に draw の count へ書き換える。
+- `withLifeReducedCount`（fn）：「減ったライフ1つにつき〜」。減った数は eventInfo に載せて運び、適用の直前に count へ掛け合わせて書き換える。
 - `withCoresGainedCount`（fn）：「増えたコア1個につき」。増えた数は出来事の引数で運び、適用の直前に count へ掛け合わせて書き換える。
 - `withBoundCount`（fn）：sequence.bindCount で解決開始時に1回だけ数えた値を、actions 内の countCounter:"boundCount" へ展開して運ぶ（BS34-009-…
 - `withEventSubjectCost`（fn）：「破壊されたスピリットのコストと同じ枚数」。コストは eventInfo に載せて運び、適用の直前に discard の count へ書き換える。

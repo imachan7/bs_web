@@ -23,15 +23,20 @@ export function withBurstEventCount(a: EffectAction, n: number | undefined): Eff
     return a
 }
 
-// 「減ったライフ1つにつき、1枚ドロー」。減った数は eventInfo に載せて運び、適用の直前に draw の count へ書き換える。
-// ドローは1回でN枚（draw() を N 回呼ぶと opponentDrewByEffect・ownDrew がN回発揮される。Q22566。BS24-090）
+// 「減ったライフ1つにつき〜」。減った数は eventInfo に載せて運び、適用の直前に count へ掛け合わせて書き換える。
+// countCounter:"lifeReducedThisEvent" を持つ action 一般が対象（draw＝BS24-090、placeCores＝LM16-05-2）。
+// ドローは1回でN枚（draw() を N 回呼ぶと opponentDrewByEffect・ownDrew がN回発揮される。Q22566）
 export function withLifeReducedCount(a: EffectAction, n: number | undefined): EffectAction {
     if (n === undefined) return a
-    if (a.type === "draw" && a.countCounter === "lifeReducedThisEvent") {
+    if ("countCounter" in a && a.countCounter === "lifeReducedThisEvent") {
         const { countCounter: _c, ...rest } = a
-        return { ...rest, count: n }
+        const unit = "count" in a && typeof a.count === "number" ? a.count : 1
+        return { ...rest, count: unit * n } as EffectAction
     }
-    if (a.type === "sequence") return { ...a, actions: a.actions.map((x) => withLifeReducedCount(x, n)) }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withLifeReducedCount(x, n)) }
+    if (a.type === "if") return { ...a, then: withLifeReducedCount(a.then, n), ...(a.else ? { else: withLifeReducedCount(a.else, n) } : {}) }
+    if (a.type === "pay") return { ...a, then: withLifeReducedCount(a.then, n) }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withLifeReducedCount(x, n)) })) }
     return a
 }
 
