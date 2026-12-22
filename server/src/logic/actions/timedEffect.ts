@@ -736,6 +736,9 @@ function resolvePlayerRuleContent(state: GameState, c: Extract<Content, { type: 
         const colors = [...new Set(state.burstEventColors ?? [])]
         return colors.length === 0 ? null : { ...c, rule: { ...c.rule, colors } }
     }
+    if (c.rule.type === "cantUseMagicForPid" && c.rule.colors === "paid") {
+        throw new Error("cantUseMagicForPid: colors:\"paid\" が束縛されないまま timedEffect に渡された")
+    }
     if (c.rule.type !== "cantUseHandCardsForPid" || c.rule.bannedColors !== "last") return c
     const colors = [...new Set(lastMovedOf(state).flatMap((id) => getCard(id).colors))]
     if (colors.length === 0) return null
