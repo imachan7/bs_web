@@ -1,5 +1,1189 @@
 [
   {
+    "cardId": "BSC29-001",
+    "name": "丁未機グロリアス・ラクーン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "メイン【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\n自分のデッキを上から3枚オープンできる。\nその中の系統：「異魔神」を持つブレイヴカード1枚と、系統：「神皇」/「十冠」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットの召喚時』\n手元から召喚したとき、自分の手札にある系統：「異魔神」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "BSC29-001-e1",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "white",
+            "white"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "revealOpen",
+                "count": 3
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                      "cardType": "brave",
+                      "family": "異魔神"
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                      "cardType": "spirit",
+                      "family": [
+                        "神皇",
+                        "十冠"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "trash"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC29-001-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "condition": {
+          "selfSummonedFrom": "tegamoto"
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "count": 1,
+          "dest": "summon",
+          "pay": "free",
+          "optional": true,
+          "pick": {
+            "cardType": "brave",
+            "family": "異魔神"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-002",
+    "name": "庚申師オンコット・マーリン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "十冠",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "メイン【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\n自分のデッキを上から3枚オープンできる。\nその中の系統：「異魔神」を持つブレイヴカード1枚と、系統：「神皇」/「十冠」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n手元から召喚したとき、自分の手札にある系統：「異魔神」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "BSC29-002-e1",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "yellow",
+            "yellow"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "revealOpen",
+                "count": 3
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                      "cardType": "brave",
+                      "family": "異魔神"
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                      "cardType": "spirit",
+                      "family": [
+                        "神皇",
+                        "十冠"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "trash"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC29-002-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "condition": {
+          "selfSummonedFrom": "tegamoto"
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "count": 1,
+          "dest": "summon",
+          "pay": "free",
+          "optional": true,
+          "pick": {
+            "cardType": "brave",
+            "family": "異魔神"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-003",
+    "name": "癸亥坊カラミティ・ウリ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "十冠",
+      "爆蒼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "メイン【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\n自分のデッキを上から3枚オープンできる。\nその中の系統：「異魔神」を持つブレイヴカード1枚と、系統：「神皇」/「十冠」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットの召喚時』\n手元から召喚したとき、自分の手札にある系統：「異魔神」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "BSC29-003-e1",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "blue",
+            "blue"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "revealOpen",
+                "count": 3
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                      "cardType": "brave",
+                      "family": "異魔神"
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                      "cardType": "spirit",
+                      "family": [
+                        "神皇",
+                        "十冠"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "trash"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC29-003-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "condition": {
+          "selfSummonedFrom": "tegamoto"
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "count": 1,
+          "dest": "summon",
+          "pay": "free",
+          "optional": true,
+          "pick": {
+            "cardType": "brave",
+            "family": "異魔神"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-004",
+    "name": "茂上家の晩餐",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分のスピリットが破壊されたとき、相手のネクサス1つを破壊する。\nLv2『自分のアタックステップ』\n自分のスピリットがアタックしたとき、カード名に「蟹」/「カニ」/「ガニ」と入っている相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC29-004-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "destroy",
+          "nexus": "only",
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC29-004-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "nameContains": [
+              "蟹",
+              "カニ",
+              "ガニ"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-005",
+    "name": "黎明",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n系統：「光導」を持つ自分のスピリットすべては、相手のスピリット/アルティメット1体を指定してアタックできる。\nLv2『自分のアタックステップ』\n自分の[光龍騎神サジット・アポロドラゴン]がBPを比べ相手のスピリットだけを破壊したとき、自分の合体しているブレイヴ1つにつき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BSC29-005-e1",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": "光導"
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true
+        }
+      },
+      {
+        "id": "BSC29-005-e2",
+        "kind": "battleWon",
+        "role": "any",
+        "levels": [
+          2
+        ],
+        "turn": "own",
+        "winnerName": "光龍騎神サジット・アポロドラゴン",
+        "action": {
+          "type": "lifeCrush",
+          "dest": "reserve",
+          "count": 1,
+          "countCounter": "ownCombinedBraves"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-006",
+    "name": "コケツにいらずんばコージを得ず",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n自分のスピリットすべては、BP10000以上の相手のスピリット/アルティメット1体を指定してアタックできる。\nLv2『相手のアタックステップ』\n相手によって自分のライフが減ったとき、BP7000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC29-006-e1",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "target": "ownAll",
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true,
+          "targetMinBp": 10000
+        }
+      },
+      {
+        "id": "BSC29-006-e2",
+        "kind": "fieldEvent",
+        "event": "ownLifeDamaged",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 7000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-007",
+    "name": "アイツのカード",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "purple"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\nカード名に「ヴルム」を含む自分のスピリットが召喚されたとき、自分はデッキから2枚ドローできる。\nLv2『自分のドローステップ』\nドローするかわりに、自分のデッキを上から3枚オープンできる。\nその中のカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの上に戻す。",
+    "limitCount": 1,
+    "effects": [
+      {
+        "id": "BSC29-007-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "main",
+        "turn": "own",
+        "optional": true,
+        "subjectFilter": {
+          "nameContains": "ヴルム"
+        },
+        "action": {
+          "type": "draw",
+          "count": 2
+        }
+      },
+      {
+        "id": "BSC29-007-e2",
+        "kind": "step",
+        "step": "draw",
+        "turn": "own",
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "beforeStepAction": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "skipDrawStep"
+            },
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {}
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckTop"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-008",
+    "name": "ぱーぷるとーく",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\nコスト5以上の自分の紫のスピリットがアタックしたとき、相手のスピリットのコア1個を相手のリザーブに置く。\nLv2『自分のエンドステップ』\n自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BSC29-008-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "color": "purple",
+          "cost": {
+            "min": 5
+          }
+        },
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC29-008-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-009",
+    "name": "光と闇の聖剣",
+    "type": "nexus",
+    "colors": [
+      "purple",
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple",
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\n相手のスピリットが合体したとき、その合体スピリットを疲労させる。\nLv2\n自分の合体スピリットが相手によって破壊されたとき、破壊されたスピリットを分離し、そのスピリットだけを手札に戻す。",
+    "effects": [
+      {
+        "id": "BSC29-009-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritCombined",
+        "levels": [
+          1,
+          2
+        ],
+        "subjectSide": "opponent",
+        "action": {
+          "type": "exhaust",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC29-009-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "ownAll",
+        "filter": {
+          "combined": true
+        },
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "toHand": true,
+          "braveStay": "refreshed"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-010",
+    "name": "始まりのカード",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分の[酉の十二神皇ゲイル・フェニックス]を召喚したとき、ボイドからコア3個を自分のスピリットに置く。\nLv2『お互いのアタックステップ』\n自分の[酉の十二神皇ゲイル・フェニックス]がバトルしている間、相手はバーストを発動できない。",
+    "effects": [
+      {
+        "id": "BSC29-010-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "subjectFilter": {
+          "nameIs": "酉の十二神皇ゲイル・フェニックス"
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 3
+        }
+      },
+      {
+        "id": "BSC29-010-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "either",
+          "ownBattler": {
+            "nameIs": "酉の十二神皇ゲイル・フェニックス"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-011",
+    "name": "苦渋の決断",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のドローステップ』\nドローするかわりに、相手のバースト1つを手札に戻すことができる。\nLv2『お互いのアタックステップ』\n自分の緑のスピリットがBPを比べ相手のスピリットだけを破壊したとき、ボイドからコア1個を自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "BSC29-011-e1",
+        "kind": "step",
+        "step": "draw",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "beforeStepAction": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "discard",
+            "from": "burst",
+            "side": "opponent",
+            "dest": "hand",
+            "count": 1
+          },
+          "then": {
+            "type": "skipDrawStep"
+          }
+        }
+      },
+      {
+        "id": "BSC29-011-e2",
+        "kind": "battleWon",
+        "role": "any",
+        "levels": [
+          2
+        ],
+        "winnerColorFilter": "green",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-012",
+    "name": "バトルウサギー先生のバトスピ講座！",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のドローステップ』\nステップ開始時、自分の手札にある黄のスピリットカード1枚を破棄することで、ドローの枚数を+1枚する。\nLv2『自分のアタックステップ』\n自分の黄のスピリットが相手によって破壊されたとき、自分の手札にあるマジックカード1枚を破棄することで、破壊されたスピリット1体を疲労状態で自分のフィールドに残す。",
+    "effects": [
+      {
+        "id": "BSC29-012-e1",
+        "kind": "step",
+        "step": "draw",
+        "beforeStepAction": true,
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "trash",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "color": "yellow"
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BSC29-012-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "ownAll",
+        "filter": {
+          "color": "yellow"
+        },
+        "when": {
+          "byOpponent": true
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "cost": {
+          "handDiscardOne": true,
+          "handDiscardCardType": "magic"
+        },
+        "revived": {
+          "rested": true
+        },
+        "optional": true
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-013",
+    "name": "究極の力",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ』\n相手によって自分のライフが減ったとき、自分のデッキを上から1枚オープンできる。\nそのカードがアルティメットカードのとき、手札に加える。\n他のカードのときは破棄する。\nLv2『自分のアタックステップ』\n自分のアルティメットがアタックしたとき、BP5000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC29-013-e1",
+        "kind": "fieldEvent",
+        "event": "ownLifeDamaged",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "ultimate"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC29-013-e2",
+        "kind": "fieldEvent",
+        "event": "ownUltimateAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 5000
+          }
+        }
+      }
+    ]
+  },
+  {
     "cardId": "BSC29-014",
     "name": "神皇の時計台",
     "type": "nexus",
@@ -75,6 +1259,1040 @@
               "whose": "own",
               "zone": "life"
             }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-015",
+    "name": "クリムゾンストライク",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "メイン：\nこのターンの間、自分のスピリット1体をBP+10000し、“【真・激突】『このスピリットのアタック時』相手のスピリット/アルティメットは、可能ならブロックする”を与える。\nカード名に「ヴルム」と入っている自分のスピリットがいるとき、さらに、自分はデッキから2枚ドローする。\nフラッシュ：\nこのターンの間、スピリット1体をBP+3000する。",
+    "effects": [
+      {
+        "id": "BSC29-015-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "own",
+              "count": 1,
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 10000
+                },
+                {
+                  "type": "keyword",
+                  "keyword": "shinGekitotsu"
+                },
+                {
+                  "type": "grantTrigger",
+                  "trigger": "onAttack",
+                  "action": {
+                    "type": "timedEffect",
+                    "content": [
+                      {
+                        "type": "opponentMustBlock",
+                        "includeUltimate": true,
+                        "shinGekitotsu": true
+                      }
+                    ],
+                    "duration": "battle",
+                    "target": "self"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "nameContains": "ヴルム"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 2
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC29-015-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "both",
+          "count": 1,
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-016",
+    "name": "ビビッとビクトリー!!",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "トラッシュにあるこのマジックカードは、自分の赤のスピリットがBPを比べ相手のスピリットだけを破壊したとき、手札に戻る。\nフラッシュ：\nBP4000以下の相手のスピリット2体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC29-016-e1",
+        "kind": "trashReturnOnBattleWon",
+        "levels": null,
+        "winnerColor": "red"
+      },
+      {
+        "id": "BSC29-016-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "destroy",
+          "count": 2,
+          "filter": {
+            "maxBp": 4000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-017",
+    "name": "ライジングサン",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nBP合計5000まで相手のスピリットを好きなだけ破壊する。\nまたは、相手のネクサス1つを破壊する。\nカード名に「アポロ」と入っている自分のスピリット/アルティメットがいるとき、かわりに、BP合計10000まで相手のスピリットを好きなだけ破壊し、相手のネクサス1つを破壊する。",
+    "effects": [
+      {
+        "id": "BSC29-017-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "nameContains": "アポロ"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "destroy",
+                "count": "any",
+                "budget": {
+                  "by": "bp",
+                  "amount": 10000
+                }
+              },
+              {
+                "type": "destroy",
+                "nexus": "only",
+                "count": 1
+              }
+            ]
+          },
+          "else": {
+            "type": "chooseActionMode",
+            "modes": [
+              {
+                "label": "BP合計5000まで相手のスピリットを好きなだけ破壊する",
+                "actions": [
+                  {
+                    "type": "destroy",
+                    "count": "any",
+                    "budget": {
+                      "by": "bp",
+                      "amount": 5000
+                    }
+                  }
+                ]
+              },
+              {
+                "label": "相手のネクサス1つを破壊する",
+                "actions": [
+                  {
+                    "type": "destroy",
+                    "nexus": "only",
+                    "count": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-018",
+    "name": "勝ちへの固執",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "ultimate",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n系統：「神皇」を持つ相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC29-018-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "family": "神皇"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-019",
+    "name": "大切なもの",
+    "type": "magic",
+    "colors": [
+      "red",
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "メイン：\n自分はデッキから2枚ドローする。\nまたは、自分のトラッシュにあるコスト3以下のスピリットカード1枚を、コストを支払わずに召喚する。\nフラッシュ：\nこのターンの間、スピリット1体をBP+3000する。",
+    "effects": [
+      {
+        "id": "BSC29-019-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "デッキから2枚ドロー",
+              "actions": [
+                {
+                  "type": "draw",
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "label": "トラッシュのコスト3以下のスピリットを召喚",
+              "actions": [
+                {
+                  "type": "moveCards",
+                  "from": "trash",
+                  "count": 1,
+                  "dest": "summon",
+                  "pay": "free",
+                  "pick": {
+                    "cardType": "spirit",
+                    "cost": {
+                      "max": 3
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC29-019-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ],
+          "duration": "turn",
+          "side": "both",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-020",
+    "name": "ヴァイオレットニードル",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n疲労状態のコスト6以下の相手のスピリット/アルティメット1体を破壊する。\nカード名に「魔界七将」と入っている自分のスピリットがいるとき、さらに、相手のスピリット/アルティメットすべてのコア1個ずつを相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BSC29-020-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "nameContains": "魔界七将"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "rested": true,
+                  "cost": {
+                    "max": 6
+                  }
+                }
+              },
+              {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "field"
+                ],
+                "to": "reserve",
+                "target": "all",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            ]
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ],
+              "rested": true,
+              "cost": {
+                "max": 6
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-021",
+    "name": "卯咲ウサギの試練",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、自分の手札にある効果名に「神速」を含む効果を持つスピリットカードを召喚するとき、そのコストを4にできる。\nこの効果は、メインステップで使えない。",
+    "effects": [
+      {
+        "id": "BSC29-021-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "mainForbidden": true,
+        "action": {
+          "type": "lendSelfThisTurn"
+        }
+      },
+      {
+        "id": "BSC29-021-e2",
+        "kind": "grantedOptionalSummonCost",
+        "levels": null,
+        "setTo": 4
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-022",
+    "name": "エメラルドブレス",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット1体を疲労させる。\nその後、自分の[剣王獣ビャク・ガロウ]がいるとき、疲労状態の相手のスピリット/アルティメットすべてを手札に戻す。",
+    "effects": [
+      {
+        "id": "BSC29-022-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "nameIs": "剣王獣ビャク・ガロウ"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "count": 1,
+                "all": true,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "rested": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-023",
+    "name": "ズバッとビシッと大勝利!!",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "トラッシュにあるこのマジックカードは、自分の緑のスピリットがBPを比べ相手のスピリットだけを破壊したとき、手札に戻る。\nフラッシュ：\n疲労状態の相手のスピリット/アルティメット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "BSC29-023-e1",
+        "kind": "trashReturnOnBattleWon",
+        "levels": null,
+        "winnerColor": "green"
+      },
+      {
+        "id": "BSC29-023-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "rested": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-024",
+    "name": "親子の絆",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nこのバトルが終了したとき、アタックステップを終了する。\n自分の[未の十二神皇グロリアス・シープ]がいるとき、かわりに、このバトルが終了したとき、アタックステップを終了し、ボイドからコア1個を自分のライフに置く。",
+    "effects": [
+      {
+        "id": "BSC29-024-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "nameIs": "未の十二神皇グロリアス・シープ"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "endAttackStepAfterBattle"
+              },
+              {
+                "type": "atBattleEnd",
+                "action": {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "life",
+                  "count": 1
+                }
+              }
+            ]
+          },
+          "else": {
+            "type": "endAttackStepAfterBattle"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-025",
+    "name": "ホワイトリターン",
+    "type": "magic",
+    "colors": [
+      "white",
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット1体を手札に戻す。\nまたは、相手のスピリット1体を疲労させる。\nその後、自分のカード名：「終焉の騎神ラグナ・ロック」がいるとき、自分のスピリットすべてを回復し、相手のスピリットすべてを疲労させる。",
+    "effects": [
+      {
+        "id": "BSC29-025-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "相手のスピリット1体を手札に戻す",
+                  "actions": [
+                    {
+                      "type": "return",
+                      "to": "hand",
+                      "count": 1
+                    }
+                  ]
+                },
+                {
+                  "label": "相手のスピリット1体を疲労させる",
+                  "actions": [
+                    {
+                      "type": "exhaust",
+                      "count": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "nameIs": "終焉の騎神ラグナ・ロック"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "refresh",
+                    "all": true
+                  },
+                  {
+                    "type": "exhaust",
+                    "all": true
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-026",
+    "name": "減点",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、相手のスピリット/アルティメット1体をBP-2000する。\nこの効果でBP0になったスピリット/アルティメットを手札に戻す。",
+    "effects": [
+      {
+        "id": "BSC29-026-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 2000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-027",
+    "name": "イエローホールド",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "カード名に「天使長」と入っている自分のスピリットがいるとき、手札/手元にあるこのマジックカードのコストを3として扱う。\nフラッシュ：\n相手のスピリット/アルティメット1体を指定する。\nこのターンの間、そのスピリット/アルティメットはアタック/ブロックできない。",
+    "effects": [
+      {
+        "id": "BSC29-027-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "scope": "self",
+        "setTo": 3,
+        "zones": [
+          "hand",
+          "tegamoto"
+        ],
+        "condition": {
+          "ownFieldNameAtLeast": {
+            "nameContains": "天使長",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BSC29-027-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "opponent",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "content": [
+            {
+              "type": "cantAttack"
+            },
+            {
+              "type": "cantBlock"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-028",
+    "name": "ブルーインパクト",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "メイン：\n最もコストの低い相手のスピリット/アルティメット1体を破壊する。\n自分の[巨人大帝アレクサンダー]がいるとき、さらに、自分のトラッシュにあるネクサスカード3枚までをコストを支払わずに配置できる。\nフラッシュ：\nこのターンの間、スピリット1体をBP+3000する。",
+    "effects": [
+      {
+        "id": "BSC29-028-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "nameIs": "巨人大帝アレクサンダー"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "destroy",
+                "count": 1,
+                "lowestCost": true,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              },
+              {
+                "type": "deployNexus",
+                "from": "trash",
+                "count": 3,
+                "optional": true
+              }
+            ]
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "lowestCost": true,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BSC29-028-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ],
+          "duration": "turn",
+          "side": "both",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-029",
+    "name": "お告げ",
+    "type": "magic",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "メイン：\n自分のデッキを上から5枚オープンする。\nその中のカード名に「十二神皇」と入ったスピリットカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nフラッシュ：\nこのターンの間、スピリット1体をBP+2000する。",
+    "effects": [
+      {
+        "id": "BSC29-029-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 5
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "nameIncludes": "十二神皇"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC29-029-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 2000
+            }
+          ],
+          "duration": "turn",
+          "side": "both",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-030",
+    "name": "・・・",
+    "type": "magic",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "green",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nスピリット/アルティメットすべてを疲労させる。",
+    "effects": [
+      {
+        "id": "BSC29-030-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "exhaust",
+          "all": true,
+          "anySide": true,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
           }
         }
       }
