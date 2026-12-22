@@ -51,6 +51,7 @@ export interface BoardPlayer {
     onceByNameUsed?: Record<string, number>
     onceByNameUsedCount?: Record<string, { turn: number; count: number }>
     payAssistUsedThisTurn?: string[] // payAssistByExhaust の oncePerTurn の消費記録（発生源の instanceId）
+    lifeGuardTurnTotalUsed?: Record<string, number> // lifeGuard per:"turnTotal" の消費記録（効果の id）
     tempHandKeywordGrants?: { cardId: string; keyword: Keyword }[]
     // ソウルコアの居場所（26系。公開情報。コア数値には含まれない。docs/design/SOULCORE.md）
     soulCore?: SoulCoreLocation | null

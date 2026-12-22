@@ -94,6 +94,8 @@ function countGates(node: unknown): number {
         if (obj["kind"] === "summonConditionIgnore" && obj["exhaustSelf"] === true) n++
         // freeSummonFromHand の returnAttackerAsCost（BS34-XX02-1）は確認待ちで断れる
         if (obj["kind"] === "freeSummonFromHand" && obj["returnAttackerAsCost"] === true) n++
+        // trashReturnAtStep の then（BS39-073-1）は stepTriggers.ts が pay（手札に戻すのをコスト、then を効果）で解決する
+        if (obj["kind"] === "trashReturnAtStep" && obj["then"] !== undefined) n++
     }
     if (typeof obj["keyword"] === "string" && GATE_KEYWORDS.has(obj["keyword"])) n++
     for (const k of GATE_PARAMS) if (obj[k] !== undefined) n++
