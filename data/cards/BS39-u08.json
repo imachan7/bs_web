@@ -1,0 +1,500 @@
+[
+  {
+    "cardId": "BS39-023",
+    "name": "辛騎士クラウン・クレイン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "十冠",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\n自分が効果名に「神速」と入っている効果を持つスピリットカードを召喚するとき、相手のスピリット1体を疲労させる。\nこの効果で疲労させたスピリットのコスト1につき、召喚するスピリットカードのコストを-1する。\nLv2･Lv3『このスピリットのアタック時』\nボイドからコア2個を自分のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS39-023-e1",
+        "kind": "summonPrelude",
+        "scope": "field",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "pick": {
+          "cardType": "spirit",
+          "keywordNameContains": "神速"
+        },
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        },
+        "reduceBy": {
+          "kind": "targetCost",
+          "perCost": 1
+        }
+      },
+      {
+        "id": "BS39-023-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-035",
+    "name": "ハムタン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "漂精",
+      "歌鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n自分のスピリットすべてのコアの数は、相手によってLv1コストより少なくならない。\nLv1･Lv2･Lv3『相手のアタックステップ』\nコスト3以下の相手のスピリットがアタックしたとき、ボイドからコア1個を自分のライフに置く。",
+    "effects": [
+      {
+        "id": "BS39-035-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "coreFloorByCost",
+          "ownOnly": true,
+          "byOpponentOnly": true
+        }
+      },
+      {
+        "id": "BS39-035-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "subjectSide": "opponent",
+        "subjectFilter": {
+          "cost": {
+            "max": 3
+          }
+        },
+        "selfMode": "source",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-037",
+    "name": "壬の道化チンチラー",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "十冠",
+      "道化",
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット1体をデッキの下に戻すことで、相手のトラッシュにあるスピリットカード1枚を、コストを支払わずに召喚する。\nただし、召喚するときのコアの移動は相手が行う。\nLv1･Lv2･Lv3『相手によるこのスピリットの消滅/破壊時』\n自分の手札にある黄のスピリットカード1枚を破棄することで、このスピリットは手札に戻る。",
+    "effects": [
+      {
+        "id": "BS39-037-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 1
+          },
+          "then": {
+            "type": "moveCards",
+            "side": "opponent",
+            "from": "trash",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS39-037-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "self",
+        "optional": true,
+        "when": {
+          "byOpponent": true
+        },
+        "alsoOnVanishByOpponent": true,
+        "cost": {
+          "handDiscardOne": true,
+          "handDiscardCardType": "spirit",
+          "handDiscardColor": "yellow"
+        },
+        "revived": {
+          "toHand": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-038",
+    "name": "美食の妖精ドルチェ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚/破壊時』\n自分のトラッシュにある系統：「漂精」を持つスピリットカード1枚を手札に戻す。\nLv2\nフラッシュ『自分のアタックステップ』\n系統：「漂精」を持つ自分のスピリット1体を手札に戻すことで、手札に戻したスピリットのコスト以下の相手のスピリット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "BS39-038-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "family": "漂精"
+          }
+        }
+      },
+      {
+        "id": "BS39-038-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "family": "漂精"
+          }
+        }
+      },
+      {
+        "id": "BS39-038-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "side": "own",
+            "to": "hand",
+            "count": 1,
+            "filter": {
+              "family": "漂精"
+            }
+          },
+          "then": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "filter": {
+              "maxCostAsPaid": true
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-040",
+    "name": "火龍果ピタージャ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 10,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 14000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このスピリットカードを召喚するとき、系統：「漂精」を持つ自分のスピリット5体までを好きなだけ破壊できる。\nこの効果で破壊したスピリット1体につき、このスピリットカードのコストを-2する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、自分のトラッシュにある系統：「漂精」を持つスピリットカード1枚を手札に戻すことで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS39-040-e1",
+        "kind": "summonPrelude",
+        "scope": "self",
+        "levels": null,
+        "action": {
+          "type": "destroy",
+          "side": "own",
+          "count": 5,
+          "upTo": true,
+          "filter": {
+            "family": "漂精"
+          }
+        },
+        "reduceBy": {
+          "kind": "perCount",
+          "amount": 2
+        }
+      },
+      {
+        "id": "BS39-040-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "hand",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "family": "漂精"
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS39-040-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "hand",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "family": "漂精"
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  }
+]
