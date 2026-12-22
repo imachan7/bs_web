@@ -6,10 +6,12 @@ import { card } from "../cardDb"
 import { effectiveCost, summonSurcharge } from "../cost"
 import { entryActive } from "./effectStop"
 import { exhaustBoardResistance, spiritExhaustDenial, type ExhaustCause } from "./exhaustGate"
-import { battlers, cardMatchesSummonPick, currentLevel, effectSources, instBaseCost, instColors } from "./level"
+import { battlers, cardMatchesSummonPick, currentLevel, effectSources, instBaseCost, instColors, isTrashCardProtected } from "./level"
 import { untargetableAgainst } from "./resistance"
 import { destroyDenial, ownSideDestroyCandidates, pickEnemyCandidates, targetableSpirits } from "./targetCandidates"
 import { matchesTarget } from "./targetFilter"
+import { handGainDenial } from "./handGate"
+import { matchesPick } from "./cardPick"
 
 export type { SummonPreludeTarget }
 export type SummonPreludeEffect = Extract<EffectDef, { kind: "summonPrelude" }>
@@ -25,7 +27,7 @@ export type SummonPreludeSpec = {
     sourceInstanceId: string | null
     sourceCardId: string
     sourceName: string
-    op: "destroy" | "exhaust"
+    op: "destroy" | "exhaust" | "moveCards"
     side: "own" | "opponent"
     candidateIds: string[]
     minCount: number
@@ -213,6 +215,38 @@ export function summonPreludeSpecs(board: Board, pid: PlayerId, cardId: string):
                 effect,
                 prompt: `${sourceName}：疲労させる${sideLabel}のスピリットを選んでください（${countLabel}）`,
             })
+        } else if (action.type === "moveCards") {
+            // トラッシュから手札へ戻す形だけ（BSC26-018）。候補はトラッシュの位置で運ぶ（同名複数を区別する）
+            if (action.from !== "trash" || action.dest !== "hand") {
+                throw new Error(`未対応の summonPrelude moveCards: ${action.from} -> ${action.dest}`)
+            }
+            // 手札を増やせない・トラッシュから戻せないときは「ことで」が成り立たないので選ばせない
+            if (handGainDenial(board, { pid, from: "trash", cause: "effect", srcColors: card(sourceCardId).colors }) !== null) continue
+            const trash = board.players[pid].trashCards
+            const candidates = trash.flatMap((cardId, i) =>
+                matchesPick(cardId, action.pick, undefined, sourceCardId, board, pid) && !isTrashCardProtected(cardId, board, pid)
+                    ? [`trash:${i}`]
+                    : [],
+            )
+            if (candidates.length === 0) continue
+            const rawMax = typeof action.count === "number" ? action.count : candidates.length
+            const maxCount = Math.min(rawMax, candidates.length)
+            const optional = action.upTo === true
+            specs.push({
+                effectId: effect.id,
+                sourceInstanceId,
+                sourceCardId,
+                sourceName,
+                op: "moveCards",
+                side: "own",
+                candidateIds: candidates,
+                minCount: optional ? 0 : maxCount,
+                maxCount,
+                optional,
+                reduceBy: effect.reduceBy,
+                effect,
+                prompt: `${sourceName}：手札に戻すトラッシュのカードを選んでください（${optional ? `${rawMax}枚まで` : `${maxCount}枚`}）`,
+            })
         } else {
             throw new Error(`未対応の summonPrelude action.type: ${action.type}`)
         }
@@ -251,16 +285,16 @@ export function validateSummonPreludeTargets(
     for (const spec of specs) {
         const ids = preludeTargetOf(spec, targets)
         if (ids.length < spec.minCount) {
-            return `${spec.sourceName}：対象を${spec.minCount}体選んでください`
+            return `${spec.sourceName}：対象を${spec.minCount}${spec.op === "moveCards" ? "枚" : "体"}選んでください`
         }
         if (ids.length > spec.maxCount) {
-            return `${spec.sourceName}：選べる対象は${spec.maxCount}体までです`
+            return `${spec.sourceName}：選べる対象は${spec.maxCount}${spec.op === "moveCards" ? "枚" : "体"}までです`
         }
         const seen = new Set<string>()
         for (const id of ids) {
             if (seen.has(id)) return "同じスピリットを重複して指定しています"
             seen.add(id)
-            if (!spec.candidateIds.includes(id)) return "指定したスピリットはこの効果の対象にできません"
+            if (!spec.candidateIds.includes(id)) return spec.op === "moveCards" ? "指定したカードはこの効果の対象にできません" : "指定したスピリットはこの効果の対象にできません"
             if (spec.op === "destroy" && spec.side === "own") {
                 if (ownDestroySeen.has(id)) return "同じスピリットを重複して破壊対象に指定しています"
                 ownDestroySeen.add(id)
