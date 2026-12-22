@@ -405,6 +405,16 @@ export interface PendingChoice {
         coBlockerInstanceId?: string
         soulAnswers: boolean[]
     }
+    blockDiscardPick?: {
+        // ブロックの追加コスト（blockCost discardHand／discardMagic。BS13-047・BS26-015ほか）で破棄する手札を選ぶ待ち。
+        // **action は解決しない**。選んだ手札を pickedHandIndices に足して finishBlockDeclaration をやり直す
+        blockerPid: PlayerId
+        instanceId: string
+        directed: boolean
+        coBlockerInstanceId?: string
+        soulAnswers: boolean[]
+        pickedHandIndices: number[]
+    }
     attackEffectsToll?: {
         // BS20-072 Lv2：アタックした側がリザーブのコア1個をトラッシュに置くかの確認待ち。**action は解決しない**。
         // 応答後に resolveAttackDeclared をやり直す（2026-11-05 ユーザー確認：アタッカーの『アタック時』より先に聞く）

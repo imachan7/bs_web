@@ -200,6 +200,7 @@ export interface PayingState {
     folded?: boolean // スマホで支払いの欄をたたんでいるか（場からコアを取るときに自分の場を隠さない。#962）
     // 代替コスト（コア以外での支払い）。1つにつきコスト1が減る
     discardHandIndices: number[] // 破棄する手札のindex（BS08ビクティム。スピリット召喚のみ）
+    extraDiscardHandIndices?: number[] // kind:"summonExtraDiscard"（X13-12）の追加コストで破棄する手札のindex
     millPay: number // デッキ破棄で払う枚数（BS04栄光の表彰台。ネクサス配置のみ）
     // kind:"payAssistByExhaust"（BS16-021）：疲労させて召喚コストの一部を肩代わりする自分のスピリット
     // （【神速】召喚のみ。任意で選ぶ。省略/空配列＝使わない）
@@ -417,4 +418,13 @@ export function payingMillDeckCountAffordable(view: GameView, paying: PayingStat
     const minPlace = paying.braveTargetInstanceId !== undefined ? 0 : summonMinCores(view, view.you, card)
     const totalCores = view.players[view.you].reserve + payableFieldCores(view, cardId, paying.fromTegamoto === true ? "tegamoto" : "hand")
     return totalCores >= cost + minPlace
+}
+
+// kind:"summonExtraDiscard"（X13-12）：召喚の追加コストで破棄できる手札。exceptIndex＝召喚するカード自身（手札から出すとき）
+export function summonExtraDiscardPlan(view: GameView, card: CardData, exceptIndex: number | null): { count: number; eligible: number[] } | null {
+    const extra = card.effects.find((e) => e.kind === "summonExtraDiscard")
+    if (extra?.kind !== "summonExtraDiscard") return null
+    const eligible = (view.players[view.you].hand ?? []).flatMap((id, i) =>
+        i !== exceptIndex && (extra.cardType === undefined || master(id).type === extra.cardType) ? [i] : [])
+    return { count: extra.count, eligible }
 }

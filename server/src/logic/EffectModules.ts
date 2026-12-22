@@ -1695,6 +1695,7 @@ export function resolveAction(
     // 起導で発動したバースト効果の追跡 id（バースト効果の解決中だけ引き継ぐ。BSC21-X01-2）
     burstTrackId?: string,
     chosenOrder?: string[],
+    paySoulCoreFromReserve?: boolean,
 ): void {
     // 召喚時効果を発揮した印。pay は払えないと発動していないので、確認を済ませたか払った時点で付ける（pay.ts）
     // summonSequence は召喚の手順の続き（内部専用）で、召喚時効果の発揮ではない
@@ -1791,6 +1792,7 @@ export function resolveAction(
         chosenCardIndex,
         chosenOrder,
         paySources,
+        ...(paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve } : {}),
         usedVia: activeUsedVia,
         paidWithSoulCore,
         soulCoreAtLeave,

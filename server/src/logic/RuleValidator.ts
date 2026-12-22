@@ -92,12 +92,6 @@ import { effectCostDiscountNexus, unpayablePayReason } from "./actions/pay"
 import { magicTargetMissing } from "./magic/targetRequirement"
 import { checkHandFlashTimingError, checkMainTimingError, handAbilityTimingError, magicUseTiming } from "../../../shared/magicTiming"
 
-
-
-
-
-
-
 export function checkMainTiming(state: GameState, pid: PlayerId): string | null {
     return checkMainTimingError(state, pid)
 }
@@ -145,7 +139,7 @@ export function validatePaySources(
         if (src.count < 1) return "支払うコア数が不正です"
         // 案B-inside: coresには[ソウルコア]が含まれる。[ソウルコア]込みの指定なら全コア、
         // そうでなければ[ソウルコア]を差し引いた通常コア数が支払い上限
-        const capacity = src.includeSoulCore === true ? inst.cores : inst.cores - (soulCoreOnInstance(player, src.instanceId) ? 1 : 0)
+        const capacity = src.includeSoulCore === true || src.soulCoreToMaintain === true ? inst.cores : inst.cores - (soulCoreOnInstance(player, src.instanceId) ? 1 : 0)
         if (src.count > capacity) return "支払い元のコアが足りません"
         if (sourceKeep !== undefined && src.instanceId === sourceKeep.instanceId && inst.cores - src.count < sourceKeep.keepCores) return "このスピリットのコアは、レベルを維持できる数を下回って使うことはできません"
         // 「コアを取り除けない」は**プレイヤーの操作でも取り除けない**
@@ -1120,18 +1114,22 @@ export function validateDetachBrave(
     braveInstanceId: string,
     paySources?: PaySource[],
     hostInstanceId?: string,
+    placeSoulCoreFromReserve?: boolean,
 ): string | null {
     const timing = checkMainTiming(state, pid)
     if (timing) return timing
     const denial = detachBraveDenial(state, pid, braveInstanceId, hostInstanceId)
     if (denial) return denial
     const brave = state.players[pid].field.combinedBraves.find((b) => b.instanceId === braveInstanceId)!
-    // 分離は「置くコア」だけの支払い。[ソウルコア]はコスト（→トラッシュ）としてのみ使えるため含められない
+    // 分離は「置くコア」だけの支払い。includeSoulCore（コスト用→トラッシュ）は使えず、置くコア（placeSoulCoreFromReserve／soulCoreToMaintain）だけ使える
     if (paySources?.some((s) => s.includeSoulCore === true)) return "[ソウルコア]はコストとしてのみ支払えます"
     // 片方だけ外して合体継続するときは、スピリット状態にならないので置くコアは要らない
     const hostCount = battlers(state.players[pid]).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId)).length
     const need = hostInstanceId !== undefined && hostCount > 1 ? 0 : braveKeepCores(brave)
-    return validatePaySources(state, pid, need, paySources)
+    if ((placeSoulCoreFromReserve === true || paySources?.some((s) => s.soulCoreToMaintain === true)) && need < 1) {
+        return "維持コアを置かないため[ソウルコア]を置くコアに使えません"
+    }
+    return validatePaySources(state, pid, need, paySources, placeSoulCoreFromReserve === true)
 }
 
 export function validateMoveCore(
@@ -1190,6 +1188,7 @@ export function validateAwaken(
     instanceId: string,
     fromInstanceId: string,
     count: number,
+    includeSoulCore?: boolean,
 ): string | null {
     if (!state.isFlashTiming) return "フラッシュタイミングではありません"
     if (state.battle && pid !== state.priorityPlayer) {
@@ -1209,11 +1208,15 @@ export function validateAwaken(
             return "リザーブから【覚醒】できる効果がありません"
         }
         if (player.reserve < count) return "リザーブのコアが足りません"
+        if (includeSoulCore === true && !soulCoreInReserve(player)) return "リザーブに[ソウルコア]がありません"
+        if (includeSoulCore === false && normalReserveOf(player) < count) return "リザーブの通常コアが足りません"
         return null
     }
     const from = findSpirit(player, fromInstanceId)
     if (!from) return "コアの移動元スピリットが見つかりません"
     if (from.cores < count) return "移動元のコアが足りません"
+    if (includeSoulCore === true && !soulCoreOnInstance(player, from.instanceId)) return "移動元に[ソウルコア]がありません"
+    if (includeSoulCore === false && normalCoresOn(player, from) < count) return "移動元の通常コアが足りません"
     if (coreRemovalAllowed(state, { ownerPid: pid, target: from, amount: count, cause: "effect", actorPid: pid }) < count) return "そのスピリットのコアは取り除けません"
     return null
 }
