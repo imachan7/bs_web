@@ -857,7 +857,7 @@ function zoneCardNameIs(board: Board, cardData: CardData, name: string): boolean
 // 場の形は発生源が有効になった時点と入った時点の遅い方なので、場の形が必ず後か同時。よって
 // 場の形があればそれを使い、無ければ自身形を使う（#1138 承認）。同時の場合のターンプレイヤー
 // 選択（Q5280）は未対応で場の形を採る（既知の制限）
-export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, zone: "hand" | "trash" | "deck"): number | undefined {
+export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, zone: "hand" | "tegamoto" | "trash" | "deck"): number | undefined {
     let selfResult: number | undefined
     let fieldResult: number | undefined
     const takeSelf = (v: number): void => {
@@ -969,7 +969,7 @@ export function costSetOverride(
     pid: PlayerId,
     cardData: CardData,
     fromHand = true,
-    origin?: "deck" | "trash", // デッキ（オープン中を含む）から出すときだけ "deck"（F2。BS30-005-1）、トラッシュから出すときだけ "trash"（F6）。origin が出どころの正で、fromHand より優先する
+    origin?: "deck" | "trash" | "tegamoto", // デッキ（オープン中を含む）から出すときだけ "deck"（F2。BS30-005-1）、トラッシュから出すときだけ "trash"（F6）、手元から出すときだけ "tegamoto"（BSC29-027-1）。origin が出どころの正で、fromHand より優先する
 ): number | undefined {
     let result: number | undefined
     const zone = origin ?? (fromHand ? "hand" : "other")
@@ -1045,7 +1045,7 @@ export function costSetOverride(
     }
     // 手札／トラッシュから出すときは、その場所にある間の置換も総コスト決定に合流する
     // （置換後の値からさらに軽減できる既存の順序のまま）
-    if (zone === "hand" || zone === "trash") {
+    if (zone === "hand" || zone === "trash" || zone === "tegamoto") {
         const asZone = zoneCardCostAs(board, pid, cardData, zone)
         if (asZone !== undefined && (result === undefined || asZone < result)) result = asZone
     }
@@ -1290,7 +1290,9 @@ export function effectiveCost(
     // コスト置換（BS05パントマイスター／ゴッドスピード等「コストを◯にする」）は①で総コストを決めるだけなので、
     // **置換したコストからさらに軽減できる**（2026-09-16 ユーザー確定。以前は置換すると軽減を一切適用しなかった）
     // 軽減の前に足すコスト増（beforeReduction:true。「コスト+1する」＝軽減で打ち消せる。BS15共通器：虚神）
-    const setOrigin = origin === "deck" || origin === "trash" ? origin : undefined
+    // 手元から使うマジックは呼び出し元ごとに origin が揺れる（fromHand:false で origin 無しがある）ので、ここで1回だけ手元と見なす
+    const zoneOrigin = origin ?? (isMagicUse && !fromHand ? "tegamoto" : undefined)
+    const setOrigin = zoneOrigin
     const flashZone = origin === "tegamoto" ? "tegamoto" : "hand"
     // flashSummonFromHand payment:"free"（BS35-033）：召喚コストは0だが余分コスト（螺旋の塔等）は払う（確定規則133行）
     if (fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") && isFlashFreeSummon(board, pid, cardData.cardId, flashZone)) {
@@ -1299,7 +1301,7 @@ export function effectiveCost(
     const flashCostAs = fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") ? flashSummonCostAs(board, pid, cardData, flashZone) : undefined
     const baseCost = Math.max(0, (costOverride ?? flashCostAs ?? selfSetCost(board, pid, cardData, viaSoryo) ?? costSetOverride(board, pid, cardData, fromHand, setOrigin) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand && origin === undefined))
     // トラッシュから使うマジックは fromHand:true で origin:"trash" が来るため、出どころを優先する
-    const zone = origin ?? (fromHand ? "hand" : "other")
+    const zone = zoneOrigin ?? (fromHand ? "hand" : "other")
     const millSpec = millDeckCount > 0 ? selfMillDeckSpec(board, pid, cardData, viaSoryo, zone) : null
     const millAdjust = millSpec ? millDeckCount * millSpec.per : 0
     const totalCost = Math.max(0, baseCost + costModTotal(board, pid, cardData, true, zone, isMagicUse, effectSummon) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo) + millAdjust)
@@ -1423,7 +1425,7 @@ export function isOriginalSummonCost(
     if (costOverride !== undefined || millDeckCount > 0) return false
     const flashZone = origin === "tegamoto" ? "tegamoto" : "hand"
     if (fromHand && (origin === undefined || origin === "tegamoto") && isFlashFreeSummon(board, pid, cardData.cardId, flashZone)) return false
-    const setOrigin = origin === "deck" || origin === "trash" ? origin : undefined
+    const setOrigin = origin
     const flashCostAs = fromHand && (origin === undefined || origin === "tegamoto") ? flashSummonCostAs(board, pid, cardData, flashZone) : undefined
     if (flashCostAs !== undefined || selfSetCost(board, pid, cardData, viaSoryo) !== undefined || costSetOverride(board, pid, cardData, fromHand, setOrigin) !== undefined) return false
     if (handCostDelta(board, pid, cardData, fromHand && origin === undefined) !== 0) return false

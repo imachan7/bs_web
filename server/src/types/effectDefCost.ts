@@ -186,7 +186,7 @@ export type EffectDefCost =
           colorFilter?: Color // 対象カードの色
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 持ち主基準のステップ・turn条件
           fromHandOnly?: true // 「手札にある」カードの召喚だけ（トラッシュ・デッキからの召喚には効かない）
-          zones?: ("hand" | "deck" | "trash")[] // 置き換えが効くゾーン。未指定は全ゾーン（従来どおり）。BS30-005-1（Q5196：デッキからオープンされた札もコスト4で召喚できる）。"hand"／"trash" はその場所にある間の置換で、読みは shared/cost.ts の zoneCardCostAs 1か所（召喚コストだけでなく、その場所にある間のコストを見る判定すべて。F6・BS31-095-2）
+          zones?: ("hand" | "tegamoto" | "deck" | "trash")[] // 置き換えが効くゾーン。未指定は全ゾーン（従来どおり）。BS30-005-1（Q5196：デッキからオープンされた札もコスト4で召喚できる）。"hand"／"trash" はその場所にある間の置換で、読みは shared/cost.ts の zoneCardCostAs 1か所（召喚コストだけでなく、その場所にある間のコストを見る判定すべて。F6・BS31-095-2）
           keywordFilter?: Keyword // 対象カードが静的に持つキーワード
           costFilter?: { max?: number; min?: number } // 対象カードの元コストの範囲
           nameContains?: string // 対象カードのカード名にこの文字列を含むもののみ

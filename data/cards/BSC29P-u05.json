@@ -1,0 +1,762 @@
+[
+  {
+    "cardId": "BSC29-012",
+    "name": "バトルウサギー先生のバトスピ講座！",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のドローステップ』\nステップ開始時、自分の手札にある黄のスピリットカード1枚を破棄することで、ドローの枚数を+1枚する。\nLv2『自分のアタックステップ』\n自分の黄のスピリットが相手によって破壊されたとき、自分の手札にあるマジックカード1枚を破棄することで、破壊されたスピリット1体を疲労状態で自分のフィールドに残す。",
+    "effects": [
+      {
+        "id": "BSC29-012-e1",
+        "kind": "step",
+        "step": "draw",
+        "beforeStepAction": true,
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "trash",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "color": "yellow"
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BSC29-012-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "ownAll",
+        "filter": {
+          "color": "yellow"
+        },
+        "when": {
+          "byOpponent": true
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "cost": {
+          "handDiscardOne": true,
+          "handDiscardCardType": "magic"
+        },
+        "revived": {
+          "rested": true
+        },
+        "optional": true
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-026",
+    "name": "減点",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、相手のスピリット/アルティメット1体をBP-2000する。\nこの効果でBP0になったスピリット/アルティメットを手札に戻す。",
+    "effects": [
+      {
+        "id": "BSC29-026-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 2000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-027",
+    "name": "イエローホールド",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "カード名に「天使長」と入っている自分のスピリットがいるとき、手札/手元にあるこのマジックカードのコストを3として扱う。\nフラッシュ：\n相手のスピリット/アルティメット1体を指定する。\nこのターンの間、そのスピリット/アルティメットはアタック/ブロックできない。",
+    "effects": [
+      {
+        "id": "BSC29-027-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "scope": "self",
+        "setTo": 3,
+        "zones": [
+          "hand",
+          "tegamoto"
+        ],
+        "condition": {
+          "ownFieldNameAtLeast": {
+            "nameContains": "天使長",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BSC29-027-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "opponent",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "content": [
+            {
+              "type": "cantAttack"
+            },
+            {
+              "type": "cantBlock"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "LM16-07",
+    "name": "茂上家の休日",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "LM",
+    "limited": false,
+    "effect": "Lv1･Lv2『このネクサスの配置時』\n自分のライフが5以下のとき、ボイドからコア1個ずつを自分と相手のリザーブに置く。\nLv2\n自分のスピリットすべてをBP+2000する。",
+    "effects": [
+      {
+        "id": "LM16-07-e1",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "ownLifeAtMost": 5
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "side": "both",
+          "count": 1
+        }
+      },
+      {
+        "id": "LM16-07-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "amount": 2000
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "LM16-D01",
+    "name": "［聖剣の乙女］レイ・オーバ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R,LM",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ/セイクリッドソーズ】\nLv1･Lv2･Lv3『自分のアタックステップ』\n【シャイニーハーツ】か【セイクリッドソーズ】を持つ自分のスピリットすべては、BP10000以下の相手のスピリットからブロックされない。\nLv2･Lv3『このスピリットのアタック時』\nカード名の異なる【セイクリッドソーズ】を持つ自分のスピリットが5体以上いるとき、相手のスピリット5体をデッキの下に戻す。",
+    "team": [
+      "シャイニーハーツ",
+      "セイクリッドソーズ"
+    ],
+    "effects": [
+      {
+        "id": "LM16-D01-e1",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "anyOf": [
+            {
+              "team": "シャイニーハーツ"
+            },
+            {
+              "team": "セイクリッドソーズ"
+            }
+          ]
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "kinds": [
+             "spirit"
+            ],
+            "maxBp": 10000
+          }
+        }
+      },
+      {
+        "id": "LM16-D01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownDistinctNameSpirits": {
+                "team": "セイクリッドソーズ"
+              }
+            },
+            "atLeast": 5
+          },
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "LM16-D02",
+    "name": "［聖剣の乙女］グリーフィア・ダルク",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R,LM",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ/セイクリッドソーズ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n【セイクリッドソーズ】を持つ自分のスピリット1体につき、相手のスピリット1体を手札に戻す。\nこの効果で手札に戻したスピリット1体につき、ボイドからコア1個をこのスピリットに置く。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nこのターンの間、相手のスピリットすべてをBP-3000する。",
+    "team": [
+      "シャイニーハーツ",
+      "セイクリッドソーズ"
+    ],
+    "effects": [
+      {
+        "id": "LM16-D02-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "countCounter": {
+                "ownSpirits": {
+                  "team": "セイクリッドソーズ"
+                }
+              }
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1,
+              "countCounter": "lastMoved"
+            }
+          ]
+        }
+      },
+      {
+        "id": "LM16-D02-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "opponent",
+          "all": true,
+          "content": [
+            {
+              "type": "bp",
+              "amount": -3000
+            }
+          ]
+        }
+      },
+      {
+        "id": "LM16-D02-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "opponent",
+          "all": true,
+          "content": [
+            {
+              "type": "bp",
+              "amount": -3000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "LM16-D03",
+    "name": "［聖剣の乙女］ネイ・ランテイル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R,LM",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック/セイクリッドソーズ】\n手札にあるこのカードは、【トワイライトゴシック】か【セイクリッドソーズ】を持つ自分のスピリットが相手によって破壊されたとき、コストを支払わずに召喚できる。\nLv2『このスピリットのアタック時』\n自分の手札にある【トワイライトゴシック】か【セイクリッドソーズ】を持つコスト7以下のスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "team": [
+      "トワイライトゴシック",
+      "セイクリッドソーズ"
+    ],
+    "effects": [
+      {
+        "id": "LM16-D03-e1",
+        "kind": "freeSummonFromHand",
+        "event": "ownSpiritDestroyed",
+        "levels": null,
+        "byOpponent": true,
+        "filter": {
+          "anyOf": [
+            {
+              "team": "トワイライトゴシック"
+            },
+            {
+              "team": "セイクリッドソーズ"
+            }
+          ]
+        }
+      },
+      {
+        "id": "LM16-D03-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "summon",
+          "pay": "free",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "team": [
+              "トワイライトゴシック",
+              "セイクリッドソーズ"
+            ],
+            "cost": {
+              "max": 7
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "LM16-D05",
+    "name": "［聖剣の乙女］ダイヤ・ルーン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R,LM",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ/セイクリッドソーズ】\nLv1･Lv2【マイユニット：1】『このスピリットのアタック時』\n系統：「詩姫」を持つ回復状態の自分のスピリット1体をこのスピリットの右隣に並べることで、自分はデッキの下から1枚ドローする。",
+    "team": [
+      "プリティアニマルズ",
+      "セイクリッドソーズ"
+    ],
+    "effects": [
+      {
+        "id": "LM16-D05-e1",
+        "kind": "triggered",
+        "keyword": "myUnit",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "lineUp",
+            "count": 1,
+            "filter": {
+              "family": "詩姫",
+              "refreshed": true
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1,
+            "from": "bottom"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P16-27",
+    "name": "W勇者の大冒険！",
+    "type": "magic",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "メイン：\n自分の手札にあるカード名に「十二神皇」を含むスピリットカード1枚を、コストを支払わずに召喚できる。\nさらに、この効果でカード名に「十二神皇エグゼシード」を含むスピリットを召喚したとき、自分の手札にあるカード名に「十二神皇ゲイル・フェニックス」を含むスピリットカード1枚を、コストを支払わずに召喚できる。\nフラッシュ：\nこのターンの間、スピリット1体をBP+3000する。",
+    "effects": [
+      {
+        "id": "P16-27-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "pay": "free",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "cardType": "spirit",
+                "nameIncludes": "十二神皇"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": "spirit",
+                  "nameIncludes": "十二神皇エグゼシード"
+                }
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "hand",
+                "dest": "summon",
+                "pay": "free",
+                "count": 1,
+                "optional": true,
+                "pick": {
+                  "cardType": "spirit",
+                  "nameIncludes": "十二神皇ゲイル・フェニックス"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "P16-27-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "both",
+          "count": 1,
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
