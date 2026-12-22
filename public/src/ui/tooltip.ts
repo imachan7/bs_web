@@ -1,5 +1,5 @@
 // カードにホバーしたときの効果ツールチップ
-import { effectLineSegments, isEffectBadgeOnlyLine } from "../effectText"
+import { effectLineSegments, effectSegmentHtml, isEffectBadgeOnlyLine } from "../effectText"
 import { master, COLOR_SYMBOLS, escapeHtml } from "../renderer"
 import { hoverArt } from "../cardArt"
 import { braveStackOf } from "./fieldCard"
@@ -230,16 +230,15 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
             // 行頭が「Lv1」「Lv2」「Lv3」「フラッシュ」の行と、【封印時】のように札だけの行は
             // 見出しとして強調表示する（札だけの行が前の節の続きに見えないように。#1761。innerHTMLのためエスケープ必須）
             const eff = document.createElement("div")
-            eff.innerHTML = effectLineSegments(m.effect)
-                .map((segments) => {
-                    const line = segments.map((s) => (s.badge !== undefined ? `【${s.text}】` : s.text)).join("")
+            const lines = m.effect.split("\n")
+            eff.innerHTML = effectLineSegments(m.effect, m.colors)
+                .map((segments, i) => {
+                    const line = lines[i]!
                     const escaped = segments
                         .map((s) =>
                             s.note
                                 ? `<span class="effect-note" title="補足：バースト効果の召喚・配置はコストを支払わない（カードには書かれていない）">${escapeHtml(s.text)}</span>`
-                                : s.badge !== undefined
-                                  ? `<span class="kwb kwb-${s.badge}">${escapeHtml(s.text)}</span>`
-                                  : escapeHtml(s.text),
+                                : effectSegmentHtml(s, escapeHtml),
                         )
                         .join("")
                     const isHighlight = /^(Lv[123]|フラッシュ)/.test(line) || isEffectBadgeOnlyLine(line)
