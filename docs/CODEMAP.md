@@ -585,6 +585,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `opponentFieldColorCount`（fn）：持ち主から見た相手フィールド（スピリット+ネクサス）の色の種類数（重複除く）。
 - `fieldColorCount`（fn）：指定した陣営（side）のフィールドの色の種類数（重複除く）。自分側は side に持ち主を渡す（X13-16 バースト条件：自分のスピリットの色が2色以上）
 - `ownFieldOnlyColor`（fn）：自分のフィールド（スピリット+ネクサス）のカードがすべて指定色1色だけか。
+- `ownFieldOnlySelfAndNamed`（fn）：自分のスピリット/アルティメットが、発生源自身とカード名に nameContains を含むちょうど1体だけか
 - `instTeams`（fn）：個体が所属するチーム（CardData.team の静的な所属＋grantTeams で付与されたもの）。
 - `spiritCountWeight`（fn）：---- スピリットの「数を数える」ときの重み ----
 - `ownTeamAtLeast`（fn）：自分フィールドに指定チーム（CardData.team）所属のスピリットがcount体以上いるか。
@@ -607,6 +608,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `matchingImajinSlots`（fn）：異魔神ブレイヴの左右の枠のうち、対象ホストが合体条件を満たす枠を返す
 - `matchesBraveCondition`（fn）：このブレイヴが対象のスピリットに合体できるか（合体条件。§1.2）。
 - `instLevels`（fn）：このインスタンスが参照すべきレベル表。asSpiritThisTurn の上書きがあればそちらを使う
+- `adjustedLevels`（fn）：Lvコストの増減をレベル表に反映する。場の個体（instLevels）と、これから出すカード（summonLevels）が共用する。
 - `instMinLevelCores`（fn）：インスタンス単位の維持コア数（最小レベルに必要なコア数）。
 - `isSpiritOnField`（fn）：指定インスタンスがそのプレイヤーのフィールドにスピリットとして存在するか
 - `isOnFieldAnyZone`（fn）：この個体が**まだ場にいるか**（スピリット／ネクサス／**合体中のブレイヴ**）。
@@ -761,6 +763,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonLevelCostBonus`（fn）
 - `summonLv1Lock`（fn）：「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）が
 - `summonMinCores`（fn）：これから場に出すカード（召喚・配置・入れ替え・【不死】・トークンなど）の置くコアの最小。
+- `summonLevels`（fn）：これから出すカードのレベル表（Lvコストの増減を反映したもの）。置く数から Lv を求めるときに使う
 
 ## shared/rules/summonMode.ts
 

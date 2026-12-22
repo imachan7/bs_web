@@ -23,6 +23,7 @@ import {
     ownAllHaveTeam,
     ownFamilyNameKindsAtLeast,
     ownFieldOnlyColor,
+    ownFieldOnlySelfAndNamed,
     ownTeamAtLeast,
 } from "../../../shared/rules"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
@@ -231,6 +232,8 @@ export function triggeredConditionMet(
         // BS15共通器：持ち主から見た相手フィールドの色の種類数がこれ以上のときのみ発火
         const { opponentFieldColorsAtLeast, spiritsOnly} = cond
         return opponentFieldColorCount(state, owner, spiritsOnly === true) >= opponentFieldColorsAtLeast
+    } else if ("ownFieldOnlySelfAndNamed" in cond) {
+        return ownFieldOnlySelfAndNamed(state, owner, selfInstance, cond.ownFieldOnlySelfAndNamed.nameContains)
     } else if ("ownFieldOnlyColor" in cond) {
         // BS15共通器：発生源の持ち主のフィールドが指定色1色だけのときのみ発火
         const { ownFieldOnlyColor: color, spiritsOnly} = cond

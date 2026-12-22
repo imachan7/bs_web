@@ -277,6 +277,7 @@ function summonedByEffect(inst: CardInstance): boolean {
 
 export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardInstance, byFushi = false, paidWithSoulCore?: boolean, bySokuAction?: boolean, soulCoreTrashed?: boolean, flashSummonEffectId?: string, paidOriginalCost?: boolean): void {
     if (state.winner) return
+    if (summonedByEffect(inst) && inst.summonedByEffectActor === undefined) inst.summonedByEffectActor = state.currentEffectSource?.pid ?? pid
     if (state.summonBatch) {
         state.summonBatch.push({ instanceId: inst.instanceId, ...(paidOriginalCost === true ? { paidOriginalCost: true as const } : {}) })
         return

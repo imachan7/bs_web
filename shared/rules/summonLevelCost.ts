@@ -1,10 +1,10 @@
 // levelCostMod（BS09-017・BS15-X02・BS15-015）が、これから出すカードの置くコアに足す数。
 // 場の個体への加算は continuous.ts（levelCostBonusContinuous）が行うので、召喚・配置で置く数もここで同じ判定に揃える
 // （揃えないと、置いた瞬間に維持コアが足りず消滅する。2026-11-24 ユーザー報告）
-import type { CardData, CardInstance, PlayerId } from "../../server/src/type"
+import type { CardData, CardInstance, LevelDef, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { currentLevel, effectSources } from "./level"
+import { adjustedLevels, currentLevel, effectSources } from "./level"
 import { cardHasFamily } from "./keywordState"
 import { entryActive } from "./effectStop"
 import { minLevelCores } from "./activation"
@@ -45,6 +45,7 @@ export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: Card
                 if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
                 // costIn（BS32-X02-2）：これから出すカードは印刷コストで見る（場に出た後は continuous.ts が instAllCosts で見る）
                 if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
+                if (effect.color !== undefined && !cardData.colors.includes(effect.color)) continue
                 const hitsPid = effect.target === "opponentNexusesAll" ? owner !== pid && nexus : effect.target === "opponentAll" ? owner !== pid && !nexus : owner === pid && !nexus
                 if (hitsPid) sum += effect.amount ?? 0
             }
@@ -92,4 +93,29 @@ export function summonMinCores(board: Board, pid: PlayerId, cardData: CardData):
     const lock = summonLv1Lock(board, pid, cardData)
     if (lock !== undefined) return lock
     return minLevelCores(cardData) + summonLevelCostBonus(board, pid, cardData)
+}
+
+// 「Lv◯コストを◯にする」（P16-06-2）が、これから出すカードに効くときの値
+function summonLevelSet(board: Board, pid: PlayerId, cardData: CardData): { level: number; value: number } | undefined {
+    if (cardData.type !== "spirit" && cardData.type !== "brave") return undefined
+    let set: { level: number; value: number } | undefined
+    for (const owner of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, owner)) {
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "levelCostMod" || effect.setLevel === undefined) continue
+                if (!entryActive(board, owner, source, effect, currentLevel(source).level)) continue
+                if (effect.target === "opponentAll" ? owner === pid : effect.target === "ownAll" ? owner !== pid : true) continue
+                if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
+                if (effect.color !== undefined && !cardData.colors.includes(effect.color)) continue
+                if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
+                set = effect.setLevel
+            }
+        }
+    }
+    return set
+}
+
+// これから出すカードのレベル表（Lvコストの増減を反映したもの）。置く数から Lv を求めるときに使う
+export function summonLevels(board: Board, pid: PlayerId, cardData: CardData): LevelDef[] {
+    return adjustedLevels(cardData.levels, { bonus: summonLevelCostBonus(board, pid, cardData), lv1Lock: summonLv1Lock(board, pid, cardData), set: summonLevelSet(board, pid, cardData) })
 }

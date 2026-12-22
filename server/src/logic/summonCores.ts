@@ -3,7 +3,7 @@ import type { CardData, CardInstance, EffectAction, GameState, PaySource, Player
 import { costPayPlan } from "./EffectModules"
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { suspend } from "./GameState"
-import { summonLevelCostBonus, summonMinCores } from "../../../shared/rules/summonLevelCost"
+import { summonLevels, summonMinCores } from "../../../shared/rules/summonLevelCost"
 import { normalReserveOf, soulCoreInReserve } from "./soulCore"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { battlers, instLevels } from "../../../shared/rules/level"
@@ -50,12 +50,11 @@ export function summonCoreOptions(state: GameState, pid: PlayerId, card: CardDat
     const toll = summonVoidToll(state, card, pid)
     if (normalReserveOf(state.players[pid]) < toll) return []
     // 置く数は Lv の境目に限らない。効果による召喚はアタックステップでも起き、後からコアを動かせないため（2026-11-12 ユーザー指摘）
-    const bonus = summonLevelCostBonus(state, pid, card)
-    const levels = [...card.levels].sort((a, b) => a.cores - b.cores)
+    const levels = [...summonLevels(state, pid, card)].sort((a, b) => a.cores - b.cores)
     const min = summonMinCores(state, pid, card)
     const options: { level: number; cores: number }[] = []
     for (let n = min; summonPayPlan(state, pid, cost + n + toll, reserveOnly, requireSoulForCost, sourceKeep) !== null; n++) {
-        options.push({ level: levels.filter((l) => l.cores + bonus <= n).at(-1)?.level ?? levels[0]!.level, cores: n })
+        options.push({ level: levels.filter((l) => l.cores <= n).at(-1)?.level ?? levels[0]!.level, cores: n })
     }
     return options
 }
