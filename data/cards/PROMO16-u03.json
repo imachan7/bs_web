@@ -925,27 +925,29 @@
                   "constraint": {
                     "type": "canDirectAttack",
                     "targetFilter": "any"
-                  }
-                },
-                {
-                  "type": "timedEffect",
-                  "content": [
+                  },
+                  "then": [
                     {
-                      "type": "grantTrigger",
-                      "trigger": "onBlocked",
-                      "targetFilter": {
-                        "kinds": [
-                          "spirit"
-                        ]
-                      },
-                      "action": {
-                        "type": "lifeCoresBySymbolDiff",
-                        "dest": "reserve"
-                      }
+                      "type": "timedEffect",
+                      "content": [
+                        {
+                          "type": "grantTrigger",
+                          "trigger": "onBlocked",
+                          "targetFilter": {
+                            "kinds": [
+                              "spirit"
+                            ]
+                          },
+                          "action": {
+                            "type": "lifeCoresBySymbolDiff",
+                            "dest": "reserve"
+                          }
+                        }
+                      ],
+                      "duration": "battle",
+                      "target": "self"
                     }
-                  ],
-                  "duration": "battle",
-                  "target": "self"
+                  ]
                 }
               ]
             }
