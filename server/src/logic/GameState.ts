@@ -55,7 +55,7 @@ import { handGainDenial } from "./handGate"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 // 共有ルール層（shared/）へ移設。currentLevel / countSymbols は本ファイル経由で多数 import されているため
 // 再エクスポートで名前を残す
-import { battlers, countSymbols, currentLevel, effectDrawCapFor, hasGlobalConstraint } from "../../../shared/rules"
+import { battlers, countSymbols, currentLevel, effectDrawCapFor, hasGlobalConstraint, timedPlayerRules } from "../../../shared/rules"
 export { countSymbols, currentLevel }
 
 // ---- カードマスターデータの読み込み ----
@@ -862,6 +862,11 @@ export function clearBattle(state: GameState): void {
 // nth（2026-11-20）：デッキの上から nth 枚目を引く（上の nth-1 枚は残す）。デッキが nth 枚未満なら引かない
 // fromBottom（BSC28-001・013）：デッキの下から引く（ドロー制限・誘発は共通経路を通す）
 export function draw(state: GameState, pid: PlayerId, count: number, fromDrawStep?: boolean, nth?: number, burstForbiddenFor?: PlayerId, sourceType?: CardType, extraSourceTypes?: readonly CardType[], fromBottom?: boolean): void {
+    // BSC28-032（F4）：playerRule "noDraw"＝通常ドローも効果ドローも禁止（ドローステップ自体は飛ばさない）
+    if (timedPlayerRules(state, pid).some((r) => r.type === "noDraw")) {
+        log(state, `${state.players[pid].name}は、効果によりドローできないため、ドローしなかった。`)
+        return
+    }
     // BS11-065 満天の牧草地：『お互いのメインステップ』お互いドローできない
     if (state.phase === "main" && hasGlobalConstraint(state, "noDrawInMain")) {
         log(state, `${state.players[pid].name}は、効果によりメインステップにドローできない。`)

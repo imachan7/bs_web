@@ -33,6 +33,7 @@ const EXPECTED: Record<string, PlayerId | "both"> = {
     treatSoulCorePaidToTrashForPid: "p1",
     attackStepEndPrevented: "p1",
     negateOwnBlockConstraintForPid: "p1",
+    noDraw: "p2",
 }
 
 function collect(): { cardId: string; entryId: string; action: Extract<EffectAction, { type: "timedEffect" }> }[] {
@@ -61,6 +62,8 @@ console.log("=== 1. 移したカードデータ15か所が、正しい制約を�
         if (cardId === "BS11-060" || cardId === "BS26-045" || cardId === "BS17-083" || cardId === "BS18-078" || cardId === "BS18-X06") continue
         const s = createGame("p371", { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "blue" })
         resolveAction(s, "p1", null, action)
+        // 「次の相手のターン」の制約は相手のターンになってから効く
+        if (action.duration === "nextOpponentTurn") s.turnPlayer = "p2"
         const rule = (action.content[0] as { rule: { type: string } }).rule
         const placed = (["p1", "p2"] as PlayerId[]).filter((pid) => playerHas(s, pid, rule.type))
         // 【装甲】を働かなくするのは、アーマーパージ（SD01-040）が自分、ジャンビ・オレピス（BS11-049）が相手

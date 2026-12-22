@@ -717,7 +717,7 @@ function resolvePlayerRuleContent(state: GameState, c: Extract<Content, { type: 
 // プレイヤーに掛かる制約を置く（ライフが減らない・手札を使えない など）。効くプレイヤーは side（既定は相手）
 function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
     const { state, owner, opp, sourceName } = ctx
-    if (action.duration !== "turn" && action.duration !== "battle" && action.duration !== "step" && action.duration !== "beforeBlock" && action.duration !== "nextOwnStart" && !(action.duration === "nextRefresh" && action.content.every((c) => c.type === "playerRule" && (c.rule.type === "skipMainStep" || c.rule.type === "skipSteps")))) {
+    if (action.duration !== "turn" && action.duration !== "battle" && action.duration !== "step" && action.duration !== "beforeBlock" && action.duration !== "nextOwnStart" && action.duration !== "nextOpponentTurn" && !(action.duration === "nextRefresh" && action.content.every((c) => c.type === "playerRule" && (c.rule.type === "skipMainStep" || c.rule.type === "skipSteps")))) {
         log(state, `${sourceName}：この期間の制約は未対応のため発揮しなかった。`)
         return
     }
@@ -743,7 +743,7 @@ function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
         if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
         else recordFrom(ctx, record)
     }
-    const period = action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : action.duration === "beforeBlock" ? "ブロック前のフラッシュタイミングの間" : action.duration === "nextRefresh" ? "次のターンの間" : action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : "このターンの間"
+    const period = action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : action.duration === "beforeBlock" ? "ブロック前のフラッシュタイミングの間" : action.duration === "nextRefresh" ? "次のターンの間" : action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : action.duration === "nextOpponentTurn" ? "次の相手のターンの間" : "このターンの間"
     log(state, `${sourceName}：${period}、${pids.map((p) => state.players[p].name).join("と")}に効果が掛かった。`)
 }
 
@@ -756,11 +756,13 @@ function placeUnblockable(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
     const { fromMaxBpSelf, ...rest } = found
     if (fromMaxBpSelf && !self) return
     const content: typeof found = fromMaxBpSelf && self ? { ...rest, from: { ...rest.from, maxBp: effectiveBp(state, owner, self) } } : rest
-    const until = action.duration === "battle" && content.from === undefined && !content.fromLowerLevelSelf && !content.fromMaxCostSelf && !content.fromMaxCoresSelf ? ("attack" as const) : action.duration
+    const extras = action.content.filter((c) => c !== found)
+    const contents = [content, ...extras]
+    const until = action.duration === "battle" && extras.length === 0 && content.from === undefined && !content.fromLowerLevelSelf && !content.fromMaxCostSelf && !content.fromMaxCoresSelf ? ("attack" as const) : action.duration
     const period = until === "attack" ? "このターン1回だけ" : action.duration === "turn" ? "このターンの間" : "このバトルの間"
     const fromLabel = content.from === undefined && !content.fromLowerLevelSelf && !content.fromMaxCostSelf && !content.fromMaxCoresSelf ? "相手のスピリット" : "条件に合う相手のスピリット"
     if (action.all) {
-        const record = { content: [content], target: { kind: "rule" as const, pid: owner, filter, ...(self ? { selfInstanceId: self.instanceId } : {}) }, until, ownerPid: owner }
+        const record = { content: contents, target: { kind: "rule" as const, pid: owner, filter, ...(self ? { selfInstanceId: self.instanceId } : {}) }, until, ownerPid: owner }
         if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
         else recordFrom(ctx, record)
         const whoAll = filter.kinds?.includes("ultimate") ? "自分のスピリット／アルティメットすべて" : "自分のスピリットすべて"
@@ -773,7 +775,7 @@ function placeUnblockable(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
             log(state, `${sourceName}：対象がいなかった。`)
             return
         }
-        const record = { content: [content], target: { kind: "braveHost" as const, braveInstanceId: self.instanceId }, until, ownerPid: owner }
+        const record = { content: contents, target: { kind: "braveHost" as const, braveInstanceId: self.instanceId }, until, ownerPid: owner }
         if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
         else recordFrom(ctx, record)
         log(state, `${sourceName}：${period}、このブレイヴと合体しているスピリットは${fromLabel}にブロックされない。`)
@@ -814,7 +816,7 @@ function placeUnblockable(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
         if (moved === null) return
         target = moved ?? target
     }
-    const record = { content: [content], target: { kind: "instance" as const, instanceId: target.instanceId }, until, ownerPid: owner }
+    const record = { content: contents, target: { kind: "instance" as const, instanceId: target.instanceId }, until, ownerPid: owner }
     if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
     else recordFrom(ctx, record)
     log(state, `${sourceName}：${getCard(target.cardId).name}は、${period}${fromLabel}にブロックされない。`)
