@@ -64,14 +64,17 @@
           3
         ],
         "optional": false,
-        "oncePerTurn": true,
         "eventTarget": "ignore",
         "action": {
           "type": "sequence",
           "actions": [
             {
-              "type": "refresh",
-              "target": "self"
+              "type": "if",
+              "oncePerTurn": "BS35-041-e2",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
             },
             {
               "type": "if",
@@ -269,7 +272,8 @@
             "cardType": "spirit"
           },
           "count": 1,
-          "dest": "summon"
+          "dest": "summon",
+          "pay": "free"
         }
       }
     ]

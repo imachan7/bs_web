@@ -235,18 +235,23 @@
         },
         "asSpiritEffect": true,
         "action": {
-          "type": "pay",
-          "cost": {
-            "type": "destroy",
-            "count": 1,
-            "filter": {
-              "maxBp": 5000
-            }
-          },
-          "then": {
-            "type": "sequence",
-            "actions": [
-              {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "upTo": true,
+              "filter": {
+                "maxBp": 5000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
                 "type": "refresh",
                 "filter": {
                   "family": [
@@ -254,16 +259,16 @@
                     "十冠"
                   ]
                 }
-              },
-              {
-                "type": "settleDerived"
-              },
-              {
-                "type": "redirectUsedMagic",
-                "to": "tegamoto"
               }
-            ]
-          }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
         }
       },
       {
@@ -452,6 +457,7 @@
               "type": "moveCards",
               "from": "trash",
               "dest": "summon",
+              "pay": "free",
               "count": 1,
               "pick": {
                 "cardType": "spirit",
@@ -950,6 +956,7 @@
                   "from": "revealed",
                   "count": 1,
                   "dest": "summon",
+                  "pay": "free",
                   "pick": {
                     "family": "機人",
                     "anyOf": [
@@ -2535,6 +2542,7 @@
           "declinable": true,
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "count": "all",
           "costBudget": 6,
           "pick": {
@@ -3030,24 +3038,34 @@
         ],
         "optional": false,
         "action": {
-          "type": "pay",
-          "cost": {
-            "type": "summon",
-            "from": "hand",
-            "onlyFrom": "tegamoto",
-            "count": 1,
-            "pick": {
-              "cardType": "spirit",
-              "color": "green",
-              "hasAccel": true
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "hand",
+              "onlyFrom": "tegamoto",
+              "count": 1,
+              "declinable": true,
+              "pick": {
+                "cardType": "spirit",
+                "color": "green",
+                "hasAccel": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "count": 2
+              }
             }
-          },
-          "then": {
-            "type": "placeCores",
-            "from": "void",
-            "to": "spirit",
-            "count": 2
-          }
+          ]
         }
       }
     ]
@@ -3246,21 +3264,31 @@
         ],
         "optional": false,
         "action": {
-          "type": "pay",
-          "cost": {
-            "type": "return",
-            "to": "hand",
-            "count": 1
-          },
-          "then": {
-            "type": "return",
-            "to": "hand",
-            "side": "own",
-            "count": 1,
-            "filter": {
-              "hasAccel": true
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "ask": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "side": "own",
+                "count": 1,
+                "filter": {
+                  "hasAccel": true
+                }
+              }
             }
-          }
+          ]
         }
       },
       {
@@ -3542,14 +3570,15 @@
             {
               "type": "bpMinus",
               "amount": 5000,
-              "count": 1
+              "count": 1,
+              "onlyRecordNewlyZero": true
             },
             {
               "type": "destroy",
               "count": 1,
+              "all": true,
               "filter": {
-                "lastBpBuffTarget": true,
-                "maxBp": 0
+                "lastTarget": true
               }
             }
           ]
@@ -4067,6 +4096,7 @@
               "from": "revealed",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "optional": true,
               "summonedBy": "zoushoku",
               "pick": {
@@ -4309,39 +4339,6 @@
                     "十冠"
                   ]
                 }
-              },
-              "ifNotReduced": {
-                "type": "if",
-                "cond": {
-                  "allOf": [
-                    {
-                      "soulCoreIn": {
-                        "whose": "own",
-                        "zone": "life"
-                      }
-                    },
-                    {
-                      "self": {
-                        "minLevel": 2
-                      }
-                    }
-                  ]
-                },
-                "then": {
-                  "type": "timedEffect",
-                  "duration": "turn",
-                  "all": true,
-                  "side": "own",
-                  "filter": {
-                    "color": "red"
-                  },
-                  "content": [
-                    {
-                      "type": "bp",
-                      "amount": 10000
-                    }
-                  ]
-                }
               }
             },
             {
@@ -4349,6 +4346,38 @@
               "from": "revealed",
               "count": "all",
               "dest": "hand"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS37-X01-e3",
+        "kind": "fieldEvent",
+        "event": "ownKeywordResolved",
+        "keywordActivatedFilter": "hogeki",
+        "lifeNotReduced": true,
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "all": true,
+          "side": "own",
+          "filter": {
+            "color": "red"
+          },
+          "content": [
+            {
+              "type": "bp",
+              "amount": 10000
             }
           ]
         }
@@ -4539,29 +4568,32 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "sequence",
-              "keepScope": true,
-              "actions": [
-                {
-                  "type": "revealOpen",
-                  "count": 3
-                },
-                {
-                  "type": "moveCards",
-                  "from": "revealed",
-                  "count": "all",
-                  "dest": "hand",
-                  "pick": {
-                    "hasAccel": true
+              "type": "pay",
+              "cost": {
+                "type": "revealOpen",
+                "count": 3
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "hand",
+                    "pick": {
+                      "hasAccel": true
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "deckBottom"
                   }
-                },
-                {
-                  "type": "moveCards",
-                  "from": "revealed",
-                  "count": "all",
-                  "dest": "deckBottom"
-                }
-              ]
+                ]
+              }
             },
             {
               "type": "settleDerived"
@@ -4646,29 +4678,32 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "sequence",
-              "keepScope": true,
-              "actions": [
-                {
-                  "type": "revealOpen",
-                  "count": 3
-                },
-                {
-                  "type": "moveCards",
-                  "from": "revealed",
-                  "count": "all",
-                  "dest": "hand",
-                  "pick": {
-                    "hasAccel": true
+              "type": "pay",
+              "cost": {
+                "type": "revealOpen",
+                "count": 3
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "hand",
+                    "pick": {
+                      "hasAccel": true
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "deckBottom"
                   }
-                },
-                {
-                  "type": "moveCards",
-                  "from": "revealed",
-                  "count": "all",
-                  "dest": "deckBottom"
-                }
-              ]
+                ]
+              }
             },
             {
               "type": "settleDerived"
@@ -5093,29 +5128,32 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "sequence",
-              "keepScope": true,
-              "actions": [
-                {
-                  "type": "revealOpen",
-                  "count": 3
-                },
-                {
-                  "type": "moveCards",
-                  "from": "revealed",
-                  "count": "all",
-                  "dest": "hand",
-                  "pick": {
-                    "hasAccel": true
+              "type": "pay",
+              "cost": {
+                "type": "revealOpen",
+                "count": 3
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "hand",
+                    "pick": {
+                      "hasAccel": true
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "deckBottom"
                   }
-                },
-                {
-                  "type": "moveCards",
-                  "from": "revealed",
-                  "count": "all",
-                  "dest": "deckBottom"
-                }
-              ]
+                ]
+              }
             },
             {
               "type": "settleDerived"

@@ -133,6 +133,7 @@
      "alsoFrom": "trash",
      "count": 1,
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "name": "バトラ"
@@ -437,6 +438,7 @@
         "from": "hand",
         "count": 1,
         "dest": "summon",
+        "pay": "free",
         "pick": {
          "cardType": "spirit",
          "nameIncludes": "モスラ"

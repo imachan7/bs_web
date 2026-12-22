@@ -140,6 +140,7 @@
           "declinable": true,
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "pick": {
             "cardType": "brave",
             "family": "剣刃"

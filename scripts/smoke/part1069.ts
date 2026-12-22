@@ -73,7 +73,7 @@ console.log("=== 3. 強制の召喚（moveCards に任意の印なし）では o
         keepScope: true,
         actions: [
             { type: "revealOpen", count: 1 },
-            { type: "moveCards", from: "revealed", count: 1, dest: "summon", pick: { cardType: "spirit" } },
+            { type: "moveCards", from: "revealed", count: 1, dest: "summon", pay: "free", pick: { cardType: "spirit" } },
         ],
     })
     const pc = s.pendingChoice as GameState["pendingChoice"]

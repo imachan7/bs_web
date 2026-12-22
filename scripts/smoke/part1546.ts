@@ -187,6 +187,7 @@ console.log("=== 7. moveCards picks（トラッシュ）：入口のゲートで
         type: "moveCards",
         from: "trash",
         dest: "summon",
+        pay: "free",
         count: 1,
         picks: [{ cardType: "brave" }],
     })
@@ -246,7 +247,7 @@ console.log("=== 10. moveCards 手札：既に聞く経路で二重に聞かな�
     put(s, "p1", COST5)
     put(s, "p1", COST6)
     s.players.p1.hand = [MIKAZUKI]
-    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", count: 1, pick: { cardType: "brave" } })
+    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", pay: "free", count: 1, pick: { cardType: "brave" } })
     assert(s.pendingChoice?.kind === "target", "合体先の選択待ちが出る")
     let err = handleAction(s, "p1", { type: "resolveChoice" })
     assert(err === null, `選ばずに進める: ${err}`)

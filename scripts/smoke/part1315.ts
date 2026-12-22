@@ -284,7 +284,7 @@ console.log("=== 038-1：【招雷】で召喚されたとき、最もコスト�
     s.players.p1.hand = ["BS30-038"]
     // 【招雷】での召喚（summonedBy:"shorai"）を再現する
     resolveAction(s, "p1", null, {
-        type: "moveCards", from: "hand", count: 1, dest: "summon", summonedBy: "shorai",
+        type: "moveCards", from: "hand", count: 1, dest: "summon", pay: "free", summonedBy: "shorai",
         pick: { name: "雷鳴の海賊キッド" },
     })
     assert(!onField(s, "p2", ult8) && onField(s, "p2", ult5), "最もコストの高いアルティメットだけが破壊される")

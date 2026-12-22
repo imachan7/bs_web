@@ -576,6 +576,7 @@
               "type": "moveCards",
               "from": "hand",
               "dest": "summon",
+              "pay": "free",
               "count": 1,
               "declinable": true,
               "pick": {

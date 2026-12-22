@@ -79,20 +79,20 @@ export function legacyTrashPlayToMoveCards(a: Extract<LegacyMoveAction, { type: 
         ...(a.whileCombinedFilter ? { hasWhileCombined: true as const } : {}),
         ...(a.costFilter && a.costBudget === undefined ? { cost: a.costFilter } : {}),
     }
-    return {
-        type: "moveCards",
-        from: "trash",
-        dest: "summon",
+    const base = {
+        type: "moveCards" as const,
+        from: "trash" as const,
+        dest: "summon" as const,
         pick,
-        count: a.costBudget !== undefined ? "all" : (a.count ?? 1),
+        count: a.costBudget !== undefined ? ("all" as const) : (a.count ?? 1),
         ...(a.countCounter ? { countCounter: a.countCounter } : {}),
         ...(a.costBudget !== undefined ? { costBudget: a.costBudget } : {}),
         ...(a.upTo ? { upTo: true as const } : {}),
-        ...(a.payCost ? { pay: "cost" as const } : {}),
         ...(a.skipOnSummon ? { skipOnSummon: true as const } : {}),
         ...(a.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
         ...(a.onlyBurstDestroyedCard ? { onlyEventCard: true as const } : {}),
     }
+    return a.payCost ? { ...base, pay: "cost" } : { ...base, pay: "free" }
 }
 
 // 旧 type は moveCards への読み替えだけ（データを移し終えたら消す）
@@ -118,18 +118,22 @@ export function legacyRevealToSteps(a: RevealActionT): EffectAction[] {
         pick: a.pick ?? {},
         ...(a.optional ? { optional: true as const } : {}),
         ...(a.orHand ? { orHand: true as const } : {}),
-        ...(a.pay ? { pay: a.pay } : {}),
+    }
+    const summonExtra = {
+        ...(a.tensho !== undefined ? { tensho: a.tensho } : {}),
+        ...(a.noSummonEffects ? { noSummonEffects: true as const } : {}),
+        ...(a.returnToDeckBottomAtEndStep ? { returnToDeckBottomAtEndStep: true as const } : {}),
     }
     const pick: EffectAction =
         dest === "summon" || dest === "summonOrPlace"
-            ? {
-                  ...pickCommon,
-                  dest,
-                  ...(a.tensho !== undefined ? { tensho: a.tensho } : {}),
-                  ...(a.noSummonEffects ? { noSummonEffects: true as const } : {}),
-                  ...(a.returnToDeckBottomAtEndStep ? { returnToDeckBottomAtEndStep: true as const } : {}),
-              }
-            : { ...pickCommon, dest }
+            ? a.pay === "cost"
+                ? { ...pickCommon, dest, pay: "cost", ...summonExtra }
+                : { ...pickCommon, dest, pay: "free", ...summonExtra }
+            : dest === "cast"
+              ? { ...pickCommon, dest, ...(a.pay ? { pay: a.pay } : {}) }
+              : dest === "placeNexus"
+                ? { ...pickCommon, dest, ...(a.pay ? { pay: a.pay } : {}) }
+                : { ...pickCommon, dest }
     const rest: EffectAction = { type: "moveCards", from: "revealed", count: "all", dest: a.rest ?? "deckBottom" }
     const pick2: EffectAction[] = a.pick2 ? [{ type: "moveCards", from: "revealed", count: 1, dest: "hand", pick: a.pick2 }] : []
     return pickCount === 0 ? [open, rest] : [open, pick, ...pick2, rest]
@@ -147,8 +151,10 @@ export function legacyHandDeckToMoveCards(a: Extract<LegacyMoveAction, { type: "
         }
         // destroyAtBattleEnd は召喚の枝だけの欄（#1466）。手札・配置行きでは読まれないので付けない
         return a.dest === "summon"
-            ? { ...common, dest: a.dest, ...(a.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}) }
-            : { ...common, dest: a.dest ?? "hand" }
+            ? { ...common, dest: a.dest, pay: "free", ...(a.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}) }
+            : a.dest === "placeNexus"
+              ? { ...common, dest: "placeNexus" }
+              : { ...common, dest: "hand" }
     }
     return {
         type: "moveCards",
