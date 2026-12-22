@@ -1,4 +1,4 @@
-// smoke パート1748（効果文の節の切り出し：【封印中】だけの行は次の節の頭に付く。#1761）
+// smoke パート1782（効果文の節の切り出し：【封印中】だけの行は次の節の頭に付く。#1761）
 import { assert, getCard } from "./helpers"
 import { effectSections, isEffectBadgeOnlyLine } from "../../shared/rules/effectSections"
 import { triggerOrderEffectText } from "../../shared/rules/triggerOrderText"
@@ -39,4 +39,4 @@ console.log("=== 3. 札だけの行の形 ===")
     assert(tail.length === 2 && tail[1]?.[0] === "【封印中】", "末尾の札だけの行も残る")
 }
 
-console.log("すべてのチェックに合格しました 🎉（part1748）")
+console.log("すべてのチェックに合格しました 🎉（part1782）")
