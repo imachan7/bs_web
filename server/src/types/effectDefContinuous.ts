@@ -663,8 +663,9 @@ export type EffectDefContinuous =
           whileAttacking?: true // アタックしている間だけ。宣言前の指定アタックの判定にも効く（colorlessWhenAttacking）。期間の指定が無い「色を無いものとして扱う」
           whileBattling?: true // バトルしている間だけ（アタック側もブロック側も）。whileAttacking とどちらか一方を書く（BS27-071。Q22614・Q22615）
           whileCombined?: WhileCombined
-          target: "self" | "ownSpirits" // ownSpirits＝持ち主のスピリットのうち subjectFilter に合うもの
-          subjectFilter?: ResolvedTargetFilter // 「アタックしている◯◯のスピリット」の◯◯（fieldEvent の subjectFilter と同じ判定）
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS38-015）
+          target: "self" | "ownSpirits" // ownSpirits＝持ち主のスピリット（subjectFilter.kinds 指定時はアルティメットも含める）のうち subjectFilter に合うもの
+          subjectFilter?: ResolvedTargetFilter // 「アタックしている◯◯のスピリット/アルティメット」の◯◯（fieldEvent の subjectFilter と同じ判定）
       }
     | {
           id: string
