@@ -53,7 +53,6 @@ const KNOWN_CLIENT_ACTION_GAPS: Record<string, string> = {
     handSwapWithField: "入れ替え（BS35-XX02）のクライアント入口が無い（#1718）",
 }
 const KNOWN_CLIENT_FIELD_GAPS: Record<string, string> = {
-    oppReserveCores: "相手リザーブ払い召喚の指定をクライアントが送らない（#1715）",
     extraDiscardHandIndices: "召喚追加コストの手札破棄を選べない既知の簡略化（#1719）",
     braveFreeChoice: "無償合体召喚の使用確認の答えをクライアントが送らない（#1719）",
     sokuFreeChoice: "即時無償召喚の使用確認の答えをクライアントが送らない（#1719）",
@@ -64,9 +63,6 @@ const KNOWN_AI_ACTION_GAPS: Record<string, string> = {
     useHandAbility: "AIが手札起動を列挙できない（#1718）",
     handSwapWithField: "AIが入れ替えを列挙できない（#1718）",
     swapSoulCore: "AIがソウルコア手動交換を列挙できない（#1718）",
-    detachBrave: "AIに分離の手が無い（#1716）",
-    exchangeBrave: "AIに交換の手が無い（#1716）",
-    swapImajinSlot: "AIに左右入れ替えの手が無い（#1716）",
     setPayToNegate: "廃止予定の操作。AIが使う必要は無い",
 }
 
