@@ -563,7 +563,7 @@ export function resolveMilledFromDeck(
                                 kind: "action",
                                 selfInstanceId: null,
                                 actorPid: pid,
-                                action: { type: "moveCards", from: "trash", dest: "summon", count: 1, ask: true, onlyCardIds: [cardId] },
+                                action: { type: "moveCards", from: "trash", dest: "summon", pay: "free", count: 1, ask: true, onlyCardIds: [cardId] },
                             },
                         ])
                     } else {

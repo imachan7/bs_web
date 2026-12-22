@@ -517,7 +517,7 @@ console.log("=== 5. BS32-XX02 六絶神 慈愛のエル・ラフィル（N7 / XX
     const oppSp = inst(RED_SP, 1)
     s.players.p2.field.spirits.push(oppSp)
     s.interactiveTargets = true
-    resolveAction(s, "p2", oppSp, { type: "lifeCrush", count: 1 })
+    resolveAction(s, "p2", oppSp, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(s.players.p1.life === 0 && s.winner === null, "N7: lifeCrush 1→0でも敗北しない")
     assert(s.pendingChoice !== null, "N7: lifeCrush 1→0でライフ減少バースト確認が出る")
 }

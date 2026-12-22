@@ -255,7 +255,8 @@
         "selfOnly": true,
         "action": {
           "type": "lifeCrush",
-          "count": 1
+          "count": 1,
+          "dest": "reserve"
         }
       },
       {
@@ -274,7 +275,8 @@
         },
         "action": {
           "type": "lifeCrush",
-          "count": 1
+          "count": 1,
+          "dest": "reserve"
         }
       }
     ]
@@ -346,7 +348,8 @@
               },
               "then": {
                 "type": "lifeCrush",
-                "count": 1
+                "count": 1,
+                "dest": "reserve"
               }
             },
             {

@@ -691,6 +691,7 @@
     "loserMinBp": 8000,
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     }
    }
@@ -919,6 +920,7 @@
        "from": "revealed",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "family": "光導"
@@ -1195,6 +1197,7 @@
        "from": "revealed",
        "count": "all",
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "family": [
@@ -1321,6 +1324,7 @@
      "type": "moveCards",
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "cost": {
@@ -1452,6 +1456,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "to": "trash",
      "count": 1,
      "target": "spread"
@@ -1511,6 +1516,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "target": "all",
      "filter": {
       "cost": {
@@ -1589,6 +1595,7 @@
      "declinable": true,
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "cost": {
@@ -1755,6 +1762,7 @@
     },
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     }
@@ -2111,6 +2119,7 @@
       "type": "moveCards",
       "from": "trash",
       "dest": "summon",
+      "pay": "free",
       "pick": {
        "cardType": "spirit",
        "family": "妖蛇"
@@ -2306,6 +2315,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "to": "void",
      "count": "all"
     }

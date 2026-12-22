@@ -155,7 +155,7 @@ console.log("=== 4. F2 動かない場面①: ヒガンがいても通常発動�
     placeBurst(s, "p1", FORCE_CLOAK)
     putUltimate(s, "p2", ULT, 1)
 
-    resolveAction(s, "p2", null, { type: "lifeCrush", count: 1 })
+    resolveAction(s, "p2", null, { type: "lifeCrush", count: 1, dest: "reserve" })
 
     assert(s.players.p2.field.ultimates.length === 1, "通常発動のフォースクロークでは相手アルティメットを手札に戻せない")
     assert(s.players.p1.burst === null, "フォースクローク自体は発動済み")
@@ -194,7 +194,7 @@ console.log("=== 6. F3 動く場面①: BS38-007 破壊対象0体なら相手ラ
     placeBurst(s, "p1", ZETTO)
     s.players.p2.life = 5
 
-    resolveAction(s, "p2", null, { type: "lifeCrush", count: 1 })
+    resolveAction(s, "p2", null, { type: "lifeCrush", count: 1, dest: "reserve" })
 
     assert(s.players.p2.life === 4, `破壊対象なし→相手ライフ5→4（実際: ${s.players.p2.life}）`)
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === ZETTO), "BS38-007が無償召喚された")
@@ -207,7 +207,7 @@ console.log("=== 7. F3 動く場面②: BS38-007 重装甲赤のみで破壊で�
     putSpirit(s, "p2", ARMOR_RED, 1) // Lv1 BP3000・重装甲赤
     s.players.p2.life = 5
 
-    resolveAction(s, "p2", null, { type: "lifeCrush", count: 1 })
+    resolveAction(s, "p2", null, { type: "lifeCrush", count: 1, dest: "reserve" })
 
     assert(s.players.p2.field.spirits.some((sp) => sp.cardId === ARMOR_RED), "重装甲赤のスピリットは破壊されず残る")
     assert(s.players.p2.life === 4, `重装甲で破壊できなかった→相手ライフ5→4（実際: ${s.players.p2.life}）`)
@@ -221,7 +221,7 @@ console.log("=== 8. F3 動かない場面: BS38-007 破壊後に効果でフィ�
     putSpirit(s, "p2", REVIVE, 2) // Lv2 BP4000・相手による破壊時にフィールドに残る
     s.players.p2.life = 5
 
-    resolveAction(s, "p2", null, { type: "lifeCrush", count: 1 })
+    resolveAction(s, "p2", null, { type: "lifeCrush", count: 1, dest: "reserve" })
 
     assert(s.players.p2.field.spirits.some((sp) => sp.cardId === REVIVE), "破壊時効果でロゼットはフィールドに残った")
     assert(s.players.p2.life === 5, `Q6108: 破壊後に残られただけなので相手ライフは5のまま減らない（実際: ${s.players.p2.life}）`)

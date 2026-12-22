@@ -232,7 +232,7 @@ console.log("=== F6② 051-2：ベヒモスは手札ではスピリットカー�
     const s = game("part1294-f6b-move")
     put(s, "p1", YELLOW1, 1) // 召喚条件：自分の黄のスピリット1体以上
     s.players.p1.hand = [BEH]
-    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", count: 1, dest: "summon", pick: { cardType: "spirit"}})
+    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", count: 1, dest: "summon", pay: "free", pick: { cardType: "spirit"}})
     assert(s.players.p1.field.ultimates.some((i) => i.cardId === BEH), "手札のベヒモスをスピリットとして召喚できる")
     assert(!s.players.p1.hand.includes(BEH), "手札から減る")
 }
@@ -248,7 +248,7 @@ console.log("=== F6② 051-2：ベヒモスは手札ではスピリットカー�
     const s = game("part1294-f6b-braiver")
     put(s, "p1", YELLOW1, 1)
     s.players.p1.hand = [BRA]
-    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", count: 1, dest: "summon", pick: { cardType: "spirit"}})
+    resolveAction(s, "p1", null, { type: "moveCards", from: "hand", count: 1, dest: "summon", pay: "free", pick: { cardType: "spirit"}})
     assert(s.players.p1.hand.includes(BRA), "ブライバーは【招雷】のときだけなので通常の手札 pick では選ばれない")
     assert(s.players.p1.field.ultimates.length === 0, "召喚されない")
 }

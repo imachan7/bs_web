@@ -2,7 +2,7 @@
 import { createSummoned } from "./summonInstance"
 import { takeFromTrash } from "./zones/trash"
 import { costSpendableField } from "./coreGate"
-import { cardHasFamily, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { cardHasFamily, cardNameIs, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { braveCombinableWithHost } from "../../../shared/summon"
 import { noteCoverage } from "../../../shared/coverage"
 import { countEffectCounter, getAllFamilies, summonedExhaustGrantSource, payAutoPlan, payCostWithSoul, resolveAction, spiritHasFamily } from "./EffectModules"
@@ -75,7 +75,8 @@ function tryTrashSummonOnNameSummoned(state: GameState, pid: PlayerId, summoned:
         const hit = card.effects.find(
             (e): e is Extract<EffectDefTrigger, { kind: "trashSummonOnNameSummoned" }> =>
                 e.kind === "trashSummonOnNameSummoned" &&
-                ((e.nameIncludes !== undefined && summonedName.includes(e.nameIncludes)) ||
+                ((e.name !== undefined && cardNameIs(summoned, e.name)) ||
+                    (e.nameIncludes !== undefined && summonedName.includes(e.nameIncludes)) ||
                     (e.family !== undefined && getCard(summoned.cardId).type === "spirit" && matchesFamilyFilter(state, pid, summoned, e.family))),
         )
         if (!hit) continue
@@ -184,6 +185,7 @@ function hasTrashSummonTrigger(state: GameState, pid: PlayerId, summoned: CardIn
             if (e.kind === "trashReturnOnNameSummoned") return trashReturnOnNameSummonedMatches(state, pid, e, summoned)
             if (e.kind !== "trashSummonOnNameSummoned") return false
             return (
+                (e.name !== undefined && cardNameIs(summoned, e.name)) ||
                 (e.nameIncludes !== undefined && name.includes(e.nameIncludes)) ||
                 (e.family !== undefined && getCard(summoned.cardId).type === "spirit" && matchesFamilyFilter(state, pid, summoned, e.family))
             )

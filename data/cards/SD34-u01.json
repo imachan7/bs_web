@@ -692,6 +692,7 @@
           "type": "moveCards",
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "pick": {
             "cardType": "spirit",
             "cost": {

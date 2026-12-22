@@ -97,7 +97,7 @@ const exhaustBody: ActionHandler<"exhaust"> = (ctx, action) => {
         }
         // 疲労状態も対象に選べる（確定規則298行目）。選んでも記録（実際に疲労させた分）には入らない
         const matches = (s: CardInstance) => matchesTarget(state, owner, s, filter, self?.instanceId) && !action.excludeIds?.includes(s.instanceId)
-        const candidates = () => targetableSpirits(state, owner, matches)
+        const candidates = () => targetableSpirits(state, owner, matches, filter)
         const ask = (picked?: string) =>
             requestUpToChoice(
                 state,
@@ -205,7 +205,7 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
             }
             const matchesOwn = (s: CardInstance) => !s.isRested && matchesTarget(state, owner, s, filter, self?.instanceId)
             if (targetInstanceId !== undefined && !action.choosing && !action.picked) {
-                const found = state.players[owner].field.spirits.find((s) => s.instanceId === targetInstanceId)
+                const found = fieldCandidates(state.players[owner], filter).find((s) => s.instanceId === targetInstanceId)
                 if (!found || !matchesOwn(found)) {
                     log(state, `${sourceName}の疲労付与：対象がいなかった。`)
                     return
@@ -217,7 +217,7 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
             }
             // 複数は全部選んでから疲労させる（pickTargets.ts）。自動選択は実効BP最小（コストとして失う損が小さい方）。
             // autoPickMaxBp は疲労させた個体のBPがそのまま得になる効果（BP+(疲労させたスピリットのBP)）用で、BP最大を選ぶ
-            const candidates = targetableSpirits(state, owner, matchesOwn)
+            const candidates = targetableSpirits(state, owner, matchesOwn, filter)
             let ids: string[] | null
             if (state.interactiveTargets) {
                 ids = pickTargets(ctx, action, { candidates: candidates.map((s) => s.instanceId), count: action.count, upTo: action.upTo === true, prompt: `${sourceName}：疲労させる自分のスピリットを選んでください`, verb: "疲労させる" })
@@ -231,7 +231,7 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
             }
             const exhausted: string[] = []
             for (const id of ids) {
-                const target = state.players[owner].field.spirits.find((s) => s.instanceId === id)
+                const target = fieldCandidates(state.players[owner], filter).find((s) => s.instanceId === id)
                 if (!target || target.isRested) continue
                 exhaustSpirit(state, owner, target, exhaustCauseOf(ctx, "targeted"))
                 log(state, exhaustLog(sourceName, getCard(target.cardId).name, false))

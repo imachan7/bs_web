@@ -1,5 +1,5 @@
 // カードにホバーしたときの効果ツールチップ
-import { effectLineSegments } from "../effectText"
+import { effectLineSegments, isEffectBadgeOnlyLine } from "../effectText"
 import { master, COLOR_SYMBOLS, escapeHtml } from "../renderer"
 import { hoverArt } from "../cardArt"
 import { braveStackOf } from "./fieldCard"
@@ -227,15 +227,22 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
         }
         
         if (m.effect) {
-            // 行頭が「Lv1」「Lv2」「Lv3」「フラッシュ」の行は強調表示する（innerHTMLのためエスケープ必須）
+            // 行頭が「Lv1」「Lv2」「Lv3」「フラッシュ」の行と、【封印時】のように札だけの行は
+            // 見出しとして強調表示する（札だけの行が前の節の続きに見えないように。#1761。innerHTMLのためエスケープ必須）
             const eff = document.createElement("div")
             eff.innerHTML = effectLineSegments(m.effect)
                 .map((segments) => {
-                    const line = segments.map((s) => s.text).join("")
+                    const line = segments.map((s) => (s.keyword ? `【${s.text}】` : s.text)).join("")
                     const escaped = segments
-                        .map((s) => (s.note ? `<span class="effect-note" title="補足：バースト効果の召喚・配置はコストを支払わない（カードには書かれていない）">${escapeHtml(s.text)}</span>` : escapeHtml(s.text)))
+                        .map((s) =>
+                            s.note
+                                ? `<span class="effect-note" title="補足：バースト効果の召喚・配置はコストを支払わない（カードには書かれていない）">${escapeHtml(s.text)}</span>`
+                                : s.keyword
+                                  ? `<span class="kwb">${escapeHtml(s.text)}</span>`
+                                  : escapeHtml(s.text),
+                        )
                         .join("")
-                    const isHighlight = /^(Lv[123]|フラッシュ)/.test(line)
+                    const isHighlight = /^(Lv[123]|フラッシュ)/.test(line) || isEffectBadgeOnlyLine(line)
                     return `<div class="tooltip-effect-line${isHighlight ? " tooltip-effect-highlight" : ""}">${escaped}</div>`
                 })
                 .join("")
@@ -325,6 +332,9 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
     })
     document.addEventListener("mouseover", (e) => {
         if (effectTooltipSuppressed) return // 支払いモード中は出さない
+        // スマホのタップでも mouseover が合成されて詳細が盤面を覆っていた（2026-12-21 ユーザー指摘）。
+        // ホバーできない環境では mouseover で出さず、詳細は長押しだけにする
+        if (window.matchMedia("(hover: none)").matches) return
         const card = (e.target as HTMLElement).closest<HTMLElement>(TIP_SELECTOR)
         if (card && card !== currentHoverCard) {
             currentHoverCard = card
@@ -380,7 +390,9 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
                 e.stopPropagation()
                 return
             }
-            // 左右合体中の異魔神の絵／帯（.imajin-bridge）は押したときも説明を出す（PC/スマホ共通）
+            // 左右合体中の異魔神の絵／帯（.imajin-bridge）は押したときも説明を出す（PC/スマホ共通）。
+            // 帯の中の分離ボタンは操作なので説明に回さず、main.ts の分離処理へ通す
+            if ((e.target as HTMLElement).closest("[data-detach], [data-imajin-side-mode], [data-imajin-side-cancel], [data-exchange-side]")) return
             const imajin = (e.target as HTMLElement).closest<HTMLElement>(".imajin-bridge .brave-combined")
             if (imajin) {
                 e.stopPropagation()

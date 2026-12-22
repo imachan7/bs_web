@@ -139,7 +139,7 @@ console.log("=== 4. F5: BSC28-041 動かない場面（相手の効果による�
     s.phase = "attack"
     const src = putSpirit(s, "p1", VANILLA, 1)
     putSpirit(s, "p2", LORIA, 1)
-    resolveAction(s, "p1", src, { type: "lifeCrush", count: 1 })
+    resolveAction(s, "p1", src, { type: "lifeCrush", count: 1, dest: "reserve" })
     assert(s.players.p2.life === 4, "byAttackOnly: 相手の効果によるライフ減少は防がない")
     assert(s.players.p2.field.spirits.length === 1, "ローリアは場に残る")
 }

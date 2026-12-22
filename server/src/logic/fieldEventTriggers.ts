@@ -316,6 +316,8 @@ export function fireFieldEventTriggers(
         keyword?: Keyword
         // event: "ownKeywordResolved" 限定：その解決でスピリットが召喚されたか（summonedOnly が読む。#1567）
         keywordSummoned?: boolean
+        // event: "ownKeywordResolved" 限定：その解決で相手のライフが減ったか（lifeNotReduced が読む。BS37-X01）
+        keywordLifeReduced?: boolean
         // event: "ownKeywordResolved" 限定：その解決でオープンしたカードの cardId 一覧（召喚された札・トラッシュ／手札へ行った札。#1567）
         openedCardIds?: string[]
         // event: "ownKeywordResolved" 限定：その解決でトラッシュに置かれたカードの cardId 一覧（moveCards.onlyEventCard の候補に使う。#1567）
@@ -801,6 +803,8 @@ export function fireFieldEventTriggers(
             if (effect.summonedBy !== undefined && eventInfo?.summonedBy !== effect.summonedBy) continue
             // その解決で召喚したときのみ（BS36-X05「【増食】でスピリットを召喚したとき」。#1567）
             if (effect.summonedOnly && eventInfo?.keywordSummoned !== true) continue
+            // その解決で相手のライフが減らなかったときのみ（BS37-X01「自分の【砲撃】で相手のライフが減らなかったとき」）
+            if (effect.lifeNotReduced && eventInfo?.keywordLifeReduced === true) continue
             if (effect.byOpponentVanishOnly && eventInfo?.vanishedByOpponent !== true) continue
             if (effect.byKagemushaEffect && eventInfo?.byKagemushaEffect !== true) continue
             if (effect.fromHandOnly && eventInfo?.fromHand !== true) continue

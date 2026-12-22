@@ -297,10 +297,17 @@
             "type": "removeCores",
             "side": "opponent",
             "from": [
-              "field"
+              "field",
+              "nexus"
             ],
             "to": "reserve",
-            "count": 1
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
           },
           "then": {
             "type": "draw",

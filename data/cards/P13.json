@@ -127,6 +127,7 @@
           "actions": [
             {
               "type": "removeCores",
+              "from": ["spirit"],
               "count": 1,
               "target": "spread"
             },
@@ -732,6 +733,7 @@
         ],
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "target": "spread"
         },

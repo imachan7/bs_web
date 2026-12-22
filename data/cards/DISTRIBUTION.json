@@ -49,6 +49,7 @@
        "from": "revealed",
        "count": "all",
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "family": "天霊"
@@ -115,6 +116,7 @@
      "from": "trash",
      "count": "all",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "brave"
      },
@@ -404,29 +406,33 @@
     "kind": "burst",
     "event": "ownLifeDamaged",
     "action": {
-     "type": "sequence",
-     "keepScope": true,
-     "actions": [
-      {
-       "type": "revealOpen",
-       "count": 5
-      },
-      {
-       "type": "moveCards",
-       "from": "revealed",
-       "count": 1,
-       "dest": "summon",
-       "pick": {
-        "cardType": "spirit"
+     "type": "pay",
+     "cost": {
+      "type": "revealOpen",
+      "count": 5
+     },
+     "then": {
+      "type": "sequence",
+      "keepScope": true,
+      "actions": [
+       {
+        "type": "moveCards",
+        "from": "revealed",
+        "count": 1,
+        "dest": "summon",
+        "pay": "free",
+        "pick": {
+         "cardType": "spirit"
+        }
+       },
+       {
+        "type": "moveCards",
+        "from": "revealed",
+        "count": "all",
+        "dest": "hand"
        }
-      },
-      {
-       "type": "moveCards",
-       "from": "revealed",
-       "count": "all",
-       "dest": "hand"
-      }
-     ]
+      ]
+     }
     },
     "thenPay": "flash"
    },
@@ -814,6 +820,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     }
@@ -1371,6 +1378,7 @@
       },
       {
        "type": "directAttack",
+       "optional": true,
        "constraint": {
         "type": "canDirectAttack",
         "targetFilter": "any"
@@ -1930,7 +1938,9 @@
      "then": {
       "type": "summon",
       "from": "hand",
-      "nameIncludes": "超神星龍ジークヴルム・ノヴァ",
+      "pick": {
+       "name": "超神星龍ジークヴルム・ノヴァ"
+      },
       "count": 1
      }
     }
@@ -2246,6 +2256,7 @@
        "from": "deck",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "nameIncludes": "ヴルム"
@@ -2313,6 +2324,7 @@
        "from": "deck",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "nameIncludes": "太陽"
@@ -2379,6 +2391,7 @@
        "from": "deck",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "nameIncludes": "月光"
@@ -2447,6 +2460,7 @@
        "from": "deck",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "family": "光導"
@@ -2512,6 +2526,7 @@
        "from": "deck",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "nameIncludes": "ロード・ドラゴン"
@@ -2757,6 +2772,7 @@
      "from": "trash",
      "count": "all",
      "dest": "summon",
+     "pay": "free",
      "ask": true,
      "pick": {
       "cardType": "spirit",
@@ -3096,6 +3112,7 @@
       "count": "all",
       "upTo": true,
       "dest": "summon",
+      "pay": "free",
       "pick": {
        "cardType": [
         "spirit",
@@ -4036,6 +4053,7 @@
      "from": "trash",
      "count": 1,
      "dest": "summon",
+     "pay": "free",
      "optional": true,
      "pick": {
       "cardType": [
@@ -4740,6 +4758,7 @@
        "from": "deck",
        "count": "all",
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "brave"
        },
