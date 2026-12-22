@@ -15,10 +15,13 @@ import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { coreZoneChoiceId } from "../../../shared/rules/activation"
 import { askSummonCores } from "./summonCores"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "./summonSurcharge"
+import { summonDenial } from "./summonGate"
+import { braveCombineCandidates } from "../../../shared/summon"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "./lifeGate"
 import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import type { LifeCoreDest } from "./lifeCores"
-import type { CardInstance, CardType, PendingChoice, DestroyContext, EffectDef, GameState, Phase, PlayerId, ResolvedTargetFilter } from "../type"
+import type { CardInstance, CardType, FamilyFilter, PendingChoice, DestroyContext, EffectDef, GameState, Phase, PlayerId, ResolvedTargetFilter } from "../type"
+import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { millAllowed, noteMilled } from "./zones/mill"
 import { trashUnderCards } from "./zones/underCards"
 import { currentLevel, findInstanceAnywhere, getCard, log, instMinLevelCores, summonMinCores, opponentOf, pushResumeFrames, suspend, findBattler } from "./GameState"
@@ -42,8 +45,8 @@ import { onDeckInsertAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { handGainDenial } from "./handGate"
 import { bounceRedirectToDeckBottom } from "./bounceGate"
 import { ownFieldSymbolColors } from "../../../shared/cost"
-import { cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isImajinBrave, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst } from "../../../shared/rules"
-import { canExhaustNexus, exhaustNexus, exhaustSpirit, fireSummonSequence, resolveAction, resolveTensho } from "./EffectModules"
+import { cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isImajinBrave, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst } from "../../../shared/rules"
+import { canExhaustNexus, exhaustNexus, exhaustSpirit, fireSummonSequence, resolveAction, resolveTensho, summonFreeFromHandIndex } from "./EffectModules"
 
 // 「破壊される代わりに復活**できる**」の確認を保留リストへ積む。
 // 破壊はこの時点では行わない（対象は場に残ったまま）。承認・拒否は handleAction の末尾で確認したあと、
@@ -590,6 +593,30 @@ export function stayOnFieldRevived(state: GameState, ownerPid: PlayerId, inst: C
     if (inst.cores < instMinLevelCores(inst)) {
         destroySpirit(state, ownerPid, inst.instanceId, "deplete")
     }
+}
+
+// reviveOnDestroy.cost.summonBraveFromHand でブレイヴの召喚が完了した直後に、
+// 破壊待機中の対象をフィールドに残す（F6・BS39-RV002・Q6316・Q6317）
+export function finishReviveAfterSummon(
+    state: GameState,
+    ownerPid: PlayerId,
+    action: { targetInstanceId: string; sourceInstanceId: string; effectId: string; rested: boolean; sourceName: string },
+): void {
+    const player = state.players[ownerPid]
+    const inst = findBattler(player, action.targetInstanceId)
+    if (!inst || !isTrashWaiting(inst)) return
+    const source = findInstanceAnywhere(state, action.sourceInstanceId)
+    const effect = source
+        ? getCard(source.cardId).effects.find((e): e is Extract<EffectDef, { kind: "reviveOnDestroy" }> => e.kind === "reviveOnDestroy" && e.id === action.effectId)
+        : undefined
+    if (effect?.oncePerTurn && source) source.reviveOnDestroyUsedTurn = state.turn
+    if (effect) noteCoverage(effect, "reviveOnDestroy")
+    stayOnFieldRevived(state, ownerPid, inst, action.rested)
+    log(
+        state,
+        `${player.name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で破壊される代わりに${action.rested ? "疲労" : "回復"}状態で自分のフィールドに戻った。`,
+    )
+    if (effect?.then) resolveAction(state, ownerPid, inst, effect.then)
 }
 
 // pickMany の発生源が、この個体を戻す候補にできるか（revivePickMany.ts が使う。判定は破壊時の走査と同じ）
@@ -1291,7 +1318,58 @@ function tryReviveOnDestroy(
             log(state, `${player.name}は手札の${getCard(cardId).name}を相手に見せた。`)
             return true
         }
+        if (effect.cost?.summonBraveFromHand) {
+            const indices = summonBraveCandidates(effect.cost.summonBraveFromHand.family)
+            if (indices.length === 0) return false
+            const pickedIndex = chosen?.cardIndex !== undefined && indices.includes(chosen.cardIndex) ? chosen.cardIndex : undefined
+            if (pickedIndex === undefined && chosen?.cardIndex !== undefined) return false
+            const index = pickedIndex ?? (indices.length === 1 || !state.interactiveTargets ? indices[0]! : -1)
+            if (index === -1) {
+                return suspendReviveCostPick(
+                    state, ownerPid, inst, effect, source, context,
+                    undefined, indices,
+                    `${getCard((source ?? inst).cardId).name}：コストを支払わずに召喚する手札のブレイヴ1枚を選んでください`,
+                )
+            }
+            const keep: SourceCoreKeep = { instanceId: inst.instanceId, keepCores: instMinLevelCores(inst) }
+            const rested = "keepState" in effect.revived ? inst.isRested === true : "rested" in effect.revived ? effect.revived.rested : true
+            const srcInst = source ?? inst
+            const sourceName = getCard(srcInst.cardId).name
+            summonFreeFromHandIndex(state, ownerPid, sourceName, index, undefined, {
+                summonedBy: "freeEffect",
+                sourceKeep: keep,
+                then: {
+                    type: "reviveFinishInternal",
+                    targetInstanceId: inst.instanceId,
+                    sourceInstanceId: srcInst.instanceId,
+                    effectId: effect.id,
+                    rested,
+                    sourceName,
+                },
+            })
+            return "pending"
+        }
         return true
+    }
+
+    // summonBraveFromHand で召喚できる手札ブレイヴの添字一覧。
+    // 対象スピリット（inst）が消滅するコア移動は「ことで」効果が完全に解決できないため禁止（Q6317）
+    const summonBraveCandidates = (family: FamilyFilter): number[] => {
+        const keep: SourceCoreKeep = { instanceId: inst.instanceId, keepCores: instMinLevelCores(inst) }
+        return player.hand.flatMap((id, i) => {
+            const card = getCard(id)
+            if (card.type !== "brave") return []
+            if (!cardHasFamily(state, ownerPid, card, family)) return []
+            const canSpirit =
+                summonDenial(state, { pid: ownerPid, cardId: id, from: "hand", cause: "effect" }) === null &&
+                canPayFreeSummonSurcharge(state, ownerPid, card, summonMinCores(state, ownerPid, card), false, false, keep)
+            const canCombine =
+                braveCombineCandidates(state, ownerPid, id).some(
+                    (hostId) => summonDenial(state, { pid: ownerPid, cardId: id, from: "hand", cause: "effect", braveTargetInstanceId: hostId }) === null,
+                ) &&
+                canPayFreeSummonSurcharge(state, ownerPid, card, 0, false, false, keep)
+            return canSpirit || canCombine ? [i] : []
+        })
     }
 
     // 確認を出す前の成立判定（副作用なし）。払えない理由を返し、払えるか判定できない（デッキの上の結果次第など）なら null。
@@ -1364,6 +1442,9 @@ function tryReviveOnDestroy(
             const pick = cost.revealHandCard
             const has = player.hand.some((id) => matchesPick(id, pick, zoneCardCostAs(state, ownerPid, getCard(id), "hand"), undefined, state, ownerPid))
             return has ? null : "見せられる手札がない"
+        }
+        if (cost.summonBraveFromHand) {
+            return summonBraveCandidates(cost.summonBraveFromHand.family).length > 0 ? null : "召喚できる手札のブレイヴがない"
         }
         return null
     }

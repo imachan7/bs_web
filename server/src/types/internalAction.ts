@@ -90,6 +90,7 @@ export type InternalAction =
  | { type: "keywordRepeatFire"; keyword: Keyword; instanceId: string } // 内部専用。keywordRepeat の任意確認に承諾したあと、そのスピリットのキーワードをもう1度発揮する（2回目なのでさらに繰り返さない）
  | { type: "burstMagicFreeOrThenPay"; cardId: string; payTiming?: "main" | "flash"; payCost?: number; drawn?: number; colorless?: true } // burstMagicFreeEffect（BS16-070）の選択肢の解決専用。keywords/burst.tsのtryBurstMagicFreeOrThenPayが積み、actions/control.tsのハンドラがchosenOptionの文言で分岐する。drawn＝バースト効果の解決中に引いた枚数（Q22650：thenPay との合算上限の元になる。無償の分岐には使わない）
  | { type: "applyReviveOnDestroy"; instanceId: string; effectId: string; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId } 
+ | { type: "reviveFinishInternal"; targetInstanceId: string; sourceInstanceId: string; effectId: string; rested: boolean; sourceName: string } // **内部専用**。reviveOnDestroy.cost.summonBraveFromHand で召喚が終わった直後に破壊待機中の対象を復活確定させる（F6・BS39-RV002）
  | { type: "applyNexusReviveOnDestroy"; instanceId: string } 
  | { type: "revealReturnToDeck"; toTop?: true; placed?: number } // 公開ゾーンの残りをデッキの下へ戻す。**戻す順番は1枚ずつ選ばせる**（スキップで現在の順のまま）。toTop＝デッキの**上**へ（先に選んだカードが上＝次に引くカード）
  | { type: "tenshoCoreDump"; dest: "trash" | "void" } // 【転召】のpendingChoice再開専用。維持コア割れは既存の消滅処理（destroySpirit "deplete"）に委ねる

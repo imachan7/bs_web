@@ -2240,6 +2240,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `applyReviveCostPick`（fn）：「フィールドに残る」のコストの選択（reviveCostPick）に答えたときの後処理。
 - `declineReviveConfirm`（fn）：保留していた復活の確認で「復活させない」が選ばれたときの後処理。見送っていた破壊をここで行う
 - `stayOnFieldRevived`（fn）：「残る」の後始末。reviveOnDestroy の revived:{rested} と action "remainOnFieldSelf"（破壊時効果の中で
+- `finishReviveAfterSummon`（fn）：reviveOnDestroy.cost.summonBraveFromHand でブレイヴの召喚が完了した直後に、
 - `canPayOpponentMillCount`（fn）：pickMany の発生源が、この個体を戻す候補にできるか（revivePickMany.ts が使う。判定は破壊時の走査と同じ）
 - `payOpponentMillCount`（fn）
 - `collectPickManyEntries`（fn）

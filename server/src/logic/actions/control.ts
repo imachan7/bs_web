@@ -45,7 +45,7 @@ import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeepi
 import { askSummonCores } from "../summonCores"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { placeDenial, summonDenial } from "../summonGate"
-import { stayOnFieldRevived } from "../revive"
+import { finishReviveAfterSummon, stayOnFieldRevived } from "../revive"
 import { effectiveBp, iceWallColorsOf, matchesTarget, spiritHasKeyword } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { claimOnce, markOnceUsed } from "../oncePerTurn"
@@ -1665,6 +1665,7 @@ const handlers = {
         }, leftField ? [inst] : undefined, keywordActivatedHandItems(ctx.state, ctx.owner, action.keyword))
     },
     remainOnFieldSelf: remainOnFieldSelfHandler,
+    reviveFinishInternal: (ctx, action) => finishReviveAfterSummon(ctx.state, ctx.owner, action),
     suppressOpponentBurst: suppressOpponentBurstHandler,
     forceEndMainStep: forceEndMainStepHandler,
     markUnblockableByIceWallColorThisTurn: markUnblockableByIceWallColorThisTurnHandler,
