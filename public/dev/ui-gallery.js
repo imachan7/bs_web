@@ -430,6 +430,18 @@ const SCENES = [
     },
   },
   {
+    id: "resshinsokuRest", name: "10d 【烈神速】の配分を途中で決めると、残りはリザーブへ", turn: "opp", phase: "attack",
+    board: () => ({ me: base({ hand: ["BS16-X03", GRIP], trashCores: 7 }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await play(c, "BS16-X03", "召喚")
+      await waitSel(c.A, "#choice-options .core-alloc")
+      for (let i = 0; i < 2; i++) await clickSel(c.A, "#my-spirits .card.targetable", 400)
+      await press(c.A, "この配分で置く")
+      if (c.A.querySelector("#choice-options .core-alloc")) throw new Error("配分を決定できていない")
+    },
+  },
+  {
     id: "resshinsokuOpen", name: "10c 【烈神速】のコアの配分（広げて直す）", turn: "opp", phase: "attack",
     board: () => ({ me: base({ hand: ["BS16-X03", GRIP], trashCores: 7 }), opp: base() }),
     run: async (c) => {

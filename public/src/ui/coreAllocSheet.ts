@@ -19,6 +19,10 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: s
     return e
 }
 
+function restText(n: number): string {
+    return `残り${n}個はリザーブへ`
+}
+
 function stepBtn(label: string, dest: string, delta: 1 | -1, disabled: boolean): HTMLButtonElement {
     const b = el("button", "", label)
     b.dataset.alloc = dest
@@ -49,7 +53,7 @@ export function renderCoreAllocSheet(pc: PendingChoice, alloc: CoreAlloc, open: 
         const counts = el("div", "pay-bar-counts")
         counts.append(el("span", "pay-bar-count active", `置くコア ${moved}／${d.remaining}`))
         info.append(counts)
-        if (d.remaining - moved > 0) info.append(el("div", "pay-bar-note", `残り${d.remaining - moved}個はリザーブへ`))
+        if (d.remaining - moved > 0) info.append(el("div", "pay-bar-note", restText(d.remaining - moved)))
         const actions = el("div", "pay-bar-actions")
         const ok = el("button", "", "この配分で置く")
         ok.dataset.allocSubmit = "1"
@@ -66,7 +70,7 @@ export function renderCoreAllocSheet(pc: PendingChoice, alloc: CoreAlloc, open: 
     const sheet = el("div", "pay-sheet core-alloc")
     // 「置くコア n / 置く数」。置く数はトラッシュのコアの残り全部
     const meter = el("div", "pay-meter")
-    const toggle = el("button", "core-alloc-toggle", "▾ たたむ")
+    const toggle = el("button", "core-alloc-toggle pay-sheet-toggle", "▾ たたむ")
     toggle.dataset.allocToggle = "1"
     meter.append(el("span", "pay-stage-title", `置くコア ${moved} / ${d.remaining}`), el("span", "pay-boxes", "■".repeat(moved) + "□".repeat(Math.max(d.remaining - moved, 0))), toggle)
     sheet.append(meter)
@@ -84,6 +88,7 @@ export function renderCoreAllocSheet(pc: PendingChoice, alloc: CoreAlloc, open: 
             list.append(row)
         }
         if (canMove && othersOf(d).some((x) => x !== "reserve")) list.append(el("div", "pay-hint", "場のスピリット／アルティメット／ネクサスを押すと、そこに1個置けます"))
+        if (canMove) list.append(el("div", "pay-hint pay-reason", restText(d.remaining - moved)))
         sheet.append(list)
     }
 
@@ -108,7 +113,8 @@ export function stepCoreAlloc(pc: PendingChoice, alloc: CoreAlloc, dest: string,
     return next
 }
 
-// サーバーへ送る形（置き先ごとの数だけ）
+// サーバーへ送る形。場に置かなかった残りはリザーブへ（サーバーは全部置かないと断る。画面にも「残りn個はリザーブへ」と出す）
 export function coreAllocAnswer(pc: PendingChoice, alloc: CoreAlloc): Record<string, number> {
-    return { ...alloc }
+    const rest = Math.max(0, (pc.distributeCores?.remaining ?? 0) - sumOf(alloc))
+    return { ...alloc, reserve: (alloc["reserve"] ?? 0) + rest }
 }
