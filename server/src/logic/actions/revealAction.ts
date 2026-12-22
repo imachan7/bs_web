@@ -20,7 +20,7 @@ import { isDeckIndexFaceUp, onDeckInsertAt, onDeckRemoveAt, onDeckRemoveTop } fr
 import { emitEvent, payAutoPlan, payCost, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestCardChoice, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
-import { placeDenial, summonDenial } from "../summonGate"
+import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, placeDenial, resolveAskedSummonConditionExhaustChoice, summonConditionExhaustChosenId, summonDenial } from "../summonGate"
 import { cardFamilies, cardHasFamily, hasKeyword, instHasColor, instanceSymbolUnits, countSymbols, countNexusesWeighted, battlers, effectSources } from "../../../../shared/rules"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
@@ -334,6 +334,12 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             if (action.braveChoice === "asked") {
                 action = { ...action, braveChoice: resolveAskedBraveCombineChoice(state, owner, cardId, ctx.targetInstanceId) }
             }
+            // 召喚条件を疲労で無視する発生源の選択の答え（SD36-005）も同じく運べる形に直す
+            if (action.conditionExhaustChoice === "asked") {
+                const resolved = resolveAskedSummonConditionExhaustChoice(state, owner, card, "revealed", ctx.targetInstanceId)
+                const { conditionExhaustChoice: _asked, ...rest } = action
+                action = resolved !== undefined ? { ...rest, conditionExhaustChoice: resolved } : rest
+            }
             const hostId = action.braveTargetInstanceId ?? braveChoiceHostId(action.braveChoice)
             const denial = summonDenial(state, { pid: owner, cardId, from: "revealed", cause: "effect", braveTargetInstanceId: hostId, ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })
             if (denial) {
@@ -349,6 +355,15 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 const inZone = action.fromRevealed === true || action.fromDeck === true
                 if (inZone) putBack()
                 const asked = askBraveCombineChoice(state, owner, cardId, { ...action, braveChoice: "asked" }, ctx.self ? ctx.self.instanceId : null, { sourceName })
+                if (asked) return
+                if (inZone) takeOut()
+            }
+            // 召喚条件を疲労で無視できる発生源が2つ以上あるときはどれを疲労させるか選ばせる
+            // （SD36-005。置くコア・余分の選択より前に聞く。選択待ちの間カードは元の置き場に戻す）
+            if (action.ignoreSummonCondition !== true && action.conditionExhaustChoice === undefined && action.placeCores === undefined) {
+                const inZone = action.fromRevealed === true || action.fromDeck === true
+                if (inZone) putBack()
+                const asked = askSummonConditionExhaustChoice(state, owner, card, "revealed", { ...action, conditionExhaustChoice: "asked" }, ctx.self ? ctx.self.instanceId : null)
                 if (asked) return
                 if (inZone) takeOut()
             }
@@ -407,6 +422,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 placedFromField = payCost(state, owner, cost, action.placeCores === undefined ? ctx.paySources : undefined, maintain)
             }
             player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
+            if (action.ignoreSummonCondition !== true) paySummonConditionIgnoreByExhaust(state, owner, card, "revealed", summonConditionExhaustChosenId(action.conditionExhaustChoice))()
             const inst = createSummoned(state, owner, cardId, maintain, action.summonedFrom ?? "deck", action.summonedBy, action.exhausted, owner)
             record?.summonedInstanceIds.push(inst.instanceId)
             record?.arrivedInstanceIds.push(inst.instanceId)

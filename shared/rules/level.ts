@@ -560,12 +560,14 @@ export function colorlessWhenAttacking(board: Board, pid: PlayerId, inst: CardIn
             if (effect.kind !== "colorlessGrant") continue
             // ブロック側が無色になるのは「バトルしている間」の書き方だけ（whileAttacking は宣言した側のみ）
             if (role === "blocker" && effect.whileBattling !== true) continue
+            if (effect.phaseTurn && (board.phase !== effect.phaseTurn.phase || (effect.phaseTurn.turn !== "both" && (effect.phaseTurn.turn === "own") !== (pid === board.turnPlayer)))) continue
             if (!effectActiveAtLevel(effect.levels, currentLevel(src).level) || !combinedBraveEntryOk(src, effect) || !combinedGateOk(board, pid, src, effect)) continue
             // 合体中のブレイヴの「このスピリット」は合体スピリット（ホスト）
+            const candidates = effect.subjectFilter?.kinds ? battlers(player) : player.field.spirits
             const hit =
                 effect.target === "self"
                     ? src.instanceId === inst.instanceId || hostsOf(player, src).some((h) => h.instanceId === inst.instanceId)
-                    : player.field.spirits.some((s) => s.instanceId === inst.instanceId) && matchesTarget(board, pid, inst, effect.subjectFilter, src.instanceId)
+                    : candidates.some((s) => s.instanceId === inst.instanceId) && matchesTarget(board, pid, inst, effect.subjectFilter, src.instanceId)
             if (!hit) continue
             noteCoverage(effect, "colorlessGrant")
             return true

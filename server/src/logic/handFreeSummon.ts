@@ -61,6 +61,42 @@ export function awakenVanishHandItems(state: GameState, pid: PlayerId, vanished:
     return items
 }
 
+// 自分のスピリットの効果で相手のスピリット/アルティメットが消滅したとき、
+// 手札の「コストを支払わずに召喚できる」すべて（BS38-016）
+export function opponentVanishedByOwnEffectHandItems(
+    state: GameState,
+    victimPid: PlayerId,
+    vanished: CardInstance,
+    sourceInstanceId: string | undefined,
+): FieldEventExtraItem[] {
+    if (sourceInstanceId === undefined) return []
+    const oppPid = opponentOf(victimPid)
+    const src = findBattler(state.players[oppPid], sourceInstanceId)
+    if (!src || getCard(src.cardId).type !== "spirit") return []
+    const vanishedType = getCard(vanished.cardId).type === "ultimate" ? "ultimate" : "spirit"
+    const items: FieldEventExtraItem[] = []
+    const seen: Record<string, number> = {}
+    for (const cardId of state.players[oppPid].hand) {
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, oppPid, cardId) !== null) continue
+        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "opponentSpiritVanishedByOwnEffect")
+        if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "opponentSpiritVanishedByOwnEffect") continue
+        if (!effect.subjectKinds.includes(vanishedType)) continue
+        if (!matchesTarget(state, oppPid, src, effect.sourceFilter, src.instanceId)) continue
+        if (!canPayFreeSummonSurcharge(state, oppPid, getCard(cardId), summonMinCores(state, oppPid, getCard(cardId)))) continue
+        noteCoverage(effect, "freeSummonFromHand")
+        const nth = (seen[cardId] = (seen[cardId] ?? 0) + 1)
+        items.push({
+            groupOnce: `handFreeSummon:${vanished.waiting?.event ?? ""}:${oppPid}:${cardId}:${nth}`,
+            key: `handFreeSummonOnOppVanish:${oppPid}:${cardId}`,
+            label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
+            action: { type: "resolveHandFreeSummon", pid: oppPid, cardId },
+            selfInstanceId: null,
+            actorPid: oppPid,
+        })
+    }
+    return items
+}
+
 // 自分のスピリットがフィールドを離れたこと（破壊／相手の効果で手札・デッキに戻る）で、
 // 手札のこのカードの freeSummonFromHand（event:"ownSpiritDestroyed"）が誘発するか。
 // 破壊側（removal.ts）と戻る側（returnByOpponentHandItems）で同じ照合を使う
