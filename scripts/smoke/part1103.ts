@@ -17,7 +17,7 @@ scenario({
     start: { turn: "opp", phase: "attack", me: { hand: [C005], reserve: 5 }, opp: { spirits: [{ card: R3, label: "攻撃役" }] } },
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
-        t.act("me", { type: "summon", handIndex: 0 })
+        t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
     },
     expect: [...born5, "自分.リザーブ: 5 → 1", "相手.攻撃役.疲労: false → true"],
     ignore: /トラッシュのコア|^相手\.リザーブ$/,
@@ -29,7 +29,7 @@ scenario({
     steps(t) {
         t.act("me", { type: "attack", instanceId: t.id("攻撃役") })
         t.act("opp", { type: "pass" })
-        t.act("me", { type: "summon", handIndex: 0 })
+        t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
     },
     expect: [...born5, "自分.リザーブ: 5 → 1", "自分.攻撃役.疲労: false → true"],
     ignore: /トラッシュのコア/,

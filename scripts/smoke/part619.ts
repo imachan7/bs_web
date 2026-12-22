@@ -545,7 +545,7 @@ scenario({
     steps(t) {
         t.act("me", { type: "attack", instanceId: t.id("攻") })
         t.act("opp", { type: "pass" })
-        t.act("me", { type: "summon", handIndex: 0 })
+        t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
         t.closeFlash()
         t.act("opp", { type: "takeLife" })
     },
@@ -563,7 +563,7 @@ scenario({
     steps(t) {
         t.act("me", { type: "attack", instanceId: t.id("攻") })
         t.act("opp", { type: "pass" })
-        t.actRejected("me", { type: "summon", handIndex: 0 })
+        t.actRejected("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
         t.closeFlash()
         t.act("opp", { type: "takeLife" })
     },

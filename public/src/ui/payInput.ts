@@ -163,7 +163,7 @@ export function submitPaying(): void {
         pay.asMagic === true ? "magic" : card.type,
         pay.handIndex,
         pay.targetInstanceId,
-        paySources.length > 0 ? paySources : undefined,
+        paySources.length > 0 ? paySources : pay.reserveOnlySummon === true ? [] : undefined,
         pay.level,
         pay.substituteInstanceId,
         pay.discardHandIndices.length > 0 ? pay.discardHandIndices : undefined,
@@ -184,6 +184,7 @@ export function submitPaying(): void {
         pay.useOptionalCost,
         // 相手リザーブ払い（BS36-016-2）：使える場面では0も明示する（省略だとサーバーが不足分を自動充当する）
         payingOppReserveMax(view, pay) > 0 || (pay.oppReserveCores ?? 0) > 0 ? (pay.oppReserveCores ?? 0) : undefined,
+        pay.mode,
     )
     ui.paying = null
 }

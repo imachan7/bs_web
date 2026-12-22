@@ -228,7 +228,7 @@ for (const [id, label] of [[MEGA, "メガ・ネウラー"], [MACH, "神帝マッ
     s.players.p1.hand = [id]
     flash(s, "p1")
     const reserve = s.players.p1.reserve
-    assert(act(s, "p1", { type: "summon", handIndex: 0 }) === null, `${label}をフラッシュ【神速】で召喚できる`)
+    assert(act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) === null, `${label}をフラッシュ【神速】で召喚できる`)
     const me = s.players.p1.field.spirits.find((x) => x.cardId === id)
     assert(!!me && me.cores >= 1, `${label}が場に出て、コアが乗っている`)
     settle(s, [van.instanceId])

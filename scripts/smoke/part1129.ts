@@ -42,7 +42,7 @@ scenario({
     start: { turn: "opp", phase: "attack", me: { hand: [C001], reserve: 2, spirits: [{ card: C005 }] }, opp: { spirits: [{ card: R3, label: "攻撃役" }] } },
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
-        t.act("me", { type: "summon", handIndex: 0 })
+        t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
     },
     expect: [
         `自分.手札: ${N001} → なし`, `自分.${N001}.場所: なし → フィールド`, `自分.${N001}.疲労: なし → false`, `自分.${N001}.コア: なし → 1`, `自分.${N001}.Lv: なし → 1`,

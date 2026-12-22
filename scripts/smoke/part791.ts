@@ -138,7 +138,7 @@ console.log("=== B. 021【神速】：フラッシュタイミングに手札か
     s.players.p1.hand = [YAGO]
     assert(act(s, "p1", { type: "attack", instanceId: attacker.instanceId }) === null, "ロクケラトプスでアタックできる")
     assert(act(s, "p2", { type: "pass" }) === null, "アタック直後のフラッシュは防御側が先にパスする")
-    assert(act(s, "p1", { type: "summon", handIndex: 0 }) === null, "【神速】でフラッシュタイミングにヤゴイソバナを召喚できる")
+    assert(act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) === null, "【神速】でフラッシュタイミングにヤゴイソバナを召喚できる")
     settle(s, [target.instanceId])
     assert(s.players.p1.field.spirits.some((x) => x.cardId === YAGO), "ヤゴイソバナは場に出ている")
     assert(!s.players.p2.field.spirits.some((x) => x.instanceId === target.instanceId), "連鎖でBP1000の相手のスピリットが場を離れる")
@@ -152,7 +152,7 @@ console.log("=== B. 021【神速】：フラッシュタイミングに手札か
     s.players.p1.hand = [YAGO]
     assert(act(s, "p1", { type: "attack", instanceId: attacker.instanceId }) === null, "ロクケラトプスでアタックできる")
     assert(act(s, "p2", { type: "pass" }) === null, "アタック直後のフラッシュは防御側が先にパスする")
-    assert(act(s, "p1", { type: "summon", handIndex: 0 }) === null, "【神速】でフラッシュタイミングにヤゴイソバナを召喚できる")
+    assert(act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) === null, "【神速】でフラッシュタイミングにヤゴイソバナを召喚できる")
     settle(s, [target.instanceId])
     assert(s.players.p2.field.spirits.some((x) => x.instanceId === target.instanceId), "白シンボルが無いので連鎖は発揮せず相手のスピリットは戻らない")
     takeLifeAndResolve(s, "p2")

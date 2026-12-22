@@ -230,7 +230,7 @@ export function sokuSpiritScenes(card: string, name: string, cost: number, bp: n
         start: base({ hand: [card], reserve: cost + 1, spirits: [src] }),
         steps(t) {
             t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
-            t.act("me", { type: "summon", handIndex: 0 })
+            t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
         },
         expect: [
             `自分.手札: ${name} → なし`, `自分.${name}.場所: なし → フィールド`, `自分.${name}.疲労: なし → false`,
@@ -243,7 +243,7 @@ export function sokuSpiritScenes(card: string, name: string, cost: number, bp: n
         start: base({ hand: [card], reserve: 0, spirits: [src] }),
         steps(t) {
             t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
-            t.actRejected("me", { type: "summon", handIndex: 0 })
+            t.actRejected("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
         },
         expect: ["相手.攻撃役.疲労: false → true"],
         ignore: NOISE,

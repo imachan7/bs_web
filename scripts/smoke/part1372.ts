@@ -81,7 +81,7 @@ console.log("=== 1. 動く場面（Lv2・ソウルコアがこのネクサスの
     // リザーブは維持コア分だけ残し、召喚コスト5はホストの上のコアで払う
     s.players.p1.reserve = 1
     const err = act(s, "p1", {
-        type: "summon",
+        type: "summon", mode: { kind: "soku" },
         handIndex: 0,
         paySources: [{ instanceId: host.instanceId, count: 5 }],
     })
@@ -100,7 +100,7 @@ console.log("=== 2. 動かない場面（Lv2だがソウルコアが乗ってい
 
     s.players.p1.reserve = 1
     const err = act(s, "p1", {
-        type: "summon",
+        type: "summon", mode: { kind: "soku" },
         handIndex: 0,
         paySources: [{ instanceId: host.instanceId, count: 5 }],
     })
