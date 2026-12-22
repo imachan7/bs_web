@@ -85,7 +85,18 @@ function modeHasDestroyTarget(ctx: ActionCtx, first: EffectAction | undefined): 
 
 const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action) => {
     const { state, owner, self, sourceName, srcColors, srcType, chosenOption } = ctx
-        if (action.modes.length === 0) return
+    // 枝ごとの条件（F8。BSC28-CP02-2）：満たさない枝は選択肢に出さない。
+    // 選ばれた枝の再入では、提示時点に満たしていた条件を解決時点で数え直さない
+    if (chosenOption === undefined) {
+        const eligible = action.modes.filter((m) => m.cond === undefined || ifCondMet(ctx, m.cond))
+        if (eligible.length === 0) {
+            log(state, `${sourceName}：選べる効果がなかった。`)
+            state.effectFizzled = true
+            return
+        }
+        if (eligible.length !== action.modes.length) action = { ...action, modes: eligible }
+    }
+    if (action.modes.length === 0) return
         const runMode = (index: number): void => {
             const mode = action.modes[index]
             if (!mode) return

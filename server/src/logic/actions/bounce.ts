@@ -18,7 +18,7 @@ import { burstCardIgnoresEffects } from "../keywords/burst"
 import { instBaseCost } from "../../../../shared/rules/level"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { lastMovedOf, recordMoved } from "../record"
-import { detachBraveByEffect, returnCombinedBraveToHand, returnCombinedBraveToDeckTop } from "../brave"
+import { detachBraveByEffect, returnCombinedBraveToDeckBottom, returnCombinedBraveToHand, returnCombinedBraveToDeckTop } from "../brave"
 import { affectableBraves, gateBraveTargets } from "../braveTargetGate"
 import { withBounceBraveCantRemain } from "../bounce"
 import { countedAmount } from "../counted"
@@ -261,24 +261,36 @@ function returnOpponentBrave(ctx: ActionCtx, action: HandReturn): void {
     recordMoved(state, [chosen.brave.cardId])
 }
 
-// 相手の合体スピリットのブレイヴ1つをデッキの一番上に戻す（returnOpponentBrave のデッキ上版。BS24-039）
-function returnOpponentBraveToDeckTop(ctx: ActionCtx, action: Extract<EffectAction, { type: "return"; to: "deckTop" }>): void {
+// 相手の合体スピリットのブレイヴ1つをデッキの上／下に戻す（returnOpponentBrave のデッキ版。
+// 上＝BS24-039、下＝BSC28-CP02-2）。耐性・戻し拒否の入口は手札版と同じ
+function returnOpponentBraveToDeck(ctx: ActionCtx, action: Extract<EffectAction, { type: "return"; to: "deckTop" | "deckBottom" }>): void {
     const { state, owner, opp, self, sourceName, targetInstanceId } = ctx
     const oppPlayer = state.players[opp]
-    const pairs = opponentBraveHosts(oppPlayer, action.hostKinds).flatMap((host) => bravesOf(oppPlayer, host).map((brave) => ({ host, brave })))
+    const posLabel = action.to === "deckTop" ? "上" : "下"
+    const hostKinds = action.to === "deckTop" ? action.hostKinds : undefined
+    const pairs = opponentBraveHosts(oppPlayer, hostKinds)
+        .flatMap((host) => affectableBraves(ctx, opp, host, "bounce", "targeted").map((brave) => ({ host, brave })))
     if (pairs.length === 0) {
-        log(state, `${sourceName}：デッキの上に戻せる相手のブレイヴがいなかった。`)
+        log(state, `${sourceName}：デッキの${posLabel}に戻せる相手のブレイヴがいなかった。`)
         return
     }
     let chosen = targetInstanceId !== undefined ? pairs.find((p) => p.brave.instanceId === targetInstanceId) : undefined
     if (!chosen) {
         if (state.interactiveTargets && pairs.length >= 2) {
-            requestChoice(state, owner, `${sourceName}：デッキの上に戻す相手のブレイヴを選んでください`, pairs.map((p) => p.brave.instanceId), false, { type: "return", to: "deckTop", target: "opponentBrave", ...(action.hostKinds ? { hostKinds: action.hostKinds } : {}) }, self)
+            requestChoice(state, owner, `${sourceName}：デッキの${posLabel}に戻す相手のブレイヴを選んでください`, pairs.map((p) => p.brave.instanceId), false, action, self)
             return
         }
         chosen = pairs[0]!
     }
-    returnCombinedBraveToDeckTop(state, opp, chosen.host, chosen.brave)
+    const passed = gateBraveTargets(ctx, opp, chosen.host, [chosen.brave], "bounce", "targeted", action)
+    if (passed === null || passed.length === 0) return
+    const denied = bounceDenial(state, opp, chosen.brave, action.to)
+    if (denied) {
+        log(state, `${sourceName}：${getCard(chosen.brave.cardId).name}は${denied}ためデッキの${posLabel}に戻らなかった。`)
+        return
+    }
+    if (action.to === "deckTop") returnCombinedBraveToDeckTop(state, opp, chosen.host, chosen.brave)
+    else returnCombinedBraveToDeckBottom(state, opp, chosen.host, chosen.brave)
     recordMoved(state, [chosen.brave.cardId])
 }
 
@@ -938,9 +950,9 @@ function returnSelfToDeckBottomAsCost(ctx: ActionCtx): void {
 }
 
 const returnToDeckTopHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type: "return"; to: "deckTop" }>): void =>
-    action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnDestroyedSelfToDeckTop(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeckTop(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "top") : returnToDeck(ctx, action, "top")
+    action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnDestroyedSelfToDeckTop(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeck(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "top") : returnToDeck(ctx, action, "top")
 const returnToDeckBottomHandler = (ctx: ActionCtx, action: DeckReturnAction): void =>
-    action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnSelfToDeckBottomAsCost(ctx) : action.to === "deckBottom" && action.budget !== undefined ? returnToDeckBottomByBudget(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "bottom") : returnToDeck(ctx, action, "bottom")
+    action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnSelfToDeckBottomAsCost(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeck(ctx, action) : action.to === "deckBottom" && action.budget !== undefined ? returnToDeckBottomByBudget(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "bottom") : returnToDeck(ctx, action, "bottom")
 
 type DeckBottomReturn = Extract<EffectAction, { type: "return"; to: "deckBottom" }>
 

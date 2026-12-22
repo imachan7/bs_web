@@ -369,6 +369,9 @@ export function checkAuraCondition(
     if ("ownFamilyNameKindsAtLeast" in condition) {
         return ownFamilyNameKindsAtLeast(board, sourcePid, condition.ownFamilyNameKindsAtLeast)
     }
+    if ("ownDistinctTeamSpiritsAtLeast" in condition) {
+        return ownDistinctTeamSpiritCount(board, sourcePid) >= condition.ownDistinctTeamSpiritsAtLeast
+    }
     if ("ownNexusAtLeast" in condition) {
         return countNexusesWeighted(board, sourcePid, undefined, srcType) >= condition.ownNexusAtLeast
     }
