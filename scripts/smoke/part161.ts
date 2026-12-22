@@ -120,8 +120,9 @@ console.log("=== summonLimitByCostForOpponent：相手はコスト4以下をタ�
 
     s.players.p1.hand = [cheap.cardId, cheap.cardId, pricey.cardId]
     assert(validateSummon(s, "p1", 0) === null, `1体目の${cheap.name}（コスト${String(cheap.cost)}）は召喚できる`)
-    // 1体目を召喚済みの状態を作る（このターンに出したものとして数えられる）
+    // 1体目を召喚済みの状態を作る（召喚の記録で数える。#1812）
     putSpirit(s, "p1", cheap.cardId, 1)
+    s.summonsThisTurn = { p1: [{ cardId: cheap.cardId, from: "hand" }] }
     assert(validateSummon(s, "p1", 1) !== null, "2体目のコスト4以下は召喚できない")
     assert(validateSummon(s, "p1", 2) === null, `コスト5以上（${pricey.name}）は制限を受けない`)
 }

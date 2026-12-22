@@ -262,11 +262,12 @@ export function flushSummonBatch(state: GameState, pid: PlayerId): void {
 // このターンの召喚回数を1つ進め、その召喚が何回目かを返す（BS31-091-1。スピリット・アルティメット・
 // ブレイヴを通算し、ネクサス配置は数えない。Q22674・Q22675）。
 // fireSummonSequence を通らない召喚（revealAction の noSummonEffects／tensho:"asIfDone"）もここで数だけ進める
-export function countSummonThisTurn(state: GameState, pid: PlayerId): number {
+export function countSummonThisTurn(state: GameState, pid: PlayerId, inst: CardInstance): number {
     state.summonsThisTurn = state.summonsThisTurn ?? {}
-    const n = (state.summonsThisTurn[pid] ?? 0) + 1
-    state.summonsThisTurn[pid] = n
-    return n
+    const records = state.summonsThisTurn[pid] ?? []
+    records.push({ cardId: inst.cardId, from: inst.summonedFrom ?? null })
+    state.summonsThisTurn[pid] = records
+    return records.length
 }
 
 // 効果で召喚されたか。効果でないのは、手札・手元からの通常の召喚だけ（手元は手札に写してから召喚するので、記録は手札になる）
@@ -334,7 +335,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
             }
         }
     }
-    const firstSummonOfTurn = countSummonThisTurn(state, pid) === 1
+    const firstSummonOfTurn = countSummonThisTurn(state, pid, inst) === 1
     // [ソウルコア]で払ったかは引数で運ぶ（部品 C）。コストを払っていない召喚では引数が渡らないので、
     // 前の召喚・マジックの支払いを持ち込むことはない（PB15-01「召喚コストに[ソウルコア]を使用していたら」）
     // **召喚時効果を解決する前に継続効果を組み直す**（2026-08-20 修正）。

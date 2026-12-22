@@ -1,8 +1,9 @@
 // 召喚を止める禁止の問い合わせ。召喚の制限は効果文に「通常の召喚」と書かれていなければ、効果による召喚にも効く
 // （2026-10-29 ユーザー確認。docs/design/EFFECT_GATE.md §4 PR 2a）。新しい禁止はここへ足す
 import { noteCoverage } from "../../../shared/coverage"
-import { canExhaustNexus, cardHasFamily, costExhaustLocked, onlyUsableDenial, effectSources, instIsVanilla, isVanillaCard, timedPlayerRules, trashFrozen, countSpiritsWeighted, instMatchesCostFilter, matchesTarget } from "../../../shared/rules"
+import { canExhaustNexus, cardHasFamily, costExhaustLocked, onlyUsableDenial, effectSources, isVanillaCard, timedPlayerRules, trashFrozen, countSpiritsWeighted, instMatchesCostFilter, matchesTarget } from "../../../shared/rules"
 import { isWaiting } from "../../../shared/rules/waiting"
+import { countSummonsThisTurn } from "../../../shared/rules/summonGate"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { cantSummonByCostDenial } from "../../../shared/cost"
@@ -392,7 +393,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     for (const { effect } of globalConstraintsOf(state, opp, "summonLimitByCostForOpponent")) {
         const { maxCost, limit } = effect.constraint
         if (card.cost > maxCost) continue
-        if (mine.filter((s) => s.summonedTurn === state.turn && getCard(s.cardId).cost <= maxCost).length >= limit) {
+        if (countSummonsThisTurn(state, a.pid, (c) => c.type === "spirit" && c.cost <= maxCost) >= limit) {
             return `効果により、コスト${maxCost}以下のスピリットはこのターンあと召喚できません`
         }
     }
@@ -403,22 +404,19 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
         }
     }
     if ((a.from === "hand" || a.from === "tegamoto") && (card.type === "spirit" || card.type === "ultimate")) {
-        const summonedPool = [...state.players[a.pid].field.spirits, ...state.players[a.pid].field.ultimates]
         for (const { effect } of globalConstraintsOf(state, opp, "summonLimitByEffectForOpponent")) {
             if (effect.phase !== undefined && state.phase !== effect.phase) continue
             if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === opp)) continue
             if (!effect.constraint.from.includes(a.from)) continue
             if (!effect.constraint.kinds.includes(card.type)) continue
             if (isVanillaCard(card)) continue
-            const used = summonedPool.filter((s) => {
-                if (s.summonedTurn !== state.turn) return false
-                if (s.summonedFrom !== "hand" && s.summonedFrom !== "tegamoto") return false
-                if (!effect.constraint.from.includes(s.summonedFrom)) return false
-                const st = getCard(s.cardId).type
-                if (st !== "spirit" && st !== "ultimate") return false
-                if (!effect.constraint.kinds.includes(st)) return false
-                return !instIsVanilla(s)
-            }).length
+            const used = countSummonsThisTurn(state, a.pid, (c, from) =>
+                (from === "hand" || from === "tegamoto") &&
+                effect.constraint.from.includes(from) &&
+                (c.type === "spirit" || c.type === "ultimate") &&
+                effect.constraint.kinds.includes(c.type) &&
+                !isVanillaCard(c),
+            )
             if (used >= effect.constraint.limit) {
                 noteCoverage(effect, "globalConstraint")
                 return effect.constraint.kinds.includes("ultimate")
