@@ -1,10 +1,9 @@
 // 効果の対象の選び方（候補の列挙・自動選択）と、プレイヤーへの選択待ち（pendingChoice）の発行
 import { canBeTargeted, isTrashWaiting } from "../../../shared/rules/waiting"
 import { isResisted, resolveAction } from "./EffectModules"
-import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId } from "../type"
-import { getCard, log, opponentOf, pushResumeFrames, suspend } from "./GameState"
+import type { CardInstance, CardType, Color, EffectAction, GameState, PendingChoice, PlayerId } from "../type"
+import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "./GameState"
 import { applyBothSidesRedirectToCandidates, bothSidesRedirectKeepPid } from "./triggers"
-import { currentRecordScope } from "./record"
 import { markPays, skipUnpayablePay } from "./actions/pay"
 import type { EffectAttempt } from "../../../shared/rules"
 import { battlers, boardResistanceAgainst, effectiveBp, fieldCandidates } from "../../../shared/rules"
@@ -21,6 +20,8 @@ function ownEffectImmune(state: GameState, pid: PlayerId, inst: CardInstance): b
             actorPid: pid,
             ...(src.type !== undefined ? { sourceType: src.type } : {}),
             ...(src.instanceId !== undefined ? { sourceInstanceId: src.instanceId } : {}),
+            ...(src.cardId !== undefined ? { sourceCardId: src.cardId } : {}),
+            ...(src.burst === true ? { burst: true as const } : {}),
         }) !== null
     )
 }
@@ -52,6 +53,7 @@ export function pickEnemyCandidates(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: { kinds?: ("spirit" | "ultimate")[] },
+    ignoreSuperArmor?: boolean,
 ): CardInstance[] {
     const attempt: EffectAttempt = {
         // 「手札に戻らない」(bounceImmune)は対象に選べて解決で戻らないだけ（2026-10-23 ユーザー確認）なので、候補の列挙では bounce を渡さない。
@@ -64,6 +66,7 @@ export function pickEnemyCandidates(
         probing: true,
         ...(sourceType !== undefined ? { sourceType } : {}),
         ...(sourceColors !== undefined ? { sourceColors } : {}),
+        ...(ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}),
     }
     return targetableSpirits(
         state,
@@ -88,11 +91,12 @@ export function pickAnySideCandidates(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: { kinds?: ("spirit" | "ultimate")[] },
+    ignoreSuperArmor?: boolean,
 ): CardInstance[] {
     const opp = opponentOf(owner)
     // 封印された魔導書Lv1：マジックの効果なら、片側だけに変更する選択が済んでいる場合がある
     return applyBothSidesRedirectToCandidates(state, sourceType, [
-        ...pickEnemyCandidates(state, opp, Infinity, matches, sourceColors, sourceType, op, filter),
+        ...pickEnemyCandidates(state, opp, Infinity, matches, sourceColors, sourceType, op, filter, ignoreSuperArmor),
         // 自分側も待機状態は同じ判定
         ...targetableSpirits(state, owner, matches, filter),
     ])
@@ -111,6 +115,8 @@ export function pickAnySideByBp(
     op: EffectAttempt["op"] = "other",
     // 除去（破壊・手札に戻す・コアを取り除く）の自動選択は、BPに関わらず相手のスピリットを先に選ぶ
     preferOpponent = false,
+    ignoreSuperArmor?: boolean,
+    filter?: { kinds?: ("spirit" | "ultimate")[] },
 ): { pid: PlayerId; inst: CardInstance } | null {
     const opp = opponentOf(owner)
     // 封印された魔導書Lv1：片側だけに変更する選択が済んでいれば、その側からしか選ばない
@@ -118,11 +124,11 @@ export function pickAnySideByBp(
     const oppCandidate =
         keepPid !== null && keepPid !== opp
             ? null
-            : pickEnemyByBp(state, opp, maxBp, matches, sourceColors, sourceType, op)
+            : pickEnemyByBp(state, opp, maxBp, matches, sourceColors, sourceType, op, filter, ignoreSuperArmor)
     const ownCandidates =
         keepPid !== null && keepPid !== owner
             ? []
-            : targetableSpirits(state, owner, (s) => effectiveBp(state, owner, s) <= maxBp && matches(s))
+            : targetableSpirits(state, owner, (s) => effectiveBp(state, owner, s) <= maxBp && matches(s), filter)
     const ownCandidate =
         ownCandidates.length > 0
             ? ownCandidates.reduce((best, s) =>
@@ -151,8 +157,9 @@ export function pickEnemyByBp(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: { kinds?: ("spirit" | "ultimate")[] },
+    ignoreSuperArmor?: boolean,
 ): CardInstance | null {
-    const all = pickEnemyCandidates(state, targetPid, maxBp, extraPredicate, sourceColors, sourceType, op, filter)
+    const all = pickEnemyCandidates(state, targetPid, maxBp, extraPredicate, sourceColors, sourceType, op, filter, ignoreSuperArmor)
     // 破壊待機状態の体も対象に取れるが、自動選択（AI・非対話）では、ほかに候補がいれば選ばない
     // （破壊した相手を手札に戻して助ける手になる。勝敗の誘発を破壊待機の列で解決するので、敗者がまだ場にいる。#554）
     const live = all.filter((s) => !isTrashWaiting(s))
@@ -215,13 +222,11 @@ export function tryInteractiveTargetChoice(
     )
     if (state.pendingChoice && chooser !== owner) state.pendingChoice.actorPid = owner
     if (remainingAction && state.pendingChoice) {
-        pushResumeFrames(state, [{
+        pushSameEffectContinuation(state, [{
             kind: "action",
             selfInstanceId: self ? self.instanceId : null,
             action: remainingAction,
-            // 続きは同じ効果の同じ記録枠で（枠が変わると lastMoved の記録が再開のたびに分断される）
-            recordScope: currentRecordScope(state),
-            ...(chooser !== owner ? { actorPid: owner } : {}),
+            actorPid: owner,
         }])
     }
     return true
@@ -237,7 +242,7 @@ export function tryInteractiveCardChoice(
     pid: PlayerId,
     self: CardInstance | null,
     prompt: string,
-    cardZone: "hand" | "trash" | "reveal",
+    cardZone: "hand" | "trash" | "tegamoto" | "reveal",
     cardIndices: number[],
     firstAction: EffectAction,
     remainingAction: EffectAction | null,
@@ -246,9 +251,10 @@ export function tryInteractiveCardChoice(
     if (cardIndices.length < 2) return false
     requestCardChoice(state, pid, prompt, cardZone, cardIndices, false, firstAction, self)
     if (remainingAction && state.pendingChoice) {
-        pushResumeFrames(state, [{
+        pushSameEffectContinuation(state, [{
             kind: "action",
             selfInstanceId: self ? self.instanceId : null,
+            actorPid: pid,
             action: remainingAction,
         }])
     }
@@ -263,7 +269,9 @@ export function pickOwnKeywordTarget(
     owner: PlayerId,
     targetInstanceId?: string,
 ): CardInstance | null {
-    const mine = state.players[owner].field.spirits
+    // アルティメットも対象に取れる（コストを変える効果がアルティメットに当たることは今まで無かったので
+    // スピリットだけ探していた。対象指定時しか当たらないので既存の自動選択の順は変わらない）
+    const mine = [...state.players[owner].field.spirits, ...state.players[owner].field.ultimates]
     if (targetInstanceId) {
         return mine.find((s) => s.instanceId === targetInstanceId) ?? null
     }
@@ -293,7 +301,7 @@ export function requestActivationConfirm(
     // 断ったときに「ターンに1回」の消費を戻す対象（oncePerTurn を持つ triggered / fieldEvent。2026-09-16）
     revertTriggered?: { instanceId: string; effectId: string },
     // 承認後の解決に渡す対象と発生源（確認を挟むと失われるため。BS13-053 モクバオー）
-    carry?: { targetInstanceId?: string | undefined; sourceColors?: Color[] | undefined; sourceType?: CardType | undefined; sourceCardId?: string | undefined; sourceInstanceId?: string | undefined },
+    carry?: { targetInstanceId?: string | undefined; sourceColors?: Color[] | undefined; sourceType?: CardType | undefined; sourceCardId?: string | undefined; sourceInstanceId?: string | undefined; paidWithSoulCore?: true | undefined; soulCoreAtLeave?: true | undefined; treatOwnLifeAs?: number | undefined; burstTrackId?: string | undefined },
 ): void {
     // 発生源が分からない呼び出し（マジック・バースト）は名前を出せないので従来どおり確認する
     if (self && skipUnpayablePay(state, pid, self, revertTriggered ? { ...action, onceRevert: revertTriggered } as EffectAction : action, getCard(self.cardId).name)) return
@@ -309,8 +317,8 @@ export function requestActivationConfirm(
         selfInstanceId: self ? self.instanceId : null,
         ...(revertTriggered ? { revertTriggered } : {}),
         ...(carry?.targetInstanceId !== undefined ? { confirmTargetInstanceId: carry.targetInstanceId } : {}),
-        ...(carry?.sourceColors !== undefined || carry?.sourceType !== undefined || carry?.sourceInstanceId !== undefined
-            ? { effectSource: { ...(carry.sourceType !== undefined ? { type: carry.sourceType } : {}), ...(carry.sourceColors !== undefined ? { colors: carry.sourceColors } : {}), ...(carry.sourceInstanceId !== undefined ? { instanceId: carry.sourceInstanceId } : {}) } }
+        ...(carry?.sourceColors !== undefined || carry?.sourceType !== undefined || carry?.sourceInstanceId !== undefined || carry?.paidWithSoulCore === true || carry?.soulCoreAtLeave === true || carry?.treatOwnLifeAs !== undefined || carry?.burstTrackId !== undefined
+            ? { effectSource: { ...(carry.sourceType !== undefined ? { type: carry.sourceType } : {}), ...(carry.sourceColors !== undefined ? { colors: carry.sourceColors } : {}), ...(carry.sourceInstanceId !== undefined ? { instanceId: carry.sourceInstanceId } : {}), ...(carry.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(carry.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(carry.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: carry.treatOwnLifeAs } : {}), ...(carry.burstTrackId !== undefined ? { burstTrackId: carry.burstTrackId } : {}) } }
             : {}),
         // 発生源のカード：持ち回りが無ければ self。suspend が外側の効果のカードで埋めると、承認後の解決で self を発生源と見なせなくなる
         ...(carry?.sourceCardId !== undefined ? { sourceCardId: carry.sourceCardId } : self ? { sourceCardId: self.cardId } : {}),
@@ -334,6 +342,8 @@ export function requestChoice(
     chooserPid?: PlayerId,
     // kind:"option" 限定：選択肢を −／＋ の増減表示で出す（BS10-103グロウイングソード）
     stepper?: true,
+    // kind:"target" 限定：選択待ちに追加で載せる表示用メタデータ（coreSpread の進捗表示など）
+    extra?: Partial<PendingChoice>,
 ): void {
     if (kind === "option") {
         // 選択肢固定式：意図的な選択を必要とするため候補が1件でも自動選択しない。
@@ -375,6 +385,7 @@ export function requestChoice(
         optional,
         action,
         selfInstanceId: self ? self.instanceId : null,
+        ...(extra ?? {}),
         ...(chooserPid !== undefined && chooserPid !== pid ? { actorPid: pid } : {}),
     })
 }
@@ -420,7 +431,7 @@ export function requestCardChoice(
     state: GameState,
     pid: PlayerId,
     prompt: string,
-    cardZone: "hand" | "trash" | "reveal",
+    cardZone: "hand" | "trash" | "tegamoto" | "reveal",
     cardIndices: number[],
     optional: boolean,
     action: EffectAction,

@@ -26,6 +26,14 @@ export function lastLeftCostOf(state: GameState, cardId: string, scope: string =
     return state.lastLeftCosts?.[scope]?.[cardId]
 }
 
+export function recordLeftCombined(state: GameState, combined: boolean, scope: string = currentRecordScope(state)): void {
+    state.lastLeftCombined = { ...(state.lastLeftCombined ?? {}), [scope]: combined }
+}
+
+export function lastLeftCombinedOf(state: GameState, scope: string = currentRecordScope(state)): boolean {
+    return state.lastLeftCombined?.[scope] === true
+}
+
 export function lastMovedOf(state: GameState, scope: string = currentRecordScope(state)): string[] {
     return state.lastMoved?.[scope] ?? []
 }
@@ -49,12 +57,31 @@ export function recordCores(state: GameState, n: number, scope: string = current
     state.lastCores = { ...(state.lastCores ?? {}), [scope]: n }
 }
 
+// placeCores のうち複数取り元（ownSpirits・life・to:"self" 等）を扱う経路（placeCoresGather）が実際に置いたコアの数。
+// 単一取り元の placeCores（from:"void" など）は記録しない（BS25-X03-2 の「コアが1個以上置かれたら」用）
+export function recordPlacedCores(state: GameState, n: number, scope: string = currentRecordScope(state)): void {
+    state.lastPlacedCores = { ...(state.lastPlacedCores ?? {}), [scope]: n }
+}
+
+export function lastPlacedCoresOf(state: GameState, scope: string = currentRecordScope(state)): number {
+    return state.lastPlacedCores?.[scope] ?? 0
+}
+
 export function recordEmptiedSpirits(state: GameState, n: number, scope: string = currentRecordScope(state)): void {
     state.lastEmptiedSpirits = { ...(state.lastEmptiedSpirits ?? {}), [scope]: n }
 }
 
 export function lastEmptiedSpiritsOf(state: GameState, scope: string = currentRecordScope(state)): number {
     return state.lastEmptiedSpirits?.[scope] ?? 0
+}
+
+// 直前の removeCores で消滅待機になった個体。待機の間は場に居るので、後続のアクションが今の状態（コスト・種類）で絞り込める
+export function recordVanished(state: GameState, ids: string[], scope: string = currentRecordScope(state)): void {
+    state.lastVanished = { ...(state.lastVanished ?? {}), [scope]: ids }
+}
+
+export function lastVanishedOf(state: GameState, scope: string = currentRecordScope(state)): string[] {
+    return state.lastVanished?.[scope] ?? []
 }
 
 export function recordDrawn(state: GameState, n: number, scope: string = currentRecordScope(state)): void {
@@ -75,6 +102,14 @@ export function recordDestroyedCount(state: GameState, n: number, scope: string 
 
 export function lastDestroyedCountOf(state: GameState): number {
     return probe ?? state.lastDestroyedCount?.[currentRecordScope(state)] ?? 0
+}
+
+export function recordDestroyedSymbols(state: GameState, n: number, scope: string = currentRecordScope(state)): void {
+    state.lastDestroyedSymbols = { ...(state.lastDestroyedSymbols ?? {}), [scope]: n }
+}
+
+export function lastDestroyedSymbolsOf(state: GameState): number {
+    return probe ?? state.lastDestroyedSymbols?.[currentRecordScope(state)] ?? 0
 }
 
 export function lastDrawnCount(state: GameState): number {

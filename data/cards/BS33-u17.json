@@ -1,0 +1,247 @@
+[
+  {
+    "cardId": "BS33-079",
+    "name": "白晶防壁",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット1体を手札に戻す。\nさらに、コストの支払いに[ソウルコア]を使用していたら、このターンの間、自分のライフは1しか減らない。",
+    "effects": [
+      {
+        "id": "BS33-079-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "lifeGuard",
+                      "max": 1,
+                      "total": true
+                    }
+                  }
+                ],
+                "duration": "turn",
+                "side": "own"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-080",
+    "name": "狐火インパクト",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "自分の[九尾フォックス]がいる間、このマジックカードの軽減すべてを満たしたものとして扱う。\nフラッシュ：\n系統：「妖戒」を持つ自分のスピリットがブロックされなかったとき、このバトルの間、ブロックされなかった自分のスピリットのシンボルを黄のシンボル2つにする。",
+    "effects": [
+      {
+        "id": "BS33-080-e1",
+        "kind": "selfSummonCost",
+        "levels": null,
+        "mode": "fullReduction",
+        "condition": {
+          "ownFieldNameAtLeast": {
+            "nameIs": "九尾フォックス",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS33-080-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "useCondition": {
+          "ownAttackerBeforeBlockHasFamily": "妖戒"
+        },
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "grantTrigger",
+              "trigger": "onUnblocked",
+              "action": {
+                "type": "timedEffect",
+                "target": "self",
+                "content": [
+                  {
+                    "type": "symbolSet",
+                    "color": "yellow",
+                    "count": 2
+                  }
+                ],
+                "duration": "battle"
+              }
+            }
+          ],
+          "duration": "battle",
+          "side": "own",
+          "count": 1,
+          "filter": {
+            "family": "妖戒",
+            "attackingOnly": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-X06",
+    "name": "戦国六武将タイダル・ブルー",
+    "type": "ultimate",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "次代",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 16000
+      },
+      {
+        "level": 4,
+        "cores": 4,
+        "bp": 26000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ3以下】\nLv3･Lv4『このアルティメットのアタック時』\nコスト7以下の相手のスピリット1体を破壊する。\n【ソウルドライブ】このアルティメットの[ソウルコア]をゲームから除外すると、さらに、\n相手は、次のターンの『相手のリフレッシュステップ』と『相手のメインステップ』を行えない。\nLv4『このアルティメットのアタック時』\nコスト7以下の相手のアルティメット1体を破壊する。",
+    "summonConditionText": "自分のライフ3以下",
+    "summonCondition": {
+      "count": "ownLife",
+      "atMost": 3
+    },
+    "effects": [
+      {
+        "id": "BS33-X06-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "soulDrive",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "cost": {
+                  "max": 7
+                }
+              }
+            },
+            {
+              "type": "pay",
+              "cost": {
+                "type": "moveSoulCore",
+                "from": "self",
+                "to": "removed"
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "skipSteps",
+                      "steps": [
+                        "refresh",
+                        "main"
+                      ]
+                    }
+                  }
+                ],
+                "duration": "nextRefresh",
+                "side": "opponent"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS33-X06-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "ultimate"
+            ],
+            "cost": {
+              "max": 7
+            }
+          }
+        }
+      }
+    ]
+  }
+]

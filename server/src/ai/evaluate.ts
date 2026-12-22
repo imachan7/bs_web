@@ -99,7 +99,9 @@ function scoreChoice(view: GameView, me: PlayerId, action: GameAction): number {
                 ? (view.players[owner].hand ?? [])
                 : zone === "trash"
                   ? view.players[owner].trashCards
-                  : (view.revealedCards?.cardIds ?? [])
+                  : zone === "tegamoto"
+                    ? view.players[owner].tegamoto
+                    : (view.revealedCards?.cardIds ?? [])
         const cardId = zone === "deck" ? choice.cardIds?.[(choice.cardIndices ?? []).indexOf(action.cardIndex)] : cards[action.cardIndex]
         const cost = cardId ? getCard(cardId).cost : 0
         // 手札から選ぶ場面は破棄・コストであることが多いので**軽いカード**を出す。
@@ -194,6 +196,13 @@ export function scoreMove(view: GameView, me: PlayerId, move: AiMove): number {
             // シンボルはコスト軽減に効くので体数と別に加点する
             // ブレイヴの合体召喚は維持コアが要らず、合体先の打点も上がるので、同じブレイヴの単体召喚より少し上に置く
             return 80 + (level ? level.bp / 1000 : 0) + card.symbol.length * 5 + (action.braveTargetInstanceId !== undefined ? 10 : 0)
+        }
+        case "summonFromTrash": {
+            const cardId = my.trashCards[action.trashIndex]
+            if (!cardId) return 0
+            const card = getCard(cardId)
+            const level = card.levels.find((l) => l.level === (action.level ?? 1))
+            return 80 + (level ? level.bp / 1000 : 0) + card.symbol.length * 5
         }
         case "setNexus":
             return 60

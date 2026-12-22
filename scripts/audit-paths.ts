@@ -351,7 +351,7 @@ for (const card of CARDS.filter((c) => !process.env["ONLY"] || c.cardId === proc
             allIds.set(e.id, e.kind === "fieldEvent" ? `fieldEvent:${e.event}` : `step:${e.step}`)
             const cond = e as unknown as Record<string, unknown>
             const phases: Phase[] =
-                e.kind === "step" ? [e.step] : typeof cond["phase"] === "string" ? [cond["phase"] as Phase] : ["attack", "main"]
+                e.kind === "step" ? (e.step === "each" ? ["start", "core", "draw", "refresh", "main", "attack", "end"] : [e.step]) : typeof cond["phase"] === "string" ? [cond["phase"] as Phase] : ["attack", "main"]
             const cands: (Subj | null)[] = e.kind === "fieldEvent" ? subjectsFor(card, e) : [null]
             for (const tp of ["p1", "p2"] as PlayerId[]) for (const ph of phases) sweep(card, e, tp, ph, cands, "direct", e.id)
         }

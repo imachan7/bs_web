@@ -2,10 +2,12 @@
 // 2026-10-15 ユーザー確認：まとめて選ぶ → 【転召】の対象を選ぶ → 合計のコスト＋祭壇の余分1回を1回で払う → 一括で召喚 → 【転召】を順に解決。
 // 各カードのコストは召喚する前の盤面の軽減で数える（この効果で召喚したスピリットのシンボルは、同じ効果の別のカードの軽減に使えない）。
 // 破壊待機の発動元のコアはリザーブへ移さず、フィールドのコアとして全部払える（summonPayPlan／fieldCoresSpendable）
+import { createSummoned } from "../summonInstance"
 import type { ActionCtx } from "./types"
 import type { CardData, EffectAction, PlayerId } from "../../type"
-import { createInstance, findSpirit, getCard, log, summonMinCores, pushResumeFrames, suspend } from "../GameState"
-import { payCost, requestChoice } from "../EffectModules"
+import { findSpirit, getCard, log, summonMinCores, pushResumeFrames, pushSameEffectContinuation, suspend } from "../GameState"
+import { payAutoPlan, requestChoice } from "../EffectModules"
+import { placeSoulCoreOnSummoned } from "../soulCore"
 import { placeSummonedOnField } from "../summonPlacement"
 import { askCostPay, payVoidToll } from "../summonSurcharge"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
@@ -31,7 +33,7 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
             if (!target) log(state, `【転召】${r.name}：対象がいなかった。`)
             else dumpAllCoresTensho(state, owner, target, r.dest)
             if (state.pendingChoice && k + 1 < rest.length) {
-                pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, actorPid: owner, action: { ...action, tenshoRest: rest.slice(k + 1) } }])
+                pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: null, actorPid: owner, action: { ...action, tenshoRest: rest.slice(k + 1) } }])
                 return
             }
         }
@@ -43,12 +45,12 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
 
     // 余分を除いたコスト（余分は全体で1回だけ払うので、カードごとには数えない）。
     // 破壊待機の発動元のシンボルは、破壊時効果の軽減に使える（RULES_BATSPI_WIKI §破壊待機）
-    const baseCost = (c: CardData): number => Math.max(0, effectiveCost(state, owner, c) - summonSurcharge(state, owner, c))
+    const baseCost = (c: CardData): number => Math.max(0, effectiveCost(state, owner, c, false, [], false, true, false, undefined, undefined, undefined, true) - summonSurcharge(state, owner, c, true))
     // lv＝体ごとに選んだ置くコアの数（idx と同じ並び。未選択の体は最小レベルの数）
     const totals = (idx: number[], lv: number[] = []): { cost: number; keep: number; toll: number } => {
         const cards = idx.map((i) => getCard(player.hand[i]!))
-        const surcharge = Math.max(0, ...cards.map((c) => summonSurcharge(state, owner, c)))
-        return { cost: cards.reduce((sum, c) => sum + baseCost(c), 0) + surcharge, keep: cards.reduce((sum, c, k) => sum + (lv[k] ?? summonMinCores(state, owner, c)), 0), toll: cards.reduce((sum, c) => sum + summonVoidToll(state, c), 0) }
+        const surcharge = Math.max(0, ...cards.map((c) => summonSurcharge(state, owner, c, true)))
+        return { cost: cards.reduce((sum, c) => sum + baseCost(c), 0) + surcharge, keep: cards.reduce((sum, c, k) => sum + (lv[k] ?? summonMinCores(state, owner, c)), 0), toll: cards.reduce((sum, c) => sum + summonVoidToll(state, c, owner), 0) }
     }
     const affordable = (idx: number[]): boolean => {
         const t = totals(idx)
@@ -61,6 +63,7 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
         const t = totals(idx, lv)
         const cards = idx.map((i) => player.hand[i]!)
         let placed = 0
+        let soulMaintain = false
         if (payNow) {
             if (t.toll > player.reserve) {
                 log(state, `${sourceName}：ボイドにコアを置けず召喚できなかった。`)
@@ -72,11 +75,13 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
                 log(state, `${sourceName}：コアが足りず召喚できなかった。`)
                 return
             }
-            placed = payCost(state, owner, t.cost, plan.paySources, t.keep, plan.soulFromReserve)
+            ;({ placedFromField: placed, soulMaintain } = payAutoPlan(state, owner, t.cost, t.keep, plan))
         }
         for (const i of [...idx].sort((a, b) => b - a)) player.hand.splice(i, 1)
-        player.reserve -= t.keep - placed
-        const insts = cards.map((id, k) => ({ ...createInstance(id, state.turn, lv[k] ?? summonMinCores(state, owner, getCard(id))), noOnSummon: true as const }))
+        player.reserve -= t.keep - placed - (soulMaintain ? 1 : 0)
+        const insts = cards.map((id, k) => ({ ...createSummoned(state, owner, id, lv[k] ?? summonMinCores(state, owner, getCard(id)), "hand", undefined, undefined, owner), noOnSummon: true as const }))
+        // 維持コアに回した[ソウルコア]は先頭の個体へ置く
+        if (soulMaintain && insts[0]) placeSoulCoreOnSummoned(player, insts[0])
         for (const i of insts) placeSummonedOnField(state, owner, i)
         log(state, `${player.name}は${sourceName}の効果で「${cards.map((id) => getCard(id).name).join("、")}」をコスト${t.cost}を支払い召喚した。（このスピリットの召喚時効果は発揮されない）`)
         // 【転召】は無償召喚でも必ず行う（公式Q&A 2024-10-31）。対象は支払いの前に選んである
@@ -146,7 +151,7 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
         const done = lv.reduce((sum, n) => sum + n, 0)
         const card = getCard(player.hand[idx[lv.length]!]!)
         // 味方を消滅させる払い方も含めて選べる Lv を出す（単体の召喚と同じ。summonCores.ts）
-        const options = summonCoreOptions(state, owner, card, t.cost + t.toll - summonVoidToll(state, card) + done + rest)
+        const options = summonCoreOptions(state, owner, card, t.cost + t.toll - summonVoidToll(state, card, owner) + done + rest)
         if (options.length < 2) {
             lv.push(options[0]?.cores ?? summonMinCores(state, owner, card))
             return false
@@ -158,7 +163,8 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
             candidates: [],
             options: options.map(summonCoreLabel),
             stepper: true,
-            optional: false,
+            optional: true,
+            skipLabel: "発動しない",
             action: { ...action, choosing: true, chosenIdx: idx, tenshoPicks: pk, lvCores: lv, lvAsk: true },
             selfInstanceId: ctx.self ? ctx.self.instanceId : null,
         })
@@ -176,7 +182,7 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
         const t = totals(idx, lv)
         const sourceCardId = ctx.sourceCardId ?? ctx.self?.cardId
         const resume: EffectAction = { ...action, choosing: true, chosenIdx: idx, prepaid: true, tenshoPicks: pk, lvCores: lv }
-        if (sourceCardId !== undefined && askCostPay(state, owner, t.cost, t.keep, `${sourceName}：${t.cost}コストを支払ってください`, sourceCardId, resume)) return
+        if (sourceCardId !== undefined && askCostPay(state, owner, t.cost, t.keep, `${sourceName}：${t.cost}コストを支払ってください`, sourceCardId, resume, { declineLabel: "発動しない" })) return
         summonAll(idx, true, pk, lv)
     }
 

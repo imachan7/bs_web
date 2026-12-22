@@ -184,7 +184,7 @@ console.log("=== 012-1 動かない：Lv1 でも同じく誘発する（Lv1 の�
 scenario({
     name: "sd20-012-lv2-attack-step",
     start: START012(1, {
-        spirits: [{ card: MEGA, label: "攻撃役" }, { card: R4, label: "戻すスピリット" }],
+        spirits: [{ card: MEGA, label: "攻撃役" }, { card: R4, cores: 2, label: "戻すスピリット" }],
         nexuses: [{ card: NEXUS, cores: 0, label: "戻すネクサス" }],
     }),
     steps(t) {
@@ -198,7 +198,7 @@ console.log("=== 012-2 動かない：Lv1（コア0）ではネクサスだけ�
 scenario({
     name: "sd20-012-lv1-no-spirit",
     start: START012(0, {
-        spirits: [{ card: MEGA, label: "攻撃役" }, { card: R4, label: "戻すスピリット" }],
+        spirits: [{ card: MEGA, label: "攻撃役" }, { card: R4, cores: 2, label: "戻すスピリット" }],
         nexuses: [{ card: NEXUS, cores: 0, label: "戻すネクサス" }],
     }),
     steps(t) {
@@ -226,7 +226,7 @@ scenario({
         phase: "attack",
         interactive: true,
         me: { nexuses: [{ card: N012, cores: 1 }], spirits: [{ card: VAN, label: "防御役" }] },
-        opp: { spirits: [{ card: MEGA, label: "ブロッカー" }, { card: R4, label: "戻すスピリット" }], nexuses: [{ card: NEXUS, cores: 0, label: "戻すネクサス" }] },
+        opp: { spirits: [{ card: MEGA, label: "ブロッカー" }, { card: R4, cores: 2, label: "戻すスピリット" }], nexuses: [{ card: NEXUS, cores: 0, label: "戻すネクサス" }] },
     },
     steps(t) {
         t.act("me", { type: "attack", instanceId: t.id("防御役") })

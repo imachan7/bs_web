@@ -1,14 +1,29 @@
 // カード効果の定義（いつ・どんな条件で・何をするか）。type.ts の肥大化を避けるため 2026-09-12 に切り出した（type.tsがre-export）。
 
 import type {
-    CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase
+    CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined
 } from "../type"
 import type { EffectDefTrigger } from "./effectDefTrigger"
 import type { EffectDefContinuous } from "./effectDefContinuous"
 import type { EffectDefCost } from "./effectDefCost"
+import type { SoulCoreZoneCond } from "./soulCoreCond"
 export type { EffectDefCost } from "./effectDefCost"
 export type { EffectDefContinuous } from "./effectDefContinuous"
 export type { EffectDefTrigger } from "./effectDefTrigger"
+
+export type ActivatedCondition =
+    | "selfInBattle"
+    | "selfAttacking"
+    | "selfBlocking"
+    | { ownAllHaveTeam: string }
+    | { ownAllHaveFamily: string }
+    | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } }
+    | { selfHasSoulCore: true }
+    | { soulCoreIn: SoulCoreZoneCond }
+    | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } }
+    | { selfRested: true }
+    | { summonedBy: string }
+    | { braveBothSlots: TargetFilter }
 
 export type EffectDef =
     | EffectDefTrigger
@@ -19,10 +34,13 @@ export type EffectDef =
           kind: "keyword"
           keyword: Keyword
           levels: number[] | null
-          whileCombined?: true // 合体中のみ発揮（一次資料はBRAVE.md §12.3）
+          whileCombined?: WhileCombined // 合体中のみ発揮（一次資料はBRAVE.md §12.3）
+          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // 発生源自身（合体中のブレイヴはホスト）に[ソウルコア]が置かれている間だけ持つ（BS31-079-3。entryActive の F1 の1か所と spiritHasKeyword の走査で読む）。soulCoreIn は【封印時】（#1553）
+          hostKinds?: ("spirit" | "ultimate")[] // ブレイヴ側のエントリ用：合体先の種別がこれに含まれるときだけホストが持つ（BS29-065【強襲】。合体条件を無視してスピリットに合体しても「このアルティメット」書きのキーワードは持たない＝Q20486）
           outsideFieldOnly?: true // 手札・デッキ・トラッシュなど場の外でだけ持つ（BS23-X01「このカードは【強化】を持つものとして扱う」。場では持たない＝Q4582・Q4583）
           // ⚠️ このキーはゲートを実装したkindにしか宣言できない（他kindに書くとvalidate:cardsが落ちる）
           colors?: Color[] // 装甲用: この色の相手効果を受けない
+          color?: Color // Uハンド用: 手札から発動できるバーストカードの色（colors は装甲用の欄なので流用しない）
           colorsFrom?: "opponentFieldSymbols" | "selfColors" // 装甲/重装甲用: 固定値の代わりに相手フィールド色または自分の色（instColors込み）を毎回算出（【装甲：∞】【重装甲：可変】）
           count?: number // 暴風用: 指定数（【暴風：2】＝2体）
           minCost?: number // 転召用: 対象スピリットのコスト下限
@@ -32,10 +50,25 @@ export type EffectDef =
           kyoka?: "bpDestroy" | "coreRemove" | "exhaust" | "refresh" | "bpMinus" | "deckMill" // 強化用: 数値を足す効果の種類（BS19_PLAN §2.1）
           exceptUltimate?: true // 強化用: 「アルティメット以外の自分の…」。アルティメットの効果には乗らない（SD26-006。【強化】が発生源の種別を見る唯一の欄）
           triggerFamilies?: FamilyFilter // 不死用: 引き金になる自分のスピリットの系統。triggerCostsとはどちらか一致で可
+          shoraiEachLevels?: number[] // 招雷用: このLvの間、shoraiCosts の各コスト1体ずつを召喚できる
+          shoraiCosts?: number[] // 招雷用: 無償召喚するスピリットカードのコスト（【招雷：コスト3/4】＝[3,4]）
+          action?: EffectAction // 神速用: 【神速】で召喚したときに続けて行う処理（『召喚時』効果ではない。BS32-021）
       }
     | {
           id: string
           kind: "trashImmunity" // トラッシュにある間このカード自身が一切の効果を受けない（levels無し＝常時有効）。自分の効果からも守られる
+      }
+    | {
+          id: string
+          kind: "burstSetDiscardImmunity" // セットしているこのカードは相手によって破棄されない（BS39-RV006《封印中》。Q6321：表にして効果を発揮し、裏向きのセットに戻す）。判定は shared/rules/level.ts の isBurstSetDiscardImmune（drawDiscard の discardBurstOf が呼ぶ）。自分の効果・コストでの破棄は止めない
+          condition?: { soulCoreIn: SoulCoreZoneCond } // 《封印中》＝自分のライフに[ソウルコア]がある間だけ
+      }
+    | {
+          id: string
+          kind: "triggerCounterSummon" // スピリット／ブレイヴの【トリガーカウンター】。手札から通常のコストで召喚（ブレイヴは直接合体も可）し、そのあと action（■）を発揮する。召喚時効果はその後（logic/uTriggerCounter.ts）
+          keyword?: Keyword
+          guardIfHitCard?: CardPick // magic の同名欄と同じ。■の解決でヒットした札が合えばそのUトリガー全体をガードする
+          action: EffectAction
       }
     | {
           id: string
@@ -49,28 +82,79 @@ export type EffectDef =
           mainForbidden?: boolean // trueならこのエントリがtimingとして採用されるメインステップでの使用そのものを拒否
           ownTurnForbidden?: true // trueなら発生源の持ち主のターン中は使用不可
           usableAtOpponentMainEnd?: true // timing:"flash"限定：相手がメインステップ終了を宣言した瞬間にも使用できる
+          usableAtOpponentAttackStart?: true // timing:"flash"限定：相手のアタックステップ開始時にも手札から使用できる（BS35-094-2）
           oncePerTurnByName?: true // 「自身は同じカード名のこの効果をターンに1回しか使えない」：プレイヤーごとに、そのカード名のその効果（timing）をターンに1回。2回目は使用できない（2026-10-08 ユーザー確定）
           oncePerTurn?: true // 使用者ごと・カード名ごとにそのターン1回だけ発揮。2枚目は使用はできるが効果は発揮されない
           condition?: MagicCondition // 「〜とき、〜する」：使うことはでき、解決の時点で満たさなければこのエントリは発揮しない
           useCondition?: MagicCondition // 「この効果は〜ないと使えない」：使う前に見て、満たさなければ使用できない（解決の時点でも見る。2026-09-26 ユーザー確認）
+          requiresSoulCorePayment?: true // 「コストの支払いに[ソウルコア]を使用していたら〜」：ソウルコアを使わない支払いでは何も起きないので、その支払い方では使用できない（BS31-101-2。判定は shared/cost.ts の soulCorePaymentError 1か所。#1138）
       }
     | {
           id: string
           kind: "handActivated" // 手札にあるこのカードを使う効果
-          timing: "flash" // 現状フラッシュのみ
+          timing: "flash" | "main" | "onOpponentMagicUse" // main＝自分のメインステップ・バトル外／onOpponentMagicUse＝相手がマジックを使用した効果発揮前の割り込み（BS37-X03）
           phase?: Phase // 指定時、このステップ中のみ使用できる
-          cost: { discardSelf: true } // 手札にあるこのカード自身を破棄することがコスト（現状これのみ対応）
+          turn?: "own" | "opponent" | "both" // 指定時、そのターン中のみ使用できる（省略時は制限なし）
+          cost: { discardSelf: true } | { pay: number; reduction: Color[] } // pay＝【アクセル：コストN(軽減)】のNと軽減
           asSpiritEffect?: true // resolveActionにsrcColors=このカードの色／srcType="spirit"を渡す印
           action: EffectAction
       }
     | {
           id: string
-          kind: "flashSummonFromHand" // 手札のこのカードは phaseTurn の間、フラッシュで【神速】と同じく召喚できる（支払いはリザーブ。shared の flashSummonFromHandNow）
+          kind: "flashSummonFromHand" // 手札/手元のこのカードをフラッシュで召喚できる（shared の activeFlashSummonFromHand）。【神速】としては扱わない（Q6291・Q16829）
+          from?: "hand" | "tegamoto" // 省略時は手札（"hand"）。手元専用（BS37-026・BS37-028 等）は "tegamoto"
+          keyword?: Keyword // ラベル（【雷神速】"raishinsoku"・【神速封印】"fuuin" 等）
           levels: null
-          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
-          condition?: { ownLifeLostThisTurn?: true; ownTrashAllColor?: Color; ownTrashHasFamily?: string; ownAllHaveTeam?: string; soulCoreInReserve?: true } // 書いたものをすべて満たすときだけ召喚できる。ownTrashAllColor＝自分のトラッシュのカードすべてがその色（0枚は成立。ownTrashOnlyColor と同じ空虚な真）／ownAllHaveTeam＝自分のスピリット/ネクサスすべてがそのチーム
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 省略時はフラッシュタイミング全般（【神速封印】Q16827）
+          condition?: { ownLifeLostThisTurn?: true; ownTrashAllColor?: Color; ownTrashHasFamily?: string; ownAllHaveTeam?: string; soulCoreIn?: SoulCoreZoneCond } // 書いたものをすべて満たすときだけ召喚できる。ownTrashAllColor＝自分のトラッシュのカードすべてがその色（0枚は成立。ownTrashOnlyColor と同じ空虚な真）／ownAllHaveTeam＝自分のスピリット/ネクサスすべてがそのチーム
+          costAs?: number // フラッシュ召喚時の総コスト置換（①総コスト決定の値。軽減は効く。【雷神速】Q6287）
+          payment: "normal" // 支払い元制限なし（フィールドからも払える。【雷神速】Q6287）
+          then?: EffectAction
           oncePerTurn?: true
           onceScope?: "name" // 「自身は同じカード名のこの効果をターンに1回しか使えない」。この許可で召喚した時に枠を消費する（GameEngine.summon）
+      }
+    | {
+          id: string
+          kind: "flashSummonFromHand"
+          from?: "hand" | "tegamoto"
+          keyword?: Keyword
+          levels: null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: { ownLifeLostThisTurn?: true; ownTrashAllColor?: Color; ownTrashHasFamily?: string; ownAllHaveTeam?: string; soulCoreIn?: SoulCoreZoneCond }
+          costAs?: number
+          payment: "reserveOnly" // 召喚コストと上に置くコアをリザーブからのみ支払う（BS37-026・BS37-028 等）
+          alsoInMainReserveOnly?: undefined
+          then?: EffectAction
+          oncePerTurn?: true
+          onceScope?: "name"
+      }
+    | {
+          id: string
+          kind: "flashSummonFromHand"
+          from?: "hand" | "tegamoto"
+          keyword?: Keyword
+          levels: null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: { ownLifeLostThisTurn?: true; ownTrashAllColor?: Color; ownTrashHasFamily?: string; ownAllHaveTeam?: string; soulCoreIn?: SoulCoreZoneCond }
+          costAs?: number
+          payment: "reserveOnly" // リザーブのみ支払い＋自分のメインステップでもリザーブのみ支払いなら then を発揮（【神速封印】Q16828）
+          alsoInMainReserveOnly: true
+          then: EffectAction
+          oncePerTurn?: true
+          onceScope?: "name"
+      }
+    | {
+          id: string
+          kind: "flashSummonFromHand"
+          from?: "hand" | "tegamoto"
+          keyword?: Keyword
+          levels: null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: { ownLifeLostThisTurn?: true; ownTrashAllColor?: Color; ownTrashHasFamily?: string; ownAllHaveTeam?: string; soulCoreIn?: SoulCoreZoneCond }
+          payment: "free" // コストを支払わずに召喚する（余分コスト summonSurcharge は払う・上に置くコアは通常どおり。BS35-033・確定規則133行）
+          then?: EffectAction
+          oncePerTurn?: true
+          onceScope?: "name"
       }
     | {
           id: string
@@ -87,6 +171,14 @@ export type EffectDef =
       }
     | {
           id: string
+          kind: "handSwapWithField" // 手札のこのカードを、自分の場の条件に合うスピリット1体と非召喚で同じ状態のまま入れ替える（元のスピリットは手札に戻る。BS35-XX02）
+          levels: null
+          timing: "flash"
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          targetFilter: ResolvedTargetFilter
+      }
+    | {
+          id: string
           kind: "awakenFromReserve" // 発生源が場にありレベル有効の間、持ち主のスピリットすべての【覚醒】は「自分のスピリット上」に加え自分のリザーブからもコアを置けるようになる
           levels: number[] | null
           target: "ownAll"
@@ -94,12 +186,17 @@ export type EffectDef =
       }
     | {
           id: string
+          kind: "bunshinCoreFromVoid" // 発生源が場にありレベル有効の間、持ち主の【分身】で置くコアをリザーブのかわりにボイドから1個ずつにできる（BS24-089。Q22562・Q22569〜Q22571。置き換えるかは【分身】のたびに持ち主が選ぶ）
+          levels: number[] | null
+      }
+    | {
+          id: string
           kind: "activated"
           keyword?: Keyword // 【増幅】等のキーワード能力を持つことを示すラベル（triggered と同型。spiritHasLabeledKeyword が判定）
           oncePerBattle?: true // 〔バトル1回〕。同バトルで発動済みなら拒否（使用済み記録は activatedUsedTurn と別のバトル単位で持ち、clearBattle で消える）
-          whileCombined?: true
+          whileCombined?: WhileCombined
           // 起動の対象は合体中のブレイヴ自身のinstanceIdだが、効果のselfにはホスト（合体スピリット）が渡る
-          timing: "flashBattle" | "flash" | "main" // flashBattle＝フラッシュ中のバトルのみ／flash＝フラッシュで使えるタイミング全般／
+          timing: "flashBattle" | "flash" | "main" | "attackInstead" // attackInstead＝自分のアタックステップでアタックを宣言するかわりに使う（shared/rules/onstage.ts の attackInsteadDenial。優先権は見ない）／flashBattle＝フラッシュ中のバトルのみ／flash＝フラッシュで使えるタイミング全般／
           // main＝自分のメインステップ中の任意のタイミング（バトル中は不可、フラッシュ優先権も見ない）。
           // 『自分のメインステップ』としか書かれておらず「ステップ開始時」の指定が無い効果はこちら
           levels: number[] | null
@@ -109,11 +206,11 @@ export type EffectDef =
           cost?: { reserveToTrash: number; reserveOnly?: true } | { exhaustSelf: true } | { selfCoresToTrash: number } | { discardHandFamily: FamilyFilter } | { exhaustOwnFamilyOne: FamilyFilter } | { discardHandOne: true; exhaustSelf: true } | { discardHandKeyword: Keyword } | { discardHandColor: Color } // 発動コスト。reserveToTrash=リザーブから／exhaustSelf=自身を疲労。省略時は追加コストなし
           // discardHandColor=手札にある指定色のカード（種別不問）1枚を破棄。selfCoresToTrash=発生源自身の上のコアをこの数だけトラッシュへ。
           // discardHandFamily=手札にある指定系統（配列＝OR）のスピリットカード1枚を破棄。exhaustOwnFamilyOne=フィールドの指定系統（配列＝OR）の回復状態スピリット1体を疲労。
-          // { discardHandOne; exhaustSelf }=手札1枚（末尾。決定的簡略化）を破棄しこのスピリット自身を疲労。{ discardHandKeyword }=指定キーワードを静的に持つ手札のスピリットカード1枚を破棄
+          // { discardHandOne; exhaustSelf }=手札1枚を破棄しこのスピリット自身を疲労。選択式コストは候補2つ以上で対話モードなら持ち主が選ぶ（COST_MODEL.md §2。非対話は自動選択）。{ discardHandKeyword }=指定キーワードを静的に持つ手札のスピリットカード1枚を破棄
           oncePerTurn?: true // 「ターンに1回」。発生源のスピリット1体につきターン1回
           onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤーごと・カード名ごとに1回（「この効果はターンに1回しか使えない」）
           maxPerTurn?: number // 「ターンにN回まで」。oncePerTurn の回数版。onceScope:"name" と併用でプレイヤーごと・カード名ごとに数える（BS20-X01「ターンに3回までしか使えない」）
-          condition?: "selfInBattle" | "selfAttacking" | "selfBlocking" | { ownAllHaveTeam: string } | { ownAllHaveFamily: string } | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } } | { soulCoreInReserve: true } | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } } | { selfRested: true } | { summonedBy: string } // 発動条件（selfが現在のバトルの当事者＝attacker/blocker／selfが現在のバトルのブロッカー＝『ブロック中』窓／selfが現在のバトルのアタッカー＝『アタック中』窓（26系【魔述】。地鳴のtriggered selfWasAttackerと同じ判定／自分のスピリット/ネクサスすべてが指定チーム所属。0体では不成立／【X】を持つ自分のスピリットがcount体以上いる。AuraCondition.ownTeamAtLeastと同じ判定／自分のリザーブに[ソウルコア]がある／直近の《継召》で除外した指定チーム所属カードがcount枚以上／発生源自身が疲労状態のときのみ発動できる（26系【Fチェンジ】「疲労状態のこのスピリットを手札に戻し」）／発生源自身の召喚経路が一致するときのみ発動できる（CardInstance.summonedByと突合）
+          condition?: ActivatedCondition | { allOf: ActivatedCondition[] } // 発動条件（単一または allOf によるAND併記。BSC21-X04-2）
           action: EffectAction // 発動時の効果
       }
     | {
@@ -151,16 +248,27 @@ export type EffectDef =
       }
     | {
           id: string
+          kind: "ikkidachiChooserSelf" // 発生源が場にありレベル有効の間、持ち主の【一騎打】でBPを比べる相手のスピリットを持ち主自身が指定できる（Q5632）
+          levels: number[] | null
+          phase?: Phase
+          turn?: "own" | "opponent"
+      }
+    | {
+          id: string
           kind: "kyoshuOnBlock" // 持ち主のスピリットの【強襲】を『このスピリットのブロック時』にも発揮させる
           levels: number[] | null
           phase?: Phase // 指定時はこのステップでのみ有効
       }
     | {
           id: string
-          // 【強襲】のコスト（ネクサスの疲労）の代わりに、発生源自身（回復状態のとき）を疲労させて払える。回数の上限は変わらない（P055）
-          kind: "kyoshuSelfExhaustGrant"
+          // 【強襲】のコスト（ネクサスの疲労）の代わりに、cost の支払いで払える。回数の上限は変わらない。
+          // cost は発生源を self として解決する（P055＝自身の疲労、BS32-051-2＝トラッシュのネクサスカードを手札に戻す）。
+          // 判定・支払いは actions/pay.ts（kyoshuAlternativePays が有効な付与を集める）
+          kind: "kyoshuAlternativePayGrant"
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          cost: EffectAction // 代替の支払い
+          payLabel: string // 支払い方の選択肢に出す文言
       }
     | {
           id: string
@@ -190,7 +298,7 @@ export type EffectDef =
 
 // マジックの条件（判定は shared/magicCondition.ts）
 export type MagicCondition =
-    | { ownFamilyCountAtLeast: { family: string; count: number } } // 指定系統を持つ自分のスピリットがcount体以上のときのみ実行
+    | { ownFamilyCountAtLeast: { family: string; count: number; kinds?: ("spirit" | "ultimate")[] } } // 指定系統を持つ自分のスピリットがcount体以上のときのみ実行。kinds で数える種類を絞る（BS30-072-1：系統「剣使」のアルティメット）
     | { ownFieldHasMinSymbolSpirit: number } // 自分のフィールドにシンボル数がこれ以上のスピリットが1体以上いるときのみ実行
     | { ownFieldSymbolColorsAtLeast: number } // 自分のフィールド全体が持つシンボルの色の種類数（重複除く）がこれ以上のときのみ実行
     | { bothFieldsHaveNexus: true } // お互いのフィールドにネクサスが1つ以上あるときのみ実行
@@ -204,3 +312,7 @@ export type MagicCondition =
     | { ownFieldHasAllNames: string[] } // 自分のフィールドに指定したカード名すべてが1体ずつ揃っているときのみ実行（cardIdでなく名前の完全一致）
     | { ownNameIncludesCountAtLeast: { names: string[]; count: number } } // 自分のフィールドに names のいずれかをカード名に含むスピリットが count 体以上いるときのみ実行
     | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数がこれ以上のときのみ実行
+    | { ownUltimateAttacking: true } // いまのバトルのアタッカーが自分のアルティメットのときのみ実行（BS24-111「自分のアルティメットがアタックしている間しか使えない」）
+    | { ownUltimateCountAtLeast: number } // 自分のフィールドのアルティメット数がこれ以上のときのみ実行（指定するだけの節は対象を取る効果として数えられないので、使用の可否はここで見る）
+    | { ownBurstSet: true } // 自分のバーストがセットされているときのみ実行（BS28-073・075・076。#910）
+    | { ownAttackerBeforeBlockHasFamily: string } // ブロック宣言前のフラッシュで、指定系統を持つ自分のスピリットがアタックしているときのみ使用可（Q27609・Q1583）

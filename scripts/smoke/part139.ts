@@ -78,9 +78,11 @@ if (!FILLER) throw new Error("バニラが見つかりません")
 
 console.log("=== BS07 赤：相手のコスト3以下の体数ぶんBP+する（バジリザード） ===")
 {
-    // 「このスピリットをBP+」は timedEffect の内容 bp に移したので、量と数え方は content[0] にある
-    const bpOf = (e: Record<string, unknown>) =>
-        ((e["action"] as { content?: Record<string, unknown>[] } | undefined)?.content ?? [])[0]
+    // アタック時の「このスピリットをBP+」は常時効果（aura。アタックしている間だけ）なので、量と数え方は aura にある
+    const bpOf = (e: Record<string, unknown>): Record<string, unknown> | undefined => {
+        const a = e["aura"] as { counter?: unknown; amountPer?: unknown } | undefined
+        return a === undefined ? undefined : { amountCounter: a.counter, amount: a.amountPer }
+    }
     const basi = findByEffect(
         (e) => (bpOf(e)?.["amountCounter"] as Record<string, unknown> | undefined)?.["enemyCost"] !== undefined,
     )

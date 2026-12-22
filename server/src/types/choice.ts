@@ -1,6 +1,6 @@
 // 選択待ち（PendingChoice）と、中断した処理の再開情報（ResumeFrame）。2026-09-28 に type.ts から切り出した（type.ts が re-export）。
 
-import type { CardInstance, CardType, Color, DestroyContext, GameState, PaySource, PlayerId } from "../type"
+import type { CardInstance, CardType, Color, DestroyContext, FamilyFilter, GameState, MagicEntryDef, PaySource, PlayerId, SymbolMark } from "../type"
 import type { EffectAction } from "./effectAction"
 import type { FieldEvent } from "./fieldEvent"
 
@@ -12,17 +12,86 @@ export type MagicUsedDecision = {
     opponent: { key: string; label: string; frame: Extract<ResumeFrame, { kind: "action" }> }[]
 }
 
+export type PresentedHandCard = { cardId: string; count: number }
+
+// 手札/トラッシュのカード自身による召喚の確認待ち1枚分（PendingChoice.handFreeSummon と、
+// 中断をまたぐ再開フレーム attackEndedZoneFreeSummonInternal が共有する。#1343）
+// cost があるときは有償版（そのコストとして召喚できる。BS30-X02-1）。無ければコストを支払わない
+// returnCostPaid＝アタッカーを手札に戻すコストを払い済み（先の候補の召喚が失敗しても、
+// 次の候補では戻し直さない。#1343）
+export type HandFreeSummonInfo = {
+    pid: PlayerId
+    cardId: string
+    zone?: "hand" | "trash"
+    cost?: number
+    then?: EffectAction
+    thenTargetInstanceId?: string
+    attackerInstanceId?: string
+    returnAttackerAsCost?: true
+    returnCostPaid?: true
+    oncePerEvent?: true
+    // 同じ出来事で候補すべてを順に提示する（ライフ減少時の手札無償召喚。BSC24-003-1）。
+    // 召喚できても辞退しても残り候補へ進む（辞退は declineHandFreeSummon、召喚後は applyHandFreeSummon が続ける）
+    summonAllCandidates?: true
+    remainingZoneCandidates?: Omit<HandFreeSummonInfo, "remainingZoneCandidates">[]
+}
+
+// アタック時・ブロック時の効果を1つ解決するたびに集め直す（#1090。確定規則：先の効果で Lv が
+// 上がって新しく条件を満たした効果も、残りと一緒に順番の候補に入る。一度出た効果は二度出ない）。
+// 集め直しに要るのは「どの宣言の列か」と「すでに出た効果」だけなので、個体の実体参照は持たず
+// instanceId で運び、集め直す時点で場から引き直す（場を離れていたら集め直さない）
+export type TriggerRecollect = {
+    kind: "attack" | "block"
+    attackerPid: PlayerId
+    attackerInstanceId: string
+    blockerPid?: PlayerId // block のとき。ブロッカーの持ち主（強制ブロックではアタッカー側のこともある）
+    blockerInstanceId?: string // block のとき。ブロッカー無しで確定した場合は無い
+    blockerInstanceIds?: string[] // block のとき。【連刃】の2体を含むブロッカー全員（1体が場を離れても集め直しを止めない）
+    directed: boolean // 指定アタック（『バトル時』の集め方が変わる）
+    attackerNotExhausted?: true // 無限刃の指定アタック等、アタック宣言時に疲労しなかった
+    exhaustedInstanceIds?: string[] // block のとき。ブロック宣言で疲労した個体（追加ブロッカーを含む）
+    // すでに出た効果の識別子（発生源の instanceId と効果エントリ id の組＝CollectedTrigger.firedKey）。
+    // グループ化の key はカード単位なので別に持つ
+    firedKeys: string[]
+    // 宣言の時点でフィールドにあった instanceId（両プレイヤー、合体中のブレイヴはブレイヴ自身）。
+    // 集め直しで足すのはこの中のカードの効果だけ。宣言後にフィールド外から出たカード
+    // （直接合体させたブレイヴ等）の『アタック時』『ブロック時』効果はそのアタックでは出ない
+    // （2026-12-12 ユーザー提供の裁定）
+    presentAtDeclare: string[]
+    // 1グループ以上解決し終えた後の再開かどうか。宣言直後の最初の再開では集め直さない
+    // （まだ何も解決しておらず、新しく条件を満たすものは無い）
+    afterResolve?: true
+}
+
+export type BurstDestroyedMember = { colors: Color[]; cost: number; families: string[]; name: string; namesAs?: string[] }
+export type BurstDestroyedCond = { colors?: Color[]; minCost?: number; family?: FamilyFilter; nameContains?: string }
+
 export type EventBurstCheck = {
     pid: PlayerId
     event: FieldEvent
     subject?: { pid: PlayerId; cardId?: string }
     colors?: Color[]
     targetInstanceId?: string
-    info?: { count?: number; byOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: { colors: Color[]; cost: number; families: string[] }[]; lifeLossByNoOwnBurst?: boolean }
+    info?: { summonSourceType?: CardType; count?: number; byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: BurstDestroyedMember[]; lifeLossByNoOwnBurst?: boolean; destroyBurstForbiddenBy?: PlayerId; burstForbiddenFor?: PlayerId; destroyedCardIds?: string[]; summonedInstanceId?: string; summonedByEffectId?: string } // vanishedByOpponentEffect＝この出来事に相手による消滅が含まれる（alsoOnVanishByOpponent のバーストだけが読む。BSC15-005）
     // 確認を後回しにしたとき、条件を満たした時点でセットされていたカード（null＝セットなし）。確認の時点で違えば発動しない
     // （条件の後にセットしたバーストは、その条件では発動できない。BURST.md §1.4）
     setCardId?: string | null
+    // この判定で見るバーストの出所（省略＝セット済みと手札の両方。resolveInOrder の askOrder で
+    // 選ばれた側だけを再開するときに付ける。両方をもう一度集め直さないための印）
+    source?: "set" | "hand"
+    // 手札のバースト（Uハンド）の候補を絞った残り（確認で断られた分を除く）。省略時は手札全体から集め直す
+    handCardIds?: string[]
 }
+
+// バーストのカードの出どころ。thenPay・発動コストの「手札にあるカード」のコスト増減（BS18-060）は
+// hand のときだけ効くので、出どころなしを許さず必ず運ぶ（#1626）
+export type BurstOrigin = "set" | "uHand" | "hand" | "trash" | "revealed" // uHand＝【Uハンド】宣言（スロットに触れない）、hand＝手札からバーストエリア経由の直接発動
+// burstFinish フレームの経路。宣言の適用（uHand・trash はスロットに触れない）と直接発動（エリア経由で後始末する）と
+// 手札のバースト効果の発揮（発動ではない）で後始末が違うので、経路ごとに出どころを持つ
+export type BurstFinishOrigin =
+    | { route: "declared"; origin: "set" | "uHand" | "trash" }
+    | { route: "direct"; origin: BurstOrigin }
+    | { route: "handUse" }
 
 // 発動を宣言したバースト（BURST.md §1.4「宣言と適用は別の時点」）。適用は applyDeclaredBursts が、以降に解決する効果が無くなってから行う。
 // 効果の条件・発揮できない・税は適用の時点で判定するので、ここには出来事の情報だけを持つ
@@ -30,6 +99,9 @@ export type DeclaredBurst = {
     pid: PlayerId
     cardId: string
     event: FieldEvent // 一致したバースト効果の event
+    origin: "set" | "uHand" | "trash" // uHand＝【Uハンド】で手札から、trash＝破棄されたセット中のバースト（BS28・BS34-054-3）。どちらも適用・後始末はスロットを見ない
+    cardOwnerPid?: PlayerId // 発動者（pid）とカードの持ち主が異なる場合の持ち主（BS34-054-3）。省略時は pid
+    stayInTrash?: true // 発動したカードをトラッシュから移動させない（自己移動・thenPay・手札戻しを抑止。Q5714・Q5716・Q5717）
     targetInstanceId?: string
     destroyedCardId?: string // destroyedAsTarget：破壊されたスピリットの cardId（トラッシュには cardId でしか残らない）
     destroyedCardIds?: string[] // destroyedAsTarget で同時に2体以上破壊されたとき、その全員の cardId（戻す1枚は持ち主が選ぶ。SD23_PLAN 013-1）
@@ -37,9 +109,37 @@ export type DeclaredBurst = {
     eventCost?: number // GameState.burstEventCost へ、適用の直前に立てる
     eventColors?: Color[]
     lifeDamagerId?: string
-    members?: { colors: Color[]; cost: number; families: string[] }[]
+    members?: BurstDestroyedMember[]
     eventCount?: number // opponentHandAdded：増えた枚数。適用の直前に placeCores.countCounter:"burstEventCount" の count へ置き換える
     destroyedBp?: number // 破壊後バーストの出来事で破壊されたスピリットの BP（同時破壊は最大値）。destroyedMinBp を適用時に見るため値で運ぶ
+    summonSourceType?: CardType // opponentSummonEffectResolved：発揮されていた『召喚時』効果の発生源の種別（BSC17-006-2。適用の直前に if 条件へ解決する。F6）
+    summonedInstanceIds?: string[] // opponentEffectSummoned：その効果で召喚されたスピリット/ブレイヴの個体ID（BS39-009。適用の直前に filter.eventTargets へ束縛する）
+    summonedByEffectId?: string // opponentEffectSummoned：同じ効果の解決で複数体召喚された分だけを summonedInstanceIds へ合流させるための effectId（派生召喚は別 effectId なので混ざらない。Q6224）
+    alsoOnSource?: {
+        addedEvent: "ownLifeDamaged" | "ownSpiritDestroyedOrVanishByOpponent" | "opponentAttacked"
+        recheckOnApply?: true
+        lifeAs?: { name: string; life: number }
+    } // ownSetBurstAlsoOn で追加された条件により宣言したときの情報（解決直前の生存再検証・lifeAs に使用。BS38-CP06）
+}
+
+// 効果コストの支払い待ちを断ったとき（#1118：払う欄の「やめる」＝発動しない）の後始末。
+// 支払い待ちを立てる前に付けた印や、ゾーンから出したマジックを、断った時点で戻すために明示で運ぶ。
+// 相手視点では effectCostPay ごとマスクする（view.ts）
+export type CostPayDecline = {
+    revertOnce?: { instanceId: string; effectId: string } // 「ターンに1回」の消費（pay の onceRevert）
+    kyoshu?: { instanceId: string; used: number } // 【強襲】の使用回数を支払い待ち前の値へ戻す
+    assistNexusInstanceId?: string // 肩代わりで疲労させたネクサスを回復状態へ戻す
+    restoreSummonEffectInstanceId?: string // markSummonEffectResolved で付けた resolved を外す発生源
+    magicReturn?: {
+        cardId: string
+        to: "hand" | "trash" | "tegamoto" | "deck" | "revealedFail" // revealedFail＝公開マジックの払えなかったときの行き先（revealAction の failDest と同じ）
+        srcPid?: PlayerId // tegamoto の持ち主（省略＝支払うプレイヤー）
+        orHand?: true
+        fromDeck?: true
+    }
+    magicFreeUseInstanceId?: string // 無償使用の回数（magicFreeUseCount）を1戻す
+    restoreUTriggerHitter?: string // 【Uトリガー】の打撃者を戻す（ガードで消した分）
+    drawnSeedEffectId?: string // payThenResolve が先に置いた effectDrawnByUse の種を消す
 }
 
 // 効果解決中のプレイヤー選択（v1は対象選択のみ）。resolveAction が候補2件以上のときに
@@ -55,12 +155,12 @@ export interface PendingChoice {
     flashEffect?: true // 中断した効果がフラッシュ効果だったか（再開時に GameState.flashEffect へ戻す）
     confirmTargetInstanceId?: string // confirm を承認したら resolveAction に渡す効果の対象（イベント対象）
     sourceCardId?: string // 画面で「どのカードの効果か」を出して効果文を見られるようにするため（選ぶ本人にだけ送る。2026-11-12 ユーザー要望）
-    effectSource?: { type?: CardType; colors?: Color[]; instanceId?: string } // 中断した効果の発生源の種別・色・個体（個体は fieldEvent で self と別になる。#682）。再開時に渡し直す（渡さないとマジックの効果が種別なしで続き、耐性や封印された魔導書が効かない）
+    effectSource?: { type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; instanceId?: string; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true; treatOwnLifeAs?: number; burstTrackId?: string } // 中断した効果の発生源の種別・色・個体（個体は fieldEvent で self と別になる。#682）。再開時に渡し直す（渡さないとマジックの効果が種別なしで続き、耐性や封印された魔導書が効かない）。usedVia＝バースト thenPay の使用経路（支払い待ちを挟んでも if の magicUsedVia 判定が読めるように運ぶ。BS29-078）
     kind: "target" | "option" | "card" // target=フィールド上のインスタンスから選択／option=固定の選択肢ラベルから選択／card=自分の手札かトラッシュのカードから選択
     prompt: string // クライアント表示用の説明文（日本語）
     candidates: string[] // kind:"target" のとき使用する候補instanceId（kind:"option"/"card"のときは空配列）
     options?: string[] // kind:"option" のとき選択肢ラベル一覧（表示ラベル＝そのまま値として使う）
-    cardZone?: "hand" | "trash" | "reveal" | "deck" // kind:"card" のとき必須：どのゾーンから選ぶか（reveal=GameState.revealedCards の公開ゾーン）
+    cardZone?: "hand" | "trash" | "tegamoto" | "reveal" | "deck" // kind:"card" のとき必須：どのゾーンから選ぶか（reveal=GameState.revealedCards の公開ゾーン）
     cardOwner?: PlayerId // kind:"card" のとき必須：ゾーンの持ち主（今回は常に pid 自身のゾーン＝pidと同値）
     cardIndices?: number[] // kind:"card" のとき必須：cardZone配列内の選択可能インデックス
     // （cardZone:"reveal" のときは GameState.revealedCards.cardIds のインデックス）
@@ -81,6 +181,7 @@ export interface PendingChoice {
     // 「手札を好きなだけ破棄する」のように、**選び終わってから後処理がある**効果で使う。
     // 既定（未指定）はスキップ＝何もせず終了（従来どおり。BS08堕天使ミカファール）
     declineAction?: EffectAction // 断ったとき（option 未選択）に代わりに解く効果。confirm と組む（seimeiReplace）
+    lifeDamageReplace?: true // lifeDamageReplace（ライフを動かさない置換）の発動確認の印。「発動する」を選んだら、答えを lifeDamageResolve フレームの settle.executed へ載せる（F12①）
     confirm?: true // 「〜できる」効果の発動確認（kind:"option" 限定）。選択肢は1つだけで、
     // **選んだラベルを chosenOption として action に渡さない**（渡すと選択肢を解釈するアクションが誤動作する）。
     // スキップ＝発動しない。EffectDef.triggered.optional が true のときに fireTrigger が立てる
@@ -92,20 +193,38 @@ export interface PendingChoice {
         cardId: string
         timing: "main" | "flash" | "triggerCounter"
         targetInstanceId: string | undefined
-        sourceInstanceId: string // 無効化する側の発生源（コストの支払い元）
+        eventTargetInstanceId?: string // 【トリガーカウンター】の出来事の主語（timedEffect target:"event" 用）。確認を挟んでも失わないよう再開側へ運ぶ
+        // 無効化する側。場＝コストの支払い元の個体、手札＝割り込み【アクセル】（BS37-X03。確認後に手札のこのカードを再検証して使う）
+        source: { from: "field"; instanceId: string } | { from: "hand"; handIndex: number; cardId: string; effectId: string }
         paidCost: boolean // 使用者が「コストを支払って」使用したか（BS11-X05 魔導双神ジェミナイズ用。中断をまたいで持ち回す）
+        paidWithSoulCore?: true // 使用コストの支払いに[ソウルコア]を使った（部品 C）
+        soulCoreTrashed?: true // 使用コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
         triggers: MagicUsedDecision
+        hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
+        isUse?: true // 【分散】の印（「使用」から来たときだけ立つ）。確認を挟んでも失わないよう、再開側へこの欄で運ぶ
+        magicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
     }
-    handFreeSummon?: {
-        // 手札のカード自身による無償召喚（kind:"freeSummonFromHandOnLifeDamaged"）の確認待ち。
-        // **action は解決しない**。選べば手札のそのカードをコストを支払わず召喚する
-        pid: PlayerId
-        cardId: string
+    actionTaxNegate?: {
+        // 特定動作への割り込み税・無効化（kind:"actionTaxNegate"）の確認待ち。action は解決しない（N4）
+        defenderPid: PlayerId
+        sourceInstanceId: string
+        effectId: string
+        casterPid: PlayerId
+        casterSelfInstanceId: string | null
+        casterSourceCardId?: string
+        casterSourceColors?: Color[]
+        casterSourceType?: CardType
+        casterSourceInstanceId?: string
+        action: Extract<EffectAction, { type: "endAttackStep" | "endAttackStepAfterBattle" }>
+        checkedIds: string[]
     }
+    // 手札/トラッシュのカード自身による召喚の確認待ち（kind:"freeSummonFromHandOnLifeDamaged" 等）。
+    // **action は解決しない**。選べばそのカードを召喚する
+    handFreeSummon?: HandFreeSummonInfo
     trashFreeSummon?: {
         // 手札から破棄されてトラッシュに置かれたカード自身による無償召喚
-        // （kind:"freeSummonFromHandOnDiscardedByOpponent"）の確認待ち。**action は解決しない**。
-        // 選べばトラッシュのそのカードをコストを支払わず召喚する（BS09-025忍者サルトベ）
+        // （kind:"freeSummonFromHandOnDiscarded"）の確認待ち。**action は解決しない**。
+        // 選べばトラッシュのそのカードをコストを支払わず召喚する（BS09-025・BS14-040・BS36-056）
         pid: PlayerId
         cardId: string
         trashIndex: number
@@ -125,9 +244,16 @@ export interface PendingChoice {
         pid: PlayerId
         sourceInstanceId: string
         effectId: string
-        phase: "bodies" | "cards"
+        phase: "bodies" | "cards" | "confirm"
         chosenIds?: string[]
         context?: DestroyContext
+    }
+    activateCostPick?: {
+        // 起動能力（kind:"activated"）の選択式コスト（疲労させる自分のスピリット／破棄する手札1枚）の選択待ち。
+        // **action は解決しない**。答えを持って doActivateAbility をやり直す（コストも「ターンに1回」の消費も
+        // まだ済んでいないので、選び直しで二重に払うことはない。#1269）
+        instanceId: string // 起動能力を持つ個体
+        effectId: string
     }
     reviveCostPick?: {
         // 「フィールドに残る」のコストの「使う1体／1つ／1枚」の選択待ち（action は解決しない）。
@@ -137,12 +263,42 @@ export interface PendingChoice {
         effectId: string
         sourceInstanceId: string
         context?: DestroyContext
-        costOptions?: { label: string; cardId?: string }[] // alsoFromTegamoto の破棄元選び（kind:"option"）。cardId なし＝手札から、あり＝手元のそのマジック
+        costOptions?: { label: string; cardId?: string; soulFromLife?: boolean }[] // alsoFromTegamoto の破棄元選び／ライフの[ソウルコア]選択（kind:"option"）。soulFromLife あり＝ライフの[ソウルコア]選択、cardId なし＝手札から、あり＝手元のそのマジック
     }
     reviveDestination?: {
         // 復活で手札に入ったカードの行き先の選択（action は解決しない）。options は["手札に残す","デッキの上に置く"]
         pid: PlayerId
         cardId: string
+        bounceRedirect?: true // 手札を選ぶと opponentBounceToDeckBottom でデッキの下へ戻る（場を離れる前に判定して運ぶ）
+    }
+    bounceRedirectChoice?: {
+        // 手札に戻る予定の個体をコスト支払い等でデッキの上/下へ振り替えるかの確認（globalConstraint bounceRedirect。action は解決しない）
+        pid: PlayerId
+        sourceInstanceId: string
+        sourceCardId: string
+        effectId: string
+        targetIds: string[]
+        to: ("deckTop" | "deckBottom")[]
+        cost?: EffectAction
+        order?: string[]
+    }
+    bounceRedirectOrder?: {
+        // 手札行きがデッキの上/下へ振り替わった複数体の順番選択（action は解決しない）。
+        // 「戻ったとき」系の誘発より前に、選ぶ人とデッキの持ち主の組ごとに1体ずつ聞く。
+        // sequence は順番選択前の移動順（既に決まっている順番を含む）で、選び終えた組をここへ差し込む
+        freshIds: string[] // 同時に戻す待機の全個体（集めた順。誘発を集める順）
+        sequence: string[]
+        groups: { chooser: PlayerId; ownerPid: PlayerId; to?: "deckTop" | "deckBottom"; ids: string[] }[] // まだ聞いていない組（聞く順）
+        current: { chooser: PlayerId; ownerPid: PlayerId; to?: "deckTop" | "deckBottom"; remaining: string[]; picked: string[] }
+        completed: { ownerPid: PlayerId; ids: string[] }[] // 選び終えた組（聞いた順）
+    }
+    returnMoveOrder?: {
+        // 待機時誘発の解決後に、場に残らなかったカード（スピリット・アルティメット・ネクサス）を戻す順番の選択（Q29480）。action は解決しない
+        event: string
+        chooser: PlayerId
+        remaining: string[]
+        picked: string[]
+        baseOrder?: string[]
     }
     reviveConfirm?: {
         // 「破壊される代わりに復活できる」の確認待ち。magicNegate と同じく **action は解決しない**。
@@ -175,7 +331,11 @@ export interface PendingChoice {
         tollKeep?: number // ボイドの通行料（リザーブから後で払う）のぶん。選ばれた置くコアの数に足して keep にする
         keep?: number // 払ったあとリザーブに残さなければならない数（余分のあと召喚で置くコア）。支払いはこれを割り込めない
         reserveOnly?: true // フィールドのコアを支払い元にできない（paySources 付きの答えは拒否する）
+        sourceKeep?: { instanceId: string; keepCores: number } // 発生源自身からは keepCores 個を下回って取れない（summon の sourceKeepLevel。シートの上限とサーバーの拒否の両方に使う）
+        requireSoulCore?: true // 支払いに[ソウルコア]を含めることが必須（F55：BSC24-043-2 等）
         surcharge?: true // 召喚の余分（転召の祭壇など。logic/summonSurcharge.ts）の支払い。ログの文面だけが変わる
+        decline?: CostPayDecline // 断ったときの後始末（#1118）
+        announceBurstMagicEffect?: { pid: PlayerId; cardId: string; timing: "main" | "flash" } // バースト thenPay の発揮通知は払えた時点で出す（断ったら出さない）
     }
     braveKeep?: {
         // 合体スピリットが場を離れたとき、「ブレイヴをスピリット状態で残しますか？」の確認待ち
@@ -194,6 +354,14 @@ export interface PendingChoice {
         pid: PlayerId
         instanceIds: string[]
     }
+    braveBattleContinue?: {
+        // 合体中のホストがバトル中に破壊され、ブレイヴを2つ以上残したとき、どれでバトルを継続するかを聞く（#869。Q19351・Q19352）。
+        // options[i] が instanceIds[i] に対応する。**action は解決しない**。
+        // 選んだブレイヴをバトルのアタッカー／ブロッカーに据える
+        pid: PlayerId
+        instanceIds: string[]
+        role: "attacker" | "blocker" | "coBlocker" // coBlocker＝【連刃】の2体目
+    }
     coreDestination?: {
         // 破壊されたスピリットのコアの行き先選び（destroyedCoresToSelf。BS20-X01）。**action は解決しない**。
         // options（PendingChoice 側）の各選択肢が destOptions の同じ添字の行き先に対応する
@@ -207,12 +375,36 @@ export interface PendingChoice {
         // 選ばれなかったブロッカーは BattleState.extraBlockerIds に入り、バトルには参加しない
         blockerPid: PlayerId
     }
+    renjinSecondBlocker?: {
+        // 【連刃】で1体目を宣言したあと、2体目を選ぶ（または1体で確定する）待ち。**action は解決しない**。
+        // optional＝1体で確定してよいときだけ true（義務を受ける個体が宣言済みの1体だけ、または誰も受けない。Q940・Q941）
+        blockerPid: PlayerId
+        firstBlockerInstanceId: string
+    }
+    blockerDesignate?: {
+        // BS31-004-1：アタック側が相手のブロッカーを指定する待ち。**action は解決しない**。
+        // optional＝「指定しない」を選べる。連刃で1体目を選んだら、候補が残る限り2体目の待ちを続けて立てる
+        defenderPid: PlayerId
+        count: number // 指定する体数（真・激突1・連刃2）
+        pickedIds: string[] // すでに選んだ指定個体
+        sourceInstanceId: string // 付与の発生源（2体目の候補を同じ耐性判定で絞るため）
+    }
     blockExhaustPick?: {
         // 制約 blockExhaustSpirit：ブロック宣言のコストとして、ブロックする側が疲労させる自分のスピリットを選ぶ待ち。
         // **action は解決しない**。選ばれたら疲労させて宣言の続き（continueBlockDeclaration）へ進む
         blockerPid: PlayerId
         blockerInstanceId: string
         destroyTollIndex?: number // 疲労でなく破壊（blockCost destroyOwnSpirit）。blockDestroyTolls の何番目の破壊か
+        spiritCoreTollIndex?: number // 疲労でなくコアすべてをトラッシュへ（制約 blockSpiritAllCoresToTrash）。blockSpiritCoreTolls の何番目の支払いか
+    }
+    blockLifeSoulPick?: {
+        // ブロックの追加コスト（blockCost lifeCoreToReserve。BS26-016）でライフの[ソウルコア]を含めるかの選択待ち。
+        // **action は解決しない**。答えを soulAnswers に足して finishBlockDeclaration をやり直す
+        blockerPid: PlayerId
+        instanceId: string
+        directed: boolean
+        coBlockerInstanceId?: string
+        soulAnswers: boolean[]
     }
     attackEffectsToll?: {
         // BS20-072 Lv2：アタックした側がリザーブのコア1個をトラッシュに置くかの確認待ち。**action は解決しない**。
@@ -220,6 +412,7 @@ export interface PendingChoice {
         attackerPid: PlayerId
         attackerInstanceId: string
         directed: boolean
+        attackerNotExhausted?: true
     }
     fushiSummon?: {
         // 【不死】：トラッシュにあるこのカードを、コストを支払って召喚するかの確認待ち。
@@ -246,31 +439,48 @@ export interface PendingChoice {
         // その1件を取り出して解決し、残りが2件以上ならまた聞く。
         // 同時発揮の一般則（docs/design/TIMING_CHART.md §0-3）の実装
         count: number // 候補の件数（PendingChoice.options と同順）
+        // 選択肢ごとの発生源のカードと効果。画面で効果文を出すため
+        cards?: ({ cardId: string; effectId?: string; targetCardId?: string; ownerPid?: PlayerId } | null)[]
     }
     extraStepChoice?: {
-        // アタックステップ終了後に行うステップの選択（BS15-X04 機獣要塞ナウマンガルド Lv2）。action は解決しない。
-        // options は「ドローステップ／リフレッシュステップ／メインステップ」。断れない
+        // アタックステップ終了後に行うステップの選択・任意確認・解決順選択（BS15-X04・BSC23-024・BSC23-025）。action は解決しない。
+        // mode 省略時／"pickStep" は「ドローステップ／リフレッシュステップ／メインステップ」（断れない）
         sourceInstanceId: string
+        effectId?: string
+        mode?: "pickStep" | "confirm" | "pickOrder"
+        excludedKeys?: string[]
+        orderCandidates?: { sourceInstanceId: string; effectId: string; key: string; label: string }[]
     }
     distributeCores?: {
         // 【烈神速】：トラッシュのコアを1個ずつ好きな場所へ置く待ち（BS16-X03）。action は解決しない。
-        // destinations は options と同順の置き先トークン："reserve"/"self"（このスピリット自身。まだ場にいない）／
-        // 自分のスピリット・ネクサスの instanceId／一括用の "reserve_all"/"self_all"
+        // destinations は options と同順の置き先トークン："reserve"／自分のスピリット・アルティメット・
+        // ネクサスの instanceId／一括用の "reserve_all"。召喚するカード自身は置き先に含まない（Q19299）
         remaining: number // まだ置いていないコアの残数
-        selfCores: number // ここまでに「このスピリット」へ置いた数（召喚時にそのままコアになる）
-        selfMin: number // 「このスピリット」に最低限置く数（Lv1 の維持コア）。配分画面の下限
         destinations: string[]
         handIndex: number
         cardId: string
     }
+    coreSpread?: {
+        // removeCores の target:"spread"（合計N個を好きな場所から1個ずつ取り除く）の進捗表示（#927）。
+        // 通常の kind:"target" 選択に進捗だけを添えるもので、解決の仕方は従来どおり1個ずつ。
+        // クライアントはこれを見て内訳ドック（ui/coreSpreadDock.ts）を描く。相手視点ではマスクする
+        total: number | null // 全体で取り除く個数。null＝count:"all"（上限なし）
+        remaining: number | null // この選択の時点で残っている個数（取り除ける総数までに抑えた値。total が null のときは null）
+        to: "reserve" | "trash" | "void" | "life" // 行き先（表示用）
+        picked: { id: string; count: number }[] // ここまでに取り除いた取り元（候補 id＝instanceId か coreZoneChoiceId）と個数
+        caps: { id: string; max: number; spirit?: true; used?: true }[] // 候補ごとにあと何個まで取れるか（床・ソウルコアの行き先制限込み。#1222 レビュー対応。ドックの予定を実行可能な組み合わせだけに限る）。spirit＝分散の体数上限の対象、used＝既に取った体（上限の新規枠を消費しない）
+        newBodyLimit: number | null // 分散の体数上限のうち新規に選べる体の残り枠。null＝上限なし
+    }
     provocationUse?: {
-        // 「相手のメインステップ終了時に使用できる」マジックの使用確認待ち（BS15-079プロボケイション）。
-        // action は解決しない。選べばコストを払って使用し、選ばなければ何もせずアタックステップへ進む
+        // 「相手のメインステップ終了時に使用できる」（BS15-079）または「相手のアタックステップ開始時に使用できる」（BS35-094）マジックの使用確認待ち。
+        // action は解決しない。選べばコストを払って使用し、選ばなければ何もせず先へ進む
         pid: PlayerId
         cardId: string
         // メインから直接ターン終了した経路。使わなければアタックステップを経てそのままターンを終える。
         // 使ったらアタックステップで止めてターンプレイヤーへ返す（指定したスピリットがアタックするため）
         endTurnIfDeclined?: true
+        // 相手のアタックステップ開始時（toAttackPhase の fireStepTriggers 内）の確認。既にアタックステップへ入っているため toAttackPhase を再実行しない
+        atAttackStart?: true
     }
     deckMillNegate?: {
         // 「デッキの破棄を、コストを払って無効にできる」の確認待ち。reviveConfirm と同じく **action は解決しない**。
@@ -291,10 +501,16 @@ export interface PendingChoice {
         cardId: string
         timing: "main" | "flash"
         targetInstanceId: string | undefined
+        eventTargetInstanceId?: string // magicNegate と同じ（【トリガーカウンター】の出来事の主語）
         sourceInstanceId: string // 魔導書＝確認を出す側の発生源
         ownerPid: PlayerId // 魔導書の持ち主（＝選ぶ人）
         paidCost: boolean // magicNegate と同じ（BS11-X05 用）
+        paidWithSoulCore?: true // magicNegate と同じ（部品 C）
+        soulCoreTrashed?: true // 使用コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
         triggers: MagicUsedDecision
+        hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
+        isUse?: true // magicNegate と同じ【分散】の印
+        magicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
     }
     magicRepeat?: {
         // 「マジックの効果発揮後、同じ効果をもう1度だけ発揮できる」（kind:"magicRepeatGrant"）の確認待ち。
@@ -304,9 +520,16 @@ export interface PendingChoice {
         cardId: string
         timing: "main" | "flash" | "triggerCounter"
         targetInstanceId: string | undefined
+        eventTargetInstanceId?: string // magicNegate と同じ（【トリガーカウンター】の出来事の主語）
         sourceInstanceId: string // 再発揮を与えている発生源
         paidCost: boolean // magicNegate と同じ（BS11-X05 用）
+        paidWithSoulCore?: true // magicNegate と同じ（部品 C）
+        soulCoreTrashed?: true // 使用コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
         triggers: MagicUsedDecision
+        hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
+        magicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
+        presentedHand?: PresentedHandCard[] // 派生効果の解決前に提示した手札のカード一覧（Q5582）
+        presentedOppSoulCoreHand?: PresentedHandCard[] // 派生効果の解決前に提示した相手側の手札（BS34-X03-1・Q5740）
     }
     magicFreeChoice?: {
         // 「マジックをコストを支払わずに使用できる」（kind:"magicFreeGrant"）の使用時確認。
@@ -322,6 +545,49 @@ export interface PendingChoice {
         // リザーブの[ソウルコア]での支払いも同じく引き継ぐ
         paySoulCoreFromReserve?: boolean
         timing?: "main" | "flash"
+    }
+    magicEntryChoice?: {
+        // 同じタイミングにカード自身のマジック効果と magicAsGrant の仮想効果の両方があるとき、
+        // どちらとして使うかの選択待ち（BS32-X05-1 の続き、#1213。雪ガール・琵琶剣士ぼくぼく）。
+        // **action は解決しない**。options は [自身の効果, 付与の効果] で、alternatives の同じ添字が
+        // 選んだときに解決まで運ぶ効果エントリの一覧。continuation は使用を決めた経路ごとの続きで、
+        // 答えを持ってその経路をやり直す（支払いはまだ済んでいない経路では、答えの後に支払う）
+        alternatives: [MagicEntryDef[], MagicEntryDef[]]
+        continuation:
+            | {
+                  kind: "cast"
+                  handIndex: number
+                  targetInstanceId?: string
+                  paySources?: PaySource[]
+                  fromTegamoto?: boolean
+                  freeChoice?: boolean
+                  exReductionTrashIndices?: number[]
+                  paySoulCoreFromReserve?: boolean
+                  useSoulCoreOnly?: boolean
+                  timing?: "main" | "flash"
+              }
+            | {
+                  kind: "effectUse"
+                  cardId: string
+                  timing: "main" | "flash" | "triggerCounter"
+                  paidCost: boolean
+                  usedVia?: "majutsu"
+                  inUse?: true
+                  hitCardId?: string
+                  ultimateInstanceId?: string
+                  fromHand?: true
+              }
+            | {
+                  kind: "payThenResolve"
+                  cardId: string
+                  cost: number
+                  action: EffectAction
+                  drawnSeed?: number
+                  usedVia?: string
+                  colorless?: true
+                  decline?: CostPayDecline
+                  announceBurstMagicEffect?: { pid: PlayerId; cardId: string; timing: "main" | "flash" }
+              }
     }
     sokuFreeChoice?: {
         // 「【神速】でコストを支払わずに召喚できる」（kind:"sokuFreeSummon"）の使用時確認。
@@ -341,12 +607,13 @@ export interface PendingChoice {
     // eventCostOptions：同時破壊でコストが割れているとき、発動者が選ぶ候補（pending.options と同じ並び）
     burstActivate?: DeclaredBurst & { eventCostOptions?: number[] }
     burstNegate?: {
-        // BS21-052：相手のバーストの発動を異合の破壊で無効にするかの待ち。action は解決しない。
+        // 相手のバーストの発動を無効にするかの待ち（BS21-052 の異合破壊／magicNegate alsoBurst の確認）。action は解決しない。
         // 断ったときは resume で本来の発動を（確認済みとして）続ける。confirm＝承認された発動確認を burstNegateChecked 付きで再入、
         // card＝activateBurstCard を確認済みで呼び直す
         burstPid: PlayerId
         cardId: string
-        resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; ignoreCondition: boolean }
+        magicNegateSourceId?: string // magicNegate(alsoBurst:true) の確認待ちのときだけ発生源 instanceId を持つ（BS36-XX01）
+        resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; origin: BurstOrigin; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true; treatOwnLifeAs?: number; burstTrackId?: string }
     }
     burstNegateChecked?: true
     burstThenPay?: {
@@ -356,6 +623,8 @@ export interface PendingChoice {
         cost: number
         cardId: string // 解決時に色と種別（マジック）を渡すため（【装甲】などの効果耐性。BURST.md §7）
         timing: "main" | "flash" // 払って発揮するのがメイン効果かフラッシュ効果か（画面が確認と一緒にその効果文を出す）
+        drawn?: number // バースト効果そのもので pid が引いた枚数（Q22650：thenPay との合算上限の元になる。最外のバーストは effectDrawnByUse のそのバーストの effectId の分から、入れ子のバーストは burstFinish フレームの drawBaseline の差分から算出）
+        colorless?: true
     }
     revertTriggered?: {
         // 「〜できる」の確認を断ったとき、triggered / fieldEvent の「ターンに1回」の消費を巻き戻す対象
@@ -373,6 +642,7 @@ export interface PendingChoice {
         effectId: string
     }
     action: EffectAction // 選択後に resolveAction する本体
+    kagemusha?: KagemushaResume // 場の付け替え＋手札の【影武者】の確認・追加提示・順番決定の選択待ち（action は解決しない）
     actorPid?: PlayerId // action を「誰の効果として」解決するか。省略時は pid（選択者自身）。
     // **選択者と実行者が別**のケースで使う（BS02-012 ケンドラゴス：相手に色を選ばせて、破壊は発生源の持ち主の効果として行う）
     selfInstanceId: string | null // 発生源スピリット（self の復元用）
@@ -410,18 +680,30 @@ export type ResumeFrame =
           // 積み忘れで実バグ4件を出して作られたものなので穴を開けず、消化時に無効化する
           requiresPendingDestructionOf?: string
           groupOnce?: string // 同時破壊につき1回の項目（destroyGroup.used の鍵）。解決する時点で消費し、使用済みなら空振りする
+          requiresSourceAtLevels?: { instanceId: string; levels: number[] } // 起導の後続（「そのバースト発動後、〜」）。解決する時点で発生源が場にいて（消滅・破壊の待機中は不可。Q952）現在のLvが levels に入っていなければ空振りさせる（Q954）
           requiresRestStateOf?: { instanceId: string; rested: boolean } // 『疲労したとき』『回復したとき』の続き。解決する時点でこの個体の疲労状態が rested と違えば空振りさせる（公式Q230。#537・#567）
           requiresReturnWaitingOf?: string // 「手札に戻るとき／戻ったとき」の続き。解決する時点でこのカードが戻す待機でなければ空振りさせる（破壊されて待機が変わった。PENDING_STATE §3 C4）
-          // 名前スコープの「ターンに1回」（onceScope:"name"）の効果。消化時に枠を取り、取れなければ何もしない
-          onceClaim?: { instanceId: string; effectId: string }
+          requiresVanishWaitingOf?: string // 同時消滅の続き。解決する時点でこの消滅の出来事（vanishEvent）の消滅待機が1体でも残っていなければ空振りさせる（CONFIRMED_RULES 2026-11-26。BS30-013-1）。バッチの後に解決する遅らせた誘発（COST_PAYMENT hold。BS27-071 ジュデッカ）には付けない（遅らせる側が skipVanishGuard で明示する）
+          // 名前スコープの「ターンに1回」（onceScope:"name"）や主体ごとの「ターンに1回」（oncePerTurnPerSubject）の効果。消化時に枠を取り、取れなければ何もしない
+          onceClaim?: { instanceId: string; effectId: string; key?: string }
+          // effectGrant の付与エントリ id（付与の「ターンに1回」の記録のキー）。列の再開で発動確認を
+          // 断ったとき、この id で記録を戻す。受け手のカードデータには付与エントリが無いので、
+          // カードデータを引き直す onceClaim の形は使えない（BS29-X01。フレームに入れて運ぶ）
+          grantId?: string
           // 同時発揮の列で後回しにした誘発：消化時の Lv でも levels を満たすか見直す（logic/levelRecheck.ts。Q2717）
           levelRecheck?: { instanceId: string; effectId: string }
           notice?: true // 解決の直前に、levelRecheck の発生源・効果の通知（effect イベント）を出す。決めた時点で集めた誘発が、通知なしになるのを防ぐ
           targetInstanceId?: string // 効果の対象（イベント対象を引き継ぐ）
           sourceColors?: Color[] // 発生源の色（self とずれるとき）
+          sourceColorsBound?: true // 発揮時点で束縛した色をそのまま使い、再開時に個体の今の色で上書きしない（Q19432）
           sourceInstanceId?: string // 発生源の個体。再開時はこの個体の今の色で判定する（集めた時点の色を焼き付けない。#579）。見つからないときだけ sourceColors を使う
           sourceType?: CardType // 発生源の種別（同上）
           sourceCardId?: string // 発生源のカード（同上。名前と召喚時効果の印・「〜の効果で」の記録に使う）
+          paidWithSoulCore?: true // 召喚／マジックのコスト支払いに[ソウルコア]を使った（部品 C。選択待ちをまたいで IfCond が読む）
+          soulCoreAtLeave?: true // 破壊／消滅の時点で[ソウルコア]が置かれていた（BS31-021-1。選択待ちをまたいで IfCond の selfHasSoulCore が読む）
+          treatOwnLifeAs?: number // 発動したバーストの解決中だけ自分のライフをこの値として扱う（BS34-006-1。バースト自身のフレームだけ）
+          burstTrackId?: string // 起導で発動したバースト効果の追跡 id（バースト自身のフレームだけ）
+          clearBurstTrackId?: string // 起導の then フレームに付け、解決後・空振り時に state.kidoBurstRemovedCounts[id] を消す（BSC21-X01-2）
       }
     | {
           // 宣言のあとのバースト判定（アタック後バースト等。TIMING_CHART ＞１-3）。同時発揮の列が選択待ちで中断しても、
@@ -436,6 +718,11 @@ export type ResumeFrame =
           // **グループは「カード単位」**。同じカードの複数エントリは「ドロー後、〜する」のように
           // テキストで順序が決まっているので、まとめて1つの選択肢として扱い、中は元の順で解決する
           groups: { label: string; frames: ResumeFrame[] }[]
+          // アタック時・ブロック時の列だけ付く（#1090）。1グループ解決するたびに集め直すための材料。
+          // 既存の欄（groups の frames）からは「どのアタック／ブロックの列か」「すでに出た効果はどれか」を
+          // 復元できない（frames は解決用に変換済みで、条件を満たさず出なかった効果の情報を持たない）ため、
+          // この欄で運ぶ
+          recollect?: TriggerRecollect
       }
     | {
           // 【転召】の対象選択で中断した召喚の続き。
@@ -451,16 +738,27 @@ export type ResumeFrame =
           cardName: string // クライアント演出用イベントに載せる名前
           braveTargetInstanceId?: string // ダイレクトブレイヴのとき、合体先スピリットの instanceId（BRAVE.md §5.2）
           placeSoul?: true // [ソウルコア]を維持コアとして置く（doSummon の placeSoulCoreFromReserve。2026-10-06）
+          paidWithSoulCore?: true // 召喚コストの支払いに[ソウルコア]を使った（部品 C）
+          soulCoreTrashed?: true // 召喚コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
+          bySokuAction?: true // 【神速】の追加 action を発揮する召喚（F8）
+          flashSummonEffectId?: string // flashSummonFromHand の then を発揮する召喚（【神速封印】等）
+          paidOriginalCost?: true // 軽減・無償・コスト変更なしで本来のコストを支払って召喚した（BS37-XX01。Q6084）
       }
     | {
           kind: "endTurn" // ターン終了の途中で誘発が選択待ちになったときの続き（PhaseManager.endTurn を from の区切りから再開する）
-          from: "start" | "afterAttackEnd" | "afterEndStep" | "afterTurnEndActions"
+          from: "start" | "afterAutoAttackEnter" | "afterAttackEnd" | "afterEndStep" | "afterTurnEndActions"
+      }
+    | {
+          kind: "opponentAttackStartMagic" // 相手のアタックステップ開始時に手札から使用できるマジック（usableAtOpponentAttackStart）の確認
+          pid: PlayerId
+          cardId: string
       }
     | {
           kind: "turnStart" // ターン開始処理（start→core→draw前→ドロー→refresh→main）の続き。
           // ステップ誘発が選択待ちを立てたときに、次のステップ番号を積む
           step: number
           until?: number // 指定時はこの区間までで止める（BS15-X04 のアタックステップ後に行う1ステップ）
+          afterExtraStep?: { mode: "attack" } | { mode: "continueExtraStep"; excludedKeys: string[] }
       }
     | {
           // 複数体をまとめて破壊する処理の続き。1体ごとに「破壊される代わりに復活**できる**」の
@@ -481,15 +779,18 @@ export type ResumeFrame =
           // 完了時に state.destroyGroup へ書き戻す）
           prevGroup?: GameState["destroyGroup"]
           settle?: true // 効果の出口での列の解決（derivedSettle）。破壊した数は効果の中で数え済みなので、確定時に数え直さない
+          separateAfterCommit?: true // 効果の出口の settleDerived での列：破壊の確定の直後に合体条件・合体数上限の分離を行う（#885）。区切りの settleDerived（効果の途中）では立てない
           recordTo?: string // 区切りの action（settleDerived）からの列：確定した数を、この記録の枠（元の効果の枠）へ書く。列が選択待ちで止まっても再開後に書かれる
           deferBurst?: true // バトルの破壊。破壊後バーストはバトル解決の step 5 で発動する（#536）
           after?: {
               // 全体を破壊し終えたあとの処理（破壊できた数を使うもの）
               drawPerDestroyed?: number
+              memberDrawPerDestroyed?: { ids: string[]; count: number }[] // simultaneous のメンバーごとの drawPerDestroyed：各メンバーの ids のうち実際に破壊できた体数×count を引く（PX15-07）
               millPerDestroyed?: number
               voidCoreToSelfPerDestroyed?: true
               selfInstanceId?: string // voidCoreToSelfPerDestroyed の置き先
               thenDrawFixed?: number // destroy.thenDrawFixed：破壊できた数によらず固定枚数ドロー（「その後」。BS14-010）
+              addBpSymbols?: { bp: number; symbols: SymbolMark[]; selfInstanceId: string } // destroy.addBpSymbolsToSelf：破壊した時点のBPとシンボルの内訳を引数で運び、実際に破壊できたときだけ self へこのバトルの間追加する（SJ15-09-1）
           }
       }
     | {
@@ -507,7 +808,11 @@ export type ResumeFrame =
           byOpponentEffect: boolean // 同上（byOpponentEffectOnly）。相手によって破壊された（効果 or バトル敗北）か。BS12-005星角獣ユニゴーント
           sourceInstanceId?: string // 同上。その効果を発揮したスピリットのインスタンスID（DestroyContext.sourceInstanceId）
       }
-    | { kind: "burstFinish"; stage: "finish" | "settle" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; thenPay?: "main" | "flash"; toHand?: true; alsoDraw?: true; handUse?: true; before: string[] }
+    // trashBefore＝発動開始時点の持ち主のトラッシュ（trashReturnOnOwnBurstActivated 用。BSC15-003）。
+    // origin は必須（handUse＝手札のバースト効果を発揮する操作で、発動ではない）。trashReturnOnly は
+    // 場の『自分のバースト発動後』誘発の選択待ちで後回しにしたトラッシュ戻しだけを行う再開で、thenPay も後始末も無い
+    | { kind: "burstFinish"; stage: "finish" | "settle" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; origin: BurstFinishOrigin; thenPay?: "main" | "flash"; colorless?: true; toHand?: true; cardOwnerPid?: PlayerId; stayInTrash?: true; via?: "kido"; viaSourceType?: CardType; conditionFailed?: true; drawBaseline?: number; burstEffectId?: string; before: string[]; trashBefore?: string[]; trashReturnOnly?: never }
+    | { kind: "burstFinish"; stage: "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; before: string[]; trashBefore: string[]; trashReturnOnly: true }
     | {
           // 戻す待機のカードを移した後の通知（バーストとしてセットした）の続き。移動はすでに済んでいる
           kind: "bounceFlush"
@@ -527,6 +832,12 @@ export type ResumeFrame =
           kind: "returnMove"
           event: string // CardInstance.waiting.event
           order?: string[] // 移す順（instanceId）。好きな順番でデッキに戻す効果
+      }
+    | {
+          // デッキの下へ振り替わった複数体の順番を聞く時点で別の選択待ちが立っていたときの続き。
+          // その答えの後に flushBounces を呼び直し、順番選択から始める（確定規則285行目）
+          kind: "bounceRedirectFlush"
+          order?: string[] // 既に決まっている移す順（instanceId）
       }
     | {
           // ネクサスの破壊処理（＞６）の続き。誘発が中断したときに、
@@ -561,6 +872,15 @@ export type ResumeFrame =
           // ＞６に入る直前の写しを持ち回る（coresAtDestruction は destroySpirit と同じく破壊直前のコア数）
           attackerSnapshot: CardInstance
           blockerSnapshot: CardInstance
+          // 【連刃】の2体目（無いバトルは現行どおり）。outcome はアタッカー対1体目の結果で、
+          // coOutcome がアタッカー対2体目の結果。破壊は最大3体を同時バッチで処理する
+          coBlockerInstanceId?: string
+          coOutcome?: "attackerWins" | "blockerWins" | "mutual" | "none"
+          coBlockerColors?: Color[]
+          coBlockerLevel?: number
+          coBlockerBp?: number
+          coBlockerSnapshot?: CardInstance
+          renjin?: true // 【連刃】が立っていたバトル（1体ブロックでも X01-3 の集計が要る）
       }
     | {
           // 「バトル解決時」誘発（resolveBattle の BP 比較の前）の列が中断したあと、BP 比較へ進む続き。
@@ -578,5 +898,56 @@ export type ResumeFrame =
           dealt: number
           lifeTriggers: boolean // 「ライフが減ったとき」系を発火するか（ライフ0で敗北が決まったときは発火しない）
           // lifeDamageReplace の確認・解決の続き。ライフが lifeBefore より減っていれば置換が成立、減っていなければ通常のライフ減少をする
-          settle?: { lifeBefore: number }
+          // noLifeReduction＝ライフを動かさない置換（F12①）。実行したかは executed（確認の答え・非対話の解決が明示的に載せる）だけで見る
+          settle?: { lifeBefore: number; noLifeReduction?: true; executed?: boolean }
       }
+    | {
+          // 【影武者】で提示した手札のカードの召喚を1枚ずつ進め、最後に元の効果の対象を召喚したスピリットへ付け替えて再入する（Q959）
+          kind: "kagemushaStep"
+          holder: PlayerId
+          actorPid: PlayerId
+          selfInstanceId: string | null
+          originalIds: string[]
+          action: EffectAction
+          queue: string[] // これから召喚する影武者の cardId（handIndex は持たず使う直前に引き直す）
+          currentTargetId?: string // 直前に召喚したスピリットの instanceId（次の影武者の条件判定と最終的な付け替え先）
+          beforeSpiritIds?: string[] // 直前の召喚前の holder の field.spirits の instanceId 一覧
+          effectId?: string
+          burst?: { pid: PlayerId; cardId: string }
+          flashEffect?: true
+          sourceCardId?: string
+          effectSource?: PendingChoice["effectSource"]
+          recordScope?: string
+          waitingEvent?: string
+      }
+
+// 場の付け替え＋手札の【影武者】の選択待ち（TARGET_REDIRECT.md §1・Q959）。
+// choose＝場の付け替えと手札の影武者を1回の確認に並べて選ぶ／addMore＝影武者の追加提示／order＝複数枚提示時のターンプレイヤーによる順番決定／freePay＝天守ドッグ等の疲労による無償召喚の確認。
+// 提示したカードは handIndex ではなく cardId で持つ（1枚目の召喚で手札の番号がずれるため）
+export type KagemushaResume = {
+    holder: PlayerId
+    actorPid: PlayerId
+    selfInstanceId: string | null
+    originalIds: string[]
+    action: EffectAction
+    stage: "choose" | "addMore" | "order" | "freePay"
+    fieldOptions?: { label: string; instanceId: string }[]
+    handOptions?: { label: string; cardId: string }[]
+    freePay?: {
+        cardId: string
+        nexusOptions: { label: string; instanceId: string }[]
+        canPay: boolean
+        queue: string[]
+        currentTargetId?: string
+    }
+    presented: string[]
+    ordered?: string[]
+    remaining?: string[]
+    effectId?: string
+    burst?: { pid: PlayerId; cardId: string }
+    flashEffect?: true
+    sourceCardId?: string
+    effectSource?: PendingChoice["effectSource"]
+    recordScope?: string
+    waitingEvent?: string
+}

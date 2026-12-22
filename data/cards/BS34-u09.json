@@ -1,0 +1,619 @@
+[
+  {
+    "cardId": "BS34-020",
+    "name": "風魔ヤブサメ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 1,
+    "reduction": [],
+    "family": [
+      "忍風",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\nバトル終了時、このスピリットの[ソウルコア]を自分のトラッシュに置くことで、このスピリットは手札に戻る。",
+    "effects": [
+      {
+        "id": "BS34-020-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": null
+      },
+      {
+        "id": "BS34-020-e2",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attackOrBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "return",
+            "to": "hand",
+            "target": "self",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-021",
+    "name": "側近衆ウッソン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "忍風",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2\nカード名に「戦国六武将」と入っている自分のアルティメットカードすべては、召喚コストに[ソウルコア]を使用することで、召喚条件を無視する。\nLv2『お互いのアタックステップ』\n自分の[戦国六武将テンセイ]がいる間、自分の緑のスピリット/アルティメットのバトル終了時、そのスピリット/アルティメットのコア3個を自分のトラッシュに置くことで、そのスピリット/アルティメットを回復させる。",
+    "effects": [
+      {
+        "id": "BS34-021-e1",
+        "kind": "summonConditionIgnore",
+        "levels": [
+          1,
+          2
+        ],
+        "nameIncludes": "戦国六武将",
+        "requiresSoulCorePayment": true
+      },
+      {
+        "id": "BS34-021-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBattleEnded",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "color": "green",
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "nameIs": "戦国六武将テンセイ",
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "pay",
+            "cost": {
+              "type": "removeCores",
+              "side": "own",
+              "target": "self",
+              "to": "trash",
+              "count": 3
+            },
+            "then": {
+              "type": "refresh",
+              "target": "self"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-022",
+    "name": "異牙忍ワラビ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "家臣",
+      "忍風",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【Sバースト：相手による自分のスピリット/アルティメット破壊後】\n相手のスピリット1体を疲労させる。または、系統：「剣獣」を持つ自分のスピリット/アルティメット1体を回復させる。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2『このスピリットのバトル時』\nボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS34-022-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "相手のスピリット1体を疲労させる",
+                  "actions": [
+                    {
+                      "type": "exhaust",
+                      "count": 1
+                    }
+                  ]
+                },
+                {
+                  "label": "系統：「剣獣」を持つ自分のスピリット/アルティメット1体を回復させる",
+                  "actions": [
+                    {
+                      "type": "refresh",
+                      "count": 1,
+                      "filter": {
+                        "family": "剣獣",
+                        "kinds": [
+                          "spirit",
+                          "ultimate"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS34-022-e2",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-023",
+    "name": "見張りキンカ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nコスト3以下の相手のスピリット1体を疲労させる。\n召喚コストに[ソウルコア]を使用していたら、かわりに、相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS34-023-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "exhaust",
+            "count": 1
+          },
+          "else": {
+            "type": "exhaust",
+            "count": 1,
+            "filter": {
+              "cost": {
+                "max": 3
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-024",
+    "name": "甲殻武者ヒシガタ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "red"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\nソウルコアが置かれている自分の赤のスピリットがアタックしたとき、自分はデッキから1枚ドローする。\nLv3\nこのスピリットの色とシンボルは赤としても扱う。",
+    "effects": [
+      {
+        "id": "BS34-024-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "color": "red",
+          "hasSoulCore": true
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS34-024-e2",
+        "kind": "colorAs",
+        "levels": [
+          3
+        ],
+        "colors": [
+          "red"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-025",
+    "name": "忠臣エゾウルフ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "家臣",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n系統：「剣獣」を持つ自分のスピリット/アルティメットがアタックしたとき、ボイドからコア1個を自分のリザーブに置く。\nLv2･Lv3『お互いのアタックステップ』\n自分の[大名獣ヤイバノカミ]がいる間、系統：「主君」/「家臣」を持つ自分のスピリット/アルティメットがBPを比べ相手のスピリットだけを破壊したとき、その自分のスピリット/アルティメットを回復させる。",
+    "effects": [
+      {
+        "id": "BS34-025-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "family": "剣獣",
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS34-025-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBattleWon",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "family": [
+            "主君",
+            "家臣"
+          ],
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "partnerFilter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "nameIs": "大名獣ヤイバノカミ"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-026",
+    "name": "オトノサマ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "red",
+      "red"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットに[ソウルコア]が置かれている間、このスピリットは系統：「主君」を得る。",
+    "effects": [
+      {
+        "id": "BS34-026-e1",
+        "kind": "familyGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "family": "主君",
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-027",
+    "name": "風魔ホトトギス",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 15000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  }
+]

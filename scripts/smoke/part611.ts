@@ -59,11 +59,11 @@ console.log("=== 084: 宣言したコストのバースト効果が飛ぶ（発�
     assert(rule?.type === "noBurstEffectForPid" && rule.cost?.min === 3 && rule.cost.max === 3, "宣言したコスト3で埋まる")
 
     const hand = s.players.p2.hand.length
-    activateBurstCard(s, "p2", BURST_MAGIC3)
+    activateBurstCard(s, "p2", BURST_MAGIC3, "set")
     assert(s.players.p2.hand.length === hand, "コスト3のマジックのバーストはドローしない")
     assert(s.players.p2.trashCards.includes(BURST_MAGIC3) && s.players.p2.burst === null, "発動は成立しトラッシュへ行く")
 
-    activateBurstCard(s, "p2", BURST_SPIRIT4)
+    activateBurstCard(s, "p2", BURST_SPIRIT4, "set")
     answerCoreLevel(s, "p2")
     assert(s.players.p2.field.spirits.length === 1 && s.players.p2.burst === null, "コスト4は宣言外なので通常どおり召喚される")
 }
@@ -73,21 +73,21 @@ console.log("=== 084: 宣言したコストのバースト効果が飛ぶ（発�
         resolveAction(s, "p1", null, { type: "timedEffect", content: [{ type: "playerRule", rule: { type: "noBurstEffectForPid", cost: { min, max } } }], duration: "turn" })
     ban(4, 4)
     const hand = s.players.p2.hand.length
-    activateBurstCard(s, "p2", BURST_MAGIC3)
+    activateBurstCard(s, "p2", BURST_MAGIC3, "set")
     assert(s.players.p2.hand.length === hand + 2, "コスト4指定のとき、コスト3のバーストは通常どおりドロー2")
-    activateBurstCard(s, "p2", BURST_SPIRIT4)
+    activateBurstCard(s, "p2", BURST_SPIRIT4, "set")
     assert(s.players.p2.field.spirits.length === 0 && s.players.p2.trashCards.includes(BURST_SPIRIT4), "コスト4のスピリットのバーストは召喚されずトラッシュへ")
     s.turn = 4
     s.timedEffects = s.timedEffects.filter((r) => r.until !== "turn")
     const hand2 = s.players.p2.hand.length
-    activateBurstCard(s, "p2", BURST_MAGIC3)
+    activateBurstCard(s, "p2", BURST_MAGIC3, "set")
     assert(s.players.p2.hand.length === hand2 + 2, "ターンが変われば元に戻る")
 }
 {
     const s = game("b084c")
     resolveAction(s, "p1", null, { type: "timedEffect", content: [{ type: "playerRule", rule: { type: "noBurstEffectForPid" } }], duration: "turn" })
     const hand = s.players.p2.hand.length
-    activateBurstCard(s, "p2", BURST_MAGIC3)
+    activateBurstCard(s, "p2", BURST_MAGIC3, "set")
     assert(s.players.p2.hand.length === hand, "cost省略はすべてのバーストが飛ぶ")
 }
 

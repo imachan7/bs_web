@@ -5,7 +5,12 @@ import type { ActionRegistry } from "./types"
 import { magicMirrorRepeatHandler, resumeMagicAfterEffectsHandler, resumeMagicEntryHandler } from "../magic/resolve"
 import { finishMagicUseHandler } from "../magic/inUse"
 import { useMagicCardHandler } from "../magic/effectUse"
+import { resolveSoulCoreTrashedAfterEffectHandler } from "../handFreeSummon"
+import { handSwapWithFieldInternalHandler } from "../handSwap"
+import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
 import battleFlow from "./battleFlow"
+import consecutiveAttack from "./consecutiveAttack"
+import braveActions from "./braveActions"
 import burstActivate from "./burstActivate"
 import bounce from "./bounce"
 import buff from "./buff"
@@ -24,6 +29,7 @@ import gameRestart from "./gameRestart"
 import mill from "./mill"
 import pay from "./pay"
 import peekHand from "./peekHand"
+import flipDeckTop from "./flipDeckTop"
 import repeatBurst from "./repeatBurst"
 import combinedAttackRepeat from "./combinedAttackRepeat"
 import placeCores from "./placeCores"
@@ -32,6 +38,7 @@ import soulCoreEffects from "./soulCoreEffects"
 import removeCores from "./removeCores"
 import reveal from "./reveal"
 import revealAction from "./revealAction"
+import openBothSummon from "./openBothSummon"
 import destroyOwnBrave from "./destroyOwnBrave"
 import tegamoto from "./tegamoto"
 import tensho from "./tensho"
@@ -44,14 +51,30 @@ import token from "./token"
 import uTrigger from "./uTrigger"
 import { settleDerivedHandler } from "../derivedSettle"
 import bunshin from "../keywords/bunshin"
+import shorai from "../keywords/shorai"
+import myUnit from "../keywords/myUnit"
+import soulDrive from "../keywords/soulDrive"
+import fuuin from "../keywords/fuuin"
+import keywordResolved from "../keywords/keywordResolved"
+import accel from "../keywords/accel"
+import keywordRepeat from "../keywords/keywordRepeat"
+import onstage from "../keywords/onstage"
+import ikkidachi from "../keywords/ikkidachi"
+import tosshin from "../keywords/tosshin"
+import godatsu from "../keywords/godatsu"
 import declare from "./declare"
 import fireEffect from "./fireEffect"
 import forcedBlock from "./forcedBlock"
 import underCards from "./underCards"
 import fieldMagic from "../zones/fieldMagic"
+import extraTurn from "../extraTurn"
+import returnAllToDeckBottom from "./returnAllToDeckBottom"
+import moveCoresFromSpirit from "./moveCoresFromSpirit"
 
 const ACTION_HANDLERS: ActionRegistry = {
     ...battleFlow,
+    ...consecutiveAttack,
+    ...braveActions,
     ...burstActivate,
     ...bounce,
     ...buff,
@@ -73,9 +96,12 @@ const ACTION_HANDLERS: ActionRegistry = {
     resumeMagicAfterEffects: resumeMagicAfterEffectsHandler,
     finishMagicUse: finishMagicUseHandler,
     useMagicCard: useMagicCardHandler,
+    applyAttackLifeDamageInternal: applyAttackLifeDamageInternalHandler,
+    applyAttackLifeDamageGuardInternal: applyAttackLifeDamageGuardInternalHandler,
     ...mill,
     ...pay,
     ...peekHand,
+    ...flipDeckTop,
     ...repeatBurst,
     ...combinedAttackRepeat,
     ...placeCores,
@@ -84,6 +110,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...removeCores,
     ...reveal,
     ...revealAction,
+    ...openBothSummon,
     ...destroyOwnBrave,
     ...tegamoto,
     ...tensho,
@@ -95,11 +122,27 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...token,
     ...uTrigger,
     ...bunshin,
+    ...shorai,
+    ...myUnit,
+    ...soulDrive,
+    ...fuuin,
+    ...keywordResolved,
+    ...accel,
+    ...keywordRepeat,
+    ...onstage,
+    ...ikkidachi,
+    ...tosshin,
+    ...godatsu,
     ...declare,
     ...fireEffect,
     ...forcedBlock,
     ...underCards,
     ...fieldMagic,
+    ...extraTurn,
+    ...returnAllToDeckBottom,
+    ...moveCoresFromSpirit,
+    resolveSoulCoreTrashedAfterEffect: resolveSoulCoreTrashedAfterEffectHandler,
+    handSwapWithFieldInternal: handSwapWithFieldInternalHandler,
 }
 
 export default ACTION_HANDLERS

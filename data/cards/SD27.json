@@ -282,6 +282,7 @@
    {
     "id": "SD27-004-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onSummon",
     "levels": [
      1,
@@ -467,6 +468,7 @@
    {
     "id": "SD27-006-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": null,
     "whileCombined": true,

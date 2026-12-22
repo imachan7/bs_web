@@ -253,6 +253,8 @@ console.log("=== ニードルショット：BP増加した1体が勝てば従来
     assert(declareBlock(s, "p2", blocker) === null, "p2がブロック")
     assert(act(s, "p2", { type: "pass" }) === null, "防御側パス")
     assert(act(s, "p1", { type: "pass" }) === null, "攻撃側パス→バトル解決")
+    // 疲労済み（破壊待機中）のブロッカーも候補に入るので、対象選択で watcher を選ぶ
+    if (s.pendingChoice) assert(act(s, "p1", { type: "resolveChoice", instanceId: watcher }) === null, "疲労させる対象に watcher を選ぶ")
     const watcherInst = s.players.p2.field.spirits.find((x) => x.instanceId === watcher)
     assert(watcherInst?.isRested === true, "BP増加した個体が勝ったので相手1体が疲労する")
 }

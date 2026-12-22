@@ -1,106 +1,85 @@
-// smoke パート1141（効果文コンパイラ ② 突き合わせ：normalize・compare の表テスト。
-// 同じもの一致・順番違い一致・欄違い食い違い・未対応の分類・既定値の省略が一致になる例。
-// docs/design/EFFECT_COMPILER.md §5.1・§5.1.1・§5.3）
-import { assert } from "./helpers"
-import { normalizeEffect, NORMALIZE_RULES } from "../effect-compiler/normalize"
-import { compareCard } from "../effect-compiler/compare"
-import type { EffectDef } from "../../server/src/type"
-import type { CompiledEntry } from "../effect-compiler/types"
+// smoke パート1141（#772 の回帰テスト）
+// 起動効果を持つブレイヴ合体中、合体元スピリットの起動効果が列挙されず発揮不能だった。
+// activatableAbilities が合体ブレイヴのぶん＋ホスト自身のぶんをすべて返し、
+// AI の合法手にも両方が載ることを確認する（BS12-050 アーケランサー合体時）。
+import { assert, createGame, createInstance, refreshLevelAsOverrides } from "./helpers"
+import type { GameState } from "./helpers"
+import { activatableAbilities } from "../../shared/rules"
+import { validateActivateAbility } from "../../server/src/logic/RuleValidator"
+import { enumerateLegalMoves } from "../../server/src/ai/legalMoves"
 
-// 手書きの実データと同じ形（BS01-006 メラットの効果。id は cli が振る形式と変えても比べない）
-const stepEffect = (id: string, count: number): EffectDef =>
-    ({
-        id,
-        kind: "step",
-        step: "start",
-        turn: "own",
-        levels: [1, 2],
-        action: { type: "removeCores", side: "own", target: "self", count },
-    }) as unknown as EffectDef
+const LANCER = "BS12-050" // 突機竜アーケランサー（フラッシュ起動：合体スピリットをBP+3000）
+const PLATINUM = "BS08-034" // 空帝竜騎プラチナム（メイン起動：持ちを転召させず召喚）
+const FEARAL = "BS08-030" // 機人フィアラル（フラッシュ起動：自身を疲労させてBP+）
+const VAN = "BS01-002"
 
-// 手書きとコンパイル結果の両方を受けられるように、ここで id を抜く（compare は id を比べない）
-const asCompiled = (effect: object): CompiledEntry => {
-    const copy = JSON.parse(JSON.stringify(effect)) as Record<string, unknown>
-    delete copy.id
-    return { effect: copy as unknown as Omit<EffectDef, "id">, spans: [], rules: [] }
+function base(seed: string, hostCardId: string, phase: string, flash: boolean): { s: GameState; host: ReturnType<typeof createInstance> } {
+    const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "white", p2: "red" })
+    s.turn = 3
+    s.turnPlayer = "p1"
+    s.priorityPlayer = "p1"
+    s.phase = phase as GameState["phase"]
+    s.interactiveTargets = true
+    s.isFlashTiming = flash
+    if (flash) s.battle = { attackerPid: "p2", attackerInstanceId: "dummy", phase: "flash" } as unknown as GameState["battle"]
+    const p1 = s.players.p1
+    p1.life = 5
+    p1.reserve = 10
+    p1.hand = []
+    p1.deck = Array.from({ length: 40 }, () => VAN)
+    p1.trashCards = []
+    p1.field.nexuses = []
+    p1.field.combinedBraves = []
+    p1.burst = null
+    p1.burstSet = false
+    p1.soulCore = null
+    const host = createInstance(hostCardId, s.turn - 1, 3)
+    const other = createInstance(VAN, s.turn - 1, 2)
+    p1.field.spirits = [host, other]
+    refreshLevelAsOverrides(s)
+    return { s, host }
 }
 
-console.log("=== 前提: 正規化の規則に evidence がある ===")
+function combine(s: GameState, host: ReturnType<typeof createInstance>): string {
+    const brave = createInstance(LANCER, s.turn, 0)
+    s.players.p1.field.combinedBraves.push(brave)
+    host.braveRefs = [{ slot: "single", instanceId: brave.instanceId }]
+    refreshLevelAsOverrides(s)
+    return brave.instanceId
+}
+
+console.log("=== #772 プラチナム（メイン起動）：単体では自分の効果だけ ===")
 {
-    assert(NORMALIZE_RULES.length > 0, "正規化の規則が1つ以上ある")
-    assert(NORMALIZE_RULES.every((r) => r.evidence.length > 0), "全規則に evidence が書いてある")
+    const { s, host } = base("p1141-plat-solo", PLATINUM, "main", false)
+    const abilities = activatableAbilities(s, "p1", host)
+    assert(abilities.length === 1 && abilities[0]!.effectId === "BS08-034-e1", "プラチナム自身の起動効果が返る")
 }
 
-console.log("=== 1. 同じものは一致する（id を比べない） ===")
+console.log("=== #772 プラチナム＋ランサー：ブレイヴとホストの両方が列挙される ===")
 {
-    const r = compareCard([asCompiled(stepEffect("cli-x", 1))], 0, [stepEffect("BS01-006-e1", 1)])
-    assert(r.matched.length === 1 && r.compilerOnly.length === 0 && r.handwrittenOnly.length === 0, "id が違っても一致する")
+    const { s, host } = base("p1141-plat-combined", PLATINUM, "main", false)
+    const braveId = combine(s, host)
+    const abilities = activatableAbilities(s, "p1", host)
+    const lancer = abilities.find((a) => a.effectId === "BS12-050-e3")
+    const own = abilities.find((a) => a.effectId === "BS08-034-e1")
+    assert(lancer !== undefined && lancer.instanceId === braveId, "ランサーの起動効果がブレイヴの instanceId で返る")
+    assert(own !== undefined && own.instanceId === undefined, "プラチナム自身の起動効果も返る")
+    assert(validateActivateAbility(s, "p1", host.instanceId, "BS08-034-e1") === null, "サーバーもホストの効果を受理する")
+    assert(validateActivateAbility(s, "p1", braveId, "BS12-050-e3") === null, "サーバーもランサーの効果を受理する")
+    // プラチナムの効果は「手札から【転召】持ちを召喚」の cancelable 起動。候補が無いと AI は不発起動を合法手にしない（#497）ので【転召】持ちを手札に持たせる
+    s.players.p1.hand = ["BS08-007"]
+    const abilityMoves = enumerateLegalMoves(s, "p1").filter((m) => m.action.type === "activateAbility")
+    assert(abilityMoves.some((m) => m.action.type === "activateAbility" && m.action.instanceId === braveId && m.action.effectId === "BS12-050-e3"), "AIの合法手にランサーの効果がある")
+    assert(abilityMoves.some((m) => m.action.type === "activateAbility" && m.action.instanceId === host.instanceId && m.action.effectId === "BS08-034-e1"), "AIの合法手にプラチナムの効果がある")
 }
 
-console.log("=== 2. 順番が違っても一致する（同じものが2つあれば2対） ===")
+console.log("=== #772 フィアラル（フラッシュ起動）＋ランサー：フラッシュ窓でも両方が列挙される ===")
 {
-    const a = stepEffect("a", 1)
-    const b = stepEffect("b", 2)
-    const r = compareCard([asCompiled(b), asCompiled(a)], 0, [a, b])
-    assert(r.matched.length === 2 && r.compilerOnly.length === 0 && r.handwrittenOnly.length === 0, "順番違い・重複ありで全件一致")
+    const { s, host } = base("p1141-fearal-solo", FEARAL, "attack", true)
+    const solo = activatableAbilities(s, "p1", host)
+    assert(solo.length === 1 && solo[0]!.effectId === "BS08-030-e2", "単体ではフィアラル自身の起動効果が返る")
+    const braveId = combine(s, host)
+    const abilities = activatableAbilities(s, "p1", host)
+    assert(abilities.some((a) => a.effectId === "BS12-050-e3" && a.instanceId === braveId), "ランサーの起動効果が返る")
+    assert(abilities.some((a) => a.effectId === "BS08-030-e2" && a.instanceId === undefined), "フィアラル自身の起動効果も返る")
 }
-
-console.log("=== 3. 欄が違えば食い違いになる ===")
-{
-    const r = compareCard([asCompiled(stepEffect("c", 1))], 0, [stepEffect("d", 2)])
-    assert(r.matched.length === 0, "対にならない")
-    assert(r.compilerOnly.length === 1, "コンパイラ側だけに残る")
-    assert(r.handwrittenOnly.length === 1 && r.handwrittenOnlyClass === "mismatch", "手書き側だけ・読めなかった所が無ければ食い違い")
-}
-
-console.log("=== 4. 読めなかった所があるカードの手書き側だけは未対応 ===")
-{
-    const r = compareCard([], 1, [stepEffect("e", 1)])
-    assert(r.handwrittenOnly.length === 1 && r.handwrittenOnlyClass === "unparsed", "unparsed があるときは未対応に分類")
-    // 手書き側の残りが0件なら、読めなかった所があっても mismatch にはしない（読めた割合の分子になる）
-    const r0 = compareCard([asCompiled(stepEffect("e2", 1))], 1, [stepEffect("e3", 1)])
-    assert(r0.handwrittenOnly.length === 0 && r0.handwrittenOnlyClass !== "mismatch", "手書き側の残り0件なら mismatch にしない")
-}
-
-console.log("=== 5. 既定値の省略は一致になる ===")
-{
-    // optional:false はハンドラが falsy として読む（triggers.ts:536）
-    const withFalse = { kind: "triggered", optional: false, levels: [1], action: { type: "draw", count: 1 } }
-    const omitted = { kind: "triggered", levels: [1], action: { type: "draw", count: 1 } }
-    assert(
-        JSON.stringify(normalizeEffect(withFalse)) === JSON.stringify(normalizeEffect({ ...omitted })),
-        "optional:false と省略は一致",
-    )
-    // kind:"keyword" の count:1 はハンドラが 1 として読む（EffectModules.ts:1060）
-    const r = compareCard([asCompiled({ kind: "keyword", keyword: "bofu", levels: null })], 0, [
-        { kind: "keyword", id: "f", keyword: "bofu", levels: null, count: 1 } as unknown as EffectDef,
-    ])
-    assert(r.matched.length === 1, "keyword の count:1 と省略は一致")
-    // kind:"colorAs" の target:"self" はハンドラが省略時 self として読む（state/continuous.ts:559-562）
-    const r2 = compareCard([asCompiled({ kind: "colorAs", levels: null, colors: ["white"] })], 0, [
-        { kind: "colorAs", id: "g", levels: null, colors: ["white"], target: "self" } as unknown as EffectDef,
-    ])
-    assert(r2.matched.length === 1, "colorAs の target:\"self\" と省略は一致")
-    // 既定値でない欄の省略は食い違いのまま
-    const r3 = compareCard([asCompiled({ kind: "colorAs", levels: null, colors: ["white"] })], 0, [
-        { kind: "colorAs", id: "h", levels: null, colors: ["white"], target: "ownAll" } as unknown as EffectDef,
-    ])
-    assert(r3.matched.length === 0 && r3.handwrittenOnlyClass === "mismatch", "colorAs の target:\"ownAll\" は省略と一致しない")
-    // destroy の all:true のとき count はハンドラが読まない（destroy.ts:170-172）。0 と 1 は一致
-    // （BS01-023 の手書きは count:1、BS01-120 の手書きは count:0）
-    const allDestroy1 = { kind: "magic", timing: "flash", action: { type: "destroy", count: 1, all: true, anySide: true, filter: { maxBp: 3000 } } }
-    const allDestroy0 = { kind: "magic", timing: "flash", action: { type: "destroy", count: 0, all: true, anySide: true, filter: { maxBp: 3000 } } }
-    assert(
-        JSON.stringify(normalizeEffect(allDestroy1)) === JSON.stringify(normalizeEffect(allDestroy0)),
-        "destroy all:true の count:1 と count:0 は一致",
-    )
-}
-
-console.log("=== 6. 構造の書き換えをしない（sequence の入れ子はそのまま比べる） ===")
-{
-    const nested = { kind: "triggered", optional: true, levels: [1], action: { type: "sequence", actions: [{ type: "draw", count: 1 }] } }
-    const flat = { kind: "triggered", optional: true, levels: [1], action: { type: "sequence", actions: [{ type: "draw", count: 1 }, { type: "draw", count: 1 }] } }
-    assert(JSON.stringify(normalizeEffect(nested)) !== JSON.stringify(normalizeEffect(flat)), "入れ子の平坦化はしない")
-}
-
-console.log("すべてのチェックに合格しました 🎉（part1141）")

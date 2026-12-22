@@ -1,24 +1,59 @@
 // 盤面の付与効果を考慮したキーワード・系統の判定（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { KEYWORD_REGISTRY } from "../keywords"
 import { noteCoverage, noteKeyword } from "../coverage"
 
 import type {
     CardData,
     CardInstance,
+    EffectAction,
     EffectDef,
     Color,
     FamilyFilter,
     Keyword,
     PlayerId,
+    WhileCombined,
 } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
+import { unknownCondition } from "../unknownCondition"
 import { effectiveBp } from "./bp"
-import { timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
-import { entryActive } from "./effectStop"
-import { bravesOf, cardHasColor, combinedBraveEntryOk, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
-import { instMatchesCostFilter, matchesTarget } from "./targetFilter"
+import { hostsForWhileCombined } from "./imajin"
+import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
+import { timedContentsOn, timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
+import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive } from "./effectStop"
+import { bravesOf, cardHasColor, combinedBraveColorsOk, combinedBraveEntryOk, hostsOf, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instColors, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
+import { fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
 
 // ---- キーワード・系統の状態判定（盤面の付与効果を考慮する） ----
+
+// 個体の種別（kind:"keyword" の hostKinds 判定。アルティメットは field.ultimates にいる個体）
+export function hostKindOf(board: Board, ownerPid: PlayerId, inst: CardInstance): "spirit" | "ultimate" {
+    return board.players[ownerPid].field.ultimates.includes(inst) ? "ultimate" : "spirit"
+}
+
+// ブレイヴ側の誘発エントリ（triggered・step）の hostKinds 判定（キーワード版と同じ意味。Q20486・#882）。
+// 判定はここ1か所に置き、誘発を集める所（triggers.ts の fireTrigger・fireCombinedAttackTrigger、
+// stepTriggers.ts の fireStepTriggers）から呼ぶ。src（エントリを持つ個体）からホストを引き、
+// ホストの種別が hostKinds に含まれるときだけ真。『このブレイヴの召喚時』のように src 自身が
+// 主体の誘発でもホストで判定する（直接合体した先の種別）。ホストが居ない（合体していない）ときは偽
+export function braveHostKindMatches(board: Board, ownerPid: PlayerId, src: CardInstance, hostKinds: ("spirit" | "ultimate")[]): boolean {
+    const host = hostsOf(board.players[ownerPid], src)[0]
+    return host !== undefined && hostKinds.includes(hostKindOf(board, ownerPid, host))
+}
+
+// kind:"keyword" の condition 判定。selfHasSoulCore はホスト（inst）に置かれている間、
+// soulCoreIn は【封印時】等の置き場所条件（#1553）
+function keywordConditionMet(
+    board: Board,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    cond: NonNullable<Extract<EffectDef, { kind: "keyword" }>["condition"]>,
+): boolean {
+    if ("selfHasSoulCore" in cond) return selfHasSoulCore(board, inst)
+    if ("soulCoreIn" in cond) return soulCoreInZone(board, ownerPid, cond.soulCoreIn)
+    const _exhaustive: never = cond
+    return unknownCondition("keyword", _exhaustive)
+}
 
 // 状態を考慮したキーワード判定：カード静的 ‖ 一時付与（tempKeywords） ‖ 継続付与（keywordGrant）。
 // フィールド上のスピリットを判定する箇所はすべてこちらを使う（手札の神速判定はカード静的な hasKeyword のまま）
@@ -38,7 +73,36 @@ export function spiritHasKeyword(
     // 振る舞う。bravesOf(inst) は inst がホストでないとき空配列を返すので安全）。
     // 「持つ」＝現在のレベルで発揮できる状態（Lv表記のあるキーワードはそのLvのときだけ）。
     // 合体中のブレイヴのキーワードはレベルを見ず、合体していれば持つ（2026-10-08 ユーザー確認）
-    if (instHasStaticKeyword(inst, keyword)) return true
+    if (
+        card(inst.cardId).effects.some(
+            (e) =>
+                e.kind === "keyword" &&
+                e.condition === undefined &&
+                e.outsideFieldOnly !== true &&
+                keywordMatches(e.keyword, keyword) &&
+                (e.whileCombined === undefined || instIsCombined(inst)) &&
+                combinedBraveEntryOk(inst, e) &&
+                effectActiveAtLevel(e.levels, currentLevel(inst).level),
+        )
+    ) {
+        return true
+    }
+    // 【合体時】キーワードは、合体していなくても combinedEffectsUsable の付与を受けていれば持つ（BS30-X08-4）
+    if (
+        card(inst.cardId).effects.some(
+            (e) =>
+                e.kind === "keyword" &&
+                e.outsideFieldOnly !== true &&
+                keywordMatches(e.keyword, keyword) &&
+                combinedGateOk(board, ownerPid, inst, e) &&
+                // condition つきキーワード（BS31-079-3）は条件を満たす間だけ持つ
+                (e.condition === undefined || keywordConditionMet(board, ownerPid, inst, e.condition)) &&
+                combinedBraveEntryOk(inst, e) &&
+                effectActiveAtLevel(e.levels, currentLevel(inst).level),
+        )
+    ) {
+        return true
+    }
     if (
         bravesOf(board.players[ownerPid], inst).some((src) =>
             card(src.cardId).effects.some(
@@ -46,8 +110,13 @@ export function spiritHasKeyword(
                     e.kind === "keyword" &&
                     e.outsideFieldOnly !== true &&
                     keywordMatches(e.keyword, keyword) &&
+                    // hostKinds があるエントリは合体先の種別が合うときだけ合流する（Q20486）
+                    (e.hostKinds === undefined || e.hostKinds.includes(hostKindOf(board, ownerPid, inst))) &&
+                    // condition つきキーワード（BS31-079-3）はホストにソウルコアがある間だけ合流する
+                    (e.condition === undefined || keywordConditionMet(board, ownerPid, inst, e.condition)) &&
                     // 合体中のブレイヴのキーワードは【合体時】のものだけ（BRAVE.md §12 の #8）
-                    combinedBraveEntryOk(src, e),
+                    combinedBraveEntryOk(src, e) &&
+                    combinedGateOk(board, ownerPid, src, e, inst),
             ),
         )
     ) {
@@ -64,11 +133,45 @@ export function noteHeldKeyword(board: Board, ownerPid: PlayerId, inst: CardInst
     for (const b of bravesOf(board.players[ownerPid], inst)) noteKeyword(card(b.cardId).effects, keyword)
 }
 
-// ラベルキーワード（kind:"keyword" の宣言エントリを持たず、triggered/activated の keyword ラベル
-// だけで「持つ」を判定する26系キーワード）。TargetFilter.keyword はこの集合のキーワードを
-// spiritHasLabeledKeyword（Lv条件を尊重）で解決し、旧キーワードは従来どおり spiritHasKeyword を使う。
-// 26系キーワードを増やすときはここへ足すだけで参照側（matchesTarget）が追従する
-export const LABELED_KEYWORDS: ReadonlySet<Keyword> = new Set(["zofuku", "suiryu", "chimei", "soryo", "majutsu", "kyoso", "clash", "meisai", "levelup", "fchange", "rensa", "bunshin", "batto"])
+// ラベルキーワード（KEYWORD_REGISTRY で labeled:true の項目）。TargetFilter.keyword はこの集合を
+// spiritHasLabeledKeyword（Lv条件を尊重）で解決し、旧キーワードは従来どおり spiritHasKeyword を使う
+export const LABELED_KEYWORDS: ReadonlySet<Keyword> = new Set(
+    (Object.keys(KEYWORD_REGISTRY) as Keyword[]).filter((k) => "labeled" in KEYWORD_REGISTRY[k] && KEYWORD_REGISTRY[k].labeled === true),
+)
+
+// mustBlockGrant が target に適用されるかの共通判定（RuleValidator.hasMustBlockAgainst と
+// 【真・激突】の付与分保持判定の1か所化）
+export function mustBlockGrantMatches(
+    board: Board,
+    ownerPid: PlayerId,
+    source: CardInstance,
+    effect: Extract<EffectDef, { kind: "mustBlockGrant" }>,
+    target: CardInstance,
+    attacksThisTurn?: number,
+): boolean {
+    if (!entryActive(board, ownerPid, source, effect, currentLevel(source).level)) return false
+    if (effect.phase !== undefined && board.phase !== effect.phase) return false
+    if (effect.turn === "own" && ownerPid !== board.turnPlayer) return false
+    if (effect.turn === "opponent" && ownerPid === board.turnPlayer) return false
+    if (effect.kinds !== undefined && !effect.kinds.includes(card(target.cardId).type === "ultimate" ? "ultimate" : "spirit")) return false
+    if (effect.combinedBraveColors !== undefined && !combinedBraveColorsOk(board.players[ownerPid], target, effect.combinedBraveColors)) return false
+    if (effect.firstAttackOnly && attacksThisTurn !== undefined && attacksThisTurn !== 1) return false
+    if (effect.selfOnly === true && source.instanceId !== target.instanceId) return false
+    if (effect.colorFilter !== undefined && !effect.colorFilter.some((c) => instColors(target).includes(c))) return false
+    if (effect.familyFilter !== undefined && !matchesFamilyFilter(board, ownerPid, target, effect.familyFilter)) return false
+    return true
+}
+
+function hasShinGekitotsuGrant(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
+    if (timedContentsOn(board, inst).some((c) => c.type === "opponentMustBlock" && c.shinGekitotsu === true)) return true
+    for (const source of effectSources(board, ownerPid)) {
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "mustBlockGrant" || effect.shinGekitotsu !== true) continue
+            if (mustBlockGrantMatches(board, ownerPid, source, effect, inst)) return true
+        }
+    }
+    return false
+}
 
 // 効果レコードの keyword ラベル（triggered/activated の effect.keyword、kind:"keyword" の宣言レコード）に
 // よるキーワード保持判定。【増幅】/【水流】のように挙動が起動効果そのもので kind:"keyword" の宣言
@@ -87,16 +190,23 @@ export function spiritHasLabeledKeyword(
     for (const src of [inst, ...bravesOf(board.players[ownerPid], inst)]) {
         const level = currentLevel(src).level
         for (const effect of card(src.cardId).effects) {
+            // openedBy / keywordRevealCostAs の keyword 欄は保持ラベルではない（#1563）
+            if (effect.kind === "openedBy" || effect.kind === "keywordRevealCostAs") continue
             // kind:"keyword" の宣言レコードも levels 付きで拾う（Lv2書きの宣言はLv1では「持たない」）
+            // keywordRevealCount／Rest／SummonRefreshed の keyword は対象のキーワードで、保持ラベルではない（§4.2）
+            if (effect.kind === "keywordRevealCount" || effect.kind === "keywordRevealRest" || effect.kind === "keywordSummonRefreshed") continue
             if ((effect as { keyword?: Keyword }).keyword !== keyword) continue
             if (!effectActiveAtLevel((effect as { levels?: number[] | null }).levels ?? null, level)) continue
-            if ((effect as { whileCombined?: true }).whileCombined === true && !instIsCombined(inst)) continue
+            if (!combinedGateOk(board, ownerPid, src, effect as { whileCombined?: WhileCombined }, inst)) continue
             // 合体中のブレイヴ（src）のエントリは【合体時】のものだけ（BRAVE.md §12 の #8）
             if (!combinedBraveEntryOk(src, effect)) continue
+            // Q6291：【封印時】の【雷神速】は、自分が《封印》していないときは持たない扱い
+            if (effect.kind === "flashSummonFromHand" && effect.condition?.soulCoreIn !== undefined && !soulCoreInZone(board, ownerPid, effect.condition.soulCoreIn)) continue
             return true
         }
     }
     if (timedKeywords(board, inst).some((k) => keywordMatches(k.keyword, keyword))) return true
+    if (keyword === "shinGekitotsu" && hasShinGekitotsuGrant(board, ownerPid, inst)) return true
     return false
 }
 
@@ -105,6 +215,41 @@ export function spiritHasKeywordOrLabel(board: Board, ownerPid: PlayerId, inst: 
     // 「【X】を持つ」は効果で得たキーワードを含める（2026-09-25 ユーザー決定）。ラベル付きも継続の付与を見る
     if (!LABELED_KEYWORDS.has(keyword)) return spiritHasKeyword(board, ownerPid, inst, keyword)
     return spiritHasLabeledKeyword(board, ownerPid, inst, keyword) || (!instEffectsSuppressed(inst) && continuousKeywordGrantCount(board, ownerPid, inst, keyword) > 0)
+}
+
+// KEYWORD_REGISTRY 上のラベルとは別の派生効果名を持つエントリの表示名（《神速封印》等は keyword:"fuuin" だが効果名に「神速」を含む。Q6154・Q6171・Q6173）
+function derivedKeywordLabel(effect: EffectDef): string | undefined {
+    if (effect.kind === "flashSummonFromHand" && effect.keyword === "fuuin") return "神速封印"
+    if (effect.kind === "triggered" && effect.trigger === "onDeploy" && effect.keyword === "fuuin") return "星座封印"
+    return undefined
+}
+
+// 効果名（キーワード名）に query を含む効果を持つか（BS38 F10：Q6154・Q6171・Q6173）。
+// KEYWORD_REGISTRY の表示名一致（【神速】【ソウル神速】【烈神速】【雷神速】等、付与込み）と、
+// fuuin 派生（《神速封印》等。通常《封印》とは区別）の両方を見る
+export function spiritHasKeywordNameContaining(
+    board: Board,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    query: string,
+): boolean {
+    if (instEffectsSuppressed(inst) || query.length === 0) return false
+    for (const k of Object.keys(KEYWORD_REGISTRY) as Keyword[]) {
+        if (KEYWORD_REGISTRY[k].label.includes(query) && spiritHasKeywordOrLabel(board, ownerPid, inst, k)) return true
+    }
+    for (const src of [inst, ...bravesOf(board.players[ownerPid], inst)]) {
+        const level = currentLevel(src).level
+        for (const effect of card(src.cardId).effects) {
+            const label = derivedKeywordLabel(effect)
+            if (label === undefined || !label.includes(query)) continue
+            if (!effectActiveAtLevel((effect as { levels?: number[] | null }).levels ?? null, level)) continue
+            if (!combinedGateOk(board, ownerPid, src, effect as { whileCombined?: WhileCombined }, inst)) continue
+            if (!combinedBraveEntryOk(src, effect)) continue
+            if (effect.kind === "flashSummonFromHand" && effect.condition?.soulCoreIn !== undefined && !soulCoreInZone(board, ownerPid, effect.condition.soulCoreIn)) continue
+            return true
+        }
+    }
+    return false
 }
 
 // 場の個体がカード静的にキーワードを持つか（付与は見ない）。Lv表記のあるキーワードは現在のレベルのときだけ。
@@ -116,7 +261,7 @@ export function instHasStaticKeyword(inst: CardInstance, keyword: Keyword): bool
             e.kind === "keyword" &&
             e.outsideFieldOnly !== true &&
             keywordMatches(e.keyword, keyword) &&
-            (e.whileCombined !== true || instIsCombined(inst)) &&
+            (e.whileCombined === undefined || instIsCombined(inst)) &&
             // inst 自身が合体中のブレイヴのときは【合体時】のものだけ（BRAVE.md §12 の #8）
             combinedBraveEntryOk(inst, e) &&
             effectActiveAtLevel(e.levels, level),
@@ -134,7 +279,56 @@ export function iceWallColorsOf(board: Board, ownerPid: PlayerId, inst: CardInst
         const level = currentLevel(src).level
         for (const effect of card(src.cardId).effects) {
             if (effect.kind !== "magicNegate") continue
-            if (!entryActive(board, ownerPid, src, effect, level)) continue
+            if (!entryActive(board, ownerPid, src, effect, level, inst)) continue
+            for (const c of effect.colors ?? []) colors.add(c)
+        }
+    }
+    return [...colors]
+}
+
+const ALL_KIDO_COLORS: readonly Color[] = ["red", "purple", "green", "white", "yellow", "blue"]
+
+// 【起導】のアクション（pay→activateBurstIgnoringCondition）から対象色を取り出す。色指定なしは全色
+export function kidoActionColors(action: EffectAction): Color[] {
+    const inner = action.type === "pay" ? action.then : action
+    if (inner.type !== "activateBurstIgnoringCondition") return []
+    const c = inner.filter?.color
+    if (c === undefined) return [...ALL_KIDO_COLORS]
+    return Array.isArray(c) ? [...c] : [c]
+}
+
+// 個体自身（合体中ブレイヴ含む）が素で持つ【起導】の色。現在Lvで有効なものだけ
+export function instStaticKidoColors(board: Board, ownerPid: PlayerId, inst: CardInstance): Color[] {
+    const colors = new Set<Color>()
+    for (const src of [inst, ...bravesOf(board.players[ownerPid], inst)]) {
+        const level = currentLevel(src).level
+        for (const effect of card(src.cardId).effects) {
+            if (effect.kind !== "triggered" || effect.keyword !== "kido") continue
+            if (!effectActiveAtLevel(effect.levels, level)) continue
+            if (!combinedGateOk(board, ownerPid, inst, effect)) continue
+            if (!combinedBraveEntryOk(src, effect)) continue
+            for (const c of kidoActionColors(effect.action)) colors.add(c)
+        }
+    }
+    return [...colors]
+}
+
+// 盤面の継続付与（keywordGrant keyword:"kido"）を含めた【起導】の色（P15-20-1）
+export function kidoColorsOf(board: Board, ownerPid: PlayerId, inst: CardInstance): Color[] {
+    if (instEffectsSuppressed(inst)) return []
+    const colors = new Set<Color>(instStaticKidoColors(board, ownerPid, inst))
+    for (const source of effectSources(board, ownerPid)) {
+        const sourceLevel = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "keywordGrant" || effect.keyword !== "kido") continue
+            if (effect.lentOnly && !isVirtualSource(source)) continue
+            if (!entryActive(board, ownerPid, source, effect, sourceLevel)) continue
+            if (effect.onlyWhileSpiritState && instIsCombined(source)) continue
+            if (effect.phase && board.phase !== effect.phase) continue
+            if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
+            if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
+            if (!keywordGrantTargetMatches(board, ownerPid, source, effect, inst)) continue
+            noteCoverage(effect, "keywordGrant")
             for (const c of effect.colors ?? []) colors.add(c)
         }
     }
@@ -155,7 +349,6 @@ export function hasDestroyAsMaxLevelGrant(
     for (const src of [inst, ...bravesOf(board.players[ownerPid], inst)]) {
         for (const effect of card(src.cardId).effects) {
             if (effect.kind !== "destroyAsMaxLevelGrant" || effect.target !== "self") continue
-            if (effect.whileCombined === true && !instIsCombined(inst)) continue
             if (!entryActive(board, ownerPid, src, effect, currentLevel(src).level)) continue
             noteCoverage(effect, "destroyAsMaxLevelGrant")
             return true
@@ -219,7 +412,7 @@ export function continuousKeywordGrantCount(
             if (kyoka !== undefined && effect.kyoka !== kyoka) continue
             if (excludeExceptUltimate && effect.exceptUltimate) continue
             // 【合体時】＝発生源自身が合体しているときだけ（BS13-005強暴竜ディラノ・レックス【合体時】Lv3）
-            if (!effectActiveOn(source, effect, sourceLevel)) continue
+            if (!entryActive(board, ownerPid, source, effect, sourceLevel)) continue
             // onlyWhileSpiritState＝whileCombinedの逆。発生源自身が合体しているときは発揮しない（BS13-056ホーク・ブレイカー）
             if (effect.onlyWhileSpiritState && instIsCombined(source)) continue
             if (effect.phase && board.phase !== effect.phase) continue
@@ -272,6 +465,7 @@ export function familiesSuppressed(board: Board, inst: CardInstance): boolean {
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "familySuppression") continue
+                if (continuousNegatedFor(board, inst, source.instanceId, effect.id)) continue // N10
                 if (effect.lentOnly && !isVirtualSource(source)) continue
                 if (!entryActive(board, ownerPid, source, effect, level)) continue
                 if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
@@ -288,27 +482,49 @@ export function familiesSuppressed(board: Board, inst: CardInstance): boolean {
     return false
 }
 
-// kind:"flashSummonFromHand"（26RDB01-021「フラッシュ『相手のアタックステップ』手札のこのカードは、
-// 召喚コストの支払いと上に置くコアをリザーブから使用して召喚できる」）：いまがそのステップなら、
-// 【神速】と同じ扱い（フラッシュで手札から召喚・支払いはリザーブ）で召喚できる
-export function flashSummonFromHandNow(board: Board, pid: PlayerId, cardId: string): boolean {
+// kind:"flashSummonFromHand" の条件・ターン回数制限を満たすか（フラッシュ召喚・メインステップのリザーブ限定発揮の共通判定）
+export function flashSummonFromHandConditionMet(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    e: Extract<EffectDef, { kind: "flashSummonFromHand" }>,
+): boolean {
     const me = board.players[pid]
-    if (zoneSpiritEffectsDisabled(board, cardId)) return false
-    return card(cardId).effects.some((e) => {
-        if (e.kind !== "flashSummonFromHand") return false
-        if (board.phase !== e.phaseTurn.phase || !(e.phaseTurn.turn === "both" || (e.phaseTurn.turn === "own") === (pid === board.turnPlayer))) return false
-        if (e.onceScope === "name" && me.onceByNameUsed?.[card(cardId).name + e.id.slice(e.id.lastIndexOf("-e"))] === board.turn) return false
-        const c = e.condition
-        if (c === undefined) return true
-        if (c.ownLifeLostThisTurn && board.lifeLostThisTurn?.[pid] !== true) return false
-        const color = c.ownTrashAllColor
-        if (color !== undefined && (!me.trashCards.every((id) => cardHasColor(card(id), color)))) return false
-        const family = c.ownTrashHasFamily
-        if (family !== undefined && !me.trashCards.some((id) => (card(id).family ?? []).includes(family))) return false
-        if (c.ownAllHaveTeam !== undefined && !ownAllHaveTeam(board, pid, c.ownAllHaveTeam)) return false
-        if (c.soulCoreInReserve && me.soulCore?.zone !== "reserve") return false
-        return true
-    })
+    if (e.onceScope === "name" && me.onceByNameUsed?.[card(cardId).name + e.id.slice(e.id.lastIndexOf("-e"))] === board.turn) return false
+    const c = e.condition
+    if (c === undefined) return true
+    if (c.ownLifeLostThisTurn && board.lifeLostThisTurn?.[pid] !== true) return false
+    const color = c.ownTrashAllColor
+    if (color !== undefined && !me.trashCards.every((id) => cardHasColor(card(id), color))) return false
+    const family = c.ownTrashHasFamily
+    if (family !== undefined && !me.trashCards.some((id) => cardHasFamily(board, pid, card(id), family))) return false
+    if (c.ownAllHaveTeam !== undefined && !ownAllHaveTeam(board, pid, c.ownAllHaveTeam)) return false
+    if (c.soulCoreIn && !soulCoreInZone(board, pid, c.soulCoreIn)) return false
+    return true
+}
+
+// kind:"flashSummonFromHand"（【雷神速】・【神速封印】・BS35-033・BS37-026 等）：いまフラッシュタイミングで有効なエントリを返す
+export function activeFlashSummonFromHand(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    zone: "hand" | "tegamoto" = "hand",
+): Extract<EffectDef, { kind: "flashSummonFromHand" }> | undefined {
+    if (zoneSpiritEffectsDisabled(board, cardId)) return undefined
+    for (const e of card(cardId).effects) {
+        if (e.kind !== "flashSummonFromHand") continue
+        if ((e.from ?? "hand") !== zone) continue
+        if (e.phaseTurn !== undefined) {
+            if (board.phase !== e.phaseTurn.phase || !(e.phaseTurn.turn === "both" || (e.phaseTurn.turn === "own") === (pid === board.turnPlayer))) continue
+        }
+        if (!flashSummonFromHandConditionMet(board, pid, cardId, e)) continue
+        return e
+    }
+    return undefined
+}
+
+export function flashSummonFromHandNow(board: Board, pid: PlayerId, cardId: string, zone: "hand" | "tegamoto" = "hand"): boolean {
+    return activeFlashSummonFromHand(board, pid, cardId, zone) !== undefined
 }
 
 // 緑芽吹く原野Lv2（kind:"handKeywordGrant"）：持ち主の手札にある条件一致のカードが
@@ -328,7 +544,7 @@ export function hasHandKeywordGrant(
             noteCoverage(effect, "handKeywordGrant")
             if (!entryActive(board, pid, source, effect, level)) continue
             if (cardData.type !== (effect.cardType ?? "spirit")) continue
-            if (effect.familyFilter !== undefined && !cardData.family.includes(effect.familyFilter)) continue
+            if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
             // vanillaFilter：手札のカードなので静的判定でよい（BS10-085浮遊する岩塊Lv2）
             if (effect.vanillaFilter === true && !isVanillaCard(cardData)) continue
             if (effect.phaseTurn) {
@@ -340,6 +556,63 @@ export function hasHandKeywordGrant(
         }
     }
     return false
+}
+
+// kind:"familyGrant" の condition 判定（#1523 PR4）。末尾の網羅検査で、型に軸を足して
+// 判定を書き忘れると型検査が落ちる。selfHasSoulCore は呼び出し側で先に通す entryActive が
+// 判定済みのためここでは素通りする（待機中の soulCoreAtLeave を含む entryActive の読みを正とする）
+function familyGrantConditionMet(
+    board: Board,
+    ownerPid: PlayerId,
+    cond: NonNullable<Extract<EffectDef, { kind: "familyGrant" }>["condition"]>,
+): boolean {
+    const player = board.players[ownerPid]
+    if ("ownColorTotalAtLeast" in cond) {
+        // 「スピリットとネクサスが合計N以上」は**場に実在するもの**を数える（分類B。
+        // 仮想発生源を混ぜてはいけないため sources ではなく field を見る。TURN_EFFECT_SOURCES.md §1）
+        const { color, count } = cond.ownColorTotalAtLeast
+        const onField = [...player.field.spirits, ...player.field.nexuses]
+        return onField.filter((s) => instHasColor(s, color)).length >= count
+    } else if ("ownSpiritMatches" in cond) {
+        const condFilter = cond.ownSpiritMatches
+        return fieldCandidates(player, condFilter).some((s) => matchesTarget(board, ownerPid, s, condFilter))
+    } else if ("selfHasSoulCore" in cond) {
+        // entryActive が判定済み（上のコメント参照）
+        return true
+    } else if ("soulCoreIn" in cond) {
+        return soulCoreInZone(board, ownerPid, cond.soulCoreIn)
+    }
+    const _exhaustive: never = cond
+    return unknownCondition("familyGrant", _exhaustive)
+}
+
+// 場の外（手札・トラッシュ・デッキ・オープン・手元等）のカード状態での系統一覧（BS38-RV011 イグア・バギー：
+// 《封印時》このスピリット/スピリットカードは系統：「十冠」を得る）。
+// 対象カード自身が持つ familyGrant(target:"self", alsoOutsideField:true) の条件を満たす分を静的系統に加える
+export function cardFamilies(board: Board, ownerPid: PlayerId, c: CardData): string[] {
+    const base = c.family
+    let extra: string[] | undefined
+    let checkedDisabled = false
+    for (const effect of c.effects) {
+        if (effect.kind !== "familyGrant" || effect.target !== "self" || effect.alsoOutsideField !== true) continue
+        if (effect.family === undefined) continue
+        if (!checkedDisabled) {
+            if (zoneSpiritEffectsDisabled(board, c.cardId)) return base
+            checkedDisabled = true
+        }
+        if (effect.condition && !familyGrantConditionMet(board, ownerPid, effect.condition)) continue
+        noteCoverage(effect, "familyGrant")
+        if (!base.includes(effect.family)) {
+            extra ??= [...base]
+            if (!extra.includes(effect.family)) extra.push(effect.family)
+        }
+    }
+    return extra ?? base
+}
+
+export function cardHasFamily(board: Board, ownerPid: PlayerId, c: CardData, filter: FamilyFilter): boolean {
+    const fams = cardFamilies(board, ownerPid, c)
+    return Array.isArray(filter) ? filter.some((f) => fams.includes(f)) : fams.includes(filter)
 }
 
 export function spiritHasFamily(
@@ -360,10 +633,12 @@ export function spiritHasFamily(
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "familyGrant") continue
-            // 【合体時】＝発生源自身が合体しているときだけ（BS13-X05Lv3）
-            if (effect.whileCombined && !instIsCombined(source)) continue
-            // target:"self"（器BH）：発生源自身にしか付与しない
-            if (effect.target === "self" && source.instanceId !== inst.instanceId) continue
+            // 【合体時】は entryActive が見る（BS30-X08-4 の付与も通す）
+            // target:"self"（器BH）：発生源自身にしか付与しない。合体中のブレイヴの「このスピリットに」はホスト（symbolAddGrant の BS23-066 と同じ。BSC18-036-3）
+            if (effect.target === "self") {
+                const toHost = effect.whileCombined !== undefined && player.field.combinedBraves.includes(source)
+                if (toHost ? !hostsForWhileCombined(player, source, effect.whileCombined).includes(inst) : source.instanceId !== inst.instanceId) continue
+            }
             // 器BH：familiesFromOwnField＝持ち主のフィールドのスピリットが（カード静的に）持つ系統すべてを動的に付与する
             // （付与系統の再帰を避けるため getCard(...).family の静的系統だけを見る）
             if (effect.familiesFromOwnField) {
@@ -399,14 +674,7 @@ export function spiritHasFamily(
             // turn（BS07重刀竜ブレイガザウラーLv2-3：『自分のアタックステップ』）は phase と併用する
             if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
             if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
-            if (effect.condition) {
-                // 「スピリットとネクサスが合計N以上」は**場に実在するもの**を数える（分類B。
-                // 仮想発生源を混ぜてはいけないため sources ではなく field を見る。TURN_EFFECT_SOURCES.md §1）
-                const { color, count } = effect.condition.ownColorTotalAtLeast
-                const onField = [...player.field.spirits, ...player.field.nexuses]
-                const total = onField.filter((s) => instHasColor(s, color)).length
-                if (total < count) continue
-            }
+            if (effect.condition && !familyGrantConditionMet(board, ownerPid, effect.condition)) continue
             noteCoverage(effect, "familyGrant")
             return true
         }

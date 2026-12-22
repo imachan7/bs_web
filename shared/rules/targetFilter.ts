@@ -2,17 +2,23 @@
 import { noteCoverage, noteGrantedFrom } from "../coverage"
 
 import type {
+    CardData,
     CardInstance,
     PlayerId,
     ResolvedTargetFilter,
+    SelfRelativeBpFilter,
 } from "../../server/src/type"
+import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectiveBp } from "./bp"
-import { activeConstraints, hasTimedUnblockable, trashCardEffectsDisabled } from "./constraints"
-import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel } from "./keywordState"
-import { bravesOf, currentLevel, effectActiveAtLevel, instAllCosts, instBaseCost, instColors, instHasColor, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, staticKeywordCount } from "./level"
-import { instanceSymbolCount } from "./symbols"
+import { instanceHasSoulCore } from "./soulCore"
+import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, trashCardEffectsDisabled } from "./constraints"
+import { isImajinBrave } from "./imajin"
+import { familiesSuppressed, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, spiritHasKeywordNameContaining } from "./keywordState"
+import { bravesOf, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
+import { instanceSymbolCount, reductionColorCount } from "./symbols"
+import { headingRewritesOn } from "./effectHeading"
 
 // ---- 対象選択の絞り込み（TargetFilter） ----
 
@@ -23,7 +29,7 @@ import { instanceSymbolCount } from "./symbols"
 // 判定していたため、新しい軸が必要になるたびにアクションごとの後付けフィールドが増えていた。
 // 以後は軸をここへ足せば、filter を受け取る全アクションが自動的にその軸を扱える。
 //
-// 注意: BP の self 相対指定（"selfBp"）は normalizeFilter が数値へ解決済みである前提。
+// 注意: BP の self 相対指定（"selfBp"）は selfInstanceId の個体の実効BPへここで解決する（場に無ければ不一致）。
 // 装甲・免疫・untargetable の判定はここには含まない（対象の「絞り込み」ではなく
 // 「そもそも対象に取れるか」の判定であり、pickEnemyCandidates 側の責務）
 // kinds の省略時は spirit だけ。判定は置き場でなくカードの種別で行う（ネクサスなどスピリット以外は spirit の側に入る）
@@ -34,57 +40,133 @@ export function filterKinds(filter: KindsFilter | undefined, pid?: PlayerId): ("
     return pid !== undefined && filter?.alsoKinds?.pid === pid ? [...new Set([...base, ...filter.alsoKinds.kinds])] : base
 }
 
+// アクセルを持つカードか（#1514）。handActivated で cost に pay を持つ節があるものだけ。
+// cost: { discardSelf: true } の手札使用効果はアクセルではない。場の個体（matchesTarget）と
+// ゾーンのカード（matchesPick）・手元置きの出来事（redirectUsedMagic）の判定はここ1か所
+export function cardHasAccel(cardData: CardData): boolean {
+    return cardData.effects.some((e) => e.kind === "handActivated" && "pay" in e.cost)
+}
+
+// バトルの相手（勝者から見た敗者／敗者から見た勝者）の種別。カードの種別で判定する（matchesTarget の kinds と同じ読み）
+export function battlerKind(inst: CardInstance): "spirit" | "ultimate" {
+    return card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit"
+}
+
+// 「BPを比べ相手のスピリットだけを破壊したとき」系の既定判定（ULTIMATE_PLAN B1）：
+// 効果文が「スピリット/アルティメット」と書かれたエントリだけが、相手がアルティメットでも発揮する。
+// 種別の明示（condition.battleOpponentMatches／partnerFilter／battleWon の loserKinds）があるエントリは
+// そちらの判定を優先するので、この関数は明示の無いエントリの既定と、loserKinds の受け口として使う
+// 種別そのものの判定（破壊が起きた時点で決めた勝者の種別など、個体がもう場に無いときに使う）
+export function battleKindMatches(kind: "spirit" | "ultimate", kinds?: ("spirit" | "ultimate")[]): boolean {
+    return (kinds ?? ["spirit"]).includes(kind)
+}
+
+export function battlePartnerMatchesKinds(inst: CardInstance, kinds?: ("spirit" | "ultimate")[]): boolean {
+    return battleKindMatches(battlerKind(inst), kinds)
+}
+
 // 対象の候補を場から集める共通の入口。kinds に ultimate があるときだけ field.ultimates も含める
 export function fieldCandidates(player: Board["players"][PlayerId], filter: KindsFilter | undefined): CardInstance[] {
     const kinds = filterKinds(filter, player.id)
     return [...(kinds.includes("spirit") ? player.field.spirits : []), ...(kinds.includes("ultimate") ? player.field.ultimates : [])]
 }
 
+// ホストに現在シンボル数0のブレイヴが1つ以上合体しているか（BS36 F1。TargetFilter・AuraCondition・triggered・symbolAddGrant で共用）
+export function isCombinedWithSymbollessBrave(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
+    return bravesOf(board.players[ownerPid], inst).some((b) => instanceSymbolCount(b) === 0)
+}
+
 export function matchesTarget(
     board: Board,
     ownerPid: PlayerId,
     inst: CardInstance,
-    filter: ResolvedTargetFilter | undefined,
+    filter: ResolvedTargetFilter | SelfRelativeBpFilter | undefined,
     selfInstanceId?: string,
 ): boolean {
     if (!filter) return true
     if (!filterKinds(filter, ownerPid).includes(card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit")) return false
-    if (filter.maxBp !== undefined && effectiveBp(board, ownerPid, inst) > filter.maxBp && !(filter.orMinBp !== undefined && effectiveBp(board, ownerPid, inst) >= filter.orMinBp)) return false
-    if (filter.minBp !== undefined && effectiveBp(board, ownerPid, inst) < filter.minBp) return false
-    if (filter.exactBp !== undefined && effectiveBp(board, ownerPid, inst) !== filter.exactBp) return false
+    if (filter.maxBp !== undefined) {
+        const limit = resolveBpBound(board, filter.maxBp, selfInstanceId)
+        if (limit === undefined || (effectiveBp(board, ownerPid, inst) > limit && !(filter.orMinBp !== undefined && effectiveBp(board, ownerPid, inst) >= filter.orMinBp))) return false
+    }
+    if (filter.minBp !== undefined) {
+        const limit = resolveBpBound(board, filter.minBp, selfInstanceId)
+        if (limit === undefined || effectiveBp(board, ownerPid, inst) < limit) return false
+    }
+    if (filter.exactBp !== undefined) {
+        const limit = resolveBpBound(board, filter.exactBp, selfInstanceId)
+        if (limit === undefined || effectiveBp(board, ownerPid, inst) !== limit) return false
+    }
     if (filter.color !== undefined && !(Array.isArray(filter.color) ? filter.color : [filter.color]).some((c) => instColors(inst).includes(c))) return false
     if (filter.colorExclude !== undefined && instColors(inst).includes(filter.colorExclude)) return false
+    if (filter.onlyColor !== undefined && !(instColors(inst).length === 1 && instColors(inst)[0] === filter.onlyColor)) return false
+    if (filter.minColors !== undefined && instColors(inst).length < filter.minColors) return false
+    if (filter.reductionColorsAtLeast !== undefined && reductionColorCount(inst.cardId) < filter.reductionColorsAtLeast) return false
     if (filter.minCores !== undefined && inst.cores < filter.minCores) return false
     if (filter.originallyNexus && card(inst.cardId).type !== "nexus") return false
     if (filter.colorNotIn !== undefined && !instColors(inst).some((c) => !filter.colorNotIn!.includes(c))) return false
     if (filter.colorAny !== undefined && !filter.colorAny.some((c) => instColors(inst).includes(c))) return false
     if (filter.family !== undefined && !matchesFamilyFilter(board, ownerPid, inst, filter.family)) return false
     if (filter.familyExclude !== undefined && matchesFamilyFilter(board, ownerPid, inst, filter.familyExclude)) return false
+    if (filter.originalFamily !== undefined && (familiesSuppressed(board, inst) || ![filter.originalFamily].flat().some((f) => instFamilies(inst).includes(f)))) return false
     // familyAll（AND版。BS13-061戴冠する活火山Lv2：系統「地竜」と系統「竜人」両方）
     if (filter.familyAll !== undefined && !filter.familyAll.every((f) => spiritHasFamily(board, ownerPid, inst, f))) return false
-    // チーム所属（26系【チーム：X】）。カード静的な team 配列のみを見る（ゾーンを問わない。付与系チームは未対応）
+    // チーム所属（26系【チーム：X】）。カード静的な team 配列と grantTeams で付与されたチームの両方を見る（instTeams。ゾーンを問わない）
     if (filter.exSymbol !== undefined && !(card(inst.cardId).symbolEx === true && card(inst.cardId).symbol.includes(filter.exSymbol))) return false
-    if (filter.team !== undefined && !(card(inst.cardId).team ?? []).includes(filter.team)) return false
+    if (filter.team !== undefined && !instTeams(board, ownerPid, inst).includes(filter.team)) return false
+    if (filter.teamExclude !== undefined && instTeams(board, ownerPid, inst).includes(filter.teamExclude)) return false
+    if (filter.sameTeamAsSelf) {
+        const selfRef = resolveSelfOnBoard(board, selfInstanceId)
+        if (selfRef === undefined) return false
+        const selfTeams = instTeams(board, selfRef.pid, selfRef.inst)
+        if (selfTeams.length === 0) return false
+        const targetTeams = instTeams(board, ownerPid, inst)
+        if (!selfTeams.some((t) => targetTeams.includes(t)) && !card(inst.cardId).effects.some((e) => e.kind === "allTeams")) return false
+    }
     // 場のスピリット/ネクサスのコストを条件にする判定なので、道化師クランの付与コストも見る
     // （instMatchesCostFilter。以前はcard本来のコストのみを見ており、汎用ターゲットフィルタ経由の
     // destroy/exhaust/refresh等すべてが付与コストを無視していた）
     if (filter.cost !== undefined && !instMatchesCostFilter(inst, filter.cost)) return false
     if (filter.cost?.notIn !== undefined && instAllCosts(inst).some((c) => filter.cost!.notIn!.includes(c))) return false
+    // 合体ブレイヴのコストを0として数えたコストへの絞り込み（cost 軸とは独立の AND。F13①・F23）
+    if (filter.costIgnoringBraves !== undefined) {
+        const c = instCostWithoutBraves(inst)
+        const v = filter.costIgnoringBraves
+        if (typeof v === "number" ? c !== v : (v.max !== undefined && c > v.max) || (v.min !== undefined && c < v.min)) return false
+    }
     if (filter.level !== undefined && !filter.level.includes(currentLevel(inst).level)) return false
     if (filter.maxLevelAsSelf) {
         const self = selfInstanceId === undefined ? undefined : findOnBoard(board, selfInstanceId)
         if (self === undefined || currentLevel(inst).level > currentLevel(self).level) return false
     }
+    if (filter.sameLevelAsSelf) {
+        const self = selfInstanceId === undefined ? undefined : findOnBoard(board, selfInstanceId)
+        if (self === undefined || currentLevel(inst).level !== currentLevel(self).level) return false
+    }
     // minLevel（BS13-023マウンテン・セイカイLv1-3：「Lv2以上の自分のスピリットすべて」。levelの完全一致とは別軸）
     if (filter.minLevel !== undefined && currentLevel(inst).level < filter.minLevel) return false
+    if (filter.notMaxLevel) {
+        const maxLevel = card(inst.cardId).levels.reduce((m, lv) => Math.max(m, lv.level), 0)
+        if (currentLevel(inst).level >= maxLevel) return false
+    }
+    if (filter.isMaxLevel) {
+        const maxLevel = card(inst.cardId).levels.reduce((m, lv) => Math.max(m, lv.level), 0)
+        if (maxLevel === 0 || currentLevel(inst).level < maxLevel) return false
+    }
     // 合体しているか（BS10。docs/design/BRAVE.md）。true=合体スピリット／false=合体していない
     if (filter.combined !== undefined && instIsCombined(inst) !== filter.combined) return false
     // 合体しているブレイヴの系統（ホスト自身の系統は見ない。BS22-067）
     if (filter.braveFamily !== undefined && !bravesOf(board.players[ownerPid], inst).some((b) => matchesFamilyFilter(board, ownerPid, b, filter.braveFamily!))) return false
+    // 合体しているブレイヴのカード名（BSC16-023-2。名前扱い込みは cardNameIs）
+    if (filter.braveName !== undefined && !bravesOf(board.players[ownerPid], inst).some((b) => cardNameIs(b, filter.braveName!))) return false
+    if (filter.combinedWithSymbollessBrave === true && !isCombinedWithSymbollessBrave(board, ownerPid, inst)) return false
+    if (filter.symbolless === true && instanceSymbolCount(inst) !== 0) return false
     // スピリット状態のブレイヴ＝カード種別がブレイヴで、合体していない個体。
     // 合体中のブレイヴは field.combinedBraves にいて field.spirits の走査に入らないので、
     // ここへ来る時点で「スピリット状態」だが、braveCombined でも二重に確かめておく
     if (filter.braveInSpiritState === true && !(card(inst.cardId).type === "brave" && !instIsCombined(inst))) return false
+    if (filter.imajinOnly === true && !isImajinBrave(inst.cardId)) return false
+    if (filter.hasSpiritSoul === true && !card(inst.cardId).effect.includes("【スピリットソウル：")) return false
     // keyword（参照判定）: ラベルキーワード（LABELED_KEYWORDS＝【増幅】/【水流】/【地鳴】/【操霊】）は
     // spiritHasLabeledKeyword で判定する（Lv2書きの【地鳴】はLv1では「持たない」＝Lv条件を尊重。
     // kind:"keyword" の宣言を持たないため spiritHasKeyword では引っかからない）。
@@ -93,6 +175,7 @@ export function matchesTarget(
         const wanted = Array.isArray(filter.keyword) ? filter.keyword : [filter.keyword]
         if (!wanted.some((k) => spiritHasKeywordOrLabel(board, ownerPid, inst, k))) return false
     }
+    if (filter.keywordNameContains !== undefined && !spiritHasKeywordNameContaining(board, ownerPid, inst, filter.keywordNameContains)) return false
     // 配列の keyword との組み合わせは不一致扱い
     if (filter.keywordCount !== undefined && (typeof filter.keyword !== "string" || staticKeywordCount(inst, filter.keyword) !== filter.keywordCount)) return false
     // keyword の否定（BS07剣王獣ビャク・ガロウLv2＝【転召】を持たない相手）
@@ -103,6 +186,9 @@ export function matchesTarget(
             hasTimedUnblockable(board, inst) ||
             activeConstraints(board, ownerPid, inst).some((c) => c.type === "unblockableBy")
         if (!hasUnblockable) return false
+    }
+    if (filter.hasCantBlock) {
+        if (cantBlockEffectReason(board, ownerPid, inst, undefined, undefined, { matchAnyLowerBp: true }) === null) return false
     }
     // BS15共通器：BS15-051虚海獣エメヒドラルLv2。カード自身の効果文に「ブロックされない」（constraint宣言）を
     // 持てば条件成否を問わず対象（現在のレベルで有効な宣言だけ。Lv1のシェイロンは対象外）。加えて、他の効果で今ブロックされなくなっているスピリットも対象（OR）
@@ -124,21 +210,19 @@ export function matchesTarget(
         const has = card(inst.cardId).effects.some((e) => e.kind === "burst")
         if (filter.hasBurst !== has) return false
     }
+    if (filter.hasAccel === true && !cardHasAccel(card(inst.cardId))) return false
     if (filter.minSymbols !== undefined && instanceSymbolCount(inst) < filter.minSymbols) return false
     if (filter.symbolCount !== undefined && instanceSymbolCount(inst) !== filter.symbolCount) return false
-    if (filter.excludeSelf && selfInstanceId !== undefined && inst.instanceId === selfInstanceId) return false
+    if (filter.excludeSelf && selfInstanceId !== undefined) {
+        const excludeId = resolveSelfOnBoard(board, selfInstanceId)?.inst.instanceId ?? selfInstanceId
+        if (inst.instanceId === excludeId) return false
+    }
     if (filter.excludeInstanceId !== undefined && inst.instanceId === filter.excludeInstanceId) return false
     if (filter.onlyInstanceId !== undefined && inst.instanceId !== filter.onlyInstanceId) return false
     if (filter.cores !== undefined && inst.cores !== filter.cores) return false
     if (filter.maxCores !== undefined && inst.cores > filter.maxCores) return false
-    // [ソウルコア]が載っている/載っていない（26系）。ソウルコアの居場所は公開情報で、
-    // 両プレイヤーのポインタを見る＝対象がどちらの側でも判定できる（コア数値には含まれないため inst.cores と独立）
-    if (filter.soulCore !== undefined) {
-        const hasSoul =
-            (board.players.p1.soulCore?.zone === "instance" && board.players.p1.soulCore.instanceId === inst.instanceId) ||
-            (board.players.p2.soulCore?.zone === "instance" && board.players.p2.soulCore.instanceId === inst.instanceId)
-        if (filter.soulCore === "present" ? !hasSoul : hasSoul) return false
-    }
+    // [ソウルコア]が置かれている/置かれていない（部品 B）。判定は soulCore.ts の1関数
+    if (filter.hasSoulCore !== undefined && instanceHasSoulCore(board, inst) !== filter.hasSoulCore) return false
     // 真界放状態（26系《真界放》のLv2に現在いるか。コアの内訳は問わない）
     if (filter.shinkaiho !== undefined && instInShinkaihoState(inst) !== filter.shinkaiho) return false
     // 召喚経路（26系「【Fチェンジ】で召喚されているか」等。CardInstance.summonedByと突合。未記録の個体はどの値とも一致しない）
@@ -158,41 +242,103 @@ export function matchesTarget(
         const names = Array.isArray(filter.nameContains) ? filter.nameContains : [filter.nameContains]
         if (!names.some((n) => cardNameContains(inst, n))) return false
     }
+    // カード名の部分一致の否定（BS31-094-2）。配列はいずれも含まない（nameContains の OR の否定）
+    if (filter.nameNotContains !== undefined) {
+        const names = Array.isArray(filter.nameNotContains) ? filter.nameNotContains : [filter.nameNotContains]
+        if (names.some((n) => cardNameContains(inst, n))) return false
+    }
     // 「[カード名]以外の」：完全一致の除外（BS20-X01 Lv2・BS20-054）
     if (filter.nameExcludes !== undefined && filter.nameExcludes.some((n) => cardNameIs(inst, n))) return false
     // 「アタックしている」（BS07桜の妖精オウカ）：現在のバトルのアタッカーだけ。バトル外では対象なし
     if (filter.attackingOnly && board.battle?.attackerInstanceId !== inst.instanceId) return false
     if (filter.notHeavyRested && inst.heavyRested) return false
     if (filter.notAttacking && board.battle?.attackerInstanceId === inst.instanceId) return false
-    if (filter.notBlocking && board.battle?.blockerInstanceId === inst.instanceId) return false
-    if (filter.blocking && board.battle?.blockerInstanceId !== inst.instanceId) return false
-    if (filter.notInBattle && (board.battle?.attackerInstanceId === inst.instanceId || board.battle?.blockerInstanceId === inst.instanceId)) return false
-    if (filter.inBattle && board.battle?.attackerInstanceId !== inst.instanceId && board.battle?.blockerInstanceId !== inst.instanceId) return false
+    if (filter.notBlocking && battleBlockerIds(board.battle).includes(inst.instanceId)) return false
+    if (filter.blocking && !battleBlockerIds(board.battle).includes(inst.instanceId)) return false
+    if (filter.notInBattle && (board.battle?.attackerInstanceId === inst.instanceId || battleBlockerIds(board.battle).includes(inst.instanceId))) return false
+    if (filter.underCardsMin !== undefined && (inst.underCards?.length ?? inst.underCount ?? 0) < filter.underCardsMin) return false
+    if (filter.inBattle && board.battle?.attackerInstanceId !== inst.instanceId && !battleBlockerIds(board.battle).includes(inst.instanceId)) return false
     // 指定トリガーの誘発効果を静的に持つものだけ（BS08プテラディア捕獲部隊：『召喚時』効果持ち）
     if (filter.bunshin && inst.bunshinOf === undefined) return false
-    if (filter.hasTrigger !== undefined && !instHasTriggerEffect(inst, filter.hasTrigger)) return false
+    // 『召喚時』が『アタック時』に変更されているスピリットは召喚時効果を持たない扱いで、
+    // その効果は『アタック時』効果として数える（SD36-004。Q19758）
+    const summonToAttack = (filter.hasTrigger !== undefined || filter.notHasTrigger !== undefined) && headingRewritesOn(board, ownerPid, inst).summonToAttack
+    const hasTrigger = (trigger: NonNullable<typeof filter.hasTrigger>): boolean =>
+        trigger === "onSummon" && summonToAttack
+            ? false
+            : instHasTriggerEffect(inst, trigger) || (trigger === "onAttack" && summonToAttack && instHasTriggerEffect(inst, "onSummon"))
+    if (filter.hasTrigger !== undefined && !hasTrigger(filter.hasTrigger)) return false
+    if (filter.notHasTrigger !== undefined && hasTrigger(filter.notHasTrigger)) return false
+    // self の実効BPより低い（同じBPは含まない）。self が場に無ければ対象なし（BS26-008）
+    if (filter.lowerBpThanSelf) {
+        const self = selfInstanceId === undefined ? undefined : findOnBoardWithPid(board, selfInstanceId)
+        if (self === undefined || effectiveBp(board, ownerPid, inst) >= effectiveBp(board, self.pid, self.inst)) return false
+    }
+    // いまのバトルの相手側（アタッカーならブロッカー、ブロッカーならアタッカー）が絞り込みに合う（BS26-019）
+    if (filter.battleOpponentMatches !== undefined) {
+        const battle = board.battle
+        // 【連刃】ではバトルの相手が2体いる。どれか1体が絞り込みに合えばよい
+        const otherIds = !battle ? [] : battle.attackerInstanceId === inst.instanceId ? battleBlockerIds(battle) : battleBlockerIds(battle).includes(inst.instanceId) ? [battle.attackerInstanceId] : []
+        const others = otherIds.flatMap((id) => { const f = findOnBoardWithPid(board, id); return f === undefined ? [] : [f] })
+        if (!others.some((other) => matchesTarget(board, other.pid, other.inst, filter.battleOpponentMatches as unknown as ResolvedTargetFilter, selfInstanceId))) return false
+    }
+    // ソウルコアの置き先への参照は normalizeFilter が解決済みである前提。残っていたら対象なし
+    if (filter.maxBpOfPaidDestination || filter.paidDestination || filter.maxBpOfInstance !== undefined) return false
     if (filter.instanceIn !== undefined && !filter.instanceIn.includes(inst.instanceId)) return false
     if (filter.instanceIds !== undefined && !filter.instanceIds.includes(inst.instanceId)) return false
     return true
 }
 
-function findOnBoard(board: Board, instanceId: string): CardInstance | undefined {
+function resolveBpBound(board: Board, bound: number | "selfBp", selfInstanceId: string | undefined): number | undefined {
+    if (typeof bound === "number") return bound
+    if (bound !== "selfBp" || selfInstanceId === undefined) return undefined
+    const self = findOnBoardWithPid(board, selfInstanceId)
+    return self === undefined ? undefined : effectiveBp(board, self.pid, self.inst)
+}
+
+// 場の個体と持ち主を同時に引く（self 相対の比較で、self 側の持ち主のBPが要る軸のため）
+function findOnBoardWithPid(board: Board, instanceId: string): { pid: PlayerId; inst: CardInstance } | undefined {
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const f = board.players[pid].field
+        const inst = [...f.spirits, ...f.nexuses, ...f.combinedBraves, ...f.ultimates].find((x) => x.instanceId === instanceId)
+        if (inst) return { pid, inst }
+    }
+    return undefined
+}
+
+function findOnBoardWithOwner(board: Board, instanceId: string): { pid: PlayerId; inst: CardInstance } | undefined {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const f = board.players[pid].field
         const hit = [...f.spirits, ...f.nexuses, ...f.combinedBraves].find((x) => x.instanceId === instanceId)
-        if (hit) return hit
+        if (hit) return { pid, inst: hit }
     }
     return undefined
+}
+
+function findOnBoard(board: Board, instanceId: string): CardInstance | undefined {
+    return findOnBoardWithOwner(board, instanceId)?.inst
+}
+
+// 合体中ブレイヴが基準のときはホストを「このスピリット」として扱う（Q20941・Q20943）
+function resolveSelfOnBoard(board: Board, selfInstanceId: string | undefined): { pid: PlayerId; inst: CardInstance } | undefined {
+    if (selfInstanceId === undefined) return undefined
+    const hit = findOnBoardWithOwner(board, selfInstanceId)
+    if (hit === undefined) return undefined
+    if (hit.inst.braveCombined === true) {
+        return { pid: hit.pid, inst: hostsOf(board.players[hit.pid], hit.inst)[0] ?? hit.inst }
+    }
+    return hit
 }
 
 // self 相対の軸を、ActionCtx なしで self の個体から数値の軸へ解決する（block.ts／GameEngine 用。クライアントも通る）。
 // コストは normalizeFilter（印刷コスト1個）と違い、付与コスト込みの総当たり：「どれかのコスト同士が条件を満たせば一致」
 // （shared/block.ts の旧 costAtMostAttacker・GameEngine の旧 noRestWhenBlockingCost と同じ見方）
 export function resolveSelfRelative(filter: ResolvedTargetFilter, self: CardInstance): ResolvedTargetFilter {
-    const { maxCostAsSelf, sameCostAsSelf, maxLevelAsSelf, ...rest } = filter
+    const { maxCostAsSelf, sameCostAsSelf, costNotSameAsSelf, maxLevelAsSelf, ...rest } = filter
     const out: ResolvedTargetFilter = rest
     if (maxCostAsSelf) out.cost = { ...out.cost, max: Math.max(...instAllCosts(self)) }
     if (sameCostAsSelf) out.cost = { ...out.cost, in: instAllCosts(self) }
+    if (costNotSameAsSelf) out.cost = { ...out.cost, notIn: [...(out.cost?.notIn ?? []), ...instAllCosts(self)] }
     if (maxLevelAsSelf) out.level = Array.from({ length: currentLevel(self).level }, (_, i) => i + 1)
     return out
 }
@@ -220,7 +366,12 @@ export function trashCardNameMatches(cardId: string, needle: string, board?: Boa
     if (board !== undefined && trashCardEffectsDisabled(board, cardId)) return false
     const found = c.effects.find((e) => e.kind === "trashNameAs" && e.name.includes(needle))
     if (found) noteCoverage(found, "trashNameAs")
-    return found !== undefined
+    if (found !== undefined) return true
+    // F32（BSC19-014-1）：このスピリット/スピリットカード自身の名前扱いはトラッシュでも効く。
+    // 付与名との照合は場側（cardNameContains）と同じ完全一致
+    const selfName = c.effects.find((e) => e.kind === "nameAsGrant" && e.target === "self" && e.selfInZones === true && e.nameIncludes === needle)
+    if (selfName) noteCoverage(selfName, "nameAsGrant")
+    return selfName !== undefined
 }
 
 // コスト範囲の判定（TargetFilter.cost）。

@@ -1,0 +1,452 @@
+[
+  {
+    "cardId": "BSC22-141",
+    "name": "サイレントウォール",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "U",
+    "limited": false,
+    "effect": "フラッシュ：\nこのバトルが終了したとき、アタックステップを終了する。\n自分のライフが2以下のとき、さらに、バトルしていない相手のスピリット1体を手札に戻すことができる。",
+    "effects": [
+      {
+        "id": "BSC22-141-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "endAttackStepAfterBattle"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownLife",
+                "atMost": 2
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "count": 1,
+                "ask": true,
+                "filter": {
+                  "notInBattle": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-142",
+    "name": "ディフェンシブオーラ",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、ブロックしている自分のスピリットすべてをBP+6000する。\nコストの支払いに[ソウルコア]を使用していたら、さらに、自分の[要塞皇オーディーン]すべては、疲労状態でブロックできる。",
+    "effects": [
+      {
+        "id": "BSC22-142-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "lendSelfThisTurn"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "canBlockWhileRested"
+                  }
+                ],
+                "duration": "turn",
+                "all": true,
+                "side": "own",
+                "filter": {
+                  "nameIs": "要塞皇オーディーン"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC22-142-e2",
+        "kind": "aura",
+        "levels": null,
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "blocking": true
+          },
+          "amount": 6000,
+          "lentOnly": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-143",
+    "name": "ドリームリボン",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット1体を手札に戻す。\nこの効果発揮後、コストの支払いに[ソウルコア]を使用していたら、BP5000以下の相手のスピリット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "BSC22-143-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "count": 1,
+                "filter": {
+                  "maxBp": 5000
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-144",
+    "name": "ドリームチェスト",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nスピリット1体をデッキの上に戻す。\nコストの支払いに[ソウルコア]を使用していたら、かわりに、アルティメット1体をデッキの上に戻す。",
+    "effects": [
+      {
+        "id": "BSC22-144-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "return",
+            "to": "deckTop",
+            "count": 1,
+            "anySide": true,
+            "filter": {
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          },
+          "else": {
+            "type": "return",
+            "to": "deckTop",
+            "count": 1,
+            "anySide": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-145",
+    "name": "ラークドライブ",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nただちにバトルを終了させる。\nコストの支払いに[ソウルコア]を使用していたら、さらに、相手のスピリット/アルティメット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "BSC22-145-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "simultaneous",
+          "actions": [
+            {
+              "type": "endBattle"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-146",
+    "name": "アタックシフト",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "メイン：\nこのターンの間、『このスピリット/アルティメットのブロック時』効果すべては、『このスピリット/アルティメットのアタック時』に発揮される。\nフラッシュ：\nこのターンの間、スピリット1体をBP+10000する。",
+    "effects": [
+      {
+        "id": "BSC22-146-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "triggerSwap",
+              "from": "onBlock"
+            }
+          ],
+          "duration": "turn",
+          "all": true,
+          "side": "both",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC22-146-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 10000
+            }
+          ],
+          "duration": "turn",
+          "count": 1,
+          "side": "both"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-X04",
+    "name": "要塞皇オーディーン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "動器"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、このターンの間、お互いのネクサス1つにつき、自分の白のスピリット1体はブロックされない。\nLv2･Lv3\nこのスピリットとお互いのネクサスすべては、相手のスピリット/アルティメットの効果を受けない。",
+    "effects": [
+      {
+        "id": "BSC22-X04-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "unblockable"
+              }
+            ],
+            "duration": "turn",
+            "countCounter": "allNexuses",
+            "side": "own",
+            "filter": {
+              "color": "white"
+            }
+          }
+        }
+      },
+      {
+        "id": "BSC22-X04-e2",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "ultimate"
+          ]
+        }
+      },
+      {
+        "id": "BSC22-X04-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "allNexusesImmuneToEffects",
+          "against": [
+            "spirit",
+            "ultimate"
+          ]
+        }
+      }
+    ]
+  }
+]

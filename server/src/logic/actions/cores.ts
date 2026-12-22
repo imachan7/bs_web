@@ -4,18 +4,21 @@ import { battlers } from "../../../../shared/rules/level"
 import { targetableSpirits } from "../targeting"
 import { redirectReentryId, settleOne } from "../designation"
 import { coreGainBlocked, takeCoreGainAllowance } from "../coreGainCap"
-import { coreRemovalAllowed } from "../coreGate"
+import { hasVoidCoreFromLife } from "../voidCoreReplace"
+import { coreProtectionFloor, coreProtectionLeaveFloor, coreRemovalAllowed } from "../coreGate"
+import { lastTargetsOf } from "../record"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { CardType, CardInstance, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter } from "../../type"
 import { draw, getCard, instMinLevelCores, log, opponentOf } from "../GameState"
-import { normalCoresOn, normalReserveOf, normalTrashOf, wouldDeplete } from "../soulCore"
+import { normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInclusionDecision, soulCoreOnInstance, stampSoulCorePlaced, wouldDeplete } from "../soulCore"
 import {
     isResisted,
     askPayToNegateIfNeeded,
     gateTargetedApply,
     resistanceAgainst,
     checkExhaustOnCoreChange,
+    recordCorePlaced,
     destroySpirit,
     findSpiritAny,
     millDeck,
@@ -34,7 +37,7 @@ import {
     recordTimed,
 } from "../EffectModules"
 import { canDiscardHand, coreIntakeRefused, effectiveBp, matchesFamilyFilter, matchesTarget } from "../../../../shared/rules"
-import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
+import { attemptOf, coreCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { isVanishWaiting } from "../../../../shared/rules/waiting"
 import { countedAmount } from "../counted"
 import { kyokaBonus } from "../keywords/kyoka"
@@ -82,9 +85,19 @@ export function fieldOrReserveCores(state: GameState, pid: PlayerId): number {
     return player.reserve + battlers(player).reduce((n, sp) => n + sp.cores, 0)
 }
 
-const coreDrainAllOthersHandler: ActionHandler<"coreDrainAllOthers"> = (ctx, action) => {
+const coreDrainAllOthersHandler: ActionHandler<"coreDrainAllOthers"> = (ctx, action0) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
-        // このスピリット（self）以外のすべてのスピリット上からコアを1個ずつ持ち主のリザーブへ。
+        const action =
+            action0.soulChoiceTarget !== undefined && chosenOption !== undefined
+                ? {
+                      ...action0,
+                      soulAnswers: {
+                          ...action0.soulAnswers,
+                          [action0.soulChoiceTarget]: chosenOption.includes("[ソウルコア]を含める"),
+                      },
+                  }
+                : action0
+        // このスピリット（self）以外のすべてのスピリット上からコアを持ち主のリザーブへ。
         // ループ中に消滅でspirits配列が変化するため、対象instanceIdを先に集めてから処理する。
         if (!self) {
             log(state, `${sourceName}：コア吸収の発生源がいなかった。`)
@@ -101,6 +114,28 @@ const coreDrainAllOthersHandler: ActionHandler<"coreDrainAllOthers"> = (ctx, act
             log(state, `${sourceName}：このスピリット以外に対象がいなかった。`)
             return
         }
+        // ソウルコアを含めるかの持ち主確認は、適用ループの前に全員ぶん揃えてから一括適用する
+        const soulDecisions = new Map<string, boolean>()
+        for (const { pid, instanceId } of targets) {
+            const inst = state.players[pid].field.spirits.find((s) => s.instanceId === instanceId)
+            if (!inst) continue
+            if (resistanceAgainst(state, pid, inst, attemptOf(ctx, "coreRemove", "area"))) continue
+            const amount = pid === opp ? (action.opponentCount ?? 1) : 1
+            const player = state.players[pid]
+            if (!soulCoreOnInstance(player, inst.instanceId)) continue
+            if (amount > normalCoresOn(player, inst)) {
+                soulDecisions.set(inst.instanceId, true)
+                continue
+            }
+            const answered = action.soulAnswers?.[inst.instanceId]
+            if (answered !== undefined) {
+                soulDecisions.set(inst.instanceId, answered)
+                continue
+            }
+            const dec = soulCoreInclusionDecision(state, owner, pid, { kind: "instance", inst }, "reserve", action, self, sourceName, undefined)
+            if (dec === "asked") return
+            soulDecisions.set(inst.instanceId, dec)
+        }
         let destroyed = 0
         for (const { pid, instanceId } of targets) {
             const inst = state.players[pid].field.spirits.find(
@@ -112,14 +147,17 @@ const coreDrainAllOthersHandler: ActionHandler<"coreDrainAllOthers"> = (ctx, act
                 log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${resisted.label}）。`)
                 continue
             }
+            const amount = pid === opp ? (action.opponentCount ?? 1) : 1
             const before = state.players[pid].field.spirits.length
-            removeCores(state, pid, inst, 1, owner, srcType)
+            removeCores(state, pid, inst, amount, coreCauseOf(ctx, "area"), soulDecisions.get(inst.instanceId))
             // 効果の中の消滅は待機に入るだけで場に残るので、待機に入ったものも数える
             if (state.players[pid].field.spirits.length < before || isVanishWaiting(inst)) destroyed++
         }
         log(
             state,
-            `${sourceName}：このスピリット以外のすべてのスピリット上からコアを1個ずつ持ち主のリザーブに置いた。`,
+            action.opponentCount !== undefined && action.opponentCount !== 1
+                ? `${sourceName}：このスピリット以外の自分のスピリット上からコアを1個ずつ、相手のスピリット上からコアを${action.opponentCount}個ずつ持ち主のリザーブに置いた。`
+                : `${sourceName}：このスピリット以外のすべてのスピリット上からコアを1個ずつ持ち主のリザーブに置いた。`,
         )
         if (destroyed > 0) {
             if (action.rewardDraw) {
@@ -128,8 +166,10 @@ const coreDrainAllOthersHandler: ActionHandler<"coreDrainAllOthers"> = (ctx, act
                     state,
                     `${sourceName}：この効果で${destroyed}体が消滅したため、自分はデッキから${destroyed}枚ドローした。`,
                 )
-            } else if (coreGainBlocked(state, "void", "field")) {
-                log(state, `${sourceName}：コアステップ以外はボイドからコアを置けないため置かなかった。`)
+            } else if (hasVoidCoreFromLife(state)) {
+                ctx.resolve({ type: "placeCores", from: "life", replacedFromVoid: true, to: "spirit", target: "self", count: destroyed })
+            } else if (coreGainBlocked(state, "void", "field", ctx.srcColors)) {
+                log(state, `${sourceName}：${coreGainBlocked(state, "void", "field", ctx.srcColors)}ため置かなかった。`)
             } else {
                 const placed = takeCoreGainAllowance(state, owner, srcType, "void", "field", destroyed)
                 self.cores += placed
@@ -256,7 +296,16 @@ function autoTakeCoresToVoid(
                 skip.add(richest.instanceId)
                 continue
             }
-            const removed = removeCoresToVoid(state, targetPid, richest, Math.min(remaining, richest.cores), actorPid, srcType)
+            const removed = removeCoresToVoid(state, targetPid, richest, Math.min(remaining, richest.cores), {
+                kind: "effect",
+                actorPid,
+                sourceType: srcType,
+                sourceColors: srcColors,
+                sourceInstanceId: undefined,
+                sourceCardId: undefined,
+                extraSourceTypes: undefined,
+                scope: "area",
+            })
             if (removed === 0) {
                 skip.add(richest.instanceId)
                 continue
@@ -347,48 +396,81 @@ const moveCoresLeavingOneHandler: ActionHandler<"moveCoresLeavingOne"> = (ctx, a
     }
     inst.cores -= moved
     dest.cores += moved
+    recordCorePlaced(state, dest, owner === pid)
     log(
         state,
         `${sourceName}：${getCard(inst.cardId).name}のコア${moved}個を${getCard(dest.cardId).name}へ移した。（移し先は簡略化）`,
     )
 }
 
-// 天使スローン：相手のスピリット2体（実効BP上位2体＝プレイヤー指定の決定的簡略化）の上のコアをすべて入れ替える。
-// 入れ替えで維持コア（Lv1）を下回った側は消滅する（コアが0個だった個体と入れ替えたとき）
+// 天使スローン・ハロウィン・フーリン：相手のスピリット（filter.kinds でアルティメットも可）2体の上のコアをすべて入れ替える。
+// 入れ替えで維持コアを下回った側は消滅する。同数でもソウルコアの有無が違えば入れ替えてソウルコアを移す（Q17955）。
+// 「コアを取り除くことができない」全止め保護が効いているときは同数でも入れ替えられない（Q17956）
 const swapOpponentCoresHandler: ActionHandler<"swapOpponentCores"> = (ctx, action) => {
-    const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
-    // 装甲・マジック効果耐性で効果を受けない個体は対象から外す（他のコア操作アクションと同じ扱い）
+    const { state, owner, opp, self, sourceName, srcType, targetInstanceId } = ctx
+    const filter = normalizeFilter(ctx, action)
+    if (filter === SELF_REQUIRED) return
+    // 装甲・マジック/スピリット効果耐性で効果を受けない個体は対象から外す（Q17953）
     const candidates = targetableSpirits(
         state,
         opp,
         (s) =>
-            !isResisted(state, opp, s, attemptOf(ctx, "coreRemove", "area")),
+            matchesTarget(state, opp, s, filter, self?.instanceId) &&
+            !isResisted(state, opp, s, attemptOf(ctx, "coreRemove", "targeted")),
+        filter,
     )
+    const what = filter.kinds?.includes("ultimate") ? "スピリット/アルティメット" : "スピリット"
     if (candidates.length < 2) {
-        log(state, `${sourceName}：相手のスピリットが2体未満で入れ替えられなかった。`)
+        log(state, `${sourceName}：相手の${what}が2体未満で入れ替えられなかった。`)
         return
     }
     const swap = (a: CardInstance, b: CardInstance): void => {
+        const oppPlayer = state.players[opp]
         const beforeA = a.cores
         const beforeB = b.cores
-        if (beforeA === beforeB) {
+        const soulOnA = soulCoreOnInstance(oppPlayer, a.instanceId)
+        const soulOnB = soulCoreOnInstance(oppPlayer, b.instanceId)
+        if (beforeA === beforeB && soulOnA === soulOnB) {
             log(state, `${sourceName}：${getCard(a.cardId).name}と${getCard(b.cardId).name}のコアは同数だった。`)
             return
+        }
+        const extra = ctx.srcExtraTypes !== undefined ? { extraSourceTypes: ctx.srcExtraTypes } : {}
+        // 「コアを取り除くことができない」（全止め保護）は同数・増える側でも入れ替えを止める（Q17956）
+        const fullStop = (t: CardInstance): boolean => {
+            if (t.cores <= 0) return false
+            const attempt = { ownerPid: opp, target: t, amount: t.cores, cause: "effect" as const, actorPid: owner, sourceType: srcType, ...extra }
+            return coreProtectionFloor(state, attempt) === t.cores && coreProtectionLeaveFloor(state, attempt) < t.cores
         }
         // コア下限（BS08聖なる柱状彫刻）は入れ替えにも効く。入れ替えは同時に起きる1つの動きなので、
         // どちらかが下限を割るなら**入れ替え自体を行わない**（片側だけ動かすとコアが増減してしまう）
         const gate = (t: CardInstance, before: number, after: number): boolean =>
-            after >= before || coreRemovalAllowed(state, { ownerPid: opp, target: t, amount: before - after, cause: "effect", actorPid: owner, sourceType: srcType }) >= before - after
-        if (!gate(a, beforeA, beforeB) || !gate(b, beforeB, beforeA)) {
+            after >= before || coreRemovalAllowed(state, { ownerPid: opp, target: t, amount: before - after, cause: "effect", actorPid: owner, sourceType: srcType, ...extra }) >= before - after
+        if (fullStop(a) || fullStop(b) || !gate(a, beforeA, beforeB) || !gate(b, beforeB, beforeA)) {
             log(state, `${sourceName}：コアを取り除けないか下限を下回るため入れ替えられなかった。`)
             return
         }
         a.cores = beforeB
         b.cores = beforeA
+        if (soulOnA && !soulOnB) {
+            delete a.soulCoreOn
+            delete a.soulCorePlacedSeq
+            b.soulCoreOn = true
+            stampSoulCorePlaced(b)
+            oppPlayer.soulCore = { zone: "instance", instanceId: b.instanceId }
+        } else if (soulOnB && !soulOnA) {
+            delete b.soulCoreOn
+            delete b.soulCorePlacedSeq
+            a.soulCoreOn = true
+            stampSoulCorePlaced(a)
+            oppPlayer.soulCore = { zone: "instance", instanceId: a.instanceId }
+        }
         log(
             state,
             `${sourceName}：${getCard(a.cardId).name}（${beforeA}個→${beforeB}個）と${getCard(b.cardId).name}（${beforeB}個→${beforeA}個）のコアを入れ替えた。`,
         )
+        // 相手の効果でコアが置かれた側（増えた側・ソウルコアが移った側）に履歴を残す
+        if (beforeB > beforeA || (soulOnB && !soulOnA)) recordCorePlaced(state, a, false)
+        if (beforeA > beforeB || (soulOnA && !soulOnB)) recordCorePlaced(state, b, false)
         // コアが減った側は「効果でコアを取り除かれた」扱いの誘発と、維持コア割れの消滅を処理する
         for (const [inst, before] of [
             [a, beforeA],
@@ -402,13 +484,13 @@ const swapOpponentCoresHandler: ActionHandler<"swapOpponentCores"> = (ctx, actio
             notifySpiritCoresRemovedByOpponent(state, opp, 1)
         }
     }
-    // 効果文は「相手のスピリット2体を**指定する**」なので、2体とも持ち主が選ぶ（2026-08-24）。
+    // 効果文は「相手のスピリット(/アルティメット)2体を**指定する**」なので、2体とも持ち主が選ぶ（2026-08-24）。
     // choosing が付いているときだけ targetInstanceId を選択結果として読む
     // （素の targetInstanceId は誘発が渡すイベント対象。part230 の refresh で踏んだのと同じ罠）
     if (action.choosing && targetInstanceId !== undefined) {
         const picked = candidates.find((s) => s.instanceId === targetInstanceId)
         if (!picked) {
-            log(state, `${sourceName}：指定されたスピリットがいなかった。`)
+            log(state, `${sourceName}：指定された${what}がいなかった。`)
             return
         }
         if (action.firstChosen === undefined) {
@@ -434,7 +516,7 @@ const swapOpponentCoresHandler: ActionHandler<"swapOpponentCores"> = (ctx, actio
         }
         const first = candidates.find((s) => s.instanceId === action.firstChosen)
         if (!first) {
-            log(state, `${sourceName}：指定されたスピリットがいなかった。`)
+            log(state, `${sourceName}：指定された${what}がいなかった。`)
             return
         }
         swap(first, picked)
@@ -461,9 +543,94 @@ const swapOpponentCoresHandler: ActionHandler<"swapOpponentCores"> = (ctx, actio
     swap(a, b)
 }
 
+// バブリーコンフューズ：直前の designate で指定した相手のスピリット／アルティメット2体のコアを、合計を変えずに置き換える。
+// A（1体目）の新しい数を選ぶ（1..合計-1。同数可。Q25360）。非対話の既定は入れ替え（A が B の数を取る）。
+// 減る側は coreRemovalAllowed で通し、足りなければ置き換え自体をしない（swapOpponentCores と同じ）。
+// 維持コアを下回った側は消滅する（アルティメットは Lv の最低コア数を下回っても消滅。B6）
+const redistributeCoresHandler: ActionHandler<"redistributeCores"> = (ctx, action) => {
+    const { state, owner, opp, self, sourceName, srcType, chosenOption } = ctx
+    const targets = lastTargetsOf(state)
+        .map((id) => findSpiritAny(state, id))
+        .filter((found): found is { pid: PlayerId; inst: CardInstance } => found !== null && found.pid === opp)
+    if (targets.length < 2) {
+        log(state, `${sourceName}：指定したスピリット／アルティメットが2体未満で置き換えられなかった。`)
+        return
+    }
+    const a = targets[0]?.inst
+    const b = targets[1]?.inst
+    if (!a || !b) return
+    const total = a.cores + b.cores
+    if (total < 2) {
+        log(state, `${sourceName}：コアの合計が1個以下で置き換えられなかった。`)
+        return
+    }
+    const apply = (countA: number): void => {
+        const beforeA = a.cores
+        const beforeB = b.cores
+        const afterA = countA
+        const afterB = total - countA
+        if (afterA === beforeA) {
+            log(state, `${sourceName}：${getCard(a.cardId).name}と${getCard(b.cardId).name}のコアは変わらなかった。`)
+            return
+        }
+        // コア下限（BS08聖なる柱状彫刻）は置き換えにも効く。減る側が下限を割るなら置き換え自体を行わない
+        const gate = (t: CardInstance, before: number, after: number): boolean =>
+            after >= before || coreRemovalAllowed(state, { ownerPid: opp, target: t, amount: before - after, cause: "effect", actorPid: owner, sourceType: srcType }) >= before - after
+        if (!gate(a, beforeA, afterA) || !gate(b, beforeB, afterB)) {
+            log(state, `${sourceName}：コアを取り除けないか下限を下回るため置き換えられなかった。`)
+            return
+        }
+        a.cores = afterA
+        b.cores = afterB
+        log(
+            state,
+            `${sourceName}：${getCard(a.cardId).name}（${beforeA}個→${afterA}個）と${getCard(b.cardId).name}（${beforeB}個→${afterB}個）のコアを置き換えた。`,
+        )
+        // コアが減った側は「効果でコアを取り除かれた」扱いの誘発と、維持コア割れの消滅を処理する
+        for (const [inst, before] of [
+            [a, beforeA],
+            [b, beforeB],
+        ] as const) {
+            if (inst.cores >= before) continue
+            checkExhaustOnCoreChange(state, opp, inst, { viaEffect: true, isRemoval: true })
+            if (wouldDeplete(state, opp, inst)) {
+                destroySpirit(state, opp, inst.instanceId, "deplete")
+            }
+            notifySpiritCoresRemovedByOpponent(state, opp, 1)
+        }
+    }
+    // 選択の再入：選ばれた「N個」から A の数を引く
+    if (action.choosing && chosenOption !== undefined) {
+        const countA = Number.parseInt(chosenOption, 10)
+        if (Number.isNaN(countA) || countA < 1 || countA >= total) {
+            log(state, `${sourceName}：置き換えるコア数が選ばれなかった。`)
+            return
+        }
+        apply(countA)
+        return
+    }
+    if (!state.interactiveTargets) {
+        // 非対話（テスト・自動解決）は入れ替え（A が B の数を取る）
+        apply(b.cores)
+        return
+    }
+    requestChoice(
+        state,
+        owner,
+        `${sourceName}：${getCard(a.cardId).name}のコアを何個にしますか`,
+        [],
+        false,
+        { ...action, choosing: true },
+        self,
+        "option",
+        Array.from({ length: total - 1 }, (_, i) => `${i + 1}個`),
+    )
+}
+
 const handlers = {
     moveCoresLeavingOne: moveCoresLeavingOneHandler,
     swapOpponentCores: swapOpponentCoresHandler,
+    redistributeCores: redistributeCoresHandler,
     coreDrainAllOthers: coreDrainAllOthersHandler,
     linkNexusCoresChoice: linkNexusCoresChoiceHandler,
 } satisfies Partial<ActionRegistry>

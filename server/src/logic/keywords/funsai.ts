@@ -4,9 +4,9 @@ import { noteCoverage } from "../../../../shared/coverage"
 import type { CardInstance, GameState, PlayerId } from "../../type"
 import { currentLevel, getCard, opponentOf } from "../GameState"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
-import { deckMillBlockedByRule, countSymbols, effectActiveAtLevel, effectSources, isVirtualSource, noteHeldKeyword, spiritHasKeyword, battlers } from "../../../../shared/rules"
+import { deckMillBlockedByRule, countSymbols, effectActiveAtLevel, effectSources, isMagicCard, isVirtualSource, noteHeldKeyword, spiritHasKeyword, battlers } from "../../../../shared/rules"
 import { millDeck } from "../zones/mill"
-import { kyokaBonus } from "./kyoka"
+import { opponentDeckMillBonus } from "../deckMillBonus"
 
 // 持ち主フィールドの funsaiBonus（崩壊する戦線／デモリッシュ）合計：【粉砕】の破棄枚数に加算する。
 // effectSources() でこのターンだけの仮想発生源（マジックが貸した継続効果。lentOnly。BS06デモリッシュ）も含める
@@ -97,8 +97,8 @@ export function resolveFunsai(
     // 【粉砕】の発生源は常にスピリット（onMilledFromDeck の by:"opponentSpiritEffect" 判定に使う）。
     // funsai:true は **ここだけ**が立てる（BS08鳳翼の聖剣Lv2「【粉砕】以外の」の判定用。
     // discard{from:"deck"} は効果文で「デッキを破棄する」と書かれた通常の効果なので立てない）
-    // 【粉砕】も【強化】（青）のデッキ破棄効果の枚数に含まれる（Q757）
-    const actual = millDeck(state, opponentPid, level + bonus + kyokaBonus(state, ownerPid, "deckMill"), ownerPid, { sourceType: "spirit", funsai: true, sourceInstanceId: spirit.instanceId })
+    // 【粉砕】も【強化】（青）および deckMillBonus の「相手へのデッキ破棄効果」の枚数に含まれる（Q757）
+    const actual = millDeck(state, opponentPid, level + bonus + opponentDeckMillBonus(state, ownerPid), ownerPid, { sourceType: "spirit", funsai: true, sourceInstanceId: spirit.instanceId })
     // 山札が破棄されない間も【粉砕】は0枚の破棄として成立する（2026-10-23 ユーザー確認）。後続は0枚として動く
     if (actual === 0 && deckMillBlockedByRule(state, opponentPid, true)) {
         state.lastFunsai = { total: 0, spirits: 0, nexuses: 0, magics: 0, costAtLeast4: 0, bursts: 0 }
@@ -114,7 +114,7 @@ export function resolveFunsai(
             const card = getCard(cardId)
             if (card.type === "spirit") spirits++
             else if (card.type === "nexus") nexuses++
-            else if (card.type === "magic") magics++
+            if (isMagicCard(card, "trash", state, opponentPid)) magics++
             // BS15共通器：BS15-053コジロンド・ゴレムLv2-3「コスト4以上のカードを破棄したとき」用
             if (card.cost >= 4) costAtLeast4++
             if (card.effects.some((e) => e.kind === "burst")) bursts++

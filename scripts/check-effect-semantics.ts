@@ -261,8 +261,8 @@ const S3_VERIFIED: Record<string, string> = {
     "BS08-X33": "castMagicFromTrashByColorが「選ばなければ発動しません」の確認を出すため（2026-09-16 確認）",
     // 蛇凰神バァラル: 【不死】キーワードが召喚確認のsuspendを出すため
     "BS09-017": "【不死】キーワードが召喚確認のsuspendを出すため（2026-09-16 確認）",
-    // 忍者サルトベ: freeSummonFromHandOnDiscardedByOpponentが確認待ちを出すため
-    "BS09-025": "freeSummonFromHandOnDiscardedByOpponentが確認待ちを出すため（2026-09-16 確認）",
+    // 忍者サルトベ: freeSummonFromHandOnDiscardedが確認待ちを出すため
+    "BS09-025": "freeSummonFromHandOnDiscardedが確認待ちを出すため（2026-09-16 確認）",
     // 炎蜥蜴クトゥグマ: 能力の付与（ブロックできる）なので不要のため
     "BS09-049": "能力の付与（ブロックできる）なので不要のため（2026-09-16 確認）",
     // 魔導女皇アンブロシウス: コスト無償化の付与で使用自体は任意選択のため
@@ -297,8 +297,8 @@ const S3_VERIFIED: Record<string, string> = {
     "BS13-X01": "能力の付与（合体できる上限）なので不要のため（2026-09-16 確認）",
     // トウダー: 【不死】キーワードが召喚確認のsuspendを出すため
     "BS14-015": "【不死】キーワードが召喚確認のsuspendを出すため（2026-09-16 確認）",
-    // ティンダロ・ハウンド: freeSummonFromHandOnOwnNexusDeployedが確認待ちを出すため
-    "BS14-060": "freeSummonFromHandOnOwnNexusDeployedが確認待ちを出すため（2026-09-16 確認）",
+    // ティンダロ・ハウンド: freeSummonFromHand(ownNexusDeployed)が確認待ちを出すため
+    "BS14-060": "freeSummonFromHand(ownNexusDeployed)が確認待ちを出すため（2026-09-16 確認）",
     // 神樹の切り株都市: revealTopSummonFreeOrReturnToDeckが発動確認を出すため
     "BS14-081": "revealTopSummonFreeOrReturnToDeckが発動確認を出すため（2026-09-16 確認）",
     // 仁王壁: 能力の付与（ブロックできる）なので不要のため

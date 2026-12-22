@@ -114,6 +114,12 @@ function blockWith(t: ScenarioCtx, defender: Side, blocker: string) {
 }
 
 // 合体の結果の盤面（ブレイヴは合体の列へ移ってBPの行が消え、ホストのBPは合体時BPぶん増える）
+// 合体しない場面では、スピリット状態のブレイヴにも維持コア（Lv1の1個）を置く（#1035：必要な数を下回ると消滅する）
+const withBraveMaintainCores = (me: SideSpec): SideSpec => ({
+    ...me,
+    spirits: (me.spirits ?? []).map((sp) => (sp.label === "ブレイヴ" ? { ...sp, cores: 1 } : sp)),
+})
+
 const combined = (side: "自分" | "相手", brave: string, host: string, hostBp: number, braveBp: number, braveBpBefore = 0) => [
     `${side}.${brave}.場所: フィールド → 合体`,
     `${side}.${brave}.BP: ${braveBpBefore} → なし`, // コア0のブレイヴは写像上 Lv0・BP0。合体の列に移ると BP の行が消え、Lv は1と数える
@@ -308,7 +314,7 @@ scenario({
 console.log("=== フェニック3. 合体していなければ強制されない（ブロックできる相手がいてもライフで受けられる） ===")
 scenario({
     name: "phenic-not-combined",
-    start: { me: phenicMe, opp: { spirits: [{ card: VAN, label: "防御" }] } },
+    start: { me: withBraveMaintainCores(phenicMe), opp: { spirits: [{ card: VAN, label: "防御" }] } },
     steps: (t) => {
         attackAs(t, "me", "ホスト")
         takeLife(t, "opp")
@@ -361,7 +367,7 @@ scenario({
 console.log("=== カクレイン3. 合体していなければ、ブロックされても疲労させない ===")
 scenario({
     name: "kaku-not-combined",
-    start: { me: kakuMe, opp: kakuOpp },
+    start: { me: withBraveMaintainCores(kakuMe), opp: kakuOpp },
     steps: (t) => {
         attackAs(t, "me", "ホスト")
         blockWith(t, "opp", "防御")
@@ -467,7 +473,7 @@ scenario({
 console.log("=== オニユリン3. 合体していなければ増えない ===")
 scenario({
     name: "oni-not-combined",
-    start: { me: oniMe },
+    start: { me: withBraveMaintainCores(oniMe) },
     steps: (t) => {
         attackAs(t, "me", "ホスト")
         takeLife(t, "opp")
@@ -552,7 +558,7 @@ scenario({
 console.log("=== バズーカ6. 合体していなければ強襲は無い（確認なし・回復しない） ===")
 scenario({
     name: "bazooka-not-combined",
-    start: { interactive: true, me: bazMe() },
+    start: { interactive: true, me: withBraveMaintainCores(bazMe()) },
     steps: (t) => {
         attackAs(t, "me", "ホスト")
         assert(t.state.pendingChoice === null, "確認は出ない")
@@ -593,7 +599,7 @@ scenario({
 console.log("=== クマッター2. 合体していなければ、相手のネクサスは疲労せず、机山群の効果も働いたまま ===")
 scenario({
     name: "kuma-not-combined",
-    start: { me: kumaMe, opp: kumaOpp },
+    start: { me: withBraveMaintainCores(kumaMe), opp: kumaOpp },
     steps: (t) => {
         attackAs(t, "me", "ホスト")
         assert(!t.inst("相手ネクサス").isRested, "相手のネクサスは疲労しない")
@@ -655,7 +661,7 @@ scenario({
 console.log("=== ギョクリューン3. 合体していなければ、リザーブ3でコスト3のマジックを使える ===")
 scenario({
     name: "gyoku-not-combined",
-    start: { me: gyoMe, opp: { reserve: 3, hand: [AURA] } },
+    start: { me: withBraveMaintainCores(gyoMe), opp: { reserve: 3, hand: [AURA] } },
     steps: (t) => {
         attackAs(t, "me", "ホスト")
         castAura(t)

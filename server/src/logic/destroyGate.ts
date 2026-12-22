@@ -3,7 +3,7 @@
 // 「破壊されない」は対象に取られることを防がない（Q1711・2026-10-30）。選択肢には出し、破壊の時点で止める。
 // コストの破壊だけは、全部払えるときだけ払えるので候補から外す（呼び出し側が cause:"cost" で聞く）
 import { entryActive } from "../../../shared/rules/effectStop"
-import { cardNameContains, checkAuraCondition, hasDestroyImmunity, hasGlobalConstraint, instHasColor, timedContentsOn, battlers } from "../../../shared/rules"
+import { activeConstraints, boardResistanceAgainst, cardNameContains, checkAuraCondition, effectSourceTypeMatches, hasDestroyImmunity, hasGlobalConstraint, hasNexusEffectImmunity, instHasColor, timedContentsOn, battlers } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, CardType, Color, DestroyContext, GameState, PlayerId } from "../type"
 import { currentLevel, getCard } from "./GameState"
@@ -37,6 +37,11 @@ function hasOwnNexusIndestructible(
                 if (!target) continue
                 if (!cardNameContains(target, effect.constraint.nameIncludes)) continue
             }
+            // selfOnly（BS28-068）：守るのはエントリを持つインスタンス自身だけ。対象が分からないときは守らない側に倒す
+            if (effect.constraint.selfOnly === true) {
+                if (!target) continue
+                if (target.instanceId !== inst.instanceId) continue
+            }
             // sourceColors / sourceTypes（SD01-032 機械神の加護＝「相手の赤のスピリット/マジックの効果では」）：
             // 破壊しようとしている効果の発生源で絞る。発生源が分からないときは守らない側に倒す
             if (effect.constraint.sourceColors !== undefined || effect.constraint.sourceTypes !== undefined) {
@@ -50,7 +55,7 @@ function hasOwnNexusIndestructible(
                 }
                 if (
                     effect.constraint.sourceTypes !== undefined &&
-                    (context.sourceType === undefined || !effect.constraint.sourceTypes.includes(context.sourceType))
+                    !effectSourceTypeMatches(effect.constraint.sourceTypes, context.sourceType, context.extraSourceTypes)
                 ) {
                     continue
                 }
@@ -62,26 +67,97 @@ function hasOwnNexusIndestructible(
     return false
 }
 
+// ownNexusIndestructible の alsoBounce（BS28-068）：ネクサスの手札戻しは markBounce を通らない
+// （ネクサスは returnNexusToHand で直接移動する）ため、判定だけをここに置き、bounce.ts の
+// ネクサス戻し経路から呼ぶ。防ぐのは相手の効果による手札への戻しだけ（デッキへの戻し・
+// 自分の効果やコストでの戻しは防がない）。選ぶ段階では対象から外さず、戻す時点で止める
+export function hasOwnNexusBounceProtection(
+    state: GameState,
+    ownerPid: PlayerId,
+    target: CardInstance,
+    context?: DestroyContext,
+): boolean {
+    const player = state.players[ownerPid]
+    const instances = [...battlers(player), ...player.field.nexuses]
+    for (const inst of instances) {
+        const level = currentLevel(inst).level
+        for (const effect of getCard(inst.cardId).effects) {
+            if (effect.kind !== "globalConstraint") continue
+            if (effect.constraint.type !== "ownNexusIndestructible") continue
+            if (effect.constraint.alsoBounce !== true) continue
+            if (!entryActive(state, ownerPid, inst, effect, level)) continue
+            if (effect.constraint.colors !== undefined && !effect.constraint.colors.some((c) => instHasColor(target, c))) continue
+            if (effect.constraint.nameIncludes !== undefined && !cardNameContains(target, effect.constraint.nameIncludes)) continue
+            if (effect.constraint.selfOnly === true && target.instanceId !== inst.instanceId) continue
+            // 「相手の効果で」：発生源が持ち主自身なら守らない。発生源が分からないときは守らない側に倒す
+            if (!context || context.sourcePid === undefined) continue
+            if (context.sourcePid === ownerPid) continue
+            if (
+                effect.constraint.sourceColors !== undefined &&
+                !effect.constraint.sourceColors.some((c) => (context.sourceColors ?? []).includes(c))
+            ) {
+                continue
+            }
+            if (
+                effect.constraint.sourceTypes !== undefined &&
+                !effectSourceTypeMatches(effect.constraint.sourceTypes, context.sourceType, context.extraSourceTypes)
+            ) {
+                continue
+            }
+            noteCoverage(effect, "globalConstraint")
+            return true
+        }
+    }
+    return false
+}
+
+// kind:"constraint" の indestructible（「このスピリットは破壊されない」。相手の効果に限らない）
+export function hasIndestructibleConstraint(state: GameState, ownerPid: PlayerId, inst: CardInstance): boolean {
+    return activeConstraints(state, ownerPid, inst).some((c) => c.type === "indestructible")
+}
+
 export interface DestroyDenialQuery {
     ownerPid: PlayerId // 破壊される側の持ち主
     target: CardInstance
     cause: "effect" | "cost" | "bpCompare"
     actorPid?: PlayerId
     sourceType?: CardType
+    extraSourceTypes?: CardType[]
     sourceColors?: Color[]
 }
 
 // 破壊を止める理由（ログ用）。止められないなら null。スピリットに効く禁止は bpCompare だけ
 export function destroyDenial(state: GameState, q: DestroyDenialQuery): string | null {
     if (q.cause === "bpCompare") {
-        const guarded = hasGlobalConstraint(state, "noBpCompareDestroy") || timedContentsOn(state, q.target).some((c) => c.type === "noBpCompareDestroy")
+        const guarded =
+            hasGlobalConstraint(state, "noBpCompareDestroy") ||
+            timedContentsOn(state, q.target).some((c) => c.type === "noBpCompareDestroy" || c.type === "indestructible") ||
+            hasIndestructibleConstraint(state, q.ownerPid, q.target)
         return guarded ? "BP比べでは破壊されない" : null
     }
+    // indestructible（BS24-071のUトリガー。期間 battle）：自分の効果による破壊も防ぐ（Q19092）
+    if (q.cause === "effect" && timedContentsOn(state, q.target).some((c) => c.type === "indestructible")) return "破壊されない"
+    if (hasIndestructibleConstraint(state, q.ownerPid, q.target)) return "破壊されない"
     if (q.cause === "effect" && q.actorPid !== undefined && q.actorPid !== q.ownerPid && hasDestroyImmunity(state, q.ownerPid, q.target, q.sourceType)) {
         return "破壊耐性"
     }
     if (getCard(q.target.cardId).type !== "nexus") return null
     if (hasGlobalConstraint(state, "nexusIndestructible")) return "破壊耐性"
+    if (
+        q.cause === "effect" &&
+        (hasNexusEffectImmunity(state, q.actorPid, q.sourceType, q.extraSourceTypes ?? state.currentEffectSource?.extraSourceTypes, q.extraSourceTypes !== undefined ? undefined : state.currentEffectSource?.burst) ||
+            (q.actorPid !== undefined &&
+                boardResistanceAgainst(state, q.ownerPid, q.target, {
+                    op: "destroy",
+                    scope: "area",
+                    actorPid: q.actorPid,
+                    ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}),
+                    ...(q.extraSourceTypes !== undefined ? { extraSourceTypes: q.extraSourceTypes } : state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
+                    ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
+                }) !== null))
+    ) {
+        return "効果を受けない状態"
+    }
     const context: DestroyContext = {
         ...(q.actorPid !== undefined ? { sourcePid: q.actorPid } : {}),
         ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}),

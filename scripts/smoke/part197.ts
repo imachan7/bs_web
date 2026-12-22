@@ -6,9 +6,12 @@
 // カバレッジで「盤面にあるのに一度も適用されていない」と出ていた9件がまさにそれだった。
 //
 // ここでは**エントリごとに条件を満たす盤面を組み立てて**撃ち、盤面が実際に動くことを確かめる。
-import { assert, createGame, createInstance, effectiveBp, refreshLevelAsOverrides, runTurnStart } from "./helpers"
+import { assert, createGame, createInstance, effectiveBp, enableSoulCore, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { fireFieldEventTriggers, resolveAction, spiritHasKeyword } from "../../server/src/logic/EffectModules"
+import { beginMagicUse } from "../../server/src/logic/magic/inUse"
+import { decideMagicUsedTriggers, runMagicUsedTriggers } from "../../server/src/logic/magic/usedTriggers"
+import { getCard } from "../../server/src/logic/GameState"
 import { loadAllCards } from "../../data/loadCards"
 import type { Color, Phase } from "../../server/src/type"
 import * as fs from "node:fs"
@@ -23,12 +26,15 @@ interface CardRow {
     cost?: number
     colors?: string[]
     family?: string[]
+    team?: string[]
     effects?: Record<string, unknown>[]
-    levels?: { cores: number; bp: number }[]
+    levels?: { level?: number; cores: number; bp: number }[]
+    braveCondition?: { minCost?: number }
 }
 const CARDS = loadAllCards() as unknown as CardRow[]
-const coresFor = (c: CardRow, level: number): number => c.levels?.[level - 1]?.cores ?? 1
-const topLevel = (c: CardRow): number => c.levels?.length ?? 1
+const coresFor = (c: CardRow, level: number): number =>
+    (c.levels?.find((l) => l.level === level) ?? c.levels?.[level - 1])?.cores ?? 1
+const topLevel = (c: CardRow): number => c.levels?.[c.levels.length - 1]?.level ?? c.levels?.length ?? 1
 function activeLevel(c: CardRow, entry: Record<string, unknown>): number {
     const levels = entry["levels"] as number[] | null
     if (levels && levels.length > 0) return Math.max(...levels)
@@ -76,10 +82,16 @@ function snapshot(s: GameState): string {
     const parts: string[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const p = s.players[pid]
-        parts.push(`${p.hand.length}/${p.deck.length}/${p.trashCards.length}/${p.reserve}/${p.trashCores}/${p.life}/${p.field.spirits.length}/${p.field.nexuses.length}`)
+        parts.push(`${p.hand.length}/${p.tegamoto.length}/${p.deck.length}/${p.trashCards.length}/${p.reserve}/${p.trashCores}/${p.life}/${p.field.spirits.length}/${p.field.nexuses.length}`)
         for (const sp of p.field.spirits) parts.push(`${effectiveBp(s, pid, sp)}:${JSON.stringify(sp)}`)
+        // ネクサスにコアを置く効果（BSC18-040-2）も盤面の変化として数える
+        for (const nx of p.field.nexuses) parts.push(JSON.stringify(nx))
+        // 合体中のブレイヴも数える（合体時の効果の置き先になる）
+        for (const br of p.field.combinedBraves) parts.push(JSON.stringify(br))
     }
     parts.push(JSON.stringify(s.battle))
+    parts.push(JSON.stringify(s.timedEffects))
+    parts.push(String(s.endAttackStepAfterBattle))
     return parts.join("|")
 }
 
@@ -90,21 +102,40 @@ function pickSubjectCard(entry: Record<string, unknown>, exclude: string): CardR
     const wantFams = typeof fam === "string" ? [fam] : Array.isArray(fam) ? (fam as string[]) : []
     const nm = sf["nameContains"] ?? entry["nameIncludes"]
     const wantNames = typeof nm === "string" ? [nm] : Array.isArray(nm) ? (nm as string[]) : []
+    const wantExactName = sf["nameIs"] as string | undefined
     const col = sf["color"] ?? entry["colorFilter"]
     const wantColors = typeof col === "string" ? [col] : Array.isArray(col) ? (col as string[]) : []
-    const kw = (sf["keyword"] ?? entry["keywordFilter"]) as string | undefined
+    const rawKw = sf["keyword"] ?? entry["keywordFilter"]
+    const kw = (Array.isArray(rawKw) ? rawKw[0] : rawKw) as string | undefined
     const costFilter = (sf["cost"] ?? entry["costFilter"]) as Record<string, unknown> | undefined
     const maxCost = costFilter?.["max"] as number | undefined
+    const actJson = JSON.stringify(entry["action"] ?? {})
+    // ブレイヴ合体（combineOwnBrave）や合体ブレイヴ数参照（selfBraveCount）は合体条件を満たすコストの主体を選ぶ
+    const minCost = (costFilter?.["min"] as number | undefined) ?? (actJson.includes('"type":"combineOwnBrave"') || actJson.includes('"selfBraveCount"') ? 4 : undefined)
+    const inCosts = costFilter?.["in"] as number[] | undefined
+    const wantTeam = sf["team"] as string | undefined
+    // subjectFilter.kinds がスピリットを含まないときは、その種別の札を主体にする（BS30-023-1 はアルティメット限定）
+    const kinds = sf["kinds"] as string[] | undefined
+    const wantTypes = kinds !== undefined && !kinds.includes("spirit") ? kinds : ["spirit"]
+    // subjectFilter.maxBp があるときは Lv1 の BP がそれ以下の札を主体にする（置くコア数も Lv1 に合わせる）
+    const maxBp = sf["maxBp"] as number | undefined
+    const minColors = sf["minColors"] as number | undefined
     return CARDS.find(
         (c) =>
-            c.type === "spirit" &&
+            wantTypes.includes(c.type ?? "") &&
+            (maxBp === undefined || (c.levels?.[0]?.bp ?? 999999) <= maxBp) &&
+            (minColors === undefined || (c.colors ?? []).length >= minColors) &&
             c.cardId !== exclude &&
             (wantFams.length === 0 || wantFams.some((f) => (c.family ?? []).includes(f))) &&
             (wantNames.length === 0 || wantNames.some((n) => c.name.includes(n))) &&
+            (wantExactName === undefined || c.name === wantExactName) &&
             (wantColors.length === 0 || wantColors.some((x) => (c.colors ?? []).includes(x))) &&
             // ラベルだけのキーワード（【連鎖】など）は、宣言でなく効果エントリの keyword ラベルで持つ
             (kw === undefined || (c.effects ?? []).some((e) => e["keyword"] === kw && (e["kind"] === "keyword" || LABELED_KEYWORDS.has(kw as Keyword)))) &&
-            (maxCost === undefined || (c.cost ?? 99) <= maxCost),
+            (maxCost === undefined || (c.cost ?? 99) <= maxCost) &&
+            (minCost === undefined || (c.cost ?? 0) >= minCost) &&
+            (inCosts === undefined || inCosts.includes(c.cost ?? -1)) &&
+            (wantTeam === undefined || (c.team ?? []).includes(wantTeam)),
     )
 }
 
@@ -130,54 +161,494 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
 
             // 主体を置く側を決める。**「どちらかのスピリットが〜」（any…）で『相手のターン』**なら
             // 主体は相手のスピリット（自分の駒を主体にすると永久に条件を満たさない）
-            const subjectPid: PlayerId = event.startsWith("any") && entry["turn"] === "opponent" ? "p2" : "p1"
-            const subject = put(s, subjectPid, subjectCard, coresFor(subjectCard, topLevel(subjectCard)))
+            // subjectSide:"opponent" の「どちらかの〜」（any…）は主体が相手の駒（BS30-023-1）
+            const subjectPid: PlayerId =
+                // subjectBlockingSelf（SD29-X01-3）は主体が今のバトルのブロッカー＝相手の駒
+                entry["subjectBlockingSelf"] === true ||
+                (event.startsWith("any") && (entry["turn"] === "opponent" || entry["subjectSide"] === "opponent"))
+                    ? "p2"
+                    : "p1"
+            const subjectMaxBp = ((entry["subjectFilter"] ?? {}) as Record<string, unknown>)["maxBp"] as number | undefined
+            const subject = put(s, subjectPid, subjectCard, coresFor(subjectCard, subjectMaxBp !== undefined ? 1 : topLevel(subjectCard)))
             // 「疲労したとき」は解決時に主語が疲労状態であることを確かめる（#537）。実際の疲労と同じく、主語を疲労させておく
             if (/Exhausted/.test(event)) subject.isRested = true
+            // subjectFilter.summonedBy（【オンステージ】で召喚されたとき等）は主体の召喚経路に合わせる
+            const wantSummonedBy = ((entry["subjectFilter"] ?? {}) as Record<string, unknown>)["summonedBy"] as string | undefined
+            if (wantSummonedBy !== undefined) subject.summonedBy = wantSummonedBy
+            // combineOwnBrave（BSC23-X01-e2）は合体できる自分のブレイヴを場に置き、selfBraveCount（BSC23-X01-e3）は主体にブレイヴを合体させておく
+            const entryActJson = JSON.stringify(entry["action"] ?? {})
+            if (entryActJson.includes('"type":"combineOwnBrave"')) {
+                const braveCard = CARDS.find((c) => c.type === "brave" && (c.effects ?? []).length === 0 && (c.braveCondition?.minCost ?? 0) <= (subjectCard.cost ?? 0))
+                if (braveCard) put(s, "p1", braveCard, coresFor(braveCard, 1))
+            }
+            if (entryActJson.includes('"selfBraveCount"') || ((entry["subjectFilter"] ?? {}) as Record<string, unknown>)["combined"] === true) {
+                const braveCard =
+                    CARDS.find((c) => c.type === "brave" && (c.effects ?? []).length === 0 && (c.braveCondition?.minCost ?? 0) <= (subjectCard.cost ?? 0)) ??
+                    CARDS.find((c) => c.type === "brave")
+                if (braveCard) {
+                    const brave = createInstance(braveCard.cardId, s.turn, 0)
+                    s.players[subjectPid].field.combinedBraves.push(brave)
+                    subject.braveRefs = [{ slot: "single", instanceId: brave.instanceId }]
+                    refreshLevelAsOverrides(s)
+                }
+            }
+            // subjectFilter.hasSoulCore（ソウルコアが置かれている自分のスピリットが〜）は主体の上にソウルコアを置く
+            if (((entry["subjectFilter"] ?? {}) as Record<string, unknown>)["hasSoulCore"] === true) {
+                enableSoulCore(s)
+                subject.soulCoreOn = true
+                s.players[subjectPid].soulCore = { zone: "instance", instanceId: subject.instanceId }
+            }
             // ライフを減らしておく（「ライフが5になるように置く」系は満タンだと何も起きない）
             s.players.p1.life = 2
             s.players.p2.life = 2
             // 相手に2体（1体は疲労状態）。破壊・疲労・コア除去の対象になる
             const foe = CARDS.find((c) => c.type === "spirit" && (c.effects ?? []).length === 0 && (c.cost ?? 99) <= 3)!
             put(s, "p2", foe, coresFor(foe, 1))
-            put(s, "p2", foe, coresFor(foe, 1)).isRested = true
+            const restedFoe = put(s, "p2", foe, coresFor(foe, 1))
+            restedFoe.isRested = true
+            // partnerFilter がアルティメット限定（「相手のアルティメットにブロックされたとき」BS31-005-3 等）は、
+            // 相手役もアルティメットでないと partnerFilter に合わず永久に発揮しない
+            let partnerId: string | undefined
+            // 破壊対象が疲労状態限定（BS32-017-2）のときは、誘発に渡す相手も疲労状態の駒にする。
+            // 回復状態の駒を渡すと destroy が明示ターゲットとして読み、filter に合わず何も起きない
+            // （本番の ownSpiritDestroyed は対象を渡さないので、候補から疲労状態を選ぶ）
+            if (JSON.stringify(entry["action"] ?? {}).includes('"type":"destroy"') && JSON.stringify(entry["action"] ?? {}).includes('"rested":true')) {
+                partnerId = restedFoe.instanceId
+            }
+            const partnerKinds = ((entry["partnerFilter"] ?? {}) as Record<string, unknown>)["kinds"] as string[] | undefined
+            if (partnerKinds !== undefined && !partnerKinds.includes("spirit") && partnerKinds.includes("ultimate")) {
+                const ult = CARDS.find((c) => c.type === "ultimate")
+                if (ult) partnerId = put(s, "p2", ult, coresFor(ult, 1)).instanceId
+            }
             // action が系統を指定していれば、その駒を自分側にも置く（コスト・対象用）
             const actFams = new Set<string>()
             collectFamilies(entry["action"], actFams)
+            let actFamInst: ReturnType<typeof createInstance> | undefined
             for (const f of actFams) {
                 const helper = CARDS.find((c) => c.type === "spirit" && (c.family ?? []).includes(f))
                 if (helper) {
-                    put(s, "p1", helper, coresFor(helper, topLevel(helper)))
+                    const placed = put(s, "p1", helper, coresFor(helper, topLevel(helper)))
+                    actFamInst ??= placed
                     // 手札から召喚する効果は、手札に候補が無いと何も起きない
                     if ((entry["action"] as Record<string, unknown> | undefined)?.["from"] === "hand") s.players.p1.hand.push(helper.cardId)
+                    // 手元のみ／トラッシュからも召喚する効果（BSC18-035-3・BS34-X02）は、トラッシュにも候補を置く
+                    if ((entry["action"] as Record<string, unknown> | undefined)?.["alsoFrom"] === "trash" || (entry["action"] as Record<string, unknown> | undefined)?.["from"] === "trash") s.players.p1.trashCards.push(helper.cardId)
+                }
+            }
+            // 手札から召喚する効果は、系統指定が無くても手札に候補が無いと何も起きない
+            // （初期手札はシャッフル任せで、BSC16-035-e2 が時々「動かなかった」に入っていた）
+            const hasHandSummon = (node: unknown): boolean => {
+                if (Array.isArray(node)) return node.some(hasHandSummon)
+                if (node === null || typeof node !== "object") return false
+                const o = node as Record<string, unknown>
+                if (o["type"] === "summon" && o["from"] === "hand") return true
+                return Object.values(o).some(hasHandSummon)
+            }
+            if (hasHandSummon(entry["action"])) s.players.p1.hand.push(foe.cardId)
+            // moveCards from:"hand" pick.team（BSC23-032-2）は、そのチームでコスト条件に合うカードを手札に置く
+            const teamPick = JSON.stringify(entry["action"] ?? {}).match(/"from":"hand"[^}]*"team":"([^"]+)"/)
+            if (teamPick) {
+                const maxCost = Number(JSON.stringify(entry["action"] ?? {}).match(/"cost":\{"max":(\d+)\}/)?.[1] ?? 99)
+                const cand = CARDS.find((c) => c.type === "spirit" && (c.team ?? []).includes(teamPick[1]!) && (c.cost ?? 99) <= maxCost)
+                if (cand) s.players.p1.hand.push(cand.cardId)
+            }
+            // 手札/手元からバーストをセットする効果は、手札にバースト持ちが無いと払えない
+            if (JSON.stringify(entry["action"] ?? {}).includes('"type":"setBurstFromHand"')) {
+                const burstCard = CARDS.find((c) => (c.effects ?? []).some((e) => e["kind"] === "burst"))
+                if (burstCard) s.players.p1.hand.push(burstCard.cardId)
+                if (JSON.stringify(entry["action"] ?? {}).includes('"from":"trash"')) {
+                    s.players.p1.trashCores = Math.max(s.players.p1.trashCores, 2)
                 }
             }
             const anyNexus = CARDS.find((c) => c.type === "nexus")!
             putNexus(s, "p1", anyNexus, coresFor(anyNexus, 1))
+            // 相手のネクサスを破壊する効果（BS31-085-1 等）は相手側にもネクサスを置く
+            if (JSON.stringify(entry["action"] ?? {}).includes('"nexus":"only"')) putNexus(s, "p2", anyNexus, coresFor(anyNexus, 1))
+            // 【連鎖】の条件（ownColorSymbols）が action にあれば、その色のシンボルを持つ駒を置く
+            // （BS30-017-2。条件を満たさないと if が不成立で盤面が動かない）
+            const rensaColors = new Set<string>()
+            const collectRensaColors = (node: unknown): void => {
+                if (Array.isArray(node)) return node.forEach(collectRensaColors)
+                if (node === null || typeof node !== "object") return
+                for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+                    if (k === "ownColorSymbols" && typeof v === "string") rensaColors.add(v)
+                    collectRensaColors(v)
+                }
+            }
+            collectRensaColors(entry["action"])
+            for (const color of rensaColors) {
+                const helper = CARDS.find((c) => c.type === "spirit" && ((c as { symbol?: string[] }).symbol ?? []).includes(color))
+                if (helper) put(s, "p1", helper, coresFor(helper, 1))
+            }
 
             // 発生源を用意する（マジックは場に置けないので「このターンの間だけ貸す」）
+            let sourceInst: ReturnType<typeof createInstance> | undefined
+            // バトルで発生源として見る個体（合体中のブレイヴが発生源ならホスト）
+            let sourceBattleInst: ReturnType<typeof createInstance> | undefined
             if (src.type === "magic") {
                 resolveAction(s, "p1", null, { type: "lendSelfThisTurn" }, undefined,
                     (src.colors ?? ["blue"]) as Color[], "magic", undefined, undefined, src.cardId)
             } else if (src.type === "nexus") {
-                putNexus(s, "p1", src, coresFor(src, activeLevel(src, entry)))
+                sourceInst = putNexus(s, "p1", src, coresFor(src, activeLevel(src, entry)))
+                sourceBattleInst = sourceInst
+            } else if (entry["whileCombined"] === true && src.type === "brave") {
+                // 合体時の効果（BS31-082-2 等）は、合体していないと発揮しない。
+                // 合体条件のコストを満たす効果なしスピリットをホストにして合体させる。
+                // ホストのコア数はブレイヴ側の有効Lvのコア数に合わせる（合体中のLvはホストのコア数で決まる）
+                const hostCard = CARDS.find(
+                    (c) => c.type === "spirit" && (c.effects ?? []).length === 0 && (c.cost ?? 0) >= (src.braveCondition?.minCost ?? 0),
+                )!
+                const host = put(s, "p1", hostCard, coresFor(src, activeLevel(src, entry)))
+                sourceInst = createInstance(src.cardId, s.turn, 0)
+                s.players.p1.field.combinedBraves.push(sourceInst)
+                host.braveRefs = [{ slot: "single", instanceId: sourceInst.instanceId }]
+                refreshLevelAsOverrides(s)
+                sourceBattleInst = host
             } else {
-                put(s, "p1", src, coresFor(src, activeLevel(src, entry)))
+                sourceInst = put(s, "p1", src, coresFor(src, activeLevel(src, entry)))
+                sourceBattleInst = sourceInst
+                if (entry["whileCombined"] === true) {
+                    // 発生源がスピリット／アルティメット側の合体時も、ブレイヴを合体させないと発揮しない
+                    const braveCard = CARDS.find(
+                        (c) => c.type === "brave" && (c.effects ?? []).length === 0 && (c.braveCondition?.minCost ?? 0) <= (src.cost ?? 0),
+                    )
+                    if (braveCard) {
+                        const brave = createInstance(braveCard.cardId, s.turn, 0)
+                        s.players.p1.field.combinedBraves.push(brave)
+                        sourceInst.braveRefs = [{ slot: "single", instanceId: brave.instanceId }]
+                        refreshLevelAsOverrides(s)
+                    }
+                }
+            }
+            // eventTargetIsSelf（「このスピリットが〜したとき」）は主体が発生源自身でないと発火しない
+            // action 内／condition の selfHasSoulCore（発生源にソウルコアが置かれている間〜。BS31-CP01-1）と、
+            // 発生源のソウルコアを払う moveSoulCore from:"self"/"field"（BS31-070-2・BS34-015-1）は発生源にソウルコアを置く
+            if (sourceInst && (JSON.stringify(entry["action"] ?? {}).includes('"selfHasSoulCore":true') || JSON.stringify(entry["condition"] ?? {}).includes('"selfHasSoulCore":true') || (JSON.stringify(entry["action"] ?? {}).includes('"type":"moveSoulCore"') && (JSON.stringify(entry["action"] ?? {}).includes('"from":"self"') || JSON.stringify(entry["action"] ?? {}).includes('"from":"field"'))))) {
+                enableSoulCore(s)
+                s.players.p1.soulCore = { zone: "instance", instanceId: sourceInst.instanceId }
+                sourceInst.soulCoreOn = true
+            } else if (JSON.stringify(entry["action"] ?? {}).includes('"type":"moveSoulCore"')) {
+                enableSoulCore(s)
+            }
+            // condition selfLinedUp（N9・BSC23-032-2）は発生源に並べられた印を付ける
+            if (sourceInst && JSON.stringify(entry["condition"] ?? {}).includes('"selfLinedUp":true')) sourceInst.linedUpUntilAttackEnd = true
+            // condition ownCoresTotalAtLeast（フィールド/リザーブ/トラッシュのコア合計。BS32-XX01-2）は、足りるだけリザーブに置く
+            const coresNeeded = (entry["condition"] as { ownCoresTotalAtLeast?: number } | undefined)?.ownCoresTotalAtLeast
+            if (coresNeeded !== undefined) s.players.p1.reserve = Math.max(s.players.p1.reserve, coresNeeded)
+            // placeCores from:"trash"（BS33-060-1）はトラッシュにコアが無いと何も動かない
+            if (JSON.stringify(entry["action"] ?? {}).includes('"type":"placeCores"') && JSON.stringify(entry["action"] ?? {}).includes('"from":"trash"')) {
+                s.players.p1.trashCores = Math.max(s.players.p1.trashCores, 2)
+            }
+            // condition soulCoreIn（ソウルコアがリザーブ/トラッシュ/フィールドにある間。BS33-062-1）は、その場所にソウルコアを置く
+            const soulIn = (entry["condition"] as { soulCoreIn?: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } } | undefined)?.soulCoreIn
+            if (soulIn !== undefined) {
+                enableSoulCore(s)
+                const scPid: PlayerId = soulIn.whose === "own" ? "p1" : "p2"
+                if (soulIn.zone === "field") {
+                    const inst = s.players[scPid].field.spirits[0] ?? sourceInst
+                    if (inst) {
+                        s.players[scPid].soulCore = { zone: "instance", instanceId: inst.instanceId }
+                        inst.soulCoreOn = true
+                    }
+                } else {
+                    s.players[scPid].soulCore = { zone: soulIn.zone }
+                }
+            }
+            // action 内の count:"opponentTrashCards"（BS33-XX02-2）は、必要な枚数だけ相手トラッシュにカードを置く
+            const oppTrashMatch = JSON.stringify(entry["action"] ?? {}).match(/"count":"opponentTrashCards"[^}]*"atLeast":(\d+)/)
+            if (oppTrashMatch) {
+                const need = Number(oppTrashMatch[1])
+                while (s.players.p2.trashCards.length < need) s.players.p2.trashCards.push(foe.cardId)
+            }
+            // 「回復する」効果は発生源が疲労していないと盤面が動かない（BSC16-021-3）
+            if (sourceInst && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) sourceInst.isRested = true
+            // ネクサスが発生源で自分のスピリット/アルティメットを回復する効果（BS34-063-1）は、
+            // 自分側に疲労したスピリットが無いと盤面が動かない
+            if (src.type === "nexus" && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) {
+                const restedOwn = actFamInst ?? s.players.p1.field.spirits[0] ?? put(s, "p1", foe, coresFor(foe, 1))
+                restedOwn.isRested = true
+            }
+            // ソウルコアの置き先そのものを回復させる形（paidDestination。BS32-067-2）は、
+            // 置き先になる自分の疲労スピリットが要る
+            if (JSON.stringify(entry["action"] ?? {}).includes('"paidDestination":true')) {
+                put(s, "p1", foe, coresFor(foe, 1)).isRested = true
+            }
+            // 主体自身が回復する形（「ブロックされたとき回復する」BSC18-013-3・バトル終了時/勝利時回復 BS34-021-2/025-2）は、主体も疲労させておく
+            // （実際のアタック/ブロックでは参加者は疲労している）。コストに removeCores target:"self" がある場合は消滅しないコア数を持たせる
+            if ((event === "ownSpiritBlocked" || event === "ownSpiritBattleEnded" || event === "ownSpiritBattleWon") && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) {
+                subject.isRested = true
+                const rmMatch = JSON.stringify(entry["action"] ?? {}).match(/"type":"removeCores"[^}]*"target":"self"[^}]*"count":(\d+)/)
+                if (rmMatch) subject.cores = Math.max(subject.cores, Number(rmMatch[1]) + 1)
+            }
+            // action 内の ownSpirits.nameIs（BS34-021-2・025-2）は、指定名のカードを自分の場に置く
+            const ownNameMatch = JSON.stringify(entry["action"] ?? {}).match(/"ownSpirits":\{[^}]*"nameIs":"([^"]+)"/)
+            if (ownNameMatch) {
+                const named = CARDS.find((c) => c.name === ownNameMatch[1] && (c.type === "spirit" || c.type === "ultimate"))
+                if (named) {
+                    const inst = createInstance(named.cardId, s.turn, coresFor(named, 1))
+                    if (named.type === "ultimate") s.players.p1.field.ultimates.push(inst)
+                    else s.players.p1.field.spirits.push(inst)
+                    refreshLevelAsOverrides(s)
+                }
+            }
+            // selfOnly（「このスピリットが〜したとき」）も主体は発生源自身（eventTargetIsSelf と同じ）。
+            // 発生源のソウルコアを払う moveSoulCore from:"self"（BS31-070-2）も、self が発生源でないと払えない
+            // （本番の opponentDeckMilled は主体を渡さないので self は発生源になる）。
+            // ただし selfMode:"source" は self が発生源に寄るので、主体は出来事の主体のまま（BS32-067-2）
+            const fireSubject = (entry["eventTargetIsSelf"] === true || entry["selfOnly"] === true || (entry["selfMode"] !== "source" && JSON.stringify(entry["action"] ?? {}).includes('"type":"moveSoulCore"') && JSON.stringify(entry["action"] ?? {}).includes('"from":"self"'))) && sourceInst !== undefined ? { pid: "p1" as PlayerId, inst: sourceInst } : { pid: subjectPid, inst: subject }
+            // soulCorePlaced で主体が発生源自身なら、置かれたソウルコアも発生源の上に置いておく（BS31-008-2）
+            if (event === "soulCorePlaced" && entry["selfOnly"] === true && sourceInst !== undefined) {
+                enableSoulCore(s)
+                s.players.p1.soulCore = { zone: "instance", instanceId: sourceInst.instanceId }
+                sourceInst.soulCoreOn = true
+            }
+            if (/Exhausted/.test(event)) fireSubject.inst.isRested = true
+            // 「【マイユニット】で並べたとき」（BSC18）は並べたスピリットを渡す。myUnitPartnerIsSelf は発生源自身、
+            // myUnitPartnerFilter は名前（または系統）の合う駒を自分の場に置いてそれを渡す
+            let myUnitInfo: { keyword: "myUnit"; myUnitPartners: string[] } | undefined
+            if (entry["keywordActivatedFilter"] === "myUnit") {
+                const want = entry["myUnitPartnerFilter"] as { nameIncludes?: string; family?: string } | undefined
+                const partnerCard = want !== undefined
+                    ? CARDS.find((c) => c.type === "spirit" && (want.nameIncludes === undefined || c.name.includes(want.nameIncludes)) && (want.family === undefined || (c.family ?? []).includes(want.family)))
+                    : undefined
+                const partner = entry["myUnitPartnerIsSelf"] === true ? sourceInst : partnerCard ? put(s, "p1", partnerCard, coresFor(partnerCard, 1)) : undefined
+                // 並べた相手を問わない形（BSC18-040-2「【マイユニット】を発揮したとき」）も keyword は渡す
+                myUnitInfo = { keyword: "myUnit", myUnitPartners: [(partner ?? subject).instanceId] }
             }
             refreshLevelAsOverrides(s)
             s.battle = {
-                attackerInstanceId: subject.instanceId,
-                blockerInstanceId: s.players.p2.field.spirits[0]?.instanceId ?? null,
+                // duringSelfAttack（『このスピリットのアタック時』限定）は発生源自身がアタッカー。
+                // subjectBlockingSelf（SD29-X01-3）も発生源自身がアタッカーで、主体がそのブロッカー。
+                // condition selfInBattle／selfIsAttacking（『このスピリットのバトル時』にマジックを使ったとき等）も発生源自身（合体中のブレイヴならホスト）がアタッカーでないと発揮しない。
+                // action に attackingOnly かつ系統指定がある効果はその系統の駒をアタッカーにする
+                attackerInstanceId:
+                    (entry["duringSelfAttack"] === true ||
+                        entry["subjectBlockingSelf"] === true ||
+                        entry["condition"] === "selfInBattle" ||
+                        entry["condition"] === "selfIsAttacking") &&
+                    sourceBattleInst !== undefined
+                        ? sourceBattleInst.instanceId
+                        : actFamInst !== undefined && JSON.stringify(entry["action"] ?? {}).includes('"attackingOnly":true')
+                          ? actFamInst.instanceId
+                          : subject.instanceId,
+                blockerInstanceId:
+                    entry["subjectBlockingSelf"] === true
+                        ? subject.instanceId
+                        : (partnerId ?? s.players.p2.field.spirits[0]?.instanceId ?? null),
                 directed: false,
+            }
+
+            // waitingEventSubjects や selfOnly を使う ownNexusDestroyed（BS32-046-1・BS33-067-3）は、破壊待機中のネクサスを用意して渡す
+            let waitingNexusInfo: { eventTargetIds: string[]; pendingDestructionOf?: string } | undefined
+            if (event === "ownNexusDestroyed" && entry["selfOnly"] === true && sourceInst) {
+                sourceInst.waiting = { kind: "destroy", event: "part197-nexus" }
+                waitingNexusInfo = { eventTargetIds: [sourceInst.instanceId], pendingDestructionOf: sourceInst.instanceId }
+            } else if (event === "ownNexusDestroyed" && JSON.stringify(entry["action"] ?? {}).includes('"waitingEventSubjects"')) {
+                const nxCard = CARDS.find((c) => c.type === "nexus" && (c.effects ?? []).length === 0) ?? CARDS.find((c) => c.type === "nexus")
+                const nx = s.players.p1.field.nexuses[0] ?? (nxCard ? putNexus(s, "p1", nxCard, coresFor(nxCard, 1)) : undefined)
+                if (nx) {
+                    nx.waiting = { kind: "destroy", event: "part197-nexus" }
+                    waitingNexusInfo = { eventTargetIds: [nx.instanceId] }
+                }
             }
 
             const before = snapshot(s)
             // 「自分の効果で相手のスピリットを疲労させたとき」は、疲労させた効果の種別（sourceTypes。省略はスピリット）を渡す
-            const causeInfo = event === "opponentSpiritExhaustedByOwnSpiritEffect"
-                ? { causeType: ((entry["sourceTypes"] as string[] | undefined)?.[0] ?? "spirit") as never }
+            // opponentUTriggerPlaced は、placedPick に合う札が自分のトラッシュに置かれた場面を組む（BS30-021-2）
+            let placedInfo: { uTriggerPlacedCardIds: string[] } | undefined
+            if (event === "opponentUTriggerPlaced") {
+                const pp = (entry["placedPick"] ?? {}) as Record<string, unknown>
+                const placedTypes = (pp["cardType"] as string[] | string | undefined) ?? ["spirit"]
+                const placedCard = CARDS.find(
+                    (c) =>
+                        (Array.isArray(placedTypes) ? placedTypes : [placedTypes]).includes(c.type ?? "") &&
+                        (pp["color"] === undefined || (c.colors ?? []).includes(pp["color"] as string)) &&
+                        (pp["family"] === undefined || (c.family ?? []).includes(pp["family"] as string)),
+                )
+                if (placedCard) {
+                    s.players.p1.trashCards.push(placedCard.cardId)
+                    placedInfo = { uTriggerPlacedCardIds: [placedCard.cardId] }
+                }
+            }
+            // byOpponentOnly／byOpponentEffectOnly／byOpponentSpiritEffectOnly（BS30-012-2 等）は
+            // 「相手によって破壊された」材料が無いと発火しない。直接発火の場面でもその材料を渡す
+            const destroyCause = (entry["byOpponentOnly"] === true || entry["byOpponentEffectOnly"] === true || entry["byOpponentSpiritEffectOnly"] === true)
+                ? { byOpponentEffect: true, bySpiritEffect: true }
+                : entry["byOpponentVanishOnly"] === true
+                  ? { vanishedByOpponent: true }
+                  : entry["byKagemushaEffect"] === true
+                    ? { byKagemushaEffect: true }
+                    : undefined
+            // ownLifeDamaged／ownLifeLost は減ったライフの数を渡す（draw countCounter:"lifeReducedThisEvent" と
+            // condition lifeReducedAtLeast が読む。BS24-090・BSC19-042-2・BS31-089-1）
+            // opponentSpiritBpReachedZero は原因（発生源自身の効果）と「ターンで初めて」の材料を渡す（BSC16-029-2）
+            const bpZeroInfo = event === "opponentSpiritBpReachedZero"
+                ? { ...(sourceInst ? { sourceInstanceId: sourceInst.instanceId } : {}), firstZeroIds: [fireSubject.inst.instanceId], eventTargetIds: [fireSubject.inst.instanceId] }
                 : undefined
-            fireFieldEventTriggers(s, "p1", event as never, { pid: subjectPid, inst: subject }, undefined,
-                s.players.p2.field.spirits[0]?.instanceId, undefined, causeInfo)
+            const causeInfo0 = bpZeroInfo ?? (event === "ownLifeDamaged" || event === "ownLifeLost"
+                ? { lifeReduced: 2, ...(entry["byOpponentEffectOnly"] === true ? { lifeLossCause: { pid: "p2" as PlayerId, kind: "effect" as const } } : {}) }
+                : event === "opponentSpiritExhaustedByOwnSpiritEffect" || (event === "opponentDrewByEffect" && entry["sourceTypes"] !== undefined)
+                ? { causeType: ((entry["sourceTypes"] as string[] | undefined)?.[0] ?? "spirit") as never }
+                : entry["refreshSourceTypeFilter"] !== undefined
+                ? { refreshSourceType: ((entry["refreshSourceTypeFilter"] as string[])[0] ?? "spirit") as never }
+                // causedByOwnEffect（自分の効果で疲労したとき。BS32-XX01-2）は、自分のスピリットの効果を原因に渡す
+                : entry["causedByOwnEffect"] !== undefined
+                  ? { causePid: "p1" as PlayerId, causeType: "spirit" as never }
+                // exhaustedBy（BS30-039-1【強襲】で疲労したとき）は疲労の原因を渡す
+                : entry["exhaustedBy"] !== undefined
+                  ? { cause: entry["exhaustedBy"] as never }
+                  : placedInfo)
+            const causeInfo1 = destroyCause ? { ...causeInfo0, ...destroyCause } : causeInfo0
+            // ownKeywordActivated は発揮したキーワードを渡す（keywordActivatedFilter の絞り込み。BS33-021-2 ソウルドライブ）
+            const keywordInfo = entry["keywordActivatedFilter"] !== undefined && entry["keywordActivatedFilter"] !== "myUnit"
+                ? { keyword: entry["keywordActivatedFilter"] as never }
+                : undefined
+            // ownBurstActivated／opponentBurstActivated の burstColor（条件・if の両方。BS33-025-2）と
+            // burstActivatedVia（BS34-065-1）は発動したバーストの情報を渡す
+            const burstCond = entry["condition"] as { burstColor?: string; burstActivatedVia?: "kido"; sourceType?: string } | undefined
+            const burstColorOf = burstCond?.burstColor
+                ?? (JSON.stringify(entry["action"] ?? {}).match(/"burstColor":"(\w+)"/)?.[1])
+            const burstInfo =
+                burstColorOf !== undefined || burstCond?.burstActivatedVia !== undefined
+                    ? {
+                          ...(burstColorOf !== undefined ? { burstColors: [burstColorOf] as never } : {}),
+                          ...(burstCond?.burstActivatedVia !== undefined ? { burstActivatedVia: burstCond.burstActivatedVia } : {}),
+                          ...(burstCond?.sourceType !== undefined ? { burstActivatedByType: burstCond.sourceType as never } : {}),
+                      }
+                    : undefined
+            const dbe = entry["destroyedByOwnEffect"] as { sourceType?: string; sourceTypes?: string[]; sourceFamily?: string | string[] } | undefined
+            const dbeWant = dbe?.sourceTypes?.[0] ?? dbe?.sourceType
+            const destroyedByOwnEffectInfo = dbe !== undefined
+                ? {
+                      byOwnEffect: true as const,
+                      ownEffectSourceType: (dbeWant === "accel" ? "spirit" : dbeWant ?? "spirit") as never,
+                      ...(dbeWant === "accel" ? { ownEffectUsedVia: "accel", causeUsedVia: "accel" } : {}),
+                      ...(dbe.sourceFamily !== undefined
+                          ? { ownEffectSourceFamilies: Array.isArray(dbe.sourceFamily) ? dbe.sourceFamily : [dbe.sourceFamily] }
+                          : {}),
+                  }
+                : undefined
+            const causeInfo2 = { ...(myUnitInfo ? { ...causeInfo1, ...myUnitInfo } : causeInfo1), ...(keywordInfo ?? {}), ...(burstInfo ?? {}), ...(destroyedByOwnEffectInfo ?? {}) }
+            // killerFilter（opponentSpiritDestroyed で破壊した自分の個体を絞る。BS31-085-2）は条件に合う自分の個体を置いて渡す
+            let killerInfo: { killerPid: PlayerId; killerInstanceId: string; sourceInstanceId?: string } | undefined
+            if (entry["killerFilter"] !== undefined) {
+                const kf = entry["killerFilter"] as Record<string, unknown>
+                const kCol = kf["color"] as string | undefined
+                const kKinds = (kf["kinds"] as string[] | undefined) ?? ["spirit"]
+                const killerCard = CARDS.find(
+                    (c) => kKinds.includes(c.type ?? "") && (kCol === undefined || (c.colors ?? []).includes(kCol)),
+                )
+                if (killerCard) {
+                    const killerInst = put(s, "p1", killerCard, coresFor(killerCard, 1))
+                    killerInfo = { killerPid: "p1", killerInstanceId: killerInst.instanceId }
+                }
+            }
+            if (entry["killerIsSelf"] === true && sourceInst) {
+                // ownSpiritDestroyed 側は破壊の発生源個体（sourceInstanceId）で突合する（BSC24-010-2）
+                killerInfo = { killerPid: "p1", killerInstanceId: sourceInst.instanceId, sourceInstanceId: sourceInst.instanceId }
+            }
+            const paidSoulInfo = JSON.stringify(entry["action"] ?? {}).includes('"paidWithSoulCore":true') ? { paidWithSoulCore: true } : undefined
+            // firstSummonOfTurn（そのターンの最初の召喚のときだけ。BS31-091-1）は、その引数を立てて発火する
+            const firstSummonInfo = entry["firstSummonOfTurn"] === true ? { firstSummonOfTurn: true } : undefined
+            const fromHandInfo = entry["fromHandOnly"] === true ? { fromHand: true } : undefined
+            const summonedFromInfo = entry["summonedFrom"] !== undefined ? { summonedFrom: entry["summonedFrom"] as never } : undefined
+            let vanishInfo: { vanishEvent: string } | undefined
+            if (event === "anySpiritVanished" || event === "opponentSpiritVanished") {
+                fireSubject.inst.waiting = { kind: "vanish", event: "part197-vanish", levelAtVanish: 1 }
+                vanishInfo = { vanishEvent: "part197-vanish" }
+            }
+            // soulCorePlaced は持ち主・置き先・原因を引数で渡す（soulCorePlacedBy／soulCorePlacedTo／bySelfEffectOnly の絞り込み。BS31-008-2・BSC22-113-1）
+            const soulPlacedInfo = event === "soulCorePlaced"
+                ? {
+                      soulCoreOwnerPid: "p1" as PlayerId,
+                      soulCoreTo: (entry["soulCorePlacedTo"] as "instance" | "reserve" | "trash" | undefined) ?? "instance",
+                      soulCoreBy: (entry["soulCorePlacedBy"] as "awaken" | "effect" | "manual" | undefined) ?? "effect",
+                      ...(entry["bySelfEffectOnly"] === true && sourceInst !== undefined ? { sourceInstanceId: sourceInst.instanceId } : {}),
+                  }
+                : undefined
+            // opponentDeckMilled（BS31-068-2 等）は自分の効果による破棄・破棄カード（milledPick）・発生源（millSourceFilter）を渡す
+            let millInfo: { byOwnEffect: true; byOnAttackEffect: true; milledCardIds?: string[]; sourceInstanceId?: string } | undefined
+            if (event === "opponentDeckMilled") {
+                const mp = entry["milledPick"] as Record<string, unknown> | undefined
+                let milledIds: string[] | undefined
+                if (mp !== undefined) {
+                    const mTypes = mp["cardType"] as string[] | string | undefined
+                    const mCard = CARDS.find(
+                        (c) =>
+                            (mTypes === undefined || (Array.isArray(mTypes) ? mTypes : [mTypes]).includes(c.type ?? "")) &&
+                            (mp["color"] === undefined || (c.colors ?? []).includes(mp["color"] as string)) &&
+                            (mp["family"] === undefined || (c.family ?? []).includes(mp["family"] as string)),
+                    )
+                    if (mCard) milledIds = [mCard.cardId]
+                }
+                let srcId = sourceInst?.instanceId
+                if (entry["millSourceFilter"] !== undefined) {
+                    const mf = entry["millSourceFilter"] as Record<string, unknown>
+                    const mFams = mf["family"] as string[] | string | undefined
+                    const mKinds = (mf["kinds"] as string[] | undefined) ?? ["spirit"]
+                    const srcCard = CARDS.find(
+                        (c) =>
+                            mKinds.includes(c.type ?? "") &&
+                            (mf["color"] === undefined || (c.colors ?? []).includes(mf["color"] as string)) &&
+                            (mFams === undefined || (Array.isArray(mFams) ? mFams : [mFams]).some((f) => (c.family ?? []).includes(f))),
+                    )
+                    if (srcCard) {
+                        const inst = put(s, "p1", srcCard, coresFor(srcCard, 1))
+                        inst.isRested = true
+                        srcId = inst.instanceId
+                    }
+                }
+                millInfo = {
+                    byOwnEffect: true,
+                    byOnAttackEffect: true,
+                    ...(milledIds !== undefined ? { milledCardIds: milledIds } : {}),
+                    ...(srcId !== undefined ? { sourceInstanceId: srcId } : {}),
+                }
+            }
+            // ownMagicUsed／opponentMagicUsed は、本番では発火前に lastMagicUsed が記録され、
+            // 使用したマジックと「コストを支払った」ことが引数で渡る（magicPick・paidCostOnly・
+            // maxCostLastMagic が読む。BS31-058-2）。magicPick に合う中でコストの高いマジックを使う
+            if (event === "ownMagicUsed" || event === "opponentMagicUsed") {
+                const mp = (entry["magicPick"] ?? {}) as Record<string, unknown>
+                const mpCost = mp["cost"] as number | { min?: number; max?: number } | undefined
+                const matchesMagicPick = (c: CardRow): boolean =>
+                    (mp["color"] === undefined || (c.colors ?? []).includes(mp["color"] as string)) &&
+                    (mp["family"] === undefined || (c.family ?? []).includes(mp["family"] as string)) &&
+                    (mpCost === undefined ||
+                        (typeof mpCost === "number"
+                            ? c.cost === mpCost
+                            : (mpCost.min === undefined || (c.cost ?? 0) >= mpCost.min) && (mpCost.max === undefined || (c.cost ?? 99) <= mpCost.max)))
+                // magicPick.cardType（BS32-X05-2：スピリットカードをマジックとして使ったとき）は
+                // その種別でマジックとして使えるカード（magicAs 持ち）を使う
+                const magics = mp["cardType"] !== undefined
+                    ? CARDS.filter((c) => c.type === mp["cardType"] && JSON.stringify(c.effects ?? []).includes('"kind":"magicAs"'))
+                    : CARDS.filter((c) => c.type === "magic")
+                const usedMagic = magics.filter(matchesMagicPick).sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0))[0] ?? magics[0]!
+                const caster: PlayerId = event === "ownMagicUsed" ? "p1" : "p2"
+                const magicCard = getCard(usedMagic.cardId)
+                const magicUseId = beginMagicUse(s, caster, usedMagic.cardId)
+                const decision = decideMagicUsedTriggers(s, caster, magicCard, "flash", true, true, true, magicUseId)
+                runMagicUsedTriggers(s, caster, magicCard, decision)
+            } else {
+                const causeInfo3 = killerInfo ? { ...causeInfo2, ...killerInfo } : causeInfo2
+                const causeInfo4 = paidSoulInfo ? { ...causeInfo3, ...paidSoulInfo } : causeInfo3
+                const causeInfo5 = soulPlacedInfo ? { ...causeInfo4, ...soulPlacedInfo } : causeInfo4
+                const causeInfo6 = millInfo ? { ...causeInfo5, ...millInfo } : causeInfo5
+                const causeInfo7 = firstSummonInfo ? { ...causeInfo6, ...firstSummonInfo } : causeInfo6
+                const byAnyEffectInfo = entry["byAnyEffectOnly"] === true ? { causePid: "p2" as const } : undefined
+                const summonedTargetInfo = entry["summonedSpiritAsTarget"] === true ? { sourceInstanceId: fireSubject.inst.instanceId } : undefined
+                const anyHandInfo = event === "anyHandAdded" ? { gainerPid: "p2" as const, handCountAfter: Math.max(s.players.p2.hand.length, Number(entry["handCountAtLeast"] ?? 1)) } : undefined
+                if (event === "anyHandAdded" && anyHandInfo !== undefined) {
+                    while (s.players.p2.hand.length < anyHandInfo.handCountAfter) s.players.p2.hand.push("BS01-002")
+                }
+                const causeInfo8 = { ...causeInfo7, ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}) }
+                if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
+                    const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
+                    s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }
+                }
+                fireFieldEventTriggers(s, "p1", event as never, fireSubject, undefined,
+                    partnerId ?? s.players.p2.field.spirits[0]?.instanceId, event === "opponentHandAdded" || event === "anyHandAdded" ? 1 : undefined, causeInfo8)
+            }
             // 選択待ちは先頭で解消する
             for (let i = 0; i < 20 && s.pendingChoice; i++) {
                 const pc = s.pendingChoice

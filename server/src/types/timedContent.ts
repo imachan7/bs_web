@@ -5,7 +5,7 @@ import { EffectCounter } from "./effectCounter"
 import type { CantRefreshDef } from "./cantRefresh"
 import type { CoresProtectedRule } from "./coresProtected"
 import { Keyword } from "./keyword"
-import { Color, SymbolMark, CardType, ResolvedTargetFilter, TriggerEvent, PlayerRuleDef, ImmuneSource, EffectDef } from "../type"
+import { Color, SymbolMark, CardType, ResolvedTargetFilter, TriggerEvent, PlayerRuleDef, ImmuneSource, EffectDef, PlayerId } from "../type"
 
 // 期間つき継続効果（timedEffect）の内容。bp の amountCounter は、全体ルールでは計算のたびに数え直す（ダークパワーの Q&A）。
 // countOnce は「〜した回数」のように再計算すると意味が変わるカウンタ（lastFunsaiSpirits 等）用：解決時に固定する（旧 selfBuff と同じ）
@@ -13,39 +13,47 @@ export type TimedContent =
     | CantRefreshDef // 寿命 nextRefresh では by:"step"＝次のリフレッシュステップで回復しない
     | { type: "combineLimitBonus"; amount: number } // 合体できるブレイヴの上限数を増やす（combineLimitFor が読む。期間 battle で、バトル後にあふれた分は separateBravesOverLimit が分離する）
     | { type: "cantAttack" }
-    | { type: "effectsDisabled" } // 効果を失い、新たに得ることもない（付与されたキーワードも。instEffectsSuppressed が読む）
+    | { type: "effectsDisabled"; exceptContinuous?: true } // 効果を失い、新たに得ることもない（付与されたキーワードも。instEffectsSuppressed が読む）。exceptContinuous＝継続効果（とキーワード）は失わない。誘発・起動・Uトリガーだけを止める（BS28-082）。読むのは entryActive・fireTrigger・uTrigger・fieldEventTriggers（effectSources／keywordState は読まない）
     | { type: "vanillaAs" } // 効果の記述を持たないスピリットとして扱う（instIsVanilla が読む）
-    | { type: "mustAttack" } // 可能ならば必ずアタックする（期間は turn のみ）
+    | { type: "mustAttack"; targetSelf?: true; targetInstanceId?: string } // 可能ならば必ずアタックする（期間は turn・firstAttack）。targetSelf＝解決時に発生源（合体スピリットならホスト）を targetInstanceId へ束縛し、その個体への指定アタックを強制する（指定先が場を離れた・指定できない間は強制が消える：BSC21-008-1）
     | { type: "canBlockWhileRested" } // 疲労状態でもブロックできる（期間は turn のみ。1体は自分のスピリットから選ぶ）
-    | { type: "opponentMustBlock"; includeUltimate?: true } // このスピリットのアタックに対し、相手は可能ならば必ずブロックする（アタックする側に掛ける。【激突】を与えるのではないので「【激突】を持つ」には数えない）。includeUltimate＝アルティメットにもブロック義務が掛かる
+    | { type: "blockableWhileRested" } // この個体のアタックを、相手は疲労状態のスピリット/アルティメットでもブロックできる（BS35-X03【飛翔】・Q5829・Q5830。「回復状態でないとブロックできない」ルールを変更する効果のため耐性を見ない。期間は battle）
+    | { type: "opponentMustBlock"; includeUltimate?: true; shinGekitotsu?: true } // このスピリットのアタックに対し、相手は可能ならば必ずブロックする（アタックする側に掛ける。【激突】を与えるのではないので「【激突】を持つ」には数えない）。includeUltimate＝アルティメットにもブロック義務が掛かる。shinGekitotsu＝真・激突由来（BS31-004-1 の指定はこの印のある記録と連刃だけに付く。「相手は可能ならブロックする」だけの効果には付けない）
     | { type: "mustBlock" } // 可能ならばブロックしなければならない（期間は battle。その個体でブロックできるなら、ライフで受ける・ほかの個体でブロックは検証で拒否する。26RSD03-007）
     | { type: "grantTrigger"; trigger: TriggerEvent; action: EffectAction; battleRole?: "attacker" | "blocker"; targetFilter?: TargetFilter; optional?: true } // 誘発効果を与える（期間は turn、または自分1体に限り battle。1体は自分のスピリットから選ぶ）。targetFilter＝イベントの相手役（onBlocked ならブロッカー）が合うときだけ発火。optional＝「〜できる」：発火したとき持ち主に発動するかを聞く（2026-11-06 ユーザー確認：任意効果の聞き方に揃える）
     | { type: "grantEntry"; cardId: string; effectId: string } // 別カードの誘発エントリ1つを、この個体の効果として持つ（条件・eventTarget・optional ごと。イリテバンが借りた結果連動型。#505）
     | { type: "grantEntry"; entry: Extract<EffectDef, { kind: "fieldEvent" }> } // 実行時に絞り込みを束縛した fieldEvent エントリを、この個体の効果として持つ
+    | { type: "uTriggerDestroyBpBonus"; amount: number } // そのアルティメット（BS26-004 はスピリット）自身の効果による「BP◯以下を破壊する」（数値の上限）の上限を足す（destroyBpThresholdBonus の期間つき版。SJ14-27-3。アルティメットの破壊効果はUトリガーのヒット効果だけなので、Uトリガーに絞らず self の数値上限の破壊すべてに乗る）
+    | { type: "kindSwitch"; effect: "exhaust" | "bpDestroy" } // このスピリット（合体中のブレイヴ含む）の「相手への疲労効果」「BP破壊効果」の対象をアルティメットに変えられる期間（BS26-053・057。効果ごとの確認は exhaustKindSwitch.ts。「最もBPが高いもの」を破壊する効果は BP破壊効果に入らない：Q20385）
+    | { type: "uTriggerHitReversed" } // そのアルティメットのヒット効果に書かれた「相手」を「自分」と読む（BS26-080）
     | { type: "uTriggerSuppressed" } // そのアルティメット自身のUトリガーを行わない（期間は turn。置かず・ヒットも起きない。SD28-015）
     | { type: "suppressTrigger"; trigger: TriggerEvent } // そのスピリット自身の指定トリガーの効果が発揮されない（期間は turn のみ。onAttack は『合体アタック時』も含む）
-    | { type: "ownAttackStepEffectsDisabled" } // そのスピリットの『自分のアタックステップ』の効果すべてが発揮されない（期間は turn のみ。解決済みの継続効果も止まる＝Q4521。entryActive が読む）
+    | { type: "attackStepEffectsDisabled"; turn: "own" | "opponent" } // そのスピリットの『自分／相手のアタックステップ』（turn で指定）の効果すべてが発揮されない（期間は turn のみ。解決済みの継続効果も止まる＝Q4521。entryActive が読む。BS23-032・BSC16-028-2）
     | { type: "cantBlock" }
     | { type: "braveBpBonusZero" } // 効くのは target.kind:"player" の持ち主の合体スピリット。TimedRecord.sourceInstanceId の発生源が場を離れたら戻る（Q20310・Q20311）
-    | { type: "braveCostZero" } // 合体スピリットのコストからブレイヴ分を引く。期間 effect は効果の解決が終わるまで（Q4418・Q4419）
+    | { type: "braveCostAs"; value: number } // 合体スピリットのコストに足すブレイヴ分を value として扱う。期間 effect は効果の解決が終わるまで（Q4418・Q4419）
     | { type: "bp"; amount: number; amountCounter?: EffectCounter; countOnce?: true }
     | { type: "keyword"; keyword: Keyword; colors?: Color[]; count?: number } // colors＝【装甲】の色。count＝【強襲：N】の N（省略は1）
     | { type: "playerRule"; rule: PlayerRuleDef; activeWhile?: { handAtLeast: number } } // プレイヤーに掛かる「このターンの間」の制約。効くプレイヤーは timedEffect の side。activeWhile＝制限を受ける側の手札がその枚数以上の間だけ効く（毎回判定）
-    | { type: "unblockable"; from?: ResolvedTargetFilter; fromMaxBpSelf?: true; fromLowerLevelSelf?: true; opponentOnly?: true } // 相手のスピリットにブロックされない。from に合う相手からだけ（省くとどの相手からも）。opponentOnly＝効果文が「相手のスピリットに」と陣営を指定している（強制ブロックでアタッカーと同じ陣営の個体には効かない。2026-10-23 ユーザー裁定）。条件つきでも「ブロックされない効果を持つ」に数える（2026-09-25 ユーザー決定）。fromMaxBpSelf＝置く時点の self の実効BP以下の相手からだけ（値は置く時点で固定。26RBS02-X11「そのBP以下の相手のスピリットから」）。fromLowerLevelSelf＝ブロック宣言時点でこの個体より低いLvの相手からだけ
-    | { type: "battleLock"; lock: "flash" | "burst" | "magic"; colors?: Color[] } // colors＝lock:"burst"限定：その色のバーストカードだけ発動できない（BS19-060「相手は白のバーストを発動できない」）
+    | { type: "unblockable"; from?: ResolvedTargetFilter; fromMaxBpSelf?: true; fromLowerLevelSelf?: true; fromMaxCostSelf?: true; fromMaxCoresSelf?: true; fromMaxCostCounter?: "uTriggerHitCardCost"; opponentOnly?: true; whileOpponentSpiritsNone?: true } // 相手のスピリットにブロックされない。from に合う相手からだけ（省くとどの相手からも）。opponentOnly＝効果文が「相手のスピリットに」と陣営を指定している（強制ブロックでアタッカーと同じ陣営の個体には効かない。2026-10-23 ユーザー裁定）。条件つきでも「ブロックされない効果を持つ」に数える（2026-09-25 ユーザー決定）。fromMaxBpSelf＝置く時点の self の実効BP以下の相手からだけ（値は置く時点で固定。26RBS02-X11「そのBP以下の相手のスピリットから」）。fromLowerLevelSelf＝ブロック宣言時点でこの個体より低いLvの相手からだけ。fromMaxCostSelf＝ブロック宣言時点でこの個体のコスト以下の相手からだけ（BSC21-X03-2）。fromMaxCoresSelf＝ブロック宣言時点でこの個体のコア数以下の相手からだけ（コア数増減に追従。BS39-X03 Q6289）。fromMaxCostCounter＝Uトリガーでヒットした札の印刷コスト以下の相手からだけ（uTrigger.ts の withUTriggerHits が置く時点で cost.max へ解決する。BS24-072・073）。whileOpponentSpiritsNone＝アタッカーの持ち主から見た相手のスピリットが1体もいない間だけ（ブロック宣言のたびに見直す「間」。アルティメットは数に入らない。BS25-059）
+    | { type: "battleLock"; lock: "flash" | "allFlash" | "burst" | "magic"; colors?: Color[] } // colors＝lock:"burst"限定：その色のバーストカードだけ発動できない（BS19-060「相手は白のバーストを発動できない」）。allFlash＝プレイヤー対象の「フラッシュ効果を使えない」（手札耐性貫通・場のフラッシュ起動能力・バースト後のフラッシュ効果も止める。BSC22-X03-2・Q11775〜Q11777）
     | { type: "compareBy"; by: "level" | "cores" | "cost" } // このバトルの解決で BP の代わりに比べるもの（期間は battle のみ。複数重なったら level→cores→cost の順で優先）
+    | { type: "compareBy"; by: "instanceBp"; instanceId?: string; forPid?: PlayerId } // forPid 側のバトルしている個体のBPのかわりに、instanceId の個体の比べる時点のBPを使う（Q25322。バトルしている個体は変わらない）。instanceId は省略すると直前の指定（lastTargets）の先頭に束縛し、forPid は置いた側になる。Lv・コア・コストの比較があればそちらが優先
     | { type: "restedNexusEffectsDisabled" } // 疲労状態のネクサスすべて（両陣営）の効果が発揮されない（期間は battle のみ、target.kind:"battle"）。ネクサスの疲労は元から効果を止めないので、止める側を内容として持つ
     | { type: "noBpCompareDestroy" } // BP比べでは破壊されない（期間は battle。バトルは成立し、相手側の破壊判定は通常どおり。26RBS03-036）
+    | { type: "levelCostUp"; amount: number; nexus?: true } // 「このターンの間、相手のスピリットすべてのLvコストを+N」。nexus＝スピリットでなくネクサスすべてに掛ける（記録の当たり判定は constraints.ts timedRecordsOn）。levelCostMod（継続）の期間つき版。「すべて」の記録としてスピリットに当たり【装甲】で防げる（Q19854）。判定は continuous.ts applyTimedCopies と summonLevelCostBonus
+    | { type: "indestructible" } // 破壊されない（期間は battle。BP比べ・効果のどちらの破壊も、自分の効果による破壊も防ぐ。Q19092：BS24-071のUトリガーが自身のバトル終了時の破壊を防ぐ）
     | { type: "swapBattleBp" } // このバトルのBP比較で、バトルしている2体のBPを入れ替える（期間は battle のみ。使用者がバトルに参加していないと不発。compareBy があればそちらが優先）
     | { type: "invertBattleWinner" } // このバトルの解決で値が高い方が破壊される（期間は battle のみ。装甲では防げない）
-    | { type: "symbolAdd"; color?: SymbolMark; count?: number } // 持っているシンボルと同じ色のシンボルを1つ追加する。color 指定時は、その色（または究極）を count 個（既定1）追加する（自分のスピリット1体を filter で選ぶ。26RBS03-X08）
+    | { type: "symbolAdd"; color?: SymbolMark; count?: number; countCounter?: EffectCounter; declared?: "match" } // 持っているシンボルと同じ色のシンボルを1つ追加する。color 指定時は、その色（または究極）を count 個（既定1）追加する（自分のスピリット1体を filter で選ぶ。26RBS03-X08）。countCounter＝置く時点で countedAmount で数えて count に固定する一般の EffectCounter（"uTriggerHits" は uTrigger の withUTriggerHits が先に解決する。BS28-X03／"lastDestroyedSymbols"＝直前に破壊した個体のシンボル数 BS34-X06-2／{ownSpirits:{family}}＝系統の体数 BS39-RVX01）
+    | { type: "symbolAddFromOwn"; filter: TargetFilter } // 自分の場の filter に合うスピリットすべてが持つシンボルをすべて追加する（PB16-DD01 光魔神。解決時に色別へ展開して symbolAdd として記録）
     | { type: "symbolSet"; color?: Color; count: number } // シンボルを◯色◯つとして扱う。color 省略時は対象が元々持つシンボルの1色目（kind:"symbolFix" と同じ読み）
-    | { type: "symbolLoss"; color?: Color } // 指定した色のシンボルを1つ失う。color を省くと使う人が色を選ぶ
+    | { type: "symbolLoss"; color?: Color; symbol?: SymbolMark | "god"; anySymbol?: true } // 指定したシンボルを1つ失う。color を省くと使う人が色を選ぶ。anySymbol＝色だけでなく究極・神のシンボルも指定できる（BS33-009-2。Q5511）。選んだシンボルは symbol に焼き込む（god は現プールに持つカードが無く、指定できても失うものが無いだけ）
     | { type: "alsoCost"; cost: number } // 元のコストに加えて、このコストとしても扱う（PX19。tempAlsoCosts へ写す。元のコストは残る）
-    | { type: "cost"; amount: number } // コストを増減する（元のコストは残らない）
+    | { type: "cost"; amount: number; setTo?: number } // コストを増減する（元のコストは残らない）。setTo 指定時は増減でなく「コストNとして扱う」（amount は 0。Q25339）
     | { type: "triggerSwap"; from: "onAttack" | "onBlock" } // from の効果を、もう片方（アタック時⇔ブロック時）にも発揮する（追加。shared/rules/effectHeading.ts）
     | { type: "color"; color?: Color } // color を省くと使う人が色を選ぶ（対象を選ぶ→色を選ぶ、の2段階）
-    | { type: "level"; set?: number; up?: number; max?: true; requireLevelExists?: true }
+    | { type: "level"; set?: number; up?: number; upCounter?: "uTriggerHits"; max?: true; min?: true; requireLevelExists?: true; nexus?: true } // upCounter＝uTrigger の withUTriggerHits がヒットした札の数へ解決する（BS28-X08）。min＝そのカードの最低Lv（BS29-051。Q19339）。nexus＝スピリットでなくネクサスすべてに掛ける（all:true 専用。BS02-073）
     | { type: "bpAs"; levels: number[]; amount: number } // Lv◯BP を amount として扱う（ブレイヴの合体時BP+ は含めて置き換わり、BP+ は上に乗る。RULES_BATSPI_WIKI §5.1）
     | { type: "countAs"; count: number; sourceTypes?: CardType[] } // 記録を出した側の効果で数えるとき count 体分として数える。sourceTypes＝数える側の発生源の種別の限定
     | { type: "immune"; against?: ImmuneSource[] } // 相手のカードの効果を受けない（範囲効果も含む）。against 指定時はその種類の効果だけ
@@ -53,9 +61,10 @@ export type TimedContent =
     | { type: "lifeCap"; max: number } // このスピリットがこのターンに記録を出した側のライフを減らせるのは合計maxまで（アタック・効果の両方。lifeDealtThisTurn で判定。2026-10-11 ユーザー確認：26RBS03-079）
     | { type: "noLifeDamage"; includeEffects?: true } // このスピリットのアタックでは、記録を出した側のライフが減らない。includeEffects＝そのスピリットの**効果**によるライフ減少（lifeCrush 等）も減らない（BS19-106「アタック/効果によって」）
     | { type: "colorless" } // 色とシンボルを無いものとして扱う
-    | { type: "destroyedCoresTo"; to: "void" | "trash"; soleOnly?: true; byBattle?: true } // このプレイヤーのスピリットが破壊されたとき、コアをリザーブではなく to に置く（void＝ゲームから取り除く。【装甲】では防げない＝RULES_BATSPI_WIKI §6）
+    | { type: "destroyedCoresTo"; to: "void" | "trash"; soleOnly?: true; byBattle?: true; renjinOnly?: true } // このプレイヤーのスピリット/アルティメットが破壊されたとき、コアをリザーブではなく to に置く（void＝ゲームから取り除く。【装甲】では防げない＝RULES_BATSPI_WIKI §6。renjinOnly＝【連刃】が立っていたバトルで発生源個体とBPを比べ破壊された個体だけ＝P15-08）
     | { type: "lifeDamageCoresTo"; to: "void" | "trash" } // このプレイヤーがアタックで受けるライフ減少のコアを、リザーブではなく to に置く（プレイヤーに掛ける。読むのは battleResolve の applyNormalLifeDamage。効果によるライフ減少には効かない）
     | { type: "trashCoreReturnCap"; max: number } // 次のリフレッシュステップで、トラッシュのコアを max 個までしかリザーブに戻せない（寿命 nextRefresh。重なったら小さい方）
-    | { type: "blockCost"; cost: "reserveCoreToTrash" | "discardMagic" | "discardHand" | "destroyOwnSpirit"; count: number } // destroyOwnSpirit＝ブロックするスピリット以外の自分のスピリット1体を破壊（選ぶのはブロック側。いなければブロックできない。Q4429〜Q4432）。discardHand＝手札1枚を破棄（Q4615。手札が無い・破棄できないならブロックできない。ponytail: 破棄するカードは選ばせず先頭を自動で捨てる）
+    | { type: "blockCost"; cost: "reserveCoreToTrash" | "discardMagic" | "discardHand" | "destroyOwnSpirit" | "fieldCoreToTrash" | "lifeCoreToReserve" | "lifeCoreToVoid"; count: number; ultimateOnly?: true; combinedOnly?: true; includeUltimates?: true } // lifeCoreToReserve＝ブロック側のライフのコアを自分のリザーブへ（ライフが足りなければブロックできない。ちょうど払い切って0になれば負ける。この支払いで減ったライフのバーストだけ発動できない。ultimateOnly＝ブロックするのがアルティメットのときだけ払う。Q4851・BS26-016）。lifeCoreToVoid＝ブロック側のライフの通常コアをボイドへ（[ソウルコア]はボイドに置けないため通常コアで足りなければブロックできない。Q991・Q6284）。 // destroyOwnSpirit＝ブロックするスピリット以外の自分のスピリット1体を破壊（選ぶのはブロック側。いなければブロックできない。Q4429〜Q4432）。combinedOnly＝合体しているスピリット/アルティメットだけを破壊できる（X05-2）。includeUltimates＝アルティメットも破壊の候補にする（X05-2）。discardHand＝手札1枚を破棄（Q4615。手札が無い・破棄できないならブロックできない。ponytail: 破棄するカードは選ばせず先頭を自動で捨てる）。fieldCoreToTrash＝自分のフィールド（スピリット・ネクサス・アルティメット）のコアをトラッシュへ（リザーブからは払えない。どの個体から払うかはブロック宣言の paySources で渡す。Q4752「はい、できます。」＝アルティメット上のコアでもよい。BS25-015）
     | ({ type: "coresProtected"; battle: "blocker" } & Pick<CoresProtectedRule, "causes">) // このバトルのブロッカー上のコアを取り除けない（target.kind:"battle"。アタック時にはまだブロッカーが決まっていないため）
     | { type: "refreshWhenBlockedBy"; color: Color }
+    | { type: "blockRequiresCount"; count: number } // この個体のアタックに対し、スピリットでブロックするのにcount体が要る（constraintGrant の同名の期間つき版。Uトリガーのヒット効果「このアタックの間だけ」用。BS24-066・BS24-067）

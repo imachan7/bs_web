@@ -1,0 +1,631 @@
+[
+ {
+  "cardId": "BS31-009",
+  "name": "ヨロイステゴ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 16000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "",
+  "effects": []
+ },
+ {
+  "cardId": "BS31-010",
+  "name": "センゴク・タイガー",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP20000以上の相手のスピリット/アルティメット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット1体を破壊する。\nこの効果でBP7000以上の対象を破壊したとき、このスピリットの[ソウルコア]をトラッシュに置くことで、このスピリットは回復する。",
+  "effects": [
+   {
+    "id": "BS31-010-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "minBp": 20000,
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   },
+   {
+    "id": "BS31-010-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "destroy",
+       "count": 1,
+       "filter": {
+        "maxBp": "selfBp"
+       }
+      },
+      {
+       "type": "if",
+       "cond": {
+        "allOf": [
+         {
+          "count": "lastDestroyedCount",
+          "atLeast": 1
+         },
+         {
+          "lastTargetMatches": {
+           "minBp": 7000
+          }
+         }
+        ]
+       },
+       "then": {
+        "type": "pay",
+        "cost": {
+         "type": "moveSoulCore",
+         "from": "self",
+         "to": "trash"
+        },
+        "then": {
+         "type": "refresh",
+         "target": "self"
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-011",
+  "name": "火将龍ゴウエン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "家臣",
+   "武竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットに[ソウルコア]が置かれている間、系統：「武竜」を持つ自分のスピリットすべてをBP+10000する。\nLv2『このスピリットのアタック時』\nBP5000以下の相手のスピリット/アルティメットすべてを破壊する。",
+  "effects": [
+   {
+    "id": "BS31-011-e1",
+    "kind": "aura",
+    "levels": [
+     1,
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "family": "武竜"
+     },
+     "amount": 10000,
+     "condition": {
+      "selfHasSoulCore": true
+     }
+    }
+   },
+   {
+    "id": "BS31-011-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "all": true,
+     "filter": {
+      "maxBp": 5000,
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-012",
+  "name": "赤刃龍ザ・ヒート",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 11000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "red",
+   "red"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP8000以下の相手のスピリット2体を破壊する。\nLv2『このスピリットのアタック時』\nこのスピリットに[ソウルコア]が置かれているとき、BP20000以下の相手のアルティメット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BS31-012-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 2,
+     "filter": {
+      "maxBp": 8000
+     }
+    }
+   },
+   {
+    "id": "BS31-012-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2
+    ],
+    "condition": {
+     "selfHasSoulCore": true
+    },
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "maxBp": 20000,
+      "kinds": [
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-073",
+  "name": "竜甲冑ドラグマル",
+  "type": "brave",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red"
+  ],
+  "family": [
+   "機竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "合体条件：コスト4以上\n【合体中】『このスピリットのアタック/ブロック時』\nこのスピリットをBP+4000する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "braveCondition": {
+   "minCost": 4
+  },
+  "effects": [
+   {
+    "id": "BS31-073-e1",
+    "kind": "aura",
+    "levels": null,
+    "whileCombined": true,
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "battle",
+     "amount": 4000
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-074",
+  "name": "鎧飛竜オーソデルガー",
+  "type": "brave",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "機竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\nBP4000以下の相手のスピリット/アルティメット3体を破壊する。\n召喚コストに[ソウルコア]を使用していたら、さらに、相手の合体しているブレイヴ1つを破壊する。\n合体条件：コスト1以上\n【合体時】【真・激突】『このスピリットのアタック時』\n相手は可能ならスピリット/アルティメットでブロックする。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト1以上",
+  "braveCondition": {
+   "minCost": 1
+  },
+  "effects": [
+   {
+    "id": "BS31-074-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1
+    ],
+    "optional": false,
+    "action": {
+     "type": "simultaneous",
+     "actions": [
+      {
+       "type": "destroy",
+       "count": 3,
+       "filter": {
+        "maxBp": 4000,
+        "kinds": [
+         "spirit",
+         "ultimate"
+        ]
+       }
+      },
+      {
+       "type": "if",
+       "cond": {
+        "paidWithSoulCore": true
+       },
+       "then": {
+        "type": "destroyBrave",
+        "hostKinds": [
+         "spirit",
+         "ultimate"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS31-074-e2",
+    "kind": "triggered",
+    "keyword": "shinGekitotsu",
+    "trigger": "onAttack",
+    "levels": null,
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "opponentMustBlock",
+       "includeUltimate": true,
+       "shinGekitotsu": true
+      }
+     ],
+     "duration": "battle",
+     "target": "self"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-085",
+  "name": "尖岩渓谷の大地",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のメインステップ』\n自分のスピリットの召喚コストに[ソウルコア]を使用したとき、相手のネクサス1つを破壊する。\nLv2『自分のアタックステップ』\n自分の赤のスピリットが相手のスピリット/アルティメットを破壊したとき、自分はデッキから1枚ドローする。",
+  "effects": [
+   {
+    "id": "BS31-085-e1",
+    "kind": "fieldEvent",
+    "event": "ownSpiritSummoned",
+    "levels": [
+     1,
+     2
+    ],
+    "phase": "main",
+    "turn": "own",
+    "action": {
+     "type": "if",
+     "cond": {
+      "paidWithSoulCore": true
+     },
+     "then": {
+      "type": "destroy",
+      "nexus": "only",
+      "count": 1
+     }
+    }
+   },
+   {
+    "id": "BS31-085-e2",
+    "kind": "fieldEvent",
+    "event": "opponentSpiritDestroyed",
+    "levels": [
+     2
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "subjectFilter": {
+     "kinds": [
+      "spirit",
+      "ultimate"
+     ]
+    },
+    "killerFilter": {
+     "color": "red",
+     "kinds": [
+      "spirit"
+     ]
+    },
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-086",
+  "name": "No.17 ストーンリバー",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2\nソウルコアが置かれている自分のスピリットがアタックしたとき、そのスピリットのLv1BP以下の相手のスピリット1体を破壊する。\nLv2『自分のアタックステップ』\nこのネクサスに[ソウルコア]が置かれている間、自分の赤のスピリットすべてをBP+5000する。",
+  "effects": [
+   {
+    "id": "BS31-086-e1",
+    "kind": "fieldEvent",
+    "event": "anySpiritAttacked",
+    "levels": [
+     1,
+     2
+    ],
+    "subjectSide": "own",
+    "subjectFilter": {
+     "kinds": [
+      "spirit"
+     ],
+     "hasSoulCore": true
+    },
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "maxLv1BpOfSelf": true
+     }
+    }
+   },
+   {
+    "id": "BS31-086-e2",
+    "kind": "aura",
+    "levels": [
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "color": "red"
+     },
+     "amount": 5000,
+     "condition": {
+      "selfHasSoulCore": true
+     },
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "own"
+     }
+    }
+   }
+  ]
+ }
+]

@@ -9,6 +9,7 @@ import {
     minLevelCores,
     takeMutationAfterSuspend,
     takeLostLookups,
+    takeMissedBraveHostAsks,
     takeMissedPayAsks,
     validateDeckCards,
     viewFor,
@@ -291,6 +292,14 @@ function reportMissedPayAsks(label: string): void {
     }
 }
 
+// ブレイヴ召喚の合体先選択の聞き漏れ（エンジン側 summonPlacement が記録したもの）
+function reportMissedBraveHostAsks(label: string): void {
+    for (const problem of new Set(takeMissedBraveHostAsks())) {
+        invariantViolations++
+        console.error(`  ❌ [合体先選択の聞き漏れ] ${problem}（${label}）`)
+    }
+}
+
 function checkInvariants(state: GameState, before: number, label: string): void {
     // 中断中の盤面変更ガード（エンジン側 GameState.checkNoMutationAfterSuspend が記録したもの）
     for (const problem of takeMutationAfterSuspend()) {
@@ -299,6 +308,7 @@ function checkInvariants(state: GameState, before: number, label: string): void 
     }
     reportLostLookups(label)
     reportMissedPayAsks(label)
+    reportMissedBraveHostAsks(label)
     const after = countCards(state)
     if (after !== before) {
         invariantViolations++
@@ -334,9 +344,17 @@ export function assertSoulCoreConsistent(state: GameState): string | null {
             if (p.trashCores < 1) return `${pid}の[ソウルコア]がトラッシュを指しているのにトラッシュコアが空`
             continue
         }
+        // 除外（ソウルドライブ）はどのゾーンの数値にも含まれない
+        if (soul.zone === "removed") continue
+        // ライフ（【封印】Q988）はライフの数に含まれる
+        if (soul.zone === "life") {
+            if (p.life < 1) return `${pid}の[ソウルコア]がライフを指しているのにライフが空`
+            continue
+        }
         const insts = p.field
         const inst =
             insts.spirits.find((s) => s.instanceId === soul.instanceId) ??
+            insts.ultimates.find((u) => u.instanceId === soul.instanceId) ??
             insts.nexuses.find((n) => n.instanceId === soul.instanceId) ??
             insts.combinedBraves.find((b) => b.instanceId === soul.instanceId)
         if (!inst) return `${pid}のソウルコアが場にいない個体 ${soul.instanceId} を指している`
@@ -366,6 +384,7 @@ function act(state: GameState, pid: PlayerId, action: GameAction): string | null
     const before = countCards(state)
     // 聞き漏れの検査は handleAction を通った経路だけを見る。耐性の述語を直接呼ぶ単体テストの記録はここで捨てる
     takeMissedPayAsks()
+    takeMissedBraveHostAsks()
     if (INTERACTIVE) {
         // 対話モードでは例外で走行を止めない（1件の異常で残り全パートが走らなくなるため）。
         // 例外そのものを異常として数え、次のアクションへ進む
@@ -433,6 +452,7 @@ export function noteHarnessError(partName: string, e: Error): void {
 export function summary(): void {
     reportLostLookups("最終集計")
     takeMissedPayAsks() // act を通らない直接呼び出しの記録（実際の経路ではない）
+    takeMissedBraveHostAsks()
     console.log("")
     if (INTERACTIVE) {
         console.log(
@@ -510,7 +530,13 @@ export {
     act,
     declareBlock,
     takeLifeAndResolve,
+    takeMissedBraveHostAsks,
     runTurnStart,
+}
+// 基礎BP（Lv の BP）に対する今の実効BPの増分。期間つき効果に加えて、常時効果（アタック／ブロックしている間の BP+ など）も含む
+export function bpGainOf(state: GameState, inst: CardInstance): number {
+    const pid = state.players.p1.field.spirits.includes(inst) ? "p1" : "p2"
+    return effectiveBp(state, pid, inst) - (currentLevel(inst).bp - inst.tempBpBuff - (inst.battleBpBuff ?? 0))
 }
 // その個体に乗っている期間つきの BP+（ターン終了時まで・バトルの間の両方）。量が可変の BP+ は個体ではなくルールとして持つので足す
 export function bpBuffOf(state: GameState, inst: CardInstance): number {
@@ -548,11 +574,12 @@ export function battleHas(state: GameState, type: "compareBy" | "invertBattleWin
 export function playerHas(state: GameState, pid: PlayerId, type: string): boolean {
     return timedPlayerRules(state, pid).some((c) => c.type === type)
 }
-// pid がこのバトルの間、フラッシュで手札を使えない／バーストを発動できないか
-export function lockedFor(state: GameState, pid: PlayerId, lock: "flash" | "burst" | "magic"): boolean {
+// pid がこのバトルの間、フラッシュで手札を使えない／フラッシュ効果を使えない／バーストを発動できないか
+export function lockedFor(state: GameState, pid: PlayerId, lock: "flash" | "allFlash" | "burst" | "magic"): boolean {
+    if (lock === "allFlash") return timedContentsFor(state, pid).some((c) => c.type === "battleLock" && c.lock === "allFlash")
     return timedContentsFor(state, pid).some((c) => c.type === "battleLock" && c.lock === lock) || battleLockedByConstraint(state, pid, lock)
 }
-export type { GameAction, GameState, PlayerId }
+export type { CardInstance, GameAction, GameState, PlayerId }
 
 // 効果召喚の「置くコアの数（Lv）」の待ちが出ていたら options[0]（Lv1）で答える。答えたら true
 export function answerCoreLevel(state: GameState, pid: PlayerId): boolean {

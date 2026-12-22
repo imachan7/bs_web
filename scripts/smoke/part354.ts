@@ -15,7 +15,6 @@ import {
     createInstance,
     effectiveBp,
     fireFieldEventTriggers,
-    fireTrigger,
     getCard,
     refreshLevelAsOverrides,
     resolveAction,
@@ -82,8 +81,10 @@ console.log("=== 2. 027-e2 Lv1〜3：このスピリットのアタック時、B
     const s = game("027-selfbuff")
     const coka = put(s, "p1", COKA, 1) // Lv1
     const before = effectiveBp(s, "p1", coka)
-    fireTrigger(s, "p1", coka, "onAttack")
-    assert(effectiveBp(s, "p1", coka) === before + 10000, `BPが10000上昇した（実際+${effectiveBp(s, "p1", coka) - before}）`)
+    s.battle = { attackerInstanceId: coka.instanceId, blockerInstanceId: null, directed: false }
+    assert(effectiveBp(s, "p1", coka) === before + 10000, `アタックしている間BPが10000上昇した（実際+${effectiveBp(s, "p1", coka) - before}）`)
+    s.battle = null
+    assert(effectiveBp(s, "p1", coka) === before, "アタックが終われば戻る")
 }
 
 console.log("=== 3. 027-e3 Lv2〜3：このスピリットのアタック中に相手のスピリットが破壊されたとき、同じ系統の相手すべてを疲労させる ===")

@@ -1,19 +1,25 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
+import { canPayLife, lifeCostQuery } from "./lifeGate"
+import { magicUseTaxDenial } from "./effectTax"
+import { normalLifeOf } from "./lifeCores"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { SummonPayOffOption } from "../../../shared/summonPayOff"
 import { coreGainAllowed } from "./coreGainCap"
 import { coreRemovalAllowed } from "./coreGate"
-import { entryActive } from "../../../shared/rules/effectStop"
+import { combinedGateOk, entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { moveCardCandidates } from "./actions/moveCards"
 import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, PaySource, PlayerId, TimedContent } from "../type"
-import { summonFromHandFreeCandidateMatches } from "./summon"
-import { summonDenial } from "./summonGate"
+import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summon"
+import { summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
+import { summonOppReservePayAmount, validateSummonOppReserve } from "../../../shared/rules/oppReservePay"
 import { summonExtraDiscardPlan } from "./summonCostRules"
-import { normalReserveOf, soulCoreInReserve, soulCoreOnInstance, keishoExcludedTeamAtLeast } from "./soulCore"
+import { normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance } from "./soulCore"
+import { activatedConditionDenial } from "../../../shared/rules/activatedCondition"
 import {
+    committedSummonReserve,
     coresForLevel,
     countSymbols,
     currentLevel,
@@ -26,14 +32,17 @@ import {
     placedCoresForSummon,
     findBattler,
 } from "./GameState"
-import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, instCantAttackByFewOwnSpirits, isFlashLockedFor, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, hostsOf, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers } from "../../../shared/rules"
+import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isImajinBrave, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostsOf, imajinFreeSlots, hostAvailableImajinSlots, matchingImajinSlots, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk, canSwapImajinSlot } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
-import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, handCardBanned, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
-import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, isSummonableCardType } from "../../../shared/summon"
-import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
+import { attackInsteadDenial } from "../../../shared/rules/onstage"
+import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashHandSummonKind, flashSummonPayableInstanceIds, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
+import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
+import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, detachBraveDenial, isSummonableCardType } from "../../../shared/summon"
+import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
 // effectiveCost は多数の箇所から RuleValidator 経由で import されているため再エクスポートで名前を残す
 import {
+    canCastMagicBySoulCoreOnly,
     canPayNexusCostByMill,
     canPaySummonCostByHandDiscard,
     effectiveCost,
@@ -44,12 +53,20 @@ import {
     hasMagicCostLock,
     hasMagicColorBan,
     hasMagicRestriction,
+    handAbilityEffectiveCost,
+    magicSurcharge,
+    optionalSummonCosts,
     ownFieldSymbolColors,
+    cantSummonByCostDenial,
+    currentSummonCost,
+    selfMillDeckSpec,
+    summonSoulCoreDiscount,
+    soulCorePaymentError,
     summonSurcharge,
 } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 export { effectiveCost }
-import { boardResistanceAgainst, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, timedContentsOn, timedPlayerRules, magicColorBanned, braveKeepCores, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword } from "../../../shared/rules"
+import { boardResistanceAgainst, timedAllFlashLocked, timedContentsOn, timedPlayerRules, magicUseBanKind, braveKeepCores, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
 import {
     activeConstraints,
     effectiveBp,
@@ -64,13 +81,14 @@ import {
     tenshoCandidates,
     tenshoSpecOf,
     costPayPlan,
+    refreshLevelAsOverrides,
 } from "./EffectModules"
 import { COLOR_LABELS } from "../../../data/constants"
 import { magicConditionFailure } from "../../../shared/magicCondition"
 import { isOnceUsed, isOncePerBattleUsed, usedCountThisTurn, usedNameCountThisTurn } from "./oncePerTurn"
 import { effectCostDiscountNexus, unpayablePayReason } from "./actions/pay"
 import { magicTargetMissing } from "./magic/targetRequirement"
-import { magicUseTiming } from "../../../shared/magicTiming"
+import { checkHandFlashTimingError, checkMainTimingError, handAbilityTimingError, magicUseTiming } from "../../../shared/magicTiming"
 
 
 
@@ -78,11 +96,8 @@ import { magicUseTiming } from "../../../shared/magicTiming"
 
 
 
-function checkMainTiming(state: GameState, pid: PlayerId): string | null {
-    if (state.turnPlayer !== pid) return "自分のターンではありません"
-    if (state.phase !== "main") return "メインステップではありません"
-    if (state.battle) return "バトル中は使用できません"
-    return null
+export function checkMainTiming(state: GameState, pid: PlayerId): string | null {
+    return checkMainTimingError(state, pid)
 }
 
 // コスト支払いの妥当性検証。paySources 未指定・空ならリザーブのみで cost を賄えるか見る。
@@ -95,12 +110,14 @@ export function validatePaySources(
     need: number,
     paySources: PaySource[] | undefined,
     paySoulCoreFromReserve?: boolean,
+    sourceKeep?: { instanceId: string; keepCores: number },
 ): string | null {
     const player = state.players[pid]
     const soulFromReserve = paySoulCoreFromReserve === true
     if (soulFromReserve && !soulCoreInReserve(player)) return "リザーブに[ソウルコア]がありません"
     // 案B-inside: reserve の数値には[ソウルコア]が含まれる。使わないなら通常コアぶんを差し引く
-    const usableReserve = soulFromReserve ? player.reserve : normalReserveOf(player)
+    // 召喚中の維持コアとして確保済みのぶんも、まだ引かれていないだけで使えない（#771）
+    const usableReserve = (soulFromReserve ? player.reserve : normalReserveOf(player)) - committedSummonReserve(state, pid)
     if (!paySources || paySources.length === 0) {
         if (usableReserve < need) return "コアが足りません"
         return null
@@ -128,6 +145,7 @@ export function validatePaySources(
         // そうでなければ[ソウルコア]を差し引いた通常コア数が支払い上限
         const capacity = src.includeSoulCore === true ? inst.cores : inst.cores - (soulCoreOnInstance(player, src.instanceId) ? 1 : 0)
         if (src.count > capacity) return "支払い元のコアが足りません"
+        if (sourceKeep !== undefined && src.instanceId === sourceKeep.instanceId && inst.cores - src.count < sourceKeep.keepCores) return "このスピリットのコアは、レベルを維持できる数を下回って使うことはできません"
         // 「コアを取り除けない」は**プレイヤーの操作でも取り除けない**
         if (coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: src.count, cause: "cost", actorPid: pid }) < src.count) return "そのカードのコアは支払いに使えません"
         total += src.count
@@ -137,9 +155,43 @@ export function validatePaySources(
     return null
 }
 
+// blockCost fieldCoreToTrash（BS25-015）：ブロックの追加コストとして、フィールドのコアをトラッシュに置く。
+// リザーブからは払えないので、支払いは block アクションの paySources で全ぶん賄えていなければならない。
+// ブロックする個体自身の維持コアも使えない（制約 blockPayCost と同じ限定。宣言と同時に消滅させないため）
+function validateFieldCoreBlockToll(
+    state: GameState,
+    pid: PlayerId,
+    blockerInstanceId: string,
+    need: number,
+    paySources: PaySource[] | undefined,
+): string | null {
+    if (!paySources || paySources.length === 0) return `フィールドのコア${String(need)}個をトラッシュに置かないとブロックできません`
+    const player = state.players[pid]
+    const seen = new Set<string>()
+    let total = 0
+    for (const src of paySources) {
+        if (seen.has(src.instanceId)) return "支払い元が重複しています"
+        seen.add(src.instanceId)
+        const inst = findBattler(player, src.instanceId) ?? findNexus(player, src.instanceId)
+        if (!inst) return "支払い元が見つかりません"
+        if (src.count < 1) return "支払うコア数が不正です"
+        if (src.count > inst.cores) return "支払い元のコアが足りません"
+        if (src.instanceId === blockerInstanceId && inst.cores - src.count < instMinLevelCores(inst)) {
+            return "ブロックするスピリットの維持コアを支払いに使うことはできません"
+        }
+        // 「コアを取り除けない」は**プレイヤーの操作でも取り除けない**
+        if (coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: src.count, cause: "cost", actorPid: pid }) < src.count) return "そのカードのコアは支払いに使えません"
+        total += src.count
+    }
+    if (total !== need) return `フィールドのコア${String(need)}個をトラッシュに置かないとブロックできません`
+    return null
+}
+
 function paySourcesTotal(paySources: PaySource[] | undefined): number {
     return (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
 }
+
+export { isFlashHandSummon }
 
 export function validateSummon(
     state: GameState,
@@ -165,6 +217,9 @@ export function validateSummon(
     // 手元から「手札にあるときと同様に」召喚する（手札へ一時的に移して検証する）。手札に限った使用禁止は掛からない（Q2592 と同じ考え方。#528）
     fromTegamoto?: boolean,
     cores?: number,
+    millDeckCount?: number,
+    oppReserveCores?: number,
+    useOptionalCost?: number,
 ): string | null {
     const player = state.players[pid]
     const cardId = player.hand[handIndex]
@@ -187,7 +242,10 @@ export function validateSummon(
         if (getCard(host.cardId).type === "brave") return "スピリット状態のブレイヴにはブレイヴを合体できません"
         if (!canCombineBraveCount(state, pid, host, cardId)) return "そのスピリットには既にブレイヴが合体しています"
         if (activeConstraints(state, pid, host).some((c) => c.type === "cantCombine")) return "そのスピリットは合体できません"
-        if (!matchesBraveCondition(state, pid, host, cardId)) return "そのスピリットは合体条件を満たしていません"
+        const condOk = isImajinBrave(cardId)
+            ? matchingImajinSlots(state, pid, host, cardId, hostAvailableImajinSlots(host)).length > 0
+            : matchesBraveCondition(state, pid, host, cardId)
+        if (!condOk) return "そのスピリットは合体条件を満たしていません"
         // 合体中のブレイヴはコアを持たない（Lv1が0コア）。レベル指定は受け付けない
         if (level !== undefined && level !== 1) return "ダイレクトブレイヴではレベルを指定できません"
     }
@@ -201,7 +259,7 @@ export function validateSummon(
         if (typeof swap === "string") return swap
         // 召喚コスト＋維持コアを通常どおり支払えるか。支払い元の妥当性はサーバー専用なので共有層に置かない。
         // フィールドのコアも支払い元にできる（【神速】のリザーブ限定は掛からない）
-        if (summonVoidToll(state, card) > player.reserve) return "リザーブのコアが足りず、ボイドに置けません"
+        if (summonVoidToll(state, card, pid) > player.reserve) return "リザーブのコアが足りず、ボイドに置けません"
         const swapPayError = validatePaySources(state, pid, swap.totalCores, paySources)
         if (swapPayError) {
             return swapPayError === "コアが足りません"
@@ -211,53 +269,68 @@ export function validateSummon(
         return null
     }
 
-    // grantKeywordToHandCard の一時付与も同様に扱う
-    const hasTempSoku = (player.tempHandKeywordGrants ?? []).some(
-        (g) => g.cardId === cardId && g.keyword === "soku",
-    )
-    // 場の発生源が手札のカードに継続的に【神速】を与えている場合（手札には書き込まない）
-    const hasFieldSoku = hasHandKeywordGrant(state, pid, card, "soku")
-    const staticSoku = ownHandKeyword(state, cardId, "soku")
-    if (state.isFlashTiming && staticSoku) {
-        const sokuEntry = getCard(cardId).effects.find((e) => e.kind === "keyword" && e.keyword === "soku")
+    const flashZone = fromTegamoto === true ? "tegamoto" : "hand"
+    const flashKind = flashHandSummonKind(state, pid, cardId, flashZone)
+    const flashSummon = flashKind !== null
+    const isSoku = flashKind === "soku"
+    const isSoulSoku = flashKind === "soulSoku"
+    const isFlashFree = isFlashFreeSummon(state, pid, cardId, flashZone)
+    if (isSoku && ownHandKeyword(state, cardId, "soku")) {
+        const sokuEntry = card.effects.find((e) => e.kind === "keyword" && e.keyword === "soku")
         if (sokuEntry) noteCoverage(sokuEntry, "keyword")
     }
-    // 付与された【神速】も手札のスピリットの効果として止まる（2026-10-23 ユーザー確認。BS18-052）
-    const grantedSoku = (hasTempSoku || hasFieldSoku) && !zoneSpiritEffectsDisabled(state, cardId)
-    const flashSummon = state.isFlashTiming && (staticSoku || grantedSoku || flashSummonFromHandNow(state, pid, cardId))
+    if (isSoulSoku) {
+        const soulSokuEntry = card.effects.find((e) => e.kind === "keyword" && e.keyword === "soulSoku")
+        if (soulSokuEntry) noteCoverage(soulSokuEntry, "keyword")
+    }
+    if (flashKind === "flashEffect") {
+        const flashEntry = activeFlashSummonFromHand(state, pid, cardId, flashZone)
+        if (flashEntry) noteCoverage(flashEntry, "flashSummonFromHand")
+    }
     if (!flashSummon) {
         const timing = checkMainTiming(state, pid)
         if (timing) return timing
     } else {
-        // フラッシュ中の神速召喚：優先権・lockFlash は validateHandFlash に共有
-        const flashError = validateHandFlash(state, pid)
+        // フラッシュ中の【神速】／【ソウル神速】／flashSummonFromHand 召喚：優先権・lockFlash は validateHandFlash に共有
+        const flashError = validateHandFlash(state, pid, undefined, !fromTegamoto)
         if (flashError) return flashError
     }
 
-    const denial = summonDenial(state, { pid, cardId, from: "hand", cause: "normal", braveTargetInstanceId, ...(flashSummon ? { flash: true as const } : {}) })
+    const denial = summonDenial(state, { pid, cardId, from: "hand", cause: "normal", ...(isFlashFree ? {} : { paid: true as const }), braveTargetInstanceId, ...(flashSummon ? { flash: true as const } : {}) })
     if (denial) return denial
 
-    // 【神速】召喚の支払い制限：基礎ルールではリザーブからのみ。kind:"sokuPaySourceGrant" が許可した
-    // インスタンスの上のコアだけ例外的に使える
-    if (flashSummon && paySources && paySources.length > 0) {
-        const allowed = sokuPayableInstanceIds(state, pid)
+    if (isSoulSoku) {
+        if (!soulCoreInReserve(player)) return "【ソウル神速】にはリザーブに[ソウルコア]が必要です"
+        if (placeSoulCoreFromReserve === true || paySources?.some((s) => s.soulCoreToMaintain === true)) {
+            return "[ソウルコア]をコストと維持コアの両方に使うことはできません"
+        }
+    }
+
+    // 【神速】／flashSummonFromHand(reserveOnly) 召喚の支払い制限：基礎ルールではリザーブからのみ。
+    // 【神速】は kind:"sokuPaySourceGrant" が許可した個体だけ例外可。flashSummonFromHand(reserveOnly) は【神速】扱いしないため完全リザーブ限定（Q16829）
+    const payableFieldIds = flashSummonPayableInstanceIds(state, pid, cardId, flashZone)
+    if (payableFieldIds !== null && paySources && paySources.length > 0) {
         for (const src of paySources) {
-            if (!allowed.has(src.instanceId)) {
-                return "【神速】での召喚は、コアをリザーブから支払う必要があります"
+            if (!payableFieldIds.has(src.instanceId)) {
+                return isSoku
+                    ? "【神速】での召喚は、コアをリザーブから支払う必要があります"
+                    : "この召喚は、コアをリザーブから支払う必要があります"
             }
         }
     }
 
     let shinsokuDiscount = 0
+    let exactAssistDiscount = 0
     if (shinsokuAssistInstanceIds && shinsokuAssistInstanceIds.length > 0) {
-        const candidates = new Map(payAssistCandidates(state, pid, { cardId, flash: flashSummon }).map((c) => [c.instanceId, c.discount]))
+        const candidates = new Map(payAssistCandidates(state, pid, { cardId, flash: isSoku }).map((c) => [c.instanceId, c]))
         const seen = new Set<string>()
         for (const id of shinsokuAssistInstanceIds) {
             if (seen.has(id)) return "同じスピリットを重複して指定しています"
             seen.add(id)
-            const discount = candidates.get(id)
-            if (discount === undefined) return "指定したスピリットはこの効果を使えません"
-            shinsokuDiscount += discount
+            const cand = candidates.get(id)
+            if (cand === undefined) return "指定したスピリットはこの効果を使えません"
+            shinsokuDiscount += cand.discount
+            if (cand.exactPerCost === true) exactAssistDiscount += cand.discount
         }
     }
 
@@ -295,33 +368,72 @@ export function validateSummon(
         }
         exReductionSymbols = exReductionTrashIndices.flatMap((idx) => exSymbolsOfTrashCard(state, pid, idx))
     }
-    // kind:"sokuFreeSummon"（BS19-087）：フラッシュでの【神速】召喚が無償になるときは、支払い検証もコスト0で行う
-    const sokuFree = altSummonNexusInstanceIds === undefined &&
+    // kind:"sokuFreeSummon"（BS19-087）：フラッシュでの【神速】召喚が無償になるときは、支払い検証もコスト0で行う（【ソウル神速】Q16766・flashSummonFromHand Q6291/Q16829 は対象外）
+    const sokuFree = isSoku &&
+        altSummonNexusInstanceIds === undefined &&
         substituteInstanceId === undefined &&
         findSokuFreeSummonSource(state, pid) !== null &&
         sokuFreeChoice !== false
     let payOff: SummonPayOffOption | undefined
     if (payOffInstanceId !== undefined) {
-        if (altSummon !== null || sokuFree) return "この召喚では破壊による支払いは使えません"
+        if (altSummon !== null || sokuFree || isSoulSoku || isFlashFree) return "この召喚では破壊による支払いは使えません"
         payOff = summonPayOffOptions(state, pid, cardId).find((o) => o.targetInstanceId === payOffInstanceId)
         if (payOff === undefined) return "指定した個体を破壊して召喚コストを払うことはできません"
     }
-    const cost = sokuFree
+    if (millDeckCount !== undefined && millDeckCount !== 0) {
+        const millSpec = selfMillDeckSpec(state, pid, card, false, fromTegamoto === true ? "tegamoto" : "hand")
+        if (!millSpec) return "このカードはデッキ破棄でコストを下げられません"
+        if (!Number.isInteger(millDeckCount) || millDeckCount < 0 || millDeckCount > millSpec.maxCount) return `デッキから破棄できる枚数は${millSpec.maxCount}枚までです`
+        if (deckMillBlockedByRule(state, pid, false)) return "効果によりデッキを破棄できません"
+        if (millDeckCount > player.deck.length) return "デッキの残り枚数が足りません"
+        // 破棄で下げた後のコストが召喚禁止の域に入る選び方はできない（Q5501）
+        const millDenial = cantSummonByCostDenial(state, pid, card, "hand", currentSummonCost(state, pid, card, "hand") + millDeckCount * millSpec.per)
+        if (millDenial) return millDenial
+    }
+    if (useOptionalCost !== undefined) {
+        if (fromTegamoto === true) return "手元からの召喚ではコスト変更を選べません"
+        if (!optionalSummonCosts(state, card).includes(useOptionalCost)) return "このカードはそのコストとして召喚できません"
+        const optDenial = cantSummonByCostDenial(state, pid, card, "hand", currentSummonCost(state, pid, card, "hand", useOptionalCost))
+        if (optDenial) return optDenial
+    }
+    const costBeforeAssist = sokuFree
         ? 0
-        : Math.max(
-              0,
-              (altSummon !== null ? summonSurcharge(state, pid, card) : payOff !== undefined ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols) : effectiveCost(state, pid, card, false, exReductionSymbols)) - shinsokuDiscount,
-          )
+        : altSummon !== null || isSoulSoku
+          ? summonSurcharge(state, pid, card)
+          : payOff !== undefined
+            ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols)
+            : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0)
+    if (exactAssistDiscount > 0 && shinsokuDiscount > costBeforeAssist) {
+        return "支払うコストを超える数のネクサスは疲労させられません"
+    }
+    const cost = Math.max(0, costBeforeAssist - shinsokuDiscount)
+    if (card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, "hand", true)) {
+        // 代替コスト・無償化は召喚コストに[ソウルコア]を使用できない（Q5624）
+        if (sokuFree || altSummon !== null || isFlashFree) return "召喚条件を満たしていません"
+        const soulError = soulCorePaymentError({
+            cost,
+            paySoulCoreFromReserve: isSoulSoku || paySoulCoreFromReserve === true,
+            paySources,
+            soulCore: player.soulCore,
+        })
+        if (soulError) return soulError
+    }
+    // 【ソウル神速】は余分（COST_MODEL §11）のみフィールドのコアから払える。召喚コスト（ソウルコア1個）と上に置くコアはリザーブ限定
+    if (isSoulSoku && paySourcesTotal(paySources) > cost) {
+        return cost === 0
+            ? "【ソウル神速】は、コストと上に置くコアをリザーブから支払う必要があります"
+            : "【ソウル神速】で上に置くコアはリザーブから支払う必要があります"
+    }
     const noFree = card.effects.find((e) => e.kind === "noFreeSummon")
-    if (noFree && sokuFree) {
+    if (noFree && (sokuFree || isFlashFree)) {
         noteCoverage(noFree, "noFreeSummon")
         return "コストを支払わなければ召喚できません"
     }
     // kind:"summonNeedsCost"：肩代わり（ネクサスの疲労）は払ったものとして数えるが、軽減で0になるコスト・無償化は払ったことにならない
     const needsCost = card.effects.find((e) => e.kind === "summonNeedsCost")
     if (needsCost) {
-        const printedPaid = altSummon !== null ? summonSurcharge(state, pid, card) : effectiveCost(state, pid, card, false, exReductionSymbols)
-        if (sokuFree || printedPaid <= 0) {
+        const printedPaid = altSummon !== null ? summonSurcharge(state, pid, card) : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0)
+        if (sokuFree || isFlashFree || printedPaid <= 0) {
             noteCoverage(needsCost, "summonNeedsCost")
             return "1コスト以上支払わなければ召喚できません"
         }
@@ -369,7 +481,7 @@ export function validateSummon(
         braveTarget: braveTargetInstanceId !== undefined,
         placeSoulCoreFromReserve,
         cores,
-        levelCostBonus: summonLevelCostBonus(state, pid, card),
+        levelCostBonus: summonLevelCostBonus(state, pid, card), lv1Lock: summonLv1Lock(state, pid, card),
     })
     // [ソウルコア]の使い方の排他と維持コアとして置けるか（2026-10-06 ユーザー確定）
     if (paySoulCoreFromReserve === true && placeSoulCoreFromReserve === true) {
@@ -388,17 +500,25 @@ export function validateSummon(
     const discardPaid = summonHandDiscardPayAmount(state, pid, cost, maintain, paySources, discardHandIndices)
     // フィールドのコアはコストにも「置くコア」にも充当できる（need = cost + maintain）
     // 維持コアとして置くときもリザーブの[ソウルコア]は支払いに使える（使い方が違うだけ）
-    const payError = validatePaySources(state, pid, cost - discardPaid + maintain, paySources, paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true)
+    const soulSokuBase = isSoulSoku ? 1 : 0
+    const usingSoulForCost = !isSoulSoku && (paySoulCoreFromReserve === true || (paySources ?? []).some((src) => src.includeSoulCore === true))
+    const soulDiscount = summonSoulCoreDiscount(state, pid, card, cost - discardPaid, usingSoulForCost)
+    const remainingCostForOpp = Math.max(0, cost - discardPaid - soulDiscount)
+    const oppReserveError = validateSummonOppReserve(state, pid, card, remainingCostForOpp, oppReserveCores)
+    if (oppReserveError) return oppReserveError
+    const reserveSoulUsed = isSoulSoku || paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true
+    const oppPaid = summonOppReservePayAmount(state, pid, card, remainingCostForOpp, maintain, paySources, reserveSoulUsed, oppReserveCores)
+    const payError = validatePaySources(state, pid, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain, paySources, reserveSoulUsed)
     if (payError) {
         return payError === "コアが足りません"
-            ? `コアが足りません（コスト+置くコアで${cost + maintain}個必要）`
+            ? `コアが足りません（コスト+置くコアで${soulSokuBase + cost - soulDiscount - oppPaid + maintain}個必要）`
             : payError
     }
     // ボイドの通行料はリザーブからだけ払う。支払いのあとに残るリザーブで賄えなければ召喚できない
-    const toll = summonVoidToll(state, card)
+    const toll = summonVoidToll(state, card, pid)
     if (toll > 0) {
         const fromField = (paySources ?? []).reduce((sum, src) => sum + src.count, 0)
-        if (player.reserve - Math.max(0, cost - discardPaid + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
+        if (player.reserve - Math.max(0, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
     }
     return null
 }
@@ -422,8 +542,8 @@ export function validateResshinsokuSummon(state: GameState, pid: PlayerId, handI
     // 【烈神速】の「トラッシュのコア」にソウルコアも含めて数える（配置は段5まで通常コアのみ）
     // 案B-inside: trashCores には[ソウルコア]が含まれるため、烈神速の閾値は数値だけで見てよい
     if (player.trashCores < 5) return "自分のトラッシュのコアが5個以上必要です"
-    // 【烈神速】はスピリットの効果なので、黒き聖杯の上限が掛かる（Q22409）
-    if (coreGainAllowed(state, { pid, from: "trash", to: "reserve", count: player.trashCores, srcType: "spirit" }) < player.trashCores) return "効果により、トラッシュのコアすべてを置けません"
+    // 【烈神速】は召喚するカードの効果なので、黒き聖杯の上限が掛かる（Q22409。アルティメットも対象）
+    if (coreGainAllowed(state, { pid, from: "trash", to: "reserve", count: player.trashCores, srcType: card.type }) < player.trashCores) return "効果により、トラッシュのコアすべてを置けません"
     if (!canPayFreeSummonSurcharge(state, pid, card)) return "相手の効果による召喚の追加コストを払えません"
     return summonDenial(state, { pid, cardId, from: "hand", cause: "normal", flash: true })
 }
@@ -434,9 +554,9 @@ export function validateSwapSoulCore(state: GameState, pid: PlayerId, fromInstan
     }
     const player = state.players[pid]
     if (fromInstanceId === toInstanceId) return "同じ個体同士では交換できません"
-    const from = findSpirit(player, fromInstanceId) ?? findNexus(player, fromInstanceId)
-    const to = findSpirit(player, toInstanceId) ?? findNexus(player, toInstanceId)
-    if (!from || !to) return "自分のスピリット/ネクサスが見つかりません"
+    const from = findBattler(player, fromInstanceId) ?? findNexus(player, fromInstanceId)
+    const to = findBattler(player, toInstanceId) ?? findNexus(player, toInstanceId)
+    if (!from || !to) return "自分のスピリット/アルティメット/ネクサスが見つかりません"
     if (!soulCoreOnInstance(player, fromInstanceId)) return "[ソウルコア]が載った個体を選んでください"
     if (to.cores - (soulCoreOnInstance(player, toInstanceId) ? 1 : 0) < 1) return "通常コア1個以上が置かれた個体と交換できます"
     // 「コアを取り除けない」は、プレイヤーの操作でも取り除けない。交換にも効く
@@ -447,14 +567,14 @@ export function validateSwapSoulCore(state: GameState, pid: PlayerId, fromInstan
 }
 
 // 召喚／配置のレベル指定を検証する（未指定＝Lv1は常に有効）。
-function validateSummonCores(state: GameState, pid: PlayerId, card: CardData, cores?: number): string | null {
+export function validateSummonCores(state: GameState, pid: PlayerId, card: CardData, cores?: number): string | null {
     if (cores === undefined) return null
     const min = summonMinCores(state, pid, card)
     if (!Number.isInteger(cores) || cores < min) return `置くコアは${min}個以上の整数で指定してください`
     return null
 }
 
-function validateSummonLevel(card: CardData, level?: number): string | null {
+export function validateSummonLevel(card: CardData, level?: number): string | null {
     if (level === undefined) return null
     if (!Number.isInteger(level) || level < 1) return "レベルの指定が不正です"
     const cores = coresForLevel(card, level)
@@ -488,7 +608,7 @@ export function validateSetNexus(
     const cost = effectiveCost(state, pid, card)
     const placeError = validateSummonLevel(card, level) ?? validateSummonCores(state, pid, card, cores)
     if (placeError) return placeError
-    const maintain = placedCoresForSummon(card, level, { placeSoulCoreFromReserve, cores, levelCostBonus: summonLevelCostBonus(state, pid, card) })
+    const maintain = placedCoresForSummon(card, level, { placeSoulCoreFromReserve, cores, levelCostBonus: summonLevelCostBonus(state, pid, card), lv1Lock: summonLv1Lock(state, pid, card) })
     // 配置コストを「コスト1につきデッキ1枚破棄」で払える（置くコアは不可）。
     // **コア払いとの併用はできない**ので、配置の時点でどちらか一方に決める（millPay は 0 か実効コスト）
     if (millPay !== undefined && millPay > 0 && !canPayNexusCostByMill(state, pid)) {
@@ -612,60 +732,79 @@ function validateSummonHandDiscard(
 
 // バトル中に手札のカードを使うときの共通検証（フラッシュマジック・神速召喚・kind:"handActivated" の3者で共有。BS15_PLAN.md §7.2）。
 // 優先権を持つプレイヤーのみ／lockFlash 適用中は使えない
-export function validateHandFlash(state: GameState, pid: PlayerId, cardType?: CardType): string | null {
-    if (!state.isFlashTiming) return "フラッシュタイミングではありません"
-    if (pid !== state.priorityPlayer) return "現在フラッシュの優先権がありません"
-    if (isFlashLockedFor(state, pid, cardType)) {
-        return "効果により、フラッシュで手札のカードを使用できません"
-    }
-    return null
+export function validateHandFlash(state: GameState, pid: PlayerId, cardType?: CardType, fromHand = true): string | null {
+    return checkHandFlashTimingError(state, pid, cardType, fromHand)
 }
 
-// 手札から使うフラッシュ（kind:"handActivated"）の検証。バトル中の共通判定は validateHandFlash に任せ、
-// ここは手札に実在するかとタイミング（phase一致）だけを見る
+// 手札から使う効果（kind:"handActivated"）の検証。タイミング判定は shared/magicTiming.ts の handAbilityTimingError を画面と共有する
 export function validateUseHandAbility(
     state: GameState,
     pid: PlayerId,
     handIndex: number,
     effectId: string,
+    paySources?: PaySource[],
+    paySoulCoreFromReserve?: boolean,
 ): string | null {
     const player = state.players[pid]
     const cardId = player.hand[handIndex]
     if (cardId === undefined) return "手札にカードがありません"
+    const banned = handCardBanned(state, pid, cardId)
+    if (banned) return banned
     const card = getCard(cardId)
     const effect = zoneSpiritEffectsDisabled(state, cardId) ? undefined : card.effects.find((e) => e.kind === "handActivated" && e.id === effectId)
     if (!effect || effect.kind !== "handActivated") return "その効果は使用できません"
-    if (effect.cost.discardSelf && !canDiscardHand(state, pid)) return "手札を破棄できません"
     if (effect.phase !== undefined && state.phase !== effect.phase) {
         return "このステップでは使用できません"
     }
-    if (effect.timing === "flash") {
-        if (!state.battle) return "フラッシュタイミングではありません"
-        const flashError = validateHandFlash(state, pid)
-        if (flashError) return flashError
+    if ((effect.turn === "own" && state.turnPlayer !== pid) || (effect.turn === "opponent" && state.turnPlayer === pid)) {
+        return "このターンでは使用できません"
+    }
+    if (effect.timing !== "flash" && effect.timing !== "main" && effect.timing !== "onOpponentMagicUse") {
+        const exhaustive: never = effect.timing
+        throw new Error(`未対応の handActivated timing: ${String(exhaustive)}`)
+    }
+    // Q999：スピリットカードの【アクセル】はスピリットの効果。cardType を渡してマジック限定のフラッシュ制限は掛けない
+    const timingError = handAbilityTimingError(state, pid, effect.timing, card.type)
+    if (timingError) return timingError
+    if ("discardSelf" in effect.cost) {
+        if (!canDiscardHand(state, pid)) return "手札を破棄できません"
+    } else if ("pay" in effect.cost) {
+        const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card)
+        const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve)
+        if (payError) return payError
+    } else {
+        const exhaustive: never = effect.cost
+        throw new Error(`未対応の handActivated cost: ${String(exhaustive)}`)
     }
     return null
 }
 
 // マジックの「使用」の制限（タイミング以外）。手札・手元からの使用と、効果による使用（magic/effectUse.ts）が共有する。
 // 場の効果の制限・カード自身の「自分のターンでは使えない」「ターンに1回」・使用条件（RULES_BATSPI_WIKI §6。#510）
-export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash", paySources?: PaySource[]): string | null {
+export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash", paySources?: PaySource[], fromHand = false): string | null {
     const onlyBy = onlyUsableDenial(state, pid, card.cardId)
     if (onlyBy) return onlyBy
     const player = state.players[pid]
     // battleLock "magic"（BS16-X06）：手札・手元どちらの経路でも「使用」自体を止める。バースト発動は別経路なので掛からない
-    if (timedMagicLocked(state, pid)) return "効果により、このバトルの間マジックを使用できません"
-    if (magicColorBanned(state, pid, card.colors, card.cost)) return "効果により、この色のマジックは使用できません"
+    if (timedMagicLocked(state, pid, fromHand, card.cardId)) return "効果により、このバトルの間マジックを使用できません"
+    // 色で止まったときは元の文言、コストで止まったときだけ色に触れない文言（#1207 差し戻し3）
+    const banKind = magicUseBanKind(state, pid, card.colors, card.cost, fromHand)
+    if (banKind === "color") return "効果により、この色のマジックは使用できません"
+    if (banKind === "cost") return "効果により、このマジックは使用できません"
     // フィールドに発生源があれば、お互いターンに1回しかマジックの効果を使用できない
-    if (hasMagicRestriction(state, pid, "oncePerTurnAll") && (state.magicUsedThisTurn[pid] ?? 0) >= 1) {
+    if (hasMagicRestriction(state, pid, "oncePerTurnAll", fromHand) && (state.magicUsedThisTurn[pid] ?? 0) >= 1) {
         return "このターンはすでにマジックの効果を使用しているため使用できません"
     }
-    // どちらかのフィールドに発生源があれば、お互い指定コスト以下のマジックを使用できない
-    if (hasMagicCostLock(state, card)) {
+    // 相手フィールドに発生源があれば、相手はターンに1回しかマジックカードを使用できない（バーストの発動は含まない Q19924）
+    if (hasMagicRestriction(state, pid, "oncePerTurnOpponent", fromHand) && (state.magicUsedThisTurn[pid] ?? 0) >= 1) {
+        return "このターンはすでにマジックカードを使用しているため使用できません"
+    }
+    // どちらかのフィールドに発生源があれば、お互い（opponentOnly指定時は相手のみ）指定コスト以下のマジックを使用できない
+    if (hasMagicCostLock(state, card, fromHand ? pid : undefined, pid)) {
         return "このコストのマジックは、場の効果によって使用できません"
     }
-    // どちらかのフィールドに発生源があれば、お互い指定色のマジックを使用できない（BS19-066）
-    if (hasMagicColorBan(state, card)) {
+    // どちらかのフィールドに発生源があれば、お互い（opponentOnly指定時は相手のみ）指定色のマジックを使用できない（BS19-066・BS35-065）
+    if (hasMagicColorBan(state, card, fromHand ? pid : undefined, pid)) {
         return "この色のマジックは、場の効果によって使用できません"
     }
     // 相手フィールドに発生源があれば、マジックのコストはすべてリザーブから支払う（フィールドのコアを支払い元にできない）
@@ -683,7 +822,7 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
     // 相手フィールドに発生源があれば、自分のフィールドのシンボル色と一致しない色のマジックは使用できない
     const fieldSymbolColors = ownFieldSymbolColors(state, pid)
     if (
-        hasMagicRestriction(state, pid, "colorLockOpponent") &&
+        hasMagicRestriction(state, pid, "colorLockOpponent", fromHand) &&
         !card.colors.some((c) => fieldSymbolColors.has(c))
     ) {
         return "このマジックの色と一致するシンボルが自分のフィールドにないため使用できません"
@@ -691,11 +830,11 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
 
     // 相手フィールドに発生源があれば、**使用者のトラッシュにあるマジックカード**と同じ色を含むマジックは使用できない
     // （colorLockOpponent の裏返し）
-    if (hasMagicRestriction(state, pid, "trashColorLockOpponent")) {
+    if (hasMagicRestriction(state, pid, "trashColorLockOpponent", fromHand)) {
         const lockedColors = new Set<Color>()
         for (const trashed of state.players[pid].trashCards) {
             const t = getCard(trashed)
-            if (t.type !== "magic") continue
+            if (!isMagicCard(t, "trash", state, pid)) continue
             for (const c of t.colors) lockedColors.add(c)
         }
         if (card.colors.some((c) => lockedColors.has(c))) {
@@ -728,6 +867,9 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
     ) {
         return "このカードの効果はこのターンすでに使用しています"
     }
+    // blocksUse なマジック使用税（BS35-X02-1）：支払えなければマジックカード自体を使用できない（Q5825 の手札耐性は magicUseTaxDenial 内で判定）
+    const taxDenial = magicUseTaxDenial(state, pid, fromHand)
+    if (taxDenial) return taxDenial
     return null
 }
 
@@ -752,7 +894,7 @@ export function validateCastMagic(
     // 手札に限った使用禁止は、手元からの使用には掛からない（Q2592 と同じ考え方。#528）
     const bannedMagic = fromTegamoto ? null : handCardBanned(state, pid, cardId)
     if (bannedMagic) return bannedMagic
-    if (card.type !== "magic") return "マジックカードではありません"
+    if (!isMagicCard(card, fromTegamoto ? "tegamoto" : "hand", state, pid)) return "マジックカードではありません"
 
     if (targetInstanceId !== undefined) {
         const exists =
@@ -773,6 +915,7 @@ export function validateCastMagic(
                 scope: "targeted",
                 actorPid: pid,
                 sourceType: "magic",
+                ...(card.type !== "magic" ? { extraSourceTypes: [card.type] } : {}),
                 sourceColors: card.colors,
             })
         ) {
@@ -780,48 +923,50 @@ export function validateCastMagic(
         }
     }
 
-    const useTiming = magicUseTiming(card, !!state.battle, timing)
+    const useTiming = magicUseTiming(card, !!state.battle, timing, state, pid)
     if (useTiming === null) return timing === "main" ? "フラッシュタイミングではメイン効果を使用できません" : "このマジックにはその効果がありません"
-    const restricted = magicUseRestriction(state, pid, card, useTiming, paySources)
+    if (fromTegamoto === true) {
+        const tegOpt = tegamotoUsageOptions(state, pid, handIndex).find((o) => o.kind === "magic" && o.timing === useTiming)
+        if (tegOpt?.denial !== undefined && tegOpt.denial !== null) return tegOpt.denial
+    }
+    const restricted = magicUseRestriction(state, pid, card, useTiming, paySources, !fromTegamoto)
     if (restricted) return restricted
-    const useEntries = card.effects.filter((e) => e.kind === "magic" && e.timing === useTiming)
+    const allMagicEffects = magicEffectsOf(card, state, pid)
+    const useEntries = allMagicEffects.filter((e) => e.timing === useTiming)
     if (state.phase === "main" && card.effects.some((e) => e.kind === "castRestriction" && e.notInMainStep)) {
         return "このカードはメインステップでは使用できない"
     }
     const windowDenial = magicUseWindowDenial(state, pid, cardId, useTiming)
     if (windowDenial) return windowDenial
     if (state.battle) {
-        const flashError = validateHandFlash(state, pid, fromTegamoto ? undefined : "magic")
+        const flashError = validateHandFlash(state, pid, fromTegamoto ? undefined : "magic", !fromTegamoto)
         if (flashError) return flashError
-        if (!card.flash) return "このマジックはフラッシュタイミングで使用できません"
+        if (!card.flash && !allMagicEffects.some((e) => e.timing === "flash")) return "このマジックはフラッシュタイミングで使用できません"
         // 「ブロック宣言後のフラッシュで使えない」。ブロックされているかは blockerInstanceId で見る
         // （ブロックしない＝takeLife はその場でライフ処理まで進むので、ここに来る窓が無い）
         if (
             state.battle.blockerInstanceId !== null &&
-            card.effects.some((e) => e.kind === "magic" && e.timing === "flash" && e.afterBlockForbidden)
+            allMagicEffects.some((e) => e.timing === "flash" && e.afterBlockForbidden)
         ) {
             return "このマジックはブロック宣言後のフラッシュタイミングでは使用できません"
         }
     } else {
         const timing = checkMainTiming(state, pid)
         if (timing) return timing
-        const usedEntries = card.effects.filter(
-            (e): e is Extract<EffectDef, { kind: "magic" }> =>
-                e.kind === "magic" && e.timing === useTiming,
-        )
-        if (usedEntries.length > 0 && usedEntries.every((e) => e.mainForbidden)) {
+        if (useEntries.length > 0 && useEntries.every((e) => e.mainForbidden)) {
             return "このマジックはメインステップでは使用できません"
         }
         // メインステップからフラッシュ効果を使うことを禁止する
         if (
             useTiming === "flash" &&
-            (hasMagicRestriction(state, pid, "noFlashAll") || hasMagicRestriction(state, pid, "noFlashOpponent"))
+            (hasMagicRestriction(state, pid, "noFlashAll", !fromTegamoto) || hasMagicRestriction(state, pid, "noFlashOpponent", !fromTegamoto))
         ) {
             return "このターン、マジックカードのフラッシュ効果を使用できません"
         }
     }
 
-    if (magicTargetMissing(state, pid, card, useTiming)) return "効果の対象がいないため、このマジックは使用できません"
+    const paidWithSoulCore = useSoulCoreOnly === true || paySoulCoreFromReserve === true || (paySources ?? []).some((src) => src.includeSoulCore === true)
+    if (magicTargetMissing(state, pid, card, useTiming, paidWithSoulCore)) return "効果の対象がいないため、このマジックは使用できません"
     // 「〜することで」を払えない・後半を解決できないなら使用できない（COST_MODEL §1）。使うタイミングの効果がすべてそうなるときだけ拒否する
     const payFailures = useEntries.map((e) => (e.kind === "magic" && e.action.type === "pay" ? unpayablePayReason(state, pid, e.action, card) : null))
     if (payFailures.length > 0 && payFailures.every((f) => f !== null)) return `${payFailures[0]}ため、このマジックは使用できません`
@@ -839,24 +984,42 @@ export function validateCastMagic(
         exReductionSymbols = exReductionTrashIndices.flatMap((idx) => exSymbolsOfTrashCard(state, pid, idx))
     }
     if (useSoulCoreOnly) {
-        const soulOnly = card.effects.find((e): e is Extract<EffectDef, { kind: "soulCoreOnlyCast" }> => e.kind === "soulCoreOnlyCast")
-        if (!soulOnly) return "このマジックは[ソウルコア]だけで使用できません"
-        if (!ownFieldSymbolColors(state, pid, soulOnly.symbolAs).has(soulOnly.color)) return "自分のフィールドに指定色のシンボルがありません"
-        // [ソウルコア]の所在は文言上限定されない。リザーブでも自分のスピリット/ネクサスの上でも使える
-        // （2026-10-06 ユーザー確認。トラッシュの[ソウルコア]は支払いに使えないものとする）
-        if (player.soulCore === null || player.soulCore.zone === "trash") return "[ソウルコア]がありません"
+        if (!canCastMagicBySoulCoreOnly(state, pid, card)) return "このマジックは[ソウルコア]だけで使用できません"
+        // [ソウルコア]の所在はリザーブか自分のフィールド（スピリット・ネクサスの上）。トラッシュは不可（2026-10-06・2026-12-16 ユーザー確認）
+        if (player.soulCore === null || player.soulCore.zone === "trash" || player.soulCore.zone === "removed") return "[ソウルコア]がありません"
         if (paySources && paySources.some((s) => s.soulCoreToMaintain === true)) {
             return "マジックはコアを置かないため[ソウルコア]を維持コアにできません"
         }
-        if (paySources && paySources.length > 0) return "[ソウルコア]だけで使用する場合は他のコアを支払えません"
+        const surcharge = magicSurcharge(state, pid, card)
+        if (surcharge === 0) {
+            if (paySources && paySources.length > 0) return "[ソウルコア]だけで使用する場合は他のコアを支払えません"
+        } else {
+            if (paySoulCoreFromReserve === true || (paySources ?? []).some((s) => s.includeSoulCore === true)) {
+                return "[ソウルコア]は本体コストの支払いに使うため余分コストには使えません"
+            }
+            if (player.soulCore.zone === "instance") {
+                const hostId = player.soulCore.instanceId
+                const host = findBattler(player, hostId) ?? findNexus(player, hostId)
+                const fromHost = (paySources ?? []).filter((s) => s.instanceId === hostId).reduce((sum, s) => sum + s.count, 0)
+                if (host && fromHost > normalCoresOn(player, host)) return "余分コストの支払いに[ソウルコア]を二重には使えません"
+            }
+            const surchargeError = validatePaySources(state, pid, surcharge, paySources, false)
+            if (surchargeError) return surchargeError
+        }
     }
     // kind:"payAssistByExhaust" via:"magic"（BS19-054）：疲労させることで使用コストの一部を肩代わりできる。
     // doCastMagic と同じ候補の最初の1つで割り引く
     const magicAssist = magicPayAssistCandidates(state, pid)[0]
     const magicAssistDiscount = magicAssist ? magicAssist.discount : 0
+    const magicCost = Math.max(0, effectiveCost(state, pid, card, false, exReductionSymbols, false, !fromTegamoto, false, undefined, undefined, true) - magicAssistDiscount)
+    // requiresSoulCorePayment（BS31-101-2）：使う timing のエントリにあれば、支払いに[ソウルコア]が必須
+    if (!useSoulCoreOnly && useEntries.some((e) => e.kind === "magic" && e.requiresSoulCorePayment === true)) {
+        const soulError = soulCorePaymentError({ cost: magicCost, paySoulCoreFromReserve, paySources, soulCore: player.soulCore })
+        if (soulError) return soulError
+    }
     const payError = useSoulCoreOnly
         ? null // [ソウルコア]だけで使用するとき通常コアの支払い検証は不要（コスト0として扱う）
-        : validatePaySources(state, pid, Math.max(0, effectiveCost(state, pid, card, false, exReductionSymbols) - magicAssistDiscount), paySources, paySoulCoreFromReserve)
+        : validatePaySources(state, pid, magicCost, paySources, paySoulCoreFromReserve)
     if (payError) return payError
     return null
 }
@@ -873,11 +1036,19 @@ export function validateCombineBrave(
     const timing = checkMainTiming(state, pid)
     if (timing) return timing
     const player = state.players[pid]
-    const brave = findSpirit(player, braveInstanceId)
+    const brave =
+        findSpirit(player, braveInstanceId) ??
+        player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
     if (!brave) return "対象のブレイヴが見つかりません"
-    if (getCard(brave.cardId).type !== "brave") return "ブレイヴカードではありません"
+    const braveCard = getCard(brave.cardId)
+    if (braveCard.type !== "brave") return "ブレイヴカードではありません"
+    // 異魔神ブレイヴで空いた枠があるときだけ、既に1体と合体中でも2体目との合体を通す（Q565・Q11853）
+    const alreadyCombined = player.field.combinedBraves.some((b) => b.instanceId === braveInstanceId)
+    if (alreadyCombined && (!isImajinBrave(brave.cardId) || imajinFreeSlots(player, braveInstanceId).length === 0)) {
+        return "ブレイヴが合体しているため合体できません"
+    }
     if ((brave.braveRefs ?? []).length > 0) return "ブレイヴが合体しているため合体できません"
-    if (!braveCombineCandidates(state, pid, brave.cardId).includes(hostInstanceId)) {
+    if (!braveCombineCandidates(state, pid, brave.cardId, { braveInstanceId }).includes(hostInstanceId)) {
         return "そのスピリットには合体できません"
     }
     return null
@@ -891,6 +1062,14 @@ export function validateExchangeBrave(state: GameState, pid: PlayerId, braveInst
     return null
 }
 
+// メインステップの異魔神ブレイヴ左右入れ替え（Q576）
+export function validateSwapImajinSlot(state: GameState, pid: PlayerId, braveInstanceId: string): string | null {
+    const timing = checkMainTiming(state, pid)
+    if (timing) return timing
+    if (!canSwapImajinSlot(state, pid, braveInstanceId)) return "このブレイヴの左右は入れ替えられません"
+    return null
+}
+
 // メインステップの任意分離（§6.4）。**効果による分離（コア不要）とは別の手順**で、
 // スピリット状態のLv1維持コスト以上のコアを置く必要がある
 export function validateDetachBrave(
@@ -901,16 +1080,9 @@ export function validateDetachBrave(
 ): string | null {
     const timing = checkMainTiming(state, pid)
     if (timing) return timing
-    const player = state.players[pid]
-    const brave = player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
-    if (!brave) return "合体しているブレイヴが見つかりません"
-    // 異魔神ブレイヴ（実体1つ・参照2本）は片方だけ外す形が未確定なので、当面は対象外にする（§11.6）
-    const hosts = battlers(player).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
-    if (hosts.length !== 1) return "このブレイヴは分離できません"
-    if (activeConstraints(state, pid, hosts[0]!).some((c) => c.type === "cantSeparate")) {
-        return "この合体スピリットは分離できません"
-    }
-    if (cantSpiritStateBrave(state, pid)) return "相手の効果により、ブレイヴをスピリット状態にできません"
+    const denial = detachBraveDenial(state, pid, braveInstanceId)
+    if (denial) return denial
+    const brave = state.players[pid].field.combinedBraves.find((b) => b.instanceId === braveInstanceId)!
     // 分離は「置くコア」だけの支払い。[ソウルコア]はコスト（→トラッシュ）としてのみ使えるため含められない
     if (paySources?.some((s) => s.includeSoulCore === true)) return "[ソウルコア]はコストとしてのみ支払えます"
     return validatePaySources(state, pid, braveKeepCores(brave), paySources)
@@ -1014,14 +1186,14 @@ export function validateActivateAbility(
         state.players[pid].field.nexuses.find((n) => n.instanceId === instanceId) ??
         brave
     if (!inst) return "対象のカードが見つかりません"
-    const host = brave ? hostsOf(state.players[pid], brave)[0] : inst
-    if (!host) return "合体先のスピリットが見つかりません"
-    const level = currentLevel(host).level
     const effect = getCard(inst.cardId).effects.find(
         (e) => e.kind === "activated" && e.id === effectId,
     )
     if (!effect || effect.kind !== "activated") return "起動能力が見つかりません"
-    if (effect.whileCombined && !brave) return "合体しているときだけ発動できます"
+    const host = brave ? hostsForWhileCombined(state.players[pid], brave, effect.whileCombined)[0] : inst
+    if (!host) return "合体先のスピリットが見つかりません"
+    const level = currentLevel(host).level
+    if (effect.whileCombined && !brave && !combinedGateOk(state, pid, inst, effect, host)) return "合体しているときだけ発動できます"
     if (!effect.whileCombined && brave) return "この効果は合体中のブレイヴからは発動できません"
     // ステップ・手番の明示（『自分のアタックステップ』等）。timing だけでは絞れないぶんをここで見る（entryActive も見るが、理由の文言を分けるため先に見る）
     if (effect.phaseTurn) {
@@ -1031,7 +1203,7 @@ export function validateActivateAbility(
             (effect.phaseTurn.turn === "own") === (state.turnPlayer === pid)
         if (!turnOk) return "このターンでは発動できません"
     }
-    if (!entryActive(state, pid, inst, effect, level)) {
+    if (!entryActive(state, pid, inst, effect, level, host)) {
         return "現在のレベルでは発動できません"
     }
     if (effect.ownTurnOnly && state.turnPlayer !== pid) return "このターンでは発動できません"
@@ -1039,11 +1211,18 @@ export function validateActivateAbility(
         if (!state.isFlashTiming || !state.battle) {
             return "フラッシュタイミングではありません"
         }
+        if (timedAllFlashLocked(state, pid)) {
+            return "効果により、このバトルの間フラッシュ効果を使えません"
+        }
     } else if (effect.timing === "main") {
         // 『自分のメインステップ』：自分のターンのメインステップ中なら任意のタイミングで発動できる。バトル中は対象外で優先権も見ない
         const mainTiming = checkMainTiming(state, pid)
         if (mainTiming) return mainTiming
         if (state.pendingChoice) return "他の効果の解決中です"
+    } else if (effect.timing === "attackInstead") {
+        if (state.pendingChoice) return "他の効果の解決中です"
+        const slot = attackInsteadDenial(state, pid, host)
+        if (slot) return slot
     } else if (effect.timing === "flash") {
         // flashBattleと異なり、バトル外（自分のメインステップ）でも発動できる。
         // バトル外の「フラッシュ優先権」窓が無いため、自分のメインステップを唯一のバトル外発動タイミングとする決定的簡略化
@@ -1052,74 +1231,28 @@ export function validateActivateAbility(
         if (!inBattleFlash && !inOwnMain) {
             return "フラッシュタイミングではありません"
         }
+        if (inBattleFlash && timedAllFlashLocked(state, pid)) {
+            return "効果により、このバトルの間フラッシュ効果を使えません"
+        }
     }
     // 「〜することで」を払えないなら起動できない（COST_MODEL §1。マジックの使用と同じ）
     if (effect.action.type === "pay") {
-        const payFailure = unpayablePayReason(state, pid, effect.action, getCard(inst.cardId), inst)
+        const payFailure = unpayablePayReason(state, pid, effect.action, getCard(inst.cardId), inst, true)
         if (payFailure !== null) return `${payFailure}ため、発動できません`
     }
-    if (effect.action.type === "combineOwnBrave" && effect.action.hostSelf && braveCombineOntoSelfCandidates(state, pid, inst).length === 0) {
+    if (effect.action.type === "combineOwnBrave" && effect.action.hostSelf && braveCombineOntoSelfCandidates(state, pid, inst, effect.action).length === 0) {
         return "合体させられるブレイヴがいません"
     }
-    if (effect.condition === "selfInBattle") {
-        if (
-            !state.battle ||
-            (state.battle.attackerInstanceId !== instanceId &&
-                state.battle.blockerInstanceId !== instanceId)
-        ) {
-            return "このスピリットはバトルに参加していません"
-        }
-    }
-    // 『アタック中』窓：self が現在のバトルのアタッカーのときだけ（ブロッカーは含まない）
-    if (effect.condition === "selfAttacking") {
-        if (!state.battle || state.battle.attackerInstanceId !== instanceId) {
-            return "このスピリットのアタック中しか発動できません"
-        }
-    }
-    if (effect.condition === "selfBlocking") {
-        if (!state.battle || state.battle.blockerInstanceId !== instanceId) {
-            return "このスピリットのブロック中しか発動できません"
-        }
-    }
-    // 自分のスピリット/ネクサスすべてが指定チーム所属のときだけ。0体では不成立
-    if (typeof effect.condition === "object" && "ownAllHaveTeam" in effect.condition) {
-        if (!ownAllHaveTeam(state, pid, effect.condition.ownAllHaveTeam)) {
-            return "自分のスピリット/ネクサスすべてが指定チームを持っていません"
-        }
-    }
-    if (typeof effect.condition === "object" && "ownAllHaveFamily" in effect.condition) {
-        if (!ownAllHaveFamily(state, pid, effect.condition.ownAllHaveFamily)) {
-            return "自分のスピリット/ネクサスすべてが指定系統を持っていません"
-        }
-    }
-    if (typeof effect.condition === "object" && "ownTeamAtLeast" in effect.condition) {
-        if (!ownTeamAtLeast(state, pid, effect.condition.ownTeamAtLeast)) {
-            return "条件となるチーム所属の自分のスピリットが足りません"
-        }
-    }
-    if (typeof effect.condition === "object" && "soulCoreInReserve" in effect.condition) {
-        if (!soulCoreInReserve(state.players[pid])) {
-            return "リザーブに[ソウルコア]がありません"
-        }
-    }
-    if (typeof effect.condition === "object" && "ownKeishoExcludedTeamAtLeast" in effect.condition) {
-        if (!keishoExcludedTeamAtLeast(state, effect.condition.ownKeishoExcludedTeamAtLeast)) {
-            return "この継召で除外したチーム所属カードが条件に足りません"
-        }
-    }
-    if (typeof effect.condition === "object" && "selfRested" in effect.condition) {
-        if (!inst.isRested) {
-            return "この効果は疲労状態のときしか使えません"
-        }
-    }
-    if (typeof effect.condition === "object" && "summonedBy" in effect.condition) {
-        if (inst.summonedBy !== effect.condition.summonedBy) {
-            return "このスピリットはこの効果が要求する経路で召喚されていません"
+    if (effect.condition !== undefined) {
+        const conds = typeof effect.condition === "object" && "allOf" in effect.condition ? effect.condition.allOf : [effect.condition]
+        for (const cond of conds) {
+            const denial = activatedConditionDenial(state, pid, inst, host, cond)
+            if (denial !== null) return denial
         }
     }
     // フラッシュ優先権（手札のカードではなくスピリットの能力なので lockFlash は適用しない）。
     // timing:"main" はフラッシュの窓ではないので優先権を見ない
-    if (effect.timing !== "main" && pid !== state.priorityPlayer) {
+    if (effect.timing !== "main" && effect.timing !== "attackInstead" && pid !== state.priorityPlayer) {
         return "現在フラッシュの優先権がありません"
     }
     // 「ターンに1回」：既定は発生源1体につき1回。onceScope:"name" は同名で1回
@@ -1136,11 +1269,11 @@ export function validateActivateAbility(
         return "この効果はバトルに1回しか使えません"
     }
     // コスト支払い可否。exhaustSelf は既に疲労していると払えない。cost 省略時は追加コストなし
-    if (effect.cost === undefined && effect.action.type === "pay" && !activatedActionResolvable(state, pid, inst, effect.action)) {
+    if (effect.cost === undefined && effect.action.type === "pay" && !activatedActionResolvable(state, pid, inst, effect.action, undefined, { refreshContinuous: (board) => refreshLevelAsOverrides(board as GameState) })) {
         return "コストを払えないか、効果の対象がいません"
     }
     if (effect.cost !== undefined) {
-        if (!activatedActionResolvable(state, pid, inst, effect.action)) return "効果の対象がいません"
+        if (!activatedActionResolvable(state, pid, inst, effect.action, undefined, { refreshContinuous: (board) => refreshLevelAsOverrides(board as GameState) })) return "効果の対象がいません"
         if ("exhaustSelf" in effect.cost) {
             if (host.isRested) return "すでに疲労しています"
             if (costExhaustLocked(state, pid, host)) return "効果では疲労しない"
@@ -1149,11 +1282,9 @@ export function validateActivateAbility(
             if (coreRemovalAllowed(state, { ownerPid: pid, target: host, amount: effect.cost.selfCoresToTrash, cause: "cost", actorPid: pid }) < effect.cost.selfCoresToTrash) return "コアを取り除けません"
         } else if ("discardHandFamily" in effect.cost) {
             if (!canDiscardHand(state, pid)) return "手札を破棄できません"
-            const wanted = Array.isArray(effect.cost.discardHandFamily)
-                ? effect.cost.discardHandFamily
-                : [effect.cost.discardHandFamily]
+            const wanted = effect.cost.discardHandFamily
             const hasCard = state.players[pid].hand.some(
-                (cardId) => getCard(cardId).type === "spirit" && wanted.some((f) => getCard(cardId).family.includes(f)),
+                (cardId) => getCard(cardId).type === "spirit" && cardHasFamily(state, pid, getCard(cardId), wanted),
             )
             if (!hasCard) return "破棄できるカードが手札にありません"
         } else if ("discardHandColor" in effect.cost) {
@@ -1164,12 +1295,13 @@ export function validateActivateAbility(
         } else if ("exhaustOwnFamilyOne" in effect.cost) {
             const family = effect.cost.exhaustOwnFamilyOne
             const hasCandidate = state.players[pid].field.spirits.some(
-                (s) => !s.isRested && matchesFamilyFilter(state, pid, s, family),
+                (s) => !s.isRested && !costExhaustLocked(state, pid, s) && matchesFamilyFilter(state, pid, s, family),
             )
             if (!hasCandidate) return "疲労させられるスピリットがいません"
         } else if ("discardHandOne" in effect.cost) {
             if (!canDiscardHand(state, pid)) return "手札を破棄できません"
             if (host.isRested) return "すでに疲労しています"
+            if (costExhaustLocked(state, pid, host)) return "効果では疲労しない"
             if (state.players[pid].hand.length < 1) return "破棄できるカードが手札にありません"
         } else if ("discardHandKeyword" in effect.cost) {
             if (!canDiscardHand(state, pid)) return "手札を破棄できません"
@@ -1192,10 +1324,10 @@ export function validateActivateAbility(
             if (moveCardCandidates(state, pid, action, undefined, inst.cardId).length === 0) return "手札に召喚できる対象がありません"
         }
         if (action.type === "summon" && action.from === "hand" && action.requireCandidate === true) {
-            const hasCandidate = state.players[pid].hand.some((cardId) =>
-                summonFromHandFreeCandidateMatches(state, pid, inst, action, cardId),
+            const hasCandidate = summonZones(action).some((zone) =>
+                summonZoneCards(state, pid, zone).some((cardId) => summonFromHandFreeCandidateMatches(state, pid, inst, action, cardId, zone)),
             )
-            if (!hasCandidate) return "手札に召喚できる対象がありません"
+            if (!hasCandidate) return "召喚できる対象がありません"
         }
     }
     return null
@@ -1222,6 +1354,8 @@ export function validateAttack(
     paySoulCoreFromReserve?: boolean,
     // mustAttackNow から呼ぶとき：「最初にアタックしなければならない」個体の確認は飛ばす（その確認が mustAttackNow を呼ぶので循環する）
     ignoreAttackOrder = false,
+    // 疲労状態でも続けてアタックする効果（BS38-CP01【ダブルドライブ】。Q20592）
+    allowRested = false,
 ): string | null {
     if (state.turnPlayer !== pid) return "自分のターンではありません"
     if (state.phase !== "attack") return "アタックステップではありません"
@@ -1229,14 +1363,14 @@ export function validateAttack(
     if (state.battle) return "バトルの解決中です"
     const inst = findBattler(state.players[pid], instanceId)
     if (!inst) return "対象のスピリットが見つかりません"
-    if (inst.isRested) return "疲労しているためアタックできません"
+    if (!allowRested && inst.isRested) return "疲労しているためアタックできません"
     if (cantActByTimed(state, inst)) return "このターンの間、このスピリットはアタックできません"
     if (currentLevel(inst).level < 1) return "レベル1未満のためアタックできません"
     const first = ignoreAttackOrder
         ? undefined
         : battlers(state.players[pid]).find((s) => s.instanceId !== instanceId && mustAttackFirst(state, s) && mustAttackNow(state, pid, s))
     if (first) return `${getCard(first.cardId).name}がこのステップの最初にアタックしなければなりません`
-    if (inst.cores === 1 && hasGlobalConstraint(state, "singleCoreCantAct")) {
+    if (instSingleCoreCantAct(state, pid, inst)) {
         return "コア1個しか置いていないスピリットはアタックできません"
     }
     if (inst.cores === 1 && hasGlobalConstraint(state, "singleCoreCantAttack")) {
@@ -1263,6 +1397,27 @@ export function validateAttack(
     if (toll > 0 && state.players[pid].reserve < toll - payToll) {
         return `リザーブのコアが${String(toll - payToll)}個ないためアタックできません`
     }
+    const selfToll = attackSelfCoreTollCheck(state, pid, inst)
+    if (selfToll.blocked) {
+        return "効果を受けないためコアをトラッシュに置けずアタックできません"
+    }
+    if (selfToll.count > 0 && (inst.cores <= selfToll.count || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: selfToll.count, cause: "cost", actorPid: pid }) < selfToll.count)) {
+        return `自分のコアが${String(selfToll.count)}個置けないためアタックできません`
+    }
+    const voidToll = selfCoreToVoidToll(state, pid, inst)
+    if (voidToll.blocked) {
+        return "効果を受けないためコアをボイドに置けずアタックできません"
+    }
+    if (voidToll.count > 0 && (normalCoresOn(state.players[pid], inst) < voidToll.count || inst.cores < selfToll.count + voidToll.count || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: voidToll.count, cause: "cost", actorPid: pid }) < voidToll.count)) {
+        return `ボイドに置けるコアが${String(voidToll.count)}個ないためアタックできません`
+    }
+    // 支払い後にコアが0になる個体・コア1になり singleCoreCantAct が届く個体は宣言不可（Q23614・Q23615）
+    if (selfToll.count > 0 && inst.cores - selfToll.count - voidToll.count < 1) {
+        return "コアを置くと消滅するためアタックできません"
+    }
+    if ((selfToll.count > 0 || voidToll.count > 0) && instSingleCoreCantAct(state, pid, inst, inst.cores - selfToll.count - voidToll.count)) {
+        return "コア1個しか置いていないスピリットはアタックできません"
+    }
     // attackPayToll（26RSD06-011）はフィールドのコアも含めて払える（2026-10-11 ユーザー確認）。
     // paySources 省略時はリザーブだけで払う（AI・旧クライアント）
     if (payToll > 0) {
@@ -1279,7 +1434,7 @@ export function validateAttack(
     } else if (paySources && paySources.length > 0) {
         return "このアタックにコストは要りません"
     }
-    if (activeConstraints(state, pid, inst).some((c) => c.type === "cantAttack")) {
+    if (instCantAttack(state, pid, inst)) {
         return "このスピリットはアタックできません"
     }
     if (attackOncePerTurnLimitApplies(state, inst)) {
@@ -1287,6 +1442,9 @@ export function validateAttack(
     }
     if (attackTotalOncePerTurnLimitApplies(state, pid, inst)) {
         return "このターンはコストの低いスピリットがすでにアタックしています"
+    }
+    if (attackTotalBySymbolLimitApplies(state, pid, inst)) {
+        return "このターンはシンボルの多いスピリットがすでにアタックしています"
     }
     if (attackOncePerTurnByCostLimitApplies(state, inst)) {
         return "このスピリットは既にこのターンアタックしています"
@@ -1308,7 +1466,8 @@ export function validateAttack(
         if (targetFilter === null) {
             return "このスピリットは指定アタックできません"
         }
-        const target = findSpirit(state.players[opponentOf(pid)], targetSpiritInstanceId)
+        const opponentPlayer = state.players[opponentOf(pid)]
+        const target = targetFilter.includeUltimate ? findBattler(opponentPlayer, targetSpiritInstanceId) : findSpirit(opponentPlayer, targetSpiritInstanceId)
         if (!target) return "指定した相手スピリットが見つかりません"
         // アタッカーを渡す＝【装甲】/【重装甲】で効果を受けない個体は指定できない
         const filterError = matchesDirectedAttackFilter(targetFilter, target, state, opponentOf(pid), {
@@ -1326,7 +1485,7 @@ function forcedBlockers(state: GameState, pid: PlayerId): CardInstance[] {
     if (!state.battle) return []
     const attackerPid = opponentOf(pid)
     const attacker = findBattler(state.players[attackerPid], state.battle.attackerInstanceId)
-    if (blockPayCost(state, attackerPid, attacker) > 0 || blockReserveToTrashCount(state, attackerPid, attacker) > 0 || blockExhaustSpiritRequired(state, attackerPid, attacker)) return []
+    if (blockPayCost(state, attackerPid, attacker) > 0 || blockReserveToTrashCount(state, attackerPid, attacker) > 0 || blockFieldCoreTollCount(state, attacker) > 0 || blockExhaustSpiritRequired(state, attackerPid, attacker) || blockSpiritCoreRequired(state, attackerPid, attacker)) return []
     return battlers(state.players[pid]).filter(
         (s) => timedContentsOn(state, s).some((c) => c.type === "mustBlock") && currentLevel(s).level >= 1 && !instCostCantAct(state, s) && canBlock(state, pid, s, attackerPid, attacker) === null,
     )
@@ -1355,20 +1514,32 @@ export function validateBlock(
     }
     // 疲労状態でのブロック可否（canBlockWhileRested）はアタッカー情報が要るため、下の canBlock（共有実装）にまとめて判定させる
     if (currentLevel(inst).level < 1) return "レベル1未満のためブロックできません"
-    if (inst.cores === 1 && hasGlobalConstraint(state, "singleCoreCantAct")) {
+    if (instSingleCoreCantAct(state, pid, inst)) {
         return "コア1個しか置いていないスピリットはブロックできません"
     }
     if (instCostCantAct(state, inst)) {
         return "コストが低いためブロックできません"
     }
     const costAttacker = state.battle ? findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId) : undefined
+    let timedReserveToll = 0
     for (const c of costAttacker ? timedContentsOn(state, costAttacker) : []) {
         if (c.type !== "blockCost") continue
         if (c.cost === "destroyOwnSpirit") continue
-        if (c.cost === "reserveCoreToTrash" && normalReserveOf(state.players[pid]) < c.count) return `リザーブのコアが${String(c.count)}個ないためブロックできません`
+        if (c.cost === "reserveCoreToTrash") {
+            timedReserveToll += c.count
+            continue
+        }
+        if ((c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid") && (!c.ultimateOnly || getCard(inst.cardId).type === "ultimate")) {
+            const availLife = c.cost === "lifeCoreToVoid" ? normalLifeOf(state, pid) : state.players[pid].life
+            if (availLife < c.count || !canPayLife(state, lifeCostQuery(pid, c.count, null, opponentOf(pid)))) return "ライフのコアが足りないためブロックできません"
+        }
+        if (c.cost === "fieldCoreToTrash") {
+            const tollError = validateFieldCoreBlockToll(state, pid, instanceId, c.count, paySources)
+            if (tollError) return tollError
+        }
         if (c.cost === "discardHand" && (state.players[pid].hand.length < c.count || !canDiscardHand(state, pid))) return "手札を破棄できないためブロックできません"
         if (c.cost === "discardMagic" && !canDiscardHand(state, pid)) return "手札を破棄できないためブロックできません"
-        if (c.cost === "discardMagic" && state.players[pid].hand.filter((id) => getCard(id).type === "magic").length < c.count) {
+        if (c.cost === "discardMagic" && state.players[pid].hand.filter((id) => isMagicCard(getCard(id), "hand", state, pid)).length < c.count) {
             return "手札にマジックカードがないためブロックできません"
         }
     }
@@ -1382,18 +1553,47 @@ export function validateBlock(
             return destroyTolls.length === 1 ? "破壊できるスピリットがいないためブロックできません" : `破壊できるスピリットが${String(destroyTolls.length)}体いないためブロックできません`
         }
     }
-    const reserveToll = blockReserveToTrashCount(state, opponentOf(pid), costAttacker)
-    if (reserveToll > 0 && normalReserveOf(state.players[pid]) < reserveToll) return `リザーブのコアが${String(reserveToll)}個ないためブロックできません`
+    const selfToll = blockSelfCoreToll(state, pid, inst)
+    if (selfToll > 0 && (inst.cores < selfToll || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: selfToll, cause: "cost", actorPid: pid }) < selfToll)) {
+        return `自分のコアが${String(selfToll)}個ないためブロックできません`
+    }
+    const voidToll = selfCoreToVoidToll(state, pid, inst)
+    if (voidToll.blocked) {
+        return "効果を受けないためコアをボイドに置けずブロックできません"
+    }
+    if (voidToll.count > 0 && (normalCoresOn(state.players[pid], inst) < voidToll.count || inst.cores < selfToll + voidToll.count || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: voidToll.count, cause: "cost", actorPid: pid }) < voidToll.count)) {
+        return `ボイドに置けるコアが${String(voidToll.count)}個ないためブロックできません`
+    }
+    const reserveToll = timedReserveToll + blockReserveToTrashCount(state, opponentOf(pid), costAttacker)
+    // リザーブ→トラッシュの支払いにはリザーブのソウルコアも含められる（SOULCORE.md §1・2026-12-16 確認）
+    if (reserveToll > 0 && state.players[pid].reserve < reserveToll) return `リザーブのコアが${String(reserveToll)}個ないためブロックできません`
     if (blockExhaustSpiritRequired(state, opponentOf(pid), costAttacker) && !state.players[pid].field.spirits.some((sp) => sp.instanceId !== instanceId && !sp.isRested)) {
         return "疲労させるスピリットがいないためブロックできません"
     }
+    // 制約 blockSpiritAllCoresToTrash：コアすべて（count 省略）は発生源ごとに別の1体から置くので、
+    // 候補の和集合がコアすべての支払い数に足りなければブロックできない（destroyOwnSpirit と同じ数え方）
+    const spiritCoreTolls = blockSpiritCoreTolls(state, opponentOf(pid), costAttacker)
+    if (spiritCoreTolls.length > 0) {
+        const pools = spiritCoreTolls.map((toll) => blockSpiritCoreCandidates(state, pid, instanceId, opponentOf(pid), toll))
+        const allCoreCount = spiritCoreTolls.filter((toll) => toll.count === undefined).length
+        const union = new Set(pools.flatMap((pool) => pool.map((sp) => sp.instanceId)))
+        if (pools.some((pool) => pool.length === 0) || (allCoreCount > 0 && union.size < allCoreCount)) {
+            return allCoreCount === spiritCoreTolls.length
+                ? "コアすべてをトラッシュに置けるスピリットがいないためブロックできません"
+                : "コアをトラッシュに置けるスピリットがいないためブロックできません"
+        }
+    }
     // 義務があり、ブロックできるスピリットがいるなら、アルティメットで済ませて義務を逃れることはできない（2026-11-29 ユーザー確認）
-    if (!checkingDuty && getCard(inst.cardId).type === "ultimate") {
+    if (!checkingDuty && getCard(inst.cardId).type === "ultimate" && !(state.battle.designatedBlockerIds ?? []).includes(instanceId)) {
         const duty = blockDuty(state, pid)
         if (duty !== null && !duty.includeUltimate) return "可能ならばスピリットでブロックしなければなりません"
     }
     const forced = forcedBlockers(state, pid)
     if (forced.length > 0 && !forced.some((s) => s.instanceId === instanceId)) return "相手の効果により、指定されたスピリットでブロックしなければなりません"
+    // BS31-004-1 の指定：ブロックできる指定個体がいる間は、その個体以外では宣言できない。
+    // 指定個体が全員ブロックできなくなっていたら指定は無いものとして通常の義務に戻る
+    const designated = designatedBlockers(state, pid)
+    if (designated.length > 0 && !designated.some((s) => s.instanceId === instanceId)) return "相手の効果により、指定されたスピリット/アルティメットでブロックしなければなりません"
     const payNeed = blockPayCost(state, opponentOf(pid), costAttacker)
     if (payNeed > 0) {
         const payError = validatePaySources(state, pid, payNeed, paySources, paySoulCoreFromReserve)
@@ -1403,7 +1603,7 @@ export function validateBlock(
         if (fromSelf && inst.cores - fromSelf.count < instMinLevelCores(inst)) {
             return "ブロックするスピリットの維持コアを支払いに使うことはできません"
         }
-    } else if (paySources && paySources.length > 0) {
+    } else if (paySources && paySources.length > 0 && blockFieldCoreTollCount(state, costAttacker) === 0) {
         return "このブロックにコストは要りません"
     }
 
@@ -1415,18 +1615,36 @@ export function validateBlock(
 
     // 制約判定（cantBlock / cantBlockLowerBp / unblockableBy）はクライアントの
     // ブロック可能ハイライトと同一の共有実装を使う
-    const reason = canBlock(state, pid, inst, attackerPid, attacker)
+    // 疲労状態の指定個体を通すのはここ1か所（BS31-004-1。疲労のままブロックし「疲労したとき」は起きない）
+    const reason = canBlock(state, pid, inst, attackerPid, attacker, { ignoreRested: (state.battle.designatedBlockerIds ?? []).includes(instanceId) })
     if (reason) return reason
     // 複数体ブロック：必要な体数をそろえられないならブロックそのものができない
     // （1体だけ宣言して止まると「1体でブロックできた」ことになってしまう）
-    const required = blockRequiredCount(state, attackerPid, attacker)
-    if (required > 1) {
-        const declared = state.battle.pendingBlockerIds ?? []
+    const required = blockRequiredCount(state, attackerPid, attacker, inst)
+    const declared = state.battle.pendingBlockerIds ?? []
+    const isUltimate = (sp: CardInstance): boolean => getCard(sp.cardId).type === "ultimate"
+    // スピリットとアルティメットは混ぜてそろえられない。強制ブロックの個体はアタッカー側の場にいる
+    // 【連刃】はスピリット/アルティメットを混ぜて2体でブロックできる（BS31-X01 の文言）
+    // Lv合計の形（BSC23-014-3）はスピリットとアルティメットを混ぜてよい
+    const minLevelSum = blockMinLevelSum(state, attackerPid, attacker)
+    if (minLevelSum === undefined && !renjinActive(state) && declared.some((id) => { const d = findBattler(state.players[pid], id) ?? findBattler(state.players[attackerPid], id); return d !== undefined && isUltimate(d) !== isUltimate(inst) })) {
+        return "スピリットとアルティメットを混ぜてブロックすることはできません"
+    }
+    if (minLevelSum !== undefined) {
+        // そろえられるLv合計（宣言済み＋ブロックできる個体）が届かないならブロックそのものができない
+        const reachable = battlers(state.players[pid]).filter(
+            (sp) => sp.instanceId === instanceId || declared.includes(sp.instanceId) || canBlock(state, pid, sp, attackerPid, attacker) === null,
+        ).reduce((n, sp) => n + currentLevel(sp).level, 0)
+        if (reachable < minLevelSum) {
+            return `ブロックするにはLv合計${String(minLevelSum)}以上のスピリット/アルティメットが必要です`
+        }
+    } else if (required > 1) {
         const available = battlers(state.players[pid]).filter(
             (sp) =>
-                sp.instanceId === instanceId ||
+                isUltimate(sp) === isUltimate(inst) &&
+                (sp.instanceId === instanceId ||
                 declared.includes(sp.instanceId) ||
-                canBlock(state, pid, sp, attackerPid, attacker) === null,
+                canBlock(state, pid, sp, attackerPid, attacker) === null),
         ).length
         const forcedDeclared = declared.filter((id) => !battlers(state.players[pid]).some((sp) => sp.instanceId === id)).length
         if (available + forcedDeclared < required) {
@@ -1447,6 +1665,9 @@ function mustAttackNow(state: GameState, pid: PlayerId, inst: CardInstance): boo
     // メインステップからのターン終了でもアタックステップは来るので、phase だけ attack にした写しで見る。
     // 制約も写しで読む：「相手のアタックステップ」の間だけの強制アタック（天眼機神ディアリーン Lv3）を、メインから直接ターン終了して避けられたため（2026-11-12）
     const atAttack = { ...state, phase: "attack" as const }
+    // mustBeAttackTarget の mandatoryAttack（BS31-048-3）：指定先への指定アタックが通る間はアタックしなければならない（Q5304）。
+    // 対象なしの宣言は指定の縛りで拒否されるので、指定先ごとに試す（mustAttackOnceBlocksEnd と同じ試し方）
+    if (mandatoryAttackTargets(atAttack, pid, inst).some((t) => validateAttack(atAttack, pid, inst.instanceId, t.instanceId, undefined, undefined, true) === null)) return true
     if (!activeConstraints(atAttack, pid, inst).some((c) => c.type === "mustAttack") && !mustAttackThisTurn(atAttack, pid, inst)) return false
     // 「アタックできるとき」は、実際のアタック宣言が通るか（mustAttackOnceBlocksEnd と同じ）。条件を別に持つと片方だけ抜けて、
     // アタックもターン終了もできずに詰む（2026-11-03：自分のスピリットが少ないとアタックできない制限が抜けていた。fuzz seed=187）
@@ -1484,32 +1705,28 @@ function hasMustBlockAgainst(
     state: GameState,
     attackerPid: PlayerId,
     attacker: CardInstance,
-): { blockerMaxBp?: number; source: CardInstance; includeUltimate?: true } | null {
+): { blockerMaxBp?: number; source: CardInstance; includeUltimate?: true; shinGekitotsu?: true } | null {
     const timed = timedContentsOn(state, attacker).filter((c): c is Extract<TimedContent, { type: "opponentMustBlock" }> => c.type === "opponentMustBlock")
-    if (timed.length > 0) return { source: attacker, ...(timed.some((c) => c.includeUltimate === true) ? { includeUltimate: true as const } : {}) }
-    // effectSources() でこのターンだけの仮想発生源（マジックが貸した継続効果）も含めて走査する
+    if (timed.length > 0) return { source: attacker, ...(timed.some((c) => c.includeUltimate === true) ? { includeUltimate: true as const } : {}), ...(timed.some((c) => c.shinGekitotsu === true) ? { shinGekitotsu: true as const } : {}) }
+    // effectSources() でこのターンだけの仮想発生源（マジックが貸した継続効果）も含めて走査する。
+    // 真・激突の付与が後ろにある場合も拾うため、真・激突でない最初の一致は控えて走査を続ける
+    let first: { blockerMaxBp?: number; source: CardInstance; includeUltimate?: true; shinGekitotsu?: true } | null = null
     for (const inst of effectSources(state, attackerPid)) {
-        const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "mustBlockGrant") continue
-            if (!entryActive(state, attackerPid, inst, effect, level)) continue
-            if (effect.phase !== undefined && state.phase !== effect.phase) continue
-            if (effect.turn === "own" && attackerPid !== state.turnPlayer) continue
-            if (effect.turn === "opponent" && attackerPid === state.turnPlayer) continue
-            if (effect.firstAttackOnly && state.attacksThisTurn !== 1) continue
-            if (
-                effect.familyFilter !== undefined &&
-                !matchesFamilyFilter(state, attackerPid, attacker, effect.familyFilter)
-            ) {
-                continue
-            }
+            if (!mustBlockGrantMatches(state, attackerPid, inst, effect, attacker, state.attacksThisTurn)) continue
             noteCoverage(effect, "mustBlockGrant")
-            return effect.blockerMaxBp === undefined
-                ? { source: inst }
-                : { blockerMaxBp: effect.blockerMaxBp, source: inst }
+            const hit = {
+                ...(effect.blockerMaxBp !== undefined ? { blockerMaxBp: effect.blockerMaxBp } : {}),
+                source: inst,
+                ...(effect.includeUltimate === true ? { includeUltimate: true as const } : {}),
+                ...(effect.shinGekitotsu === true ? { shinGekitotsu: true as const } : {}),
+            }
+            if (hit.shinGekitotsu === true) return hit
+            first ??= hit
         }
     }
-    return null
+    return first
 }
 
 // 「可能ならば必ずブロックする」の判定用：実際にブロック宣言が通るスピリットが1体でもいるか。
@@ -1533,7 +1750,7 @@ function hasLegalBlocker(
         // コストの支払いは任意なので、支払いが要るブロックは強制できない
         if (state.battle) {
             const atk = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
-            if (blockPayCost(state, opponentOf(pid), atk) > 0 || blockReserveToTrashCount(state, opponentOf(pid), atk) > 0 || blockExhaustSpiritRequired(state, opponentOf(pid), atk)) return false
+            if (blockPayCost(state, opponentOf(pid), atk) > 0 || blockReserveToTrashCount(state, opponentOf(pid), atk) > 0 || blockFieldCoreTollCount(state, atk) > 0 || blockExhaustSpiritRequired(state, opponentOf(pid), atk) || blockSpiritCoreRequired(state, opponentOf(pid), atk)) return false
         }
         if (forcedBy && blockForceResisted(state, pid, s, forcedBy)) return false
         return true
@@ -1580,6 +1797,127 @@ function blockDuty(state: GameState, pid: PlayerId): { kind: "clash" | "effect";
     return null
 }
 
+// 【連刃】が現在の時点で有効か。levels 指定時は発生源の現在Lvと照らす（Q18673：支払いでLv低下したら一時無効、フラッシュで復帰したら再有効）
+export function renjinActive(state: GameState): boolean {
+    const renjin = state.battle?.renjin
+    if (!renjin) return false
+    if (renjin.levels === undefined) return true
+    const attacker = findBattler(state.players[state.turnPlayer], renjin.sourceInstanceId)
+    return attacker !== undefined && renjin.levels.includes(currentLevel(attacker).level)
+}
+
+// 【連刃】（BS31-X01）の義務の材料。legal＝いまブロック宣言が通る防御側の個体（宣言済みは除く）、
+// affected＝そのうち【連刃】の効果を受ける個体（装甲などで受けない個体は除く。Q940〜Q942）。
+// ブロックに追加コストが要る間は支払いが任意なので、誰も義務を受けない（hasLegalBlocker と同じ扱い）
+export function renjinObligation(state: GameState, pid: PlayerId): { legal: CardInstance[]; affected: CardInstance[] } | null {
+    const renjin = state.battle?.renjin
+    if (!renjin || !state.battle || state.battle.blockerInstanceId !== null || !renjinActive(state)) return null
+    const legal = battlers(state.players[pid]).filter((s) => validateBlock(state, pid, s.instanceId, undefined, undefined, true) === null)
+    const attacker = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
+    const tollFree =
+        blockPayCost(state, opponentOf(pid), attacker) === 0 &&
+        blockReserveToTrashCount(state, opponentOf(pid), attacker) === 0 &&
+        blockFieldCoreTollCount(state, attacker) === 0 &&
+        !blockExhaustSpiritRequired(state, opponentOf(pid), attacker) &&
+        !blockSpiritCoreRequired(state, opponentOf(pid), attacker)
+    const affected = !tollFree
+        ? []
+        : legal.filter(
+              (s) =>
+                  boardResistanceAgainst(state, pid, s, {
+                      op: "other",
+                      scope: "area",
+                      actorPid: opponentOf(pid),
+                      sourceType: "spirit",
+                      sourceColors: renjin.sourceColors,
+                  }) === null,
+          )
+    if (affected.length > 0 && attacker) noteHeldKeyword(state, opponentOf(pid), attacker, "renjin")
+    return { legal, affected }
+}
+
+// BS31-004-1 で指定され、いまブロックできる個体（宣言済みの個体は除く）。
+// 判定本体は shared/block.ts の designatedBlockerIds に集約し、ここでは ID から個体を引く
+export function designatedBlockers(state: GameState, pid: PlayerId): CardInstance[] {
+    return designatedBlockerIds(state, pid, opponentOf(pid))
+        .map((id) => findBattler(state.players[pid], id))
+        .filter((s): s is CardInstance => s !== undefined)
+}
+
+// BS31-004-1 で指定できる候補：相手のスピリット/アルティメットで、Lv1以上、
+// 発生源（004）の効果を受けないもの（色の合う装甲・効果耐性は候補から外す）。
+// 疲労状態は理由にしない。cantBlock・「ブロックされない」等は canBlock の既存判定どおり外れる
+export function blockerDesignateCandidates(
+    state: GameState,
+    attackerPid: PlayerId,
+    defenderPid: PlayerId,
+    source: CardInstance,
+    excludeIds: string[] = [],
+): CardInstance[] {
+    if (!state.battle) return []
+    const attacker = findBattler(state.players[attackerPid], state.battle.attackerInstanceId)
+    return battlers(state.players[defenderPid]).filter(
+        (s) =>
+            !excludeIds.includes(s.instanceId) &&
+            currentLevel(s).level >= 1 &&
+            !instCostCantAct(state, s) &&
+            !instSingleCoreCantAct(state, defenderPid, s) &&
+            canBlock(state, defenderPid, s, attackerPid, attacker, { ignoreRested: true }) === null &&
+            boardResistanceAgainst(state, defenderPid, s, {
+                op: "other",
+                scope: "targeted",
+                actorPid: attackerPid,
+                sourceType: "spirit",
+                sourceInstanceId: source.instanceId,
+                sourceColors: instColors(source),
+            }) === null,
+    )
+}
+
+// BS31-004-1 の指定を出せるか（ブロック宣言に入る直前に GameEngine が見る）。
+// 真・激突（shinGekitotsu の印のある記録／付与）か連刃が立っている自分のスピリットのアタックで、
+// 有効な blockerDesignateGrant があり、候補が1体以上いるときだけ。
+// ブロックに追加コストが掛かるアタックでは出さない（支払いが任意なので強制できない。forcedBlockers と同じ扱い）。
+// 指定アタック・強制ブロックが決まっているバトルでも出さない（ブロックが固定済み）
+export function blockerDesignateOffer(
+    state: GameState,
+): { attackerPid: PlayerId; defenderPid: PlayerId; count: number; candidates: CardInstance[]; source: CardInstance } | null {
+    const battle = state.battle
+    if (!battle || battle.blockerInstanceId !== null || battle.forcedBlockerInstanceId || battle.directedTargetInstanceId) return null
+    if ((battle.designatedBlockerIds ?? []).length > 0) return null
+    const attackerPid = state.turnPlayer
+    const defenderPid = opponentOf(attackerPid)
+    const attacker = findBattler(state.players[attackerPid], battle.attackerInstanceId)
+    if (!attacker || getCard(attacker.cardId).type !== "spirit") return null
+    const renjin = renjinActive(state)
+    if (!renjin && hasMustBlockAgainst(state, attackerPid, attacker)?.shinGekitotsu !== true) return null
+    // 強制ブロック（mustBlock の指定個体）・複数体ブロック（blockRequiresCount）と重なると
+    // 宣言の縛りが両立せず詰むため、そのアタックでは指定を出さない（簡略化）
+    if (forcedBlockers(state, defenderPid).length > 0 || blockRequiredCount(state, attackerPid, attacker) > 1) return null
+    if (
+        blockPayCost(state, attackerPid, attacker) > 0 ||
+        blockReserveToTrashCount(state, attackerPid, attacker) > 0 ||
+        blockFieldCoreTollCount(state, attacker) > 0 ||
+        blockExhaustSpiritRequired(state, attackerPid, attacker) ||
+        blockSpiritCoreRequired(state, attackerPid, attacker) ||
+        blockDestroyTolls(state, attacker).length > 0
+    ) {
+        return null
+    }
+    for (const inst of effectSources(state, attackerPid)) {
+        const level = currentLevel(inst).level
+        for (const effect of getCard(inst.cardId).effects) {
+            if (effect.kind !== "blockerDesignateGrant") continue
+            if (!entryActive(state, attackerPid, inst, effect, level)) continue
+            const candidates = blockerDesignateCandidates(state, attackerPid, defenderPid, inst)
+            if (candidates.length === 0) return null
+            noteCoverage(effect, "blockerDesignateGrant")
+            return { attackerPid, defenderPid, count: renjin ? 2 : 1, candidates, source: inst }
+        }
+    }
+    return null
+}
+
 export function validateTakeLife(state: GameState, pid: PlayerId): string | null {
     if (!state.battle) return "バトルが発生していません"
     if (pid !== opponentOf(state.turnPlayer)) return "防御側ではありません"
@@ -1594,6 +1932,10 @@ export function validateTakeLife(state: GameState, pid: PlayerId): string | null
     if (state.isFlashTiming) {
         return "フラッシュタイミング中はライフで受けられません"
     }
+    // BS31-004-1 の指定：ブロックできる指定個体がいる間はライフで受けられない
+    if (designatedBlockers(state, pid).length > 0) return "相手の効果により、指定されたスピリット/アルティメットでブロックしなければなりません"
+    // 【連刃】：義務を受ける個体が1体でもいればライフでは受けられない（Q939〜Q942）
+    if ((renjinObligation(state, pid)?.affected.length ?? 0) > 0) return "【連刃】によりブロックしなければなりません"
     const duty = blockDuty(state, pid)
     if (duty?.kind === "clash") return "【激突】によりブロックしなければなりません"
     if (forcedBlockers(state, pid).length > 0) return "相手の効果により、指定されたスピリットでブロックしなければなりません"

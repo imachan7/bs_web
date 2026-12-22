@@ -365,10 +365,12 @@
        {
         "type": "bp",
         "amount": 1,
-        "amountCounter": "lastBp",
-        "countOnce": true
+        "amountCounter": {
+         "lastTargetBp": true
+        }
        }
-      ]
+      ],
+      "whileEntry": true
      }
     }
    }
@@ -528,6 +530,7 @@
    {
     "id": "X13-06-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      1,
@@ -890,7 +893,6 @@
     "subjectFilter": {
      "nameContains": "渚"
     },
-    "optional": false,
     "action": {
      "type": "if",
      "cond": {

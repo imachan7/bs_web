@@ -21,10 +21,34 @@
 
 ## 1. いまの本線と次の一手
 
-### 進行中：効果文コンパイラ（ワークツリー compiler・ブランチ `feat/effect-compiler`。2026-12-02〜）
+### 進行中：烈火伝の残り（BS34・SD31・SD32）と「書けない欄を書けなくする」（#1268。2026-12-15）
 
-- 設計は [EFFECT_COMPILER.md](./docs/design/EFFECT_COMPILER.md)。型 `scripts/effect-compiler/types.ts` は固定済み。M0（A 見出し・B 突き合わせ・H 組み立て）から vibe（GLM）で進める
-- テストは軽め（2026-12-02 ユーザー「そこまでテストを要件として凝らなくてもいい。守るべきは既存の実装や処理の正しい順番」）。表テストは実装役が書いてよい
+- カードデータは `npm run typecheck` で型検査される（#1289。既存の食い違いは `data/card-types-baseline.json`）。**ベースラインは並行 PR で必ず衝突する**：衝突したら main の版を取って `npm run card-types:update` で作り直す
+- 型の正規化の方針（ユーザー了承の #1268 に沿って Claude が決めた）：count を省略できるのは all:true・target:"self" などの欄があるときだけ（count を省略可にする案は書き忘れを通すので採らない）／triggered の optional は省略せず明示する（「〜することで」は pay が確認を出すので false）／side は既定と同じ値の明示形を消す（destroy・exhaust は `side === undefined` のときだけ付与の kindSwitch の確認を出すため、明示形でその確認が消えていた）
+- **型の optional を減らす（12-17 決定・[ACTION_DATA_VS_RUNNING.md](./docs/design/ACTION_DATA_VS_RUNNING.md)）**：未使用の欄の大半はエンジンが再開で運ぶ進行状態。欄に `Runtime<T>`（グローバルの印 `ActionMode` で切り替え。印はエンジン側の `runtimeMode.ts` だけ）を付け、カードの検査のときだけ `never` にする。交差型で分ける案は、入れ子にも印を貼るので採らない（Neon の指摘、triggers.ts:971 で確認）
+- 進め方：①進行状態の欄に `Runtime` を付け、死んだ6欄を消す（cast の件数を増やさない）→ ②内部専用の種別をカードの検査から外す → ③書ける欄を取り元・行き先で割る。①②は Muse で済んだ。③は moveCards を `to:"summon"` とそれ以外に割るのから（Muse。欄の置き場はエンジンが読むかで決める）
+- 計画：BS34 は Muse（#1293）、SD31・SD32 は `docs/design/SD31_32_UNITS.md`（#1301）。【六天連鎖】と「自分のシンボルの色数」は BS34 と SD32 で共通の部品として1回だけ作る
+- Gemini は gemini-bg のデーモン経由（work a〜e）。Gemini の道具はコミット・push・ブランチの切り替えができないので、Claude が差分を読んでコミットし PR にして、次のブランチに切り替える。smoke の part 番号は並行の作業で重なるので、依頼のたびに Claude が番号を割り当てる
+
+### 進行中：時代ごとの禁止・制限（#1292。2026-12-17）
+
+- 設計は [BANLIST_ERA.md](./docs/design/BANLIST_ERA.md)。「制限なし」＋6時代、部屋を作る人が選び両者（AI・おまかせ含む）に掛ける。一覧の画面も作る
+- 仕組みは Muse、画面は Gemini。改定のデータは Wiki が 403 を返すので、ユーザーが保存した HTML から Claude が作る
+- 12-18：条件を from（から）・to（まで）・banlist（あり／なし）の組に広げる（設計文書の「対戦の条件」）。公開ルームの一覧に条件を出し、入るときも確かめる。共有層・サーバーは Muse、画面は Gemini。済んだら十二神皇編の計画と実装へ
+
+### 進行中：手札の使い方の一覧（2026-12-19 ユーザー方針。Gemini a）
+
+- エンジンに使い方を足したら UI が付いてくる形にする。`shared/rules/handUsage.ts` の `handUsageOptions(board, pid, handIndex)` が「今できる使い方」の一覧（kind＝summon／magic(main|flash)／handAbility／handBurstEffect、label、denial、action）を返し、画面（hand.ts・cardDock.ts）は一覧だけを見る：1つでも使えれば光る、2つ以上ならマジックのメイン/フラッシュと同じ部品で選ばせる。サーバーも時点と状態の判定を同じ部品から取る
+- 挙動の変更は1点：timing "flash" の handActivated（アクセル28件・BS15-011）はメインステップでも使える。次の段で手元・トラッシュからの使用も同じ一覧へ
+
+### 進行中：十二神皇編（2026-12-18）
+
+- **カードの PR は `feat/twelve-gods-cards` へ出す（main へ出さない）**。弾が揃ったら、その弾の分を main へ戻す（12-19 ユーザー決定。12-13〜19 に main へ直接入れて途中の弾が本番に出たため、#1583 で抜いた）。エンジンの共通部品は main へ。まとめ用ブランチへの PR は CI が走らないので、マージ前に手元で typecheck・validate 一式・smoke:quiet を回す。main を取り込む PR は merge commit
+
+- 計画は [TWELVE_GODS.md](./docs/design/TWELVE_GODS.md)（段：封印 → アクセル → 異魔神 → 小さいキーワード → 残り）。根拠の Q&A は `docs/design/<弾>_QA.md` と `TWELVE_GODS_GENERIC_QA.md`
+- 段1【封印】・段2【アクセル】の部品・段3 の 3a・3b は済み（形は TWELVE_GODS.md §1.5・§2.4・§3.2）。【アクセル】のカード24枚は入った
+- 残り：足りない部品のカード（FUUIN_CARDS.md・IMAJIN_CARDS.md の「足りない部品」。部品の形とルールの読みを決めてから出す）
+- 段4：【フレンド】【増食】の本体を Muse へ（形は TWELVE_GODS.md §4.1。足りない部品は `moveCards` の `exhausted` と `costIn` の読み）。修飾（§4.2）はその後に設計
 
 ### 進行中：スマホの対戦画面（ブランチ `feat/mobile-battle-layout`。ユーザーに見せてから PR）
 
@@ -35,6 +59,14 @@
 - 版の印：手で付けた `?v=` はやめた。本番はサーバーが中身のハッシュを付け（#548）、開発中は no-cache
 - UI の原則は CLAUDE.md「UI の原則」（スマホと PC は別 UI、スマホは片手、画面を揺らさない）
 - PR の前に：版の印（`?v=mbNN`）をビルドで自動化する。点検ページ（開発の道具）は別の PR に分けるか相談する
+
+### 弾の取り込み：BS28 まで済み
+
+- 単位ごとに Muse（issue）へ割り振り、差分を Claude がレビューする進め方で BS28 を入れた（単位表は [BS28_UNITS.md](./docs/design/BS28_UNITS.md)）。BS28 の PR は base が main でないので CI が走らない：統合前に validate:size などを手元で回す
+- 実行時カバレッジの基準（coverage-baseline.json）は BS24 以降の未実行を含んでおらず、coverage:check は main でも落ちる（BS24〜BS28 で約400件。火入れで発火しない効果）
+- 1ターンにアタックできる回数に上限は無い（CONFIRMED_RULES §6）。調査役・実装役に毎回伝える
+
+- 弾の進め方：`npx tsx scripts/unit-packet.ts <弾> uNN` の資料1枚だけを渡す（文の書き方は docs/design/PATTERNS.md）。Mistral の12月分は使い切り（402）
 
 ### 次にやること（2026-11-22 時点。上から順に）
 
@@ -56,7 +88,6 @@
 
 ### 積んである作業（2026-11-29 ユーザー「やることに積んどこ」）
 
-- **②の継続効果の残り**：期間の書いていない『アタック時』の BP+（自分への BP+ だけで170件超）と、②の「〜できない」を付与する3枚（BS16-065・BS17-X03・BS19-033）を誘発から継続効果へ。形は `battleLockWhileBattling`（ebfbfb6c）。確定規則 140行目の②
 - **入口の統一**（設計メモ `docs/design/UNIFY_ENTRY_PLAN.md`）：処理順の質問 A1・D1・C2・B1・B2・B3 の答え待ち（C1・C3 は確定規則で決まる）
 - **SD20・SD22・SD23 の「回復状態のものだけ疲労」の読み**：実装も同じ読みなら直す（lint の ng で6か所）
 - スマホのカード名の重なり（直し方の決定待ち）・効果の解決中に割り込まれたとき元の効果の通知を出し直すか
@@ -76,9 +107,9 @@
 
 ### 弾の取り込み
 
-- 取り込み済み：BS01〜BS23・CP13-01・X13・SD01〜SD18・プロモ P001〜P084・PX01〜PX19・SJ・P13・配布カード（#657）。構築済みデッキの専用カードと BSC05・EX・X009・BS01-125/141 は `STARTER.json`。BS24 から先は staging にも無い。**BS20-074 は SD18 のために `STARTER.json` へ先に入れた**
+- 取り込み済み：BS01〜BS25・CP13-01・CP14・X13・プロモ P14・SJ14・EX13・PB15（#799）・SD01〜SD18・プロモ P001〜P084・PX01〜PX19・SJ・P13・配布カード（#657）。構築済みデッキの専用カードと BSC05・EX・X009・BS01-125/141 は `STARTER.json`。**BS20-074 は SD18 のために `STARTER.json` へ先に入れた**
 - **ソウルコアは烈火伝（BS31〜）から**。それまでの約束は [SOULCORE.md](./docs/design/SOULCORE.md) §2
-- 進め方は [BS18_PLAN.md](./docs/design/BS18_PLAN.md) §1（調査役 → 確認 → 期待値役 → 実装役 → データ役 → `merge-set.ts`）。3役は [TEST_STRATEGY.md](./docs/design/TEST_STRATEGY.md) §5・§6。**実装役の「❌ 0」は自分で実行し直して確かめる**
+- 進め方（BS25 から）：`npx tsx scripts/notation-groups.ts <弾>` で同じ表記を1回で書く単位にまとめ、単位表 → 実装役（同時2体）→ `merge-set.ts <弾>`。以前の進め方は [BS18_PLAN.md](./docs/design/BS18_PLAN.md) §1。3役は [TEST_STRATEGY.md](./docs/design/TEST_STRATEGY.md) §5・§6。**実装役の「❌ 0」は自分で実行し直して確かめる**
 - サブ：Mistral の枠（vibe）は月初に戻る。使い方は BS19_PLAN §4。尽きたら Claude のサブ（Sonnet／Haiku）
 - 新しい禁止・耐性は [EFFECT_GATE.md](./docs/design/EFFECT_GATE.md) へ。**新しい一般則を設計する前に、主役のカードの batspi.com の公式Q&Aを読む**
 - 取り込み時に足すもの：待機状態の改訂の残り（[PENDING_STATE.md](./docs/design/PENDING_STATE.md) §2）、発生源の属性で絞る貫通。『消滅時』を持つカードが来たら、消滅を直前の Lv で解決する段取り6を解釈を確認してから入れる（2026-11-16 見送り）
@@ -90,7 +121,6 @@
 
 ### 既知の残り（触るときに読む）
 
-- **ソウルコアを有効にする前に直すもの**（#437 R9-4・R11A-3〜5。2026-11-12 保留）：自動の支払いでソウルコアを使わない・ボイドへ取り除く処理と【覚醒】の区別・【迷彩】の支払いが維持コアを残す・トークンの支払い元を選ばせる・reveal 経由の pay:"cost" がフィールドから払えない
 - 見えない経路で情報を運ぶ state の一時フィールド（`payNegateDecision`・`meisaiPaidFor`・`magicRedirectDecision`・`magicSideDecision`・`magicFreeDeclined`・`destroyOrderPick`・`triggerOrderPick`・`summoningFromHand`・`effectFizzled`・`bpMinusSourceBy`、派生の `holdDerivedFor`・`resumeEffectId`・`derivedItems`）は原則3に反する。触るときに action・引数へ移す
 - 効果の中の出来事を効果の後に回す一覧は `derivedSettle.ts` の `HELD_EVENTS`。**出来事（fieldEvent）を足したら入れる**（2026-11-22 ユーザー確認。DERIVED_AFTER_EFFECT §11）。戻す待機の `rank` 衝突は既知の限界
 - 保留：`returnLastUsedMagicToHand`（26RBS01-X14 だけ）にトラッシュ回収の禁止を効かせるか。プールに無い
@@ -104,7 +134,7 @@
 ### standard 版エンジンの持ち込み（2026-10-15）— 残したもの
 
 索引は `git -C ~/develop/bs_web_standard show docs/legacy-port:docs/design/LEGACY_PORT.md`。
-- **ソウルコアは常に無効**（`createGame` で `soulCore: null`）。有効にする条件は烈火伝などを取り込むときに決める
+- **ソウルコアは 2026-12-13 ユーザー決定により、どちらかのデッキに効果文に「ソウルコア」を含むカードがあるときだけ有効**（「[ソウルコア]以外」とだけ書くカードは数えない。`matchSetup.ts` が `decksUseSoulCore` で判定して `createGame` の `options.soulCore` に渡す。`createGame` 既定および既存 smoke は無効のまま）
 - **第2メインステップは入口だけ閉じた**（`PhaseManager.ts` の `SECOND_MAIN_STEP = false`）
 - 26系カードの smoke 76パートは持ち込んでいない。26系だけの action 16種は `validate:cards` の `STANDARD_POOL_ONLY`
 - **standard 側のエンジン修正は自動では入らない**。旧カードにも効く直しは、そのつど持ち込む
@@ -121,7 +151,10 @@
 
 ## 2. 未決（答えが出たら手順書へ1行移して、ここから消す）
 
+- `coverage:check` の基準（`data/coverage-baseline.json`）が #739 から更新されておらず、未実行が基準より189件多い（BS24 62・BS25 58・CP14 6・プロモ 63）。CI には入っていない。smoke を足して減らすか、基準を今の値で取り直すか
 - 対象がいないマジックのボタンはクライアントでは消えない（押すとサーバーが理由つきで拒否する）
+- バトル終了時の効果は固定の順番（アタッカー→ブロッカー→BS24-103 の予約→印の破壊→【光芒】）。同時の列にしてターンプレイヤーが選ぶ形は未対応（2026-12-02 ユーザー確認で A を採用、B は別の作業）
+- BS24-X07-2・094-2 の「自分のマジックの効果」に、マジックカードのバースト効果を含めるか（今は含めない。Q&A 未確認）
 
 
 

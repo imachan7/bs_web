@@ -1,5 +1,6 @@
-// smoke パート351（BS16-X03 烈の覇王セイリュービ：【烈神速】。トラッシュのコア5個以上を
-// 自分のフィールド/リザーブに好きに置くことで、コストを支払わず手札から召喚する。docs/design/INTERRUPTION_POINTS.md パターンA）
+// smoke パート351（BS16-X03 烈の覇王セイリュービ：【烈神速】。Q19299 の新手順：
+// トラッシュのコアをすべて自分のフィールド/リザーブに置いてから、通常の召喚と同じ手順で
+// 置くコアを選んで召喚する。召喚するカード自身は置き先に含まない。docs/design/INTERRUPTION_POINTS.md パターンA）
 import {
     assert,
     createGame,
@@ -63,20 +64,24 @@ console.log("=== 1. 成立する場面：コア5個、置き先を分けて召�
     assert(err === null, `resshinsokuSummon が通る（実際: ${String(err)}）`)
     assert(s.pendingChoice !== null && s.pendingChoice.distributeCores !== undefined, "コアの置き先の選択待ちが立つ")
     assert(
-        (s.pendingChoice!.options ?? []).length === 4,
-        `残り5個・候補2体+一括1つ（維持コア前なので「残り全部をリザーブ」は出ない。#740）で選択肢4つ（実際: ${String((s.pendingChoice!.options ?? []).length)}）`,
+        (s.pendingChoice!.options ?? []).length === 3,
+        `残り5個・置き先はリザーブと既存スピリットと一括で選択肢3つ（実際: ${String((s.pendingChoice!.options ?? []).length)}）`,
     )
+    assert(!(s.pendingChoice!.options ?? []).some((o) => o.includes("このスピリット")), "置き先に『このスピリット』は出ない")
 
     assert(answer(s, "p1", "リザーブに置く") === null, "1個目：リザーブへ")
     assert(answer(s, "p1", other.cardId === VANILLA ? "ロクケラトプス" : "") === null, "2個目：既存スピリットへ")
     assert(answer(s, "p1", "リザーブに置く") === null, "3個目：リザーブへ")
     assert(answer(s, "p1", "ロクケラトプス") === null, "4個目：既存スピリットへ")
-    // 残り1個・自分にまだ0個なのでLv1維持コアのため「このスピリット」だけに絞られる
+    // 残り1個・一括は残り2個以上でしか出ない
     assert(
-        (s.pendingChoice!.options ?? []).length === 1 && (s.pendingChoice!.options ?? [])[0]!.includes("このスピリット"),
-        "最後の1個は維持コアのため『このスピリット』に強制される",
+        (s.pendingChoice!.options ?? []).length === 2 && !(s.pendingChoice!.options ?? []).some((o) => o.includes("残り全部")),
+        "最後の1個は一括が出ず、リザーブか既存スピリットだけ",
     )
-    assert(answer(s, "p1", "このスピリット") === null, "5個目：このスピリットへ（強制）")
+    assert(answer(s, "p1", "リザーブに置く") === null, "5個目：リザーブへ")
+    // ステップ2：置くコアの数の選択待ち（通常の召喚と同じ）
+    assert((s.pendingChoice?.options ?? []).some((o) => o.startsWith("コア")), "置くコアの数の選択待ちが立つ（ステップ2）")
+    assert(answer(s, "p1", "コア1個（Lv1）") === null, "置くコアは1個（Lv1の維持コア）")
 
     assert(s.pendingChoice === null, "選択がすべて解消した")
     assert(s.players.p1.field.spirits.length === beforeCount + 1, "セイリュービが場に出た")
@@ -117,7 +122,7 @@ console.log("=== 4. 【神速】参照の効果には反応しない（keyword�
     assert(getCard(TARGET).effects.some((e) => e.kind === "keyword" && e.keyword === "resshinsoku"), "セイリュービは【烈神速】を持つ")
 }
 
-console.log("=== 5. 非対話（AI・自動応答）は全部このスピリットに置く ===")
+console.log("=== 5. 非対話（AI・自動応答）は全部リザーブに置き、維持コアだけで召喚する ===")
 {
     const s = game("case5", false)
     s.players.p1.hand[0] = TARGET
@@ -129,12 +134,12 @@ console.log("=== 5. 非対話（AI・自動応答）は全部このスピリッ�
     assert(err === null, `非対話でも resshinsokuSummon が通る（実際: ${String(err)}）`)
     assert(s.pendingChoice === null, "非対話では選択待ちを立てない")
     const summoned = s.players.p1.field.spirits.find((sp) => sp.cardId === TARGET)
-    assert(summoned !== undefined && summoned.cores === 5, `全部このスピリットに乗る（実際: ${String(summoned?.cores)}）`)
-    assert(s.players.p1.reserve === 0, "リザーブには置かれない")
+    assert(summoned !== undefined && summoned.cores === 1, `維持コア1個で出る（実際: ${String(summoned?.cores)}）`)
+    assert(s.players.p1.reserve === 4, "残りの4個はリザーブに残る")
     assert(s.players.p1.trashCores === 0, "トラッシュのコアは使い切った")
 }
 
-console.log("=== 5. 「残り全部をリザーブに置く」は維持コアに届いてから出る（#740） ===")
+console.log("=== 5. 「残り全部をリザーブに置く」は残り2個以上なら出る ===")
 {
     const s = game("case5", false)
     s.interactiveTargets = true
@@ -145,10 +150,10 @@ console.log("=== 5. 「残り全部をリザーブに置く」は維持コアに
     s.priorityPlayer = "p1"
     assert(handleAction(s, "p1", { type: "resshinsokuSummon", handIndex: 0 }) === null, "resshinsokuSummon が通る")
     const opts = () => s.pendingChoice?.options ?? []
-    assert(!opts().some((o) => o.includes("残り全部をリザーブ")), "自分に0個のうちは「残り全部をリザーブに置く」が無い")
-    assert(answer(s, "p1", "このスピリット）に置く") === null, "1個目：このスピリットへ")
-    assert(opts().some((o) => o.includes("残り全部をリザーブ")), "維持コア1個に届いたら「残り全部をリザーブに置く」が出る")
-    assert(answer(s, "p1", "残り全部をリザーブ") === null, "残り4個をリザーブへ")
+    assert(opts().some((o) => o.includes("残り全部をリザーブ")), "最初から「残り全部をリザーブに置く」が出る")
+    assert(answer(s, "p1", "残り全部をリザーブ") === null, "5個まとめてリザーブへ")
+    assert((s.pendingChoice?.options ?? []).some((o) => o.startsWith("コア")), "置くコアの数の選択待ちが立つ（ステップ2）")
+    assert(answer(s, "p1", "コア1個（Lv1）") === null, "置くコアは1個（Lv1の維持コア）")
     const summoned = s.players.p1.field.spirits.find((sp) => sp.cardId === TARGET)
     assert(summoned !== undefined && summoned.cores === 1, `セイリュービはコア1個で出る（実際: ${String(summoned?.cores)}）`)
     assert(s.players.p1.reserve === 4, `リザーブに4個（実際: ${String(s.players.p1.reserve)}）`)
@@ -165,16 +170,18 @@ console.log("=== 6. 配分画面：置き先ごとの数をまとめて送る（
     s.priorityPlayer = "p1"
     const other = put(s, "p1", VANILLA, 1)
     assert(handleAction(s, "p1", { type: "resshinsokuSummon", handIndex: 0 }) === null, "resshinsokuSummon が通る")
-    assert(s.pendingChoice?.distributeCores?.selfMin === 1, "配分の下限（維持コア）は1")
+    assert(!(s.pendingChoice?.distributeCores?.destinations ?? []).includes("self"), "配分の置き先に『このスピリット』は無い")
     const send = (allocation: Record<string, number>) => handleAction(s, "p1", { type: "resolveChoice", allocation })
-    assert(send({ self: 0, reserve: 5 }) !== null, "このスピリットに0個の配分は受け付けない")
-    assert(send({ self: 1, reserve: 3 }) !== null, "合計が5個に足りない配分は受け付けない")
-    assert(send({ self: 1, reserve: 3, nowhere: 1 }) !== null, "置き先にない場所は受け付けない")
+    assert(send({ self: 0, reserve: 5 }) !== null, "『このスピリット』への配分は受け付けない")
+    assert(send({ reserve: 4 }) !== null, "合計が5個に足りない配分は受け付けない")
+    assert(send({ reserve: 5, nowhere: 1 }) !== null, "置き先にない場所は受け付けない")
     assert(s.pendingChoice?.distributeCores !== undefined, "拒否された後も配分待ちのまま")
-    assert(send({ self: 2, reserve: 2, [other.instanceId]: 1 }) === null, "正しい配分は通る")
+    assert(send({ reserve: 3, [other.instanceId]: 2 }) === null, "正しい配分は通る")
+    assert((s.pendingChoice?.options ?? []).some((o) => o.startsWith("コア")), "置くコアの数の選択待ちが立つ（ステップ2）")
+    assert(handleAction(s, "p1", { type: "resolveChoice", option: "コア2個（Lv1）" }) === null, "置くコアは2個")
     const summoned = s.players.p1.field.spirits.find((sp) => sp.cardId === TARGET)
     assert(summoned !== undefined && summoned.cores === 2, `セイリュービはコア2個（実際: ${String(summoned?.cores)}）`)
-    assert(s.players.p1.reserve === 2 && other.cores === 2, `リザーブ2・既存スピリット+1（実際: ${String(s.players.p1.reserve)}・${String(other.cores)}）`)
+    assert(s.players.p1.reserve === 1 && other.cores === 3, `リザーブ1・既存スピリット+2（実際: ${String(s.players.p1.reserve)}・${String(other.cores)}）`)
     assert(s.players.p1.trashCores === 0, "トラッシュのコアは使い切った")
 }
 

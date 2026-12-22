@@ -33,25 +33,18 @@
   "effects": [
    {
     "id": "BS14-001-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": {
-        "ownColor": "red"
-       }
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amountPer": 1000,
+     "counter": {
+      "ownColor": "red"
+     }
     }
    }
   ]
@@ -641,9 +634,8 @@
     "action": {
      "type": "placeCores",
      "from": "trash",
-     "to": "spirit",
-     "count": "all",
-     "target": "self"
+     "to": "self",
+     "count": "any"
     }
    },
    {
@@ -758,6 +750,7 @@
    {
     "id": "BS14-013-e1",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onDestroy",
     "levels": [
      1,
@@ -857,6 +850,7 @@
    {
     "id": "BS14-015-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onDestroy",
     "levels": [
      2
@@ -917,6 +911,7 @@
    {
     "id": "BS14-016-e1",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onSummon",
     "levels": [
      1,
@@ -1010,6 +1005,7 @@
    {
     "id": "BS14-018-e1",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onDestroy",
     "levels": [
      2
@@ -1170,6 +1166,7 @@
    {
     "id": "BS14-020-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onDestroy",
     "levels": [
      1,
@@ -1187,6 +1184,7 @@
    {
     "id": "BS14-020-e3",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onDestroy",
     "levels": [
      3
@@ -1254,6 +1252,7 @@
    {
     "id": "BS14-021-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onSummon",
     "levels": [
      1,
@@ -1308,6 +1307,7 @@
    {
     "id": "BS14-022-e1",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onSummon",
     "levels": [
      1,
@@ -1464,28 +1464,8 @@
      2
     ]
    },
-   {
-    "id": "BS14-025-e2",
-    "kind": "triggered",
-    "trigger": "onSummon",
-    "levels": [
-     1,
-     2
-    ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000
-      }
-     ],
-     "duration": "turn",
-     "all": true,
-     "side": "own"
-    }
-   }
+   {"id": "BS14-025-e2", "kind": "triggered", "trigger": "onSummon", "levels": [1, 2], "optional": false, "action": {"type": "lendSelfThisTurn"}},
+   {"id": "BS14-025-e3", "kind": "aura", "levels": null, "aura": {"type": "bp", "target": "ownAll", "amount": 1000, "lentOnly": true}}
   ]
  },
  {
@@ -1916,7 +1896,8 @@
      "turn": "own"
     },
     "granted": {
-     "trigger": "onBattleLose",
+     "trigger": "onDestroy",
+     "condition": "selfWasAttacker",
      "action": {"type": "return", "to": "hand", "count": 1, "all": true, "filter": {"bofuExhausted": "self"}}
     }
    }
@@ -2195,6 +2176,7 @@
    {
     "id": "BS14-037-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onBlock",
     "eventTarget": "use",
     "levels": [
@@ -2289,6 +2271,7 @@
    {
     "id": "BS14-039-e1",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onSummon",
     "levels": [
      1,
@@ -2359,7 +2342,8 @@
   "effects": [
    {
     "id": "BS14-040-e1",
-    "kind": "freeSummonFromHandOnDiscardedByOpponent",
+    "kind": "freeSummonFromHandOnDiscarded",
+    "by": "opponent",
     "levels": null
    },
    {
@@ -3371,7 +3355,6 @@
      2,
      3
     ],
-    "optional": false,
     "action": {
      "type": "refresh",
      "filter": {
@@ -3753,7 +3736,8 @@
   "effects": [
    {
     "id": "BS14-060-e1",
-    "kind": "freeSummonFromHandOnOwnNexusDeployed",
+    "kind": "freeSummonFromHand",
+    "event": "ownNexusDeployed",
     "levels": null
    },
    {
@@ -4194,6 +4178,7 @@
    {
     "id": "BS14-066-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      1,
@@ -4359,7 +4344,7 @@
   "levels": [
    {
     "level": 1,
-    "cores": 0,
+    "cores": 1,
     "bp": 4000
    }
   ],
@@ -5162,6 +5147,7 @@
        "from": "revealed",
        "count": 1,
        "dest": "summon",
+       "pay": "cost",
        "pick": {
         "cardType": "spirit",
         "color": "green"
@@ -5652,7 +5638,7 @@
      2
     ],
     "constraint": {
-     "type": "attackOncePerTurnByCost",
+     "type": "attackOncePerTurnTotalByCost",
      "maxCost": 3
     }
    },
@@ -6761,7 +6747,7 @@
      "byBattle": true
     },
     "revived": {
-     "rested": true
+     "rested": false
     }
    }
   ]

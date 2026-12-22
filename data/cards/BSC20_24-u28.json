@@ -1,0 +1,659 @@
+[
+  {
+    "cardId": "BSC23-009",
+    "name": "［戦国龍姫］ジークフリーダ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3：フラッシュ『お互いのアタックステップ』\n【シャイニーハーツ】を持つ自分のスピリットの[ソウルコア]を、他の自分のスピリットに移動できる。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリットに[ソウルコア]が置かれている間、【シャイニーハーツ】を持つ自分のスピリットが相手によって破壊されたとき、ボイドからコア1個を自分のライフに置く。",
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-009-e1",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "action": {
+          "type": "moveSoulCore",
+          "from": "field",
+          "fromFilter": {
+            "team": "シャイニーハーツ"
+          },
+          "to": "instance",
+          "destKind": "spirit"
+        }
+      },
+      {
+        "id": "BSC23-009-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "team": "シャイニーハーツ"
+        },
+        "byOpponentOnly": true,
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-010",
+    "name": "レイ・オーバ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「レイ・オーバ」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2『このスピリットのアタック時』\n【シャイニーハーツ】を持つ自分のスピリット1体につき、BP3000以下の相手のスピリット1体を破壊する。",
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-010-e1",
+        "kind": "activated",
+        "keyword": "onstage",
+        "timing": "attackInstead",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "deckBottom",
+            "target": "self"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "summon",
+                "from": "hand",
+                "alsoFrom": "tegamoto",
+                "count": 1,
+                "familyFilter": "衣装",
+                "nameIncludes": "レイ・オーバ",
+                "summonedBy": "onstage"
+              },
+              {
+                "type": "draw",
+                "count": 1
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC23-010-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "countCounter": {
+            "ownSpirits": {
+              "team": "シャイニーハーツ"
+            }
+          },
+          "filter": {
+            "maxBp": 3000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-011",
+    "name": "［人形姫］ヒルダ・マーガレット",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「ヒルダ・マーガレット」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「ヒルダ・マーガレット」すべては、相手の効果で破壊されない。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-011-e1",
+        "kind": "activated",
+        "keyword": "onstage",
+        "timing": "attackInstead",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "deckBottom",
+            "target": "self"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "summon",
+                "from": "hand",
+                "alsoFrom": "tegamoto",
+                "count": 1,
+                "familyFilter": "衣装",
+                "nameIncludes": "ヒルダ・マーガレット",
+                "summonedBy": "onstage"
+              },
+              {
+                "type": "draw",
+                "count": 1
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC23-011-e2",
+        "kind": "immunityGrant",
+        "keyword": "soloPart",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "nameIncludes": [
+          "ヒルダ・マーガレット"
+        ],
+        "against": "destroy",
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-012",
+    "name": "［黄金姫］ローズ・ベリィ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2『自分のターン』\n系統：「衣装」を持つコスト8以上の自分のスピリットが召喚されたとき、ボイドからコア3個をこのスピリットに置く。\nこの効果は重複しない。\nLv2【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「ローズ・ベリィ」すべては、相手の効果で破壊されない。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-012-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "turn": "own",
+        "subjectFilter": {
+          "family": "衣装",
+          "cost": {
+            "min": 8
+          }
+        },
+        "uniqueByName": true,
+        "selfMode": "source",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 3
+        }
+      },
+      {
+        "id": "BSC23-012-e2",
+        "kind": "immunityGrant",
+        "keyword": "soloPart",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "nameIncludes": [
+          "ローズ・ベリィ"
+        ],
+        "against": "destroy",
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-013",
+    "name": "キャンディ・サード",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「キャンディ・サード」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv1･Lv2『自分のアタックステップ』\nこのスピリットが【オンステージ】したとき、ボイドからコア1個を自分のスピリットに置く。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-013-e1",
+        "kind": "activated",
+        "keyword": "onstage",
+        "timing": "attackInstead",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "deckBottom",
+            "target": "self"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "summon",
+                "from": "hand",
+                "alsoFrom": "tegamoto",
+                "count": 1,
+                "familyFilter": "衣装",
+                "nameIncludes": "キャンディ・サード",
+                "summonedBy": "onstage"
+              },
+              {
+                "type": "draw",
+                "count": 1
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC23-013-e2",
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "keywordActivatedFilter": "onstage",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "eventTargetIsSelf": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-014",
+    "name": "［全力歌姫］キャンディ・サード",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「キャンディ・サード」すべては、相手の効果で破壊されない。\nLv2『自分のアタックステップ』\n自分の「キャンディ・サード」がアタックしたとき、相手はブロックするなら、Lv合計4以上のスピリット/アルティメット1体以上でないとブロックできない。\nその「キャンディ・サード」がブロックされたとき、どれか1体とだけバトルする。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-014-e1",
+        "kind": "immunityGrant",
+        "keyword": "soloPart",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAll",
+        "nameIncludes": [
+          "キャンディ・サード"
+        ],
+        "against": "destroy",
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      },
+      {
+        "id": "BSC23-014-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": [
+            "キャンディ・サード"
+          ]
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "blockRequiresCount",
+          "count": 1,
+          "minLevelSum": 4
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-015",
+    "name": "モモ・ギュウモンジェ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「モモ・ギュウモンジェ」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2･Lv3\nこのスピリットに[ソウルコア]が置かれている間、【アブソリューツ】を持つ自分のスピリットすべてをBP+4000する。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-015-e1",
+        "kind": "activated",
+        "keyword": "onstage",
+        "timing": "attackInstead",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "deckBottom",
+            "target": "self"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "summon",
+                "from": "hand",
+                "alsoFrom": "tegamoto",
+                "count": 1,
+                "familyFilter": "衣装",
+                "nameIncludes": "モモ・ギュウモンジェ",
+                "summonedBy": "onstage"
+              },
+              {
+                "type": "draw",
+                "count": 1
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC23-015-e2",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "teamFilter": "アブソリューツ",
+          "amount": 4000,
+          "condition": {
+            "selfHasSoulCore": true
+          }
+        }
+      }
+    ]
+  }
+]

@@ -1,20 +1,182 @@
 // 出来事で動いた札（破壊されたカード・Uトリガーで置かれたカード）を、moveCards.onlyEventCard の候補に運ぶ。
 // 札の一覧は action に入れて渡す（中断・フレームを挟んでも一緒に運ばれる）
-import type { EffectAction } from "../type"
+import type { BurstDestroyedCond, BurstDestroyedMember, CardType, EffectAction } from "../type"
 
 export function withEventCards(a: EffectAction, ids: string[]): EffectAction {
     if (a.type === "moveCards" && a.onlyEventCard) return { ...a, onlyCardIds: ids }
-    if (a.type === "sequence") return { ...a, actions: a.actions.map((x) => withEventCards(x, ids)) }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withEventCards(x, ids)) }
+    if (a.type === "if") return { ...a, then: withEventCards(a.then, ids), ...(a.else ? { else: withEventCards(a.else, ids) } : {}) }
+    if (a.type === "pay") return { ...a, then: withEventCards(a.then, ids) }
     return a
 }
 
-// 「このバースト発動時に増えた相手のカード1枚につき」。増えた枚数は宣言に載せて運び、適用の直前に count へ書き換える
+// 「このバースト発動時に増えた相手のカード1枚につき」。増えた枚数は宣言に載せて運び、適用の直前に count へ書き換える。
+// countCounter:"burstEventCount" を持つ action 一般が対象（placeCores＝SD28-014、return＝BS30-079-1）
 export function withBurstEventCount(a: EffectAction, n: number | undefined): EffectAction {
     if (n === undefined) return a
-    if (a.type === "placeCores" && a.countCounter === "burstEventCount") {
+    if ("countCounter" in a && a.countCounter === "burstEventCount") {
+        const { countCounter: _c, ...rest } = a
+        return { ...rest, count: n } as EffectAction
+    }
+    if (a.type === "sequence") return { ...a, actions: a.actions.map((x) => withBurstEventCount(x, n)) }
+    if (a.type === "if") return { ...a, then: withBurstEventCount(a.then, n), ...(a.else ? { else: withBurstEventCount(a.else, n) } : {}) }
+    return a
+}
+
+// 「減ったライフ1つにつき、1枚ドロー」。減った数は eventInfo に載せて運び、適用の直前に draw の count へ書き換える。
+// ドローは1回でN枚（draw() を N 回呼ぶと opponentDrewByEffect・ownDrew がN回発揮される。Q22566。BS24-090）
+export function withLifeReducedCount(a: EffectAction, n: number | undefined): EffectAction {
+    if (n === undefined) return a
+    if (a.type === "draw" && a.countCounter === "lifeReducedThisEvent") {
         const { countCounter: _c, ...rest } = a
         return { ...rest, count: n }
     }
-    if (a.type === "sequence") return { ...a, actions: a.actions.map((x) => withBurstEventCount(x, n)) }
+    if (a.type === "sequence") return { ...a, actions: a.actions.map((x) => withLifeReducedCount(x, n)) }
     return a
+}
+
+// 「増えたコア1個につき」。増えた数は出来事の引数で運び、適用の直前に count へ掛け合わせて書き換える。
+// countCounter:"coresGainedThisEvent" を持つ action 一般が対象
+export function withCoresGainedCount(a: EffectAction, n: number | undefined): EffectAction {
+    if (n === undefined) return a
+    if ("countCounter" in a && a.countCounter === "coresGainedThisEvent") {
+        const { countCounter: _c, ...rest } = a
+        const unit = "count" in a && typeof a.count === "number" ? a.count : 1
+        return { ...rest, count: unit * n } as EffectAction
+    }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withCoresGainedCount(x, n)) }
+    if (a.type === "if") return { ...a, then: withCoresGainedCount(a.then, n), ...(a.else ? { else: withCoresGainedCount(a.else, n) } : {}) }
+    if (a.type === "pay") return { ...a, then: withCoresGainedCount(a.then, n) }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withCoresGainedCount(x, n)) })) }
+    return a
+}
+
+// sequence.bindCount で解決開始時に1回だけ数えた値を、actions 内の countCounter:"boundCount" へ展開して運ぶ（BS34-009-2）
+export function withBoundCount(a: EffectAction, n: number): EffectAction {
+    if ("countCounter" in a && a.countCounter === "boundCount") {
+        const { countCounter: _c, ...rest } = a
+        const unit = "count" in a && typeof a.count === "number" ? a.count : 1
+        return { ...rest, count: unit * n } as EffectAction
+    }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withBoundCount(x, n)) }
+    if (a.type === "if") return { ...a, then: withBoundCount(a.then, n), ...(a.else ? { else: withBoundCount(a.else, n) } : {}) }
+    if (a.type === "pay") return { ...a, then: withBoundCount(a.then, n) }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withBoundCount(x, n)) })) }
+    return a
+}
+
+// 「破壊されたスピリットのコストと同じ枚数」。コストは eventInfo に載せて運び、適用の直前に discard の count へ書き換える。
+// if の中の discard にも届く（同じ出来事の中だけで使う）
+export function withEventSubjectCost(a: EffectAction, n: number | undefined): EffectAction {
+    if (n === undefined) return a
+    if (a.type === "discard" && a.countCounter === "eventSubjectCost") {
+        const { countCounter: _c, ...rest } = a
+        return { ...rest, count: n }
+    }
+    if (a.type === "sequence") return { ...a, actions: a.actions.map((x) => withEventSubjectCost(x, n)) }
+    if (a.type === "if") return { ...a, then: withEventSubjectCost(a.then, n), ...(a.else ? { else: withEventSubjectCost(a.else, n) } : {}) }
+    return a
+}
+
+// 「このバースト発動時に『このブレイヴの召喚時』効果が発揮されていたら」（BSC17-006-2。F6）。
+// 発生源の種別は eventInfo.summonSourceType → 宣言（DeclaredBurst.summonSourceType）に載せて運び、
+// 適用の直前に if の条件を真偽へ解決する（盤面を後から読まない）。出来事が無い発動（条件無視）は偽
+export function withBurstSummonSourceType(a: EffectAction, sourceType: CardType | undefined): EffectAction {
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withBurstSummonSourceType(x, sourceType)) }
+    if (a.type === "if") {
+        const cond = a.cond !== undefined && "burstSummonSourceType" in a.cond ? (a.cond.burstSummonSourceType === sourceType ? { allOf: [] } : { anyOf: [] }) : a.cond
+        return { ...a, ...(cond !== undefined ? { cond } : {}), then: withBurstSummonSourceType(a.then, sourceType), ...(a.else ? { else: withBurstSummonSourceType(a.else, sourceType) } : {}) }
+    }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withBurstSummonSourceType(x, sourceType)) })) }
+    return a
+}
+
+// 「起導でこのバーストが発動していたら」（BS32）。発動の経路は activateBurstCard の引数で運び、
+// 適用の直前に if の条件を真偽へ解決する（盤面を後から読まない。state の一時欄に置かない）。
+// 通常条件・起導でない条件無視発動は via が無いので偽（Q453。後続はそのまま続行する）。
+// 降りる範囲は sequence／simultaneous／if／chooseActionMode（withBurstSummonSourceType と同じ）。
+// 範囲外（pay の then 等）に書かれた burstActivatedVia は validate-cards が落とす
+export function withBurstActivatedVia(a: EffectAction, via: "kido" | undefined): EffectAction {
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withBurstActivatedVia(x, via)) }
+    if (a.type === "if") {
+        const resolveCond = (cond: NonNullable<typeof a.cond>): NonNullable<typeof a.cond> => {
+            if ("burstActivatedVia" in cond) return cond.burstActivatedVia === via ? { allOf: [] } : { anyOf: [] }
+            if ("allOf" in cond) return { allOf: cond.allOf.map(resolveCond) }
+            if ("anyOf" in cond) return { anyOf: cond.anyOf.map(resolveCond) }
+            return cond
+        }
+        const cond = a.cond !== undefined ? resolveCond(a.cond) : a.cond
+        return { ...a, ...(cond !== undefined ? { cond } : {}), then: withBurstActivatedVia(a.then, via), ...(a.else ? { else: withBurstActivatedVia(a.else, via) } : {}) }
+    }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withBurstActivatedVia(x, via)) })) }
+    return a
+}
+
+// 【起導】で発動したバースト効果の action 群に kidoBurst の印を付ける（BS38-005。Q6103・Q6104）。
+// バースト効果本体だけに刻印し、thenPay で後から解決するマジックのフラッシュ/メイン効果には付けない
+export function stampKidoBurst(a: EffectAction): EffectAction {
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map(stampKidoBurst) }
+    if (a.type === "if") return { ...a, then: stampKidoBurst(a.then), ...(a.else !== undefined ? { else: stampKidoBurst(a.else) } : {}) }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map(stampKidoBurst) })) }
+    if (a.type === "pay") return { ...a, then: stampKidoBurst(a.then), kidoBurst: true } as unknown as EffectAction
+    return { ...a, kidoBurst: true } as unknown as EffectAction
+}
+
+// 破壊後バーストの破壊メンバー判定（burst.condition と IfCond の両方から使う。BSC24-050-1）。
+// 同時破壊のうち1体でも指定（色OR・コスト・系統OR・名前部分一致／名前扱い）をすべて満たせば真
+export function matchesBurstDestroyed(cond: BurstDestroyedCond, members: BurstDestroyedMember[] | undefined): boolean {
+    const { colors, minCost, family, nameContains } = cond
+    const fam = family === undefined ? undefined : Array.isArray(family) ? family : [family]
+    return (members ?? []).some(
+        (m) =>
+            (colors === undefined || colors.some((c) => m.colors.includes(c))) &&
+            (minCost === undefined || m.cost >= minCost) &&
+            (fam === undefined || fam.some((f) => m.families.includes(f))) &&
+            (nameContains === undefined || m.name.includes(nameContains) || (m.namesAs ?? []).includes(nameContains)),
+    )
+}
+
+// バースト効果内の if 条件 { burstDestroyed } を宣言記録の members から真偽へ解決する。
+// 起導など条件無視発動時は members が undefined で偽になる。降りる範囲は withBurstActivatedVia と同じ
+export function withBurstDestroyed(a: EffectAction, members: BurstDestroyedMember[] | undefined): EffectAction {
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withBurstDestroyed(x, members)) }
+    if (a.type === "if") {
+        const resolveCond = (cond: NonNullable<typeof a.cond>): NonNullable<typeof a.cond> => {
+            if ("burstDestroyed" in cond) return matchesBurstDestroyed(cond.burstDestroyed, members) ? { allOf: [] } : { anyOf: [] }
+            if ("allOf" in cond) return { allOf: cond.allOf.map(resolveCond) }
+            if ("anyOf" in cond) return { anyOf: cond.anyOf.map(resolveCond) }
+            return cond
+        }
+        const cond = a.cond !== undefined ? resolveCond(a.cond) : a.cond
+        return { ...a, ...(cond !== undefined ? { cond } : {}), then: withBurstDestroyed(a.then, members), ...(a.else ? { else: withBurstDestroyed(a.else, members) } : {}) }
+    }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withBurstDestroyed(x, members)) })) }
+    return a
+}
+
+// 「オープンしたカードのコスト合計」（BS36-047。Q5919）。合計は eventInfo に載せて運び、
+// 適用の直前に filter.maxCostAsOpenedTotal を cost.max へ、countCounter:"openedCostTotal" を
+// count へ書き換える。出来事の外で書かれた分は束縛されず、filter は対象なし・count は0になる
+export function withOpenedCostTotal(a: EffectAction, n: number | undefined): EffectAction {
+    if (n === undefined) return a
+    const bind = (v: unknown): unknown => {
+        if (Array.isArray(v)) return v.map(bind)
+        if (v === null || typeof v !== "object") return v
+        const o = v as Record<string, unknown>
+        const out: Record<string, unknown> = {}
+        for (const [k, x] of Object.entries(o)) out[k] = bind(x)
+        const f = out.filter as Record<string, unknown> | undefined
+        if (f && f.maxCostAsOpenedTotal === true) {
+            const { maxCostAsOpenedTotal: _m, ...rest } = f
+            const cost = (rest.cost as Record<string, unknown> | undefined) ?? {}
+            out.filter = { ...rest, cost: { ...cost, max: typeof cost.max === "number" ? Math.min(cost.max, n) : n } }
+        }
+        if (out.countCounter === "openedCostTotal") {
+            delete out.countCounter
+            const unit = typeof out.count === "number" ? out.count : 1
+            out.count = unit * n
+        }
+        return out
+    }
+    return bind(a) as EffectAction
 }

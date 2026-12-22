@@ -3538,6 +3538,7 @@
    {
     "id": "BS08-051-e3",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      2
@@ -5035,24 +5036,8 @@
   "limited": false,
   "effect": "メイン：\nこのターンの間、自分のスピリットすべてを、そのスピリットが持つ【暴風】の指定体数1につき、BP+2000する。\nフラッシュ：\nこのターンの間、スピリット1体をBP+2000する。",
   "effects": [
-   {
-    "id": "BS08-074-e1",
-    "kind": "magic",
-    "timing": "main",
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 2000,
-       "amountCounter": "targetBofuCount"
-      }
-     ],
-     "duration": "turn",
-     "all": true,
-     "side": "own"
-    }
-   },
+   {"id": "BS08-074-e1", "kind": "magic", "timing": "main", "action": {"type": "lendSelfThisTurn"}},
+   {"id": "BS08-074-e3", "kind": "aura", "levels": null, "aura": {"type": "bp", "target": "ownAll", "amountPer": 2000, "counter": "targetBofuCount", "lentOnly": true}},
    {
     "id": "BS08-074-e2",
     "kind": "magic",
@@ -5091,30 +5076,8 @@
   "limited": false,
   "effect": "フラッシュ：\nこのターンの間、カード名に「ダーク」/「ブラック」と入っている自分のスピリットすべてを、疲労状態の自分のスピリット1体につき、BP+2000する。",
   "effects": [
-   {
-    "id": "BS08-075-e1",
-    "kind": "magic",
-    "timing": "flash",
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 2000,
-       "amountCounter": "ownExhausted"
-      }
-     ],
-     "duration": "turn",
-     "all": true,
-     "side": "own",
-     "filter": {
-      "nameContains": [
-       "ダーク",
-       "ブラック"
-      ]
-     }
-    }
-   }
+   {"id": "BS08-075-e1", "kind": "magic", "timing": "flash", "action": {"type": "lendSelfThisTurn"}},
+   {"id": "BS08-075-e2", "kind": "aura", "levels": null, "aura": {"type": "bp", "target": "ownAll", "amountPer": 2000, "counter": "ownExhausted", "filter": {"nameContains": ["ダーク", "ブラック"]}, "lentOnly": true}}
   ]
  },
  {
@@ -6209,6 +6172,7 @@
    {
     "id": "BS08-X34-e4",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      2,
@@ -6313,23 +6277,16 @@
    },
    {
     "id": "X003D-e3",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      3
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 5000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 5000
+    }
    }
   ]
  }

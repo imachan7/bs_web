@@ -58,8 +58,9 @@ for (const b of BRAVES) {
     assert(brave.cardId === b.cardId, `${b.name}：実体が combinedBraves にいる`)
     const hostBp = getCard(host.cardId).levels[0]!.bp
     // 召喚時効果で自分のスピリットすべてをBP+するブレイヴがいる（剣鎧竜バスター・ドラゴン）ので、
-    // 期間つきの BP+ を外して「レベルBP＋合体時BP+」だけを見る
+    // 期間つきの BP+ を外して「レベルBP＋合体時BP+」だけを見る（2026-12: 貸与形なので仮想発生源も消す）
     s.timedEffects = []
+    s.players.p1.turnVirtualInstances = []
     refreshLevelAsOverrides(s)
     assert(effectiveBp(s, "p1", host) === hostBp + b.braveLevels![0]!.bp,
         `${b.name}：合体時BP+${b.braveLevels![0]!.bp} が乗る`)

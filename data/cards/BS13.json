@@ -624,6 +624,7 @@
    {
     "id": "BS13-049-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      1
@@ -1030,6 +1031,7 @@
    {
     "id": "BS13-X01-e3",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      3
@@ -1174,6 +1176,7 @@
    {
     "id": "X011-e1",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onSummon",
     "levels": [
      1,
@@ -1636,7 +1639,8 @@
   "effects": [
    {
     "id": "BS13-015-e1",
-    "kind": "trashReturnAtEndStep"
+    "kind": "trashReturnAtStep",
+    "step": "end"
    },
    {
     "id": "BS13-015-e2",
@@ -2417,25 +2421,18 @@
   "effects": [
    {
     "id": "BS13-017-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": {
-        "ownFamily": "遊精"
-       }
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amountPer": 1000,
+     "counter": {
+      "ownFamily": "遊精"
+     }
     }
    }
   ]
@@ -2594,23 +2591,16 @@
   "effects": [
    {
     "id": "BS13-020-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": "selfCores"
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amountPer": 1000,
+     "counter": "selfCores"
     }
    }
   ]
@@ -2896,15 +2886,14 @@
       }
      },
      "then": {
-      "type": "timedEffect",
+      "type": "timedEffect", "whileEntry": true,
       "target": "self",
       "duration": "battle",
       "content": [
        {
         "type": "bp",
         "amount": 1,
-        "amountCounter": "lastBp",
-        "countOnce": true
+        "amountCounter": {"lastTargetBp": true}
        }
       ]
      }
@@ -3248,7 +3237,8 @@
   "effects": [
    {
     "id": "BS13-077-e1",
-    "kind": "trashReturnAtEndStep",
+    "kind": "trashReturnAtStep",
+    "step": "end",
     "maxCount": 1
    },
    {
@@ -3562,41 +3552,8 @@
   "limited": false,
   "effect": "Lv1･Lv2･Lv3：フラッシュ『お互いのアタックステップ』\nこのスピリットを疲労させることで、このターンの間、系統：「光導」/「星魂」を持つ自分のスピリットすべてをBP+3000する。\nLv1･Lv2･Lv3\nお互いのデッキは、スピリット/ブレイヴ/ネクサス/マジックの効果では、ターンに3枚までしか破棄されない。",
   "effects": [
-   {
-    "id": "BS13-026-e1",
-    "kind": "activated",
-    "timing": "flash",
-    "levels": [
-     1,
-     2,
-     3
-    ],
-    "cost": {
-     "exhaustSelf": true
-    },
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 3000
-      }
-     ],
-     "duration": "turn",
-     "all": true,
-     "side": "own",
-     "filter": {
-      "family": [
-       "光導",
-       "星魂"
-      ]
-     }
-    },
-    "phaseTurn": {
-     "phase": "attack",
-     "turn": "both"
-    }
-   },
+   {"id": "BS13-026-e1", "kind": "activated", "timing": "flash", "levels": [1, 2, 3], "cost": {"exhaustSelf": true}, "action": {"type": "lendSelfThisTurn"}, "phaseTurn": {"phase": "attack", "turn": "both"}},
+   {"id": "BS13-026-e3", "kind": "aura", "levels": null, "lentOnly": true, "aura": {"type": "bp", "target": "ownAll", "amount": 3000, "filter": {"family": ["光導", "星魂"]}, "lentOnly": true}},
    {
     "id": "BS13-026-e2",
     "kind": "globalConstraint",
@@ -3928,6 +3885,7 @@
    {
     "id": "BS13-030-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onBattleStart",
     "eventTarget": "ignore",
     "levels": [
@@ -3999,27 +3957,20 @@
    },
    {
     "id": "BS13-031-e2",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 2000,
-       "amountCounter": {
-        "ownFamily": [
-         "甲竜"
-        ]
-       }
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amountPer": 2000,
+     "counter": {
+      "ownFamily": [
+       "甲竜"
+      ]
+     }
     }
    }
   ]
@@ -4080,6 +4031,7 @@
    {
     "id": "BS13-032-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onSummon",
     "levels": [
      1,
@@ -4097,6 +4049,7 @@
    {
     "id": "BS13-032-e3",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      3
@@ -4158,6 +4111,7 @@
    {
     "id": "BS13-055-e1",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onSummon",
     "levels": [
      1
@@ -4241,24 +4195,17 @@
    },
    {
     "id": "BS13-056-e2",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      1
     ],
     "whileCombined": true,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 5000,
-       "amountCounter": "battlingOpponentSymbols"
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amountPer": 5000,
+     "counter": "battlingOpponentSymbols"
     }
    }
   ],
@@ -6179,6 +6126,7 @@
    {
     "id": "BS13-046-e5",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      2
@@ -6676,7 +6624,7 @@
     "levels": null,
     "whileCombined": true,
     "optional": true,
-    "action": {"type": "pay", "cost": {"type": "discard", "from": "deck", "side": "own", "count": 6}, "then": {"type": "sequence", "keepScope": true, "actions": [{"type": "timedEffect", "content": [{"type": "bp", "amount": 6000}], "duration": "battle", "target": "self"}, {"type": "if", "cond": {"last": {"cardType": "spirit", "family": "光導"}}, "then": {"type": "refresh", "target": "self"}}]}}
+    "action": {"type": "pay", "cost": {"type": "discard", "from": "deck", "side": "own", "count": 6}, "then": {"type": "sequence", "keepScope": true, "actions": [{"type": "timedEffect", "whileEntry": true, "content": [{"type": "bp", "amount": 6000}], "duration": "battle", "target": "self"}, {"type": "if", "cond": {"last": {"cardType": "spirit", "family": "光導"}}, "then": {"type": "refresh", "target": "self"}}]}}
    }
   ],
   "braveCondition": {
@@ -6921,6 +6869,7 @@
    {
     "id": "BS13-X06-e4",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      2

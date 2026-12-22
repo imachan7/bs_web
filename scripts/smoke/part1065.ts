@@ -191,7 +191,8 @@ console.log("=== C. 巨星望む大樹 Lv2：合体スピリットがブロッ�
     assert(act(s, "p2", { type: "takeLife" }) === null, "ブロックされずライフで受ける")
     assert(host.braveRefs === undefined, "バトル終了時に分離する")
     assert(!host.isRested, "分離することでホストが回復する")
-    assert(s.players.p1.field.spirits.some((sp) => sp.instanceId === brave.instanceId), "分離したブレイヴはスピリット状態で残る")
+    assert(!s.players.p1.field.spirits.some((sp) => sp.instanceId === brave.instanceId), "分離したブレイヴはコア0個のため効果解決後の掃除で消滅する（2026-12-12 ユーザー確認）")
+    assert(s.players.p1.trashCards.includes(braveId), "消滅したブレイヴはトラッシュへ送られた")
 }
 
 console.log("=== D. 巨星望む大樹 Lv1：同じ場面でも分離しない・回復しない ===")

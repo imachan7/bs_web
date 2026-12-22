@@ -1,4 +1,5 @@
-// smoke パート1061（#707 合体条件を満たさなくなったブレイヴは、その時点で分離する：効果の途中でも1つのアクションを解決したら次の手の前に。docs/design/BRAVE.md）
+// smoke パート1061（#707 合体条件を満たさなくなったブレイヴは分離する。場面11だけ #885 で書き換え：
+// 公式回答 2026-12-08 により、効果の解決中は分離せず、一番外側の効果を解決し終えた後・誘発の前に分離する。docs/design/BRAVE.md）
 import { act, assert, createGame, createInstance, getCard, refreshLevelAsOverrides, resolveAction } from "./helpers"
 import type { EffectAction } from "../../server/src/type"
 import type { GameState, PlayerId } from "./helpers"
@@ -210,7 +211,7 @@ for (const interactive of [false, true]) {
     assert(s.pendingChoice === null && holds(host) === 0, `${interactive ? "対話" : "非対話"}：2枚とも分離した`)
 }
 
-console.log("=== 11. 効果の途中：「コアを外す → その後 ドロー」なら、外した直後（ドローの前）に分離する ===")
+console.log("=== 11. 効果の途中：「コアを外す → その後 ドロー」なら、効果の解決中は分離せず、終わった後に分離する（#885 で書き換え） ===")
 for (const interactive of [true, false]) {
     const s = game(`mid-effect-${interactive}`)
     s.interactiveTargets = interactive
@@ -221,14 +222,13 @@ for (const interactive of [true, false]) {
     const seq = { type: "sequence", actions: [{ type: "removeCores", side: "own", target: "self", to: "trash", count: 1 }, { type: "draw", count: 1 }] } as EffectAction
     resolveAction(s, "p1", host, seq)
     if (interactive) {
-        assert(s.pendingChoice?.braveKeep?.instanceId === brave.instanceId, "対話：コアを外した直後に、残すかを聞く")
-        assert(s.players.p1.hand.length === hand0, "対話：答える前にはドローしていない（分離が先）")
+        assert(s.players.p1.hand.length === hand0 + 1, "対話：ドローまで解決してから分離の確認が出る")
+        assert(s.pendingChoice?.braveKeep?.instanceId === brave.instanceId, "対話：効果の後に、残すかを聞く")
         act(s, "p1", { type: "resolveChoice", option: "残す" })
-        assert(s.players.p1.hand.length === hand0 + 1, "対話：答えた後にドローする")
     } else {
-        assert(holds(host) === 0 && s.players.p1.hand.length === hand0 + 1, "非対話：分離してからドローまで進む")
+        assert(holds(host) === 0 && s.players.p1.hand.length === hand0 + 1, "非対話：ドローまで進んでから分離する")
     }
-    assert(holds(host) === 0, `${interactive ? "対話" : "非対話"}：分離した`)
+    assert(holds(host) === 0 && s.players.p1.field.spirits.some((x) => x.instanceId === brave.instanceId), `${interactive ? "対話" : "非対話"}：分離してスピリット状態で残る`)
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1061）")

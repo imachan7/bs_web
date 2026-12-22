@@ -1,12 +1,14 @@
 name: 検証（typecheck / smoke / E2E）
 
-# main 宛の PR で検証を回す。main への push では回さない（main 保護で「最新の main を取り込んだ PR だけマージ可」なので、
+# main 宛と、弾のまとめ用ブランチ（feat/*-cards）宛の PR で検証を回す。main への push では回さない（main 保護で「最新の main を取り込んだ PR だけマージ可」なので、
 # squash 後の main は PR で検証した中身と同じ。2026-11-07 に重複実行をやめた）。
+# まとめ用ブランチ宛は、単位ごとの検査を手元で1本ずつ回すと1回15〜20分かかり詰まるため（2026-12-20）。デプロイは workflow_dispatch だけなので影響しない
 # デプロイは Actions 画面の「Run workflow」（workflow_dispatch）で main を選んだときだけ行う（そのときも verify を通す）。
 on:
   pull_request:
     branches:
       - main
+      - "feat/*-cards"
   workflow_dispatch:
     inputs:
       force:
@@ -48,18 +50,27 @@ jobs:
       # CLAUDE.md の「バッチ完了時の定型」に揃える（カードデータは型検査の対象外なので、
       # ここを落とすと効果の実装漏れ・注意書きの不整合がすり抜ける）
       - name: カードデータの検査
-        run: npm run validate:cards && npm run validate:notes && npm run validate:gaps && npm run validate:size && npm run validate:candidates
+        run: npm run validate:cards && npm run validate:notes && npm run validate:gaps && npm run validate:size && npm run validate:rules && npm run validate:candidates
 
       # ヘルパーの索引（docs/CODEMAP.md）が古いと、実装役が引いた名前の置き場がずれる
       - name: ヘルパーの索引が最新か
         run: npm run codemap:check
 
+      # 画面がボタンを出すのにサーバーが断る起動能力が無いか（#1529。盤面を決めて回すので揺れない。約9秒）
+      - name: 起動能力のボタンとサーバー判定の食い違い
+        run: npm run audit:parity
+
+      # カード画像が本番バケット（GCS）に配信されているか（抜けと通信エラーを分けて出す）
+      - name: カード画像の配信漏れ検査
+        run: npm run validate:images
+
       # 型チェックは smoke と並べて走らせる（どちらも1コアしか使わない）
-      - name: 型チェックとスモークテスト（エンジン単体）
+      # smoke は coverage:check の中で1回だけ回す（smoke の合否に加えて、一度も発火しない効果が基準より増えたら落とす。2026-12-20 ユーザー決定）
+      - name: 型チェックとスモークテスト（エンジン単体・発火の基準）
         run: |
           npm run typecheck > typecheck.log 2>&1 &
           TC=$!
-          SMOKE=0; npm run smoke:quiet || SMOKE=$?
+          SMOKE=0; npm run coverage:check || SMOKE=$?
           TYPE=0; wait $TC || TYPE=$?
           echo "── 型チェック（終了コード $TYPE）"; cat typecheck.log
           echo "── スモーク（終了コード $SMOKE）"

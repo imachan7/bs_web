@@ -11,6 +11,7 @@ import {
 import type { GameState, PlayerId } from "./helpers"
 import { ALL_CARDS } from "../../server/src/logic/GameState"
 import { countedAmount } from "../../server/src/logic/counted"
+import { checkEntryBaseline } from "./entryBaseline"
 import type { CardData, CardInstance, EffectAction, EffectCounter } from "../../server/src/type"
 
 function game(seed: string): GameState {
@@ -139,9 +140,11 @@ function collectSelfBuffActions(node: unknown, out: OldSelfBuff[]): void {
         if (obj.type === "selfBuff" && typeof obj.amount === "number") {
             out.push(obj as unknown as OldSelfBuff)
         }
-        // カードデータは timedEffect（target:"self"）へ移してあるので、そこから旧 selfBuff を組み立て直す
+        // カードデータは timedEffect（target:"self"）へ移してあるので、そこから旧 selfBuff を組み立て直す。
+        // amountCounter:"uTriggerHits"（BS30-046-2）は Uトリガーの解決時に withUTriggerHits が
+        // amount へ畳むので、外では数え直せず旧 selfBuff の形にもならない。集計から除く
         const content = obj.content as { type: string; amount: number; amountCounter?: EffectCounter }[] | undefined
-        if (obj.type === "timedEffect" && obj.target === "self" && content?.length === 1 && content[0]!.type === "bp") {
+        if (obj.type === "timedEffect" && obj.target === "self" && content?.length === 1 && content[0]!.type === "bp" && content[0]!.amountCounter !== "uTriggerHits") {
             const bp = content[0]!
             const old: OldSelfBuff = { type: "selfBuff", amount: bp.amount, ...(bp.amountCounter !== undefined ? { amountCounter: bp.amountCounter } : {}) }
             // 期間は『アタック時』『ブロック時』なら battle、それ以外は turn（ACTION_VOCABULARY §4）。ここでは形だけを比べる
@@ -161,9 +164,9 @@ function collectSelfBuffActions(node: unknown, out: OldSelfBuff[]): void {
 function canonical(v: unknown): string {
     return JSON.stringify(v, (_k, x: unknown) =>
         x && typeof x === "object" && !Array.isArray(x)
-            ? Object.fromEntries(Object.entries(x as Record<string, unknown>).filter(([k]) => k !== "__eid" && k !== "countOnce").sort(([a], [b]) => a.localeCompare(b)))
+            ? Object.fromEntries(Object.entries(x as Record<string, unknown>).filter(([k]) => k !== "__eid" && k !== "countOnce" && k !== "whileEntry").sort(([a], [b]) => a.localeCompare(b)))
             : x,
-    )
+    ).replace('{"lastTargetBp":true}', '"lastBp"')
 }
 
 function toTimedEffect(action: OldSelfBuff): EffectAction {
@@ -202,14 +205,15 @@ function oldSelfBuffBp(cardId: string, action: OldSelfBuff, seed: string): numbe
 
 console.log("=== 1. 新旧一致：selfBuff を持つ全カード（変換後の timedEffect target:self と解決直後のBPを比べる） ===")
 {
-    const entries: { cardId: string; action: OldSelfBuff }[] = []
+    const entries: { cardId: string; entryId: string; action: OldSelfBuff }[] = []
     for (const c of ALL_CARDS) {
-        const found: OldSelfBuff[] = []
-        collectSelfBuffActions(c.effects, found)
-        for (const a of found) entries.push({ cardId: c.cardId, action: a })
+        for (const e of c.effects) {
+            const found: OldSelfBuff[] = []
+            collectSelfBuffActions(e, found)
+            for (const a of found) entries.push({ cardId: c.cardId, entryId: e.id, action: a })
+        }
     }
-    // BS16-024 は『自分のアタックステップ』見出しの継続効果としてオーラへ移したので 82-1
-    assert(entries.length === 172, `移行した「このスピリットをBP+」は172件（SD26 の 001・005・007・010 で+4。SD28 の 010・011 で+2）（SD24 の BP+（期間 battle）で+2、SD19-005・X01 で+2、SD20-003 で+1、SD22 で+2）（配布系の KF-01・KF-05 で+2、KF-14 で+1）（SJ の取り込みで+5、P13 で+2）（収録漏れの BS01-080・085 で+2）（BS21 の取り込みで+5、BS22 で+5、BS23 で+7を含む）（BS13-060 の pay の then で+1。BS18 の 003・030・032×2・035 で+5。BS17 の6枚で+6。フェネボラック・キマイラ・デブリを含む。BS16-049 で+1、pay へ移した BS13-024・BS06-074・BS02-X07・BS12-050・BS06-X24 で+4。プロモの P005・P010・P038・P059・P060・P067・PX01・PX02・PX12・PX14 で+10。BS19 の 003・008・X01・044 で+4。BS20 の 003・031・034・055 で+4。BS21-034・052 で+2。構築済みデッキで+9）（実際:${entries.length}`)
+    checkEntryBaseline("期間つきの「このスピリットをBP+」", entries.map((e) => e.entryId), "self-bp-baseline.json", "SELF_BP_BASELINE_UPDATE", "part364.ts")
     assert(!JSON.stringify(ALL_CARDS.map((c) => c.effects)).includes('"type":"selfBuff"'), "カードデータに旧 selfBuff は残っていない")
 
     let mismatches = 0
@@ -230,7 +234,7 @@ console.log("=== 1. 新旧一致：selfBuff を持つ全カード（変換後の
             console.log(`  不一致: ${cardId} action=${JSON.stringify(action)} old=${oldBp} new=${newBp}`)
         }
     }
-    console.log(`不一致: ${mismatches}件 / 82件中カウントが0だった盤面: ${zeroCount}件`)
+    console.log(`不一致: ${mismatches}件 / ${entries.length}件中カウントが0だった盤面: ${zeroCount}件`)
     assert(mismatches === 0, "全selfBuffカードで新旧のBPが一致すること")
 }
 

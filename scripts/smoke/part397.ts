@@ -66,14 +66,14 @@ console.log("=== 3. 王都が無ければライフ1からでも払え、0にな�
     assert(s.winner === "p2", "p2 の勝利")
 }
 
-console.log("=== 4. 効果が解決できない（回復状態）ならライフも払わない ===")
+console.log("=== 4. 回復状態でもライフを払って回復の効果を発揮できる（2026-12-04 ユーザー方針） ===")
 {
     const s = game("p397-4", 3, false)
     const self = createInstance(BARRON, s.turn, 3)
     self.isRested = false
     s.players.p1.field.spirits.push(self)
     resolveAction(s, "p1", self, cardPay(BARRON))
-    assert(s.players.p1.life === 3, "ライフは減らない")
+    assert(s.players.p1.life === 2 && !self.isRested, "回復状態でもライフを1払える")
 }
 
 console.log("=== 5. ダークナイト・ドラゴン：ライフのコア1個をボイドに置いて破壊／対象がいなければ払わない ===")

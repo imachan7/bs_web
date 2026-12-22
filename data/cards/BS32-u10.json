@@ -1,0 +1,456 @@
+[
+  {
+    "cardId": "BS32-068",
+    "name": "華黄の城門",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のスタートステップ』\n自分の手札にあるスピリットカード/マジックカード1枚を手元に置くことで、自分はデッキから1枚ドローする。\nLv2『相手のターン』\nスピリット/アルティメット/マジックの効果で回復した赤/緑/青のスピリット/アルティメットすべてを破壊する。",
+    "effects": [
+      {
+        "id": "BS32-068-e1",
+        "kind": "step",
+        "step": "start",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "toTegamoto",
+            "count": 1,
+            "pick": {
+              "cardType": [
+                "spirit",
+                "magic"
+              ]
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS32-068-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritRefreshed",
+        "levels": [
+          2
+        ],
+        "turn": "opponent",
+        "subjectFilter": {
+          "color": [
+            "red",
+            "green",
+            "blue"
+          ],
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "refreshSourceTypeFilter": [
+          "spirit",
+          "ultimate",
+          "magic"
+        ],
+        "action": {
+          "type": "destroy",
+          "target": "self",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS32-069",
+    "name": "No.11 ティップボール",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2『お互いのアタックステップ』\n自分がマジックカードを使用したとき、このターンの間、自分のスピリット1体をBP+3000する。\nLv2『相手のアタックステップ開始時』\nこのネクサスの[ソウルコア]を自分のスピリットに置くことで、このターンの間、シンボル2つ以上を持つスピリット/アルティメットすべてのシンボルを0にする。",
+    "effects": [
+      {
+        "id": "BS32-069-e1",
+        "kind": "fieldEvent",
+        "event": "ownMagicUsed",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "own",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          },
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS32-069-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "opponent",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "instance",
+            "target": "one",
+            "destKind": "spirit"
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "turn",
+            "side": "both",
+            "all": true,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ],
+              "minSymbols": 2
+            },
+            "content": [
+              {
+                "type": "symbolSet",
+                "count": 0
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS32-080",
+    "name": "妖雷スパーク",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "【Sバースト：自分のライフ減少後】\nこのターンの間、相手のスピリット2体をBP-5000する。\nこの効果でBP0になったスピリットすべてを破壊する。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n自分はデッキから1枚ドローし、このターンの間、スピリット1体をBP+2000する。",
+    "effects": [
+      {
+        "id": "BS32-080-e1",
+        "kind": "burst",
+        "sBurst": true,
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 2,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            }
+          ]
+        },
+        "thenPay": "flash"
+      },
+      {
+        "id": "BS32-080-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "both",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              },
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 2000
+                }
+              ]
+            },
+            {
+              "type": "draw",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS32-081",
+    "name": "聖天霊光破",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット/アルティメット1体を指定する。\nこのターンの間、そのスピリット/アルティメットはアタック/ブロックできない。\nコストの支払いに[ソウルコア]を使用していたら、効果の対象を系統：「戦姫」を持つ自分のスピリット1体につき、相手のスピリット/アルティメット1体に変更する。",
+    "effects": [
+      {
+        "id": "BS32-081-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "turn",
+            "side": "opponent",
+            "countCounter": {
+              "ownFamily": "戦姫"
+            },
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            },
+            "content": [
+              {
+                "type": "cantAttack"
+              },
+              {
+                "type": "cantBlock"
+              }
+            ]
+          },
+          "else": {
+            "type": "timedEffect",
+            "duration": "turn",
+            "side": "opponent",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            },
+            "content": [
+              {
+                "type": "cantAttack"
+              },
+              {
+                "type": "cantBlock"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS32-XX02",
+    "name": "六絶神 慈愛のエル・ラフィル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "絶晶神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n自分のフィールドに黄のシンボルしかない間、自分のライフが0になってもゲームに敗北しない。\nLv1･Lv2･Lv3『自分のスタートステップ』\n自分のライフのコアが0個のとき、自分のデッキを上から6枚トラッシュに置く。この効果は重複しない。\nLv3『お互いのアタックステップ』\n自分の黄のシンボルが10個以上あるとき、相手のスピリット/アルティメットすべてをBP0にする。",
+    "effects": [
+      {
+        "id": "BS32-XX02-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "noDefeatAtZeroLife",
+          "onlySymbolColor": "yellow"
+        }
+      },
+      {
+        "id": "BS32-XX02-e2",
+        "kind": "step",
+        "step": "start",
+        "turn": "own",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "uniqueByName": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownLife",
+            "atMost": 0
+          },
+          "then": {
+            "type": "discard",
+            "from": "deck",
+            "side": "own",
+            "count": 6
+          }
+        }
+      },
+      {
+        "id": "BS32-XX02-e3",
+        "kind": "bpAs",
+        "levels": [
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "target": "opponentBattlers",
+        "condition": {
+          "ownSymbolCountAtLeast": {
+            "color": "yellow",
+            "count": 10
+          }
+        },
+        "amount": 0
+      }
+    ]
+  }
+]

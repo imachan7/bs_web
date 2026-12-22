@@ -156,13 +156,13 @@ if (ok04) {
         expect: lines,
     })
     scenario({
-        name: "KF-04-ソウルコアがリザーブにあっても同じ（ソウルコアは動かない）",
+        name: "KF-04-ソウルコアがリザーブにあると維持コアにソウルコアが優先される（#1096）",
         start: { me: { hand: [KF04], soulCore: "リザーブ" }, opp },
         steps(t) {
             t.act("me", { type: "summon", handIndex: 0 })
             resolveAll(t)
         },
-        expect: lines,
+        expect: [...lines, "自分.ソウルコア: リザーブ → 自分.チキンフィレサンドナイト"],
     })
 }
 
@@ -250,10 +250,10 @@ if (ok10) {
     const lines = [...summonOut("自分", "武者ムシャ・チキンカツサンダース", 3, 2000).filter((l) => !l.startsWith("自分.リザーブ")), "自分.リザーブ: 10 → 7"]
     scenario({ name: "KF-10-召喚時、ボイドからコア1個がリザーブに置かれる", start: { me: { hand: [KF10] } }, steps: (t) => t.act("me", { type: "summon", handIndex: 0 }), expect: lines })
     scenario({
-        name: "KF-10-ソウルコアがリザーブにあってもソウルコアは動かず、通常のコアが置かれる",
+        name: "KF-10-ソウルコアがリザーブにあると維持コアにソウルコアが優先され、ボイドからは通常コアが置かれる（#1096）",
         start: { me: { hand: [KF10], soulCore: "リザーブ" } },
         steps: (t) => t.act("me", { type: "summon", handIndex: 0 }),
-        expect: lines,
+        expect: [...lines, "自分.ソウルコア: リザーブ → 自分.武者ムシャ・チキンカツサンダース"],
     })
 }
 

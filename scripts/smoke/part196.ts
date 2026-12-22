@@ -7,13 +7,14 @@
 // ここでは付与元と付与先を並べ、**付与前には起きず、付与後には起きる**ことを盤面の変化で確かめる。
 // 付与される action は draw / selfBuff / exhaust など様々なので、
 // 「何が起きるか」ではなく「**付与によって盤面が動くこと**」を共通の物差しにしている。
-import { assert, createGame, createInstance, effectiveBp, refreshLevelAsOverrides, runTurnStart } from "./helpers"
+import { assert, createGame, createInstance, effectiveBp, enableSoulCore, placeBurst, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { fireTrigger, resolveAction, spiritHasKeyword } from "../../server/src/logic/EffectModules"
 import type { Color } from "../../server/src/type"
 import { loadAllCards } from "../../data/loadCards"
 
 interface CardRow {
+    effect: string
     cardId: string
     name: string
     type?: string
@@ -116,12 +117,13 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             const wantColors = typeof colorFilter === "string" ? [colorFilter] : Array.isArray(colorFilter) ? (colorFilter as string[]) : []
             const wantKeyword = entry["keywordFilter"] as string | undefined
             // filter（TargetFilter。BS22-X06）は系統・コスト下限だけ読む（合体していないことは、ここでは合体させないので常に満たす）
-            const flt = entry["filter"] as { family?: string | string[]; cost?: { min?: number } } | undefined
+            const flt = entry["filter"] as { family?: string | string[]; cost?: { min?: number }; hasSpiritSoul?: boolean } | undefined
             const fltFams = typeof flt?.family === "string" ? [flt.family] : (flt?.family ?? [])
             const grantee = CARDS.find(
                 (c) =>
                     c.type === "spirit" &&
                     c.cardId !== src.cardId &&
+                    (flt?.hasSpiritSoul !== true || c.effect.includes("【スピリットソウル：")) &&
                     (wantFams.length === 0 || wantFams.some((f) => (c.family ?? []).includes(f))) &&
                     (wantName === undefined || c.name.includes(wantName)) &&
                     (wantColors.length === 0 || wantColors.some((col) => (c.colors ?? []).includes(col))) &&
@@ -129,7 +131,7 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
                     (c.cost ?? 0) >= (flt?.cost?.min ?? 0) &&
                     // keywordBody の付与は、そのキーワードを元から持つ個体には付かない（仕様）ので、持たない個体を選ぶ
                     (keywordBody === undefined ||
-                        !(c.effects ?? []).some((e2) => e2["kind"] === "keyword" && e2["keyword"] === keywordBody)) &&
+                        !(c.effects ?? []).some((e2) => (e2["kind"] === "keyword" || e2["kind"] === "triggered") && e2["keyword"] === keywordBody)) &&
                     (wantKeyword === undefined ||
                         (c.effects ?? []).some((e2) => e2["kind"] === "keyword" && e2["keyword"] === wantKeyword)),
             )
@@ -164,8 +166,10 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             // バトルを成立させる（バトル中でないと印が付かない付与効果のため）。
             // **『ブロック時』の付与は自分がブロック側**なので、そのときだけ向きを入れ替える
             // （向きが逆だと「ブロックした相手のコストが3以下なら」のような条件が読めない）
+            const grantedAction = granted?.["action"] as Record<string, unknown> | undefined
             const blockSide = trigger === "onBlock"
             const foeInst = s.players.p2.field.spirits[0]?.instanceId ?? null
+            // directAttack（指定アタック：SD33-X01【走破】等）はブロック宣言前（blockerInstanceId === null）の『アタック時』にしか立てられない
             s.battle = blockSide
                 ? {
                       attackerInstanceId: foeInst ?? target.instanceId,
@@ -174,15 +178,29 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
                   }
                 : {
                       attackerInstanceId: target.instanceId,
-                      blockerInstanceId: foeInst,
+                      blockerInstanceId: grantedAction?.["type"] === "directAttack" ? null : foeInst,
                       directed: false,
                   }
             refreshLevelAsOverrides(s)
             // 「【暴風】で疲労させた相手を戻す」付与（ヤツノカンゾウ）は、付与先の【暴風】で疲労させた記録が要る
-            const grantedAction = granted?.["action"] as Record<string, unknown> | undefined
             const grantedFilter = grantedAction?.["filter"] as Record<string, unknown> | undefined
             if (grantedAction?.["type"] === "return" && grantedAction["to"] === "hand" && grantedFilter?.["bofuExhausted"] !== undefined && foeInst) {
                 s.bofuExhaustedThisBattle = [{ pid: "p2", instanceId: foeInst, bofuSourceInstanceId: target.instanceId }]
+            }
+            // 【起導】の付与（P15-20-1）は、付与先にソウルコアを置き、条件に合う Sバーストを1枚セットする
+            if (keywordBody === "kido") {
+                enableSoulCore(s)
+                s.players.p1.soulCore = { zone: "instance", instanceId: target.instanceId }
+                target.soulCoreOn = true
+                const thenAct = (grantedAction?.["type"] === "pay" ? grantedAction["then"] : grantedAction) as Record<string, unknown> | undefined
+                const burstColor = (thenAct?.["filter"] as Record<string, unknown> | undefined)?.["color"]
+                const wantBurstColors = typeof burstColor === "string" ? [burstColor] : Array.isArray(burstColor) ? (burstColor as string[]) : []
+                const sBurst = CARDS.find(
+                    (c) =>
+                        (wantBurstColors.length === 0 || wantBurstColors.some((col) => (c.colors ?? []).includes(col))) &&
+                        (c.effects ?? []).some((e2) => e2["kind"] === "burst" && e2["sBurst"] === true),
+                )
+                if (sBurst) placeBurst(s, "p1", sBurst.cardId)
             }
 
             // 付与前：同じ誘発を撃っても何も起きない
@@ -194,8 +212,14 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             //     filter に合わない場合にそこで不発になる（藍紫の虚空＝疲労状態のみ破壊）
             const role = trigger === "onBlock" || trigger === "onBlocked" ? "blocker" : "attacker"
             const foeId = granted?.["condition"] !== undefined ? s.players.p2.field.spirits[0]?.instanceId : undefined
+            // onDestroy の付与（BS14-032）は、破壊時点で決めた「アタッカーだったか」を引数で運ぶ。
+            // この総当たりの作ったバトルでは付与先がアタッカーなので、真を渡す
+            const wasAttacker = (trigger === "onDestroy" || trigger === "onBattleEnd") && s.battle?.attackerInstanceId === target.instanceId
+            // 『相手によるこのスピリットの破壊時』の付与（BS30-028-1）は、破壊時点で決めた
+            // 「相手によって破壊されたか」を引数で運ぶ。この場面では相手による破壊として真を渡す
+            const byOpponent = granted?.["condition"] === "selfDestroyedByOpponent" ? true : undefined
             const before = snapshot(s)
-            fireTrigger(s, "p1", target, trigger as never, role, foeId)
+            fireTrigger(s, "p1", target, trigger as never, role, foeId, undefined, byOpponent, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, wasAttacker)
             const afterNoGrant = snapshot(s)
 
             // 付与元を置いてから、同じ誘発をもう一度撃つ。
@@ -216,11 +240,22 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             } else if (src.type === "nexus") {
                 putNexus(s, "p1", src, coresFor(src, level))
             } else {
-                put(s, "p1", src, coresFor(src, level))
+                const srcInst = put(s, "p1", src, coresFor(src, level))
+                // 「[ソウルコア]が置かれている間」の付与（BS31-044-2）は、付与元にソウルコアを置く
+                if ((entry["condition"] as Record<string, unknown> | undefined)?.["selfHasSoulCore"] === true) {
+                    enableSoulCore(s)
+                    s.players.p1.soulCore = { zone: "instance", instanceId: srcInst.instanceId }
+                }
+                // 【封印】中（ソウルコアが自分のライフにある間）の付与（SD33-X01-2）は、ソウルコアをライフに置く
+                const soulCoreIn = (entry["condition"] as Record<string, unknown> | undefined)?.["soulCoreIn"] as { whose?: string; zone?: string } | undefined
+                if (soulCoreIn?.zone === "life" && soulCoreIn.whose === "own") {
+                    enableSoulCore(s)
+                    s.players.p1.soulCore = { zone: "life" }
+                }
             }
             refreshLevelAsOverrides(s)
             const beforeGrant = snapshot(s)
-            fireTrigger(s, "p1", target, trigger as never, role, foeId)
+            fireTrigger(s, "p1", target, trigger as never, role, foeId, undefined, byOpponent, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, wasAttacker)
             const afterGrant = snapshot(s)
 
             assert(

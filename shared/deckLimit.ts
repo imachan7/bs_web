@@ -11,5 +11,12 @@ export function deckCopyLimit(card: CardData): number {
         return true
     })
     if (anyCopies) return Infinity
-    return card.limitCount !== undefined ? Math.min(MAX_COPIES, card.limitCount) : MAX_COPIES
+    let maxCopies: number | undefined
+    for (const e of card.effects) {
+        if (e.kind !== "deckRule" || e.rule !== "maxCopies") continue
+        noteCoverage(e, "deckRule")
+        maxCopies = maxCopies === undefined ? e.count : Math.min(maxCopies, e.count)
+    }
+    const base = card.limitCount !== undefined ? Math.min(MAX_COPIES, card.limitCount) : MAX_COPIES
+    return maxCopies !== undefined ? Math.min(base, maxCopies) : base
 }

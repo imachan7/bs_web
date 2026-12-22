@@ -208,7 +208,6 @@
     "bySelfEffectOnly": true,
     "duringSelfAttack": true,
     "selfMode": "source",
-    "optional": false,
     "firstZeroOfSpiritThisTurn": true,
     "action": {
      "type": "draw",
@@ -929,7 +928,6 @@
      "spirit",
      "magic"
     ],
-    "optional": false,
     "action": {
      "type": "placeCores",
      "from": "void",
@@ -950,7 +948,6 @@
      "blocking": true
     },
     "firstZeroOfSpiritThisTurn": true,
-    "optional": false,
     "action": {
      "type": "draw",
      "count": 1
@@ -970,7 +967,6 @@
      "attackingOnly": true
     },
     "firstZeroOfSpiritThisTurn": true,
-    "optional": false,
     "action": {
      "type": "draw",
      "count": 1
@@ -1076,7 +1072,10 @@
     "timing": "flash",
     "action": {
      "type": "endAttackStepAfterBattle",
-     "ifOwnLifeAtMost": 2
+     "cond": {
+      "count": "ownLife",
+      "atMost": 2
+     }
     }
    }
   ]

@@ -7,9 +7,16 @@ import type { CardInstance, CardType, GameState, PlayerId } from "../../type"
 import { currentLevel, getCard, log, opponentOf, requestTrashReturn } from "../GameState"
 import { fireTrigger } from "../triggers"
 import { preventExhaustByPay } from "./exhaustPrevent"
-import { exhaustDenial } from "../exhaustGate"
+import { exhaustBoardResistance, exhaustCauseActor, exhaustDenial, type ExhaustCause } from "../exhaustGate"
+import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { effectSources, instAllCosts, instColors, instFamilies, instHasColor, refreshBlockedByRule } from "../../../../shared/rules"
+
+// コアを置いた履歴を記録する（召喚時の維持コア配置は呼ばない Q11719）。
+// 同ターン内に後から自分の効果で置かれても上書きされないよう、自分の効果以外（!byOwnEffect）のときだけターン番号を残す
+export function recordCorePlaced(state: GameState, inst: CardInstance, byOwnEffect: boolean): void {
+    if (!byOwnEffect) inst.corePlacedByNonOwnEffectTurn = state.turn
+}
 
 export function checkExhaustOnCoreChange(
     state: GameState,
@@ -40,12 +47,42 @@ export function checkExhaustOnCoreChange(
                     if (!opts.viaEffect && !effect.anyPhase && state.phase !== "main") continue
                 }
                 if (effect.colorFilter !== undefined && !instHasColor(affectedInst, effect.colorFilter)) continue
+                // この疲労は発生源の効果なので、装甲系統・効果耐性を判定する（#1627。
+                // 発生源の色を渡さないと【装甲】/【重装甲】/【超装甲】を判定できない）。
+                // 自分の発生源（scope:"any"）は相手限定の耐性に当たらない
+                const resisted = boardResistanceAgainst(state, affectedPid, affectedInst, {
+                    op: "exhaust",
+                    scope: "area",
+                    actorPid: sourcePid,
+                    sourceType: getCard(source.cardId).type,
+                    sourceColors: instColors(source),
+                    sourceInstanceId: source.instanceId,
+                    sourceCardId: source.cardId,
+                })
+                if (resisted) {
+                    log(
+                        state,
+                        `${getCard(affectedInst.cardId).name}は${getCard(source.cardId).name}の効果を受けなかった（${resisted.label}）。`,
+                    )
+                    continue
+                }
                 log(
                     state,
                     `${getCard(source.cardId).name}の効果で、${getCard(affectedInst.cardId).name}は疲労した。`,
                 )
                 noteCoverage(effect, "exhaustOnManualCoreAdd")
-                exhaustSpirit(state, affectedPid, affectedInst, undefined, sourcePid, getCard(source.cardId).type)
+                exhaustSpirit(state, affectedPid, affectedInst, {
+                    kind: "effect",
+                    source: {
+                        actorPid: sourcePid,
+                        sourceType: getCard(source.cardId).type,
+                        sourceColors: instColors(source),
+                        sourceInstanceId: source.instanceId,
+                        sourceCardId: source.cardId,
+                        extraSourceTypes: undefined,
+                        scope: "area",
+                    },
+                })
                 return
             }
         }
@@ -56,69 +93,87 @@ export function checkExhaustOnCoreChange(
 // 実際に疲労したときだけ「疲労したとき」のフィールドイベントを発火する。
 // アタック宣言・ブロック宣言・効果による疲労のいずれもここを通す
 // （疲労の代入が13箇所に散っていて誘発点が無かったのを 2026-08-07 に一元化）。
+// 原因（ExhaustCause）は必須で、効果のときは入口で exhaustDenial と盤面耐性まで見る（#1641）
 export function exhaustSpirit(
     state: GameState,
     ownerPid: PlayerId,
     inst: CardInstance,
-    // 【暴風】の効果による疲労のとき、その【暴風】の持ち主を渡す。
-    // 記録（BS06颶風高原Lv2）と "ownBofuExhausted" の発火（BS06ミストラルコア）に使う
-    bofuSourcePid?: PlayerId,
-    // この疲労を引き起こした効果の実行者と発生源種別（省略＝自分自身の操作／内部処理による疲労）。
-    // ownSpiritExhausted の byOpponentEffectOnly（BS12-062白煙の大山脈）が使う
-    causePid?: PlayerId,
-    causeType?: CardType,
-    // 【暴風】の持ち主自身のinstanceId（BS14-032ヤツノカンゾウLv2の「このスピリットの【暴風】で疲労させた」が
-    // 発生源を特定するために使う。任意＝渡されない呼び出し元では記録されないだけ）
-    bofuSourceInstanceId?: string,
-    // exhaustPreventByPay の確認に「払わない」と答えた疲労の実行（再判定しない）
-    skipPrevention?: boolean,
+    cause: ExhaustCause,
 ): boolean {
     // 破壊待機状態のカードは**疲労できない**（docs/design/TIMING_CHART.md §1.5）
     if (isTrashWaiting(inst)) return false
     if (inst.isRested) return false
-    const denied = exhaustDenial(state, { ownerPid, target: inst, actorPid: causePid, sourceType: causeType })
+    const denied = exhaustDenial(state, { ownerPid, target: inst, cause })
     if (denied) {
         log(state, `${getCard(inst.cardId).name}は疲労しなかった（${denied}）。`)
         return false
     }
-    if (!skipPrevention && causePid !== undefined && causeType !== undefined && preventExhaustByPay(state, ownerPid, inst, { causePid, causeType, bofuSourcePid, bofuSourceInstanceId })) return false
+    const resisted = exhaustBoardResistance(state, ownerPid, inst, cause)
+    if (resisted) {
+        log(state, `${getCard(inst.cardId).name}は効果を受けなかった（${resisted}）。`)
+        return false
+    }
+    const { actorPid: causePid, sourceType: causeType } = exhaustCauseActor(cause)
+    const bofu = cause.kind === "effect" ? cause.bofu : undefined
+    if (
+        cause.kind === "effect" &&
+        !cause.skipPrevention &&
+        causeType !== undefined &&
+        preventExhaustByPay(state, ownerPid, inst, {
+            causePid,
+            causeType,
+            bofuSourcePid: bofu?.pid,
+            bofuSourceInstanceId: bofu?.instanceId,
+            sourceColors: cause.source.sourceColors,
+            effectSourceInstanceId: cause.source.sourceInstanceId,
+            sourceCardId: cause.source.sourceCardId,
+            extraSourceTypes: cause.source.extraSourceTypes,
+            scope: cause.source.scope,
+        })
+    )
+        return false
     inst.isRested = true
-    if (bofuSourcePid !== undefined && ownerPid !== bofuSourcePid) {
+    if (bofu !== undefined && ownerPid !== bofu.pid) {
         state.bofuExhaustedThisBattle.push({
             pid: ownerPid,
             instanceId: inst.instanceId,
-            ...(bofuSourceInstanceId !== undefined ? { bofuSourceInstanceId } : {}),
+            ...(bofu.instanceId !== undefined ? { bofuSourceInstanceId: bofu.instanceId } : {}),
         })
-        fireFieldEventTriggers(state, bofuSourcePid, "ownBofuExhausted", { pid: ownerPid, inst })
+        fireFieldEventTriggers(state, bofu.pid, "ownBofuExhausted", { pid: ownerPid, inst })
     }
     // 「自分のスピリット/ブレイヴの効果で相手のスピリットを疲労させたとき」（BS20-069）。効果1回の解決につき1回：
     // 選択待ちをまたいでも1回に数えるため、印は state に置き、一番外側の効果を解決し終えた時点で消す（EffectModules の resolveAction）
     if (
+        cause.kind === "effect" &&
         (causeType === "spirit" || causeType === "brave" || causeType === "magic") &&
-        causePid !== undefined &&
         ownerPid !== causePid &&
         state.enemyExhaustNotifiedPid !== causePid
     ) {
         state.enemyExhaustNotifiedPid = causePid
         // 「このスピリットの効果で疲労させたとき」（bySelfEffectOnly。P13-11）が原因の個体を見られるよう、解決中の効果の発生源を渡す
         const causeInstanceId = state.currentEffectSource?.pid === causePid ? state.currentEffectSource.instanceId : undefined
-        fireFieldEventTriggers(state, causePid, "opponentSpiritExhaustedByOwnSpiritEffect", { pid: ownerPid, inst }, undefined, undefined, undefined, { causeType, ...(causeInstanceId !== undefined ? { sourceInstanceId: causeInstanceId } : {}) })
+        fireFieldEventTriggers(state, causePid, "opponentSpiritExhaustedByOwnSpiritEffect", { pid: ownerPid, inst }, undefined, undefined, undefined, { causeType, ...(state.currentEffectSource?.pid === causePid && state.currentEffectSource.extraSourceTypes !== undefined ? { causeExtraTypes: state.currentEffectSource.extraSourceTypes } : {}), ...(causeInstanceId !== undefined ? { sourceInstanceId: causeInstanceId } : {}) })
     }
-    fireExhaustedTriggers(state, ownerPid, inst, causePid, causeType)
+    fireExhaustedTriggers(state, ownerPid, inst, cause)
     return true
 }
 
 // ネクサスを疲労させる入口（スピリットの exhaustSpirit に対応）。ネクサスの疲労は経路が散っていたので、
 // 発火点（ownNexusExhausted。26RBS01-108「このネクサスが疲労した時」）をここに集めた
-export function exhaustNexus(state: GameState, ownerPid: PlayerId, nexus: CardInstance, causePid?: PlayerId, causeType?: CardType): boolean {
+export function exhaustNexus(state: GameState, ownerPid: PlayerId, nexus: CardInstance, cause: ExhaustCause): boolean {
     if (nexus.isRested) return false
-    const denied = exhaustDenial(state, { ownerPid, target: nexus, actorPid: causePid, sourceType: causeType })
+    const denied = exhaustDenial(state, { ownerPid, target: nexus, cause })
     if (denied) {
         log(state, `${getCard(nexus.cardId).name}は疲労しなかった（${denied}）。`)
         return false
     }
+    const resisted = exhaustBoardResistance(state, ownerPid, nexus, cause)
+    if (resisted) {
+        log(state, `${getCard(nexus.cardId).name}は効果を受けなかった（${resisted}）。`)
+        return false
+    }
     nexus.isRested = true
-    fireExhaustedTriggers(state, ownerPid, nexus, causePid, causeType)
+    fireExhaustedTriggers(state, ownerPid, nexus, cause)
     return true
 }
 
@@ -128,14 +183,14 @@ export function heavyExhaustSpirit(
     state: GameState,
     ownerPid: PlayerId,
     inst: CardInstance,
-    causePid?: PlayerId,
-    causeType?: CardType,
+    cause: ExhaustCause,
 ): void {
     if (isTrashWaiting(inst) || inst.heavyRested) return
-    if (!inst.isRested) exhaustSpirit(state, ownerPid, inst, undefined, causePid, causeType)
+    if (!inst.isRested) exhaustSpirit(state, ownerPid, inst, cause)
     if (!inst.isRested) return
     inst.heavyRested = true
-    if (causePid !== undefined && causeType !== undefined && causePid !== ownerPid) returnTrashOnHeavyExhaust(state, causePid)
+    const { actorPid: causePid, sourceType: causeType } = exhaustCauseActor(cause)
+    if (cause.kind === "effect" && causeType !== undefined && causePid !== ownerPid) returnTrashOnHeavyExhaust(state, causePid)
 }
 
 // kind:"trashReturnOnOwnHeavyExhaust"（26RBS02-032）。〔重複不可〕なので1回の重疲労で戻るのは1枚だけ。
@@ -144,7 +199,7 @@ function returnTrashOnHeavyExhaust(state: GameState, pid: PlayerId): void {
     if (state.turnPlayer !== pid) return
     const player = state.players[pid]
     const index = player.trashCards.findIndex((cardId) =>
-        !trashCardEffectsDisabled(state, cardId) &&
+        !trashCardEffectsDisabled(state, cardId, pid) &&
         getCard(cardId).effects.some(
             (e) =>
                 e.kind === "trashReturnOnOwnHeavyExhaust" &&
@@ -171,6 +226,22 @@ export function refreshSpirit(
     // noRefreshUntilOwnEndSteps（BS12-078カシオペアシール）：残り回数がある間はリフレッシュステップ・
     // 効果による回復のいずれも通さない（refreshSpiritの唯一の入口で判定するため両方に効く）
     if ((inst.noRefreshUntilOwnEndSteps ?? 0) > 0) return false
+    // noRefreshUntilGameEnd（BS35-XX01 ヴィリジオラス。Q5840：発生源が場を離れてもゲーム中続く、
+    // Q5842：発生源の色・種別に対する耐性を持つ間は回復できる）
+    if (
+        inst.noRefreshUntilGameEnd?.some(
+            (m) =>
+                boardResistanceAgainst(state, ownerPid, inst, {
+                    op: "other",
+                    scope: "targeted",
+                    actorPid: m.actorPid,
+                    sourceType: m.sourceType,
+                    sourceColors: m.sourceColors,
+                }) === null,
+        )
+    ) {
+        return false
+    }
     // スクルディアの指定は場面を限っていないので、効果による回復も止める
     if (isRefreshBlockedByMark(state, ownerPid, inst)) return false
     // 効果による回復（sourceType が渡る）だけここで cantRefresh を見る。リフレッシュステップは PhaseManager が見る
@@ -203,7 +274,7 @@ export function fireRefreshedSideEvents(
     // 両陣営から見える版（anySpiritAttackedと同じ形。BS14-085賛美するパイプオルガンLv2：
     // 「スピリット/マジックの効果で回復した赤/緑/白/青のスピリットすべてを破壊する」＝両陣営が対象）
     const selfOverride = { pid: ownerPid, inst }
-    const refreshEventInfo = sourceType === undefined ? {} : { refreshSourceType: sourceType }
+    const refreshEventInfo = sourceType === undefined ? {} : { refreshSourceType: sourceType, ...(state.currentEffectSource?.type === sourceType && state.currentEffectSource?.extraSourceTypes !== undefined ? { refreshExtraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}) }
     fireFieldEventTriggers(state, ownerPid, "anySpiritRefreshed", selfOverride, instColors(inst), undefined, undefined, refreshEventInfo)
     if (!state.winner) {
         fireFieldEventTriggers(
@@ -228,11 +299,10 @@ export function fireExhaustedTriggers(
     state: GameState,
     ownerPid: PlayerId,
     inst: CardInstance,
-    causePid?: PlayerId,
-    causeType?: CardType,
+    cause: ExhaustCause,
 ): void {
     const colors = instColors(inst)
-    for (const ev of exhaustedEvents(ownerPid, inst, causePid, causeType)) {
+    for (const ev of exhaustedEvents(ownerPid, inst, cause)) {
         if (state.winner) return
         fireFieldEventTriggers(state, ev.pid, ev.event, { pid: ownerPid, inst }, colors, undefined, undefined, ev.info)
     }
@@ -242,18 +312,24 @@ export function fireExhaustedTriggers(
 export function exhaustedEvents(
     ownerPid: PlayerId,
     inst: CardInstance,
-    causePid?: PlayerId,
-    causeType?: CardType,
-): { pid: PlayerId; event: "ownNexusExhausted" | "ownSpiritExhausted" | "anySpiritExhausted"; info: { costs: number[]; byOpponentEffect: boolean; causePid?: PlayerId; causeType?: CardType } }[] {
+    cause: ExhaustCause,
+): { pid: PlayerId; event: "ownNexusExhausted" | "ownSpiritExhausted" | "anySpiritExhausted"; info: { costs: number[]; byOpponentEffect: boolean; causePid?: PlayerId; causeType?: CardType; causeExtraTypes?: CardType[]; cause?: "kyoshu"; sourceInstanceId?: string } }[] {
+    const { actorPid: causePid, sourceType: causeType } = exhaustCauseActor(cause)
+    const kyoshu = cause.kind !== "declaration" && cause.kind !== "rule" && cause.kyoshu ? ("kyoshu" as const) : undefined
+    const sourceInstanceId = cause.kind === "effect" ? cause.source.sourceInstanceId : cause.kind === "cost" ? cause.sourceInstanceId : undefined
     // 疲労したスピリットのコスト（道化師クランの付与コストも含む）を costFilter 用に渡す。
     // byOpponentEffect：「相手の**スピリット/ブレイヴ/マジック**の効果」で疲労したときのみtrue
     // （ネクサスの効果による疲労は含まない。BS12-062白煙の大山脈）
     const info = {
         costs: instAllCosts(inst),
         byOpponentEffect:
-            causeType !== undefined && causeType !== "nexus" && causePid !== undefined && causePid !== ownerPid,
-        ...(causePid !== undefined ? { causePid } : {}),
+            cause.kind === "effect" && causeType !== undefined && causeType !== "nexus" && causePid !== ownerPid,
+        // causePid は効果・コストのときだけ載せる（宣言・ルール処理は載せない。
+        // byAnyEffectOnly 等が「効果かどうか」を causePid の有無と種別で見る）
+        ...(cause.kind === "effect" || cause.kind === "cost" ? { causePid } : {}),
         ...(causeType !== undefined ? { causeType } : {}),
+        ...(kyoshu !== undefined ? { cause: kyoshu } : {}),
+        ...(sourceInstanceId !== undefined ? { sourceInstanceId } : {}),
     }
     // ネクサスの【起動】コスト・効果の疲労も exhaustSpirit を通るので、ここで種別を見て足す。
     // スピリットとして扱われているネクサス（nexusAsSpiritThisStep）の ownSpiritExhausted は従来どおり発火させる
@@ -274,16 +350,5 @@ export function isRefreshBlockedByMark(state: GameState, pid: PlayerId, inst: Ca
 }
 
 // BS09-063花の宮殿Lv2：発生源の持ち主から見た相手のネクサスは疲労させられない。
-// ownerPid のネクサスを疲労させてよいかを返す（【強襲】の疲労元・氷壁のネクサス支払いが見る）
-export function canExhaustNexus(state: GameState, ownerPid: PlayerId): boolean {
-    for (const source of effectSources(state, opponentOf(ownerPid))) {
-        for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind !== "globalConstraint") continue
-            if (effect.constraint.type !== "opponentNexusesUnexhaustable") continue
-            if (!entryActive(state, opponentOf(ownerPid), source, effect, currentLevel(source).level)) continue
-            if (effect.constraint.phase !== undefined && state.phase !== effect.constraint.phase) continue
-            return false
-        }
-    }
-    return true
-}
+// 共有層（shared/rules/constraints.ts）の判定をそのまま再輸出する
+export { canExhaustNexus } from "../../../../shared/rules/constraints"

@@ -3,14 +3,13 @@
 // 案B-inside（2026-10-06 ユーザー確定）: ソウルコアもコア。数値（reserve / trashCores / inst.cores）には
 // **最初からソウルコアを含めて数える**。ポインタ (PlayerState.soulCore) は「どのコアが[ソウルコア]か」を
 // 示す。レベル判定・維持コア・「コアの数」の比較・烈神速の閾値は数値をそのまま使えばよい。
-// ポインタと数値の両方を動かしてよい唯一の関数は moveSoulCore（通常コア側の操作はポインタを触らない）。
+// ポインタと数値の両方を動かすのは moveSoulCore（通常コア側の操作はポインタを触らない）。ライフから外す takeLifeCores は数を呼び出し側が動かす分担なのでポインタだけを移す。
 //
 // 通常コアだけを扱いたい場面（通常コアの取り出し上限・「リザーブからコアを置く」の候補数等）では
 // normalReserveOf / normalTrashOf / normalCoresOn を使うこと（ソウルコアぶんを差し引いた数）。
-import type { CardInstance, GameState, PlayerId, PlayerState, SoulCoreLocation } from "../type"
-import { instMinLevelCores, getCard, findBattler } from "./GameState"
+import type { CardInstance, DeckSpec, GameState, PlayerId, PlayerState, SoulCoreLocation } from "../type"
+import { buildDeck, instMinLevelCores, getCard, findBattler, nextInstanceSeq } from "./GameState"
 import { requestChoice } from "./targeting"
-import { cardHasTeam } from "../../../shared/rules/level"
 import type { EffectAction } from "../types/effectAction"
 
 // ソウルコアが loc にいるか。soulCore === null（この対戦でソウルコアなし）なら常に false
@@ -33,9 +32,32 @@ export function soulCoreInReserve(player: PlayerState): boolean {
     return player.soulCore !== null && player.soulCore.zone === "reserve"
 }
 
-// [ソウルコア]がトラッシュ以外（リザーブ・場の個体）にあるか（soulCoreToTrash が成立するか）
-export function soulCoreToTrashPossible(soul: SoulCoreLocation | null): boolean {
-    return soul !== null && soul.zone !== "trash"
+// moveSoulCore アクション（部品 D）が成立するか。from 省略＝どこにあってもよい（配列はOR）。
+// from:"self"＝発生源自身の上／"field"＝場の個体の上。既に行き先にあるときは成立しない
+// （to:"instance" の行き先個体はハンドラが選ぶので、ここでは「その個体に既に載っている」を見ない）
+export function moveSoulCoreAllowed(
+    soul: SoulCoreLocation | null,
+    from: "reserve" | "trash" | "self" | "field" | "life" | ("reserve" | "trash" | "self" | "field" | "life")[] | undefined,
+    to: "reserve" | "trash" | "instance" | "removed" | "life",
+    selfId: string | undefined,
+): boolean {
+    if (soul === null) return false
+    // 除外したソウルコアはゲーム中は再度使用できない（Q981）。どの行き先へも移せない
+    if (soul.zone === "removed") return false
+    if (to !== "instance" && soul.zone === to) return false
+    if (from !== undefined) {
+        const list = Array.isArray(from) ? from : [from]
+        const matches = list.some(
+            (f) =>
+                (f === "reserve" && soul.zone === "reserve") ||
+                (f === "trash" && soul.zone === "trash") ||
+                (f === "field" && soul.zone === "instance") ||
+                (f === "self" && soul.zone === "instance" && soul.instanceId === selfId) ||
+                (f === "life" && soul.zone === "life"),
+        )
+        if (!matches) return false
+    }
+    return true
 }
 
 // トラッシュにソウルコアがあるか（「トラッシュの[ソウルコア]」効果・支払いの判定用）
@@ -43,12 +65,10 @@ export function soulCoreInTrash(player: PlayerState): boolean {
     return player.soulCore !== null && player.soulCore.zone === "trash"
 }
 
-// 直近の《継召》（exTrashReduction）で除外したカードのうち、指定チーム（CardData.team）所属が
-// count枚以上か（26系「この継召で【X】を持つカードをN枚以上除外していたなら」）。
-// GameState.keishoExcludedCardIds は毎回の召喚で上書きされるため、読むのは直近の召喚の《継召》結果だけ
-export function keishoExcludedTeamAtLeast(state: GameState, spec: { team: string; count: number }): boolean {
-    const n = (state.keishoExcludedCardIds ?? []).filter((id) => cardHasTeam(getCard(id), spec.team)).length
-    return n >= spec.count
+// [ソウルコア]がこの個体に置かれた時点を刻む（#1348）。ソウルコアで働く継続効果が複数
+// 重なったときの「後から働き始めた効果が優先」の判定材料。置かれる経路はすべてここを通す
+export function stampSoulCorePlaced(inst: CardInstance): void {
+    inst.soulCorePlacedSeq = nextInstanceSeq()
 }
 
 // 個体（スピリット/ネクサス/合体中ブレイヴ）を instanceId で探す。場から splice 済みでも呼び出し側が
@@ -61,22 +81,29 @@ function soulInstance(player: PlayerState, instanceId: string): CardInstance | u
     )
 }
 
-// ソウルコアを to へ移す。**ポインタと数値の両方を書き換えてよい唯一の関数**（案B-inside）。
+// ソウルコアを to へ移す。**ポインタと数値の両方を書き換える関数**（案B-inside。ライフから外す takeLifeCores はポインタだけ）。
 // 移動元・移動先の数値（reserve / trashCores / inst.cores）を1個ぶんずつ動かす。
 // fromInst は移動元が個体で既に field から splice 済みのときに呼び出し側が渡す（数値調整に必要）。
-// 移動先の妥当性（行き先の実在・「行けない場所はライフとボイド」）の検証は呼び出し側で済ませること
-export function moveSoulCore(player: PlayerState, to: SoulCoreLocation, fromInst?: CardInstance): void {
+// 移動先の妥当性（行き先の実在・「行けない場所はライフとボイド」）の検証は呼び出し側で済ませること。
+// 戻り値: 別の場所から新たにトラッシュへ置かれたとき true（相手の[ソウルコア]がトラッシュに置かれた誘発用）
+export function moveSoulCore(player: PlayerState, to: SoulCoreLocation, fromInst?: CardInstance): boolean {
     const from = player.soulCore
+    const newlyTrashed = to.zone === "trash" && from !== null && from.zone !== "trash"
     if (from !== null) {
         if (from.zone === "reserve") {
             player.reserve -= 1
         } else if (from.zone === "trash") {
             player.trashCores -= 1
+        } else if (from.zone === "removed") {
+            // 除外先にはコア数値が無い（moveSoulCoreAllowed がここへ来る前に止める）
+        } else if (from.zone === "life") {
+            player.life -= 1
         } else {
             const inst = fromInst ?? soulInstance(player, from.instanceId)
             if (inst) {
                 inst.cores -= 1
                 delete inst.soulCoreOn
+                delete inst.soulCorePlacedSeq
             }
         }
     }
@@ -84,14 +111,33 @@ export function moveSoulCore(player: PlayerState, to: SoulCoreLocation, fromInst
         player.reserve += 1
     } else if (to.zone === "trash") {
         player.trashCores += 1
+    } else if (to.zone === "removed") {
+        // ゲームからの除外（ソウルドライブ）。どのゾーンのコア数にも足さない
+    } else if (to.zone === "life") {
+        player.life += 1
     } else {
         const inst = soulInstance(player, to.instanceId)
         if (inst) {
             inst.cores += 1
             inst.soulCoreOn = true
+            stampSoulCorePlaced(inst)
         }
     }
     player.soulCore = to
+    return newlyTrashed
+}
+
+// ソウルコアのポインタと写しだけを移す
+// 合体でブレイヴのコア数そのものがホストへ移ったとき（attachBrave）に使う。
+// 数値は動かさない。from に載っていなければ何もしない
+export function transferSoulCorePointer(player: PlayerState, from: CardInstance, to: CardInstance): void {
+    if (!soulCoreOnInstance(player, from.instanceId)) return
+    delete from.soulCoreOn
+    to.soulCoreOn = true
+    // 置かれた時点は合体で移っても変わらない（同じソウルコアが載り続けている。#1348）
+    if (from.soulCorePlacedSeq !== undefined) to.soulCorePlacedSeq = from.soulCorePlacedSeq
+    delete from.soulCorePlacedSeq
+    player.soulCore = { zone: "instance", instanceId: to.instanceId }
 }
 
 // ---- 通常コアだけを数えるヘルパー（案B-inside: 数値にはソウルコアが含まれているため、
@@ -122,6 +168,7 @@ export function placeSoulCoreOnSummoned(player: PlayerState, inst: CardInstance)
     player.reserve -= 1
     player.soulCore = { zone: "instance", instanceId: inst.instanceId }
     inst.soulCoreOn = true
+    stampSoulCorePlaced(inst)
     return true
 }
 
@@ -137,14 +184,18 @@ export function wouldDeplete(state: GameState, ownerPid: PlayerId, inst: CardIns
 }
 
 // 個体が場を離れるときのソウルコア退避（破壊・消滅・手札/デッキへ戻る・バーストへ）。
-// 行き先は通常コアと同じリザーブ。inst を渡すのは既に field から splice 済みでも
+// 既定の行き先は通常コアと同じリザーブ（coresToTrash 指定時はトラッシュ）。inst を渡すのは既に field から splice 済みでも
 // 数値（inst.cores）を正しく動かせるようにするため。**cores を移す行より前に呼ぶこと**
-export function soulCoreLeavesField(player: PlayerState, inst: CardInstance): void {
-    if (soulCoreOnInstance(player, inst.instanceId)) moveSoulCore(player, { zone: "reserve" }, inst)
+export function soulCoreLeavesField(player: PlayerState, inst: CardInstance, dest: "reserve" | "trash" = "reserve"): void {
+    if (soulCoreOnInstance(player, inst.instanceId)) moveSoulCore(player, { zone: dest }, inst)
 }
 
-// 段4（§1.3・2026-10-05 ユーザー確定「文言の有無にかかわらず一律に聞く」）:
-// 相手の効果で、[ソウルコア]が載った個体からリザーブ/トラッシュへコアを移すとき、
+export type SoulCoreRemovalTarget =
+    | { kind: "instance"; inst: CardInstance }
+    | { kind: "reserve" | "trash"; choiceId: string }
+
+// 段4（§1.3・2026-10-05 確定「文言の有無にかかわらず一律に聞く」、SOULCORE.md §5・2026-12-16 方針「自分の効果でも同じ」）:
+// 効果で、[ソウルコア]のある個体・リザーブ・トラッシュからリザーブ/トラッシュへコアを移すとき、
 // 持ち主に「ソウルコアを含めるか」を聞く。答えは効果アクションの再送（chosenOption）で戻る。
 // ボイド行きは選択なし（ソウルコアは行けないため）。非対話のデフォルトは含めない（通常コア優先）
 // 戻り値: true=含める / false=含めない / "asked"=聞いて中断した（呼び出し側はただちに抜けること）
@@ -152,32 +203,51 @@ export function soulCoreInclusionDecision(
     state: GameState,
     actorPid: PlayerId,
     targetPid: PlayerId,
-    inst: CardInstance,
+    target: SoulCoreRemovalTarget,
     dest: "reserve" | "trash",
-    action: Extract<EffectAction, { type: "removeCores" }>,
+    action: Extract<EffectAction, { soulChoiceTarget?: string }>,
     self: CardInstance | null,
     sourceName: string,
     chosenOption: string | undefined,
 ): boolean | "asked" {
-    // 再入: この個体についての答えが chosenOption で戻ってきている
-    if (action.soulChoiceTarget === inst.instanceId && chosenOption !== undefined) {
+    const targetKey = target.kind === "instance" ? target.inst.instanceId : target.choiceId
+    // 再入: この取り元についての答えが chosenOption で戻ってきている
+    if (action.soulChoiceTarget === targetKey && chosenOption !== undefined) {
         return chosenOption.includes("[ソウルコア]を含める")
     }
-    // 聞く条件: 効果の持ち主と対象の持ち主が違い、ソウルコアが載っていて、行き先がリザーブ/トラッシュ
-    if (targetPid === actorPid) return false
-    if (!soulCoreOnInstance(state.players[targetPid], inst.instanceId)) return false
+    // 聞く条件: ソウルコアがその場所にあり、行き先がリザーブ/トラッシュ（自分の効果でも相手の効果でも持ち主に聞く）
+    const player = state.players[targetPid]
+    const hasSoul =
+        target.kind === "instance"
+            ? soulCoreOnInstance(player, target.inst.instanceId)
+            : target.kind === "reserve"
+              ? soulCoreInReserve(player)
+              : soulCoreInTrash(player)
+    if (!hasSoul) return false
     if (!state.interactiveTargets) return false // 非対話のデフォルトは含めない
+    const label = target.kind === "instance" ? getCard(target.inst.cardId).name : target.kind === "reserve" ? "リザーブ" : "トラッシュ"
     requestChoice(
         state,
         actorPid,
-        `${sourceName}：${getCard(inst.cardId).name}からコアを移す際、[ソウルコア]を含めますか？`,
+        `${sourceName}：${label}からコアを移す際、[ソウルコア]を含めますか？`,
         [],
         false,
-        { ...action, soulChoiceTarget: inst.instanceId },
+        { ...action, soulChoiceTarget: targetKey },
         self,
         "option",
         ["[ソウルコア]は残す", "[ソウルコア]を含める"],
         targetPid, // 選ぶのは対象の持ち主。効果の解決は発動者側のまま（actorPid）
     )
     return "asked"
+}
+
+// 2026-12-13 ユーザー決定：どちらかのデッキに効果文に「ソウルコア」を含むカードが1枚でもあれば、
+// その対戦は両方のプレイヤーをソウルコアありで始める（片方だけありにはしない）。
+// ただし「[ソウルコア]以外」とだけ書くカードは数えない（ソウルコアを使わず、無効の対戦でもそのまま正しく動くため）
+export function decksUseSoulCore(decks: Record<PlayerId, DeckSpec>): boolean {
+    return (Object.values(decks) as DeckSpec[]).some((spec) =>
+        buildDeck(spec).some((cardId) =>
+            getCard(cardId).effect.replaceAll("[ソウルコア]以外", "").includes("ソウルコア"),
+        ),
+    )
 }

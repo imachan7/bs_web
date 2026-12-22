@@ -80,13 +80,21 @@
     #board { overflow: visible; }
     /* 案内は「何が起きたか」を太字、「何をすればよいか」を小さく1行にする（ui/infoPanels.ts）。効果の発動は絵を出さず、効果文は2行まで（光っている場のカードで分かる） */
     #battle-info .battle-hint { display: block; font-size: 10px; font-weight: normal; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #effect-notice { padding: 3px 8px; }
-    #effect-notice .effect-notice-art { display: none; }
-    #effect-notice .effect-notice-title { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #effect-notice .effect-notice-body { -webkit-line-clamp: 2; font-size: 11px; text-align: left; }
-    /* 切れた効果文は帯を押すと全文を開く（ui/effectNotice.ts）。長ければ中をスクロール */
-    #effect-notice.expanded .effect-notice-body { -webkit-line-clamp: unset; display: block; max-height: 40dvh; overflow-y: auto; }
-    #effect-notice.truncated:not(.expanded) .effect-notice-text::after { content: "▼ 押すと全部"; display: block; font-size: 9px; color: var(--accent-hover); text-align: right; }
+    #effect-notice-stack {
+        top: 40px;
+        left: 8px;
+        width: min(296px, calc(100vw - 16px));
+        gap: 4px;
+    }
+    #effect-notice-stack .notice-card { padding: 5px 8px; }
+    #effect-notice-stack .notice-card-title { font-size: 11.5px; }
+    #effect-notice-stack .notice-card-body { -webkit-line-clamp: 2; font-size: 10.5px; }
+    #notice-history-panel {
+        top: 40px;
+        left: 8px;
+        width: calc(100vw - 16px);
+        max-height: calc(100dvh - 100px);
+    }
     /* 召喚・破壊などの通知は小さくし、新しい2件だけ出す（大きいまま積み重なって相手の場が埋まっていた） */
     .event-banner { padding: 3px 10px; font-size: 12px; border-radius: 6px; }
     #event-layer { gap: 3px; left: 8px; right: 8px; max-width: none; }
@@ -164,9 +172,25 @@
     /* トラッシュは押すと中身が開く。押せると分かるよう、枠を青くして右端に「›」を出す（2026-11-25 ユーザー指摘） */
     .field-row > [id^="mat-trash"] { right: 0; width: 76px; padding-right: 14px; cursor: pointer; border-color: var(--accent); background: rgba(59, 130, 246, 0.08); }
     .field-row > [id^="mat-trash"]::after { content: "›"; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); font-size: 18px; line-height: 1; color: var(--accent-hover, #60a5fa); }
+    .field-row > #mat-trash-self.usable { border-color: var(--warning); background: rgba(245, 158, 11, 0.14); box-shadow: 0 0 0 2px var(--warning), 0 0 12px rgba(245, 158, 11, 0.4); }
+    .field-row > #mat-trash-self.usable::after { color: var(--warning); }
+    /* トラッシュ一覧：スマホでは片手で届く画面下に置き、召喚ボタンは高さ44px以上にする */
+    #trash-panel {
+        left: 8px;
+        right: 8px;
+        bottom: 8px;
+        width: auto;
+        height: auto;
+        max-height: 46dvh;
+    }
+    #trash-content .trash-summon-btn {
+        min-height: 44px;
+        font-size: 13px;
+    }
     .field-row > [id^="mat-deck"] { right: 80px; width: 60px; }
     /* ライフ・リザーブはスピリットの横の列（バーストの下）に置く。幅がカード1枚ぶんなので、コアの丸印は出さず「ライフ 5」の1行 */
-    .field-row > [id^="mat-life"].mat-box, .field-row > [id^="mat-reserve"].mat-box { position: static; width: var(--card-w); height: auto; padding: 3px; }
+    .field-row > [id^="mat-life"].mat-box, .field-row > [id^="mat-reserve"].mat-box { position: static; width: var(--card-w); height: auto; padding: 3px 1px; }
+    .field-row > #mat-reserve-self.mat-box { position: relative; }
     .field-row > [id^="mat-life"] { grid-area: life; margin-top: 2px; }
     #opponent-area .field-row > [id^="mat-life"] { margin: 0 0 2px; }
     .field-row > [id^="mat-reserve"] { grid-area: reserve; margin-top: 2px; }
@@ -176,11 +200,17 @@
     /* 実際のゲームのライフと同じく、1段に3個まで（5個なら上3・下2）。2026-11-25 ユーザー指摘 */
     [id^="mat-life"].mat-box .mat-cores { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; max-width: calc(3em + 2px); margin: 0 auto; font-size: 13px; min-height: 0; }
     [id^="mat-life"].mat-box .mat-cores .core-icon { width: 1em; margin: 0; }
+    /* 通常スマホのライフはコアの絵を並べるので、見出し横の印は隠す（SE だけ出す） */
+    [id^="mat-life"].mat-box .mat-head-soul { display: none; }
+    /* スマホの「アイコン×数」表示では、ソウルコアがあるとき総数ではなく通常コア数＋ソウルコア印に分けて出す */
+    :is([id^="mat-life"], [id^="mat-reserve"]).mat-box .mat-n-total { display: none; }
+    :is([id^="mat-life"], [id^="mat-reserve"]).mat-box .mat-n-normal { display: inline; }
     [id^="mat-reserve"].mat-box .mat-cores { display: none; }
-    [id^="mat-reserve"].mat-box .mat-head { flex-wrap: nowrap; justify-content: center; align-items: center; }
+    [id^="mat-reserve"].mat-box .mat-head { flex-wrap: nowrap; justify-content: center; align-items: center; gap: 1px; }
     [id^="mat-reserve"].mat-box .mat-head > span:first-child { display: none; }
-    [id^="mat-reserve"].mat-box .mat-n { font-size: 14px; line-height: 16px; white-space: nowrap; }
-    [id^="mat-reserve"].mat-box .mat-n::before { content: "×"; padding-left: 12px; font-size: 11px; background: url(/imgs/ui/core.png) left center / 11px no-repeat; }
+    [id^="mat-reserve"].mat-box .mat-n { font-size: 13px; line-height: 16px; white-space: nowrap; }
+    [id^="mat-reserve"].mat-box .mat-n::before { content: "×"; padding-left: 11px; font-size: 10px; background: url(/imgs/ui/core.png) left center / 10px no-repeat; }
+    [id^="mat-reserve"].mat-box .mat-head-soul { width: 11px; height: 11px; flex: none; vertical-align: 0; }
     /* 手元は、カードがあるときだけ出る小さな欄（ui/mat.ts）。押すと手元の欄（#tegamoto-panel）が開く。
        出ているときは、トラッシュの幅を詰めて場所を作り、情報の行を狭める */
     .field-row > #mat-tegamoto-self.mat-box,
@@ -205,6 +235,7 @@
        大きい画面で大きくすると手札と釣り合わなかった（2026-11-24 ユーザー決定）。画面が高いぶんは欄（--zone-h）を高くして、段を増やせるようにする。
        並べ方は ui/spiritLayout.ts が実際の幅を測って data-rows に入れる："1"〜"N"＝その段数（個数で均等。相手側は段の順が逆で、先頭の段が中央寄り）、
        "vscroll"＝入る段数で入らないとき。段は自然に折り返し、欄の中を縦にスクロールする（2026-11-25 ユーザー決定。以前は重ねて1段の横スクロール）。
+       横の間隔を広げた。カードの大きさは変えない。2026-12-09 ユーザー決定（値はこの CSS の column-gap だけに持ち、spiritLayout.ts は getComputedStyle で読む）。
        --pf は絵やコストバッジがはみ出す側の余白、--pn は反対側。--br-top は合体ブレイヴの絵を段の上へ出してよい量。段は中央の帯の側から詰める */
     .spirit-zone {
         --sp-w: var(--card-w);
@@ -212,15 +243,25 @@
         --pf: 6px;
         --pn: 0px;
         --br-top: 2px;
+        /* スマホの異魔神の絵をカードの上辺より上へ出す量（絵の高さ ≒ --sp-w * 0.78 の半分）。2段以上は --pf に収める */
+        --imajin-top: calc(var(--sp-w) * 0.39);
         flex-wrap: wrap;
         align-content: flex-start;
         align-items: flex-start;
-        gap: 0 6px;
+        gap: 0 11px;
         height: var(--zone-h);
         min-height: 0;
         padding: var(--pf) 6px var(--pn);
         overflow-x: auto;
         overflow-y: hidden;
+    }
+    .spirit-zone:is([data-rows="2"], [data-rows="3"], [data-rows="vscroll"]) { --imajin-top: var(--pf); }
+    /* 1段のときは異魔神の有無・画像あり/なしにかかわらず同じ余白を空けて欄内に異魔神の絵を収める（合体・分離で場が上下に揺れず、padding-top を変えないので spiritLayout の段数計算や行高さにも影響しない） */
+    #player-area .spirit-zone:not([data-rows="2"]):not([data-rows="3"]):not([data-rows="vscroll"]) > :is(.card, .imajin-group) {
+        margin-top: calc(var(--imajin-top) - var(--pf) + 2px);
+    }
+    #opponent-area .spirit-zone:not([data-rows="2"]):not([data-rows="3"]):not([data-rows="vscroll"]) > :is(.card, .imajin-group) {
+        margin-bottom: calc(var(--imajin-top) - var(--pf) + 2px);
     }
     #opponent-area .spirit-zone { padding: var(--pn) 6px var(--pf); flex-wrap: wrap-reverse; }
     /* 段の間は .sp-break の高さで取る（改行用の要素も1行として数えられ、row-gap を使うと2回入るため） */
@@ -247,30 +288,46 @@
     }
     /* 合体したブレイヴは、ホストの右へ半分はみ出す。絵は段の中（上へ --br-top まで）に収める。右斜め上の見せ方は PC より浅い */
     .spirit-zone .card.has-brave { margin-right: calc(var(--sp-w) / 2 + 3px); }
+    .spirit-zone .card.has-brave.has-brave-left { margin-right: 0; margin-left: calc(var(--sp-w) / 2 + 3px); }
     #opponent-area .spirit-zone .card.has-brave { margin-right: 0; margin-left: calc(var(--sp-w) / 2 + 3px); }
+    #opponent-area .spirit-zone .card.has-brave.has-brave-left { margin-left: 0; margin-right: calc(var(--sp-w) / 2 + 3px); }
+    /* 左右両方に合体中の異魔神：スマホでも2体を隣り合わせに並べ、絵の幅の半分の隙間を空けて境目の真ん中に絵をまたがせる */
+    .spirit-zone .imajin-group { margin: 0; --imajin-gap: 28px; gap: var(--imajin-gap); }
+    :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .imajin-group { --imajin-gap: calc(var(--sp-w) * 0.5); }
+    .spirit-zone .imajin-host-left > .imajin-bridge { width: 26px; left: calc(100% + 3px + var(--imajin-gap) / 2); top: 2px; bottom: 2px; transform: translateX(-50%); }
+    :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .imajin-host-left > .imajin-bridge:has(> .has-brave-art) { width: var(--sp-w); left: calc(100% + 3px + var(--imajin-gap) / 2); top: calc(var(--imajin-top) * -1); bottom: auto; transform: translateX(-50%); }
+    .spirit-zone .imajin-host-left.rested:not(.heavy-rested) > .imajin-bridge { left: calc((var(--sp-h) - var(--sp-w)) / -2); top: calc(-3px - var(--imajin-gap) / 2); bottom: auto; width: 26px; height: var(--sp-h); transform-origin: 0 0; transform: rotate(-90deg) translateX(-50%); }
+    :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .imajin-host-left.rested:not(.heavy-rested) > .imajin-bridge:has(> .has-brave-art) { left: calc((var(--sp-h) - var(--sp-w)) / -2 - var(--imajin-top)); top: calc(-3px - var(--imajin-gap) / 2); bottom: auto; width: var(--sp-w); height: auto; transform-origin: 0 0; transform: rotate(-90deg) translateX(-50%); }
     /* ブレイヴ2枚：重ねずに上下に同じ高さで並べる（どちらかを上にすると下の1枚がほとんど隠れた。2026-11-25 ユーザー案）。
        境界はそれぞれの色の縁で分かる。2枚の高さの合計を1枚のときと同じにする（高くするとスピリットの Lv・BP にかかった）。
        絵はイラストの真ん中を切り取る（-95% はイラストの中心を枠の中心に合わせる値）。幅は1枚のときと同じなので、右の余白も同じ */
     :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .brave-combined-box:has(> .brave-combined:nth-child(2)) > .brave-combined.has-brave-art { position: relative; left: 0; top: 0; aspect-ratio: 295 / 115; }
-    :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .brave-combined-box:has(> .brave-combined:nth-child(2)) > .brave-combined.has-brave-art > .brave-art { top: -95%; }
-    :root[data-brave] .spirit-zone .brave-combined-box:has(> .has-brave-art) { top: calc(var(--br-top) * -1); }
+    :root[data-brave="art"] .spirit-zone .brave-combined-box:has(> .brave-combined:nth-child(2)) > .brave-combined.has-brave-art > .brave-art { top: -95%; }
+    :root[data-brave] .spirit-zone .brave-combined-box:not(.imajin-bridge):has(> .has-brave-art) { top: calc(var(--br-top) * -1); }
+    :root[data-brave] .spirit-zone .brave-combined-box.has-imajin-single:has(> .has-brave-art) { top: calc(var(--imajin-top) * -1); }
     :root[data-brave] .spirit-zone .brave-combined.has-brave-art { max-height: calc(var(--sp-h) + var(--br-top)); }
     :root[data-brave] .spirit-zone:has(.has-brave-art) { padding-top: var(--pf); }
     :root[data-brave] #opponent-area .spirit-zone:has(.has-brave-art) { padding-top: var(--pn); }
     /* 疲労は元の大きさのまま90度回し、回った幅（縦長の高さ）と実際の幅の差を左右に空ける。縮めると Lv・BP が読みにくかった（2026-11-25 ユーザー判断：縮めず、入りきらない分は縦スクロール）。
        絵のないカードも回るので同じ余白を取る */
     .spirit-zone .card.rested:not(.heavy-rested),
-    .spirit-zone .card[data-side="opp"].rested:not(.heavy-rested) { margin-left: calc((var(--sp-h) - var(--sp-w)) / 2); margin-right: calc((var(--sp-h) - var(--sp-w)) / 2); }
+    .spirit-zone .card[data-side="opp"].rested:not(.heavy-rested),
+    .spirit-zone .imajin-group > .card.has-art.rested:not(.heavy-rested) { margin-left: calc((var(--sp-h) - var(--sp-w)) / 2); margin-right: calc((var(--sp-h) - var(--sp-w)) / 2); }
     /* 合体中の疲労：ブレイヴの絵は立てたまま、横倒しのスピリットの右（相手は左）に半分重ねて並べる。カードと一緒に回すと横倒しで下の段へはみ出した。
        枠をカードの左上に置いて逆向きに90度回すと、カードの回転と打ち消し合って、見た目ではスピリットの右上（相手は点対称で左下）に立つ。上からの位置＝重ねる幅（カードの幅の1割。375×667 では2割でも能力値の文字にかかった。横倒しでは重なる所に BP の数字が来るので、立っているとき（約30px）より浅くする）。
        回すと重なり順が DOM の順になり、後ろにあるスピリットの絵・能力値（z-index 1）がブレイヴの上に来たので、その上（コスト・コアの印 10 より下）に置く */
-    :root .spirit-zone .card.rested:not(.heavy-rested) > .brave-combined-box { left: 0; right: auto; top: calc(var(--sp-w) * 0.1); bottom: auto; transform-origin: 0 0; transform: rotate(-90deg); z-index: 2; }
+    :root .spirit-zone .card.rested:not(.heavy-rested) > .brave-combined-box:not(.imajin-bridge) { left: 0; right: auto; top: calc(var(--sp-w) * 0.1); bottom: auto; transform-origin: 0 0; transform: rotate(-90deg); z-index: 2; }
+    :root .spirit-zone .card.rested:not(.heavy-rested) > .brave-combined-box.has-imajin-single { left: calc(var(--imajin-top) * -1); top: calc(var(--sp-w) * 0.25); }
+    :root .spirit-zone .card.has-brave-left.rested:not(.heavy-rested) > .brave-combined-box:not(.imajin-bridge) { left: 0; right: auto; top: calc(100% - var(--sp-w) * 0.1); bottom: auto; transform-origin: 0 0; transform: rotate(-90deg) translateX(-100%); z-index: 2; }
+    :root .spirit-zone .card.has-brave-left.rested:not(.heavy-rested) > .brave-combined-box.has-imajin-single { left: calc(var(--imajin-top) * -1); top: calc(100% - var(--sp-w) * 0.25); }
     /* 能力値（Lv・BP・コア）はブレイヴの絵より上に描く（重なり方によってはブレイヴが Lv を隠した。2026-11-25 ユーザー指摘）。コスト・コアの印（10）より下 */
     .spirit-zone .card.has-brave > .card-overlay { z-index: 3; }
     #player-area .spirit-zone .card.rested.has-brave:not(.heavy-rested) { margin-right: calc((var(--sp-h) - var(--sp-w)) / 2 + var(--sp-w) * 0.9 + 3px); }
+    #player-area .spirit-zone .card.rested.has-brave.has-brave-left:not(.heavy-rested) { margin-right: calc((var(--sp-h) - var(--sp-w)) / 2); margin-left: calc((var(--sp-h) - var(--sp-w)) / 2 + var(--sp-w) * 0.9 + 3px); }
     #opponent-area .spirit-zone .card.rested.has-brave:not(.heavy-rested) { margin-left: calc((var(--sp-h) - var(--sp-w)) / 2 + var(--sp-w) * 0.9 + 3px); margin-right: calc((var(--sp-h) - var(--sp-w)) / 2); }
+    #opponent-area .spirit-zone .card.rested.has-brave.has-brave-left:not(.heavy-rested) { margin-left: calc((var(--sp-h) - var(--sp-w)) / 2); margin-right: calc((var(--sp-h) - var(--sp-w)) / 2 + var(--sp-w) * 0.9 + 3px); }
 
-    .spirit-zone .card .name, .nexus-zone .card .name { margin: 0; font-size: 8px; max-width: none; }
+    .spirit-zone .card .name, .nexus-zone .card .name { margin: 0; font-size: 8px; width: 100%; max-width: 100%; box-sizing: border-box; }
 
     .nexus-zone {
         flex-wrap: nowrap;
@@ -302,6 +359,33 @@
     /* ネクサスのシンボルはカードの内側の右下に置く。外へ 4px はみ出すと、下の名前・ライフの行に重なった（2026-11-25 ユーザー指摘） */
     .nexus-zone .symbols { bottom: 1px; right: 1px; }
     .spirit-zone .sym-icon, .nexus-zone .sym-icon { width: 11px; height: 11px; }
+
+    /* 3つ以上合体の札・5つ以上シンボルのまとめ表示（スマホ。段の高さ・段数は変えず、札はカード内右上に収めて上下段やコスト丸と重ねない。#985） */
+    .spirit-zone .brave-stack-badge {
+        top: 1px;
+        bottom: auto;
+        left: auto;
+        right: 1px;
+        transform: none;
+        max-width: calc(100% - 16px);
+        padding: 1px 2px;
+        gap: 1px;
+        font-size: 8.5px;
+    }
+    .spirit-zone .card[data-side="opp"]:not(.rested) > .brave-stack-badge,
+    .spirit-zone .card[data-side="opp"]:not(.has-art):not(.rested) > .brave-stack-badge { transform: rotate(180deg); }
+    .spirit-zone .card.rested:not([data-side="opp"]):not(.heavy-rested) > .brave-stack-badge { transform: rotate(-90deg); }
+    .spirit-zone .card[data-side="opp"].rested:not(.heavy-rested) > .brave-stack-badge { transform: rotate(90deg); }
+    .spirit-zone .card.rested.heavy-rested:not([data-side="opp"]) > .brave-stack-badge { transform: rotate(180deg); }
+    .spirit-zone .brave-stack-badge .brave-stack-dots { gap: 1px; }
+    .spirit-zone .brave-stack-badge .brave-color-dot { width: 3.5px; height: 3.5px; border-width: 0.5px; }
+    .spirit-zone .card.has-brave-stack:not(.has-art) .name { margin-top: 11px; }
+    .spirit-zone .symbols.symbols-compact { bottom: -4px; right: -4px; padding: 0 2px; font-size: 9px; gap: 1px; }
+    .spirit-zone .symbols.symbols-compact .sym-icon { width: 10px; height: 10px; }
+    .spirit-zone .card.has-art.has-multi-symbols > .card-overlay { padding-bottom: 11px; }
+    .nexus-zone .card.has-art.has-multi-symbols > .card-overlay { padding-bottom: 14px; }
+    .spirit-zone .card[data-side="opp"].has-art.has-multi-symbols > .card-overlay { padding-bottom: 2px; padding-top: 11px; }
+    .nexus-zone .card[data-side="opp"].has-art.has-multi-symbols > .card-overlay { padding-bottom: 2px; padding-top: 14px; }
 
     /* カードの操作ボタンはカードに付けず、画面下の欄（#card-dock。ui/cardDock.ts）に出す（ui/fieldCard.ts の offer）。
        カードの下端に残るのは支払い中の個数の表示（.pay-badge）だけ */
@@ -358,8 +442,9 @@
     #action-buttons:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)) > :is(#choice-options, #choice-counter) { grid-column: 1 / -1; }
     #choice-options:not(.hidden) { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     #choice-options > .stepper-row { grid-column: 1 / -1; }
-    /* 2列の最後に1つだけ余ったボタン（決定・召喚など）と、選択肢の外のボタン（対象選択をやめる・選ばない）は横幅いっぱいにする（右に空きを残さない） */
+    /* 2列の最後に1つだけ余ったボタン（決定・召喚など）と、stepper-row と同居するボタン、選択肢の外のボタンは横幅いっぱいにする（右に空きを残さない） */
     #choice-options > button:last-child:is(:nth-child(odd), .stepper-row + button),
+    #choice-options:has(> .stepper-row) > button,
     #action-buttons:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)) > button { grid-column: 1 / -1; }
     /* オープン中・破棄したカードの欄は、いつも上（上の行の下）に出す。下だと選択肢に隠れて選ぶ元のカードが見えず、選ぶ間だけ上へ移していたが、
        選び終えると欄が下へ飛び、相手のデッキの破棄が自分の側にもう一度出たように見えた（2026-11-25 ユーザー指摘） */
@@ -367,6 +452,13 @@
     /* マジックの効果などの通知（#event-layer。盤面の上から60px）は欄（上の行の下から約140px）と重なるので、欄の下へずらす */
     body:has(#reveal-panel, #mill-panel) #event-layer { top: 154px; }
     #choice-options > button { min-height: 44px; }
+    #choice-options > .target-choice-note { grid-column: 1 / -1; font-size: 12px; }
+    #choice-options > button[data-skip-choice] { grid-column: 1 / -1; min-height: 44px; }
+    /* 選択肢＋断るボタンが偶数個のとき（renderer が skip-half を付ける）は断るボタンも半幅にして等幅に並べる。
+       効果文の行が前にあっても最後のボタンの奇数番目全幅規則（上の last-child）に勝つよう詳細度を上げる */
+    #choice-options > button[data-skip-choice].skip-half:last-child { grid-column: auto; }
+    /* 同時誘発の解決順の札は、絵と効果文が入るので2列に割らず横幅いっぱいに縦に並べる */
+    #choice-options > button.trigger-order-card { grid-column: 1 / -1; }
     /* 召喚・配置の支払い（①コスト／②置くコア）。シート全体を1つの項目として横幅いっぱいに置き、中は自前で並べる。ボタンは44px以上、はみ出すときはシートの中でスクロール */
     /* 支払いのシートは中で別にスクロールさせない（外の欄と二重にスクロールし、下端に固定した 召喚／配置 のボタンが外の欄の外に隠れた）。
        外の欄（#action-buttons-container）を少し高くして、その中でスクロールさせる。押し方の説明文は画面の文字で分かるので出さない */
@@ -376,10 +468,34 @@
     #choice-options .pay-sheet .stepper-row > .stepper-value { flex: 0 1 auto; min-width: 0; white-space: normal; }
     /* シートを出している間は、帯の ≡ を隠す（シートの下に重なって押せないのに残っていた） */
     #game:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)) #btn-status-menu { visibility: hidden; }
-    #action-buttons-container:has(#choice-options .pay-sheet) { max-height: 75dvh; }
+    /* 支払いシート（.pay-sheet）は操作ボタンの箱から独立して画面下に重ねる（開閉しても操作ボタン欄が動かない） */
+    #action-buttons-container:has(#choice-options .pay-sheet) { pointer-events: none; }
+    #choice-options:not(.hidden):has(.pay-sheet) {
+        position: fixed;
+        bottom: calc(8px + env(safe-area-inset-bottom));
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+        width: var(--sheet-w);
+        max-height: 75dvh;
+        padding: 6px;
+        background: var(--bg-panel);
+        border: 1px solid #444;
+        border-radius: 10px;
+        box-shadow: 0 -4px 14px #000a;
+        overflow-y: auto;
+        z-index: 980;
+        pointer-events: auto;
+        box-sizing: border-box;
+    }
+    /* spread のシートも一覧だけを中でスクロールさせ、見出しとボタン行は常時表示（PC と同じ。入れ物の余白・枠のぶんだけ引く） */
+    #choice-options > .pay-sheet.core-spread { max-height: calc(75dvh - 24px); }
+    /* spread の取り元名は幅を伸ばしてそろえ、−／＋ を縦に並べる（#928 レビュー。名前の長さで −／＋ が行ごとにずれた。
+       支払いの行の「flex: 0 1 auto」（上）より詳細度を上げて上書きする） */
+    #choice-options .pay-sheet.core-spread .spread-row > .spread-src { flex: 1 1 auto; min-width: 0; }
     /* 「対象選択をやめる」はシートの一番下に置く（上に置くと、背の高いシートで画面の上の方になり片手で届かなかった） */
     #action-buttons:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)) > #btn-cancel-target { order: 99; }
-    #choice-options .pay-hint:not(.pay-no-reserve) { display: none; }
+    #choice-options .pay-hint:not(.pay-no-reserve, .pay-reason) { display: none; }
     #choice-options .core-alloc :is(.pay-stage-title, .pay-warn) { white-space: nowrap; }
     /* スマホは盤面のカードに −／＋ を出さず（小さくて押しにくい）、欄を広げて直す。数はカードのバッジで見せる */
     #choice-options .core-alloc .alloc-field-row { display: flex; }
@@ -388,6 +504,24 @@
     .card .alloc-step { display: none; }
     /* たたむ／広げるは見出しの右に小さく置く（欄のボタンの横幅いっぱいが効いて、文字が欄の外に押し出されていた） */
     #choice-options .core-alloc .core-alloc-toggle { width: auto; flex: none; padding: 0 12px; white-space: nowrap; }
+    /* 召喚・配置の支払いの欄のたたむ／広げる（#962。core-alloc-toggle と同じ作り）。スマホの「対象選択をやめる」はシート内の .pay-sub-nav に並べるため外側は隠す */
+    #choice-options .pay-sheet .pay-meter { justify-content: flex-start; }
+    #choice-options .pay-sheet .pay-sheet-toggle { display: inline-flex; align-items: center; width: auto; flex: none; min-height: 44px; padding: 0 12px; white-space: nowrap; }
+    #action-buttons:has(#choice-options .pay-sheet) > #btn-cancel-target { display: none; }
+    /* spread の帯の「▴ 一覧」も見出しの右に小さく置く（core-alloc-toggle と同じ） */
+    #choice-options .core-spread .spread-toggle { width: auto; flex: none; padding: 0 12px; white-space: nowrap; }
+    /* spread の「→残り」は、コアの行の中に並べる（#928 レビュー 17:03）。
+       「◆2 −1」だとカード幅 38px に入りきらず右下の色シンボルに当たり、予定の暗い
+       黄土色も背景に沈んだ。「→1」なら文字数が少なくシンボルに当たらない。コアの行は
+       折り返さない。確定はリザーブの「−1」と同じオレンジの地に白、予定は地なしの
+       明るいオレンジの文字（明るさは保ったまま地の有無で分ける）。
+       行の幅に収めるため、「→残り」がある行では ◆ の図だけを隠す（「2→1」の形。
+       ◆ を残すと「1」が右下の色シンボルの丸に隠れて読めないことを実測で確認）。
+       図が無くても行の位置（コアの行）と帯の文言でコアの数だと分かる */
+    .card .cores { white-space: nowrap; }
+    .card .cores:has(.spread-core-delta) .core-icon { display: none; }
+    .card .cores .spread-core-delta { margin-left: 0; background: #b3541e; color: #fff; padding: 0; border-radius: 2px; font-size: 8px; }
+    .card .cores .spread-core-delta.planned { background: none; color: #f08a1d; }
     #choice-options .pay-no-reserve { text-align: center; }
     .display-settings .mobile-only { display: block; }
 
@@ -395,27 +529,70 @@
     :root { --sheet-w: min(360px, calc(100vw - 16px)); }
     #action-buttons-container:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)),
     #status-bar.menu-open #status-menu { width: var(--sheet-w); left: 50%; right: auto; transform: translateX(-50%); }
-    :root[data-hand="left"] :is(#action-buttons-container:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)), #status-bar.menu-open #status-menu) { left: 8px; transform: none; }
-    :root[data-hand="right"] :is(#action-buttons-container:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)), #status-bar.menu-open #status-menu) { left: auto; right: 8px; transform: none; }
+    :root[data-hand="left"] :is(#action-buttons-container:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)), #choice-options:not(.hidden):has(.pay-sheet), #status-bar.menu-open #status-menu) { left: 8px; transform: none; }
+    :root[data-hand="right"] :is(#action-buttons-container:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)), #choice-options:not(.hidden):has(.pay-sheet), #status-bar.menu-open #status-menu) { left: auto; right: 8px; transform: none; }
+    /* 支払いシート（.pay-sheet）は #choice-options 自体を position: fixed で重ねるので、親の操作ボタン箱は元の位置・幅のまま変えない */
+    #game #action-buttons-container:has(#choice-options .pay-sheet) {
+        left: auto;
+        right: 8px;
+        transform: none;
+        width: var(--action-col-width);
+        max-height: 140px;
+        padding: 0;
+        background: none;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        pointer-events: none;
+    }
+    #game #action-buttons:has(#choice-options .pay-sheet) {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
     /* 手元の欄は画面幅いっぱいなので、左寄せのときは中の並びを左右反転する（× を左手の親指側に置く） */
-    :root[data-hand="left"] #card-dock:not(.hidden) { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "name name art" "close buttons art"; }
+    :root[data-hand="left"] #card-dock:not(.hidden) { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "name name art" "braves braves art" "close buttons art"; }
     /* ≡ の位置（<html data-menuside>）。左なら中央の帯の左端に置き、案内はその右側に出す */
     :root[data-menuside="left"] #center-info-area > #btn-status-menu { right: auto; left: 4px; }
     :root[data-menuside="left"] #center-info-area { padding-right: 8px; padding-left: 52px; }
     #choice-options .pay-sheet button { min-height: 44px; }
     /* 中がスクロールしても、次へ・戻る・召喚／配置のボタンはシートの下端に見えたままにする（スクロールの先に隠れていた） */
-    #choice-options .pay-nav { position: sticky; bottom: 0; background: var(--bg-panel); padding-top: 4px; z-index: 1; }
-    #choice-options .pay-levels, #choice-options .pay-tools, #choice-options .pay-nav { flex-direction: row; flex-wrap: wrap; }
-    #choice-options .pay-levels > button, #choice-options .pay-tools > button { flex: 1 1 45%; }
-    #choice-options .pay-nav > button { flex: 1 1 100%; }
-    #choice-options .pay-nav > button:first-child:not(:last-child) { flex: 1 1 30%; }
-    #choice-options .pay-nav > button:last-child:not(:first-child) { flex: 2 1 60%; }
+    /* スマホの支払い・配分・spread のボタン並び（#962）：上の行に見送り・取り消しを等幅横並び、下の行に決定（主ボタン）を全幅1つ。高さは 44px 以上でそろえる */
+    #choice-options .pay-nav,
+    #choice-options .pay-nav:has([data-skip-choice]) { position: sticky; bottom: 0; background: var(--bg-panel); padding-top: 4px; z-index: 1; flex-direction: column; gap: 6px; }
+    #choice-options .pay-sub-nav { display: flex; gap: 6px; width: 100%; }
+    #choice-options .pay-sub-nav > button { flex: 1 1 0; min-width: 0; min-height: 44px; }
+    #choice-options .pay-nav > button,
+    #choice-options .pay-nav:has([data-skip-choice]) > button { flex: none; width: 100%; min-height: 44px; }
+    #choice-options .pay-levels { flex-direction: row; flex-wrap: wrap; }
+    #choice-options .pay-levels > button { flex: 1 1 45%; min-height: 44px; }
     #choice-options .pay-field-row > button { width: 64px; min-height: 44px; }
+    #action-buttons #btn-confirm-pay { order: 100; min-height: 44px; }
+    #action-buttons:has(#btn-confirm-pay:not(.hidden)) > #btn-cancel-target { order: 10; min-height: 44px; }
     #action-buttons { flex-direction: column; gap: 6px; }
-    /* 召喚・使用の途中（支払い・対象選択など「対象選択をやめる」が出ている間）と、下の欄を開いている間は、アタックステップへ・ターン終了を出さない。
-       その場で押す場面がなく、狭い画面で欄や支払いのボタンの場所を取っていた（2026-11-24 ユーザー指摘） */
-    #game:has(#btn-cancel-target:not(.hidden), #card-dock:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn) { display: none; }
+    /* 召喚・使用の途中や下の欄を開いている間は、アタックステップへ・ターン終了を出さない。
+       支払いシート（.pay-sheet）と #card-dock は独立オーバーレイのため visibility: hidden にして操作ボタン欄の高さを保つ */
+    #game:has(#btn-cancel-target:not(.hidden), #choice-options:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn, #end-turn-blocked-reason) { display: none; }
+    #game:has(#choice-options .pay-sheet) :is(#btn-attack-phase, #btn-end-turn, #end-turn-blocked-reason):not(.hidden),
+    #game:has(#card-dock:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn, #end-turn-blocked-reason):not(.hidden) { display: block; visibility: hidden; pointer-events: none; }
     #action-buttons button { padding: 8px 6px; font-size: 13px; width: 100%; white-space: normal; }
+    /* ターン終了が「必ずアタック」で拒否される間の理由（#926 レビュー (a)）。ボタンの下に足さず、
+       ボタンの中の文言を短い理由に置き換える（renderer が data-reason-short に入れる）。別要素は出さない。
+       375×553 で下の理由が画面の下端で切れ、押せないボタンがデッキ・トラッシュの欄に重なったため */
+    #end-turn-blocked-reason { display: none; }
+    /* ボタン内の理由表示：2行まで・ボタンの高さは今のまま（通常のボタンとほぼ同じ高さになるよう、
+       文字を 11px・行間 1.25・padding 4px に詰める。3行目以降はクランプで切る） */
+    #action-buttons #btn-end-turn:disabled { font-size: 0; padding: 4px 6px; }
+    #action-buttons #btn-end-turn:disabled::after {
+        content: attr(data-reason-short);
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        font-size: 11px;
+        line-height: 1.25;
+        white-space: normal;
+    }
     /* 増減式の選択（置くコアの数など）。選択肢は画面下の横幅いっぱいに出すので「− 文面 ＋」を1行に並べ、−／＋ は押しやすい大きさにする
        （右の細い列に並べていたときは文面が −／＋ に重なって読めなかった。2026-11-24 ユーザー指摘） */
     /* −／＋ は数のすぐ両側にまとめて中央に寄せる。端と端に離すと、片手の親指で左右に大きく動かすことになった（2026-11-25 ユーザー指摘） */
@@ -429,8 +606,8 @@
     #card-dock:not(.hidden) {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr) auto;
-        grid-template-rows: auto auto;
-        grid-template-areas: "art name name" "art buttons close";
+        grid-template-rows: auto auto auto;
+        grid-template-areas: "art name name" "art braves braves" "art buttons close";
         align-content: center;
         align-items: center;
         column-gap: 8px;
@@ -445,7 +622,7 @@
         z-index: 130;
     }
     /* 右の操作ボタンが1つも出ていないときは、欄を画面の右端まで広げる */
-    #game:not(:has(#action-buttons > :not(.hidden, #btn-attack-phase, #btn-end-turn))) #card-dock:not(.hidden) { right: 0; }
+    #game:not(:has(#action-buttons > :not(.hidden, #btn-attack-phase, #btn-end-turn, #end-turn-blocked-reason))) #card-dock:not(.hidden) { right: 0; }
     #card-dock-zoom { grid-area: art; position: relative; padding: 0; border: 0; background: none; min-height: 0; }
     #card-dock-zoom:not([hidden]) { display: block; }
     #card-dock-art { display: block; height: 82px; aspect-ratio: 675 / 985; border-radius: 6px; }
@@ -453,8 +630,57 @@
     #card-dock-zoom .dock-zoom-label { position: absolute; right: 2px; bottom: 2px; padding: 0 4px; border-radius: 4px; background: rgba(0, 0, 0, 0.75); border: 1px solid rgba(255, 255, 255, 0.5); color: #fff; font-size: 10px; line-height: 15px; }
     #card-dock-name { grid-area: name; font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #card-dock-name .dock-pay-info { display: block; font-weight: 400; font-size: 11px; color: var(--text-muted, #9aa3b2); white-space: normal; }
+    #card-dock-braves {
+        grid-area: braves;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-top: 4px;
+        max-height: 136px;
+        overflow-y: auto;
+    }
+    #card-dock-braves[hidden] { display: none; }
+    .dock-brave-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 6px;
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: 6px;
+        font-size: 12px;
+        cursor: pointer;
+    }
+    .dock-brave-row .brave-color-dot { width: 8px; height: 8px; }
+    .dock-brave-name {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .dock-brave-row button {
+        flex: none;
+        min-width: 44px;
+        min-height: 36px;
+        padding: 0 10px;
+        font-size: 12px;
+        border-radius: 6px;
+        background: var(--bg-main);
+        border: 1px solid #666;
+        color: var(--text-main);
+    }
+    .dock-brave-row button[data-btn-role="primary"] {
+        background: var(--t-btn-primary);
+        border: 1.5px solid var(--t-btn-primary-border);
+        color: var(--t-btn-primary-fg);
+    }
+    .dock-brave-row button[data-btn-role="ghost"] {
+        background: var(--t-btn-ghost);
+        border: 1.5px solid var(--t-btn-ghost-border);
+        color: var(--t-btn-ghost-fg);
+    }
     #card-dock-close { grid-area: close; align-self: end; min-width: 44px; min-height: 44px; margin-top: 6px; font-size: 18px; line-height: 1; }
-    #card-dock-buttons { grid-area: buttons; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; overflow: hidden auto; max-height: 80px; }
+    #card-dock-buttons { grid-area: buttons; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; overflow: hidden auto; max-height: 160px; }
     /* 折り返した行の右に空きが残らないよう、行ごとにボタンを横へ伸ばして埋める（2026-11-24 ユーザー指摘：「− Lv1 Lv3 ＋」の右が空いていた） */
     #card-dock-buttons button {
         flex: 1 0 auto;
@@ -471,7 +697,19 @@
         border: 1px solid #666;
         color: var(--text-main);
     }
-    #card-dock-buttons button:disabled { opacity: 0.4; }
+    /* ドックのボタンは文字14px・最小高44pxなので、ソウルコア画像（既定12px）も少し大きくする */
+    #card-dock-buttons button .soul-core-inline { height: 16px; vertical-align: -3px; }
+    #card-dock-buttons button:disabled { opacity: 0.4; cursor: not-allowed; }
+    #card-dock-buttons button[data-btn-role="primary"] {
+        background: var(--t-btn-primary);
+        border: 1.5px solid var(--t-btn-primary-border);
+        color: var(--t-btn-primary-fg);
+    }
+    #card-dock-buttons button[data-btn-role="ghost"] {
+        background: var(--t-btn-ghost);
+        border: 1.5px solid var(--t-btn-ghost-border);
+        color: var(--t-btn-ghost-fg);
+    }
 
     /* カードの効果の吹き出しは、押したカードの近くで、下の欄（最大約140px）と操作ボタンより上に出す（位置は ui/tooltip.ts の DOCK_RESERVE）。入らなければ中を縦にスクロール */
     /* 長押ししたときだけカードの絵を一番上に大きく出し、画面の真ん中に置く（ui/tooltip.ts の touch-art。2026-11-25 ユーザー要望）。
@@ -489,20 +727,19 @@
    カードの幅は .spirit-zone の --sp-w が欄の高さ（--zone-h）から逆算するので、ここでは欄の高さだけ変える */
 @media (max-width: 768px) and (max-height: 666px) {
     :root { --zone-h: 122px; --nexus-h: 54px; --info-h: 36px; --hand-w: 42px; --nexus-w: 40px; --card-w: 38px; }
-    /* 列がカード1枚（38px）ぶんしかないので、ライフ・リザーブは見出しと数を2行に分ける（1行だと数が欄の端で切れた） */
-    :is([id^="mat-life"], [id^="mat-reserve"]).mat-box { padding: 2px 1px; }
-    :is([id^="mat-life"], [id^="mat-reserve"]).mat-box .mat-head { flex-direction: column; align-items: center; font-size: 8px; line-height: 9px; }
-    :is([id^="mat-life"], [id^="mat-reserve"]).mat-box .mat-n { font-size: 13px; line-height: 13px; }
+    /* SE（高さ666px以下）は列の上に空きが無く幅も38pxなので、ライフも見出し＋「コア×通常数＋ソウルコア印」の2行にし、
+       リザーブは見出し無しの1行横並びにする（どちらもソウルコア有無で高さを変えない）。375×667 はバーストの上の空きにコアの絵が入る */
+    .field-row > :is([id^="mat-life"], [id^="mat-reserve"]).mat-box { padding: 2px 0; }
+    [id^="mat-life"].mat-box .mat-cores { display: none; }
+    [id^="mat-life"].mat-box .mat-head { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 1px; font-size: 8px; line-height: 9px; }
+    [id^="mat-life"].mat-box .mat-head > span:first-child { flex-basis: 100%; text-align: center; }
+    [id^="mat-reserve"].mat-box .mat-head { flex-direction: row; flex-wrap: nowrap; justify-content: center; align-items: center; gap: 1px; }
+    :is([id^="mat-life"], [id^="mat-reserve"]).mat-box .mat-n { display: inline; font-size: 11px; line-height: 13px; white-space: nowrap; }
+    :is([id^="mat-life"], [id^="mat-reserve"]).mat-box .mat-n::before { content: "×"; padding-left: 10px; font-size: 9px; background: url(/imgs/ui/core.png) left center / 9px no-repeat; }
+    :is([id^="mat-life"], [id^="mat-reserve"]).mat-box .mat-head-soul { display: inline-block; width: 10px; height: 10px; flex: none; vertical-align: 0; }
     .player-area { padding-top: 2px; padding-bottom: 2px; }
     #status-bar { padding: 2px 8px; }
     #center-info-area { height: 18px; }
-}
-/* SE（高さ666px以下）は列の上に空きが無いので、ライフもリザーブと同じ「コア1個の絵と ×N」にする（コアの絵を並べると列が欄より高くなった）。
-   375×667 はバーストの上の空きにコアの絵が入る（2026-11-25 ユーザー案） */
-@media (max-width: 768px) and (max-height: 666px) {
-    [id^="mat-life"].mat-box .mat-cores { display: none; }
-    [id^="mat-life"].mat-box .mat-n { display: inline; font-size: 13px; line-height: 13px; white-space: nowrap; }
-    [id^="mat-life"].mat-box .mat-n::before { content: "×"; padding-left: 12px; font-size: 11px; background: url(/imgs/ui/core.png) left center / 11px no-repeat; }
 }
 /* 375×667 前後は列の上の空きが小さいので、ライフのコアの絵を少し小さくして2段に収める */
 @media (max-width: 768px) and (min-height: 667px) and (max-height: 760px) {
@@ -510,13 +747,50 @@
 }
 /* 背の低い画面はカードが小さく（375×667 で47px）、ブレイヴを右半分に重ねると Lv・BP の文字にかかった。重ねるのは右端の2割にし、そのぶん右を空ける */
 @media (max-width: 768px) and (max-height: 700px) {
-    :root[data-brave] .spirit-zone .card:not(.rested) > .brave-combined-box:has(> .has-brave-art) { left: calc(100% - var(--sp-w) * 0.2); }
+    .spirit-zone { gap: 0 14px; }
+    :root[data-brave] .spirit-zone .card:not(.rested) > .brave-combined-box:not(.imajin-bridge):has(> .has-brave-art) { left: calc(100% - var(--sp-w) * 0.2); }
+    :root[data-brave] .spirit-zone .card:not(.rested) > .brave-combined-box.has-imajin-single:has(> .has-brave-art) { left: calc(100% - var(--sp-w) * 0.4); top: calc(var(--imajin-top) * -1); }
+    :root[data-brave] .spirit-zone .card.has-brave-left:not(.rested) > .brave-combined-box:has(> .has-brave-art) { left: auto; right: calc(100% - var(--sp-w) * 0.2); }
+    :root[data-brave] .spirit-zone .card.has-brave-left:not(.rested) > .brave-combined-box.has-imajin-single:has(> .has-brave-art) { left: auto; right: calc(100% - var(--sp-w) * 0.4); top: calc(var(--imajin-top) * -1); }
     .spirit-zone .card.has-brave:not(.rested) { margin-right: calc(var(--sp-w) * 0.8 + 3px); }
+    .spirit-zone .card.has-brave.has-brave-left:not(.rested) { margin-right: 0; margin-left: calc(var(--sp-w) * 0.8 + 3px); }
     #opponent-area .spirit-zone .card.has-brave:not(.rested) { margin-right: 0; margin-left: calc(var(--sp-w) * 0.8 + 3px); }
+    #opponent-area .spirit-zone .card.has-brave.has-brave-left:not(.rested) { margin-left: 0; margin-right: calc(var(--sp-w) * 0.8 + 3px); }
+    /* 375×667（カード幅47px）以下は「×N」だけに縮め、左上のコスト丸と重ねない（#985） */
+    .spirit-zone .brave-stack-badge .brave-stack-dots,
+    .spirit-zone .brave-stack-badge .brave-stack-label { display: none; }
+    .spirit-zone .brave-stack-badge { font-size: 8px; padding: 0 3px; }
+    .spirit-zone .card.has-brave-stack:not(.has-art) .name { margin-top: 9px; }
+    .spirit-zone .card.has-art.has-multi-symbols > .card-overlay { padding-bottom: 11px; }
+    .spirit-zone .card[data-side="opp"].has-art.has-multi-symbols > .card-overlay { padding-bottom: 2px; padding-top: 11px; }
 }
 /* SE（カード38px）は BP の数字がカードの幅いっぱいになるので、ブレイヴは重ねずに右へ並べる */
 @media (max-width: 768px) and (max-height: 666px) {
-    :root[data-brave] .spirit-zone .card:not(.rested) > .brave-combined-box:has(> .has-brave-art) { left: calc(100% + 2px); }
+    .spirit-zone { gap: 0 16px; }
+    :root[data-brave] .spirit-zone .card:not(.rested) > .brave-combined-box:not(.imajin-bridge):has(> .has-brave-art) { left: calc(100% + 2px); }
+    :root[data-brave] .spirit-zone .card:not(.rested) > .brave-combined-box.has-imajin-single:has(> .has-brave-art) { left: calc(100% - var(--sp-w) * 0.25); top: calc(var(--imajin-top) * -1); }
+    :root[data-brave] .spirit-zone .card.has-brave-left:not(.rested) > .brave-combined-box:has(> .has-brave-art) { left: auto; right: calc(100% + 2px); }
+    :root[data-brave] .spirit-zone .card.has-brave-left:not(.rested) > .brave-combined-box.has-imajin-single:has(> .has-brave-art) { left: auto; right: calc(100% - var(--sp-w) * 0.25); top: calc(var(--imajin-top) * -1); }
     .spirit-zone .card.has-brave:not(.rested) { margin-right: calc(var(--sp-w) + 5px); }
+    .spirit-zone .card.has-brave.has-brave-left:not(.rested) { margin-right: 0; margin-left: calc(var(--sp-w) + 5px); }
     #opponent-area .spirit-zone .card.has-brave:not(.rested) { margin-right: 0; margin-left: calc(var(--sp-w) + 5px); }
+    #opponent-area .spirit-zone .card.has-brave.has-brave-left:not(.rested) { margin-left: 0; margin-right: calc(var(--sp-w) + 5px); }
+    .spirit-zone .brave-stack-badge { font-size: 7.5px; padding: 0 2px; }
+    .spirit-zone .card.has-brave-stack:not(.has-art) .name { margin-top: 8px; }
+    .spirit-zone .symbols.symbols-compact { bottom: -4px; right: -4px; font-size: 8px; padding: 0 2px; }
+    .spirit-zone .symbols.symbols-compact .sym-icon { width: 9px; height: 9px; }
+    .spirit-zone .card.has-art.has-multi-symbols > .card-overlay { top: 15%; padding-bottom: 12px; }
+    .spirit-zone .card.has-multi-symbols .sym-icon, .nexus-zone .card.has-multi-symbols .sym-icon { width: 9px; height: 9px; }
+    .spirit-zone .card[data-side="opp"].has-art.has-multi-symbols > .card-overlay { padding-bottom: 1px; padding-top: 12px; }
+    .spirit-zone .card.has-art.has-compact-symbols > .card-overlay .stats,
+    .spirit-zone .card.has-art.has-compact-symbols > .card-overlay .cores { font-size: 8.5px; line-height: 1.08; }
+    .spirit-zone .card.has-art.has-compact-symbols > .card-overlay .stat-bp { font-size: 9px; }
+}
+/* 小さい画面はカードも小さいので、ソウルコアの印を小さくして文字とコストの丸を避ける（位置の考え方は style.css の .soul-core-badge） */
+@media (max-width: 768px) and (max-height: 700px) {
+    .spirit-zone .soul-core-badge { width: 14px; height: 14px; left: 0; }
+}
+@media (max-width: 768px) and (max-height: 666px) {
+    .spirit-zone .soul-core-badge { width: 12px; height: 12px; bottom: 25px; }
+    .spirit-zone .card[data-side="opp"]:not(.rested) > .soul-core-badge { bottom: 0; }
 }

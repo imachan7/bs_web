@@ -11,6 +11,11 @@
 
 * { box-sizing: border-box; }
 
+html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
 body {
     margin: 0;
     font-family: "Hiragino Sans", "Yu Gothic", sans-serif;
@@ -55,7 +60,13 @@ body {
 #topbar-title {
     display: flex;
     align-items: baseline;
-    gap: 12px;
+    flex-wrap: wrap;
+    /* 狭い画面でタイトルが 375px を超えないようにする。h1・注記とも nowrap のままだと
+       タイトルの最小幅が 389px になり、ページの最小幅が 405px に広がってレイアウト表示域が
+       406px になる。そうなると position: fixed の共有シート（幅 100%）も 406px になって
+       右端が画面の外に出る（#946 レビュー指摘） */
+    min-width: 0;
+    gap: 4px 12px;
 }
 
 #topbar h1 {
@@ -67,7 +78,8 @@ body {
 #topbar-note {
     font-size: 12px;
     color: #b8bdd4;
-    white-space: nowrap;
+    /* 狭い画面では折り返す（nowrap のままだとタイトルが 375px に収まらない） */
+    white-space: normal;
 }
 
 /* 3つとも同じ大きさ・色。ロビーへ戻る道だけ accent にして目的地を示す */
@@ -97,4 +109,65 @@ body {
 
 #topbar-links #lobby-link:hover {
     text-decoration: underline;
+}
+
+.topbar-bug-icon {
+    display: none;
+}
+
+/* スマホだけ上の帯を1行・高さ48pxに収め、カード一覧の面積を広げる（#980）。PC（769px以上）は変えない */
+@media (max-width: 768px) {
+    #topbar {
+        height: 48px;
+        min-height: 48px;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 6px;
+        padding: 0 6px 0 12px;
+    }
+
+    #topbar-title {
+        flex-wrap: nowrap;
+        align-items: center;
+        overflow: hidden;
+    }
+
+    #topbar h1 {
+        font-size: 14px;
+        line-height: 1.2;
+    }
+
+    #topbar-note {
+        display: none;
+    }
+
+    #topbar-links {
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 2px;
+        margin-left: auto;
+        flex-shrink: 0;
+        font-size: 12px;
+    }
+
+    #topbar-links .topbar-link-label {
+        display: none;
+    }
+
+    #topbar-links .topbar-bug-icon {
+        display: block;
+    }
+
+    #topbar-links a:not(#lobby-link) {
+        width: 44px;
+        height: 44px;
+        justify-content: center;
+        border-radius: 6px;
+    }
+
+    #topbar-links #lobby-link {
+        min-height: 44px;
+        padding: 0 8px;
+        justify-content: center;
+    }
 }

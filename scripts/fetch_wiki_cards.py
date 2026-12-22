@@ -30,6 +30,9 @@ BS01〜BS05 のデータ投入で毎回セッション固有の使い捨てス�
     タグ扱いで消える
   * 軽減シンボルの表記は2種類ある。単色は 9(5)＝自色×5、多色は 9(赤3白3)＝色ごとの個数
     （BS05 の多色カード初登場で判明。BS01〜BS04 は全カード単色だった）
+  * 軽減の「極」は色と並べて書かれる（4(緑1極1)＝緑1・極1）。パーサーが知らないシンボル
+    文字は findall が無言で飛ばすので、解釈後に残り文字が無いことを必ず確認する
+    （#919：別経路の一括取り込みで BS29 の極21件が落ち、そのまま実装データに広がった）
   * 多色カードは色欄が「赤白」のように連結される（BS05-X19 聖皇ジークフリーデン＝赤・白）
   * タイプ行に (禁止カード) / (制限カード<1>) が付くことがある
   * レアリティはカード名の後ろの単独大文字。C,R のような複数表記あり
@@ -54,7 +57,7 @@ USER_AGENT = "bs-web-card-importer/1.0 (+https://github.com/imachan7/bs_web)"
 REQUEST_INTERVAL_SEC = 3  # ページ間の待ち時間（縮めないこと。docstring「取得先への配慮」参照）
 DEFAULT_CACHE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "staging", ".cache")
 COLOR_MAP = {"赤": "red", "紫": "purple", "緑": "green", "白": "white", "黄": "yellow", "青": "blue"}
-TYPE_MAP = {"スピリット": "spirit", "ネクサス": "nexus", "マジック": "magic", "ブレイヴ": "brave"}
+TYPE_MAP = {"スピリット": "spirit", "ネクサス": "nexus", "マジック": "magic", "ブレイヴ": "brave", "アルティメット": "ultimate"}
 
 
 def fetch_page(card_set, refer, page, rowid, cache_dir):
@@ -110,8 +113,13 @@ def parse_cost_line(line, fallback_colors):
             reduction = [colors[0]] * int(inner)
         else:
             # 多色表記 9(赤3白3)：色ごとの個数
-            for ch, n in re.findall(r"([赤紫緑白黄青])(\d+)", inner):
-                reduction.extend([COLOR_MAP[ch]] * int(n))
+            for ch, n in re.findall(r"([赤紫緑白黄青極])(\d+)", inner):
+                reduction.extend([COLOR_MAP.get(ch, "ultimate")] * int(n))
+            # 解釈できなかった文字が残っていたら、無言で落とさずエラーにする。
+            # findall は知らないシンボル文字を黙って飛ばすため、放置すると
+            # 「軽減が1つ欠けたデータ」がそのまま投入されてしまう（#919 と同型の事故）
+            if re.sub(r"[赤紫緑白黄青極]\d+", "", inner):
+                raise ValueError(f"軽減シンボル表記を解釈できない: {line!r}")
             if not reduction:
                 raise ValueError(f"軽減シンボル表記を解釈できない: {line!r}")
 
@@ -178,7 +186,8 @@ def parse_row(row_html):
 
     symbol = []
     if lines[-1].startswith("シンボル："):
-        symbol = [COLOR_MAP[ch] for ch in lines[-1].split("：", 1)[1] if ch in COLOR_MAP]
+        # 究極シンボル「極」は色ではない（docs/design/ULTIMATE.md §1.2 の SymbolMark）
+        symbol = [{**COLOR_MAP, "極": "ultimate"}[ch] for ch in lines[-1].split("：", 1)[1] if ch in COLOR_MAP or ch == "極"]
         lines = lines[:-1]
 
     cost, reduction, colors, family = parse_cost_line(lines[1], bracket_colors)
@@ -225,6 +234,11 @@ def parse_row(row_html):
         cond = [l for l in lines[effect_start:] if l.startswith("合体条件：")]
         if cond:
             card["braveConditionText"] = cond[0].split("：", 1)[1]
+    if card_type == "ultimate":
+        # braveConditionText と同じく、構造化は投入後の人手の作業
+        cond = [l for l in lines[effect_start:] if l.startswith("【召喚条件：")]
+        if cond:
+            card["summonConditionText"] = cond[0][len("【召喚条件："):].rstrip("】")
     if limit_m:
         card["limitCount"] = int(limit_m.group(1))
     return card

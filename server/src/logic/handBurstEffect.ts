@@ -8,8 +8,42 @@ import { burstConditionMet, burstEffectBlocked, continueBurstActivation } from "
 import { fieldInstanceIdsOf } from "./GameState"
 import { payCost, resolveAction } from "./EffectModules"
 import { validatePaySources } from "./RuleValidator"
+import { randomId } from "../../../shared/randomId"
 
 type BurstEntry = Extract<EffectDef, { kind: "burst" }>
+
+// マジックカードのバースト効果を発揮する共通本体（handBurstEffectGrant・BS36-043 allowBurstInsteadOfFlash 共用）。
+// 発動でもマジック使用でもないので、効果税・usedMagicCardIds・ownBurstActivated は通らず、thenPay（Q5915）だけ通る
+export function resolveMagicBurstEffect(state: GameState, pid: PlayerId, cardId: string): void {
+    const player = state.players[pid]
+    const card = getCard(cardId)
+    const entry = card.effects.find((e): e is BurstEntry => e.kind === "burst")
+    if (!entry) return
+    player.trashCards.push(cardId)
+
+    const blocked = burstEffectBlocked(state, pid, cardId)
+    const action: EffectAction = burstConditionMet(state, pid, entry.condition, card.type) && !blocked ? markPayConfirmed(entry.action) : { type: "noop" }
+    // バースト事象の値は無い（バースト条件を見ないため）。前の発動の値を読ませない
+    delete state.burstEventCost
+    delete state.burstEventColors
+    delete state.burstEventLifeDamagerId
+    // thenPay との合算（Q22650）の元になる、バースト効果そのもので引いた枚数を effectDrawnByUse で数えるための id。
+    // 最外のバーストは id を先に決めて resumeEffectId へ置き、burstFinish フレームへ載せて運ぶ
+    const burstEffectId = state.currentEffectSource === undefined ? randomId() : undefined
+    if (burstEffectId !== undefined) state.resumeEffectId = burstEffectId
+    resolveAction(state, pid, null, action, undefined, magicEffectiveColors(state, pid, card, true), card.type, undefined, undefined, cardId, undefined, true)
+    continueBurstActivation(state, {
+        kind: "burstFinish",
+        stage: "finish",
+        pid,
+        cardId,
+        actionType: action.type,
+        origin: { route: "handUse" },
+        ...(entry.thenPay !== undefined && !blocked ? { thenPay: entry.thenPay } : {}),
+        ...(burstEffectId !== undefined ? { burstEffectId } : {}),
+        before: [...fieldInstanceIdsOf(state, pid)],
+    })
+}
 
 // 発動でも使用でもないので、効果税（on:"burst"）・usedMagicCardIds・【光芒】の回収・ownBurstActivated は通らない。
 // 簡略化：kind:"burst" エントリが複数あるカードは先頭の1つを使う（現状そのようなマジックは無い）
@@ -34,25 +68,7 @@ export function doUseHandBurstEffect(
 
     payCost(state, pid, cost, paySources, 0, paySoulCoreFromReserve)
     player.hand.splice(handIndex, 1)
-    player.trashCards.push(cardId)
     log(state, `${player.name}は手札の${card.name}のバースト効果を発揮した。（コスト${cost}）`)
-
-    const blocked = burstEffectBlocked(state, pid, cardId)
-    const action: EffectAction = burstConditionMet(state, pid, entry.condition) && !blocked ? markPayConfirmed(entry.action) : { type: "noop" }
-    // バースト事象の値は無い（バースト条件を見ないため）。前の発動の値を読ませない
-    delete state.burstEventCost
-    delete state.burstEventColors
-    delete state.burstEventLifeDamagerId
-    resolveAction(state, pid, null, action, undefined, magicEffectiveColors(state, pid, card), card.type, undefined, undefined, cardId, undefined, true)
-    continueBurstActivation(state, {
-        kind: "burstFinish",
-        stage: "finish",
-        pid,
-        cardId,
-        actionType: action.type,
-        handUse: true,
-        ...(entry.thenPay !== undefined && !blocked ? { thenPay: entry.thenPay } : {}),
-        before: [...fieldInstanceIdsOf(state, pid)],
-    })
+    resolveMagicBurstEffect(state, pid, cardId)
     return null
 }

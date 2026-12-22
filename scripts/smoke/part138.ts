@@ -579,6 +579,8 @@ console.log("=== BS07 黄：ブロックした【転召】なしの相手は効�
                     (e["aura"] as Record<string, unknown> | undefined)?.["target"] === "self" &&
                     (e["aura"] as Record<string, unknown>)["phaseTurn"] === undefined &&
                     (e["aura"] as Record<string, unknown>)["condition"] === undefined &&
+                    (e["aura"] as Record<string, unknown>)["filter"] === undefined &&
+                    (e["aura"] as Record<string, unknown>)["heading"] === undefined &&
                     ((e["aura"] as Record<string, unknown>)["amount"] !== undefined ||
                         (e["aura"] as Record<string, unknown>)["counter"] === "ownReserve"),
             ) &&

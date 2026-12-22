@@ -180,7 +180,7 @@ console.log("=== BS14-019-e3 シュテン・ドーガ：自分のバースト効
     refreshLevelAsOverrides(s)
     s.currentEffectSource = { pid: "p1", burst: true } // バースト効果を解決している間だけ立つ目印
     const trashBefore = s.players.p2.trashCores
-    const removed = removeCoresToTrash(s, "p2", victim, 1, "p1")
+    const removed = removeCoresToTrash(s, "p2", victim, 1, { kind: "effect", actorPid: "p1", sourceType: undefined, sourceColors: undefined, sourceInstanceId: undefined, sourceCardId: undefined, extraSourceTypes: undefined, scope: "area" })
     assert(removed === 2, "指定した1個に、シュテン・ドーガのボーナス+1個が乗って2個取り除かれる")
     assert(s.players.p2.trashCores === trashBefore + 2, "相手のトラッシュコアが2個増える")
     assert(victim.cores === 1, "対象のコアは2個減る（3→1）")
@@ -194,7 +194,7 @@ console.log("--- 対照：バースト解決中でなければボーナスは乗
     const victim = createInstance("BS01-001", s.turn, 3)
     s.players.p2.field.spirits.push(victim)
     refreshLevelAsOverrides(s)
-    const removed = removeCoresToTrash(s, "p2", victim, 1, "p1")
+    const removed = removeCoresToTrash(s, "p2", victim, 1, { kind: "effect", actorPid: "p1", sourceType: undefined, sourceColors: undefined, sourceInstanceId: undefined, sourceCardId: undefined, extraSourceTypes: undefined, scope: "area" })
     assert(removed === 1, "バースト解決中でなければボーナスは乗らない")
 }
 
@@ -270,7 +270,26 @@ console.log("=== BS14-109-e1/e2 アルターミラージュ：このターンの
 
     destroySpirit(s, "p1", big.instanceId, "destroy", { battle: { attackerColors: ["red"] } })
     assert(s.players.p1.field.spirits.includes(big), "BPバトルで破壊される代わりに場に残る")
-    assert(big.isRested === true, "戻るのは回復状態ではなく疲労状態（revived.rested:true）")
+    assert(big.isRested === false, "効果文どおり回復状態で残る")
+}
+
+console.log("--- 対話ありでも回復状態で残る ---")
+{
+    const s = base("t324-altermirage-interactive")
+    s.interactiveTargets = true
+    const big = createInstance("BS01-062", s.turn, 4) // ハングリートゥリー：コスト4
+    big.isRested = true
+    s.players.p1.field.spirits.push(big)
+    refreshLevelAsOverrides(s)
+    resolveAction(s, "p1", null, { type: "lendSelfThisTurn" }, undefined, undefined, "magic", undefined, undefined, "BS14-109")
+    destroySpirit(s, "p1", big.instanceId, "destroy", { battle: { attackerColors: ["red"] } })
+    // 破壊時効果と同時発揮になるので、解決順の質問に答えて再開する
+    for (let i = 0; i < 5 && s.pendingChoice?.kind === "option"; i++) {
+        const option = (s.pendingChoice.options ?? []).find((o) => o.includes("アルターミラージュ")) ?? s.pendingChoice.options?.[0] ?? ""
+        assert(act(s, "p1", { type: "resolveChoice", option }) === null, "解決順の質問に答える")
+    }
+    assert(s.players.p1.field.spirits.includes(big), "対話ありでもBPバトルで破壊される代わりに場に残る")
+    assert(!big.isRested, "対話ありでも回復状態で残る")
 }
 
 console.log("--- 対照：コスト3未満は対象外 ---")

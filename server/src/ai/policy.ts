@@ -1,11 +1,16 @@
 // 手の選び方の差し替え口。段階2の新旧比較（ai:bench --vs-old）で使う。
 import type { GameState, GameView, PlayerId } from "../type"
 import type { AiMove } from "./legalMoves"
-import { pickBestMove } from "./evaluate"
+import { pickBestMove, scoreMove } from "./evaluate"
 import { lookaheadPick } from "./lookahead"
 import { levelPick, planPick } from "./attackPlan"
 import { blockPick } from "./blockPlan"
 import { keepGuardPick } from "./keepGuard"
+import { isSmartWastedMove, scoreSmartSpell } from "./smartFilter"
+import { scoreSmartChoice } from "./choiceEval"
+import { pickTacticalBlock, planTacticalAttacks } from "./damageCalc"
+import { pickCorePlanMove } from "./corePlan"
+import { analyzeDeckPlan, pickStrategicAttack, scoreTacticalMove, type DeckPlan } from "./strategy"
 
 // pickState は先読み用（GameState を要る）。手を返したらそれを使い、null なら pick に任せる。
 // pick の入力は GameView のまま（評価に GameState を渡さない原則）
@@ -52,8 +57,133 @@ export const SUMMON_POLICY: AiPolicy = { pick: (v, m, mv) => keepGuardPick(v, m,
 const summonOpts = { desperate: true, coreSummon: 3 }
 export const LEVEL_POLICY: AiPolicy = { pick: (v, m, mv) => levelPick(v, m, mv, (v2, m2, mv2) => keepGuardPick(v2, m2, mv2, summonOpts), summonOpts) }
 
-// 本番の既定。ai:bench --vs-old の旧側（基準）もこれ（BS_AI_OLD=stage1 で段階1の OLD_POLICY）
-export const DEFAULT_POLICY: AiPolicy = LEVEL_POLICY
+function smartScoreMove(view: GameView, me: PlayerId, move: AiMove): number {
+    if (move.futile) return 0
+    if (move.action.type === "resolveChoice") return scoreSmartChoice(view, me, move.action)
+    const spell = scoreSmartSpell(view, me, move)
+    if (spell !== null) return spell
+    return scoreMove(view, me, move)
+}
+
+function smartPickBest(view: GameView, me: PlayerId, moves: AiMove[]): AiMove | null {
+    let best: AiMove | null = null
+    let bestScore = Number.NEGATIVE_INFINITY
+    for (const move of moves) {
+        const score = smartScoreMove(view, me, move)
+        if (score > bestScore) {
+            best = move
+            bestScore = score
+        }
+    }
+    return best
+}
+
+export function smartSpellPick(view: GameView, me: PlayerId, moves: AiMove[]): AiMove | null {
+    if (moves.length === 0) return null
+    if (view.pendingChoice) return smartPickBest(view, me, moves)
+    const filtered = moves.filter((m) => !isSmartWastedMove(view, me, m))
+    const baseMoves = filtered.length > 0 ? filtered : moves
+
+    if (view.battle && !view.isFlashTiming && view.turnPlayer !== me) {
+        return blockPick(view, me, baseMoves, summonOpts)
+    }
+    if (!view.battle && view.phase === "attack" && view.turnPlayer === me) {
+        return planPick(view, me, baseMoves, summonOpts)
+    }
+    if (!view.battle && view.phase === "main" && view.turnPlayer === me) {
+        return levelPick(view, me, baseMoves, smartPickBest, summonOpts)
+    }
+    return smartPickBest(view, me, baseMoves)
+}
+
+// Step 4: 無駄マジック・無駄起動の抑止＋選択待ち評価＋任意合体評価
+export const SMART_SPELL_POLICY: AiPolicy = { pick: smartSpellPick }
+
+function pickTacticalAttack(view: GameView, me: PlayerId, moves: AiMove[]): AiMove | null {
+    const attacks = moves.filter((m) => m.action.type === "attack")
+    if (attacks.length === 0) return smartPickBest(view, me, moves)
+    const attackerIds = [...new Set(attacks.map((m) => (m.action as { instanceId: string }).instanceId))]
+    const plan = planTacticalAttacks(view, me, attackerIds)
+    const isAllowed = (m: AiMove) =>
+        m.action.type !== "attack" || plan.allowed.has((m.action as { instanceId: string }).instanceId)
+    const kept = moves.filter(isAllowed)
+    if (kept.length === 0) return smartPickBest(view, me, moves)
+    const pick = smartPickBest(view, me, kept)
+    if (pick && pick.action.type !== "nextPhase" && pick.action.type !== "endTurn") return pick
+    return smartPickBest(view, me, attacks.filter(isAllowed)) ?? pick
+}
+
+export function damageCorePick(view: GameView, me: PlayerId, moves: AiMove[]): AiMove | null {
+    if (moves.length === 0) return null
+    if (view.pendingChoice) return smartPickBest(view, me, moves)
+    const filtered = moves.filter((m) => !isSmartWastedMove(view, me, m))
+    const baseMoves = filtered.length > 0 ? filtered : moves
+
+    if (view.battle && !view.isFlashTiming && view.turnPlayer !== me) {
+        return pickTacticalBlock(view, me, baseMoves) ?? smartPickBest(view, me, baseMoves)
+    }
+    if (!view.battle && view.phase === "attack" && view.turnPlayer === me) {
+        return pickTacticalAttack(view, me, baseMoves)
+    }
+    if (!view.battle && view.phase === "main" && view.turnPlayer === me) {
+        return pickCorePlanMove(view, me, baseMoves, smartPickBest(view, me, baseMoves))
+    }
+    return smartPickBest(view, me, baseMoves)
+}
+
+// Step 5: 厳密な戦闘BP・二部マッチング打点・Lv効果解禁の純粋コア配分
+export const DAMAGE_CORE_POLICY: AiPolicy = { pick: damageCorePick }
+
+function tacticalScoreMove(view: GameView, me: PlayerId, move: AiMove, plan: DeckPlan, allMoves: AiMove[]): number {
+    if (move.futile) return 0
+    if (move.action.type === "resolveChoice") return scoreSmartChoice(view, me, move.action)
+    const tactical = scoreTacticalMove(view, me, move, plan, allMoves)
+    if (tactical !== null) return tactical
+    const spell = scoreSmartSpell(view, me, move)
+    if (spell !== null) return spell
+    return scoreMove(view, me, move)
+}
+
+function tacticalPickBest(view: GameView, me: PlayerId, moves: AiMove[], plan: DeckPlan): AiMove | null {
+    let best: AiMove | null = null
+    let bestScore = Number.NEGATIVE_INFINITY
+    for (const move of moves) {
+        const score = tacticalScoreMove(view, me, move, plan, moves)
+        if (score > bestScore) {
+            best = move
+            bestScore = score
+        }
+    }
+    return best
+}
+
+export function tacticalPick(view: GameView, me: PlayerId, moves: AiMove[]): AiMove | null {
+    if (moves.length === 0) return null
+    const plan = analyzeDeckPlan(view, me)
+    if (view.pendingChoice) return tacticalPickBest(view, me, moves, plan)
+    const filtered = moves.filter((m) => !isSmartWastedMove(view, me, m))
+    const baseMoves = filtered.length > 0 ? filtered : moves
+
+    if (view.battle && !view.isFlashTiming && view.turnPlayer !== me) {
+        return pickTacticalBlock(view, me, baseMoves) ?? tacticalPickBest(view, me, baseMoves, plan)
+    }
+    if (!view.battle && view.phase === "attack" && view.turnPlayer === me) {
+        const atk = pickStrategicAttack(view, me, baseMoves, plan)
+        if (atk) return atk
+        const nonAttacks = baseMoves.filter((m) => m.action.type !== "attack")
+        return tacticalPickBest(view, me, nonAttacks.length > 0 ? nonAttacks : baseMoves, plan)
+    }
+    if (!view.battle && view.phase === "main" && view.turnPlayer === me) {
+        return pickCorePlanMove(view, me, baseMoves, tacticalPickBest(view, me, baseMoves, plan))
+    }
+    return tacticalPickBest(view, me, baseMoves, plan)
+}
+
+// Step 6: デッキ・カード役割別の戦術判断＋軽減連鎖展開＋【覚醒】＋アタック順序最適化
+export const TACTICAL_POLICY: AiPolicy = { pick: tacticalPick }
+
+// 本番の既定（旧基準との比較は ai:bench --vs-old で BS_AI_OLD=level または BS_AI_OLD=main を使う）
+export const DEFAULT_POLICY: AiPolicy = TACTICAL_POLICY
 
 // ai:bench --vs-old の新側（試す案）。基準を動かさないため、案は既存の pick 関数を書き換えず、新しい関数で手を足し引きしてここに差す
-export const CANDIDATE_POLICY: AiPolicy = LEVEL_POLICY
+export const CANDIDATE_POLICY: AiPolicy = TACTICAL_POLICY

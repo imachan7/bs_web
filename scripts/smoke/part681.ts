@@ -151,7 +151,7 @@ function scene3(interactive: boolean) {
     flash(s)
     const terr = act(s, def, { type: "takeLife" })
     assert(terr === null, `ライフで受ける${terr === null ? "" : `（拒否: ${terr}）`}`)
-    drain(s, [], SPA)
+    drain(s, others.map((x) => x.instanceId), SPA)
     const spa = s.players[def].field.spirits.some((x) => x.cardId === SPA)
     return { spa, rested: others.filter((x) => x.isRested).length }
 }

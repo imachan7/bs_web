@@ -1,0 +1,827 @@
+[
+ {
+  "cardId": "BSC16-016",
+  "name": "フォンニーナ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C,U",
+  "limited": false,
+  "team": [
+   "アブソリューツ"
+  ],
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元にある系統：「衣装」を持つ「フォンニーナ」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、ボイドからコア1個をこのスピリットに置く。",
+  "effects": [
+   {
+    "id": "BSC16-016-e1",
+    "kind": "activated",
+    "keyword": "onstage",
+    "timing": "attackInstead",
+    "levels": [
+     1,
+     2
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "deckBottom",
+      "target": "self"
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "summon",
+        "from": "hand",
+        "alsoFrom": "tegamoto",
+        "count": 1,
+        "familyFilter": "衣装",
+        "nameIncludes": "フォンニーナ",
+        "summonedBy": "onstage"
+       },
+       {
+        "type": "draw",
+        "count": 1
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "BSC16-016-e2",
+    "kind": "triggered",
+    "trigger": "onLifeDealt",
+    "heading": "attack",
+    "levels": [
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "target": "self",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-017",
+  "name": "［情熱ダンサー］フォンニーナ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "team": [
+   "アブソリューツ"
+  ],
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2『このスピリットの召喚時』\n【アブソリューツ】を持つ自分のスピリット1体につき、ボイドからコア1個をこのスピリットに置く(最大3個)。\nLv2『このスピリットのアタック/ブロック時』\nバトル終了時、このスピリットのコア1個を自分のトラッシュに置くことで、このスピリットは回復する。\nこの効果はターンに1回しか使えない。",
+  "effects": [
+   {
+    "id": "BSC16-017-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "target": "self",
+     "count": 1,
+     "countCounter": {
+      "ownSpirits": {
+       "team": "アブソリューツ"
+      }
+     },
+     "countMax": 3
+    }
+   },
+   {
+    "id": "BSC16-017-e2",
+    "kind": "triggered",
+    "trigger": "onBattleEnd",
+    "heading": "attackOrBlock",
+    "levels": [
+     2
+    ],
+    "optional": false,
+    "oncePerTurn": true,
+    "onceScope": "name",
+    "eventTarget": "ignore",
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "removeCores",
+      "side": "own",
+      "target": "self",
+      "to": "trash",
+      "count": 1
+     },
+     "then": {
+      "type": "refresh",
+      "target": "self"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-018",
+  "name": "リーファ・シアーズ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "team": [
+   "アブソリューツ"
+  ],
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「リーファ・シアーズ」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2･Lv3『相手のアタックステップ』\n相手によって自分のライフが減ったとき、自分の手札にある系統：「私服」を持つスピリットカード1枚をコストを支払わずに召喚できる。",
+  "effects": [
+   {
+    "id": "BSC16-018-e1",
+    "kind": "activated",
+    "keyword": "onstage",
+    "timing": "attackInstead",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "deckBottom",
+      "target": "self"
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "summon",
+        "from": "hand",
+        "alsoFrom": "tegamoto",
+        "count": 1,
+        "familyFilter": "衣装",
+        "nameIncludes": "リーファ・シアーズ",
+        "summonedBy": "onstage"
+       },
+       {
+        "type": "draw",
+        "count": 1
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "BSC16-018-e2",
+    "kind": "fieldEvent",
+    "event": "ownLifeDamaged",
+    "levels": [
+     2,
+     3
+    ],
+    "phase": "attack",
+    "turn": "opponent",
+    "optional": true,
+    "action": {
+     "type": "summon",
+     "declinable": true,
+     "from": "hand",
+     "familyFilter": "私服",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-019",
+  "name": "［森羅の歌い手］リーファ・シアーズ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 9,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "yellow",
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "team": [
+   "アブソリューツ"
+  ],
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分のデッキを上から1枚オープンする。\nそのカードが【アブソリューツ】を持つコスト6以下のスピリットカードのとき、コストを支払わずに召喚できる。\n召喚しない、または、他のカードのときはデッキの下に戻す。\nLv3『自分のアタックステップ』\n【アブソリューツ】を持つ自分のスピリットが3体以上いる間、自分のスピリットすべてをBP+5000する。",
+  "effects": [
+   {
+    "id": "BSC16-019-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 1
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": 1,
+       "dest": "summon",
+       "pick": {
+        "cardType": "spirit",
+        "team": "アブソリューツ",
+        "cost": {
+         "max": 6
+        }
+       },
+       "optional": true
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "deckBottom"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BSC16-019-e2",
+    "kind": "aura",
+    "levels": [
+     3
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "amount": 5000,
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "own"
+     },
+     "condition": {
+      "ownTeamAtLeast": {
+       "team": "アブソリューツ",
+       "count": 3
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-020",
+  "name": "オルティーナ・クラン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "team": [
+   "アブソリューツ"
+  ],
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n系統：「私服」を持つ自分のスピリットが3体以上いるとき、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「オルティーナ・クラン」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。",
+  "effects": [
+   {
+    "id": "BSC16-020-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "count": {
+       "ownSpirits": {
+        "family": "私服"
+       }
+      },
+      "atLeast": 3
+     },
+     "then": {
+      "type": "draw",
+      "count": 1
+     }
+    }
+   },
+   {
+    "id": "BSC16-020-e2",
+    "kind": "activated",
+    "keyword": "onstage",
+    "timing": "attackInstead",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "deckBottom",
+      "target": "self"
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "summon",
+        "from": "hand",
+        "alsoFrom": "tegamoto",
+        "count": 1,
+        "familyFilter": "衣装",
+        "nameIncludes": "オルティーナ・クラン",
+        "summonedBy": "onstage"
+       },
+       {
+        "type": "draw",
+        "count": 1
+       }
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-021",
+  "name": "［白き翼］オルティーナ・クラン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 8,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "team": [
+   "アブソリューツ"
+  ],
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n【アブソリューツ】を持つ自分のスピリット1体につき、相手のスピリット1体を手札に戻す。\nLv3\n[［白き翼］オルティーナ・クラン]以外の、【アブソリューツ】を持つ自分のスピリットが疲労したとき、このスピリットは回復する。",
+  "effects": [
+   {
+    "id": "BSC16-021-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "return",
+     "to": "hand",
+     "count": 1,
+     "countCounter": {
+      "ownSpirits": {
+       "team": "アブソリューツ"
+      }
+     }
+    }
+   },
+   {
+    "id": "BSC16-021-e2",
+    "kind": "fieldEvent",
+    "event": "ownSpiritExhausted",
+    "levels": [
+     3
+    ],
+    "subjectFilter": {
+     "team": "アブソリューツ",
+     "nameExcludes": [
+      "［白き翼］オルティーナ・クラン"
+     ]
+    },
+    "selfMode": "source",
+    "action": {
+     "type": "refresh",
+     "target": "self"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-022",
+  "name": "リューネ・マト",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 4,
+    "cores": 5,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C,U",
+  "limited": false,
+  "team": [
+   "アブソリューツ"
+  ],
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3･Lv4【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「リューネ・マト」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2･Lv3･Lv4『自分のアタックステップ』\n【アブソリューツ】を持つ自分のスピリットすべてをBP+2000する。",
+  "effects": [
+   {
+    "id": "BSC16-022-e1",
+    "kind": "activated",
+    "keyword": "onstage",
+    "timing": "attackInstead",
+    "levels": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "deckBottom",
+      "target": "self"
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "summon",
+        "from": "hand",
+        "alsoFrom": "tegamoto",
+        "count": 1,
+        "familyFilter": "衣装",
+        "nameIncludes": "リューネ・マト",
+        "summonedBy": "onstage"
+       },
+       {
+        "type": "draw",
+        "count": 1
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "BSC16-022-e2",
+    "kind": "aura",
+    "levels": [
+     2,
+     3,
+     4
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "team": "アブソリューツ"
+     },
+     "amount": 2000,
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "own"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-X02",
+  "name": "［歌の姫巫女］リューネ・マト",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 8,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 4,
+    "cores": 5,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "team": [
+   "アブソリューツ"
+  ],
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3･Lv4『このスピリットの召喚時』\nBP15000以下の相手のスピリット1体を破壊する。\nLv3･Lv4『自分のアタックステップ』\n【アブソリューツ】を持つ自分のスピリットすべては、相手のスピリット1体を指定してアタックできる。",
+  "effects": [
+   {
+    "id": "BSC16-X02-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "maxBp": 15000
+     }
+    }
+   },
+   {
+    "id": "BSC16-X02-e2",
+    "kind": "constraintGrant",
+    "levels": [
+     3,
+     4
+    ],
+    "target": "ownAll",
+    "filter": {
+     "team": "アブソリューツ"
+    },
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "constraint": {
+     "type": "canDirectAttack",
+     "targetFilter": "any"
+    }
+   }
+  ]
+ }
+]

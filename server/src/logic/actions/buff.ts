@@ -30,6 +30,7 @@ import { redirectReentryId, settleList, settleOne } from "../designation"
 
 // bpBuffAll（26系Re覚醒）：指定系統（familyFilter省略時は系統不問）を持つ自分のスピリットすべてを
 // ターン終了時までBP+Nする（「このターン中、系統：「紅雲」を持つ自分のスピリットすべてをBP+1000する」）
+// standard 版（26系）の語彙（types/standardAction.ts）
 const bpBuffAll: ActionHandler<"bpBuffAll"> = (ctx, action) => {
     const { state, owner, sourceName } = ctx
     const targets = targetableSpirits(
@@ -65,18 +66,29 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
                 log(state, `${getCard(t.cardId).name}は${sourceName}の効果を受けなかった（${resisted.label}）。`)
                 continue
             }
-            recordTargets(state, [...lastTargetsOf(state), t.instanceId])
+            // onlyRecordNewlyZero（BS28-044）：この効果で BP0 になった個体だけを控える。
+            // recordBp は即座に反映されるので、下げた直後の実効BPで判定できる
+            const beforeBp = action.onlyRecordNewlyZero ? effectiveBp(state, opp, t) : 0
             recordBp(state, opp, t, -amount, action.scope === "battle" ? "battle" : "turn")
+            if (!action.onlyRecordNewlyZero || (beforeBp > 0 && effectiveBp(state, opp, t) <= 0)) recordTargets(state, [...lastTargetsOf(state), t.instanceId])
             log(state, `${sourceName}：${getCard(t.cardId).name}はBP-${amount}（${action.scope === "battle" ? "このバトルの間" : "ターン終了時まで"}）。`)
         }
         return
     }
     const excluded = action.excludeIds ?? []
+    const totalCount =
+        action.excludeIds === undefined && action.countCounter !== undefined
+            ? countEffectCounter(state, owner, self, action.countCounter, srcType)
+            : (action.count ?? 1)
+    if (totalCount <= 0) {
+        log(state, `${sourceName}のBP-：対象が0体だった。`)
+        return
+    }
     const list = pickEnemyCandidates(state, opp, Infinity, (s) => !excluded.includes(s.instanceId) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
     // count 体を1体ずつ、選んだ個体を除いて繰り返す（exhaust と同じ形）
     const next = (t: CardInstance): void => {
-        const { chosenByPlayer: _c, picked: _p, ...rest } = action
-        if ((action.count ?? 1) > 1) ctx.resolve({ ...rest, count: action.count! - 1, excludeIds: [...excluded, t.instanceId] })
+        const { chosenByPlayer: _c, picked: _p, countCounter: _cc, ...rest } = action
+        if (totalCount > 1) ctx.resolve({ ...rest, count: totalCount - 1, excludeIds: [...excluded, t.instanceId] })
     }
     // マジックは使用時に対象を指定してくる（castMagic の targetInstanceId）。誘発の targetInstanceId は出来事の個体なので使わない
     // 付け替えの答えで再入したら、選ばれていた元の1体（targetInstanceId は付け替え先の答え）
@@ -104,9 +116,13 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         next(target)
         return
     }
-    state.lastBpBuffTargetId = target.instanceId
-    recordTargets(state, [...lastTargetsOf(state), target.instanceId])
+    // onlyRecordNewlyZero（BS28-044）：この効果で BP0 になったときだけ lastBpBuffTargetId と recordTargets に残す
+    const beforeBp = action.onlyRecordNewlyZero ? effectiveBp(state, opp, target) : 0
     recordBp(state, opp, target, -amount, action.scope === "battle" ? "battle" : "turn")
+    if (!action.onlyRecordNewlyZero || (beforeBp > 0 && effectiveBp(state, opp, target) <= 0)) {
+        state.lastBpBuffTargetId = target.instanceId
+        recordTargets(state, [...lastTargetsOf(state), target.instanceId])
+    }
     log(state, `${sourceName}：${getCard(target.cardId).name}はBP-${amount}（${action.scope === "battle" ? "このバトルの間" : "ターン終了時まで"}）。`)
     next(target)
 }

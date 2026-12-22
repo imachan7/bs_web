@@ -1,0 +1,437 @@
+[
+  {
+    "cardId": "BSC22-117",
+    "name": "ダブルドロー",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "メイン：\n自分はデッキから2枚ドローする。\nその後、コストの支払いに[ソウルコア]を使用していたら、自分の手札にあるカード名：「龍皇ジークフリード」1枚を、コストを支払わずに召喚できる。\nフラッシュ：\nこのターンの間、スピリット1体をBP+2000する。",
+    "effects": [
+      {
+        "id": "BSC22-117-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "hand",
+                "dest": "summon",
+                "count": 1,
+                "declinable": true,
+                "pick": {
+                  "cardType": "spirit",
+                  "name": "龍皇ジークフリード"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC22-117-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 2000
+            }
+          ],
+          "duration": "turn",
+          "side": "both"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-118",
+    "name": "コールオブロスト",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "メイン：\n自分のトラッシュにあるスピリットカード/アルティメットカード1枚を手札に戻す。\nフラッシュ：\nこのターンの間、スピリット1体をBP+2000する。",
+    "effects": [
+      {
+        "id": "BSC22-118-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC22-118-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 2000
+            }
+          ],
+          "duration": "turn",
+          "side": "both"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-119",
+    "name": "バーストファイア",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n『ブロックできない』効果を持つ自分のスピリットすべてを回復させる。\nその後、このターンの間、自分のスピリットすべての『ブロックできない』効果を無効にする。\nこの効果は、『相手のアタックステップ』でしか使えない。",
+    "effects": [
+      {
+        "id": "BSC22-119-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "ownTurnForbidden": true,
+        "mainForbidden": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "all": true,
+              "filter": {
+                "hasCantBlock": true
+              }
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "negateOwnBlockConstraintForPid"
+                  }
+                }
+              ],
+              "duration": "turn",
+              "side": "own"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-120",
+    "name": "バスターファランクス",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "U",
+    "limited": false,
+    "effect": "メイン：\nネクサスすべてを破壊する。\nフラッシュ：\nコストの支払いに[ソウルコア]を使用していたら、相手のネクサスすべてを破壊する。",
+    "effects": [
+      {
+        "id": "BSC22-120-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "destroy",
+          "nexus": "only",
+          "count": 0,
+          "all": true,
+          "side": "both"
+        }
+      },
+      {
+        "id": "BSC22-120-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "requiresSoulCorePayment": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "destroy",
+            "nexus": "only",
+            "count": 0,
+            "all": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-121",
+    "name": "フレイムダンス",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nBP4000以下のスピリット/アルティメット1体を破壊する。\nコストの支払いに[ソウルコア]を使用していたら、かわりに、BP10000以下の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC22-121-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 10000,
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "anySide": true,
+            "filter": {
+              "maxBp": 4000,
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-122",
+    "name": "フレイムテンペスト",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\nBP3000以下のスピリット/アルティメットすべてを破壊する。\nコストの支払いに[ソウルコア]を使用していたら、かわりに、BP7000以下の相手のスピリット/アルティメットすべてを破壊する。",
+    "effects": [
+      {
+        "id": "BSC22-122-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "all": true,
+            "filter": {
+              "maxBp": 7000,
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "all": true,
+            "anySide": true,
+            "filter": {
+              "maxBp": 3000,
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-X01",
+    "name": "龍皇ジークフリード",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3：フラッシュ【覚醒】\n自分のスピリットのコアを、このスピリットに好きなだけ置ける。\nLv1･Lv2･Lv3\nこのスピリットに[ソウルコア]が置かれている間、このスピリットを最高Lvとして扱う。\nLv3『相手によるこのスピリットの破壊時』\n自分のライフが5以下のとき、ボイドからコア2個を自分のライフに置き、このスピリットは同じ状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "BSC22-X01-e1",
+        "kind": "keyword",
+        "keyword": "awaken",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BSC22-X01-e2",
+        "kind": "levelAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "treatAs": "max",
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      },
+      {
+        "id": "BSC22-X01-e3",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          3
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "condition": {
+          "ownLifeAtMost": 5
+        },
+        "revived": {
+          "keepState": true
+        },
+        "then": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 2
+        }
+      }
+    ]
+  }
+]

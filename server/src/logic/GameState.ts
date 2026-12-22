@@ -1,12 +1,19 @@
 // GameState / PlayerState の状態生成・更新の土台
 import { takeFromTrash } from "./zones/trash"
-import { costSpendableOn } from "./coreGate"
+import { deckFaceUpEntries, onDeckRemoveAt, onDeckRemoveTop } from "./zones/deckFaceUp"
+import { recordEffectDraw } from "./effectDrawStreak"
+import { isGrantedEffectStillActive } from "./keywords/souha"
+import { currentRecordScope } from "./record"
+import { costRemovalAllowedOn, costSpendableOn } from "./coreGate"
+import { summonConditionIgnoreNeedsSoulCore, summonConditionMet } from "./summonGate"
 import { validateEndTurn } from "./RuleValidator"
+import { trashSummonableIndices } from "./trashSummon"
 import { noteInstance } from "../../../shared/coverage"
 import { deckCopyLimit, MAX_COPIES } from "../../../shared/deckLimit"
 import type {
     CardData,
     CardInstance,
+    CardType,
     Color,
     DeckSpec,
     GameState,
@@ -16,6 +23,7 @@ import type {
     PlayerState,
     PlayerView,
     ResumeFrame,
+    TriggerRecollect,
 } from "../type"
 import {
     DECK_MIN_SIZE,
@@ -24,6 +32,7 @@ import {
     INITIAL_RESERVE,
 } from "../../../data/constants"
 import { loadAllCards } from "../../../data/loadCards"
+import { loadAllBanlists } from "../../../data/loadBanlists"
 import { DECK_RECIPES, TEST_DECK_RECIPES } from "../../../data/constants"
 // 注意（循環importについて）: EffectModules.ts は本ファイルの関数を多数importしているため、
 // ここで EffectModules.ts から import すると相互参照になる。ただし双方とも関数宣言のみで
@@ -32,15 +41,21 @@ import { DECK_RECIPES, TEST_DECK_RECIPES } from "../../../data/constants"
 // 反映されている）で安全に動作する。fireFieldEventTriggers（相手ドロー時の誘発）を draw() から
 // 呼ぶために必要
 import { revertAttackStepNexusAsSpirit } from "./PhaseManager"
-import { emitEvent, fireFieldEventTriggers, notifyHandGained, refreshLevelAsOverrides } from "./EffectModules"
-import { setCardLookup } from "../../../shared/cardDb"
+import { emitEvent, fireFieldEventTriggers, notifyHandGained, refreshLevelAsOverrides, resolveAction } from "./EffectModules"
+// アタック時・ブロック時の集め直し（#1090）で、宣言時の収集をそのまま呼び直すため。
+// 双方とも関数宣言のみの相互参照（EffectModules と同じ理由で安全）
+import { collectAttackTriggers } from "./attackDeclared"
+import { collectBlockTriggers } from "./blockDeclared"
+import type { CollectedTrigger } from "./blockDeclared"
+import { isTokenCard, setCardLookup } from "../../../shared/cardDb"
+import { checkRegulation, NO_REGULATION, setBanlists, type Regulation } from "../../../shared/rules/regulation"
 import { startCoverageIfRequested } from "./coverageRecorder"
 import { applyDeckPolicy } from "./deckPolicy"
 import { handGainDenial } from "./handGate"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 // 共有ルール層（shared/）へ移設。currentLevel / countSymbols は本ファイル経由で多数 import されているため
 // 再エクスポートで名前を残す
-import { battlers, countSymbols, currentLevel, hasGlobalConstraint } from "../../../shared/rules"
+import { battlers, countSymbols, currentLevel, effectDrawCapFor, hasGlobalConstraint } from "../../../shared/rules"
 export { countSymbols, currentLevel }
 
 // ---- カードマスターデータの読み込み ----
@@ -65,9 +80,19 @@ export function getCard(cardId: string): CardData {
 // shared/ は node:fs を使えないため、サーバー側の getCard をここで渡す
 setCardLookup(getCard)
 
+// 時代ごとの禁止・制限データ（#1292）。Worker では loadBanlists が GET /api/banlist への差し替えになる
+setBanlists(loadAllBanlists())
+
 // ---- ユーティリティ ----
 
 let instanceSeq = 0
+
+// instanceId と同じ通し番号を1つ進めて返す（ソウルコアが置かれた時点の刻印用。#1348）。
+// 個体の生成と時点の刻印が同じ物差しで比べられるよう、採番をここに一本化する
+export function nextInstanceSeq(): number {
+    instanceSeq += 1
+    return instanceSeq
+}
 
 export function createInstance(
     cardId: string,
@@ -76,6 +101,7 @@ export function createInstance(
     // この個体の召喚経路（CardInstance.summonedBy。"summon"=通常GameAction召喚／"fchange"=【Fチェンジ】／
     // "freeEffect"=その他の効果による無償召喚。未指定=記録なし）
     summonedBy?: string,
+    summonedFrom?: CardInstance["summonedFrom"],
 ): CardInstance {
     noteInstance(cardId)
     instanceSeq += 1
@@ -89,6 +115,7 @@ export function createInstance(
         isRested: exhaustedOnSummon,
         summonedTurn: turn,
         ...(summonedBy !== undefined ? { summonedBy } : {}),
+        ...(summonedFrom !== undefined ? { summonedFrom } : {}),
         tempBpBuff: 0,
         immuneToOpponentThisTurn: false,
         blockConstraintNegatedThisTurn: false,
@@ -110,9 +137,11 @@ export function shuffle<T>(array: T[]): T[] {
 // ---- デッキ検証・構築 ----
 
 // カスタムデッキの内容を検証する。問題があれば日本語のエラーメッセージ、なければ null を返す
-// 検証項目: cardId の実在 / 枚数が正の整数 / 合計40枚ちょうど /
-// 同名（カード名で合算）min(3, limitCount)枚まで（制限カードはlimitCountで3枚未満に絞る） / 禁止カード不可
-export function validateDeckCards(cards: Record<string, number>): string | null {
+// 検証項目: cardId の実在 / 枚数が正の整数 / 合計40枚以上 /
+// 同名（カード名で合算）min(3, limitCount)枚まで（制限カードはlimitCountで3枚未満に絞る） / 禁止カード不可 /
+// 対戦の条件（from・to・banlist）は shared/rules/regulation.ts（#1292・#1483）。
+// 既定は制限なしで、その経路は従来どおり（禁止はケルル・ベロスとトークンだけ。deckPolicy.ts）
+export function validateDeckCards(cards: Record<string, number>, regulation: Regulation = NO_REGULATION): string | null {
     let total = 0
     const byName = new Map<string, number>()
     const nameLimit = new Map<string, number>()
@@ -122,7 +151,9 @@ export function validateDeckCards(cards: Record<string, number>): string | null 
         if (typeof count !== "number" || !Number.isInteger(count) || count < 1) {
             return `枚数が不正です: ${cardId} → ${String(count)}`
         }
-        if (card.limited) {
+        // banlist なしは範囲の指定があってもケルル・ベロスを禁止する（このサイトのふだんの禁止）。
+        // banlist ありのときは改定の一覧だけが正（ケルル・ベロスも一覧に無ければ入る）。トークンは条件によらず不可
+        if (card.limited && (!regulation.banlist || isTokenCard(cardId))) {
             return `禁止カードは入れられません: ${card.name}（${cardId}）`
         }
         total += count
@@ -136,6 +167,8 @@ export function validateDeckCards(cards: Record<string, number>): string | null 
             return `同名カードは${limit}枚までです: ${name}（${count}枚）`
         }
     }
+    const regulationError = checkRegulation(cards, regulation)
+    if (regulationError) return regulationError
     // デッキは**40枚以上**（ちょうど40枚ではない。2026-08-16 ユーザー指摘）。
     // 上限は設けない：構築済みデッキにも42枚のものがある（SD04 ジーク進化レボリューション）
     if (total < DECK_MIN_SIZE) {
@@ -164,7 +197,7 @@ export function buildDeck(spec: DeckSpec): string[] {
 
 // ---- ゲーム状態の生成 ----
 
-function createPlayer(id: PlayerId, name: string, deckSpec: DeckSpec): PlayerState {
+function createPlayer(id: PlayerId, name: string, deckSpec: DeckSpec, soulCore = false): PlayerState {
     const deck = buildDeck(deckSpec)
     const hand = deck.splice(0, INITIAL_HAND)
     return {
@@ -186,9 +219,9 @@ function createPlayer(id: PlayerId, name: string, deckSpec: DeckSpec): PlayerSta
         burst: null,
         burstSet: false,
         burstSetThisTurn: false,
-        // 旧カードの対戦ではソウルコアを使わない（2026-10-15 ユーザー決定。場にあるだけで旧カードの裁定が変わるため。
-        // 有効にするなら INITIAL_RESERVE を通常コアだけの数にして { zone: "reserve" } を置く：案B-inside）
-        soulCore: null,
+        // 2026-12-13 ユーザー決定：どちらかのデッキに効果文に「ソウルコア」を含むカードがあるときだけ有効（matchSetup で判定。「[ソウルコア]以外」とだけ書くカードは数えない）。
+        // 有効にするときもリザーブ総数は INITIAL_RESERVE（4個）のまま、内訳が通常コア3個＋ソウルコア1個になる（SOULCORE.md §3）
+        soulCore: soulCore ? { zone: "reserve" } : null,
     }
 }
 
@@ -198,7 +231,9 @@ export function createGame(
     names: Record<PlayerId, string>,
     decks: Record<PlayerId, DeckSpec>,
     first: PlayerId = "p1",
+    options?: { soulCore?: boolean },
 ): GameState {
+    const soulCore = options?.soulCore === true
     const state: GameState = {
         gameId,
         turn: 1,
@@ -209,8 +244,8 @@ export function createGame(
         flashCount: 0,
         battle: null,
         players: {
-            p1: createPlayer("p1", names.p1, decks.p1),
-            p2: createPlayer("p2", names.p2, decks.p2),
+            p1: createPlayer("p1", names.p1, decks.p1, soulCore),
+            p2: createPlayer("p2", names.p2, decks.p2, soulCore),
         },
         log: [],
         winner: null,
@@ -253,6 +288,18 @@ export function opponentOf(pid: PlayerId): PlayerId {
     return pid === "p1" ? "p2" : "p1"
 }
 
+// 召喚中のスピリットの維持コアとして確保済みで、まだリザーブから引かれていない数（#771）。
+// 確保額は doSummon が積む placeSummon フレームの reserveDelta そのものなので、
+// 一時フィールドに写さず再開スタックから読む（フレームが消化されれば確保も消える）。
+// 召喚を行っているプレイヤー以外の支払いには関係しない
+export function committedSummonReserve(state: GameState, pid: PlayerId): number {
+    let total = 0
+    for (const frame of state.resumeStack) {
+        if (frame.kind === "placeSummon" && frame.pid === pid) total += frame.reserveDelta
+    }
+    return total
+}
+
 export function log(state: GameState, message: string): void {
     state.log.push(message)
 }
@@ -281,9 +328,11 @@ export function setWaitingEvent(state: GameState, event: string | null | undefin
 export function suspend(state: GameState, choice: PendingChoice): void {
     const src = state.currentEffectSource
     const withSource: PendingChoice =
-        src !== undefined && choice.effectSource === undefined && (src.type !== undefined || src.colors !== undefined || src.instanceId !== undefined)
-            ? { ...choice, effectSource: { ...(src.type !== undefined ? { type: src.type } : {}), ...(src.colors !== undefined ? { colors: src.colors } : {}), ...(src.instanceId !== undefined ? { instanceId: src.instanceId } : {}) } }
-            : choice
+        src !== undefined && choice.effectSource === undefined && (src.type !== undefined || src.colors !== undefined || src.instanceId !== undefined || src.usedVia !== undefined || src.paidWithSoulCore === true || src.soulCoreAtLeave === true || src.treatOwnLifeAs !== undefined || src.burstTrackId !== undefined)
+            ? { ...choice, effectSource: { ...(src.type !== undefined ? { type: src.type } : {}), ...(src.colors !== undefined ? { colors: src.colors } : {}), ...(src.instanceId !== undefined ? { instanceId: src.instanceId } : {}), ...(src.usedVia !== undefined ? { usedVia: src.usedVia } : {}), ...(src.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(src.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(src.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: src.treatOwnLifeAs } : {}), ...(src.burstTrackId !== undefined ? { burstTrackId: src.burstTrackId } : {}) } }
+            : choice.effectSource !== undefined && ((src?.usedVia !== undefined && choice.effectSource.usedVia === undefined) || (src?.paidWithSoulCore === true && choice.effectSource.paidWithSoulCore === undefined) || (src?.soulCoreAtLeave === true && choice.effectSource.soulCoreAtLeave === undefined) || (src?.treatOwnLifeAs !== undefined && choice.effectSource.treatOwnLifeAs === undefined) || (src?.burstTrackId !== undefined && choice.effectSource.burstTrackId === undefined))
+              ? { ...choice, effectSource: { ...choice.effectSource, ...(src?.usedVia !== undefined && choice.effectSource.usedVia === undefined ? { usedVia: src.usedVia } : {}), ...(src?.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(src?.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(src?.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: src.treatOwnLifeAs } : {}), ...(src?.burstTrackId !== undefined ? { burstTrackId: src.burstTrackId } : {}) } }
+              : choice
     const withCard: PendingChoice = src?.cardId !== undefined && withSource.sourceCardId === undefined ? { ...withSource, sourceCardId: src.cardId } : withSource
     const withBurst: PendingChoice = src?.burst && src.cardId !== undefined && withCard.burst === undefined ? { ...withCard, burst: { pid: src.pid, cardId: src.cardId } } : withCard
     const withScope = state.recordScope !== undefined && withBurst.recordScope === undefined ? { ...withBurst, recordScope: state.recordScope } : withBurst
@@ -358,9 +407,24 @@ export function pushResumeFrames(state: GameState, frames: ResumeFrame[]): void 
     for (const frame of frames) {
         const f = frame.kind === "action" && frame.burst === undefined && burst?.burst && burst.cardId !== undefined ? { ...frame, burst: { pid: burst.pid, cardId: burst.cardId } } : frame
         const g0 = f.kind === "action" && f.waitingEvent === undefined && state.waitingEvent !== undefined ? { ...f, waitingEvent: state.waitingEvent } : f
-        const g = g0.kind === "action" && g0.effectId === undefined && burst?.effectId !== undefined ? { ...g0, effectId: burst.effectId } : g0
+        const g1 = g0.kind === "action" && g0.effectId === undefined && burst?.effectId !== undefined ? { ...g0, effectId: burst.effectId } : g0
+        const g2 = g1.kind === "action" && g1.paidWithSoulCore === undefined && burst?.paidWithSoulCore === true ? { ...g1, paidWithSoulCore: true as const } : g1
+        const g3 = g2.kind === "action" && g2.soulCoreAtLeave === undefined && burst?.soulCoreAtLeave === true ? { ...g2, soulCoreAtLeave: true as const } : g2
+        const g4 = g3.kind === "action" && g3.selfInstanceId === null && g3.treatOwnLifeAs === undefined && burst?.treatOwnLifeAs !== undefined ? { ...g3, treatOwnLifeAs: burst.treatOwnLifeAs } : g3
+        const g = g4.kind === "action" && g4.selfInstanceId === null && g4.burstTrackId === undefined && burst?.burstTrackId !== undefined ? { ...g4, burstTrackId: burst.burstTrackId } : g4
         state.resumeStack.splice(state.resumeInsertAt++, 0, g)
     }
+}
+
+// 同じ効果の続き（残りの回数・後段の手順）を積む入口。記録の枠（recordScope）を
+// ここで引き継ぐので、続きが書く記録（recordMoved 等）を後段の cond.last 等が読める。
+// 別の効果・手順（誘発の残り、summonSequence 等）は pushResumeFrames で積み、新しい枠で解決する。
+// docs/design/RESUME_STACK.md・IF_UNIFY.md §6（#1358・#1360）
+export function pushSameEffectContinuation(
+    state: GameState,
+    frames: Omit<Extract<ResumeFrame, { kind: "action" }>, "recordScope">[],
+): void {
+    pushResumeFrames(state, frames.map((f) => ({ ...f, recordScope: currentRecordScope(state) })))
 }
 
 // トラッシュのカードを「手札に戻せる」（任意）。持ち主に確認する（非対話なら戻す）。
@@ -432,6 +496,10 @@ export function resolveInOrder<T>(
         // （同名ネクサスを2枚並べた場合など。解決順を入れ替えても結果が同じ＝対称なので、
         // 聞いても選ぶ意味がなく、ドローステップのたびに確認が出て煩雑になるだけ）
         askOrder?: { pid: PlayerId; label: (item: T) => string; key: (item: T) => string }
+        // アタック時・ブロック時の列だけ付ける（#1090）：1つ解決するたびに集め直し、新しく
+        // 条件を満たした効果を残りに足す。対話経路では data を triggerBatch フレームに載せて
+        // resumeTriggerBatch が集め直し、非対話のループでは collectNew をその場で呼ぶ
+        recollect?: { data: TriggerRecollect; collectNew: () => T[] }
     },
 ): void {
     // 2件以上が同時に発揮するなら、解決順はターンプレイヤーが決める。
@@ -457,21 +525,168 @@ export function resolveInOrder<T>(
                 kind: "triggerBatch",
                 askPid: ask.pid,
                 groups: groups.map((g, i) => ({ label: `${i + 1}. ${g.label}`, frames: g.frames })),
+                ...(handlers.recollect !== undefined ? { recollect: handlers.recollect.data } : {}),
             })
             return
         }
     }
-    for (let i = 0; i < items.length; i++) {
-        const item = items[i]
+    const queue = [...items]
+    for (let i = 0; i < queue.length; i++) {
+        const item = queue[i]
         if (item === undefined) continue
         if (handlers.skip?.(item) === true) continue
         handlers.resolve(item)
         if (state.winner) return
         if (state.pendingChoice) {
-            pushResumeFrames(state, items.slice(i + 1).map(handlers.frame))
+            // 集め直しがある列は、残りの後ろに空のバッチ（集め直しの材料つき）を積む。
+            // 残りを解決し終えた再開で集め直し、新しく条件を満たした効果を候補に入れる
+            const restBatch: ResumeFrame[] =
+                handlers.recollect !== undefined
+                    ? [
+                          {
+                              kind: "triggerBatch",
+                              askPid: handlers.askOrder?.pid ?? state.turnPlayer,
+                              groups: [],
+                              recollect: { ...handlers.recollect.data, afterResolve: true as const },
+                          },
+                      ]
+                    : []
+            pushResumeFrames(state, [...queue.slice(i + 1).map(handlers.frame), ...restBatch])
             return
         }
+        // 1つ解決するたびに集め直す（#1090。2グループ以上の対話経路は resumeTriggerBatch が行う）
+        if (handlers.recollect !== undefined) {
+            const fresh = handlers.recollect.collectNew()
+            if (fresh.length === 0) continue
+            // 対話で、残り＋新しく出た分が2グループ以上になるなら、順番を聞くバッチへ移す
+            // （1グループのままなら聞く必要が無いので、このループで続けて解決する。
+            // バッチに預けても再開スタックは選択の応答でしか消化されず、放置されるため）
+            if (state.interactiveTargets && handlers.askOrder !== undefined) {
+                const ask = handlers.askOrder
+                const rest = [...queue.slice(i + 1), ...fresh].filter((x) => handlers.skip?.(x) !== true)
+                const groups: { key: string; label: string; frames: ResumeFrame[] }[] = []
+                for (const x of rest) {
+                    const key = ask.key(x)
+                    const found = groups.find((g) => g.key === key)
+                    if (found) found.frames.push(handlers.frame(x))
+                    else groups.push({ key, label: ask.label(x), frames: [handlers.frame(x)] })
+                }
+                if (groups.length >= 2) {
+                    resumeTriggerBatch(state, {
+                        kind: "triggerBatch",
+                        askPid: ask.pid,
+                        groups: groups.map((g, gi) => ({ label: `${gi + 1}. ${g.label}`, frames: g.frames })),
+                        recollect: { ...handlers.recollect.data, afterResolve: true as const },
+                    })
+                    return
+                }
+            }
+            queue.push(...fresh)
+        }
     }
+}
+
+// 誘発バッチの1グループから、画面に効果文を出すための発生源（カードと効果）を引く。
+// 効果idは「カードid-e番号」の形なので、前半が実在カードならそれが発生源
+function triggerOrderSourceCard(
+    state: GameState,
+    frames: ResumeFrame[],
+): { cardId: string; effectId?: string; targetCardId?: string; ownerPid?: PlayerId } | null {
+    const first = frames.find((f): f is Extract<ResumeFrame, { kind: "action" }> => f.kind === "action")
+    if (!first) return null
+    const src = triggerOrderSource(state, first)
+    if (src === null) return null
+    // 破壊の見張り先（「〜が破壊されたとき」「フィールドに残る」の対象のスピリット）が発生源と別なら、対象として添える。
+    // 同じネクサスの効果が2体ぶん並ぶと、札が同じになり区別できなかった（2026-12-03 ユーザー指摘）
+    const watched = first.requiresPendingDestructionOf !== undefined ? findInstanceAnywhere(state, first.requiresPendingDestructionOf) : undefined
+    return watched && first.levelRecheck?.instanceId !== watched.instanceId && watched.cardId !== src.cardId ? { ...src, targetCardId: watched.cardId } : src
+}
+
+// 順番選択の札に「自分の／相手の」を出すための発生源の持ち主（2026-12-19 ユーザー指摘）
+function instanceOwnerPid(state: GameState, instanceId: string | null | undefined): PlayerId | undefined {
+    if (instanceId === null || instanceId === undefined) return undefined
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const f = state.players[pid].field
+        if ([...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves, ...f.magics].some((x) => x.instanceId === instanceId)) return pid
+    }
+    return undefined
+}
+
+function triggerOrderSource(state: GameState, first: Extract<ResumeFrame, { kind: "action" }>): { cardId: string; effectId?: string; ownerPid?: PlayerId } | null {
+    const ownerPid = instanceOwnerPid(state, first.levelRecheck?.instanceId) ?? instanceOwnerPid(state, first.selfInstanceId) ?? first.actorPid ?? first.burst?.pid
+    const withOwner = <T extends { cardId: string; effectId?: string }>(src: T): T & { ownerPid?: PlayerId } =>
+        ownerPid !== undefined ? { ...src, ownerPid } : src
+    // 誘発のフレームは発生源（合体中のブレイヴならブレイヴ自身）と効果を levelRecheck に持っている
+    if (first.levelRecheck !== undefined) {
+        const src = findInstanceAnywhere(state, first.levelRecheck.instanceId)
+        if (src) return withOwner({ cardId: src.cardId, effectId: first.levelRecheck.effectId })
+    }
+    // 破壊の列の項目（「フィールドに残る」・【不死】など）は、フレームの持ち主が破壊されたスピリットなので、アクションが持つ効果・カードを先に見る
+    const a = first.action as { effectId?: unknown; cardId?: unknown }
+    const effectId = typeof a.effectId === "string" ? a.effectId : first.effectId
+    if (effectId !== undefined) {
+        const m = /^(.+)-e\d+$/.exec(effectId)
+        if (m && CARD_DB.has(m[1]!)) return withOwner({ cardId: m[1]!, effectId })
+    }
+    if (typeof a.cardId === "string" && CARD_DB.has(a.cardId)) return withOwner({ cardId: a.cardId })
+    const self = first.selfInstanceId !== null ? findInstanceAnywhere(state, first.selfInstanceId) : undefined
+    // 破壊されたカード自身の『破壊時』『バトルで破壊されたとき』は、そのカードの該当する最初のエントリの文を出す
+    const ownTrigger = first.action.type === "resolveOwnDestroyTriggers" ? "onDestroy" : first.action.type === "resolveOwnBattleLoseTriggers" ? "onBattleLose" : first.action.type === "resolveOwnVanishTriggers" ? "onVanish" : undefined
+    if (self && ownTrigger !== undefined) {
+        const entry = getCard(self.cardId).effects.find((e) => "trigger" in e && e.trigger === ownTrigger)
+        if (entry) return withOwner({ cardId: self.cardId, effectId: entry.id })
+    }
+    if (self) return withOwner({ cardId: self.cardId, ...(first.effectId !== undefined ? { effectId: first.effectId } : {}) })
+    if (first.burst) return withOwner({ cardId: first.burst.cardId, ...(first.effectId !== undefined ? { effectId: first.effectId } : {}) })
+    return null
+}
+
+// アタック時・ブロック時の列を集め直し、まだ出ていない効果だけを返す（#1090）。
+// 先の効果で Lv が上がるなどして新しく条件を満たした効果がここで拾われる。
+// 一度出た効果（firedKeys）は、Lv が下がって上がり直しても二度は出さない。
+// アタッカー／ブロッカーが場を離れていたら集め直さない（その個体の『アタック時』等は
+// 場にいなければ発揮できず、宣言の主体が居ない列を新たに作らないため）
+export function recollectNewTriggers(state: GameState, recollect: TriggerRecollect): CollectedTrigger[] {
+    if (state.winner) return []
+    const attacker = findInstanceAnywhere(state, recollect.attackerInstanceId)
+    if (attacker === undefined) return []
+    let items: CollectedTrigger[]
+    if (recollect.kind === "attack") {
+        items = collectAttackTriggers(state, recollect.attackerPid, attacker, recollect.directed, undefined, recollect.attackerNotExhausted !== true)
+    } else {
+        // 【連刃】ではブロッカーが2体いる。1体が場を離れても集め直しは止めない
+        const blockerIds = recollect.blockerInstanceIds ?? (recollect.blockerInstanceId !== undefined ? [recollect.blockerInstanceId] : [])
+        const blocker = blockerIds[0] !== undefined ? findInstanceAnywhere(state, blockerIds[0]) : undefined
+        const coBlocker = blockerIds[1] !== undefined ? findInstanceAnywhere(state, blockerIds[1]) : undefined
+        if (blockerIds.length > 0 && blocker === undefined && coBlocker === undefined) return []
+        const exhausted = (recollect.exhaustedInstanceIds ?? []).flatMap((id) => {
+            const inst = findInstanceAnywhere(state, id)
+            return inst !== undefined ? [inst] : []
+        })
+        items = collectBlockTriggers(
+            state,
+            recollect.blockerPid ?? opponentOf(recollect.attackerPid),
+            blocker,
+            blockerIds[0] ?? "",
+            recollect.directed,
+            exhausted,
+            undefined,
+            coBlocker,
+            blockerIds[1],
+        )
+    }
+    const fresh: CollectedTrigger[] = []
+    for (const item of items) {
+        if (item.firedKey === undefined || recollect.firedKeys.includes(item.firedKey)) continue
+        // 宣言時点でフィールドに無かったカードの効果は足さない（宣言後に直接合体させた
+        // ブレイヴの『アタック時』等。2026-12-12 ユーザー提供の裁定）
+        if (item.sourceInstanceId === undefined || !recollect.presentAtDeclare.includes(item.sourceInstanceId)) continue
+        // 出た時点で記録する（解決前に条件を満たさなくなって飛ばされても、二度は出さない）
+        recollect.firedKeys.push(item.firedKey)
+        if (item.skip?.() === true) continue
+        fresh.push(item)
+    }
+    return fresh
 }
 
 // 誘発バッチの再開：残りが2件以上ならターンプレイヤーに解決順を聞き、
@@ -483,6 +698,19 @@ export function resumeTriggerBatch(
     frame: Extract<ResumeFrame, { kind: "triggerBatch" }>,
 ): void {
     const groups = [...frame.groups]
+    // アタック時・ブロック時の列は、1グループ解決し終えるたびに集め直す（#1090）。
+    // 新しく条件を満たした効果は残りと一緒に順番の候補に入る。順番を聞いた直後
+    // （triggerOrderPick あり）はまだ何も解決していないので集め直さない
+    // （選ばれた番号がずれるため）
+    if (frame.recollect?.afterResolve === true && state.triggerOrderPick === undefined) {
+        // 後から条件を満たした効果は、既存グループへ合流させず新しいグループとして足す
+        for (const item of recollectNewTriggers(state, frame.recollect)) {
+            groups.push({ label: item.label, frames: [item.frame] })
+        }
+        groups.forEach((g, i) => {
+            g.label = `${i + 1}. ${g.label.replace(/^\d+\.\s*/, "")}`
+        })
+    }
     if (groups.length === 0) return
     let index = 0
     if (groups.length >= 2) {
@@ -498,7 +726,7 @@ export function resumeTriggerBatch(
                 candidates: [],
                 options: groups.map((g) => g.label),
                 optional: false, // 解決順は必ず決める（スキップさせない）
-                triggerOrder: { count: groups.length },
+                triggerOrder: { count: groups.length, cards: groups.map((g) => triggerOrderSourceCard(state, g.frames)) },
                 action: { type: "noop" },
                 selfInstanceId: null,
             })
@@ -510,20 +738,94 @@ export function resumeTriggerBatch(
     }
     const picked = groups.splice(index, 1)[0]
     if (picked === undefined) return
-    // 選ばれたグループ（中は元の順） → その後に残りのバッチ、の順で積む
-    const rest: ResumeFrame[] = groups.length > 0 ? [{ kind: "triggerBatch", askPid: frame.askPid, groups }] : []
+    // 選ばれたグループ（中は元の順） → その後に残りのバッチ、の順で積む。
+    // 集め直しがある列は、残りが空でもバッチを積む（解決後に集め直して、新しく条件を
+    // 満たした効果があればそこで候補に入れるため。無ければそのまま終わる）
+    const rest: ResumeFrame[] =
+        groups.length > 0 || frame.recollect !== undefined
+            ? [
+                  {
+                      kind: "triggerBatch",
+                      askPid: frame.askPid,
+                      groups,
+                      ...(frame.recollect !== undefined
+                          ? { recollect: { ...frame.recollect, afterResolve: true as const } }
+                          : {}),
+                  },
+              ]
+            : []
     pushResumeFrames(state, [...picked.frames, ...rest])
+}
+
+// atBattleEnd の予約（BS24-103）を解決する。バトル終了時の効果は固定の順番
+// （アタッカー→ブロッカー→この予約→印の破壊→【光芒】）。同時の列にしてターンプレイヤーが選ぶ形は未対応（別の作業）
+export function resolveBattleEndActions(state: GameState): void {
+    // 任意のバトル終了（fieldEvent:"battleEnded"）：参加者の onBattleEnd の後・atBattleEnd 予約の前。
+    // バトル終了の全経路がここを通る（未ブロック・ブロックあり・離脱終了・endBattleNow・clearBattle）
+    if (state.battle && !state.winner && state.battle.battleEndedFired !== 2) {
+        const turn = state.turnPlayer
+        if (!state.battle.battleEndedFired) {
+            state.battle.battleEndedFired = 1
+            fireFieldEventTriggers(state, turn, "battleEnded", undefined, [])
+            if (state.pendingChoice || state.winner) return
+        }
+        if (state.battle && state.battle.battleEndedFired === 1) {
+            state.battle.battleEndedFired = 2
+            fireFieldEventTriggers(state, opponentOf(turn), "battleEnded", undefined, [])
+            if (state.pendingChoice || state.winner) return
+        }
+    }
+    const reserved = state.battleEndActions ?? []
+    if (reserved.length === 0) return
+    state.battleEndActions = []
+    for (let i = 0; i < reserved.length; i++) {
+        const r = reserved[i]!
+        if (state.winner) break
+        if (r.onlyIfBlocked && state.battle?.blockerInstanceId == null) continue
+        if (r.grantSource !== undefined && !isGrantedEffectStillActive(state, r.ownerPid, r.selfInstanceId, r.grantSource)) continue
+        resolveAction(state, r.ownerPid, (r.selfInstanceId !== undefined ? findInstanceAnywhere(state, r.selfInstanceId) : undefined) ?? null, r.action, undefined, undefined, undefined, undefined, undefined, r.sourceCardId)
+        // 予約の解決が選択待ちで止まったら（分離した分身にコアを置く選ぶなど）、残りは同じ段の続きで解決する
+        if (state.pendingChoice) {
+            const rest = reserved.slice(i + 1)
+            if (rest.length > 0) state.battleEndActions = [...rest, ...(state.battleEndActions ?? [])]
+            return
+        }
+    }
+}
+
+// atBattleResolve の予約（BS25-X05）を解決する。バトル解決の先頭（BP を比べる前・ライフを減らす前）に呼ぶ
+export function resolveBattleResolveActions(state: GameState): void {
+    const reserved = state.battleResolveActions ?? []
+    if (reserved.length === 0) return
+    state.battleResolveActions = []
+    for (let i = 0; i < reserved.length; i++) {
+        const r = reserved[i]!
+        if (state.winner) break
+        resolveAction(state, r.ownerPid, null, r.action, undefined, undefined, undefined, undefined, undefined, r.sourceCardId)
+        // 予約の解決が選択待ちで止まったら、残りは同じ段の続きで解決する
+        if (state.pendingChoice) {
+            const rest = reserved.slice(i + 1)
+            if (rest.length > 0) state.battleResolveActions = [...rest, ...(state.battleResolveActions ?? [])]
+            return
+        }
+    }
 }
 
 // バトル状態を終了させる（GameEngine の通常解決・endBattle アクションの双方から使う共有ヘルパー）
 export function clearBattle(state: GameState): void {
+    // バトル終了時の段を通らずにバトルが終わる経路（endBattle アクションなど）で予約が残っていたら、
+    // ここで解決する（残すと次のバトルに持ち越すため）
+    resolveBattleEndActions(state)
+    // atBattleResolve の予約は「バトル解決時」を待つ予約なので、解決を待たずにバトルが終わったときは
+    // 発揮させずに捨てる（バトル解決の先頭で解決済みなら空になっている）
+    state.battleResolveActions = []
     // until:"attack"（「ターンに1回だけブロックされない」）は、そのスピリットのアタックの解決（＝このバトルの終了）で使い切る。
     // ブロックされずライフに通った場合もここを通る
     const attackerId = state.battle?.attackerInstanceId
     state.battle = null
     delete state.battleAttackerRef
     state.timedEffects = state.timedEffects.filter(
-        (r) => r.until !== "battle" && r.until !== "beforeBlock" && !(r.until === "attack" && r.target.kind === "instance" && r.target.instanceId === attackerId),
+        (r) => r.until !== "battle" && r.until !== "beforeBlock" && r.until !== "firstAttackBattle" && !(r.until === "attack" && r.target.kind === "instance" && r.target.instanceId === attackerId),
     )
     revertAttackStepNexusAsSpirit(state, true)
     refreshLevelAsOverrides(state)
@@ -536,6 +838,7 @@ export function clearBattle(state: GameState): void {
         }
         // 「このバトルの間」のBP増減も同じ寿命（BS07ニードルショット）
         for (const inst of battlers(state.players[pid])) {
+            delete inst.linedUpUntilAttackEnd // N9：並べられた状態はそのアタックの終わりまで
             // 「このバトルの間、BPを◯として扱う」（器J。BS12-037/058）も同じ寿命
             // 「このバトルの間、色を無いものとして扱う」（器S。BS13-011/015/052）も同じ寿命
         }
@@ -557,7 +860,8 @@ export function clearBattle(state: GameState): void {
 // globalConstraint "noDrawOutsideDrawStep"（BS08豚人チョウハッカイ）は、この引数がfalseの
 // すべてのドロー（効果によるドロー）をここで一律に無効化する（draw 等の共通経路）
 // nth（2026-11-20）：デッキの上から nth 枚目を引く（上の nth-1 枚は残す）。デッキが nth 枚未満なら引かない
-export function draw(state: GameState, pid: PlayerId, count: number, fromDrawStep?: boolean, nth?: number): void {
+// fromBottom（BSC28-001・013）：デッキの下から引く（ドロー制限・誘発は共通経路を通す）
+export function draw(state: GameState, pid: PlayerId, count: number, fromDrawStep?: boolean, nth?: number, burstForbiddenFor?: PlayerId, sourceType?: CardType, extraSourceTypes?: readonly CardType[], fromBottom?: boolean): void {
     // BS11-065 満天の牧草地：『お互いのメインステップ』お互いドローできない
     if (state.phase === "main" && hasGlobalConstraint(state, "noDrawInMain")) {
         log(state, `${state.players[pid].name}は、効果によりメインステップにドローできない。`)
@@ -572,23 +876,69 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
         log(state, `${state.players[pid].name}は、ドローステップ以外で手札を増やせないため、ドローしなかった。`)
         return
     }
+    if (!fromDrawStep && handGainDenial(state, { pid, from: "deck", cause: "effect", srcColors: state.currentEffectSource?.colors })) {
+        log(state, `${state.players[pid].name}は、効果によって手札が増やせないため、ドローしなかった。`)
+        return
+    }
+    // BS29-071：バースト効果の解決中は、青を含まない色のカードのドローを止める。
+    // バースト効果そのもの（currentEffectSource.burst）だけが対象。色は「色として扱う」を含む
+    // （#877 の回答⑤）。thenPay のメイン/フラッシュ効果はバースト効果そのものではないので止めない。
+    // 派生効果は別の効果なので止めない（#877 の回答③）
+    if (!fromDrawStep && state.currentEffectSource?.burst === true && hasGlobalConstraint(state, "noDrawInNonBlueBurst")) {
+        const colors = state.currentEffectSource.colors ?? []
+        if (!colors.includes("blue")) {
+            log(state, `${state.players[pid].name}は、青以外のカードのバースト効果ではドローできないため、ドローしなかった。`)
+            return
+        }
+    }
+    // BS29-068 翡翠の老木 Lv1･Lv2：相手が効果でドローするとき、1枚しかドローできない。
+    // 「1回の発揮」は currentEffectSource.effectId が単位。ドローステップのドロー（effectId 無し）は対象外。
+    // 2倍後の実際に引く枚数で切る（#877 の回答①。drawDouble は draw() を呼ぶ前に掛けてある）
+    const effectId = state.currentEffectSource?.effectId
+    // この発揮でこれまでに引いた枚数（effectId ごと。派生効果は別の effectId なので、別の発揮のドローは混ざらない）
+    const drawnBefore = effectId !== undefined ? (state.effectDrawnByUse?.drawnByEffect?.[effectId]?.[pid] ?? 0) : 0
+    if (effectId !== undefined) {
+        const cap = effectDrawCapFor(state, pid)
+        if (cap !== undefined) {
+            if (drawnBefore >= cap) {
+                log(state, `${state.players[pid].name}は、1回の効果の発揮で${cap}枚までしかドローできないため、ドローしなかった。`)
+                return
+            }
+            count = Math.min(count, cap - drawnBefore)
+        }
+    }
     const player = state.players[pid]
     if (nth !== undefined && player.deck.length < nth) {
         log(state, `${player.name}はデッキが${nth}枚に満たないため、${nth}枚目を引けなかった。`)
         return
     }
     for (let i = 0; i < count; i++) {
-        const cardId = nth !== undefined ? player.deck.splice(nth - 1, 1)[0] : player.deck.shift()
+        const cardId =
+            nth !== undefined
+                ? player.deck.splice(nth - 1, 1)[0]
+                : fromBottom === true
+                  ? player.deck.pop()
+                  : player.deck.shift()
         // デッキが0枚なら引けないだけ（負けはスタートステップで判定する。PhaseManager.ts）。引けた枚数で後を続ける
         if (cardId === undefined) {
             log(state, `${player.name}はデッキが0枚のため、カードを${count - i}枚引けなかった。`)
             count = i
             break
         }
+        if (nth !== undefined) onDeckRemoveAt(player, nth - 1, 1)
+        else if (fromBottom === true) onDeckRemoveAt(player, player.deck.length, 1)
+        else onDeckRemoveTop(player, 1)
         player.hand.push(cardId)
     }
     if (count === 0) return
     state.drawCount = { p1: 0, p2: 0, ...state.drawCount, [pid]: (state.drawCount?.[pid] ?? 0) + count }
+    // 1回の発揮で引いた枚数を記録する（opponentEffectDrawCap の上限判定用。effectId ごとに数える）。
+    // デッキ切れで実際に引けた枚数（count はループで切り詰め済み）で数える
+    if (effectId !== undefined) {
+        const byEffect = (state.effectDrawnByUse ??= { drawnByEffect: {} }).drawnByEffect
+        byEffect[effectId] = { ...byEffect[effectId], [pid]: drawnBefore + count }
+    }
+    if (!fromDrawStep) recordEffectDraw(state, pid, count)
     log(state, `${player.name}は${count}枚ドローした。`)
     emitEvent(state, { type: "draw", pid, count })
     // フィールドイベント誘発「相手がドローしたとき」：ドローしたpidの相手側（opponentOf(pid)）の
@@ -602,12 +952,27 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
     // eventCount=count：repeatPerCount指定のエントリが「ドローしたカード1枚につき」を表現できるようにする
     // （BS08マンゴース：相手がドローしたカード1枚につき系統「剣獣」を1体回復）
     fireFieldEventTriggers(state, opponentOf(pid), "opponentDrew", undefined, undefined, undefined, count)
-    // フィールドイベント誘発「相手が**効果で**ドローしたとき」（ドローステップの枚数増減は含まない。#26。BS13-067光導く巨塔Lv2）
+    // フィールドイベント誘発「自分がドローしたとき」（BS24-088万本槍の古戦場Lv2）。eventCount を渡さないので
+    // 1回のドロー（複数枚）でも発火は1回（Q22566）。opponentDrew と同じ再帰注意がここにも当てはまる
+    fireFieldEventTriggers(state, pid, "ownDrew")
+    // フィールドイベント誘発「相手が**効果で**ドローしたとき」（ドローステップの枚数増減は含まない。#26。BS13-067光導く巨塔Lv2・BS35-078）
     if (!fromDrawStep) {
-        fireFieldEventTriggers(state, opponentOf(pid), "opponentDrewByEffect", undefined, undefined, undefined, count)
+        const causeType = sourceType ?? state.currentEffectSource?.type
+        const causeExtraTypes = extraSourceTypes ?? (sourceType === undefined || state.currentEffectSource?.type === sourceType ? state.currentEffectSource?.extraSourceTypes : undefined)
+        const causePid = state.currentEffectSource?.pid
+        fireFieldEventTriggers(
+            state,
+            opponentOf(pid),
+            "opponentDrewByEffect",
+            undefined,
+            undefined,
+            undefined,
+            count,
+            causeType !== undefined ? { ...(causePid !== undefined ? { causePid } : {}), causeType, ...(causeExtraTypes !== undefined ? { causeExtraTypes: [...causeExtraTypes] } : {}) } : undefined,
+        )
     }
     // フィールドイベント誘発「相手の手札にカードが加えられたとき」（犬人マードック／英雄の喪失）
-    notifyHandGained(state, pid, count)
+    notifyHandGained(state, pid, count, undefined, burstForbiddenFor)
 }
 
 // コア数のみによる素のレベル判定（levelAsContinuous / levelOverrideThisTurn による上書きは無視する）。
@@ -632,7 +997,7 @@ export function rawLevel(inst: CardInstance): number {
 // 維持コア数。実体は共有層（shared/rules.ts）にある——クライアント側の召喚可否判定
 // （canBattleSwapSummon）が同じ値を必要とするため。ここからの re-export は、
 // サーバー側の既存 import（GameEngine / RuleValidator / battleFlow）をそのまま使い続けるためのもの
-export { instMinLevelCores, minLevelCores, placedCoresForSummon, summonLevelCostBonus, summonMinCores } from "../../../shared/rules"
+export { instMinLevelCores, minLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores } from "../../../shared/rules"
 
 // 召喚／配置でそのレベルにするために置くコア数。存在しないレベルを指定された場合は null を返す
 // （呼び出し側＝RuleValidator が「そのカードに無いレベル」として弾く）
@@ -733,20 +1098,56 @@ export function takeMissedPayAsks(): string[] {
     return found
 }
 
+// ブレイヴ召喚の合体先選択の聞き漏れの検査（検査用。BS_DEBUG_CHECKS=1 のときだけ働く）。
+// 効果で召喚するブレイヴは合体先を選べる（BRAVE.md §12.6）。合体先の選択を出した経路・
+// 合体先が固定の経路・スピリット状態固定の経路・プレイヤー自身の召喚操作は
+// noteBraveHostChoice で「選択を通った」ことを残し、場に出る入口（スピリット状態は
+// summonPlacement、直接合体は brave.attachBrave の summoned 検査）がそれを消費する。
+// 消費する印が無いまま合体先候補があるのに召喚されたら、その経路が選択を素通りしている
+// （#1430・#1476）
+const braveHostChoiceNotes = new Map<string, number>()
+let missedBraveHostAsks: string[] = []
+
+export function noteBraveHostChoice(pid: PlayerId, cardId: string): void {
+    if (!DEBUG_CHECKS) return
+    const key = `${pid}:${cardId}`
+    braveHostChoiceNotes.set(key, (braveHostChoiceNotes.get(key) ?? 0) + 1)
+}
+
+export function consumeBraveHostChoice(pid: PlayerId, cardId: string): boolean {
+    if (!DEBUG_CHECKS) return true
+    const key = `${pid}:${cardId}`
+    const n = braveHostChoiceNotes.get(key) ?? 0
+    if (n === 0) return false
+    if (n === 1) braveHostChoiceNotes.delete(key)
+    else braveHostChoiceNotes.set(key, n - 1)
+    return true
+}
+
+export function noteMissedBraveHostAsk(message: string): void {
+    if (DEBUG_CHECKS) missedBraveHostAsks.push(message)
+}
+
+export function takeMissedBraveHostAsks(): string[] {
+    const found = missedBraveHostAsks
+    missedBraveHostAsks = []
+    return found
+}
+
 // ---- クライアントへ送る公開ビュー ----
 
 // ビューへ渡す1個体。**効果の発揮判定にだけ効くレベル置き換え**（levelAsEffectsOnly。
 // BS03ウッド・ゴレム「相手のネクサスすべてのLv2効果は発揮されない」）はここで落とす。
 // 効果を発揮するかどうかを決めるのはサーバーだけなので、クライアントへ渡す必要がなく、
 // 渡すと画面のレベル表示が実際より低く出る（shared/rules.ts の displayLevel と同じ考え方）
-function forView(inst: CardInstance, hideUnder: boolean): CardInstance {
-    // 下のカードは非公開（BS19-X02）。相手視点では中身を隠して枚数だけ残す
+function forView(inst: CardInstance, hideOwn: boolean): CardInstance {
+    // 下のカードは裏向き。【毒刃】では持ち主も中身を知らないので、どちらの視点にも枚数だけ残す
     const base = { ...inst }
-    if (hideUnder && base.underCards) {
+    if (base.underCards) {
         base.underCount = base.underCards.length
         delete base.underCards
     }
-    if (hideUnder) delete base.bunshinOf
+    if (hideOwn) delete base.bunshinOf
     if (!inst.levelAsEffectsOnly) return base
     const { levelAsContinuous: _lv, levelAsEffectsOnly: _flag, ...rest } = base
     return rest
@@ -760,6 +1161,8 @@ function burstRevealedOf(state: GameState, pid: PlayerId): boolean {
 }
 
 function playerView(player: PlayerState, isSelf: boolean, opponent: PlayerState, burstRevealed: boolean): PlayerView {
+    const faceUp = deckFaceUpEntries(player)
+    const deckTopFaceUpCardId = faceUp[0]?.index === 0 ? faceUp[0].cardId : undefined
     return {
         id: player.id,
         name: player.name,
@@ -768,6 +1171,8 @@ function playerView(player: PlayerState, isSelf: boolean, opponent: PlayerState,
         trashCores: player.trashCores,
         deckSideCores: player.deckSideCores,
         deckCount: player.deck.length,
+        ...(deckTopFaceUpCardId !== undefined ? { deckTopFaceUpCardId } : {}),
+        ...(faceUp.length > 0 ? { deckFaceUpCards: faceUp } : {}),
         hand: isSelf ? [...player.hand] : null,
         handCount: player.hand.length,
         trashCards: [...player.trashCards],
@@ -801,6 +1206,9 @@ function playerView(player: PlayerState, isSelf: boolean, opponent: PlayerState,
         ...(isSelf && player.peekedOpponentBurstCardId !== undefined && opponent.burst === player.peekedOpponentBurstCardId
             ? { peekedOpponentBurstCardId: player.peekedOpponentBurstCardId }
             : {}),
+        ...(isSelf && player.peekedOpponentDeckTop?.deckLength === opponent.deck.length && opponent.deck[0] === player.peekedOpponentDeckTop.cardId
+            ? { peekedOpponentDeckTopCardId: player.peekedOpponentDeckTop.cardId }
+            : {}),
         // 「相手の手札の内容を見た」記録は持ち主にだけ返す（BS09-039探偵ペンタン）
         ...(isSelf && player.peekedOpponentCardIds !== undefined
             ? { peekedOpponentCardIds: player.peekedOpponentCardIds }
@@ -812,8 +1220,18 @@ function playerView(player: PlayerState, isSelf: boolean, opponent: PlayerState,
 // 空にし、表示用promptを種別に応じた汎用メッセージに差し替える（内容が漏れないようにする）
 function maskPendingChoiceForOpponent(pc: NonNullable<GameState["pendingChoice"]>): NonNullable<GameState["pendingChoice"]> {
     const isCard = pc.kind === "card"
-    // 発動確認の時点ではバーストはまだ非公開（断れば公開されない）ので、カードIDを相手に渡さない
-    const { burstActivate: _hidden, counter: _counter, sourceCardId: _source, ...rest } = pc
+    // 発動確認の時点ではバースト・【影武者】はまだ非公開（断れば公開されない）ので、カードIDや手札の中身を相手に渡さない
+    const { burstActivate: _hidden, counter: _counter, sourceCardId: _source, coreSpread: _spread, bounceRedirectChoice: _bounceChoice, bounceRedirectOrder: _bounceOrder, kagemusha: _kagemusha, magicEntryChoice: _magicEntryChoice, ...rest } = pc
+    if (pc.kagemusha || pc.magicEntryChoice) {
+        // magicEntryChoice の選択肢は効果文そのもので、使うカードが相手に漏れる（#1213）
+        delete rest.options
+        delete rest.skipLabel
+    }
+    // 支払い待ちを断ったときの後始末（戻すマジック等）は相手に見せない
+    if (rest.effectCostPay?.decline || rest.effectCostPay?.announceBurstMagicEffect) {
+        const { decline: _decline, announceBurstMagicEffect: _announce, ...pay } = rest.effectCostPay
+        rest.effectCostPay = pay
+    }
     return {
         ...rest,
         candidates: [],
@@ -863,14 +1281,49 @@ export function viewFor(state: GameState, viewer: PlayerId): GameView {
         ),
         ...(state.extraMainStep ? { extraMainStep: true as const } : {}),
         ...(state.secondMainStep ? { secondMainStep: true as const } : {}),
-        ...(state.turnPlayer === viewer && !state.winner && validateEndTurn(state, viewer) !== null ? { endTurnBlocked: true as const } : {}),
+        ...((() => {
+            // validateEndTurn の戻り値そのままを理由として渡す（#926）。自分のターン以外では呼ばない
+            const endTurnBlockedReason = state.turnPlayer === viewer && !state.winner ? validateEndTurn(state, viewer) : null
+            return endTurnBlockedReason !== null ? { endTurnBlockedReason } : {}
+        })()),
         endStepLocks: state.endStepLocks.map((l) => ({ ...l, locks: [...l.locks] })),
         attacksThisTurn: state.attacksThisTurn,
+        ...((() => {
+            const sc = state.players[viewer].soulCore
+            const soulPayable = sc !== null && sc.zone !== "trash" && sc.zone !== "removed"
+            const unmet: string[] = []
+            const reqSoul: string[] = []
+            for (const id of state.players[viewer].hand) {
+                const c = getCard(id)
+                if (c.summonCondition === undefined || summonConditionMet(state, viewer, c)) continue
+                if (soulPayable && summonConditionIgnoreNeedsSoulCore(state, viewer, c, "hand", true)) {
+                    reqSoul.push(id)
+                } else {
+                    unmet.push(id)
+                }
+            }
+            return {
+                ...(unmet.length > 0 ? { summonConditionUnmet: unmet } : {}),
+                ...(reqSoul.length > 0 ? { summonConditionRequiresSoulCore: reqSoul } : {}),
+            }
+        })()),
+        ...((() => {
+            const indices = trashSummonableIndices(state, viewer)
+            return indices.length > 0 ? { trashSummonable: indices } : {}
+        })()),
         costSpendable: Object.fromEntries([...battlers(state.players[viewer]), ...state.players[viewer].field.nexuses].map((i) => [i.instanceId, costSpendableOn(state, viewer, i)])),
+        costRemovalAllowed: Object.fromEntries([...battlers(state.players[viewer]), ...state.players[viewer].field.nexuses].map((i) => [i.instanceId, costRemovalAllowedOn(state, viewer, i)])),
         magicUsedThisTurn: { ...state.magicUsedThisTurn },
         ...(state.lifeLostThisTurn ? { lifeLostThisTurn: state.lifeLostThisTurn } : {}),
         ...(state.spiritVanishedThisTurn ? { spiritVanishedThisTurn: state.spiritVanishedThisTurn } : {}),
         ...(state.magicIdsUsedThisTurn ? { magicIdsUsedThisTurn: state.magicIdsUsedThisTurn } : {}),
+        ...(state.oncePerStepMagicFreeUsed ? { oncePerStepMagicFreeUsed: [...state.oncePerStepMagicFreeUsed] } : {}),
+        ...(state.keishoExcludedCardIds ? { keishoExcludedCardIds: [...state.keishoExcludedCardIds] } : {}),
+        ...(state.waitingEvent !== undefined ? { waitingEvent: state.waitingEvent } : {}),
+        ...(state.resolvingSummonTriggerPid !== undefined ? { resolvingSummonTriggerPid: state.resolvingSummonTriggerPid } : {}),
+        ...(state.magicSideDecision !== undefined ? { magicSideDecision: { ...state.magicSideDecision } } : {}),
+        ...(state.magicEffectsUsedByName ? { magicEffectsUsedByName: state.magicEffectsUsedByName } : {}),
+        coreGainCountThisTurn: { ...state.coreGainCountThisTurn },
         ...(state.oppSpiritRemovedByEffectThisTurn ? { oppSpiritRemovedByEffectThisTurn: state.oppSpiritRemovedByEffectThisTurn } : {}),
         ...(state.ownSpiritDestroyedByOwnEffectColors ? { ownSpiritDestroyedByOwnEffectColors: state.ownSpiritDestroyedByOwnEffectColors } : {}),
         ...(state.selfSummonCostUsedNames ? { selfSummonCostUsedNames: state.selfSummonCostUsedNames } : {}),

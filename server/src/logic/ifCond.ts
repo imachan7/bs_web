@@ -1,0 +1,161 @@
+// if アクションの条件（IfCond）の判定。actions/control.ts から切り出した（#1523）。
+// 末尾の網羅検査で、型に軸を足して判定を書き忘れると型検査が落ちる
+import type { ActionCtx } from "./actions/types"
+import { normalizeFilter, SELF_REQUIRED } from "./actions/filter"
+import { matchesPick } from "./actions/revealAction"
+import { countEffectCounter, findSpiritAny } from "./EffectModules"
+import { findInstanceAnywhere } from "./GameState"
+import { lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastTargetsOf } from "./record"
+import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
+import type { EffectAction } from "../type"
+import { braveBothSlotsMet, combinedSpiritSymbolColors, effectiveBp, matchesTarget, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
+import { ownImajinHasTwoSpirits } from "../../../shared/rules/imajin"
+import { rensaIgnoresCondition } from "../../../shared/rules/rensa"
+import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
+import { uTriggerHittingNow } from "../../../shared/rules/uTrigger"
+import { unknownCondition } from "../../../shared/unknownCondition"
+
+// if の条件判定。ifHandler と、AI の「払って発揮するか」の判断（server/src/ai/legalMoves.ts）が共用する
+export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "if" }>["cond"]): boolean {
+    const { state, owner, self, srcType } = ctx
+    return cond === undefined
+        ? true
+        : "allOf" in cond
+        ? cond.allOf.every((c) => ifCondMet(ctx, c))
+        : "anyOf" in cond
+        ? cond.anyOf.some((c) => ifCondMet(ctx, c))
+        : "lastEmptied" in cond
+        ? lastEmptiedSpiritsOf(state) > 0
+        : "lastCombined" in cond
+        ? lastLeftCombinedOf(state)
+        : "last" in cond
+        ? lastMovedOf(state).some((id) => matchesPick(id, cond.last, lastLeftCostOf(state, id)))
+        : "lastAll" in cond
+          ? lastMovedOf(state).length > 0 && lastMovedOf(state).every((id) => matchesPick(id, cond.lastAll, lastLeftCostOf(state, id))) // 0枚は不成立
+          : "ownAllHaveTeam" in cond
+          ? ownAllHaveTeam(state, owner, cond.ownAllHaveTeam)
+          : "ownAllHaveFamily" in cond
+          ? ownAllHaveFamily(state, owner, cond.ownAllHaveFamily)
+          : "ownTeamAtLeast" in cond
+          ? ownTeamAtLeast(state, owner, cond.ownTeamAtLeast, srcType)
+          : "ownFamilyNameKindsAtLeast" in cond
+          ? ownFamilyNameKindsAtLeast(state, owner, cond.ownFamilyNameKindsAtLeast)
+          : "selfHasSoulCore" in cond
+          ? ctx.soulCoreAtLeave === true || selfHasSoulCore(state, self) // 破壊／消滅の時点で置かれていた分も当たる（BS31-021-1。印はその誘発の解決中だけ ctx に載る）
+          : "soulCoreIn" in cond
+          ? soulCoreInZone(state, owner, cond.soulCoreIn)
+          : "ownKeishoExcludedTeamAtLeast" in cond
+          ? keishoExcludedTeamAtLeast(state, cond.ownKeishoExcludedTeamAtLeast)
+          : "ownAttackStepNow" in cond
+          ? state.phase === "attack" && state.turnPlayer === owner
+          : "keishoUsedForSummon" in cond
+          ? (state.keishoExcludedCardIds?.length ?? 0) > 0
+          : "selfBpAtLeast" in cond
+          ? self !== null && effectiveBp(state, owner, self) >= cond.selfBpAtLeast
+          : "paidWithSoulCore" in cond
+          ? ctx.paidWithSoulCore === true
+          : "ownAllSpiritsHaveFamily" in cond
+          ? ownAllSpiritsHaveFamily(state, owner, cond.ownAllSpiritsHaveFamily, cond.costIn)
+          : "ownAllNexusesHaveFamily" in cond
+          ? ownAllNexusesHaveFamily(state, owner, cond.ownAllNexusesHaveFamily)
+          : "ownSpiritDestroyedByBattleThisTurn" in cond
+          ? state.ownSpiritDestroyedByBattleThisTurn?.[owner] === true
+          : "ownSpiritDestroyedThisTurn" in cond
+          ? state.ownSpiritDestroyedThisTurn?.[owner] === true
+          : "ownEffectDestroyedOwnSpirit" in cond
+          ? state.ownSpiritDestroyedByOwnEffectColors?.[owner]?.includes(cond.ownEffectDestroyedOwnSpirit.color) === true
+          : "ownEffectRemovedOpponentSpirit" in cond
+          ? cond.ownEffectRemovedOpponentSpirit.kinds.some((k) => state.oppSpiritRemovedByEffectThisTurn?.[owner]?.includes(cond.ownEffectRemovedOpponentSpirit.spiritMagicOnly ? `sm:${k}` : k) === true)
+          : "ownEffectDestroyedOwnOnDestroySpirit" in cond
+          ? state.ownSpiritWithOnDestroyDestroyedByOwnEffect?.[owner] === true
+          : "selfRested" in cond
+          ? self !== null && self.isRested === cond.selfRested
+          : "blockedAttacker" in cond
+          ? ((t, f) => t !== null && f !== SELF_REQUIRED && matchesTarget(state, t.pid, t.inst, f, self?.instanceId))(
+                state.battle?.attackerInstanceId && state.battle.blockerInstanceId === self?.instanceId ? findSpiritAny(state, state.battle.attackerInstanceId) : null,
+                normalizeFilter(ctx, { filter: cond.blockedAttacker }),
+            )
+          : "selfSymbolColor" in cond
+          ? self !== null && combinedSpiritSymbolColors(state, owner, self).includes(cond.selfSymbolColor)
+          : "braveBothSlots" in cond
+          ? ((src) => src !== null && braveBothSlotsMet(state, owner, src, cond.braveBothSlots))(
+                ctx.srcInstanceId ? (findInstanceAnywhere(state, ctx.srcInstanceId) ?? self) : self,
+            )
+          : "ownImajinHasTwoSpirits" in cond
+          ? ownImajinHasTwoSpirits(state, owner)
+          : "selfBlocked" in cond
+          ? state.battle !== undefined && state.battle !== null && state.battle.attackerInstanceId === self?.instanceId && state.battle.blockerInstanceId !== null
+          : "ownTurn" in cond
+          ? state.turnPlayer === owner
+          : "opponentTurn" in cond
+          ? state.turnPlayer !== owner
+          : "opponentMainStepNow" in cond
+          ? state.phase === "main" && state.turnPlayer !== owner
+          : "opponentAttackStepNow" in cond
+          ? state.phase === "attack" && state.turnPlayer !== owner
+          : "magicUsedVia" in cond
+          ? (ctx.usedVia ?? state.magicUsedVia) === cond.magicUsedVia
+          : "firstBlockOfTurn" in cond
+          ? state.blocksThisTurn === 1
+          : "firstBattleOfTurn" in cond
+          ? state.attacksThisTurn === 1
+          : "ownBurstSet" in cond
+          ? state.players[owner].burstSet === cond.ownBurstSet
+          : "opponentBurstSet" in cond
+          ? state.players[owner === "p1" ? "p2" : "p1"].burstSet === cond.opponentBurstSet
+          : "ownLifeLostThisTurn" in cond
+          ? state.lifeLostThisTurn?.[owner] === true
+          : "ownLifeNotLostThisTurn" in cond
+          ? state.lifeLostThisTurn?.[owner] !== true
+          : "opponentLifeNotLostThisTurn" in cond
+          ? state.lifeLostThisTurn?.[owner === "p1" ? "p2" : "p1"] !== true
+          : "ownMagicUsedThisTurn" in cond
+          ? (state.magicIdsUsedThisTurn?.[owner] ?? []).some((id) => matchesPick(id, cond.ownMagicUsedThisTurn))
+          : "selfNameIs" in cond
+          ? self !== null && matchesTarget(state, owner, self, { nameIs: cond.selfNameIs })
+          : "self" in cond
+          ? ((f) => self !== null && f !== SELF_REQUIRED && matchesTarget(state, owner, self, f, self.instanceId))(normalizeFilter(ctx, { filter: cond.self }))
+          : "uTriggerHitting" in cond
+          ? ((f) => f !== SELF_REQUIRED && uTriggerHittingNow(state, owner, f))(normalizeFilter(ctx, { filter: cond.uTriggerHitting }))
+          : "selfSummonedBy" in cond
+          ? self?.summonedBy === cond.selfSummonedBy
+          : "selfSummonedFrom" in cond
+          ? self?.summonedFrom === cond.selfSummonedFrom
+          : "lastBuffed" in cond
+          ? ((t, f) => t !== null && f !== SELF_REQUIRED && matchesTarget(state, t.pid, t.inst, f, self?.instanceId))(
+                state.lastBpBuffTargetId !== undefined ? findSpiritAny(state, state.lastBpBuffTargetId) : null,
+                normalizeFilter(ctx, { filter: cond.lastBuffed }),
+            )
+          : "lastTargetMatches" in cond
+          ? ((f) => f !== SELF_REQUIRED && lastTargetsOf(state).some((id) => {
+                const t = findSpiritAny(state, id)
+                return t !== null && matchesTarget(state, t.pid, t.inst, f, self?.instanceId)
+            }))(normalizeFilter(ctx, { filter: cond.lastTargetMatches }))
+          : "lastPlacedOnSelf" in cond
+          ? self !== null && lastTargetsOf(state).includes(self.instanceId)
+          : "event" in cond
+          ? "destroyedColor" in cond.event
+              ? (state.burstEventColors ?? []).includes(cond.event.destroyedColor)
+              : ((t) => t !== undefined && effectiveBp(state, t.pid, t.inst) >= (cond.event as { targetBpAtLeast: number }).targetBpAtLeast)(
+                    ctx.targetInstanceId ? findSpiritAny(state, ctx.targetInstanceId) ?? undefined : undefined,
+                )
+          : "uTriggerHitCost" in cond
+          ? false // uTrigger の withUTriggerHits が置く時点で真偽に解決済み（ここに来たのは解決前の誤用）
+          : "uTriggerHitCard" in cond
+          ? false // withCounterHitCost が置く時点で真偽に解決済み（ここに来たのは解決前の誤用）
+          : "burstSummonSourceType" in cond
+          ? false // バースト適用の直前に withBurstSummonSourceType が真偽に解決済み（ここに来たのは出来事の無い発動・誤用）
+          : "burstActivatedVia" in cond
+          ? false // バースト適用の直前に withBurstActivatedVia が真偽に解決済み（ここに来たのは起導でない発動・誤用）
+          : "burstDestroyed" in cond
+          ? false // バースト適用の直前に withBurstDestroyed が真偽に解決済み（ここに来たのは出来事の無い発動・誤用）
+          : "burstColor" in cond
+          ? false // ownBurstActivated の発火時に withBurstColor が真偽に解決済み（ここに来たのは出来事の無い発動・誤用。BS33-025-2）
+          : "count" in cond
+          ? self !== null && typeof cond.count === "object" && "ownColorSymbols" in cond.count && rensaIgnoresCondition(state, owner, self)
+              ? true // 【連鎖】の条件無視（SD11-X02【合体時】）：合体中のブレイヴが rensaIgnoreCondition を持つなら、シンボル条件を満た扱いにする
+              : ((n) => (cond.atLeast === undefined || n >= cond.atLeast) && (cond.atMost === undefined || n <= cond.atMost))(
+                    countEffectCounter(state, owner, self, cond.count, srcType, ctx.treatOwnLifeAs),
+                )
+          : unknownCondition("if", cond)
+}

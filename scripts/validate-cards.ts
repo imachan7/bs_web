@@ -15,27 +15,61 @@ import * as fs from "node:fs"
 import * as path from "node:path"
 import ACTION_HANDLERS from "../server/src/logic/actions/index"
 import { PAYABLE_TYPES } from "../server/src/logic/actions/pay"
-import { KEYWORDS } from "../shared/rules"
+import { findSoulDrivePays } from "../server/src/logic/keywords/soulDrive"
+import { KEYWORDS, KEYWORD_GRANT_FORMS, TIMED_KEYWORD_GRANT_FORMS } from "../shared/rules"
 import { COLOR_LABELS } from "../data/constants"
 import type { CardData, EffectCounter } from "../server/src/type"
 import { isAllowedRuleCounter } from "../server/src/logic/actions/timedEffect"
 import { loadAllCards } from "../data/loadCards"
+import { BURST_EVENT_AXES, BURST_EVENTS, FIELD_EVENTS } from "../server/src/types/fieldEvent"
+import {
+    KEYWORD_ENTRY_AXES,
+    KEYWORD_ENTRY_COMMON_AXES,
+    KEYWORD_GRANT_AXES,
+    KEYWORD_GRANT_COMMON_AXES,
+    TIMED_KEYWORD_AXES,
+} from "../server/src/types/keyword"
+import type { KeywordEntryAxes } from "../server/src/types/keyword"
+import {
+    REVIVE_ON_DESTROY_COST_AXES,
+    REVIVE_ON_DESTROY_COST_MODIFIERS,
+    REVIVE_ON_DESTROY_REVIVED_AXES,
+    REVIVE_ON_DESTROY_SCOPE_AXES,
+    REVIVE_ON_DESTROY_WHEN_AXES,
+} from "../server/src/types/effectDefTrigger"
+import type { ReviveOnDestroyScope } from "../server/src/types/effectDefTrigger"
 import { checkPayGates } from "./payGateCheck"
+import { activatedPayUnsupportedReason } from "../shared/rules/payResolve"
+import { summonConditionCounterSupported } from "../shared/rules/summonGate"
+import type { EffectAction } from "../server/src/type"
 
 const VALID_ACTIONS = new Set(Object.keys(ACTION_HANDLERS))
 const VALID_PAY_TYPES = new Set<string>(PAYABLE_TYPES)
 const VALID_KEYWORDS = new Set(Object.keys(KEYWORDS))
+// shared/keywords.ts の表は名前の英字順（末尾に足すと並行の PR が毎回衝突する。2026-12-19）
+const KEYWORD_ORDER_PROBLEM = (() => {
+    const keys = Object.keys(KEYWORDS)
+    const i = keys.findIndex((k, j) => j > 0 && keys[j - 1]!.toLowerCase() > k.toLowerCase())
+    return i < 0 ? null : `shared/keywords.ts の KEYWORD_REGISTRY は名前の英字順に並べる（${keys[i - 1]} の後に ${keys[i]} がある）`
+})()
 const VALID_COLORS = new Set(Object.keys(COLOR_LABELS))
 const VALID_TYPES = new Set(["spirit", "nexus", "magic", "brave", "ultimate"])
 
 // TriggerEvent（server/src/type.ts）に対応する誘発イベント名。
 // cards.json は型検査対象外のため、trigger 名の改名・削除がここで検出されないと
 // 「未登録の trigger は無言で一度も発火しない」まま気づかれない（onBattle→onBattleWin改名事故の再発防止）。
-// TriggerEvent を追加・改名したらここにも追記すること
-const VALID_TRIGGERS = new Set([
-    "onSummon", "onDeploy", "onAttack", "onDestroy", "onBattleWin", "onBattleDestroy", "onBattleStart", "onBattleLose",
-    "onBlock", "onBlocked", "onUnblocked", "onBattleResolve", "onBattleEnd", "onLifeDealt", "onLifeReduced", "onRefreshed", "onTenshoTarget",
-])
+// 手写しだと型への追加に追記漏れが起きるため、型宣言から読む（VALID_FILTER_KEYS と同じ方式）
+const VALID_TRIGGERS = (() => {
+    const src = fs.readFileSync(path.resolve(__dirname, "..", "server", "src", "type.ts"), "utf-8")
+    const at = src.indexOf("export type TriggerEvent =")
+    if (at === -1) throw new Error("validate-cards: server/src/type.ts に TriggerEvent の宣言が見つかりません")
+    const rest = src.slice(at)
+    const next = rest.indexOf("\nexport ", 1)
+    const block = next === -1 ? rest : rest.slice(0, next)
+    const triggers = new Set([...block.matchAll(/^\s*\| "(\w+)"/gm)].map((m) => m[1]!))
+    if (triggers.size === 0) throw new Error("validate-cards: TriggerEvent のメンバーを読み取れませんでした")
+    return triggers
+})()
 
 // 『』で囲まれた効果は**カテゴリ**で、効果を借りる／発揮させない器は『』付きしか対象にできない
 // （docs/design/SEMANTICS_AUDIT.md §3.17）。`trigger` がそのカテゴリそのものなので、
@@ -47,10 +81,11 @@ const VALID_TRIGGERS = new Set([
 // 「このスピリットが回復するたび」「【転召】の対象になったとき」は印刷テキストが『』を
 // 使わないため、借りる／止める器の対象にもならない。
 const TRIGGER_QUOTE_WORDS: Record<string, string[]> = {
-    onSummon: ["召喚時"],
+    onSummon: ["召喚時", "召喚/破壊時", "召喚/アタック時", "召喚/ブロック時"],
     onDeploy: ["配置時"],
-    onAttack: ["アタック時", "アタック/ブロック"],
-    onDestroy: ["破壊時"],
+    onAttack: ["アタック時", "アタック/ブロック", "アタック/破壊時"],
+    onDestroy: ["破壊時", "召喚/破壊時"],
+    onVanish: ["消滅時", "消滅/破壊時"],
     onBlock: ["ブロック時", "バトル時"],
     onBlocked: ["アタック時", "ブロック時", "バトル時"],
     onBattleStart: ["バトル時", "アタック時", "ブロック時"],
@@ -81,30 +116,37 @@ const QUOTE_MISMATCH_KNOWN = new Map<string, string>([
     ["BS15-X04-e1", "見出し無しの「相手によって破壊されたとき」。fieldEvent selfOnlyの二重発火を避けるためtriggered.onDestroyを使用"],
 ])
 
-// 効果エントリの kind。EffectDef のユニオンに対応する（新しい kind を足したらここにも追記する）
-const VALID_KINDS = new Set([
-    "deckRule",
-    "rensaIgnoreCondition", "braveExtraCombine",
-    "triggered", "magic", "keyword", "constraint", "aura", "step", "fieldEvent", "jugekiCoreToVoid", "battleBpAsLevel", "destroyOpponentAtBattleEnd", "familySuppression", "handKeywordGrant", "magicNegate", "burstActivationNegate", "nexusCostMillPay", "countAsMultiple",
-    "reviveOnDestroy", "targetKindsGrant", "reductionGrant", "reductionAlsoColor", "levelAs", "battleWon", "magicRestriction",
-    "globalConstraint", "coreBonus", "coreReturnBonus", "costMod", "costDelta", "effectGrant", "colorAs", "funsaiBonus", "trashSummonOnNameSummoned", "trashReturnOnNameSummoned",
-    "activated", "mustBlockGrant", "magicBuffBonus", "familyGrant", "exhaustOnManualCoreAdd",
-    "magicFreeGrant", "coreStepBonus", "drawStepBonus", "immunityGrant", "constraintGrant", "drawDouble",
-    "keywordGrant", "levelCostMod", "magicNegatePayByNexusGrant", "magicNegateTurnOverrideGrant", "freeSummonFromHandOnDiscardedByOpponent", "freeSummonFromHandOnOwnNexusDeployed", "freeSummonFromHandOnOwnUltimateSummoned", "lifeDamageNegate", "exhaustImmunityGrant", "funsaiOnBlock", "kyoshuOnBlock", "flashLockWhileAttackingFamily",
-    "triggerSuppression", "alsoCostGrant", "bpBuffSuppression", "awakenFromReserve", "constraintSuppression", "targetRedirect", "sokuPaySourceGrant", "payAssistByExhaust", "summonPayOff", "burstSetCost",
-    "destroyedCoresToTrash", "destroyedCoresToSelf", "nameAsGrant", "trashNameAs", "vanillaAsGrant", "nexusEffectsDisabled",
-    "koboOnBlock", "attackTriggersAsBlockGrant", "summonedExhaustGrant", "millCapBonus", "uTriggerGuard",
-    "spiritEffectsDisabledGrant", "magicRepeatGrant", "bofuOnBlock", "bofuChooserSelf", "blockTriggersAsAttackGrant", "lifeDamageMillGuard", "battleSwapSummon",
-    "bofuCountBonus", "tenshoSelfCostBonus", "symbolFix", "onMilledFromDeck", "milledMagicToTegamoto", "jugekiOnBlockReplace", "freeSummonFromHandOnLifeDamaged", "deckMillNegate", "summonCostHandDiscardPay", "targetNegateByHandDiscard", "exhaustPreventByPay",
-    "kyoshuSelfExhaustGrant", "coresAs", "colorlessGrant", "summonConditionIgnore", "ultimateSymbolAs", "exhaustKindSwitch",
-    "summonNeedsCost", "noFreeSummon", "summonExtraDiscard", "braveFreeSummonByCoreTrash",
-    "sokuFreeSummon",
-    "trashSymbolReduction", "altSummonFromHand", "braveStatsAs", "trashImmunity", "symbolAddGrant",
-    "braveImmuneGrant", "armorEffectiveGrant", "effectEntryGrant", "destroyAsMaxLevelGrant", "bpAs",
-    "trashReturnAtEndStep", "nexusAsSpiritDuringAttackStep", "burst", "extraStepAfterAttackStep",
-    "handActivated", "ownMagicColorless", "fushiFreeByExhaust", "freeSummonFromHandOnOwnSpiritDestroyed",
-    "bpEqualizeFamily", "destroyBpThresholdBonus", "burstMagicFreeEffect", "handBurstEffectGrant", "lifeDamageReplace", "seimeiReplace", "symbolWhenSummoning", "effectTax",
-])
+// 効果エントリの kind と、その kind の型に宣言されたトップレベルキー。
+// EffectDef の union は types/effectDef.ts と types/effectDef<分類>.ts にまたがるため全部を読む。
+// 手写しの VALID_KINDS は型184 kind に対し173で、26系の11 kind が未登録だった
+// （26系カードを入れた瞬間に正しいデータが「未知の kind」で落ちる）。
+// 型宣言から読めば kind の追加・改名に自動で追随する（findUndeclaredEffectKeys と共有）
+function readEffectDefDeclared(): Map<string, Set<string>> {
+    const typesDir = path.resolve(__dirname, "../server/src/types")
+    const typeSrc = fs
+        .readdirSync(typesDir)
+        .filter((f) => /^effectDef\w*\.ts$/.test(f))
+        .map((f) => fs.readFileSync(path.join(typesDir, f), "utf-8"))
+        .join("\n")
+    if (!typeSrc.includes("export type EffectDef =")) {
+        throw new Error("validate-cards: types/effectDef.ts の EffectDef を読み取れませんでした（検査を追随させてください）")
+    }
+    const declared = new Map<string, Set<string>>()
+    for (const block of typeSrc.split(/\n    \| \(?\{/)) {
+        const kindLine = /kind:\s*("[^"]+"(?:\s*\|\s*"[^"]+")*)/.exec(block)
+        if (!kindLine?.[1]) continue
+        const keys = new Set<string>()
+        for (const m of block.matchAll(/^\s{6,}(\w+)\??:/gm)) if (m[1]) keys.add(m[1])
+        for (const k of kindLine[1].matchAll(/"([^"]+)"/g)) {
+            if (k[1]) declared.set(k[1], new Set([...(declared.get(k[1]) ?? []), ...keys]))
+        }
+    }
+    if (declared.size === 0) throw new Error("validate-cards: EffectDef の kind を読み取れませんでした")
+    return declared
+}
+
+const EFFECT_DEF_DECLARED = readEffectDefDeclared()
+const VALID_KINDS = new Set(EFFECT_DEF_DECLARED.keys())
 
 export interface ValidationIssue {
     cardId: string
@@ -137,6 +179,7 @@ function collectActions(node: unknown, out: { type?: unknown }[]): void {
 const SELF_REFERENCING_ACTIONS = new Set([
     "tenshoCoreDump",
     "tenshoSubstituteChoice",
+    "onstageSubstituteChoice",
     "markNoRefreshTarget",
 ])
 
@@ -150,6 +193,7 @@ const ACTION_BEARING_KINDS = new Set([
     "activated",
     "burst", // バーストエリアから発動する側のエントリ（levels概念が無く、貸与対象にもならない。BS14-110天災之禍風：同カードにlendSelfThisTurnを持つ）
     "handActivated", // 手札から使う側のエントリ（BS15-011ミーアバット）。発動側であって貸与対象ではない
+    "openedBy", // オープンされたカード自身の節（#1563）。貸与対象ではない
 ])
 
 // lendSelfThisTurn を持つカードの「貸される側」の効果エントリを検査する。
@@ -164,7 +208,9 @@ function checkLentEffects(
     // 「貸与とは無関係な、この実カード自身の常時効果」と扱い、levels必須チェックの対象から外す
     // （BS10-056蒼天大聖モンゴクウ＝levelAsをlentOnlyで貸しつつ、globalConstraintは実インスタンス側で
     // 常時発揮する別効果。lentOnlyが1つも無いカードでは、従来どおり「貸す側の書き忘れ」を疑って検査する）
-    const hasExplicitLentOnly = c.effects.some((e) => (e as { lentOnly?: boolean }).lentOnly === true)
+    // aura は lentOnly を aura の中に持つ（AuraDef.lentOnly）。エントリ直下と同じ扱いにする
+    const isLentOnly = (e: unknown): boolean => (e as { lentOnly?: boolean }).lentOnly === true || (e as { aura?: { lentOnly?: boolean } }).aura?.lentOnly === true
+    const hasExplicitLentOnly = c.effects.some(isLentOnly)
     for (const e of c.effects as { id?: string; kind?: string; levels?: unknown; aura?: { target?: string } }[]) {
         // 貸与されるのは**継続効果のエントリだけ**。action を持つ kind（magic / triggered / step /
         // fieldEvent / battleWon / activated）は発動側であって貸与対象ではない。
@@ -175,7 +221,7 @@ function checkLentEffects(
         // ただし lentOnly:true が明示されているエントリは「貸される側」なので検査する
         // （fieldEvent は action 持ちだが、lentOnly を書けば仮想発生源からのみ発火する貸与効果になる。
         //  levels を null 以外で書くと仮想発生源は Lv0 なので**無言で一度も発火しない**）
-        const lentOnlyEntry = (e as { lentOnly?: boolean }).lentOnly === true
+        const lentOnlyEntry = isLentOnly(e)
         if (!lentOnlyEntry && (ACTION_BEARING_KINDS.has(e.kind ?? "") || e.kind === "keyword")) continue
         if (!lentOnlyEntry && hasExplicitLentOnly) continue
 
@@ -215,10 +261,323 @@ function checkLentEffects(
     }
 }
 
+// placeCores の取り元に void を含む形の検査（#1424）。
+// to:"self"・取り元の配列・count:"any" は複数取り元用の placeCoresGather に回るが、
+// そちらは取り元に void を持たず（ボイド置換・増加禁止・上限も通らない）、
+// from:"void" を書くと無言で何も置かれない。ボイドから自身へは
+// to:"spirit", target:"self"（通常経路）で書く。
+function checkPlaceCoresAxes(
+    c: CardData,
+    add: (cardId: string, message: string) => void,
+): void {
+    const walk = (node: unknown): void => {
+        if (!node || typeof node !== "object") return
+        if (Array.isArray(node)) {
+            for (const x of node) walk(x)
+            return
+        }
+        const a = node as { type?: unknown; from?: unknown; to?: unknown; count?: unknown; target?: unknown; filter?: { kinds?: unknown } }
+        if (a.type === "placeCores") {
+            const froms = Array.isArray(a.from) ? a.from : [a.from]
+            if (froms.includes("void") && (Array.isArray(a.from) || a.to === "self" || a.count === "any")) {
+                add(
+                    c.cardId,
+                    `placeCores の取り元に void を含むのに複数取り元用の形（to:"self"／取り元の配列／count:"any"）になっている（placeCoresGather は void を取り元に持たず無言で何も置かれない。自身へは to:"spirit", target:"self" で書く。#1424）`,
+                )
+            }
+            // アルティメット自身へ置く形は filter.kinds に ultimate が無いと対象判定で外れ、
+            // 無言で「対象がいなかった」になる（BS26-049／BS27-053。#1424）
+            if (c.type === "ultimate" && a.to === "spirit" && a.target === "self" && !(Array.isArray(a.filter?.kinds) && a.filter.kinds.includes("ultimate"))) {
+                add(
+                    c.cardId,
+                    `アルティメットの placeCores target:"self" に filter:{kinds:["ultimate"]} が無い（対象判定で自身が外れて無言で置かれない。#1424）`,
+                )
+            }
+        }
+        for (const value of Object.values(node)) walk(value)
+    }
+    walk(c.effects)
+}
+
+// 記録（recordScope）の消費が枠の入れ子を跨いでいないかの検査（#1491）。
+//
+// 「直前の対象」等の記録は効果ごとの枠に分かれて持たれる（logic/record.ts）。
+// sequence（keepScope なし）と pay は新しい枠を作るので、外側で書いた記録は
+// 内側からは読めず、消費側だけが無言で空振りする（BS34-080 舞華ドロー：
+// 外側 sequence の bpMinus が記録し、if の内側 sequence の destroy が
+// filter.lastTarget を読んで破壊だけ消えた）。
+//
+// 判定は「新しい枠の内側で記録を読むのに、同じ枠の中で前に実行される
+// アクションが1つも無い」形だけを落とす。前に何かあれば、それが記録を
+// 書く側でありうるので通す（書く側の種類までは見ない。誤検出で正しい
+// データを止めないため）。枠の外（効果の入口）で読む形は、誘発側が
+// 記録を渡す場合があるので対象外。
+const RECORD_CONSUMER_KEYS = new Set([
+    "lastTarget",
+    "sameCostAsLastTarget",
+    "sameNameAsLastTarget",
+    "lastTargetMatches",
+    "lastCombined",
+    "lastEmptied",
+])
+const RECORD_COUNTERS = new Set([
+    "lastTargetCount",
+    "lastCost",
+    "lastMoved",
+    "lastDestroyedCount",
+    "lastDestroyedSymbols",
+    "lastDrawn",
+    "lastCores",
+    "lastPlacedCores",
+    "lastEmptiedSpirits",
+    "lastNexusCost",
+    "lastBp",
+])
+
+type RecordNode = Record<string, unknown>
+const isRecordNode = (v: unknown): v is RecordNode =>
+    !!v && typeof v === "object" && !Array.isArray(v) && typeof (v as RecordNode).type === "string"
+
+// 子アクションの組。組の中は順に実行され前の記録を読める。
+// tag が違う組同士はどれか1つだけ実行される（if の分岐・モード選択）ので
+// 互いの記録は読めない。uTrigger の hitBonus は hit の後続なので tag を揃える
+function recordChildGroups(node: RecordNode): { tag: string; actions: RecordNode[] }[] {
+    const t = node.type
+    const list = (v: unknown): RecordNode[] => (Array.isArray(v) ? v.filter(isRecordNode) : [])
+    if (t === "sequence" || t === "simultaneous") return [{ tag: "seq", actions: list(node.actions) }]
+    if (t === "pay") return [{ tag: "seq", actions: [node.cost, node.then].filter(isRecordNode) }]
+    if (t === "if") {
+        return [
+            ...(isRecordNode(node.then) ? [{ tag: "then", actions: [node.then] }] : []),
+            ...(isRecordNode(node.else) ? [{ tag: "else", actions: [node.else] }] : []),
+        ]
+    }
+    if (t === "chooseActionMode") {
+        const modes = Array.isArray(node.modes) ? node.modes : []
+        return modes.map((m, i) => ({ tag: `mode${i}`, actions: m && typeof m === "object" ? list((m as RecordNode).actions) : [] }))
+    }
+    if (t === "uTrigger") {
+        const bonus = Array.isArray(node.hitBonus) ? node.hitBonus : []
+        return [
+            { tag: "hit", actions: list(node.hit) },
+            { tag: "xu", actions: list(node.xu) },
+            ...bonus.map((b) => ({ tag: "hit", actions: b && typeof b === "object" ? list((b as RecordNode).actions) : [] })),
+        ]
+    }
+    const kids: RecordNode[] = []
+    for (const [k, v] of Object.entries(node)) {
+        if (k === "filter" || k === "cond" || k === "condition") continue
+        if (isRecordNode(v)) kids.push(v)
+        else if (Array.isArray(v)) kids.push(...v.filter(isRecordNode))
+    }
+    return kids.map((k, i) => ({ tag: `kid${i}`, actions: [k] }))
+}
+
+const isRecordBoundary = (node: RecordNode): boolean =>
+    (node.type === "sequence" && node.keepScope !== true) || node.type === "pay"
+
+function checkRecordScopeConsumers(
+    c: CardData,
+    add: (cardId: string, message: string) => void,
+): void {
+    type Node = RecordNode
+    const isNode = isRecordNode
+
+    // ノード自身の欄（入れ子アクションの中を除く）にある記録の消費マーカー
+    const consumerKinds = (node: Node): string[] => {
+        const kinds: string[] = []
+        const walk = (n: unknown, depth: number): void => {
+            if (Array.isArray(n)) {
+                for (const x of n) walk(x, depth + 1)
+                return
+            }
+            if (!n || typeof n !== "object") {
+                if (typeof n === "string" && RECORD_COUNTERS.has(n)) kinds.push(n)
+                return
+            }
+            if (depth > 0 && isNode(n)) return
+            for (const [k, v] of Object.entries(n)) {
+                if (RECORD_CONSUMER_KEYS.has(k) && v !== false && v !== undefined && v !== null) kinds.push(k)
+                if ((k === "last" || k === "lastAll") && v && typeof v === "object") kinds.push(`cond.${k}`)
+                if (k === "target" && v === "lastTargets") kinds.push("target:lastTargets")
+                walk(v, depth + 1)
+            }
+        }
+        walk(node, 0)
+        if (node.type === "moveUnder") kinds.push("moveUnder")
+        // { lastTargetBp: true } は timedEffect の content 等、type を持つ入れ子の中にも書ける
+        const walkBp = (n: unknown): void => {
+            if (Array.isArray(n)) {
+                for (const x of n) walkBp(x)
+                return
+            }
+            if (!n || typeof n !== "object") return
+            if ("lastTargetBp" in n) kinds.push("lastTargetBp")
+            for (const v of Object.values(n)) walkBp(v)
+        }
+        walkBp(Object.fromEntries(Object.entries(node).filter(([k]) => !["actions", "then", "else", "cost"].includes(k))))
+        return kinds
+    }
+
+    // depth＝新しい枠（sequence keepScope なし／pay）の入れ子の深さ。
+    // preceding＝同じ枠の中で前に実行されうるアクションの数
+    const walkAction = (node: Node, depth: number, preceding: number): void => {
+        const kinds = consumerKinds(node)
+        if (kinds.length > 0 && depth >= 1 && preceding === 0) {
+            add(
+                c.cardId,
+                `${String(node.type)} が記録（${[...new Set(kinds)].join("・")}）を読むが、同じ記録の枠の中で前に実行されるアクションが無い（sequence keepScope なし／pay は新しい枠を作るため外側の記録は読めず無言で空振りする。内側 sequence に keepScope:true を付けるか、記録する側を同じ枠へ入れる。#1491）`,
+            )
+        }
+        const boundary = isRecordBoundary(node)
+        for (const { actions: group } of recordChildGroups(node)) {
+            let before = boundary ? 0 : preceding
+            for (const kid of group) {
+                walkAction(kid, boundary ? depth + 1 : depth, before)
+                before += 1
+            }
+        }
+    }
+
+    for (const e of c.effects as unknown as Node[]) {
+        for (const v of Object.values(e)) {
+            if (isNode(v) && VALID_ACTIONS.has(v.type as string)) walkAction(v, 0, 0)
+            else if (v && typeof v === "object" && !Array.isArray(v) && isNode((v as Node).action)) {
+                walkAction((v as Node).action as Node, 0, 0)
+            }
+        }
+    }
+}
+
+// 記録（recordScope）の書き側が使われていない形の検査（#1491 の続き）。
+//
+// 明示的に記録を指示する軸（onlyRecordNewlyZero・recordOnlyRefreshed・
+// recordMovedTargets・recordHost）と、記録だけが仕事の designate は、
+// どれも recordTargets（lastTargets）に書く。同じ枠の中で後から読む側が
+// 1つも無ければ、その記録は無言で捨てられている（舞華ドロー修正前は
+// 外側の記録がまさにこれで、内側に無関係な先行アクションがある形は
+// 消費側の検査では落とせない。BSC23-007 は cond.last＝lastMoved を読む
+// 形で書かれていて、記録した lastTargets を誰も読まず後半が死んでいた）。
+//
+// 暗黙の記録（destroy が lastMoved／lastDestroyedCount を書く等）は対象外。
+// 記録は副産物で、読まれないのが通常（全カードで該当アクション4765件中
+// 4560件は後続の消費が無い）ため、落とすと誤検出しか出ない。
+const RECORD_WRITER_AXES = ["onlyRecordNewlyZero", "recordOnlyRefreshed", "recordMovedTargets", "recordHost"]
+const LAST_TARGETS_KEYS = new Set([
+    "lastTarget",
+    "sameCostAsLastTarget",
+    "sameNameAsLastTarget",
+    "maxLv1BpOfLastTarget",
+    "lastTargetMatches",
+    "combineToLastTarget",
+])
+const LAST_TARGETS_COUNTERS = new Set(["lastTargetCount", "lastBp"])
+
+function checkRecordScopeWriters(
+    c: CardData,
+    add: (cardId: string, message: string) => void,
+): void {
+    // ノード自身の欄（入れ子アクションの中を除く）が lastTargets を読むか
+    const readsLastTargets = (node: RecordNode): boolean => {
+        if (node.type === "moveUnder" || node.type === "redistributeCores") return true
+        let found = false
+        const walk = (n: unknown, depth: number): void => {
+            if (found) return
+            if (Array.isArray(n)) {
+                for (const x of n) walk(x, depth + 1)
+                return
+            }
+            if (!n || typeof n !== "object") {
+                if (typeof n === "string" && LAST_TARGETS_COUNTERS.has(n)) found = true
+                return
+            }
+            if (depth > 0 && isRecordNode(n)) return
+            for (const [k, v] of Object.entries(n)) {
+                if (LAST_TARGETS_KEYS.has(k) && v !== false && v !== undefined && v !== null) found = true
+                if (k === "target" && v === "lastTargets") found = true
+                walk(v, depth + 1)
+            }
+        }
+        walk(node, 0)
+        if (found) return true
+        // { lastTargetBp: true } と、instanceId 無しの compareBy instanceBp
+        // （timedEffect の content 等、type を持つ入れ子の中にも書ける）
+        const walkContent = (n: unknown): void => {
+            if (found || !n || typeof n !== "object") return
+            if (Array.isArray(n)) {
+                for (const x of n) walkContent(x)
+                return
+            }
+            const o = n as RecordNode
+            if ("lastTargetBp" in o) found = true
+            if (o.type === "compareBy" && o.by === "instanceBp" && o.instanceId === undefined) found = true
+            for (const v of Object.values(o)) walkContent(v)
+        }
+        walkContent(Object.fromEntries(Object.entries(node).filter(([k]) => !["actions", "then", "else", "cost"].includes(k))))
+        return found
+    }
+
+    // 実行順の列に展開する。scope＝記録の枠の同一性、
+    // path＝分岐（if の then/else 等）の選択の列。書き手の後で消費が
+    // 実行されうるのは、列で後ろにあり分岐の選択が矛盾しないとき
+    type Flat = { node: RecordNode; scope: number; path: string[] }
+    const flatten = (root: RecordNode): Flat[] => {
+        const out: Flat[] = []
+        let scopeSeq = 0
+        const walk = (node: RecordNode, scope: number, path: string[]): void => {
+            const index = out.length
+            out.push({ node, scope, path })
+            const childScope = isRecordBoundary(node) ? ++scopeSeq : scope
+            const groups = recordChildGroups(node)
+            const branching = new Set(groups.map((g) => g.tag)).size > 1
+            for (const { tag, actions } of groups) {
+                const p = branching ? [...path, `${index}:${tag}`] : path
+                for (const kid of actions) walk(kid, childScope, p)
+            }
+        }
+        walk(root, 0, [])
+        return out
+    }
+    const compatible = (writerPath: string[], consumerPath: string[]): boolean => {
+        const chosen = new Map(consumerPath.map((s) => s.split(":") as [string, string]))
+        return writerPath.every((s) => {
+            const [id, gi] = s.split(":")
+            return !chosen.has(id!) || chosen.get(id!) === gi
+        })
+    }
+
+    for (const e of c.effects as unknown as RecordNode[]) {
+        for (const v of Object.values(e)) {
+            const roots: RecordNode[] = []
+            if (isRecordNode(v) && VALID_ACTIONS.has(v.type as string)) roots.push(v)
+            else if (v && typeof v === "object" && !Array.isArray(v) && isRecordNode((v as RecordNode).action)) {
+                roots.push((v as RecordNode).action as RecordNode)
+            }
+            for (const root of roots) {
+                const flat = flatten(root)
+                flat.forEach((item, i) => {
+                    const axes = RECORD_WRITER_AXES.filter((a) => item.node[a] === true)
+                    if (item.node.type === "designate") axes.push("designate")
+                    if (axes.length === 0) return
+                    const used = flat
+                        .slice(i + 1)
+                        .some((f) => f.scope === item.scope && compatible(item.path, f.path) && readsLastTargets(f.node))
+                    if (!used) {
+                        add(
+                            c.cardId,
+                            `${String(item.node.type)}（${axes.join("・")}）が記録（lastTargets）を書くが、同じ記録の枠の中で後から読むアクションが無い（記録が無言で捨てられている。読む側が別の枠にあるなら keepScope:true、cond.last 等の別の記録を読んでいるなら読み方を直す。#1491）`,
+                        )
+                    }
+                })
+            }
+        }
+    }
+}
+
 // costMod の mode:"set"（コスト置換。BS05 パントマイスター／ゴッドスピード／BS10-059フォート・ゴレム）の検査。
 //
 // 加算側（costModTotal）は colorFilter / cardType / side / phaseTurn / condition:{ownFamilyCountAtLeast} を見るが、
-// 置換側（costSetOverride）が見るのは levels / familyFilter / keywordFilter / costFilter と、
+// 置換側（costSetOverride）が見るのは levels / familyFilter / keywordFilter / costFilter / nameContains / cardTypeFilter / zones と、
 // scope:"self" のときだけの condition:{ownNexusAtLeast} だけ。
 // 同じ kind に両方のフィールドが同居できる型なので、置換に加算側のフィルタを書くと
 // **絞り込みが無言で無視され、全カードに置換が適用される**（エラーも出ない）。
@@ -258,15 +617,25 @@ function checkCostSetEffects(
             !(
                 typeof e.condition === "object" &&
                 e.condition !== null &&
-                ("ownNexusAtLeast" in e.condition ||
+                ("soulCoreIn" in e.condition ||
+                    "ownNexusAtLeast" in e.condition ||
                     "ownLifeAtMost" in e.condition ||
                     "ownTrashFamilyCountAtLeast" in e.condition ||
-                    "ownBurstSet" in e.condition)
+                    "ownBurstSet" in e.condition ||
+                    "opponentSpiritCostAtMost" in e.condition ||
+                    "ownNoSpirit" in e.condition ||
+                    "ownUltimateAtLeast" in e.condition ||
+                    "ownFamilyCountAtLeast" in e.condition ||
+                    "ownColorSpiritsAtLeast" in e.condition ||
+                    "ownSpiritWithColorOtherThan" in e.condition ||
+                    "ownFieldNameAtLeast" in e.condition ||
+                    "ownFieldHasNames" in e.condition ||
+                    "ownAttackerMatches" in e.condition)
             )
         ) {
             add(
                 c.cardId,
-                `costMod mode:"set" の ${e.id ?? e.kind} の condition が ownNexusAtLeast / ownLifeAtMost / ownTrashFamilyCountAtLeast / ownBurstSet 形式ではない（costSetOverride が参照しないため絞り込みが無言で無視される）`,
+                `costMod mode:"set" の ${e.id ?? e.kind} の condition が soulCoreIn / ownNexusAtLeast / ownLifeAtMost / ownTrashFamilyCountAtLeast / ownBurstSet / opponentSpiritCostAtMost / ownNoSpirit / ownUltimateAtLeast / ownFamilyCountAtLeast / ownColorSpiritsAtLeast / ownSpiritWithColorOtherThan / ownFieldNameAtLeast / ownFieldHasNames / ownAttackerMatches 形式ではない（costSetOverride が参照しないため絞り込みが無言で無視される）`,
             )
         }
         if ("amount" in e) {
@@ -309,6 +678,107 @@ const VALID_FILTER_KEYS = (() => {
 // filter を部分的にしか見ないアクション。書いた軸が無言で無視されるため、対応軸だけに限定する
 const PARTIAL_FILTER_ACTIONS: Record<string, string[]> = {}
 
+// 絞り込み（TargetFilter）を受け取る欄の名前。1か所に集約し、効果データを再帰でたどって
+// すべての欄の軸名を VALID_FILTER_KEYS と照らす（checkFilterAxes）。
+//
+// 背景：従来は ownSpiritMatches／battleOpponentMatches／アクションの filter など決まった場所だけを
+// 個別の関数で照らしていて、count の中の絞り込み（BS28-026-e1 の count.ownSpirits）や
+// globalConstraint の ownBattler（BS28-023-e2）が見逃された（#832）。
+// 欄の名前だけをここに並べれば、新しい欄が増えても再帰が拾う（場所を1つずつ足す必要が無い）。
+//
+// 欄名の選び方（型の宣言から洗ったものだけを載せる）：
+// - `filter`／`subjectFilter`／`partnerFilter`／`ownSpiritMatches`／`battleOpponentMatches` 等、
+//   値が TargetFilter（またはその部分型 ResolvedTargetFilter）の欄
+// - count の絞り込み軸（EffectCounter／AuraCounter の `{ ownSpirits: TargetFilter }` 等）。
+//   `ownTrashCards` は CardPick（TargetFilter ではない）なので入れない
+// - `target`／`source`／`from` は文字列のこともある（target:"self" 等）。オブジェクトのときだけ照らす
+// - `anyOf` は TargetFilter の軸でもあり IfCond の配列でもあるため、名前だけでは判別できない。
+//   一覧には入れず、filter オブジェクトの中の anyOf だけ checkFilterObject で別に見る
+// - `eachFilter` は TargetFilter の配列。配列の要素を1つずつ照らす
+const FILTER_FIELD_NAMES = new Set([
+    // 対象選択の絞り込みそのもの
+    "filter", "subjectFilter", "partnerFilter",
+    // 条件の「いる」系
+    "ownSpiritMatches", "opponentSpiritMatches", "anySideSpiritMatches", "battleOpponentMatches",
+    // globalConstraint／aura の絞り込み
+    "ownBattler", "uTriggerHitting",
+    // IfCond の絞り込み
+    "self", "blockedAttacker", "lastBuffed", "lastTargetMatches",
+    // count（EffectCounter／AuraCounter）の絞り込み軸
+    "ownSpirits", "opponentSpirits", "ownFieldCards", "ownFieldCostTotal", "lastVanished", "ownSpiritsMatching", "distinctNameSpirits", "ownDistinctNameSpirits",
+    // そのほかの絞り込み欄
+    "target", "source", "from", "braveFilter", "eachFilter", "exhaustOpponentOne", "exhaustOwnOne",
+    "opponentFilter", "targetFilter", "per",
+    // reviveOnDestroy の when の絞り込み（値は ResolvedTargetFilter。F14）
+    "killerFilter",
+])
+
+// battleLockWhileBattling（globalConstraint）の role の取りうる値（server/src/types/globalConstraint.ts）
+const BATTLE_LOCK_ROLES = new Set(["attacker", "blocker", "either"])
+
+function checkFilterObject(
+    cardId: string,
+    effectId: string,
+    field: string,
+    filter: Record<string, unknown>,
+    add: (cardId: string, message: string) => void,
+): void {
+    for (const key of Object.keys(filter)) {
+        if (field === "lastVanished" && key === "hadSoulCore") continue
+        if (!VALID_FILTER_KEYS.has(key)) {
+            add(cardId, `${effectId} の ${field} に未知の軸 "${key}" がある（TargetFilter に無いキーは無言で無視される）`)
+        }
+    }
+    // filter の中の anyOf は TargetFilter の配列。IfCond の anyOf（条件の配列）と名前が同じため
+    // 再帰の一覧には入れず、ここでだけ要素の軸も見る
+    const anyOf = filter["anyOf"]
+    if (Array.isArray(anyOf)) {
+        for (const el of anyOf) {
+            if (el && typeof el === "object") checkFilterObject(cardId, effectId, `${field}.anyOf`, el as Record<string, unknown>, add)
+        }
+    }
+}
+
+// 効果データを再帰でたどり、FILTER_FIELD_NAMES に載る欄の軸名をすべて VALID_FILTER_KEYS と照らす。
+// 従来は場所ごとに個別の関数が同じ検査をしていたが、ここに一本化した（各関数の旧軸・存在チェックは残す）。
+// battleLockWhileBattling の role の値もここで見る（型は "attacker" | "blocker" | "either"）。
+function checkFilterAxes(
+    cardId: string,
+    node: unknown,
+    add: (cardId: string, message: string) => void,
+): void {
+    const walk = (node: unknown, effectId: string): void => {
+        if (!node || typeof node !== "object") return
+        if (Array.isArray(node)) {
+            for (const x of node) walk(x, effectId)
+            return
+        }
+        const obj = node as Record<string, unknown>
+        if (typeof obj["id"] === "string" && typeof obj["kind"] === "string") effectId = obj["id"]
+        if (obj["type"] === "battleLockWhileBattling") {
+            const role = obj["role"]
+            if (typeof role !== "string" || !BATTLE_LOCK_ROLES.has(role)) {
+                add(cardId, `${effectId} の battleLockWhileBattling の role が "${String(role)}"（"attacker" | "blocker" | "either" のみ。型と違う値は無言で無視される）`)
+            }
+        }
+        for (const [key, value] of Object.entries(obj)) {
+            // activateBurstIgnoringCondition の filter は CardPick（TargetFilter ではない）なので照らさない
+            // （ownTrashCards と同じ扱い。BS28-040-1 の filter:{cardType:"magic"} が誤検出される）
+            if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter")) {
+                if (value && typeof value === "object" && !Array.isArray(value)) {
+                    checkFilterObject(cardId, effectId, key, value as Record<string, unknown>, add)
+                } else if (Array.isArray(value)) {
+                    for (const el of value) {
+                        if (el && typeof el === "object") checkFilterObject(cardId, effectId, key, el as Record<string, unknown>, add)
+                    }
+                }
+            }
+            walk(value, effectId)
+        }
+    }
+    walk(node, cardId)
+}
+
 function checkTargetFilters(
     cardId: string,
     actions: { type?: unknown }[],
@@ -336,16 +806,16 @@ function checkTargetFilters(
             add(cardId, `${a.type} の filter がオブジェクトでない`)
             continue
         }
+        // 未知の軸の検査は checkFilterAxes に一本化した。ここは部分対応の軸だけを見る
         const allowed = PARTIAL_FILTER_ACTIONS[a.type]
-        for (const key of Object.keys(filter)) {
-            if (!VALID_FILTER_KEYS.has(key)) {
-                add(cardId, `${a.type} の filter に未知の軸 "${key}" がある（TargetFilter に無いキーは無言で無視される）`)
-            } else if (allowed && !allowed.includes(key) && cardId.startsWith("26")) {
-                // 旧カード（26系以外）は対象外（2026-10-07 ユーザー指示。入れ子の検査を広げた際に BS14-X03 が出たが触らない）
-                add(
-                    cardId,
-                    `${a.type} の filter の軸 "${key}" はこのアクションが見ない（対応は ${allowed.join(" / ")} のみ）`,
-                )
+        if (allowed) {
+            for (const key of Object.keys(filter)) {
+                if (!allowed.includes(key) && cardId.startsWith("26")) {
+                    add(
+                        cardId,
+                        `${a.type} の filter の軸 "${key}" はこのアクションが見ない（対応は ${allowed.join(" / ")} のみ）`,
+                    )
+                }
             }
         }
     }
@@ -382,9 +852,7 @@ function checkBlockConstraints(cardId: string, node: unknown, add: (cardId: stri
         if (t.startsWith("noRestWhenBlocking") && t !== "noRestWhenBlocking") add(cardId, `${t} は廃止（noRestWhenBlocking{filter} に統合済み）`)
         for (const f of LEGACY_BLOCK_CONSTRAINT_FIELDS[t]!) if (f in obj) add(cardId, `${t} に旧軸 ${f} がある（filter に統合済み。無言で無視される）`)
     }
-    if ((t === "unblockableBy" || t === "canBlockWhileRested" || t === "noRestWhenBlocking") && typeof obj["filter"] === "object" && obj["filter"] !== null) {
-        for (const key of Object.keys(obj["filter"])) if (!VALID_FILTER_KEYS.has(key)) add(cardId, `${t} の filter に未知の軸 "${key}" がある`)
-    }
+    // filter の未知の軸の検査は checkFilterAxes に一本化した
     if (t === "noRestWhenBlocking" && (typeof obj["filter"] !== "object" || obj["filter"] === null)) add(cardId, "noRestWhenBlocking に filter が無い")
     for (const v of Object.values(obj)) checkBlockConstraints(cardId, v, add)
 }
@@ -408,10 +876,7 @@ function checkGrantFilters(cardId: string, node: unknown, add: (cardId: string, 
     if (typeof name === "string" && name in LEGACY_GRANT_FIELDS) {
         for (const f of LEGACY_GRANT_FIELDS[name]!) if (f in obj) add(cardId, `${name} に旧軸 ${f} がある（filter に統合済み。無言で無視される）`)
         if (name === "constraintGrant" && "keywordFilter" in obj && obj["keywordFilter"] !== "clash") add(cardId, "constraintGrant に旧軸 keywordFilter がある（filter.keyword に統合済み。【激突】だけ例外）")
-        const flt = obj["filter"]
-        if (typeof flt === "object" && flt !== null) {
-            for (const key of Object.keys(flt)) if (!VALID_FILTER_KEYS.has(key)) add(cardId, `${name} の filter に未知の軸 "${key}" がある`)
-        }
+        // filter の未知の軸の検査は checkFilterAxes に一本化した
     }
     for (const v of Object.values(obj)) checkGrantFilters(cardId, v, add)
 }
@@ -435,11 +900,11 @@ function checkFieldEventSubjects(cardId: string, node: unknown, add: (cardId: st
         for (const [axis, events] of Object.entries(LEGACY_FIELD_EVENT_AXES)) {
             if (axis in obj && !events.includes(String(obj["event"]))) add(cardId, `fieldEvent(${String(obj["event"])}) に旧軸 ${axis} がある（subjectFilter／partnerFilter に統合済み。無言で無視される）`)
         }
+        // subjectFilter／partnerFilter の未知の軸の検査は checkFilterAxes に一本化した
         for (const name of ["subjectFilter", "partnerFilter"]) {
             const f = obj[name]
             if (f === undefined) continue
             if (typeof f !== "object" || f === null || Array.isArray(f)) add(cardId, `fieldEvent の ${name} がオブジェクトでない`)
-            else for (const key of Object.keys(f)) if (!VALID_FILTER_KEYS.has(key)) add(cardId, `fieldEvent の ${name} に未知の軸 "${key}" がある`)
         }
     }
     for (const v of Object.values(obj)) checkFieldEventSubjects(cardId, v, add)
@@ -459,20 +924,18 @@ function checkConditionFilters(cardId: string, node: unknown, add: (cardId: stri
     }
     const obj = node as Record<string, unknown>
     for (const axis of LEGACY_CONDITION_AXES) if (axis in obj) add(cardId, `条件に旧軸 ${axis} がある（ownSpiritMatches／battleOpponentMatches に統合済み。無言で無視される）`)
+    // ownSpiritMatches／battleOpponentMatches の未知の軸の検査は checkFilterAxes に一本化した
     for (const name of ["ownSpiritMatches", "battleOpponentMatches"]) {
         const f = obj[name]
         if (f === undefined) continue
         if (typeof f !== "object" || f === null || Array.isArray(f)) add(cardId, `条件の ${name} がオブジェクトでない`)
-        else for (const key of Object.keys(f)) if (!VALID_FILTER_KEYS.has(key)) add(cardId, `条件の ${name} に未知の軸 "${key}" がある`)
     }
     if (obj["kind"] === "reviveOnDestroy") {
         for (const axis of LEGACY_REVIVE_AXES) if (axis in obj) add(cardId, `reviveOnDestroy に旧軸 ${axis} がある（filter に統合済み。無言で無視される）`)
         if ("keywordFilter" in obj && obj["keywordFilter"] !== "clash") add(cardId, "reviveOnDestroy に旧軸 keywordFilter がある（filter.keyword に統合済み。【激突】だけ例外）")
+        // filter の未知の軸の検査は checkFilterAxes に一本化した
         const f = obj["filter"]
-        if (f !== undefined) {
-            if (typeof f !== "object" || f === null || Array.isArray(f)) add(cardId, "reviveOnDestroy の filter がオブジェクトでない")
-            else for (const key of Object.keys(f)) if (!VALID_FILTER_KEYS.has(key)) add(cardId, `reviveOnDestroy の filter に未知の軸 "${key}" がある`)
-        }
+        if (f !== undefined && (typeof f !== "object" || f === null || Array.isArray(f))) add(cardId, "reviveOnDestroy の filter がオブジェクトでない")
     }
     if (obj["kind"] === "fieldEvent" && typeof obj["condition"] === "object" && obj["condition"] !== null) {
         for (const axis of LEGACY_FIELD_EVENT_CONDITION_AXES) if (axis in (obj["condition"] as object)) add(cardId, `fieldEvent の condition に旧軸 ${axis} がある（partnerFilter に統合済み。無言で無視される）`)
@@ -483,19 +946,62 @@ function checkConditionFilters(cardId: string, node: unknown, add: (cardId: stri
 // pay の cost/then は判定表（PAYABLE_TYPES）にある type しか実際には解決できない
 // （actions/pay.ts の CHECKERS に無い type は canPayResolve が false を返し不発になる）。
 // カードデータの段階で落とす
-function checkPayActions(cardId: string, node: unknown, add: (cardId: string, message: string) => void): void {
+function checkPayActions(cardId: string, node: unknown, add: (cardId: string, message: string) => void, levels?: { level: number }[]): void {
     if (!node || typeof node !== "object") return
     if (Array.isArray(node)) {
-        for (const x of node) checkPayActions(cardId, x, add)
+        for (const x of node) checkPayActions(cardId, x, add, levels)
         return
     }
     const obj = node as Record<string, unknown>
     if (obj["type"] === "summon" && obj["from"] === "hand" && "chooseEach" in obj) add(cardId, "summon{from:\"hand\"} に実行時専用の内部欄 chooseEach が書かれている（カードデータには書かない）")
+    if ("sourceKeepLevel" in obj) {
+        const lv = obj["sourceKeepLevel"]
+        if (typeof lv !== "number" || !Number.isInteger(lv) || lv < 1) add(cardId, "sourceKeepLevel は1以上の整数で書く")
+        else if (levels !== undefined && !levels.some((l) => l.level === lv)) add(cardId, `sourceKeepLevel ${lv} はこのカードに無い Lv（下限が無言で効かなくなる）`)
+        if ("reserveOnly" in obj) add(cardId, "sourceKeepLevel と reserveOnly は併用できない（reserveOnly が勝ち、下限が無言で消える）")
+    }
+    if (obj["kind"] === "symbolFix" && "symbols" in obj) {
+        // 多色配列固定（BS35 F12）：空配列・単色系や写し系との併用をデータ段階で閉じる
+        const syms = obj["symbols"]
+        const validColors = new Set(["red", "purple", "green", "white", "yellow", "blue"])
+        if (!Array.isArray(syms) || syms.length === 0 || !syms.every((c) => typeof c === "string" && validColors.has(c))) {
+            add(cardId, "symbolFix の symbols は6色の非空配列で書く")
+        }
+        for (const k of ["color", "count", "copyFromSource", "designatedColorOnSummon"]) {
+            if (k in obj) add(cardId, `symbolFix の symbols と ${k} は併用できない`)
+        }
+    }
+    if (obj["kind"] === "symbolFix" && "designatedColorOnSummon" in obj) {
+        // 指定色シンボル（BSC29-014）は召喚の軽減の間だけの形。組み合わせをデータ段階で閉じる
+        if (obj["summonReductionOnly"] !== true) add(cardId, "symbolFix の designatedColorOnSummon は summonReductionOnly と併用する")
+        if (typeof obj["summonedPick"] !== "object" || obj["summonedPick"] === null) add(cardId, "symbolFix の designatedColorOnSummon には summonedPick が要る（どの召喚で指定するか）")
+        if ("color" in obj) add(cardId, "symbolFix の designatedColorOnSummon と color は併用できない（指定色が勝ち、color が無言で消える）")
+        if (typeof obj["count"] !== "number" || !Number.isInteger(obj["count"]) || obj["count"] < 1) add(cardId, "symbolFix の designatedColorOnSummon には count（1以上の整数）が要る")
+    }
+    if (obj["type"] === "removeCores" && typeof obj["soulCore"] === "object" && obj["soulCore"] !== null) {
+        // soulCore は判別共用体（#1608）。書けない組み合わせをデータ段階で落とす
+        const sc = obj["soulCore"] as Record<string, unknown>
+        const to = typeof obj["to"] === "string" ? obj["to"] : "reserve"
+        if ("nonSoulTo" in sc) {
+            if (sc["nonSoulTo"] === to) add(cardId, "removeCores の soulCore.nonSoulTo が to と同じ（振り替えにならない）")
+            if (to !== "reserve" && to !== "trash") add(cardId, "removeCores の soulCore.nonSoulTo は to が reserve／trash のときだけ（[ソウルコア]の行き先がボイド／ライフにはできない）")
+        }
+        if ("exclude" in sc && "nonSoulTo" in sc) add(cardId, "removeCores の soulCore に exclude と nonSoulTo の両方がある（判別共用体のどちらか一方）")
+    }
     if (obj["type"] === "simultaneous") {
         for (const k of ["choosing", "chosenIds"]) if (k in obj) add(cardId, `simultaneous に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
     }
     if (obj["type"] === "directAttack") {
         for (const k of ["designatedId", "confirmed"]) if (k in obj) add(cardId, `directAttack に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
+    }
+    if (obj["type"] === "moveSoulCore") {
+        // 置き先の種別は destKind だけが表す（filter.kinds はネクサスを spirit 側に読むため併記禁止。#1620）
+        const needsDest = obj["to"] === "instance" && obj["target"] !== "self"
+        if (needsDest && obj["destKind"] !== "spirit" && obj["destKind"] !== "spiritOrNexus")
+            add(cardId, 'moveSoulCore to:"instance"（target:"self" 以外）は destKind: "spirit" | "spiritOrNexus" が必須（置き先の種別を効果文どおりに書く）')
+        if (!needsDest && "destKind" in obj) add(cardId, 'moveSoulCore の destKind は to:"instance"（target:"self" 以外）だけに書く')
+        const f = obj["filter"] as Record<string, unknown> | undefined
+        if (f && typeof f === "object" && "kinds" in f) add(cardId, "moveSoulCore の filter に kinds は書けない（置き先の種別は destKind。kinds はネクサスを spirit 側に読む）")
     }
     if (obj["type"] === "coreRemove") add(cardId, "coreRemove は廃止（removeCores に統合済み。docs/design/CORE_UNIFY_REMOVE.md §3）")
     if (obj["kind"] === "step" && "cost" in obj) add(cardId, "step に cost が書かれている（廃止済み。「〜することで」は pay で書く）")
@@ -510,11 +1016,80 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
             }
         }
     }
-    for (const v of Object.values(obj)) checkPayActions(cardId, v, add)
+    for (const v of Object.values(obj)) checkPayActions(cardId, v, add, levels)
+}
+
+// 起動能力の pay は共有判定（shared/rules/payResolve.ts）でボタンとサーバーが同じ答えを出す（#1529 PR2）。
+// cost/then の type が共有範囲外、または Board で読めない形（記録・相手の手札内容・countCounter 等）を
+// 起動 pay に書いたらここで落とす（範囲外を true で素通りさせない）。chooseActionMode の中の pay も見る
+function checkActivatedPaySharedRange(card: CardData, allCards: CardData[], add: (cardId: string, message: string) => void): void {
+    const pays: Extract<EffectAction, { type: "pay" }>[] = []
+    const walk = (node: unknown): void => {
+        if (!node || typeof node !== "object") return
+        if (Array.isArray(node)) {
+            for (const x of node) walk(x)
+            return
+        }
+        const obj = node as Record<string, unknown>
+        if (obj["type"] === "pay") pays.push(node as Extract<EffectAction, { type: "pay" }>)
+        for (const v of Object.values(obj)) walk(v)
+    }
+    for (const e of card.effects) {
+        if (e.kind === "activated") walk(e.action)
+    }
+    for (const pay of pays) {
+        const reason = activatedPayUnsupportedReason(pay)
+        if (reason !== null) add(card.cardId, reason)
+        // 召喚候補の召喚条件カウンタが共有で数えられない形だと、ボタンとサーバーで答えが割れる。
+        // 候補になりうるカード（系統・名前・チームの絞りを通るもの）にそういう条件があれば落とす
+        const summons: Extract<EffectAction, { type: "summon"; from: "hand" }>[] = []
+        const collect = (node: unknown): void => {
+            if (!node || typeof node !== "object") return
+            if (Array.isArray(node)) {
+                for (const x of node) collect(x)
+                return
+            }
+            const obj = node as Record<string, unknown>
+            if (obj["type"] === "summon" && obj["from"] === "hand") summons.push(node as Extract<EffectAction, { type: "summon"; from: "hand" }>)
+            for (const v of Object.values(obj)) collect(v)
+        }
+        collect(pay.then)
+        for (const summon of summons) {
+            const families = summon.familyFilter === undefined ? undefined : [summon.familyFilter].flat()
+            const names = summon.nameIncludes === undefined ? undefined : [summon.nameIncludes].flat()
+            const pick = summon.pick as { family?: string | string[]; team?: string | string[]; cardType?: string | string[] } | undefined
+            const pickFamilies = pick?.family === undefined ? undefined : [pick.family].flat()
+            const pickTeams = pick?.team === undefined ? undefined : [pick.team].flat()
+            for (const cand of allCards) {
+                if (cand.summonCondition === undefined) continue
+                if (families !== undefined && !families.some((f) => cand.family.includes(f))) continue
+                if (names !== undefined && !names.some((n) => cand.name.includes(n))) continue
+                if (pickFamilies !== undefined && !pickFamilies.some((f) => cand.family.includes(f))) continue
+                if (pickTeams !== undefined && !pickTeams.some((t) => (cand.team ?? []).includes(t))) continue
+                let unsupported = false
+                const scanCond = (node: unknown): void => {
+                    if (!node || typeof node !== "object") return
+                    if (Array.isArray(node)) {
+                        for (const x of node) scanCond(x)
+                        return
+                    }
+                    const obj = node as Record<string, unknown>
+                    if ("count" in obj && !summonConditionCounterSupported(obj["count"] as never)) unsupported = true
+                    for (const v of Object.values(obj)) scanCond(v)
+                }
+                scanCond(cand.summonCondition)
+                if (unsupported) {
+                    add(card.cardId, `起動 pay の召喚候補 ${cand.cardId} の召喚条件に共有判定で数えられないカウンタがある（#1529）`)
+                }
+            }
+        }
+    }
 }
 
 // timedEffect の BP の「〜1体につき」は判定のたびに共有層で数え直す。共有層で数えられない数え方は
-// 実行時に解決時固定へ落ちるので、可変のつもりで書いたものはここで落とす（固定にしたいなら countOnce を書く）
+// 実行時に解決時固定へ落ちるので、可変のつもりで書いたものはここで落とす（固定にしたいなら countOnce を書く）。
+// "uTriggerHits" は例外：Uトリガーの解決時に withUTriggerHits が amount へ畳んで置くので、
+// 置かれた記録に amountCounter は残らない（BS30-046-2）
 function checkTimedCounters(cardId: string, node: unknown, add: (cardId: string, message: string) => void): void {
     if (!node || typeof node !== "object") return
     if (Array.isArray(node)) {
@@ -523,9 +1098,13 @@ function checkTimedCounters(cardId: string, node: unknown, add: (cardId: string,
     }
     const obj = node as Record<string, unknown>
     if (obj["type"] === "timedEffect") {
-        for (const c of (obj["content"] as Record<string, unknown>[] | undefined) ?? []) {
+        const contents = (obj["content"] as Record<string, unknown>[] | undefined) ?? []
+        if (contents.some((c) => c["type"] === "symbolAddFromOwn") && (obj["target"] !== "self" || obj["all"] === true || contents.length !== 1)) {
+            add(cardId, "timedEffect の symbolAddFromOwn は target:\"self\" で、content はそれ1つだけにする（ハンドラはこの形しか解決しない）")
+        }
+        for (const c of contents) {
             const counter = c["amountCounter"] as EffectCounter | undefined
-            if (c["type"] === "bp" && counter !== undefined && c["countOnce"] !== true && !isAllowedRuleCounter(counter) && !(typeof counter === "object" && "lastTargetBp" in counter)) {
+            if (c["type"] === "bp" && counter !== undefined && counter !== "uTriggerHits" && counter !== "imajinPartnerBp" && c["countOnce"] !== true && !isAllowedRuleCounter(counter) && !(typeof counter === "object" && "lastTargetBp" in counter)) {
                 add(cardId, `timedEffect の BP の数え方 ${JSON.stringify(counter)} は共有層で数え直せない（shared/rules.ts の countAuraCounter に足すか、countOnce を書く）`)
             }
         }
@@ -533,13 +1112,676 @@ function checkTimedCounters(cardId: string, node: unknown, add: (cardId: string,
     for (const v of Object.values(obj)) checkTimedCounters(cardId, v, add)
 }
 
+
+// 起導（BS32）の検査。
+// - via:"kido" はセット中のSバーストを発動させる形（from:"set"）だけ。then を持つときは
+//   thenLevels（後続が発揮できる発生源のLv）がエントリの levels と一致すること（Q952・Q954）。
+// - if の条件 burstActivatedVia は、バースト効果の解決前に withBurstActivatedVia が降りる範囲
+//   （burst エントリの action の sequence／simultaneous／if／chooseActionMode の中）だけに書ける。
+//   範囲外（pay の then 等）に書くと起導で発動しても黙って偽になるので落とす
+function checkKidoEffects(c: CardData, add: (cardId: string, message: string) => void): void {
+    for (const e of c.effects as { id?: string; kind?: string; levels?: unknown; action?: unknown }[]) {
+        const walkActivate = (node: unknown): void => {
+            if (!node || typeof node !== "object") return
+            if (Array.isArray(node)) { for (const x of node) walkActivate(x); return }
+            const obj = node as Record<string, unknown>
+            if (obj["type"] === "activateBurstIgnoringCondition" && ("via" in obj || "thenLevels" in obj)) {
+                if (obj["via"] !== "kido") add(c.cardId, `${e.id ?? e.kind} の activateBurstIgnoringCondition に thenLevels があるのに via:"kido" が無い`)
+                if (obj["from"] !== "set") add(c.cardId, `${e.id ?? e.kind} の via:"kido" は from:"set" だけ（セット中のSバーストだけ発動できる。Q950）`)
+                if ("then" in obj) {
+                    const levels = Array.isArray(e.levels) ? e.levels : null
+                    const thenLevels = obj["thenLevels"]
+                    if (!Array.isArray(thenLevels) || levels === null || thenLevels.length !== levels.length || thenLevels.some((lv, i) => lv !== levels[i])) {
+                        add(c.cardId, `${e.id ?? e.kind} の thenLevels がエントリの levels と一致しない（後続「そのバースト発動後、〜」の発生源判定。Q952・Q954）`)
+                    }
+                } else if ("thenLevels" in obj) {
+                    add(c.cardId, `${e.id ?? e.kind} の activateBurstIgnoringCondition に then が無いのに thenLevels がある`)
+                }
+            }
+            for (const v of Object.values(obj)) walkActivate(v)
+        }
+        walkActivate(e)
+        const walkVia = (node: unknown, allowed: boolean): void => {
+            if (!node || typeof node !== "object") return
+            if (Array.isArray(node)) { for (const x of node) walkVia(x, allowed); return }
+            const obj = node as Record<string, unknown>
+            if ("burstActivatedVia" in obj && !allowed) {
+                add(c.cardId, `${e.id ?? e.kind} の burstActivatedVia が withBurstActivatedVia の降りる範囲の外にある（burst の action の sequence／simultaneous／if／chooseActionMode の中だけ。範囲外は黙って偽になる）`)
+            }
+            for (const [key, value] of Object.entries(obj)) {
+                let child = false
+                if (!allowed) {
+                    child =
+                        (e.kind === "burst" && obj === (e as unknown) && key === "action") ||
+                        (e.kind === "fieldEvent" && (e as { event?: string }).event === "ownBurstActivated" && obj === (e as unknown) && key === "condition")
+                } else if (obj["type"] === "sequence" || obj["type"] === "simultaneous") {
+                    child = key === "actions"
+                } else if (obj["type"] === "if") {
+                    child = key === "cond" || key === "then" || key === "else"
+                } else if (obj["type"] === "chooseActionMode") {
+                    child = key === "modes"
+                } else if (typeof obj["label"] === "string" && Array.isArray(obj["actions"])) {
+                    child = key === "actions"
+                } else if ("allOf" in obj || "anyOf" in obj) {
+                    child = key === "allOf" || key === "anyOf"
+                }
+                walkVia(value, child)
+            }
+        }
+        walkVia(e, false)
+        const walkBurstDestroyed = (node: unknown, allowed: boolean): void => {
+            if (!node || typeof node !== "object") return
+            if (Array.isArray(node)) { for (const x of node) walkBurstDestroyed(x, allowed); return }
+            const obj = node as Record<string, unknown>
+            if ("burstDestroyed" in obj && !allowed) {
+                add(c.cardId, `${e.id ?? e.kind} の burstDestroyed が withBurstDestroyed の降りる範囲の外にある（burst の condition または action の sequence／simultaneous／if／chooseActionMode の中だけ）`)
+            }
+            for (const [key, value] of Object.entries(obj)) {
+                let child = false
+                if (!allowed) {
+                    child = e.kind === "burst" && obj === (e as unknown) && (key === "action" || key === "condition")
+                } else if (obj["type"] === "sequence" || obj["type"] === "simultaneous") {
+                    child = key === "actions"
+                } else if (obj["type"] === "if") {
+                    child = key === "cond" || key === "then" || key === "else"
+                } else if (obj["type"] === "chooseActionMode") {
+                    child = key === "modes"
+                } else if (typeof obj["label"] === "string" && Array.isArray(obj["actions"])) {
+                    child = key === "actions"
+                } else if ("allOf" in obj || "anyOf" in obj) {
+                    child = key === "allOf" || key === "anyOf"
+                }
+                walkBurstDestroyed(value, child)
+            }
+        }
+        walkBurstDestroyed(e, false)
+    }
+}
+
+
+// kind:"burst" の event はバースト条件として書ける出来事（BURST_EVENTS）だけ。
+// 誘発側の名前（ownLifeLost 等）を書くと、バースト判定と一致せず無言で発動しなくなる
+// （#1261 フォースクローク）。JSON は型検査（BurstEvent）を通らないのでここで落とす。
+// 同じ集合を指す軸（byEvent／burstEvent／noBurstActivationByEvent の events）も一緒に見る
+function checkBurstEventValues(c: CardData, add: (cardId: string, message: string) => void): void {
+    const allowed = new Set<string>(BURST_EVENTS)
+    const check = (where: string, value: unknown): void => {
+        if (typeof value === "string" && !allowed.has(value)) {
+            add(c.cardId, `${where} の "${value}" はバースト条件として書けない出来事（許可: ${BURST_EVENTS.join(" / ")}）`)
+        }
+    }
+    const walk = (node: unknown): void => {
+        if (Array.isArray(node)) {
+            node.forEach(walk)
+            return
+        }
+        if (node === null || typeof node !== "object") return
+        const obj = node as Record<string, unknown>
+        if (obj.kind === "burst") {
+            check(`${String(obj.id ?? "burst")} の event`, obj.event)
+            // event 専用軸（BURST_EVENT_AXES）を対象外の event に書くと、制限が無言で消える／
+            // 一度も発動しなくなる。alsoOnVanishByOpponent は byOpponentEffectOnly の内側でしか
+            // 読まれないため、単独で書くと死に軸になる
+            if (typeof obj.event === "string" && allowed.has(obj.event)) {
+                for (const [axis, events] of Object.entries(BURST_EVENT_AXES)) {
+                    if (axis in obj && !(events as readonly string[]).includes(obj.event)) {
+                        add(c.cardId, `${String(obj.id ?? "burst")} の ${axis} は event:"${obj.event}" には書けない（書けるのは ${events.join(" / ")} のみ。対象外では無言で無視される）`)
+                    }
+                }
+            }
+            if ("alsoOnVanishByOpponent" in obj && obj.byOpponentEffectOnly !== true) {
+                add(c.cardId, `${String(obj.id ?? "burst")} の alsoOnVanishByOpponent は byOpponentEffectOnly と併用しないと読まれない（死に軸）`)
+            }
+        }
+        if (obj.type === "noBurstActivation" && "byEvent" in obj) check("byEvent", obj.byEvent)
+        if ("burstEvent" in obj) check("burstEvent", obj.burstEvent)
+        if (obj.type === "noBurstActivationByEvent" && Array.isArray(obj.events)) {
+            obj.events.forEach((v) => check("noBurstActivationByEvent の events", v))
+        }
+        Object.values(obj).forEach(walk)
+    }
+    walk(c.effects)
+}
+
+// キーワード付与の形（KEYWORD_GRANT_FORMS。shared/rules/level.ts）の検査。
+// 付与はラベルを与えるだけなので、実挙動の置き場が素持ちカードの個別記述なのに
+// ラベルだけ付与すると無言で発揮しない（#1274 クイン・メドゥークの【呪滅撃】）。
+// paired は同じカードに実挙動のペア（effectGrant の granted.keywordBody 一致、
+// keywordBody 無しの effectGrant、hyoheki の effectEntryGrant magicNegate）が要る。
+// shinGekitotsu のペアは opponentMustBlock（shinGekitotsu:true）。
+// 期間つき付与（timedContent の type:"keyword"）も同じ表で見る（形が違うものは
+// TIMED_KEYWORD_GRANT_FORMS で上書き。kyoshu は期間付与だけ単独で効く）
+function checkKeywordGrantForms(c: CardData, add: (cardId: string, message: string) => void): void {
+    const effects = c.effects as unknown as Record<string, unknown>[]
+    const hasPair = (keyword: string): boolean => {
+        if (keyword === "shinGekitotsu") {
+            let found = false
+            const walk = (node: unknown): void => {
+                if (Array.isArray(node)) {
+                    node.forEach(walk)
+                    return
+                }
+                if (node === null || typeof node !== "object") return
+                const obj = node as Record<string, unknown>
+                if (obj.type === "opponentMustBlock" && obj.shinGekitotsu === true) found = true
+                if (obj.kind === "mustBlockGrant" && obj.shinGekitotsu === true) found = true
+                Object.values(obj).forEach(walk)
+            }
+            walk(effects)
+            return found
+        }
+        return effects.some((e) => {
+            const granted = e.granted as Record<string, unknown> | undefined
+            if (e.kind === "effectGrant") {
+                return granted?.keywordBody === keyword || granted?.keywordBody === undefined
+            }
+            if (e.kind === "effectEntryGrant") {
+                return keyword === "hyoheki" && granted?.kind === "magicNegate"
+            }
+            return false
+        })
+    }
+    const check = (where: string, keyword: unknown, form: string | undefined): void => {
+        if (typeof keyword !== "string") return
+        if (form === undefined) {
+            add(c.cardId, `${where} の keyword:"${keyword}" は KEYWORD_GRANT_FORMS に無い（実挙動の置き場を決めて分類すること）`)
+            return
+        }
+        if (form === "labelOnly") {
+            add(c.cardId, `${where} の keyword:"${keyword}" は参照専用で付与しても発揮しない（KEYWORD_GRANT_FORMS で labelOnly。実挙動をエンジン側判定かペア付与に寄せること）`)
+            return
+        }
+        if (form === "paired" && !hasPair(keyword)) {
+            add(c.cardId, `${where} の keyword:"${keyword}" は実挙動のペア（effectGrant の granted.keywordBody:"${keyword}" 等）が同じカードに無いと発揮しない（KEYWORD_GRANT_FORMS で paired）`)
+        }
+    }
+    for (const e of effects) {
+        if (e.kind === "keywordGrant") {
+            check(`${String(e.id ?? "keywordGrant")}`, e.keyword, KEYWORD_GRANT_FORMS[e.keyword as keyof typeof KEYWORD_GRANT_FORMS])
+        }
+    }
+    const walkTimed = (node: unknown): void => {
+        if (Array.isArray(node)) {
+            node.forEach(walkTimed)
+            return
+        }
+        if (node === null || typeof node !== "object") return
+        const obj = node as Record<string, unknown>
+        if (obj.type === "keyword" && typeof obj.keyword === "string") {
+            const kw = obj.keyword as keyof typeof KEYWORD_GRANT_FORMS
+            check("timedContent keyword", obj.keyword, TIMED_KEYWORD_GRANT_FORMS[kw] ?? KEYWORD_GRANT_FORMS[kw])
+        }
+        Object.values(obj).forEach(walkTimed)
+    }
+    walkTimed(effects)
+}
+
+// kind:"keyword"／kind:"keywordGrant"／期間つき付与（timedContent type:"keyword"）の
+// キーワード専用軸の検査（#1268 項目8）。対象外キーワードに専用軸を書くと読み手が読まず、
+// 制限が無言で消える／必須軸の書き忘れで一度も発揮しない。許可表は型ファイル側
+// （types/keyword.ts）が実体で、ここは突き合わせだけを行う
+function checkKeywordEntryAxes(c: CardData, add: (cardId: string, message: string) => void): void {
+    const checkAxes = (
+        where: string,
+        keyword: string,
+        obj: Record<string, unknown>,
+        common: readonly string[],
+        spec: KeywordEntryAxes | undefined,
+        tableHasKeyword: boolean,
+    ): void => {
+        if (!tableHasKeyword) {
+            add(c.cardId, `${where} の keyword:"${keyword}" は専用軸の許可表（types/keyword.ts）に無い。実挙動の読み手を用意して表へ追加すること`)
+            return
+        }
+        const allowed = new Set([...common, ...(spec?.axes ?? []), "id", "kind", "keyword", "levels", "type"])
+        for (const key of Object.keys(obj)) {
+            if (!allowed.has(key)) {
+                add(c.cardId, `${where} の ${key} は keyword:"${keyword}" には書けない軸（読み手が読まず無言で無視される）`)
+            }
+        }
+        for (const axis of spec?.required ?? []) {
+            if (!(axis in obj)) add(c.cardId, `${where} は keyword:"${keyword}" に必須の ${axis} が無い（発揮しない）`)
+        }
+        for (const axis of spec?.requiredUnlessOutsideFieldOnly ?? []) {
+            if (!(axis in obj) && obj.outsideFieldOnly !== true) {
+                add(c.cardId, `${where} は keyword:"${keyword}" に必須の ${axis} が無い（outsideFieldOnly の宣言でない限り発揮しない）`)
+            }
+        }
+        for (const group of spec?.exactlyOneOf ?? []) {
+            const present = group.filter((axis) => axis in obj)
+            if (present.length !== 1) {
+                add(c.cardId, `${where} は keyword:"${keyword}" で ${group.join(" / ")} のちょうど1つを書くこと（現在: ${present.length === 0 ? "なし" : present.join(" + ")}）`)
+            }
+        }
+        for (const [axis, needs] of Object.entries(spec?.requires ?? {})) {
+            if (axis in obj && !(needs in obj)) {
+                add(c.cardId, `${where} の ${axis} は ${needs} と併用しないと読まれない（死に軸）`)
+            }
+        }
+        if (spec?.colorsFromValues && typeof obj.colorsFrom === "string" && !spec.colorsFromValues.includes(obj.colorsFrom)) {
+            add(c.cardId, `${where} の colorsFrom:"${obj.colorsFrom}" は keyword:"${keyword}" では読まれない（書けるのは ${spec.colorsFromValues.join(" / ")} のみ）`)
+        }
+    }
+    const walk = (node: unknown): void => {
+        if (Array.isArray(node)) {
+            node.forEach(walk)
+            return
+        }
+        if (node === null || typeof node !== "object") return
+        const obj = node as Record<string, unknown>
+        if (obj.kind === "keyword" && typeof obj.keyword === "string") {
+            const spec = KEYWORD_ENTRY_AXES[obj.keyword as keyof typeof KEYWORD_ENTRY_AXES]
+            checkAxes(`${String(obj.id ?? "keyword")}（kind:"keyword"）`, obj.keyword, obj, KEYWORD_ENTRY_COMMON_AXES, spec, spec !== undefined)
+        }
+        if (obj.kind === "keywordGrant" && typeof obj.keyword === "string") {
+            // 付与の形（ラベルだけで効くか）は KEYWORD_GRANT_FORMS の検査が見る。ここは軸だけ
+            const spec = KEYWORD_GRANT_AXES[obj.keyword as keyof typeof KEYWORD_GRANT_AXES]
+            checkAxes(`${String(obj.id ?? "keywordGrant")}（kind:"keywordGrant"）`, obj.keyword, obj, KEYWORD_GRANT_COMMON_AXES, spec, true)
+        }
+        if (obj.type === "keyword" && typeof obj.keyword === "string") {
+            const spec = TIMED_KEYWORD_AXES[obj.keyword as keyof typeof TIMED_KEYWORD_AXES]
+            checkAxes(`期間つき付与（type:"keyword"）`, obj.keyword, obj, [], spec, true)
+        }
+        Object.values(obj).forEach(walk)
+    }
+    walk(c.effects)
+}
+
+// kind:"reviveOnDestroy" の scope×軸の検査（#1268 項目10）。読み手（logic/revive.ts）は
+// scope ごとに経路が分かれ、対象外 scope の軸は制限が無言で消えて発火する（fail-open）か
+// 無視される。許可表は型ファイル側（types/effectDefTrigger.ts）が実体
+function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: string) => void): void {
+    const walk = (node: unknown): void => {
+        if (Array.isArray(node)) {
+            node.forEach(walk)
+            return
+        }
+        if (node === null || typeof node !== "object") return
+        const obj = node as Record<string, unknown>
+        if (obj.kind === "reviveOnDestroy") {
+            const where = String(obj.id ?? "reviveOnDestroy")
+            const scope = obj.scope as ReviveOnDestroyScope
+            const scopeAxes = REVIVE_ON_DESTROY_SCOPE_AXES[scope]
+            if (scopeAxes === undefined) {
+                add(c.cardId, `${where} の scope:"${String(obj.scope)}" は未知の scope（読み手の経路が無い）`)
+            } else {
+                const allowed = new Set([...scopeAxes, "id", "kind", "levels", "scope", "when", "cost", "revived"])
+                for (const key of Object.keys(obj)) {
+                    if (!allowed.has(key)) {
+                        add(c.cardId, `${where} の ${key} は scope:"${scope}" には書けない軸（読み手が読まず、制限が無言で消える／無視される）`)
+                    }
+                }
+                // グループ復活の3形は併用しない（読み手は先に当たった形で解決する）
+                const groupForms = ["perDestroyed", "pickMany", "reviveGroupAll"].filter((axis) => axis in obj)
+                if (groupForms.length > 1) {
+                    add(c.cardId, `${where} は ${groupForms.join(" + ")} を併用できない（同時破壊の扱いは1形だけ）`)
+                }
+                if ("returnOnly" in obj && !("alsoOnReturn" in obj)) {
+                    add(c.cardId, `${where} の returnOnly は alsoOnReturn と併用しないと読まれない（死に軸）`)
+                }
+                if ("returnOnly" in obj && ("cost" in obj || "optional" in obj)) {
+                    add(c.cardId, `${where} の returnOnly は cost・optional と併用できない（戻る経路では読まれない）`)
+                }
+                if ("onVanishByOpponent" in obj) {
+                    const when = (obj.when ?? {}) as Record<string, unknown>
+                    if (Object.keys(when).length > 0) {
+                        add(c.cardId, `${where} の onVanishByOpponent は when を使わない（消滅の条件は相手の効果であることだけ）`)
+                    }
+                }
+                // when の軸
+                const when = (obj.when ?? {}) as Record<string, unknown>
+                for (const key of Object.keys(when)) {
+                    if (!(REVIVE_ON_DESTROY_WHEN_AXES as readonly string[]).includes(key)) {
+                        add(c.cardId, `${where} の when.${key} は未知の軸（条件が無言で消える）`)
+                    }
+                }
+                if ("opponentEffectSourceTypes" in when && !when.byOpponentEffect) {
+                    add(c.cardId, `${where} の when.opponentEffectSourceTypes は byOpponentEffect と併用しないと読まれない（死に軸）`)
+                }
+                // revived の軸
+                const revived = (obj.revived ?? {}) as Record<string, unknown>
+                for (const key of Object.keys(revived)) {
+                    if (!(REVIVE_ON_DESTROY_REVIVED_AXES as readonly string[]).includes(key)) {
+                        add(c.cardId, `${where} の revived.${key} は未知の軸（無言で無視される）`)
+                    }
+                }
+                if ("braveStay" in revived && !("toHand" in revived) && !("handOrDeckTop" in revived)) {
+                    add(c.cardId, `${where} の revived.braveStay は toHand / handOrDeckTop と併用しないと読まれない（死に軸）`)
+                }
+                // cost の軸・併用
+                const cost = (obj.cost ?? {}) as Record<string, unknown>
+                const costKeys = Object.keys(cost)
+                for (const key of costKeys) {
+                    if (!(REVIVE_ON_DESTROY_COST_AXES as readonly string[]).includes(key) && !(key in REVIVE_ON_DESTROY_COST_MODIFIERS)) {
+                        add(c.cardId, `${where} の cost.${key} は未知の軸（コストが無言で消える）`)
+                    }
+                }
+                for (const [axis, needs] of Object.entries(REVIVE_ON_DESTROY_COST_MODIFIERS)) {
+                    if (axis in cost && !(needs in cost)) {
+                        add(c.cardId, `${where} の cost.${axis} は cost.${needs} と併用しないと読まれない（死に軸）`)
+                    }
+                }
+                if ("pickMany" in obj && "alsoFromTegamoto" in cost) {
+                    add(c.cardId, `${where} は pickMany と cost.alsoFromTegamoto を併用できない`)
+                }
+                if ("exhaustOwnFamilyOne" in cost && "exhaustOwnSameFamilyOne" in cost) {
+                    add(c.cardId, `${where} は cost.exhaustOwnFamilyOne と cost.exhaustOwnSameFamilyOne を併用できない（後者は無言で無視される）`)
+                }
+                // 本軸は最大1つ（exhaustOwn* の3表記は同じスロット）。applyCost は先頭の1つだけ払う
+                const mainAxes = costKeys.filter((key) => (REVIVE_ON_DESTROY_COST_AXES as readonly string[]).includes(key))
+                const slots = new Set(mainAxes.map((key) => (key.startsWith("exhaustOwn") ? "exhaustOwn*" : key)))
+                if (slots.size > 1) {
+                    add(c.cardId, `${where} の cost は本軸を1つだけ書くこと（現在: ${mainAxes.join(" + ")}。2つ目以降は払われない）`)
+                }
+                if (scope === "opponentAll" && costKeys.length > 0) {
+                    add(c.cardId, `${where} は scope:"opponentAll" に cost を書けない（支払者が破壊された側になってしまう）`)
+                }
+                if (scope === "ownNexus") {
+                    if (Object.keys(when).length > 0) {
+                        add(c.cardId, `${where} は scope:"ownNexus" に when を書けない（固定実装で読まれない）`)
+                    }
+                    if (!(costKeys.length === 1 && costKeys[0] === "exhaustSelf")) {
+                        add(c.cardId, `${where} は scope:"ownNexus" の cost が exhaustSelf のみでなければならない（発生源の疲労だけが読まれる）`)
+                    }
+                    if (!(Object.keys(revived).length === 1 && revived.rested === true)) {
+                        add(c.cardId, `${where} は scope:"ownNexus" の revived が {rested:true} のみでなければならない（固定実装で疲労状態で残る）`)
+                    }
+                }
+            }
+        }
+        Object.values(obj).forEach(walk)
+    }
+    walk(c.effects)
+}
+
+// ---- 「書けないものが書けてしまう」軸の検査（burst event の #1262 の横展開）----
+// 型は絞れているのに JSON が型検査の外で、誤記が無言で不発になる軸を、
+// 型側の宣言を正として突き合わせる。許可集合をここに手写しすると型の追加に追随できないため、
+// 型ファイルから読む（VALID_FILTER_KEYS と同じ方式）
+
+// 判別 union（ConstraintDef 等）の type リテラルを型ファイルから抽出する。
+// 別ファイルの型をそのまま部品にする部材（CantRefreshDef 等）と Extract<...> は名前で引く
+function unionTypeLiterals(file: string, typeName: string): Set<string> {
+    const src = fs.readFileSync(path.resolve(__dirname, "..", file), "utf-8")
+    const at = src.indexOf(`export type ${typeName} =`)
+    if (at === -1) throw new Error(`validate-cards: ${file} に ${typeName} の宣言が見つかりません`)
+    const rest = src.slice(at)
+    const end = rest.indexOf("\nexport ", 1)
+    const body = end === -1 ? rest : rest.slice(0, end)
+    const out = new Set<string>([...body.matchAll(/\|\s*\(?\{\s*type:\s*"(\w+)"/g)].map((m) => m[1]!))
+    if (/\|\s*CantRefreshDef\b/.test(body)) out.add("cantRefresh")
+    if (/\|\s*LifeGuardDef\b/.test(body)) out.add("lifeGuard")
+    for (const m of body.matchAll(/Extract<\w+,\s*\{\s*type:\s*"(\w+)"/g)) out.add(m[1]!)
+    if (out.size === 0) throw new Error(`validate-cards: ${typeName} から type リテラルを抽出できませんでした`)
+    return out
+}
+
+const VALID_CONSTRAINT_TYPES = unionTypeLiterals("server/src/types/constraintDef.ts", "ConstraintDef")
+const VALID_GLOBAL_CONSTRAINT_TYPES = unionTypeLiterals("server/src/types/globalConstraint.ts", "GlobalConstraintDef")
+const VALID_TIMED_CONTENT_TYPES = unionTypeLiterals("server/src/types/timedContent.ts", "TimedContent")
+const VALID_PLAYER_RULE_TYPES = unionTypeLiterals("server/src/type.ts", "PlayerRuleDef")
+
+// CardPick の軸名を型宣言から抽出する（入れ子の { min?: number } 等は軸ではないので深さ1だけ見る）
+const VALID_PICK_KEYS = (() => {
+    const src = fs.readFileSync(path.resolve(__dirname, "..", "server", "src", "types", "cardPick.ts"), "utf-8")
+    const at = src.indexOf("export type CardPick = {")
+    if (at === -1) throw new Error("validate-cards: types/cardPick.ts に CardPick の宣言が見つかりません")
+    const body = src.slice(at)
+    const out = new Set<string>()
+    let depth = 0
+    for (const m of body.matchAll(/([{}])|(\w+)\??:/g)) {
+        if (m[1] === "{") depth++
+        else if (m[1] === "}") {
+            depth--
+            if (depth === 0) break
+        } else if (depth === 1) out.add(m[2]!)
+    }
+    if (out.size === 0) throw new Error("validate-cards: CardPick から軸名を抽出できませんでした")
+    return out
+})()
+
+// CardPick を受け取る欄の名前（型の宣言から洗ったもの。filter は
+// activateBurstIgnoringCondition のときだけ CardPick で、通常は TargetFilter）
+const PICK_FIELD_NAMES = new Set([
+    "pick", "picks", "milledPick", "magicPick", "hitCardPick", "placedPick",
+    "guardIfHitCard", "summonedPick", "destroySelfIf", "until",
+    "last", "lastAll", "ownMagicUsedThisTurn", "uTriggerHitCard",
+    "lastMilled", "ownTrashCards", "ownTegamotoCards", "ownFieldMagics", "ownTrash",
+])
+
+function checkPickObject(
+    cardId: string,
+    effectId: string,
+    field: string,
+    pick: Record<string, unknown>,
+    add: (cardId: string, message: string) => void,
+): void {
+    for (const key of Object.keys(pick)) {
+        if (!VALID_PICK_KEYS.has(key)) {
+            add(cardId, `${effectId} の ${field} に未知の軸 "${key}" がある（CardPick に無いキーは無言で無視され、絞り込みが消える）`)
+        }
+    }
+    const checkEnum = (axis: string, allowed: Set<string>): void => {
+        const v = pick[axis]
+        if (v === undefined) return
+        for (const x of Array.isArray(v) ? v : [v]) {
+            if (typeof x !== "string" || !allowed.has(x)) {
+                add(cardId, `${effectId} の ${field}.${axis} の "${String(x)}" は書けない値（読み手と一致せず、候補が無言で0枚になる）`)
+            }
+        }
+    }
+    checkEnum("cardType", VALID_TYPES)
+    checkEnum("color", VALID_COLORS)
+    checkEnum("keyword", VALID_KEYWORDS)
+    checkEnum("keywordExclude", VALID_KEYWORDS)
+    checkEnum("hasTrigger", VALID_TRIGGERS)
+    // burstEvent は checkBurstEventValues が全位置で見る
+    if (pick["declared"] !== undefined && pick["declared"] !== "match") {
+        add(cardId, `${effectId} の ${field}.declared は "match" のみ（"${String(pick["declared"])}" は無言で無視される）`)
+    }
+    const cost = pick["cost"]
+    if (cost !== undefined && typeof cost !== "number") {
+        if (typeof cost !== "object" || cost === null || Array.isArray(cost)) {
+            add(cardId, `${effectId} の ${field}.cost は数値か {min,max} のみ`)
+        } else {
+            for (const key of Object.keys(cost)) {
+                if (key !== "min" && key !== "max") {
+                    add(cardId, `${effectId} の ${field}.cost に未知の軸 "${key}" がある（matchesPick は min/max しか読まないため、コストの絞り込みが無言で消える）`)
+                }
+            }
+        }
+    }
+    const anyOf = pick["anyOf"]
+    if (Array.isArray(anyOf)) {
+        for (const el of anyOf) {
+            if (el && typeof el === "object") checkPickObject(cardId, effectId, `${field}.anyOf`, el as Record<string, unknown>, add)
+        }
+    }
+}
+
+// fieldEvent の event・内側判別子 type・CardPick の軸をまとめて照らす。
+// 廃止 type のブラックリスト（checkBlockConstraints）は移行先を案内する役目で残し、
+// そちらで案内済みの名前はここでは重ねて落とさない
+const RETIRED_INNER_TYPES = new Set([
+    ...RETIRED_REFRESH_TYPES, ...REMOVED_LIFE_GUARD_TYPES, ...REMOVED_CORE_PROTECT_TYPES,
+    "noBounceByEffect", "allSpiritsCantBounce",
+    "noDeckMillInMain", "noDeckMillByOpponent", "noDeckMillForPid", "noDeckMillByOpponentForPid",
+    "noRestWhenBlockingColor", "noRestWhenBlockingCost", "noRestWhenBlockingWithoutKeyword",
+])
+
+function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: string) => void): void {
+    const checkType = (effectId: string, where: string, value: unknown, allowed: Set<string>): void => {
+        if (typeof value !== "string" || !allowed.has(value)) {
+            if (typeof value === "string" && RETIRED_INNER_TYPES.has(value)) return
+            add(c.cardId, `${effectId} の ${where} の type "${String(value)}" は型に無い（読み手の分岐に当たらず、制約・内容が無言で消える）`)
+        }
+    }
+    const walk = (node: unknown, effectId: string): void => {
+        if (!node || typeof node !== "object") return
+        if (Array.isArray(node)) {
+            for (const x of node) walk(x, effectId)
+            return
+        }
+        const obj = node as Record<string, unknown>
+        if (typeof obj["id"] === "string" && typeof obj["kind"] === "string") effectId = obj["id"]
+        const kind = obj["kind"]
+        if (kind === "fieldEvent") {
+            const ev = obj["event"]
+            if (typeof ev !== "string" || !(FIELD_EVENTS as readonly string[]).includes(ev)) {
+                add(c.cardId, `${effectId} の fieldEvent の event "${String(ev)}" は FieldEvent に無い（発火点と一致せず、無言で一度も発火しない）`)
+            }
+        }
+        if ((kind === "constraint" || kind === "constraintGrant") && obj["constraint"] && typeof obj["constraint"] === "object") {
+            checkType(effectId, `${kind}.constraint`, (obj["constraint"] as Record<string, unknown>)["type"], VALID_CONSTRAINT_TYPES)
+        }
+        if (kind === "globalConstraint" && obj["constraint"] && typeof obj["constraint"] === "object") {
+            checkType(effectId, "globalConstraint.constraint", (obj["constraint"] as Record<string, unknown>)["type"], VALID_GLOBAL_CONSTRAINT_TYPES)
+        }
+        if (kind === "constraintSuppression") {
+            checkType(effectId, "constraintSuppression.constraintType", obj["constraintType"], VALID_CONSTRAINT_TYPES)
+        }
+        if (obj["type"] === "directAttack" && obj["constraint"] && typeof obj["constraint"] === "object") {
+            checkType(effectId, "directAttack.constraint", (obj["constraint"] as Record<string, unknown>)["type"], VALID_CONSTRAINT_TYPES)
+        }
+        if (obj["type"] === "timedEffect" && Array.isArray(obj["content"])) {
+            for (const x of obj["content"]) {
+                if (!x || typeof x !== "object") continue
+                const content = x as Record<string, unknown>
+                checkType(effectId, "timedEffect.content", content["type"], VALID_TIMED_CONTENT_TYPES)
+                if (content["type"] === "playerRule" && content["rule"] && typeof content["rule"] === "object") {
+                    checkType(effectId, "playerRule.rule", (content["rule"] as Record<string, unknown>)["type"], VALID_PLAYER_RULE_TYPES)
+                }
+            }
+        }
+        for (const [key, value] of Object.entries(obj)) {
+            const isPickField = PICK_FIELD_NAMES.has(key) || (key === "filter" && obj["type"] === "activateBurstIgnoringCondition")
+            if (isPickField && value && typeof value === "object") {
+                if (Array.isArray(value)) {
+                    for (const el of value) {
+                        if (el && typeof el === "object") checkPickObject(c.cardId, effectId, key, el as Record<string, unknown>, add)
+                    }
+                } else {
+                    checkPickObject(c.cardId, effectId, key, value as Record<string, unknown>, add)
+                }
+            }
+            walk(value, effectId)
+        }
+    }
+    walk(c.effects, c.cardId)
+    if (c.summonCondition !== undefined) walk(c.summonCondition, c.cardId)
+}
+
+// バースト条件が相手起因（「相手による自分のスピリット破壊後」
+// 「相手の効果によって相手の手札が増えた後」等）なら byOpponentEffectOnly が要る。
+// 印が無いと自分の効果・バトル以外・通常ドローでも発動してしまう
+// （#1221。BS32-023・BS32-077 で漏れた）。逆に印があるのに条件文が相手起因で
+// ないものも、発動すべき場面で発動しなくなるので落とす。
+// 条件文は効果文の「バースト：〜」の並びと burst エントリの並びを対応させる
+function checkBurstByOpponentEffectOnly(c: CardData, add: (cardId: string, message: string) => void): void {
+    const bursts = (c.effects as { id?: string; kind?: string; event?: string; byOpponentEffectOnly?: unknown }[]).filter((e) => e.kind === "burst")
+    if (bursts.length === 0) return
+    const phrases = [...c.effect.matchAll(/【S?バースト(?:転召)?：([^】]*)】|【バースト封印】：([^\n]*)/g)].map((m) => (m[1] ?? m[2])!)
+    if (phrases.length !== bursts.length) {
+        add(c.cardId, `バースト条件文が ${phrases.length} 個なのに burst エントリが ${bursts.length} 個ある（byOpponentEffectOnly の対応を検査できない）`)
+        return
+    }
+    bursts.forEach((e, i) => {
+        const phrase = phrases[i]!
+        const opponentCaused = /相手による|相手の効果/.test(phrase)
+        if (opponentCaused && e.byOpponentEffectOnly !== true) {
+            add(c.cardId, `${e.id ?? e.kind} は「${phrase}」なのに byOpponentEffectOnly が無い（相手起因でない出来事でも発動してしまう）`)
+        }
+        if (!opponentCaused && e.byOpponentEffectOnly === true) {
+            add(c.cardId, `${e.id ?? e.kind} は「${phrase}」なのに byOpponentEffectOnly がある（発動すべき場面で発動しなくなる）`)
+        }
+    })
+}
+
+// keyword ラベルの値の検査。従来は kind:"keyword" のエントリだけを見ていたが、
+// ラベルは triggered / magic / step 等にも付く（【連鎖】【起導】等。kind:"keyword" 以外が約400件）。
+// 誤記すると「【連鎖】を持つ」等の参照に当たらなくなるだけで、他は正常に動くため気づけない。
+// 兄弟軸（keywordFilter 等、型が Keyword / Keyword[] の欄）も欄名リストの再帰 walk で一括して見る
+// （欄名は型宣言から洗ったもの。has / asked のような汎用名は同名異義の誤検出を避けて入れない）
+const KEYWORD_FIELD_NAMES = new Set([
+    "keyword", "keywordFilter", "keywordExclude", "keywordFilterAny", "ownKeyword", "ownHasKeyword",
+    "winnerKeywordFilter", "whileOwnAttackerKeyword", "sourceKeyword", "requireOwnKeyword",
+    "ownFieldHasKeywordAny", "orKeyword", "keywords", "keywordBody", "keywordActivatedFilter",
+    "keepToHandIfKeyword", "attackerKeyword", "discardHandKeyword",
+])
+
+function checkKeywordLabels(c: CardData, add: (cardId: string, message: string) => void): void {
+    const walk = (node: unknown, effectId: string): void => {
+        if (Array.isArray(node)) {
+            for (const x of node) walk(x, effectId)
+            return
+        }
+        if (node === null || typeof node !== "object") return
+        const obj = node as Record<string, unknown>
+        if (typeof obj["id"] === "string" && typeof obj["kind"] === "string") effectId = obj["id"]
+        for (const [key, value] of Object.entries(obj)) {
+            if (KEYWORD_FIELD_NAMES.has(key)) {
+                for (const v of Array.isArray(value) ? value : [value]) {
+                    if (typeof v !== "string" || !VALID_KEYWORDS.has(v)) {
+                        add(c.cardId, `${effectId} の ${key} が未知の keyword: ${String(v)}（「そのキーワードを持つ」参照に当たらなくなる）`)
+                    }
+                }
+            }
+            walk(value, effectId)
+        }
+    }
+    walk(c.effects, c.cardId)
+    if (c.summonCondition !== undefined) walk(c.summonCondition, c.cardId)
+}
+
+// 効果文の見出しとデータ側ラベルの対応検査。見出しがあるのにラベルが無いと、
+// 「【連鎖】を持つ」「【チーム：X】」参照に一切当たらない（BS25-031 / BS29-X02 の rensa、
+// BS26-035 の team が実際に欠けていた）。逆にラベルだけあって見出しが無いのも取り込みミス。
+// 【チーム：A/B】は複数チーム所属の表記なので / で割る
+function checkKeywordHeadings(c: CardData, add: (cardId: string, message: string) => void): void {
+    const text = c.effect ?? ""
+    const hasRensaLabel = (c.effects as { keyword?: unknown }[]).some((e) => e.keyword === "rensa")
+    if (/【連鎖：/.test(text) && !hasRensaLabel) {
+        add(c.cardId, "効果文に【連鎖：条件】があるのに keyword:\"rensa\" のラベルが無い（「【連鎖】を持つ」に当たらない）")
+    }
+    if (!/【連鎖/.test(text) && hasRensaLabel) {
+        add(c.cardId, "keyword:\"rensa\" のラベルがあるのに効果文に【連鎖】の見出しが無い")
+    }
+    const headingTeams = [...text.matchAll(/【チーム：([^】]+)】/g)].flatMap((m) => m[1]!.split("/"))
+    for (const team of headingTeams) {
+        if (!(c.team ?? []).includes(team)) add(c.cardId, `効果文に【チーム：${team}】があるのに team 欄に無い（チーム参照に当たらない）`)
+    }
+    for (const team of c.team ?? []) {
+        if (!headingTeams.includes(team)) add(c.cardId, `team 欄の「${team}」に対応する【チーム：${team}】が効果文に無い`)
+    }
+    const headingTypes = [...text.matchAll(/【タイプ：([^】]+)】/g)].map((m) => m[1]!)
+    for (const tag of headingTypes) {
+        if (!(c.typeTags ?? []).includes(tag)) add(c.cardId, `効果文に【タイプ：${tag}】があるのに typeTags に無い（タイプ参照に当たらない）`)
+    }
+    for (const tag of c.typeTags ?? []) {
+        if (!headingTypes.includes(tag)) add(c.cardId, `typeTags の「${tag}」に対応する【タイプ：${tag}】が効果文に無い`)
+    }
+    for (const e of c.effects) {
+        if (e.kind === "triggered" && e.keyword === "soulDrive") {
+            const count = findSoulDrivePays(e.action).length
+            if (count !== 1) {
+                add(c.cardId, `${e.id} は keyword:"soulDrive" なのにソウルコア除外の pay が ${count} 個ある（ちょうど1つ必要）`)
+            }
+        }
+    }
+}
+
 export function validateCards(cards: CardData[]): ValidationIssue[] {
+    // coverage:effects はカードデータのオブジェクトに計測用の __eid を刻むので、smoke から呼ばれたときに未知の軸と数えないよう外す
+    cards = JSON.parse(JSON.stringify(cards, (k, v: unknown) => (k === "__eid" ? undefined : v))) as CardData[]
     const issues: ValidationIssue[] = []
     const add = (cardId: string, message: string): void => {
         issues.push({ cardId, message })
     }
     const seenIds = new Set<string>()
     const nameById = new Map<string, string>()
+    // 効果エントリの levels の上限。カード表の最大 Lv から導出するので、Lv7 のセットが来たら自動で広がる。
+    // 下限6は、単体カードだけを渡す呼び出し（smoke の誤記確認）でも現行の Lv6 までを許すため
+    const maxEffectLevel = Math.max(6, ...cards.flatMap((c) => (c.levels ?? []).map((lv) => lv.level)))
 
     for (const c of cards) {
         const id = c?.cardId ?? "(cardId なし)"
@@ -623,17 +1865,34 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     prevCores = lv.cores
                 }
             }
-            const terms = c.braveCondition === undefined ? [] : Array.isArray(c.braveCondition) ? c.braveCondition : [c.braveCondition]
-            if (terms.length === 0) add(id, "brave なのに braveCondition（合体条件）が無い")
-            for (const t of terms) {
-                const keys = Object.keys(t as Record<string, unknown>)
-                if (keys.length === 0) add(id, "braveCondition の項が空")
-                for (const k of keys) {
-                    if (!["family", "kind", "minCost", "maxCost", "minSymbols", "symbolColor", "cardName", "vanilla", "keyword"].includes(k)) add(id, `braveCondition に未知のキー: ${k}`)
+            const checkCond = (label: string, cond: unknown): void => {
+                const terms = cond === undefined ? [] : Array.isArray(cond) ? cond : [cond]
+                if (terms.length === 0) add(id, `${label} が空`)
+                for (const t of terms) {
+                    const keys = Object.keys(t as Record<string, unknown>)
+                    if (keys.length === 0) add(id, `${label} の項が空`)
+                    for (const k of keys) {
+                        if (!["family", "kind", "minCost", "maxCost", "minSymbols", "symbolColor", "cardName", "vanilla", "keyword"].includes(k)) add(id, `${label} に未知のキー: ${k}`)
+                    }
                 }
             }
-        } else if (c.braveLevels !== undefined || c.braveCondition !== undefined) {
-            add(id, `type が ${String(c.type)} なのに braveLevels/braveCondition を持つ`)
+            if (c.braveCondition !== undefined && c.braveSlots !== undefined) {
+                add(id, "braveCondition と braveSlots は併用できない")
+            } else if (c.braveSlots !== undefined) {
+                const slots = c.braveSlots as { left?: unknown; right?: unknown }
+                if (slots.left === undefined || slots.right === undefined) {
+                    add(id, "braveSlots には left と right の両方が必要")
+                } else {
+                    checkCond("braveSlots.left", slots.left)
+                    checkCond("braveSlots.right", slots.right)
+                }
+            } else if (c.braveCondition === undefined) {
+                add(id, "brave なのに braveCondition（合体条件）が無い")
+            } else {
+                checkCond("braveCondition", c.braveCondition)
+            }
+        } else if (c.braveLevels !== undefined || c.braveCondition !== undefined || c.braveSlots !== undefined) {
+            add(id, `type が ${String(c.type)} なのに braveLevels/braveCondition/braveSlots を持つ`)
         }
 
         // --- 効果 ---
@@ -652,7 +1911,22 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             onceScope?: string
             maxPerTurn?: number
             eventTarget?: string
+            levels?: unknown
         }[]) {
+            // levels の形：null（レベル不問）か、空でない・重複なし・整数・上限以下の list のみ。
+            // 範囲外（levels:[7] 等）や空 list は「その Lv にならない」ため無言で一度も発火しない。
+            // 「効果 levels ⊆ カード表」は検査しない（BS31-XX01 は表が Lv1/Lv3 でも levels:[1,2,3] が正しい）
+            if ("levels" in e && e.levels !== null) {
+                const lv = e.levels
+                if (
+                    !Array.isArray(lv) ||
+                    lv.length === 0 ||
+                    lv.some((x) => typeof x !== "number" || !Number.isInteger(x) || x < 1 || x > maxEffectLevel) ||
+                    new Set(lv).size !== lv.length
+                ) {
+                    add(id, `${String(e.id)} の levels が不正: ${JSON.stringify(lv)}（null か、1〜${maxEffectLevel} の重複なし整数 list のみ。範囲外・空は無言で発火しなくなる）`)
+                }
+            }
             // kind:"triggerSuppression" の trigger（発揮させないイベント名）も同様に検証する
             if (
                 e.kind === "triggerSuppression" &&
@@ -661,7 +1935,9 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                 add(id, `未知の trigger（triggerSuppression）: ${String(e.trigger)}`)
             }
             // maxPerTurn（「ターンにN回まで」）も名前スコープで数えるので onceScope との併用を許す（BS20-X01）
-            if (e.onceScope !== undefined && (e.onceScope !== "name" || (e.oncePerTurn !== true && e.maxPerTurn === undefined))) {
+            // uTriggerHitReplace（BS29-X07-3）の onceScope:"name" は、kind 自身の実装（logic/uTrigger.ts）が
+            // oncePerTurn.ts で数えるので、汎用の oncePerTurn/maxPerTurn 併用は要らない
+            if (e.kind !== "uTriggerHitReplace" && e.onceScope !== undefined && (e.onceScope !== "name" || (e.oncePerTurn !== true && e.maxPerTurn === undefined))) {
                 add(id, `onceScope は oncePerTurn: true か maxPerTurn と併用する "name" のみ（${String(e.id)}）`)
             }
             if (typeof e.id === "string") {
@@ -675,8 +1951,9 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             for (const m of JSON.stringify(e).matchAll(/"uTriggerHitting":(\{[^{}]*\})/g)) {
                 if (!/"kinds":\[[^\]]*"ultimate"/.test(m[1]!)) add(id, `uTriggerHitting の絞り込みに kinds:["ultimate"] が無い（${String(e.id)}）`)
             }
-            if (e.kind === "keyword" && (!e.keyword || !VALID_KEYWORDS.has(e.keyword))) {
-                add(id, `未知の keyword: ${String(e.keyword)}`)
+            // kind:"keyword" は keyword 欄そのものが必須（値の検査は checkKeywordLabels が全 kind で見る）
+            if (e.kind === "keyword" && !e.keyword) {
+                add(id, "kind:\"keyword\" なのに keyword が無い")
             }
             // trigger 名の検証（TriggerEvent と突き合わせ。未登録なら一度も発火しない）
             if (e.kind === "triggered" && (!e.trigger || !VALID_TRIGGERS.has(e.trigger))) {
@@ -719,16 +1996,31 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         for (const a of actions) {
             if (typeof a.type !== "string") {
                 add(id, "action に type が無い")
-            } else if (INTERNAL_ONLY_ACTIONS.has(a.type)) {
-                add(id, `action.type "${a.type}" は内部専用でカードデータには書けない（${INTERNAL_ONLY_ACTIONS.get(a.type)}）`)
             } else if (!VALID_ACTIONS.has(a.type)) {
                 add(id, `未登録の action.type: "${a.type}"（ハンドラが無いため実行時にクラッシュする）`)
             }
-            // timedEffect の suppressTrigger.trigger も同様に検証する（未登録は無言で何も抑止しない）
+            // settleDerived の separateAfterCommit はエンジン内部専用（#885）。
+            // 効果の出口から積んだフレームだけが立てる。カードデータに書かれると
+            // 区切りの settleDerived でも出口の分離が走ってしまうため、ここで落とす
+            if (a.type === "settleDerived" && (a as { separateAfterCommit?: unknown }).separateAfterCommit !== undefined) {
+                add(id, `settleDerived の separateAfterCommit はエンジン内部専用でカードデータには書けない（#885。効果の出口から積んだフレームだけが立てる）`)
+            }
+            // timedEffect の suppressTrigger.trigger・nexus の組み合わせも検証する（未登録や無効な軸は無言で効かない）
             if (a.type === "timedEffect") {
-                for (const x of (a as { content?: { type?: unknown; trigger?: unknown }[] }).content ?? []) {
+                const te = a as { all?: unknown; target?: unknown; content?: { type?: unknown; trigger?: unknown; nexus?: unknown; up?: unknown; upCounter?: unknown }[] }
+                // target:"braveHost" は placeUnblockable だけが読む。ほかの内容に書くと対象を引けずに黙って空振りする
+                if (te.target === "braveHost" && (te.content ?? []).some((x) => x.type !== "unblockable")) {
+                    add(id, `timedEffect の target:"braveHost" は content が unblockable だけのときに使える`)
+                }
+                for (const x of te.content ?? []) {
                     if (x.type === "suppressTrigger" && (typeof x.trigger !== "string" || !VALID_TRIGGERS.has(x.trigger))) {
                         add(id, `未知の trigger（suppressTrigger）: ${String(x.trigger)}`)
+                    }
+                    if ((x.type === "level" || x.type === "levelCostUp") && x.nexus === true && te.all !== true) {
+                        add(id, `timedEffect の ${String(x.type)} で nexus:true を使うときは all:true が必須`)
+                    }
+                    if (x.type === "level" && x.nexus === true && (x.up !== undefined || x.upCounter !== undefined)) {
+                        add(id, `timedEffect の level（nexus:true）では up／upCounter は使えない`)
                     }
                 }
             }
@@ -742,19 +2034,37 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         }
 
         // --- costMod mode:"set"（コスト置換）の検査 ---
+        checkPlaceCoresAxes(c, add)
+        checkRecordScopeConsumers(c, add)
+        checkRecordScopeWriters(c, add)
         checkCostSetEffects(c, add)
+        checkKidoEffects(c, add)
+        checkBurstByOpponentEffectOnly(c, add)
+        checkBurstEventValues(c, add)
+        checkKeywordGrantForms(c, add)
+        checkInnerDiscriminators(c, add)
+        checkKeywordLabels(c, add)
+        checkKeywordHeadings(c, add)
+        checkKeywordEntryAxes(c, add)
+        checkReviveOnDestroyAxes(c, add)
 
         // --- TargetFilter（旧フィールド残存・未知の軸・無視される軸）の検査 ---
         checkTargetFilters(id, actions, add)
 
         // --- pay の cost/then が判定表にある type か ---
-        checkPayActions(id, c.effects, add)
+        checkPayActions(id, c.effects, add, c.levels)
+        checkActivatedPaySharedRange(c, cards, add)
         checkBlockConstraints(id, c.effects, add)
         checkFieldEventSubjects(id, c.effects, add)
         checkGrantFilters(id, c.effects, add)
         checkConditionFilters(id, c.effects, add)
         checkTimedCounters(id, c.effects, add)
         checkPayGates(c, add)
+
+        // --- 絞り込みの欄の軸名（count の中・globalConstraint の ownBattler／uTriggerHitting 等）---
+        // summonCondition（IfCond）にも count が書けるのでそちらも見る
+        checkFilterAxes(id, c.effects, add)
+        if (c.summonCondition !== undefined) checkFilterAxes(id, c.summonCondition, add)
 
         // 効果テキストがあるのに effects が空 = 未構造化（エラーではないので数えない）
     }
@@ -768,56 +2078,29 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
 // 実装を別の器へ移し替えたときに旧実装が残りがちで、実際 bpBuffAllByArmorColors は
 // aura 方式へ移行した後も4か月ほど残っていた（2026-08-10 に削除）。
 //
-// ⚠️ 内部専用（他のハンドラが ctx.resolve で呼ぶだけで cards.json には書かない）ものは
-// 正当なので、ここに登録して除外する。**除外理由を必ず書くこと**
-// ここに載せた action.type がカードデータに書かれていたら validate:cards で落とす（2026-09-25）。
-// 「先に仕組みだけ入れる」用途でここに載せない（カードが入った時点で落ちて気づけるが、載せっぱなしの原因になる）
-const INTERNAL_ONLY_ACTIONS = new Map<string, string>([
-    ["rensaActivated", "【連鎖】の[色]の節（if の then）の解決後に if ハンドラが積む（keywords/rensa.ts。027・033 の「【連鎖】が発揮したとき」用）"],
-    ["uTriggerCounterUse", "ヒットされた側が手札の【トリガーカウンター】1枚を使う（logic/uTriggerCounter.ts。uTrigger の窓から積まれる内部専用で、カードデータには書かない）"],
-    ["resolveHandFreeSummon", "破壊・アルティメットの召喚で誘発した効果の列に並ぶ、手札の「〜のときコストを支払わずに召喚できる」1枚分（removal.ts。手札が発生源なのでカードデータには書かない）"],
-    ["funsaiOnBlock", "ブロック宣言時の同時発揮で【粉砕】を他の誘発と同じ列に並べるための再開フレーム（blockDeclared.ts）"],
-    ["tenshoCoreDump", "【転召】のコア支払いを resolveTensho が内部で呼ぶ"],
-    ["tenshoSubstituteChoice", "【転召】の「疲労で代替する」選択を内部で出す"],
-    ["revealReturnToDeck", "公開したカードをデッキへ戻す後始末を内部で呼ぶ"],
-    ["fireAgain", "ブレイヴの『合体アタック時』効果の後ろに combinedAttackRepeat.ts が足す「もう1度」の確認（BS22-009 の目印 repeatCombinedAttackMarker が有効なときだけ）"],
-    ["noop", "アクションを解決しない pendingChoice（マジック無効化の確認など）のプレースホルダ"],
-    ["summonSequence", "【転召】の対象選択で中断した召喚の続き（召喚時効果以降）を GameEngine が queue へ積む"],
-    ["tenshoResume", "【転召】の途中で誘発が選択待ちを立てたときの再開専用（resolveTensho が再開フレームへ積む）"],
-    ["grantedTriggerAskInternal", "期間つきで与えた任意の誘発（timedEffect の grantTrigger.optional）を発火時に「発動しますか？」と聞いてから解決する包み（triggers.ts が作る。カードデータは grantTrigger に optional を書く）"],
-    ["trashReturnToHandInternal", "kind:\"trashReturnOnOwnSpiritDestroyed\"／\"trashReturnOnOwnHeavyExhaust\" の「手札に戻しますか？」に答えたときの解決（トラッシュが発生源なのでカードデータには書かない。26RSD05-012・26RBS02-032）"],
-    ["summonFreeFromTrashIndexInternal", "kind:\"trashSummonOnNameSummoned\" の「召喚しますか？」に答えたときの解決（トラッシュが発生源なのでカードデータには書かない。BS11-004 プロミネンスワイバーン）"],
-    ["summonFreeIndexInternal", "無償召喚の余分（転召の祭壇など）の支払い待ちから再開する内部専用（カードデータには書かない）"],
-    ["resshinsokuFinishInternal", "【烈神速】の余分の支払い待ちから再開する内部専用（カードデータには書かない）"],
-    ["trashSummonPaidInternal", "【不死】・ミノガメンの支払い待ちから再開する内部専用（カードデータには書かない）"],
-    ["summonBatchPaidInternal", "summon{from:\"hand\"} の repeatWhileChosen＋payCost を、まとめて選び合計を1回で払う手順で解く内部専用（カードデータには書かない）"],
-    ["exhaustPayDecide", "kind:\"exhaustPreventByPay\" の「払って疲労を防ぐか」の確認に答えたときの解決（exhaustSpirit が内部で出す。BS18-014）"],
-    ["payNegateDecide", "「手札を破棄することで効果を受けない」を払うかの確認を、対象確定後に askPayToNegateIfNeeded が内部で出す（BS08竜騎集う円卓Lv2）"],
-    ["finishMagicUse", "選択待ちで止まったマジックを、解決し終えた時点でトラッシュへ置くために使用の入口が積む（magic/inUse.ts。2026-11-05）"],
-    ["useMagicCard", "支払いの選択で止めたマジックの使用を、払った後に続けるためにプロボケイションの使用が積む（magic/effectUse.ts。#525）"],
-    ["resumeMagicAfterEffects", "選択待ちで止まったマジックの、再発揮の確認と「マジックを使用したとき」の誘発を残りのエントリの後に行うために積む（2026-11-11）"],
-    ["resumeMagicEntry", "選択待ちで止まったマジックの残りのエントリを、条件の判定から解決し直すために runMagicActions が積む（2026-11-05）"],
-    ["resolveOwnBattleLoseTriggers", "BPを比べて破壊された敗者の『バトル時』破壊されたときを、破壊待機の列の1件として destroySpirit が積む（TIMING_CHART ＞６-1。2026-11-05）"],
-    ["resolveOwnDestroyTriggers", "破壊で誘発した効果を1列に並べるとき、破壊されたカード自身の『破壊時』を1グループとして列に入れるために destroySpirit が積む（docs/design/TIMING_CHART.md）"],
-    ["applyNexusReviveOnDestroy", "ネクサスの破壊の列の「疲労させて残す」1件分。カードデータ側では kind:\"reviveOnDestroy\" として書く"],
-    ["applyReviveOnDestroy", "同じ列の「フィールドに残る／戻る」1グループ分。reviveOnDestroy はカードデータ側では kind として書くので、この action 名はカードデータに現れない"],
-    ["resolveFushiSummon", "同じ列の【不死】1枚分。【不死】はカードデータ側では keyword として書くので、この action 名はカードデータに現れない"],
-    ["revealApplyOne", "revealで選ばれた1枚をdestへ送る内部専用（resolveInOrderの再開フレームがこの名前で積む）"],
-    ["revealRest", "revealで選ばれなかった残りをrest先へ送る内部専用（revealApplyOne/revealの内側から積む）"],
-    ["burstMagicFreeOrThenPay", "burstMagicFreeEffect の4択（払う／無償メイン／無償フラッシュ／やめる）の再開用の内部専用"],
-    ["summonBatchFlush", "オープンから複数体を同時に召喚し終えたあと、後回しにした召喚時効果をまとめて発揮する（moveRevealed が積む）"],
-    ["revealFinishSummon", "revealApplyOneのdest:summon（tensho既定）で【転召】の対象選択から中断したときの続き"],
-])
+// 内部専用（エンジンが中断・再開のために自分で積むもの）は正当なので除外する。
+// 一覧はここに手写しせず、型宣言（server/src/types/internalAction.ts の InternalAction）
+// から読む。カードデータに書けないことはカードの型検査（check-card-types）が落とす（#1453）。
+const INTERNAL_ACTIONS = (() => {
+    const src = fs.readFileSync(path.resolve(__dirname, "..", "server", "src", "types", "internalAction.ts"), "utf-8")
+    const types = new Set<string>()
+    for (const m of src.matchAll(/type: "([A-Za-z]+)"/g)) if (m[1]) types.add(m[1])
+    if (types.size === 0) throw new Error("validate-cards: internalAction.ts から内部専用の種別を読めません")
+    return types
+})()
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
 const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05"])
 const AWAITING_MIGRATION = new Set<string>([])
-// standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの（2026-10-15 に bs_web_standard から持ち込み）
-const STANDARD_POOL_ONLY = new Set<string>([
-    "bpBuffAll", "bpMinus", "designate", "exhaustOwnNexuses", "fireSoryoSelf", "grantKeywordThisTurn", "heavyExhaust",
-    "levelAsSelfThisBattle", "nexusAsSpiritThisStep", "openAwakenMode", "placeSoulCore", "refreshOwnNexus",
-    "returnLastUsedMagicToHand", "returnOwnNexusToDeckBottom", "soulCoreToTrash", "spawnToken",
-])
+// standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの。
+// 一覧はここに手写しせず、型宣言（server/src/types/standardAction.ts の StandardOnlyAction）から読む（#1463）
+const STANDARD_ACTIONS = (() => {
+    const src = fs.readFileSync(path.resolve(__dirname, "..", "server", "src", "types", "standardAction.ts"), "utf-8")
+    const types = new Set<string>()
+    for (const m of src.matchAll(/type: "([A-Za-z]+)"/g)) if (m[1]) types.add(m[1])
+    if (types.size === 0) throw new Error("validate-cards: standardAction.ts から standard 版の種別を読めません")
+    return types
+})()
 
 // declared は declare の then の中でだけ置き換わる。外に書くと絞り込みが何も絞らずに通る（DECLARE_UNIFY §1）
 export function findStrayDeclared(cards: CardData[]): { cardId: string; message: string }[] {
@@ -836,7 +2119,7 @@ export function findStrayDeclared(cards: CardData[]): { cardId: string; message:
     return out
 }
 
-// simultaneous の中は destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数} だけ（それ以外はハンドラが発揮しない）
+// simultaneous の中は destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:"only", count:数}・if の then の destroyBrave（単体選択）・if の then の destroy{nexus:"only", count:数}・if の then の相手側を選ぶ destroy{count:数}・exhaust{count:数}・return メンバー・if の then の timedEffect{side:own,count:1}だけ（それ以外はハンドラが発揮しない）
 export function findBadSimultaneous(cards: CardData[]): { cardId: string; message: string }[] {
     const out: { cardId: string; message: string }[] = []
     const walk = (o: unknown, cardId: string): void => {
@@ -848,14 +2131,75 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
         const r = o as Record<string, unknown>
         if (r["type"] === "simultaneous") {
             for (const a of (r["actions"] as Record<string, unknown>[] | undefined) ?? []) {
-                const ok = (a["type"] === "destroy" && !a["nexus"] && (a["target"] === "self" || a["all"] === true || (a["side"] === "own" && typeof a["count"] === "number")))
-                if (!ok) out.push({ cardId, message: "simultaneous の中には destroy{all}・destroy{target:self}・destroy{side:own,count:数} だけ書ける" })
+                const thenObj = a["then"] as Record<string, unknown> | undefined
+                const ok = (a["type"] === "destroy" && (((a["target"] === "self" || a["all"] === true || (a["side"] === "own" && typeof a["count"] === "number")) && !a["nexus"]) ||
+                    (a["nexus"] === "only" && a["side"] === undefined && typeof a["count"] === "number" && a["filter"] === undefined && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["anySide"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined && a["levelFilter"] === undefined) ||
+                    (!a["nexus"] && a["side"] === undefined && typeof a["count"] === "number" && a["anySide"] !== true && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["countPerOpponentTrashMagicColors"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined)))
+                    || (a["type"] === "destroyBrave" && a["side"] === undefined && a["allHosts"] !== true && a["allBraves"] !== true && a["recordHost"] !== true)
+                    || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroyBrave" && thenObj["side"] === undefined && thenObj["allHosts"] !== true && thenObj["allBraves"] !== true && thenObj["recordHost"] !== true)
+                    || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroy" && thenObj["nexus"] === "only" && thenObj["side"] === undefined && typeof thenObj["count"] === "number" && thenObj["filter"] === undefined && thenObj["eachFilter"] === undefined && thenObj["countCounter"] === undefined && thenObj["anySide"] !== true && thenObj["chooserIsTarget"] !== true && thenObj["upTo"] !== true && thenObj["lowestCost"] !== true && thenObj["highestCost"] !== true && thenObj["highestCores"] !== true && thenObj["kindSwitch"] === undefined && thenObj["levelFilter"] === undefined)
+                    || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroy" && thenObj["all"] === true && !thenObj["nexus"])
+                    || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroy" && thenObj["all"] !== true && !thenObj["nexus"] && thenObj["side"] === undefined && typeof thenObj["count"] === "number" && thenObj["anySide"] !== true && thenObj["eachFilter"] === undefined && thenObj["countCounter"] === undefined && thenObj["countPerOpponentTrashMagicColors"] !== true && thenObj["chooserIsTarget"] !== true && thenObj["upTo"] !== true && thenObj["lowestCost"] !== true && thenObj["highestCost"] !== true && thenObj["highestCores"] !== true && thenObj["kindSwitch"] === undefined)
+                    || (a["type"] === "exhaust" && typeof a["count"] === "number" && a["all"] !== true && a["anySide"] !== true && a["upTo"] !== true && a["nexus"] === undefined && a["nexusOnly"] !== true && a["target"] === undefined && a["side"] === undefined && a["chooserIsTarget"] !== true && a["budget"] === undefined && a["countCounter"] === undefined && a["countFromBofu"] !== true && a["viaKyoshu"] !== true && a["untilRefreshedCount"] === undefined && a["noRefreshUntilOwnEndSteps"] === undefined && a["excludeIds"] === undefined && a["excludeTarget"] !== true)
+                    || (a["type"] === "return" && a["to"] === "deckBottom" && a["leaveCount"] === true)
+                    || (a["type"] === "return" && a["to"] === "deckBottom" && a["nexus"] === "only" && a["side"] === undefined && a["all"] !== true && a["anySide"] !== true && a["upTo"] !== true && typeof a["count"] === "number")
+                    || (a["type"] === "return" && a["to"] === "hand" && typeof a["count"] === "number" && a["all"] !== true && a["target"] === undefined && (a["side"] === undefined || a["side"] === "own"))
+                    || (a["type"] === "return" && (a["to"] === "deckTop" || a["to"] === "deckBottom") && typeof a["count"] === "number" && a["all"] !== true && a["target"] === undefined && a["side"] === undefined && a["anySide"] !== true && a["upTo"] !== true && a["nexus"] === undefined && a["chooserIsTarget"] !== true && a["leaveCount"] !== true && a["budget"] === undefined && a["countCounter"] === undefined)
+                    || (a["type"] === "if" && thenObj?.["type"] === "return")
+                    || a["type"] === "endBattle"
+                    || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "timedEffect" && thenObj["side"] === "own" && thenObj["count"] === 1 && thenObj["all"] !== true && thenObj["target"] === undefined)
+                    || (a["type"] === "refresh" && a["all"] !== true && a["anySide"] !== true && a["target"] === undefined && a["eventTargetOnly"] !== true && a["upTo"] !== true && a["countCounter"] === undefined && (a["count"] === undefined || typeof a["count"] === "number") && a["thenLevelUpThisTurn"] !== true && a["thenBpIfCombined"] === undefined && a["thenCantAttackThisTurn"] !== true && a["recordOnlyRefreshed"] !== true)
+                    || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "refresh" && thenObj["all"] !== true && thenObj["anySide"] !== true && thenObj["target"] === undefined && thenObj["eventTargetOnly"] !== true && thenObj["upTo"] !== true && thenObj["countCounter"] === undefined && (thenObj["count"] === undefined || typeof thenObj["count"] === "number") && thenObj["thenLevelUpThisTurn"] !== true && thenObj["thenBpIfCombined"] === undefined && thenObj["thenCantAttackThisTurn"] !== true && thenObj["recordOnlyRefreshed"] !== true)
+                    || (a["type"] === "moveCards" && a["dest"] === "summon" && (a["from"] === "hand" || a["from"] === "trash") && a["count"] === 1 && a["picks"] === undefined && a["alsoFrom"] === undefined && a["combineToEach"] === undefined && a["side"] === undefined && a["chooserIsTarget"] !== true && a["pay"] === undefined)
+                    || (a["type"] === "placeCores" && a["from"] === "void" && a["to"] === "spirit" && (a["target"] === undefined || a["target"] === "one") && typeof a["count"] === "number" && a["targets"] === undefined && a["targetsCounter"] === undefined && a["anyField"] !== true && a["anySide"] !== true && a["spread"] !== true && a["upTo"] !== true && a["fillTo"] === undefined && a["upToLevel"] === undefined && a["andThen"] === undefined)
+                    || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "placeCores" && thenObj["from"] === "void" && thenObj["to"] === "spirit" && (thenObj["target"] === undefined || thenObj["target"] === "one") && typeof thenObj["count"] === "number" && thenObj["targets"] === undefined && thenObj["targetsCounter"] === undefined && thenObj["anyField"] !== true && thenObj["anySide"] !== true && thenObj["spread"] !== true && thenObj["upTo"] !== true && thenObj["fillTo"] === undefined && thenObj["upToLevel"] === undefined && thenObj["andThen"] === undefined)
+                if (!ok) out.push({ cardId, message: "simultaneous の中には destroy{all}・destroy{target:self}・destroy{side:own,count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:only,count:数}・if の then の destroyBrave（単体選択）・if の then の destroy{nexus:only,count:数}・if の then の相手側を選ぶ destroy{count:数}・相手側を選ぶ exhaust{count:数}・自分のスピリットを選ぶ refresh・moveCards{from:hand|trash,dest:summon,count:1}・placeCores{from:void,to:spirit,target:one,count:数} と return メンバー（return{to:deckBottom,leaveCount}・if の then の return） だけ書ける" })
             }
         }
         for (const v of Object.values(r)) walk(v, cardId)
     }
     for (const c of cards) walk(c.effects, c.cardId)
     return out
+}
+
+// data/staging（Wiki からの取り込み元）と data/cards の reduction の突き合わせ。
+//
+// **なぜ必要か**: カードの投入は staging を元に単体ファイルへ写して作るため、
+// 写す段階で欄が落ちても、staging と突き合わせない限り気づかない。
+// #919 では staging 生成時に軽減の「極」が落ち、写した BS29 の21枚すべてに広がった。
+// staging と cards が食い違うものはここで落とす。なお生成時の欠落そのものは
+// scripts/fetch_wiki_cards.py の未解釈文字チェック（知らないシンボル文字を無言で
+// 落とさない）と、取り込み時の --verify で防ぐ側の話で、この検査は変換のズレを見る。
+export function findStagingReductionMismatches(cards: CardData[]): ValidationIssue[] {
+    const issues: ValidationIssue[] = []
+    const byId = new Map(cards.map((c) => [c.cardId, c]))
+    const stagingDir = path.resolve(__dirname, "../data/staging")
+    const files: string[] = []
+    for (const dir of [stagingDir, path.join(stagingDir, "bsc-pre")]) {
+        if (!fs.existsSync(dir)) continue
+        for (const f of fs.readdirSync(dir)) if (f.endsWith(".json")) files.push(path.join(dir, f))
+    }
+    for (const file of files) {
+        let data: unknown
+        try {
+            data = JSON.parse(fs.readFileSync(file, "utf-8"))
+        } catch {
+            continue
+        }
+        if (!Array.isArray(data)) continue
+        for (const entry of data as { cardId?: unknown; reduction?: unknown }[]) {
+            if (typeof entry?.cardId !== "string" || !Array.isArray(entry.reduction)) continue
+            const card = byId.get(entry.cardId)
+            if (!card) continue
+            if (JSON.stringify(entry.reduction) !== JSON.stringify(card.reduction ?? [])) {
+                issues.push({
+                    cardId: entry.cardId,
+                    message: `${card.name}: staging (${path.basename(file)}) の reduction ${JSON.stringify(entry.reduction)} が data/cards の ${JSON.stringify(card.reduction ?? [])} と食い違う（取り込み時の欠落・ズレ）`,
+                })
+            }
+        }
+    }
+    return issues
 }
 
 export function findUnusedActions(cards: CardData[]): string[] {
@@ -873,7 +2217,7 @@ export function findUnusedActions(cards: CardData[]): string[] {
     }
     for (const c of cards) walk(c.effects)
     return [...VALID_ACTIONS]
-        .filter((a) => !used.has(a) && !INTERNAL_ONLY_ACTIONS.has(a) && !AWAITING_MIGRATION.has(a) && !STANDARD_POOL_ONLY.has(a))
+        .filter((a) => !used.has(a) && !INTERNAL_ACTIONS.has(a) && !AWAITING_MIGRATION.has(a) && !STANDARD_ACTIONS.has(a))
         .sort()
 }
 
@@ -888,26 +2232,7 @@ export function findUnusedActions(cards: CardData[]): string[] {
 //     → 『自分のアタックステップ』限定が効かず常時発揮（テストもその状態を固定していた）
 // type.ts を正として読むので、型を直せば検査も自動で追随する（陳腐化しない）。
 export function findUndeclaredEffectKeys(cards: CardData[]): { cardId: string; message: string }[] {
-    // EffectDef の union は types/effectDef.ts と、2026-10-16 に分けた types/effectDef<分類>.ts にまたがる。全部を読む
-    const typesDir = path.resolve(__dirname, "../server/src/types")
-    const typeSrc = fs
-        .readdirSync(typesDir)
-        .filter((f) => /^effectDef\w*\.ts$/.test(f))
-        .map((f) => fs.readFileSync(path.join(typesDir, f), "utf-8"))
-        .join("\n")
-    if (!typeSrc.includes("export type EffectDef =")) {
-        return [{ cardId: "(全体)", message: "types/effectDef.ts の EffectDef を読み取れませんでした（検査を追随させてください）" }]
-    }
-    const declared = new Map<string, Set<string>>()
-    for (const block of typeSrc.split("\n    | {")) {
-        const kindLine = /kind:\s*("[^"]+"(?:\s*\|\s*"[^"]+")*)/.exec(block)
-        if (!kindLine?.[1]) continue
-        const keys = new Set<string>()
-        for (const m of block.matchAll(/^\s{6,}(\w+)\??:/gm)) if (m[1]) keys.add(m[1])
-        for (const k of kindLine[1].matchAll(/"([^"]+)"/g)) {
-            if (k[1]) declared.set(k[1], new Set([...(declared.get(k[1]) ?? []), ...keys]))
-        }
-    }
+    const declared = EFFECT_DEF_DECLARED
     const issues: { cardId: string; message: string }[] = []
     for (const card of cards) {
         for (const effect of (card.effects ?? []) as unknown as Record<string, unknown>[]) {
@@ -934,11 +2259,13 @@ function main(): void {
     issues.push(...findUndeclaredEffectKeys(cards))
     issues.push(...findStrayDeclared(cards))
     issues.push(...findBadSimultaneous(cards))
+    issues.push(...findStagingReductionMismatches(cards))
+    if (KEYWORD_ORDER_PROBLEM !== null) issues.push({ cardId: "(全体)", message: KEYWORD_ORDER_PROBLEM })
 
     for (const a of findUnusedActions(cards)) {
         issues.push({
             cardId: "(全体)",
-            message: `action "${a}" はどのカードにも使われていない（実装だけ残っている可能性。内部専用なら INTERNAL_ONLY_ACTIONS に理由つきで登録する）`,
+            message: `action "${a}" はどのカードにも使われていない（実装だけ残っている可能性。内部専用なら InternalAction（server/src/types/internalAction.ts）へ移す）`,
         })
     }
 

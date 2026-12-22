@@ -452,7 +452,7 @@ for (const [label, cores, combined, purple, refreshes] of [
     assert(act(s, "p1", { type: "attack", instanceId: x04.instanceId }) === null, "回復したので2回目のアタック")
     settle(s)
     assert(x04.isRested, "2回目：ターンに1回を使い切っているので回復しない")
-    assert(s.players.p2.trashCores === 2, "2回目：回復が発揮されないので連鎖も出ない")
+    assert(s.players.p2.trashCores === 4, `2回目：【連鎖】はターンに1回の制限を受けないので、もう2個トラッシュへ（2026-12-04 ユーザー指摘。${s.players.p2.trashCores}）`)
 }
 {
     const s = game("x04-block")

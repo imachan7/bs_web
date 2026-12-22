@@ -6,22 +6,22 @@ import { getCard, log, opponentOf } from "../GameState"
 import { millCapBonusFor, millDeck, requestCardChoice } from "../EffectModules"
 import { resolveMagicEffects } from "../triggers"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
-import { canDiscardHand, hasGlobalConstraint } from "../../../../shared/rules"
+import { canDiscardHand, hasGlobalConstraint, isMagicCard } from "../../../../shared/rules"
 import { countedAmount } from "../counted"
 import { currentRecordScope, recordMoved } from "../record"
 import { chimeiBonus } from "../keywords/chimei"
-import { kyokaBonus } from "../keywords/kyoka"
+import { opponentDeckMillBonus } from "../deckMillBonus"
 import { hasDeckMillTax, withDeckMillTax } from "../effectTax"
 
 export type DeckDiscard = Extract<EffectAction, { type: "discard"; from: "deck" }>
 
-// 【強化】（青）：相手へのデッキ破棄効果の枚数+n枚。1枚以上破棄するときだけ（Q766）、
+// 【強化】（青）＋ deckMillBonus：相手へのデッキ破棄効果の枚数+n枚。1枚以上破棄するときだけ（Q766）、
 // 上限（countMax）のある破棄は上限を超えない（Q764）。ハンドラと pay 判定の両方から使う
 export function deckDiscardKyokaCount(state: GameState, owner: PlayerId, action: DeckDiscard, count: number, srcType?: CardType): number {
     if (action.side !== "opponent" || count < 1) return count
-    const kyoka = kyokaBonus(state, owner, "deckMill", srcType)
-    if (kyoka === 0) return count
-    return action.countMax !== undefined ? Math.min(count + kyoka, action.countMax + millCapBonusFor(state, owner)) : count + kyoka
+    const bonus = opponentDeckMillBonus(state, owner, srcType)
+    if (bonus === 0) return count
+    return action.countMax !== undefined ? Math.min(count + bonus, action.countMax + millCapBonusFor(state, owner)) : count + bonus
 }
 
 export function discardFromDeck(ctx: ActionCtx, action: DeckDiscard): void {
@@ -54,7 +54,7 @@ export function discardFromDeck(ctx: ActionCtx, action: DeckDiscard): void {
         const beforeLen = state.players[targetPid].trashCards.length
         const until = action.until
         const millCount = action.downTo !== undefined ? Math.max(0, state.players[targetPid].deck.length - action.downTo) : deckDiscardKyokaCount(state, owner, action, count, srcType)
-        const actual = millDeck(state, targetPid, millCount, owner, srcType ? { sourceType: srcType } : undefined, until ? { until: (id) => matchesPick(id, until) } : undefined)
+        const actual = millDeck(state, targetPid, millCount, owner, { ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(ctx.srcExtraTypes !== undefined ? { extraSourceTypes: ctx.srcExtraTypes } : {}), ...(action.fromUTriggerHit === true ? { uTriggerHit: true } : {}), ...(action.fromOnAttack === true ? { onAttackEffect: true as const } : {}) }, until ? { until: (id) => matchesPick(id, until) } : undefined)
         recordMoved(state, state.players[targetPid].trashCards.slice(beforeLen, beforeLen + actual), scope)
         if (chimei && actual > 0 && self) fireFieldEventTriggers(state, owner, "ownChimeiMilled", { pid: owner, inst: self }, undefined, undefined, actual)
         return
@@ -71,9 +71,9 @@ function runMillUntilMagicCastFree(state: GameState, owner: PlayerId, sourceName
     const player = state.players[owner]
     const before = player.trashCards.length
     // maxCount 省略時は上限なし（デッキが尽きるまで）
-    const milled = millDeck(state, owner, action.maxCount ?? player.deck.length, owner, sourceType !== undefined ? { sourceType } : undefined, { until: (cardId) => getCard(cardId).type === "magic" })
+    const milled = millDeck(state, owner, action.maxCount ?? player.deck.length, owner, sourceType !== undefined ? { sourceType } : undefined, { until: (cardId) => isMagicCard(getCard(cardId), "deck", state, owner) })
     const last = milled > 0 ? player.trashCards[before + milled - 1] : undefined
-    const found = last !== undefined && getCard(last).type === "magic" ? last : undefined
+    const found = last !== undefined && isMagicCard(getCard(last), "trash", state, owner) ? last : undefined
     log(state, `${sourceName}：デッキを上から${milled}枚破棄した。`)
     if (found === undefined) {
         log(state, `${sourceName}：マジックカードが出なかった。`)

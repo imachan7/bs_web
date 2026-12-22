@@ -457,28 +457,21 @@
     "effects": [
       {
         "id": "P005-e1",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           1,
           2
         ],
-        "condition": {
+        "aura": {
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amount": 2000,
+         "condition": {
           "ownSpiritMatches": {
-            "family": "歌鳥"
+           "family": "歌鳥"
           }
-        },
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 2000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
+         }
         }
       }
     ]
@@ -730,33 +723,21 @@
     "effects": [
       {
         "id": "P010-e1",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           1,
           2
         ],
-        "optional": false,
-        "action": {
-          "type": "if",
-          "cond": {
-            "count": {
-              "ownSpirits": {
-                "family": "翼竜"
-              }
-            },
-            "atLeast": 2
-          },
-          "then": {
-            "type": "timedEffect",
-            "content": [
-              {
-                "type": "bp",
-                "amount": 1000
-              }
-            ],
-            "duration": "battle",
-            "target": "self"
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amount": 1000,
+          "condition": {
+            "ownFamilyCountAtLeast": {
+              "family": "翼竜",
+              "count": 2
+            }
           }
         }
       }
@@ -2705,29 +2686,21 @@
       },
       {
         "id": "P038-e2",
-        "kind": "triggered",
-        "trigger": "onBattleStart",
+        "kind": "aura",
         "levels": [
           2,
           3
         ],
-        "eventTarget": "use",
         "whileCombined": true,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 1000,
-              "amountCounter": {
-                "ownNameIncludes": "太陽"
-              }
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
-        },
-        "optional": false
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "battle",
+          "amountPer": 1000,
+          "counter": {
+            "ownNameIncludes": "太陽"
+          }
+        }
       }
     ]
   },
@@ -2873,7 +2846,10 @@
           2
         ],
         "constraint": {
-          "type": "braveSummonNeedsCost"
+          "type": "noFreeSummonByEffect",
+          "kinds": [
+            "brave"
+          ]
         },
         "phase": "main",
         "turn": "both"
@@ -4016,7 +3992,7 @@
     "effects": [
       {
         "id": "P055-e1",
-        "kind": "kyoshuSelfExhaustGrant",
+        "kind": "kyoshuAlternativePayGrant",
         "levels": [
           1,
           2,
@@ -4025,7 +4001,13 @@
         "phaseTurn": {
           "phase": "attack",
           "turn": "both"
-        }
+        },
+        "cost": {
+          "type": "exhaust",
+          "target": "self",
+          "count": 1
+        },
+        "payLabel": "プリふじさんを疲労させる"
       },
       {
         "id": "P055-e2",
@@ -4203,6 +4185,7 @@
       {
         "id": "P058-e1",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onSummon",
         "levels": [
           1,
@@ -4290,25 +4273,18 @@
     "effects": [
       {
         "id": "P059-e1",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           1,
           2,
           3
         ],
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 3000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
-        },
-        "optional": false
+        "aura": {
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amount": 3000
+        }
       },
       {
         "id": "P059-e2",
@@ -4382,27 +4358,18 @@
       },
       {
         "id": "P060-e2",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           1,
           2,
           3
         ],
-        "optional": false,
-        "condition": {
-          "ownBurstSet": true
-        },
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 3000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
+        "aura": {
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amount": 3000,
+         "condition": "hasOwnBurstSet"
         }
       },
       {
@@ -4909,24 +4876,17 @@
     "effects": [
       {
         "id": "P067-e1",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           1,
           2
         ],
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 5000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
-        },
-        "optional": false
+        "aura": {
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amount": 5000
+        }
       }
     ]
   },
@@ -5952,24 +5912,17 @@
       },
       {
         "id": "PX01-e2",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           2,
           3
         ],
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 4000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
-        },
-        "optional": false
+        "aura": {
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amount": 4000
+        }
       }
     ]
   },
@@ -6027,24 +5980,16 @@
       },
       {
         "id": "PX02-e2",
-        "kind": "triggered",
-        "trigger": "onBlock",
+        "kind": "aura",
         "levels": [
           2
         ],
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 4000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
-        },
-        "optional": false,
-        "eventTarget": "use"
+        "aura": {
+         "type": "bp",
+         "target": "self",
+         "heading": "block",
+         "amount": 4000
+        }
       }
     ]
   },
@@ -6420,6 +6365,7 @@
       {
         "id": "PX07-e2",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "levels": [
           1,
@@ -6984,25 +6930,17 @@
       },
       {
         "id": "PX12-e3",
-        "kind": "triggered",
-        "trigger": "onBattleStart",
+        "kind": "aura",
         "levels": [
           3
         ],
-        "eventTarget": "use",
         "whileCombined": true,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 5000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
-        },
-        "optional": false
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "battle",
+          "amount": 5000
+        }
       }
     ]
   },
@@ -7180,31 +7118,23 @@
       },
       {
         "id": "PX14-e2",
-        "kind": "triggered",
-        "trigger": "onBattleStart",
+        "kind": "aura",
         "levels": [
           1,
           2,
           3
         ],
-        "eventTarget": "use",
-        "condition": {
-          "battleOpponentMatches": {
-            "nameContains": "神"
-          }
-        },
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 5000
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "battle",
+          "amount": 5000,
+          "condition": {
+            "battleOpponentMatches": {
+              "nameContains": "神"
             }
-          ],
-          "duration": "battle",
-          "target": "self"
-        },
-        "optional": false
+          }
+        }
       },
       {
         "id": "PX14-e3",

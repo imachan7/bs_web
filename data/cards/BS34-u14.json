@@ -1,0 +1,108 @@
+[
+  {
+    "cardId": "BS34-039",
+    "name": "源氏八騎 八龍",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機巧",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "white",
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "カード名に「源氏」を含む自分のスピリット1体につき、自分の手札にあるこのスピリットカードのコストを-1する。\nLv1･Lv2『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。\nLv2\nこのスピリットに[ソウルコア]が置かれている間、カード名に「源氏」を含む自分のスピリットすべてのLvとBPとシンボルをこのスピリットと同じにする。",
+    "effects": [
+      {
+        "id": "BS34-039-e1",
+        "kind": "costMod",
+        "levels": null,
+        "scope": "self",
+        "fromHandOnly": true,
+        "beforeReduction": true,
+        "amount": -1,
+        "amountCounter": {
+          "ownNameIncludes": "源氏"
+        }
+      },
+      {
+        "id": "BS34-039-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "canBlockWhileRested"
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        }
+      },
+      {
+        "id": "BS34-039-e3",
+        "kind": "levelAs",
+        "levels": [
+          2
+        ],
+        "target": "ownSpiritsAll",
+        "nameContains": "源氏",
+        "treatAs": "source",
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      },
+      {
+        "id": "BS34-039-e4",
+        "kind": "bpEqualizeFamily",
+        "levels": [
+          2
+        ],
+        "nameContains": "源氏",
+        "includeSameName": true,
+        "fixed": true,
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      },
+      {
+        "id": "BS34-039-e5",
+        "kind": "symbolFix",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "nameContains": "源氏",
+        "copyFromSource": true,
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      }
+    ]
+  }
+]

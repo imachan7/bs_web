@@ -1,0 +1,284 @@
+[
+ {
+  "cardId": "BS31-109",
+  "name": "イエローリカバー",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C,U",
+  "limited": false,
+  "effect": "フラッシュ：\n自分の黄のスピリット1体を回復させる。\nこの効果はターンに1回しか使えない。",
+  "effects": [
+   {
+    "id": "BS31-109-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "oncePerTurnByName": true,
+    "action": {
+     "type": "refresh",
+     "count": 1,
+     "filter": {
+      "color": "yellow"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-110",
+  "name": "とうせんぼウォール",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "自分の[ヌリカベ]がいる間、このマジックカードの軽減すべてを満たしたものとして扱う。\nフラッシュ：\nこのターンの間、相手のスピリットすべてはアタックできない。\nコストの支払いに[ソウルコア]を使用していたら、かわりに、このターンの間、相手のスピリット/アルティメットすべてはアタックできない。",
+  "effects": [
+   {
+    "id": "BS31-110-e1",
+    "kind": "selfSummonCost",
+    "levels": null,
+    "mode": "fullReduction",
+    "condition": {
+     "ownFieldNameAtLeast": {
+      "nameIs": "ヌリカベ",
+      "count": 1
+     }
+    }
+   },
+   {
+    "id": "BS31-110-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "if",
+     "cond": {
+      "paidWithSoulCore": true
+     },
+     "then": {
+      "type": "timedEffect",
+      "content": [
+       {
+        "type": "cantAttack"
+       }
+      ],
+      "duration": "turn",
+      "side": "opponent",
+      "all": true,
+      "filter": {
+       "kinds": [
+        "spirit",
+        "ultimate"
+       ]
+      }
+     },
+     "else": {
+      "type": "timedEffect",
+      "content": [
+       {
+        "type": "cantAttack"
+       }
+      ],
+      "duration": "turn",
+      "side": "opponent",
+      "all": true,
+      "filter": {
+       "kinds": [
+        "spirit"
+       ]
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-111",
+  "name": "火球アタック",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "フラッシュ：\nこのターンの間、相手のスピリット/アルティメット1体をBP-6000する。\nこの効果でBP0になったスピリット/アルティメットを破壊する。\nコストの支払いに[ソウルコア]を使用していたら、効果の対象を系統：「妖戒」を持つ自分のスピリット1体につき、相手のスピリット/アルティメット1体に変更する。",
+  "effects": [
+   {
+    "id": "BS31-111-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "if",
+     "cond": {
+      "paidWithSoulCore": true
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "bpMinus",
+        "amount": 6000,
+        "countCounter": {
+         "ownFamily": "妖戒"
+        },
+        "onlyRecordNewlyZero": true,
+        "filter": {
+         "kinds": [
+          "spirit",
+          "ultimate"
+         ]
+        }
+       },
+       {
+        "type": "destroy",
+        "count": 1,
+        "all": true,
+        "filter": {
+         "lastTarget": true,
+         "kinds": [
+          "spirit",
+          "ultimate"
+         ]
+        }
+       }
+      ]
+     },
+     "else": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "bpMinus",
+        "amount": 6000,
+        "count": 1,
+        "onlyRecordNewlyZero": true,
+        "filter": {
+         "kinds": [
+          "spirit",
+          "ultimate"
+         ]
+        }
+       },
+       {
+        "type": "destroy",
+        "count": 1,
+        "all": true,
+        "filter": {
+         "lastTarget": true,
+         "kinds": [
+          "spirit",
+          "ultimate"
+         ]
+        }
+       }
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-CP05",
+  "name": "家臣天狗コッパ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "家臣",
+   "妖戒"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\n自分はデッキから1枚ドローする。\nこのスピリットに[ソウルコア]が置かれているとき、さらに、自分の手札にある系統：「家臣」を持つコスト6以下のスピリットカード1枚を、コストを支払わずに召喚できる。",
+  "effects": [
+   {
+    "id": "BS31-CP05-e1",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "condition": {
+     "selfDestroyedByOpponent": true
+    },
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "draw",
+       "count": 1
+      },
+      {
+       "type": "if",
+       "cond": {
+        "selfHasSoulCore": true
+       },
+       "then": {
+        "type": "summon",
+        "from": "hand",
+        "declinable": true,
+        "familyFilter": "家臣",
+        "costFilter": {
+         "max": 6
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ }
+]

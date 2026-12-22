@@ -1,4 +1,5 @@
-// 「合体条件・ブレイヴ数を無視して追加で1つ合体できる」ブレイヴ（kind:"braveExtraCombine"。BS23-056。Q20340〜Q20342）
+// 「合体条件・ブレイヴ数を無視して追加で1つ合体できる」（requireHostBraveName：BS23-056。Q20340〜Q20342）
+// または「カード名が完全一致するホストの合体可能なブレイヴ数に数えない」（hostName：BSC21-009。Q20926）ブレイヴ（kind:"braveExtraCombine"）
 import type { CardInstance, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
@@ -13,27 +14,50 @@ function combinedBravesOf(board: Board, pid: PlayerId, host: CardInstance): Card
     return board.players[pid].field.combinedBraves.filter((b) => ids.includes(b.instanceId))
 }
 
-// 追加枠を使っているブレイヴ（要求した名前のブレイヴが同じホストにいる、braveExtraCombine 持ち）
+function hostNameMatches(braveCardId: string, host: CardInstance): boolean {
+    const def = extraDef(braveCardId)
+    return def !== undefined && def.kind === "braveExtraCombine" && def.hostName !== undefined && card(host.cardId).name === def.hostName
+}
+
+// 追加枠を使っているブレイヴ（要求した名前のブレイヴが同じホストにいる、requireHostBraveName 型）
 function extraBraveOf(board: Board, pid: PlayerId, host: CardInstance): CardInstance | undefined {
     const braves = combinedBravesOf(board, pid, host)
     return braves.find((b) => {
         const def = extraDef(b.cardId)
-        return def !== undefined && def.kind === "braveExtraCombine" && braves.some((o) => card(o.cardId).name === def.requireHostBraveName)
+        return (
+            def !== undefined &&
+            def.kind === "braveExtraCombine" &&
+            def.requireHostBraveName !== undefined &&
+            braves.some((o) => card(o.cardId).name === def.requireHostBraveName)
+        )
     })
 }
 
 // 追加枠を除いた、通常の合体数。上限との比較はこちらで行う
 // ponytail: 056 が先に通常枠で合体し、あとから 055 が合体した場合も追加枠として数える（X01 など上限2以上のホストだけで差が出る）
 export function braveSlotsUsed(board: Board, pid: PlayerId, host: CardInstance): number {
-    return (host.braveRefs ?? []).length - (extraBraveOf(board, pid, host) ? 1 : 0)
+    const braves = combinedBravesOf(board, pid, host)
+    const extraByBrave = extraBraveOf(board, pid, host)?.instanceId
+    const excluded = braves.filter((b) => b.instanceId === extraByBrave || hostNameMatches(b.cardId, host)).length
+    return (host.braveRefs ?? []).length - excluded
 }
 
-// このブレイヴを、条件・数を無視した追加の合体として受けられるホストか
+// このブレイヴを、合体条件・数の両方を無視した追加の合体として受けられるホストか（requireHostBraveName 型のみ）
 export function extraCombineAllowed(board: Board, pid: PlayerId, host: CardInstance, braveCardId: string): boolean {
     const def = extraDef(braveCardId)
-    if (def === undefined || def.kind !== "braveExtraCombine") return false
+    if (def === undefined || def.kind !== "braveExtraCombine" || def.requireHostBraveName === undefined) return false
     if (extraBraveOf(board, pid, host)) return false
     const ok = combinedBravesOf(board, pid, host).some((b) => card(b.cardId).name === def.requireHostBraveName)
+    if (ok) noteCoverage(def, "braveExtraCombine")
+    return ok
+}
+
+// このブレイヴを、合体数の上限に関わらず追加で合体できるホストか（requireHostBraveName 型＋hostName 型）
+export function extraCombineCountAllowed(board: Board, pid: PlayerId, host: CardInstance, braveCardId: string): boolean {
+    if (extraCombineAllowed(board, pid, host, braveCardId)) return true
+    const def = extraDef(braveCardId)
+    if (def === undefined || def.kind !== "braveExtraCombine" || def.hostName === undefined) return false
+    const ok = card(host.cardId).name === def.hostName
     if (ok) noteCoverage(def, "braveExtraCombine")
     return ok
 }

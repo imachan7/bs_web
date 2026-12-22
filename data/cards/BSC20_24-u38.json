@@ -1,0 +1,625 @@
+[
+  {
+    "cardId": "BSC24-021",
+    "name": "炎魔戦士キリエロイド",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "white",
+      "white"
+    ],
+    "family": [
+      "冥主",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリットのコア3個を相手のリザーブに置く。\nこの効果で相手のスピリットのコアを0個にはできない。\nLv3『このスピリットのアタック時』\nこのスピリットに[ソウルコア]が置かれているとき、コアが1個の相手のスピリット3体か、コアが2個以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC24-021-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "count": 3,
+          "leaveAtLeast": 1,
+          "target": "spread"
+        }
+      },
+      {
+        "id": "BSC24-021-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "コアが1個の相手のスピリット3体を破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 3,
+                  "filter": {
+                    "cores": 1
+                  }
+                }
+              ]
+            },
+            {
+              "label": "コアが2個以下の相手のスピリット1体を破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "maxCores": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-022",
+    "name": "地獄星人ヒッポリト星人",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット1体のコア2個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BSC24-022-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "one",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-023",
+    "name": "宇宙剣豪ザムシャー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "white"
+    ],
+    "family": [
+      "剣使",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、相手のスピリット/アルティメット1体を破壊する。\nLv2･Lv3『相手によるこのスピリットの破壊時』\n自分のデッキを上から1枚オープンする。\nそのカードが紫のスピリットカードのとき、このスピリットは疲労状態で自分のフィールドに残る。\nオープンしたカードは手札に加える。",
+    "effects": [
+      {
+        "id": "BSC24-023-e1",
+        "kind": "triggered",
+        "trigger": "onLifeDealt",
+        "heading": "attack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC24-023-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": "spirit",
+                  "color": "purple"
+                }
+              },
+              "then": {
+                "type": "remainOnFieldSelf",
+                "rested": true
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-024",
+    "name": "宇宙忍者バルタン星人ベーシカルバージョン",
+    "type": "spirit",
+    "colors": [
+      "purple",
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "green"
+    ],
+    "family": [
+      "冥主",
+      "忍風"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "[宇宙忍者バルタン星人ベーシカルバージョン]はデッキに何枚でも入れることができる。\nLv2【分身：1】『このスピリットの破壊時』\n自分のデッキの上から1枚を裏向きで自分のフィールドに置き、自分のリザーブのコア1個以上を置くことで、ゲーム終了時まで、そのカードを“コスト0/系統：「分身」/<1>Lv1/BP3000/[緑]”の緑の分身スピリットにする。\n(分身スピリットは合体できず、手札/デッキに戻るとき破棄される)",
+    "effects": [
+      {
+        "id": "BSC24-024-e1",
+        "kind": "deckRule",
+        "rule": "anyCopies"
+      },
+      {
+        "id": "BSC24-024-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "keyword": "bunshin",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "bunshin",
+          "max": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-025",
+    "name": "うす怪獣モチロン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "動器"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BSC24-026",
+    "name": "カプセル怪獣ウインダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "『相手のアタックステップ』\n手札にあるこのスピリットカードは、自分のライフが減ったとき、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "BSC24-026-e1",
+        "kind": "freeSummonFromHandOnLifeDamaged",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-027",
+    "name": "宇宙ロボットキングジョーブラック",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "blue"
+    ],
+    "family": [
+      "機人",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【超装甲：赤/紫】\nこのスピリットは、相手の赤/紫のスピリット/アルティメット/ネクサス/マジックの効果を受けない。",
+    "effects": [
+      {
+        "id": "BSC24-027-e1",
+        "kind": "keyword",
+        "keyword": "superArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "red",
+          "purple"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-028",
+    "name": "無双鉄神インペライザー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "blue"
+    ],
+    "family": [
+      "機人",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のスピリット1体を手札に戻す。\n召喚コストに[ソウルコア]を使用していたら、さらに、ボイドからコア1個をこのスピリット以外の自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "BSC24-028-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "simultaneous",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "one",
+                "count": 1,
+                "filter": {
+                  "excludeSelf": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC24-029",
+    "name": "電脳怪獣サイバーゴモラ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "red",
+      "red"
+    ],
+    "family": [
+      "甲竜",
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは赤としても扱う。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットは、このスピリットのBP以下の相手のスピリットからブロックされない。",
+    "effects": [
+      {
+        "id": "BSC24-029-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "BSC24-029-e2",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          },
+          "fromMaxBpSelf": true
+        }
+      }
+    ]
+  }
+]

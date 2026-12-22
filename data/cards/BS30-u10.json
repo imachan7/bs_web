@@ -1,0 +1,771 @@
+[
+ {
+  "cardId": "BS30-X01",
+  "name": "剣神無双リューマン・ゴッドソード",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "ultimate"
+  ],
+  "family": [
+   "剣使",
+   "竜人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nバトル終了時、自分の手札にある系統：「剣使」/「竜人」を持つスピリットカード/アルティメットカード1枚を、コストを支払わずに召喚できる。\n【合体時】Lv2･Lv3『このスピリットの合体アタック時』\n相手のスピリット/アルティメット1体を指定し、そのスピリット/アルティメットにアタックできる。\n指定したアルティメットにブロックされたとき、このスピリットをBP+15000する。",
+  "effects": [
+   {
+    "id": "BS30-X01-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   },
+   {
+    "id": "BS30-X01-e2",
+    "kind": "triggered",
+    "trigger": "onBattleEnd",
+    "heading": "attack",
+    "eventTarget": "ignore",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "moveCards",
+     "declinable": true,
+     "from": "hand",
+     "count": 1,
+     "dest": "summon",
+     "pick": {
+      "cardType": [
+       "spirit",
+       "ultimate"
+      ],
+      "family": [
+       "剣使",
+       "竜人"
+      ]
+     }
+    }
+   },
+   {
+    "id": "BS30-X01-e3",
+    "kind": "constraint",
+    "levels": [
+     2,
+     3
+    ],
+    "whileCombined": true,
+    "constraint": {
+     "type": "canDirectAttack",
+     "targetFilter": "any",
+     "includeUltimate": true
+    }
+   },
+   {
+    "id": "BS30-X01-e4",
+    "kind": "triggered",
+    "trigger": "onBlocked",
+    "heading": "attack",
+    "eventTarget": "ignore",
+    "levels": [
+     2,
+     3
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "condition": {
+     "blockedByDirectedTarget": true,
+     "battleOpponentMatches": {
+      "kinds": [
+       "ultimate"
+      ]
+     }
+    },
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 15000
+      }
+     ],
+     "duration": "battle",
+     "target": "self"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "CP14-X15",
+  "name": "紅炎拳ヒノコナックル",
+  "type": "brave",
+  "colors": [
+   "red"
+  ],
+  "cost": 2,
+  "reduction": [
+   "red"
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1\nコスト7以下の自分のアルティメットカードの召喚条件を無視する。\n合体条件：コスト3以上のスピリット/アルティメット\n【合体時】\n自分の究極シンボルすべてを赤のシンボルとしても扱う。\n【合体時】『このアルティメットの合体アタック時』\nBP5000以下の相手のアルティメット1体を破壊する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 2000
+   }
+  ],
+  "braveConditionText": "コスト3以上のスピリット/アルティメット",
+  "braveCondition": {
+   "kind": [
+    "spirit",
+    "ultimate"
+   ],
+   "minCost": 3
+  },
+  "effects": [
+   {
+    "id": "CP14-X15-e1",
+    "kind": "summonConditionIgnore",
+    "levels": [
+     1
+    ],
+    "maxPrintedCost": 7
+   },
+   {
+    "id": "CP14-X15-e2",
+    "kind": "ultimateSymbolAs",
+    "levels": null,
+    "whileCombined": true,
+    "color": "red"
+   },
+   {
+    "id": "CP14-X15-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": null,
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "self": {
+       "kinds": [
+        "ultimate"
+       ]
+      }
+     },
+     "then": {
+      "type": "destroy",
+      "count": 1,
+      "filter": {
+       "kinds": [
+        "ultimate"
+       ],
+       "maxBp": 5000
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS30-012",
+  "name": "ダークネス・カウント",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "ultimate"
+  ],
+  "family": [
+   "剣使",
+   "夜族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から6枚破棄し、自分のトラッシュにある系統：「剣刃」を持つブレイヴカードを、コストを支払わずに好きなだけ召喚できる。\nただし、『このブレイヴの召喚時』効果は発揮されない。\nLv2･Lv3\n系統：「剣使」を持つ自分のスピリット/アルティメットが、相手によって破壊されたとき、自分はデッキから1枚ドローする。",
+  "effects": [
+   {
+    "id": "BS30-012-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "discard",
+       "from": "deck",
+       "side": "own",
+       "count": 6
+      },
+      {
+       "type": "moveCards",
+       "from": "trash",
+       "dest": "summon",
+       "pick": {
+        "cardType": "brave",
+        "family": "剣刃"
+       },
+       "count": "all",
+       "upTo": true,
+       "skipOnSummon": true
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS30-012-e2",
+    "kind": "fieldEvent",
+    "event": "ownSpiritDestroyed",
+    "levels": [
+     2,
+     3
+    ],
+    "subjectFilter": {
+     "family": "剣使",
+     "kinds": [
+      "spirit",
+      "ultimate"
+     ]
+    },
+    "byOpponentOnly": true,
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS30-057",
+  "name": "蛇星鞭サビク",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "ultimate"
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\nコスト3以下の相手のスピリット/アルティメットのコア1個を相手のリザーブに置く。\n合体条件：コスト3以上のスピリット/アルティメット\n【合体時】『このスピリット/アルティメットの合体アタック時』\n疲労状態のスピリット/アルティメット1体を指定し、そのスピリット/アルティメットにアタックできる。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 2000
+   }
+  ],
+  "braveConditionText": "コスト3以上のスピリット/アルティメット",
+  "braveCondition": {
+   "kind": [
+    "spirit",
+    "ultimate"
+   ],
+   "minCost": 3
+  },
+  "effects": [
+   {
+    "id": "BS30-057-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1
+    ],
+    "optional": false,
+    "action": {
+     "type": "removeCores",
+     "side": "opponent",
+     "from": [
+      "field"
+     ],
+     "to": "reserve",
+     "count": 1,
+     "targets": 1,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ],
+      "cost": {
+       "max": 3
+      }
+     }
+    }
+   },
+   {
+    "id": "BS30-057-e2",
+    "kind": "constraint",
+    "levels": null,
+    "whileCombined": true,
+    "constraint": {
+     "type": "canDirectAttack",
+     "targetFilter": "rested",
+     "includeUltimate": true
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS30-067",
+  "name": "双蛇の剣刃探知機",
+  "type": "nexus",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のドローステップ』\nドローするかわりに、自分のトラッシュにある紫のカード1枚を手札に戻せる。\nLv2：フラッシュ『お互いのアタックステップ』\nこのネクサスを疲労させることで、自分のデッキを上から2枚オープンする。\nその中の系統：「剣刃」を持つ紫のブレイヴカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。",
+  "effects": [
+   {
+    "id": "BS30-067-e1",
+    "kind": "step",
+    "step": "draw",
+    "turn": "own",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": true,
+    "beforeStepAction": true,
+    "uniqueByName": true,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "moveCards",
+       "from": "trash",
+       "count": 1,
+       "dest": "hand",
+       "pick": {
+        "color": "purple"
+       }
+      },
+      {
+       "type": "if",
+       "cond": {
+        "count": "lastMoved",
+        "atLeast": 1
+       },
+       "then": {
+        "type": "skipDrawStep"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS30-067-e2",
+    "kind": "activated",
+    "timing": "flash",
+    "levels": [
+     2
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "both"
+    },
+    "cost": {
+     "exhaustSelf": true
+    },
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 2
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": 1,
+       "dest": "hand",
+       "pick": {
+        "cardType": "brave",
+        "family": "剣刃",
+        "color": "purple"
+       }
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "deckBottom"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS30-074",
+  "name": "ダークマター",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "ultimate"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【バースト：相手による自分のスピリット/アルティメット破壊後】\n自分のトラッシュにある紫のカードを6枚まで、好きな順番でデッキの上か下だけに戻す。\nその後、自分はデッキから1枚ドローする。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n相手の合体しているブレイヴ1つを破壊する。",
+  "effects": [
+   {
+    "id": "BS30-074-e1",
+    "kind": "burst",
+    "event": "ownSpiritDestroyed",
+    "subjectKinds": [
+     "spirit",
+     "ultimate"
+    ],
+    "byOpponentEffectOnly": true,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "chooseActionMode",
+       "modes": [
+        {
+         "label": "デッキの上に戻す",
+         "actions": [
+          {
+           "type": "moveCards",
+           "from": "trash",
+           "count": 6,
+           "upTo": true,
+           "dest": "deckTop",
+           "pick": {
+            "color": "purple"
+           }
+          }
+         ]
+        },
+        {
+         "label": "デッキの下に戻す",
+         "actions": [
+          {
+           "type": "moveCards",
+           "from": "trash",
+           "count": 6,
+           "upTo": true,
+           "dest": "deckBottom",
+           "pick": {
+            "color": "purple"
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "draw",
+       "count": 1
+      }
+     ]
+    },
+    "thenPay": "flash"
+   },
+   {
+    "id": "BS30-074-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "destroyBrave",
+     "hostKinds": [
+      "spirit",
+      "ultimate"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS30-075",
+  "name": "ネクロブライト",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "ultimate"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■相手のアルティメットのコア1個をリザーブに置く。さらに、ヒットしたカードが紫のカードならガードとする。\nフラッシュ：\n自分のトラッシュにあるコスト3以下の紫のスピリットカード/アルティメットカード/ブレイヴカード1枚を、コストを支払わずに召喚できる。",
+  "effects": [
+   {
+    "id": "BS30-075-e1",
+    "kind": "magic",
+    "keyword": "triggerCounter",
+    "timing": "triggerCounter",
+    "guardIfHitCard": {
+     "color": "purple"
+    },
+    "action": {
+     "type": "removeCores",
+     "side": "opponent",
+     "from": [
+      "field"
+     ],
+     "to": "reserve",
+     "target": "one",
+     "targets": 1,
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ]
+     }
+    }
+   },
+   {
+    "id": "BS30-075-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "moveCards",
+     "declinable": true,
+     "from": "trash",
+     "count": 1,
+     "dest": "summon",
+     "pick": {
+      "cardType": [
+       "spirit",
+       "ultimate",
+       "brave"
+      ],
+      "color": "purple",
+      "cost": {
+       "max": 3
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "CP14-X16",
+  "name": "悪魔刃デビッドシザー",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 2,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1\nコスト7以下の自分のアルティメットカードの召喚条件を無視する。\n合体条件：コスト3以上のスピリット/アルティメット\n【合体時】\n自分の究極シンボルすべてを紫のシンボルとしても扱う。\n【合体時】『このアルティメットの合体アタック時』\n自分のトラッシュにある紫のスピリットカード/アルティメットカード1枚を手札に戻す。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 2000
+   }
+  ],
+  "braveConditionText": "コスト3以上のスピリット/アルティメット",
+  "braveCondition": {
+   "kind": [
+    "spirit",
+    "ultimate"
+   ],
+   "minCost": 3
+  },
+  "effects": [
+   {
+    "id": "CP14-X16-e1",
+    "kind": "summonConditionIgnore",
+    "levels": [
+     1
+    ],
+    "maxPrintedCost": 7
+   },
+   {
+    "id": "CP14-X16-e2",
+    "kind": "ultimateSymbolAs",
+    "levels": null,
+    "whileCombined": true,
+    "color": "purple"
+   },
+   {
+    "id": "CP14-X16-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": null,
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "self": {
+       "kinds": [
+        "ultimate"
+       ]
+      }
+     },
+     "then": {
+      "type": "moveCards",
+      "from": "trash",
+      "count": 1,
+      "dest": "hand",
+      "pick": {
+       "cardType": [
+        "spirit",
+        "ultimate"
+       ],
+       "color": "purple"
+      }
+     }
+    }
+   }
+  ]
+ }
+]

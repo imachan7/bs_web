@@ -1,0 +1,477 @@
+[
+  {
+    "cardId": "BSC23-042",
+    "name": "桜戦華の扇",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【合体時】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、このスピリット以外の、このスピリットと同じチームの自分のスピリット1体を回復させる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BSC23-042-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "refresh",
+            "count": 1,
+            "filter": {
+              "excludeSelf": true,
+              "sameTeamAsSelf": true
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-043",
+    "name": "星華のかんざし",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C,U",
+    "limited": false,
+    "effect": "手札にあるこのカードは、自分のスピリットが【オンステージ】したとき、コストを支払わずに召喚できる。\n合体条件：コスト4以上\n【合体中】\nこのスピリットと、このスピリットと同じチームの自分のスピリットすべてをBP+3000する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BSC23-043-e1",
+        "kind": "freeSummonFromHand",
+        "event": "ownKeywordActivated",
+        "keywordActivatedFilter": "onstage",
+        "levels": null
+      },
+      {
+        "id": "BSC23-043-e2",
+        "kind": "aura",
+        "levels": null,
+        "whileCombined": true,
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 3000
+        }
+      },
+      {
+        "id": "BSC23-043-e3",
+        "kind": "aura",
+        "levels": null,
+        "whileCombined": true,
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "excludeSelf": true,
+            "sameTeamAsSelf": true
+          },
+          "amount": 3000
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-044",
+    "name": "戦国トロフィー",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C,U",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【合体中】『このスピリットのアタック時』\nこのスピリットをBP+5000する。\nさらに、系統：「詩姫」を持つスピリットとの合体中、相手のネクサス1つをデッキの下に戻す。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BSC23-044-e1",
+        "kind": "aura",
+        "levels": null,
+        "whileCombined": true,
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amount": 5000
+        }
+      },
+      {
+        "id": "BSC23-044-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "family": "詩姫"
+            }
+          },
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 1,
+            "nexus": "only"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-045",
+    "name": "戦国フェス メインステージ",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C,U",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ開始時』\n自分の手札にある系統：「衣装」を持つスピリットカード1枚を破棄することで、自分はデッキから1枚ドローする。\nLv2『自分のメインステップ』\n系統：「私服」を持つ自分のスピリットを召喚したとき、自分のトラッシュにある、系統：「衣装」を持つ召喚したスピリットと同じチームのスピリットカード1枚を手札に戻す。",
+    "effects": [
+      {
+        "id": "BSC23-045-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "trash",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "family": "衣装"
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BSC23-045-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          2
+        ],
+        "phase": "main",
+        "turn": "own",
+        "subjectFilter": {
+          "family": "私服"
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "family": "衣装",
+            "sameTeamAsEventSubject": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-046",
+    "name": "熱響のアブソリューツステージ",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C,U",
+    "limited": false,
+    "effect": "Lv1･Lv2『このネクサスの配置時』\n自分のデッキを上から2枚オープンできる。\nその中の【アブソリューツ】を持つスピリットカード1枚を手札に加える。\n残ったカードはデッキの上に戻す。\nLv2『自分のアタックステップ』\n【ソロパート】を持つ自分のスピリットがアタックしたとき、相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BSC23-046-e1",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "cardType": "spirit",
+                "team": "アブソリューツ"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckTop"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC23-046-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "keyword": "soloPart"
+        },
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-047",
+    "name": "夢幻のシャイニーハーツステージ",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C,U",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n【シャイニーハーツ】を持つ自分のスピリットが召喚されたとき、自分のトラッシュにあるブレイヴカード1枚を手札に戻す。\nLv2『自分のアタックステップ』\n【ソロパート】を持つ自分のスピリットに[ソウルコア]が置かれている間、そのスピリットをBP+10000する。",
+    "effects": [
+      {
+        "id": "BSC23-047-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "team": "シャイニーハーツ"
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": "brave"
+          }
+        }
+      },
+      {
+        "id": "BSC23-047-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "keyword": "soloPart",
+            "hasSoulCore": true
+          },
+          "amount": 10000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      }
+    ]
+  }
+]

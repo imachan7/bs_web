@@ -4,7 +4,8 @@ import type { Color, PlayerId } from "../server/src/type"
 import { battlers } from "./rules"
 import type { Board } from "./board"
 import { card } from "./cardDb"
-import { cardMatchesSummonPick, effectiveCost } from "./cost"
+import { effectiveCost } from "./cost"
+import { cardMatchesSummonPick } from "./rules/level"
 import { bravesOf, currentLevel, effectSources } from "./rules/level"
 import { isWaiting } from "./rules/waiting"
 import { entryActive } from "./rules/effectStop"
@@ -28,7 +29,6 @@ export function summonPayOffOptions(board: Board, pid: PlayerId, cardId: string)
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "summonPayOff") continue
             if (!entryActive(board, pid, source, effect, level)) continue
-            if (effect.whileCombined === true && bravesOf(player, source).length === 0) continue
             if (effect.phaseTurn && (effect.phaseTurn.phase !== board.phase || (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer))) continue
             if (!cardMatchesSummonPick(summoned, effect.pick)) continue
             // 待機状態・疲労状態のカードは疲労できない（RULES_BATSPI_WIKI §1）

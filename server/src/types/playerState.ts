@@ -16,6 +16,7 @@ export interface PlayerState {
     // ボイドは残量を持たない無限の供給源として実装しているため、置くときも戻すときもボイド側の増減は無い
     deckSideCores: number
     deck: string[] // cardId の配列（先頭がデッキトップ）
+    deckFaceUp?: number[] // デッキの中で表向きになっているカードの位置（0始まりの昇順ユニーク。N7・BS33-045）
     hand: string[]
     trashCards: string[]
     excludedCards: string[] // 除外ゾーン（ゲーム外）。《継召》でトラッシュのEXシンボルを除外して軽減したカードなどが入る
@@ -37,12 +38,14 @@ export interface PlayerState {
         // 他の効果の対象にもならない（このプールを触る効果が現時点で無い）。フラッシュ効果は場からは使えない
     }
     tempHandKeywordGrants?: { cardId: string; keyword: Keyword }[] // 手札のカードに一時付与されたキーワード（grantKeywordToHandCard。ターン終了でリセット。ビートプリースト）
+    maxAttackSymbolsThisTurn?: number // このターンにアタックしたスピリットのシンボル数の最大。attackOncePerTurnTotalBySymbolCount が読む。ターン終了でリセット
     minAttackCostThisTurn?: number // このターンにアタックしたスピリットのコスト（付与込みの最小値）の最小。globalConstraint "attackOncePerTurnTotalByCost" が読む。ターン終了でリセット
     turnVirtualInstances: CardInstance[] // このターンの間だけ「フィールドにあるもの」として扱う仮想の効果発生源（マジックが貸した継続効果。lendSelfThisTurn）。
     // ターン終了でリセット（PhaseManager.endTurn）。フィールドには実在しないため、シンボル集計（countSymbols / ownFieldSymbolColors）の対象にはならない（TURN_EFFECT_SOURCES.md §1・§2.1）
     peekedOpponentBurstCardId?: string // peekOpponentBurst で見た相手のバーストの cardId。持ち主の PlayerView にだけ返す。
     // 消す処理は持たず、相手の burst がこの cardId と一致している間だけ返す（バーストの出入りはセット箇所が多く、
     // 全部に消去を入れるより、見たカードがいまのバーストと同じかを出す側で比べるほうが漏れない。同じカードが置き直されたときも、見せる中身は正しい）
+    peekedOpponentDeckTop?: { cardId: string; deckLength: number } // peekOpponentDeckTop で見た相手のデッキの1番上と、そのときの枚数。持ち主の PlayerView にだけ返す（デッキの上が変わったら返さない）。
     peekedOpponentCardIds?: string[] // 「相手の手札1枚の内容を見る」（peekOpponentHand）で見たカードの cardId。
     // **持ち主の PlayerView にだけ返す**（相手には見せない）。同じカードを二重に見た場合も素直に積む。
     // 見たあとにそのカードが手札から離れても消さない簡略化（何を見たかの記録として残す。BS09-039探偵ペンタン）
@@ -60,7 +63,10 @@ export interface PlayerState {
     battleVirtualInstances: CardInstance[] // 上の「このバトルの間」版（lendSelfThisBattle）。effectSources が turnVirtualInstances と一緒に返すので、
     // 効果エントリ側（lentOnly / levels:null）の書き方は同じ。違いは寿命だけで、こちらは clearBattle でリセットされる（同じターンの2回目のバトルには効かない）
     onceByNameUsed?: Record<string, number> // 「同名で1回」。キー=名前+効果ID末尾
+    uHandUsedThisTurn?: number // 【Uハンド】を発動したターン（state.turn）。全個体・全色で1枠を共有する（Q896〜Q898）
     onceByNameUsedCount?: Record<string, { turn: number; count: number }> // 「同名でターンにN回まで」（activated の maxPerTurn＋onceScope:"name"）。キーは onceByNameUsed と同じ
+    pendingExtraTurns?: number // このターン終了後にまだ行う追加ターンの数（extraTurnAfterThis が積み、PhaseManager.endTurn が1減らして消費）
+    usedOncePerGameNames?: string[] // 〔ゲームに1回：同名〕で発揮済みのカード名（プレイヤーごと）
     burst: string | null // バーストエリアに伏せているカードのcardId（非公開。docs/design/BURST.md）
     // 「セットしているか」の公開情報版（burst !== null と常に一致するよう mutation 側で同期する）。
     // shared/board.ts の BoardPlayer が持つのはこちらだけ（burstはGameViewで相手はnullに隠されるため、
@@ -68,6 +74,8 @@ export interface PlayerState {
     burstSet: boolean
     // 発動を宣言したバーストの cardId（宣言した時点で公開される。場を離れるまで、相手の画面でも表向き）。新しいカードをセットしたら消す
     burstRevealedCardId?: string
+    // バーストがデッキの下へ戻る待機中（cardId のみでインスタンスが無いため、CardInstance.waiting の代わりにここに置く）
+    burstWaiting?: { kind: "return"; to: "deckBottom"; rank: number; sourceName?: string; event?: string; resolving?: true }
     burstSetThisTurn: boolean // このターンにセット済みか（ターン終了でリセット。setBurstFromHandはこの制限を受けない）
     // ソウルコア（26系）。公開情報（盤上で区別できる形で置かれるため両者に見える）。初期値はリザーブ
     soulCore: SoulCoreLocation | null

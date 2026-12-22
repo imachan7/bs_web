@@ -32,6 +32,14 @@ function setup(seed: string, p1Color: string, p2Color: string): GameState {
     return s
 }
 
+// 常時効果（見出しつき）はバトルの配役を見るので、誘発を直接起こす代わりに配役を作る
+function asBlocker(s: GameState, inst: { instanceId: string }): void {
+    s.battle = { attackerInstanceId: "x", blockerInstanceId: inst.instanceId, directed: false }
+}
+function asAttacker(s: GameState, inst: { instanceId: string }): void {
+    s.battle = { attackerInstanceId: inst.instanceId, blockerInstanceId: null, directed: false }
+}
+
 function put(s: GameState, pid: PlayerId, cardId: string, cores: number): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
     s.players[pid].field.spirits.push(inst)
@@ -45,7 +53,7 @@ console.log("=== BS05-075 ブレイブチャージ：『アタック時』効果
     const spirit = put(s, "p1", "BS01-004", 1)
     const before = effectiveBp(s, "p1", spirit)
 
-    fireTrigger(s, "p1", spirit, "onBlock")
+    asBlocker(s, spirit)
     assert(
         effectiveBp(s, "p1", spirit) === before,
         "通常はブロック時に『アタック時』効果は発揮されない",
@@ -54,14 +62,14 @@ console.log("=== BS05-075 ブレイブチャージ：『アタック時』効果
     resolveAction(s, "p1", null, { type: "timedEffect", content: [{ type: "triggerSwap", from: "onAttack" }], duration: "turn", side: "own" }, spirit.instanceId, undefined, "magic")
     assert(timedHas(s, spirit, "triggerSwap"), "対象に読み替えフラグが立つ")
 
-    fireTrigger(s, "p1", spirit, "onBlock")
+    asBlocker(s, spirit)
     const afterBlock = effectiveBp(s, "p1", spirit)
     assert(afterBlock > before, "読み替え後はブロック時に『アタック時』効果が発揮される")
 
     // 書き換えは「追加」で、元の『アタック時』でも発揮する（Q24677。2026-11-13 ユーザー確定）
-    fireTrigger(s, "p1", spirit, "onAttack")
+    asAttacker(s, spirit)
     assert(
-        effectiveBp(s, "p1", spirit) > afterBlock,
+        effectiveBp(s, "p1", spirit) > before,
         "『アタック時』にも引き続き発揮する（追加）",
     )
 

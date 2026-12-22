@@ -1,14 +1,16 @@
 // サーバー通信、ユーザー操作の受付、状態購読
 import type { CardData, GameAction, GameView, PlayerId } from "../../server/src/type"
-import { master, render, setCardDb, showToast, showWaiting, hideWaiting, type UiState } from "./renderer"
+import { master, registerDebugCards, render, setCardDb, showToast, showWaiting, hideWaiting, type UiState } from "./renderer"
 import { handCardEl } from "./ui/hand"
 import { effectiveCost } from "../../shared/cost"
-import { attachCardArt, installSecretCardArt, preloadCardArt } from "./cardArt"
-import { onPayStageClick, openBravePay, openEffectSummonPay, openEffectSummonScreen, installPayStages } from "./ui/payStages"
+import { attachCardArt, preloadCardArt, preserveImages } from "./cardArt"
+import { assignPayReserve, initStagedPay, onPaySoulCoreToggle, onPayStageClick, openBravePay, openEffectSummonPay, openEffectSummonScreen, installPayStages, togglePayFieldSoulCore, togglePayReserveSoulCore, updatePayUi } from "./ui/payStages"
 import { coreAllocAnswer, stepCoreAlloc } from "./ui/coreAllocSheet"
-import { exReductionEffectiveCount, exReductionPickedIndices, exReductionSymbolsFor, payingCardId, payingIsCostOnly, payingRemaining } from "./ui/paying"
+import { driveCoreSpread, stepSpreadPlan } from "./ui/coreSpreadDock"
+import { exReductionEffectiveCount, exReductionPickedIndices, exReductionSymbolsFor, payingCardId, payingIsCostOnly, payingRemaining, payingStageNeeds } from "./ui/paying"
 import { setupEffectTooltip } from "./ui/tooltip"
-import { battlers, AWAKEN_FROM_RESERVE, canAwakenFromReserve, minLevelCores } from "../../shared/rules"
+import { battlers, AWAKEN_FROM_RESERVE, canAwakenFromReserve, minLevelCores, payAssistCandidates } from "../../shared/rules"
+import { magicUseTiming } from "../../shared/magicTiming"
 import { braveCombineCandidates, braveExchangeTargets } from "../../shared/summon"
 import { DECK_STORAGE_KEY, CUSTOM_DECK_PREFIX, customDecks, deckRecipes, setDeckRecipes, rebuildDeckSelects, rememberDeckSelection, rememberLobbyInputs, loadChangelog } from "./ui/lobby"
 import { loadPayMode, savePayMode, payModeLabel, payModeHint, submitPaying, changeAltPay, startChoicePaying, assignPayCore } from "./ui/payInput"
@@ -17,8 +19,15 @@ import { assetUrl } from "./assetUrl"
 import { installCardDock } from "./ui/cardDock"
 import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
-import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
+import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, proceedHandSummon, executeHandUsageOption, startTrashSummon, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, onTegamotoClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
+import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
+import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, pickRandomAiDeckValue, setShowcaseCards } from "./ui/deckShowcase"
+import { installVfxTestPanel } from "./ui/battleVfx"
+import { noteOwnCoreAction } from "./ui/vfx/stateChange"
+import { createAiPacer } from "./ui/aiPacing"
 import { randomId } from "../../shared/randomId"
+import { checkRegulation, isNoRegulation, regulationLabel, regulationProblems, type Regulation } from "../../shared/rules/regulation"
+import { currentRegulation, installRegulationUi, setBanlistApiData } from "./ui/regulation"
 
 // socket.io クライアントは /socket.io/socket.io.js から読み込まれる
 interface SocketLike {
@@ -123,7 +132,7 @@ function connectAndRun(button: HTMLElement, action: () => void): void {
 
 
 export let view: GameView | null = null
-export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, exReductionSelect: null, soulCoreOnlySelect: null, magicTimingSelect: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, burstResetConfirm: null }
+export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, exReductionSelect: null, soulCoreOnlySelect: null, magicConfirm: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
 let activeTrashTab: "mine" | "opp" = "mine"
 let activeTegamotoTab: "mine" | "opp" = "mine"
 let lastErrorText: string = ""
@@ -135,9 +144,21 @@ let joinMode: "room" | "random" | "ai" = "room"
 let aiWorker: Worker | null = null
 // 対戦の進行を受けるハンドラ。サーバー（socket）と Worker が同じイベント名で送ってくる
 const gameHandlers: Record<string, (payload: any) => void> = {}
+const aiPacer = createAiPacer((v) => gameHandlers["state"]?.(v))
+
+// AI 戦（Worker / サーバーフォールバック共通）だけペーシングを通し、対人戦は素通しにする
+function applyState(v: GameView): void {
+    if (joinMode === "ai") return aiPacer.push(v)
+    gameHandlers["state"]?.(v)
+}
+
 function onGame(event: string, handler: (payload: any) => void): void {
-    socket.on(event, handler)
     gameHandlers[event] = handler
+    if (event === "state") {
+        socket.on("state", (v: GameView) => applyState(v))
+    } else {
+        socket.on(event, handler)
+    }
 }
 
 type AiCrash = { message: string; stack: string; turn?: number; phase?: string; logTail: string[] }
@@ -177,6 +198,7 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
         if (view) return showToast("AI戦でエラーが起きました。ロビーに戻ってやり直してください")
         worker?.terminate()
         aiWorker = null
+        aiPacer.reset()
         restore()
         connectAndRun(btn, () => socket.emit("startAi", payload))
     }
@@ -184,15 +206,23 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
         // Worker もカードデータを取るので、版つきの URL を渡す（本体と同じ URL ならブラウザのキャッシュから読める）
         const workerUrl = new URL(assetUrl("/dist/aiWorker.js"), location.href)
         workerUrl.searchParams.set("cards", assetUrl("/api/cards"))
+        workerUrl.searchParams.set("banlist", assetUrl("/api/banlist"))
         worker = new Worker(workerUrl)
     } catch {
         return fallback()
     }
+    aiPacer.reset()
+
     worker.onerror = fallback
     worker.onmessage = (e: MessageEvent<{ event: string; payload?: unknown }>) => {
         if (e.data.event === "crash") return reportAiCrash(e.data.payload as AiCrash)
-        if (e.data.event !== "state") restore() // joined か、デッキ不正などの errorMessage
-        gameHandlers[e.data.event]?.(e.data.payload)
+        if (e.data.event !== "state") {
+            restore() // joined か、デッキ不正などの errorMessage
+            if (e.data.event === "errorMessage") aiPacer.clearOwnAction()
+            gameHandlers[e.data.event]?.(e.data.payload)
+            return
+        }
+        applyState(e.data.payload as GameView)
     }
     aiWorker = worker
     aiCrashReported = false
@@ -203,6 +233,14 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
 
 export function send(action: GameAction): void {
     if (!confirmExtraCost(action)) return
+    if (joinMode === "ai" && aiPacer.pending()) {
+        // 古い盤面で選んだ操作は送らない。最新の盤面を出して、選び直してもらう
+        aiPacer.flush()
+        showToast("相手の処理の表示を最後まで進めました。もう一度操作してください")
+        return
+    }
+    if (joinMode === "ai") aiPacer.markOwnAction()
+    noteOwnCoreAction(action)
     if (aiWorker) aiWorker.postMessage({ event: "action", payload: action })
     else socket.emit("action", action)
 }
@@ -210,20 +248,29 @@ export function send(action: GameAction): void {
 function renderTrashPanel(view: GameView, tab: "mine" | "opp"): void {
     const trashContent = document.getElementById("trash-content")
     if (!trashContent) return
-    trashContent.innerHTML = ""
-    
+    const nextTrash = document.createElement("div")
+
     const pid = tab === "mine" ? view.you : opponentOf(view.you)
     const trash = view.players[pid].trashCards || []
+    const summonableSet = tab === "mine" && view.trashSummonable ? new Set(view.trashSummonable) : null
+    const firstSummonableIndex = new Map<string, number>()
     
     const groupedTrash = new Map<string, number>()
-    trash.forEach(cardId => {
+    trash.forEach((cardId, idx) => {
         groupedTrash.set(cardId, (groupedTrash.get(cardId) || 0) + 1)
+        if (summonableSet?.has(idx) && !firstSummonableIndex.has(cardId)) {
+            firstSummonableIndex.set(cardId, idx)
+        }
     })
     
     groupedTrash.forEach((count, cardId) => {
         const m = master(cardId)
+        const item = document.createElement("div")
+        item.className = "trash-card-item"
         const el = document.createElement("div")
         el.className = "card"
+        const summonIdx = firstSummonableIndex.get(cardId)
+        if (summonIdx !== undefined) el.classList.add("usable")
         el.style.setProperty("--c-main", `var(--c-${m.colors[0]})`)
         el.style.setProperty("--c-sub", `var(--c-${m.colors[m.colors.length > 1 ? 1 : 0]})`)
         const name = document.createElement("div")
@@ -244,15 +291,26 @@ function renderTrashPanel(view: GameView, tab: "mine" | "opp"): void {
         
         attachCardArt(el, cardId, m.name)
         el.dataset.cardId = cardId // enable tooltip
-        trashContent.appendChild(el)
+        item.appendChild(el)
+        if (summonIdx !== undefined) {
+            const btn = document.createElement("button")
+            btn.type = "button"
+            btn.className = "trash-summon-btn"
+            btn.dataset.trashSummon = String(summonIdx)
+            btn.textContent = "召喚"
+            item.appendChild(btn)
+        }
+        nextTrash.appendChild(item)
     })
+    preserveImages(trashContent, nextTrash)
+    trashContent.replaceChildren(...nextTrash.childNodes)
 }
 
 function renderTegamotoPanel(view: GameView, tab: "mine" | "opp"): void {
     const tegamotoContent = document.getElementById("tegamoto-content")
     if (!tegamotoContent) return
-    tegamotoContent.innerHTML = ""
-    
+    const nextTegamoto = document.createElement("div")
+
     const pid = tab === "mine" ? view.you : opponentOf(view.you)
     const tegamoto = view.players[pid].tegamoto || []
     
@@ -261,7 +319,7 @@ function renderTegamotoPanel(view: GameView, tab: "mine" | "opp"): void {
         if (tab === "mine") {
             const el = handCardEl(view, ui, cardId, index, "tegamoto")
             if (master(cardId).type !== "nexus") el.classList.add("clickable")
-            tegamotoContent.appendChild(el)
+            nextTegamoto.appendChild(el)
             return
         }
         // 相手の欄は、絵・名前・今のコストだけ（使える印は要らない）
@@ -276,14 +334,16 @@ function renderTegamotoPanel(view: GameView, tab: "mine" | "opp"): void {
         el.appendChild(name)
         const costBadge = document.createElement("div")
         costBadge.className = `cost-badge cost-${m.type}`
-        const cost = effectiveCost(view, pid, m)
+        const cost = effectiveCost(view, pid, m, false, [], false, true, false, "tegamoto")
         if (cost < m.cost) costBadge.classList.add("discounted")
         costBadge.textContent = String(cost)
         el.appendChild(costBadge)
         attachCardArt(el, cardId, m.name)
         el.dataset.cardId = cardId // enable tooltip
-        tegamotoContent.appendChild(el)
+        nextTegamoto.appendChild(el)
     })
+    preserveImages(tegamotoContent, nextTegamoto)
+    tegamotoContent.replaceChildren(...nextTegamoto.childNodes)
 }
 
 export function rerender(): void {
@@ -357,10 +417,24 @@ function cancelWaiting(): void {
     void refreshLobby()
 }
 
-// デッキの選択肢の値（構築済みのレシピ名か、カスタムデッキの印つきの名前）から、入っているカードの cardId
+// デッキの選択肢の値（構築済みのレシピ名か、カスタムデッキの印つきの名前）から、カード枚数マップを返す
+function deckCardsOf(value: string): Record<string, number> | null {
+    if (value.startsWith(CUSTOM_DECK_PREFIX)) return customDecks.get(value.slice(CUSTOM_DECK_PREFIX.length)) ?? null
+    return deckRecipes[value]?.cards ?? null
+}
+
+// デッキの選択肢の値から、入っているカードの cardId
 function deckCardIdsOf(value: string): string[] {
-    const cards = value.startsWith(CUSTOM_DECK_PREFIX) ? customDecks.get(value.slice(CUSTOM_DECK_PREFIX.length)) : deckRecipes[value]?.cards
-    return Object.keys(cards ?? {})
+    return Object.keys(deckCardsOf(value) ?? {})
+}
+
+// 選んだ時代で自分のデッキが通るか（判定は shared の checkRegulation を呼ぶだけ。#1292）
+function checkMyDeckRegulation(): string | null {
+    const reg = currentRegulation()
+    if (isNoRegulation(reg)) return null
+    const cards = deckCardsOf((byId("deck-select") as HTMLSelectElement).value)
+    if (!cards) return null
+    return checkRegulation(cards, reg)
 }
 
 function selectedDeck(): DeckChoice | null {
@@ -376,15 +450,24 @@ function selectedDeck(): DeckChoice | null {
     return { deckCards }
 }
 
-function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement, showWait: (waiting: number | null) => void, extra: WaitExtra = {}): void {
+function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement, showWait: (waiting: number | null) => void, extra: WaitExtra = {}): boolean {
     const name = (byId("name-input") as HTMLInputElement).value.trim() || "プレイヤー"
     const deck = selectedDeck()
-    if (!deck) return
+    if (!deck) return false
+    if (!extra.joinOnly) {
+        const regErr = checkMyDeckRegulation()
+        if (regErr) {
+            showToast(regErr)
+            return false
+        }
+    }
     preloadCardArt(deckCardIdsOf((byId("deck-select") as HTMLSelectElement).value))
     cancelWaiting()
     joinMode = mode
     showWait(1)
     let listed = false
+    // 公開ルームへ入るだけの人は禁止・制限を選んでいないので送らない（部屋の選択に従う）
+    const waitExtra: WaitExtra = extra.joinOnly ? extra : { ...extra, regulation: currentRegulation() }
     stopWaiting = waitForOpponent(pool, deck, {
         // 並んだ直後に一覧を取り直す（自分の公開ルームが出た・ランダムの人数が増えたのをすぐ見せる）
         onWaiting: (waiting) => {
@@ -412,7 +495,7 @@ function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement
             // 盤面を作るデバッグの入口（/api/debug/setup）が要る実際のルームID。入力したルーム名は待ち合わせの名前で、IDとは別（docs/guide/DEBUG_SETUPS.md）
             ;(window as unknown as { ROOM?: string }).ROOM = roomId
             // 同じ内容の join をもう一度送ると、サーバーは参加の取り消しとして扱う
-            const join = () => socket.emit("join", { roomId, name, ...deck })
+            const join = () => socket.emit("join", { roomId, name, ...deck, regulation: currentRegulation() })
             const retry = () => startWaiting(mode, pool, button, showWait, extra)
             const timer = setTimeout(() => {
                 if (!arrival) return
@@ -426,13 +509,20 @@ function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement
             arrival = { timer, join, retry, expired: false }
             connectAndRun(button, join)
         },
-    }, extra)
+    }, waitExtra)
+    return true
 }
 
 // ---- いまのロビー（待ち人数・対戦中の卓・公開ルームの一覧）。socket は使わず3秒おきに取る ----
 // 待ちの問い合わせ（matchWait.ts）と同じ間隔。閉じた部屋が一覧に残って見える時間をこれ以下にするため
 const LOBBY_POLL_MS = 3_000
-type LobbyInfo = { random: number; playing: number; rooms: { pool: string; name: string; since: number }[] }
+type LobbyInfo = {
+    random: number
+    playing: number
+    online?: number
+    // 部屋の対戦条件も載る（表示は後で。#1483）
+    rooms: { pool: string; name: string; since: number; regulation: Regulation; regulationLabel: string }[]
+}
 let lobbyInfo: LobbyInfo | null = null
 let lobbyTimer: ReturnType<typeof setInterval> | undefined
 
@@ -446,13 +536,35 @@ function renderLobby(): void {
         li.textContent = "公開ルームはありません"
         ul.append(li)
     }
+    const myDeckSelect = document.getElementById("deck-select") as HTMLSelectElement | null
+    const myCards = myDeckSelect ? deckCardsOf(myDeckSelect.value) : null
     for (const r of lobbyInfo.rooms) {
         const li = document.createElement("li")
+        const info = document.createElement("div")
+        info.className = "lobby-room-info"
+
         const name = document.createElement("span")
         name.className = "lobby-room-name"
         // 名前は利用者の入力なので textContent で入れる
         name.textContent = `${r.name}（待ち ${Math.max(0, Math.floor((Date.now() - r.since) / 60_000))}分）`
-        li.append(name)
+        info.append(name)
+
+        const cond = document.createElement("span")
+        cond.className = "lobby-room-cond"
+        cond.textContent = r.regulationLabel || (r.regulation ? regulationLabel(r.regulation) : "制限なし")
+        info.append(cond)
+
+        // 自分のデッキが判定できるときだけ条件を通るか確かめ、通らない部屋は薄く出して1件目の理由を添える
+        const firstProblem = myCards && r.regulation ? (regulationProblems(myCards, r.regulation)[0] ?? null) : null
+        if (firstProblem) {
+            li.classList.add("lobby-room-blocked")
+            const reason = document.createElement("span")
+            reason.className = "lobby-room-reason"
+            reason.textContent = firstProblem
+            info.append(reason)
+        }
+
+        li.append(info)
         if (r.pool !== myPubPool) {
             const btn = document.createElement("button")
             btn.textContent = "入る"
@@ -463,12 +575,27 @@ function renderLobby(): void {
     }
 }
 
+function renderOnlineCount(online: unknown): void {
+    const el = document.getElementById("online-count")
+    if (!el) return
+    if (typeof online === "number") {
+        el.textContent = `オンライン ${online}`
+        el.classList.remove("hidden")
+    } else {
+        el.classList.add("hidden")
+    }
+}
+
 async function refreshLobby(): Promise<void> {
     try {
-        lobbyInfo = (await (await fetch("/api/lobby")).json()) as LobbyInfo
+        const res = await fetch(`/api/lobby?ref=${encodeURIComponent(loadPlayerRef())}`)
+        if (!res.ok) throw new Error("not ok")
+        lobbyInfo = (await res.json()) as LobbyInfo
         renderLobby()
+        renderOnlineCount(lobbyInfo.online)
     } catch {
-        // 次の回に任せる（表示は前の値のまま）
+        // 取れなかったときはオンライン数を出さない（ロビー一覧の表示は前の値のまま次の回に任せる）
+        renderOnlineCount(undefined)
     }
 }
 
@@ -494,12 +621,14 @@ onGame("state", (v: GameView) => {
     ui.directedAttack = null // 指定アタックの対象選択モードもリセット
     ui.exReductionSelect = null // 《継召》の除外カード選択もリセット
     ui.soulCoreOnlySelect = null // 《ソウルマジック》の選択もリセット
-    ui.magicTimingSelect = null
+    ui.magicConfirm = null
     ui.magicTiming = null
+    ui.abilitySelect = null // 起動能力の選択もリセット
     ui.soulSwapSelect = null // [ソウルコア]の交換モードもリセット
     ui.braveSummonSelect = null // ブレイヴの召喚方法選択もリセット
     ui.altSummonSelect = null // 代替召喚の方法選択もリセット
     ui.battleSwapSummon = null // 入れ替え召喚の対象選択もリセット
+    ui.combineBrave = null // 合体・交換の対象選択もリセット
     // 効果による召喚・配置は、置く数の選択も含めて手札からの召喚と同じ2段の支払い画面で開く
     openEffectSummonScreen(v)
     rerender()
@@ -509,13 +638,29 @@ onGame("state", (v: GameView) => {
     // 置くコアの数（Lv）を選ぶ待ち（keepByOption）は選ぶのが目的なので、2つ以上あれば自動では送らない
     const pcOptions = v.pendingChoice?.options ?? []
     const choosingLv = costPay?.keepByOption !== undefined && pcOptions.length >= 2
-    if (costPay && !choosingLv && ui.payMode === "auto" && me.reserve - (me.soulCore?.zone === "reserve" ? 1 : 0) >= costPay.need + (costPay.keep ?? 0)) {
+    if (costPay && !costPay.requireSoulCore && !choosingLv && ui.payMode === "auto" && me.reserve - (me.soulCore?.zone === "reserve" ? 1 : 0) >= costPay.need + (costPay.keep ?? 0)) {
         send({ type: "resolveChoice", option: costPay.keepByOption !== undefined ? pcOptions[0] ?? "支払う" : "支払う" })
+    } else if (costPay && costPay.keepByOption === undefined && pcOptions.length === 1 && pcOptions[0] === "支払う") {
+        // 選択肢が「支払う」1つだけなら押す意味が無いので、コアを選ぶ支払いの画面を直接開く（2026-12-11 ユーザー指摘「支払う、いらなくね」）
+        if (costPay.reserveOnly) send({ type: "resolveChoice", option: "支払う" })
+        else {
+            ui.paying = { handIndex: -1, forMeisai: { option: "支払う", cardId: costPay.sourceCardId, need: costPay.need + (costPay.keep ?? 0), effectCost: true }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
+            initStagedPay(v, ui.paying)
+            rerender()
+        }
     }
+    // コア取り除き spread のドック：選択が終わっていたら予定を捨て、自動送信中なら次の1個を送る（#927）
+    driveCoreSpread(v, ui, send)
 })
 
 onGame("errorMessage", (message: string) => {
+    if (joinMode === "ai") aiPacer.clearOwnAction()
     lastErrorText = message
+    ui.coreSpreadAuto = false // spread の自動送信がエラーで止まったら、ドックを操作できる状態に戻す（#927）
+    ui.magicTiming = null
+    // 送信時に ui.magicConfirm や ui.paying を消して state 待ちにした操作がエラーで却下されたとき、
+    // 画面に残った確認欄・支払いシートを消して元の操作状態へ戻す
+    if (view) rerender()
     showToast(message)
 })
 
@@ -537,6 +682,9 @@ socket.on("opponentBack", () => {
 
 // ---- 席に戻る ----
 // サーバー上の対局（socket 経由の state）が決着前のあいだだけ目印を立て、繋がるたびに席へ戻してもらう
+socket.on("debugCards", (cards: CardData[]) => {
+    registerDebugCards(cards)
+})
 socket.on("state", (v: GameView) => {
     if (arrival) clearTimeout(arrival.timer)
     arrival = null
@@ -565,8 +713,9 @@ export function opponentOf(pid: PlayerId): PlayerId {
 
 
 window.addEventListener("storage", (e) => {
-    if (e.key === DECK_STORAGE_KEY) {
+    if (e.key === DECK_STORAGE_KEY || e.key === "bsweb:deckCovers") {
         rebuildDeckSelects()
+        refreshLobbyDeckShowcase()
     }
 })
 
@@ -636,6 +785,13 @@ function cardButtonAction(t: HTMLElement): boolean {
         rerender()
         return true
     }
+    // 異魔神ブレイヴの左右入れ替えバッジ（Q576）：対象選択モードに入らずそのまま送る
+    const swapImajinBtn = t.closest<HTMLElement>("[data-swap-imajin]")
+    if (swapImajinBtn) {
+        if (!view) return true
+        send({ type: "swapImajinSlot", braveInstanceId: String(swapImajinBtn.dataset.swapImajin) })
+        return true
+    }
     // 分離バッジ（§6.4）：リザーブで払えるならそのまま送り、足りなければ支払いモードへ入る
     const detachBtn = t.closest<HTMLElement>("[data-detach]")
     if (detachBtn) {
@@ -660,6 +816,13 @@ function cardButtonAction(t: HTMLElement): boolean {
             instanceId: String(activateBtn.dataset.activate),
             effectId: String(activateBtn.dataset.effect),
         })
+        return true
+    }
+    // 起動能力が複数ある合体スピリットのバッジ：まず使う効果を選ばせる（#772）
+    const activateChoiceBtn = t.closest<HTMLElement>("[data-activate-choice]")
+    if (activateChoiceBtn) {
+        ui.abilitySelect = { hostInstanceId: String(activateChoiceBtn.dataset.activateChoice) }
+        rerender()
         return true
     }
     // コア移動ボタンが先（カードクリックと区別する）
@@ -698,16 +861,28 @@ function cardButtonAction(t: HTMLElement): boolean {
         }
         return true
     }
+    // 支払いモード中: リザーブ上のソウルコア別札をクリックで使う／使わない切り替え（§8.4）
+    const soulReserveBtn = t.closest<HTMLElement>("[data-soul-reserve]")
+    if (soulReserveBtn) {
+        if (!ui.paying || !view) return true
+        togglePayReserveSoulCore()
+        return true
+    }
     // 支払いモード中: 対象カードの[ソウルコア]の使い方を選ぶボタン（2026-10-06）。
-    // クリックで 使わない→コスト→維持コア→使わない のサイクル
+    // 2段支払いシート中（§8.4）は現在の段（コスト／置くコア）での使う／使わないをトグルする
     const soulPayBtn = t.closest<HTMLElement>("[data-soulpay]")
     if (soulPayBtn) {
         if (!ui.paying || !view) return true
         const id = String(soulPayBtn.dataset.soulpay)
+        if (ui.paying.step !== undefined) {
+            togglePayFieldSoulCore(id)
+            return true
+        }
         const payingId = payingCardId(view, ui.paying)
         const placesCores =
             !payingIsCostOnly(ui.paying) &&
             ui.paying.braveTargetInstanceId === undefined &&
+            ui.paying.asMagic !== true &&
             payingId !== undefined &&
             master(payingId).type !== "magic"
         if (ui.paying.soulPayInstanceId !== id) {
@@ -748,19 +923,31 @@ async function init(): Promise<void> {
     // カードデータは弾ごとに分割されているため、結合済みを返すサーバーのAPIから取る
     const cards = (await (await fetch(assetUrl("/api/cards"))).json()) as CardData[]
     setCardDb(cards)
+    setShowcaseCards(cards)
+    // 時代ごとの禁止・制限（一覧表示・事前判定・おまかせ抽選の絞り込み用。取れなくても対戦の判定はサーバー／Worker がする）
+    try {
+        setBanlistApiData(await (await fetch(assetUrl("/api/banlist"))).json())
+    } catch {
+        // 時代指定の抽選は候補なしとして止まる（黙って通さない）
+    }
     setDeckRecipes(await (await fetch("/api/deck-recipes")).json())
     // ページを読み直した・タブを開き直したときは、こちらから繋いで席に戻る（盤面を描くのにカードデータが要るので、読み終えてから）
     if (inMatch) socket.connect()
     rebuildDeckSelects()
     rememberDeckSelection()
+    installRegulationUi()
+    byId("deck-select").addEventListener("change", () => renderLobby())
+    installLobbyDeckShowcase()
     rememberLobbyInputs()
-    setupEffectTooltip()
+    setupEffectTooltip(cardButtonAction)
 
     // お知らせ（Gitコミット履歴）を非同期で取得・表示
     loadChangelog()
-    installSecretCardArt(showToast)
     installDisplaySettings()
-    installCardDock(cardButtonAction)
+    installCardDock(cardButtonAction, (handIndex, cardId, option, chosen) => {
+        ui.magicTiming = null
+        executeHandUsageOption(handIndex, master(cardId), option, chosen)
+    })
     installPayStages({ view: () => view, ui, rerender, submitPaying })
     installStatusMenu()
     installSpiritLayout()
@@ -783,7 +970,7 @@ async function init(): Promise<void> {
     byId("pub-room-btn").addEventListener("click", () => {
         const pool = `pub:${randomId()}`
         const name = (byId("name-input") as HTMLInputElement).value.trim() || "プレイヤー"
-        startWaiting("random", pool, byId("pub-room-btn"), showPubWait, { host: { name } })
+        if (!startWaiting("random", pool, byId("pub-room-btn"), showPubWait, { host: { name } })) return
         myPubPool = pool
         renderLobby()
     })
@@ -792,15 +979,21 @@ async function init(): Promise<void> {
     syncLobbyPolling()
 
     // ---- AI対戦 ----
-    byId("start-ai-btn").addEventListener("click", () => {
+    // 「デッキ選んで対戦する」は選んだAIデッキで、「ランダム対戦する」は押したその場で
+    // 範囲内から抽選したデッキで開始する（開始まで何のデッキか分からない。#1281）
+    const startAiBattle = (oppDeck: string, startBtn: HTMLElement) => {
+        const regErr = checkMyDeckRegulation()
+        if (regErr) {
+            showToast(regErr)
+            return
+        }
         const name =
             (byId("name-input") as HTMLInputElement).value.trim() || "プレイヤー"
         const myDeck = (byId("deck-select") as HTMLSelectElement).value
-        const oppDeck = (byId("ai-opp-deck-select") as HTMLSelectElement).value
         preloadCardArt([...deckCardIdsOf(myDeck), ...deckCardIdsOf(oppDeck)])
 
         // AI対戦のペイロードを組み立てる
-        const payload: Record<string, unknown> = { name }
+        const payload: Record<string, unknown> = { name, regulation: currentRegulation() }
 
         // 自分のデッキ
         if (myDeck.startsWith(CUSTOM_DECK_PREFIX)) {
@@ -843,7 +1036,24 @@ async function init(): Promise<void> {
 
         cancelWaiting() // 相手を待っている最中に AI戦を選んだら、待ちは取り消す
         joinMode = "ai"
-        startLocalAi(byId("start-ai-btn"), payload)
+        startLocalAi(startBtn, payload)
+    }
+    byId("start-ai-btn").addEventListener("click", () => {
+        startAiBattle((byId("ai-opp-deck-select") as HTMLSelectElement).value, byId("start-ai-btn"))
+    })
+    byId("ai-random-start-btn").addEventListener("click", () => {
+        const regErr = checkMyDeckRegulation()
+        if (regErr) {
+            showToast(regErr)
+            return
+        }
+        const oppDeck = pickRandomAiDeckValue(currentRegulation())
+        if (!oppDeck) {
+            // 理由は欄の下の表示と揃える（#1285：未選択／範囲に候補なし等）
+            showToast(document.getElementById("ai-deck-random-note")?.textContent || "この範囲に選べるデッキがありません")
+            return
+        }
+        startAiBattle(oppDeck, byId("ai-random-start-btn"))
     })
 
     byId("btn-return-lobby").addEventListener("click", () => {
@@ -871,22 +1081,27 @@ async function init(): Promise<void> {
         if (el) onHandClick(Number(el.dataset.handIndex))
     })
 
-    // 覚醒モード中に自分のリザーブをクリックしたら、リザーブからコアを移す
-    // （ディノゾールLv2が【覚醒】を「自分のスピリット上か自分のリザーブから」に書き換えている場合のみ有効）
-    byId("my-info").addEventListener("click", (e) => {
-        if (ui.awakenTarget === null) return
-        if (!closestData(e, "data-reserve")) return
-        if (!view) return
-        const awakenInst = view.players[view.you].field.spirits.find((s) => s.instanceId === ui.awakenTarget)
-        if (!canAwakenFromReserve(view, view.you, awakenInst)) return
-        send({
-            type: "awaken",
-            instanceId: ui.awakenTarget,
-            fromInstanceId: AWAKEN_FROM_RESERVE,
-            count: 1,
+    // 自分のリザーブをクリックしたとき：支払い中ならリザーブから＋1コア、覚醒モード中ならリザーブからコアを移す
+    for (const reserveId of ["my-info", "mat-reserve-self"]) {
+        byId(reserveId).addEventListener("click", (e) => {
+            if (!closestData(e, "data-reserve")) return
+            if (!view) return
+            if (ui.paying !== null && ui.paying.step !== undefined) {
+                assignPayReserve()
+                return
+            }
+            if (ui.awakenTarget === null) return
+            const awakenInst = view.players[view.you].field.spirits.find((s) => s.instanceId === ui.awakenTarget)
+            if (!canAwakenFromReserve(view, view.you, awakenInst)) return
+            send({
+                type: "awaken",
+                instanceId: ui.awakenTarget,
+                fromInstanceId: AWAKEN_FROM_RESERVE,
+                count: 1,
+            })
+            ui.awakenTarget = null
         })
-        ui.awakenTarget = null
-    })
+    }
 
     byId("my-spirits").addEventListener("click", (e) => {
         if (cardButtonAction(e.target as HTMLElement)) return
@@ -935,7 +1150,7 @@ async function init(): Promise<void> {
         }
     })
     // リザーブ／トラッシュのコアが選択待ちの候補になっているとき（removeCores で取り先を1個ずつ選ぶ）にクリックで選ぶ
-    for (const infoId of ["opp-info", "my-info"]) {
+    for (const infoId of ["opp-info", "my-info", "mat-reserve-opp", "mat-reserve-self", "mat-trash-opp", "mat-trash-self"]) {
         byId(infoId).addEventListener("click", (e) => {
             const zone = closestData(e, "data-corezone")
             if (!zone) return
@@ -1000,6 +1215,11 @@ async function init(): Promise<void> {
         const mode = String(btn.dataset.souluse)
         ui.paying.useSoulCore = mode === "cost"
         ui.paying.placeSoulCore = mode === "maintain"
+        if (view && ui.paying.step !== undefined) {
+            onPaySoulCoreToggle(view, ui.paying)
+            updatePayUi(view, ui.paying)
+            return
+        }
         rerender()
     })
     byId("targeting-info").addEventListener("click", (e) => {
@@ -1015,7 +1235,14 @@ async function init(): Promise<void> {
         const list = (ui.paying.shinsokuAssistInstanceIds ??= [])
         const at = list.indexOf(id)
         if (at !== -1) list.splice(at, 1)
-        else list.push(id)
+        else {
+            if (view && payingStageNeeds(view, ui.paying).cost <= 0) {
+                const assistCard = payingCardId(view, ui.paying)
+                const cand = assistCard === undefined ? undefined : payAssistCandidates(view, view.you, { cardId: assistCard, flash: view.isFlashTiming }).find((x) => x.instanceId === id)
+                if (cand?.exactPerCost === true) return
+            }
+            list.push(id)
+        }
         rerender()
     })
     // kind:"summonPayOff"：破壊して払ったものとして扱う個体の選択（1つだけ。もう一度押すと外す）
@@ -1035,10 +1262,12 @@ async function init(): Promise<void> {
         ui.battleSwapSummon = null
         ui.braveSummonSelect = null
         ui.altSummonSelect = null
+        ui.combineBrave = null
         ui.exReductionSelect = null
         ui.soulCoreOnlySelect = null
-        ui.magicTimingSelect = null
+        ui.magicConfirm = null
         ui.magicTiming = null
+        ui.abilitySelect = null
         ui.soulSwapSelect = null
         ui.burstResetConfirm = null
         rerender()
@@ -1061,7 +1290,37 @@ async function init(): Promise<void> {
             rerender()
             return
         }
-        // 【烈神速】の配分画面。−／＋ は表示だけ動かし、送るのは「この配分で召喚する」のときだけ
+        // コア取り除き spread のドック（#927）。−／＋・すべて戻すは予定を動かすだけ、
+        // 「確定する」で自動送信を始め、続きは状態が届くたびに driveCoreSpread が送る
+        const pcSpread = view?.pendingChoice
+        if (pcSpread?.coreSpread && pcSpread.pid === view?.you) {
+            // 帯の「▴ 一覧」／「▾ 一覧」：一覧の開閉だけ（予定は動かさない）
+            if (closestData(e, "data-spread-toggle")) {
+                ui.coreSpreadOpen = !ui.coreSpreadOpen
+                rerender()
+                return
+            }
+            const stepSpread = closestData(e, "data-spread-step")
+            if (stepSpread) {
+                ui.coreSpreadPlan = stepSpreadPlan(view, pcSpread, ui.coreSpreadPlan, String(stepSpread.dataset.spreadStep), Number(stepSpread.dataset.delta))
+                ui.coreSpreadAuto = false
+                rerender()
+                return
+            }
+            if (closestData(e, "data-spread-reset")) {
+                ui.coreSpreadPlan = null
+                ui.coreSpreadAuto = false
+                rerender()
+                return
+            }
+            if (closestData(e, "data-spread-submit")) {
+                ui.coreSpreadAuto = true
+                driveCoreSpread(view, ui, send)
+                rerender()
+                return
+            }
+        }
+        // 【烈神速】の配分画面。−／＋ は表示だけ動かし、送るのは「この配分で置く」のときだけ
         const pcNow = view?.pendingChoice
         if (pcNow?.distributeCores) {
             const stepAlloc = closestData(e, "data-alloc")
@@ -1116,11 +1375,11 @@ async function init(): Promise<void> {
             const meisai = pc?.meisaiPay ? { cardId: pc.meisaiPay.targetCardId, need: pc.meisaiPay.need, effectCost: false } : pc?.effectCostPay ? { cardId: pc.effectCostPay.sourceCardId, need: pc.effectCostPay.need + (pc.effectCostPay.keepByOption?.[(pc.options ?? []).indexOf(option)] ?? pc.effectCostPay.keep ?? 0), effectCost: true } : undefined
             if (meisai && view) {
                 const me = view.players[view.you]
-                const soulSelectable = me.soulCore !== null && me.soulCore.zone !== "trash"
+                const soulSelectable = me.soulCore !== null && me.soulCore.zone !== "trash" && me.soulCore.zone !== "removed"
                 // 効果による召喚・配置（置く数の選択つき）は、[ソウルコア]以外のリザーブだけで払えるなら送り、足りなければ選んだ置く数のまま2段の画面で開く
                 const summonPlace = pc?.effectCostPay?.keepByOption !== undefined
                 const reservePool = me.reserve - (me.soulCore?.zone === "reserve" ? 1 : 0)
-                if (pc?.effectCostPay?.reserveOnly || (summonPlace ? ui.payMode === "auto" && reservePool >= meisai.need : !soulSelectable && ui.payMode === "auto" && me.reserve >= meisai.need)) {
+                if (!pc?.effectCostPay?.requireSoulCore && (pc?.effectCostPay?.reserveOnly || (summonPlace ? ui.payMode === "auto" && reservePool >= meisai.need : !soulSelectable && ui.payMode === "auto" && me.reserve >= meisai.need))) {
                     send({ type: "resolveChoice", option })
                     return
                 }
@@ -1133,6 +1392,7 @@ async function init(): Promise<void> {
                 ui.awakenTarget = null
                 ui.combineBrave = null
                 ui.paying = { handIndex: -1, forMeisai: { option, cardId: meisai.cardId, need: meisai.need, ...(meisai.effectCost ? { effectCost: true as const } : {}) }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
+                initStagedPay(view, ui.paying)
                 rerender()
                 return
             }
@@ -1175,11 +1435,46 @@ async function init(): Promise<void> {
                 choice === "single" ? undefined : choice)
             return
         }
-        const timingEl = closestData(e, "data-magictiming")
-        if (timingEl && ui.magicTimingSelect) {
-            const { handIndex, cardId } = ui.magicTimingSelect
-            ui.magicTimingSelect = null
-            startMagic(handIndex, master(cardId), timingEl.dataset.magictiming === "flash" ? "flash" : "main", true)
+        const confirmOptEl = closestData(e, "data-magic-confirm-option")
+        if (confirmOptEl && ui.magicConfirm?.options) {
+            const { handIndex, cardId, options } = ui.magicConfirm
+            const opt = options[Number(confirmOptEl.dataset.magicConfirmOption)]
+            ui.magicConfirm = null
+            if (opt) executeHandUsageOption(handIndex, master(cardId), opt, options.length >= 2)
+            return
+        }
+        const magicConfirmEl = closestData(e, "data-magic-confirm")
+        if (magicConfirmEl && ui.magicConfirm) {
+            const { handIndex, cardId, inFlash, fromTegamoto } = ui.magicConfirm
+            const action = magicConfirmEl.dataset.magicConfirm
+            ui.magicConfirm = null
+            if (action === "cancel") {
+                rerender()
+                return
+            }
+            const card = master(cardId)
+            if (action === "summon") {
+                if (fromTegamoto) tryPlay(handIndex, card, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamoto)
+                else proceedHandSummon(handIndex, card)
+            } else if (action === "main" || action === "flash") {
+                startMagic(handIndex, card, action, true, fromTegamoto)
+            } else {
+                startMagic(handIndex, card, magicUseTiming(card, inFlash, undefined, view ?? undefined, view?.you) ?? "flash", false, fromTegamoto)
+            }
+            return
+        }
+        const abilityPickEl = closestData(e, "data-ability-pick")
+        if (abilityPickEl && ui.abilitySelect) {
+            const instanceId = String(abilityPickEl.dataset.abilityPick)
+            const effectId = String(abilityPickEl.dataset.effect)
+            ui.abilitySelect = null
+            send({ type: "activateAbility", instanceId, effectId })
+            return
+        }
+        const abilityCancelEl = closestData(e, "data-ability-cancel")
+        if (abilityCancelEl && ui.abilitySelect) {
+            ui.abilitySelect = null
+            rerender()
             return
         }
         const soulOnlyEl = closestData(e, "data-soulonly")
@@ -1292,6 +1587,14 @@ async function init(): Promise<void> {
     byId("btn-close-trash").addEventListener("click", () => {
         byId("trash-panel").classList.add("hidden")
     })
+    byId("trash-content").addEventListener("click", (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-trash-summon]")
+        if (!btn) return
+        const idx = Number(btn.dataset.trashSummon)
+        if (!Number.isInteger(idx)) return
+        byId("trash-panel").classList.add("hidden")
+        startTrashSummon(idx)
+    })
     byId("tab-my-trash").addEventListener("click", () => {
         activeTrashTab = "mine"
         byId("tab-my-trash").classList.add("active")
@@ -1339,26 +1642,25 @@ async function init(): Promise<void> {
         rerender()
     })
     
-    // 手元からのマジック使用・スピリット/ブレイヴの召喚
+    // 手元からのマジック使用・スピリット/ブレイヴの召喚（一覧 tegamotoUsageOptions 経由に統一）
     byId("tegamoto-content").addEventListener("click", (e) => {
         if (activeTegamotoTab !== "mine") return
         const cardEl = closestData(e, "data-tegamoto-index")
-        if (cardEl) {
-            const index = Number(cardEl.dataset.tegamotoIndex)
-            // 手札と同じ支払いの流れ（フィールドのコアからの支払い・レベル選択）を通す（#512）
-            tryPlay(index, master(cardEl.dataset.cardId ?? ""), undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true)
+        if (cardEl && view) {
             byId("tegamoto-panel").classList.add("hidden")
+            onTegamotoClick(Number(cardEl.dataset.tegamotoIndex))
         }
     })
 }
 
+installPcThemeSwitcher()
 void init()
 
 // 表示の設定（上の「⚙ 表示」で開く）。<html> の data 属性で CSS を切り替え、その端末に覚える
 // brave：合体したブレイヴを art＝イラストだけ／full＝カード全体。frame：スピリットの色の縁 on／off
 function installDisplaySettings(): void {
     // hand・menuside はスマホだけで使う（片手で操作する手に合わせる。2026-11-25 ユーザー案）
-    const settings = { brave: { key: "bs.braveStyle", values: ["art", "full"] }, frame: { key: "bs.frameStyle", values: ["on", "off"] }, hand: { key: "bs.handStyle", values: ["center", "left", "right"] }, menuside: { key: "bs.menuSide", values: ["right", "left"] } } as const
+    const settings = { brave: { key: "bs.braveStyle", values: ["art", "full"] }, frame: { key: "bs.frameStyle", values: ["on", "off"] }, vfx: { key: "bs.pcVfx", values: ["on", "minimal", "off"] }, hand: { key: "bs.handStyle", values: ["center", "left", "right"] }, menuside: { key: "bs.menuSide", values: ["right", "left"] } } as const
     const apply = (name: keyof typeof settings, value: string) => {
         document.documentElement.dataset[name] = value
         const radio = document.querySelector<HTMLInputElement>(`input[name="${name}-style"][value="${value}"]`)
@@ -1395,4 +1697,5 @@ function installDisplaySettings(): void {
         panel.classList.add("hidden")
         btn.setAttribute("aria-expanded", "false")
     })
+    installVfxTestPanel()
 }

@@ -1,0 +1,710 @@
+[
+  {
+    "cardId": "BS30-047",
+    "name": "夜明けの機神デリング",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "ultimate"
+    ],
+    "family": [
+      "次代",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4『このアルティメットの召喚時』\nボイドからコア1個を自分の白のスピリットに置く。\n【合体時】【Uトリガー】Lv4『このアルティメットのバトル時』\nUトリガーがヒットしたとき、このバトルの間、自分の手札にある白のマジックカードすべてをコスト1として扱う。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "cost": {
+            "min": 1
+          }
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS30-047-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1,
+          "filter": {
+            "color": "white",
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS30-047-e2",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": [
+          4
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "handCostSetForPid",
+                    "value": 1,
+                    "color": "white",
+                    "cardType": "magic"
+                  }
+                }
+              ],
+              "duration": "battle",
+              "side": "own"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-060",
+    "name": "星戦棍アルギエバ",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "合体条件：コスト4以上のスピリット/アルティメット\n【合体時】『このスピリットのバトル時』\n相手のアルティメットとバトルしたとき、このスピリットをBP+5000する。\n【合体時】『このアルティメットのバトル時』\nボイドからコア1個をこのアルティメットに置く。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上のスピリット/アルティメット",
+    "braveCondition": {
+      "kind": [
+        "spirit",
+        "ultimate"
+      ],
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS30-060-e1",
+        "kind": "aura",
+        "levels": null,
+        "whileCombined": true,
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "battle",
+          "amount": 5000,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          },
+          "condition": {
+            "battleOpponentMatches": {
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS30-060-e2",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "target": "self",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-061",
+    "name": "月光神剣ウィングオブルナ",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "合体条件：コスト5以上のアルティメット\n【合体時】\nこのブレイヴをコスト2として扱う。\n【合体時】『このアルティメットの合体アタック時』\n相手のスピリット1体を手札に戻す。\n相手がバーストをセットしているとき、かわりに、相手のバースト1つを破棄し、相手のスピリット1体をデッキの上に戻す。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト5以上のアルティメット",
+    "braveCondition": {
+      "kind": [
+        "ultimate"
+      ],
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "BS30-061-e1",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "braveCostAs",
+          "value": 2,
+          "selfOnly": true
+        }
+      },
+      {
+        "id": "BS30-061-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          },
+          "then": {
+            "type": "if",
+            "cond": {
+              "opponentBurstSet": true
+            },
+            "then": {
+              "type": "sequence",
+              "actions": [
+                {
+                  "type": "discard",
+                  "from": "burst",
+                  "side": "opponent",
+                  "count": 1
+                },
+                {
+                  "type": "return",
+                  "to": "deckTop",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  }
+                }
+              ]
+            },
+            "else": {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-078",
+    "name": "フュージブラスト",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のネクサス1つをデッキの上に戻す。\nまたは、相手の合体スピリット/合体アルティメットのブレイヴ1つをデッキの上に戻す。",
+    "effects": [
+      {
+        "id": "BS30-078-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "相手のネクサス1つをデッキの上に戻す",
+              "actions": [
+                {
+                  "type": "return",
+                  "to": "deckTop",
+                  "count": 1,
+                  "nexus": "only"
+                }
+              ]
+            },
+            {
+              "label": "相手の合体スピリット/合体アルティメットのブレイヴ1つをデッキの上に戻す",
+              "actions": [
+                {
+                  "type": "return",
+                  "to": "deckTop",
+                  "count": 1,
+                  "target": "opponentBrave",
+                  "hostKinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-079",
+    "name": "ドリームグレイシア",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：相手の効果によって相手の手札が増えた後】\nこのバースト発動時に増えた相手のカード1枚につき、相手のスピリット1体を手札に戻す。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "BS30-079-e1",
+        "kind": "burst",
+        "event": "opponentHandAdded",
+        "byOpponentEffectOnly": true,
+        "thenPay": "flash",
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "countCounter": "burstEventCount",
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS30-079-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-X03",
+    "name": "機界蛇竜ヨルムンガンド",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのバトル時』\nBP合計5000まで相手のスピリット/アルティメットを好きなだけ手札に戻す。\nこの効果で戻したスピリット/アルティメット1体につき、系統：「甲竜」を持つ自分のスピリット1体を回復させる。\nLv2･Lv3\nお互いのアルティメットすべてのLv3/Lv4/Lv5BPを1000にする。\nLv3\nこのスピリットは、相手のスピリット/マジックの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS30-X03-e1",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "budget": {
+                "by": "bp",
+                "amount": 5000
+              },
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "refresh",
+              "count": 1,
+              "countCounter": "lastMoved",
+              "filter": {
+                "family": "甲竜",
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS30-X03-e2",
+        "kind": "constraint",
+        "levels": [
+          3
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent"
+        }
+      },
+      {
+        "id": "BS30-X03-e3",
+        "kind": "bpAs",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "allUltimates",
+        "targetLevels": [
+          3,
+          4,
+          5
+        ],
+        "amount": 1000
+      }
+    ]
+  },
+  {
+    "cardId": "CP14-X18",
+    "name": "電神槍トレインランス",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1\nコスト7以下の自分のアルティメットカードの召喚条件を無視する。\n合体条件：コスト3以上のスピリット/アルティメット\n【合体時】\n自分の究極シンボルすべてを白のシンボルとしても扱う。\n【合体時】『このアルティメットのブロック時』\nBP7000以下の相手のアルティメット1体を手札に戻すことができる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "コスト3以上のスピリット/アルティメット",
+    "braveCondition": {
+      "kind": [
+        "spirit",
+        "ultimate"
+      ],
+      "minCost": 3
+    },
+    "effects": [
+      {
+        "id": "CP14-X18-e1",
+        "kind": "summonConditionIgnore",
+        "levels": [
+          1
+        ],
+        "maxPrintedCost": 7
+      },
+      {
+        "id": "CP14-X18-e2",
+        "kind": "ultimateSymbolAs",
+        "levels": null,
+        "whileCombined": true,
+        "color": "white"
+      },
+      {
+        "id": "CP14-X18-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": null,
+        "whileCombined": true,
+        "optional": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          },
+          "then": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "ultimate"
+              ],
+              "maxBp": 7000
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-033",
+    "name": "海神獣レヴィアード",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 12,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 16000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "このスピリットカードは、相手の「デッキ破棄効果」によって自分のデッキからトラッシュに置かれたとき、相手のアルティメット1体をデッキの下に戻す。\nさらに、このターンの間、自分のデッキは破棄されない。\nLv1･Lv2･Lv3\nお互いのデッキは破棄されない。",
+    "effects": [
+      {
+        "id": "BS30-033-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "opponentEffect",
+        "thenAction": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "ultimate"
+            ]
+          }
+        },
+        "thenProtectDeckThisTurn": true
+      },
+      {
+        "id": "BS30-033-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "noDeckMill"
+        }
+      }
+    ]
+  }
+]

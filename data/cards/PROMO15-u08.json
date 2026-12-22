@@ -1,0 +1,774 @@
+[
+  {
+    "cardId": "BSC22-CP01",
+    "name": "イビルオーラ",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "U",
+    "limited": true,
+    "effect": "フラッシュ：\nボイドからコア4個を自分のスピリット1体に置く。\nエンドステップに、自分のコア4個をボイドに置く。\nコストの支払いに[ソウルコア]を使用していたら、さらに、自分のトラッシュにあるカード名に「魔界七将」と入っているスピリットカード1枚を、コストを支払わずに召喚できる。\nエンドステップに、この効果で召喚したスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC22-CP01-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "one",
+              "count": 4
+            },
+            {
+              "type": "atEndStep",
+              "action": {
+                "type": "removeCores",
+                "side": "own",
+                "from": [
+                  "field",
+                  "reserve",
+                  "trash"
+                ],
+                "to": "void",
+                "target": "spread",
+                "count": 4
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "trash",
+                "dest": "summon",
+                "declinable": true,
+                "pick": {
+                  "cardType": "spirit",
+                  "nameIncludes": "魔界七将"
+                },
+                "count": 1,
+                "atEndStep": {
+                  "type": "destroy",
+                  "target": "self",
+                  "count": 1
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-CP02",
+    "name": "ストームドロー",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": true,
+    "effect": "メイン：\n自分はデッキから3枚ドローする。\nその後、自分は手札2枚を破棄する。\nフラッシュ：\nこのターンの間、スピリット1体をBP+3000する。\nコストの支払いに[ソウルコア]を使用していたら、さらに、このターンの間、自分のカード名に「キングタウロス」と入っているスピリット/アルティメットすべてをBP+10000する。",
+    "effects": [
+      {
+        "id": "BSC22-CP02-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "trash",
+              "count": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC22-CP02-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 3000
+                }
+              ],
+              "duration": "turn",
+              "side": "both",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "bp",
+                    "amount": 10000
+                  }
+                ],
+                "duration": "turn",
+                "side": "own",
+                "all": true,
+                "filter": {
+                  "nameContains": "キングタウロス",
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-CP03",
+    "name": "インビジブルクローク",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、自分のスピリット1体はブロックされない。\nさらに、コストの支払いに[ソウルコア]を使用していたら、このバトルの間、自分のスピリット/アルティメットの「オーディーン」すべてに白シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BSC22-CP03-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "unblockable"
+                }
+              ],
+              "duration": "turn",
+              "side": "own",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "symbolAdd",
+                    "color": "white",
+                    "count": 1
+                  }
+                ],
+                "duration": "battle",
+                "side": "own",
+                "all": true,
+                "filter": {
+                  "nameContains": "オーディーン",
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-CP01",
+    "name": "七美の歌姫モモミン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP7000以下の相手のスピリット1体を手札に戻す。\nその後、BP3000以下の相手のスピリット1体を手札に戻す。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットに[ソウルコア]が置かれているとき、ターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BSC23-CP01-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "maxBp": 7000
+              }
+            },
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "maxBp": 3000
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC23-CP01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "oncePerTurn": true,
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-CP02",
+    "name": "七代目最可愛将 孫市",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "手札にあるこのカードは、系統：「詩姫」を持つ自分のスピリットが相手のスピリットに破壊されたとき、コストを支払わずに召喚できる。\nそうしたとき、自分のスピリットを破壊した相手のスピリット1体を破壊する。\nLv3『相手のターン』\n相手がマジックカードを使用したとき、このスピリットの[ソウルコア]をトラッシュに置くことで、ただちにその効果を無効にする。",
+    "effects": [
+      {
+        "id": "BSC23-CP02-e1",
+        "kind": "freeSummonFromHand",
+        "event": "ownSpiritDestroyed",
+        "levels": null,
+        "byOpponentSpirit": true,
+        "filter": {
+          "family": "詩姫"
+        },
+        "then": {
+          "type": "destroy",
+          "count": 1,
+          "eventTargetOnly": true
+        }
+      },
+      {
+        "id": "BSC23-CP02-e2",
+        "kind": "magicNegate",
+        "levels": [
+          3
+        ],
+        "turn": "opponent",
+        "cost": {
+          "moveSoulCore": {
+            "from": "self",
+            "to": "trash"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-CP03",
+    "name": "誠魂の戦乙女ミズノ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "戦姫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      },
+      {
+        "level": 4,
+        "cores": 9,
+        "bp": 30000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3･Lv4『このスピリットのバトル時』\n系統：「詩姫」/「戦姫」を持つ自分のスピリット1体につき、相手のスピリット/アルティメット1体を指定する。\nこのターンの間、そのスピリット/アルティメットはアタック/ブロックできない。\nLv2･Lv3･Lv4\n系統：「詩姫」/「戦姫」を持つ自分のスピリットが4体以上いる間、このスピリットに黄のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BSC23-CP03-e1",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "cantAttack"
+            },
+            {
+              "type": "cantBlock"
+            }
+          ],
+          "duration": "turn",
+          "side": "opponent",
+          "countCounter": {
+            "ownFamily": [
+              "詩姫",
+              "戦姫"
+            ]
+          },
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC23-CP03-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2,
+          3,
+          4
+        ],
+        "target": "self",
+        "color": "yellow",
+        "condition": {
+          "count": {
+            "ownFamily": [
+              "詩姫",
+              "戦姫"
+            ]
+          },
+          "atLeast": 4
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "LM15-01",
+    "name": "ジンライイクサトカゲ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "家臣",
+      "武竜",
+      "爬獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "LM",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットに[ソウルコア]が置かれている間、系統：「主君」/「家臣」を持つ自分のスピリットすべてをBP+5000する。\nLv1･Lv2･Lv3【真・激突】『このスピリットのアタック時』\n相手は可能ならスピリット/アルティメットでブロックする。",
+    "effects": [
+      {
+        "id": "LM15-01-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": [
+              "主君",
+              "家臣"
+            ]
+          },
+          "amount": 5000,
+          "condition": {
+            "selfHasSoulCore": true
+          }
+        }
+      },
+      {
+        "id": "LM15-01-e2",
+        "kind": "triggered",
+        "keyword": "shinGekitotsu",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "opponentMustBlock",
+              "includeUltimate": true,
+              "shinGekitotsu": true
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "LM15-02",
+    "name": "サムライ・イクサトカゲ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "家臣",
+      "武竜",
+      "爬獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "LM",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3：フラッシュ【覚醒】\n自分のスピリットのコアを、好きなだけこのスピリットに置くことができる。\nLv2･Lv3『自分のアタックステップ』\n【覚醒】でこのスピリットに[ソウルコア]が置かれたとき、ターンに1回、系統：「主君」/「家臣」を持つ自分のスピリットすべてを回復させる。",
+    "effects": [
+      {
+        "id": "LM15-02-e1",
+        "kind": "keyword",
+        "keyword": "awaken",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "LM15-02-e2",
+        "kind": "fieldEvent",
+        "event": "soulCorePlaced",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "selfOnly": true,
+        "soulCorePlacedBy": "awaken",
+        "oncePerTurn": true,
+        "action": {
+          "type": "refresh",
+          "all": true,
+          "filter": {
+            "family": [
+              "主君",
+              "家臣"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "LM15-03",
+    "name": "戦国小龍ソウルイクサトカゲ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "主君",
+      "武竜",
+      "爬獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "LM",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n系統：「主君」/「家臣」を持つ自分のスピリットすべてに赤のシンボル1つを追加する。\nLv2･Lv3【連刃】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、相手は可能ならスピリット/アルティメット2体でブロックし、同時にバトルする。",
+    "effects": [
+      {
+        "id": "LM15-03-e1",
+        "kind": "symbolAddGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": [
+            "主君",
+            "家臣"
+          ]
+        },
+        "color": "red",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "LM15-03-e2",
+        "kind": "keyword",
+        "keyword": "renjin",
+        "levels": [
+          2,
+          3
+        ]
+      },
+      {
+        "id": "LM15-03-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "renjin"
+          }
+        }
+      }
+    ]
+  }
+]

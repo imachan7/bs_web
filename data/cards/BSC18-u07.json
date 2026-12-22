@@ -1,0 +1,444 @@
+[
+  {
+    "cardId": "BSC18-033",
+    "name": "歌姫ロメーダ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【チーム：レジェンドール】\nLv1･Lv2･Lv3\nコスト3以下の自分のスピリットが相手の効果で破壊されたとき、その対象すべてを疲労状態でフィールドに残せる。\nLv2･Lv3『このスピリットの召喚時』\n〔ターンに1回：同名〕自分の手札にある系統：「詩姫」を持つスピリットカード1枚を破棄することで、自分はデッキから2枚ドローする。",
+    "team": [
+      "レジェンドール"
+    ],
+    "effects": [
+      {
+        "id": "BSC18-033-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "filter": {
+          "cost": {
+            "max": 3
+          }
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "revived": {
+          "rested": true
+        },
+        "optional": true
+      },
+      {
+        "id": "BSC18-033-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "trash",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "family": "詩姫"
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-034",
+    "name": "歌姫カノン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：レジェンドール】\n【バースト：自分のライフ減少後】\n自分のライフが3以下のとき、このターンの間、相手のスピリット/アルティメット1体をBP-10000する。\nこの効果でBP0になったスピリット/アルティメットを破壊する。\nこの効果発揮後、このスピリットカードを召喚する。\nLv2･Lv3『このスピリットのバトル時』\nこのターンの間、相手のスピリット/アルティメット1体をBP-5000する。\nこの効果でBP0になったスピリット/アルティメットを破壊する。",
+    "team": [
+      "レジェンドール"
+    ],
+    "effects": [
+      {
+        "id": "BSC18-034-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownLife",
+            "atMost": 3
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "bpMinus",
+                "amount": 10000,
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "onlyRecordNewlyZero": true
+              },
+              {
+                "type": "destroy",
+                "count": 1,
+                "all": true,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "lastTarget": true
+                }
+              },
+              {
+                "type": "settleDerived"
+              },
+              {
+                "type": "summon",
+                "from": "burst"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC18-034-e2",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CP14-X21",
+    "name": "双星の歌姫ライラ姉妹",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n自分のスピリットの効果でスピリットの数を数えるとき、このスピリットをスピリット2体として数える。\nLv1･Lv2･Lv3『このスピリットのブロック時』\n相手のデッキを上から、系統：「詩姫」を持つ自分のスピリットと同じ枚数破棄し、破棄したマジックカード1枚につき、ボイドからコア1個を自分のライフに置く。",
+    "effects": [
+      {
+        "id": "CP14-X21-e1",
+        "kind": "countAsMultiple",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "count": 2,
+        "sourceTypes": [
+          "spirit"
+        ]
+      },
+      {
+        "id": "CP14-X21-e2",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 1,
+              "countCounter": {
+                "ownSpirits": {
+                  "family": "詩姫"
+                }
+              }
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "life",
+              "count": 1,
+              "countCounter": "lastMilledMagic"
+            }
+          ]
+        },
+        "eventTarget": "ignore"
+      }
+    ]
+  },
+  {
+    "cardId": "CP14-X22",
+    "name": "智剣の歌姫アジルス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP6000以下の相手のスピリット/アルティメットすべてを手札に戻し、戻したスピリット/アルティメット1体につき、ボイドからコア1個を自分のリザーブに置く。\nLv2･Lv3\n系統：「詩姫」を持つ自分のスピリットが4体以上いる間、自分のスピリットすべては相手のスピリット/アルティメットの効果を受けない。\nLv3『お互いのアタックステップ』\n自分のバーストは破棄されない。",
+    "effects": [
+      {
+        "id": "CP14-X22-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "maxBp": 6000,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "reserve",
+              "count": 1,
+              "countCounter": "lastMoved"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CP14-X22-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "condition": {
+          "ownFamilyCountAtLeast": {
+            "family": "詩姫",
+            "count": 4
+          }
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "ultimate"
+          ]
+        }
+      },
+      {
+        "id": "CP14-X22-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          3
+        ],
+        "phase": "attack",
+        "turn": "both",
+        "constraint": {
+          "type": "noOwnBurstDiscard"
+        }
+      }
+    ]
+  }
+]

@@ -94,18 +94,16 @@ scenario({
     expect: [...oppTurnStart],
 })
 
-console.log("=== 3. サイガー・対話：回復させる【暴風】のスピリットがいない（解決できない）。確認0回・ログに「回復」 ===")
+console.log("=== 3. サイガー・対話：回復状態のサイガー自身も対象に選べるので、確認が出てコアを払う（確定規則298行目） ===")
 scenario({
     name: "log-saiger-nothing",
     start: { turn: "me", interactive: true, me: { spirits: [{ card: SAIGER, cores: 4 }] } },
     steps: (t) => {
-        const before = t.state.log.length
         t.act("me", { type: "endTurn" })
         const n = drive(t)
-        assert(n === 0, `払う確認は出ない（実際 ${n} 回）`)
-        skipLogOf(t, before, "タケノ・サイガー", ["回復"])
+        assert(n === 1, `払う確認は1回（実際 ${n} 回）`)
     },
-    expect: [...oppTurnStart],
+    expect: [...oppTurnStart, "自分.タケノ・サイガー.コア: 4 → 3", "自分.トラッシュのコア: 0 → 1"],
 })
 
 console.log("=== 4. ウシワカ・対話：他に自分のスピリットがいない（手札に戻すコストは払えるが、BP+の対象がいない）。確認0回・ログに理由 ===")

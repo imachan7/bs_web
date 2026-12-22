@@ -1,0 +1,494 @@
+// 新しい使い方を足すときは handUsageOptions に kind を1つ足すだけでよい
+import type { CardData, GameAction, PlayerId } from "../../server/src/type"
+import type { Board } from "../board"
+import { deckCountOf } from "../board"
+import { card } from "../cardDb"
+import {
+    canCastMagicBySoulCoreOnly,
+    cantSummonByCostDenial,
+    currentSummonCost,
+    effectiveCost,
+    handAbilityEffectiveCost,
+    hasMagicRestriction,
+    magicSurcharge,
+    optionalSummonCosts,
+    ownFieldSymbolColors,
+    selfMillDeckSpec,
+    summonSoulCoreDiscount,
+    summonSurcharge,
+} from "../cost"
+import { handBurstEffectDenial } from "../handBurstEffect"
+import { handSwapCheck } from "./handSwap"
+import { oppReservePayAllowance } from "./oppReservePay"
+import {
+    checkHandFlashTimingError,
+    checkMainTimingError,
+    handAbilityTimingError,
+    magicTimingChoosable,
+    magicUseTiming,
+} from "../magicTiming"
+import {
+    battlers,
+    canAltSummonFromHand,
+    canDiscardHand,
+    cardHasAccel,
+    flashHandSummonKind,
+    flashSummonPayableInstanceIds,
+    handCardBanned,
+    isMagicCard,
+    magicColorBanned,
+    magicEffectsOf,
+    magicUseWindowDenial,
+    minLevelCores,
+    onlyUsableDenial,
+    ownHandKeyword,
+    timedFlashLocked,
+    timedMagicLocked,
+    zoneSpiritEffectsDisabled,
+} from "../rules"
+import { canBattleSwapSummon } from "../summon"
+
+export type HandUsageOption =
+    | {
+          kind: "summon"
+          label: string
+          denial: string | null
+          usable: boolean
+          usableField: boolean
+          cost: number
+          need: number
+          minNeed: number
+          action: Extract<GameAction, { type: "summon" | "resshinsokuSummon" }>
+      }
+    | {
+          kind: "magic"
+          timing: "main" | "flash"
+          label: string
+          denial: string | null
+          usable: boolean
+          usableField: boolean
+          cost: number
+          need: number
+          minNeed: number
+          action: Extract<GameAction, { type: "castMagic" }>
+      }
+    | {
+          kind: "handAbility"
+          effectId: string
+          label: string
+          denial: string | null
+          usable: boolean
+          usableField: boolean
+          cost?: number
+          need: number
+          minNeed: number
+          action: Extract<GameAction, { type: "useHandAbility" }>
+      }
+    | {
+          kind: "handBurstEffect"
+          label: string
+          denial: string | null
+          usable: boolean
+          usableField: boolean
+          cost: number
+          need: number
+          minNeed: number
+          action: Extract<GameAction, { type: "useHandBurstEffect" }>
+      }
+    | {
+          kind: "handSwap"
+          effectId: string
+          label: string
+          denial: string | null
+          usable: boolean
+          usableField: boolean
+          cost: number
+          need: number
+          minNeed: number
+          action: Extract<GameAction, { type: "handSwapWithField" }>
+      }
+
+export interface HandUsageContext {
+    fieldCores?: number
+    summonConditionUnmet?: boolean
+    pendingChoice?: boolean
+}
+
+function defaultFieldCores(board: Board, pid: PlayerId, cardData: CardData, zone: "hand" | "tegamoto"): number {
+    const player = board.players[pid]
+    const flashKind = flashHandSummonKind(board, pid, cardData.cardId, zone)
+    if (flashKind === "soulSoku" && summonSurcharge(board, pid, cardData) === 0) return 0
+    const allowed = flashSummonPayableInstanceIds(board, pid, cardData.cardId, zone)
+    return [...battlers(player), ...player.field.nexuses]
+        .filter((i) => allowed === null || allowed.has(i.instanceId))
+        .reduce((sum, i) => sum + i.cores, 0)
+}
+
+interface HandOnlySummonExtras {
+    resshinsokuReady: boolean
+    swapReady: boolean
+    altReady: boolean
+}
+
+const NO_HAND_SUMMON_EXTRAS: HandOnlySummonExtras = {
+    resshinsokuReady: false,
+    swapReady: false,
+    altReady: false,
+}
+
+// 召喚・配置の1項目を組み立てる（handUsageOptions・tegamotoUsageOptions で共有）
+function buildSummonOption(
+    board: Board,
+    pid: PlayerId,
+    index: number,
+    m: CardData,
+    zone: "hand" | "tegamoto",
+    fieldCores: number,
+    ctx: HandUsageContext | undefined,
+    extras: HandOnlySummonExtras,
+    optionalCost?: number,
+): Extract<HandUsageOption, { kind: "summon" }> {
+    const player = board.players[pid]
+    const cardId = m.cardId
+    const isHand = zone === "hand"
+    const costOrigin = zone === "tegamoto" ? "tegamoto" : undefined
+    const myMainFree = checkMainTimingError(board, pid) === null
+    const inFlash = !!board.battle && board.isFlashTiming && board.priorityPlayer === pid
+    const flashLocked = timedFlashLocked(board, pid, isHand)
+    const reserve = player.reserve
+    const soulInReserve = player.soulCore?.zone === "reserve"
+    const pendingDenial = ctx?.pendingChoice ? "選択待ち中です" : null
+
+    const flashKind = flashHandSummonKind(board, pid, cardId, zone)
+    const isSoulSoku = flashKind === "soulSoku"
+    const soulSokuSurcharge = isSoulSoku ? summonSurcharge(board, pid, m) : 0
+    const soulSokuReady = isSoulSoku && soulInReserve
+    const flashSummonable = flashKind === "soku" || soulSokuReady || flashKind === "flashEffect"
+
+    const cost = isSoulSoku ? 1 + soulSokuSurcharge : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost)
+    const minLvCores = minLevelCores(m)
+    const need = cost + minLvCores
+    const millSpec = m.type === "spirit" || m.type === "brave" || m.type === "ultimate" ? selfMillDeckSpec(board, pid, m, false, zone) : null
+    const maxMill = millSpec ? Math.min(millSpec.maxCount, deckCountOf(player)) : 0
+    const minCostWithMill =
+        maxMill > 0
+            ? effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost, false, false, maxMill)
+            : cost
+    const soulReserveDiscount = !isSoulSoku && soulInReserve ? summonSoulCoreDiscount(board, pid, m, minCostWithMill, true) : 0
+    const soulAnyDiscount =
+        !isSoulSoku && (soulInReserve || player.soulCore?.zone === "instance")
+            ? summonSoulCoreDiscount(board, pid, m, minCostWithMill, true)
+            : 0
+    const minNeedWithMill = minCostWithMill + minLvCores
+
+    const timingDenial =
+        myMainFree || (inFlash && !flashLocked && (flashSummonable || extras.resshinsokuReady || extras.swapReady))
+            ? null
+            : (checkMainTimingError(board, pid) ?? "召喚できるタイミングではありません")
+    const denial =
+        pendingDenial ??
+        (ctx?.summonConditionUnmet ? "召喚条件を満たしていません" : null) ??
+        onlyUsableDenial(board, pid, cardId) ??
+        cantSummonByCostDenial(board, pid, m, "hand", optionalCost !== undefined ? currentSummonCost(board, pid, m, "hand", optionalCost) : undefined) ??
+        timingDenial
+
+    const oppPayMax = !isSoulSoku ? Math.min(minCostWithMill, oppReservePayAllowance(board, pid, m)) : 0
+    const usable =
+        denial === null &&
+        (extras.resshinsokuReady ||
+            extras.altReady ||
+            (isSoulSoku
+                ? soulSokuReady && reserve - 1 >= soulSokuSurcharge + minLvCores
+                : reserve >= minNeedWithMill - soulReserveDiscount - oppPayMax))
+    const usableField =
+        denial === null &&
+        !usable &&
+        (isSoulSoku
+            ? soulSokuReady && reserve - 1 >= minLvCores && reserve - 1 + fieldCores >= soulSokuSurcharge + minLvCores
+            : reserve + fieldCores >= minNeedWithMill - soulAnyDiscount - oppPayMax)
+
+    return {
+        kind: "summon",
+        label: optionalCost !== undefined ? `コスト${optionalCost}として召喚する` : m.type === "nexus" ? "配置する" : "召喚する",
+        denial,
+        usable,
+        usableField,
+        cost,
+        need,
+        minNeed: minNeedWithMill,
+        action:
+            !isHand
+                ? { type: "summon", handIndex: index, fromTegamoto: true }
+                : optionalCost !== undefined
+                  ? { type: "summon", handIndex: index, useOptionalCost: optionalCost }
+                  : extras.resshinsokuReady && !myMainFree
+                    ? { type: "resshinsokuSummon", handIndex: index }
+                    : { type: "summon", handIndex: index },
+    }
+}
+
+// マジック使用の項目を組み立てる（handUsageOptions・tegamotoUsageOptions で共有）
+function buildMagicOptions(
+    board: Board,
+    pid: PlayerId,
+    index: number,
+    m: CardData,
+    zone: "hand" | "tegamoto",
+    fieldCores: number,
+    pendingDenial: string | null,
+    handOnlyDenial: string | null,
+): Extract<HandUsageOption, { kind: "magic" }>[] {
+    const player = board.players[pid]
+    const cardId = m.cardId
+    const isHand = zone === "hand"
+    const costOrigin = zone === "tegamoto" ? "tegamoto" : undefined
+    const inFlash = !!board.battle && board.isFlashTiming && board.priorityPlayer === pid
+    const reserve = player.reserve
+    const soulInReserve = player.soulCore?.zone === "reserve"
+
+    const magicEffs = magicEffectsOf(m, board, pid)
+    const hasFlashMagic = m.flash || magicEffs.some((e) => e.timing === "flash")
+    const hasMainMagic = magicEffs.some((e) => e.timing === "main")
+    const magicCost = effectiveCost(board, pid, m, false, [], false, isHand, false, costOrigin, undefined, true)
+
+    const colorLocked =
+        hasMagicRestriction(board, pid, "colorLockOpponent", isHand) &&
+        !m.colors.some((c) => ownFieldSymbolColors(board, pid).has(c))
+    const commonDenial =
+        pendingDenial ??
+        onlyUsableDenial(board, pid, cardId) ??
+        (colorLocked ? "効果により、この色のマジックは使用できません" : null) ??
+        (timedMagicLocked(board, pid, isHand, cardId) ? "効果により、このバトルの間マジックを使用できません" : null) ??
+        (magicColorBanned(board, pid, m.colors, m.cost, isHand) ? "効果により、このマジックは使用できません" : null) ??
+        handOnlyDenial
+
+    const soulCoreOnlyReady =
+        canCastMagicBySoulCoreOnly(board, pid, m) &&
+        (player.soulCore?.zone === "reserve" || player.soulCore?.zone === "instance")
+    const soulSurcharge = soulCoreOnlyReady ? magicSurcharge(board, pid, m) : 0
+    const normalRes = reserve - (soulInReserve ? 1 : 0)
+
+    const choosable = !inFlash && magicTimingChoosable(m, board, pid)
+    const specs: { timing: "main" | "flash"; label: string }[] = choosable
+        ? [
+              { timing: "main", label: "メイン効果を使う" },
+              { timing: "flash", label: "フラッシュ効果を使う" },
+          ]
+        : [
+              {
+                  timing: magicUseTiming(m, !!board.battle, undefined, board, pid) ?? (hasFlashMagic ? "flash" : "main"),
+                  label: m.type !== "magic" ? (inFlash ? "フラッシュ効果を使う" : "マジックとして使う") : "使う",
+              },
+          ]
+
+    return specs.map((spec) => {
+        const timingDenial = board.battle
+            ? checkHandFlashTimingError(board, pid, isHand ? "magic" : undefined, isHand) ??
+              (hasFlashMagic ? null : "このマジックはフラッシュタイミングで使用できません")
+            : checkMainTimingError(board, pid) ??
+              (hasMainMagic || hasFlashMagic || m.type === "magic" ? null : "このマジックはメインステップでは使用できません")
+        const denial = commonDenial ?? magicUseWindowDenial(board, pid, cardId, spec.timing) ?? timingDenial
+        const usable =
+            denial === null && (reserve >= magicCost || (soulCoreOnlyReady && normalRes >= soulSurcharge))
+        const usableField = denial === null && !usable && reserve + fieldCores >= magicCost
+        return {
+            kind: "magic",
+            timing: spec.timing,
+            label: spec.label,
+            denial,
+            usable,
+            usableField,
+            cost: magicCost,
+            need: magicCost,
+            minNeed: magicCost,
+            action: {
+                type: "castMagic",
+                handIndex: index,
+                timing: spec.timing,
+                ...(isHand ? {} : { fromTegamoto: true as const }),
+            },
+        }
+    })
+}
+
+// 手札のカードで今できる使い方の一覧を返す（光り・押したときの選択・スマホの欄で共有）
+export function handUsageOptions(
+    board: Board,
+    pid: PlayerId,
+    handIndex: number,
+    ctx?: HandUsageContext,
+): HandUsageOption[] {
+    const player = board.players[pid]
+    const cardId = player.hand?.[handIndex]
+    if (cardId === undefined) return []
+    const m = card(cardId)
+    const options: HandUsageOption[] = []
+
+    const myMainFree = checkMainTimingError(board, pid) === null
+    const inFlash = !!board.battle && board.isFlashTiming && board.priorityPlayer === pid
+    const reserve = player.reserve
+    const fieldCores = ctx?.fieldCores ?? defaultFieldCores(board, pid, m, "hand")
+    const pendingDenial = ctx?.pendingChoice ? "選択待ち中です" : null
+
+    // 1. 召喚・配置（通常・神速・ソウル神速・烈神速・入れ替え召喚・代替召喚）
+    if (m.type !== "magic") {
+        const resshinsokuReady =
+            m.type === "spirit" &&
+            ownHandKeyword(board, cardId, "resshinsoku") &&
+            player.trashCores >= 5
+        const swapOpt = m.type === "spirit" && inFlash ? canBattleSwapSummon(board, pid, handIndex) : null
+        const altReady = myMainFree && m.type === "spirit" && canAltSummonFromHand(board, pid, handIndex).ok
+        options.push(
+            buildSummonOption(board, pid, handIndex, m, "hand", fieldCores, ctx, {
+                resshinsokuReady,
+                swapReady: swapOpt !== null,
+                altReady,
+            }),
+        )
+        for (const optCost of optionalSummonCosts(board, m)) {
+            options.push(
+                buildSummonOption(board, pid, handIndex, m, "hand", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS, optCost),
+            )
+        }
+    }
+
+    // 2. マジック（メイン効果／フラッシュ効果。magicAs のスピリット等も含む）
+    if (isMagicCard(m, "hand", board, pid)) {
+        options.push(
+            ...buildMagicOptions(board, pid, handIndex, m, "hand", fieldCores, pendingDenial, handCardBanned(board, pid, cardId)),
+        )
+    }
+
+    // 3. 手札から使う効果（kind:"handActivated"。アクセル・ミーアバット等）
+    const handAbility = zoneSpiritEffectsDisabled(board, cardId)
+        ? undefined
+        : m.effects.find((e) => e.kind === "handActivated")
+    if (handAbility && handAbility.kind === "handActivated") {
+        const phaseDenial =
+            handAbility.phase !== undefined && board.phase !== handAbility.phase
+                ? "このステップでは使用できません"
+                : null
+        const turnDenial =
+            (handAbility.turn === "own" && board.turnPlayer !== pid) ||
+            (handAbility.turn === "opponent" && board.turnPlayer === pid)
+                ? "このターンでは使用できません"
+                : null
+        const timingDenial = handAbilityTimingError(board, pid, handAbility.timing, m.type)
+        const discardDenial =
+            "discardSelf" in handAbility.cost && !canDiscardHand(board, pid) ? "手札を破棄できません" : null
+        const denial = pendingDenial ?? phaseDenial ?? turnDenial ?? timingDenial ?? discardDenial
+        const label = cardHasAccel(m) ? "アクセルを使う" : "効果を使う"
+        if ("pay" in handAbility.cost) {
+            const abilityCost = handAbilityEffectiveCost(
+                board,
+                pid,
+                handAbility.cost.pay,
+                handAbility.cost.reduction,
+                m,
+            )
+            const usable = denial === null && reserve >= abilityCost
+            const usableField = denial === null && !usable && reserve + fieldCores >= abilityCost
+            options.push({
+                kind: "handAbility",
+                effectId: handAbility.id,
+                label,
+                denial,
+                usable,
+                usableField,
+                cost: abilityCost,
+                need: abilityCost,
+                minNeed: abilityCost,
+                action: { type: "useHandAbility", handIndex, effectId: handAbility.id },
+            })
+        } else {
+            options.push({
+                kind: "handAbility",
+                effectId: handAbility.id,
+                label,
+                denial,
+                usable: denial === null,
+                usableField: false,
+                need: 0,
+                minNeed: 0,
+                action: { type: "useHandAbility", handIndex, effectId: handAbility.id },
+            })
+        }
+    }
+
+    // 4. 手札のバースト効果を発揮する（kind:"handBurstEffectGrant"）
+    if (handBurstEffectDenial(board, pid, cardId) === null) {
+        const burstCost = effectiveCost(board, pid, m, false, [], false, true)
+        const denial = pendingDenial
+        const usable = denial === null && reserve >= burstCost
+        const usableField = denial === null && !usable && reserve + fieldCores >= burstCost
+        options.push({
+            kind: "handBurstEffect",
+            label: "バースト効果を使う",
+            denial,
+            usable,
+            usableField,
+            cost: burstCost,
+            need: burstCost,
+            minNeed: burstCost,
+            action: { type: "useHandBurstEffect", handIndex },
+        })
+    }
+
+    // 5. 手札と場のスピリットの非召喚入れ替え（kind:"handSwapWithField"。BS35-XX02）
+    const handSwap = zoneSpiritEffectsDisabled(board, cardId)
+        ? undefined
+        : m.effects.find((e) => e.kind === "handSwapWithField")
+    if (handSwap && handSwap.kind === "handSwapWithField") {
+        const checked = handSwapCheck(board, pid, handIndex, handSwap.id)
+        const denial = pendingDenial ?? (typeof checked === "string" ? checked : null)
+        options.push({
+            kind: "handSwap",
+            effectId: handSwap.id,
+            label: "入れ替える",
+            denial,
+            usable: denial === null,
+            usableField: false,
+            cost: 0,
+            need: 0,
+            minNeed: 0,
+            action: { type: "handSwapWithField", handIndex, effectId: handSwap.id },
+        })
+    }
+
+    return options
+}
+
+// 手元のカードで今できる使い方の一覧を返す（手元パネルの光り・クリック選択・サーバー受付で共有）。
+// 手札専用の制約・使い方（handCardBanned・handActivated・handBurstEffect・battleSwapSummon・altSummonFromHand・烈神速）は呼ばない
+export function tegamotoUsageOptions(
+    board: Board,
+    pid: PlayerId,
+    tegamotoIndex: number,
+    ctx?: HandUsageContext,
+): HandUsageOption[] {
+    const player = board.players[pid]
+    const cardId = player.tegamoto[tegamotoIndex]
+    if (cardId === undefined) return []
+    const m = card(cardId)
+    const options: HandUsageOption[] = []
+
+    const fieldCores = ctx?.fieldCores ?? defaultFieldCores(board, pid, m, "tegamoto")
+    const pendingDenial = ctx?.pendingChoice ? "選択待ち中です" : null
+
+    // 1. 召喚・配置（通常・手元からのフラッシュ召喚）
+    if (m.type !== "magic") {
+        options.push(
+            buildSummonOption(board, pid, tegamotoIndex, m, "tegamoto", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS),
+        )
+    }
+
+    // 2. マジック（メイン効果／フラッシュ効果。magicAs のスピリット等も含む）
+    if (isMagicCard(m, "tegamoto", board, pid)) {
+        options.push(
+            ...buildMagicOptions(board, pid, tegamotoIndex, m, "tegamoto", fieldCores, pendingDenial, null),
+        )
+    }
+
+    return options
+}
+

@@ -602,7 +602,7 @@ console.log("=== 008 モンク・ドラゴン ===")
         start: start(),
         steps(t) {
             oppAttacksMe(t, "用心棒アントマン")
-            go(t, "yes", "no", { opt: "やめる" })
+            go(t, "yes", "no", "no")
         },
         expect: [...burstDrawLines, "自分.モンク・ドラゴン.疲労: true → false"],
     })

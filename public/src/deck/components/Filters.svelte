@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { Snippet } from "svelte"
+    import { tick, type Snippet } from "svelte"
     import { SvelteSet } from "svelte/reactivity"
     import type { Keyword } from "../../../../server/src/type"
     import { KEYWORDS } from "../../../../shared/rules"
@@ -8,11 +8,23 @@
         COST_CHIP_MAX, filters, filterColors, filterTypes, filterCosts, filterFlags,
         filterSeries, filterKeywords, filterFamilies, filterNotes,
     } from "../state/filters.svelte"
-    import { MERGED_SERIES_LABELS, seriesGroupOf, seriesLabel } from "../logic/series"
+    import { MERGED_SERIES_LABELS, seriesByEra, seriesGroupOf, seriesLabel } from "../logic/series"
     import { FAMILY_GROUPS, familyColors } from "../logic/families"
+    import { ownedKeywordsOf } from "../logic/keywords"
+    import { hasActiveFilter } from "../logic/filterState"
     import FoldPicker, { type PickerGroup } from "./FoldPicker.svelte"
 
-    let { count, children }: { count: number; children?: Snippet } = $props()
+    let {
+        count,
+        searchOpen = false,
+        onsearchopenchange,
+        children,
+    }: {
+        count: number
+        searchOpen?: boolean
+        onsearchopenchange?: ((open: boolean) => void) | undefined
+        children?: Snippet
+    } = $props()
 
     // 詳しい条件のウィンドウ。中の操作は下書き（draft*）で、「適用」で初めて filters.svelte.ts へ反映する
     let open = $state(false)
@@ -23,6 +35,8 @@
     const draftSeries = new SvelteSet<string>()
     const draftKeywords = new SvelteSet<string>()
     const draftFamilies = new SvelteSet<string>()
+    let draftKeywordHas = $state(true)
+    let draftKeywordMention = $state(true)
     let draftHas = $state(true)
     let draftMention = $state(false)
     const PAIRS = [
@@ -36,6 +50,8 @@
             draft.clear()
             for (const v of real) draft.add(v)
         }
+        draftKeywordHas = filters.keywordHas
+        draftKeywordMention = filters.keywordMention
         draftHas = filters.familyHas
         draftMention = filters.familyMention
         const r = anchor.getBoundingClientRect()
@@ -47,12 +63,16 @@
             real.clear()
             for (const v of draft) real.add(v)
         }
+        filters.keywordHas = draftKeywordHas
+        filters.keywordMention = draftKeywordMention
         filters.familyHas = draftHas
         filters.familyMention = draftMention
         open = false
     }
     function clearDraft() {
         for (const [, draft] of PAIRS) draft.clear()
+        draftKeywordHas = true
+        draftKeywordMention = true
         draftHas = true
         draftMention = false
     }
@@ -75,18 +95,14 @@
         const families = new Set<string>()
         for (const card of cardStore.cards) {
             series.add(seriesGroupOf(card.cardId))
-            for (const e of card.effects) if (e.kind === "keyword") keywords.add(e.keyword)
+            for (const kw of ownedKeywordsOf(card)) keywords.add(kw)
             for (const f of card.family) families.add(f)
         }
+        for (const set of cardStore.mentionedKeywords.values()) for (const kw of set) keywords.add(kw)
         for (const set of cardStore.mentionedFamilies.values()) for (const f of set) families.add(f)
         const sItem = (v: string) => ({ value: v, text: MERGED_SERIES_LABELS[v] ?? (seriesLabel(v) === "" ? v : `${v} ${seriesLabel(v)}`) })
         const all = Array.from(series).sort()
-        const seriesGroups: PickerGroup[] = [
-            { heading: "ブースター", items: all.filter((v) => v.startsWith("BS") && !v.startsWith("BSC")).map(sItem) },
-            { heading: "スターター", items: all.filter((v) => v.startsWith("SD")).map(sItem) },
-            { heading: "コレクション", items: all.filter((v) => v.startsWith("BSC")).map(sItem) },
-            { heading: "プロモ・その他", items: all.filter((v) => !v.startsWith("BS") && !v.startsWith("SD")).map(sItem) },
-        ]
+        const seriesGroups: PickerGroup[] = seriesByEra(all).map((g) => ({ heading: g.heading, items: g.series.map((v, i) => ({ ...sItem(v), newLine: v.startsWith("SD") && g.series[i - 1]?.startsWith("BS") === true })) }))
         const keywordGroups: PickerGroup[] = [
             { heading: null, items: Array.from(keywords).sort().map((kw) => ({ value: kw, text: KEYWORDS[kw as Keyword]?.label ?? kw })) },
         ]
@@ -101,12 +117,52 @@
         return { seriesGroups, keywordGroups, familyGroups }
     })
 
-    // 幅900未満だけ畳む。PC では .fold と開閉ボタンを CSS で素通しにしている
-    let fold = $state(false)
-    const usedCount = $derived(filterColors.size + filterTypes.size + filterCosts.size + detailCount)
+    // スマホの検索・絞り込みシート制御。開いたら検索欄へフォーカスし、キーボード表示中も visualViewport に追従させて下の決定ボタンを隠さない
+    let searchInput: HTMLInputElement | undefined = $state()
+    let vvTop = $state(0)
+    let vvHeight = $state<number | null>(null)
+    const hasFilter = $derived(hasActiveFilter({
+        search: filters.search,
+        colors: filterColors.size,
+        types: filterTypes.size,
+        costs: filterCosts.size,
+        flags: filterFlags.size,
+        series: filterSeries.size,
+        keywords: filterKeywords.size,
+        families: filterFamilies.size,
+        notes: filterNotes.size,
+    }))
+
+    function closeSheet() {
+        onsearchopenchange?.(false)
+    }
+
+    $effect(() => {
+        if (!searchOpen) {
+            vvTop = 0
+            vvHeight = null
+            return
+        }
+        void tick().then(() => searchInput?.focus())
+        const vv = window.visualViewport
+        if (!vv) return
+        const sync = () => {
+            vvTop = vv.offsetTop
+            vvHeight = vv.height
+        }
+        sync()
+        vv.addEventListener("resize", sync)
+        vv.addEventListener("scroll", sync)
+        return () => {
+            vv.removeEventListener("resize", sync)
+            vv.removeEventListener("scroll", sync)
+        }
+    })
 
     function reset() {
         for (const s of [filterColors, filterTypes, filterCosts, filterFlags, filterSeries, filterKeywords, filterFamilies, filterNotes]) s.clear()
+        filters.keywordHas = true
+        filters.keywordMention = true
         filters.familyHas = true
         filters.familyMention = false
         filters.search = ""
@@ -114,47 +170,78 @@
     }
 </script>
 
-<div class="filters" class:unfolded={fold}>
-    <div class="row">
-        <input type="search" placeholder="名前・効果文で検索" bind:value={filters.search} />
-        <button type="button" class="foldbtn" aria-expanded={fold} onclick={() => (fold = !fold)}>絞り込み{usedCount > 0 ? `（${usedCount}件）` : ""} {fold ? "▲" : "▼"}</button>
-        <div class="item fold">
-            <span class="label">色</span>
-            <div class="chips">
-                {#each COLORS as [c, text] (c)}
-                    <button type="button" class="chip chip-{c}" class:active={filterColors.has(c)} onclick={() => flip(filterColors, c)}>{text}</button>
-                {/each}
+<!-- スマホ閉じ時だけ見える固定高の1行案内（一覧の上に常設し高さを変えない） -->
+<div class="mstatus">
+    <span class="mstatus-text">{hasFilter ? `絞り込み中：${count} / ${cardStore.cards.length} 枚` : `全 ${cardStore.cards.length} 枚（下の「検索・絞込」から探せます）`}</span>
+</div>
+
+<div class="filters" class:unfolded={searchOpen} style:--vvt="{vvTop}px" style:--vvh={vvHeight !== null ? `${vvHeight}px` : "100dvh"}>
+    <div class="sheet-search">
+        <input
+            type="search"
+            class="search-input"
+            class:lead={!hasFilter}
+            placeholder="名前・効果文で検索（例：破壊、ドロー、激突）"
+            bind:this={searchInput}
+            bind:value={filters.search}
+        />
+    </div>
+    <p class="guide">{hasFilter ? `絞り込み中：${count} / ${cardStore.cards.length} 枚を表示` : "名前・効果文で検索、または下のチップで絞り込めます"}</p>
+    <div class="sheet-body">
+        <div class="row">
+            <div class="item fold">
+                <span class="label">色</span>
+                <div class="chips">
+                    {#each COLORS as [c, text] (c)}
+                        <button type="button" class="chip chip-{c}" class:active={filterColors.has(c)} onclick={() => flip(filterColors, c)}>{text}</button>
+                    {/each}
+                </div>
+            </div>
+            <div class="item fold">
+                <span class="label">タイプ</span>
+                <div class="chips">
+                    {#each TYPES as [t, text] (t)}
+                        <button type="button" class="chip type-{t}" class:active={filterTypes.has(t)} onclick={() => flip(filterTypes, t)}>{text}</button>
+                    {/each}
+                </div>
+            </div>
+            <div class="item fold">
+                <span class="label">コスト</span>
+                <div class="chips">
+                    {#each COSTS as n (n)}
+                        <button type="button" class="chip cost" class:active={filterCosts.has(n)} onclick={() => flip(filterCosts, n)}>{n === COST_CHIP_MAX ? `${n}以上` : n}</button>
+                    {/each}
+                </div>
+            </div>
+            <div class="item fold pc-only">
+                <span class="label">特徴</span>
+                <div class="chips">
+                    {#each FLAGS as [f, text] (f)}
+                        <button type="button" class="chip" class:active={filterFlags.has(f)} onclick={() => flip(filterFlags, f)}>{text}</button>
+                    {/each}
+                </div>
             </div>
         </div>
-        <div class="item fold">
-            <span class="label">タイプ</span>
-            <div class="chips">
-                {#each TYPES as [t, text] (t)}
-                    <button type="button" class="chip type-{t}" class:active={filterTypes.has(t)} onclick={() => flip(filterTypes, t)}>{text}</button>
-                {/each}
-            </div>
-        </div>
-        <div class="item fold">
-            <span class="label">コスト</span>
-            <div class="chips">
-                {#each COSTS as n (n)}
-                    <button type="button" class="chip cost" class:active={filterCosts.has(n)} onclick={() => flip(filterCosts, n)}>{n === COST_CHIP_MAX ? `${n}以上` : n}</button>
-                {/each}
-            </div>
+        <div class="row tools fold">
+            <select bind:value={filters.sort} aria-label="並び順">
+                <option value="id">ID順</option>
+                <option value="group">色→タイプ→コスト順</option>
+                <option value="cost-asc">コスト昇順</option>
+                <option value="cost-desc">コスト降順</option>
+            </select>
+            {@render children?.()}
+            <button type="button" class="ghost" onclick={reset}>条件クリア</button>
+            <span class="count">{count} / {cardStore.cards.length} 枚を表示中</span>
+            <button type="button" class="detailbtn" class:used={detailCount > 0} aria-expanded={open} bind:this={anchor} onclick={() => (open ? (open = false) : openPanel())}>
+                詳しい絞り込み{detailCount > 0 ? `（${detailCount}）` : ""}
+            </button>
         </div>
     </div>
-    <div class="row tools fold">
-        <select bind:value={filters.sort} aria-label="並び順">
-            <option value="id">ID順</option>
-            <option value="cost-asc">コスト昇順</option>
-            <option value="cost-desc">コスト降順</option>
-        </select>
-        {@render children?.()}
-        <button type="button" class="ghost" onclick={reset}>条件クリア</button>
-        <span class="count">{count} / {cardStore.cards.length} 枚を表示中</span>
-        <button type="button" class="detailbtn" class:used={detailCount > 0} aria-expanded={open} bind:this={anchor} onclick={() => (open ? (open = false) : openPanel())}>
-            詳しい絞り込み{detailCount > 0 ? `（${detailCount}）` : ""}
-        </button>
+    <div class="sheet-foot">
+        <button type="button" class="ghost" onclick={reset}>クリア</button>
+        <span class="sp"></span>
+        <button type="button" class="ghost" onclick={closeSheet}>閉じる</button>
+        <button type="button" class="apply" onclick={closeSheet}>決定（{count}枚）</button>
     </div>
 </div>
 
@@ -181,7 +268,14 @@
                 </div>
             </section>
             <FoldPicker label="弾" selected={draftSeries} groups={options.seriesGroups} />
-            <FoldPicker label="キーワード" selected={draftKeywords} groups={options.keywordGroups} />
+            <FoldPicker label="キーワード" selected={draftKeywords} groups={options.keywordGroups}>
+                {#snippet extra()}
+                    <div class="chips">
+                        <button type="button" class="chip" class:active={draftKeywordHas} onclick={() => (draftKeywordHas = !draftKeywordHas)}>キーワードを持つ</button>
+                        <button type="button" class="chip" class:active={draftKeywordMention} onclick={() => (draftKeywordMention = !draftKeywordMention)}>効果で扱う</button>
+                    </div>
+                {/snippet}
+            </FoldPicker>
             <FoldPicker label="系統" selected={draftFamilies} groups={options.familyGroups}>
                 {#snippet extra()}
                     <div class="chips">
@@ -244,7 +338,14 @@
     .chip.active.note-partial { background: #d48a4a; border-color: #d48a4a; }
     .chip.active.note-simplified { background: #d4c44a; border-color: #d4c44a; color: #333; }
     .winbody :global(.sec h3) { border-left: 3px solid #ffd23e; padding-left: 6px; }
-    .row input { flex: 1 1 160px; min-width: 0; }
+    .mstatus { display: none; }
+    .sheet-search { display: flex; }
+    .search-input { flex: 1 1 160px; min-width: 0; }
+    /* 条件が空のときは検索欄を主導線として目立たせる（高さは変えず枠と背景だけ強調） */
+    .search-input.lead { border-color: #ffd23e; background: #1c2033; box-shadow: 0 0 0 1px #ffd23e44; }
+    .guide { margin: 0; height: 18px; line-height: 18px; font-size: 12px; color: #b8bdd4; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex-shrink: 0; }
+    .sheet-body { display: flex; flex-direction: column; gap: 8px; }
+    .sheet-foot { display: none; }
     .ghost { background: transparent; border: 1px solid #555; color: #cdd2e8; }
     .ghost:hover { background: #2c3044; }
     .count { margin-left: auto; white-space: nowrap; font-size: 12px; color: #b8bdd4; }
@@ -260,11 +361,22 @@
     .winfoot { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-top: 1px solid #3a3d44; }
     .sp { flex: 1; }
     .apply { background: #4a6cd4; border: 1px solid #7fa0ff; color: #fff; padding: 4px 18px; }
-    .foldbtn { display: none; }
     @media (max-width: 899px) {
-        .foldbtn { display: block; flex: 1 1 100%; background: #2c3044; border: 1px solid #7fa0ff; color: #e8e8f0; padding: 8px 12px; font-size: 14px; }
-        .filters:not(.unfolded) .fold { display: none; }
+        .mstatus { display: flex; align-items: center; height: 28px; padding: 0 10px; background: #242838; font-size: 12px; color: #b8bdd4; flex-shrink: 0; }
+        .mstatus-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .filters:not(.unfolded) { display: none; }
+        /* スマホの検索・絞り込みは一覧の上に重ね、開閉で一覧位置を揺らさない */
+        .filters.unfolded { position: fixed; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100dvh); z-index: 15; margin: 0; border-radius: 0; padding: 10px 10px 0; background: #1f2230; }
+        .guide { display: none; }
+        .sheet-search { flex-shrink: 0; }
+        .search-input { min-height: 44px; font-size: 16px; }
+        .sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0 10px; }
+        .sheet-foot { display: flex; gap: 8px; align-items: center; flex-shrink: 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #3a3d44; background: #1f2230; }
+        .filters .item.pc-only { display: none; }
         .win { inset: 0; width: auto; max-height: none; border-radius: 0; border: 0; }
         .row { gap: 8px 14px; }
+        .chip { min-height: 44px; padding: 8px 12px; font-size: 14px; }
+        .chip.cost { min-width: 44px; }
+        .detailbtn, .ghost, .apply, .tools select { min-height: 44px; }
     }
 </style>

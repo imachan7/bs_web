@@ -4,7 +4,7 @@
 // 木の読み方は粗く、迷ったら unknown に倒す（unknown は低い点で打つだけで、足切りはしない）。
 import type { CardInstance, EffectAction, GameView, PlayerId } from "../type"
 import { getCard } from "../logic/GameState"
-import { currentLevel } from "../../../shared/rules"
+import { battlers, currentLevel } from "../../../shared/rules"
 import type { AiMove } from "./legalMoves"
 
 export type MoveTag = "battleOnly" | "removal" | "buffOwn" | "draw" | "unknown"
@@ -23,6 +23,24 @@ const BATTLE_SCOPED = new Set([
     "swapBattler",
     "endAttackStepAfterBattle",
     "negateLifeDamageFromTarget",
+    "treatAsUnblocked",
+    "destroyBlockerAfterBattle",
+])
+
+const TIMED_BUFF_OWN = new Set([
+    "blockRestriction",
+    "addSymbol",
+    "symbol",
+    "symbolAdd",
+    "symbolSet",
+    "unblockable",
+    "canBlockWhileRested",
+    "immune",
+    "indestructible",
+    "keyword",
+    "level",
+    "grantTrigger",
+    "bpAs",
 ])
 
 // 木の葉ごとのタグ。null は判断に影響しない部品（自分を場に貸すだけ等）
@@ -30,6 +48,7 @@ function leafTags(a: EffectAction, out: MoveTag[], bp: { max: number }): void {
     const x = a as Record<string, any>
     switch (x.type) {
         case "sequence":
+        case "simultaneous":
             for (const s of x.actions) leafTags(s, out, bp)
             return
         case "if":
@@ -42,21 +61,43 @@ function leafTags(a: EffectAction, out: MoveTag[], bp: { max: number }): void {
         case "chooseActionMode":
             for (const m of x.modes) for (const s of m.actions) leafTags(s, out, bp)
             return
+        case "forEach":
+        case "repeat":
+            if (x.action) leafTags(x.action, out, bp)
+            if (Array.isArray(x.actions)) for (const s of x.actions) leafTags(s, out, bp)
+            return
+        case "moveCards":
+            if ((x.dest === "hand" || x.dest === "tegamoto") && x.side !== "opponent") out.push("draw")
+            else if (x.from === "field" && x.side === "opponent") out.push("removal")
+            else out.push("unknown")
+            return
+        case "revealOpen":
+            out.push("draw")
+            return
         case "lendSelfThisTurn":
             return
         case "timedEffect": {
+            const contents = x.content as { type: string; amount?: number }[]
             if (x.duration === "battle") {
-                const bpc = (x.content as { type: string; amount?: number }[]).find((c) => c.type === "bp")
+                const bpc = contents.find((c) => c.type === "bp")
                 if (bpc && typeof bpc.amount === "number" && bpc.amount > 0) bp.max = Math.max(bp.max, bpc.amount)
                 out.push("battleOnly")
                 return
             }
-            const bpContent = (x.content as { type: string; amount?: number }[]).find((c) => c.type === "bp")
+            const bpContent = contents.find((c) => c.type === "bp")
             if (bpContent && typeof bpContent.amount === "number") {
                 if (bpContent.amount > 0) {
                     out.push("buffOwn")
                     bp.max = Math.max(bp.max, bpContent.amount)
                 } else out.push("removal")
+                return
+            }
+            if (x.side === "opponent") {
+                out.push("removal")
+                return
+            }
+            if (contents.some((c) => TIMED_BUFF_OWN.has(c.type))) {
+                out.push("buffOwn")
                 return
             }
             out.push("unknown")
@@ -146,14 +187,14 @@ function opponentOf(pid: PlayerId): PlayerId {
 
 // 相手の場に removal の的になりうるものがいるか
 export function opponentHasTargets(view: GameView, me: PlayerId): boolean {
-    const f = view.players[opponentOf(me)].field
-    return f.spirits.length + f.nexuses.length > 0
+    const opp = view.players[opponentOf(me)]
+    return battlers(opp).length + opp.field.nexuses.length > 0
 }
 
 // 打っても何も起きない手を合法手から落とす。タグの無い手（pass・nextPhase・endTurn・選択）は触らない。
 // 全部落ちてしまうなら何も落とさない（合法手を1つ以上残す）
 export function pruneMoves(view: GameView, me: PlayerId, moves: AiMove[]): AiMove[] {
-    const mine = view.players[me].field.spirits.length > 0
+    const mine = battlers(view.players[me]).length > 0
     const dead = (t: MoveTag): boolean =>
         t === "battleOnly" ? !view.battle : t === "removal" ? !opponentHasTargets(view, me) : t === "buffOwn" ? !mine : false
     // 複数のタグを持つ手は、すべてのタグが空振りのときだけ落とす

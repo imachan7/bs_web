@@ -13,6 +13,10 @@ export function isTrashWaiting(inst: MaybeInst): boolean {
     return inst?.waiting?.kind === "destroy" || inst?.waiting?.kind === "vanish"
 }
 
+export function isDestroyWaiting(inst: MaybeInst): boolean {
+    return inst?.waiting?.kind === "destroy"
+}
+
 export function isVanishWaiting(inst: MaybeInst): boolean {
     return inst?.waiting?.kind === "vanish"
 }
@@ -28,6 +32,7 @@ export function isReturnWaiting(inst: MaybeInst): boolean {
 const LEAVE_RELATED_TRIGGERS = new Set<string>([
     // その個体自身の誘発
     "onDestroy",
+    "onVanish",
     "onBattleWin", // 「BPを比べ相手のスピリットだけを破壊したとき」（破壊したとき。改訂文の例2）
     "onBattleDestroy",
     "onBattleLose",
@@ -35,6 +40,8 @@ const LEAVE_RELATED_TRIGGERS = new Set<string>([
     // フィールドの誘発
     "ownSpiritDestroyed",
     "opponentSpiritDestroyed",
+    "opponentSpiritVanished",
+    "anySpiritVanished",
     "anyNexusDestroyed",
     "ownNexusDestroyed",
     "ownBraveOnlyDestroyed",

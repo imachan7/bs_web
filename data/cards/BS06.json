@@ -33,31 +33,8 @@
   "limited": false,
   "effect": "Lv1･Lv2『このスピリットの召喚時』\nこのターンの間、系統：「地竜」を持つ自分のスピリットすべてをBP+1000する。",
   "effects": [
-   {
-    "id": "BS06-001-e1",
-    "kind": "triggered",
-    "trigger": "onSummon",
-    "levels": [
-     1,
-     2
-    ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000
-      }
-     ],
-     "duration": "turn",
-     "all": true,
-     "side": "own",
-     "filter": {
-      "family": "地竜"
-     }
-    },
-    "optional": false
-   }
+   {"id": "BS06-001-e1", "kind": "triggered", "trigger": "onSummon", "levels": [1, 2], "action": {"type": "lendSelfThisTurn"}, "optional": false},
+   {"id": "BS06-001-e2", "kind": "aura", "levels": null, "aura": {"type": "bp", "target": "ownAll", "amount": 1000, "filter": {"family": "地竜"}, "lentOnly": true}}
   ]
  },
  {
@@ -390,26 +367,19 @@
    },
    {
     "id": "BS06-007-e2",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": {
-        "ownFamily": "地竜"
-       }
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amountPer": 1000,
+     "counter": {
+      "ownFamily": "地竜"
+     }
+    }
    }
   ]
  },
@@ -489,24 +459,17 @@
   "effects": [
    {
     "id": "BS06-009-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      1,
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 4000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 4000
+    }
    }
   ]
  },
@@ -1512,28 +1475,8 @@
      3
     ]
    },
-   {
-    "id": "BS06-026-e2",
-    "kind": "triggered",
-    "trigger": "onDestroy",
-    "levels": [
-     2,
-     3
-    ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000
-      }
-     ],
-     "duration": "turn",
-     "all": true,
-     "side": "own"
-    },
-    "optional": false
-   }
+   {"id": "BS06-026-e2", "kind": "triggered", "trigger": "onDestroy", "levels": [2, 3], "action": {"type": "lendSelfThisTurn"}, "optional": false},
+   {"id": "BS06-026-e3", "kind": "aura", "levels": null, "aura": {"type": "bp", "target": "ownAll", "amount": 1000, "lentOnly": true}}
   ]
  },
  {
@@ -1909,26 +1852,19 @@
    },
    {
     "id": "BS06-033-e3",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": {
-        "ownFamily": "樹魔"
-       }
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amountPer": 1000,
+     "counter": {
+      "ownFamily": "樹魔"
+     }
+    }
    }
   ]
  },
@@ -2526,26 +2462,18 @@
   "effects": [
    {
     "id": "BS06-043-e1",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      1,
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": "ownExhausted"
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amountPer": 1000,
+     "counter": "ownExhausted"
+    }
    }
   ]
  },
@@ -2802,25 +2730,17 @@
    },
    {
     "id": "BS06-047-e2",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      2,
      3
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 4000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amount": 4000
+    }
    }
   ]
  },
@@ -2863,28 +2783,20 @@
   "effects": [
    {
     "id": "BS06-048-e1",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      1,
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": {
-        "ownKeyword": "armor"
-       }
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amountPer": 1000,
+     "counter": {
+      "ownKeyword": "armor"
+     }
+    }
    },
    {
     "id": "BS06-048-e2",
@@ -3441,28 +3353,21 @@
   "effects": [
    {
     "id": "BS06-058-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      1,
      2,
      3
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": {
-        "anyNameIncludes": "アルカナ"
-       }
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amountPer": 1000,
+     "counter": {
+      "anyNameIncludes": "アルカナ"
+     }
+    }
    },
    {
     "id": "BS06-058-e2",
@@ -6981,10 +6886,12 @@
        {
         "type": "bp",
         "amount": 1,
-        "amountCounter": "lastBp",
-        "countOnce": true
+        "amountCounter": {
+         "lastTargetBp": true
+        }
        }
-      ]
+      ],
+      "whileEntry": true
      }
     },
     "optional": true

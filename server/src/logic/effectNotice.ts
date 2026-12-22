@@ -38,6 +38,8 @@ const FIELD_EVENT: Record<string, RegExp> = {
     opponentLifeDamaged: /ライフ/,
     ownSpiritDealtLife: /ライフ/,
     ownBurstActivated: /バースト/,
+    opponentBurstActivated: /バースト/,
+    ownUltimateDeckMilledMagic: /破棄/,
     ownBurstSet: /バースト/,
     opponentBurstSet: /バースト/,
     ownMagicUsed: /マジック/,
@@ -50,9 +52,14 @@ const FIELD_EVENT: Record<string, RegExp> = {
     anySpiritDeclaredBlock: /ブロック/,
     ownSpiritExhausted: /疲労/,
     anySpiritExhausted: /疲労/,
+    opponentSpiritVanished: /消滅/,
+    anySpiritVanished: /消滅/,
     opponentSpiritBpReachedZero: /BP/,
     opponentHandAdded: /手札/,
+    anyHandAdded: /手札/,
+    opponentHandReduced: /手札/,
     opponentDrew: /ドロー/,
+    ownDrew: /ドロー/,
     opponentDrewByEffect: /ドロー/,
     ownTensho: /転召/,
     anySpiritRefreshed: /回復/,
@@ -61,6 +68,7 @@ const FIELD_EVENT: Record<string, RegExp> = {
     ownSpiritReturned: /手札|デッキ/,
     anySpiritReturnedToHand: /手札/,
     coresGainedFromVoid: /ボイド/,
+    soulCorePlaced: /ソウルコア/,
 }
 
 const STEP_WORD: Record<string, string> = { start: "スタート", draw: "ドロー", refresh: "リフレッシュ", main: "メイン", attack: "アタック", end: "エンド", core: "コア" }
@@ -150,7 +158,7 @@ export function noticeOf(cardId: string, effect: EffectDef): { heading?: string;
 
 // 破壊された自身の誘発は包みの内部アクションで来る（効果自身の action はその中で発揮され、入れ子なので通知しない）。
 // 同じ種類のエントリが複数あれば先頭の見出しを出す（2026-11-24 ユーザー報告：破壊されたときの誘発の見出しが出なかった）
-const WRAPPED: Partial<Record<EffectAction["type"], "onDestroy" | "onBattleLose">> = { resolveOwnDestroyTriggers: "onDestroy", resolveOwnBattleLoseTriggers: "onBattleLose" }
+const WRAPPED: Partial<Record<EffectAction["type"], "onDestroy" | "onBattleLose" | "onVanish">> = { resolveOwnDestroyTriggers: "onDestroy", resolveOwnBattleLoseTriggers: "onBattleLose", resolveOwnVanishTriggers: "onVanish" }
 
 function effectOf(card: CardData, action: EffectAction): EffectDef | undefined {
     const wrapped = WRAPPED[action.type]
@@ -197,10 +205,21 @@ export function emitReservedNotice(state: GameState, owner: PlayerId, sourceCard
     emitEvent(state, { type: "effect", pid: owner, cardId: sourceCardId, cardName: getCard(sourceCardId).name, trigger, logAt: state.log.length })
 }
 
-function emitNotice(state: GameState, owner: PlayerId, source: CardInstance, n: { heading?: string; trigger?: string }): void {
+function emitNotice(state: GameState, owner: PlayerId, source: { cardId: string; instanceId?: string }, n: { heading?: string; trigger?: string }): void {
     const last = state.events[state.events.length - 1]
-    if (last?.type === "effect" && last.instanceId === source.instanceId) return
-    emitEvent(state, { type: "effect", pid: owner, cardId: source.cardId, cardName: getCard(source.cardId).name, instanceId: source.instanceId, ...(n.heading !== undefined ? { heading: n.heading } : {}), ...(n.trigger !== undefined ? { trigger: n.trigger } : {}), logAt: state.log.length })
+    if (last?.type === "effect" && source.instanceId !== undefined && last.instanceId === source.instanceId) return
+    emitEvent(state, { type: "effect", pid: owner, cardId: source.cardId, cardName: getCard(source.cardId).name, ...(source.instanceId !== undefined ? { instanceId: source.instanceId } : {}), ...(n.heading !== undefined ? { heading: n.heading } : {}), ...(n.trigger !== undefined ? { trigger: n.trigger } : {}), logAt: state.log.length })
+}
+
+// self が発生源でない解決（合体中ブレイヴの効果をホストを self にして解く形）の通知。
+// 発生源は sourceCardId／sourceInstanceId が運ぶ（#1113：ホストのカードで出ていた）。
+// マジック・バーストは別の出来事を持つので出さない
+export function emitSourceEffectNotice(state: GameState, owner: PlayerId, sourceCardId: string, sourceInstanceId: string | undefined, action: EffectAction): void {
+    const card = getCard(sourceCardId)
+    if (card.type === "magic") return
+    const effect = effectOf(card, action)
+    const { heading, trigger } = effect ? noticeOf(sourceCardId, effect) : ({} as { heading?: string; trigger?: string })
+    emitNotice(state, owner, { cardId: sourceCardId, ...(sourceInstanceId !== undefined ? { instanceId: sourceInstanceId } : {}) }, { ...(heading !== undefined ? { heading } : {}), ...(trigger !== undefined ? { trigger } : {}) })
 }
 
 // 効果の定義が手元にある入口（fieldEvent の解決）から直接出す。fieldEvent は self がイベントの主語になることがあり、

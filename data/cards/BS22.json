@@ -99,7 +99,7 @@
       "atLeast": 1
      },
      "then": {
-      "type": "timedEffect",
+      "type": "timedEffect", "whileEntry": true,
       "content": [
        {
         "type": "bp",
@@ -2522,40 +2522,38 @@
     ],
     "optional": false,
     "action": {
-     "type": "sequence",
-     "actions": [
-      {
-       "type": "timedEffect",
-       "content": [
-        {
-         "type": "bp",
-         "amount": 4000
-        }
-       ],
-       "duration": "battle",
-       "target": "self"
+     "type": "if",
+     "rensa": true,
+     "cond": {
+      "count": {
+       "ownColorSymbols": "purple"
       },
-      {
-       "type": "if",
-       "rensa": true,
-       "cond": {
-        "count": {
-         "ownColorSymbols": "purple"
-        },
-        "atLeast": 1
-       },
-       "then": {
-        "type": "destroy",
-        "count": 1,
-        "filter": {
-         "rested": true,
-         "cost": {
-          "max": 5
-         }
-        }
+      "atLeast": 1
+     },
+     "then": {
+      "type": "destroy",
+      "count": 1,
+      "filter": {
+       "rested": true,
+       "cost": {
+        "max": 5
        }
       }
-     ]
+     }
+    }
+   },
+   {
+    "id": "BS22-035-e3",
+    "kind": "aura",
+    "levels": [
+     1,
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amount": 4000
     }
    },
    {
@@ -2630,29 +2628,21 @@
    },
    {
     "id": "BS22-036-e2",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      1,
      2
     ],
-    "condition": {
-     "battleOpponentMatches": {
-      "combined": true
-     }
-    },
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 8000
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amount": 8000,
+     "condition": {
+      "battleOpponentMatches": {
+       "combined": true
       }
-     ],
-     "duration": "battle",
-     "target": "self"
+     }
     }
    },
    {
@@ -3698,7 +3688,8 @@
      3
     ],
     "constraint": {
-     "type": "braveCostZero"
+     "type": "braveCostAs",
+     "value": 0
     }
    },
    {
@@ -4097,7 +4088,8 @@
        "type": "timedEffect",
        "content": [
         {
-         "type": "braveCostZero"
+         "type": "braveCostAs",
+         "value": 0
         }
        ],
        "duration": "effect",
@@ -4426,7 +4418,6 @@
      "nexus",
      "magic"
     ],
-    "optional": false,
     "action": {
      "type": "exhaust",
      "target": "self",
@@ -5868,7 +5859,6 @@
     "levels": null,
     "byAttackOnly": true,
     "selfMode": "source",
-    "optional": false,
     "action": {
      "type": "trashSelfFromField"
     }
@@ -6298,25 +6288,18 @@
    },
    {
     "id": "BS22-X01-e3",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 5000,
-       "amountCounter": {
-        "ownFamily": "地竜"
-       }
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amountPer": 5000,
+     "counter": {
+      "ownFamily": "地竜"
+     }
     }
    }
   ]
@@ -6597,37 +6580,37 @@
     "whileCombined": true,
     "optional": false,
     "action": {
-     "type": "if",
-     "oncePerTurn": "BS22-X04-e2",
-     "then": {
-      "type": "sequence",
-      "actions": [
-       {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "if",
+       "oncePerTurn": "BS22-X04-e2",
+       "then": {
         "type": "refresh",
         "target": "self"
-       },
-       {
-        "type": "if",
-        "rensa": true,
-        "cond": {
-         "count": {
-          "ownColorSymbols": "purple"
-         },
-         "atLeast": 1
-        },
-        "then": {
-         "type": "removeCores",
-         "side": "opponent",
-         "from": [
-          "spirit"
-         ],
-         "to": "trash",
-         "target": "spread",
-         "count": 2
-        }
        }
-      ]
-     }
+      },
+      {
+       "type": "if",
+       "rensa": true,
+       "cond": {
+        "count": {
+         "ownColorSymbols": "purple"
+        },
+        "atLeast": 1
+       },
+       "then": {
+        "type": "removeCores",
+        "side": "opponent",
+        "from": [
+         "spirit"
+        ],
+        "to": "trash",
+        "target": "spread",
+        "count": 2
+       }
+      }
+     ]
     }
    },
    {
@@ -6642,37 +6625,37 @@
     "whileCombined": true,
     "optional": false,
     "action": {
-     "type": "if",
-     "oncePerTurn": "BS22-X04-e2",
-     "then": {
-      "type": "sequence",
-      "actions": [
-       {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "if",
+       "oncePerTurn": "BS22-X04-e2",
+       "then": {
         "type": "refresh",
         "target": "self"
-       },
-       {
-        "type": "if",
-        "rensa": true,
-        "cond": {
-         "count": {
-          "ownColorSymbols": "purple"
-         },
-         "atLeast": 1
-        },
-        "then": {
-         "type": "removeCores",
-         "side": "opponent",
-         "from": [
-          "spirit"
-         ],
-         "to": "trash",
-         "target": "spread",
-         "count": 2
-        }
        }
-      ]
-     }
+      },
+      {
+       "type": "if",
+       "rensa": true,
+       "cond": {
+        "count": {
+         "ownColorSymbols": "purple"
+        },
+        "atLeast": 1
+       },
+       "then": {
+        "type": "removeCores",
+        "side": "opponent",
+        "from": [
+         "spirit"
+        ],
+        "to": "trash",
+        "target": "spread",
+        "count": 2
+       }
+      }
+     ]
     },
     "eventTarget": "ignore"
    }

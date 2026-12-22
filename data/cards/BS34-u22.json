@@ -1,0 +1,381 @@
+[
+  {
+    "cardId": "BS34-009",
+    "name": "大家老リュウゼン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "家臣",
+      "武竜",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「主君」を持つ赤/紫/緑/白/黄/青のスピリットカード1枚ずつをコストを支払わずに好きなだけ召喚する。\nLv2･Lv3『自分のアタックステップ』\n系統：「主君」を持つ自分のスピリットがアタックしたとき、系統：「主君」/「家臣」を持つ自分のスピリットのシンボルの色1色につき、BP20000以下の相手のスピリット/アルティメット1体を破壊し、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS34-009-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "summon",
+          "count": 6,
+          "upTo": true,
+          "pick": {
+            "cardType": "spirit",
+            "family": "主君",
+            "distinctColors": true
+          }
+        }
+      },
+      {
+        "id": "BS34-009-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "family": "主君"
+        },
+        "action": {
+          "type": "sequence",
+          "bindCount": {
+            "ownSpiritSymbolColors": [
+              "主君",
+              "家臣"
+            ]
+          },
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "countCounter": "boundCount",
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxBp": 20000
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1,
+              "countCounter": "boundCount"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-016",
+    "name": "天魔王ゴッド・ゼクス -零ノ型-",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "red",
+      "white"
+    ],
+    "family": [
+      "天魔王"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\n【六天連鎖：条件《シンボル2色》】\n自分のシンボルが2色以上あるとき、疲労状態の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS34-016-e1",
+        "kind": "triggered",
+        "keyword": "rokutenRensha",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownSymbolColors",
+                "atLeast": 2
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "rested": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-033",
+    "name": "犀ボーグ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white",
+      "red",
+      "red"
+    ],
+    "family": [
+      "機獣",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは赤としても扱う。\nLv1･Lv2･Lv3\n自分のシンボルの色1色につき、このスピリットをBP+2000する。",
+    "effects": [
+      {
+        "id": "BS34-033-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "BS34-033-e2",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amountPer": 2000,
+          "counter": "ownSymbolColors"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-XX02",
+    "name": "天魔王ゴッド・ゼクス -破ノ型-",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 10,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "天魔王"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 14000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "red",
+      "white"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "手札/トラッシュにあるこのカードは、自分のカード名：「天魔王ゴッド・ゼクス」のアタック終了時、自分のカード名：「天魔王ゴッド・ゼクス」1体を手札に戻すことで、コストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のバースト1つを破棄する。\n【六天連鎖：条件《シンボル4色》】\n自分のシンボルが4色以上あるとき、このスピリットに[ソウルコア]が置かれていたら、自分のシンボルと同じ色の相手のスピリットかアルティメット1体ずつを破壊する。",
+    "effects": [
+      {
+        "id": "BS34-XX02-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownAttackEnded",
+        "zones": [
+          "hand",
+          "trash"
+        ],
+        "attackerFilter": {
+          "nameIs": "天魔王ゴッド・ゼクス"
+        },
+        "returnAttackerAsCost": true,
+        "oncePerEvent": true
+      },
+      {
+        "id": "BS34-XX02-e2",
+        "kind": "triggered",
+        "keyword": "rokutenRensha",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "burst",
+              "side": "opponent",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "allOf": [
+                  {
+                    "count": "ownSymbolColors",
+                    "atLeast": 4
+                  },
+                  {
+                    "selfHasSoulCore": true
+                  }
+                ]
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "eachOwnSymbolColor": true,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

@@ -1,6 +1,6 @@
 // 【転召】のコアの置き先・中断からの再開・代わりの支払いの選択
 import type { ActionHandler, ActionRegistry } from "./types"
-import { findNexus, findSpirit, log } from "../GameState"
+import { findBattler, findNexus, log } from "../GameState"
 import {
     dumpAllCoresTensho,
     tenshoAfterTargetTrigger,
@@ -48,7 +48,7 @@ const tenshoSubstituteChoiceHandler: ActionHandler<"tenshoSubstituteChoice"> = (
         // selfには転召の対象になった自分のスピリットが渡る
         if (!self) return
         if (chosenOption === TENSHO_SUBSTITUTE_REST && action.exhaustInstanceId !== undefined) {
-            const sourceInst = findSpirit(state.players[owner], action.exhaustInstanceId) ?? findNexus(state.players[owner], action.exhaustInstanceId)
+            const sourceInst = findBattler(state.players[owner], action.exhaustInstanceId) ?? findNexus(state.players[owner], action.exhaustInstanceId)
             if (sourceInst) {
                 applyTenshoSubstituteCrossSource(state, owner, self, sourceInst)
                 return

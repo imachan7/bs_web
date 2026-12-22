@@ -1,5 +1,7 @@
 // 効果の定義のうち、事象で起きる誘発（召喚時・ステップ・盤面の出来事・破壊時の復活など）
-import type { CardPick, CardType, Color, EffectAction, FamilyFilter, FieldEvent, Keyword, Phase, ResolvedTargetFilter, TargetFilter, TriggerEvent } from "../type"
+import type { BurstDestroyedCond, BurstEvent, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, FieldEvent, Keyword, Phase, ResolvedTargetFilter, SelfRelativeBpFilter, TargetFilter, TriggerEvent, WhileCombined } from "../type"
+import type { SummonedFrom } from "./cardInstance"
+import type { SoulCoreZoneCond } from "./soulCoreCond"
 
 // partnerFilter の maxBp だけ、ResolvedTargetFilter に無い "subjectBp"（イベント主体の実効BP以下）を書ける。
 // 主体はイベントごとに違う（ownSpiritBlocked＝ブロックされた側）ので、解決は fieldEventTriggers が主体を見て行う
@@ -8,13 +10,35 @@ export type PartnerFilter = ResolvedTargetFilter | (Omit<ResolvedTargetFilter, "
 export type EffectDefTrigger =
     | {
           id: string
-          kind: "extraStepAfterAttackStep" // ターン1回・断れない。アタックステップが無いターンは発揮しない
+          kind: "extraStepAfterAttackStep" // 既定はターン1回・断れない。アタックステップが無いターンは発揮しない
           levels: number[]
+          fixedStep?: "draw" | "refresh" | "refreshAndAttack" // あれば選択待ちを出さず指定ステップを固定で行う（refreshAndAttack＝リフレッシュ→追加アタック）
+          condition?:
+              | { ownFieldStrictlyOnlyColor: Color }
+              | { ownFieldHasNames: string[] }
+              | { selfHasSoulCore: true }
+              | { soulCoreIn: SoulCoreZoneCond }
+              | { count: EffectCounter; atLeast: number } // 自分の場がその色1色だけ／指定名のカードがすべている／自身にソウルコア／個数条件
+          optional?: true // 「〜行える」＝任意。interactiveTargets では確認を出し、断れば回数を消費しない
+          oncePerTurnByName?: true // 「この効果はターンに1回しか使えない」（プレイヤー・カード名ごと。onceByNameUsed を使う）
+          oncePerGameByName?: true // 「この効果はゲーム中に1回しか使えない」（プレイヤー・カード名ごと。usedOncePerGameNames を使う）
+          noTurnLimit?: true // ターン1回制限が無い効果（追加のアタックステップ後にも改めて判定する。BS34-032-2）
       }
     | {
           id: string
-          kind: "trashReturnAtEndStep" // トラッシュにある間、持ち主の『自分のエンドステップ』に自動で手札へ戻る
+          kind: "trashReturnAtStep" // トラッシュにある間、持ち主の指定ステップ開始時に自動で手札へ戻る
+          step: "end" | "attack" // 戻るステップ（"end"＝自分のエンドステップ、"attack"＝自分のアタックステップ開始時）
           maxCount?: number // cardIdごとの1ターンの上限枚数
+          oncePerTurnByName?: true // カード名ごとにターン1回（同名別版も候補に含め、複数枚あれば持ち主が1枚選ぶ。Q26143）
+          condition?: { soulCoreIn: SoulCoreZoneCond } | { ownSpiritMatches: ResolvedTargetFilter } // あれば集める時点で条件を満たすときだけ戻る（BS34-080-1・BS35-094-1）
+      }
+    | {
+          id: string
+          kind: "trashSummonAtEndStep" // トラッシュにあるこのカードは、持ち主の『自分のエンドステップ』に通常のコストを払って召喚できる（任意。Q4749・Q4750：エンドステップ開始時点でトラッシュに無いものは発揮しない。枚数ぶんそれぞれ）
+      }
+    | {
+          id: string
+          kind: "handDrawStepBonus" // 手札にあるこのカードは、持ち主のドローステップのドローの前にこのカードを破棄することでドローを1枚増やせる（任意。枚数ぶんそれぞれ。Q4758・Q4763：ドローの後には破棄できない）
       }
     | {
           id: string
@@ -23,7 +47,8 @@ export type EffectDefTrigger =
           trigger: TriggerEvent
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
-          whileCombined?: true
+          whileCombined?: WhileCombined
+          hostKinds?: ("spirit" | "ultimate")[] // ブレイヴ側のエントリ用：合体先の種別がこれに含まれるときだけ発揮する（キーワードの hostKinds と同じ意味。合体条件を無視してスピリットに合体しても「このアルティメット」書きの効果は発揮しない＝Q20486・#882）。判定は誘発を集める所（triggers.ts の matches 等）で braveHostKindMatches を使う
           separateEffect?: true // 『』の見出しの区切り。このエントリから別の見出しの効果になる（BS13-049イリテバンが借りる単位。2026-11-16 ユーザー確認）
           combinedBraveColors?: Color[] // 合体中のブレイヴのいずれかがこの色を持つとき（多色は1色でも該当。2026-09-07確認）
           action: EffectAction
@@ -31,6 +56,7 @@ export type EffectDefTrigger =
           eventTarget?: "use" | "ignore" // onBlock/onBlocked/onBattleStart/onBattleResolve/onBattleEnd では必須。"ignore"＝行動に渡さない（condition 等の判定には常に渡す）
           oncePerTurn?: true // 発生源1体につきターン1回
           onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤー・カード名ごとに1回
+          oncePerGameByName?: true // 〔ゲームに1回：同名〕。プレイヤーごとに、同じカード名で2回目以降は発揮できない
           heading?: "attack" | "block" | "attackOrBlock" // 印刷された見出し（『このスピリットのアタック時』等）。結果連動型（onBattleWin 等）にだけ書く。onAttack／onBlock は trigger から導く（shared/rules/effectHeading.ts。#505）
           fromHandOnly?: true // trigger:"onDeploy" 限定。手札から配置されたときのみ
           burstSummonOnly?: true // バースト効果の解決中の召喚のみ（バーストで自身を召喚した場合を含む）
@@ -38,11 +64,11 @@ export type EffectDefTrigger =
           condition?:
               | { opponentNexusColorsAtLeast: number } // 色数は重複除く
               | { ownSpiritMatches: ResolvedTargetFilter } // 自分のスピリットのうち絞り込みに合うものが1体以上いる（発生源自身も数える。AuraCondition.ownSpiritMatches と同じ判定）
+              | { anySideSpiritMatches: ResolvedTargetFilter } // 自分か相手のフィールドのいずれかに絞り込みに合うものが1体以上いる（ownSpiritMatches の両陣営版。CP14-X01R）
               | { ownFieldHasColorNexus: Color } // 自分のフィールド
               | { targetSameLevelAsSelf: true } // onBlocked 用
               | { firstAttackOfTurn: true }
               | { lastFunsaiHasNexus: true }
-              | { lastMilledHasEx: true } // ownChimeiMilled 限定（state.lastDeckMill を見る）
               | { lastFunsaiHasSpirit: true }
               | { targetMinBp: number } // onBlock 用
               | { targetBlockedMaxBp: number } // targetMinBp の鏡（onBlock 用）
@@ -55,35 +81,52 @@ export type EffectDefTrigger =
               | { battleLoserMaxCost: number } // onBattleWin 専用
               | { opponentHandAtLeast: number } // 相手の手札枚数
               | { ownHandAtLeast: number } // 発火しないので確認も出ない
+              | { ownHandAtMost: number } // 自分の手札枚数がこれ以下（BS36-053・054）
               | { bothFieldsHaveMinBpSpirit: number } // 両陣営のフィールドにそれぞれ実効BPがこの値以上のスピリットがいる
-              | { battleOpponentMatches: ResolvedTargetFilter } // いま成立しているバトルの、発生源がアタッカーならブロッカー・ブロッカーならアタッカーが絞り込みに合う（AuraCondition 側は発生源でなく持ち主から見た相手側で引く）
+              | { battleOpponentMatches: SelfRelativeBpFilter } // いま成立しているバトルの、発生源がアタッカーならブロッカー・ブロッカーならアタッカーが絞り込みに合う（AuraCondition 側は発生源でなく持ち主から見た相手側で引く）
+              | { battleOpponentMatches: SelfRelativeBpFilter; selfHasSoulCore: true } // 同上＋発生源自身に[ソウルコア]が置かれている（BS34-038-2）
+              | { blockedByDirectedTarget: true } // onBlocked／onBattleEnd 限定。このブロックが指定アタックの指定先によるもの。単独でも battleOpponentMatches と組み合わせても効く（判定は条件の分岐の連なりより前で独立に行う。指定の事実は fireTrigger の引数で運ぶ）
+              | { blockedByDirectedTarget: true; battleOpponentMatches: SelfRelativeBpFilter } // 同上＋バトル相手が絞り込みに合う（BS30-X01-2 後半）
               | { requirePrevAttackerCombined: true } // ターン開始でリセット
               | { ownLifeAtMost: number } // 自分のライフ
               | { selfSummonedByFushi: true } // onSummon 限定
               | { selfDestroyedByOwnEffect: { sourceFamily: string | string[] } } // onDestroy 限定。sourceFamily＝発生源カードが静的に持つ系統（配列＝OR）。バトルは含まない。waiting.context を読む
+              | { selfDestroyedByUltimate: true } // onDestroy 限定。破壊した側が相手のアルティメット（バトルの相手、または効果の発生源。相打ちを含む）
               | { selfDestroyedByOpponent: true } // onDestroy 限定。バトルのBP比較も含む
+              | { selfVanishedByOpponent: true } // onVanish 限定。相手の効果でコアが0個になった消滅のときだけ（waiting.byOpponent）
               | { ownNexusNameKindsAtLeast: { nameContains: string; count: number } } // 枚数でなく異なるカード名の種類数
+              | { ownFamilyNameKindsAtLeast: { family: string; count: number } } // 指定系統の自分のスピリットの異なるカード名の種類数（F14。BSC16-X01-3）
               | { ownBurstSet: boolean } // false 指定時はセットしていない間だけ
+              | { opponentBurstSet: boolean } // 相手がバーストをセットしている間だけ（false はしていない間）
               | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数
               | { ownFieldOnlyColor: Color; spiritsOnly?: true } // 自分のフィールドが指定色1色だけ
               | "selfWasAttacker" // state.battle.attackerInstanceId と突合
               | { ownAllHaveTeam: string } // 1体以上かつ全員が所属。0体は不成立とする簡略化
               | { ownAllHaveFamily: string }
               | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } } // AuraCondition.ownTeamAtLeast と同じ判定。restedOnly 指定時は疲労状態の個体だけを数える
-              | { soulCoreInReserve: true } // 自分のリザーブ
+              | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれているとき（部品 A）
+              | { soulCoreIn: SoulCoreZoneCond } // [ソウルコア]の居場所（部品 E）
               | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } } // 直近の《継召》で除外したカードを数える
               | { summonedBy: string } // CardInstance.summonedBy と突合
               | { selfHasBraveNamed: string } // 発火したスピリット（合体スピリットのホスト）に、このカード名のブレイヴが合体している
+              | { selfHasBraveFamily: FamilyFilter } // 同じく、この系統を持つブレイヴが合体している（いずれか。ブレイヴのカード側の系統を見る）
+              | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たすとき
+              | { combinedWithSymbollessBrave: true } // 発火したスピリット（合体スピリットのホスト）がシンボルを持たないブレイヴと合体しているとき（BS36 F1）
+              | { paidOriginalCost: true } // onSummon 限定。軽減・無償・コスト変更なしで本来のコストを支払って召喚したとき（BS37-XX01。Q6084）
       }
     | {
           id: string
           kind: "burst" // 発生源は場でなくバーストエリア（docs/design/BURST.md）
           // effectSources には入れない＝継続効果（aura/constraint 等）の発生源にはならない
-          event: FieldEvent // 既存のFieldEventを流用
+          event: BurstEvent // バースト条件として書ける出来事だけ（fieldEvent.ts の BURST_EVENTS。#1261）
+          sBurst?: true // Sバースト（BS32）。通常条件でも発動でき、起導では条件無視で発動できる（Q450）。hasSBurst の絞り込みが読む
+          summonSourceTypes?: CardType[] // opponentSummonEffectResolved 限定：発揮した『召喚時』効果の発生源の種別（F26。省略時はスピリット／ブレイヴ。BS32-070 はスピリット／アルティメット）
           subjectSide?: "own" | "opponent" // fieldEvent の同名軸と同じ意味
           subjectKinds?: ("spirit" | "ultimate")[] // 事象の主体の種別。省略はスピリットだけ（TargetFilter.kinds と同じ読み方）
-          byOpponentEffectOnly?: true // ownSpiritDestroyed 限定
+          byOpponentEffectOnly?: true // 条件文が相手起因のバースト限定（ownSpiritDestroyed「相手による〜破壊後」／opponentHandAdded「相手の効果によって相手の手札が増えた後」。文面との対応は validate-cards が検査する）
+          alsoOnVanishByOpponent?: true // ownSpiritDestroyed＋byOpponentEffectOnly 限定。「相手による自分のスピリット消滅/破壊後」：相手によって消滅したときも発動する（BSC15-005。消滅の事実と相手起因は破壊後バーストの列が info.vanishedByOpponentEffect で運ぶ。通常の破壊バーストは消滅では発動しない）
           destroyedColorFilter?: Color // ownSpiritDestroyed 限定
+          destroyedFamilyFilter?: string // ownSpiritDestroyed 限定。見出しの系統制限（「相手による系統：「詩姫」を持つ自分のスピリット破壊後」。BSC28-021・X02、#1563）。destroyedColorFilter と同じく発動可否を絞る
           destroyedMinBp?: number // ownSpiritDestroyed 限定。発動の条件ではなく効果の条件（満たさなければ発動して不発）
           condition?:
               | { ownLifeAtMost: number } // 自分のライフ
@@ -97,7 +140,7 @@ export type EffectDefTrigger =
               | { ownFieldHasKeywordAny: Keyword[] } // 配列＝OR
               | { opponentHandAtLeast: number } // 相手の手札枚数
               | { burstDestroyedColor: Color } // ownSpiritDestroyed 限定（同時破壊なら全メンバーの色）
-              | { burstDestroyed: { colors?: Color[]; minCost?: number; family?: FamilyFilter } } // ownSpiritDestroyed 限定。同時破壊のうち**1体でも**指定（色はOR・コスト・系統）をすべて満たせば真。メンバーごとに判定するので、別々の個体で満たした組み合わせは偽
+              | { burstDestroyed: BurstDestroyedCond } // ownSpiritDestroyed 限定。同時破壊のうち**1体でも**指定（色はOR・コスト・系統・名前部分一致）をすべて満たせば真。メンバーごとに判定するので、別々の個体で満たした組み合わせは偽
               // destroyedColorFilter は発動可否を絞るのに対し、こちらは action 内側の条件分岐用
               | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } // family 配列＝OR
               | { opponentFamilyCountAtLeast: { family: FamilyFilter; count: number } } // 相手のフィールドのスピリット
@@ -105,25 +148,30 @@ export type EffectDefTrigger =
           destroyedAsTarget?: true // 破壊されたスピリットの cardId を targetInstanceId に入れる
           action: EffectAction
           thenPay?: "main" | "flash" // 同カードの kind:"magic" で timing 一致のエントリを追加で発揮できる（任意）
+          colorlessWhenVia?: "kido" // 指定の経路で発動したとき、このバースト効果と thenPay のフラッシュ/メイン効果まで発生源の色を空にする（Q25468）
           alsoDrawIfDestroyedColor?: Color // ownSpiritDestroyed 限定。「さらに」＝同時。destroyedColorFilter と違い action 全体は止めない
           returnSelfToHandAfter?: true // finishBurstActivation の既定の行き先（トラッシュ）を上書きし、「その後」に手札へ戻す
+          activateWhenDiscardedByOpponent?: true // セットしているこのカードが相手によって破棄されたとき、バースト条件を無視して発動できる（BS28-072・074・081。宣言は破棄の時点で fireDiscardedBurstCheck が取る）
       }
     | {
           id: string
           kind: "step"
+          keyword?: Keyword // ラベルのみ（spiritHasLabeledKeyword が判定。一騎打の step エントリ用）
           // ⚠️ ステップ開始時に自動で発揮する（timing:"end" 指定時のみ終了時）。
           // 『自分のメインステップ』でも「ステップ開始時」の明記が無い（任意タイミングで使う）ものは kind:"activated" timing:"main" を使う
-          step: Phase
+          step: Phase | "each" // "each"＝スタート〜エンドの全7ステップ開始時（【呪縛】Q5937）
           turn: "own" | "opponent" | "both" // own=持ち主がturnPlayerの時、opponent=非turnPlayerの時、both=常に
           timing?: "end" // 省略時＝開始時。発火点があるのは attack のみ
-          whileCombined?: true
+          whileCombined?: WhileCombined
+          hostKinds?: ("spirit" | "ultimate")[] // triggered の同名欄と同じ（ブレイヴ側のエントリ用。#882）
           oncePerTurn?: true // 発生源1体につきターン1回（同名複数体はそれぞれ1回）
           onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤー・カード名ごとに1回
+          uniqueByName?: true // 「この効果は重複しない」：同名の発生源の同じ効果idは1つのステップで1回だけ発火（Q4798。BS25-038-2）
           // この効果自身が追加のエンドステップを生む場合、無いと無限ループになる
           levels: number[] | null
           action: EffectAction
           optional?: true // triggered.optional と同じ
-          beforeStepAction?: true // step:"draw" | "core" 限定。「ドローしないことで〜」「コアを置かないことで〜」用
+          beforeStepAction?: true // step:"draw" | "core" | "refresh" | "each" 限定。「ドローしないことで〜」「コアを置かないことで〜」「リフレッシュでコアを戻す前」（Q5938・Q5939）用
           // 指定が無ければ本体の後（2026-08-27）
           condition?:
               | "handNotGreaterThanOpponent" // 持ち主の手札枚数が相手以下
@@ -144,9 +192,12 @@ export type EffectDefTrigger =
               | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } } // AuraCondition.ownTeamAtLeast と同じ判定。restedOnly 指定時は疲労状態の個体だけを数える
               | { ownAllHaveTeam: string } // triggered/activated と同じ判定
               | { ownAllHaveFamily: string }
-              | { soulCoreInReserve: true } // 自分のリザーブ
+              | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれているとき（部品 A）
+              | { soulCoreIn: SoulCoreZoneCond } // [ソウルコア]の居場所（部品 E）
               | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } } // 直近の《継召》で除外したカードを数える
               | { summonedBy: string } // CardInstance.summonedBy と突合
+              | { ownFieldOnlyColor: Color; spiritsOnly?: true } // 自分のフィールドが指定色1色だけ
+              | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たすとき
       }
     | {
           id: string
@@ -158,25 +209,44 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "freeSummonFromHandOnDiscardedByOpponent" // 手札にあるこのカード自身の効果
+          kind: "freeSummonFromHandOnDiscarded" // 手札にあるこのカード自身の効果（破棄されるとき/されたときにコストを支払わずに召喚できる）
+          by: "opponentSpirit" | "opponent" | "ownEffect" // opponentSpirit＝相手のスピリットの効果（BS09-025）／opponent＝相手の効果（BS14-040）／ownEffect＝自分の効果（BS36-056）
           levels: null // 手札のカードにレベルは無いので常にnull
       }
     | {
           id: string
-          kind: "freeSummonFromHandOnOwnNexusDeployed" // 手札にあるこのカード自身の効果。通常・効果・復活いずれの配置も含む
-          levels: null // 手札のカードにレベルは無いので常にnull
+          kind: "freeSummonFromHandOnOwnSummoned" // 手札にあるこのカード自身の効果（「できる」＝任意）。きっかけの召喚の『召喚時』と同じ列に並ぶ。召喚条件は召喚の直前に判定する（ULTIMATE_PLAN A2）。同名が複数あれば1枚ずつ（Q19150）
+          when: "ultimateSummoned" | "shoraiSummoned" | "braveSummoned" | "ownEffectSpiritOrBraveSummoned" // ultimateSummoned＝自分のアルティメットが召喚されたとき／shoraiSummoned＝【招雷】で自分のスピリットが召喚されたとき／braveSummoned＝自分のブレイヴが召喚されたとき（合体した状態・スピリット状態のどちらも。BS30-X02-1）／ownEffectSpiritOrBraveSummoned＝自分の効果で自分のスピリット/ブレイヴが召喚されたとき（BS34-044-1）
+          familyFilter?: FamilyFilter // when:"braveSummoned" 用。召喚されたブレイヴの系統の絞り込み（配列＝OR）
+          bravePick?: CardPick // when:"braveSummoned" 用。召喚されたブレイヴの絞り込み（BS36 F1）
+          cost?: number // 指定時は有償版：そのコストとして召喚できる（軽減はさらに効く。Q5251）。省略時はコストを支払わずに召喚できる
+          levels: null
       }
     | {
           id: string
-          kind: "freeSummonFromHandOnOwnUltimateSummoned" // 手札にあるこのカード自身の効果（「できる」＝任意）。召喚されたアルティメットの『召喚時』と同じ列に並ぶ（SD28-X02）
+          kind: "freeSummonFromHandOnOwnDeckMill" // 手札にあるこのカード自身の効果（「できる」＝任意）。自分の「相手へのデッキ破棄効果」（【粉砕】を含む。Uトリガーのヒット効果は含まない）で相手のデッキから破棄されたとき。手札に同名が複数あれば1枚ずつ（Q18344）
           levels: null // 手札のカードにレベルは無いので常にnull
+          milledPick?: CardPick // 破棄されたカードの中に pick に合うカードが1枚以上あるときだけ（fieldEvent の milledPick と同名・同義。F22）
       }
     | {
           id: string
-          kind: "freeSummonFromHandOnOwnSpiritDestroyed" // 手札にあるこのカード自身の効果（「できる」＝任意）。破壊で誘発した効果の列に並ぶ（2026-11-05ユーザー確認・TIMING_CHART）
+          kind: "freeSummonFromHand" // 手札にあるこのカード自身の効果（「できる」＝任意）。event の出来事で誘発した効果の列に並ぶ
           levels: null // 手札のカードにレベルは無いので常にnull
-          filter?: TargetFilter // 破壊された自分のスピリットの絞り込み（色・コスト）
-          byOpponent?: true // 相手によって破壊されたとき（相手の効果またはBP比べ）だけ
+          // ownSpiritDestroyed＝破壊で誘発した列に並ぶ（2026-11-05ユーザー確認・TIMING_CHART）／ownUTriggerGuarded＝自分のUトリガーのガードで誘発した列に並ぶ（ULTIMATE_PLAN C12 段5）／coresGainedFromVoid＝ボイドからコアが増えた出来事の列に並ぶ（Q5537）／ownSpiritVanishedByAwaken＝【覚醒】で自分のスピリットが消滅した列に並ぶ（Q5512）／ownMagicUsed＝自分のマジック使用の効果発揮後に並ぶ（Q5581・Q5582）／opponentSoulCoreTrashed＝相手の[ソウルコア]が相手のトラッシュに置かれたとき、その効果発揮後（派生効果前に提示・解決後に召喚。Q5733〜Q5740）／opponentBurstActivated＝相手のバースト発動後（効果解決終了後。Q11697）／ownNexusDeployed＝自分のネクサスが配置されたとき（通常・効果・復活いずれも含む）
+          event: "ownSpiritDestroyed" | "ownUTriggerGuarded" | "coresGainedFromVoid" | "ownSpiritVanishedByAwaken" | "ownMagicUsed" | "ownAttackEnded" | "opponentSoulCoreTrashed" | "opponentBurstActivated" | "ownKeywordActivated" | "ownNexusDeployed"
+          keywordActivatedFilter?: Keyword // ownKeywordActivated 限定：発揮されたキーワードで絞る（BSC23-043-1：onstage）
+          zones?: ("hand" | "trash")[] // 誘発するゾーン（省略時は ["hand"]）
+          attackerFilter?: ResolvedTargetFilter // ownAttackEnded 限定：アタック終了した自分のスピリットの絞り込み
+          returnAttackerAsCost?: true // ownAttackEnded 限定：アタックしたそのスピリットを手札に戻すことをコストにする（BS34-XX02-1）
+          oncePerEvent?: true // ownAttackEnded 限定：1回のアタック終了につき1枚まで召喚する
+          filter?: TargetFilter // ownSpiritDestroyed 限定：破壊された自分のスピリットの絞り込み（色・コスト）
+          byOpponent?: true // ownSpiritDestroyed 限定：相手によって破壊されたとき（相手の効果またはBP比べ）だけ
+          alsoOnReturnByOpponent?: true // ownSpiritDestroyed＋byOpponent 限定：相手の効果で手札かデッキに戻るときも同じ filter で誘発する（BS37-047-1。Q6023）
+          byOpponentSpirit?: true // ownSpiritDestroyed 限定：相手のスピリットの効果または相手のスピリットとのBP比べで破壊されたときだけ（Q11868）
+          phase?: Phase // ownMagicUsed 限定
+          turn?: "own" | "opponent" // ownMagicUsed 限定（省略＝お互い）
+          magicPick?: CardPick // ownMagicUsed 限定
+          then?: EffectAction // 召喚に成功したときに続けて解決する効果
       }
     | {
           id: string
@@ -199,25 +269,34 @@ export type EffectDefTrigger =
           winnerColorFilter?: Color
           loserMinBp?: number // 敗北して破壊された側の実効BP
           loserCostAtMost?: number // 敗北して破壊された側のコスト
-          whileCombined?: true
+          loserKinds?: ("spirit" | "ultimate")[] // 敗北して破壊された側の種別（省略時はスピリットだけ。「スピリット/アルティメットだけを破壊したとき」と書かれたエントリだけ両方を書く。ULTIMATE_PLAN B1）
+          whileCombined?: WhileCombined
           selfOnly?: true // 発生源自身が勝利したときのみ
           firstAttackOfTurn?: true
           optional?: true // 「〜できる」＝任意
           lentOnly?: boolean // 仮想発生源（lendSelfThisTurn で貸したもの）からのみ有効
           selfMode?: "source" // self に勝利スピリットでなく発生源インスタンス（ネクサス）を渡す
           condition?: { ownFieldOnlyColor: Color; spiritsOnly?: true }
-          noStackByName?: true // 「この効果は重複しない」（BS21_PLAN §2 の3）：同じ持ち主の同名の発生源の同じ効果idが1つの出来事で複数誘発しても、集めた候補の段階で2つ目以降を除く
+          uniqueByName?: true // 「この効果は重複しない」（BS21_PLAN §2 の3）：同じ持ち主の同名の発生源の同じ効果idが1つの出来事で複数誘発しても、集めた候補の段階で2つ目以降を除く
+          perRenjinDestroyedSpirit?: true // 【連刃】でBPを比べ破壊した相手スピリット1体につき action を解決する（BS31-X01-3）。相打ちでも発揮し（Q5330）、通常の「だけを破壊したとき」の収集（fireBattleWonTriggers）では集めず、破壊待機の列で DestroyContext.renjinDestroyed から集める
+          perBattleOpponentLeft?: true // 指定アタックで成立したバトル相手がバトル中に消滅/破壊された1体につき action を解決する（BS34-X01-e4）。通常の fireBattleWonTriggers では集めず、BattleState.battleOpponentLeftTrigger 経由で消滅/破壊待機の列から集める
+          onBattleOpponentLeft?: true // 通常バトル（指定アタック含む）でバトルしている相手（loserKinds 省略時はスピリットのみ）が手段を問わず消滅/破壊されたとき、消滅/破壊待機の列で action を解決する（BSC22-071-1・BSC22-X03-2）。通常の fireBattleWonTriggers では集めず、collectNormalBattleOpponentLeftTriggers が集める
       }
     | {
           id: string
           kind: "fieldEvent"
           event: FieldEvent // 既存のFieldEventを流用
+          keyword?: Keyword // 【連鎖】等のラベル（spiritHasLabeledKeyword が読む。BS30-017-2）
           levels: number[] | null
-          perDestroyed?: true // ownSpiritDestroyed | opponentSpiritDestroyed 限定。同時破壊でも破壊体数ぶん発火（「1体につき」「すべて」用）。省略時は同時破壊グループにつき1回＝Q22359
+          vanishedBy?: "ownerAction" | "awaken" | "opponentEffect" // anySpiritVanished 限定。ownerAction＝消滅した個体の持ち主自身の行動（コストの支払い・自分の効果によるコア除去）による消滅だけ。awaken＝【覚醒】による消滅だけ（BSC20-001-2・003-3）。opponentEffect＝相手の効果による消滅だけ（SD33-011）
+          perDestroyed?: true // ownSpiritDestroyed | opponentSpiritDestroyed | anySpiritVanished 限定。同時破壊でも破壊体数ぶん発火（「1体につき」「すべて」用）。省略時は同時破壊グループにつき1回＝Q22359
+          oncePerSimultaneousExhaust?: true // ownSpiritExhausted | anySpiritExhausted 限定。1回の効果で同時に何体疲労しても1回（Q22561）。省略時は疲労した1体ごと（既存カードの挙動。全体に広げるかは未決 2026-12-02）
           oncePerTurn?: true // 発生源1体につきターン1回
+          oncePerTurnPerSubject?: true // 発生源1体と出来事の主体1体の組ごとにターン1回（Q5513）。確認を断ったら消費しない
           maxPerTurn?: number // 発生源1体につき、このターンにこの回数まで（oncePerTurn の回数版。BS19-X06「ターンに3回まで」）
           onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤー・カード名ごとに1回
-          whileCombined?: true
+          oncePerGameByName?: true // 「この効果はゲーム中に1回しか使えない」（プレイヤー・カード名ごと。usedOncePerGameNames を使う。SD36-X02）
+          whileCombined?: WhileCombined
           combinedBraveColors?: Color[] // 合体中のブレイヴのいずれかがこの色を持つとき
           action: EffectAction
           phase?: Phase // このステップでのみ発火
@@ -230,6 +309,12 @@ export type EffectDefTrigger =
           sourceColorFilter?: Color // 「相手のこの色の〜の効果によって」起きたときだけ（currentEffectSource で判定）。colorFilter はイベント対象、こちらは効果の発生源の色
           sourceTypes?: CardType[] // event:"ownLifeDamaged"＝ライフを減らしたアタッカー（アタック）または効果の発生源の種別の絞り込み（SD22-012）。event:"opponentHandAdded"＝「相手のスピリット/マジックの効果で相手の手札が増えた」の発生源種別の絞り込み（currentEffectSource で判定。効果によらない増加＝ドローステップ等では発火しない。BS19-088）。event:"opponentSpiritExhaustedByOwnSpiritEffect"＝疲労させた効果の種別（eventInfo.causeType で判定。省略時はスピリット/ブレイヴの効果だけ）
           bySelfEffectOnly?: true // event:"opponentSpiritBpReachedZero"・"opponentDeckMilled"・"opponentSpiritExhaustedByOwnSpiritEffect"・"ownFunsaiMilled"。発生源自身（合体中なら合体スピリット全体）の効果で起きたときだけ発火（出来事に渡した原因の発生源instanceIdで判定。原因が渡されない出来事では発火しない）
+          byOwnEffectOnly?: true // event:"opponentDeckMilled" 限定。自分の効果による相手のデッキ破棄のときだけ発火（相手自身の自爆破棄では発火しない。BS31-068-2）
+          byAnyEffectOnly?: true // event:"opponentHandAdded" 限定。自分・相手いずれかの効果による手札増加のときだけ発火（ドローステップ等の効果によらない増加では発火しない。sourceTypes 併用時は自分の効果も含める。BSC20-010）
+          handCountAtLeast?: number // event:"anyHandAdded" 限定。手札が増えた後の手札枚数がこの値以上のときだけ発火（eventInfo.handCountAfter で判定。N3・BS35-X06）
+          millSourceFilter?: ResolvedTargetFilter // event:"opponentDeckMilled" 限定。破棄を起こした自分のフィールド個体（合体中ブレイヴならホスト）が絞り込みに合うときだけ発火（kinds 省略時はスピリットのみ。BS31-096-2 / BS31-X06-2）
+          millSourceOnAttackOnly?: true // event:"opponentDeckMilled" 限定。破棄を起こした効果が『このスピリットのアタック時』（【粉砕】を含む）のときだけ発火（BS31-X06-2）
+          milledPick?: CardPick // event:"opponentDeckMilled" 限定。その破棄でトラッシュに置かれたカードの中に pick に合うカードが1枚以上あるときだけ発火（BS31-068-2 / BS31-096-2）
           ignoreEventTarget?: true // resolveActionにtargetInstanceIdを渡さない
           selfMode?: "source" // self にイベント対象でなく発生源インスタンス自身を渡す
           bpReachedAt?: number // ownSpiritBpReached 限定。前回BP < この値 <= 今回BP のときだけ
@@ -238,32 +323,45 @@ export type EffectDefTrigger =
           subjectRefreshed?: true // そのイベントの時点の状態
           subjectReceivesBpPlus?: true // 期間つき・常時・自身の効果を問わない（receivesBpPlus）
           subjectMinCost?: number // イベントの主体のコスト
+          subjectUnderCardsMin?: number // イベントの主体が離れる直前に下にあったカードの枚数（eventInfo.underCardsAtLeave で判定。013-1）
           subjectOriginalNexus?: true // 本来はネクサスのカード（スピリットとして扱われているネクサス）
           subjectDifferentNameFromSelf?: true // 主体が発生源と異なるカード名のときのみ
           subjectTeamFilter?: string // CardData.team
-          destroyedByOwnEffect?: { sourceType: CardType; sourceFamily?: string | string[]; sourceKeyword?: Keyword } // opponentSpiritDestroyed 限定。バトルは含まない。sourceFamily＝発生源カードが静的に持つ系統（配列＝OR）。sourceKeyword＝発生源のスピリットがその場で持つキーワード（【強化】など。Lv・合体条件は spiritHasKeyword が見る）
+          destroyedByOwnEffect?: { sourceType?: CardType | "accel"; sourceTypes?: (CardType | "accel")[]; sourceFamily?: string | string[]; sourceKeyword?: Keyword } // opponentSpiritDestroyed／opponentSpiritVanished 限定。バトルは含まない。sourceType／sourceTypes 省略＝種別を問わない「自分の効果で」（破壊は eventInfo.byOwnEffect の印、消滅は causeType の有無で判定する。BS29-X08）。"accel"＝【アクセル】の効果限定（usedVia === "accel"。BS37-016）。sourceFamily＝発生源の今の系統（配列＝OR。破壊では付与・合体込み）。sourceKeyword＝発生源のスピリットがその場で持つキーワード（【強化】など。Lv・合体条件は spiritHasKeyword が見る）
           destroyedByOwn?: true // opponentSpiritDestroyed 限定。自分のスピリット/アルティメットとのバトル、または自分の効果による破壊だけ（相手自身の効果・コスト・消滅は除く）
+          killerFilter?: ResolvedTargetFilter // opponentSpiritDestroyed 限定。破壊した自分の個体（バトル＝battleOpponent、効果＝sourceInstanceId）を matchesTarget で絞る（消滅は除く。F3）
+          killerIsSelf?: true // opponentSpiritDestroyed／ownSpiritDestroyed 限定。破壊した自分の個体が発生源個体そのもの（合体中はホスト・合体中ブレイヴのいずれか）のときだけ（消滅・バトルによる破壊は除く。BS34-CP07-3・BSC24-010-2。ownSpiritDestroyed では eventInfo.sourceInstanceId と突合する）
+          bySelfCombinedBraveWhileCombinedEffect?: true // opponentSpiritDestroyed／opponentSpiritVanished 限定。発生源（合体中のブレイヴならホスト）に合体しているブレイヴの【合体時】効果（異魔神の【右合体時】/【左合体時】含む）で相手スピリットを消滅/破壊したときだけ（バトル破壊・ホスト自身の効果・他のカードの効果は除く。SD34-008 Q16808）
           destroyedMaxBp?: number // opponentSpiritDestroyed 限定。破壊直前の実効BP
           byBattleOnly?: true // ownSpiritDestroyed 限定
           attackerOnly?: true // ownSpiritDestroyed 限定
-          byAttackOnly?: true // ownLifeDamaged 限定。「相手のスピリットのアタックによって」ライフが減ったときだけ。
-          // 効果によるライフ減少（lifeCrush 等）では発火しない。アタックによる減少は targetInstanceId にアタッカーが渡ることで区別する
+          byAttackOnly?: true // ownLifeDamaged／ownSpiritReducedLife 限定。「アタックによって」ライフが減ったときだけ。
+          // 効果によるライフ減少（lifeCrush 等）では発火しない。ownLifeDamaged はアタッカーが targetInstanceId に渡ることで、
+          // ownSpiritReducedLife はアタック側の発火点（battleResolve）が eventInfo.byAttack の印を載せることで区別する
           // event:"opponentSpiritBpReachedZero"。BP0 になった個体が、そのターンにまだ BP0 になっていなかったときだけ（個体ごと。oncePerTurn は発生源ごとなので別）
           firstZeroOfSpiritThisTurn?: true
           duringSelfAttack?: true // 発生源自身（合体中のブレイヴならホスト）が今のバトルのアタッカーのときだけ（opponentSpiritDestroyed・opponentSpiritBpReachedZero・opponentDeckMilled で使う）
-          selfOnly?: true // ownSpiritDestroyed | ownSpiritExhausted | ownSpiritReducedLife
-          causedByOpponent?: true // 疲労イベント限定。ネクサスの効果も含む（byOpponentEffectOnly は含まない）
+          selfOnly?: true // ownSpiritDestroyed | ownSpiritExhausted | ownSpiritReducedLife | anySpiritAttacked | soulCorePlaced | ownKeywordActivated（イベントの主体が発生源自身のときだけ。SD36-X02）
+          exhaustedBy?: "kyoshu" // ownNexusExhausted 限定。【強襲】のコストとしての疲労だけ（pay が exhaust に viaKyoshu を付けて運ぶ）
+          causedByOpponent?: true // 疲労イベント・soulCorePlaced 限定。ネクサスの効果も含む（byOpponentEffectOnly は含まない）
           byOpponentOnly?: true // ownSpiritDestroyed | ownSpiritReturnedToHand 限定。後者は相手の効果で戻るときだけ（持ち主が自分の効果で戻すときは発火しない）
           opponentEffectSourceTypes?: CardType[] // 「相手のスピリット/マジックの効果で」はネクサスを含まない
-          byOpponentEffectOnly?: true // ownNexusDestroyed | ownSpiritDestroyed | ownSpiritExhausted 限定。
+          removedByEffectSourceTypes?: CardType[] // ownSpiritDestroyed 限定。「スピリット/アルティメットの効果で消滅/破壊されたとき」＝両陣営の効果で、バトルのBP比較は含まない。消滅（コア0の維持コア割れ）も含む（BS25-002 Q4733）
+          byOpponentEffectOnly?: true // ownNexusDestroyed | ownSpiritDestroyed | ownSpiritExhausted | ownBraveOnlyDestroyed 限定。
           // ownSpiritDestroyed はバトルのBP比較で敗れた場合も含む。ownSpiritExhausted はネクサスの効果を含まない。
           // destroyNexus に渡された DestroyContext で判定し、発生源不明のときは発火しない側に倒す（文脈不明時に限定を緩める方が誤りが大きいため）
-          causedByOwnEffect?: true | "spirit" // 疲労イベント限定。"spirit"＝スピリットの効果のみ
-          eventSourceAsTarget?: true // coresGainedFromVoid 限定。アクションの対象を「その効果を発揮した発生源の個体」（eventInfo.sourceInstanceId）にする。場にいなければ対象なしで不発（BS18-001）
+          alsoOnVanishByOpponent?: true // ownNexusDestroyed／ownSpiritDestroyed 限定。相手の効果による消滅でも発火し、同時の破壊／消滅を mergeKey＋subjectIds で1項目に束ねる（BS32-046-1・BS34-068-1）
+          causedByOwnEffect?: true | "spirit" // 疲労イベント・soulCorePlaced 限定。"spirit"＝スピリットの効果のみ
+          soulCorePlacedTo?: "instance" | "reserve" | "trash" // soulCorePlaced 限定。[ソウルコア]の置き先（instance＝スピリット・ネクサスの上。種別は subjectFilter.kinds で絞る）
+          soulCorePlacedBy?: "awaken" | "effect" | "manual" // soulCorePlaced 限定。原因（【覚醒】／効果／操作（手動のコア移動・交換））。支払いでは出来事を出さない。効果の持ち主・種別は causedByOwnEffect・causedByOpponent で絞る
+          eventSourceAsTarget?: true // coresGainedFromVoid・opponentDeckMilled 限定。アクションの対象を「その効果を発揮した発生源の個体」（eventInfo.sourceInstanceId）にする。場にいなければ対象なしで不発（BS18-001・BS31-X06-2）
           byOpponentSpiritEffectOnly?: true // ownSpiritDestroyed 限定。DestroyContext.sourceType=="spirit" かつ sourcePid が持ち主と異なるとき
           refreshSourceTypeFilter?: CardType[] // anySpiritRefreshed 限定。回復させた効果の発生源種別（配列＝OR）
-          keywordActivatedFilter?: Keyword // ownKeywordActivated 限定。「【増幅】を発揮した時」＝zofuku 限定
+          keywordActivatedFilter?: Keyword // ownKeywordActivated／ownKeywordResolved 限定。「【増幅】を発揮した時」＝zofuku 限定。ownKeywordResolved では解決したキーワード（friend／zoushoku）と突合する（#1567。keyword 欄はラベル＝「そのキーワードを持つ」判定に使うため、絞り込みには使わない）
+          summonedOnly?: true // ownKeywordResolved 限定。その解決でスピリットが召喚されたときだけ（BS36-X05「【増食】でスピリットを召喚したとき」。#1567）
           rensaColor?: Color // ownKeywordActivated + keywordActivatedFilter:"rensa" 限定。【連鎖】の[色]の節が発揮したときだけ
+          myUnitPartnerFilter?: CardPick // ownKeywordActivated + keywordActivatedFilter:"myUnit" 限定。並べたスピリットのどれかがこの絞りに合うときだけ（「【マイユニット】で「ラビィ・ダーリン」を並べたとき」BSC18-001-3）
+          myUnitPartnerIsSelf?: true // 同上。発生源自身が並べられたときだけ（「このスピリットを【マイユニット】で並べたとき」BSC18-014-2）。self はアタックしている並べた側のスピリットになる
           rensaDrew?: true // 同上。その節の解決中にドローしたときだけ（「【連鎖】でドローしたとき」）
           summonedSpiritAsTarget?: true // ownSpiritSummoned 限定。selfMode:"source" と併用し、actionTargetId を召喚されたスピリット自身にする
           attackerAsTarget?: true // summonedSpiritAsTarget の同型で、selfOverride を渡すイベント全般で使える。selfMode:"source" と併用
@@ -280,32 +378,51 @@ export type EffectDefTrigger =
               | { lastFunsaiHasSpirit: true } // ownFunsaiMilled 限定
               | { lastFunsaiHasCostAtLeast4: true } // ownFunsaiMilled 限定
               | { lastFunsaiHasBurst: true } // ownFunsaiMilled 限定。バースト効果を持つカードを破棄した
+              | { lastMilledHasEx: true } // ownChimeiMilled 限定（state.lastDeckMill を見る。#1532 C-6 で triggered 側から移した）
               | { lastMilledHasMagic: true } // ownDeckMilled 限定（state.lastDeckMill を見る）。破棄されたカードにマジックが含まれる
+              | { lastMilledHasSpirit: true } // ownDeckMilled 限定（state.lastDeckMill を見る）。破棄されたカードにスピリットカードが含まれる（BS35-080-2）
+              | { lastMilledHasUltimate: true } // ownDeckMilled 限定（state.lastDeckMill を見る）。破棄されたカードにアルティメットカードが含まれる（何枚でも1回。Q19133）
               | { opponentHandAtLeastOwnHand: true } // 相手の手札枚数
               | { opponentMagicUsedAtLeast: number } // opponentMagicUsed 限定。このターンの使用回数
               | { burstCostAtMost: number } // ownBurstActivated 限定
               | { burstSummonedSpirit: true } // ownBurstActivated 限定。そのバースト効果の解決で自分のスピリットが召喚された
-              | { burstEvent: FieldEvent } // ownBurstActivated 限定。発動したバーストのバースト条件（kind:"burst" の event）
+              | { burstEvent: BurstEvent } // ownBurstActivated 限定。発動したバーストのバースト条件（kind:"burst" の event）
+              | { burstColor: Color } // ownBurstActivated／opponentBurstActivated 限定。発動したバーストのカードがその色を含む（多色を含む。BS33-002-2・025-2。eventInfo.burstColors で判定）
+              | { burstActivatedVia: "kido"; sourceType?: CardType } // ownBurstActivated 限定。指定の経路（起導）かつ発揮個体の種別で発動したバースト（BS34-065-1）
               | { ownBurstSet: boolean } // false 指定時はしていない間だけ
-          repeatPerCount?: boolean // ownFunsaiMilled | opponentHandAdded | opponentCorePlaced | opponentLifeCoreFromVoid 用。実カウント数ぶんアクションを繰り返す
+              | { lifeReducedAtLeast: number } // Q22606：1度の減少数で見る
+              | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（BS31-CP01-1。集める時点で判定し、列の解決中に移っても集めた分は発揮する＝triggered 側と同じ）
+              | { soulCoreIn: SoulCoreZoneCond } // [ソウルコア]の居場所（部品 E）
+              | { ownCoresTotalAtLeast: number } // 自分のフィールド/リザーブ/トラッシュのコア合計（ソウルコアも含む。集める時点で判定。BS32-XX01-2）
+              | { selfLinedUp: true } // N9：発生源自身がマイユニットで並べられている間だけ（そのアタックの終わりまで。BSC23-032-2）
+              | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たすとき
+          repeatPerCount?: boolean // ownFunsaiMilled | opponentHandAdded | opponentCorePlaced | opponentLifeCoreFromVoid | ownUTriggerHit（ヒットした札の数）用。実カウント数ぶんアクションを繰り返す
           countMode?: "cores" | "funsaiSpirits" // ownSpiritCoresRemovedByOpponent 限定。repeatPerCount の回数を「取り除かれたコア数」にする
           // "funsaiSpirits"：event: "ownFunsaiMilled" 限定。回数を直前の【粉砕】で破棄したスピリット枚数にする
           minEventCount?: number // eventCountがこの値以上のときのみ
+          maxEventCount?: number // eventCountがこの値以下のときのみ（minEventCount の兄弟。「6枚以下しか破棄されなかった」BS24-095）
+          byOwnUTriggerHitOnly?: true // event:"opponentDeckMilled" 限定。自分のUトリガーのヒット効果の破棄のときだけ（eventInfo.byUTriggerHit で判定。【粉砕】などの通常の破棄では発火しない。BS24-095）
           magicCostEquals?: number // opponentMagicUsed 限定
           magicTiming?: "main" | "flash" // opponentMagicUsed 限定
           magicPick?: CardPick // ownMagicUsed 限定。eventInfo.magicCardId で判定
+          magicHasEndAttackStep?: true // opponentMagicUsed 限定。使ったマジックの効果に「アタックステップを終了する」（endAttackStep／endAttackStepAfterBattle）が含まれるときだけ発揮（BS25-011。Q4747）
           hitCardPick?: CardPick // ownUTriggerHit 限定。ヒットした札のうち1枚でも合えば発揮（ダブルヒットでも1回。eventInfo.uTriggerHitCardIds で判定）
           placedPick?: CardPick // opponentUTriggerPlaced 限定。置かれた札のうち合うものが1枚でもあれば発揮し、onlyEventCard の候補は合う札だけになる
-          paidCostOnly?: true // ownMagicUsed／anyBraveSummoned 限定（召喚は state.summoningPaid）。「コストを支払わずに使用」経由の使用だけが除外される（2026-09-07確認）
+          paidCostOnly?: true // ownMagicUsed／anyBraveSummoned／ownSpiritSummoned 限定（召喚は state.summoningPaid）。「コストを支払わずに使用/召喚」経由だけが除外される（2026-09-07確認）
           magicFreeUseMaxPerTurn?: number // ownMagicUsed 限定。発生源が実際に無償使用を行った回数（CardInstance.magicFreeUseCount）がこの値未満のときのみ
           // 確認で「使わない」を選んだ・候補が無く不発だったときは消費しない（2026-09-07確認）
           familyFilter?: FamilyFilter // ownTensho 限定（主体が場に居ないので eventInfo.families で判定）。ほかのイベントは subjectFilter.family
           fromHandOnly?: true
+          summonedFrom?: SummonedFrom // ownSpiritSummoned / anySpiritSummoned 限定。eventInfo.summonedFrom と一致するときだけ
           subjectNotInBattle?: true // 主体が今のバトルのアタッカーでもブロッカーでもないときのみ
+          subjectBlockingSelf?: true // 主体が、発生源自身がアタッカーの今のバトルのブロッカーであるときのみ（SD29-X01-3。合体中のブレイヴが発生源ならホストで見る。連刃の2体目も含む。condition は単一の union で selfIsAttacking と selfHasSoulCore を併記できないため1軸に両方を含める）
           keishoSummonOnly?: true // ownSpiritSummoned 限定。《継召》（トラッシュのEXシンボル持ちを除外してコスト軽減）による召喚のみ
+          summonedBy?: string // ownSpiritSummoned／anySpiritSummoned 限定。召喚の由来（eventInfo.summonedBy）と一致するときだけ（【招雷】は "shorai"＝BS25-X02、【フレンド】は "friend"、【増食】は "zoushoku"。#1567 で shoraiSummonOnly を一般化）
           byOpponentVanishOnly?: true // ownSpiritDestroyed 限定。消滅（維持コア割れ。破壊ではない）で、その原因が相手の効果のとき
+          byKagemushaEffect?: true // ownSpiritDestroyed 限定。【影武者】によって対象になった効果そのもので消滅/破壊されたとき（2026-12-14 ユーザー確認）
           sokuSummonOnly?: true // ownSpiritSummoned 限定。⚠️ keywordFilter:"soku"（召喚されたカードが【神速】を持つ）とは別物
           fushiSummonOnly?: true // ownSpiritSummoned 限定。【不死】召喚も通常と同じくこのイベントを起こすので限定したいときだけ指定
+          firstSummonOfTurn?: true // ownSpiritSummoned 限定。そのターンに最初に召喚されたもの（スピリット・アルティメット・ブレイヴを通算。ネクサス配置は数えない）のときだけ（BS31-091-1。Q22674・Q22675。eventInfo.firstSummonOfTurn で判定）
           costFilter?: { max?: number; min?: number } // ownSpiritSummoned 限定。カード静的な本来のコストで判定する（付与コスト込みの subjectFilter.cost とは別。軽減後の支払いコストでもない）
           eventTargetIsSelf?: true // ownSpiritExhausted | anySpiritExhausted 限定
           lentOnly?: boolean // 仮想発生源（lendSelfThisTurn で貸したもの）からのみ有効
@@ -313,7 +430,7 @@ export type EffectDefTrigger =
           targetSameLevelAsSelf?: true // targetInstanceIdのLvがイベント対象（selfOverride）のLvと同じときのみ。TargetFilter に主体と同じLvを表す軸が無いので partnerFilter へは寄せていない
           ownOnly?: true // anySpiritAttacked 限定
           optional?: true // 「〜できる」＝任意
-          noStackByName?: true // 「この効果は重複しない」（BS21_PLAN §2 の3）。battleWon の同名軸と同じ意味
+          uniqueByName?: true // 「この効果は重複しない」（BS21_PLAN §2 の3）。battleWon の同名軸と同じ意味
       }
     | {
           id: string
@@ -325,14 +442,66 @@ export type EffectDefTrigger =
           kind: "onMilledFromDeck" // このカード自身がデッキから破棄されたときに発揮（手札・フィールドからの破棄は対象外）。
           // millDeck が破棄したカードを1枚ずつ見て発火。トラッシュへ入れた直後に取り除いて解決するため、破棄されたカードはトラッシュに残らない
           levels: null // デッキのカードにレベルは無いので常にnull
-          by: "opponentEffect" | "opponentSpiritEffect" // opponentSpiritEffect＝相手のスピリットの効果で
-          then: "castThisMagicFree" | "deployThisNexusFree" | "summonThisSpiritFree" | "destroyMillSource" | "voidOpponentLife"
+          by: "opponentEffect" | "opponentSpiritEffect" | "opponentUTriggerOnly" | "anyEffect" | "ownEffect" // opponentSpiritEffect＝相手のスピリットの効果で。opponentUTriggerOnly＝相手の【Uトリガー】で置かれたときだけ（通常のデッキ破棄経路では発揮しない。BS29-008-1・024-1）。anyEffect＝お互いのデッキ破棄効果で（自分の効果も含む）。ownEffect＝自分の効果で（freeSummonFromHandOnDiscarded.by と同じ軸・値）
+          sourceName?: string // 破棄を引き起こした発生源のカード名一致（BS39-031：自分の［未の十二神皇グロリアス・シープ］の効果で）
+          then: "castThisMagicFree" | "deployThisNexusFree" | "summonThisSpiritFree" | "destroyMillSource" | "voidOpponentLife" | "returnThisToHand"
           // destroyMillSource＝破棄を引き起こした相手のスピリットを破壊（発生源はトラッシュに残る）。最初の1枚で打ち切る（2026-09-21）
           // voidOpponentLife＝lifeCrush count:1 dest:"void" に委譲し、相手のライフのコア1個をボイドに置く
+          // returnThisToHand＝強制で手札に戻る（BS25-080。Uトリガーで置かれた経路でも同じく手札へ）
+          thenAction?: never
+          thenSummonThisSpiritFree?: never
           optional?: true // summonThisSpiritFree 専用。非対話は自動召喚
+          alsoByOpponentUTrigger?: true // 相手の【Uトリガー】でデッキからトラッシュに置かれたときも発揮（ULTIMATE_PLAN C2：Uトリガーはデッキ破棄ではないので、この欄が無い札は発揮しない）
           thenProtectDeckThisTurn?: true // 破棄された時点で（召喚の成否・確認より先に）このターンの間デッキは相手の効果では破棄されなくなり、その回の残りの破棄も止まる
           thenBlockAllDeckMillThisTurn?: true // then:"destroyMillSource" 専用。破壊解決後、このターンの間自分の効果も含めデッキは破棄されなくなる
       }
+    | {
+          id: string
+          kind: "onMilledFromDeck" // thenAction 枝（BS29-008-1：draw count:2。BS35-044-1：thenAction 後に任意で自身を無償召喚）。then と併用させないため判別共用体で分離
+          levels: null
+          by: "opponentEffect" | "opponentSpiritEffect" | "opponentUTriggerOnly" | "anyEffect" | "ownEffect"
+          sourceName?: string
+          then?: never
+          thenAction: EffectAction
+          thenSummonThisSpiritFree?: true // thenAction 解決後に自身を任意で無償召喚する（BS35-044-1。Q5813：thenAction を行わなくても召喚できる）
+          alsoByOpponentUTrigger?: true
+          thenProtectDeckThisTurn?: true
+      }
+    | ({
+          id: string
+          kind: "openedBy" // 【フレンド】/【増食】・特定カード名の効果でオープンされたこのカード自身の節（TWELVE_GODS.md §4.2 A。#1563・BS38-002/006）。
+          // 判定は revealOpen が keyword つきのエントリ／特定カード名から呼ばれたときと、
+          // キーワードの召喚の選択（moveCards summonedBy が keyword と一致するとき）・手札回収時（timing:"onHandReturn"）だけ。
+          // keyword 欄は「このキーワードを持つ」のラベルではない（hasKeyword 等のラベル判定から除外する）
+          levels: null // オープン中のカードにレベルは無い
+      } & (
+          | ({
+                keyword: Keyword // どのキーワードでオープンされたときの節か
+                ownKeywordOnly?: true // 「自分の【フレンド】」＝キーワードの持ち主がこのカードの持ち主と同じときだけ
+                sameTeam?: true // 「同じチームの【フレンド】」＝発揮したスピリットとこのカードがチームを1つ以上共有するときだけ
+            } & (
+                | {
+                      timing: "immediate" // オープンした直後、キーワードの選択より先に解決（「ただちに」。Sバーストは activateBurstIgnoringCondition from:"revealed" で書く）
+                      action: EffectAction
+                  }
+                | {
+                      timing: "option" // キーワードの選択と同じ場面の選択肢（手札に加える／無償召喚／無償配置。条件を満たさなくても選べる）
+                      dest: "hand" | "summon" | "placeNexus"
+                      exhausted?: true // dest:"summon" 限定。疲労状態で召喚する（記載が無ければ回復状態）
+                  }
+                | {
+                      timing: "costAs" // キーワードの条件の判定でだけ、このカードのコストを cost として扱う
+                      cost: number
+                  }
+            ))
+          | {
+                sourceName: string // 特定カード名の効果でオープンされたときの節（BS38-002・006。Q6095・Q6105）
+                ownSourceOnly?: true // 「自分の[〜]の効果で」＝発生源の持ち主がこのカードの持ち主と同じときだけ
+                timing: "onHandReturn" // オープン時に召喚を宣言し、【砲撃】等で手札に加えるタイミングで無償召喚する
+                dest: "summon"
+                exhausted?: true // 疲労状態で召喚する（記載が無ければ回復状態）
+            }
+      ))
     | {
           id: string
           kind: "reviveOnDestroy" // 破壊される代わりに場に留まる
@@ -340,7 +509,8 @@ export type EffectDefTrigger =
           scope: "self" | "ownAll" | "opponentAll" | "ownNexus" | "chosenInstance" // opponentAll＝発生源の持ち主の相手のスピリットが破壊されるとき（PB12-03。コスト・optional は持たせない）。 self＝このスピリット自身／ownAll＝発生源の持ち主のスピリットすべて／ownNexus＝発生源の持ち主のネクサスが破壊されるとき、そのネクサスを場に残す（発生源はネクサス。発生源自身が破壊されたときは発揮できない＝破壊待機状態では疲労できずコストが払えない。STARTER_PLAN §2.2 の2）／chosenInstance＝targetChoiceLendThisTurn で選んだ1体だけ（発生源は仮想発生源）
           perDestroyed?: true // scope:"ownAll" 限定。同時破壊でも破壊された体数ぶん確認する（省略時は同時破壊グループにつき1回。Q22359）
           pickMany?: true // scope:"ownAll" 限定。同時に破壊された対象のうち**戻す体を持ち主が複数選ぶ**（トグル選択）。誘発は同時破壊グループにつき1回（Q22359）。cost（handDiscardOne）は選んだ体数ぶん払う（「破棄した1枚につき1体」。BS13-038・BS10-046。2026-11-10）。perDestroyed とは併用しない
-          whileCombined?: true // scope:"self" 専用
+          reviveGroupAll?: true // scope:"ownAll" 限定。同時に破壊された該当スピリットすべてを1回のコストで復活させる（Q5323。BS31-065-1）。pickMany・perDestroyed とは併用しない
+          whileCombined?: WhileCombined // scope:"self" 専用
           lentOnly?: boolean // 仮想発生源（lendSelfThisTurn でこのターンだけ貸した効果）からのみ有効
           optional?: true // 承認でコスト支払い＋復活確定、断ればその場で破壊（非対話は即時確定）。省略時は必ず戻る
           filter?: ResolvedTargetFilter // 復活させる（破壊される）スピリットの絞り込み。scope:"self" でも自身に掛かる
@@ -358,6 +528,9 @@ export type EffectDefTrigger =
               byBattleKillerLevel?: number // 破壊した側（勝者）の currentLevel
               byBattleKillerMaxBp?: number // 破壊した側（勝者）の実効BP
               byBattleKillerMinBp?: number // byBattleKillerMaxBp の対
+              byBattleKillerKinds?: ("spirit" | "ultimate")[] // 破壊した側（勝者）の種別。BPを比べた破壊だけが対象（効果による破壊は成立しない）
+              killerFilter?: ResolvedTargetFilter // 破壊した個体そのものの絞り込み（F14。バトル＝バトルの相手（相打ち含む）、効果＝発生源の個体。相手の個体でなければ当たらず、マジック・ネクサスの効果による破壊は発生源の個体が無いので当たらない。合体しているかは破壊解決時点で見る。BS29-060）
+              refreshedAtDestroy?: boolean // 破壊された時点で回復状態のときのみ（BS24-033）
           }
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // 発動できるステップ条件
           revived: { rested: boolean } | { keepState: true } | { toHand: true; braveStay?: "rested" | "refreshed" } | { handOrDeckTop: true; braveStay?: "rested" | "refreshed" } | { toBurst: true } // keepState＝破壊時の疲労・回復の状態のまま場に残す（BSC05-011 Lv3「同じ状態で」。待機を解くのは stayOnFieldRevived）。handOrDeckTop＝toHand と同じく場に残らず（コアはリザーブへ）、行き先を持ち主が手札かデッキの上から選ぶ（非対話は手札。選択は handleAction の末尾で出す＝pendingReviveDestinations。braveStay も toHand と同じ）。toBurst の Q3469（解決中は発動不可）は未実装（簡略化）
@@ -365,6 +538,7 @@ export type EffectDefTrigger =
           // false＝回復／true＝疲労。toHand＝場に残らず手札へ（コアはリザーブへ）。braveStay 指定時は合体していたブレイヴを確認なしで指定状態のまま残す。省略時は detachBravesOnLeave へ
           cost?: {
               returnSelfToHand?: true // 発生源自身を手札に戻すことがコスト。発生源が破壊待機中（同時破壊）でも払える（Q2814）。同時に破壊された2体目以降は1回しか払えない（groupOnce）
+              returnCombinedBraveToHand?: true // 発生源のブレイヴ（このホストと合体中）を手札に戻すことがコスト（BS30-063【合体時】）。発生源は合体中ブレイヴの走査から引数で渡る。合体が解けていれば支払い不可＝不発
               exhaustSelf?: true // 疲労済みなら支払えず不発
               sourceCoresToTrash?: number // 足りなければ支払い不可＝不発
               keepOneCoreRestToTrash?: boolean // 自身のコアを1個だけ残し、残りをトラッシュへ
@@ -375,23 +549,35 @@ export type EffectDefTrigger =
               handDiscardOne?: boolean // 手札1枚を破棄。対話では持ち主が選ぶ（2026-11-05 ユーザー確認）、非対話は末尾。払えなければ不発
               alsoFromTegamoto?: true // handDiscardOne の破棄元に手元のマジックも加える（手札か手元かは持ち主が選ぶ）。pickMany とは併用しない
               handDiscardCardType?: CardType // 手札を末尾からその種別に絞って探す
-              millSelfOneMatching?: { color: Color; cardType: CardType; thenHandIfNameIncludes?: string } // 成立可否と独立に、thenHandIfNameIncludes に名前が一致すれば手札へ
+              millSelfOneMatching?: { color: Color; cardType: CardType | CardType[]; thenHandIfNameIncludes?: string }  // cardType の配列＝どれかの種別（BS26-013「紫のスピリット/ブレイヴ」） // 成立可否と独立に、thenHandIfNameIncludes に名前が一致すれば手札へ
               exhaustOwnFamilyOne?: FamilyFilter // 疲労させる1体。exhaustOwnOne の系統だけを書く省略形（データの書き換えはせず両方を読む）
               exhaustOwnOne?: ResolvedTargetFilter // 疲労させる1体をこの絞り込みで選ぶ。対話モードでは持ち主が選ぶ（候補1体なら選ばせない。2026-11-05 ユーザー確認）。非対話は実効BP最小を自動選択
+              exhaustOpponentOne?: ResolvedTargetFilter // 疲労させる1体を相手のフィールドからこの絞り込みで選ぶ（BS24-040）。耐性で疲労させられなければ支払い不可＝不発
               destroyOwnNexusOne?: true // 破壊する1つ。対話モードでは持ち主が選ぶ（候補1つなら選ばせない。2026-11-05 ユーザー確認）。非対話は先頭を自動選択
               ownLifeOneToVoid?: boolean // リザーブへは戻らない。ライフ0なら不発。結果0になればそのまま勝敗が決まる
               ownLifeOneToReserve?: boolean // 自分のライフのコア1個を自分のリザーブへ。ライフ0なら不発
               millSelfCount?: number // 自分のデッキを上からこの枚数だけ無条件に破棄
+              opponentMillCount?: number // 相手のデッキを上からこの枚数だけ破棄する（相手のデッキが足りなければ払えない。BS26-040）
+              opponentUltimateCoreOneToReserve?: true // 相手のアルティメット1体（コアのあるもの）のコア1個を相手のリザーブに置く（持ち主が選ぶ。BS26-009）
+              opponentHandDiscardRandomOne?: true // 相手の手札1枚を内容を見ないで選んで破棄する（BS30-035）。相手の手札が無い・破棄できない・手札が効果を受けないなら支払い不可＝不発
               exhaustOwnSameFamilyOne?: true // このスピリット自身の系統と一致する、自身以外の持ち主のフィールドの回復状態スピリット1体
               opponentLifeOneToTrash?: true // 相手のライフが0なら不発。結果0になれば持ち主の勝利が決まる
               discardOwnBurst?: true // 自分のバースト1つを破棄することがコスト
               discardUnderOne?: true // このスピリットの下のカード1枚を破棄することがコスト（BS19-X02）。無ければ不発
+              trashCardsToHandAll?: { pick: CardPick; min: number } // 自分のトラッシュにある pick に合うカードすべてを手札に戻すことがコスト（PX14-05「黄のマジックカードすべて（最低1枚）」）。min 未満なら不発
+              destroySelf?: true // 発生源自身を破壊することがコスト（BS25-047）。破壊されない状態・破壊待機中なら支払い不可＝不発
               exhaustOwnNexusOne?: true // コア最少の個体を選ぶ簡略化。候補が無い・相手のconstraintで疲労させられないなら不発
+              voidOneToSelf?: true // F4（BSC15-007-2）：ボイドからコア1個をこのスピリット自身に置くことがコスト。ボイドからコアを増やせない制限（coreGainCap）で置けなければ支払い不可＝不発
+              ownLifeOneToSelf?: true // F29（BS33-046-1）：自分のライフのコア1個をこのスピリット自身に置くことがコスト。ライフ0なら不発
+              noOwnBurst?: true // F29：ライフを減らすコストによる減少で、自分のバーストを発動できない
+              revealHandCard?: CardPick // 手札の条件に合うカード1枚を相手に見せる（Q5553：見せ続けず手札のまま）
           }
           oncePerTurn?: boolean // 発生源1つにつきターン1回
-          condition?: { opponentFieldSymbolColorsAtMost: number } | { ownBurstSet: boolean } | { ownFieldOnlyColor: Color; spiritsOnly?: true } | { ownHandAtLeast: number } | { ownSpiritMatches: ResolvedTargetFilter } // AtMost＝相手シンボル色数（重複除く）がこの値以下／ownBurstSet＝セット中(true)/未(false)
+          condition?: { soulCoreIn: SoulCoreZoneCond } | { opponentFieldSymbolColorsAtMost: number } | { ownBurstSet: boolean } | { ownFieldOnlyColor: Color; spiritsOnly?: true } | { ownHandAtLeast: number } | { ownLifeAtMost: number } | { ownSpiritMatches: ResolvedTargetFilter } | { selfHasSoulCore: boolean } | { selfLinedUp: true } // selfLinedUp＝発生源自身がマイユニットで並べられている間（N9・BSC23-030-2）。AtMost＝相手シンボル色数（重複除く）がこの値以下／ownBurstSet＝セット中(true)/未(false)／ownLifeAtMost＝破壊された時点で自分のライフがこの値以下（BSC22-X01-3）／selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間(true)／置かれていない間(false)（F28・F26）
           alsoVoidCoreToReserve?: number // 復活の成立とセットで、ボイドからリザーブに置くコアの数
-          alsoOnReturn?: true // when.byOpponent と同じ条件で手札・デッキに戻るときも、同じコストで revived の状態で場に残る（BS19-X02）
+          alsoOnReturn?: true // when.byOpponent と同じ条件で手札・デッキに戻るときも、同じコストで revived の状態で場に残る（BS19-X02）。cost が無ければ無償で残る（PX13 共通）
+          returnOnly?: true // alsoOnReturn と併用。戻るときだけ残り、破壊・消滅では残らない（PX13 共通。cost・optional は書かない）
+          onVanishByOpponent?: true // F4（BSC15-007-2）：破壊ではなく、相手の効果による消滅（消滅待機）のときにだけ場に残る。破壊待機では発揮しない（when は使わない）
       }
     | {
           id: string
@@ -409,14 +595,113 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "trashReturnOnNameSummoned" // トラッシュにあるこのカード自身の効果：自分のスピリットが召喚されたとき、そのカード名が nameIncludes を含めば手札に戻る（強制。同名が複数あればすべて戻る：Q4462）
+          kind: "trashReturnOnOwnKeywordSpiritDestroyed" // トラッシュにあるこのカード自身の効果：keyword を持つ自分のスピリットが相手によって破壊されたとき手札に戻る（強制。同名が複数あればすべて戻る。バトル破壊も含む）
+          // trashReturnOnOwnSpiritDestroyed（系統指定・任意・同名ターン1回）の兄弟。発火は logic/trashReturnOnDestroyed.ts
           levels: null
-          nameIncludes: string
+          keyword: Keyword
       }
     | {
           id: string
-          kind: "trashSummonOnNameSummoned" // トラッシュにあるこのカード自身の効果：持ち主のフィールドに nameIncludes を含むスピリットが召喚されたとき、無償召喚できる（任意）
+          kind: "trashReturnOnNameSummoned" // トラッシュにあるこのカード自身の効果：自分のスピリット/アルティメットが召喚されたとき、条件（nameIncludes／family／cost）を満たせば手札に戻る（既定は強制。optional:true で任意確認。同名が複数あればそれぞれ戻る：Q4462・Q20933・Q20609）
+          levels: null
+          nameIncludes?: string
+          family?: FamilyFilter // あれば召喚されたカードの系統で見る（OR は判定を参照）
+          kinds?: ("spirit" | "ultimate")[] // 無ければ ["spirit"]（既存の挙動）
+          cost?: ResolvedTargetFilter["cost"] // あれば召喚された個体のコストで見る（BSC21-011-1）
+          optional?: true // 「手札に戻ることができる」（BS39-050 時魔神。Q20609）
+      }
+    | {
+          id: string
+          kind: "trashSummonOnNameSummoned" // トラッシュにあるこのカード自身の効果：持ち主のフィールドに nameIncludes を含むスピリットが召喚されたとき、無償召喚できる（任意。pay:"cost" なら通常コストを支払って召喚）
           // 【不死】と同じくトラッシュのカードが発生源なので effectSources では拾えず、fireSummonSequence が持ち主のトラッシュを走査する。維持コアはリザーブから払う
           levels: null
-          nameIncludes: string
+          nameIncludes?: string
+          family?: FamilyFilter // nameIncludes の代わりに、召喚されたスピリットの系統で見る（BS24-080アーマードハーレー「系統：「呪鬼」を持つ自分のスピリットが召喚されたとき」）
+          pay?: "cost" // あれば通常の召喚コストを支払って召喚する（BS34-010 前鬼）
       }
+    | {
+          id: string
+          kind: "trashReturnOnShoraiSummon" // トラッシュにあるこのカード自身の効果：【招雷】で自分のスピリットが召喚されたとき、自分のフィールド（ライフ・リザーブを除く）のコア1個をトラッシュに置くことで手札に戻る（任意。同名複数はそれぞれ確認しコアも1枚につき1個。Q25301）
+          // 召喚の由来は CardInstance.summonedBy === "shorai" で判定する。fireSummonSequence の後半が持ち主のトラッシュを走査する
+          levels: null
+      }
+    | {
+          id: string
+          kind: "trashReturnOnOwnBurstActivated" // トラッシュにあるこのカード自身の効果：自分のバースト発動後に手札に戻る（強制。同名が複数あればすべて戻る。Q11473。BSC15-003）
+          // 発動開始時点でトラッシュにあった札だけが対象（自身をバーストとして使った発動では戻らない）。
+          // 発動開始時点のトラッシュは burstFinish フレームの trashBefore で運び、fireOwnBurstActivated が走査する
+          levels: null
+      }
+
+// ── reviveOnDestroy の scope×軸 許可表（#1268 項目10）──────────────────
+// 読み手（logic/revive.ts）は scope ごとに経路が分かれ、読む軸集合が違う。
+// 対象外 scope に軸を書いても型（1つの optional 袋）は通ってしまい、
+// 制限が無言で消えて発火する（fail-open）か、軸自体が無視される。
+// JSON データは型検査の外なので、scripts/validate-cards.ts がこの表を import して落とす。
+// 許可集合は読み手由来（各経路が実際に読む軸だけ）。
+export type ReviveOnDestroyScope = "self" | "ownAll" | "opponentAll" | "ownNexus" | "chosenInstance"
+
+// scope ごとに読まれる軸（id/kind/levels/scope/when/cost/revived を除く）
+export const REVIVE_ON_DESTROY_SCOPE_AXES: Record<ReviveOnDestroyScope, readonly string[]> = {
+    // 自身の経路：keywordFilter/minFamilies/perDestroyed/pickMany/reviveGroupAll/lentOnly は読まれない
+    self: [
+        "whileCombined", "optional", "filter", "requireOwnFieldHasName", "phaseTurn", "then",
+        "oncePerTurn", "condition", "alsoVoidCoreToReserve", "alsoOnReturn", "returnOnly", "onVanishByOpponent",
+    ],
+    // 他の発生源の経路：requireOwnFieldHasName/alsoOnReturn/returnOnly は読まれない
+    // （alsoOnReturn は bounceGate が scope:"self" だけを見る）
+    ownAll: [
+        "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "lentOnly", "optional", "filter",
+        "keywordFilter", "minFamilies", "phaseTurn", "then", "oncePerTurn", "condition",
+        "alsoVoidCoreToReserve", "onVanishByOpponent",
+    ],
+    // ownAll と同じ経路だが対象は選んだ1体だけ
+    chosenInstance: [
+        "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "lentOnly", "optional", "filter",
+        "keywordFilter", "minFamilies", "phaseTurn", "then", "oncePerTurn", "condition",
+        "alsoVoidCoreToReserve", "onVanishByOpponent",
+    ],
+    // 相手側の発生源の経路。確認・コスト支払い・then・alsoVoidCoreToReserve は
+    // 破壊された側の持ち主に対して解決されるため、書くと支払者・受益者が逆になる。
+    // perDestroyed/pickMany/reviveGroupAll の選択も破壊された側に出るため書けない
+    opponentAll: [
+        "whileCombined", "lentOnly", "filter", "keywordFilter", "minFamilies", "phaseTurn", "condition",
+        "onVanishByOpponent",
+    ],
+    // ネクサス版は固定実装（tryNexusReviveOnDestroy）：発生源の疲労（cost.exhaustSelf）で
+    // 疲労状態で残るだけ。when/revived/then 等は読まれない（when は空、revived は {rested:true} のみ）
+    ownNexus: ["filter", "optional"],
+}
+
+// when の軸（matchesWhen が読むもの。未知の軸は条件が無言で消える）
+export const REVIVE_ON_DESTROY_WHEN_AXES = [
+    "byOpponentEffect", "opponentEffectSourceTypes", "byOpponent", "byBattleVsArmorColor",
+    "byBattleVsHeavyArmorColor", "byBattle", "byBattleKillerLevel", "byBattleKillerMaxBp",
+    "byBattleKillerMinBp", "byBattleKillerKinds", "killerFilter", "refreshedAtDestroy",
+] as const
+
+// cost の本軸。applyCost は if 連鎖で先頭の1つだけ払うため、本軸は最大1つ
+// （exhaustOwn* の3表記は同じ「自分の1体を疲労」スロットで、合わせて1つと数える。
+// exhaustOwnOne と系統表記の併用は候補の絞り込みとして両方読まれる）
+export const REVIVE_ON_DESTROY_COST_AXES = [
+    "returnSelfToHand", "returnCombinedBraveToHand", "exhaustSelf", "sourceCoresToTrash",
+    "keepOneCoreRestToTrash", "oneCoreToVoid", "oneCoreToTrash", "reserveOneToTrash",
+    "fieldOrReserveOneToTrash", "handDiscardOne", "millSelfOneMatching", "exhaustOwnFamilyOne",
+    "exhaustOwnOne", "exhaustOpponentOne", "destroyOwnNexusOne", "ownLifeOneToVoid",
+    "ownLifeOneToReserve", "millSelfCount", "opponentMillCount", "opponentUltimateCoreOneToReserve",
+    "opponentHandDiscardRandomOne", "exhaustOwnSameFamilyOne", "opponentLifeOneToTrash",
+    "discardOwnBurst", "discardUnderOne", "trashCardsToHandAll", "destroySelf",
+    "exhaustOwnNexusOne", "voidOneToSelf", "ownLifeOneToSelf", "revealHandCard",
+] as const
+
+// cost の修飾軸→併用必須の本軸（単独で書くと読まれない）
+export const REVIVE_ON_DESTROY_COST_MODIFIERS: Readonly<Record<string, string>> = {
+    alsoFromTegamoto: "handDiscardOne",
+    handDiscardCardType: "handDiscardOne",
+    noOwnBurst: "ownLifeOneToSelf",
+}
+
+// revived の軸（braveStay は toHand/handOrDeckTop の修飾）
+export const REVIVE_ON_DESTROY_REVIVED_AXES = [
+    "rested", "keepState", "toHand", "handOrDeckTop", "toBurst", "braveStay",
+] as const

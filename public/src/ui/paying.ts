@@ -1,34 +1,39 @@
 // コスト支払いモードの状態と、残りコスト・軽減の計算
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
-import type { CardData, Color, GameView } from "../../../server/src/type"
-import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, effectiveCost, exSymbolsOfTrashCard } from "../../../shared/cost"
-import { battlers, ownHandKeyword, flashSummonFromHandNow, hasKeyword, minLevelCores, placedCoresForSummon, summonLevelCostBonus, sokuPayableInstanceIds, handSizeOf, payAssistCandidates } from "../../../shared/rules"
+import type { CardData, Color, GameView, PaySource } from "../../../server/src/type"
+import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, cantSummonByCostDenial, currentSummonCost, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
+import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, handSizeOf, payAssistCandidates } from "../../../shared/rules"
 import { master } from "../renderer"
 
 // 支払いに使える自分のフィールドのコア総数（スピリット/ネクサス上）。
 // 【神速】召喚のときは基礎ルールでリザーブのみのため、sokuPaySourceGrant が許可した対象だけ数える
-// （判定はサーバー validateSummon と同一の共有実装）
-export function payableFieldCores(view: GameView, cardId: string): number {
+// 【ソウル神速】は余分（COST_MODEL §11）のみフィールドから支払える（判定はサーバー validateSummon と同一の共有実装）
+export function payableFieldCores(view: GameView, cardId: string, zone: "hand" | "tegamoto" = "hand"): number {
     const player = view.players[view.you]
     const card = master(cardId)
-    const isSoku = view.isFlashTiming && (card.type === "spirit" || card.type === "brave" || card.type === "ultimate") && (ownHandKeyword(view, cardId, "soku") || flashSummonFromHandNow(view, view.you, cardId))
-    const allowed = isSoku ? sokuPayableInstanceIds(view, view.you) : null
-    // コアの下限（天守閣・マサムネなど）で取れないぶんは数えない。下限の判定はサーバーにしか無いので GameView.costSpendable を使う（#743）
+    const flashKind = flashHandSummonKind(view, view.you, cardId, zone)
+    if (flashKind === "soulSoku" && summonSurcharge(view, view.you, card) === 0) return 0
+    const allowed = flashSummonPayableInstanceIds(view, view.you, cardId, zone)
+    // コアの下限（天守閣・マサムネなど）で取れないぶんは数えない。下限の判定はサーバーにしか無いので
+    // GameView.costRemovalAllowed（[ソウルコア]込みの取り除ける合計）を使う（#743・#1279）
     return [...battlers(player), ...player.field.nexuses]
         .filter((i) => allowed === null || allowed.has(i.instanceId))
-        .reduce((sum, i) => sum + (view.costSpendable?.[i.instanceId] ?? i.cores), 0)
+        .reduce((sum, i) => sum + (view.costRemovalAllowed?.[i.instanceId] ?? view.costSpendable?.[i.instanceId] ?? i.cores), 0)
 }
 
 // 1個体から支払いに使える通常コアの数。[ソウルコア]（専用ボタンで払う）と、コアの下限（GameView.costSpendable。#743）で取れないぶんを除く
 export function spendableNormals(view: GameView, inst: { instanceId: string; cores: number }): number {
     const soul = view.players[view.you].soulCore
     const soulHere = soul?.zone === "instance" && soul.instanceId === inst.instanceId ? 1 : 0
-    return Math.min(inst.cores - soulHere, view.costSpendable?.[inst.instanceId] ?? Infinity)
+    // 発生源の Lv 維持の下限（effectCostPay.sourceKeep。BSC18-028）では、その数を下回って取れない
+    const keep = view.pendingChoice?.effectCostPay?.sourceKeep
+    const sourceCap = keep !== undefined && keep.instanceId === inst.instanceId ? Math.max(0, inst.cores - keep.keepCores) : Infinity
+    return Math.min(inst.cores - soulHere, view.costSpendable?.[inst.instanceId] ?? Infinity, sourceCap)
 }
 
-// コストだけの支払い（ブロックの追加コスト・【迷彩】）。置くコアが無いので[ソウルコア]は「コストに使う」だけ選べる
+// コストだけの支払い（ブロックの追加コスト・【迷彩】・手札から使う効果）。置くコアが無いので[ソウルコア]は「コストに使う」だけ選べる
 export function payingIsCostOnly(paying: PayingState): boolean {
-    return paying.forBlock !== undefined || paying.forMeisai !== undefined || paying.forAttack !== undefined
+    return paying.forBlock !== undefined || paying.forMeisai !== undefined || paying.forAttack !== undefined || paying.forHandAbility !== undefined
 }
 
 // 支払いモードで満たすべきコア数を、コスト（①）と置くコア（②）に分けて返す。
@@ -38,6 +43,7 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     if (cardId === undefined) return { cost: 0, place: 0 }
     if (paying.forBlock !== undefined) return { cost: paying.forBlock.need, place: 0 }
     if (paying.forAttack !== undefined) return { cost: paying.forAttack.need, place: 0 }
+    if (paying.forHandAbility !== undefined) return { cost: paying.forHandAbility.need, place: 0 }
     if (paying.forMeisai !== undefined) {
         const cost = paying.forMeisai.placing === true ? Math.min(paying.forMeisai.costNeed ?? 0, paying.forMeisai.need) : paying.forMeisai.need
         return { cost, place: paying.forMeisai.need - cost }
@@ -50,19 +56,49 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     // 代替召喚（ネクサスをデッキの下に戻して払う）は召喚コストが0になる
     const exSymbols = exReductionSymbolsFor(view, paying.exReductionTrashIndices)
     const payOff = paying.payOffInstanceId === undefined ? undefined : summonPayOffOptions(view, view.you, cardId).find((o) => o.targetInstanceId === paying.payOffInstanceId)
-    const cost = paying.altSummonNexusInstanceIds ? 0 : payOff !== undefined ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols) : effectiveCost(view, view.you, card, false, exSymbols)
+    // サーバーの支払いと同じ出どころを渡す（違うと、手札にある間だけのコスト変更・軽減が外れて払えなくなる）。
+    // 手元からの召喚は手札と同じ、手元からのマジックは手札以外（validateSummon・validateCastMagic）
+    const fromTrash = paying.fromTrash === true || paying.choiceZone === "trash"
+    const isMagicUse = paying.asMagic === true || card.type === "magic"
+    const fromHand = paying.fromTrash !== true && !(isMagicUse && paying.fromTegamoto === true)
+    const isSoulSoku = !isMagicUse && !fromTrash && paying.forChoiceCardIndex === undefined && isSoulSokuSummon(view, view.you, cardId)
+    const millDeckCount = !isMagicUse && !fromTrash && !isSoulSoku && paying.forChoiceCardIndex === undefined ? (paying.millDeckCount ?? 0) : 0
+    const costOrigin = fromTrash ? "trash" : paying.fromTegamoto === true ? "tegamoto" : undefined
+    const cost = paying.altSummonNexusInstanceIds ? 0 : isSoulSoku ? 1 + summonSurcharge(view, view.you, card) : payOff !== undefined ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols) : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, costOrigin, isMagicUse ? undefined : paying.useOptionalCost, isMagicUse, false, millDeckCount)
     // 置くコア数。サーバー（placedCoresForSummon）と同じ計算。《真界放》マーカー付きで
     // [ソウルコア]を維持コアに使う選択ならwaiver配置（1コア）になる
     const maintain =
-        card.type === "magic" || paying.braveTargetInstanceId !== undefined
+        isMagicUse || paying.braveTargetInstanceId !== undefined
             ? 0
-            : placedCoresForSummon(card, paying.level, { placeSoulCoreFromReserve: paying.placeSoulCore === true, cores: paying.cores, levelCostBonus: summonLevelCostBonus(view, view.you, card) })
+            : placedCoresForSummon(card, paying.level, { placeSoulCoreFromReserve: paying.placeSoulCore === true, cores: paying.cores, levelCostBonus: summonLevelCostBonus(view, view.you, card), lv1Lock: summonLv1Lock(view, view.you, card) })
     // 代替コスト（手札破棄／デッキ破棄）は**コスト側だけ**を肩代わりする（置くコアには使えない）
     const alt = payingAltPay(view, paying)
     // kind:"payAssistByExhaust"（BS16-021）：疲労させたスピリット1体につきeffect.cost分、
     // 召喚コストを肩代わりする（置くコアには使えない）
     const shinsokuDiscount = payingShinsokuAssistDiscount(view, paying)
-    return { cost: Math.max(0, cost - Math.min(alt.used, cost) - shinsokuDiscount), place: maintain }
+    const baseCost = Math.max(0, cost - Math.min(alt.used, cost) - shinsokuDiscount)
+    const soulForCost = paying.useSoulCore === true || (paying.soulPayInstanceId !== undefined && paying.soulPayMode !== "maintain")
+    const soulDiscount = !isMagicUse && !isSoulSoku ? summonSoulCoreDiscount(view, view.you, card, baseCost, soulForCost) : 0
+    return { cost: baseCost - soulDiscount, place: maintain }
+}
+
+// 支払い元ごとのコア内訳（通常コアと[ソウルコア]を分けて持つ。将来[ソウルコア]が稼働したときにバッジを足せる形）
+export interface PaySourceSplit {
+    normal: number
+    soul: number
+}
+
+export function paySourceSplitOf(paying: PayingState, sourceId: "reserve" | string): PaySourceSplit {
+    if (sourceId === "reserve") {
+        return {
+            normal: (paying.costReserve ?? 0) + (paying.placeReserve ?? 0),
+            soul: paying.useSoulCore === true || paying.placeSoulCore === true ? 1 : 0,
+        }
+    }
+    return {
+        normal: paying.assigned[sourceId] ?? 0,
+        soul: paying.soulPayInstanceId === sourceId ? 1 : 0,
+    }
 }
 
 // 支払いモードで満たすべき合計コア数（フィールド割り当て＋リザーブの合計がこれに達すれば送信可能）
@@ -107,7 +143,10 @@ export function payingRemaining(view: GameView, paying: PayingState): number {
 // 支払いモード：コストをフィールドのコア／代替コストで賄うための一時状態
 export interface PayingState {
     handIndex: number
+    asMagic?: true // N3（BS32-040/042・X05-1）：スピリットカードをマジックとして使用している印（維持コア0・castMagic 送信）
     fromTegamoto?: true // handIndex を手元（tegamoto）の添字として読む。summon／castMagic にも付けて送る（#512）
+    fromTrash?: true // handIndex をトラッシュ（trashCards）の添字として読む（F8：BS31-088-2 の summonFromTrash）
+    requiresSoulCore?: true // 支払いに[ソウルコア]を含めることが必須（F8：summonFromTrash／requiresSoulCorePayment マジック）
     // 選択待ち（pendingChoice）の解決として送る場合の手札インデックス。
     // 「コストを支払って召喚できる」起動効果（BS08帝竜騎サイクル＝summon{from:"hand"} の payCost）で、
     // リザーブだけでは払えないときに通常の召喚と同じ支払いUIを流用するためのもの。
@@ -142,6 +181,8 @@ export interface PayingState {
     forMeisai?: { option: string; cardId: string; need: number; effectCost?: true; placing?: true; costNeed?: number; optionIndex?: number } // effectCost：効果の「Nコスト支払う」（PendingChoice.effectCostPay）。表示文言だけ違う。placing：効果による召喚の置くコア（自動でも確定ボタンまで送らない）
     // 手札のマジックのバースト効果を発揮する支払い（handBurstEffectGrant）。マジックの使用ではないので castMagic ではなく useHandBurstEffect を送る
     forHandBurst?: true
+    // 手札からコストを払って使う効果（kind:"handActivated" の cost.pay）。castMagic ではなく useHandAbility を送る
+    forHandAbility?: { effectId: string; need: number }
     assigned: Record<string, number> // instanceId -> 割り当てたコア数（2段の画面では①と②の合計。サーバーへはこれを送る）
     // 召喚・配置の2段の画面（payStages.ts）。step が立っているときだけ2段として扱い、自動送信しない。
     // ①②は画面の上で分けて数えるだけで、送る形は変えない（②のフィールド取り分 = assigned − costAssigned）
@@ -150,6 +191,7 @@ export interface PayingState {
     costReserve?: number // ①でリザーブから取った数（[ソウルコア]を除く）
     placeReserve?: number
     levelChoosable?: true // ②で Lv／置く数を選べる（通常の召喚・配置。入れ替え・ダイレクトブレイヴ・waiver 配置は固定）
+    folded?: boolean // スマホで支払いの欄をたたんでいるか（場からコアを取るときに自分の場を隠さない。#962）
     // 代替コスト（コア以外での支払い）。1つにつきコスト1が減る
     discardHandIndices: number[] // 破棄する手札のindex（BS08ビクティム。スピリット召喚のみ）
     millPay: number // デッキ破棄で払う枚数（BS04栄光の表彰台。ネクサス配置のみ）
@@ -172,6 +214,8 @@ export interface PayingState {
     // 《継召》(kind:"exTrashReduction")：除外して軽減するトラッシュのインデックス（trashCards内）。
     // summon アクションと一緒に送る（省略/空配列＝使わない）
     exReductionTrashIndices?: number[]
+    millDeckCount?: number // F12（BS33-019-1）：召喚時にデッキ上から破棄する枚数（0〜maxCount）
+    useOptionalCost?: number // N1（BS36 五賢龍帝）：任意コスト変更（コスト5として召喚等）で選んだコスト値
 }
 
 // この支払いで使える代替コストの種類と上限。
@@ -236,12 +280,30 @@ export function payingCardId(view: GameView, paying: PayingState): string | unde
     if (paying.forDetachBraveInstanceId !== undefined) {
         return player.field.combinedBraves.find((b) => b.instanceId === paying.forDetachBraveInstanceId)?.cardId
     }
-    if (paying.choiceZone === "trash") return player.trashCards[paying.handIndex]
+    if (paying.choiceZone === "trash" || paying.fromTrash === true) return player.trashCards[paying.handIndex]
     if (paying.fromTegamoto === true) return player.tegamoto[paying.handIndex]
     return player.hand?.[paying.handIndex]
 }
 
+// F8（BS31-088-2・BS31-101-2）：支払いに[ソウルコア]が必須のとき、shared/cost.ts の soulCorePaymentError で
+// サーバーと同一条件を検証する。満たせば null、満たさなければ理由の文字列
+export function payingSoulCoreError(view: GameView, paying: PayingState): string | null {
+    if (paying.requiresSoulCore !== true) return null
+    const cost = payingStageNeeds(view, paying).cost
+    const paySources: PaySource[] | undefined =
+        paying.soulPayInstanceId !== undefined && paying.soulPayMode !== "maintain"
+            ? [{ instanceId: paying.soulPayInstanceId, count: 1, includeSoulCore: true }]
+            : undefined
+    return soulCorePaymentError({
+        cost,
+        paySoulCoreFromReserve: paying.useSoulCore === true,
+        paySources,
+        soulCore: view.players[view.you].soulCore,
+    })
+}
+
 export function payingAltPay(view: GameView, paying: PayingState): AltPayInfo {
+    if (paying.fromTrash === true) return { kind: null, used: 0, max: 0 }
     const player = view.players[view.you]
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return { kind: null, used: 0, max: 0 }
@@ -263,13 +325,53 @@ export function payingAltPay(view: GameView, paying: PayingState): AltPayInfo {
 
 // kind:"payAssistByExhaust"：この支払いで選べる肩代わり候補
 export function payingShinsokuAssistCandidates(view: GameView, paying: PayingState): { instanceId: string; discount: number }[] {
+    if (paying.fromTrash === true) return []
     const card = payingCardId(view, paying)
     if (card === undefined) return []
-    return payAssistCandidates(view, view.you, { cardId: card, flash: view.isFlashTiming })
+    return payAssistCandidates(view, view.you, { cardId: card, flash: isSokuHandSummon(view, view.you, card) })
 }
 
 // 選択済みの肩代わり候補ぶんの合計割引
 export function payingShinsokuAssistDiscount(view: GameView, paying: PayingState): number {
     const candidates = new Map(payingShinsokuAssistCandidates(view, paying).map((c) => [c.instanceId, c.discount]))
     return (paying.shinsokuAssistInstanceIds ?? []).reduce((sum, id) => sum + (candidates.get(id) ?? 0), 0)
+}
+
+// F12（BS33-019-1）：召喚時にデッキ上から破棄できる最大枚数（対象外の支払いなら 0）
+export function payingMillDeckMax(view: GameView, paying: PayingState): number {
+    if (
+        paying.fromTrash === true ||
+        paying.asMagic === true ||
+        paying.altSummonNexusInstanceIds !== undefined ||
+        paying.forChoiceCardIndex !== undefined ||
+        paying.forMeisai !== undefined ||
+        paying.forBlock !== undefined ||
+        paying.forAttack !== undefined ||
+        paying.forBraveKeep !== undefined ||
+        paying.forDetachBraveInstanceId !== undefined ||
+        paying.forHandBurst === true ||
+        paying.forHandAbility !== undefined
+    ) return 0
+    const cardId = payingCardId(view, paying)
+    if (cardId === undefined) return 0
+    const card = master(cardId)
+    if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate") return 0
+    const spec = selfMillDeckSpec(view, view.you, card, false, paying.fromTegamoto === true ? "tegamoto" : "hand")
+    if (!spec) return 0
+    return Math.min(spec.maxCount, view.players[view.you].deckCount)
+}
+
+// Q5530：破棄枚数 count のときのコスト＋最小維持コアが払えるか（召喚できない枚数は選べない）
+export function payingMillDeckCountAffordable(view: GameView, paying: PayingState, count: number): boolean {
+    const max = payingMillDeckMax(view, paying)
+    if (count < 0 || count > max) return false
+    const cardId = payingCardId(view, paying)
+    if (cardId === undefined) return false
+    const card = master(cardId)
+    const millSpec = selfMillDeckSpec(view, view.you, card, false, paying.fromTegamoto === true ? "tegamoto" : "hand")
+    if (millSpec && cantSummonByCostDenial(view, view.you, card, "hand", currentSummonCost(view, view.you, card, "hand") + count * millSpec.per) !== null) return false
+    const cost = payingStageNeeds(view, { ...paying, millDeckCount: count }).cost
+    const minPlace = paying.braveTargetInstanceId !== undefined ? 0 : summonMinCores(view, view.you, card)
+    const totalCores = view.players[view.you].reserve + payableFieldCores(view, cardId, paying.fromTegamoto === true ? "tegamoto" : "hand")
+    return totalCores >= cost + minPlace
 }

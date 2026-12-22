@@ -13,7 +13,7 @@
 //   Y10: timedEffect の compareBy（cores）（BPの代わりにコア数を比較）
 //   その他: reviveOnDestroy.colorFilter/condition・magicTargetRedirect.turn:"own"/protectCost・
 //     magicBuffBonus.target:"ownAll"・AuraCounter { ownCost }
-import { bpBuffOf,
+import { bpBuffOf, bpGainOf,
     act,
     assert,
     createGame,
@@ -168,7 +168,7 @@ console.log("=== Y5: EffectCounter anyNameIncludes（BS06-058 アルカナナイ
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
     assert(act(s, "p1", { type: "attack", instanceId: hex.instanceId }) === null, "ヘクスでアタック")
     assert(
-        bpBuffOf(s, hex) === 3000,
+        bpGainOf(s, hex) === 3000,
         "「アルカナ」を含む両陣営3体（自身＋自陣営1体＋相手陣営1体）ぶんBP+3000",
     )
 }

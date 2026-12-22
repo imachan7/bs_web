@@ -1,0 +1,456 @@
+[
+  {
+    "cardId": "BSC23-030",
+    "name": "アン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 1,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ】\nLv2『お互いのアタックステップ』\nこのスピリットを【マイユニット】で並べている間、バトルしている自分のスピリットが破壊されたとき、そのスピリットを同じ状態でフィールドに残す。",
+    "team": [
+      "プリティアニマルズ"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-030-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "ownAll",
+        "filter": {
+          "inBattle": true,
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "when": {},
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "revived": {
+          "keepState": true
+        },
+        "condition": {
+          "selfLinedUp": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-031",
+    "name": "［流星アイドル］アン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ】\nLv1･Lv2【マイユニット：1】『このスピリットのアタック時』\n系統：「詩姫」を持つ回復状態の自分のスピリット1体をこのスピリットの右隣に並べることで、ターンに1回、このスピリットは回復する。",
+    "team": [
+      "プリティアニマルズ"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-031-e1",
+        "kind": "triggered",
+        "keyword": "myUnit",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "lineUp",
+            "count": 1,
+            "filter": {
+              "family": "詩姫",
+              "refreshed": true
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-032",
+    "name": "ショコ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 1,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ】\nLv1･Lv2･Lv3『お互いのアタックステップ』\nこのスピリットを【マイユニット】で並べている間、バトルしている自分のスピリットが破壊されたとき、自分の手札にある【プリティアニマルズ】を持つコスト3以下のスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "team": [
+      "プリティアニマルズ"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-032-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "optional": true,
+        "subjectFilter": {
+          "inBattle": true
+        },
+        "condition": {
+          "selfLinedUp": true
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "summon",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "team": "プリティアニマルズ",
+            "cost": {
+              "max": 3
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-033",
+    "name": "［明星アイドル］ショコ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ】\nLv1･Lv2･Lv3【マイユニット：1】『このスピリットのアタック時』\n系統：「詩姫」を持つ回復状態の自分のスピリット1体をこのスピリットの右隣に並べることで、自分のトラッシュにある【プリティアニマルズ】を持つスピリットカード1枚を手札に戻す。",
+    "team": [
+      "プリティアニマルズ"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-033-e1",
+        "kind": "triggered",
+        "keyword": "myUnit",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "lineUp",
+            "count": 1,
+            "filter": {
+              "family": "詩姫",
+              "refreshed": true
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "hand",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "team": "プリティアニマルズ"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-034",
+    "name": "［剣聖歌姫］ツル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "戦姫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：レジェンドール/百華繚乱】\nLv1･Lv2･Lv3：フラッシュ『お互いのアタックステップ』\n自分の手札にあるマジックカード1枚を破棄することで、自分のスピリット/アルティメット1体に発揮されている相手の効果すべてを無効にする。\nLv2･Lv3【起導：黄】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、自分の黄のSバースト1つをただちに発動させる。",
+    "team": [
+      "レジェンドール",
+      "百華繚乱"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-034-e1",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "trash",
+            "count": 1,
+            "pick": {
+              "cardType": "magic"
+            }
+          },
+          "then": {
+            "type": "negateOpponentEffectsOnOwnOne"
+          }
+        }
+      },
+      {
+        "id": "BSC23-034-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "kido",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "activateBurstIgnoringCondition",
+            "from": "set",
+            "filter": {
+              "hasSBurst": true,
+              "color": "yellow"
+            },
+            "via": "kido"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-035",
+    "name": "戦国姫 謡",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "戦姫",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【チーム：百華繚乱】\nLv1･Lv2『このスピリットのアタック時』\n系統：「戦姫」を持つ自分のスピリット2体につき、自分はデッキから1枚ドローする。",
+    "team": [
+      "百華繚乱"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-035-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1,
+          "countCounter": {
+            "div": [
+              {
+                "ownFamily": "戦姫"
+              },
+              2
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

@@ -1,11 +1,123 @@
 // 情報欄・バースト欄・バトル欄の表示
 import { coreIcon } from "./coreIcon"
+import { deferredBurstCardId, deferredStatOffset } from "./deferredStats"
 import { renderMat } from "./mat"
-import { attachCardArt } from "../cardArt"
+import { attachCardArt, preserveImages } from "../cardArt"
 import { markMillCount, refreshMillTexts } from "./millCount"
-import type { GameView, PlayerId } from "../../../server/src/type"
-import { battlers, effectiveBp, coreZoneChoiceId, canAwakenFromReserve, timedFlashLocked } from "../../../shared/rules"
+import { paySourceSplitOf } from "./paying"
+import { reservePayableNow } from "./payStages"
+import type { CardInstance, GameView, PlayerId } from "../../../server/src/type"
+import {
+    battlers,
+    boardResistanceAgainst,
+    burstZoneChoiceId,
+    canAwakenFromReserve,
+    coreZoneChoiceId,
+    currentLevel,
+    effectiveBp,
+    hasGlobalConstraint,
+    instColors,
+    instCostCantAct,
+    instSingleCoreCantAct,
+    spiritHasKeyword,
+    timedContentsOn,
+    timedFlashLocked,
+} from "../../../shared/rules"
+import {
+    blockExhaustSpiritRequired,
+    blockSpiritCoreRequired,
+    blockPayCost,
+    blockReserveToTrashCount,
+    canBlock,
+    designatedBlockerIds,
+} from "../../../shared/block"
 import { master, UiState, $ } from "../renderer"
+
+// BS31-004-1 で指定され、いまブロックできる防御側の個体 ID 列（宣言済みの個体は除く）。
+// shared/block.ts の designatedBlockerIds をサーバー（RuleValidator.designatedBlockers）と共有する
+export function activeDesignatedBlockerIds(view: GameView, defenderPid: PlayerId): string[] {
+    if (defenderPid === view.turnPlayer) return []
+    return designatedBlockerIds(view, defenderPid, view.turnPlayer)
+}
+
+// 【激突】や強制ブロック効果により、防御側が「ライフで受ける」を選べない理由を返す（受けられるなら null）。
+// 判定はすべて shared/rules.ts / shared/block.ts の共有関数を使う（RuleValidator.validateTakeLife と同じ前提）。
+export function blockObligationReason(view: GameView, defenderPid: PlayerId): string | null {
+    if (!view.battle) return null
+    const attackerPid = view.turnPlayer
+    if (defenderPid === attackerPid) return null
+    if (view.battle.blockerInstanceId) return null
+    if ((view.battle.pendingBlockerIds ?? []).length > 0) {
+        return "複数体ブロック宣言の途中です（残りのブロッカーを選んでください）"
+    }
+    if (activeDesignatedBlockerIds(view, defenderPid).length > 0) {
+        return "指定されたカードでブロックしてください"
+    }
+    const attacker = battlers(view.players[attackerPid]).find(
+        (s) => s.instanceId === view.battle?.attackerInstanceId,
+    )
+    if (!attacker) return null
+
+    // ブロックにコスト支払い・追加疲労が必要な場合は任意扱い（強制ブロックは掛からない）
+    if (
+        blockPayCost(view, attackerPid, attacker) > 0 ||
+        blockReserveToTrashCount(view, attackerPid, attacker) > 0 ||
+        blockExhaustSpiritRequired(view, attackerPid, attacker) ||
+        blockSpiritCoreRequired(view, attackerPid, attacker)
+    ) {
+        return null
+    }
+
+    const canLegallyBlock = (sp: CardInstance, forcedBy?: { pid: PlayerId; inst: CardInstance }): boolean => {
+        if (currentLevel(sp).level < 1) return false
+        if (instSingleCoreCantAct(view, defenderPid, sp)) return false
+        if (instCostCantAct(view, sp)) return false
+        if (canBlock(view, defenderPid, sp, attackerPid, attacker) !== null) return false
+        if (forcedBy) {
+            const srcCard = master(forcedBy.inst.cardId)
+            if (
+                boardResistanceAgainst(view, defenderPid, sp, {
+                    op: "other",
+                    scope: "area",
+                    actorPid: forcedBy.pid,
+                    sourceType: srcCard.type,
+                    sourceColors: instColors(forcedBy.inst),
+                }) !== null
+            ) {
+                return false
+            }
+        }
+        return true
+    }
+
+    const defSpirits = view.players[defenderPid].field.spirits
+    const defBattlers = battlers(view.players[defenderPid])
+
+    // 1. 【激突】（アルティメットは義務を負わないので spirits のみ）
+    if (
+        spiritHasKeyword(view, attackerPid, attacker, "clash") &&
+        defSpirits.some((sp) => canLegallyBlock(sp, { pid: attackerPid, inst: attacker }))
+    ) {
+        return "【激突】により可能なら必ずブロックが必要です"
+    }
+
+    // 2. 個別指定の強制ブロック（timedContentsOn の mustBlock）
+    if (
+        defBattlers.some(
+            (sp) => timedContentsOn(view, sp).some((c) => c.type === "mustBlock") && canLegallyBlock(sp),
+        )
+    ) {
+        return "相手の効果により、指定されたスピリットでブロックが必要です"
+    }
+
+    // 3. アタッカー側の期間効果による強制ブロック（timedContentsOn の mustBlock）
+    const hasEffectMustBlock = timedContentsOn(view, attacker).some((c) => c.type === "mustBlock")
+    if (hasEffectMustBlock && defSpirits.some((sp) => canLegallyBlock(sp, { pid: attackerPid, inst: attacker }))) {
+        return "相手の効果により、可能なら必ずブロックが必要です"
+    }
+
+    return null
+}
 
 // [ソウルコア]の所在を info パネルの「魂: …」項目用の文字列にする（docs/design/SOULCORE.md 案A-outside。
 // コア数値には含まれないため、リザーブ/トラッシュの数値と別に所在だけで示す。2026-10-06 ユーザー確認）
@@ -14,6 +126,8 @@ export function soulCoreWhereText(view: GameView, pid: PlayerId): string | null 
     if (!soul) return null
     if (soul.zone === "reserve") return "リザーブ"
     if (soul.zone === "trash") return "トラッシュ"
+    if (soul.zone === "removed") return "除外"
+    if (soul.zone === "life") return "ライフ"
     const p = view.players[pid]
     const inst = [...battlers(p), ...p.field.nexuses].find((s) => s.instanceId === soul.instanceId)
     return inst ? master(inst.cardId).name : "フィールド"
@@ -29,7 +143,7 @@ export function renderInfo(
 ): void {
     const p = view.players[pid]
     const el = $(id)
-    el.innerHTML = ""
+    const next = document.createElement("div")
     // 覚醒モード中にリザーブからコアを移せるか（ディノゾールLv2の効果）
     const awakenInstForHighlight = ui.awakenTarget !== null
         ? battlers(view.players[view.you]).find((s) => s.instanceId === ui.awakenTarget)
@@ -42,12 +156,18 @@ export function renderInfo(
     const myChoiceCandidates = view.pendingChoice?.pid === view.you ? (view.pendingChoice.candidates ?? []) : []
     const zoneChoice = (zone: "reserve" | "trash"): string | undefined =>
         myChoiceCandidates.includes(coreZoneChoiceId(zone, pid)) ? coreZoneChoiceId(zone, pid) : undefined
+    // 演出キュー待ちのライフ・デッキ・手札・バースト・トラッシュの変化がある間は変化前の値で出す（#1114・#1500）
+    const displayLife = p.life + deferredStatOffset(pid, "life")
+    const displayDeck = p.deckCount + deferredStatOffset(pid, "deck")
+    const displayHand = Math.max(0, p.handCount - deferredStatOffset(pid, "hand"))
+    const displayTrash = Math.max(0, p.trashCards.length - deferredStatOffset(pid, "trash"))
+    const displayBurstSet = p.burstSet || deferredStatOffset(pid, "burst") > 0
     // ライフダメージのGameEventがあれば演出用クラスを付与（一過性のアニメーションなので毎描画で再生されるだけでよい）
     const items: [string, string][] = [
         // 名前だけ出す。「あなた:」「相手:」は場の位置と枠の色で分かる（2026-11-25 ユーザー指摘）
-        ["", p.name],
+        ["player-name", p.name],
         // 「⏵ターン中」は出さない。上の行の「ターンN（あなた／相手）」と場の枠の色で分かり、同じことの二重だった（2026-11-25 ユーザー指摘で PC も外した）
-        ["life" + (lifeDamaged ? " life-changed" : ""), `❤ ${p.life}`],
+        ["life" + (lifeDamaged ? " life-changed" : ""), `❤ ${displayLife}`],
         // ソウルコアはコア数値に含まれない（docs/design/SOULCORE.md 案A-outside）。
         // 案B-inside: 数値には最初から[ソウルコア]が含まれる（2026-10-06 ユーザー確定）。所在は別項目で特定する
         ["reserve", `リザーブ ${p.reserve}`],
@@ -60,15 +180,17 @@ export function renderInfo(
         // セットしているかはバーストの枠（裏面）で分かるので文字にしない（2026-11-24 ユーザー）。
         // ターン1回の制限を使ったことは枠からは分からないので、自分側だけ残す
         ...((isSelf && p.burstSet && p.burstSetThisTurn
-            ? [["", "バーストはこのターンセット済み"]]
+            ? [["burst-status", "バーストはこのターンセット済み"]]
             : []) as [string, string][]),
-        ["deck-n", `デッキ ${p.deckCount}枚`],
-        ["", isSelf ? `手札 ${p.handCount}枚` : `相手手札 ${p.handCount}枚`],
-        ["trash-n", `トラッシュ ${p.trashCards.length}枚`],
+        ["deck-n", `デッキ ${displayDeck}枚`],
+        ["hand-count", isSelf ? `手札 ${displayHand}枚` : `相手手札 ${displayHand}枚`],
+        ["trash-n", `トラッシュ ${displayTrash}枚`],
     ]
 
     const peekedBurst = view.players[view.you].peekedOpponentBurstCardId
-    if (!isSelf && p.burstSet && peekedBurst !== undefined) items.push(["", `(バースト: ${master(peekedBurst).name})`])
+    if (!isSelf && displayBurstSet && peekedBurst !== undefined) items.push(["", `(バースト: ${master(peekedBurst).name})`])
+    if (!isSelf && view.players[view.you].peekedOpponentDeckTopCardId !== undefined) items.push(["", `(デッキの上: ${master(view.players[view.you].peekedOpponentDeckTopCardId!).name})`])
+    if (p.deckTopFaceUpCardId !== undefined) items.push(["", `(表向き: ${master(p.deckTopFaceUpCardId).name})`])
     if (!isSelf && view.players[view.you].peekedOpponentCardIds?.length) {
         const peeked = view.players[view.you].peekedOpponentCardIds!.map(id => master(id).name).join(" / ")
         items.push(["", `(判明: ${peeked})`])
@@ -82,6 +204,17 @@ export function renderInfo(
         if (isSelf && isReserve) {
             span.dataset.reserve = "self"
             if (reserveHighlight) span.classList.add("targetable", "clickable")
+            if (ui.paying !== null && ui.paying.step !== undefined) {
+                const taken = paySourceSplitOf(ui.paying, "reserve").normal
+                if (reservePayableNow(view, ui.paying)) span.classList.add("targetable", "clickable")
+                if (taken > 0) {
+                    span.classList.add("pay-source-active")
+                    const badge = document.createElement("span")
+                    badge.className = "pay-take-badge"
+                    badge.textContent = `−${taken}`
+                    span.appendChild(badge)
+                }
+            }
         }
         // リザーブ／トラッシュのコアは、選択待ちの候補になっているときだけクリック対象にする
         const choiceId = isReserve ? zoneChoice("reserve") : cls === "trash-cores" ? zoneChoice("trash") : undefined
@@ -95,11 +228,22 @@ export function renderInfo(
         } else {
             if (isReserve || cls === "trash-cores") span.appendChild(coreIcon())
             span.append(text)
+            // §8.4：ライフ・リザーブ・トラッシュの合計の横にソウルコアの画像の印を添える（相手も同じ）
+            const isLife = cls === "life" || cls.startsWith("life ")
+            if ((isLife && p.soulCore?.zone === "life") || (isReserve && p.soulCore?.zone === "reserve") || (cls === "trash-cores" && p.soulCore?.zone === "trash")) {
+                span.append(Object.assign(document.createElement("img"), { src: "/imgs/soulcore.png", className: "soul-core-inline", alt: "[ソウルコア]" }))
+            }
         }
-        if (cls === "deck-n") markMillCount(span, "deck", pid, p.deckCount, "デッキ ", "枚")
-        if (cls === "trash-n") markMillCount(span, "trash", pid, p.trashCards.length, "トラッシュ ", "枚")
-        el.appendChild(span)
+        if (cls === "deck-n") markMillCount(span, "deck", pid, displayDeck, "デッキ ", "枚")
+        if (cls === "trash-n") {
+            markMillCount(span, "trash", pid, displayTrash, "トラッシュ ", "枚")
+            if (isSelf && (view.trashSummonable?.length ?? 0) > 0) span.classList.add("usable")
+        }
+        next.appendChild(span)
     }
+    // ソウルコア等の <img> は旧要素を使い回す（作り直すとちらつく。#1592）
+    preserveImages(el, next)
+    el.replaceChildren(...next.childNodes)
     renderMat(view, ui, pid, isSelf)
     refreshMillTexts()
 }
@@ -122,7 +266,6 @@ export function flashBurstReveal(pid: PlayerId, cardId: string): void {
 export function renderBurst(id: string, view: GameView, pid: PlayerId, isMine: boolean): void {
     const player = view.players[pid]
     const zone = $(id)
-    zone.innerHTML = ""
     lastBurstArgs.set(id, [view, pid, isMine])
 
     const flash = burstFlash.get(pid)
@@ -145,28 +288,36 @@ export function renderBurst(id: string, view: GameView, pid: PlayerId, isMine: b
         name.textContent = m.name
         el.appendChild(name)
         attachCardArt(el, faceUp, m.name)
-        zone.appendChild(el)
+        preserveImages(zone, el)
+        zone.replaceChildren(el)
         return
     }
 
-    if (!player.burstSet) {
+    const displayBurstSet = player.burstSet || deferredStatOffset(pid, "burst") > 0
+    if (!displayBurstSet) {
         const empty = document.createElement("div")
         empty.className = "burst-slot burst-empty"
         empty.textContent = "バースト"
-        zone.appendChild(empty)
+        zone.replaceChildren(empty)
         return
     }
 
     const el = document.createElement("div")
     el.className = "burst-slot"
     el.setAttribute("aria-label", "バースト：セット中")
+    const burstChoice = burstZoneChoiceId(pid)
+    if (view.pendingChoice?.pid === view.you && (view.pendingChoice.candidates ?? []).includes(burstChoice)) {
+        el.dataset.corezone = burstChoice
+        el.classList.add("targetable", "clickable")
+    }
 
-    if (isMine && player.burst) {
+    const burstCardId = deferredBurstCardId(pid) ?? player.burst
+    if (isMine && burstCardId) {
         // 自分のバースト：裏向き（相手には見えない）だが、自分にはカード名を出し、
         // 既存の効果ツールチップ（.card + data-cardId）に乗せてホバーで効果を読めるようにする
-        const m = master(player.burst)
+        const m = master(burstCardId)
         el.classList.add("card", "burst-mine")
-        el.dataset.cardId = player.burst
+        el.dataset.cardId = burstCardId
         el.style.setProperty("--c-main", `var(--c-${m.colors[0]})`)
         el.style.setProperty("--c-sub", `var(--c-${m.colors[m.colors.length > 1 ? 1 : 0]})`)
         const lock = document.createElement("div")
@@ -179,13 +330,14 @@ export function renderBurst(id: string, view: GameView, pid: PlayerId, isMine: b
         name.textContent = m.name
         el.appendChild(name)
         // 自分には何をセットしたかを絵で見せる（名前だけの黒い枠では、セットしているのが見えにくかった。2026-11-24 ユーザー指摘）。🔒 は相手には裏向きの印
-        attachCardArt(el, player.burst, m.name)
+        attachCardArt(el, burstCardId, m.name)
     } else {
         // 相手のバースト：伏せてあることだけが公開情報。中身は絶対に出さない
         el.classList.add("burst-back")
     }
 
-    zone.appendChild(el)
+    preserveImages(zone, el)
+    zone.replaceChildren(el)
 }
 
 export function renderBattle(view: GameView): void {
@@ -242,13 +394,24 @@ export function renderBattle(view: GameView): void {
                 message = `⚔ ${m.name}（BP${bp}）はブロックされました。${blockerText}相手の対応を待っています…`
             }
         }
+    } else if (isDefender && view.pendingChoice) {
+        // ライフで受けたあとのバースト・アタック時の効果などの選択待ちの間は、ブロックの案内を出さない
+        // （「ライフで受ける」のボタンは選択待ちの間は出さないので、案内だけ残って食い違っていた。2026-12-02 ユーザー指摘）
+        message = view.pendingChoice.pid === view.you
+            ? `⚔ ${m.name}（BP${bp}）のアタックを処理中。選択してください。`
+            : `⚔ ${m.name}（BP${bp}）のアタックを処理中。相手の選択を待っています…`
     } else if (isDefender) {
         if (view.isFlashTiming && !hasPriority) {
             message = `⚔ ${m.name}（BP${bp}）がアタック中。相手がフラッシュの優先権を持っています…`
         } else if (view.isFlashTiming) {
             message = `⚔ ${m.name}（BP${bp}）がアタック！ フラッシュマジックを使うか「パス」してください。`
         } else {
-            message = `⚔ ${m.name}（BP${bp}）がアタック！ フラッシュ終了。ブロックするスピリットを選ぶか「ライフで受ける」を押してください。`
+            const obligation = blockObligationReason(view, view.you)
+            if (obligation) {
+                message = `⚔ ${m.name}（BP${bp}）がアタック！ フラッシュ終了。${obligation}。ブロックするスピリットを選んでください。`
+            } else {
+                message = `⚔ ${m.name}（BP${bp}）がアタック！ フラッシュ終了。ブロックするスピリットを選ぶか「ライフで受ける」を押してください。`
+            }
         }
     } else {
         if (view.isFlashTiming && hasPriority) {
@@ -266,9 +429,9 @@ export function renderBattle(view: GameView): void {
     }
 
     // ディバインチェイン等でフラッシュ封印中の場合、封じられている側の視点で追記
-    if (timedFlashLocked(view, view.you)) {
+    if (timedFlashLocked(view, view.you, true)) {
         message += " あなたはフラッシュ封印中（手札のカードを使用できない）。"
-    } else if (timedFlashLocked(view, view.you === "p1" ? "p2" : "p1")) {
+    } else if (timedFlashLocked(view, view.you === "p1" ? "p2" : "p1", true)) {
         message += " 相手はフラッシュ封印中（手札のカードを使用できない）。"
     }
 

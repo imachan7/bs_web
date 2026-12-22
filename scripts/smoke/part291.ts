@@ -192,7 +192,7 @@ console.log("=== §J AE braveHostUnblockableThisTurn：BS12-055ゲッコ・グ�
     s.players.p1.field.spirits.push(host)
     attachBrave(s, "p1", host, glider)
     refreshLevelAsOverrides(s)
-    resolveAction(s, "p1", glider, { type: "grantHostUnblockableThisTurn" })
+    resolveAction(s, "p1", glider, { type: "timedEffect", duration: "turn", target: "braveHost", content: [{ type: "unblockable" }] })
     const blocker = createInstance("BS01-002", s.turn, 1)
     s.players.p2.field.spirits.push(blocker)
     const reason = canBlock(s, "p2", blocker, "p1", host)

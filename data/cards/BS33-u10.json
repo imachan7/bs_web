@@ -1,0 +1,676 @@
+[
+  {
+    "cardId": "BS33-032",
+    "name": "アシガルガンナー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "機巧",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS33-035",
+    "name": "機巧竜シロガネドラゴン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "機巧",
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のスピリット1体を手札に戻す。\n召喚コストに[ソウルコア]を使用していたら、さらに、自分のデッキを上から4枚オープンできる。\nその中のアルティメットカードすべてを手札に加える。残ったカードは好きな順番でデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS33-035-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "chooseActionMode",
+                "modes": [
+                  {
+                    "label": "自分のデッキを上から4枚オープンする",
+                    "actions": [
+                      {
+                        "type": "revealOpen",
+                        "count": 4
+                      },
+                      {
+                        "type": "moveCards",
+                        "from": "revealed",
+                        "count": "all",
+                        "dest": "hand",
+                        "pick": {
+                          "cardType": "ultimate"
+                        }
+                      },
+                      {
+                        "type": "moveCards",
+                        "from": "revealed",
+                        "count": "all",
+                        "dest": "deckBottom"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "オープンしない",
+                    "actions": []
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-036",
+    "name": "メノウドラゴン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "blue"
+    ],
+    "family": [
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットに[ソウルコア]が置かれている間、系統：「甲竜」を持つ自分のスピリット/アルティメットすべてをBP+5000する。\nLv1･Lv2\nこのスピリットは、相手のスピリット/ブレイヴの効果を受けない。\nLv2\nこのスピリットの色とシンボルは青としても扱う。",
+    "effects": [
+      {
+        "id": "BS33-036-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": "甲竜",
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "amount": 5000,
+          "condition": {
+            "selfHasSoulCore": true
+          }
+        }
+      },
+      {
+        "id": "BS33-036-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave"
+          ]
+        }
+      },
+      {
+        "id": "BS33-036-e3",
+        "kind": "colorAs",
+        "levels": [
+          2
+        ],
+        "colors": [
+          "blue"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-037",
+    "name": "機巧犬アキタドッグ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機巧",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\nこのスピリットに[ソウルコア]が置かれている間、系統：「機獣」を持つ自分のスピリットがアタックしたとき、相手は、相手の手札1枚を破棄しなければ、ブロックできない。",
+    "effects": [
+      {
+        "id": "BS33-037-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2
+        ],
+        "ownOnly": true,
+        "subjectFilter": {
+          "family": "機獣"
+        },
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "action": {
+          "type": "timedEffect",
+          "target": "self",
+          "duration": "battle",
+          "content": [
+            {
+              "type": "blockCost",
+              "cost": "discardHand",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-038",
+    "name": "源氏八騎 沢瀉・ザ・ブシドー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機巧",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nカード名に「源氏」と入っている自分のスピリットすべてに“『このスピリットのアタック時』BP10000以下の相手のスピリット1体を手札に戻すことで、このスピリットは相手のスピリットからブロックされない”を与える。",
+    "effects": [
+      {
+        "id": "BS33-038-e1",
+        "kind": "effectGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "nameIncludes": "源氏",
+        "filter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "granted": {
+          "trigger": "onAttack",
+          "action": {
+            "type": "pay",
+            "cost": {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "maxBp": 10000
+              }
+            },
+            "then": {
+              "type": "timedEffect",
+              "target": "self",
+              "duration": "battle",
+              "content": [
+                {
+                  "type": "unblockable",
+                  "opponentOnly": true
+                }
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-039",
+    "name": "E-バルチャー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【Sバースト：相手による自分のスピリット/アルティメット破壊後】\n相手のネクサス1つを手札に戻す。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2\nこのスピリットに[ソウルコア]が置かれている間、系統：「機獣」を持つ自分のスピリットすべてをBP+4000する。",
+    "effects": [
+      {
+        "id": "BS33-039-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "byOpponentEffectOnly": true,
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "nexus": "only",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS33-039-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": "機獣"
+          },
+          "amount": 4000,
+          "condition": {
+            "selfHasSoulCore": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-040",
+    "name": "源氏八騎 楯無フォートレス",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機巧",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【Sバースト：相手のスピリット/アルティメットのアタック後】\nこのスピリットカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3\nこのスピリットは、カード名に「源氏」を含むスピリット以外の一切の効果を受けない。\nLv2･Lv3『相手のエンドステップ』\nこのターン、自分のライフが減っていなかったとき、自分の手札にあるカード名に「源氏」を含むスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "BS33-040-e1",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "sBurst": true,
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "BS33-040-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "any",
+          "exceptSourceNameContains": "源氏",
+          "exceptSourceTypes": [
+            "spirit"
+          ]
+        }
+      },
+      {
+        "id": "BS33-040-e3",
+        "kind": "step",
+        "step": "end",
+        "turn": "opponent",
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "if",
+          "cond": {
+            "ownLifeNotLostThisTurn": true
+          },
+          "then": {
+            "type": "summon",
+            "from": "hand",
+            "declinable": true,
+            "nameIncludes": "源氏"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-X03",
+    "name": "大名獣ヤイバノカミ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "主君",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 8,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n系統：「主君」/「家臣」を持つ自分のスピリット/アルティメットがアタックしたとき、相手は、相手のスピリット1体を疲労させる。\nこの効果でアタックしたスピリット/アルティメットのBP以下のスピリットが疲労したら、相手のライフのコア1個を相手のリザーブに置く。\nLv2･Lv3\n自分のスピリットに[ソウルコア]が置かれている間、自分のアルティメットすべてに系統：「家臣」を与える。",
+    "effects": [
+      {
+        "id": "BS33-X03-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "ownOnly": true,
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": [
+            "主君",
+            "家臣"
+          ],
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1,
+              "chooserIsTarget": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "lastTargetMatches": {
+                  "maxBp": "subjectBp"
+                }
+              },
+              "then": {
+                "type": "lifeCrush",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS33-X03-e2",
+        "kind": "familyGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "family": "家臣",
+        "filter": {
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "condition": {
+          "ownSpiritMatches": {
+            "hasSoulCore": true,
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

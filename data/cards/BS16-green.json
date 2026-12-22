@@ -216,67 +216,20 @@
    },
    {
     "id": "BS16-065-e2",
-    "kind": "effectGrant",
+    "kind": "globalConstraint",
     "levels": [
      2
     ],
-    "target": "ownAll",
-    "nameIncludes": "烈の覇王セイリュービ",
-    "granted": {
-     "trigger": "onBattleStart",
-     "action": {
-      "type": "timedEffect",
-      "content": [
-       {
-        "type": "battleLock",
-        "lock": "burst"
-       }
-      ],
-      "duration": "battle"
-     }
-    }
-   },
-   {
-    "id": "BS16-065-e3",
-    "kind": "effectGrant",
-    "levels": [
-     2
-    ],
-    "target": "ownAll",
-    "nameIncludes": "クマタカンウ",
-    "granted": {
-     "trigger": "onBattleStart",
-     "action": {
-      "type": "timedEffect",
-      "content": [
-       {
-        "type": "battleLock",
-        "lock": "burst"
-       }
-      ],
-      "duration": "battle"
-     }
-    }
-   },
-   {
-    "id": "BS16-065-e4",
-    "kind": "effectGrant",
-    "levels": [
-     2
-    ],
-    "target": "ownAll",
-    "nameIncludes": "バーバリ・チョウヒ",
-    "granted": {
-     "trigger": "onBattleStart",
-     "action": {
-      "type": "timedEffect",
-      "content": [
-       {
-        "type": "battleLock",
-        "lock": "burst"
-       }
-      ],
-      "duration": "battle"
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "burst",
+     "role": "either",
+     "ownBattler": {
+      "nameContains": [
+       "烈の覇王セイリュービ",
+       "クマタカンウ",
+       "バーバリ・チョウヒ"
+      ]
      }
     }
    }
@@ -424,24 +377,17 @@
    },
    {
     "id": "BS16-027-e2",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      1,
      2,
      3
     ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 10000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 10000
     }
    },
    {
@@ -956,23 +902,8 @@
     },
     "thenPay": "flash"
    },
-   {
-    "id": "BS16-078-e2",
-    "kind": "magic",
-    "timing": "flash",
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 2000
-      }
-     ],
-     "duration": "turn",
-     "all": true,
-     "side": "own"
-    }
-   }
+   {"id": "BS16-078-e2", "kind": "magic", "timing": "flash", "action": {"type": "lendSelfThisTurn"}},
+   {"id": "BS16-078-e3", "kind": "aura", "levels": null, "aura": {"type": "bp", "target": "ownAll", "amount": 2000, "lentOnly": true}}
   ]
  }
 ]

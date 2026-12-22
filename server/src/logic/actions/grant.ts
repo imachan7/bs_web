@@ -5,7 +5,7 @@ import { canBeTargeted } from "../../../../shared/rules/waiting"
 import { takeFromTrash } from "../zones/trash"
 import { requestActivationConfirm, targetableSpirits, targetableNexuses } from "../targeting"
 import { redirectReentryId, settleOne } from "../designation"
-import { redirectMagicInUse } from "../magic/inUse"
+import { findMagicInUseById, redirectMagicInUse } from "../magic/inUse"
 import { coreRemovalAllowed } from "../coreGate"
 import { handGainDenial } from "../handGate"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -29,13 +29,18 @@ import {
     recordTimed,
     recordPlayerRule,
 } from "../EffectModules"
-import { KEYWORDS, activeConstraints, effectiveBp, instBaseCost, instHasColor, instHasCost, instIsCombined, instIsVanilla, matchesTarget, spiritHasFamily, spiritHasKeyword } from "../../../../shared/rules"
+import { KEYWORDS, activeConstraints, cardHasAccel, cardHasFamily, effectiveBp, instBaseCost, instHasColor, instHasCost, instIsCombined, instIsVanilla, matchesTarget, spiritHasFamily, spiritHasKeyword } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { normalReserveOf, wouldDeplete } from "../soulCore"
 import { destroySpirit } from "../removal"
-import { gateTargetedApply, notifyHandGained, placeCoresOnSpirit } from "../EffectModules"
+import { gateTargetedApply, notifyHandGained, placeCoresOnSpirit, summonFreeFromTrashIndex } from "../EffectModules"
 import { recordTargets } from "../record"
+import { entryActive } from "../../../../shared/rules/effectStop"
+import { summonDenial } from "../../../../shared/rules/summonGate"
+import { summonMinCores } from "../../../../shared/rules/summonLevelCost"
+import { effectSources, timedRecordsOn } from "../../../../shared/rules"
+import { refreshLevelAsOverrides } from "../state/continuous"
 
 const grantKeywordToHandCardHandler: ActionHandler<"grantKeywordToHandCard"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
@@ -64,10 +69,7 @@ const grantKeywordToHandCardHandler: ActionHandler<"grantKeywordToHandCard"> = (
             .filter((i) => {
                 const c = getCard(player.hand[i]!)
                 if (action.cardType !== undefined && c.type !== action.cardType) return false
-                if (action.familyFilter !== undefined) {
-                    const wanted = Array.isArray(action.familyFilter) ? action.familyFilter : [action.familyFilter]
-                    if (!wanted.some((f) => c.family.includes(f))) return false
-                }
+                if (action.familyFilter !== undefined && !cardHasFamily(state, owner, c, action.familyFilter)) return false
                 return true
             })
         if (indices.length === 0) {
@@ -109,7 +111,7 @@ const grantFamilyChoiceAllHandler: ActionHandler<"grantFamilyChoiceAll"> = (ctx,
             getCard(s.cardId).family.includes(action.targetFamily),
         )
         const inHand = state.players[owner].hand.some((cardId) =>
-            getCard(cardId).family.includes(action.targetFamily),
+            cardHasFamily(state, owner, getCard(cardId), action.targetFamily),
         )
         if (!onField && !inHand) {
             return
@@ -130,7 +132,7 @@ const grantFamilyChoiceAllHandler: ActionHandler<"grantFamilyChoiceAll"> = (ctx,
         }
         // 選んだ系統を載せた仮想発生源を積む（lendSelfThisTurn と同じ貸与。以後 kind:"familyGrant" の
         // familyFromChoice エントリが継続付与するので、このターンに召喚したスピリットにも乗る）
-        const virtual = pushVirtualSource(state, owner, sourceCardId)
+        const virtual = pushVirtualSource(state, owner, sourceCardId, "turn", ctx.paidWithSoulCore)
         if (!virtual) return
         virtual.lentChoiceFamily = chosenOption
         log(
@@ -140,22 +142,10 @@ const grantFamilyChoiceAllHandler: ActionHandler<"grantFamilyChoiceAll"> = (ctx,
         return
 }
 
-const levelOverrideOpponentNexusesHandler: ActionHandler<"levelOverrideOpponentNexuses"> = (ctx, action) => {
-    const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
-        const oppPlayer = state.players[opp]
-        for (const nexus of oppPlayer.field.nexuses) {
-            recordTimed(state, { content: [{ type: "level", set: action.level }], target: { kind: "instance", instanceId: nexus.instanceId }, until: "turn", ownerPid: owner })
-        }
-        log(
-            state,
-            `${sourceName}：${oppPlayer.name}のネクサスすべてを、このターンの間Lv${action.level}として扱う。`,
-        )
-        return
-}
-
 // 26系【レベルアップ】『アタック/ブロック時』: このバトル中、発生源個体（self）を指定レベルとして扱う。
 // BPもそのレベルの表になる（currentLevel は timedLevel を読むので timed への書き込みで自然に効く）。
 // until:"battle" の記録はバトル終了で自動的に消える
+// standard 版（26系）の語彙（types/standardAction.ts）
 const levelAsSelfThisBattleHandler: ActionHandler<"levelAsSelfThisBattle"> = (ctx, action) => {
     const { state, owner, self, sourceName } = ctx
         if (!self) return
@@ -203,26 +193,13 @@ function pickSingleTarget(
     )
 }
 
-// BS12-055ゲッコ・グライダー『このブレイヴの召喚時』：このターンの間、このブレイヴといま合体している
-// ホストはブロックされない。selfはブレイヴ自身のインスタンス（毎回いまのホストをshared/block.tsが引き直す）
-const grantHostUnblockableThisTurnHandler: ActionHandler<"grantHostUnblockableThisTurn"> = (ctx) => {
-    const { state, owner, self, sourceName } = ctx
-    if (!self) {
-        log(state, `${sourceName}：対象がいなかった。`)
-        return
-    }
-    recordTimed(state, { content: [{ type: "unblockable" }], target: { kind: "braveHost", braveInstanceId: self.instanceId }, until: "turn", ownerPid: owner })
-    log(state, `${sourceName}：このターンの間、このブレイヴと合体しているスピリットはブロックされない。`)
-}
-
-
-
 // 26系【激突】付与（飛兵コーンヒーロ『召喚時』／浮岩城塞『配置時』）: 自分のスピリット1体
 // （filterで絞り込み）に、このターンの間キーワードを与える。候補0体なら不発。
 // 発生源自身も候補に含む（原文に自己除外はなく、『召喚時』のコーンヒーロ自身も赤スピリット。
 // 除外したい場合はデータレコードの filter.excludeSelf を使う。2026-10-08 レビュー修正）。
 // 対話時は候補2体以上でプレイヤーが選ぶ（選択の再入は targetInstanceId で戻る）。
 // 非対話・候補1体は自動選択（先頭＝最も場に出たのが古い個体）
+// standard 版（26系）の語彙（types/standardAction.ts）
 const grantKeywordThisTurnHandler: ActionHandler<"grantKeywordThisTurn"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
     const filter = normalizeFilter(ctx, action)
@@ -308,6 +285,45 @@ const negateOwnBlockConstraintHandler: ActionHandler<"negateOwnBlockConstraint">
 }
 
 
+
+const negateOpponentEffectsOnOwnOneHandler: ActionHandler<"negateOpponentEffectsOnOwnOne"> = (ctx, action) => {
+    const { state, owner, opp, self, sourceName, targetInstanceId } = ctx
+    // N10（BSC23-034-2）：自分のスピリット/アルティメット1体を選び、その時点で発揮されている
+    // 相手の効果を、その個体についてだけターン終了まで無効にする
+    const mine = [...state.players[owner].field.spirits, ...state.players[owner].field.ultimates]
+    if (
+        targetInstanceId === undefined &&
+        tryInteractiveTargetChoice(state, owner, self, `${sourceName}：相手の効果を無効にする自分のスピリット/アルティメットを選んでください`, mine, action, null)
+    ) {
+        return
+    }
+    const target = (targetInstanceId !== undefined ? mine.find((s) => s.instanceId === targetInstanceId) : undefined) ?? mine[0] ?? null
+    if (!target) {
+        log(state, `${sourceName}：対象のスピリット/アルティメットがいなかった。`)
+        return
+    }
+    // 期間つき記録：相手が出した記録のうち今その個体に当たっているものへ、個体単位の無効化を付ける
+    for (const r of timedRecordsOn(state, target, false)) {
+        if (r.ownerPid !== opp) continue
+        if (r.target.kind !== "instance" && r.target.kind !== "rule") continue
+        ;(r.negatedFor ??= []).push({ instanceId: target.instanceId, untilTurn: state.turn })
+    }
+    // 継続効果：今発揮されている相手発生源の継続エントリを記録し、読み側がその個体だけ飛ばす
+    const keys: string[] = []
+    for (const source of effectSources(state, opp)) {
+        for (const effect of getCard(source.cardId).effects) {
+            const t = (effect as { target?: string }).target ?? (effect.kind === "aura" ? effect.aura.target : undefined)
+            if (t === undefined || !(t.includes("opponent") || t.includes("both") || t === "allUltimates")) continue
+            if (!entryActive(state, opp, source, effect as never, currentLevel(source).level)) continue
+            keys.push(`${source.instanceId}:${effect.id}`)
+        }
+    }
+    const prev = target.negatedOpponentContinuous
+    target.negatedOpponentContinuous = { turn: state.turn, keys: [...new Set([...(prev?.turn === state.turn ? prev.keys : []), ...keys])] }
+    refreshLevelAsOverrides(state)
+    log(state, `${sourceName}：${getCard(target.cardId).name}に発揮されている相手の効果すべてを、ターン終了まで無効にした。`)
+}
+
 const negateLifeDamageFromTargetHandler: ActionHandler<"negateLifeDamageFromTarget"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
         // 「相手のスピリット1体を指定する」＝対話中は常に持ち主が選ぶ（非対話は従来どおり自動。2026-10-02 ユーザー確認）
@@ -365,6 +381,8 @@ function pushVirtualSource(
     owner: Parameters<ActionHandler<"lendSelfThisTurn">>[0]["owner"],
     sourceCardId: string | undefined,
     scope: "turn" | "battle" | "game" = "turn",
+    // 貸与したマジック等のコスト支払いに[ソウルコア]を使ったか（lentOnly の誘発へ引数で運ぶ。BS31-105-1）
+    paidWithSoulCore?: boolean,
 ): CardInstance | null {
     if (sourceCardId === undefined) {
         log(state, "効果：貸し出す発生源のカードIDが特定できなかった。")
@@ -372,6 +390,7 @@ function pushVirtualSource(
     }
     const inst = createInstance(sourceCardId, state.turn, 0)
     inst.instanceId = `virtual-${inst.instanceId}`
+    if (paidWithSoulCore === true) inst.lentPaidWithSoulCore = true
     const player = state.players[owner]
     if (scope === "battle") player.battleVirtualInstances.push(inst)
     else if (scope === "game") player.gameVirtualInstances.push(inst)
@@ -384,7 +403,7 @@ function pushVirtualSource(
 // ここでselfを参照すると（マジックの唯一の用途で）必ずno-opになる罠なので注意（§3.3）
 const lendSelfThisTurnHandler: ActionHandler<"lendSelfThisTurn"> = (ctx) => {
     const { state, owner, sourceCardId } = ctx
-    if (!pushVirtualSource(state, owner, sourceCardId)) return
+    if (!pushVirtualSource(state, owner, sourceCardId, "turn", ctx.paidWithSoulCore)) return
     log(
         state,
         `${getCard(sourceCardId!).name}：このターンの間、自分の仮想発生源としてこの効果を貸し出した。`,
@@ -430,10 +449,10 @@ const targetChoiceLendThisTurnHandler: ActionHandler<"targetChoiceLendThisTurn">
             log(state, "効果：対象がいなかった。")
             return
         }
-        doTargetChoiceLendThisTurn(state, owner, sourceCardId, found)
+        doTargetChoiceLendThisTurn(state, owner, sourceCardId, found, ctx.paidWithSoulCore)
         return
     }
-    doTargetChoiceLendThisTurn(state, owner, sourceCardId, targetInstanceId)
+    doTargetChoiceLendThisTurn(state, owner, sourceCardId, targetInstanceId, ctx.paidWithSoulCore)
 }
 
 function doTargetChoiceLendThisTurn(
@@ -441,8 +460,9 @@ function doTargetChoiceLendThisTurn(
     owner: PlayerId,
     sourceCardId: string | undefined,
     targetInstanceId: string,
+    paidWithSoulCore?: boolean,
 ): void {
-    const virtual = pushVirtualSource(state, owner, sourceCardId)
+    const virtual = pushVirtualSource(state, owner, sourceCardId, "turn", paidWithSoulCore)
     if (!virtual) return
     virtual.lentChoiceInstanceId = targetInstanceId
     const targetInst =
@@ -457,7 +477,7 @@ function doTargetChoiceLendThisTurn(
 // 「このゲームの間」版（GX05・GX20）。積む先が gameVirtualInstances になるだけで、どこでも消さない
 const lendSelfThisGameHandler: ActionHandler<"lendSelfThisGame"> = (ctx) => {
     const { state, owner, sourceCardId } = ctx
-    if (!pushVirtualSource(state, owner, sourceCardId, "game")) return
+    if (!pushVirtualSource(state, owner, sourceCardId, "game", ctx.paidWithSoulCore)) return
     log(state, `${getCard(sourceCardId!).name}：このゲームの間、自分の仮想発生源としてこの効果を貸し出した。`)
 }
 
@@ -466,7 +486,7 @@ const lendSelfThisGameHandler: ActionHandler<"lendSelfThisGame"> = (ctx) => {
 // これらのカードはいずれもフラッシュ限定なのでバトル中にしか撃てない
 const lendSelfThisBattleHandler: ActionHandler<"lendSelfThisBattle"> = (ctx) => {
     const { state, owner, sourceCardId } = ctx
-    const virtual = pushVirtualSource(state, owner, sourceCardId, "battle")
+    const virtual = pushVirtualSource(state, owner, sourceCardId, "battle", ctx.paidWithSoulCore)
     if (!virtual) return
     // 同じマジックの直前の効果でBP増加した1体を写しておく（「そのスピリットが〜したとき」の限定に使う。
     // kind:"battleWon" の winnerIsLentBuffTarget が読む。BS07ニードルショット）
@@ -523,6 +543,7 @@ const treatOwnNexusesAsSpiritsThisTurnHandler: ActionHandler<"treatOwnNexusesAsS
 // 「自分のネクサス1つを、このステップ中スピリットとして扱う」（26RBS02-066/068/069/086。2026-10-11 ユーザー確認）。
 // スピリット扱いの間のコスト・系統はネクサスカードのまま。Lv表は原文の「<コア>Lv BP」。置いたコアも元からあるコアもLvに数える。
 // 戻すのはステップの終わり（PhaseManager.endStepScoped）。置く数は選べる（フィールド/リザーブの合計まで）
+// standard 版（26系）の語彙（types/standardAction.ts）
 const nexusAsSpiritThisStepHandler: ActionHandler<"nexusAsSpiritThisStep"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId, chosenOption } = ctx
     const player = state.players[owner]
@@ -566,7 +587,7 @@ const nexusAsSpiritThisStepHandler: ActionHandler<"nexusAsSpiritThisStep"> = (ct
             richest.cores -= 1
             if (wouldDeplete(state, owner, richest)) destroySpirit(state, owner, richest.instanceId, "deplete")
         }
-        placeCoresOnSpirit(state, nexus, n, owner)
+        placeCoresOnSpirit(state, nexus, n, owner, { from: "field", srcType: ctx.srcType, srcExtraTypes: ctx.srcExtraTypes })
         log(state, `${sourceName}：フィールド/リザーブのコア${n}個を${getCard(nexus.cardId).name}に置いた。`)
     }
     const card = getCard(nexus.cardId)
@@ -580,9 +601,9 @@ const nexusAsSpiritThisStepHandler: ActionHandler<"nexusAsSpiritThisStep"> = (ct
 }
 
 // 使ったマジックを効果発揮後に手札へ戻す（旧【光芒】と同じ戻し方。ただしバトル終了時ではなく、使用した直後）
-const returnLastUsedMagicToHandHandler: ActionHandler<"returnLastUsedMagicToHand"> = (ctx) => {
+const returnLastUsedMagicToHandHandler: ActionHandler<"returnLastUsedMagicToHand"> = (ctx, action) => {
     const { state, owner, sourceName } = ctx
-    const used = state.lastMagicUsed
+    const used = action.explicitCardId !== undefined ? { pid: owner, cardId: action.explicitCardId } : state.lastMagicUsed
     const player = state.players[owner]
     // 保留：トラッシュからの戻しを止める禁止は付けていない（使うカードがプールに無い。EFFECT_GATE.md 5a）
     if (handGainDenial(state, { pid: owner, from: "other", cause: "effect" })) {
@@ -603,30 +624,108 @@ const returnLastUsedMagicToHandHandler: ActionHandler<"returnLastUsedMagicToHand
 }
 
 const grantedTriggerAskInternalHandler: ActionHandler<"grantedTriggerAskInternal"> = (ctx, action) => {
-    const { state, owner, self } = ctx
+    const { state, owner, self, sourceCardId } = ctx
     if (!state.interactiveTargets || !self) {
         ctx.resolve(action.action)
         return
     }
-    requestActivationConfirm(state, owner, `${getCard(self.cardId).name}の効果を発動しますか？`, action.action, self)
+    requestActivationConfirm(state, owner, `${sourceCardId ? getCard(sourceCardId).name : getCard(self.cardId).name}の効果を発動しますか？`, action.action, self, undefined, { sourceCardId })
+}
+
+// F16（BS32-039-1・X05-2）：誘発収集時に結ばれた magicUseId で、直前に使用したそのマジック1枚だけを指し、
+// 手元へ置く（039-1）または無償召喚する（X05-2）。
+// すでに手札や別の領域へ移ったカードは追わない（2026-12-13 決定）。場に置かれるマジックも includeFieldPlaced で拾う（Q5430）
+const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, action) => {
+    const { state, owner, self, sourceName, chosenOption } = ctx
+    if (action.magicUseId === undefined) {
+        log(state, `${sourceName}：対象のマジックカードが見つからなかった。`)
+        return
+    }
+    const found = findMagicInUseById(state, owner, action.magicUseId, { allowFieldPlaced: action.includeFieldPlaced === true })
+    if (!found) {
+        log(state, `${sourceName}：使用したマジックカードはすでに別の領域へ移動していた。`)
+        return
+    }
+    const { entry, fromField } = found
+    const player = state.players[owner]
+    const card = getCard(entry.cardId)
+    if (action.to === "tegamoto") {
+        // BS37-X05 ハヌマーリン：手札の【アクセル】を無償使用したとき、手元に置かずにコストを支払わずに召喚できる（任意）。
+        // 召喚できない・召喚を断った場合は通常どおり手元に置く
+        if (action.summonInsteadOfTegamoto === true && cardHasAccel(card) && !fromField) {
+            const minCores = summonMinCores(state, owner, card)
+            const availCores = player.reserve + battlers(player).reduce((s, sp) => s + sp.cores, 0)
+            const canSummon =
+                summonDenial(state, { pid: owner, cardId: entry.cardId, from: "trash", cause: "effect" }) === null &&
+                availCores >= minCores
+            if (chosenOption === undefined && canSummon && state.interactiveTargets) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：${card.name}を手元に置かずに、コストを支払わずに召喚しますか？`,
+                    [],
+                    false,
+                    action,
+                    self,
+                    "option",
+                    ["召喚する", "手元に置く"],
+                )
+                return
+            }
+            if (chosenOption === "召喚する" || (chosenOption === undefined && canSummon)) {
+                const inUseIdx = state.magicsInUse?.findIndex((e) => e.id === entry.id) ?? -1
+                if (inUseIdx >= 0) state.magicsInUse!.splice(inUseIdx, 1)
+                if (state.magicsInUse?.length === 0) delete state.magicsInUse
+                player.trashCards.push(entry.cardId)
+                summonFreeFromTrashIndex(state, owner, sourceName, player.trashCards.length - 1)
+                return
+            }
+        }
+        if (fromField && entry.fieldInstanceId !== undefined) {
+            const idx = player.field.magics.findIndex((m) => m.instanceId === entry.fieldInstanceId)
+            if (idx === -1) {
+                log(state, `${sourceName}：フィールドに置かれた${card.name}はすでに場を離れていた。`)
+                return
+            }
+            player.field.magics.splice(idx, 1)
+        }
+        entry.dest = "tegamoto"
+        player.tegamoto.push(entry.cardId)
+        log(state, `${sourceName}：${player.name}は使用した${card.name}を手元に置いた。`)
+        // アクセルの効果発揮後（#1514）：手元に置かれたときだけ出来事を起こす。「〜することで」を
+        // 断った場合はこのアクション自体に到達しないので出ない（Q1006）。マジックの手元置きでも出ない
+        if (cardHasAccel(card)) ctx.resolve({ type: "accelActivated" })
+        return
+    }
+    // to === "summonFree"（BS32-X05-2）：使ったそのカードだけを無償召喚する。
+    // 一旦トラッシュ末尾に置き、その正確なインデックスで召喚する（同名カードと取り違えない）。
+    // 召喚できない・支払い待ちで断った場合はそのままトラッシュに残り、二重には置かない
+    if (fromField) return
+    // 使用中一覧から外してからトラッシュに置く（召喚のコア選択待ちの間、二重に数えないため。
+    // finishMagicUse は該当エントリが無ければ何もしない）
+    const inUseIdx = state.magicsInUse?.findIndex((e) => e.id === entry.id) ?? -1
+    if (inUseIdx >= 0) state.magicsInUse!.splice(inUseIdx, 1)
+    if (state.magicsInUse?.length === 0) delete state.magicsInUse
+    player.trashCards.push(entry.cardId)
+    summonFreeFromTrashIndex(state, owner, sourceName, player.trashCards.length - 1, { declinable: true })
 }
 
 const handlers = {
     returnLastUsedMagicToHand: returnLastUsedMagicToHandHandler,
+    redirectUsedMagic: redirectUsedMagicHandler,
     nexusAsSpiritThisStep: nexusAsSpiritThisStepHandler,
     treatOwnNexusesAsSpiritsThisTurn: treatOwnNexusesAsSpiritsThisTurnHandler,
     grantKeywordToHandCard: grantKeywordToHandCardHandler,
     grantFamilyChoiceAll: grantFamilyChoiceAllHandler,
-    levelOverrideOpponentNexuses: levelOverrideOpponentNexusesHandler,
     levelAsSelfThisBattle: levelAsSelfThisBattleHandler,
     grantKeywordThisTurn: grantKeywordThisTurnHandler,
     negateOwnBlockConstraint: negateOwnBlockConstraintHandler,
+    negateOpponentEffectsOnOwnOne: negateOpponentEffectsOnOwnOneHandler,
     negateLifeDamageFromTarget: negateLifeDamageFromTargetHandler,
     lendSelfThisTurn: lendSelfThisTurnHandler,
     targetChoiceLendThisTurn: targetChoiceLendThisTurnHandler,
     lendSelfThisBattle: lendSelfThisBattleHandler,
     lendSelfThisGame: lendSelfThisGameHandler,
-    grantHostUnblockableThisTurn: grantHostUnblockableThisTurnHandler,
     grantedTriggerAskInternal: grantedTriggerAskInternalHandler,
 } satisfies Partial<ActionRegistry>
 

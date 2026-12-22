@@ -1,0 +1,199 @@
+[
+ {
+  "cardId": "BS31-096",
+  "name": "千間観音堂",
+  "type": "nexus",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのアタックステップ』\n系統：「闘神」を持つ自分のスピリットすべてをBP+2000する。\nLv2『自分のアタックステップ』\n[ソウルコア]が置かれている自分のスピリットの『このスピリットのアタック時』効果で相手のデッキを破棄したとき、相手のデッキを上から5枚破棄する。",
+  "effects": [
+   {
+    "id": "BS31-096-e1",
+    "kind": "aura",
+    "levels": [
+     1,
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "family": "闘神"
+     },
+     "amount": 2000,
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "both"
+     }
+    }
+   },
+   {
+    "id": "BS31-096-e2",
+    "kind": "fieldEvent",
+    "event": "opponentDeckMilled",
+    "levels": [
+     2
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "byOwnEffectOnly": true,
+    "millSourceFilter": {
+     "kinds": [
+      "spirit"
+     ],
+     "hasSoulCore": true
+    },
+    "millSourceOnAttackOnly": true,
+    "action": {
+     "type": "discard",
+     "from": "deck",
+     "side": "opponent",
+     "count": 5
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-X06",
+  "name": "覇界明王ニルヴァーナ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 9,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 11000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 13000
+   },
+   {
+    "level": 4,
+    "cores": 10,
+    "bp": 35000
+   }
+  ],
+  "symbol": [
+   "blue",
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3･Lv4『このスピリットのアタック時』\n最もコストの高い相手のスピリット/アルティメット1体を破壊する。\nこの効果で破壊したスピリット/アルティメットのコスト1につき、相手のデッキを上から1枚破棄する。\nLv2･Lv3･Lv4『自分のアタックステップ』\nこのスピリットに[ソウルコア]が置かれている間、カード名に「明王」と入っている自分のスピリットの「相手へのデッキ破棄効果」で、コスト3のカードが破棄されたとき、そのスピリットを回復させる。",
+  "effects": [
+   {
+    "id": "BS31-X06-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "destroy",
+       "count": 1,
+       "highestCost": true,
+       "filter": {
+        "kinds": [
+         "spirit",
+         "ultimate"
+        ]
+       }
+      },
+      {
+       "type": "discard",
+       "from": "deck",
+       "side": "opponent",
+       "count": 1,
+       "countCounter": "lastCost"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS31-X06-e2",
+    "kind": "fieldEvent",
+    "event": "opponentDeckMilled",
+    "levels": [
+     2,
+     3,
+     4
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "condition": {
+     "selfHasSoulCore": true
+    },
+    "byOwnEffectOnly": true,
+    "millSourceFilter": {
+     "kinds": [
+      "spirit"
+     ],
+     "nameContains": [
+      "明王"
+     ]
+    },
+    "milledPick": {
+     "cost": 3
+    },
+    "eventSourceAsTarget": true,
+    "action": {
+     "type": "refresh",
+     "eventTargetOnly": true
+    }
+   }
+  ]
+ }
+]

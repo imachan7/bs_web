@@ -127,7 +127,7 @@ console.log("=== 3. 神将：スピリット1体からのライフ減少はタ�
     function setup(seed: string, burstSet: boolean) {
         const s = game(seed)
         // 神将の発生源は**相手（p2）**のフィールドに置く。「お互いに効く」ことを確かめるため
-        putNexus(s, "p2", "T330-SHINSHOU")
+        putNexus(s, "p2", "T330-SHINSHOU", 1)
         s.players.p2.burstSet = burstSet
         return s
     }

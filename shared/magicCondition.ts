@@ -1,18 +1,28 @@
 // マジックの条件。condition（「〜とき、〜する」＝解決の時点で見る）と useCondition（「この効果は〜ないと使えない」＝使う前に見る）が
 // 同じ軸を使う（2026-09-26 ユーザー確認：そもそも使えないものは使用条件、条件を満たすと効果が出るものは解決時の条件）
 import type { MagicCondition, PlayerId } from "../server/src/type"
+import { battleBlockerIds } from "../server/src/type"
 import type { Board } from "./board"
 import { card } from "./cardDb"
 import { countSpiritsWeighted, instanceSymbolCount, instHasColor, opponentFieldColorCount, spiritHasFamily } from "./rules"
 import { ownFieldSymbolColors } from "./cost"
+import { unknownConditionReason } from "./unknownCondition"
 
 // 満たしていれば null、満たしていなければ理由の文を返す
 export function magicConditionFailure(board: Board, owner: PlayerId, cond: MagicCondition): string | null {
     const field = board.players[owner].field
     if ("ownFamilyCountAtLeast" in cond) {
-        const { family, count } = cond.ownFamilyCountAtLeast
-        const total = countSpiritsWeighted(board, owner, owner, (s) => spiritHasFamily(board, owner, s, family), "magic")
-        return total < count ? `系統「${family}」を持つスピリットが${count}体未満` : null
+        const { family, count, kinds } = cond.ownFamilyCountAtLeast
+        const total = countSpiritsWeighted(
+            board,
+            owner,
+            owner,
+            (s) => spiritHasFamily(board, owner, s, family),
+            "magic",
+            kinds !== undefined ? { kinds } : undefined,
+        )
+        const kindName = kinds?.length === 1 && kinds[0] === "ultimate" ? "アルティメット" : "スピリット"
+        return total < count ? `系統「${family}」を持つ${kindName}が${count}体未満` : null
     }
     if ("ownFieldHasMinSymbolSpirit" in cond) {
         const min = cond.ownFieldHasMinSymbolSpirit
@@ -27,15 +37,15 @@ export function magicConditionFailure(board: Board, owner: PlayerId, cond: Magic
     }
     if ("ownBattlingSpiritHasFamily" in cond) {
         const b = board.battle
-        const ids = [b?.attackerInstanceId, b?.blockerInstanceId]
+        const ids = [b?.attackerInstanceId, ...battleBlockerIds(b)]
         return field.spirits.some((s) => ids.includes(s.instanceId) && spiritHasFamily(board, owner, s, cond.ownBattlingSpiritHasFamily)) ? null : `バトルしている系統「${cond.ownBattlingSpiritHasFamily}」の自分のスピリットがいない`
     }
     if ("ownHandHasCardType" in cond) {
         return (board.players[owner].hand ?? []).some((id) => card(id).type === cond.ownHandHasCardType) ? null : "手札に該当するカードがない"
     }
     if ("ownSpiritIsBlocking" in cond) {
-        const blockerId = board.battle?.blockerInstanceId
-        return blockerId != null && field.spirits.some((s) => s.instanceId === blockerId) ? null : "自分のスピリットがブロックしていない"
+        const blockerIds = battleBlockerIds(board.battle)
+        return blockerIds.length > 0 && field.spirits.some((s) => blockerIds.includes(s.instanceId)) ? null : "自分のスピリットがブロックしていない"
     }
     if ("bothFieldsHaveNexus" in cond) {
         return board.players.p1.field.nexuses.length > 0 && board.players.p2.field.nexuses.length > 0 ? null : "どちらかのフィールドにネクサスがない"
@@ -64,6 +74,27 @@ export function magicConditionFailure(board: Board, owner: PlayerId, cond: Magic
         const { opponentFieldColorsAtLeast: min, spiritsOnly } = cond
         return opponentFieldColorCount(board, owner, spiritsOnly) >= min ? null : `相手のフィールドの色が${min}色未満`
     }
+    if ("ownUltimateCountAtLeast" in cond) {
+        return field.ultimates.length >= cond.ownUltimateCountAtLeast ? null : `自分のアルティメットが${cond.ownUltimateCountAtLeast}体未満`
+    }
+    if ("ownUltimateAttacking" in cond) {
+        const attackerId = board.battle?.attackerInstanceId
+        return attackerId != null && field.ultimates.some((s) => s.instanceId === attackerId) ? null : "自分のアルティメットがアタックしていない"
+    }
+    if ("ownBurstSet" in cond) {
+        return board.players[owner].burstSet ? null : "自分のバーストがセットされていない"
+    }
+    if ("ownAttackerBeforeBlockHasFamily" in cond) {
+        const b = board.battle
+        const attackerId = b?.attackerInstanceId
+        return b != null && attackerId != null && battleBlockerIds(b).length === 0 && !b.flashOneClosed && field.spirits.some((s) => s.instanceId === attackerId && spiritHasFamily(board, owner, s, cond.ownAttackerBeforeBlockHasFamily))
+            ? null
+            : `ブロック宣言前でアタックしている系統「${cond.ownAttackerBeforeBlockHasFamily}」の自分のスピリットがいない`
+    }
     // 数え方は shared/cost.ts の ownFieldSymbolColors に一本化してある（軽減計算とそろえるため。2026-08-20）
-    return ownFieldSymbolColors(board, owner).size >= cond.ownFieldSymbolColorsAtLeast ? null : `シンボルの色が${cond.ownFieldSymbolColorsAtLeast}色未満`
+    if ("ownFieldSymbolColorsAtLeast" in cond) {
+        return ownFieldSymbolColors(board, owner).size >= cond.ownFieldSymbolColorsAtLeast ? null : `シンボルの色が${cond.ownFieldSymbolColorsAtLeast}色未満`
+    }
+    const _exhaustive: never = cond
+    return unknownConditionReason("magic", _exhaustive)
 }

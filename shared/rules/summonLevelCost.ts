@@ -1,12 +1,35 @@
 // levelCostMod（BS09-017・BS15-X02・BS15-015）が、これから出すカードの置くコアに足す数。
 // 場の個体への加算は continuous.ts（levelCostBonusContinuous）が行うので、召喚・配置で置く数もここで同じ判定に揃える
 // （揃えないと、置いた瞬間に維持コアが足りず消滅する。2026-11-24 ユーザー報告）
-import type { CardData, PlayerId } from "../../server/src/type"
+import type { CardData, CardInstance, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { currentLevel, effectSources } from "./level"
+import { cardHasFamily } from "./keywordState"
 import { entryActive } from "./effectStop"
 import { minLevelCores } from "./activation"
+import { continuousEffectReaches } from "./resistance"
+
+function provisionalInstance(cardData: CardData): CardInstance {
+    return {
+        instanceId: "provisional",
+        cardId: cardData.cardId,
+        cores: minLevelCores(cardData),
+        isRested: false,
+        summonedTurn: 0,
+        tempBpBuff: 0,
+        immuneToOpponentThisTurn: false,
+        blockConstraintNegatedThisTurn: false,
+        tempAlsoCosts: [],
+        timedColors: [],
+    }
+}
+
+// levelCostMod の costIn（対象コストの絞り込み。BS32-X02-2）の述語。場の個体への加算（continuous.ts）と
+// 召喚・配置で置くコア数（このファイル）の両方がここを通る。costs は場なら instAllCosts、召喚時なら印刷コスト1つ
+export function levelCostModCostIn(costIn: number[] | undefined, costs: number[]): boolean {
+    return costIn === undefined || costs.some((c) => costIn.includes(c))
+}
 
 export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: CardData): number {
     // ブレイヴ単体は field.spirits に載るのでスピリット扱い
@@ -18,16 +41,55 @@ export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: Card
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "levelCostMod") continue
                 if (!entryActive(board, owner, source, effect, currentLevel(source).level)) continue
+                // familyFilter（F7）：これから出すカードの系統で見る（場の外での系統付与も含む）
+                if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
+                // costIn（BS32-X02-2）：これから出すカードは印刷コストで見る（場に出た後は continuous.ts が instAllCosts で見る）
+                if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
                 const hitsPid = effect.target === "opponentNexusesAll" ? owner !== pid && nexus : effect.target === "opponentAll" ? owner !== pid && !nexus : owner === pid && !nexus
-                if (hitsPid) sum += effect.amount
+                if (hitsPid) sum += effect.amount ?? 0
             }
+        }
+    }
+    // 期間つき（levelCostUp）。これから出すスピリットの【装甲】は、同じ判定（continuousEffectReaches）に仮の個体を通して見る。
+    // 簡略化：他の継続効果が付与する装甲（armorColorsGranted）は仮の個体に載らないので防げない
+    for (const r of board.timedEffects) {
+        if (r.target.kind !== "rule" || (r.target.pid !== undefined && r.target.pid !== pid)) continue
+        for (const c of r.content) {
+            if (c.type !== "levelCostUp" || (c.nexus === true) !== nexus) continue
+            if (!nexus && !continuousEffectReaches(board, pid, provisionalInstance(cardData), { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors, ...(r.sourceCardId !== undefined ? { cardId: r.sourceCardId } : {}) })) continue
+            sum += c.amount
         }
     }
     return sum
 }
 
+// 「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）が
+// これから出すカードに効くときの固定値。効かなければ undefined。
+// 場の個体への反映は continuous.ts（levelCostLv1LockContinuous）で、ここは召喚・配置で置く数の判定
+export function summonLv1Lock(board: Board, pid: PlayerId, cardData: CardData): number | undefined {
+    // スピリット状態のブレイヴも対象（Q19620）。アルティメット・ネクサスには効かない
+    if (cardData.type !== "spirit" && cardData.type !== "brave") return undefined
+    let lock: number | undefined
+    for (const owner of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, owner)) {
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "levelCostMod" || effect.setLv1 === undefined) continue
+                if (!entryActive(board, owner, source, effect, currentLevel(source).level)) continue
+                const hitsPid = effect.target === "opponentAll" ? owner !== pid : effect.target === "ownAll" ? owner === pid : false
+                if (!hitsPid) continue
+                if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
+                if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
+                lock = lock === undefined ? effect.setLv1.value : Math.min(lock, effect.setLv1.value)
+            }
+        }
+    }
+    return lock
+}
+
 // これから場に出すカード（召喚・配置・入れ替え・【不死】・トークンなど）の置くコアの最小。
-// 場にいる個体は instMinLevelCores を使う
+// 場にいる個体は instMinLevelCores を使う。Lv1固定（F7）が効くときは他の増減を見ず固定値そのもの
 export function summonMinCores(board: Board, pid: PlayerId, cardData: CardData): number {
+    const lock = summonLv1Lock(board, pid, cardData)
+    if (lock !== undefined) return lock
     return minLevelCores(cardData) + summonLevelCostBonus(board, pid, cardData)
 }

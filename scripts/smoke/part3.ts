@@ -40,7 +40,7 @@ import {
     assert,
     act,
     takeLifeAndResolve,
-    runTurnStart, bpBuffOf } from "./helpers"
+    runTurnStart, bpBuffOf, bpGainOf } from "./helpers"
 import type { GameState } from "./helpers"
 
 console.log("=== heading: onBattleの役割限定（キングタウロス大公） ===")
@@ -476,7 +476,7 @@ console.log("=== selfBuffPer：スケルトン・ジョウ（BS01-016、アタ�
 
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ移行")
     assert(act(s, "p1", { type: "attack", instanceId: jaw.instanceId }) === null, "スケルトン・ジョウでアタック")
-    assert(bpBuffOf(s, jaw) === 2000, "相手の回復状態2体でBP+2000")
+    assert(bpGainOf(s, jaw) === 2000, "相手の回復状態2体でBP+2000")
     assert(takeLifeAndResolve(s, "p2") === null, "ライフで受けてバトル終了")
 
     console.log("--- 相手が全疲労なら増加0 ---")

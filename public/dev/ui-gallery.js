@@ -1,6 +1,10 @@
 // UI 点検ページ：場面×画面の大きさを iframe で作って並べる（ビルド不要）
 const SIZES = [
   { id: "pc", name: "PC 1280×800", w: 1280, h: 800, s: 0.3 },
+  { id: "pc1024", name: "PC 1024×768", w: 1024, h: 768, s: 0.35 },
+  { id: "fhd", name: "PC 1920×1080", w: 1920, h: 1080, s: 0.2 },
+  { id: "mbp", name: "MBP14 1512×860", w: 1512, h: 860, s: 0.25 },
+  { id: "mbpf", name: "MBP14 全画面 1512×982", w: 1512, h: 982, s: 0.25 },
   { id: "phone", name: "スマホ 375×667", w: 375, h: 667, s: 0.6 },
   { id: "se", name: "SE Safari 375×553", w: 375, h: 553, s: 0.6 },
   { id: "pro", name: "Pro Max 430×932", w: 430, h: 932, s: 0.6 },
@@ -24,8 +28,8 @@ const base = (o = {}) => ({
   field: { spirits: spirits(6), nexuses: [{ cardId: NEXUS, cores: 0 }] }, ...o,
 })
 const standby = () => ({ me: base({ field: { spirits: spirits(9, 2), nexuses: [{ cardId: NEXUS, cores: 0 }] } }), opp: base() })
-// 召喚の Lv 選択：リザーブ少なめ、場にコア
-const lvBoard = () => ({ me: base({ reserve: 1, hand: [GRIP], field: { spirits: spirits(3, 0, 4), nexuses: [] } }), opp: base() })
+// 召喚の Lv 選択：リザーブ少なめ、場にコア（ネクサスにも2個載せて場から取る確認ができるようにする。#962）
+const lvBoard = () => ({ me: base({ reserve: 1, hand: [GRIP], field: { spirits: spirits(3, 0, 4), nexuses: [{ cardId: NEXUS, cores: 2 }] } }), opp: base() })
 // リザーブだけで払えて、置く数を選べる（自動のとき②から始まる）
 const lvResBoard = () => ({ me: base({ reserve: 6, hand: [GRIP], field: { spirits: spirits(3, 0, 4), nexuses: [] } }), opp: base() })
 const lampBoard = () => ({
@@ -58,16 +62,20 @@ async function clickSel(doc, sel, wait = 650) {
   if (!el) throw new Error(`${sel} が見つからない`)
   el.click(); await sleep(wait)
 }
-// 手札のカードを選んで使う。スマホは欄のボタン（label）、PC はカードを押すだけ
+// 手札のカードを選んで使う。スマホは欄のボタン（label）、PC はカードを押すだけ（マジックは PC でも確認欄の「使う」を押す）
 async function play(c, cardId, label) {
   await clickSel(c.A, `#hand .card[data-card-id="${cardId}"]`)
-  if (isMobile(c)) await press(c.A, label)
+  if (label === "使用") {
+    await pressOpt(c.A, "使う")
+  } else if (isMobile(c)) {
+    await press(c.A, label)
+  }
 }
 // マジックランプ → メイン効果 → （開いた状態）
 async function lampToOpen(c) {
-  await play(c, LAMP, "使用")
-  await pressOpt(c.A, "この支払いで確定")
+  await clickSel(c.A, `#hand .card[data-card-id="${LAMP}"]`)
   await press(c.A, "メイン効果を使う")
+  await pressOpt(c.A, "この支払いで確定")
 }
 // 効果による配置も、手札からと同じ支払いの画面（②置くコア）で開く
 async function lampToPay(c) {
@@ -91,6 +99,7 @@ const SCENES = [
   // 召喚の支払いは「①コスト → ②置くコア」の2段の画面（ui/payStages.ts）。リザーブが足りないので画面が開く
   { id: "lv", name: "4 召喚の支払い①（コスト）", board: lvBoard, run: async (c) => { await play(c, GRIP, "召喚"); await waitSel(c.A, "#choice-options .pay-sheet") } },
   { id: "lvres", name: "4b リザーブで足りる召喚（②から・置く数は取った数）", board: lvResBoard, run: async (c) => { await play(c, GRIP, "召喚"); await waitSel(c.A, "#choice-options .pay-sheet"); await press(c.A, "＋") } },
+  // 2段の支払いシート：リザーブ1個＋場から1個でコストを払い、「次へ」で②（置くコア）へ進む
   { id: "pay", name: "5 召喚の支払い②（リザーブ＋場から→次へ）", board: lvBoard, run: async (c) => { await play(c, GRIP, "召喚"); await press(c.A, "＋"); c.A.querySelector("#my-spirits .card").click(); await sleep(300); await press(c.A, "次へ") } },
   { id: "lampStep", name: "6 効果配置の支払い（②置くコア）", board: lampBoard, run: lampToPay },
   { id: "lampPay", name: "7 6 で場から2個取った（置く数が増える）", board: lampBoard, run: async (c) => { await lampToPay(c); for (let i = 0; i < 2; i++) { c.A.querySelector("#my-spirits .card").click(); await sleep(300) } } },
@@ -101,8 +110,8 @@ const SCENES = [
     board: () => ({ me: base(), opp: base({ reserve: 3, hand: [LAMP], deck: [NEXUS, GRIP, GRIP, GRIP], field: { spirits: spirits(2, 0, 3), nexuses: [] } }) }),
     run: async (c) => { // B が打つ。B はスマホ幅なので手札を押して欄のボタン
       await clickSel(c.B, `#hand .card[data-card-id="${LAMP}"]`)
-      await press(c.B, "使用"); await pressOpt(c.B, "この支払いで確定")
-      await press(c.B, "メイン効果を使う"); await press(c.B, "燃えさかる戦場（ネクサス）")
+      await press(c.B, "メイン効果を使う"); await pressOpt(c.B, "この支払いで確定")
+      await press(c.B, "燃えさかる戦場（ネクサス）")
       await pressOpt(c.B, "決定"); await pressOpt(c.B, "この支払いで確定"); await sleep(800)
     },
   },
@@ -112,8 +121,8 @@ const SCENES = [
     board: () => ({ me: base(), opp: base({ hand: ["BS04-111", GRIP] }) }),
     run: async (c) => {
       await clickSel(c.B, '#hand .card[data-card-id="BS04-111"]')
-      await press(c.B, "使用")
-      for (const t of ["メイン", "この支払いで確定"]) await pressOpt(c.B, t)
+      await press(c.B, "メイン効果を使う")
+      await pressOpt(c.B, "この支払いで確定")
       await sleep(300)
       await press(c.B, "アタックステップへ")
     },
@@ -138,8 +147,12 @@ const SCENES = [
       await play(c, "BS16-X03", "召喚")
       await waitSel(c.A, "#choice-options .core-alloc")
       for (let i = 0; i < 2; i++) await clickSel(c.A, "#my-spirits .card.targetable", 400)
-      await clickSel(c.A, "#choice-options [data-alloc-toggle]", 400)
-      await clickSel(c.A, '#choice-options [data-alloc]:not([data-alloc="reserve"])[data-delta="-1"]', 300)
+      // PC は最初から広げて出す（renderer.ts）ので、たたむ／広げるのボタンは見えない。見えているときだけ押す
+      if ([...c.A.querySelectorAll("#choice-options [data-alloc-toggle]")].some(vis)) await clickSel(c.A, "#choice-options [data-alloc-toggle]", 400)
+      // PC は置き先ごとの −／＋ が場のカードの上に出る（欄の中の行は出ない）ので、欄に限らず押せる − を探す
+      const minus = [...c.A.querySelectorAll('[data-alloc]:not([data-alloc="reserve"])[data-delta="-1"]')].find((e) => vis(e) && !e.disabled)
+      if (!minus) throw new Error("置いたコアを戻す − が見つからない")
+      minus.click(); await sleep(300)
       for (let i = 0; i < 2; i++) await clickSel(c.A, '#choice-options [data-alloc="reserve"][data-delta="1"]', 300)
     },
   },
@@ -230,15 +243,17 @@ const SCENES = [
   {
     id: "trash", name: "14 トラッシュを開いた",
     board: () => ({ me: base({ trashCards: [GRIP, GRIP, "SD06-001", LAMP] }), opp: base({ trashCards: [GRIP] }) }),
-    run: async (c) => clickSel(c.A, isMobile(c) ? "#mat-trash-self" : "#btn-toggle-trash"),
+    // PC の新テーマでは上の「トラッシュ」ボタン（#btn-toggle-trash）は出ず、マットのトラッシュの枠を押して開く
+    run: async (c) => clickSel(c.A, "#mat-trash-self"),
   },
   // 相手のデッキを破棄する（マジックドリル：相手の手札1枚につき1枚）。破棄したカードの欄は、選ぶ場面の前後で動かず上に出たまま
   {
     id: "mill", name: "14b 相手のデッキを破棄した（マジックドリル）",
     board: () => ({ me: base({ hand: ["BS04-111", GRIP] }), opp: base() }),
     run: async (c) => {
-      await play(c, "BS04-111", "使用")
-      for (const t of ["メイン", "この支払いで確定"]) await pressOpt(c.A, t)
+      await clickSel(c.A, '#hand .card[data-card-id="BS04-111"]')
+      await press(c.A, "メイン効果を使う")
+      await pressOpt(c.A, "この支払いで確定")
       await sleep(1500) // 1枚ずつ並べ終わるのを待つ（欄は position: fixed で vis() に掛からない）
     },
   },
@@ -253,6 +268,51 @@ const SCENES = [
         if (!(await pressOpt(c.A, "ライフで受ける", 300)) && !(await pressOpt(c.A, "パス", 300))) await pressOpt(c.B, "パス", 300)
       }
       await sleep(1000)
+    },
+  },
+  // バーストの「その後コストを支払うことで」：リザーブが足りず場から取るので、コアを選ぶ支払いの画面がすぐ開く（「支払う」を挟まない。2026-12-11）
+  {
+    id: "burstPay", name: "15d バーストのコストを場のコアで払う（絶甲氷盾）", turn: "opp", phase: "attack",
+    board: () => ({ me: base({ reserve: 1, burst: "SD06-016", field: { spirits: spirits(3, 0, 4), nexuses: [{ cardId: NEXUS, cores: 0 }] } }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      for (let i = 0; i < 12 && !(await pressOpt(c.A, "発動する", 300)); i++) {
+        if (!(await pressOpt(c.A, "ライフで受ける", 300)) && !(await pressOpt(c.A, "パス", 300))) await pressOpt(c.B, "パス", 300)
+      }
+      await sleep(1500)
+      for (let i = 0; i < 10 && !(await pressOpt(c.A, "発動する", 300)); i++) await sleep(300)
+      await sleep(1500)
+    },
+  },
+  // 15d の支払いの欄で「発動しない」を押すと、欄が閉じてバーストカードがトラッシュへ行きアタックステップが続くこと
+  {
+    id: "burstPayDecline", name: "15e バースト支払い欄で「発動しない」を押して辞退（絶甲氷盾）", turn: "opp", phase: "attack",
+    board: () => ({ me: base({ reserve: 1, burst: "SD06-016", field: { spirits: spirits(3, 0, 4), nexuses: [{ cardId: NEXUS, cores: 0 }] } }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      for (let i = 0; i < 12 && !(await pressOpt(c.A, "発動する", 300)); i++) {
+        if (!(await pressOpt(c.A, "ライフで受ける", 300)) && !(await pressOpt(c.A, "パス", 300))) await pressOpt(c.B, "パス", 300)
+      }
+      await sleep(1500)
+      for (let i = 0; i < 10 && !(await pressOpt(c.A, "発動する", 300)); i++) await sleep(300)
+      await sleep(500)
+      const declineBtn = c.A.querySelector('#choice-options .pay-sheet button[data-skip-choice="1"]')
+      if (!declineBtn || !vis(declineBtn) || declineBtn.textContent?.trim() !== "発動しない") {
+        throw new Error(`支払い欄に「発動しない」が出ていない: text=${declineBtn?.textContent}`)
+      }
+      const outerSkip = c.A.querySelector("#btn-skip-choice")
+      if (outerSkip && vis(outerSkip)) throw new Error("外の #btn-skip-choice が二重に表示されている")
+      declineBtn.click()
+      await sleep(600)
+      const sheetAfter = c.A.querySelector("#choice-options .pay-sheet")
+      if (sheetAfter && vis(sheetAfter)) throw new Error("「発動しない」を押しても支払い欄が閉じていない")
+      const trashText = (c.A.querySelector("#mat-trash-self")?.textContent ?? "") + (c.A.querySelector("#my-info")?.textContent ?? "")
+      if (!trashText.includes("1枚") && !trashText.includes("トラッシュ 1")) {
+        throw new Error(`バーストカードがトラッシュへ行っていない: ${trashText}`)
+      }
+      const phaseText = c.A.querySelector("#phase-bar")?.textContent ?? ""
+      if (!phaseText.includes("アタック")) throw new Error(`アタックステップが続いていない: ${phaseText}`)
+      c.notes.push("「発動しない」押下→欄閉じる・トラッシュ1枚・アタックステップ継続 OK")
     },
   },
   { id: "burst", name: "15 バーストをセット", board: () => ({ me: base({ burst: BURST }), opp: base({ burst: BURST }) }), run: async () => {} },
@@ -318,7 +378,3486 @@ const SCENES = [
     },
     run: async () => {},
   },
+  // ---- スマホの場のスピリットの横の間隔（gap）確認用 ----
+  {
+    id: "gap1", name: "gap-1 スピリット3体（立ち）",
+    board: () => {
+      const side = () => base({ field: { spirits: spirits(3), nexuses: [] } })
+      return { me: side(), opp: side() }
+    },
+    run: async (c) => {
+      const card = c.A.querySelector("#my-spirits .card:not(.rested)")
+      const zr = c.A.querySelector("#my-spirits")?.getBoundingClientRect()
+      if (card && zr) {
+        const cr = card.getBoundingClientRect()
+        c.notes.push(`普段(3体): cardTop=${cr.top.toFixed(1)}px 下余裕=${(zr.bottom - cr.bottom).toFixed(1)}px 行高=${Math.round(zr.height)}px`)
+      }
+    },
+  },
+  {
+    id: "gap2", name: "gap-2 スピリット5体（立ち2・疲労2・合体1）",
+    board: () => {
+      const side = () => base({ field: { spirits: [
+        { cardId: FILL[0], cores: 3, braves: [BRAVE1] },
+        { cardId: FILL[1], cores: 2, isRested: true },
+        { cardId: FILL[2], cores: 2, isRested: true },
+        { cardId: FILL[3], cores: 2 },
+        { cardId: FILL[0], cores: 2 },
+      ], nexuses: [] } })
+      return { me: side(), opp: side() }
+    },
+    run: async () => {},
+  },
+  {
+    id: "gap3", name: "gap-3 スピリット15体（場にいっぱい）",
+    board: () => {
+      const side = () => base({ burst: "BS14-092", field: { spirits: spirits(15, 3), nexuses: [{ cardId: NEXUS, cores: 1 }, { cardId: NEXUS, cores: 0 }, { cardId: NEXUS, cores: 2 }] } })
+      return { me: side(), opp: side() }
+    },
+    run: async () => {},
+  },
+  // ---- #865 対戦画面の操作の不具合7件の確認用 ----
+  // 1: ブラッディレインで自分のリザーブ／トラッシュが対象になり、光ったリザーブを1回押して残り1個に進む
+  {
+    id: "fix865_1", name: "865-1 コア置き場が光っていて押せる（ブラッディレイン）", turn: "opp",
+    board: () => ({
+      me: base({ reserve: 5, trashCores: 3, field: { spirits: spirits(2, 0, 2), nexuses: [] } }),
+      opp: base({ reserve: 6, hand: ["BS02-094", GRIP], field: { spirits: spirits(2, 0, 2), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="BS02-094"]')
+      await press(c.B, "メイン効果を使う")
+      await pressOpt(c.B, "この支払いで確定")
+      await waitSel(c.A, "#mat-reserve-self[data-corezone]")
+      await clickSel(c.A, "#mat-reserve-self[data-corezone]", 800)
+      await waitSel(c.A, "#mat-reserve-self[data-corezone]")
+    },
+  },
+  // 2: スピリット状態のブレイヴで「合体」を押し、合体先を選ぶ途中で「合体をやめる」が出る
+  {
+    id: "fix865_2", name: "865-2 合体先を選ぶ途中で「合体をやめる」",
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: BRAVE1, cores: 2 }, { cardId: "BS01-002", cores: 2 }, { cardId: "BS01-002", cores: 2 }], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      if (isMobile(c)) await clickSel(c.A, `#my-spirits .card[data-card-id="${BRAVE1}"]`)
+      await press(c.A, "合体")
+      await find(c.A, "合体をやめる")
+    },
+  },
+  // 3: グラスバインド（2体疲労）で白いスピリット（BS01-074）を1体目に選ぶと、白枠に埋もれず選択済みの枠と「✓ 選択中」がつく
+  {
+    id: "fix865_3", name: "865-3 2体選ぶ効果で白スピリット1体目に選択済みの印（グラスバインド）",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["BS23-078", GRIP], field: { spirits: spirits(2), nexuses: [] } }),
+      opp: base({ field: { spirits: [{ cardId: "BS01-074", cores: 2 }, ...spirits(3)], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await play(c, "BS23-078", "使用")
+      await pressOpt(c.A, "この支払いで確定")
+      await pressOpt(c.A, "フラッシュ")
+      await waitSel(c.A, '#opp-spirits .card[data-card-id="BS01-074"].targetable')
+      await clickSel(c.A, '#opp-spirits .card[data-card-id="BS01-074"].targetable', 700)
+      await waitSel(c.A, '#opp-spirits .card[data-card-id="BS01-074"].choice-selected')
+    },
+  },
+  // 4: 焔竜魔皇マ・グーのステップ開始時効果でステッパーの横に「やめる」が1つだけ出る
+  {
+    id: "fix865_4", name: "865-4 数を増減する画面で「やめる」が1つだけ（マ・グー）",
+    board: () => ({
+      me: base({ trashCores: 4, field: { spirits: [{ cardId: "BS14-011", cores: 3 }, ...spirits(2)], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await press(c.A, "アタックステップへ")
+      await pressOpt(c.A, "発動する")
+      await waitSel(c.A, "#choice-options .stepper-row")
+      await find(c.A, "やめる")
+    },
+  },
+  // 5: 海の主の大口Lv2の「置く／置かない」2択の横に「スキップ」が出ない
+  {
+    id: "fix865_5", name: "865-5 2択の横にスキップが出ない（海の主の大口）", phase: "attack",
+    board: () => ({
+      me: base({ reserve: 5, field: { spirits: [{ cardId: "BS01-008", cores: 2 }], nexuses: [] } }),
+      opp: base({ field: { spirits: spirits(2), nexuses: [{ cardId: "BS20-072", cores: 2 }] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#my-spirits .card.clickable", 1000)
+      await find(c.A, "置く")
+    },
+  },
+  // 5b: バースト上書き確認（「はい（セットし直す）／いいえ」）の横に「キャンセル」が出ない
+  {
+    id: "fix865_5b", name: "865-5b バーストの上書き確認でキャンセルが出ない",
+    board: () => ({
+      me: base({ burst: "BS14-092", hand: ["BS14-092", GRIP], field: { spirits: spirits(2), nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      if (isMobile(c)) {
+        await clickSel(c.A, '#hand .card[data-card-id="BS14-092"]')
+        // スマホでは手札のバッジは押せない（pointer-events: none）ので、下の欄のボタンを押す。
+        // 文言だけで探すとバッジの方を押してしまい、欄が閉じるだけで確認が出ない
+        ;(await find(c.A, "バーストセット", "#card-dock-buttons button")).click(); await sleep(650)
+      } else {
+        await press(c.A, "バーストセット")
+      }
+      await find(c.A, "はい（セットし直す）")
+    },
+  },
+  // 6: 支払い②でソウルコアを切り替えても、リザーブで自動調整されてそのまま「召喚」が押せる
+  {
+    id: "fix865_6", name: "865-6 支払い②でソウルコア切替あとも召喚できる",
+    board: () => ({
+      me: base({ reserve: 6, soulCore: "reserve", hand: [GRIP], field: { spirits: spirits(3, 0, 4), nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await play(c, GRIP, "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      await waitSel(c.A, '[data-souluse="cost"]')
+      await clickSel(c.A, '[data-souluse="cost"]')
+      await waitSel(c.A, '[data-souluse="cost"].souluse-selected')
+      const btn = await find(c.A, "召喚", "#choice-options .pay-sheet button")
+      if (btn.disabled) throw new Error("召喚ボタンが無効のまま")
+    },
+  },
+  // 6b: 支払い②でソウルコアをコスト支払いから維持コアへ切り替え、①コストが不足して「あと 1 個」が出る
+  {
+    id: "fix865_6b", name: "865-6b 支払い②でソウルコア切替あとに「あと 1 個」が出る",
+    board: () => ({
+      me: base({ reserve: 1, soulCore: "reserve", hand: [GRIP], field: { spirits: spirits(3, 0, 4), nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await play(c, GRIP, "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      await waitSel(c.A, '[data-souluse="cost"]')
+      await clickSel(c.A, '[data-souluse="cost"]')
+      for (let i = 0; i < 5; i++) {
+        const next = [...c.A.querySelectorAll("#choice-options .pay-sheet button")].find((b) => vis(b) && (b.textContent || "").includes("次へ"))
+        if (next && !next.disabled) break
+        await clickSel(c.A, "#my-spirits .card.targetable", 350)
+      }
+      await press(c.A, "次へ")
+      await clickSel(c.A, "#my-spirits .card.targetable", 450)
+      await clickSel(c.A, '[data-souluse="maintain"]')
+      await waitSel(c.A, '[data-souluse="maintain"].souluse-selected')
+      await find(c.A, "あと 1 個", "#choice-options .pay-sheet *")
+    },
+  },
+  // 7: 2体合体スピリットの表示設定を「カード全体」（data-brave="full"）と「イラストのみ」（data-brave="art"）で比較する
+  // （SD06-001・BS17-010・BS17-019・BS17-057・BS21-055 はいずれも public/imgs/cards/md/ に .webp あり）
+  {
+    id: "brave6", name: "アルティメット1体に6色のブレイヴが合体（アヴリエル）",
+    board: () => {
+      const B6 = ["BS26-052", "BS26-054", "BS26-056", "BS26-058", "BS26-060", "BS24-084"] // 6色の星鎧・アームズ（画像あり）
+      const side = () => base({ field: { spirits: [
+        { cardId: FILL[0], cores: 3, braves: [BRAVE1, BRAVE2] }, ...spirits(3),
+      ], ultimates: [{ cardId: "BS30-X06", cores: 6, braves: B6 }], nexuses: [] } })
+      return { me: side(), opp: side() }
+    },
+    run: async () => { await sleep(300) },
+  },
+  {
+    id: "brave6effect", name: "6合体のアヴリエルを押し、合体中のブレイヴ1枚の行を押して大きく出す（スマホ）",
+    board: () => SCENES.find((x) => x.id === "brave6").board(),
+    run: async (c) => {
+      c.A.querySelector('#my-spirits .card[data-card-id="BS30-X06"]')?.click(); await sleep(500)
+      c.A.querySelector("#card-dock-braves .dock-brave-name")?.click(); await sleep(800)
+    },
+  },
+  {
+    id: "braveHover", name: "合体したスピリットにカーソルを乗せた（PC。説明が操作ボタンに重ならない）",
+    board: () => SCENES.find((x) => x.id === "brave6").board(),
+    run: async (c) => {
+      const card = c.A.querySelector('#my-spirits .card[data-card-id="BS30-X06"]')
+      card?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); await sleep(600)
+    },
+  },
+  {
+    id: "fix865_7", name: "865-7 2体合体の「カード全体」表示（スマホでずれない）",
+    board: () => {
+      const side = () => base({ field: { spirits: [
+        { cardId: FILL[0], cores: 3, braves: [BRAVE1, BRAVE2] },
+        { cardId: FILL[1], cores: 3, braves: [BRAVE1, BRAVE2], isRested: true },
+        { cardId: FILL[2], cores: 3, braves: [BRAVE1] },
+        ...spirits(3),
+      ], nexuses: [] } })
+      return { me: side(), opp: side() }
+    },
+    run: async (c) => {
+      // localStorage を書き換えると他の場面の表示設定に波及するため、この iframe の属性だけ切り替える
+      c.A.documentElement.dataset.brave = "full"
+      const radio = c.A.querySelector('input[name="brave-style"][value="full"]')
+      if (radio) radio.checked = true
+      await sleep(300)
+    },
+  },
+  {
+    id: "fix865_7b", name: "865-7b 2体合体の「イラストのみ」表示（比較用）",
+    board: () => {
+      const side = () => base({ field: { spirits: [
+        { cardId: FILL[0], cores: 3, braves: [BRAVE1, BRAVE2] },
+        { cardId: FILL[1], cores: 3, braves: [BRAVE1, BRAVE2], isRested: true },
+        { cardId: FILL[2], cores: 3, braves: [BRAVE1] },
+        ...spirits(3),
+      ], nexuses: [] } })
+      return { me: side(), opp: side() }
+    },
+    run: async (c) => {
+      c.A.documentElement.dataset.brave = "art"
+      const radio = c.A.querySelector('input[name="brave-style"][value="art"]')
+      if (radio) radio.checked = true
+      await sleep(300)
+    },
+  },
+  // spread の帯＋一覧（#928）：相手のブラッディレインで自分のスピリット6体＋ネクサス＋リザーブから2個選ぶ。
+  // 最初は帯だけ（「ブラッディレイン：コアを取り除く 1 / 2 個」）。場を2回押して 2 / 2 にする
+  // （スピリット1回＋ネクサス1回。両方に −1 のバッジが出る）。一覧は「▴ 一覧」で開く
+  {
+    id: "spread7", name: "18 spread 帯（8取り元・2個予定）", turn: "opp",
+    board: () => ({
+      me: base({ reserve: 5, trashCores: 0, field: { spirits: spirits(6, 0, 2), nexuses: [{ cardId: NEXUS, cores: 2 }] } }),
+      opp: base({ reserve: 6, hand: ["BS02-094", GRIP], field: { spirits: spirits(2, 0, 2), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="BS02-094"]')
+      await press(c.B, "メイン効果を使う")
+      await pressOpt(c.B, "この支払いで確定")
+      await waitSel(c.A, "#choice-options .core-spread")
+      // 場を2回押して 2 / 2 にする（スピリット1回＋ネクサス1回）
+      await clickSel(c.A, "#my-spirits .card", 800)
+      await clickSel(c.A, "#my-nexuses .card", 800)
+      await waitSel(c.A, "#choice-options .core-spread")
+    },
+  },
+  // 15体の場＋リザーブから6個選ぶ（ブラッディレインは合計20以上で6個）。帯だけのときも
+  // 「確定する」が見えること（一覧は「▴ 一覧」で開く）
+  {
+    id: "spreadMany", name: "18b spread 帯（16取り元・15体）", turn: "opp",
+    board: () => ({
+      me: base({ reserve: 5, trashCores: 0, field: { spirits: spirits(15, 0, 2), nexuses: [] } }),
+      opp: base({ reserve: 6, hand: ["BS02-094", GRIP], field: { spirits: spirits(2, 0, 2), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="BS02-094"]')
+      await press(c.B, "メイン効果を使う")
+      await pressOpt(c.B, "この支払いで確定")
+      await waitSel(c.A, "#choice-options .core-spread")
+      await clickSel(c.A, "#mat-reserve-self[data-corezone]", 800)
+      await waitSel(c.A, "#choice-options .core-spread")
+    },
+  },
+  // ---- #972 移り変わりを見る場面（動きの点検の検出確認用） ----
+  // アタック時の効果で自分を回復：隼の剣士ファルコニア BS07-052（spirit・Lv2『このスピリットのアタック時』
+  // 【強襲：1】自分のネクサス1つを疲労させることで回復できる）。アタックで疲労→強襲で回復まで進める
+  {
+    id: "motionRefresh", motion: true, name: "19 アタック時効果で自分を回復（強襲）", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: "BS07-052", cores: 4 }, ...spirits(2)], nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS07-052"].clickable', 1200)
+      // 強襲の確認（発動する等）→ 疲労させるネクサスを選ぶ、の順に出るものを押していく
+      for (let i = 0; i < 8; i++) {
+        const rested = c.A.querySelector('#my-nexuses .card.rested')
+        const attacker = c.A.querySelector('#my-spirits .card[data-card-id="BS07-052"]')
+        if (rested && attacker && !attacker.classList.contains("rested")) break
+        if (await pressOpt(c.A, "発動する", 1700)) continue // 効果の強調が消えてから選ぶ（人の操作の間合い）
+        const nx = c.A.querySelector("#my-nexuses .card.targetable")
+        if (nx) { nx.click(); await sleep(600); continue }
+        if (await pressOpt(c.A, "回復", 500)) continue
+        await sleep(400)
+      }
+      await sleep(800)
+    },
+  },
+  // 支払いの後にバーストが発動する（#923 の流れ）：相手のアタックでライフが減り、烈光閃刃 BS14-092
+  // （magic・【バースト：自分のライフ減少後】BP3000以下すべて破壊、その後コストを支払うことでメイン効果）が
+  // 発動し、コスト支払い→トラッシュのカードを選ぶ所まで進める
+  {
+    id: "motionBurstPay", motion: true, name: "19b 支払いの後にバースト発動（烈光閃刃）", turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({ reserve: 6, burst: "BS14-092", trashCards: [BRAVE1, GRIP], field: { spirits: spirits(3), nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      // #923 の形（演出の再生中にバーストの状態が届き、支払いの欄が演出より先に見える）を
+      // 再現できるよう、ボタンは出た瞬間に押す（待ちを入れると演出が終わってしまう）
+      const tap = async (doc, text) => {
+        const el = [...doc.querySelectorAll("button")].find((e) => vis(e) && (e.textContent || "").includes(text))
+        if (!el) return false
+        el.click(); await sleep(120); return true
+      }
+      await clickSel(c.B, "#my-spirits .card.clickable", 500)
+      for (let i = 0; i < 60; i++) {
+        if (c.A.querySelector("#choice-options .pay-sheet")) break
+        if (await tap(c.A, "発動する")) continue
+        if (await tap(c.A, "コストを支払う")) continue
+        if (await tap(c.A, "ライフで受ける")) continue
+        if (await tap(c.A, "パス")) continue
+        if (await tap(c.B, "パス")) continue
+        await sleep(120)
+      }
+      await sleep(1500)
+    },
+  },
+  // 効果で相手のスピリットが疲労し、コアが外れて Lv が下がる：
+  // バインディングソーン BS01-134（magic・フラッシュ：相手のスピリット1体を疲労）→
+  // クリスタルクラック BS18-076（magic・フラッシュ：相手のスピリット1体のコアを1個だけになるようにトラッシュへ）
+  {
+    id: "motionExhaustCore", motion: true, name: "19c 効果で相手を疲労・コア取り除きでLv低下",
+    board: () => ({
+      me: base({ reserve: 10, hand: [BURST, "BS18-076", GRIP], field: { spirits: spirits(2), nexuses: [] } }),
+      opp: base({ field: { spirits: [{ cardId: FILL[0], cores: 3 }, { cardId: FILL[1], cores: 3 }, ...spirits(2)], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await play(c, BURST, "使用")
+      for (const t of ["フラッシュ", "この支払いで確定"]) await pressOpt(c.A, t)
+      await waitSel(c.A, "#opp-spirits .card.targetable")
+      await clickSel(c.A, "#opp-spirits .card.targetable", 1000)
+      await play(c, "BS18-076", "使用")
+      for (const t of ["フラッシュ", "この支払いで確定"]) await pressOpt(c.A, t)
+      await waitSel(c.A, "#opp-spirits .card.targetable")
+      // 疲労させていない2体目（Lv2・コア3）を選ぶ
+      const targets = [...c.A.querySelectorAll("#opp-spirits .card.targetable")]
+      ;(targets.find((el) => !el.classList.contains("rested")) || targets[0]).click()
+      await sleep(1200)
+    },
+  },
+  // アタックしてブロックされ、BP 比べで破壊される（演出があるはずの基準場面）：
+  // 隼の剣士ファルコニア BS07-052（Lv2 BP8000）が、オードラン SD06-001（Lv1 BP1000）にブロックされる
+  {
+    id: "motionBlockDestroy", motion: true, name: "19d アタック→ブロック→BP比べで破壊", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: "BS07-052", cores: 4 }, ...spirits(2)], nexuses: [] } }),
+      opp: base({ field: { spirits: [{ cardId: FILL[0], cores: 1 }, ...spirits(3, 3)], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS07-052"].clickable', 1200)
+      // 相手役（B）がブロックする：ブロックできるスピリットを押すか「ブロック」ボタンを押す
+      for (let i = 0; i < 10; i++) {
+        if (!c.A.querySelector(`#opp-spirits .card[data-card-id="${FILL[0]}"]`)) break
+        const blocker = c.B.querySelector("#my-spirits .card.clickable, #my-spirits .card.targetable")
+        if (blocker && i === 0) { blocker.click(); await sleep(800); continue }
+        if (await pressOpt(c.B, "ブロック", 500)) continue
+        if (await pressOpt(c.A, "パス", 400)) continue
+        if (await pressOpt(c.B, "パス", 400)) continue
+        await sleep(400)
+      }
+      await sleep(1200)
+    },
+  },
+  // 効果で相手のバーストを破棄する演出（#1003）：
+  // ホワイトジェットドラグーン SD20-007（Lv2 コア3『このスピリットのアタック時』相手のバースト1つを破棄する）で
+  // アタックし、相手のセット中の烈光閃刃 BS14-092 が表になってトラッシュへ消える演出を出す
+  {
+    id: "burstDiscardVfx", motion: true, name: "19e 効果で相手のバーストを破棄（ホワイトジェットドラグーン）", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: "SD20-007", cores: 3 }, ...spirits(2)], nexuses: [] } }),
+      opp: base({ burst: "BS14-092", field: { spirits: spirits(2, 3), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SD20-007"].clickable', 200)
+      await waitSel(c.A, ".pc-vfx-burst-discard", 6000)
+      await sleep(380)
+    },
+  },
+  // 3体が同時に消滅する演出（#1006）：
+  // マーク・オブ・ゾロ BS18-075（magic・コスト5・フラッシュ：コスト5以下の相手のスピリットすべてのコア1個ずつを相手のリザーブに置く）で、
+  // 相手の5体［コア1, 3, 1, 3, 1］のうち1・3・5体目が同時に消滅し、演出が終わるまで残りの2体が元の位置・間隔を保つ
+  {
+    id: "simultaneousVanishVfx", motion: true, name: "19f 3体が同時に消滅（マーク・オブ・ゾロ）",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["BS18-075", GRIP], field: { spirits: spirits(2), nexuses: [] } }),
+      opp: base({
+        field: {
+          spirits: [
+            { cardId: FILL[0], cores: 1 },
+            { cardId: FILL[1], cores: 3 },
+            { cardId: FILL[2], cores: 1 },
+            { cardId: FILL[3], cores: 3 },
+            { cardId: FILL[0], cores: 1 },
+          ],
+          nexuses: [],
+        },
+      }),
+    }),
+    run: async (c) => {
+      // 残る2体（2・4体目）の位置を、消える演出が終わるまで盤面が変わるたびに測る。途中で動いたら止める
+      const zone = c.A.getElementById("opp-spirits")
+      const keep = () => [...zone.querySelectorAll(":scope > .card")].map((el) => Math.round(el.getBoundingClientRect().left))
+      const before = keep()
+      const want = JSON.stringify([before[1], before[3]])
+      let maxSlots = 0, moved = null, done = false
+      const check = () => {
+        const slots = zone.querySelectorAll(".leave-slot").length
+        maxSlots = Math.max(maxSlots, slots)
+        if (maxSlots > 0 && slots === 0) { done = true; return }
+        const now = keep()
+        // 小数の丸めで1px は揺れるので、2px 以上動いたら止める
+        if (maxSlots > 0 && now.length === 2 && now.some((x, i) => Math.abs(x - [before[1], before[3]][i]) > 1) && moved === null) moved = JSON.stringify(now)
+      }
+      const mo = new MutationObserver(check)
+      mo.observe(zone, { childList: true, subtree: true, attributes: true })
+      const iv = setInterval(check, 30)
+      await clickSel(c.A, '#hand .card[data-card-id="BS18-075"]')
+      await press(c.A, "フラッシュ効果を使う", 250)
+      await pressOpt(c.A, "この支払いで確定", 250)
+      for (let t = 0; t < 120 && !done; t++) await sleep(50)
+      mo.disconnect(); clearInterval(iv)
+      if (moved !== null) throw new Error(`演出の途中で残りのカードが動いた: ${want} → ${moved}`)
+      if (maxSlots !== 3) throw new Error(`消える席が3つそろわなかった（最大 ${maxSlots}）`)
+      await sleep(300)
+    },
+  },
+  // 待機中にアタックステップへ移る（#1007：選ぶものが無いときは画面中央に半透明の知らせが出る）
+  {
+    id: "phaseNoticeIdle", motion: true, name: "19g 待機中にアタックステップへ移る（中央の知らせ）",
+    board: () => ({
+      me: base({ field: { spirits: spirits(3), nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#btn-attack-phase", 150)
+      await waitSel(c.A, ".pc-vfx-phase-ribbon.is-center", 4000)
+      await sleep(220)
+    },
+  },
+  // 選択の欄が出ている最中にアタックステップへ移る（#1007：北風の狼ボレアースウルフ BS26-021 のステップ開始時効果で
+  // 選択欄が開くため、知らせは中央に出さず上部に控えめに出す）
+  {
+    id: "phaseNoticeChoice", motion: true, name: "19h 選択の欄が出ている最中にアタックステップへ移る（上の知らせ）",
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: "BS26-021", cores: 2 }, ...spirits(2)], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#btn-attack-phase", 150)
+      await waitSel(c.A, ".pc-vfx-phase-ribbon.is-top", 4000)
+      await waitSel(c.A, "#choice-options button", 4000)
+      await sleep(220)
+    },
+  },
+  // メインステップで自分がコアを移して Lv が下がる（#1031：自分の操作では状態変化演出を出さない）
+  {
+    id: "manualCoreDown", motion: true, expectNoStateVfx: true, name: "19i メインステップで自分がコアを移して Lv が下がる（演出なし）",
+    board: () => ({
+      me: base({ reserve: 2, field: { spirits: [{ cardId: FILL[1], cores: 3 }, ...spirits(1)], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const seen = []
+      const iv = setInterval(() => {
+        if (c.A.querySelector(".pc-vfx-state-pill, .pc-vfx-rest-arc")) seen.push("自分でコアを移したのに状態変化演出が出た")
+      }, 30)
+      try {
+        if (isMobile(c)) {
+          await clickSel(c.A, `#my-spirits .card[data-card-id="${FILL[1]}"]`, 200)
+          const btn = await find(c.A, "−", "#card-dock-buttons button", 2000)
+          btn.click()
+        } else {
+          await clickSel(c.A, `#my-spirits .card[data-card-id="${FILL[1]}"] [data-core="remove"]`, 200)
+        }
+        for (let t = 0; t < 2000; t += 50) {
+          const lv = c.A.querySelector(`#my-spirits .card[data-card-id="${FILL[1]}"] .stat-lv`)?.textContent || ""
+          if (lv.includes("1")) break
+          await sleep(50)
+        }
+        await sleep(700)
+      } finally {
+        clearInterval(iv)
+      }
+      if (seen.length) throw new Error(seen[0])
+    },
+  },
+  // 場のコアで払って召喚する（#1031：支払い元スピリットのコア減少・Lv低下で状態変化演出を出さない）
+  {
+    id: "payFromFieldSummon", motion: true, expectNoStateVfx: true, name: "19j 場のコアで払って召喚する（演出なし）",
+    board: () => ({
+      me: base({ reserve: 0, hand: [GRIP], field: { spirits: [{ cardId: FILL[1], cores: 4 }, ...spirits(2, 0, 4)], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const seen = []
+      let watchPay = false
+      const iv = setInterval(() => {
+        if (watchPay && c.A.querySelector(".pc-vfx-state-pill, .pc-vfx-rest-arc")) {
+          seen.push("場のコアで支払ったのに状態変化演出が出た")
+        }
+      }, 30)
+      try {
+        await play(c, GRIP, "召喚")
+        await waitSel(c.A, "#choice-options .pay-sheet")
+        // リザーブ 0 なので、①コスト・②置くコアとも場のスピリットからコアを取る（865-6 と同じ押し方）
+        const btnOf = (label) => [...c.A.querySelectorAll("#choice-options .pay-sheet button")].find((b) => vis(b) && !b.disabled && (b.textContent || "").includes(label))
+        let submitted = false
+        for (let i = 0; i < 12 && !submitted; i++) {
+          const submit = btnOf("召喚")
+          if (submit) { watchPay = true; submit.click(); submitted = true; break }
+          const next = btnOf("次へ")
+          if (next) { next.click(); await sleep(250); continue }
+          await clickSel(c.A, "#my-spirits .card.targetable", 350)
+        }
+        if (!submitted) throw new Error("場のコアで払って召喚まで進めなかった")
+        await waitSel(c.A, `#my-spirits .card[data-card-id="${GRIP}"]`, 4000)
+        await sleep(800)
+      } finally {
+        clearInterval(iv)
+      }
+      if (seen.length) throw new Error(seen[0])
+    },
+  },
+  // 相手がメインステップでコアを動かして Lv が下がる（#1031：相手の手操作でも状態変化演出を出さない）
+  {
+    id: "oppManualCoreDown", motion: true, expectNoStateVfx: true, turn: "opp", name: "19k 相手がメインステップでコアを動かして Lv が下がる（演出なし）",
+    board: () => ({
+      me: base(),
+      opp: base({ reserve: 2, field: { spirits: [{ cardId: FILL[1], cores: 3 }, ...spirits(1)], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const seen = []
+      const iv = setInterval(() => {
+        if (c.A.querySelector(".pc-vfx-state-pill, .pc-vfx-rest-arc")) seen.push("相手がコアを動かしたのに状態変化演出が出た")
+      }, 30)
+      try {
+        await clickSel(c.B, `#my-spirits .card[data-card-id="${FILL[1]}"]`, 200)
+        const btn = await find(c.B, "−", "#card-dock-buttons button", 2000)
+        btn.click()
+        for (let t = 0; t < 2000; t += 50) {
+          const lv = c.A.querySelector(`#opp-spirits .card[data-card-id="${FILL[1]}"] .stat-lv`)?.textContent || ""
+          if (lv.includes("1")) break
+          await sleep(50)
+        }
+        await sleep(700)
+      } finally {
+        clearInterval(iv)
+      }
+      if (seen.length) throw new Error(seen[0])
+    },
+  },
+  // 合体スピリットのカード中央からコア増減ボタンへ動かしても :hover が途切れない（#1045。立ち・疲労・隣カード干渉なし）
+  {
+    id: "braveCoreGap", name: "19l 合体スピリットのカード→コアボタンの当たり判定（PC）",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        field: {
+          spirits: [
+            { cardId: FILL[0], cores: 3, braves: [BRAVE1] },
+            { cardId: FILL[1], cores: 3 },
+            { cardId: FILL[2], cores: 3, braves: [BRAVE1], isRested: true },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      if (isMobile(c)) return
+      // style.css の合体スピリット用 :hover 橋ルール（isolation と .core-buttons::before）を [data-hover-sim] に複製し、elementFromPoint で隙間を測る
+      const collectHoverBridge = (rules, out) => {
+        for (const r of rules) {
+          if (r.type === 4) { // CSSMediaRule
+            if (c.A.defaultView.matchMedia(r.conditionText).matches) collectHoverBridge(r.cssRules, out)
+          } else if (r.type === 1 && r.selectorText.includes(".has-brave") && r.selectorText.includes(":hover")) {
+            out.push(r.cssText.replace(/:hover/g, "[data-hover-sim]"))
+          }
+        }
+      }
+      const bridgeCss = []
+      for (const sheet of c.A.styleSheets) {
+        try { collectHoverBridge(sheet.cssRules, bridgeCss) } catch {}
+      }
+      if (!bridgeCss.some((s) => s.includes(".core-buttons::before"))) {
+        throw new Error("style.css に合体スピリット用の .core-buttons::before ルールが見つからない")
+      }
+      const simStyle = c.A.createElement("style")
+      // pc-theme.css の :root[data-pc-theme]... .card .core-buttons { visibility: hidden } より確実に勝たせる
+      simStyle.textContent = `[data-hover-sim] .core-buttons { visibility: visible !important; opacity: 1 !important; }\n${bridgeCss.join("\n")}`
+      c.A.head.appendChild(simStyle)
+      try {
+        const cards = [...c.A.querySelectorAll("#my-spirits > .card")]
+        const standing = cards[0], neighbor = cards[1], rested = cards[2]
+        if (!standing?.classList.contains("has-brave") || !neighbor || !rested?.classList.contains("rested")) {
+          throw new Error("テスト用の合体・隣・疲労スピリットが揃っていない")
+        }
+        const checkPath = (label, card, x0, y0, x1, y1) => {
+          card.dataset.hoverSim = "1"
+          const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 4))
+          for (let i = 0; i <= steps; i++) {
+            const x = x0 + (x1 - x0) * (i / steps), y = y0 + (y1 - y0) * (i / steps)
+            const hit = c.A.elementFromPoint(x, y)
+            if (!hit || hit.closest(".card") !== card) {
+              delete card.dataset.hoverSim
+              throw new Error(`${label}: (${Math.round(x)},${Math.round(y)}) で当たり判定が途切れた (${hit?.className || hit?.tagName || "null"})`)
+            }
+          }
+          delete card.dataset.hoverSim
+        }
+        const checkAll = (mode) => {
+          const sr = standing.getBoundingClientRect()
+          const sBtn = standing.querySelector(".core-buttons button")
+          if (!sBtn) throw new Error(`${mode}: 立ち合体のコアボタンが見つからない`)
+          const sbr = sBtn.getBoundingClientRect()
+          // カード中央と下寄りからボタンへ横に動かしても途切れないこと
+          checkPath(`${mode}/立ち中央`, standing, sr.left + sr.width / 2, sr.top + sr.height / 2, sbr.left + sbr.width / 2, sr.top + sr.height / 2)
+          checkPath(`${mode}/立ち下部`, standing, sr.left + sr.width / 2, sr.top + sr.height * 0.85, sbr.left + sbr.width / 2, sr.top + sr.height * 0.85)
+          // 隣のカードの中央はホバー中も非ホバー中も隣のカードに当たること
+          const nr = neighbor.getBoundingClientRect()
+          for (const sim of [false, true]) {
+            if (sim) standing.dataset.hoverSim = "1"
+            const hit = c.A.elementFromPoint(nr.left + nr.width / 2, nr.top + nr.height / 2)
+            delete standing.dataset.hoverSim
+            if (!hit || hit.closest(".card") !== neighbor) {
+              throw new Error(`${mode}: 隣のカードが合体スピリットの当たり判定に塞がれている (sim=${sim})`)
+            }
+          }
+          // 疲労（90度回転）合体スピリットもカード中央からボタン方向（下向き）へ途切れないこと
+          const rr = rested.getBoundingClientRect()
+          const rBtn = rested.querySelector(".core-buttons button")
+          if (!rBtn) throw new Error(`${mode}: 疲労合体のコアボタンが見つからない`)
+          const rbr = rBtn.getBoundingClientRect()
+          checkPath(`${mode}/疲労中央`, rested, rr.left + rr.width / 2, rr.top + rr.height / 2, rr.left + rr.width / 2, rbr.top + rbr.height / 2)
+        }
+        checkAll("通常表示")
+        c.A.documentElement.dataset.brave = "art"
+        await sleep(100)
+        checkAll("イラスト表示(art)")
+        c.A.documentElement.dataset.brave = "full"
+        await sleep(100)
+        checkAll("全体表示(full)")
+      } finally {
+        simStyle.remove()
+      }
+    },
+  },
+  // ---- PC 画面の「位置の揺れ」計測用（記録器で毎フレームの矩形と zoom・スクロールバーを測る） ----
+  {
+    id: "motionHandEmpty", name: "20a 揺れ計測：手札1枚→0枚", motion: true,
+    board: () => ({
+      me: base({ reserve: 6, hand: [FILL[0]], field: { spirits: spirits(6), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const rec = startLayoutRecorder(c.A)
+      await play(c, FILL[0], "召喚")
+      await waitSel(c.A, '#choice-options .pay-sheet button[data-btn-role="primary"]', 3000).catch(() => {})
+      const sub = [...c.A.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((b) => vis(b) && !b.disabled)
+      if (sub) { sub.click(); await sleep(200) }
+      for (let t = 0; t < 3000 && c.A.querySelectorAll("#hand .card").length > 0; t += 100) await sleep(100)
+      await sleep(800)
+      c.notes.push(rec.stop("手札1→0枚"))
+    },
+  },
+  {
+    id: "motionOppSummon", name: "20b 揺れ計測：相手スピリット召喚（7→8→9→10体）", turn: "opp", motion: true,
+    board: () => ({
+      me: base(),
+      opp: base({ reserve: 12, hand: [FILL[0], FILL[1], FILL[2]], field: { spirits: spirits(7), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      for (let step = 0; step < 3; step++) {
+        const before = c.A.querySelectorAll("#opp-spirits > .card[data-instance-id]").length
+        await clickSel(c.B, `#hand .card[data-card-id="${FILL[step]}"]`, 200)
+        await press(c.B, "召喚", 200)
+        await waitSel(c.B, '#choice-options .pay-sheet button[data-btn-role="primary"]', 3000).catch(() => {})
+        const rec = startLayoutRecorder(c.A)
+        const sub = [...c.B.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((b) => vis(b) && !b.disabled)
+        if (sub) { sub.click(); await sleep(200) }
+        for (let t = 0; t < 4000 && c.A.querySelectorAll("#opp-spirits > .card[data-instance-id]").length <= before; t += 100) await sleep(100)
+        await sleep(800)
+        c.notes.push(rec.stop(`相手召喚 ${before}→${before + 1}体`))
+      }
+    },
+  },
+  {
+    id: "motionStep", name: "20c 揺れ計測：ステップ・ターン移行（リフレッシュ回復を含む）", turn: "opp", phase: "main", motion: true,
+    board: () => ({
+      me: base({ field: { spirits: spirits(6, 4), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const rec1 = startLayoutRecorder(c.A)
+      await press(c.B, "アタックステップへ", 200)
+      await sleep(800)
+      c.notes.push(rec1.stop("相手メイン→アタック"))
+
+      const rec2 = startLayoutRecorder(c.A)
+      await press(c.B, "ターン終了", 200)
+      for (let t = 0; t < 8000; t += 100) {
+        const isMyTurn = (c.A.querySelector("#turn-info")?.textContent || "").includes("あなた")
+        const activeMain = c.A.querySelector('#phase-bar .phase-step.active[data-phase="main"]')
+        if (isMyTurn && activeMain) break
+        await sleep(100)
+      }
+      await sleep(800)
+      c.notes.push(rec2.stop("ターン移行＋リフレッシュ回復"))
+
+      const rec3 = startLayoutRecorder(c.A)
+      await press(c.A, "アタックステップへ", 200)
+      await sleep(800)
+      c.notes.push(rec3.stop("自分メイン→アタック"))
+    },
+  },
+  {
+    id: "motionScrollbar", name: "20d 揺れ計測：高さ超過でスクロールバー出現・消失", motion: true,
+    board: () => ({
+      me: base({ hand: [FILL[0], FILL[1], FILL[2]], field: { spirits: spirits(6), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      // 既存の場面で使っている別IDを20枚並べて手札を2段にし、画面の高さを確実に超えさせる（手札だけ差し替えて場の個体は維持する）
+      const manyHand = [
+        "SD06-001", "BS17-010", "BS17-019", "BS17-046", "BS01-030", "BS01-098",
+        "BS12-083", "BS17-057", "BS21-055", "BS01-134", "BS14-092", "BS04-111",
+        "BS16-X03", "BS01-050", "BS01-060", "BS01-002", "BS12-065", "BS16-001",
+        "SD06-016", "BS06-081",
+      ]
+      const rec1 = startLayoutRecorder(c.A)
+      await c.setup({ me: { hand: manyHand } })
+      for (let t = 0; t < 3000 && c.A.querySelectorAll("#hand .card").length < 20; t += 100) await sleep(100)
+      await sleep(800)
+      c.notes.push(rec1.stop("高さ超過（手札3→20枚）"))
+
+      const rec2 = startLayoutRecorder(c.A)
+      await c.setup({ me: { hand: [FILL[0], FILL[1], FILL[2]] } })
+      for (let t = 0; t < 3000 && c.A.querySelectorAll("#hand .card").length > 3; t += 100) await sleep(100)
+      await sleep(800)
+      c.notes.push(rec2.stop("高さ復帰（手札20→3枚）"))
+    },
+  },
+  {
+    id: "motionActionBox", name: "20e 揺れ計測：操作ボタンの箱（選択待ち・メイン→アタック→フラッシュ→ブロック待ち）", motion: true,
+    board: () => ({
+      me: base({ reserve: 8, hand: [FILL[0]], field: { spirits: spirits(2), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ reserve: 6, field: { spirits: spirits(2), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const rec1 = startLayoutRecorder(c.A)
+      await clickSel(c.A, "#hand .card", 1000)
+      await sleep(500)
+      const cancelBtn = [...c.A.querySelectorAll("#choice-options button, #action-buttons > button")].find(
+        (b) => vis(b) && /やめる|キャンセル/.test(b.textContent || ""),
+      )
+      if (cancelBtn) cancelBtn.click()
+      await sleep(500)
+      c.notes.push(rec1.stop("選択待ち開閉"))
+
+      const rec2 = startLayoutRecorder(c.A)
+      await press(c.A, "アタックステップへ", 200)
+      await sleep(500)
+      c.notes.push(rec2.stop("自分メイン→アタック"))
+
+      const rec3 = startLayoutRecorder(c.A)
+      await clickSel(c.A, "#my-spirits .card.clickable", 1000)
+      await find(c.B, "パス")
+      await press(c.B, "パス", 200)
+      await find(c.A, "パス")
+      await sleep(500)
+      c.notes.push(rec3.stop("アタック宣言→フラッシュ待ち"))
+
+      const rec4 = startLayoutRecorder(c.A)
+      await press(c.A, "パス", 200)
+      await find(c.B, "ライフで受ける")
+      await press(c.B, "ライフで受ける", 200)
+      await find(c.A, "ターン終了")
+      await press(c.A, "ターン終了", 200)
+      await find(c.B, "アタックステップへ")
+      await press(c.B, "アタックステップへ", 200)
+      await clickSel(c.B, "#my-spirits .card.clickable", 2000)
+      await find(c.A, "パス")
+      await press(c.A, "パス", 200)
+      await find(c.B, "パス")
+      await press(c.B, "パス", 200)
+      await find(c.A, "ライフで受ける")
+      await sleep(500)
+      c.notes.push(rec4.stop("ターン移行→相手アタック→ブロック待ち"))
+    },
+  },
+  {
+    id: "motionBurstSet", name: "20f 揺れ計測：召喚→バーストセット（自分・相手）", motion: true,
+    board: () => ({
+      me: base({ reserve: 8, hand: [FILL[0], "BS14-092"], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ reserve: 8, hand: ["BS14-092"], field: { spirits: spirits(3), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const rec1 = startLayoutRecorder(c.A)
+      await play(c, FILL[0], "召喚")
+      await waitSel(c.A, '#choice-options .pay-sheet button[data-btn-role="primary"]', 3000).catch(() => {})
+      const sub = [...c.A.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((b) => vis(b) && !b.disabled)
+      if (sub) { sub.click(); await sleep(200) }
+      for (let t = 0; t < 4000 && c.A.querySelectorAll("#my-spirits .card").length < 4; t += 100) await sleep(100)
+      await sleep(900)
+      c.notes.push(rec1.stop("自分スピリット召喚"))
+
+      const rec2 = startLayoutRecorder(c.A)
+      await press(c.A, "バーストセット", 200)
+      for (let t = 0; t < 4000 && !c.A.querySelector("#my-burst .burst-slot"); t += 100) await sleep(100)
+      await sleep(900)
+      c.notes.push(rec2.stop("自分バーストセット"))
+
+      await press(c.A, "ターン終了", 200)
+      await find(c.B, "バーストセット")
+      await sleep(500)
+
+      const rec3 = startLayoutRecorder(c.A)
+      await press(c.B, "バーストセット", 200)
+      for (let t = 0; t < 4000 && !c.A.querySelector("#opp-burst .burst-slot"); t += 100) await sleep(100)
+      await sleep(900)
+      c.notes.push(rec3.stop("相手バーストセット"))
+    },
+  },
+  // マジック確認欄の静止画点検（フラッシュ専用マジックをクリックした直後）
+  {
+    id: "magicConfirm", name: "21a マジック使用の確認欄（フラッシュ専用）",
+    board: () => ({
+      me: base({ reserve: 6, hand: [BURST, "BS14-099", LAMP, GRIP], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, `#hand .card[data-card-id="${BURST}"]`)
+      await find(c.A, "使う")
+      await find(c.A, "やめる")
+    },
+  },
+  // マジック確認欄（両持ち：メイン効果を使う／フラッシュ効果を使う／やめる を1回にまとめる）
+  {
+    id: "magicConfirmDual", name: "21b マジック使用の確認欄（メイン＋フラッシュ）",
+    board: () => ({
+      me: base({ reserve: 6, hand: [LAMP, BURST, "BS14-099", GRIP], deck: [NEXUS, GRIP, GRIP, GRIP], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, `#hand .card[data-card-id="${LAMP}"]`)
+      await find(c.A, "メイン効果を使う")
+      await find(c.A, "フラッシュ効果を使う")
+      await find(c.A, "やめる")
+    },
+  },
+  // マジック確認欄の総合検証（フラッシュ専用・メイン専用・両持ち × やめる／使う ＋ 揺れ計測）
+  {
+    id: "motionMagicConfirm", name: "21c 揺れ計測：マジック確認欄（フラッシュ専用・メイン専用・両持ち）", motion: true,
+    board: () => ({
+      me: base({ reserve: 8, hand: [BURST, "BS14-099", LAMP, GRIP], deck: [NEXUS, GRIP, GRIP, GRIP], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const handCount = () => c.A.querySelectorAll("#hand .card").length
+      const mobile = isMobile(c)
+      const boxSel = mobile ? "#card-dock-buttons button" : "#choice-options button"
+      const closeConfirm = async () => {
+        if (mobile) {
+          // モバイルのドックは × で閉じる仕様（「やめる」ボタンは出さない）
+          const hasCancel = [...c.A.querySelectorAll(boxSel)].some((b) => b.textContent?.includes("やめる"))
+          if (hasCancel) throw new Error("モバイルのマジック確認ドックに「やめる」ボタンが残っている")
+          await clickSel(c.A, "#card-dock-close", 400)
+          return
+        }
+        ;(await find(c.A, "やめる", boxSel)).click(); await sleep(400)
+      }
+
+      // 1) フラッシュ専用：開く → 閉じる（何も起きない）
+      const rec1 = startLayoutRecorder(c.A)
+      await clickSel(c.A, `#hand .card[data-card-id="${BURST}"]`, 400)
+      await find(c.A, "使う", boxSel)
+      await closeConfirm()
+      if (handCount() !== 4) throw new Error(`フラッシュ専用の閉じる操作で手札が変わった: ${handCount()}`)
+      c.notes.push(rec1.stop("フラッシュ専用 確認→閉じる"))
+
+      // 2) フラッシュ専用：開く → 使う → コスト支払い後に対象選択
+      await clickSel(c.A, `#hand .card[data-card-id="${BURST}"]`, 400)
+      ;(await find(c.A, "使う", boxSel)).click(); await sleep(400)
+      await pressOpt(c.A, "この支払いで確定", 400)
+      await waitSel(c.A, "#opp-spirits .card.targetable")
+      await clickSel(c.A, "#opp-spirits .card.targetable", 800)
+      if (handCount() !== 3) throw new Error(`フラッシュ専用の使用後に手札が減っていない: ${handCount()}`)
+
+      // 3) メイン専用：開く → 閉じる（何も起きない）
+      const rec2 = startLayoutRecorder(c.A)
+      await clickSel(c.A, '#hand .card[data-card-id="BS14-099"]', 400)
+      await find(c.A, "使う", boxSel)
+      await closeConfirm()
+      if (handCount() !== 3) throw new Error(`メイン専用の閉じる操作で手札が変わった: ${handCount()}`)
+      c.notes.push(rec2.stop("メイン専用 確認→閉じる"))
+
+      // 4) メイン専用：開く → 使う → コスト支払い後に対象選択
+      await clickSel(c.A, '#hand .card[data-card-id="BS14-099"]', 400)
+      ;(await find(c.A, "使う", boxSel)).click(); await sleep(400)
+      await pressOpt(c.A, "この支払いで確定", 400)
+      await waitSel(c.A, "#my-spirits .card.targetable")
+      await clickSel(c.A, "#my-spirits .card.targetable", 800)
+      if (handCount() !== 2) throw new Error(`メイン専用の使用後に手札が減っていない: ${handCount()}`)
+
+      // 5) 両持ち（メイン＋フラッシュ）：1回の欄にまとまり閉じる操作で何も起きない
+      const rec3 = startLayoutRecorder(c.A)
+      await clickSel(c.A, `#hand .card[data-card-id="${LAMP}"]`, 400)
+      await find(c.A, "メイン効果を使う", boxSel)
+      await find(c.A, "フラッシュ効果を使う", boxSel)
+      await closeConfirm()
+      if (handCount() !== 2) throw new Error(`両持ちの閉じる操作で手札が変わった: ${handCount()}`)
+      c.notes.push(rec3.stop("両持ち 確認→閉じる"))
+
+      // 6) 両持ち：メイン効果を使う → デッキオープンへ進む
+      await clickSel(c.A, `#hand .card[data-card-id="${LAMP}"]`, 400)
+      ;(await find(c.A, "メイン効果を使う", boxSel)).click(); await sleep(400)
+      await pressOpt(c.A, "この支払いで確定", 400)
+      await find(c.A, "燃えさかる戦場（ネクサス）")
+      c.notes.push("全3種（フラッシュ専用・メイン専用・両持ち）の「やめる」／「使う」を確認済み")
+    },
+  },
+  // 手動支払いの総合検証（スピリット召喚・マジック・効果配置 × リザーブ/場クリック・−取り消し・おまかせ・DOM同一性10回・揺れ計測）
+  {
+    id: "motionManualPay", name: "21d 揺れ計測：手動支払い（召喚・マジック・効果配置・DOM再生成なし）", motion: true,
+    board: () => ({
+      me: base({
+        reserve: 4,
+        hand: [GRIP, BURST, LAMP],
+        deck: [NEXUS, GRIP, GRIP, GRIP],
+        field: { spirits: [{ cardId: "BS01-002", cores: 3 }, { cardId: "BS01-002", cores: 2 }], nexuses: [{ cardId: NEXUS, cores: 2 }] },
+      }),
+      opp: base({ field: { spirits: spirits(2), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const boxSel = isMobile(c) ? "#card-dock-buttons button" : "#choice-options button"
+      const cancelPay = async () => {
+        const inline = c.A.querySelector('#choice-options .pay-sheet [data-ps="cancel"]')
+        if (inline && vis(inline)) { inline.click(); await sleep(300); return }
+        const btn = c.A.querySelector("#btn-cancel-target")
+        if (btn && vis(btn)) { btn.click(); await sleep(300) }
+      }
+      // 支払い方式を「手動」にする
+      const modeBtn = c.A.querySelector("#btn-pay-mode")
+      if (modeBtn && (modeBtn.textContent || "").includes("自動")) { modeBtn.click(); await sleep(200) }
+
+      // 0) PC: 場のスピリットのコア増減ボタン「＋」を3回連続で押しても DOM が作り直されず3回とも効くこと（「−」3回で元に戻す）
+      if (!isMobile(c)) {
+        const cardEl = c.A.querySelector("#my-spirits .card")
+        const btnsEl = cardEl?.querySelector(":scope > .core-buttons")
+        const addBtn = btnsEl?.querySelector('button[data-core="add"]')
+        if (!cardEl || !btnsEl || !addBtn) throw new Error("PC のスピリットに .core-buttons の「＋」が無い")
+        const readCores = () => Number((cardEl.querySelector(".cores")?.textContent || "").match(/\d+/)?.[0] ?? 0)
+        const beforeCores = readCores()
+        for (let i = 0; i < 3; i++) {
+          addBtn.click()
+          await sleep(220)
+          if (c.A.querySelector("#my-spirits .card") !== cardEl) throw new Error(`「＋」${i + 1}回目でカード DOM が作り直された`)
+          if (cardEl.querySelector(":scope > .core-buttons") !== btnsEl) throw new Error(`「＋」${i + 1}回目で .core-buttons が作り直された`)
+          if (btnsEl.querySelector('button[data-core="add"]') !== addBtn) throw new Error(`「＋」${i + 1}回目で「＋」ボタンが作り直された`)
+        }
+        const afterAdd = readCores()
+        if (afterAdd !== beforeCores + 3) throw new Error(`「＋」3連打のコア数が想定外: ${beforeCores} → ${afterAdd}`)
+        const remBtn = btnsEl.querySelector('button[data-core="remove"]')
+        for (let i = 0; i < 3; i++) { remBtn.click(); await sleep(220) }
+        if (readCores() !== beforeCores) throw new Error(`「−」3連打で元のコア数に戻らない: ${readCores()} !== ${beforeCores}`)
+        c.notes.push(`PC コア「＋」3連打OK（${beforeCores}→${afterAdd}→${beforeCores}、カード/.core-buttons/＋ボタンすべて同一DOM維持）`)
+      }
+
+      // 1) スピリット召喚（置くコアあり）：リザーブ直接クリック・場クリック・−取り消し・＋/−10回でDOM同一性・おまかせ
+      const rec1 = startLayoutRecorder(c.A)
+      await play(c, GRIP, "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      const sheetText1 = c.A.querySelector("#choice-options .pay-sheet")?.textContent || ""
+      if (!sheetText1.includes("支払い") || !sheetText1.includes("置くコア")) throw new Error(`支払い/置くコア表示が無い: ${sheetText1}`)
+      if (sheetText1.includes("残りはリザーブから")) throw new Error("「残りはリザーブから」が残っている")
+      if (!c.A.querySelector("#choice-options .pay-sheet .pay-soul-slot[hidden]")) throw new Error("ソウルコア用の隠し枠が無い")
+      if (isMobile(c)) {
+        for (const b of c.A.querySelectorAll("#choice-options .pay-sheet button")) {
+          if (!vis(b)) continue
+          const h = b.getBoundingClientRect().height
+          if (h < 43.5) throw new Error(`スマホの支払いボタンが44px未満: ${b.textContent} (${h.toFixed(1)}px)`)
+        }
+      }
+
+      const cardsBefore = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
+      if (cardsBefore.length < 3) throw new Error(`場のカード数が想定外: ${cardsBefore.length}`)
+
+      // 盤面リザーブ直接クリック → −1 バッジ確認
+      const matRes = c.A.querySelector("#mat-reserve-self")
+      if (!matRes) throw new Error("#mat-reserve-self が無い")
+      matRes.click(); await sleep(120)
+      if (matRes.querySelector(".pay-take-badge")?.textContent !== "−1") throw new Error(`リザーブの −1 バッジが出ない: ${matRes.querySelector(".pay-take-badge")?.textContent}`)
+
+      // 盤面スピリット直接クリック → −1 バッジ確認 → − ボタンで取り消し
+      const sp0 = c.A.querySelector("#my-spirits .card")
+      sp0.click(); await sleep(120)
+      if (sp0.querySelector(".pay-badge")?.textContent !== "−1") throw new Error(`スピリットの −1 バッジが出ない: ${sp0.querySelector(".pay-badge")?.textContent}`)
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="fld-"]')?.click(); await sleep(120)
+      if (sp0.querySelector(".pay-badge")) throw new Error("− で取り消したのにバッジが残っている")
+
+      // ＋／− を10回押しても場のカード DOM が作り直されないことを確認
+      for (let i = 0; i < 5; i++) {
+        c.A.querySelector('#choice-options .pay-sheet [data-ps="res-"]')?.click(); await sleep(40)
+        c.A.querySelector('#choice-options .pay-sheet [data-ps="res+"]')?.click(); await sleep(40)
+      }
+      const cardsAfter10 = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
+      if (cardsAfter10.length !== cardsBefore.length || !cardsBefore.every((el, i) => el === cardsAfter10[i])) {
+        throw new Error("＋／− を10回押した際に場のカード DOM が作り直された")
+      }
+
+      // おまかせ → 召喚ボタンが押せる状態＆Lv＋/−でも DOM 同一性を確認
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="auto"]')?.click(); await sleep(150)
+      const submitBtn = c.A.querySelector('#choice-options .pay-sheet [data-ps="submit"]')
+      if (!submitBtn || submitBtn.disabled) throw new Error("おまかせ後に召喚ボタンが有効になっていない")
+      for (let i = 0; i < 2; i++) {
+        c.A.querySelector('#choice-options .pay-sheet [data-ps="res+"]')?.click(); await sleep(40)
+        c.A.querySelector('#choice-options .pay-sheet [data-ps="res-"]')?.click(); await sleep(40)
+      }
+      const cardsAfterLv = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
+      if (!cardsBefore.every((el, i) => el === cardsAfterLv[i])) {
+        throw new Error("置くコアの ＋／− で場のカード DOM が作り直された")
+      }
+      await cancelPay()
+      c.notes.push(rec1.stop("召喚 手動支払い（＋/−10回・おまかせ）"))
+
+      // 2) マジック（コストのみ）：確認欄→使う→手動支払いシート
+      const rec2 = startLayoutRecorder(c.A)
+      await clickSel(c.A, `#hand .card[data-card-id="${BURST}"]`, 300)
+      ;(await find(c.A, "使う", boxSel)).click(); await sleep(300)
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      const magicBefore = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
+      c.A.querySelector("#mat-reserve-self").click(); await sleep(100)
+      c.A.querySelector("#my-spirits .card").click(); await sleep(100)
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="auto"]')?.click(); await sleep(120)
+      const magicSubmit = c.A.querySelector('#choice-options .pay-sheet [data-ps="submit"]')
+      if (!magicSubmit || magicSubmit.disabled) throw new Error("マジックのおまかせ後に決定ボタンが有効になっていない")
+      const magicAfter = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
+      if (!magicBefore.every((el, i) => el === magicAfter[i])) throw new Error("マジック手動支払いで場のカード DOM が作り直された")
+      await cancelPay()
+      c.notes.push(rec2.stop("マジック 手動支払い"))
+
+      // 3) 効果配置（LAMP メイン効果 → 支払いシートでおまかせ確定 → ネクサス配置シート）
+      await clickSel(c.A, `#hand .card[data-card-id="${LAMP}"]`, 300)
+      ;(await find(c.A, "メイン効果を使う", boxSel)).click(); await sleep(300)
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="auto"]')?.click(); await sleep(150)
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="submit"]')?.click(); await sleep(500)
+      ;(await find(c.A, "燃えさかる戦場（ネクサス）")).click(); await sleep(400)
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      c.notes.push("DOM同一性OK（＋/−10回・Lv操作・マジック・効果配置すべて再生成なし）")
+    },
+  },
+  // 通知のステップ同期検証（相手がメインでマジック3連発→即アタック。アタック後にメイン通知0件・履歴に3件残る）
+  {
+    id: "motionNoticeSync", name: "21e 揺れ計測：通知同期（相手マジック3連発→即アタック・履歴3件）", turn: "opp", motion: true,
+    board: () => ({
+      me: base({ field: { spirits: spirits(2), nexuses: [] } }),
+      opp: base({
+        reserve: 12,
+        hand: ["BS04-111", "BS04-111", "BS04-111", GRIP],
+        deck: [GRIP, GRIP, GRIP, GRIP, GRIP, GRIP, GRIP, GRIP],
+        field: { spirits: spirits(2), nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      const rec = startLayoutRecorder(c.A)
+      // 相手がメインステップでマジックを3連発する
+      for (let i = 0; i < 3; i++) {
+        await clickSel(c.B, '#hand .card[data-card-id="BS04-111"]', 150)
+        await press(c.B, "メイン効果を使う", 150)
+        await pressOpt(c.B, "この支払いで確定", 150)
+      }
+      // メインステップ中は通知スタックにメインの通知が出ていることを確認
+      await waitSel(c.A, '#effect-notice-stack .notice-card[data-notice-phase="main"]')
+      const duringMain = c.A.querySelectorAll('#effect-notice-stack .notice-card[data-notice-phase="main"]').length
+      // すぐアタックステップへ進む
+      await press(c.B, "アタックステップへ", 500)
+      // アタックステップ移行後、画面上にメインステップの通知は 0 件であること
+      const mainAfterAttack = c.A.querySelectorAll('#effect-notice-stack .notice-card[data-notice-phase="main"]').length
+      if (mainAfterAttack !== 0) {
+        throw new Error(`アタックステップ移行後もメインの通知が画面に残っている: ${mainAfterAttack}件`)
+      }
+      // 履歴ボタンから履歴パネルを開き、メインのマジック3件すべてが履歴に残っていることを確認
+      await clickSel(c.A, "#notice-history-btn", 300)
+      await waitSel(c.A, "#notice-history-panel .notice-history-head")
+      const historyItems = [...c.A.querySelectorAll('#notice-history-panel .notice-history-item[data-notice-phase="main"]')]
+      if (historyItems.length !== 3) {
+        throw new Error(`履歴に残ったメイン通知の件数が3件ではない: ${historyItems.length}件`)
+      }
+      const titles = historyItems.map((el) => el.querySelector(".notice-card-title")?.textContent?.trim() ?? "")
+      const bodies = historyItems.map((el) => el.querySelector(".notice-card-body")?.textContent?.trim() ?? "")
+      if (titles.some((t) => t.includes("（メイン）"))) {
+        throw new Error(`見出しに「（メイン）」が残っている: ${titles.join(" / ")}`)
+      }
+      if (bodies.some((b) => b === "" || b.includes("デッキから2枚ドローする"))) {
+        throw new Error(`履歴本文がログの行になっていない: ${bodies.join(" / ")}`)
+      }
+      c.notes.push(rec.stop("相手マジック3連発→即アタック→履歴開閉"))
+      c.notes.push(`メイン中表示=${duringMain}件 / アタック移行後メイン表示=0件 / 履歴残存=${historyItems.length}件`)
+      c.notes.push(`履歴見出し: ${titles[0]} / 履歴本文例: ${bodies[0].replace(/\n/g, " | ")}`)
+    },
+  },
+  // アルティメット召喚の Lv 増減検証（既存のリザーブ − ＋ 行で Lv3→Lv4→Lv5 に上げて召喚）
+  {
+    id: "ultimateSummonLevel", name: "21f 揺れ計測：アルティメット召喚の Lv 選択（Lv3→Lv4→Lv5）", motion: true,
+    board: () => ({
+      me: base({
+        reserve: 10,
+        hand: ["BS24-059", GRIP],
+        field: { spirits: [{ cardId: "SD06-001", cores: 2 }, { cardId: "SD06-001", cores: 2 }], nexuses: [] },
+      }),
+      opp: base({ field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const rec = startLayoutRecorder(c.A)
+      await play(c, "BS24-059", "召喚")
+      await waitSel(c.A, '#choice-options .pay-sheet [data-ps="res+"]')
+      const cardsBefore = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
+      const meter = () => c.A.querySelector("#choice-options .pay-sheet .pay-meter.active .pay-stage-title")?.textContent ?? ""
+      const lv3Text = meter()
+      if (!lv3Text.includes("置くコア 1（Lv3）")) throw new Error(`初期見出しが 置くコア 1（Lv3） ではない: ${lv3Text}`)
+      // ＋ を 2 回押して 1→3 コア（Lv4）
+      for (let i = 0; i < 2; i++) {
+        c.A.querySelector('#choice-options .pay-sheet [data-ps="res+"]')?.click()
+        await sleep(80)
+      }
+      const lv4Text = meter()
+      if (!lv4Text.includes("置くコア 3（Lv4）")) throw new Error(`＋2回で 置くコア 3（Lv4） に上がっていない: ${lv4Text}`)
+      // さらに ＋ を 2 回押して 3→5 コア（Lv5）
+      for (let i = 0; i < 2; i++) {
+        c.A.querySelector('#choice-options .pay-sheet [data-ps="res+"]')?.click()
+        await sleep(80)
+      }
+      const lv5Text = meter()
+      if (!lv5Text.includes("置くコア 5（Lv5）")) throw new Error(`＋4回で 置くコア 5（Lv5） に上がっていない: ${lv5Text}`)
+      // − で 1 回戻して 4（Lv4）、＋ で戻して 5（Lv5）
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="res-"]')?.click()
+      await sleep(80)
+      const backText = meter()
+      if (!backText.includes("置くコア 4（Lv4）")) throw new Error(`− で 置くコア 4（Lv4） に戻っていない: ${backText}`)
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="res+"]')?.click()
+      await sleep(80)
+      // ＋／− で場のカード DOM が再生成されていないこと
+      const cardsAfter = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
+      if (cardsAfter.length !== cardsBefore.length || !cardsBefore.every((el, i) => el === cardsAfter[i])) {
+        throw new Error("リザーブ ＋／− で場のカード DOM が作り直された")
+      }
+      // 召喚を確定し、Lv5 で場に出たことを確認
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="submit"]')?.click()
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS24-059"]')
+      const summoned = c.A.querySelector('#my-spirits .card[data-card-id="BS24-059"]')
+      const summonedText = summoned?.textContent ?? ""
+      if (!summonedText.includes("Lv5")) throw new Error(`召喚したアルティメットが Lv5 で出ていない: ${summonedText}`)
+      c.notes.push(rec.stop("アルティメット召喚 Lv3→Lv4→Lv5"))
+      c.notes.push(`推移: ${lv3Text} → ${lv4Text} → ${lv5Text}（戻し: ${backText}）→ 場にLv5で召喚確認`)
+    },
+  },
+  // ブレイヴの単独召喚（置くコア数をリザーブ＋で増やせる）と直接合体（選ぶ欄が出ない）の検証
+  {
+    id: "braveSummonCores", name: "21g ブレイヴ単独召喚の置くコア選択＆直接合体", motion: true,
+    board: () => ({
+      me: base({
+        reserve: 8,
+        hand: [BRAVE1, BRAVE1, GRIP],
+        field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      // 1) 単独召喚：支払いシートで置くコアを 1 → 3 に増やして召喚
+      await play(c, BRAVE1, "召喚")
+      await press(c.A, "スピリット状態で召喚", 300)
+      await waitSel(c.A, '#choice-options .pay-sheet [data-ps="res+"]')
+      const meter = () => c.A.querySelector("#choice-options .pay-sheet .pay-meter.active .pay-stage-title")?.textContent ?? ""
+      const beforeText = meter()
+      if (!beforeText.includes("置くコア 1")) throw new Error(`単独ブレイヴ初期表示が 置くコア 1 ではない: ${beforeText}`)
+      for (let i = 0; i < 2; i++) {
+        c.A.querySelector('#choice-options .pay-sheet [data-ps="res+"]')?.click()
+        await sleep(80)
+      }
+      const afterText = meter()
+      if (!afterText.includes("置くコア 3")) throw new Error(`＋2回で 置くコア 3 になっていない: ${afterText}`)
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="submit"]')?.click()
+      await waitSel(c.A, `#my-spirits .card[data-card-id="${BRAVE1}"]`)
+      const summoned = c.A.querySelector(`#my-spirits .card[data-card-id="${BRAVE1}"]`)
+      const coreText = summoned?.querySelector(".stat-cores, .core-count")?.textContent ?? summoned?.textContent ?? ""
+      if (!coreText.includes("3")) throw new Error(`単独召喚ブレイヴのコア数が 3 ではない: ${coreText}`)
+
+      // 2) 直接合体：合体先を選んだら置くコア選択シートを出さずにそのまま合体する
+      await play(c, BRAVE1, "召喚")
+      ;(await find(c.A, "オードラン", "#choice-options button")).click()
+      await sleep(500)
+      if (c.A.querySelector("#choice-options .pay-sheet")) {
+        throw new Error("ブレイヴの直接合体で支払いシートが出てしまった")
+      }
+      await waitSel(c.A, '#my-spirits .card[data-card-id="SD06-001"].has-brave')
+      c.notes.push(`単独召喚: ${beforeText} → ${afterText}（コア3で召喚） / 直接合体: シートなし合体OK`)
+    },
+  },
+  // 相手カードの疲労・回復の回転角検証（180deg ↔ 270deg の 90度回転であり 270度回らないこと）
+  {
+    id: "oppCardRotate", name: "21h 相手カードの疲労・回復の回転角（90度）", turn: "opp", phase: "attack", motion: true,
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+      opp: base({ field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const angleOf = (el) => {
+        const tf = c.A.defaultView.getComputedStyle(el).transform
+        if (!tf || tf === "none") return 0
+        const m = tf.match(/matrix\(([^)]+)\)/)
+        if (!m) return 0
+        const [a, b] = m[1].split(",").map(Number)
+        return ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360
+      }
+      const measureRotate = async (action) => {
+        const angles = []
+        let active = true
+        const tick = () => {
+          const el = c.A.querySelector("#opp-spirits .card")
+          if (el) angles.push(angleOf(el))
+          if (active) c.A.defaultView.requestAnimationFrame(tick)
+        }
+        c.A.defaultView.requestAnimationFrame(tick)
+        await action()
+        await sleep(350)
+        active = false
+        let total = 0
+        for (let i = 1; i < angles.length; i++) {
+          let d = angles[i] - angles[i - 1]
+          if (d > 180) d -= 360
+          if (d < -180) d += 360
+          total += d
+        }
+        return { start: Math.round(angles[0] ?? 0), end: Math.round(angles.at(-1) ?? 0), total: Math.round(total) }
+      }
+      // 1) 相手がアタックして疲労（180deg → 270deg、回転量 +90度）
+      const rest = await measureRotate(async () => {
+        await clickSel(c.B, "#my-spirits .card.clickable", 400)
+      })
+      if (Math.abs(rest.total) > 120) throw new Error(`疲労時の回転角が大きすぎる（270度回転疑い）: ${rest.total}度`)
+      // バトルを終わらせて次の相手ターン（リフレッシュ）まで進める
+      await press(c.A, "パス", 200)
+      await press(c.B, "パス", 200)
+      await press(c.A, "ライフで受ける", 350)
+      await press(c.B, "ターン終了", 350)
+      // 2) 自分ターン終了 → 相手のリフレッシュで回復（270deg → 180deg、回転量 -90度）
+      const recover = await measureRotate(async () => {
+        await press(c.A, "ターン終了", 400)
+      })
+      if (Math.abs(recover.total) > 120) throw new Error(`回復時の回転角が大きすぎる（270度回転疑い）: ${recover.total}度`)
+      c.notes.push(`疲労: ${rest.start}°→${rest.end}°（累計 ${rest.total}°） / 回復: ${recover.start}°→${recover.end}°（累計 ${recover.total}°）`)
+    },
+  },
+  // 起動ボタン出現時の揺れ（0px）と疲労スピリットのコア増減ボタン正位置検証
+  {
+    id: "activateAndCoreBtn", name: "21i 起動ボタン揺れなし＋疲労コアボタン正位置", motion: true,
+    board: () => ({
+      me: base({ reserve: 6, field: { spirits: [{ cardId: "SD06-005", cores: 3 }, { cardId: "SD06-001", cores: 2 }, { cardId: "SD06-001", cores: 2, isRested: true }], nexuses: [] } }),
+      opp: base({ field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      // メインステップで疲労したスピリットの .core-buttons が画面に対して正位置（カード回転 + ボタン回転 ≡ 0°）か確認
+      // スマホ（<=768px）はカード上に .core-buttons を出さず #card-dock でコア移動するため、PC幅でのみ検証する
+      if (c.A.defaultView.innerWidth > 768) {
+        const rested = c.A.querySelector("#my-spirits .card.rested")
+        const btns = rested?.querySelector(".core-buttons")
+        if (!rested || !btns) throw new Error(`疲労カード=${!!rested}, .core-buttons=${!!btns}`)
+        const ang = (el) => {
+          const tf = c.A.defaultView.getComputedStyle(el).transform
+          const m = tf && tf.match(/matrix\(([^)]+)\)/)
+          if (!m) return 0
+          const [a, b] = m[1].split(",").map(Number)
+          return Math.round(((Math.atan2(b, a) * 180) / Math.PI + 360) % 360)
+        }
+        const cardDeg = ang(rested)
+        const btnDeg = ang(btns)
+        const netDeg = (cardDeg + btnDeg) % 360
+        c.notes.push(`疲労カード角度=${cardDeg}° / コアボタン相対=${btnDeg}° / 画面上=${netDeg}°`)
+        if (netDeg !== 0) throw new Error(`疲労スピリットのコアボタンが傾いている: ${netDeg}°`)
+      }
+
+      const rec = startLayoutRecorder(c.A)
+      // アタックステップへ進み、未疲労スピリットでアタック → フラッシュで SD06-005 に起動ボタンが出る
+      await press(c.A, "アタックステップ", 300)
+      await clickSel(c.A, '#my-spirits .card:not(.rested)[data-card-id="SD06-001"]', 350)
+      await sleep(300)
+      c.notes.push(rec.stop("起動ボタン出現"))
+    },
+  },
+  // 対象なしマジック「使う」→エラー後に確認欄が残らないことの確認
+  {
+    id: "noTargetMagicCancel", name: "21j 対象なしマジック使用エラー後の復帰",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["BS01-118"], field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+      opp: base({ field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#hand .card[data-card-id="BS01-118"]', 250)
+      const mainBtn = [...c.A.querySelectorAll("#choice-options button, #card-dock button")].find((b) => vis(b) && b.textContent.includes("メイン効果を使う"))
+      if (!mainBtn) throw new Error("メイン効果を使うボタンが出ない")
+      mainBtn.click()
+      await sleep(500)
+      const optsVisible = vis(c.A.querySelector("#choice-options"))
+      const cancelVisible = vis(c.A.querySelector("#btn-cancel-target"))
+      c.notes.push(`エラー後: choice-options表示=${optsVisible}, cancel-target表示=${cancelVisible}`)
+      if (optsVisible) throw new Error("対象なしマジックのエラー後に確認欄が残っている")
+    },
+  },
+  // 手札戻し（BS22-033 ジャコウ・キャット）vs 破壊（BS14-010）の演出タイミング実測
+  {
+    id: "bounceVsDestroyTiming", name: "21k 手札戻し vs 破壊の演出タイミング実測", motion: true,
+    board: () => ({
+      me: base({ reserve: 12, hand: ["BS22-033", "BS14-010"], field: { spirits: [], nexuses: [] } }),
+      opp: base({ field: { spirits: [{ cardId: "SD06-001", cores: 2 }, { cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const measureSummonRemoval = async (cardId, vfxSel, label) => {
+        const t0 = performance.now()
+        let tLog = null, tVfx = null, tGone = null
+        const initCount = c.A.querySelectorAll("#opp-spirits .card:not(.leave-hold)").length
+        const initLogLen = c.A.querySelectorAll("#log-list > *").length
+        let watching = true
+        const poll = () => {
+          const now = Math.round(performance.now() - t0)
+          if (tLog === null && c.A.querySelectorAll("#log-list > *").length > initLogLen + 1) tLog = now
+          if (tVfx === null && c.A.querySelector(vfxSel)) tVfx = now
+          const curCards = c.A.querySelectorAll("#opp-spirits .card").length
+          if (tGone === null && curCards < initCount) tGone = now
+          if (watching) c.A.defaultView.requestAnimationFrame(poll)
+        }
+        c.A.defaultView.requestAnimationFrame(poll)
+        await play(c, cardId, "召喚")
+        await waitSel(c.A, '#choice-options .pay-sheet button[data-btn-role="primary"]', 2000).catch(() => {})
+        const sub = [...c.A.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((b) => vis(b) && !b.disabled)
+        if (sub) { sub.click(); await sleep(100) }
+        // 対象選択待ちが出たら最初の相手スピリットを選ぶ
+        await sleep(300)
+        const target = c.A.querySelector("#opp-spirits .card.targetable")
+        const tPick = target ? Math.round(performance.now() - t0) : null
+        if (target) target.click()
+        for (let i = 0; i < 60 && (tVfx === null || tGone === null); i++) await sleep(100)
+        await sleep(500)
+        watching = false
+        c.notes.push(`[${label}] pick=${tPick ?? "-"}ms log=${tLog ?? "-"}ms vfx=${tVfx ?? "-"}ms gone=${tGone ?? "-"}ms (vfx-pick=${tVfx != null && tPick != null ? tVfx - tPick : "-"}ms, gone-vfx=${tGone != null && tVfx != null ? tGone - tVfx : "-"}ms)`)
+      }
+      await measureSummonRemoval("BS22-033", ".pc-vfx-bounce-ripple", "手札戻し(BS22-033)")
+      await sleep(1200)
+      await measureSummonRemoval("BS14-010", ".pc-vfx-destroy-slash", "破壊(BS14-010)")
+    },
+  },
+  // Uトリガー結果演出 → ライフ減少の順に見えることの検証（#1114）
+  {
+    id: "uTriggerLifeOrder", name: "21l Uトリガー結果→ライフ減少の表示順", phase: "attack", motion: true,
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: "BS25-X03", cores: 3 }, { cardId: "SD06-001", cores: 1 }], nexuses: [] } }),
+      opp: base({ deck: ["SD06-001", "SD06-001", "SD06-001"], field: { spirits: [], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const t0 = performance.now()
+      let tUt = null, lifeAtUt = null, tLifeDrop = null, tLifeVfx = null
+      const readLife = () => c.A.querySelector("#opp-info .life")?.textContent?.trim() ?? ""
+      let watching = true
+      const poll = () => {
+        const now = Math.round(performance.now() - t0)
+        if (tUt === null && c.A.querySelector(".pc-vfx-ut-stage")) {
+          tUt = now
+          lifeAtUt = readLife()
+        }
+        if (tLifeDrop === null && readLife().includes("4")) tLifeDrop = now
+        if (tLifeVfx === null && c.A.querySelector(".pc-vfx-life-burst, .pc-vfx-life-num")) tLifeVfx = now
+        if (watching) c.A.defaultView.requestAnimationFrame(poll)
+      }
+      c.A.defaultView.requestAnimationFrame(poll)
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS25-X03"]', 200)
+      for (let i = 0; i < 70 && tLifeDrop === null; i++) await sleep(100)
+      await sleep(600)
+      watching = false
+      c.notes.push(`Uトリガー開始=${tUt ?? "-"}ms(相手ライフ=${lifeAtUt ?? "-"}) / ライフ減少表示=${tLifeDrop ?? "-"}ms / ライフVFX=${tLifeVfx ?? "-"}ms`)
+      if (tUt !== null && tLifeDrop !== null && tLifeDrop <= tUt + 500) {
+        throw new Error(`Uトリガー結果より先にライフが減った: ut=${tUt}ms, lifeDrop=${tLifeDrop}ms`)
+      }
+    },
+  },
+  // 相手・疲労・重疲労のカードで、ソウルコアの印がコアの数や BP に重なった（2026-12-13）。ソウルコアは1人1個なので、印だけを全部のカードに足して見る
+  {
+    id: "soulBadgeSpot", expectNoStateVfx: true, name: "21t ソウルコアの印が BP・コアの数・コストに重ならない（自分・相手 × 通常・疲労・重疲労）",
+    board: () => {
+      const field = () => ({ spirits: [{ cardId: FILL[0], cores: 3 }, { cardId: FILL[0], cores: 3, isRested: true }, { cardId: FILL[0], cores: 3 }, { cardId: FILL[2], cores: 3, braves: [BRAVE1], isRested: true }], nexuses: [] })
+      return { me: base({ field: field() }), opp: base({ field: field() }) }
+    },
+    run: async (c) => {
+      const rectsOf = (el) => { const r = c.A.createRange(); r.selectNodeContents(el); return [...r.getClientRects()].filter((x) => x.width > 0) }
+      const bad = []
+      for (const zone of ["#my-spirits", "#opp-spirits"]) {
+        const cards = [...c.A.querySelectorAll(`${zone} .card[data-card-id]`)]
+        cards[2].classList.add("rested", "heavy-rested")
+        for (const el of cards) el.appendChild(Object.assign(c.A.createElement("div"), { className: "soul-core-badge" }))
+        await sleep(700)
+        cards.forEach((el, i) => {
+          const b = el.querySelector(".soul-core-badge").getBoundingClientRect()
+          for (const part of el.querySelectorAll(".cores, .stat-bp, .cost-badge")) {
+            for (const r of part.className.includes("cost-badge") ? [part.getBoundingClientRect()] : rectsOf(part)) {
+              const w = Math.min(b.right, r.right) - Math.max(b.left, r.left), h = Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top)
+              if (w > 4 && h > 4) bad.push(`${zone}[${i}] ${part.className} に ${Math.round(w)}×${Math.round(h)}px`)
+            }
+          }
+        })
+      }
+      if (bad.length) throw new Error(`印が重なった：${bad.join("、")}`)
+      c.notes.push("印は BP・コアの数・コストに重なっていない OK")
+    },
+  },
+  // 複数シンボル（2〜3個）のスピリット・ネクサスで、シンボル列がコア数・Lv・BP に被った（#1283。PC のスピリット／スマホのネクサスで報告）
+  {
+    id: "multiSymbolCores", name: "21u 複数シンボル（2〜3個）のコア数がシンボルと被らない（自分・相手 × スピリット・ネクサス × 通常・疲労・重疲労）",
+    board: () => {
+      const field = () => ({
+        spirits: [
+          { cardId: "BS05-X19", cores: 3 }, // 聖皇ジークフリーデン（赤白2シンボル）
+          { cardId: "BS55-XX01", cores: 3 }, // 絶対なる幻龍神アマテラス・ドラゴン（赤3シンボル）
+          { cardId: "BS05-X19", cores: 3, isRested: true },
+          { cardId: "BS05-X19", cores: 3 },
+        ],
+        nexuses: [
+          { cardId: "BS14-075", cores: 2 }, // 焔竜の城塞都市（赤2シンボル）
+          { cardId: "BS13-072", cores: 2, isRested: true }, // 未完成の古代戦艦：羅針盤（青2シンボル）
+        ],
+      })
+      return { me: base({ field: field() }), opp: base({ field: field() }) }
+    },
+    run: async (c) => {
+      const rectsOf = (el) => { const r = c.A.createRange(); r.selectNodeContents(el); return [...r.getClientRects()].filter((x) => x.width > 0) }
+      const bad = []
+      for (const zone of ["#my-spirits", "#opp-spirits", "#my-nexuses", "#opp-nexuses"]) {
+        const cards = [...c.A.querySelectorAll(`${zone} .card[data-card-id]`)]
+        if (zone.endsWith("spirits")) cards[3].classList.add("rested", "heavy-rested")
+        await sleep(700)
+        cards.forEach((el, i) => {
+          const s = el.querySelector(".symbols")?.getBoundingClientRect()
+          if (!s) return
+          for (const part of el.querySelectorAll(".cores, .stat-lv, .stat-bp")) {
+            for (const r of rectsOf(part)) {
+              const w = Math.min(s.right, r.right) - Math.max(s.left, r.left), h = Math.min(s.bottom, r.bottom) - Math.max(s.top, r.top)
+              if (w > 2 && h > 2) bad.push(`${zone}[${i}] ${part.className} に ${Math.round(w)}×${Math.round(h)}px`)
+            }
+          }
+        })
+      }
+      if (bad.length) throw new Error(`シンボルが重なった：${bad.join("、")}`)
+      c.notes.push("シンボルはコア数・Lv・BP に重なっていない OK")
+    },
+  },
+  // §8.4 ソウルコアUI（各所の画像印・自動支払い不使用の注意・手動支払い別札）
+  {
+    id: "soulCoreUi", name: "21m ソウルコアUI（画像印・自動不使用注意・手動別札）",
+    board: () => ({
+      // リザーブ4（通常3＋ソウル1）＋場1（通常1）＝通常4・合計5。手札 SD06-005 はコスト5・赤1軽減→実効コスト4＋維持1＝計5でソウルコア必須
+      me: base({ reserve: 4, soulCore: "reserve", hand: ["SD06-005"], field: { spirits: [{ cardId: "SD06-001", cores: 1 }], nexuses: [] } }),
+      opp: base({ trashCores: 2, soulCore: "trash", field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      // 1) メインステップ：自分リザーブ・相手トラッシュにソウルコア画像印があること、PC幅ならスピリットにソウルコア移動ボタンがあること
+      const oppTrashImg = c.A.querySelector("#mat-trash-opp .soul-core-inline, #opp-info .soul-core-inline")
+      const myResImg = c.A.querySelector("#mat-reserve-self .soul-core-inline, #my-info .soul-core-inline")
+      // PC のリザーブはコアの並びの最後の1個がソウルコアで、数の横には出さない
+      if (!isMobile(c)) {
+        const row = [...c.A.querySelectorAll("#mat-reserve-self .mat-cores img")].map((i) => i.alt)
+        const head = c.A.querySelector("#mat-reserve-self .mat-head-soul")
+        if (row.length !== 4 || row.filter((a) => a === "[ソウルコア]").length !== 1 || row[3] !== "[ソウルコア]") throw new Error(`リザーブの並びが違う: ${JSON.stringify(row)}`)
+        if (head && vis(head)) throw new Error("リザーブの数の横にもソウルコアの印が出ている")
+      } else if (!vis(c.A.querySelector("#mat-reserve-self .mat-head-soul"))) throw new Error("スマホのリザーブにソウルコアの印が見えない")
+      if (!myResImg || !oppTrashImg) throw new Error(`ソウルコア画像印が足りない: myRes=${!!myResImg}, oppTrash=${!!oppTrashImg}`)
+      if (c.A.defaultView.innerWidth > 768) {
+        const moveSoulImg = c.A.querySelector('#my-spirits .core-buttons button[data-core="add-soul"] img.soul-core-inline')
+        if (!moveSoulImg) throw new Error("メインステップのソウルコア移動ボタンに画像がない")
+      }
+      // 2) 手札 SD06-005 をクリック → スマホは #card-dock の召喚ボタンを押す → 通常コア不足＋ソウルコア可の注意表示とリザーブソウルコア別札が出る
+      await clickSel(c.A, '#hand .card[data-card-id="SD06-005"]', 300)
+      const dockSummon = [...c.A.querySelectorAll("#card-dock button")].find((b) => vis(b) && b.textContent.includes("召喚"))
+      if (dockSummon) {
+        dockSummon.click()
+        await sleep(300)
+      }
+      const warn = c.A.querySelector("#choice-options .pay-soul-slot.warn")
+      const chip = c.A.querySelector('#choice-options .pay-soul-chip[data-ps="soul-res"]')
+      if (!warn || warn.hidden) throw new Error("通常コア不足時のソウルコア注意表示が出ていない")
+      if (!chip) throw new Error("支払いシートにリザーブのソウルコア別札が出ていない")
+      // 3) 別札クリックで選択状態に切り替わること
+      chip.click()
+      await sleep(200)
+      const selectedChip = c.A.querySelector('#choice-options .pay-soul-chip.selected[data-ps="soul-res"]')
+      if (!selectedChip) throw new Error("リザーブのソウルコア別札が選択状態にならない")
+      c.notes.push("ソウルコア画像印・自動不使用注意・手動別札トグル OK")
+    },
+  },
+  // トップ画面の「オンライン N」を /api/lobby?ref=... の返事から表示する確認
+  {
+    id: "lobbyOnline", name: "21n トップ画面のオンライン数（/api/lobby?ref= から表示）",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      // 対戦からの自動再接続を切ってトップ画面（#lobby）へ遷移し、読み込み完了を待つ
+      c.A.defaultView.sessionStorage.clear()
+      c.A.defaultView.localStorage.clear()
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("トップ画面の読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/"
+      })
+      const win = frame.contentWindow
+      const doc = frame.contentDocument
+      // 実際の /api/lobby リクエストを観測し、ref= が付いているか＆サーバーが online を返すか確認
+      const origFetch = win.fetch.bind(win)
+      let seenUrl = ""
+      let serverOnline = undefined
+      let fetchCount = 0
+      win.fetch = async (input, init) => {
+        const url = typeof input === "string" ? input : input?.url ?? ""
+        const res = await origFetch(input, init)
+        if (url.startsWith("/api/lobby")) {
+          fetchCount++
+          const data = await res.clone().json()
+          serverOnline = data.online
+          seenUrl = url
+        }
+        return res
+      }
+      // 1回目の /api/lobby ポーリングを待つ
+      for (let i = 0; i < 40 && fetchCount < 1; i++) await sleep(150)
+      if (!seenUrl || !seenUrl.includes("?ref=")) throw new Error(`/api/lobby に ?ref= が付いていない: ${seenUrl}`)
+      const el = doc.getElementById("online-count")
+      if (!el) throw new Error("#online-count が見つからない")
+      if (typeof serverOnline === "number") {
+        await sleep(200)
+        if (el.classList.contains("hidden") || !el.textContent?.includes(`オンライン ${serverOnline}`)) {
+          throw new Error(`サーバーの online=${serverOnline} が表示されていない: ${el.textContent}`)
+        }
+        c.notes.push(`実サーバー /api/lobby?ref=... で online=${serverOnline} を表示確認 OK`)
+      } else {
+        throw new Error(`サーバーが online を返していない: ${seenUrl}`)
+      }
+    },
+  },
+  // #1277・#1281：AI対戦の開始ボタン2つ（デッキ選んで／ランダム）とデッキ名表示・編見出し
+  {
+    id: "aiDeckRandomEra", name: "21s AI対戦の開始ボタン2つとデッキ名表示",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      c.A.defaultView.sessionStorage.clear()
+      c.A.defaultView.localStorage.clear()
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("トップ画面の読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 40 && doc.querySelectorAll("#ai-deck-random-range option").length < 13; i++) await sleep(150)
+      const range = doc.getElementById("ai-deck-random-range")
+      if (!range || range.options.length !== 13) throw new Error(`範囲セレクトの選択肢が13でない: ${range?.options.length}`)
+      // 開始ボタンは2つ：選んだデッキで開始／範囲から抽選して開始
+      const startBtn = doc.getElementById("start-ai-btn")
+      const randomBtn = doc.getElementById("ai-random-start-btn")
+      if (!startBtn?.textContent.includes("デッキ選んで対戦する")) throw new Error(`選んで対戦ボタンが無い: ${startBtn?.textContent}`)
+      if (!randomBtn?.textContent.includes("ランダム対戦する")) throw new Error(`ランダム対戦ボタンが無い: ${randomBtn?.textContent}`)
+      if (doc.getElementById("ai-deck-random-btn")) throw new Error("旧トグルボタンが残っている")
+      // AIデッキ欄は名前が先頭で、編バッジが無く、名前が省略表示になっていない
+      const trigger = doc.getElementById("ai-deck-visual-btn")
+      if (trigger && vis(trigger)) {
+        const nameEl = trigger.querySelector(".ai-deck-name")
+        if (!nameEl?.textContent) throw new Error("AIデッキ名が表示されていない")
+        if (trigger.querySelector(".ai-deck-era, .deck-case-era")) throw new Error("AIデッキ欄に編バッジが残っている")
+        const firstText = [...trigger.children].find((el) => el.textContent.trim())?.textContent.trim()
+        if (firstText !== nameEl.textContent.trim()) throw new Error(`デッキ名が先頭でない: ${trigger.textContent}`)
+        const nameStyle = doc.defaultView.getComputedStyle(nameEl)
+        if (nameStyle.whiteSpace === "nowrap" || nameStyle.textOverflow === "ellipsis") throw new Error("デッキ名が省略表示になっている")
+        if (nameEl.scrollWidth > nameEl.clientWidth + 1) throw new Error(`デッキ名が欄からはみ出している: ${nameEl.scrollWidth}/${nameEl.clientWidth}`)
+        c.notes.push(`AIデッキ名「${nameEl.textContent}」が先頭・折り返し表示 OK`)
+        // デッキ選択モーダル：編見出しでの区分けは残し、ケースの編バッジは無い
+        trigger.click()
+        await sleep(400)
+        const headings = [...doc.querySelectorAll(".dp-era-heading")].filter(vis)
+        const badges = [...doc.querySelectorAll(".deck-case-era")].filter(vis)
+        if (headings.length === 0) throw new Error("デッキ選択モーダルに環境区分の見出しが無い")
+        if (badges.length !== 0) throw new Error(`デッキケースに編バッジが残っている: ${badges.length}件`)
+        c.notes.push(`環境区分の見出し${headings.length}件・ケースの編バッジなし OK`)
+        doc.querySelector(".dp-close")?.click()
+        await sleep(300)
+      }
+      // スマホではAI対戦欄までスクロールして撮る
+      if (doc.defaultView.innerWidth < 900) doc.querySelector(".mode-ai")?.scrollIntoView()
+      await sleep(200)
+      c.notes.push("AI対戦の開始ボタン2つ（範囲13択）OK")
+    },
+  },
+  // #1285：ランダム対戦の範囲指定（選択したデッキだけを相手にする／候補件数／保存）
+  {
+    id: "aiDeckRandomScope", name: "21v ランダム対戦の範囲指定（選択したデッキだけを相手にする・候補件数）",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      const win = c.A.defaultView
+      win.sessionStorage.clear()
+      win.localStorage.clear()
+      // マイデッキ1つ（40枚）と、保存済みの範囲指定（選択デッキだけ ON、候補は自作＋SD02）を仕込む
+      win.localStorage.setItem("bsweb:decks", JSON.stringify([
+        { name: "範囲テスト", cards: { "BS01-001": 40 }, updatedAt: "2026-12-15T00:00:00.000Z" },
+      ]))
+      win.localStorage.setItem("bsweb:aiRandomScope", JSON.stringify({
+        selectedOnly: true, selectedValues: ["custom:範囲テスト", "sd02"], rangeValue: "all",
+      }))
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("トップ画面の読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 40 && !doc.getElementById("ai-deck-random-count")?.textContent; i++) await sleep(150)
+      const selectedOnly = doc.getElementById("ai-random-selected-only")
+      const range = doc.getElementById("ai-deck-random-range")
+      const count = doc.getElementById("ai-deck-random-count")
+      const pickBtn = doc.getElementById("ai-random-pick-btn")
+      if (!selectedOnly?.checked) throw new Error("保存した「選択したデッキだけ」が復元されていない")
+      if (count.textContent !== "候補 2件") throw new Error(`選択デッキだけの候補件数が2でない: ${count.textContent}`)
+      if (!range.disabled) throw new Error("選択デッキだけのときに編範囲セレクトが無効化されていない")
+      if (doc.getElementById("ai-random-exclude-starters") || doc.getElementById("ai-random-exclude-sd")) {
+        throw new Error("構築済み・SDの除外チェックが残っている")
+      }
+      if (!pickBtn.textContent.includes("2件選択中")) throw new Error(`選択件数表示が無い: ${pickBtn.textContent}`)
+      c.notes.push("保存復元・候補2件・編範囲の無効化 OK")
+      // 候補選択モーダル：選択中の2件に印が付き、クリックで切り替わる
+      pickBtn.click()
+      await sleep(400)
+      const marked = [...doc.querySelectorAll(".deck-case .deck-case-check")].filter(vis)
+      if (marked.length !== 2) throw new Error(`候補の印が2件でない: ${marked.length}`)
+      // ヘッダーの3ボタンが潰れて縦長になっていないこと（#1290。スマホで文字が縦に並んでいた）
+      const headBtns = [...doc.querySelectorAll(".dp-head-actions button")].filter(vis)
+      if (headBtns.length !== 3) throw new Error(`ヘッダーボタンが3つでない: ${headBtns.length}`)
+      for (const b of headBtns) {
+        const r = b.getBoundingClientRect()
+        if (r.height > 48 || r.width < r.height * 1.5) {
+          throw new Error(`ヘッダーボタンが縦長: ${b.textContent} ${Math.round(r.width)}×${Math.round(r.height)}`)
+        }
+      }
+      c.notes.push("候補モーダルのヘッダーボタンが横書きで収まる OK")
+      const sjCase = doc.querySelector('.deck-case[data-deck-value="sj13_robo"] .deck-case-select')
+      if (!sjCase) throw new Error("構築済み（SJ13）のケースが候補選択に出ていない")
+      sjCase.click()
+      await sleep(300)
+      if (!doc.querySelector(".dp-title")?.textContent.includes("3件選択中")) {
+        throw new Error(`クリックで候補が増えていない: ${doc.querySelector(".dp-title")?.textContent}`)
+      }
+      doc.querySelector(".dp-close")?.click()
+      await sleep(300)
+      if (count.textContent !== "候補 3件") throw new Error(`候補追加後の件数が3でない: ${count.textContent}`)
+      const saved = JSON.parse(win.localStorage.getItem("bsweb:aiRandomScope"))
+      if (!saved.selectedValues.includes("sj13_robo")) throw new Error("選択デッキが保存されていない")
+      c.notes.push("候補モーダルの印・追加・保存 OK")
+      // トグルを切ると編範囲（全区分）の候補に戻る
+      selectedOnly.click()
+      await sleep(200)
+      if (range.disabled) throw new Error("トグルOFFで編範囲セレクトが有効になっていない")
+      if (count.textContent === "候補 3件") throw new Error(`トグルOFFでも候補が選択集合のまま: ${count.textContent}`)
+      // トグルを有効にするとデッキ棚のウィンドウが出て、そこでチェックを付けられる
+      selectedOnly.click()
+      await sleep(400)
+      const backdrop = doc.getElementById("pc-deck-picker-backdrop")
+      if (!backdrop || backdrop.classList.contains("hidden")) {
+        throw new Error("トグルを有効にしてもデッキ棚のウィンドウが出ていない")
+      }
+      if (!doc.querySelector(".dp-title")?.textContent.includes("3件選択中")) {
+        throw new Error(`棚の選択件数が3でない: ${doc.querySelector(".dp-title")?.textContent}`)
+      }
+      doc.querySelector(".dp-close")?.click()
+      await sleep(300)
+      if (count.textContent !== "候補 3件") throw new Error(`再度有効化後の候補件数が3でない: ${count.textContent}`)
+      c.notes.push("トグルOFFで編範囲に戻る・有効化で棚が開く OK")
+      // 撮影用に候補選択モーダルを開いた状態で終わる（ヘッダーボタンの見た目確認。#1290）
+      pickBtn.click()
+      await sleep(400)
+    },
+  },
+  // #1277：魂交換ボタン（ソウルコア画像＋交換）と Lv 表示の色
+  {
+    id: "soulSwapLvColor", expectNoStateVfx: true, name: "21t 魂交換ボタンとLv表示の色",
+    board: () => ({
+      me: base({
+        reserve: 5, soulCore: "reserve", hand: [],
+        field: { spirits: [{ cardId: "BS10-X01", cores: 10 }, { cardId: "BS16-003", cores: 5 }, { cardId: "SD06-001", cores: 1 }], nexuses: [] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      // Lv4（BS10-X01 コア10）と Lv3（BS16-003 コア5）の色クラス
+      const lv4 = c.A.querySelector('#my-spirits .card[data-card-id="BS10-X01"] .stat-lv')
+      const lv3 = c.A.querySelector('#my-spirits .card[data-card-id="BS16-003"] .stat-lv')
+      if (!lv4?.classList.contains("lv-color-4")) throw new Error(`Lv4表示に lv-color-4 が無い: ${lv4?.className}`)
+      if (!lv3?.classList.contains("lv-color-3")) throw new Error(`Lv3表示に lv-color-3 が無い: ${lv3?.className}`)
+      // ソウルコアを載せて魂交換ボタンを出す
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SD06-001"]', 350)
+      await clickSel(c.A, '#card-dock button[title="リザーブの[ソウルコア]をこの個体に置く"], #my-spirits button[data-core="add-soul"]', 450)
+      // スマホはドックに出る（ドックでも画像が落ちないこと）。置いた直後のドックが閉じていたら押し直す
+      if (isMobile(c) && ![...c.A.querySelectorAll("#card-dock button")].some((b) => vis(b) && b.textContent.includes("交換"))) {
+        await clickSel(c.A, '#my-spirits .card[data-card-id="SD06-001"]', 350)
+      }
+      const swap = [...c.A.querySelectorAll(".soul-swap-badge, #card-dock button")].find((b) => vis(b) && b.textContent.includes("交換"))
+      if (!swap) throw new Error("魂交換ボタンが出ていない")
+      if (!swap.querySelector("img.soul-core-inline")) throw new Error("魂交換ボタンにソウルコア画像が無い")
+      c.notes.push("魂交換ボタン（画像＋交換）・Lv色クラス OK")
+    },
+  },
+  // F8（BS31-088-2）：トラッシュからソウルコアで召喚できるカードがある場面（枚数印＋一覧の召喚ボタン）
+  {
+    id: "trashSummonable", name: "21o トラッシュ召喚可能（枚数印＋一覧の召喚ボタン）",
+    board: () => ({
+      me: base({
+        reserve: 5,
+        soulCore: "reserve",
+        trashCards: ["BS31-023", "BS01-002"],
+        field: { spirits: spirits(2, 0, 2), nexuses: [{ cardId: "BS31-088", cores: 1 }] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const matTrash = c.A.querySelector("#mat-trash-self.usable")
+      if (!matTrash) throw new Error("#mat-trash-self に .usable 印が付いていない")
+      await clickSel(c.A, "#mat-trash-self", 350)
+      await waitSel(c.A, "#trash-content .trash-summon-btn")
+      const btns = [...c.A.querySelectorAll("#trash-content .trash-summon-btn")].filter(vis)
+      if (btns.length !== 1) throw new Error(`召喚ボタンの数が1ではない: ${btns.length}`)
+      const cardId = btns[0].closest(".trash-card-item")?.querySelector(".card")?.dataset.cardId
+      if (cardId !== "BS31-023") throw new Error(`召喚ボタンの対象が違う: ${cardId}`)
+      if (isMobile(c)) {
+        const h = btns[0].getBoundingClientRect().height
+        if (h < 44) throw new Error(`スマホの召喚ボタンが44px未満: ${Math.round(h)}px`)
+      }
+      c.notes.push("トラッシュ枚数印・召喚対象のみ召喚ボタン表示 OK")
+    },
+  },
+  // F8（BS31-088-2）：ソウルコア必須の支払いでソウルコアを外した状態（支払う／次へボタンが押せない）
+  {
+    id: "soulCorePayRequired", name: "21p ソウルコア必須の支払い（ソウルコアを外すと確定不可）",
+    board: () => ({
+      me: base({
+        reserve: 5,
+        soulCore: "reserve",
+        trashCards: ["BS31-023", "BS01-002"],
+        field: { spirits: spirits(2, 0, 2), nexuses: [{ cardId: "BS31-088", cores: 1 }] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#mat-trash-self", 350)
+      await waitSel(c.A, "#trash-content .trash-summon-btn")
+      await clickSel(c.A, "#trash-content .trash-summon-btn", 400)
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      // 初期状態ではリザーブのソウルコアが選択済みで次へが押せる
+      const chipOn = c.A.querySelector('#choice-options .pay-soul-chip.selected[data-ps="soul-res"]')
+      if (!chipOn) throw new Error("初期状態でソウルコア札が選択されていない")
+      const nextBefore = c.A.querySelector('#choice-options [data-ps="next"]')
+      if (!nextBefore || nextBefore.disabled) throw new Error("ソウルコア選択中に次へボタンが押せない")
+      // ソウルコアを外し、通常コアでコスト満額を埋めてもソウルコア必須で押せないことを確認
+      chipOn.click()
+      await sleep(250)
+      const resPlus = c.A.querySelector('#choice-options [data-ps="res+"]')
+      if (resPlus && !resPlus.disabled) {
+        resPlus.click()
+        await sleep(250)
+      }
+      const nextAfter = c.A.querySelector('#choice-options [data-ps="next"]')
+      if (!nextAfter || !nextAfter.disabled) throw new Error("ソウルコアを外したのに次へボタンが押せてしまう")
+      const warn = c.A.querySelector("#choice-options .pay-soul-slot.warn")
+      if (!warn || !warn.textContent?.includes("ソウルコア")) throw new Error("ソウルコア必須の警告が出ていない")
+      c.notes.push("ソウルコア必須：外すと次へボタン無効＋警告表示 OK")
+    },
+  },
+  // ＋でコアを足すとボタンの中身だけを差し替えるので、ソウルコアの画像が落ちてただの「＋」になっていた（2026-12-13 今関さん報告）
+  {
+    id: "soulCoreButtonImage", expectNoStateVfx: true, name: "21r コアの＋を押してもソウルコアのボタンの画像が残る",
+    board: () => ({
+      me: base({ reserve: 5, soulCore: "reserve", hand: [], field: { spirits: [{ cardId: "SD06-001", cores: 1 }], nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      // スマホは場のカードにボタンを付けず、押したときの欄に出す
+      if (isMobile(c)) { c.notes.push("スマホは場のカードにコアのボタンが無いので対象外"); return }
+      for (const zone of ["#my-spirits", "#my-nexuses"]) {
+        const btn = (core) => c.A.querySelector(`${zone} [data-core="${core}"]`)
+        const check = (core, when) => { if (!btn(core)?.querySelector("img.soul-core-inline")) throw new Error(`${zone} ${when}：ソウルコアの画像が無い`) }
+        check("add-soul", "＋の前")
+        btn("add").click()
+        await sleep(500)
+        check("add-soul", "＋の後")
+        btn("add-soul").click()
+        await sleep(500)
+        check("remove-soul", "ソウルコアを置いた後")
+        btn("remove").click()
+        await sleep(500)
+        check("remove-soul", "−の後")
+        btn("remove-soul").click()
+        await sleep(500)
+        check("add-soul", "ソウルコアを戻した後")
+      }
+      c.notes.push("＋／−の後もソウルコアの画像が残る OK")
+    },
+  },
+  // 必要数まで取るとソウルコアの札が消え、置くコアの段では札を押すと「2／1」にはみ出して召喚できなかった（2026-12-13）
+  {
+    id: "soulChipSwap", expectNoStateVfx: true, name: "21s 支払いの満額でもソウルコアの札が残り、押すと普通のコアと入れ替わる",
+    board: () => ({
+      me: base({ reserve: 9, soulCore: "reserve", hand: ["SD06-005"], field: { spirits: [{ cardId: "SD06-001", cores: 1 }], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const q = (s) => c.A.querySelector(`#choice-options ${s}`)
+      const tap = async (s) => { const b = q(s); if (!b || b.disabled) throw new Error(`押せない: ${s}`); b.click(); await sleep(200) }
+      const expect = (text, when) => { const now = q(".pay-sheet").textContent.replace(/\s+/g, ""); if (!now.includes(text)) throw new Error(`${when}：「${text}」のはずが ${now.slice(0, 80)}`) }
+      const payMode = c.A.querySelector("#btn-pay-mode")
+      if (payMode.textContent.includes("自動")) { payMode.click(); await sleep(200) }
+      // 場のカードに載ったソウルコア（PC だけ。スマホは場のカードのコアのボタンが無い）
+      const onField = !isMobile(c)
+      if (onField) { c.A.querySelector('#my-spirits [data-core="add-soul"]').click(); await sleep(500) }
+      await play(c, "SD06-005", "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      const soul = () => (onField ? c.A.querySelector("#my-spirits [data-soulpay]") : q(".pay-soul-chip"))
+      const tapSoul = async (when) => { if (!soul()) throw new Error(`${when}：ソウルコアの札が無い`); soul().click(); await sleep(200) }
+      for (let i = 0; i < 4; i++) await tap('[data-ps="res+"]')
+      expect("支払い4／4", "コストを満額まで取った")
+      await tapSoul("コストの満額")
+      expect("支払い4／4", "札を押した後")
+      expect("リザーブ3／", "札を押した後")
+      await tapSoul("選択中")
+      await tap('[data-ps="res+"]')
+      await tap('[data-ps="next"]')
+      await tap('[data-ps="res+"]')
+      await tap('[data-ps="res+"]')
+      await tapSoul("置くコアを2個取った後")
+      // 場のソウルコアは置く数に足される。リザーブのソウルコアを置くときは数が決まるので、入れ替わる
+      expect(onField ? "置くコア3" : "リザーブ1／", "置くコアの札を押した後")
+      await tap('[data-ps="confirm"], [data-ps="submit"], [data-ps="ok"], .primary, [data-btn-role="primary"]')
+      await sleep(1200)
+      const placed = c.A.querySelector('#my-spirits .card[data-card-id="SD06-005"]')
+      if (!placed) throw new Error("召喚できていない")
+      if (!placed.querySelector(".soul-core-badge")) throw new Error("召喚したスピリットにソウルコアが置かれていない")
+      c.notes.push(`満額で札が残る・入れ替わる・置くコアに使って召喚 OK（${onField ? "場のカードのソウルコア" : "リザーブのソウルコア"}）：${placed.querySelector(".cores")?.textContent ?? ""}`)
+    },
+  },
+  {
+    id: "soulPayCostStageAuto", expectNoStateVfx: true, name: "21u 自動払いでも、ソウルコアで払うと効果が出るカードは①から開く（#1489 月下の起導士ミオ）",
+    board: () => ({
+      me: base({ reserve: 9, soulCore: "reserve", hand: ["BS34-CP05"], burst: "BS32-080" }),
+      opp: base({ field: { spirits: [{ cardId: "BS31-003", cores: 1 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const q = (s) => c.A.querySelector(`#choice-options ${s}`)
+      const payMode = c.A.querySelector("#btn-pay-mode")
+      if (!payMode.textContent.includes("自動")) { payMode.click(); await sleep(200) }
+      await play(c, "BS34-CP05", "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      if (!q('[data-ps="next"]')) throw new Error(`①（コスト段）から開いていない：${q(".pay-sheet").textContent.replace(/\s+/g, "").slice(0, 80)}`)
+      const chip = q(".pay-soul-chip")
+      if (!chip) throw new Error("①にソウルコアの札が無い")
+      c.notes.push(`自動払いで①から開き、ソウルコアの札を選べる：${q(".pay-sheet").textContent.replace(/\s+/g, "").slice(0, 60)}`)
+    },
+  },
+  // 【連刃】2体目のブロッカー選択（PendingChoice.renjinSecondBlocker）
+  {
+    id: "renjinSecondBlocker", name: "21q 【連刃】2体目のブロッカー選択", turn: "opp", phase: "main",
+    board: () => ({
+      me: base({
+        reserve: 4, hand: [],
+        field: { spirits: [{ cardId: "BS01-002", cores: 1 }, { cardId: "BS02-040", cores: 1 }], nexuses: [] },
+      }),
+      opp: base({
+        reserve: 4, soulCore: "reserve", hand: [],
+        field: { spirits: [{ cardId: "BS31-X01", cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      // B（相手役）が BS31-X01 にソウルコアを載せてアタックし、【連刃】を発揮する
+      await clickSel(c.B, '#my-spirits .card[data-card-id="BS31-X01"]', 350)
+      // スマホのドックではラベルを文字だけで写すとソウルコア画像が落ちてただの「＋」になる（再発防止）
+      const dockSoul = c.B.querySelector('#card-dock button[title="リザーブの[ソウルコア]をこの個体に置く"]')
+      if (dockSoul && vis(dockSoul) && !dockSoul.querySelector("img.soul-core-inline")) throw new Error("ドックのソウルコア置きボタンに画像が無い")
+      await clickSel(c.B, '#card-dock button[title="リザーブの[ソウルコア]をこの個体に置く"], #my-spirits button[data-core="add-soul"]', 350)
+      const dockClose = c.B.querySelector("#card-dock-close")
+      if (dockClose && vis(dockClose)) { dockClose.click(); await sleep(250) }
+      await press(c.B, "アタックステップへ", 400)
+      await clickSel(c.B, '#my-spirits .card[data-card-id="BS31-X01"]', 350)
+      await pressOpt(c.B, "アタック", 500)
+      // 【連刃】の誘発順・発揮確認をすべて承諾する
+      await waitSel(c.B, "#choice-options button")
+      for (let i = 0; i < 4; i++) {
+        const b = [...c.B.querySelectorAll("#choice-options button:not([data-skip-choice])")]
+          .find((el) => vis(el) && !/しない|やめる|見送/.test(el.textContent || ""))
+        if (!b) break
+        b.click()
+        await sleep(500)
+      }
+      await pressOpt(c.A, "パス", 400)
+      await pressOpt(c.B, "パス", 400)
+      // A（防御側）が1体目（BS01-002）でブロック宣言 → 2体目（BS02-040）を選ぶ待ちが開く
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS01-002"].usable')
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS01-002"].usable', 400)
+      await waitSel(c.A, "#choice-options .target-choice-note")
+      const skipBtn = c.A.querySelector('#choice-options button[data-skip-choice]')
+      if (!skipBtn || !vis(skipBtn) || !skipBtn.textContent?.includes("1体でブロックする")) {
+        throw new Error("「1体でブロックする」ボタンが出ていない")
+      }
+      if (isMobile(c) && skipBtn.getBoundingClientRect().height < 44) {
+        throw new Error(`スマホの「1体でブロックする」ボタンが44px未満: ${Math.round(skipBtn.getBoundingClientRect().height)}px`)
+      }
+      const cand = c.A.querySelector('#my-spirits .card[data-card-id="BS02-040"].targetable')
+      if (!cand) throw new Error("2体目の候補（BS02-040）が targetable になっていない")
+      c.notes.push("【連刃】2体目選択・1体でブロックするボタン OK")
+    },
+  },
+  // BS31-004-1 ブロッカーの指定（アタック側：PendingChoice.blockerDesignate）
+  {
+    id: "blockerDesignate", name: "21r ブロッカーの指定（アタック側）", turn: "me", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4, hand: [],
+        field: { spirits: [{ cardId: "BS31-004", cores: 1 }, { cardId: "BS31-005", cores: 1 }], nexuses: [] },
+      }),
+      opp: base({
+        reserve: 4, hand: [],
+        field: {
+          spirits: [{ cardId: "BS01-002", cores: 1 }, { cardId: "BS02-040", cores: 1 }],
+          ultimates: [{ cardId: "BS24-058", cores: 3, isRested: true }],
+          nexuses: [],
+        },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS31-005"]', 350)
+      await pressOpt(c.A, "アタック", 500)
+      await pressOpt(c.B, "パス", 400)
+      await pressOpt(c.A, "パス", 400)
+      await waitSel(c.A, "#choice-options .target-choice-note")
+      const skipBtn = c.A.querySelector('#choice-options button[data-skip-choice]')
+      if (!skipBtn || !vis(skipBtn) || !skipBtn.textContent?.includes("指定しない")) {
+        throw new Error("「指定しない」ボタンが出ていない")
+      }
+      if (isMobile(c) && skipBtn.getBoundingClientRect().height < 44) {
+        throw new Error(`スマホの「指定しない」ボタンが44px未満: ${Math.round(skipBtn.getBoundingClientRect().height)}px`)
+      }
+      if (!c.A.querySelector('#opp-spirits .card[data-card-id="BS24-058"].targetable')) {
+        throw new Error("疲労状態の相手アルティメットが指定候補になっていない")
+      }
+      if (c.A.querySelector('#opp-spirits .card[data-card-id="BS02-040"].targetable')) {
+        throw new Error("装甲：赤持ちが指定候補に入ってしまっている")
+      }
+      c.notes.push("ブロッカー指定（アタック側）：候補強調＋指定しないボタン OK")
+    },
+  },
+  // BS31-004-1 ブロッカー指定済み（防御側：battle.designatedBlockerIds）
+  {
+    id: "blockerDesignatedDefend", name: "21s ブロッカー指定済み（防御側の画面）", turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4, hand: [],
+        field: {
+          spirits: [{ cardId: "BS01-002", cores: 1 }],
+          ultimates: [{ cardId: "BS24-058", cores: 3, isRested: true }],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        reserve: 4, hand: [],
+        field: { spirits: [{ cardId: "BS31-004", cores: 1 }, { cardId: "BS31-005", cores: 1 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#my-spirits .card[data-card-id="BS31-005"]', 350)
+      await pressOpt(c.B, "アタック", 500)
+      await pressOpt(c.A, "パス", 400)
+      await pressOpt(c.B, "パス", 400)
+      await waitSel(c.B, '#opp-spirits .card[data-card-id="BS24-058"].targetable')
+      await clickSel(c.B, '#opp-spirits .card[data-card-id="BS24-058"].targetable', 500)
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS24-058"].designated-blocker')
+      const desig = c.A.querySelector('#my-spirits .card[data-card-id="BS24-058"]')
+      const other = c.A.querySelector('#my-spirits .card[data-card-id="BS01-002"]')
+      if (!desig?.classList.contains("usable")) throw new Error("指定されたアルティメットがブロック可能（usable）になっていない")
+      if (!other?.classList.contains("block-locked") || other.classList.contains("usable")) {
+        throw new Error("指定外のスピリットがブロック不可表示になっていない")
+      }
+      if (vis(c.A.querySelector("#btn-take-life"))) throw new Error("ブロッカー指定中なのに「ライフで受ける」が出ている")
+      c.notes.push("ブロッカー指定済み（防御側）：指定印・指定外ロック・ライフ受け非表示 OK")
+    },
+  },
+  // BS32 u09（N3 magicAs）：手札の雪ガール（BS32-040）をメインステップで押したとき、召喚とマジック使用の両方が選べる
+  {
+    id: "magicAsHand",
+    name: "BS32-040 雪ガール（召喚＋マジック使用の両ボタン）",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["BS32-040", "BS32-042", GRIP], field: { spirits: spirits(3, 0, 2), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const handBefore = c.A.querySelector("#hand")?.getBoundingClientRect().top ?? 0
+      const fieldBefore = c.A.querySelector("#my-spirits")?.getBoundingClientRect().top ?? 0
+      await clickSel(c.A, '#hand .card[data-card-id="BS32-040"]', 500)
+      if (isMobile(c)) {
+        await waitSel(c.A, "#card-dock-buttons button")
+        const btns = [...c.A.querySelectorAll("#card-dock-buttons button")].filter(vis)
+        const labels = btns.map((b) => (b.textContent || "").trim())
+        if (!labels.some((l) => l.includes("召喚"))) throw new Error(`スマホドックに「召喚」が無い: ${labels.join(", ")}`)
+        if (!labels.some((l) => l.includes("マジック"))) throw new Error(`スマホドックに「マジックとして使う」が無い: ${labels.join(", ")}`)
+        for (const b of btns) {
+          const h = b.getBoundingClientRect().height
+          if (h < 44) throw new Error(`スマホドックボタンの高さが44px未満: ${b.textContent}=${h}px`)
+        }
+        const handAfter = c.A.querySelector("#hand")?.getBoundingClientRect().top ?? 0
+        const fieldAfter = c.A.querySelector("#my-spirits")?.getBoundingClientRect().top ?? 0
+        if (Math.abs(handAfter - handBefore) > 1 || Math.abs(fieldAfter - fieldBefore) > 1) {
+          throw new Error(`手札・場の位置がずれた: hand=${handBefore}->${handAfter}, field=${fieldBefore}->${fieldAfter}`)
+        }
+        c.notes.push(`スマホドック2ボタン OK（${labels.join(" / ")}、高さ>=44px、手札・場ずれ無し）`)
+      } else {
+        await find(c.A, "召喚する")
+        await find(c.A, "マジックとして使う")
+        c.notes.push("PC確認欄：召喚する / マジックとして使う OK")
+      }
+    },
+  },
+  // ---- #1062 PC・スマホ 場のカードの zoom と top 測定（a: 手札1→0枚, b: 相手召喚, c: ステップ移行, d: ターン移行） ----
+  {
+    id: "m1062a", name: "#1062 (a) 手札1枚→0枚（マジック使用で体数不変）",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["BS04-111"], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      const b = snap1062(c.A)
+      const rec = startLayoutRecorder(c.A)
+      await clickSel(c.A, '#hand .card[data-card-id="BS04-111"]')
+      await press(c.A, "メイン効果を使う")
+      await pressOpt(c.A, "この支払いで確定")
+      for (let t = 0; t < 4000 && c.A.querySelectorAll("#hand .card").length > 0; t += 100) await sleep(100)
+      await sleep(1500)
+      const a = snap1062(c.A)
+      c.notes.push(fmt1062("a:手札1→0", b, a))
+      c.notes.push(rec.stop("a:手札1→0"))
+    },
+  },
+  {
+    id: "m1062b", name: "#1062 (b) 相手が1体召喚（5→6→7体）", turn: "opp",
+    board: () => ({
+      me: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ reserve: 10, hand: [FILL[0], FILL[1]], field: { spirits: spirits(5), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      for (let step = 0; step < 2; step++) {
+        const beforeCount = c.A.querySelectorAll("#opp-spirits > .card[data-instance-id]").length
+        await clickSel(c.B, `#hand .card[data-card-id="${FILL[step]}"]`, 200)
+        await press(c.B, "召喚", 200)
+        await waitSel(c.B, '#choice-options .pay-sheet button[data-btn-role="primary"]', 3000).catch(() => {})
+        const b = snap1062(c.A)
+        const rec = startLayoutRecorder(c.A)
+        const sub = [...c.B.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((el) => vis(el) && !el.disabled)
+        if (sub) { sub.click(); await sleep(200) }
+        for (let t = 0; t < 4000 && c.A.querySelectorAll("#opp-spirits > .card[data-instance-id]").length <= beforeCount; t += 100) await sleep(100)
+        await sleep(900)
+        const a = snap1062(c.A)
+        c.notes.push(fmt1062(`b:相手召喚${beforeCount}→${beforeCount + 1}`, b, a))
+        c.notes.push(rec.stop(`b:相手召喚${beforeCount}→${beforeCount + 1}`))
+      }
+    },
+  },
+  {
+    id: "m1062c", name: "#1062 (c) ステップが移る（メイン→アタック）",
+    board: () => ({
+      me: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      const b = snap1062(c.A)
+      const rec = startLayoutRecorder(c.A)
+      await press(c.A, "アタックステップへ", 200)
+      await sleep(800)
+      const a = snap1062(c.A)
+      c.notes.push(fmt1062("c:メイン→アタック", b, a))
+      c.notes.push(rec.stop("c:メイン→アタック"))
+    },
+  },
+  {
+    id: "m1062d", name: "#1062 (d) ターンが移る（自分→相手→自分）", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      const b1 = snap1062(c.A)
+      const rec1 = startLayoutRecorder(c.A)
+      await press(c.A, "ターン終了", 200)
+      for (let t = 0; t < 8000; t += 100) {
+        const isOppTurn = (c.A.querySelector("#turn-info")?.textContent || "").includes("相手")
+        const activeMain = c.A.querySelector('#phase-bar .phase-step.active[data-phase="main"]')
+        if (isOppTurn && activeMain) break
+        await sleep(100)
+      }
+      await sleep(800)
+      const a1 = snap1062(c.A)
+      c.notes.push(fmt1062("d1:自分→相手ターン", b1, a1))
+      c.notes.push(rec1.stop("d1:自分→相手ターン"))
+
+      const b2 = snap1062(c.A)
+      const rec2 = startLayoutRecorder(c.A)
+      await press(c.B, "アタックステップへ", 200)
+      await press(c.B, "ターン終了", 200)
+      for (let t = 0; t < 8000; t += 100) {
+        const isMyTurn = (c.A.querySelector("#turn-info")?.textContent || "").includes("あなた")
+        const activeMain = c.A.querySelector('#phase-bar .phase-step.active[data-phase="main"]')
+        if (isMyTurn && activeMain) break
+        await sleep(100)
+      }
+      await sleep(800)
+      const a2 = snap1062(c.A)
+      c.notes.push(fmt1062("d2:相手→自分ターン", b2, a2))
+      c.notes.push(rec2.stop("d2:相手→自分ターン"))
+    },
+  },
+  {
+    id: "m1062e", name: "#1062 (e) 合体ブレイヴ有無（合体→分離）",
+    board: () => ({
+      me: base({ reserve: 8, hand: [BRAVE1, GRIP], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      await run1062Brave(c, "")
+    },
+  },
+  {
+    id: "m1062LegACD", name: "#1062 legacy (a)(c)(d)",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["BS04-111"], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      c.A.documentElement.dataset.pcTheme = "legacy"
+      await sleep(300)
+      const ba = snap1062(c.A)
+      const recA = startLayoutRecorder(c.A)
+      await clickSel(c.A, '#hand .card[data-card-id="BS04-111"]')
+      await press(c.A, "メイン効果を使う")
+      await pressOpt(c.A, "この支払いで確定")
+      for (let t = 0; t < 4000 && c.A.querySelectorAll("#hand .card").length > 0; t += 100) await sleep(100)
+      await sleep(1500)
+      c.notes.push(fmt1062("L-a:手札1→0", ba, snap1062(c.A)))
+      c.notes.push(recA.stop("L-a:手札1→0"))
+
+      const bc = snap1062(c.A)
+      const recC = startLayoutRecorder(c.A)
+      await press(c.A, "アタックステップへ", 200)
+      await sleep(800)
+      c.notes.push(fmt1062("L-c:メイン→アタック", bc, snap1062(c.A)))
+      c.notes.push(recC.stop("L-c:メイン→アタック"))
+
+      const bd1 = snap1062(c.A)
+      const recD1 = startLayoutRecorder(c.A)
+      await press(c.A, "ターン終了", 200)
+      for (let t = 0; t < 8000; t += 100) {
+        const isOppTurn = (c.A.querySelector("#turn-info")?.textContent || "").includes("相手")
+        const activeMain = c.A.querySelector('#phase-bar .phase-step.active[data-phase="main"]')
+        if (isOppTurn && activeMain) break
+        await sleep(100)
+      }
+      await sleep(800)
+      c.notes.push(fmt1062("L-d1:自分→相手ターン", bd1, snap1062(c.A)))
+      c.notes.push(recD1.stop("L-d1:自分→相手ターン"))
+
+      const bd2 = snap1062(c.A)
+      const recD2 = startLayoutRecorder(c.A)
+      await press(c.B, "アタックステップへ", 200)
+      await press(c.B, "ターン終了", 200)
+      for (let t = 0; t < 8000; t += 100) {
+        const isMyTurn = (c.A.querySelector("#turn-info")?.textContent || "").includes("あなた")
+        const activeMain = c.A.querySelector('#phase-bar .phase-step.active[data-phase="main"]')
+        if (isMyTurn && activeMain) break
+        await sleep(100)
+      }
+      await sleep(800)
+      c.notes.push(fmt1062("L-d2:相手→自分ターン", bd2, snap1062(c.A)))
+      c.notes.push(recD2.stop("L-d2:相手→自分ターン"))
+    },
+  },
+  {
+    id: "m1062LegBE", name: "#1062 legacy (b)(e)", turn: "opp",
+    board: () => ({
+      me: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ reserve: 10, hand: [FILL[0], FILL[1]], field: { spirits: spirits(5), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      c.A.documentElement.dataset.pcTheme = "legacy"
+      await sleep(300)
+      for (let step = 0; step < 2; step++) {
+        const beforeCount = c.A.querySelectorAll("#opp-spirits > .card[data-instance-id]").length
+        await clickSel(c.B, `#hand .card[data-card-id="${FILL[step]}"]`, 200)
+        await press(c.B, "召喚", 200)
+        await waitSel(c.B, '#choice-options .pay-sheet button[data-btn-role="primary"]', 3000).catch(() => {})
+        const b = snap1062(c.A)
+        const rec = startLayoutRecorder(c.A)
+        const sub = [...c.B.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((el) => vis(el) && !el.disabled)
+        if (sub) { sub.click(); await sleep(200) }
+        for (let t = 0; t < 4000 && c.A.querySelectorAll("#opp-spirits > .card[data-instance-id]").length <= beforeCount; t += 100) await sleep(100)
+        await sleep(900)
+        c.notes.push(fmt1062(`L-b:相手召喚${beforeCount}→${beforeCount + 1}`, b, snap1062(c.A)))
+        c.notes.push(rec.stop(`L-b:相手召喚${beforeCount}→${beforeCount + 1}`))
+      }
+      await c.setup({
+        me: base({ reserve: 8, hand: [BRAVE1, GRIP], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+        opp: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      }, { turnPlayer: "me", phase: "main" })
+      await sleep(1000)
+      await run1062Brave(c, "L-")
+    },
+  },
+  {
+    id: "m1062OppBrave", name: "#1062 相手側ブレイヴ下端切れ計測（art＋stack）",
+    board: () => ({
+      me: base({ field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: [
+        { cardId: FILL[0], cores: 3, braves: [BRAVE1] },
+        { cardId: FILL[1], cores: 3, braves: [BRAVE1, BRAVE2, BRAVE1] },
+        { cardId: FILL[2], cores: 2 },
+      ], nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      const check = (tag) => {
+        const z = c.A.querySelector("#opp-spirits")
+        const zr = z.getBoundingClientRect()
+        const cs = c.A.defaultView.getComputedStyle(z)
+        const art = c.A.querySelector("#opp-spirits .brave-combined.has-brave-art")
+        const stk = c.A.querySelector("#opp-spirits .brave-stack-badge")
+        const fmt = (el) => {
+          if (!el) return "なし"
+          const r = el.getBoundingClientRect()
+          return `bot=${Math.round(r.bottom)}(過${Math.round(r.bottom - zr.bottom)})`
+        }
+        c.notes.push(`${tag}: zoneBot=${Math.round(zr.bottom)} pad=${cs.paddingTop}/${cs.paddingBottom} art[${fmt(art)}] stack[${fmt(stk)}]`)
+      }
+      check(c.w >= 1100 ? "既定1280" : "1024")
+      if (c.w >= 1100) {
+        c.A.documentElement.dataset.pcTheme = "legacy"
+        await sleep(300)
+        check("legacy1280")
+      }
+    },
+  },
+  {
+    id: "deckKeywordFilter", name: "24 デッキビルダー：キーワード絞り込み（持つ／効果で扱う）",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      const isMobile = doc.defaultView.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(200)
+      }
+      doc.querySelector(".detailbtn")?.click()
+      await sleep(250)
+      const kwSec = [...doc.querySelectorAll(".winbody .sec")].find((s) => s.querySelector("h3")?.textContent?.trim() === "キーワード")
+      if (!kwSec) throw new Error("キーワード欄が見つからない")
+      const findChip = (label) => [...kwSec.querySelectorAll("button.chip")].find((b) => b.textContent.trim() === label)
+      const hasBtn = findChip("キーワードを持つ")
+      const menBtn = findChip("効果で扱う")
+      const clashBtn = findChip("激突")
+      if (!hasBtn || !menBtn || !clashBtn) throw new Error("キーワード切替チップまたは激突チップが無い")
+      if (!hasBtn.classList.contains("active") || !menBtn.classList.contains("active")) {
+        throw new Error("初期状態で「キーワードを持つ」「効果で扱う」の両方がオンでない")
+      }
+      if (isMobile) {
+        for (const b of [hasBtn, menBtn]) {
+          const h = b.getBoundingClientRect().height
+          if (h < 44) throw new Error(`スマホのチップ高さが44px未満: ${b.textContent}=${h}px`)
+        }
+      }
+      // 「効果で扱う」のみ＋「激突」で星創られし場所が出ることを確かめる
+      hasBtn.click()
+      clashBtn.click()
+      await sleep(100)
+      doc.querySelector(".winfoot .apply")?.click()
+      await sleep(300)
+      const names = [...doc.querySelectorAll(".pool .tile .name")].map((el) => el.textContent.trim())
+      if (!names.includes("星創られし場所")) throw new Error(`効果で扱う＋激突で星創られし場所が出ない（${names.length}件）`)
+      c.notes.push(`効果で扱う＋激突で星創られし場所ヒット（${names.length}件）OK`)
+      // 見た目確認のため再度モーダルを開いてキーワード欄を写す
+      doc.querySelector(".detailbtn")?.click()
+      await sleep(250)
+      const kwSec2 = [...doc.querySelectorAll(".winbody .sec")].find((s) => s.querySelector("h3")?.textContent?.trim() === "キーワード")
+      kwSec2?.scrollIntoView({ block: "start" })
+      await sleep(200)
+      c.notes.push("キーワード欄「キーワードを持つ／効果で扱う」表示 OK")
+    },
+  },
+  {
+    id: "deckPoolGroup", name: "25 デッキビルダー：色→タイプ→コスト順の見出しと段階表示",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      // 既定（ID順）では見出しが出ないこと
+      if (doc.querySelectorAll(".pool .group-head").length !== 0) throw new Error("既定のID順で見出しが出ている")
+      const isMobile = doc.defaultView.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(200)
+      }
+      const sel = doc.querySelector('select[aria-label="並び順"]')
+      if (!sel) throw new Error("並び順セレクトが見つからない")
+      sel.value = "group"
+      sel.dispatchEvent(new Event("change", { bubbles: true }))
+      await sleep(300)
+      if (isMobile) {
+        doc.querySelector(".sheet-foot .apply")?.click()
+        await sleep(200)
+      }
+      const heads1 = [...doc.querySelectorAll(".pool .group-head")].map((h) => h.textContent.trim())
+      if (heads1.length === 0) throw new Error("色→タイプ→コスト順で見出しが出ない")
+      if (new Set(heads1).size !== heads1.length) throw new Error(`200件表示で重複見出しがある: ${heads1.join(", ")}`)
+      const more = doc.querySelector(".pool .more")
+      if (!more) throw new Error("もっと見るボタンが無い")
+      if (isMobile) {
+        const h = more.getBoundingClientRect().height
+        if (h < 44) throw new Error(`スマホのもっと見る高さが44px未満: ${h}px`)
+      }
+      more.click()
+      await sleep(300)
+      const heads2 = [...doc.querySelectorAll(".pool .group-head")].map((h) => h.textContent.trim())
+      if (new Set(heads2).size !== heads2.length) throw new Error(`もっと見る後に重複見出しがある: ${heads2.join(", ")}`)
+      c.notes.push(`既定見出しなし・group切替後(${heads1[0]}等)・もっと見る後(${heads2.length}見出し重複なし) OK`)
+    },
+  },
+  {
+    id: "deckSearchLead", name: "26 デッキビルダー：検索主導線とスマホ下バーシート",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      const listBody = doc.querySelector(".pool .body")
+      if (!listBody || !doc.querySelector(".pool .tile")) throw new Error("初期表示でカード一覧が出ていない")
+      const topBefore = listBody.getBoundingClientRect().top
+      const isMobile = doc.defaultView.innerWidth < 900
+      if (isMobile) {
+        const barBtn = doc.querySelector(".msearch")
+        if (!barBtn) throw new Error("MobileBar に検索・絞込ボタンが無い")
+        const br = barBtn.getBoundingClientRect()
+        if (br.height < 44) throw new Error(`MobileBar 検索ボタンの高さが44px未満: ${br.height}px`)
+        if (br.top < doc.defaultView.innerHeight - 100) throw new Error(`検索ボタンが下側に無い: top=${br.top}`)
+        barBtn.click()
+        await sleep(250)
+        const sheet = doc.querySelector(".filters.unfolded")
+        const input = doc.querySelector(".search-input")
+        const applyBtn = doc.querySelector(".sheet-foot .apply")
+        const closeBtn = doc.querySelector(".sheet-foot .ghost")
+        if (!sheet || !input || !applyBtn || !closeBtn) throw new Error("検索シートまたは下部ボタンが無い")
+        if (doc.activeElement !== input) throw new Error("シートを開いたのに検索欄へ焦点が入っていない")
+        const ar = applyBtn.getBoundingClientRect()
+        if (ar.height < 44) throw new Error(`決定ボタンの高さが44px未満: ${ar.height}px`)
+        if (ar.bottom > doc.defaultView.innerHeight + 1) throw new Error(`決定ボタンが画面下に隠れている: bottom=${ar.bottom}/${doc.defaultView.innerHeight}`)
+        // シートは一覧の上に重ねるため一覧の位置が動かないこと
+        const topDuring = listBody.getBoundingClientRect().top
+        if (Math.abs(topDuring - topBefore) > 1) throw new Error(`シート展開で一覧位置がずれた: ${topBefore}->${topDuring}`)
+        c.notes.push(`スマホ下バー(${Math.round(br.height)}px)・シート展開フォーカス・決定下側(${Math.round(ar.height)}px)・一覧ずれ無し OK`)
+      } else {
+        const input = doc.querySelector(".search-input")
+        if (!input || !input.classList.contains("lead")) throw new Error("PC初期表示で検索欄が強調(.lead)されていない")
+        input.value = "破壊"
+        input.dispatchEvent(new Event("input", { bubbles: true }))
+        await sleep(200)
+        const topAfter = listBody.getBoundingClientRect().top
+        if (Math.abs(topAfter - topBefore) > 1) throw new Error(`検索入力で一覧位置がずれた: ${topBefore}->${topAfter}`)
+        // 初期の強調状態を写すため空に戻す
+        input.value = ""
+        input.dispatchEvent(new Event("input", { bubbles: true }))
+        await sleep(200)
+        c.notes.push("PC検索欄強調(.lead)・一覧維持・入力前後で一覧ずれ無し OK")
+      }
+    },
+  },
+  {
+    id: "deckShelfRow", name: "27 デッキビルダー：保存・読み込みボタンの1行配置と折り返し",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      const isMobile = doc.defaultView.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".mdeck")?.click()
+        await sleep(250)
+      }
+      const row = doc.querySelector(".shelf-row")
+      if (!row) throw new Error("shelf-row が見つからない")
+      row.scrollIntoView({ block: "center" })
+      await sleep(150)
+      const checkRow = (tag) => {
+        const rr = row.getBoundingClientRect()
+        const btns = [...row.querySelectorAll("button")]
+        if (btns.length !== 3) throw new Error(`${tag}: ボタン数が3でない(${btns.length})`)
+        const rects = btns.map((b) => ({ b, r: b.getBoundingClientRect(), s: doc.defaultView.getComputedStyle(b) }))
+        for (const { b, r, s } of rects) {
+          if (s.whiteSpace !== "nowrap") throw new Error(`${tag}: nowrap でない(${b.textContent})`)
+          if (b.scrollWidth > b.clientWidth + 1) throw new Error(`${tag}: 文字はみ出し(${b.textContent})`)
+          if (r.right > rr.right + 1 || r.left < rr.left - 1) throw new Error(`${tag}: 行幅からはみ出し(${b.textContent})`)
+          if (isMobile && r.height < 44) throw new Error(`${tag}: スマホ高さ44px未満(${b.textContent}=${r.height}px)`)
+        }
+        // 重なりチェックと高さ揃えチェック
+        for (let i = 0; i < rects.length; i++) {
+          for (let j = i + 1; j < rects.length; j++) {
+            const a = rects[i].r, b = rects[j].r
+            const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+            const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+            if (ox > 0.5 && oy > 0.5) throw new Error(`${tag}: ボタン重なり`)
+          }
+        }
+        const heights = rects.map(({ r }) => Math.round(r.height))
+        if (Math.max(...heights) - Math.min(...heights) > 2) throw new Error(`${tag}: 高さ不揃い(${heights.join(",")})`)
+        const rows = new Set(rects.map(({ r }) => Math.round(r.top))).size
+        if (!isMobile && rows !== 1) throw new Error(`${tag}: PC で1行に収まっていない(${rows}行)`)
+        return `${tag}:${rows}行/h=${heights[0]}px`
+      }
+      const n1 = checkRow("実数")
+      // 3桁（999）でも折れない・はみ出さない・PCで1行を検証（検証後すぐ戻す）
+      const btns = [...row.querySelectorAll("button")]
+      const orig = btns.map((b) => b.textContent)
+      btns[0].textContent = "マイデッキ棚（999）"
+      btns[1].textContent = "構築済みデッキ棚（999）"
+      await sleep(80)
+      const n2 = checkRow("3桁")
+      btns.forEach((b, i) => { b.textContent = orig[i] })
+      await sleep(80)
+      c.notes.push(`${n1} / ${n2}（折れ・はみ出し・重なり無し）OK`)
+    },
+  },
+  // #1292：ロビーの「禁止・制限」選択・一覧モーダル（烈火伝編：禁止16・制限16）・カード拡大・事前判定
+  {
+    id: "banlistEra", name: "22 禁止・制限の選択と一覧モーダル（烈火伝編）",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      c.A.defaultView.sessionStorage.clear()
+      c.A.defaultView.localStorage.clear()
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("トップ画面の読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/"
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 40 && doc.querySelectorAll("#regulation-to option").length < 7; i++) await sleep(150)
+      const fromSel = doc.getElementById("regulation-from")
+      const toSel = doc.getElementById("regulation-to")
+      const banSel = doc.getElementById("regulation-banlist")
+      const listBtn = doc.getElementById("regulation-list-btn")
+      if (!fromSel || !toSel || !banSel || toSel.options.length !== 7) throw new Error(`対戦の条件の選択肢が7でない: ${toSel?.options.length}`)
+      if (fromSel.value !== "" || toSel.value !== "" || banSel.value !== "0" || !banSel.disabled) {
+        throw new Error(`既定が指定なし/禁止・制限なし(disabled)でない: from=${fromSel.value} to=${toSel.value} ban=${banSel.value} dis=${banSel.disabled}`)
+      }
+      if (!listBtn || !vis(listBtn)) throw new Error("一覧ボタンが見つからない")
+      if (isMobile(c)) {
+        for (const el of [fromSel, toSel, banSel, listBtn]) {
+          const r = el.getBoundingClientRect()
+          if (r.height < 43) throw new Error(`スマホの条件UIの高さが44px未満: ${el.id}=${Math.round(r.height)}`)
+        }
+      }
+
+      // 1. 制限なしの一覧確認
+      listBtn.click()
+      await waitSel(doc, "#banlist-modal")
+      const noneText = doc.getElementById("banlist-modal")?.textContent || ""
+      if (!noneText.includes("禁止：冥犬ケルル・ベロスのみ、制限なし")) throw new Error(`制限なし文言が違う: ${noneText}`)
+      const closeBtn0 = isMobile(c) ? doc.querySelector(".bl-close-bottom") : doc.querySelector(".bl-close-top")
+      if (!closeBtn0 || !vis(closeBtn0)) throw new Error("閉じるボタンが見えない")
+      closeBtn0.click()
+      await sleep(150)
+
+      // 2. 時代選択の保存＋デッキが通らないときの事前判定（第一弾〜超星までに後の時代のスタートデッキを当てる）
+      toSel.value = "0"
+      toSel.dispatchEvent(new win.Event("change", { bubbles: true }))
+      banSel.value = "1"
+      banSel.dispatchEvent(new win.Event("change", { bubbles: true }))
+      if (win.localStorage.getItem("bsweb:regulation") !== JSON.stringify({ from: null, to: 0, banlist: true })) {
+        throw new Error(`localStorage に新しい形で保存されていない: ${win.localStorage.getItem("bsweb:regulation")}`)
+      }
+      const deckSel = doc.getElementById("deck-select")
+      const laterOpt = [...deckSel.options].find((o) => !o.disabled && /^sd(0[3-9]|[1-9]\d)/.test(o.value))
+      if (laterOpt) {
+        deckSel.value = laterOpt.value
+        deckSel.dispatchEvent(new win.Event("change", { bubbles: true }))
+        doc.getElementById("start-ai-btn").click()
+        await sleep(200)
+        const toast = doc.getElementById("toast")
+        const toastText = toast?.textContent || ""
+        if (!toast || toast.classList.contains("hidden") || !/(より後のカードです|禁止カードです|制限カード＜1＞です)/.test(toastText)) {
+          throw new Error(`事前判定の案内が出ていない: ${toastText}`)
+        }
+        if (doc.getElementById("lobby").classList.contains("hidden")) throw new Error("通らないデッキで対戦が始まってしまった")
+        c.notes.push(`事前判定 OK（${toastText}）`)
+      }
+
+      // 3. いちばん長い烈火伝編（禁止16・制限16）の一覧を開く
+      toSel.value = "5"
+      toSel.dispatchEvent(new win.Event("change", { bubbles: true }))
+      listBtn.click()
+      await waitSel(doc, "#banlist-modal")
+      await sleep(200)
+      const modal = doc.getElementById("banlist-modal")
+      const modalText = modal.textContent || ""
+      if (!modalText.includes("烈火伝編") || !modalText.includes("2015/10/17〜2016/03/31・第14回改定")) {
+        throw new Error(`烈火伝編の見出し・適用期間が違う: ${modalText.slice(0, 100)}`)
+      }
+      const cardBtns = [...modal.querySelectorAll(".bl-card-btn")]
+      if (cardBtns.length !== 32) throw new Error(`烈火伝編の件数が32でない: ${cardBtns.length}`)
+      const mr = modal.getBoundingClientRect()
+      if (mr.right > win.innerWidth + 1 || mr.bottom > win.innerHeight + 1 || mr.left < -1 || mr.top < -1) {
+        throw new Error(`モーダルが画面外にはみ出している: ${Math.round(mr.left)},${Math.round(mr.top)},${Math.round(mr.right)}x${Math.round(mr.bottom)} / ${win.innerWidth}x${win.innerHeight}`)
+      }
+      const bodyEl = modal.querySelector(".bl-body")
+      if (bodyEl.scrollWidth > bodyEl.clientWidth + 1) {
+        throw new Error(`一覧が横にはみ出している: ${bodyEl.scrollWidth}/${bodyEl.clientWidth}`)
+      }
+      if (isMobile(c)) {
+        const closeBot = modal.querySelector(".bl-close-bottom")
+        const closeTop = modal.querySelector(".bl-close-top")
+        if (!closeBot || !vis(closeBot)) throw new Error("スマホで下側の閉じるボタンが見えない")
+        if (closeTop && vis(closeTop)) throw new Error("スマホで右上の×が見えている")
+        const cr = closeBot.getBoundingClientRect()
+        if (cr.height < 43) throw new Error(`スマホの閉じるボタン高さ不足: ${Math.round(cr.height)}px`)
+      } else {
+        const closeTop = modal.querySelector(".bl-close-top")
+        const closeBot = modal.querySelector(".bl-close-bottom")
+        if (!closeTop || !vis(closeTop)) throw new Error("PCで×ボタンが見えない")
+        if (closeBot && vis(closeBot)) throw new Error("PCで下側の閉じるボタンが見えている")
+      }
+
+      // 4. カード名を押すと既存の拡大表示（#effect-tooltip）が出ることを確認して閉じる
+      cardBtns[0].click()
+      await sleep(250)
+      const tip = doc.getElementById("effect-tooltip")
+      if (!tip || tip.classList.contains("hidden")) throw new Error("カード名を押しても拡大表示が出ない")
+      cardBtns[0].click()
+      await sleep(150)
+      if (!tip.classList.contains("hidden")) throw new Error("2回目のクリックで拡大表示が閉じない")
+
+      c.notes.push(`烈火伝編一覧 ${cardBtns.length}件・はみ出し無し・拡大表示 OK`)
+    },
+  },
+  // #1483：対戦の条件（から・まで・禁止制限）と公開ルーム一覧の条件表示・入れない部屋の薄表示＋理由
+  {
+    id: "lobbyMatchConditions", name: "22b 対戦の条件の選択と公開ルーム一覧（条件つき・入れない部屋）",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      c.A.defaultView.sessionStorage.clear()
+      c.A.defaultView.localStorage.clear()
+      // 古い保存形式 "era:3"（剣刃編）を読み替えられることも確認
+      c.A.defaultView.localStorage.setItem("bsweb:regulation", "era:3")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("トップ画面の読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/"
+      })
+      const win = frame.contentWindow
+      const doc = frame.contentDocument
+
+      // /api/lobby に条件つきの部屋（入れる部屋）と入れない部屋を混ぜて返す
+      const origFetch = win.fetch.bind(win)
+      let mockedLobbyCount = 0
+      win.fetch = async (input, init) => {
+        const url = typeof input === "string" ? input : input?.url ?? ""
+        if (url.startsWith("/api/lobby")) {
+          mockedLobbyCount++
+          const now = Date.now()
+          const body = {
+            random: 1,
+            playing: 2,
+            online: 5,
+            rooms: [
+              {
+                pool: "pub:demo1",
+                name: "アキラ",
+                since: now - 120_000,
+                regulation: { from: null, to: null, banlist: false },
+                regulationLabel: "制限なし",
+              },
+              {
+                pool: "pub:demo2",
+                name: "ユウキ",
+                since: now - 60_000,
+                regulation: { from: 0, to: 5, banlist: false },
+                regulationLabel: "第一弾〜超星から烈火伝編まで（禁止・制限なし）",
+              },
+              {
+                pool: "pub:demo3",
+                name: "ミナ",
+                since: now - 180_000,
+                regulation: { from: null, to: 0, banlist: true },
+                regulationLabel: "第一弾〜超星まで（禁止・制限あり）",
+              },
+            ],
+          }
+          return new win.Response(JSON.stringify(body), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          })
+        }
+        return origFetch(input, init)
+      }
+
+      for (let i = 0; i < 40 && doc.querySelectorAll("#regulation-to option").length < 7; i++) await sleep(150)
+      const fromSel = doc.getElementById("regulation-from")
+      const toSel = doc.getElementById("regulation-to")
+      const banSel = doc.getElementById("regulation-banlist")
+      const banNote = doc.getElementById("regulation-banlist-note")
+      const listBtn = doc.getElementById("regulation-list-btn")
+
+      // 1. 古い "era:3" が {from:null, to:3, banlist:true} に読み替えられていること
+      if (fromSel.value !== "" || toSel.value !== "3" || banSel.value !== "1" || banSel.disabled) {
+        throw new Error(`古い保存の読み替えが合わない: from=${fromSel.value} to=${toSel.value} ban=${banSel.value} dis=${banSel.disabled}`)
+      }
+      if (banNote.classList.contains("hidden") || !banNote.textContent.includes("剣刃編の終わり")) {
+        throw new Error(`禁止・制限ありで使う改定が出ていない: ${banNote.textContent}`)
+      }
+
+      // 2. 「まで」を指定なしに戻すと「禁止・制限」がなし固定・disabled・理由文表示になること
+      toSel.value = ""
+      toSel.dispatchEvent(new win.Event("change", { bubbles: true }))
+      if (!banSel.disabled || banSel.value !== "0" || banNote.classList.contains("hidden") || !banNote.textContent?.trim()) {
+        throw new Error(`まで指定なし時の禁止・制限固定が効いていない: dis=${banSel.disabled} val=${banSel.value} note=${banNote.textContent}`)
+      }
+
+      // 3. 「から」を覇王編(2)、「まで」を剣刃編(3)、「禁止・制限」をあり(1)に設定し、from > to が選べないことと JSON 保存を確認
+      fromSel.value = "2"
+      fromSel.dispatchEvent(new win.Event("change", { bubbles: true }))
+      if (![...toSel.options].find((o) => o.value === "0")?.disabled || ![...toSel.options].find((o) => o.value === "1")?.disabled) {
+        throw new Error("from より前の時代が「まで」で無効になっていない")
+      }
+      toSel.value = "3"
+      toSel.dispatchEvent(new win.Event("change", { bubbles: true }))
+      if (![...fromSel.options].find((o) => o.value === "4")?.disabled || ![...fromSel.options].find((o) => o.value === "5")?.disabled) {
+        throw new Error("to より後の時代が「から」で無効になっていない")
+      }
+      banSel.value = "1"
+      banSel.dispatchEvent(new win.Event("change", { bubbles: true }))
+      const saved = win.localStorage.getItem("bsweb:regulation")
+      if (saved !== JSON.stringify({ from: 2, to: 3, banlist: true })) {
+        throw new Error(`JSON 保存が想定と違う: ${saved}`)
+      }
+
+      // 4. 烈火伝編までのスタートデッキ（sd03 以降・烈火伝編以前）を選んで、公開ルーム一覧の表示を確認
+      const deckSel = doc.getElementById("deck-select")
+      const midOpt = [...deckSel.options].find((o) => !o.disabled && /^sd(0[3-9]|[1-2]\d|3[0-2])$/.test(o.value))
+      if (!midOpt) throw new Error("判定確認用のスタートデッキが見つからない")
+      deckSel.value = midOpt.value
+      deckSel.dispatchEvent(new win.Event("change", { bubbles: true }))
+
+      for (let i = 0; i < 40 && (mockedLobbyCount < 1 || doc.querySelectorAll("#lobby-rooms li").length < 3); i++) await sleep(150)
+      const items = [...doc.querySelectorAll("#lobby-rooms li")]
+      if (items.length !== 3) throw new Error(`公開ルーム一覧が3件でない: ${items.length}`)
+      if (items[0].classList.contains("lobby-room-blocked") || items[1].classList.contains("lobby-room-blocked")) {
+        throw new Error("入れるはずの部屋が薄表示になっている")
+      }
+      if (!items[1].textContent?.includes("第一弾〜超星から烈火伝編まで（禁止・制限なし）")) {
+        throw new Error(`条件つき部屋のラベルが出ていない: ${items[1].textContent}`)
+      }
+      if (!items[2].classList.contains("lobby-room-blocked")) {
+        throw new Error("入れない部屋が薄表示（lobby-room-blocked）になっていない")
+      }
+      const reasonEl = items[2].querySelector(".lobby-room-reason")
+      if (!reasonEl || !reasonEl.textContent?.trim()) {
+        throw new Error("入れない部屋に1件目の理由が表示されていない")
+      }
+
+      // 5. 横はみ出し・スマホのタップ領域（44px以上）を確認
+      if (doc.documentElement.scrollWidth > win.innerWidth + 1) {
+        throw new Error(`画面が横にはみ出している: ${doc.documentElement.scrollWidth}/${win.innerWidth}`)
+      }
+      if (isMobile(c)) {
+        for (const el of [fromSel, toSel, banSel, listBtn, ...doc.querySelectorAll("#lobby-rooms button")]) {
+          const r = el.getBoundingClientRect()
+          if (r.height < 43) throw new Error(`スマホのタップ領域が44px未満: ${el.id || el.textContent}=${Math.round(r.height)}`)
+        }
+      }
+      c.notes.push(`条件3項目・旧保存読替・from>to無効・公開ルーム条件/薄表示(${reasonEl.textContent}) OK`)
+    },
+  },
+  // ビルダーの時代チェック：烈火伝編の禁止（イビルオーラ）＋制限＜1＞2枚（ストームアタック）入りの40枚デッキで × と問題の文を確認
+  {
+    id: "deckRegulationCheck", name: "28 デッキビルダー：時代ごとの禁止・制限チェック（烈火伝編）",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      const deckName = "時代チェック確認"
+      const cards = {
+        "BS01-124": 1, // イビルオーラ（烈火伝編で禁止）
+        "BS14-100": 2, // ストームアタック（烈火伝編で制限＜1＞）
+        "BS01-001": 3, "BS01-002": 3, "BS01-003": 3, "BS01-004": 3,
+        "BS01-005": 3, "BS01-006": 3, "BS01-007": 3, "BS01-008": 3,
+        "BS01-009": 3, "BS01-010": 3, "BS01-011": 3, "BS01-012": 3,
+        "BS01-013": 1,
+      }
+      c.A.defaultView.localStorage.setItem("bsweb:decks", JSON.stringify([
+        { name: deckName, cards, updatedAt: "2026-12-18T00:00:00.000Z" },
+      ]))
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = `/deck.html?deck=${encodeURIComponent(deckName)}`
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      const isMobile = win.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".mdeck")?.click()
+        await sleep(250)
+      }
+      for (let i = 0; i < 40 && !doc.querySelector(".reg-section"); i++) await sleep(150)
+      const sec = doc.querySelector(".reg-section")
+      if (!sec) throw new Error("時代ごとの禁止・制限の欄が出ていない")
+      if (sec.querySelector(".reg-item")) throw new Error("時代ごとの禁止・制限が開いたまま出ている（既定は畳む）")
+      sec.querySelector(".reg-toggle")?.click()
+      for (let i = 0; i < 20 && !sec.querySelector(".reg-item"); i++) await sleep(100)
+      const items = [...sec.querySelectorAll(".reg-item")]
+      if (items.length !== 6) throw new Error(`時代の行が6つでない: ${items.length}`)
+      if (isMobile) {
+        for (const btn of sec.querySelectorAll(".reg-row-btn")) {
+          const h = btn.getBoundingClientRect().height
+          if (h < 44) throw new Error(`スマホの行ボタン高さが44px未満: ${btn.textContent?.trim()}=${Math.round(h)}px`)
+        }
+      }
+      const rekkaBtn = [...sec.querySelectorAll(".reg-row-btn")].find((b) => (b.textContent || "").includes("烈火伝編"))
+      if (!rekkaBtn) throw new Error("烈火伝編の × 行が見つからない")
+      if (!(rekkaBtn.textContent || "").includes("× 2件")) throw new Error(`烈火伝編の件数が2件でない: ${rekkaBtn.textContent}`)
+      rekkaBtn.click()
+      await sleep(200)
+      const probs = [...sec.querySelectorAll(".reg-problems li")].map((li) => li.textContent?.trim() || "")
+      if (probs.length !== 2) throw new Error(`問題の文が2件でない: ${probs.length}`)
+      if (!probs.some((p) => p.includes("イビルオーラは烈火伝編の禁止カードです"))) throw new Error(`禁止の文が無い: ${probs.join(" / ")}`)
+      if (!probs.some((p) => p.includes("ストームアタックは烈火伝編の制限カード＜1＞です"))) throw new Error(`制限の文が無い: ${probs.join(" / ")}`)
+      sec.scrollIntoView({ block: "center" })
+      await sleep(200)
+      if (sec.scrollWidth > sec.clientWidth + 1) throw new Error(`横にはみ出している: ${sec.scrollWidth}/${sec.clientWidth}`)
+      c.notes.push(`6時代表示・烈火伝編 × 2件展開（${probs.join(" / ")}）・はみ出し無し OK`)
+    },
+  },
+  // 【封印】ライフ・リザーブの通常コアとソウルコアの区別（PC は総数＋絵並び、スマホは通常コア数＋ソウルコア印、高さ不変・はみ出し無し）
+  {
+    id: "soulCoreLife", name: "29 ライフ＆リザーブのソウルコア区別（自分＆相手）",
+    board: () => ({
+      me: base({ life: 5, reserve: 4, soulCore: "life", field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+      opp: base({ life: 5, reserve: 4, soulCore: "reserve", field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const mobile = isMobile(c)
+      const se = mobile && c.h <= 666
+      const checkCompactSplit = (box, label, expectedNormal) => {
+        const totalEl = box.querySelector(".mat-n-total")
+        const normalEl = box.querySelector(".mat-n-normal")
+        const headSoul = box.querySelector(".mat-head-soul")
+        const nEl = box.querySelector(".mat-n")
+        if (!normalEl || !vis(normalEl) || normalEl.textContent?.trim() !== String(expectedNormal)) {
+          throw new Error(`${label}の通常コア数が違う: ${normalEl?.textContent}`)
+        }
+        if (totalEl && vis(totalEl)) throw new Error(`${label}に総数も出ている`)
+        if (!headSoul || !vis(headSoul)) throw new Error(`${label}にソウルコア印が見えない`)
+        const nRect = nEl.getBoundingClientRect()
+        const soulRect = headSoul.getBoundingClientRect()
+        if (Math.abs(nRect.top - soulRect.top) > 6) {
+          throw new Error(`${label}の数とソウルコア印が同じ行に並んでいない: n=${nRect.top}, soul=${soulRect.top}`)
+        }
+        if (box.scrollWidth > box.clientWidth + 1) {
+          throw new Error(`${label}が横にはみ出している: ${box.scrollWidth}/${box.clientWidth}`)
+        }
+        const hWith = box.getBoundingClientRect().height
+        headSoul.style.display = "none"
+        const hWithout = box.getBoundingClientRect().height
+        headSoul.style.display = ""
+        if (Math.abs(hWith - hWithout) > 0.5) {
+          throw new Error(`${label}の高さが変わった: with=${hWith}, without=${hWithout}`)
+        }
+      }
+      const myLife = c.A.querySelector("#mat-life-self")
+      const myRes = c.A.querySelector("#mat-reserve-self")
+      const oppLife = c.A.querySelector("#mat-life-opp")
+      const oppRes = c.A.querySelector("#mat-reserve-opp")
+      if (!myLife || !myRes || !oppLife || !oppRes) throw new Error("ライフ・リザーブ欄が揃っていない")
+      if (!mobile) {
+        // PC：総数＋コア並び（通常コア数表示と .mat-head-soul は隠す）
+        for (const [label, box, total] of [["自分ライフ", myLife, 5], ["相手リザーブ", oppRes, 4]]) {
+          const row = [...box.querySelectorAll(".mat-cores img")].map((i) => i.alt)
+          if (row.length !== total || row.filter((a) => a === "[ソウルコア]").length !== 1 || row[total - 1] !== "[ソウルコア]") {
+            throw new Error(`PC ${label}のコア並びが違う: ${JSON.stringify(row)}`)
+          }
+          const totalEl = box.querySelector(".mat-n-total")
+          const normalEl = box.querySelector(".mat-n-normal")
+          const headSoul = box.querySelector(".mat-head-soul")
+          if (!totalEl || !vis(totalEl) || totalEl.textContent?.trim() !== String(total)) {
+            throw new Error(`PC ${label}の総数表示が違う: ${totalEl?.textContent}`)
+          }
+          if (normalEl && vis(normalEl)) throw new Error(`PC ${label}にスマホ用通常コア数が出ている`)
+          if (headSoul && vis(headSoul)) throw new Error(`PC ${label}にスマホ用ソウルコア印が出ている`)
+        }
+      } else {
+        // スマホ：相手リザーブは通常3＋ソウルコア印、自分リザーブはソウル無しで4
+        checkCompactSplit(oppRes, "相手リザーブ", 3)
+        if (myRes.querySelector(".mat-head-soul")) throw new Error("ソウルコア無しの自分リザーブに印がある")
+        if (myRes.querySelector(".mat-n")?.textContent?.trim() !== "4") throw new Error("ソウルコア無しの自分リザーブ数が違う")
+        if (!se) {
+          const row = [...myLife.querySelectorAll(".mat-cores img")].map((i) => i.alt)
+          if (row.length !== 5 || row.filter((a) => a === "[ソウルコア]").length !== 1 || row[4] !== "[ソウルコア]") {
+            throw new Error(`通常スマホの自分ライフ並びが違う: ${JSON.stringify(row)}`)
+          }
+          const headSoul = myLife.querySelector(".mat-head-soul")
+          if (headSoul && vis(headSoul)) throw new Error("通常スマホの自分ライフに印が二重に出ている")
+        } else {
+          checkCompactSplit(myLife, "SE 自分ライフ", 4)
+          if (oppLife.querySelector(".mat-head-soul")) throw new Error("ソウルコア無しの相手ライフに印がある")
+          if (oppLife.querySelector(".mat-n")?.textContent?.trim() !== "5") throw new Error("ソウルコア無しの相手ライフ数が違う")
+        }
+      }
+      c.notes.push("ライフ・リザーブの通常コアとソウルコア区別（高さ不変・はみ出し無し） OK")
+    },
+  },
+  // 自分・相手の両方のリザーブにソウルコアがある盤面（スマホの通常数＋ソウルコア印・高さ不変・はみ出し無し）
+  {
+    id: "soulCoreReserve", name: "29b リザーブにソウルコア（自分＆相手）",
+    board: () => ({
+      me: base({ life: 5, reserve: 4, soulCore: "reserve", field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+      opp: base({ life: 5, reserve: 4, soulCore: "reserve", field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const mobile = isMobile(c)
+      for (const [label, sel] of [["自分リザーブ", "#mat-reserve-self"], ["相手リザーブ", "#mat-reserve-opp"]]) {
+        const box = c.A.querySelector(sel)
+        if (!box) throw new Error(`${label}が無い`)
+        if (!mobile) {
+          const row = [...box.querySelectorAll(".mat-cores img")].map((i) => i.alt)
+          if (row.length !== 4 || row.filter((a) => a === "[ソウルコア]").length !== 1 || row[3] !== "[ソウルコア]") {
+            throw new Error(`PC ${label}のコア並びが違う: ${JSON.stringify(row)}`)
+          }
+          if (box.querySelector(".mat-n-total")?.textContent?.trim() !== "4") throw new Error(`PC ${label}の総数が違う`)
+        } else {
+          const normalEl = box.querySelector(".mat-n-normal")
+          const totalEl = box.querySelector(".mat-n-total")
+          const headSoul = box.querySelector(".mat-head-soul")
+          const nEl = box.querySelector(".mat-n")
+          if (!normalEl || !vis(normalEl) || normalEl.textContent?.trim() !== "3") throw new Error(`${label}の通常コア数が違う: ${normalEl?.textContent}`)
+          if (totalEl && vis(totalEl)) throw new Error(`${label}に総数も出ている`)
+          if (!headSoul || !vis(headSoul)) throw new Error(`${label}にソウルコア印が見えない`)
+          if (Math.abs(nEl.getBoundingClientRect().top - headSoul.getBoundingClientRect().top) > 6) throw new Error(`${label}が2行に折れた`)
+          if (box.scrollWidth > box.clientWidth + 1) throw new Error(`${label}が横にはみ出している: ${box.scrollWidth}/${box.clientWidth}`)
+          const hWith = box.getBoundingClientRect().height
+          headSoul.style.display = "none"
+          const hWithout = box.getBoundingClientRect().height
+          headSoul.style.display = ""
+          if (Math.abs(hWith - hWithout) > 0.5) throw new Error(`${label}の高さが変わった: with=${hWith}, without=${hWithout}`)
+        }
+      }
+      c.notes.push("自分・相手のリザーブに通常コア数＋ソウルコア印（高さ不変・はみ出し無し） OK")
+    },
+  },
+  {
+    id: "imajinSwap", name: "30 異魔神ブレイヴの左右入れ替え（Q576：PCカード上／スマホ下ドック）",
+    board: () => ({
+      debugCards: [{
+        // 画像ありの表示で点検するため、絵のある実在のブレイヴの cardId を借りて異魔神の欄だけ差し替える（12-18 ユーザー指示：点検は画像ありが基本）
+        cardId: "BS30-058",
+        name: "テスト異魔神",
+        type: "brave",
+        colors: ["red"],
+        cost: 4,
+        reduction: ["red"],
+        symbol: ["red"],
+        family: ["異魔神"],
+        levels: [{ level: 1, cores: 0, bp: 4000 }],
+        braveLevels: [{ level: 1, cores: 0, bp: 4000 }],
+        braveSlots: { left: { minCost: 3 }, right: { minCost: 3 } },
+        effects: [],
+      }],
+      me: base({
+        field: {
+          spirits: [
+            { cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "left" }] },
+            ...spirits(2),
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const mobile = isMobile(c)
+      const hostSel = `#my-spirits .card[data-card-id="${GRIP}"].has-brave`
+      await waitSel(c.A, hostSel)
+      const beforeSlot = c.A.querySelector(`${hostSel} .brave-combined`)?.dataset.braveSlot
+      if (beforeSlot !== "left") throw new Error(`初期スロットが left でない: ${beforeSlot}`)
+      const beforeRowH = c.A.querySelector("#my-spirits")?.getBoundingClientRect().height ?? 0
+      if (mobile) {
+        await clickSel(c.A, hostSel)
+        const btn = await find(c.A, "右へ", "#card-dock-buttons button")
+        const rect = btn.getBoundingClientRect()
+        if (rect.height < 44) throw new Error(`スマホ入替ボタンの高さが44px未満: ${rect.height}`)
+        btn.click()
+        await sleep(650)
+        await find(c.A, "左へ", "#card-dock-buttons button")
+      } else {
+        const btn = c.A.querySelector(`${hostSel} .swap-slot-badge`)
+        if (!btn || btn.textContent !== "右へ") throw new Error(`PC入替ボタンが見つからない: ${btn?.textContent}`)
+        btn.click()
+        await sleep(650)
+        const afterBtn = c.A.querySelector(`${hostSel} .swap-slot-badge`)
+        if (!afterBtn || afterBtn.textContent !== "左へ") throw new Error(`PC入替後のボタン文言が違う: ${afterBtn?.textContent}`)
+      }
+      const afterSlot = c.A.querySelector(`${hostSel} .brave-combined`)?.dataset.braveSlot
+      if (afterSlot !== "right") throw new Error(`入替後のスロットが right でない: ${afterSlot}`)
+      const afterRowH = c.A.querySelector("#my-spirits")?.getBoundingClientRect().height ?? 0
+      if (Math.abs(afterRowH - beforeRowH) > 1) throw new Error(`入替で場の行高さが変わった: ${beforeRowH} -> ${afterRowH}`)
+      c.notes.push(`異魔神左右入替 (${mobile ? "スマホ下ドック" : "PCカード上"}): left → right・ボタン「右へ」→「左へ」・行高さ不変(${Math.round(afterRowH)}px) OK`)
+    },
+  },
+  ...(() => {
+    const imajinCard = {
+      cardId: "BS30-058",
+      name: "テスト異魔神",
+      type: "brave",
+      colors: ["red"],
+      cost: 4,
+      reduction: ["red"],
+      symbol: ["red"],
+      family: ["異魔神"],
+      levels: [{ level: 1, cores: 0, bp: 4000 }],
+      braveLevels: [{ level: 1, cores: 0, bp: 4000 }],
+      braveSlots: { left: { minCost: 3 }, right: { minCost: 3 } },
+      effects: [],
+    }
+    const inspectImajin = async (c, label, opts = {}) => {
+      if (opts.barOnly) delete c.A.documentElement.dataset.brave
+      const netAngle = (el) => {
+        let sum = 0
+        for (let cur = el; cur && cur.nodeType === 1; cur = cur.parentElement) {
+          const tf = c.A.defaultView.getComputedStyle(cur).transform
+          const m = tf && tf.match(/matrix\(([^)]+)\)/)
+          if (!m) continue
+          const [a, b] = m[1].split(",").map(Number)
+          sum += Math.round(((Math.atan2(b, a) * 180) / Math.PI + 360) % 360)
+        }
+        return ((sum % 360) + 360) % 360
+      }
+      const overlapPx = (a, b) => {
+        const w = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+        const h = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+        return Math.round(w * h)
+      }
+      const checkCover = (host, br, braveEl) => {
+        const cost = host.querySelector(".cost-badge")
+        const lv = host.querySelector(".stat-lv")
+        const bp = host.querySelector(".stat-bp")
+        const cOv = cost ? overlapPx(cost.getBoundingClientRect(), br) : 0
+        const lOv = lv ? overlapPx(lv.getBoundingClientRect(), br) : 0
+        const bOv = bp ? overlapPx(bp.getBoundingClientRect(), br) : 0
+        let costState = ""
+        if (cost && cOv > 0) {
+          const cr = cost.getBoundingClientRect()
+          const hit = c.A.elementFromPoint(cr.left + cr.width / 2, cr.top + cr.height / 2)
+          const inFront = !!(hit && (hit === cost || cost.contains(hit)))
+          if (!inFront) throw new Error(`コストの丸が異魔神の絵に隠れている (hit=${hit?.className})`)
+          costState = "(前面)"
+        }
+        if (lOv > 0 || bOv > 0) {
+          const overlay = host.querySelector(".card-overlay")
+          const oz = Number(overlay ? c.A.defaultView.getComputedStyle(overlay).zIndex : 0) || 0
+          const box = braveEl?.closest(".brave-combined-box")
+          const bz = Number(box ? c.A.defaultView.getComputedStyle(box).zIndex : 0) || 0
+          if (oz <= bz) throw new Error(`Lv/BPが異魔神の絵に隠れている (overlay z=${oz} <= brave z=${bz})`)
+        }
+        return `cost重=${cOv}${costState} lv重=${lOv} bp重=${bOv}`
+      }
+      if (opts.dual) {
+        await waitSel(c.A, "#my-spirits .imajin-group .imajin-bridge > .brave-combined")
+        if (!opts.barOnly) {
+          for (let t = 0; t < 3000; t += 150) {
+            const row = c.A.querySelector("#my-spirits .imajin-group .imajin-bridge > .brave-combined")
+            if (row?.classList.contains("has-brave-art")) break
+            await sleep(150)
+          }
+        }
+        const groups = [...c.A.querySelectorAll("#my-spirits .imajin-group")]
+        if (groups.length !== 1) throw new Error(`まとまりが1つではない: ${groups.length}`)
+        const g = groups[0]
+        const left = g.querySelector(":scope > .card.imajin-host-left")
+        const right = g.querySelector(":scope > .card.imajin-host-right")
+        const bridge = g.querySelector(".imajin-bridge > .brave-combined")
+        if (!left || !right || !bridge) throw new Error("まとまり内の [左][右]＋境目ブレイヴ が揃っていない")
+        const lr = left.getBoundingClientRect()
+        const rr = right.getBoundingClientRect()
+        const br = bridge.getBoundingClientRect()
+        const gr = g.getBoundingClientRect()
+        const zr = c.A.querySelector("#my-spirits").getBoundingClientRect()
+        // 疲労すると中心で90度回って top は下がるため、中心の高さで揃いを比べる
+        const leftMidY = (lr.top + lr.bottom) / 2
+        const rightMidY = (rr.top + rr.bottom) / 2
+        if (Math.abs(leftMidY - rightMidY) > 2) throw new Error(`左右2体の高さが揃っていない: ${Math.round(leftMidY)} vs ${Math.round(rightMidY)}`)
+        if (lr.right > rr.left + 1) throw new Error("左右2体が重なっている")
+        const seamX = (lr.right + rr.left) / 2
+        const bridgeX = br.left + br.width / 2
+        if (Math.abs(bridgeX - seamX) > 3) throw new Error(`ブレイヴが2体の境目にない: ${Math.round(bridgeX)} vs ${Math.round(seamX)}`)
+        if (gr.width > zr.width + 1) throw new Error(`まとまりが欄の幅を超えている: ${Math.round(gr.width)} > ${Math.round(zr.width)}`)
+        const bridgeDeg = netAngle(bridge)
+        if (bridgeDeg !== 0) throw new Error(`境目異魔神が傾いている: ${bridgeDeg}°`)
+        const hostArtCount = [...left.querySelectorAll(".brave-art"), ...right.querySelectorAll(".brave-art")].filter((el) => !el.closest(".imajin-bridge")).length
+        const labelCount = g.querySelectorAll(".imajin-slot-label").length
+        const detachCount = g.querySelectorAll("[data-detach]").length
+        if (hostArtCount > 0) throw new Error(`両合体なのにホスト側に .brave-art が出ている: ${hostArtCount}`)
+        if (labelCount > 0) throw new Error(`両合体なのに枠ラベルが出ている: ${labelCount}`)
+        if (detachCount > 0) throw new Error(`両合体なのに分離ボタンが出ている: ${detachCount}`)
+        const hasArt = bridge.classList.contains("has-brave-art")
+        if (!opts.barOnly && !hasArt) throw new Error("画像ありなのに境目ブレイヴに絵が乗っていない")
+        // 境目の異魔神を押して説明（#effect-tooltip）が出ることを確認して閉じる
+        bridge.click()
+        await sleep(250)
+        const tip = c.A.querySelector("#effect-tooltip")
+        const tipShown = !!(tip && !tip.classList.contains("hidden") && tip.textContent.includes(imajinCard.name))
+        if (!tipShown) throw new Error("境目異魔神を押しても説明が出ない")
+        tip.click()
+        await sleep(150)
+        const plainCard = c.A.querySelector("#my-spirits > .card")
+        const hDiff = plainCard ? Math.abs(gr.height - plainCard.getBoundingClientRect().height) : 0
+        const upPx = Math.round(Math.min(lr.top, rr.top) - br.top)
+        const standingCard = c.A.querySelector("#my-spirits .card:not(.rested)")
+        const cardTop = standingCard ? standingCard.getBoundingClientRect().top.toFixed(1) : "-"
+        c.notes.push(`${label}: cardTop=${cardTop}px まとまり幅=${Math.round(gr.width)}px(欄${Math.round(zr.width)}px) 境目絵=${Math.round(br.width)}x${Math.round(br.height)}px 上出し=${upPx}px 角=${bridgeDeg}° 左(${checkCover(left, br, bridge)}) 右(${checkCover(right, br, bridge)}) 行高=${Math.round(zr.height)}px 高さ差=${Math.round(hDiff)}px`)
+        return
+      }
+      await waitSel(c.A, "#my-spirits .card.has-brave .brave-combined")
+      if (!opts.barOnly) {
+        // 絵の読み込み完了を待つ（最大3秒）
+        for (let t = 0; t < 3000; t += 150) {
+          const rows = [...c.A.querySelectorAll("#my-spirits .card.has-brave .brave-combined")]
+          if (rows.length > 0 && rows.every((r) => r.classList.contains("has-brave-art"))) break
+          await sleep(150)
+        }
+      }
+      const cards = [...c.A.querySelectorAll("#my-spirits .card.has-brave")]
+      const rows = cards.map((card) => card.querySelector(".brave-combined")).filter(Boolean)
+      const slots = rows.map((r) => r.dataset.braveSlot)
+      const degs = rows.map((r) => netAngle(r))
+      if (degs.some((d) => d !== 0)) throw new Error(`片方異魔神が傾いている: ${JSON.stringify(degs)}`)
+      const sides = cards.map((card, i) => {
+        const cr = card.getBoundingClientRect()
+        const br = rows[i].getBoundingClientRect()
+        return br.left + br.width / 2 < cr.left + cr.width / 2 ? "左出し" : "右出し"
+      })
+      const labels = rows.map((r) => {
+        const l = r.querySelector(".imajin-slot-label")
+        return l && vis(l) ? l.textContent.trim() : "なし"
+      })
+      const detachCount = rows.reduce((n, r) => n + r.querySelectorAll("[data-detach]").length, 0)
+      const covers = cards.map((card, i) => checkCover(card, rows[i].getBoundingClientRect(), rows[i]))
+      const upPxs = cards.map((card, i) => Math.round(card.getBoundingClientRect().top - rows[i].getBoundingClientRect().top))
+      const zr = c.A.querySelector("#my-spirits").getBoundingClientRect()
+      const standingCard = c.A.querySelector("#my-spirits .card:not(.rested)")
+      const cardTop = standingCard ? standingCard.getBoundingClientRect().top.toFixed(1) : "-"
+      c.notes.push(`${label}: cardTop=${cardTop}px slots=${JSON.stringify(slots)} 位置=${JSON.stringify(sides)} 上出し=${JSON.stringify(upPxs)}px 角=${JSON.stringify(degs)} ラベル=${JSON.stringify(labels)} ${covers.join(" ")} 行高=${Math.round(zr.height)}px 分離btn=${detachCount}`)
+    }
+    const rightBoard = () => ({
+      debugCards: [imajinCard],
+      me: base({ field: { spirits: [{ cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "right" }] }, ...spirits(2)], nexuses: [] } }),
+      opp: base(),
+    })
+    const leftBoard = () => ({
+      debugCards: [imajinCard],
+      me: base({ field: { spirits: [{ cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "left" }] }, ...spirits(2)], nexuses: [] } }),
+      opp: base(),
+    })
+    const leftRestedBoard = () => ({
+      debugCards: [imajinCard],
+      me: base({ field: { spirits: [{ cardId: GRIP, cores: 3, isRested: true, braves: [{ cardId: "BS30-058", slot: "left" }] }, ...spirits(2)], nexuses: [] } }),
+      opp: base(),
+    })
+    const bothBoard = () => ({
+      debugCards: [imajinCard],
+      me: base({
+        field: {
+          spirits: [
+            { cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "left", sharedKey: "imajin1" }] },
+            { cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "right", sharedKey: "imajin1" }] },
+            ...spirits(2),
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base(),
+    })
+    const bothRestedBoard = () => ({
+      debugCards: [imajinCard],
+      me: base({
+        field: {
+          spirits: [
+            { cardId: GRIP, cores: 3, isRested: true, braves: [{ cardId: "BS30-058", slot: "left", sharedKey: "imajin1" }] },
+            { cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "right", sharedKey: "imajin1" }] },
+            ...spirits(2),
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base(),
+    })
+    const bothRested2Board = () => ({
+      debugCards: [imajinCard],
+      me: base({
+        field: {
+          spirits: [
+            { cardId: GRIP, cores: 3, isRested: true, braves: [{ cardId: "BS30-058", slot: "left", sharedKey: "imajin1" }] },
+            { cardId: GRIP, cores: 3, isRested: true, braves: [{ cardId: "BS30-058", slot: "right", sharedKey: "imajin1" }] },
+            ...spirits(2),
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base(),
+    })
+    return [
+      { id: "imajinRight", name: "30b 異魔神ブレイヴ（右に1体・画像あり）", board: rightBoard, run: (c) => inspectImajin(c, "右1体(絵)") },
+      { id: "imajinLeft", name: "30c 異魔神ブレイヴ（左に1体・画像あり）", board: leftBoard, run: (c) => inspectImajin(c, "左1体(絵)") },
+      { id: "imajinBoth", name: "30d 異魔神ブレイヴ（左右に2体・まとまり表示・画像あり）", board: bothBoard, run: (c) => inspectImajin(c, "左右2体(絵)", { dual: true }) },
+      { id: "imajinRightBar", name: "30e 異魔神ブレイヴ（右に1体・画像なし帯）", board: rightBoard, run: (c) => inspectImajin(c, "右1体(帯)", { barOnly: true }) },
+      { id: "imajinLeftBar", name: "30f 異魔神ブレイヴ（左に1体・画像なし帯）", board: leftBoard, run: (c) => inspectImajin(c, "左1体(帯)", { barOnly: true }) },
+      { id: "imajinBothBar", name: "30g 異魔神ブレイヴ（左右に2体・まとまり表示・画像なし帯）", board: bothBoard, run: (c) => inspectImajin(c, "左右2体(帯)", { dual: true, barOnly: true }) },
+      { id: "imajinLeftRested", name: "30h 異魔神ブレイヴ（左に1体・疲労・画像あり）", board: leftRestedBoard, run: (c) => inspectImajin(c, "左1体疲労(絵)") },
+      { id: "imajinBothRested", name: "30i 異魔神ブレイヴ（左右に2体・左だけ疲労・画像あり）", board: bothRestedBoard, run: (c) => inspectImajin(c, "左右2体片疲労(絵)", { dual: true }) },
+      { id: "imajinBothRested2", name: "30j 異魔神ブレイヴ（左右に2体・両方疲労・画像あり）", board: bothRested2Board, run: (c) => inspectImajin(c, "左右2体両疲労(絵)", { dual: true }) },
+    ]
+  })(),
+  // 【アクセル】メインステップで召喚とアクセルの両方ができるとき、カードを押すと両方選べる（PC 確認欄／スマホ下ドック >= 44px）
+  {
+    id: "accelHand",
+    name: "31 【アクセル】BS37-004 スピノスレッガー（メインステップで召喚／アクセル両選択）",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["BS37-004", GRIP], field: { spirits: spirits(2, 0, 2), nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const card = c.A.querySelector('#hand .card[data-card-id="BS37-004"]')
+      if (!card) throw new Error("手札に BS37-004 が無い")
+      if (!card.classList.contains("usable")) throw new Error(`BS37-004 が usable になっていない: ${card.className}`)
+      await clickSel(c.A, '#hand .card[data-card-id="BS37-004"]', 500)
+      if (isMobile(c)) {
+        await waitSel(c.A, "#card-dock-buttons button")
+        const btns = [...c.A.querySelectorAll("#card-dock-buttons button")].filter(vis)
+        const labels = btns.map((b) => (b.textContent || "").trim())
+        if (!labels.some((l) => l.includes("召喚"))) throw new Error(`スマホドックに「召喚」が無い: ${labels.join(", ")}`)
+        if (!labels.some((l) => l.includes("アクセルを使う"))) throw new Error(`スマホドックに「アクセルを使う」が無い: ${labels.join(", ")}`)
+        for (const b of btns) {
+          const h = b.getBoundingClientRect().height
+          if (h < 44) throw new Error(`スマホドックボタンの高さが44px未満: ${b.textContent}=${h}px`)
+        }
+        c.notes.push(`スマホドック OK（${labels.join(" / ")}、高さ>=44px）`)
+      } else {
+        await find(c.A, "召喚する", "#choice-options button")
+        await find(c.A, "アクセルを使う", "#choice-options button")
+        c.notes.push("PC確認欄：召喚する / アクセルを使う OK")
+      }
+    },
+  },
+  // 手元のカードの使い方（tegamotoUsageOptions）。手元のマジックをメインで使う／手元の BS37-026 を相手のアタックステップのフラッシュで召喚する
+  {
+    id: "tegamotoMagic",
+    name: "31b 手元のマジック BS01-123 をメインステップで使う",
+    board: () => ({ me: base({ reserve: 6, tegamoto: ["BS01-123"], field: { spirits: spirits(2, 0, 2), nexuses: [] } }), opp: base() }),
+    run: async (c) => { await clickSel(c.A, "#mat-tegamoto-self", 600) },
+  },
+  {
+    id: "tegamotoFlashSummon",
+    name: "31c 手元の BS37-026 を相手のアタックステップのフラッシュで召喚（リザーブだけで払う）",
+    turn: "opp", phase: "attack",
+    board: () => ({ me: base({ reserve: 6, tegamoto: ["BS37-026"], field: { spirits: spirits(2, 0, 2), nexuses: [] } }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await clickSel(c.A, "#mat-tegamoto-self", 600)
+    },
+  },
 ]
+
+async function run1062Brave(c, prefix) {
+  const b1 = snap1062(c.A)
+  const rec1 = startLayoutRecorder(c.A)
+  await play(c, BRAVE1, "召喚")
+  ;(await find(c.A, "オードラン", "#choice-options button")).click()
+  await waitSel(c.A, '#my-spirits .card[data-card-id="SD06-001"].has-brave', 4000)
+  await sleep(800)
+  const brEl = c.A.querySelector('#my-spirits .card.has-brave .brave-combined.has-brave-art')
+  const zEl = c.A.querySelector('#my-spirits')
+  if (brEl && zEl) {
+    const br = brEl.getBoundingClientRect(), zr = zEl.getBoundingClientRect()
+    const ovY = c.A.defaultView.getComputedStyle(zEl).overflowY
+    c.notes.push(`${prefix}braveClip: top=${Math.round(br.top)} zoneTop=${Math.round(zr.top)} ovY=${ovY}`)
+  }
+  c.notes.push(fmt1062(`${prefix}e1:合体(無→有)`, b1, snap1062(c.A)))
+  c.notes.push(rec1.stop(`${prefix}e1:合体(無→有)`))
+
+  const b2 = snap1062(c.A)
+  const rec2 = startLayoutRecorder(c.A)
+  const detachBtn = c.A.querySelector('#my-spirits .card.has-brave button.detach-badge[data-detach]')
+  if (!detachBtn) throw new Error("分離ボタンが見つからない")
+  detachBtn.click()
+  await sleep(300)
+  const sub = [...c.A.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((el) => vis(el) && !el.disabled)
+  if (sub) { sub.click(); await sleep(200) }
+  for (let t = 0; t < 4000 && c.A.querySelector('#my-spirits .card.has-brave'); t += 100) await sleep(100)
+  await sleep(800)
+  c.notes.push(fmt1062(`${prefix}e2:分離(有→無)`, b2, snap1062(c.A)))
+  c.notes.push(rec2.stop(`${prefix}e2:分離(有→無)`))
+}
+
+function snap1062(doc) {
+  const win = doc.defaultView
+  const rd = (v) => Math.round(v * 10) / 10
+  const card = (sel) => {
+    const el = doc.querySelector(sel)
+    if (!el) return { zoom: "-", top: null, left: null }
+    const r = el.getBoundingClientRect()
+    return { zoom: win.getComputedStyle(el).zoom || "1", top: rd(r.top), left: rd(r.left) }
+  }
+  const zone = (sel) => {
+    const el = doc.querySelector(sel)
+    if (!el) return { w: 0, h: 0, padT: "-", scroll: "-" }
+    return {
+      w: el.clientWidth, h: el.clientHeight,
+      padT: win.getComputedStyle(el).paddingTop,
+      scroll: el.dataset.pcScroll || el.dataset.rows || "-",
+    }
+  }
+  const rectH = (sel) => {
+    const el = doc.querySelector(sel)
+    return el ? rd(el.getBoundingClientRect().height) : 0
+  }
+  return {
+    my: card("#my-spirits > .card"),
+    opp: card("#opp-spirits > .card"),
+    myZ: zone("#my-spirits"),
+    oppZ: zone("#opp-spirits"),
+    handAreaH: rectH(".my-hand-area"),
+    handH: rectH("#hand"),
+  }
+}
+function fmt1062(label, b, a) {
+  const rd = (v) => Math.round(v * 10) / 10
+  const d = (x, y) => (x == null || y == null ? "-" : rd(y - x))
+  return [
+    `#1062[${label}]`,
+    `mySp zoom:${b.my.zoom}→${a.my.zoom} top:${b.my.top}→${a.my.top}(Δ${d(b.my.top, a.my.top)})`,
+    `oppSp zoom:${b.opp.zoom}→${a.opp.zoom} top:${b.opp.top}→${a.opp.top}(Δ${d(b.opp.top, a.opp.top)})`,
+    `myZone:${b.myZ.w}x${b.myZ.h}→${a.myZ.w}x${a.myZ.h} padT:${b.myZ.padT}→${a.myZ.padT} sc:${b.myZ.scroll}→${a.myZ.scroll}`,
+    `oppZone:${b.oppZ.w}x${b.oppZ.h}→${a.oppZ.w}x${a.oppZ.h} padT:${b.oppZ.padT}→${a.oppZ.padT} sc:${b.oppZ.scroll}→${a.oppZ.scroll}`,
+    `handAreaH:${b.handAreaH}→${a.handAreaH} handH:${b.handH}→${a.handH}`,
+  ].join(" | ")
+}
+
+// ---- 位置の揺れ記録器（毎フレーム getBoundingClientRect と zoom・スクロールバーを記録） ----
+const LAYOUT_REGIONS = [
+  ["#my-spirits", "自分の場"],
+  ["#opp-spirits", "相手の場"],
+  ["#my-nexuses", "自分ネクサス"],
+  ["#opp-nexuses", "相手ネクサス"],
+  ["#my-burst", "自分バースト"],
+  ["#opp-burst", "相手バースト"],
+  ["#hand", "手札"],
+  ["#phase-bar", "ステップ表示"],
+  ["#action-buttons-container", "操作ボタン欄"],
+  ["#action-buttons", "操作ボタン群"],
+]
+function startLayoutRecorder(doc) {
+  const win = doc.defaultView
+  const de = doc.documentElement
+  const t0 = win.performance.now()
+  const frames = []
+  const labels = new Map()
+  const cardIndex = { mine: new Map(), opp: new Map() }
+  let rafId = 0
+  let stopped = false
+
+  const zoomOf = (sel) => {
+    const el = doc.querySelector(sel)
+    if (!el) return "-"
+    const cz = win.getComputedStyle(el).zoom || "1"
+    const iz = el.style.zoom
+    return iz && iz !== cz ? `${cz}(style:${iz})` : cz
+  }
+  const padTopOf = (sel) => {
+    const el = doc.querySelector(sel)
+    return el ? (win.getComputedStyle(el).paddingTop || "0px") : "-"
+  }
+  const capture = () => {
+    const t = Math.round(win.performance.now() - t0)
+    const idx = frames.length
+    const rects = new Map()
+    for (const [sel, name] of LAYOUT_REGIONS) {
+      const el = doc.querySelector(sel)
+      if (!el) continue
+      const r = el.getBoundingClientRect()
+      labels.set(sel, name)
+      rects.set(sel, { x: r.left, y: r.top, w: r.width, h: r.height })
+    }
+    const cardZones = [
+      ["#my-spirits > .card[data-instance-id]", "mine", "自分SP"],
+      ["#opp-spirits > .card[data-instance-id]", "opp", "相手SP"],
+      ["#my-nexuses .card[data-instance-id]", "mine", "自分NX"],
+      ["#opp-nexuses .card[data-instance-id]", "opp", "相手NX"],
+    ]
+    for (const [sel, side, prefix] of cardZones) {
+      for (const el of doc.querySelectorAll(sel)) {
+        const iid = el.dataset.instanceId
+        const cid = el.dataset.cardId || "?"
+        const map = cardIndex[side]
+        if (!map.has(iid)) map.set(iid, map.size)
+        const key = `card:${side}:${iid}`
+        if (!labels.has(key)) labels.set(key, `${prefix}[${map.get(iid)}:${cid}]`)
+        const r = el.getBoundingClientRect()
+        rects.set(key, { x: r.left, y: r.top, w: r.width, h: r.height })
+      }
+    }
+    const cw = de.clientWidth
+    const ch = de.clientHeight
+    const iw = win.innerWidth
+    const ih = win.innerHeight
+    const sh = de.scrollHeight
+    const sbY = sh > ch + 1
+    const sbW = iw - cw
+    const meta = {
+      cw, ch, iw, ih, sh, sbY, sbW,
+      mySp: zoomOf("#my-spirits > .card"),
+      oppSp: zoomOf("#opp-spirits > .card"),
+      hand: zoomOf("#hand > .card"),
+      myNx: zoomOf("#my-nexuses > .nexus-slot, #my-nexuses > .card"),
+      oppNx: zoomOf("#opp-nexuses > .nexus-slot, #opp-nexuses > .card"),
+      myPadT: padTopOf("#my-spirits"),
+      oppPadT: padTopOf("#opp-spirits"),
+    }
+    frames.push({ idx, t, rects, meta })
+  }
+  const loop = () => {
+    if (stopped) return
+    capture()
+    rafId = win.requestAnimationFrame(loop)
+  }
+  capture()
+  rafId = win.requestAnimationFrame(loop)
+
+  const rd = (v) => Math.round(v * 10) / 10
+  const fmtSigned = (v) => (v > 0 ? `+${v}` : String(v))
+  const fmtDiff = (d) => {
+    const parts = []
+    if (Math.abs(d.dx) > 1) parts.push(`dx=${fmtSigned(rd(d.dx))}`)
+    if (Math.abs(d.dy) > 1) parts.push(`dy=${fmtSigned(rd(d.dy))}`)
+    if (Math.abs(d.dw) > 1) parts.push(`dw=${fmtSigned(rd(d.dw))}`)
+    if (Math.abs(d.dh) > 1) parts.push(`dh=${fmtSigned(rd(d.dh))}`)
+    return parts.length ? parts.join(" ") : "0"
+  }
+  const maxAbs = (d) => Math.max(Math.abs(d.dx), Math.abs(d.dy), Math.abs(d.dw), Math.abs(d.dh))
+
+  return {
+    stop(title) {
+      stopped = true
+      win.cancelAnimationFrame(rafId)
+      capture()
+      const first = frames[0]
+      const last = frames[frames.length - 1]
+      const lines = []
+      const m0 = first.meta, m1 = last.meta
+      const sbStr = (m) => `${m.sbY ? "有" : "無"}(幅${m.sbW}px,sh=${m.sh}/${m.ih})`
+      lines.push(
+        `[${title}] frames=${frames.length}(${last.t}ms) cw:${m0.cw}→${m1.cw} sbY:${sbStr(m0)}→${sbStr(m1)} ` +
+        `zoom(mySp:${m0.mySp}→${m1.mySp} oppSp:${m0.oppSp}→${m1.oppSp} hand:${m0.hand}→${m1.hand} nx:${m0.myNx}→${m1.myNx}) ` +
+        `padT(my:${m0.myPadT}→${m1.myPadT} opp:${m0.oppPadT}→${m1.oppPadT})`
+      )
+      // 途中で cw・sbY・sbW・zoom が変わったフレームがあれば記録
+      const metaChanges = []
+      for (let i = 1; i < frames.length; i++) {
+        const p = frames[i - 1].meta, cur = frames[i].meta
+        const diffs = []
+        if (p.cw !== cur.cw) diffs.push(`cw:${p.cw}→${cur.cw}`)
+        if (p.sbY !== cur.sbY || p.sbW !== cur.sbW) diffs.push(`sbY:${cur.sbY ? "有" : "無"}(${cur.sbW}px)`)
+        if (p.mySp !== cur.mySp) diffs.push(`mySpZ:${p.mySp}→${cur.mySp}`)
+        if (p.oppSp !== cur.oppSp) diffs.push(`oppSpZ:${p.oppSp}→${cur.oppSp}`)
+        if (p.hand !== cur.hand) diffs.push(`handZ:${p.hand}→${cur.hand}`)
+        if (p.myPadT !== cur.myPadT) diffs.push(`myPadT:${p.myPadT}→${cur.myPadT}`)
+        if (p.oppPadT !== cur.oppPadT) diffs.push(`oppPadT:${p.oppPadT}→${cur.oppPadT}`)
+        if (diffs.length) metaChanges.push(`@f${frames[i].idx}(${frames[i].t}ms):${diffs.join(",")}`)
+      }
+      if (metaChanges.length) lines.push(`  meta変化: ${metaChanges.join(" / ")}`)
+
+      // 各要素の前後差と途中の最大ずれ（1px以下は出さない）
+      let movedCount = 0
+      for (const [key, label] of labels) {
+        let baseFrame = null
+        let endFrame = null
+        for (const f of frames) {
+          if (f.rects.has(key)) {
+            if (!baseFrame) baseFrame = f
+            endFrame = f
+          }
+        }
+        if (!baseFrame || !endFrame) continue
+        const b = baseFrame.rects.get(key)
+        const e = endFrame.rects.get(key)
+        const endDiff = { dx: e.x - b.x, dy: e.y - b.y, dw: e.w - b.w, dh: e.h - b.h }
+        let peakDiff = { dx: 0, dy: 0, dw: 0, dh: 0 }
+        let peakVal = 0
+        let peakFrame = baseFrame
+        for (const f of frames) {
+          const r = f.rects.get(key)
+          if (!r) continue
+          const d = { dx: r.x - b.x, dy: r.y - b.y, dw: r.w - b.w, dh: r.h - b.h }
+          const v = maxAbs(d)
+          if (v > peakVal) { peakVal = v; peakDiff = d; peakFrame = f }
+        }
+        if (maxAbs(endDiff) <= 1 && peakVal <= 1) continue
+        movedCount++
+        const tag = baseFrame.idx > 0 ? `(f${baseFrame.idx}出現)` : ""
+        const endTxt = fmtDiff(endDiff)
+        const peakTxt = peakVal > 1 ? `${fmtDiff(peakDiff)} @f${peakFrame.idx}(${peakFrame.t}ms)` : "0"
+        lines.push(`  ${label}${tag}: 前後[${endTxt}] 最大[${peakTxt}]`)
+      }
+      if (movedCount === 0) lines.push("  （1pxを超える位置・サイズ変化なし）")
+      return lines.join("\n")
+    },
+  }
+}
 
 // ---- 1 場面×大きさを作る ----
 const post = (roomId, board) =>
@@ -344,9 +3883,24 @@ function audit(f) {
   const de = d.documentElement
   if (de.scrollHeight > H + 1) out.push(`縦はみ出し ${de.scrollHeight - H}px`)
   if (de.scrollWidth > W + 1) out.push(`横はみ出し ${de.scrollWidth - W}px`)
+  // 見えている範囲の矩形。はみ出しを切る親（overflow: auto/hidden など）や画面の外に
+  // 出た部分は重なり判定から除く。spread の一覧は中でスクロールする作りで、最後の行が
+  // 一覧の下端で切れて「確定する」の行と rect 上は重なるが、見た目には重なっていない
+  const visRect = (b) => {
+    let r = b.getBoundingClientRect()
+    const cut = (o) => ({ left: Math.max(r.left, o.left), top: Math.max(r.top, o.top), right: Math.min(r.right, o.right), bottom: Math.min(r.bottom, o.bottom) })
+    for (let a = b.parentElement; a && a !== d.body; a = a.parentElement) {
+      const cs = w.getComputedStyle(a)
+      if (cs.overflowX === "visible" && cs.overflowY === "visible") continue
+      r = cut(a.getBoundingClientRect())
+      if (r.right <= r.left || r.bottom <= r.top) return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }
+    }
+    r = cut({ left: 0, top: 0, right: W, bottom: H })
+    return { ...r, width: Math.max(0, r.right - r.left), height: Math.max(0, r.bottom - r.top) }
+  }
   const rs = [...d.querySelectorAll("#game button, #card-dock button")]
     .filter((b) => b.offsetParent && getComputedStyle(b).visibility !== "hidden")
-    .map((b) => ({ b, r: b.getBoundingClientRect(), t: b.textContent.trim().slice(0, 14) }))
+    .map((b) => ({ b, r: b.getBoundingClientRect(), vr: visRect(b), t: b.textContent.trim().slice(0, 14) }))
     .filter((x) => x.r.width > 0)
   for (const x of rs) {
     if (x.r.bottom > H + 1 || x.r.right > W + 1 || x.r.top < -1) out.push(`画面外: ${x.t}`)
@@ -358,10 +3912,10 @@ function audit(f) {
   }
   const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3
   for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
-    // 開いた欄（メニュー・選択肢・手元の欄・トラッシュ）が下のボタンに重なるのは作りどおりなので数えない
-    const layer = (b) => b.closest("#status-menu, #card-dock, #trash-panel, #tegamoto-panel, #action-buttons-container:has(#choice-options:not(.hidden))")
+    // 開いた欄（メニュー・選択肢・手元の欄・トラッシュ・通知履歴）が下のボタンに重なるのは作りどおりなので数えない
+    const layer = (b) => b.closest("#status-menu, #card-dock, #trash-panel, #tegamoto-panel, #notice-history-panel, #action-buttons-container:has(#choice-options:not(.hidden))")
     if (layer(rs[i].b) !== layer(rs[j].b)) continue
-    if (overlap(rs[i].r, rs[j].r) && !rs[i].b.contains(rs[j].b) && !rs[j].b.contains(rs[i].b)) out.push(`重なり: ${rs[i].t} × ${rs[j].t}`)
+    if (overlap(rs[i].vr, rs[j].vr) && !rs[i].b.contains(rs[j].b) && !rs[j].b.contains(rs[i].b)) out.push(`重なり: ${rs[i].t} × ${rs[j].t}`)
   }
   // 盤面の区画どうしの重なり：区画（情報の行・バースト・ネクサス・スピリット・マット・中央の帯・手札）の中の末端の部品が、
   // 別の区画の部品と見えている所で重なっていたら出す（ネクサスのシンボルが名前の行にかかっていた。2026-11-25）。
@@ -396,6 +3950,8 @@ function audit(f) {
     if (l.el.tagName === "IMG") continue // カードの絵は枠で切り抜いて見せる作り（合体ブレイヴの絵など）
     for (let a = l.el.parentElement; a && a !== d.body; a = a.parentElement) {
       const cs = w.getComputedStyle(a), r = a.getBoundingClientRect()
+      if (/auto|scroll/.test(cs.overflowX) && (l.r.right <= r.left || l.r.left >= r.right)) break
+      if (/auto|scroll/.test(cs.overflowY) && (l.r.bottom <= r.top || l.r.top >= r.bottom)) break
       const cutY = /hidden|clip/.test(cs.overflowY) && (l.r.top < r.top - 2 || l.r.bottom > r.bottom + 2) && l.r.bottom > r.top && l.r.top < r.bottom
       const cutX = /hidden|clip/.test(cs.overflowX) && (l.r.left < r.left - 2 || l.r.right > r.right + 2) && l.r.right > r.left && l.r.left < r.right
       if (cutY || cutX) { out.push(`見切れ: ${l.blk}の${(l.el.textContent.trim() || l.el.className || l.el.tagName).toString().slice(0, 12)}`); break }
@@ -410,13 +3966,264 @@ function audit(f) {
     out.push(`区画の重なり: ${name(a)} × ${name(b)}`)
   }
   const sv = d.querySelector(".stepper-value")
-  if (sv) for (const x of rs) if (overlap(x.r, sv.getBoundingClientRect())) out.push(`数とボタンが重なる: ${x.t}`)
+  if (sv) for (const x of rs) if (overlap(x.vr, visRect(sv))) out.push(`数とボタンが重なる: ${x.t}`)
+  // ---- 決まりの検査（#971） ----
+  // 同じ列のボタンは高さをそろえる：親要素が同じで縦位置が重なるものを同じ行とみなし、高さの差が2pxを超えたら報告
+  const byParent = new Map()
+  for (const x of rs) {
+    const p = x.b.parentElement
+    if (!byParent.has(p)) byParent.set(p, [])
+    byParent.get(p).push(x)
+  }
+  const heightSpread = (list) => {
+    const lo = list.reduce((a, x) => (x.r.height < a.r.height ? x : a))
+    const hi = list.reduce((a, x) => (x.r.height > a.r.height ? x : a))
+    return hi.r.height - lo.r.height > 2 ? [lo, hi] : null
+  }
+  for (const list of byParent.values()) {
+    const rows = []
+    for (const x of list) {
+      const row = rows.find((r) => Math.min(r[0].r.bottom, x.r.bottom) - Math.max(r[0].r.top, x.r.top) > Math.min(r[0].r.height, x.r.height) / 2)
+      if (row) row.push(x); else rows.push([x])
+    }
+    for (const row of rows) {
+      if (row.length < 2) continue
+      const s = heightSpread(row)
+      if (s) out.push(`ボタンの高さがそろっていない: ${s[0].t}(${Math.round(s[0].r.height)}px) × ${s[1].t}(${Math.round(s[1].r.height)}px)`)
+    }
+  }
+  // 縦に並んだ操作ボタンの組も高さをそろえる：同じ欄（操作の欄）の中のボタンで高さが2種類以上なら報告。
+  // 増減の −／＋（.stepper-row・.pay-field-row）と支払いの欄の開閉は、操作ボタンの組には入れない。
+  // 主ボタンと副ボタン（アタックステップへ × ターン終了など）は高さが違ってよいので、同じ役割（data-btn-role、無ければ id か class）の中だけで比べる（2026-12-11 #998 レビュー）
+  const opAreas = new Map()
+  for (const x of rs) {
+    if (x.b.closest(".stepper-row, .pay-field-row") || x.b.classList.contains("pay-sheet-toggle")) continue
+    const area = x.b.closest("#choice-options, #action-buttons, #card-dock-buttons")
+    if (!area) continue
+    const key = `${area.id}|${x.b.dataset.btnRole ?? (x.b.id || x.b.className)}`
+    if (!opAreas.has(key)) opAreas.set(key, [])
+    opAreas.get(key).push(x)
+  }
+  for (const list of opAreas.values()) {
+    if (list.length < 2) continue
+    const s = heightSpread(list)
+    if (s) out.push(`縦のボタンの高さがそろっていない: ${s[0].t}(${Math.round(s[0].r.height)}px) × ${s[1].t}(${Math.round(s[1].r.height)}px)`)
+  }
+  // 文字が読める：ボタン・見出しの文字色と背景色のコントラスト比（4.5未満、大きい太字は3未満）。
+  // 背景は透明なら親をたどり、半透明は重ねて合成する。無効なボタンは対象外（押せない表示は薄くてよい）
+  const rgba = (s) => {
+    const m = /rgba?\(([^)]+)\)/.exec(s || "")
+    if (!m) return null
+    const v = m[1].split(",").map(Number)
+    return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]
+  }
+  const over = (fg, bg) => [0, 1, 2].map((i) => fg[i] * fg[3] + bg[i] * (1 - fg[3])).concat(1)
+  const bgOf = (el) => {
+    const layers = []
+    for (let a = el; a; a = a.parentElement) {
+      const c = rgba(w.getComputedStyle(a).backgroundColor)
+      if (!c || c[3] === 0) continue
+      layers.push(c)
+      if (c[3] >= 1) break
+    }
+    let bg = [255, 255, 255, 1]
+    for (const c of layers.reverse()) bg = over(c, bg)
+    return bg
+  }
+  const lum = (c) => {
+    const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
+  }
+  for (const el of d.querySelectorAll("#game button, #card-dock button, #game h1, #game h2, #game h3")) {
+    if (!el.offsetParent || el.disabled || w.getComputedStyle(el).visibility === "hidden") continue
+    const t = el.textContent.trim()
+    if (!t) continue
+    const cs = w.getComputedStyle(el), fg0 = rgba(cs.color)
+    if (!fg0) continue
+    const bg = bgOf(el), fg = fg0[3] < 1 ? over(fg0, bg) : fg0
+    const ratio = (Math.max(lum(fg), lum(bg)) + 0.05) / (Math.min(lum(fg), lum(bg)) + 0.05)
+    const large = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.66 && Number(cs.fontWeight) >= 700)
+    if (ratio < (large ? 3 : 4.5)) out.push(`文字が読みにくい: ${t.slice(0, 14)} 比${ratio.toFixed(2)}`)
+  }
+  // 自分と相手の場のカードは同じ大きさ：疲労（回転）していないカードの幅の中央値で比べる
+  const cardW = (sel) => {
+    const ws = [...d.querySelectorAll(`${sel} .card:not(.rested)`)]
+      .filter((c) => c.offsetParent).map((c) => c.getBoundingClientRect().width).filter((x) => x > 0).sort((a, b) => a - b)
+    return ws.length ? ws[Math.floor(ws.length / 2)] : null
+  }
+  const myW = cardW("#my-spirits"), oppW = cardW("#opp-spirits")
+  if (myW !== null && oppW !== null && Math.abs(myW - oppW) > 2) {
+    out.push(`自分と相手の場のカードの大きさが違う: 自分${Math.round(myW)}px × 相手${Math.round(oppW)}px`)
+  }
   return [...new Set(out)]
 }
 const issues = []
 function renderIssues() {
   const el = document.getElementById("issues")
   if (el) el.textContent = issues.length === 0 ? "崩れ：まだ見つかっていない" : "崩れ：\n" + issues.join("\n")
+}
+
+// ---- 時間を追って見る点検（#972） ----
+// 場面を動かしている間 50ms ごとに見る側（A）の画面を見て、場のカードの変化と演出の要素を記録する。
+// 変化の前後 600ms に、そのカードに重なる演出の要素が1つも無ければ「演出なし」。
+// 演出の要素が現れた瞬間に支払い・選択・確認の欄が見えていたら「演出の前に残る」。
+// 欄の一覧は public/src/renderer.ts の表示切り替えと ui/payStages.ts・coreAllocSheet.ts・
+// coreSpreadDock.ts（いずれも #choice-options の中）から拾った。
+const MOTION_SHEETS = [
+  ["#choice-options", "選択の欄（支払い・コア配分・spread を含む）"],
+  ["#choice-counter", "選択の数の欄"],
+  ["#targeting-info", "対象選択の案内"],
+  ["#btn-skip-choice", "選ばないボタン"],
+  ["#btn-confirm-pay", "支払い確定ボタン"],
+  ["#btn-cancel-target", "対象選択をやめるボタン"],
+]
+function startMotionWatch(frame) {
+  const d = frame.contentDocument, w = frame.contentWindow
+  const findings = []
+  const seenFinding = new Set()
+  const add = (s) => { if (!seenFinding.has(s)) { seenFinding.add(s); findings.push(s) } }
+  const rectOf = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height } }
+  const overlaps = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0
+  const shown = (el) => {
+    if (!el) return false
+    const cs = w.getComputedStyle(el)
+    if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) <= 0.05) return false
+    const r = el.getBoundingClientRect()
+    return r.width > 0 && r.height > 0
+  }
+  const num = (s) => { const m = /(\d+)/.exec(s || ""); return m ? m[1] : "?" }
+  const snapshot = () => {
+    const map = new Map()
+    for (const zone of ["#my-spirits", "#opp-spirits", "#my-nexuses", "#opp-nexuses"]) {
+      for (const el of d.querySelectorAll(`${zone} > .card[data-instance-id]`)) {
+        map.set(el.dataset.instanceId, {
+          name: el.querySelector(".name")?.textContent || el.dataset.cardId,
+          side: el.dataset.side === "mine" ? "自分" : "相手",
+          rested: el.classList.contains("heavy-rested") ? "重疲労" : el.classList.contains("rested") ? "疲労" : "回復",
+          lv: num(el.querySelector(".stat-lv")?.textContent),
+          bp: el.querySelector(".stat-bp") ? num(el.querySelector(".stat-bp").textContent) : null,
+          cores: num((el.querySelector(".cores")?.textContent || "").split("→")[0]),
+          rect: rectOf(el),
+        })
+      }
+    }
+    return map
+  }
+  // 演出の要素：#pc-vfx-layer の中の要素と、カード等に付く一時的な強調クラス（vfx-*）。
+  // #game 自身の vfx-choice-defer（選択UIを伏せる印）と vfx-board-hit（画面全体の揺れ）は
+  // 個別のカードの演出ではないので数えない
+  const vfxNow = () => {
+    const list = []
+    const layer = d.getElementById("pc-vfx-layer")
+    if (layer) for (const el of layer.querySelectorAll("*")) {
+      if (!shown(el)) continue
+      const cls = typeof el.className === "string" ? el.className : el.className.baseVal || ""
+      list.push({ el, name: cls.split(" ")[0] || el.tagName, rect: rectOf(el) })
+    }
+    for (const el of d.querySelectorAll("#game [class*='vfx-']")) {
+      if (el.id === "game" || el.closest("#pc-vfx-layer")) continue
+      const cls = [...el.classList].find((c) => c.startsWith("vfx-"))
+      if (cls && shown(el)) list.push({ el, name: cls, rect: rectOf(el) })
+    }
+    return list
+  }
+  let prev = null
+  const sightings = [] // { t, rect } 演出の要素が見えた記録
+  const knownVfx = new Set() // 既に見た演出の要素（現れた瞬間だけ欄を見るため）
+  const pending = [] // { t, rect, text } 前後600msの判定待ちの変化
+  const sheetStreak = new Map() // 欄が演出の前／最中に見え続けた tick 数
+  const sheetSeen = (label, vfxName) => {
+    const key = `${label} / ${vfxName}`
+    const n = (sheetStreak.get(key) || 0) + 1
+    sheetStreak.set(key, n)
+    if (n >= 2) add(`演出の前に残る: ${key}`)
+  }
+  const tick = () => {
+    const now = Date.now()
+    const vfx = vfxNow()
+    const game = d.getElementById("game")?.getBoundingClientRect()
+    for (const v of vfx) {
+      // 画面いっぱいの帯・プレートは、どのカードにも重なってしまうので
+      // 「そのカードの演出」としては数えない（中央のカットイン等）
+      if (!game || (v.rect.w <= game.width * 0.6 && v.rect.h <= game.height * 0.4)) sightings.push({ t: now, rect: v.rect })
+      if (!knownVfx.has(v.el)) {
+        knownVfx.add(v.el)
+        // 欄が残っていたら困るのは、選択UIを伏せる決まりの演出
+        // （マジック・バースト・Uトリガー。vfx/queue.ts の deferChoice）の前。
+        // アタック等の演出と選択の欄が同時に出るのは通常の流れなので数えない
+        if (["pc-vfx-magic-stage", "pc-vfx-burst-stage", "pc-vfx-ut-stage"].includes(v.name)) {
+          for (const [sel, label] of MOTION_SHEETS) {
+            if (shown(d.querySelector(sel))) sheetSeen(label, v.name)
+          }
+        }
+      }
+    }
+    // 演出の要素は、ステップが終わったあとも少し残る（マジックの stage は1350ms、
+    // ステップは1200ms）。残像の間に欄が出るのは作りどおりなので、処理の流れで
+    // その演出が実行中のときだけ数える
+    const deferActive = [...d.querySelectorAll("#pc-vfx-chain-tracker .pc-vfx-chain-item.is-active")]
+      .some((li) => ["バースト", "バースト効果", "マジック", "フラッシュ", "Tカウンター", "Uトリガー"].includes(li.querySelector(".pc-vfx-chain-badge")?.textContent))
+    if (deferActive) for (const v of vfx) {
+      if (!["pc-vfx-magic-stage", "pc-vfx-burst-stage", "pc-vfx-ut-stage"].includes(v.name)) continue
+      for (const [sel, label] of MOTION_SHEETS) {
+        if (shown(d.querySelector(sel))) sheetSeen(label, v.name)
+      }
+    }
+    // 演出待ちの間も見る：#923 の形は、バースト等の演出がキューで待っている間に
+    // 支払い・対象選択の欄が先に見えるもの（演出が始まると伏せ直される）。
+    // 処理の流れ（#pc-vfx-chain-tracker）の未実行・実行中の項目で、選択UIを伏せる
+    // 決まりの演出（マジック・バースト・Uトリガー）が待っていたら、その間に欄が
+    // 見えていること自体を拾う
+    const deferBadges = ["バースト", "バースト効果", "マジック", "フラッシュ", "Tカウンター", "Uトリガー"]
+    for (const li of d.querySelectorAll("#pc-vfx-chain-tracker .pc-vfx-chain-item.is-pending, #pc-vfx-chain-tracker .pc-vfx-chain-item.is-active")) {
+      const badge = li.querySelector(".pc-vfx-chain-badge")?.textContent
+      if (!deferBadges.includes(badge)) continue
+      for (const [sel, label] of MOTION_SHEETS) {
+        if (shown(d.querySelector(sel))) sheetSeen(label, `${badge}の演出待ち`)
+      }
+    }
+    for (const key of sheetStreak.keys()) {
+      const label = key.split(" / ")[0]
+      const sel = MOTION_SHEETS.find(([, l]) => l === label)?.[0]
+      if (!sel || !shown(d.querySelector(sel))) sheetStreak.delete(key)
+    }
+    for (const el of knownVfx) if (!el.isConnected) knownVfx.delete(el)
+    while (sightings.length && sightings[0].t < now - 1500) sightings.shift()
+    const cur = snapshot()
+    if (prev) {
+      const change = (rect, text) => pending.push({ t: now, rect, text })
+      for (const [id, c] of cur) {
+        const p = prev.get(id)
+        if (!p) { change(c.rect, `${c.side}の${c.name} 場に出た`); continue }
+        if (p.rested !== c.rested) change(c.rect, `${c.side}の${c.name} ${p.rested}→${c.rested}`)
+        if (p.lv !== c.lv) change(c.rect, `${c.side}の${c.name} Lv${p.lv}→Lv${c.lv}`)
+        if (p.bp !== c.bp) change(c.rect, `${c.side}の${c.name} BP${p.bp}→BP${c.bp}`)
+        if (p.cores !== c.cores) change(c.rect, `${c.side}の${c.name} コア${p.cores}→${c.cores}`)
+      }
+      for (const [id, p] of prev) if (!cur.has(id)) change(p.rect, `${p.side}の${p.name} 場を離れた`)
+    }
+    prev = cur
+    // 変化から600ms過ぎたら、その前後600msに重なる演出があったかで決める
+    for (let i = pending.length - 1; i >= 0; i--) {
+      const ch = pending[i]
+      if (now - ch.t < 600) continue
+      pending.splice(i, 1)
+      if (!sightings.some((s) => Math.abs(s.t - ch.t) <= 600 && overlaps(s.rect, ch.rect))) add(`演出なし: ${ch.text}`)
+    }
+  }
+  const timer = setInterval(tick, 50)
+  return {
+    // 判定待ちの変化が残っていたら、前後600msを見終えるまで待ってから止める
+    async stop() {
+      for (let t = 0; t < 900 && pending.length; t += 100) await sleep(100)
+      clearInterval(timer)
+      tick()
+      for (const ch of pending.splice(0)) {
+        if (!sightings.some((s) => Math.abs(s.t - ch.t) <= 600 && overlaps(s.rect, ch.rect))) add(`演出なし: ${ch.text}`)
+      }
+      return findings
+    },
+  }
 }
 
 // 1枚ごとの上限。部屋に入れないまま止まると、後ろの場面が全部作られなかった
@@ -431,7 +4238,7 @@ async function build(scene, size, cell, head) {
 }
 async function buildInner(scene, size, cell, head) {
   const log = (s, ok) => { head.textContent = `${scene.name} / ${size.name}：${s}`; head.className = "hd " + (ok === undefined ? "" : ok ? "ok" : "ng") }
-  let B
+  let B, watch
   try {
     log("準備中")
     localStorage.removeItem("bs_player_ref")
@@ -450,8 +4257,8 @@ async function buildInner(scene, size, cell, head) {
     for (let t = 0; t < 15000 && !A.contentWindow.ROOM; t += 300) await sleep(300)
     const roomId = A.contentWindow.ROOM
     if (!roomId) throw new Error("対戦が始まらない（ROOM が入らない）")
-    const { me, opp } = scene.board()
-    const mk = (a, p) => ({ turn: 3, turnPlayer: a === "me" ? p.me : p.opp, phase: scene.phase || "main", players: { [p.me]: me, [p.opp]: opp } })
+    const { me, opp, debugCards } = scene.board()
+    const mk = (a, p) => ({ turn: 3, turnPlayer: a === "me" ? p.me : p.opp, phase: scene.phase || "main", players: { [p.me]: me, [p.opp]: opp }, ...(debugCards ? { debugCards } : {}) })
     // A が p1 か p2 かを調べる
     let r = await post(roomId, { turnPlayer: "p1", phase: "main" })
     if (!r.ok) throw new Error("setup 失敗 " + JSON.stringify(r))
@@ -461,15 +4268,52 @@ async function buildInner(scene, size, cell, head) {
     r = await post(roomId, mk(scene.turn || "me", p))
     if (!r.ok) throw new Error("盤面の差し替え失敗 " + JSON.stringify(r))
     await sleep(1200)
-    const c = { A: A.contentDocument, B: B.contentDocument, w: size.w, h: size.h }
+    const c = {
+      A: A.contentDocument, B: B.contentDocument, w: size.w, h: size.h, notes: [],
+      setup: async (b, opts = {}) => {
+        const players = {}
+        if (b.me) players[p.me] = b.me
+        if (b.opp) players[p.opp] = b.opp
+        const res = await post(roomId, { turn: opts.turn ?? 3, turnPlayer: (opts.turnPlayer || scene.turn || "me") === "me" ? p.me : p.opp, phase: opts.phase || scene.phase || "main", players })
+        if (!res.ok) throw new Error("盤面の差し替え失敗 " + JSON.stringify(res))
+      },
+    }
+    if (scene.motion) {
+      // 盤面の差し替えで積まれた召喚演出のキューが終わるまで待つ。残っていると
+      // 場面の演出が後ろに並んで、変化と演出の時刻がずれてしまう
+      for (let t = 0; t < 25000; t += 250) {
+        const tr = A.contentDocument?.getElementById("pc-vfx-chain-tracker")
+        if (!tr || tr.classList.contains("is-complete")) break
+        await sleep(250)
+      }
+      await sleep(600)
+    }
+    watch = startMotionWatch(A) // 動きの点検（#972）。盤面の差し替えが終わってから見始める
     await scene.run(c)
-    const found = audit(A)
+    // 演出の伏せ（#game.vfx-choice-defer）の最中は選択UIが透明（opacity: 0）のままで、
+    // このまま監査・撮影するとシートが空に見える。spread7 はマジック演出のキューが
+    // 終わるまで数秒かかるので、伏せが解けるまで待ってから監査する（最大20秒）。
+    // 伏せ自体は #923 の仕様（演出中に選択UIを出してネタバレしないため）で、バグではない
+    for (let t = 0; t < 20000; t += 250) {
+      if (!A.contentDocument?.getElementById("game")?.classList.contains("vfx-choice-defer")) break
+      await sleep(250)
+    }
+    const rawMotion = await watch.stop()
+    const motion = scene.expectNoStateVfx
+      ? rawMotion.filter((m) => !/^演出なし: (?:自分の|相手の).*(コア|Lv|BP)/.test(m))
+      : rawMotion
+    const found = [...audit(A), ...motion]
+    head.dataset.issues = JSON.stringify(found)
+    head.dataset.motion = JSON.stringify(motion)
     if (found.length > 0) { issues.push(`${scene.name} / ${size.name}：${found.join("、")}`); renderIssues() }
     log(found.length > 0 ? "最後まで進んだ／崩れ：" + found.join("、") : "最後まで進んだ", found.length === 0)
+    if (c.notes.length > 0) head.textContent += "\n" + c.notes.join("\n")
   } catch (e) {
+    if (watch) await watch.stop().catch(() => [])
+    head.dataset.issues = JSON.stringify(["止まった：" + e.message])
     log("止まった：" + e.message, false)
   } finally {
-    if (B) B.remove()
+    if (B && !location.search.includes("scene=")) B.remove() // 1枚撮りでは相手役を残す（消すと「相手の接続が切れました」が写る）
   }
 }
 
@@ -508,3 +4352,25 @@ document.getElementById("run").onclick = async (ev) => {
   document.getElementById("prog").textContent = `完了（${n} 件）`
   ev.target.disabled = false
 }
+
+// ?scene=ID&size=ID：その1枚だけを等倍で作り、結果を window.__galleryDone に置く（外から撮影する道具が読む。Gemini の MCP の screenshot）
+const solo = new URLSearchParams(location.search)
+if (solo.has("scene")) {
+  const sc = SCENES.find((s) => s.id === solo.get("scene")), z = SIZES.find((s) => s.id === (solo.get("size") || "pc"))
+  if (!sc || !z) window.__galleryDone = { ok: false, text: `場面か大きさが無い。場面: ${SCENES.map((s) => s.id).join(", ")}／大きさ: ${SIZES.map((s) => s.id).join(", ")}` }
+  else {
+    document.getElementById("bar").style.display = "none"
+    z.s = 1
+    const { cell, hd } = cells[sc.id + z.id]
+    grid.replaceWith(cell.parentElement) // 表を外し、その1枚だけを残す
+    Object.assign(cell.style, { width: z.w + "px", height: z.h + "px" })
+    build(sc, z, cell, hd).then(() => {
+      const r = cell.getBoundingClientRect()
+      window.__galleryDone = { ok: hd.className.includes("ok"), text: hd.textContent, scene: sc.id, sceneName: sc.name, size: z.id, sizeName: z.name, issues: JSON.parse(hd.dataset.issues || "[]"), motion: JSON.parse(hd.dataset.motion || "[]"), rect: { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height } }
+    })
+  }
+}
+
+// 外の道具（scripts/ui-sheet.mjs）が場面と大きさの一覧を読む
+window.__galleryScenes = SCENES.map((s) => ({ id: s.id, name: s.name }))
+window.__gallerySizes = SIZES.map((z) => ({ id: z.id, name: z.name, w: z.w, h: z.h }))

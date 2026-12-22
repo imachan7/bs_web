@@ -1,21 +1,29 @@
 // 効果解決中のプレイヤー選択（pendingChoice）への応答と、再開スタックの消化
-import { blockDestroyTolls } from "../../../shared/block"
-import { isReturnWaiting, isTrashWaiting } from "../../../shared/rules/waiting"
+import { blockDestroyTolls, blockSpiritCoreTolls } from "../../../shared/block"
+import { payBlockSpiritCoreToll, payBlockSpiritCoreTolls } from "./blockSpiritCoreToll"
+import { soulCorePaymentError } from "../../../shared/cost"
+import { isDestroyWaiting, isReturnWaiting } from "../../../shared/rules/waiting"
 import { summonPayPlan } from "./summonCores"
 import { payMagicCostThenResolve } from "./magic/payThenResolve"
+import { offerOpponentAttackStartMagic } from "./magic/cast"
 import { announceBurstMagicEffect } from "./keywords/burstMagicEffect"
 import { handGainDenial } from "./handGate"
-import { applyBurstNegate, negateBurstActivation } from "./burstNegate"
+import { onDeckInsertAt } from "./zones/deckFaceUp"
+import { applyBurstNegate, applyMagicBurstNegateByChoice, negateBurstActivation } from "./burstNegate"
 import { activateBurstCard, applyDeclaredBursts, declareBurst } from "./keywords/burst"
 import { resolveAttackDeclared } from "./attackDeclared"
 import type { GameAction, GameState, PaySource, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { findInstanceAnywhere, findSpirit, findBattler, getCard, log, opponentOf, pushResumeFrames, resumeTriggerBatch, setWaitingEvent } from "./GameState"
-import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds } from "./fieldEventTriggers"
+import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds, vanishWaitingHolds } from "./fieldEventTriggers"
 import { instColors } from "../../../shared/rules"
 import { claimOnce, ownerPidOfInstance } from "./oncePerTurn"
 import { emitEffectNoticeFor } from "./effectNotice"
-import { EXTRA_STEP_OPTIONS, driveTurnStart, endTurn, runExtraStep, toAttackPhase } from "./PhaseManager"
+import { EXTRA_STEP_OPTIONS, continueExtraStepAfterAttack, driveTurnStart, endTurn, executeExtraStepCandidate, extraStepKey, runExtraStep, toAttackPhase } from "./PhaseManager"
 import { resumeDestroyBatch, resumeDestroyCommit, resumeDestroyNexusCommit, applyCoreDestination, flushCoreDestinations } from "./removal"
+import { flushBounces, flushBouncesAfterOrder } from "./bounce"
+import { applyBounceRedirectChoice } from "./bounceRedirectChoice"
+import { applyBounceRedirectOrderChoice } from "./bounceRedirectOrder"
+import { applyReturnMoveOrderChoice } from "./returnMoveOrder"
 import { resolveRevivePickMany } from "./revivePickMany"
 import { applyFushiSummon, applyNexusReviveConfirm, applySpiritMillFreeSummon, applyReviveCostPick, declineSpiritMillFreeSummon } from "./revive"
 import {
@@ -26,6 +34,7 @@ import {
     applyMagicSideChoice,
     applyMagicRepeatChoice,
     applyHandFreeSummon,
+    declineHandFreeSummon,
     applyDeckMillNegate,
     applyProvocationUse,
     applyReviveConfirm,
@@ -44,17 +53,22 @@ import {
     requestActivationConfirm,
     autoPayPlan,
     costPayPlan,
+    payAutoPlan,
     payCost,
 } from "./EffectModules"
-import { validatePaySources } from "./RuleValidator"
+import { blockerDesignateCandidates, validatePaySources } from "./RuleValidator"
 import { doCastMagic } from "./magic/cast"
+import { useMagicByEffect } from "./magic/effectUse"
 import { resumeBraveDestroy } from "./brave"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
-import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, payBlockDestroyTolls, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit, revertActivatedUse } from "./GameEngine"
+import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit } from "./GameEngine"
+import { doActivateAbility, revertActivatedUse } from "./activateAbility"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
 import { newRecordScope } from "./record"
-import { levelStillMet } from "./levelRecheck"
+import { levelStillMet, sourceAtLevels } from "./levelRecheck"
+import { resolveKagemushaChoice, runKagemushaStep } from "./kagemusha"
+import { applyActionTaxNegateChoice, declineActionTaxNegateChoice } from "./actionTaxNegate"
 
 // 選択を「やめた」ときに、「ターンに1回」を巻き戻す
 // （起動能力＝PendingChoice.revertActivated／誘発＝revertTriggered。2026-09-16）
@@ -63,6 +77,10 @@ function revertActivatedIfSkipped(state: GameState, pending: PendingChoice): voi
     if (r) {
         const inst = findInstanceAnywhere(state, r.instanceId)
         if (inst) revertActivatedUse(state, inst, r.effectId)
+        // キャンセルした起動効果は発揮していないので、末尾に積んだキーワード発揮の印も取り除く
+        state.resumeStack = state.resumeStack.filter(
+            (f) => !(f.kind === "action" && f.action.type === "keywordActivatedInternal" && f.action.effectId === r.effectId),
+        )
     }
     const t = pending.revertTriggered
     if (t) {
@@ -70,6 +88,76 @@ function revertActivatedIfSkipped(state: GameState, pending: PendingChoice): voi
         if (inst) revertOncePerTurn(state, inst, t.effectId)
         // 同時破壊グループの仮消費も戻す（キーが無ければ何もしない。fix/destroyed-trigger-once）
         revertDestroyGroupUsage(state, t.instanceId, t.effectId)
+    }
+}
+
+// 効果コストの支払い待ちを断ったとき（#1118）の後始末。支払い待ちを立てる前に付けた印を戻し、
+// ゾーンから出して使用中に置いたマジックを元の行き先へ戻す。続き（再開スタック）は呼び出し側が消化する
+function applyCostPayDecline(state: GameState, pending: PendingChoice): void {
+    revertActivatedIfSkipped(state, pending)
+    const decline = pending.effectCostPay?.decline
+    if (!decline) return
+    const pid = pending.effectCostPay!.pid
+    if (decline.revertOnce) {
+        const inst = findInstanceAnywhere(state, decline.revertOnce.instanceId)
+        if (inst) revertOncePerTurn(state, inst, decline.revertOnce.effectId)
+        revertDestroyGroupUsage(state, decline.revertOnce.instanceId, decline.revertOnce.effectId)
+    }
+    if (decline.kyoshu) {
+        const inst = findInstanceAnywhere(state, decline.kyoshu.instanceId)
+        if (inst) inst.kyoshuUsed = { turn: state.turn, count: decline.kyoshu.used }
+    }
+    if (decline.assistNexusInstanceId) {
+        const nexus = state.players[pid].field.nexuses.find((n) => n.instanceId === decline.assistNexusInstanceId)
+        if (nexus) nexus.isRested = false
+    }
+    if (decline.restoreSummonEffectInstanceId) {
+        const src = state.summonEffectSources?.find((x) => x.instanceId === decline.restoreSummonEffectInstanceId)
+        if (src) delete src.resolved
+    }
+    if (decline.magicFreeUseInstanceId) {
+        const inst = findInstanceAnywhere(state, decline.magicFreeUseInstanceId)
+        if (inst && inst.magicFreeUseTurn === state.turn && (inst.magicFreeUseCount ?? 0) > 0) inst.magicFreeUseCount = inst.magicFreeUseCount! - 1
+    }
+    if (decline.restoreUTriggerHitter && state.battle) {
+        state.battle.uTriggerHitters = [...new Set([...(state.battle.uTriggerHitters ?? []), decline.restoreUTriggerHitter])]
+    }
+    if (decline.drawnSeedEffectId) delete state.effectDrawnByUse?.drawnByEffect[decline.drawnSeedEffectId]
+    const ret = decline.magicReturn
+    if (ret) {
+        // 使用中に置いてあった分を取り除く（beginMagicUse が付け替えた派生効果の枠も戻す）
+        const inUse = state.magicsInUse ?? []
+        for (let i = inUse.length - 1; i >= 0; i--) {
+            if (inUse[i]!.pid === pid && inUse[i]!.cardId === ret.cardId) {
+                const slot = state.derivedItems?.find((d) => d.effectId === `cost:${inUse.length}`)
+                inUse.splice(i, 1)
+                if (slot) slot.effectId = inUse.length > 0 ? `cost:${inUse.length}` : "cost"
+                break
+            }
+        }
+        if (state.magicsInUse?.length === 0) delete state.magicsInUse
+        const player = state.players[ret.srcPid ?? pid]
+        if (ret.to === "revealedFail") {
+            if (ret.fromDeck) {
+                player.deck.push(ret.cardId)
+                log(state, `${getCard(ret.cardId).name}はデッキに残った。`)
+            } else if (ret.orHand && !handGainDenial(state, { pid, from: "revealed", cause: "effect" })) {
+                player.hand.push(ret.cardId)
+                notifyHandGained(state, pid, 1)
+                log(state, `${getCard(ret.cardId).name}を手札に加えた。`)
+            } else {
+                player.trashCards.push(ret.cardId)
+            }
+        } else if (ret.to === "hand") {
+            player.hand.push(ret.cardId)
+            notifyHandGained(state, ret.srcPid ?? pid, 1)
+        } else if (ret.to === "tegamoto") {
+            player.tegamoto.push(ret.cardId)
+        } else if (ret.to === "deck") {
+            player.deck.push(ret.cardId)
+        } else {
+            player.trashCards.push(ret.cardId)
+        }
     }
 }
 
@@ -86,8 +174,16 @@ export function doResolveChoice(
     const prevBurst = state.resumeBurst
     if (state.pendingChoice?.burst) state.resumeBurst = state.pendingChoice.burst
     if (state.pendingChoice?.effectId !== undefined) state.resumeEffectId = state.pendingChoice.effectId
+    // 確認・対象選択のあとに効果コストの支払い待ちが立ったら、「ターンに1回」の巻き戻し情報を引き継ぐ（#1118）
+    const prevPending = state.pendingChoice
     try {
-        return resolveChoiceInner(state, ...rest)
+        const result = resolveChoiceInner(state, ...rest)
+        const next = state.pendingChoice
+        if (prevPending && !prevPending.effectCostPay && next?.effectCostPay && next.optional === true) {
+            if (prevPending.revertActivated && !next.revertActivated) next.revertActivated = prevPending.revertActivated
+            if (prevPending.revertTriggered && !next.revertTriggered) next.revertTriggered = prevPending.revertTriggered
+        }
+        return result
     } finally {
         delete state.resumeEffectId
         if (prevBurst) state.resumeBurst = prevBurst
@@ -109,6 +205,8 @@ function resolveChoiceInner(
     // リザーブの[ソウルコア]を支払いに使うか（【迷彩】の支払い。2026-10-08 ユーザー確定: 払うかを選ばせる）
     paySoulCoreFromReserve?: boolean,
     allocation?: Record<string, number>,
+    // 効果による召喚・配置で、リザーブの[ソウルコア]をコストでなく置くコア（維持コア）に充てる選択（#1428）
+    placeSoulCoreFromReserve?: boolean,
 ): string | null {
     const pending = state.pendingChoice
     if (!pending) return "選択待ちの効果がありません"
@@ -134,11 +232,42 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
-    // 相手のバーストの発動を異合の破壊で無効にする確認（BS21-052）。選べば破壊して無効、選ばなければ発動確認を通常どおり再入する
+    // 特定動作への割り込み税・無効化（kind:"actionTaxNegate"）の確認待ち（N4）
+    if (pending.actionTaxNegate) {
+        if (option !== undefined && !(pending.options ?? []).includes(option)) {
+            return "選択できない候補です"
+        }
+        const info = pending.actionTaxNegate
+        state.pendingChoice = null
+        if (option !== undefined) {
+            applyActionTaxNegateChoice(state, info)
+        } else {
+            declineActionTaxNegateChoice(state, info)
+        }
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 相手のバーストの発動を無効にする確認（BS21-052 異合破壊／BS36-XX01 magicNegate alsoBurst）。断れば本来の発動を再開する
     if (pending.burstNegate) {
+        const info = pending.burstNegate
+        if (info.magicNegateSourceId !== undefined) {
+            if (option !== undefined && !(pending.options ?? []).includes(option)) return "選択できない候補です"
+            state.pendingChoice = null
+            if (option !== undefined && applyMagicBurstNegateByChoice(state, info)) {
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            if (info.resume.kind === "card") {
+                activateBurstCard(state, info.burstPid, info.cardId, info.resume.origin, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType, info.resume.treatOwnLifeAs, info.resume.burstTrackId)
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            state.pendingChoice = { ...info.resume.original, burstNegateChecked: true }
+            return resolveChoiceInner(state, info.resume.original.pid, undefined, info.resume.option)
+        }
         if (instanceId !== undefined && !pending.candidates.includes(instanceId)) return "選択できない対象です"
         if (instanceId === undefined && !pending.optional) return "対象を選択してください"
-        const info = pending.burstNegate
         state.pendingChoice = null
         if (instanceId !== undefined) {
             applyBurstNegate(state, pending.pid, instanceId, info)
@@ -146,7 +275,7 @@ function resolveChoiceInner(
             return finishChoiceResolution(state, pending.pid)
         }
         if (info.resume.kind === "card") {
-            activateBurstCard(state, info.burstPid, info.cardId, info.resume.ignoreCondition, true)
+            activateBurstCard(state, info.burstPid, info.cardId, info.resume.origin, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType, info.resume.treatOwnLifeAs, info.resume.burstTrackId)
             if (state.winner) return null
             return finishChoiceResolution(state, pending.pid)
         }
@@ -169,21 +298,95 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
+    // 【連刃】の2体目ブロッカーの選択待ち。action は解決しない。
+    // 選んだら通常のブロック宣言（doBlock）として通す（追加コストの支払いもその経路）。
+    // 選ばなければ1体で確定する（optional のときだけ）
+    if (pending.renjinSecondBlocker) {
+        if (instanceId !== undefined && !pending.candidates.includes(instanceId)) return "選択できない対象です"
+        if (instanceId === undefined && !pending.optional) return "対象を選択してください"
+        const { blockerPid, firstBlockerInstanceId } = pending.renjinSecondBlocker
+        state.pendingChoice = null
+        if (!state.battle) return null
+        if (instanceId === undefined) {
+            delete state.battle.pendingBlockerIds
+            finishBlockDeclaration(state, blockerPid, firstBlockerInstanceId)
+        } else {
+            const error = doBlock(state, blockerPid, instanceId)
+            if (error) return error
+        }
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // BS31-004-1 のブロッカー指定の選択待ち。action は解決しない。
+    // 選ばなければ何も起きず通常のブロック宣言に戻る。連刃で1体目を選んだら候補が残る限り2体目を続けて聞く
+    if (pending.blockerDesignate) {
+        if (instanceId !== undefined && !pending.candidates.includes(instanceId)) return "選択できない対象です"
+        if (instanceId === undefined && !pending.optional) return "対象を選択してください"
+        const info = pending.blockerDesignate
+        state.pendingChoice = null
+        if (!state.battle) return null
+        if (instanceId === undefined) {
+            log(state, `${state.players[pending.pid].name}はブロッカーを指定しなかった。`)
+            return finishChoiceResolution(state, pending.pid)
+        }
+        const picked = [...info.pickedIds, instanceId]
+        const chosen = findBattler(state.players[info.defenderPid], instanceId)
+        log(state, `${state.players[pending.pid].name}は${chosen ? getCard(chosen.cardId).name : "スピリット/アルティメット"}をブロッカーに指定した。`)
+        if (picked.length < info.count) {
+            const source = findBattler(state.players[pending.pid], info.sourceInstanceId)
+            const rest = source ? blockerDesignateCandidates(state, pending.pid, info.defenderPid, source, picked) : []
+            if (rest.length > 0) {
+                state.pendingChoice = {
+                    pid: pending.pid,
+                    kind: "target",
+                    prompt: "相手がブロックするスピリット/アルティメットを指定してください（2体目）",
+                    candidates: rest.map((s) => s.instanceId),
+                    optional: false,
+                    action: { type: "noop" },
+                    selfInstanceId: state.battle.attackerInstanceId,
+                    blockerDesignate: { ...info, pickedIds: picked },
+                }
+                return finishChoiceResolution(state, pending.pid)
+            }
+        }
+        state.battle.designatedBlockerIds = picked
+        return finishChoiceResolution(state, pending.pid)
+    }
+
     // ブロックのコスト（blockExhaustSpirit）で疲労させるスピリットの選択待ち。action は解決しない
     if (pending.blockExhaustPick) {
         if (instanceId === undefined || !pending.candidates.includes(instanceId)) return "選択できない対象です"
-        const { blockerPid, blockerInstanceId, destroyTollIndex } = pending.blockExhaustPick
+        const { blockerPid, blockerInstanceId, destroyTollIndex, spiritCoreTollIndex } = pending.blockExhaustPick
         const chosen = findBattler(state.players[blockerPid], instanceId)
         state.pendingChoice = null
         if (!state.battle || !chosen) return null
-        if (destroyTollIndex === undefined) {
+        if (spiritCoreTollIndex !== undefined) {
+            const toll = blockSpiritCoreTolls(state, opponentOf(blockerPid), findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[spiritCoreTollIndex]
+            if (toll) payBlockSpiritCoreToll(state, blockerPid, chosen, toll)
+            payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, spiritCoreTollIndex + 1, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
+        } else if (destroyTollIndex === undefined) {
             exhaustBlockToll(state, blockerPid, chosen)
-            payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0)
+            payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
         } else {
             const rec = blockDestroyTolls(state, findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[destroyTollIndex]
             if (rec) destroyBlockToll(state, blockerPid, chosen, rec)
             payBlockDestroyTolls(state, blockerPid, blockerInstanceId, destroyTollIndex + 1)
         }
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // ブロックの追加コスト（blockCost lifeCoreToReserve。BS26-016）の[ソウルコア]選択。action は解決しない
+    if (pending.blockLifeSoulPick) {
+        if (option === undefined || !(pending.options ?? []).includes(option)) return "選択できない候補です"
+        const info = pending.blockLifeSoulPick
+        state.pendingChoice = null
+        if (!state.battle) return null
+        finishBlockDeclaration(state, info.blockerPid, info.instanceId, info.directed, info.coBlockerInstanceId, [
+            ...info.soulAnswers,
+            option.includes("[ソウルコア]を含める"),
+        ])
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
@@ -207,7 +410,7 @@ function resolveChoiceInner(
                 battle.attackEffectsSuppressed = true
                 log(state, `${player.name}はコアを置かなかったため、${getCard(attacker.cardId).name}の『アタック/バトル時』効果すべては発揮されない。`)
             }
-            resolveAttackDeclared(state, info.attackerPid, attacker, info.directed)
+            resolveAttackDeclared(state, info.attackerPid, attacker, info.directed, info.attackerNotExhausted !== true)
         }
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
@@ -223,7 +426,8 @@ function resolveChoiceInner(
         if (option !== undefined) {
             applyHandFreeSummon(state, info)
         } else {
-            log(state, `${getCard(info.cardId).name}：手札から召喚しなかった。`)
+            log(state, `${getCard(info.cardId).name}：${info.zone === "trash" ? "トラッシュ" : "手札"}から召喚しなかった。`)
+            declineHandFreeSummon(state, info)
         }
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
@@ -248,6 +452,30 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
+    // 手札行きをコスト支払い等でデッキの上/下へ振り替える確認。action は解決しない
+    if (pending.bounceRedirectChoice) {
+        const err = applyBounceRedirectChoice(state, pending, option, flushBounces)
+        if (err) return err
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 手札行きがデッキの上/下へ振り替わった複数体の順番選択。action は解決しない
+    if (pending.bounceRedirectOrder) {
+        const err = applyBounceRedirectOrderChoice(state, pending, instanceId, flushBouncesAfterOrder)
+        if (err) return err
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 待機時誘発の解決後に、場に残らなかったカードを戻す順番の選択（Q29480）。action は解決しない
+    if (pending.returnMoveOrder) {
+        const err = applyReturnMoveOrderChoice(state, pending, instanceId, moveReturned)
+        if (err) return err
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
     // 復活で手札に入ったカードの行き先。デッキの上を選べば手札の同名の最後の1枚を移す
     if (pending.reviveDestination) {
         if (option === undefined || !(pending.options ?? []).includes(option)) return "選択できない候補です"
@@ -256,7 +484,11 @@ function resolveChoiceInner(
         const player = state.players[info.pid]
         if (option === "デッキの上に置く" || handGainDenial(state, { pid: info.pid, from: "field", cause: "effect" })) {
             player.deck.unshift(info.cardId)
+            onDeckInsertAt(player, 0, 1)
             log(state, `${player.name}の${getCard(info.cardId).name}はデッキの上に置かれた。`)
+        } else if (info.bounceRedirect) {
+            player.deck.push(info.cardId)
+            log(state, `${player.name}の${getCard(info.cardId).name}はデッキの一番下に戻った。`)
         } else {
             player.hand.push(info.cardId)
             notifyHandGained(state, info.pid, 1)
@@ -284,8 +516,31 @@ function resolveChoiceInner(
 
     // 復活の複数選択（pickMany）。選択中・確定のどちらも action は解決しない
     if (pending.revivePickMany) {
-        const err = resolveRevivePickMany(state, pending, instanceId, cardIndex)
+        const err = resolveRevivePickMany(state, pending, instanceId, cardIndex, option)
         if (err) return err
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 起動能力の選択式コスト（疲労させる自分のスピリット／破棄する手札1枚）の選択。action は解決しない。
+    // 答えを持って doActivateAbility をやり直す（コストも「ターンに1回」もまだ済んでいない。#1269）
+    if (pending.activateCostPick) {
+        const entry = pending.activateCostPick
+        if (pending.kind === "card") {
+            if (cardIndex === undefined || !(pending.cardIndices ?? []).includes(cardIndex)) {
+                return "破棄するカードを選んでください"
+            }
+        } else {
+            if (instanceId === undefined || !pending.candidates.includes(instanceId)) {
+                return "対象を選択してください"
+            }
+        }
+        state.pendingChoice = null
+        const error = doActivateAbility(state, pid, entry.instanceId, entry.effectId, {
+            ...(instanceId !== undefined ? { instanceId } : {}),
+            ...(cardIndex !== undefined ? { cardIndex } : {}),
+        })
+        if (error) return error
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
@@ -299,7 +554,17 @@ function resolveChoiceInner(
             if (!picked) return "選択できない候補です"
             const { costOptions: _omit, ...rest } = entry
             state.pendingChoice = null
-            applyReviveCostPick(state, rest, undefined, undefined, picked.cardId !== undefined ? { tegamotoCardId: picked.cardId } : { fromHand: true })
+            applyReviveCostPick(
+                state,
+                rest,
+                undefined,
+                undefined,
+                picked.soulFromLife !== undefined
+                    ? { soulFromLife: picked.soulFromLife }
+                    : picked.cardId !== undefined
+                      ? { tegamotoCardId: picked.cardId }
+                      : { fromHand: true },
+            )
             if (state.winner) return null
             return finishChoiceResolution(state, pending.pid)
         }
@@ -345,6 +610,14 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
+    // 場の付け替え＋手札の【影武者】の確認・追加提示・順番決定（BS32 u07・N2）
+    if (pending.kagemusha) {
+        const err = resolveKagemushaChoice(state, pending, option)
+        if (err) return err
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
     // 【迷彩：N】の支払い（26系）。払ってから指定を含む元の効果を解決し直す。
     // 支払い元の指定が無いとき（AI・自動応答）は autoPayPlan で払う
     if (pending.meisaiPay) {
@@ -356,22 +629,31 @@ function resolveChoiceInner(
         const invalid = validatePaySources(state, info.pid, info.need, plan.paySources, plan.soulFromReserve)
         if (invalid) return invalid
         state.pendingChoice = null
-        payCost(state, info.pid, info.need, plan.paySources, 0, plan.soulFromReserve)
+        if (paySources === undefined && !soul) payAutoPlan(state, info.pid, info.need, 0, plan)
+        else payCost(state, info.pid, info.need, plan.paySources, 0, plan.soulFromReserve)
         log(state, `${getCard(info.targetCardId).name}の【迷彩】：${state.players[info.pid].name}は${info.need}コストを支払った。`)
         state.meisaiPaidFor = info.targetInstanceId
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
-        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId)
+        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
 
     // 効果の「Nコスト支払う」の支払い。払ってから pay の then を解決する。支払い元の指定が無いとき（AI・自動応答）は autoPayPlan で払う
     if (pending.effectCostPay) {
-        // 任意の召喚・配置（declinable）では、支払いの途中でもやめられる。カードは支払いが済むまで動かしていない
+        // 支払い待ちの「やめる」は発動しない／召喚しないと同じ（#1118）。コストを払わず、続き（再開スタック）へ進む
         if (option === undefined && pending.optional === true) {
             state.pendingChoice = null
             const card = getCard(pending.effectCostPay.sourceCardId)
-            log(state, `${state.players[pending.pid].name}：${card.name}を${card.type === "nexus" ? "配置" : "召喚"}しなかった。`)
+            if (pending.skipLabel === "召喚しない" || pending.skipLabel === "配置しない") {
+                log(state, `${state.players[pending.pid].name}：${card.name}を${pending.skipLabel === "配置しない" ? "配置" : "召喚"}しなかった。`)
+            } else if (pending.skipLabel === "支払わない") {
+                log(state, `${state.players[pending.pid].name}は${pending.effectCostPay.need}コストを支払わなかったため、${card.name}の効果は無効になった。`)
+            } else {
+                log(state, `${card.name}：効果を発動しなかった。`)
+            }
+            applyCostPayDecline(state, pending)
+            if (state.winner) return null
             return finishChoiceResolution(state, pending.pid)
         }
         if (option === undefined || !(pending.options ?? []).includes(option)) return "支払ってください"
@@ -383,18 +665,46 @@ function resolveChoiceInner(
         const keep = (placeCores ?? info.keep ?? 0) + (info.tollKeep ?? 0)
         // 後で置くコア（keep）もフィールドから払える。フィールドから置くコアに回したぶんはいったんリザーブへ戻し、続きがリザーブから置く
         // 召喚で置くコアを含む支払い（keep あり）は、選択肢・判定と同じ summonPayPlan で払う（味方を消滅させる払い方も含む）
-        const auto = paySources === undefined && !soul ? (info.keep !== undefined ? summonPayPlan(state, info.pid, info.need + keep, info.reserveOnly === true) : costPayPlan(state, info.pid, info.need + keep)) : null
-        if (paySources === undefined && !soul && auto === null) return "コアが足りません"
+        const requireSoul = info.requireSoulCore === true
+        // リザーブの[ソウルコア]を置くコアに充てる選択。自動の計画に任せると通常コアが優先されて
+        // 選択が消えるため、手動の支払いとして扱い、再開アクションへ placeSoulCore で運ぶ（#1428）
+        const placeSoulFromReserve = placeSoulCoreFromReserve === true && keep >= 1 && state.players[info.pid].soulCore?.zone === "reserve"
+        if (placeSoulCoreFromReserve === true && soul) return "[ソウルコア]はコストと置くコアの両方には使えません"
+        const auto = paySources === undefined && !soul && !placeSoulFromReserve ? (info.keep !== undefined ? summonPayPlan(state, info.pid, info.need + keep, info.reserveOnly === true, requireSoul, info.sourceKeep) : costPayPlan(state, info.pid, info.need + keep, info.sourceKeep)) : null
+        if (paySources === undefined && !soul && !placeSoulFromReserve && auto === null) return "コアが足りません"
         const plan = auto ?? { paySources: paySources ?? [], soulFromReserve: soul }
-        const invalid = validatePaySources(state, info.pid, info.need + keep, plan.paySources, plan.soulFromReserve)
+        if (requireSoul) {
+            const soulErr = soulCorePaymentError({
+                cost: info.need,
+                paySoulCoreFromReserve: plan.soulFromReserve,
+                paySources: plan.paySources.filter((s) => s.soulCoreToMaintain !== true),
+                soulCore: state.players[info.pid].soulCore,
+            })
+            if (soulErr) return soulErr
+        }
+        const invalid = validatePaySources(state, info.pid, info.need + keep, plan.paySources, plan.soulFromReserve || placeSoulFromReserve, info.sourceKeep)
         if (invalid) return invalid
         state.pendingChoice = null
-        const placed = payCost(state, info.pid, info.need, plan.paySources, keep, plan.soulFromReserve)
-        state.players[info.pid].reserve += placed
+        // 自動の計画（summonPayPlan）で払うときは、リザーブの[ソウルコア]をコストに使わず
+        // 維持コア用にリザーブへ残す（続きの召喚が個体へ置く。payAutoPlan）。
+        // 手動でフィールドの[ソウルコア]を置くコアへ回したとき（soulCoreToMaintain）は、payCost が既に
+        // リザーブへ移して reserve++ 済みなので二重加算せず、続きの召喚に placeSoulCore を渡す
+        const soulFromFieldToMaintain = auto === null && plan.paySources.some((s) => s.soulCoreToMaintain === true) && keep >= 1
+        const placeSoulCore = soulFromFieldToMaintain || placeSoulFromReserve
+        const placed = auto !== null && info.keep !== undefined
+            ? payAutoPlan(state, info.pid, info.need, keep, auto, requireSoul).placedFromField
+            : payCost(state, info.pid, info.need, plan.paySources, keep, plan.soulFromReserve)
+        state.players[info.pid].reserve += placed - (soulFromFieldToMaintain ? 1 : 0)
         if (info.need > 0) log(state, info.surcharge ? `${state.players[info.pid].name}：${getCard(info.sourceCardId).name}のために${info.need}コスト余分に支払った。` : `${getCard(info.sourceCardId).name}：${info.need}コストを支払った。`)
+        if (info.announceBurstMagicEffect) announceBurstMagicEffect(state, info.announceBurstMagicEffect.pid, info.announceBurstMagicEffect.cardId, info.announceBurstMagicEffect.timing)
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
-        const resume = placeCores === undefined ? pending.action : ({ ...pending.action, placeCores } as typeof pending.action)
-        resolveAction(state, pending.actorPid ?? pending.pid, self, resume, info.targetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId)
+        // コストに[ソウルコア]を使ったことは、続きの召喚の『召喚時』の条件（paidWithSoulCore）が読む（#1489）
+        const soulForCost = auto === null && (plan.soulFromReserve || plan.paySources.some((s) => s.includeSoulCore === true && s.soulCoreToMaintain !== true))
+        const resume =
+            placeCores === undefined && !placeSoulCore && !soulForCost
+                ? pending.action
+                : ({ ...pending.action, ...(placeCores !== undefined ? { placeCores } : {}), ...(placeSoulCore ? { placeSoulCore: true as const } : {}), ...(soulForCost ? { paidWithSoulCore: true as const } : {}) } as typeof pending.action)
+        resolveAction(state, pending.actorPid ?? pending.pid, self, resume, info.targetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore === true || soul || plan.paySources.some((s) => s.includeSoulCore === true), pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
@@ -445,6 +755,28 @@ function resolveChoiceInner(
         if (option !== undefined) applyBraveKeep(state, info, paySources)
         else declineBraveKeep(state, info)
         if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 合体中のホストがバトル中に破壊され、ブレイヴを2つ以上残したときの「どちらでバトルを継続しますか」（#869。Q19351・Q19352）。
+    // action は解決せず、選んだブレイヴをバトルのアタッカー／ブロッカーに据える
+    if (pending.braveBattleContinue) {
+        const info = pending.braveBattleContinue
+        const at = option === undefined ? -1 : (pending.options ?? []).indexOf(option)
+        const id = info.instanceIds[at]
+        if (id === undefined) return "選択できない候補です"
+        state.pendingChoice = null
+        if (state.battle) {
+            if (info.role === "attacker") state.battle.attackerInstanceId = id
+            else if (info.role === "coBlocker") state.battle.coBlockerInstanceId = id
+            else state.battle.blockerInstanceId = id
+        }
+        const brave = findInstanceAnywhere(state, id)
+        if (brave) log(state, `${state.players[info.pid].name}は${getCard(brave.cardId).name}でバトルを継続します。`)
+        if (state.winner) return null
+        // 別のホストの「残しますか？」が残っていれば、ここで決着させる（#869）。
+        // finishChoiceResolution（drainResumeStack）でも flush されるが、解決の場で明示する
+        if ((state.pendingBraveKeeps?.length ?? 0) > 0) flushBraveKeeps(state)
         return finishChoiceResolution(state, pending.pid)
     }
 
@@ -524,7 +856,7 @@ function resolveChoiceInner(
         const entry = pending.deckMillNegate
         state.pendingChoice = null
         if (option !== undefined) {
-            applyDeckMillNegate(state, entry)
+            applyDeckMillNegate(state, entry, option)
         } else {
             declineDeckMillNegate(state, entry)
         }
@@ -534,13 +866,46 @@ function resolveChoiceInner(
 
     // 「相手のメインステップ終了時に使用できる」マジックの使用確認（BS15-079プロボケイション）。
     // action は解決せず、選べば使用してからアタックステップへ、選ばなくてもそのままアタックステップへ進む
-    // アタックステップ終了後に行うステップの選択（BS15-X04 機獣要塞ナウマンガルド Lv2）。断れない
+    // アタックステップ終了後に行うステップの選択・任意確認・解決順選択（BS15-X04・BSC23-024・BSC23-025）
     if (pending.extraStepChoice) {
+        const info = pending.extraStepChoice
+        const excluded = info.excludedKeys ?? []
+        if (info.mode === "pickOrder") {
+            const picked = option === undefined ? undefined : (info.orderCandidates ?? []).find((c) => c.label === option)
+            if (!picked) return "処理する効果を選んでください"
+            state.pendingChoice = null
+            const inst = findInstanceAnywhere(state, picked.sourceInstanceId)
+            const effect = inst && getCard(inst.cardId).effects.find((e) => e.kind === "extraStepAfterAttackStep" && e.id === picked.effectId)
+            if (inst && effect?.kind === "extraStepAfterAttackStep") {
+                executeExtraStepCandidate(state, inst, effect, excluded, false)
+            } else {
+                continueExtraStepAfterAttack(state, [...excluded, picked.key])
+            }
+            if (state.winner) return null
+            return finishChoiceResolution(state, pending.pid)
+        }
+        if (info.mode === "confirm") {
+            if (option !== undefined && option !== "行う" && option !== "行わない") {
+                return "選択できない候補です"
+            }
+            state.pendingChoice = null
+            const inst = findInstanceAnywhere(state, info.sourceInstanceId)
+            const effect = inst && getCard(inst.cardId).effects.find((e) => e.kind === "extraStepAfterAttackStep" && e.id === info.effectId)
+            if (option === "行う" && inst && effect?.kind === "extraStepAfterAttackStep") {
+                executeExtraStepCandidate(state, inst, effect, excluded, true)
+            } else {
+                const key = inst && effect?.kind === "extraStepAfterAttackStep" ? extraStepKey(inst, effect) : `${info.sourceInstanceId}|${info.effectId ?? ""}`
+                if (inst) log(state, `${getCard(inst.cardId).name}：追加ステップを行わなかった。`)
+                continueExtraStepAfterAttack(state, [...excluded, key])
+            }
+            if (state.winner) return null
+            return finishChoiceResolution(state, pending.pid)
+        }
         if (option === undefined || !(EXTRA_STEP_OPTIONS as readonly string[]).includes(option)) {
             return "行うステップを選んでください"
         }
         state.pendingChoice = null
-        runExtraStep(state, option)
+        runExtraStep(state, option, option === "メインステップ" ? undefined : { mode: "continueExtraStep", excludedKeys: excluded })
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
@@ -557,9 +922,11 @@ function resolveChoiceInner(
             log(state, `${getCard(entry.cardId).name}：使用しなかった。`)
         }
         if (state.winner) return null
-        // 使わなかった直接ターン終了は endTurn に任せる（phase が main なのでアタックステップを経由する）
-        if (option === undefined && entry.endTurnIfDeclined) endTurn(state)
-        else toAttackPhase(state)
+        if (!entry.atAttackStart) {
+            // 使わなかった直接ターン終了は endTurn に任せる（phase が main なのでアタックステップを経由する）
+            if (option === undefined && entry.endTurnIfDeclined) endTurn(state)
+            else toAttackPhase(state)
+        }
         return finishChoiceResolution(state, pending.pid)
     }
 
@@ -573,6 +940,65 @@ function resolveChoiceInner(
         const info = pending.magicRepeat
         state.pendingChoice = null
         applyMagicRepeatChoice(state, info, index === 0) // 0=もう1度発揮する
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 自身の効果と付与の効果のどちらで使うか（BS32-X05-1 の続き、#1213）。
+    // action は解決せず、選んだエントリの一覧を持って使用経路をやり直す
+    if (pending.magicEntryChoice) {
+        const options = pending.options ?? []
+        if (option === undefined) return "どちらの効果で使用するか選んでください"
+        const index = options.indexOf(option)
+        if (index < 0 || index > 1) return "選択できない候補です"
+        const info = pending.magicEntryChoice
+        const magicEntries = info.alternatives[index]!
+        const continuation = info.continuation
+        state.pendingChoice = null
+        if (continuation.kind === "cast") {
+            const error = doCastMagic(
+                state,
+                pending.pid,
+                continuation.handIndex,
+                continuation.targetInstanceId,
+                continuation.paySources,
+                continuation.fromTegamoto,
+                continuation.freeChoice,
+                continuation.exReductionTrashIndices,
+                continuation.paySoulCoreFromReserve,
+                continuation.useSoulCoreOnly,
+                continuation.timing,
+                magicEntries,
+            )
+            if (error) return error
+        } else if (continuation.kind === "effectUse") {
+            useMagicByEffect(
+                state,
+                pending.pid,
+                continuation.cardId,
+                continuation.timing,
+                continuation.paidCost,
+                continuation.usedVia,
+                continuation.inUse === true,
+                continuation.hitCardId,
+                continuation.ultimateInstanceId,
+                continuation.fromHand === true,
+                magicEntries,
+            )
+        } else {
+            const action = continuation.action.type === "useMagicCard"
+                ? { ...continuation.action, magicEntries }
+                : continuation.action
+            payMagicCostThenResolve(state, pending.pid, continuation.cardId, continuation.cost, action, {
+                ...(continuation.drawnSeed !== undefined ? { drawnSeed: continuation.drawnSeed } : {}),
+                ...(continuation.usedVia !== undefined ? { usedVia: continuation.usedVia } : {}),
+                ...(continuation.colorless ? { colorless: true as const } : {}),
+                ...(continuation.decline !== undefined ? { decline: continuation.decline } : {}),
+                ...(continuation.announceBurstMagicEffect !== undefined
+                    ? { announceBurstMagicEffect: continuation.announceBurstMagicEffect }
+                    : {}),
+            })
+        }
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
@@ -717,8 +1143,12 @@ function resolveChoiceInner(
                 if (pending.burstThenPay) {
                     // バーストのthenPay：確認どおりコストを支払ってから発揮する（docs/design/BURST.md）
                     const info = pending.burstThenPay
-                    announceBurstMagicEffect(state, info.pid, info.cardId, info.timing)
-                    payMagicCostThenResolve(state, info.pid, info.cardId, info.cost, pending.action)
+                    payMagicCostThenResolve(state, info.pid, info.cardId, info.cost, pending.action, {
+                        drawnSeed: info.drawn,
+                        usedVia: "burst",
+                        ...(info.colorless ? { colorless: true as const } : {}),
+                        announceBurstMagicEffect: { pid: info.pid, cardId: info.cardId, timing: info.timing },
+                    })
                 } else if (pending.burstActivate && !pending.burstNegateChecked && negateBurstActivation(state, pending.burstActivate.pid, pending.burstActivate.cardId, { kind: "confirm", original: pending, option })) {
                     // 無効にした、または相手の BS21-052 の確認待ち（続きは burstNegate の解決で行う）
                 } else if (pending.burstActivate) {
@@ -727,15 +1157,28 @@ function resolveChoiceInner(
                     const chosen = eventCostOptions?.[(pending.options ?? []).indexOf(option)]
                     declareBurst(state, chosen !== undefined ? { ...record, eventCost: chosen } : record)
                 } else {
+                    // ライフを動かさないライフ置換の確認：「発動する」の答えを、再開スタックの lifeDamageResolve フレームの控えへ明示的に載せる
+                    // （締めはデッキ枚数などの差からは推し量らない。F12①）
+                    if (pending.lifeDamageReplace) {
+                        for (let i = state.resumeStack.length - 1; i >= 0; i--) {
+                            const f = state.resumeStack[i]!
+                            if (f.kind === "lifeDamageResolve" && f.settle?.noLifeReduction) {
+                                f.settle.executed = true
+                                break
+                            }
+                        }
+                    }
                     delete state.effectFizzled
-                    resolveAction(state, actor, self, pending.action, pending.confirmTargetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId)
+                    resolveAction(state, actor, self, pending.action, pending.confirmTargetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId)
                     // 発動を選んだがコストを払えず不発だった＝発揮していないので「ターンに1回」を戻す（2026-09-16）
                     if (state.effectFizzled) revertActivatedIfSkipped(state, pending)
                     delete state.effectFizzled
                 }
             } else {
-                resolveAction(state, actor, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, option, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId)
+                resolveAction(state, actor, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, option, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId)
             }
+        } else if (pending.resolveOnSkip) {
+            resolveAction(state, actor, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId)
         } else {
             const name = self ? getCard(self.cardId).name : "効果"
             log(state, pending.confirm ? `${name}：効果を発動しなかった。` : `${name}：選択しなかった。`)
@@ -757,11 +1200,11 @@ function resolveChoiceInner(
         state.pendingChoice = null
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
         if (cardIndex !== undefined) {
-            resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, cardIndex, undefined, paySources, undefined, pending.effectSource?.instanceId)
+            resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, cardIndex, undefined, paySources, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId)
         } else if (pending.resolveOnSkip) {
             // 「選び終わったら後処理がある」効果（BS08堕天使ミカファール：破棄した枚数ぶんドローする）。
             // スキップ＝「もう選ばない」の合図なので、cardIndex なしで action をもう一度解決させる
-            resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId)
+            resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId)
         } else {
             // 起動能力から出た選択をやめた＝発揮しなかった扱いにして、同じターンにもう一度起動できるようにする
             revertActivatedIfSkipped(state, pending)
@@ -782,11 +1225,11 @@ function resolveChoiceInner(
     const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
 
     if (instanceId !== undefined) {
-        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, instanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId)
+        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, instanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId)
     } else if (pending.resolveOnSkip) {
         // 「選び終わったら後処理がある」効果（予算内で好きなだけ破壊するトグル選択）。
         // スキップ＝「これで確定」の合図なので、対象なしで action をもう一度解決させる
-        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId)
+        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId)
     } else {
         log(state, `${self ? getCard(self.cardId).name : "効果"}：対象を選ばなかった。`)
     }
@@ -814,18 +1257,32 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     setWaitingEvent(state, frame.waitingEvent !== undefined ? frame.waitingEvent : frame.requiresPendingDestructionOf !== undefined ? findInstanceAnywhere(state, frame.requiresPendingDestructionOf)?.waiting?.event : undefined)
     if (frame.requiresPendingDestructionOf !== undefined) {
         const target = findInstanceAnywhere(state, frame.requiresPendingDestructionOf)
-        if (target == null || !isTrashWaiting(target)) return
+        if (target == null || !isDestroyWaiting(target)) return
     }
     if (groupOnceUsed(state, frame.groupOnce)) return
     if (frame.requiresRestStateOf !== undefined && !restStateHolds(state, frame.requiresRestStateOf)) return
     if (frame.requiresReturnWaitingOf !== undefined && !isReturnWaiting(findInstanceAnywhere(state, frame.requiresReturnWaitingOf))) return
+    // 消滅待機ガードは、付いていれば無条件に見る。バッチの最中は、消滅待機中の
+    // スピリットが先に解決した効果で手札・デッキへ戻れば、その消滅は無かったことになるので発揮しない
+    // （CONFIRMED_RULES 2026-11-26）。コスト支払いの消滅で遅らせた誘発（COST_PAYMENT hold。
+    // BS27-071 ジュデッカ）は、遅らせる側がこの欄を付けないので、ここで誤って空振りしない。
+    // 解決の時点で「今バッチの中か」を state から読んで切り替えてはいけない（設計の3原則の3）
+    if (frame.requiresVanishWaitingOf !== undefined && !vanishWaitingHolds(state, { vanishEvent: frame.requiresVanishWaitingOf })) return
     if (frame.levelRecheck !== undefined && !levelStillMet(state, frame.levelRecheck)) return
+    if (frame.requiresSourceAtLevels !== undefined && !sourceAtLevels(state, frame.requiresSourceAtLevels)) {
+        if (frame.clearBurstTrackId !== undefined && state.kidoBurstRemovedCounts !== undefined) {
+            delete state.kidoBurstRemovedCounts[frame.clearBurstTrackId]
+            if (Object.keys(state.kidoBurstRemovedCounts).length === 0) delete state.kidoBurstRemovedCounts
+        }
+        return
+    }
     if (frame.onceClaim !== undefined) {
         const src = findInstanceAnywhere(state, frame.onceClaim.instanceId)
         const eff = src && getCard(src.cardId).effects.find((x) => x.id === frame.onceClaim!.effectId)
         const owner = src && ownerPidOfInstance(state, src)
         const slot = eff?.kind === "step" ? "stepUsedTurn" : "triggeredUsedTurn"
-        if (!src || !eff || !owner || !claimOnce(state, owner, src, eff as { id: string; onceScope?: "name" }, slot)) return
+        const claimEff = frame.onceClaim.key !== undefined ? { id: frame.onceClaim.key } : (eff as { id: string; onceScope?: "name" })
+        if (!src || !eff || !owner || !claimOnce(state, owner, src, claimEff, slot)) return
     }
     // logText：ステップ誘発の「〜の効果が発動した」を、再開経路でも同じ位置に残す
     if (frame.logText !== undefined) log(state, frame.logText)
@@ -837,10 +1294,40 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     const frameSelf = frame.selfInstanceId
         ? findInstanceAnywhere(state, frame.selfInstanceId) ?? null
         : null
+    // 発生源は個体が今も居るなら、その個体の今の色で判定する（#579。集めた時点の色は使わない）。束縛済み（sourceColorsBound）はそのまま使う
+    const srcInst = frame.sourceInstanceId !== undefined ? findInstanceAnywhere(state, frame.sourceInstanceId) : undefined
+    const srcColors = frame.sourceColorsBound === true ? frame.sourceColors : srcInst ? instColors(srcInst) : frame.sourceColors
     // optional な誘発の残りは、解決ではなく**発動確認から**再開する
     if (frame.confirmPrompt !== undefined) {
-        // 断ったら「同時破壊につき1回」の消費を戻す（次の破壊誘発元の項目で、もう一度確認できる）
-        requestActivationConfirm(state, frame.actorPid ?? pid, frame.confirmPrompt, frame.action, frameSelf, frame.onceClaim ?? (frame.groupOnce !== undefined ? frame.levelRecheck : undefined))
+        // 断ったら「同時破壊につき1回」の消費を戻す（次の破壊誘発元の項目で、もう一度確認できる）。
+        // 付与された誘発（grantId）は、断ったらフレームが運んできた付与エントリの id で
+        // 「ターンに1回」の記録を戻す（受け手のカードデータに付与エントリは無いので onceClaim は使えない）
+        requestActivationConfirm(
+            state,
+            frame.actorPid ?? pid,
+            frame.confirmPrompt,
+            frame.action,
+            frameSelf,
+            frame.onceClaim !== undefined
+                ? { instanceId: frame.onceClaim.instanceId, effectId: frame.onceClaim.key ?? frame.onceClaim.effectId }
+                : frame.grantId !== undefined && frame.selfInstanceId !== null
+                  ? { instanceId: frame.selfInstanceId, effectId: frame.grantId }
+                  : frame.groupOnce !== undefined
+                    ? frame.levelRecheck
+                    : undefined,
+            // フレームが運ぶ発生源（持ち主カード・対象・色・種別）を、直接解決する経路と同じく確認へ渡す（#1099）
+            {
+                targetInstanceId: frame.targetInstanceId,
+                sourceColors: srcColors,
+                sourceType: frame.sourceType,
+                sourceCardId: frame.sourceCardId,
+                sourceInstanceId: frame.sourceInstanceId,
+                ...(frame.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
+                ...(frame.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
+                ...(frame.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: frame.treatOwnLifeAs } : {}),
+                ...(frame.burstTrackId !== undefined ? { burstTrackId: frame.burstTrackId } : {}),
+            },
+        )
         return
     }
     // targetInstanceId / sourceColors / sourceType は fieldEvent 誘発の残りを再開するときだけ入る
@@ -849,9 +1336,6 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     else delete state.resumeBurst
     if (frame.effectId !== undefined) state.resumeEffectId = frame.effectId
     else delete state.resumeEffectId
-    // 発生源は個体が今も居るなら、その個体の今の色で判定する（#579。集めた時点の色は使わない）
-    const srcInst = frame.sourceInstanceId !== undefined ? findInstanceAnywhere(state, frame.sourceInstanceId) : undefined
-    const srcColors = srcInst ? instColors(srcInst) : frame.sourceColors
     resolveAction(
         state,
         frame.actorPid ?? pid,
@@ -866,7 +1350,18 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
         undefined,
         undefined,
         frame.sourceInstanceId,
+        undefined,
+        frame.paidWithSoulCore,
+        frame.soulCoreAtLeave,
+        undefined,
+        frame.treatOwnLifeAs,
+        undefined,
+        frame.burstTrackId,
     )
+    if (frame.clearBurstTrackId !== undefined && state.kidoBurstRemovedCounts !== undefined) {
+        delete state.kidoBurstRemovedCounts[frame.clearBurstTrackId]
+        if (Object.keys(state.kidoBurstRemovedCounts).length === 0) delete state.kidoBurstRemovedCounts
+    }
     delete state.resumeEffectId
     if (prevBurst) state.resumeBurst = prevBurst
     else delete state.resumeBurst
@@ -899,7 +1394,11 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         setWaitingEvent(state, undefined)
         if (frame.kind === "placeSummon") {
             // 【転召】の対象選択で中断していた召喚の続き。維持コアを置いて場に出し、召喚時効果へ進む
-            placeSummonedSpirit(state, frame.pid, frame.inst, frame.reserveDelta, frame.logText, frame.cardName, frame.braveTargetInstanceId, frame.placeSoul === true ? true : undefined)
+            placeSummonedSpirit(state, frame.pid, frame.inst, frame.reserveDelta, frame.logText, frame.cardName, frame.braveTargetInstanceId, frame.placeSoul === true ? true : undefined, frame.paidWithSoulCore, frame.bySokuAction, frame.soulCoreTrashed, frame.flashSummonEffectId, frame.paidOriginalCost)
+            continue
+        }
+        if (frame.kind === "kagemushaStep") {
+            runKagemushaStep(state, frame)
             continue
         }
         // ターンやステップを先へ進める前に、宣言されたバーストを適用する（誘発が選択待ちで止まった後の続き。
@@ -916,10 +1415,14 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
             endTurn(state, frame.from)
             continue
         }
+        if (frame.kind === "opponentAttackStartMagic") {
+            offerOpponentAttackStartMagic(state, frame.pid, frame.cardId)
+            continue
+        }
         if (frame.kind === "turnStart") {
             // 中断していたターン開始処理を続きのステップから再開する
             // （百識の谷Lv1のドローステップ破棄選択など）
-            driveTurnStart(state, frame.step, frame.until)
+            driveTurnStart(state, frame.step, frame.until, frame.afterExtraStep)
             continue
         }
         if (frame.kind === "destroyBatch") {
@@ -948,6 +1451,11 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         if (frame.kind === "returnMove") {
             // 戻す待機の誘発の列を解決し終えた。この出来事でまだ戻す待機のカードを移す
             moveReturned(state, frame.event, frame.order)
+            continue
+        }
+        if (frame.kind === "bounceRedirectFlush") {
+            // 別の選択待ちの答えが終わった。振り替え分の順番選択から戻す待機を流し直す
+            flushBounces(state, frame.order)
             continue
         }
         if (frame.kind === "battleResolve") {

@@ -1,0 +1,91 @@
+[
+ {
+  "cardId": "GX17-01",
+  "name": "うまのじゅうにしんおー エグゼシード",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "しんおー"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 15000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 20000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 25000
+   },
+   {
+    "level": 4,
+    "cores": 12,
+    "bp": 35000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "GX",
+  "limited": true,
+  "effect": "Lv1･Lv2･Lv3･Lv4『このスピリットのアタック時』\nすごくつよい！"
+ },
+ {
+  "cardId": "GX17-02",
+  "name": "肉ジャガーエッジ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "料理",
+   "十冠",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 290
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 2900
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 29000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "GX",
+  "limited": false,
+  "effect": "Lv1\n自分のキッチンにて具材の牛肉、にんじん、ジャガイモを切る。\nこの時、牛肉を豚肉で代用する事はできない。\nLv2\n煮汁は鰹だし、調味料には砂糖・みりん・醤油・酒をそれぞれ適量使用する。\nLv3\n具材を鰹だしで煮込み、ジャガイモが柔らかくなったところで、調味料を加え、さらに煮込む。\nこの時、お好みで白滝を入れても美味しい。"
+ }
+]

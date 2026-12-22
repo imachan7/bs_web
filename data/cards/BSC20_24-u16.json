@@ -1,0 +1,557 @@
+[
+  {
+    "cardId": "BSC22-049",
+    "name": "幽騎士ナイトライダー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "戦騎"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "手札にあるこのスピリットカードは、自分の紫のスピリットが相手によって破壊されたとき、コストを支払わずに召喚できる。\nLv2･Lv3『このスピリットのアタック時』\n疲労状態のスピリット1体を破壊することで、このスピリットは相手のスピリットからブロックされない。",
+    "effects": [
+      {
+        "id": "BSC22-049-e1",
+        "kind": "freeSummonFromHand",
+        "event": "ownSpiritDestroyed",
+        "levels": null,
+        "byOpponent": true,
+        "filter": {
+          "color": "purple",
+          "kinds": [
+            "spirit"
+          ]
+        }
+      },
+      {
+        "id": "BSC22-049-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "anySide": true,
+            "filter": {
+              "rested": true
+            }
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "unblockable",
+                "from": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                },
+                "opponentOnly": true
+              }
+            ],
+            "duration": "battle",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-102",
+    "name": "主無き古城",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分の紫のスピリットすべてをBP+2000する。\nLv2『自分のスタートステップ』\nお互いの手札の枚数が、同じか相手の手札が多いとき、自分のトラッシュにある、コスト3以下のスピリットカードを好きなだけ召喚できる。",
+    "effects": [
+      {
+        "id": "BSC22-102-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "color": "purple"
+          },
+          "amount": 2000
+        }
+      },
+      {
+        "id": "BSC22-102-e2",
+        "kind": "step",
+        "step": "start",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "condition": "handNotGreaterThanOpponent",
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "summon",
+          "count": "all",
+          "upTo": true,
+          "pay": "cost",
+          "pick": {
+            "cardType": "spirit",
+            "cost": {
+              "max": 3
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-103",
+    "name": "命を吸う沼",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のスタートステップ』\n相手のリザーブのコアすべてと、相手のスピリットのコア1個を相手のトラッシュに置く。\nLv2『自分のスタートステップ』\n系統：「呪鬼」を持つ自分のスピリット1体につき、相手のスピリットのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BSC22-103-e1",
+        "kind": "step",
+        "step": "start",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "reserve"
+              ],
+              "to": "trash",
+              "target": "spread",
+              "count": "all"
+            },
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "trash",
+              "target": "one",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC22-103-e2",
+        "kind": "step",
+        "step": "start",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 1,
+          "countCounter": {
+            "ownFamily": "呪鬼"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-104",
+    "name": "千本槍の古戦場",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2\n相手のスピリット/アルティメットが疲労するたび、自分はデッキから1枚ドローする。\nLv2：フラッシュ『自分のアタックステップ』\nこのネクサスの[ソウルコア]を自分のトラッシュに置くことで、ブロックしている相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC22-104-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritExhausted",
+        "levels": [
+          1,
+          2
+        ],
+        "subjectSide": "opponent",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "selfMode": "source",
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC22-104-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "blocking": true,
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-105",
+    "name": "魔帝の墓標",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C,U",
+    "limited": false,
+    "effect": "Lv1･Lv2『お互いのアタックステップ』\nコア1個のスピリット/アルティメットすべては、アタック/ブロックできない。\nLv2『相手のアタックステップ』\n相手は、アタックするスピリット/アルティメットのコア2個をトラッシュに置かなければアタックできない。",
+    "effects": [
+      {
+        "id": "BSC22-105-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "both",
+        "constraint": {
+          "type": "singleCoreCantAct"
+        }
+      },
+      {
+        "id": "BSC22-105-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "constraint": {
+          "type": "attackRequiresCoreToll",
+          "count": 2,
+          "side": "opponent",
+          "from": "self",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "blockIfImmune": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-123",
+    "name": "リターンドロー",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "自分のトラッシュにある[リターンドロー]1枚は、『自分のアタックステップ開始時』に手札に戻る。\nこの効果はターンに1回しか使えない。\nメイン：\nこのターンの間、手札に戻った自分のスピリット1体につき、自分はデッキから1枚ドローする。\nフラッシュ：\nこのターンの間、スピリット1体をBP+1000する。",
+    "effects": [
+      {
+        "id": "BSC22-123-e1",
+        "kind": "trashReturnAtStep",
+        "step": "attack",
+        "maxCount": 1,
+        "oncePerTurnByName": true
+      },
+      {
+        "id": "BSC22-123-e2",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "lendSelfThisTurn"
+        }
+      },
+      {
+        "id": "BSC22-123-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritReturnedToHand",
+        "levels": null,
+        "lentOnly": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC22-123-e4",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 1000
+            }
+          ],
+          "duration": "turn",
+          "side": "both"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-124",
+    "name": "デッドリィバランス",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット1体を相手が破壊する。\nその後、自分のスピリット1体を破壊する。\nコストの支払いに[ソウルコア]を使用していたら、かわりに、相手のアルティメット1体を相手が破壊する。\nその後、自分のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC22-124-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "destroy",
+                "count": 1,
+                "chooserIsTarget": true,
+                "filter": {
+                  "kinds": [
+                    "ultimate"
+                  ]
+                }
+              },
+              {
+                "type": "destroy",
+                "count": 1,
+                "side": "own"
+              }
+            ]
+          },
+          "else": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "destroy",
+                "count": 1,
+                "chooserIsTarget": true
+              },
+              {
+                "type": "destroy",
+                "count": 1,
+                "side": "own"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

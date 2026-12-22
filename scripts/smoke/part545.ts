@@ -1,7 +1,7 @@
 // smoke パート545
 //   - returnToDeckBottom target:"self"（このスピリットをデッキの下に戻す▶）
-//   - soulCoreToTrash（自分の[ソウルコア]をトラッシュに置く▶）と pay での成否
-//   - マジック使用の支払いに[ソウルコア]を使ったら summonPaidWithSoulCore が立つ
+//   - moveSoulCore（自分の[ソウルコア]をトラッシュに置く▶）と pay での成否
+//   - マジック使用の支払いに[ソウルコア]を使っても state に一時記録は残らない（部品 C）
 //   - AuraCondition.ownSpiritMatches
 import { act, assert, createGame, createInstance, enableSoulCore, resolveAction } from "./helpers"
 import { checkAuraCondition } from "../../shared/rules/bp"
@@ -35,28 +35,28 @@ console.log("=== 1. returnToDeckBottom self ===")
     assert(s.players.p1.field.spirits.length === 0 && s.players.p1.deck.length === deckBefore + 1 && s.players.p1.deck.at(-1) === "BS01-006", "自身がデッキの下に戻る")
 }
 
-console.log("=== 2. soulCoreToTrash ===")
+console.log("=== 2. moveSoulCore to trash ===")
 {
     const s = game("545b")
     enableSoulCore(s)
-    resolveAction(s, "p1", null, { type: "pay", cost: { type: "soulCoreToTrash" }, then: { type: "draw", count: 1 } })
+    resolveAction(s, "p1", null, { type: "pay", cost: { type: "moveSoulCore", to: "trash" }, then: { type: "draw", count: 1 } })
     assert(s.players.p1.soulCore?.zone === "trash" && s.players.p1.hand.length === 1, "リザーブの[ソウルコア]をトラッシュへ置いて引く")
-    resolveAction(s, "p1", null, { type: "pay", cost: { type: "soulCoreToTrash" }, then: { type: "draw", count: 1 } })
+    resolveAction(s, "p1", null, { type: "pay", cost: { type: "moveSoulCore", to: "trash" }, then: { type: "draw", count: 1 } })
     assert(s.players.p1.hand.length === 1, "すでにトラッシュなら払えず引かない")
 }
 
-console.log("=== 3. マジック使用で summonPaidWithSoulCore ===")
+console.log("=== 3. マジック使用で state に一時記録を残さない ===")
 {
     const s = game("545c")
     enableSoulCore(s)
     s.players.p1.reserve = 2
     s.players.p1.hand = ["BS01-123"]
     assert(act(s, "p1", { type: "castMagic", handIndex: 0, paySoulCoreFromReserve: true }) === null, "ソウルコアで使用")
-    assert(s.summonPaidWithSoulCore === true, "ソウルコア支払いが記録される")
+    assert(!("summonPaidWithSoulCore" in s), "state に一時記録は残らない（paidWithSoulCore は引数で運ぶ）")
     s.players.p1.reserve = 5
     s.players.p1.hand = ["BS01-123"]
     assert(act(s, "p1", { type: "castMagic", handIndex: 0 }) === null, "通常コアで使用")
-    assert(s.summonPaidWithSoulCore !== true, "次の使用でリセットされる")
+    assert(!("summonPaidWithSoulCore" in s), "次の使用でも残らない")
 }
 
 console.log("=== 4. ownSpiritMatches ===")

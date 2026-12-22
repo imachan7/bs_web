@@ -1,7 +1,7 @@
 <script lang="ts">
     import { cardStore } from "../state/cards.svelte"
-    import { visibleCards } from "../state/filters.svelte"
-    import { artEpoch } from "../state/artEpoch.svelte"
+    import { filters, visibleCards } from "../state/filters.svelte"
+    import { groupPoolCards } from "../logic/poolGroup"
     import Filters from "./Filters.svelte"
     import PoolTile from "./PoolTile.svelte"
     import PoolRow from "./PoolRow.svelte"
@@ -9,6 +9,8 @@
     const PAGE = 200 // 全カードを一度に描かない
     // 一覧の絵は、広い画面では高画質（lg）、狭い画面では軽い md（通信量を増やさない。2026-11-24 ユーザー方針）
     const artSize: "lg" | "md" = matchMedia("(min-width: 900px)").matches ? "lg" : "md"
+
+    let { searchOpen = false, onsearchopenchange }: { searchOpen?: boolean; onsearchopenchange?: ((open: boolean) => void) | undefined } = $props()
 
     let mode: "grid" | "list" = $state("grid")
     let limit = $state(PAGE)
@@ -19,10 +21,11 @@
         limit = PAGE
     })
     const shown = $derived(visible.slice(0, limit))
+    const grouped = $derived(filters.sort === "group" ? groupPoolCards(shown, visible) : null)
 </script>
 
 <section class="pool">
-    <Filters count={visible.length}>
+    <Filters count={visible.length} {searchOpen} {onsearchopenchange}>
         <button type="button" onclick={() => (mode = mode === "grid" ? "list" : "grid")}>
             {mode === "grid" ? "リスト表示" : "グリッド表示"}
         </button>
@@ -34,7 +37,21 @@
         <p>読み込み中</p>
     {:else}
         <div class="body {mode}">
-            {#key artEpoch.n}
+            {#if grouped}
+                {#each grouped as group (group.key)}
+                    <h3 class="group-head group-{group.colorKey}">
+                        <span>{group.label}</span>
+                        <span class="group-count">{group.totalCount}枚</span>
+                    </h3>
+                    {#each group.cards as card (card.cardId)}
+                        {#if mode === "grid"}
+                            <PoolTile {card} size={artSize} area="pool" />
+                        {:else}
+                            <PoolRow {card} />
+                        {/if}
+                    {/each}
+                {/each}
+            {:else}
                 {#each shown as card (card.cardId)}
                     {#if mode === "grid"}
                         <PoolTile {card} size={artSize} area="pool" />
@@ -42,7 +59,7 @@
                         <PoolRow {card} />
                     {/if}
                 {/each}
-            {/key}
+            {/if}
             {#if visible.length > limit}
                 <button type="button" class="more" onclick={() => (limit += PAGE)}>
                     もっと見る（残り{visible.length - limit}件）
@@ -58,6 +75,24 @@
     .body { overflow-y: auto; padding: 8px; flex: 1; }
     /* タイルが overflow: hidden なので、行の高さを中身に固定しないと枠の高さに合わせて行が潰れ、タイルが重なる */
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); grid-auto-rows: max-content; gap: 8px; align-content: start; }
+    @media (min-width: 900px) {
+        /* 広い画面では列数だけを増やさず、カード1枚の幅を広げて絵の効果文を読みやすくする（1280・1440 で小さくしない） */
+        .grid { grid-template-columns: repeat(auto-fill, minmax(clamp(110px, calc(110px + (100vw - 1280px) * 0.135), 220px), 1fr)); }
+    }
     .list { display: flex; flex-direction: column; gap: 3px; }
+    .group-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; margin: 6px 0 0; padding: 5px 10px; min-height: 28px; flex-shrink: 0; background: #262b40; border-left: 4px solid #8fa8ff; border-radius: 4px; font-size: 13px; color: #e8e8f0; }
+    .group-head:first-child { margin-top: 0; }
+    .group-head.group-red { border-left-color: var(--c-red); }
+    .group-head.group-purple { border-left-color: var(--c-purple); }
+    .group-head.group-green { border-left-color: var(--c-green); }
+    .group-head.group-white { border-left-color: var(--c-white); }
+    .group-head.group-yellow { border-left-color: var(--c-yellow); }
+    .group-head.group-blue { border-left-color: var(--c-blue); }
+    .group-head.group-multi { border-left-color: #c490ff; }
+    .group-count { font-size: 12px; font-weight: normal; color: #b8bdd4; }
     .more { grid-column: 1 / -1; padding: 10px; }
+    @media (max-width: 899px) {
+        .pool > :global(.filters) { margin: 0; }
+        .more { min-height: 44px; font-size: 14px; }
+    }
 </style>

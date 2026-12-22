@@ -15,6 +15,8 @@ import type { EffectAttempt } from "../../../../shared/rules"
 import { effectiveBp, iceWallColorsOf, instAllCosts, matchesFamilyFilter, matchesTarget, battlers } from "../../../../shared/rules"
 import { currentLevel, findInstanceAnywhere, getCard } from "../GameState"
 import type { ActionCtx } from "./types"
+import type { ExhaustCause } from "../exhaustGate"
+import type { CoreRemovalCause } from "../coreRemoval"
 import { countEffectCounter } from "../EffectModules"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { lastMovedOf, lastTargetsOf } from "../record"
@@ -30,6 +32,7 @@ export function attemptOf(
     ctx: ActionCtx,
     op: EffectAttempt["op"],
     scope: EffectAttempt["scope"],
+    extra?: { ignoreSuperArmor?: true },
 ): EffectAttempt {
     return {
         op,
@@ -37,12 +40,58 @@ export function attemptOf(
         actorPid: ctx.owner,
         ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}),
         ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}),
+        ...(extra?.ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}),
     }
 }
 
-// normalizeFilter に渡せるアクションの形。filter を持つアクションはすべてこれを満たす
+// 疲労・コア除去の入口へ渡す原因を ActionCtx から組み立てる（#1641）。
+// 発生源の色・種別・個体は ctx が持つものをそのまま運び、currentEffectSource から補完しない。
+// scope は attemptOf と同じく呼び出し側が決める
+export function exhaustCauseOf(
+    ctx: ActionCtx,
+    scope: "targeted" | "area",
+    extra?: {
+        bofu?: { pid: import("../../type").PlayerId; instanceId: string | undefined }
+        // 【暴風】のように実行者・発生源種別が ctx と違う経路だけ上書きする
+        actorPid?: import("../../type").PlayerId
+        sourceType?: import("../../type").CardType
+    },
+): ExhaustCause {
+    return {
+        kind: "effect",
+        source: {
+            actorPid: extra?.actorPid ?? ctx.owner,
+            sourceType: extra?.sourceType ?? ctx.srcType,
+            sourceColors: ctx.srcColors,
+            sourceInstanceId: ctx.srcInstanceId,
+            sourceCardId: ctx.sourceCardId,
+            extraSourceTypes: ctx.srcExtraTypes,
+            scope,
+        },
+        ...(extra?.bofu !== undefined ? { bofu: extra.bofu } : {}),
+    }
+}
+
+export function coreCauseOf(ctx: ActionCtx, scope: "targeted" | "area"): CoreRemovalCause {
+    return {
+        kind: "effect",
+        actorPid: ctx.owner,
+        sourceType: ctx.srcType,
+        sourceColors: ctx.srcColors,
+        sourceInstanceId: ctx.srcInstanceId,
+        sourceCardId: ctx.sourceCardId,
+        extraSourceTypes: ctx.srcExtraTypes,
+        scope,
+    }
+}
+
+// normalizeFilter に渡せるアクションの形。filter を持つアクションはすべてこれを満たす。
+// uTriggerHit：段4 で印を付けた Uトリガーのヒット効果の action（BS29-002-2。targetKindsGrant の uTriggerHitOnly が読む）
+// kidoBurst：【起導】で発動したバースト効果の action（BS38-005。targetKindsGrant の kidoBurstOnly が読む）
 export interface FilterCarrier {
     filter?: TargetFilter
+    uTriggerHit?: true
+    kidoBurst?: true
 }
 
 // self 相対のBP指定が必要なのに self が不在だったことを表す。
@@ -59,8 +108,11 @@ export function normalizeFilter(
     const spec: TargetFilter = action.filter ?? {}
     // exactOptionalPropertyTypes 対応：BP系は下で条件付きに代入するため、いったん除いて展開する
     // バトル敗者参照の軸も、ここで既存の color / family 軸へ畳んでから matchesTarget に渡す
-    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameCostAsLast, maxCostAsLast, sameCostAsSelf, costSameAsOwn, maxCostAsSelf, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, maxBpPerOwn, maxBpPer, maxCostPer, maxCostPerOwn, ...rest } = spec
+    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameNameAsLastTarget, maxBpOfPaidDestination, maxCostOfPaidSource, paidDestination, maxBpOfInstance, sameCostAsLast, sameCostAsAnyLast, maxCostAsLast, maxCostAsOpenedTotal, sameCostAsSelf, costNotSameAsSelf, costSameAsOwn, maxCostAsSelf, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, maxBpPerOwn, maxBpPer, maxCostPer, maxCostPerOwn, ...rest } = spec
     const resolved: ResolvedTargetFilter = { ...rest }
+
+    // ソウルコアの置き先／移し元への参照は pay が束縛してから解決する。束縛されずに来たものは対象なし
+    if (maxBpOfPaidDestination || maxCostOfPaidSource || paidDestination) return SELF_REQUIRED
 
     // 直前のバトルで「BPを比べ相手のスピリットだけを破壊した」ときの、破壊された側の色／系統。
     // 記録が空（バトル外での発動など）なら対象なしにしたいので、一致しえない値を入れて空振りさせる
@@ -80,6 +132,9 @@ export function normalizeFilter(
         if (families.length === 0) return SELF_REQUIRED
         resolved.family = families // 配列＝いずれかの系統でOR
     }
+    // sameFamilyAsHitCard は uTrigger の withUTriggerHits が family 軸へ解決済みのはず。
+    // ここに残っているのは Uトリガーの外で書かれた誤用なので、対象なしにして空振りさせる（BS30-053-3）
+    if (sameFamilyAsHitCard) return SELF_REQUIRED
     if (sameFamilyAsDestroyed) {
         // 同時破壊の列の途中は、同時に破壊された相手のスピリット全員の系統（両者のスピリットが同時に破壊されると、直近の記録は片方のぶんしか持たない）
         const families = ctx.state.destroyGroup?.familiesByPid[ctx.owner === "p1" ? "p2" : "p1"] ?? ctx.state.lastOpponentSpiritDestroyedFamilies
@@ -134,6 +189,16 @@ export function normalizeFilter(
         resolved.cost = { min: cost, max: cost }
     }
 
+    if (sameCostAsAnyLast) {
+        const moved = lastMovedOf(ctx.state)
+        if (moved.length === 0) return SELF_REQUIRED
+        resolved.cost = { in: [...new Set(moved.map((id) => getCard(id).cost))] }
+    }
+
+    // オープンしたカードのコスト合計以下（BS36-047）は ownKeywordResolved の発火時に
+    // bindEventAction が cost.max へ束縛する。束縛されずに来たものは対象なし
+    if (maxCostAsOpenedTotal) return SELF_REQUIRED
+
     if (maxCostAsLast) {
         const first = lastMovedOf(ctx.state)[0]
         if (first === undefined) return SELF_REQUIRED
@@ -154,6 +219,13 @@ export function normalizeFilter(
         if (!ctx.self) return SELF_REQUIRED
         const cost = getCard(ctx.self.cardId).cost
         resolved.cost = { min: cost, max: cost }
+    }
+
+    // self と同じコストでないもの（sameCostAsSelf の否定。BS31-060-1）。
+    // アクションの filter に書かれても無言で素通りしないよう、ここでも解決する
+    if (costNotSameAsSelf) {
+        if (!ctx.self) return SELF_REQUIRED
+        resolved.cost = { ...resolved.cost, notIn: [...(resolved.cost?.notIn ?? []), ...instAllCosts(ctx.self)] }
     }
 
     // self と同じかそれ以下のコスト（sameCostAsSelfの以下版。BS10-X06天蠍神騎スコル・スピア＝
@@ -202,6 +274,12 @@ export function normalizeFilter(
         resolved.cost = { min: cost, max: cost }
     }
 
+    if (sameNameAsLastTarget) {
+        const last = findInstanceAnywhere(ctx.state, lastTargetsOf(ctx.state)[0] ?? "")
+        if (!last) return SELF_REQUIRED
+        resolved.nameIs = getCard(last.cardId).name
+    }
+
     if (maxLv1BpOfLastTarget) {
         const last = ctx.state.players[ctx.owner].field.spirits.find((s) => s.instanceId === lastTargetsOf(ctx.state)[0])
         const lv1 = last ? getCard(last.cardId).levels.find((l) => l.level === 1) : undefined
@@ -224,6 +302,19 @@ export function normalizeFilter(
         resolved.maxBp = maxBp
     }
 
+    // ソウルコアを置いた先の実効BP以下（BS32-062-2）。置き先が場を離れていたら対象なし。
+    // 解決時点の実効BPで見る（置いたことで上がったレベル・BPも含む）
+    if (maxBpOfInstance !== undefined) {
+        let bp: number | undefined
+        for (const pid of ["p1", "p2"] as const) {
+            const f = ctx.state.players[pid].field
+            const inst = [...f.spirits, ...f.ultimates, ...f.nexuses].find((x) => x.instanceId === maxBpOfInstance)
+            if (inst) bp = effectiveBp(ctx.state, pid, inst)
+        }
+        if (bp === undefined) return SELF_REQUIRED
+        resolved.maxBp = resolved.maxBp === undefined ? bp : Math.min(resolved.maxBp, bp)
+    }
+
     if (maxBpPerOwn && resolved.maxBp !== undefined) {
         const per = maxBpPerOwn.per as unknown as ResolvedTargetFilter
         const n = ctx.state.players[ctx.owner].field.spirits.filter((s) => matchesTarget(ctx.state, ctx.owner, s, per, ctx.self?.instanceId)).length
@@ -241,7 +332,9 @@ export function normalizeFilter(
     if (maxCostPerOwn && resolved.cost?.max !== undefined) {
         const per = maxCostPerOwn.per as unknown as ResolvedTargetFilter
         const f = ctx.state.players[ctx.owner].field
-        const n = (maxCostPerOwn.includeNexus ? [...f.spirits, ...f.nexuses] : f.spirits).filter((s) => matchesTarget(ctx.state, ctx.owner, s, per, ctx.self?.instanceId)).length
+        // per.kinds にアルティメットを書いたときだけ field.ultimates も数える（BS24-055「自分のアルティメット1体につき」）
+        const pool = [...(maxCostPerOwn.includeNexus ? f.nexuses : []), ...f.spirits, ...(per.kinds?.includes("ultimate") ? f.ultimates : [])]
+        const n = pool.filter((s) => matchesTarget(ctx.state, ctx.owner, s, per, ctx.self?.instanceId)).length
         resolved.cost = { ...resolved.cost, max: resolved.cost.max + maxCostPerOwn.amount * n }
     }
 
@@ -302,7 +395,12 @@ export function normalizeFilter(
     if (resolved.instanceIds !== undefined && resolved.instanceIds.length === 0) return SELF_REQUIRED
 
     if (resolved.kinds === undefined) {
-        const alsoKinds = grantedTargetKinds(ctx.state, ctx.owner, ctx.self)
+        const alsoKinds = grantedTargetKinds(ctx.state, ctx.owner, ctx.self, action.uTriggerHit === true, false, action.kidoBurst === true)
+        if (alsoKinds !== undefined) resolved.alsoKinds = alsoKinds
+    } else if (action.uTriggerHit === true || (action.kidoBurst === true && resolved.kinds.includes("spirit"))) {
+        // Uトリガーのヒット効果（BS29-002-2。Q5104）および【起導】で発動したバースト効果（BS38-005。Q6103）では、
+        // kinds が明示されていても相手のアルティメットを選べる（SD27-005 は kinds 明示のとき広げない従来のまま）
+        const alsoKinds = grantedTargetKinds(ctx.state, ctx.owner, ctx.self, action.uTriggerHit === true, true, action.kidoBurst === true)
         if (alsoKinds !== undefined) resolved.alsoKinds = alsoKinds
     }
     return resolved

@@ -6,6 +6,7 @@ import { bpBuffOf,
     createInstance,
     resolveAction,
     runTurnStart,
+    bpGainOf,
 } from "./helpers"
 import { fireTrigger } from "../../server/src/logic/EffectModules"
 
@@ -22,7 +23,7 @@ console.log("=== BS03-031 黒風のパンター：selfBuffPer counter=ownReserve
     s.players.p1.reserve = 3
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ移行")
     assert(act(s, "p1", { type: "attack", instanceId: panther.instanceId }) === null, "パンターでアタック")
-    assert(bpBuffOf(s, panther) === 3000, "リザーブ3個×1000でBP+3000")
+    assert(bpGainOf(s, panther) === 3000, "リザーブ3個×1000でBP+3000")
 }
 
 console.log("--- BS03-031：リザーブ0なら増加しない ---")
@@ -52,8 +53,8 @@ console.log("=== BS03-046 一角獣アインホルン：selfBuffPer counter=ownN
     const horn = createInstance("BS03-046", s.turn, 1) // Lv1 cores1
     s.players.p2.field.spirits.push(horn)
     s.players.p2.field.nexuses.push(
-        createInstance("BS01-106", s.turn, 0),
-        createInstance("BS01-106", s.turn, 0),
+        createInstance("BS03-113", s.turn, 0),
+        createInstance("BS03-113", s.turn, 0),
     )
     const atk = createInstance("BS01-001", s.turn, 1)
     s.players.p1.field.spirits.push(atk)
@@ -62,7 +63,7 @@ console.log("=== BS03-046 一角獣アインホルン：selfBuffPer counter=ownN
     assert(act(s, "p2", { type: "pass" }) === null, "防御側パス（フラッシュ①を閉じる）")
     assert(act(s, "p1", { type: "pass" }) === null, "攻撃側パス（フラッシュ①終了）")
     assert(act(s, "p2", { type: "block", instanceId: horn.instanceId }) === null, "アインホルンでブロック")
-    assert(bpBuffOf(s, horn) === 2000, "自分のネクサス2つ×1000でBP+2000")
+    assert(bpGainOf(s, horn) === 2000, "ブロックすると自分のネクサス2つ×1000でBP+2000")
 }
 
 console.log("=== BS03-036 神鳥ピーゴッド：selfBuffPer counter={ownFamily:爪鳥}（アタック時） ===")
@@ -79,7 +80,7 @@ console.log("=== BS03-036 神鳥ピーゴッド：selfBuffPer counter={ownFamily
     s.players.p1.field.spirits.push(ally)
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ移行")
     assert(act(s, "p1", { type: "attack", instanceId: piigod.instanceId }) === null, "ピーゴッドでアタック")
-    assert(bpBuffOf(s, piigod) === 2000, "自身含む「爪鳥」2体×1000でBP+2000")
+    assert(bpGainOf(s, piigod) === 2000, "自身含む「爪鳥」2体×1000でBP+2000")
 }
 
 console.log("=== BS03-048 鎧蛇竜ミッドガルズ：selfBuffPer counter={ownFamily:巨獣}（ブロック時・未構造化分の追加） ===")
@@ -99,7 +100,7 @@ console.log("=== BS03-048 鎧蛇竜ミッドガルズ：selfBuffPer counter={own
     assert(act(s, "p2", { type: "pass" }) === null, "防御側パス（フラッシュ①を閉じる）")
     assert(act(s, "p1", { type: "pass" }) === null, "攻撃側パス（フラッシュ①終了）")
     assert(act(s, "p2", { type: "block", instanceId: midgard.instanceId }) === null, "ミッドガルズでブロック")
-    assert(bpBuffOf(s, midgard) === 1000, "自身が「巨獣」1体分でBP+1000（Lv2破壊耐性のonBattleと共存）")
+    assert(bpGainOf(s, midgard) === 1000, "自身が「巨獣」1体分でBP+1000（Lv2破壊耐性のonBattleと共存）")
 }
 
 console.log("=== BS03-030 調教師ライナ兄弟：voidCoreToSelfPer counter=ownNexuses（召喚時） ===")

@@ -1,0 +1,114 @@
+// 内部専用の action：エンジンが中断・再開のために自分で積むもので、カードデータには書けない。
+// effectAction.ts の EffectAction は、カードデータの検査のときだけこの union を外す（#1450）。
+// カードデータで使う枝（exhaust・return to:"deckTop"・summon from:"hand" など）は effectAction.ts 側に置く。
+
+import type {
+ AuraCondition,
+ AuraCounter,
+ BattleState,
+ CardInstance,
+ CardType,
+ Color,
+ EndStepLock,
+ MagicEntryDef,
+ MagicUsedDecision,
+ FamilyFilter,
+ GameState,
+ Keyword,
+ PendingChoice,
+ PlayerId,
+ PlayerState,
+ PlayerView,
+ ResolvedTargetFilter,
+ TimedContent,
+} from "../type"
+import type { ConstraintDef } from "./constraintDef"
+import type { HandFreeSummonInfo, PresentedHandCard } from "./choice"
+import type { SummonedFrom } from "./cardInstance"
+import type { CardPick } from "./cardPick"
+import type { IfCond } from "./ifCond"
+import type { BraveCombineChoice, EffectAction, KeywordResolvedRecord, PickedTargets, Runtime, SummonTail, UTriggerProgress } from "./effectAction"
+
+export type InternalAction =
+ | { type: "handSwapWithFieldInternal"; handIndex: number; effectId: string } // 内部専用。kind:"handSwapWithField" で候補スピリットが2体以上のとき、対象選択（pendingChoice）から再開する（logic/handSwap.ts）
+ | { type: "soulDriveActivated"; source: CardInstance } // 内部専用。pay のコスト moveSoulCore to:"removed"（ソウルドライブ）の then と派生効果を解決し終えた直後に pay が積み、fieldEvent "ownKeywordActivated"（keyword:"soulDrive"）を発火する（keywords/soulDrive.ts。BS33-021-2）。source は発揮した個体の写し（除外で消滅しても主体として渡すため。Q983）
+ | { type: "fuuinActivated"; source: CardInstance } // 内部専用。【封印】（moveSoulCore to:"life"）の移動と元の個体の消滅を終えた直後にハンドラが積み、fieldEvent "ownKeywordActivated"（keyword:"fuuin"）を発火する（keywords/fuuin.ts。#1503）。source は封印した個体の写し（自身を消滅させながら封印しても主体として渡すため。Q993）
+ | { type: "applyAttackLifeDamageInternal"; attackerPid: PlayerId; attackerInstanceId: string; damage: number; dest: "reserve" | "trash" | "redirectedVoid" } // 内部専用。アタックによるライフ減少で[ソウルコア]を含めるかの選択待ちから再開する（battleResolve.ts。Q990・Q22728）
+ | { type: "applyAttackLifeDamageGuardInternal"; attackerPid: PlayerId; attackerInstanceId: string } // 内部専用。アタックによるライフ減少のデッキ破棄置換（BS35-X04 等）の選択待ちから再開する（battleResolve.ts）
+ | { type: "accelActivated" } // 内部専用。アクセルのカードが手元に置かれた直後に redirectUsedMagic ハンドラが積み、fieldEvent "ownKeywordActivated"（keyword:"accel"）を発火する（keywords/accel.ts。#1514）。主体の個体は無く、使ったカード自身も運ばない（読む節が無いため）
+ | { type: "keywordResolvedWrap"; keyword: Keyword; instanceId: string; action: EffectAction; record?: Runtime<KeywordResolvedRecord> } // 内部専用。【フレンド】【増食】のエントリの解決を包み、keywordResolvedAfter を末尾に付ける（§4.2 F。logic/keywords/keywordResolved.ts）。record は解決で起きたことの記録で、包みが作って内側の revealOpen／moveCards と末尾の keywordResolvedAfter に同じ参照を渡す。確認を断れば包んだ列ごと解決されないので、出来事は起きない（2026-12-19 ユーザー確認）
+ | { type: "keywordResolvedAfter"; keyword: Keyword; instanceId: string; record: Runtime<KeywordResolvedRecord> } // 内部専用。キーワード解決完了の出来事（fieldEvent "ownKeywordResolved"）を起こす。オープンした札・トラッシュに置かれた札・召喚した個体は record を読むだけ（それぞれの時点で書かれている）
+ | { type: "keywordActivatedInternal"; keyword: Keyword; source: CardInstance; effectId: string } // 内部専用。キーワードラベルを持つ起動効果（activated）の解決完了後に doActivateAbility が sequence の末尾に積み、fieldEvent "ownKeywordActivated" を発火する。選択待ちを挟んでも再開スタック経由で1回だけ発火し、不発（effectFizzled）・キャンセルでは発火しない（BSC23-001-3）。source は発揮した個体の写し（オンステージで場を離れていても主体として渡すため）
+ | { type: "rensaActivated"; color: Color; drawFrom: number } // 内部専用。【連鎖】の[色]の節（if の then）を解決し終えた直後に if が積み、fieldEvent "ownKeywordActivated"（keyword:"rensa"）を発火する。drawFrom＝節の解決前の drawCount（節の中でドローしたかの判定用）
+ | { type: "funsaiOnBlock" } // 内部専用：ブロック宣言時の同時発揮の列に並べる【粉砕】（blockDeclared.ts）。カードデータには書かない
+ | { type: "shoraiDecide"; targetInstanceId: string; mode: "battleEnd" | "destroyed"; costs?: number[]; zone?: "hand" | "trash" } // 内部専用：【招雷】の「発動しますか？」の確認への答えを受けて解決する（keywords/shorai.ts）。mode:"battleEnd"＝バトル終了時の自己破壊＋召喚／"destroyed"＝破壊済みの発揮（fireShorai の確認後）。カードデータには書かない
+ | { type: "queueWhenSummonedInternal"; whenSummoned: { familyFilter?: FamilyFilter; action: EffectAction; optional?: true } } // 内部専用：追加コストの支払いで中断した召喚の再開後に、summon.whenSummoned を召喚時の列へ並べる
+ | { type: "shoraiDestroySelfInternal"; targetInstanceId: string } // 内部専用：【招雷】の召喚の解決後に発動した側のスピリットを破壊する（Q4813：破壊時効果は召喚の後）。カードデータには書かない
+ | { type: "shoraiTrashReturnInternal"; cardId: string; ask?: true } // 内部専用：trashReturnOnShoraiSummon の「戻しますか？」の確認とその答え（keywords/shorai.ts）。カードデータには書かない
+ | { type: "shoraiTrashReturnCoreInternal"; cardId: string } // 内部専用：trashReturnOnShoraiSummon のコアを置く対象を選んだ再開（対象は ctx.targetInstanceId）。カードデータには書かない
+ | { type: "renjinDestroyedCount"; destroyedSpiritIds: string[]; action: EffectAction; remaining?: number } // **内部専用**。perRenjinDestroyedSpirit の battleWon（BS31-X01-3）が破壊待機の列で解決する形：解決時点でまだ破壊待機の体数ぶん action を解決する（「残る」で戻った体は数えない）。remaining＝途中で選択待ちが立ったときの残り回数（数え直さずこの回数だけ続ける。#1473）
+ | { type: "battleOpponentLeftCount"; opponentIds: string[]; sourceInstanceId: string; effectId: string; alreadyCommitted?: true; remaining?: number } // **内部専用**。perBattleOpponentLeft の battleWon（BS34-X01-e4）が消滅/破壊待機の列で解決する形：解決時点で発生源が場または破壊待機でLv条件を満たすなら、離脱が有効な体数ぶん効果エントリの action を解決する。remaining＝途中で選択待ちが立ったときの残り回数（数え直さずこの回数だけ続ける。#1343）
+ | { type: "attackEndedZoneFreeSummonInternal"; stage: "ask" | "askNext" | "afterReturn"; candidates?: Omit<HandFreeSummonInfo, "remainingZoneCandidates">[]; info?: HandFreeSummonInfo } // **内部専用**。アタック終了時の手札/トラッシュ無償召喚（BS34-XX02）が選択待ちと重なったときの再開形（#1343）：ask＝候補ぜんぶの確認を誘発の解決後に出す／askNext＝残り候補の確認を別の選択待ちの後に出す／afterReturn＝アタッカーを手札に戻す途中で選択待ちが立ったあと、戻し終わってから召喚する
+ | { type: "resolveOwnBattleLoseTriggers"; instanceId: string; winnerKind?: "spirit" | "ultimate"; loserRole?: "attacker" | "blocker" } // **内部専用**。破壊待機の列で、敗者自身（合体中のブレイヴを含む）の『BPを比べ相手のスピリットに破壊されたとき』を発揮する。winnerKind は破壊が起きた時点で決めた勝者の種別（解決時に id から引き直さない。先に解決した効果で勝者が場を離れていても判定できる）。loserRole は同じく破壊が起きた時点で決めた敗者の役割（見出し付き onBattleLose の側絞り＝firesAt が読む。#882：無いと見出しが付いていてもブロック側の敗北で発揮してしまう）
+ | { type: "resolveOwnDestroyTriggers"; instanceId: string; byOpponent?: true; wasAttacker?: boolean; soulCoreAtLeave?: true } // **内部専用**。破壊された自身の『破壊時』効果を発揮する。破壊で誘発した効果の列に「自身の破壊時ぜんぶ」を1グループとして入れるために使う（TIMING_CHART.md）。wasAttacker は破壊が起きた時点で決めた「アタッカーだったか」（付与誘発の selfWasAttacker が読む。BS14-032）
+ | { type: "resolveOwnVanishTriggers"; instanceId: string; byOpponent?: true; soulCoreAtLeave?: true } // **内部専用**。resolveOwnDestroyTriggers の消滅版。消滅した自身の『消滅時』効果を発揮する（BS25-020）
+ | { type: "resolveFushiSummon"; pid: PlayerId; cardId: string } // **内部専用**。破壊で誘発した効果の列に並ぶ【不死】1枚分。解決時にトラッシュからカードIDで引き直すので、位置がずれても動く // **内部専用**。指定した reviveOnDestr
+ | { type: "resolveHandFreeSummon"; pid: PlayerId; cardId: string; cost?: number; then?: EffectAction; thenTargetInstanceId?: string } // **内部専用**。破壊・召喚・コア増加で誘発した効果の列に並ぶ、手札の「〜のとき召喚できる」1枚分。解決時に手札からカードIDで引き直す。cost＝有償版（そのコストとして召喚できる。BS30-X02-1）。then＝召喚成立後に続けて解決する効果。thenTargetInstanceId＝then へ渡す対象個体ID（確認待ち PendingChoice.handFreeSummon へそのまま運ぶ）
+ | { type: "resolveSoulCoreTrashedAfterEffect"; trashedPids: PlayerId[]; effectId: string; presentedByPid?: Partial<Record<PlayerId, PresentedHandCard[]>>; settled?: true } // **内部専用**。相手の[ソウルコア]が相手のトラッシュに置かれたとき、派生効果の解決前に提示し、派生効果の解決後に召喚する再開フレーム（BS34-X03-1・Q5740）
+ | { type: "summonSequence"; byFushi?: true; byBurst?: true; triggerOnly?: true; tail?: SummonTail; paidWithSoulCore?: true; soulCoreTrashed?: true; bySokuAction?: true; flashSummonEffectId?: string; paidOriginalCost?: true } // byFushi＝【不死】による召喚として「自分のスピリットが召喚されたとき」を発火する（fieldEvent.fushiSummonOnlyの判定に使う）。**内部専用**：【転召】の対象選択で中断したとき、GameEngineがpendingChoice.queueへ積んで選択の解決後に合流させる
+ | { type: "useMagicCard"; cardId: string; timing: "main" | "flash" | "triggerCounter"; paidCost: boolean; usedVia?: "majutsu"; inUse?: true; hitCardId?: string; ultimateInstanceId?: string; fromHand?: true; asBurst?: true; magicEntries?: MagicEntryDef[] } // **内部専用**。ゾーンから抜いて支払いを済ませたマジック1枚を「使用」する（支払いの選択の後の続き。magic/effectUse.ts）。ultimateInstanceId＝【トリガーカウンター】で使われたとき、そのUトリガーをヒットさせたアルティメット（BS29-080-1。timedEffect target:"event" の主語として resolveMagic の eventTargetInstanceId へ渡す。targetInstanceId には混ぜない）
+ | { type: "uTriggerCounterUse"; cardId: string; guard: boolean; ultimateInstanceId: string; hitCardId?: string } // **内部専用**。ヒットされた側が手札の【トリガーカウンター】1枚を使う（logic/uTriggerCounter.ts）。guard はヒットした札が guardIfHitCard に合ったこと。hitCardId＝カウンターが参照する「ヒットしたカード」（ダブルヒットなら使う側が選んだ1枚）
+ | { type: "uTriggerCounterSummonAfter"; cardId: string; before: string[]; hitCardId?: string } // **内部専用**。【トリガーカウンター】のスピリット／ブレイヴの召喚が済んだあと、召喚した個体の■を発揮し、後回しにした召喚時効果を並べる（logic/uTriggerCounter.ts）
+ | { type: "finishMagicUse"; magicUseId?: string } // **内部専用**。選択待ちで止まったマジックを、解決し終えた時点でトラッシュ（または変えた行き先）へ置く
+ | { type: "resumeMagicAfterEffects"; cardId: string; timing: "main" | "flash" | "triggerCounter"; targetInstanceId?: string; eventTargetInstanceId?: string; paidCost: boolean; repeatSourceId?: string; triggers: MagicUsedDecision; hitCardId?: string; paidWithSoulCore?: true; soulCoreTrashed?: true; magicEntries?: MagicEntryDef[]; presentedHand?: PresentedHandCard[]; presentedOppSoulCoreHand?: PresentedHandCard[]; settleEffectId?: string } // **内部専用**。選択待ちで止まったマジックの、効果を解決し終えたあとの再発揮の確認と「マジックを使用したとき」の誘発。magicEntries＝使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213。再発揮でも同じ効果を使う）。presentedHand＝派生効果の前に提示した手札のカード一覧（Q5582）。presentedOppSoulCoreHand＝相手側の提示済み手札（BS34-X03-1）。settleEffectId＝マジック本体の途中で中断したとき、本体完了後に派生効果の前の提示と settleDerived を行うための effectId
+ | { type: "resumeMagicEntry"; cardId: string; effectId: string; hitCardId?: string; eventTargetInstanceId?: string; isUse?: true; paidWithSoulCore?: true; magicEntry?: MagicEntryDef } // **内部専用**。選択待ちで止まったマジックの残りのエントリ1つを、条件の判定から解決し直す。isUse＝この解決が「マジックカードの使用」である印（【分散】の書き換え用。cast／effectUse から resolveMagic 経由でだけ立つ。hitCardId と同じ持ち回り方）
+ | { type: "returnOpenedToDeckBottom"; ownCardId: string; oppCardId: string } // **内部専用**。openBothCompareCost が開いた2枚を、それぞれの持ち主のデッキの下へ戻す再開フレーム（action で運ぶ。state.revealedCards は使わない。カードデータには書かない）
+ | { type: "openBothSummonStep"; effectOwner: PlayerId; phase: "opp" | "own"; oppCardId: string; ownCardId: string; pick?: CardPick; summoned: { pid: PlayerId; instanceId: string }[]; asked?: true; placeCores?: number; placeSoulCore?: true; surchargePrepaid?: true; braveChoice?: BraveCombineChoice } // **内部専用**。openBothSummon で開いた2枚を相手・自分の順に無償召喚するか決め、不召喚は持ち主のデッキ下へ戻す途中経過（logic/actions/openBothSummon.ts）
+ | { type: "openBothSummonFinish"; summoned: { pid: PlayerId; instanceId: string }[] } // **内部専用**。openBothSummon で場に出た両者のスピリットの召喚時効果をターンプレイヤーの指定順で解決する（Q17966）
+ | { type: "revealApplyOne"; cardId: string; srcPid: PlayerId; fromRevealed?: true; fromDeck?: true; dest?: "hand" | "summon" | "summonOrPlace" | "cast" | "placeNexus" | "tegamoto" | "deckBottom" | "activateBurst" | "trash"; ignoreBurstCondition?: true; ignoreSummonCondition?: true; tensho?: "asIfDone" | "none"; noSummonEffects?: true; skipOnSummon?: true; orHand?: true; returnToDeckBottomAtEndStep?: true; destroyAtBattleEnd?: true; pay?: "cost"; asPaidOriginalCost?: true; surchargePrepaid?: true; placeCores?: number; placeSoulCore?: true; braveTargetInstanceId?: string; braveChoice?: BraveCombineChoice; declinable?: true; millDeckCount?: number; summonedFrom?: SummonedFrom; summonedBy?: string; exhausted?: true; keywordResolvedRecord?: Runtime<KeywordResolvedRecord> } // 内部専用：revealで選ばれた1枚を dest へ送る。fromDeck＝デッキから抜く。placeCores・surchargePrepaid・declinable・millDeckCount は内部用。summonedFrom＝召喚元の上書き（省略時は公開ゾーン経由として "deck"。分身の表返しは "field"）
+ | { type: "revealRest"; destPid: PlayerId; rest?: "trash" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "hand"; pool?: string[]; placed?: number; keywordResolvedRecord?: Runtime<KeywordResolvedRecord> } // 内部専用：revealで選ばれなかった残りをrest先へ送る。デッキへ戻すときは1枚ずつ順番を選ばせる（destPidが持ち主。相手のデッキでも選ぶのはctx.owner）
+ | { type: "summonBatchFlush" } // 内部専用：オープンから複数体を同時に召喚し終えたあと、後回しにした召喚時効果をまとめて発揮する（summon.ts flushSummonBatch）
+ | { type: "revealFinishSummon"; noSummonEffects?: true; skipOnSummon?: true; asPaidOriginalCost?: true } // 内部専用：revealApplyOneのdest:summon（tensho既定）で【転召】の対象選択から中断したときの続き。selfが召喚済みのインスタンス
+ | { type: "declareOpenedSummon"; candidates: { index: number; exhausted?: true }[]; cursor: number; declared: { index: number; exhausted?: true }[] } // 内部専用：revealOpen で特定カード名（openedBy sourceName timing:"onHandReturn"）によりオープンされたカードの召喚宣言を1枚ずつ取る（BS38-002・006。Q6095）
+ | { type: "tenshoResume"; dest: "trash" | "void"; stage: "afterTargetTrigger" | "afterEvent"; skipSubstitute?: true } // 【転召】の途中で**誘発が選択待ちを立てた**ときの再開専用（内部専用）。手順は「コアを外す＋対象スピリットの効果発揮 → 対象の消滅 → 召喚時効果」で、**消滅は効果の発揮が解決しきってから**（2026-08-13ユーザー確認）。stage:"afterTargetTrigger"＝『転召の対象になったとき』の誘発の後（置換の判断から再開）、"afterEvent"＝『転召が解決したとき』の誘発の後（コア処理と消滅だけ）
+ | { type: "exhaustPayDecide"; targetInstanceId: string; sourceInstanceId: string; effectId: string; causePid: PlayerId; causeType: CardType; bofuSourcePid?: PlayerId | undefined; bofuSourceInstanceId?: string | undefined; sourceColors?: Color[] | undefined; effectSourceInstanceId?: string | undefined; sourceCardId?: string | undefined; extraSourceTypes?: CardType[] | undefined; scope?: "targeted" | "area" | undefined; ask?: true } // **内部専用**：kind:"exhaustPreventByPay" の「払って疲労を防ぐか」の確認専用。chosenOption が「払う」ならコストを払って疲労せず、それ以外は疲労させる
+ | { type: "payNegateDecide"; targetInstanceId: string; discardCount: number; sourceName: string; resume: EffectAction; once?: { sourceInstanceId: string; effectId: string } } // once＝oncePerTurn の耐性で、払ったときに「ターンに1回」を消費する印。 // 「自分の手札1枚を破棄することで、その効果を受けない」の**確認専用**（内部専用）。答えを GameState.payNegateDecision に置いてから resume を解決し直す。スキップでも resume を解決するので requestCardChoice の resolveOnSkip を立てる
+ | { type: "tenshoSubstituteChoice"; dest: "trash" | "void"; exhaustInstanceId?: string } // 【転召】置換（constraint "tenshoCoreSubstitute"）の任意発動の再開専用（内部専用）。chosenOption が「疲労する」なら疲労してコアを維持、それ以外は通常どおりコアをdestへ。exhaustInstanceId＝**selfでなくこのインスタンス**（宣言した発生源＝ネクサス）を疲労させる
+ | { type: "onstageSubstituteChoice"; choices: { label: string; exhaustInstanceId: string; restTarget: "self" | "subject" }[]; then: EffectAction; full: EffectAction } // 【オンステージ】の戻しを疲労で代える（globalConstraint "onstageReturnSubstitute"。BSC18-039-1・BSC23-X02-2）任意発動の再開専用（内部専用）。chosenOption が一致した候補の exhaustInstanceId を疲労させて then だけ解決、それ以外は full（pay 全体）を解決する
+ | { type: "grantedTriggerAskInternal"; action: EffectAction } // **内部専用**：期間つきで与えた任意の誘発（grantTrigger.optional）を、発火したとき「発動しますか？」と聞いてから解決する（非対話なら発動する）
+ | { type: "trashReturnToHandInternal"; cardId: string; onceEffectId?: string; ask?: true; matchByName?: true } // **内部専用**：トラッシュの自分のカードを手札に戻す。ask＝持ち主に「戻しますか？」を聞く（非対話なら戻す）。trashReturnOnOwnSpiritDestroyed／trashReturnOnOwnHeavyExhaust の「手札に戻せる」（任意。2026-10-11 ユーザー確認）。onceEffectId＝同名ターン1回の枠（戻したときに取る）。matchByName＝カード名一致の別版も候補に含め、複数枚あれば持ち主が1枚選ぶ（BSC22-123・Q26143）
+ | { type: "askBraveBattleContinueInternal"; pid: PlayerId; hostInstanceId: string; keptIds: string[]; role: "attacker" | "blocker" | "coBlocker" } // **内部専用**：合体スピリットのブレイヴを2つ以上残したときの「どちらでバトルを継続しますか」を、残した直後に別の選択待ち（remainedAction 等）が立っていた場合に再開スタックから聞く（#869）。カードデータには書かない
+ | { type: "summonFreeFromTrashIndexInternal"; trashIndex: number; payCost?: true; cardId?: string; ask?: true } // **内部専用**：トラッシュの指定位置のカードを召喚する（payCost があれば通常コスト支払い）。trashSummonOnNameSummoned の確認に答えたとき・複数枚目の確認の解決に使う
+ | { type: "trashSummonPaidInternal"; via: "fushi" | "fushiFree" | "mill"; cardId: string; trashIndex: number; freeNexusInstanceId?: string; placeCores?: number; placeSoulCore?: true } // 【不死】（fushiFree＝魔門で無償）・ミノガメンの支払い待ち（effectCostPay）から、払い済みとして召喚を再開する内部専用
+ | { type: "summonFreeIndexInternal"; zone: "hand" | "trash" | "tegamoto"; index: number; ignoreSummonCondition?: true; skipTensho?: true; skipOnSummon?: true; summonedBy?: string; exhausted?: true; destroyAtBattleEnd?: true; atEndStep?: EffectAction; sourceCardId?: string; braveTargetInstanceId?: string; braveChoice?: BraveCombineChoice; placeCores?: number; placeSoulCore?: true; paidWithSoulCore?: true; payCost?: true; asPaidOriginalCost?: true; payRequirement?: "soulCore"; fullReduction?: true; costPaid?: true; costOverride?: number; paidAsIf?: number; reserveOnly?: true; sourceKeep?: { instanceId: string; keepCores: number }; surchargeBatch?: true; declinable?: true; millDeckCount?: number; then?: EffectAction; thenTargetInstanceId?: string } // **内部専用**：召喚の余分の支払い待ちを挟んだ召喚の続き（summonSurcharge.ts）。costPaid＝payCost のコストは置くコアの待ちで払い済み。costOverride＝payCost の総コストの置き換え（「コスト◯として召喚できる」。軽減はさらに効く。BS30-X02-1）
+ | { type: "summonMillChooseInternal"; cardId: string; labels: string[]; counts: number[]; resume: EffectAction } // **内部専用**：効果召喚のコスト支払い時の任意デッキ破棄枚数選択（F12）から再開する
+ | { type: "bunshinSeparate"; hostInstanceId: string } // 上に重ねた分身スピリットを疲労状態で分離する（BS25-023。バトル終了時の予約から）
+ | { type: "noop" } // 何もしない。magicNegate の確認など、アクション解決以外の pendingChoice のプレースホルダ。カードデータには書かない
+ | { type: "fireAgain"; action: EffectAction; confirmed?: true } // 解決後に「同じ効果をもう1度だけ発揮できる」と聞き、承諾されたら action をもう1度解決する（対象は選び直す）
+ | { type: "keywordRepeatWrap"; keyword: Keyword; instanceId: string; action: EffectAction } // 内部専用。【フレンド】【増食】の解決を包み、解決中に起きたこと（召喚したか・残りを加えたか）の報告を受けて keywordRepeatAfter へ引数で渡す（§4.2 D。logic/keywords/keywordRepeat.ts）。確認を断れば包んだ列ごと解決されないので、もう1度は起きない
+ | { type: "keywordRepeatAfter"; keyword: Keyword; instanceId: string; summoned: boolean; thenRepeat?: { sourceInstanceId: string; sourceCardId: string }; settled?: true; repeaterKeys?: string[] } // 内部専用。キーワード解決後の「もう1度だけ発揮」（kind:"keywordRepeat"／keywordRevealRest thenRepeat）の判定。summoned＝そのキーワードの召喚が実際に起きたか（召喚の完了点から報告され、場に残っているかでは見ない）。settled＝派生誘発の区切り（settleDerived）を挟んだ後。もう1度が起きると判定したときだけ区切りを挟む（Q12040）
+ | { type: "keywordRepeatFire"; keyword: Keyword; instanceId: string } // 内部専用。keywordRepeat の任意確認に承諾したあと、そのスピリットのキーワードをもう1度発揮する（2回目なのでさらに繰り返さない）
+ | { type: "burstMagicFreeOrThenPay"; cardId: string; payTiming?: "main" | "flash"; payCost?: number; drawn?: number; colorless?: true } // burstMagicFreeEffect（BS16-070）の選択肢の解決専用。keywords/burst.tsのtryBurstMagicFreeOrThenPayが積み、actions/control.tsのハンドラがchosenOptionの文言で分岐する。drawn＝バースト効果の解決中に引いた枚数（Q22650：thenPay との合算上限の元になる。無償の分岐には使わない）
+ | { type: "applyReviveOnDestroy"; instanceId: string; effectId: string; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId } 
+ | { type: "applyNexusReviveOnDestroy"; instanceId: string } 
+ | { type: "revealReturnToDeck"; toTop?: true; placed?: number } // 公開ゾーンの残りをデッキの下へ戻す。**戻す順番は1枚ずつ選ばせる**（スキップで現在の順のまま）。toTop＝デッキの**上**へ（先に選んだカードが上＝次に引くカード）
+ | { type: "tenshoCoreDump"; dest: "trash" | "void" } // 【転召】のpendingChoice再開専用。維持コア割れは既存の消滅処理（destroySpirit "deplete"）に委ねる
+ | {
+ type: "summonBatchPaidInternal" // 内部専用（カードデータには書かない）。summon{from:"hand"} の repeatWhileChosen＋payCost を、手札をまとめて選び（対話時）合計コスト＋召喚の余分1回を1回で払う手順で解く（summonRepeat.ts）
+ familyFilter?: FamilyFilter
+ costFilter?: number | { max?: number; min?: number; in?: number[] }
+ // choosing/chosenIdx/prepaid は選択の途中経過。prepaid＝合計コストを支払い待ちで払い済み
+ choosing?: true
+ chosenIdx?: number[]
+ lvCores?: number[] // 体ごとに選んだ置くコアの数。lvAsk＝その途中の質問の答えを受けて再開する
+ lvAsk?: true
+ prepaid?: true
+ // 【転召】の対象は決定のあと・支払いの前に選ぶ（2026-10-15 ユーザー確認）。confirmed＝決定済み、tenshoPicks＝chosenIdx と同じ並びの対象（null＝転召なし・対象なし）、tenshoRest＝召喚後に残っている転召
+ confirmed?: true
+ tenshoPicks?: (string | null)[]
+ tenshoRest?: { name: string; targetId: string; dest: "trash" | "void" }[]
+ } // この手順で召喚したスピリットの召喚時効果は発揮されない（skipOnSummon を常に立てた扱い）
+ | { type: "myUnitActivated"; partnerIds: string[] } // 内部専用。lineUp が「AすることでB」の B を解き終えた直後に積み、fieldEvent "ownKeywordActivated"（keyword:"myUnit"、並べたスピリットは eventInfo.myUnitPartners）を発火する
+ | { type: "attachImajinSlotInternal"; pid: PlayerId; hostInstanceId: string; braveInstanceId: string; braveInst?: CardInstance; afterCombine?: true } // 内部専用。異魔神ブレイヴの1体目の合体で左右どちらの枠に合体するかの選択から再開する（Q565）
+ | { type: "tosshinNextTarget"; blockerInstanceId: string; choosing?: Runtime<true>; chosenIds?: Runtime<string[]>; picked?: Runtime<PickedTargets> } // 内部専用。【突進】でブロックしたスピリットが破壊されたとき破壊待機の列で解決し、次にブロックさせる最低コストの相手スピリット1体を指定する（keywords/tosshin.ts。Q5954・Q5964）
+ | { type: "godatsuResume"; stage: "pick" | "cast"; allowAccel?: true; cardId?: string } // 内部専用。【強奪】（keywords/godatsu.ts）の選択待ちからの再開。stage:"pick"＝公開した相手手札から破棄する1枚を選ぶ／stage:"cast"＝破棄したカードの効果を発揮するか（メイン/フラッシュの選択を含む）を選ぶ。allowAccel は発動時の godatsuAllowAccel 有無を引数で運ぶ（Q22783）

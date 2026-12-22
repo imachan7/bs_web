@@ -94,7 +94,7 @@ console.log("=== 器BQ：BS13-048「古代戦艦」ネクサスが4種類ある�
         createInstance("BS11-072", s.turn, minLevelCores(getCard("BS11-072"))),
         createInstance("BS12-071", s.turn, minLevelCores(getCard("BS12-071"))),
     )
-    const oppSp = createInstance("BS02-039", s.turn, 1)
+    const oppSp = createInstance("BS02-039", s.turn, 2)
     s.players.p2.field.spirits.push(oppSp)
     refreshLevelAsOverrides(s)
     fireTrigger(s, "p1", argo, "onSummon")
@@ -110,7 +110,7 @@ console.log("=== 器BQ：BS13-048「古代戦艦」ネクサスが4種類ある�
         createInstance("BS12-071", s.turn, minLevelCores(getCard("BS12-071"))),
         createInstance("BS13-072", s.turn, minLevelCores(getCard("BS13-072"))),
     )
-    const oppSp = createInstance("BS02-039", s.turn, 1)
+    const oppSp = createInstance("BS02-039", s.turn, 2)
     const oppNex = createInstance("BS10-094", s.turn, minLevelCores(getCard("BS10-094")))
     s.players.p2.field.spirits.push(oppSp)
     s.players.p2.field.nexuses.push(oppNex)
@@ -155,7 +155,7 @@ console.log("=== 器BL：BS13-059【合体時】コスト4以下のアタック�
     s.players.p1.field.spirits.push(host)
     s.players.p1.field.combinedBraves.push(brave)
     refreshLevelAsOverrides(s)
-    const attacker = createInstance("BS02-039", s.turn, 1) // コスト2（4以下）。相手側のアタックでも発火することを見る
+    const attacker = createInstance("BS02-039", s.turn, 2) // コスト2（4以下）。相手側のアタックでも発火することを見る
     s.players.p2.field.spirits.push(attacker)
     s.battle = { attackerInstanceId: attacker.instanceId, blockerInstanceId: null, directed: false }
     fireFieldEventTriggers(s, "p1", "anySpiritAttacked", { pid: "p2", inst: attacker }, [], undefined, undefined, { costs: [2] })
@@ -184,7 +184,7 @@ console.log("=== 器BR：BS13-084アルゴアタック（トラッシュの「�
     const argo = createInstance("BS13-048", s.turn, 1)
     s.players.p1.field.spirits.push(argo)
     s.players.p1.trashCards.push("BS10-094", "BS11-072", "BS12-071")
-    const oppSp = createInstance("BS02-039", s.turn, 1)
+    const oppSp = createInstance("BS02-039", s.turn, 2)
     s.players.p2.field.spirits.push(oppSp)
     resolveAction(s, "p1", null, { type: "deployNexus", from: "trash", nameContains: "古代戦艦", all: true }, undefined, undefined, "magic", undefined, undefined, "BS13-084")
     // 1枚ずつ置くコアの数（Lv）を聞かれる（2026-11-11）。すべて Lv1 を選ぶ
@@ -314,7 +314,7 @@ console.log("=== BS13-X06：アタック時コスト4以下を破壊／【合体
     const s = game("x06-attack")
     const perseus = createInstance("BS13-X06", s.turn, 1)
     s.players.p1.field.spirits.push(perseus)
-    const weak = createInstance("BS02-039", s.turn, 1) // コスト2
+    const weak = createInstance("BS02-039", s.turn, 2) // コスト2
     s.players.p2.field.spirits.push(weak)
     refreshLevelAsOverrides(s)
     fireTrigger(s, "p1", perseus, "onAttack")

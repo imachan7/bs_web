@@ -185,24 +185,17 @@
     "effects": [
       {
         "id": "BS12-004-e1",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           1,
           2
         ],
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 2000,
-              "amountCounter": "ownBraveSpirits"
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
+        "aura": {
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amountPer": 2000,
+         "counter": "ownBraveSpirits"
         }
       },
       {
@@ -387,23 +380,16 @@
       },
       {
         "id": "BS12-006-e3",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           3
         ],
         "whileCombined": true,
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 10000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
+        "aura": {
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amount": 10000
         }
       }
     ]
@@ -558,26 +544,19 @@
       },
       {
         "id": "BS12-008-e2",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           2,
           3
         ],
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 3000,
-              "amountCounter": {
-                "ownFamily": "古竜"
-              }
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
+        "aura": {
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amountPer": 3000,
+         "counter": {
+          "ownFamily": "古竜"
+         }
         }
       }
     ]
@@ -748,7 +727,6 @@
         ],
         "byOpponentEffectOnly": true,
         "eventTargetIsSelf": true,
-        "optional": false,
         "action": {
           "type": "removeCores",
           "to": "trash",
@@ -1604,7 +1582,6 @@
           2
         ],
         "byOpponentEffectOnly": true,
-        "optional": false,
         "action": {
           "type": "refresh",
           "all": true,
@@ -2449,26 +2426,18 @@
     "effects": [
       {
         "id": "BS12-036-e1",
-        "kind": "triggered",
-        "trigger": "onBlock",
-        "eventTarget": "use",
+        "kind": "aura",
         "levels": [
           1,
           2,
           3
         ],
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 3000,
-              "amountCounter": "battlingOpponentCombinedSymbols"
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
+        "aura": {
+         "type": "bp",
+         "target": "self",
+         "heading": "block",
+         "amountPer": 3000,
+         "counter": "battlingOpponentCombinedSymbols"
         }
       }
     ]
@@ -2549,7 +2518,9 @@
         "optional": true,
         "action": {
           "type": "placeCores",
-          "from": "field",
+          "from": [
+            "field"
+          ],
           "to": "life",
           "count": 1
         }
@@ -3901,7 +3872,14 @@
         ],
         "optional": false,
         "action": {
-          "type": "grantHostUnblockableThisTurn"
+          "type": "timedEffect",
+          "duration": "turn",
+          "target": "braveHost",
+          "content": [
+            {
+              "type": "unblockable"
+            }
+          ]
         }
       },
       {
@@ -4334,7 +4312,6 @@
         "phase": "main",
         "turn": "own",
         "selfMode": "source",
-        "optional": false,
         "action": {
           "type": "draw",
           "count": 1
@@ -4385,7 +4362,6 @@
           2
         ],
         "byOpponentEffectOnly": true,
-        "optional": false,
         "action": {
           "type": "destroy",
           "count": 1,
@@ -4533,7 +4509,6 @@
           2
         ],
         "byOpponentEffectOnly": true,
-        "optional": false,
         "action": {
           "type": "exhaust",
           "count": 1
@@ -5108,7 +5083,6 @@
         "levels": [
           2
         ],
-        "optional": false,
         "action": {
           "type": "discard",
           "from": "hand",

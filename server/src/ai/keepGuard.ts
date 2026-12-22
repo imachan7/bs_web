@@ -9,13 +9,15 @@ import { blockPick } from "./blockPlan"
 import type { PlanOptions } from "./attackPlan"
 import { wastedSpell } from "./spellFilter"
 
+import { isMagicCard } from "../../../shared/rules"
+
 const STOPS = new Set(["endAttackStepAfterBattle", "endAttackStep", "endBattle"])
 export const isStopFlash = (cardId: string): boolean =>
-    getCard(cardId).type === "magic" && getCard(cardId).effects.some((e) => e.kind === "magic" && e.timing === "flash" && anyNode((e as { action: unknown }).action, (x) => STOPS.has(x.type)))
+    isMagicCard(getCard(cardId), "hand") && getCard(cardId).effects.some((e) => e.kind === "magic" && e.timing === "flash" && anyNode((e as { action: unknown }).action, (x) => STOPS.has(x.type)))
 
 // 相手のアタック・ブロックにだけ働く「このターンの間」の効果（2026-11-22 ユーザー確認：自分のターンに相手の効果でライフを守る場面より、相手のターンに残す方が多い）。
 // 1つでも自分のターンに働く部分があるマジック（フェーズチェンジの連鎖の召喚など）は含めない
-const GUARD_RULES = new Set(["lifeGuard", "ignoreUnblockableForPid"])
+const GUARD_RULES = new Set(["lifeGuard", "ignoreUnblockableForPid", "negateOwnBlockConstraintForPid"])
 function guardLeaf(x: Record<string, any>, cardId: string): boolean {
     if (x.type === "designate") return true
     if (x.type === "lendSelfThisTurn") {
@@ -33,7 +35,7 @@ function leaves(a: Record<string, any>, out: Record<string, any>[]): void {
 }
 export const isGuardFlash = (cardId: string): boolean => {
     const fl = getCard(cardId).effects.filter((e) => e.kind === "magic" && e.timing === "flash")
-    if (getCard(cardId).type !== "magic" || fl.length === 0) return false
+    if (!isMagicCard(getCard(cardId), "hand") || fl.length === 0) return false
     const ls: Record<string, any>[] = []
     for (const e of fl) leaves((e as { action: Record<string, any> }).action, ls)
     return ls.some((x) => x.type !== "designate") && ls.every((x) => guardLeaf(x, cardId))
@@ -41,7 +43,13 @@ export const isGuardFlash = (cardId: string): boolean => {
 
 export function keepGuardPick(view: GameView, me: PlayerId, moves: AiMove[], opts?: PlanOptions): AiMove | null {
     const hand = view.players[me].hand ?? []
+    const tegamoto = view.players[me].tegamoto ?? []
     const mine = view.turnPlayer === me
-    const kept = moves.filter((m) => m.action.type !== "castMagic" || !(wastedSpell(view, me, m) || (mine && (isStopFlash(hand[m.action.handIndex]!) || isGuardFlash(hand[m.action.handIndex]!)))))
+    const kept = moves.filter((m) => {
+        if (m.action.type !== "castMagic") return true
+        const cardId = m.action.fromTegamoto ? tegamoto[m.action.handIndex] : hand[m.action.handIndex]
+        if (!cardId) return true
+        return !(wastedSpell(view, me, m) || (mine && (isStopFlash(cardId) || isGuardFlash(cardId))))
+    })
     return blockPick(view, me, kept.length > 0 ? kept : moves, opts)
 }

@@ -686,7 +686,8 @@ scenario({
         t.closeFlash()
         t.act("me", { type: "block", instanceId: t.id("ダーク・カリブー") })
         t.closeFlash()
-        resolveAll(t, ["相手.ロクB"]) // [緑]：相手のスピリット1体を疲労させる
+        resolveAll(t, ["相手.ロクB"]) // [緑]：相手のスピリット1体を疲労させる（疲労済みのアタッカーも候補）
+        t.closeFlash()
     },
     expect: [
         "相手.ロクA.場所: フィールド → なし",

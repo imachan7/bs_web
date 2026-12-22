@@ -232,7 +232,6 @@
      2
     ],
     "phase": "attack",
-    "turn": "both",
     "placedPick": {
      "color": "green"
     },
@@ -750,22 +749,19 @@
    },
    {
     "id": "SD28-010-e2",
-    "kind": "triggered",
-    "trigger": "onBattleStart",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": null,
     "whileCombined": true,
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 5000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "battle",
+     "amount": 5000,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ]
+     }
     }
    }
   ],
@@ -832,30 +828,18 @@
    },
    {
     "id": "SD28-011-e2",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": null,
     "whileCombined": true,
-    "optional": false,
-    "action": {
-     "type": "if",
-     "cond": {
-      "self": {
-       "kinds": [
-        "spirit"
-       ]
-      }
-     },
-     "then": {
-      "type": "timedEffect",
-      "content": [
-       {
-        "type": "bp",
-        "amount": 5000
-       }
-      ],
-      "duration": "battle",
-      "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 5000,
+     "filter": {
+      "kinds": [
+       "spirit"
+      ]
      }
     }
    },
@@ -933,7 +917,6 @@
     ],
     "phase": "attack",
     "turn": "opponent",
-    "optional": false,
     "action": {
      "type": "draw",
      "count": 1
@@ -1005,6 +988,7 @@
    {
     "id": "SD28-013-e1",
     "kind": "magic",
+    "keyword": "triggerCounter",
     "timing": "triggerCounter",
     "guardIfHitCard": {
      "color": "green"
@@ -1331,7 +1315,8 @@
   "effects": [
    {
     "id": "SD28-X02-e1",
-    "kind": "freeSummonFromHandOnOwnUltimateSummoned",
+    "kind": "freeSummonFromHandOnOwnSummoned",
+    "when": "ultimateSummoned",
     "levels": null
    },
    {
@@ -1340,7 +1325,8 @@
     "levels": null,
     "whileCombined": true,
     "constraint": {
-     "type": "braveCostZero",
+     "type": "braveCostAs",
+     "value": 0,
      "selfOnly": true,
      "unlessHostHasXU": true
     }

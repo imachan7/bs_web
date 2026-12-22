@@ -81,7 +81,7 @@ const gone = (s: GameState, pid: PlayerId, id: string) => !spIds(s, pid).include
 console.log("=== BS02-075 天使長プリンシパール：コスト4以下の自分のスピリットを自分が選んで破壊／コアは破壊したスピリットのコスト ===")
 function principal(seed: string, pickCost4: boolean) {
     const s = game(seed)
-    const c2 = spirit(s, "p1", COST2), c4 = spirit(s, "p1", COST4)
+    const c2 = spirit(s, "p1", COST2, 2), c4 = spirit(s, "p1", COST4, 2)
     const theirs = spirit(s, "p2", COST2)
     s.players.p1.hand = ["BS02-075"]
     assert(act(s, "p1", { type: "summon", handIndex: 0 }) === null, "プリンシパールを召喚")
@@ -102,7 +102,7 @@ function principal(seed: string, pickCost4: boolean) {
 console.log("=== BS02-099 ライフチェイン：自分のスピリット1体を自分が選んで破壊／コスト1につきコア1個 ===")
 function lifeChain(seed: string, pickCost4: boolean) {
     const s = game(seed)
-    const c2 = spirit(s, "p1", COST2), c4 = spirit(s, "p1", COST4)
+    const c2 = spirit(s, "p1", COST2, 2), c4 = spirit(s, "p1", COST4, 2)
     const theirs = spirit(s, "p2", COST2)
     s.players.p1.hand = ["BS02-099"]
     assert(act(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "ライフチェインを使用")
@@ -123,7 +123,7 @@ function armsImpact(seed: string, pickCost4: boolean) {
     const s = game(seed)
     s.turnPlayer = "p2"; s.priorityPlayer = "p2"; s.phase = "main"
     const blocker = spirit(s, "p1", VANILLA)
-    const c2 = spirit(s, "p1", COST2), c4 = spirit(s, "p1", COST4)
+    const c2 = spirit(s, "p1", COST2, 2), c4 = spirit(s, "p1", COST4, 2)
     const atk = spirit(s, "p2", VANILLA)
     const extra = [spirit(s, "p2", VANILLA), spirit(s, "p2", VANILLA)]
     s.players.p1.hand = ["BS07-084"]
@@ -193,7 +193,7 @@ function phobos(seed: string, withGod: boolean, withCost3: boolean) {
     const s = game(seed)
     const ph = spirit(s, "p1", "BS13-004", 4)
     const keep2 = spirit(s, "p1", COST2)
-    const c3 = withCost3 ? [spirit(s, "p1", "BS01-008"), spirit(s, "p1", COST4)] : []
+    const c3 = withCost3 ? [spirit(s, "p1", "BS01-008"), spirit(s, "p1", COST4, 2)] : []
     const blk = spirit(s, "p2", VANILLA)
     s.players.p1.hand = withGod ? ["BS10-008"] : []
     act(s, "p1", { type: "nextPhase" })

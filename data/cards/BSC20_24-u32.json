@@ -1,0 +1,503 @@
+[
+  {
+    "cardId": "BSC23-036",
+    "name": "戦国姫 萌菜可",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "戦姫",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【チーム：百華繚乱/プリティアニマルズ】",
+    "team": [
+      "百華繚乱",
+      "プリティアニマルズ"
+    ],
+    "effects": []
+  },
+  {
+    "cardId": "BSC23-037",
+    "name": "戦国姫 由月",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "戦姫",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "セットしているこのカードが相手によって破棄されたとき、バースト条件を無視して発動できる。\n【チーム：百華繚乱】\n【Sバースト：相手による自分のスピリット消滅/破壊後】\nこのターンの間、相手のスピリット1体をBP-20000する。\nこの効果でBP0になったスピリットを疲労させる。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\n相手のネクサス1つをデッキの上に戻す。",
+    "team": [
+      "百華繚乱"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-037-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "sBurst": true,
+        "activateWhenDiscardedByOpponent": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 20000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "exhaust",
+              "count": 1,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC23-037-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckTop",
+          "nexus": "only",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-038",
+    "name": "［ペンタン祭り］ラクェル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア1個ずつを、カード名に「ペンタン」を含む自分のスピリットすべてに置く。\nLv3\nこのスピリットに[ソウルコア]が置かれている間、カード名に「ペンタン」を含む自分のスピリットすべては、相手の効果で破壊されない。",
+    "effects": [
+      {
+        "id": "BSC23-038-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "all",
+          "count": 1,
+          "filter": {
+            "nameContains": "ペンタン"
+          }
+        }
+      },
+      {
+        "id": "BSC23-038-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          3
+        ],
+        "target": "ownAll",
+        "nameIncludes": [
+          "ペンタン"
+        ],
+        "against": "destroy",
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-039",
+    "name": "シャイニング・ガンタン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから2枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットに[ソウルコア]が置かれているとき、チーム名が異なる自分のスピリット1体につき、このスピリットをBP+5000し、このスピリットに黄のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BSC23-039-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 2
+        }
+      },
+      {
+        "id": "BSC23-039-e2",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "filter": {
+            "hasSoulCore": true
+          },
+          "counter": "ownDistinctTeamSpirits",
+          "amountPer": 5000
+        }
+      },
+      {
+        "id": "BSC23-039-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "self",
+        "filter": {
+          "attackingOnly": true
+        },
+        "color": "yellow",
+        "counter": "ownDistinctTeamSpirits",
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-040",
+    "name": "［敏腕マネージャー］リリ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中のブレイヴカード1枚と、【オンステージ】を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分のトラッシュにある【シャイニーハーツ】を持つスピリットカード1枚を手札に戻す。",
+    "effects": [
+      {
+        "id": "BSC23-040-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "brave"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "keyword": "onstage"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC23-040-e2",
+        "kind": "activated",
+        "timing": "attackInstead",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "deckBottom",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "trash",
+            "count": 1,
+            "dest": "hand",
+            "pick": {
+              "cardType": "spirit",
+              "team": "シャイニーハーツ"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-041",
+    "name": "きぐるみフーリン",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "合体条件：詩姫\n【合体時】『相手によるこのスピリットの破壊時』\n自分のトラッシュにあるマジックカード1枚を手札に戻す。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "詩姫",
+    "braveCondition": [
+      {
+        "family": "詩姫"
+      }
+    ],
+    "effects": [
+      {
+        "id": "BSC23-041-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": 1,
+          "dest": "hand",
+          "pick": {
+            "cardType": "magic"
+          }
+        }
+      }
+    ]
+  }
+]

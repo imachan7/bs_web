@@ -1,6 +1,9 @@
 // 場にある1枚の個体 CardInstance（コア・疲労・合体・期間つきの印など）
 import type { EffectDef } from "./effectDef"
+import type { CardPick } from "./effectAction"
 import { PlayerId, Color, SymbolMark, CardType, LevelDef, DestroyContext, ImmuneSource, EffectAction } from "../type"
+
+export type SummonedFrom = "hand" | "deck" | "trash" | "tegamoto" | "burst" | "field" // field＝フィールドに裏向きで置かれていた分身を表にして召喚（BS33-076。デッキからオープンして召喚した扱いにはしない）
 
 // 盤面インスタンス（可変）。data.md 6.2 に対応
 export interface CardInstance {
@@ -11,11 +14,18 @@ export interface CardInstance {
     // ポインタを書き換えてよい moveSoulCore / placeSoulCoreOnSummoned だけが保守する。
     // levelOf は shared 側で PlayerState を見られないため、真界放Lvの免除判定はこの写しを見る
     soulCoreOn?: true
+    // [ソウルコア]がこの個体に置かれた時点の通し番号（instanceId と同じ採番。soulCore.ts の
+    // stampSoulCorePlaced だけが書き、ソウルコアが離れたら消す）。ソウルコアで働く継続効果が
+    // 複数重なったとき「後から働き始めた効果が優先」の判定に使う（BS34-039 八龍2体。#1348）
+    soulCorePlacedSeq?: number
     // このスピリットの下に裏向きで置いたカード（BS19-X02）。非公開情報：GameView は相手には underCount（枚数）だけ見せる
     underCards?: string[]
     underCount?: number // GameView 専用の写し（相手視点）。ロジック側では読まない
     // 【分身】の個体が裏向きで置かれた元のカードの cardId（Q790）。持ち主にだけ見せる。場を離れるとこのカードが表向きでトラッシュへ行く
     bunshinOf?: string
+    // この分身スピリットの上に重ねられた分身スピリット（BS25-023）。重ねられている間はフィールドから外れており、
+    // 体数・シンボル・効果の対象に入らない（Q4772）。バトル終了時かこの個体が場を離れるとき、疲労状態で分離する（Q4775）
+    stackedBunshin?: CardInstance
     isRested: boolean
     // 重疲労状態（26系）。立つときは isRested も必ず true（重疲労は疲労状態の一種）。
     // 回復ステップ・回復効果では回復せず疲労状態へ1段戻る（2026-10-08 ユーザー確定）。入口は heavyExhaustSpirit / refreshSpirit だけ
@@ -24,16 +34,22 @@ export interface CardInstance {
     // この個体がどう召喚されたかの永続フラグ（26系【Fチェンジ】参照用）。
     // "summon"=通常GameAction召喚／"fchange"=【Fチェンジ】／"freeEffect"=その他の効果による無償召喚。未指定=記録なし
     summonedBy?: string
+    // 召喚元ゾーン（Q5290・Q5294：デッキをオープンして直接召喚された場合も "deck"）
+    summonedFrom?: SummonedFrom
     // 召喚時効果を発揮しない召喚で出た。『〜で【転召】したとき』（ownTensho）は効果文で召喚時の一部なので、これも起こさない（2026-10-15）
     noOnSummon?: true
     tempBpBuff: number // ターン終了時まで有効なBP増減
     battleBpBuff?: number // このバトルの間だけ有効なBP増減（timedEffect の duration:"battle"）。clearBattle でリセットする。
     colorless?: true // 期間つきの無色化と、アタック中の colorlessGrant から作り直す写し。色とシンボルを無いものとして扱う
-    bpAsContinuous?: number // 継続的な「BPを◯として扱う」上書き（kind:"bpAs"。levelAsのBP版。EffectModules.refreshLevelAsOverridesが毎回再計算する。器Q。BS13-X011）
+    bpAsContinuous?: { amount: number; levels?: number[] } // 継続的な「BPを◯として扱う」上書き（kind:"bpAs"。levelAsのBP版。EffectModules.refreshLevelAsOverridesが毎回再計算する。器Q。BS13-X011）。levels＝対象の現在レベルがこのどれかのときだけ置き換える（BS30-X03-2 の Lv3〜5。読み側 effectiveBp が判定）
     bpEqualizeContinuous?: number // 継続的な「Lv1/Lv2/Lv3BPを、発生源のBPと同じとして扱う」（kind:"bpEqualizeFamily"）。扱いは bpAsContinuous と同じ
+    bpFixedContinuous?: number // 継続的な BP 固定（kind:"bpEqualizeFamily" の fixed:true。受けた側への BP 修正・ブレイヴ BP+ を上乗せしない。Q5686）
     battleBpAs?: { levels: number[]; amount: number } // 期間つき効果の一覧（bpAs）から作り直す写し
     timedSymbolsOverride?: Color[] // このバトルの間「シンボルを◯色◯つとして扱う」（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）
+    negatedOpponentContinuous?: { turn: number; keys: string[] } // N10（BSC23-034-2）：無効化した時点で発揮されていた相手の継続効果（発生源instanceId:effectId）の記録。そのターン中だけその個体への適用を止める。continuousNegatedFor が読む
+    linedUpUntilAttackEnd?: true // N9（BSC23-030-2・032-2）：マイユニットで並べられた側の印。lineUp が立て、そのアタックの終わり（clearBattle）で消える。condition {selfLinedUp:true} が読む
     combinedAttackRepeated?: true // fireAgain 用。1回の合体アタックで「もう1度」は1つの効果にだけ使える（Q4332）。onAttack の誘発を集めるたびに外す
+    burstsDiscardedBySelf?: string[] // このアタックの間にこの個体の効果で破棄した相手バーストの cardId（BS34-054-3）。onAttack 開始時に外す
     borrowedAttackEffectOnce?: true // borrowCombinedAttackEffectの再帰ガード（内部専用。cards.jsonには書かない）。
     // 「自身を選べば同じ効果がそのアタックで2回発揮される」（2026-09-08ユーザー確認）を文字どおり2回で
     // 止めるための印。自身を選んで発揮する間だけ立て、次に同じ効果を借りようとしたときは自身を候補から外す
@@ -41,6 +57,9 @@ export interface CardInstance {
     destroyAsMaxLevel?: true // 破壊処理中、このスピリットのLvを一時的に「そのカードのレベル表の最大Lv」として扱う（levelOf/currentLevelが読む）。destroyAsMaxLevelGrant（器N）によるコア0破壊のときだけdestroySpiritが立てる。すぐトラッシュへ移るインスタンスなので後始末は不要
     // 効果テキストが「このバトルの間、BP+」と明示しているものだけがこちら（BS07ニードルショット）。無記述のBP+はターン終了時まで＝tempBpBuff
     noRefreshUntilOwnEndSteps?: number // 値が1以上の間、この個体はリフレッシュステップ・効果のいずれでも回復しない（refreshSpiritの唯一の入口で判定）。持ち主のエンドステップごとに1減らし、0になったら通常どおり回復する（BS12-078カシオペアシール：「『自分のエンドステップ』を5回行うまで、そのスピリットは回復できない」）
+    // ゲーム中回復できない永続印（BS35-XX01 緑の起源龍ヴィリジオラス。Q5840：発生源が場を離れてもゲーム中続く、
+    // Q5842：あとから発生源の色・種別に対する耐性を得ている間は回復できる）
+    noRefreshUntilGameEnd?: { actorPid: PlayerId; sourceColors: Color[]; sourceType: CardType }[]
     immuneToOpponentThisTurn: boolean // 期間つき効果の一覧（immune）から作り直す写し
     immuneAgainstThisTurn?: ImmuneSource[] // 期間つき効果の一覧（immune で against 指定あり）から作り直す写し。対象に選べるかには効かない
     untargetableByOpponentMagicTimed?: true // 期間つき効果（untargetableByOpponentMagic）から作り直す写し
@@ -59,9 +78,13 @@ export interface CardInstance {
     stepUsedTurn?: Record<string, number> // kind:"step" の oncePerTurn 用。effectId -> 最後に発揮したターン番号（activatedUsedTurnと同型。BS10-008 火星神龍アレス・ドラグーン）
     tempAlsoCosts: number[] // このターンの間、実コストに加えてこれらのコストとしても扱われる（ターン終了でリセット。道化師クラン）
     costDeltaContinuous?: number // 継続的なコストの増減（kind:"costDelta"。EffectModules.refreshLevelAsOverridesが毎回再計算し、shared/rules.instCostDelta が読む。BS11-017 ムシャツバメ）
-    timedAttackStepEffectsDisabled?: true // TimedContent ownAttackStepEffectsDisabled の写し（applyTimedCopies だけが作り直す）
+    costAsContinuous?: number // 継続的な「コストNとして扱う」の置き換え（kind:"costDelta" の setTo。BS25-008 アパト。instBaseCost が読む）
+    costAsIncludesBravesContinuous?: true // costAsContinuous が合体ブレイヴのコスト込みの値（costDelta combinedOnly の setTo。BS38-064-2。instCostDelta がブレイヴ分を足さない）
+    timedAttackStepEffectsDisabled?: ("own" | "opponent")[] // TimedContent attackStepEffectsDisabled の turn の写し（applyTimedCopies だけが作り直す）
     timedEffectsDisabled?: true // TimedContent effectsDisabled の写し（applyTimedCopies だけが作り直す）
+    timedEffectsDisabledExceptContinuous?: true // TimedContent effectsDisabled（exceptContinuous）の写し。誘発・起動・Uトリガーだけを止める（BS28-082。applyTimedCopies だけが作り直す）
     timedVanillaAs?: true // TimedContent vanillaAs の写し（applyTimedCopies だけが作り直す）
+    timedCostSetTo?: number // このターンの間の「コストNとして扱う」（timedEffects の cost.setTo の写し。costAsContinuous より優先。instBaseCost が読む）
     timedCostDelta?: number // このターンの間のコストの増減（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）。shared/rules.ts の instCostDelta が読む
     // **tempAlsoCosts とは別物**：あちらは「そのコストとしても扱う」（元のコストも残る）、こちらは増減（元のコストは残らない）
     timedColors: Color[] // 期間つき効果で与えられた色の写し（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す。直接書かない）
@@ -70,8 +93,11 @@ export interface CardInstance {
     waiting?: WaitingState
     coresAtDestruction?: number // 破壊直前に置かれていたコア数（destroySpiritが記録。漆黒鳥ヤタグロス）
     levelCostBonusContinuous?: number // 継続的な「Lvコストを+Nする」。各レベルに必要なコア数がこの数だけ増える（維持コア＝Lv1のコストも上がるので、下回った個体は消滅する）。EffectModules.refreshLevelAsOverridesが毎回再計算し、shared/rules.instLevels が反映する（BS09-017蛇凰神バァラルLv2-3。2026-08-14 ユーザー確認）
+    levelCostBonusFromOpponentContinuous?: boolean // 上の levelCostBonusContinuous に相手側の発生源が1つ以上寄与しているか（ネクサスのLvコスト上昇による消滅で「相手によって」を判定する。refreshLevelAsOverrides が毎回再計算する）
+    levelCostLv1LockContinuous?: number // 継続的な「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）。最低Lvのコストをこの値に固定し、levelCostBonusContinuous では変えない。refreshLevelAsOverrides が毎回再計算し、instLevels が反映する
     levelAsContinuous?: number // 継続的な「Lv◯として扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（ナイフ投げのジャグリーン／トパーズの流星）
     bpZeroTurn?: number // 最後に BP が 0超→0 になったターン（firstZeroOfSpiritThisTurn 用。recordBp と fireBpReachedTriggers が書く）
+    corePlacedByNonOwnEffectTurn?: number // 自分の効果以外（手動移動・合体・相手の効果）でコアが置かれた最新ターン（召喚時の維持コアは含まない Q11719。BSC22-006）
     timedLevel?: number // 期間つき効果の「Lv◯として扱う」の写し（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す。直接書かない）
     lifeCapThisTurn?: number // 期間つき効果（lifeCap）から作り直す写し。このスピリットがこのターンに同じ側のライフを減らせる合計の上限（lifeDealtThisTurn と比べる。26RBS03-079）
     lifeDamageNegatedFor?: PlayerId // 期間つき効果の一覧（noLifeDamage）から作り直す写し。守られるプレイヤー＝記録を出した側
@@ -83,13 +109,16 @@ export interface CardInstance {
     namesAsContinuous?: string[] // 継続的な「カード名に〜が入っているものとして扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（BS02アルカナプリンス・オベロ／BS03アルカナプリンセス・アン）
     ultimateSymbolAsContinuous?: Color[] // 究極シンボルを色のシンボルとしても数える（ultimateSymbolAs）。colorsAsContinuous と違い極のシンボルにだけ効く
     colorsAsContinuous?: Color[] // 継続的な「〜の色としても扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（百面相のフラットフェイス／妖精ティングリー）
-    symbolsForSummonReduction?: Color[] // 「スピリット召喚の軽減計算のあいだだけ」置き換わるシンボル（kind:"symbolFix" の summonReductionOnly。countSymbols が forSummon のときだけ読む。BS11-039 天使ティアエル）
+    colorOverrideContinuous?: Color[] // 継続的な「色とシンボルは◯として扱う」置き換え（colorAs replace:true）。元の色・シンボルを置き換える（BS34-036）
+    teamsAsContinuous?: string[] // 継続的な「チーム：◯◯としても扱う」上書き。refreshLevelAsOverridesが毎回再計算する（grantTeams。BS28-038）
+    symbolsForSummonReduction?: { symbols: Color[]; pick?: CardPick } | { designatedCount: number; pick: CardPick } // 「召喚の軽減計算のあいだだけ」置き換わるシンボル（kind:"symbolFix" の summonReductionOnly。countSymbols が forSummon のときだけ読む。BS11-039 天使ティアエル）。pick があるときは召喚中のカードが pick に合うときだけ固定し（BS30-068-1）、pick が無いときは従来どおりスピリットカードの召喚でのみ読む
     symbolsOverrideContinuous?: Color[] // 継続的な「シンボルを◯個に固定する」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（kind:"symbolFix"）。instanceSymbolCount / countSymbols が、カード静的なsymbolの代わりにこちらを見る（BS08海底に眠りし古代都市）
     symbolsAddedContinuous?: Color[] // 継続的な「シンボルを追加する」（kind:"symbolAddGrant"。BS12初出）。symbolsOverrideContinuousと異なり**加算**で、固定値が有る個体でも固定値+追加分になる。instanceSymbolCount / countSymbols の両方がこの配列の長さぶんを加算する
     alsoCostsWhenDestroyed?: number[] // 「破壊されたとき、このコストとしても扱う」値（kind:"alsoCostGrant" の whenDestroyedOnly。【不死】の引き金コスト判定だけが読む。BS11-064 闇の聖剣Lv1）
     alsoCostsContinuous?: number[] // 継続付与された「このコストとしても扱う」値（kind:"alsoCostGrant"。EffectModules.refreshLevelAsOverridesが毎回全消去→再構築し、instHasCost / instMatchesCostFilter が参照する。道化師クラン）
     lentChoiceFamily?: string // 貸与（lendSelfThisTurn 相当）の際にプレイヤーが選んだ系統。仮想発生源にのみ載り、kind:"familyGrant" の familyFromChoice が読む（音鳥クルーク）
     lentChoiceInstanceId?: string // 貸与（targetChoiceLendThisTurn）の際にプレイヤーが選んだ対象インスタンスID（陣営を問わない）。仮想発生源にのみ載り、kind:"vanillaAsGrant"/"spiritEffectsDisabledGrant" のtarget:"chosenInstance"が読む（BS12-081メロディアスハープ）
+    lentPaidWithSoulCore?: true // 貸与したマジック等のコスト支払いに[ソウルコア]を使った印。仮想発生源にのみ載り、fieldEvent の誘発が paidWithSoulCore の引数として運ぶ（BS31-105-1）
     levelAsEffectsOnly?: true // levelAsContinuous による置き換えが**効果の発揮判定にだけ効く**目印（kind:"levelAs" の effectsOnly）。
     // 立っていると shared/rules.ts の displayLevel（表示・他カードから見えるレベル）はこの置き換えを無視する。
     // BS03ウッド・ゴレム「相手のネクサスすべてのLv2効果は発揮されない」＝Lv1にするわけではない
@@ -105,16 +134,21 @@ export interface CardInstance {
     heavyArmorColorsGranted?: Color[] // 【重装甲】の対象色のうち、**毎回算出が要るもの**（合体中のブレイヴが持つ静的【重装甲】のホストへの反映と、colorsFrom:"selfColors"＝【重装甲：可変】）。
     // armorColorsGranted と同じくEffectModules.refreshLevelAsOverridesが毎回全消去→再構築し、hasHeavyArmorAgainstが参照する。
     // ⚠️ 静的な【重装甲：紫】等はカードのeffectsから直接読むのでここには入らない
+    superArmorColorsGranted?: Color[] // 【超装甲】の対象色のうち、**毎回算出が要るもの**（合体中のブレイヴが持つ静的【超装甲】のホストへの反映と、colorsFrom:"selfColors"＝【超装甲：可変】、armorEffectiveGrant の写し）。
+    // heavyArmorColorsGranted と同じくEffectModules.refreshLevelAsOverridesが毎回全消去→再構築し、hasSuperArmorAgainstが参照する。
+    // ⚠️ 静的な【超装甲：赤】等と、付与先にアルティメットがいる keywordGrant の直接走査分はここには入らない
     armorColorsGranted?: Color[] // 継続付与された装甲の対象色（kind:"keywordGrant"のkeyword:"armor"。
     // EffectModules.refreshLevelAsOverridesが毎回全消去→再構築する。hasArmorAgainstが参照する（BS05白夜の虚空Lv2）
     braveImmuneAll?: true // kind:"braveImmuneGrant"のscope:"all"分。相手のブレイヴの効果を色不問で受けない。EffectModules.refreshLevelAsOverridesが毎回全消去→再構築し、shared/rules.hasBraveImmuneAgainstが参照する（BS12-028セイルフィッシュLv2）
     braveImmuneMatchArmorColors?: true // kind:"braveImmuneGrant"のscope:"matchArmorColors"分。自身が持つ【装甲】の色と一致する相手のブレイヴの効果だけ受けない（BS12-067月光集める塔Lv2）
+    braveImmuneMatchArmorFamilyColors?: true // kind:"braveImmuneGrant"のscope:"matchArmorFamilyColors"分。効果名に「装甲」と入っている効果（【装甲】【重装甲】【超装甲】）で指定された色の相手のブレイヴの効果だけ受けない（BS39-RV033月光集める塔【封印時】Lv2）
     grantedMagicNegate?: Extract<EffectDef, { kind: "magicNegate" }>[] // kind:"effectEntryGrant"で継続付与されたmagicNegateエントリ。EffectModules.refreshLevelAsOverridesが毎回全消去→再構築し、triggers.findMagicNegateSourceがcard自身のeffectsと合わせて走査する（BS12-068光の聖剣Lv1）
-    timedSymbolLoss?: Color[] // このターンの間、指定色のシンボルを1つ失う（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）。その色のシンボルを持たなければ無変化
+    timedSymbolLoss?: (SymbolMark | "god")[] // このターンの間、指定したシンボルを1つ失う（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）。その色のシンボルを持たなければ無変化
     returnToDeckBottomAtEndStep?: boolean // このスピリットはエンドステップに持ち主のデッキの下へ戻る
     // （action:"reveal" の returnToDeckBottomAtEndStep が立てる。PhaseManager.endTurn がステップ誘発の直後に処理する）
     treatedAsVanillaContinuous?: boolean // 継続付与された「カードに効果の記述を持たないスピリットとしても扱う」（kind:"vanillaAsGrant"）。
     // EffectModules.refreshLevelAsOverrides が毎回全消去→再構築し、instIsVanilla が参照する（BS04スイッチヒッター）
+    hasCombinedBraveEffects?: true // 効果の記述を持つブレイヴと合体している（同上。matchesWithout で自ブレイヴ分を一時除外する）
     effectsDisabledContinuous?: boolean // このスピリットが持つ効果すべてを発揮させない（kind:"spiritEffectsDisabledGrant"）。
     // EffectModules.refreshLevelAsOverrides が毎回全消去→再構築し、shared/rules の effectSources・activeConstraints・
     // spiritHasKeyword と EffectModules.fireTrigger が参照する（BS07ルナースラッシュ）
@@ -131,6 +165,9 @@ export interface CardInstance {
     // シンボルは上書きしない（効果文が触れていないため、ネクサス本来のシンボルのまま）
     asSpiritBattleScoped?: true // 上の印と併せて付く。戻すのがステップの終わりではなくバトルの終わり（clearBattle。「このバトル中スピリットとして扱う」26RBS02-092）
     asSpiritAttackStepScoped?: true // 器BJ：上のasSpiritThisTurnの上書きが**そのステップの終わりに**戻される対象であることを示す目印（アルゴ・ゴレムはアタックステップ。「このステップ中スピリットとして扱う」もこれを使い、どのステップでも endStepScoped が戻す）
+    asSpiritContinuousSource?: true // kind:"nexusAsSpiritDuringAttackStep" で変換された個体。発生源がLv低下や離脱で効果を失った瞬間にネクサスへ戻す（Q28703）
+    asSpiritCantCombine?: true // 上の変換で合体不可（Q5974：青の起源龍パンゲア）。activeConstraints が cantCombine を返す
+    inTegamoto?: true // 手元にある間だけ働く継続効果の仮想発生源（effectSources が player.tegamoto から生成。entryActive が whileInTegamoto と突合）
     // （kind:"nexusAsSpiritDuringAttackStep"。BS13-048古代戦艦アルゴ・ゴレムLv2）。中身はasSpiritThisTurnと同型の
     // 上書きをそのまま流用する（instBaseCost/instFamilies/instLevels/instEffectsSuppressed/instIsVanillaは
     // asSpiritThisTurnの有無だけを見るのでそのまま効く）。戻すタイミングだけがこのフラグの有無で分岐する:
@@ -174,11 +211,11 @@ export type WaitingState =
     // context：その破壊の発生源など（「フィールドに残る」の判定と、破壊時効果の条件が読む）。
     // skipRevive：「フィールドに残る」を見ない（復活を断った後の破壊）。
     // burstInfo：破壊後バースト用に、破壊直前（まだ場にいてコアも乗っている時点）で確定させた値。トラッシュ行きの確定で読む
-    | { kind: "destroy"; event: string; context?: DestroyContext; skipRevive?: true; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; nexus?: DerivedNexusDestroy }
-    | { kind: "vanish"; event: string; byOpponent?: true; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy }
+    | { kind: "destroy"; event: string; context?: DestroyContext; skipRevive?: true; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; nexus?: DerivedNexusDestroy; soulCoreAtLeave?: true; burstTrackId?: string; firedOpponentLeaveTrigger?: true } // soulCoreAtLeave＝待機に入る時点で[ソウルコア]が置かれていた（BS31-021-1。列の action に写して if の selfHasSoulCore だけが読む。instanceHasSoulCore は変えない。#1138）。firedOpponentLeaveTrigger＝待機中に相手起因の破壊時効果を発揮した（SD34-011 Lv2）
+    | { kind: "vanish"; event: string; byOpponent?: true; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; coreRemoval?: { actorPid: PlayerId; srcType?: CardType; extraSourceTypes?: CardType[]; usedVia?: string; sourceInstanceId?: string }; ownerAction?: true; byAwaken?: true; levelAtVanish?: number; soulCoreAtLeave?: true; burstTrackId?: string; firedOpponentLeaveTrigger?: true } // levelAtVanish＝取り除き直前のLv。消滅待機の解決は直前のLvで行う（PENDING_STATE §1）。firedOpponentLeaveTrigger＝待機中に相手起因の消滅時効果を発揮した（SD34-011 Lv2）
     // resolving＝誘発の列を始めた（flushBounces が付ける）。列が選択待ちで止まっている間に flushBounces がもう一度呼ばれても、列を始め直さない
     // rank：効果の中で控えた「移す順番」（好きな順にデッキへ戻す）。出口で流すときに order へ戻す
-    | { kind: "return"; event: string; to: "hand" | "deckTop" | "deckBottom" | "burst"; byOpponent?: true; sourcePid?: PlayerId; sourceType?: CardType; braveCantRemain?: true; resolving?: true; rank?: number }
+    | { kind: "return"; event: string; to: "hand" | "deckTop" | "deckBottom" | "burst"; byOpponent?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; braveCantRemain?: true; coresToTrash?: true; resolving?: true; rank?: number; bounceRedirect?: true; bounceRedirectAsked?: true; bounceOrderChooser?: PlayerId; orderAfterTriggers?: true; orderChooser?: PlayerId } // bounceRedirect＝手札行きがデッキの上/下へ振り替わった（順番選択と、合体ブレイヴの行き先を手札のままにする判定が読む）。bounceRedirectAsked＝任意の振り替え確認を済ませた印（断った後に聞き直さない）。bounceOrderChooser＝振り替え分の順番を選ぶ人（戻す効果の使用者）。orderAfterTriggers＝待機時誘発の解決後に orderChooser が戻す順番を選ぶ（Q29480）。coresToTrash＝手札に戻ったときにコアすべてを持ち主のトラッシュへ送る（SD32-X01-1）
 
 // 効果の中で待機に入った破壊・消滅が、効果の出口（derivedSettle）で列を集めるために持つ控え。effectId は出口で集めたら消す
 export type DerivedDestroy = {
@@ -188,11 +225,13 @@ export type DerivedDestroy = {
     bySpiritEffect: boolean
     byOpponentEffect: boolean
     sourceInstanceId?: string
+    byKagemushaEffect?: true
     // 同時破壊で持ち主が選んだ「戻す体」（destroyGroup.pickMany）。出口で合わせて復活判定に渡す
     pickMany?: Record<string, string[]>
 }
 
 // ネクサスの破壊が、効果の出口で列を集めるために持つ控え（after＝破壊した側の「破壊したとき〜」）
-export type DerivedNexusDestroy = { byOpponentEffect: boolean; after?: { actorPid: PlayerId; action: EffectAction } }
+// suppressOwnEffects＝DestroyContext の印の引き継ぎ（F13③。立っているときは破壊されたネクサス自身を発生源とする項目と「フィールドに残す」項目を出さない）
+export type DerivedNexusDestroy = { byOpponentEffect: boolean; after?: { actorPid: PlayerId; action: EffectAction }; suppressOwnEffects?: true }
 
-export type DestroyBurstInfo = { byOpponentEffect: boolean; bp: number; sourceType?: CardType }
+export type DestroyBurstInfo = { byOpponentEffect: boolean; bp: number; sourceType?: CardType; extraSourceTypes?: CardType[]; forbiddenBy?: PlayerId }

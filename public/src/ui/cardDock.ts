@@ -4,21 +4,38 @@ import { cardImageUrl } from "../cardArt"
 import type { GameView } from "../../../server/src/type"
 import type { UiState } from "../renderer"
 import { cardLargeShown, hideEffectTooltip, showCardLarge } from "./tooltip"
-import { dockActionsOf } from "./fieldCard"
+import { braveStackOf, dockActionsOf } from "./fieldCard"
+import { handUsageOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
+import { payableFieldCores } from "./paying"
 
 // 場のカードの下に出すと、押しにくい（32×24px）うえ、場の行の高さが変わって画面が上下にずれる。
 // 場のカードの操作は、スマホではカードに付けず fieldCard が渡す（dockActionsOf）。押したら main.ts の cardButtonAction に渡すので、押したときの動きは PC と同じ。
-// 手札は、カード本体を押し直す（召喚・配置・使用）ボタンと、カードに付いたバッジのボタンを並べる
+// 手札は、共有の handUsageOptions の一覧と、カードに付いたバーストセットバッジを並べる
 // 読み込み時に window を触ると、ブラウザの無い smoke（renderer を読み込む part）が落ちるので、使う時点で判定する
 const mobile = { get matches(): boolean { return typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches } }
 // 分離・交換は合体中のブレイヴごとにある。欄では「分離」「交換」を1つずつにまとめ、ブレイヴが2つ以上のときだけ押したあとにどれかを選ばせる
 // （1行ずつ「分離：カード名」と並べると長い名前で欄が横にはみ出した。2026-11-24 ユーザー指摘）
-const HAND_SOURCES = ":scope > .burst-set-badge, :scope > .hand-ability-badge"
+const HAND_SOURCES = ":scope > .burst-set-badge"
 const PLAY_LABEL = { spirit: "召喚", brave: "召喚", nexus: "配置", magic: "使用", ultimate: "召喚" } as const
 
 interface Selection { zone: "field" | "hand"; id: string }
 // els が2つ以上なら、押したときにどのブレイヴかを選ぶ（names は els と同じ順のブレイヴ名）
-interface Entry { label: string; title: string; disabled: boolean; els: HTMLElement[]; names?: string[] }
+interface Entry {
+    label: string
+    // 元のボタンが画像を含むとき（ソウルコアの置き／戻し等。§8.4 で文字ではなく画像＋記号）の子ノード複製。
+    // label は textContent なので画像が落ち、ただの「＋」「−」になって通常コアと見分けがつかなかった
+    labelNodes?: Node[]
+    // Lvショートカットボタンの色クラス（lv-color-N）だけ写す
+    className?: string | undefined
+    title: string
+    disabled: boolean
+    els: HTMLElement[]
+    names?: string[]
+    role?: "primary" | "ghost"
+    // 手札の使い方（handUsageOptions）をドックから直接実行する（PC 用の確認欄を二重に出さない）
+    usageOption?: { handIndex: number; cardId: string; option: HandUsageOption; chosen: boolean }
+    closeOnly?: true
+}
 
 let selected: Selection | null = null
 // 最後に描いた盤面と操作の状態。main.ts を読み込むと renderer 経由で smoke（ブラウザ無し）に通信の初期化まで入るので、描画のたびに受け取って持つ
@@ -28,19 +45,31 @@ let ui: UiState | null = null
 let passing = false
 // 場のカードの操作を押したときの処理（main.ts の cardButtonAction）
 let onFieldAction: (btn: HTMLElement) => void = () => {}
+// ドックから手札の使い方（handUsageOptions の1項目）を実行するときの処理
+let onHandUsageAction: (handIndex: number, cardId: string, option: HandUsageOption, chosen: boolean) => void = () => {}
 // 分離・交換でどのブレイヴかを選んでいる途中なら、その項目の番号
 let picking: number | null = null
 
 function findCard(sel: Selection): HTMLElement | null {
     return sel.zone === "hand"
         ? document.querySelector<HTMLElement>(`#hand .card[data-card-id="${sel.id}"]`)
-        : document.querySelector<HTMLElement>(`#my-spirits .card[data-instance-id="${sel.id}"], #my-nexuses .card[data-instance-id="${sel.id}"]`)
+        : document.querySelector<HTMLElement>(
+            `#my-spirits .card[data-instance-id="${sel.id}"], #my-nexuses .card[data-instance-id="${sel.id}"], #opp-spirits .card[data-instance-id="${sel.id}"]`,
+        )
+}
+
+// 元のボタンの見た目をそのまま写す。画像を含むボタンは子ノードを複製し、文字だけのボタンは label で足りる
+function labelOf(btn: HTMLButtonElement): Pick<Entry, "label" | "labelNodes"> {
+    const label = btn.textContent ?? ""
+    return btn.querySelector("img")
+        ? { label, labelNodes: [...btn.childNodes].map((n) => n.cloneNode(true)) }
+        : { label }
 }
 
 function entriesOf(sel: Selection, card: HTMLElement): Entry[] {
     if (sel.zone === "field") {
         const actions = dockActionsOf(card)
-        const plain: Entry[] = actions.filter((a) => a.brave === undefined).map(({ btn }) => ({ els: [btn], title: btn.title, disabled: btn.disabled, label: btn.textContent ?? "" }))
+        const plain: Entry[] = actions.filter((a) => a.brave === undefined).map(({ btn }) => ({ els: [btn], title: btn.title, disabled: btn.disabled, className: [...btn.classList].find((c) => c.startsWith("lv-color-")), ...labelOf(btn) }))
         const groups = new Map<string, { btn: HTMLButtonElement; brave: string }[]>()
         for (const a of actions) {
             if (a.brave === undefined) continue
@@ -56,15 +85,37 @@ function entriesOf(sel: Selection, card: HTMLElement): Entry[] {
         }))
         return [...plain, ...brave]
     }
-    // .clickable は召喚・使用できるカード。できないカードも絵と名前だけは見せる
-    const verb = PLAY_LABEL[master(sel.id).type]
+    // 手札は共有の handUsageOptions から操作ボタンを並べる。使えないカードも絵と名前だけは見せる
+    const m = master(sel.id)
+    const verb = PLAY_LABEL[m.type]
     const short = card.dataset.short
-    const play: Entry[] = card.classList.contains("clickable")
-        ? [{ els: [card], title: "", disabled: false, label: verb }]
+    const handIndex = Number(card.dataset.handIndex)
+    const badges: Entry[] = [...card.querySelectorAll<HTMLButtonElement>(HAND_SOURCES)].map((src) => ({
+        els: [src],
+        title: src.title,
+        disabled: src.disabled,
+        ...labelOf(src),
+    }))
+    const options = view
+        ? handUsageOptions(view, view.you, handIndex, {
+              fieldCores: payableFieldCores(view, sel.id),
+              summonConditionUnmet: view.summonConditionUnmet?.includes(sel.id) === true,
+              pendingChoice: !!view.pendingChoice,
+          })
+        : []
+    const available = options.filter((o) => o.usable || o.usableField)
+    const play: Entry[] = available.length > 0
+        ? available.map((option) => ({
+              els: [card],
+              title: "",
+              disabled: false,
+              label: option.label,
+              usageOption: { handIndex, cardId: sel.id, option, chosen: available.length >= 2 },
+          }))
         : short !== undefined
           ? [{ els: [card], title: "", disabled: true, label: `${verb}できない（コアがあと${short}個）` }]
           : []
-    return [...play, ...[...card.querySelectorAll<HTMLButtonElement>(HAND_SOURCES)].map((src) => ({ els: [src], title: src.title, disabled: src.disabled, label: src.textContent ?? "" }))]
+    return [...play, ...badges]
 }
 
 // 対象選択・支払いなどの途中は、手札・場のカードを押すとその場で何かが決まるので欄を挟まない（今までの動きのまま）。
@@ -73,7 +124,7 @@ function uiIsFree(): boolean {
     if (!view || !ui || view.pendingChoice) return false
     const u = ui
     // renderer.ts の anyMode（「対象選択をやめる」を出す条件）と同じ並び
-    return [u.targeting, u.awakenTarget, u.paying, u.directedAttack, u.battleSwapSummon, u.braveSummonSelect, u.altSummonSelect, u.exReductionSelect, u.soulCoreOnlySelect, u.magicTimingSelect, u.soulSwapSelect, u.burstResetConfirm, u.combineBrave].every((m) => m === null)
+    return [u.targeting, u.awakenTarget, u.paying, u.directedAttack, u.battleSwapSummon, u.braveSummonSelect, u.altSummonSelect, u.exReductionSelect, u.soulCoreOnlySelect, u.magicConfirm, u.soulSwapSelect, u.burstResetConfirm, u.combineBrave].every((m) => m === null)
 }
 
 function select(sel: Selection): void {
@@ -91,8 +142,10 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
     const dock = $("card-dock")
     const card = selected !== null && mobile.matches ? findCard(selected) : null
     const entries = selected && card ? entriesOf(selected, card) : []
+    const stack = selected?.zone === "field" && card ? braveStackOf(card) : []
+    const hasStack = stack.length >= 3
     // 場のカードも、支払いなど別の操作に入ったら閉じる（分離の支払いのシートの上に欄が残っていた。2026-11-25）
-    if (!selected || !card || entries.length === 0 && selected.zone === "field" || !uiIsFree()) {
+    if (!selected || !card || entries.length === 0 && !hasStack && selected.zone === "field" || !uiIsFree()) {
         selected = null
         picking = null
         dock.classList.add("hidden")
@@ -108,6 +161,53 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
         line.textContent = info
         nameEl.append(line)
     }
+    // 3つ以上合体したブレイヴは色の印＋名前で一覧に出し、分離・交換の操作も各行に置く（#985）
+    const bravesEl = $("card-dock-braves")
+    if (hasStack) {
+        bravesEl.hidden = false
+        bravesEl.replaceChildren(
+            ...stack.map((entry) => {
+                const row = document.createElement("div")
+                row.className = "dock-brave-row"
+                const dots = document.createElement("span")
+                dots.className = "brave-stack-dots"
+                for (const c of entry.colors) {
+                    const dot = document.createElement("span")
+                    dot.className = `brave-color-dot bg-dot-${c}`
+                    dots.appendChild(dot)
+                }
+                const label = document.createElement("span")
+                label.className = "dock-brave-name"
+                label.textContent = entry.name
+                // 行（分離・交換のボタン以外）を押すと、そのブレイヴを手札の長押しと同じ大きな表示で出す（2026-12-11 ユーザー案）
+                row.dataset.braveLarge = ""
+                row.dataset.cardId = entry.cardId
+                row.append(dots, label)
+                if (entry.detachBtn) {
+                    const btn = document.createElement("button")
+                    btn.type = "button"
+                    btn.dataset.detach = entry.instanceId
+                    btn.dataset.btnRole = "primary"
+                    btn.textContent = "分離"
+                    btn.title = entry.detachBtn.title
+                    row.appendChild(btn)
+                }
+                if (entry.exchangeBtn) {
+                    const btn = document.createElement("button")
+                    btn.type = "button"
+                    btn.dataset.exchange = entry.instanceId
+                    btn.dataset.btnRole = "ghost"
+                    btn.textContent = "交換"
+                    btn.title = entry.exchangeBtn.title
+                    row.appendChild(btn)
+                }
+                return row
+            }),
+        )
+    } else {
+        bravesEl.hidden = true
+        bravesEl.replaceChildren()
+    }
     // 絵は押すと大きく出す（長押しと同じ表示。2026-11-25 ユーザー案）。押せることは右下の「拡大」の札で示す
     const zoom = $("card-dock-zoom")
     const art = $("card-dock-art") as HTMLImageElement
@@ -117,35 +217,62 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
     if (url !== null) art.src = url
     const pick = picking !== null ? entries[picking] : undefined
     if (pick?.names === undefined || pick.els.length < 2) picking = null
-    const button = (label: string, data: Record<string, string>, title = "", disabled = false): HTMLButtonElement => {
+    const button = (label: string, data: Record<string, string>, title = "", disabled = false, role: "primary" | "ghost" = "primary", labelNodes?: Node[], className?: string): HTMLButtonElement => {
         const btn = document.createElement("button")
+        if (className) btn.className = className
         Object.assign(btn.dataset, data)
-        btn.textContent = label
+        btn.dataset.btnRole = role
+        // 画像を含むラベルは子ノード複製で出す（cloneNode はイベントハンドラを写さないので二重発火しない）
+        if (labelNodes) btn.replaceChildren(...labelNodes.map((n) => n.cloneNode(true)))
+        else btn.textContent = label
         btn.title = title
         btn.disabled = disabled
         return btn
     }
     $("card-dock-buttons").replaceChildren(
         ...(picking !== null && pick?.names
-            ? [...pick.names.map((name, j) => button(`${pick.label}：${name}`, { dockIndex: String(picking), dockPick: String(j) })), button("戻る", { dockBack: "" })]
-            : entries.map((entry, i) => button(entry.label, { dockIndex: String(i) }, entry.title, entry.disabled))),
+            ? [...pick.names.map((name, j) => button(`${pick.label}：${name}`, { dockIndex: String(picking), dockPick: String(j) })), button("戻る", { dockBack: "" }, "", false, "ghost")]
+            : entries.map((entry, i) => button(entry.label, { dockIndex: String(i) }, entry.title, entry.disabled, entry.role ?? "primary", entry.labelNodes, entry.className))),
     )
     dock.classList.remove("hidden")
 }
 
-export function installCardDock(fieldAction: (btn: HTMLElement) => void): void {
+export function installCardDock(
+    fieldAction: (btn: HTMLElement) => void,
+    handUsageAction: (handIndex: number, cardId: string, option: HandUsageOption, chosen: boolean) => void,
+): void {
     onFieldAction = fieldAction
+    onHandUsageAction = handUsageAction
     // 押せる状態のカード（アタック・ブロック・対象選択など。.clickable）は今までの動きを優先する。
     // その状態では欄は開かない（ボタンが要る起動・覚醒はアタックと同時に出ない）
     for (const id of ["my-spirits", "my-nexuses"]) {
         $(id).addEventListener("click", (e) => {
             if (!mobile.matches || !uiIsFree()) return
             const card = (e.target as HTMLElement).closest<HTMLElement>(".card[data-instance-id]")
-            if (!card || card.classList.contains("clickable") || dockActionsOf(card).length === 0) return
+            if (!card || card.classList.contains("clickable")) return
+            if (dockActionsOf(card).length === 0 && braveStackOf(card).length < 3) return
             e.stopPropagation()
             select({ zone: "field", id: card.dataset.instanceId ?? "" })
         }, true)
     }
+    // 相手の3つ以上合体したカードも、押したときに下の欄で合体中ブレイヴの一覧を見せる（#985）
+    $("opp-spirits").addEventListener("click", (e) => {
+        if (!mobile.matches || !uiIsFree()) return
+        const card = (e.target as HTMLElement).closest<HTMLElement>(".card[data-instance-id]")
+        if (!card || card.classList.contains("clickable") || braveStackOf(card).length < 3) return
+        e.stopPropagation()
+        select({ zone: "field", id: card.dataset.instanceId ?? "" })
+    }, true)
+    $("card-dock-braves").addEventListener("click", (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-detach], [data-exchange]")
+        if (!btn) {
+            const row = (e.target as HTMLElement).closest<HTMLElement>("[data-brave-large]")
+            if (row) showCardLarge(row)
+            return
+        }
+        onFieldAction(btn)
+        renderCardDock()
+    })
     $("hand").addEventListener("click", (e) => {
         if (!mobile.matches || passing || !uiIsFree()) return
         const card = (e.target as HTMLElement).closest<HTMLElement>(".card[data-card-id]")
@@ -188,6 +315,18 @@ export function installCardDock(fieldAction: (btn: HTMLElement) => void): void {
         const index = Number(btn.dataset.dockIndex)
         const entry = entriesOf(sel, card)[index]
         if (!entry) return
+        if (entry.closeOnly) {
+            close()
+            return
+        }
+        if (entry.usageOption) {
+            selected = null
+            picking = null
+            document.querySelectorAll(".dock-selected").forEach((el) => el.classList.remove("dock-selected"))
+            renderCardDock()
+            onHandUsageAction(entry.usageOption.handIndex, entry.usageOption.cardId, entry.usageOption.option, entry.usageOption.chosen)
+            return
+        }
         // ブレイヴが2つ以上の分離・交換は、まずどれかを選ばせる
         if (entry.els.length > 1 && btn.dataset.dockPick === undefined) {
             picking = index

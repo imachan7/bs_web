@@ -226,11 +226,11 @@ scenario({
     expect: [...BURST16, "相手.a.疲労: false → true"],
     ignore: NOISE,
 })
-console.log("=== 016-3 動かない：相手のスピリット・アルティメットが全員疲労済みなら（払っても）使用できない ===")
+console.log("=== 016-3 動く：相手が全員疲労済みでも対象に選べるので、払って疲労済みの相手を選べる（確定規則298行目） ===")
 scenario({
     name: "sd22-016-pay-no-target",
     start: burst16({}, { ...UA, spirits: [{ card: VAN, label: "疲労済み", rested: true }] }),
-    steps: (t) => flow16(t, true),
+    steps: (t) => flow16(t, true, undefined, "疲労済み"),
     expect: BURST16,
     ignore: NOISE,
 })

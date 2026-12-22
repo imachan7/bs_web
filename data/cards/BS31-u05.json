@@ -1,0 +1,640 @@
+[
+  {
+    "cardId": "SD29-012",
+    "name": "No.13 イーストキャピタル",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ』\n相手によって自分のライフが減ったとき、BP5000以下の相手のスピリット1体か、BP10000以下の相手のアルティメット1体を破壊する。\nLv2『自分のアタックステップ』\nこのネクサスに[ソウルコア]が置かれている間、自分の赤のスピリットは、BP3000以下の相手のスピリットにブロックされたとき回復する。",
+    "effects": [
+      {
+        "id": "SD29-012-e1",
+        "kind": "fieldEvent",
+        "event": "ownLifeDamaged",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "anyOf": [
+              {
+                "kinds": [
+                  "spirit"
+                ],
+                "maxBp": 5000
+              },
+              {
+                "kinds": [
+                  "ultimate"
+                ],
+                "maxBp": 10000
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD29-012-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBlocked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "color": "red",
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "partnerFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "maxBp": 3000
+        },
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD29-013",
+    "name": "炎刃ストライク",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "U",
+    "limited": false,
+    "effect": "フラッシュ：\nBP3000以下の相手のスピリット2体を破壊する。\nコストの支払いに[ソウルコア]を使用していたら、さらに、相手のネクサス1つを破壊する。",
+    "effects": [
+      {
+        "id": "SD29-013-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "simultaneous",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 2,
+              "filter": {
+                "maxBp": 3000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "destroy",
+                "nexus": "only",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD29-014",
+    "name": "陀武竜ドロー",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C,U",
+    "limited": false,
+    "effect": "メイン：\n自分はデッキから2枚ドローする。\nその後、自分のトラッシュにある系統：「武竜」を持つスピリットカード1枚を手札に戻す。\nフラッシュ：\nこのターンの間、スピリット1体をBP+2000する。",
+    "effects": [
+      {
+        "id": "SD29-014-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "family": "武竜"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD29-014-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 2000
+            }
+          ],
+          "duration": "turn",
+          "side": "both"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD29-015",
+    "name": "紅蓮フレイム",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\nBP8000以下の相手のスピリット1体を破壊する。\nコストの支払いに[ソウルコア]を使用していたら、かわりに、BP20000以下の相手のアルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "SD29-015-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "ultimate"
+              ],
+              "maxBp": 20000
+            }
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 8000
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD29-X01",
+    "name": "センゴク・グレンドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【真・激突】『このスピリットのアタック時』\n相手は可能ならスピリット/アルティメットでブロックする。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nまたは、このターンの間、このスピリットをBP+5000する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットに[ソウルコア]が置かれている間、ブロックしている相手のスピリットが消滅/破壊されたとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "SD29-X01-e1",
+        "kind": "triggered",
+        "keyword": "shinGekitotsu",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "opponentMustBlock",
+              "includeUltimate": true,
+              "shinGekitotsu": true
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      },
+      {
+        "id": "SD29-X01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "デッキから1枚ドロー",
+              "actions": [
+                {
+                  "type": "draw",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "label": "このターンの間、このスピリットをBP+5000",
+              "actions": [
+                {
+                  "type": "timedEffect",
+                  "content": [
+                    {
+                      "type": "bp",
+                      "amount": 5000
+                    }
+                  ],
+                  "duration": "turn",
+                  "target": "self"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD29-X01-e3",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "subjectBlockingSelf": true,
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD30-001",
+    "name": "鋼刃竜カリヴォロス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv2･Lv3『このスピリットのアタック時』\n相手のネクサス1つを破壊する。\nこのスピリットに[ソウルコア]が置かれているとき、さらに、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "SD30-001-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfHasSoulCore": true
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD30-002",
+    "name": "双角竜ダブホーン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットに[ソウルコア]が置かれている間、このスピリットをBP+5000する。\nLv2【真・激突】『このスピリットのアタック時』\n相手は可能ならスピリット/アルティメットでブロックする。",
+    "effects": [
+      {
+        "id": "SD30-002-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 5000,
+          "condition": {
+            "selfHasSoulCore": true
+          }
+        }
+      },
+      {
+        "id": "SD30-002-e2",
+        "kind": "triggered",
+        "keyword": "shinGekitotsu",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "opponentMustBlock",
+              "includeUltimate": true,
+              "shinGekitotsu": true
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD30-X01",
+    "name": "戦国ジークフリード",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "武竜",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3：フラッシュ【覚醒】\n自分のスピリットのコアを、好きなだけこのスピリットに置くことができる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nBP10000以下の相手のスピリット/アルティメット1体を破壊する。\nLv2･Lv3\nこのスピリットに[ソウルコア]が置かれている間、このスピリットに赤のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "SD30-X01-e1",
+        "kind": "keyword",
+        "keyword": "awaken",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "SD30-X01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "maxBp": 10000
+          }
+        }
+      },
+      {
+        "id": "SD30-X01-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "self",
+        "color": "red",
+        "count": 1,
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      }
+    ]
+  }
+]

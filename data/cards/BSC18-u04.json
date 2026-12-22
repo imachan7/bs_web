@@ -1,0 +1,635 @@
+[
+  {
+    "cardId": "BSC18-008",
+    "name": "［イノセントウェーブ］ミリア・サンデー",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "team": [
+      "アブソリューツ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手のフィールドにある【歌】を持つマジックカード1枚を破棄し、相手のスピリットのコア1個を相手のリザーブに置く。\nLv2･Lv3『自分のアタックステップ』\n系統：「詩姫」を持つ自分のスピリットが相手によって破壊されたとき、自分のトラッシュにある、破壊されたスピリットよりコストの低いスピリットカード1枚を、コストを支払わずに召喚できる。\nただし、『このスピリットの召喚時』効果は発揮されない。",
+    "effects": [
+      {
+        "id": "BSC18-008-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "fieldMagic",
+              "side": "opponent",
+              "dest": "trash",
+              "count": 1,
+              "pick": {
+                "cardType": "magic",
+                "typeTag": "歌"
+              }
+            },
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "spread",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC18-008-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          2,
+          3
+        ],
+        "subjectFilter": {
+          "family": "詩姫"
+        },
+        "byOpponentOnly": true,
+        "phase": "attack",
+        "turn": "own",
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "declinable": true,
+          "from": "trash",
+          "dest": "summon",
+          "pick": {
+            "cardType": "spirit",
+            "lowerCostThanEventTarget": true
+          },
+          "count": 1,
+          "skipOnSummon": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-025",
+    "name": "［極北の女王］キャシー・レイム",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2『お互いのアタックステップ』\n【トワイライトゴシック】を持つ自分のスピリットすべてをBP+2000する。\nLv2『このスピリットのアタック時』\n自分はデッキから1枚ドローする。その後、自分は手札1枚を破棄する。\n【歌】を持つマジックカードが自分のフィールドにあるとき、さらに、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BSC18-025-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "team": "トワイライトゴシック"
+          },
+          "amount": 2000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          }
+        }
+      },
+      {
+        "id": "BSC18-025-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownFieldMagics": {
+                    "typeTag": "歌"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-026",
+    "name": "ネイ・ランテイル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\n手札にあるこのカードは、系統：「詩姫」を持つ自分のスピリットが相手によって破壊されたとき、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のフィールド/トラッシュにある【歌】を持つマジックカード1枚を自分の手札に戻せる。",
+    "effects": [
+      {
+        "id": "BSC18-026-e1",
+        "kind": "freeSummonFromHand",
+        "event": "ownSpiritDestroyed",
+        "levels": null,
+        "filter": {
+          "family": "詩姫",
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "byOpponent": true
+      },
+      {
+        "id": "BSC18-026-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "fieldMagic",
+          "alsoFrom": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": "magic",
+            "typeTag": "歌"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-042",
+    "name": "ヒーリングメロディ",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "typeTags": [
+      "歌"
+    ],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "【タイプ：歌】\nフラッシュ：\nこのバトルが終了したとき、自分のライフのコアが2個以下なら、アタックステップを終了する。\nその後、このマジックカードを自分のフィールドに置くことができる。",
+    "effects": [
+      {
+        "id": "BSC18-042-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "endAttackStepAfterBattle",
+              "cond": { "count": "ownLife", "atMost": 2 }
+            },
+            {
+              "type": "atBattleEnd",
+              "action": {
+                "type": "placeSelfOnField",
+                "ask": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-043",
+    "name": "いたずらエンジェル",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "typeTags": [
+      "歌"
+    ],
+    "levels": [],
+    "symbol": [],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【タイプ：歌】\nメイン：\n自分のデッキを上から2枚オープンする。\nその中の系統：「詩姫」を持つスピリットカード1枚を、コストを支払わずに召喚する。\nただし、『このスピリットの召喚時』効果は発揮されない。\n残ったカードは破棄する。\nその後、このカードを自分のフィールドに置ける。",
+    "effects": [
+      {
+        "id": "BSC18-043-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫"
+              },
+              "skipOnSummon": true
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            },
+            {
+              "type": "placeSelfOnField",
+              "ask": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-044",
+    "name": "キュート×キュート",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "typeTags": [
+      "歌"
+    ],
+    "levels": [],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C,U",
+    "limited": false,
+    "effect": "【タイプ：歌】\nメイン：\n自分の手札にある系統：「詩姫」を持つスピリットカードを好きなだけオープンして手元に置くことで、オープンしたカード1枚につき、自分はデッキから1枚ドローする。\nその後、このカードを自分のフィールドに置ける。",
+    "effects": [
+      {
+        "id": "BSC18-044-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "toTegamoto",
+                "count": "any",
+                "pick": {
+                  "cardType": "spirit",
+                  "family": "詩姫"
+                }
+              },
+              "then": {
+                "type": "draw",
+                "count": 1,
+                "countCounter": "lastMoved"
+              }
+            },
+            {
+              "type": "placeSelfOnField",
+              "ask": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-045",
+    "name": "ディーバシンフォニー",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "typeTags": [
+      "歌"
+    ],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【タイプ：歌】\nフラッシュ：\n相手の合体スピリット/合体アルティメット1体のブレイヴすべてを分離させる。\nただし、分離するときのコアの移動は相手が行う。\nこの効果発揮後、このターンの間、相手のスピリット/アルティメット1体をBP-7000する。\nこの効果でBP0になったスピリット/アルティメットを破壊する。",
+    "effects": [
+      {
+        "id": "BSC18-045-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "detachOpponentBrave",
+              "hostKinds": [
+                "spirit",
+                "ultimate"
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "lendSelfThisTurn"
+            },
+            {
+              "type": "bpMinus",
+              "amount": 7000,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC18-045-e2",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritBpReachedZero",
+        "levels": null,
+        "lentOnly": true,
+        "bySelfEffectOnly": true,
+        "selfMode": "source",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "all": true,
+          "filter": {
+            "eventTargets": true,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-009",
+    "name": "［スプラッシュダンサー］フォンニーナ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "team": [
+      "アブソリューツ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\nLv2『このスピリットのアタック時』\nBP合計10000まで相手のスピリット/アルティメットを好きなだけ指定する。\nこのバトルの間、指定されたスピリット/アルティメットすべてはブロックできない。",
+    "effects": [
+      {
+        "id": "BSC18-009-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC18-009-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "designate",
+              "side": "opponent",
+              "budget": {
+                "by": "bp",
+                "amount": 10000
+              },
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "cantBlock"
+                }
+              ],
+              "duration": "battle",
+              "target": "lastTargets"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

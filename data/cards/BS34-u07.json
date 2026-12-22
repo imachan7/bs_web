@@ -1,0 +1,496 @@
+[
+  {
+    "cardId": "BS34-011",
+    "name": "ケムリネコ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "霊獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの破壊時』\n相手のスピリット1体のコア2個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS34-011-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-012",
+    "name": "側近衆ヘル・スカル",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple",
+      "ultimate"
+    ],
+    "family": [
+      "呪鬼",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2\nカード名に「戦国六武将」と入っている自分のアルティメットカードすべては、召喚コストに[ソウルコア]を使用することで、召喚条件を無視する。\nLv2『このスピリットのアタック時』\n自分の[戦国六武将ムドウ]がいるとき、相手のスピリット/ネクサス/リザーブのコア3個を相手のトラッシュに置く。",
+    "effects": [
+      {
+        "id": "BS34-012-e1",
+        "kind": "summonConditionIgnore",
+        "levels": [
+          1,
+          2
+        ],
+        "nameIncludes": "戦国六武将",
+        "requiresSoulCorePayment": true
+      },
+      {
+        "id": "BS34-012-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "ownSpiritMatches": {
+            "nameIs": "戦国六武将ムドウ",
+            "kinds": [
+              "ultimate"
+            ]
+          }
+        },
+        "action": {
+          "type": "removeCores",
+          "from": [
+            "spirit",
+            "nexus",
+            "reserve"
+          ],
+          "to": "trash",
+          "target": "spread",
+          "count": 3
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-013",
+    "name": "骸骨僧正",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS34-014",
+    "name": "鬼道法師アラヤ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起導者",
+      "夜族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\nLv2【起導：紫】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、自分の紫のSバースト1つをただちに発動させる。",
+    "effects": [
+      {
+        "id": "BS34-014-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS34-014-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "keyword": "kido",
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "activateBurstIgnoringCondition",
+            "from": "set",
+            "filter": {
+              "hasSBurst": true,
+              "color": "purple"
+            },
+            "via": "kido"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-015",
+    "name": "ムシャデビル",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n系統：「呪鬼」を持つ自分のスピリットがアタックしたとき、自分のスピリットの[ソウルコア]を自分のトラッシュに置くことで、疲労状態の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS34-015-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "family": "呪鬼"
+        },
+        "selfMode": "source",
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "field",
+            "to": "trash",
+            "fromFilter": {}
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "rested": true
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-017",
+    "name": "陰陽導師シド",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起導者",
+      "家臣",
+      "夜族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【起導：全色】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、自分のSバースト1つをただちに発動させる。\nそのバースト発動後、自分のトラッシュにあるSバースト効果を持つカード1枚をセットできる。\nLv2･Lv3『自分のアタックステップ』\n系統：「主君」/「家臣」を持つ自分のスピリットがアタックしたとき、相手のスピリット/アルティメットのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS34-017-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "keyword": "kido",
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "activateBurstIgnoringCondition",
+            "from": "set",
+            "filter": {
+              "hasSBurst": true
+            },
+            "via": "kido",
+            "then": {
+              "type": "setBurstFromHand",
+              "from": "trash",
+              "pick": {
+                "hasSBurst": true
+              },
+              "ask": true
+            },
+            "thenLevels": [
+              1,
+              2,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS34-017-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "family": [
+            "主君",
+            "家臣"
+          ]
+        },
+        "selfMode": "source",
+        "action": {
+          "type": "removeCores",
+          "from": [
+            "field"
+          ],
+          "target": "spread",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-018",
+    "name": "紫煙鷲",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "霊獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから3枚ドローする。",
+    "effects": [
+      {
+        "id": "BS34-018-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 3
+        }
+      }
+    ]
+  }
+]

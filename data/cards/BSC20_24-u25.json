@@ -1,0 +1,513 @@
+[
+  {
+    "cardId": "BSC22-097",
+    "name": "飛龍ヴァルキュリウス",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 8,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "white",
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのバトル時』\nこのスピリットをBP+10000する。\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、さらに、BP15000以下の相手のスピリット/アルティメット2体を手札に戻す。",
+    "effects": [
+      {
+        "id": "BSC22-097-e1",
+        "kind": "aura",
+        "levels": [1, 2, 3],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "battle",
+          "amount": 10000
+        }
+      },
+      {
+        "id": "BSC22-097-e2",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": [1, 2, 3],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "return",
+            "to": "hand",
+            "count": 2,
+            "filter": {
+              "maxBp": 15000,
+              "kinds": ["spirit", "ultimate"]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-110",
+    "name": "時止まりの氷原",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C,U",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ』\nブロックしている自分のスピリットすべてをBP+3000する。\nLv2『相手のアタックステップ開始時』\n相手のスピリット1体を指定できる。\nそのスピリットはアタックステップの最初に必ずアタックする。",
+    "effects": [
+      {
+        "id": "BSC22-110-e1",
+        "kind": "aura",
+        "levels": [1, 2],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "blocking": true
+          },
+          "amount": 3000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "opponent"
+          }
+        }
+      },
+      {
+        "id": "BSC22-110-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "opponent",
+        "levels": [2],
+        "optional": true,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "mustAttack"
+            }
+          ],
+          "duration": "firstAttack",
+          "count": 1,
+          "side": "opponent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-111",
+    "name": "ダイヤモンドの月",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『お互いのアタックステップ』\n相手の赤か紫のスピリットにブロックされた、または、相手のスピリットをブロックした自分のスピリットすべてをBP+3000する。\nLv2『お互いのアタックステップ』\n自分のスピリットとバトルした相手の赤か紫のスピリットを、バトル終了時に破壊する。",
+    "effects": [
+      {
+        "id": "BSC22-111-e1",
+        "kind": "aura",
+        "levels": [1, 2],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "attackingOnly": true,
+            "battleOpponentMatches": {
+              "color": ["red", "purple"]
+            }
+          },
+          "amount": 3000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          }
+        }
+      },
+      {
+        "id": "BSC22-111-e2",
+        "kind": "aura",
+        "levels": [1, 2],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "blocking": true,
+            "battleOpponentMatches": {}
+          },
+          "amount": 3000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          }
+        }
+      },
+      {
+        "id": "BSC22-111-e3",
+        "kind": "destroyOpponentAtBattleEnd",
+        "levels": [2],
+        "opponentRole": "either",
+        "opponentFilter": {
+          "color": ["red", "purple"]
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-112",
+    "name": "千年雪の尖塔",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のスタートステップ』\n相手のネクサス1つを手札に戻す。\nこのネクサスに[ソウルコア]が置かれているとき、かわりに、相手のネクサス1つを相手のデッキの上に戻す。\nLv2『自分のスタートステップ』\n相手のスピリット/アルティメット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "BSC22-112-e1",
+        "kind": "step",
+        "step": "start",
+        "turn": "own",
+        "levels": [1, 2],
+        "action": {
+          "type": "if",
+          "cond": {
+            "selfHasSoulCore": true
+          },
+          "then": {
+            "type": "return",
+            "to": "deckTop",
+            "nexus": "only",
+            "count": 1
+          },
+          "else": {
+            "type": "return",
+            "to": "hand",
+            "nexus": "only",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BSC22-112-e2",
+        "kind": "step",
+        "step": "start",
+        "turn": "own",
+        "levels": [2],
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "kinds": ["spirit", "ultimate"]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-113",
+    "name": "侵食されゆく銀世界",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ開始時』\n自分のトラッシュのコアすべてを自分のリザーブに置く。\nこの効果で自分のリザーブに[ソウルコア]が置かれたとき、系統：「動器」を持つ自分のスピリットすべてを回復させる。\nLv2『相手のアタックステップ』\n相手の効果で自分のスピリットが消滅/破壊されたとき、ボイドからコア2個を自分のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BSC22-113-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "opponent",
+        "levels": [1, 2],
+        "action": {
+          "type": "placeCores",
+          "from": "trash",
+          "to": "reserve",
+          "count": "all"
+        }
+      },
+      {
+        "id": "BSC22-113-e2",
+        "kind": "fieldEvent",
+        "event": "soulCorePlaced",
+        "levels": [1, 2],
+        "soulCorePlacedTo": "reserve",
+        "subjectSide": "own",
+        "bySelfEffectOnly": true,
+        "action": {
+          "type": "refresh",
+          "all": true,
+          "filter": {
+            "family": ["動器"]
+          }
+        }
+      },
+      {
+        "id": "BSC22-113-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [2],
+        "phase": "attack",
+        "turn": "opponent",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-139",
+    "name": "ピュアエリクサー",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n自分のスピリット/アルティメットすべてを回復させる。\nこのターンの間、この効果で回復したスピリット/アルティメットはアタックできない。",
+    "effects": [
+      {
+        "id": "BSC22-139-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "all": true,
+              "recordOnlyRefreshed": true,
+              "filter": {
+                "kinds": ["spirit", "ultimate"]
+              }
+            },
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "target": "lastTargets",
+              "content": [
+                {
+                  "type": "cantAttack"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-140",
+    "name": "ディバインチェイン",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\nこのバトルの間、相手はフラッシュタイミングで手札のカードを使用できない。\n自分のスピリットに[ソウルコア]が置かれているとき、さらに、相手はバーストを発動できない。",
+    "effects": [
+      {
+        "id": "BSC22-140-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "content": [
+                {
+                  "type": "battleLock",
+                  "lock": "flash"
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "hasSoulCore": true
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "battle",
+                "content": [
+                  {
+                    "type": "battleLock",
+                    "lock": "burst"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

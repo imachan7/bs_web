@@ -1,24 +1,43 @@
 // 効果の**流れ**を決めるだけのアクション（何かを破壊したりコアを動かしたりはしない）。
 // いまは「〜する。**または**、〜する」の分岐だけが入っている。
-import { targetableSpirits } from "../targeting"
-import { isTrashWaiting } from "../../../../shared/rules/waiting"
+import { createSummoned } from "../summonInstance"
+import { pickEnemyCandidates, requestActivationConfirm, targetableNexuses, targetableSpirits } from "../targeting"
+import { canBeTargeted, isReturnWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
+import { markNexusBounce } from "../returnMoveOrder"
+import { bounceDenial } from "../bounceGate"
 import { payMagicCostThenResolve } from "../magic/payThenResolve"
 import { announceBurstMagicEffect } from "../keywords/burstMagicEffect"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
+import { ifCondMet } from "../ifCond"
 import { isSummonableCardType } from "../../../../shared/summon"
 import { placeSummonedOnField } from "../summonPlacement"
-import { keishoExcludedTeamAtLeast, normalReserveOf, soulCoreInReserve } from "../soulCore"
-import type { EffectAction, EffectDef, GameState, PlayerId } from "../../type"
+import { askSummonMillCount } from "../summonMillCost"
+import { normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
+import type { CardInstance, EffectAction, EffectDef, GameState, MoveCardsSummonAction, PlayerId, TargetFilter } from "../../type"
+import { placeCoresPoolCandidates, type PlaceCoresAction } from "./placeCores"
 import { burstTenshoTargets, hasBurstTensho } from "../keywords/tensho"
-import { rensaIgnoresCondition } from "../../../../shared/rules/rensa"
 import { fireRensaActivated, markRensa } from "../keywords/rensa"
-import { createInstance, getCard, log, summonMinCores, opponentOf, pushResumeFrames, resolveInOrder } from "../GameState"
-import { attachBrave, countEffectCounter, recordBp, recordTimed, findSpiritAny, fireNexusDeployed, fireSummonSequence, placeBurst, requestChoice, resolveAction, resolveTensho, tryInteractiveCardChoice, requestCardChoice } from "../EffectModules"
+import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { keywordActivatedHandItems } from "../handFreeSummon"
+import { createInstance, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend } from "../GameState"
+import { askBraveCombineChoice, braveChoiceHostId, resolveAskedBraveCombineChoice } from "../braveCombineChoice"
+import { gatePickedTargets, pickTargets } from "../pickTargets"
+import { attachBrave, countEffectCounter, destroyCombinedBraves, recordBp, recordTimed, findSpiritAny, fireNexusDeployed, fireSummonSequence, flushBounces, markBounce, placeBurst, requestChoice, resolveAction, resolveTensho, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveCardChoice, requestCardChoice } from "../EffectModules"
+import { moveCardCandidates } from "./moveCards"
+import { flushSummonBatch, startSummonBatch } from "../summon"
+import { summonExhaustedAfterMods } from "../keywords/keywordReveal"
+import { destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
 import { matchesPick } from "./revealAction"
+import { withBoundCount } from "../eventCards"
 import { destroyAllTargetList, destroyTargetList, ownSideDestroyCandidates } from "./destroy"
 import { returnToHandCandidateCountForPay } from "./bounce"
-import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
-import { settleList } from "../designation"
+import { attemptOf, exhaustCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
+import { viableModeIndexes, unpayableLine } from "./pay"
+import { redirectedTargetId, settleList } from "../designation"
+import { endBattleNow } from "../battleResolve"
+import { destroyNexus } from "../removal"
+import { exhaustSpirit, refreshSpirit } from "../state/exhaust"
+import { refreshOneOwnCandidates } from "./exhaustRefresh"
 import { toAttackPhase } from "../PhaseManager"
 import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
@@ -27,11 +46,10 @@ import { askSummonCores } from "../summonCores"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { placeDenial, summonDenial } from "../summonGate"
 import { stayOnFieldRevived } from "../revive"
-import { combinedSpiritSymbolColors, effectiveBp, iceWallColorsOf, matchesTarget, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownTeamAtLeast, spiritHasKeyword } from "../../../../shared/rules"
+import { effectiveBp, iceWallColorsOf, matchesTarget, spiritHasKeyword } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
-import { uTriggerHittingNow } from "../../../../shared/rules/uTrigger"
-import { claimOnce } from "../oncePerTurn"
-import { currentRecordScope, lastEmptiedSpiritsOf, lastLeftCostOf, lastMovedOf, newRecordScope, recordMoved } from "../record"
+import { claimOnce, markOnceUsed } from "../oncePerTurn"
+import { currentRecordScope, newRecordScope, recordMoved, recordTargets } from "../record"
 
 // 効果文の「AするB。または、CするD。」。使用者がモードを1つ選び、その actions を順に解決する
 // （SD01-033 ヴィクトリーファイア）。
@@ -93,6 +111,35 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
             runMode(index === -1 ? 0 : index)
             return
         }
+        // モード選択（viableOnly）：成立するモードだけを提示する。
+        // どれも払えなければ確認を出さず不発（任意誘発の確認前は skipUnpayablePay が同じ判定で止める）
+        const payable = viableModeIndexes(state, owner, self, action, srcColors, srcType)
+        if (payable !== null) {
+            if (payable.length === 0) {
+                log(state, unpayableLine(sourceName, "コストを支払えない"))
+                state.effectFizzled = true
+                return
+            }
+            if (payable.length === 1 || !state.interactiveTargets) {
+                runMode(payable[0]!)
+                return
+            }
+            requestChoice(
+                state,
+                owner,
+                action.modes.every((m) => m.actions.length === 1 && m.actions[0]!.type === "pay")
+                    ? `${sourceName}：どちらを支払いますか`
+                    : `${sourceName}：どちらの効果にしますか`,
+                [],
+                false,
+                action,
+                self,
+                "option",
+                payable.map((i) => action.modes[i]!.label),
+                undefined,
+            )
+            return
+        }
         if (action.modes.length === 1) {
             runMode(0)
             return
@@ -122,9 +169,15 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
 // 全部解決する（BS14-100ストームアタック）
 const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
     const { state, owner, self, srcColors, srcType } = ctx
+        const actions = action.bindCount !== undefined
+            ? (() => {
+                const n = countEffectCounter(state, owner, self ?? null, action.bindCount, srcType)
+                return action.actions.map((a) => withBoundCount(a, n))
+            })()
+            : action.actions
         // 自分の枠を作る。前半を選ばなかった（「〜できる」）とき後ろの if が前の効果の記録を見ない・途中に挟まった別の効果の記録と混ざらない（IF_UNIFY.md §6）
         const scope = action.keepScope ? currentRecordScope(state) : newRecordScope()
-        resolveInOrder(state, action.actions, {
+        resolveInOrder(state, actions, {
             resolve: (a) => {
                 state.recordScope = scope
                 ctx.resolve(a, { ...(action.passEventTarget && ctx.targetInstanceId !== undefined ? { targetInstanceId: ctx.targetInstanceId } : {}) })
@@ -138,19 +191,669 @@ const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
                 ...(action.passEventTarget && ctx.targetInstanceId !== undefined ? { targetInstanceId: ctx.targetInstanceId } : {}),
                 ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
                 ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                // 発生源のカードも運ぶ。マジックは self が無いので、途中で選択待ちになると後ろの手順が「このマジック」を見失う（BSC18-043 の placeSelfOnField）
+                ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
             }),
         })
         return
 }
 
+// return メンバーの simultaneous（BS25-X06・BSC22-090・BSC22-145・BSC20-013・BSC28-X02）。
+// 書けるのは return{to:"deckBottom", leaveCount}（「残す体」を count 体選び、候補の残り全部をデッキの下へ）、
+// return{to:"deckBottom", nexus:"only", count}（相手のネクサスをデッキの下へ）、
+// return{to:"hand", count}（相手側・自分側、素のメンバーまたは if の then）、
+// return{to:"deckTop"/"deckBottom", count}（相手側。BSC28-X02「デッキの上と下に1体ずつ戻す」）、および endBattle。
+// 上1体＋下1体で相手が1体だけのときは、上か下かを使う人が選ぶ（2026-12-19 ユーザー確認。TWELVE_GODS.md §4.2）
+// 各メンバーの対象を順に選び（後のメンバーの候補は、前のメンバーで移動が決まったものを除く）、
+// 全部選び終えてから相手側だけ耐性・付け替えを通して、選び済みの対象をまとめてバウンス待機に入れ、endBattle があれば実行する。
+// 途中経過は memberChosen（メンバーごとの選び済み）と choosingMember で action に持たせる
+const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
+    const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
+    type Member =
+        | { kind: "leave"; count: number; filter?: TargetFilter }
+        | { kind: "nexusDeckBottom"; count: number }
+        | { kind: "hand"; side: "opponent" | "own"; count: number; filter?: TargetFilter }
+        | { kind: "deck"; to: "deckTop" | "deckBottom"; count: number; filter?: TargetFilter }
+        | { kind: "placeCores"; action: PlaceCoresAction }
+        | { kind: "endBattle" }
+        | null
+    const supportedPlaceCores = (a: EffectAction): a is PlaceCoresAction =>
+        a.type === "placeCores" &&
+        a.from === "void" &&
+        a.to === "spirit" &&
+        (a.target === undefined || a.target === "one") &&
+        typeof a.count === "number" &&
+        a.targets === undefined &&
+        a.targetsCounter === undefined &&
+        a.anyField !== true &&
+        a.anySide !== true &&
+        a.spread !== true &&
+        a.upTo !== true &&
+        a.fillTo === undefined &&
+        a.upToLevel === undefined &&
+        a.andThen === undefined
+    const members: (Member | "unsupported")[] = action.actions.map((a): Member | "unsupported" => {
+        const m = a.type === "if" ? (ifCondMet(ctx, a.cond) ? a.then : null) : a
+        if (m === null) return null
+        if (m.type === "endBattle") return { kind: "endBattle" }
+        if (supportedPlaceCores(m)) {
+            if (a.type === "if" && a.else !== undefined) return "unsupported"
+            return { kind: "placeCores", action: m }
+        }
+        if (m.type === "return" && m.to === "deckBottom" && m.leaveCount === true) {
+            return { kind: "leave", count: typeof m.count === "number" ? m.count : 1, ...(m.filter !== undefined ? { filter: m.filter } : {}) }
+        }
+        if (m.type === "return" && m.to === "deckBottom" && m.nexus === "only" && m.side === undefined && m.all !== true && m.anySide !== true && m.upTo !== true && typeof m.count === "number") {
+            return { kind: "nexusDeckBottom", count: m.count }
+        }
+        if (m.type === "return" && m.to === "hand" && (m.side === undefined || m.side === "own") && m.target === undefined && m.all !== true && typeof m.count === "number") {
+            return { kind: "hand", side: m.side === "own" ? "own" : "opponent", count: m.count, ...(m.filter !== undefined ? { filter: m.filter } : {}) }
+        }
+        if (
+            m.type === "return" &&
+            (m.to === "deckTop" || m.to === "deckBottom") &&
+            m.side === undefined &&
+            m.target === undefined &&
+            m.all !== true &&
+            m.anySide !== true &&
+            m.upTo !== true &&
+            m.nexus === undefined &&
+            m.chooserIsTarget !== true &&
+            typeof m.count === "number" &&
+            (m.to === "deckTop" || (m.leaveCount !== true && m.budget === undefined && m.countCounter === undefined))
+        ) {
+            return { kind: "deck", to: m.to, count: m.count, ...(m.filter !== undefined ? { filter: m.filter } : {}) }
+        }
+        return "unsupported"
+    })
+    if (members.includes("unsupported")) {
+        log(state, `${sourceName}：同時に解決できない効果が含まれているため発揮しなかった。`)
+        return
+    }
+    const hasEndBattle = members.some((m) => m !== null && m !== "unsupported" && m.kind === "endBattle")
+    const hasReturnMember = members.some((m) => m !== null && m !== "unsupported" && m.kind !== "endBattle" && m.kind !== "placeCores")
+    const memberChosen = members.map((_, i) => [...(action.memberChosen?.[i] ?? [])])
+    // pickTargets の選択の途中経過（choosing／chosenIds）は、選び中のメンバー（choosingMember）に畳み込む
+    if (action.choosingMember !== undefined && action.chosenIds !== undefined) memberChosen[action.choosingMember] = [...action.chosenIds]
+    const leaveMember = members.find((m): m is Extract<Member, { kind: "leave" }> => m !== null && m !== "unsupported" && m.kind === "leave")
+    const candidatesFor = (m: Exclude<Member, null | { kind: "endBattle" }>): CardInstance[] => {
+        if (m.kind === "nexusDeckBottom") {
+            return targetableNexuses(state, opp, (n) => !isReturnWaiting(n))
+        }
+        if (m.kind === "placeCores") {
+            const res = placeCoresPoolCandidates(ctx, m.action)
+            return res === SELF_REQUIRED ? [] : res
+        }
+        const resolvedFilter = m.filter === undefined ? undefined : normalizeFilter(ctx, { filter: m.filter })
+        if (resolvedFilter === SELF_REQUIRED) return []
+        if (m.kind === "hand" && m.side === "own") {
+            const ok = (s: CardInstance): boolean =>
+                canBeTargeted(state, s) && (resolvedFilter === undefined || matchesTarget(state, owner, s, resolvedFilter, self?.instanceId)) && bounceDenial(state, owner, s, "hand") === null
+            return targetableSpirits(state, owner, ok, resolvedFilter)
+        }
+        const ok = (s: CardInstance): boolean => resolvedFilter === undefined || matchesTarget(state, opp, s, resolvedFilter, self?.instanceId)
+        return pickEnemyCandidates(state, opp, Infinity, ok, srcColors, srcType, "bounce", resolvedFilter)
+    }
+    const leavePool = leaveMember === undefined ? undefined : candidatesFor(leaveMember)
+    const oppPoolIds: string[] = leavePool === undefined ? [] : leavePool.map((s) => s.instanceId)
+    // 上1体＋下1体（BSC28-X02）で相手が1体だけのときは、上か下かを使う人が選ぶ。
+    // 選び済み（memberChosen あり）のときは聞き直さない。非対話は上のメンバー（先に書かれた方）へ
+    const deckMembers = members.flatMap((m, i) => (m !== null && m !== "unsupported" && m.kind === "deck" ? [{ m, i }] : []))
+    const isTopBottomPair =
+        members.length === 2 &&
+        deckMembers.length === 2 &&
+        deckMembers.every(({ m }) => m.count === 1) &&
+        deckMembers.some(({ m }) => m.to === "deckTop") &&
+        deckMembers.some(({ m }) => m.to === "deckBottom")
+    if (isTopBottomPair && memberChosen.every((ids) => ids.length === 0)) {
+        const pool = candidatesFor(deckMembers[0]!.m).filter((s) => candidatesFor(deckMembers[1]!.m).some((t) => t.instanceId === s.instanceId))
+        if (pool.length === 1) {
+            if (state.interactiveTargets && ctx.chosenOption === undefined) {
+                const { choosing, chosenIds, choosingMember, picked, ...rest } = action
+                requestChoice(state, owner, `${sourceName}：相手のスピリットをデッキの上と下のどちらに戻しますか`, [], false, { ...rest, memberChosen }, self, "option", ["デッキの上", "デッキの下"])
+                return
+            }
+            const to = ctx.chosenOption === "デッキの下" ? "deckBottom" : "deckTop"
+            const target = deckMembers.find(({ m }) => m.to === to)!
+            memberChosen[target.i] = [pool[0]!.instanceId]
+        }
+    }
+    // メンバーを順に選ぶ。moved＝前のメンバーで移動が決まった対象（後のメンバーの候補から除く）
+    const moved = new Set<string>()
+    // 選び済みの対象は後のメンバーの候補から除く（上／下の割り当てで後ろのメンバーだけ選ばれている形でも、
+    // 前のメンバーが同じ体を選び直さない。leave の chosen は「残す体」なので除かない）
+    members.forEach((m, i) => {
+        if (m === null || m === "unsupported" || m.kind === "leave" || m.kind === "endBattle" || m.kind === "placeCores") return
+        for (const id of memberChosen[i] ?? []) moved.add(id)
+    })
+    const deckTopIds: string[] = []
+    const deckBottomIds: string[] = []
+    const nexusDeckBottomIds: string[] = []
+    const oppHandIds: string[] = []
+    const ownHandIds: string[] = []
+    const placeCoresPicks: { action: PlaceCoresAction; id: string }[] = []
+    for (let i = 0; i < members.length; i++) {
+        const m = members[i]
+        if (m === undefined || m === null || m === "unsupported" || m.kind === "endBattle") continue
+        let chosen = memberChosen[i] ?? []
+        const isOppBattler = m.kind === "leave" || m.kind === "deck" || (m.kind === "hand" && m.side === "opponent")
+        const rawPool = leavePool !== undefined && isOppBattler ? leavePool : candidatesFor(m)
+        if (isOppBattler) {
+            for (const s of rawPool) if (!oppPoolIds.includes(s.instanceId)) oppPoolIds.push(s.instanceId)
+        }
+        const candidates = rawPool.filter((s) => !moved.has(s.instanceId))
+        const need = m.kind === "placeCores" ? Math.min(1, candidates.length) : Math.min(m.count, candidates.length)
+        const member = m
+        const settleMember = (): void => {
+            if (member.kind === "leave") {
+                for (const s of candidates) {
+                    if (chosen.includes(s.instanceId)) continue
+                    moved.add(s.instanceId)
+                    deckBottomIds.push(s.instanceId)
+                }
+            } else if (member.kind === "deck") {
+                const dest = member.to === "deckTop" ? deckTopIds : deckBottomIds
+                for (const id of chosen) {
+                    moved.add(id)
+                    dest.push(id)
+                }
+            } else if (member.kind === "nexusDeckBottom") {
+                for (const id of chosen) {
+                    moved.add(id)
+                    nexusDeckBottomIds.push(id)
+                }
+            } else if (member.kind === "placeCores") {
+                for (const id of chosen) placeCoresPicks.push({ action: member.action, id })
+            } else {
+                const dest = member.side === "own" ? ownHandIds : oppHandIds
+                for (const id of chosen) {
+                    moved.add(id)
+                    dest.push(id)
+                }
+            }
+        }
+        if (need <= chosen.length) {
+            settleMember()
+            continue
+        }
+        if (state.interactiveTargets) {
+            const { picked, choosing, ...rest } = action
+            // 選び中のメンバーだけ choosing を引き継ぐ（次メンバーへ進むときに前の選択応答を誤読しないため）
+            const isCurrent = action.choosingMember === i && choosing === true
+            const prompt =
+                m.kind === "leave"
+                    ? `${sourceName}：残す相手のスピリットを選んでください`
+                    : m.kind === "nexusDeckBottom"
+                      ? `${sourceName}：デッキの下に戻す相手のネクサスを選んでください`
+                      : m.kind === "deck"
+                        ? `${sourceName}：デッキの${m.to === "deckTop" ? "上" : "下"}に戻す相手のスピリットを選んでください`
+                        : m.kind === "placeCores"
+                          ? `${sourceName}：コアを置く自分のスピリットを選んでください`
+                          : m.side === "own"
+                            ? `${sourceName}：手札に戻す自分のスピリットを選んでください`
+                            : `${sourceName}：手札に戻す相手のスピリットを選んでください`
+            const verb = m.kind === "leave" ? "残す" : m.kind === "nexusDeckBottom" ? "デッキの下に戻す" : m.kind === "deck" ? `デッキの${m.to === "deckTop" ? "上" : "下"}に戻す` : m.kind === "placeCores" ? "コアを置く" : "手札に戻す"
+            const ids = pickTargets(ctx, { ...rest, ...(isCurrent ? { choosing: true as const } : {}), memberChosen, choosingMember: i, chosenIds: chosen }, {
+                candidates: candidates.map((s) => s.instanceId),
+                count: need,
+                upTo: false,
+                prompt,
+                verb,
+            })
+            if (ids === null) return
+            chosen = ids
+        } else if (m.kind === "leave") {
+            // 非対話の決定的簡略化：残す体は実効BPが低い方（bounce.ts の leaveCount と同じ分け方）
+            chosen = [...candidates].sort((a, b) => effectiveBp(state, opp, a) - effectiveBp(state, opp, b)).slice(0, need).map((s) => s.instanceId)
+        } else if (m.kind === "nexusDeckBottom") {
+            chosen = candidates.slice(0, need).map((n) => n.instanceId)
+        } else {
+            const targetPid = (m.kind === "hand" && m.side === "own") || m.kind === "placeCores" ? owner : opp
+            chosen = [...candidates].sort((a, b) => effectiveBp(state, targetPid, b) - effectiveBp(state, targetPid, a)).slice(0, need).map((s) => s.instanceId)
+        }
+        settleMember()
+        memberChosen[i] = chosen
+    }
+    const runPlaceCores = (): void => {
+        for (const p of placeCoresPicks) ctx.resolve(p.action, { targetInstanceId: p.id })
+    }
+    const finishEndBattle = (): void => {
+        if (!hasEndBattle) return
+        if (!state.battle) {
+            log(state, `${sourceName}：バトルが発生していないため終了できなかった。`)
+            return
+        }
+        log(state, `${sourceName}によって、行っていたバトルはただちに終了した。`)
+        endBattleNow(state)
+    }
+    const oppIds = [...deckTopIds, ...deckBottomIds, ...oppHandIds]
+    if (oppIds.length + ownHandIds.length + nexusDeckBottomIds.length === 0) {
+        if (hasReturnMember) log(state, `${sourceName}：戻す対象がいなかった。`)
+        runPlaceCores()
+        recordMoved(state, [])
+        finishEndBattle()
+        return
+    }
+    // 相手側対象だけ耐性・対象の付け替えを通す（自分側対象は自分の効果なのでそのまま通す）。途中経過（picked）は simultaneous の action に載る
+    const { choosing, chosenIds, choosingMember, picked, ...gateRest } = action
+    const gateAction = { ...gateRest, memberChosen }
+    const passedOpp =
+        oppIds.length === 0
+            ? []
+            : gatePickedTargets(
+                  ctx,
+                  gateAction,
+                  oppIds,
+                  oppPoolIds,
+                  (id) => findSpiritAny(state, id) ?? undefined,
+                  attemptOf(ctx, "bounce", "targeted"),
+                  (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
+                  (pid) => pid === owner,
+              )
+    if (passedOpp === null) return
+    const passedSet = new Set([...passedOpp, ...ownHandIds])
+    // 同時解決のため、バウンス待機に入れる前にコアを置く（BS35-038 Q5802：相手の陰陽童を手札に戻してもライフから置かれる）
+    runPlaceCores()
+    const movedCards: string[] = []
+    for (const id of deckTopIds) {
+        const found = findSpiritAny(state, id)
+        if (found && passedSet.has(id) && markBounce(state, found.pid, found.inst, "deckTop", sourceName)) movedCards.push(found.inst.cardId)
+    }
+    for (const id of deckBottomIds) {
+        const found = findSpiritAny(state, id)
+        if (found && passedSet.has(id) && markBounce(state, found.pid, found.inst, "deckBottom", sourceName)) movedCards.push(found.inst.cardId)
+    }
+    for (const id of nexusDeckBottomIds) {
+        const nexus = state.players[opp].field.nexuses.find((n) => n.instanceId === id)
+        if (nexus && markNexusBounce(state, opp, nexus, "deckBottom")) movedCards.push(nexus.cardId)
+    }
+    for (const id of [...oppHandIds, ...ownHandIds]) {
+        const found = findSpiritAny(state, id)
+        if (found && passedSet.has(id) && markBounce(state, found.pid, found.inst, "hand", sourceName)) movedCards.push(found.inst.cardId)
+    }
+    // デッキの下へ戻す順番は場の並び順（残す体の選び順からは決まらない）
+    flushBounces(state, [...deckTopIds.filter((id) => passedSet.has(id)), ...deckBottomIds.filter((id) => passedSet.has(id)), ...nexusDeckBottomIds])
+    recordMoved(state, movedCards)
+    finishEndBattle()
+}
+
+
+// exhaust メンバーの simultaneous（BS30-X02-2「相手のスピリット1体と相手のアルティメット1体を疲労させる」）。
+// 1文の複数対象は全部選んでから同時に適用する（BS30-006-1 と同じ読み）。書けるのは相手側を選ぶ
+// exhaust{count:数}（filter あり可）、if の then の timedEffect{side:"own", count:1}（自分のスピリット1体への
+// 期間つき付与。BS33-077「さらに」）、および自分のスピリットを選ぶ refresh（素のメンバー・if の then。P15-10-1）だけ。
+// 破壊との混在は未対応（findBadSimultaneous と同じ形にすること）。
+// 候補は通常の exhaust と同じく疲労していない体だけ（既に疲労した体も選べる一般則は exhaust 本体側の話で、ここでは変えない）
+const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
+    const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
+    const supportedTimed = (a: EffectAction): boolean =>
+        a.type === "if" && a.else === undefined && a.then.type === "timedEffect" && a.then.side === "own" && a.then.count === 1 && a.then.all !== true && a.then.target === undefined
+    const supportedRefreshLeaf = (a: EffectAction): boolean =>
+        a.type === "refresh" &&
+        a.all !== true &&
+        a.anySide !== true &&
+        a.target === undefined &&
+        a.eventTargetOnly !== true &&
+        a.upTo !== true &&
+        a.countCounter === undefined &&
+        (a.count === undefined || typeof a.count === "number") &&
+        a.thenLevelUpThisTurn !== true &&
+        a.thenBpIfCombined === undefined &&
+        a.thenCantAttackThisTurn !== true &&
+        a.recordOnlyRefreshed !== true
+    const supportedRefresh = (a: EffectAction): boolean =>
+        supportedRefreshLeaf(a) || (a.type === "if" && a.else === undefined && supportedRefreshLeaf(a.then))
+    const supported = (a: EffectAction): boolean =>
+        supportedTimed(a) ||
+        supportedRefresh(a) ||
+        (a.type === "exhaust" &&
+        typeof a.count === "number" &&
+        a.all !== true &&
+        a.anySide !== true &&
+        a.upTo !== true &&
+        a.nexus === undefined &&
+        a.nexusOnly !== true &&
+        a.target === undefined &&
+        a.side === undefined &&
+        a.chooserIsTarget !== true &&
+        a.budget === undefined &&
+        a.countCounter === undefined &&
+        a.countFromBofu !== true &&
+        a.viaKyoshu !== true &&
+        a.untilRefreshedCount === undefined &&
+        a.noRefreshUntilOwnEndSteps === undefined &&
+        a.noRefreshUntilGameEnd === undefined &&
+        a.excludeIds === undefined &&
+        a.excludeTarget !== true)
+    if (!action.actions.every(supported)) {
+        log(state, `${sourceName}：同時に解決できない効果が含まれているため発揮しなかった。`)
+        return
+    }
+    const picked = [...(action.chosenIds ?? [])]
+    if (action.choosing && ctx.targetInstanceId !== undefined && action.picked?.settled !== true) picked.push(ctx.targetInstanceId)
+    const targets: string[] = []
+    const poolIds: string[] = []
+    const timedPicks: { action: Extract<EffectAction, { type: "timedEffect" }>; id: string }[] = []
+    const refreshPicks: string[] = []
+    let pickIdx = 0
+    for (const a of action.actions) {
+        if (a.type === "if" && a.then.type === "timedEffect") {
+            if (!ifCondMet(ctx, a.cond)) continue
+            const timed = a.then
+            const filter = normalizeFilter(ctx, timed)
+            if (filter === SELF_REQUIRED) continue
+            const candidates = targetableSpirits(state, owner, (sp) => matchesTarget(state, owner, sp, filter, self?.instanceId), filter)
+            let id = picked[pickIdx]
+            if (id !== undefined) pickIdx++
+            if (id === undefined) {
+                if (candidates.length === 0) {
+                    log(state, `${sourceName}：効果を付与する自分のスピリットがいなかった。`)
+                    continue
+                }
+                if (state.interactiveTargets && candidates.length >= 2) {
+                    requestChoice(state, owner, `${sourceName}：効果を付与する自分のスピリットを選んでください`, candidates.map((sp) => sp.instanceId), false, { ...action, choosing: true, chosenIds: picked }, self)
+                    return
+                }
+                id = [...candidates].sort((x, y) => effectiveBp(state, owner, y) - effectiveBp(state, owner, x))[0]!.instanceId
+                picked.push(id)
+                pickIdx++
+            }
+            timedPicks.push({ action: timed, id })
+            continue
+        }
+        if (a.type === "refresh" || (a.type === "if" && a.then.type === "refresh")) {
+            if (a.type === "if" && !ifCondMet(ctx, a.cond)) continue
+            const ref = a.type === "if" ? (a.then as Extract<EffectAction, { type: "refresh" }>) : a
+            const filter = normalizeFilter(ctx, ref)
+            if (filter === SELF_REQUIRED) continue
+            const count = ref.count ?? 1
+            for (let i = 0; i < count; i++) {
+                const candidates = refreshOneOwnCandidates(state, owner, self, filter).filter((sp) => !refreshPicks.includes(sp.instanceId))
+                let id = picked[pickIdx]
+                if (id !== undefined) pickIdx++
+                if (id === undefined) {
+                    if (candidates.length === 0) {
+                        log(state, `${sourceName}の回復：対象がいなかった。`)
+                        break
+                    }
+                    if (state.interactiveTargets && candidates.length >= 2) {
+                        requestChoice(state, owner, `${sourceName}：回復させる自分のスピリットを選んでください`, candidates.map((sp) => sp.instanceId), false, { ...action, choosing: true, chosenIds: picked }, self)
+                        return
+                    }
+                    id = [...candidates].sort((x, y) => Number(y.isRested) - Number(x.isRested) || effectiveBp(state, owner, y) - effectiveBp(state, owner, x))[0]!.instanceId
+                    picked.push(id)
+                    pickIdx++
+                }
+                refreshPicks.push(id)
+            }
+            continue
+        }
+        if (a.type !== "exhaust") continue
+        const filter = normalizeFilter(ctx, a)
+        if (filter === SELF_REQUIRED) continue
+        for (let i = 0; i < (a.count as number); i++) {
+            const candidates = pickEnemyCandidates(state, opp, Infinity, () => true, srcColors, srcType, "exhaust", filter).filter( // 疲労状態も選べる（確定規則298行目）
+                (s) => !targets.includes(s.instanceId),
+            )
+            for (const c of candidates) if (!poolIds.includes(c.instanceId)) poolIds.push(c.instanceId)
+            let id = picked[pickIdx]
+            if (id !== undefined) pickIdx++
+            if (id === undefined) {
+                if (candidates.length === 0) {
+                    log(state, `${sourceName}の疲労付与：対象がいなかった。`)
+                    break
+                }
+                if (state.interactiveTargets && candidates.length >= 2) {
+                    const kinds = a.filter?.kinds
+                    const what = kinds !== undefined && kinds.length === 1 && kinds[0] === "ultimate" ? "アルティメット" : kinds?.includes("ultimate") ? "スピリット/アルティメット" : "スピリット"
+                    requestChoice(
+                        state,
+                        owner,
+                        `${sourceName}の疲労付与：疲労させる相手の${what}を選んでください`,
+                        candidates.map((s) => s.instanceId),
+                        false,
+                        { ...action, choosing: true, chosenIds: picked },
+                        self,
+                    )
+                    return
+                }
+                id = [...candidates].sort((a, b) => Number(a.isRested) - Number(b.isRested) || effectiveBp(state, opp, b) - effectiveBp(state, opp, a))[0]!.instanceId // 自動は回復状態を先に
+                picked.push(id)
+                pickIdx++
+            }
+            targets.push(id)
+        }
+    }
+    // 付与は疲労の適用より先に置く（同時なので、疲労で誘発する効果からも付与が見える）
+    for (const t of timedPicks) ctx.resolve(t.action, { targetInstanceId: t.id })
+    const passed = targets.length === 0
+        ? []
+        : gatePickedTargets(
+            ctx,
+            action,
+            targets,
+            poolIds,
+            (id) => findSpiritAny(state, id) ?? undefined,
+            attemptOf(ctx, "exhaust", "targeted"),
+            (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
+            () => false,
+        )
+    if (passed === null) return
+    for (const id of passed) {
+        const found = findSpiritAny(state, id)
+        if (!found || found.inst.isRested) continue
+        exhaustSpirit(state, found.pid, found.inst, exhaustCauseOf(ctx, "targeted"))
+        log(state, `${sourceName}：${getCard(found.inst.cardId).name}は疲労した。`)
+    }
+    for (const id of refreshPicks) {
+        const found = findSpiritAny(state, id)
+        if (!found) continue
+        const wasRested = found.inst.isRested
+        refreshSpirit(state, found.pid, found.inst, srcType)
+        log(state, wasRested ? `${sourceName}：${getCard(found.inst.cardId).name}は回復した。` : `${getCard(found.inst.cardId).name}はすでに回復している。`)
+    }
+}
+
 // 「Aして、B」＝同時に解決する（CONJUNCTION.md。BS04-108。2026-09-27 ユーザー確認）。
 // 対象はすべて解決の開始時に決め、1回の破壊にまとめる（片方の破壊時の誘発がもう片方の対象を変えないように）。
+// moveCards 召喚メンバーの simultaneous（BS39-X02【神軍】「手札とトラッシュにある…1枚ずつを…召喚できる」Q6285）。
+// 書けるのは from:"hand"|"trash"・dest:"summon"・count:1 の単一召喚（picks・alsoFrom・combineToEach・side・chooserIsTarget・pay なし）。
+// 各メンバーのカードを先に全部選び（optional なら枠ごとに「選ばない」も可）、選び終えてから startSummonBatch でまとめて同時召喚する。
+// 選択途中の経過は memberChosen（枠ごとの選んだインデックス配列、空配列は「選ばない」確定）と choosingMember で持ち、
+// 召喚実行キューは chosenIds（"<memberIdx>:<cardId>" の列）と memberChosen[0]（召喚済み cardId の列）で持つ
+const isSupportedSimultaneousMoveSummon = (a: EffectAction): a is MoveCardsSummonAction =>
+    a.type === "moveCards" &&
+    a.dest === "summon" &&
+    (a.from === "hand" || a.from === "trash") &&
+    a.count === 1 &&
+    a.picks === undefined &&
+    a.alsoFrom === undefined &&
+    a.combineToEach === undefined &&
+    a.side === undefined &&
+    a.chooserIsTarget !== true &&
+    a.pay === undefined
+
+const simultaneousMoveSummonHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
+    const { state, owner, self, sourceName, chosenCardIndex } = ctx
+    if (!action.actions.every(isSupportedSimultaneousMoveSummon)) {
+        log(state, `${sourceName}：同時に解決できない効果が含まれているため発揮しなかった。`)
+        return
+    }
+    const members = action.actions as MoveCardsSummonAction[]
+    const zoneOf = (from: "hand" | "trash"): string[] => (from === "hand" ? state.players[owner].hand : state.players[owner].trashCards)
+
+    // 召喚キュー実行中（chosenIds が立っている）
+    if (action.chosenIds !== undefined) {
+        const queue = action.chosenIds
+        const done = action.memberChosen?.[0] ?? []
+        if (queue.length === 0) {
+            recordMoved(state, done)
+            flushSummonBatch(state, owner)
+            return
+        }
+        const entry = queue[0]!
+        const sep = entry.indexOf(":")
+        const memberIdx = Number(entry.slice(0, sep))
+        const cardId = entry.slice(sep + 1)
+        const restQueue = queue.slice(1)
+        const m = members[memberIdx]!
+        const from = m.from as "hand" | "trash"
+        const zone = zoneOf(from)
+        const j = zone.indexOf(cardId)
+        if (j !== -1) {
+            const opts = {
+                surchargeBatch: true as const,
+                ...(m.skipOnSummon ? { skipOnSummon: true as const } : {}),
+                ...(m.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+                ...(m.summonedBy !== undefined ? { summonedBy: m.summonedBy } : {}),
+                ...(summonExhaustedAfterMods(state, owner, self, m.summonedBy, m.exhausted) ? { exhausted: true as const } : {}),
+            }
+            if (from === "hand") summonFreeFromHandIndex(state, owner, sourceName, j, m.skipTensho, opts)
+            else summonFreeFromTrashIndex(state, owner, sourceName, j, { ...opts, ...(m.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}) })
+        }
+        const { choosingMember: _cm, ...baseAction } = action
+        const next: Extract<EffectAction, { type: "simultaneous" }> = {
+            ...baseAction,
+            chosenIds: restQueue,
+            memberChosen: [j !== -1 ? [...done, cardId] : done],
+        }
+        if (state.winner) return
+        if (state.pendingChoice) pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: next }])
+        else ctx.resolve(next, { chosenCardIndex: undefined })
+        return
+    }
+
+    // 選択フェーズ：メンバーを順に確定する（choosingMember からの再開は chosenCardIndex 無しなら「選ばない」で確定）
+    const memberChosen: string[][] = (action.memberChosen ?? []).map((xs) => [...xs])
+    if (action.choosingMember !== undefined) {
+        memberChosen[action.choosingMember] = chosenCardIndex !== undefined ? [String(chosenCardIndex)] : []
+    }
+    const usedByZone: Record<"hand" | "trash", Set<number>> = { hand: new Set(), trash: new Set() }
+    for (let k = 0; k < memberChosen.length; k++) {
+        const from = members[k]!.from as "hand" | "trash"
+        for (const s of memberChosen[k] ?? []) usedByZone[from].add(Number(s))
+    }
+
+    while (memberChosen.length < members.length) {
+        const i = memberChosen.length
+        const m = members[i]!
+        const from = m.from as "hand" | "trash"
+        const zone = zoneOf(from)
+        const valid = moveCardCandidates(state, owner, m, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId).filter(
+            (j) => !usedByZone[from].has(j) && canPayFreeSummonSurcharge(state, owner, getCard(zone[j]!), 0, true),
+        )
+        if (valid.length === 0) {
+            memberChosen.push([])
+            continue
+        }
+        const optional = m.optional === true
+        if (state.interactiveTargets && (valid.length >= 2 || optional)) {
+            const zoneName = from === "hand" ? "手札" : "トラッシュ"
+            suspend(state, {
+                pid: owner,
+                kind: "card",
+                prompt: `${sourceName}：${zoneName}から召喚するカードを選んでください（${i + 1}/${members.length}枠目）`,
+                candidates: [],
+                cardZone: from,
+                cardOwner: owner,
+                cardIndices: valid,
+                optional,
+                ...(optional ? { resolveOnSkip: true as const } : {}),
+                action: { ...action, memberChosen, choosingMember: i },
+                selfInstanceId: self ? self.instanceId : null,
+            })
+            return
+        }
+        memberChosen.push([String(valid[0]!)])
+        usedByZone[from].add(valid[0]!)
+    }
+
+    const queue: string[] = []
+    for (let i = 0; i < members.length; i++) {
+        const idxStr = memberChosen[i]?.[0]
+        if (idxStr === undefined) continue
+        const from = members[i]!.from as "hand" | "trash"
+        const cardId = zoneOf(from)[Number(idxStr)]
+        if (cardId !== undefined) queue.push(`${i}:${cardId}`)
+    }
+    if (queue.length === 0) {
+        recordMoved(state, [])
+        log(state, `${sourceName}：対象がなかった。`)
+        return
+    }
+    delete state.summonSurchargePaid
+    if (queue.length >= 2) startSummonBatch(state)
+    const { choosingMember: _cm, ...baseAction } = action
+    ctx.resolve({ ...baseAction, chosenIds: queue, memberChosen: [[]] }, { chosenCardIndex: undefined })
+}
+
 // 「このスピリットと自分の〜1体を破壊することで」（BS13-004）の2体も同時（2026-10-02 ユーザー確認）。
-// 選ぶ分（destroy{side:"own"}）は持ち主が先に全部決め、途中経過は choosing／chosenIds で持ち回る
+// 選ぶ分（destroy{side:"own"}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:"only", count:数}）は持ち主が先に全部決め、
+// 途中経過は choosing／chosenIds で持ち回る。破壊待機には全部選び終えてからまとめて入れる（BS30-X07-4・BS30-006-1）
 const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
-    const { state, owner, self, sourceName } = ctx
-    const supported = (a: EffectAction): boolean =>
-        a.type === "destroy" && !a.nexus && (a.target === "self" || a.all === true || (a.side === "own" && typeof a.count === "number"))
+    const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
+    if (action.actions.some((a) => a.type === "moveCards")) {
+        simultaneousMoveSummonHandler(ctx, action)
+        return
+    }
+    if (action.actions.some((a) => a.type === "return" || (a.type === "if" && a.then.type === "return"))) {
+        simultaneousReturnHandler(ctx, action)
+        return
+    }
+    if (action.actions.some((a) => a.type === "exhaust")) {
+        simultaneousExhaustHandler(ctx, action)
+        return
+    }
+    // 書けるのは destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・
+    // 相手側を選ぶ destroy{count:数}（side 省略。BS30-X07-4）・相手のネクサスを選ぶ destroy{nexus:"only", count:数}（BS30-006-1）・
+    // if の then の destroyBrave（相手の合体ブレイヴ1つを選ぶ形。BS31-074-1）・
+    // if の then の destroy{nexus:"only", count:数}（条件つきで相手のネクサスを選ぶ形。BS31-006-1）・
+    // if の then の相手側を選ぶ destroy{count:数}（条件つきで相手のスピリット/アルティメットを選ぶ形。BS31-022-2・SD29-009-1・010-2）。
+    // それ以外は発揮しない（findBadSimultaneous・effectAction.ts の注記と同じ形にすること）
+    const supportedDestroyBrave = (a: EffectAction): boolean =>
+        a.type === "destroyBrave" && a.side === undefined && a.allHosts !== true && a.allBraves !== true && a.recordHost !== true
+    const supportedNexusDestroy = (a: EffectAction): boolean =>
+        a.type === "destroy" &&
+        a.nexus === "only" &&
+        a.side === undefined &&
+        typeof a.count === "number" &&
+        a.filter === undefined &&
+        a.eachFilter === undefined &&
+        a.countCounter === undefined &&
+        a.anySide !== true &&
+        a.chooserIsTarget !== true &&
+        a.upTo !== true &&
+        a.lowestCost !== true &&
+        a.highestCost !== true &&
+        a.highestCores !== true &&
+        a.kindSwitch === undefined &&
+        a.levelFilter === undefined
+    const supportedDestroyAll = (a: EffectAction): boolean =>
+        a.type === "destroy" && a.all === true && a.nexus === undefined
+    const supportedEnemyDestroy = (a: EffectAction): boolean =>
+        a.type === "destroy" &&
+        a.all !== true &&
+        a.nexus === undefined &&
+        a.side === undefined &&
+        typeof a.count === "number" &&
+        a.anySide !== true &&
+        a.eachFilter === undefined &&
+        a.countCounter === undefined &&
+        a.countPerOpponentTrashMagicColors !== true &&
+        a.chooserIsTarget !== true &&
+        a.upTo !== true &&
+        a.lowestCost !== true &&
+        a.highestCost !== true &&
+        a.highestCores !== true &&
+        a.kindSwitch === undefined
+    const supported = (a: EffectAction): boolean => {
+        if (a.type === "if") return a.else === undefined && (supportedDestroyBrave(a.then) || supportedNexusDestroy(a.then) || supportedDestroyAll(a.then) || supportedEnemyDestroy(a.then))
+        if (supportedDestroyBrave(a)) return true
+        if (a.type !== "destroy") return false
+        if (a.target === "self" || a.all === true || (a.side === "own" && typeof a.count === "number")) return a.nexus === undefined
+        if (a.nexus === "only") return supportedNexusDestroy(a)
+        return supportedEnemyDestroy(a)
+    }
     if (!action.actions.every(supported)) {
         log(state, `${sourceName}：同時に解決できない効果が含まれているため発揮しなかった。`)
         return
@@ -158,23 +861,25 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     const picked = [...(action.chosenIds ?? [])]
     if (action.choosing && ctx.targetInstanceId !== undefined && action.picked?.settled !== true) picked.push(ctx.targetInstanceId)
     const targets: { pid: PlayerId; instanceId: string }[] = []
-    const add = (pid: PlayerId, instanceId: string): void => {
-        if (!targets.some((x) => x.instanceId === instanceId)) targets.push({ pid, instanceId })
+    const nexusTargets: { pid: PlayerId; instanceId: string }[] = []
+    const braveTargets: { host: CardInstance; brave: CardInstance }[] = []
+    const memberDraws: { ids: string[]; hasOpponent: boolean; count: number }[] = []
+    const add = (pid: PlayerId, instanceId: string, bucket?: { ids: string[]; hasOpponent: boolean }): void => {
+        if (!targets.some((x) => x.instanceId === instanceId)) {
+            targets.push({ pid, instanceId })
+            if (bucket) {
+                bucket.ids.push(instanceId)
+                if (pid === opp) bucket.hasOpponent = true
+            }
+        }
     }
     if (self && action.actions.some((a) => a.type === "destroy" && a.target === "self")) add(findSpiritAny(state, self.instanceId)?.pid ?? owner, self.instanceId)
     let pickIdx = 0
-    for (const a of action.actions) {
-        if (a.type !== "destroy" || a.target === "self") continue
-        if (a.all) {
-            const list = destroyAllTargetList(ctx, a)
-            if (list === SELF_REQUIRED) continue
-            for (const t of list) add(t.pid, t.instanceId)
-            continue
-        }
-        const filter = normalizeFilter(ctx, a)
-        if (filter === SELF_REQUIRED) continue
-        for (let i = 0; i < (a.count as number); i++) {
-            const candidates = ownSideDestroyCandidates(state, owner, self?.instanceId, filter).filter((s) => !targets.some((x) => x.instanceId === s.instanceId))
+    // 相手のネクサスを選ぶ分（素のメンバーと if の then の両方）。全部選び終えてからまとめて破壊待機に入れる（BS30-006-1）。
+    // 選択待ちを立てたら true を返す
+    const pickNexuses = (count: number): boolean => {
+        for (let i = 0; i < count; i++) {
+            const candidates = targetableNexuses(state, opp, (n) => !isTrashWaiting(n) && !nexusTargets.some((x) => x.instanceId === n.instanceId))
             let id = picked[pickIdx++]
             if (id === undefined) {
                 if (candidates.length === 0) {
@@ -182,131 +887,208 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
                     break
                 }
                 if (state.interactiveTargets && candidates.length >= 2) {
-                    requestChoice(state, owner, `${sourceName}の破壊効果：破壊する自分のスピリットを選んでください`, candidates.map((s) => s.instanceId), false, { ...action, choosing: true, chosenIds: picked }, self)
-                    return
+                    requestChoice(
+                        state,
+                        owner,
+                        `${sourceName}の破壊効果：破壊する相手のネクサスを選んでください`,
+                        candidates.map((n) => n.instanceId),
+                        false,
+                        { ...action, choosing: true, chosenIds: picked },
+                        self,
+                    )
+                    return true
                 }
-                id = candidates.reduce((best, s) => (effectiveBp(state, owner, s) > effectiveBp(state, owner, best) ? s : best)).instanceId
+                // 非対話は destroyHandler のネクサス経路と同じく先頭
+                id = candidates[0]!.instanceId
+                picked.push(id)
             }
-            add(owner, id)
+            nexusTargets.push({ pid: opp, instanceId: id })
+        }
+        return false
+    }
+    // スピリット/アルティメットを選ぶ分（素のメンバーと if の then の両方）。まだ1体も破壊待機に
+    // 入れていない。前に選んだ体だけを候補から除き、全部選び終えてから1回の破壊待機にまとめる。
+    // 相手側は destroyHandler と同じく破壊待機の体を候補にしない（TIMING_CHART §1.5）。
+    // 選択待ちを立てたら true を返す
+    const pickDestroy = (a: Extract<EffectAction, { type: "destroy" }>, bucket?: { ids: string[]; hasOpponent: boolean }): boolean => {
+        const filter = normalizeFilter(ctx, a)
+        if (filter === SELF_REQUIRED) return false
+        const own = a.side === "own"
+        for (let i = 0; i < (a.count as number); i++) {
+            const candidates = (own
+                ? ownSideDestroyCandidates(state, owner, self?.instanceId, filter)
+                : pickEnemyCandidates(state, opp, Infinity, (s) => !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
+            ).filter((s) => !targets.some((x) => x.instanceId === s.instanceId))
+            let id = picked[pickIdx++]
+            if (id === undefined) {
+                if (candidates.length === 0) {
+                    log(state, `${sourceName}の破壊効果：対象がいなかった。`)
+                    break
+                }
+                if (state.interactiveTargets && candidates.length >= 2) {
+                    const kinds = a.filter?.kinds
+                    const what = kinds !== undefined && kinds.length === 1 && kinds[0] === "ultimate" ? "アルティメット" : "スピリット"
+                    requestChoice(
+                        state,
+                        owner,
+                        own ? `${sourceName}の破壊効果：破壊する自分のスピリットを選んでください` : `${sourceName}の破壊効果：破壊する相手の${what}を選んでください`,
+                        candidates.map((s) => s.instanceId),
+                        false,
+                        { ...action, choosing: true, chosenIds: picked },
+                        self,
+                    )
+                    return true
+                }
+                const pid = own ? owner : opp
+                id = candidates.reduce((best, s) => (effectiveBp(state, pid, s) > effectiveBp(state, pid, best) ? s : best)).instanceId
+                picked.push(id)
+            }
+            add(own ? owner : opp, id, bucket)
+        }
+        return false
+    }
+    const pickDestroyBrave = (db: Extract<EffectAction, { type: "destroyBrave" }>): boolean => {
+        if (db.side === "own") return false
+        const braveFilter = db.filter === undefined ? undefined : normalizeFilter(ctx, { filter: db.filter })
+        if (braveFilter === SELF_REQUIRED) return false
+        const hosts = destroyBraveHostCandidates(ctx, "targeted", braveFilter, undefined, db.hostKinds).filter((h) =>
+            destroyableBravesOfHost(ctx, h, "targeted", braveFilter, opp).some((b) => !braveTargets.some((x) => x.brave.instanceId === b.instanceId)),
+        )
+        let hostId = picked[pickIdx++]
+        if (hostId === undefined) {
+            if (hosts.length === 0) {
+                log(state, `${sourceName}：ブレイヴを破壊できる相手の合体スピリットがいなかった。`)
+                return false
+            }
+            if (state.interactiveTargets && hosts.length >= 2) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：ブレイヴを破壊する相手の合体スピリットを選んでください`,
+                    hosts.map((h) => h.instanceId),
+                    false,
+                    { ...action, choosing: true, chosenIds: picked },
+                    self,
+                )
+                return true
+            }
+            hostId = hosts[0]!.instanceId
+            picked.push(hostId)
+        }
+        const host = hosts.find((h) => h.instanceId === hostId)
+        if (!host) return false
+        const options = destroyableBravesOfHost(ctx, host, "targeted", braveFilter, opp).filter(
+            (b) => !braveTargets.some((x) => x.brave.instanceId === b.instanceId),
+        )
+        if (options.length === 0) return false
+        let brave: CardInstance | undefined
+        if (options.length === 1) {
+            brave = options[0]
+        } else {
+            let braveId = picked[pickIdx++]
+            if (braveId === undefined) {
+                if (state.interactiveTargets) {
+                    requestChoice(
+                        state,
+                        owner,
+                        `${sourceName}：破壊するブレイヴを選んでください`,
+                        options.map((b) => b.instanceId),
+                        false,
+                        { ...action, choosing: true, chosenIds: picked },
+                        self,
+                    )
+                    return true
+                }
+                braveId = options[0]!.instanceId
+                picked.push(braveId)
+            }
+            brave = options.find((b) => b.instanceId === braveId)
+        }
+        if (brave) braveTargets.push({ host, brave })
+        return false
+    }
+    for (const a of action.actions) {
+        if (a.type === "if") {
+            if (!ifCondMet(ctx, a.cond)) continue
+            if (a.then.type === "destroy") {
+                const bucket = a.then.drawPerDestroyed ? { ids: [] as string[], hasOpponent: false } : undefined
+                if (a.then.all === true) {
+                    const list = destroyAllTargetList(ctx, a.then)
+                    if (list !== SELF_REQUIRED) for (const t of list) add(t.pid, t.instanceId, bucket)
+                    if (bucket && a.then.drawPerDestroyed && bucket.ids.length > 0) memberDraws.push({ ...bucket, count: a.then.drawPerDestroyed })
+                    continue
+                }
+                if (a.then.nexus === "only" ? pickNexuses(a.then.count as number) : pickDestroy(a.then, bucket)) return
+                if (bucket && a.then.drawPerDestroyed && bucket.ids.length > 0) memberDraws.push({ ...bucket, count: a.then.drawPerDestroyed })
+                continue
+            }
+            if (a.then.type === "destroyBrave" && pickDestroyBrave(a.then)) return
+            continue
+        }
+        if (a.type === "destroyBrave") {
+            if (pickDestroyBrave(a)) return
+            continue
+        }
+        if (a.type !== "destroy" || a.target === "self") continue
+        if (a.nexus === "only") {
+            if (pickNexuses(a.count as number)) return
+            continue
+        }
+        const bucket = a.drawPerDestroyed ? { ids: [] as string[], hasOpponent: false } : undefined
+        if (a.all) {
+            const list = destroyAllTargetList(ctx, a)
+            if (list === SELF_REQUIRED) continue
+            for (const t of list) add(t.pid, t.instanceId, bucket)
+            if (bucket && a.drawPerDestroyed && bucket.ids.length > 0) memberDraws.push({ ...bucket, count: a.drawPerDestroyed })
+            continue
+        }
+        if (pickDestroy(a, bucket)) return
+        if (bucket && a.drawPerDestroyed && bucket.ids.length > 0) memberDraws.push({ ...bucket, count: a.drawPerDestroyed })
+    }
+    // 同時に指定された対象を1回の指定として扱う（TARGET_REDIRECT.md §3.2 C）。
+    // ネクサス破壊やブレイヴ切り離しより先に settleList を通す（【影武者】で付け替えたときはネクサス・ブレイヴも含めて付け替え先のみになる。Q962）
+    const { choosing: _choosing, ...baseAction } = action
+    const resumeAction: Extract<EffectAction, { type: "simultaneous" }> = { ...baseAction, chosenIds: picked }
+    const settled = settleList(ctx, resumeAction, targets, attemptOf(ctx, "destroy", "area"))
+    if (settled === null) return
+    const redirectedId = redirectedTargetId(ctx, action)
+    const redirected = redirectedId !== undefined
+    // ネクサスは destroyTargetList（スピリット／アルティメット用）の対象外なので、選んだ分をここでまとめて破壊待機に入れる。
+    // 付け替えが起きたときは対象が付け替え先のスピリットのみに変わっているのでネクサス・ブレイヴは破壊しない（Q962）
+    if (!redirected) {
+        const nexusScope = currentRecordScope(state)
+        for (const t of nexusTargets) {
+            const nexus = state.players[t.pid].field.nexuses.find((n) => n.instanceId === t.instanceId)
+            if (nexus !== undefined && destroyNexus(state, t.pid, t.instanceId, ctx.destroyContext)) {
+                recordMoved(state, [nexus.cardId], nexusScope)
+            }
         }
     }
-    // 同時に指定された対象を1回の指定として扱う（TARGET_REDIRECT.md §3.2 C）
-    const settled = settleList(ctx, action, targets, attemptOf(ctx, "destroy", "area"))
-    if (settled === null) return
-    destroyTargetList(ctx, settled)
+    const passedBraves: { host: CardInstance; brave: CardInstance }[] = []
+    if (!redirected) {
+        for (const bt of braveTargets) {
+            const passed = gateBraveTargets(ctx, opp, bt.host, [bt.brave], "destroy", "targeted", resumeAction)
+            if (passed === null) return
+            if (passed[0]) passedBraves.push({ host: bt.host, brave: passed[0] })
+        }
+    }
+    // 合体ブレイヴを先に切り離して同じ effectId の破壊待機に入れ、続けてホスト側を破壊待機に入れる
+    // （ホスト破壊時にブレイヴが残る選択を出さず、A・B 同時に解決させる）
+    if (passedBraves.length > 0) destroyCombinedBraves(state, opp, passedBraves, ctx.destroyContext)
+    // 【影武者】等で付け替えられたときは対象が付け替え先1体に置き換わるため、相手対象を持っていたメンバーの ids を差し替える
+    const memberDrawPerDestroyed = memberDraws.map((m) => ({
+        ids: redirectedId !== undefined && m.hasOpponent ? [redirectedId] : m.ids,
+        count: m.count,
+    }))
+    destroyTargetList(ctx, settled, memberDrawPerDestroyed.length > 0 ? { ...action, memberDrawPerDestroyed } : action)
 }
 
 // 【Re覚醒】覚醒モードを開く印（26系）。pendingChoiceを立てずログのみのno-op。
 // 覚醒そのものはクライアントが覚醒UIから GameAction "awaken" を個別に送る（2026-10-08ユーザー確認）
+// standard 版（26系）の語彙（types/standardAction.ts）
 const openAwakenModeHandler: ActionHandler<"openAwakenMode"> = (ctx) => {
     const { state, sourceName } = ctx
     log(state, `${sourceName}：覚醒モードを開いた。（覚醒は覚醒UIから個別に宣言してください）`)
-}
-
-// if の条件判定。ifHandler と、AI の「払って発揮するか」の判断（server/src/ai/legalMoves.ts）が共用する
-export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "if" }>["cond"]): boolean {
-    const { state, owner, self, srcType } = ctx
-    return cond === undefined
-        ? true
-        : "allOf" in cond
-        ? cond.allOf.every((c) => ifCondMet(ctx, c))
-        : "anyOf" in cond
-        ? cond.anyOf.some((c) => ifCondMet(ctx, c))
-        : "lastEmptied" in cond
-        ? lastEmptiedSpiritsOf(state) > 0
-        : "last" in cond
-        ? lastMovedOf(state).some((id) => matchesPick(id, cond.last, lastLeftCostOf(state, id)))
-        : "lastAll" in cond
-          ? lastMovedOf(state).length > 0 && lastMovedOf(state).every((id) => matchesPick(id, cond.lastAll, lastLeftCostOf(state, id))) // 0枚は不成立
-          : "ownAllHaveTeam" in cond
-          ? ownAllHaveTeam(state, owner, cond.ownAllHaveTeam)
-          : "ownAllHaveFamily" in cond
-          ? ownAllHaveFamily(state, owner, cond.ownAllHaveFamily)
-          : "ownTeamAtLeast" in cond
-          ? ownTeamAtLeast(state, owner, cond.ownTeamAtLeast)
-          : "soulCoreInReserve" in cond
-          ? soulCoreInReserve(state.players[owner])
-          : "ownKeishoExcludedTeamAtLeast" in cond
-          ? keishoExcludedTeamAtLeast(state, cond.ownKeishoExcludedTeamAtLeast)
-          : "ownAttackStepNow" in cond
-          ? state.phase === "attack" && state.turnPlayer === owner
-          : "keishoUsedForSummon" in cond
-          ? (state.keishoExcludedCardIds?.length ?? 0) > 0
-          : "selfBpAtLeast" in cond
-          ? self !== null && effectiveBp(state, owner, self) >= cond.selfBpAtLeast
-          : "summonPaidWithSoulCore" in cond
-          ? state.summonPaidWithSoulCore === true
-          : "soulCoreInTrash" in cond
-          ? state.players[owner].soulCore?.zone === "trash"
-          : "ownAllSpiritsHaveFamily" in cond
-          ? ownAllSpiritsHaveFamily(state, owner, cond.ownAllSpiritsHaveFamily, cond.costIn)
-          : "ownAllNexusesHaveFamily" in cond
-          ? ownAllNexusesHaveFamily(state, owner, cond.ownAllNexusesHaveFamily)
-          : "ownSpiritDestroyedByBattleThisTurn" in cond
-          ? state.ownSpiritDestroyedByBattleThisTurn?.[owner] === true
-          : "ownSpiritDestroyedThisTurn" in cond
-          ? state.ownSpiritDestroyedThisTurn?.[owner] === true
-          : "ownEffectDestroyedOwnSpirit" in cond
-          ? state.ownSpiritDestroyedByOwnEffectColors?.[owner]?.includes(cond.ownEffectDestroyedOwnSpirit.color) === true
-          : "ownEffectRemovedOpponentSpirit" in cond
-          ? cond.ownEffectRemovedOpponentSpirit.kinds.some((k) => state.oppSpiritRemovedByEffectThisTurn?.[owner]?.includes(cond.ownEffectRemovedOpponentSpirit.spiritMagicOnly ? `sm:${k}` : k) === true)
-          : "ownEffectDestroyedOwnOnDestroySpirit" in cond
-          ? state.ownSpiritWithOnDestroyDestroyedByOwnEffect?.[owner] === true
-          : "selfRested" in cond
-          ? self !== null && self.isRested === cond.selfRested
-          : "blockedAttacker" in cond
-          ? ((t, f) => t !== null && f !== SELF_REQUIRED && matchesTarget(state, t.pid, t.inst, f, self?.instanceId))(
-                state.battle?.attackerInstanceId && state.battle.blockerInstanceId === self?.instanceId ? findSpiritAny(state, state.battle.attackerInstanceId) : null,
-                normalizeFilter(ctx, { filter: cond.blockedAttacker }),
-            )
-          : "selfSymbolColor" in cond
-          ? self !== null && combinedSpiritSymbolColors(state, owner, self).includes(cond.selfSymbolColor)
-          : "selfBlocked" in cond
-          ? state.battle !== undefined && state.battle !== null && state.battle.attackerInstanceId === self?.instanceId && state.battle.blockerInstanceId !== null
-          : "opponentTurn" in cond
-          ? state.turnPlayer !== owner
-          : "opponentMainStepNow" in cond
-          ? state.phase === "main" && state.turnPlayer !== owner
-          : "opponentAttackStepNow" in cond
-          ? state.phase === "attack" && state.turnPlayer !== owner
-          : "magicUsedVia" in cond
-          ? state.magicUsedVia === cond.magicUsedVia
-          : "firstBlockOfTurn" in cond
-          ? state.blocksThisTurn === 1
-          : "firstBattleOfTurn" in cond
-          ? state.attacksThisTurn === 1
-          : "ownBurstSet" in cond
-          ? state.players[owner].burstSet === cond.ownBurstSet
-          : "ownLifeLostThisTurn" in cond
-          ? state.lifeLostThisTurn?.[owner] === true
-          : "opponentLifeNotLostThisTurn" in cond
-          ? state.lifeLostThisTurn?.[owner === "p1" ? "p2" : "p1"] !== true
-          : "ownMagicUsedThisTurn" in cond
-          ? (state.magicIdsUsedThisTurn?.[owner] ?? []).some((id) => matchesPick(id, cond.ownMagicUsedThisTurn))
-          : "selfNameIs" in cond
-          ? self !== null && matchesTarget(state, owner, self, { nameIs: cond.selfNameIs })
-          : "self" in cond
-          ? ((f) => self !== null && f !== SELF_REQUIRED && matchesTarget(state, owner, self, f, self.instanceId))(normalizeFilter(ctx, { filter: cond.self }))
-          : "uTriggerHitting" in cond
-          ? ((f) => f !== SELF_REQUIRED && uTriggerHittingNow(state, owner, f))(normalizeFilter(ctx, { filter: cond.uTriggerHitting }))
-          : "selfSummonedBy" in cond
-          ? self?.summonedBy === cond.selfSummonedBy
-          : "lastBuffed" in cond
-          ? ((t, f) => t !== null && f !== SELF_REQUIRED && matchesTarget(state, t.pid, t.inst, f, self?.instanceId))(
-                state.lastBpBuffTargetId !== undefined ? findSpiritAny(state, state.lastBpBuffTargetId) : null,
-                normalizeFilter(ctx, { filter: cond.lastBuffed }),
-            )
-          : "event" in cond
-          ? "destroyedColor" in cond.event
-              ? (state.burstEventColors ?? []).includes(cond.event.destroyedColor)
-              : ((t) => t !== undefined && effectiveBp(state, t.pid, t.inst) >= (cond.event as { targetBpAtLeast: number }).targetBpAtLeast)(
-                    ctx.targetInstanceId ? findSpiritAny(state, ctx.targetInstanceId) ?? undefined : undefined,
-                )
-          : self !== null && typeof cond.count === "object" && "ownColorSymbols" in cond.count && rensaIgnoresCondition(state, owner, self)
-        ? true // 【連鎖】の条件無視（SD11-X02【合体時】）：合体中のブレイヴが rensaIgnoreCondition を持つなら、シンボル条件を満た扱いにする
-        : ((n) => (cond.atLeast === undefined || n >= cond.atLeast) && (cond.atMost === undefined || n <= cond.atMost))(
-              countEffectCounter(state, owner, self, cond.count, srcType),
-          )
 }
 
 // 「〜とき／〜なら B（他のときは C）」。条件は解決する時点の盤面・記録で判定する
@@ -316,7 +1098,7 @@ const ifHandler: ActionHandler<"if"> = (ctx, action) => {
     const cond = action.cond
     // cond を省いた if は then を必ず解決する（oncePerTurn の枠だけを付けたいとき。BS22-X04）
     const met = ifCondMet(ctx, cond)
-    if (met && action.oncePerTurn !== undefined && self !== null && !claimOnce(state, owner, self, { id: action.oncePerTurn }, "triggeredUsedTurn")) {
+    if (met && action.oncePerTurn !== undefined && self !== null && !claimOnce(state, owner, self, { id: action.oncePerTurn, ...(action.onceScope ? { onceScope: action.onceScope } : {}) }, "triggeredUsedTurn")) {
         log(state, `${sourceName}：このターンはすでに使っている。`)
         return
     }
@@ -330,7 +1112,8 @@ const ifHandler: ActionHandler<"if"> = (ctx, action) => {
         ctx.resolve(branch)
         return
     }
-    const rensaColor = met && cond !== undefined && "count" in cond && typeof cond.count === "object" && "ownColorSymbols" in cond.count ? cond.count.ownColorSymbols : undefined
+    // ownColorSymbols は究極シンボル（"ultimate"）も数えられるが、【連鎖】が発揮したときの色は色シンボルのときだけ
+    const rensaColor = met && cond !== undefined && "count" in cond && typeof cond.count === "object" && "ownColorSymbols" in cond.count && cond.count.ownColorSymbols !== "ultimate" ? cond.count.ownColorSymbols : undefined
     // マジックは self が無く、「【連鎖】が発揮したとき」の誘発先も無い
     if (rensaColor !== undefined && self !== null) {
         ctx.resolve({ type: "sequence", actions: [markRensa(branch), { type: "rensaActivated", color: rensaColor, drawFrom: state.drawCount?.[owner] ?? 0 }] })
@@ -361,14 +1144,18 @@ const forceEndMainStepHandler: ActionHandler<"forceEndMainStep"> = (ctx, action)
 // バースト専用（docs/design/BURST.md）：発動中のバーストのカード自身をコストを支払わずに召喚する。
 // スピリット/ネクサスのみ（マジックには書かない。validate:cardsが検査する）。
 // **バースト発動の確認応答は self=null で解決される**ため、対象カードは state.players[owner].burst
-// から読む（burst は承認された時点でもまだ非公開のまま残っている＝この関数がここで空にする）
+// から読む（burst は承認された時点でもまだ非公開のまま残っている＝この関数がここで空にする）。
+// 【Uハンド】で手札から発動したバーストはスロットに無いので、解決中のバーストカード
+// （ctx.sourceCardId。宣言のカード）から読む。スロットは、そのカードが入っているときだけ空にする
 export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<EffectAction, { type: "summon"; from: "burst" }>): void {
     let action = action0
     const { state, owner, sourceName } = ctx
     const player = state.players[owner]
-    const cardId = player.burst
+    const cardId = ctx.sourceCardId ?? player.burst
+    // 記録の枠は開始時に控える（召喚時誘発が枠を変えても自分の枠に書く。#1343）
+    const scope = currentRecordScope(state)
     // 召喚できたときだけ記録を残す（続きを if{last} で止める。「この効果発揮後」）
-    recordMoved(state, [])
+    recordMoved(state, [], scope)
     if (cardId === null) {
         log(state, `${sourceName}：発動中のバーストが見つからなかった。`)
         return
@@ -379,9 +1166,16 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             log(state, `${sourceName}：${card.name}はコストを支払わなければ配置できない。`)
             return
         }
-        player.burst = null
-        player.burstSet = false
+        if (action.optional === true && !action.confirmed && state.interactiveTargets) {
+            requestActivationConfirm(state, owner, `${card.name}：コストを支払わずに配置しますか？`, { ...action, confirmed: true }, null, undefined, { sourceCardId: cardId })
+            return
+        }
+        if (player.burst === cardId) {
+            player.burst = null
+            player.burstSet = false
+        }
         const inst = createInstance(cardId, state.turn, 0)
+        action.keywordResolvedRecord?.arrivedInstanceIds.push(inst.instanceId)
         player.field.nexuses.push(inst)
         log(state, `${player.name}はバーストとして${card.name}を配置した。`)
         fireNexusDeployed(state, owner, inst)
@@ -395,10 +1189,35 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     // バーストの発動自体は止めず、召喚だけ不発にしてトラッシュへ送る（ブレイヴは対象外）
     const denial = summonDenial(state, { pid: owner, cardId, from: "burst", cause: "effect", viaBurstAction: true, mayCombine: true, ...(action.payCost ? { paid: true as const } : {}) })
     if (denial) {
-        player.burst = null
-        player.burstSet = false
+        if (player.burst === cardId) {
+            player.burst = null
+            player.burstSet = false
+        }
         player.trashCards.push(cardId)
+        action.keywordResolvedRecord?.trashedCardIds.push(cardId)
         log(state, `${sourceName}：${denial}：${card.name}をトラッシュへ置いた。`)
+        return
+    }
+    if (action.optional === true && !action.confirmed && state.interactiveTargets) {
+        const combineHostId = card.type === "brave" ? braveCombineCandidates(state, owner, cardId)[0] : undefined
+        const minMaintain = combineHostId !== undefined ? 0 : summonMinCores(state, owner, card)
+        if (action.tenshoDone !== true && hasBurstTensho(card) && burstTenshoTargets(state, owner, card).length === 0) {
+            log(state, `${sourceName}：【バースト転召】で、コアをボイドに置いた後も召喚できる自分のスピリットがいないため、${card.name}を召喚できなかった。`)
+            return
+        }
+        if (!action.payCost && !canPayFreeSummonSurcharge(state, owner, card, minMaintain, true)) {
+            log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
+            return
+        }
+        requestActivationConfirm(
+            state,
+            owner,
+            `${card.name}：${action.payCost ? "コストを支払って" : "コストを支払わずに"}召喚しますか？`,
+            { ...action, confirmed: true },
+            null,
+            undefined,
+            { sourceCardId: cardId },
+        )
         return
     }
     // 手順は「転召（対象のコアをボイドへ）→ 置くコアを選んで払う → 場に出す → 召喚時効果」（RESUME_STACK.md §6。2026-08-13 ユーザー確認）。
@@ -417,43 +1236,91 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
         const provisional = createInstance(cardId, state.turn, summonMinCores(state, owner, card))
         resolveTensho(state, owner, provisional, true, false, new Set(targets.map((t) => t.instanceId)))
         if (state.pendingChoice) {
-            pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, actorPid: owner, action: { ...action, tenshoDone: true } }])
+            pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: null, actorPid: owner, action: { ...action, tenshoDone: true } }])
             return
         }
         action = { ...action, tenshoDone: true }
     }
-    // 器BS16（P069/P070）：ブレイヴカードのバースト召喚は、合体条件を満たすホストが自分のフィールドに
-    // いれば**直接合体するように**召喚する（ダイレクトブレイヴ＝維持コア0。summonFreeFromHandIndexの
-    // braveTargetInstanceId経路と同じ考え方）。候補が無ければ通常どおりスピリット状態で召喚する。
-    // 候補が複数あっても選択UIは設けず先頭を自動選択する（バーストは確認1回で完結させる簡略化）
+    // ブレイヴカードのバースト召喚は、合体条件を満たすホストがいれば直接合体（ダイレクトブレイヴ＝
+    // 維持コア0）も選べる。対話ありでは他の効果召喚と同じく合体先を聞き、選ばなければスピリット状態で
+    // 召喚する（BRAVE.md §12.6。#1476。以前は候補の先頭へ自動合体する簡略化で、スピリット状態も
+    // 先頭以外の合体先も選べなかった）。非対話は従来どおり先頭へ自動合体する。
+    // 順序は任意確認・転召の後、置くコア／コストの選択の前（維持コアが合体かどうかで変わるため）。
+    // 選んだ合体先は action.combineChoice で運ぶ（後の選択待ちで再入しても失わない）
+    if (action.combineChoice === "asked") {
+        action = { ...action, combineChoice: resolveAskedBraveCombineChoice(state, owner, cardId, ctx.targetInstanceId) }
+    }
+    if (action.combineChoice === undefined) {
+        // 合体先選択の共通ゲート（#1476）。スピリット状態の維持コアが払えないときは、
+        // 合体が唯一の召喚の形なので選ばないを出さない
+        const canSpiritState =
+            action.payCost === true || canPayFreeSummonSurcharge(state, owner, card, summonMinCores(state, owner, card), true)
+        const asked = askBraveCombineChoice(state, owner, cardId, { ...action, combineChoice: "asked" }, ctx.self ? ctx.self.instanceId : null, { canSpiritState })
+        if (asked) {
+            if (state.pendingChoice) state.pendingChoice.sourceCardId = cardId
+            return
+        }
+    }
     const combineHostId =
-        card.type === "brave" ? braveCombineCandidates(state, owner, cardId)[0] : undefined
+        card.type !== "brave"
+            ? undefined
+            : action.combineChoice !== undefined
+              ? braveChoiceHostId(action.combineChoice)
+              : braveCombineCandidates(state, owner, cardId)[0]
     // placeCores が付いていれば、置くコアの選択待ちで payCost のコストと余分は払い済み（summonCores.ts）
     const maintain = combineHostId !== undefined ? 0 : action.placeCores ?? summonMinCores(state, owner, card)
     // payCost（BS15-004ハンゾウ・シノビ・ドラゴン）：通常の召喚コストも支払う（効果文に「コストを支払わずに」が
     // 無いカード）。バースト確認では paySources を渡せないため、支払い元はリザーブのみ（決定的簡略化）
     // payCost でなくても、相手の転召の祭壇などの余分は払う（2026-10-15）
     if (action.surchargePrepaid) state.summonSurchargePaid = owner
-    const fullCost = action.payCost ? effectiveCost(state, owner, card, false, [], false, false) : 0
+    const costAt = (n: number) => (action.payCost ? effectiveCost(state, owner, card, false, [], false, false, false, undefined, undefined, undefined, true, n) : 0)
+    let millDeckCount = action.millDeckCount ?? 0
+    if (action.payCost === true && action.placeCores === undefined && action.millDeckCount === undefined) {
+        const millRes = askSummonMillCount({
+            state,
+            pid: owner,
+            card,
+            costAt,
+            resume: action,
+            from: "other",
+            ...(combineHostId !== undefined ? { payableAt: (c: number) => normalReserveOf(player) >= c + summonVoidToll(state, card, owner) } : {}),
+        })
+        if (millRes.status === "suspended") return
+        if (millRes.status === "unpayable") {
+            log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
+            return
+        }
+        if (millRes.status === "done") millDeckCount = millRes.millDeckCount
+    }
+    const fullCost = costAt(millDeckCount)
     const cost = action.placeCores !== undefined ? 0 : fullCost
     const owed = action.payCost ? fullCost : surchargeOwed(state, owner, card, true)
     const surchargeOnly = !action.payCost && owed > 0
-    if (combineHostId === undefined && action.placeCores === undefined && askSummonCores(state, owner, card, owed, surchargeOnly ? { ...action, surchargePrepaid: true } : action, surchargeOnly)) return
-    if (action.payCost ? normalReserveOf(player) < maintain + cost + summonVoidToll(state, card) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true)) {
+    const resumeAction = millDeckCount > 0 || action.millDeckCount !== undefined ? { ...action, millDeckCount } : action
+    if (combineHostId === undefined && action.placeCores === undefined && askSummonCores(state, owner, card, owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly, false, action.optional === true)) return
+    if (action.payCost ? normalReserveOf(player) < maintain + cost + summonVoidToll(state, card, owner) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true)) {
         log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
         return
     }
     if (!action.payCost && action.placeCores === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true })) return
-    player.burst = null
-    player.burstSet = false
+    if (player.burst === cardId) {
+        player.burst = null
+        player.burstSet = false
+    }
     if (action.payCost) payVoidToll(state, owner, card)
-    const placedFromField = action.payCost ? 0 : payFreeSummonSurchargeKeeping(state, owner, card, true, maintain) ?? 0
-    player.reserve -= maintain + cost - placedFromField
+    const placeSoul = action.placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
+    const paid = action.payCost ? undefined : payFreeSummonSurchargeKeeping(state, owner, card, true, maintain - (placeSoul ? 1 : 0))
+    const placedFromField = paid?.placedFromField ?? 0
+    const soulMaintain = placeSoul || (paid?.soulMaintain ?? false)
+    player.reserve -= maintain + cost - placedFromField - (soulMaintain ? 1 : 0)
     player.trashCores += cost
-    const inst = createInstance(cardId, state.turn, maintain)
+    const inst = createSummoned(state, owner, cardId, maintain, "burst", undefined, action.exhausted, owner)
+    // immediate 節の召喚はキーワードの召喚ではないので arrived だけ書く（発生源から除く分。Q5952）
+    action.keywordResolvedRecord?.arrivedInstanceIds.push(inst.instanceId)
+    if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     const combineHost = combineHostId !== undefined ? findSpiritAny(state, combineHostId)?.inst : undefined
     if (combineHost !== undefined) {
-        attachBrave(state, owner, combineHost, inst)
+        attachBrave(state, owner, combineHost, inst, { summoned: true })
     } else {
         placeSummonedOnField(state, owner, inst)
     }
@@ -462,43 +1329,164 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
         `${player.name}はバーストとして${combineHost !== undefined ? `${getCard(combineHost.cardId).name}に合体させて` : ""}${card.name}を` +
             (action.payCost ? `コスト${fullCost}を支払って召喚した。` : "召喚した。"),
     )
-    if (state.pendingChoice) {
-        pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence" } }])
-    } else if (!state.winner) fireSummonSequence(state, owner, inst)
-    recordMoved(state, [cardId])
+    const seqFrame = { kind: "action" as const, selfInstanceId: inst.instanceId, action: { type: "summonSequence" as const } }
+    let fireSeqNow = false
+    if (action.then !== undefined && !state.winner && combineHost === undefined) {
+        // 「その後、〜をこのスピリットに置く」（BS34-X01-1）。手札からの効果召喚
+        // （summon.ts の opts.then）と同じ形で、召喚した個体を self として解決してから
+        // 召喚時の流れへ進む。合体・ネクサスのときは thenBuffSelf と同じく解決しない
+        const thenFrame = {
+            kind: "action" as const,
+            selfInstanceId: inst.instanceId,
+            actorPid: owner,
+            action: action.then,
+            sourceColors: card.colors,
+            sourceType: card.type,
+            sourceCardId: card.cardId,
+            sourceInstanceId: inst.instanceId,
+        }
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [thenFrame, seqFrame])
+        } else {
+            resolveAction(state, owner, inst, action.then, undefined, card.colors, card.type, undefined, undefined, card.cardId, undefined, undefined, inst.instanceId)
+            if (!state.winner) {
+                if (state.pendingChoice) pushResumeFrames(state, [seqFrame])
+                else fireSeqNow = true
+            }
+        }
+    } else if (state.pendingChoice) {
+        pushResumeFrames(state, [seqFrame])
+    } else if (!state.winner) {
+        fireSeqNow = true
+    }
+    recordMoved(state, [cardId], scope)
+    if (combineHost === undefined) recordTargets(state, [inst.instanceId], scope)
     // 「その後、このターンの間、このスピリットをBP+」（BS15-X01）
     if (action.thenBuffSelf !== undefined && !state.winner && combineHost === undefined) {
         recordBp(state, owner, inst, action.thenBuffSelf, "turn")
         log(state, `${card.name}はBP+${action.thenBuffSelf}（ターン終了時まで）。`)
     }
+    if (fireSeqNow) fireSummonSequence(state, owner, inst)
 }
 
-// バースト専用：自分の手札にあるバースト効果（kind:"burst"）を持つカード1枚をセットする。
+// バースト専用：自分の手札／手元にあるバースト効果（kind:"burst"）を持つカード1枚をセットする。
 // setBurst（GameAction）と異なりターン1回制限を受けない
 const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action) => {
-    const { state, owner, self, sourceName, chosenCardIndex } = ctx
+    const { state, owner, self, sourceName, chosenCardIndex, chosenOption } = ctx
     const player = state.players[owner]
+    const from = action.from ?? "hand"
+    const runThen = (): void => {
+        if (action.then === undefined || state.winner) return
+        if (state.pendingChoice) {
+            pushSameEffectContinuation(state, [{ kind: "action", actorPid: owner, selfInstanceId: self?.instanceId ?? null, action: action.then }])
+            return
+        }
+        ctx.resolve(action.then)
+    }
+    if (from === "handAndTegamoto") {
+        if (chosenOption !== undefined) {
+            const zone = chosenOption.startsWith("手札：") ? "hand" : "tegamoto"
+            const cardName = chosenOption.slice(3)
+            const pool = zone === "hand" ? player.hand : player.tegamoto
+            const idx = pool.findIndex((id) => getCard(id).name === cardName && getCard(id).effects.some((e) => e.kind === "burst"))
+            if (idx < 0) {
+                log(state, `${sourceName}：対象がいなかった。`)
+                return
+            }
+            const [cardId] = pool.splice(idx, 1)
+            if (cardId !== undefined) {
+                placeBurst(state, owner, cardId)
+                runThen()
+            }
+            return
+        }
+        const handCands = player.hand
+            .map((cardId, i) => ({ cardId, i, zone: "hand" as const }))
+            .filter(({ cardId }) => getCard(cardId).effects.some((e) => e.kind === "burst"))
+        const tegamotoCands = player.tegamoto
+            .map((cardId, i) => ({ cardId, i, zone: "tegamoto" as const }))
+            .filter(({ cardId }) => getCard(cardId).effects.some((e) => e.kind === "burst"))
+        const all = [...handCands, ...tegamotoCands]
+        if (all.length === 0) {
+            log(state, `${sourceName}：セットできるバースト持ちのカードが手札/手元になかった。`)
+            return
+        }
+        const onlyZone = handCands.length === 0 ? "tegamoto" : tegamotoCands.length === 0 ? "hand" : null
+        if (onlyZone !== null) {
+            const cands = onlyZone === "hand" ? handCands : tegamotoCands
+            const nextAction: Extract<EffectAction, { type: "setBurstFromHand" }> = {
+                type: "setBurstFromHand",
+                ...(onlyZone === "tegamoto" ? { from: "tegamoto" as const } : {}),
+                ...(action.then !== undefined ? { then: action.then } : {}),
+            }
+            if (action.ask === true) {
+                requestCardChoice(
+                    state, owner, `${sourceName}：セットするバーストを選んでください（セットしない場合はスキップ）`, onlyZone,
+                    cands.map((c) => c.i), true, nextAction, self, true,
+                )
+                return
+            }
+            if (tryInteractiveCardChoice(state, owner, self, `${sourceName}：セットするバーストを選んでください`, onlyZone, cands.map((c) => c.i), nextAction, null)) {
+                return
+            }
+        } else if (action.ask === true || state.interactiveTargets) {
+            const options = all.map(({ cardId, zone }) => `${zone === "hand" ? "手札" : "手元"}：${getCard(cardId).name}`)
+            const prompt = action.ask === true
+                ? `${sourceName}：セットするバーストを選んでください（セットしない場合はスキップ）`
+                : `${sourceName}：セットするバーストを選んでください`
+            const nextAction: Extract<EffectAction, { type: "setBurstFromHand" }> = {
+                type: "setBurstFromHand",
+                from: "handAndTegamoto",
+                ...(action.then !== undefined ? { then: action.then } : {}),
+            }
+            requestChoice(state, owner, prompt, [], action.ask === true, nextAction, self, "option", options)
+            return
+        }
+        // 非対話：コスト最大の1枚（決定的簡略化）
+        let best = all[0]!
+        for (const c of all) {
+            if (getCard(c.cardId).cost > getCard(best.cardId).cost) best = c
+        }
+        const pool = best.zone === "hand" ? player.hand : player.tegamoto
+        pool.splice(best.i, 1)
+        placeBurst(state, owner, best.cardId)
+        runThen()
+        return
+    }
+    const zone = from
+    const zoneCards = zone === "tegamoto" ? player.tegamoto : zone === "trash" ? player.trashCards : player.hand
+    const zoneLabel = zone === "tegamoto" ? "手元" : zone === "trash" ? "トラッシュ" : "手札"
+    const nextAction: Extract<EffectAction, { type: "setBurstFromHand" }> = {
+        type: "setBurstFromHand",
+        ...(zone !== "hand" ? { from: zone } : {}),
+        ...(action.pick !== undefined ? { pick: action.pick } : {}),
+        ...(action.then !== undefined ? { then: action.then } : {}),
+    }
     if (chosenCardIndex !== undefined) {
-        const cardId = player.hand[chosenCardIndex]
+        const cardId = zoneCards[chosenCardIndex]
         if (cardId === undefined) {
             log(state, `${sourceName}：対象がいなかった。`)
             return
         }
-        player.hand.splice(chosenCardIndex, 1)
+        zoneCards.splice(chosenCardIndex, 1)
         placeBurst(state, owner, cardId)
+        runThen()
         return
     }
-    const candidates = player.hand
+    const candidates = zoneCards
         .map((cardId, i) => ({ cardId, i }))
-        .filter(({ cardId }) => getCard(cardId).effects.some((e) => e.kind === "burst"))
+        .filter(({ cardId }) =>
+            getCard(cardId).effects.some((e) => e.kind === "burst") &&
+            matchesPick(cardId, action.pick, undefined, self?.cardId, state, owner),
+        )
     if (candidates.length === 0) {
-        log(state, `${sourceName}：セットできるバースト持ちのカードが手札になかった。`)
+        log(state, `${sourceName}：セットできるバースト持ちのカードが${zoneLabel}になかった。`)
         return
     }
     if (action.ask === true) {
         requestCardChoice(
-            state, owner, `${sourceName}：セットするバーストを選んでください（セットしない場合はスキップ）`, "hand",
-            candidates.map((c) => c.i), true, { type: "setBurstFromHand" }, self, true,
+            state, owner, `${sourceName}：セットするバーストを選んでください（セットしない場合はスキップ）`, zone,
+            candidates.map((c) => c.i), true, nextAction, self, true,
         )
         return
     }
@@ -508,9 +1496,9 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
             owner,
             self,
             `${sourceName}：セットするバーストを選んでください`,
-            "hand",
+            zone,
             candidates.map((c) => c.i),
-            { type: "setBurstFromHand" },
+            nextAction,
             null,
         )
     ) {
@@ -521,8 +1509,9 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
     for (const c of candidates) {
         if (getCard(c.cardId).cost > getCard(best.cardId).cost) best = c
     }
-    player.hand.splice(best.i, 1)
+    zoneCards.splice(best.i, 1)
     placeBurst(state, owner, best.cardId)
+    runThen()
 }
 
 
@@ -593,6 +1582,8 @@ const payNegateDecideHandler: ActionHandler<"payNegateDecide"> = (ctx, action) =
             `${action.sourceName}：${defender.name}は手札「${names}」を破棄し、${getCard(found.inst.cardId).name}は効果を受けなかった。`,
         )
         state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: true }
+        const onceSrc = action.once && findInstanceAnywhere(state, action.once.sourceInstanceId)
+        if (action.once && onceSrc) markOnceUsed(state, found.pid, onceSrc, { id: action.once.effectId }, "triggeredUsedTurn")
     } else {
         state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: false }
     }
@@ -618,7 +1609,8 @@ const burstMagicFreeOrThenPayHandler: ActionHandler<"burstMagicFreeOrThenPay"> =
     const resolveFree = (entry: ReturnType<typeof magicEntry>): void => {
         if (!entry) return
         announceBurstMagicEffect(state, owner, action.cardId, entry.timing as "main" | "flash")
-        resolveAction(state, owner, null, entry.action, undefined, magicEffectiveColors(state, owner, card), "magic", undefined, undefined, action.cardId)
+        // 経路は "burst"（バースト発動時の無償発揮。BS29-078 の if が ctx.usedVia で読む）
+        resolveAction(state, owner, null, entry.action, undefined, action.colorless ? [] : magicEffectiveColors(state, owner, card, true), "magic", undefined, undefined, action.cardId, undefined, undefined, undefined, "burst")
     }
     if (chosenOption === BURST_MAGIC_FREE_MAIN_LABEL) {
         resolveFree(magicEntry("main"))
@@ -631,16 +1623,26 @@ const burstMagicFreeOrThenPayHandler: ActionHandler<"burstMagicFreeOrThenPay"> =
     if (action.payTiming === undefined || action.payCost === undefined) return
     const entry = magicEntry(action.payTiming)
     if (entry) {
-        announceBurstMagicEffect(state, owner, action.cardId, action.payTiming)
-        payMagicCostThenResolve(state, owner, action.cardId, action.payCost, entry.action)
+        payMagicCostThenResolve(state, owner, action.cardId, action.payCost, entry.action, {
+            drawnSeed: action.drawn,
+            usedVia: "burst",
+            ...(action.colorless ? { colorless: true as const } : {}),
+            announceBurstMagicEffect: { pid: owner, cardId: action.cardId, timing: action.payTiming },
+        })
     }
 }
 
 const remainOnFieldSelfHandler: ActionHandler<"remainOnFieldSelf"> = (ctx, action) => {
     const { state, owner, self, sourceName } = ctx
     if (!self || !isTrashWaiting(self)) return
-    stayOnFieldRevived(state, owner, self, action.rested)
-    log(state, `${sourceName}は${action.rested ? "疲労" : "回復"}状態でフィールドに残った。`)
+    const rested = action.rested === "keep" ? self.isRested : action.rested
+    stayOnFieldRevived(state, owner, self, rested)
+    log(state, `${sourceName}は${rested ? "疲労" : "回復"}状態でフィールドに残った。`)
+}
+
+const suppressOpponentBurstHandler: ActionHandler<"suppressOpponentBurst"> = (ctx, action) => {
+    const suppress = action.cond === undefined || ifCondMet(ctx, action.cond)
+    ctx.resolve(action.action, suppress ? { suppressOpponentBurst: true } : undefined)
 }
 
 const handlers = {
@@ -650,7 +1652,20 @@ const handlers = {
     if: ifHandler,
     openAwakenMode: openAwakenModeHandler,
     rensaActivated: (ctx, action) => fireRensaActivated(ctx.state, ctx.owner, ctx.self, action.color, action.drawFrom),
+    // キーワードラベルを持つ起動効果の解決完了（doActivateAbility が末尾に積む）。不発では発揮していないので出さない
+    keywordActivatedInternal: (ctx, action) => {
+        if (ctx.state.effectFizzled) return
+        const inst = findInstanceAnywhere(ctx.state, action.source.instanceId) ?? action.source
+        // 発揮した個体が場を離れている場合（オンステージでデッキの下へ戻った等）は、
+        // 写しを extraSources で渡して「このスピリットが発揮したとき」の節だけ拾わせる（BSC23-013-3）
+        const leftField = findInstanceAnywhere(ctx.state, action.source.instanceId) === undefined
+        fireFieldEventTriggers(ctx.state, ctx.owner, "ownKeywordActivated", { pid: ctx.owner, inst }, undefined, undefined, undefined, {
+            keyword: action.keyword,
+            ...(leftField ? { extraSourcesSelfOnly: true as const } : {}),
+        }, leftField ? [inst] : undefined, keywordActivatedHandItems(ctx.state, ctx.owner, action.keyword))
+    },
     remainOnFieldSelf: remainOnFieldSelfHandler,
+    suppressOpponentBurst: suppressOpponentBurstHandler,
     forceEndMainStep: forceEndMainStepHandler,
     markUnblockableByIceWallColorThisTurn: markUnblockableByIceWallColorThisTurnHandler,
     setBurstFromHand: setBurstFromHandHandler,

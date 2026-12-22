@@ -15,6 +15,28 @@
     --warning: #f59e0b;
     --success: #10b981;
 
+    /* 対戦画面のボタン役割色（#864。pc-theme.css の arena / obsidian で上書きする） */
+    --t-gold: #D4A64A;
+    --t-gold-hover: #E3B860;
+    --t-gold-fg: #111411;
+    --t-btn-primary: #1E6F43;
+    --t-btn-primary-hover: #25824F;
+    --t-btn-primary-fg: #FFFFFF;
+    --t-btn-primary-border: #3BA56A;
+    --t-btn-attack: #B02E23;
+    --t-btn-attack-hover: #C93A2E;
+    --t-btn-attack-fg: #FFFFFF;
+    --t-btn-attack-border: #E06256;
+    --t-btn-danger: #2E1416;
+    --t-btn-danger-hover: #481D20;
+    --t-btn-danger-fg: #FFD6D2;
+    --t-btn-danger-fg-hover: #FFFFFF;
+    --t-btn-danger-border: #EF5350;
+    --t-btn-ghost: #1A1D24;
+    --t-btn-ghost-hover: #282D38;
+    --t-btn-ghost-fg: #F3F4F6;
+    --t-btn-ghost-border: #6B7280;
+
     --c-red: #ef4444;
     --c-purple: #a855f7;
     --c-green: #22c55e;
@@ -176,12 +198,36 @@ button:active {
     padding: 6px 0;
 }
 
-.lobby-rooms .lobby-room-name {
+.lobby-rooms .lobby-room-info {
     flex: 1;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.lobby-rooms .lobby-room-name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.lobby-rooms .lobby-room-cond {
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.lobby-rooms .lobby-room-reason {
+    font-size: 11.5px;
+    color: var(--warning);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.lobby-rooms li.lobby-room-blocked {
+    opacity: 0.55;
 }
 
 .lobby-section .lobby-rooms button {
@@ -293,6 +339,7 @@ button:active {
 #game:has(#player-area .targetable):not(:has(#opponent-area .targetable)) #center-info-area { justify-content: flex-end; }
 
 #center-info-area > :not(.hidden) {
+    flex-shrink: 0;
     max-width: 100%;
     box-sizing: border-box;
     background: rgba(20, 23, 30, 0.96);
@@ -328,27 +375,100 @@ button:active {
     cursor: pointer;
     transition: all 0.2s;
 }
-#action-buttons button:hover {
-    background: var(--accent);
+#action-buttons button:hover:not(:disabled) {
+    background: var(--t-btn-ghost-hover);
     transform: translateY(-2px);
 }
 #action-buttons button.hidden {
     display: none;
 }
 
+/* 対戦画面の共通 :disabled スタイル（#864） */
+#game button:disabled,
+#action-buttons button:disabled,
+#choice-options button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* ターン終了が「必ずアタック」で拒否される間の理由表示（#926）。ボタン直下の一言。
+   #action-buttons の縦並びに入り、PC・スマホ共通で効く */
+#end-turn-blocked-reason {
+    color: var(--danger);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    max-width: 220px;
+}
+
 #btn-pass.pulse {
     animation: pulse-btn 1.5s infinite;
 }
 @keyframes pulse-btn {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.6); }
-    50% { box-shadow: 0 0 0 8px rgba(59, 130, 246, 0); }
+    0%, 100% { box-shadow: 0 0 0 0 rgba(243, 244, 246, 0.35); }
+    50% { box-shadow: 0 0 0 6px rgba(243, 244, 246, 0); }
 }
 
-#btn-take-life {
-    background: var(--danger);
+/* 役割ごとのボタン色（#864） */
+#action-buttons #btn-confirm-pay,
+#choice-options button[data-btn-role="primary"] {
+    background: var(--t-btn-primary);
+    border: 1.5px solid var(--t-btn-primary-border);
+    color: var(--t-btn-primary-fg);
 }
-#btn-take-life:hover {
-    background: #f87171;
+#action-buttons #btn-confirm-pay:hover:not(:disabled),
+#choice-options button[data-btn-role="primary"]:hover:not(:disabled) {
+    background: var(--t-btn-primary-hover);
+}
+
+#action-buttons #btn-attack-phase,
+#action-buttons #btn-attack-player {
+    background: var(--t-btn-attack);
+    border: 1.5px solid var(--t-btn-attack-border);
+    color: var(--t-btn-attack-fg);
+}
+#action-buttons #btn-attack-phase:hover:not(:disabled),
+#action-buttons #btn-attack-player:hover:not(:disabled) {
+    background: var(--t-btn-attack-hover);
+}
+
+#action-buttons #btn-take-life,
+#btn-surrender {
+    background: var(--t-btn-danger);
+    border: 1.5px solid var(--t-btn-danger-border);
+    color: var(--t-btn-danger-fg);
+}
+#action-buttons #btn-take-life:hover:not(:disabled),
+#btn-surrender:hover:not(:disabled) {
+    background: var(--t-btn-danger-hover);
+    color: var(--t-btn-danger-fg-hover);
+}
+
+#action-buttons #btn-pass,
+#action-buttons #btn-end-turn,
+#action-buttons #btn-cancel-target,
+#action-buttons #btn-skip-choice,
+#choice-options button[data-btn-role="ghost"] {
+    background: var(--t-btn-ghost);
+    border: 1.5px solid var(--t-btn-ghost-border);
+    color: var(--t-btn-ghost-fg);
+}
+#action-buttons #btn-pass:hover:not(:disabled),
+#action-buttons #btn-end-turn:hover:not(:disabled),
+#action-buttons #btn-cancel-target:hover:not(:disabled),
+#action-buttons #btn-skip-choice:hover:not(:disabled),
+#choice-options button[data-btn-role="ghost"]:hover:not(:disabled) {
+    background: var(--t-btn-ghost-hover);
+}
+
+#btn-return-lobby {
+    background: var(--t-gold);
+    color: var(--t-gold-fg);
+    border: 1.5px solid var(--t-gold);
+}
+#btn-return-lobby:hover:not(:disabled) {
+    background: var(--t-gold-hover);
 }
 
 /* ---- 盤面 ---- */
@@ -359,7 +479,8 @@ button:active {
     flex-direction: column;
     /* 中央の帯からはみ出した通知を、盤面の下（自分の場）の上にも重ねて出すため切らない */
     overflow: visible;
-    transition: box-shadow 0.3s;
+    /* filter は決着後の暗転（.result-settling）用で、長さは renderer.ts の RESULT_OVERLAY_DELAY_MS と合わせる */
+    transition: box-shadow 0.3s, filter 1.2s ease;
 }
 
 #board.your-priority {
@@ -368,6 +489,11 @@ button:active {
 
 #board.opp-thinking {
     box-shadow: inset 0 0 0 2px rgba(156, 163, 175, 0.3), inset 0 0 20px rgba(156, 163, 175, 0.08);
+}
+
+/* 決着後、結果画面が出るまでの間に盤面をゆっくり暗くする（renderer.ts の scheduleResultOverlay が付ける） */
+#board.result-settling {
+    filter: brightness(0.55);
 }
 
 .player-area {
@@ -524,6 +650,27 @@ button:active {
 /* PC は場のカードを欄の真ん中に寄せる（左に詰めると右に大きく空きが残った。2026-11-25 ユーザー指示）。スマホは ui/spiritLayout.ts が段に分けて並べるので変えない */
 @media (min-width: 769px) {
     .spirit-zone, .nexus-zone { justify-content: center; }
+    /* 769px 以上（1024・legacy 含む）も1段のまま横スクロールし、上端基準＋上下余白固定で縦位置を動かさない（#1062） */
+    .spirit-zone {
+        flex-wrap: nowrap;
+        min-width: 0;
+        justify-content: safe center;
+        align-items: flex-start;
+        padding: 32px 12px 16px;
+        overflow: visible;
+        box-sizing: border-box;
+    }
+    /* 相手側（180度回転）はブレイヴの絵・重なり印が下へはみ出すため上下の余白を入れ替える（#1062） */
+    #opponent-area .spirit-zone {
+        padding: 16px 12px 32px;
+    }
+    .spirit-zone > .card { flex: 0 0 auto; }
+    .spirit-zone[data-pc-scroll="x"] {
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: thin;
+    }
+    .my-hand-area { min-height: 158px; }
 }
 
 /* バーストエリア（docs/design/BURST.md）。ネクサスゾーンと同じ行に横並びさせるための
@@ -884,8 +1031,43 @@ button:active {
     padding: 12px;
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px 6px;
     align-content: flex-start;
+    align-items: flex-start;
+}
+
+#trash-content .trash-card-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 68px;
+}
+
+#trash-content .trash-summon-btn {
+    width: 100%;
+    min-height: 26px;
+    padding: 2px 4px;
+    border-radius: 4px;
+    border: 1px solid var(--warning);
+    background: rgba(245, 158, 11, 0.22);
+    color: #fef3c7;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+}
+#trash-content .trash-summon-btn:hover {
+    background: rgba(245, 158, 11, 0.38);
+}
+
+.mat-trash.usable,
+#btn-toggle-trash.usable {
+    border-color: var(--warning);
+    box-shadow: 0 0 0 2px var(--warning), 0 0 12px rgba(245, 158, 11, 0.4);
+}
+#my-info .trash-n.usable {
+    color: var(--warning);
+    font-weight: 700;
 }
 
 #tegamoto-content {
@@ -991,7 +1173,7 @@ button:active {
     position: fixed;
     z-index: 1000;
     max-width: 340px;
-    max-height: 60vh;
+    max-height: calc(100vh - 16px);
     overflow-y: auto;
     padding: 12px;
     background: rgba(20, 22, 27, 0.95);
@@ -1005,6 +1187,65 @@ button:active {
     pointer-events: none;
     font-variant-numeric: tabular-nums;
     white-space: pre-wrap;
+}
+
+#effect-tooltip.interactive {
+    pointer-events: auto;
+}
+.tooltip-brave-section {
+    margin-bottom: 8px;
+    padding: 6px 8px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 6px;
+}
+.tooltip-brave-heading {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--warning);
+    margin-bottom: 4px;
+}
+.tooltip-brave-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.tooltip-brave-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    line-height: 1.3;
+}
+.tooltip-brave-row .brave-color-dot {
+    width: 8px;
+    height: 8px;
+}
+.tooltip-brave-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.tooltip-brave-actions {
+    display: inline-flex;
+    gap: 4px;
+    flex: none;
+}
+.tooltip-brave-btn {
+    padding: 1px 6px;
+    font-size: 10px;
+    line-height: 1.4;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 4px;
+    background: var(--bg-panel, #22252e);
+    color: #fff;
+    cursor: pointer;
+}
+.tooltip-brave-btn:hover {
+    background: var(--accent, #3b82f6);
+    border-color: var(--accent, #3b82f6);
 }
 
 #effect-tooltip .tooltip-name {
@@ -1069,13 +1310,13 @@ button:active {
 }
 
 .card.clickable:hover {
-    transform: translateY(-6px);
+    translate: 0 -6px;
     box-shadow: 0 8px 16px rgba(0, 0, 0, 0.5);
     border-color: #555;
 }
 
 .card.rested.clickable:hover {
-    transform: rotate(90deg) translateX(-6px);
+    translate: 0 -4px;
 }
 
 .card.usable {
@@ -1098,6 +1339,38 @@ button:active {
     filter: brightness(0.5) grayscale(30%);
     opacity: 0.6;
 }
+.card.block-locked {
+    filter: brightness(0.45) grayscale(40%);
+    opacity: 0.55;
+}
+.card.designated-blocker {
+    box-shadow: 0 0 0 2.5px #f97316, 0 0 14px rgba(249, 115, 22, 0.55);
+}
+.designated-blocker-badge {
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #ea580c;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1.2;
+    padding: 1px 5px;
+    border-radius: 4px;
+    white-space: nowrap;
+    z-index: 12;
+    pointer-events: none;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+}
+#choice-options .target-choice-note {
+    grid-column: 1 / -1;
+    font-size: 12px;
+    line-height: 1.35;
+    color: #e2e8f0;
+    text-align: center;
+    padding: 2px 4px;
+}
 /* バーストセットのボタンが乗っているカードは、カードの中身だけを暗くしてボタンは明るいまま（2026-11-17 ユーザー指摘：使えないマジックと一緒にボタンまで暗くて見づらい）。
    親に filter・opacity を掛けると子で打ち消せないので、掛ける先を子に移す */
 .card.unusable:has(> .burst-set-badge) { filter: none; opacity: 1; }
@@ -1114,9 +1387,32 @@ button:active {
     .card.targetable:not(.choice-selected) { animation: target-pulse 1.2s ease-in-out infinite; }
 }
 @keyframes target-pulse { 50% { outline-color: rgba(34, 211, 238, 0.35); } }
+.card.choice-selected, .spirit-zone .card.choice-selected,
 .card.targetable.choice-selected, .spirit-zone .card.targetable.choice-selected {
-    outline-color: #fff;
-    box-shadow: 0 0 14px rgba(255, 255, 255, 0.6);
+    outline: 3px solid var(--warning, #f59e0b);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #000, 0 0 14px rgba(245, 158, 11, 0.75);
+}
+/* 複数選択で既に選んだカードの右上角に置く「✓」の丸印（Lv・BP・コア数・コスト・シンボルに重ねず、白を含む全6色で埋もれないようにする） */
+.choice-selected-badge {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--warning, #f59e0b);
+    color: #000;
+    border: 2px solid #000;
+    font-size: 13px;
+    font-weight: 900;
+    line-height: 1;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+    pointer-events: none;
+    z-index: 11;
 }
 
 .card.awaken-target {
@@ -1199,6 +1495,73 @@ button:active {
    作らないため、負のz-indexは .spirit-zone の背景の下まで沈み、クリックもホバーも
    ゾーンに取られる（2026-09-02 に実際に踏んだ。DOM API の .click() は当たるので
    自動確認では気づけない）。重なりを持たせずホストへ密着させる形にしてある */
+/* 3つ以上合体したブレイヴを1枚の札にまとめ、カードの上の縁の外（相手は下の縁の外）に置き、カードの幅からはみ出さない（#985） */
+.brave-stack-badge {
+    position: absolute;
+    bottom: calc(100% + 10px);
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100% + 6px);
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 1px 4px;
+    border-radius: 9px;
+    background: rgba(15, 17, 23, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    z-index: 7;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+.brave-stack-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 1.5px;
+    flex: none;
+}
+.brave-color-dot {
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.55);
+    box-sizing: border-box;
+    flex: none;
+}
+.brave-color-dot.bg-dot-red { background: var(--c-red); }
+.brave-color-dot.bg-dot-purple { background: var(--c-purple); }
+.brave-color-dot.bg-dot-green { background: var(--c-green); }
+.brave-color-dot.bg-dot-white { background: var(--c-white); }
+.brave-color-dot.bg-dot-yellow { background: var(--c-yellow); }
+.brave-color-dot.bg-dot-blue { background: var(--c-blue); }
+.brave-stack-label { display: none; flex: none; }
+.brave-stack-count { flex: none; }
+/* 4〜6色のときは色の印を小さくしてカード幅に余裕を持って収める */
+.brave-stack-badge:is([data-colors="4"], [data-colors="5"], [data-colors="6"]) {
+    padding: 1px 3px;
+    gap: 1.5px;
+    font-size: 9px;
+}
+.brave-stack-badge:is([data-colors="4"], [data-colors="5"], [data-colors="6"]) .brave-stack-dots {
+    gap: 1px;
+}
+.brave-stack-badge:is([data-colors="4"], [data-colors="5"], [data-colors="6"]) .brave-color-dot {
+    width: 4px;
+    height: 4px;
+    border-width: 0.5px;
+}
+/* 疲労（90度回転）時は「×N」だけに縮め、回転してもカードの枠からはみ出さないようにする */
+.card.rested:not(.heavy-rested) > .brave-stack-badge .brave-stack-dots,
+.card.rested:not(.heavy-rested) > .brave-stack-badge .brave-stack-label {
+    display: none;
+}
+
 .brave-combined-box {
     position: absolute;
     left: 100%;
@@ -1334,11 +1697,173 @@ button:active {
 :root[data-frame="off"] .spirit-zone .card.has-art,
 :root[data-frame="off"] .brave-combined.has-brave-art { background: linear-gradient(#111, #111) padding-box; }
 
-/* ブレイヴがはみ出すぶんは並び全体の上に空ける（合体したスピリットだけを下げると、隣と段差になる） */
-:root[data-brave="art"] .spirit-zone:has(.has-brave-art) { padding-top: 32px; }
-:root[data-brave="full"] .spirit-zone:has(.has-brave-art) { padding-top: 40px; }
-/* 交換（§6.4.1）は分離の1段上に置く */
-.exchange-badge { bottom: 18px; }
+/* 交換（§6.4.1）・異魔神の左右入れ替え（Q576）は分離の1段上に置く */
+.exchange-badge, .swap-slot-badge { bottom: 18px; }
+
+/* 異魔神ブレイヴ：右に付いたスピリット（slot:"right"）はブレイヴを左上に振る（実物は異魔神が真ん中・左右にスピリット） */
+.card.has-brave-left > .brave-combined-box { left: auto; right: 100%; }
+.card.has-brave-left .brave-combined { border-radius: 6px 0 0 6px; box-shadow: -3px 4px 6px rgba(0, 0, 0, 0.35); }
+:root[data-brave="art"] .card.has-brave-left > .brave-combined-box:has(> .has-brave-art),
+:root[data-brave="full"] .card.has-brave-left > .brave-combined-box:has(> .has-brave-art) { left: auto; right: 50%; }
+/* 片方だけの異魔神は上への飛び出しを減らしカードに深く重ねる（通常のブレイヴは上の 50% / -30px のまま） */
+:root[data-brave="art"] .brave-combined-box.has-imajin-single:has(> .has-brave-art) { left: 35%; top: -15px; z-index: 2; }
+:root[data-brave="full"] .brave-combined-box.has-imajin-single:has(> .has-brave-art) { left: 35%; top: -20px; z-index: 2; }
+:root:is([data-brave="art"], [data-brave="full"]) .card.has-brave-left > .brave-combined-box.has-imajin-single:has(> .has-brave-art) { left: auto; right: 35%; }
+.spirit-zone .card.has-brave > .card-overlay { z-index: 3; }
+/* 片方だけに付いた異魔神はスピリットが疲労しても傾けない（通常のブレイヴは合体スピリットとして一緒に傾く）。
+   傾いたカードの上辺（ローカルの左辺）の付いた側に深く重ねてまっすぐ出し、Lv・BP・コストの丸は前面に残す（スマホは battle-mobile.css で別 UI として制御） */
+@media (min-width: 769px) {
+    .spirit-zone .card.rested:not(.heavy-rested) > .brave-combined-box.has-imajin-single {
+        left: -10px;
+        right: auto;
+        top: 0;
+        bottom: auto;
+        height: 90px;
+        transform-origin: 0 0;
+        transform: rotate(-90deg);
+        z-index: 2;
+    }
+    .spirit-zone .card.has-brave-left.rested:not(.heavy-rested) > .brave-combined-box.has-imajin-single {
+        top: 100%;
+        transform: rotate(-90deg) translateX(-100%);
+    }
+    :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .card.rested:not(.heavy-rested) > .brave-combined-box.has-imajin-single:has(> .has-brave-art) {
+        left: -16px;
+        right: auto;
+        top: 52%;
+        bottom: auto;
+        height: auto;
+        transform-origin: 0 0;
+        transform: rotate(-90deg);
+        z-index: 2;
+    }
+    :root[data-brave="full"] .spirit-zone .card.rested:not(.heavy-rested) > .brave-combined-box.has-imajin-single:has(> .has-brave-art) {
+        left: -22px;
+    }
+    :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .card.has-brave-left.rested:not(.heavy-rested) > .brave-combined-box.has-imajin-single:has(> .has-brave-art) {
+        top: 48%;
+        transform: rotate(-90deg) translateX(-100%);
+    }
+    .spirit-zone .card.rested.heavy-rested:not([data-side="opp"]) > .brave-combined-box.has-imajin-single {
+        transform: rotate(180deg);
+        z-index: 2;
+    }
+}
+/* 異魔神の枠ラベル（「左」「右」）。不採用ならこの1か所で display: none にして絵の角・帯の両方から消せる */
+.imajin-slot-label {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    z-index: 5;
+    pointer-events: none;
+    font-size: 9px;
+    line-height: 1;
+    font-weight: 700;
+    padding: 1px 3px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.78);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.45);
+}
+.card.has-brave-left .imajin-slot-label { right: auto; left: 2px; }
+/* 左右両方に合体中の異魔神：2体を隣り合わせに並べ、境目の上に小さなブレイヴの絵（.brave-art）を1枚だけ深くまたがせる（高さはカードと同じで揺らさない）。
+   .imajin-bridge は左ホストの中に入れることで、左ホストが疲労して stacking context を作ってもコストの丸（z-index:10）や Lv・BP（z-index:3）を常に絵より手前に出せる */
+.spirit-zone .imajin-group {
+    position: relative;
+    display: inline-flex;
+    flex-direction: row;
+    align-items: flex-start;
+    align-self: flex-start;
+    flex: 0 0 auto;
+    --imajin-gap: 40px;
+    gap: var(--imajin-gap);
+    margin-right: 22px;
+}
+:root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .imajin-group {
+    --imajin-gap: 40px;
+}
+.spirit-zone .imajin-group > .card {
+    margin-left: 0;
+    margin-right: 0;
+}
+.spirit-zone .imajin-group > .card > .card-overlay {
+    z-index: 3;
+}
+/* 疲労したホストは回転分だけ左右対称に広げ、片方・両方疲労でも2体が重ならず境目が中央に来るようにする。
+   左ホストは中の .imajin-bridge を薄くせず右ホストの絵より手前に出すため opacity:1 / z-index:2 とし、カード本体だけ 0.7 にする */
+.spirit-zone .imajin-group > .card.has-art.rested:not(.heavy-rested) {
+    margin-left: 17.5px;
+    margin-right: 17.5px;
+}
+.spirit-zone .imajin-group > .card.imajin-host-left.rested:not(.heavy-rested) {
+    z-index: 2;
+    opacity: 1;
+}
+.spirit-zone .imajin-group > .card.imajin-host-left.rested:not(.heavy-rested) > :not(.imajin-bridge) {
+    opacity: 0.7;
+}
+.spirit-zone .imajin-group > .card.imajin-host-right.rested:not(.heavy-rested) {
+    z-index: 1;
+}
+.spirit-zone .imajin-group > .card.imajin-host-left > .core-buttons {
+    left: -26px;
+    right: auto;
+}
+.imajin-host-left > .imajin-bridge {
+    position: absolute;
+    left: calc(100% + 3px + var(--imajin-gap) / 2);
+    right: auto;
+    top: 3px;
+    bottom: 3px;
+    transform: translateX(-50%);
+    width: 40px;
+    z-index: 2;
+    cursor: pointer;
+}
+.imajin-host-left > .imajin-bridge .brave-combined {
+    border-radius: 6px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.35);
+}
+:root:is([data-brave="art"], [data-brave="full"]) .imajin-host-left > .imajin-bridge:has(> .has-brave-art) {
+    left: calc(100% + 3px + var(--imajin-gap) / 2);
+    right: auto;
+    top: -16px;
+    bottom: auto;
+    width: 78px;
+    transform: translateX(-50%);
+    z-index: 2;
+}
+:root[data-brave="full"] .imajin-host-left > .imajin-bridge:has(> .has-brave-art) {
+    top: -20px;
+}
+@media (min-width: 769px) {
+    .spirit-zone .imajin-host-left.rested:not(.heavy-rested) > .imajin-bridge {
+        left: -20px;
+        right: auto;
+        top: calc(-3px - var(--imajin-gap) / 2);
+        bottom: auto;
+        width: 40px;
+        height: 125px;
+        transform-origin: 0 0;
+        transform: rotate(-90deg) translateX(-50%);
+    }
+    :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .imajin-host-left.rested:not(.heavy-rested) > .imajin-bridge:has(> .has-brave-art) {
+        left: -33.5px;
+        right: auto;
+        top: calc(-3px - var(--imajin-gap) / 2);
+        bottom: auto;
+        width: 78px;
+        height: auto;
+        transform-origin: 0 0;
+        transform: rotate(-90deg) translateX(-50%);
+    }
+    :root[data-brave="full"] .spirit-zone .imajin-host-left.rested:not(.heavy-rested) > .imajin-bridge:has(> .has-brave-art) {
+        left: -37.5px;
+    }
+}
+.imajin-host-left > .imajin-bridge:hover {
+    z-index: 26;
+}
 /* 合体・交換の移せる先。赤の targetable だと赤のスピリットの縁と見分けられないので、カードの色に無い水色の外枠にする */
 .spirit-zone .card.brave-dest {
     outline: 3px solid #4fd8ff;
@@ -1361,11 +1886,7 @@ button:active {
 .card-actions > button {
     position: static;
 }
-/* ボタンが出ているカードの下に、その行のぶんの隙間を空ける */
-.spirit-zone .card:has(> .card-actions),
-.nexus-zone .card:has(> .card-actions) {
-    margin-bottom: 28px;
-}
+/* 起動ボタン等はカードの下（top: 100%）に重ねて出し、ボタン有無でカード位置を動かさない */
 
 /* 合体（メインステップの任意合体。§6.4）。スピリット状態のブレイヴにだけ出る */
 .combine-badge {
@@ -1476,6 +1997,36 @@ button:active {
     border-color: var(--accent);
 }
 
+/* 疲労・重疲労のカードでもコア増減ボタンは画面に対して正位置・カードの右側に保つ（DOM はカードの子のままにしてホバーを維持） */
+.card.rested:not([data-side="opp"]):not(.heavy-rested) > .core-buttons {
+    top: -2px;
+    left: 0;
+    right: auto;
+    min-height: 0;
+    transform-origin: 0 0;
+    transform: rotate(-90deg);
+}
+.card.rested.heavy-rested:not([data-side="opp"]) > .core-buttons {
+    top: auto;
+    bottom: 0;
+    left: -26px;
+    right: auto;
+    min-height: 0;
+    transform: rotate(180deg);
+}
+.card[data-side="opp"].rested:not(.heavy-rested) > .core-buttons {
+    top: auto;
+    bottom: -2px;
+    right: 0;
+    left: auto;
+    min-height: 0;
+    transform-origin: 100% 100%;
+    transform: rotate(90deg);
+}
+.card.has-brave.rested > .core-buttons::before {
+    display: none;
+}
+
 /* ---- 手札 ---- */
 #hand {
     display: flex;
@@ -1494,7 +2045,8 @@ button:active {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    z-index: 100;
+    /* 演出の層（矢印の線など 950〜980）や操作ボタンより下にあり、勝敗の画面の上に線が出ていた（2026-12-03 ユーザー指摘） */
+    z-index: 1100;
 }
 
 #result-message {
@@ -1503,6 +2055,16 @@ button:active {
     letter-spacing: 2px;
     color: var(--warning);
     text-shadow: 0 4px 20px rgba(245, 158, 11, 0.6);
+}
+
+/* 決着の間を置いた経路では、結果画面は即時表示でなくフェードインさせる（renderer.ts が付ける） */
+#result-overlay.result-fade-in {
+    animation: result-overlay-fade-in 0.5s ease;
+}
+
+@keyframes result-overlay-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 #toast {
@@ -1578,9 +2140,17 @@ button:active {
        「どれと合体しているか」が空間だけで読めるようにする（2026-09-02 ユーザー指示） */
     margin-right: 66px;
 }
+/* 異魔神の右合体元（ブレイヴを左に出す）：余白も左へ振る（高さは不変） */
+.spirit-zone .card.has-brave.has-brave-left {
+    margin-right: 0;
+    margin-left: 66px;
+}
 /* コア増減ボタン（hover で出る）はブレイヴの外側へ逃がす */
 .card.has-brave .core-buttons {
     right: -68px;
+}
+.card.has-brave.has-brave-left .core-buttons {
+    right: -26px;
 }
 
 /* ネクサスは六角形 */
@@ -1601,14 +2171,14 @@ button:active {
     z-index: -1;
 }
 
-/* ホバー時の上書き（トークン用） */
+/* ホバー時の上書き（トークン用。transform を使うと相手の rotate(180deg) や疲労の rotate(±90deg) を打ち消してくるくる回るため translate を使う） */
 .spirit-zone .card.clickable:hover {
-    transform: translateY(-4px);
+    translate: 0 -4px;
     box-shadow: 0 8px 16px rgba(0,0,0,0.5);
 }
 
 .nexus-zone .card.clickable:hover {
-    transform: translateY(-4px);
+    translate: 0 -4px;
 }
 
 /* 状態バッジの上書き（トークン用） */
@@ -1628,6 +2198,57 @@ button:active {
     justify-content: flex-end;
     margin-top: 0;
     z-index: 10;
+}
+/* シンボル5つ以上：ふだんのシンボルと同じカードの縁の上に「代表シンボル×数」で置き、Lv・BP・コアに重ねない（#985） */
+.symbols.symbols-compact {
+    bottom: -6px;
+    right: -4px;
+    max-width: calc(100% + 6px);
+    box-sizing: border-box;
+    align-items: center;
+    gap: 1px;
+    padding: 1px 3px;
+    border-radius: 9px;
+    background: rgba(10, 12, 18, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+}
+.symbols.symbols-compact .sym-icon {
+    width: 12px;
+    height: 12px;
+    flex: none;
+}
+.symbols.symbols-compact .sym-count {
+    flex: none;
+}
+/* シンボル2つ以上：列が左へ伸びてコア数・Lv・BP に被るので、能力値の枠の下部にシンボル列ぶんの余白を空ける（#1283。5つ以上のまとめ表示も同じ） */
+.card.has-art.has-multi-symbols > .card-overlay {
+    padding-bottom: 15px;
+}
+.card[data-side="opp"].has-art.has-multi-symbols > .card-overlay {
+    padding-bottom: 2px;
+    padding-top: 15px;
+}
+/* 重疲労はカードが180度（相手は360度）回り、能力値の文字とシンボル列が同じ側に来る。
+   余白では小さい画面で文字がはみ出すので、シンボル列を反対の角へ逃がす（#1283） */
+.spirit-zone .card.has-multi-symbols.heavy-rested:not([data-side="opp"]) > .symbols {
+    top: -4px;
+    bottom: auto;
+}
+.spirit-zone .card[data-side="opp"].has-multi-symbols.heavy-rested > .symbols {
+    top: -4px;
+    left: -4px;
+    right: auto;
+    bottom: auto;
+}
+@media (min-width: 769px) {
+    .card.has-multi-symbols:not(.has-art) {
+        padding-bottom: 14px;
+    }
 }
 .sym-icon {
     position: relative;
@@ -1802,6 +2423,13 @@ button:active {
         height: 22px;
         font-size: 12px;
     }
+    .choice-selected-badge {
+        top: -5px;
+        right: -5px;
+        width: 17px;
+        height: 17px;
+        font-size: 11px;
+    }
     .player-info {
         font-size: 10px;
     }
@@ -1845,6 +2473,58 @@ button:active {
 }
 #choice-options button.needs-field-cores::before {
     content: "💠 ";
+}
+
+/* ---- 同時誘発の解決順（PendingChoice.triggerOrder）：絵・名前・効果文を並べた札 ---- */
+#choice-options .trigger-order-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    min-height: 44px;
+}
+#choice-options .trigger-order-thumb {
+    width: 64px;
+    flex: none;
+    border-radius: 3px;
+    display: block;
+}
+#choice-options .trigger-order-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+#choice-options .trigger-order-name {
+    font-weight: 700;
+}
+#choice-options .trigger-order-owner {
+    display: inline-block;
+    margin-right: 6px;
+    padding: 1px 7px;
+    border-radius: 2px;
+    background: #D4A64A;
+    color: #111411;
+    font-size: 11px;
+    font-weight: 900;
+    vertical-align: 1px;
+}
+#choice-options .trigger-order-owner.is-opp {
+    background: #7A8680;
+}
+#choice-options .trigger-order-target {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #F4D58D;
+}
+#choice-options .trigger-order-text {
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    /* 効果文は長くなりうるので4行ぶんの高さでスクロールさせる */
+    max-height: 5.6em;
+    overflow-y: auto;
 }
 
 /* ---- 増減式の選択（PendingChoice.stepper） ----
@@ -1892,8 +2572,11 @@ button:active {
     border: 1px solid #3a3f4e;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
 }
-/* 召喚・使用の途中（「対象選択をやめる」が出ている間）は、アタックステップへ・ターン終了を出さない（押す場面がない。スマホと同じ） */
-#game:has(#btn-cancel-target:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn) { display: none; }
+/* 召喚・使用の途中（「対象選択をやめる」または選択肢が出ている間）は、アタックステップへ・ターン終了を出さない（押す場面がない）。
+   スマホは battle-mobile.css 側で visibility: hidden にして操作ボタン欄の高さが縮まないようにする */
+@media (min-width: 769px) {
+    #game:has(#btn-cancel-target:not(.hidden), #choice-options:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn, #end-turn-blocked-reason) { display: none; }
+}
 /* 支払いの画面は背が高いので、右の列を上下中央でなく盤面の上端から並べ、入りきらなければ列の中でスクロールする（中央寄せだと「対象選択をやめる」が画面の上へはみ出した） */
 @media (min-width: 769px) {
     #action-buttons-container:has(#choice-options .pay-sheet) { top: 8px; transform: none; max-height: calc(100vh - 24px); overflow-y: auto; }
@@ -1902,19 +2585,60 @@ button:active {
 @media (min-width: 769px) {
     body:has(#choice-options .pay-sheet) :is(#reveal-panel, #mill-panel) { right: auto; left: 12px; }
 }
+#choice-options .pay-soul-slot { font-size: 12px; line-height: 1.4; padding: 5px 8px; border-radius: 6px; display: flex; align-items: flex-start; gap: 4px; }
+#choice-options .pay-soul-slot.warn { color: #ffe39b; background: rgba(234, 179, 8, 0.22); border: 1px solid rgba(234, 179, 8, 0.55); font-weight: 600; }
+#choice-options .pay-soul-slot.info { color: #cbd5e1; background: rgba(255, 255, 255, 0.06); }
+#choice-options .pay-soul-slot[hidden] { display: none; }
+#choice-options .pay-soul-chip { white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 100%; padding: 6px 10px; font-size: 12px; border: 1px solid #eab308; border-radius: 6px; background: rgba(234, 179, 8, 0.12); color: #fde68a; cursor: pointer; }
+#choice-options .pay-soul-chip.selected { background: #eab308; color: #111; font-weight: 700; }
+#choice-options .pay-soul-chip.selected.maintain { background: #10b981; border-color: #10b981; color: #111; }
+#choice-options .pay-summary { display: flex; flex-direction: column; gap: 3px; }
 #choice-options .pay-stage-title { font-weight: 700; }
 #choice-options .pay-meter { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+#choice-options .pay-meter.sub { font-size: 12px; color: #b8b8b8; }
+#choice-options .pay-meter.sub .pay-stage-title { font-weight: 500; }
+/* 支払いの欄のたたむ／広げる（#962）。PC は欄が右上で場を隠さないので出さない */
+#choice-options .pay-sheet .pay-sheet-toggle { display: none; margin-left: auto; flex: none; min-height: 36px; padding: 0 10px; }
 #choice-options .pay-boxes { letter-spacing: 2px; color: #7fd1ff; }
 #choice-options .pay-hint { color: #b8b8b8; font-size: 12px; }
 /* バーストのあとにコストを払って発揮するかの確認で、発揮する効果の中身（renderer.ts） */
 #choice-options .choice-effect-text { grid-column: 1 / -1; flex-basis: 100%; font-size: 12px; line-height: 1.5; color: var(--text-main); white-space: pre-wrap; text-align: left; padding: 4px 2px; }
+/* 手札のマジックを使う前の確認欄の見出し（カード名と軽減後コスト） */
+#choice-options .magic-confirm-head { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 2px; padding: 2px 2px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.14); text-align: left; }
+#choice-options .magic-confirm-name { font-size: 13px; font-weight: 700; color: var(--text-main); }
+#choice-options .magic-confirm-cost { font-size: 12px; color: #ffd97a; font-variant-numeric: tabular-nums; }
 #choice-options .pay-field-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 #choice-options .pay-field-row > button { flex: none; width: 32px; min-width: 0; padding: 4px 0; }
 #choice-options .pay-warn { color: #ffb347; font-size: 12px; }
 #choice-options .pay-levels,
-#choice-options .pay-tools,
 #choice-options .pay-nav { display: flex; flex-direction: column; gap: 6px; }
+#choice-options .pay-sub-nav { display: flex; flex-direction: row; gap: 6px; width: 100%; }
+#choice-options .pay-sub-nav > button { flex: 1 1 0; min-width: 0; }
+#choice-options .pay-tools { display: flex; flex-direction: row; gap: 6px; }
+#choice-options .pay-tools > button { flex: 1 1 0; min-width: 0; }
+#choice-options .pay-mill-deck { display: flex; flex-direction: column; gap: 4px; }
+#choice-options .pay-mill-label { font-size: 12px; color: #cbd5e1; }
+#choice-options .pay-mill-row { display: flex; flex-direction: row; gap: 6px; width: 100%; }
+#choice-options .pay-mill-row > button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 4px 2px; font-size: 12px; }
 #choice-options .pay-sheet button.selected { border-color: #7fd1ff; box-shadow: 0 0 0 1px #7fd1ff inset; }
+#my-info [data-reserve="self"] { position: relative; }
+#mat-reserve-self.pay-source-active,
+#my-info [data-reserve="self"].pay-source-active { outline: 2px solid var(--accent); outline-offset: -1px; }
+.pay-take-badge {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.3;
+    pointer-events: none;
+    z-index: 6;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
 
 /* ---- ネクサスのコア移動ボタン ----
    ネクサスは clip-path で六角形に切り抜くため、カード要素の子に置いたボタンは
@@ -1923,8 +2647,12 @@ button:active {
 .nexus-slot {
     position: relative;
     display: inline-flex;
-    /* ボタンが右へはみ出すぶんの余白。隣のネクサスに重ねてクリックを奪わないようにする */
-    margin-right: 22px;
+}
+/* ボタンが右へはみ出すぶんの間は、包み（メインステップの自分のネクサスだけに付く）の余白でなく欄の gap で取る。
+   余白で取ると、メインとアタックで包みの有無が変わり、ネクサスの間が詰まったり開いたりして動いた（2026-12-04 ユーザー指摘）。
+   スマホは包みを使わない（ボタンは別の欄に出す）ので変えない */
+@media (min-width: 769px) {
+    .nexus-zone { column-gap: 34px; }
 }
 .nexus-slot .core-buttons {
     opacity: 0;
@@ -2210,13 +2938,13 @@ button:active {
     margin-right: 40px;
 }
 .spirit-zone .card.rested.clickable:hover {
-    transform: rotate(90deg) translateX(-4px);
+    translate: 0 -4px;
 }
 
 /* ---- 重疲労（26系）は逆さ＝180度 ----
    疲労の90度より後に書いて上書きする。縦長のまま回るので余白は足さず、能力値の枠は逆回転で正位置に戻す */
 .card.rested.heavy-rested { transform: rotate(180deg); }
-.card.rested.heavy-rested.clickable:hover { transform: rotate(180deg) translateY(6px); }
+.card.rested.heavy-rested.clickable:hover { translate: 0 -4px; }
 .spirit-zone .card.has-art.rested.heavy-rested { margin-left: 0; margin-right: 0; }
 .spirit-zone .card.has-art.rested.heavy-rested > .card-overlay {
     top: 50%;
@@ -2336,6 +3064,16 @@ button:active {
     filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
     z-index: 6;
 }
+/* スピリットの印は、Lv・BP・コアの文字とブレイヴに重ならない所へ、カードの向きごとに置く（2026-12-13）。
+   文字は向きに関係なく正位置なので、カードの枠を基準にした1つの位置では、相手・疲労・重疲労で文字に重なった。
+   見た目の位置（自分と相手で点対称）：自分＝Lv の左／相手＝Lv の右、疲労は自分＝左上／相手＝右下、重疲労は自分と相手が入れ替わる */
+.spirit-zone .card.rested:not(.heavy-rested) > .soul-core-badge { bottom: 0; }
+/* スマホは縦向きなら 34px のままで重ならない */
+@media (min-width: 769px) {
+    .spirit-zone .card[data-side="opp"]:not(.rested) > .soul-core-badge,
+    .spirit-zone .card.heavy-rested:not([data-side="opp"]) > .soul-core-badge { bottom: -4px; }
+    .spirit-zone .card.rested:not(.heavy-rested) > .soul-core-badge { left: -3px; }
+}
 /* 支払いUIの[ソウルコア]の使い方3択（使わない/コスト/維持コア）の選択中ボタン */
 #targeting-info button.souluse-selected {
     border: 2px solid var(--accent);
@@ -2371,11 +3109,22 @@ button:active {
     border-color: #10b981;
     color: #000;
 }
+.mat-soul-pay-badge {
+    top: auto;
+    bottom: 2px;
+    right: 2px;
+}
 
-/* info パネルの[ソウルコア]所在項目のインライン画像 */
+/* info パネル・カード上・リザーブ・トラッシュの[ソウルコア]インライン画像 */
 .soul-core-inline {
     height: 12px;
     vertical-align: -1px;
+}
+/* PC はリザーブ・ライフのコアの並びにソウルコアが入るので、数の横の印と通常コア数表示はスマホだけ */
+.mat-n-normal { display: none; }
+@media (min-width: 769px) { .mat-head-soul { display: none; } }
+.card .cores .soul-core-inline {
+    margin-left: 2px;
 }
 
 .soul-swap-badge {
@@ -2497,34 +3246,39 @@ body:has(#notice-banner:not(.hidden)) {
     cursor: pointer;
     animation: event-detail-in 180ms ease-out;
 }
-#effect-notice { display: flex; gap: 12px; align-items: flex-start; }
-.effect-notice-art { flex: none; width: 120px; aspect-ratio: 675 / 983; border-radius: 6px; }
+#effect-notice { display: flex; gap: 12px; align-items: flex-start; flex-shrink: 0; }
+.effect-notice-art { flex: none; width: 100px; height: auto; aspect-ratio: 675 / 983; object-fit: contain; border-radius: 6px; display: block; }
 .effect-notice-text { min-width: 0; flex: 1; }
 #effect-notice.effect-mine { border-color: #4fb3d9; }
 #effect-notice.effect-opp { border-color: #e0524a; }
-.effect-notice-title { font-size: 14px; font-weight: 700; }
+.effect-notice-title { font-size: 14px; font-weight: 700; line-height: 1.35; }
 .effect-notice-body {
-    margin-top: 2px;
+    margin-top: 4px;
     font-size: 12px;
-    line-height: 1.45;
+    line-height: 1.48;
     color: var(--text-muted);
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    overflow: hidden;
+    max-height: 9.5em;
+    overflow-y: auto;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 @media (max-width: 700px) {
     #effect-notice { padding: 4px 8px; gap: 8px; }
     .effect-notice-art { width: 56px; }
     .effect-notice-title { font-size: 13px; }
-    .effect-notice-body { -webkit-line-clamp: 2; font-size: 11px; }
+    .effect-notice-body { max-height: 6.5em; font-size: 11px; }
 }
 /* 発揮した内容（ログの行）を出しているときは、効果文より目立たせる */
 #effect-notice.effect-result .effect-notice-body { color: var(--text-main); }
 .card.effect-source { outline: 3px solid #f5c542; outline-offset: 2px; box-shadow: 0 0 16px 4px rgba(245, 197, 66, 0.7); }
 
 /* 場を離れたカードの写し（消滅・破壊・手札/デッキへ戻る） */
+/* --base は写し元の回転（renderer.ts の placeCopy が入れる） */
+.leave-ghost, .shatter-piece { --base: rotate(0deg); }
+/* 演出の番まで元の欄の中に残す仮カード（#1029。クリックだけ無効化し、見た目と並びは元のカードのまま） */
+.leave-hold {
+    pointer-events: none;
+}
 .leave-ghost {
     position: fixed;
     margin: 0;
@@ -2553,18 +3307,18 @@ body:has(#notice-banner:not(.hidden)) {
 .leave-ghost.leave-destroy::after { content: ""; }
 .leave-ghost.leave-bounce::after { content: "戻る"; }
 @keyframes leave-vanish {
-    0% { opacity: 1; filter: none; transform: none; }
-    100% { opacity: 0; filter: grayscale(1) blur(3px); transform: translateY(-14px) scale(0.9); }
+    0% { opacity: 1; filter: none; transform: var(--base); }
+    100% { opacity: 0; filter: grayscale(1) blur(3px); transform: translateY(-14px) scale(0.9) var(--base); }
 }
 @keyframes leave-destroy {
-    0% { opacity: 1; filter: none; transform: none; }
-    20% { filter: brightness(1.8) saturate(2) hue-rotate(-20deg); transform: translateX(-4px); }
-    40% { transform: translateX(4px); }
-    100% { opacity: 0; filter: grayscale(1); transform: scale(0.85) rotate(-4deg); }
+    0% { opacity: 1; filter: none; transform: var(--base); }
+    20% { filter: brightness(1.8) saturate(2) hue-rotate(-20deg); transform: translateX(-4px) var(--base); }
+    40% { transform: translateX(4px) var(--base); }
+    100% { opacity: 0; filter: grayscale(1); transform: scale(0.85) rotate(-4deg) var(--base); }
 }
 @keyframes leave-bounce {
-    0% { opacity: 1; transform: none; }
-    100% { opacity: 0; transform: translateY(-30px) scale(0.9); }
+    0% { opacity: 1; transform: var(--base); }
+    100% { opacity: 0; transform: translateY(-30px) scale(0.9) var(--base); }
 }
 
 /* 消えている途中のカードの場所（詰めない） */
@@ -2670,9 +3424,9 @@ body:has(#notice-banner:not(.hidden)) {
     animation: shatter-fly 950ms cubic-bezier(0.2, 0.6, 0.4, 1) forwards;
 }
 @keyframes shatter-fly {
-    0% { transform: none; opacity: 1; filter: brightness(1.6); }
+    0% { transform: var(--base); opacity: 1; filter: brightness(1.6); }
     15% { filter: brightness(1.1); }
-    100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(0.7); opacity: 0; }
+    100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(0.7) var(--base); opacity: 0; }
 }
 .destroy-burst {
     position: fixed;
@@ -2693,17 +3447,79 @@ body:has(#notice-banner:not(.hidden)) {
 /* ---- 相手のカードは相手の側を向ける ----
    向きは持ち主（data-side）だけで決める。画像が読めたか（.has-art）には依存させない：
    依存させると、画像が読めた瞬間に向きが変わって回転して見える。
-   疲労は自分と逆の左へ90度、重疲労は自分の逆さを反転するので正位置になる */
+   疲労は 180deg から +90deg（270deg）、重疲労はさらに +90deg（360deg）にして補間で 270 度回らないようにする */
 .card[data-side="opp"] { transform: rotate(180deg); }
-.card[data-side="opp"].rested { transform: rotate(-90deg); }
-.card[data-side="opp"].rested.heavy-rested { transform: none; }
+.card[data-side="opp"].rested { transform: rotate(270deg); }
+.card[data-side="opp"].rested.heavy-rested { transform: rotate(360deg); }
 .spirit-zone .card[data-side="opp"].has-art.rested { margin-left: 40px; margin-right: 18px; }
 .spirit-zone .card[data-side="opp"].has-art.rested.heavy-rested { margin-left: 0; margin-right: 0; }
 
-/* 画像なし（文字表示）は、並びを逆にして各要素を逆回転し、文字を正位置に戻す。疲労中は自分側と同じく回したまま */
+/* 画像なし（文字表示）は、並びを逆にして各要素を逆回転し、文字を正位置に戻す */
 .card[data-side="opp"]:not(.has-art):not(.rested) { flex-direction: column-reverse; }
 .card[data-side="opp"]:not(.has-art):not(.rested) > *:not(.card-art),
 .card[data-side="opp"]:not(.has-art):not(.rested) > .card-overlay > * { transform: rotate(180deg); }
+
+/* 疲労時（90度／-90度回転）は画像あり・画像なし問わず、カード本体は横向きのまま中身の文字・コスト・シンボルを正位置へ揃える */
+.card.rested:not(.has-art) > .card-overlay {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+.card.rested:not([data-side="opp"]):not(.heavy-rested) > .cost-badge,
+.card.rested:not([data-side="opp"]):not(.heavy-rested) > .symbols,
+.card.rested:not([data-side="opp"]):not(.heavy-rested):not(.has-art) > .card-overlay,
+.card.rested:not([data-side="opp"]):not(.heavy-rested):not(.has-art) > .name {
+    transform: rotate(-90deg);
+}
+.card[data-side="opp"].rested:not(.heavy-rested) > .cost-badge,
+.card[data-side="opp"].rested:not(.heavy-rested) > .symbols,
+.card[data-side="opp"].rested:not(.heavy-rested):not(.has-art) > .card-overlay,
+.card[data-side="opp"].rested:not(.heavy-rested):not(.has-art) > .name {
+    transform: rotate(90deg);
+}
+/* 重疲労時（自分180度回転）のコスト・シンボル・文字も正位置へ揃える */
+.card.rested.heavy-rested:not([data-side="opp"]) > .cost-badge,
+.card.rested.heavy-rested:not([data-side="opp"]) > .symbols,
+.card.rested.heavy-rested:not([data-side="opp"]):not(.has-art) > .card-overlay,
+.card.rested.heavy-rested:not([data-side="opp"]):not(.has-art) > .name {
+    transform: rotate(180deg);
+}
+/* 複数選択の「✓」丸印・3つ以上合体の札・5つ以上シンボルのまとめ表示は相手カード（180度回転）・疲労（±90度回転）でも正位置を保つ */
+.card[data-side="opp"]:not(.rested) > .choice-selected-badge,
+.card[data-side="opp"]:not(.has-art):not(.rested) > .choice-selected-badge,
+.card[data-side="opp"]:not(.rested) > .symbols.symbols-compact { transform: rotate(180deg); }
+.card.rested:not([data-side="opp"]):not(.heavy-rested) > .choice-selected-badge { transform: rotate(-90deg); }
+.card[data-side="opp"].rested:not(.heavy-rested) > .choice-selected-badge { transform: rotate(90deg); }
+.card.rested.heavy-rested:not([data-side="opp"]) > .choice-selected-badge { transform: rotate(180deg); }
+.card[data-side="opp"]:not(.rested) > .brave-stack-badge,
+.card[data-side="opp"]:not(.has-art):not(.rested) > .brave-stack-badge { transform: translateX(-50%) rotate(180deg); }
+.card.rested:not([data-side="opp"]):not(.heavy-rested) > .brave-stack-badge { transform: translateX(-50%) rotate(-90deg); }
+.card[data-side="opp"].rested:not(.heavy-rested) > .brave-stack-badge { transform: translateX(-50%) rotate(90deg); }
+.card.rested.heavy-rested:not([data-side="opp"]) > .brave-stack-badge { transform: translateX(-50%) rotate(180deg); }
+/* ブロック指定／連刃1体目／指定済の印も、相手（180度）・疲労（±90度）・重疲労（180度）で見た目の上端中央に横書き正位置で寄せる */
+.card[data-side="opp"]:not(.rested) > .designated-blocker-badge,
+.card[data-side="opp"]:not(.has-art):not(.rested) > .designated-blocker-badge,
+.card.rested.heavy-rested:not([data-side="opp"]) > .designated-blocker-badge {
+    top: auto;
+    bottom: -6px;
+    left: 50%;
+    transform: translateX(-50%) rotate(180deg);
+}
+.card.rested:not([data-side="opp"]):not(.heavy-rested) > .designated-blocker-badge {
+    top: 50%;
+    left: 0;
+    right: auto;
+    bottom: auto;
+    transform: translate(-50%, -50%) rotate(-90deg);
+}
+.card[data-side="opp"].rested:not(.heavy-rested) > .designated-blocker-badge {
+    top: 50%;
+    right: 0;
+    left: auto;
+    bottom: auto;
+    transform: translate(50%, -50%) rotate(90deg);
+}
 
 /* 画像表示の能力値の枠（.card-overlay）は、自分のカードと同じくカードの文字欄（回した後は見た目の上半分）に置き、イラストに重ねない。
    枠だけ逆回転して文字を正位置にし、文字は外側（見た目の上端）に寄せる（2026-11-17 ユーザー指摘：イラストと重なっていた） */
@@ -2712,8 +3528,20 @@ body:has(#notice-banner:not(.hidden)) {
     justify-content: flex-start;
     background: linear-gradient(to top, transparent, rgba(10, 12, 18, 0.8) 35%);
 }
-.spirit-zone .card[data-side="opp"].has-art.rested > .card-overlay { top: 50%; bottom: auto; transform: translate(-50%, -50%) rotate(90deg); }
-.nexus-zone .card[data-side="opp"].has-art.rested > .card-overlay { top: 0; bottom: 50%; transform: rotate(90deg); }
+.spirit-zone .card[data-side="opp"].has-art.rested > .card-overlay {
+    top: 50%;
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    transform: translate(-50%, -50%) rotate(90deg);
+    justify-content: flex-end;
+    background: linear-gradient(to bottom, transparent, rgba(10, 12, 18, 0.82) 35%);
+}
+.nexus-zone .card[data-side="opp"].has-art.rested > .card-overlay {
+    top: 0;
+    bottom: 50%;
+    transform: rotate(90deg);
+}
 .card[data-side="opp"].has-art.rested.heavy-rested > .card-overlay {
     top: 50%;
     left: 0;
@@ -2722,6 +3550,8 @@ body:has(#notice-banner:not(.hidden)) {
     width: auto;
     height: auto;
     transform: none;
+    justify-content: flex-end;
+    background: linear-gradient(to bottom, transparent, rgba(10, 12, 18, 0.82) 35%);
 }
 
 /* ---- ロビーの組み立て（2026-11-24）----
@@ -2742,9 +3572,11 @@ body:has(#notice-banner:not(.hidden)) {
     margin-bottom: 20px;
 }
 #lobby .lobby-top h1 { margin: 0; letter-spacing: 0.5px; }
-.lobby-links { display: flex; gap: 4px 18px; flex-wrap: wrap; font-size: 13px; }
+.lobby-links { display: flex; align-items: center; gap: 4px 18px; flex-wrap: wrap; font-size: 13px; }
 .lobby-links a { color: var(--text-muted); text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
 .lobby-links a:hover { color: var(--text-main); }
+.online-count { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 5px; }
+.online-count::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--success, #22c55e); opacity: 0.75; }
 
 .lobby-player {
     display: grid;
@@ -2756,6 +3588,45 @@ body:has(#notice-banner:not(.hidden)) {
     border-radius: 10px;
 }
 .lobby-player .starter-toggle { grid-column: 2; }
+.lobby-player .lobby-field-regulation { grid-column: 1 / -1; }
+.lobby-field-regulation .regulation-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+.lobby-field-regulation .regulation-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+.lobby-field-regulation .regulation-item-banlist {
+    grid-column: 1 / -1;
+}
+.lobby-field-regulation .regulation-sublabel {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+.lobby-field-regulation .regulation-banlist-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+}
+.lobby-field-regulation #regulation-banlist { flex: 1; min-width: 0; }
+.lobby-field-regulation select:disabled { opacity: 0.55; cursor: not-allowed; }
+.lobby-field-regulation .regulation-note {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.4;
+}
+.lobby-field-regulation #regulation-list-btn {
+    flex: none;
+    width: auto;
+    padding: 8px 14px;
+    font-size: 14px;
+    white-space: nowrap;
+}
 /* デッキ選びの隣に置く（デッキを決める場所で作り直しにも行けるように） */
 #lobby .lobby-player #deck-builder-link {
     margin: 0;
@@ -2851,6 +3722,7 @@ body:has(#notice-banner:not(.hidden)) {
     .lobby-player .starter-toggle { grid-column: 1; }
     .lobby-player .starter-toggle { order: 3; }
     #lobby .lobby-player #deck-builder-link { order: 4; }
+    .lobby-player .lobby-field-regulation { grid-column: 1; order: 5; }
     .lobby-body { display: flex; flex-direction: column; align-items: stretch; gap: 24px; }
     .lobby-side { display: contents; }
     .lobby-live { order: 1; }
@@ -2859,6 +3731,152 @@ body:has(#notice-banner:not(.hidden)) {
 }
 @media (max-width: 560px) {
     .mode-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- 時代ごとの禁止・制限一覧モーダル（#1292） ---- */
+#banlist-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 980;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(6, 8, 7, 0.8);
+}
+#banlist-modal-backdrop.hidden { display: none; }
+#banlist-modal {
+    width: min(680px, 92vw);
+    max-height: 84vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-card);
+    border: 1px solid #333;
+    border-radius: 10px;
+    color: var(--text-main);
+    overflow: hidden;
+    text-align: left;
+}
+.bl-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 18px;
+    border-bottom: 1px solid #2c313b;
+    flex: none;
+}
+.bl-title-wrap { min-width: 0; }
+.bl-title { font-size: 17px; font-weight: 700; line-height: 1.3; }
+.bl-meta { margin-top: 4px; font-size: 12.5px; color: var(--text-muted); }
+.bl-close-top {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 1px solid #333;
+    border-radius: 6px;
+    color: var(--text-main);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+.bl-close-top:hover { border-color: var(--accent); color: var(--accent-hover); }
+.bl-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overscroll-behavior: contain;
+}
+.bl-section { display: flex; flex-direction: column; gap: 8px; }
+.bl-section-head {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-muted);
+    padding-bottom: 4px;
+    border-bottom: 1px solid #2c313b;
+}
+.bl-card-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 8px;
+}
+.bl-card-btn {
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid #2c313b;
+    background: #14161b;
+    color: var(--text-main);
+    font-size: 13px;
+    line-height: 1.35;
+    text-align: left;
+    word-break: break-word;
+    cursor: pointer;
+}
+.bl-card-btn:hover { border-color: var(--accent); color: var(--accent-hover); }
+.bl-note, .bl-empty { margin: 0; font-size: 13.5px; color: var(--text-muted); line-height: 1.6; }
+.bl-foot { display: none; }
+
+/* スマホ用（幅768px以下）：下寄せシート・片手で届く下側の閉じるボタン（高さ44px以上） */
+@media (max-width: 768px) {
+    .lobby-field-regulation select,
+    .lobby-field-regulation #regulation-list-btn {
+        min-height: 44px;
+    }
+    .lobby-live .lobby-rooms button {
+        min-height: 44px;
+        min-width: 64px;
+    }
+    #banlist-modal-backdrop {
+        padding: 8px;
+        align-items: flex-end;
+    }
+    #banlist-modal {
+        width: 100%;
+        max-height: 88dvh;
+    }
+    .bl-head { padding: 12px 14px; }
+    .bl-title { font-size: 15.5px; }
+    .bl-meta { font-size: 12px; }
+    .bl-close-top { display: none; }
+    .bl-body { padding: 12px 14px; gap: 14px; }
+    .bl-card-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+    }
+    .bl-card-btn {
+        min-height: 44px;
+        padding: 8px 9px;
+        font-size: 12.5px;
+    }
+    .bl-foot {
+        display: block;
+        flex: none;
+        padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+        border-top: 1px solid #2c313b;
+    }
+    .bl-close-bottom {
+        width: 100%;
+        min-height: 44px;
+        padding: 10px 14px;
+        border: 1px solid #333;
+        border-radius: 6px;
+        background: #14161b;
+        color: var(--text-main);
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1;
+        cursor: pointer;
+    }
 }
 
 /* プレイマットの枠の部品（ui/mat.ts）。PC の配置（下の 1100px 以上）と、スマホ（battle-mobile.css が小さくして置く）で同じものを使う */
@@ -2945,8 +3963,10 @@ body:has(#notice-banner:not(.hidden)) {
             "deck spirits burst";
     }
     .field-row .nexus-zone { min-height: 0; min-width: 0; padding: 6px 12px; }
-    /* 場の枠の最低の高さは中のカードに合わせて詰める（縦に長くなって手札が画面の外に出たため） */
-    .field-row > .spirit-zone { min-height: 0; padding: 8px 12px; }
+    /* 場の枠の最低の高さは中のカードに合わせて詰める。上下余白は769px〜と共通の固定値にし、合体や横スクロール切替で縦位置を動かさない（#1062） */
+    .field-row > .spirit-zone { min-height: 0; padding: 32px 12px 16px; }
+    #opponent-area .field-row > .spirit-zone { padding: 16px 12px 32px; }
+    .my-hand-area { min-height: 180px; }
     .field-row { min-height: 0; gap: 8px 14px; }
     .field-row > .nexus-row { display: contents; }
     .field-row .nexus-zone { grid-area: nexus; align-self: stretch; }
@@ -2986,27 +4006,367 @@ body:has(#notice-banner:not(.hidden)) {
 .card .alloc-step > button { width: 28px; height: 24px; padding: 0; font-size: 15px; line-height: 1; }
 .card .alloc-step > span { min-width: 2em; text-align: center; font-size: 13px; font-weight: bold; }
 /* 任意の効果による召喚の「召喚しない」（#745）は決定の左に横並び。縦に「召喚しない」「召喚」と並ぶと押し間違えやすい */
-#choice-options .pay-nav:has([data-skip-choice]) { display: flex; flex-direction: row; gap: 6px; }
-#choice-options .pay-nav:has([data-skip-choice]) > button { flex: 2 1 0; }
-#choice-options .pay-nav:has([data-skip-choice]) > [data-skip-choice] { flex: 1 1 0; white-space: nowrap; }
+#choice-options .pay-nav:has(> [data-skip-choice]) { display: flex; flex-direction: row; gap: 6px; }
+#choice-options .pay-nav:has(> [data-skip-choice]) > button { flex: 2 1 0; }
+#choice-options .pay-nav:has(> [data-skip-choice]) > [data-skip-choice] { flex: 1 1 0; white-space: nowrap; }
+
+/* コア取り除き spread の帯＋一覧（#927。ui/coreSpreadDock.ts） */
+#choice-options .core-spread { width: 330px; }
+/* 帯の「何を・何個」：選んだ数／選ぶ数を大きく（#928 方針変更） */
+#choice-options .core-spread .spread-count { font-size: 14px; color: #b8b8b8; white-space: nowrap; }
+#choice-options .core-spread .spread-count b { font-size: 24px; color: #ffd97a; padding: 0 2px; }
+/* 帯の「▴ 一覧」：見出しの右に小さく置く（core-alloc-toggle と同じ） */
+#choice-options .core-spread .spread-toggle { margin-left: auto; flex: none; min-height: 36px; padding: 0 10px; white-space: nowrap; }
+#choice-options .core-spread .spread-row .spread-src { flex: 1 1 auto; min-width: 0; text-align: left; white-space: normal; }
+/* spread の一覧だけを中でスクロールさせ、帯（見出し＋ボタン行）は常時表示（#928 レビュー。
+   取り元7つでシートが画面下にはみ出し「確定する」が見えなくなった）。一覧以外は縮ませない */
+#choice-options .core-spread > .pay-meter,
+#choice-options .core-spread > .pay-hint,
+#choice-options .core-spread > .pay-nav { flex: none; }
+#choice-options .core-spread .pay-fields { min-height: 0; overflow-y: auto; }
+@media (min-width: 769px) {
+    /* 入れ物（#action-buttons-container）は top: 8px・bottom: 18px で高さ 100vh - 26px。
+       その中の #choice-options は padding 20px + border 3px を足すので、シートは 100vh - 50px まで。
+       これより高いと #choice-options の中でシートの下（案内・「確定する」）が切れる（#928 レビュー） */
+    #choice-options .core-spread { max-height: calc(100vh - 50px); }
+    /* 帯だけのときは入れ物を下端に寄せ、場に重ならないようにする（#928 方針変更）。
+       一覧を開いたときだけ上へ伸ばす。#choice-options .pay-sheet の top: 8px より詳細度を上げて上書きする */
+    #action-buttons-container:has(#choice-options .core-spread.spread-closed) { top: auto; bottom: 18px; }
+}
+#choice-options .core-spread .spread-row.picked { background: rgba(255, 179, 71, 0.12); border-radius: 6px; }
+#choice-options .core-spread .spread-plan-n { min-width: 1.6em; text-align: center; font-size: 15px; font-weight: 700; color: #ffb347; }
+#choice-options .core-spread .spread-plan-n.zero { color: #8a8a8a; }
+/* 盤面側の「ここから −N」バッジ。取り除き済みは左上、予定を含むときは色を変える */
+.pay-badge.spread-badge { top: -6px; left: -6px; right: auto; bottom: auto; background: #b3541e; color: #fff; pointer-events: none; }
+.pay-badge.spread-badge.planned { background: #6b5a26; }
+.card.spread-picked { outline: 3px solid #ffb347; outline-offset: 2px; }
+.mat-spread-badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; background: #b3541e; color: #fff; font-size: 11px; font-weight: 700; }
 
 /* アルティメットの縁：色と金が斜めに混ざる（案B。2026-11-29 ユーザー決定。見本は public/dev/ultimate-look.html）。
    fieldCard.ts がインラインで --frame を入れるので、上書きには !important が要る */
 .spirit-zone .card.ultimate { --frame: linear-gradient(135deg, var(--c-main) 0%, var(--c-main) 18%, #f6dc8a 30%, #a37a1f 38%, var(--c-main) 50%, var(--c-sub) 62%, #f6dc8a 74%, #a37a1f 82%, var(--c-sub) 100%) !important; border-width: 4px; }
 
-/* PC は効果の通知（#effect-notice）も #event-layer と同じ左上に出す。再生は1つずつ（renderer.ts の playNotices）なので両方は重ならない。スマホは盤面中央の帯のまま */
+/* 統一通知スタック（左上に重ねて出し、盤面を動かさない。最新4件まで縦に積み、古いほど薄くする） */
+#effect-notice-stack {
+    position: fixed;
+    top: 60px;
+    left: 16px;
+    z-index: 60;
+    width: 320px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    pointer-events: none;
+}
+#effect-notice-stack .notice-card {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: rgba(18, 21, 27, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-left: 4px solid #d4a64a;
+    color: var(--text-main);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    pointer-events: auto;
+    cursor: pointer;
+    animation: event-detail-in 180ms ease-out;
+    transition: opacity 180ms ease, transform 180ms ease;
+}
+#effect-notice-stack .notice-card.notice-mine { border-left-color: #d4a64a; }
+#effect-notice-stack .notice-card.notice-opp { border-left-color: #d94c4c; }
+#effect-notice-stack .notice-card.notice-kind-magic { border-left-color: #8e6cf0; }
+#effect-notice-stack .notice-card.notice-kind-burst { border-left-color: #e0524a; }
+#effect-notice-stack .notice-card.notice-kind-utrigger { border-left-color: #e8b64a; }
+/* 最新4件を古いほど薄くする */
+#effect-notice-stack .notice-card:nth-child(1) { opacity: 1; }
+#effect-notice-stack .notice-card:nth-child(2) { opacity: 0.78; }
+#effect-notice-stack .notice-card:nth-child(3) { opacity: 0.56; }
+#effect-notice-stack .notice-card:nth-child(4) { opacity: 0.38; }
+#effect-notice-stack .notice-card:hover { opacity: 1; }
+
+.notice-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 3px;
+    font-size: 10.5px;
+    line-height: 1.2;
+}
+.notice-phase-badge {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-weight: 700;
+    font-size: 10px;
+    background: rgba(212, 166, 74, 0.22);
+    border: 1px solid rgba(212, 166, 74, 0.55);
+    color: #f3d78a;
+}
+.notice-phase-badge.phase-main { background: rgba(99, 132, 232, 0.22); border-color: rgba(124, 152, 245, 0.55); color: #c7d6ff; }
+.notice-phase-badge.phase-attack { background: rgba(224, 82, 74, 0.24); border-color: rgba(224, 82, 74, 0.6); color: #ffb8b3; }
+.notice-who { color: var(--text-muted); font-weight: 600; }
+.notice-turn { color: var(--text-muted); font-weight: 600; }
+.notice-history-hint { margin-left: auto; color: var(--text-muted); font-size: 10px; opacity: 0.85; }
+
+.notice-card-title {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--text-main);
+}
+.notice-card-body {
+    margin-top: 3px;
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: var(--text-muted);
+    white-space: pre-wrap;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+}
+
+.notice-history-pill {
+    pointer-events: auto;
+    cursor: pointer;
+    padding: 4px 10px;
+    border-radius: 4px;
+    background: rgba(18, 21, 27, 0.86);
+    border: 1px solid rgba(212, 166, 74, 0.45);
+    color: var(--text-main);
+    font-size: 11px;
+    font-weight: 700;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+}
+.notice-history-pill:hover { background: rgba(32, 37, 46, 0.96); }
+
+/* 通知履歴パネル（通知クリックまたは履歴ボタンで開閉） */
+#notice-history-panel {
+    position: fixed;
+    top: 60px;
+    left: 16px;
+    z-index: 985;
+    width: 340px;
+    max-height: calc(100dvh - 100px);
+    display: flex;
+    flex-direction: column;
+    border-radius: 6px;
+    background: rgba(16, 19, 24, 0.97);
+    border: 1px solid rgba(212, 166, 74, 0.65);
+    color: var(--text-main);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72);
+}
+.notice-history-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 13px;
+    font-weight: 700;
+}
+.notice-history-close {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 4px;
+    color: var(--text-main);
+    width: 24px;
+    height: 24px;
+    line-height: 1;
+    cursor: pointer;
+    font-size: 14px;
+}
+.notice-history-list {
+    overflow-y: auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.notice-history-item {
+    padding: 7px 10px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.04);
+    border-left: 3px solid #d4a64a;
+}
+.notice-history-item.notice-opp { border-left-color: #d94c4c; }
+.notice-history-item.notice-kind-magic { border-left-color: #8e6cf0; }
+.notice-history-item .notice-card-body { -webkit-line-clamp: unset; display: block; overflow: visible; }
+.notice-history-empty { padding: 16px 8px; text-align: center; font-size: 12px; color: var(--text-muted); }
+
+/* PC の幅では、右側の情報の欄（ログ 150・処理の流れ 970）が × で閉じる欄と操作ボタンの上に重なって押せなかった
+   （2026-12-02 確認。オープン欄の × がログの閉じるボタンに、対象選択をやめるが処理の流れの欄にふさがれた）。
+   操作できるものをそれらより上に出す。デッキ選び（980）・通知（1000）よりは下。スマホはメニュー（300）より上に
+   出すとふさぐので、PC の幅だけ */
 @media (min-width: 769px) {
-    #effect-notice {
-        position: fixed;
-        top: 60px;
-        left: 16px;
-        z-index: 50;
-        width: 320px;
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    #reveal-panel, #mill-panel { z-index: 975; }
+    #action-buttons-container { z-index: 978; }
+}
+
+/* アタック宣言の名前の帯が出ている間は、上の案内文（「〜がアタック！フラッシュマジックを使うか…」）を出さない。
+   帯と重なって読めなかった（2026-12-02 ユーザー指摘）。帯が消えると出る */
+body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
+
+/* 「処理中：〜」の欄のカードの絵。大きさの指定が新しいテーマの幅1100px以上の中にしか無く、それより狭い画面では
+   画像の元の大きさ（116×169）のまま文字の行に出て、上下の文字に重なっていた（2026-12-02 ユーザー指摘）。
+   狭い画面では絵を幅84pxでカード名の左に並べる */
+.choice-ctx-source { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 1099px) {
+    .choice-ctx-thumb { width: 84px; height: auto; flex: none; border-radius: 3px; display: block; }
+    /* 絵の横に「処理中」の札が文字の下端で並び、残りは中央寄せで、配置がちぐはぐだった（2026-12-02 ユーザー指摘）。
+       絵を左の列に置き、右の列に札・カード名・案内・効果文を左揃えで縦に並べる */
+    .choice-ctx-wrap { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; text-align: left; align-items: start; }
+    .choice-ctx-head, .choice-ctx-source { display: contents; }
+    .choice-ctx-thumb { grid-column: 1; grid-row: 1 / span 5; }
+    .choice-ctx-wrap > *:not(.choice-ctx-head), .choice-ctx-badge, .choice-ctx-source > span { grid-column: 2; }
+    .choice-ctx-badge { justify-self: start; padding: 1px 7px; border-radius: 2px; background: #D4A64A; color: #111411; font-size: 11px; font-weight: 900; }
+    .choice-ctx-badge.is-opp { background: #7A8680; }
+    /* カード名は絵と処理中の札で足りる。長いと案内・効果文が見切れた（2026-12-02 ユーザー指摘） */
+    .choice-ctx-source > span { display: none; }
+}
+/* スマホでは絵が小さくカードの文字が読めないので出さず、効果文に幅を使う（2026-12-02 ユーザー指摘） */
+@media (max-width: 768px) {
+    .choice-ctx-thumb { display: none; }
+    .choice-ctx-wrap { grid-template-columns: 1fr; }
+    .choice-ctx-wrap > *:not(.choice-ctx-head), .choice-ctx-badge { grid-column: 1; }
+    /* 効果文が欄の中でさらに枠とスクロールを持ち、窓が2つあるように見えた（2026-12-02 ユーザー指摘）。枠を外し3行で切る */
+    .choice-ctx-excerpt {
+        border-left: none !important; padding-left: 0 !important; max-height: none !important; overflow: hidden !important;
+        display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3;
     }
 }
-/* PC は左の欄の下が空いているので、効果文を切らずに全部出す（3行で切ると効果が読めない。2026-11-29 ユーザー指摘）。画面の高さを超えるときだけ欄の中をスクロール */
-@media (min-width: 769px) {
-    .effect-notice-body { -webkit-line-clamp: unset; display: block; overflow: visible; }
-    #effect-notice, .event-detail { max-height: calc(100dvh - 90px); overflow-y: auto; }
+
+/* AI の1手ごとの「何をしたか」（aiPacing.ts）。盤面を動かさないよう上に重ねる */
+#ai-step-label {
+    position: fixed; top: 44px; left: 50%; transform: translateX(-50%);
+    max-width: min(640px, calc(100vw - 32px)); padding: 6px 14px; border-radius: 4px;
+    background: rgba(12, 14, 13, 0.92); border: 1px solid #D4A64A; color: #FCF9F0;
+    font-size: 13px; font-weight: 700; line-height: 1.4; text-align: center;
+    z-index: 979; pointer-events: none; opacity: 0; transition: opacity 0.2s;
 }
+#ai-step-label.show { opacity: 1; }
+
+/* AI がこの手で行動・出現させたカードの強調（outline のみで盤面を揺らさない） */
+.card.ai-action-highlight {
+    outline: 2.5px solid #FFE285 !important;
+    outline-offset: 2px;
+}
+
+/* AI の途中の状態を表示し終えるまで、操作ボタンの先走りを防ぐ */
+#game.ai-pacing-busy #action-buttons button,
+#game.ai-pacing-busy #choice-options button {
+    pointer-events: none;
+    opacity: 0.55;
+}
+
+/* ---- #1045 PC で合体スピリットのカードとコア増減ボタン（.core-buttons）の間の隙間で :hover が途切れないようにする ----
+   合体スピリットの .core-buttons はカード枠の右外（right: -68px）にあり、カード本体との隙間で :hover が外れてボタンが消えていた。
+   .card::before は絵なしカードの帯で使うため触らず、.core-buttons::before を左へ伸ばして透明な橋にする。
+   .core-buttons をカード全高まで広げ、橋を z-index: -1 に置くことで、カード下部からの横移動でも途切れず、
+   分離ボタン（.detach-badge）のクリックも妨げない。ホバー中だけ出すので隣のカードも邪魔しない */
+@media (hover: hover) and (min-width: 769px) {
+    .spirit-zone .card.has-brave:hover {
+        isolation: isolate;
+    }
+    .spirit-zone .card.has-brave .core-buttons {
+        min-height: 100%;
+        z-index: auto;
+    }
+    .spirit-zone .card.has-brave .core-buttons button {
+        position: relative;
+        z-index: 10;
+    }
+    .spirit-zone .card.has-brave:hover .core-buttons::before {
+        content: "";
+        position: absolute;
+        top: -3px;
+        bottom: -3px;
+        right: 100%;
+        width: 48px;
+        background: transparent;
+        z-index: -1;
+    }
+}
+
+
+/* ---- Lv表示の色（実カード画像のLvバッジ色に合わせる。#1277） ----
+   BS10-X01（Lv1青・Lv2橙・Lv3黄緑・Lv4紫）と BS28-X03（Lv3黄緑・Lv4紫・Lv5緑・Lv6濃紺）で確認。
+   文字が読めるよう、明るい色（Lv2・Lv3）は濃い文字にする */
+.stat-lv {
+    display: inline-block;
+    padding: 0 6px;
+    border-radius: 3px;
+    font-weight: 700;
+    line-height: 1.35;
+    text-shadow: none;
+}
+.card.has-art > .card-overlay .stat-lv { display: inline-block; }
+.lv-color-1 { --lv-bg: #2f6fae; --lv-fg: #fff; }
+.lv-color-2 { --lv-bg: #e08a24; --lv-fg: #201300; }
+.lv-color-3 { --lv-bg: #9a9a33; --lv-fg: #1c1c05; }
+.lv-color-4 { --lv-bg: #6a4a96; --lv-fg: #fff; }
+.lv-color-5 { --lv-bg: #1f7a55; --lv-fg: #fff; }
+.lv-color-6 { --lv-bg: #26323c; --lv-fg: #fff; }
+[class*="lv-color-"] { background: var(--lv-bg); color: var(--lv-fg); }
+/* スマホのドックは操作ボタンの地色が強いので、LvボタンだけLv色を優先する */
+#card-dock-buttons button[class*="lv-color-"] { background: var(--lv-bg) !important; color: var(--lv-fg) !important; }
+.core-buttons button.lv-btn { font-weight: 700; border-color: rgba(255, 255, 255, 0.35); }
+.core-buttons button.lv-btn:hover { filter: brightness(1.2); }
+
+/* 魂交換ボタンはソウルコア画像＋交換 */
+.soul-swap-badge { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; }
+.soul-swap-badge .soul-core-inline { height: 11px; }
+
+/* AI対戦欄：デッキ欄は全幅にして名前を読めるようにし、開始ボタン2つ（選んで／ランダム）を分ける（#1281） */
+.ai-deck-field { display: flex; }
+.ai-deck-field select {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid #333;
+    background: #14161b;
+    color: var(--text-main);
+    font-size: 14px;
+    text-overflow: ellipsis;
+}
+.ai-deck-field select:focus { outline: none; border-color: var(--accent); }
+.ai-deck-random { display: flex; flex-direction: column; gap: 8px; }
+.ai-random-row { display: flex; align-items: center; gap: 8px; }
+/* ランダム対戦の範囲指定（#1285）：選択デッキだけのトグル（既存のスタートデッキ表示トグルと同じ見た目）／候補件数 */
+.ai-random-scope { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; font-size: 13px; }
+.ai-random-scope .starter-toggle { white-space: nowrap; }
+.ai-deck-random-count { margin-left: auto; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.ai-deck-random select:disabled { opacity: 0.45; }
+#ai-random-pick-btn { padding: 5px 10px; font-size: 12px; }
+/* 候補デッキ選択モーダルで選択中のケースに付く印 */
+.deck-case { position: relative; }
+.deck-case-check {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 2;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    pointer-events: none;
+}
+.ai-deck-random select {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid #333;
+    background: #14161b;
+    color: var(--text-main);
+    font-size: 13px;
+}
+.ai-deck-random button { width: auto; flex: none; padding: 9px 12px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.ai-deck-random-note { flex-basis: 100%; font-size: 12px; color: var(--text-muted); }
+.ai-deck-random-note:empty { display: none; }

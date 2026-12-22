@@ -1,7 +1,5 @@
 // カード画像の URL と、カード要素へ画像を重ねる処理（対戦画面とデッキビルダーで共用）
-// 画像があるのは刷新後のカード（cardId が公式表記の 26RDB01-001 など）だけ。
-// 旧カードの BS01-001 は別のカードなので、画像に対応させない（名前・効果と食い違うため）。
-// 画像が無いカードは <img> の onerror で外し、従来のテキスト表示にフォールバックする
+// 旧カードの画像も出す（2026-12-11 ユーザー決定。それまでは合言葉で出す隠し要素だった #359）。画像が無いカードは <img> の onerror で外し、従来のテキスト表示にフォールバックする
 // 本番はバケットから直接配る（Cloud Run を通さない。#638）。ローカル開発と Discord Activity（*.discordsays.com。
 // Portal の URL Mapping が相対パスにしか効かない）は、サーバーが配る相対パスのまま
 // 呼ぶたびに決める（smoke が node で読み込むので、読み込み時に location を触らない）
@@ -10,9 +8,16 @@ function cardImageBase(): string {
     return host === "localhost" || host === "127.0.0.1" || host.endsWith(".discordsays.com") ? "/imgs/cards" : "https://storage.googleapis.com/bs-web-card-images"
 }
 
-export function cardImageUrl(cardId: string, size: "lg" | "md" | "sm" | "xs" = "md"): string | null {
-    if (!cardId.startsWith("26R") && !secretArtOn()) return null
+export function cardImageUrl(cardId: string, size: "lg" | "md" | "sm" | "xs" = "md"): string {
     return `${cardImageBase()}/${size}/${cardSetDir(cardId)}/${cardId}.webp`
+}
+
+// 高精細の画面（devicePixelRatio 2 以上）でだけ lg（幅360px）を読ませる srcset。md（幅144px）を
+// 表示の幅いっぱいに出すと Retina では2倍に引き伸ばされて粗く見えるため。普通の画面で読む量は変えない
+export function cardImageSrcset(cardId: string): string | null {
+    const md = cardImageUrl(cardId, "md")
+    const lg = cardImageUrl(cardId, "lg")
+    return md && lg ? `${md} 1x, ${lg} 2x` : null
 }
 
 // 画像の置き場の弾フォルダ。プロモ（P001・PX01・X014）は番号に「-」が無いので英字の部分で分ける。
@@ -20,38 +25,6 @@ export function cardImageUrl(cardId: string, size: "lg" | "md" | "sm" | "xs" = "
 export function cardSetDir(cardId: string): string {
     const dash = cardId.indexOf("-")
     return dash >= 0 ? cardId.slice(0, dash) : cardId.replace(/\d+$/, "")
-}
-
-// 旧カードの画像は隠し要素（2026-11-02 ユーザー要望）。どこかの入力欄に合言葉を打つと、その端末でだけ出す／もう一度で消す。
-// 鍵ではない（画像の URL を知っていれば誰でも開ける）。検索結果やふだんの画面に出さないためだけ
-// 読点・感嘆符・空白は無視し、原作の表記「界放」と変換で出やすい「解放」でも通す
-const isSecretPhrase = (text: string): boolean => text.replace(/[、。,.!！\s]/g, "").replace(/[界解]放/, "開放") === "ゲートオープン開放"
-const SECRET_KEY = "bs.secretCardArt"
-
-function secretArtOn(): boolean {
-    try {
-        return localStorage.getItem(SECRET_KEY) === "1"
-    } catch {
-        return false
-    }
-}
-
-export function installSecretCardArt(notify: (message: string) => void): void {
-    document.addEventListener("input", (e) => {
-        const el = e.target
-        if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return
-        if (!isSecretPhrase(el.value)) return
-        const on = !secretArtOn()
-        try {
-            if (on) localStorage.setItem(SECRET_KEY, "1")
-            else localStorage.removeItem(SECRET_KEY)
-        } catch {
-            return
-        }
-        el.value = ""
-        artMissing.clear()
-        notify(on ? "ゲートオープン開放！カードの画像を表示します" : "カードの画像を表示しないようにしました")
-    })
 }
 
 // 画像が読み込めたときだけ .has-art（縦長レイアウト）を付ける。
@@ -83,6 +56,7 @@ export function attachCardArt(el: HTMLElement, cardId: string, name: string, siz
     // デッキ構築の一覧は全カードを一度に描くので、画面に近づいたものだけ読む（ブラウザ標準の遅延読み込み）
     art.loading = "lazy"
     art.src = url
+    if (size === "md") art.srcset = cardImageSrcset(cardId) ?? ""
     if (artLoaded.has(cardId)) el.classList.add("has-art")
     art.onload = () => {
         artLoaded.add(cardId)
@@ -95,6 +69,39 @@ export function attachCardArt(el: HTMLElement, cardId: string, name: string, siz
         art.remove()
     }
     el.appendChild(art)
+}
+
+// 再描画で DOM を作り直すとき、旧 DOM の <img> を新 DOM の対応位置へ移し替えて使い回す。
+// 新規 <img>（loading="lazy"）はキャッシュ済みでもデコード完了まで絵が出ないフレームがあり、
+// コアを1個動かすたびに盤面・手札の全カード画像が作り直されると画面がちらつく（#1592）
+export type ImagePool = Map<string, HTMLImageElement[]>
+
+export function takeImagePool(root: ParentNode): ImagePool {
+    const pool: ImagePool = new Map()
+    for (const img of root.querySelectorAll("img")) {
+        const key = `${img.className}\n${img.getAttribute("src") ?? ""}`
+        const list = pool.get(key)
+        if (list) list.push(img)
+        else pool.set(key, [img])
+    }
+    return pool
+}
+
+export function applyImagePool(pool: ImagePool, root: ParentNode): void {
+    for (const img of [...root.querySelectorAll("img")]) {
+        const key = `${img.className}\n${img.getAttribute("src") ?? ""}`
+        const reused = pool.get(key)?.shift()
+        if (!reused || reused === img) continue
+        reused.alt = img.alt
+        const style = img.getAttribute("style")
+        if (style === null) reused.removeAttribute("style")
+        else reused.setAttribute("style", style)
+        img.replaceWith(reused)
+    }
+}
+
+export function preserveImages(prev: ParentNode, next: ParentNode): void {
+    applyImagePool(takeImagePool(prev), next)
 }
 
 // マウスのある端末で、カードに載せたときの拡大表示（lg）を出す。絵が無いカード・読めないときは何も出さない。

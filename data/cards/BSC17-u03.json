@@ -1,0 +1,547 @@
+[
+  {
+    "cardId": "BSC17-X03",
+    "name": "アルティメット・オニクワガー",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "刃虫"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分の緑スピリット1体以上】\nLv3･Lv4『このアルティメットのアタック時』\n自分のターンの最初のアタックのとき、このアルティメットは回復する。\n【Uトリガー】Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手のスピリット1体を疲労させる。\n【クリティカルヒット】：ヒットしたカードがスピリットカードなら、さらに、ボイドからコア2個を自分のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の緑スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "green"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BSC17-X03-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4
+        ],
+        "condition": {
+          "firstAttackOfTurn": true
+        },
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      },
+      {
+        "id": "BSC17-X03-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "exhaust",
+              "count": 1
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": 1,
+              "pick": {
+                "cardType": "spirit"
+              },
+              "actions": [
+                {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "reserve",
+                  "count": 2
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC17-X01",
+    "name": "究極の爆炎アルティメット・バゼル",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "戦竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 16000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 22000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤スピリット1体以上】\n【バースト：自分のライフ減少後】\nBP6000以下の相手のスピリット1体と相手のネクサス1つを破壊する。\nこの効果発揮後、このアルティメットカードを召喚する。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、自分のバースト1つをバースト条件を無視して発動できる。\nそのバースト発動後、自分の手札にあるバースト効果を持つカード1枚をセットできる。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の赤スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "red"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BSC17-X01-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "simultaneous",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "maxBp": 6000
+                  }
+                },
+                {
+                  "type": "destroy",
+                  "nexus": "only",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC17-X01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "activateBurstIgnoringCondition",
+              "from": "set",
+              "optional": true,
+              "then": {
+                "type": "setBurstFromHand",
+                "ask": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC17-004",
+    "name": "アルティメット・ドン・ディエゴッド",
+    "type": "ultimate",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分の紫スピリット1体以上】\nLv3･Lv4･Lv5\nお互い、デッキは破棄されず、スピリットの効果でボイドからコアを増やすことができない。\n【Uトリガー】Lv4･Lv5『相手によるこのアルティメットの破壊時』\nUトリガーがヒットしたとき、トラッシュに置いたカードのコスト1につき、相手のスピリットのコア1個をボイドに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の紫スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "purple"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BSC17-004-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "constraint": {
+          "type": "noDeckMill"
+        }
+      },
+      {
+        "id": "BSC17-004-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "constraint": {
+          "type": "coreGainCap",
+          "max": 0,
+          "sourceTypes": [
+            "spirit"
+          ],
+          "from": [
+            "void"
+          ],
+          "to": [
+            "life",
+            "field",
+            "reserve"
+          ],
+          "side": "both"
+        }
+      },
+      {
+        "id": "BSC17-004-e3",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          4,
+          5
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "void",
+              "target": "spread",
+              "count": 1,
+              "countCounter": "uTriggerHitCardCost"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC17-X02",
+    "name": "骸皇アルティメット・ギ・ガッシャ",
+    "type": "ultimate",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 18000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 24000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：系統：「無魔」を持つ自分のスピリット3体以上】\nこのアルティメットカードは、召喚するときコスト5として扱う。\nLv3･Lv4･Lv5\n系統：「無魔」を持つ自分のスピリットすべてのLv1コストを0にする。この効果以外でLv1コストは変更されない。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、自分のトラッシュにある、系統：「無魔」を持つスピリットカード1枚を、コストを支払わずに召喚できる。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "系統：「無魔」を持つ自分のスピリット3体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "family": "無魔"
+        }
+      },
+      "atLeast": 3
+    },
+    "effects": [
+      {
+        "id": "BSC17-X02-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "setTo": 5,
+        "scope": "self",
+        "anyZone": true
+      },
+      {
+        "id": "BSC17-X02-e2",
+        "kind": "levelCostMod",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "target": "ownAll",
+        "familyFilter": "無魔",
+        "setLv1": {
+          "value": 0,
+          "lock": true
+        }
+      },
+      {
+        "id": "BSC17-X02-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "moveCards",
+              "declinable": true,
+              "from": "trash",
+              "dest": "summon",
+              "pick": {
+                "cardType": "spirit",
+                "family": "無魔"
+              },
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC15-007",
+    "name": "トルマリンドラグーン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\n相手のバースト1つを手札に戻す。\nこの効果発揮後、自分のアルティメットがいるとき、このスピリットカードを召喚する。\nLv1･Lv2『相手によるこのスピリットの消滅時』\nボイドからコア1個をこのスピリットに置くことで、このスピリットは疲労状態でフィールドに残る。\nLv2\nこのスピリットが相手の効果で破壊されたとき、このスピリットは疲労状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "BSC15-007-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "burst",
+              "side": "opponent",
+              "dest": "hand"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "kinds": [
+                      "ultimate"
+                    ]
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "summon",
+                "from": "burst"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC15-007-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "when": {},
+        "onVanishByOpponent": true,
+        "optional": true,
+        "cost": {
+          "voidOneToSelf": true
+        },
+        "revived": {
+          "rested": true
+        }
+      },
+      {
+        "id": "BSC15-007-e3",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "revived": {
+          "rested": true
+        }
+      }
+    ]
+  }
+]

@@ -1,6 +1,6 @@
 // smoke パート711（条件の「いる」系を ownSpiritMatches に、バトル相手を battleOpponentMatches に、
 // reviveOnDestroy の絞り込みを filter に、fieldEvent の相手役の軸を partnerFilter に寄せた。docs/design/FILTER_UNIFY.md §7）
-import { assert, bpBuffOf, createGame, createInstance, currentLevel, destroySpirit, effectiveBp, fireTrigger, getCard, refreshLevelAsOverrides, runTurnStart } from "./helpers"
+import { assert, bpGainOf, createGame, createInstance, currentLevel, destroySpirit, effectiveBp, fireTrigger, getCard, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 
 const OCHOGO = "BS03-056" // オチョゴ（黄。Lv1・自分のフィールドに緑のスピリットがいるとアタック時にコアが置かれる）
@@ -64,18 +64,19 @@ console.log("=== 1. triggered.ownSpiritMatches{color}（オチョゴ） ===")
     assert(o2.cores === 2, "緑のスピリットがいればコアが置かれる")
 }
 
-console.log("=== 2. triggered.ownSpiritMatches{keyword}（クナノミ） ===")
+console.log("=== 2. aura.condition ownSpiritMatches{keyword}（クナノミ。アタック中だけ） ===")
 {
     const s = game("kunanomi-no")
     const k = put(s, "p1", KUNANOMI, 1)
     put(s, "p1", PLAIN_RED, 1)
-    fireTrigger(s, "p1", k, "onAttack")
-    assert(bpBuffOf(s, k) === 0, "覚醒持ちがいなければBPは増えない")
+    s.battle = { attackerInstanceId: k.instanceId, blockerInstanceId: null, directed: false }
+    assert(bpGainOf(s, k) === 0, "覚醒持ちがいなければBPは増えない")
     const s2 = game("kunanomi-yes")
     const k2 = put(s2, "p1", KUNANOMI, 1)
     put(s2, "p1", AWAKEN, 1)
-    fireTrigger(s2, "p1", k2, "onAttack")
-    assert(bpBuffOf(s2, k2) === 2000, "覚醒持ちがいればBP+2000")
+    assert(bpGainOf(s2, k2) === 0, "アタックしていなければ+0")
+    s2.battle = { attackerInstanceId: k2.instanceId, blockerInstanceId: null, directed: false }
+    assert(bpGainOf(s2, k2) === 2000, "覚醒持ちがいればアタック中BP+2000")
 }
 
 console.log("=== 3. levelAs.ownSpiritMatches{combined}（ブラッキオ） ===")
@@ -120,8 +121,8 @@ console.log("=== 5. triggered.battleOpponentMatches{combined}（ヴルム Lv2：
         const v = put(s, "p1", VULM, lv2)
         const foe = put(s, "p2", PLAIN_RED, 1)
         if (combined) foe.braveRefs = [{ slot: "single", instanceId: "smoke711-brave" }]
-        s.battle = { attackerInstanceId: v.instanceId, blockerInstanceId: foe.instanceId, directed: false }
         const base = effectiveBp(s, "p1", v)
+        s.battle = { attackerInstanceId: v.instanceId, blockerInstanceId: foe.instanceId, directed: false }
         fireTrigger(s, "p1", v, "onBattleStart", undefined, foe.instanceId)
         assert(effectiveBp(s, "p1", v) === base + (combined ? 10000 : 0), combined ? "相手が合体スピリットならBP+10000" : "相手が合体スピリットでなければBPは増えない")
     }
@@ -132,8 +133,8 @@ console.log("=== 5. triggered.battleOpponentMatches{combined}（ヴルム Lv2：
     const v = put(s, "p1", VULM, lv2)
     const atk = put(s, "p2", PLAIN_RED, 1)
     atk.braveRefs = [{ slot: "single", instanceId: "smoke711-brave" }]
-    s.battle = { attackerInstanceId: atk.instanceId, blockerInstanceId: v.instanceId, directed: false }
     const base = effectiveBp(s, "p1", v)
+    s.battle = { attackerInstanceId: atk.instanceId, blockerInstanceId: v.instanceId, directed: false }
     fireTrigger(s, "p1", v, "onBattleStart", undefined, atk.instanceId)
     assert(effectiveBp(s, "p1", v) === base + 10000, "発生源がブロッカーなら、合体スピリットのアタッカーを見てBP+10000")
 }

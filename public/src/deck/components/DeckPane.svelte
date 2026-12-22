@@ -1,16 +1,17 @@
 <script lang="ts">
-    import type { CardData, CardType } from "../../../../server/src/type"
+    import type { CardData } from "../../../../server/src/type"
     import { DECK_MIN_SIZE } from "../../../../data/constants"
     import { computeDeckStats, type DeckEntry } from "../logic/deckStats"
+    import { CARD_TYPE_ORDER } from "../logic/poolGroup"
     import { cardOf, deck, deckCards, deckTotal, validateDeck } from "../state/deck.svelte"
     import DeckCategory from "./DeckCategory.svelte"
     import DeckStats from "./DeckStats.svelte"
+    import DeckRegulation from "./DeckRegulation.svelte"
     import SavedDecks from "./SavedDecks.svelte"
     import DeckIo from "./DeckIo.svelte"
 
     let { onclose }: { onclose: () => void } = $props()
 
-    const ORDER: CardType[] = ["spirit", "ultimate", "brave", "nexus", "magic"]
     const entries = $derived.by(() => {
         const list: DeckEntry[] = []
         for (const [id, count] of deckCards) {
@@ -24,7 +25,7 @@
     const errors = $derived(validateDeck())
     // 種類ごとに、コスト順（同コストは cardId 順）
     const groups = $derived(
-        ORDER.map((type) => {
+        CARD_TYPE_ORDER.map((type) => {
             const list = entries.filter((e) => e.card.type === type)
             const cards: CardData[] = list.map((e) => e.card).sort((a, b) => a.cost - b.cost || a.cardId.localeCompare(b.cardId))
             return { type, cards, total: list.reduce((s, e) => s + e.count, 0) }
@@ -51,6 +52,7 @@
             <DeckCategory type={g.type} cards={g.cards} total={g.total} />
         {/each}
     </DeckStats>
+    <DeckRegulation />
     <SavedDecks />
     <DeckIo />
 </div>

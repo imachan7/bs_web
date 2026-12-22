@@ -1,4 +1,4 @@
-// デッキ破棄（GameEvent mill）を1枚ずつ見せる：デッキとトラッシュの枚数を数え、破棄されたカードを並べる（× で閉じるまで出す）。
+// デッキ破棄（GameEvent mill）を1枚ずつ見せる：デッキとトラッシュの枚数を数え、破棄されたカードを並べる（並べ終えて3秒で消す。× でも閉じる）。
 // 盤面は破棄の後の枚数で届くので、まだ数えていないカードを持っておき、デッキには足し・トラッシュからは引いて出す。
 // 数える間は、印（data-mill-deck／data-mill-trash／data-mill-box）の付いた要素の文字とクラスだけを書き換え、盤面は描き直さない
 import type { PlayerId } from "../../../server/src/type"
@@ -7,6 +7,9 @@ import { revealCardEl } from "../renderer"
 const queue: { pid: PlayerId; cardId: string }[] = []
 let timer: ReturnType<typeof setTimeout> | null = null
 let stepMs = 100
+// 並べ終えてから消すまで（× で閉じるまで出していたが、出しっぱなしで邪魔だった。2026-12-03 ユーザー指示）
+const MILL_PANEL_KEEP_MS = 3000
+let closeTimer: ReturnType<typeof setTimeout> | null = null
 
 // まだ数えていない枚数（描画はデッキに足し、トラッシュから引く）
 export function millPending(pid: PlayerId): number {
@@ -28,9 +31,12 @@ function tick(): void {
     if (next) document.querySelector("#mill-panel .reveal-row")?.appendChild(revealCardEl(next.cardId))
     refreshMillTexts()
     if (queue.length > 0) timer = setTimeout(tick, stepMs)
+    else closeTimer = setTimeout(() => document.getElementById("mill-panel")?.remove(), MILL_PANEL_KEEP_MS)
 }
 
 function openPanel(title: string): void {
+    if (closeTimer !== null) clearTimeout(closeTimer)
+    closeTimer = null
     let panel = document.getElementById("mill-panel")
     if (panel && timer === null) panel.remove() // 前の破棄を並べ終えて出したままの分は片付けて、新しく並べ直す
     panel = document.getElementById("mill-panel")

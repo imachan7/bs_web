@@ -7,13 +7,16 @@ import type {
     CardInstance,
     CardType,
     Color,
+    ImmuneSource,
     PlayerId,
 } from "../../server/src/type"
+import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { activeConstraints, hasArmorAgainst, hasBraveImmuneAgainst, hasFullEffectImmunity, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, timedPlayerRules } from "./constraints"
+import { activeConstraints, hasArmorAgainst, hasBraveImmuneAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, timedPlayerRules } from "./constraints"
 import { spiritHasFamily } from "./keywordState"
-import { KEYWORDS, currentLevel, effectActiveAtLevel } from "./level"
+import { KEYWORDS, currentLevel, effectActiveAtLevel, instTeams } from "./level"
+import { cardNameContains, matchesTarget } from "./targetFilter"
 
 // ---- 効果耐性の一本化（2026-08-10） ----
 //
@@ -55,9 +58,14 @@ export interface EffectAttempt {
     scope: "targeted" | "area"
     actorPid: PlayerId // この効果を行っている側。targetOwnerPid と同じなら「自分の効果」＝相手限定の耐性は効かない
     sourceType?: CardType
-    sourceInstanceId?: string // 発生源インスタンス。immuneToEffects の exceptSelf だけが読む。サーバーの resistanceAgainst が currentEffectSource から補う
+    // N3（BS32-040/042 等）：スピリットカードをマジックとして使用したときは sourceType:"magic", extraSourceTypes:["spirit"]。
+    // いずれか一方でも防ぐ耐性があれば防ぐ（Q5438・Q5475）
+    extraSourceTypes?: CardType[]
+    sourceInstanceId?: string // 発生源インスタンス。immuneToEffects の exceptSelf／発生源カード名例外が読む。サーバーの resistanceAgainst が currentEffectSource から補う
+    sourceCardId?: string // 発生源カードID。発生源が場にいないときもカード名例外を判定するため、サーバーの resistanceAgainst が currentEffectSource から補う
     sourceColors?: Color[] // 装甲の判定に必要。**渡さないと装甲を判定できない**（不明時は防がない側に倒す）
     burst?: true // バースト効果の解決中（against:"burst"の一時耐性が読む。発生源の種別とは別の軸）。サーバーの resistanceAgainst が currentEffectSource から入れる
+    ignoreSuperArmor?: true // 【超装甲】でのみ防げない効果（BS34-002-2・Q5627・Q5628。ほかの「効果を受けない」は防ぐ）
     // 「候補を数えているだけで、まだ適用しない」問い合わせ。**候補列挙（pickEnemy* / pickAnySide*）だけが立てる。**
     //
     // コストを払って防ぐ耐性（kind:"targetNegateByHandDiscard"。BS08竜騎集う円卓Lv2）のためにある。
@@ -74,6 +82,21 @@ export interface EffectAttempt {
     pierce?: "all"
 }
 
+// 「スピリットの効果で」「マジックの効果で」等の発生源種別の条件判定の集約（BS32-X05 C）。
+// スピリットカードをマジックとして使用した効果はスピリットの効果でもマジックの効果でもある（Q5438）ため、
+// sourceType（"magic"）と extraSourceTypes（["spirit"]）のどちらかが条件に合えば成立する。
+// want 省略＝種別を問わない（1つの効果を2回数えることはない：判定は真偽1つ）。
+// want 指定時に発生源種別が不明（sourceType も extra も無い）なら不成立。
+export function effectSourceTypeMatches(
+    want: readonly CardType[] | undefined,
+    sourceType: CardType | undefined,
+    extraSourceTypes?: readonly CardType[],
+): boolean {
+    if (want === undefined) return true
+    if (sourceType !== undefined && want.includes(sourceType)) return true
+    return extraSourceTypes !== undefined && extraSourceTypes.some((t) => want.includes(t))
+}
+
 // 盤面だけで決まる耐性を判定する。防がれるなら理由を、通るなら null を返す。
 // 一時的な解決状態（対象の絞り込み・召喚時効果免疫）はここでは見ない＝サーバー側の
 // EffectModules.resistanceAgainst が上乗せする
@@ -83,7 +106,32 @@ export function boardResistanceAgainst(
     target: CardInstance,
     attempt: EffectAttempt,
 ): Resistance | null {
+    const first = boardResistanceAgainstOne(board, targetOwnerPid, target, attempt)
+    if (first !== null || !attempt.extraSourceTypes || attempt.extraSourceTypes.length === 0) return first
+    const { extraSourceTypes: _drop, ...rest } = attempt
+    for (const extra of attempt.extraSourceTypes) {
+        const hit = boardResistanceAgainstOne(board, targetOwnerPid, target, { ...rest, sourceType: extra })
+        if (hit !== null) return hit
+    }
+    return null
+}
+
+function boardResistanceAgainstOne(
+    board: Board,
+    targetOwnerPid: PlayerId,
+    target: CardInstance,
+    attempt: EffectAttempt,
+): Resistance | null {
     if (attempt.pierce === "all") return untargetableAgainst(board, targetOwnerPid, target, attempt)
+    // お互いのネクサスすべてへの相手スピリット／アルティメット効果免疫（BSC22-X04-2・Q11778・Q11779）：
+    // 発生源の持ち主から見た相手のスピリット／アルティメットの効果は、その相手自身のネクサス（【強襲】等）にも届かないため、
+    // actorPid === targetOwnerPid の分岐より先に見る
+    if (
+        board.players[targetOwnerPid].field.nexuses.includes(target) &&
+        hasNexusEffectImmunity(board, attempt.actorPid, attempt.sourceType, attempt.extraSourceTypes, attempt.burst)
+    ) {
+        return { category: "fullImmune", label: "効果を受けない状態" }
+    }
     // このターンの間、相手のカード効果を受けない（フェザーバリア）。**範囲効果も防ぐ**ので scope を問わない
     if (target.immuneToOpponentThisTurn && attempt.actorPid !== targetOwnerPid) {
         return { category: "fullImmune", label: "相手の効果を受けない状態" }
@@ -107,7 +155,7 @@ export function boardResistanceAgainst(
     }
     // 自分側の効果も止める耐性（immuneToEffects from:"own"/"any"）。これ以外の耐性は相手の効果限定
     if (attempt.actorPid === targetOwnerPid) {
-        return hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "own", attempt.sourceInstanceId)
+        return hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "own", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst)
             ? { category: "fullImmune", label: "自分の効果も受けない状態" }
             : null
     }
@@ -120,25 +168,48 @@ export function boardResistanceAgainst(
     // 【装甲：色】の効果文は「指定された色の相手の**スピリット/ネクサス/マジック**の効果を受けない」で、
     // ブレイヴを列挙していない。これを防ぐのは【重装甲】（ブレイヴ登場後のキーワード。プールに入ったら実装する）。
     // なお**合体中**にブレイヴがホストへ付与している効果は、発生源が合体スピリット＝"spirit" で来るのでここで防がれる
-    // 【重装甲】は装甲より先に見る。**sourceType を問わない**＝ブレイヴの効果も防ぐのが装甲との差。
+    // 【重装甲】は装甲より先に見る。効果文は「相手の（指定色）の**スピリット/ブレイヴ/ネクサス/マジック**の
+    // 効果を受けない」で、ブレイヴの効果も防ぐのが装甲との差。ただし**アルティメットは列挙されておらず防げない**
+    // （アルティメットの効果も防ぐのは【超装甲】。Q841「【超装甲】は、【装甲】に加えてアルティメットの効果も
+    // 受けません」。#1266）。
     // ⚠️ armorDisabled（アーマーパージ＝「【装甲】を無いものとして扱う」）では**消えない**。
     // 重装甲は装甲と別枠と確定したため（BS12_PLAN.md §1 の1）、「装甲」を名指しする効果は届かない
     // 第3の耐性軸：相手のブレイヴの効果を受けない（kind:"braveImmuneGrant"。BS12初出）。
-    // 重装甲と同じく sourceType を問わず判定するが、実際に防ぐのは attempt.sourceType==="brave" のときだけ
-    if (attempt.sourceType === "brave" && hasBraveImmuneAgainst(target, attempt.sourceColors)) {
+    // 実際に防ぐのは attempt.sourceType==="brave" のときだけ
+    if (attempt.sourceType === "brave" && hasBraveImmuneAgainst(target, attempt.sourceColors, board)) {
         return { category: "braveImmune", label: "相手のブレイヴの効果を受けない状態" }
     }
-    if (hasHeavyArmorAgainst(target, attempt.sourceColors)) {
+    // 【超重装甲】（BS36。Q5950）。相手の指定色の全カード種別（スピリット/アルティメット/ブレイヴ/ネクサス/マジック）の
+    // 効果を受けない。【装甲】【重装甲】【超装甲】とは別枠のため armorDisabled・ignoreSuperArmor の影響を受けない
+    if (hasSuperHeavyArmorAgainst(board, target, attempt.sourceColors)) {
+        return { category: "armor", label: `【${KEYWORDS.superHeavyArmor.label}】` }
+    }
+    if (attempt.sourceType !== "ultimate" && hasHeavyArmorAgainst(target, attempt.sourceColors, board)) {
         return { category: "armor", label: `【${KEYWORDS.heavyArmor.label}】` }
     }
-    // アルティメットの効果も【装甲】では防げない（ULTIMATE_PLAN B10・Q490・Q492。【重装甲】は上で防ぐ）
+    // 【超装甲】（BS25）。装甲との差は**アルティメットの効果も防ぐ**ことだけ。ブレイヴの効果は
+    // 装甲と同じく防がない（確定規則：ブレイヴの効果は【装甲】で防げない。合体中のブレイヴがホストへ
+    // 付与している効果は合体スピリット扱いで防げる）。「装甲」を名指しする効果（アーマーパージ）は届かない
+    // （重装甲と同じ扱い）
+    if (!attempt.ignoreSuperArmor && attempt.sourceType !== "brave" && hasSuperArmorAgainst(board, target, attempt.sourceColors)) {
+        return { category: "armor", label: `【${KEYWORDS.superArmor.label}】` }
+    }
+    // アルティメットの効果も【装甲】では防げない（ULTIMATE_PLAN B10・Q490・Q492。【重装甲】も防げない＝上）
     if (!armorDisabled && attempt.sourceType !== "brave" && attempt.sourceType !== "ultimate" && hasArmorAgainst(board, target, attempt.sourceColors)) {
         return { category: "armor", label: `【${KEYWORDS.armor.label}】` }
     }
-    if (attempt.burst === true && activeConstraints(board, targetOwnerPid, target, false).some((c) => c.type === "immuneToEffects" && (Array.isArray(c.against) ? c.against.includes("burst") : c.against === "burst"))) {
+    if (
+        attempt.burst === true &&
+        activeConstraints(board, targetOwnerPid, target, false).some(
+            (c) =>
+                c.type === "immuneToEffects" &&
+                (Array.isArray(c.against) ? c.against.includes("burst") : c.against === "burst") &&
+                (c.sourceTeam === undefined || sourceHasTeam(board, c.sourceTeam, attempt.sourceInstanceId, attempt.sourceCardId)),
+        )
+    ) {
         return { category: "fullImmune", label: "相手のバースト効果を受けない" }
     }
-    if (hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "opponent", attempt.sourceInstanceId)) {
+    if (hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "opponent", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst)) {
         return { category: "fullImmune", label: "相手の効果を受けない" }
     }
     if (attempt.sourceType === "magic" && hasMagicImmunity(board, targetOwnerPid, target)) {
@@ -186,7 +257,7 @@ export function hasUntargetableConstraint(inst: CardInstance): boolean {
 export function isInBattle(board: Board, inst: CardInstance): boolean {
     const battle = board.battle
     if (!battle) return false
-    return battle.attackerInstanceId === inst.instanceId || battle.blockerInstanceId === inst.instanceId
+    return battle.attackerInstanceId === inst.instanceId || battleBlockerIds(battle).includes(inst.instanceId)
 }
 
 // 【疲労しない】（kind:"exhaustImmunityGrant"。トランプの王国）。
@@ -204,8 +275,10 @@ export function isExhaustImmuneOnBoard(board: Board, targetOwnerPid: PlayerId, i
                 if (source.instanceId !== inst.instanceId) continue
             } else if (effect.familyFilter !== undefined) {
                 if (!spiritHasFamily(board, targetOwnerPid, inst, effect.familyFilter)) continue
+            } else if (effect.filter !== undefined) {
+                if (!matchesTarget(board, targetOwnerPid, inst, effect.filter, source.instanceId)) continue
             } else {
-                continue // familyFilter・scopeのどちらも無いデータは対象なしに倒す（書き漏れの検出用）
+                continue // familyFilter・filter・scopeのいずれも無いデータは対象なしに倒す（書き漏れの検出用）
             }
             if (effect.phaseTurn) {
                 if (board.phase !== effect.phaseTurn.phase) continue
@@ -222,10 +295,10 @@ export function isExhaustImmuneOnBoard(board: Board, targetOwnerPid: PlayerId, i
 // 相手の継続効果（相手に与える制約・常時のBP増減・期間つきの範囲効果・指定アタック）が、この個体に届くか。
 // こちらのスピリットに向けた効果は、継続していても【装甲】などで防げる（Q682・Q683・Q686・【装甲】の項「途中で装甲が付けば受けていた効果は消える」。2026-11-12 ユーザー確認）。
 // 自分のアタッカーに付く「ブロックされない」のような、相手のスピリットを受け手にしない効果はここを通さない（Q689）
-export function continuousEffectReaches(board: Board, targetPid: PlayerId, target: CardInstance, source: { pid: PlayerId; type?: CardType | undefined; colors?: Color[] | undefined; instanceId?: string | undefined }): boolean {
+export function continuousEffectReaches(board: Board, targetPid: PlayerId, target: CardInstance, source: { pid: PlayerId; type?: CardType | undefined; colors?: Color[] | undefined; instanceId?: string | undefined; cardId?: string | undefined }): boolean {
     // 自分側の継続効果は通る。ただし immuneToEffects from:"own"/"any" は自分のほかの発生源のものを止める（発生源が自分自身なら自身の定義なので通す）
     if (source.pid === targetPid) {
-        return source.instanceId === target.instanceId || !hasFullEffectImmunity(board, targetPid, target, source.type, "own", source.instanceId)
+        return source.instanceId === target.instanceId || !hasFullEffectImmunity(board, targetPid, target, source.type, "own", source.instanceId, source.cardId)
     }
     return (
         boardResistanceAgainst(board, targetPid, target, {
@@ -233,8 +306,108 @@ export function continuousEffectReaches(board: Board, targetPid: PlayerId, targe
             scope: "area",
             actorPid: source.pid,
             ...(source.instanceId !== undefined ? { sourceInstanceId: source.instanceId } : {}),
+            ...(source.cardId !== undefined ? { sourceCardId: source.cardId } : {}),
             ...(source.type !== undefined ? { sourceType: source.type } : {}),
             ...(source.colors !== undefined ? { sourceColors: source.colors } : {}),
         }) === null
     )
+}
+
+export function hasFullEffectImmunity(
+    board: Board,
+    pid: PlayerId,
+    inst: CardInstance,
+    srcType: CardType | undefined,
+    actor: "opponent" | "own" = "opponent",
+    sourceInstanceId?: string,
+    sourceCardId?: string,
+    isBurst?: boolean,
+): boolean {
+    return activeConstraints(board, pid, inst, false).some((c) => {
+        if (c.type !== "immuneToEffects") return false
+        if (c.from !== "any" && c.from !== actor) return false
+        if (c.exceptSelf === true && sourceInstanceId === inst.instanceId) return false
+        if (c.sourceTeam !== undefined && !sourceHasTeam(board, c.sourceTeam, sourceInstanceId, sourceCardId)) return false
+        if (
+            c.exceptSourceNameContains !== undefined &&
+            sourceMatchesNameException(board, c.exceptSourceNameContains, c.exceptSourceTypes, srcType, sourceInstanceId, sourceCardId, isBurst)
+        ) {
+            return false
+        }
+        if (c.from !== "opponent" && c.against === undefined) return true
+        if (srcType === "brave" || srcType === "nexus" || srcType === "ultimate") return againstIncludes(c.against, srcType)
+        if (srcType !== "spirit" && srcType !== "magic") return false
+        return c.against === undefined || againstIncludes(c.against, srcType)
+    })
+}
+
+function sourceHasTeam(
+    board: Board,
+    team: string,
+    sourceInstanceId: string | undefined,
+    sourceCardId: string | undefined,
+): boolean {
+    if (sourceInstanceId !== undefined) {
+        for (const pid of ["p1", "p2"] as const) {
+            const p = board.players[pid]
+            const found = [...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses, ...p.field.combinedBraves].find(
+                (s) => s.instanceId === sourceInstanceId,
+            )
+            if (found) return instTeams(board, pid, found).includes(team)
+        }
+    }
+    return sourceCardId !== undefined && (card(sourceCardId).team?.includes(team) ?? false)
+}
+
+function sourceMatchesNameException(
+    board: Board,
+    nameContains: string,
+    sourceTypes: CardType[] | undefined,
+    srcType: CardType | undefined,
+    sourceInstanceId: string | undefined,
+    sourceCardId: string | undefined,
+    isBurst: boolean | undefined,
+): boolean {
+    if (isBurst === true) return false
+    if (sourceTypes !== undefined && (srcType === undefined || !sourceTypes.includes(srcType))) return false
+    if (sourceInstanceId !== undefined) {
+        for (const p of [board.players.p1, board.players.p2]) {
+            const found = [...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses, ...p.field.combinedBraves].find(
+                (s) => s.instanceId === sourceInstanceId,
+            )
+            if (found) return cardNameContains(found, nameContains)
+        }
+    }
+    return sourceCardId !== undefined && card(sourceCardId).name.includes(nameContains)
+}
+
+function againstIncludes(against: ImmuneSource | ImmuneSource[] | undefined, srcType: ImmuneSource): boolean {
+    if (against === undefined) return false
+    return Array.isArray(against) ? against.includes(srcType) : against === srcType
+}
+
+// お互いのネクサスすべてが、発生源の持ち主から見た相手の against 種別効果（バースト除く）を受けないか（BSC22-X04-2・Q11778・Q11779）
+export function hasNexusEffectImmunity(
+    board: Board,
+    actorPid: PlayerId | undefined,
+    sourceType: CardType | undefined,
+    extraSourceTypes?: readonly CardType[],
+    burst?: boolean,
+): boolean {
+    if (actorPid === undefined || burst === true) return false
+    const guardPid: PlayerId = actorPid === "p1" ? "p2" : "p1"
+    const player = board.players[guardPid]
+    for (const source of [...battlers(player), ...player.field.nexuses]) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint") continue
+            if (effect.constraint.type !== "allNexusesImmuneToEffects") continue
+            if (!entryActive(board, guardPid, source, effect, level)) continue
+            const cardTypes = effect.constraint.against.filter((x): x is CardType => x !== "burst")
+            if (!effectSourceTypeMatches(cardTypes, sourceType, extraSourceTypes)) continue
+            noteCoverage(effect, "globalConstraint")
+            return true
+        }
+    }
+    return false
 }

@@ -109,7 +109,8 @@ console.log("=== キーワード【神速】【覚醒】【激突】をプール
             assert(false, `${card.cardId} ${card.name}：Lv${level}で神速召喚できる（${error}）`)
             continue
         }
-        if (s.players.p1.field.spirits.length !== before + 1) {
+        // 召喚時に【分身】で別のスピリットも出るカードがあるので、体数ではなく召喚したカードがいるかで見る
+        if (s.players.p1.field.spirits.length <= before || !s.players.p1.field.spirits.some((sp) => sp.cardId === card.cardId)) {
             assert(false, `${card.cardId} ${card.name}：召喚したスピリットが場に出る`)
             continue
         }

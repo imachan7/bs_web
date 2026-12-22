@@ -172,22 +172,15 @@
    },
    {
     "id": "BS20-003-e2",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 3000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 3000
     }
    }
   ]
@@ -1184,7 +1177,6 @@
     "phase": "attack",
     "turn": "own",
     "selfMode": "source",
-    "optional": false,
     "action": {
      "type": "refresh",
      "target": "self"
@@ -2122,37 +2114,35 @@
     ],
     "optional": false,
     "action": {
-     "type": "sequence",
-     "actions": [
-      {
-       "type": "timedEffect",
-       "content": [
-        {
-         "type": "bp",
-         "amount": 3000
-        }
-       ],
-       "duration": "battle",
-       "target": "self"
+     "type": "if",
+     "rensa": true,
+     "cond": {
+      "count": {
+       "ownColorSymbols": "yellow"
       },
-      {
-       "type": "if",
-       "rensa": true,
-       "cond": {
-        "count": {
-         "ownColorSymbols": "yellow"
-        },
-        "atLeast": 1
-       },
-       "then": {
-        "type": "bpMinus",
-        "amount": 3000,
-        "count": 1
-       }
-      }
-     ]
+      "atLeast": 1
+     },
+     "then": {
+      "type": "bpMinus",
+      "amount": 3000,
+      "count": 1
+     }
     },
     "eventTarget": "ignore"
+   },
+   {
+    "id": "BS20-031-e2",
+    "kind": "aura",
+    "levels": [
+     1,
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amount": 3000
+    }
    }
   ]
  },
@@ -2386,40 +2376,37 @@
     ],
     "optional": false,
     "action": {
-     "type": "sequence",
-     "actions": [
-      {
-       "type": "timedEffect",
-       "content": [
-        {
-         "type": "bp",
-         "amount": 2000,
-         "amountCounter": {
-          "ownSpirits": {}
-         },
-         "countOnce": true
-        }
-       ],
-       "duration": "battle",
-       "target": "self"
+     "type": "if",
+     "rensa": true,
+     "cond": {
+      "count": {
+       "ownColorSymbols": "yellow"
       },
-      {
-       "type": "if",
-       "rensa": true,
-       "cond": {
-        "count": {
-         "ownColorSymbols": "yellow"
-        },
-        "atLeast": 1
-       },
-       "then": {
-        "type": "draw",
-        "count": 1
-       }
-      }
-     ]
+      "atLeast": 1
+     },
+     "then": {
+      "type": "draw",
+      "count": 1
+     }
     },
     "eventTarget": "use"
+   },
+   {
+    "id": "BS20-034-e3",
+    "kind": "aura",
+    "levels": [
+     2,
+     3
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amountPer": 2000,
+     "counter": {
+      "ownSpiritsMatching": {}
+     }
+    }
    }
   ]
  },
@@ -3874,21 +3861,14 @@
   "effects": [
    {
     "id": "BS20-055-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": null,
     "whileCombined": true,
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 4000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 4000
     }
    }
   ],
@@ -5309,26 +5289,8 @@
   "limited": false,
   "effect": "メイン：\nこのターンの間、系統：「爪鳥」を持つ自分のスピリットすべてをBP+2000する。\nフラッシュ：\n相手のスピリット1体を疲労させる。",
   "effects": [
-   {
-    "id": "BS20-077-e1",
-    "kind": "magic",
-    "timing": "main",
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 2000
-      }
-     ],
-     "duration": "turn",
-     "all": true,
-     "side": "own",
-     "filter": {
-      "family": "爪鳥"
-     }
-    }
-   },
+   {"id": "BS20-077-e1", "kind": "magic", "timing": "main", "action": {"type": "lendSelfThisTurn"}},
+   {"id": "BS20-077-e3", "kind": "aura", "levels": null, "aura": {"type": "bp", "target": "ownAll", "amount": 2000, "filter": {"family": "爪鳥"}, "lentOnly": true}},
    {
     "id": "BS20-077-e2",
     "kind": "magic",
@@ -5818,7 +5780,6 @@
      "type": "refresh",
      "target": "self"
     },
-    "optional": false,
     "selfMode": "source"
    },
    {
@@ -6122,7 +6083,8 @@
   "effects": [
    {
     "id": "BS20-X04-e1",
-    "kind": "freeSummonFromHandOnOwnSpiritDestroyed",
+    "kind": "freeSummonFromHand",
+    "event": "ownSpiritDestroyed",
     "levels": null,
     "filter": {
      "color": "white",

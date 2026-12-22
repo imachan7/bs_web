@@ -39,6 +39,13 @@ function game(seed: string): GameState {
     }
     return s
 }
+// 見出しつきの常時効果はバトルの配役を見る（誘発を直接起こす代わりに配役を作る）
+const asAttacker = (s: GameState, inst: { instanceId: string }): void => {
+    s.battle = { attackerInstanceId: inst.instanceId, blockerInstanceId: null, directed: false }
+}
+const asBlocker = (s: GameState, inst: { instanceId: string }): void => {
+    s.battle = { attackerInstanceId: "x", blockerInstanceId: inst.instanceId, directed: false }
+}
 const put = (s: GameState, pid: PlayerId, cardId: string, cores = 1) => {
     const inst = createInstance(cardId, s.turn, cores)
     s.players[pid].field.spirits.push(inst)
@@ -61,10 +68,10 @@ console.log("=== アタックシフト：『ブロック時』効果はアタッ
     const hati = put(s, "p1", HATI)
     const base = effectiveBp(s, "p1", hati)
     timed(s, hati.instanceId, { type: "triggerSwap", from: "onBlock" }, true)
-    fireTrigger(s, "p1", hati, "onAttack")
+    asAttacker(s, hati)
     assert(effectiveBp(s, "p1", hati) === base + 5000, "アタック時に『ブロック時』効果が発揮される")
-    fireTrigger(s, "p1", hati, "onBlock")
-    assert(effectiveBp(s, "p1", hati) === base + 10000, "ブロック時にも引き続き発揮される")
+    asBlocker(s, hati)
+    assert(effectiveBp(s, "p1", hati) === base + 5000, "ブロック時にも引き続き発揮される")
 }
 
 console.log("=== セイバーシャーク：書き換え後は、アタックして勝っても『ブロック時』の結果連動型が発揮する（Q20008） ===")
@@ -98,9 +105,9 @@ console.log("=== 月光姫マーニ型：書き換えで発揮する『ブロッ
     timed(s, scout.instanceId, { type: "suppressTrigger", trigger: "onAttack" })
     const hatiBase = effectiveBp(s, "p1", hati)
     const scoutBase = effectiveBp(s, "p1", scout)
-    fireTrigger(s, "p1", hati, "onAttack")
+    asAttacker(s, hati)
     assert(effectiveBp(s, "p1", hati) === hatiBase + 5000, "印刷が『ブロック時』の効果は、アタック時に発揮しても止まらない")
-    fireTrigger(s, "p1", scout, "onAttack")
+    asAttacker(s, scout)
     assert(effectiveBp(s, "p1", scout) === scoutBase, "印刷が『アタック時』の効果は止まる")
 }
 

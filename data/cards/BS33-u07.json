@@ -1,0 +1,268 @@
+[
+  {
+    "cardId": "BS33-020",
+    "name": "龍面鬼ビランバ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 10,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple",
+      "purple",
+      "ultimate"
+    ],
+    "family": [
+      "家臣",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "手札にあるこのカードは、相手がコアステップ以外でボイドからコアを増やしたとき、コストを支払わずに召喚できる。\nそうしたとき、増えたコア1個につき、相手のスピリット/アルティメットのコア2個をボイドに置く。\nLv2･Lv3『自分のアタックステップ』\n相手のスピリット/アルティメットが消滅したとき、このスピリットは手札に戻ることができる。",
+    "effects": [
+      {
+        "id": "BS33-020-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "coresGainedFromVoid",
+        "then": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "void",
+          "target": "spread",
+          "count": 2,
+          "countCounter": "coresGainedThisEvent",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS33-020-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritVanished",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "opponent",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "selfMode": "source",
+        "optional": true,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "target": "self",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-062",
+    "name": "No.21 ダイバージェンスヒル",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のターン』\n自分のトラッシュに[ソウルコア]がある間、自分の手札からコスト3のスピリットが召喚されたとき、自分はデッキから1枚ドローする。\nLv2\n相手の効果で自分のライフが減ったとき、このネクサスの[ソウルコア]を自分のスピリットに置くことで、相手のライフのコア1個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS33-062-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "turn": "own",
+        "fromHandOnly": true,
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "cost": {
+            "in": [
+              3
+            ]
+          }
+        },
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "trash"
+          }
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS33-062-e2",
+        "kind": "fieldEvent",
+        "event": "ownLifeLost",
+        "levels": [
+          2
+        ],
+        "byOpponentEffectOnly": true,
+        "selfMode": "source",
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "instance",
+            "destKind": "spirit"
+          },
+          "then": {
+            "type": "lifeCrush",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-074",
+    "name": "反魂呪",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n自分のトラッシュにある系統：「夜族」を持つスピリットカード1枚を、コストを支払わずに召喚する。\nさらに、相手のターンで、コストの支払いに[ソウルコア]を使用していたら、自分のトラッシュにあるコスト2以下のスピリットカード1枚を、コストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "BS33-074-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "opponentTurn": true
+          },
+          "then": {
+            "type": "if",
+            "cond": {
+              "paidWithSoulCore": true
+            },
+            "then": {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "summon",
+              "count": 2,
+              "requireCandidate": true,
+              "picks": [
+                {
+                  "cardType": "spirit",
+                  "family": "夜族"
+                },
+                {
+                  "cardType": "spirit",
+                  "cost": {
+                    "max": 2
+                  }
+                }
+              ]
+            },
+            "else": {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "summon",
+              "count": 1,
+              "requireCandidate": true,
+              "pick": {
+                "cardType": "spirit",
+                "family": "夜族"
+              }
+            }
+          },
+          "else": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "summon",
+            "count": 1,
+            "requireCandidate": true,
+            "pick": {
+              "cardType": "spirit",
+              "family": "夜族"
+            }
+          }
+        }
+      }
+    ]
+  }
+]

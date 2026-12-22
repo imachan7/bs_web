@@ -10,7 +10,8 @@
     "build:client": "node scripts/build-client.mjs && node scripts/build-ai-worker.mjs",
     "build": "npm run build:client",
     "start": "tsx server/src/index.ts",
-    "typecheck": "tsc --noEmit && svelte-check --threshold error",
+    "typecheck": "tsc --noEmit && svelte-check --threshold error && tsx scripts/check-card-types.ts",
+    "card-types:update": "tsx scripts/check-card-types.ts --update",
     "smoke": "BS_DEBUG_CHECKS=1 tsx scripts/smoke.ts",
     "smoke:quiet": "BS_DEBUG_CHECKS=1 tsx scripts/smoke.ts --quiet",
     "smoke:interactive": "BS_DEBUG_CHECKS=1 tsx scripts/smoke.ts --quiet --interactive",
@@ -18,11 +19,15 @@
     "chatbox": "tsx scripts/chatbox.ts",
     "codemap": "tsx scripts/codemap.ts",
     "codemap:check": "tsx scripts/codemap.ts --check",
-    "validate:cards": "tsx scripts/validate-cards.ts",
+    "validate:cards": "tsx scripts/validate-cards.ts && tsx scripts/check-staging-fields.ts && tsx scripts/check-banlist.ts",
+    "validate:staging": "tsx scripts/check-staging-fields.ts",
     "validate:notes": "tsx scripts/validate-card-notes.ts",
     "validate:gaps": "tsx scripts/check-effect-gaps.ts --check && tsx scripts/check-effect-headings.ts",
     "validate:size": "tsx scripts/check-file-size.ts",
+    "validate:rules": "bash scripts/check-worker-rules.sh",
     "validate:candidates": "tsx scripts/check-raw-candidates.ts",
+    "validate:images": "tsx scripts/check-card-images.ts",
+    "validate:types": "tsx scripts/check-card-types.ts",
     "gaps:report": "tsx scripts/check-effect-gaps.ts",
     "gaps:update": "tsx scripts/check-effect-gaps.ts --update-baseline",
     "coverage:effects": "tsx scripts/coverage-effects.ts",
@@ -37,10 +42,8 @@
     "audit:paths": "tsx scripts/audit-paths.ts",
     "audit:parity": "tsx scripts/audit-client-server-parity.ts",
     "audit:spec": "tsx scripts/audit-spec-vs-data.ts",
-    "audit:compile": "tsx scripts/effect-compiler/cli.ts audit",
-    "audit:compile:why": "tsx scripts/effect-compiler/why.ts",
-    "compile:effects": "tsx scripts/effect-compiler/cli.ts draft",
-    "status": "tsx scripts/status.ts"
+    "status": "tsx scripts/status.ts",
+    "validate:banlist": "tsx scripts/check-banlist.ts"
   },
   "engines": {
     "node": ">=20"
@@ -60,6 +63,7 @@
   "dependencies": {
     "compression": "^1.8.2",
     "express": "^4.21.2",
+    "sharp": "^0.35.6",
     "socket.io": "^4.8.1",
     "tsx": "^4.21.0"
   },

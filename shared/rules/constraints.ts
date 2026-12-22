@@ -1,34 +1,49 @@
 // 制約・免疫・期間つき効果の読み取り（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { cardIsType } from "./magicAs"
+import { countNexusesWeighted } from "./nexusCount"
 import { noteCoverage, noteGrantedFrom, noteKeyword } from "../coverage"
+import { isOpponentSpiritSuppressedDuringSummon } from "./summonSuppression"
 
 import type {
     ConstraintDef,
     EffectDef,
     PlayerRuleDef,
     GlobalConstraintDef,
+    CardData,
     CardInstance,
     CardType,
     ImmuneSource,
     Color,
+    BurstEvent,
     FieldEvent,
     Keyword,
     PlayerId,
+    SymbolMark,
     TimedContent,
+    TimedRecord,
     TriggerEvent,
+    ResolvedTargetFilter,
 } from "../../server/src/type"
+import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { isEndStepLocked } from "./activation"
+import { isEndStepLocked } from "./endStepLock"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
-import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
-import { hostsOf, hasKeyword, instColors, bravesOf, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
-import { entryActive } from "./effectStop"
+import { hostsForWhileCombined, isImajinBrave } from "./imajin"
+import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, keywordGrantTargetMatches } from "./keywordState"
+import { hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
+import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
+import { handIgnoresBan } from "./handImmunity"
+import { immunityGrantConditionMet } from "./immunityCondition"
 import { rensaIgnoresCondition } from "./rensa"
-import { continuousEffectReaches, hasUntargetableConstraint } from "./resistance"
+import { boardResistanceAgainst, continuousEffectReaches, hasUntargetableConstraint } from "./resistance"
+import { isWaiting } from "./waiting"
 import { handSizeOf, instanceSymbolCount } from "./symbols"
 import { ownFieldSymbolColors } from "../cost"
-import { cardNameContains, instMatchesCostFilter, matchesTarget } from "./targetFilter"
+import { cardNameContains, instMatchesCostFilter, matchesTarget, resolveSelfRelative } from "./targetFilter"
 import { lifeGuardBounds } from "./lifeGuard"
+import { uTriggerHittingNow } from "./uTrigger"
+export { hasArmorAgainst, hasHeavyArmorAgainst, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, heavyArmorColorsOf, hasBraveImmuneAgainst } from "./armor"
 
 // ---- 制約・免疫 ----
 
@@ -39,6 +54,9 @@ import { lifeGuardBounds } from "./lifeGuard"
 export interface ConstraintWithSource {
     constraint: ConstraintDef
     sourceInstanceId: string
+    // constraintGrant の alsoJumetsugekiCost（Q4730：この制約の持ち主が【呪滅撃】のコストで置くライフのコアもボイドへ）を
+    // 付与元の効果から写した印。lifeDamageToVoid の付与だけが付き得る
+    alsoJumetsugekiCost?: true
 }
 
 // 制約だけが要る呼び出し（大多数）はこちら。判定の本体は activeConstraintsWithSource に1本化してある
@@ -59,20 +77,18 @@ export function activeConstraintsWithSource(
     inst: CardInstance,
     fromOpponent = true,
 ): ConstraintWithSource[] {
-    // 「持つ効果すべては発揮されない」を受けている個体は制約を1つも出さない
-    // （自前の kind:"constraint" だけでなく、他の発生源からの継続付与 constraintGrant も含めて打ち切る。
-    //  BS07ルナースラッシュ＝ブロックしてきた相手を無力化する用途なので、広く止める側に倒している）
-    if (instEffectsSuppressed(inst)) return []
+    // 「持つ効果すべては発揮されない」個体は自前制約と原則の継続付与を止めるが、変身・アタック許可系（asSpiritCantCombine/allowImajinAttack/noExhaustOnAttack）は残す（BS38-RVX06）
+    const selfSuppressed = instEffectsSuppressed(inst)
     const level = currentLevel(inst).level
     // 合体しているブレイヴの constraint も、ホストが出す制約としてここに合流させる
     // （合体スピリットは1体として振る舞う。BS10バズーカ・アームズ：canBlockUnblockable）
-    const own = [inst, ...bravesOf(board.players[pid], inst)]
+    const own = selfSuppressed ? [] : [inst, ...bravesOf(board.players[pid], inst)]
         .flatMap((src) =>
             card(src.cardId)
                 .effects.filter(
                     (e) =>
                         e.kind === "constraint" &&
-                        effectActiveOn(inst, e, src === inst ? level : currentLevel(src).level) &&
+                        effectActiveOnBoard(board, pid, src, e, src === inst ? level : currentLevel(src).level, inst) &&
                         (e.whileSpirit !== true || src === inst) &&
                         // whileOwnBurstSet：発生源の持ち主が自分のバーストをセットしている間だけ有効（docs/design/BURST.md）
                         (e.whileOwnBurstSet !== true || board.players[pid].burstSet) &&
@@ -93,12 +109,11 @@ export function activeConstraintsWithSource(
             const whileCount =
                 (c.type === "cantAttack" || c.type === "immuneToEffects") ? c.whileOwnNexusCount : undefined
             if (whileCount === undefined) return true
-            return board.players[pid].field.nexuses.length === whileCount
+            return countNexusesWeighted(board, pid) === whileCount
         })
-        // 26RSD09-001：自身に[ソウルコア]が置かれていない間だけ／26RBS03-046：自分のフィールドに指定系統のスピリットがいない間だけ（自身も数える）
+        // 26RBS03-046：自分のフィールドに指定系統のスピリットがいない間だけ（自身も数える）
         .filter((c) => {
             if (c.type !== "cantAttack") return true
-            if (c.whileNoOwnSoulCore && inst.soulCoreOn === true) return false
             if (c.whileNoOwnFamilySpirit !== undefined) {
                 const fam = c.whileNoOwnFamilySpirit
                 if (board.players[pid].field.spirits.some((s) => spiritHasFamily(board, pid, s, fam))) return false
@@ -106,10 +121,22 @@ export function activeConstraintsWithSource(
             return true
         })
         .filter((c) => {
-            if (c.type !== "cantAttack" || c.unlessOpponentHasColorSpirit === undefined) return true
+            if (c.type !== "cantAttack") return true
             const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
-            const color = c.unlessOpponentHasColorSpirit
-            return !board.players[oppPid].field.spirits.some((s) => instHasColor(s, color))
+            if (c.unlessOpponentHasColorSpirit !== undefined) {
+                const color = c.unlessOpponentHasColorSpirit
+                if (board.players[oppPid].field.spirits.some((s) => instHasColor(s, color))) return false
+            }
+            if (c.unlessOpponentHasColorSpiritOrUltimate !== undefined) {
+                const color = c.unlessOpponentHasColorSpiritOrUltimate
+                const oppField = board.players[oppPid].field
+                if (oppField.spirits.some((s) => instHasColor(s, color)) || oppField.ultimates.some((u) => instHasColor(u, color))) return false
+            }
+            return true
+        })
+        .filter((c) => {
+            if (c.type !== "cantAttack" || c.ifCorePlacedByNonOwnEffectThisTurn !== true) return true
+            return inst.corePlacedByNonOwnEffectTurn === board.turn
         })
         // unblockableBy の条件つき（BS03鷹人ホークアイLv2：自分のフィールドに紫のネクサスがあるとき
         // だけブロックされない）。条件を満たさない間は制約自体を外す
@@ -126,20 +153,22 @@ export function activeConstraintsWithSource(
             // この制約は判定対象のスピリット自身が持つ kind:"constraint" なので、数える側の発生源はスピリット
             return countSpiritsWeighted(board, pid, pid, (s) => instHasCost(s, cost), "spirit") >= count
         })
-    // constraintGrant：持ち主フィールドの発生源から、ownAll/filter/phaseTurn条件に合致する制約を合成する
-    const granted: ConstraintWithSource[] = []
+    // constraintGrant：持ち主フィールドの発生源から、ownAll/ownAllNexuses/filter/phaseTurn条件に合致する制約を合成する
+    const granted: ConstraintWithSource[] = inst.asSpiritCantCombine === true ? [{ constraint: { type: "cantCombine" }, sourceInstanceId: inst.instanceId }] : []
+    const isNexus = board.players[pid].field.nexuses.includes(inst)
     const sources = effectSources(board, pid)
     for (const source of sources) {
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "constraintGrant") continue
+            if (selfSuppressed && effect.constraint.type !== "allowImajinAttack" && effect.constraint.type !== "noExhaustOnAttack") continue
             if (effect.target === "opponentAll") continue
+            if (effect.target === "ownAllNexuses" ? !isNexus : isNexus) continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
-            // 【合体時】：発生源自身が合体しているときだけ付与する（BRAVE.md §12.3。BS13-X006）
-            if (effect.whileCombined === true && !instIsCombined(source)) continue
+            // 【合体時】は entryActive が見る（BS30-X08-4 の付与も通す）
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue
-            if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, source)) && !checkAuraCondition(board, pid, effect.condition)) continue
-            if (effect.filter && !matchesTarget(board, pid, inst, effect.filter, source.instanceId)) continue
+            if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, source)) && !checkAuraCondition(board, pid, effect.condition, source, card(source.cardId).type)) continue
+            if (effect.filter && !grantFilterMatches(board, pid, inst, effect.filter, source.instanceId)) continue
             // keywordFilter（【激突】など）だけ filter に移していない。matchesTarget はラベル系を現在Lvで見るため挙動が変わる
             if (effect.keywordFilter && !spiritHasKeyword(board, pid, inst, effect.keywordFilter)) continue
             if (effect.phaseTurn) {
@@ -153,20 +182,20 @@ export function activeConstraintsWithSource(
             if (effect.turn === "opponent" && pid === board.turnPlayer) continue
             if (!combinedBraveColorsOk(board.players[pid], source, effect.combinedBraveColors)) continue
             noteCoverage(effect, "constraintGrant")
-            granted.push({ constraint: effect.constraint, sourceInstanceId: source.instanceId })
+            granted.push({ constraint: effect.constraint, sourceInstanceId: source.instanceId, ...(effect.alsoJumetsugekiCost === true ? { alsoJumetsugekiCost: true } : {}) })
         }
     }
     // target:"opponentAll"（N9）：発生源の持ち主から見て相手の側（pid）に効く制約。
     // phaseTurn・turn は効果文どおり発生源の持ち主（oppPid）基準で判定する
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
-    for (const source of fromOpponent ? effectSources(board, oppPid) : []) {
+    for (const source of fromOpponent && !selfSuppressed ? effectSources(board, oppPid) : []) {
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "constraintGrant" || effect.target !== "opponentAll") continue
+            if (continuousNegatedFor(board, inst, source.instanceId, effect.id)) continue // N10
             if (effect.lentOnly && !isVirtualSource(source)) continue
-            if (effect.whileCombined === true && !instIsCombined(source)) continue
             if (!entryActive(board, oppPid, source, effect, sourceLevel)) continue
-            if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, oppPid, source)) && !checkAuraCondition(board, oppPid, effect.condition)) continue
+            if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, oppPid, source)) && !checkAuraCondition(board, oppPid, effect.condition, source, card(source.cardId).type)) continue
             if (effect.filter && !matchesTarget(board, pid, inst, effect.filter, source.instanceId)) continue
             if (effect.keywordFilter && !spiritHasKeyword(board, pid, inst, effect.keywordFilter)) continue
             if (effect.phaseTurn) {
@@ -179,16 +208,16 @@ export function activeConstraintsWithSource(
             if (effect.turn === "opponent" && oppPid === board.turnPlayer) continue
             if (!combinedBraveColorsOk(board.players[oppPid], source, effect.combinedBraveColors)) continue
             // 【装甲】などで防げる（天眼機神ディアリーン Lv3 の強制アタック。Q686 と同じ形）
-            if (!continuousEffectReaches(board, pid, inst, { pid: oppPid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId })) continue
+            if (!continuousEffectReaches(board, pid, inst, { pid: oppPid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
             noteCoverage(effect, "constraintGrant")
-            granted.push({ constraint: effect.constraint, sourceInstanceId: source.instanceId })
+            granted.push({ constraint: effect.constraint, sourceInstanceId: source.instanceId, ...(effect.alsoJumetsugekiCost === true ? { alsoJumetsugekiCost: true } : {}) })
         }
     }
     // tenshoCoreSubstitute の familyFilter/costFilter 指定（BS12-061剣の誕生地）：
     // 他の発生源（ネクサス等）が「対象スピリットの絞り込み」つきでこの制約を**own（kind:"constraint"）として**
     // 宣言している場合、そのスピリットの【転召】置換として合流させる。疲労するのは対象スピリットではなく
     // **宣言した発生源自身**（EffectModules.tenshoAfterTargetTriggerがsourceInstanceIdを見て判定する）
-    for (const source of sources) {
+    for (const source of selfSuppressed ? [] : sources) {
         if (source.instanceId === inst.instanceId) continue
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -249,132 +278,21 @@ export function isUntargetableByOpponent(inst: CardInstance): boolean {
     // 実行時カバレッジの計測点が二重になるうえ、片方だけ直す事故が起きる）
     return inst.immuneToOpponentThisTurn === true || hasUntargetableConstraint(inst)
 }
-// untargetableByOpponentと異なり範囲効果（destroy{all}/exhaust{all}等）にも効く「効果を受けない」判定。
-// srcType が spirit/magic のときのみ判定する（ネクサスの効果・自分自身の効果は通す。BS04ワルキューレ・ヒルド）
-// ⚠️ **これは boardResistanceAgainst の内部実装**。個別に呼ぶと他の耐性軸が抜けるので、
-// 効果が届くかを判定したい箇所は resistanceAgainst（サーバー）か boardResistanceAgainst を通すこと。
-export function hasFullEffectImmunity(
-    board: Board,
-    pid: PlayerId,
-    inst: CardInstance,
-    srcType: CardType | undefined,
-    actor: "opponent" | "own" = "opponent",
-    sourceInstanceId?: string,
-): boolean {
-    // activeConstraints は自前の kind:"constraint" だけでなく constraintGrant による範囲付与も含む
-    // （BS10-091シャボンの湖畔Lv2＝「自分のコスト2のスピリットすべては」）。
-    // ⚠️ against 未指定の from:"opponent" は**従来どおりスピリット/マジックだけ**を止める（既存カードの範囲を広げないため）。
-    // ブレイヴ・ネクサスを止めるのは against に書いたときだけ。from:"own"/"any" の against 未指定は発生源を問わず止める
-    return activeConstraints(board, pid, inst, false).some((c) => {
-        if (c.type !== "immuneToEffects") return false
-        if (c.from !== "any" && c.from !== actor) return false
-        if (c.exceptSelf === true && sourceInstanceId === inst.instanceId) return false
-        if (c.from !== "opponent" && c.against === undefined) return true
-        if (srcType === "brave" || srcType === "nexus") return againstIncludes(c.against, srcType)
-        if (srcType !== "spirit" && srcType !== "magic") return false
-        return c.against === undefined || againstIncludes(c.against, srcType)
-    })
+// constraintGrant の filter。BP の条件は「BPを見る → BPを増減する効果を受けるか → 耐性の付与の条件がBPを見る」と輪になるので、
+// 確かめている間に同じ個体・同じ発生源へ戻ったら、その付与は無いものとして BP を出す（BS26-025）
+const grantFilterInFlight = new Set<string>()
+function grantFilterMatches(board: Board, pid: PlayerId, inst: CardInstance, filter: ResolvedTargetFilter, sourceInstanceId: string): boolean {
+    if (filter.maxBp === undefined && filter.minBp === undefined) return matchesTarget(board, pid, inst, filter, sourceInstanceId)
+    const key = `${inst.instanceId}|${sourceInstanceId}`
+    if (grantFilterInFlight.has(key)) return false
+    grantFilterInFlight.add(key)
+    try {
+        return matchesTarget(board, pid, inst, filter, sourceInstanceId)
+    } finally {
+        grantFilterInFlight.delete(key)
+    }
 }
 
-// against が単発／配列どちらでも書けることの吸収（BS17-072：spirit/braveの2種指定）
-function againstIncludes(against: ImmuneSource | ImmuneSource[] | undefined, srcType: ImmuneSource): boolean {
-    if (against === undefined) return false
-    return Array.isArray(against) ? against.includes(srcType) : against === srcType
-}
-// ⚠️ 原則 boardResistanceAgainst の内部実装。**直接呼んでよいのはバトル文脈だけ**
-// （【呪撃】を装甲で防ぐ判定と、reviveOnDestroy の byBattleVsArmorColor＝「装甲の色の相手に
-// バトルで破壊されたとき」。どちらも『効果が届くか』ではなく装甲の色そのものを問う判定）
-export function hasArmorAgainst(board: Board, inst: CardInstance, sourceColors: Color[] | undefined): boolean {
-    if (sourceColors === undefined || sourceColors.length === 0) return false
-    // 「効果すべてを失い、新たに得ることもない」（BS12-081 メロディアスハープ）は、付与された装甲も持たない
-    if (instEffectsSuppressed(inst)) return false
-    const level = currentLevel(inst).level
-    const staticArmor = card(inst.cardId).effects.some(
-        (e) =>
-            e.kind === "keyword" &&
-            e.keyword === "armor" &&
-            effectActiveOn(inst, e, level) &&
-            (e.colors?.some((c) => sourceColors.includes(c)) ?? false),
-    )
-    if (staticArmor) {
-        noteKeyword(card(inst.cardId).effects, "armor", level)
-        return true
-    }
-    // 一時付与の装甲（インビンシブルシールド）
-    if (
-        timedKeywords(board, inst).some(
-            (k) => k.keyword === "armor" && (k.colors?.some((c) => sourceColors.includes(c)) ?? false),
-        )
-    ) {
-        return true
-    }
-    // 継続付与の装甲（kind:"keywordGrant"のkeyword:"armor"。refreshLevelAsOverridesが
-    // armorColorsGrantedへ毎回再計算する。BS05白夜の虚空Lv2：転召持ちに装甲：赤/紫/緑/白）
-    if (!(inst.armorColorsGranted ?? []).some((c) => sourceColors.includes(c))) return false
-    noteGrantedFrom(inst, "keyword")
-    return true
-}
-
-// 【重装甲】。装甲との差は**ブレイヴの効果も防ぐ**ことだけで、判定の形は hasArmorAgainst と同じ。
-// ⚠️ 装甲とは別枠（KEYWORD_INCLUDES に入れない。2026-09-03 ユーザー確認。docs/design/BS12_PLAN.md §1）。
-// 一時付与の重装甲は BS12 に無いので tempKeywords は見ない（必要になったら足す）
-export function hasHeavyArmorAgainst(inst: CardInstance, sourceColors: Color[] | undefined): boolean {
-    if (sourceColors === undefined || sourceColors.length === 0) return false
-    // 「効果すべてを失い、新たに得ることもない」（BS12-081 メロディアスハープ）は、付与された装甲も持たない
-    if (instEffectsSuppressed(inst)) return false
-    const level = currentLevel(inst).level
-    const staticHeavyArmor = card(inst.cardId).effects.some(
-        (e) =>
-            e.kind === "keyword" &&
-            e.keyword === "heavyArmor" &&
-            effectActiveOn(inst, e, level) &&
-            (e.colors?.some((c) => sourceColors.includes(c)) ?? false),
-    )
-    if (staticHeavyArmor) {
-        noteKeyword(card(inst.cardId).effects, "heavyArmor", level)
-        return true
-    }
-    // 毎回算出ぶん（合体中のブレイヴが持つ静的【重装甲】のホストへの反映と、【重装甲：可変】＝colorsFrom:"selfColors"）。
-    // refreshLevelAsOverrides が heavyArmorColorsGranted へ都度再構築する
-    if (!(inst.heavyArmorColorsGranted ?? []).some((c) => sourceColors.includes(c))) return false
-    noteGrantedFrom(inst, "keyword")
-    return true
-}
-
-// 器AJ：instがその時点で実際に持つ【重装甲】の色を列挙する（静的keyword＋heavyArmorColorsGranted。
-// hasHeavyArmorAgainstと同じ元データを「含むか」ではなく「一覧」で返す版。BS13-030リーサルウェポンドラゴン：
-// 「このスピリットが持つ【重装甲】と同じ色」を色ごとに1体ずつ選ぶために使う。重複除去して返す）
-export function heavyArmorColorsOf(inst: CardInstance): Color[] {
-    const level = currentLevel(inst).level
-    const colors: Color[] = []
-    for (const e of card(inst.cardId).effects) {
-        if (e.kind !== "keyword" || e.keyword !== "heavyArmor") continue
-        if (!effectActiveOn(inst, e, level)) continue
-        for (const c of e.colors ?? []) if (!colors.includes(c)) colors.push(c)
-    }
-    for (const c of inst.heavyArmorColorsGranted ?? []) if (!colors.includes(c)) colors.push(c)
-    return colors
-}
-
-// 第3の耐性軸：相手のブレイヴの効果を受けない（kind:"braveImmuneGrant"）。装甲/重装甲とは別枠
-// （BS12_PLAN.md §1 の1と同じ線引き）。scope:"all"は色不問、scope:"matchArmorColors"は
-// **対象自身が持つ【装甲】の色**と一致するときだけ防ぐ（このスピリット自身の装甲色を都度参照する）
-export function hasBraveImmuneAgainst(inst: CardInstance, sourceColors: Color[] | undefined): boolean {
-    if (inst.braveImmuneAll) return true
-    if (inst.braveImmuneMatchArmorColors) {
-        if (sourceColors === undefined || sourceColors.length === 0) return false
-        const level = currentLevel(inst).level
-        const ownArmorColors: Color[] = []
-        for (const e of card(inst.cardId).effects) {
-            if (e.kind !== "keyword" || e.keyword !== "armor") continue
-            if (!effectActiveOn(inst, e, level)) continue
-            for (const c of e.colors ?? []) if (!ownArmorColors.includes(c)) ownArmorColors.push(c)
-        }
-        for (const c of inst.armorColorsGranted ?? []) if (!ownArmorColors.includes(c)) ownArmorColors.push(c)
-        return ownArmorColors.some((c) => sourceColors.includes(c))
-    }
-    return false
-}
 // BS18-052：手札・トラッシュにあるスピリットカード自身の効果を止めるか（2026-10-23 ユーザー確認）。
 // 止めるのは「そのカード自身の効果の発揮」だけで、効果を持つこと自体は変わらない
 // （「【不死】を持つ」の参照や、他の効果から受ける効果は止めない）。
@@ -383,20 +301,41 @@ export function zoneSpiritEffectsDisabled(board: Board, cardId: string): boolean
     return card(cardId).type === "spirit" && hasGlobalConstraint(board, "handTrashSpiritEffectsDisabled")
 }
 // PX19：トラッシュのカードが効果を受けない／自身の効果を使えない（Q18473・Q18475）。トラッシュの枚数やシンボルを数えるだけの参照は止めない
-export function trashFrozen(board: Board): boolean {
-    return hasGlobalConstraint(board, "trashFrozen")
+export function trashFrozen(board: Board, trashOwnerPid?: PlayerId, cardId?: string): boolean {
+    return hasGlobalConstraint(board, "trashFrozen", (e, srcPid) => e.constraint.type === "trashFrozen" && (!e.constraint.opponentOnly || (trashOwnerPid !== undefined && trashOwnerPid !== srcPid)) && (e.constraint.cardTypes === undefined || (cardId !== undefined && e.constraint.cardTypes.includes(card(cardId).type))))
 }
 // トラッシュにあるカード自身の効果の発揮を止めるか。トラッシュだけで効く呼び出し元は zoneSpiritEffectsDisabled ではなくこちらを使う
-export function trashCardEffectsDisabled(board: Board, cardId: string): boolean {
-    return zoneSpiritEffectsDisabled(board, cardId) || trashFrozen(board)
+export function trashCardEffectsDisabled(board: Board, cardId: string, trashOwnerPid?: PlayerId): boolean {
+    return zoneSpiritEffectsDisabled(board, cardId) || trashFrozen(board, trashOwnerPid, cardId)
 }
 // 効果のコストとして疲労させられないか（BS23-071。Q22553）。スピリットだけが対象で、アタック・ブロック宣言の疲労はここを通らない
 export function costExhaustLocked(board: Board, pid: PlayerId, inst: CardInstance): boolean {
     return board.players[pid].field.spirits.includes(inst) && hasGlobalConstraint(board, "noExhaustByEffect")
 }
+// BS09-063花の宮殿Lv2：発生源の持ち主から見た相手のネクサスは疲労させられない。
+// ownerPid のネクサスを疲労させてよいかを返す（【強襲】の疲労元・氷壁のネクサス支払い・召喚コストのネクサス疲労が見る）
+export function canExhaustNexus(board: Board, ownerPid: PlayerId): boolean {
+    const opp: PlayerId = ownerPid === "p1" ? "p2" : "p1"
+    return !hasGlobalConstraint(
+        board,
+        "opponentNexusesUnexhaustable",
+        (effect, sourcePid) =>
+            sourcePid === opp &&
+            (effect.constraint.type !== "opponentNexusesUnexhaustable" ||
+                effect.constraint.phase === undefined ||
+                board.phase === effect.constraint.phase),
+    )
+}
 // 手札にあるカード自身のキーワード（【神速】【烈神速】）を行使できるか。持っているかの参照には hasKeyword を使うこと
 export function ownHandKeyword(board: Board, cardId: string, keyword: Keyword): boolean {
     return hasKeyword(cardId, keyword) && !zoneSpiritEffectsDisabled(board, cardId)
+}
+// whileSelfAttacking の判定。合体中のブレイヴが発生源のときは、合体先のホストがアタッカーなら自分のアタック中とみなす
+function selfIsAttacking(board: Board, pid: PlayerId, inst: CardInstance): boolean {
+    const atk = board.battle?.attackerInstanceId
+    if (atk === undefined) return false
+    if (atk === inst.instanceId) return true
+    return hostsOf(board.players[pid], inst).some((h) => h.instanceId === atk)
 }
 // match：型ごとの追加の絞り込み（発生源の持ち主 pid とエントリを受ける）。発生源が効いているかの判定はここ1か所
 export function hasGlobalConstraint(
@@ -414,9 +353,68 @@ export function hasGlobalConstraint(
                 if (!entryActive(board, pid, inst, effect, level)) continue
                 // whileOwnBurstSet：発生源の持ち主が自分のバーストをセットしている間だけ有効（docs/design/BURST.md）
                 if (effect.whileOwnBurstSet === true && !board.players[pid].burstSet) continue
-                if (effect.whileSelfAttacking === true && board.battle?.attackerInstanceId !== inst.instanceId) continue
+                if (effect.whileSelfAttacking === true && !selfIsAttacking(board, pid, inst)) continue
                 if (match && !match(effect, pid, inst)) continue
                 noteCoverage(effect, "globalConstraint")
+                return true
+            }
+        }
+    }
+    return false
+}
+
+// globalConstraint "singleCoreCantAct"：コアがちょうど1個のスピリット／アルティメットはアタック・ブロックできない。
+// 発生源の色・種別に対する装甲／耐性（continuousEffectReaches）を見る（BSC22-105-1）。
+// coresAfter：アタック通行料を支払った後のコア数で見る場合（Q23614）に渡す
+export function instSingleCoreCantAct(board: Board, ownerPid: PlayerId, inst: CardInstance, coresAfter = inst.cores): boolean {
+    if (coresAfter !== 1) return false
+    return hasGlobalConstraint(board, "singleCoreCantAct", (effect, pid, source) => {
+        if (effect.phase !== undefined && board.phase !== effect.phase) return false
+        if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === pid)) return false
+        return continuousEffectReaches(board, ownerPid, inst, {
+            pid,
+            type: card(source.cardId).type,
+            colors: instColors(source),
+            instanceId: source.instanceId,
+            cardId: source.cardId,
+        })
+    })
+}
+
+// globalConstraint "opponentEffectDrawCap"（BS29-068 翡翠の老木）：drawingPid が1回の効果の発揮で
+// 引ける上限。制約の持ち主が drawingPid の相手のものだけを見る（自分の老木は自分を縛らない）。
+// 複数あれば最も厳しい（小さい）max を返す。無ければ undefined。
+// 派生効果は別枠（#877 の回答③）：派生のドローは別の effectId で数えるので、ここでは上限だけを返す
+export function effectDrawCapFor(board: Board, drawingPid: PlayerId): number | undefined {
+    const holderPid: PlayerId = drawingPid === "p1" ? "p2" : "p1"
+    let cap: number | undefined
+    for (const inst of effectSources(board, holderPid)) {
+        const level = currentLevel(inst).level
+        for (const effect of card(inst.cardId).effects) {
+            if (effect.kind !== "globalConstraint") continue
+            if (effect.constraint.type !== "opponentEffectDrawCap") continue
+            if (!entryActive(board, holderPid, inst, effect, level)) continue
+            noteCoverage(effect, "globalConstraint")
+            cap = cap === undefined ? effect.constraint.max : Math.min(cap, effect.constraint.max)
+        }
+    }
+    return cap
+}
+
+// BS24-X08：noDeckMill の発生源が、相手のコストmaxCost以下のフィールドのスピリット/ネクサスなら打ち消す。
+// トラッシュ・手元で発揮する効果（Q19121・Q19122）と、発揮済みでターンの間だけ効くもの（Q19116）は対象外
+function noDeckMillSuppressedByCost(board: Board, sourcePid: PlayerId, source: CardInstance): boolean {
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        if (pid === sourcePid) continue // 「相手のスピリット/ネクサス」だけ
+        for (const inst of effectSources(board, pid)) {
+            const level = currentLevel(inst).level
+            for (const effect of card(inst.cardId).effects) {
+                if (effect.kind !== "noDeckMillSuppression") continue
+                if (!entryActive(board, pid, inst, effect, level)) continue
+                const p = board.players[sourcePid]
+                if (!p.field.spirits.includes(source) && !p.field.nexuses.includes(source)) continue
+                if (!instMatchesCostFilter(source, { max: effect.maxCost })) continue
+                noteCoverage(effect, "noDeckMillSuppression")
                 return true
             }
         }
@@ -434,36 +432,55 @@ export function deckMillBlockedByRule(board: Board, pid: PlayerId, byOpponent: b
         if (c.by === "opponent" && !byOpponent) return false
         if (effect.phase !== undefined && effect.phase !== board.phase) return false
         if (c.whileSourceDeployedTurnOnly && source.summonedTurn !== board.turn) return false
+        if (noDeckMillSuppressedByCost(board, sourcePid, source)) return false
         return true
     })
-}
-
-const withoutWhileCombined = <T extends { whileCombined?: true }>(e: T): Omit<T, "whileCombined"> => {
-    const { whileCombined: _, ...rest } = e
-    return rest
 }
 
 const hostHasActiveXU = (board: Board, pid: PlayerId, host: CardInstance): boolean =>
     card(host.cardId).effects.some((e) => e.kind === "triggered" && e.action.type === "uTrigger" && (e.action.xu?.length ?? 0) > 0 && entryActive(board, pid, host, e, currentLevel(host).level))
 
-// 合体スピリットのコストからブレイヴ分を引くか（050 の継続・054 の期間つき）。refreshLevelAsOverrides が braveComposite を組むときに読む
-export function braveCostZeroFor(board: Board, hostPid: PlayerId, brave?: { instanceId: string }, host?: CardInstance): boolean {
-    if (board.timedEffects.some((r) => r.target.kind === "player" && r.target.pid === hostPid && r.content.some((c) => c.type === "braveCostZero"))) return true
+// 合体スピリット／アルティメットのコストに足すブレイヴ分を value として扱うか（BS22-050 の継続・BS22-054 の期間つき・BS30-X08-3 の value:2）。
+// refreshLevelAsOverrides が braveComposite を組むときに読む。
+// 全体版（selfOnly でない globalConstraint・timedEffect の content）はどれも「合体スピリットの
+// ブレイヴすべて」対象（BS22-050・BS22-054・SD24-010・SD24-016）なので、合体アルティメットの
+// ブレイヴには効かない（確定規則：合体アルティメットのブレイヴは「合体スピリットのブレイヴ」に
+// 当たらない。Q358〜Q364）。ホストがアルティメットのときは全体版を当てない。これで X08 の
+// selfOnly value:2 と全体版の value:0 が同じホストに重なることはなく（selfOnly はブレイヴ1枚に
+// 1つ）、重なったときに小さいほうを採る分岐は置かない。
+// selfOnly の【合体時】（SD26-X02・BS29-063・BS29-X07・SD28-X02・BS30-X08）も、エントリをそのまま
+// entryActive に渡す。呼び出し側（braveCompositeOf）は合体しているブレイヴだけを渡すうえ、
+// refreshLevelAsOverrides は組み直しの前に braveCombined を立てるので、entryActive の
+// 【合体時】ゲートは組み直しの呼び出し時点（ループ前・ループ後・合体条件の確かめ直し）で
+// 答えが変わらない。whileCombined を外して渡すと、braveCombined が立った後で
+// combinedBraveEntryOk がそのエントリを不発にして値を見失う（SD26-X02 の合体コストが
+// 5→10 になり Uトリガーの当たりが変わる）。外してはいけない
+export function braveCostAsFor(board: Board, hostPid: PlayerId, brave?: { instanceId: string }, host?: CardInstance): number | undefined {
+    const hostIsUltimate = host !== undefined && card(host.cardId).type === "ultimate"
+    let value: number | undefined
+    if (!hostIsUltimate) {
+        for (const r of board.timedEffects) {
+            if (r.target.kind !== "player" || r.target.pid !== hostPid) continue
+            for (const c of r.content) if (c.type === "braveCostAs") value = c.value
+        }
+    }
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of effectSources(board, pid)) {
             const level = currentLevel(inst).level
             for (const effect of card(inst.cardId).effects) {
-                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "braveCostZero") continue
-                // selfOnly は braveCompositeOf が合体の印（braveCombined）を立てる前に呼ばれる。brave が合体中なのは呼び出し側が保証するので whileCombined は外して見る
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "braveCostAs") continue
+                // selfOnly は braveCompositeOf に渡されたブレイヴ1枚ぶんだけ（SD26-X02）
                 if (effect.constraint.selfOnly && inst.instanceId !== brave?.instanceId) continue
+                // 全体版は合体スピリットのブレイヴだけ（ホストがアルティメットなら当てない）
+                if (!effect.constraint.selfOnly && hostIsUltimate) continue
                 if (effect.constraint.unlessHostHasXU && host !== undefined && hostHasActiveXU(board, hostPid, host)) continue
-                if (!entryActive(board, pid, inst, effect.constraint.selfOnly ? withoutWhileCombined(effect) : effect, level)) continue
+                if (!entryActive(board, pid, inst, effect, level)) continue
                 noteCoverage(effect, "globalConstraint")
-                return true
+                value = effect.constraint.value
             }
         }
     }
-    return false
+    return value
 }
 
 // 「合体時BP+」を0にする制約（braveBpBonusZero）が、hostPid の合体スピリットに掛かっているか
@@ -550,6 +567,25 @@ export function attackTotalOncePerTurnLimitApplies(board: Board, attackerPid: Pl
     return false
 }
 
+// attackTotalOncePerTurnLimitApplies のシンボル数版（EX13-04）。シンボル minSymbols 以上のスピリットがすでにアタックしていれば、同じ区分のスピリットはもうアタックできない
+export function attackTotalBySymbolLimitApplies(board: Board, attackerPid: PlayerId, inst: CardInstance): boolean {
+    const used = board.players[attackerPid].maxAttackSymbolsThisTurn
+    if (used === undefined) return false
+    const count = instanceSymbolCount(inst)
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "attackOncePerTurnTotalBySymbolCount") continue
+                const min = effect.constraint.minSymbols
+                if (!entryActive(board, pid, source, effect, level)) continue
+                if (used >= min && count >= min) return true
+            }
+        }
+    }
+    return false
+}
+
 // 手札破棄の関門（BS11-065 満天の牧草地Lv1-2「お互い、手札を破棄できない」）。
 // pid は破棄しようとしている本人（両陣営に効く制約なので現状は参照しないが、片側限定の制約が
 // 増えたときのために引数を持たせてある）。手札破棄は約18種のアクションに散っているため、
@@ -570,7 +606,7 @@ export function cantSpiritStateBrave(board: Board, pid: PlayerId): boolean {
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "opponentCantSpiritStateBrave") continue
-                if (!effectActiveOn(inst, effect, currentLevel(inst).level)) continue
+                if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
                 return true
             }
         }
@@ -578,22 +614,37 @@ export function cantSpiritStateBrave(board: Board, pid: PlayerId): boolean {
     return false
 }
 
+// ホストが braveCardId の合体条件を無視できるか（ignoreBraveCondition の色・系統の絞りまで見る）。
+// matchesBraveCondition の無視判定と braveExtraMinCostFor が同じ読みを共有する（片方だけ直すとずれる）
+export function braveConditionIgnored(board: Board, hostOwnerPid: PlayerId, host: CardInstance, braveCardId: string): boolean {
+    return activeConstraints(board, hostOwnerPid, host).some(
+        (c) =>
+            c.type === "ignoreBraveCondition" &&
+            (c.braveColor === undefined || cardHasColor(card(braveCardId), c.braveColor)) &&
+            (c.braveFamily === undefined || [c.braveFamily].flat().some((f) => card(braveCardId).family.includes(f))) &&
+            (c.braveSymbolless !== true || card(braveCardId).symbol.length === 0),
+    )
+}
+
 // globalConstraint "opponentBraveConditionMinCost"（BS21-X06 Lv2）：hostOwnerPid の側のブレイヴの合体条件に足される「コストN以上」。
 // 元の条件に加えて満たす必要がある（2026-11-06 ユーザー確認）。複数の発生源があれば最も高い値。
-// 「合体条件を無視して合体できる」ホストは元の条件ごと無視するので足さない（解釈は未確認＝報告事項）
+// そのブレイヴの合体条件を無視できるホストは元の条件ごと無視するので足さない。braveCardId 省略時は
+// 無視の有無だけを見る（分離の入口 braveConditionGate がホスト単位で先に聞く経路。ブレイヴごとの
+// 最終判定は matchesBraveCondition が braveCardId を渡して行う）
 export function braveExtraMinCostFor(
     board: Board,
     hostOwnerPid: PlayerId,
     host: CardInstance,
+    braveCardId?: string,
 ): { minCost: number; sourceOwner: PlayerId } | null {
-    if (activeConstraints(board, hostOwnerPid, host).some((c) => c.type === "ignoreBraveCondition")) return null
+    if (braveCardId !== undefined ? braveConditionIgnored(board, hostOwnerPid, host, braveCardId) : activeConstraints(board, hostOwnerPid, host).some((c) => c.type === "ignoreBraveCondition")) return null
     let found: { minCost: number; sourceOwner: PlayerId } | null = null
     for (const owner of ["p1", "p2"] as PlayerId[]) {
         if (owner === hostOwnerPid) continue
         for (const inst of effectSources(board, owner)) {
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "opponentBraveConditionMinCost") continue
-                if (!effectActiveOn(inst, effect, currentLevel(inst).level)) continue
+                if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
                 noteCoverage(effect, "globalConstraint")
                 if (found === null || effect.constraint.minCost > found.minCost) found = { minCost: effect.constraint.minCost, sourceOwner: owner }
             }
@@ -619,7 +670,7 @@ export function coresToOpponentReserveGoToTrash(
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "coresToOpponentReserveGoToTrash") continue
-                if (!effectActiveOn(inst, effect, currentLevel(inst).level)) continue
+                if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
                 return true
             }
         }
@@ -634,12 +685,33 @@ export function refreshRestrictionsFor(board: Board): { onlyOneUncombined: boole
         for (const inst of effectSources(board, owner)) {
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
-                if (!effectActiveOn(inst, effect, currentLevel(inst).level)) continue
+                if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
                 if (effect.constraint.type === "refreshOnlyOneUncombined") result.onlyOneUncombined = true
             }
         }
     }
     return result
+}
+
+// F61（BSC24-X05-1）：リフレッシュステップの手順でトラッシュのコアをリザーブに戻す処理を止める継続制約。
+// 同ステップ中の効果によるコア戻しは止めない（手順側の refreshStepCore だけが呼ぶ）
+export function refreshTrashCoreReturnBlocked(board: Board, pid: PlayerId): boolean {
+    for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, sourcePid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "noRefreshTrashCoreReturn") continue
+                if (!entryActive(board, sourcePid, source, effect, level)) continue
+                if (effect.constraint.side !== "both" && sourcePid === pid) continue
+                if (effect.phase !== undefined && effect.phase !== board.phase) continue
+                if (effect.turn === "own" && board.turnPlayer !== sourcePid) continue
+                if (effect.turn === "opponent" && board.turnPlayer === sourcePid) continue
+                noteCoverage(effect, "globalConstraint")
+                return true
+            }
+        }
+    }
+    return false
 }
 
 // フィールド全体制約 costCantAct（両陣営）：コストがmaxCost以下（またはcostsに完全一致）のスピリットは
@@ -677,9 +749,9 @@ export function instCostCantAct(board: Board, inst: CardInstance): boolean {
     return levelCantAct(board, currentLevel(inst).level)
 }
 
-// 「スピリットはアタックできない」と書いた効果はアルティメットに当たらない（ULTIMATE_PLAN B1）。minCost はコスト○以上
-function costBlocksAttack(inst: CardInstance, costs: number[], minCost: number | undefined): boolean {
-    if (card(inst.cardId).type === "ultimate") return false
+// 「スピリットはアタックできない」と書いた効果はアルティメットに当たらない（ULTIMATE_PLAN B1）。minCost はコスト○以上。includeUltimate が真のときだけアルティメットも制限対象（kinds に "ultimate" を含む発生源。BS29-038）
+function costBlocksAttack(inst: CardInstance, costs: number[], minCost: number | undefined, includeUltimate = false): boolean {
+    if (card(inst.cardId).type === "ultimate" && !includeUltimate) return false
     return instAllCosts(inst).some((cost) => costs.includes(cost) || (minCost !== undefined && cost >= minCost))
 }
 
@@ -703,7 +775,7 @@ export function instCantAttackByOpponentCost(board: Board, attackerPid: PlayerId
                 (effect.turn === "own") !== (board.turnPlayer === opp)
             )
                 continue
-            if (constraint.type === "opponentCantAttackByCores" ? inst.cores === constraint.cores : costBlocksAttack(inst, constraint.costs, constraint.minCost)) {
+            if (constraint.type === "opponentCantAttackByCores" ? inst.cores === constraint.cores : costBlocksAttack(inst, constraint.costs, constraint.minCost, constraint.kinds !== undefined && constraint.kinds.includes("ultimate"))) {
                 noteCoverage(effect, "globalConstraint")
                 return true
             }
@@ -778,8 +850,9 @@ export function instCantBlockByCost(board: Board, inst: CardInstance): boolean {
 // アタックするとき、持ち主のリザーブのコア1個を持ち主のトラッシュに置かなければアタックできない。
 // instCantAttackByCostと同じ両陣営走査だが、こちらは「不可」でなく「要求」を返す判定なので専用関数にする
 // （BS13-043鳥人イカロッシュ）
-export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, inst: CardInstance): boolean {
+export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, inst: CardInstance): number {
     const costsOfAttacker = instAllCosts(inst)
+    let total = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
             const level = currentLevel(source).level
@@ -787,6 +860,7 @@ export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, 
                 if (effect.kind !== "globalConstraint") continue
                 const constraint = effect.constraint
                 if (constraint.type !== "attackRequiresCoreToll") continue
+                if (constraint.from === "self") continue
                 if (!entryActive(board, pid, source, effect, level)) continue
                 // side:"opponent"指定時は発生源の持ち主(pid)から見た相手のアタックだけ
                 if (constraint.side === "opponent" && attackerPid === pid) continue
@@ -801,11 +875,75 @@ export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, 
                 const maxCost = constraint.maxCost
                 if (maxCost !== undefined && !costsOfAttacker.some((cost) => cost <= maxCost)) continue
                 if (constraint.filter !== undefined && !matchesTarget(board, attackerPid, inst, constraint.filter, source.instanceId)) continue
-                return true
+                // 重複する（Q22609・Q24150・Q16650・Q3300）
+                noteCoverage(effect, "globalConstraint")
+                total += constraint.count ?? 1
             }
         }
     }
-    return false
+    return total
+}
+
+// アタック／ブロックの宣言で、その個体自身のコアをトラッシュに置く個数（attackRequiresCoreToll from:"self"・blockRequiresSelfCoreToll）。
+// 効果ごとに数える（Q4928）。既定は【装甲】などで効果が届かない個体は0（Q4927）。
+// blockIfImmune:true のときは効果を受けない個体はコアを置けないため宣言不可（blocked:true、BSC22-105・Q23613）
+function selfCoreTollCheck(board: Board, actorPid: PlayerId, inst: CardInstance, act: "attack" | "block"): { count: number; blocked: boolean } {
+    let count = 0
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint") continue
+                const c = effect.constraint
+                if (c.type !== "attackRequiresCoreToll" && c.type !== "blockRequiresSelfCoreToll") continue
+                if (act === "attack" ? c.type !== "attackRequiresCoreToll" || c.from !== "self" : c.type !== "blockRequiresSelfCoreToll") continue
+                if (!entryActive(board, pid, source, effect, level)) continue
+                if (c.side === "opponent" && actorPid === pid) continue
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === pid)) continue
+                if (c.filter !== undefined && !matchesTarget(board, actorPid, inst, c.filter, source.instanceId)) continue
+                const reaches = continuousEffectReaches(board, actorPid, inst, { pid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })
+                if (!reaches) {
+                    if (c.type === "attackRequiresCoreToll" && c.blockIfImmune === true) {
+                        noteCoverage(effect, "globalConstraint")
+                        return { count: 0, blocked: true }
+                    }
+                    continue
+                }
+                noteCoverage(effect, "globalConstraint")
+                count += c.count ?? 1
+            }
+        }
+    }
+    return { count, blocked: false }
+}
+export const attackSelfCoreTollCheck = (board: Board, attackerPid: PlayerId, inst: CardInstance): { count: number; blocked: boolean } => selfCoreTollCheck(board, attackerPid, inst, "attack")
+export const attackSelfCoreToll = (board: Board, attackerPid: PlayerId, inst: CardInstance): number => selfCoreTollCheck(board, attackerPid, inst, "attack").count
+export const blockSelfCoreToll = (board: Board, blockerPid: PlayerId, inst: CardInstance): number => selfCoreTollCheck(board, blockerPid, inst, "block").count
+
+// 期間つきプレイヤールール attackBlockSelfCoreToVoidToll。
+// プレイヤーと個体の両方を対象にし、効果を受けない個体はコアをボイドに置けないため宣言不可（Q25451）
+export function selfCoreToVoidToll(board: Board, actorPid: PlayerId, inst: CardInstance): { count: number; blocked: boolean } {
+    const kind = card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit"
+    let count = 0
+    for (const r of board.timedEffects) {
+        if (r.target.kind !== "player" || r.target.pid !== actorPid) continue
+        for (const c of r.content) {
+            if (c.type !== "playerRule" || c.rule.type !== "attackBlockSelfCoreToVoidToll") continue
+            if (c.activeWhile !== undefined && handSizeOf(board.players[actorPid]) < c.activeWhile.handAtLeast) continue
+            if (c.rule.kinds !== undefined && !c.rule.kinds.includes(kind)) continue
+            const reaches = continuousEffectReaches(board, actorPid, inst, {
+                pid: r.ownerPid,
+                type: r.sourceType,
+                colors: r.sourceColors,
+                instanceId: r.sourceInstanceId,
+                cardId: r.sourceCardId,
+            })
+            if (!reaches) return { count: 0, blocked: true }
+            count += c.rule.count ?? 1
+        }
+    }
+    return { count, blocked: false }
 }
 
 // attackPayToll（26RSD06-011）：発生源の持ち主から見た相手のスピリットが、アタックのためにリザーブからトラッシュへ置くコア数。
@@ -837,7 +975,7 @@ export function attackPayTollCount(board: Board, attackerPid: PlayerId, inst: Ca
 
 // アタックの宣言でリザーブからトラッシュへ置くコアの合計（attackRequiresCoreToll の1個と attackPayToll）
 export function attackTollTotal(board: Board, attackerPid: PlayerId, inst: CardInstance): number {
-    return (instAttackRequiresCoreToll(board, attackerPid, inst) ? 1 : 0) + attackPayTollCount(board, attackerPid, inst)
+    return instAttackRequiresCoreToll(board, attackerPid, inst) + attackPayTollCount(board, attackerPid, inst)
 }
 
 // 器BV：globalConstraint "cantAttackIfFewOwnSpirits"（両陣営それぞれ独立に判定）：
@@ -867,7 +1005,7 @@ export function opponentCantReturnFromTrashToHand(board: Board, pid: PlayerId): 
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "opponentCantReturnFromTrashToHand") continue
-                if (!effectActiveOn(inst, effect, currentLevel(inst).level)) continue
+                if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
                 return true
             }
         }
@@ -929,6 +1067,7 @@ export interface LifeLossQuery {
     cause: "attack" | "effect" | "cost"
     actorPid: PlayerId
     sourceType?: CardType | undefined
+    extraSourceTypes?: CardType[] | undefined
     sourceInstance?: CardInstance | undefined // アタッカー、または効果・コストの発生源。スピリットのときだけ「1体から」の上限に数える
     floor?: number | undefined // この効果だけの下限（neverZero）
 }
@@ -977,13 +1116,13 @@ export function cantReduceOpponentLife(board: Board, source: CardInstance | unde
         (effect) =>
             effect.kind === "globalConstraint" &&
             effect.constraint.type === "cantReduceOpponentLifeWhileSelfRefreshed" &&
-            effectActiveOn(source, effect, currentLevel(source).level),
+            effectActiveOnBoard(board, battlerOwnerOf(board, source), source, effect, currentLevel(source).level),
     )
 }
 
-// このターンだけの強制アタック（timedEffect の内容 mustAttack）が、恒久的な constraint:"mustAttack" と同じ扱いで掛かっているか
+// このターンだけの強制アタック（timedEffect の内容 mustAttack。指定先なしの通常強制のみ）が、恒久的な constraint:"mustAttack" と同じ扱いで掛かっているか
 export function mustAttackThisTurn(board: Board, _pid: PlayerId, inst: CardInstance): boolean {
-    return timedContentsOn(board, inst).some((c) => c.type === "mustAttack")
+    return timedContentsOn(board, inst).some((c) => c.type === "mustAttack" && c.targetInstanceId === undefined)
 }
 
 // 「このステップの最初に必ずアタックする」（until:"firstAttack"）を受けているか。受けている間は他のスピリットでアタックできない
@@ -1055,23 +1194,24 @@ export function noOpponentTriggerByColor(
 
 // フィールド全体制約 noSummonTriggerByCost（両陣営）：コストがmaxCost以下のスピリットの
 // 『このスピリットの召喚時』効果は発揮されない（BS08共鳴する音叉の塔）。召喚時トリガーの発火直前に判定する
-export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwnerPid?: PlayerId): boolean {
+export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwnerPid?: PlayerId, nexusDeploy = false): boolean {
     // 器AU：endStepLock("summonTrigger")。BS13-081ドリームシール「『自分のエンドステップ』を3回行うまで、
     // 『このスピリットの召喚時』効果は発揮されない」（お互い＝両陣営。BS13_PLAN.md §1 #21と同じ書き分け）
-    if (isEndStepLocked(board, "summonTrigger")) return true
+    if (!nexusDeploy && isEndStepLocked(board, "summonTrigger")) return true
+    const isUltimate = card(inst.cardId).type === "ultimate"
     const costs = instAllCosts(inst)
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
+            if (!nexusDeploy && instOwnerPid !== undefined && isOpponentSpiritSuppressedDuringSummon(board, instOwnerPid, card(inst.cardId), pid, source)) continue
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
-                if (effect.kind !== "globalConstraint") continue
-                if (effect.constraint.type !== "noSummonTriggerByCost") continue
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "noSummonTriggerByCost") continue
+                if (nexusDeploy && effect.constraint.includeNexusDeploy !== true) continue
+                if (!nexusDeploy && effect.constraint.excludeUltimate === true && isUltimate) continue
                 if (!entryActive(board, pid, source, effect, level)) continue
                 // side:"opponent"指定時は、発生源の持ち主から見た相手（instOwnerPid）のスピリット/ブレイヴだけを止める
                 // （BS14-088青玉の巨大迷宮Lv2。instOwnerPidが分からなければ安全側＝止めない）
-                if (effect.constraint.side === "opponent" && (instOwnerPid === undefined || instOwnerPid === pid)) {
-                    continue
-                }
+                if (effect.constraint.side === "opponent" && (instOwnerPid === undefined || instOwnerPid === pid)) continue
                 // エントリに区間の指定（phase / turn）があれば、その区間でだけ効く
                 // （BS11-072 は『相手のメインステップ』限定。coreFloorFor と同じ見方）
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
@@ -1079,29 +1219,62 @@ export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwne
                 if (effect.turn === "opponent" && pid === board.turnPlayer) continue
                 const { maxCost } = effect.constraint
                 // maxCost 省略時はコストを問わずすべて止める
-                if (maxCost === undefined || costs.some((cost) => cost <= maxCost)) return true
+                if (maxCost === undefined || nexusDeploy || costs.some((cost) => cost <= maxCost)) return true
             }
         }
     }
     return false
 }
 
-// フィールド全体制約 noReductionBySummonCost（両陣営）：コストがmaxCost以下のスピリットカードを
-// 召喚するとき、軽減シンボルによるコスト軽減ができなくなる（BS08超時空重力炉）。
+// フィールド全体制約 noReductionBySummonCost：本来のコストがmaxCost以下のスピリットカードを
+// 召喚するとき、軽減シンボルによるコスト軽減ができなくなる（BS08超時空重力炉・BS32-034ハクドウトカゲ）。
+// side:"opponent" なら発生源の持ち主から見た相手だけ、省略・"both" なら両陣営。
 // **カード静的なコスト**（軽減前の値）で判定する。effectiveCost（shared/cost.ts）から呼ぶ
-export function noReductionBySummonCost(board: Board, staticCost: number): boolean {
+export function noReductionBySummonCost(board: Board, staticCost: number, summonerPid?: PlayerId, cardData?: CardData): boolean {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
+            if (summonerPid !== undefined && cardData !== undefined && isOpponentSpiritSuppressedDuringSummon(board, summonerPid, cardData, pid, source)) continue
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "noReductionBySummonCost") continue
                 if (!entryActive(board, pid, source, effect, level)) continue
+                if (effect.constraint.side === "opponent" && summonerPid === pid) continue
                 if (staticCost <= effect.constraint.maxCost) return true
             }
         }
     }
     return false
+}
+
+// フィールド全体制約 handReductionVoid（両陣営）：手札にあるカードの軽減シンボルを無いものとして扱う。
+// 印刷の軽減シンボルだけでなく、効果で付与された軽減シンボルも対象（2026-12-09 ユーザー確認。BS29-069・BS19-078）。
+// 対象のカードについて、すべての発生源の excludeSymbols に共通して含まれるシンボルだけを返す。
+// 対象外のときは null を返す（呼び出し側はそのまま通す）。effectiveCost（shared/cost.ts）から呼ぶ
+export function handReductionVoidFor(board: Board, cardData: CardData, summonerPid?: PlayerId): SymbolMark[] | null {
+    let kept: SymbolMark[] | null = null
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, pid)) {
+            if (summonerPid !== undefined && isOpponentSpiritSuppressedDuringSummon(board, summonerPid, cardData, pid, source)) continue
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint") continue
+                if (effect.constraint.type !== "handReductionVoid") continue
+                if (!effect.constraint.cardTypes.includes(cardData.type)) continue
+                if (cardData.cost > effect.constraint.maxPrintedCost) continue
+                if (!entryActive(board, pid, source, effect, level)) continue
+                // エントリに区間の指定（phase / turn）があれば、その区間でだけ効く（noSummonTriggerByCost と同じ見方）
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn === "own" && pid !== board.turnPlayer) continue
+                if (effect.turn === "opponent" && pid === board.turnPlayer) continue
+                // 計測点：このカードにこの制約が掛かった（印刷＋付与の軽減シンボルを落とす）
+                noteCoverage(effect, "globalConstraint")
+                const excludes: SymbolMark[] = effect.constraint.excludeSymbols
+                kept = kept === null ? [...excludes] : kept.filter((s) => excludes.includes(s))
+            }
+        }
+    }
+    return kept
 }
 
 // ⚠️ **これは boardResistanceAgainst の内部実装**。個別に呼ぶと他の耐性軸が抜けるので、
@@ -1130,6 +1303,35 @@ export function hasBounceImmunity(
     return hasImmunityAgainst(board, ownerPid, inst, "bounce", sourceType, to)
 }
 
+// globalConstraint cantBounce。発生源の持ち主基準の phase/turn を見るので hasGlobalConstraint ではなく専用に走査する
+export function cantBounceActive(
+    board: Board,
+    ownerPid: PlayerId,
+    target: CardInstance,
+    to: "hand" | "deck",
+    byEffect: boolean,
+): boolean {
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "cantBounce") continue
+                const c = effect.constraint
+                if (!entryActive(board, pid, source, effect, level)) continue
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn === "own" && pid !== board.turnPlayer) continue
+                if (effect.turn === "opponent" && pid === board.turnPlayer) continue
+                if (c.by === "effect" && !byEffect) continue
+                if (!(c.to ?? ["hand"]).includes(to)) continue
+                if (c.target && !matchesTarget(board, ownerPid, target, c.target)) continue
+                noteCoverage(effect, "globalConstraint")
+                return true
+            }
+        }
+    }
+    return false
+}
+
 export function hasDestroyImmunity(
     board: Board,
     ownerPid: PlayerId,
@@ -1149,7 +1351,9 @@ function hasImmunityAgainst(
     to?: "hand" | "deck",
 ): boolean {
     const player = board.players[ownerPid]
-    const sources = [...battlers(player), ...player.field.nexuses]
+    // 合体中のブレイヴも発生源に含める（whileCombined でないエントリは entryActive の
+    // combinedBraveEntryOk が落とすため、既存の免疫付与が合体後に効き始めることはない）
+    const sources = [...battlers(player), ...player.field.combinedBraves, ...player.field.nexuses]
     for (const source of sources) {
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -1163,8 +1367,14 @@ function hasImmunityAgainst(
                 if (effect.phaseTurn.turn === "own" && ownerPid !== board.turnPlayer) continue
                 if (effect.phaseTurn.turn === "opponent" && ownerPid === board.turnPlayer) continue
             }
-            // target:"self"＝**発生源自身だけ**（「このスピリットは〜受けない」。SD01-005 タルタルガー）
-            if (effect.target === "self" && inst.instanceId !== source.instanceId) continue
+            // target:"self"＝**発生源自身だけ**（「このスピリットは〜受けない」。SD01-005 タルタルガー）。
+            // whileCombined のブレイヴでは「このスピリット/アルティメット」＝合体先ホストに寄せる（BS30-055-3）
+            if (effect.target === "self") {
+                const selfTargets = effect.whileCombined !== undefined && player.field.combinedBraves.includes(source)
+                    ? hostsForWhileCombined(player, source, effect.whileCombined)
+                    : [source]
+                if (!selfTargets.some((t) => t.instanceId === inst.instanceId)) continue
+            }
             if (effect.target === "ownAll" && !(effect.kinds ?? ["spirit"]).includes(card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit")) continue
             // familyFilter一致（配列＝OR。matchesFamilyFilterで判定） ‖ includeSelf指定時は発生源自身も対象
             // （BS05白亜の竜使いアルブス：自身は対象系統を持たないが対象に含む）
@@ -1173,7 +1383,7 @@ function hasImmunityAgainst(
                 const selfOk = effect.includeSelf === true && inst.instanceId === source.instanceId
                 if (!familyOk && !selfOk) continue
             }
-            if (effect.colorFilter && !instHasColor(inst, effect.colorFilter)) continue
+            if (effect.colorFilter && ![effect.colorFilter].flat().some((c) => instHasColor(inst, c))) continue
             // keywordFilter（BS09-055転生の谷Lv2＝【転召】持ち）
             if (effect.keywordFilter && !spiritHasKeyword(board, ownerPid, inst, effect.keywordFilter)) continue
             // combinedFilter（BS10-079そびえる机山群Lv2＝合体スピリットのみ）
@@ -1181,18 +1391,7 @@ function hasImmunityAgainst(
             // vanillaFilter（BS12-071未完成の古代戦艦：帆＝効果の記述を持たないスピリットのみ）
             if (effect.vanillaFilter === true && !instIsVanilla(inst)) continue
             if (effect.nameIncludes !== undefined && !effect.nameIncludes.some((n) => cardNameContains(inst, n))) continue
-            if (effect.condition) {
-                const { cost, count } = effect.condition.ownCostCountAtLeast
-                // 場のスピリットのコストを条件にする判定なので、道化師クランの付与コストも見る（instHasCost）
-                const matchCount = countSpiritsWeighted(
-                    board,
-                    ownerPid,
-                    ownerPid,
-                    (s) => instHasCost(s, cost),
-                    card(source.cardId).type,
-                )
-                if (matchCount < count) continue
-            }
+            if (effect.condition && !immunityGrantConditionMet(board, ownerPid, source, effect.condition)) continue
             noteCoverage(effect, "immunityGrant")
             return true
         }
@@ -1210,6 +1409,13 @@ export function timedContentsOn(board: Board, inst: CardInstance): TimedContent[
     return timedRecordsOn(board, inst).flatMap((r) => r.content)
 }
 
+// この個体（アルティメット）に掛かっている uTriggerDestroyBpBonus の合計。destroyBpThresholdBonus の期間つき版（SJ14-27-3）。
+// 数値で書かれた上限のときだけ乗る（forUltimate と同じ条件は呼び出し側で見る）
+export function uTriggerDestroyBpBonusOn(board: Board, inst: CardInstance | undefined): number {
+    if (inst === undefined) return 0
+    return timedContentsOn(board, inst).reduce((n, c) => (c.type === "uTriggerDestroyBpBonus" ? n + c.amount : n), 0)
+}
+
 // 記録を出した側（ownerPid）が要る判定のために、当たった記録そのものを記録順で返す
 // resist：相手の「すべて」の記録を、この個体の【装甲】などで防げるなら外す（バキュームシンボル。2026-11-12）。
 // 耐性の判定の内側（付与された【装甲】を読む timedKeywords）は false で呼ぶ（回り続けないため）
@@ -1222,21 +1428,29 @@ export function timedRecordsOn(
     pick?: (r: Board["timedEffects"][number]) => boolean,
 ): Board["timedEffects"] {
     const p1 = board.players.p1.field
-    const pid: PlayerId = p1.spirits.includes(inst) || p1.nexuses.includes(inst) ? "p1" : "p2"
-    // 「〜のスピリットすべて」の記録はスピリットにだけ当たる（ネクサスは1体指定の記録でだけ受ける）
+    const pid: PlayerId = p1.spirits.includes(inst) || p1.nexuses.includes(inst) || p1.ultimates.includes(inst) ? "p1" : "p2"
+    // 「〜のスピリットすべて」の記録はスピリットにだけ当たる（ネクサスは1体指定の記録か、levelCostUp／level の nexus 指定でだけ受ける）。
+    // アルティメットも当たる：kinds の絞り込みは matchesTarget（既定は spirit のみ）が担うので、
+    // kinds に ultimate を含まない既存の記録の到達範囲は変わらない（BS29-051-3/051-4 が初の「すべて」＋ultimate 記録）。
     const isSpirit = board.players[pid].field.spirits.includes(inst)
+    const isNexus = board.players[pid].field.nexuses.includes(inst)
+    const isUltimate = board.players[pid].field.ultimates.includes(inst)
     return board.timedEffects.filter((r) => {
+        // N10：その個体への適用だけ無効化された記録は当たらない
+        if (r.negatedFor?.some((n) => n.instanceId === inst.instanceId && n.untilTurn === board.turn)) return false
         if (pick && !pick(r)) return false
+        if (!whileEntryHolds(board, r)) return false
+        if (r.whileCondition !== undefined && !checkAuraCondition(board, r.ownerPid, r.whileCondition)) return false
         const t = r.target
         return t.kind === "instance"
             ? t.instanceId === inst.instanceId
             : t.kind === "braveHost"
               ? bravesOf(board.players[pid], inst).some((b) => b.instanceId === t.braveInstanceId)
               : t.kind === "rule" &&
-                isSpirit &&
+                (r.content.some((c) => (c.type === "levelCostUp" || c.type === "level") && c.nexus === true) ? isNexus : isSpirit || isUltimate) &&
                 (t.pid === undefined || t.pid === pid) &&
                 matchesTarget(board, pid, inst, t.filter, t.selfInstanceId) &&
-                (!resist || continuousEffectReaches(board, pid, inst, { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors }))
+                (!resist || continuousEffectReaches(board, pid, inst, { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors, ...(r.sourceInstanceId !== undefined ? { instanceId: r.sourceInstanceId } : {}), ...(r.sourceCardId !== undefined ? { cardId: r.sourceCardId } : {}) }))
     })
 }
 
@@ -1247,12 +1461,19 @@ export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyw
         .flatMap((c) => (c.type === "keyword" ? [c] : []))
 }
 
-// このプレイヤーに掛かっている期間つき効果の内容
-export function timedContentsFor(board: Board, pid: PlayerId): TimedContent[] {
+// このプレイヤーに掛かっている期間つき効果の記録
+// fromHand：手札のカードを使えるかを見るとき true（handIgnoresBan）
+export function timedRecordsFor(board: Board, pid: PlayerId, fromHand = false): TimedRecord[] {
     const open = isBeforeBlockWindow(board)
-    return board.timedEffects.flatMap((r) =>
-        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) ? r.content : [],
+    return board.timedEffects.filter((r) =>
+        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && (r.until !== "firstAttackBattle" || (board.battle !== null && board.attacksThisTurn === 1)) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType),
     )
+}
+
+// このプレイヤーに掛かっている期間つき効果の内容
+// fromHand：手札のカードを使えるかを見るとき true（handIgnoresBan）
+export function timedContentsFor(board: Board, pid: PlayerId, fromHand = false): TimedContent[] {
+    return timedRecordsFor(board, pid, fromHand).flatMap((r) => r.content)
 }
 
 // ブロック宣言前のフラッシュタイミングか。ブロックされずにライフで受ける場合はその場でバトルが終わるので、
@@ -1261,12 +1482,16 @@ export function isBeforeBlockWindow(board: Board): boolean {
     return !!board.battle && board.battle.blockerInstanceId === null
 }
 
-// 手札のカードを使えない期間つき制約（cantUseHandCardsForPid）に掛かるか。掛かるなら理由、掛からなければ null
+// 手札のカードを使えない制約（cantUseHandCardsForPid・battleLockWhileBattling の lock:"handCards"）に掛かるか。
+// 掛かるなら理由、掛からなければ null。手札のカードを使う入口（画面・サーバー）はすべてここを呼ぶ
 export function handCardBanned(board: Board, pid: PlayerId, cardId: string): string | null {
+    if (battleLockedByConstraint(board, pid, "handCards", cardId, true)) {
+        return "効果により、手札のカードを使用できません"
+    }
     const data = card(cardId)
-    for (const c of timedPlayerRules(board, pid)) {
+    for (const c of timedPlayerRules(board, pid, true)) {
         if (c.type !== "cantUseHandCardsForPid") continue
-        if (c.cardType !== undefined && data.type !== c.cardType) continue
+        if (c.cardType !== undefined && !cardIsType(board, pid, data, c.cardType)) continue
         if (c.minCost !== undefined && data.cost < c.minCost) continue
         if (c.allowedColor !== undefined && data.colors.includes(c.allowedColor)) continue
         // bannedColors は置く時点（timedEffect.ts）で"last"を具体色へ解決済みなので、ここでは配列のみ来る
@@ -1287,8 +1512,8 @@ export function magicUseWindowDenial(board: Board, pid: PlayerId, cardId: string
 }
 
 // このプレイヤーに掛かっている「このターンの間」の制約
-export function timedPlayerRules(board: Board, pid: PlayerId): PlayerRuleDef[] {
-    return timedContentsFor(board, pid).flatMap((c) => (c.type === "playerRule" && (c.activeWhile === undefined || handSizeOf(board.players[pid]) >= c.activeWhile.handAtLeast) ? [c.rule] : []))
+export function timedPlayerRules(board: Board, pid: PlayerId, fromHand = false): PlayerRuleDef[] {
+    return timedContentsFor(board, pid, fromHand).flatMap((c) => (c.type === "playerRule" && (c.activeWhile === undefined || handSizeOf(board.players[pid]) >= c.activeWhile.handAtLeast) ? [c.rule] : []))
 }
 
 // このバトルの解決方法（比べるもの・勝敗の逆転）
@@ -1298,7 +1523,7 @@ export function timedBattleContents(board: Board): TimedContent[] {
 
 // globalConstraint "battleLockWhileBattling"：holderPid が lock を封じられているか。発生源（合体中のブレイヴはホスト）が
 // 現在のバトルの role である間だけ。見る側は発生源の持ち主の相手（holderPid の相手側の発生源を走査する）
-export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash", burstCardId?: string): boolean {
+export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash" | "handCards", cardId?: string, fromHand = false): boolean {
     if (!board.battle) return false
     const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
     for (const source of effectSources(board, opp)) {
@@ -1307,15 +1532,27 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
             if (effect.kind !== "globalConstraint" || effect.constraint.type !== "battleLockWhileBattling") continue
             const c = effect.constraint
             if (c.lock !== lock) continue
-            if (c.colors !== undefined && (burstCardId === undefined || !card(burstCardId).colors.some((col) => c.colors!.includes(col)))) continue
-            const body = c.ownBattler !== undefined
-                ? battlers(board.players[opp]).find((b) => (b.instanceId === board.battle!.attackerInstanceId || b.instanceId === board.battle!.blockerInstanceId) && matchesTarget(board, opp, b, c.ownBattler))
-                : hostsOf(board.players[opp], source)[0] ?? source
+            if (c.fromHandOnly && !fromHand) continue // 手札にあるカードの使用だけを止める（BS39-047-2。手元・トラッシュからは使える）
+            if (handIgnoresBan(board, holderPid, fromHand, opp, card(source.cardId).type)) continue
+            if (c.colors !== undefined && (cardId === undefined || !card(cardId).colors.some((col) => c.colors!.includes(col)))) continue
+            if (c.uTriggerHitting !== undefined) {
+                if (!uTriggerHittingNow(board, opp, c.uTriggerHitting) || !entryActive(board, opp, source, effect, level)) continue
+                noteCoverage(effect, "globalConstraint")
+                return true
+            }
+            const bodies = c.ownBattler !== undefined
+                ? battlers(board.players[opp]).filter((b) => (b.instanceId === board.battle!.attackerInstanceId || battleBlockerIds(board.battle).includes(b.instanceId)) && matchesTarget(board, opp, b, c.ownBattler))
+                : (() => {
+                      const hosts = hostsForWhileCombined(board.players[opp], source, effect.whileCombined)
+                      return hosts.length > 0 ? hosts : [source]
+                  })()
+            const body = bodies.find((b) => {
+                const isAttacker = board.battle!.attackerInstanceId === b.instanceId
+                const isBlocker = battleBlockerIds(board.battle).includes(b.instanceId)
+                return c.role === "attacker" ? isAttacker : c.role === "blocker" ? isBlocker : isAttacker || isBlocker
+            })
             if (body === undefined) continue
-            const isAttacker = board.battle.attackerInstanceId === body.instanceId
-            const isBlocker = board.battle.blockerInstanceId === body.instanceId
-            if (!(c.role === "attacker" ? isAttacker : c.role === "blocker" ? isBlocker : isAttacker || isBlocker)) continue
-            if (!entryActive(board, opp, source, effect, level)) continue
+            if (!entryActive(board, opp, source, effect, level, c.ownBattler === undefined && body !== source ? body : undefined)) continue
             noteCoverage(effect, "globalConstraint")
             return true
         }
@@ -1323,31 +1560,90 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
     return false
 }
 
-// 期間つき効果で、このバトルの間フラッシュで手札のカードを使えないか
-export function timedFlashLocked(board: Board, pid: PlayerId): boolean {
-    return timedContentsFor(board, pid).some((c) => c.type === "battleLock" && c.lock === "flash") || battleLockedByConstraint(board, pid, "flash")
+// プレイヤーを対象に「このバトルの間、フラッシュ効果を使えない」が掛かっているか（BSC22-X03-2・Q11775〜Q11777）。
+// プレイヤー対象なので手札が相手の効果を受けない耐性を貫通する（handIgnoresBan を通さない）
+export function timedAllFlashLocked(board: Board, pid: PlayerId): boolean {
+    const open = isBeforeBlockWindow(board)
+    return board.timedEffects.some((r) =>
+        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && (r.until !== "firstAttackBattle" || (board.battle !== null && board.attacksThisTurn === 1)) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && r.content.some((c) => c.type === "battleLock" && c.lock === "allFlash"),
+    )
 }
 
-// 期間つき効果で、このマジックの色が使用禁止か（cantUseMagicForPid。手札・手元・トラッシュなど使用元は問わない）
-// 色・コストの禁止は使うたびに見る（ユーザー確認 2026-10-31）。cost は印刷コスト
-export function magicColorBanned(board: Board, pid: PlayerId, colors: Color[], cost?: number): boolean {
+// 期間つき効果で、このバトルの間フラッシュで手札のカードを使えないか
+export function timedFlashLocked(board: Board, pid: PlayerId, fromHand = false): boolean {
+    if (timedAllFlashLocked(board, pid)) return true
+    return timedContentsFor(board, pid, fromHand).some((c) => c.type === "battleLock" && c.lock === "flash") || battleLockedByConstraint(board, pid, "flash", undefined, fromHand)
+}
+
+// globalConstraint "burstMagicBanByOwnNexusCost"（BS32-052-2）：holderPid の相手の発生源が有効な間、
+// 禁止されるコストの集合（発生源の持ち主のフィールドのネクサスの今のコスト。疲労状態も数え、
+// 多色ネクサスでも集合なので二重に数えない）。読み手は burstActivationForbidden と magicColorBanned の2つ。
+// fromHand はマジック側だけ（手札のカードが相手の効果を受けない状態では、その発生源の禁止を受けない。
+// magicOnlyOwnFieldSymbolColors の枝と同じ扱い）
+function burstMagicBannedCosts(
+    board: Board,
+    holderPid: PlayerId,
+    fromHand = false,
+): { costs: Set<number>; effects: Extract<EffectDef, { kind: "globalConstraint" }>[] } {
+    const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
+    const costs = new Set<number>()
+    const effects: Extract<EffectDef, { kind: "globalConstraint" }>[] = []
+    for (const source of effectSources(board, opp)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "burstMagicBanByOwnNexusCost") continue
+            if (!entryActive(board, opp, source, effect, level)) continue
+            if (!globalConstraintWindowOpen(board, effect, opp)) continue
+            if (handIgnoresBan(board, holderPid, fromHand, opp, card(source.cardId).type)) continue
+            effects.push(effect)
+            for (const nexus of board.players[opp].field.nexuses) {
+                for (const c of instAllCosts(nexus)) costs.add(c)
+            }
+        }
+    }
+    return { costs, effects }
+}
+
+// このマジックが使用禁止なら、その理由の軸（色かコストか）。色とコストの両方に掛かるときは色を返す
+// （拒否文言は色で止まったときだけ元の「この色のマジックは使用できません」にし、コストで止まった
+// ときだけ新しい文言にする。#1207 差し戻し3）。cost は印刷コスト
+export function magicUseBanKind(board: Board, pid: PlayerId, colors: Color[], cost?: number, fromHand = false): "color" | "cost" | null {
     const foe: PlayerId = pid === "p1" ? "p2" : "p1"
     // globalConstraint "magicOnlyOwnFieldSymbolColors"（BS19-112）：それぞれの自分のフィールドのシンボルと
     // 同じ色のマジックしか使えない。両陣営に効くので、ここから見た自分側（pid）のフィールドで判定する
-    if (hasGlobalConstraint(board, "magicOnlyOwnFieldSymbolColors") && !colors.some((c) => ownFieldSymbolColors(board, pid).has(c))) return true
-    return timedPlayerRules(board, pid).some((r) => {
+    if (hasGlobalConstraint(board, "magicOnlyOwnFieldSymbolColors", (_e, srcPid, src) => !handIgnoresBan(board, pid, fromHand, srcPid, card(src.cardId).type)) && !colors.some((c) => ownFieldSymbolColors(board, pid).has(c))) return "color"
+    const rules = timedPlayerRules(board, pid, fromHand)
+    if (rules.some((r) => {
         if (r.type !== "cantUseMagicForPid") return false
         if (Array.isArray(r.colors) && r.colors.some((c) => colors.includes(c))) return true
-        if (r.allowColors === "opponentFieldSymbols" && !colors.some((c) => ownFieldSymbolColors(board, pid).has(c))) return true
-        if (cost === undefined || r.costs === undefined) return false
+        return r.allowColors === "opponentFieldSymbols" && !colors.some((c) => ownFieldSymbolColors(board, pid).has(c))
+    })) return "color"
+    // globalConstraint "burstMagicBanByOwnNexusCost"（BS32-052-2）：相手のネクサスの今のコストと
+    // 同じ印刷コストのマジックカードは使用できない
+    if (cost !== undefined) {
+        const banned = burstMagicBannedCosts(board, pid, fromHand)
+        if (banned.costs.has(cost)) {
+            for (const effect of banned.effects) noteCoverage(effect, "globalConstraint")
+            return "cost"
+        }
+    }
+    if (cost !== undefined && rules.some((r) => {
+        if (r.type !== "cantUseMagicForPid" || r.costs === undefined) return false
         const banned = r.costs === "ownerRestedNexuses" ? board.players[foe].field.nexuses.filter((n) => n.isRested).map((n) => card(n.cardId).cost) : r.costs
         return banned.includes(cost)
-    })
+    })) return "cost"
+    return null
+}
+
+// 期間つき効果で、このマジックの色・コストが使用禁止か（cantUseMagicForPid。手札・手元・トラッシュなど使用元は問わない）
+// 色・コストの禁止は使うたびに見る（ユーザー確認 2026-10-31）。cost は印刷コスト
+export function magicColorBanned(board: Board, pid: PlayerId, colors: Color[], cost?: number, fromHand = false): boolean {
+    return magicUseBanKind(board, pid, colors, cost, fromHand) !== null
 }
 
 // 期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない
-export function timedMagicLocked(board: Board, pid: PlayerId): boolean {
-    return timedContentsFor(board, pid).some((c) => c.type === "battleLock" && c.lock === "magic") || battleLockedByConstraint(board, pid, "magic")
+export function timedMagicLocked(board: Board, pid: PlayerId, fromHand = false, cardId?: string): boolean {
+    return timedContentsFor(board, pid, fromHand).some((c) => c.type === "battleLock" && c.lock === "magic") || battleLockedByConstraint(board, pid, "magic", cardId, fromHand)
 }
 
 // 期間つき効果でアタック／ブロックできないか
@@ -1358,7 +1654,7 @@ export function cantActByTimed(board: Board, inst: CardInstance, act: "attack" |
 
 
 // globalConstraint の phase／turn 窓。turn は発生源の持ち主(ownerPid)基準
-function globalConstraintWindowOpen(board: Board, effect: { phase?: string; turn?: "own" | "opponent" | "both" }, ownerPid: PlayerId, phase: string = board.phase): boolean {
+export function globalConstraintWindowOpen(board: Board, effect: { phase?: string; turn?: "own" | "opponent" | "both" }, ownerPid: PlayerId, phase: string = board.phase): boolean {
     if (effect.phase !== undefined && phase !== effect.phase) return false
     if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === ownerPid)) return false
     return true
@@ -1366,17 +1662,33 @@ function globalConstraintWindowOpen(board: Board, effect: { phase?: string; turn
 
 // globalConstraint "noBurstActivationByEvent"／"noBurstActivationByColor"：holderPid のバーストが発動できないか。
 // burstCardId は色の軸（noBurstActivationByColor・battleLock colors）の判定に使う。省略時は色の軸を見ない
-export function burstActivationForbidden(board: Board, holderPid: PlayerId, event: FieldEvent, burstCardId?: string): boolean {
+export function burstActivationForbidden(board: Board, holderPid: PlayerId, event: BurstEvent, burstCardId?: string, destroyedBp?: number): boolean {
     const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
     if (battleLockedByConstraint(board, holderPid, "burst", burstCardId)) return true
+    // globalConstraint "burstMagicBanByOwnNexusCost"（BS32-052-2）：相手のネクサスの今のコストと
+    // 同じ印刷コストのバーストは発動できない（burstCardId が渡されない呼び出しでは見ない）
+    if (burstCardId !== undefined) {
+        const banned = burstMagicBannedCosts(board, holderPid)
+        if (banned.costs.has(card(burstCardId).cost)) {
+            for (const effect of banned.effects) noteCoverage(effect, "globalConstraint")
+            return true
+        }
+    }
     for (const source of effectSources(board, opp)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "globalConstraint") continue
             const c = effect.constraint
+            if (c.type === "noBurstActivation") {
+                if (!entryActive(board, opp, source, effect, level)) continue
+                if (!globalConstraintWindowOpen(board, effect, opp)) continue
+                noteCoverage(effect, "globalConstraint")
+                return true
+            }
             if (c.type === "noBurstActivationByEvent") {
                 if (!c.events.includes(event) || !entryActive(board, opp, source, effect, level)) continue
                 if (!globalConstraintWindowOpen(board, effect, opp)) continue
+                if (c.destroyedMaxBp !== undefined && (destroyedBp === undefined || destroyedBp > c.destroyedMaxBp)) continue
                 if (c.whileOwnAttackerFamily !== undefined) {
                     const attacker = board.battle && board.turnPlayer === opp ? battlers(board.players[opp]).find((s) => s.instanceId === board.battle!.attackerInstanceId) : undefined
                     if (!attacker || !matchesFamilyFilter(board, opp, attacker, c.whileOwnAttackerFamily)) continue
@@ -1405,17 +1717,17 @@ export function burstActivationForbidden(board: Board, holderPid: PlayerId, even
             }
         }
     }
-    return false
-}
-
-// globalConstraint "burstActivationCost"：holderPid のバースト発動にコストの支払いが課されているか（金額は server/src/logic/burstActivationFee.ts が決める）
-export function burstActivationCostActive(board: Board, holderPid: PlayerId): boolean {
-    const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
-    for (const source of effectSources(board, opp)) {
+    // bothSides（「お互いは発動できない」。BS24-003。2026-11-23 表）：発生源の持ち主自身のバーストも、
+    // 同じ出来事・同じBP絞り込みで止める。上の走査は持ち主から見た相手の発生源しか見ないため、ここで別に見る
+    for (const source of effectSources(board, holderPid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "burstActivationCost") continue
-            if (!entryActive(board, opp, source, effect, level) || !globalConstraintWindowOpen(board, effect, opp)) continue
+            if (effect.kind !== "globalConstraint") continue
+            const c = effect.constraint
+            if (c.type !== "noBurstActivationByEvent" || !c.bothSides) continue
+            if (!c.events.includes(event) || !entryActive(board, holderPid, source, effect, level)) continue
+            if (!globalConstraintWindowOpen(board, effect, holderPid)) continue
+            if (c.destroyedMaxBp !== undefined && (destroyedBp === undefined || destroyedBp > c.destroyedMaxBp)) continue
             noteCoverage(effect, "globalConstraint")
             return true
         }
@@ -1467,16 +1779,221 @@ export function mustAttackOnceBlocksEnd(board: Board, pid: PlayerId, canDeclare:
     return true
 }
 
-// constraint "mustBeAttackTarget"：attacker がアタックするとき指定しなければならない相手スピリットの instanceId（無ければ空）
-export function mustBeAttackTargetIds(board: Board, attackerPid: PlayerId, attacker: CardInstance): string[] {
+// アタッカー側の期間つき効果（TimedContent blockableWhileRested。BS35-X03【飛翔】、Q5829・Q5830）により、
+// 相手は疲労状態のスピリット/アルティメットでもブロックできるか。
+// 「回復状態でないとブロックできない」ルールを変更する効果のため耐性（【超装甲：緑】等）を見ない
+export function attackerAllowsRestedBlock(
+    board: Board,
+    blockerPid: PlayerId,
+    attackerPid: PlayerId,
+    attackerInst: CardInstance | undefined,
+): boolean {
+    if (!attackerInst || blockerPid === attackerPid) return false
+    return timedContentsOn(board, attackerInst).some((c) => c.type === "blockableWhileRested")
+}
+
+// ブロックのルール変更（制約 blockersMustBeRested。BS32-018-2、Q5392）がこのブロッカーに効いているか。
+// アタッカー側の制約で、相手側のスピリット（スピリット状態のブレイヴ含む）にだけ効く。アルティメットは対象外。
+// ブロック成立時の回復（GameEngine.exhaustDeclaredBlocker）も同じ判定を読む
+export function blockersMustBeRestedActive(
+    board: Board,
+    blockerPid: PlayerId,
+    blockerInst: CardInstance,
+    attackerPid: PlayerId,
+    attackerInst: CardInstance | undefined,
+): boolean {
+    if (!attackerInst || blockerPid === attackerPid) return false
+    if (card(blockerInst.cardId).type === "ultimate") return false
+    return activeConstraints(board, attackerPid, attackerInst).some((c) => c.type === "blockersMustBeRested")
+}
+
+// 個体に今効いている『ブロックできない』効果の理由（無ければ null）。
+// 回復の絞り込み（TargetFilter.hasCantBlock）と無効化（negateOwnBlockConstraintForPid）の双方がここを1か所で読む。
+export function cantBlockEffectReason(
+    board: Board,
+    blockerPid: PlayerId,
+    blockerInst: CardInstance,
+    attackerPid?: PlayerId,
+    attackerInst?: CardInstance,
+    opts?: { matchAnyLowerBp?: boolean; skipOwnConstraints?: boolean },
+): string | null {
+    // 期間つき効果でブロックできない（1体指定・「すべて」とも）
+    if (cantActByTimed(board, blockerInst, "block")) {
+        return "このスピリットは効果によりブロックできません"
+    }
+    if (instCantBlockByCost(board, blockerInst)) {
+        return "このスピリットはコストによりブロックできません"
+    }
+    if (!opts?.skipOwnConstraints) {
+        const blockerConstraints = activeConstraints(board, blockerPid, blockerInst)
+        if (blockerConstraints.some((c) => c.type === "cantBlock")) {
+            return "このスピリットはブロックできません"
+        }
+        if (blockerConstraints.some((c) => c.type === "cantBlockLowerBp")) {
+            if (
+                opts?.matchAnyLowerBp ||
+                (attackerInst &&
+                    attackerPid !== undefined &&
+                    effectiveBp(board, attackerPid, attackerInst) < effectiveBp(board, blockerPid, blockerInst))
+            ) {
+                return "BPの低いスピリットはブロックできません"
+            }
+        }
+    }
+    return null
+}
+
+// ブロッカー側の「ブロックできない」理由（無ければ null）。canBlock（shared/block.ts）の前半。
+// アタッカー側の「ブロックされない」（unblockableReason）は含まない。指定アタックの指定可否
+// （Q320：ブロックできないスピリットは指定できない）もここを通す。
+// mustBeAttackTargets からも読むため shared/block.ts ではなくこちらに置く（import の循環回避）
+export function cantBlockReason(
+    board: Board,
+    blockerPid: PlayerId,
+    blockerInst: CardInstance,
+    attackerPid: PlayerId,
+    attackerInst: CardInstance | undefined,
+    opts?: { ignoreRested?: boolean },
+): string | null {
+    // 異魔神ブレイヴはスピリット状態でブロックできない（効果ではないため打ち消せない。Q571）
+    if (isImajinBrave(blockerInst.cardId)) return "異魔神ブレイヴはスピリット状態でブロックできません"
+    // ブロッカー側の制約（cantBlock / cantBlockLowerBp）。
+    // バーストファイアで無効化されている場合はこれらのチェックをスキップする
+    const blockerConstraints = activeConstraints(board, blockerPid, blockerInst)
+    // ブロックのルール変更（blockersMustBeRested。Q5392）：回復状態ではブロックできず、疲労状態でブロックできる。
+    // ルール変更なので「ブロックされない」を乗り越える効果（canBlockUnblockable 等）でも、ignoreRested でも解けない。
+    // 指定アタックでは回復状態が候補から外れ、疲労状態は指定できる（Q320）
+    const mustBeRested = blockersMustBeRestedActive(board, blockerPid, blockerInst, attackerPid, attackerInst)
+    if (mustBeRested && !blockerInst.isRested) {
+        return "回復状態のスピリットではブロックできません"
+    }
+    if (blockerInst.isRested && !opts?.ignoreRested) {
+        const canBlockRested =
+            mustBeRested ||
+            attackerAllowsRestedBlock(board, blockerPid, attackerPid, attackerInst) ||
+            blockerConstraints.some((c) => {
+                if (c.type !== "canBlockWhileRested") return false
+                if (c.filter === undefined) return true
+                // 「自身のコスト以下」などの self はブロッカー（P063）
+                return attackerInst !== undefined && matchesTarget(board, attackerPid, attackerInst, resolveSelfRelative(c.filter, blockerInst), blockerInst.instanceId)
+            }) || canBlockWhileRestedThisTurn(board, blockerPid, blockerInst)
+        if (!canBlockRested) return "疲労しているためブロックできません"
+    }
+    // 自分のスピリットすべての『ブロックできない』効果を無効にする（BSC22-119。アルティメットは対象外）
+    const negatedAll =
+        card(blockerInst.cardId).type !== "ultimate" &&
+        timedPlayerRules(board, blockerPid).some((r) => r.type === "negateOwnBlockConstraintForPid")
+    if (!negatedAll) {
+        const reason = cantBlockEffectReason(board, blockerPid, blockerInst, attackerPid, attackerInst, {
+            skipOwnConstraints: blockerInst.blockConstraintNegatedThisTurn,
+        })
+        if (reason !== null) return reason
+    }
+    return null
+}
+
+// このアタッカーをこの個体でブロックするのに支払いが要るか（Q330：支払いが要るブロックでは
+// 指定アタックできない）。期間つき blockCost と制約 blockPayCost・blockReserveToTrash・
+// blockExhaustSpirit を見る。ブロックする側の種類で変わるもの（lifeCoreToReserve の
+// ultimateOnly＝BS26-016 はアルティメットでブロックするときだけ）は、その個体に掛かるときだけ数える
+// （validateBlock・finishBlockDeclaration の絞り込みと同じ）。blockRequiresCount は支払いではないので見ない
+export function blockPaymentRequired(
+    board: Board,
+    attackerPid: PlayerId,
+    attackerInst: CardInstance,
+    blockerInst: CardInstance,
+): boolean {
+    for (const c of timedContentsOn(board, attackerInst)) {
+        if (c.type !== "blockCost") continue
+        if ((c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid") && c.ultimateOnly && card(blockerInst.cardId).type !== "ultimate") continue
+        return true
+    }
+    return activeConstraints(board, attackerPid, attackerInst).some(
+        (c) => c.type === "blockPayCost" || c.type === "blockReserveToTrash" || c.type === "blockExhaustSpirit" || c.type === "blockSpiritAllCoresToTrash",
+    )
+}
+
+// constraint "mustBeAttackTarget"：attacker に効いている指定先と、その制約の組。
+// アタッカーの絞り込みは書かれた軸だけを見る（BS18-035 はコスト下限のみ、BS31-048-3 はBP上限＋スピリットのみ）
+function mustBeAttackTargets(
+    board: Board,
+    attackerPid: PlayerId,
+    attacker: CardInstance,
+): { source: CardInstance; constraint: Extract<ConstraintDef, { type: "mustBeAttackTarget" }> }[] {
     const opp: PlayerId = attackerPid === "p1" ? "p2" : "p1"
-    return board.players[opp].field.spirits
-        .filter((s) =>
-            activeConstraints(board, opp, s).some(
-                (c) => c.type === "mustBeAttackTarget" && instMatchesCostFilter(attacker, { min: c.attackerMinCost }),
-            ) &&
-            // アタッカーに向けた効果なので、アタッカーの【装甲】などで防げる（バッファロング・ビル。Q683 の指定アタックと同じ形）
-            continuousEffectReaches(board, attackerPid, attacker, { pid: opp, type: card(s.cardId).type, colors: instColors(s), instanceId: s.instanceId }),
-        )
-        .map((s) => s.instanceId)
+    const attackerKind = card(attacker.cardId).type === "ultimate" ? "ultimate" : "spirit"
+    const out: { source: CardInstance; constraint: Extract<ConstraintDef, { type: "mustBeAttackTarget" }> }[] = []
+    for (const s of board.players[opp].field.spirits) {
+        // 発生源がブロックできない／ブロックに支払いが要って指定できない間は、その縛りを数えない
+        // （Q5308：ブロックできなくしたらアタックしなくてもよくなる。Q320・Q330 で指定できない
+        // 指定先を縛りに残すと、指定も通常のアタックもできない詰みになる。疲労は理由にしない）
+        if (cantBlockReason(board, opp, s, attackerPid, attacker, { ignoreRested: true }) !== null) continue
+        if (blockPaymentRequired(board, attackerPid, attacker, s)) continue
+        // アタッカーに向けた効果なので、アタッカーの装甲などで防げる（バッファロング・ビル。Q683 の指定アタックと同じ形）
+        if (!continuousEffectReaches(board, attackerPid, attacker, { pid: opp, type: card(s.cardId).type, colors: instColors(s), instanceId: s.instanceId, cardId: s.cardId })) continue
+        for (const c of activeConstraints(board, opp, s)) {
+            if (c.type !== "mustBeAttackTarget") continue
+            if (c.attackerMinCost !== undefined && !instMatchesCostFilter(attacker, { min: c.attackerMinCost })) continue
+            if (c.attackerMaxBp !== undefined && effectiveBp(board, attackerPid, attacker) > c.attackerMaxBp) continue
+            if (c.attackerKinds !== undefined && !c.attackerKinds.includes(attackerKind)) continue
+            out.push({ source: s, constraint: c })
+        }
+    }
+    return out
+}
+
+// timedEffect の内容 mustAttack（targetInstanceId 付き。BSC21-008-1）：「可能なら指定先へアタックしなければならない」。
+// 指定先が場を離れた・アタックの対象にできない（待機中・耐性・ブロック不可・ブロック支払い要）ときは強制が消える（2026-12-17 確定）
+function timedMustAttackTargetIds(board: Board, attackerPid: PlayerId, attacker: CardInstance): string[] {
+    const opp: PlayerId = attackerPid === "p1" ? "p2" : "p1"
+    const ids: string[] = []
+    for (const c of timedContentsOn(board, attacker)) {
+        if (c.type !== "mustAttack" || c.targetInstanceId === undefined) continue
+        const s = board.players[opp].field.spirits.find((x) => x.instanceId === c.targetInstanceId)
+        if (!s || isWaiting(s)) continue
+        if (cantBlockReason(board, opp, s, attackerPid, attacker, { ignoreRested: true }) !== null) continue
+        if (blockPaymentRequired(board, attackerPid, attacker, s)) continue
+        if (
+            boardResistanceAgainst(board, opp, s, {
+                actorPid: attackerPid,
+                op: "other",
+                scope: "targeted",
+                sourceType: card(attacker.cardId).type,
+                sourceColors: colorlessWhenAttacking(board, attackerPid, attacker) ? [] : instColors(attacker),
+            })
+        ) {
+            continue
+        }
+        if (!ids.includes(s.instanceId)) ids.push(s.instanceId)
+    }
+    return ids
+}
+
+// constraint "mustBeAttackTarget" ＋ timedEffect mustAttack(targetInstanceId)：attacker がアタックするとき指定しなければならない相手スピリットの instanceId（無ければ空）
+export function mustBeAttackTargetIds(board: Board, attackerPid: PlayerId, attacker: CardInstance): string[] {
+    return [
+        ...new Set([
+            ...mustBeAttackTargets(board, attackerPid, attacker).map((t) => t.source.instanceId),
+            ...timedMustAttackTargetIds(board, attackerPid, attacker),
+        ]),
+    ]
+}
+
+// mustBeAttackTarget の mandatoryAttack（BS31-048-3）＋ timedEffect mustAttack(targetInstanceId)（BSC21-008-1）：「可能ならアタックしなければならない」指定先。
+// 発生源がブロックできない／ブロックに支払いが要って指定できない間は強制が解ける（Q5308）のは
+// mustBeAttackTargets／timedMustAttackTargetIds 側で除いてある。maxBp は指定アタック無効化の判定用（Q5309）
+export function mandatoryAttackTargets(
+    board: Board,
+    attackerPid: PlayerId,
+    attacker: CardInstance,
+): { instanceId: string; maxBp?: number }[] {
+    const out: { instanceId: string; maxBp?: number }[] = []
+    for (const t of mustBeAttackTargets(board, attackerPid, attacker)) {
+        if (t.constraint.mandatoryAttack !== true) continue
+        out.push({ instanceId: t.source.instanceId, ...(t.constraint.attackerMaxBp !== undefined ? { maxBp: t.constraint.attackerMaxBp } : {}) })
+    }
+    for (const id of timedMustAttackTargetIds(board, attackerPid, attacker)) {
+        if (!out.some((t) => t.instanceId === id)) out.push({ instanceId: id })
+    }
+    return out
 }

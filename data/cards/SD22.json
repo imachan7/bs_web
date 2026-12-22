@@ -752,7 +752,6 @@
      2
     ],
     "phase": "attack",
-    "turn": "both",
     "subjectFilter": {
      "keyword": "soku",
      "kinds": [
@@ -760,7 +759,6 @@
       "ultimate"
      ]
     },
-    "optional": false,
     "action": {
      "type": "timedEffect",
      "content": [
@@ -781,7 +779,6 @@
      2
     ],
     "phase": "attack",
-    "turn": "both",
     "oncePerTurn": true,
     "onceScope": "name",
     "subjectFilter": {
@@ -791,7 +788,6 @@
       "ultimate"
      ]
     },
-    "optional": false,
     "action": {
      "type": "placeCores",
      "from": "void",
@@ -849,7 +845,6 @@
      "spirit",
      "ultimate"
     ],
-    "optional": false,
     "action": {
      "type": "draw",
      "count": 1
@@ -862,13 +857,11 @@
     "levels": [
      2
     ],
-    "turn": "both",
     "subjectFilter": {
      "kinds": [
       "ultimate"
      ]
     },
-    "optional": false,
     "action": {
      "type": "exhaust",
      "count": 1
@@ -974,30 +967,8 @@
   "limited": false,
   "effect": "メイン：\nこのターンの間、【神速】を持つ自分のスピリット/アルティメットすべてをBP+5000する。\nフラッシュ：\nこのターンの間、スピリット/アルティメット1体をBP+5000する。",
   "effects": [
-   {
-    "id": "SD22-014-e1",
-    "kind": "magic",
-    "timing": "main",
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 5000
-      }
-     ],
-     "duration": "turn",
-     "all": true,
-     "side": "own",
-     "filter": {
-      "keyword": "soku",
-      "kinds": [
-       "spirit",
-       "ultimate"
-      ]
-     }
-    }
-   },
+   {"id": "SD22-014-e1", "kind": "magic", "timing": "main", "action": {"type": "lendSelfThisTurn"}},
+   {"id": "SD22-014-e3", "kind": "aura", "levels": null, "aura": {"type": "bp", "target": "ownAll", "amount": 5000, "filter": {"keyword": "soku", "kinds": ["spirit", "ultimate"]}, "lentOnly": true}},
    {
     "id": "SD22-014-e2",
     "kind": "magic",
@@ -1218,24 +1189,22 @@
    },
    {
     "id": "SD22-X01-e2",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      4,
      5
     ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": "selfCores"
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amountPer": 1000,
+     "counter": "selfCores",
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ]
+     }
     }
    }
   ],

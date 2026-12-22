@@ -35,6 +35,12 @@
             pressPoolCard(card.cardId)
             return
         }
+        // スマホのデッキ欄はステッパーを出さず、そのまま詳細を画面いっぱいに開く
+        if (matchMedia("(max-width: 899px)").matches) {
+            detail.cardId = card.cardId
+            detail.mobile = true
+            return
+        }
         selectDetail(card.cardId)
         toggleSelection(`${area}:${card.cardId}`)
     }
@@ -48,7 +54,7 @@
     tabindex="0"
     onpointerenter={(e) => {
         hoverCard(e, card.cardId)
-        showTip(e, card.cardId)
+        showTip(e, card.cardId, area === "deck" ? "viewport" : "list")
     }}
     onpointerleave={() => {
         leaveCard()
@@ -72,7 +78,7 @@
     {#if count > 0}<span class="count">×{count}</span>{/if}
     <!-- プールは − ＋ を常に出す（入れる操作が主なので。2026-11-24 ユーザー）。デッキ欄は小さく絵が隠れるので押したときだけ -->
     {#if area === "pool"}<div class="ctl always"><AdjustButtons {card} /></div>
-    {:else if open}<div class="ctl"><AdjustButtons {card} detailBtn /></div>{/if}
+    {:else if open}<div class="ctl"><AdjustButtons {card} /></div>{/if}
 </div>
 
 <style>
@@ -151,9 +157,10 @@
     .ctl.always { left: auto; padding: 4px; background: none; }
     .ctl.always :global(.adjust) { gap: 3px; }
     .ctl.always :global(button) { width: 22px; height: 22px; font-size: 14px; border-radius: 50%; }
-    /* スマホは指で押すので大きく（2026-11-24 ユーザー） */
+    /* スマホは指で押すので大きく（2026-11-24 ユーザー）。デッキ欄のステッパーはスマホでは出さない */
     @media (max-width: 899px) {
         .ctl.always :global(button) { width: 32px; height: 32px; font-size: 18px; }
+        .ctl:not(.always) { display: none; }
     }
     .note.unimplemented { background: #d44a4a; }
     .note.partial { background: #d48a4a; }

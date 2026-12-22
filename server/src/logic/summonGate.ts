@@ -1,10 +1,11 @@
 // 召喚を止める禁止の問い合わせ。召喚の制限は効果文に「通常の召喚」と書かれていなければ、効果による召喚にも効く
 // （2026-10-29 ユーザー確認。docs/design/EFFECT_GATE.md §4 PR 2a）。新しい禁止はここへ足す
 import { noteCoverage } from "../../../shared/coverage"
-import { onlyUsableDenial, effectSources, isVanillaCard, timedPlayerRules, trashFrozen } from "../../../shared/rules"
+import { cardHasFamily, onlyUsableDenial, effectSources, instIsVanilla, isVanillaCard, timedPlayerRules, trashFrozen, countSpiritsWeighted, instMatchesCostFilter, matchesTarget } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { braveCombineCandidates } from "../../../shared/summon"
-import type { CardData, GameState, PlayerId } from "../type"
+import { cantSummonByCostDenial } from "../../../shared/cost"
+import type { CardData, Color, EffectCounter, EffectDef, GameState, PlayerId, ResolvedTargetFilter } from "../type"
 import type { IfCond } from "../types/effectAction"
 import { countEffectCounter } from "./EffectModules"
 import { currentLevel, getCard, opponentOf } from "./GameState"
@@ -12,13 +13,15 @@ import { currentLevel, getCard, opponentOf } from "./GameState"
 export interface SummonAttempt {
     pid: PlayerId
     cardId: string
-    from: "hand" | "trash" | "burst" | "deck" | "revealed"
+    from: "hand" | "trash" | "tegamoto" | "burst" | "deck" | "revealed"
     cause: "normal" | "effect"
     flash?: true
     braveTargetInstanceId?: string | undefined // ダイレクトブレイヴは体数が増えない
     viaBurstAction?: true // summon{from:"burst"} はバースト効果そのものなので currentEffectSource.burst を見ない
     paid?: true // コストを支払う召喚（noFreeSummon が見る）
+    ignoreCondition?: true // 効果文に「召喚条件を無視して」と書かれた召喚（アルティメットの【召喚条件】を見ない）
     mayCombine?: true // 合体先をまだ決めていない段階（候補判定・バーストの自動合体）。ブレイヴは合体先があれば体数が増えずに出られる
+    currentCost?: number // 召喚時に選んで下げたコスト（BS33-019 の破棄で-1等）。cantSummonByCostForPid はこの値で比べる（Q5501）
 }
 
 // ネクサスを場へ出す入口の禁止の問い合わせ（コストを支払わずに配置する効果が、配置の前に呼ぶ）。
@@ -48,25 +51,114 @@ function globalConstraintsOf(state: GameState, pid: PlayerId, type: string, with
     return out
 }
 
+function summonConditionIgnoreMatches(
+    state: GameState,
+    pid: PlayerId,
+    card: CardData,
+    from: SummonAttempt["from"],
+    requiresSoulCorePayment: boolean,
+): boolean {
+    for (const source of effectSources(state, pid)) {
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "summonConditionIgnore") continue
+            if ((effect.requiresSoulCorePayment === true) !== requiresSoulCorePayment) continue
+            // ソウルコア支払い必須の無視はコストを支払う召喚（バースト含む）すべてに効く。通常無視はバーストを除外（Q19740）
+            if (requiresSoulCorePayment) {
+                if (effect.burstOnly === true && from !== "burst") continue
+            } else {
+                if (effect.burstOnly === true ? from !== "burst" : from === "burst") continue
+            }
+            if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+            if (effect.colorFilter !== undefined && !card.colors.includes(effect.colorFilter)) continue
+            if (effect.familyFilter !== undefined && !cardHasFamily(state, pid, card, effect.familyFilter)) continue
+            if (effect.maxPrintedCost !== undefined && card.cost > effect.maxPrintedCost) continue
+            if (effect.nameIncludes !== undefined && !card.name.includes(effect.nameIncludes)) continue
+            noteCoverage(effect, "summonConditionIgnore")
+            return true
+        }
+    }
+    return false
+}
+
 // 召喚条件の判定。支払いでコアが尽きて条件のスピリットが消えても、宣言時に満たしていれば召喚できる（Q487）ので、
 // 支払いの前に呼ぶこと。破壊待機のスピリットは場に残っているので countEffectCounter がそのまま数える（A6）
-// summonConditionIgnore（SD28-007）は、バースト効果による召喚（from:"burst"）には効かない（Q19740）
+// summonConditionIgnore（SD28-007）は、バースト効果による召喚（from:"burst"）には効かない（Q19740）。
+// ただし burstOnly:true のエントリ（BS28-066）はその逆で、バースト効果による召喚のときにだけ効く
 export function summonConditionMet(state: GameState, pid: PlayerId, card: CardData, from: SummonAttempt["from"] = "hand"): boolean {
-    const met = (c: IfCond): boolean =>
-        "allOf" in c ? c.allOf.every(met) : "anyOf" in c ? c.anyOf.some(met) : "count" in c ? ((n) => (c.atLeast === undefined || n >= c.atLeast) && (c.atMost === undefined || n <= c.atMost))(countEffectCounter(state, pid, null, c.count)) : false
     if (card.summonCondition === undefined) return true
-    if (from !== "burst") {
+    if (summonConditionIgnoreMatches(state, pid, card, from, false)) return true
+    let countOwnUltimatesAsSpirits = false
+    let minSpiritCost: number | undefined
+    const nexusAs: NonNullable<Extract<EffectDef, { kind: "summonConditionUltimatesAsSpirits" }>["selfAsSpirits"]>[] = []
+    if (card.type === "ultimate") {
         for (const source of effectSources(state, pid)) {
             for (const effect of getCard(source.cardId).effects) {
-                if (effect.kind !== "summonConditionIgnore") continue
+                if (effect.kind !== "summonConditionUltimatesAsSpirits") continue
                 if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
-                if (effect.colorFilter !== undefined && !card.colors.includes(effect.colorFilter)) continue
-                noteCoverage(effect, "summonConditionIgnore")
-                return true
+                if (effect.familyFilter !== undefined && !cardHasFamily(state, pid, card, effect.familyFilter)) continue
+                if (effect.selfAsSpirits !== undefined) {
+                    noteCoverage(effect, "summonConditionUltimatesAsSpirits")
+                    nexusAs.push(effect.selfAsSpirits)
+                    continue
+                }
+                noteCoverage(effect, "summonConditionUltimatesAsSpirits")
+                countOwnUltimatesAsSpirits = true
+            }
+        }
+        for (const p of ["p1", "p2"] as const) {
+            for (const { effect } of globalConstraintsOf(state, p, "summonConditionExcludeSpiritCost", true)) {
+                if (effect.phase !== undefined && state.phase !== effect.phase) continue
+                if (effect.turn === "own" && state.turnPlayer !== p) continue
+                if (effect.turn === "opponent" && state.turnPlayer === p) continue
+                noteCoverage(effect, "globalConstraint")
+                const reqMin = effect.constraint.maxCost + 1
+                minSpiritCost = minSpiritCost === undefined ? reqMin : Math.max(minSpiritCost, reqMin)
             }
         }
     }
+    const countForCondition = (counter: EffectCounter): number => {
+        if (typeof counter === "object" && "ownSpirits" in counter && (countOwnUltimatesAsSpirits || minSpiritCost !== undefined || nexusAs.length > 0)) {
+            const baseFilter = counter.ownSpirits as unknown as ResolvedTargetFilter
+            const baseKinds = baseFilter.kinds ?? ["spirit"]
+            const kinds: ("spirit" | "ultimate")[] =
+                countOwnUltimatesAsSpirits && baseKinds.includes("spirit") && !baseKinds.includes("ultimate") ? [...baseKinds, "ultimate"] : baseKinds
+            const filter: ResolvedTargetFilter = kinds === baseKinds ? baseFilter : { ...baseFilter, kinds }
+            // ponytail: 絞り込みは color と cost だけ読む（ほかの欄を持つ条件にはネクサスを数えない）。足りなければ matchesTarget を通す
+            const { color, cost, kinds: _kinds, ...rest } = baseFilter as { color?: Color | Color[]; cost?: { min?: number; max?: number }; kinds?: unknown }
+            const nexusExtra = Object.keys(rest).length > 0 || !baseKinds.includes("spirit") ? 0 : nexusAs.reduce((n, as) =>
+                (color === undefined || [color].flat().includes(as.color)) && (cost?.min === undefined || as.cost >= cost.min) && (cost?.max === undefined || as.cost <= cost.max) ? n + as.count : n, 0)
+            return nexusExtra + countSpiritsWeighted(
+                state,
+                pid,
+                pid,
+                (s) =>
+                    matchesTarget(state, pid, s, filter) &&
+                    (minSpiritCost === undefined || getCard(s.cardId).type === "ultimate" || instMatchesCostFilter(s, { min: minSpiritCost })),
+                undefined,
+                filter,
+            )
+        }
+        return countEffectCounter(state, pid, null, counter)
+    }
+    // 意図的な部分判定（#1523 表C-2）：召喚条件に書ける軸は allOf／anyOf／count だけに絞り、
+    // それ以外は一律 false。ifCondMet とは結果が違うので寄せない
+    const met = (c: IfCond): boolean =>
+        "allOf" in c ? c.allOf.every(met) : "anyOf" in c ? c.anyOf.some(met) : "count" in c ? ((n) => (c.atLeast === undefined || n >= c.atLeast) && (c.atMost === undefined || n <= c.atMost))(countForCondition(c.count)) : false
     return met(card.summonCondition)
+}
+
+// 通常の召喚条件を満たさず、支払いに[ソウルコア]を含める summonConditionIgnore（BS34-002-1 等）でだけ
+// 条件を無視できるときに true。コストを支払わない召喚（paid=false）では選べない
+export function summonConditionIgnoreNeedsSoulCore(
+    state: GameState,
+    pid: PlayerId,
+    card: CardData,
+    from: SummonAttempt["from"] = "hand",
+    paid = true,
+): boolean {
+    if (!paid || card.summonCondition === undefined) return false
+    if (summonConditionMet(state, pid, card, from)) return false
+    return summonConditionIgnoreMatches(state, pid, card, from, true)
 }
 
 export function summonDenial(state: GameState, a: SummonAttempt): string | null {
@@ -74,7 +166,14 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     const both: PlayerId[] = ["p1", "p2"]
 
     // 効果による召喚でも条件が要る（Q445）。満たさない召喚は呼び出し側で不発になり、カードは元の場所に残る
-    if (card.type === "ultimate" && !summonConditionMet(state, a.pid, card, a.from)) return "召喚条件を満たしていません"
+    if (
+        card.type === "ultimate" &&
+        a.ignoreCondition !== true &&
+        !summonConditionMet(state, a.pid, card, a.from) &&
+        !(a.paid === true && summonConditionIgnoreNeedsSoulCore(state, a.pid, card, a.from, true))
+    ) {
+        return "召喚条件を満たしていません"
+    }
 
     const onlyBy = onlyUsableDenial(state, a.pid, a.cardId)
     if (onlyBy) return onlyBy
@@ -108,14 +207,15 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
         }
     }
 
-    if (a.cause === "effect" && a.from === "trash" && trashFrozen(state)) return "トラッシュのカードは効果を受けない"
+    if (a.cause === "effect" && a.from === "trash" && trashFrozen(state, a.pid, a.cardId)) return "トラッシュのカードは効果を受けない"
 
-    if (a.cause === "effect" && card.type === "brave") {
+    if (a.cause === "effect" && !a.paid && (card.type === "brave" || card.type === "spirit")) {
         for (const p of both) {
-            for (const { effect } of globalConstraintsOf(state, p, "braveSummonNeedsCost", true)) {
+            for (const { effect } of globalConstraintsOf(state, p, "noFreeSummonByEffect", true)) {
                 if (effect.phase !== undefined && state.phase !== effect.phase) continue
+                if (!effect.constraint.kinds.includes(card.type)) continue
                 noteCoverage(effect, "globalConstraint")
-                return "コストを支払わなければブレイヴを召喚できません"
+                return card.type === "brave" ? "コストを支払わなければブレイヴを召喚できません" : "コストを支払わなければスピリットを召喚できません"
             }
         }
     }
@@ -124,6 +224,10 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     if (card.type === "spirit" && (a.viaBurstAction || state.currentEffectSource?.burst) && timedPlayerRules(state, a.pid).some((c) => c.type === "noBurstSpiritSummonForPid")) {
         return "このターンの間バースト効果でスピリットを召喚できません"
     }
+
+    // コストで絞る召喚禁止（BS33-004-1）。通常・効果・バーストを問わず、現在のコストで判定する
+    const byCost = cantSummonByCostDenial(state, a.pid, card, a.from === "hand" || a.from === "trash" || a.from === "deck" ? a.from : "other", a.currentCost)
+    if (byCost) return byCost
 
     // 旋風渦巻く渓谷（両陣営の発生源のうち最も厳しい値）。「5体以上召喚できない」は召喚の結果5体以上になる召喚を止める＝データの max は4（2026-10-30 ユーザー確認）
     const combinesDirectly = a.braveTargetInstanceId !== undefined || (a.mayCombine === true && card.type === "brave" && braveCombineCandidates(state, a.pid, a.cardId).length > 0)
@@ -148,10 +252,16 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
             return `効果により、コスト${maxCost}以下のスピリットはこのターンあと召喚できません`
         }
     }
+    if (card.type === "spirit" || card.type === "ultimate") {
+        for (const { effect } of globalConstraintsOf(state, opp, "opponentSpiritFieldCap")) {
+            noteCoverage(effect, "globalConstraint")
+            if (mine.length >= effect.constraint.max) return `効果により、スピリット/アルティメットは${effect.constraint.max}体までしか召喚できません`
+        }
+    }
     if (a.from === "hand") {
         for (const { effect } of globalConstraintsOf(state, opp, "summonLimitByEffectForOpponent")) {
             if (isVanillaCard(card)) continue
-            if (mine.filter((s) => s.summonedTurn === state.turn && !isVanillaCard(getCard(s.cardId))).length >= effect.constraint.limit) {
+            if (mine.filter((s) => s.summonedTurn === state.turn && !instIsVanilla(s)).length >= effect.constraint.limit) {
                 return "効果により、効果の記述を持つスピリットはこのターンあと召喚できません"
             }
         }

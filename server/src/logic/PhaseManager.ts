@@ -1,52 +1,84 @@
 // ターン進行・フェーズ遷移の制御
 import { noteCoverage } from "../../../shared/coverage"
-import type { CardInstance, GameState, PlayerId, TimedRecord } from "../type"
+import { unknownCondition } from "../../../shared/unknownCondition"
+import type { CardInstance, Color, EffectDefTrigger, GameState, PlayerId, TimedRecord } from "../type"
+import { consumePendingExtraTurn } from "./extraTurn"
 import { moveSoulCore, soulCoreInTrash } from "./soulCore"
-import { currentLevel, draw, getCard, log, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
-import { cardNameContains, effectActiveOn, effectSources, instIsCombined, isEndStepLocked, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, battlers } from "../../../shared/rules"
+import { clearBattle, currentLevel, draw, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
+import { cardNameContains, effectActiveOn, effectSources, instColors, instIsCombined, isEndStepLocked, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, refreshTrashCoreReturnBlocked, battlers } from "../../../shared/rules"
 import { timedPlayerRules } from "../../../shared/rules/constraints"
+import { effectActiveOnBoard } from "../../../shared/rules/effectStop"
+import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { emitReservedNotice } from "./effectNotice"
-import { activeConstraints, coreStepBonusFor, coreStepToLifeActive, detachBravesOnLeave, drawStepBonusFor, fireStepTriggers, fireRefreshedSideEvents, refreshLevelAsOverrides, refreshSpirit, resolveAction, returnSpiritToDeckBottom } from "./EffectModules"
+import { applyDeclaredBursts } from "./keywords/burst"
+import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
+import { activeConstraints, coreStepBonusFor, coreStepToLifeActive, countEffectCounter, detachBravesOnLeave, drawStepBonusFor, fireStepTriggers, fireRefreshedSideEvents, refreshLevelAsOverrides, refreshSpirit, resolveAction, returnSpiritToDeckBottom } from "./EffectModules"
+
+import { validateEndTurn } from "./RuleValidator"
 
 const SECOND_MAIN_STEP = false
 
 // 器BJ：カード名条件・コア条件に合う自分のネクサスを、アタックステップの間だけスピリットとして扱う
-// （BS13-048古代戦艦アルゴ・ゴレムLv2）。treatOwnNexusesAsSpiritsThisTurnHandler（BS03ゴーレムクラフト）と
-// 同じ「同じインスタンスのままfield.nexuses→field.spiritsへ移す」手口だが、asSpiritThisTurnそのものを
-// 積んだうえでasSpiritAttackStepScopedを立てる（戻すタイミングを分けるための目印）。
-// PhaseManager.toAttackPhase から毎回呼ぶ（既に変換済み・別経路でasSpiritThisTurn済みの個体は除外する）
-function applyAttackStepNexusAsSpirit(state: GameState): void {
+// （BS13-048古代戦艦アルゴ・ゴレムLv2・BS36-XX02青の起源龍パンゲアLv2-3）。
+// アタックステップ開始時（toAttackPhase）と継続再計算（refreshLevelAsOverrides）の双方から呼び、
+// ステップ途中のLv低下・場離脱で発生源の効果が止まった瞬間にネクサスへ戻す（Q28703）
+export function applyAttackStepNexusAsSpirit(state: GameState): void {
+    if (state.phase !== "attack") return
     for (const pid of ["p1", "p2"] as const) {
         const player = state.players[pid]
+        const activeEffects: Extract<import("../type").EffectDef, { kind: "nexusAsSpiritDuringAttackStep" }>[] = []
         for (const inst of effectSources(state, pid)) {
             const level = currentLevel(inst).level
             for (const effect of getCard(inst.cardId).effects) {
                 if (effect.kind !== "nexusAsSpiritDuringAttackStep") continue
-                if (!effectActiveOn(inst, effect, level)) continue
-                const minCores = effect.minCores ?? 1
-                const targets = player.field.nexuses.filter(
-                    (n) =>
-                        n.cores >= minCores &&
-                        n.asSpiritThisTurn === undefined &&
-                        (effect.nameContains === undefined || cardNameContains(n, effect.nameContains)),
-                )
-                if (targets.length === 0) continue
-                noteCoverage(effect, "nexusAsSpiritDuringAttackStep")
-                for (const nexus of targets) {
-                    player.field.nexuses.splice(player.field.nexuses.indexOf(nexus), 1)
-                    nexus.asSpiritThisTurn = {
-                        cost: effect.cost,
-                        family: [...effect.family],
-                        levels: effect.spiritLevels.map((l) => ({ ...l })),
-                    }
-                    nexus.asSpiritAttackStepScoped = true
-                    player.field.spirits.push(nexus)
-                }
-                log(
-                    state,
-                    `${player.name}のネクサス${targets.length}つ（${targets.map((n) => getCard(n.cardId).name).join("・")}）は、アタックステップの間スピリットとして扱われる。`,
-                )
+                if (!effectActiveOnBoard(state, pid, inst, effect, level)) continue
+                activeEffects.push(effect)
             }
+        }
+        // 既に継続変換されていた個体のうち、有効な発生源が無くなったものを即座にネクサスへ戻す（Q28703）
+        for (const inst of [...player.field.spirits]) {
+            if (inst.asSpiritContinuousSource !== true) continue
+            const stillActive = activeEffects.some((e) => e.nameContains === undefined || cardNameContains(inst, e.nameContains))
+            if (stillActive) continue
+            delete inst.asSpiritThisTurn
+            delete inst.asSpiritAttackStepScoped
+            delete inst.asSpiritContinuousSource
+            delete inst.asSpiritCantCombine
+            player.field.spirits.splice(player.field.spirits.indexOf(inst), 1)
+            player.field.nexuses.push(inst)
+            detachBravesOnLeave(state, pid, inst)
+            // Q28703：アタック中に戻ったらアタック中スピリット無しの状態でバトル継続し、同一バトル中に再変換されてもアタッカーには戻らない
+            if (state.battle?.attackerInstanceId === inst.instanceId) {
+                state.battle.attackerInstanceId = ""
+            }
+            log(state, `${player.name}の${getCard(inst.cardId).name}はネクサスに戻った。`)
+        }
+        for (const effect of activeEffects) {
+            const minCores = effect.minCores ?? 1
+            const targets = player.field.nexuses.filter(
+                (n) =>
+                    n.cores >= minCores &&
+                    n.asSpiritThisTurn === undefined &&
+                    (effect.nameContains === undefined || cardNameContains(n, effect.nameContains)),
+            )
+            if (targets.length === 0) continue
+            noteCoverage(effect, "nexusAsSpiritDuringAttackStep")
+            for (const nexus of targets) {
+                player.field.nexuses.splice(player.field.nexuses.indexOf(nexus), 1)
+                nexus.asSpiritThisTurn = {
+                    cost: effect.cost,
+                    family: [...effect.family],
+                    levels: effect.spiritLevels.map((l) => ({ ...l })),
+                }
+                nexus.asSpiritAttackStepScoped = true
+                nexus.asSpiritContinuousSource = true
+                if (effect.cantCombine === true) nexus.asSpiritCantCombine = true
+                player.field.spirits.push(nexus)
+            }
+            log(
+                state,
+                `${player.name}のネクサス${targets.length}つ（${targets.map((n) => getCard(n.cardId).name).join("・")}）は、アタックステップの間スピリットとして扱われる。`,
+            )
         }
     }
 }
@@ -63,6 +95,8 @@ export function revertAttackStepNexusAsSpirit(state: GameState, battleOnly = fal
             delete inst.asSpiritThisTurn
             delete inst.asSpiritAttackStepScoped
             delete inst.asSpiritBattleScoped
+            delete inst.asSpiritContinuousSource
+            delete inst.asSpiritCantCombine
             field.spirits.splice(field.spirits.indexOf(inst), 1)
             field.nexuses.push(inst)
             detachBravesOnLeave(state, pid, inst)
@@ -74,15 +108,72 @@ export function revertAttackStepNexusAsSpirit(state: GameState, battleOnly = fal
 // ステップの終わりの掃除。「このステップ中」の期間つき効果（until:"step"）を消し、ステップ限りでスピリット扱いにしたネクサスを戻す
 // （効果で「このステップ中スピリットとして扱う」にしたもの。2026-10-11 ユーザー確認）。ステップが変わる箇所（toAttackPhase・endTurn）から呼ぶ
 function endStepScoped(state: GameState): void {
+    delete state.oncePerStepMagicFreeUsed
     revertAttackStepNexusAsSpirit(state)
     if (!state.timedEffects.some((r) => r.until === "step")) return
     state.timedEffects = state.timedEffects.filter((r) => r.until !== "step")
     refreshLevelAsOverrides(state)
 }
 
-// skipSteps の記録は次のリフレッシュステップが消費するので、コア・ドローの区間では読むだけ
-function stepSkippedByRule(state: GameState, pid: PlayerId, step: "core" | "draw"): boolean {
+// skipSteps の記録はメインステップの冒頭で消費するので、コア〜リフレッシュの区間では読むだけ
+function stepSkippedByRule(state: GameState, pid: PlayerId, step: "core" | "draw" | "refresh" | "main"): boolean {
     return timedPlayerRules(state, pid).some((r) => r.type === "skipSteps" && r.steps.includes(step))
+}
+
+function isSkipStepsRecord(r: TimedRecord, pid: PlayerId): boolean {
+    return r.until === "nextRefresh" && r.target.kind === "player" && r.target.pid === pid && r.content.some((c) => c.type === "playerRule" && c.rule.type === "skipSteps")
+}
+
+// リフレッシュステップの本体（N4・BS25-033-3）。ターンプレイヤーの通常の回復と、
+// 「相手のリフレッシュステップに自分も行う」の追加の回復（BS25-033-3）で共有する。
+// withStepRecords=false の追加の回復では「次のリフレッシュステップで」の記録（寿命 nextRefresh）を
+// 使わない（Q4794：タイミングはあくまで『相手のリフレッシュステップ』）。ステップ誘発の発火は
+// 呼び出し側（ターンプレイヤーの回復と追加の回復を済ませたあとに1回だけ）
+function refreshStepCore(state: GameState, pid: PlayerId, withStepRecords: boolean, refreshedInstanceIds: Set<string>): void {
+    const player = state.players[pid]
+    // 「次のリフレッシュステップで」の記録（寿命 nextRefresh）は、このステップで読んで使い切る
+    const nextRefresh = withStepRecords ? consumeNextRefreshRecords(state, pid) : []
+    if (nextRefresh.some((r) => r.content.some((c) => c.type === "playerRule" && c.rule.type === "skipMainStep"))) state.skipMainStepNow = true
+    if (player.trashCores > 0) {
+        const caps = nextRefresh.flatMap((r) => r.content.flatMap((c) => (c.type === "trashCoreReturnCap" ? [c.max] : [])))
+        if (refreshTrashCoreReturnBlocked(state, pid)) caps.push(0)
+        const cap = caps.length > 0 ? Math.min(...caps) : undefined
+        // 案B-inside: トラッシュに[ソウルコア]があるときは、コアと一緒にリザーブへ戻す。
+        // これを忘れると数値だけ戻って[ソウルコア]がただの通常コアに化けて消える（2026-10-06 修正）
+        if (soulCoreInTrash(player) && (cap === undefined || cap >= 1)) {
+            moveSoulCore(player, { zone: "reserve" })
+        }
+        const moved = cap !== undefined ? Math.min(player.trashCores, cap) : player.trashCores
+        player.reserve += moved
+        player.trashCores -= moved
+        if (cap !== undefined && player.trashCores > 0) {
+            log(state, `トラッシュのコア${moved}個をリザーブに戻した（制限により${player.trashCores}個は戻せなかった）。`)
+        } else {
+            log(state, `トラッシュのコア${moved}個をリザーブに戻した。`)
+        }
+    }
+    // リフレッシュステップの制限（BS11-X04 宝瓶神機アクア・エリシオン）
+    const limits = refreshRestrictionsFor(state)
+    // ループ中の回復で場が変わっても、ステップ開始時点の判定を使う
+    const stepBlocked = new Set([...battlers(player), ...player.field.nexuses].filter((i) => refreshBlockedByRule(state, pid, i, { by: "step" })).map((i) => i.instanceId))
+    let firstRefreshed: CardInstance | undefined
+    for (const inst of [...battlers(player), ...player.field.nexuses]) {
+        // noRefresh（スクルディア Lv1-2 の自分自身）を持つスピリットはこのステップで回復しない
+        if (activeConstraints(state, pid, inst).some((c) => c.type === "noRefresh")) continue
+        // 「次のリフレッシュステップで回復できない」（BS11-055）
+        // all:true はルールとして置くので、発揮後に場に出たスピリットにも効く（SEMANTICS_AUDIT §3.12）
+        if (nextRefresh.some((r) => r.content.some((c) => c.type === "cantRefresh") && ((r.target.kind === "instance" && r.target.instanceId === inst.instanceId) || (r.target.kind === "rule" && !player.field.nexuses.includes(inst) && matchesTarget(state, pid, inst, r.target.filter, r.target.selfInstanceId))))) continue
+        const isNexus = player.field.nexuses.includes(inst)
+        if (stepBlocked.has(inst.instanceId)) continue
+        // 「合体していないスピリットは1体しか回復できない」ときは、ここでは回復させず
+        // ステップ誘発のあとにまとめて1体だけ選ばせる（turnStartSegments の refresh）
+        // 「合体していないスピリット」に当たるのはスピリットだけ（アルティメットは当たらない。ULTIMATE_PLAN B1。2026-11-29 ユーザー指摘）
+        if (limits.onlyOneUncombined && !isNexus && !player.field.ultimates.includes(inst) && !instIsCombined(inst)) continue
+        if (inst.isRested) refreshedInstanceIds.add(inst.instanceId)
+        // 回復は refreshSpirit を通す（「このスピリットが回復したとき」＝onRefreshed を発火させる唯一の入口）
+        if (refreshSpirit(state, pid, inst, undefined, true) && !firstRefreshed) firstRefreshed = inst
+    }
+    if (firstRefreshed && !state.winner) fireRefreshedSideEvents(state, pid, firstRefreshed)
 }
 
 // ターン開始処理のステップ列（start → core → draw → refresh → main）。
@@ -111,6 +202,8 @@ function turnStartSegments(state: GameState): (() => void)[] {
                 delete nexus.coresLinkedTo
                 delete nexus.coresOverride
             }
+            // 「次の自分のスタートステップまで」の記録は、置いた側のスタートステップ開始時に切れる（BS39-RVX02）
+            state.timedEffects = state.timedEffects.filter((r) => !(r.until === "nextOwnStart" && r.ownerPid === pid))
             fireStepTriggers(state, "start")
         },
         // コアステップ①：コアを置くより前に発火する効果（「コアを置かないことで〜する」）。
@@ -179,63 +272,55 @@ function turnStartSegments(state: GameState): (() => void)[] {
             if (state.winner) return // デッキ切れ敗北時はステップ誘発を発火させない
             fireStepTriggers(state, "draw", undefined, "enter", "after")
         },
-        // リフレッシュステップ：トラッシュのコアをリザーブに戻し、全回復
+        // リフレッシュステップ①：コアを戻すより前に発火する効果（【呪縛】Q5939）。
+        // コアステップ・ドローステップと同じく区間を分け、選択待ちなら再開はコア戻し本体から
         () => {
             state.phase = "refresh"
-            // 「次のリフレッシュステップで」の記録（寿命 nextRefresh）は、このステップで読んで使い切る
-            const nextRefresh = consumeNextRefreshRecords(state, pid)
-            if (nextRefresh.some((r) => r.content.some((c) => c.type === "playerRule" && c.rule.type === "skipMainStep"))) state.skipMainStepNow = true
-            if (player.trashCores > 0) {
-                const caps = nextRefresh.flatMap((r) => r.content.flatMap((c) => (c.type === "trashCoreReturnCap" ? [c.max] : [])))
-                const cap = caps.length > 0 ? Math.min(...caps) : undefined
-                // 案B-inside: トラッシュに[ソウルコア]があるときは、コアと一緒にリザーブへ戻す。
-                // これを忘れると数値だけ戻って[ソウルコア]がただの通常コアに化けて消える（2026-10-06 修正）
-                if (soulCoreInTrash(player) && (cap === undefined || cap >= 1)) {
-                    moveSoulCore(player, { zone: "reserve" })
-                }
-                const moved = cap !== undefined ? Math.min(player.trashCores, cap) : player.trashCores
-                player.reserve += moved
-                player.trashCores -= moved
-                if (cap !== undefined && player.trashCores > 0) {
-                    log(state, `トラッシュのコア${moved}個をリザーブに戻した（制限により${player.trashCores}個は戻せなかった）。`)
-                } else {
-                    log(state, `トラッシュのコア${moved}個をリザーブに戻した。`)
-                }
+            if (stepSkippedByRule(state, pid, "refresh")) return
+            fireStepTriggers(state, "refresh", undefined, "enter", "before")
+        },
+        // リフレッシュステップ②：トラッシュのコアをリザーブに戻し、全回復とコア戻し後のステップ誘発
+        () => {
+            if (stepSkippedByRule(state, pid, "refresh")) {
+                log(state, `${player.name}はリフレッシュステップを行えない。`)
+                return
             }
             const refreshedInstanceIds = new Set<string>()
-            // リフレッシュステップの制限（BS11-X04 宝瓶神機アクア・エリシオン）
-            const limits = refreshRestrictionsFor(state)
-            // ループ中の回復で場が変わっても、ステップ開始時点の判定を使う
-            const stepBlocked = new Set([...battlers(player), ...player.field.nexuses].filter((i) => refreshBlockedByRule(state, pid, i, { by: "step" })).map((i) => i.instanceId))
-            let firstRefreshed: CardInstance | undefined
-            for (const inst of [...battlers(player), ...player.field.nexuses]) {
-                // noRefresh（スクルディア Lv1-2 の自分自身）を持つスピリットはこのステップで回復しない
-                if (activeConstraints(state, pid, inst).some((c) => c.type === "noRefresh")) continue
-                // 「次のリフレッシュステップで回復できない」（BS11-055）
-                // all:true はルールとして置くので、発揮後に場に出たスピリットにも効く（SEMANTICS_AUDIT §3.12）
-                if (nextRefresh.some((r) => r.content.some((c) => c.type === "cantRefresh") && ((r.target.kind === "instance" && r.target.instanceId === inst.instanceId) || (r.target.kind === "rule" && !player.field.nexuses.includes(inst) && matchesTarget(state, pid, inst, r.target.filter, r.target.selfInstanceId))))) continue
-                const isNexus = player.field.nexuses.includes(inst)
-                if (stepBlocked.has(inst.instanceId)) continue
-                // 「合体していないスピリットは1体しか回復できない」ときは、ここでは回復させず
-                // ステップ誘発のあとにまとめて1体だけ選ばせる（下の refresh）
-                // 「合体していないスピリット」に当たるのはスピリットだけ（アルティメットは当たらない。ULTIMATE_PLAN B1。2026-11-29 ユーザー指摘）
-                if (limits.onlyOneUncombined && !isNexus && !player.field.ultimates.includes(inst) && !instIsCombined(inst)) continue
-                if (inst.isRested) refreshedInstanceIds.add(inst.instanceId)
-                // 回復は refreshSpirit を通す（「このスピリットが回復したとき」＝onRefreshed を発火させる唯一の入口）
-                if (refreshSpirit(state, pid, inst, undefined, true) && !firstRefreshed) firstRefreshed = inst
+            refreshStepCore(state, pid, true, refreshedInstanceIds)
+            // BS25-033-3（N4）：『相手のリフレッシュステップ』自分もリフレッシュステップを行う。
+            // お互いの回復を済ませてからステップ誘発を1回だけ出す（2026-12-03 ユーザー確認の処理順）
+            const other = opponentOf(pid)
+            if (effectSources(state, other).some((source) => {
+                const level = currentLevel(source).level
+                return getCard(source.cardId).effects.some((effect) => {
+                    if (effect.kind !== "alsoRefreshAtOpponentRefreshStep") return false
+                    if (!effectActiveOnBoard(state, other, source, effect, level)) return false
+                    noteCoverage(effect, "alsoRefreshAtOpponentRefreshStep")
+                    return true
+                })
+            })) {
+                log(state, `${state.players[other].name}もリフレッシュステップを行った。`)
+                refreshStepCore(state, other, false, refreshedInstanceIds)
             }
-            if (firstRefreshed && !state.winner) fireRefreshedSideEvents(state, pid, firstRefreshed)
-            fireStepTriggers(state, "refresh", refreshedInstanceIds)
+            fireStepTriggers(state, "refresh", refreshedInstanceIds, "enter", "after")
             // 1体だけの回復は既存の refresh に委譲する（**どれを回復させるかはそのステップの
             // プレイヤーが選ぶ**。対話では選択待ちで中断し、非対話は実効BP最大を自動選択する。
             // ステップ誘発のあとに置くのは、中断するとこのステップの残りが走らなくなるため）
-            if (limits.onlyOneUncombined && !state.pendingChoice && !state.winner) {
+            if (refreshRestrictionsFor(state).onlyOneUncombined && !state.pendingChoice && !state.winner) {
                 resolveAction(state, pid, null, { type: "refresh", filter: { uncombined: true } })
+            }
+        },
+        // リフレッシュステップ終了時：ステップを行えたときだけ「次の『相手のリフレッシュステップ』が終了するまで」の記録を消す
+        () => {
+            if (!stepSkippedByRule(state, pid, "refresh")) {
+                state.timedEffects = state.timedEffects.filter((r) => !(r.until === "nextOpponentRefreshEnd" && r.ownerPid !== pid))
             }
         },
         // メインステップ
         () => {
-            if (state.skipMainStepNow) {
+            const skipMain = state.skipMainStepNow === true || stepSkippedByRule(state, pid, "main")
+            state.timedEffects = state.timedEffects.filter((r) => !isSkipStepsRecord(r, pid))
+            if (skipMain) {
                 delete state.skipMainStepNow
                 log(state, `${player.name}はメインステップを行えない。`)
                 toAttackPhase(state)
@@ -250,50 +335,262 @@ function turnStartSegments(state: GameState): (() => void)[] {
     ]
 }
 
+export type AfterExtraStep = { mode: "attack" } | { mode: "continueExtraStep"; excludedKeys: string[] }
+
 // ターン開始処理のステップ列を fromIndex から順に実行する。
 // ステップ処理後に pendingChoice が立っていたら（ステップ誘発が選択待ちを要求したら）、
 // 次のステップ番号を**再開フレーム**に積んでそこで中断する（docs/design/RESUME_STACK.md）。
 // 全ステップを完走したら levelAs を再計算する。
-// until 指定時はその区間で止め、ドロー／リフレッシュならターン終了処理へ戻る（BS15-X04 の追加ステップ）
-export function driveTurnStart(state: GameState, fromIndex: number, until?: number): void {
+// until 指定時はその区間で止め、ドロー／リフレッシュならターン終了処理（または追加ステップの続き／追加アタック）へ戻る
+export function driveTurnStart(state: GameState, fromIndex: number, until?: number, afterExtraStep?: AfterExtraStep): void {
+    const canEndTurnNow = (): boolean =>
+        state.endTurnPending === true && !state.winner && !state.pendingChoice && state.resumeStack.length === 0 && (state.declaredBursts?.length ?? 0) === 0
+    // Q6081：ドローステップの通常ドロー（区間4）の直前で予約されたときは通常ドローを行ってから終了する
+    if (fromIndex !== 4 && canEndTurnNow()) {
+        endTurnSkippingEndStep(state)
+        return
+    }
     const segments = turnStartSegments(state)
     const last = until ?? segments.length - 1
     for (let i = fromIndex; i <= last; i++) {
         segments[i]!()
+        while (!state.winner && !state.pendingChoice && applyDeclaredBursts(state) > 0) {}
         if (state.winner) return
         if (state.pendingChoice) {
-            pushResumeFrames(state, [{ kind: "turnStart", step: i + 1, ...(until !== undefined ? { until } : {}) }])
+            pushResumeFrames(state, [
+                {
+                    kind: "turnStart",
+                    step: i + 1,
+                    ...(until !== undefined ? { until } : {}),
+                    ...(afterExtraStep !== undefined ? { afterExtraStep } : {}),
+                },
+            ])
+            return
+        }
+        if (i !== 3 && canEndTurnNow()) {
+            endTurnSkippingEndStep(state)
             return
         }
     }
     // 継続的なレベル置換（levelAs）をターン開始処理の最後に再計算する
     // （ジャグリーンのスピリット数条件・トパーズの流星のsourceMinLevelなど）
     refreshLevelAsOverrides(state)
+    if (afterExtraStep?.mode === "attack") {
+        state.endAttackStepAfterBattle = false
+        delete state.endAttackStepCondCheck
+        toAttackPhase(state)
+        return
+    }
+    if (afterExtraStep?.mode === "continueExtraStep") {
+        continueExtraStepAfterAttack(state, afterExtraStep.excludedKeys)
+        return
+    }
     // 追加のメインステップはプレイヤーに返す（ターン終了ボタンでエンドステップへ）
     if (until !== undefined && until !== MAIN_SEGMENT) endTurn(state)
 }
 
 // turnStartSegments の区間番号（BS15-X04 の追加ステップで使う）
-const EXTRA_STEP_SEGMENTS = { ドローステップ: [3, 4], リフレッシュステップ: [5, 5], メインステップ: [6, 6] } as const
-const MAIN_SEGMENT = 6
+const EXTRA_STEP_SEGMENTS = { ドローステップ: [3, 4], リフレッシュステップ: [5, 7], メインステップ: [8, 8] } as const
+const MAIN_SEGMENT = 8
 export const EXTRA_STEP_OPTIONS = Object.keys(EXTRA_STEP_SEGMENTS) as (keyof typeof EXTRA_STEP_SEGMENTS)[]
 
-// BS15-X04 Lv2：選んだステップを通常どおり丸ごと行う（そのステップの効果もすべて発揮する）
-export function runExtraStep(state: GameState, option: string): void {
+// BS15-X04 Lv2・BSC23-024・BSC23-025：選んだステップを通常どおり丸ごと行う（そのステップの効果もすべて発揮する）
+export function runExtraStep(state: GameState, option: string, afterExtraStep?: AfterExtraStep): void {
+    if (option === "refreshAndAttack") {
+        log(state, `${state.players[state.turnPlayer].name}は追加でリフレッシュステップとアタックステップを1回ずつ行う。`)
+        driveTurnStart(state, EXTRA_STEP_SEGMENTS.リフレッシュステップ[0], EXTRA_STEP_SEGMENTS.リフレッシュステップ[1], { mode: "attack" })
+        return
+    }
     const range = EXTRA_STEP_SEGMENTS[option as keyof typeof EXTRA_STEP_SEGMENTS] ?? EXTRA_STEP_SEGMENTS.ドローステップ
     log(state, `${state.players[state.turnPlayer].name}は${option}を行う。`)
     if (range[1] === MAIN_SEGMENT) state.extraMainStep = true
-    driveTurnStart(state, range[0], range[1])
+    driveTurnStart(state, range[0], range[1], range[1] === MAIN_SEGMENT ? undefined : afterExtraStep)
 }
 
-// BS15-X04 Lv2 の発生源（ターンプレイヤーの場の Lv2 の個体）
-function extraStepSource(state: GameState) {
+// 自分の場のスピリット／アルティメット／ネクサスすべてが指定色1色だけか。
+// 色は instColors（印刷色＋「◯色としても扱う」などの付与色）で見る。0体では不成立。
+// ownFieldOnlyColor はアルティメットを見ないので、ここでは battlers＋nexuses で見る
+function ownFieldStrictlyOnlyColor(state: GameState, pid: PlayerId, color: Color): boolean {
+    const player = state.players[pid]
+    const insts = [...battlers(player), ...player.field.nexuses]
+    if (insts.length === 0) return false
+    return insts.every((inst) => {
+        const colors = instColors(inst)
+        return colors.length === 1 && colors[0] === color
+    })
+}
+
+// 自分の場のスピリット／アルティメット／ネクサスに指定したカード名がすべて揃っているか（完全一致）
+function ownFieldHasNames(state: GameState, pid: PlayerId, names: string[]): boolean {
+    const player = state.players[pid]
+    const insts = [...battlers(player), ...player.field.nexuses]
+    return names.every((name) => insts.some((inst) => getCard(inst.cardId).name === name))
+}
+
+type ExtraStepEffect = Extract<EffectDefTrigger, { kind: "extraStepAfterAttackStep" }>
+type ExtraStepCandidate = { inst: CardInstance; effect: ExtraStepEffect; key: string }
+
+export function extraStepKey(inst: CardInstance, effect: ExtraStepEffect): string {
+    return `${getCard(inst.cardId).name}|${effect.id}`
+}
+
+function extraStepLabel(effect: ExtraStepEffect): string {
+    if (effect.fixedStep === "refreshAndAttack") return "リフレッシュステップとアタックステップ"
+    if (effect.fixedStep === "refresh") return "リフレッシュステップ"
+    if (effect.fixedStep === "draw") return "ドローステップ"
+    return "追加ステップ"
+}
+
+function extraStepConditionMet(state: GameState, inst: CardInstance, effect: ExtraStepEffect): boolean {
+    if (!effect.condition) return true
+    if ("ownFieldStrictlyOnlyColor" in effect.condition) return ownFieldStrictlyOnlyColor(state, state.turnPlayer, effect.condition.ownFieldStrictlyOnlyColor)
+    if ("ownFieldHasNames" in effect.condition) return ownFieldHasNames(state, state.turnPlayer, effect.condition.ownFieldHasNames)
+    if ("selfHasSoulCore" in effect.condition) return selfHasSoulCore(state, inst)
+    if ("soulCoreIn" in effect.condition) return soulCoreInZone(state, state.turnPlayer, effect.condition.soulCoreIn)
+    if ("count" in effect.condition) return countEffectCounter(state, state.turnPlayer, inst, effect.condition.count) >= effect.condition.atLeast
+    const _exhaustive: never = effect.condition
+    return unknownCondition("extraStepAfterAttackStep", _exhaustive)
+}
+
+function extraStepLimitAvailable(state: GameState, inst: CardInstance, effect: ExtraStepEffect): boolean {
+    const pid = state.turnPlayer
+    if (effect.oncePerTurnByName === true) return !isOnceNameUsed(state, pid, inst.cardId, effect.id)
+    if (effect.oncePerGameByName === true) return !(state.players[pid].usedOncePerGameNames ?? []).includes(getCard(inst.cardId).name)
+    if (effect.noTurnLimit === true) return true
+    return state.extraStepAfterAttackUsed !== true
+}
+
+function recordExtraStepUsage(state: GameState, inst: CardInstance, effect: ExtraStepEffect): void {
+    const pid = state.turnPlayer
+    if (effect.oncePerTurnByName === true) {
+        markOnceNameUsed(state, pid, inst.cardId, effect.id)
+        return
+    }
+    if (effect.oncePerGameByName === true) {
+        const name = getCard(inst.cardId).name
+        const names = state.players[pid].usedOncePerGameNames ?? []
+        if (!names.includes(name)) state.players[pid].usedOncePerGameNames = [...names, name]
+        return
+    }
+    if (effect.noTurnLimit !== true) state.extraStepAfterAttackUsed = true
+}
+
+// アタックステップ終了後の追加ステップ発生源をすべて集める（同名・同一効果は先頭1件にまとめる）
+function extraStepSources(state: GameState, excludedKeys: readonly string[] = []): ExtraStepCandidate[] {
     const player = state.players[state.turnPlayer]
-    return battlers(player).find((inst) =>
-        getCard(inst.cardId).effects.some(
-            (e) => e.kind === "extraStepAfterAttackStep" && effectActiveOn(inst, e, currentLevel(inst).level),
-        ),
-    )
+    const seen = new Set<string>(excludedKeys)
+    const out: ExtraStepCandidate[] = []
+    for (const inst of [...battlers(player), ...player.field.nexuses]) {
+        const level = currentLevel(inst).level
+        for (const effect of getCard(inst.cardId).effects) {
+            if (effect.kind !== "extraStepAfterAttackStep") continue
+            if (!effectActiveOnBoard(state, state.turnPlayer, inst, effect, level)) continue
+            const key = extraStepKey(inst, effect)
+            if (seen.has(key)) continue
+            if (!extraStepLimitAvailable(state, inst, effect)) continue
+            if (!extraStepConditionMet(state, inst, effect)) continue
+            seen.add(key)
+            out.push({ inst, effect, key })
+        }
+    }
+    return out
+}
+
+// 選んだ1件の extraStepAfterAttackStep を確認または実行する
+export function executeExtraStepCandidate(
+    state: GameState,
+    inst: CardInstance,
+    effect: ExtraStepEffect,
+    excludedKeys: readonly string[],
+    confirmed = false,
+): void {
+    const key = extraStepKey(inst, effect)
+    const nextExcluded = excludedKeys.includes(key) ? [...excludedKeys] : [...excludedKeys, key]
+    if (effect.optional === true && !confirmed && state.interactiveTargets) {
+        suspend(state, {
+            pid: state.turnPlayer,
+            kind: "option",
+            prompt: `${getCard(inst.cardId).name}：${extraStepLabel(effect)}を行いますか？`,
+            candidates: [],
+            options: ["行う", "行わない"],
+            optional: true,
+            extraStepChoice: {
+                sourceInstanceId: inst.instanceId,
+                effectId: effect.id,
+                mode: "confirm",
+                excludedKeys: [...excludedKeys],
+            },
+            action: { type: "noop" },
+            selfInstanceId: inst.instanceId,
+        })
+        return
+    }
+    noteCoverage(effect, "extraStepAfterAttackStep")
+    recordExtraStepUsage(state, inst, effect)
+    if (effect.fixedStep === "refreshAndAttack") {
+        runExtraStep(state, "refreshAndAttack")
+        return
+    }
+    if (effect.fixedStep === "refresh") {
+        runExtraStep(state, "リフレッシュステップ", { mode: "continueExtraStep", excludedKeys: nextExcluded })
+        return
+    }
+    if (effect.fixedStep === "draw" || !state.interactiveTargets) {
+        runExtraStep(state, "ドローステップ", { mode: "continueExtraStep", excludedKeys: nextExcluded })
+        return
+    }
+    suspend(state, {
+        pid: state.turnPlayer,
+        kind: "option",
+        prompt: `${getCard(inst.cardId).name}：行うステップを選んでください`,
+        candidates: [],
+        options: [...EXTRA_STEP_OPTIONS],
+        optional: false,
+        extraStepChoice: {
+            sourceInstanceId: inst.instanceId,
+            effectId: effect.id,
+            mode: "pickStep",
+            excludedKeys: nextExcluded,
+        },
+        action: { type: "noop" },
+        selfInstanceId: inst.instanceId,
+    })
+}
+
+function runExtraStepAfterAttack(state: GameState, excludedKeys: readonly string[]): boolean {
+    const candidates = extraStepSources(state, excludedKeys)
+    if (candidates.length === 0) return false
+    if (candidates.length === 1 || !state.interactiveTargets) {
+        executeExtraStepCandidate(state, candidates[0]!.inst, candidates[0]!.effect, excludedKeys)
+        return true
+    }
+    const orderCandidates = candidates.map((c) => ({
+        sourceInstanceId: c.inst.instanceId,
+        effectId: c.effect.id,
+        key: c.key,
+        label: `${getCard(c.inst.cardId).name}：${extraStepLabel(c.effect)}`,
+    }))
+    suspend(state, {
+        pid: state.turnPlayer,
+        kind: "option",
+        prompt: "アタックステップ終了後：処理する効果を選んでください",
+        candidates: [],
+        options: orderCandidates.map((c) => c.label),
+        optional: false,
+        extraStepChoice: {
+            sourceInstanceId: orderCandidates[0]!.sourceInstanceId,
+            mode: "pickOrder",
+            excludedKeys: [...excludedKeys],
+            orderCandidates,
+        },
+        action: { type: "noop" },
+        selfInstanceId: orderCandidates[0]!.sourceInstanceId,
+    })
+    return true
+}
+
+export function continueExtraStepAfterAttack(state: GameState, excludedKeys: readonly string[]): void {
+    if (!runExtraStepAfterAttack(state, excludedKeys)) endTurn(state, "afterAttackEnd")
 }
 
 // ターン開始処理：start → core → draw → refresh を自動で進めて main で止める。
@@ -319,6 +616,8 @@ export function toAttackPhase(state: GameState): void {
     if (SECOND_MAIN_STEP && state.secondMainDone !== true) state.oweSecondMain = true
     endStepScoped(state)
     state.phase = "attack"
+    // 「次の『相手のアタックステップ』開始時まで」は、記録を置いた側の相手がアタックステップに入った時点で切れる
+    state.timedEffects = state.timedEffects.filter((r) => !(r.until === "nextOpponentAttackStep" && r.ownerPid !== state.turnPlayer))
     log(state, `${state.players[state.turnPlayer].name}はアタックステップに移行した。`)
     // 器BJ：アタックステップ開始時に、対象のネクサスをスピリットとして扱う（BS13-048古代戦艦アルゴ・ゴレムLv2）
     applyAttackStepNexusAsSpirit(state)
@@ -329,11 +628,12 @@ export function toAttackPhase(state: GameState): void {
 // ターン終了は区切りごとに進む。誘発が選択待ちを立てたら、そこで止めて「続きはここから」を再開スタックに積む
 // （#437 F1：以前は終了時の誘発の選択待ちを無視して交代・相手のターン開始まで走り、選択と残りの誘発が相手のターンに解決された。
 // 再開も頭からやり直していたので、エンドステップの誘発が2回出うる）
-export type EndTurnStage = "start" | "afterAttackEnd" | "afterEndStep" | "afterTurnEndActions"
+export type EndTurnStage = "start" | "afterAutoAttackEnter" | "afterAttackEnd" | "afterEndStep" | "afterTurnEndActions"
 const END_TURN_STAGES: EndTurnStage[] = ["start", "afterAttackEnd", "afterEndStep", "afterTurnEndActions"]
 
 export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
-    const at = END_TURN_STAGES.indexOf(from)
+    if (from === "afterAutoAttackEnter" && !state.battle && validateEndTurn(state, state.turnPlayer) !== null) return
+    const at = from === "afterAutoAttackEnter" ? 0 : END_TURN_STAGES.indexOf(from)
     if (at < 1) {
         // アタックする／しないに関わらず、アタックステップは必ず経由する（2026-09-17 ユーザー確認。smoke part343）。
         // メインステップから直接ターンを終了したときも、ここでアタックステップへ入って開始時の誘発を出してから
@@ -344,9 +644,10 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
             toAttackPhase(state)
             if (state.winner) return
             if (state.pendingChoice) {
-                pushResumeFrames(state, [{ kind: "endTurn", from: "start" }])
+                pushResumeFrames(state, [{ kind: "endTurn", from: "afterAutoAttackEnter" }])
                 return
             }
+            if (!state.battle && validateEndTurn(state, state.turnPlayer) !== null) return
         }
         // 「アタックステップ終了時」の誘発（紫水晶の森Lv2）。エンドステップへ移る直前に、
         // まだ phase が "attack" のまま発火させる（『自分のアタックステップ』の turn/phase 判定を効かせるため）
@@ -364,42 +665,31 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
         endStepScoped(state)
         if (state.winner) return
 
+        // アタックステップ終了後の効果（extraStepAfterAttackStep 等）より先にアタックステップを終え、
+        // アタックステップ限定の効果（BS34-036 等）を無効にする（Q5681）
+        const fromAttack = state.phase === "attack"
+        if (fromAttack) {
+            state.phase = "end"
+            refreshLevelAsOverrides(state)
+        }
+
         // GX08：アタックステップ終了後に、コア〜メインを順に行い、メインの後にもう1回アタックステップを行う。
         // 追加のメインは通常のメイン（runExtraStep と違い extraMainStep を立てないので、アタックステップへ進める）。
         // 戻ってきた2回目のアタックステップの後は予約が無いので、そのままエンドステップへ進む
-        if (state.phase === "attack" && state.extraTurnStepsPending === true) {
+        if (fromAttack && state.extraTurnStepsPending === true) {
             delete state.extraTurnStepsPending
             state.endAttackStepAfterBattle = false
-            delete state.endAttackStepLifeCheck
+            delete state.endAttackStepCondCheck
             log(state, `${state.players[state.turnPlayer].name}はコア・ドロー・リフレッシュ・メイン・アタックの各ステップを、もう1回ずつ行う。`)
             driveTurnStart(state, 1, MAIN_SEGMENT)
             return
         }
 
-        // BS15-X04 Lv2：アタックステップ終了後・エンドステップの前に、ステップを1つ行う（ターンに1回・断れない）。
-        // phase が attack＝アタックステップを経由したときだけ（行った後に戻ってきたときは draw/refresh/main）
-        if (state.phase === "attack" && !state.extraStepAfterAttackUsed) {
-            const source = extraStepSource(state)
-            if (source) {
-                noteCoverage(getCard(source.cardId).effects.find((e) => e.kind === "extraStepAfterAttackStep"), "extraStepAfterAttackStep")
-                state.extraStepAfterAttackUsed = true
-                if (!state.interactiveTargets) {
-                    runExtraStep(state, "ドローステップ")
-                    return
-                }
-                suspend(state, {
-                    pid: state.turnPlayer,
-                    kind: "option",
-                    prompt: `${getCard(source.cardId).name}：行うステップを選んでください`,
-                    candidates: [],
-                    options: [...EXTRA_STEP_OPTIONS],
-                    optional: false,
-                    extraStepChoice: { sourceInstanceId: source.instanceId },
-                    action: { type: "noop" },
-                    selfInstanceId: source.instanceId,
-                })
-                return
-            }
+        // BS15-X04 Lv2・BS34-032 Lv2・BSC23-024・BSC23-025：アタックステップ終了後・エンドステップの前に追加ステップを行う。
+        // phase が attack＝アタックステップを経由したときだけ（行った後に戻ってきたときは draw/refresh/main）。
+        // 複数候補があればターンプレイヤーが解決順を選び、1つを断ったりリフレッシュ後に戻ったときも残り候補を確認する
+        if (fromAttack) {
+            if (runExtraStepAfterAttack(state, [])) return
         }
 
         // 第2メインステップ（公式ルール。2026-10-06）: アタックステップの後にもう一度メインステップを行う。
@@ -471,7 +761,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
             // 前のアタックステップで立った「バトル終了時に畳む」フラグは役目を終えているので落とす
             // （残すと追加ステップの最初のバトルで即座に終了してしまう）
             state.endAttackStepAfterBattle = false
-            delete state.endAttackStepLifeCheck
+            delete state.endAttackStepCondCheck
             log(state, `${state.players[state.turnPlayer].name}はアタックステップとエンドステップを、もう1回ずつ行う。`)
             toAttackPhase(state)
             return
@@ -486,46 +776,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
             }
         }
 
-        // ターン終了時までのBP増減と、このターン限りのアタック不可状態をリセット
-        for (const pid of ["p1", "p2"] as const) {
-            state.players[pid].tempHandKeywordGrants = []
-            delete state.players[pid].minAttackCostThisTurn
-            // このターンだけの仮想発生源（マジックが貸した継続効果）もリセット（BS05リアニメイト。TURN_EFFECT_SOURCES.md §4.2）
-            state.players[pid].turnVirtualInstances = []
-            // 「ターンに1回、ブロックしても疲労しない」の消費記録（BS07ブリシンガメンの首飾りLv2）
-            state.players[pid].noRestWhenBlockingUsedThisTurn = []
-            state.players[pid].payAssistUsedThisTurn = []
-            // バーストのセットはターン1回（docs/design/BURST.md。setBurstFromHandはこの制限を受けない）
-            state.players[pid].burstSetThisTurn = false
-            // 「このバトルの間」の貸与は clearBattle で切れるのが本筋だが、バトルが成立しないまま
-            // ターンが終わる経路のために念のためここでも空にする（lendSelfThisBattle）
-            state.players[pid].battleVirtualInstances = []
-            for (const inst of battlers(state.players[pid])) {
-                // バトル終了で消えるはずのBP増減も、バトルが成立しないまま終わる経路のために念のため消す
-                delete inst.attackedThisTurn
-                inst.blockConstraintNegatedThisTurn = false
-                inst.tempAlsoCosts = []
-                delete inst.lifeDealtThisTurn
-                delete inst.lifeDealtGuardedThisTurn
-            }
-        }
-        // このターンの間スピリットとして扱われていたネクサス（BS03ゴーレムクラフト）をネクサスへ戻す。
-        // **フィールドに残っている個体だけが戻る**：破壊・手札戻しなどで場を離れたものは既に
-        // field.spirits から抜けているので、ここで復活することはない（破壊されたネクサスはトラッシュのまま）。
-        // 上の一時状態リセットより後に置くのは、戻す前に spirits として tempBpBuff 等を消しておくため。
-        // 疲労状態はそのまま引き継ぐ（アタックして疲労した個体は疲労したネクサスとして戻る）
-        for (const pid of ["p1", "p2"] as const) {
-            const field = state.players[pid].field
-            for (const inst of [...field.spirits]) {
-                if (inst.asSpiritThisTurn === undefined) continue
-                delete inst.asSpiritThisTurn
-                delete inst.asSpiritAttackStepScoped
-                field.spirits.splice(field.spirits.indexOf(inst), 1)
-                field.nexuses.push(inst)
-                detachBravesOnLeave(state, pid, inst) // 合体していたブレイヴを外す（BRAVE.md §6.1.1）
-                log(state, `${state.players[pid].name}の${getCard(inst.cardId).name}はネクサスに戻った。`)
-            }
-        }
+        resetPerTurnPlayerState(state)
         // atTurnEnd（BS16-068）：エンドステップの誘発の後・このターンの期間つき効果を消す前に、
         // 記録した順で解決する（発生源が場を離れていても解決する。Q22394〜Q22396）
         if (state.turnEndActions && state.turnEndActions.length > 0) {
@@ -548,11 +799,12 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     }
     // 遅延アタックステップ終了フラグ（サイレントウォール）もリセット
     state.endAttackStepAfterBattle = false
-    delete state.endAttackStepLifeCheck
+    delete state.endAttackStepCondCheck
+    delete state.endTurnPending
     // このターン限りの全体制約（ヘビィゲート）もリセット
     // バトル限定の記録も、バトルが成立しないまま終わる経路のためにここで消す
-    // 「次のリフレッシュステップで」の記録だけはターンをまたいで残す
-    state.timedEffects = state.timedEffects.filter((r) => r.until === "nextRefresh")
+    // 「次のリフレッシュステップで」等の記録だけはターンをまたいで残す
+    state.timedEffects = state.timedEffects.filter((r) => r.until === "nextRefresh" || r.until === "nextOpponentRefreshEnd" || r.until === "nextOpponentAttackStep" || r.until === "nextOwnStart")
     refreshLevelAsOverrides(state)
     delete state.extraStepAfterAttackUsed
     delete state.extraMainStep
@@ -573,6 +825,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     state.magicUsedThisTurn = { p1: 0, p2: 0 }
     delete state.magicIdsUsedThisTurn
     delete state.lifeLostThisTurn
+    delete state.summonsThisTurn
     delete state.magicEffectsUsedByName
     delete state.ownSpiritDestroyedThisTurn
     delete state.ownSpiritDestroyedByBattleThisTurn
@@ -601,9 +854,61 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     }
 
     log(state, `${state.players[state.turnPlayer].name}はターンを終了した。`)
-    state.turnPlayer = state.turnPlayer === "p1" ? "p2" : "p1"
+    // 追加ターンの積み（extraTurnAfterThis）があれば、ターンプレイヤーは変えずに同じプレイヤーのターンをもう1回
+    if (!consumePendingExtraTurn(state)) state.turnPlayer = state.turnPlayer === "p1" ? "p2" : "p1"
     state.turn += 1
     runTurnStart(state)
+}
+
+// ターン終了時に両プレイヤーの「このターンの間」の状態を片付ける共通処理（endTurn と endTurnSkippingEndStep の両方で使う）
+function resetPerTurnPlayerState(state: GameState): void {
+    for (const pid of ["p1", "p2"] as const) {
+        state.players[pid].tempHandKeywordGrants = []
+        delete state.players[pid].minAttackCostThisTurn
+        delete state.players[pid].maxAttackSymbolsThisTurn
+        // このターンだけの仮想発生源（マジックが貸した継続効果）もリセット（BS05リアニメイト。TURN_EFFECT_SOURCES.md §4.2）
+        state.players[pid].turnVirtualInstances = []
+        // 「ターンに1回、ブロックしても疲労しない」の消費記録（BS07ブリシンガメンの首飾りLv2）
+        state.players[pid].noRestWhenBlockingUsedThisTurn = []
+        state.players[pid].payAssistUsedThisTurn = []
+        // バーストのセットはターン1回（docs/design/BURST.md。setBurstFromHandはこの制限を受けない）
+        state.players[pid].burstSetThisTurn = false
+        // 「このバトルの間」の貸与は clearBattle で切れるのが本筋だが、バトルが成立しないまま
+        // ターンが終わる経路のために念のためここでも空にする（lendSelfThisBattle）
+        state.players[pid].battleVirtualInstances = []
+        for (const inst of battlers(state.players[pid])) {
+            delete inst.attackedThisTurn
+            inst.blockConstraintNegatedThisTurn = false
+            inst.tempAlsoCosts = []
+            delete inst.lifeDealtThisTurn
+            delete inst.lifeDealtGuardedThisTurn
+        }
+    }
+    for (const pid of ["p1", "p2"] as const) {
+        const field = state.players[pid].field
+        for (const inst of [...field.spirits]) {
+            if (inst.asSpiritThisTurn === undefined) continue
+            delete inst.asSpiritThisTurn
+            delete inst.asSpiritAttackStepScoped
+            field.spirits.splice(field.spirits.indexOf(inst), 1)
+            field.nexuses.push(inst)
+            detachBravesOnLeave(state, pid, inst)
+            log(state, `${state.players[pid].name}の${getCard(inst.cardId).name}はネクサスに戻った。`)
+        }
+    }
+}
+
+// 効果で今のターンをただちに終了させる（BS37-X06 維持神ヴィシューテン。Q6077・Q6078：エンドステップを行わず終了する）
+export function endTurnSkippingEndStep(state: GameState): void {
+    delete state.endTurnPending
+    if (state.battle) clearBattle(state)
+    state.isFlashTiming = false
+    state.flashCount = 0
+    delete state.extraAttackStepPending
+    delete state.turnEndActions
+    endStepScoped(state)
+    resetPerTurnPlayerState(state)
+    endTurn(state, "afterTurnEndActions")
 }
 
 // pid の「次のリフレッシュステップで」の記録（寿命 nextRefresh）を一覧から取り除いて返す。
@@ -614,6 +919,7 @@ function consumeNextRefreshRecords(state: GameState, pid: PlayerId): TimedRecord
     const anyField = new Set((["p1", "p2"] as PlayerId[]).flatMap((p) => [...battlers(state.players[p]), ...state.players[p].field.nexuses].map((i) => i.instanceId)))
     const mine = (r: TimedRecord): boolean =>
         r.until === "nextRefresh" &&
+        !isSkipStepsRecord(r, pid) &&
         ((r.target.kind === "player" && r.target.pid === pid) || (r.target.kind === "rule" && r.target.pid === pid) || (r.target.kind === "instance" && (onField.has(r.target.instanceId) || !anyField.has(r.target.instanceId))))
     const used = state.timedEffects.filter(mine)
     state.timedEffects = state.timedEffects.filter((r) => !mine(r))

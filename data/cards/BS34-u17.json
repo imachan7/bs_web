@@ -1,0 +1,590 @@
+[
+  {
+    "cardId": "BS34-043",
+    "name": "戦国姫 胡蝶",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "戦姫",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【光芒】『このスピリットのアタック時』\nバトル終了時、自分のトラッシュにある、このバトルで使用したマジックカードすべては手札に戻る。\nLv3：フラッシュ『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、自分の手札にあるマジックカード1枚をコストを支払わずに使用する。",
+    "effects": [
+      {
+        "id": "BS34-043-e1",
+        "kind": "keyword",
+        "keyword": "kobo",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS34-043-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": "selfAttacking",
+        "levels": [
+          3
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "magicFreeUseFromHandOrTegamoto",
+            "handOnly": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-047",
+    "name": "一反モメン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "妖戒",
+      "動玩"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "このスピリットカードは、マジックカードとしても扱う。\nフラッシュ：(この効果は、フィールドにいる間、使用できない)\nこのバトルの間、BPを比べるとき、バトルしている自分のスピリット/アルティメットのLvがブロックした相手のスピリット/アルティメット以上のとき、BPを比べずにブロックされなかったものとして扱う。",
+    "effects": [
+      {
+        "id": "BS34-047-e1",
+        "kind": "magicAs",
+        "levels": null
+      },
+      {
+        "id": "BS34-047-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "treatAsUnblocked",
+          "when": "levelAtLeastBlocker",
+          "attackerSideOnly": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-067",
+    "name": "王位継承籤",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1『自分のドローステップ』\nドローするかわりに、自分のデッキを上から1枚破棄できる。\n破棄したカードが系統：「戦姫」を持つスピリットカードのとき、自分はデッキから2枚ドローする。\n破棄したカードがマジックカードのとき、ボイドからコア2個を系統：「戦姫」を持つ自分のスピリットに置く。\nそれ以外のとき、破棄したカードを手札にする。",
+    "effects": [
+      {
+        "id": "BS34-067-e1",
+        "kind": "step",
+        "step": "draw",
+        "turn": "own",
+        "levels": [
+          1
+        ],
+        "optional": true,
+        "beforeStepAction": true,
+        "uniqueByName": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "skipDrawStep"
+            },
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "own",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": "magic"
+                }
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "count": 2,
+                "filter": {
+                  "family": "戦姫"
+                }
+              },
+              "else": {
+                "type": "if",
+                "cond": {
+                  "last": {
+                    "cardType": "spirit",
+                    "family": "戦姫"
+                  }
+                },
+                "then": {
+                  "type": "draw",
+                  "count": 2
+                },
+                "else": {
+                  "type": "moveCards",
+                  "from": "trash",
+                  "lastMovedOnly": true,
+                  "dest": "hand",
+                  "count": 1
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-068",
+    "name": "No.30 トータルソングマウンテン",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『お互いのアタックステップ』\n自分の黄のスピリットが相手によって消滅/破壊されたとき、自分はデッキから1枚ドローする。\nLv2『相手のメインステップ開始時』\n自分のスピリット/リザーブのソウルコアを自分のトラッシュに置くことで、このターンの間、軽減シンボルを2色以上持つ相手のスピリットすべてのシンボルを0にする。",
+    "effects": [
+      {
+        "id": "BS34-068-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "byOpponentOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "subjectFilter": {
+          "color": "yellow"
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS34-068-e2",
+        "kind": "step",
+        "step": "main",
+        "turn": "opponent",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": [
+              "field",
+              "reserve"
+            ],
+            "fromFilter": {
+              "kinds": [
+                "spirit"
+              ]
+            },
+            "to": "trash"
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "symbolSet",
+                "count": 0
+              }
+            ],
+            "duration": "turn",
+            "side": "opponent",
+            "all": true,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ],
+              "reductionColorsAtLeast": 2
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-081",
+    "name": "百鬼夜行",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n自分のトラッシュに[ソウルコア]があるとき、自分の手札とトラッシュにある系統：「妖戒」を持つスピリットカード100枚までを、コストを支払わずに好きなだけ召喚する。",
+    "effects": [
+      {
+        "id": "BS34-081-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "soulCoreIn": {
+              "whose": "own",
+              "zone": "trash"
+            }
+          },
+          "then": {
+            "type": "summon",
+            "from": "hand",
+            "alsoFrom": "trash",
+            "familyFilter": "妖戒",
+            "count": 100,
+            "upTo": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-CP05",
+    "name": "月下の起導士ミオ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起導者",
+      "戦姫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【起導：黄】『このスピリットの召喚時』\n召喚コストに[ソウルコア]を使用していたら、自分の黄のSバースト1つをただちに発動させる。\nそのバースト発動後、自分はデッキから1枚ドローする。\nLv2･Lv3『このスピリットのバトル時』\n自分の手札にあるバースト効果を持つカード1枚をセットできる。",
+    "effects": [
+      {
+        "id": "BS34-CP05-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "keyword": "kido",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "activateBurstIgnoringCondition",
+            "from": "set",
+            "filter": {
+              "hasSBurst": true,
+              "color": "yellow"
+            },
+            "via": "kido",
+            "then": {
+              "type": "draw",
+              "count": 1
+            },
+            "thenLevels": [
+              1,
+              2,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS34-CP05-e2",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "setBurstFromHand"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-X05",
+    "name": "戦国姫 綾芽",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "戦姫",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 10,
+        "bp": 24000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3･Lv4『このスピリットの召喚時』\n系統：「戦姫」/「楽族」を持つ自分のスピリット1体につき、相手のスピリット1体を手札に戻す。\nこの効果で手札に戻したスピリット1体につき、自分のトラッシュにあるマジックカード1枚を手札に戻す。\nLv2･Lv3･Lv4『自分のアタックステップ』\n自分がマジックカードを使用したとき、その効果発揮後、そのバトルの間、アタックしている自分のスピリットに黄のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS34-X05-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "countCounter": {
+                "ownSpirits": {
+                  "kinds": [
+                    "spirit"
+                  ],
+                  "family": [
+                    "戦姫",
+                    "楽族"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "hand",
+              "pick": {
+                "cardType": "magic"
+              },
+              "count": 1,
+              "countCounter": "lastMoved"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS34-X05-e2",
+        "kind": "fieldEvent",
+        "event": "ownMagicUsed",
+        "phase": "attack",
+        "turn": "own",
+        "levels": [
+          2,
+          3,
+          4
+        ],
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "symbolAdd",
+              "color": "yellow",
+              "count": 1
+            }
+          ],
+          "duration": "battle",
+          "side": "own",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "attackingOnly": true
+          }
+        }
+      }
+    ]
+  }
+]

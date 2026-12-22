@@ -2,18 +2,24 @@
 import { handToggleTarget, markSelected } from "../handToggleChoice"
 import type { GameView } from "../../../server/src/type"
 import { CARD_TYPE_LABELS, COLOR_LABELS } from "../../../data/constants"
-import { effectiveCost, hasMagicRestriction, ownFieldSymbolColors } from "../../../shared/cost"
-import { attachCardArt } from "../cardArt"
-import { ownHandKeyword, zoneSpiritEffectsDisabled, hasHandKeywordGrant, flashSummonFromHandNow, hasKeyword, burstSetCoresRequired, timedFlashLocked, timedMagicLocked, magicColorBanned, isFlashLockedFor, handCardBanned, onlyUsableDenial, magicUseWindowDenial } from "../../../shared/rules"
-import { handBurstEffectDenial } from "../../../shared/handBurstEffect"
+import { attachCardArt, preserveImages } from "../cardArt"
+import { burstSetCoresRequired } from "../../../shared/rules"
+import { handUsageOptions, tegamotoUsageOptions } from "../../../shared/rules/handUsage"
+import { minLevelCores } from "../../../shared/rules/activation"
 import { payableFieldCores, payingAltPay } from "./paying"
+import { deferredStatOffset } from "./deferredStats"
 import { master, UiState, $ } from "../renderer"
 
 export function renderHand(view: GameView, ui: UiState): void {
     const handEl = $("hand")
-    handEl.innerHTML = ""
-    const hand = view.players[view.you].hand
-    if (!hand) return
+    const rawHand = view.players[view.you].hand
+    if (!rawHand) {
+        handEl.innerHTML = ""
+        return
+    }
+    // ドロー演出の順番が来るまで、新しく引いた末尾のカードを手札に表示しない（#1500）
+    const hiddenDrawn = deferredStatOffset(view.you, "hand")
+    const hand = hiddenDrawn > 0 ? rawHand.slice(0, Math.max(0, rawHand.length - hiddenDrawn)) : rawHand
 
     // 効果解決中の選択待ち（自分宛・kind:"card"・cardZone:"hand"）：候補インデックスをハイライトする
     const handChoiceIndices =
@@ -34,9 +40,13 @@ export function renderHand(view: GameView, ui: UiState): void {
         g.indices.push(index)
     })
 
+    const next = document.createElement("div")
     groupedHand.forEach((g, cardId) => {
-        handEl.appendChild(handCardEl(view, ui, cardId, g.indices[0]!, "hand", g, handChoiceIndices))
+        next.appendChild(handCardEl(view, ui, cardId, g.indices[0]!, "hand", g, handChoiceIndices))
     })
+    // カード画像の <img> は旧要素を使い回す（作り直すとちらつく。#1592）
+    preserveImages(handEl, next)
+    handEl.replaceChildren(...next.childNodes)
 }
 
 // 手札・手元で同じ札（コスト・使える印・神速など）を出す。zone が "tegamoto" のときは
@@ -54,64 +64,38 @@ export function handCardEl(
     const g = group ?? { count: 1, indices: [index] }
     const myTurn = view.turnPlayer === view.you
     const myMainFree = myTurn && view.phase === "main" && !view.battle
-    // フラッシュ中で自分が優先権を持つとき（攻撃側・防御側どちらでも使用可）
-    const inFlash =
-        !!view.battle && view.isFlashTiming && view.priorityPlayer === view.you
-    // ディバインチェイン等でこのバトルの間フラッシュの手札使用を封じられているか
-    const flashLocked = timedFlashLocked(view, view.you)
     const reserve = view.players[view.you].reserve
-
-    // grantKeywordToHandCard（ビートプリースト等）で一時的に神速を付与された手札カードのcardId一覧
-    const tempSokuCardIds = new Set(
-        (view.players[view.you].tempHandKeywordGrants ?? [])
-            .filter((g) => g.keyword === "soku")
-            .map((g) => g.cardId),
-    )
 
     {
         const m = master(cardId)
-        const cost = effectiveCost(view, view.you, m)
-        const lv1 = m.levels.find((l) => l.level === 1)
-        const need = cost + (lv1 ? lv1.cores : 0)
-        // 神速：静的に持つか、grantKeywordToHandCardで一時付与されているか、
-        // 場の発生源から継続的に与えられているか（緑芽吹く原野Lv2。判定はサーバーと同一の共有実装）
-        const flashSummonable =
-            (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") &&
-            (ownHandKeyword(view, cardId, "soku") ||
-                ((tempSokuCardIds.has(cardId) || hasHandKeywordGrant(view, view.you, m, "soku")) && !zoneSpiritEffectsDisabled(view, cardId)) ||
-                flashSummonFromHandNow(view, view.you, cardId))
+        const minLv = m.levels.reduce<(typeof m.levels)[number] | undefined>((best, l) => (best === undefined || l.level < best.level ? l : best), undefined)
+        const fieldCores = payableFieldCores(view, cardId, zone)
 
-        // 【烈神速】：トラッシュのコア5個以上ならコストを支払わず召喚できる（BS16-X03）。
-        // コストはトラッシュのコアから賄うので、reserve >= need の判定は通さない
-        const resshinsokuReady =
-            m.type === "spirit" &&
-            ownHandKeyword(view, cardId, "resshinsoku") &&
-            view.players[view.you].trashCores >= 5
-
-        // 力奪う凱旋門：相手フィールドに発生源があれば、自分のフィールドのシンボル色と一致しない
-        // 色のマジックは使用不可（クリック自体は可能だが usable ハイライトからは除外する）
-        const magicColorLocked =
-            m.type === "magic" &&
-            hasMagicRestriction(view, view.you, "colorLockOpponent") &&
-            !m.colors.some((c) => ownFieldSymbolColors(view, view.you).has(c))
-        // battleLock "magic"（BS16-X06）：メイン・フラッシュとも使用不可（バースト発動は別経路なので掛からない）
-        const magicBattleLocked =
-            m.type === "magic" &&
-            (timedMagicLocked(view, view.you) ||
-                magicColorBanned(view, view.you, m.colors, m.cost) ||
-                (isHand && handCardBanned(view, view.you, cardId) !== null) ||
-                (inFlash && isFlashLockedFor(view, view.you, "magic")) ||
-                magicUseWindowDenial(view, view.you, cardId, "flash") !== null)
-
-        const fieldCores = payableFieldCores(view, cardId)
-        const isTimingValid =
-            (myMainFree) ||
-            (inFlash && !flashLocked && ((m.type === "magic" && m.flash) || flashSummonable || resshinsokuReady))
-
-        const isUsableState = !view.pendingChoice && onlyUsableDenial(view, view.you, cardId) === null && !magicColorLocked && !magicBattleLocked && isTimingValid
-        const usable = isUsableState && (resshinsokuReady || reserve >= need)
-        const usableField = isUsableState && !usable && (reserve + fieldCores >= need)
-        const unusable = !usable && !usableField
+        // 手札は handUsageOptions、手元は tegamotoUsageOptions の一覧だけを見て光り・必要コアを決める
+        const usageOpts = isHand
+            ? handUsageOptions(view, view.you, index, {
+                  fieldCores,
+                  summonConditionUnmet: view.summonConditionUnmet?.includes(cardId) === true,
+                  pendingChoice: !!view.pendingChoice,
+              })
+            : tegamotoUsageOptions(view, view.you, index, {
+                  fieldCores,
+                  pendingChoice: !!view.pendingChoice,
+              })
+        const okOpts = usageOpts.filter((o) => o.denial === null)
+        const isUsableState = okOpts.length > 0
+        const usable = usageOpts.some((o) => o.usable)
+        const usableField = !usable && usageOpts.some((o) => o.usableField)
+        const primaryOpt = okOpts.find((o) => o.kind === "summon") ?? okOpts[0]
+        const summonOpt = usageOpts.find((o) => o.kind === "summon")
+        const cost = summonOpt?.cost ?? usageOpts[0]?.cost ?? m.cost
+        const summonPrimary = primaryOpt?.kind === "summon"
+        const magicOnlyView = primaryOpt?.kind === "magic"
+        const abilityPayOnly = primaryOpt?.kind === "handAbility" && primaryOpt.cost !== undefined
+        const dispCost = primaryOpt?.cost ?? cost
+        const dispNeed = primaryOpt?.need ?? cost + minLevelCores(m)
+        const dispMinNeed = primaryOpt?.minNeed ?? dispNeed
+        const minCostWithMill = summonPrimary && dispMinNeed < dispNeed ? dispMinNeed - minLevelCores(m) : dispCost
 
         let targetable = false
         let activeIndex = index
@@ -129,14 +113,19 @@ export function handCardEl(
         else el.dataset.tegamotoIndex = String(index)
         el.dataset.cardId = cardId
         attachCardArt(el, cardId, m.name)
-        
+
         // スマホの欄に出す、必要なコアと払える元の見比べ（手札のカードは小さく「盤面コア必要」のバッジを隠している。2026-11-25 ユーザー指摘）
-        if (isUsableState && need > 0) {
-            const lvPart = lv1 && lv1.cores > 0 && m.type !== "magic" ? `＋Lv1の${lv1.cores}` : ""
-            const fromField = Math.max(0, need - reserve)
-            // 場のコアは、リザーブで足りないときだけ出す（足りるときに場の合計を出しても見比べに要らない）
-            const fieldPart = reserve >= need ? "" : usableField ? ` → 場から${fromField}` : `・場 ${fieldCores}`
-            el.dataset.payInfo = `必要 ${need}（コスト${cost}${lvPart}）／ リザーブ ${reserve}${fieldPart}`
+        if (isUsableState && (dispNeed > 0 || magicOnlyView || abilityPayOnly)) {
+            if (dispNeed === 0) {
+                el.dataset.payInfo = dispCost < m.cost ? `コスト 0（軽減後・元 ${m.cost}）` : "コスト 0"
+            } else {
+                const lvPart = minLv && minLv.cores > 0 && summonPrimary ? `＋Lv${minLv.level}の${minLv.cores}` : ""
+                const fromField = Math.max(0, dispMinNeed - reserve)
+                // 場のコアは、リザーブで足りないときだけ出す（足りるときに場の合計を出しても見比べに要らない）
+                const fieldPart = reserve >= dispMinNeed ? "" : usableField ? ` → 場から${fromField}` : `・場 ${fieldCores}`
+                const millPart = summonPrimary && minCostWithMill < dispCost ? `（破棄で最大コスト${minCostWithMill}）` : ""
+                el.dataset.payInfo = `必要 ${dispNeed}（コスト${dispCost}${lvPart}）${millPart}／ リザーブ ${reserve}${fieldPart}`
+            }
         }
         if (usable) el.classList.add("usable", "clickable")
         else if (usableField) {
@@ -149,7 +138,7 @@ export function handCardEl(
         else {
             el.classList.add("unusable")
             // 出せる場面なのにコアだけが足りないときは、欄の「召喚」を押せない形で残して足りない数を出す（コストと Lv1 の維持コアの合計で見る。2026-11-25 ユーザー指摘）
-            if (isUsableState) el.dataset.short = String(need - reserve - fieldCores)
+            if (isUsableState) el.dataset.short = String(dispMinNeed - reserve - fieldCores)
         }
 
         if (targetable) {
@@ -164,7 +153,7 @@ export function handCardEl(
         const selectedHandIndex = !isHand || selectingTegamoto ? null :
             ui.paying?.handIndex ??
             ui.soulCoreOnlySelect?.handIndex ??
-            ui.magicTimingSelect?.handIndex ??
+            ui.magicConfirm?.handIndex ??
             ui.exReductionSelect?.handIndex ??
             ui.targeting?.handIndex ?? null
         if (selectedHandIndex !== null && g.indices.includes(selectedHandIndex)) {
@@ -272,35 +261,6 @@ export function handCardEl(
                   ? `相手の効果により、セットにはリザーブのコアが${burstCoresRequired}個必要です`
                   : "バーストエリアに伏せてセットする"
             badge.disabled = !canSetBurst
-            el.appendChild(badge)
-        }
-
-        // 手札から使う効果ボタン（kind:"handActivated"。BS15-011ミーアバット）。
-        // 神速召喚の召喚ボタンと同じ並びで、カード本体のクリックとは独立したバッジボタンにする
-        // （マジックではないので castMagic の対象選択UIには乗せない。サーバーは useHandAbility を送る）
-        const handAbility = !isHand || zoneSpiritEffectsDisabled(view, cardId) ? undefined : m.effects.find((e) => e.kind === "handActivated")
-        if (handAbility && handAbility.kind === "handActivated") {
-            const phaseOk = handAbility.phase === undefined || view.phase === handAbility.phase
-            const canUseAbility = inFlash && !flashLocked && phaseOk && !view.pendingChoice
-            const badge = document.createElement("button")
-            badge.className = "hand-ability-badge" + (canUseAbility ? "" : " disabled")
-            badge.dataset.handAbility = String(index)
-            badge.dataset.handAbilityEffectId = handAbility.id
-            badge.textContent = "効果を使う"
-            badge.title = "手札のこのカードを破棄して効果を発動する"
-            badge.disabled = !canUseAbility
-            el.appendChild(badge)
-        }
-
-        // 手札のバースト効果を使うボタン（handBurstEffectGrant）。通常の使用とは別操作で、使える場面でだけ出す
-        if (isHand && handBurstEffectDenial(view, view.you, cardId) === null) {
-            const canUse = !view.pendingChoice && reserve + fieldCores >= cost
-            const badge = document.createElement("button")
-            badge.className = "hand-ability-badge" + (canUse ? "" : " disabled")
-            badge.dataset.handBurstEffect = String(index)
-            badge.textContent = "バースト効果を使う"
-            badge.title = `コスト${cost}を支払い、バースト条件を無視してバースト効果を発揮する`
-            badge.disabled = !canUse
             el.appendChild(badge)
         }
 

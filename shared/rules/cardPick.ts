@@ -1,0 +1,109 @@
+// ゾーンにあるカードの絞り込み（CardPick）と、ゾーン名の付与判定（#1529 PR2）。
+// 手札は自分の分だけ Board に入る。相手の手札内容を読む形は payResolve の supported 判定で落とす。
+import type { CardPick, Keyword, PlayerId } from "../../server/src/type"
+import type { Board } from "../board"
+import { card } from "../cardDb"
+import { noteCoverage } from "../coverage"
+import { currentLevel, effectSources } from "./level"
+import { entryActive } from "./effectStop"
+import { cardHasTeam, hasKeyword, isVanillaCard } from "./level"
+import { cardFamilies, cardHasFamily } from "./keywordState"
+import { isMagicCard } from "./magicAs"
+import { cardHasAccel } from "./targetFilter"
+
+export function grantedZoneNames(board: Board, pid: PlayerId, cardId: string): string[] {
+    const c = card(cardId)
+    if (c.type !== "spirit") return []
+    const out: string[] = []
+    for (const effect of c.effects) {
+        if (effect.kind !== "nameAsGrant" || effect.target !== "self" || effect.selfInZones !== true) continue
+        noteCoverage(effect, "nameAsGrant")
+        if (!out.includes(effect.nameIncludes)) out.push(effect.nameIncludes)
+    }
+    for (const source of effectSources(board, pid)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "nameAsGrant" || effect.includeZones !== true) continue
+            if (!entryActive(board, pid, source, effect, level)) continue
+            if (effect.familyFilter !== undefined) {
+                if (!cardHasFamily(board, pid, c, effect.familyFilter)) continue
+            }
+            if (!out.includes(effect.nameIncludes)) out.push(effect.nameIncludes)
+        }
+    }
+    return out
+}
+
+export function isSpiritCard(cardId: string, duringShorai: boolean): boolean {
+    const c = card(cardId)
+    if (c.type === "spirit") return true
+    if (c.type !== "ultimate") return false
+    return c.effects.some((e) => {
+        if (e.kind !== "handAsSpiritCard" || (e.shoraiOnly === true && !duringShorai)) return false
+        noteCoverage(e, "handAsSpiritCard")
+        return true
+    })
+}
+
+export function isSpiritCardInHand(board: Board, pid: PlayerId, cardId: string, duringShorai: boolean): boolean {
+    if (!(board.players[pid].hand ?? []).includes(cardId)) return false
+    return isSpiritCard(cardId, duringShorai)
+}
+
+export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number, selfCardId?: string, board?: Board, pid?: PlayerId): boolean {
+    if (!pick) return true
+    const c = card(id)
+    if (pick.differentNameFromSelf === true && selfCardId !== undefined && c.name === card(selfCardId).name) return false
+    if (pick.nameExcludes !== undefined && c.name === pick.nameExcludes) return false
+    if (pick.name !== undefined && c.name !== pick.name) return false
+    if (pick.cardType !== undefined) {
+        const wanted = Array.isArray(pick.cardType) ? pick.cardType : [pick.cardType]
+        if (!wanted.includes(c.type)) {
+            const asSpirit = wanted.includes("spirit") && board !== undefined && pid !== undefined && isSpiritCardInHand(board, pid, id, false)
+            const asMagic = wanted.includes("magic") && isMagicCard(c, "hand", board, pid)
+            if (!asSpirit && !asMagic) return false
+        }
+    }
+    if (pick.family !== undefined || pick.familyAll !== undefined) {
+        const fams = board !== undefined && pid !== undefined ? cardFamilies(board, pid, c) : c.family
+        if (pick.family !== undefined) {
+            const wanted = Array.isArray(pick.family) ? pick.family : [pick.family]
+            if (!wanted.some((f) => fams.includes(f))) return false
+        }
+        if (pick.familyAll !== undefined && !pick.familyAll.every((f) => fams.includes(f))) return false
+    }
+    if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((col) => c.colors.includes(col))) return false
+    if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, board, pid))) return false
+    if (pick.noBurst === true && c.effects.some((e) => e.kind === "burst")) return false
+    if (pick.hasWhileCombined === true && !c.effects.some((e) => "whileCombined" in e && e.whileCombined !== undefined)) return false
+    if (pick.symbolless === true && c.symbol.length !== 0) return false
+    if (pick.hasTrigger !== undefined && !c.effects.some((e) => e.kind === "triggered" && e.trigger === pick.hasTrigger)) return false
+    if (pick.hasSpiritSoul === true && !c.effect.includes("【スピリットソウル：")) return false
+    if (pick.keyword !== undefined && !hasKeyword(id, pick.keyword)) return false
+    if (pick.keywordExclude !== undefined && c.effects.some((e) => e.kind !== "openedBy" && e.kind !== "keywordRevealCostAs" && (e as { keyword?: Keyword }).keyword === pick.keywordExclude)) return false
+    if (pick.hasEx === true && c.symbolEx !== true) return false
+    if (pick.nameIncludes !== undefined) {
+        const needles = Array.isArray(pick.nameIncludes) ? pick.nameIncludes : [pick.nameIncludes]
+        const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id) : []
+        if (!needles.some((n) => c.name.includes(n) || granted.includes(n))) return false
+    }
+    if (pick.team !== undefined && !([] as string[]).concat(pick.team).some((t) => cardHasTeam(c, t))) return false
+    if (pick.typeTag !== undefined && !(c.typeTags ?? []).includes(pick.typeTag)) return false
+    if (pick.cost !== undefined) {
+        const cost = costOverride ?? c.cost
+        if (typeof pick.cost === "number") {
+            if (cost !== pick.cost) return false
+        } else {
+            if (pick.cost.min !== undefined && cost < pick.cost.min) return false
+            if (pick.cost.max !== undefined && cost > pick.cost.max) return false
+        }
+    }
+    if (pick.costIn !== undefined && !pick.costIn.includes(costOverride ?? c.cost)) return false
+    if (pick.vanilla === true && !isVanillaCard(c)) return false
+    if (pick.keisho === true && !c.effects.some((e) => e.kind === "exTrashReduction")) return false
+    if (pick.hasBurst === true && !c.effects.some((e) => e.kind === "burst")) return false
+    if (pick.hasSBurst === true && !c.effects.some((e) => e.kind === "burst" && e.sBurst === true)) return false
+    if (pick.hasAccel === true && !cardHasAccel(c)) return false
+    if (pick.burstEvent !== undefined && !c.effects.some((e) => e.kind === "burst" && e.event === pick.burstEvent)) return false
+    return true
+}

@@ -2,24 +2,45 @@
 // 効果の一番外側の出口（EffectModules.resolveAction）と、区切りの action settleDerived から呼ぶ。
 // 誘発の収集・列の解決・確定・破壊後バーストはここから始まる。効果の外の破壊（バトル・維持コア割れ・召喚の支払いなど）はここを通らない
 import type { ActionHandler } from "./actions/types"
-import type { GameState, PlayerId, ResumeFrame } from "../type"
+import type { EffectAction, GameState, PlayerId, ResumeFrame } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
 import { pushResumeFrames, resolveInOrder, setWaitingEvent } from "./GameState"
 import { runActionFrame } from "./choice"
 import type { DestroyEntry } from "./removal"
-import { collectNexusDestructionItems, commitOrDefer, commitPendingDestruction, driveNexusDestruction, flushBounces, grantedFamilies, resumeDestroyNexusCommit, runDestroyQueue } from "./removal"
+import { collectNexusDestructionItems, commitOrDefer, commitPendingDestruction, driveNexusDestruction, grantedFamilies, resumeDestroyNexusCommit, runDestroyQueue } from "./removal"
+import { flushBounces } from "./bounce"
+import { askNextPickMany } from "./revivePickMany"
 import { collectBraveDestroyItems, resumeBraveDestroy } from "./brave"
-import { currentRecordScope, newRecordScope, recordDestroyedCount } from "./record"
+import { currentRecordScope, newRecordScope, recordDestroyedCount, recordDestroyedSymbols } from "./record"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { randomId } from "../../../shared/randomId"
 import { battlers } from "../../../shared/rules"
+import { consumeEffectDrawTwoTriggers } from "./effectDrawStreak"
 
 type DestroyBatchFrame = Extract<ResumeFrame, { kind: "destroyBatch" }>
 const PIDS: PlayerId[] = ["p1", "p2"]
 
 // この効果の続きがまだ再開スタックに残っているか（残っているあいだは効果が終わっていない）
 export function hasPendingFramesOfEffect(state: GameState, effectId: string): boolean {
-    return state.resumeStack.some((f) => (f.kind === "action" && f.effectId === effectId) || (f.kind === "destroyBatch" && f.context?.effectId === effectId))
+    return state.resumeStack.some(
+        (f) =>
+            (f.kind === "action" && f.effectId === effectId) ||
+            (f.kind === "destroyBatch" && f.context?.effectId === effectId) ||
+            (f.kind === "kagemushaStep" && f.effectId === effectId),
+    )
+}
+
+// どれかの効果の続きがまだ再開スタックに残っているか。resolveAction の外で再開される破壊の確定
+// （destroyBatch／destroyCommit フレーム）では currentEffectSource が立たないため、こちらで
+// 「まだ効果の途中か」を見る（#885）。action フレームは pushResumeFrames が解決中だった効果の id を
+// 写す。destroyBatch フレームは中断した破壊そのものが効果の続きなので、context の effectId を見る
+export function hasPendingEffectFrames(state: GameState): boolean {
+    return state.resumeStack.some(
+        (f) =>
+            (f.kind === "action" && f.effectId !== undefined) ||
+            (f.kind === "destroyBatch" && f.context?.effectId !== undefined) ||
+            (f.kind === "kagemushaStep" && f.effectId !== undefined),
+    )
 }
 
 // 待機に effectId が残っているカードの id を全部（安全網。resolveAction を通らなかった経路の取りこぼしを拾う）
@@ -33,7 +54,26 @@ export function pendingEffectIds(state: GameState): string[] {
         }
     }
     for (const d of state.derivedItems ?? []) ids.add(d.effectId)
+    // 最後の確認を断って終わった効果は出口を通らない。引いた枚数の集計もここで締める（BS22-009 のもう1度）
+    for (const id of Object.keys(state.effectDrawStreak ?? {})) ids.add(id)
     return [...ids]
+}
+
+// この効果から派生して settleDerived が解決する項目・待機があるか（Q5582 の提示判定に使う）
+export function hasDerivedForEffect(state: GameState, effectId: string): boolean {
+    if (state.derivedItems?.some((d) => d.effectId === effectId && d.items.length > 0)) return true
+    if ((state.effectDrawStreak?.[effectId]?.reachedTwoBy.length ?? 0) > 0) return true
+    for (const pid of PIDS) {
+        const f = state.players[pid].field
+        for (const inst of [...battlers(state.players[pid]), ...f.nexuses, ...f.combinedBraves]) {
+            const w = inst.waiting
+            if ((w?.kind === "destroy" || w?.kind === "vanish") && w.effectId === effectId) return true
+        }
+        for (const inst of [...battlers(state.players[pid]), ...f.nexuses]) {
+            if (inst.waiting?.kind === "return" && inst.waiting.resolving !== true) return true
+        }
+    }
+    return false
 }
 
 // 効果の中で起きたら、出来事の時点で誘発を集めて効果の出口まで遅らせる出来事（待機を持たない出来事。DERIVED_AFTER_EFFECT §10）。
@@ -41,13 +81,13 @@ export function pendingEffectIds(state: GameState): string[] {
 const HELD_EVENTS = new Set<string>([
     "ownSpiritExhausted", "anySpiritExhausted", "ownNexusExhausted", "ownBofuExhausted", "opponentSpiritExhaustedByOwnSpiritEffect",
     "onRefreshed", "ownSpiritRefreshed", "anySpiritRefreshed",
-    "opponentDrew", "opponentDrewByEffect", "opponentHandAdded",
+    "opponentDrew", "opponentDrewByEffect", "ownDrew", "opponentHandAdded", "anyHandAdded", "opponentHandReduced",
     "opponentCorePlaced", "coresGainedFromVoid", "lifeCorePlaced", "ownSeimeiLifeCharged", "opponentLifeCoreFromVoid",
     "opponentSpiritCoresEmptied", "ownSpiritCoresRemovedByOpponent", "opponentSpiritCoresToReserve",
-    "ownLifeLost", "ownChimeiMilled", "ownSpiritReducedLife",
-    "opponentDeckMilled", "ownDeckMilled", "ownDeckMillPrevented",
+    "ownLifeLost", "ownLifeDamaged", "opponentLifeDamaged", "onLifeReduced", "ownChimeiMilled", "ownSpiritReducedLife",
+    "opponentDeckMilled", "ownDeckMilled", "ownDeckMillPrevented", "ownUltimateDeckMilledMagic",
     "ownSpiritSummoned", "anySpiritSummoned", "anyBraveSummoned", "anySpiritCombined",
-    "ownBurstSet", "ownTensho", "ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "opponentUTriggerPlaced", "ownNexusDeployed", "ownKeywordActivated", "ownHyohekiUsed", "ownBunshinPlaced",
+    "ownBurstSet", "ownBurstDiscardedByOpponent", "ownTensho", "soulCorePlaced", "onTenshoTarget", "ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "opponentUTriggerPlaced", "ownNexusDeployed", "onDeploy", "ownKeywordActivated", "ownKeywordResolved", "ownHyohekiUsed", "ownBunshinPlaced",
 ])
 
 // 効果の中なら、いま解決している効果の id（効果の外・勝敗決定後は undefined ＝その場で解決する）
@@ -63,13 +103,46 @@ export function derivedHoldId(state: GameState, event: string): string | undefin
 export function holdDerived(state: GameState, effectId: string, items: CollectedTrigger[]): void {
     const frames = items.map((i) => {
         if (i.frame.kind !== "action") throw new Error(`派生の項目が action フレームでない: ${i.frame.kind}`)
-        return { key: i.key, label: i.label, frame: i.frame }
+        return { key: i.key, label: i.label, frame: i.frame, ...(i.mergeKey !== undefined ? { mergeKey: i.mergeKey } : {}), ...(i.subjectIds !== undefined ? { subjectIds: i.subjectIds } : {}) }
     })
     if (frames.length === 0) return
     const list = (state.derivedItems ??= [])
     const slot = list.find((d) => d.effectId === effectId)
-    if (slot) slot.items.push(...frames)
-    else list.push({ effectId, items: frames })
+    // 疲労の出来事の mergeKey（Q22561）：同じ効果の解決の束の中で、同じ効果エントリの項目は1つだけ残す
+    const target = slot ?? { effectId, items: [] }
+    if (!slot) list.push(target)
+    const seen = new Set(target.items.map((x) => x.mergeKey).filter((k) => k !== undefined))
+    for (const f of frames) {
+        if (f.mergeKey !== undefined && seen.has(f.mergeKey)) {
+            const kept = target.items.find((x) => x.mergeKey === f.mergeKey)
+            if (kept?.subjectIds !== undefined && f.subjectIds !== undefined) {
+                const ids = [...new Set([...kept.subjectIds, ...f.subjectIds])]
+                kept.frame = { ...kept.frame, action: widenEventTargets(kept.frame.action, kept.subjectIds, ids) }
+                kept.subjectIds = ids
+            }
+            continue
+        }
+        if (f.mergeKey !== undefined) seen.add(f.mergeKey)
+        target.items.push(f)
+    }
+}
+
+// 効果の外のコスト支払いで起きた消滅の誘発を積む列の id。召喚なら召喚時効果と同じ列に並べ（Q22616・Q20428）、
+// マジックなら使用中の番号に付け替えて、効果を発揮した後に解決する（Q22617・Q20429）。それ以外の支払いは行動の終わりに settleAllDerived が流す
+export const COST_PAYMENT = "cost"
+const magicCostId = (state: GameState): string => `${COST_PAYMENT}:${state.magicsInUse?.length ?? 0}`
+
+export function claimCostForMagic(state: GameState): void {
+    const slot = state.derivedItems?.find((d) => d.effectId === COST_PAYMENT)
+    if (slot) slot.effectId = magicCostId(state)
+}
+
+export function settleMagicCost(state: GameState): void {
+    if (state.derivedItems?.some((d) => d.effectId === magicCostId(state))) settleDerived(state, magicCostId(state))
+}
+
+export function takeCostItems(state: GameState): CollectedTrigger[] {
+    return takeDerived(state, COST_PAYMENT).items
 }
 
 function takeDerived(state: GameState, effectId: string): { items: CollectedTrigger[] } {
@@ -102,19 +175,24 @@ function settleDerivedOnly(state: GameState, derived: { items: CollectedTrigger[
 export function settleAllDerived(state: GameState): void {
     for (const id of pendingEffectIds(state)) {
         if (state.pendingChoice) return
-        settleDerived(state, id)
+        // 安全網：ここに残っている効果は解決済み（出口で settleDerived を見送られた分）なので、
+        // 確定の直後の分離も行う（settleDerived の separateAfterCommit と同じ意味）
+        settleDerived(state, id, undefined, true)
     }
     if (!state.pendingChoice) flushBounces(state)
 }
 
 // 戻り値は、列を解決し終えて実際にトラッシュに置かれたスピリットの数（列が選択待ちで止まったときは 0。区切りの後の数え直しは未対応）
 // recordTo：区切りの action から呼ぶとき、列で確定した数を書く元の効果の記録の枠
-export function settleDerived(state: GameState, effectId: string, recordTo?: string): number {
+// separateAfterCommit：効果の出口からの列のとき true。破壊の確定の直後に合体条件・合体数上限の分離を行う
+// （#885・imachan7 回答 2026-12-09）。区切りの action（効果の途中）からは立てない：
+// 確定で条件が崩れても、効果の出口の分離（resolveAction・runMagicActions）が受け持つ
+export function settleDerived(state: GameState, effectId: string, recordTo?: string, separateAfterCommit = false): number {
     // 列で解決される効果は元の効果とは別の効果。元の効果の記録（破壊した数・動かしたカード）に混ぜない
     const prevScope = state.recordScope
     state.recordScope = newRecordScope()
     try {
-        return settleAll(state, effectId, recordTo)
+        return settleAll(state, effectId, recordTo, separateAfterCommit)
     } finally {
         // 選択待ちで止まったときは suspend が枠を控えているので、ここで戻してよい
         if (prevScope !== undefined) state.recordScope = prevScope
@@ -122,8 +200,28 @@ export function settleDerived(state: GameState, effectId: string, recordTo?: str
     }
 }
 
-function settleAll(state: GameState, effectId: string, recordTo?: string): number {
+// 分離の確認が立った効果の出口で、その効果の派生を答えの後に解決するためのフレームを積む
+// （PR #886 レビュー指摘。出口で settleDerived が見送られた分を、他の続きより先に取り戻す）。
+// 分離の確認は suspend 経由で立つため suspend が resumeInsertAt を 0 に戻しており、
+// ここで積んだフレームは再開スタックの先頭に入る。フレーム自身の出口では分離が再度走るが、
+// すでに分離済みなら何もしない。派生の解決で新たに別ブレイヴの条件が崩れた場合、確認が立って
+// 空のフレームがもう1つ積まれることがあるが、分離は1体ずつ進み有限で終わるため無害で、
+// その後の settleDerived は空振りする
+export function pushSettleDerivedAfterSeparation(state: GameState, effectId: string, actorPid: PlayerId): void {
+    pushResumeFrames(state, [
+        {
+            kind: "action",
+            selfInstanceId: null,
+            actorPid,
+            action: { type: "settleDerived", separateAfterCommit: true },
+            effectId,
+        },
+    ])
+}
+
+function settleAll(state: GameState, effectId: string, recordTo?: string, separateAfterCommit = false): number {
     const derived = takeDerived(state, effectId)
+    if (separateAfterCommit) consumeEffectDrawTwoTriggers(state, effectId, derived.items)
     if (state.winner) derived.items.length = 0
     const entries = collectSpiritEntries(state, effectId)
     if (state.winner) {
@@ -136,12 +234,13 @@ function settleAll(state: GameState, effectId: string, recordTo?: string): numbe
     // 確定（トラッシュに置く・「残る」の解除・破壊した側の続き・バースト）は列の後で、それぞれの今の手順のまま行う
     const items: CollectedTrigger[] = [...derived.items.splice(0)]
     const tail = collectBraveNexusItems(state, effectId, items)
+    mergeCollectedByKey(state, items)
     let trashed = 0
     if (entries.list.length === 0 && tail.length === 0) {
         // 破壊が無い効果の派生は、単独の列にする
         if (items.length > 0) settleDerivedOnly(state, { items })
     } else {
-        trashed = settleQueue(state, entries, items, tail, recordTo)
+        trashed = settleQueue(state, entries, items, tail, recordTo, separateAfterCommit)
         // 選択待ちで止まったときは tail を再開スタックへ預け済み。止まらなければ settleQueue が流し終えている
         if (state.pendingChoice && !state.winner) return 0
     }
@@ -169,6 +268,7 @@ function collectSpiritEntries(state: GameState, effectId: string): { list: Destr
                 bySpiritEffect: d.bySpiritEffect,
                 byOpponentEffect: d.byOpponentEffect,
                 sourceInstanceId: d.sourceInstanceId,
+                ...(d.byKagemushaEffect ? { byKagemushaEffect: true } : {}),
             })
             Object.assign(pickMany, d.pickMany)
             delete w.effectId
@@ -199,11 +299,11 @@ function collectBraveNexusItems(state: GameState, effectId: string, items: Colle
         for (const inst of [...state.players[pid].field.nexuses]) {
             const w = inst.waiting
             if (w?.kind !== "destroy" || w.effectId !== effectId || w.nexus === undefined) continue
-            const { byOpponentEffect, after } = w.nexus
+            const { byOpponentEffect, after, suppressOwnEffects } = w.nexus
             delete w.effectId
             delete w.nexus
             if (!isTrashWaiting(inst)) continue
-            collectNexusDestructionItems(state, pid, inst, byOpponentEffect, items)
+            collectNexusDestructionItems(state, pid, inst, byOpponentEffect, items, suppressOwnEffects === true)
             tail.push({ kind: "destroyNexusCommit", pid, instanceId: inst.instanceId, byOpponentEffect, ...(after ? { after } : {}) })
         }
     }
@@ -223,7 +323,7 @@ function runTail(state: GameState, tail: ResumeFrame[]): void {
     }
 }
 
-function settleQueue(state: GameState, collected: { list: DestroyEntry[]; pickMany: Record<string, string[]> }, items: CollectedTrigger[], tail: ResumeFrame[], recordTo?: string): number {
+function settleQueue(state: GameState, collected: { list: DestroyEntry[]; pickMany: Record<string, string[]> }, items: CollectedTrigger[], tail: ResumeFrame[], recordTo?: string, separateAfterCommit = false): number {
     const entries = collected.list
     const prevGroup = state.destroyGroup
     if (entries.length > 0) {
@@ -231,9 +331,13 @@ function settleQueue(state: GameState, collected: { list: DestroyEntry[]; pickMa
         for (const e of entries) familiesByPid[e.pid] = [...new Set([...(familiesByPid[e.pid] ?? []), ...grantedFamilies(state, e.pid, e.inst)])]
         // 全員ぶんを1つの同時破壊として1本の列に並べる。「1回」は待機の出来事ごと（groupOnce の鍵に出来事が入っている）
         state.destroyGroup = { id: randomId(), memberIds: entries.map((e) => e.inst.instanceId), used: [], familiesByPid, ...(Object.keys(collected.pickMany).length > 0 ? { pickMany: collected.pickMany } : {}) }
+        askNextPickMany(
+            state,
+            entries.map((e) => ({ pid: e.pid, instanceId: e.inst.instanceId, ...(e.context ? { context: e.context } : {}) })),
+        )
         for (const e of entries) commitOrDefer(state, e.pid, e.inst)
     }
-    const frame: DestroyBatchFrame = { kind: "destroyBatch", ownerPid: state.turnPlayer, targets: [], phase: "start", settle: true, ...(recordTo !== undefined ? { recordTo } : {}), ...(prevGroup ? { prevGroup } : {}) }
+    const frame: DestroyBatchFrame = { kind: "destroyBatch", ownerPid: state.turnPlayer, targets: [], phase: "start", settle: true, ...(separateAfterCommit ? { separateAfterCommit: true } : {}), ...(recordTo !== undefined ? { recordTo } : {}), ...(prevGroup ? { prevGroup } : {}) }
     const trashed = runDestroyQueue(state, frame, entries, { items })
     runTail(state, tail)
     return trashed
@@ -263,17 +367,17 @@ function settleNexuses(state: GameState, effectId: string): void {
         for (const inst of [...state.players[pid].field.nexuses]) {
             const w = inst.waiting
             if (w?.kind !== "destroy" || w.effectId !== effectId || w.nexus === undefined) continue
-            const { byOpponentEffect, after } = w.nexus
+            const { byOpponentEffect, after, suppressOwnEffects } = w.nexus
             delete w.effectId
             delete w.nexus
             if (!isTrashWaiting(inst)) continue
-            driveNexusDestruction(state, pid, inst, byOpponentEffect, after)
+            driveNexusDestruction(state, pid, inst, byOpponentEffect, after, suppressOwnEffects === true)
             if (state.pendingChoice && !state.winner) return
         }
     }
 }
 
-export const settleDerivedHandler: ActionHandler<"settleDerived"> = (ctx) => {
+export const settleDerivedHandler: ActionHandler<"settleDerived"> = (ctx, action) => {
     const { state } = ctx
     const effectId = state.currentEffectSource?.effectId
     if (effectId === undefined) return
@@ -285,8 +389,53 @@ export const settleDerivedHandler: ActionHandler<"settleDerived"> = (ctx) => {
         // 列が選択待ちで止まったときも、再開して確定した時点で destroyBatch の recordTo が書く。破壊が無ければ 0 のまま
         const scope = currentRecordScope(state)
         recordDestroyedCount(state, 0, scope)
-        settleDerived(state, effectId, scope)
+        recordDestroyedSymbols(state, 0, scope)
+        settleDerived(state, effectId, scope, action.separateAfterCommit === true)
     } finally {
         if (saved !== undefined) state.currentEffectSource = saved
+    }
+}
+
+// bindEventTargets が書いた instanceIn / waitingEventSubjects（from と同じ並びのもの）を ids に置き換える
+function widenEventTargets(action: EffectAction, from: string[], ids: string[]): EffectAction {
+    const widen = (v: unknown): unknown => {
+        if (Array.isArray(v)) return v.map(widen)
+        if (v === null || typeof v !== "object") return v
+        const out: Record<string, unknown> = {}
+        for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+            out[k] = (k === "instanceIn" || k === "waitingEventSubjects") && Array.isArray(x) && x.length === from.length && x.every((y, i) => y === from[i]) ? ids : widen(x)
+        }
+        return out
+    }
+    return widen(action) as EffectAction
+}
+
+// collectBraveNexusItems が直接 items へ積んだ項目も、holdDerived と同じ mergeKey＋subjectIds で1項目に束ねる
+function mergeCollectedByKey(state: GameState, items: CollectedTrigger[]): void {
+    const keptByKey = new Map<string, CollectedTrigger>()
+    for (let i = 0; i < items.length; ) {
+        const cur = items[i]!
+        if (cur.mergeKey === undefined) {
+            i++
+            continue
+        }
+        const kept = keptByKey.get(cur.mergeKey)
+        if (kept === undefined) {
+            keptByKey.set(cur.mergeKey, cur)
+            i++
+            continue
+        }
+        if (kept.subjectIds !== undefined && cur.subjectIds !== undefined && kept.frame.kind === "action") {
+            const ids = [...new Set([...kept.subjectIds, ...cur.subjectIds])]
+            const { requiresPendingDestructionOf: _r, ...restFrame } = kept.frame
+            const widenedFrame = { ...restFrame, action: widenEventTargets(kept.frame.action, kept.subjectIds, ids) }
+            kept.frame = widenedFrame
+            kept.subjectIds = ids
+            kept.run = () => {
+                runActionFrame(state, widenedFrame.actorPid ?? state.turnPlayer, widenedFrame)
+                setWaitingEvent(state, undefined)
+            }
+        }
+        items.splice(i, 1)
     }
 }

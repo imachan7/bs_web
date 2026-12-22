@@ -14,4 +14,6 @@ export type CoresProtectedRule = {
     to?: "reserve"
     // 止める対象が「持ち主自身の効果」だけは通す。支払い・移動は止まる
     exceptOwnerEffects?: true
+    // 指定時は全ては止めず、コアがこの数を下回る取り除きだけ止める（「コアは0個にならない」＝1。取れるだけ取り、最後の1個で止まる。Q4732・Q4734・Q4737）
+    leaveAtLeast?: number
 }

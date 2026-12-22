@@ -17,6 +17,7 @@ import { loadAllCards } from "../../data/loadCards"
 
 // 対象にできるスピリットを制限する filter は minSymbols（BS04のシンボル2つ以上を要求する6枚）・
 // nameContains（BS07の「勇者」を含むスピリット）・family（BS07ニードルショットの「剣獣」）のみ。
+// color は既定のアタッカー（BS01-001 ゴラドン）と同じ赤だけ通す（BS25-072）。
 // それ以外の filter が現れたらこのパートの前提が崩れるので、下の列挙で検出して落とす
 interface FlashBpEntry {
     cardId: string
@@ -57,7 +58,7 @@ for (const c of cards) {
         if (bp.amountCounter !== undefined) continue
         const filter = bp.filter
         const filterKeys = Object.keys(filter ?? {})
-        if (filterKeys.some((k) => k !== "minSymbols" && k !== "nameContains" && k !== "family" && k !== "combined" && k !== "vanilla" && k !== "kinds")) {
+        if (filterKeys.some((k) => k !== "minSymbols" && k !== "nameContains" && k !== "family" && k !== "combined" && k !== "vanilla" && k !== "kinds" && !(k === "color" && filter?.["color"] === "red"))) {
             unexpectedFilters.push(`${c.cardId} ${c.name}（${filterKeys.join(",")}）`)
             continue
         }

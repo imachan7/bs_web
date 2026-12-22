@@ -64,7 +64,7 @@ console.log("=== 2. BS13-X04：光導/星魂の他のスピリットが疲労し
     s.players.p1.field.spirits.push(leo, a)
     refreshLevelAsOverrides(s)
     leo.isRested = true
-    exhaustSpirit(s, "p1", a)
+    exhaustSpirit(s, "p1", a, { kind: "declaration", actorPid: "p1" })
     assert(a.isRested === true, "疲労させた味方は疲労状態のまま")
     assert((leo.isRested as boolean) === false, "レオが回復した")
 
@@ -74,7 +74,7 @@ console.log("=== 2. BS13-X04：光導/星魂の他のスピリットが疲労し
     s2.players.p1.field.spirits.push(leo2, b)
     refreshLevelAsOverrides(s2)
     leo2.isRested = true
-    exhaustSpirit(s2, "p1", b)
+    exhaustSpirit(s2, "p1", b, { kind: "declaration", actorPid: "p1" })
     assert(leo2.isRested === true, "系統が違う味方の疲労では回復しない")
 }
 
@@ -82,12 +82,12 @@ console.log("=== 3. BS11-X03：合体中、【神速】持ちが召喚された�
 {
     const soku = ALL_CARDS.find((c) => c.type === "spirit" && c.effects.some((e: any) => e.kind === "keyword" && e.keyword === "soku"))!
     const s = game("hercules")
-    const host = createInstance(ALL_CARDS.find((c) => c.type === "spirit" && c.effects.length === 0)!.cardId, s.turn, 3)
-    const herc = createInstance(HERCULES, s.turn, 3)
+    const host = createInstance(HERCULES, s.turn, 3)
+    const brave = createInstance("BS10-071", s.turn, 0) // 合体条件：コスト4以上（ハーキュリーΩはコスト7）
     s.players.p1.field.spirits.push(host)
-    s.players.p1.field.combinedBraves.push(herc)
-    host.braveRefs = [{ instanceId: herc.instanceId } as any]
-    herc.braveCombined = true
+    s.players.p1.field.combinedBraves.push(brave)
+    host.braveRefs = [{ instanceId: brave.instanceId } as any]
+    brave.braveCombined = true
     refreshLevelAsOverrides(s)
     host.isRested = true
     const summoned = createInstance(soku.cardId, s.turn, 1)

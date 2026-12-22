@@ -1,0 +1,177 @@
+[
+  {
+    "cardId": "BS34-XX01",
+    "name": "戦国龍神テンカフブ",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "戦国神"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 17000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 23000
+      }
+    ],
+    "symbol": [
+      "red",
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ3以下】\nLv3･Lv4･Lv5『自分のメインステップ』\n自分の手札にあるカード名に「戦国六武将」と入っているアルティメットカードすべてのコストを、自分のライフと同じ数にする。\nLv4･Lv5『このアルティメットのアタック時』\n【ソウルドライブ】このアルティメットの[ソウルコア]をゲームから除外すると、[戦国龍神テンカフブ]以外の、自分の赤/紫/緑/白/黄/青のアルティメットが持つ【ソウルドライブ】1つずつを発揮させる。",
+    "summonConditionText": "自分のライフ3以下",
+    "summonCondition": {
+      "count": "ownLife",
+      "atMost": 3
+    },
+    "effects": [
+      {
+        "id": "BS34-XX01-e1",
+        "kind": "costMod",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "mode": "set",
+        "setTo": 0,
+        "setToCounter": "ownLife",
+        "nameContains": "戦国六武将",
+        "cardTypeFilter": "ultimate",
+        "fromHandOnly": true,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BS34-XX01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "soulDrive",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "removed"
+          },
+          "then": {
+            "type": "fireSoulDrives",
+            "mode": "eachColor",
+            "excludeNames": [
+              "戦国龍神テンカフブ"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-071",
+    "name": "オワリノセカイ",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green",
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n自分のスピリットの「ゴッド・ゼクス」すべてを、そのスピリットが持つ最高Lvとして扱う。\nLv2『自分のアタックステップ』\n自分のスピリットの「ゴッド・ゼクス」がアタックしている間、相手は、最もBPの高い相手のスピリットでしかブロックできない。",
+    "effects": [
+      {
+        "id": "BS34-071-e1",
+        "kind": "levelAs",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownSpiritsByFamily",
+        "nameContains": "ゴッド・ゼクス",
+        "treatAs": "max",
+        "phase": "attack",
+        "turn": "own"
+      },
+      {
+        "id": "BS34-071-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": "ゴッド・ゼクス"
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "exceptHighestBpSpirit": true
+        }
+      }
+    ]
+  }
+]

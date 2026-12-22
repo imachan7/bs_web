@@ -1,7 +1,7 @@
-// smoke パート493(ソウルコア段5: 条件軸 TargetFilter.soulCore ＋ placeSoulCore効果 ＋ swapSoulCore 1:1交換)
+// smoke パート493(ソウルコア段5: 条件軸 TargetFilter.hasSoulCore ＋ moveSoulCore効果 ＋ swapSoulCore 1:1交換)
 // 仕様(docs/design/SOULCORE.md 部品4/5・2026-10-05):
 //   - TargetFilter に「[ソウルコア]が載っている/載っていない」軸（対象選択の絞り込みで使う）
-//   - placeSoulCore: [ソウルコア]を自分の個体に置く効果（「自分のトラッシュの[ソウルコア]をそれに置く」等）。
+//   - moveSoulCore: [ソウルコア]を自分の個体に置く効果（「自分のトラッシュの[ソウルコア]をそれに置く」等）。
 //     ソウルコアが指定元にないときは不発。置いた個体にはコア増加の誘発が効く
 //   - swapSoulCore: メインステップの1:1交換。「[ソウルコア]1個と通常コア1個」を同時に交換し、消滅判定は挟まない
 import {
@@ -20,6 +20,7 @@ import { moveSoulCore, soulCoreInReserve, soulCoreOnInstance } from "../../serve
 import type { GameState } from "./helpers"
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・Lv1維持コア1）
+const ULTIMATE = "BS25-052" // アルティメット・ジークヴルム（Lv3維持コア1）
 
 function game(seed: string): GameState {
     const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "purple" })
@@ -41,7 +42,7 @@ function put(s: GameState, pid: "p1" | "p2", cores = 1): ReturnType<typeof creat
     return inst
 }
 
-console.log("=== 1. TargetFilter.soulCore: [ソウルコア]が載っている/載っていないで絞り込める ===")
+console.log("=== 1. TargetFilter.hasSoulCore: [ソウルコア]が載っている/載っていないで絞り込める ===")
 {
     const s = game("case1-filter")
     enableSoulCore(s)
@@ -49,42 +50,42 @@ console.log("=== 1. TargetFilter.soulCore: [ソウルコア]が載っている/�
     const withoutSoul = put(s, "p2", 1)
     moveSoulCore(s.players.p2, { zone: "instance", instanceId: withSoul.instanceId })
     assert(
-        matchesTarget(s, "p1", withSoul, { soulCore: "present" } as never),
+        matchesTarget(s, "p1", withSoul, { hasSoulCore: true } as never),
         "ソウルコアが載っている個体は present に一致",
     )
     assert(
-        !matchesTarget(s, "p1", withoutSoul, { soulCore: "present" } as never),
+        !matchesTarget(s, "p1", withoutSoul, { hasSoulCore: true } as never),
         "載っていない個体は present に不一致",
     )
     assert(
-        matchesTarget(s, "p1", withoutSoul, { soulCore: "absent" } as never),
+        matchesTarget(s, "p1", withoutSoul, { hasSoulCore: false } as never),
         "載っていない個体は absent に一致",
     )
     assert(
-        !matchesTarget(s, "p1", withSoul, { soulCore: "absent" } as never),
+        !matchesTarget(s, "p1", withSoul, { hasSoulCore: false } as never),
         "載っている個体は absent に不一致",
     )
 }
 
-console.log("=== 2. placeSoulCore: トラッシュの[ソウルコア]を自分のスピリットに置く ===")
+console.log("=== 2. moveSoulCore: トラッシュの[ソウルコア]を自分のスピリットに置く ===")
 {
     const s = game("case2-place")
     enableSoulCore(s, { zone: "trash" }) // ソウルコアをトラッシュに置く
     const target = put(s, "p1", 1)
     const other = put(s, "p1", 1)
-    resolveAction(s, "p1", null, { type: "placeSoulCore", from: "trash", filter: { cost: { max: 1 } } } as never)
+    resolveAction(s, "p1", null, { type: "moveSoulCore", from: "trash", to: "instance", filter: { cost: { max: 1 } } } as never)
     // 候補2体・非対話は先頭（target）に置かれる
     assert(soulCoreOnInstance(s.players.p1, target.instanceId), "先頭の候補に[ソウルコア]が置かれた")
     assert(!soulCoreOnInstance(s.players.p1, other.instanceId), "他の個体には置かれていない")
     assert(assertSoulCoreConsistent(s) === null, "不変条件は健全")
 }
 
-console.log("=== 3. placeSoulCore: [ソウルコア]が指定元にないときは不発 ===")
+console.log("=== 3. moveSoulCore: [ソウルコア]が指定元にないときは不発 ===")
 {
     const s = game("case3-no-soul")
     enableSoulCore(s, { zone: "reserve" }) // リザーブにある
     const target = put(s, "p1", 1)
-    resolveAction(s, "p1", null, { type: "placeSoulCore", from: "trash" } as never)
+    resolveAction(s, "p1", null, { type: "moveSoulCore", from: "trash", to: "instance" } as never)
     assert(!soulCoreOnInstance(s.players.p1, target.instanceId), "トラッシュにないので置かれない")
     assert(soulCoreInReserve(s.players.p1), "ソウルコアはリザーブのまま")
 }
@@ -137,6 +138,45 @@ console.log("=== 5. swapSoulCore の検証エラー ===")
         act(s, "p1", { type: "swapSoulCore", fromInstanceId: from.instanceId, toInstanceId: noSoul.instanceId }) !== null,
         "自分のターンでなければ交換できない",
     )
+}
+
+console.log("=== 6. swapSoulCore: アルティメットが交換元・交換先のどちらでも交換できる（#1260） ===")
+{
+    // スピリット（[ソウルコア]）→ アルティメット（通常コア3個）
+    const s = game("case6-ult-to")
+    enableSoulCore(s)
+    const from = put(s, "p1", 1)
+    moveSoulCore(s.players.p1, { zone: "instance", instanceId: from.instanceId })
+    const ult = createInstance(ULTIMATE, s.turn, 3)
+    s.players.p1.field.ultimates.push(ult)
+    refreshLevelAsOverrides(s)
+    assert(
+        act(s, "p1", { type: "swapSoulCore", fromInstanceId: from.instanceId, toInstanceId: ult.instanceId }) === null,
+        "アルティメットを交換先にできる",
+    )
+    assert(soulCoreOnInstance(s.players.p1, ult.instanceId), "[ソウルコア]はアルティメットへ移った")
+    assert(ult.cores === 3, "アルティメットは通常コア2個＋[ソウルコア]1個")
+    assert(from.cores === 2, "from には通常コア1個が移った")
+    assert(assertSoulCoreConsistent(s) === null, "不変条件は健全")
+}
+{
+    // アルティメット（[ソウルコア]）→ スピリット（通常コア1個）
+    const s = game("case6-ult-from")
+    enableSoulCore(s)
+    const ult = createInstance(ULTIMATE, s.turn, 2)
+    s.players.p1.field.ultimates.push(ult)
+    refreshLevelAsOverrides(s)
+    moveSoulCore(s.players.p1, { zone: "instance", instanceId: ult.instanceId })
+    const to = put(s, "p1", 1)
+    assert(
+        act(s, "p1", { type: "swapSoulCore", fromInstanceId: ult.instanceId, toInstanceId: to.instanceId }) === null,
+        "アルティメットを交換元にできる",
+    )
+    assert(soulCoreOnInstance(s.players.p1, to.instanceId), "[ソウルコア]はスピリットへ移った")
+    assert(ult.cores === 3, "アルティメットには通常コア1個が移った")
+    assert(to.cores === 1, "to は[ソウルコア]1個になった")
+    assert(s.players.p1.field.ultimates.length === 1, "アルティメットは場に残る")
+    assert(assertSoulCoreConsistent(s) === null, "不変条件は健全")
 }
 
 console.log("すべてのチェックに合格しました 🎉(part493)")

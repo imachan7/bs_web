@@ -1,0 +1,444 @@
+[
+ {
+  "cardId": "BSC16-036",
+  "name": "ツインパフォーマンス",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "フラッシュ：\nこのターンの間、自分のスピリット1体をBP+3000する。\nまたは、系統：「私服」を持つ自分のスピリット1体を手札に戻すことで、相手のスピリット1体を疲労させる。",
+  "effects": [
+   {
+    "id": "BSC16-036-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "chooseActionMode",
+     "viableOnly": true,
+     "modes": [
+      {
+       "label": "自分のスピリット1体をBP+3000する",
+       "actions": [
+        {
+         "type": "timedEffect",
+         "content": [
+          {
+           "type": "bp",
+           "amount": 3000
+          }
+         ],
+         "duration": "turn",
+         "side": "own",
+         "count": 1
+        }
+       ]
+      },
+      {
+       "label": "私服の自分のスピリット1体を手札に戻して相手のスピリット1体を疲労させる",
+       "actions": [
+        {
+         "type": "pay",
+         "cost": {
+          "type": "return",
+          "to": "hand",
+          "side": "own",
+          "count": 1,
+          "filter": {
+           "family": "私服"
+          }
+         },
+         "then": {
+          "type": "exhaust",
+          "count": 1
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-037",
+  "name": "スイートハート",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "フラッシュ：\nこのバトルが終了したとき、系統：「詩姫」を持つ自分のスピリットがいれば、アタックステップを終了する。",
+  "effects": [
+   {
+    "id": "BSC16-037-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "mainForbidden": true,
+    "action": {
+     "type": "endAttackStepAfterBattle",
+     "cond": {
+      "count": {
+       "ownFamily": "詩姫"
+      },
+      "atLeast": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-038",
+  "name": "ディーバメドレー",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\n相手のスピリット1体をデッキの下に戻す。\n自分のトラッシュのコア1個をボイドに置くことで、かわりに、Lv3の相手のアルティメット1体をデッキの下に戻す。",
+  "effects": [
+   {
+    "id": "BSC16-038-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "chooseActionMode",
+     "viableOnly": true,
+     "modes": [
+      {
+       "label": "相手のスピリット1体をデッキの下に戻す",
+       "actions": [
+        {
+         "type": "return",
+         "to": "deckBottom",
+         "count": 1
+        }
+       ]
+      },
+      {
+       "label": "トラッシュのコア1個をボイドに置いてLv3の相手のアルティメット1体をデッキの下に戻す",
+       "actions": [
+        {
+         "type": "pay",
+         "cost": {
+          "type": "removeCores",
+          "side": "own",
+          "from": [
+           "trash"
+          ],
+          "to": "void",
+          "count": 1
+         },
+         "then": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+           "kinds": [
+            "ultimate"
+           ],
+           "level": [
+            3
+           ]
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-039",
+  "name": "ハードビート",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 8,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "U",
+  "limited": false,
+  "effect": "フラッシュ：\n系統：「詩姫」を持つ自分のスピリットを好きなだけデッキの下に戻すことで、戻したスピリット1体につき、自分のデッキを上から1枚オープンする。\nその中の系統：「詩姫」を持つスピリットカードを、コストを支払わずに好きなだけ召喚する。\nただし、『このスピリットの召喚時』効果は発揮しない。残ったカードは破棄する。",
+  "effects": [
+   {
+    "id": "BSC16-039-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "deckBottom",
+      "side": "own",
+      "count": "any",
+      "filter": {
+       "family": "詩姫"
+      }
+     },
+     "then": {
+      "type": "sequence",
+      "keepScope": true,
+      "actions": [
+       {
+        "type": "revealOpen",
+        "countCounter": "lastMoved"
+       },
+       {
+        "type": "moveCards",
+        "from": "revealed",
+        "count": 99,
+        "upTo": true,
+        "dest": "summon",
+        "pick": {
+         "cardType": "spirit",
+         "family": "詩姫"
+        },
+        "skipOnSummon": true
+       },
+       {
+        "type": "moveCards",
+        "from": "revealed",
+        "count": "all",
+        "dest": "trash"
+       }
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-X03",
+  "name": "歌姫トリックスター",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【チーム：レジェンドール】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「詩姫」を持つスピリットカードを好きなだけオープンして手元に置くことで、オープンしたカード1枚につき、自分はデッキから1枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\n自分の手元にある系統：「詩姫」を持つスピリットカード1枚を、コストを支払わずに召喚できる。",
+  "team": [
+   "レジェンドール"
+  ],
+  "effects": [
+   {
+    "id": "BSC16-X03-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "toTegamoto",
+      "count": "any",
+      "pick": {
+       "cardType": "spirit",
+       "family": "詩姫"
+      }
+     },
+     "then": {
+      "type": "draw",
+      "count": 1,
+      "countCounter": "lastMoved"
+     }
+    }
+   },
+   {
+    "id": "BSC16-X03-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "summon",
+     "from": "hand",
+     "onlyFrom": "tegamoto",
+     "declinable": true,
+     "familyFilter": "詩姫"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "CP14-X09",
+  "name": "世界を救う詩姫 ほちゃー",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 17,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\n自分の黄のスピリットすべてを回復させる。その後、このスピリットカードを召喚する。\nLv2･Lv3『このスピリットのバトル時』\nこのターンの間、相手のスピリット1体をBP-3000する。\nLv2･Lv3\nこのスピリットが相手によって破壊されたとき、系統：「詩姫」を持つ自分のスピリット1体を疲労させることで、このスピリットは回復状態でフィールドに残る。",
+  "effects": [
+   {
+    "id": "CP14-X09-e1",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "refresh",
+       "all": true,
+       "filter": {
+        "color": "yellow"
+       }
+      },
+      {
+       "type": "summon",
+       "from": "burst"
+      }
+     ]
+    }
+   },
+   {
+    "id": "CP14-X09-e2",
+    "kind": "triggered",
+    "trigger": "onBattleStart",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "eventTarget": "use",
+    "action": {
+     "type": "bpMinus",
+     "amount": 3000,
+     "count": 1
+    }
+   },
+   {
+    "id": "CP14-X09-e3",
+    "kind": "reviveOnDestroy",
+    "levels": [
+     2,
+     3
+    ],
+    "scope": "self",
+    "optional": true,
+    "when": {
+     "byOpponent": true
+    },
+    "revived": {
+     "rested": false
+    },
+    "cost": {
+     "exhaustOwnFamilyOne": "詩姫"
+    }
+   }
+  ]
+ }
+]

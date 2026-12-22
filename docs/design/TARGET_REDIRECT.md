@@ -76,6 +76,7 @@ export function settleTargets(ctx: ActionCtx, action: EffectAction & PickProgres
    - 未決：答えを `state.magicSideDecision` に置く形は残る（設計の3原則の3から外れる）。候補を集める共通の関数（`pickAnySideCandidates` ほか）が state だけを受け取り中断できないため。明示的に運ぶなら、それらを ctx を受け取る形に作り替える
    （元の文）サンク系・魔導書を `targetRedirect` に移し、`magicRedirectTo`・`magicRedirectDecision`・`magicSideDecision`・`magicTargetRedirect`・`bothSidesTargetRedirect` を消す
 4. 残り（G2・G5 のコア・指定アタック・持ち主が選ぶもの）
+5. **【影武者】（2026-12-14、BS32 u07）**：`server/src/logic/kagemusha.ts`。データは `targetRedirect` の `to:"summoned"`。場の付け替えと手札の【影武者】は1回の確認にまとめて並べ、相手の画面には手札の中身を出さない。召喚したスピリットの召喚時効果などは、元の効果を解決した後に解決する。付け替えたかどうかは `redirectedTargetId` だけで見る（付け替え先が効果を受けられなくても、元の対象には戻らない。Q956・Q957）。効果の `directAttack` も付け替えの対象になった（Q964）
 
 ## 3. 入口の洗い出し（調査役の報告。2026-11-19。確認済み＝コードを読んだ／推測＝名前から判断）
 

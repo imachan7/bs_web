@@ -1,6 +1,7 @@
 // ゲームの再開始（PB13-05 グラウンド・オブ・ロロ）。全カードをデッキへ戻して切り直し、先攻を決め直して1ターン目から始める
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { log, shuffle } from "./GameState"
+import { clearDeckFaceUp } from "./zones/deckFaceUp"
 import { leavesNothingBehind } from "./keywords/bunshin"
 import { runTurnStart } from "./PhaseManager"
 
@@ -32,6 +33,7 @@ export function restartGame(state: GameState): void {
             ...[...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves, ...f.magics].flatMap(cardsOfInstance),
         ]
         p.deck = shuffle(all)
+        clearDeckFaceUp(p)
         p.hand = p.deck.splice(0, RESTART_HAND)
         p.trashCards = []
         p.tegamoto = []
@@ -40,6 +42,7 @@ export function restartGame(state: GameState): void {
         p.burstSet = false
         p.burstSetThisTurn = false
         delete p.burstRevealedCardId
+        delete p.burstWaiting
         p.reserve = RESTART_RESERVE
         p.trashCores = 0
         p.deckSideCores = 0
@@ -49,7 +52,9 @@ export function restartGame(state: GameState): void {
         p.gameVirtualInstances = []
         p.tempHandKeywordGrants = []
         delete p.minAttackCostThisTurn
+        delete p.maxAttackSymbolsThisTurn
         delete p.peekedOpponentBurstCardId
+        delete p.peekedOpponentDeckTop
         delete p.peekedOpponentCardIds
         delete p.onceByNameUsed
         delete p.onceByNameUsedCount
@@ -62,11 +67,12 @@ export function restartGame(state: GameState): void {
     state.endStepLocks = []
     delete state.turnEndActions
     state.endAttackStepAfterBattle = false
-    delete state.endAttackStepLifeCheck
+    delete state.endAttackStepCondCheck
+    delete state.consecutiveAttackPending
     for (const k of [
         "extraStepAfterAttackUsed", "extraMainStep", "secondMainStep", "skipMainStepNow", "oweSecondMain", "secondMainDone",
-        "extraTurnStepsPending", "extraAttackStepPending", "lastAttackerCombinedPid", "prevAttackerCombinedPid",
-        "magicIdsUsedThisTurn", "lifeLostThisTurn", "magicEffectsUsedByName", "ownSpiritDestroyedThisTurn",
+        "extraTurnStepsPending", "extraAttackStepPending", "endTurnPending", "lastAttackerCombinedPid", "prevAttackerCombinedPid",
+        "magicIdsUsedThisTurn", "oncePerStepMagicFreeUsed", "lifeLostThisTurn", "magicEffectsUsedByName", "ownSpiritDestroyedThisTurn",
         "ownSpiritDestroyedByBattleThisTurn", "spiritVanishedThisTurn", "oppSpiritRemovedByEffectThisTurn",
         "ownSpiritDestroyedByOwnEffectColors", "ownSpiritWithOnDestroyDestroyedByOwnEffect", "selfSummonCostUsedNames",
         "millCountThisTurnBrave", "activatedUsedBattle", "declaredBursts", "pendingBurstDestroyQueue",

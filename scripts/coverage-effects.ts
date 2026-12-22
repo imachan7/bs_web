@@ -84,7 +84,9 @@ function collectActionTypes(node: unknown, out: string[]): void {
     if (node === null || typeof node !== "object") return
     const obj = node as Record<string, unknown>
     if (typeof obj["type"] === "string" && ACTION_TYPES.has(obj["type"])) out.push(obj["type"])
-    for (const v of Object.values(obj)) collectActionTypes(v, out)
+    // directAttack.constraint は ConstraintDef（canDirectAttack）で action ではない。
+    // globalConstraint の constraint には then（action）を持つものがあるので、constraint 全般は除かない
+    for (const [k, v] of Object.entries(obj)) if (!(obj["type"] === "directAttack" && k === "constraint")) collectActionTypes(v, out)
 }
 
 function loadEntries(): EffectEntry[] {
@@ -125,11 +127,19 @@ function main(): void {
     const outFile = path.join(work, "records.txt")
 
     try {
-        execFileSync("npx", ["tsx", "scripts/smoke.ts", "--quiet"], {
-            cwd: REPO,
-            env: { ...process.env, COV_OUT: outFile },
-            stdio: "pipe",
-        })
+        try {
+            execFileSync("npx", ["tsx", "scripts/smoke.ts", "--quiet"], {
+                cwd: REPO,
+                env: { ...process.env, COV_OUT: outFile },
+                stdio: "pipe",
+            })
+        } catch (e) {
+            // CI はこの検査で smoke を兼ねるので、落ちた smoke の出力を捨てずに見せる
+            const err = e as { stdout?: Buffer; stderr?: Buffer }
+            process.stdout.write(err.stdout ?? "")
+            process.stderr.write(err.stderr ?? "")
+            throw e
+        }
         if (!fs.existsSync(outFile)) throw new Error("記録ファイルが出ていません（coverageRecorder が記録先を差せていない）")
 
         const firedEids = new Set<string>()

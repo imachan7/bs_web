@@ -61,10 +61,10 @@ function runInteractive(seed: string, exhaustFirst: boolean): { cores: number; r
     runTurnStart(s)
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
     s.players.p1.field.nexuses.push(createInstance(FORTRESS, s.turn, 0))
-    const spirit = createInstance(ARMADILLO, s.turn, 0)
+    const spirit = createInstance(ARMADILLO, s.turn, 1)
     spirit.isRested = true
     s.players.p1.field.spirits.push(spirit)
-    s.players.p2.field.spirits.push(createInstance(RED, s.turn, 0), createInstance(RED, s.turn, 0))
+    s.players.p2.field.spirits.push(createInstance(RED, s.turn, 1), createInstance(RED, s.turn, 1))
     refreshLevelAsOverrides(s)
     const effects = getCard(FORTRESS).effects as unknown[]
     effects.unshift(PICK_FIRST)
@@ -84,13 +84,13 @@ function runInteractive(seed: string, exhaustFirst: boolean): { cores: number; r
 console.log("=== 対話B（対照）：選択のあとも回復状態なら、発揮してコア+1 ===")
 {
     const r = runInteractive("t961-ib", false)
-    assert(!r.rested && r.cores === 1, `コアが1つ乗る（${r.cores}個・疲労${r.rested}）`)
+    assert(!r.rested && r.cores === 2, `コアが1つ乗る（${r.cores}個・疲労${r.rested}）`)
 }
 
 console.log("=== 対話A：選択の前に再び疲労させると、再開のときに回復状態でなくなっているので発揮しない ===")
 {
     const r = runInteractive("t961-ia", true)
-    assert(r.rested && r.cores === 0, `コアが乗らない（${r.cores}個・疲労${r.rested}）`)
+    assert(r.rested && r.cores === 1, `コアが乗らない（${r.cores}個・疲労${r.rested}）`)
 }
 
 // ownSpiritRefreshed（ディアル）：主語は回復させられたスピリット。ディアル自身の疲労状態は見ない

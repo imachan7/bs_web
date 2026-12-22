@@ -23,7 +23,7 @@ const repeatBurstEffectHandler: ActionHandler<"repeatBurstEffect"> = (ctx) => {
     const card = getCard(last.cardId)
     log(state, `${card.name}のバースト効果をもう1度発揮する。`)
     // バーストの発生源として解く（self なし・カードの色と種別）。すでに場にいるスピリットの召喚時効果は出ない
-    ctx.resolve(markPayConfirmed(last.action), { self: null, sourceColors: magicEffectiveColors(state, owner, card), sourceType: card.type })
+    ctx.resolve(markPayConfirmed(last.action), { self: null, sourceColors: magicEffectiveColors(state, owner, card, true), sourceType: card.type })
 }
 
 const handlers = {

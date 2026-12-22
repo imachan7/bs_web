@@ -80,20 +80,20 @@ scenario({
     expect: [...turnPass, "自分.タケノ・サイガー.疲労: true → false", "自分.タケノ・サイガー.コア: 3 → 2", "自分.タケノ・サイガー.Lv: 2 → 1", "自分.タケノ・サイガー.BP: 6000 → 3000", "自分.トラッシュのコア: 0 → 1"],
 })
 
-console.log("=== K3. 非対話・回復させる対象がいない（サイガーは疲労していない）：コアは払わない ===")
+console.log("=== K3. 非対話・サイガーは回復状態：回復状態も対象に選べるのでコアを払う（確定規則298行目） ===")
 scenario({
     name: "saiger-nothing-to-recover",
     start: { turn: "me", me: saigerMe(4, false) },
     steps: (t) => void endTurn(t),
-    expect: [...turnPass],
+    expect: [...turnPass, "自分.タケノ・サイガー.コア: 4 → 3", "自分.トラッシュのコア: 0 → 1"],
 })
 
-console.log("=== K4. 非対話・疲労しているのは【暴風】を持たないスピリットだけ：対象にならず、コアも払わない ===")
+console.log("=== K4. 非対話・疲労しているのは【暴風】を持たないスピリットだけ：回復状態のサイガー自身が対象になり、コアを払う ===")
 scenario({
     name: "saiger-not-storm",
     start: { turn: "me", me: saigerMe(4, false, [{ card: VANILLA, label: "バニラ", cores: 1, rested: true }]) },
     steps: (t) => void endTurn(t),
-    expect: [...turnPass],
+    expect: [...turnPass, "自分.タケノ・サイガー.コア: 4 → 3", "自分.トラッシュのコア: 0 → 1"],
 })
 
 console.log("=== K5. 非対話・Lv1（コア2個）：この節はLv2限定なので何も起きない ===")
@@ -126,15 +126,15 @@ scenario({
     expect: [...turnPass],
 })
 
-console.log("=== K8. 対話・回復させる対象がいない：確認は出ず、コアも払わない ===")
+console.log("=== K8. 対話・サイガーは回復状態：回復状態も対象に選べるので確認が出て、押すとコアを払う ===")
 scenario({
     name: "saiger-interactive-nothing",
     start: { turn: "me", interactive: true, me: saigerMe(4, false) },
     steps: (t) => {
         const n = endTurn(t, [true])
-        assert(n === 0, `確認は出ない（実際 ${n} 回）`)
+        assert(n === 1, `確認は1回（実際 ${n} 回）`)
     },
-    expect: [...turnPass],
+    expect: [...turnPass, "自分.タケノ・サイガー.コア: 4 → 3", "自分.トラッシュのコア: 0 → 1"],
 })
 
 // ============================================================

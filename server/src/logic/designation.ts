@@ -2,28 +2,31 @@
 // 魔導書（bothSides・side）は未対応。Q23559〜Q23568
 import type { CardInstance, EffectAction, PlayerId, ResolvedTargetFilter } from "../type"
 import type { EffectAttempt } from "../../../shared/rules"
-import { effectActiveAtLevel, effectSources, matchesTarget } from "../../../shared/rules"
+import { effectActiveAtLevel, effectSourceTypeMatches, effectSources, matchesTarget } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import type { ActionCtx } from "./actions/types"
 import type { PickProgress } from "./pickTargets"
 import { currentLevel, getCard, log, opponentOf, suspend, findBattler } from "./GameState"
 import { isResisted } from "./EffectModules"
+import { askRedirectOrKagemusha, kagemushaHandCandidates } from "./kagemusha"
 
 type RedirectEffect = Extract<NonNullable<ReturnType<typeof getCard>["effects"]>[number], { kind: "targetRedirect" }>
 interface RedirectOffer { source: CardInstance; effect: RedirectEffect; options: string[] }
 
 // 選べるのは、その指定の候補に入り、効果を受けられるもの。選ばれていない個体も選べる（Q23560・Q23562・Q23564）。
 // 確認を出すときと、答えを受け取るときで同じ集合を使う。bothSides・side は 3b で足す（今は起きない扱い）
-function redirectOffers(state: ActionCtx["state"], holder: PlayerId, srcType: ActionCtx["srcType"], ids: string[], candidates: string[], attempt: EffectAttempt): RedirectOffer[] {
+function redirectOffers(state: ActionCtx["state"], holder: PlayerId, srcType: ActionCtx["srcType"], ids: string[], candidates: string[], attempt: EffectAttempt, rensa?: true, srcExtraTypes?: ActionCtx["srcExtraTypes"]): RedirectOffer[] {
+    // 場の付け替え（魔王城・サンク系）はバースト効果そのもの（Q23567）と【連鎖】の部分（Q23568）を付け替えられない
+    if (state.currentEffectSource?.burst === true || rensa === true) return []
     const spirits = state.players[holder].field.spirits
     const offers: RedirectOffer[] = []
     for (const source of effectSources(state, holder)) {
         for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind !== "targetRedirect" || effect.includes === "bothSides" || effect.to === "side") continue
+            if (effect.kind !== "targetRedirect" || effect.includes === "bothSides" || effect.to === "side" || effect.to === "summoned") continue
             if (!effectActiveAtLevel(effect.levels, currentLevel(source).level)) continue
             if (effect.turn !== undefined && (effect.turn === "own") !== (holder === state.turnPlayer)) continue
             if (effect.phase !== undefined && state.phase !== effect.phase) continue
-            if (effect.sourceTypes !== undefined && (srcType === undefined || !(effect.sourceTypes as string[]).includes(srcType))) continue
+            if (!effectSourceTypeMatches(effect.sourceTypes as never, srcType, srcExtraTypes)) continue
             const inc = effect.includes
             const involved = inc === "self"
                 ? ids.includes(source.instanceId)
@@ -53,27 +56,46 @@ export function settleTargets(
     const holder = opponentOf(owner)
     const holderSpirit = (id: string): CardInstance | undefined => findBattler(state.players[holder], id)
     if (action.picked?.settled === true) {
+        // 【影武者】で召喚したスピリットへの付け替え再入：適用の時点で条件・耐性を判定し直す（Q956・Q957・Q5418）。
+        // 普段の指定や魔王城・サンク系の経路ではここを通らない
+        if (action.picked.redirectedTo !== undefined) {
+            const targetId = action.picked.redirectedTo
+            const sp = holderSpirit(targetId)
+            if (!sp) return []
+            if (isResisted(state, holder, sp, attempt)) {
+                log(state, `${getCard(sp.cardId).name}は${sourceName}の効果を受けなかった。`)
+                return []
+            }
+            if (!candidates.includes(targetId)) {
+                log(state, `${getCard(sp.cardId).name}は${sourceName}の対象条件を満たさない。`)
+                return []
+            }
+            return [targetId]
+        }
         const pick = ctx.targetInstanceId
-        const found = pick === undefined ? undefined : redirectOffers(state, holder, srcType, action.picked.ids, candidates, attempt).find((o) => o.options.includes(pick))
+        const found = pick === undefined ? undefined : redirectOffers(state, holder, srcType, action.picked.ids, candidates, attempt, action.rensa, ctx.srcExtraTypes).find((o) => o.options.includes(pick))
         if (pick === undefined || !found) return ids
         noteCoverage(found.effect, "targetRedirect")
         log(state, `${sourceName}：効果の対象を${getCard(holderSpirit(pick)!.cardId).name}のみに変更した。`)
         return [pick]
     }
-    // バースト効果そのもの（Q23567）と【連鎖】の部分（Q23568）は付け替えられない
-    if (state.currentEffectSource?.burst === true || action.rensa === true) return ids
     if (action.picked !== undefined || owner === holder) return ids
     if (!ids.some((id) => holderSpirit(id) !== undefined)) return ids
-    const offers = redirectOffers(state, holder, srcType, ids, candidates, attempt)
-    if (offers.length === 0) return ids
+    const offers = redirectOffers(state, holder, srcType, ids, candidates, attempt, action.rensa, ctx.srcExtraTypes)
+    const handKagemusha = state.interactiveTargets ? kagemushaHandCandidates(state, holder, srcType, ids, [], ctx.srcExtraTypes) : []
+    if (offers.length === 0 && handKagemusha.length === 0) return ids
     // 発生源が自分自身へ付け替える効果は、強制（optional なし）か非対話なら確認なしで先頭のものを使う
     const auto = offers.find((o) => o.effect.to === "self" && (o.effect.optional !== true || !state.interactiveTargets))
-    if (auto) {
+    if (auto && handKagemusha.length === 0) {
         noteCoverage(auto.effect, "targetRedirect")
         log(state, `${getCard(auto.source.cardId).name}：${sourceName}の効果の対象を、このスピリットのみにした。`)
         return [auto.source.instanceId]
     }
     if (!state.interactiveTargets) return ids
+    if (handKagemusha.length > 0) {
+        askRedirectOrKagemusha(ctx, action, ids, offers, handKagemusha)
+        return null
+    }
     const options = [...new Set(offers.flatMap((o) => o.options))]
     const name = offers.length === 1 ? getCard(offers[0]!.source.cardId).name : "対象の付け替え"
     suspend(state, {
@@ -106,7 +128,16 @@ export function settleList<T extends { instanceId: string }>(
 // 付け替えの答えで再入したとき、元の指定で選ばれていた1体。再入でなければ undefined。
 // 再入では ctx.targetInstanceId は付け替え先の答えなので、呼び出し側は自分の選択として読まずにこちらを使う
 export function redirectReentryId(action: EffectAction & PickProgress): string | undefined {
-    return action.picked?.settled === true ? action.picked.ids[0] : undefined
+    return action.picked?.settled === true ? (action.picked.redirectedTo ?? action.picked.ids[0]) : undefined
+}
+
+// 付け替え（場の targetRedirect または【影武者】）が起きたときの付け替え先 instanceId を返す。
+// 付け替えが起きていない（断った／未回答）なら undefined。
+// 付け替え先が条件不一致や耐性で受けられない場合でも、付け替え自体は起きているのでその id を返す
+export function redirectedTargetId(ctx: ActionCtx, action: EffectAction & PickProgress): string | undefined {
+    if (action.picked?.settled !== true) return undefined
+    if (action.picked.redirectedTo !== undefined) return action.picked.redirectedTo
+    return ctx.targetInstanceId
 }
 
 // 1体が決まった後の付け替え。付け替え先（または元の1体）を返す。確認を出したら null（呼び出し側は中断する）。
@@ -121,7 +152,8 @@ export function settleOne(
     const settled = settleTargets(ctx, action, [target.instanceId], candidates, attempt)
     if (settled === null) return null
     const id = settled[0]
-    if (id === undefined || id === target.instanceId) return target
+    if (id === undefined) return action.picked?.redirectedTo !== undefined ? null : target
+    if (id === target.instanceId) return target
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const found = findBattler(ctx.state.players[pid], id)
         if (found) return found

@@ -1,0 +1,17 @@
+// アタック可否の共有判定（サーバー validateAttack・画面 fieldCard.ts・アタック代替 attackInsteadDenial で共有）
+import type { CardInstance, PlayerId } from "../../server/src/type"
+import type { Board } from "../board"
+import { activeConstraints } from "./constraints"
+import { isImajinBrave } from "./imajin"
+
+// 異魔神ブレイヴのスピリット状態は効果ではなくルールなので、効果打ち消しでは無効にならない（Q571）
+export function instCantAttack(board: Board, pid: PlayerId, inst: CardInstance): boolean {
+    const cs = activeConstraints(board, pid, inst)
+    if (cs.some((c) => c.type === "cantAttack")) return true
+    if (isImajinBrave(inst.cardId)) {
+        // allowImajinAttack が付与されている間はアタックできる（oncePerTurn 指定時は既にアタック済みなら不可。BS38-RVX06）
+        const allowed = cs.some((c) => c.type === "allowImajinAttack" && !(c.oncePerTurn && inst.attackedThisTurn))
+        if (!allowed) return true
+    }
+    return false
+}

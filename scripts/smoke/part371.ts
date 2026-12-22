@@ -2,6 +2,7 @@
 import { assert, createGame, getCard, resolveAction, playerHas } from "./helpers"
 import type { EffectAction, PlayerId } from "../../server/src/type"
 import { ALL_CARDS } from "../../server/src/logic/GameState"
+import { checkEntryBaseline } from "./entryBaseline"
 
 // 制約の type → p1 が使ったときに効くプレイヤー（旧 type と同じ）
 const EXPECTED: Record<string, PlayerId | "both"> = {
@@ -25,42 +26,47 @@ const EXPECTED: Record<string, PlayerId | "both"> = {
     handCostSetForPid: "both",
     handReductionVoidForPid: "p2",
     cantAttackByCostForPid: "p2",
+    cantSummonByCostForPid: "p2",
     summonCostSetOnceForPid: "p1",
     summonPayByNexusExhaustForPid: "p1",
+    attackBlockSelfCoreToVoidToll: "p2",
+    treatSoulCorePaidToTrashForPid: "p1",
+    attackStepEndPrevented: "p1",
+    negateOwnBlockConstraintForPid: "p1",
 }
 
-function collect(): { cardId: string; action: Extract<EffectAction, { type: "timedEffect" }> }[] {
-    const out: { cardId: string; action: Extract<EffectAction, { type: "timedEffect" }> }[] = []
-    const walk = (o: unknown, cardId: string): void => {
-        if (Array.isArray(o)) return o.forEach((x) => walk(x, cardId))
+function collect(): { cardId: string; entryId: string; action: Extract<EffectAction, { type: "timedEffect" }> }[] {
+    const out: { cardId: string; entryId: string; action: Extract<EffectAction, { type: "timedEffect" }> }[] = []
+    const walk = (o: unknown, cardId: string, entryId: string): void => {
+        if (Array.isArray(o)) return o.forEach((x) => walk(x, cardId, entryId))
         if (!o || typeof o !== "object") return
         const r = o as Record<string, unknown>
         if (r.type === "timedEffect" && (r.content as { type: string }[]).some((c) => c.type === "playerRule")) {
-            out.push({ cardId, action: r as unknown as Extract<EffectAction, { type: "timedEffect" }> })
+            out.push({ cardId, entryId, action: r as unknown as Extract<EffectAction, { type: "timedEffect" }> })
         }
-        Object.values(r).forEach((v) => walk(v, cardId))
+        Object.values(r).forEach((v) => walk(v, cardId, entryId))
     }
-    for (const c of ALL_CARDS) walk(c.effects, c.cardId)
+    for (const c of ALL_CARDS) for (const e of c.effects) walk(e, c.cardId, e.id)
     return out
 }
 
 console.log("=== 1. 移したカードデータ15か所が、正しい制約を正しいプレイヤーに積む ===")
 {
     const entries = collect()
-    // BS10-073 エンジェドールは期間つき効果の unblockable へ移した（part385）。レッドウォール・ヒノキ・ゴレム・コンドラッド・サテライド・バード・秘密の花園を足した
-    assert(entries.length === 53, `playerRule は53か所（SD23-009-e1・014-e1 で+2）（SD19-014-e2・SD20-014-e2 で+2。SD24-013-e2・015-e1 で+2。配布系の GX14 で+1）（P13-03 で+1）（BS14-112 封渦斬は battleLock へ移して-1。BS05-076 で+1。BS23-078・065 で+2。BS18 の 054・059・060・078・X06 で+5。プロモの P029・P043・P045・P077・PX10 で+5。BS19-078 で+1。構築済みデッキの SD14-003・SD15-003 で+2。BS20-004 で+1。BS21-048・072・080 で+3。BS22-015・052・080 で+3。BS23-003・084 で+2。SD23-006 で+1）（実際: ${entries.length}）`)
+    checkEntryBaseline("playerRule", entries.map((e) => e.entryId), "player-rule-baseline.json", "PLAYER_RULE_BASELINE_UPDATE", "part371.ts")
     for (const { cardId, action } of entries) {
-        // 雷神砲カノン・アームズは直前に破棄したカードの色を読むので、単独で解決しても何も置かない（part281・part426）
+        // 雷神砲カノン・アームズと海賊将エドワードは直前に破棄したカードの色を読むので、単独で解決しても何も置かない（part281・part426）
         // アブラカダブラは召喚時効果を発揮したスピリットの色（バーストの発動イベント）を読むので、単独では置かない（part622）
         // サンダーストームは相手の手札が6枚以上の間だけ、アザートゥースはブロック前のフラッシュの間だけ効くので、単独の解決では見えない（part658・part661）
-        if (cardId === "BS11-060" || cardId === "BS17-083" || cardId === "BS18-078" || cardId === "BS18-X06") continue
+        if (cardId === "BS11-060" || cardId === "BS26-045" || cardId === "BS17-083" || cardId === "BS18-078" || cardId === "BS18-X06") continue
         const s = createGame("p371", { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "blue" })
         resolveAction(s, "p1", null, action)
         const rule = (action.content[0] as { rule: { type: string } }).rule
         const placed = (["p1", "p2"] as PlayerId[]).filter((pid) => playerHas(s, pid, rule.type))
         // 【装甲】を働かなくするのは、アーマーパージ（SD01-040）が自分、ジャンビ・オレピス（BS11-049）が相手
         // バーストの発動禁止は、珊瑚の樹海（BS21-072）がお互い、ホワイトアウト（BS21-080）が相手
-        const want = rule.type === "armorDisabledForPid" ? (cardId === "SD01-040" ? "p1" : "p2") : rule.type === "noBurstActivation" ? (cardId === "BS21-072" ? "both" : "p2") : EXPECTED[rule.type]
+        // handCostSetForPid は BS18-060 がお互い、BS30-047 が自分だけ（「自分の手札にある白のマジック」）
+        const want = rule.type === "armorDisabledForPid" ? (cardId === "SD01-040" ? "p1" : "p2") : rule.type === "noBurstActivation" ? (cardId === "BS21-072" ? "both" : "p2") : rule.type === "handCostSetForPid" && cardId === "BS30-047" ? "p1" : EXPECTED[rule.type]
         const ok = want === "both" ? placed.length === 2 : placed.length === 1 && placed[0] === want
         assert(ok, `${cardId} ${getCard(cardId).name}：${rule.type} が ${want} に積まれる`)
     }

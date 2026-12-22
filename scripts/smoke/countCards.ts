@@ -26,7 +26,12 @@ export function countCards(state: GameState): number {
             // スピリットの下に裏向きで置いたカード（BS19-X02）。フィールド走査の対象ではないが
             // カードとしては場に存在するので保存則には数える
             p.field.spirits.reduce((n, s) => n + (s.underCards?.length ?? 0), 0) +
+            p.field.ultimates.reduce((n, s) => n + (s.underCards?.length ?? 0), 0) +
+            // 分身の上に重ねられた分身（BS25-023）。フィールド走査の対象ではないがカードとしては場に存在する
+            p.field.spirits.reduce((n, s) => n + (s.stackedBunshin !== undefined ? 1 : 0), 0) +
             p.field.nexuses.length +
+            // ネクサスの下に裏向きで置いたカード（BS25-069）
+            p.field.nexuses.reduce((n, x) => n + (x.underCards?.length ?? 0), 0) +
             // 合体中のブレイヴ（docs/design/BRAVE.md §2.3）。**フィールド走査の対象ではないが、
             // カードとしては場に存在する**ので保存則には数える。数え忘れると
             // 「合体するたびに1枚消えた」と誤検出される（2026-08-25 に実際に出た）
@@ -48,7 +53,21 @@ export function countCards(state: GameState): number {
     total += state.pendingBraveKeeps?.length ?? 0
     // 使用中のマジック（解決し終えるまで手札にもトラッシュにも無い。magic/inUse.ts）
     total += state.magicsInUse?.length ?? 0
+    // 宣言済みで適用待ちの【Uハンド】バースト（宣言の時点で手札から抜かれている。
+    // セット済みのバーストはスロットに残るので declaredBursts には数えない＝重複させない）
+    total += (state.declaredBursts ?? []).filter((d) => d.origin === "uHand").length
+    // 適用中の【Uハンド】バースト（維持コアの選択待ちで burstFinish フレームに滞留している間、
+    // カードはどのゾーンにも無い。宣言済み列からは抜けているので重複しない）
+    total += (state.resumeStack ?? []).filter((f) => f.kind === "burstFinish" && (f as { origin?: { route?: string; origin?: string } }).origin?.route === "declared" && (f as { origin?: { origin?: string } }).origin?.origin === "uHand").length
+    // openBothCompareCost（BS29-081）が開いた2枚：then の対象選択で中断している間、カードは
+    // どのゾーンにも無く再開フレーム（returnOpenedToDeckBottom）の action が持つ。フレームが
+    // 積まれている間だけ2枚を数える（積んだまま＝まだデッキに戻っていない、と同値。同期戻しで
+    // フレームを外した後は数えないので重複しない）
+    total += (state.resumeStack ?? []).filter((f) => f.kind === "action" && f.action.type === "returnOpenedToDeckBottom").length * 2
     // reviveOnDestroy.revived:"handOrDeckTop" の行き先確認待ち。どのゾーンにも入れず保留している1枚（待ち行列と、いま聞いている1件）
     total += (state.pendingReviveDestinations?.length ?? 0) + (state.pendingChoice?.reviveDestination ? 1 : 0)
+    // コストを支払わないネクサスの配置で、置くコアの数を聞いている間の1枚（選択待ちの action が持つ）
+    const asked = state.pendingChoice?.action
+    total += asked?.type === "revealApplyOne" && asked.dest === "placeNexus" && !asked.fromRevealed && !asked.fromDeck ? 1 : 0
     return total
 }

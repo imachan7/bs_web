@@ -4,14 +4,16 @@ import type { PlayerId } from "../server/src/type"
 import type { Board } from "./board"
 import { card } from "./cardDb"
 import { noteCoverage } from "./coverage"
-import { effectActiveAtLevel, currentLevel, effectSources, isFlashLockedFor, spiritHasKeyword, battlers } from "./rules"
+import { effectActiveAtLevel, currentLevel, effectSources, handCardBanned, isFlashLockedFor, isMagicCard, spiritHasKeyword, battlers } from "./rules"
 
 // 使えない理由（使えるなら null）。コストを払えるかは含まない。
 // マジックの「使用」ではないので、マジックの使用禁止（battleLock "magic" や色指定の使用禁止）は掛からない
 export function handBurstEffectDenial(board: Board, pid: PlayerId, cardId: string | undefined): string | null {
     if (cardId === undefined) return "手札にカードがありません"
+    const banned = handCardBanned(board, pid, cardId)
+    if (banned) return banned
     const data = card(cardId)
-    if (data.type !== "magic" || !data.effects.some((e) => e.kind === "burst")) return "バースト効果を持つマジックカードではありません"
+    if (!isMagicCard(data, "hand", board, pid) || !data.effects.some((e) => e.kind === "burst")) return "バースト効果を持つマジックカードではありません"
     if (!board.battle || !board.isFlashTiming) return "フラッシュタイミングではありません"
     if (board.priorityPlayer !== pid) return "現在フラッシュの優先権がありません"
     if (isFlashLockedFor(board, pid)) return "効果により、フラッシュで手札のカードを使用できません"

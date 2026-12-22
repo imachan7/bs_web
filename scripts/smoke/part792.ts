@@ -358,7 +358,7 @@ console.log("=== 14. 036 ゴル・マック Lv1【強化】：白の回復効果
     assert(act(s, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "ロクケラトプスでアタックできる")
     assert(act(s, "p2", { type: "pass" }) === null, "アタック直後のフラッシュは防御側が先にパスする")
     assert(act(s, "p1", { type: "castMagic", handIndex: 0, targetInstanceId: o1.instanceId }) === null, "ダイヤモンドストライクを使用できる")
-    settle(s, [o1.instanceId])
+    settle(s, [o1.instanceId, o2.instanceId])
     assert(!o1.isRested && !o2.isRested, "回復1体+【強化】1体で疲労状態の武装2体がどちらも回復する")
     takeLifeAndResolve(s, "p2")
 }

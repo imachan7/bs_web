@@ -2,12 +2,15 @@
 import { coreIcon } from "./coreIcon"
 import type { CardInstance, Color, GameView, PlayerId } from "../../../server/src/type"
 import { COLOR_LABELS } from "../../../data/constants"
-import { braveCombineCandidates, braveExchangeTargets } from "../../../shared/summon"
-import { attachCardArt, cardImageUrl } from "../cardArt"
-import { activeConstraints, cantActByTimed, instCostCantAct, effectiveBp, hasGlobalConstraint, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost } from "../../../shared/rules"
-import { payingCardId, spendableNormals } from "./paying"
+import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "../../../shared/summon"
+import { attachCardArt, cardImageUrl, preserveImages } from "../cardArt"
+import { activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost, imajinSwapTargetSlot } from "../../../shared/rules"
+import { payingCardId, paySourceSplitOf, spendableNormals } from "./paying"
+import { soulCoreRemovableOn, soulCoreSelectableOn, usableOn } from "./payStages"
 import { coreAllocCanMove } from "./coreAllocSheet"
-import { master, COLOR_SYMBOLS, levelOf, canBlockAttacker, canAwaken, activatableAbility, UiState, matchesDirectedAttackFilter, $ } from "../renderer"
+import { plannedOf } from "./coreSpreadDock"
+import { master, COLOR_SYMBOLS, levelOf, canBlockAttacker, canAwaken, activatableAbilities, UiState, matchesDirectedAttackFilter, $ } from "../renderer"
+import { activeDesignatedBlockerIds } from "./infoPanels"
 
 // スマホはカードの操作ボタンをカードに付けず、下の欄（ui/cardDock.ts）がここから読んで出す。カードに付けて CSS で隠すと、
 // 隠しが #game の中でしか効かず、消滅・破壊の演出でカードを写したときにボタンまで写っていた（2026-11-25 ユーザー指摘）。
@@ -18,6 +21,19 @@ export interface DockAction { btn: HTMLButtonElement; brave?: string }
 const dockActions = new WeakMap<HTMLElement, DockAction[]>()
 export function dockActionsOf(card: HTMLElement): DockAction[] {
     return dockActions.get(card) ?? []
+}
+// 3つ以上合体したブレイヴの一覧（PC はツールチップ、スマホは下の欄 cardDock で中身と分離・交換を出す）
+export interface BraveStackEntry {
+    instanceId: string
+    cardId: string
+    name: string
+    colors: Color[]
+    detachBtn?: HTMLButtonElement
+    exchangeBtn?: HTMLButtonElement
+}
+const braveStacks = new WeakMap<HTMLElement, BraveStackEntry[]>()
+export function braveStackOf(card: HTMLElement): BraveStackEntry[] {
+    return braveStacks.get(card) ?? []
 }
 // PC はカードの上（attach の場所）に付け、スマホは下の欄へ渡す
 function offer(card: HTMLElement, btn: HTMLButtonElement, attach: (b: HTMLButtonElement) => void, brave?: string): void {
@@ -32,6 +48,187 @@ function offerCoreButtons(card: HTMLElement, btns: HTMLElement, attach: (b: HTML
     else attach(btns)
 }
 
+function instanceIdOf(el: HTMLElement): string | undefined {
+    if (el.dataset.instanceId !== undefined) return el.dataset.instanceId
+    if (el.dataset.imajinGroup !== undefined) return el.dataset.imajinGroup
+    return el.querySelector<HTMLElement>(":scope > .card[data-instance-id]")?.dataset.instanceId
+}
+
+function syncElementAttrs(prev: HTMLElement, next: HTMLElement): void {
+    prev.className = next.className
+    const nextStyle = next.getAttribute("style")
+    if (nextStyle === null) prev.removeAttribute("style")
+    else prev.setAttribute("style", nextStyle)
+    const nextTitle = next.getAttribute("title")
+    if (nextTitle === null) prev.removeAttribute("title")
+    else prev.setAttribute("title", nextTitle)
+    for (const k of Object.keys(prev.dataset)) if (!(k in next.dataset)) delete prev.dataset[k]
+    for (const [k, v] of Object.entries(next.dataset)) if (v !== undefined) prev.dataset[k] = v
+}
+
+function patchCoreButtons(prevBtns: HTMLElement, nextBtns: HTMLElement): void {
+    syncElementAttrs(prevBtns, nextBtns)
+    const prevByKey = new Map<string, HTMLButtonElement>()
+    for (const child of prevBtns.children) {
+        if (child instanceof HTMLButtonElement && child.dataset.core !== undefined) {
+            prevByKey.set(child.dataset.core, child)
+        }
+    }
+    const desired: HTMLElement[] = []
+    for (const child of [...nextBtns.children]) {
+        if (child instanceof HTMLButtonElement && child.dataset.core !== undefined) {
+            const reused = prevByKey.get(child.dataset.core)
+            if (reused) {
+                prevByKey.delete(child.dataset.core)
+                syncElementAttrs(reused, child)
+                reused.replaceChildren(...child.childNodes) // ソウルコアのボタンは画像を含むので、文字だけを写さない
+                reused.disabled = child.disabled
+                desired.push(reused)
+                continue
+            }
+        }
+        desired.push(child as HTMLElement)
+    }
+    for (const stale of prevByKey.values()) stale.remove()
+    for (let i = 0; i < desired.length; i++) {
+        const node = desired[i]!
+        if (prevBtns.children[i] !== node) prevBtns.insertBefore(node, prevBtns.children[i] ?? null)
+    }
+}
+
+function patchCardInPlace(prev: HTMLElement, next: HTMLElement): void {
+    // 中身は作り直すが、カード画像の <img> だけは旧要素を使い回す（作り直すとちらつく。#1592）
+    preserveImages(prev, next)
+    syncElementAttrs(prev, next)
+    const da = dockActions.get(next)
+    if (da) dockActions.set(prev, da)
+    else dockActions.delete(prev)
+    const bs = braveStacks.get(next)
+    if (bs) braveStacks.set(prev, bs)
+    else braveStacks.delete(prev)
+
+    const prevBtns = prev.querySelector<HTMLElement>(":scope > .core-buttons")
+    const nextBtns = next.querySelector<HTMLElement>(":scope > .core-buttons")
+    if (prevBtns && nextBtns) {
+        // .core-buttons と中の ＋／− ボタンを DOM から抜かずに更新し、ホバー状態を保つ
+        patchCoreButtons(prevBtns, nextBtns)
+        for (const child of [...prev.childNodes]) if (child !== prevBtns) prev.removeChild(child)
+        let seenBtns = false
+        for (const child of [...next.childNodes]) {
+            if (child === nextBtns) {
+                seenBtns = true
+                continue
+            }
+            if (!seenBtns) prev.insertBefore(child, prevBtns)
+            else prev.appendChild(child)
+        }
+        return
+    }
+    prev.replaceChildren(...next.childNodes)
+}
+
+function patchFieldItem(prev: HTMLElement, next: HTMLElement): HTMLElement {
+    const prevGroup = prev.classList.contains("imajin-group")
+    const nextGroup = next.classList.contains("imajin-group")
+    if (prevGroup !== nextGroup) return next
+    if (prevGroup) {
+        syncElementAttrs(prev, next)
+        const prevChildren = [...prev.children] as HTMLElement[]
+        const nextChildren = [...next.children] as HTMLElement[]
+        if (
+            prevChildren.length === 2 &&
+            nextChildren.length === 2 &&
+            prevChildren[0]!.dataset.instanceId === nextChildren[0]!.dataset.instanceId &&
+            prevChildren[1]!.dataset.instanceId === nextChildren[1]!.dataset.instanceId
+        ) {
+            patchCardInPlace(prevChildren[0]!, nextChildren[0]!)
+            patchCardInPlace(prevChildren[1]!, nextChildren[1]!)
+            return prev
+        }
+        preserveImages(prev, next)
+        prev.replaceChildren(...nextChildren)
+        return prev
+    }
+    const prevSlot = prev.classList.contains("nexus-slot")
+    const nextSlot = next.classList.contains("nexus-slot")
+    if (prevSlot !== nextSlot) return next
+    if (prevSlot) {
+        syncElementAttrs(prev, next)
+        const prevCard = prev.querySelector<HTMLElement>(":scope > .card")
+        const nextCard = next.querySelector<HTMLElement>(":scope > .card")
+        if (!prevCard || !nextCard) return next
+        patchCardInPlace(prevCard, nextCard)
+        const prevBtns = prev.querySelector<HTMLElement>(":scope > .core-buttons")
+        const nextBtns = next.querySelector<HTMLElement>(":scope > .core-buttons")
+        if (prevBtns && nextBtns) patchCoreButtons(prevBtns, nextBtns)
+        else if (nextBtns) prev.appendChild(nextBtns)
+        else if (prevBtns) prevBtns.remove()
+        return prev
+    }
+    patchCardInPlace(prev, next)
+    return prev
+}
+
+// 同じ instanceId のカードは DOM 要素を作り直さず中身だけ同期する（コア増減 ＋／− 連打で :hover が外れないように）
+function reconcileFieldZone(zone: HTMLElement, nextItems: HTMLElement[]): void {
+    const existing = new Map<string, HTMLElement>()
+    for (const child of [...zone.children]) {
+        const el = child as HTMLElement
+        const id = instanceIdOf(el)
+        if (id !== undefined && !existing.has(id)) existing.set(id, el)
+        else el.remove()
+    }
+    const finalItems: HTMLElement[] = []
+    for (const next of nextItems) {
+        const id = instanceIdOf(next)
+        const prev = id !== undefined ? existing.get(id) : undefined
+        if (prev && id !== undefined) {
+            existing.delete(id)
+            const patched = patchFieldItem(prev, next)
+            if (patched !== prev) prev.remove()
+            finalItems.push(patched)
+        } else {
+            finalItems.push(next)
+        }
+    }
+    for (const stale of existing.values()) stale.remove()
+    for (let i = 0; i < finalItems.length; i++) {
+        const node = finalItems[i]!
+        if (zone.children[i] !== node) zone.insertBefore(node, zone.children[i] ?? null)
+    }
+}
+
+function imajinBridgeEl(brave: CardInstance): HTMLElement {
+    const bm = master(brave.cardId)
+    const box = document.createElement("div")
+    box.className = "brave-combined-box imajin-bridge"
+    const row = document.createElement("div")
+    row.className = "brave-combined"
+    row.dataset.braveInstanceId = brave.instanceId
+    row.dataset.cardId = brave.cardId
+    row.title = `左右合体中: ${bm.name}`
+    row.style.setProperty("--c-main", `var(--c-${bm.colors[0]})`)
+    row.style.setProperty("--c-sub", `var(--c-${bm.colors[bm.colors.length > 1 ? 1 : 0]})`)
+    row.style.setProperty("--frame", frameGradient(displayOrder(instColors(brave))))
+    const nameEl = document.createElement("span")
+    nameEl.className = "brave-name"
+    nameEl.textContent = bm.name
+    row.appendChild(nameEl)
+    const artUrl = cardImageUrl(brave.cardId)
+    if (artUrl !== null) {
+        const art = document.createElement("img")
+        art.className = "brave-art"
+        art.alt = ""
+        art.src = artUrl
+        art.onload = () => row.classList.add("has-brave-art")
+        art.onerror = () => art.remove()
+        if (art.complete && art.naturalWidth > 0) row.classList.add("has-brave-art")
+        row.appendChild(art)
+    }
+    box.appendChild(row)
+    return box
+}
+
 export function renderField(
     spiritZoneId: string,
     nexusZoneId: string,
@@ -43,22 +240,61 @@ export function renderField(
     const player = view.players[pid]
     const spiritZone = $(spiritZoneId)
     const nexusZone = $(nexusZoneId)
-    spiritZone.innerHTML = ""
-    nexusZone.innerHTML = ""
 
-    for (const inst of battlers(player)) {
-        spiritZone.appendChild(fieldCardEl(view, ui, inst, isMine, pid))
+    const spirits = battlers(player)
+    // 左右両方に合体中の異魔神ブレイヴ（同じ実体を left/right の2体が参照）を検出し、
+    // 場で [左スピリット][異魔神1枚][右スピリット] のひとまとまりとして並べる
+    const dualByHost = new Map<string, { brave: CardInstance; leftHost: CardInstance; rightHost: CardInstance }>()
+    const dualBraveIds = new Set<string>()
+    for (const brave of player.field.combinedBraves ?? []) {
+        let leftHost: CardInstance | undefined
+        let rightHost: CardInstance | undefined
+        for (const sp of spirits) {
+            const ref = (sp.braveRefs ?? []).find((r) => r.instanceId === brave.instanceId)
+            if (ref?.slot === "left") leftHost = sp
+            else if (ref?.slot === "right") rightHost = sp
+        }
+        if (leftHost && rightHost && leftHost.instanceId !== rightHost.instanceId) {
+            const group = { brave, leftHost, rightHost }
+            dualBraveIds.add(brave.instanceId)
+            dualByHost.set(leftHost.instanceId, group)
+            dualByHost.set(rightHost.instanceId, group)
+        }
     }
-    for (const inst of player.field.nexuses) {
-        nexusZone.appendChild(fieldCardEl(view, ui, inst, isMine, pid, true))
+    const emittedDual = new Set<string>()
+    const nextSpirits: HTMLElement[] = []
+    for (const inst of spirits) {
+        const dual = dualByHost.get(inst.instanceId)
+        if (dual) {
+            if (emittedDual.has(dual.brave.instanceId)) continue
+            emittedDual.add(dual.brave.instanceId)
+            const groupEl = document.createElement("div")
+            groupEl.className = "imajin-group"
+            groupEl.dataset.imajinGroup = `imajin:${dual.brave.instanceId}`
+            const leftEl = fieldCardEl(view, ui, dual.leftHost, isMine, pid, false, dualBraveIds)
+            leftEl.classList.add("imajin-host-left")
+            leftEl.appendChild(imajinBridgeEl(dual.brave))
+            const rightEl = fieldCardEl(view, ui, dual.rightHost, isMine, pid, false, dualBraveIds)
+            rightEl.classList.add("imajin-host-right")
+            groupEl.append(leftEl, rightEl)
+            nextSpirits.push(groupEl)
+            continue
+        }
+        nextSpirits.push(fieldCardEl(view, ui, inst, isMine, pid))
     }
-    // 場に残るマジック（BS19-099 等）。対象にもコア移動にもならないので、絵と名前だけ出す
-    for (const inst of player.field.magics ?? []) {
-        nexusZone.appendChild(fieldMagicEl(inst, isMine))
-    }
+    const nextNexuses = [
+        ...player.field.nexuses.map((inst) => fieldCardEl(view, ui, inst, isMine, pid, true)),
+        // 場に残るマジック（BS19-099 等）。コア移動にはならないので絵と名前だけ出す。選択待ちの候補（moveCards from:"fieldMagic"。BSC18-008）のときだけ
+        // 印を付ける（押すとネクサス置き場のクリックが tryResolveChoice へ渡す）
+        ...(player.field.magics ?? []).map((inst) =>
+            fieldMagicEl(inst, isMine, view.pendingChoice?.candidates.includes(inst.instanceId) === true),
+        ),
+    ]
+    reconcileFieldZone(spiritZone, nextSpirits)
+    reconcileFieldZone(nexusZone, nextNexuses)
 }
 
-function fieldMagicEl(inst: CardInstance, isMine: boolean): HTMLElement {
+function fieldMagicEl(inst: CardInstance, isMine: boolean, candidate: boolean): HTMLElement {
     const m = master(inst.cardId)
     const el = document.createElement("div")
     el.className = "card field-magic"
@@ -67,6 +303,7 @@ function fieldMagicEl(inst: CardInstance, isMine: boolean): HTMLElement {
     el.dataset.instanceId = inst.instanceId
     el.dataset.cardId = inst.cardId
     el.dataset.side = isMine ? "mine" : "opp"
+    if (candidate) el.classList.add("targetable", "clickable")
     el.appendChild(cornerBadge("場のマジック", "#6a1b9a"))
     attachCardArt(el, inst.cardId, m.name)
     const name = document.createElement("div")
@@ -104,12 +341,12 @@ export function coreButtonsEl(
     removeBtn.title = "コアを1個リザーブへ戻す"
     btns.appendChild(removeBtn)
 
-    // この個体の[ソウルコア]をリザーブへ戻す
+    // この個体の[ソウルコア]をリザーブへ戻す（§8.4：文字ではなくソウルコア画像＋−）
     if (soulOpts?.soulHere) {
         const soulRemoveBtn = document.createElement("button")
         soulRemoveBtn.dataset.core = "remove-soul"
         soulRemoveBtn.dataset.instanceId = instanceId
-        soulRemoveBtn.textContent = "魂−"
+        soulRemoveBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="ソウルコア">−`
         soulRemoveBtn.title = "[ソウルコア]をリザーブへ戻す"
         btns.appendChild(soulRemoveBtn)
     }
@@ -126,6 +363,7 @@ export function coreButtonsEl(
         lvBtn.dataset.core = `set-${lv.cores}`
         lvBtn.dataset.currentCores = String(currentCores)
         lvBtn.dataset.instanceId = instanceId
+        lvBtn.className = `lv-btn lv-color-${lv.level}`
         lvBtn.textContent = `Lv${lv.level}`
         lvBtn.title = `コアを${lv.cores}個（Lv${lv.level}）にする`
         btns.appendChild(lvBtn)
@@ -138,12 +376,12 @@ export function coreButtonsEl(
     addBtn.title = "リザーブからコアを1個置く"
     btns.appendChild(addBtn)
 
-    // リザーブの[ソウルコア]をこの個体に置く（docs/design/SOULCORE.md §1.4の自由なコア移動）
+    // リザーブの[ソウルコア]をこの個体に置く（§8.4：文字ではなくソウルコア画像＋＋）
     if (soulOpts?.soulInReserve) {
         const soulAddBtn = document.createElement("button")
         soulAddBtn.dataset.core = "add-soul"
         soulAddBtn.dataset.instanceId = instanceId
-        soulAddBtn.textContent = "魂＋"
+        soulAddBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="ソウルコア">＋`
         soulAddBtn.title = "リザーブの[ソウルコア]をこの個体に置く"
         btns.appendChild(soulAddBtn)
     }
@@ -163,6 +401,7 @@ export function fieldCardEl(
     isMine: boolean,
     ownerPid: PlayerId,
     isNexus = false,
+    suppressBraveIds?: ReadonlySet<string>,
 ): HTMLElement {
     const m = master(inst.cardId)
     const { level } = levelOf(inst)
@@ -220,8 +459,65 @@ export function fieldCardEl(
     // 単独のカードとして場に並ばない（BRAVE.md §2.3）ので、ホストのカードの中に名前とLvを出す。
     // BP・シンボル・コストは既に合体後の値が effectiveBp などから出ている
     if (!isNexus) {
-        const braves = bravesOf(view.players[ownerPid], inst)
-        if (braves.length > 0) {
+        const braves = bravesOf(view.players[ownerPid], inst).filter((b) => !suppressBraveIds?.has(b.instanceId))
+        const canManipulateBrave = isMine && myTurn && view.phase === "main" && !view.battle && view.pendingChoice === null
+        if (braves.length >= 3) {
+            // 3つ以上合体：1枚の札にまとめてカードの幅に収め、隣のカードに重ねない（#985）。
+            // 中身の一覧と分離・交換は PC はツールチップ、スマホは下の欄（cardDock）に出す
+            el.classList.add("has-brave-stack")
+            const uniqueColors = DISPLAY_ORDER.filter((c) => braves.some((b) => master(b.cardId).colors.includes(c)))
+            const entries: BraveStackEntry[] = braves.map((brave) => {
+                const bm = master(brave.cardId)
+                const entry: BraveStackEntry = {
+                    instanceId: brave.instanceId,
+                    cardId: brave.cardId,
+                    name: bm.name,
+                    colors: DISPLAY_ORDER.filter((c) => bm.colors.includes(c)),
+                }
+                if (canManipulateBrave) {
+                    if (canDetachBrave(view, view.you, brave.instanceId)) {
+                        const need = minLevelCores(bm)
+                        const detachBtn = document.createElement("button")
+                        detachBtn.className = "detach-badge"
+                        detachBtn.dataset.detach = brave.instanceId
+                        detachBtn.textContent = "分離"
+                        detachBtn.title = `分離してスピリット状態にする（コア${need}個が必要）`
+                        entry.detachBtn = detachBtn
+                    }
+                    if (braveExchangeTargets(view, view.you, brave.instanceId).length > 0) {
+                        const exBtn = document.createElement("button")
+                        exBtn.className = "detach-badge exchange-badge"
+                        exBtn.dataset.exchange = brave.instanceId
+                        exBtn.textContent = "交換"
+                        exBtn.title = "別のスピリットに合体させ直す（コアは動かない）"
+                        entry.exchangeBtn = exBtn
+                    }
+                }
+                return entry
+            })
+            braveStacks.set(el, entries)
+
+            const badge = document.createElement("div")
+            badge.className = "brave-stack-badge"
+            badge.dataset.count = String(braves.length)
+            badge.dataset.colors = String(uniqueColors.length)
+            badge.title = `合体ブレイヴ×${braves.length}: ${entries.map((e) => e.name).join(" / ")}`
+            const dots = document.createElement("span")
+            dots.className = "brave-stack-dots"
+            for (const c of uniqueColors) {
+                const dot = document.createElement("span")
+                dot.className = `brave-color-dot bg-dot-${c}`
+                dots.appendChild(dot)
+            }
+            const label = document.createElement("span")
+            label.className = "brave-stack-label"
+            label.textContent = "ブレイヴ"
+            const count = document.createElement("span")
+            count.className = "brave-stack-count"
+            count.textContent = `×${braves.length}`
+            badge.append(dots, label, count)
+            el.appendChild(badge)
+        } else if (braves.length > 0) {
             // ホストの**右へ半分ずらして重ねる**（BRAVE.md §6.4。実物の合体の見た目に寄せる）。
             // ずらしたぶんの幅は has-brave の margin-right で確保する（隣のカードと重ならないように）
             el.classList.add("has-brave")
@@ -253,16 +549,28 @@ export function fieldCardEl(
                     if (art.complete && art.naturalWidth > 0) row.classList.add("has-brave-art")
                     row.appendChild(art)
                 }
-                row.title = `合体中: ${braveName}`
-                // メインステップの任意分離（§6.4）。自分のブレイヴだけ、自分のメインステップに出す
-                if (isMine && myTurn && view.phase === "main" && !view.battle && view.pendingChoice === null) {
-                    const need = minLevelCores(master(brave.cardId))
-                    const btn = document.createElement("button")
-                    btn.className = "detach-badge"
-                    btn.dataset.detach = brave.instanceId
-                    btn.textContent = "分離"
-                    btn.title = `分離してスピリット状態にする（コア${need}個が必要）`
-                    offer(el, btn, (b) => row.appendChild(b), braveName)
+                const slot = (inst.braveRefs ?? []).find((r) => r.instanceId === brave.instanceId)?.slot
+                if (slot === "left" || slot === "right") {
+                    row.dataset.braveSlot = slot
+                    box.classList.add("has-imajin-single")
+                    if (slot === "right") el.classList.add("has-brave-left")
+                    const slotLabel = document.createElement("span")
+                    slotLabel.className = "imajin-slot-label"
+                    slotLabel.textContent = slot === "left" ? "左" : "右"
+                    row.appendChild(slotLabel)
+                }
+                row.title = slot === "left" ? `左合体中: ${braveName}` : slot === "right" ? `右合体中: ${braveName}` : `合体中: ${braveName}`
+                // メインステップの任意分離（§6.4）。自分のブレイヴだけ、自分のメインステップに出す（判定はサーバーと共有）
+                if (canManipulateBrave) {
+                    if (canDetachBrave(view, view.you, brave.instanceId)) {
+                        const need = minLevelCores(master(brave.cardId))
+                        const btn = document.createElement("button")
+                        btn.className = "detach-badge"
+                        btn.dataset.detach = brave.instanceId
+                        btn.textContent = "分離"
+                        btn.title = `分離してスピリット状態にする（コア${need}個が必要）`
+                        offer(el, btn, (b) => row.appendChild(b), braveName)
+                    }
                     if (braveExchangeTargets(view, view.you, brave.instanceId).length > 0) {
                         const ex = document.createElement("button")
                         ex.className = "detach-badge exchange-badge"
@@ -270,6 +578,15 @@ export function fieldCardEl(
                         ex.textContent = "交換"
                         ex.title = "別のスピリットに合体させ直す（コアは動かない）"
                         offer(el, ex, (b) => row.appendChild(b), braveName)
+                    }
+                    const swapSlot = imajinSwapTargetSlot(view, view.you, brave.instanceId)
+                    if (swapSlot !== null) {
+                        const swap = document.createElement("button")
+                        swap.className = "detach-badge swap-slot-badge"
+                        swap.dataset.swapImajin = brave.instanceId
+                        swap.textContent = swapSlot === "left" ? "左へ" : "右へ"
+                        swap.title = `異魔神ブレイヴを${swapSlot === "left" ? "左" : "右"}合体に入れ替える（コアは動かない）`
+                        offer(el, swap, (b) => row.appendChild(b), braveName)
                     }
                 }
                 box.appendChild(row)
@@ -310,7 +627,7 @@ export function fieldCardEl(
         el.appendChild(badge)
     }
 
-    // スピリットの下に裏向きで置いたカード（BS19-X02）。相手には枚数（underCount）だけ届く
+    // 下に裏向きで置いたカード。枚数（underCount）だけ届く
     const under = inst.underCards?.length ?? inst.underCount ?? 0
     if (under > 0) {
         const badge = cornerBadge(`下 ${under}枚`, "#37474f")
@@ -333,7 +650,7 @@ export function fieldCardEl(
     const stats = document.createElement("div")
     stats.className = "stats"
     const lvEl = document.createElement("span")
-    lvEl.className = "stat-lv"
+    lvEl.className = `stat-lv lv-color-${level}`
     lvEl.textContent = `Lv${level}`
     stats.appendChild(lvEl)
     if (!isNexus) {
@@ -353,7 +670,6 @@ export function fieldCardEl(
 
     const cores = document.createElement("div")
     cores.className = "cores"
-    // [ソウルコア]が載っている個体には画像バッジ（soulcore.png）で示すため、コア数値は通常コアのみ（2026-10-06 ユーザー確認）
     const soulOnThis =
         view.players[ownerPid].soulCore?.zone === "instance" &&
         view.players[ownerPid].soulCore.instanceId === inst.instanceId
@@ -364,7 +680,7 @@ export function fieldCardEl(
     cores.append(coreIcon(), labelEl("コア "), `${inst.cores}${afterPay !== inst.cores ? `→${afterPay}` : ""}`)
     overlay.appendChild(cores)
     el.appendChild(overlay)
-    // [ソウルコア]が載っている個体には画像バッジを重ねる（公開情報。docs/design/SOULCORE.md）
+    // §8.4：数字は合計（ソウルコア込み）。印はカードに重ねるこの1つだけにする（数字の横にも添えると2個載っているように見えた。2026-12-13 ユーザー決定）
     if (soulOnThis) {
         const soulBadge = document.createElement("div")
         soulBadge.className = "soul-core-badge"
@@ -375,27 +691,63 @@ export function fieldCardEl(
     const symbolsDiv = document.createElement("div")
     symbolsDiv.className = "symbols"
     const symbols = instanceSymbolUnits(inst)
-    // 極は色ではないので instanceSymbolUnits に出ない。元のシンボルのぶんだけ極の印を先に並べる
-    const ultimateMarks = inst.colorless ? 0 : m.symbol.filter((s) => s === "ultimate").length
-    for (let i = 0; i < ultimateMarks; i++) {
-        const mark = document.createElement("span")
-        mark.className = "sym-icon bg-ultimate"
-        mark.dataset.colorLabel = ""
-        mark.title = "極シンボル"
-        symbolsDiv.appendChild(mark)
+    // 極は色ではないので instanceSymbolUnits に出ない。元のシンボルのぶんだけ極の印を先に並べる（置き換え中は色シンボルとして出るので 0）
+    const ultimateMarks = inst.colorless || effectiveColorOverride(inst) !== undefined ? 0 : m.symbol.filter((s) => s === "ultimate").length
+    const totalSymbols = ultimateMarks + symbols.length
+    // シンボル2つ以上は列が左へ伸びてコア数・Lv・BP に被るので、下部に余白を空ける（#1283。CSS の .has-multi-symbols）
+    if (totalSymbols >= 2) el.classList.add("has-multi-symbols")
+    if (totalSymbols >= 5) {
+        // シンボルが5つ以上は「シンボル×数」にまとめてカードの幅に収める（#985）
+        el.classList.add("has-compact-symbols")
+        symbolsDiv.classList.add("symbols-compact")
+        const symColors = displayOrder([...new Set(symbols.flat())])
+        if (symColors.length > 0) {
+            symbolsDiv.appendChild(symbolIcon(symColors))
+        } else {
+            const mark = document.createElement("span")
+            mark.className = "sym-icon bg-ultimate"
+            mark.dataset.colorLabel = ""
+            symbolsDiv.appendChild(mark)
+        }
+        const countEl = document.createElement("span")
+        countEl.className = "sym-count"
+        countEl.textContent = `×${totalSymbols}`
+        symbolsDiv.appendChild(countEl)
+        const parts: string[] = []
+        if (ultimateMarks > 0) parts.push(`極${ultimateMarks}`)
+        for (const c of DISPLAY_ORDER) {
+            const n = symbols.filter((u) => u.includes(c)).length
+            if (n > 0) parts.push(`${COLOR_LABELS[c]}${n}`)
+        }
+        symbolsDiv.title = `シンボル×${totalSymbols}${parts.length > 0 ? `（${parts.join("・")}）` : ""}`
+    } else {
+        for (let i = 0; i < ultimateMarks; i++) {
+            const mark = document.createElement("span")
+            mark.className = "sym-icon bg-ultimate"
+            mark.dataset.colorLabel = ""
+            mark.title = "極シンボル"
+            symbolsDiv.appendChild(mark)
+        }
+        if (totalSymbols === 0) {
+            symbolsDiv.textContent = "無"
+            symbolsDiv.style.color = "var(--text-muted)"
+            symbolsDiv.style.fontSize = "10px"
+        }
+        symbols.forEach((colors) => symbolsDiv.appendChild(symbolIcon(displayOrder(colors))))
     }
-    if (symbols.length === 0 && ultimateMarks === 0) {
-        symbolsDiv.textContent = "無"
-        symbolsDiv.style.color = "var(--text-muted)"
-        symbolsDiv.style.fontSize = "10px"
-    }
-    symbols.forEach((colors) => symbolsDiv.appendChild(symbolIcon(displayOrder(colors))))
     el.appendChild(symbolsDiv)
 
 
 
     if (view.battle?.attackerInstanceId === inst.instanceId) {
         el.classList.add("attacker-mark")
+    }
+    if (!view.battle?.blockerInstanceId && view.battle?.designatedBlockerIds?.includes(inst.instanceId)) {
+        el.classList.add("designated-blocker")
+        const badge = document.createElement("div")
+        badge.className = "designated-blocker-badge"
+        badge.textContent = "ブロック指定"
+        el.appendChild(badge)
     }
 
     // 効果解決中の選択待ち（自分宛）：候補なら最優先でハイライトし、他の操作モードは無視する。
@@ -432,20 +784,86 @@ export function fieldCardEl(
         }
         if (view.pendingChoice.candidates.includes(inst.instanceId)) {
             el.classList.add("targetable", "clickable")
-            // トグル選択（予算内で好きなだけ破壊する）で、いま選ばれているもの。
-            // 候補のまま残っているので、もう一度押すと選択が外れる
-            if (view.pendingChoice.selectedIds?.includes(inst.instanceId)) {
-                el.classList.add("choice-selected")
+        }
+        // コア取り除き spread：ここから取った数（＋ドックでためた予定）を残りの数で出す（#927）。
+        // スマホではコアの行の中に「→残り」を並べる（#928 レビュー 17:03）。「◆2 −1」だと
+        // カード幅 38px に入りきらず右下の色シンボルに当たり、予定の暗い黄土色も背景に沈んだ。
+        // 「→1」は文字数が少なくシンボルに当たらない。カードの外に出さないので隣や下の
+        // カードに隠れない。PC は従来どおり cardActions のバッジ
+        const spread = view.pendingChoice.coreSpread
+        if (spread) {
+            const pickedN = spread.picked.find((p) => p.id === inst.instanceId)?.count ?? 0
+            const plannedN = plannedOf(ui, view.pendingChoice, inst.instanceId)
+            if (pickedN + plannedN > 0) {
+                if (mobile.matches) {
+                    const delta = document.createElement("span")
+                    delta.className = "spread-core-delta" + (plannedN > 0 ? " planned" : "")
+                    delta.textContent = `→${inst.cores - (pickedN + plannedN)}`
+                    cores.appendChild(delta)
+                } else {
+                    const badge = document.createElement("div")
+                    badge.className = "pay-badge spread-badge" + (plannedN > 0 ? " planned" : "")
+                    badge.textContent = `−${pickedN + plannedN}`
+                    cardActions(el).appendChild(badge)
+                }
+                if (pickedN > 0) el.classList.add("spread-picked")
             }
+        }
+        // トグル選択・複数順次選択（pickTargets）で、いま選ばれているもの。
+        // 順次選択では選択済みを candidates から外すため、candidates の外で判定する
+        if (view.pendingChoice.selectedIds?.includes(inst.instanceId)) {
+            el.classList.add("choice-selected")
+            const badge = document.createElement("div")
+            badge.className = "choice-selected-badge"
+            badge.textContent = "✓"
+            badge.setAttribute("aria-label", "選択中")
+            el.appendChild(badge)
+        }
+        if (view.pendingChoice.renjinSecondBlocker?.firstBlockerInstanceId === inst.instanceId) {
+            el.classList.add("choice-selected")
+            const badge = document.createElement("div")
+            badge.className = "designated-blocker-badge"
+            badge.textContent = "1体目"
+            el.appendChild(badge)
+        }
+        if (view.pendingChoice.blockerDesignate?.pickedIds.includes(inst.instanceId)) {
+            el.classList.add("choice-selected")
+            const badge = document.createElement("div")
+            badge.className = "designated-blocker-badge"
+            badge.textContent = "指定済"
+            el.appendChild(badge)
         }
         return el
     }
 
     if (isNexus) {
+        // コア取り除き spread：ここから取った数（＋ドックでためた予定）を残りの数で出す（#927）。
+        // スピリットと同じ見た目（→残り）で、リザーブ／トラッシュの印とそろえる（#928 方針変更）。
+        // スマホではコアの行の中に「→残り」を並べる（#928 レビュー 17:03）。カードの外に出さない。
+        // PC は従来どおり cardActions のバッジ
+        if (view.pendingChoice?.coreSpread && view.pendingChoice.pid === view.you && !payingForChoice) {
+            const spread = view.pendingChoice.coreSpread
+            const pickedN = spread.picked.find((p) => p.id === inst.instanceId)?.count ?? 0
+            const plannedN = plannedOf(ui, view.pendingChoice, inst.instanceId)
+            if (pickedN + plannedN > 0) {
+                if (mobile.matches) {
+                    const delta = document.createElement("span")
+                    delta.className = "spread-core-delta" + (plannedN > 0 ? " planned" : "")
+                    delta.textContent = `→${inst.cores - (pickedN + plannedN)}`
+                    cores.appendChild(delta)
+                } else {
+                    const badge = document.createElement("div")
+                    badge.className = "pay-badge spread-badge" + (plannedN > 0 ? " planned" : "")
+                    badge.textContent = `−${pickedN + plannedN}`
+                    cardActions(el).appendChild(badge)
+                }
+                if (pickedN > 0) el.classList.add("spread-picked")
+            }
+        }
         // ネクサスの起動能力（BS11-067 白き楯の長城Lv2＝コアを払ってバトル終了）。
-        // 判定はスピリットと同じ共有層（activatableAbility）に任せる
+        // 判定はスピリットと同じ共有層（activatableAbilities）に任せる
         if (isMine) {
-            const nexusActivatable = activatableAbility(view, view.you, inst)
+            const nexusActivatable = activatableAbilities(view, view.you, inst)[0]
             if (nexusActivatable) {
                 const badge = document.createElement("button")
                 badge.className = "activate-badge"
@@ -458,46 +876,47 @@ export function fieldCardEl(
         }
         // 支払いモード中：自分のネクサス上のコアも支払いに割り当てられる
         if (isMine && ui.paying !== null) {
-            const assigned = ui.paying.assigned[inst.instanceId] ?? 0
-            const soulPayHere = ui.paying.soulPayInstanceId === inst.instanceId
+            const split = paySourceSplitOf(ui.paying, inst.instanceId)
             // 案B-inside: coresには[ソウルコア]が含まれる。[ソウルコア]は専用ボタンで支払うため、
             // クリック割り当ての上限は通常コア数にする（2026-10-06）
-            const normals = spendableNormals(view, inst)
-            if (assigned > 0 || soulPayHere) {
+            const normals = Math.min(spendableNormals(view, inst), usableOn(view, ui.paying, inst))
+            if (split.normal > 0 || split.soul > 0) {
                 const badge = document.createElement("div")
                 badge.className = "pay-badge"
-                badge.textContent = soulPayHere ? `支払${assigned}＋魂` : `支払${assigned}`
+                badge.innerHTML =
+                    split.soul > 0
+                        ? split.normal > 0
+                            ? `−${split.normal}＋<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">`
+                            : `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">−1`
+                        : `−${split.normal}`
                 cardActions(el).appendChild(badge)
             }
-            if (assigned < normals) {
+            if (split.normal < normals) {
                 el.classList.add("targetable", "clickable")
             }
-            // [ソウルコア]が載っているときは[ソウルコア]の使い方を選ぶ専用ボタンを出す（2026-10-06）。
-            // クリックで 使わない→コスト→維持コア→使わない のサイクル
-            if (soulOnThis && ui.paying.forDetachBraveInstanceId === undefined && ui.paying.forBraveKeep === undefined) {
+            const soulPayHere = split.soul > 0
+            // §8.4：ソウルコアは通常のコアとは別の札として出し、この段で支払い元として選べるときだけ表示する
+            const stage = ui.paying.step
+            const canSelectSoul =
+                stage !== undefined
+                    ? soulCoreSelectableOn(view, ui.paying, inst.instanceId)
+                    : soulOnThis && ui.paying.forDetachBraveInstanceId === undefined && ui.paying.forBraveKeep === undefined && (soulPayHere || soulCoreRemovableOn(view, ui.paying, inst.instanceId))
+            if (canSelectSoul) {
                 const soulBtn = document.createElement("button")
                 soulBtn.className = "soul-pay-badge"
                 soulBtn.dataset.soulpay = inst.instanceId
                 const payMode = soulPayHere ? (ui.paying.soulPayMode ?? "cost") : "none"
-                const placesCores =
-                    ui.paying.braveTargetInstanceId === undefined &&
-                    payingCardId(view, ui.paying) !== undefined &&
-                    master(payingCardId(view, ui.paying)!).type !== "magic"
                 if (payMode === "cost") {
                     soulBtn.classList.add("active")
-                    soulBtn.title = "この個体の[ソウルコア]をコスト支払いに使う（→トラッシュ）"
-                    soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">コスト`
+                    soulBtn.title = "この個体の[ソウルコア]をコスト支払いに使う（クリックで解除）"
+                    soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">使う`
                 } else if (payMode === "maintain") {
                     soulBtn.classList.add("active", "maintain")
-                    soulBtn.title = "この個体の[ソウルコア]を維持コアとして場のカードに置く"
-                    soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">維持`
+                    soulBtn.title = "この個体の[ソウルコア]を置くコアに使う（クリックで解除）"
+                    soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">置く`
                 } else {
-                    soulBtn.title = "この個体の[ソウルコア]を支払いに使う（クリックで切り替え）"
+                    soulBtn.title = "この個体の[ソウルコア]を支払いに使う（クリックで選択）"
                     soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">使わない`
-                }
-                if (payMode === "none" && !placesCores) {
-                    // コアを置かない支払い（マジック等）では維持コアの選択肢が無いことを明記
-                    soulBtn.title = "この個体の[ソウルコア]をコスト支払いに使う"
                 }
                 el.appendChild(soulBtn)
             }
@@ -509,7 +928,10 @@ export function fieldCardEl(
         // クリップされないラッパーの直下へ、カードと**兄弟**として置く
         if (isMine && myMainFree && !view.pendingChoice) {
             const levelsToUse = inst.asSpiritThisTurn?.levels ?? m.levels
-            const btns = coreButtonsEl(inst.instanceId, inst.cores, levelsToUse)
+            const btns = coreButtonsEl(inst.instanceId, inst.cores, levelsToUse, {
+                soulHere: soulOnThis,
+                soulInReserve: view.players[view.you].soulCore?.zone === "reserve",
+            })
             if (mobile.matches) {
                 offerCoreButtons(el, btns, () => {})
                 return el
@@ -545,46 +967,47 @@ export function fieldCardEl(
         // 支払いモード中：割り当て済みコア数をバッジ表示し、割り当て可能なら強調表示のみ行う
         // （他の操作（コア移動・アタック・覚醒等）と競合しないよう、ここで処理を打ち切る）
         if (ui.paying !== null) {
-            const assigned = ui.paying.assigned[inst.instanceId] ?? 0
-            const soulPayHere = ui.paying.soulPayInstanceId === inst.instanceId
+            const split = paySourceSplitOf(ui.paying, inst.instanceId)
             // 案B-inside: coresには[ソウルコア]が含まれる。[ソウルコア]は専用ボタンで支払うため、
             // クリック割り当ての上限は通常コア数にする（2026-10-06）
-            const normals = spendableNormals(view, inst)
-            if (assigned > 0 || soulPayHere) {
+            const normals = Math.min(spendableNormals(view, inst), usableOn(view, ui.paying, inst))
+            if (split.normal > 0 || split.soul > 0) {
                 const badge = document.createElement("div")
                 badge.className = "pay-badge"
-                badge.textContent = soulPayHere ? `支払${assigned}＋魂` : `支払${assigned}`
+                badge.innerHTML =
+                    split.soul > 0
+                        ? split.normal > 0
+                            ? `−${split.normal}＋<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">`
+                            : `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">−1`
+                        : `−${split.normal}`
                 cardActions(el).appendChild(badge)
             }
-            if (assigned < normals) {
+            if (split.normal < normals) {
                 el.classList.add("targetable", "clickable")
             }
-            // [ソウルコア]が載っているときは[ソウルコア]の使い方を選ぶ専用ボタンを出す（2026-10-06）。
-            // クリックで 使わない→コスト→維持コア→使わない のサイクル
-            if (soulOnThis && ui.paying.forDetachBraveInstanceId === undefined && ui.paying.forBraveKeep === undefined) {
+            const soulPayHere = split.soul > 0
+            // §8.4：ソウルコアは通常のコアとは別の札として出し、この段で支払い元として選べるときだけ表示する
+            const stage = ui.paying.step
+            const canSelectSoul =
+                stage !== undefined
+                    ? soulCoreSelectableOn(view, ui.paying, inst.instanceId)
+                    : soulOnThis && ui.paying.forDetachBraveInstanceId === undefined && ui.paying.forBraveKeep === undefined && (soulPayHere || soulCoreRemovableOn(view, ui.paying, inst.instanceId))
+            if (canSelectSoul) {
                 const soulBtn = document.createElement("button")
                 soulBtn.className = "soul-pay-badge"
                 soulBtn.dataset.soulpay = inst.instanceId
                 const payMode = soulPayHere ? (ui.paying.soulPayMode ?? "cost") : "none"
-                const placesCores =
-                    ui.paying.braveTargetInstanceId === undefined &&
-                    payingCardId(view, ui.paying) !== undefined &&
-                    master(payingCardId(view, ui.paying)!).type !== "magic"
                 if (payMode === "cost") {
                     soulBtn.classList.add("active")
-                    soulBtn.title = "この個体の[ソウルコア]をコスト支払いに使う（→トラッシュ）"
-                    soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">コスト`
+                    soulBtn.title = "この個体の[ソウルコア]をコスト支払いに使う（クリックで解除）"
+                    soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">使う`
                 } else if (payMode === "maintain") {
                     soulBtn.classList.add("active", "maintain")
-                    soulBtn.title = "この個体の[ソウルコア]を維持コアとして場のカードに置く"
-                    soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">維持`
+                    soulBtn.title = "この個体の[ソウルコア]を置くコアに使う（クリックで解除）"
+                    soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">置く`
                 } else {
-                    soulBtn.title = "この個体の[ソウルコア]を支払いに使う（クリックで切り替え）"
+                    soulBtn.title = "この個体の[ソウルコア]を支払いに使う（クリックで選択）"
                     soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">使わない`
-                }
-                if (payMode === "none" && !placesCores) {
-                    // コアを置かない支払い（マジック等）では維持コアの選択肢が無いことを明記
-                    soulBtn.title = "この個体の[ソウルコア]をコスト支払いに使う"
                 }
                 el.appendChild(soulBtn)
             }
@@ -642,9 +1065,11 @@ export function fieldCardEl(
             el.classList.add("brave-dest", "clickable")
         }
         // 起動能力（フラッシュ中のバトル／自分のメインステップで任意発動）：バッジのクリックで発動。
-        // 出す条件は共有層の activatableAbility が一手に判定する（サーバーの受理条件と同じ実装）
-        const activatable = activatableAbility(view, view.you, inst)
-        if (activatable) {
+        // 出す条件は共有層の activatableAbilities が一手に判定する（サーバーの受理条件と同じ実装）。
+        // 複数発動可能なら（合体ブレイヴのぶん＋ホスト自身のぶん）、押してから選ばせる（#772）
+        const abilities = activatableAbilities(view, view.you, inst)
+        if (abilities.length === 1) {
+            const activatable = abilities[0]!
             const badge = document.createElement("button")
             badge.className = "activate-badge"
             // 【合体時】の起動能力はブレイヴが持つので、起動対象はそのブレイヴの instanceId になる
@@ -653,12 +1078,18 @@ export function fieldCardEl(
             badge.textContent = "起動"
             badge.title = activatable.costLabel
             offer(el, badge, (b) => cardActions(el).appendChild(b))
+        } else if (abilities.length >= 2) {
+            const badge = document.createElement("button")
+            badge.className = "activate-badge"
+            badge.dataset.activateChoice = inst.instanceId
+            badge.textContent = "起動"
+            badge.title = "発動できる効果が複数あります。クリックして選ぶ"
+            offer(el, badge, (b) => cardActions(el).appendChild(b))
         }
-        // フィールド全体制約（魔帝の墓標）：コア1個しか置いていないスピリットはアタック/ブロック不可
-        const singleCoreLocked =
-            inst.cores === 1 && hasGlobalConstraint(view, "singleCoreCantAct")
-        // このスピリットはアタックできない（カイザレオン大帝Lv1）
-        const cantAttack = activeConstraints(view, ownerPid, inst).some((c) => c.type === "cantAttack")
+        // フィールド全体制約（魔帝の墓標）：コア1個しか置いていないスピリット／アルティメットはアタック/ブロック不可（装甲判定込み）
+        const singleCoreLocked = instSingleCoreCantAct(view, ownerPid, inst)
+        // このスピリットはアタックできない（カイザレオン大帝Lv1・スピリット状態の異魔神ブレイヴ。サーバー validateAttack と共有）
+        const cantAttack = instCantAttack(view, ownerPid, inst)
         // このターンの間だけの全体制約（ヘビィゲート）：コストがmaxCost以下のスピリットはアタック/ブロック不可
         // フィールド全体制約（BS05白夜の虚空／青嵐の虚空／BS02グレートウォール）：コスト条件に合うスピリットはアタック/ブロック不可
         // （道化師クランの付与コストも考慮する instCostCantAct を使う）
@@ -678,15 +1109,20 @@ export function fieldCardEl(
             el.classList.add("clickable", "usable")
         }
         // ブロック可能（cantBlock / cantBlockLowerBp / unblockableBy / singleCoreCantAct の制約を反映）。
-        // 疲労状態でも canBlockWhileRested（BS06計画された場外乱闘）を持てばブロックできるため、
-        // isRestedでの早期除外はせず canBlockAttacker（shared/block.canBlock）にまとめて判定させる
-        if (
+        // BS31-004-1 でブロッカーが指定されているときは、指定個体だけがブロック可能（疲労・アルティメット可）で、
+        // それ以外はブロック不可として暗く見せる
+        const designated = canDefend && !view.battle?.blockerInstanceId ? activeDesignatedBlockerIds(view, ownerPid) : []
+        const isDesignated = designated.includes(inst.instanceId)
+        if (designated.length > 0 && !isDesignated) {
+            el.classList.add("block-locked")
+        } else if (
             canDefend &&
             !view.battle?.blockerInstanceId &&
             !singleCoreLocked &&
             !costLocked &&
             level >= 1 &&
-            (!attacker || canBlockAttacker(view, ownerPid, inst, view.turnPlayer, attacker))
+            (m.type !== "ultimate" || isDesignated) &&
+            (!attacker || canBlockAttacker(view, ownerPid, inst, view.turnPlayer, attacker, isDesignated ? { ignoreRested: true } : undefined))
         ) {
             el.classList.add("clickable", "usable")
         }
@@ -707,7 +1143,8 @@ export function fieldCardEl(
             const btn = document.createElement("button")
             btn.className = "soul-swap-badge"
             btn.dataset.soulswap = inst.instanceId
-            btn.textContent = "魂交換"
+            btn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="">⇄交換`
+            btn.setAttribute("aria-label", "魂交換")
             btn.title = "この個体の[ソウルコア]と、他の個体の通常コア1個を同時に交換する"
             offer(el, btn, (b) => el.appendChild(b))
         }

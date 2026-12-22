@@ -1,0 +1,565 @@
+[
+ {
+  "cardId": "BS31-061",
+  "name": "緑鳥童子",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 0,
+  "reduction": [],
+  "family": [
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\n自分の手札にあるカード名に「明王」を含むスピリットカード1枚を召喚できる。\nこのスピリットに[ソウルコア]が置かれているとき、そのスピリットカードの軽減すべてを満たしたものとして扱う。",
+  "effects": [
+   {
+    "id": "BS31-061-e1",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     1,
+     2
+    ],
+    "condition": {
+     "selfDestroyedByOpponent": true
+    },
+    "optional": true,
+    "action": {
+     "type": "if",
+     "cond": {
+      "selfHasSoulCore": true
+     },
+     "then": {
+      "type": "summon",
+      "from": "hand",
+      "payCost": true,
+      "fullReduction": true,
+      "nameIncludes": "明王"
+     },
+     "else": {
+      "type": "summon",
+      "from": "hand",
+      "payCost": true,
+      "nameIncludes": "明王"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-062",
+  "name": "仏師パググ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 1,
+  "reduction": [
+   "blue"
+  ],
+  "family": [
+   "創手"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットに[ソウルコア]が置かれている間、自分の手札にあるカード名に「明王」/「童子」と入っているスピリットカードを召喚するとき、このスピリットに青のシンボル1つを追加する。",
+  "effects": [
+   {
+    "id": "BS31-062-e1",
+    "kind": "symbolWhenSummoning",
+    "levels": [
+     1,
+     2
+    ],
+    "color": "blue",
+    "count": 1,
+    "condition": {
+     "selfHasSoulCore": true
+    },
+    "fromHandOnly": true,
+    "pick": {
+     "cardType": "spirit",
+     "nameIncludes": [
+      "明王",
+      "童子"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-063",
+  "name": "カニコング",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 2,
+  "reduction": [
+   "blue",
+   "green"
+  ],
+  "family": [
+   "異合",
+   "遊精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは緑としても扱う。\nLv2･Lv3\nこのスピリットに[ソウルコア]が置かれている間、自分の手札は相手の効果を受けず、相手は、系統：「殻人」/「異合」を持つ自分のスピリットすべてのコアを取り除くことができない。",
+  "effects": [
+   {
+    "id": "BS31-063-e1",
+    "kind": "colorAs",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "colors": [
+     "green"
+    ]
+   },
+   {
+    "id": "BS31-063-e2",
+    "kind": "globalConstraint",
+    "levels": [
+     2,
+     3
+    ],
+    "condition": {
+     "selfHasSoulCore": true
+    },
+    "constraint": {
+     "type": "handImmuneForPid",
+     "includeNexus": true
+    }
+   },
+   {
+    "id": "BS31-063-e3",
+    "kind": "globalConstraint",
+    "levels": [
+     2,
+     3
+    ],
+    "condition": {
+     "selfHasSoulCore": true
+    },
+    "constraint": {
+     "type": "coresProtected",
+     "side": "own",
+     "by": "opponent",
+     "filter": {
+      "family": [
+       "殻人",
+       "異合"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-064",
+  "name": "青海童子",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue"
+  ],
+  "family": [
+   "家臣",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【粉砕】『このスピリットのアタック時』\n相手のデッキを上から、このスピリットのLvと同じ枚数破棄する。",
+  "effects": [
+   {
+    "id": "BS31-064-e1",
+    "kind": "keyword",
+    "keyword": "funsai",
+    "levels": [
+     1,
+     2,
+     3
+    ]
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-065",
+  "name": "白空童子",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "家臣",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\nカード名に「明王」/「童子」と入っている自分のスピリットが相手の効果で破壊されたとき、相手のデッキを上から3枚破棄できる。\nそうしたとき、そのスピリットは疲労状態でフィールドに残る。",
+  "effects": [
+   {
+    "id": "BS31-065-e1",
+    "kind": "reviveOnDestroy",
+    "levels": [
+     1,
+     2
+    ],
+    "scope": "ownAll",
+    "reviveGroupAll": true,
+    "filter": {
+     "nameContains": [
+      "明王",
+      "童子"
+     ]
+    },
+    "when": {
+     "byOpponentEffect": true
+    },
+    "revived": {
+     "rested": true
+    },
+    "optional": true,
+    "cost": {
+     "opponentMillCount": 3
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-066",
+  "name": "ヤリスキッド",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 14000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "",
+  "effects": []
+ },
+ {
+  "cardId": "BS31-067",
+  "name": "赤剣明王",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "家臣",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\nコスト4以下の相手のスピリット/アルティメットすべての効果は発揮しない。\nLv2･Lv3『このスピリットのアタック時』\n相手のデッキを上から3枚破棄する。\nこの効果でマジックカードが破棄されたとき、コスト5以下の相手のスピリット/アルティメット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BS31-067-e1",
+    "kind": "spiritEffectsDisabledGrant",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "target": "opponentAll",
+    "filter": {
+     "cost": {
+      "max": 4
+     },
+     "kinds": [
+      "spirit",
+      "ultimate"
+     ]
+    },
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    }
+   },
+   {
+    "id": "BS31-067-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "discard",
+       "from": "deck",
+       "side": "opponent",
+       "count": 3
+      },
+      {
+       "type": "if",
+       "cond": {
+        "last": {
+         "cardType": "magic"
+        }
+       },
+       "then": {
+        "type": "destroy",
+        "count": 1,
+        "filter": {
+         "cost": {
+          "max": 5
+         },
+         "kinds": [
+          "spirit",
+          "ultimate"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-068",
+  "name": "智水明王",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "家臣",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットに[ソウルコア]が置かれている間、カード名に「明王」/「童子」と入っている自分のスピリットすべてをBP+4000する。\nLv2･Lv3『自分のアタックステップ』\n自分の「相手へのデッキ破棄効果」でマジックカードが破棄されたとき、ボイドからコア1個を自分のスピリットに置く。",
+  "effects": [
+   {
+    "id": "BS31-068-e1",
+    "kind": "aura",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "nameContains": [
+       "明王",
+       "童子"
+      ]
+     },
+     "amount": 4000,
+     "condition": {
+      "selfHasSoulCore": true
+     }
+    }
+   },
+   {
+    "id": "BS31-068-e2",
+    "kind": "fieldEvent",
+    "event": "opponentDeckMilled",
+    "levels": [
+     2,
+     3
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "byOwnEffectOnly": true,
+    "milledPick": {
+     "cardType": "magic"
+    },
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "count": 1
+    }
+   }
+  ]
+ }
+]

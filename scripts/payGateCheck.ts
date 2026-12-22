@@ -20,24 +20,36 @@ const GATE_KINDS = new Set([
     "deckMillNegate",
     "targetNegateByHandDiscard",
     "exhaustPreventByPay",
+    "coreFloorByPay",
+    "vanishSaveByPay",
     "nexusCostMillPay",
     "battleSwapSummon",
     "altSummonFromHand",
     "summonCostHandDiscardPay",
     "fushiFreeByExhaust",
+    "kagemushaFreeByExhaust", // kagemusha.ts（stage:"freePay"）が召喚時にネクサスを疲労させて無償召喚するかを必ず聞く（BS32-066）
     "magicNegatePayByNexusGrant",
     "payAssistByExhaust",
+    "summonPayByNexusExhaustGrant", // 疲労させるネクサスは召喚アクションで1つずつ指定する（0個でもよい。BS32-047）
     "summonPayOff", // 召喚アクションが破壊する個体を指定したときだけ使う（指定しなければ通常の召喚）
+    "trashReturnOnShoraiSummon", // keywords/shorai.ts が「コア1個をトラッシュに置いて手札に戻すか」を必ず聞く（コアが置けなければ聞かない）
+    "handDrawStepBonus", // stepTriggers.ts が pay（手札のこのカードの破棄）で解決するので、払うかの確認を必ず通る
+    "tegamotoLifeDamageGuard", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS37-049・055・CP03）
+    "lifeDamageDeckMillGuard", // tegamotoLifeGuard.ts がデッキ枚数不足なら聞かず、払えるときだけ確認を必ず出し、断れる（BS35-X04）
 ])
 // cost 欄があるときだけ関門になる kind
-const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActivated"])
+const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActivated", "drawDouble"]) // drawDouble の cost はドローの直前に「このネクサスを疲労させることで倍にするか」を必ず聞く（drawDiscard.ts。BS24-094）
 // キーワード（keyword エントリと handKeywordGrant の keyword）
-const GATE_KEYWORDS = new Set(["soku", "resshinsoku", "tensho", "hyoheki", "kyoshu"])
+const GATE_KEYWORDS = new Set(["soku", "soulSoku", "resshinsoku", "tensho", "hyoheki", "kyoshu", "shorai"]) // shorai は keywords/shorai.ts が「発動しますか？」を必ず出す（候補が無ければ聞かない）
 // 支払いを引数で持つ action の欄
 const GATE_PARAMS = ["payCost", "costDestroyOwnSpiritSameCost", "costSkipCoreStep", "costSkipDraw", "thenPay"]
 
 // 確認を出さないのが正しいもの・「ことで」がコストの意味でないもの
 const VERIFIED: Record<string, string> = {
+    "BS31-088": "2つ目の「ことで」は trashSummonGrant（トラッシュからの召喚の付与）で、払うかは summonFromTrash アクションを選んだ時点で決まる（F8。#1138）",
+    "BSC20-006": "「ことで」は flashSummonFromTrash（トラッシュにあるカード自身のフラッシュ召喚）で、払うかは summonFromTrash アクションを選んだ時点で決まる（N1。BS31-088 と同じ）",
+    "BSC18-039": "「ことで」は globalConstraint onstageReturnSubstitute で、払う時点で「ネクサスを疲労させて戻したものとして扱う／デッキの下に戻す」を必ず聞く（keywords/onstage.ts）。断れば通常の【オンステージ】",
+    "BSC23-X02": "「ことで」は globalConstraint onstageReturnSubstitute（restTarget:subject）で、払う時点で「このスピリットを疲労させて戻したものとして扱う／デッキの下に戻す」を必ず聞く（keywords/onstage.ts）。断れば通常の【オンステージ】",
     "GX25": "「ことで」はバースト側（冗談の効果で実装しない）にあり、実装済みのフラッシュ側には無い",
     "BS23-X05": "braveFreeSummonByCoreTrash は召喚時に「コアをトラッシュに置いて無償で召喚するか」を対話では必ず聞く（braveFreeSummon.ts）。断れば通常の召喚",
     "BS23-084": "疲労させるネクサスは召喚アクションで1つずつ指定する（0個でもよい）。指定した時点が確認",
@@ -48,8 +60,17 @@ const VERIFIED: Record<string, string> = {
     "BS22-024": "BS22-X03 と同じ（【分身】）",
     "BS23-022": "BS22-X03 と同じ（【分身】）",
     "BS23-025": "BS22-X03 と同じ（【分身】）",
+    "BS24-024": "BS22-X03 と同じ（【分身】の「置くことで」。【神速】の「ことで」は soku キーワードで関門を通る）",
+    "BS24-027": "BS22-X03 と同じ（【分身】）",
     "SJ13-25": "BS22-X03 と同じ（【分身】）",
     "BS17-043": "「ことで」は手札のバースト効果を使う操作（useHandBurstEffect）のコストの支払いそのもので、払うかは操作を選んだ時点で決まる",
+    "BS25-020": "BS22-X03 と同じ（【分身】の「置くことで」。bunshin アクションが枚数とコア個数の確認を出す）",
+    "BS29-017": "BS22-X03 と同じ（【分身】）",
+    "BS33-028": "BS22-X03 と同じ（【分身】）",
+    "BS33-030": "BS22-X03 と同じ（【分身】）",
+    "BSC24-024": "BS22-X03 と同じ（【分身】）",
+    "BS25-023": "「重ねることで」は bunshinStack アクションが「重ねますか？」の確認（断れる）を必ず出す。重ねる分身がいなければ聞かない",
+    "BS25-069": "uTriggerPlacedCostBonus の payUnderCard は uTrigger.ts の段1.5（placedPay）がヒット判定の前に「下のカード1枚を破棄しますか？」の確認（断れる）を札ごとに出す（Q22593）。下のカードが無ければ聞かない",
 }
 
 function countGates(node: unknown): number {
@@ -60,9 +81,15 @@ function countGates(node: unknown): number {
     if (typeof obj["type"] === "string" && GATE_TYPES.has(obj["type"])) n++
     // moveCards の pay（コストを支払う召喚・使用、フィールドのコアだけで払う配置）
     if (obj["type"] === "moveCards" && obj["pay"] !== undefined) n++
+    // globalConstraint bounceRedirect の cost（bounceRedirectChoice が確認を必ず出す）
+    if (obj["type"] === "bounceRedirect" && obj["cost"] !== undefined) n++
     if (typeof obj["kind"] === "string") {
         if (GATE_KINDS.has(obj["kind"])) n++
         if (GATE_KINDS_WITH_COST.has(obj["kind"]) && obj["cost"] !== undefined) n++
+        // summonConditionIgnore の requiresSoulCorePayment（BS34 側近衆6種）は召喚支払い時の soulCorePaymentError を必ず通る
+        if (obj["kind"] === "summonConditionIgnore" && obj["requiresSoulCorePayment"] === true) n++
+        // freeSummonFromHand の returnAttackerAsCost（BS34-XX02-1）は確認待ちで断れる
+        if (obj["kind"] === "freeSummonFromHand" && obj["returnAttackerAsCost"] === true) n++
     }
     if (typeof obj["keyword"] === "string" && GATE_KEYWORDS.has(obj["keyword"])) n++
     for (const k of GATE_PARAMS) if (obj[k] !== undefined) n++

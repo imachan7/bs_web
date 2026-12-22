@@ -23,6 +23,7 @@ export interface ActionCtx {
     sourceName: string
     srcColors: Color[] | undefined
     srcType: CardType | undefined
+    srcExtraTypes: CardType[] | undefined // スピリットカードをマジックとして使用した効果の元の種別（["spirit"]。effectSourceTypeMatches 用。BS32-X05 C）
     sourceCardId: string | undefined // 発生源のカードID。マジックはselfがnullのため、resolveMagicが使用中のカードのcardIdをここに入れる
     // （スピリット/ネクサス発生源はself.cardIdからのフォールバックで自動的に入る）。lendSelfThisTurn専用（TURN_EFFECT_SOURCES.md §3.3）
     // 発生源の個体。fieldEvent では self がイベントの主語（アタックしたスピリット等）で発生源と別になるので、self から導かない（#682）
@@ -37,6 +38,20 @@ export interface ActionCtx {
     // （2026-08-23 追加。それまではリザーブからしか払えず、盤面のコアで払えるカードが
     // 候補にすら出なかった＝利用者報告）
     paySources: PaySource[] | undefined
+    // いま解決中のマジックの使用経路（バーストの thenPay・無償発揮は "burst"）。resolveMagic を通らない経路だけが
+    // 入口の引数で運んでここに載る（state.magicUsedVia は resolveMagic の中だけの控え。BS29-078。F11）
+    // action "if" の magicUsedVia 条件は、こちらがあれば state より優先して読む
+    usedVia: string | undefined
+    // 召喚／マジック使用のコスト支払いに[ソウルコア]を使った（部品 C。IfCond {paidWithSoulCore} が読む。
+    // state の一時フィールドではなく、召喚手順・マジック使用の引数と再開フレームで運ぶ）
+    paidWithSoulCore: boolean | undefined
+    // 破壊／消滅の時点で発生源に[ソウルコア]が置かれていた（BS31-021-1。IfCond の selfHasSoulCore の枝だけが読む。paidWithSoulCore と同じ運び方）
+    soulCoreAtLeave: boolean | undefined
+    suppressOpponentBurst?: boolean | undefined
+    treatOwnLifeAs?: number | undefined
+    burstTrackId?: string | undefined
+    // 効果解決中に[ソウルコア]が持ち主のトラッシュへ新たに置かれたとき、一番外側の resolveAction へ通知する（BS34-X03-1）
+    notifySoulCoreTrashed?: (pid: PlayerId) => void
     // 効果解決中の再入（同一アクションの繰り返し・別アクションへの委譲）に使う。
     // 旧実装の `resolveAction(state, owner, self, action, ...)` の置き換え。
     // **self だけは省略時に呼び出し元の self を引き継ぎ**（旧実装が常に self を渡していたため）、
@@ -57,6 +72,13 @@ export interface ResolveOpts {
     sourceType?: CardType | undefined
     chosenOption?: string | undefined
     chosenCardIndex?: number | undefined
+    usedVia?: string | undefined
+    paidWithSoulCore?: boolean | undefined
+    soulCoreAtLeave?: boolean | undefined
+    suppressOpponentBurst?: boolean | undefined
+    treatOwnLifeAs?: number | undefined
+    burstTrackId?: string | undefined
+    notifySoulCoreTrashed?: ((pid: PlayerId) => void) | undefined
 }
 
 // 単一アクションのハンドラ。action は type で絞り込まれた具体型が渡る

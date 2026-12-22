@@ -5,13 +5,18 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../../shared/coverage"
 import type { CardData, CardInstance, PendingChoice, EffectDef, GameState, PlayerId } from "../../type"
 import { currentLevel, getCard, log, opponentOf } from "../GameState"
-import { magicEffectiveColors } from "../../../../shared/cost"
-import { effectSources, instHasStaticKeyword, isVirtualSource, battlers } from "../../../../shared/rules"
-import { canExhaustNexus, exhaustNexus, exhaustSpirit } from "../EffectModules"
-import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { findAccelFreeGrant, handAbilityEffectiveCost, magicEffectiveColors } from "../../../../shared/cost"
+import { effectSources, handCardBanned, instHasStaticKeyword, isVirtualSource, battlers, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
+import { autoPayPlan, canExhaustNexus, exhaustNexus, exhaustSpirit, payAutoPlan, resolveAction } from "../EffectModules"
+import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
+import { beginMagicUse, finishMagicUseOrDefer } from "./inUse"
 import { resolveMagicEffects } from "./resolve"
-import { runMagicUsedTriggers } from "./usedTriggers"
+import { bindMagicUseId, runMagicUsedTriggers } from "./usedTriggers"
 import { isOnceUsed, markOnceUsed } from "../oncePerTurn"
+import { moveSoulCore, moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
+import { checkExhaustOnCoreChange } from "../state/exhaust"
+import { destroySpirit } from "../removal"
+import { millAllowed, millDeck } from "../zones/mill"
 
 // マジックを無効にできる発生源（kind:"magicNegate"）を、使用者の相手側のフィールドから探す。
 // 見つからない条件（レベル・色・ステップ・ターン・ターン1回・コストが払えない）はすべてここで弾くので、
@@ -54,6 +59,7 @@ export function findMagicNegateSource(
     state: GameState,
     casterPid: PlayerId,
     card: CardData,
+    opts?: { forBurst?: true },
 ): {
     pid: PlayerId
     inst: CardInstance
@@ -76,6 +82,7 @@ export function findMagicNegateSource(
             ...(inst.grantedMagicNegate ?? []),
         ]
         for (const effect of entries) {
+            if (opts?.forBurst && !effect.alsoBurst) continue
             if (!entryActive(state, defenderPid, inst, effect, level)) continue
             if (effect.phase !== undefined && state.phase !== effect.phase) continue
             // 【氷壁】を持つスピリットだけ、発揮タイミングを置き換えられる
@@ -87,7 +94,7 @@ export function findMagicNegateSource(
             // 【氷壁】の色判定もすり抜ける。BS15_PLAN.md §7.3）
             if (
                 effect.colors !== undefined &&
-                !effect.colors.some((c) => magicEffectiveColors(state, casterPid, card).includes(c))
+                !effect.colors.some((c) => (opts?.forBurst ? card.colors : magicEffectiveColors(state, casterPid, card)).includes(c))
             )
                 continue
             if (effect.oncePerTurn && isOnceUsed(state, defenderPid, inst, effect, "magicNegateUsedTurn")) continue
@@ -101,6 +108,21 @@ export function findMagicNegateSource(
                 if (inst.cores < effect.cost.selfCoresToVoid || coreRemovalAllowed(state, { ownerPid: defenderPid, target: inst, amount: effect.cost.selfCoresToVoid, cause: "cost", actorPid: defenderPid }) < effect.cost.selfCoresToVoid) continue
             } else if ("selfCoresToTrash" in effect.cost) {
                 if (inst.cores < effect.cost.selfCoresToTrash || coreRemovalAllowed(state, { ownerPid: defenderPid, target: inst, amount: effect.cost.selfCoresToTrash, cause: "cost", actorPid: defenderPid }) < effect.cost.selfCoresToTrash) continue
+            } else if ("moveSoulCore" in effect.cost) {
+                const { from, to } = effect.cost.moveSoulCore
+                const player = state.players[defenderPid]
+                if (!moveSoulCoreAllowed(player.soulCore, from === "self" ? "self" : "field", to, inst.instanceId)) continue
+                const soulInst =
+                    from === "self"
+                        ? inst
+                        : player.field.spirits.find((s) => player.soulCore?.zone === "instance" && s.instanceId === player.soulCore.instanceId)
+                if (!soulInst) continue
+                if (coreRemovalAllowed(state, { ownerPid: defenderPid, target: soulInst, amount: 1, cause: "cost", actorPid: defenderPid }) < 1) continue
+            } else if ("millSelfDeck" in effect.cost) {
+                // COST_MODEL：デッキが指定枚数未満、または破棄制限で全量破棄できないなら使えない（BS36-XX01）
+                const n = effect.cost.millSelfDeck
+                if (state.players[defenderPid].deck.length < n) continue
+                if (millAllowed(state, { pid: defenderPid, count: n, actorPid: defenderPid, sourceType: getCard(inst.cardId).type }) < n) continue
             }
             // cost:{none} は支払い無し（SD02-014 魔法監視塔Lv2）。そのまま発動できる
             if (isHyoheki) noteKeyword(getCard(inst.cardId).effects, "hyoheki")
@@ -128,10 +150,10 @@ export function payMagicNegate(
     if ("exhaustSelf" in effect.cost) {
         if (found.nexusPayer) {
             // ノルンの泉：スピリットの代わりにネクサス1つを疲労させる
-            exhaustNexus(state, pid, found.nexusPayer)
+            exhaustNexus(state, pid, found.nexusPayer, { kind: "cost", actorPid: pid, sourceType: undefined })
             log(state, `${getCard(found.nexusPayer.cardId).name}（ネクサス）を代わりに疲労させた。`)
         } else {
-            exhaustSpirit(state, pid, inst)
+            exhaustSpirit(state, pid, inst, { kind: "cost", actorPid: pid, sourceType: undefined })
             // ownHyohekiUsed（BS12-032蹴激皇ヴィーザル）：【氷壁】を発揮して自身を疲労させた時点で発火する。
             // 無効化が実際に成功したかは問わない（2026-09-07 ユーザー確認）
             if (instHasStaticKeyword(inst, "hyoheki")) {
@@ -152,6 +174,27 @@ export function payMagicNegate(
             state,
             `${getCard(inst.cardId).name}：コア${effect.cost.selfCoresToTrash}個を自分のトラッシュに置いた。`,
         )
+    } else if ("moveSoulCore" in effect.cost) {
+        const { from, to } = effect.cost.moveSoulCore
+        const player = state.players[pid]
+        const soulInst =
+            from === "self"
+                ? inst
+                : player.field.spirits.find((s) => player.soulCore?.zone === "instance" && s.instanceId === player.soulCore.instanceId)
+        if (soulInst && moveSoulCore(player, { zone: to }, soulInst)) {
+            log(state, `${getCard(inst.cardId).name}：${getCard(soulInst.cardId).name}の[ソウルコア]を自分のトラッシュに置いた。`)
+            checkExhaustOnCoreChange(state, pid, soulInst, { viaEffect: true, isRemoval: true })
+            if (effect.oncePerTurn) markOnceUsed(state, pid, inst, effect, "magicNegateUsedTurn")
+            log(state, `${getCard(inst.cardId).name}の効果で、${card.name}の効果は無効になった。`)
+            if (battlers(player).some((s) => s.instanceId === soulInst.instanceId) && wouldDeplete(state, pid, soulInst)) {
+                destroySpirit(state, pid, soulInst.instanceId, "deplete")
+            }
+            return
+        }
+    } else if ("millSelfDeck" in effect.cost) {
+        const n = effect.cost.millSelfDeck
+        millDeck(state, pid, n, pid, { sourceType: getCard(inst.cardId).type, sourceInstanceId: inst.instanceId })
+        log(state, `${getCard(inst.cardId).name}：自分のデッキを上から${n}枚破棄した。`)
     }
     if (effect.oncePerTurn) markOnceUsed(state, pid, inst, effect, "magicNegateUsedTurn")
     log(state, `${getCard(inst.cardId).name}の効果で、${card.name}の効果は無効になった。`)
@@ -172,6 +215,80 @@ export function payMagicNegate(
     }
 }
 
+export interface HandAccelMagicNegate {
+    pid: PlayerId
+    handIndex: number
+    cardId: string
+    card: CardData
+    effect: Extract<EffectDef, { kind: "handActivated" }>
+    cost: number
+    plan: NonNullable<ReturnType<typeof autoPayPlan>>
+}
+
+// 相手がマジックを使用した効果発揮前に割り込める手札の【アクセル】（timing:"onOpponentMagicUse"、BS37-X03）を探す。
+// Q6069：相手の手札耐性はマジック使用後の効果無効化を防げないため参照しない。
+// Q6075：BS37-X05 ハヌマーリンの無償化が働いていれば handAbilityEffectiveCost が 0 を返す
+export function findHandAccelMagicNegate(
+    state: GameState,
+    casterPid: PlayerId,
+    preferred?: { handIndex: number; cardId: string; effectId: string },
+): HandAccelMagicNegate | null {
+    const defenderPid = opponentOf(casterPid)
+    const player = state.players[defenderPid]
+    const checkIndex = (handIndex: number): HandAccelMagicNegate | null => {
+        const cardId = player.hand[handIndex]
+        if (cardId === undefined) return null
+        if (preferred !== undefined && cardId !== preferred.cardId) return null
+        if (zoneSpiritEffectsDisabled(state, cardId)) return null
+        if (handCardBanned(state, defenderPid, cardId) !== null) return null
+        const card = getCard(cardId)
+        for (const effect of card.effects) {
+            if (effect.kind !== "handActivated") continue
+            if (effect.timing !== "onOpponentMagicUse") continue
+            if (preferred !== undefined && effect.id !== preferred.effectId) continue
+            if (!("pay" in effect.cost)) continue
+            if (effect.phase !== undefined && state.phase !== effect.phase) continue
+            if (effect.turn === "own" && defenderPid !== state.turnPlayer) continue
+            if (effect.turn === "opponent" && defenderPid === state.turnPlayer) continue
+            const cost = handAbilityEffectiveCost(state, defenderPid, effect.cost.pay, effect.cost.reduction, card)
+            const plan = autoPayPlan(state, defenderPid, cost)
+            if (plan === null) continue
+            return { pid: defenderPid, handIndex, cardId, card, effect, cost, plan }
+        }
+        return null
+    }
+    if (preferred !== undefined) {
+        const exact = checkIndex(preferred.handIndex)
+        if (exact) return exact
+    }
+    for (let i = 0; i < player.hand.length; i++) {
+        const hit = checkIndex(i)
+        if (hit) return hit
+    }
+    return null
+}
+
+// 手札の割り込み【アクセル】でマジックを無効にし、カード自身を手元（またはハヌマーリン無償召喚）へ移す
+export function executeHandAccelMagicNegate(
+    state: GameState,
+    found: HandAccelMagicNegate,
+    negatedCard: CardData,
+): void {
+    const { pid, handIndex, cardId, card, effect, cost, plan } = found
+    const player = state.players[pid]
+    const accelFree = findAccelFreeGrant(state, pid, card)
+    noteCoverage(effect, "handActivated")
+    if (cost > 0) payAutoPlan(state, pid, cost, 0, plan)
+    player.hand.splice(handIndex, 1)
+    queueHandReduced(state, pid, 1)
+    const magicUseId = beginMagicUse(state, pid, cardId)
+    log(state, `${player.name}は手札の${card.name}の【アクセル】を使用し、${negatedCard.name}の効果を無効にした。（コスト${cost}）`)
+    const boundAction = bindMagicUseId(effect.action, magicUseId, accelFree?.summonInsteadOfTegamoto ? true : undefined)
+    const srcType = effect.asSpiritEffect ? "spirit" : card.type
+    resolveAction(state, pid, null, boundAction, undefined, card.colors, srcType, undefined, undefined, cardId, undefined, undefined, undefined, "accel")
+    finishMagicUseOrDefer(state, magicUseId)
+}
+
 // pendingChoice（無効化の確認）で「無効にする」が選ばれたときの後処理。
 // GameEngine.doResolveChoice から呼ぶ
 export function applyMagicNegateChoice(
@@ -179,14 +296,24 @@ export function applyMagicNegateChoice(
     info: NonNullable<PendingChoice["magicNegate"]>,
 ): void {
     const card = getCard(info.cardId)
+    if (info.source.from === "hand") {
+        const found = findHandAccelMagicNegate(state, info.casterPid, info.source)
+        if (!found) {
+            resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed)
+            return
+        }
+        executeHandAccelMagicNegate(state, found, card)
+        runMagicUsedTriggers(state, info.casterPid, card, info.triggers, undefined, info.soulCoreTrashed)
+        return
+    }
     const found = findMagicNegateSource(state, info.casterPid, card)
     // 確認を出したあとに盤面が変わってコストを払えなくなった場合は、無効化せず通常どおり解決する
-    if (!found || found.inst.instanceId !== info.sourceInstanceId) {
-        resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers)
+    if (!found || found.inst.instanceId !== info.source.instanceId) {
+        resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed)
         return
     }
     payMagicNegate(state, found, card)
-    runMagicUsedTriggers(state, info.casterPid, card, info.triggers)
+    runMagicUsedTriggers(state, info.casterPid, card, info.triggers, undefined, info.soulCoreTrashed)
 }
 
 // pendingChoice（無効化の確認）で「無効にしない」が選ばれたときの後処理。中断していた解決を続ける
@@ -194,5 +321,5 @@ export function declineMagicNegateChoice(
     state: GameState,
     info: NonNullable<PendingChoice["magicNegate"]>,
 ): void {
-    resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers)
+    resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed)
 }

@@ -77,12 +77,19 @@ const cardNotes: CardNotes = JSON.parse(
 const BLOCK_HEADER_RE =
     /^(?:(?:フラッシュ|メイン)：?$|Lv\d(?:[･・/]Lv\d)*(?:：フラッシュ)?(?:\s*(?:【[^】]*】|『[^』]*』|[/･・]))*\s*$)/
 
+// ブレイヴの【合体時】で始まる段落も効果の1ブロックとして数える（#883）。
+// 「合体条件：」の行は【合体時】で始まらないので数えない。
+// Lv行に付いた【合体時】（例: Lv2【合体時】『...』）は上の正規表現で既に数えているので、
+// ここでは行頭が【合体時】のものだけを足す（二重計上しない）。
+// 行中で言及しているだけのもの（「【合体時】効果を持つ」「合体時BP+」等）は数えない。
+const COMBINED_HEADER_RE = /^【合体時】/
+
 function extractBlockHeaders(text: string): string[] {
     const headers: string[] = []
     for (const line of text.split("\n")) {
         const trimmed = line.trim()
         if (!trimmed) continue
-        if (BLOCK_HEADER_RE.test(trimmed)) {
+        if (BLOCK_HEADER_RE.test(trimmed) || COMBINED_HEADER_RE.test(trimmed)) {
             headers.push(trimmed.slice(0, 80))
         }
     }
@@ -95,6 +102,8 @@ function extractBlockHeaders(text: string): string[] {
  * （「見出し1つに効果が2つぶら下がる」など、見出しとエントリが1対1にならないカード）。
  */
 const LEVEL_MISMATCH_VERIFIED: Record<string, string> = {
+    "BSC23-020": "Lv1･Lv2 のフラッシュ起動を、Lv1（1枚召喚）と Lv2（23-020-3 で3枚まで召喚）の2エントリに分けた（常にどちらか一方だけが有効）",
+    "BSC18-004": "Lv1･Lv2･Lv3【オンステージ】を、Lv1（名前指定）と Lv2･Lv3（004-3 で候補が衣装＋シャイニーハーツに広がる）の2エントリに分けた（#1076 設計承認。常にどちらか一方だけが有効）",
     "BS12-X01": "Lv2･Lv3 のシンボル比較を、Lv3 の「比べるときシンボルを足す」込みのエントリ（levels:[3]）と足さないエントリ（levels:[2]）に分けた（2026-11-12。常時のシンボル追加にすると軽減に効いたため）",
     "BS01-099":
         "百識の谷：Lv1のブロックが『ドロー+1』『手札1枚破棄』の2文からなる。ドロー+1は[1,2]、破棄は[1]で正しい",
@@ -163,6 +172,12 @@ function analyzeKeywords(text: string): {
 
         let idx = 0
         while ((idx = text.indexOf(fullBracket, idx)) !== -1) {
+            const nextChar = text[idx + fullBracket.length]
+            // 【神速】が【神速封印】のような別キーワード名の前方一致を誤検出しないよう、直後が「】」「：」「:」以外ならスキップ
+            if (nextChar !== undefined && nextChar !== "】" && nextChar !== "：" && nextChar !== ":") {
+                idx += fullBracket.length
+                continue
+            }
             // この出現の前後のコンテキストを取る
             const before = text.slice(Math.max(0, idx - 30), idx)
             const after = text.slice(idx, Math.min(text.length, idx + 50))

@@ -3,10 +3,11 @@ import type { GameView, PaySource } from "../../../server/src/type"
 import { effectiveCost, master } from "../renderer"
 import { battlers, ownHandKeyword } from "../../../shared/rules"
 import { payingAltPay, spendableNormals } from "./paying"
-import { flashSummonFromHandNow, placedCoresForSummon, summonLevelCostBonus, summonMinCores, minLevelCores, sokuPayableInstanceIds } from "../../../shared/rules"
+import { flashHandSummonKind, flashSummonPayableInstanceIds, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, minLevelCores } from "../../../shared/rules"
+import { summonSurcharge } from "../../../shared/cost"
 import { view, ui, send, rerender } from "../main"
 import { sendPlay } from "./play"
-import { assignPayStageCore } from "./payStages"
+import { assignPayStageCore, initStagedPay } from "./payStages"
 
 // コアの支払い方式はブラウザごとに覚える。保存できない環境（プライベートモード等）では毎回「自動」に戻る
 export const PAY_MODE_KEY = "bs_pay_mode"
@@ -28,7 +29,7 @@ export function savePayMode(mode: "auto" | "manual"): void {
 }
 
 export function payModeLabel(mode: "auto" | "manual"): string {
-    return mode === "manual" ? "🪙 支払い：手動" : "🪙 支払い：自動"
+    return mode === "manual" ? "支払い：手動" : "支払い：自動"
 }
 
 export function payModeHint(mode: "auto" | "manual"): string {
@@ -74,6 +75,8 @@ export function submitPaying(): void {
         const payment = {
             ...(sources.length > 0 ? { paySources: sources } : {}),
             ...(pay.useSoulCore === true ? { paySoulCoreFromReserve: true } : {}),
+            // 効果による召喚・配置で置くコアに充てる選択（#1428。送らないと通常コアが優先されて消える）
+            ...(pay.placeSoulCore === true ? { placeSoulCoreFromReserve: true as const } : {}),
         }
         if (pay.forBlock !== undefined) send({ type: "block", instanceId: pay.forBlock.instanceId, ...payment })
         else if (pay.forAttack !== undefined) send({ type: "attack", instanceId: pay.forAttack.instanceId, ...(pay.forAttack.targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId: pay.forAttack.targetSpiritInstanceId } : {}), ...payment })
@@ -89,6 +92,22 @@ export function submitPaying(): void {
             ...(Object.keys(pay.assigned).length > 0
                 ? { paySources: Object.entries(pay.assigned).map(([id, count]) => ({ instanceId: id, count })) }
                 : {}),
+        })
+        ui.paying = null
+        return
+    }
+    // トラッシュからの召喚（F8：BS31-088-2 の summonFromTrash）
+    if (pay.fromTrash === true) {
+        const paySources: PaySource[] = buildPaySources(view, pay.assigned, pay.soulPayInstanceId, pay.soulPayMode)
+        send({
+            type: "summonFromTrash",
+            trashIndex: pay.handIndex,
+            ...(pay.level !== undefined ? { level: pay.level } : {}),
+            ...(pay.cores !== undefined ? { cores: pay.cores } : {}),
+            ...(paySources.length > 0 ? { paySources } : {}),
+            ...(pay.useSoulCore === true ? { paySoulCoreFromReserve: true } : {}),
+            ...(pay.placeSoulCore === true ? { placeSoulCoreFromReserve: true } : {}),
+            ...(pay.exReductionTrashIndices && pay.exReductionTrashIndices.length > 0 ? { exReductionTrashIndices: pay.exReductionTrashIndices } : {}),
         })
         ui.paying = null
         return
@@ -122,8 +141,19 @@ export function submitPaying(): void {
         ui.paying = null
         return
     }
+    if (pay.forHandAbility !== undefined) {
+        send({
+            type: "useHandAbility",
+            handIndex: pay.handIndex,
+            effectId: pay.forHandAbility.effectId,
+            ...(paySources.length > 0 ? { paySources } : {}),
+            ...(pay.useSoulCore === true ? { paySoulCoreFromReserve: true } : {}),
+        })
+        ui.paying = null
+        return
+    }
     sendPlay(
-        card.type,
+        pay.asMagic === true ? "magic" : card.type,
         pay.handIndex,
         pay.targetInstanceId,
         paySources.length > 0 ? paySources : undefined,
@@ -140,6 +170,9 @@ export function submitPaying(): void {
         pay.payOffInstanceId,
         pay.fromTegamoto,
         pay.cores,
+        pay.asMagic,
+        pay.millDeckCount,
+        pay.useOptionalCost,
     )
     ui.paying = null
 }
@@ -193,12 +226,14 @@ export function startChoicePaying(cardIndex: number): boolean {
     const cardId = zone === "trash" ? player.trashCards[cardIndex] : player.hand?.[cardIndex]
     if (cardId === undefined) return false
     const card = master(cardId)
+    const isMagicChoice = action?.dest === "cast" || card.type === "magic"
     // マジックには「置くコア」が無いのでコストだけ
-    const need = effectiveCost(view, view.you, card) + (card.type === "magic" ? 0 : summonMinCores(view, view.you, card))
+    const need = effectiveCost(view, view.you, card, false, [], false, zone !== "trash", false, zone === "trash" ? "trash" : undefined, undefined, isMagicChoice) + (isMagicChoice ? 0 : summonMinCores(view, view.you, card))
     // 案B-inside: [ソウルコア]ぶんを差し引いた通常コアでauto判定する
     if (ui.payMode === "auto" && player.reserve - (player.soulCore?.zone === "reserve" ? 1 : 0) >= need) return false
     ui.paying = {
         handIndex: cardIndex,
+        ...(isMagicChoice && card.type !== "magic" ? { asMagic: true as const } : {}),
         forChoiceCardIndex: cardIndex,
         ...(zone === "trash" ? { choiceZone: zone } : {}),
         assigned: {},
@@ -206,6 +241,7 @@ export function startChoicePaying(cardIndex: number): boolean {
         millPay: 0,
         shinsokuAssistInstanceIds: [],
     }
+    initStagedPay(view, ui.paying)
     rerender()
     return true
 }
@@ -272,20 +308,21 @@ export function assignPayCore(instanceId: string): void {
         return
     }
     const card = master(cardId)
-    // 【神速】召喚は基礎ルールではリザーブからのみ支払える。
-    // sokuPaySourceGrant（旋風渦巻く渓谷Lv2／甲殻戦士ロングホーンLv2-3）が許可した対象のみ例外
-    // （判定はサーバー validateSummon と同一の共有実装）
-    if (view.isFlashTiming && (card.type === "spirit" || card.type === "brave" || card.type === "ultimate") && (ownHandKeyword(view, cardId, "soku") || flashSummonFromHandNow(view, view.you, cardId))) {
-        if (!sokuPayableInstanceIds(view, view.you).has(instanceId)) return
-    }
+    // 【神速】／【ソウル神速】／flashSummonFromHand 召喚の支払い制限（判定はサーバー validateSummon と同一の共有実装）
+    const flashZone = pay.fromTegamoto === true ? "tegamoto" : "hand"
+    const flashKind = pay.asMagic === true ? null : flashHandSummonKind(view, view.you, cardId, flashZone)
+    const payableIds = pay.asMagic === true ? null : flashSummonPayableInstanceIds(view, view.you, cardId, flashZone)
+    if (payableIds !== null && !payableIds.has(instanceId)) return
+    if (flashKind === "soulSoku" && summonSurcharge(view, view.you, card) === 0) return
     // payingRemaining（renderer）と同じ計算にすること。
     // 代替召喚は召喚コスト0、ダイレクトブレイヴは維持コアを置かない
-    const cost = pay.altSummonNexusInstanceIds ? 0 : effectiveCost(view, view.you, card)
+    const isMagicUse = pay.asMagic === true || card.type === "magic"
+    const cost = pay.altSummonNexusInstanceIds ? 0 : effectiveCost(view, view.you, card, false, [], false, !(isMagicUse && pay.fromTegamoto === true), false, pay.fromTegamoto === true ? "tegamoto" : undefined, isMagicUse ? undefined : pay.useOptionalCost, isMagicUse, false, isMagicUse ? 0 : (pay.millDeckCount ?? 0))
     // [ソウルコア]を維持コアに使う選択の《真界放》マーカー付きはwaiver配置（1コア）
     const maintain =
-        card.type === "magic" || pay.braveTargetInstanceId !== undefined
+        isMagicUse || pay.braveTargetInstanceId !== undefined
             ? 0
-            : placedCoresForSummon(card, pay.level, { placeSoulCoreFromReserve: pay.placeSoulCore === true, cores: pay.cores, levelCostBonus: summonLevelCostBonus(view, view.you, card) })
+            : placedCoresForSummon(card, pay.level, { placeSoulCoreFromReserve: pay.placeSoulCore === true, cores: pay.cores, levelCostBonus: summonLevelCostBonus(view, view.you, card), lv1Lock: summonLv1Lock(view, view.you, card) })
     const assignedTotal = Object.values(pay.assigned).reduce((a, b) => a + b, 0)
     const already = pay.assigned[instanceId] ?? 0
     // 代替コスト（手札破棄／デッキ破棄）で肩代わりしたぶん、コアで払う額が減る

@@ -1,0 +1,713 @@
+[
+ {
+  "cardId": "BSC23-001",
+  "name": "［うさみみジャンプ］ラビィ・ダーリン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「ラビィ・ダーリン」すべては、相手の効果で破壊されない。\nLv2『自分のアタックステップ』\nこのスピリットに[ソウルコア]が置かれている間、【シャイニーハーツ】を持つ自分のスピリットが【オンステージ】したとき、相手のスピリット1体を手札に戻す。",
+  "team": [
+   "シャイニーハーツ"
+  ],
+  "effects": [
+   {
+    "id": "BSC23-001-e1",
+    "kind": "immunityGrant",
+    "keyword": "soloPart",
+    "levels": [
+     1,
+     2
+    ],
+    "target": "ownAll",
+    "nameIncludes": [
+     "ラビィ・ダーリン"
+    ],
+    "against": "destroy",
+    "condition": {
+     "selfHasSoulCore": true
+    }
+   },
+   {
+    "id": "BSC23-001-e2",
+    "kind": "fieldEvent",
+    "event": "ownKeywordActivated",
+    "keywordActivatedFilter": "onstage",
+    "levels": [
+     2
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "subjectFilter": {
+     "team": "シャイニーハーツ"
+    },
+    "condition": {
+     "selfHasSoulCore": true
+    },
+    "action": {
+     "type": "return",
+     "to": "hand",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC23-002",
+  "name": "［微笑み小町］ラン・ブレイセア",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「ラン・ブレイセア」すべては、相手の効果で破壊されない。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリットに[ソウルコア]が置かれている間、このスピリット以外の「ラン・ブレイセア」が疲労したとき、このスピリットは回復する。",
+  "team": [
+   "シャイニーハーツ"
+  ],
+  "effects": [
+   {
+    "id": "BSC23-002-e1",
+    "kind": "immunityGrant",
+    "keyword": "soloPart",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "target": "ownAll",
+    "nameIncludes": [
+     "ラン・ブレイセア"
+    ],
+    "against": "destroy",
+    "condition": {
+     "selfHasSoulCore": true
+    }
+   },
+   {
+    "id": "BSC23-002-e2",
+    "kind": "fieldEvent",
+    "event": "ownSpiritExhausted",
+    "levels": [
+     2,
+     3
+    ],
+    "phase": "attack",
+    "subjectFilter": {
+     "nameContains": "ラン・ブレイセア",
+     "excludeSelf": true
+    },
+    "condition": {
+     "selfHasSoulCore": true
+    },
+    "selfMode": "source",
+    "action": {
+     "type": "refresh",
+     "target": "self"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC23-003",
+  "name": "［神星姫］ノア・フルール",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3【ソロパート】\nこのスピリットの[ソウルコア]が置かれている間、自分の「ノア・フルール」すべては、相手の効果で破壊されない。\nLv2･Lv3『自分のアタックステップ』\nソウルコアが置かれている【シャイニーハーツ】を持つ自分のスピリットは、コスト7以下の相手のスピリット/アルティメットからブロックされない。",
+  "team": [
+   "シャイニーハーツ"
+  ],
+  "effects": [
+   {
+    "id": "BSC23-003-e1",
+    "kind": "immunityGrant",
+    "keyword": "soloPart",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "target": "ownAll",
+    "nameIncludes": [
+     "ノア・フルール"
+    ],
+    "against": "destroy",
+    "condition": {
+     "selfHasSoulCore": true
+    }
+   },
+   {
+    "id": "BSC23-003-e2",
+    "kind": "constraintGrant",
+    "levels": [
+     2,
+     3
+    ],
+    "target": "ownAll",
+    "filter": {
+     "team": "シャイニーハーツ",
+     "hasSoulCore": true
+    },
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "constraint": {
+     "type": "unblockableBy",
+     "opponentOnly": true,
+     "filter": {
+      "cost": {
+       "max": 7
+      },
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC23-004",
+  "name": "サイカ・ウンディーネ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 0,
+  "reduction": [],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「サイカ・ウンディーネ」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2『相手のアタックステップ』\n【シャイニーハーツ】を持つ自分のスピリットすべてをBP+3000する。",
+  "team": [
+   "シャイニーハーツ"
+  ],
+  "effects": [
+   {
+    "id": "BSC23-004-e1",
+    "kind": "activated",
+    "keyword": "onstage",
+    "timing": "attackInstead",
+    "levels": [
+     1,
+     2
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "deckBottom",
+      "target": "self"
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "summon",
+        "from": "hand",
+        "alsoFrom": "tegamoto",
+        "count": 1,
+        "familyFilter": "衣装",
+        "nameIncludes": "サイカ・ウンディーネ",
+        "summonedBy": "onstage"
+       },
+       {
+        "type": "draw",
+        "count": 1
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "BSC23-004-e2",
+    "kind": "aura",
+    "levels": [
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "teamFilter": "シャイニーハーツ",
+     "amount": 3000,
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "opponent"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC23-005",
+  "name": "［蒼き歌姫］サイカ・ウンディーネ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。\nLv2『相手のアタックステップ』\n【シャイニーハーツ】を持つ自分のスピリットがブロックしたとき、ボイドからコア1個を、その自分のスピリットに置く。",
+  "team": [
+   "シャイニーハーツ"
+  ],
+  "effects": [
+   {
+    "id": "BSC23-005-e1",
+    "kind": "constraint",
+    "levels": [
+     1,
+     2
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "opponent"
+    },
+    "constraint": {
+     "type": "canBlockWhileRested"
+    }
+   },
+   {
+    "id": "BSC23-005-e2",
+    "kind": "fieldEvent",
+    "event": "ownSpiritDeclaredBlock",
+    "levels": [
+     2
+    ],
+    "phase": "attack",
+    "turn": "opponent",
+    "subjectFilter": {
+     "team": "シャイニーハーツ"
+    },
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "target": "self",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC23-006",
+  "name": "カサネ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 1,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「カサネ」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。",
+  "team": [
+   "シャイニーハーツ"
+  ],
+  "effects": [
+   {
+    "id": "BSC23-006-e1",
+    "kind": "activated",
+    "keyword": "onstage",
+    "timing": "attackInstead",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "deckBottom",
+      "target": "self"
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "summon",
+        "from": "hand",
+        "alsoFrom": "tegamoto",
+        "count": 1,
+        "familyFilter": "衣装",
+        "nameIncludes": "カサネ",
+        "summonedBy": "onstage"
+       },
+       {
+        "type": "draw",
+        "count": 1
+       }
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC23-007",
+  "name": "［いたずら子猫］カサネ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットのアタック時』\nターンに1回、このスピリット以外の【シャイニーハーツ】を持つ自分のスピリット1体を回復できる。\nそうしたとき、【シャイニーハーツ】を持つ自分のスピリットの[ソウルコア]を、他の自分のスピリットに移動できる。",
+  "team": [
+   "シャイニーハーツ"
+  ],
+  "effects": [
+   {
+    "id": "BSC23-007-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": true,
+    "oncePerTurn": true,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "refresh",
+       "count": 1,
+       "upTo": true,
+       "recordOnlyRefreshed": true,
+       "filter": {
+        "team": "シャイニーハーツ",
+        "excludeSelf": true
+       }
+      },
+      {
+       "type": "if",
+       "cond": {
+        "count": "lastTargetCount",
+        "atLeast": 1
+       },
+       "then": {
+        "type": "moveSoulCore",
+        "from": "field",
+        "fromFilter": {
+         "team": "シャイニーハーツ"
+        },
+        "to": "instance",
+        "destKind": "spirit",
+        "optional": true
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC23-008",
+  "name": "ジークフリーダ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「ジークフリーダ」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2･Lv3『自分のアタックステップ』\n自分のスピリットが【オンステージ】したとき、相手のネクサス1つを破壊する。",
+  "team": [
+   "シャイニーハーツ"
+  ],
+  "effects": [
+   {
+    "id": "BSC23-008-e1",
+    "kind": "activated",
+    "keyword": "onstage",
+    "timing": "attackInstead",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "deckBottom",
+      "target": "self"
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "summon",
+        "from": "hand",
+        "alsoFrom": "tegamoto",
+        "count": 1,
+        "familyFilter": "衣装",
+        "nameIncludes": "ジークフリーダ",
+        "summonedBy": "onstage"
+       },
+       {
+        "type": "draw",
+        "count": 1
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "BSC23-008-e2",
+    "kind": "fieldEvent",
+    "event": "ownKeywordActivated",
+    "keywordActivatedFilter": "onstage",
+    "levels": [
+     2,
+     3
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "action": {
+     "type": "destroy",
+     "nexus": "only",
+     "count": 1
+    }
+   }
+  ]
+ }
+]

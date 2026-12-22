@@ -36,3 +36,23 @@ export function offerSeimeiReplace(state: GameState, owner: PlayerId, self: Card
     }
     return false
 }
+
+// 持ち主のスピリットの【聖命】でライフに置くコア数を指定値にする継続効果（seimeiCoreCount。BSC20-016-2）。
+// 複数重なっても加算せず最大値を返す
+export function seimeiCoreCountOverride(state: GameState, owner: PlayerId): number | null {
+    let best: number | null = null
+    for (const source of effectSources(state, owner)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "seimeiCoreCount" || !entryActive(state, owner, source, effect, level)) continue
+            if (effect.phaseTurn) {
+                if (state.phase !== effect.phaseTurn.phase) continue
+                if (effect.phaseTurn.turn === "own" && owner !== state.turnPlayer) continue
+                if (effect.phaseTurn.turn === "opponent" && owner === state.turnPlayer) continue
+            }
+            noteCoverage(effect, "seimeiCoreCount")
+            best = best === null ? effect.count : Math.max(best, effect.count)
+        }
+    }
+    return best
+}

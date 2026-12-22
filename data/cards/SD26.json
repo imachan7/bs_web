@@ -35,22 +35,15 @@
   "effects": [
    {
     "id": "SD26-001-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 3000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 3000
     }
    }
   ]
@@ -357,6 +350,7 @@
    {
     "id": "SD26-005-e3",
     "kind": "triggered",
+    "keyword": "shinGekitotsu",
     "trigger": "onAttack",
     "levels": [
      2,
@@ -368,7 +362,8 @@
      "content": [
       {
        "type": "opponentMustBlock",
-       "includeUltimate": true
+       "includeUltimate": true,
+       "shinGekitotsu": true
       }
      ],
      "duration": "battle",
@@ -532,7 +527,8 @@
         }
        ],
        "duration": "battle",
-       "target": "self"
+       "target": "self",
+       "whileEntry": true
       }
      ]
     }
@@ -554,7 +550,7 @@
       "ultimate"
      ]
     },
-    "noStackByName": true,
+    "uniqueByName": true,
     "action": {
      "type": "draw",
      "count": 1
@@ -820,7 +816,6 @@
     "selfMode": "source",
     "phase": "attack",
     "turn": "own",
-    "optional": false,
     "action": {
      "type": "timedEffect",
      "content": [
@@ -972,7 +967,6 @@
     "ignoreEventTarget": true,
     "phase": "attack",
     "turn": "opponent",
-    "optional": false,
     "action": {
      "type": "destroy",
      "count": 1,
@@ -1159,6 +1153,7 @@
    {
     "id": "SD26-015-e1",
     "kind": "magic",
+    "keyword": "triggerCounter",
     "timing": "triggerCounter",
     "guardIfHitCard": {
      "color": "red"
@@ -1183,6 +1178,10 @@
     "levels": null,
     "lentOnly": true,
     "winnerCombinedOnly": true,
+    "loserKinds": [
+     "spirit",
+     "ultimate"
+    ],
     "action": {
      "type": "opponentLifeToReserve",
      "count": 1
@@ -1347,7 +1346,8 @@
     "levels": null,
     "whileCombined": true,
     "constraint": {
-     "type": "braveCostZero",
+     "type": "braveCostAs",
+     "value": 0,
      "selfOnly": true
     }
    },
@@ -1379,7 +1379,6 @@
     "hitCardPick": {
      "cardType": "ultimate"
     },
-    "optional": false,
     "action": {
      "type": "destroy",
      "count": 1,

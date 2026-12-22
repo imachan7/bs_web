@@ -1,0 +1,595 @@
+[
+  {
+    "cardId": "BS34-028",
+    "name": "異牙中忍レオ・カムイ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "家臣",
+      "忍風",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア2個をこのスピリットに置く。\n召喚コストに[ソウルコア]を使用していたら、さらに、相手は、相手のスピリット2体を疲労させる。\nLv2･Lv3『自分のアタックステップ』\nこのスピリットに[ソウルコア]が置かれている間、系統：「家臣」/「剣獣」を持つ自分のスピリット/アルティメットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS34-028-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "exhaust",
+                "count": 2,
+                "chooserIsTarget": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS34-028-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDealtLife",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": [
+            "家臣",
+            "剣獣"
+          ],
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-029",
+    "name": "大地の忍ダイビート",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 8,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【Sバースト：相手による自分のスピリット/アルティメット破壊後】\nボイドからコア1個を自分のスピリットに置く。\n【起導】でこのバーストが発動していたら、さらに、このターンの間、相手はバーストを発動できない。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック時』\n相手は、ブロックするならスピリット2体か、アルティメット2体でないとブロックできない。\nこのスピリットがブロックされたとき、どれか1体とだけバトルする。",
+    "effects": [
+      {
+        "id": "BS34-029-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "one",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "burstActivatedVia": "kido"
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "opponent",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "noBurstActivation"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS34-029-e2",
+        "kind": "constraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "blockRequiresCount",
+          "count": 2,
+          "ultimateCount": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-063",
+    "name": "忍の森の一本杉",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\n相手がドローしたとき、自分のスピリット/アルティメット1体を回復させる。\nLv2\n系統：「剣獣」を持つ自分のスピリットがBPを比べ相手のスピリットだけを破壊したとき、ボイドからコア2個をその自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS34-063-e1",
+        "kind": "fieldEvent",
+        "event": "opponentDrew",
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS34-063-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBattleWon",
+        "levels": [
+          2
+        ],
+        "subjectFilter": {
+          "family": "剣獣"
+        },
+        "partnerFilter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-064",
+    "name": "No.10 クラウドホース",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n系統：「忍風」を持つ自分のスピリットがアタックしたとき、相手のスピリット1体を疲労させる。\nLv2『相手のアタックステップ』\n相手のスピリットがアタックしたとき、自分のスピリット/リザーブのソウルコアを自分のトラッシュに置くことで、相手のスピリット/アルティメット2体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS34-064-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "family": "忍風"
+        },
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS34-064-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "subjectSide": "opponent",
+        "selfMode": "source",
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": [
+              "field",
+              "reserve"
+            ],
+            "fromFilter": {
+              "kinds": [
+                "spirit"
+              ]
+            },
+            "to": "trash"
+          },
+          "then": {
+            "type": "exhaust",
+            "count": 2,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-076",
+    "name": "神威ウィンド",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット1体を疲労させる。\nまたは、相手のトラッシュにあるカード名が同じカード3枚までをデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS34-076-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "相手のスピリット1体を疲労させる",
+              "actions": [
+                {
+                  "type": "exhaust",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "label": "相手のトラッシュの同名カード3枚までをデッキの下に戻す",
+              "actions": [
+                {
+                  "type": "moveCards",
+                  "from": "trash",
+                  "side": "opponent",
+                  "dest": "deckBottom",
+                  "count": 3,
+                  "upTo": true,
+                  "requireCandidate": true,
+                  "pick": {
+                    "sameName": true
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-077",
+    "name": "忍風ストーム",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "U",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット1体を疲労させることで、系統：「忍風」を持つ自分のスピリット1体を回復させる。\nさらに、コストの支払いに[ソウルコア]を使用していたら、ボイドからコア1個を自分のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS34-077-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "exhaust",
+                "count": 1,
+                "filter": {
+                  "refreshed": true
+                }
+              },
+              "then": {
+                "type": "refresh",
+                "count": 1,
+                "filter": {
+                  "family": "忍風"
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "reserve",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-CP03",
+    "name": "緑影の起導士アオギリ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "起導者",
+      "忍風",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【起導：緑】『このスピリットの召喚時』\n召喚コストに[ソウルコア]を使用していたら、自分の緑のSバースト1つをただちに発動させる。\nそのバースト発動後、自分はデッキから1枚ドローする。\nLv2･Lv3『このスピリットのバトル時』\n自分の手札にあるバースト効果を持つカード1枚をセットできる。",
+    "effects": [
+      {
+        "id": "BS34-CP03-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "keyword": "kido",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "activateBurstIgnoringCondition",
+            "from": "set",
+            "filter": {
+              "hasSBurst": true,
+              "color": "green"
+            },
+            "via": "kido",
+            "then": {
+              "type": "draw",
+              "count": 1
+            },
+            "thenLevels": [
+              1,
+              2,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS34-CP03-e2",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "setBurstFromHand"
+        }
+      }
+    ]
+  }
+]

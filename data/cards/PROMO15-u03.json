@@ -1,0 +1,297 @@
+[
+  {
+    "cardId": "P15-17",
+    "name": "ミニーズ大運動会",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "爬獣",
+      "新生",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "[ミニーズ大運動会]はデッキに何枚でも入れることができる。\nLv1･Lv2･Lv3\n自分の[ミニーズ大運動会]1体につき、自分のスピリットすべてをBP+1000する。",
+    "effects": [
+      {
+        "id": "P15-17-e1",
+        "kind": "deckRule",
+        "rule": "anyCopies"
+      },
+      {
+        "id": "P15-17-e2",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "amountPer": 1000,
+          "counter": {
+            "ownNameIncludes": "ミニーズ大運動会"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P15-18",
+    "name": "レディ毛倡妓",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "このスピリットカードは、マジックカードとしても扱う。\nフラッシュ：(この効果は、フィールドにいる間、使用できない)\nBPを比べるとき、BPを比べずにバトルを終了させる。",
+    "effects": [
+      {
+        "id": "P15-18-e1",
+        "kind": "magicAs",
+        "levels": null
+      },
+      {
+        "id": "P15-18-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "skipBpCompare"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P15-19",
+    "name": "スピリットサンタ",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "爬獣",
+      "妖戒",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、お互い、それぞれのデッキを上から1枚オープンする。\nそのカードがスピリットカードのとき、相手、自分の順番でコストを支払わずに召喚できる。\n召喚しない、または、他のカードのときはデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "P15-19-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "openBothSummon",
+            "pick": {
+              "cardType": "spirit"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P15-20",
+    "name": "起導者メジシ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "起導者",
+      "忍風",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2\n系統：「忍風」を持つ自分のスピリットすべてに“【起導：緑】『このスピリットのアタック時』このスピリットの[ソウルコア]を自分のトラッシュに置くことで、自分の緑のSバースト1つをただちに発動させる”を与える。\nLv2『このスピリットのアタック時』\n自分のリザーブの[ソウルコア]を自分のスピリットに置くことができる。",
+    "effects": [
+      {
+        "id": "P15-20-e1",
+        "kind": "keywordGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "keyword": "kido",
+        "colors": [
+          "green"
+        ],
+        "target": "ownAll",
+        "familyFilter": "忍風"
+      },
+      {
+        "id": "P15-20-e2",
+        "kind": "effectGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAll",
+        "familyFilter": "忍風",
+        "granted": {
+          "trigger": "onAttack",
+          "keywordBody": "kido",
+          "action": {
+            "type": "pay",
+            "cost": {
+              "type": "moveSoulCore",
+              "from": "self",
+              "to": "trash"
+            },
+            "then": {
+              "type": "activateBurstIgnoringCondition",
+              "from": "set",
+              "filter": {
+                "hasSBurst": true,
+                "color": "green"
+              },
+              "via": "kido"
+            }
+          }
+        }
+      },
+      {
+        "id": "P15-20-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "reserve",
+          "to": "instance",
+          "target": "one",
+          "destKind": "spirit"
+        }
+      }
+    ]
+  }
+]

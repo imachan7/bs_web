@@ -1,26 +1,37 @@
 // オープン統合の器 reveal（docs/design/REVEAL_UNIFY.md §4）。
 // reveal.ts（旧17 type の置き場）は増やさず、こちらに新設する。
+import { createSummoned } from "../summonInstance"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
 import { handGainDenial } from "../handGate"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
+import { cardHasAccel, isMagicCard } from "../../../../shared/rules"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "../summonSurcharge"
 import { askSummonCores, summonPayPlan } from "../summonCores"
-import { normalReserveOf } from "../soulCore"
+import { askSummonMillCount } from "../summonMillCost"
+import { normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
-import type { CardPick, EffectAction, Keyword, PlayerId, PlayerState } from "../../type"
-import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames } from "../GameState"
-import { emitEvent, payCost, fireSummonSequence, fireSummonTrigger, notifyHandGained, requestCardChoice, requestChoice, resolveTensho } from "../EffectModules"
+import type { CardInstance, CardPick, EffectAction, GameState, Keyword, KeywordResolvedRecord, PlayerId, PlayerState } from "../../type"
+import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
+import { openedByEntries, openedBySourceEntries } from "../keywords/openedBy"
+import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
+import { isDeckIndexFaceUp, onDeckInsertAt, onDeckRemoveAt, onDeckRemoveTop } from "../zones/deckFaceUp"
+import { emitEvent, payAutoPlan, payCost, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestCardChoice, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
 import { placeDenial, summonDenial } from "../summonGate"
-import { hasKeyword, instHasColor, countSymbols, battlers } from "../../../../shared/rules"
+import { cardFamilies, cardHasFamily, hasKeyword, instHasColor, instanceSymbolUnits, countSymbols, countNexusesWeighted, battlers, effectSources } from "../../../../shared/rules"
+import { entryActive } from "../../../../shared/rules/effectStop"
+import { noteCoverage } from "../../../../shared/coverage"
 import { effectiveCost } from "../../../../shared/cost"
 import { activateBurstCard } from "../keywords/burst"
 import { attachBrave } from "../brave"
 import { recordMoved } from "../record"
 import { countedAmount } from "../counted"
 import { placeSummonedOnField } from "../summonPlacement"
+import { askBraveCombineChoice, braveChoiceHostId, resolveAskedBraveCombineChoice } from "../braveCombineChoice"
+import { keywordRevealCountDelta } from "../keywords/keywordReveal"
+import { noteKeywordSummoned } from "../keywords/keywordSummonReport"
 
 type RevealDest = NonNullable<Extract<EffectAction, { type: "revealApplyOne" }>["dest"]>
 
@@ -33,9 +44,58 @@ function takeOwnBurst(player: PlayerState): string[] {
     return [cardId]
 }
 
+// nameAsGrant includeZones（BS29-068 翡翠の老木 Lv2）／selfInZones（F32。BSC19-014-1）：ゾーンにあるスピリットカードに付いた
+// 「カード名に『◯◯』が入っているものとして扱う」付与名の一覧。フィールド側は continuous.ts が読む。
+// 系統フィルタは印刷の系統で判定する（ゾーンのカードにインスタンスは無い）
+export function grantedZoneNames(state: GameState, pid: PlayerId, cardId: string): string[] {
+    const card = getCard(cardId)
+    if (card.type !== "spirit") return []
+    const out: string[] = []
+    // F32（BSC19-014-1）：このスピリット/スピリットカード自身の名前扱いは、ゾーンにあるときも効く
+    for (const effect of card.effects) {
+        if (effect.kind !== "nameAsGrant" || effect.target !== "self" || effect.selfInZones !== true) continue
+        noteCoverage(effect, "nameAsGrant")
+        if (!out.includes(effect.nameIncludes)) out.push(effect.nameIncludes)
+    }
+    for (const source of effectSources(state, pid)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "nameAsGrant" || effect.includeZones !== true) continue
+            if (!entryActive(state, pid, source, effect, level)) continue
+            if (effect.familyFilter !== undefined) {
+                if (!cardHasFamily(state, pid, card, effect.familyFilter)) continue
+            }
+            if (!out.includes(effect.nameIncludes)) out.push(effect.nameIncludes)
+        }
+    }
+    return out
+}
+
+// handAsSpiritCard（BS29-051 アルティメット・ベヒモス／BS29-054 次代巨神ブライバー）：
+// このカードをスピリットカードとして扱うか（ゾーンは問わない。手札にあることは呼び出し側で見る）。
+// duringShorai＝【招雷】の召喚元として見るとき（054-2 は shoraiOnly なのでそれ以外では対象外）
+export function isSpiritCard(cardId: string, duringShorai: boolean): boolean {
+    const card = getCard(cardId)
+    if (card.type === "spirit") return true
+    if (card.type !== "ultimate") return false
+    return card.effects.some((e) => {
+        if (e.kind !== "handAsSpiritCard" || (e.shoraiOnly === true && !duringShorai)) return false
+        noteCoverage(e, "handAsSpiritCard")
+        return true
+    })
+}
+
+// 手札にあるカードをスピリットカードとして扱うか（matchesPick・shoraiHandCandidates 用）
+export function isSpiritCardInHand(state: GameState, pid: PlayerId, cardId: string, duringShorai: boolean): boolean {
+    if (!state.players[pid].hand.includes(cardId)) return false
+    return isSpiritCard(cardId, duringShorai)
+}
+
 // costOverride＝待機状態に入ったときのコスト（記録があるとき。if の cond.last）
 // selfCardId＝発生源のカード（differentNameFromSelf の比較相手）
-export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number, selfCardId?: string): boolean {
+// state・pid＝ゾーンのカードに対する付与を読むときに渡す（F6① nameAsGrant・F6② handAsSpiritCard）。
+// 渡さない呼び出しは従来どおりカード印刷だけで判定する
+export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number, selfCardId?: string, state?: GameState, pid?: PlayerId, selfInstance?: CardInstance | null): boolean {
     if (!pick) return true
     const card = getCard(id)
     if (pick.differentNameFromSelf === true && selfCardId !== undefined && card.name === getCard(selfCardId).name) return false
@@ -43,24 +103,48 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.name !== undefined && card.name !== pick.name) return false
     if (pick.cardType !== undefined) {
         const wanted = Array.isArray(pick.cardType) ? pick.cardType : [pick.cardType]
-        if (!wanted.includes(card.type)) return false
+        if (!wanted.includes(card.type)) {
+            // 手札のアルティメットカードをスピリットカードとして扱う（BS29-051/054）
+            const asSpirit = wanted.includes("spirit") && state !== undefined && pid !== undefined && isSpiritCardInHand(state, pid, id, false)
+            // N3（BS32-040/042・X05-1）：ゾーンにあるスピリットカードをマジックカードとしても扱う
+            const asMagic = wanted.includes("magic") && isMagicCard(card, "hand", state, pid)
+            if (!asSpirit && !asMagic) return false
+        }
     }
+    const fams = state !== undefined && pid !== undefined ? cardFamilies(state, pid, card) : card.family
     if (pick.family !== undefined) {
         const wanted = Array.isArray(pick.family) ? pick.family : [pick.family]
-        if (!wanted.some((f) => card.family.includes(f))) return false
+        if (!wanted.some((f) => fams.includes(f))) return false
     }
-    if (pick.familyAll !== undefined && !pick.familyAll.every((f) => card.family.includes(f))) return false
+    if (pick.familyAll !== undefined && !pick.familyAll.every((f) => fams.includes(f))) return false
     if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((c) => card.colors.includes(c))) return false
-    if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId))) return false
+    // F19（BS35-071-3）：発生源（合体スピリットならブレイヴ込み）が現在持つシンボルの色のいずれかと同じ色
+    if (pick.sameColorAsSelfSymbols === true) {
+        if (!selfInstance) return false
+        const symColors = new Set(instanceSymbolUnits(selfInstance).flat())
+        if (symColors.size === 0 || !card.colors.some((c) => symColors.has(c))) return false
+    }
+    if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, state, pid, selfInstance))) return false
     if (pick.noBurst === true && card.effects.some((e) => e.kind === "burst")) return false
-    if (pick.hasWhileCombined === true && !card.effects.some((e) => "whileCombined" in e && e.whileCombined === true)) return false
+    if (pick.hasWhileCombined === true && !card.effects.some((e) => "whileCombined" in e && e.whileCombined !== undefined)) return false
+    if (pick.symbolless === true && card.symbol.length !== 0) return false
     if (pick.hasTrigger !== undefined && !card.effects.some((e) => e.kind === "triggered" && e.trigger === pick.hasTrigger)) return false
+    // 【スピリットソウル】は印刷文言で持つ（「【スピリットソウル】を持つ」と書いただけのカードは含めない）
+    if (pick.hasSpiritSoul === true && !card.effect.includes("【スピリットソウル：")) return false
     if (pick.keyword !== undefined && !hasKeyword(id, pick.keyword)) return false
     // keywordExclude はラベル（効果の見出しの keyword フィールド）で判定。手札のカード用で、kind:"keyword" 宣言も同じ形で拾う
-    if (pick.keywordExclude !== undefined && card.effects.some((e) => (e as { keyword?: Keyword }).keyword === pick.keywordExclude)) return false
+    if (pick.keywordExclude !== undefined && card.effects.some((e) => e.kind !== "openedBy" && e.kind !== "keywordRevealCostAs" && (e as { keyword?: Keyword }).keyword === pick.keywordExclude)) return false
     if (pick.hasEx === true && card.symbolEx !== true) return false
-    if (pick.nameIncludes !== undefined && !card.name.includes(pick.nameIncludes)) return false
-    if (pick.team !== undefined && !cardHasTeam(card, pick.team)) return false
+    if (pick.nameIncludes !== undefined) {
+        // ゾーンにあるスピリットカードに付いた「カード名に『◯◯』が入っているものとして扱う」
+        // （BS29-068。フィールド側の付与名は cardNameContains が読むが、ゾーンのカードには
+        // インスタンスが無いのでここで見る。付与名との照合はフィールド側と同じ完全一致）
+        const needles = Array.isArray(pick.nameIncludes) ? pick.nameIncludes : [pick.nameIncludes]
+        const granted = state !== undefined && pid !== undefined ? grantedZoneNames(state, pid, id) : []
+        if (!needles.some((n) => card.name.includes(n) || granted.includes(n))) return false
+    }
+    if (pick.team !== undefined && !([] as string[]).concat(pick.team).some((t) => cardHasTeam(card, t))) return false
+    if (pick.typeTag !== undefined && !(card.typeTags ?? []).includes(pick.typeTag)) return false
     if (pick.cost !== undefined) {
         const cost = costOverride ?? card.cost
         if (typeof pick.cost === "number") {
@@ -74,12 +158,14 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.vanilla === true && !isVanillaCard(card)) return false
     if (pick.keisho === true && !card.effects.some((e) => e.kind === "exTrashReduction")) return false
     if (pick.hasBurst === true && !card.effects.some((e) => e.kind === "burst")) return false
+    if (pick.hasSBurst === true && !card.effects.some((e) => e.kind === "burst" && e.sBurst === true)) return false
+    if (pick.hasAccel === true && !cardHasAccel(card)) return false
     if (pick.burstEvent !== undefined && !card.effects.some((e) => e.kind === "burst" && e.event === pick.burstEvent)) return false
     return true
 }
 
 // dest の失敗（型不一致・維持コア不足・召喚禁止）時の行き先。orHand指定時のみ手札、それ以外はトラッシュ
-function failDest(ctx: ActionCtx, orHand: boolean | undefined, cardId: string, fromDeck?: true): void {
+function failDest(ctx: ActionCtx, orHand: boolean | undefined, cardId: string, fromDeck?: true, record?: KeywordResolvedRecord): void {
     const { state, owner, sourceName } = ctx
     const player = state.players[owner]
     // デッキから選んだカードが行き先に行けなければデッキに残る（トラッシュへは落とさない）
@@ -88,12 +174,13 @@ function failDest(ctx: ActionCtx, orHand: boolean | undefined, cardId: string, f
         log(state, `${sourceName}：${getCard(cardId).name}はデッキに残った。`)
         return
     }
-    if (orHand && !handGainDenial(state, { pid: owner, from: "revealed", cause: "effect" })) {
+    if (orHand && !handGainDenial(state, { pid: owner, from: "revealed", cause: "effect", srcColors: ctx.srcColors })) {
         player.hand.push(cardId)
         notifyHandGained(state, owner, 1)
         log(state, `${sourceName}：${getCard(cardId).name}を手札に加えた。`)
     } else {
         player.trashCards.push(cardId)
+        record?.trashedCardIds.push(cardId)
     }
 }
 
@@ -103,20 +190,30 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
     const player = state.players[owner]
     const cardId = action.cardId
     const card = getCard(cardId)
+    // 【フレンド】【増食】の包みの記録（§4.2 F）。トラッシュに置いた札・召喚した個体をその時点で書く
+    const record = action.keywordResolvedRecord
     // Lv の待ちの間は公開ゾーンに残す（どのゾーンにも無い状態を作らない）。待ちを立てる前に戻し、立たなければ抜き直す
     // （立てた後に戻すと、smoke の中断ガードが「中断後に盤面が変化した」と落とす）
     const zone = state.revealedCards
     // 同名のカードが公開ゾーンに複数あり得るので、有無ではなく「末尾に積む／末尾のものを抜く」で対にする
     const deck = action.fromDeck ? state.players[action.srcPid].deck : undefined
     let deckAt = -1
+    let deckWasFaceUp = false
     const putBack = (): void => {
-        if (deck) deck.splice(Math.max(deckAt, 0), 0, cardId)
-        else zone?.cardIds.push(cardId)
+        if (deck) {
+            const at = Math.max(deckAt, 0)
+            deck.splice(at, 0, cardId)
+            onDeckInsertAt(state.players[action.srcPid], at, 1, deckWasFaceUp)
+        } else zone?.cardIds.push(cardId)
     }
     const takeOut = (): void => {
         if (deck) {
             deckAt = deck.indexOf(cardId)
-            if (deckAt >= 0) deck.splice(deckAt, 1)
+            if (deckAt >= 0) {
+                deckWasFaceUp = isDeckIndexFaceUp(state.players[action.srcPid], deckAt)
+                deck.splice(deckAt, 1)
+                onDeckRemoveAt(state.players[action.srcPid], deckAt, 1)
+            }
             return
         }
         const at = zone ? zone.cardIds.lastIndexOf(cardId) : -1
@@ -134,8 +231,9 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
     switch (dest) {
         case "hand":
             // 手札へ加えられないカードは残りの行き先（デッキの上など）へは行かず、破棄される（Q3589・Q4506）
-            if (handGainDenial(state, { pid: owner, from: "revealed", cause: "effect" })) {
+            if (handGainDenial(state, { pid: owner, from: "revealed", cause: "effect", srcColors: ctx.srcColors })) {
                 player.trashCards.push(cardId)
+                record?.trashedCardIds.push(cardId)
                 log(state, `${sourceName}：効果によって手札が増やせないため、${card.name}は手札に加えられず破棄された。`)
                 return
             }
@@ -146,6 +244,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
         case "trash":
             // 公開したカードは持ち主のトラッシュへ置く。公開ゾーンの破棄はデッキ破棄ではない（Q256・2026-11-29 ユーザー確認）
             state.players[action.srcPid].trashCards.push(cardId)
+            record?.trashedCardIds.push(cardId)
             log(state, `${player.name}は${sourceName}の効果で、${card.name}を破棄した。`)
             return
         case "deckBottom":
@@ -153,7 +252,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             log(state, `${sourceName}：${card.name}をデッキの下に戻した。`)
             return
         case "activateBurst":
-            if (!activateBurstCard(state, owner, cardId, action.ignoreBurstCondition === true)) {
+            if (!activateBurstCard(state, owner, cardId, "revealed", action.ignoreBurstCondition === true)) {
                 log(state, `${sourceName}：${card.name}は発動を禁じられているため発動できなかった。`)
                 if (state.revealedCards) state.revealedCards.cardIds.push(cardId)
             }
@@ -165,11 +264,13 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
         case "placeNexus": {
             if (card.type !== "nexus") {
                 player.trashCards.push(cardId)
+                record?.trashedCardIds.push(cardId)
                 return
             }
             if (placeDenial(cardId, action.pay === "cost") !== null) {
                 log(state, `${sourceName}：${card.name}はコストを支払わなければ配置できないため配置できなかった。`)
                 player.trashCards.push(cardId)
+                record?.trashedCardIds.push(cardId)
                 return
             }
             // placeCores が付いていれば、置くコアの選択待ちで pay:"cost" のコストは払い済み（summonCores.ts）
@@ -177,37 +278,41 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             const fullCost = action.pay === "cost" ? effectiveCost(state, owner, card) : 0
             const cost = action.placeCores !== undefined ? 0 : fullCost
             if (action.placeCores === undefined && askCores(fullCost, action)) return
-            if (player.reserve < maintain + cost + summonVoidToll(state, card)) {
+            if (player.reserve < maintain + cost + summonVoidToll(state, card, owner)) {
                 log(state, `${sourceName}：リザーブが足りず${card.name}を配置できなかった。`)
                 player.trashCards.push(cardId)
+                record?.trashedCardIds.push(cardId)
                 return
             }
             payVoidToll(state, owner, card)
             payCost(state, owner, cost, undefined, maintain)
-            player.reserve -= maintain
+            const soulMaintain = action.placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
+            player.reserve -= maintain - (soulMaintain ? 1 : 0)
             const inst = createInstance(cardId, state.turn, maintain)
+            record?.arrivedInstanceIds.push(inst.instanceId)
             player.field.nexuses.push(inst)
+            if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
             log(state, `${player.name}は${sourceName}の効果で、${card.name}を${action.pay === "cost" ? `コスト${fullCost}を支払って` : "コストを支払わずに"}配置した。`)
             fireNexusDeployed(state, owner, inst)
             return
         }
         case "cast": {
-            if (card.type !== "magic") {
-                failDest(ctx, action.orHand, cardId, action.fromDeck)
+            if (!isMagicCard(card, "revealed", state, owner)) {
+                failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
                 return
             }
             // 「使用」なので使用の制限を受ける。使えなければ「使用しない」として扱う（magic/effectUse.ts）
             const denial = effectMagicUseDenial(state, owner, card, "flash")
             if (denial) {
                 log(state, `${sourceName}：${card.name}を使用できなかった（${denial}）。`)
-                failDest(ctx, action.orHand, cardId, action.fromDeck)
+                failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
                 return
             }
             const resume = { type: "useMagicCard" as const, cardId, timing: "flash" as const, paidCost: false }
-            const paid = payMagicFreeUseSurcharge(state, owner, card, resume)
+            const paid = payMagicFreeUseSurcharge(state, owner, card, resume, { magicReturn: { cardId, to: "revealedFail", ...(action.orHand ? { orHand: true as const } : {}), ...(action.fromDeck ? { fromDeck: true as const } : {}) } })
             if (paid === "cannot") {
                 log(state, `${sourceName}：余分のコストを支払えず、${card.name}を使用できなかった。`)
-                failDest(ctx, action.orHand, cardId, action.fromDeck)
+                failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
                 return
             }
             log(state, `${sourceName}：${card.name}のフラッシュ効果をコストを支払わずに使用した。`)
@@ -215,48 +320,105 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             return
         }
         case "summon": {
-            // ブレイヴはスピリット状態で召喚する（旧 revealTopSummonFreeOrHand と同じ）
-            if (card.type !== "spirit" && card.type !== "brave") {
-                failDest(ctx, action.orHand, cardId, action.fromDeck)
+            if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate") {
+                failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
                 return
             }
-            const hostId = action.braveTargetInstanceId
-            const denial = summonDenial(state, { pid: owner, cardId, from: "revealed", cause: "effect", braveTargetInstanceId: hostId, ...(action.pay === "cost" ? { paid: true as const } : {}) })
+            // 合体先選択の答え（#1476）：選択待ちからの再開なら運べる形に直して action に載せ直す
+            // （後の置くコア・余分の選択待ちの再開でも失わない）
+            if (action.braveChoice === "asked") {
+                action = { ...action, braveChoice: resolveAskedBraveCombineChoice(state, owner, cardId, ctx.targetInstanceId) }
+            }
+            const hostId = action.braveTargetInstanceId ?? braveChoiceHostId(action.braveChoice)
+            const denial = summonDenial(state, { pid: owner, cardId, from: "revealed", cause: "effect", braveTargetInstanceId: hostId, ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })
             if (denial) {
                 log(state, `${sourceName}：${denial}：${card.name}を召喚できなかった。`)
-                failDest(ctx, action.orHand, cardId, action.fromDeck)
+                failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
                 return
+            }
+            // 合体先選択の共通ゲート（#1476）：対話あり・ブレイヴ・候補ありで合体先が
+            // 決まっていなければ、維持コア・コストの判定より前に必ず聞く。
+            // moveCards 経由は既に聞いて braveChoice:"spirit"／{hostId} を渡してくるので素通りする。
+            // 選択待ちの間カードは元の置き場（公開ゾーン／デッキ）に戻す（askCores と同じ）
+            if (hostId === undefined && action.braveChoice === undefined && action.placeCores === undefined) {
+                const inZone = action.fromRevealed === true || action.fromDeck === true
+                if (inZone) putBack()
+                const asked = askBraveCombineChoice(state, owner, cardId, { ...action, braveChoice: "asked" }, ctx.self ? ctx.self.instanceId : null, { sourceName })
+                if (asked) return
+                if (inZone) takeOut()
             }
             // placeCores が付いていれば、置くコアの選択待ちで pay:"cost" のコストと余分は払い済み（summonCores.ts）
             const maintain = hostId !== undefined ? 0 : action.placeCores ?? summonMinCores(state, owner, card)
-            const fullCost = action.pay === "cost" ? effectiveCost(state, owner, card, false, [], false, false) : 0
+            const costAt = (n: number) => (action.pay === "cost" ? effectiveCost(state, owner, card, false, [], false, false, false, "deck", undefined, undefined, true, n) : 0)
+            let millDeckCount = action.millDeckCount ?? 0
+            if (action.pay === "cost" && action.placeCores === undefined && action.millDeckCount === undefined && ctx.paySources === undefined) {
+                const millRes = askSummonMillCount({
+                    state,
+                    pid: owner,
+                    card,
+                    costAt,
+                    resume: action,
+                    from: "other",
+                    declinable: action.declinable === true,
+                    ...(hostId !== undefined ? { payableAt: (c: number) => normalReserveOf(player) >= summonVoidToll(state, card, owner) && summonPayPlan(state, owner, c + summonVoidToll(state, card, owner)) !== null } : {}),
+                })
+                if (millRes.status === "suspended") return
+                if (millRes.status === "unpayable") {
+                    log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
+                    failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
+                    return
+                }
+                if (millRes.status === "done") millDeckCount = millRes.millDeckCount
+            }
+            const fullCost = costAt(millDeckCount)
             const cost = action.placeCores !== undefined ? 0 : fullCost
             if (action.surchargePrepaid) state.summonSurchargePaid = owner
             const owed = action.pay === "cost" ? fullCost : surchargeOwed(state, owner, card, true)
             const surchargeOnly = action.pay !== "cost" && owed > 0
-            if (action.placeCores === undefined && hostId === undefined && askCores(owed, surchargeOnly ? { ...action, surchargePrepaid: true } : action, surchargeOnly)) return
+            const resumeAction = millDeckCount > 0 || action.millDeckCount !== undefined ? { ...action, millDeckCount } : action
+            if (action.placeCores === undefined && hostId === undefined && askCores(owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly)) return
             // 支払いは手札・トラッシュからの召喚と同じ（リザーブとフィールドのコア。summonPayPlan。ユーザー決定 2026-11-20）。
             // placeCores 付きはコストを置くコアの待ちで払い済みなので、置くコアだけを見る
-            const toll = summonVoidToll(state, card)
+            const toll = summonVoidToll(state, card, owner)
             const cannotPay = action.pay === "cost" ? (action.placeCores !== undefined ? player.reserve < maintain + toll : normalReserveOf(player) < toll || summonPayPlan(state, owner, cost + maintain + toll) === null) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true)
             if (cannotPay) {
                 log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
-                failDest(ctx, action.orHand, cardId, action.fromDeck)
+                failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
                 return
             }
-            if (action.pay !== "cost" && action.placeCores === undefined && hostId === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true }, action.declinable === true)) return
+            if (action.pay !== "cost" && action.placeCores === undefined && hostId === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true }, { declinable: action.declinable === true })) return
             if (action.pay === "cost") payVoidToll(state, owner, card)
-            const placedFromField =
-                action.pay !== "cost"
-                    ? payFreeSummonSurchargeKeeping(state, owner, card, true, maintain) ?? 0
-                    : payCost(state, owner, cost, (action.placeCores === undefined ? ctx.paySources : undefined) ?? summonPayPlan(state, owner, cost + maintain)?.paySources, maintain)
-            player.reserve -= maintain - placedFromField
-            const inst = createInstance(cardId, state.turn, maintain)
+            const autoPlan = action.pay === "cost" && action.placeCores === undefined && ctx.paySources === undefined ? summonPayPlan(state, owner, cost + maintain) : undefined
+            let placedFromField = 0
+            // 置くコアにリザーブの[ソウルコア]を選んだ分は、通常コアの支払いから外す（#1428）
+            let soulMaintain = action.placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
+            if (action.pay !== "cost") {
+                const paid = payFreeSummonSurchargeKeeping(state, owner, card, true, maintain - (soulMaintain ? 1 : 0))
+                placedFromField = paid?.placedFromField ?? 0
+                soulMaintain = soulMaintain || (paid?.soulMaintain ?? false)
+            } else if (autoPlan) {
+                ;({ placedFromField, soulMaintain } = payAutoPlan(state, owner, cost, maintain, autoPlan))
+            } else {
+                placedFromField = payCost(state, owner, cost, action.placeCores === undefined ? ctx.paySources : undefined, maintain)
+            }
+            player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
+            const inst = createSummoned(state, owner, cardId, maintain, action.summonedFrom ?? "deck", action.summonedBy, action.exhausted, owner)
+            record?.summonedInstanceIds.push(inst.instanceId)
+            record?.arrivedInstanceIds.push(inst.instanceId)
+            if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
+            // skipOnSummon（F16）：自身の『召喚時』だけ止める（noOnSummon を fireSummonSequence が読む。
+            // 他のカードの「召喚されたとき」は通常どおり。noSummonEffects は全部止める別物）
+            if (action.skipOnSummon) inst.noOnSummon = true
             if (action.returnToDeckBottomAtEndStep) inst.returnToDeckBottomAtEndStep = true
             if (action.destroyAtBattleEnd) inst.destroyAtBattleEnd = true
             const braveHost = hostId === undefined ? undefined : battlers(player).find((sp) => sp.instanceId === hostId)
-            if (braveHost !== undefined) attachBrave(state, owner, braveHost, inst)
+            if (braveHost !== undefined) attachBrave(state, owner, braveHost, inst, { summoned: true })
             else placeSummonedOnField(state, owner, inst)
+            // 【フレンド】【増食】の召喚が実際に起きたことを包みへ報告する（§4.2 D の
+            // notSummoned 判定。召喚時効果で場を離れても「召喚された」まま）
+            if (action.summonedBy === "friend" || action.summonedBy === "zoushoku") {
+                noteKeywordSummoned(state, owner, action.summonedBy, ctx.self?.instanceId)
+            }
             log(state, `${player.name}は${sourceName}の効果で、${braveHost !== undefined ? `${getCard(braveHost.cardId).name}に合体させて` : ""}${card.name}を${action.pay === "cost" ? `コスト${fullCost}を支払って` : "コストを支払わずに"}召喚した。`)
             if (action.tensho === undefined) {
                 if (!state.winner) resolveTensho(state, owner, inst)
@@ -266,30 +428,34 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                             kind: "action",
                             selfInstanceId: inst.instanceId,
                             actorPid: owner,
-                            action: { type: "revealFinishSummon", ...(action.noSummonEffects ? { noSummonEffects: true as const } : {}) },
+                            action: { type: "revealFinishSummon", ...(action.noSummonEffects ? { noSummonEffects: true as const } : {}), ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}), ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}) },
                         },
                     ])
                     return
                 }
                 if (action.noSummonEffects) {
+                    // 召喚自体は起きているので「ターンの最初の召喚」の数だけ進める（BS31-091-1）
+                    countSummonThisTurn(state, owner)
                     log(state, `${sourceName}：『召喚時』効果は発揮されない。`)
                     return
                 }
-                if (!state.winner) fireSummonSequence(state, owner, inst)
+                if (!state.winner) fireSummonSequence(state, owner, inst, false, undefined, undefined, undefined, undefined, action.asPaidOriginalCost)
                 return
             }
             if (action.noSummonEffects) {
+                countSummonThisTurn(state, owner)
                 log(state, `${sourceName}：『召喚時』効果は発揮されない。`)
                 return
             }
             // asIfDone：【転召】を発揮したものとして扱うため resolveTensho は呼ばない。
             // 召喚時効果は fireSummonTrigger のみ（fieldEvent ownSpiritSummoned は起こさない。旧revealAndSummonKeywordの挙動を踏襲）
             if (action.tensho === "asIfDone") {
-                if (!state.winner) fireSummonTrigger(state, owner, inst)
+                countSummonThisTurn(state, owner)
+                if (!state.winner) fireSummonTrigger(state, owner, inst, false, undefined, false, undefined, action.asPaidOriginalCost)
                 return
             }
             // none：転召させない。効果は通常どおり
-            if (!state.winner) fireSummonSequence(state, owner, inst)
+            if (!state.winner) fireSummonSequence(state, owner, inst, false, undefined, undefined, undefined, undefined, action.asPaidOriginalCost)
             return
         }
     }
@@ -302,8 +468,11 @@ const revealApplyOneHandler: ActionHandler<"revealApplyOne"> = (ctx, action) => 
 const revealFinishSummonHandler: ActionHandler<"revealFinishSummon"> = (ctx, action) => {
     const { state, owner, self } = ctx
     if (!self || state.winner) return
-    if (action.noSummonEffects) return
-    fireSummonSequence(state, owner, self)
+    if (action.noSummonEffects) {
+        countSummonThisTurn(state, owner)
+        return
+    }
+    fireSummonSequence(state, owner, self, false, undefined, undefined, undefined, undefined, action.asPaidOriginalCost)
 }
 
 const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
@@ -328,9 +497,11 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
         if (ids.length > 0) {
             if (rest === "trash") {
                 destPlayer.trashCards.push(...ids)
+                action.keywordResolvedRecord?.trashedCardIds.push(...ids)
                 log(state, `${destPlayer.name}は残り${ids.length}枚をトラッシュに置いた。`)
-            } else if (handGainDenial(state, { pid: action.destPid, from: "revealed", cause: "effect" })) {
+            } else if (handGainDenial(state, { pid: action.destPid, from: "revealed", cause: "effect", srcColors: ctx.srcColors })) {
                 destPlayer.trashCards.push(...ids)
+                action.keywordResolvedRecord?.trashedCardIds.push(...ids)
                 log(state, `${sourceName}：効果によって手札が増やせないため、残り${ids.length}枚はトラッシュに置かれた。`)
             } else {
                 destPlayer.hand.push(...ids)
@@ -354,6 +525,7 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
             pool.splice(chosenCardIndex, 1)
             if (toTop) {
                 destPlayer.deck.splice(placed, 0, id)
+                onDeckInsertAt(destPlayer, placed, 1)
                 nextPlaced = placed + 1
             } else {
                 destPlayer.deck.push(id)
@@ -371,13 +543,15 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
             "reveal",
             pool.map((_, i) => i),
             false,
-            { type: "revealRest", destPid: action.destPid, rest, pool, placed: nextPlaced },
+            { type: "revealRest", destPid: action.destPid, rest, pool, placed: nextPlaced, ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) },
             self,
         )
         return
     }
-    if (toTop) destPlayer.deck.splice(nextPlaced, 0, ...pool)
-    else destPlayer.deck.push(...pool)
+    if (toTop) {
+        destPlayer.deck.splice(nextPlaced, 0, ...pool)
+        onDeckInsertAt(destPlayer, nextPlaced, pool.length)
+    } else destPlayer.deck.push(...pool)
 }
 
 // オープンするだけ（選ぶ・残りを送るのは moveCards from:"revealed"）
@@ -396,20 +570,194 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
                 ? state.keishoExcludedCardIds?.length ?? 0
                 : "ownSymbols" in countPer
                 ? countSymbols(state.players[owner], [countPer.ownSymbols])
-                : state.players[owner].field.nexuses.length
+                : countNexusesWeighted(state, owner, undefined, srcType)
           : action.countCounter !== undefined
             ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
-            : action.count ?? 0
-    const revealed = from === "burst" ? takeOwnBurst(srcPlayer) : srcPlayer.deck.splice(0, count)
+            : (action.count ?? 0) + (action.keyword ? keywordRevealCountDelta(state, owner, action.keyword) : 0)
+    // upTo（F27）：0〜上限の枚数を持ち主が選ぶ。対話では枚数を聞き、選んだ枚数で入り直す（chosenOption で運ぶ）。
+    // 非対話は上限まで開く（moveCards の upTo と同じ自動選択）
+    if (action.upTo && from !== "burst" && ctx.chosenOption === undefined && state.interactiveTargets) {
+        const max = Math.min(count, srcPlayer.deck.length)
+        if (max >= 1) {
+            suspend(state, {
+                pid: owner,
+                kind: "option",
+                prompt: `${sourceName}：デッキの上から何枚オープンしますか（0〜${max}枚）`,
+                candidates: [],
+                options: Array.from({ length: max + 1 }, (_, i) => `${i}枚`),
+                optional: false,
+                action,
+                selfInstanceId: self ? self.instanceId : null,
+            })
+            return
+        }
+    }
+    const openCount = action.upTo && ctx.chosenOption !== undefined
+        ? Math.min(parseInt(ctx.chosenOption, 10) || 0, count)
+        : count
+    const revealed = from === "burst" ? takeOwnBurst(srcPlayer) : srcPlayer.deck.splice(0, openCount)
+    // 【フレンド】【増食】の包みの記録（§4.2 F）。開いた札はその時点で書く
+    action.keywordResolvedRecord?.openedCardIds.push(...revealed)
+    if (from !== "burst" && revealed.length > 0) onDeckRemoveTop(srcPlayer, revealed.length)
     recordMoved(state, [...revealed])
     if (revealed.length === 0) {
-        log(state, from === "burst" ? `${sourceName}：バーストをセットしていなかった。` : `${sourceName}：デッキにカードがないため公開できなかった。`)
+        log(state, from === "burst" ? `${sourceName}：バーストをセットしていなかった。` : action.upTo && openCount === 0 ? `${sourceName}：オープンしなかった。` : `${sourceName}：デッキにカードがないため公開できなかった。`)
         return
     }
     log(state, `${srcPlayer.name}は${from === "burst" ? "バースト" : `デッキ上${revealed.length}枚`}（${revealed.map((id) => getCard(id).name).join("、")}）を公開した。`)
     state.revealedCards = { pid: srcPid, cardIds: revealed }
     emitEvent(state, { type: "reveal", pid: srcPid, cardIds: [...revealed] })
     if (action.destroySelfIf && revealed.some((id) => matchesPick(id, action.destroySelfIf, undefined, ctx.sourceCardId))) ctx.resolve({ type: "destroy", target: "self", count: 1 })
+    // 【フレンド】/【増食】でオープンされたカード自身の「ただちに」の節（openedBy timing:"immediate"。
+    // TWELVE_GODS.md §4.2 A、#1563）は、オープンした直後・キーワードの選択より先に解決する。
+    // Sバーストはフィールドの効果の解決を待たない（Q12038）。発動したカードはオープン中から出るので
+    // キーワードでは召喚できない（Q12048）。召喚されなければオープン中に残り、キーワードで召喚できる（Q12071）
+    const postOpen: EffectAction[] = []
+    if (action.keyword !== undefined && !state.pendingChoice) {
+        const keyword = action.keyword
+        const immediates = revealed.flatMap((cardId) =>
+            openedByEntries(state, cardId, keyword, { ownerPid: owner, zonePid: srcPid, source: self })
+                .filter((e) => e.timing === "immediate")
+                .map((e) => {
+                    noteCoverage(e, "openedBy")
+                    // immediate 節で場に出た個体も包みの記録へ書く（発生源から除く分。Q5952）
+                    return action.keywordResolvedRecord ? withKeywordResolvedRecord(e.action, action.keywordResolvedRecord) : e.action
+                }),
+        )
+        postOpen.push(...immediates)
+    }
+    // 特定カード名の効果でオープンされたカードの召喚宣言（openedBy sourceName timing:"onHandReturn"。BS38-002・006。Q6095・Q6105）。
+    // オープンした時点で召喚するかを宣言し、ライフ減少後・手札に加えるタイミングで無償召喚する
+    const srcCard = self ? getCard(self.cardId) : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId) : undefined
+    if (srcCard !== undefined && !state.pendingChoice) {
+        const srcNames = [srcCard.name]
+        const declareCandidates: { index: number; exhausted?: true }[] = []
+        revealed.forEach((cardId, index) => {
+            const matched = openedBySourceEntries(cardId, srcNames, { ownerPid: owner, zonePid: srcPid, source: self }).find(
+                (e) => e.timing === "onHandReturn" && e.dest === "summon",
+            )
+            if (matched === undefined) return
+            if (summonDenial(state, { pid: srcPid, cardId, from: "revealed", cause: "effect" }) !== null) return
+            declareCandidates.push({ index, ...(matched.exhausted ? { exhausted: true as const } : {}) })
+        })
+        if (declareCandidates.length > 0) {
+            postOpen.push({ type: "declareOpenedSummon", candidates: declareCandidates, cursor: 0, declared: [] })
+        }
+    }
+    if (postOpen.length > 0) {
+        resolveInOrder(state, postOpen, {
+            resolve: (a) => ctx.resolve(a, { sourceColors: ctx.srcColors, sourceType: ctx.srcType }),
+            frame: (a) => ({
+                kind: "action" as const,
+                selfInstanceId: self ? self.instanceId : null,
+                actorPid: owner,
+                action: a,
+                ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}),
+                ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}),
+            }),
+        })
+    }
+}
+
+// 特定カード名の効果でオープンされたカードの召喚宣言を1枚ずつ取る（BS38-002・006。Q6095・Q6105）
+const declareOpenedSummonHandler: ActionHandler<"declareOpenedSummon"> = (ctx, action) => {
+    const { state, self, chosenOption } = ctx
+    const zone = state.revealedCards
+    if (!zone) return
+    const declared = [...action.declared]
+    const markDeclared = (cand: { index: number; exhausted?: true }): void => {
+        declared.push(cand)
+        const cid = zone.cardIds[cand.index]
+        if (cid === undefined) return
+        const entry = getCard(cid).effects.find((e) => e.kind === "openedBy" && "sourceName" in e && e.timing === "onHandReturn")
+        if (entry !== undefined) noteCoverage(entry, "openedBy")
+    }
+    if (action.cursor > 0 && chosenOption === "召喚する") {
+        const prev = action.candidates[action.cursor - 1]
+        if (prev !== undefined) markDeclared(prev)
+    }
+    if (!state.interactiveTargets) {
+        for (let i = action.cursor; i < action.candidates.length; i++) {
+            markDeclared(action.candidates[i]!)
+        }
+        if (declared.length > 0) zone.declaredSummons = declared
+        return
+    }
+    if (action.cursor >= action.candidates.length) {
+        if (declared.length > 0) zone.declaredSummons = declared
+        return
+    }
+    const cand = action.candidates[action.cursor]!
+    const cardId = zone.cardIds[cand.index]
+    if (cardId === undefined) return
+    suspend(state, {
+        pid: zone.pid,
+        kind: "option",
+        prompt: `${getCard(cardId).name}：手札に加えるタイミングでコストを支払わずに召喚する効果を発揮しますか？`,
+        candidates: [],
+        options: ["召喚する"],
+        optional: true,
+        resolveOnSkip: true,
+        action: { ...action, cursor: action.cursor + 1, declared },
+        selfInstanceId: self ? self.instanceId : null,
+    })
+}
+
+// N6（BS29-081-1）：お互いのデッキの上1枚をオープンし、印刷コストを比べる。
+// どちらかのデッキが0枚ならオープンも比較も then もなし（承認回答2。もう片方だけ開けない）。
+// 開いた2枚は then の解決より先に再開フレームへ積み、それぞれのデッキの下へ戻す（then の
+// 対象選択で中断しても戻し忘れない）。中断しなかった場合はその場でフレームを外して直接戻す
+// （再開スタックは選択の解決後にしか消化されないため）。then は素の timedEffect で、if では包まない（Q914・Q915）
+// ので、【分散】の走査が then の timedEffect に届く。state.revealedCards は使わない（読み手が多いため）
+const openBothCompareCostHandler: ActionHandler<"openBothCompareCost"> = (ctx, action) => {
+    const { state, owner, opp, sourceName } = ctx
+    const own = state.players[owner]
+    const foe = state.players[opp]
+    if (own.deck.length === 0 || foe.deck.length === 0) {
+        log(state, `${sourceName}：どちらかのデッキが0枚のため、オープンも比較もしなかった。`)
+        return
+    }
+    const ownCardId = own.deck.shift()!
+    const oppCardId = foe.deck.shift()!
+    onDeckRemoveTop(own, 1)
+    onDeckRemoveTop(foe, 1)
+    log(state, `${own.name}はデッキの上から${getCard(ownCardId).name}を、${foe.name}はデッキの上から${getCard(oppCardId).name}をオープンした。`)
+    pushResumeFrames(state, [
+        { kind: "action", selfInstanceId: null, actorPid: owner, action: { type: "returnOpenedToDeckBottom", ownCardId, oppCardId } },
+    ])
+    if (getCard(ownCardId).cost >= getCard(oppCardId).cost) {
+        // opts なし：self=null・色・種別はマジック（081）のものを引き継ぐ
+        ctx.resolve(action.then)
+    } else {
+        log(state, `${sourceName}：オープンした自分のカードのコストが相手より低かったため、BPは変わらなかった。`)
+    }
+    if (!state.pendingChoice) {
+        // 再開スタックは選択の解決後にしか消化されないため、then が中断しなかった場合は
+        // ここでフレームを外して直接戻す（積んだままにすると開いた2枚がデッキから消えたままになり、
+        // カード総数の不変条件が崩れる）。中断した場合は積んだままにし、選択の解決後の
+        // drainResumeStack が戻す（pushResumeFrames はフレームを複製することがあるため、参照
+        // ではなく action の中身で探す）
+        const idx = state.resumeStack.findIndex(
+            (f) => f.kind === "action" && f.action.type === "returnOpenedToDeckBottom" && f.action.ownCardId === ownCardId && f.action.oppCardId === oppCardId,
+        )
+        if (idx >= 0) {
+            state.resumeStack.splice(idx, 1)
+            returnOpenedToDeckBottom(state, owner, opp, ownCardId, oppCardId)
+        }
+    }
+}
+
+// 開いた2枚をそれぞれの持ち主のデッキの下へ戻す（ハンドラと同期戻しの共通処理）
+function returnOpenedToDeckBottom(state: GameState, owner: PlayerId, opp: PlayerId, ownCardId: string, oppCardId: string): void {
+    state.players[owner].deck.push(ownCardId)
+    state.players[opp].deck.push(oppCardId)
+    log(state, `${getCard(ownCardId).name}と${getCard(oppCardId).name}を、それぞれの持ち主のデッキの下に戻した。`)
+}
+
+// openBothCompareCost の再開フレーム：開いた2枚をそれぞれの持ち主のデッキの下へ戻す
+const returnOpenedToDeckBottomHandler: ActionHandler<"returnOpenedToDeckBottom"> = (ctx, action) => {
+    const { state, owner, opp } = ctx
+    returnOpenedToDeckBottom(state, owner, opp, action.ownCardId, action.oppCardId)
 }
 
 const handlers = {
@@ -417,6 +765,9 @@ const handlers = {
     revealApplyOne: revealApplyOneHandler,
     revealRest: revealRestHandler,
     revealFinishSummon: revealFinishSummonHandler,
+    declareOpenedSummon: declareOpenedSummonHandler,
+    openBothCompareCost: openBothCompareCostHandler,
+    returnOpenedToDeckBottom: returnOpenedToDeckBottomHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

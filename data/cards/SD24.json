@@ -63,7 +63,7 @@
        }
       },
       {
-       "type": "timedEffect",
+       "type": "timedEffect", "whileEntry": true,
        "content": [
         {
          "type": "bp",
@@ -328,7 +328,6 @@
      ],
      "family": "闘神"
     },
-    "optional": false,
     "action": {
      "type": "placeCores",
      "from": "void",
@@ -393,6 +392,7 @@
    {
     "id": "SD24-004-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      1,
@@ -432,7 +432,6 @@
       "ultimate"
      ]
     },
-    "optional": false,
     "action": {
      "type": "timedEffect",
      "content": [
@@ -593,6 +592,7 @@
    {
     "id": "SD24-006-e3",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      1,
@@ -1017,7 +1017,8 @@
      5
     ],
     "constraint": {
-     "type": "braveCostZero"
+     "type": "braveCostAs",
+     "value": 0
     }
    },
    {
@@ -1461,29 +1462,8 @@
   "limited": false,
   "effect": "【バースト：相手のスピリット/アルティメットのアタック後】\nこのターンの間、自分のスピリットすべてをBP+3000する。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n相手の合体スピリットのブレイヴすべてをコスト0として扱い、コスト合計5まで相手のスピリットを好きなだけ破壊する。",
   "effects": [
-   {
-    "id": "SD24-016-e1",
-    "kind": "burst",
-    "event": "anySpiritAttacked",
-    "subjectSide": "opponent",
-    "subjectKinds": [
-     "spirit",
-     "ultimate"
-    ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 3000
-      }
-     ],
-     "duration": "turn",
-     "all": true,
-     "side": "own"
-    },
-    "thenPay": "flash"
-   },
+   {"id": "SD24-016-e1", "kind": "burst", "event": "anySpiritAttacked", "subjectSide": "opponent", "subjectKinds": ["spirit", "ultimate"], "action": {"type": "lendSelfThisTurn"}, "thenPay": "flash"},
+   {"id": "SD24-016-e3", "kind": "aura", "levels": null, "aura": {"type": "bp", "target": "ownAll", "amount": 3000, "lentOnly": true}},
    {
     "id": "SD24-016-e2",
     "kind": "magic",
@@ -1495,7 +1475,8 @@
        "type": "timedEffect",
        "content": [
         {
-         "type": "braveCostZero"
+         "type": "braveCostAs",
+         "value": 0
         }
        ],
        "duration": "effect",

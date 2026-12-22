@@ -3,8 +3,9 @@ import { coreRemovalAllowed } from "../coreGate"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import type { CardData, CardInstance, EffectDef, FamilyFilter, GameState, PlayerId } from "../../type"
-import { currentLevel, findNexus, findSpirit, getCard, log, instMinLevelCores, pushResumeFrames } from "../GameState"
-import { destroySpirit, returnSpiritToHand } from "../removal"
+import { currentLevel, findBattler, findNexus, getCard, log, instMinLevelCores, pushResumeFrames } from "../GameState"
+import { destroySpirit } from "../removal"
+import { returnSpiritToHand } from "../bounce"
 import { fireTrigger } from "../triggers"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { activeConstraintsWithSource, effectActiveAtLevel, zoneSpiritEffectsDisabled, effectSources, instMatchesCostFilter, matchesFamilyFilter } from "../../../../shared/rules"
@@ -260,7 +261,7 @@ export function tenshoAfterTargetTrigger(
     // その場合は疲労するのは対象スピリット自身ではなく発生源自身
     const crossSource = substituteEntry !== undefined && substituteEntry.sourceInstanceId !== inst.instanceId
     const substituteSourceInst = crossSource
-        ? findSpirit(state.players[ownerPid], substituteEntry!.sourceInstanceId) ??
+        ? findBattler(state.players[ownerPid], substituteEntry!.sourceInstanceId) ??
           findNexus(state.players[ownerPid], substituteEntry!.sourceInstanceId)
         : undefined
     const substituteMode = substitute ? (substitute.mode ?? "rest") : undefined
@@ -330,7 +331,7 @@ export function applyTenshoSubstitute(
         returnSpiritToHand(state, ownerPid, inst)
     } else {
         log(state, `【転召】${getCard(inst.cardId).name}は疲労し、コアをそのまま維持した。`)
-        exhaustSpirit(state, ownerPid, inst)
+        exhaustSpirit(state, ownerPid, inst, { kind: "rule", actorPid: ownerPid, sourceType: undefined })
     }
     fireTenshoEvent(state, ownerPid, inst)
 }
@@ -363,6 +364,11 @@ export function tenshoDumpAndDestroy(
 ): void {
     const player = state.players[ownerPid]
     const count = inst.cores
+    // コアを外す直前のLv。外した後では Lv0 になってしまうので、ここで控える。
+    // onTenshoTarget を効果の出口まで遅らせたとき（#885 C）、出口の列では犠牲が消滅待機の
+    // まま解決される。levelStillMet は消滅待機を levelAtVanish（取り除き直前のLv）で判定する
+    // （PENDING_STATE §1）ので、ここで記録しておかないと Lv0 で切り捨てられてしまう
+    const levelBefore = currentLevel(inst).level
     inst.cores = 0
     if (dest === "trash") {
         player.trashCores += count
@@ -371,6 +377,11 @@ export function tenshoDumpAndDestroy(
         log(state, `【転召】${getCard(inst.cardId).name}のコア${count}個をボイドに置いた。`)
     }
     if (inst.cores < instMinLevelCores(inst)) {
-        destroySpirit(state, ownerPid, inst.instanceId, "deplete")
+        destroySpirit(state, ownerPid, inst.instanceId, "deplete", { ownerAction: true })
+        // 消滅待機が残っている（出口の列で確定する）場合だけ、取り除き直前のLvを載せる。
+        // すぐ確定した場合は待機が消えているので何もしない（見失った発生源は見直さない）
+        if (inst.waiting?.kind === "vanish" && inst.waiting.levelAtVanish === undefined) {
+            inst.waiting.levelAtVanish = levelBefore
+        }
     }
 }

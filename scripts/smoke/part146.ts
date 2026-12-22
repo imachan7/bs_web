@@ -119,13 +119,16 @@ console.log("=== BS08ゲラン准将：kind bofuCountBonus（自分の【暴風�
 console.log("=== BS08スナイピングブラスト：timedEffect{all, own, bp × targetBofuCount}（【暴風】の指定体数1につきBP+2000） ===")
 {
     const sniping = findByEffect(
-        (e) =>
+        (e, c) =>
             e["kind"] === "magic" &&
             e["timing"] === "main" &&
-            JSON.stringify(e["action"] ?? {}).includes('"targetBofuCount"'),
+            // 2026-12: lendSelfThisTurn＋lentOnlyオーラ形へ移行（SEMANTICS_AUDIT §3.12）。カウンタはオーラ側へ
+            (c.effects ?? []).some((a) => a["kind"] === "aura" && JSON.stringify(a["aura"] ?? {}).includes('"targetBofuCount"')),
     )
     const entry = entryOf(sniping, (e) => e["kind"] === "magic" && e["timing"] === "main")
-    const amountPer = Number(((entry["action"] as Record<string, unknown>)["content"] as { amount: number }[])[0]!.amount)
+    const amountPer = Number(
+        (sniping.effects?.find((a) => a["kind"] === "aura")!["aura"] as Record<string, unknown>)["amountPer"],
+    )
     const bofuCard = findByEffect((e) => e["kind"] === "keyword" && e["keyword"] === "bofu")
     const bofuEntry = entryOf(bofuCard, (e) => e["kind"] === "keyword" && e["keyword"] === "bofu")
     const bofuLevel = (bofuEntry["levels"] as number[])[0]!
@@ -146,13 +149,14 @@ console.log("=== BS08スナイピングブラスト：timedEffect{all, own, bp �
 console.log("=== BS08ダークパワー：すべてをBP+（1体につき）+ filter.nameContains配列（「ダーク」/「ブラック」のOR） ===")
 {
     const isDarkPower = (e: Record<string, unknown>) => {
-        const a = e["action"] as { type?: string; all?: true; content?: { type: string; amountCounter?: unknown }[] } | undefined
-        return a?.type === "timedEffect" && a.all === true && JSON.stringify(a).includes("nameContains") && a.content?.some((c) => c.type === "bp" && c.amountCounter !== undefined) === true
+        // 2026-12: lendSelfThisTurn＋lentOnlyオーラ形へ移行（SEMANTICS_AUDIT §3.12）。絞り込み・カウンタはオーラ側へ
+        const a = e["aura"] as { counter?: string; amountPer?: number; filter?: Record<string, unknown> } | undefined
+        return e["kind"] === "aura" && a?.counter === "ownExhausted" && JSON.stringify(a.filter ?? {}).includes("nameContains")
     }
     const darkpower = findByEffect(isDarkPower)
     const entry = entryOf(darkpower, isDarkPower)
-    const action = entry["action"] as Record<string, unknown>
-    const amountPer = Number((action["content"] as { amount: number }[])[0]!.amount)
+    const action = entry["aura"] as Record<string, unknown>
+    const amountPer = Number(action["amountPer"])
     const names = ((action["filter"] as Record<string, unknown>)["nameContains"] as string[]) ?? []
     const matchSpirit = CARDS.find(
         (c) => c.type === "spirit" && names.some((n) => c.name.includes(n)) && c.cardId !== darkpower.cardId,

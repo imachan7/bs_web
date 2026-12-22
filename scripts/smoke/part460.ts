@@ -114,16 +114,16 @@ scenario({
     ],
 })
 
-console.log("=== 2. 疲労させられる候補が1体だけ（自動で対象に決まる）でも聞く ===")
+console.log("=== 2. 疲労済みのアタッカーも対象に選べるので、2体とも対象になり対象ごとに聞く ===")
 scenario({
     name: "table-ask-single-auto",
     start: interactiveStart(lv2, [rikutei("陸帝A"), rikutei("陸帝B")]),
-    steps: (t) => attackAndBlock(t, [A], 1),
+    steps: (t) => attackAndBlock(t, [A, B], 2),
     expect: [
         ...aLost,
         "相手.銀狼皇ガグンラーズ.疲労: false → true", // ブロックした
-        "自分.手札: " + [A, B].sort().join("、") + " → " + B,
-        "自分.トラッシュ: なし → " + trash(A, RK),
+        "自分.手札: " + [A, B].sort().join("、") + " → なし",
+        "自分.トラッシュ: なし → " + trash(A, B, RK),
     ],
 })
 

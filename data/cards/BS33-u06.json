@@ -1,0 +1,331 @@
+[
+  {
+    "cardId": "BS33-017",
+    "name": "闇修験クラマ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "夜族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのバトル時』\n自分のトラッシュにあるコスト4以下の紫のスピリットカード1枚を召喚できる。\nソウルコアが自分のトラッシュにあるとき、召喚するスピリットカードの軽減をすべて満たしたものとして扱う。",
+    "effects": [
+      {
+        "id": "BS33-017-e1",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "soulCoreIn": {
+              "whose": "own",
+              "zone": "trash"
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "summon",
+            "pick": {
+              "cardType": "spirit",
+              "color": "purple",
+              "cost": {
+                "max": 4
+              }
+            },
+            "count": 1,
+            "pay": "cost",
+            "fullReduction": true,
+            "declinable": true
+          },
+          "else": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "summon",
+            "pick": {
+              "cardType": "spirit",
+              "color": "purple",
+              "cost": {
+                "max": 4
+              }
+            },
+            "count": 1,
+            "pay": "cost",
+            "declinable": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-018",
+    "name": "式鬼神コブシ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "家臣",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "トラッシュにあるこのスピリットカードはコスト3として扱う。\nLv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにソウルコアがあるとき、相手は、相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS33-018-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "scope": "self",
+        "zones": [
+          "trash"
+        ],
+        "setTo": 3
+      },
+      {
+        "id": "BS33-018-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "soulCoreIn": {
+              "whose": "own",
+              "zone": "trash"
+            }
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "chooserIsTarget": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-019",
+    "name": "紫煙獅子",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "家臣",
+      "霊獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このスピリットカードを召喚するとき、自分のデッキを上から3枚まで破棄できる。\nこの効果で破棄したカード1枚につき、このスピリットカードのコストを-1する。\nLv2･Lv3\nお互い、効果で紫以外のスピリットカード/ブレイヴカードを召喚するとき、5コスト余分に支払わなければ召喚できない。",
+    "limitCount": 1,
+    "effects": [
+      {
+        "id": "BS33-019-e1",
+        "kind": "selfSummonCost",
+        "levels": null,
+        "mode": "millDeckUpTo",
+        "maxCount": 3,
+        "per": -1
+      },
+      {
+        "id": "BS33-019-e2",
+        "kind": "costMod",
+        "levels": [
+          2,
+          3
+        ],
+        "amount": 5,
+        "colorExclude": "purple",
+        "cardTypes": [
+          "spirit",
+          "brave"
+        ],
+        "asSurcharge": true,
+        "effectSummonOnly": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-063",
+    "name": "鬼岩要塞",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【Sバースト：相手による自分のスピリット消滅/破壊後】\n疲労状態の相手のスピリット1体を破壊する。\nこの効果発揮後、このネクサスカードをコストを支払わずに配置する。\nLv1･Lv2『このネクサスの配置時』\n自分はデッキから1枚ドローする。\nLv2『自分のエンドステップ』\n相手のスピリットのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS33-063-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "rested": true
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "deployNexus",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS33-063-e2",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS33-063-e3",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 1
+        }
+      }
+    ]
+  }
+]

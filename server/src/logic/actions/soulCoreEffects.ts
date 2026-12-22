@@ -1,33 +1,149 @@
-// [ソウルコア]を自分の個体に置く効果アクション（docs/design/SOULCORE.md 部品5）。
-// 「自分のトラッシュの[ソウルコア]をそれに置く」等の26系文言の器。
-// ソウルコアが指定元（リザーブ/トラッシュ）にないときは不発。
-// 置いた個体にはコア増加の誘発（夢魔の寝所）が効く（ソウルコアもコアとして置かれたため）
+// [ソウルコア]を移す効果アクション moveSoulCore（docs/design/SOULCORE.md §8.1 部品 D）。
+// from（省略＝どこにあっても）→ to（リザーブ／トラッシュ／自分のスピリット・ネクサス1体／ゲームからの除外／自分のライフ【封印】）。
+// pay の cost にも書ける（「コア2個か、ソウルコア1個」は chooseOne で並べる）。
+// 位置を書き換えるのは soulCore.ts の moveSoulCore だけ。個体へ置いたときは
+// soulCorePlaced の出来事（部品 G）とコア増加の誘発を通し、個体から取ったときは
+// コア減少の誘発と、維持コアを下回ったときの消滅を通す。
 import type { ActionRegistry, ActionHandler } from "./types"
-import type { CardInstance, PlayerId, ResolvedTargetFilter } from "../../type"
-import { findNexus, findSpirit, getCard, log } from "../GameState"
+import type { CardInstance, EffectAction, GameState, PlayerId, PlayerState, ResolvedTargetFilter, TargetFilter } from "../../type"
+import { findBattler, findNexus, getCard, log } from "../GameState"
 import { matchesTarget } from "../../../../shared/rules"
-import { requestChoice } from "../targeting"
-import { checkExhaustOnCoreChange } from "../state/exhaust"
-import { moveSoulCore, soulCoreInReserve, soulCoreInTrash, soulCoreToTrashPossible, wouldDeplete } from "../soulCore"
-import { destroySpirit } from "../removal"
+import { requestChoice, requestUpToChoice } from "../targeting"
+import { checkExhaustOnCoreChange, recordCorePlaced } from "../state/exhaust"
+import { moveSoulCore, moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
+import { fireSoulCorePlaced, moveSoulCoreWithTrigger } from "../soulCorePlaced"
+import { checkNexusDeplete, destroySpirit } from "../removal"
+import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
+import { fireFieldEventTriggers } from "../fieldEventTriggers"
 
-const placeSoulCoreHandler: ActionHandler<"placeSoulCore"> = (ctx, action) => {
-    const { state, owner, self, sourceName, targetInstanceId } = ctx
+// [ソウルコア]が載っている場の個体のうち fromFilter（省略時は場のスピリット／アルティメット／ネクサス）に合うものを返す
+export function moveSoulCoreSourceInstance(
+    state: GameState,
+    owner: PlayerId,
+    self: CardInstance | null,
+    fromFilter: TargetFilter | undefined,
+): CardInstance | undefined {
     const player = state.players[owner]
-    const from = action.from ?? "trash"
-    if (from === "trash" ? !soulCoreInTrash(player) : !soulCoreInReserve(player)) {
-        log(state, `${sourceName}：[ソウルコア]が${from === "trash" ? "トラッシュ" : "リザーブ"}にないため発揮しなかった。`)
+    const soul = player.soulCore
+    if (soul === null || soul.zone !== "instance") return undefined
+    if (!fromFilter) return findBattler(player, soul.instanceId) ?? findNexus(player, soul.instanceId)
+    const resolved = fromFilter as unknown as ResolvedTargetFilter
+    const pool: CardInstance[] = [
+        ...player.field.spirits,
+        ...(resolved.kinds?.includes("ultimate") ? player.field.ultimates : []),
+    ]
+    const fromInst = pool.find((inst) => inst.instanceId === soul.instanceId)
+    if (!fromInst) return undefined
+    return matchesTarget(state, owner, fromInst, resolved, self?.instanceId) ? fromInst : undefined
+}
+
+// fromFilter 指定時、[ソウルコア]が載っている場の個体が条件を満たすかを見る（ULTIMATE_PLAN B1: kinds 未指定はスピリットのみ）。
+// from に "reserve" 等と "field" を並べたとき、場の個体以外に載っている分は moveSoulCoreAllowed で既に判定済みなので通す
+export function moveSoulCoreFromFilterOk(
+    state: GameState,
+    owner: PlayerId,
+    self: CardInstance | null,
+    fromFilter: TargetFilter | undefined,
+): boolean {
+    if (!fromFilter) return true
+    const soul = state.players[owner].soulCore
+    if (soul !== null && soul.zone !== "instance") return true
+    return moveSoulCoreSourceInstance(state, owner, self, fromFilter) !== undefined
+}
+
+// to:"instance" の置き先候補。target:"self"＝効果発生源自身、それ以外は destKind の種別で
+// 母集団を決めてから filter で絞る（destKind:"spirit" はネクサスを含めない。#1620）。
+// アルティメットは候補に入らない（既存の候補の出し方そのまま）。
+// 既にソウルコアが載っている個体は置き先にならない（移動にならないため）。
+// ハンドラ・pay の成立判定・pay の置き先と後半の組の判定が同じ候補を見るための共通の入口
+export function moveSoulCoreDestinationCandidates(
+    state: GameState,
+    owner: PlayerId,
+    self: CardInstance | null,
+    action: Extract<EffectAction, { type: "moveSoulCore" }>,
+): CardInstance[] {
+    const player = state.players[owner]
+    const soul = player.soulCore
+    if (soul === null) return []
+    const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+    if (action.target === "self") {
+        return (self ? [self] : []).filter((inst) => !(soul.zone === "instance" && soul.instanceId === inst.instanceId))
+    }
+    const ownInstances: CardInstance[] =
+        action.destKind === "spiritOrNexus" ? [...player.field.spirits, ...player.field.nexuses] : [...player.field.spirits]
+    return ownInstances
+        .filter((inst) => matchesTarget(state, owner, inst, filter, self?.instanceId))
+        .filter((inst) => !(soul.zone === "instance" && soul.instanceId === inst.instanceId))
+}
+
+const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
+    const { state, owner, self, sourceName, targetInstanceId, chosenOption } = ctx
+    // 置かれた原因（部品 G）。pay の cost（起導・連刃等）も含め効果による移動として出来事を出す
+    const cause = {
+        by: "effect" as const,
+        effectPid: owner,
+        ...(ctx.srcType !== undefined ? { effectType: ctx.srcType } : {}),
+        ...(ctx.srcInstanceId !== undefined ? { effectInstanceId: ctx.srcInstanceId } : {}),
+    }
+    const player = state.players[owner]
+    const soul = player.soulCore
+    if (!moveSoulCoreAllowed(soul, action.from, action.to, self?.instanceId) || !moveSoulCoreFromFilterOk(state, owner, self, action.fromFilter)) {
+        log(state, `${sourceName}：移せる[ソウルコア]がなかった。`)
         return
     }
-    // 対象: target:"self"＝効果発生源自身。それ以外は filter に合う自分のスピリット/ネクサス1体
-    const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-    const ownInstances: CardInstance[] = [...player.field.spirits, ...player.field.nexuses]
-    const candidates: CardInstance[] =
-        action.target === "self"
-            ? self
-                ? [self]
-                : []
-            : ownInstances.filter((inst) => matchesTarget(state, owner, inst, filter, self?.instanceId))
+    const fromLife = soul!.zone === "life"
+    if (fromLife && (player.life < 1 || !canPayLife(state, lifeCostQuery(owner, 1, self)))) {
+        log(state, `${sourceName}：ライフから[ソウルコア]を移せなかった。`)
+        return
+    }
+    const fromInst =
+        soul!.zone === "instance" ? (findBattler(player, soul!.instanceId) ?? findNexus(player, soul!.instanceId)) : undefined
+    const afterLeave = (): void => {
+        // ライフから移したときはライフ減少として扱う（Q6216：ライフ減少の誘発・バースト可）
+        if (fromLife) {
+            recordLifeLoss(state, owner, 1, self, "effect")
+            if (settleLifeZero(state, owner) !== "lost") {
+                fireFieldEventTriggers(state, owner, "ownLifeLost", undefined, undefined, undefined, undefined, {
+                    lifeReduced: 1,
+                    lifeLossCause: { pid: owner, kind: "effect" },
+                })
+            }
+            return
+        }
+        if (!fromInst) return
+        checkExhaustOnCoreChange(state, owner, fromInst, { viaEffect: true, isRemoval: true })
+        if (findBattler(player, fromInst.instanceId) && wouldDeplete(state, owner, fromInst)) {
+            destroySpirit(state, owner, fromInst.instanceId, "deplete")
+        } else {
+            checkNexusDeplete(state, owner, fromInst, owner)
+        }
+    }
+    if (action.to !== "instance") {
+        // 【封印】は「置くことができる」（Q988）。optional のときは置く前に確認し、断ったら動かさない。
+        // 答えは選択の再入で chosenOption に載って戻る（新しい欄は作らない。#1503）
+        if (action.to === "life" && action.optional === true && state.interactiveTargets) {
+            if (chosenOption === "【封印】しない") {
+                log(state, `${sourceName}：[ソウルコア]をライフに置かなかった。`)
+                return
+            }
+            if (chosenOption !== "【封印】する") {
+                requestChoice(state, owner, `${sourceName}：[ソウルコア]を自分のライフに置きますか？`, [], false, action, self, "option", ["【封印】する", "【封印】しない"])
+                return
+            }
+        }
+        const moved = moveSoulCoreWithTrigger(state, owner, { zone: action.to }, cause)
+        if (moved && action.to === "trash") ctx.notifySoulCoreTrashed?.(owner)
+        log(state, action.to === "removed" ? `${sourceName}：[ソウルコア]をゲームから除外した。` : `${sourceName}：[ソウルコア]を${action.to === "trash" ? "トラッシュ" : action.to === "life" ? "ライフ" : "リザーブ"}に置いた。`)
+        afterLeave()
+        // 【封印】の出来事は、移す→元の個体の消滅→そのあと（ソウルドライブと同じ順。#1503）。
+        // 主体は移した元の個体、無ければ発生源の個体。どちらも無い書き方では起こさない
+        if (moved && action.to === "life") {
+            const subject = fromInst ?? self
+            if (subject) ctx.resolve({ type: "fuuinActivated", source: structuredClone(subject) })
+        }
+        return
+    }
+    const candidates = moveSoulCoreDestinationCandidates(state, owner, self, action)
     if (candidates.length === 0) {
         log(state, `${sourceName}：[ソウルコア]を置く対象がいなかった。`)
         return
@@ -37,9 +153,15 @@ const placeSoulCoreHandler: ActionHandler<"placeSoulCore"> = (ctx, action) => {
         chosen = candidates[0]
     } else if (targetInstanceId !== undefined) {
         chosen = candidates.find((inst) => inst.instanceId === targetInstanceId)
-    } else if (state.interactiveTargets && candidates.length >= 2) {
-        // 複数候補なら選ばせる（選択の再入は targetInstanceId で戻る）
-        requestChoice(state, owner, `${sourceName}：[ソウルコア]を置く対象を選んでください`, candidates.map((c) => c.instanceId), false, action, self)
+    } else if (state.interactiveTargets && (candidates.length >= 2 || action.optional === true)) {
+        // 複数候補なら選ばせる（選択の再入は targetInstanceId で戻る）。
+        // 「移動できる」（optional）は候補1体でも選ばずに終えられる確認を出す。
+        // requestChoice は候補1件を自動解決してしまうので optional は requestUpToChoice
+        if (action.optional === true) {
+            requestUpToChoice(state, owner, `${sourceName}：[ソウルコア]を置く対象を選んでください`, candidates.map((c) => c.instanceId), action, self)
+        } else {
+            requestChoice(state, owner, `${sourceName}：[ソウルコア]を置く対象を選んでください`, candidates.map((c) => c.instanceId), false, action, self)
+        }
         return
     } else {
         chosen = candidates[0]
@@ -48,29 +170,47 @@ const placeSoulCoreHandler: ActionHandler<"placeSoulCore"> = (ctx, action) => {
         log(state, `${sourceName}：[ソウルコア]を置く対象がいなかった。`)
         return
     }
-    moveSoulCore(player, { zone: "instance", instanceId: chosen.instanceId })
+    moveSoulCoreWithTrigger(state, owner, { zone: "instance", instanceId: chosen.instanceId }, cause)
     log(state, `${sourceName}：${getCard(chosen.cardId).name}に[ソウルコア]を置いた。`)
     // [ソウルコア]もコアとして置かれたため、コア増加の誘発（夢魔の寝所）を通す
+    recordCorePlaced(state, chosen, true)
     checkExhaustOnCoreChange(state, owner, chosen)
+    afterLeave()
 }
 
-// 場の個体から取るときは、コア減少の誘発と、維持コアを下回ったときの消滅を通す
-const soulCoreToTrashHandler: ActionHandler<"soulCoreToTrash"> = (ctx) => {
-    const { state, owner, sourceName } = ctx
+// 自分のライフの[ソウルコア]と発生源スピリットのコア1個を入れ替えられるか（BS39-034。Q6252・Q6253）。
+// ライフに[ソウルコア]が実在し（通常コアでの代用不可）、発生源が場にいてコア1個以上を持つこと
+export function swapLifeSoulCoreWithSelfCoreAllowed(player: PlayerState, self: CardInstance | null): boolean {
+    if (player.soulCore === null || player.soulCore.zone !== "life") return false
+    if (player.life < 1) return false
+    if (self === null || self.cores < 1) return false
+    return findBattler(player, self.instanceId) !== undefined
+}
+
+const swapLifeSoulCoreWithSelfCoreHandler: ActionHandler<"swapLifeSoulCoreWithSelfCore"> = (ctx) => {
+    const { state, owner, self, sourceName } = ctx
     const player = state.players[owner]
-    const soul = player.soulCore
-    if (!soulCoreToTrashPossible(soul)) {
-        log(state, `${sourceName}：トラッシュに置ける[ソウルコア]がなかった。`)
+    if (!swapLifeSoulCoreWithSelfCoreAllowed(player, self)) {
+        log(state, `${sourceName}：ライフの[ソウルコア]と入れ替えられるコアがなかった。`)
         return
     }
-    const inst = soul!.zone === "instance" ? (findSpirit(player, soul!.instanceId) ?? findNexus(player, soul!.instanceId)) : undefined
-    moveSoulCore(player, { zone: "trash" })
-    log(state, `${sourceName}：[ソウルコア]をトラッシュに置いた。`)
-    if (!inst) return
-    checkExhaustOnCoreChange(state, owner, inst, { viaEffect: true, isRemoval: true })
-    if (findSpirit(player, inst.instanceId) && wouldDeplete(state, owner, inst)) destroySpirit(state, owner, inst.instanceId, "deplete")
+    // ライフの増減・バースト・消滅・敗北を起こさないため（Q6252・Q6253）、ライフ減少やコア除去を通さず、
+    // ライフ数・個体のコア数を変えない同時交換として moveSoulCore にポインタ移行だけを担わせる
+    player.life += 1
+    self!.cores -= 1
+    moveSoulCore(player, { zone: "instance", instanceId: self!.instanceId })
+    log(state, `${sourceName}：自分のライフの[ソウルコア]と${getCard(self!.cardId).name}のコア1個を入れ替えた。`)
+    fireSoulCorePlaced(state, owner, { zone: "instance", instanceId: self!.instanceId }, {
+        by: "effect",
+        effectPid: owner,
+        ...(ctx.srcType !== undefined ? { effectType: ctx.srcType } : {}),
+        ...(ctx.srcInstanceId !== undefined ? { effectInstanceId: ctx.srcInstanceId } : {}),
+    })
 }
 
-const handlers = { placeSoulCore: placeSoulCoreHandler, soulCoreToTrash: soulCoreToTrashHandler } satisfies Partial<ActionRegistry>
+const handlers = {
+    moveSoulCore: moveSoulCoreHandler,
+    swapLifeSoulCoreWithSelfCore: swapLifeSoulCoreWithSelfCoreHandler,
+} satisfies Partial<ActionRegistry>
 
 export default handlers

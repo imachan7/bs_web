@@ -61,7 +61,7 @@ console.log("=== 1. bpBuff：対象がいれば払ってBP増加、いなけれ�
     assert(s.players.p1.reserve === 5, "対象がいないため払わなかった")
 }
 
-console.log("=== 2. refreshOne：疲労した自分のスピリットがいれば払って回復、いなければ払わない ===")
+console.log("=== 2. refreshOne：疲労した自分のスピリットがいれば払って回復。回復状態だけでも対象に選べるので払う（確定規則298行目） ===")
 {
     const s = game("case2a")
     const me = put(s, "p1", RED, 1)
@@ -75,7 +75,7 @@ console.log("=== 2. refreshOne：疲労した自分のスピリットがいれ�
     const me = put(s, "p1", RED, 1)
     me.isRested = false
     resolveAction(s, "p1", null, { type: "pay", cost: costRemoveOne(), then: { type: "refresh" } })
-    assert(s.players.p1.reserve === 5, "回復状態のスピリットがいないため払わなかった")
+    assert(s.players.p1.reserve === 4, "回復状態のスピリットも対象に選べるため払った")
 }
 
 console.log("=== 3. placeCores：置き先がいれば払って置く、いなければ払わない ===")
@@ -209,17 +209,17 @@ console.log("=== 10. lifeCrush：相手のライフがcount以上なら払って
     assert(s.players.p1.reserve === 5, "相手のライフが足りないため払わなかった")
 }
 
-console.log("=== 11. levelOverrideOpponentNexuses：相手のネクサスがいれば払って書き換え、いなければ払わない ===")
+console.log("=== 11. timedEffect（level nexus:true）：相手のネクサスがいれば払って書き換え、いなければ払わない ===")
 {
     const s = game("case11a")
     const nex = createInstance(NEXUS, s.turn, 3)
     s.players.p2.field.nexuses.push(nex)
-    resolveAction(s, "p1", null, { type: "pay", cost: costRemoveOne(), then: { type: "levelOverrideOpponentNexuses", level: 1 } })
+    resolveAction(s, "p1", null, { type: "pay", cost: costRemoveOne(), then: { type: "timedEffect", content: [{ type: "level", set: 1, nexus: true }], duration: "turn", all: true } })
     assert(s.players.p1.reserve === 4, "リザーブ1個を払った")
 }
 {
     const s = game("case11b")
-    resolveAction(s, "p1", null, { type: "pay", cost: costRemoveOne(), then: { type: "levelOverrideOpponentNexuses", level: 1 } })
+    resolveAction(s, "p1", null, { type: "pay", cost: costRemoveOne(), then: { type: "timedEffect", content: [{ type: "level", set: 1, nexus: true }], duration: "turn", all: true } })
     assert(s.players.p1.reserve === 5, "相手のネクサスがいないため払わなかった")
 }
 

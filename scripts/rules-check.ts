@@ -12,14 +12,18 @@ type Rule = { line: number; body: string; always: boolean; none: boolean; clause
 type Row = { plan: string; card: string; type: string; id: string; clause: string; read: string; test: string }
 
 const RULES = path.join(__dirname, "../docs/design/CONFIRMED_RULES.md")
+const PATTERNS = path.join(__dirname, "../docs/design/PATTERNS.md")
 // 人が読んで正しいと決めた候補。鍵は「カード-行 規則の先頭10文字」、値は理由
 const OK = path.join(__dirname, "../docs/design/rules-check-ok.json")
 const TYPE: Record<string, string> = { スピリット: "spirit", マジック: "magic", アルティメット: "ultimate", ブレイヴ: "brave", ネクサス: "nexus" }
+// 処理順の表の行頭の節ID。001-1（裸）・X01-1・CP01-1・XX01-1（弾の頭つき）・SD31-001-1（カード番号まで書いた形）を受ける。
+// unit-packet.ts と同じものを使う（片方だけ直ると、表にある行を片方の道具が落とす食い違いになるため）
+export const PLAN_ROW_ID = /^\| *((?:[A-Z]*\d+-)?[0-9X]+-\d+|[A-Z]+\d+-\d+) *\|/
 
-function loadRules(): { rules: Rule[]; untagged: number[] } {
+function loadRules(file: string = RULES): { rules: Rule[]; untagged: number[] } {
     const rules: Rule[] = []
     const untagged: number[] = []
-    const lines = fs.readFileSync(RULES, "utf8").split("\n")
+    const lines = fs.readFileSync(file, "utf8").split("\n")
     for (let i = 0; i < lines.length; i++) {
         const l = lines[i]!
         if (l.startsWith("## 食い違い")) break
@@ -72,7 +76,7 @@ function loadRows(plan: string): Row[] {
             type = TYPE[h[2]!] ?? h[2]!
             continue
         }
-        const r = l.match(/^\| *([0-9X]+-\d+) *\|/)
+        const r = l.match(PLAN_ROW_ID)
         if (!r) continue
         const cols = l.split("|").map((c) => c.trim())
         const read = cols[2] ?? ""
@@ -86,10 +90,22 @@ const hits = (rule: Rule, row: Row): boolean =>
     !(rule.not?.test(row.clause) ?? false) &&
     rule.clauses.some((c) => (c.type === undefined || c.type === row.type) && (c.text === undefined || c.text.test(row.clause)))
 
+// 表の形でない文（ユーザーへの質問・issue の論点）から規則を引く。種類（type=）は文から決められないので、text= のある節だけで見る
+export function rulesForText(text: string): string[] {
+    return loadRules().rules
+        .filter((r) => !r.always && !r.none && !(r.not?.test(text) ?? false) && r.clauses.some((c) => c.text?.test(text) ?? false))
+        .map((r) => `確定規則 ${r.line}行目：${r.body}`)
+}
+
 function main(): void {
     const [mode, ...plans] = process.argv.slice(2)
+    if (mode === "text") {
+        const text = plans.length > 0 && plans[0] !== "-" ? plans.join(" ") : fs.readFileSync(0, "utf8")
+        for (const l of rulesForText(text)) console.log(`- ${l}`)
+        return
+    }
     if ((mode !== "for" && mode !== "lint") || plans.length === 0) {
-        console.error("使い方: npx tsx scripts/rules-check.ts for|lint 表.md…")
+        console.error("使い方: npx tsx scripts/rules-check.ts for|lint 表.md… ／ text 文（- なら標準入力）")
         process.exit(2)
     }
     const { rules, untagged } = loadRules()
@@ -103,6 +119,8 @@ function main(): void {
             const ids = rows.filter((row) => hits(r, row)).map((row) => `${row.card.replace(/-\d+$|-X\d+$/, "")}-${row.id}`)
             if (ids.length > 0) console.log(`- 〔${ids.length > 6 ? ids.slice(0, 6).join("・") + ` ほか${ids.length - 6}行` : ids.join("・")}〕${r.body}`)
         }
+        console.log("\n## 文のパターンと書き方（PATTERNS.md）")
+        for (const r of loadRules(PATTERNS).rules) if (rows.some((row) => hits(r, row))) console.log(`- ${r.body}`)
         return
     }
     const ok = JSON.parse(fs.readFileSync(OK, "utf8")) as Record<string, string>
@@ -141,4 +159,4 @@ function main(): void {
     process.exit(bad === 0 ? 0 : 1)
 }
 
-main()
+if (require.main === module) main()

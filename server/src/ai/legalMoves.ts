@@ -6,18 +6,25 @@
 // （クライアントUIが共有層の activatableAbility を通してボタンを出すのと同じ考え方）。
 //
 // ここは「合法かどうか」だけを見る。どれを選ぶかは evaluate.ts が決める。
-import { ifCondMet } from "../logic/actions/control"
+import { ifCondMet } from "../logic/ifCond"
 import type { ActionCtx } from "../logic/actions/types"
-import type { GameAction, GameState, PaySource, PlayerId } from "../type"
+import type { CardData, EffectAction, GameAction, GameState, PaySource, PlayerId } from "../type"
 import { autoPayPlan } from "../logic/EffectModules"
-import { normalReserveOf } from "../logic/soulCore"
+import { normalReserveOf, soulCoreInReserve } from "../logic/soulCore"
+import { summonConditionIgnoreNeedsSoulCore } from "../logic/summonGate"
 import { getCard } from "../logic/GameState"
+import { trashSummonableIndices, trashSummonPayment } from "../logic/trashSummon"
+import { counterCandidates, counterCardOf, counterEntryOf, magicCounterCost } from "../logic/uTriggerCounter"
+import { cantSummonByCostDenial, currentSummonCost, effectiveCost, selfMillDeckSpec } from "../../../shared/cost"
 import { magicTimingChoosable } from "../../../shared/magicTiming"
+import { isMagicCard } from "../../../shared/rules"
 import {
     validateActivateAbility,
     validateAttack,
+    validateAwaken,
     validateBlock,
     validateCastMagic,
+    validateCombineBrave,
     validateEndTurn,
     validateMoveCore,
     validatePass,
@@ -26,8 +33,19 @@ import {
     validateSummon,
     validateTakeLife,
 } from "../logic/RuleValidator"
-import { activatableAbility, battlers, activatedActionResolvable, bravesOf, mustBeAttackTargetIds } from "../../../shared/rules"
+import {
+    activatableAbilities,
+    activatedActionResolvable,
+    battlers,
+    bravesOf,
+    canAwaken,
+    currentLevel,
+    instLevels,
+    instMinLevelCores,
+    mustBeAttackTargetIds,
+} from "../../../shared/rules"
 import { mandatoryDirectAttackTargetIds } from "../../../shared/block"
+import { hasSummonSoulCoreAsTwo } from "../../../shared/cost"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { anyNode, burstRank, magicTags, tagsOfAction, type MoveTags } from "./moveTags"
 
@@ -51,8 +69,8 @@ function opponentOf(pid: PlayerId): PlayerId {
 
 // 条件判定だけに使う ActionCtx（resolve は呼ばれない）
 function stubCtx(state: GameState, pid: PlayerId): ActionCtx {
-    return { state, owner: pid, opp: pid === "p1" ? "p2" : "p1", self: null, sourceName: "", srcColors: undefined, srcType: "magic", sourceCardId: undefined, srcInstanceId: undefined,
-        destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, resolve: () => {} }
+    return { state, owner: pid, opp: pid === "p1" ? "p2" : "p1", self: null, sourceName: "", srcColors: undefined, srcType: "magic", srcExtraTypes: undefined, sourceCardId: undefined, srcInstanceId: undefined,
+        destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, paidWithSoulCore: undefined, soulCoreAtLeave: undefined, resolve: () => {} }
 }
 
 // 発動確認を出しているバーストが、いま発動しても何も起きないか。
@@ -63,8 +81,40 @@ function burstFutile(state: GameState, pid: PlayerId, cardId: string, event: unk
     const action = effect.action
     const head = action.type === "sequence" ? action.actions[0] : action
     if (head?.type === "if" && !ifCondMet(stubCtx(state, pid), head.cond)) return true
-    const opp = state.players[opponentOf(pid)].field
-    return tagsOfAction([action]).tags.every((t) => t === "removal") && opp.spirits.length + opp.nexuses.length === 0
+    const oppPlayer = state.players[opponentOf(pid)]
+    const opp = oppPlayer.field
+    return tagsOfAction([action]).tags.every((t) => t === "removal") && battlers(oppPlayer).length + opp.nexuses.length === 0
+}
+
+// トリガーカウンターの窓で、AI が支払いまで進める候補のラベルだけを残す。
+// 窓の候補判定は「消滅させてでも払えるか」までしか見ないが、AI は支払い待ちで
+// 場のスピリットを消滅させる払い方・リザーブのソウルコアを使う払い方を断る。
+// 断るとカードは手札に戻って窓が再び開くため、そのまま選ぶと「発動する→断る」を
+// 繰り返して進行不能になる（#1258）。払うつもりのある候補だけを手に出す。
+// 窓でない選択・ヒットした札の選択（counterCardId あり）では何も絞らない
+function counterWindowPayableOptions(state: GameState, pid: PlayerId, choice: NonNullable<GameState["pendingChoice"]>): Set<string> | null {
+    const action = choice.action
+    if (action?.type !== "uTrigger" || action.progress?.stage !== "window" || action.progress.counterCardId !== undefined) return null
+    const hits = action.progress.placed.filter((p) => p.verdict === "hit").map((p) => p.cardId)
+    const candidates = counterCandidates(state, pid, hits)
+    const payable = new Set<string>(["使わない"])
+    const seen = new Set<string>()
+    for (const cardId of candidates) {
+        // ラベルは候補が1枚なら「発動する」、複数ならカード名（uTrigger.ts の counterLabel）。
+        // 同名が複数あるときエンジンは先頭の候補を選ぶので、ラベルごとに先頭だけを見る
+        const label = candidates.length === 1 ? "発動する" : getCard(cardId).name
+        if (seen.has(label)) continue
+        seen.add(label)
+        const card = counterCardOf(state, pid, cardId)
+        if (counterEntryOf(card) === undefined) {
+            // ブレイヴは候補判定でリザーブから召喚＋維持コアを払えることを見ている
+            payable.add(label)
+            continue
+        }
+        const plan = autoPayPlan(state, pid, magicCounterCost(state, pid, card), false, "lv1")
+        if (plan && !plan.soulFromReserve) payable.add(label)
+    }
+    return payable
 }
 
 // 選択待ち（pendingChoice）への応答を列挙する。
@@ -82,7 +132,7 @@ function choiceMoves(state: GameState, pid: PlayerId): AiMove[] {
         // 受け取り側が confirm を見てラベルを捨てるので、クライアントと同じ送り方でよい
         // バーストの「コストを払ってフラッシュ効果を発揮」：効果の頭が if で条件を満たさない（何も起きない）なら払わない（2026-11-20 ユーザー決定。対戦者には払う選択肢を出す）
         const head = choice.action?.type === "sequence" ? choice.action.actions[0] : choice.action
-        const oppReady = state.players[opponentOf(pid)].field.spirits.some((sp) => !sp.isRested)
+        const oppReady = battlers(state.players[opponentOf(pid)]).some((sp) => !sp.isRested)
         const wasteful =
             choice.burstThenPay !== undefined &&
             ((head?.type === "if" && !ifCondMet(stubCtx(state, pid), head.cond)) ||
@@ -94,15 +144,18 @@ function choiceMoves(state: GameState, pid: PlayerId): AiMove[] {
         // 場のスピリットを消滅させて払わない）。何も残らないときは、断れるなら断り、断れなければサーバーのおまかせ（消滅させる払い方も含む）に任せる
         const pay = choice.effectCostPay
         const kept: AiMove[] = []
-        if (pay && !pay.reserveOnly && !wasteful) {
+        if (pay && !pay.reserveOnly && !pay.requireSoulCore && !wasteful) {
             ;(choice.options ?? []).forEach((option, i) => {
-                const plan = autoPayPlan(state, pid, pay.need + (pay.keepByOption?.[i] ?? pay.keep ?? 0) + (pay.tollKeep ?? 0), false, "lv1")
+                const plan = autoPayPlan(state, pid, pay.need + (pay.keepByOption?.[i] ?? pay.keep ?? 0) + (pay.tollKeep ?? 0), false, "lv1", pay.sourceKeep)
                 if (plan && !plan.soulFromReserve) kept.push({ action: { type: "resolveChoice", option, paySources: plan.paySources }, reason: `選択：${option}` })
             })
         }
         moves.push(...kept)
-        const vanishOnly = pay !== undefined && !pay.reserveOnly && kept.length === 0 && choice.optional === true
-        for (const option of wasteful || kept.length > 0 || vanishOnly ? [] : choice.options ?? []) {
+        const vanishOnly = pay !== undefined && !pay.reserveOnly && !pay.requireSoulCore && kept.length === 0 && choice.optional === true
+        // トリガーカウンターの窓では、支払いを断ることになる候補を選ばない（#1258。counterWindowPayableOptions）
+        const counterPayable = counterWindowPayableOptions(state, pid, choice)
+        const options = (choice.options ?? []).filter((option) => counterPayable === null || counterPayable.has(option))
+        for (const option of wasteful || kept.length > 0 || vanishOnly ? [] : options) {
             const ba = choice.burstActivate
             const futile = ba !== undefined && burstFutile(state, pid, ba.cardId, ba.event)
             moves.push({ action: { type: "resolveChoice", option }, reason: `選択：${option}`, ...(futile ? { futile: true as const } : {}) })
@@ -167,6 +220,24 @@ function payLevels(
     return out
 }
 
+// F12（BS33-019-1）：コストが最も下がる破棄枚数（同じ最小コストなら最小枚数）を返す
+function bestMillDeckCount(state: GameState, pid: PlayerId, card: CardData): number | undefined {
+    const spec = selfMillDeckSpec(state, pid, card)
+    if (!spec) return undefined
+    const maxMill = Math.min(spec.maxCount, state.players[pid].deck.length)
+    let bestCount = 0
+    let bestCost = effectiveCost(state, pid, card)
+    for (let m = 1; m <= maxMill; m++) {
+        if (cantSummonByCostDenial(state, pid, card, "hand", currentSummonCost(state, pid, card, "hand") + m * spec.per) !== null) continue
+        const c = effectiveCost(state, pid, card, false, [], false, true, false, undefined, undefined, false, false, m)
+        if (c < bestCost) {
+            bestCost = c
+            bestCount = m
+        }
+    }
+    return bestCount > 0 ? bestCount : undefined
+}
+
 // 手札からのカード使用（召喚・配置・マジック）。メインとフラッシュの両方から呼ぶ。
 // 召喚と配置は、払える最大レベルと（召喚は）最低レベルだけを候補にする（全レベルを混ぜても評価が薄まるだけのため）
 function handMoves(state: GameState, pid: PlayerId): AiMove[] {
@@ -175,42 +246,68 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
     player.hand.forEach((cardId, handIndex) => {
         const card = getCard(cardId)
         const levelsDesc = card.type === "magic" ? [] : card.levels.map((l) => l.level).sort((a, b) => b - a)
-        if (card.type === "spirit") {
-            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSummon(state, pid, handIndex, ps, lv))) {
+        if (card.type === "spirit" || card.type === "ultimate") {
+            const millDeckCount = bestMillDeckCount(state, pid, card)
+            const needSoulForCond = card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, "hand", true)
+            const soulAsTwo = hasSummonSoulCoreAsTwo(state, pid, card)
+            const paySoulRes = (needSoulForCond || soulAsTwo) && soulCoreInReserve(player) ? (true as const) : undefined
+            const checkSummon = (lv: number, ps?: PaySource[]) =>
+                validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, paySoulRes, undefined, undefined, undefined, undefined, undefined, undefined, millDeckCount)
+            const summonOpts = payLevels(state, pid, levelsDesc, true, checkSummon)
+            if (levelsDesc.length >= 3) {
+                const minLv = levelsDesc[levelsDesc.length - 1]!
+                for (const midLv of levelsDesc) {
+                    if (summonOpts.some((o) => o.level === midLv)) continue
+                    const unlocksEffect = card.effects.some((e) => {
+                        const lvls = (e as { levels?: number[] | null }).levels
+                        return Array.isArray(lvls) && lvls.includes(midLv) && !lvls.includes(minLv)
+                    })
+                    if (!unlocksEffect) continue
+                    if (checkSummon(midLv) === null) {
+                        summonOpts.push({ level: midLv, added: true })
+                    } else {
+                        const ps = fieldPaid(state, pid, (p) => checkSummon(midLv, p))
+                        if (ps) summonOpts.push({ level: midLv, paySources: ps, added: true })
+                    }
+                }
+            }
+            for (const o of summonOpts) {
                 moves.push({
-                    action: { type: "summon", handIndex, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}) },
+                    action: { type: "summon", handIndex, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}), ...(paySoulRes ? { paySoulCoreFromReserve: true as const } : {}), ...(millDeckCount ? { millDeckCount } : {}) },
                     reason: `${card.name}をLv${o.level}で召喚`,
                     ...(o.added ? { added: true as const } : {}),
                 })
             }
         } else if (card.type === "brave") {
+            const millDeckCount = bestMillDeckCount(state, pid, card)
             // ブレイヴは「スピリットとして単体で出す」手と「自分のスピリットに合体させて出す」手（ダイレクトブレイヴ）がある。
-            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSummon(state, pid, handIndex, ps, lv))) {
+            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, millDeckCount))) {
                 moves.push({
-                    action: { type: "summon", handIndex, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}) },
+                    action: { type: "summon", handIndex, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}) },
                     reason: `${card.name}をLv${o.level}で召喚`,
                     ...(o.added ? { added: true as const } : {}),
                 })
             }
             for (const hostId of braveCombineCandidates(state, pid, cardId)) {
                 const hostName = getCard(battlers(player).find((sp) => sp.instanceId === hostId)!.cardId).name
-                for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) => validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, hostId))) {
+                for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) => validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, hostId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, millDeckCount))) {
                     moves.push({
-                        action: { type: "summon", handIndex, level: o.level, braveTargetInstanceId: hostId, ...(o.paySources ? { paySources: o.paySources } : {}) },
+                        action: { type: "summon", handIndex, level: o.level, braveTargetInstanceId: hostId, ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}) },
                         reason: `${card.name}を${hostName}に合体させて召喚`,
                         ...(o.added ? { added: true as const } : {}),
                     })
                 }
             }
         } else if (card.type === "nexus") {
-            for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) => validateSetNexus(state, pid, handIndex, ps, lv))) {
+            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSetNexus(state, pid, handIndex, ps, lv))) {
                 moves.push({
                     action: { type: "setNexus", handIndex, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}) },
                     reason: `${card.name}をLv${o.level}で配置`,
                     ...(o.added ? { added: true as const } : {}),
                 })
             }
-        } else if (card.type === "magic") {
+        }
+        if (isMagicCard(card, "hand", state, pid)) {
             // 対象を取らない形で通るならそれを使う（対象が要る効果は解決中に選択待ちが立つ）。
             // 通らない場合だけ、盤面のスピリット・ネクサスを1つずつ対象に当ててみる。
             // リザーブだけで払えなければ場のコアも使う（fieldPaid）
@@ -219,24 +316,83 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
                 const ps = fieldPaid(state, pid, check)
                 return ps ? { paySources: ps } : null
             }
-            const push = (o: { paySources?: PaySource[] }, extra: Record<string, unknown>, reason: string, timing: "main" | "flash"): void => {
-                moves.push({ action: { type: "castMagic", handIndex, ...extra, ...(o.paySources ? { paySources: o.paySources } : {}) } as GameAction, reason, tags: magicTags(cardId, timing), ...(o.paySources ? { added: true as const } : {}) })
+            const push = (o: { paySources?: PaySource[]; paySoulCoreFromReserve?: true; useSoulCoreOnly?: true }, extra: Record<string, unknown>, reason: string, timing: "main" | "flash"): void => {
+                moves.push({ action: { type: "castMagic", handIndex, ...extra, ...(o.paySources ? { paySources: o.paySources } : {}), ...(o.paySoulCoreFromReserve ? { paySoulCoreFromReserve: true } : {}), ...(o.useSoulCoreOnly ? { useSoulCoreOnly: true } : {}) } as GameAction, reason, tags: magicTags(cardId, timing), ...(o.paySources ? { added: true as const } : {}) })
             }
-            const plain = cast((ps) => validateCastMagic(state, pid, handIndex, undefined, ps))
+            const soulOnlyCast = (target: string | undefined, timing?: "main" | "flash"): { useSoulCoreOnly: true } | null =>
+                validateCastMagic(state, pid, handIndex, target, undefined, undefined, undefined, undefined, true, timing) === null ? { useSoulCoreOnly: true } : null
+            // requiresSoulCorePayment（BS31-101-2）：[ソウルコア]を含む支払い方でも試す
+            const soulCast = (target: string | undefined, timing?: "main" | "flash"): { paySources?: PaySource[]; paySoulCoreFromReserve?: true } | null => {
+                if (!card.effects.some((e) => e.kind === "magic" && e.requiresSoulCorePayment === true)) return null
+                if (validateCastMagic(state, pid, handIndex, target, undefined, undefined, undefined, true, undefined, timing) === null) return { paySoulCoreFromReserve: true }
+                const soul = player.soulCore
+                if (soul !== null && soul.zone === "instance") {
+                    const host: PaySource = { instanceId: soul.instanceId, count: 1, includeSoulCore: true }
+                    if (validateCastMagic(state, pid, handIndex, target, [host], undefined, undefined, undefined, undefined, timing) === null) return { paySources: [host] }
+                    const ps = fieldPaid(state, pid, (p) => {
+                        const merged = p.map((x) => ({ ...x }))
+                        const h = merged.find((x) => x.instanceId === soul.instanceId)
+                        if (h) { h.count += 1; h.includeSoulCore = true } else merged.push({ ...host })
+                        return validateCastMagic(state, pid, handIndex, target, merged, undefined, undefined, undefined, undefined, timing)
+                    })
+                    if (ps) {
+                        const merged = ps.map((x) => ({ ...x }))
+                        const h = merged.find((x) => x.instanceId === soul.instanceId)
+                        if (h) { h.count += 1; h.includeSoulCore = true } else merged.push({ ...host })
+                        return { paySources: merged }
+                    }
+                }
+                return null
+            }
+            const plain = cast((ps) => validateCastMagic(state, pid, handIndex, undefined, ps)) ?? soulCast(undefined) ?? soulOnlyCast(undefined)
             if (plain) {
                 push(plain, {}, `${card.name}を使用`, state.battle ? "flash" : "main")
                 // メインステップではフラッシュ効果も選べる（既定はメイン効果）
                 if (!state.battle && magicTimingChoosable(card)) {
-                    const flash = cast((ps) => validateCastMagic(state, pid, handIndex, undefined, ps, undefined, undefined, undefined, undefined, "flash"))
+                    const flash = cast((ps) => validateCastMagic(state, pid, handIndex, undefined, ps, undefined, undefined, undefined, undefined, "flash")) ?? soulCast(undefined, "flash") ?? soulOnlyCast(undefined, "flash")
                     if (flash) push(flash, { timing: "flash" }, `${card.name}のフラッシュ効果を使用`, "flash")
                 }
             } else {
                 for (const side of ["p1", "p2"] as const) {
                     const field = state.players[side].field
-                    for (const inst of [...field.spirits, ...field.nexuses]) {
-                        const o = cast((ps) => validateCastMagic(state, pid, handIndex, inst.instanceId, ps))
+                    for (const inst of [...battlers(state.players[side]), ...field.nexuses]) {
+                        const o = cast((ps) => validateCastMagic(state, pid, handIndex, inst.instanceId, ps)) ?? soulCast(inst.instanceId)
                         if (o) push(o, { targetInstanceId: inst.instanceId }, `${card.name}を${getCard(inst.cardId).name}に使用`, state.battle ? "flash" : "main")
                     }
+                }
+            }
+        }
+    })
+    // 手元（tegamoto）にあるマジックの使用も列挙する（旧ポリシーとの互換のため added 扱い）
+    player.tegamoto.forEach((cardId, tegamotoIndex) => {
+        const card = getCard(cardId)
+        if (!isMagicCard(card, "tegamoto", state, pid)) return
+        const cast = (check: (ps?: PaySource[]) => string | null): { paySources?: PaySource[] } | null => {
+            if (check() === null) return {}
+            const ps = fieldPaid(state, pid, check)
+            return ps ? { paySources: ps } : null
+        }
+        const push = (o: { paySources?: PaySource[] }, extra: Record<string, unknown>, reason: string, timing: "main" | "flash"): void => {
+            moves.push({
+                action: { type: "castMagic", handIndex: tegamotoIndex, fromTegamoto: true, ...extra, ...(o.paySources ? { paySources: o.paySources } : {}) } as GameAction,
+                reason,
+                tags: magicTags(cardId, timing),
+                added: true,
+            })
+        }
+        const plain = cast((ps) => validateCastMagic(state, pid, tegamotoIndex, undefined, ps, true))
+        if (plain) {
+            push(plain, {}, `${card.name}を使用`, state.battle ? "flash" : "main")
+            if (!state.battle && magicTimingChoosable(card)) {
+                const flash = cast((ps) => validateCastMagic(state, pid, tegamotoIndex, undefined, ps, true, undefined, undefined, undefined, "flash"))
+                if (flash) push(flash, { timing: "flash" }, `${card.name}のフラッシュ効果を使用`, "flash")
+            }
+        } else {
+            for (const side of ["p1", "p2"] as const) {
+                const field = state.players[side].field
+                for (const inst of [...battlers(state.players[side]), ...field.nexuses]) {
+                    const o = cast((ps) => validateCastMagic(state, pid, tegamotoIndex, inst.instanceId, ps, true))
+                    if (o) push(o, { targetInstanceId: inst.instanceId }, `${card.name}を${getCard(inst.cardId).name}に使用`, state.battle ? "flash" : "main")
                 }
             }
         }
@@ -260,22 +416,29 @@ function burstMoves(state: GameState, pid: PlayerId): AiMove[] {
     return moves
 }
 
-// 起動能力。発動可否は共有層の activatableAbility が一手に判定する（サーバーの受理条件と同じ実装）
+// 起動能力。発動可否は共有層の activatableAbilities が一手に判定する（サーバーの受理条件と同じ実装）。
+// 合体ブレイヴのぶんとホスト自身のぶんを**すべて**合法手にする（#772。以前は1つだけだった）
 function abilityMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves: AiMove[] = []
     const field = state.players[pid].field
-    for (const inst of [...field.spirits, ...field.nexuses]) {
-        const ability = activatableAbility(state, pid, inst)
-        if (!ability) continue
-        if (validateActivateAbility(state, pid, inst.instanceId, ability.effectId) !== null) continue
-        // 候補の無い cancelable 召喚は押せても不発で盤面が変わらない。CPU が同じ起動を繰り返して手数上限で降参していた（#497）
-        const effect = [inst, ...bravesOf(state.players[pid], inst)].flatMap((src) => getCard(src.cardId).effects).find((e) => e.id === ability.effectId)
-        if (effect?.kind === "activated" && "cancelable" in effect.action && effect.action.cancelable === true && !activatedActionResolvable(state, pid, inst, effect.action)) continue
-        moves.push({
-            action: { type: "activateAbility", instanceId: inst.instanceId, effectId: ability.effectId },
-            reason: `${getCard(inst.cardId).name}の効果を発動`,
-            tags: effect?.kind === "activated" ? tagsOfAction([effect.action]) : undefined,
-        })
+    for (const inst of [...battlers(state.players[pid]), ...field.nexuses]) {
+        for (const ability of activatableAbilities(state, pid, inst)) {
+            // 起動対象は発生源（合体ブレイヴの起動能力ならブレイヴ自身）
+            const sourceId = ability.instanceId ?? inst.instanceId
+            if (validateActivateAbility(state, pid, sourceId, ability.effectId) !== null) continue
+            // 候補の無い cancelable 召喚は押せても不発で盤面が変わらない。CPU が同じ起動を繰り返して手数上限で降参していた（#497）
+            const effect = [inst, ...bravesOf(state.players[pid], inst)].flatMap((src) => getCard(src.cardId).effects).find((e) => e.id === ability.effectId)
+            if (effect?.kind === "activated" && "cancelable" in effect.action && effect.action.cancelable === true && !activatedActionResolvable(state, pid, inst, effect.action)) continue
+            // 「このスピリットを疲労させる。そうしたとき〜」は、疲労済みなら何も起きない。フラッシュでは使うたびに相手へ手番が渡るので、
+            // 相手がパスするたびに同じ起動を繰り返し、ステップが進まなくなっていた（2026-12-13 今関さん報告。BS30-037）
+            if (effect?.kind === "activated" && inst.isRested && selfExhaustGated(effect.action)) continue
+            const source = [inst, ...bravesOf(state.players[pid], inst)].find((src) => src.instanceId === sourceId)
+            moves.push({
+                action: { type: "activateAbility", instanceId: sourceId, effectId: ability.effectId },
+                reason: `${getCard(source?.cardId ?? inst.cardId).name}の効果を発動`,
+                tags: effect?.kind === "activated" ? tagsOfAction([effect.action]) : undefined,
+            })
+        }
     }
     return moves
 }
@@ -299,14 +462,64 @@ function coreMoves(state: GameState, pid: PlayerId): AiMove[] {
             reason: `${getCard(inst.cardId).name}のコアをリザーブへ外す`,
         })
     }
+    for (const inst of field.nexuses) {
+        if (validateMoveCore(state, pid, inst.instanceId, "remove") !== null) continue
+        moves.push({
+            action: { type: "moveCore", instanceId: inst.instanceId, direction: "remove" },
+            reason: `${getCard(inst.cardId).name}のコアをリザーブへ外す`,
+            added: true,
+        })
+    }
+    return moves
+}
+
+// メインステップでのブレイヴ任意合体（旧ポリシーとの互換のため added 扱い）
+function combineBraveMoves(state: GameState, pid: PlayerId): AiMove[] {
+    const moves: AiMove[] = []
+    const player = state.players[pid]
+    for (const inst of player.field.spirits) {
+        const card = getCard(inst.cardId)
+        if (card.type !== "brave" || (inst.braveRefs ?? []).length > 0) continue
+        for (const hostId of braveCombineCandidates(state, pid, inst.cardId)) {
+            if (validateCombineBrave(state, pid, inst.instanceId, hostId) !== null) continue
+            const host = battlers(player).find((sp) => sp.instanceId === hostId)
+            const hostName = host ? getCard(host.cardId).name : hostId
+            moves.push({
+                action: { type: "combineBrave", braveInstanceId: inst.instanceId, hostInstanceId: hostId },
+                reason: `${card.name}を${hostName}に合体`,
+                added: true,
+            })
+        }
+    }
     return moves
 }
 
 // 自分のメインステップ
+// トラッシュから召喚（kind:"trashSummonGrant"。F8）：召喚できるカードごとに、[ソウルコア]を含む支払い方で1手
+function trashSummonMoves(state: GameState, pid: PlayerId): AiMove[] {
+    const moves: AiMove[] = []
+    for (const trashIndex of trashSummonableIndices(state, pid)) {
+        const card = getCard(state.players[pid].trashCards[trashIndex]!)
+        const levelsDesc = card.levels.map((l) => l.level).sort((a, b) => b - a)
+        for (const level of levelsDesc) {
+            const payment = trashSummonPayment(state, pid, trashIndex, level)
+            if (payment === null) continue
+            moves.push({
+                action: { type: "summonFromTrash", trashIndex, level, ...(payment.paySources ? { paySources: payment.paySources } : {}), ...(payment.paySoulCoreFromReserve ? { paySoulCoreFromReserve: true } : {}) },
+                reason: `トラッシュから${card.name}をLv${level}で召喚`,
+            })
+            break
+        }
+    }
+    return moves
+}
+
 function mainStepMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves = [
         ...handMoves(state, pid),
+        ...trashSummonMoves(state, pid),
         ...abilityMoves(state, pid),
+        ...combineBraveMoves(state, pid),
         ...coreMoves(state, pid),
         ...burstMoves(state, pid),
     ]
@@ -345,9 +558,46 @@ function attackStepMoves(state: GameState, pid: PlayerId): AiMove[] {
     return moves
 }
 
+// フラッシュ中の【覚醒】（バトル中のLvアップ逆転用に、味方を消滅させない範囲の余剰コアから1段階分を列挙）
+function awakenMoves(state: GameState, pid: PlayerId): AiMove[] {
+    if (!state.battle) return []
+    const moves: AiMove[] = []
+    const player = state.players[pid]
+    const units = battlers(player)
+    for (const target of units) {
+        if (!canAwaken(state, pid, target)) continue
+        const curLv = currentLevel(target).level
+        const nextLvDef = instLevels(target)
+            .filter((l) => l.level > curLv && l.cores > target.cores)
+            .sort((a, b) => a.level - b.level)[0]
+        if (!nextLvDef) continue
+        const need = nextLvDef.cores - target.cores
+        if (need < 1) continue
+        const donors = units
+            .filter((d) => d.instanceId !== target.instanceId && d.cores - instMinLevelCores(d) >= need)
+            .sort(
+                (a, b) =>
+                    Number(b.isRested) - Number(a.isRested) ||
+                    b.cores - instMinLevelCores(b) - (a.cores - instMinLevelCores(a)),
+            )
+        let added = 0
+        for (const donor of donors) {
+            if (validateAwaken(state, pid, target.instanceId, donor.instanceId, need) !== null) continue
+            moves.push({
+                action: { type: "awaken", instanceId: target.instanceId, fromInstanceId: donor.instanceId, count: need },
+                reason: `${getCard(donor.cardId).name}から${getCard(target.cardId).name}へ【覚醒】`,
+                added: true,
+            })
+            added++
+            if (added >= 2) break
+        }
+    }
+    return moves
+}
+
 // フラッシュタイミング（優先権を持っているとき）。パスは常に候補に入れる
 function flashMoves(state: GameState, pid: PlayerId): AiMove[] {
-    const moves = [...handMoves(state, pid), ...abilityMoves(state, pid)]
+    const moves = [...handMoves(state, pid), ...trashSummonMoves(state, pid), ...abilityMoves(state, pid), ...awakenMoves(state, pid)]
     if (validatePass(state, pid) === null) {
         moves.push({ action: { type: "pass" }, reason: "フラッシュをパス" })
     }
@@ -391,4 +641,11 @@ export function enumerateLegalMoves(state: GameState, pid: PlayerId): AiMove[] {
     if (state.phase === "main") return mainStepMoves(state, pid)
     if (state.phase === "attack") return attackStepMoves(state, pid)
     return []
+}
+
+// 先頭で自分を疲労させ、残りがすべてその成否（lastMoved）で分かれる効果
+function selfExhaustGated(a: EffectAction): boolean {
+    if (a.type !== "sequence") return false
+    const [head, ...rest] = a.actions
+    return head?.type === "exhaust" && head.target === "self" && rest.every((t) => t.type === "if" && JSON.stringify(t.cond).includes("lastMoved"))
 }

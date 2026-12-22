@@ -7,11 +7,13 @@
 import type {
     BattleState,
     CardInstance,
+    CardType,
     Color,
     SoulCoreLocation,
     EndStepLock,
     GameState,
     GameView,
+    Keyword,
     Phase,
     PlayerId,
     TimedRecord,
@@ -23,8 +25,12 @@ export interface BoardPlayer {
     life: number
     reserve: number
     trashCores: number
+    // デッキの枚数（中身は隠匿情報だが枚数は公開情報。PlayerView は常に持つ。
+    // サーバーの PlayerState は deck 配列を持つため未指定で、deckCountOf がそちらから求める）
+    deckCount?: number
     deckSideCores: number // デッキの横に置かれたコア（BS12-078）。公開情報
     trashCards: string[]
+    maxAttackSymbolsThisTurn?: number // attackOncePerTurnTotalBySymbolCount が読む
     minAttackCostThisTurn?: number // このターンにアタックしたスピリットのコストの最小（attackOncePerTurnTotalByCost が読む）
     excludedCards: string[] // 除外ゾーン（ゲーム外）。トラッシュとは別管理で、原則どのゾーンにも戻れない
     // 手札。**相手の手札は隠匿情報なので GameView では null になる**（PlayerView.hand と同じ形）。
@@ -45,6 +51,7 @@ export interface BoardPlayer {
     onceByNameUsed?: Record<string, number>
     onceByNameUsedCount?: Record<string, { turn: number; count: number }>
     payAssistUsedThisTurn?: string[] // payAssistByExhaust の oncePerTurn の消費記録（発生源の instanceId）
+    tempHandKeywordGrants?: { cardId: string; keyword: Keyword }[]
     // ソウルコアの居場所（26系。公開情報。コア数値には含まれない。docs/design/SOULCORE.md）
     soulCore?: SoulCoreLocation | null
 }
@@ -65,8 +72,37 @@ export interface Board {
     ownSpiritDestroyedByOwnEffectColors?: Partial<Record<PlayerId, Color[]>> // selfSummonCost.condition.ownEffectDestroyedOwnSpirit（破壊は公開情報）
     selfSummonCostUsedNames?: Partial<Record<PlayerId, string[]>> // selfSummonCost.oncePerTurnName：このターンに注記のコストで召喚したカード名
     magicIdsUsedThisTurn?: Partial<Record<PlayerId, string[]>> // selfSummonCost.condition.ownMagicUsedThisTurn をクライアントの軽減計算も読む（使用済みマジックは公開情報）
+    oncePerStepMagicFreeUsed?: string[] // magicFreeGrant.oncePerStep：このステップに無償化を使い切った発生源の instanceId（ステップ終了でリセット）
+    keishoExcludedCardIds?: string[] // 直近の召喚・マジック使用の《継召》で除外したカード（除外は公開の出来事。ownKeishoExcludedTeamAtLeast の判定材料。#1529）
+    // pay 成立判定（shared/rules/payResolve.ts）が読む公開情報（#1529 PR2）。
+    // waitingEvent／resolvingSummonTriggerPid／magicSideDecision は解決中の一時状態だが、
+    // 起動能力の宣言時点では未設定で、ボタン表示と validateActivateAbility が同じ undefined を読む。
+    // 解決中にサーバーが共有判定を呼ぶときは GameState の現在値がそのまま Board として渡る
+    waitingEvent?: string
+    resolvingSummonTriggerPid?: PlayerId
+    magicSideDecision?: { sourceInstanceId: string; keepPid: PlayerId | null }
+    magicEffectsUsedByName?: Partial<Record<PlayerId, string[]>> // このターンに使ったマジック効果の "カード名|timing"（使用済みは公開情報）
+    coreGainCountThisTurn?: Record<PlayerId, number> // coreGainCap の累計（置いたコア数は公開の出来事から数えられる）
     spiritVanishedThisTurn?: Partial<Record<PlayerId, true>> // symbolWhenSummoning.opponentSpiritVanishedThisTurn をクライアントの軽減計算も読む
     players: Record<PlayerId, BoardPlayer>
+}
+
+// 解決中の効果の発生源（サーバーの GameState.currentEffectSource のうち判定が読む分）。
+// Board には無い一時状態なので、必要な判定には引数で明示的に渡す（#1529）。
+// 起動能力の宣言時点（ボタン表示・validateActivateAbility）では未設定＝undefined で両者が一致する
+export interface EffectSourceContext {
+    pid: PlayerId
+    type?: CardType
+    extraSourceTypes?: CardType[]
+    colors?: Color[]
+    instanceId?: string
+    cardId?: string
+    burst?: true
+}
+
+// デッキの枚数。クライアント（PlayerView）は deckCount、サーバー（PlayerState）は deck 配列から求める
+export function deckCountOf(player: BoardPlayer): number {
+    return player.deckCount ?? (player as { deck?: string[] }).deck?.length ?? 0
 }
 
 // コンパイル時の保証: GameState / GameView がどちらも Board を満たしていること。

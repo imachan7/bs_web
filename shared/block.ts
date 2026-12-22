@@ -6,23 +6,26 @@
 // エラー理由の文字列を返し、ブロック可能なら null を返す（サーバーはその文字列をそのまま拒否理由に使う）。
 import type { CardInstance, PlayerId } from "../server/src/type"
 import type { Board } from "./board"
+import { coreRemovalAllowed } from "./rules/coreGate"
+import { instMinLevelCores } from "./rules/level"
 import { card } from "./cardDb"
 import { COLOR_LABELS } from "../data/constants"
 import {
     activeConstraints,
     activeConstraintsWithSource,
+    battlers,
     boardResistanceAgainst,
-    cantActByTimed,
     matchesTarget,
     resolveSelfRelative,
     timedPlayerRules,
     timedContentsOn,
     timedRecordsOn,
-    canBlockWhileRestedThisTurn,
     currentLevel,
     effectiveBp,
+    hasGlobalConstraint,
     instAllCosts,
-    instCantBlockByCost,
+    instCostCantAct,
+    instSingleCoreCantAct,
     instHasColor,
     instHasTriggerEffect,
     instHasCost,
@@ -36,23 +39,52 @@ import {
     KEYWORDS,
     spiritHasKeyword,
     directAttackFilter,
+    cantBlockReason,
+    blockPaymentRequired,
+    effectSources,
     type DirectAttackFilter,
 } from "./rules"
 
 // このアタッカーをブロックするのに必要なブロッカーの体数（blockRequiresCount）。
 // 通常は1。BS10-X03巨蟹武神キャンサードのように「スピリット2体でないとブロックできない」制約が
 // 効いている間は2以上を返す。複数ある場合はいちばん厳しい（多い）ものを採る
+// スピリットでブロックするときの条件なので、アルティメットは ultimateCount（省略時1）体でよい（Q494）。blocker 省略時はスピリットとして数える
 export function blockRequiredCount(
     board: Board,
     attackerPid: PlayerId,
     attackerInst: CardInstance | undefined,
+    blocker?: CardInstance,
 ): number {
     if (!attackerInst) return 1
     let required = 1
+    const isUltimate = blocker !== undefined && card(blocker.cardId).type === "ultimate"
     for (const c of activeConstraints(board, attackerPid, attackerInst)) {
-        if (c.type === "blockRequiresCount" && c.count > required) required = c.count
+        if (c.type !== "blockRequiresCount") continue
+        // Lv合計の形は体数が固定でない。宣言を貯める経路に入るよう2を返し、成立は blockMinLevelSum で判定する
+        const n = c.minLevelSum !== undefined ? 2 : isUltimate ? (c.ultimateCount ?? 1) : c.count
+        if (n > required) required = n
+    }
+    // 期間つき版（Uトリガーのヒット効果で「このアタックの間だけ」掛かる BS24-066・BS24-067）
+    for (const c of timedContentsOn(board, attackerInst)) {
+        if (c.type === "blockRequiresCount" && !isUltimate && c.count > required) required = c.count
     }
     return required
+}
+
+// このアタッカーをブロックするのに必要なブロッカーのLv合計（blockRequiresCount の minLevelSum）。
+// 無ければ undefined。複数ある場合はいちばん厳しい（多い）ものを採る（BSC23-014-3）
+export function blockMinLevelSum(
+    board: Board,
+    attackerPid: PlayerId,
+    attackerInst: CardInstance | undefined,
+): number | undefined {
+    if (!attackerInst) return undefined
+    let sum: number | undefined
+    for (const c of activeConstraints(board, attackerPid, attackerInst)) {
+        if (c.type !== "blockRequiresCount" || c.minLevelSum === undefined) continue
+        if (sum === undefined || c.minLevelSum > sum) sum = c.minLevelSum
+    }
+    return sum
 }
 
 // このアタッカーをブロックするのに払うコスト（制約 blockPayCost の合計）。
@@ -82,6 +114,13 @@ export function blockReserveToTrashCount(board: Board, attackerPid: PlayerId, at
     return activeConstraints(board, attackerPid, attackerInst).reduce((n, c) => n + (c.type === "blockReserveToTrash" ? c.count : 0), 0)
 }
 
+// blockCost fieldCoreToTrash（BS25-015）の合計個数。ブロックの追加コストなので、義務ブロックの判定でも
+// 「支払いが要るブロックは強制できない」の側に数える
+export function blockFieldCoreTollCount(board: Board, attackerInst: CardInstance | undefined): number {
+    if (!attackerInst) return 0
+    return timedRecordsOn(board, attackerInst).reduce((n, r) => n + r.content.reduce((m, c) => m + (c.type === "blockCost" && c.cost === "fieldCoreToTrash" ? c.count : 0), 0), 0)
+}
+
 type TimedRecord = Board["timedEffects"][number]
 
 // blockCost destroyOwnSpirit の「破壊1体ぶん」を、記録の count だけ並べたもの。発生源ごとに別の破壊として1体ずつ払う
@@ -93,12 +132,25 @@ export function blockDestroyTolls(board: Board, attackerInst: CardInstance | und
     )
 }
 
+// 記録の中の blockCost destroyOwnSpirit（combinedOnly / includeUltimates を読む用。無いときは undefined）
+type BlockDestroyCost = Extract<TimedRecord["content"][number], { type: "blockCost" }>
+export function blockDestroyCostOf(rec: TimedRecord): BlockDestroyCost | undefined {
+    return rec.content.find((c): c is BlockDestroyCost => c.type === "blockCost" && c.cost === "destroyOwnSpirit")
+}
+
 // blockCost destroyOwnSpirit で破壊できるスピリット。破壊はアタッカー側の効果なので、【装甲】などで効果を受けない個体は選べず、
-// 1体もいなければブロックできない（BS22-X02 Q4430〜Q4432）。選ぶのは防御側で効果の対象指定ではないので scope は area とした
+// 1体もいなければブロックできない（BS22-X02 Q4430〜Q4432）。選ぶのは防御側で効果の対象指定ではないので scope は area とした。
+// combinedOnly＝合体しているものだけ（X05-2）。includeUltimates＝アルティメットも候補に入れる（X05-2）
 export function blockDestroyCandidates(board: Board, blockerPid: PlayerId, blockerInstanceId: string, rec: TimedRecord): CardInstance[] {
-    return board.players[blockerPid].field.spirits.filter(
+    const cost = blockDestroyCostOf(rec)
+    const pool =
+        cost?.includeUltimates === true
+            ? [...board.players[blockerPid].field.spirits, ...board.players[blockerPid].field.ultimates]
+            : board.players[blockerPid].field.spirits
+    return pool.filter(
         (sp) =>
             sp.instanceId !== blockerInstanceId &&
+            (cost?.combinedOnly !== true || instIsCombined(sp)) &&
             boardResistanceAgainst(board, blockerPid, sp, {
                 op: "destroy",
                 scope: "area",
@@ -115,6 +167,63 @@ export function blockExhaustSpiritRequired(board: Board, attackerPid: PlayerId, 
     return activeConstraints(board, attackerPid, attackerInst).some((c) => c.type === "blockExhaustSpirit")
 }
 
+// 制約 blockSpiritAllCoresToTrash の「支払い1回ぶん」を、効いている制約の数だけ並べたもの（発生源・個数つき）。
+// 耐性の判定は発生源（付与したスピリット）で行うため、発生源の個体IDを運ぶ（BS37-X02 Q6066／SD34-010 Q16810・Q16811）
+export function blockSpiritCoreTolls(
+    board: Board,
+    attackerPid: PlayerId,
+    attackerInst: CardInstance | undefined,
+): { sourceInstanceId: string; count?: number }[] {
+    if (!attackerInst) return []
+    return activeConstraintsWithSource(board, attackerPid, attackerInst)
+        .filter((e) => e.constraint.type === "blockSpiritAllCoresToTrash")
+        .map((e) => ({
+            sourceInstanceId: e.sourceInstanceId,
+            ...(e.constraint.type === "blockSpiritAllCoresToTrash" && e.constraint.count !== undefined ? { count: e.constraint.count } : {}),
+        }))
+}
+
+export function blockSpiritCoreRequired(board: Board, attackerPid: PlayerId, attackerInst: CardInstance | undefined): boolean {
+    return blockSpiritCoreTolls(board, attackerPid, attackerInst).length > 0
+}
+
+// blockSpiritAllCoresToTrash でコアをトラッシュに置けるスピリット。
+// コアすべて（count 省略）ではブロックするスピリット自身は除く（消滅してブロック不成立になるため）。
+// count 指定時は、ブロックするスピリット自身でも Lv1 維持コア以上が残るなら支払元にできる。
+// 発生源の効果を受けない個体（装甲・超装甲など）と、必要数を取り除けない個体（コア保護・下限）は選べない（Q6066・Q16810・Q16811）
+export function blockSpiritCoreCandidates(
+    board: Board,
+    blockerPid: PlayerId,
+    blockerInstanceId: string,
+    attackerPid: PlayerId,
+    toll: { sourceInstanceId: string; count?: number },
+): CardInstance[] {
+    const source = effectSources(board, attackerPid).find((s) => s.instanceId === toll.sourceInstanceId)
+    return board.players[blockerPid].field.spirits.filter((sp) => {
+        const need = toll.count ?? sp.cores
+        if (need <= 0 || sp.cores < need) return false
+        if (sp.instanceId === blockerInstanceId && (toll.count === undefined || sp.cores - toll.count < instMinLevelCores(sp))) return false
+        return (
+            boardResistanceAgainst(board, blockerPid, sp, {
+                op: "coreRemove",
+                scope: "area",
+                actorPid: attackerPid,
+                ...(source !== undefined
+                    ? { sourceType: card(source.cardId).type, sourceColors: instColors(source), sourceInstanceId: source.instanceId, sourceCardId: source.cardId }
+                    : {}),
+            }) === null &&
+            coreRemovalAllowed(board, {
+                ownerPid: blockerPid,
+                target: sp,
+                amount: need,
+                cause: "effect",
+                actorPid: attackerPid,
+                ...(source !== undefined ? { sourceType: card(source.cardId).type } : {}),
+            }) >= need
+        )
+    })
+}
+
 export function canBlock(
     board: Board,
     blockerPid: PlayerId,
@@ -124,65 +233,67 @@ export function canBlock(
     // ignoreRested：強制ブロック(exhaustAndForceBlock)は疲労させた直後の個体が宣言するので、疲労は理由にしない
     opts?: { ignoreRested?: boolean },
 ): string | null {
-    // ブロッカー側の制約（cantBlock / cantBlockLowerBp）。
-    // バーストファイアで無効化されている場合はこれらのチェックをスキップする
-    const blockerConstraints = activeConstraints(board, blockerPid, blockerInst)
-    if (blockerInst.isRested && !opts?.ignoreRested) {
-        const canBlockRested =
-            blockerConstraints.some((c) => {
-                if (c.type !== "canBlockWhileRested") return false
-                if (c.filter === undefined) return true
-                // 「自身のコスト以下」などの self はブロッカー（P063）
-                return attackerInst !== undefined && matchesTarget(board, attackerPid, attackerInst, resolveSelfRelative(c.filter, blockerInst), blockerInst.instanceId)
-            }) || canBlockWhileRestedThisTurn(board, blockerPid, blockerInst)
-        if (!canBlockRested) return "疲労しているためブロックできません"
-    }
-    // 期間つき効果でブロックできない（1体指定・「すべて」とも）。
-    // 効果で直接掛けたものなので blockConstraintNegatedThisTurn（制約の無効化）では消えない
-    if (cantActByTimed(board, blockerInst, "block")) {
-        return "このスピリットは効果によりブロックできません"
-    }
-    if (instCantBlockByCost(board, blockerInst)) {
-        return "このスピリットはコストによりブロックできません"
-    }
-    if (!blockerInst.blockConstraintNegatedThisTurn) {
-        if (blockerConstraints.some((c) => c.type === "cantBlock")) {
-            return "このスピリットはブロックできません"
-        }
-        if (
-            attackerInst &&
-            blockerConstraints.some((c) => c.type === "cantBlockLowerBp") &&
-            effectiveBp(board, attackerPid, attackerInst) < effectiveBp(board, blockerPid, blockerInst)
-        ) {
-            return "BPの低いスピリットはブロックできません"
-        }
-    }
+    return (
+        cantBlockReason(board, blockerPid, blockerInst, attackerPid, attackerInst, opts) ??
+        // アタッカー側の制約（unblockableBy）
+        unblockableReason(board, blockerPid, blockerInst, attackerPid, attackerInst)
+    )
+}
 
-    // アタッカー側の制約（unblockableBy）。
+// 「ブロックされない」で blockerInst が attackerInst をブロックできない理由（無ければ null）。
+// canBlock の後半の切り出し。指定アタックの無効化判定（BS31-048-3 Q5309）もここを通す
+export function unblockableReason(
+    board: Board,
+    blockerPid: PlayerId,
+    blockerInst: CardInstance,
+    attackerPid: PlayerId,
+    attackerInst: CardInstance | undefined,
+): string | null {
     // レッドウォール使用中は、ブロック側がこのターン「ブロックされない」効果を無視できる
     // BS09-049炎蜥蜴クトゥグマ：このスピリットは「ブロックされない」効果を持つ相手もブロックできる
     // （継続的な制約・ターン限定の印のどちらも乗り越える。2026-08-14 ユーザー確認）
-    const ignoresUnblockable = blockerConstraints.some((c) => c.type === "canBlockUnblockable")
+    const ignoresUnblockable = activeConstraints(board, blockerPid, blockerInst).some((c) => c.type === "canBlockUnblockable")
     if (attackerInst && !ignoresUnblockable && !timedPlayerRules(board, blockerPid).some((c) => c.type === "ignoreUnblockableForPid")) {
         // 期間つき効果の「ブロックされない」（1体・すべて・ブレイヴのホスト）。from があればそれに合う相手からだけ
         for (const c of timedContentsOn(board, attackerInst)) {
             if (c.type !== "unblockable") continue
             if (c.opponentOnly && blockerPid === attackerPid) continue
+            // 「相手のスピリットが1体もいない間」だけ効く条件（BS25-059）。ブロック宣言のたびに見直す
+            if (c.whileOpponentSpiritsNone === true && board.players[attackerPid === "p1" ? "p2" : "p1"].field.spirits.length > 0) continue
             if (c.fromLowerLevelSelf && !(currentLevel(blockerInst).level < currentLevel(attackerInst).level)) continue
+            if (c.fromMaxCostSelf && !(Math.min(...instAllCosts(blockerInst)) <= Math.max(...instAllCosts(attackerInst)))) continue
+            if (c.fromMaxCoresSelf && !(blockerInst.cores <= attackerInst.cores)) continue
             if (c.from === undefined) return "このスピリットはブロックされません"
             if (matchesTarget(board, blockerPid, blockerInst, c.from)) return "このスピリットはこの相手にブロックされません"
         }
         for (const c of activeConstraints(board, attackerPid, attackerInst)) {
             if (c.type !== "unblockableBy") continue
             if (c.opponentOnly && blockerPid === attackerPid) continue
-            // filter も noSoulCore も無い unblockableBy は「すべてにブロックされない」（require* は有効かどうかの条件で、ブロッカーの絞り込みではない）。__eid は coverage:effects が足す計測用の印
+            // filter が無い unblockableBy は「すべてにブロックされない」（require* は有効かどうかの条件で、ブロッカーの絞り込みではない）。__eid は coverage:effects が足す計測用の印
+            // 「[ソウルコア]が置かれていないスピリットにブロックされない」は filter:{hasSoulCore:false} で書く（部品 B）
             if (Object.keys(c).every((k) => k === "type" || k === "__eid" || k.startsWith("require"))) return "このスピリットはブロックされません"
-            if (c.noSoulCore && blockerInst.soulCoreOn !== true) return "このスピリットは[ソウルコア]が置かれていないスピリットにブロックされません"
-            if (c.filter !== undefined && matchesTarget(board, blockerPid, blockerInst, resolveSelfRelative(c.filter, attackerInst), attackerInst.instanceId)) {
+            // filter と fromMaxBpSelf を併記したら両方に合うブロッカーだけを止める（AND）。
+            // 期間つき unblockable が fromMaxBpSelf を from.maxBp に畳んで AND になるのと同じ読みで、
+            // 「このスピリットのBP以下の相手のスピリットから」（BSC24-029-2）の種別絞り込みに使う
+            const filterOk =
+                c.filter === undefined || matchesTarget(board, blockerPid, blockerInst, resolveSelfRelative(c.filter, attackerInst), attackerInst.instanceId)
+            const bpOk = !c.fromMaxBpSelf || effectiveBp(board, blockerPid, blockerInst) <= effectiveBp(board, attackerPid, attackerInst)
+            if ((c.filter !== undefined || c.fromMaxBpSelf) && filterOk && bpOk) {
                 return "このスピリットはこの相手にブロックされません"
             }
-            if (c.fromMaxBpSelf && effectiveBp(board, blockerPid, blockerInst) <= effectiveBp(board, attackerPid, attackerInst)) {
-                return "このスピリットはこの相手にブロックされません"
+            if (c.exceptHighestBpSpirit) {
+                // Q22724・Q22726：相手のアルティメットは不可。疲労した最高BPスピリットも母数に含める
+                if (card(blockerInst.cardId).type === "ultimate") {
+                    return "このスピリットは最もBPの高い相手のスピリットにしかブロックされません"
+                }
+                const oppSpirits = board.players[blockerPid].field.spirits
+                if (oppSpirits.length === 0) {
+                    return "このスピリットは最もBPの高い相手のスピリットにしかブロックされません"
+                }
+                const maxBp = Math.max(...oppSpirits.map((s) => effectiveBp(board, blockerPid, s)))
+                if (effectiveBp(board, blockerPid, blockerInst) < maxBp) {
+                    return "このスピリットは最もBPの高い相手のスピリットにしかブロックされません"
+                }
             }
         }
     }
@@ -211,6 +322,17 @@ export function matchesDirectedAttackFilter(
         })
         if (resisted) return "このスピリットは効果を受けないため指定できません"
     }
+    // 「ブロックできない」スピリットは指定できない（Q320・Q331。「できない」効果が優先）。
+    // 疲労は理由にしない。アタッカー側の「ブロックされない」はここでは見ない（従来どおり指定できる）
+    if (cantBlockReason(board, targetPid, target, attacker?.pid ?? targetPid, attacker?.inst, { ignoreRested: true }) !== null) {
+        return "このスピリットはブロックできないため指定できません"
+    }
+    // ブロックに支払いが要るアタッカーは指定できない（Q330「相手のスピリットはブロックできない状態なので、指定アタックできません」）
+    if (attacker && blockPaymentRequired(board, attacker.pid, attacker.inst, target)) {
+        return "このアタッカーはブロックに支払いが必要なため指定できません"
+    }
+    if (card(target.cardId).type === "ultimate" && !filter.includeUltimate) return "アルティメットは指定できません"
+    if (filter.ultimateOnly && card(target.cardId).type !== "ultimate") return "アルティメットしか指定できません"
     if (filter.onlyInstanceIds && !filter.onlyInstanceIds.includes(target.instanceId)) {
         return "相手の効果により、指定されたスピリットしか指定できません"
     }
@@ -236,6 +358,25 @@ export function matchesDirectedAttackFilter(
         effectiveBp(board, targetPid, target) < filter.targetMinBp
     ) {
         return `BP${filter.targetMinBp}以上のスピリットしか指定できません`
+    }
+    // targetMinBp の鏡（BS24-079：BP6000以下のみ指定できる）
+    if (
+        filter.targetMaxBp !== undefined &&
+        effectiveBp(board, targetPid, target) > filter.targetMaxBp
+    ) {
+        return `BP${filter.targetMaxBp}以下のスピリットしか指定できません`
+    }
+    if (
+        filter.targetMinCores !== undefined &&
+        target.cores < filter.targetMinCores
+    ) {
+        return `コア${filter.targetMinCores}個以上のスピリットしか指定できません`
+    }
+    if (
+        filter.targetMaxCores !== undefined &&
+        target.cores > filter.targetMaxCores
+    ) {
+        return `コア${filter.targetMaxCores}個以下のスピリットしか指定できません`
     }
     // BS05天焦がす大聖火Lv2：コスト5以上のみ指定できる（道化師クランの付与コストも見る）
     if (
@@ -263,4 +404,25 @@ export function mandatoryDirectAttackTargetIds(board: Board, pid: PlayerId, inst
     return board.players[oppPid].field.spirits
         .filter((t) => matchesDirectedAttackFilter(filter, t, board, oppPid, { pid, inst }) === null)
         .map((t) => t.instanceId)
+}
+
+// BS31-004-1 で指定され、いまブロックできる防御側の個体 ID 列（宣言済みの個体は除く）。
+// 疲労状態は理由にしない。指定個体が全員ブロックできなくなったら空＝指定は消えたものとして扱う。
+// サーバー（RuleValidator.designatedBlockers）とクライアント（infoPanels.activeDesignatedBlockerIds）の双方から呼ぶ
+export function designatedBlockerIds(board: Board, defenderPid: PlayerId, attackerPid: PlayerId): string[] {
+    const ids = board.battle?.designatedBlockerIds ?? []
+    if (ids.length === 0 || !board.battle) return []
+    const attacker = battlers(board.players[attackerPid]).find((s) => s.instanceId === board.battle?.attackerInstanceId)
+    const declared = board.battle.pendingBlockerIds ?? []
+    return ids.filter((id) => {
+        if (declared.includes(id)) return false
+        const sp = battlers(board.players[defenderPid]).find((s) => s.instanceId === id)
+        if (!sp) return false
+        return (
+            currentLevel(sp).level >= 1 &&
+            !instCostCantAct(board, sp) &&
+            !instSingleCoreCantAct(board, defenderPid, sp) &&
+            canBlock(board, defenderPid, sp, attackerPid, attacker, { ignoreRested: true }) === null
+        )
+    })
 }
