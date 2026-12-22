@@ -751,6 +751,7 @@
           "type": "pay",
           "cost": {
             "type": "removeCores",
+            "from": ["nexus"],
             "side": "own",
             "target": "self",
             "to": "void",

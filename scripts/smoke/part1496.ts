@@ -84,7 +84,7 @@ console.log("=== F49 動かない: 相手のメインステップに効果でラ
     s.phase = "main"
     const opp = put(s, "p2", VANILLA, 1)
     s.players.p1.hand = [AGIRA, AGIRA]
-    resolveAction(s, "p2", opp, { type: "lifeCrush", count: 1 })
+    resolveAction(s, "p2", opp, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(!s.pendingChoice?.handFreeSummon, "相手のメインステップでは提示されない")
     assert(s.players.p1.field.spirits.filter((i) => i.cardId === AGIRA).length === 0, "召喚されない")
 }

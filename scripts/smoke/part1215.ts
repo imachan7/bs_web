@@ -163,7 +163,7 @@ for (const accept of [true, false]) {
         start: { turn: "opp", phase: "main", interactive: true, me: { nexuses: [{ card: "BS26-070", cores: 3 }], spirits: [{ card: VANILLA, label: "守り", rested: true }] }, opp: {} },
         steps(t) {
             // 消滅させる効果の発生源はアルティメット（BS24-038 では残れない場合）
-            resolveAction(t.state, t.opp, null, { type: "removeCores", target: "one", count: 1 }, t.id("守り"), [], "ultimate")
+            resolveAction(t.state, t.opp, null, { type: "removeCores", from: ["spirit"], target: "one", count: 1 }, t.id("守り"), [], "ultimate")
             for (let i = 0; i < 5 && t.state.pendingChoice; i++) t.act(t.state.pendingChoice.pid === t.me ? "me" : "opp", { type: "resolveChoice", ...(t.state.pendingChoice.kind === "option" ? { option: accept ? "1" : "0" } : { instanceId: t.state.pendingChoice.candidates[0]! }) })
             const kept = t.state.players[t.me].field.spirits[0]
             assert((kept !== undefined && !kept.isRested) === accept, "回復状態で残るか")

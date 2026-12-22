@@ -4449,6 +4449,7 @@
         "minEventCount": 10,
         "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 2
         }
       }
@@ -7236,6 +7237,7 @@
           "type": "pay",
           "cost": {
             "type": "removeCores",
+            "from": ["spirit"],
             "side": "own",
             "target": "self",
             "to": "trash",

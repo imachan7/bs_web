@@ -145,7 +145,7 @@ console.log("=== F15-1. 動く（ソウルコアあり）：相手の効果で�
     const ally = putSpirit(s, "p1", VANILLA, 1)
     const p2LifeBefore = s.players.p2.life
     const p2ResBefore = s.players.p2.reserve
-    resolveAction(s, "p2", null, { type: "lifeCrush", count: 1 }, undefined, ["purple"], "magic")
+    resolveAction(s, "p2", null, { type: "lifeCrush", dest: "reserve", count: 1 }, undefined, ["purple"], "magic")
     assert(s.players.p1.life === 4, `F15-1: p1ライフは4（実際=${s.players.p1.life}）`)
     assert(nex.cores === 0 && !nex.soulCoreOn, `F15-1: ネクサスからソウルコアが移動しLv1へ（cores=${nex.cores}）`)
     assert(ally.cores === 2 && ally.soulCoreOn === true, `F15-1: 自スピリットにソウルコアが移った（cores=${ally.cores}）`)
@@ -180,14 +180,14 @@ console.log("=== F15-2. 動かない：アタック減少／自分のコスト�
     const nex3 = putNexus(s3, "p1", DIVERGENCE, 1) // 通常コアのみ
     putSpirit(s3, "p1", VANILLA, 1)
     const p2Life3 = s3.players.p2.life
-    resolveAction(s3, "p2", null, { type: "lifeCrush", count: 1 }, undefined, ["purple"], "magic")
+    resolveAction(s3, "p2", null, { type: "lifeCrush", dest: "reserve", count: 1 }, undefined, ["purple"], "magic")
     assert(nex3.cores === 1 && s3.players.p2.life === p2Life3, "F15-2c: ソウルコアが無ければ発揮しない")
 
     const s4 = game("f15-nospirit")
     const nex4 = putNexus(s4, "p1", DIVERGENCE, 1)
     placeSoulCoreOn(s4, "p1", nex4)
     const p2Life4 = s4.players.p2.life
-    resolveAction(s4, "p2", null, { type: "lifeCrush", count: 1 }, undefined, ["purple"], "magic")
+    resolveAction(s4, "p2", null, { type: "lifeCrush", dest: "reserve", count: 1 }, undefined, ["purple"], "magic")
     assert(nex4.soulCoreOn === true && s4.players.p2.life === p2Life4, "F15-2d: 置き先の自スピリットがいなければ発揮しない")
 
     const s5 = game("f15-decline", true)
@@ -195,7 +195,7 @@ console.log("=== F15-2. 動かない：アタック減少／自分のコスト�
     placeSoulCoreOn(s5, "p1", nex5)
     putSpirit(s5, "p1", VANILLA, 1)
     const p2Life5 = s5.players.p2.life
-    resolveAction(s5, "p2", null, { type: "lifeCrush", count: 1 }, undefined, ["purple"], "magic")
+    resolveAction(s5, "p2", null, { type: "lifeCrush", dest: "reserve", count: 1 }, undefined, ["purple"], "magic")
     assert(s5.pendingChoice !== null, "F15-2e: 対話モードで任意確認が出る")
     handleAction(s5, "p1", { type: "resolveChoice" })
     assert(nex5.soulCoreOn === true && s5.players.p2.life === p2Life5, "F15-2e: 断ればソウルコアは動かず相手ライフも減らない")

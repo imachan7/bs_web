@@ -21,6 +21,7 @@ env:
 
 permissions:
   contents: read
+  actions: read # verify の所要時間集計で同一 run のジョブ一覧を取得するため
   id-token: write # Workload Identity Federation で GCP に認証するための OIDC トークン
 
 # 同じブランチの古い実行は捨てる（デプロイしないので途中で止めて困らない）
@@ -29,7 +30,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
+  checks:
     runs-on: ubuntu-latest
     steps:
       - name: リポジトリを取得
@@ -56,27 +57,11 @@ jobs:
       - name: ヘルパーの索引が最新か
         run: npm run codemap:check
 
-      # 画面がボタンを出すのにサーバーが断る起動能力が無いか（#1529。盤面を決めて回すので揺れない。約9秒）
-      - name: 起動能力のボタンとサーバー判定の食い違い
-        run: npm run audit:parity
       - name: UI 経由で実行できない漏れの検査
         run: npm run audit:ui
 
-      # カード画像が本番バケット（GCS）に配信されているか（抜けと通信エラーを分けて出す）
-      - name: カード画像の配信漏れ検査
-        run: npm run validate:images
-
-      # 型チェックは smoke と並べて走らせる（どちらも1コアしか使わない）
-      # smoke は coverage:check の中で1回だけ回す（smoke の合否に加えて、一度も発火しない効果が基準より増えたら落とす。2026-12-20 ユーザー決定）
-      - name: 型チェックとスモークテスト（エンジン単体・発火の基準）
-        run: |
-          npm run typecheck > typecheck.log 2>&1 &
-          TC=$!
-          SMOKE=0; npm run coverage:check || SMOKE=$?
-          TYPE=0; wait $TC || TYPE=$?
-          echo "── 型チェック（終了コード $TYPE）"; cat typecheck.log
-          echo "── スモーク（終了コード $SMOKE）"
-          exit $(( SMOKE != 0 || TYPE != 0 ))
+      - name: 型チェック
+        run: npm run typecheck
 
       - name: E2Eテスト（サーバー起動 → 疎通確認）
         # BS_AI_DELAY_MS=0：AI戦の検証で、AIが1手ごとに450ms待つのを止める
@@ -93,6 +78,186 @@ jobs:
           done
           PORT=3100 npx tsx scripts/e2e.ts
           kill $SERVER_PID
+
+  parity:
+    runs-on: ubuntu-latest
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@v5
+
+      - name: Node.js をセットアップ
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - name: 依存関係をインストール
+        run: npm ci
+
+      # 画面がボタンを出すのにサーバーが断る起動能力が無いか（#1529。約160秒かかるため checks から分けて並列で回す）
+      - name: 起動能力のボタンとサーバー判定の食い違い
+        run: npm run audit:parity
+
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@v5
+
+      - name: Node.js をセットアップ
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - name: 依存関係をインストール
+        run: npm ci
+
+      # カード画像が本番バケット（GCS）に配信されているか（抜けと通信エラーを分けて出す）
+      - name: カード画像の配信漏れ検査
+        run: npm run validate:images
+
+  smoke:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@v5
+
+      - name: Node.js をセットアップ
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - name: 依存関係をインストール
+        run: npm ci
+
+      # 4組に分けて並列実行し、各組の発火記録を artifact で verify へ渡して合算してから基準と照らす
+      - name: スモークテスト（組 ${{ matrix.shard }}/4）
+        env:
+          BS_DEBUG_CHECKS: "1"
+          SMOKE_SHARD: "${{ matrix.shard }}/4"
+          COV_OUT: "cov-records/shard-${{ matrix.shard }}.txt"
+        run: |
+          mkdir -p cov-records
+          npx tsx scripts/smoke.ts --quiet
+
+      - name: 発火の記録をアップロード
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-cov-${{ matrix.shard }}
+          path: cov-records/shard-${{ matrix.shard }}.txt
+          retention-days: 1
+          if-no-files-found: error
+
+  # main のブランチ保護の必須チェック名が verify のため、最後のまとめジョブにこの名前を付ける
+  verify:
+    needs: [checks, parity, images, smoke]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: リポジトリを取得
+        if: needs.smoke.result == 'success'
+        uses: actions/checkout@v5
+
+      - name: Node.js をセットアップ
+        if: needs.smoke.result == 'success'
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - name: 依存関係をインストール
+        if: needs.smoke.result == 'success'
+        run: npm ci
+
+      - name: 全組の発火記録を取得
+        if: needs.smoke.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: smoke-cov-*
+          path: cov-records
+          merge-multiple: true
+
+      - name: 発火の基準を照らし合わせる（全4組を合算）
+        if: needs.smoke.result == 'success'
+        run: |
+          count=$(find cov-records -type f | wc -l)
+          if [ "$count" -ne 4 ]; then
+            echo "::error::発火の記録ファイルが4件揃っていません（${count}件）"
+            exit 1
+          fi
+          npm run coverage:check -- --from cov-records
+
+      - name: ジョブごとの所要時間を集計
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node - <<'EOF' || true
+          const { execFileSync } = require("node:child_process")
+          const fs = require("node:fs")
+          const repo = process.env.GITHUB_REPOSITORY
+          const runId = process.env.GITHUB_RUN_ID
+          const summaryPath = process.env.GITHUB_STEP_SUMMARY
+          if (!repo || !runId || !summaryPath) process.exit(0)
+          const raw = execFileSync(
+              "gh",
+              ["api", "--paginate", `/repos/${repo}/actions/runs/${runId}/jobs`, "--jq", ".jobs[]"],
+              { encoding: "utf-8" },
+          )
+          const jobs = raw
+              .split("\n")
+              .filter((line) => line.trim() !== "")
+              .map((line) => JSON.parse(line))
+          const now = Date.now()
+          const fmt = (sec) => {
+              const s = Math.max(0, Math.round(sec))
+              const m = Math.floor(s / 60)
+              const r = s % 60
+              return m > 0 ? `${m}分${r}秒（${s}秒）` : `${s}秒`
+          }
+          let minStart = Infinity
+          let maxEnd = 0
+          const lines = ["## CI ジョブごとの所要時間", "", "| ジョブ | 結果 | 所要時間 |", "| :--- | :--- | ---: |"]
+          for (const j of jobs) {
+              const start = j.started_at ? Date.parse(j.started_at) : NaN
+              const end = j.completed_at ? Date.parse(j.completed_at) : now
+              if (!Number.isNaN(start)) {
+                  if (start < minStart) minStart = start
+                  if (end > maxEnd) maxEnd = end
+              }
+              const dur = !Number.isNaN(start) ? fmt((end - start) / 1000) : "-"
+              const result = j.conclusion || j.status || "-"
+              lines.push(`| ${j.name} | ${result} | ${dur} |`)
+          }
+          const totalSec = minStart < Infinity && maxEnd >= minStart ? (maxEnd - minStart) / 1000 : 0
+          lines.push(`| **全体（実時間）** | - | **${fmt(totalSec)}** |`)
+          if (totalSec > 480) {
+              lines.push("", `> ⚠️ 警告: CI 全体の所要時間が8分を超えました（${fmt(totalSec)}）。ボトルネックを確認してください。`)
+              console.log(`::warning::CI 全体の所要時間が8分を超えました（${fmt(totalSec)}）`)
+          }
+          lines.push("")
+          fs.appendFileSync(summaryPath, lines.join("\n"))
+          EOF
+
+      - name: 前提ジョブの結果を確認
+        if: always()
+        env:
+          CHECKS_RESULT: ${{ needs.checks.result }}
+          PARITY_RESULT: ${{ needs.parity.result }}
+          IMAGES_RESULT: ${{ needs.images.result }}
+          SMOKE_RESULT: ${{ needs.smoke.result }}
+        run: |
+          echo "checks: ${CHECKS_RESULT} / parity: ${PARITY_RESULT} / images: ${IMAGES_RESULT} / smoke: ${SMOKE_RESULT}"
+          if [ "${CHECKS_RESULT}" != "success" ] || [ "${PARITY_RESULT}" != "success" ] || [ "${IMAGES_RESULT}" != "success" ] || [ "${SMOKE_RESULT}" != "success" ]; then
+            echo "::error::前提ジョブに失敗があります（checks=${CHECKS_RESULT}, parity=${PARITY_RESULT}, images=${IMAGES_RESULT}, smoke=${SMOKE_RESULT}）"
+            exit 1
+          fi
 
   # 手動実行（workflow_dispatch）のときだけ本番へ出す。verify が通ってからしか走らない。
   # マージのたびに出さないのは、部屋がメモリ上にあり、デプロイで対戦中の試合が消えるため（2026-09-23 ユーザー決定）。
