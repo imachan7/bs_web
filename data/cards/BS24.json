@@ -3164,6 +3164,7 @@
      "family": "詩姫"
     },
     "byOpponentOnly": true,
+    "alsoOnVanishByOpponent": true,
     "action": {
      "type": "draw",
      "count": 1

@@ -5667,8 +5667,7 @@
      "filter": {
       "minSymbols": 2
      }
-    },
-    "mainForbidden": true
+    }
    },
    {
     "id": "BS04-096-e2",
@@ -6210,8 +6209,7 @@
      "filter": {
       "minSymbols": 2
      }
-    },
-    "mainForbidden": true
+    }
    },
    {
     "id": "BS04-107-e2",

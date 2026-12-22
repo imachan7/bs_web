@@ -420,7 +420,6 @@
      1,
      2
     ],
-    "optional": true,
     "action": {
      "type": "refresh",
      "target": "self"
