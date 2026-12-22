@@ -13,6 +13,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `blockDestroyCostOf`（fn）
 - `blockDestroyCandidates`（fn）：blockCost destroyOwnSpirit で破壊できるスピリット。破壊はアタッカー側の効果なので、【装甲】などで効果を受けない個体は選べず、
 - `blockExhaustSpiritRequired`（fn）：このアタッカーをブロックするのに、ブロックするスピリット以外の回復状態のスピリット1体を疲労させる必要があるか（制約 blockExhaustSpirit）
+- `blockExhaustSpiritCandidates`（fn）：制約 blockExhaustSpirit で疲労コストとして選べる自分のスピリット一覧。
 - `blockSpiritCoreTolls`（fn）：制約 blockSpiritAllCoresToTrash の「支払い1回ぶん」を、効いている制約の数だけ並べたもの（発生源・個数つき）。
 - `blockSpiritCoreRequired`（fn）
 - `blockSpiritCoreCandidates`（fn）：blockSpiritAllCoresToTrash でコアをトラッシュに置けるスピリット。
@@ -1243,7 +1244,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `validateSwapImajinSlot`（fn）：メインステップの異魔神ブレイヴ左右入れ替え（Q576）
 - `validateDetachBrave`（fn）：メインステップの任意分離（§6.4）。**効果による分離（コア不要）とは別の手順**で、
 - `validateMoveCore`（fn）
-- `validateAwaken`（fn）
 - `validateActivateAbility`（fn）
 - `validateAttack`（fn）
 - `validateBlock`（fn）
@@ -1298,6 +1298,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/destroy.ts
 
 - `ownSideDestroyCandidates`（fn）：side:"own"（destroyの自分側対象）の候補列挙。ハンドラ本体とpayの判定表（CHECKERS）の両方から呼び、
+- `enemyDestroyCandidatesForPay`（fn）
 - `destroyCandidateCountForPay`（fn）
 - `destroyNexusCandidateCountForPay`（fn）：pay の判定表（destroy{nexus:"only"}）が使う候補数。
 - `destroyAllTargetList`（fn）：destroy{all} の対象（破壊はしない）。simultaneous が複数の destroy{all} の対象をまとめるときにも使う。
@@ -1496,6 +1497,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveBlockDeclared`（fn）：非対話（テスト・AI）では収集順＝従来の発火順で解決する（ブロッカーの疲労による誘発が先頭）。
 - `presentAtDeclare`（fn）：宣言の時点でフィールドにあった instanceId（両プレイヤー。合体中のブレイヴはブレイヴ自身、
 
+## server/src/logic/blockDiscardToll.ts
+
+- `askBlockDiscardIfNeeded`（fn）：対話時に、ブロックの追加コストで破棄する手札を選ぶ余地があれば選択待ちを立てて true を返す。
+- `applyBlockDiscardTolls`（fn）：選んだ（または非対話で自動決定した）手札をまとめて破棄する。元のインデックスがずれないよう降順で抜く
+
 ## server/src/logic/blockSpiritCoreToll.ts
 
 - `payBlockSpiritCoreTolls`（fn）：制約 blockSpiritAllCoresToTrash：自分のスピリット1体のコアすべてをトラッシュに置く支払いを、発生源ごとに1回ずつ払う（from 番目から）。
@@ -1544,7 +1550,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `returnCombinedBraveToHand`（fn）：合体中のブレイヴ**だけ**を手札へ戻す（destroyCombinedBrave のバウンス版。
 - `returnCombinedBraveToDeckBottom`（fn）：合体中のブレイヴ**だけ**をデッキの一番下へ戻す（returnCombinedBraveToHand のデッキ下版。
 - `returnCombinedBraveToDeckTop`（fn）：合体中のブレイヴ**だけ**をデッキの一番上へ戻す（returnCombinedBraveToDeckBottom のデッキ上版。BS24-039）
-- `detachBraveVoluntary`（fn）：メインステップの任意分離（§6.4）。**効果による分離（detachBraveByEffect）とは別の手順**で、// メインステップの任意分離（§6.4）。**効果による分離…
+- `detachBraveVoluntary`（fn）：メインステップの任意分離（§6.4）。**効果による分離（detachBraveByEffect）とは別の手順**で、
 - `detachBravesOnLeaveFree`（fn）：**ホストが場を離れるときに必ず1回だけ呼ぶ共通の入口。**
 - `detachBravesOnLeave`（fn）：deferKeeps：残すかの確認（flushBraveKeeps）を呼び出し側に任せる。まとめて移す途中で確認の中断を立てないため（flushBounces）。
 - `flushBraveKeeps`（fn）：脇に置いてあるブレイヴを1体ずつ決着させる。
@@ -1809,14 +1815,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `declineHandFreeSummon`（fn）
 - `resolveAttackEndedZoneFreeSummonInternal`（fn）：再開フレーム attackEndedZoneFreeSummonInternal の解決（actions/destroy.ts のハンドラから呼ぶ）
 - `tryAttackEndedZoneFreeSummon`（fn）：自分のスピリットのアタック終了時（生存しているアタッカー）、手札/トラッシュの「アタック終了時〜召喚する」を確認する（BS34-XX02-1）
-- `ownSummonedHandItems`（fn）：自分の召喚をきっかけにした、手札の「召喚できる」すべて（1枚ずつ列に並ぶ。Q19150）。
+- `ownSummonedHandItems`（fn）：自分の召喚をきっかけにした、手札/トラッシュの「召喚できる」すべて（1枚ずつ列に並ぶ。Q19150・Q11953・Q11959）。
 - `uTriggerGuardedHandItems`（fn）：自分のUトリガーがガードされたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ）。
 - `ownBurstActivatedHandItems`（fn）：自分のバースト発動後（効果解決終了後。BS38-030・Q6129）、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ）。
 - `opponentBurstActivatedHandItems`（fn）：相手のバースト発動後（効果解決終了後。Q11697）、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ）。
 - `keywordActivatedHandItems`（fn）：自分のスピリットが指定キーワード（【オンステージ】等）を発揮したとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q20942）
 - `ownNexusDeployedHandItems`（fn）：自分のネクサスが配置されたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ）。
 - `deckMillHandItems`（fn）：自分の「相手へのデッキ破棄効果」で相手のデッキが破棄されたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q18344）。
-- `resolveHandFreeSummon`（fn）：破壊で誘発した効果の列に並んだ「〜が破壊されたとき召喚できる」1枚分（有償版は cost つき。BS30-X02-1）。
+- `resolveHandFreeSummon`（fn）：破壊・召喚などで誘発した効果の列に並んだ「〜のとき召喚できる」1枚分（有償版は cost つき。BS30-X02-1）。
 - `presentSoulCoreTrashedHandCards`（fn）：相手の[ソウルコア]が相手のトラッシュに置かれたとき、派生効果の解決前に手札の該当カードを提示する（BS34-X03-1・Q5740）
 - `soulCoreTrashedHandItems`（fn）：相手の[ソウルコア]が相手のトラッシュに置かれたとき、手札から召喚できるカードすべて（BS34-X03-1・Q5733）
 - `presentSoulCoreTrashedHandCardsForPids`（fn）
@@ -1852,6 +1858,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `askRedirectOrKagemusha`（fn）：場の付け替えと手札の【影武者】を1回の確認にまとめて並べる（TARGET_REDIRECT.md §1：1つの指定で付け替えは1回）。
 - `resolveKagemushaChoice`（fn）：choice.ts から呼ばれる pending.kagemusha の応答処理
 - `runKagemushaStep`（fn）：再開スタック（drainResumeStack）から呼ばれる：提示した【影武者】を1枚ずつ召喚し、最後に元の効果へ再入する
+
+## server/src/logic/keywords/awaken.ts
+
+- `validateAwaken`（fn）
 
 ## server/src/logic/keywords/bofu.ts
 
@@ -2775,6 +2785,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DeclaredBurst`（型）：発動を宣言したバースト（BURST.md §1.4「宣言と適用は別の時点」）。適用は applyDeclaredBursts が、以降に解決する効果が無くなってから行う。
 - `CostPayDecline`（型）：効果コストの支払い待ちを断ったとき（#1118：払う欄の「やめる」＝発動しない）の後始末。
 - `PendingChoice`（型）：効果解決中のプレイヤー選択（v1は対象選択のみ）。resolveAction が候補2件以上のときに
+- `OpponentPendingChoice`（型）：待っている側（相手視点）に送る選択待ち。送ってよい欄だけを列挙する（allowlist 方式）。
 - `ResumeFrame`（型）：中断した処理の再開情報（GameState.resumeStack の要素）。
 - `KagemushaResume`（型）：場の付け替え＋手札の【影武者】の選択待ち（TARGET_REDIRECT.md §1・Q959）。
 
@@ -3218,7 +3229,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `coreAllocCanMove`（fn）：場のカードを押して、もう1個置けるか（置く数が残り全部に届いていなければ置ける）
 - `renderCoreAllocSheet`（fn）：open：広げているか。たたむと「置くコア n / m」と置くボタンだけになり、自分の場のカードを隠さない（スマホ。2026-11-28 ユーザー案）。
 - `stepCoreAlloc`（fn）：−／＋ を押したときの次の配分。押せない操作（合計が残り全部を超える・0未満）は今のまま返す
-- `coreAllocAnswer`（fn）：サーバーへ送る形（置き先ごとの数だけ）
+- `coreAllocAnswer`（fn）：サーバーへ送る形。場に置かなかった残りはリザーブへ（サーバーは全部置かないと断る。画面にも「残りn個はリザーブへ」と出す）
 
 ## public/src/ui/coreIcon.ts
 
@@ -3378,6 +3389,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `openEffectSummonPay`（fn）
 - `openEffectSummonScreen`（fn）：効果による召喚・配置で置く数を聞かれたら、−／＋ だけの画面でなく、手札からの召喚と同じ支払いの画面で開く
 - `summonLevelChoosable`（fn）：通常の召喚・配置：②で Lv／置く数を選べるか
+- `fillReserve`（fn）：欄を開いた時点で、リザーブの通常コアで払える分を入れておく（2026-12-23 ユーザー決定。「おまかせ」ボタンは廃止し、
 - `openBravePay`（fn）：ブレイヴを残す（BRAVE.md §6.3）・分離（§6.4）の置くコアも、召喚と同じ支払いの画面で払う（コストが無いので②だけ）。
 - `fillFromReserve`（fn）：自動でリザーブだけで払えるときに、最小の置き方までリザーブで埋めて②から始める（play.tryPlay から）
 - `onPaySoulCoreToggle`（fn）
@@ -3421,6 +3433,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payingPreludeError`（fn）
 - `payingPreludeDestroyIds`（fn）
 - `payingPreludeReturnedCores`（fn）
+- `summonExtraDiscardPlan`（fn）：kind:"summonExtraDiscard"（X13-12）：召喚の追加コストで破棄できる手札。exceptIndex＝召喚するカード自身（手札から出すとき）
 
 ## public/src/ui/pcThemeSwitcher.ts
 

@@ -7461,7 +7461,8 @@
      "content": [
       {
        "type": "level",
-       "up": 2
+       "up": 2,
+       "upTo": true
       }
      ],
      "duration": "turn",

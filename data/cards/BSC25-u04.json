@@ -1,0 +1,650 @@
+[
+  {
+    "cardId": "BSC25-036",
+    "name": "聖魔神",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "異魔神",
+      "夜族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト4以上\n【右合体時】『このスピリットのアタック時』\n自分のトラッシュにある、自分のライフのコアの数以下のコストのスピリットカード1枚を、コストを支払わずに召喚できる。\n左合体条件：コスト4以上\n【左合体時】『このスピリットのアタック時』\n自分のライフが5以下のとき、このスピリットのコア1個を自分のライフに置く。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 4
+      }
+    },
+    "effects": [
+      {
+        "id": "BSC25-036-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "right",
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "summon",
+          "pay": "free",
+          "count": 1,
+          "declinable": true,
+          "pick": {
+            "cardType": "spirit",
+            "maxCostCounter": "ownLife"
+          }
+        }
+      },
+      {
+        "id": "BSC25-036-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownLife",
+            "atMost": 5
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "spirit"
+            ],
+            "target": "self",
+            "to": "life",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC25-X02",
+    "name": "魔神竜騎ガルデア",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 9,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、自分の異魔神ブレイヴが召喚されたとき、コストを支払わずに召喚できる。\n【合体中】Lv3『このスピリットのアタック時』\n異魔神ブレイヴとの合体中、コア3個以上の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC25-X02-e1",
+        "kind": "freeSummonFromHandOnOwnSummoned",
+        "when": "braveSummoned",
+        "zones": [
+          "trash"
+        ],
+        "bravePick": {
+          "imajinOnly": true
+        },
+        "levels": null
+      },
+      {
+        "id": "BSC25-X02-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "braveFamily": "異魔神"
+            }
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "minCores": 3
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC25-022",
+    "name": "クルマホッパー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個ずつを自分の合体スピリット2体に置く。\nこの効果でコアが置かれたスピリット2体が同じブレイヴと合体しているとき、ボイドからコア1個を自分のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BSC25-022-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "count": 1,
+              "targets": 2,
+              "filter": {
+                "combined": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "lastTargetsShareBrave": true
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "reserve",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC25-023",
+    "name": "辛騎士アルバ・ゼピュロス",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "十冠",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分のデッキを上から2枚オープンできる。\nその中のカード名に「騎士」と入っているスピリットカード1枚を、コストを支払わずに召喚できる。\n召喚しない、または、残ったカードは破棄する。\n【合体時】Lv2『自分のアタックステップ』\n系統：「爪鳥」を持つ自分のスピリットがアタックしたとき、相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BSC25-023-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "pay": "free",
+              "count": 1,
+              "optional": true,
+              "summonedBy": "BSC25-023",
+              "pick": {
+                "cardType": "spirit",
+                "nameIncludes": "騎士"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC25-023-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2
+        ],
+        "whileCombined": true,
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "family": "爪鳥"
+        },
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC25-024",
+    "name": "辛騎士ブラスト・コンドル",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "十冠",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット2体を疲労させる。\n[辛騎士アルバ・ゼピュロス]の効果で召喚されたとき、さらに、系統：「爪鳥」を持つ自分のスピリットすべてを回復させる。\nLv2･Lv3『自分のアタックステップ』\n自分の合体スピリットがアタックしたとき、疲労状態の相手のスピリット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "BSC25-024-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfSummonedBy": "BSC25-023"
+              },
+              "then": {
+                "type": "refresh",
+                "all": true,
+                "filter": {
+                  "family": "爪鳥"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC25-024-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "combined": true
+        },
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "rested": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC25-025",
+    "name": "空の騎士ゴルド・フェザント",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nボイドからコア1個ずつを系統：「爪鳥」を持つ自分のスピリット2体に置く。",
+    "effects": [
+      {
+        "id": "BSC25-025-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1,
+          "targets": 2,
+          "filter": {
+            "family": "爪鳥"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC25-026",
+    "name": "空の騎士シルバ・クレイン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n相手のスピリット1体を疲労させる。\n自分の[空の騎士ゴルド・フェザント]がいるとき、さらに、ボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BSC25-026-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "nameIs": "空の騎士ゴルド・フェザント"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC25-028",
+    "name": "疾走猫メインクー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのスピリットカードは、自分の[疾走猫ソマリリィ]が召喚されたとき、コストを支払わずに召喚できる。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア2個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BSC25-028-e1",
+        "kind": "freeSummonFromHandOnOwnSummoned",
+        "when": "spiritSummoned",
+        "spiritName": "疾走猫ソマリリィ",
+        "zones": [
+          "hand"
+        ],
+        "levels": null
+      },
+      {
+        "id": "BSC25-028-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 2
+        }
+      }
+    ]
+  }
+]

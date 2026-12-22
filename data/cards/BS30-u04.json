@@ -578,6 +578,9 @@
         "id": "BS30-X02-e1",
         "kind": "freeSummonFromHandOnOwnSummoned",
         "when": "braveSummoned",
+        "zones": [
+          "hand"
+        ],
         "familyFilter": "剣刃",
         "cost": 3,
         "levels": null

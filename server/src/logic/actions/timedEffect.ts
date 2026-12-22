@@ -547,7 +547,7 @@ function placeKeyword(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: 
 
 // 1体の Lv を「このターンの間」として扱う。自動選択は旧 type のまま2通り（set＝候補の先頭、up＝実効BP最大）
 function placeLevel(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect, filter: ResolvedTargetFilter): void {
-    const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
+    const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId, chosenOption } = ctx
     const content = action.content.find((c): c is Extract<Content, { type: "level" }> => c.type === "level")
     if (!content) return
     // 「このバトル中、Lv◯として扱う」(set) は期間を battle で記録する。上げる(up)も同じく battle で記録する（BS28-X08）
@@ -556,6 +556,31 @@ function placeLevel(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Ti
         return
     }
     const until = action.duration === "battle" ? "battle" : "turn"
+    const maxLevelOf = (s: CardInstance) => getCard(s.cardId).levels.reduce((m, l) => Math.max(m, l.level), 1)
+    const minLevelOf = (s: CardInstance) => getCard(s.cardId).levels.reduce((m, l) => Math.min(m, l.level), Number.POSITIVE_INFINITY)
+    // 「LvをNつまで上のものとして扱う」(upTo) の2段階目：選んだ上げ幅を self（対象スピリット）に適用する
+    if (chosenOption !== undefined && content.up !== undefined) {
+        if (!self) return
+        const m = /^(\d+)つ上げる/.exec(chosenOption)
+        const delta = m ? Number(m[1]) : content.up
+        const next = Math.min(currentLevel(self).level + delta, maxLevelOf(self))
+        recordFrom(ctx, { content: [{ type: "level", set: next }], target: { kind: "instance", instanceId: self.instanceId }, until, ownerPid: owner })
+        log(state, `${sourceName}：${getCard(self.cardId).name}のLvを、${until === "battle" ? "このバトルの間" : "このターンの間"}${next}として扱う。`)
+        return
+    }
+    const applyLevelUp = (target: CardInstance): void => {
+        const cur = currentLevel(target).level
+        const up = content.up ?? 1
+        const maxGain = Math.min(up, Math.max(0, maxLevelOf(target) - cur))
+        if (content.upTo === true && state.interactiveTargets && maxGain >= 2) {
+            const options = Array.from({ length: maxGain }, (_, i) => `${i + 1}つ上げる（Lv${cur + i + 1}）`)
+            requestChoice(state, owner, `${sourceName}：${getCard(target.cardId).name}のLvをいくつ上げますか？`, [], false, action, target, "option", options)
+            return
+        }
+        const next = Math.min(cur + up, maxLevelOf(target))
+        recordFrom(ctx, { content: [{ type: "level", set: next }], target: { kind: "instance", instanceId: target.instanceId }, until, ownerPid: owner })
+        log(state, `${sourceName}：${getCard(target.cardId).name}のLvを、${until === "battle" ? "このバトルの間" : "このターンの間"}${next}として扱う。`)
+    }
     // 適用点は probing でなく判定し、手札を払って防ぐ耐性（円卓）の確認もここで出す。弾いた・確認を出したら true
     const gated = (inst: CardInstance, pid: PlayerId): boolean => {
         const r = gateTargetedApply(state, pid, inst, attemptOf(ctx, "other", "targeted"), action, self, sourceName)
@@ -563,8 +588,6 @@ function placeLevel(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Ti
         if (r !== "asked") log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`)
         return true
     }
-    const maxLevelOf = (s: CardInstance) => getCard(s.cardId).levels.reduce((m, l) => Math.max(m, l.level), 1)
-    const minLevelOf = (s: CardInstance) => getCard(s.cardId).levels.reduce((m, l) => Math.min(m, l.level), Number.POSITIVE_INFINITY)
     if (action.target === "self") {
         if (!self) return
         if (until === "battle" && !state.battle) return
@@ -576,9 +599,7 @@ function placeLevel(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Ti
             return
         }
         if (content.up !== undefined) {
-            const next = Math.min(currentLevel(self).level + content.up, maxLevelOf(self))
-            recordFrom(ctx, { content: [{ type: "level", set: next }], target: { kind: "instance", instanceId: self.instanceId }, until, ownerPid: owner })
-            log(state, `${sourceName}：${until === "battle" ? "このバトルの間" : "このターンの間"}、${getCard(self.cardId).name}のLvを${next}として扱う。`)
+            applyLevelUp(self)
             return
         }
     }
@@ -639,9 +660,7 @@ function placeLevel(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Ti
         log(state, `${sourceName}：Lvを上げる対象がいなかった。`)
         return
     }
-    const next = Math.min(currentLevel(target).level + (content.up ?? 1), maxLevelOf(target))
-    recordFrom(ctx, { content: [{ type: "level", set: next }], target: { kind: "instance", instanceId: target.instanceId }, until, ownerPid: owner })
-    log(state, `${sourceName}：${getCard(target.cardId).name}のLvを、${until === "battle" ? "このバトルの間" : "このターンの間"}${next}として扱う。`)
+    applyLevelUp(target)
 }
 
 const ALL_COLORS: Color[] = ["red", "purple", "green", "white", "yellow", "blue"]
@@ -716,6 +735,9 @@ function resolvePlayerRuleContent(state: GameState, c: Extract<Content, { type: 
     if (c.rule.type === "cantUseMagicForPid" && c.rule.colors === "event") {
         const colors = [...new Set(state.burstEventColors ?? [])]
         return colors.length === 0 ? null : { ...c, rule: { ...c.rule, colors } }
+    }
+    if (c.rule.type === "cantUseMagicForPid" && c.rule.colors === "paid") {
+        throw new Error("cantUseMagicForPid: colors:\"paid\" が束縛されないまま timedEffect に渡された")
     }
     if (c.rule.type !== "cantUseHandCardsForPid" || c.rule.bannedColors !== "last") return c
     const colors = [...new Set(lastMovedOf(state).flatMap((id) => getCard(id).colors))]

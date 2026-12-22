@@ -23,7 +23,7 @@ import { checkNexusDeplete, takeCoresFromSpirit } from "../removal"
 import { matchesTarget, fieldCandidates } from "../../../../shared/rules"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
-import { recordTargets } from "../record"
+import { lastTargetsOf, recordTargets } from "../record"
 import { placeCoresGather } from "./placeCoresGather"
 import { offerSeimeiReplace, seimeiCoreCountOverride } from "../keywords/seimei"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
@@ -744,6 +744,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
     let totalMoved = 0
     let soulPlaced = false
     let soulPlacedDestId: string | undefined
+    const placedTargetIds: string[] = action.excludeIds !== undefined ? [...lastTargetsOf(state)] : []
     const soulCause = {
         by: "effect" as const,
         effectPid: owner,
@@ -773,7 +774,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         if (t) {
             const targetOwner = isOwnTarget(t) ? owner : opponentOf(owner)
             placeCoresOnSpirit(state, t, taken, targetOwner, { from: action.from, srcType: ctx.srcType, srcExtraTypes: ctx.srcExtraTypes, actorPid: owner })
-            recordTargets(state, [t.instanceId])
+            if (!placedTargetIds.includes(t.instanceId)) placedTargetIds.push(t.instanceId)
             if (movedSoul) {
                 if (action.from !== "life") {
                     player.soulCore = { zone: "instance", instanceId: t.instanceId }
@@ -815,6 +816,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             }
         }
     }
+    if (placedTargetIds.length > 0) recordTargets(state, placedTargetIds)
     if (totalMoved <= 0) {
         log(state, `${sourceName}：置けるコアがなかった。`)
         if (action.from === "life" && (action.lifeTakenCount ?? 0) > 0) finishReplacedLifeLoss(state, owner, action.lifeTakenCount!)
