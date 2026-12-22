@@ -21,6 +21,7 @@ interface CardRow {
     cost?: number
     colors?: string[]
     family?: string[]
+    team?: string[]
     effects?: Record<string, unknown>[]
     levels?: { cores: number; bp: number }[]
 }
@@ -117,12 +118,14 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             const wantColors = typeof colorFilter === "string" ? [colorFilter] : Array.isArray(colorFilter) ? (colorFilter as string[]) : []
             const wantKeyword = entry["keywordFilter"] as string | undefined
             // filter（TargetFilter。BS22-X06）は系統・コスト下限だけ読む（合体していないことは、ここでは合体させないので常に満たす）
-            const flt = entry["filter"] as { family?: string | string[]; cost?: { min?: number }; hasSpiritSoul?: boolean } | undefined
+            const flt = entry["filter"] as { family?: string | string[]; cost?: { min?: number }; hasSpiritSoul?: boolean; team?: string } | undefined
             const fltFams = typeof flt?.family === "string" ? [flt.family] : (flt?.family ?? [])
             const grantee = CARDS.find(
                 (c) =>
                     c.type === "spirit" &&
                     c.cardId !== src.cardId &&
+                    // 付与元がいないときに何も起きないことも見るので、同じ誘発を自分で持つ個体は選ばない
+                    (flt?.team === undefined || ((c.team ?? []).includes(flt.team) && !(c.effects ?? []).some((e2) => e2["trigger"] === trigger))) &&
                     (flt?.hasSpiritSoul !== true || c.effect.includes("【スピリットソウル：")) &&
                     (wantFams.length === 0 || wantFams.some((f) => (c.family ?? []).includes(f))) &&
                     (wantName === undefined || c.name.includes(wantName)) &&
@@ -187,9 +190,6 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             if (grantedAction?.["type"] === "return" && grantedAction["to"] === "hand" && grantedFilter?.["bofuExhausted"] !== undefined && foeInst) {
                 s.bofuExhaustedThisBattle = [{ pid: "p2", instanceId: foeInst, bofuSourceInstanceId: target.instanceId }]
             }
-            // 「コアが N 個の相手」を選ぶ付与（BSC28-029）は、相手の1体のコアをその数にする
-            const lastFoe = s.players.p2.field.spirits.at(-1)
-            if (typeof grantedFilter?.["cores"] === "number" && lastFoe) lastFoe.cores = grantedFilter["cores"]
             // 【起導】の付与（P15-20-1）は、付与先にソウルコアを置き、条件に合う Sバーストを1枚セットする
             if (keywordBody === "kido") {
                 enableSoulCore(s)
