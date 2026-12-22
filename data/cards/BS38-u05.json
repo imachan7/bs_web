@@ -64,6 +64,7 @@
         "id": "BS38-RV028-e2",
         "kind": "step",
         "step": "draw",
+        "beforeStepAction": true,
         "turn": "own",
         "levels": [
           2
