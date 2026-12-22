@@ -56,18 +56,6 @@
       "entryId": "BS17-070-e2",
       "detail": "oncePerTurn:true に onceScope:\"name\" が無い"
     },
-    "BS21-073:summon-pay-cost:BS21-073-e2": {
-      "name": "バーニングフォース",
-      "rule": "summon-pay-cost",
-      "entryId": "BS21-073-e2",
-      "detail": "moveCards(summon) に pay:\"cost\" が無い"
-    },
-    "BS22-080:summon-pay-cost:BS22-080-e1": {
-      "name": "フェーズチェンジ",
-      "rule": "summon-pay-cost",
-      "entryId": "BS22-080-e1",
-      "detail": "moveCards(summon) に pay:\"cost\" が無い"
-    },
     "BS22-081:once-scope-name:BS22-081-e1": {
       "name": "ドリーミングバタフライ",
       "rule": "once-scope-name",
@@ -96,7 +84,7 @@
       "name": "神狼テンペスター",
       "rule": "core-dest-trash-void",
       "entryId": "BS27-X04-e1",
-      "detail": "ライフのコア置き場が void でなく 既定(reserve)"
+      "detail": "ライフのコア置き場が void でなく reserve"
     },
     "BS28-034:optional-flag:BS28-034-e1": {
       "name": "重巡機ピーコックルーザー",
@@ -152,17 +140,11 @@
       "entryId": "BS34-010-e1",
       "detail": "[後鬼] が name でなく nameIncludes になっている"
     },
-    "BS34-019:ultimate-target:BS34-019-e3": {
-      "name": "後鬼",
-      "rule": "ultimate-target",
-      "entryId": "BS34-019-e3",
-      "detail": "removeCores の from(\"省略→spirit\") に \"field\" が無くアルティメットが漏れる"
-    },
     "BS34-021:ultimate-target:BS34-021-e2": {
       "name": "側近衆ウッソン",
       "rule": "ultimate-target",
       "entryId": "BS34-021-e2",
-      "detail": "removeCores の from(\"省略→spirit\") に \"field\" が無くアルティメットが漏れる"
+      "detail": "removeCores の from([\"spirit\"]) に \"field\" が無くアルティメットが漏れる"
     },
     "BS34-046:ultimate-target:BS34-046-e2": {
       "name": "戦国姫 綺羅＆沙羅",
@@ -194,58 +176,16 @@
       "entryId": "BS35-029-e1",
       "detail": "「そうしたとき」なのに action.type が \"pay\"（コスト扱い）になっている"
     },
-    "BS35-039:exact-card-name:BS35-039-e3": {
-      "name": "己械人アイベリクセン -機獣モード-",
-      "rule": "exact-card-name",
-      "entryId": "BS35-039-e3",
-      "detail": "[己械人アイベリクセン] が name でなく nameIncludes になっている"
-    },
-    "BS35-039:summon-pay-cost:BS35-039-e3": {
-      "name": "己械人アイベリクセン -機獣モード-",
-      "rule": "summon-pay-cost",
-      "entryId": "BS35-039-e3",
-      "detail": "moveCards(summon) に pay:\"cost\" が無い"
-    },
     "BS35-086:optional-flag:BS35-086-e1": {
       "name": "エンペラードロー",
       "rule": "optional-flag",
       "entryId": "BS35-086-e1",
       "detail": "revealOpen に optional/upTo が無い"
     },
-    "BS35-090:ultimate-target:BS35-090-e1": {
-      "name": "アメジストライディーン",
-      "rule": "ultimate-target",
-      "entryId": "BS35-090-e1",
-      "detail": "removeCores の from(\"省略→spirit\") に \"field\" が無くアルティメットが漏れる"
-    },
-    "BS37-010:soushitatoki-not-pay:BS37-010-e1": {
-      "name": "庚獣ゴールデン・アクセル・タイガー",
-      "rule": "soushitatoki-not-pay",
-      "entryId": "BS37-010-e1",
-      "detail": "「そうしたとき」なのに action.type が \"pay\"（コスト扱い）になっている"
-    },
-    "BS37-027:soushitatoki-not-pay:BS37-027-e2": {
-      "name": "ヒルスビートル",
-      "rule": "soushitatoki-not-pay",
-      "entryId": "BS37-027-e2",
-      "detail": "「そうしたとき」なのに action.type が \"pay\"（コスト扱い）になっている"
-    },
-    "BS37-029:core-dest-trash-void:BS37-029-e1": {
-      "name": "ハイカラ忍者バーバリホッパー",
-      "rule": "core-dest-trash-void",
-      "entryId": "BS37-029-e1",
-      "detail": "ライフのコア置き場が trash でなく 既定(reserve)"
-    },
     "BS37-029:soushitatoki-not-pay:BS37-029-e2": {
       "name": "ハイカラ忍者バーバリホッパー",
       "rule": "soushitatoki-not-pay",
       "entryId": "BS37-029-e2",
-      "detail": "「そうしたとき」なのに action.type が \"pay\"（コスト扱い）になっている"
-    },
-    "BS37-045:soushitatoki-not-pay:BS37-045-e1": {
-      "name": "恐竜機トリケラ・ビークル",
-      "rule": "soushitatoki-not-pay",
-      "entryId": "BS37-045-e1",
       "detail": "「そうしたとき」なのに action.type が \"pay\"（コスト扱い）になっている"
     },
     "BS37-CP01:optional-flag:BS37-CP01-e1": {
@@ -265,12 +205,6 @@
       "rule": "optional-flag",
       "entryId": "BS37-CP03-e2",
       "detail": "revealOpen に optional/upTo が無い"
-    },
-    "BSC20-005:ultimate-target:BSC20-005-e2": {
-      "name": "蛇法師ズダ",
-      "rule": "ultimate-target",
-      "entryId": "BSC20-005-e2",
-      "detail": "removeCores の from(\"省略→spirit\") に \"field\" が無くアルティメットが漏れる"
     },
     "BSC20-X02:ultimate-target:BSC20-X02-e1": {
       "name": "鬼神バサラ",
@@ -320,35 +254,11 @@
       "entryId": "PB15-01-e2",
       "detail": "「そうしたとき」なのに action.type が \"pay\"（コスト扱い）になっている"
     },
-    "SD32-X02:ultimate-target:SD32-X02-e3": {
-      "name": "天魔王ゴッド・ゼクス",
-      "rule": "ultimate-target",
-      "entryId": "SD32-X02-e3",
-      "detail": "removeCores の from([\"spirit\"]) に \"field\" が無くアルティメットが漏れる"
-    },
     "SD33-X01:optional-flag:SD33-X01-e2": {
       "name": "午の十二神皇エグゼシード",
       "rule": "optional-flag",
       "entryId": "SD33-X01-e2",
       "detail": "directAttack に optional:true が無い"
-    },
-    "SD34-010:ultimate-target:SD34-010-e1": {
-      "name": "死龍大帝バスカール",
-      "rule": "ultimate-target",
-      "entryId": "SD34-010-e1",
-      "detail": "removeCores の from(\"省略→spirit\") に \"field\" が無くアルティメットが漏れる"
-    },
-    "SD34-013:ultimate-target:SD34-013-e1": {
-      "name": "ナイトメアドレイン",
-      "rule": "ultimate-target",
-      "entryId": "SD34-013-e1",
-      "detail": "removeCores の from(\"省略→spirit\") に \"field\" が無くアルティメットが漏れる"
-    },
-    "SD34-013:ultimate-target:SD34-013-e2": {
-      "name": "ナイトメアドレイン",
-      "rule": "ultimate-target",
-      "entryId": "SD34-013-e2",
-      "detail": "removeCores の from(\"省略→spirit\") に \"field\" が無くアルティメットが漏れる"
     },
     "SJ15-20:exact-card-name:SJ15-20-e1": {
       "name": "天魔王ゴッド・ゼクス -ソウルドラゴンノ型-",
