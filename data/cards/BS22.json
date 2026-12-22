@@ -5955,6 +5955,7 @@
         "type": "moveCards",
         "from": "trash",
         "dest": "summon",
+        "pay": "cost",
         "pick": {
          "cardType": "spirit",
          "cost": {
@@ -6404,6 +6405,7 @@
      "declinable": true,
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "lowerCostThanEventTarget": true

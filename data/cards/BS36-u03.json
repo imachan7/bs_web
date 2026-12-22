@@ -132,6 +132,7 @@
               "from": "hand",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "optional": true,
               "pick": {
                 "cardType": "brave",
@@ -402,6 +403,7 @@
               "from": "hand",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "optional": true,
               "pick": {
                 "cardType": "brave",

@@ -3155,6 +3155,7 @@
        "from": "revealed",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "ultimate",
         "family": "天霊"
@@ -6179,6 +6180,7 @@
      "type": "moveCards",
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "ultimate",
       "family": [
@@ -7132,6 +7134,7 @@
        "from": "hand",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": [
          "spirit",

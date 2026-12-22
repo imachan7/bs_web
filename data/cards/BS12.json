@@ -4014,6 +4014,7 @@
         "type": "moveCards",
         "from": "trash",
         "dest": "summon",
+        "pay": "free",
         "pick": {
          "cardType": "spirit",
          "cost": {
@@ -4594,6 +4595,7 @@
           "from": "revealed",
           "count": 1,
           "dest": "summon",
+          "pay": "free",
           "pick": {
            "cardType": "spirit",
            "family": [

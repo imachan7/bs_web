@@ -624,6 +624,7 @@
                 "count": "all",
                 "upTo": true,
                 "dest": "summon",
+                "pay": "free",
                 "pick": {
                   "cardType": "spirit",
                   "family": "調査員"

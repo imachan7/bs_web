@@ -224,6 +224,7 @@
               "type": "moveCards",
               "from": "trash",
               "dest": "summon",
+              "pay": "free",
               "count": 2,
               "requireCandidate": true,
               "picks": [
@@ -243,6 +244,7 @@
               "type": "moveCards",
               "from": "trash",
               "dest": "summon",
+              "pay": "free",
               "count": 1,
               "requireCandidate": true,
               "pick": {
@@ -255,6 +257,7 @@
             "type": "moveCards",
             "from": "trash",
             "dest": "summon",
+            "pay": "free",
             "count": 1,
             "requireCandidate": true,
             "pick": {

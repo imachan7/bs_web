@@ -411,6 +411,7 @@
                 "type": "moveCards",
                 "from": "hand",
                 "dest": "summon",
+                "pay": "free",
                 "count": 1,
                 "declinable": true,
                 "pick": {
@@ -585,6 +586,7 @@
           "type": "moveCards",
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "count": 1,
           "pick": {
             "cardType": "spirit",
@@ -613,6 +615,7 @@
           "type": "moveCards",
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "count": 1,
           "pick": {
             "cardType": "spirit",
