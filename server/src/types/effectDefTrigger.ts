@@ -198,6 +198,7 @@ export type EffectDefTrigger =
               | { summonedBy: string } // CardInstance.summonedBy と突合
               | { ownFieldOnlyColor: Color; spiritsOnly?: true } // 自分のフィールドが指定色1色だけ
               | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たすとき
+              | { ownFieldMagicTypeTag: string } // 自分のフィールドに残っているマジック（field.magics）に、指定した【タイプ：X】を持つものがある間（BSC28-X04【呪歌】。Q12084）
       }
     | {
           id: string

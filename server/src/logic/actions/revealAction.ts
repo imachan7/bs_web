@@ -136,7 +136,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.hasSpiritSoul === true && !card.effect.includes("【スピリットソウル：")) return false
     if (pick.keyword !== undefined && !hasKeyword(id, pick.keyword)) return false
     // keywordExclude はラベル（効果の見出しの keyword フィールド）で判定。手札のカード用で、kind:"keyword" 宣言も同じ形で拾う
-    if (pick.keywordExclude !== undefined && card.effects.some((e) => e.kind !== "openedBy" && e.kind !== "keywordRevealCostAs" && (e as { keyword?: Keyword }).keyword === pick.keywordExclude)) return false
+    if (pick.keywordExclude !== undefined && card.effects.some((e) => e.kind !== "openedBy" && e.kind !== "keywordRevealCostAs" && e.kind !== "keywordRevealCostMod" && (e as { keyword?: Keyword }).keyword === pick.keywordExclude)) return false
     if (pick.hasEx === true && card.symbolEx !== true) return false
     if (pick.nameIncludes !== undefined) {
         // ゾーンにあるスピリットカードに付いた「カード名に『◯◯』が入っているものとして扱う」

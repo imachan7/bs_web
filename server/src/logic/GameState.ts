@@ -1043,7 +1043,7 @@ export function findNexus(
 // 発火対象から除くため）
 export function fieldInstanceIdsOf(state: GameState, pid: PlayerId): Set<string> {
     const p = state.players[pid]
-    return new Set([...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses, ...p.field.combinedBraves].map((s) => s.instanceId))
+    return new Set([...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses, ...p.field.combinedBraves, ...p.field.magics].map((s) => s.instanceId))
 }
 
 // 両プレイヤーのスピリット（ネクサスは含まない）から instanceId を検索する。

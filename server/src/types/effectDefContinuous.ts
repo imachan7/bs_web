@@ -549,6 +549,17 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "keywordRevealCostMod" // 自分の【フレンド】等でオープンされた pick に合うカードのコストを、召喚判定の前に任意で自身の[ソウルコア]をトラッシュへ置くことで deltas のいずれか1つ変更する（BSC28-051-3。Q23629・Q23630）
+          // keyword 欄は「このキーワードを持つ」のラベルではない（hasKeyword 等のラベル判定から除外する）
+          levels: number[] | null
+          keyword: Keyword // どのキーワードでオープンされたカードに効くか
+          pick: CardPick // 対象カードの絞り込み（cardType:"spirit" 等）
+          deltas: number[] // 選べるコスト増減値（例: [1, -1]）
+          cost: "selfSoulCoreToTrash" // 支払いコスト（自身の[ソウルコア]を自分のトラッシュへ置く）
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
           kind: "allTeams" // cardHasTeamが全チームに当たる。カード単体で見る場所だけ
           levels: null
       }
