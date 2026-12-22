@@ -110,6 +110,61 @@ function applyDestroyFilterBonuses(
     return { filter, ignoreSuperArmor }
 }
 
+export function enemyDestroyCandidatesForPay(
+    state: GameState,
+    owner: PlayerId,
+    selfInstanceId: string | undefined,
+    action: Extract<EffectAction, { type: "destroy" }>,
+    srcColors: Color[] | undefined,
+    srcType: CardType | undefined,
+): CardInstance[] {
+    const opp = opponentOf(owner)
+    const srcInst = selfInstanceId ? findSpiritAny(state, selfInstanceId)?.inst : undefined
+    const srcCardId = srcInst?.cardId
+    const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
+    // 使用可否の判定でも解決時と同じく maxCostPer を cost.max に足す（足さないと対象なし扱いになる。BS18-083）
+    if (action.filter?.maxCostPer && filter.cost?.max !== undefined) {
+        filter.cost = { ...filter.cost, max: filter.cost.max + action.filter.maxCostPer.amount * countEffectCounter(state, owner, null, action.filter.maxCostPer.counter, srcType) }
+    }
+    if (action.filter?.sameLevelAsSource) {
+        const src = selfInstanceId ? [...state.players.p1.field.spirits, ...state.players.p2.field.spirits].find((s) => s.instanceId === selfInstanceId) : undefined
+        if (!src) return []
+        filter.level = [currentLevel(src).level]
+    }
+    // ソウルコアの置き先の実効BP以下（BS32-062-2）。normalizeFilter を通らないのでここで解決する。
+    // 束縛前の軸が残っていたら置き先が決まっていないので候補なし
+    if (action.filter?.maxBpOfPaidDestination || action.filter?.maxCostOfPaidSource || action.filter?.paidDestination) return []
+    if (action.filter?.maxBpOfInstance !== undefined) {
+        let bp: number | undefined
+        for (const pid of ["p1", "p2"] as PlayerId[]) {
+            const f = state.players[pid].field
+            const inst = [...f.spirits, ...f.ultimates, ...f.nexuses].find((x) => x.instanceId === action.filter!.maxBpOfInstance)
+            if (inst) bp = effectiveBp(state, pid, inst)
+        }
+        if (bp === undefined) return []
+        filter.maxBp = filter.maxBp === undefined ? bp : Math.min(filter.maxBp, bp)
+        delete filter.maxBpOfInstance
+    }
+    if (action.side === "own") return ownSideDestroyCandidates(state, owner, selfInstanceId, filter)
+    // ハンドラと同じ「BP◯以下」「コスト◯以下」の閾値加算（destroyBpThresholdBonus）
+    const numericMaxBp = typeof action.filter?.maxBp === "number"
+    if (filter.maxBp !== undefined) filter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, numericMaxBp, srcCardId, srcInst)
+    const numericMaxCost = typeof action.filter?.cost?.max === "number"
+    if (filter.cost?.max !== undefined) {
+        const costBonus = destroyCostThresholdBonusFor(state, owner, srcType, numericMaxCost, srcCardId, srcInst)
+        if (costBonus > 0) filter.cost = { ...filter.cost, max: filter.cost.max + costBonus }
+    }
+    const ignoreSuperArmor = filter.maxBp !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, srcCardId)
+    if (filter.maxBp !== undefined && (srcType === "ultimate" || srcType === "spirit") && numericMaxBp) {
+        filter.maxBp += uTriggerDestroyBpBonusOn(state, selfInstanceId ? findSpiritAny(state, selfInstanceId)?.inst : undefined)
+    }
+    // ハンドラと同じ【強化】（赤）の上限加算（数値で書かれた上限だけ：Q756）
+    if (filter.maxBp !== undefined && numericMaxBp) filter.maxBp += kyokaBonus(state, owner, "bpDestroy", srcType) * 1000
+    const matches = (s: CardInstance) => matchesTarget(state, opp, s, filter, selfInstanceId)
+    if (action.anySide) return pickAnySideCandidates(state, owner, matches, srcColors, srcType, "other", filter, ignoreSuperArmor)
+    return pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "other", filter, ignoreSuperArmor)
+}
+
 export function destroyCandidateCountForPay(
     state: GameState,
     owner: PlayerId,
@@ -133,48 +188,7 @@ export function destroyCandidateCountForPay(
         }
         return ids.size
     }
-    const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
-    // 使用可否の判定でも解決時と同じく maxCostPer を cost.max に足す（足さないと対象なし扱いになる。BS18-083）
-    if (action.filter?.maxCostPer && filter.cost?.max !== undefined) {
-        filter.cost = { ...filter.cost, max: filter.cost.max + action.filter.maxCostPer.amount * countEffectCounter(state, owner, null, action.filter.maxCostPer.counter, srcType) }
-    }
-    if (action.filter?.sameLevelAsSource) {
-        const src = selfInstanceId ? [...state.players.p1.field.spirits, ...state.players.p2.field.spirits].find((s) => s.instanceId === selfInstanceId) : undefined
-        if (!src) return 0
-        filter.level = [currentLevel(src).level]
-    }
-    // ソウルコアの置き先の実効BP以下（BS32-062-2）。normalizeFilter を通らないのでここで解決する。
-    // 束縛前の軸が残っていたら置き先が決まっていないので候補なし
-    if (action.filter?.maxBpOfPaidDestination || action.filter?.maxCostOfPaidSource || action.filter?.paidDestination) return 0
-    if (action.filter?.maxBpOfInstance !== undefined) {
-        let bp: number | undefined
-        for (const pid of ["p1", "p2"] as PlayerId[]) {
-            const f = state.players[pid].field
-            const inst = [...f.spirits, ...f.ultimates, ...f.nexuses].find((x) => x.instanceId === action.filter!.maxBpOfInstance)
-            if (inst) bp = effectiveBp(state, pid, inst)
-        }
-        if (bp === undefined) return 0
-        filter.maxBp = filter.maxBp === undefined ? bp : Math.min(filter.maxBp, bp)
-        delete filter.maxBpOfInstance
-    }
-    if (action.side === "own") return ownSideDestroyCandidates(state, owner, selfInstanceId, filter).length
-    // ハンドラと同じ「BP◯以下」「コスト◯以下」の閾値加算（destroyBpThresholdBonus）
-    const numericMaxBp = typeof action.filter?.maxBp === "number"
-    if (filter.maxBp !== undefined) filter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, numericMaxBp, srcCardId, srcInst)
-    const numericMaxCost = typeof action.filter?.cost?.max === "number"
-    if (filter.cost?.max !== undefined) {
-        const costBonus = destroyCostThresholdBonusFor(state, owner, srcType, numericMaxCost, srcCardId, srcInst)
-        if (costBonus > 0) filter.cost = { ...filter.cost, max: filter.cost.max + costBonus }
-    }
-    const ignoreSuperArmor = filter.maxBp !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, srcCardId)
-    if (filter.maxBp !== undefined && (srcType === "ultimate" || srcType === "spirit") && numericMaxBp) {
-        filter.maxBp += uTriggerDestroyBpBonusOn(state, selfInstanceId ? findSpiritAny(state, selfInstanceId)?.inst : undefined)
-    }
-    // ハンドラと同じ【強化】（赤）の上限加算（数値で書かれた上限だけ：Q756）
-    if (filter.maxBp !== undefined && numericMaxBp) filter.maxBp += kyokaBonus(state, owner, "bpDestroy", srcType) * 1000
-    const matches = (s: CardInstance) => matchesTarget(state, opp, s, filter, selfInstanceId)
-    if (action.anySide) return pickAnySideCandidates(state, owner, matches, srcColors, srcType, "other", filter, ignoreSuperArmor).length
-    return pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "other", filter, ignoreSuperArmor).length
+    return enemyDestroyCandidatesForPay(state, owner, selfInstanceId, action, srcColors, srcType).length
 }
 
 // コストの破壊（asCost）では、破壊されないネクサスは候補にならない。効果の破壊では候補に残す（Q1711）

@@ -1,0 +1,707 @@
+[
+  {
+    "cardId": "BSC25-027",
+    "name": "疾走猫ソマリリィ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\n自分の[疾走猫メインクー]がいるとき、相手のスピリット3体を疲労させる。",
+    "effects": [
+      {
+        "id": "BSC25-027-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BSC25-027-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "nameIs": "疾走猫メインクー"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "exhaust",
+            "count": 3
+          }
+        }
+      },
+      {
+        "id": "BSC25-027-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "nameIs": "疾走猫メインクー"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "exhaust",
+            "count": 3
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC25-029",
+    "name": "甲蛾忍ヒゲナガ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット2体を疲労させる。\n召喚コストに[ソウルコア]を使用していたら、さらに、ボイドからコア3個をこのスピリットに置く。\nLv2･Lv3『このスピリットのアタック時』\n自分の合体している[甲蛾忍ヒゲナガ]と[甲蛾忍ノコギリ]がいるとき、[甲蛾忍ヒゲナガ]以外の自分のスピリットすべてを回復させる。",
+    "effects": [
+      {
+        "id": "BSC25-029-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 3
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC25-029-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "allOf": [
+              {
+                "count": {
+                  "ownSpirits": {
+                    "nameIs": "甲蛾忍ヒゲナガ",
+                    "combined": true
+                  }
+                },
+                "atLeast": 1
+              },
+              {
+                "count": {
+                  "ownSpirits": {
+                    "nameIs": "甲蛾忍ノコギリ",
+                    "combined": true
+                  }
+                },
+                "atLeast": 1
+              }
+            ]
+          },
+          "then": {
+            "type": "refresh",
+            "all": true,
+            "filter": {
+              "nameExcludes": [
+                "甲蛾忍ヒゲナガ"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC25-030",
+    "name": "甲蛾忍ノコギリ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n系統：「殻人」を持つ自分のスピリットがアタックしたとき、相手は、相手のスピリット1体を疲労させなければブロックできない。\nLv2『このスピリットのアタック時』\n自分の合体している[甲蛾忍ノコギリ]と[甲蛾忍ヒゲナガ]がいるとき、相手のスピリット/アルティメットすべてを疲労させる。",
+    "effects": [
+      {
+        "id": "BSC25-030-e1",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "target": "ownAll",
+        "filter": {
+          "family": "殻人"
+        },
+        "constraint": {
+          "type": "blockExhaustSpirit"
+        }
+      },
+      {
+        "id": "BSC25-030-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "allOf": [
+              {
+                "count": {
+                  "ownSpirits": {
+                    "nameIs": "甲蛾忍ノコギリ",
+                    "combined": true
+                  }
+                },
+                "atLeast": 1
+              },
+              {
+                "count": {
+                  "ownSpirits": {
+                    "nameIs": "甲蛾忍ヒゲナガ",
+                    "combined": true
+                  }
+                },
+                "atLeast": 1
+              }
+            ]
+          },
+          "then": {
+            "type": "exhaust",
+            "all": true,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC25-043",
+    "name": "眠れる風の異魔神",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n系統：「異魔神」を持つ自分のブレイヴが召喚されたとき、ボイドからコア1個を自分のリザーブに置く。\nLv2『自分のエンドステップ』\n自分の合体スピリットすべてを回復させる。",
+    "effects": [
+      {
+        "id": "BSC25-043-e1",
+        "kind": "fieldEvent",
+        "event": "anyBraveSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "subjectSide": "own",
+        "subjectFilter": {
+          "imajinOnly": true
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC25-043-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "refresh",
+          "all": true,
+          "filter": {
+            "combined": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC25-048",
+    "name": "ダブルソニック",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット2体を、相手が疲労させる。\n系統：「異魔神」を持つブレイヴと合体している自分の合体スピリットがいるとき、かわりに、相手のスピリット2体を疲労させる。",
+    "effects": [
+      {
+        "id": "BSC25-048-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "combined": true,
+                "braveFamily": "異魔神"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "exhaust",
+            "count": 2
+          },
+          "else": {
+            "type": "exhaust",
+            "count": 2,
+            "chooserIsTarget": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC25-049",
+    "name": "アッセンブルウィンド",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n自分の合体していないスピリット1体を、系統：「異魔神」を持つ自分のブレイヴに合体させることで、そのスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BSC25-049-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "combineOwnBrave",
+            "hostUncombinedOnly": true,
+            "braveFamily": "異魔神",
+            "imajinEmptySlotOnly": true
+          },
+          "then": {
+            "type": "refresh",
+            "filter": {
+              "lastTarget": true
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC25-X03",
+    "name": "白凰孔雀シルヴィアス",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から6枚オープンできる。\nその中の系統：「異魔神」を持つブレイヴカードをコストを支払わずに好きなだけ召喚する。\n残ったカードは破棄する。\nLv2･Lv3『このスピリットのアタック時』\n自分のデッキを上から3枚オープンできる。\nその中の系統：「爪鳥」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。",
+    "effects": [
+      {
+        "id": "BSC25-X03-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 6
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "pay": "free",
+              "count": "all",
+              "upTo": true,
+              "pick": {
+                "cardType": "brave",
+                "imajinOnly": true
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC25-X03-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "cardType": "spirit",
+                "family": "爪鳥"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC25-X05",
+    "name": "風魔神",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異魔神",
+      "戦騎"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n右合体条件：コスト5以上\n【右合体時】『このスピリットのアタック時』\n相手は、ブロックするならスピリット2体か、アルティメット2体でないとブロックできない。\nこのスピリットがブロックされたとき、どれか1体とだけバトルする。\n左合体条件：コスト5以上\n【左合体時】『このスピリットのアタック時』\nコスト4以下の相手のスピリット1体を破壊することで、相手は、破壊したスピリットと同じ色のマジックカードを使用できない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveSlots": {
+      "left": {
+        "minCost": 5
+      },
+      "right": {
+        "minCost": 5
+      }
+    },
+    "effects": [
+      {
+        "id": "BSC25-X05-e1",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": "right",
+        "constraint": {
+          "type": "blockRequiresCount",
+          "count": 2,
+          "ultimateCount": 2
+        }
+      },
+      {
+        "id": "BSC25-X05-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": "left",
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "cost": {
+                "max": 4
+              }
+            }
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "battle",
+            "side": "opponent",
+            "content": [
+              {
+                "type": "playerRule",
+                "rule": {
+                  "type": "cantUseMagicForPid",
+                  "colors": "paid"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

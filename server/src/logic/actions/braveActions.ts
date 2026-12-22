@@ -194,7 +194,11 @@ export function combineOwnBraveHostIds(
     action: Extract<EffectAction, { type: "combineOwnBrave" }>,
     self: CardInstance | null,
 ): string[] {
-    const hostOpts = { hostKinds: action.hostKinds, hostUncombinedOnly: action.hostUncombinedOnly }
+    const hostOpts = {
+        hostKinds: action.hostKinds,
+        hostUncombinedOnly: action.hostUncombinedOnly,
+        ...(action.imajinEmptySlotOnly === true ? { braveInstanceId: brave.instanceId } : {}),
+    }
     const raw = braveCombineCandidates(state, owner, brave.cardId, hostOpts).filter((id) => id !== brave.instanceId)
     if (action.hostFilter === undefined) return raw
     const resolved = normalizeFilter({ state, owner, self } as Parameters<typeof normalizeFilter>[0], { filter: action.hostFilter })
@@ -317,7 +321,7 @@ const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) =
             player.field.combinedBraves.find((sp) => sp.instanceId === action.chosenBraveInstanceId)
         const host = battlers(player).find((sp) => sp.instanceId === targetInstanceId)
         if (brave && host) {
-            if (brave.braveCombined === true) unlinkCombinedBrave(state, owner, brave, action.selfBrave === true)
+            if (brave.braveCombined === true && action.imajinEmptySlotOnly !== true) unlinkCombinedBrave(state, owner, brave, action.selfBrave === true)
             attachBrave(state, owner, host, brave)
             recordTargets(state, [host.instanceId])
         }
@@ -420,7 +424,7 @@ const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) =
         log(state, `${sourceName}：合体させられるスピリット/アルティメットがいなかった。`)
         return
     }
-    if (brave.braveCombined === true) unlinkCombinedBrave(state, owner, brave)
+    if (brave.braveCombined === true && action.imajinEmptySlotOnly !== true) unlinkCombinedBrave(state, owner, brave)
     attachBrave(state, owner, host, brave)
     recordTargets(state, [host.instanceId])
 }

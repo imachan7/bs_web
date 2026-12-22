@@ -24,7 +24,7 @@ import { kyoshuAlternativePays, kyoshuLimitOf, kyoshuUsedOf } from "../keywords/
 import { canPayLife, lifeCostQuery, lifeLossAllowed } from "../lifeGate"
 import { cardIsType, canDiscardHand, effectiveBp, hasGlobalConstraint, hasNexusEffectImmunity, isEndStepLocked, instBaseCost, instColors, matchesFamilyFilter, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, battlers, timedPlayerRules, directAttackFilterOf, mustBeAttackTargetIds } from "../../../../shared/rules"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
-import { budgetDestroyHasTarget, destroyCandidateCountForPay, destroyNexusCandidateCountForPay, ownSideDestroyCandidates, reviveLastDestroyedNexusBlockReason } from "./destroy"
+import { budgetDestroyHasTarget, destroyCandidateCountForPay, destroyNexusCandidateCountForPay, enemyDestroyCandidatesForPay, ownSideDestroyCandidates, reviveLastDestroyedNexusBlockReason } from "./destroy"
 import { ownBraveCandidates, ownSideBounceCandidates, returnToDeckTopCandidateCountForPay, returnToHandCandidateCountForPay } from "./bounce"
 import { removeCoresAchievableCountForPay, removeCoresKyokaBonus } from "./removeCores"
 import { moveCoresFromSpiritPayable } from "./moveCoresFromSpirit"
@@ -849,15 +849,17 @@ function kyoshuCostTargetsSelf(cost: EffectAction): boolean {
 function needsPaidSpirit(then: EffectAction): boolean {
     return (then.type === "destroy" && (then.budget?.atLeast === "paidCost" || (then.budget?.by === "bp" && then.budget.fromPaidBp === true))) ||
         (then.type === "placeCores" && then.from === "paidSpirit") ||
-        (then.type === "activateBurstIgnoringCondition" && (then.filter?.maxCostAsPaid === true || then.filter?.sameColorAsPaid === true))
+        (then.type === "activateBurstIgnoringCondition" && (then.filter?.maxCostAsPaid === true || then.filter?.sameColorAsPaid === true)) ||
+        (then.type === "timedEffect" && then.content.some((c) => c.type === "playerRule" && c.rule.type === "cantUseMagicForPid" && c.rule.colors === "paid"))
 }
 
 // 払うスピリットの値。合体中はブレイヴを含む合計コスト・実効BP（Q5874）・色（instBaseCost・effectiveBp・instColors）
 function paidValuesOf(state: GameState, owner: PlayerId, inst: CardInstance): { cost: number; bp: number; colors: Color[]; instanceId: string } {
-    return { cost: instBaseCost(inst), bp: effectiveBp(state, owner, inst), colors: instColors(inst), instanceId: inst.instanceId }
+    const instPid = findSpiritAny(state, inst.instanceId)?.pid ?? owner
+    return { cost: instBaseCost(inst), bp: effectiveBp(state, instPid, inst), colors: instColors(inst), instanceId: inst.instanceId }
 }
 
-// 払ったスピリットの値を then に入れる。"paidCost"・fromPaidBp・maxCostAsPaid・sameColorAsPaid を数値・色へ置き換えるのはここだけ
+// 払ったスピリットの値を then に入れる。"paidCost"・fromPaidBp・maxCostAsPaid・sameColorAsPaid・colors:"paid" を数値・色へ置き換えるのはここだけ
 function bindPaidValues(then: EffectAction, paid: { cost: number; bp: number; colors: Color[]; instanceId: string }): EffectAction {
     // 払ったスピリットは破壊待機のまま場に残っている。そのコアを instanceId で指して渡す（効果の出口までコアは乗ったまま）
     if (then.type === "placeCores" && then.from === "paidSpirit") return { ...then, from: "destroyed", fromInstanceId: paid.instanceId }
@@ -874,6 +876,16 @@ function bindPaidValues(then: EffectAction, paid: { cost: number; bp: number; co
             },
         }
     }
+    if (then.type === "timedEffect" && then.content.some((c) => c.type === "playerRule" && c.rule.type === "cantUseMagicForPid" && c.rule.colors === "paid")) {
+        return {
+            ...then,
+            content: then.content.map((c) =>
+                c.type === "playerRule" && c.rule.type === "cantUseMagicForPid" && c.rule.colors === "paid"
+                    ? { ...c, rule: { ...c.rule, colors: [...paid.colors] } }
+                    : c,
+            ),
+        }
+    }
     return then
 }
 
@@ -885,6 +897,7 @@ function paidSpiritCandidates(
 ): CardInstance[] {
     let pool: CardInstance[] = []
     if (cost.type === "destroy" && cost.side === "own") pool = ownSideDestroyCandidates(state, owner, self?.instanceId, (cost.filter ?? {}) as unknown as ResolvedTargetFilter)
+    else if (cost.type === "destroy" && cost.side === undefined && !cost.anySide) pool = enemyDestroyCandidatesForPay(state, owner, self?.instanceId, cost, srcColors, srcType)
     else if (cost.type === "return" && cost.to === "deckBottom" && cost.side === "own") pool = ownSideBounceCandidates(state, owner, self?.instanceId, (cost.filter ?? {}) as unknown as ResolvedTargetFilter, "deckTop")
     else if (cost.type === "return" && cost.to === "hand" && cost.side === "own") pool = ownSideBounceCandidates(state, owner, self?.instanceId, (cost.filter ?? {}) as unknown as ResolvedTargetFilter, "hand")
     const opp = state.players[opponentOf(owner)].field.spirits
@@ -1101,6 +1114,30 @@ function judgePay(
         return {
             cost: c,
             reason: ok ? null : action.then.type === "destroy" ? "破壊する相手のスピリットがいない" : "条件を満たすスピリットがいない",
+        }
+    }
+    // cost の combineOwnBrave で合体させたホストを then の refresh(filter.lastTarget) へ渡す形（BSC25-049）。
+    // 回復できない効果（cantRefresh）を受けたホストは選べない（Q26174）。回復状態でも回復できない効果が無ければ可（CONFIRMED_RULES）
+    if (!skipThen && c.type === "combineOwnBrave" && action.then.type === "refresh" && action.then.filter?.lastTarget === true) {
+        const refreshable = (s: CardInstance) => srcType === undefined || !refreshBlockedByRule(state, owner, s, { by: "effect", sourceType: srcType })
+        const hostIdSet = new Set<string>()
+        for (const brave of combineOwnBraveFilteredCandidates(state, owner, c)) {
+            for (const hostId of combineOwnBraveHostIds(state, owner, brave, c, self)) {
+                const host = battlers(state.players[owner]).find((sp) => sp.instanceId === hostId)
+                if (host !== undefined && refreshable(host)) hostIdSet.add(hostId)
+            }
+        }
+        const hostIds = [...hostIdSet]
+        if (hostIds.length === 0) return { cost: c, reason: "回復させる対象がいない" }
+        return {
+            cost: {
+                ...c,
+                hostFilter: {
+                    ...c.hostFilter,
+                    instanceIn: c.hostFilter?.instanceIn !== undefined ? c.hostFilter.instanceIn.filter((id) => hostIdSet.has(id)) : hostIds,
+                },
+            },
+            reason: null,
         }
     }
     // then が払ったスピリットの値を要るとき：払える個体のうち then を解決できるものが1体でもいれば成立（値は解決時に入る）
@@ -1518,7 +1555,8 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
         const cands = paidSpiritCandidates(state, owner, self, cost, action.then, srcColors, srcType)
         const chosen = action.paidChoosing === true ? cands.find((i) => i.instanceId === ctx.targetInstanceId) : undefined
         if (chosen === undefined && cands.length >= 2 && state.interactiveTargets) {
-            requestChoice(state, owner, `${sourceName}：コストとして支払うスピリットを選んでください`, cands.map((i) => i.instanceId), false, { ...action, confirmed: true, paidChoosing: true }, self)
+            const paidPrompt = cost.type === "destroy" && cost.side === undefined ? `${sourceName}：破壊する相手のスピリットを選んでください` : `${sourceName}：コストとして支払うスピリットを選んでください`
+            requestChoice(state, owner, paidPrompt, cands.map((i) => i.instanceId), false, { ...action, confirmed: true, paidChoosing: true }, self)
             return
         }
         const paid = chosen ?? cands[0]
