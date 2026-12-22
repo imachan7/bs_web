@@ -618,6 +618,16 @@ export function ownFieldOnlyColor(board: Board, pid: PlayerId, color: Color, spi
     })
 }
 
+// 自分のスピリット/アルティメットが、発生源自身とカード名に nameContains を含むちょうど1体だけか
+// 「このスピリットと「◯◯」1体以外のスピリット/アルティメットがいない」（PB16-D04-2・LM16-D04-2）。
+// 発生源の名前が合っていても、発生源は「このスピリット」側に数える（もう1体の◯◯が要る）
+export function ownFieldOnlySelfAndNamed(board: Board, pid: PlayerId, source: CardInstance, nameContains: string): boolean {
+    const own = board.players[pid]
+    const others = [...own.field.spirits, ...own.field.ultimates].filter((i) => i.instanceId !== source.instanceId)
+    const [only] = others
+    return only !== undefined && others.length === 1 && cardNameContains(only, nameContains)
+}
+
 // 個体が所属するチーム（CardData.team の静的な所属＋grantTeams で付与されたもの）。
 // instFamilies/instColors と同じく個体だけを見る（board/pid は使わないが、
 // team を見る他の関数と同じ並びにするため引数に取る）
