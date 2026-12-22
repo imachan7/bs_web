@@ -359,6 +359,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `coreIntakeRefused`（fn）：置く側の発生源が inst 自身なら false（自分の効果なので置ける）
 
+## shared/rules/dateRange.ts
+
+- `MonthDay`（型）
+- `DateRange`（型）
+- `inDateRange`（fn）：start > end の範囲は年またぎ（12/1〜2/29）。2/29 はうるう年でない年には存在しない日付なので、
+- `japanMonthDay`（fn）：日本標準時（UTC+9。夏時間なし）の月日
+
 ## shared/rules/effectHeading.ts
 
 - `HeadingSide`（型）
@@ -727,6 +734,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `stepConditionMet`（fn）：inst＝発生源（合体中のブレイヴのこともある）。refreshedInstanceIds はリフレッシュステップで
 
+## shared/rules/summonExhaustChoice.ts
+
+- `SummonExhaustChoice`（型）
+- `summonExhaustChoice`（fn）：手札・手元の cardId を召喚するとき、疲労状態での召喚を選べる効果（発生源つき）。無ければ null
+
 ## shared/rules/summonGate.ts
 
 - `summonConditionCounterSupported`（fn）
@@ -827,6 +839,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `bothSidesPids`（fn）
 - `pickAnySideCandidates`（fn）
 - `findBattlerOnBoard`（fn）
+- `destroyBonusSourceColorOk`（fn）：destroyBpThresholdBonus.sourceColor の判定（サーバー・画面の3か所が共用）。
 - `destroyBpThresholdBonusFor`（fn）
 - `destroyCostThresholdBonusFor`（fn）
 - `destroyBpIgnoresSuperArmor`（fn）
@@ -2477,6 +2490,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `consumeHandCostDelta`（fn）
 - `summonExtraDiscardPlan`（fn）：summonExtraDiscard：破棄する手札のインデックス（召喚するカード自身・コストの手札破棄で使うカードは除く）。
 - `noteSummonExtraDiscard`（fn）
+
+## server/src/logic/summonExhaustThen.ts
+
+- `queueSummonExhaustThen`（fn）
 
 ## server/src/logic/summonGate.ts
 

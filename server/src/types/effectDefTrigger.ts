@@ -2,6 +2,7 @@
 import type { BurstDestroyedCond, BurstEvent, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, FieldEvent, Keyword, Phase, ResolvedTargetFilter, SelfRelativeBpFilter, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { SummonedFrom } from "./cardInstance"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
+import type { DateRange } from "../../../shared/rules/dateRange"
 
 // partnerFilter の maxBp だけ、ResolvedTargetFilter に無い "subjectBp"（イベント主体の実効BP以下）を書ける。
 // 主体はイベントごとに違う（ownSpiritBlocked＝ブロックされた側）ので、解決は fieldEventTriggers が主体を見て行う
@@ -117,6 +118,7 @@ export type EffectDefTrigger =
               | { combinedWithSymbollessBrave: true } // 発火したスピリット（合体スピリットのホスト）がシンボルを持たないブレイヴと合体しているとき（BS36 F1）
               | { paidOriginalCost: true } // onSummon 限定。軽減・無償・コスト変更なしで本来のコストを支払って召喚したとき（BS37-XX01。Q6084）
               | { selfSummonedFrom: SummonedFrom } // onSummon 等。発生源自身の召喚元（CardInstance.summonedFrom）が一致するときだけ発揮（BSC29-001〜003・LM16-01〜03。Q12098）
+              | { dateRange: DateRange } // 実世界の月日の範囲の間だけ（P16。判定は shared/rules/dateRange.ts の inDateRange）
       }
     | {
           id: string
@@ -203,6 +205,7 @@ export type EffectDefTrigger =
               | { ownFieldOnlyColor: Color; spiritsOnly?: true } // 自分のフィールドが指定色1色だけ
               | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たすとき
               | { ownFieldMagicTypeTag: string } // 自分のフィールドに残っているマジック（field.magics）に、指定した【タイプ：X】を持つものがある間（BSC28-X04【呪歌】。Q12084）
+              | { dateRange: DateRange } // 実世界の月日の範囲の間だけ（P16。判定は shared/rules/dateRange.ts の inDateRange）
       }
     | {
           id: string

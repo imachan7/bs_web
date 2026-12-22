@@ -19,6 +19,7 @@ import type {
     TimedRecord,
     SummonThisTurnRecord,
 } from "../server/src/type"
+import type { MonthDay } from "./rules/dateRange"
 
 export interface BoardPlayer {
     id: PlayerId
@@ -60,6 +61,7 @@ export interface BoardPlayer {
 }
 
 export interface Board {
+    matchDate: MonthDay // 期間つきの効果（dateRange）が読む。サーバーの GameState と画面の GameView が同じ値を持つ
     turn: number
     turnPlayer: PlayerId
     phase: Phase

@@ -2,6 +2,7 @@
 import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, FamilyFilter, GlobalConstraintDef, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { EffectDef } from "./effectDef"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
+import type { DateRange } from "../../../shared/rules/dateRange"
 
 export type EffectDefContinuous =
     | {
@@ -765,7 +766,18 @@ export type EffectDefContinuous =
           cardName?: string // 発生源のカード名（完全一致。合体ブレイヴの効果はホスト名で見る。BS34-002-2・Q5626）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS34-002-2）
           ignoreSuperArmor?: true // 対象の「BP破壊効果」は【超装甲】では防げない（BS34-002-2・Q5627・Q5628）
-          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // entryActive が読む
+          sourceColor?: Color // 発生源（効果を発揮するスピリット）がこの色を持つときだけ（P16-10-1「自分の赤のスピリットの」）。省略時は色を問わない（既存のエントリの意味は変えない）
+          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { dateRange: DateRange } // entryActive が読む
+      }
+    | {
+          id: string
+          kind: "optionalSummonExhausted" // 召喚するとき、プレイヤーが選べば疲労状態で召喚でき、選んだときだけ then を解決する（P16-03。選択は召喚の方式 SummonMode.exhausted で操作に載る）
+          levels: number[] | null
+          turn: "own" // 持ち主のターンの召喚だけ
+          cardType: "spirit" // 召喚するカードの種別（スピリットカードのみ。ブレイヴ・アルティメットは対象外）
+          color: Color // 召喚するカードがこの色を持つとき（手札のカードの色）
+          condition?: { dateRange: DateRange } // entryActive が読む
+          then: EffectAction // 疲労状態で召喚したあと、召喚が済んでから解決する（発生源はこの効果を持つ個体）
       }
     | {
           id: string
