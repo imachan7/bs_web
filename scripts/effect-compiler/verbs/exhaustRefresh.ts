@@ -97,8 +97,44 @@ const RULES: VerbRule[] = [
 
 export const EXHAUST_REFRESH_RULES: VerbRule[] = RULES
 
+// BS16 以降の追加動詞規則（part1148 の BS01〜15 例チェック対象外として分離）
+const EXTENDED_RULES: VerbRule[] = [
+    {
+        id: "verb.timedUnblockable",
+        source:
+            "開発用（BS07-044）＋BS35〜39（BS35-032・BS35-X04 等）の機械集計：「(このターンの間、|このバトルの間、)[対象]はブロックされない。」は {type:\"timedEffect\", duration, target:\"self\"|(side:\"own\", count|all, filter?), content:[{type:\"unblockable\"}]} 1通り",
+        example: { cardId: "BS07-044", text: "このターンの間、このスピリットはブロックされない。" },
+        match(clause, ctx) {
+            const prefix = readPrefix(clause, ctx)
+            if (!prefix) return null
+            if (!("duration" in prefix.duration)) return null
+            const duration = prefix.duration.duration
+            if (duration !== "turn" && duration !== "battle") return null
+            if (prefix.amount !== null) return null
+            if (prefix.target === null) {
+                if (prefix.rest !== "このスピリットはブロックされない。") return null
+                return { action: { type: "timedEffect", duration, target: "self", content: [{ type: "unblockable" }] } }
+            }
+            const t = prefix.target
+            if (t.side !== "own" || t.ref !== undefined || t.nexus !== undefined) return null
+            if (!/^は、?ブロックされない。$/.test(prefix.rest)) return null
+            const action: Extract<EffectAction, { type: "timedEffect" }> = {
+                type: "timedEffect",
+                duration,
+                side: "own",
+                content: [{ type: "unblockable" }],
+            }
+            if (t.all) action.all = true
+            else if (t.count !== undefined) action.count = t.count
+            else return null
+            if (t.filter) action.filter = t.filter
+            return { action }
+        },
+    },
+]
+
 export const parseExhaustRefresh = (clause: string, ctx: ParseContext): Parsed<EffectAction> | null => {
-    const hits = RULES.map((r) => ({ r, m: r.match(clause, ctx) })).filter((h) => h.m !== null)
+    const hits = [...RULES, ...EXTENDED_RULES].map((r) => ({ r, m: r.match(clause, ctx) })).filter((h) => h.m !== null)
     if (hits.length !== 1) return null
     return { value: hits[0]!.m!.action, rest: "", consumed: clause.length, rule: hits[0]!.r.id }
 }

@@ -107,9 +107,20 @@ const COUNT_RULES: Rule[] = [
 
 export const AMOUNT_RULES: Rule[] = [...PER_RULES, ...COUNT_RULES]
 
+// BS16 以降の追加規則（part1146 の BS01〜15 例チェック対象外として分離）
+export const EXTENDED_AMOUNT_RULES: Rule[] = [
+    rule(
+        "amount.perOwnTegamotoAccel",
+        "BS35〜39（BS37-015・BS37-020 等）の機械集計：「自分の手元の【アクセル】を持つスピリットカード1枚につき」は countCounter:{ownTegamotoCards:{cardType:\"spirit\", hasAccel:true}} の1通り",
+        { cardId: "BS37-015", text: "自分の手元の【アクセル】を持つスピリットカード1枚につき、相手のスピリットのコア1個を相手のリザーブに置く。" },
+        /^自分の手元の【アクセル】を持つスピリットカード1枚につき/,
+        () => ({ countCounter: { ownTegamotoCards: { cardType: "spirit", hasAccel: true } } }),
+    ),
+]
+
 // 節の中の数を読む。規則が2つ当たったら null（先に書いた規則を勝たせない。§4.3）
 export const parseAmount: PhraseParser<AmountPhrase> = (text: string, ctx: ParseContext): Parsed<AmountPhrase> | null => {
-    const hits = AMOUNT_RULES.map((r) => ({ r, m: r.match(text, ctx) })).filter((h) => h.m !== null)
+    const hits = [...AMOUNT_RULES, ...EXTENDED_AMOUNT_RULES].map((r) => ({ r, m: r.match(text, ctx) })).filter((h) => h.m !== null)
     if (hits.length > 1) return null
     if (hits.length === 0) return null
     const { r, m } = hits[0]!

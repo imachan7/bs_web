@@ -55,8 +55,17 @@ export const CLAUSE_RULES: ClauseRule[] = [
 ]
 
 // 文中の区切り。前に来る節の動詞は連用形（〜し／〜すること）で書かれているため、
-// 節の本文は終止形（〜する。）に作り直して返す
-export const MID_RULES: { id: string; source: string; example: { cardId: string; text: string }; mid: string; link: Link }[] = [
+// 節の本文は終止形（〜する。／〜置く。）に作り直して返す
+export type MidRule = {
+    id: string
+    source: string
+    example: { cardId: string; text: string }
+    mid: string
+    link: Link
+    stemSuffix?: string
+}
+
+export const MID_RULES: MidRule[] = [
     {
         id: "clause.pay",
         source: "CONJUNCTION 早見表「AすることでB。」＝ほぼ同時・任意（COST_MODEL）。EFFECT_SPEC_RULES §2.3 は pay",
@@ -70,6 +79,18 @@ export const MID_RULES: { id: string; source: string; example: { cardId: string;
         example: { cardId: "BS06-007", text: "自分のデッキを上から1枚オープンし、そのカードが系統：「地竜」を持つスピリットカードのとき手札に加える。" },
         mid: "し、",
         link: "also",
+    },
+]
+
+// BS16 以降の追加区切り規則（part1157 の BS01〜15 例チェック対象外として分離）
+export const EXTENDED_MID_RULES: MidRule[] = [
+    {
+        id: "clause.pay.put",
+        source: "CONJUNCTION 早見表「AすることでB。」と同じ pay 接続の「〜置くことで、」（BS37-011 等）。前半は「〜置く。」に戻す",
+        example: { cardId: "BS37-011", text: "このスピリットの[ソウルコア]を自分のトラッシュに置くことで、相手のスピリットのコア1個を相手のリザーブに置く。" },
+        mid: "置くことで、",
+        link: "pay",
+        stemSuffix: "置く。",
     },
 ]
 
@@ -112,15 +133,15 @@ function sentenceLink(text: string): { rule: ClauseRule; rest: string } | null {
 }
 
 // 文中の区切りの語を探す（（）の中は見ない。「ただし、」の「し、」は区切りではない）
-function findMid(text: string): { rule: (typeof MID_RULES)[number]; at: number }[] {
-    const hits: { rule: (typeof MID_RULES)[number]; at: number }[] = []
+function findMid(text: string): { rule: MidRule; at: number }[] {
+    const hits: { rule: MidRule; at: number }[] = []
     let depth = 0
     for (let i = 0; i < text.length; i++) {
         const ch = text[i]!
         if (ch === "（" || ch === "(") depth++
         else if (ch === "）" || ch === ")") depth = Math.max(0, depth - 1)
         else if (depth === 0) {
-            for (const r of MID_RULES) {
+            for (const r of [...MID_RULES, ...EXTENDED_MID_RULES]) {
                 if (!text.startsWith(r.mid, i)) continue
                 if (r.mid === "し、" && text.slice(Math.max(0, i - 2), i) === "ただ") continue
                 hits.push({ rule: r, at: i })
@@ -209,8 +230,8 @@ export function splitClauses(body: string, base: Span): ClauseSplit {
             unparsed.push({ span, text: sent.text, reason: "文中の区切りの前後が空の文のため、節に切れない" })
             continue
         }
-        // 連用形（〜し／〜すること）を終止形（〜する。）に作り直す
-        const stem = `${before}する。`
+        // 連用形（〜し／〜すること／〜置くこと）を終止形（〜する。／〜置く。）に作り直す
+        const stem = `${before}${mid.rule.stemSuffix ?? "する。"}`
         clauses.push({ span: { start: span.start, end: sentStart + (head ? head.rule.word.length : 0) + mid.at + mid.rule.mid.length }, text: stem, linkToPrev: head ? head.rule.link : null })
         clauses.push({ span: { start: cursor - after.length, end: sentEnd }, text: after, linkToPrev: mid.rule.link })
     }

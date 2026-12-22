@@ -331,31 +331,154 @@ export const CONTINUOUS_RULES: ContinuousRule[] = [
     {
         id: "continuous.canDirectAttackSelf",
         source:
-            "開発用（BS14-X01）＋BS35〜39（BS39-RV001 等 6件）の機械集計：Lv『このスピリットのアタック時』で「相手のスピリット(/アルティメット)1体を指定してアタックできる。」は {kind:\"constraint\", constraint:{type:\"canDirectAttack\", targetFilter:\"any\"}}（アルティメット含むときは includeUltimate:true）1通り",
+            "開発用（BS14-X01）＋BS35〜39（BS38-014・BS39-RV001 等 7件）の機械集計：Lv『このスピリットのアタック時』で「(疲労状態の)相手のスピリット(/アルティメット)1体を指定してアタックできる。」は {kind:\"constraint\", constraint:{type:\"canDirectAttack\", targetFilter:\"any\"|\"rested\"}}（アルティメット含むときは includeUltimate:true）1通り",
         example: { cardId: "BS14-X01", text: "相手のスピリット1体を指定してアタックできる。" },
         headers: [
             { timing: null, heading: "このスピリットのアタック時", whileCombined: false },
             { timing: null, heading: "このスピリットのアタック時", whileCombined: true },
         ],
         takesLevels: true,
-        body: /^相手のスピリット(\/アルティメット)?1体を指定してアタックできる。$/,
-        outer: (m) => ({
-            kind: "constraint",
-            constraint: m[1] ? { type: "canDirectAttack", targetFilter: "any", includeUltimate: true } : { type: "canDirectAttack", targetFilter: "any" },
-        }),
+        body: /^(疲労状態の)?相手のスピリット(\/アルティメット)?1体を指定してアタックできる。$/,
+        outer: (m) => {
+            const constraint: Record<string, unknown> = { type: "canDirectAttack", targetFilter: m[1] ? "rested" : "any" }
+            if (m[2]) constraint.includeUltimate = true
+            return { kind: "constraint", constraint }
+        },
     },
     {
         id: "continuous.canDirectAttackSelfCombinedNullLv",
         source:
-            "開発用（SD17-X02）の機械集計：【合体時】『このスピリットのアタック時』（Lv無し）で「相手のスピリット(/アルティメット)1体を指定してアタックできる。」は {kind:\"constraint\", levels:null, whileCombined:true, constraint:{type:\"canDirectAttack\", targetFilter:\"any\"}} 1通り",
+            "開発用（SD17-X02）の機械集計：【合体時】『このスピリットのアタック時』（Lv無し）で「(疲労状態の)相手のスピリット(/アルティメット)1体を指定してアタックできる。」は {kind:\"constraint\", levels:null, whileCombined:true, constraint:{type:\"canDirectAttack\", targetFilter:\"any\"|\"rested\"}} 1通り",
         example: { cardId: "SD17-X02", text: "相手のスピリット1体を指定してアタックできる。" },
         headers: [{ timing: null, heading: "このスピリットのアタック時", whileCombined: true }],
         takesLevels: "null",
-        body: /^相手のスピリット(\/アルティメット)?1体を指定してアタックできる。$/,
-        outer: (m) => ({
-            kind: "constraint",
-            constraint: m[1] ? { type: "canDirectAttack", targetFilter: "any", includeUltimate: true } : { type: "canDirectAttack", targetFilter: "any" },
+        body: /^(疲労状態の)?相手のスピリット(\/アルティメット)?1体を指定してアタックできる。$/,
+        outer: (m) => {
+            const constraint: Record<string, unknown> = { type: "canDirectAttack", targetFilter: m[1] ? "rested" : "any" }
+            if (m[2]) constraint.includeUltimate = true
+            return { kind: "constraint", constraint }
+        },
+    },
+    {
+        id: "continuous.optionalSummonCost",
+        source:
+            "BS35〜39（BS36-007・BS36-008・BS36-009 等 5件）の機械集計：見出し無しで「手札にあるこのスピリットカードはコストNとして召喚できる。」は {kind:\"optionalSummonCost\", levels:null, setTo:N} 1通り",
+        example: { cardId: "BS36-007", text: "手札にあるこのスピリットカードはコスト3として召喚できる。" },
+        headers: [{ timing: null, heading: null, whileCombined: false }],
+        takesLevels: "null",
+        body: /^手札にあるこのスピリットカードはコスト(\d+)として召喚できる。$/,
+        outer: (m) => ({ kind: "optionalSummonCost", setTo: Number(m[1]) }),
+    },
+    {
+        id: "continuous.tegamotoLifeDamageGuard",
+        source:
+            "BS35〜39（BS37-055・BS37-CP03・BS38-RV017 の 3件中3件）の機械集計：見出し無しで「相手の効果で自分のライフが減るとき、自分の手元にあるこの(スピリット)カードを破棄することで、自分のライフは減らない。」は {kind:\"tegamotoLifeDamageGuard\"} 1通り",
+        example: { cardId: "BS37-055", text: "相手の効果で自分のライフが減るとき、自分の手元にあるこのカードを破棄することで、自分のライフは減らない。" },
+        headers: [{ timing: null, heading: null, whileCombined: false }],
+        takesLevels: false,
+        body: /^相手の効果で自分のライフが減るとき、自分の手元にあるこの(?:スピリット)?カードを破棄することで、自分のライフは減らない。$/,
+        outer: () => ({ kind: "tegamotoLifeDamageGuard" }),
+    },
+    {
+        id: "continuous.flashSummonFromTegamoto",
+        source:
+            "BS35〜39（BS37-026・BS37-028 の 2件中2件）の機械集計：フラッシュ『お互いのアタックステップ』（Lv無し）で「自分の手元にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。」は {kind:\"flashSummonFromHand\", levels:null, from:\"tegamoto\", phaseTurn:{phase:\"attack\", turn:\"both\"}, payment:\"reserveOnly\"} 1通り",
+        example: { cardId: "BS37-026", text: "自分の手元にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。" },
+        headers: [{ timing: "flash", heading: "お互いのアタックステップ", whileCombined: false }],
+        takesLevels: "null",
+        body: /^自分の手元にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。$/,
+        outer: () => ({
+            kind: "flashSummonFromHand",
+            from: "tegamoto",
+            phaseTurn: { phase: "attack", turn: "both" },
+            payment: "reserveOnly",
         }),
+    },
+    {
+        id: "continuous.trashImmunity",
+        source:
+            "BS35〜39（BS38-074・BS38-RV037 の 2件中2件）の機械集計：見出し無しで「トラッシュにあるこのマジックカードは、一切の効果を受けない。」は {kind:\"trashImmunity\"} 1通り",
+        example: { cardId: "BS38-074", text: "トラッシュにあるこのマジックカードは、一切の効果を受けない。" },
+        headers: [{ timing: null, heading: null, whileCombined: false }],
+        takesLevels: false,
+        body: /^トラッシュにあるこのマジックカードは、一切の効果を受けない。$/,
+        outer: () => ({ kind: "trashImmunity" }),
+    },
+    {
+        id: "continuous.immunityBounceAll",
+        source:
+            "BS35〜39（BS36-003・BS39-RV028 の 2件中2件）の機械集計：Lv だけで「系統：「…」を持つ自分のスピリットすべては、相手の効果ではフィールドから手札/デッキに戻らない。」は {kind:\"immunityGrant\", target:\"ownAll\", familyFilter, against:\"bounce\", toDeck:true} 1通り",
+        example: { cardId: "BS36-003", text: "系統：「皇獣」を持つ自分のスピリットすべては、相手の効果ではフィールドから手札/デッキに戻らない。" },
+        headers: [{ timing: null, heading: null, whileCombined: false }],
+        takesLevels: true,
+        body: /^系統：「([^」]+)」((?:\/「[^」]+」)*)を持つ自分のスピリットすべては、相手の効果ではフィールドから手札\/デッキに戻らない。$/,
+        outer: (m) => {
+            const families = [m[1]!, ...[...m[2]!.matchAll(/「([^」]+)」/g)].map((x) => x[1]!)]
+            return {
+                kind: "immunityGrant",
+                target: "ownAll",
+                familyFilter: families.length === 1 ? families[0]! : families,
+                against: "bounce",
+                toDeck: true,
+            }
+        },
+    },
+    {
+        id: "continuous.grantBlockWhileRested",
+        source:
+            "開発用（BS17-031）＋BS35〜39（BS35-040・BS37-038）の機械集計：Lv『相手のアタックステップ』で「[対象]すべては、疲労状態でブロックできる。」は {kind:\"constraintGrant\", target:\"ownAll\", filter?, phaseTurn:{phase:\"attack\", turn:\"opponent\"}, constraint:{type:\"canBlockWhileRested\"}} 1通り",
+        example: { cardId: "BS17-031", text: "系統：「機獣」を持つ自分のスピリットすべては、疲労状態でブロックできる。" },
+        headers: [{ timing: null, heading: "相手のアタックステップ", whileCombined: false }],
+        takesLevels: true,
+        body: /^(.+)すべては、?疲労状態でブロックできる。$/,
+        outer: (m, block) => {
+            const t = parseTarget(m.input, { block, nouns: [] })
+            if (!t || !/^は、?疲労状態でブロックできる。$/.test(t.rest)) return null
+            const p = t.value
+            if (p.side !== "own" || p.all !== true || p.target !== undefined || p.ref !== undefined || p.nexus !== undefined) return null
+            if (p.filter?.inBattle === true) return null
+            const out: Record<string, unknown> = {
+                kind: "constraintGrant",
+                target: "ownAll",
+                phaseTurn: { phase: "attack", turn: "opponent" },
+                constraint: { type: "canBlockWhileRested" },
+            }
+            if (p.filter) out.filter = p.filter
+            return out
+        },
+    },
+    {
+        id: "continuous.addSymbolAll",
+        source:
+            "BS35〜39（BS38-052・BS39-009 等）の機械集計：Lv／期間見出しで「[対象]すべてに[色]のシンボルNつを追加する。」は {kind:\"symbolAddGrant\", target:\"ownAll\", filter?, color, count, phaseTurn?/turn?} 1通り",
+        example: { cardId: "BS39-009", text: "系統：「神皇」/「十冠」を持つ自分のスピリットすべてに赤のシンボル1つを追加する。" },
+        headers: periodHeaders(
+            ["自分のメインステップ", "自分のアタックステップ", "相手のアタックステップ", "お互いのアタックステップ", "相手のターン", "自分のターン"],
+            true,
+        ),
+        takesLevels: true,
+        body: /^(?![^。]*とき)(?![^。]*間)(.+)すべてに(赤|紫|緑|白|黄|青)のシンボル(\d+)つを追加する。$/,
+        outer: (m, block) => {
+            const t = parseTarget(m.input, { block, nouns: [] })
+            if (!t || t.rest !== `${m[2]}のシンボル${m[3]}つを追加する。`) return null
+            const p = t.value
+            if (p.side !== "own" || p.all !== true || p.target !== undefined || p.ref !== undefined || p.nexus !== undefined) return null
+            if (p.filter?.inBattle === true) return null
+            const out: Record<string, unknown> = {
+                kind: "symbolAddGrant",
+                target: "ownAll",
+                color: COLOR_WORDS[m[2]!]!,
+                count: Number(m[3]),
+            }
+            if (p.filter) out.filter = p.filter
+            if (block.heading !== null) {
+                const period = periodHeadingFor(block.heading)
+                if (period === null) return null
+                if (period.aura.phaseTurn !== undefined) out.phaseTurn = period.aura.phaseTurn
+                else out.turn = period.aura.turn
+            }
+            return out
+        },
     },
 ]
 

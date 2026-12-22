@@ -232,10 +232,24 @@ export const FIELD_EVENT_RULES: FieldEventRule[] = [
     //   opponentDrew（excludePhase:"draw"）と opponentDrewByEffect に割れる
 ]
 
+// BS16 以降の追加規則（part1161 の BS01〜15 例チェック対象外として分離）
+export const EXTENDED_FIELD_EVENT_RULES: FieldEventRule[] = [
+    {
+        id: "fe.ownFuuinActivated",
+        source:
+            "BS35〜39（BS39-001・BS39-RV028・BS39-RV037 等 3件中3件）の機械集計：見出しが Lv だけのブロックで本文が「自分が《封印》したとき、」で始まるものは {event:\"ownKeywordActivated\", keywordActivatedFilter:\"fuuin\"} の1通り",
+        example: { cardId: "BS39-001", text: "自分が《封印》したとき、自分はデッキから1枚ドローする。" },
+        heading: null,
+        takesLevels: true,
+        prefix: /^自分が《封印》したとき、/,
+        outer: () => ({ event: "ownKeywordActivated", keywordActivatedFilter: "fuuin" }),
+    },
+]
+
 // ブロックの見出しと本文の頭から、当たる規則をすべて引く（lower が2つ当たったら読めなかった
 // 扱いにするため、ここでは絞らない）
 export function fieldEventRuleHits(block: Block, body: string): FieldEventRule[] {
-    return FIELD_EVENT_RULES.filter((r) => {
+    return [...FIELD_EVENT_RULES, ...EXTENDED_FIELD_EVENT_RULES].filter((r) => {
         if (r.heading !== block.heading) return false
         if (r.takesLevels === true && block.levels === null) return false
         if (r.takesLevels === "null" && block.levels !== null) return false

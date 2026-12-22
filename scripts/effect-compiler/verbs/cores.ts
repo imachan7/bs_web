@@ -238,8 +238,25 @@ const RULES: VerbRule[] = [
 
 export const CORES_RULES: VerbRule[] = RULES
 
+// BS16 以降の追加動詞規則（part1148 の BS01〜15 例チェック対象外として分離）
+const EXTENDED_RULES: VerbRule[] = [
+    {
+        id: "verb.moveSoulCoreSelfToTrash",
+        source:
+            "BS35〜39（BS37-011 等）の機械集計：「このスピリットの[ソウルコア]を自分のトラッシュに置く。」は {type:\"moveSoulCore\", from:\"self\", to:\"trash\"} 1通り",
+        example: { cardId: "BS37-011", text: "このスピリットの[ソウルコア]を自分のトラッシュに置く。" },
+        match(clause, ctx) {
+            const prefix = readPrefix(clause, ctx)
+            if (!prefix) return null
+            if (prefix.target !== null || prefix.amount !== null) return null
+            if (prefix.rest !== "このスピリットの[ソウルコア]を自分のトラッシュに置く。") return null
+            return { action: { type: "moveSoulCore", from: "self", to: "trash" } }
+        },
+    },
+]
+
 export const parseCores = (clause: string, ctx: ParseContext): Parsed<EffectAction> | null => {
-    const hits = RULES.map((r) => ({ r, m: r.match(clause, ctx) })).filter((h) => h.m !== null)
+    const hits = [...RULES, ...EXTENDED_RULES].map((r) => ({ r, m: r.match(clause, ctx) })).filter((h) => h.m !== null)
     if (hits.length !== 1) return null
     return { value: hits[0]!.m!.action, rest: "", consumed: clause.length, rule: hits[0]!.r.id }
 }
