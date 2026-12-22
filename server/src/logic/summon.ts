@@ -78,7 +78,8 @@ function tryTrashSummonOnNameSummoned(state: GameState, pid: PlayerId, summoned:
                 e.kind === "trashSummonOnNameSummoned" &&
                 ((e.name !== undefined && cardNameIs(summoned, e.name)) ||
                     (e.nameIncludes !== undefined && summonedName.includes(e.nameIncludes)) ||
-                    (e.family !== undefined && getCard(summoned.cardId).type === "spirit" && matchesFamilyFilter(state, pid, summoned, e.family))),
+                    (e.family !== undefined && getCard(summoned.cardId).type === "spirit" && matchesFamilyFilter(state, pid, summoned, e.family)) ||
+                    (e.colors !== undefined && getCard(summoned.cardId).type === "spirit" && e.colors.some((c) => instColors(summoned).includes(c)))),
         )
         if (!hit) continue
         noteCoverage(hit, "trashSummonOnNameSummoned")
@@ -188,7 +189,8 @@ function hasTrashSummonTrigger(state: GameState, pid: PlayerId, summoned: CardIn
             return (
                 (e.name !== undefined && cardNameIs(summoned, e.name)) ||
                 (e.nameIncludes !== undefined && name.includes(e.nameIncludes)) ||
-                (e.family !== undefined && getCard(summoned.cardId).type === "spirit" && matchesFamilyFilter(state, pid, summoned, e.family))
+                (e.family !== undefined && getCard(summoned.cardId).type === "spirit" && matchesFamilyFilter(state, pid, summoned, e.family)) ||
+                (e.colors !== undefined && getCard(summoned.cardId).type === "spirit" && e.colors.some((c) => instColors(summoned).includes(c)))
             )
         }),
     )

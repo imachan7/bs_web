@@ -22,6 +22,7 @@ import { getCard, log } from "./GameState"
 import { payAutoPlan } from "./payCost"
 import { destroyTargetsBatch } from "./removal"
 import { exhaustSpirit } from "./state/exhaust"
+import { takeFromTrash } from "./zones/trash"
 import { findExhaustPrevention, payExhaustPreventCost, preventExhaustByPay } from "./state/exhaustPrevent"
 import { askSummonCores, summonCoreOptions, summonPayPlan } from "./summonCores"
 import { summonConditionIgnoreNeedsSoulCore } from "./summonGate"
@@ -294,6 +295,19 @@ export function executeSummonPreludes(
                     sourceCardId: spec.sourceCardId,
                     ...(sourceInst ? { sourceInstanceId: sourceInst.instanceId } : {}),
                 })
+            }
+        } else if (spec.op === "moveCards") {
+            // 候補は trash:<位置>。後ろから取り出して位置ずれを避け、手札へ戻す（BSC26-018）
+            const indices = ids
+                .map((id) => Number(id.slice("trash:".length)))
+                .filter((i) => Number.isInteger(i))
+                .sort((a, b) => b - a)
+            for (const i of indices) {
+                const taken = takeFromTrash(state, pid, i, "effect")
+                if (taken !== null) {
+                    state.players[pid].hand.push(taken)
+                    log(state, `トラッシュの${getCard(taken).name}を手札に戻した。`)
+                }
             }
         } else if (spec.op === "exhaust") {
             const cause = preludeExhaustCause(state, pid, spec)

@@ -1,0 +1,904 @@
+[
+  {
+    "cardId": "BSC26-030",
+    "name": "守護神獣レインボーモスラ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "怪虫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を疲労させる。\nまたは、コスト4以下の相手のスピリット3体を疲労させる。\nLv2･Lv3『自分のアタックステップ』\nカード名に「モスラ」と入っている自分のスピリットがアタックしたとき、疲労状態の相手のスピリット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "BSC26-030-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "相手のスピリット1体を疲労させる",
+              "actions": [
+                {
+                  "type": "exhaust",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "label": "コスト4以下の相手のスピリット3体を疲労させる",
+              "actions": [
+                {
+                  "type": "exhaust",
+                  "count": 3,
+                  "filter": {
+                    "cost": {
+                      "max": 4
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC26-030-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "nameContains": "モスラ"
+        },
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "rested": true
+          }
+        },
+        "ownOnly": true
+      }
+    ]
+  },
+  {
+    "cardId": "BSC26-045",
+    "name": "湖に咲く薔薇",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 5,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2\nコスト4以上の自分の緑のスピリットが召喚されたとき、ボイドからコア1個をこのネクサスに置く。\nLv2\nフラッシュ『お互いのアタックステップ』\nこのネクサスのコア5個を自分のトラッシュに置くことで、自分の手札にあるカード名に「ビオランテ」と入っているスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "BSC26-045-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "selfMode": "source",
+        "subjectFilter": {
+          "color": "green",
+          "cost": {
+            "min": 4
+          }
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "nexus",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC26-045-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "cost": {
+          "selfCoresToTrash": 5
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "summon",
+          "pay": "free",
+          "count": 1,
+          "requireCandidate": true,
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "ビオランテ"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC26-048",
+    "name": "鱗粉＆プリズム光線",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット1体を疲労させる。\nその後、カード名に「モスラ」と入っている自分のスピリットと、カード名に「バトラ」と入っている自分のスピリットが1体ずついるとき、疲労状態の相手のスピリット1体を相手のデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BSC26-048-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "allOf": [
+                  {
+                    "count": {
+                      "ownNameIncludes": "モスラ"
+                    },
+                    "atLeast": 1
+                  },
+                  {
+                    "count": {
+                      "ownNameIncludes": "バトラ"
+                    },
+                    "atLeast": 1
+                  }
+                ]
+              },
+              "then": {
+                "type": "return",
+                "to": "deckBottom",
+                "count": 1,
+                "filter": {
+                  "rested": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC26-X03",
+    "name": "バイオ怪獣ビオランテ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 10,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "樹魔",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 15000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 20000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 27000
+      }
+    ],
+    "symbol": [
+      "green",
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nお互いのスピリット/アルティメットすべてのコアは、取り除くことができない。\nLv2･Lv3『このスピリットのアタック/ブロック時』\n相手のスピリット1体を疲労させる。\nこの効果でコアが2個以下のスピリットを疲労させたとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BSC26-X03-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "coresProtected",
+          "side": "both",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC26-X03-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "lastTargetMatches": {
+                  "maxCores": 2
+                }
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC26-X03-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "lastTargetMatches": {
+                  "maxCores": 2
+                }
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC26-017",
+    "name": "公害怪獣ヘドラ",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "幽魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "トラッシュにあるこのスピリットカードは、自分の赤/紫のスピリットが召喚されたとき召喚できる。\nLv1･Lv2『このスピリットのアタック/ブロック時』\nバトル解決時にこのスピリットとバトルしていた相手のスピリット1体を、バトル終了時に破壊する。",
+    "effects": [
+      {
+        "id": "BSC26-017-e1",
+        "kind": "trashSummonOnNameSummoned",
+        "levels": null,
+        "colors": [
+          "red",
+          "purple"
+        ],
+        "pay": "cost"
+      },
+      {
+        "id": "BSC26-017-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "atBattleResolve",
+          "action": {
+            "type": "atBattleEnd",
+            "onlyIfBlocked": true,
+            "action": {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "inBattle": true
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "BSC26-017-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "atBattleResolve",
+          "action": {
+            "type": "atBattleEnd",
+            "action": {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "inBattle": true
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC26-018",
+    "name": "完全生命体デストロイア",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "purple"
+    ],
+    "family": [
+      "滅龍"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "このスピリットカードを召喚するとき、自分のトラッシュにあるカード名に「デストロイア」と入っているスピリットカードを7枚まで手札に戻すことで、戻したカード1枚につき、このスピリットカードのコストを-1する。\nLv2『このスピリットのアタック時』\n自分のデッキを上から5枚破棄できる。\nその中のスピリットカード1枚につき、BP10000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC26-018-e1",
+        "kind": "summonPrelude",
+        "scope": "self",
+        "levels": null,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 7,
+          "upTo": true,
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "デストロイア"
+          }
+        },
+        "reduceBy": {
+          "kind": "perCount",
+          "amount": 1
+        }
+      },
+      {
+        "id": "BSC26-018-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "own",
+              "count": 5
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "countCounter": {
+                "lastMilled": {
+                  "cardType": "spirit"
+                }
+              },
+              "filter": {
+                "maxBp": 10000
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC26-019",
+    "name": "サイボーグ怪獣ガイガン",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "星竜",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n自分の赤のスピリットがアタックしたとき、そのスピリットのBP以下の相手のスピリット1体を手札に戻す。\nLv2･Lv3『自分のアタックステップ』\n自分の白のスピリットがアタックしたとき、自分はデッキから1枚ドローする。\nLv3\nこのスピリットのシンボルは白としても扱う。",
+    "effects": [
+      {
+        "id": "BSC26-019-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "color": "red"
+        },
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "maxBp": "subjectBp"
+          }
+        },
+        "ownOnly": true
+      },
+      {
+        "id": "BSC26-019-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "color": "white"
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        },
+        "ownOnly": true
+      },
+      {
+        "id": "BSC26-019-e3",
+        "kind": "colorAs",
+        "levels": [
+          3
+        ],
+        "colors": [
+          "white"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BSC26-X02",
+    "name": "怪獣王バーニングゴジラ",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "green",
+      "green"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 5,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 7,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "red",
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nお互い、このスピリットのコアを取り除けない。\nLv1･Lv2･Lv3『自分のエンドステップ』\nボイドからコア2個をこのスピリットに置く。\nその後、このスピリットのコアが8個以上のとき、このスピリットを破壊し、BP20000以下の相手のスピリットすべてを破壊する。\nLv2･Lv3『このスピリットのアタック時』\nBP12000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC26-X02-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "coresProtected"
+        }
+      },
+      {
+        "id": "BSC26-X02-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "selfCores",
+                "atLeast": 8
+              },
+              "then": {
+                "type": "simultaneous",
+                "actions": [
+                  {
+                    "type": "destroy",
+                    "target": "self",
+                    "count": 1
+                  },
+                  {
+                    "type": "destroy",
+                    "all": true,
+                    "count": 1,
+                    "filter": {
+                      "maxBp": 20000
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC26-X02-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 12000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC26-X05",
+    "name": "サイボーグ怪獣メカキングギドラ",
+    "type": "spirit",
+    "colors": [
+      "white",
+      "red"
+    ],
+    "cost": 9,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "甲竜",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "white",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "手札にあるこのスピリットカードは、カード名に「ギドラ」と入っている自分のスピリットが相手によって破壊されたとき、コストを支払わずに召喚できる。\nLv1･Lv2『このスピリットの召喚時』\n相手のスピリット1体をデッキの上に戻す。\nその後、BP10000以下の相手のスピリット2体を破壊する。\nLv2\n自分の赤/白のスピリットが回復したとき、このスピリットの『このスピリットの召喚時』効果を発揮できる。",
+    "effects": [
+      {
+        "id": "BSC26-X05-e1",
+        "kind": "freeSummonFromHand",
+        "event": "ownSpiritDestroyed",
+        "levels": null,
+        "byOpponent": true,
+        "filter": {
+          "nameContains": "ギドラ"
+        }
+      },
+      {
+        "id": "BSC26-X05-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckTop",
+              "count": 1
+            },
+            {
+              "type": "destroy",
+              "count": 2,
+              "filter": {
+                "maxBp": 10000
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC26-X05-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritRefreshed",
+        "levels": [
+          2
+        ],
+        "selfMode": "source",
+        "optional": true,
+        "subjectFilter": {
+          "color": [
+            "red",
+            "white"
+          ]
+        },
+        "action": {
+          "type": "fireEffect",
+          "ofSelf": true,
+          "trigger": "onSummon"
+        }
+      }
+    ]
+  }
+]
