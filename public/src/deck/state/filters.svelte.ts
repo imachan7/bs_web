@@ -18,8 +18,8 @@ export const filters = $state({
     keywordMention: true,
     familyHas: true, // 両方外れたときも「持つ」として扱う
     familyMention: false,
-    favoriteList: "", // ""=追加先なし / "all"=全リストを見る / それ以外は追加先のリスト id
-    favoriteOnly: false, // true のときだけ favoriteList で絞る。追加先を選んだだけでは絞らない（リスト外のカードを☆で足すため）
+    favoriteList: "", // ""=追加先なし / それ以外は追加先のリスト id
+    favoriteOnly: false, // true のときお気に入りで絞る（favoriteList が "" なら全リスト、それ以外はそのリスト）。追加先を選んだだけでは絞らない
 })
 export const filterColors = new SvelteSet<Color>()
 export const filterTypes = new SvelteSet<CardType>()
@@ -43,8 +43,8 @@ export function passesFilter(card: CardData): boolean {
     }
     if (filterFlags.has("burst") && !card.effects.some((e) => e.kind === "burst")) return false
     if (filterFlags.has("flash") && card.flash !== true) return false
-    if (filters.favoriteOnly && filters.favoriteList !== "") {
-        const inList = filters.favoriteList === "all"
+    if (filters.favoriteOnly) {
+        const inList = filters.favoriteList === ""
             ? favoriteLists.list.some((l) => l.cards.includes(card.cardId))
             : favoriteLists.list.find((l) => l.id === filters.favoriteList)?.cards.includes(card.cardId) === true
         if (!inList) return false
