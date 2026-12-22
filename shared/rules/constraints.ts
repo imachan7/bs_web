@@ -60,15 +60,18 @@ export function activeConstraintsWithSource(
 ): ConstraintWithSource[] {
     // 「持つ効果すべては発揮されない」個体は自前制約と原則の継続付与を止めるが、変身・アタック許可系（asSpiritCantCombine/allowImajinAttack/noExhaustOnAttack）は残す（BS38-RVX06）
     const selfSuppressed = instEffectsSuppressed(inst)
+    // 「この効果は無効にされない」（unnegatable）は効果無効化に対してだけ残る。変身（asSpiritThisTurn）は無効化ではないので残さない
+    const negatedOnly = selfSuppressed && inst.asSpiritThisTurn === undefined
     const level = currentLevel(inst).level
     // 合体しているブレイヴの constraint も、ホストが出す制約としてここに合流させる
     // （合体スピリットは1体として振る舞う。BS10バズーカ・アームズ：canBlockUnblockable）
-    const own = selfSuppressed ? [] : [inst, ...bravesOf(board.players[pid], inst)]
+    const own = (selfSuppressed ? [inst] : [inst, ...bravesOf(board.players[pid], inst)])
         .flatMap((src) =>
             card(src.cardId)
                 .effects.filter(
                     (e) =>
                         e.kind === "constraint" &&
+                        (!selfSuppressed || (negatedOnly && e.unnegatable === true)) &&
                         effectActiveOnBoard(board, pid, src, e, src === inst ? level : currentLevel(src).level, inst) &&
                         (e.whileSpirit !== true || src === inst) &&
                         // whileOwnBurstSet：発生源の持ち主が自分のバーストをセットしている間だけ有効（docs/design/BURST.md）

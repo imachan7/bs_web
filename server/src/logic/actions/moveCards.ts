@@ -784,11 +784,12 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         summonDenial(state, { pid: owner, cardId: id, from: "revealed", cause: "effect", ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) }) === null
     // コストを支払わずに配置する効果では、コストを支払わなければ配置できないネクサス（noFreeSummon）は対象にできない
     const placeable = (id: string): boolean => (dest !== "placeNexus" && dest !== "summonOrPlace") || placeDenial(id, isPaidMove(action)) === null
-    const revealCardCost = (id: string, i: number): number | undefined => {
+    const revealCardCost = (id: string, i: number): number | number[] | undefined => {
         if (keyword === undefined) return zoneCardCostAs(state, zone.pid, getCard(id), "deck")
         const base = keywordRevealCost(state, id, keyword, revealCtx)
         const delta = revealCostDeltas?.[i]
-        return delta === undefined ? base : Math.max(0, (base ?? getCard(id).cost) + delta)
+        if (delta === undefined) return base
+        return Array.isArray(base) ? base.map((n) => Math.max(0, n + delta)) : Math.max(0, (base ?? getCard(id).cost) + delta)
     }
     const candidates = (): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => matchesPick(x.id, action.pick, revealCardCost(x.id, x.i), ctx.sourceCardId, state, zone.pid, self) && payable(x.id) && summonable(x.id) && placeable(x.id) && (!action.unlessSameNameOnField || !sameNameOnField(state, owner, x.id))).map((x) => x.i)
     // 1枚を送る。効果で召喚するブレイヴは合体先を選べる（BRAVE.md §12.6）。非対話はスピリット状態。

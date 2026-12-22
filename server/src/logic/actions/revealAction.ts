@@ -97,7 +97,7 @@ export function isSpiritCardInHand(state: GameState, pid: PlayerId, cardId: stri
 // selfCardId＝発生源のカード（differentNameFromSelf の比較相手）
 // state・pid＝ゾーンのカードに対する付与を読むときに渡す（F6① nameAsGrant・F6② handAsSpiritCard）。
 // 渡さない呼び出しは従来どおりカード印刷だけで判定する
-export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number, selfCardId?: string, state?: GameState, pid?: PlayerId, selfInstance?: CardInstance | null): boolean {
+export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number | number[], selfCardId?: string, state?: GameState, pid?: PlayerId, selfInstance?: CardInstance | null): boolean {
     if (!pick) return true
     const card = getCard(id)
     if (pick.differentNameFromSelf === true && selfCardId !== undefined && card.name === getCard(selfCardId).name) return false
@@ -151,21 +151,20 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     }
     if (pick.team !== undefined && !([] as string[]).concat(pick.team).some((t) => cardHasTeam(card, t))) return false
     if (pick.typeTag !== undefined && !(card.typeTags ?? []).includes(pick.typeTag)) return false
+    const costs = costOverride === undefined ? [card.cost] : Array.isArray(costOverride) ? costOverride : [costOverride]
     if (pick.cost !== undefined) {
-        const cost = costOverride ?? card.cost
-        if (typeof pick.cost === "number") {
-            if (cost !== pick.cost) return false
-        } else {
-            if (pick.cost.min !== undefined && cost < pick.cost.min) return false
-            if (pick.cost.max !== undefined && cost > pick.cost.max) return false
-        }
+        const wanted = pick.cost
+        const hit = typeof wanted === "number"
+            ? costs.includes(wanted)
+            : costs.some((cost) => (wanted.min === undefined || cost >= wanted.min) && (wanted.max === undefined || cost <= wanted.max))
+        if (!hit) return false
     }
     if (pick.maxCostCounter !== undefined) {
         if (state === undefined || pid === undefined) return false
         const maxCost = countEffectCounter(state, pid, selfInstance ?? null, pick.maxCostCounter)
-        if ((costOverride ?? card.cost) > maxCost) return false
+        if (!costs.some((cost) => cost <= maxCost)) return false
     }
-    if (pick.costIn !== undefined && !pick.costIn.includes(costOverride ?? card.cost)) return false
+    if (pick.costIn !== undefined && !costs.some((cost) => pick.costIn!.includes(cost))) return false
     if (pick.vanilla === true && !isVanillaCard(card)) return false
     if (pick.keisho === true && !card.effects.some((e) => e.kind === "exTrashReduction")) return false
     if (pick.hasBurst === true && !card.effects.some((e) => e.kind === "burst")) return false

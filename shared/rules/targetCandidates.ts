@@ -321,7 +321,7 @@ function applyDestroyFilterBonuses(
     const filter: ResolvedTargetFilter = { ...raw }
     const numericMaxBp = typeof raw.maxBp === "number"
     const ignoreSuperArmor = filter.maxBp !== undefined && destroyBpIgnoresSuperArmor(board, owner, srcType, numericMaxBp, srcCardId, srcInst, ctx)
-    if (filter.maxBp !== undefined) {
+    if (filter.maxBp !== undefined && numericMaxBp) {
         filter.maxBp += destroyBpThresholdBonusFor(board, owner, srcType, numericMaxBp, srcCardId, srcInst, ctx)
         if ((srcType === "ultimate" || srcType === "spirit") && numericMaxBp) {
             filter.maxBp += uTriggerDestroyBpBonusOn(board, srcInst)
