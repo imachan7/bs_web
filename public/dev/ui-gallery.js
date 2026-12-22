@@ -3767,12 +3767,58 @@ const SCENES = [
       }
       await sleep(900)
       const lines = [...c.A.querySelectorAll("#effect-tooltip .tooltip-effect-line")]
-      const fuuin = lines.filter((l) => l.textContent.trim() === "【封印時】")
+      const fuuin = lines.filter((l) => l.textContent.trim() === "封印時" && l.querySelector(".kwb") !== null)
       if (fuuin.length === 0) throw new Error("詳細に【封印時】だけの行が無い")
       if (!fuuin.every((l) => l.classList.contains("tooltip-effect-highlight"))) throw new Error("【封印時】の行が見出し強調されていない")
-      c.notes.push(`【封印時】${fuuin.length}行が見出し強調 OK`)
+      c.notes.push(`【封印時】${fuuin.length}行が見出し強調・札表示 OK`)
       // スマホは詳細の先頭がカード画像で【封印時】の行がスクロール先にあるため、写しに見える位置まで送る
       if (isMobile(c)) { fuuin[0].scrollIntoView({ block: "center" }); await sleep(400) }
+    },
+  },
+  // デッキビルダーで BS35-X03 の詳細・ホバーに【…】の札が崩れず出ることを確かめる
+  {
+    id: "deckKeywordBadge",
+    name: "33 デッキビルダー：効果文の札表示（BS35-X03 ホバー詳細）",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      const isMob = win.innerWidth < 900
+      if (isMob) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(200)
+      }
+      const searchInput = doc.querySelector('input[type="search"], input[placeholder*="検索"], input[placeholder*="カード"]')
+      if (!searchInput) throw new Error("検索欄が見つからない")
+      searchInput.value = "ゲイル・フェニックス"
+      searchInput.dispatchEvent(new win.Event("input", { bubbles: true }))
+      await sleep(300)
+      const tile = [...doc.querySelectorAll(".pool .tile")].find((el) => el.textContent.includes("ゲイル・フェニックス"))
+      if (!tile) throw new Error("BS35-X03 のタイルが見つからない")
+      if (isMob) {
+        tile.click()
+        await sleep(350)
+      } else {
+        tile.dispatchEvent(new win.PointerEvent("pointerenter", { bubbles: true, pointerType: "mouse" }))
+        tile.dispatchEvent(new win.MouseEvent("mouseenter", { bubbles: true }))
+        tile.dispatchEvent(new win.MouseEvent("mouseover", { bubbles: true }))
+        await sleep(350)
+      }
+      const kwbs = [...doc.querySelectorAll(".tip .kwb, .detail .kwb, .kwb")]
+      const labels = kwbs.map((el) => el.textContent.trim())
+      for (const expected of ["封印", "封印時", "飛翔"]) {
+        if (!labels.includes(expected)) throw new Error(`デッキビルダーの詳細に「${expected}」の札が無い（検出: ${labels.join(", ")}）`)
+      }
+      c.notes.push(`BS35-X03 の札表示 OK（${labels.join("・")}）`)
     },
   },
 ]
