@@ -248,6 +248,7 @@ export type EffectDefCost =
           scope?: "self" // 手札のこのカード自身の軽減シンボルに効く（場に無くても発揮。selfOnly の reductionGrant と同じ扱い）
           cardColor?: Color
           cardTypes?: CardType[]
+          familyFilter?: FamilyFilter // 対象カードが持つ系統（配列＝OR。BS39-061-2）
           phase?: Phase
           turn?: "own" | "opponent"
       }
