@@ -380,7 +380,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             }
             // 主体自身が回復する形（「ブロックされたとき回復する」BSC18-013-3・バトル終了時/勝利時回復 BS34-021-2/025-2）は、主体も疲労させておく
             // （実際のアタック/ブロックでは参加者は疲労している）。コストに removeCores target:"self" がある場合は消滅しないコア数を持たせる
-            if ((event === "ownSpiritBlocked" || event === "ownSpiritBattleEnded" || event === "ownSpiritBattleWon") && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) {
+            if ((event === "ownSpiritDeclaredBlock" || event === "ownSpiritBlocked" || event === "ownSpiritBattleEnded" || event === "ownSpiritBattleWon") && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) {
                 subject.isRested = true
                 const rmMatch = JSON.stringify(entry["action"] ?? {}).match(/"type":"removeCores"[^}]*"target":"self"[^}]*"count":(\d+)/)
                 if (rmMatch) subject.cores = Math.max(subject.cores, Number(rmMatch[1]) + 1)

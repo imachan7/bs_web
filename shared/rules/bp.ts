@@ -501,7 +501,7 @@ export function auraAppliesTo(
         if (aura.filter && !matchesTarget(board, targetOwnerPid, targetInst, aura.filter, sourceInst.instanceId)) return false
         // 合体中のブレイヴが【合体時】で言う「このスピリット」はホストを指す（BRAVE.md §12.3。BS14-070ダイヤドカリ）
         if (sourceInst.instanceId === targetInst.instanceId) return true
-        if (!(targetInst.braveRefs?.some((r) => r.instanceId === sourceInst.instanceId) ?? false)) return false
+        if (!(targetInst.braveRefs?.some((r) => r.instanceId === sourceInst.instanceId) ?? false) && sourceInst.lentImajinHostId !== targetInst.instanceId) return false
         return entry === undefined || combinedGateOk(board, sourcePid, sourceInst, entry, targetInst)
     }
     // target === "chosenInstance"：targetChoiceLendThisTurn で選んだ1体だけ（発生源は仮想発生源）

@@ -512,13 +512,16 @@ export function braveBpBonusZeroFor(board: Board, hostPid: PlayerId): boolean {
 export function attackOncePerTurnLimitApplies(board: Board, inst: CardInstance): boolean {
     if (!inst.attackedThisTurn) return false
     const count = instanceSymbolCount(inst)
+    const instKind = card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit"
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "attackOncePerTurnBySymbolCount") continue
                 if (!entryActive(board, pid, source, effect, level)) continue
-                if (effect.constraint.symbolCount === count) return true
+                const c = effect.constraint
+                if (!c.kinds.includes(instKind)) continue
+                if (c.compare === "exact" ? count === c.symbolCount : count >= c.symbolCount) return true
             }
         }
     }
