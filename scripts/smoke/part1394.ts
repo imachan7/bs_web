@@ -85,7 +85,7 @@ console.log("=== 1. F8 動く：フラッシュの【神速】でソウルコア
     enterOppAttackFlash(s)
     const before = s.players.p1.reserve
     // コスト3＋維持1＝4個をリザーブから払い、ボイドから1個増える → reserve = before - 4 + 1
-    const err = handleAction(s, "p1", { type: "summon", handIndex: 0, paySoulCoreFromReserve: true })
+    const err = handleAction(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0, paySoulCoreFromReserve: true })
     assert(err === null, `フラッシュ神速召喚が通る（${err ?? "ok"}）`)
     assert(s.players.p1.reserve === before - 4 + 1, `ボイドからコア1個がリザーブに置かれる（${s.players.p1.reserve}）`)
     assert(s.players.p1.soulCore?.zone === "trash", "ソウルコアは召喚コストとしてトラッシュへ")
@@ -125,7 +125,7 @@ console.log("=== 4. F8 動かない：フラッシュ／メインでソウルコ
     s1.players.p1.hand = [SASAKUNAI]
     enterOppAttackFlash(s1)
     const before1 = s1.players.p1.reserve
-    const err1 = handleAction(s1, "p1", { type: "summon", handIndex: 0, placeSoulCoreFromReserve: true })
+    const err1 = handleAction(s1, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0, placeSoulCoreFromReserve: true })
     assert(err1 === null, `フラッシュ維持コア配置が通る（${err1 ?? "ok"}）`)
     assert(s1.players.p1.reserve === before1 - 4, `フラッシュで維持コアに回しただけなら増えない（${s1.players.p1.reserve}）`)
 
@@ -145,7 +145,7 @@ console.log("=== 5. F8 既存挙動：BS11-065 と相手の『召喚時』発揮
     const oppSp = putSpirit(s1, "p2", VANILLA, 1)
     s1.players.p1.hand = [SASAKUNAI]
     enterOppAttackFlash(s1)
-    const err1 = handleAction(s1, "p1", { type: "summon", handIndex: 0, paySoulCoreFromReserve: true })
+    const err1 = handleAction(s1, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0, paySoulCoreFromReserve: true })
     assert(err1 === null, `牧草地ありのフラッシュ神速召喚が通る（${err1 ?? "ok"}）`)
     assert(oppSp.isRested === true, "BS11-065 Lv2 が反応して相手のスピリットが疲労する")
 
@@ -166,7 +166,7 @@ console.log("=== 6. F9 動く：ソウルコアが置かれている間、手札
     s.players.p1.soulCore = { zone: "instance", instanceId: gk.instanceId }
     s.players.p1.hand = [KANGARU]
     enterOppAttackFlash(s)
-    const err = handleAction(s, "p1", { type: "summon", handIndex: 0 })
+    const err = handleAction(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
     assert(err === null, `ソウルコアありで手札の忍風スピリットをフラッシュ召喚できる（${err ?? "ok"}）`)
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === KANGARU), "異牙忍カンガルが場に出た")
 }

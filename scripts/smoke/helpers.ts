@@ -35,7 +35,6 @@ function runTurnStart(s: GameState): void {
     s.turn = 3
 }
 import { handleAction as engineHandleAction } from "../../server/src/logic/GameEngine"
-import { summonModesFor } from "../../shared/rules/summonModes"
 import {
     applyDeclaredBursts,
     destroyNexus as engineDestroyNexus,
@@ -79,17 +78,7 @@ const fireSummonTrigger = settling(engineFireSummonTrigger)
 const fireTrigger = settling(engineFireTrigger)
 const resolveFunsai = settling(engineResolveFunsai)
 
-// フラッシュ召喚は方式（mode）を明示するのが正（#1756）。既存場面は省略形が多いので、
-// ここで使える方式を補ってからエンジンへ渡す（エンジン自体は mode 無しフラッシュ召喚を拒否する）
-function handleAction(state: GameState, pid: PlayerId, action: GameAction): string | null {
-    if (action.type === "summon" && action.mode === undefined && state.isFlashTiming && action.substituteInstanceId === undefined) {
-        const player = state.players[pid]
-        const cardId = action.fromTegamoto ? player.tegamoto[action.handIndex] : player.hand[action.handIndex]
-        const mode = cardId === undefined ? undefined : summonModesFor(state, pid, cardId, action.fromTegamoto ? "tegamoto" : "hand").find((d) => d.mode.kind !== "normal")?.mode
-        if (mode !== undefined) action = { ...action, mode }
-    }
-    return engineHandleAction(state, pid, action)
-}
+const handleAction = engineHandleAction
 
 export { applyDeclaredBursts }
 export const destroyTargetsBatch = settling(engineDestroyTargetsBatch)

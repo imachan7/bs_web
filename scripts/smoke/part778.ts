@@ -593,7 +593,7 @@ console.log("=== 10. BS16-057 コテツ・ティーガー：フラッシュ【�
     s.players.p1.hand = [KOTETSU]
     s.phase = "attack"
     assert(act(s, "p1", { type: "attack", instanceId: attacker.instanceId }) === null, "27: アタックできる")
-    assert(flashAct(s, "p1", { type: "summon", handIndex: 0 }) === null, "27: フラッシュタイミングに【神速】で召喚できる")
+    assert(flashAct(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) === null, "27: フラッシュタイミングに【神速】で召喚できる")
     answerPayConfirm(s, "p1")
     settle(s)
     assert(s.players.p1.field.spirits.some((x) => x.cardId === KOTETSU), "27: コテツ・ティーガーが場に出る")

@@ -264,7 +264,7 @@ scenario({
         t.act("me", { type: "nextPhase" })
         t.act("me", { type: "attack", instanceId: t.id("ロクケラトプス") })
         t.act("opp", { type: "pass" })
-        t.act("me", { type: "summon", handIndex: 0 }) // フラッシュ【神速】でコスト支払いなし
+        t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) // フラッシュ【神速】でコスト支払いなし
         t.closeFlash()
         t.act("opp", { type: "takeLife" })
     },
@@ -290,7 +290,7 @@ scenario({
         t.act("me", { type: "nextPhase" })
         t.act("me", { type: "attack", instanceId: t.id("ロクケラトプス") })
         t.act("opp", { type: "pass" })
-        t.act("me", { type: "summon", handIndex: 0 })
+        t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
         t.closeFlash()
         t.act("opp", { type: "takeLife" })
     },
@@ -593,7 +593,7 @@ scenario({
         t.act("me", { type: "nextPhase" })
         t.act("me", { type: "attack", instanceId: t.id("ロクケラトプス") })
         t.act("opp", { type: "pass" })
-        t.act("me", { type: "summon", handIndex: 0 })
+        t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
         t.closeFlash()
         t.act("opp", { type: "takeLife" })
     },
