@@ -69,7 +69,7 @@ console.log("=== 1. BS35-X04 ②：動く場面（アタック・シンボル2�
     const src = put(s2, "p1", VANILLA, 1)
     put(s2, "p2", SHEEP, 1)
     s2.players.p2.deck = Array(10).fill(VANILLA)
-    resolveAction(s2, "p1", src, { type: "lifeCrush", count: 2 })
+    resolveAction(s2, "p1", src, { type: "lifeCrush", dest: "reserve", count: 2 })
     assert(s2.players.p2.life === 5, "相手の効果によるライフ減少も防ぐ")
     assert(s2.players.p2.deck.length === 4 && s2.players.p2.trashCards.length === 6, "デッキ上6枚がトラッシュへ")
 
@@ -123,7 +123,7 @@ console.log("=== 2. BS35-X04 ②：動かない場面（デッキ5枚以下・�
     const src2 = put(s2, "p1", VANILLA, 1)
     put(s2, "p2", SHEEP, 1)
     s2.players.p2.deck = Array(10).fill(VANILLA)
-    resolveAction(s2, "p1", src2, { type: "lifeCrush", count: 1 })
+    resolveAction(s2, "p1", src2, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(s2.players.p2.life === 4 && s2.players.p2.deck.length === 10, "相手メインステップでは発火しない")
 
     // 2c: 自分の効果で自分のライフを減らすときは動かない
@@ -161,7 +161,7 @@ console.log("=== 3. BS35-073 ②：動く場面（封印時Lv2自ア：アタッ
     putNexus(s2, "p1", ISLAND, 2)
     const src = put(s2, "p1", VANILLA, 1)
     const r2 = s2.players.p2.reserve
-    resolveAction(s2, "p1", src, { type: "lifeCrush", count: 1 })
+    resolveAction(s2, "p1", src, { type: "lifeCrush", dest: "reserve", count: 1 })
     resolveAction(s2, "p1", src, { type: "opponentLifeToReserve", count: 1 })
     resolveAction(s2, "p1", src, { type: "removeCores", side: "opponent", from: ["life"], to: "reserve", count: 1 })
     assert(s2.players.p2.life === 2 && s2.players.p2.reserve === r2, "効果3経路すべてでリザーブに増えずボイドへ")
@@ -177,7 +177,7 @@ console.log("=== 3. BS35-073 ②：動く場面（封印時Lv2自ア：アタッ
     s3.players.p2.life = 1
     sealLife(s3, "p2")
     const r3 = s3.players.p2.reserve
-    resolveAction(s3, "p1", src3, { type: "lifeCrush", count: 1 })
+    resolveAction(s3, "p1", src3, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(s3.players.p2.life === 0, "Q22727: ソウルコアだけでもライフは減らせる")
     assert(s3.players.p2.reserve === r3 + 1 && s3.players.p2.soulCore?.zone === "reserve", "Q22727: ソウルコアはボイドでなくリザーブへ")
 
@@ -192,7 +192,7 @@ console.log("=== 3. BS35-073 ②：動く場面（封印時Lv2自ア：アタッ
     s4.players.p2.life = 3
     sealLife(s4, "p2")
     const r4 = s4.players.p2.reserve
-    resolveAction(s4, "p1", src4, { type: "lifeCrush", count: 1 })
+    resolveAction(s4, "p1", src4, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(s4.pendingChoice?.pid === "p2", "Q22728: ソウルコアを含めるかの確認が相手に出る")
     assert(handleAction(s4, "p2", { type: "resolveChoice", option: "[ソウルコア]を含める（リザーブへ）" }) === null, "Q22728: ソウルコア選択成功")
     assert(s4.players.p2.life === 2 && s4.players.p2.reserve === r4 + 1 && s4.players.p2.soulCore?.zone === "reserve", "Q22728: ソウルコアはリザーブへ")
@@ -209,7 +209,7 @@ console.log("=== 4. BS35-073 ②：動かない場面（未封印・Lv1・メイ
     putNexus(s1, "p1", ISLAND, 2)
     const src1 = put(s1, "p1", VANILLA, 1)
     const r1 = s1.players.p2.reserve
-    resolveAction(s1, "p1", src1, { type: "lifeCrush", count: 1 })
+    resolveAction(s1, "p1", src1, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(s1.players.p2.life === 4 && s1.players.p2.reserve === r1 + 1, "未封印では通常どおりリザーブへ")
 
     // 4b: Lv1（コア0個）
@@ -221,7 +221,7 @@ console.log("=== 4. BS35-073 ②：動かない場面（未封印・Lv1・メイ
     putNexus(s2, "p1", ISLAND, 0)
     const src2 = put(s2, "p1", VANILLA, 1)
     const r2 = s2.players.p2.reserve
-    resolveAction(s2, "p1", src2, { type: "lifeCrush", count: 1 })
+    resolveAction(s2, "p1", src2, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(s2.players.p2.life === 4 && s2.players.p2.reserve === r2 + 1, "Lv1では通常どおりリザーブへ")
 
     // 4c: メインステップ
@@ -233,7 +233,7 @@ console.log("=== 4. BS35-073 ②：動かない場面（未封印・Lv1・メイ
     putNexus(s3, "p1", ISLAND, 2)
     const src3 = put(s3, "p1", VANILLA, 1)
     const r3 = s3.players.p2.reserve
-    resolveAction(s3, "p1", src3, { type: "lifeCrush", count: 1 })
+    resolveAction(s3, "p1", src3, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(s3.players.p2.life === 4 && s3.players.p2.reserve === r3 + 1, "メインステップでは通常どおりリザーブへ")
 }
 

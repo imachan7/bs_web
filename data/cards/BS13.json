@@ -691,6 +691,7 @@
     "loserMinBp": 8000,
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     }
    }
@@ -1452,6 +1453,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "to": "trash",
      "count": 1,
      "target": "spread"
@@ -1511,6 +1513,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "target": "all",
      "filter": {
       "cost": {
@@ -1755,6 +1758,7 @@
     },
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     }
@@ -2306,6 +2310,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "to": "void",
      "count": "all"
     }

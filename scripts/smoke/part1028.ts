@@ -50,7 +50,7 @@ const probes: Probe[] = [
     { name: "疲労（自分か相手のすべて）", action: { type: "exhaust", count: 1, all: true, anySide: true }, rested: false, reached: (_s, i) => i.isRested },
     { name: "破壊（自分のすべて）", action: { type: "destroy", count: 1, all: true, side: "own" }, rested: false, reached: gone },
     { name: "手札に戻す（自分か相手の1体）", action: { type: "return", to: "hand", count: 1, anySide: true }, rested: false, reached: gone },
-    { name: "コア除去（自分か相手の1体）", action: { type: "removeCores", side: "any", count: 1 }, rested: false, reached: (_s, i) => i.cores < 3 },
+    { name: "コア除去（自分か相手の1体）", action: { type: "removeCores", from: ["spirit"], side: "any", count: 1 }, rested: false, reached: (_s, i) => i.cores < 3 },
 ]
 
 // 受けない＝届かない。ヒルドは相手の効果だけ受けないので自分の効果は届く（従来どおり）

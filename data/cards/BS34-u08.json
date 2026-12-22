@@ -144,6 +144,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["field"],
           "target": "spread",
           "count": 1,
           "countCounter": {
@@ -329,6 +330,7 @@
         "colorlessWhenVia": "kido",
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 2
         },
         "thenPay": "flash"

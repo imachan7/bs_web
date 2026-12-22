@@ -27,7 +27,7 @@ export function reverseHit(a: EffectAction): EffectAction {
         case "removeCores":
             return a.side === undefined || a.side === "opponent" ? { ...a, side: "own" } : a
         case "lifeCrush":
-            return { type: "removeCores", side: "own", from: ["life"], to: a.dest ?? "reserve", count: a.count, ...(a.countCounter !== undefined ? { countCounter: a.countCounter } : {}) }
+            return { type: "removeCores", side: "own", from: ["life"], to: a.dest, count: a.count, ...(a.countCounter !== undefined ? { countCounter: a.countCounter } : {}) }
         case "bpMinus":
             return { type: "timedEffect", content: [{ type: "bp", amount: -a.amount }], duration: a.scope === "battle" ? "battle" : "turn", side: "own", count: a.count ?? 1 }
         case "timedEffect": {

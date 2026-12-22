@@ -50,7 +50,7 @@ console.log("=== 1. opponentLifeDamaged：原因を問わない（バトルで�
 {
     const s = game("case1")
     // p1の効果がp2のライフを2個減らす（アタックを介さない。srcType:"magic"扱い）
-    resolveAction(s, "p1", null, { type: "lifeCrush", count: 2 }, undefined, undefined, "magic")
+    resolveAction(s, "p1", null, { type: "lifeCrush", dest: "reserve", count: 2 }, undefined, undefined, "magic")
     assert(s.players.p2.life === 3, "p2のライフが2減った（前提5→3。効果によるライフ減少が正しく動く）")
 
     const flow = src("server/src/logic/actions/battleFlow.ts")

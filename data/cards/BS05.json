@@ -707,6 +707,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "to": "trash",
      "targets": 2,
      "filter": {
@@ -3453,6 +3454,7 @@
     },
     "action": {
      "type": "removeCores",
+     "from": ["nexus"],
      "side": "own",
      "target": "self",
      "to": "trash",
@@ -4932,7 +4934,8 @@
     "id": "BS05-083-e1",
     "kind": "magic",
     "timing": "flash",
-    "action": {"type": "sequence", "actions": [{"type": "removeCores", "side": "own", "target": "one", "filter": {"family": "造兵"}, "count": "all", "to": "void"}, {"type": "discard", "from": "deck", "side": "opponent", "count": 1, "countCounter": "lastCost"}]}
+    "action": {"type": "sequence", "actions": [{"type": "removeCores",
+    "from": ["spirit"], "side": "own", "target": "one", "filter": {"family": "造兵"}, "count": "all", "to": "void"}, {"type": "discard", "from": "deck", "side": "opponent", "count": 1, "countCounter": "lastCost"}]}
    }
   ]
  },
@@ -5387,6 +5390,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "to": "void",
      "count": 2,
      "target": "spread"
