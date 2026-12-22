@@ -75,7 +75,7 @@ async function play(c, cardId, label) {
 async function lampToOpen(c) {
   await clickSel(c.A, `#hand .card[data-card-id="${LAMP}"]`)
   await press(c.A, "メイン効果を使う")
-  await pressOpt(c.A, "この支払いで確定")
+  await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
 }
 // 効果による配置も、手札からと同じ支払いの画面（②置くコア）で開く
 async function lampToPay(c) {
@@ -337,7 +337,7 @@ const SCENES = [
     run: async (c) => {
       await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
       await press(c.A, "メイン効果を使う")
-      await pressOpt(c.A, "この支払いで確定")
+      await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
       await waitSel(c.A, "#choice-options button[data-order-key], #choice-options button[data-card-index]")
       await sleep(1200)
     },
@@ -348,7 +348,7 @@ const SCENES = [
     run: async (c) => {
       await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
       await press(c.A, "メイン効果を使う")
-      await pressOpt(c.A, "この支払いで確定")
+      await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
       await waitSel(c.A, "#choice-options button[data-order-key]")
       const btns = [...c.A.querySelectorAll("#choice-options button[data-order-key]")]
       btns[1]?.click(); await sleep(500)
@@ -363,7 +363,7 @@ const SCENES = [
     run: async (c) => {
       await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
       await press(c.A, "メイン効果を使う")
-      await pressOpt(c.A, "この支払いで確定")
+      await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
       await waitSel(c.A, "#choice-options button[data-order-key]")
       for (const i of [2, 0, 1]) { [...c.A.querySelectorAll("#choice-options button[data-order-key]")][i]?.click(); await sleep(400) }
       await press(c.A, "決定（この順番で戻す）", 2000)
@@ -591,7 +591,7 @@ const SCENES = [
     run: async (c) => {
       await clickSel(c.A, '#hand .card[data-card-id="BS04-111"]')
       await press(c.A, "メイン効果を使う")
-      await pressOpt(c.A, "この支払いで確定")
+      await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
       await sleep(1500) // 1枚ずつ並べ終わるのを待つ（欄は position: fixed で vis() に掛からない）
     },
   },
@@ -793,7 +793,7 @@ const SCENES = [
     }),
     run: async (c) => {
       await play(c, "BS23-078", "使用")
-      await pressOpt(c.A, "この支払いで確定")
+      await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
       await pressOpt(c.A, "フラッシュ")
       await waitSel(c.A, '#opp-spirits .card[data-card-id="BS01-074"].targetable')
       await clickSel(c.A, '#opp-spirits .card[data-card-id="BS01-074"].targetable', 700)
@@ -1640,7 +1640,7 @@ const SCENES = [
       c.notes.push("全3種（フラッシュ専用・メイン専用・両持ち）の「やめる」／「使う」を確認済み")
     },
   },
-  // 手動支払いの総合検証（スピリット召喚・マジック・効果配置 × リザーブ/場クリック・−取り消し・おまかせ・DOM同一性10回・揺れ計測）
+  // 手動支払いの総合検証（スピリット召喚・マジック・効果配置 × リザーブ/場クリック・−取り消し・DOM同一性10回・揺れ計測）
   {
     id: "motionManualPay", name: "21d 揺れ計測：手動支払い（召喚・マジック・効果配置・DOM再生成なし）", motion: true,
     board: () => ({
@@ -1687,7 +1687,7 @@ const SCENES = [
         c.notes.push(`PC コア「＋」3連打OK（${beforeCores}→${afterAdd}→${beforeCores}、カード/.core-buttons/＋ボタンすべて同一DOM維持）`)
       }
 
-      // 1) スピリット召喚（置くコアあり）：リザーブ直接クリック・場クリック・−取り消し・＋/−10回でDOM同一性・おまかせ
+      // 1) スピリット召喚（置くコアあり）：リザーブ直接クリック・場クリック・−取り消し・＋/−10回でDOM同一性
       const rec1 = startLayoutRecorder(c.A)
       await play(c, GRIP, "召喚")
       await waitSel(c.A, "#choice-options .pay-sheet")
@@ -1709,6 +1709,10 @@ const SCENES = [
       // 盤面リザーブ直接クリック → −1 バッジ確認
       const matRes = c.A.querySelector("#mat-reserve-self")
       if (!matRes) throw new Error("#mat-reserve-self が無い")
+      // 開いた時点でリザーブ分が入っている。「やり直す」で空にしてから手で選ぶ
+      if (!matRes.querySelector(".pay-take-badge")) throw new Error("開いた時点でリザーブ分が入っていない")
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="reset"]').click(); await sleep(120)
+      if (matRes.querySelector(".pay-take-badge")) throw new Error("「やり直す」で空にならない")
       matRes.click(); await sleep(120)
       if (matRes.querySelector(".pay-take-badge")?.textContent !== "−1") throw new Error(`リザーブの −1 バッジが出ない: ${matRes.querySelector(".pay-take-badge")?.textContent}`)
 
@@ -1729,10 +1733,10 @@ const SCENES = [
         throw new Error("＋／− を10回押した際に場のカード DOM が作り直された")
       }
 
-      // おまかせ → 召喚ボタンが押せる状態＆Lv＋/−でも DOM 同一性を確認
-      c.A.querySelector('#choice-options .pay-sheet [data-ps="auto"]')?.click(); await sleep(150)
+      // 払い終える → 召喚ボタンが押せる状態＆Lv＋/−でも DOM 同一性を確認
+      await fillPay(c.A); await sleep(150)
       const submitBtn = c.A.querySelector('#choice-options .pay-sheet [data-ps="submit"]')
-      if (!submitBtn || submitBtn.disabled) throw new Error("おまかせ後に召喚ボタンが有効になっていない")
+      if (!submitBtn || submitBtn.disabled) throw new Error("払い終えても召喚ボタンが有効になっていない")
       for (let i = 0; i < 2; i++) {
         c.A.querySelector('#choice-options .pay-sheet [data-ps="res+"]')?.click(); await sleep(40)
         c.A.querySelector('#choice-options .pay-sheet [data-ps="res-"]')?.click(); await sleep(40)
@@ -1742,7 +1746,7 @@ const SCENES = [
         throw new Error("置くコアの ＋／− で場のカード DOM が作り直された")
       }
       await cancelPay()
-      c.notes.push(rec1.stop("召喚 手動支払い（＋/−10回・おまかせ）"))
+      c.notes.push(rec1.stop("召喚 手動支払い（＋/−10回）"))
 
       // 2) マジック（コストのみ）：確認欄→使う→手動支払いシート
       const rec2 = startLayoutRecorder(c.A)
@@ -1752,19 +1756,19 @@ const SCENES = [
       const magicBefore = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
       c.A.querySelector("#mat-reserve-self").click(); await sleep(100)
       c.A.querySelector("#my-spirits .card").click(); await sleep(100)
-      c.A.querySelector('#choice-options .pay-sheet [data-ps="auto"]')?.click(); await sleep(120)
+      await fillPay(c.A); await sleep(120)
       const magicSubmit = c.A.querySelector('#choice-options .pay-sheet [data-ps="submit"]')
-      if (!magicSubmit || magicSubmit.disabled) throw new Error("マジックのおまかせ後に決定ボタンが有効になっていない")
+      if (!magicSubmit || magicSubmit.disabled) throw new Error("マジックで払い終えても決定ボタンが有効になっていない")
       const magicAfter = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
       if (!magicBefore.every((el, i) => el === magicAfter[i])) throw new Error("マジック手動支払いで場のカード DOM が作り直された")
       await cancelPay()
       c.notes.push(rec2.stop("マジック 手動支払い"))
 
-      // 3) 効果配置（LAMP メイン効果 → 支払いシートでおまかせ確定 → ネクサス配置シート）
+      // 3) 効果配置（LAMP メイン効果 → 支払いシートで確定 → ネクサス配置シート）
       await clickSel(c.A, `#hand .card[data-card-id="${LAMP}"]`, 300)
       ;(await find(c.A, "メイン効果を使う", boxSel)).click(); await sleep(300)
       await waitSel(c.A, "#choice-options .pay-sheet")
-      c.A.querySelector('#choice-options .pay-sheet [data-ps="auto"]')?.click(); await sleep(150)
+      await fillPay(c.A); await sleep(150)
       c.A.querySelector('#choice-options .pay-sheet [data-ps="submit"]')?.click(); await sleep(500)
       ;(await find(c.A, "燃えさかる戦場（ネクサス）")).click(); await sleep(400)
       await waitSel(c.A, "#choice-options .pay-sheet")
@@ -2549,6 +2553,7 @@ const SCENES = [
       await waitSel(c.A, "#choice-options .pay-sheet")
       const soul = () => (onField ? c.A.querySelector("#my-spirits [data-soulpay]") : q(".pay-soul-chip"))
       const tapSoul = async (when) => { if (!soul()) throw new Error(`${when}：ソウルコアの札が無い`); soul().click(); await sleep(200) }
+      await tap('[data-ps="reset"]') // 開いた時点で入っているリザーブ分を空にして、1個ずつ取る
       for (let i = 0; i < 4; i++) await tap('[data-ps="res+"]')
       expect("支払い4／4", "コストを満額まで取った")
       await tapSoul("コストの満額")
@@ -2761,7 +2766,7 @@ const SCENES = [
       const rec = startLayoutRecorder(c.A)
       await clickSel(c.A, '#hand .card[data-card-id="BS04-111"]')
       await press(c.A, "メイン効果を使う")
-      await pressOpt(c.A, "この支払いで確定")
+      await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
       for (let t = 0; t < 4000 && c.A.querySelectorAll("#hand .card").length > 0; t += 100) await sleep(100)
       await sleep(1500)
       const a = snap1062(c.A)
@@ -2869,7 +2874,7 @@ const SCENES = [
       const recA = startLayoutRecorder(c.A)
       await clickSel(c.A, '#hand .card[data-card-id="BS04-111"]')
       await press(c.A, "メイン効果を使う")
-      await pressOpt(c.A, "この支払いで確定")
+      await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
       for (let t = 0; t < 4000 && c.A.querySelectorAll("#hand .card").length > 0; t += 100) await sleep(100)
       await sleep(1500)
       c.notes.push(fmt1062("L-a:手札1→0", ba, snap1062(c.A)))
@@ -4925,6 +4930,17 @@ const SCENES = [
     },
   },
 ]
+
+// 支払いの欄を、リザーブの＋と「次へ」だけで決定できるところまで進める
+async function fillPay(d) {
+  const q = (ps) => d.querySelector(`#choice-options .pay-sheet [data-ps="${ps}"]`)
+  for (let i = 0; i < 20; i++) {
+    if (q("submit") && !q("submit").disabled) return
+    const b = q("next") && !q("next").disabled ? q("next") : q("res+")
+    if (!b || b.disabled) return
+    b.click(); await sleep(60)
+  }
+}
 
 async function run1062Brave(c, prefix) {
   const b1 = snap1062(c.A)

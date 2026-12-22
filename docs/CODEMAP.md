@@ -3232,6 +3232,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `openEffectSummonPay`（fn）
 - `openEffectSummonScreen`（fn）：効果による召喚・配置で置く数を聞かれたら、−／＋ だけの画面でなく、手札からの召喚と同じ支払いの画面で開く
 - `summonLevelChoosable`（fn）：通常の召喚・配置：②で Lv／置く数を選べるか
+- `fillReserve`（fn）：欄を開いた時点で、リザーブの通常コアで払える分を入れておく（2026-12-23 ユーザー決定。「おまかせ」ボタンは廃止し、
 - `openBravePay`（fn）：ブレイヴを残す（BRAVE.md §6.3）・分離（§6.4）の置くコアも、召喚と同じ支払いの画面で払う（コストが無いので②だけ）。
 - `fillFromReserve`（fn）：自動でリザーブだけで払えるときに、最小の置き方までリザーブで埋めて②から始める（play.tryPlay から）
 - `onPaySoulCoreToggle`（fn）
