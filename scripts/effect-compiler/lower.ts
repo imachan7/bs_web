@@ -39,21 +39,12 @@ function isLendSelfAllBp(action: EffectAction): boolean {
 function compileVerbBlock(
     effect: string,
     block: Block,
-    prevBlock: Block | null,
+    _prevBlock: Block | null,
     nextBlock: Block | null,
+    whileCombinedVal: boolean | "left" | "right" = block.whileCombined,
 ): { entries: CompileResult["entries"] } | CompileResult["unparsed"][number] {
     const text = effect.slice(block.span.start, block.span.end)
     const fail = (reason: string): CompileResult["unparsed"][number] => ({ span: block.span, text, reason })
-
-    // 直前に本文の無い【封印時】/【封印中】行があるとき、その封印条件はこのブロックに掛かるため、
-    // 封印条件を落としたままコンパイルしない（BS35-001・BS38-028・BS38-RV027・BS38-RV030・BS39-RV008）
-    if (
-        prevBlock !== null &&
-        effect.slice(prevBlock.body.start, prevBlock.body.end).trim() === "" &&
-        prevBlock.keywords.some((k) => k.name === "封印時" || k.name === "封印中")
-    ) {
-        return fail("直前の【封印時】/【封印中】ブロックに本文がなく、このブロックに掛かる封印条件が未対応")
-    }
 
     // 直後に【連鎖】ブロックが続くとき、手書きはこのブロックの効果と連鎖の効果を1つの
     // sequence に畳む（SD17-X01・SD13-006 など）。このブロックだけでは外枠が1通りに決まらない
@@ -65,14 +56,14 @@ function compileVerbBlock(
     if (body === "") return fail("ブロックに本文が無い")
     // 【バースト：条件】のブロック（単位G1）。外枠は見出しの条件の文言から決まり、本文は
     // thenPay の定型と1文の動詞だけを読む（複数の文は手書きが欄に折り込む形に割れるため）
-    if (block.burst !== null) return compileBurstBlock(block, body, fail)
+    if (block.burst !== null) return compileBurstBlock(block, body, fail, block.burst, false)
     // 「〜として扱う」・常時の BP+・「〜できない」の常在の効果（単位G1・G2）。見出しだけでは
     // 種類が決まらず、本文の定型で決まる（期間の見出しのブロックもここで種類が決まる）
-    const cont = continuousForBlock(block, body)
+    const cont = continuousForBlock(block, body, whileCombinedVal === "left" || whileCombinedVal === "right")
     if (cont !== null) {
         const entryEffect: Record<string, unknown> = { ...cont.effect }
         if (cont.rule.takesLevels) entryEffect.levels = block.levels
-        if (block.whileCombined) entryEffect.whileCombined = true
+        if (whileCombinedVal) entryEffect.whileCombined = whileCombinedVal
         return {
             entries: [
                 { effect: entryEffect as CompileResult["entries"][number]["effect"], spans: [block.span], rules: [cont.rule.id] },
@@ -83,8 +74,8 @@ function compileVerbBlock(
     // 言い回しの組から fieldEvent の外枠が決まり、残りの本文は1文だけ verbs で読む
     const eventHits = fieldEventRuleHits(block, body)
     if (eventHits.length > 1) return fail("出来事の言い回しの規則が2つ当たる（先に書いた規則を勝たせない）")
-    if (eventHits.length === 1) return compileFieldEventBlock(block, body, eventHits[0]!, fail)
-    const rule = kindForBlock(block, body)
+    if (eventHits.length === 1) return compileFieldEventBlock(block, body, eventHits[0]!, fail, whileCombinedVal)
+    const rule = kindForBlock(block, body, whileCombinedVal === "left" || whileCombinedVal === "right")
     if (!rule) return fail("見出しから効果の種類が1通りに決まらない（kinds の規則なし）")
     // 本文の頭の定型が trigger の一部になる規則（単位K『バトル中の見出し』。「BPを比べ相手の
     // スピリットだけを破壊したとき、」は onBattleWin の trigger が持つ条件で、手書きの欄には
@@ -98,7 +89,7 @@ function compileVerbBlock(
         bodyText = bodyText.slice(m[0].length)
     }
     const periods = bodyText.match(/。/g)?.length ?? 0
-    if (periods >= 2) return compileMultiClauseBlock(effect, block, rule, bodyText, bodySpan)
+    if (periods >= 2) return compileMultiClauseBlock(effect, block, rule, bodyText, bodySpan, whileCombinedVal)
     if (periods !== 1) return fail(`本文が1文でない（句点 ${periods} 個）`)
 
     const ctx = { block, nouns: [] }
@@ -126,7 +117,7 @@ function compileVerbBlock(
         // 「し、」まで含めて1つの動作として読む形は先に読めているのでここには来ない
         const single = splitClauses(bodyText, bodySpan)
         if (single.unparsed.length > 0) return fail(single.unparsed[0]!.reason)
-        if (single.clauses.length >= 2) return compileMultiClauseBlock(effect, block, rule, bodyText, bodySpan)
+        if (single.clauses.length >= 2) return compileMultiClauseBlock(effect, block, rule, bodyText, bodySpan, whileCombinedVal)
         return fail(`本文の動詞が読めない（${verbReason}）`)
     }
 
@@ -150,7 +141,7 @@ function compileVerbBlock(
     const buildEntry = (outer: Record<string, unknown>, act: EffectAction): Record<string, unknown> => {
         const entryEffect: Record<string, unknown> = { ...outer }
         if (rule.takesLevels) entryEffect.levels = block.levels
-        if (block.whileCombined) entryEffect.whileCombined = true
+        if (whileCombinedVal) entryEffect.whileCombined = whileCombinedVal
         if (condition !== null) entryEffect.condition = condition
         if (outer.kind === "triggered") entryEffect.optional = /(?:することが)?できる。$/.test(bodyText)
         if (outer.kind === "step" && /(?:することが)?できる。$/.test(bodyText)) entryEffect.optional = true
@@ -201,6 +192,7 @@ function compileFieldEventBlock(
     body: string,
     rule: FieldEventRule,
     fail: (reason: string) => CompileResult["unparsed"][number],
+    whileCombinedVal: boolean | "left" | "right" = block.whileCombined,
 ): { entries: CompileResult["entries"] } | CompileResult["unparsed"][number] {
     const m = rule.prefix.exec(body)
     if (m === null) return fail("出来事の言い回しの規則の本文の照合に失敗した")
@@ -214,7 +206,7 @@ function compileFieldEventBlock(
     const action = verbResult.parsed.value
     const entryEffect: Record<string, unknown> = { kind: "fieldEvent", ...rule.outer(m) }
     if (rule.takesLevels) entryEffect.levels = block.levels
-    if (block.whileCombined) entryEffect.whileCombined = true
+    if (whileCombinedVal) entryEffect.whileCombined = whileCombinedVal
     // 「〜できる」は手書きの optional:true（付かないとき手書きは optional:false を書くが、
     // normalize の optional-falsy で省略に等しいためどちらも書かなくて同じになる）
     entryEffect.optional = /(?:することが)?できる。$/.test(rest)
@@ -240,9 +232,11 @@ function compileBurstBlock(
     block: Block,
     body: string,
     fail: (reason: string) => CompileResult["unparsed"][number],
+    burstCond: string = block.burst!,
+    isSBurst = false,
 ): { entries: CompileResult["entries"] } | CompileResult["unparsed"][number] {
-    const rule = burstRuleFor(block.burst!)
-    if (!rule) return fail(`【バースト：${block.burst}】の条件の文言が1通りに決まらない（kinds の規則なし）`)
+    const rule = burstRuleFor(burstCond)
+    if (!rule) return fail(`【${isSBurst ? "S" : ""}バースト：${burstCond}】の条件の文言が1通りに決まらない（kinds の規則なし）`)
     let bodyText = body
     let thenPay: "main" | "flash" | null = null
     const pay = THEN_PAY_RE.exec(bodyText)
@@ -255,21 +249,31 @@ function compileBurstBlock(
     if (periods >= 2) return fail("バーストの本文が2文以上である（手書きが欄に折り込む形と sequence に割れるため未対応）")
     if (periods !== 1) return fail(`バーストの本文が1文でない（句点 ${periods} 個）`)
     const ctx = { block, nouns: [] }
-    const verbResult = tryVerbs(bodyText, ctx)
-    if (!("parsed" in verbResult)) return fail(`バーストの本文の動詞が読めない（${verbResult.reason}）`)
-    // 条件は節の頭の語句から（phrases/condition の値を手書きデータの condition 欄にそのまま入れる）
-    const prefix = readPrefix(bodyText, ctx)
-    const condition = prefix?.condition ?? null
+    let action: EffectAction
+    let verbRule: string
+    let condition: unknown = null
+    if (bodyText === "このスピリットカードをコストを支払わずに召喚する。") {
+        action = { type: "summon", from: "burst" }
+        verbRule = "burst.summonSelf"
+    } else {
+        const verbResult = tryVerbs(bodyText, ctx)
+        if (!("parsed" in verbResult)) return fail(`バーストの本文の動詞が読めない（${verbResult.reason}）`)
+        const prefix = readPrefix(bodyText, ctx)
+        condition = prefix?.condition ?? null
+        action = verbResult.parsed.value
+        verbRule = verbResult.parsed.rule
+    }
     const entryEffect: Record<string, unknown> = { ...rule.outer }
+    if (isSBurst) entryEffect.sBurst = true
     if (condition !== null) entryEffect.condition = condition
-    entryEffect.action = verbResult.parsed.value
+    entryEffect.action = action
     if (thenPay !== null) entryEffect.thenPay = thenPay
     return {
         entries: [
             {
                 effect: entryEffect as CompileResult["entries"][number]["effect"],
                 spans: [block.span],
-                rules: [rule.id, verbResult.parsed.rule],
+                rules: [rule.id, verbRule],
             },
         ],
     }
@@ -299,6 +303,7 @@ function compileMultiClauseBlock(
     rule: KindRule,
     body: string,
     bodySpan: Span,
+    whileCombinedVal: boolean | "left" | "right" = block.whileCombined,
 ): { entries: CompileResult["entries"] } | CompileResult["unparsed"][number] {
     const text = effect.slice(block.span.start, block.span.end)
     const fail = (reason: string): CompileResult["unparsed"][number] => ({ span: block.span, text, reason })
@@ -390,7 +395,7 @@ function compileMultiClauseBlock(
         entries: outers.map((outer, idx) => {
             const entryEffect: Record<string, unknown> = { ...outer }
             if (rule.takesLevels) entryEffect.levels = block.levels
-            if (block.whileCombined) entryEffect.whileCombined = true
+            if (whileCombinedVal) entryEffect.whileCombined = whileCombinedVal
             if (condition !== null) entryEffect.condition = condition
             if (outer.kind === "triggered") entryEffect.optional = can
             entryEffect.action = compiledAction
@@ -415,18 +420,125 @@ export const LINK_SOURCES: Record<string, string> = {
         "開発用の弾の「そうしたとき」の手書きは if（cond に last）1通り（BS12-053 のみ）",
 }
 
+// 単独行の【封印時】/【封印中】ブロック（直後の1ブロックに soulCoreIn(own,life) 条件を掛ける）
+function isStandaloneSealedBlock(effect: string, block: Block): boolean {
+    return (
+        effect.slice(block.body.start, block.body.end).trim() === "" &&
+        block.levels === null &&
+        block.timing === null &&
+        block.heading === null &&
+        block.burst === null &&
+        !block.whileCombined &&
+        block.keywords.length === 1 &&
+        (block.keywords[0]!.name === "封印時" || block.keywords[0]!.name === "封印中")
+    )
+}
+
+const SEALED_CONDITION = { soulCoreIn: { whose: "own", zone: "life" } }
+
+// 【封印時】/【封印中】の条件を直後ブロックの全エントリに付ける。既存条件と衝突したら null
+function applySealedCondition(entries: CompileResult["entries"], sealedSpan: Span): CompileResult["entries"] | null {
+    const out: CompileResult["entries"] = []
+    for (let i = 0; i < entries.length; i++) {
+        const e = entries[i]!
+        const eff = JSON.parse(JSON.stringify(e.effect)) as Record<string, unknown>
+        if (eff.kind === "aura") {
+            const aura = eff.aura as Record<string, unknown> | undefined
+            if (!aura || aura.condition !== undefined) return null
+            aura.condition = SEALED_CONDITION
+        } else {
+            if (eff.condition !== undefined) return null
+            eff.condition = SEALED_CONDITION
+        }
+        out.push({
+            effect: eff as CompileResult["entries"][number]["effect"],
+            spans: i === 0 ? [sealedSpan, ...e.spans] : e.spans,
+            rules: [...e.rules, "lower.whileSealed"],
+        })
+    }
+    return out
+}
+
+// 1ブロックのコンパイル（【Sバースト】【右合体時/左合体時】もここで振り分ける）
+function compileSingleBlock(
+    effect: string,
+    block: Block,
+    prevBlock: Block | null,
+    nextBlock: Block | null,
+): { entries: CompileResult["entries"] } | CompileResult["unparsed"][number] {
+    // 【Sバースト：条件】ブロック
+    if (
+        block.keywords.length === 1 &&
+        block.keywords[0]!.name === "Sバースト" &&
+        block.keywords[0]!.param !== null &&
+        block.burst === null &&
+        block.levels === null &&
+        block.timing === null &&
+        block.heading === null &&
+        !block.whileCombined
+    ) {
+        const text = effect.slice(block.span.start, block.span.end)
+        const fail = (reason: string): CompileResult["unparsed"][number] => ({ span: block.span, text, reason })
+        const body = effect.slice(block.body.start, block.body.end).replace(/^\n+/, "").replace(/\n+$/, "")
+        if (body === "") return fail("Sバーストのブロックに本文が無い")
+        return compileBurstBlock(block, body, fail, block.keywords[0]!.param, true)
+    }
+
+    // 【右合体時/右合体中】【左合体時/左合体中】ブロック（whileCombined:"right"|"left"）
+    const sideKws = block.keywords.filter((k) => /^(?:右合体[時中]|左合体[時中])$/.test(k.name))
+    if (sideKws.length === 1 && !block.whileCombined) {
+        const side: "right" | "left" = sideKws[0]!.name.startsWith("右") ? "right" : "left"
+        const restKws = block.keywords.filter((k) => k !== sideKws[0])
+        const effective: Block = { ...block, whileCombined: true, keywords: restKws }
+        if (restKws.length === 0) return compileVerbBlock(effect, effective, prevBlock, nextBlock, side)
+        return compileKeywordBlock(effect, effective, side)
+    }
+
+    if (block.keywords.length === 0) {
+        return compileVerbBlock(effect, block, prevBlock, nextBlock)
+    }
+    return compileKeywordBlock(effect, block)
+}
+
 export const compileCard: CompileCard = (card) => {
     const { blocks, unparsed, ignored } = splitBlocks(card.effect)
     const entries: CompileResult["entries"] = []
     for (let i = 0; i < blocks.length; i++) {
         const block = blocks[i]!
-        if (block.keywords.length === 0) {
-            const compiled = compileVerbBlock(card.effect, block, blocks[i - 1] ?? null, blocks[i + 1] ?? null)
-            if ("entries" in compiled) entries.push(...compiled.entries)
-            else unparsed.push(compiled)
+        // 単独行の【封印時】/【封印中】は直後のブロックに条件を付けてまとめてコンパイルする
+        if (isStandaloneSealedBlock(card.effect, block) && i + 1 < blocks.length) {
+            const next = blocks[i + 1]!
+            const compiled = compileSingleBlock(card.effect, next, block, blocks[i + 2] ?? null)
+            if ("entries" in compiled) {
+                const sealed = applySealedCondition(compiled.entries, block.span)
+                if (sealed !== null) {
+                    entries.push(...sealed)
+                    i++
+                    continue
+                }
+                unparsed.push({
+                    span: block.span,
+                    text: card.effect.slice(block.span.start, block.span.end),
+                    reason: "【封印時】/【封印中】の直後のブロックに別の条件があり合成が未対応",
+                })
+                unparsed.push({
+                    span: next.span,
+                    text: card.effect.slice(next.span.start, next.span.end),
+                    reason: "【封印時】/【封印中】の条件とブロック内の条件の合成が未対応",
+                })
+                i++
+                continue
+            }
+            unparsed.push({
+                span: block.span,
+                text: card.effect.slice(block.span.start, block.span.end),
+                reason: "【封印時】/【封印中】の直後のブロックが読めないため保留",
+            })
+            unparsed.push(compiled)
+            i++
             continue
         }
-        const compiled = compileKeywordBlock(card.effect, block)
+        const compiled = compileSingleBlock(card.effect, block, blocks[i - 1] ?? null, blocks[i + 1] ?? null)
         if ("entries" in compiled) entries.push(...compiled.entries)
         else unparsed.push(compiled)
     }

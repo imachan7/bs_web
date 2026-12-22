@@ -241,13 +241,17 @@ export const CONTINUOUS_RULES: ContinuousRule[] = [
 // ブロックの本文から常在の効果の規則を決める。規則が2つ当たったら・Lv が必要なのに無ければ
 // null（§4.3「候補が2つ読めたら読めなかった」。先に書いた規則を勝たせない）。body に当たっても
 // 対象・数え方・条件が phrases/ に読めない規則（outer が null）は当たったことにしない
-export function continuousForBlock(block: Block, body: string): { rule: ContinuousRule; effect: Record<string, unknown> } | null {
+export function continuousForBlock(
+    block: Block,
+    body: string,
+    isSideCombined = false,
+): { rule: ContinuousRule; effect: Record<string, unknown> } | null {
     const hits = CONTINUOUS_RULES.filter(
         (r) =>
             r.headers.some((h) => h.timing === block.timing && h.heading === block.heading && h.whileCombined === block.whileCombined) &&
             r.body.test(body),
     ).flatMap((r) => {
-        if (r.takesLevels && block.levels === null) return []
+        if (r.takesLevels && block.levels === null && !(isSideCombined && r.id === "continuous.auraSelfBattleBp")) return []
         const m = r.body.exec(body)
         if (m === null) return []
         const outer = r.outer(m, block)

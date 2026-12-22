@@ -27,7 +27,10 @@ const REMINDER_RE = /^[（(].*[)）]$/
 // コンパイラの対象外なので、黙って捨てずに unparsed として返す（扱いはメインループへの質問事項）。
 // 単位K：下の2つの形は cli が braveCondition 欄と別に照合する（types.ts を変えられないため
 // CompileResult の外で比べる）。それ以外の形は従来どおり unparsed のまま
-const COMBINE_CONDITION_RE = /^合体条件[：:]/
+const COMBINE_CONDITION_RE = /^(?:[左右]+)?合体条件[：:]/
+
+// 異魔神ブレイヴの定型ルール行。効果ではなくカード属性（braveSlots）として扱うため対象外
+const IMAJIN_RULE_RE = /^このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。$/
 
 // 合体条件の行のうち読める2つの形：「コストN以上」→ {minCost:N}、「系統A/系統B」→ 系統の配列。
 // それ以外の形（「効果の記述を持たない」「コスト4以上/【暴風】を持つ」・系統1つなど）は null。
@@ -116,6 +119,7 @@ function classifyLine(line: string): LineKind {
     const t = line.trim()
     if (REMINDER_RE.test(t)) return { kind: "ignored", why: "reminder" }
     if (COMBINE_CONDITION_RE.test(t)) return { kind: "unparsed", reason: "合体条件は効果の見出しではない（効果文コンパイラの対象外）" }
+    if (IMAJIN_RULE_RE.test(t)) return { kind: "unparsed", reason: "異魔神ブレイヴの常在ルール行（braveSlots 属性で表現・効果文コンパイラの対象外）" }
     if (BANNED_LABEL_RE.test(t)) return { kind: "unparsed", reason: "禁止カードの表示ラベルで効果文ではない" }
     const header = parseHeaderLine(t, 0)
     if (typeof header !== "string") return { kind: "header", header }

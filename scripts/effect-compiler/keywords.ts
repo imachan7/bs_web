@@ -39,6 +39,9 @@ export type KeywordRule = {
     // 本文の定型ごとに欄が決まるもの（【強化】の「BP破壊効果」→ kyoka:"bpDestroy" など）。
     // bodies の代わりにこちらで本文を読む
     bodyFields?: { re: RegExp; fields: Record<string, unknown> }[]
+    // 【封印】【星座封印】【スピリットソウル】のように手書きが kind:"keyword" を持たず、
+    // triggered や symbolWhenSummoning だけを直接持つキーワードのエントリ生成
+    customEntries?: (fields: Record<string, unknown>, block: Block) => Record<string, unknown>[]
 }
 
 // 本文のパターンは開発用の弾に実在する説明文そのもの（数字・色だけ埋め込み）。
@@ -373,9 +376,150 @@ export const KEYWORD_RULES: KeywordRule[] = [
 // 色の語 → 手書きデータの Color 値（【装甲：赤/紫】などの写しに使う）
 const COLOR_WORDS: Record<string, string | undefined> = { 赤: "red", 紫: "purple", 緑: "green", 白: "white", 黄: "yellow", 青: "blue" }
 
+// BS16 以降・十二神皇編（BS35〜39）のキーワード規則（part1143・part1158 の旧開発用検査と分離して保持）
+export const EXTENDED_KEYWORD_RULES: KeywordRule[] = [
+    {
+        id: "keyword.superArmor",
+        source:
+            "全弾（BS35〜39 含む）の機械集計：Lv付き【超装甲：色】8件中8件・【左合体時/右合体時】【超装甲：色】4件中4件が {kind:\"keyword\",keyword:\"superArmor\",colors,levels} の1通り",
+        example: { cardId: "BS35-037", text: "Lv2【超装甲：紫/青】" },
+        name: "超装甲",
+        keyword: "superArmor",
+        headers: [{ timing: null, heading: null }],
+        levels: "headingOrCombinedNull",
+        bodies: [],
+        param: (p) => {
+            if (p === null) return null
+            const colors = p.split("/").map((w) => COLOR_WORDS[w])
+            return colors.every((c) => c !== undefined) ? { colors } : null
+        },
+        paramBodies: (p) => [
+            new RegExp(`^このスピリットは、相手の${p}のスピリット/アルティメット/ネクサス/マジックの効果を受けない。$`),
+            new RegExp(`^このアルティメットは、相手の${p}のスピリット/アルティメット/ネクサス/マジックの効果を受けない。$`),
+        ],
+    },
+    {
+        id: "keyword.fuuinAttack",
+        source:
+            "BS35〜39 の機械集計：Lv【封印】『このスピリットのアタック時』6件中6件（BS35-X03・BS35-X04・BS36-X06・BS37-X01・BS39-X02・BS39-X06）が triggered/onAttack(keyword:\"fuuin\",optional:false,moveSoulCore self->life optional:true) の1通り",
+        example: { cardId: "BS35-X03", text: "Lv1･Lv2【封印】『このスピリットのアタック時』" },
+        name: "封印",
+        keyword: "fuuin",
+        headers: [{ timing: null, heading: "このスピリットのアタック時" }],
+        levels: "heading",
+        bodies: [/^このスピリットの\[ソウルコア\]を自分のライフに置ける。$/],
+        customEntries: () => [
+            {
+                kind: "triggered",
+                keyword: "fuuin",
+                trigger: "onAttack",
+                optional: false,
+                action: { type: "moveSoulCore", from: "self", to: "life", optional: true },
+            },
+        ],
+    },
+    {
+        id: "keyword.fuuinAttackOrBlock",
+        source:
+            "BS35〜39（BS39-X03）：Lv【封印】『このスピリットのアタック/ブロック時』は onAttack＋onBlock(eventTarget:\"ignore\") の2エントリ（keyword:\"fuuin\", moveSoulCore self->life optional:true）",
+        example: { cardId: "BS39-X03", text: "Lv1･Lv2【封印】『このスピリットのアタック/ブロック時』" },
+        name: "封印",
+        keyword: "fuuin",
+        headers: [{ timing: null, heading: "このスピリットのアタック/ブロック時" }],
+        levels: "heading",
+        bodies: [/^このスピリットの\[ソウルコア\]を自分のライフに置ける。$/],
+        customEntries: () => [
+            {
+                kind: "triggered",
+                keyword: "fuuin",
+                trigger: "onAttack",
+                optional: false,
+                action: { type: "moveSoulCore", from: "self", to: "life", optional: true },
+            },
+            {
+                kind: "triggered",
+                keyword: "fuuin",
+                trigger: "onBlock",
+                eventTarget: "ignore",
+                optional: false,
+                action: { type: "moveSoulCore", from: "self", to: "life", optional: true },
+            },
+        ],
+    },
+    {
+        id: "keyword.fuuinSummon",
+        source:
+            "BS35〜39（BS36-X02・BS37-X05。BS38-X05 は手書きが optional:true を書き漏れ）：Lv【封印】『このスピリットの召喚時』は triggered/onSummon(keyword:\"fuuin\",optional:false,moveSoulCore reserve->life optional:true)。Q988「置くことができる」",
+        example: { cardId: "BS36-X02", text: "Lv1･Lv2･Lv3【封印】『このスピリットの召喚時』" },
+        name: "封印",
+        keyword: "fuuin",
+        headers: [{ timing: null, heading: "このスピリットの召喚時" }],
+        levels: "heading",
+        bodies: [/^自分のリザーブの\[ソウルコア\]を自分のライフに置ける。$/],
+        customEntries: () => [
+            {
+                kind: "triggered",
+                keyword: "fuuin",
+                trigger: "onSummon",
+                optional: false,
+                action: { type: "moveSoulCore", from: "reserve", to: "life", optional: true },
+            },
+        ],
+    },
+    {
+        id: "keyword.seizaFuuin",
+        source:
+            "BS35〜39 の機械集計：Lv【星座封印】『このネクサスの配置時』6件中6件（BS38-RV027・RV029〜RV032 等）が triggered/onDeploy(keyword:\"fuuin\",optional:false,moveSoulCore field(光導/星魂)->life) の1通り",
+        example: { cardId: "BS38-RV027", text: "Lv1･Lv2【星座封印】『このネクサスの配置時』" },
+        name: "星座封印",
+        keyword: "fuuin",
+        headers: [{ timing: null, heading: "このネクサスの配置時" }],
+        levels: "heading",
+        bodies: [/^系統：「光導」\/「星魂」を持つ自分のスピリットの\[ソウルコア\]を自分のライフに置ける。$/],
+        customEntries: () => [
+            {
+                kind: "triggered",
+                keyword: "fuuin",
+                trigger: "onDeploy",
+                optional: false,
+                action: { type: "moveSoulCore", from: "field", fromFilter: { family: ["光導", "星魂"] }, to: "life" },
+            },
+        ],
+    },
+    {
+        id: "keyword.spiritSoul",
+        source:
+            "全弾の機械集計：Lv【スピリットソウル：色】8件中8件（BS38-001・BS38-011 等）が {kind:\"symbolWhenSummoning\",levels,color,count:1,pick:{cardType:\"ultimate\"}} の1通り",
+        example: { cardId: "BS38-001", text: "Lv1･Lv2【スピリットソウル：赤】" },
+        name: "スピリットソウル",
+        keyword: "clash", // customEntries を使うため未使用
+        headers: [{ timing: null, heading: null }],
+        levels: "heading",
+        bodies: [],
+        param: (p) => {
+            if (p === null) return null
+            const color = COLOR_WORDS[p]
+            return color !== undefined ? { color } : null
+        },
+        paramBodies: (p) => [new RegExp(`^自分がアルティメットカードを召喚するとき、このスピリットに\\[${p}\\]\\(${p}のシンボル1つ\\)を追加する。$`)],
+        customEntries: (fields) => [
+            {
+                kind: "symbolWhenSummoning",
+                color: fields.color,
+                count: 1,
+                pick: { cardType: "ultimate" },
+            },
+        ],
+    },
+]
+
 // キーワードのブロック1つを読む。読めたら CompiledEntry（【聖命】など対になるエントリの
 // 持つキーワードは複数）、読めなければブロック全体の Unparsed（部分的に読めた結果を出さない。§4.3）
-export function compileKeywordBlock(effect: string, block: Block): { entries: CompiledEntry[] } | Unparsed {
+export function compileKeywordBlock(
+    effect: string,
+    block: Block,
+    whileCombinedOverride?: boolean | "left" | "right",
+): { entries: CompiledEntry[] } | Unparsed {
     const text = effect.slice(block.span.start, block.span.end)
     const fail = (reason: string): Unparsed => ({ span: block.span, text, reason })
 
@@ -385,13 +529,19 @@ export function compileKeywordBlock(effect: string, block: Block): { entries: Co
     if (block.burst !== null) return fail("【バースト】を含む見出しは、キーワードの規則では読めない")
 
     const kw = block.keywords[0]!
-    const rule = KEYWORD_RULES.find((r) => r.name === kw.name)
-    if (!rule) {
+    const allRules = [...KEYWORD_RULES, ...EXTENDED_KEYWORD_RULES]
+    const byName = allRules.filter((r) => r.name === kw.name)
+    if (byName.length === 0) {
         return fail(`キーワード【${kw.name}】の規則なし（手書きデータからキーワードだけで1通りに決まらなかった）`)
     }
-    if (!rule.headers.some((h) => h.timing === block.timing && h.heading === block.heading)) {
+    const headerHits = byName.filter((r) => r.headers.some((h) => h.timing === block.timing && h.heading === block.heading))
+    if (headerHits.length === 0) {
         return fail(`キーワード【${kw.name}】の見出しのタイミング・『』が定型と違う`)
     }
+    if (headerHits.length > 1) {
+        return fail(`キーワード【${kw.name}】の規則が${headerHits.length}つ当たる（先に書いた規則を勝たせない）`)
+    }
+    const rule = headerHits[0]!
 
     // levels の決め方（単位K。開発用の弾の手書きの数え方）
     const mode = rule.levels ?? "heading"
@@ -440,12 +590,12 @@ export function compileKeywordBlock(effect: string, block: Block): { entries: Co
     }
 
     // Omit<EffectDef,"id"> はユニオンの共通欄しか残らないため、keyword 欄への代入はキャスト要る
+    const combinedVal = whileCombinedOverride !== undefined ? whileCombinedOverride : block.whileCombined ? true : undefined
     const withLevels = (e: Record<string, unknown>): CompiledEntry["effect"] =>
-        ({ ...e, levels, ...(block.whileCombined ? { whileCombined: true as const } : {}) }) as unknown as CompiledEntry["effect"]
-    const effects: Record<string, unknown>[] = [
-        { kind: "keyword", keyword: rule.keyword, ...(rule.paramToEntry === false ? {} : fields) },
-    ]
-    for (const pair of rule.pairs?.(fields) ?? []) effects.push(pair)
+        ({ ...e, levels, ...(combinedVal ? { whileCombined: combinedVal } : {}) }) as unknown as CompiledEntry["effect"]
+    const effects: Record<string, unknown>[] = rule.customEntries
+        ? rule.customEntries(fields, block)
+        : [{ kind: "keyword", keyword: rule.keyword, ...(rule.paramToEntry === false ? {} : fields) }, ...(rule.pairs?.(fields) ?? [])]
     return {
         // 敷り詰めの文字は先頭の keyword エントリの区間が覆うため、対になるエントリの
         // spans は空（lower の lendSelfThisTurn と同じ扱い）

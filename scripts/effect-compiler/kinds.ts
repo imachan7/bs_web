@@ -25,6 +25,8 @@ export type KindRule = {
     // 始まるときこの規則を外す（別の規則が当たるため。2つ当たったら読めなかった扱い）
     bodyPrefix?: RegExp
     bodyExcludePrefix?: RegExp
+    // 異魔神ブレイヴの【右合体時/中】【左合体時/中】専用（通常の【合体時/中】とは別扱い）
+    sideCombinedOnly?: boolean
 }
 
 // 「BPを比べ相手のスピリットだけを破壊したとき、」：手書きは trigger:onBattleWin が持つ条件で、
@@ -400,6 +402,42 @@ export const EXTENDED_KIND_RULES: KindRule[] = [
         ],
         bodyExcludePrefix: BATTLE_END_OR_WIN_PREFIX,
     },
+    {
+        id: "kind.onAttackCombinedNullLv",
+        source:
+            "BS35〜39 異魔神ブレイヴの機械集計：【右合体時/左合体時/右合体中/左合体中】『このスピリットのアタック時』（Lvなし）は {kind:\"triggered\",trigger:\"onAttack\",levels:null}＋whileCombined(\"left\"|\"right\") 1通り",
+        example: { cardId: "BS35-069", text: "【左合体時】『このスピリットのアタック時』" },
+        headers: [{ timing: null, heading: "このスピリットのアタック時", whileCombined: true }],
+        takesLevels: "null",
+        sideCombinedOnly: true,
+        outer: { kind: "triggered", trigger: "onAttack" },
+        bodyExcludePrefix: BP_WIN_PREFIX,
+    },
+    {
+        id: "kind.onAttackOrBlockCombinedNullLv",
+        source:
+            "BS35〜39 異魔神ブレイヴの機械集計：【右合体時/左合体時】『このスピリットのアタック/ブロック時』（Lvなし）は onAttack＋onBlock(eventTarget:\"ignore\",levels:null)＋whileCombined(\"left\"|\"right\") 1通り",
+        example: { cardId: "BS35-069", text: "【右合体時】『このスピリットのアタック/ブロック時』" },
+        headers: [{ timing: null, heading: "このスピリットのアタック/ブロック時", whileCombined: true }],
+        takesLevels: "null",
+        sideCombinedOnly: true,
+        outer: { kind: "triggered", trigger: "onAttack" },
+        outers: [
+            { kind: "triggered", trigger: "onAttack" },
+            { kind: "triggered", trigger: "onBlock", eventTarget: "ignore" },
+        ],
+        bodyExcludePrefix: BATTLE_END_OR_WIN_PREFIX,
+    },
+    {
+        id: "kind.stepAttackOpponentCombinedNullLv",
+        source:
+            "BS35〜39 異魔神ブレイヴの機械集計：【左合体時/右合体時】『相手のアタックステップ開始時』（Lvなし）は {kind:\"step\",step:\"attack\",turn:\"opponent\",levels:null}＋whileCombined(\"left\"|\"right\") 1通り",
+        example: { cardId: "BS38-CP05", text: "【左合体時】『相手のアタックステップ開始時』" },
+        headers: [{ timing: null, heading: "相手のアタックステップ開始時", whileCombined: true }],
+        takesLevels: "null",
+        sideCombinedOnly: true,
+        outer: { kind: "step", step: "attack", turn: "opponent" },
+    },
 ]
 
 // ---- 【バースト：条件】の行（単位G1。見出しの条件の文言 → kind:"burst" の外枠） ----
@@ -442,6 +480,34 @@ export const BURST_RULES: BurstRule[] = [
     // ・【バースト：相手による自分のスピリット破壊後】（15件）：event は ownSpiritDestroyed＋
     //   byOpponentEffectOnly:true で一致するが、subjectSide:"own" の有無が 9件対 6件に割れる
     //   （BS14-095 など9件が持つのに対し BS14-091・BS15-017・X013 など6件が持たない）
+]
+
+// BS16 以降・十二神皇編（BS35〜39）のバースト条件規則（part1160 の旧開発用検査と分離して保持）
+export const EXTENDED_BURST_RULES: BurstRule[] = [
+    {
+        id: "burst.opponentHandAdded",
+        source:
+            "全弾の機械集計：【Sバースト：相手の効果によって相手の手札が増えた後】8件中8件が {kind:\"burst\",event:\"opponentHandAdded\",byOpponentEffectOnly:true} 1通り",
+        example: { cardId: "BS36-022", text: "【Sバースト：相手の効果によって相手の手札が増えた後】" },
+        condition: "相手の効果によって相手の手札が増えた後",
+        outer: { kind: "burst", event: "opponentHandAdded", byOpponentEffectOnly: true },
+    },
+    {
+        id: "burst.opponentSpiritSummonEffectResolved",
+        source:
+            "全弾の機械集計：【Sバースト：相手の『このスピリットの召喚時』発揮後】は {kind:\"burst\",event:\"opponentSummonEffectResolved\",summonSourceTypes:[\"spirit\"]} 1通り",
+        example: { cardId: "BS37-X06", text: "【Sバースト：相手の『このスピリットの召喚時』発揮後】" },
+        condition: "相手の『このスピリットの召喚時』発揮後",
+        outer: { kind: "burst", event: "opponentSummonEffectResolved", summonSourceTypes: ["spirit"] },
+    },
+    {
+        id: "burst.opponentSpiritOrUltimateSummonEffectResolved",
+        source:
+            "全弾の機械集計：【Sバースト：相手の『このスピリット/アルティメットの召喚時』発揮後】は {kind:\"burst\",event:\"opponentSummonEffectResolved\",summonSourceTypes:[\"spirit\",\"ultimate\"]} 1通り",
+        example: { cardId: "BS38-054", text: "【Sバースト：相手の『このスピリット/アルティメットの召喚時』発揮後】" },
+        condition: "相手の『このスピリット/アルティメットの召喚時』発揮後",
+        outer: { kind: "burst", event: "opponentSummonEffectResolved", summonSourceTypes: ["spirit", "ultimate"] },
+    },
 ]
 
 // ---- 期間の見出し（単位G2。『自分のアタックステップ』など「いつ効くか」だけを決める見出し） ----
@@ -512,7 +578,7 @@ export function periodHeadingFor(heading: string): PeriodHeadingRule | null {
 
 // 【バースト：条件】の条件の文言から外枠を決める。規則が2つ当たったら null（§4.3）
 export function burstRuleFor(condition: string): BurstRule | null {
-    const hits = BURST_RULES.filter((r) => r.condition === condition)
+    const hits = [...BURST_RULES, ...EXTENDED_BURST_RULES].filter((r) => r.condition === condition)
     if (hits.length !== 1) return null
     return hits[0]!
 }
@@ -521,12 +587,15 @@ export function burstRuleFor(condition: string): BurstRule | null {
 // （§4.3「候補が2つ読めたら読めなかった」。先に書いた規則を勝たせない）。
 // body は本文（単位K『バトル中の見出し』の規則が本文の頭で当たり分けるため）。省略時は
 // 本文の頭が必要な規則（bodyPrefix）を外した、見出しだけの従来の挙動になる
-export function kindForBlock(block: Block, body?: string): KindRule | null {
+export function kindForBlock(block: Block, body?: string, isSideCombined = false): KindRule | null {
     const allRules = [...KIND_RULES, ...EXTENDED_KIND_RULES]
     const hits = allRules.filter((r) => {
         if (!r.headers.some((h) => h.timing === block.timing && h.heading === block.heading && h.whileCombined === block.whileCombined)) {
             return false
         }
+        if (r.sideCombinedOnly && !isSideCombined) return false
+        if (r.takesLevels === true && block.levels === null) return false
+        if (r.takesLevels === "null" && block.levels !== null) return false
         // 本文を見ない呼び出し（従来の表テスト）では、本文の頭が必要な規則は当たったことに
         // せず、本文の頭で除外する規則は除外しない（見出しだけの従来の挙動）
         if (r.bodyPrefix && (body === undefined || !r.bodyPrefix.test(body))) return false
@@ -534,8 +603,5 @@ export function kindForBlock(block: Block, body?: string): KindRule | null {
         return true
     })
     if (hits.length !== 1) return null
-    const rule = hits[0]!
-    if (rule.takesLevels === true && block.levels === null) return null
-    if (rule.takesLevels === "null" && block.levels !== null) return null
-    return rule
+    return hits[0]!
 }
