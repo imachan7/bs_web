@@ -714,6 +714,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `summonConditionCounterSupported`（fn）
 - `SummonAttempt`（型）
+- `countSummonsThisTurn`（fn）：このターンに召喚したカードの記録のうち、条件に合うものの数（#1812）。
 - `placeDenial`（fn）：ネクサスを場へ出す入口の禁止の問い合わせ（コストを支払わずに配置する効果が、配置の前に呼ぶ）。
 - `summonConditionIgnoreExhaustSources`（fn）：発生源を疲労させることで召喚条件を無視できる発生源（SD36-005）。条件を満たしている・条件が無いときは空
 - `summonConditionMet`（fn）：召喚条件の判定。支払いでコアが尽きて条件のスピリットが消えても、宣言時に満たしていれば召喚できる（Q487）ので、
@@ -2720,6 +2721,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/cardInstance.ts
 
 - `SummonedFrom`（型）
+- `SummonThisTurnRecord`（型）：このターンに召喚したカード1枚の記録（#1812）。場を離れても残るので、
 - `CardInstance`（型）：盤面インスタンス（可変）。data.md 6.2 に対応
 - `WaitingState`（型）：kind は「何を待っているか」。destroy・vanish（維持コア割れ）はトラッシュ、return は to の場所へ移る。
 - `DerivedDestroy`（型）：効果の中で待機に入った破壊・消滅が、効果の出口（derivedSettle）で列を集めるために持つ控え。effectId は出口で集めたら消す

@@ -1322,6 +1322,7 @@ export function viewFor(state: GameState, viewer: PlayerId): GameView {
         ...(state.lifeLostThisTurn ? { lifeLostThisTurn: state.lifeLostThisTurn } : {}),
         ...(state.spiritVanishedThisTurn ? { spiritVanishedThisTurn: state.spiritVanishedThisTurn } : {}),
         ...(state.magicIdsUsedThisTurn ? { magicIdsUsedThisTurn: state.magicIdsUsedThisTurn } : {}),
+        ...(state.summonsThisTurn ? { summonsThisTurn: state.summonsThisTurn } : {}),
         ...(state.oncePerStepMagicFreeUsed ? { oncePerStepMagicFreeUsed: [...state.oncePerStepMagicFreeUsed] } : {}),
         ...(state.keishoExcludedCardIds ? { keishoExcludedCardIds: [...state.keishoExcludedCardIds] } : {}),
         ...(state.waitingEvent !== undefined ? { waitingEvent: state.waitingEvent } : {}),

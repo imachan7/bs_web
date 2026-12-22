@@ -478,7 +478,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 }
                 if (action.noSummonEffects) {
                     // 召喚自体は起きているので「ターンの最初の召喚」の数だけ進める（BS31-091-1）
-                    countSummonThisTurn(state, owner)
+                    countSummonThisTurn(state, owner, inst)
                     log(state, `${sourceName}：『召喚時』効果は発揮されない。`)
                     return
                 }
@@ -486,14 +486,14 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 return
             }
             if (action.noSummonEffects) {
-                countSummonThisTurn(state, owner)
+                countSummonThisTurn(state, owner, inst)
                 log(state, `${sourceName}：『召喚時』効果は発揮されない。`)
                 return
             }
             // asIfDone：【転召】を発揮したものとして扱うため resolveTensho は呼ばない。
             // 召喚時効果は fireSummonTrigger のみ（fieldEvent ownSpiritSummoned は起こさない。旧revealAndSummonKeywordの挙動を踏襲）
             if (action.tensho === "asIfDone") {
-                countSummonThisTurn(state, owner)
+                countSummonThisTurn(state, owner, inst)
                 if (!state.winner) fireSummonTrigger(state, owner, inst, false, undefined, false, undefined, action.asPaidOriginalCost)
                 return
             }
@@ -512,7 +512,7 @@ const revealFinishSummonHandler: ActionHandler<"revealFinishSummon"> = (ctx, act
     const { state, owner, self } = ctx
     if (!self || state.winner) return
     if (action.noSummonEffects) {
-        countSummonThisTurn(state, owner)
+        countSummonThisTurn(state, owner, self)
         return
     }
     fireSummonSequence(state, owner, self, false, undefined, undefined, undefined, undefined, action.asPaidOriginalCost)
