@@ -47,7 +47,7 @@ import { braveCombineCandidates } from "../../../../shared/summon"
 import { placeDenial, summonDenial } from "../summonGate"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
 import { finishReviveAfterSummon, stayOnFieldRevived } from "../revive"
-import { effectiveBp, iceWallColorsOf, matchesTarget, spiritHasKeyword } from "../../../../shared/rules"
+import { effectiveBp, iceWallColorsOf, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { claimOnce, markOnceUsed } from "../oncePerTurn"
 import { currentRecordScope, newRecordScope, recordMoved, recordTargets } from "../record"
@@ -1423,6 +1423,11 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
 const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action) => {
     const { state, owner, self, sourceName, chosenCardIndex, chosenOption } = ctx
     const player = state.players[owner]
+    // 「自分のバーストは破棄されない」間は上書きセットもできない（Q17994。P16-15）
+    if (player.burstSet && ownBurstDiscardBlocked(state, owner)) {
+        log(state, `${sourceName}：${player.name}のバーストは破棄されないため、新たにセットできなかった。`)
+        return
+    }
     const from = action.from ?? "hand"
     const runThen = (): void => {
         if (action.then === undefined || state.winner) return
