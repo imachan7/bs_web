@@ -94,12 +94,12 @@ export const CONTINUOUS_RULES: ContinuousRule[] = [
     {
         id: "continuous.colorSymbolAs",
         source:
-            "開発用の弾の手書きの機械集計：見出しが Lv だけのブロックで本文が「このスピリットの色とシンボルは〇としても扱う。」の 8件（BS12-009・SD03-007・SD11-001・SD17-001・BSC05-001・BSC05-004・BSC05-007・BSC05-010）は、すべて {kind:\"colorAs\", levels:見出しのLv, colors:[〇]} の1通り",
+            "開発用の弾の手書きの機械集計：見出しが Lv だけのブロックで本文が「このスピリットの色とシンボルは〇(/〇)としても扱う。」の 8件（BS12-009・SD03-007・SD11-001・SD17-001・BSC05-001・BSC05-004・BSC05-007・BSC05-010）＋BS35-041 は、すべて {kind:\"colorAs\", levels:見出しのLv, colors:[…]} の1通り",
         example: { cardId: "SD03-007", text: "このスピリットの色とシンボルは赤としても扱う。" },
         headers: [{ timing: null, heading: null, whileCombined: false }],
         takesLevels: true,
-        body: /^このスピリットの色とシンボルは(赤|紫|緑|白|黄|青)としても扱う。$/,
-        outer: (m) => ({ kind: "colorAs", colors: [COLOR_WORDS[m[1]!]!] }),
+        body: /^このスピリットの色とシンボルは((?:赤|紫|緑|白|黄|青)(?:\/(?:赤|紫|緑|白|黄|青))*)としても扱う。$/,
+        outer: (m) => ({ kind: "colorAs", colors: m[1]!.split("/").map((c) => COLOR_WORDS[c]!) }),
     },
     {
         id: "continuous.nameAsSelf",
@@ -479,6 +479,139 @@ export const CONTINUOUS_RULES: ContinuousRule[] = [
             }
             return out
         },
+    },
+    {
+        id: "continuous.noBurstWhileBattling",
+        source:
+            "開発用（BS15-X03・BS21-X03・SD22-010 の 3件中3件）の機械集計：Lv『このスピリットのバトル時』『このアルティメットのバトル時』『このスピリットのアタック時』で「相手はバーストを発動できない。」は {kind:\"globalConstraint\", constraint:{type:\"battleLockWhileBattling\", lock:\"burst\", role:\"either\"|\"attacker\"}} の1通り",
+        example: { cardId: "BS15-X03", text: "相手はバーストを発動できない。" },
+        headers: [
+            { timing: null, heading: "このスピリットのバトル時", whileCombined: false },
+            { timing: null, heading: "このアルティメットのバトル時", whileCombined: false },
+            { timing: null, heading: "このスピリットのアタック時", whileCombined: false },
+        ],
+        takesLevels: true,
+        body: /^相手はバーストを発動できない。$/,
+        outer: (_m, block) => ({
+            kind: "globalConstraint",
+            constraint: {
+                type: "battleLockWhileBattling",
+                lock: "burst",
+                role: block.heading === "このスピリットのアタック時" ? "attacker" : "either",
+            },
+        }),
+    },
+    {
+        id: "continuous.noBurstWhileBattlingCombinedNullLv",
+        source:
+            "開発用（BS19-X07）の機械集計：【合体時】『このスピリットのバトル時』（Lv無し）で「相手はバーストを発動できない。」は {kind:\"globalConstraint\", levels:null, whileCombined:true, constraint:{type:\"battleLockWhileBattling\", lock:\"burst\", role:\"either\"}} の1通り",
+        example: { cardId: "BS19-X07", text: "相手はバーストを発動できない。" },
+        headers: [{ timing: null, heading: "このスピリットのバトル時", whileCombined: true }],
+        takesLevels: "null",
+        body: /^相手はバーストを発動できない。$/,
+        outer: () => ({
+            kind: "globalConstraint",
+            constraint: { type: "battleLockWhileBattling", lock: "burst", role: "either" },
+        }),
+    },
+    {
+        id: "continuous.noBurstAttackStep",
+        source:
+            "BS35〜39（BS38-062）の機械集計：Lv『自分のアタックステップ』で「相手はバーストを発動できない。」は {kind:\"globalConstraint\", phase:\"attack\", turn:\"own\", constraint:{type:\"noBurstActivation\"}} の1通り",
+        example: { cardId: "BS38-062", text: "相手はバーストを発動できない。" },
+        headers: [{ timing: null, heading: "自分のアタックステップ", whileCombined: false }],
+        takesLevels: true,
+        body: /^相手はバーストを発動できない。$/,
+        outer: () => ({
+            kind: "globalConstraint",
+            phase: "attack",
+            turn: "own",
+            constraint: { type: "noBurstActivation" },
+        }),
+    },
+    {
+        id: "continuous.targetKindsGrantUltimate",
+        source:
+            "BS35〜39（BS38-043・BS38-012 の 2件中2件）の機械集計：Lv だけで「系統：「…」を持つ自分の[色]のスピリットの効果で相手のスピリットを対象にするとき、相手のアルティメットも対象にできる。」は {kind:\"targetKindsGrant\", kinds:[\"ultimate\"], sourceFilter:{family, color, kinds:[\"spirit\"]}} の1通り",
+        example: { cardId: "BS38-043", text: "系統：「神皇」/「十冠」を持つ自分の青のスピリットの効果で相手のスピリットを対象にするとき、相手のアルティメットも対象にできる。" },
+        headers: [{ timing: null, heading: null, whileCombined: false }],
+        takesLevels: true,
+        body: /^系統：「([^」]+)」((?:\/「[^」]+」)*)を持つ自分の(赤|紫|緑|白|黄|青)のスピリットの効果で相手のスピリットを対象にするとき、相手のアルティメットも対象にできる。$/,
+        outer: (m) => {
+            const families = [m[1]!, ...[...m[2]!.matchAll(/「([^」]+)」/g)].map((x) => x[1]!)]
+            return {
+                kind: "targetKindsGrant",
+                kinds: ["ultimate"],
+                sourceFilter: {
+                    family: families.length === 1 ? families[0]! : families,
+                    color: COLOR_WORDS[m[3]!]!,
+                    kinds: ["spirit"],
+                },
+            }
+        },
+    },
+    {
+        id: "continuous.immuneOwnAllNexuses",
+        source:
+            "BS35〜39（BS36-XX02）の機械集計：Lv だけで「自分のネクサスすべては相手の効果を受けない。」は {kind:\"constraintGrant\", target:\"ownAllNexuses\", constraint:{type:\"immuneToEffects\", from:\"opponent\", against:[\"spirit\",\"brave\",\"magic\",\"nexus\",\"burst\",\"ultimate\"]}} の1通り",
+        example: { cardId: "BS36-XX02", text: "自分のネクサスすべては相手の効果を受けない。" },
+        headers: [{ timing: null, heading: null, whileCombined: false }],
+        takesLevels: true,
+        body: /^自分のネクサスすべては、?相手の効果を受けない。$/,
+        outer: () => ({
+            kind: "constraintGrant",
+            target: "ownAllNexuses",
+            constraint: {
+                type: "immuneToEffects",
+                from: "opponent",
+                against: ["spirit", "brave", "magic", "nexus", "burst", "ultimate"],
+            },
+        }),
+    },
+    {
+        id: "continuous.costModHandFamily",
+        source:
+            "BS35〜39（BS35-074・BS35-023 等）の機械集計：Lv だけ／『自分のメインステップ』で「自分の手札にある系統：「…」を持つ([色]の)スピリットカードを召喚するとき、そのコストを-Nする。」は {kind:\"costMod\", amount:-N, beforeReduction:true, cardType:\"spirit\", familyFilter, colorFilter?, fromHandOnly:true, side:\"own\", phaseTurn?} の1通り",
+        example: { cardId: "BS35-074", text: "自分の手札にある系統：「武竜」を持つスピリットカードを召喚するとき、そのコストを-1する。" },
+        headers: [
+            { timing: null, heading: null, whileCombined: false },
+            { timing: null, heading: "自分のメインステップ", whileCombined: false },
+        ],
+        takesLevels: true,
+        body: /^自分の手札にある系統：「([^」]+)」((?:\/「[^」]+」)*)を持つ(?:(赤|紫|緑|白|黄|青)の)?スピリットカードを召喚するとき、そのコストを-(\d+)する。$/,
+        outer: (m, block) => {
+            const families = [m[1]!, ...[...m[2]!.matchAll(/「([^」]+)」/g)].map((x) => x[1]!)]
+            const out: Record<string, unknown> = {
+                kind: "costMod",
+                amount: -Number(m[4]),
+                beforeReduction: true,
+                cardType: "spirit",
+                familyFilter: families.length === 1 ? families[0]! : families,
+                fromHandOnly: true,
+                side: "own",
+            }
+            if (m[3]) out.colorFilter = COLOR_WORDS[m[3]]!
+            if (block.heading === "自分のメインステップ") out.phaseTurn = { phase: "main", turn: "own" }
+            return out
+        },
+    },
+    {
+        id: "continuous.battleEndRefreshSelfOnce",
+        source:
+            "BS35〜39（BS35-031・BS35-041 の 2件中2件）の機械集計：Lv『このスピリットのアタック/ブロック時』で「バトル終了時、ターンに1回、このスピリットは回復する。」は {kind:\"triggered\", trigger:\"onBattleEnd\", heading:\"attackOrBlock\", optional:false, oncePerTurn:true, eventTarget:\"ignore\", action:{type:\"refresh\", target:\"self\"}} の1通り",
+        example: { cardId: "BS35-031", text: "バトル終了時、ターンに1回、このスピリットは回復する。" },
+        headers: [{ timing: null, heading: "このスピリットのアタック/ブロック時", whileCombined: false }],
+        takesLevels: true,
+        body: /^バトル終了時、ターンに1回、このスピリットは回復する。$/,
+        outer: () => ({
+            kind: "triggered",
+            trigger: "onBattleEnd",
+            heading: "attackOrBlock",
+            optional: false,
+            oncePerTurn: true,
+            eventTarget: "ignore",
+            action: { type: "refresh", target: "self" },
+        }),
     },
 ]
 

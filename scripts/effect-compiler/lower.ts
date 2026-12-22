@@ -41,14 +41,15 @@ function compileVerbBlock(
     block: Block,
     _prevBlock: Block | null,
     nextBlock: Block | null,
+    cardType: string,
     whileCombinedVal: boolean | "left" | "right" = block.whileCombined,
 ): { entries: CompileResult["entries"] } | CompileResult["unparsed"][number] {
     const text = effect.slice(block.span.start, block.span.end)
     const fail = (reason: string): CompileResult["unparsed"][number] => ({ span: block.span, text, reason })
 
-    // 直後に【連鎖】ブロックが続くとき、手書きはこのブロックの効果と連鎖の効果を1つの
-    // sequence に畳む（SD17-X01・SD13-006 など）。このブロックだけでは外枠が1通りに決まらない
-    if (nextBlock !== null && nextBlock.keywords.some((k) => k.name === "連鎖")) {
+    // 直後に【連鎖】/【六天連鎖】ブロックが続くとき、手書きはこのブロックの効果と連鎖の効果を1つの
+    // sequence に畳む（SD17-X01・SD13-006・BS34-XX02・BS35-041 など）。このブロックだけでは外枠が1通りに決まらない
+    if (nextBlock !== null && nextBlock.keywords.some((k) => k.name === "連鎖" || k.name === "六天連鎖")) {
         return fail("直後の【連鎖】ブロックと1つの効果にまとまるため、このブロックだけでは外枠が1通りに決まらない")
     }
 
@@ -73,7 +74,8 @@ function compileVerbBlock(
     }
     // 「〜したとき、〜する」の出来事（単位G2）。見出し（Lv だけ・期間の見出し）と本文の頭の
     // 言い回しの組から fieldEvent の外枠が決まり、残りの本文は1文だけ verbs で読む
-    const eventHits = fieldEventRuleHits(block, body)
+    // （fe.ownFamilySummoned はスピリット上では excludeSelf の有無が手書きで割れるためネクサス限定）
+    const eventHits = fieldEventRuleHits(block, body).filter((r) => !(r.id === "fe.ownFamilySummoned" && cardType !== "nexus"))
     if (eventHits.length > 1) return fail("出来事の言い回しの規則が2つ当たる（先に書いた規則を勝たせない）")
     if (eventHits.length === 1) return compileFieldEventBlock(block, body, eventHits[0]!, fail, whileCombinedVal)
     const rule = kindForBlock(block, body, whileCombinedVal === "left" || whileCombinedVal === "right")
@@ -466,6 +468,7 @@ function compileSingleBlock(
     block: Block,
     prevBlock: Block | null,
     nextBlock: Block | null,
+    cardType: string,
 ): { entries: CompileResult["entries"] } | CompileResult["unparsed"][number] {
     // 【Sバースト：条件】ブロック
     if (
@@ -491,12 +494,12 @@ function compileSingleBlock(
         const side: "right" | "left" = sideKws[0]!.name.startsWith("右") ? "right" : "left"
         const restKws = block.keywords.filter((k) => k !== sideKws[0])
         const effective: Block = { ...block, whileCombined: true, keywords: restKws }
-        if (restKws.length === 0) return compileVerbBlock(effect, effective, prevBlock, nextBlock, side)
+        if (restKws.length === 0) return compileVerbBlock(effect, effective, prevBlock, nextBlock, cardType, side)
         return compileKeywordBlock(effect, effective, side)
     }
 
     if (block.keywords.length === 0) {
-        return compileVerbBlock(effect, block, prevBlock, nextBlock)
+        return compileVerbBlock(effect, block, prevBlock, nextBlock, cardType)
     }
     return compileKeywordBlock(effect, block)
 }
@@ -668,7 +671,7 @@ export const compileCard: CompileCard = (card) => {
         // 単独行の【封印時】/【封印中】は直後のブロックに条件を付けてまとめてコンパイルする
         if (isStandaloneSealedBlock(card.effect, block) && i + 1 < blocks.length) {
             const next = blocks[i + 1]!
-            const compiled = compileSingleBlock(card.effect, next, block, blocks[i + 2] ?? null)
+            const compiled = compileSingleBlock(card.effect, next, block, blocks[i + 2] ?? null, card.type)
             if ("entries" in compiled) {
                 const sealed = applySealedCondition(compiled.entries, block.span)
                 if (sealed !== null) {
@@ -698,7 +701,7 @@ export const compileCard: CompileCard = (card) => {
             i++
             continue
         }
-        const compiled = compileSingleBlock(card.effect, block, blocks[i - 1] ?? null, blocks[i + 1] ?? null)
+        const compiled = compileSingleBlock(card.effect, block, blocks[i - 1] ?? null, blocks[i + 1] ?? null, card.type)
         if ("entries" in compiled) entries.push(...compiled.entries)
         else unparsed.push(compiled)
     }

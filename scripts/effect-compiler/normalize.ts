@@ -196,6 +196,16 @@ export const NORMALIZE_RULES: NormalizeRule[] = [
         },
     },
     {
+        id: "discard-burst-count-1",
+        what: "アクション discard の from:\"burst\" の count:1 は省略に等しい",
+        evidence: "server/src/logic/actions/drawDiscard.ts:380（`if (action.from === \"burst\") discardBurstOf(...)` は count を読まず常に相手のバースト1つを破棄する）",
+        apply: (e) => {
+            walkActions(e.action, (action) => {
+                if (action.type === "discard" && action.from === "burst" && action.count === 1) delete action.count
+            })
+        },
+    },
+    {
         id: "filter-family-single-element",
         what: "filter.family・filter.familyExclude の1要素の配列は文字列と同じ意味（配列＝いずれかのOR）",
         evidence: "shared/rules/keywordState.ts:424-427 matchesFamilyFilter（`Array.isArray(filter) ? filter.some(…) : spiritHasFamily(…, filter)`。1要素の配列は文字列と同じ判定になる）",

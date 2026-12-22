@@ -244,6 +244,36 @@ export const EXTENDED_FIELD_EVENT_RULES: FieldEventRule[] = [
         prefix: /^自分が《封印》したとき、/,
         outer: () => ({ event: "ownKeywordActivated", keywordActivatedFilter: "fuuin" }),
     },
+    {
+        id: "fe.ownFamilySummonedMainStep",
+        source:
+            "開発用の弾（BS08-066・BS10-090・BS10-092・BS11-061 の 4件中4件）の機械集計：『自分のメインステップ』で「系統：「…」を持つ自分のスピリットが召喚されたとき、」は {event:\"ownSpiritSummoned\", phase:\"main\", turn:\"own\", subjectFilter:{family}} の1通り",
+        example: { cardId: "BS08-066", text: "系統：「異合」を持つ自分のスピリットが召喚されたとき、ボイドからコア1個を自分のリザーブに置く。" },
+        heading: "自分のメインステップ",
+        takesLevels: true,
+        prefix: /^系統：「[^」]+」(?:\/「[^」]+」)*を持つ自分のスピリットが召喚されたとき、/,
+        outer: (m) => ({ event: "ownSpiritSummoned", phase: "main", turn: "own", subjectFilter: { family: families(m) } }),
+    },
+    {
+        id: "fe.ownFamilySummoned",
+        source:
+            "開発用（BS10-082・BS12-070・BS13-016）＋BS35〜39（BS38-RV029・BS39-RV030）の機械集計：Lv だけで「系統：「…」を持つ自分のスピリットが召喚されたとき、」は {event:\"ownSpiritSummoned\", subjectFilter:{family}} の1通り",
+        example: { cardId: "BS13-016", text: "系統：「妖蛇」を持つ自分のスピリットが召喚されたとき、自分はデッキから1枚ドローする。" },
+        heading: null,
+        takesLevels: true,
+        prefix: /^系統：「[^」]+」(?:\/「[^」]+」)*を持つ自分のスピリットが召喚されたとき、/,
+        outer: (m) => ({ event: "ownSpiritSummoned", subjectFilter: { family: families(m) } }),
+    },
+    {
+        id: "fe.ownFamilyDestroyed",
+        source:
+            "開発用（BS10-084・BS10-035・BS12-066 の 3件中3件）の機械集計：Lv だけで「系統：「…」を持つ自分のスピリットが破壊されたとき、」は {event:\"ownSpiritDestroyed\", subjectFilter:{family}} の1通り",
+        example: { cardId: "BS10-084", text: "系統：「妖蛇」を持つ自分のスピリットが破壊されたとき、自分はデッキから1枚ドローする。" },
+        heading: null,
+        takesLevels: true,
+        prefix: /^系統：「[^」]+」(?:\/「[^」]+」)*を持つ自分のスピリットが破壊されたとき、/,
+        outer: (m) => ({ event: "ownSpiritDestroyed", subjectFilter: { family: families(m) } }),
+    },
 ]
 
 // ブロックの見出しと本文の頭から、当たる規則をすべて引く（lower が2つ当たったら読めなかった

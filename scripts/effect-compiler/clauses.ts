@@ -92,6 +92,14 @@ export const EXTENDED_MID_RULES: MidRule[] = [
         link: "pay",
         stemSuffix: "置く。",
     },
+    {
+        id: "clause.pay.return",
+        source: "CONJUNCTION 早見表「AすることでB。」と同じ pay 接続の「〜戻すことで、」（BS04-104・BS13-019・BS13-053・BS14-X03 等 8件中8件）。前半は「〜戻す。」に戻す",
+        example: { cardId: "BS13-019", text: "【神速】を持つ自分のスピリット1体を手札に戻すことで、このスピリットは回復する。" },
+        mid: "戻すことで、",
+        link: "pay",
+        stemSuffix: "戻す。",
+    },
 ]
 
 export type ClauseSplit = {

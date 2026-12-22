@@ -28,6 +28,10 @@ function placeDest(rest: string, ctx: ParseContext): { to: "reserve" | "life" | 
     if (m) return { to: "life", rest: rest.slice(m[0].length) }
     m = rest.match(/^自分のネクサス1つの上に/)
     if (m) return { to: "nexus", target: "one", rest: rest.slice(m[0].length) }
+    m = rest.match(/^このネクサス(?:上|の上)?に/)
+    if (m) return { to: "nexus", target: "self", rest: rest.slice(m[0].length) }
+    m = rest.match(/^自分のネクサスに/)
+    if (m) return { to: "nexus", target: "one", rest: rest.slice(m[0].length) }
     m = rest.match(new RegExp(`^自分の(${Object.keys(COLOR_WORDS).join("|")})のスピリットに`))
     if (m) return { to: "spirit", filter: { color: COLOR_WORDS[m[1]!]! }, rest: rest.slice(m[0].length) }
     m = rest.match(/^スピリット1体の上に/)
@@ -169,7 +173,7 @@ const RULES: VerbRule[] = [
                 form = "perSpirit"
                 count = Number(m[1])
                 to = trash ? "trash" : "reserve"
-            } else if ((m = rest.match(/^のコア(\d+)個ずつを相手の(?:リザーブ|トラッシュ)に置く。$/))) {
+            } else if ((m = rest.match(/^のコア(\d+)個ずつを、?相手の(?:リザーブ|トラッシュ)に置く。$/))) {
                 form = "perSpirit"
                 count = Number(m[1])
                 to = trash ? "trash" : "reserve"

@@ -14,6 +14,7 @@ export type ConditionPhrase =
     | { opponentBurstSet: boolean } // 「相手がバーストをセットしているとき」
     | { ownLifeAtMost: number } // 「自分のライフがN以下のとき／間」
     | { ownHandAtLeast: number } // 「自分の手札がN枚以上のとき」
+    | { ownHandAtMost: number } // 「自分の手札がN枚以下のとき／間」
     | { opponentHandAtLeast: number } // 「相手の手札がN枚以上のとき」
     | { ownSpiritMatches: { color: Color } } // 「自分のフィールドに○のスピリットがいるとき」
     | { hasOwnColorSpirit: Color } // 「自分のフィールドに○のスピリットがいる間」
@@ -78,10 +79,21 @@ const RULES: Rule[] = [
 
 export const CONDITION_RULES: Rule[] = RULES
 
+// BS16 以降の追加条件規則（part1146 の BS01〜15 例チェック対象外として分離）
+export const EXTENDED_CONDITION_RULES: Rule[] = [
+    rule(
+        "cond.ownHandAtMost",
+        "EFFECT_SPEC_RULES §2.4。手書きデータの condition {ownHandAtMost:N}（BS36-053・BS35-057・BS35-083 等）",
+        { cardId: "BS36-053", text: "自分の手札が1枚以下のとき、コスト合計10まで相手のスピリット/アルティメットを好きなだけ破壊する。" },
+        /^自分の手札が(\d+)枚以下の(?:とき|間)/,
+        (m) => ({ ownHandAtMost: Number(m[1]) }),
+    ),
+]
+
 // 節の先頭の条件を読む。規則が2つ当たったら null（先に書いた規則を勝たせない。§4.3）。
 // 条件の語の直後の読点は条件の終わりの印として読み飛ばす
 export const parseCondition: PhraseParser<ConditionPhrase> = (text: string, ctx: ParseContext): Parsed<ConditionPhrase> | null => {
-    const hits = CONDITION_RULES.map((r) => ({ r, m: r.match(text, ctx) })).filter((h) => h.m !== null)
+    const hits = [...CONDITION_RULES, ...EXTENDED_CONDITION_RULES].map((r) => ({ r, m: r.match(text, ctx) })).filter((h) => h.m !== null)
     if (hits.length > 1) return null
     if (hits.length === 0) return null
     const { r, m } = hits[0]!

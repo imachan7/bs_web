@@ -60,8 +60,25 @@ const RULES: VerbRule[] = [
 
 export const DISCARD_RULES: VerbRule[] = RULES
 
+// BS16 以降の追加動詞規則（part1148 の BS01〜15 例チェック対象外として分離）
+const EXTENDED_RULES: VerbRule[] = [
+    {
+        id: "verb.discardBurst",
+        source:
+            "開発用（SD11-016・SD20-007・SD24-009）＋BS35〜39（BS38-CP01）の機械集計：「相手のバースト1つを破棄する。」は {type:\"discard\", from:\"burst\", side:\"opponent\", count:1}（count:1 は normalize の discard-burst-count-1 で省略と同一視）の1通り",
+        example: { cardId: "BS38-CP01", text: "相手のバースト1つを破棄する。" },
+        match(clause, ctx) {
+            const prefix = readPrefix(clause, ctx)
+            if (!prefix) return null
+            if (prefix.target !== null || prefix.amount !== null) return null
+            if (prefix.rest !== "相手のバースト1つを破棄する。") return null
+            return { action: { type: "discard", from: "burst", side: "opponent", count: 1 } }
+        },
+    },
+]
+
 export const parseDiscard = (clause: string, ctx: ParseContext): Parsed<EffectAction> | null => {
-    const hits = RULES.map((r) => ({ r, m: r.match(clause, ctx) })).filter((h) => h.m !== null)
+    const hits = [...RULES, ...EXTENDED_RULES].map((r) => ({ r, m: r.match(clause, ctx) })).filter((h) => h.m !== null)
     if (hits.length !== 1) return null
     return { value: hits[0]!.m!.action, rest: "", consumed: clause.length, rule: hits[0]!.r.id }
 }
