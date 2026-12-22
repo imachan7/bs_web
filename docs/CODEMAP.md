@@ -747,6 +747,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/targetFilter.ts
 
+- `KindsFilter`（型）：対象インスタンス1体が ResolvedTargetFilter の全条件を満たすかを判定する純粋な述語。
 - `filterKinds`（fn）
 - `cardHasAccel`（fn）：アクセルを持つカードか（#1514）。handActivated で cost に pay を持つ節があるものだけ。
 - `battlerKind`（fn）：バトルの相手（勝者から見た敗者／敗者から見た勝者）の種別。カードの種別で判定する（matchesTarget の kinds と同じ読み）
