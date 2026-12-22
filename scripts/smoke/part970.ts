@@ -90,11 +90,11 @@ console.log("=== 4. 支払い元の共有判定（クライアントのコア置
 {
     const s = game("case4")
     const host = put(s, VANILLA, 3)
-    assert(!sokuPayableInstanceIds(s, "p1").has(host.instanceId), "神速の支払い元の既定はリザーブのみ（フィールドのスピリットは含まれない）")
+    assert(!sokuPayableInstanceIds(s, "p1", "soku").has(host.instanceId), "神速の支払い元の既定はリザーブのみ（フィールドのスピリットは含まれない）")
     const nexus = createInstance(CHIGIRI, s.turn, 0)
     s.players.p1.field.nexuses.push(nexus)
     refreshLevelAsOverrides(s)
-    assert(sokuPayableInstanceIds(s, "p1").has(host.instanceId), "誓いの桃園Lv1があればフィールドのスピリットも支払い元になる（対照）")
+    assert(sokuPayableInstanceIds(s, "p1", "soku").has(host.instanceId), "誓いの桃園Lv1があればフィールドのスピリットも支払い元になる（対照）")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part970）")
