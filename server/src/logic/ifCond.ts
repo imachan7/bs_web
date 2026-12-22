@@ -7,7 +7,7 @@ import { countEffectCounter, findSpiritAny } from "./EffectModules"
 import { findInstanceAnywhere } from "./GameState"
 import { lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastTargetsOf } from "./record"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
-import type { Color, EffectAction } from "../type"
+import type { EffectAction, SymbolMark } from "../type"
 import { braveBothSlotsMet, combinedSpiritSymbolColors, effectiveBp, matchesTarget, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
 import { ownImajinHasTwoSpirits } from "../../../shared/rules/imajin"
 import { rensaIgnoresCondition } from "../../../shared/rules/rensa"
@@ -19,7 +19,7 @@ import { unknownCondition } from "../../../shared/unknownCondition"
 export function ifCondMet(
     ctx: ActionCtx,
     cond: Extract<EffectAction, { type: "if" }>["cond"],
-    rensaSymbolSnapshot?: Partial<Record<Color, number>>,
+    rensaSymbolSnapshot?: Partial<Record<SymbolMark, number>>,
 ): boolean {
     const { state, owner, self, srcType } = ctx
     return cond === undefined
@@ -161,7 +161,7 @@ export function ifCondMet(
           ? self !== null && typeof cond.count === "object" && "ownColorSymbols" in cond.count && rensaIgnoresCondition(state, owner, self)
               ? true // 【連鎖】の条件無視（SD11-X02【合体時】）：合体中のブレイヴが rensaIgnoreCondition を持つなら、シンボル条件を満た扱いにする
               : ((n) => (cond.atLeast === undefined || n >= cond.atLeast) && (cond.atMost === undefined || n <= cond.atMost))(
-                    typeof cond.count === "object" && "ownColorSymbols" in cond.count && cond.count.ownColorSymbols !== "ultimate" && rensaSymbolSnapshot?.[cond.count.ownColorSymbols] !== undefined
+                    typeof cond.count === "object" && "ownColorSymbols" in cond.count && rensaSymbolSnapshot?.[cond.count.ownColorSymbols] !== undefined
                         ? rensaSymbolSnapshot[cond.count.ownColorSymbols]!
                         : countEffectCounter(state, owner, self, cond.count, srcType, ctx.treatOwnLifeAs),
                 )
