@@ -1300,33 +1300,35 @@ async function init(): Promise<void> {
         ui.paying.assigned = {}
         rerender()
     })
-    // kind:"payAssistByExhaust"（BS16-021）：疲労させて肩代わりする候補のオン/オフ切り替え
-    byId("targeting-info").addEventListener("click", (e) => {
-        const btn = closestData(e, "data-shinsokuassist")
-        if (!btn || !ui.paying) return
-        const id = String(btn.dataset.shinsokuassist)
-        const list = (ui.paying.shinsokuAssistInstanceIds ??= [])
-        const at = list.indexOf(id)
-        if (at !== -1) list.splice(at, 1)
-        else {
-            if (view && payingStageNeeds(view, ui.paying).cost <= 0) {
-                const assistCard = payingCardId(view, ui.paying)
-                const cand = assistCard === undefined ? undefined : payAssistCandidates(view, view.you, { cardId: assistCard, flash: view.isFlashTiming }).find((x) => x.instanceId === id)
-                if (cand?.exactPerCost === true) return
+    // kind:"payAssistByExhaust"（BS16-021）：疲労させて肩代わりする候補のオン/オフ切り替え（PC は #targeting-info、スマホは #choice-options の支払い欄内）
+    for (const host of [byId("targeting-info"), byId("choice-options")]) {
+        host.addEventListener("click", (e) => {
+            const btn = closestData(e, "data-shinsokuassist")
+            if (!btn || !ui.paying) return
+            const id = String(btn.dataset.shinsokuassist)
+            const list = (ui.paying.shinsokuAssistInstanceIds ??= [])
+            const at = list.indexOf(id)
+            if (at !== -1) list.splice(at, 1)
+            else {
+                if (view && payingStageNeeds(view, ui.paying).cost <= 0) {
+                    const assistCard = payingCardId(view, ui.paying)
+                    const cand = assistCard === undefined ? undefined : payAssistCandidates(view, view.you, { cardId: assistCard, flash: view.isFlashTiming }).find((x) => x.instanceId === id)
+                    if (cand?.exactPerCost === true) return
+                }
+                list.push(id)
             }
-            list.push(id)
-        }
-        rerender()
-    })
-    // kind:"summonPayOff"：破壊して払ったものとして扱う個体の選択（1つだけ。もう一度押すと外す）
-    byId("targeting-info").addEventListener("click", (e) => {
-        const btn = closestData(e, "data-payoff")
-        if (!btn || !ui.paying) return
-        const id = String(btn.dataset.payoff)
-        if (ui.paying.payOffInstanceId === id) delete ui.paying.payOffInstanceId
-        else ui.paying.payOffInstanceId = id
-        rerender()
-    })
+            rerender()
+        })
+        // kind:"summonPayOff"：破壊して払ったものとして扱う個体の選択（1つだけ。もう一度押すと外す）
+        host.addEventListener("click", (e) => {
+            const btn = closestData(e, "data-payoff")
+            if (!btn || !ui.paying) return
+            const id = String(btn.dataset.payoff)
+            if (ui.paying.payOffInstanceId === id) delete ui.paying.payOffInstanceId
+            else ui.paying.payOffInstanceId = id
+            rerender()
+        })
+    }
     byId("btn-cancel-target").addEventListener("click", () => {
         ui.targeting = null
         ui.awakenTarget = null

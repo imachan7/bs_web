@@ -2805,8 +2805,6 @@ button:active {
 #choice-options .pay-nav { display: flex; flex-direction: column; gap: 6px; }
 #choice-options .pay-sub-nav { display: flex; flex-direction: row; gap: 6px; width: 100%; }
 #choice-options .pay-sub-nav > button { flex: 1 1 0; min-width: 0; }
-#choice-options .pay-tools { display: flex; flex-direction: row; gap: 6px; }
-#choice-options .pay-tools > button { flex: 1 1 0; min-width: 0; }
 #choice-options .pay-mill-deck { display: flex; flex-direction: column; gap: 4px; }
 #choice-options .pay-mill-label { font-size: 12px; color: #cbd5e1; }
 #choice-options .pay-mill-row { display: flex; flex-direction: row; gap: 6px; width: 100%; }

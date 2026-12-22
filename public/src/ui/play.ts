@@ -13,7 +13,7 @@ import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } fro
 import { blockFieldCoreTollCount, blockPayCost } from "../../../shared/block"
 import { oppReservePayAllowance } from "../../../shared/rules/oppReservePay"
 import { toggleDiscardPay, startChoicePaying, assignPayCore } from "./payInput"
-import { fillFromReserve, initStagedPay } from "./payStages"
+import { fillFromReserve, fillReserve, initStagedPay } from "./payStages"
 import { stepCoreAlloc } from "./coreAllocSheet"
 import { stepSpreadPlan } from "./coreSpreadDock"
 import { toggleOrderPick } from "./orderPick"
@@ -210,14 +210,11 @@ export function startTrashSummon(trashIndex: number): void {
         millPay: 0,
         shinsokuAssistInstanceIds: [],
     }
-    initStagedPay(view, ui.paying, { forceCostStage: true, levelChoosable: true })
+    initStagedPay(view, ui.paying, { forceCostStage: true, levelChoosable: true, empty: true })
     const needs = payingStageNeeds(view, ui.paying)
     const soulInReserve = view.players[view.you].soulCore?.zone === "reserve"
-    if (soulInReserve && needs.cost >= 1) {
-        ui.paying.useSoulCore = true
-        const normalRes = view.players[view.you].reserve - 1
-        ui.paying.costReserve = Math.min(normalRes, Math.max(0, needs.cost - 1))
-    }
+    if (soulInReserve && needs.cost >= 1) ui.paying.useSoulCore = true
+    fillReserve(view, ui.paying)
     rerender()
 }
 
@@ -457,7 +454,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     // ①（コスト段）から開く理由。リザーブだけで埋めて②から始める近道より優先する（#1489：近道が①を上書きし、
     // ソウルコアでコストを払うか選べず起導などの追加効果が出なかった）
     const startAtCostStage = altAvailable || requiresSoulCore || soulPaymentChoosable || oppReserveAllowance > 0
-    initStagedPay(view, ui.paying, { forceCostStage: startAtCostStage, levelChoosable })
+    initStagedPay(view, ui.paying, { forceCostStage: startAtCostStage, levelChoosable, empty: true })
     // ソウルコア必須のマジック（BS31-101-2）はリザーブにあれば最初から選択状態にしておき、外すと確定できなくなる
     if (requiresSoulCore && soulInReserve && cost >= 1) {
         ui.paying.useSoulCore = true
@@ -471,7 +468,9 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
         ui.paying.oppReserveCores = Math.min(oppReserveAllowance, cost, Math.max(0, cost + maintain - ownPayable))
     }
     // 自動でリザーブだけで払えるときは、最小の置き方まで埋めて②から始める（押すのは「召喚」1回。増やすなら②で足す）
-    if (chooseInSheet && !startAtCostStage && view) fillFromReserve(view, ui.paying)
+    // コア以外でも払える（手札・デッキの破棄など）ときは、先に入れておくと取り過ぎになるので空で開く
+    if (chooseInSheet && !startAtCostStage) fillFromReserve(view, ui.paying)
+    else if (!altAvailable) fillReserve(view, ui.paying)
     rerender()
 }
 

@@ -3077,7 +3077,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `coreAllocCanMove`（fn）：場のカードを押して、もう1個置けるか（置く数が残り全部に届いていなければ置ける）
 - `renderCoreAllocSheet`（fn）：open：広げているか。たたむと「置くコア n / m」と置くボタンだけになり、自分の場のカードを隠さない（スマホ。2026-11-28 ユーザー案）。
 - `stepCoreAlloc`（fn）：−／＋ を押したときの次の配分。押せない操作（合計が残り全部を超える・0未満）は今のまま返す
-- `coreAllocAnswer`（fn）：サーバーへ送る形（置き先ごとの数だけ）
+- `coreAllocAnswer`（fn）：サーバーへ送る形。場に置かなかった残りはリザーブへ（サーバーは全部置かないと断る。画面にも「残りn個はリザーブへ」と出す）
 
 ## public/src/ui/coreIcon.ts
 
@@ -3232,6 +3232,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `openEffectSummonPay`（fn）
 - `openEffectSummonScreen`（fn）：効果による召喚・配置で置く数を聞かれたら、−／＋ だけの画面でなく、手札からの召喚と同じ支払いの画面で開く
 - `summonLevelChoosable`（fn）：通常の召喚・配置：②で Lv／置く数を選べるか
+- `fillReserve`（fn）：欄を開いた時点で、リザーブの通常コアで払える分を入れておく（2026-12-23 ユーザー決定。「おまかせ」ボタンは廃止し、
 - `openBravePay`（fn）：ブレイヴを残す（BRAVE.md §6.3）・分離（§6.4）の置くコアも、召喚と同じ支払いの画面で払う（コストが無いので②だけ）。
 - `fillFromReserve`（fn）：自動でリザーブだけで払えるときに、最小の置き方までリザーブで埋めて②から始める（play.tryPlay から）
 - `onPaySoulCoreToggle`（fn）

@@ -1393,8 +1393,9 @@ export function render(view: GameView, ui: UiState): void {
                 $("targeting-info").innerHTML += `<br>` + noneBtn + costBtn + maintainBtn
             }
         }
-        // kind:"payAssistByExhaust"（BS16-021）：【神速】召喚のとき、疲労させて肩代わりする候補があれば選ばせる
-        const shinsokuCandidates = costExtras ? payingShinsokuAssistCandidates(view, ui.paying) : []
+        // kind:"payAssistByExhaust"（BS16-021）：【神速】召喚のとき、疲労させて肩代わりする候補があれば選ばせる（スマホのシート表示中は支払い欄の中に出す）
+        const showAssistInInfo = !staged || window.innerWidth > 768
+        const shinsokuCandidates = costExtras && showAssistInInfo ? payingShinsokuAssistCandidates(view, ui.paying) : []
         if (shinsokuCandidates.length > 0) {
             const remainCost = payingStageNeeds(view, ui.paying).cost
             const assistCard = payingCardId(view, ui.paying)
@@ -1418,7 +1419,7 @@ export function render(view: GameView, ui: UiState): void {
         }
         // kind:"summonPayOff"：破壊して召喚コストを払ったものとして扱える個体があれば選ばせる
         const payingCardIdNow = payingCardId(view, ui.paying)
-        const payOffOptions = payingCardIdNow === undefined || !costExtras ? [] : summonPayOffOptions(view, view.you, payingCardIdNow)
+        const payOffOptions = payingCardIdNow === undefined || !costExtras || !showAssistInInfo ? [] : summonPayOffOptions(view, view.you, payingCardIdNow)
         if (payOffOptions.length > 0) {
             const p = view.players[view.you]
             const buttons = payOffOptions
