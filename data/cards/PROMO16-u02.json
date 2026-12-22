@@ -1,0 +1,927 @@
+[
+  {
+    "cardId": "P16-14",
+    "name": "偽りの神皇ミケガミ",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "神皇",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットの召喚時』\n自分のリザーブの[ソウルコア]を自分のライフに置ける。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\n【封印時】\nLv2･Lv3『相手によるこのスピリットの破壊時』\n自分の手札にある系統：「玉帝龍」/「神皇」/「十冠」を持つスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "P16-14-e1",
+        "kind": "triggered",
+        "keyword": "fuuin",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "reserve",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "P16-14-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "P16-14-e3",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "condition": {
+          "selfDestroyedByOpponent": true,
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "summon",
+          "pay": "free",
+          "count": 1,
+          "optional": true,
+          "pick": {
+            "cardType": "spirit",
+            "family": [
+              "玉帝龍",
+              "神皇",
+              "十冠"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P16-16",
+    "name": "天魔王ゴッド・ゼクス -ロロノ型-",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 11,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "天魔王",
+      "放浪者"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 6,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットは、アタックと合体ができない。この効果は無効にされない。\nLv1･Lv2『このスピリットの召喚時』\nこのスピリット以外の自分のスピリットとネクサスすべてを破壊する。\n【六天連鎖：条件《シンボル6色》】\n自分のシンボルが6色あるとき、自分のトラッシュにある系統：「天魔王」を持つスピリットカードを、コストを支払わずに好きなだけ召喚する。",
+    "effects": [
+      {
+        "id": "P16-16-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "unnegatable": true,
+        "constraint": {
+          "type": "cantAttack"
+        }
+      },
+      {
+        "id": "P16-16-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "unnegatable": true,
+        "constraint": {
+          "type": "cantCombine"
+        }
+      },
+      {
+        "id": "P16-16-e3",
+        "kind": "triggered",
+        "keyword": "rokutenRensha",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "side": "own",
+              "all": true,
+              "count": 1,
+              "filter": {
+                "excludeSelf": true
+              }
+            },
+            {
+              "type": "destroy",
+              "side": "own",
+              "nexus": "only",
+              "all": true,
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownSymbolColors",
+                "atLeast": 6
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "trash",
+                "dest": "summon",
+                "pay": "free",
+                "count": "all",
+                "upTo": true,
+                "pick": {
+                  "cardType": "spirit",
+                  "family": "天魔王"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P16-17",
+    "name": "［聖剣の乙女］ジャコミーナ・キット",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C,P",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ/セイクリッドソーズ】\nLv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の【アブソリューツ】か【セイクリッドソーズ】を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\n召喚コストに[ソウルコア]を使用していたら、かわりに、相手のスピリット1体を手札に戻す。",
+    "team": [
+      "アブソリューツ",
+      "セイクリッドソーズ"
+    ],
+    "effects": [
+      {
+        "id": "P16-17-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "return",
+            "to": "hand",
+            "count": 1
+          },
+          "else": {
+            "type": "pay",
+            "cost": {
+              "type": "revealOpen",
+              "count": 4
+            },
+            "then": {
+              "type": "sequence",
+              "keepScope": true,
+              "actions": [
+                {
+                  "type": "moveCards",
+                  "from": "revealed",
+                  "dest": "hand",
+                  "count": 1,
+                  "pick": {
+                    "cardType": "spirit",
+                    "team": [
+                      "アブソリューツ",
+                      "セイクリッドソーズ"
+                    ]
+                  }
+                },
+                {
+                  "type": "moveCards",
+                  "from": "revealed",
+                  "count": "all",
+                  "dest": "trash"
+                }
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P16-18",
+    "name": "癸械獣スレッド・ブリッツェン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚/ブロック時』\nボイドからコア1個をこのスピリットに置く。\nLv2『自分のエンドステップ』\n系統：「機獣」を持つ自分のスピリットすべてを回復させる。",
+    "effects": [
+      {
+        "id": "P16-18-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "P16-18-e2",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        },
+        "eventTarget": "ignore"
+      },
+      {
+        "id": "P16-18-e3",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "refresh",
+          "all": true,
+          "filter": {
+            "family": "機獣"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P16-20",
+    "name": "丙の星獣スター・キャンベル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "十冠",
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "相手の効果で自分のライフが減るとき、自分の手元にあるこのスピリットカードを破棄することで、自分のライフは減らない。\nフラッシュ：\n【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\n自分のトラッシュにある[丙の星獣スター・キャンベル]以外の系統：「漂精」/「想獣」を持つスピリットカード3枚を手札に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "P16-20-e1",
+        "kind": "tegamotoLifeDamageGuard"
+      },
+      {
+        "id": "P16-20-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "yellow",
+            "yellow"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "hand",
+              "count": 3,
+              "pick": {
+                "cardType": "spirit",
+                "family": [
+                  "漂精",
+                  "想獣"
+                ],
+                "nameExcludes": "丙の星獣スター・キャンベル"
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P16-24",
+    "name": "己の爆獣ブルベロス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "十冠",
+      "爆蒼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nコスト1/2/3の相手のスピリット1体ずつを破壊する。\n《封印時》この効果で破壊したスピリット1体につき、相手のデッキを上から2枚破棄する。",
+    "effects": [
+      {
+        "id": "P16-24-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "soulCoreIn": {
+              "whose": "own",
+              "zone": "life"
+            }
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "eachFilter": [
+              {
+                "cost": {
+                  "min": 1,
+                  "max": 1
+                }
+              },
+              {
+                "cost": {
+                  "min": 2,
+                  "max": 2
+                }
+              },
+              {
+                "cost": {
+                  "min": 3,
+                  "max": 3
+                }
+              }
+            ],
+            "millPerDestroyed": 2
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "eachFilter": [
+              {
+                "cost": {
+                  "min": 1,
+                  "max": 1
+                }
+              },
+              {
+                "cost": {
+                  "min": 2,
+                  "max": 2
+                }
+              },
+              {
+                "cost": {
+                  "min": 3,
+                  "max": 3
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P16-25",
+    "name": "［夢想水華］サワエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "自分の【フレンド】でオープンされたこのスピリットカードは、コスト3としても扱う。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにあるマジックカード1枚を手札に戻すことができる。\nそうしたとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "P16-25-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "keyword": "friend",
+        "ownKeywordOnly": true,
+        "timing": "costAs",
+        "cost": 3,
+        "alsoOriginalCost": true
+      },
+      {
+        "id": "P16-25-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "cardType": "magic"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P16-26",
+    "name": "BooBooマン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "[BooBooマン]はデッキに何枚でも入れることができる。\nLv1･Lv2･Lv3【増食：コスト3】『このスピリットの召喚時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「漂精」を持つコスト3のスピリットカード1枚を、コストを支払わずに召喚できる。\n残ったカードは破棄する。",
+    "limitCount": 20,
+    "effects": [
+      {
+        "id": "P16-26-e1",
+        "kind": "deckRule",
+        "rule": "anyCopies"
+      },
+      {
+        "id": "P16-26-e2",
+        "kind": "triggered",
+        "keyword": "zoushoku",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "keyword": "zoushoku",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "pay": "free",
+              "optional": true,
+              "summonedBy": "zoushoku",
+              "pick": {
+                "cardType": "spirit",
+                "family": "漂精",
+                "cost": 3
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash",
+              "keyword": "zoushoku"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ16-16",
+    "name": "壬馬皇エグゼシュバーン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "blue"
+    ],
+    "family": [
+      "十冠",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 12,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3･Lv4『このスピリットの召喚時』\nこのターンの間、このスピリットを最高Lvとして扱う。\nLv1･Lv2･Lv3･Lv4『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。\n【封印時】\nLv2･Lv3･Lv4『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット/アルティメット1体を破壊することで、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "SJ16-16-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "level",
+              "max": true
+            }
+          ],
+          "duration": "turn",
+          "target": "self"
+        }
+      },
+      {
+        "id": "SJ16-16-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true
+        }
+      },
+      {
+        "id": "SJ16-16-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3,
+          4
+        ],
+        "optional": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": "selfBp",
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "then": {
+            "type": "lifeCrush",
+            "count": 1,
+            "dest": "reserve"
+          }
+        }
+      }
+    ]
+  }
+]

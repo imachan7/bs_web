@@ -66,6 +66,7 @@ export function triggeredConditionMet(
     // 指定先が場を離れて通常のアタックに戻った場合は directed が立たないので付かない
     if ("blockedByDirectedTarget" in cond && ctx.blockedByDirectedTarget !== true) return false
     if ("selfHasSoulCore" in cond && !selfHasSoulCore(state, src)) return false
+    if ("soulCoreIn" in cond && !soulCoreInZone(state, owner, cond.soulCoreIn)) return false
     if ("opponentNexusColorsAtLeast" in cond) {
         // 溶海竜プレシオスLv3：持ち主から見て相手フィールドのネクサスの色数（重複除く）が
         // opponentNexusColorsAtLeast 以上のときのみ発火

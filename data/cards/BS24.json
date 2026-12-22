@@ -7286,7 +7286,7 @@
    {
     "id": "BS24-090-e2",
     "kind": "fieldEvent",
-    "event": "ownLifeDamaged",
+    "event": "ownLifeLost",
     "levels": [
      2
     ],

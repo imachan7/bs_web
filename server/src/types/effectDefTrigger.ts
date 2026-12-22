@@ -96,6 +96,7 @@ export type EffectDefTrigger =
               | { selfDestroyedByOwnEffect: { sourceFamily: string | string[] } } // onDestroy 限定。sourceFamily＝発生源カードが静的に持つ系統（配列＝OR）。バトルは含まない。waiting.context を読む
               | { selfDestroyedByUltimate: true } // onDestroy 限定。破壊した側が相手のアルティメット（バトルの相手、または効果の発生源。相打ちを含む）
               | { selfDestroyedByOpponent: true } // onDestroy 限定。バトルのBP比較も含む
+              | { selfDestroyedByOpponent: true; soulCoreIn: SoulCoreZoneCond } // 同上＋【封印時】（P16-14-3）
               | { selfVanishedByOpponent: true } // onVanish 限定。相手の効果でコアが0個になった消滅のときだけ（waiting.byOpponent）
               | { ownNexusNameKindsAtLeast: { nameContains: string; count: number } } // 枚数でなく異なるカード名の種類数
               | { ownFamilyNameKindsAtLeast: { family: string; count: number } } // 指定系統の自分のスピリットの異なるカード名の種類数（F14。BSC16-X01-3）
@@ -589,6 +590,12 @@ export type EffectDefTrigger =
                 | {
                       timing: "costAs" // キーワードの条件の判定でだけ、このカードのコストを cost として扱う
                       cost: number
+                      alsoOriginalCost?: never
+                  }
+                | {
+                      timing: "costAs" // 「コストNとしても扱う」：印刷コストと cost の両方で条件に一致する（P16-25。Q18002）
+                      cost: number
+                      alsoOriginalCost: true
                   }
             ))
           | {

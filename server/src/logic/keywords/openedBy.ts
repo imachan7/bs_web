@@ -59,11 +59,11 @@ export function openedBySourceEntries(cardId: string, sourceNames: readonly stri
 // キーワードの条件（cost・costIn）の判定でだけ使う「扱うコスト」。無ければ undefined（印刷コストで判定する）。
 // A（openedBy timing:"costAs"＝カード自身の節）と B（keywordRevealCostAs＝フィールドの継続効果）を
 // 同じ関数で読む（判定を2か所に書かない）
-export function keywordRevealCost(state: GameState, cardId: string, keyword: Keyword, ctx: KeywordRevealContext): number | undefined {
+export function keywordRevealCost(state: GameState, cardId: string, keyword: Keyword, ctx: KeywordRevealContext): number | number[] | undefined {
     for (const entry of openedByEntries(state, cardId, keyword, ctx)) {
         if (entry.timing !== "costAs") continue
         noteCoverage(entry, "openedBy")
-        return entry.cost
+        return entry.alsoOriginalCost === true ? [entry.cost, getCard(cardId).cost] : entry.cost
     }
     for (const source of effectSources(state, ctx.ownerPid)) {
         const level = currentLevel(source).level
@@ -194,7 +194,8 @@ export function resolveKeywordRevealCostMod(
     const helpful = choices.find((c) => {
         const base = keywordRevealCost(state, c.cardId, keyword, revealCtx) ?? getCard(c.cardId).cost
         if (matchesPick(c.cardId, action.pick, base, ctx.sourceCardId, state, zone.pid)) return false
-        return matchesPick(c.cardId, action.pick, Math.max(0, base + c.delta), ctx.sourceCardId, state, zone.pid)
+        const shifted = Array.isArray(base) ? base.map((n) => Math.max(0, n + c.delta)) : Math.max(0, base + c.delta)
+        return matchesPick(c.cardId, action.pick, shifted, ctx.sourceCardId, state, zone.pid)
     })
     if (helpful !== undefined) {
         const deltas = applyChoice(helpful)
