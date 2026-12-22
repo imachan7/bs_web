@@ -10,6 +10,7 @@ import { coreRemovalAllowed } from "./coreGate"
 import { autoPayPlan, costPayPlan } from "../../../shared/rules/coreGate"
 export { autoPayPlan, costPayPlan }
 import { entryActive } from "../../../shared/rules/effectStop"
+import { destroyBonusSourceColorOk } from "../../../shared/rules/targetCandidates"
 import { isOpponentSpiritSuppressedDuringSummon } from "../../../shared/rules/summonSuppression"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { noteAction, noteCoverage } from "../../../shared/coverage"
@@ -443,6 +444,7 @@ function destroyBpBonusEntryMatches(
             if (!ok) return false
         }
     }
+    if (!destroyBonusSourceColorOk(effect.sourceColor, sourceInst, sourceCardId ?? state.currentEffectSource?.cardId)) return false
     if (
         effect.sourceTypes !== undefined
             ? !(effectSourceTypeMatches(effect.sourceTypes, srcType, srcType !== undefined && state.currentEffectSource?.type === srcType ? state.currentEffectSource.extraSourceTypes : undefined) && numeric)

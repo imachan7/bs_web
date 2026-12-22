@@ -7,6 +7,7 @@ import { card } from "../cardDb"
 import { checkMainTimingError } from "../magicTiming"
 import { ownHandKeyword, zoneSpiritEffectsDisabled } from "./constraints"
 import { flashHandSummonKind } from "./flashSummon"
+import { summonExhaustChoice } from "./summonExhaustChoice"
 import { activeFlashSummonFromHand, flashSummonFromHandConditionMet } from "./keywordState"
 import type { SummonMode, SummonModeDef } from "./summonMode"
 
@@ -48,6 +49,9 @@ export function summonModesFor(
     }
     if (checkMainTimingError(board, pid) !== null) return defs
     defs.push({ mode: { kind: "normal" }, label: "召喚する", payment: "normal" })
+    if (summonExhaustChoice(board, pid, cardId) !== null) {
+        defs.push({ mode: { kind: "normal", exhausted: true }, label: "疲労状態で召喚する", payment: "normal" })
+    }
     if (zone !== "hand" || zoneSpiritEffectsDisabled(board, cardId)) return defs
     if (ownHandKeyword(board, cardId, "soku")) {
         defs.push({ mode: { kind: "soku" }, label: "神速で召喚する（リザーブから払う）", payment: "reserveOnly" })
@@ -77,6 +81,9 @@ export function summonModeAvailable(
     zone: "hand" | "tegamoto" = "hand",
 ): boolean {
     return summonModesFor(board, pid, cardId, zone).some(
-        (d) => d.mode.kind === mode.kind && (d.mode.kind !== "flashSummon" || (mode.kind === "flashSummon" && d.mode.effectId === mode.effectId)),
+        (d) =>
+            d.mode.kind === mode.kind &&
+            (d.mode.kind !== "flashSummon" || (mode.kind === "flashSummon" && d.mode.effectId === mode.effectId)) &&
+            (d.mode.kind !== "normal" || (mode.kind === "normal" && d.mode.exhausted === mode.exhausted)),
     )
 }

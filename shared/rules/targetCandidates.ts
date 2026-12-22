@@ -207,6 +207,14 @@ if (inst) return { pid, inst}
 return null
 }
 
+// destroyBpThresholdBonus.sourceColor の判定（サーバー・画面の3か所が共用）。
+// 発生源の個体が分かれば今の色（colorAs 込み）、分からなければ発生源カードの色で見る
+export function destroyBonusSourceColorOk(color: Color | undefined, sourceInst: CardInstance | null | undefined, sourceCardId: string | undefined): boolean {
+    if (color === undefined) return true
+    if (sourceInst) return instHasColor(sourceInst, color)
+    return sourceCardId !== undefined && card(sourceCardId).colors.includes(color)
+}
+
 function destroyBpBonusEntryMatches(
 board: Board,
 ownerPid: PlayerId,
@@ -242,6 +250,7 @@ const ok = Array.isArray(famFilter)? famFilter.some((f) => fam.includes(f)): fam
 if (!ok) return false
 }
 }
+if (!destroyBonusSourceColorOk(effect.sourceColor, sourceInst, sourceCardId?? ctx?.effectSource?.cardId)) return false
 const extra = srcType!== undefined && ctx?.effectSource?.type === srcType? ctx.effectSource.extraSourceTypes: undefined
 if (
 effect.sourceTypes!== undefined
