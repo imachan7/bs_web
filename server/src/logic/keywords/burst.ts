@@ -19,8 +19,8 @@ import type { BurstDestroyedMember, BurstFinishOrigin, BurstOrigin, BurstEvent, 
 import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { bindEventTargets, fireFieldEventTriggers, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
-import { opponentBurstActivatedHandItems } from "../handFreeSummon"
-import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectActiveAtLevel, effectSources, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, trashCardEffectsDisabled } from "../../../../shared/rules"
+import { opponentBurstActivatedHandItems, ownBurstActivatedHandItems } from "../handFreeSummon"
+import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectActiveAtLevel, effectSources, hasGlobalConstraint, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { takeFromTrash } from "../zones/trash"
 import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { randomId } from "../../../../shared/randomId"
@@ -171,6 +171,13 @@ function tryBurstThenPay(
 ): void {
     if (state.winner) return
     const card = getCard(cardId)
+    // お互い、マジックのバースト効果でメイン/フラッシュ効果を発揮できない（BS39-018）
+    if (isMagicCard(card, "revealed", state, pid) && hasGlobalConstraint(state, "noBurstMagicThenPay")) {
+        if (thenPay !== undefined || (origin !== "handUse" && hasBurstMagicFreeEffect(state, pid))) {
+            log(state, `${card.name}：効果により、バースト効果でメイン/フラッシュ効果を発揮できない。`)
+        }
+        return
+    }
     // burstMagicFreeEffect持ちがいれば、こちらの分岐（無償選択肢つき）に委ねる（BS16-070）
     if (isMagicCard(card, "revealed", state, pid) && origin !== "handUse" && hasBurstMagicFreeEffect(state, pid)) {
         tryBurstMagicFreeOrThenPay(state, pid, cardId, thenPay, origin, drawn, colorless)
@@ -318,7 +325,7 @@ export function fireOwnBurstActivated(
             ...(viaSourceType !== undefined ? { burstActivatedByType: viaSourceType } : {}),
         },
         undefined,
-        undefined,
+        ownBurstActivatedHandItems(state, pid, getCard(cardId).colors),
         excludeInstanceIds,
     )
     // トラッシュにあるこのカードが自分のバースト発動後に手札に戻る（BSC15-003）。

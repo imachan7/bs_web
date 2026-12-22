@@ -2,7 +2,7 @@
 import type { CardInstance, Phase, PlayerId, TargetFilter, TimedRecord, WhileCombined } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped } from "./level"
+import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped, lentSideMatches } from "./level"
 import { braveBothSlotsMet } from "./imajin"
 import { activeConstraints } from "./constraints"
 import type { AuraCondition } from "../../server/src/types/auraCondition"
@@ -109,6 +109,10 @@ export function combinedGateOk(
     host?: CardInstance,
 ): boolean {
     const wc = effect.whileCombined
+    if (inst.lentImajinSide !== undefined) {
+        if (!lentSideMatches(wc, inst.lentImajinSide)) return false
+        return host === undefined || host.instanceId === inst.lentImajinHostId
+    }
     if (wc === undefined) return true
     if (wc === "left" || wc === "right") {
         if (host !== undefined && host.instanceId !== inst.instanceId) {

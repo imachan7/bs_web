@@ -98,6 +98,7 @@ export interface TargetFilter {
     sameCostAsAnyLast?: true // 直前に動いたカード群（logic/record.ts）のどれかと同じコスト（normalizeFilter が cost.in に畳む。BSC24-040-1）。記録が空なら対象なし
     maxCostAsLast?: true // 直前に動いたカードの先頭のコスト以下（sameCostAsLast の以下版）。記録が空なら対象なし
     maxCostAsOpenedTotal?: true // その【フレンド】【増食】の解決でオープンしたカードのコスト合計以下（BS36-047。Q5919）。ownKeywordResolved の発火時に bindEventAction が cost.max へ束縛する。束縛されずに normalizeFilter へ来たら対象なし（#1567）
+    maxCostAsBurstEvent?: true // 発動したバーストのカードのコスト以下（BS38-044-2。F17）。ownBurstActivated の発火時に bindEventAction が eventInfo.burstCost を cost.max へ束縛する。束縛されずに normalizeFilter へ来たら対象なし
     maxCostAsPaid?: true // 払ったスピリットの合計コスト以下（pay が払う個体の値へ置き換えてから読む。bindPaidValues）。CardPick 側も同名で読む（activateBurstIgnoringCondition の filter）
     sameColorAsPaid?: true // 払ったスピリットの色（合体中はブレイヴ込み）を1色でも共有する（pay が置き換える。CardPick 側も同名で読む）
     maxCostAsEventTarget?: true // イベント対象のコスト以下（sameCostAsEventTarget の以下版）
@@ -146,4 +147,5 @@ export interface TargetFilter {
     highestBp?: true // 候補の中で実効BPが最も高いものだけ（同値が複数なら対象選択で使い側が選ぶ。destroy の相手側プールで解決）
     highestLevel?: true // 候補の中で現在Lvが最も高いものだけ（同Lvが複数なら対象選択で使い側が選ぶ。exhaust の相手側プールで解決）
     highestCost?: true // 候補の中でコスト（合体・増減込み）が最も高いものだけ（同値が複数なら対象選択で使う側が選ぶ。destroy の相手側プールで解決。F26・BS35-X06-3）
+    lowestCost?: true // 候補の中でコスト（合体・増減込み）が最も低いものだけ（同値が複数なら対象選択で使う側が選ぶ。destroy の相手側プールで解決。F19・BS38-059-1）
 }

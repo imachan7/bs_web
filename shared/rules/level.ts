@@ -120,6 +120,12 @@ export function instIsCombined(inst: CardInstance): boolean {
     return (inst.braveRefs?.length ?? 0) > 0 || inst.braveCombined === true
 }
 
+// 手元の異魔神ブレイヴから借りた側（left／right）で効く効果か。【左合体時/右合体時】（true）はどちらを選んでも含む。
+// 【合体中】の効果も得られる（BS39-X04。Q29461）
+export function lentSideMatches(wc: WhileCombined | undefined, side: "left" | "right"): boolean {
+    return wc === true || wc === side
+}
+
 // 合体中のブレイヴのエントリは【合体時】のものだけが働く（docs/design/BRAVE.md §12 の表の #8。
 // 2026-11-02 ユーザー確認）。Lv の書かれた効果・キーワードはスピリット状態のときだけ。
 // 例外は『このブレイヴの召喚時』（kind:"triggered"＋trigger:"onSummon"）：ダイレクトブレイヴで
@@ -128,6 +134,7 @@ export function combinedBraveEntryOk(
     inst: CardInstance,
     effect: { whileCombined?: WhileCombined; kind?: string; trigger?: string },
 ): boolean {
+    if (inst.lentImajinSide !== undefined) return lentSideMatches(effect.whileCombined, inst.lentImajinSide)
     if (inst.braveCombined !== true) return true
     if (effect.whileCombined !== undefined) return true
     if (effect.kind === "triggerCounterSummon") return true // 手札で使う効果。合体中も「【トリガーカウンター】を持つ」
@@ -527,6 +534,7 @@ export function instHasColor(inst: CardInstance, color: Color): boolean {
     if (cardHasColor(card(inst.cardId), color)) return true
     if (inst.timedColors.includes(color)) return true
     if (grantedColorsOf(inst).includes(color)) return true
+    if ((inst.colorOnlyAsContinuous ?? []).includes(color)) return true
     // 合体スピリットは合体しているブレイヴの色も持つ（BRAVE §12.2。色の絞り込みはすべて合成後の色。instColors と同じ）
     return (inst.braveComposite?.colors ?? []).includes(color)
 }
@@ -540,6 +548,7 @@ export function instColors(inst: CardInstance): Color[] {
     if (ov !== undefined) return [...ov]
     const colors = new Set<Color>(card(inst.cardId).colors)
     for (const c of grantedColorsOf(inst)) colors.add(c)
+    for (const c of inst.colorOnlyAsContinuous ?? []) colors.add(c)
     // 合体しているブレイヴの色が加わり、合体スピリットは**混色扱い**になる
     // （BRAVE.md §12.2。2026-08-25 ユーザー確認）。装甲・軽減・「相手の〈色〉のスピリット」の
     // 絞り込みはすべてこの合成後の色で行う。
@@ -841,6 +850,9 @@ export function bravesOf(player: BoardPlayer, host: CardInstance): CardInstance[
 
 // ブレイヴが合体しているホスト。**異魔神ブレイヴは2体returnsする**（実体1つ・参照2本）
 export function hostsOf(player: BoardPlayer, brave: CardInstance): CardInstance[] {
+    if (brave.lentImajinHostId !== undefined) {
+        return battlers(player).filter((s) => s.instanceId === brave.lentImajinHostId)
+    }
     return battlers(player).filter((s) =>
         (s.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId),
     )

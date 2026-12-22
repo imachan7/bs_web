@@ -793,10 +793,11 @@ export function doSummon(
     // summonExtraDiscard の破棄対象も、抜く前のインデックスで確定させる
     const extraPlan = summonExtraDiscardPlan(state, pid, handIndex, card, extraDiscardHandIndices, discardHandIndices)
     const extraIds = "indices" in extraPlan ? extraPlan.indices.map((i) => player.hand[i]!) : []
+    const soulSokuFromReserve = isSoulSoku && soulCoreInReserve(player)
     const soulSokuBase = isSoulSoku ? 1 : 0
     const paidWithSoulCore = isSoulSoku || paySoulCoreFromReserve === true || paySources?.some((src) => src.includeSoulCore === true)
     const soulDiscount = !isSoulSoku ? summonSoulCoreDiscount(state, pid, card, cost - discardPaid, paidWithSoulCore === true) : 0
-    const reserveSoulUsed = isSoulSoku || paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true
+    const reserveSoulUsed = soulSokuFromReserve || paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true
     const oppPaid = summonOppReservePayAmount(state, pid, card, Math.max(0, cost - discardPaid - soulDiscount), maintain, paySources, reserveSoulUsed, oppReserveCores)
     const millPay = checkMillSummonPayable(state, pid, card, millDeckCount, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain, paySources, reserveSoulUsed)
     if (!millPay.ok) return null
@@ -846,7 +847,7 @@ export function doSummon(
         opp.trashCores += oppPaid
         log(state, `${player.name}は召喚コストのうち${oppPaid}を相手のリザーブのコアから支払い、相手のトラッシュに置いた。`)
     }
-    const { placedFromField, soulMaintain: millFallbackSoulMaintain, soulTrashed } = paySummonWithMillFallback(state, pid, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid, maintain, paySources, isSoulSoku || paySoulCoreFromReserve, millPay.fallbackPlan)
+    const { placedFromField, soulMaintain: millFallbackSoulMaintain, soulTrashed } = paySummonWithMillFallback(state, pid, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid, maintain, paySources, soulSokuFromReserve || paySoulCoreFromReserve, millPay.fallbackPlan)
     // ⚠️ 維持コアをリザーブから引くのは**場に出す時点**（placeSummonedSpirit）。
     // 手順が「コストを支払う → 転召 → 維持コアを置く → 召喚完了」なのでここでは引かない
 

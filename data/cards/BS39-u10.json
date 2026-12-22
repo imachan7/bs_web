@@ -1,0 +1,342 @@
+[
+  {
+    "cardId": "BS39-028",
+    "name": "己の整備士シールドポーラベア",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "white",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "機獣",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットは、相手の効果でフィールドから手札/デッキに戻らず、自分の手札は相手の効果を受けない。\nLv1･Lv2･Lv3『相手のアタックステップ開始時』\n相手の合体スピリット2体を指定できる。\nこのターンの間、指定されたスピリットはアタックできない。\nLv3\nこのスピリットの色とシンボルは赤としても扱う。",
+    "effects": [
+      {
+        "id": "BS39-028-e1a",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "BS39-028-e1b",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "handImmuneForPid",
+          "includeNexus": true
+        }
+      },
+      {
+        "id": "BS39-028-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "opponent",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "cantAttack"
+            }
+          ],
+          "duration": "turn",
+          "count": 2,
+          "filter": {
+            "combined": true
+          }
+        }
+      },
+      {
+        "id": "BS39-028-e3",
+        "kind": "colorAs",
+        "levels": [
+          3
+        ],
+        "colors": [
+          "red"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-029",
+    "name": "丁の駆逐獣艦デストリックス",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手のアタックステップ』\n系統：「機獣」を持つ自分のスピリットがブロックしたとき、そのスピリットを回復させる。\nLv2･Lv3【超装甲：赤/緑】\nこのスピリットは、相手の赤/緑のスピリット/アルティメット/ネクサス/マジックの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS39-029-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDeclaredBlock",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "subjectFilter": {
+          "family": "機獣"
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      },
+      {
+        "id": "BS39-029-e2",
+        "kind": "keyword",
+        "keyword": "superArmor",
+        "levels": [
+          2,
+          3
+        ],
+        "colors": [
+          "red",
+          "green"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV013",
+    "name": "衛星ロボ テレスコード",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\nお互い、シンボル2つ以上のスピリット/アルティメットは、ターンに1回しかアタックできない。\nLv2･Lv3【超装甲：紫/緑】\nこのスピリットは、相手の紫/緑のスピリット/アルティメット/ネクサス/マジックの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS39-RV013-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "both",
+        "constraint": {
+          "type": "attackOncePerTurnBySymbolCount",
+          "symbolCount": 2,
+          "compare": "atLeast",
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        }
+      },
+      {
+        "id": "BS39-RV013-e2",
+        "kind": "keyword",
+        "keyword": "superArmor",
+        "levels": [
+          2,
+          3
+        ],
+        "colors": [
+          "purple",
+          "green"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-X04",
+    "name": "己械王ブライオン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "機人",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【超装甲：可変】\nこのスピリットは、このスピリットの色の相手のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\nLv1･Lv2･Lv3\nこのスピリットは自分の手元にあるブレイヴカードの色すべてを得る。\n【合体時】Lv2･Lv3『このスピリットのアタック時』\n自分の手元にある系統：「異魔神」を持つブレイヴカードすべてのシンボルと、【左合体時】効果すべてか、【右合体時】効果すべてを得る。",
+    "effects": [
+      {
+        "id": "BS39-X04-e1",
+        "kind": "keyword",
+        "keyword": "superArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colorsFrom": "selfColors"
+      },
+      {
+        "id": "BS39-X04-e2",
+        "kind": "colorFromTegamotoBraves",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS39-X04-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "gainTegamotoImajinSide"
+        }
+      }
+    ]
+  }
+]

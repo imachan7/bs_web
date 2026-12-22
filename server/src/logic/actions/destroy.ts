@@ -221,11 +221,17 @@ function fixedCount(a: DestroyAction, count: number, append = false): DestroyAct
     return { ...rest, count, countPerOpponentTrashMagicColors: false, ...(append ? { recordAppend: true } : {}) }
 }
 
-// addBpSymbolsToSelf（SJ15-09-1）：破壊する個体の破壊した時点の実効BPとシンボルの内訳を、
+// addToSelf（SJ15-09-1・BS39-014-2）：破壊する個体の破壊した時点の実効BP・シンボルの内訳を、
 // 破壊バッチの after 引数へ載せて運ぶ。実際に破壊できたときだけ removal の後処理が self へ追加する
-function addBpSymbolsAfter(ctx: ActionCtx, action: DestroyAction, targetPid: PlayerId, target: CardInstance) {
-    if (!action.addBpSymbolsToSelf || !ctx.self) return {}
-    return { addBpSymbols: { bp: effectiveBp(ctx.state, targetPid, target), symbols: instanceSymbolMarks(target), selfInstanceId: ctx.self.instanceId } }
+function addToSelfAfter(ctx: ActionCtx, action: DestroyAction, targetPid: PlayerId, target: CardInstance) {
+    if (!ctx.self || !action.addToSelf) return {}
+    return {
+        addToSelf: {
+            ...(action.addToSelf === "bpAndSymbols" ? { bp: effectiveBp(ctx.state, targetPid, target) } : {}),
+            symbols: instanceSymbolMarks(target),
+            selfInstanceId: ctx.self.instanceId,
+        },
+    }
 }
 
 const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void => {
@@ -243,6 +249,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         ...(action.braveCantRemain ? { braveCantRemain: true as const } : {}),
         ...(action.forbidOpponentDestroyBurst ? { forbidOpponentDestroyBurst: true as const } : {}),
         ...(action.destroyRedirect ? { destroyRedirect: action.destroyRedirect } : {}),
+        ...(action.remainRestedIfFilter ? { remainRestedIfFilter: action.remainRestedIfFilter } : {}),
         ...(action.ifBraveRemained ? { braveRemainedAction: { actorPid: owner, action: action.ifBraveRemained, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}) } } : {}),
     }
     const marked = Object.keys(marks).length > 0
@@ -373,14 +380,15 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                 filter.minBp = highest
             }
         }
-        // highestCost（F26。BS35-X06-3「最もコストの高い相手のスピリット1体を破壊する」）：候補の扱われている
-        // コスト（合体ブレイヴ・増減・alsoCost 込み）の最大値を cost:{ min, max } へ解決する。
-        // 同値が複数残れば候補全員が一致するので、対話時は対象選択に回る
-        if (filter !== SELF_REQUIRED && action.filter?.highestCost) {
+        // highestCost／lowestCost（「最もコストの高い／低い相手のスピリット1体を破壊する」。BS35-X06-3・BS38-059-1）：
+        // 候補の扱われているコスト（合体ブレイヴ・増減・alsoCost 込み）の最大値・最小値を cost:{ min, max } へ解決する。
+        // 同値が複数残れば候補全員が一致するので、対話時は対象選択に回る（Q19465）
+        if (filter !== SELF_REQUIRED && (action.filter?.highestCost || action.filter?.lowestCost)) {
             const pool = pickEnemyCandidates(state, opp, Infinity, (s) => !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
             if (pool.length > 0) {
-                const highest = pool.reduce((m, s) => Math.max(m, ...instAllCosts(s)), -1)
-                filter.cost = { ...(filter.cost ?? {}), min: highest, max: highest }
+                const costs = pool.flatMap(instAllCosts)
+                const edge = action.filter.highestCost ? Math.max(...costs) : Math.min(...costs)
+                filter.cost = { ...(filter.cost ?? {}), min: edge, max: edge }
             }
         }
         if (filter === SELF_REQUIRED) {
@@ -438,7 +446,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
             }
             // drawPerDestroyed（BS11-006）は「実際に破壊できた数」を数える必要があるので、
             // 数え方と中断の扱いを持っている destroyTargetsBatch を通す
-            if (action.drawPerDestroyed || action.millPerDestroyed || action.thenDrawFixed || action.addBpSymbolsToSelf) {
+            if (action.drawPerDestroyed || action.millPerDestroyed || action.thenDrawFixed || action.addToSelf) {
                 destroyTargetsBatch(
                     state,
                     owner,
@@ -448,7 +456,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                         ...(action.drawPerDestroyed ? { drawPerDestroyed: action.drawPerDestroyed } : {}),
                         ...(action.millPerDestroyed ? { millPerDestroyed: action.millPerDestroyed } : {}),
                         ...(action.thenDrawFixed ? { thenDrawFixed: action.thenDrawFixed } : {}),
-                        ...addBpSymbolsAfter(ctx, action, found.pid, found.inst),
+                        ...addToSelfAfter(ctx, action, found.pid, found.inst),
                         ...(self ? { selfInstanceId: self.instanceId } : {}),
                     },
                 )
@@ -563,7 +571,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                 ...(action.drawPerDestroyed ? { drawPerDestroyed: action.drawPerDestroyed } : {}),
                 ...(action.millPerDestroyed ? { millPerDestroyed: action.millPerDestroyed } : {}),
                 ...(action.thenDrawFixed ? { thenDrawFixed: action.thenDrawFixed } : {}),
-                ...(passed.length === 1 ? addBpSymbolsAfter(ctx, action, findSpiritAny(state, passed[0]!)!.pid, findSpiritAny(state, passed[0]!)!.inst) : {}),
+                ...(passed.length === 1 ? addToSelfAfter(ctx, action, findSpiritAny(state, passed[0]!)!.pid, findSpiritAny(state, passed[0]!)!.inst) : {}),
                 ...(self ? { selfInstanceId: self.instanceId } : {}),
             },
         )

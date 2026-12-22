@@ -2,7 +2,7 @@
 import type { CardInstance, PlayerId, ResolvedTargetFilter, TargetFilter, WhileCombined } from "../../server/src/type"
 import type { Board, BoardPlayer } from "../board"
 import { card } from "../cardDb"
-import { battlers, bravesOf, hostsOf, matchingImajinSlots } from "./level"
+import { battlers, bravesOf, hostsOf, matchingImajinSlots, lentSideMatches } from "./level"
 import { activeConstraints } from "./constraints"
 import { matchesTarget } from "./targetFilter"
 
@@ -47,6 +47,10 @@ export function hostsForWhileCombined(
     brave: CardInstance,
     wc: WhileCombined | undefined,
 ): CardInstance[] {
+    if (brave.lentImajinSide !== undefined) {
+        if (!lentSideMatches(wc, brave.lentImajinSide)) return []
+        return battlers(player).filter((s) => s.instanceId === brave.lentImajinHostId)
+    }
     if (wc === "left" || wc === "right") {
         return battlers(player).filter((s) =>
             (s.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId && r.slot === wc),

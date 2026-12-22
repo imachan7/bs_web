@@ -35,6 +35,7 @@ const GATE_KINDS = new Set([
     "trashReturnOnShoraiSummon", // keywords/shorai.ts が「コア1個をトラッシュに置いて手札に戻すか」を必ず聞く（コアが置けなければ聞かない）
     "handDrawStepBonus", // stepTriggers.ts が pay（手札のこのカードの破棄）で解決するので、払うかの確認を必ず通る
     "tegamotoLifeDamageGuard", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS37-049・055・CP03）
+    "beforeOwnLifeDamagedFromHand", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS38-073）
     "lifeDamageDeckMillGuard", // tegamotoLifeGuard.ts がデッキ枚数不足なら聞かず、払えるときだけ確認を必ず出し、断れる（BS35-X04）
     "keywordRevealCostMod", // openedBy.ts（resolveKeywordRevealCostMod）がソウルコアありのときだけ対話で確認を必ず出し、断れる（BSC28-051）
 ])
@@ -93,6 +94,8 @@ function countGates(node: unknown): number {
         if (obj["kind"] === "summonConditionIgnore" && obj["exhaustSelf"] === true) n++
         // freeSummonFromHand の returnAttackerAsCost（BS34-XX02-1）は確認待ちで断れる
         if (obj["kind"] === "freeSummonFromHand" && obj["returnAttackerAsCost"] === true) n++
+        // trashReturnAtStep の then（BS39-073-1）は stepTriggers.ts が pay（手札に戻すのをコスト、then を効果）で解決する
+        if (obj["kind"] === "trashReturnAtStep" && obj["then"] !== undefined) n++
     }
     if (typeof obj["keyword"] === "string" && GATE_KEYWORDS.has(obj["keyword"])) n++
     for (const k of GATE_PARAMS) if (obj[k] !== undefined) n++

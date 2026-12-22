@@ -36,7 +36,7 @@ import {
 import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isImajinBrave, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostsOf, imajinFreeSlots, hostAvailableImajinSlots, matchingImajinSlots, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk, canSwapImajinSlot } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
-import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashHandSummonKind, flashSummonPayableInstanceIds, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
+import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashHandSummonKind, flashSummonPayableInstanceIds, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { summonModeAvailable, type SummonMode } from "../../../shared/rules/summonModes"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, detachBraveDenial, isSummonableCardType } from "../../../shared/summon"
@@ -297,10 +297,11 @@ export function validateSummon(
     const isSoku = mode.kind === "soku"
     const isSoulSoku = mode.kind === "soulSoku"
     const isFlashFree = isFlashFreeSummon(state, pid, cardId, flashZone)
-    // メインで神速・神速封印を選んだら、支払いはリザーブだけに固定する（Q5396・Q16828）
+    // メインで神速・神速封印を選んだら、支払いはリザーブだけに固定する（Q5396・Q16828。sokuPaySourceGrant 例外可）
     if (!state.isFlashTiming && (mode.kind === "soku" || mode.kind === "flashSummon")) {
+        const allowedIds = mainStepReservePayableIds(state, pid, mode.kind, cardId)
         if (
-            (paySources?.some((src) => src.count > 0) ?? false) ||
+            (paySources?.some((src) => src.count > 0 && !allowedIds.has(src.instanceId)) ?? false) ||
             altSummonNexusInstanceIds !== undefined ||
             payOffInstanceId !== undefined ||
             (discardHandIndices?.length ?? 0) > 0 ||
@@ -336,11 +337,10 @@ export function validateSummon(
     const denial = summonDenial(state, { pid, cardId, from: "hand", cause: "normal", ...(isFlashFree ? {} : { paid: true as const }), braveTargetInstanceId, ...(flashSummon ? { flash: true as const } : {}) })
     if (denial) return denial
 
+    const soulSokuFromReserve = isSoulSoku && soulCoreInReserve(player)
     if (isSoulSoku) {
-        if (!soulCoreInReserve(player)) return "【ソウル神速】にはリザーブに[ソウルコア]が必要です"
-        if (placeSoulCoreFromReserve === true || paySources?.some((s) => s.soulCoreToMaintain === true)) {
-            return "[ソウルコア]をコストと維持コアの両方に使うことはできません"
-        }
+        const soulSokuErr = soulSokuPayError(state, pid, paySources, placeSoulCoreFromReserve)
+        if (soulSokuErr) return soulSokuErr
     }
 
     // 【神速】／flashSummonFromHand(reserveOnly) 召喚の支払い制限：基礎ルールではリザーブからのみ。
@@ -465,8 +465,8 @@ export function validateSummon(
         })
         if (soulError) return soulError
     }
-    // 【ソウル神速】は余分（COST_MODEL §11）のみフィールドのコアから払える。召喚コスト（ソウルコア1個）と上に置くコアはリザーブ限定
-    if (isSoulSoku && paySourcesTotal(paySources) > cost) {
+    // 【ソウル神速】は余分（COST_MODEL §11）のみ通常フィールドから払える（shinsokuName リザーブ扱い個体は例外可・Q22778）
+    if (isSoulSoku && soulSokuNonAliasFieldPay(state, pid, paySources) > cost) {
         return cost === 0
             ? "【ソウル神速】は、コストと上に置くコアをリザーブから支払う必要があります"
             : "【ソウル神速】で上に置くコアはリザーブから支払う必要があります"
@@ -553,7 +553,7 @@ export function validateSummon(
     const remainingCostForOpp = Math.max(0, cost - discardPaid - soulDiscount)
     const oppReserveError = validateSummonOppReserve(state, pid, card, remainingCostForOpp, oppReserveCores)
     if (oppReserveError) return oppReserveError
-    const reserveSoulUsed = isSoulSoku || paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true
+    const reserveSoulUsed = soulSokuFromReserve || paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true
     const oppPaid = summonOppReservePayAmount(state, pid, card, remainingCostForOpp, maintain, paySources, reserveSoulUsed, oppReserveCores)
     const payError = validatePaySources(state, pid, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain, paySources, reserveSoulUsed)
     if (payError) {

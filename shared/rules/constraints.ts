@@ -1,44 +1,25 @@
 // 制約・免疫・期間つき効果の読み取り（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 import { cardIsType } from "./magicAs"
 import { countNexusesWeighted } from "./nexusCount"
-import { noteCoverage, noteGrantedFrom, noteKeyword } from "../coverage"
+import { noteCoverage } from "../coverage"
 import { isOpponentSpiritSuppressedDuringSummon } from "./summonSuppression"
 
-import type {
-    ConstraintDef,
-    EffectDef,
-    PlayerRuleDef,
-    GlobalConstraintDef,
-    CardData,
-    CardInstance,
-    CardType,
-    ImmuneSource,
-    Color,
-    BurstEvent,
-    FieldEvent,
-    Keyword,
-    PlayerId,
-    SymbolMark,
-    TimedContent,
-    TimedRecord,
-    TriggerEvent,
-    ResolvedTargetFilter,
-} from "../../server/src/type"
+import type { ConstraintDef, EffectDef, PlayerRuleDef, GlobalConstraintDef, CardData, CardInstance, CardType, Color, BurstEvent, Keyword, PlayerId, SymbolMark, TimedContent, TimedRecord, TriggerEvent, ResolvedTargetFilter } from "../../server/src/type"
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { isEndStepLocked } from "./endStepLock"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined, isImajinBrave } from "./imajin"
-import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, keywordGrantTargetMatches } from "./keywordState"
-import { hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
+import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
+import { hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan } from "./handImmunity"
 import { immunityGrantConditionMet } from "./immunityCondition"
 import { rensaIgnoresCondition } from "./rensa"
 import { boardResistanceAgainst, continuousEffectReaches, hasUntargetableConstraint } from "./resistance"
 import { isWaiting } from "./waiting"
-import { handSizeOf, instanceSymbolCount } from "./symbols"
+import { handSizeOf } from "./symbols"
 import { ownFieldSymbolColors } from "../cost"
 import { cardNameContains, instMatchesCostFilter, matchesTarget, resolveSelfRelative } from "./targetFilter"
 import { lifeGuardBounds } from "./lifeGuard"
@@ -500,84 +481,6 @@ export function braveBpBonusZeroFor(board: Board, hostPid: PlayerId): boolean {
                 if (effect.whileOwnBurstSet === true && !board.players[pid].burstSet) continue
                 noteCoverage(effect, "globalConstraint")
                 return true
-            }
-        }
-    }
-    return false
-}
-
-// 器AQ：globalConstraint "attackOncePerTurnBySymbolCount"（BS13-068遥かなる衛星砲）。
-// instのシンボル数と一致する制約が両陣営どちらかのfieldにあり、かつinstが既にこのターンアタック済みなら true
-// （RuleValidator.validateAttackが2回目以降のアタック宣言を拒否する）
-export function attackOncePerTurnLimitApplies(board: Board, inst: CardInstance): boolean {
-    if (!inst.attackedThisTurn) return false
-    const count = instanceSymbolCount(inst)
-    for (const pid of ["p1", "p2"] as PlayerId[]) {
-        for (const source of effectSources(board, pid)) {
-            const level = currentLevel(source).level
-            for (const effect of card(source.cardId).effects) {
-                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "attackOncePerTurnBySymbolCount") continue
-                if (!entryActive(board, pid, source, effect, level)) continue
-                if (effect.constraint.symbolCount === count) return true
-            }
-        }
-    }
-    return false
-}
-
-// attackOncePerTurnLimitAppliesのコスト版（BS14-088青玉の巨大迷宮）。
-// instのコストがmaxCost以下の制約が両陣営どちらかのfieldにあり、かつinstが既にこのターンアタック済みならtrue
-export function attackOncePerTurnByCostLimitApplies(board: Board, inst: CardInstance): boolean {
-    if (!inst.attackedThisTurn) return false
-    for (const pid of ["p1", "p2"] as PlayerId[]) {
-        for (const source of effectSources(board, pid)) {
-            const level = currentLevel(source).level
-            for (const effect of card(source.cardId).effects) {
-                if (effect.kind !== "globalConstraint") continue
-                const constraint = effect.constraint
-                if (constraint.type !== "attackOncePerTurnByCost") continue
-                if (!entryActive(board, pid, source, effect, level)) continue
-                if (instAllCosts(inst).some((cost) => cost <= constraint.maxCost)) return true
-            }
-        }
-    }
-    return false
-}
-
-// attackOncePerTurnByCostLimitApplies の「合計」版（26RBS02-085）。attackerPid のコストがmaxCost以下のスピリットが
-// すでにこのターンにアタックしていれば、同じ区分のスピリットはもうアタックできない。
-// 制約の発生源は両陣営どちらでもよく、条件（自分のネクサスすべてが系統〜）は発生源の持ち主で判定する
-export function attackTotalOncePerTurnLimitApplies(board: Board, attackerPid: PlayerId, inst: CardInstance): boolean {
-    const used = board.players[attackerPid].minAttackCostThisTurn
-    if (used === undefined) return false
-    const costs = instAllCosts(inst)
-    for (const pid of ["p1", "p2"] as PlayerId[]) {
-        for (const source of effectSources(board, pid)) {
-            const level = currentLevel(source).level
-            for (const effect of card(source.cardId).effects) {
-                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "attackOncePerTurnTotalByCost") continue
-                const maxCost = effect.constraint.maxCost
-                if (!entryActive(board, pid, source, effect, level)) continue
-                if (used <= maxCost && costs.some((c) => c <= maxCost)) return true
-            }
-        }
-    }
-    return false
-}
-
-// attackTotalOncePerTurnLimitApplies のシンボル数版（EX13-04）。シンボル minSymbols 以上のスピリットがすでにアタックしていれば、同じ区分のスピリットはもうアタックできない
-export function attackTotalBySymbolLimitApplies(board: Board, attackerPid: PlayerId, inst: CardInstance): boolean {
-    const used = board.players[attackerPid].maxAttackSymbolsThisTurn
-    if (used === undefined) return false
-    const count = instanceSymbolCount(inst)
-    for (const pid of ["p1", "p2"] as PlayerId[]) {
-        for (const source of effectSources(board, pid)) {
-            const level = currentLevel(source).level
-            for (const effect of card(source.cardId).effects) {
-                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "attackOncePerTurnTotalBySymbolCount") continue
-                const min = effect.constraint.minSymbols
-                if (!entryActive(board, pid, source, effect, level)) continue
-                if (used >= min && count >= min) return true
             }
         }
     }
@@ -1236,6 +1139,7 @@ export function noReductionBySummonCost(board: Board, staticCost: number, summon
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "noReductionBySummonCost") continue
+                if (cardData !== undefined && !effect.constraint.cardTypes.includes(cardData.type)) continue
                 if (!entryActive(board, pid, source, effect, level)) continue
                 if (effect.constraint.side === "opponent" && summonerPid === pid) continue
                 if (staticCost <= effect.constraint.maxCost) return true

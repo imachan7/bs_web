@@ -298,7 +298,9 @@ export function fireTrigger(
         if (effect.turn === "own" && owner !== state.turnPlayer) return false
         if (effect.turn === "opponent" && owner === state.turnPlayer) return false
         // 「この効果はターンに1回しか使えない」（発生源1体につき。BS11-032 天王神獣スレイ・ウラノス）
-        if (effect.oncePerTurn === true && isOnceUsed(state, owner, src, effect, "triggeredUsedTurn")) return false
+        // バトル中だけ手元から借りた異魔神ブレイヴのターン1回は、借り先ホスト（selfInstance）で共有する（BS39-X04 Q6293）
+        const onceTarget = src.lentImajinHostId !== undefined ? selfInstance : src
+        if (effect.oncePerTurn === true && isOnceUsed(state, owner, onceTarget, effect, "triggeredUsedTurn")) return false
         // 〔ゲームに1回：同名〕（BS24-X01）。プレイヤーごとに、同じカード名で2回目以降は発揮しない
         if (effect.oncePerGameByName === true && (state.players[owner].usedOncePerGameNames ?? []).includes(getCard(src.cardId).name)) return false
         // 「BPを比べ相手のスピリットだけを破壊したとき／に破壊されたとき」の既定（ULTIMATE_PLAN B1）：
@@ -370,7 +372,10 @@ export function fireTrigger(
     if (event === "onAttack" || (event === "onBlock" && (rewrites.attackToBlock || rewrites.combinedAttackToBlock))) delete selfInstance.combinedAttackRepeated
     const entries: { effect: EffectDef; src: CardInstance }[] = [
         ...card.effects.map((e) => ({ effect: bindEntry(e, selfInstance), src: selfInstance })),
-        ...(asCard !== undefined ? [] : bravesOf(state.players[owner], selfInstance)).flatMap((b) =>
+        ...(asCard !== undefined ? [] : [
+            ...bravesOf(state.players[owner], selfInstance),
+            ...state.players[owner].battleVirtualInstances.filter((b) => b.lentImajinHostId === selfInstance.instanceId),
+        ]).flatMap((b) =>
             getCard(b.cardId).effects.map((e) => ({ effect: bindEntry(wrapWithRepeat(state, owner, selfInstance, b, e), b), src: b })),
         ),
         // このバトルの間与えられた別カードのエントリ（イリテバンが借りた結果連動型）。「このスピリット」は借りた側（#505）
@@ -399,8 +404,9 @@ export function fireTrigger(
         // ターン1回の消費は**発揮する直前**に記録する（解決中に中断が入っても再発揮させない）。
         // 実際には発揮しなかったとき（コストを払えず不発／確認を断った）は下で巻き戻す
         // （RULES_BATSPI_WIKI.md。2026-09-16 ユーザー確定）
+        const onceTarget = entry.src.lentImajinHostId !== undefined ? selfInstance : entry.src
         if (effect.oncePerTurn === true) {
-            markOnceUsed(state, owner, entry.src, effect, "triggeredUsedTurn")
+            markOnceUsed(state, owner, onceTarget, effect, "triggeredUsedTurn")
             delete state.effectFizzled
         }
         // 〔ゲームに1回：同名〕の消費も発揮する直前に記録する（巻き戻しは oncePerTurn と同じ条件で）
@@ -423,20 +429,20 @@ export function fireTrigger(
                     `${getCard(entry.src.cardId).name}の効果を発動しますか？`,
                     actOf(effect.action),
                     selfInstance,
-                    effect.oncePerTurn === true ? { instanceId: entry.src.instanceId, effectId: effect.id } : undefined,
+                    effect.oncePerTurn === true ? { instanceId: onceTarget.instanceId, effectId: effect.id } : undefined,
                     // 発生源のカードはエントリの持ち主（合体中のブレイヴならブレイヴ。self はホストのまま。#1099）
                     { targetInstanceId: effect.eventTarget === "ignore" ? undefined : targetInstanceId, sourceCardId: entry.src.cardId, sourceInstanceId: entry.src.instanceId, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}) },
                 )
             } else {
                 // 中の pay が確認で止まると、下の effectFizzled による巻き戻しは再開前に通り過ぎる。断った／不発のときに戻せるよう pay に渡す
                 const raw = actOf(effect.action)
-                const action = effect.oncePerTurn === true ? markPays(raw, { onceRevert: { instanceId: entry.src.instanceId, effectId: effect.id } }) : raw
+                const action = effect.oncePerTurn === true ? markPays(raw, { onceRevert: { instanceId: onceTarget.instanceId, effectId: effect.id } }) : raw
                 // self はホストでも発生源はエントリの持ち主（合体中ブレイヴならブレイヴ。通知・名前は発生源で出す。#1113）
                 resolveAction(state, owner, selfInstance, action, effect.eventTarget === "ignore" ? undefined : targetInstanceId, undefined, undefined, undefined, undefined, entry.src.cardId, undefined, undefined, entry.src.instanceId, undefined, paidWithSoulCore, soulCoreAtLeave)
             }
         // コストを払えないなどで何も起きなかったら、「ターンに1回」の消費を戻す
         if (effect.oncePerTurn === true && state.effectFizzled) {
-            revertOncePerTurn(state, entry.src, effect.id)
+            revertOncePerTurn(state, onceTarget, effect.id)
             delete state.effectFizzled
         }
         if (effect.oncePerGameByName === true && state.effectFizzled) {
@@ -451,8 +457,9 @@ export function fireTrigger(
     // 「ターンに1回」はフレームを作る時点で消費済みにする（run 経由の markOnceUsed は冪等。断った／不発なら pay の onceRevert が戻す）
     const entryFrame = (entry: { effect: EffectDef; src: CardInstance }): ResumeFrame => {
         const effect = entry.effect as Extract<EffectDef, { kind: "triggered" }>
+        const onceTarget = entry.src.lentImajinHostId !== undefined ? selfInstance : entry.src
         markOpponentLeaveFired(effect)
-        if (effect.oncePerTurn === true) markOnceUsed(state, owner, entry.src, effect, "triggeredUsedTurn")
+        if (effect.oncePerTurn === true) markOnceUsed(state, owner, onceTarget, effect, "triggeredUsedTurn")
         if (effect.oncePerGameByName === true) {
             const name = getCard(entry.src.cardId).name
             const names = state.players[owner].usedOncePerGameNames ?? []
@@ -464,7 +471,7 @@ export function fireTrigger(
         return {
             kind: "action",
             selfInstanceId: selfInstance.instanceId,
-            action: effect.oncePerTurn === true ? markPays(raw, { onceRevert: { instanceId: entry.src.instanceId, effectId: effect.id } }) : raw,
+            action: effect.oncePerTurn === true ? markPays(raw, { onceRevert: { instanceId: onceTarget.instanceId, effectId: effect.id } }) : raw,
             actorPid: owner,
             ...frameWaitingEvent(related, selfInstance),
             ...(startedDestroyWaiting ? { requiresPendingDestructionOf: selfInstance.instanceId } : {}),

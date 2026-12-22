@@ -8,6 +8,7 @@ import { useMagicCardHandler } from "../magic/effectUse"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../handFreeSummon"
 import { handSwapWithFieldInternalHandler } from "../handSwap"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
+import { handLifeGuardThenPayHandler } from "../tegamotoLifeGuard"
 import battleFlow from "./battleFlow"
 import consecutiveAttack from "./consecutiveAttack"
 import braveActions from "./braveActions"
@@ -71,6 +72,7 @@ import fieldMagic from "../zones/fieldMagic"
 import extraTurn from "../extraTurn"
 import returnAllToDeckBottom from "./returnAllToDeckBottom"
 import moveCoresFromSpirit from "./moveCoresFromSpirit"
+import gainTegamotoImajinSide from "./gainTegamotoImajinSide"
 
 const ACTION_HANDLERS: ActionRegistry = {
     ...battleFlow,
@@ -143,8 +145,10 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...extraTurn,
     ...returnAllToDeckBottom,
     ...moveCoresFromSpirit,
+    ...gainTegamotoImajinSide,
     resolveSoulCoreTrashedAfterEffect: resolveSoulCoreTrashedAfterEffectHandler,
     handSwapWithFieldInternal: handSwapWithFieldInternalHandler,
+    handLifeGuardThenPay: handLifeGuardThenPayHandler,
 }
 
 export default ACTION_HANDLERS

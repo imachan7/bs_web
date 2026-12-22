@@ -47,11 +47,27 @@ import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActi
 // kind:"sokuPaySourceGrant" が有効な発生源があるぶんだけ、フィールドからの支払いが許可される
 // （BS04旋風渦巻く渓谷Lv2＝自分のフィールドすべて／BS04甲殻戦士ロングホーンLv2-3＝ロングホーン上のみ）。
 // サーバー validateSummon とクライアントの支払いUIが共用する
-export function sokuPayableInstanceIds(board: Board, pid: PlayerId): Set<string> {
+export function sokuPayableInstanceIds(
+    board: Board,
+    pid: PlayerId,
+    mode: "soku" | "shinsokuName",
+): Set<string> {
     const allowed = new Set<string>()
     for (const source of effectSources(board, pid)) {
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "sokuPaySourceGrant") continue
+            const match = effect.match
+            switch (match) {
+                case "soku":
+                    if (mode !== "soku") continue
+                    break
+                case "shinsokuName":
+                    break
+                default: {
+                    const exhaustive: never = match
+                    throw new Error(`sokuPayableInstanceIds: 想定外の match: ${String(exhaustive)}`)
+                }
+            }
             if (!entryActive(board, pid, source, effect, currentLevel(source).level)) continue
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (effect.turn === "own" && pid !== board.turnPlayer) continue

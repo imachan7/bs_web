@@ -168,6 +168,21 @@ export function detachBraveByEffect(state: GameState, ownerPid: PlayerId, host: 
     log(state, `${player.name}は${getCard(host.cardId).name}から${getCard(brave.cardId).name}を分離させた。`)
 }
 
+// 効果による2体合体異魔神の片側分離（Q6326）。選んだホストからだけ参照を外し、
+// もう片方のホストとの合体は保ったままにする（combinedBraves の実体は残す）
+export function detachImajinOneSideByEffect(state: GameState, ownerPid: PlayerId, host: CardInstance, brave: CardInstance): boolean {
+    const player = state.players[ownerPid]
+    if (activeConstraints(state, ownerPid, host).some((c) => c.type === "cantSeparate")) {
+        log(state, `${getCard(host.cardId).name}は分離できなかった。`)
+        return false
+    }
+    host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
+    if (host.braveRefs.length === 0) delete host.braveRefs
+    refreshLevelAsOverrides(state)
+    log(state, `${player.name}は${getCard(host.cardId).name}から${getCard(brave.cardId).name}を分離させた。`)
+    return true
+}
+
 // 相手の効果で分離させられるとき、**コアの移動はブレイヴの持ち主が行う**（BRAVE.md §12.5.1）。
 // 「場を離れるとき」と同じ手順（§6.3）に乗せ、持ち主に「残すか・どのコアを置くか」を聞く。
 // ⚠️ 自分の効果による分離（detachBraveByEffect。コア不要）とは別の手順。

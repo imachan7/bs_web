@@ -124,3 +124,4 @@ export type InternalAction =
        accumulated: number
        summonAction: Extract<GameAction, { type: "summon" }>
    }
+ | { type: "handLifeGuardThenPay"; pid: PlayerId; cardId: string; timing: "flash" | "main" } // 内部専用。beforeOwnLifeDamagedFromHand（BS38-073）で手札から破棄した直後にコストを支払ってフラッシュ/メイン効果を発揮する
