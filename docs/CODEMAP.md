@@ -2591,6 +2591,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/triggeredCondition.ts
 
 - `TriggeredConditionCtx`（型）：出来事の事実。渡されない経路では undefined＝その事実は無い、として判定する。
+- `instSummonedFrom`（fn）：発生源（または self）の召喚元が一致するか（triggered.condition と IfCond の双方で共用）
 - `triggeredConditionMet`（fn）：src＝その効果エントリを持っているカードの個体（合体中のブレイヴのこともある）。
 
 ## server/src/logic/triggers.ts

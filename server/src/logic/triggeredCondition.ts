@@ -3,6 +3,7 @@
 // 貸与された誘発（lendFrom）もここを通す（#1532 C-7）。貸与時の「このスピリット」は
 // 借りて実際にアタックした個体（selfInstance）で読む（selfHasBraveNamed の従来の読み方）。
 import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
+import type { SummonedFrom } from "../types/cardInstance"
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf } from "./GameState"
 import { destroyContextOf } from "../../../shared/rules/waiting"
 import { unknownCondition } from "../../../shared/unknownCondition"
@@ -36,6 +37,11 @@ export interface TriggeredConditionCtx {
     byOpponent: boolean | undefined // 相手によって破壊／消滅したか
     blockedByDirectedTarget: boolean | undefined // 指定アタックの指定先によるブロックか
     paidOriginalCost: boolean | undefined // 軽減・無償・コスト変更なしで本来のコストを支払って召喚したか（BS37-XX01）
+}
+
+// 発生源（または self）の召喚元が一致するか（triggered.condition と IfCond の双方で共用）
+export function instSummonedFrom(inst: CardInstance | null, from: SummonedFrom): boolean {
+    return inst?.summonedFrom === from
 }
 
 // src＝その効果エントリを持っているカードの個体（合体中のブレイヴのこともある）。
@@ -253,6 +259,8 @@ export function triggeredConditionMet(
         return isCombinedWithSymbollessBrave(state, owner, selfInstance)
     } else if ("paidOriginalCost" in cond) {
         return ctx.paidOriginalCost === true
+    } else if ("selfSummonedFrom" in cond) {
+        return instSummonedFrom(src, cond.selfSummonedFrom)
     } else if ("blockedByDirectedTarget" in cond || "selfHasSoulCore" in cond) {
         // 単独形は上の独立判定で済んでいる（併記形は battleOpponentMatches の分岐で判定済み）
         return true
