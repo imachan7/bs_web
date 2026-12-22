@@ -541,12 +541,22 @@ function countFlashSummonCounter(
     pid: PlayerId,
     counter: NonNullable<Extract<EffectDef, { kind: "flashSummonFromHand" }>["condition"]>["count"] & {},
 ): number | null {
-    if ("ownSpirits" in counter) {
-        const filter = counter.ownSpirits
-        return countSpiritsWeighted(board, pid, pid, (s) => matchesTarget(board, pid, s, filter), undefined, filter)
+    switch (counter.side) {
+        case "own":
+        case "any": {
+            const filter = counter.spirits
+            const owners: PlayerId[] = counter.side === "own" ? [pid] : [pid, pid === "p1" ? "p2" : "p1"]
+            return owners.reduce(
+                (n, owner) => n + countSpiritsWeighted(board, pid, owner, (s) => matchesTarget(board, owner, s, filter), undefined, filter),
+                0,
+            )
+        }
+        default: {
+            const _exhaustive: never = counter.side
+            unknownCondition("flashSummonFromHand.condition.count", _exhaustive)
+            return null
+        }
     }
-    unknownCondition("flashSummonFromHand.condition.count", counter)
-    return null
 }
 
 // kind:"flashSummonFromHand" の条件・ターン回数制限を満たすか（フラッシュ召喚・メインステップのリザーブ限定発揮の共通判定）

@@ -41,7 +41,7 @@ import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, cor
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { summonModeAvailable, type SummonMode } from "../../../shared/rules/summonModes"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, detachBraveDenial, isSummonableCardType } from "../../../shared/summon"
-import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
+import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds, mustBlockDuty } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
 // effectiveCost は多数の箇所から RuleValidator 経由で import されているため再エクスポートで名前を残す
 import {
@@ -1496,13 +1496,8 @@ export function validateAttack(
 // 効果で「可能ならブロックしなければならない」と指定され、いまブロックできる自分のスピリット（26RSD03-007）。
 // 支払いが要るブロックは任意なので強制しない（hasLegalBlocker と同じ）
 function forcedBlockers(state: GameState, pid: PlayerId): CardInstance[] {
-    if (!state.battle) return []
-    const attackerPid = opponentOf(pid)
-    const attacker = findBattler(state.players[attackerPid], state.battle.attackerInstanceId)
-    if (blockPayCost(state, attackerPid, attacker) > 0 || blockReserveToTrashCount(state, attackerPid, attacker) > 0 || blockFieldCoreTollCount(state, attacker) > 0 || blockExhaustSpiritRequired(state, attackerPid, attacker) || blockSpiritCoreRequired(state, attackerPid, attacker)) return []
-    return battlers(state.players[pid]).filter(
-        (s) => timedContentsOn(state, s).some((c) => c.type === "mustBlock") && currentLevel(s).level >= 1 && !instCostCantAct(state, s) && canBlock(state, pid, s, attackerPid, attacker) === null,
-    )
+    const ids = mustBlockDuty(state, pid).designatedIds
+    return battlers(state.players[pid]).filter((s) => ids.includes(s.instanceId))
 }
 
 export function validateBlock(
@@ -1959,6 +1954,8 @@ export function validateTakeLife(state: GameState, pid: PlayerId): string | null
     const duty = blockDuty(state, pid)
     if (duty?.kind === "clash") return "【激突】によりブロックしなければなりません"
     if (forcedBlockers(state, pid).length > 0) return "相手の効果により、指定されたスピリットでブロックしなければなりません"
+    // 常在の mustBlock（BSC26-041）：ブロックできる間はライフで受けられない（ほかの回復スピリットでブロックは可。Q12003）
+    if (mustBlockDuty(state, pid).anyBlockIds.length > 0) return "可能なら必ずブロックしなければなりません"
     if (duty?.kind === "effect") return "相手の効果により、可能ならば必ずブロックしなければなりません"
     return null
 }

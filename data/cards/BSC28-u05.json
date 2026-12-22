@@ -51,7 +51,8 @@
         "levels": null,
         "condition": {
           "count": {
-            "ownSpirits": {
+            "side": "own",
+            "spirits": {
               "anyOf": [
                 {
                   "team": "プリティアニマルズ"
@@ -74,7 +75,8 @@
         "levels": null,
         "condition": {
           "count": {
-            "ownSpirits": {
+            "side": "own",
+            "spirits": {
               "anyOf": [
                 {
                   "team": "プリティアニマルズ"

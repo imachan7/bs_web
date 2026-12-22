@@ -31,6 +31,7 @@ import {
     blockReserveToTrashCount,
     canBlock,
     designatedBlockerIds,
+    mustBlockDuty,
 } from "../../../shared/block"
 import { master, UiState, $ } from "../renderer"
 
@@ -103,13 +104,13 @@ export function blockObligationReason(view: GameView, defenderPid: PlayerId): st
         return "【激突】により可能なら必ずブロックが必要です"
     }
 
-    // 2. 個別指定の強制ブロック（timedContentsOn の mustBlock）
-    if (
-        defBattlers.some(
-            (sp) => timedContentsOn(view, sp).some((c) => c.type === "mustBlock") && canLegallyBlock(sp),
-        )
-    ) {
+    // 2. 個別指定の強制ブロック（期間つき mustBlock）と常在の mustBlock（BSC26-041。ほかの回復スピリットでブロックは可）
+    const duty = mustBlockDuty(view, defenderPid)
+    if (duty.designatedIds.length > 0) {
         return "相手の効果により、指定されたスピリットでブロックが必要です"
+    }
+    if (duty.anyBlockIds.length > 0) {
+        return "可能なら必ずブロックが必要です"
     }
 
     // 3. アタッカー側の期間効果による強制ブロック（timedContentsOn の mustBlock）
