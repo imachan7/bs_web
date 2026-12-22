@@ -4,7 +4,7 @@ import type { CardInstance, Color, GameView, PlayerId } from "../../../server/sr
 import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl, preserveImages } from "../cardArt"
-import { activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost, imajinSwapTargetSlot, imajinDualSwapHosts, isImajinBrave } from "../../../shared/rules"
+import {activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost, imajinSwapTargetSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition, imajinDualSwapHosts, isImajinBrave} from "../../../shared/rules"
 import { payingCardId, paySourceSplitOf, spendableNormals } from "./paying"
 import { soulCoreRemovableOn, soulCoreSelectableOn, usableOn } from "./payStages"
 import { coreAllocCanMove } from "./coreAllocSheet"
@@ -537,14 +537,19 @@ export function fieldCardEl(
     el.dataset.cardId = inst.cardId
     el.dataset.side = isMine ? "mine" : "opp"
 
-    // 現在のフェーズで発動しているステップ効果があるか
+    // 現在のフェーズで発動しているステップ効果があるか。step:"each"（【呪縛】）は全ステップ、
+    // condition（soulCoreIn 等）はサーバーの発火判定と同じ stepConditionMet で見る（#1717）。
+    // selfWasRefreshedThisStep だけは判定材料（このステップで回復した個体）が配信されないので、
+    // 不成立と決めつけず従来どおり出す
     const hasActiveStepEffect = m.effects.some((e) => {
         if (e.kind !== "step") return false
-        if (e.step !== view.phase) return false
+        if (e.step !== view.phase && e.step !== "each") return false
         const isOwnerTurn = view.turnPlayer === ownerPid
         if (e.turn === "own" && !isOwnerTurn) return false
         if (e.turn === "opponent" && isOwnerTurn) return false
-        return effectActiveAtLevel(e.levels, level)
+        if (!effectActiveAtLevel(e.levels, level)) return false
+        if (e.condition === undefined || e.condition === "selfWasRefreshedThisStep") return true
+        return stepConditionMet(view, ownerPid, inst, e.condition, undefined)
     })
     if (hasActiveStepEffect) {
         el.classList.add("step-active")
@@ -552,6 +557,43 @@ export function fieldCardEl(
         badge.className = "step-active-badge"
         badge.textContent = "発動中"
         el.appendChild(badge)
+    }
+
+    // 【六天連鎖】は条件を満たして効いているときだけ「六天」と出す（#1717。封印はライフの
+    // ソウルコアで分かるので札は出さない）。効いているかは効果文から推し量らず、効果データの
+    // 条件を共有層の判定（checkAuraCondition / ownSymbolColorCount）で読む
+    const rokutenActive = m.effects.some((e) => {
+        if (!("keyword" in e) || e.keyword !== "rokutenRensha") return false
+        if ("levels" in e && !effectActiveAtLevel(e.levels, level)) return false
+        if ("condition" in e && e.condition !== undefined && typeof e.condition === "object" && "ownSymbolColorsAtLeast" in e.condition) {
+            return checkAuraCondition(view, ownerPid, e.condition, inst)
+        }
+        // 誘発型は action の if（count: "ownSymbolColors"）に条件が入る
+        const stack: unknown[] = ["action" in e ? e.action : undefined]
+        while (stack.length > 0) {
+            const a = stack.pop()
+            if (a === null || typeof a !== "object") continue
+            const o = a as Record<string, unknown>
+            const cond = o.cond as Record<string, unknown> | undefined
+            if (o.type === "if" && cond?.count === "ownSymbolColors" && typeof cond.atLeast === "number") {
+                return ownSymbolColorCount(view.players[ownerPid]) >= cond.atLeast
+            }
+            for (const v of Object.values(o)) {
+                if (Array.isArray(v)) stack.push(...v)
+                else if (v !== null && typeof v === "object") stack.push(v)
+            }
+        }
+        return false
+    })
+    if (rokutenActive) {
+        const wrap = document.createElement("div")
+        wrap.className = "state-badges"
+        const badge = document.createElement("div")
+        badge.className = "state-badge active"
+        badge.textContent = "六天"
+        badge.title = "【六天連鎖】の条件を満たしている"
+        wrap.appendChild(badge)
+        el.appendChild(wrap)
     }
 
     if (inst.asSpiritThisTurn) {
