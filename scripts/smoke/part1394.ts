@@ -91,14 +91,15 @@ console.log("=== 1. F8 動く：フラッシュの【神速】でソウルコア
     assert(s.players.p1.soulCore?.zone === "trash", "ソウルコアは召喚コストとしてトラッシュへ")
 }
 
-console.log("=== 2. F8 動く：メインステップで全額リザーブからソウルコア支払い ===")
+console.log("=== 2. F8 動く：メインステップで「神速で召喚する」を選んでソウルコア支払い ===")
 {
     const s = game("f8-main-ok")
     s.players.p1.hand = [SASAKUNAI]
     const before = s.players.p1.reserve
-    const err = handleAction(s, "p1", { type: "summon", handIndex: 0, paySoulCoreFromReserve: true })
-    assert(err === null, `メインステップ全額リザーブ召喚が通る（${err ?? "ok"}）`)
-    assert(s.players.p1.reserve === before - 4 + 1, `メインでも全額リザーブならボイドからコア1個が置かれる（${s.players.p1.reserve}）`)
+    // 方式は操作に明示する（#1756）。リザーブだけで払っても通常召喚では【神速】扱いにならない
+    const err = handleAction(s, "p1", { type: "summon", handIndex: 0, mode: { kind: "soku" }, paySoulCoreFromReserve: true })
+    assert(err === null, `メインステップ神速召喚が通る（${err ?? "ok"}）`)
+    assert(s.players.p1.reserve === before - 4 + 1, `メインでも神速を選べばボイドからコア1個が置かれる（${s.players.p1.reserve}）`)
 }
 
 console.log("=== 3. F8 動かない：メインステップでフィールドのコアを含めて支払い ===")

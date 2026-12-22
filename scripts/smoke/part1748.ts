@@ -148,3 +148,70 @@ console.log("=== 5. メインで神速を選んでフィールドのコアで払
         assert(err !== null, `フィールドのコア払いの神速召喚は拒否される（実際: ${String(err)}）`)
     }
 }
+
+// #1763 audit:branches で見つかった【神速】支払い元で分かれる4件（#1756 追記）。
+// 画面の項目が「召喚する／神速で召喚する」に分かれ、通常召喚ではリザーブだけで
+// 払っても【神速】の「さらに」が出ず、神速を選んだときだけ出ることを確かめる。
+console.log("=== 6. 神速の「さらに」4件：項目が分かれ、通常召喚のリザーブ払いでは出ない ===")
+{
+    const four = ["BS32-021", "BS33-022", "BS37-031", "BSC22-068"]
+    for (const id of four) {
+        const s = game(`summon-mode-6-${id}`)
+        s.players.p1.hand = [id]
+        const labels = handUsageOptions(s, "p1", 0).filter((o) => o.kind === "summon").map((o) => o.label)
+        assert(labels.includes("召喚する") && labels.includes("神速で召喚する（リザーブから払う）"),
+            `${id} ${getCard(id).name} は項目が2つに分かれる（実際: ${labels.join(" / ")}）`)
+    }
+
+    // BS32-021 風魔ササクナイ：神速＋ソウルコア支払いでボイドから1個、通常＋同じ支払いでは増えない
+    for (const mode of [{ kind: "soku" } as const, { kind: "normal" } as const]) {
+        const s = game(`summon-mode-6-021-${mode.kind}`)
+        s.players.p1.soulCore = { zone: "reserve" }
+        s.players.p1.hand = ["BS32-021"]
+        const before = s.players.p1.reserve
+        const err = handleAction(s, "p1", { type: "summon", handIndex: 0, mode, paySoulCoreFromReserve: true })
+        assert(err === null, `BS32-021 ${mode.kind} 召喚が通る（${String(err)}）`)
+        const expected = mode.kind === "soku" ? before - 4 + 1 : before - 4
+        assert(s.players.p1.reserve === expected, `BS32-021 ${mode.kind} のリザーブ（実際: ${s.players.p1.reserve}、期待: ${expected}）`)
+    }
+
+    // BS33-022 ガガン坊：神速＋ソウルコア支払いで自分の赤のスピリットが回復、通常では回復しない
+    for (const mode of [{ kind: "soku" } as const, { kind: "normal" } as const]) {
+        const s = game(`summon-mode-6-022-${mode.kind}`)
+        const red = createInstance("BS01-002", s.turn, 1)
+        red.isRested = true
+        s.players.p1.field.spirits.push(red)
+        s.players.p1.soulCore = { zone: "reserve" }
+        s.players.p1.hand = ["BS33-022"]
+        const err = handleAction(s, "p1", { type: "summon", handIndex: 0, mode, paySoulCoreFromReserve: true })
+        assert(err === null, `BS33-022 ${mode.kind} 召喚が通る（${String(err)}）`)
+        assert(red.isRested === (mode.kind === "normal"), `BS33-022 ${mode.kind} で赤のスピリット回復は神速のときだけ（isRested: ${red.isRested}）`)
+    }
+
+    // BS37-031 辛騎士アカオナイト：《封印時》神速のときだけ手札のゲイル・フェニックス召喚の選択が出る
+    for (const mode of [{ kind: "soku" } as const, { kind: "normal" } as const]) {
+        const s = game(`summon-mode-6-031-${mode.kind}`)
+        s.players.p1.soulCore = { zone: "life" }
+        s.players.p1.hand = ["BS37-031", "BS35-X03"]
+        s.interactiveTargets = true
+        const err = handleAction(s, "p1", { type: "summon", handIndex: 0, mode, placeSoulCoreFromReserve: false })
+        assert(err === null, `BS37-031 ${mode.kind} 召喚が通る（${String(err)}）`)
+        assert((s.pendingChoice !== null) === (mode.kind === "soku"),
+            `BS37-031 ${mode.kind} でゲイル・フェニックス召喚の選択は神速のときだけ（pendingChoice: ${s.pendingChoice?.kind ?? "なし"}）`)
+    }
+
+    // BSC22-068 風虎ティガルド：神速＋ソウルコア支払いで相手2体疲労、通常では疲労しない
+    for (const mode of [{ kind: "soku" } as const, { kind: "normal" } as const]) {
+        const s = game(`summon-mode-6-068-${mode.kind}`)
+        const opp1 = createInstance("BS01-002", s.turn, 1)
+        const opp2 = createInstance("BS01-002", s.turn, 1)
+        s.players.p2.field.spirits.push(opp1, opp2)
+        s.players.p1.soulCore = { zone: "reserve" }
+        s.players.p1.hand = ["BSC22-068"]
+        const err = handleAction(s, "p1", { type: "summon", handIndex: 0, mode, paySoulCoreFromReserve: true })
+        assert(err === null, `BSC22-068 ${mode.kind} 召喚が通る（${String(err)}）`)
+        const rested = mode.kind === "soku"
+        assert(opp1.isRested === rested && opp2.isRested === rested,
+            `BSC22-068 ${mode.kind} で相手2体疲労は神速のときだけ（${opp1.isRested}/${opp2.isRested}）`)
+    }
+}
