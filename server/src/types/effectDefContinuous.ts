@@ -34,6 +34,7 @@ export type EffectDefContinuous =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           turn?: "own" | "opponent" | "both"
           constraint: ConstraintDef
+          unnegatable?: true // 「この効果は無効にされない」：効果無効化を受けてもこの制約だけ残る（P16-16-1）
       }
     | {
           id: string

@@ -95,7 +95,7 @@ function applyDestroyFilterBonuses(
     const filter: ResolvedTargetFilter = { ...raw }
     const numericMaxBp = typeof raw.maxBp === "number"
     const ignoreSuperArmor = filter.maxBp !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, srcCardId)
-    if (filter.maxBp !== undefined) {
+    if (filter.maxBp !== undefined && numericMaxBp) {
         filter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, numericMaxBp, srcCardId, srcInst)
         if ((srcType === "ultimate" || srcType === "spirit") && numericMaxBp) {
             filter.maxBp += uTriggerDestroyBpBonusOn(state, srcInst)
@@ -148,7 +148,7 @@ export function enemyDestroyCandidatesForPay(
     if (action.side === "own") return ownSideDestroyCandidates(state, owner, selfInstanceId, filter)
     // ハンドラと同じ「BP◯以下」「コスト◯以下」の閾値加算（destroyBpThresholdBonus）
     const numericMaxBp = typeof action.filter?.maxBp === "number"
-    if (filter.maxBp !== undefined) filter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, numericMaxBp, srcCardId, srcInst)
+    if (filter.maxBp !== undefined && numericMaxBp) filter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, numericMaxBp, srcCardId, srcInst)
     const numericMaxCost = typeof action.filter?.cost?.max === "number"
     if (filter.cost?.max !== undefined) {
         const costBonus = destroyCostThresholdBonusFor(state, owner, srcType, numericMaxCost, srcCardId, srcInst)
@@ -357,7 +357,12 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                 return
             }
             const redirectedTo = action.picked?.redirectedTo
-            destroyTargetsBatch(state, owner, passed.map((instanceId) => ({ pid: findSpiritAny(state, instanceId)!.pid, instanceId, ...(redirectedTo === instanceId ? { context: { ...destroyContext, byKagemushaEffect: true } } : {}) })), destroyContext, self ? { selfInstanceId: self.instanceId } : undefined)
+            destroyTargetsBatch(state, owner, passed.map((instanceId) => ({ pid: findSpiritAny(state, instanceId)!.pid, instanceId, ...(redirectedTo === instanceId ? { context: { ...destroyContext, byKagemushaEffect: true } } : {}) })), destroyContext, {
+                ...(action.drawPerDestroyed ? { drawPerDestroyed: action.drawPerDestroyed } : {}),
+                ...(action.millPerDestroyed ? { millPerDestroyed: action.millPerDestroyed } : {}),
+                ...(action.thenDrawFixed ? { thenDrawFixed: action.thenDrawFixed } : {}),
+                ...(self ? { selfInstanceId: self.instanceId } : {}),
+            })
             return
         }
         // 絞り込みは共通の TargetFilter に一本化（maxBp/keyword/cost と、self相対BP＝
