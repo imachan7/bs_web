@@ -204,6 +204,44 @@ const SYMBOL_WORDS = new Set(["赤", "紫", "緑", "白", "黄", "青", "究極"
 const FREE_SUMMON_RE = /コストを支払わず(?:に)?|ノーコスト/
 // 効果による召喚ではなく、通常召喚の手順・キーワード説明に過ぎない文言
 const NON_EFFECT_SUMMON_RE = /【神速】|手札からフラッシュ|召喚条件|召喚コストの支払い/
+// 文末の可能動詞（〜ける／〜せる／〜れる／〜られる）。使役（〜させる）・受け身（〜される／置かれる等）・非可能（続ける／くれる）は除く
+const POTENTIAL_VERB_RE = /(?:ける|せる|れる|られる)[」”\)）]*$/
+const NON_POTENTIAL_VERB_RE = /(?:させる|される|置かれる|続ける|くれる|受けられる|与えられる)[」”\)）]*$/
+// 効果自体が任意確認を持つ kind（optional 欄を書かない仕様）
+const INHERENTLY_OPTIONAL_KINDS = new Set(["activated", "seimeiReplace", "lifeDamageReplace", "handSwapWithField"])
+// 可能動詞の任意確認が漏れていないか検査する対象 kind（継続・キーワードは除く）
+const ACTIONABLE_KINDS = new Set([
+    "triggered",
+    "fieldEvent",
+    "step",
+    "magic",
+    "burst",
+    "handActivated",
+    "flashSummonFromHand",
+    "reviveOnDestroy",
+    "battleWon",
+])
+
+function entryHasOptionalAction(e: CardEffect): boolean {
+    if (e.optional === true || INHERENTLY_OPTIONAL_KINDS.has(e.kind)) return true
+    if (
+        collectNodes(
+            e,
+            (n) =>
+                n.optional === true ||
+                n.declinable === true ||
+                n.upTo === true ||
+                n.ask === true ||
+                n.type === "pay" ||
+                (n.type === "chooseActionMode" &&
+                    Array.isArray(n.modes) &&
+                    n.modes.some((m) => Array.isArray((m as Record<string, unknown>).actions) && ((m as Record<string, unknown>).actions as unknown[]).length === 0))
+        ).length > 0
+    ) {
+        return true
+    }
+    return false
+}
 
 // ---- 規則表（言い回しの正規表現 → エントリに期待する値） ----
 const RULES: RuleDef[] = [
@@ -305,9 +343,9 @@ const RULES: RuleDef[] = [
     },
     {
         name: "optional-flag",
-        label: "「〜オープンできる／ドローできる／指定してアタックできる」等の任意効果に optional 等があるか",
-        pattern: /(?:オープンできる|ドローできる|指定してアタックできる|指定し、そのスピリットにアタックできる|ライフに置ける)/,
-        check: (_block, sentence, entries, card) => {
+        label: "「〜オープンできる／ドローできる／指定してアタックできる」や文末の可能動詞に optional 等があるか",
+        pattern: /(?:オープンできる|ドローできる|指定してアタックできる|指定し、そのスピリットにアタックできる|ライフに置ける|(?:ける|せる|れる|られる)[」”\)）]*$)/,
+        check: (block, sentence, entries, card) => {
             if (/ことで、/.test(sentence)) return null
             const wantsReveal = /オープンできる/.test(sentence)
             const wantsDraw = /ドローできる/.test(sentence)
@@ -315,6 +353,7 @@ const RULES: RuleDef[] = [
             // 「指定し、そのスピリットにアタックできる」（Q19704）だけ optional:true が要る
             const wantsDirect = /指定し、そのスピリットにアタックできる/.test(sentence)
             const wantsLife = /ライフに置ける/.test(sentence)
+            const isPotential = POTENTIAL_VERB_RE.test(sentence) && !NON_POTENTIAL_VERB_RE.test(sentence)
             // 「かわりに〜ドローできる」は lifeDamageReplace 自体が任意確認を出す（アタック時節に書かれても別エントリになる）
             const drawCoveredByLifeReplace = wantsDraw && /かわりに/.test(sentence) && card.effects.some((x) => x.kind === "lifeDamageReplace")
             for (const e of entries) {
@@ -351,6 +390,16 @@ const RULES: RuleDef[] = [
                     if (ms.length > 0 && ms.every((m) => m.optional !== true)) {
                         return { entryId: e.id, detail: `moveSoulCore(to:"life") に optional:true が無い` }
                     }
+                }
+            }
+            if (isPotential) {
+                // 【覚醒】【超覚醒】の説明文（「〜好きなだけ置ける」）はキーワード自体で処理されるため除外
+                if (/【超?覚醒/.test(block.header ?? "") || /^【超?覚醒/.test(block.body)) return null
+                // 節内（またはカード内の置換・手札入替など任意kind）に任意確認が1つでもあれば合格
+                if (entries.some((e) => entryHasOptionalAction(e))) return null
+                const actionable = entries.filter((e) => ACTIONABLE_KINDS.has(e.kind))
+                if (actionable.length > 0) {
+                    return { entryId: actionable[0]!.id, detail: `可能動詞の任意文言なのに optional 等が無い` }
                 }
             }
             return null
