@@ -2494,7 +2494,7 @@
       {
         "id": "BS35-074-e2",
         "kind": "fieldEvent",
-        "event": "ownLifeDamaged",
+        "event": "ownLifeLost",
         "levels": [
           2
         ],

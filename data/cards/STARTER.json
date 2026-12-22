@@ -435,7 +435,7 @@
       {
         "id": "BSC05-020-e1",
         "kind": "fieldEvent",
-        "event": "ownLifeDamaged",
+        "event": "ownLifeLost",
         "optional": true,
         "levels": [
           1,
