@@ -132,7 +132,7 @@ function connectAndRun(button: HTMLElement, action: () => void): void {
 
 
 export let view: GameView | null = null
-export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, imajinSideChoice: null, exReductionSelect: null, soulCoreOnlySelect: null, magicConfirm: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
+export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, braveSheet: null, exReductionSelect: null, soulCoreOnlySelect: null, magicConfirm: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
 let activeTrashTab: "mine" | "opp" = "mine"
 let activeTegamotoTab: "mine" | "opp" = "mine"
 let lastErrorText: string = ""
@@ -629,7 +629,8 @@ onGame("state", (v: GameView) => {
     ui.altSummonSelect = null // 代替召喚の方法選択もリセット
     ui.battleSwapSummon = null // 入れ替え召喚の対象選択もリセット
     ui.combineBrave = null // 合体・交換の対象選択もリセット
-    ui.imajinSideChoice = null // 異魔神の左右選択もリセット
+    // 合体シートは開いたまま新しい盤面で描き直す（#1755）。理由表示だけ消す
+    if (ui.braveSheet) ui.braveSheet.reason = null
     // 効果による召喚・配置は、置く数の選択も含めて手札からの召喚と同じ2段の支払い画面で開く
     openEffectSummonScreen(v)
     rerender()
@@ -756,102 +757,91 @@ function cardButtonAction(t: HTMLElement): boolean {
         rerender()
         return true
     }
-    // 合体バッジ（BRAVE.md §6.4）：クリックで合体先の選択モードへ入る
-    const combineBtn = t.closest<HTMLElement>("[data-combine]")
-    if (combineBtn) {
+    // 「合体」ボタン（#1755）：合体シートを開く。入口はブレイヴ1枚につきこれ1つ
+    const braveSheetBtn = t.closest<HTMLElement>("[data-brave-sheet]")
+    if (braveSheetBtn) {
         if (!view) return true
-        const braveInstanceId = String(combineBtn.dataset.combine)
-        // スピリット状態のブレイヴと、1体と合体中の異魔神ブレイヴ（2体目合体。#1714）の両方を引く
-        const brave =
-            battlers(view.players[view.you]).find((sp) => sp.instanceId === braveInstanceId) ??
-            view.players[view.you].field.combinedBraves.find((sp) => sp.instanceId === braveInstanceId)
-        if (brave) {
+        ui.braveSheet = {
+            braveInstanceId: String(braveSheetBtn.dataset.braveSheet),
+            reason: null,
+            phase: view.phase,
+            turn: view.turn,
+        }
+        ui.targeting = null
+        ui.awakenTarget = null
+        ui.paying = null
+        rerender()
+        return true
+    }
+    // 合体シートの中の操作。1回押すごとに既存の操作を1つ送り、シートは開いたまま
+    const sheetActionBtn = t.closest<HTMLElement>("[data-brave-sheet-action]")
+    if (sheetActionBtn) {
+        if (!view || !ui.braveSheet) return true
+        const braveInstanceId = ui.braveSheet.braveInstanceId
+        const action = String(sheetActionBtn.dataset.braveSheetAction)
+        // 灰色の操作は理由を1行出すだけ
+        const reason = sheetActionBtn.dataset.braveSheetReason
+        if (reason !== undefined) {
+            ui.braveSheet.reason = reason
+            rerender()
+            return true
+        }
+        ui.braveSheet.reason = null
+        if (action === "close") {
+            ui.braveSheet = null
+            ui.combineBrave = null
+        } else if (action === "cancel-pick") {
+            ui.combineBrave = null // シートに戻る
+        } else if (action === "swap") {
+            send({ type: "swapImajinSlot", braveInstanceId })
+            return true
+        } else if (action === "detach") {
+            const brave = view.players[view.you].field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
+            if (!brave) return true
+            const hostInstanceId = String(sheetActionBtn.dataset.braveSheetHost)
+            const hosts = battlers(view.players[view.you]).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
+            if (hosts.length > 1) {
+                // もう片方が残るので置くコアは要らない
+                send({ type: "detachBrave", braveInstanceId, hostInstanceId })
+                return true
+            }
+            // 最後のホストから外してスピリット状態になる：維持コアの支払い（今の分離と同じ）
+            const need = minLevelCores(master(brave.cardId))
+            if (ui.payMode === "auto" && view.players[view.you].reserve - (view.players[view.you].soulCore?.zone === "reserve" ? 1 : 0) >= need) {
+                send({ type: "detachBrave", braveInstanceId })
+                return true
+            }
+            openBravePay(view, { forDetachBraveInstanceId: braveInstanceId })
+        } else if (action === "exchange") {
+            const fromHostInstanceId = String(sheetActionBtn.dataset.braveSheetHost)
+            // 交換先には反対側のホストも含める（選ぶと右と左が入れ替わる。2026-12-21 ユーザー指定）
+            const dual = imajinDualSwapHosts(view, view.you, braveInstanceId)
+            const partnerId = dual === null ? null : (dual.left.instanceId === fromHostInstanceId ? dual.right.instanceId : dual.left.instanceId)
+            const candidateIds = braveExchangeTargets(view, view.you, braveInstanceId, fromHostInstanceId)
+            if (partnerId !== null && !candidateIds.includes(partnerId)) candidateIds.push(partnerId)
+            ui.combineBrave = { braveInstanceId, candidateIds, exchange: true, fromHostInstanceId, fromSheet: true }
+            ui.targeting = null
+            ui.awakenTarget = null
+            ui.paying = null
+        } else if (action === "combine") {
+            const brave =
+                battlers(view.players[view.you]).find((sp) => sp.instanceId === braveInstanceId) ??
+                view.players[view.you].field.combinedBraves.find((sp) => sp.instanceId === braveInstanceId)
+            if (!brave) return true
+            const slot = sheetActionBtn.dataset.braveSheetSlot
             ui.combineBrave = {
                 braveInstanceId,
-                candidateIds: braveCombineCandidates(view, view.you, brave.cardId, { braveInstanceId }),
+                candidateIds: braveCombineCandidates(view, view.you, brave.cardId, {
+                    braveInstanceId,
+                    ...(slot === "left" || slot === "right" ? { slot } : {}),
+                }),
+                fromSheet: true,
             }
             ui.targeting = null
             ui.awakenTarget = null
             ui.paying = null
-            rerender()
-        }
-        return true
-    }
-    // 異魔神の左右合体で「分離」「交換」を押したとき：まず左か右かを選ばせる（#1736）
-    const sideModeBtn = t.closest<HTMLElement>("[data-imajin-side-mode]")
-    if (sideModeBtn) {
-        ui.imajinSideChoice = {
-            braveInstanceId: String(sideModeBtn.dataset.imajinSideMode),
-            mode: sideModeBtn.dataset.imajinSideKind === "exchange" ? "exchange" : "detach",
         }
         rerender()
-        return true
-    }
-    const sideCancelBtn = t.closest<HTMLElement>("[data-imajin-side-cancel]")
-    if (sideCancelBtn) {
-        ui.imajinSideChoice = null
-        rerender()
-        return true
-    }
-    // 左右を選んだあとの交換：交換先の選択モードへ（外す側を持っていく）
-    const exchangeSideBtn = t.closest<HTMLElement>("[data-exchange-side]")
-    if (exchangeSideBtn) {
-        if (!view) return true
-        const braveInstanceId = String(exchangeSideBtn.dataset.exchangeSide)
-        const fromHostInstanceId = String(exchangeSideBtn.dataset.exchangeFromHost)
-        ui.imajinSideChoice = null
-        // 交換先には反対側のホストも含める（選ぶと右と左が入れ替わる。2026-12-21 ユーザー指定）
-        const dual = imajinDualSwapHosts(view, view.you, braveInstanceId)
-        const partnerId = dual === null ? null : (dual.left.instanceId === fromHostInstanceId ? dual.right.instanceId : dual.left.instanceId)
-        const candidateIds = braveExchangeTargets(view, view.you, braveInstanceId, fromHostInstanceId)
-        if (partnerId !== null && !candidateIds.includes(partnerId)) candidateIds.push(partnerId)
-        ui.combineBrave = { braveInstanceId, candidateIds, exchange: true, fromHostInstanceId }
-        ui.targeting = null
-        ui.awakenTarget = null
-        ui.paying = null
-        rerender()
-        return true
-    }
-    // 交換バッジ（§6.4.1）：合体先の選択モードを交換として使う
-    const exchangeBtn = t.closest<HTMLElement>("[data-exchange]")
-    if (exchangeBtn) {
-        if (!view) return true
-        const braveInstanceId = String(exchangeBtn.dataset.exchange)
-        ui.combineBrave = { braveInstanceId, candidateIds: braveExchangeTargets(view, view.you, braveInstanceId), exchange: true }
-        ui.targeting = null
-        ui.awakenTarget = null
-        ui.paying = null
-        rerender()
-        return true
-    }
-    // 異魔神ブレイヴの左右入れ替えバッジ（Q576）：対象選択モードに入らずそのまま送る
-    const swapImajinBtn = t.closest<HTMLElement>("[data-swap-imajin]")
-    if (swapImajinBtn) {
-        if (!view) return true
-        send({ type: "swapImajinSlot", braveInstanceId: String(swapImajinBtn.dataset.swapImajin) })
-        return true
-    }
-    // 分離バッジ（§6.4）：リザーブで払えるならそのまま送り、足りなければ支払いモードへ入る
-    const detachBtn = t.closest<HTMLElement>("[data-detach]")
-    if (detachBtn) {
-        if (!view) return true
-        const braveInstanceId = String(detachBtn.dataset.detach)
-        const brave = view.players[view.you].field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
-        if (!brave) return true
-        // 異魔神の片方だけ分離（#1736）は合体継続で置くコアが要らないので、そのまま送る
-        const hostInstanceId = detachBtn.dataset.detachHost
-        ui.imajinSideChoice = null
-        if (hostInstanceId !== undefined) {
-            send({ type: "detachBrave", braveInstanceId, hostInstanceId })
-            return true
-        }
-        const need = minLevelCores(master(brave.cardId))
-        if (ui.payMode === "auto" && view.players[view.you].reserve - (view.players[view.you].soulCore?.zone === "reserve" ? 1 : 0) >= need) {
-            send({ type: "detachBrave", braveInstanceId })
-        } else {
-            openBravePay(view, { forDetachBraveInstanceId: braveInstanceId })
-            rerender()
-        }
         return true
     }
     // 起動能力バッジ（覚醒と同様、カードクリックより先に判定）
@@ -986,6 +976,10 @@ async function init(): Promise<void> {
     installLobbyDeckShowcase()
     rememberLobbyInputs()
     setupEffectTooltip(cardButtonAction)
+    // 合体シートの中のボタン（#1755）
+    byId("brave-sheet").addEventListener("click", (e) => {
+        cardButtonAction(e.target as HTMLElement)
+    })
 
     // お知らせ（Gitコミット履歴）を非同期で取得・表示
     loadChangelog()

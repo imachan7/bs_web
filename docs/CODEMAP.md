@@ -435,6 +435,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `braveBothSlotsMet`（fn）：条件 braveBothSlots：このブレイヴ（発生源が合体元なら、そのブレイヴ）の left と right の合体元が
 - `imajinSwapTargetSlot`（fn）：メインステップの合体/分離/交換で、1体合体中の異魔神ブレイヴの左右を入れ替えられるか（Q576）。
 - `canSwapImajinSlot`（fn）
+- `imajinSwapDenial`（fn）：左右入れ替えができない理由（できるなら null）。サーバーの可否（canSwapImajinSlot）と
 - `imajinDualSwapHosts`（fn）：2体合体中の左右入れ替え（2026-12-21 ユーザー指定：スマホで左を押して交換を選んだとき、
 - `imajinPartnerHost`（fn）：異魔神ブレイヴに合体しているホストの「もう片方の枠」に合体しているホストを返す（2体合体していなければ null）。
 - `ownImajinHasTwoSpirits`（fn）：自分のフィールドに、系統：「異魔神」を持つブレイヴ1つに自分のスピリット2体が合体しているものがあるか（F10・BS36-075）
@@ -813,6 +814,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `braveExchangePlan`（fn）
 - `braveExchangeMode`（fn）
 - `braveExchangeTargets`（fn）
+- `braveExchangeDenial`（fn）：交換（移す）ができない理由（できるなら null）。合体シートの灰色ボタンの理由表示用（#1755）。
 - `detachBraveDenial`（fn）：メインステップの任意分離（§6.4）の可否判定（コア支払い以外）。サーバー validateDetachBrave と画面の分離ボタン表示で共有する
 - `canDetachBrave`（fn）
 - `braveCombinableWithHost`（fn）：【抜刀】の「このスピリットと合体可能な」（公式 Q800・Q802）：合体条件だけを見る（合体禁止中でも true＝Q798）。
@@ -3013,6 +3015,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `AiPacer`（型）
 - `createAiPacer`（fn）
 
+## public/src/ui/braveSheet.ts
+
+- `BraveSheetState`（型）
+- `renderBraveSheet`（fn）：シートを描く。候補選択中（combineBrave.fromSheet）は畳んで帯だけ、
+
 ## public/src/ui/cardDock.ts
 
 - `renderCardDock`（fn）：盤面を描き直すたびに呼ぶ。描き直しでカードもボタンも作り直されるので、欄の中身も作り直す。
@@ -3093,7 +3100,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `DockAction`（型）
 - `dockActionsOf`（fn）
-- `BraveStackEntry`（型）：3つ以上合体したブレイヴの一覧（PC はツールチップ、スマホは下の欄 cardDock で中身と分離・交換を出す）
+- `BraveStackEntry`（型）：3つ以上合体したブレイヴの一覧（PC はツールチップ、スマホは下の欄 cardDock で中身と合体シートの入口を出す）
 - `braveStackOf`（fn）
 - `renderField`（fn）
 - `coreButtonsEl`（fn）：コア移動ボタン（+/−、および各レベルへのショートカット）。スピリットとネクサスで共用する

@@ -86,7 +86,23 @@ export function imajinSwapTargetSlot(board: Board, pid: PlayerId, braveInstanceI
 }
 
 export function canSwapImajinSlot(board: Board, pid: PlayerId, braveInstanceId: string): boolean {
-    return imajinSwapTargetSlot(board, pid, braveInstanceId) !== null || imajinDualSwapHosts(board, pid, braveInstanceId) !== null
+    return imajinSwapDenial(board, pid, braveInstanceId) === null
+}
+
+// 左右入れ替えができない理由（できるなら null）。サーバーの可否（canSwapImajinSlot）と
+// 合体シートの灰色ボタンの理由表示で共有する（画面で判定を書き直さない。#1755）
+export function imajinSwapDenial(board: Board, pid: PlayerId, braveInstanceId: string): string | null {
+    if (imajinSwapTargetSlot(board, pid, braveInstanceId) !== null) return null
+    if (imajinDualSwapHosts(board, pid, braveInstanceId) !== null) return null
+    const player = board.players[pid]
+    const brave = player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
+    if (!brave || !isImajinBrave(brave.cardId)) return "このブレイヴの左右は入れ替えられません"
+    const hosts = battlers(player).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
+    if (hosts.length === 0) return "合体していないので、左右は入れ替えられません"
+    if (hosts.some((host) => activeConstraints(board, pid, host).some((c) => c.type === "cantSeparate" || c.type === "cantCombine"))) {
+        return "合体・分離を禁じる効果により、左右は入れ替えられません"
+    }
+    return "反対側の枠の合体条件を満たしていないので、左右は入れ替えられません"
 }
 
 // 2体合体中の左右入れ替え（2026-12-21 ユーザー指定：スマホで左を押して交換を選んだとき、

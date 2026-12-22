@@ -46,6 +46,7 @@ import { renderCoreSpreadDock } from "./ui/coreSpreadDock"
 import { payableFieldCores, payingIsCostOnly, payingNeed, payingRemaining, payingStageNeeds, PayingState, exReductionSymbolsFor, ExReductionGroup, exReductionPickedIndices, payingCardId, payingAltPay, payingShinsokuAssistCandidates } from "./ui/paying"
 import { renderField } from "./ui/fieldCard"
 import { renderCardDock } from "./ui/cardDock"
+import { renderBraveSheet, type BraveSheetState } from "./ui/braveSheet"
 import { layoutSpirits, revealBattlingSpirits, saveSpiritScroll } from "./ui/spiritLayout"
 import { syncEffectNotice, enqueueNotices, type NoticeInput } from "./ui/effectNotice"
 import { isPcVfxEnabled, onVfxQueueIdle, syncBattleVfx } from "./ui/battleVfx"
@@ -223,9 +224,9 @@ export interface UiState {
     altSummonSelect: { handIndex: number; cardId: string; candidateNexusIds: string[] } | null
     // 任意合体モード（BRAVE.md §6.4）：合体させるスピリット状態のブレイヴを選んだ状態。
     // candidateIds は合体先に選べる自分のスピリット（braveCombineCandidates と同じ判定）
-    combineBrave: { braveInstanceId: string; candidateIds: string[]; exchange?: true; fromHostInstanceId?: string } | null // exchange＝合体中のブレイヴの交換（§6.4.1）。fromHostInstanceId＝異魔神の左右合体で外す側（#1736）
-    // 異魔神の左右合体で「分離」「交換」を押したあとの、左か右かの選択（#1736）
-    imajinSideChoice: { braveInstanceId: string; mode: "detach" | "exchange" } | null
+    combineBrave: { braveInstanceId: string; candidateIds: string[]; exchange?: true; fromHostInstanceId?: string; fromSheet?: true } | null // exchange＝合体中のブレイヴの交換（§6.4.1）。fromHostInstanceId＝異魔神の左右合体で外す側（#1736）。fromSheet＝合体シートから入った候補選択（帯を出し、終わるとシートに戻る。#1755）
+    // ブレイヴの合体シート（#1755）。開いているブレイヴと、灰色の操作を押したときの理由
+    braveSheet: BraveSheetState | null
     // 増減式の選択（PendingChoice.stepper）でいま表示している数。選択が変わったら null に戻す
     stepper: number | null
     // 【烈神速】の配分画面で、置き先に移した数（ui/coreAllocSheet.ts）
@@ -940,7 +941,7 @@ export function render(view: GameView, ui: UiState): void {
     // ui.burstResetConfirm（「いいえ」）・ui.abilitySelect（「やめる」）・ui.magicConfirm（「やめる」）も選択肢の中に断るボタンがあるため二重に出さない
     const inEffectSummonSheet = effectSummonSheet(view, ui.paying)
     const inPaySheet = ui.paying?.step !== undefined
-    const hasInlineCancel = inEffectSummonSheet || inPaySheet || ui.burstResetConfirm !== null || ui.abilitySelect !== null || ui.magicConfirm !== null
+    const hasInlineCancel = inEffectSummonSheet || inPaySheet || ui.burstResetConfirm !== null || ui.abilitySelect !== null || ui.magicConfirm !== null || ui.combineBrave?.fromSheet === true
     show("btn-cancel-target", anyMode && !hasInlineCancel)
     $("btn-cancel-target").textContent = ui.combineBrave !== null ? (ui.combineBrave.exchange ? "交換をやめる" : "合体をやめる") : "対象選択をやめる"
     // 支払いモードで、これ以上コアを足さなくても成立するときに出す確定ボタン。
@@ -948,7 +949,8 @@ export function render(view: GameView, ui: UiState): void {
     // コアが足りていても支払いモードへ入る仕様（tryPlay）とセットで必要になる
     show("btn-confirm-pay", ui.paying !== null && ui.paying.step === undefined && payingRemaining(view, ui.paying) === 0)
     show("btn-attack-player", ui.directedAttack !== null && !ui.directedAttack.filter.onlyInstanceIds)
-    show("targeting-info", anyMode || pendingChoiceActive)
+    // 合体シートから入った候補選択は、畳んだシートの帯が案内と「やめる」を持つ（#1755）
+    show("targeting-info", (anyMode && ui.combineBrave?.fromSheet !== true) || pendingChoiceActive)
     // 任意の召喚・配置の支払い（#743）は、支払いのシートを開いている間も「召喚しない」でやめられるようにする
     const skippable = myPendingChoice ?? (view.pendingChoice?.pid === view.you && view.pendingChoice.effectCostPay ? view.pendingChoice : null)
     // #choice-options に選択肢を出す任意選択（効果発動の確認・オープン/トラッシュ選択等）は、断るボタンを同じ欄の中に並べて外側の「選ばない」と離れないようにする
@@ -1459,10 +1461,6 @@ export function render(view: GameView, ui: UiState): void {
             : ui.magicConfirm.choosable
                 ? `${card.name}（コスト${String(cost)}）：メイン効果とフラッシュ効果のどちらを使うか選んでください`
                 : `${card.name}（コスト${String(cost)}）を使いますか？`
-    } else if (ui.imajinSideChoice) {
-        $("targeting-info").textContent = ui.imajinSideChoice.mode === "detach"
-            ? "⚔ 分離する側を選んでください（左だけ／右だけ）"
-            : "⚔ 交換する側を選んでください（左／右）"
     } else if (ui.abilitySelect) {
         $("targeting-info").textContent = "起動：使う効果を選んでください"
     } else if (ui.soulCoreOnlySelect) {
@@ -1521,6 +1519,7 @@ export function render(view: GameView, ui: UiState): void {
     // 手札
     renderHand(view, ui)
     renderCardDock(view, ui)
+    renderBraveSheet(view, ui)
 
     // 手元ボタン
     const myTegamotoCount = view.players[you].tegamoto?.length ?? 0

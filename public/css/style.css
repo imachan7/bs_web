@@ -1990,7 +1990,8 @@ button:active {
 /* 合体（メインステップの任意合体。§6.4）。スピリット状態のブレイヴにだけ出る */
 .combine-badge {
     bottom: -6px; left: -6px;
-    background: var(--c-sub);
+    /* 色によっては白文字が読みにくいので一段暗くする */
+    background: color-mix(in srgb, var(--c-sub) 60%, black);
     color: #fff;
 }
 .combine-badge:hover { filter: brightness(1.2); }
@@ -4484,3 +4485,204 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
     #choice-options .order-pick-card img { width: 80px; }
 }
 
+
+/* ブレイヴの合体シート（#1755）。画面下に固定し、高さも固定して場を動かさない。
+   PC もスマホも同じシートを下寄せにする */
+#brave-sheet {
+    position: fixed;
+    left: 50%;
+    bottom: 8px;
+    transform: translateX(-50%);
+    width: min(560px, calc(100vw - 16px));
+    z-index: 900;
+}
+#brave-sheet.hidden { display: none; }
+.brave-sheet-box {
+    height: 252px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: rgba(18, 20, 28, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.6);
+    color: #e8eaf0;
+}
+.brave-sheet-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+}
+.brave-sheet-title {
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.brave-sheet-art {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #2a2e3a;
+    display: inline-block;
+}
+.brave-sheet-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+    display: block;
+}
+.brave-sheet-art.no-art img { display: none; }
+.brave-sheet-frames {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+}
+.brave-sheet-slot {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.05);
+}
+.brave-sheet-slot.is-empty {
+    border-style: dashed;
+    background: transparent;
+}
+.brave-sheet-slot-label {
+    font-size: 11px;
+    color: #aab2c5;
+    text-align: center;
+}
+.brave-sheet-host {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+}
+.brave-sheet-host-name {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.25;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+.brave-sheet-empty {
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #8b93a7;
+    font-size: 14px;
+}
+.brave-sheet-slot-btns {
+    margin-top: auto;
+    display: flex;
+    gap: 6px;
+}
+.brave-sheet-middle {
+    flex: none;
+    width: 92px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-align: center;
+}
+.brave-sheet-middle .brave-sheet-art {
+    width: 52px;
+    height: 52px;
+}
+.brave-sheet-middle-name {
+    font-size: 11px;
+    line-height: 1.25;
+    color: #cfd3dc;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+.brave-sheet-btn {
+    flex: 1;
+    min-height: 44px;
+    padding: 6px 8px;
+    font-size: 14px;
+    font-weight: 700;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    background: #2e4a6b;
+    color: #fff;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.brave-sheet-btn:hover { filter: brightness(1.2); }
+.brave-sheet-btn.is-denied {
+    background: #2e333d;
+    color: #c9d1d9;
+    border-color: rgba(255, 255, 255, 0.15);
+    cursor: default;
+}
+.brave-sheet-btn.is-denied:hover { filter: none; }
+.brave-sheet-middle .brave-sheet-btn {
+    flex: none;
+    width: 100%;
+    font-size: 12px;
+    white-space: normal;
+    line-height: 1.3;
+}
+.brave-sheet-reason {
+    font-size: 13px;
+    line-height: 1.35;
+    color: #ffd479;
+    text-align: center;
+}
+.brave-sheet-close {
+    flex: none;
+    width: 100%;
+    min-height: 48px;
+    background: #232733;
+}
+/* 候補を選んでいる間はシートを畳んで細い帯だけにする */
+.brave-sheet-band {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: rgba(18, 20, 28, 0.95);
+    border: 1px solid rgba(127, 209, 255, 0.6);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+    color: #e8eaf0;
+}
+.brave-sheet-band-text {
+    flex: 1;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+}
+.brave-sheet-band .brave-sheet-btn {
+    flex: none;
+    min-width: 88px;
+    background: #232733;
+}
+@media (max-width: 430px) {
+    .brave-sheet-middle { width: 76px; }
+    .brave-sheet-btn { font-size: 13px; padding: 6px 4px; }
+    .brave-sheet-host-name { font-size: 12px; }
+}

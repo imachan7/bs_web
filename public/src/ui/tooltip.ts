@@ -81,7 +81,7 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
         titleArea.appendChild(title)
         tip.appendChild(titleArea)
 
-        // 3つ以上合体したブレイヴの一覧（PC ホバー時は分離・交換の操作も各行に置く。#985）
+        // 3つ以上合体したブレイヴの一覧（PC ホバー時は合体シートの入口も各行に置く。#985・#1755）
         const stack = braveStackOf(card)
         const isMobile = window.matchMedia("(max-width: 768px)").matches
         if (stack.length >= 3) {
@@ -108,29 +108,17 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
                 bName.className = "tooltip-brave-name"
                 bName.textContent = entry.name
                 row.append(dots, bName)
-                if (!longPress && !isMobile && (entry.detachBtn || entry.exchangeBtn)) {
+                if (!longPress && !isMobile && entry.canSheet) {
                     const acts = document.createElement("span")
                     acts.className = "tooltip-brave-actions"
-                    if (entry.detachBtn) {
-                        const btn = document.createElement("button")
-                        btn.type = "button"
-                        btn.className = "tooltip-brave-btn"
-                        btn.dataset.detach = entry.instanceId
-                        btn.textContent = "分離"
-                        btn.title = entry.detachBtn.title
-                        acts.appendChild(btn)
-                        hasActions = true
-                    }
-                    if (entry.exchangeBtn) {
-                        const btn = document.createElement("button")
-                        btn.type = "button"
-                        btn.className = "tooltip-brave-btn"
-                        btn.dataset.exchange = entry.instanceId
-                        btn.textContent = "交換"
-                        btn.title = entry.exchangeBtn.title
-                        acts.appendChild(btn)
-                        hasActions = true
-                    }
+                    const btn = document.createElement("button")
+                    btn.type = "button"
+                    btn.className = "tooltip-brave-btn"
+                    btn.dataset.braveSheet = entry.instanceId
+                    btn.textContent = "合体"
+                    btn.title = `${entry.name}の合体（枠を見ながら外す・移す）`
+                    acts.appendChild(btn)
+                    hasActions = true
                     row.appendChild(acts)
                 }
                 list.appendChild(row)
@@ -384,8 +372,8 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
                 return
             }
             // 左右合体中の異魔神の絵／帯（.imajin-bridge）は押したときも説明を出す（PC/スマホ共通）。
-            // 帯の中の分離ボタンは操作なので説明に回さず、main.ts の分離処理へ通す
-            if ((e.target as HTMLElement).closest("[data-detach], [data-imajin-side-mode], [data-imajin-side-cancel], [data-exchange-side]")) return
+            // 帯の中の「合体」ボタンは操作なので説明に回さず、main.ts のシートを開く処理へ通す
+            if ((e.target as HTMLElement).closest("[data-brave-sheet]")) return
             const imajin = (e.target as HTMLElement).closest<HTMLElement>(".imajin-bridge .brave-combined")
             if (imajin) {
                 e.stopPropagation()
@@ -395,7 +383,7 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
         true,
     )
     tip.addEventListener("click", (e) => {
-        const actionBtn = (e.target as HTMLElement).closest<HTMLElement>("[data-detach], [data-exchange]")
+        const actionBtn = (e.target as HTMLElement).closest<HTMLElement>("[data-brave-sheet]")
         if (actionBtn && onFieldAction) {
             e.stopPropagation()
             hideEffectTooltip()

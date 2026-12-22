@@ -28,11 +28,12 @@ export function isSummonableCardType(type: CardData["type"]): type is "spirit" |
 //   ・自分のフィールドのスピリットで、まだブレイヴが合体していない
 //   ・そのブレイヴの合体条件を満たす
 // 空配列なら合体先が無い（＝スピリット状態でしか召喚できない）
-export function braveCombineCandidates(board: Board, pid: PlayerId, braveCardId: string, opts?: { hostKinds?: ("spirit" | "ultimate")[] | undefined; hostUncombinedOnly?: true | undefined; braveInstanceId?: string | undefined }): string[] {
+export function braveCombineCandidates(board: Board, pid: PlayerId, braveCardId: string, opts?: { hostKinds?: ("spirit" | "ultimate")[] | undefined; hostUncombinedOnly?: true | undefined; braveInstanceId?: string | undefined; slot?: "left" | "right" | undefined }): string[] {
     if (card(braveCardId).type !== "brave") return []
+    // slot 指定（合体シートの空き枠から合体させる。#1755）は、その枠が空いていて条件を満たす候補だけに絞る
     const imajinFree =
         isImajinBrave(braveCardId) && opts?.braveInstanceId !== undefined
-            ? imajinFreeSlots(board.players[pid], opts.braveInstanceId)
+            ? imajinFreeSlots(board.players[pid], opts.braveInstanceId).filter((slot) => opts.slot === undefined || slot === opts.slot)
             : undefined
     if (imajinFree !== undefined && imajinFree.length === 0) return []
     return battlers(board.players[pid])
@@ -136,6 +137,21 @@ export function braveExchangeMode(board: Board, pid: PlayerId, braveInstanceId: 
 
 export function braveExchangeTargets(board: Board, pid: PlayerId, braveInstanceId: string, fromHostInstanceId?: string): string[] {
     return battlers(board.players[pid]).filter((to) => braveExchangeMode(board, pid, braveInstanceId, to.instanceId, fromHostInstanceId) !== null).map((to) => to.instanceId)
+}
+
+// 交換（移す）ができない理由（できるなら null）。合体シートの灰色ボタンの理由表示用（#1755）。
+// 候補の有無は braveExchangeTargets と同じ判定で見る
+export function braveExchangeDenial(board: Board, pid: PlayerId, braveInstanceId: string, fromHostInstanceId?: string): string | null {
+    if (braveExchangeTargets(board, pid, braveInstanceId, fromHostInstanceId).length > 0) return null
+    const from = battlers(board.players[pid]).find((sp) =>
+        fromHostInstanceId === undefined
+            ? (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId)
+            : sp.instanceId === fromHostInstanceId,
+    )
+    if (from && activeConstraints(board, pid, from).some((c) => c.type === "cantSeparate")) {
+        return "この合体スピリットは分離できません"
+    }
+    return "移せる先のスピリットがいません"
 }
 
 // メインステップの任意分離（§6.4）の可否判定（コア支払い以外）。サーバー validateDetachBrave と画面の分離ボタン表示で共有する

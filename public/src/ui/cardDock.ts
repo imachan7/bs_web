@@ -13,7 +13,7 @@ import { payableFieldCores } from "./paying"
 // 手札は、共有の handUsageOptions の一覧と、カードに付いたバーストセットバッジを並べる
 // 読み込み時に window を触ると、ブラウザの無い smoke（renderer を読み込む part）が落ちるので、使う時点で判定する
 const mobile = { get matches(): boolean { return typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches } }
-// 分離・交換は合体中のブレイヴごとにある。欄では「分離」「交換」を1つずつにまとめ、ブレイヴが2つ以上のときだけ押したあとにどれかを選ばせる
+// 合体シートの入口は合体中のブレイヴごとにある。欄では「合体」を1つにまとめ、ブレイヴが2つ以上のときだけ押したあとにどれかを選ばせる
 // （1行ずつ「分離：カード名」と並べると長い名前で欄が横にはみ出した。2026-11-24 ユーザー指摘）
 const HAND_SOURCES = ":scope > .burst-set-badge"
 const PLAY_LABEL = { spirit: "召喚", brave: "召喚", nexus: "配置", magic: "使用", ultimate: "召喚" } as const
@@ -47,7 +47,7 @@ let passing = false
 let onFieldAction: (btn: HTMLElement) => void = () => {}
 // ドックから手札の使い方（handUsageOptions の1項目）を実行するときの処理
 let onHandUsageAction: (handIndex: number, cardId: string, option: HandUsageOption, chosen: boolean) => void = () => {}
-// 分離・交換でどのブレイヴかを選んでいる途中なら、その項目の番号
+// 合体シート入口でどのブレイヴかを選んでいる途中なら、その項目の番号
 let picking: number | null = null
 
 function findCard(sel: Selection): HTMLElement | null {
@@ -161,7 +161,7 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
         line.textContent = info
         nameEl.append(line)
     }
-    // 3つ以上合体したブレイヴは色の印＋名前で一覧に出し、分離・交換の操作も各行に置く（#985）
+    // 3つ以上合体したブレイヴは色の印＋名前で一覧に出し、合体シートの入口も各行に置く（#985・#1755）
     const bravesEl = $("card-dock-braves")
     if (hasStack) {
         bravesEl.hidden = false
@@ -183,22 +183,13 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
                 row.dataset.braveLarge = ""
                 row.dataset.cardId = entry.cardId
                 row.append(dots, label)
-                if (entry.detachBtn) {
+                if (entry.canSheet) {
                     const btn = document.createElement("button")
                     btn.type = "button"
-                    btn.dataset.detach = entry.instanceId
+                    btn.dataset.braveSheet = entry.instanceId
                     btn.dataset.btnRole = "primary"
-                    btn.textContent = "分離"
-                    btn.title = entry.detachBtn.title
-                    row.appendChild(btn)
-                }
-                if (entry.exchangeBtn) {
-                    const btn = document.createElement("button")
-                    btn.type = "button"
-                    btn.dataset.exchange = entry.instanceId
-                    btn.dataset.btnRole = "ghost"
-                    btn.textContent = "交換"
-                    btn.title = entry.exchangeBtn.title
+                    btn.textContent = "合体"
+                    btn.title = `${entry.name}の合体（枠を見ながら外す・移す）`
                     row.appendChild(btn)
                 }
                 return row
@@ -264,7 +255,7 @@ export function installCardDock(
         select({ zone: "field", id: card.dataset.instanceId ?? "" })
     }, true)
     $("card-dock-braves").addEventListener("click", (e) => {
-        const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-detach], [data-exchange]")
+        const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-brave-sheet]")
         if (!btn) {
             const row = (e.target as HTMLElement).closest<HTMLElement>("[data-brave-large]")
             if (row) showCardLarge(row)
@@ -327,7 +318,7 @@ export function installCardDock(
             onHandUsageAction(entry.usageOption.handIndex, entry.usageOption.cardId, entry.usageOption.option, entry.usageOption.chosen)
             return
         }
-        // ブレイヴが2つ以上の分離・交換は、まずどれかを選ばせる
+        // ブレイヴが2つ以上の合体シート入口は、まずどれかを選ばせる
         if (entry.els.length > 1 && btn.dataset.dockPick === undefined) {
             picking = index
             renderCardDock()

@@ -3364,7 +3364,7 @@ const SCENES = [
     },
   },
   {
-    id: "imajinSwap", name: "30 異魔神ブレイヴの左右入れ替え（Q576：PCカード上／スマホ下ドック）",
+    id: "imajinSwap", name: "30 異魔神ブレイヴの左右入れ替え（Q576：合体シート）",
     board: () => ({
       debugCards: [{
         // 画像ありの表示で点検するため、絵のある実在のブレイヴの cardId を借りて異魔神の欄だけ差し替える（12-18 ユーザー指示：点検は画像ありが基本）
@@ -3399,27 +3399,33 @@ const SCENES = [
       const beforeSlot = c.A.querySelector(`${hostSel} .brave-combined`)?.dataset.braveSlot
       if (beforeSlot !== "left") throw new Error(`初期スロットが left でない: ${beforeSlot}`)
       const beforeRowH = c.A.querySelector("#my-spirits")?.getBoundingClientRect().height ?? 0
+      // 入口は「合体」1つ。シートを開いて枠の間の「左右を入れ替える」を押す（#1755）
       if (mobile) {
         await clickSel(c.A, hostSel)
-        const btn = await find(c.A, "右へ", "#card-dock-buttons button")
-        const rect = btn.getBoundingClientRect()
-        if (rect.height < 44) throw new Error(`スマホ入替ボタンの高さが44px未満: ${rect.height}`)
-        btn.click()
-        await sleep(650)
-        await find(c.A, "左へ", "#card-dock-buttons button")
+        await press(c.A, "合体")
       } else {
-        const btn = c.A.querySelector(`${hostSel} .swap-slot-badge`)
-        if (!btn || btn.textContent !== "右へ") throw new Error(`PC入替ボタンが見つからない: ${btn?.textContent}`)
+        const btn = c.A.querySelector(`${hostSel} [data-brave-sheet]`)
+        if (!btn || btn.textContent !== "合体") throw new Error(`PC合体ボタンが見つからない: ${btn?.textContent}`)
         btn.click()
-        await sleep(650)
-        const afterBtn = c.A.querySelector(`${hostSel} .swap-slot-badge`)
-        if (!afterBtn || afterBtn.textContent !== "左へ") throw new Error(`PC入替後のボタン文言が違う: ${afterBtn?.textContent}`)
+        await sleep(400)
       }
+      await waitSel(c.A, "#brave-sheet .brave-sheet-box")
+      const swapBtn = c.A.querySelector('#brave-sheet [data-brave-sheet-action="swap"]')
+      if (!swapBtn || swapBtn.classList.contains("is-denied")) throw new Error("シートの左右入れ替えが押せない")
+      swapBtn.click()
+      await sleep(650)
+      // 送ったあともシートは開いたまま、新しい盤面で枠を描き直す
+      if (!c.A.querySelector("#brave-sheet .brave-sheet-box")) throw new Error("入れ替え後にシートが閉じている")
       const afterSlot = c.A.querySelector(`${hostSel} .brave-combined`)?.dataset.braveSlot
       if (afterSlot !== "right") throw new Error(`入替後のスロットが right でない: ${afterSlot}`)
+      const closeBtn = c.A.querySelector('#brave-sheet [data-brave-sheet-action="close"]')
+      if (!closeBtn || closeBtn.getBoundingClientRect().height < 44) throw new Error(`閉じるボタンの高さが44px未満: ${closeBtn?.getBoundingClientRect().height}`)
+      closeBtn.click()
+      await sleep(300)
+      if (c.A.querySelector("#brave-sheet .brave-sheet-box")) throw new Error("閉じるを押してもシートが残っている")
       const afterRowH = c.A.querySelector("#my-spirits")?.getBoundingClientRect().height ?? 0
       if (Math.abs(afterRowH - beforeRowH) > 1) throw new Error(`入替で場の行高さが変わった: ${beforeRowH} -> ${afterRowH}`)
-      c.notes.push(`異魔神左右入替 (${mobile ? "スマホ下ドック" : "PCカード上"}): left → right・ボタン「右へ」→「左へ」・行高さ不変(${Math.round(afterRowH)}px) OK`)
+      c.notes.push(`異魔神左右入替 (${mobile ? "スマホ下ドック" : "PCカード上"}→合体シート): left → right・シート開いたまま・行高さ不変(${Math.round(afterRowH)}px) OK`)
     },
   },
   ...(() => {
@@ -3515,10 +3521,10 @@ const SCENES = [
         if (bridgeDeg !== wantDeg) throw new Error(`境目異魔神が傾いている: ${bridgeDeg}°`)
         const hostArtCount = [...left.querySelectorAll(".brave-art"), ...right.querySelectorAll(".brave-art")].filter((el) => !el.closest(".imajin-bridge")).length
         const labelCount = g.querySelectorAll(".imajin-slot-label").length
-        const detachCount = g.querySelectorAll("[data-imajin-side-mode][data-imajin-side-kind=\"detach\"]").length
+        const sheetCount = g.querySelectorAll("[data-brave-sheet]").length
         if (hostArtCount > 0) throw new Error(`両合体なのにホスト側に .brave-art が出ている: ${hostArtCount}`)
         if (labelCount > 0) throw new Error(`両合体なのに枠ラベルが出ている: ${labelCount}`)
-        if (!opts.zone && detachCount !== 1) throw new Error(`両合体の分離ボタンは橋に1つのはず: ${detachCount}`)
+        if (!opts.zone && !isMobile(c) && sheetCount !== 1) throw new Error(`両合体の合体ボタンは橋に1つのはず: ${sheetCount}`)
         for (const [hostName, hr] of [["左", lr], ["右", rr]]) {
           const ox = Math.max(br.left, hr.left) + Math.min(br.right, hr.right) - Math.max(br.left, hr.left)
           const px = (Math.max(br.left, hr.left) + Math.min(br.right, hr.right)) / 2
@@ -3570,13 +3576,13 @@ const SCENES = [
         const l = r.querySelector(".imajin-slot-label")
         return l && vis(l) ? l.textContent.trim() : "なし"
       })
-      const detachCount = rows.reduce((n, r) => n + r.querySelectorAll("[data-detach]").length, 0)
+      const sheetCount = rows.reduce((n, r) => n + r.querySelectorAll("[data-brave-sheet]").length, 0)
       const covers = cards.map((card, i) => checkCover(card, rows[i].getBoundingClientRect(), rows[i]))
       const upPxs = cards.map((card, i) => Math.round(card.getBoundingClientRect().top - rows[i].getBoundingClientRect().top))
       const zr = c.A.querySelector("#my-spirits").getBoundingClientRect()
       const standingCard = c.A.querySelector("#my-spirits .card:not(.rested)")
       const cardTop = standingCard ? standingCard.getBoundingClientRect().top.toFixed(1) : "-"
-      c.notes.push(`${label}: cardTop=${cardTop}px slots=${JSON.stringify(slots)} 位置=${JSON.stringify(sides)} 上出し=${JSON.stringify(upPxs)}px 角=${JSON.stringify(degs)} ラベル=${JSON.stringify(labels)} ${covers.join(" ")} 行高=${Math.round(zr.height)}px 分離btn=${detachCount}`)
+      c.notes.push(`${label}: cardTop=${cardTop}px slots=${JSON.stringify(slots)} 位置=${JSON.stringify(sides)} 上出し=${JSON.stringify(upPxs)}px 角=${JSON.stringify(degs)} ラベル=${JSON.stringify(labels)} ${covers.join(" ")} 行高=${Math.round(zr.height)}px 合体btn=${sheetCount}`)
     }
     const rightBoard = () => ({
       debugCards: [imajinCard],
@@ -3681,27 +3687,146 @@ const SCENES = [
           await waitSel(c.A, "#my-spirits .imajin-group")
           if (isMobile(c)) {
             await clickSel(c.A, "#my-spirits .imajin-host-left")
-            await press(c.A, "交換")
+            await press(c.A, "合体")
           } else {
-            const exchangeBtn = c.A.querySelector("[data-imajin-side-mode][data-imajin-side-kind=\"exchange\"]")
-            if (!exchangeBtn) throw new Error("PCの交換ボタンが見つからない")
-            exchangeBtn.click()
-            await sleep(400)
-            const leftBtn = c.A.querySelector("[data-exchange-side]")
-            if (!leftBtn) throw new Error("PCの左右選択ボタンが見つからない")
-            leftBtn.click()
+            const sheetBtn = c.A.querySelector("#my-spirits .imajin-group [data-brave-sheet]")
+            if (!sheetBtn) throw new Error("PCの合体ボタンが見つからない")
+            sheetBtn.click()
             await sleep(400)
           }
+          await waitSel(c.A, "#brave-sheet .brave-sheet-box")
+          const moveBtn = c.A.querySelector('#brave-sheet [data-brave-sheet-action="exchange"]')
+          if (!moveBtn) throw new Error("シートの移すボタンが見つからない")
+          moveBtn.click()
+          await sleep(400)
+          // 候補選択中はシートを畳んで帯だけ
+          if (!c.A.querySelector("#brave-sheet .brave-sheet-band")) throw new Error("候補選択中に帯が出ていない")
           const candidates = [...c.A.querySelectorAll("#my-spirits .card.brave-dest")]
           if (candidates.length === 0) throw new Error("交換先候補（brave-dest）がいない")
           for (const el of candidates) {
             if (!el.classList.contains("targetable")) throw new Error(`交換先候補に水色の枠（targetable）が無い: ${el.className}`)
             const outline = c.A.defaultView.getComputedStyle(el).outlineColor
-            if (!outline.includes("34, 211, 238") && !outline.includes("79, 216, 255")) throw new Error(`交換先候補の枠が水色でない: ${outline}`)
+            if (!outline.includes("34, 211, 238") && !outline.includes("79, 216, 255") && !outline.includes("55, 213, 246")) throw new Error(`交換先候補の枠が水色でない: ${outline}`)
           }
-          c.notes.push(`交換先候補の水色枠 (${isMobile(c) ? "スマホ" : "PC"}): 候補${candidates.length}体に targetable OK`)
+          // やめるとシートに戻る
+          c.A.querySelector('#brave-sheet [data-brave-sheet-action="cancel-pick"]').click()
+          await sleep(300)
+          if (!c.A.querySelector("#brave-sheet .brave-sheet-box")) throw new Error("やめてもシートに戻らない")
+          c.notes.push(`交換先候補の水色枠 (${isMobile(c) ? "スマホ" : "PC"}): 候補${candidates.length}体に targetable・帯→シート復帰 OK`)
         },
       },
+      // 合体シートの場面（#1755）：異魔神0体・左だけ・右だけ・左右両方、通常合体中・スピリット状態、支払いが要る分離
+      ...(() => {
+        const openSheet = async (c, hostSel) => {
+          await waitSel(c.A, hostSel)
+          if (isMobile(c)) {
+            await clickSel(c.A, hostSel)
+            await press(c.A, "合体")
+          } else {
+            const btn = c.A.querySelector(`${hostSel} [data-brave-sheet]`) || c.A.querySelector("#my-spirits [data-brave-sheet]")
+            if (!btn) throw new Error("合体ボタンが見つからない")
+            btn.click()
+            await sleep(400)
+          }
+          await waitSel(c.A, "#brave-sheet .brave-sheet-box")
+          const box = c.A.querySelector("#brave-sheet .brave-sheet-box")
+          const h = box.getBoundingClientRect().height
+          if (Math.abs(h - 252) > 1) throw new Error(`シートの高さが固定でない: ${h}`)
+          return box
+        }
+        const slotInfo = (box) => [...box.querySelectorAll(".brave-sheet-slot")].map((slot) => ({
+          label: slot.querySelector(".brave-sheet-slot-label")?.textContent,
+          empty: slot.classList.contains("is-empty"),
+          btns: [...slot.querySelectorAll("[data-brave-sheet-action]")].map((b) => b.textContent + (b.classList.contains("is-denied") ? "(灰)" : "")),
+        }))
+        const imajinBoard = (spiritsList, reserve = 5) => () => ({
+          debugCards: [imajinCard],
+          me: base({ reserve, field: { spirits: spiritsList, nexuses: [] } }),
+          opp: base(),
+        })
+        return [
+          {
+            id: "braveSheetNone", name: "30m 合体シート（異魔神0体・スピリット状態）",
+            board: imajinBoard([{ cardId: "BS30-058", cores: 1 }, { cardId: GRIP, cores: 3 }, ...spirits(1)]),
+            run: async (c) => {
+              const box = await openSheet(c, '#my-spirits .card[data-card-id="BS30-058"]')
+              const info = slotInfo(box)
+              if (info.length !== 2 || !info.every((s) => s.empty && s.btns.join() === "合体させる")) throw new Error(`0体の枠が違う: ${JSON.stringify(info)}`)
+              if (box.querySelector('[data-brave-sheet-action="swap"]')) throw new Error("0体なのに左右入れ替えが出ている")
+              c.notes.push(`合体シート異魔神0体 (${isMobile(c) ? "スマホ" : "PC"}): 左右とも空き・合体させる OK`)
+            },
+          },
+          {
+            id: "braveSheetLeft", name: "30n 合体シート（異魔神・左だけ）",
+            board: imajinBoard([{ cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "left" }] }, { cardId: GRIP, cores: 3 }, ...spirits(1)]),
+            run: async (c) => {
+              const box = await openSheet(c, "#my-spirits .card.has-brave")
+              const info = slotInfo(box)
+              if (info[0].empty || info[0].btns.join() !== "外す,移す" || !info[1].empty) throw new Error(`左だけの枠が違う: ${JSON.stringify(info)}`)
+              const swap = box.querySelector('[data-brave-sheet-action="swap"]')
+              if (!swap || swap.classList.contains("is-denied")) throw new Error("左だけなのに左右入れ替えが押せない")
+              c.notes.push(`合体シート左だけ (${isMobile(c) ? "スマホ" : "PC"}): 左=外す/移す・右=空き・入れ替え可 OK`)
+            },
+          },
+          {
+            id: "braveSheetRight", name: "30o 合体シート（異魔神・右だけ）",
+            board: imajinBoard([{ cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "right" }] }, { cardId: GRIP, cores: 3 }, ...spirits(1)]),
+            run: async (c) => {
+              const box = await openSheet(c, "#my-spirits .card.has-brave")
+              const info = slotInfo(box)
+              if (!info[0].empty || info[1].empty || info[1].btns.join() !== "外す,移す") throw new Error(`右だけの枠が違う: ${JSON.stringify(info)}`)
+              c.notes.push(`合体シート右だけ (${isMobile(c) ? "スマホ" : "PC"}): 左=空き・右=外す/移す OK`)
+            },
+          },
+          {
+            id: "braveSheetBoth", name: "30p 合体シート（異魔神・左右両方）",
+            board: bothBoard,
+            run: async (c) => {
+              const box = await openSheet(c, "#my-spirits .imajin-host-left")
+              const info = slotInfo(box)
+              if (info.some((s) => s.empty) || info.some((s) => s.btns.join() !== "外す,移す")) throw new Error(`左右両方の枠が違う: ${JSON.stringify(info)}`)
+              if (!box.querySelector(".brave-sheet-middle")) throw new Error("枠の間に異魔神がいない")
+              c.notes.push(`合体シート左右両方 (${isMobile(c) ? "スマホ" : "PC"}): 両枠とも外す/移す・間に異魔神 OK`)
+            },
+          },
+          {
+            id: "braveSheetNormal", name: "30q 合体シート（通常ブレイヴ・合体中）",
+            board: () => ({ me: base({ field: { spirits: [{ cardId: GRIP, cores: 3, braves: [{ cardId: BRAVE2 }] }, { cardId: GRIP, cores: 3 }, ...spirits(1)], nexuses: [] } }), opp: base() }),
+            run: async (c) => {
+              const box = await openSheet(c, "#my-spirits .card.has-brave")
+              const info = slotInfo(box)
+              if (info.length !== 1 || info[0].label !== "合体先" || info[0].btns.join() !== "外す,移す") throw new Error(`通常合体中の枠が違う: ${JSON.stringify(info)}`)
+              c.notes.push(`合体シート通常合体中 (${isMobile(c) ? "スマホ" : "PC"}): 合体先1枠・外す/移す OK`)
+            },
+          },
+          {
+            id: "braveSheetSpirit", name: "30r 合体シート（通常ブレイヴ・スピリット状態／候補なしは灰色＋理由）",
+            board: () => ({ me: base({ field: { spirits: [{ cardId: BRAVE2, cores: 1 }], nexuses: [] } }), opp: base() }),
+            run: async (c) => {
+              const box = await openSheet(c, `#my-spirits .card[data-card-id="${BRAVE2}"]`)
+              const info = slotInfo(box)
+              if (info.length !== 1 || !info[0].empty || info[0].btns.join() !== "合体させる(灰)") throw new Error(`候補なしの枠が違う: ${JSON.stringify(info)}`)
+              box.querySelector('[data-brave-sheet-action="combine"]').click()
+              await sleep(300)
+              const reason = c.A.querySelector("#brave-sheet .brave-sheet-reason")?.textContent ?? ""
+              if (!reason.includes("合体できるスピリットがいません")) throw new Error(`灰色の理由が出ない: ${reason}`)
+              c.notes.push(`合体シートスピリット状態 (${isMobile(c) ? "スマホ" : "PC"}): 空き枠・候補なし灰色＋理由 OK`)
+            },
+          },
+          {
+            id: "braveSheetPay", name: "30s 合体シート（支払いが要る分離）",
+            board: () => ({ me: base({ reserve: 0, field: { spirits: [{ cardId: GRIP, cores: 3, braves: [{ cardId: BRAVE2 }] }, ...spirits(2, 0, 3)], nexuses: [] } }), opp: base() }),
+            run: async (c) => {
+              const box = await openSheet(c, "#my-spirits .card.has-brave")
+              box.querySelector('[data-brave-sheet-action="detach"]').click()
+              await sleep(500)
+              await waitSel(c.A, "#choice-options .pay-sheet")
+              if (vis(c.A.querySelector("#brave-sheet .brave-sheet-box"))) throw new Error("支払い中に合体シートが被っている")
+              c.notes.push(`合体シート支払い要る分離 (${isMobile(c) ? "スマホ" : "PC"}): 外す→支払いシート・合体シートは隠れる OK`)
+            },
+          },
+        ]
+      })(),
     ]
   })(),
   // 【アクセル】メインステップで召喚とアクセルの両方ができるとき、カードを押すと両方選べる（PC 確認欄／スマホ下ドック >= 44px）
@@ -3773,8 +3898,18 @@ async function run1062Brave(c, prefix) {
 
   const b2 = snap1062(c.A)
   const rec2 = startLayoutRecorder(c.A)
-  const detachBtn = c.A.querySelector('#my-spirits .card.has-brave button.detach-badge[data-detach]')
-  if (!detachBtn) throw new Error("分離ボタンが見つからない")
+  // 分離は合体シートから（#1755）
+  if (isMobile(c)) {
+    await clickSel(c.A, "#my-spirits .card.has-brave")
+    await press(c.A, "合体")
+  } else {
+    const sheetBtn = c.A.querySelector("#my-spirits .card.has-brave [data-brave-sheet]")
+    if (!sheetBtn) throw new Error("合体ボタンが見つからない")
+    sheetBtn.click()
+    await sleep(300)
+  }
+  const detachBtn = c.A.querySelector('#brave-sheet [data-brave-sheet-action="detach"]')
+  if (!detachBtn) throw new Error("シートの外すボタンが見つからない")
   detachBtn.click()
   await sleep(300)
   const sub = [...c.A.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((el) => vis(el) && !el.disabled)
@@ -4054,7 +4189,7 @@ function audit(f) {
   const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3
   for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
     // 開いた欄（メニュー・選択肢・手元の欄・トラッシュ・通知履歴）が下のボタンに重なるのは作りどおりなので数えない
-    const layer = (b) => b.closest("#status-menu, #card-dock, #trash-panel, #tegamoto-panel, #notice-history-panel, #action-buttons-container:has(#choice-options:not(.hidden))")
+    const layer = (b) => b.closest("#status-menu, #card-dock, #trash-panel, #tegamoto-panel, #notice-history-panel, #brave-sheet, #action-buttons-container:has(#choice-options:not(.hidden))")
     if (layer(rs[i].b) !== layer(rs[j].b)) continue
     if (overlap(rs[i].vr, rs[j].vr) && !rs[i].b.contains(rs[j].b) && !rs[j].b.contains(rs[i].b)) out.push(`重なり: ${rs[i].t} × ${rs[j].t}`)
   }
