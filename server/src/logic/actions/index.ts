@@ -38,7 +38,6 @@ import placeCores from "./placeCores"
 import voidGainedCores from "./voidGainedCores"
 import soulCoreEffects from "./soulCoreEffects"
 import removeCores from "./removeCores"
-import reveal from "./reveal"
 import revealAction from "./revealAction"
 import openBothSummon from "./openBothSummon"
 import destroyOwnBrave from "./destroyOwnBrave"
@@ -112,7 +111,6 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...voidGainedCores,
     ...soulCoreEffects,
     ...removeCores,
-    ...reveal,
     ...revealAction,
     ...openBothSummon,
     ...destroyOwnBrave,

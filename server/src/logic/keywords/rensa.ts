@@ -1,16 +1,16 @@
 // 【連鎖】の節の印（markRensa）、連鎖開始時のシンボル数スナップショット（applyRensaSymbolSnapshot）、節を発揮したことの誘発（ownKeywordActivated）
-import type { CardInstance, Color, EffectAction, GameState, PlayerId } from "../../type"
+import type { CardInstance, Color, EffectAction, GameState, PlayerId, SymbolMark } from "../../type"
 import { countSymbols } from "../../../../shared/rules/symbols"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 
-const RENSA_COLORS: readonly Color[] = ["red", "purple", "green", "white", "yellow", "blue"]
+const RENSA_SYMBOLS: readonly SymbolMark[] = ["red", "purple", "green", "white", "yellow", "blue", "ultimate"]
 
-// F19（Q6267）：【連鎖】の開始時点の自分の各色シンボル数を記録し、配下の if（rensa:true）へ引数で運ぶ。
-// 1段目のコア置きでLv2になって自身のシンボル色が増えても、2段目の条件判定に割り込ませない（BS39-046）
+// Q6267：2段以上の【連鎖】の開始時点の自分の各色・究極シンボル数を控え、配下の if（rensa:true）へ引数で運ぶ。
+// 1段目の解決中に増減したシンボルを2段目以降の条件判定に含めない
 export function applyRensaSymbolSnapshot(state: GameState, owner: PlayerId, actions: EffectAction[]): EffectAction[] {
-    const snapshot: Partial<Record<Color, number>> = {}
-    for (const color of RENSA_COLORS) {
-        snapshot[color] = countSymbols(state.players[owner], [color])
+    const snapshot: Partial<Record<SymbolMark, number>> = {}
+    for (const mark of RENSA_SYMBOLS) {
+        snapshot[mark] = countSymbols(state.players[owner], [mark])
     }
     const attach = (action: EffectAction): EffectAction => {
         if (action.type === "if" && action.rensa === true && action.rensaSymbolSnapshot === undefined) {

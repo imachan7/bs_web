@@ -387,45 +387,39 @@
               }
             },
             {
-              "type": "sequence",
-              "rensaSnapshot": true,
-              "actions": [
-                {
-                  "type": "if",
-                  "rensa": true,
-                  "cond": {
-                    "count": {
-                      "ownColorSymbols": "green"
-                    },
-                    "atLeast": 1
-                  },
-                  "then": {
-                    "type": "placeCores",
-                    "from": "void",
-                    "to": "spirit",
-                    "target": "self",
-                    "count": 1
-                  }
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "green"
                 },
-                {
-                  "type": "if",
-                  "rensa": true,
-                  "cond": {
-                    "count": {
-                      "ownColorSymbols": "green"
-                    },
-                    "atLeast": 2
-                  },
-                  "then": {
-                    "type": "return",
-                    "to": "deckBottom",
-                    "count": 1,
-                    "filter": {
-                      "rested": true
-                    }
-                  }
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              }
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "green"
+                },
+                "atLeast": 2
+              },
+              "then": {
+                "type": "return",
+                "to": "deckBottom",
+                "count": 1,
+                "filter": {
+                  "rested": true
                 }
-              ]
+              }
             }
           ]
         }
@@ -454,45 +448,39 @@
               }
             },
             {
-              "type": "sequence",
-              "rensaSnapshot": true,
-              "actions": [
-                {
-                  "type": "if",
-                  "rensa": true,
-                  "cond": {
-                    "count": {
-                      "ownColorSymbols": "green"
-                    },
-                    "atLeast": 1
-                  },
-                  "then": {
-                    "type": "placeCores",
-                    "from": "void",
-                    "to": "spirit",
-                    "target": "self",
-                    "count": 1
-                  }
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "green"
                 },
-                {
-                  "type": "if",
-                  "rensa": true,
-                  "cond": {
-                    "count": {
-                      "ownColorSymbols": "green"
-                    },
-                    "atLeast": 2
-                  },
-                  "then": {
-                    "type": "return",
-                    "to": "deckBottom",
-                    "count": 1,
-                    "filter": {
-                      "rested": true
-                    }
-                  }
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              }
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "green"
+                },
+                "atLeast": 2
+              },
+              "then": {
+                "type": "return",
+                "to": "deckBottom",
+                "count": 1,
+                "filter": {
+                  "rested": true
                 }
-              ]
+              }
             }
           ]
         }

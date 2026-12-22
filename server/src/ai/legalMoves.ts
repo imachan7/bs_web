@@ -171,7 +171,10 @@ function choiceMoves(state: GameState, pid: PlayerId): AiMove[] {
     const choice = state.pendingChoice
     if (!choice || choice.pid !== pid) return []
     const moves: AiMove[] = []
-    if (choice.kind === "target") {
+    if (choice.orderPick) {
+        // 順番選択は今の順のまま1回で答える（並べ替えの評価はしない）
+        moves.push({ action: { type: "resolveChoice", order: [...choice.orderPick.keys] }, reason: "順番を選ぶ" })
+    } else if (choice.kind === "target") {
         for (const instanceId of choice.candidates) {
             moves.push({ action: { type: "resolveChoice", instanceId }, reason: `選択：${instanceId}` })
         }

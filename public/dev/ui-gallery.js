@@ -101,6 +101,215 @@ const excludedBoard = () => ({
       }),
     })
 
+// PC で場のカードの席・重なり・大きさ変化・列の位置・見切れ・光らせ方を検査する（CARD_UI.md §3・§4）
+async function checkCardSeats(c, zones = "#my-spirits") {
+  if (isMobile(c)) return
+  const doc = c.A
+  const win = doc.defaultView
+  const zoneList = Array.isArray(zones) ? zones : [zones]
+
+  // 選べる相手の光らせ方が .targetable だけ（CARD_UI.md §3.1・§5）
+  const legacyHighlights = [...doc.querySelectorAll(".brave-dest, .awaken-target, .directed-attacker")]
+  if (legacyHighlights.length > 0) {
+    throw new Error(`checkCardSeats: 廃止した強調クラスが残っている: ${legacyHighlights.map((e) => e.className).join(", ")}`)
+  }
+  const legacyBadges = [...doc.querySelectorAll(".step-active-badge, .unexhaustable-badge, .cant-attack-badge, .as-spirit-badge")]
+  if (legacyBadges.length > 0) {
+    throw new Error(`checkCardSeats: 廃止した状態バッジが残っている: ${legacyBadges.map((e) => e.className).join(", ")}`)
+  }
+
+  const ovPx = (a, b) => {
+    const w = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+    const h = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+    return w > 1.5 && h > 1.5 ? { w: Math.round(w), h: Math.round(h) } : null
+  }
+  const isShown = (el) => {
+    if (!el) return false
+    const cs = win.getComputedStyle(el)
+    if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) return false
+    const r = el.getBoundingClientRect()
+    return r.width > 0 && r.height > 0
+  }
+
+  const errors = []
+  let checkedCards = 0
+  let checkedBtns = 0
+  let checkedBadges = 0
+
+  for (const zone of zoneList) {
+    const zoneEl = doc.querySelector(zone)
+    if (!zoneEl) continue
+    const cards = [...zoneEl.querySelectorAll(".card")]
+    if (cards.length === 0) continue
+
+    // コア操作の列（右）とブレイヴの操作の列（左）は、合体の仕方・枚数で場所を変えない（CARD_UI.md §3 の1）
+    const gaps = { core: new Set(), brave: new Set() }
+    for (const card of zoneEl.querySelectorAll(".card:not(.rested)")) {
+      const cr = card.getBoundingClientRect()
+      const slot = card.parentElement?.classList.contains("nexus-slot") ? card.parentElement : card
+      const core = slot.querySelector(":scope > .core-buttons")
+      const ops = card.querySelector(":scope > .brave-ops")
+      if (core) gaps.core.add(Math.round(core.getBoundingClientRect().left - cr.right))
+      if (ops) gaps.brave.add(Math.round(cr.left - ops.getBoundingClientRect().right))
+    }
+    for (const [k, v] of Object.entries(gaps)) {
+      if (v.size > 0 && Math.max(...v) - Math.min(...v) > 1) {
+        errors.push(`${zone}: ${k === "core" ? "コア操作" : "ブレイヴの操作"}の列の場所がカードで違う: ${[...v].join("px, ")}px`)
+      }
+    }
+
+    const isScrollX = zoneEl.dataset.pcScroll === "x"
+    const origScrollLeft = zoneEl.scrollLeft
+
+    for (let ci = 0; ci < cards.length; ci++) {
+      const card = cards[ci]
+      const host = card.parentElement?.classList.contains("nexus-slot") ? card.parentElement : card
+      const label = `${zone}/${card.dataset.cardId || card.className}(${card.classList.contains("heavy-rested") ? "重疲労" : card.classList.contains("rested") ? "疲労" : "立ち"})`
+      checkedCards++
+
+      // 横スクロール欄では、先頭・末尾のカードは端まで、中間は中央へ寄せて見切れを測る
+      if (isScrollX) {
+        if (ci === 0) zoneEl.scrollLeft = 0
+        else if (ci === cards.length - 1) zoneEl.scrollLeft = zoneEl.scrollWidth
+        else zoneEl.scrollLeft = Math.max(0, card.offsetLeft - (zoneEl.clientWidth - card.offsetWidth) / 2)
+        await new Promise((r) => win.requestAnimationFrame(r))
+      }
+
+      // 席の外にボタンが無いこと（カード内ボタンは .core-buttons / .brave-ops / .card-actions / .soul-pay-badge のみ）
+      for (const b of host.querySelectorAll("button")) {
+        if (!b.closest(".core-buttons, .brave-ops, .card-actions, .soul-pay-badge")) {
+          errors.push(`${label}: 席の外にボタンがある (${b.className || b.textContent?.trim()})`)
+        }
+      }
+      // 状態の札は最大3個（2つ＋「+N」）まで
+      const stateItems = [...card.querySelectorAll(":scope > .state-badges > .state-badge")]
+      if (stateItems.length > 3) {
+        errors.push(`${label}: 状態の札が3個を超えている (${stateItems.length}個)`)
+      }
+
+      const cardBefore = card.getBoundingClientRect()
+      const bravesBefore = [...card.querySelectorAll(".brave-combined")].map((b) => {
+        const r = b.getBoundingClientRect()
+        return { el: b, x: r.left, y: r.top, w: r.width, h: r.height }
+      })
+      host.classList.add("gallery-hover")
+      await new Promise((r) => win.requestAnimationFrame(() => win.requestAnimationFrame(r)))
+
+      const cardAfter = card.getBoundingClientRect()
+      if (
+        Math.abs(cardAfter.left - cardBefore.left) > 1.5 ||
+        Math.abs(cardAfter.top - cardBefore.top) > 1.5 ||
+        Math.abs(cardAfter.width - cardBefore.width) > 1.5 ||
+        Math.abs(cardAfter.height - cardBefore.height) > 1.5
+      ) {
+        errors.push(`${label}: 載せる前後でカード位置/大きさが変化`)
+      }
+      for (const b of bravesBefore) {
+        const r = b.el.getBoundingClientRect()
+        if (Math.abs(r.left - b.x) > 1.5 || Math.abs(r.top - b.y) > 1.5 || Math.abs(r.width - b.w) > 1.5 || Math.abs(r.height - b.h) > 1.5) {
+          errors.push(`${label}: 載せる前後でブレイヴ枠が変化 ${Math.round(b.w)}x${Math.round(b.h)} -> ${Math.round(r.width)}x${Math.round(r.height)}`)
+        }
+      }
+
+      const btnEls = [...host.querySelectorAll(".core-buttons button, .brave-ops button, .card-actions button")].filter(isShown)
+      const badgeEls = stateItems.filter(isShown)
+      checkedBtns += btnEls.length
+      checkedBadges += badgeEls.length
+
+      const items = btnEls.map((el) => ({
+        name: el.dataset.core ? `core:${el.dataset.core}` : el.textContent?.trim() || el.className,
+        el,
+        r: el.getBoundingClientRect(),
+      }))
+      const badges = badgeEls.map((el) => ({
+        name: `札:${el.textContent?.trim()}`,
+        el,
+        r: el.getBoundingClientRect(),
+      }))
+      const obstacles = [".stat-lv", ".stat-bp", ".cores", ".cost-badge", ".symbols", ".soul-core-badge"]
+        .map((sel) => card.querySelector(sel))
+        .filter(isShown)
+        .map((el) => ({ name: el.className.split(" ")[0], r: el.getBoundingClientRect() }))
+
+      const zoneRect = zoneEl.getBoundingClientRect()
+      for (let i = 0; i < items.length; i++) {
+        for (let j = i + 1; j < items.length; j++) {
+          const ov = ovPx(items[i].r, items[j].r)
+          if (ov) errors.push(`${label}: ボタン重なり ${items[i].name} × ${items[j].name} (${ov.w}x${ov.h}px)`)
+        }
+        for (const ob of obstacles) {
+          const ov = ovPx(items[i].r, ob.r)
+          if (ov) errors.push(`${label}: ボタン×${ob.name}重なり ${items[i].name} (${ov.w}x${ov.h}px)`)
+        }
+        if (items[i].r.left < -2 || items[i].r.right > win.innerWidth + 2 || items[i].r.top < -2 || items[i].r.bottom > win.innerHeight + 2) {
+          errors.push(`${label}: ボタン画面外 ${items[i].name} [${Math.round(items[i].r.left)},${Math.round(items[i].r.top)}..${Math.round(items[i].r.right)},${Math.round(items[i].r.bottom)}]`)
+        }
+        if (isScrollX && (items[i].r.left < zoneRect.left - 2 || items[i].r.right > zoneRect.right + 2)) {
+          errors.push(`${label}: 横スクロール欄の端でボタン切れ ${items[i].name} (zone ${Math.round(zoneRect.left)}..${Math.round(zoneRect.right)}, btn ${Math.round(items[i].r.left)}..${Math.round(items[i].r.right)})`)
+        }
+      }
+      for (const bd of badges) {
+        for (const ob of obstacles) {
+          const ov = ovPx(bd.r, ob.r)
+          if (ov) errors.push(`${label}: 札×${ob.name}重なり ${bd.name} (${ov.w}x${ov.h}px)`)
+        }
+        if (bd.r.left < -2 || bd.r.right > win.innerWidth + 2 || bd.r.top < -2 || bd.r.bottom > win.innerHeight + 2) {
+          errors.push(`${label}: 札画面外 ${bd.name}`)
+        }
+        if (isScrollX && (bd.r.left < zoneRect.left - 2 || bd.r.right > zoneRect.right + 2)) {
+          errors.push(`${label}: 横スクロール欄の端で札切れ ${bd.name}`)
+        }
+      }
+      // 横スクロール欄でブレイヴの絵が上下の縁で切れないこと
+      if (isScrollX) {
+        for (const br of card.querySelectorAll(".brave-combined")) {
+          if (!isShown(br)) continue
+          const brRect = br.getBoundingClientRect()
+          if (zone !== "#opp-spirits" && brRect.top < zoneRect.top - 1) {
+            errors.push(`${label}: 横スクロール欄の上端でブレイヴ絵切れ (zoneTop=${Math.round(zoneRect.top)}, braveTop=${Math.round(brRect.top)})`)
+          }
+          if (zone === "#opp-spirits" && brRect.bottom > zoneRect.bottom + 1) {
+            errors.push(`${label}: 横スクロール欄の下端でブレイヴ絵切れ (zoneBottom=${Math.round(zoneRect.bottom)}, braveBottom=${Math.round(brRect.bottom)})`)
+          }
+        }
+      }
+      // ブレイヴ2枚以上の操作の列は「分離」どうし・「交換」どうし・「合体」どうしが縦にそろう
+      const multiOps = card.querySelector(":scope > .brave-ops.brave-ops-multi")
+      if (multiOps && isShown(multiOps)) {
+        const cols = { detach: [], exchange: [], combine: [] }
+        for (const b of multiOps.querySelectorAll(".brave-op-row button")) {
+          if (!isShown(b)) continue
+          const r = b.getBoundingClientRect()
+          if (b.dataset.detach) cols.detach.push(r)
+          else if (b.dataset.exchange || b.dataset.exchangeSide) cols.exchange.push(r)
+          else if (b.dataset.combine) cols.combine.push(r)
+        }
+        for (const [k, rects] of Object.entries(cols)) {
+          if (rects.length < 2) continue
+          const lefts = rects.map((r) => r.left)
+          const rights = rects.map((r) => r.right)
+          if (Math.max(...lefts) - Math.min(...lefts) > 1.5 || Math.max(...rights) - Math.min(...rights) > 1.5) {
+            errors.push(`${label}: ブレイヴ操作の「${k}」列が縦にそろっていない (left=${lefts.map((v) => Math.round(v)).join(",")})`)
+          }
+        }
+        const order = [cols.detach, cols.exchange, cols.combine].filter((a) => a.length > 0)
+        for (let oi = 0; oi + 1 < order.length; oi++) {
+          const maxRight = Math.max(...order[oi].map((r) => r.right))
+          const minLeft = Math.min(...order[oi + 1].map((r) => r.left))
+          if (maxRight > minLeft + 1) {
+            errors.push(`${label}: ブレイヴ操作の列順が崩れている (right=${Math.round(maxRight)} > nextLeft=${Math.round(minLeft)})`)
+          }
+        }
+      }
+      host.classList.remove("gallery-hover")
+    }
+    if (isScrollX) zoneEl.scrollLeft = origScrollLeft
+  }
+
+  c.notes.push(`cardSeats(${checkedCards}体/btn${checkedBtns}/札${checkedBadges}): ${errors.length === 0 ? "OK" : errors.join(" / ")}`)
+  if (errors.length > 0) throw new Error(errors.join(" / "))
+}
+
 // ---- 場面（turn: 誰の番か／phase／ me・opp の盤面／ run: 操作。A=見る側、B=相手役） ----
 const SCENES = [
   { id: "idle", name: "1 待機", board: standby, run: async () => {} },
@@ -129,7 +338,7 @@ const SCENES = [
       await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
       await press(c.A, "メイン効果を使う")
       await pressOpt(c.A, "この支払いで確定")
-      await waitSel(c.A, "#choice-options button[data-order-index], #choice-options button[data-card-index]")
+      await waitSel(c.A, "#choice-options button[data-order-key], #choice-options button[data-card-index]")
       await sleep(1200)
     },
   },
@@ -140,10 +349,10 @@ const SCENES = [
       await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
       await press(c.A, "メイン効果を使う")
       await pressOpt(c.A, "この支払いで確定")
-      await waitSel(c.A, "#choice-options button[data-order-index]")
-      const btns = [...c.A.querySelectorAll("#choice-options button[data-order-index]")]
+      await waitSel(c.A, "#choice-options button[data-order-key]")
+      const btns = [...c.A.querySelectorAll("#choice-options button[data-order-key]")]
       btns[1]?.click(); await sleep(500)
-      const btns2 = [...c.A.querySelectorAll("#choice-options button[data-order-index]")]
+      const btns2 = [...c.A.querySelectorAll("#choice-options button[data-order-key]")]
       ;(btns2.find((b) => !b.classList.contains("order-picked")) || btns2[0])?.click()
       await sleep(800)
     },
@@ -155,9 +364,24 @@ const SCENES = [
       await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
       await press(c.A, "メイン効果を使う")
       await pressOpt(c.A, "この支払いで確定")
-      await waitSel(c.A, "#choice-options button[data-order-index]")
-      for (const i of [2, 0, 1]) { [...c.A.querySelectorAll("#choice-options button[data-order-index]")][i]?.click(); await sleep(400) }
+      await waitSel(c.A, "#choice-options button[data-order-key]")
+      for (const i of [2, 0, 1]) { [...c.A.querySelectorAll("#choice-options button[data-order-key]")][i]?.click(); await sleep(400) }
       await press(c.A, "決定（この順番で戻す）", 2000)
+    },
+  },
+  {
+    // BS34-079 源氏八極無双陣（源氏8体で相手のスピリット/ネクサス/バーストすべてを好きな順番でデッキの下へ）。
+    // 伏せた相手バーストは裏面＋「バースト」名のボタンで出る（中身は渡らない。#1784差し戻し）
+    id: "orderBurst", name: "8e 伏せた相手バーストを含む順番選択（源氏八極無双陣）",
+    board: () => ({
+      me: base({ reserve: 10, hand: ["BS34-079", GRIP], field: { spirits: ["BS31-041", "BS31-044", "BS32-032", "BS32-035", "BS33-038", "BS33-040", "BS34-031", "BS34-039"].map((cardId) => ({ cardId, cores: 1 })), nexuses: [] } }),
+      opp: base({ burst: BURST, field: { spirits: spirits(2), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      await play(c, "BS34-079", "使用")
+      for (const t of ["フラッシュ", "フラッシュ効果を使う", "この支払いで確定"]) await pressOpt(c.A, t)
+      await waitSel(c.A, "#choice-options button[data-order-key]")
+      await sleep(1200)
     },
   },
   {
@@ -439,7 +663,7 @@ const SCENES = [
         { cardId: FILL[0], cores: 3, braves: [BRAVE1] }, { cardId: FILL[1], cores: 3, braves: [BRAVE1, BRAVE2] }, ...spirits(3),
       ], nexuses: [] } }), opp: base(),
     }),
-    run: async () => {},
+    run: async (c) => { await sleep(300); await checkCardSeats(c) },
   },
   {
     id: "braveRow", name: "16c 合体スピリットが並ぶ（1枚／2枚・立ち／疲労）",
@@ -479,7 +703,7 @@ const SCENES = [
       ], nexuses: [] } })
       return { me: side(), opp: side() }
     },
-    run: async () => {},
+    run: async (c) => { await sleep(300); await checkCardSeats(c) },
   },
   // ---- スマホの場のスピリットの横の間隔（gap）確認用 ----
   {
@@ -662,7 +886,7 @@ const SCENES = [
       ], ultimates: [{ cardId: "BS30-X06", cores: 6, braves: B6 }], nexuses: [] } })
       return { me: side(), opp: side() }
     },
-    run: async () => { await sleep(300) },
+    run: async (c) => { await sleep(300); await checkCardSeats(c) },
   },
   {
     id: "brave6effect", name: "6合体のアヴリエルを押し、合体中のブレイヴ1枚の行を押して大きく出す（スマホ）",
@@ -1043,9 +1267,9 @@ const SCENES = [
       if (seen.length) throw new Error(seen[0])
     },
   },
-  // 合体スピリットのカード中央からコア増減ボタンへ動かしても :hover が途切れない（#1045。立ち・疲労・隣カード干渉なし）
+  // 合体スピリットのカードから左右の列の各ボタンへ動かしても :hover が途切れない（#1045。立ち・疲労・隣カード干渉なし）
   {
-    id: "braveCoreGap", name: "19l 合体スピリットのカード→コアボタンの当たり判定（PC）",
+    id: "braveCoreGap", name: "19l 合体スピリットのカード→左右ボタンの当たり判定（PC）",
     board: () => ({
       me: base({
         reserve: 4,
@@ -1062,81 +1286,73 @@ const SCENES = [
     }),
     run: async (c) => {
       if (isMobile(c)) return
-      // style.css の合体スピリット用 :hover 橋ルール（isolation と .core-buttons::before）を [data-hover-sim] に複製し、elementFromPoint で隙間を測る
-      const collectHoverBridge = (rules, out) => {
-        for (const r of rules) {
-          if (r.type === 4) { // CSSMediaRule
-            if (c.A.defaultView.matchMedia(r.conditionText).matches) collectHoverBridge(r.cssRules, out)
-          } else if (r.type === 1 && r.selectorText.includes(".has-brave") && r.selectorText.includes(":hover")) {
-            out.push(r.cssText.replace(/:hover/g, "[data-hover-sim]"))
+      const win = c.A.defaultView
+      const cards = [...c.A.querySelectorAll("#my-spirits > .card")]
+      const standing = cards[0], neighbor = cards[1], rested = cards[2]
+      if (!standing?.classList.contains("has-brave") || !neighbor || !rested?.classList.contains("rested")) {
+        throw new Error("テスト用の合体・隣・疲労スピリットが揃っていない")
+      }
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+      const checkSegment = (label, card, x0, y0, x1, y1) => {
+        const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 4))
+        for (let i = 0; i <= steps; i++) {
+          const x = x0 + (x1 - x0) * (i / steps), y = y0 + (y1 - y0) * (i / steps)
+          const hit = c.A.elementFromPoint(x, y)
+          if (!hit || hit.closest(".card") !== card) {
+            throw new Error(`${label}: (${Math.round(x)},${Math.round(y)}) で当たり判定が途切れた (${hit?.className || hit?.tagName || "null"})`)
           }
         }
       }
-      const bridgeCss = []
-      for (const sheet of c.A.styleSheets) {
-        try { collectHoverBridge(sheet.cssRules, bridgeCss) } catch {}
-      }
-      if (!bridgeCss.some((s) => s.includes(".core-buttons::before"))) {
-        throw new Error("style.css に合体スピリット用の .core-buttons::before ルールが見つからない")
-      }
-      const simStyle = c.A.createElement("style")
-      // pc-theme.css の :root[data-pc-theme]... .card .core-buttons { visibility: hidden } より確実に勝たせる
-      simStyle.textContent = `[data-hover-sim] .core-buttons { visibility: visible !important; opacity: 1 !important; }\n${bridgeCss.join("\n")}`
-      c.A.head.appendChild(simStyle)
-      try {
-        const cards = [...c.A.querySelectorAll("#my-spirits > .card")]
-        const standing = cards[0], neighbor = cards[1], rested = cards[2]
-        if (!standing?.classList.contains("has-brave") || !neighbor || !rested?.classList.contains("rested")) {
-          throw new Error("テスト用の合体・隣・疲労スピリットが揃っていない")
-        }
-        const checkPath = (label, card, x0, y0, x1, y1) => {
-          card.dataset.hoverSim = "1"
-          const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 4))
-          for (let i = 0; i <= steps; i++) {
-            const x = x0 + (x1 - x0) * (i / steps), y = y0 + (y1 - y0) * (i / steps)
-            const hit = c.A.elementFromPoint(x, y)
-            if (!hit || hit.closest(".card") !== card) {
-              delete card.dataset.hoverSim
-              throw new Error(`${label}: (${Math.round(x)},${Math.round(y)}) で当たり判定が途切れた (${hit?.className || hit?.tagName || "null"})`)
-            }
+      const checkCardCols = async (label, card) => {
+        card.classList.add("gallery-hover")
+        await new Promise((r) => win.requestAnimationFrame(() => win.requestAnimationFrame(r)))
+        try {
+          const cr = card.getBoundingClientRect()
+          const restedCard = card.classList.contains("rested")
+          const btns = [...card.querySelectorAll(":scope > .core-buttons button, :scope > .brave-ops button")].filter((b) => {
+            const cs = win.getComputedStyle(b)
+            const r = b.getBoundingClientRect()
+            return cs.display !== "none" && cs.visibility !== "hidden" && r.width > 0 && r.height > 0
+          })
+          if (btns.length === 0) throw new Error(`${label}: 左右の列のボタンが見つからない`)
+          for (const btn of btns) {
+            const br = btn.getBoundingClientRect()
+            const bx = br.left + br.width / 2
+            const by = br.top + br.height / 2
+            const colName = btn.closest(".brave-ops") ? "左" : "右"
+            const btnName = btn.dataset.core ? `core:${btn.dataset.core}` : btn.textContent?.trim() || btn.className
+            // カード内でボタンに最も近い位置からボタン中央へたどる
+            const sx = restedCard ? clamp(bx, cr.left + 4, cr.right - 4) : cr.left + cr.width / 2
+            const sy = restedCard ? cr.top + cr.height / 2 : clamp(by, cr.top + 4, cr.bottom - 4)
+            checkSegment(`${label}/${colName}[${btnName}]`, card, sx, sy, bx, by)
           }
-          delete card.dataset.hoverSim
+          return btns.length
+        } finally {
+          card.classList.remove("gallery-hover")
         }
-        const checkAll = (mode) => {
-          const sr = standing.getBoundingClientRect()
-          const sBtn = standing.querySelector(".core-buttons button")
-          if (!sBtn) throw new Error(`${mode}: 立ち合体のコアボタンが見つからない`)
-          const sbr = sBtn.getBoundingClientRect()
-          // カード中央と下寄りからボタンへ横に動かしても途切れないこと
-          checkPath(`${mode}/立ち中央`, standing, sr.left + sr.width / 2, sr.top + sr.height / 2, sbr.left + sbr.width / 2, sr.top + sr.height / 2)
-          checkPath(`${mode}/立ち下部`, standing, sr.left + sr.width / 2, sr.top + sr.height * 0.85, sbr.left + sbr.width / 2, sr.top + sr.height * 0.85)
-          // 隣のカードの中央はホバー中も非ホバー中も隣のカードに当たること
-          const nr = neighbor.getBoundingClientRect()
-          for (const sim of [false, true]) {
-            if (sim) standing.dataset.hoverSim = "1"
-            const hit = c.A.elementFromPoint(nr.left + nr.width / 2, nr.top + nr.height / 2)
-            delete standing.dataset.hoverSim
-            if (!hit || hit.closest(".card") !== neighbor) {
-              throw new Error(`${mode}: 隣のカードが合体スピリットの当たり判定に塞がれている (sim=${sim})`)
-            }
-          }
-          // 疲労（90度回転）合体スピリットもカード中央からボタン方向（下向き）へ途切れないこと
-          const rr = rested.getBoundingClientRect()
-          const rBtn = rested.querySelector(".core-buttons button")
-          if (!rBtn) throw new Error(`${mode}: 疲労合体のコアボタンが見つからない`)
-          const rbr = rBtn.getBoundingClientRect()
-          checkPath(`${mode}/疲労中央`, rested, rr.left + rr.width / 2, rr.top + rr.height / 2, rr.left + rr.width / 2, rbr.top + rbr.height / 2)
-        }
-        checkAll("通常表示")
-        c.A.documentElement.dataset.brave = "art"
-        await sleep(100)
-        checkAll("イラスト表示(art)")
-        c.A.documentElement.dataset.brave = "full"
-        await sleep(100)
-        checkAll("全体表示(full)")
-      } finally {
-        simStyle.remove()
       }
+      const checkAll = async (mode) => {
+        const sc = await checkCardCols(`${mode}/立ち`, standing)
+        const rc = await checkCardCols(`${mode}/疲労`, rested)
+        // 隣のカードの中央はホバー中も非ホバー中も隣のカードに当たること
+        const nr = neighbor.getBoundingClientRect()
+        for (const hovered of [false, true]) {
+          if (hovered) standing.classList.add("gallery-hover")
+          const hit = c.A.elementFromPoint(nr.left + nr.width / 2, nr.top + nr.height / 2)
+          standing.classList.remove("gallery-hover")
+          if (!hit || hit.closest(".card") !== neighbor) {
+            throw new Error(`${mode}: 隣のカードが合体スピリットの当たり判定に塞がれている (hover=${hovered})`)
+          }
+        }
+        c.notes.push(`${mode}: 立ち${sc}ボタン・疲労${rc}ボタン到達 OK`)
+      }
+      await checkAll("通常表示")
+      c.A.documentElement.dataset.brave = "art"
+      await sleep(100)
+      await checkAll("イラスト表示(art)")
+      c.A.documentElement.dataset.brave = "full"
+      await sleep(100)
+      await checkAll("全体表示(full)")
     },
   },
   // ---- PC 画面の「位置の揺れ」計測用（記録器で毎フレームの矩形と zoom・スクロールバーを測る） ----
@@ -2767,8 +2983,13 @@ const SCENES = [
       }
       doc.querySelector(".detailbtn")?.click()
       await sleep(250)
-      const kwSec = [...doc.querySelectorAll(".winbody .sec")].find((s) => s.querySelector("h3")?.textContent?.trim() === "キーワード")
+      const kwSec = [...doc.querySelectorAll(".winbody .sec")].find((s) => s.querySelector("h3")?.textContent?.trim().startsWith("キーワード"))
       if (!kwSec) throw new Error("キーワード欄が見つからない")
+      const kwToggle = kwSec.querySelector(".sec-toggle")
+      if (kwToggle?.getAttribute("aria-expanded") !== "true") {
+        kwToggle?.click()
+        await sleep(150)
+      }
       const findChip = (label) => [...kwSec.querySelectorAll("button.chip")].find((b) => b.textContent.trim() === label)
       const hasBtn = findChip("キーワードを持つ")
       const menBtn = findChip("効果で扱う")
@@ -2792,13 +3013,16 @@ const SCENES = [
       const names = [...doc.querySelectorAll(".pool .tile .name")].map((el) => el.textContent.trim())
       if (!names.includes("星創られし場所")) throw new Error(`効果で扱う＋激突で星創られし場所が出ない（${names.length}件）`)
       c.notes.push(`効果で扱う＋激突で星創られし場所ヒット（${names.length}件）OK`)
-      // 見た目確認のため再度モーダルを開いてキーワード欄を写す
+      // 見た目確認のため再度モーダルを開いてキーワード欄が選択ありで自動展開されることを写す
       doc.querySelector(".detailbtn")?.click()
       await sleep(250)
-      const kwSec2 = [...doc.querySelectorAll(".winbody .sec")].find((s) => s.querySelector("h3")?.textContent?.trim() === "キーワード")
+      const kwSec2 = [...doc.querySelectorAll(".winbody .sec")].find((s) => s.querySelector("h3")?.textContent?.trim().startsWith("キーワード"))
+      if (kwSec2?.querySelector(".sec-toggle")?.getAttribute("aria-expanded") !== "true") {
+        throw new Error("選択済みキーワード欄が自動で開いていない")
+      }
       kwSec2?.scrollIntoView({ block: "start" })
       await sleep(200)
-      c.notes.push("キーワード欄「キーワードを持つ／効果で扱う」表示 OK")
+      c.notes.push("キーワード欄「キーワードを持つ／効果で扱う」自動展開表示 OK")
     },
   },
   {
@@ -2875,8 +3099,9 @@ const SCENES = [
         const sheet = doc.querySelector(".filters.unfolded")
         const input = doc.querySelector(".search-input")
         const applyBtn = doc.querySelector(".sheet-foot .apply")
-        const closeBtn = doc.querySelector(".sheet-foot .ghost")
-        if (!sheet || !input || !applyBtn || !closeBtn) throw new Error("検索シートまたは下部ボタンが無い")
+        const extraBtns = doc.querySelectorAll(".sheet-foot button")
+        if (!sheet || !input || !applyBtn) throw new Error("検索シートまたは決定ボタンが無い")
+        if (extraBtns.length !== 1) throw new Error(`シート下部のボタンが1つでない: ${extraBtns.length}`)
         if (doc.activeElement !== input) throw new Error("シートを開いたのに検索欄へ焦点が入っていない")
         const ar = applyBtn.getBoundingClientRect()
         if (ar.height < 44) throw new Error(`決定ボタンの高さが44px未満: ${ar.height}px`)
@@ -2884,20 +3109,22 @@ const SCENES = [
         // シートは一覧の上に重ねるため一覧の位置が動かないこと
         const topDuring = listBody.getBoundingClientRect().top
         if (Math.abs(topDuring - topBefore) > 1) throw new Error(`シート展開で一覧位置がずれた: ${topBefore}->${topDuring}`)
-        c.notes.push(`スマホ下バー(${Math.round(br.height)}px)・シート展開フォーカス・決定下側(${Math.round(ar.height)}px)・一覧ずれ無し OK`)
+        c.notes.push(`スマホ下バー(${Math.round(br.height)}px)・シート展開フォーカス・決定のみ(${Math.round(ar.height)}px)・一覧ずれ無し OK`)
       } else {
         const input = doc.querySelector(".search-input")
         if (!input || !input.classList.contains("lead")) throw new Error("PC初期表示で検索欄が強調(.lead)されていない")
+        if (doc.querySelector(".filters .guide")) throw new Error("未絞り込み時に不要な説明文(.guide)が出ている")
         input.value = "破壊"
         input.dispatchEvent(new Event("input", { bubbles: true }))
         await sleep(200)
-        const topAfter = listBody.getBoundingClientRect().top
-        if (Math.abs(topAfter - topBefore) > 1) throw new Error(`検索入力で一覧位置がずれた: ${topBefore}->${topAfter}`)
+        const guide = doc.querySelector(".filters .guide")
+        if (!guide || !guide.textContent.includes("絞り込み中：")) throw new Error("絞り込み中に件数表示(.guide)が出ていない")
         // 初期の強調状態を写すため空に戻す
         input.value = ""
         input.dispatchEvent(new Event("input", { bubbles: true }))
         await sleep(200)
-        c.notes.push("PC検索欄強調(.lead)・一覧維持・入力前後で一覧ずれ無し OK")
+        if (doc.querySelector(".filters .guide")) throw new Error("絞り込み解除後に.guideが消えていない")
+        c.notes.push("PC検索欄強調(.lead)・未絞り込み説明文削除・絞り込み中件数表示 OK")
       }
     },
   },
@@ -3278,6 +3505,328 @@ const SCENES = [
       c.notes.push(`6時代表示・烈火伝編 × 2件展開（${probs.join(" / ")}）・はみ出し無し OK`)
     },
   },
+  {
+    id: "deckColorChipActive", name: "28b デッキビルダー：色チップ押下（赤・混色）とタイプ丸なし",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      if (win.innerWidth < 900) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(250)
+      }
+      const red = doc.querySelector(".filters .chip-red")
+      const multi = doc.querySelector(".filters .chip-multi")
+      const spirit = doc.querySelector(".filters .type-spirit")
+      if (!red || !multi || !spirit) throw new Error("色・混色・タイプチップが見つからない")
+      red.click()
+      multi.click()
+      await sleep(200)
+      if (!red.classList.contains("active") || !multi.classList.contains("active")) {
+        throw new Error("赤または混色が押下状態(.active)になっていない")
+      }
+      const redDot = win.getComputedStyle(red, "::before")
+      const multiDot = win.getComputedStyle(multi, "::before")
+      const spiritDot = win.getComputedStyle(spirit, "::before")
+      if (redDot.content === "none" || parseFloat(redDot.borderTopWidth) <= 0) {
+        throw new Error(`赤チップの丸または縁が無い: content=${redDot.content}, border=${redDot.borderTopWidth}`)
+      }
+      if (multiDot.content === "none" || parseFloat(multiDot.borderTopWidth) <= 0) {
+        throw new Error(`混色チップの丸または縁が無い: content=${multiDot.content}, border=${multiDot.borderTopWidth}`)
+      }
+      if (spiritDot.content !== "none") {
+        throw new Error(`タイプチップに丸が残っている: content=${spiritDot.content}`)
+      }
+      c.notes.push(`赤・混色押下(丸+縁 ${redDot.borderTopWidth} ${redDot.borderTopColor})・タイプ丸なし OK`)
+    },
+  },
+  {
+    id: "deckDetailFold", name: "28c デッキビルダー：詳しい絞り込み（全高・折りたたみ・バースト）",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      // 特徴の行が消えていること
+      const labels = [...doc.querySelectorAll(".filters .label")].map((el) => el.textContent.trim())
+      if (labels.includes("特徴")) throw new Error("特徴の行が残っている")
+      if (win.innerWidth < 900) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(200)
+      }
+      doc.querySelector(".detailbtn")?.click()
+      await sleep(250)
+      const modal = doc.querySelector(".win:not(.manage)")
+      if (!modal) throw new Error("詳しい絞り込みモーダルが開かない")
+      const mr = modal.getBoundingClientRect()
+      if (mr.height < win.innerHeight - 40) throw new Error(`モーダル高さが画面いっぱいになっていない: ${Math.round(mr.height)}/${win.innerHeight}`)
+      const secs = [...doc.querySelectorAll(".winbody .sec")]
+      const heads = secs.map((s) => s.querySelector("h3")?.textContent?.trim())
+      if (heads.join(",") !== "キーワード,系統,弾,注意") {
+        throw new Error(`区画の並びが違う: ${heads.join(",")}`)
+      }
+      // 既定は全部閉じていること
+      for (const s of secs) {
+        if (s.querySelector(".sec-toggle")?.getAttribute("aria-expanded") !== "false") {
+          throw new Error(`未選択の区画が既定で閉じていない: ${s.querySelector("h3")?.textContent}`)
+        }
+      }
+      // キーワードを開いてバーストがあり、押すと見出しに（1）が出ること
+      secs[0].querySelector(".sec-toggle")?.click()
+      await sleep(150)
+      const burstBtn = [...secs[0].querySelectorAll("button.chip")].find((b) => b.textContent.trim() === "バースト")
+      if (!burstBtn) throw new Error("キーワードに「バースト」が無い")
+      burstBtn.click()
+      await sleep(100)
+      if (!secs[0].querySelector("h3")?.textContent?.includes("（1）")) {
+        throw new Error(`選択数が見出しに出ていない: ${secs[0].querySelector("h3")?.textContent}`)
+      }
+      // 弾を開いて年代が折りたたまれていること
+      secs[2].querySelector(".sec-toggle")?.click()
+      await sleep(150)
+      const eraToggles = [...secs[2].querySelectorAll(".sub-toggle")]
+      if (eraToggles.length === 0) throw new Error("弾の年代折りたたみが見つからない")
+      if (eraToggles.some((t) => t.getAttribute("aria-expanded") !== "false")) {
+        throw new Error("未選択の年代が既定で閉じていない")
+      }
+      eraToggles[0].click()
+      await sleep(150)
+      c.notes.push(`全高(${Math.round(mr.height)}/${win.innerHeight}px)・順(${heads.join("→")})・バースト選択・年代折りたたみ OK`)
+    },
+  },
+  {
+    id: "deckRightPaneClean", name: "28d デッキビルダー：右の欄整理と空にする元に戻すトースト",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      // 1枚デッキに追加してから右の欄を確認
+      doc.querySelector(".pool .tile")?.click()
+      await sleep(150)
+      const addBtn = doc.querySelector('button[aria-label="1枚増やす"]')
+      if (!addBtn) throw new Error("1枚増やすボタンが見つからない")
+      addBtn.click()
+      await sleep(150)
+      if (win.innerWidth < 900) {
+        doc.querySelector(".mdeck")?.click()
+        await sleep(250)
+      }
+      // 重複の保存済み一覧と構築済みセレクトが消えていること
+      if (doc.querySelector(".saved-decks .list") || doc.querySelector(".saved-decks .starters")) {
+        throw new Error("重複の保存済み一覧または構築済みセレクトが残っている")
+      }
+      const clearBtn = doc.querySelector(".action-row .clear-btn")
+      const saveBtn = doc.querySelector(".action-row button:not(.clear-btn)")
+      if (!clearBtn || !saveBtn) throw new Error("保存・空にするボタンが見つからない")
+      const sr = saveBtn.getBoundingClientRect()
+      const cr = clearBtn.getBoundingClientRect()
+      if (cr.left - sr.right < 12) throw new Error(`「デッキを空にする」が保存から離れていない: gap=${Math.round(cr.left - sr.right)}px`)
+      // デッキを空にしてトースト表示を確認
+      clearBtn.click()
+      await sleep(200)
+      const toast = doc.querySelector(".toast")
+      const undo = doc.querySelector(".toast .undo")
+      if (!toast || !undo) throw new Error("空にした後の元に戻すトーストが出ていない")
+      c.notes.push(`一覧/セレクト削除・空にする分離(gap ${Math.round(cr.left - sr.right)}px)・元に戻すトースト OK`)
+    },
+  },
+  {
+    id: "deckListViewToggle", name: "28e デッキビルダー：▦/☰切替・★リスト管理・リスト表示",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      const isMobile = win.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(200)
+      }
+      const manageBtn = [...doc.querySelectorAll(".tools button")].find((b) => b.textContent.trim() === "★リスト管理")
+      if (!manageBtn) throw new Error("「★リスト管理」ボタンが見つからない")
+      const gridBtn = doc.querySelector('button[aria-label="グリッド表示"]')
+      const listBtn = doc.querySelector('button[aria-label="リスト表示"]')
+      if (!gridBtn || !listBtn) throw new Error("▦/☰ 表示切替ボタンが見つからない")
+      if (!gridBtn.classList.contains("active") || listBtn.classList.contains("active")) {
+        throw new Error("初期状態でグリッド表示がアクティブでない")
+      }
+      listBtn.click()
+      await sleep(200)
+      if (!listBtn.classList.contains("active") || gridBtn.classList.contains("active")) {
+        throw new Error("リスト表示切替後に☰がアクティブでない")
+      }
+      if (isMobile) {
+        doc.querySelector(".sheet-foot .apply")?.click()
+        await sleep(200)
+      }
+      if (!doc.querySelector(".pool .listrow, .pool .row")) {
+        throw new Error("リスト表示の行が描画されていない")
+      }
+      c.notes.push("▦/☰切替・★リスト管理・リスト表示 OK")
+    },
+  },
+  {
+    id: "deckSelectWidth", name: "28f デッキビルダー：選択欄の中身幅とお気に入り3桁の1行配置",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      const cards123 = Array.from({ length: 123 }, (_, i) => `BS01-${String(i + 1).padStart(3, "0")}`)
+      frame.contentWindow.localStorage.setItem("bsweb:favoriteLists", JSON.stringify([{ id: "fav1", name: "白 汎用", cards: cards123 }]))
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      const isMobile = win.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(250)
+      }
+      const topRow = doc.querySelector(".toolrow-top")
+      const sortSel = doc.querySelector(".sortsel")
+      const favOnly = doc.querySelector(".favonly")
+      const viewToggle = doc.querySelector(".view-toggle")
+      const favSel = doc.querySelector(".favselect")
+      const manageBtn = [...doc.querySelectorAll(".tools button")].find((b) => b.textContent.trim() === "★リスト管理")
+      if (!topRow || !sortSel || !favOnly || !viewToggle || !favSel || !manageBtn) {
+        throw new Error("絞り込みツール行の要素が見つからない")
+      }
+      if (!favOnly.textContent.includes("123枚")) throw new Error(`お気に入り3桁が反映されていない: ${favOnly.textContent}`)
+      const tr = topRow.getBoundingClientRect()
+      const sr = sortSel.getBoundingClientRect()
+      const fr = favOnly.getBoundingClientRect()
+      const vr = viewToggle.getBoundingClientRect()
+      const fsr = favSel.getBoundingClientRect()
+      const mr = manageBtn.getBoundingClientRect()
+      if (sr.width >= tr.width * 0.6) throw new Error(`並び順セレクトが広すぎる: ${Math.round(sr.width)}/${Math.round(tr.width)}px`)
+      if (fsr.width >= tr.width * 0.65) throw new Error(`追加先セレクトが広すぎる: ${Math.round(fsr.width)}/${Math.round(tr.width)}px`)
+      if (Math.abs(mr.top - fsr.top) > 2 || mr.left - fsr.right > 16) {
+        throw new Error(`2行目が左寄せ1行でない: favSel=${Math.round(fsr.right)}, manage=${Math.round(mr.left)}`)
+      }
+      if (isMobile) {
+        if (Math.abs(sr.top - vr.top) > 2) throw new Error(`スマホ1行目で並び順と切替が折れている: sort=${sr.top}, view=${vr.top}`)
+        if (favOnly.scrollWidth > favOnly.clientWidth + 1) throw new Error("スマホのお気に入りボタン文字がはみ出している")
+        c.notes.push(`スマホ: 並び順(${Math.round(sr.width)}px)＋切替1行・お気に入り123枚全幅・追加先(${Math.round(fsr.width)}px)左寄せ OK`)
+      } else {
+        if (Math.abs(sr.top - fr.top) > 2 || Math.abs(sr.top - vr.top) > 2) {
+          throw new Error(`PC1行目が折れている: sort=${sr.top}, fav=${fr.top}, view=${vr.top}`)
+        }
+        if (favOnly.scrollWidth > favOnly.clientWidth + 1) {
+          throw new Error(`PCお気に入りボタン文字が切れている: ${favOnly.scrollWidth}/${favOnly.clientWidth}px`)
+        }
+        c.notes.push(`PC: 1行目折れ無し(並び順${Math.round(sr.width)}px＋お気に入り${Math.round(fr.width)}px＋切替${Math.round(vr.width)}px)・追加先(${Math.round(fsr.width)}px)左寄せ OK`)
+      }
+    },
+  },
+  {
+    id: "deckCleanStates", name: "28g デッキビルダー：0枚・39枚・40枚・同名超過の表示整理",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      const mkCards = (n) => {
+        const out = {}
+        let rem = n
+        for (let i = 1; rem > 0; i++) {
+          const take = Math.min(3, rem)
+          out[`BS01-${String(i).padStart(3, "0")}`] = take
+          rem -= take
+        }
+        return out
+      }
+      const now = new Date().toISOString()
+      frame.contentWindow.localStorage.setItem("bsweb:decks", JSON.stringify([
+        { name: "テスト39枚", cards: mkCards(39), updatedAt: now },
+        { name: "テスト40枚", cards: mkCards(40), updatedAt: now },
+        { name: "テスト同名4枚", cards: { "BS01-001": 4 }, updatedAt: now },
+      ]))
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      const isMobile = win.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".mdeck")?.click()
+        await sleep(250)
+      }
+      const loadSaved = async (name) => {
+        const btn = [...doc.querySelectorAll(".shelf-btn")].find((b) => b.textContent.includes("マイデッキ棚"))
+        if (!btn) throw new Error("マイデッキ棚ボタンが無い")
+        btn.click()
+        await sleep(200)
+        const card = [...doc.querySelectorAll(".deck-case-select")].find((el) => el.textContent.includes(name))
+        if (!card) throw new Error(`棚に「${name}」が見つからない`)
+        card.click()
+        await sleep(250)
+      }
+      // 1. 0枚
+      if (doc.querySelector(".deckpane .progress")) throw new Error("0枚時に進捗バー(.progress)が出ている")
+      if (doc.querySelector(".deckpane .errors") || doc.querySelector(".deckpane .valid")) throw new Error("0枚時に不要なエラー/有効文が出ている")
+      const tot0 = doc.querySelector(".deckpane .total")
+      if (!tot0 || tot0.classList.contains("ok")) throw new Error("0枚時に枚数表示が不足状態(赤)でない")
+      // 2. 39枚
+      await loadSaved("テスト39枚")
+      if (!doc.querySelector(".deckpane .progress")) throw new Error("39枚時に進捗バー(.progress)が出ていない")
+      if (doc.querySelector(".deckpane .errors") || doc.querySelector(".deckpane .valid")) throw new Error("39枚時に不足エラーまたは有効文が出ている")
+      if (doc.querySelector(".deckpane .total")?.classList.contains("ok")) throw new Error("39枚時に枚数表示が不足状態(赤)でない")
+      // 3. 40枚
+      await loadSaved("テスト40枚")
+      if (!doc.querySelector(".deckpane .progress")) throw new Error("40枚時に進捗バー(.progress)が出ていない")
+      if (!doc.querySelector(".deckpane .valid")) throw new Error("40枚時に有効文が出ていない")
+      if (!doc.querySelector(".deckpane .total")?.classList.contains("ok")) throw new Error("40枚時に枚数表示が通常色(.ok)でない")
+      // 4. 同名4枚（規約違反は残し、不足文だけ消す）
+      await loadSaved("テスト同名4枚")
+      const errs = [...doc.querySelectorAll(".deckpane .errors li")].map((li) => li.textContent.trim())
+      if (!errs.some((t) => t.includes("同名カード"))) throw new Error(`同名超過エラーが出ていない: ${errs.join("/")}`)
+      if (errs.some((t) => t.includes("40枚以上必要"))) throw new Error(`不足エラーが残っている: ${errs.join("/")}`)
+      if (doc.querySelector(".deckpane .valid")) throw new Error("同名超過時に有効文が出ている")
+      c.notes.push("0枚(進捗バー/不足文なし)・39枚(赤/不足文なし)・40枚(通常色/有効)・同名超過(規約違反のみ表示) OK")
+    },
+  },
   // 【封印】ライフ・リザーブの通常コアとソウルコアの区別（PC は総数＋絵並び、スマホは通常コア数＋ソウルコア印、高さ不変・はみ出し無し）
   {
     id: "soulCoreLife", name: "29 ライフ＆リザーブのソウルコア区別（自分＆相手）",
@@ -3395,7 +3944,7 @@ const SCENES = [
     },
   },
   {
-    id: "imajinSwap", name: "30 異魔神ブレイヴの左右入れ替え（Q576：PCカード上／スマホ下ドック）",
+    id: "imajinSwap", name: "30 異魔神ブレイヴの左右入れ替え（片方合体・交換でもう一度押す）",
     board: () => ({
       debugCards: [{
         // 画像ありの表示で点検するため、絵のある実在のブレイヴの cardId を借りて異魔神の欄だけ差し替える（12-18 ユーザー指示：点検は画像ありが基本）
@@ -3427,30 +3976,41 @@ const SCENES = [
       const mobile = isMobile(c)
       const hostSel = `#my-spirits .card[data-card-id="${GRIP}"].has-brave`
       await waitSel(c.A, hostSel)
+      if (c.A.querySelector("[data-swap-imajin]")) throw new Error("廃止した data-swap-imajin ボタンが残っている")
       const beforeSlot = c.A.querySelector(`${hostSel} .brave-combined`)?.dataset.braveSlot
       if (beforeSlot !== "left") throw new Error(`初期スロットが left でない: ${beforeSlot}`)
       const beforeRowH = c.A.querySelector("#my-spirits")?.getBoundingClientRect().height ?? 0
       if (mobile) {
         await clickSel(c.A, hostSel)
-        const btn = await find(c.A, "右へ", "#card-dock-buttons button")
+        const btn = await find(c.A, "交換", "#card-dock-buttons button")
         const rect = btn.getBoundingClientRect()
-        if (rect.height < 44) throw new Error(`スマホ入替ボタンの高さが44px未満: ${rect.height}`)
+        if (rect.height < 44) throw new Error(`スマホ交換ボタンの高さが44px未満: ${rect.height}`)
         btn.click()
-        await sleep(650)
-        await find(c.A, "左へ", "#card-dock-buttons button")
+        await sleep(350)
       } else {
-        const btn = c.A.querySelector(`${hostSel} .swap-slot-badge`)
-        if (!btn || btn.textContent !== "右へ") throw new Error(`PC入替ボタンが見つからない: ${btn?.textContent}`)
+        const btn = c.A.querySelector(`${hostSel} [data-exchange]`)
+        if (!btn || btn.textContent !== "交換") throw new Error(`PC交換ボタンが見つからない: ${btn?.textContent}`)
         btn.click()
-        await sleep(650)
-        const afterBtn = c.A.querySelector(`${hostSel} .swap-slot-badge`)
-        if (!afterBtn || afterBtn.textContent !== "左へ") throw new Error(`PC入替後のボタン文言が違う: ${afterBtn?.textContent}`)
+        await sleep(350)
       }
+      const info = c.A.querySelector("#targeting-info")?.textContent || ""
+      if (!info.includes("交換先のスピリットを選んでください（") || !info.includes("をもう一度押すと、左右が入れ替わります）")) {
+        throw new Error(`案内文が違う: ${info}`)
+      }
+      const hostEl = c.A.querySelector(hostSel)
+      if (!hostEl?.classList.contains("targetable")) {
+        throw new Error(`合体中のスピリット自身が光る候補になっていない: ${hostEl?.className}`)
+      }
+      if (hostEl.classList.contains("brave-dest")) {
+        throw new Error(`廃止した brave-dest が付いている: ${hostEl.className}`)
+      }
+      hostEl.click()
+      await sleep(650)
       const afterSlot = c.A.querySelector(`${hostSel} .brave-combined`)?.dataset.braveSlot
       if (afterSlot !== "right") throw new Error(`入替後のスロットが right でない: ${afterSlot}`)
       const afterRowH = c.A.querySelector("#my-spirits")?.getBoundingClientRect().height ?? 0
       if (Math.abs(afterRowH - beforeRowH) > 1) throw new Error(`入替で場の行高さが変わった: ${beforeRowH} -> ${afterRowH}`)
-      c.notes.push(`異魔神左右入替 (${mobile ? "スマホ下ドック" : "PCカード上"}): left → right・ボタン「右へ」→「左へ」・行高さ不変(${Math.round(afterRowH)}px) OK`)
+      c.notes.push(`片方合体の交換→自身クリック (${mobile ? "スマホ" : "PC"}): left → right・案内文 OK・行高さ不変(${Math.round(afterRowH)}px)`)
     },
   },
   ...(() => {
@@ -3542,11 +4102,15 @@ const SCENES = [
         const wantDeg = opts.zone ? 180 : 0 // 相手側はカードごと180度回るので橋も逆向きが正しい
         if (bridgeDeg !== wantDeg) throw new Error(`境目異魔神が傾いている: ${bridgeDeg}°`)
         const hostArtCount = [...left.querySelectorAll(".brave-art"), ...right.querySelectorAll(".brave-art")].filter((el) => !el.closest(".imajin-bridge")).length
-        const labelCount = g.querySelectorAll(".imajin-slot-label").length
-        const detachCount = g.querySelectorAll("[data-imajin-side-mode][data-imajin-side-kind=\"detach\"]").length
+        const bridgeBtnCount = g.querySelectorAll(".imajin-bridge button").length
         if (hostArtCount > 0) throw new Error(`両合体なのにホスト側に .brave-art が出ている: ${hostArtCount}`)
-        if (labelCount > 0) throw new Error(`両合体なのに枠ラベルが出ている: ${labelCount}`)
-        if (!opts.zone && detachCount !== 1) throw new Error(`両合体の分離ボタンは橋に1つのはず: ${detachCount}`)
+        if (bridgeBtnCount > 0) throw new Error(`橋の帯にボタンが出ている: ${bridgeBtnCount}`)
+        if (!opts.zone && !isMobile(c)) {
+          for (const [sideName, host] of [["左", left], ["右", right]]) {
+            if (!host.querySelector("[data-detach][data-detach-host]")) throw new Error(`PC${sideName}ホストに分離ボタンが無い`)
+            if (!host.querySelector("[data-exchange-side][data-exchange-from-host]")) throw new Error(`PC${sideName}ホストに交換ボタンが無い`)
+          }
+        }
         for (const [hostName, hr] of [["左", lr], ["右", rr]]) {
           const ox = Math.max(br.left, hr.left) + Math.min(br.right, hr.right) - Math.max(br.left, hr.left)
           const px = (Math.max(br.left, hr.left) + Math.min(br.right, hr.right)) / 2
@@ -3592,17 +4156,15 @@ const SCENES = [
         const br = rows[i].getBoundingClientRect()
         return br.left + br.width / 2 < cr.left + cr.width / 2 ? "左出し" : "右出し"
       })
-      const labels = rows.map((r) => {
-        const l = r.querySelector(".imajin-slot-label")
-        return l && vis(l) ? l.textContent.trim() : "なし"
-      })
+      // 左右の札は出さないので、絵が出る側だけで左右が分かること（2026-12-22 利用者決定）
+      if (slots.some((slot, i) => sides[i] !== (slot === "left" ? "右出し" : "左出し"))) throw new Error(`絵の側が枠と合わない: ${JSON.stringify(slots)} ${JSON.stringify(sides)}`)
       const detachCount = rows.reduce((n, r) => n + r.querySelectorAll("[data-detach]").length, 0)
       const covers = cards.map((card, i) => checkCover(card, rows[i].getBoundingClientRect(), rows[i]))
       const upPxs = cards.map((card, i) => Math.round(card.getBoundingClientRect().top - rows[i].getBoundingClientRect().top))
       const zr = c.A.querySelector("#my-spirits").getBoundingClientRect()
       const standingCard = c.A.querySelector("#my-spirits .card:not(.rested)")
       const cardTop = standingCard ? standingCard.getBoundingClientRect().top.toFixed(1) : "-"
-      c.notes.push(`${label}: cardTop=${cardTop}px slots=${JSON.stringify(slots)} 位置=${JSON.stringify(sides)} 上出し=${JSON.stringify(upPxs)}px 角=${JSON.stringify(degs)} ラベル=${JSON.stringify(labels)} ${covers.join(" ")} 行高=${Math.round(zr.height)}px 分離btn=${detachCount}`)
+      c.notes.push(`${label}: cardTop=${cardTop}px slots=${JSON.stringify(slots)} 位置=${JSON.stringify(sides)} 上出し=${JSON.stringify(upPxs)}px 角=${JSON.stringify(degs)} ${covers.join(" ")} 行高=${Math.round(zr.height)}px 分離btn=${detachCount}`)
     }
     const rightBoard = () => ({
       debugCards: [imajinCard],
@@ -3676,10 +4238,10 @@ const SCENES = [
       }),
     })
     return [
-      { id: "imajinRight", name: "30b 異魔神ブレイヴ（右に1体・画像あり）", board: rightBoard, run: (c) => inspectImajin(c, "右1体(絵)") },
-      { id: "imajinLeft", name: "30c 異魔神ブレイヴ（左に1体・画像あり）", board: leftBoard, run: (c) => inspectImajin(c, "左1体(絵)") },
-      { id: "imajinBoth", name: "30d 異魔神ブレイヴ（左右に2体・まとまり表示・画像あり）", board: bothBoard, run: (c) => inspectImajin(c, "左右2体(絵)", { dual: true }) },
-      { id: "imajinLeftRested", name: "30h 異魔神ブレイヴ（左に1体・疲労・画像あり）", board: leftRestedBoard, run: (c) => inspectImajin(c, "左1体疲労(絵)") },
+      { id: "imajinRight", name: "30b 異魔神ブレイヴ（右に1体・画像あり）", board: rightBoard, run: async (c) => { await inspectImajin(c, "右1体(絵)"); await checkCardSeats(c) } },
+      { id: "imajinLeft", name: "30c 異魔神ブレイヴ（左に1体・画像あり）", board: leftBoard, run: async (c) => { await inspectImajin(c, "左1体(絵)"); await checkCardSeats(c) } },
+      { id: "imajinBoth", name: "30d 異魔神ブレイヴ（左右に2体・まとまり表示・画像あり）", board: bothBoard, run: async (c) => { await inspectImajin(c, "左右2体(絵)", { dual: true }); await checkCardSeats(c) } },
+      { id: "imajinLeftRested", name: "30h 異魔神ブレイヴ（左に1体・疲労・画像あり）", board: leftRestedBoard, run: async (c) => { await inspectImajin(c, "左1体疲労(絵)"); await checkCardSeats(c) } },
       { id: "imajinBothRested", name: "30i 異魔神ブレイヴ（左右に2体・左だけ疲労・画像あり）", board: bothRestedBoard, run: (c) => inspectImajin(c, "左右2体片疲労(絵)", { dual: true }) },
       { id: "imajinBothRested2", name: "30j 異魔神ブレイヴ（左右に2体・両方疲労・画像あり）", board: bothRested2Board, run: (c) => inspectImajin(c, "左右2体両疲労(絵)", { dual: true }) },
       { id: "imajinBothOpp", name: "30k 異魔神ブレイヴ（相手側・左右に2体・画像あり）", board: bothOppBoard, run: (c) => inspectImajin(c, "相手左右2体(絵)", { dual: true, zone: "#opp-spirits" }) },
@@ -3706,23 +4268,77 @@ const SCENES = [
             await clickSel(c.A, "#my-spirits .imajin-host-left")
             await press(c.A, "交換")
           } else {
-            const exchangeBtn = c.A.querySelector("[data-imajin-side-mode][data-imajin-side-kind=\"exchange\"]")
-            if (!exchangeBtn) throw new Error("PCの交換ボタンが見つからない")
-            exchangeBtn.click()
-            await sleep(400)
-            const leftBtn = c.A.querySelector("[data-exchange-side]")
-            if (!leftBtn) throw new Error("PCの左右選択ボタンが見つからない")
+            const leftBtn = c.A.querySelector("#my-spirits .imajin-host-left [data-exchange-side]")
+            if (!leftBtn) throw new Error("PCの左ホストに交換ボタンが見つからない")
             leftBtn.click()
             await sleep(400)
           }
-          const candidates = [...c.A.querySelectorAll("#my-spirits .card.brave-dest")]
-          if (candidates.length === 0) throw new Error("交換先候補（brave-dest）がいない")
+          const candidates = [...c.A.querySelectorAll("#my-spirits .card.targetable")]
+          if (candidates.length === 0) throw new Error("交換先候補（targetable）がいない")
+          if (c.A.querySelector("#my-spirits .card.brave-dest")) throw new Error("廃止した brave-dest が付いている")
           for (const el of candidates) {
-            if (!el.classList.contains("targetable")) throw new Error(`交換先候補に水色の枠（targetable）が無い: ${el.className}`)
             const outline = c.A.defaultView.getComputedStyle(el).outlineColor
-            if (!outline.includes("34, 211, 238") && !outline.includes("79, 216, 255")) throw new Error(`交換先候補の枠が水色でない: ${outline}`)
+            const m = outline.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/)
+            if (!m || Number(m[1]) > 100 || Number(m[2]) < 180 || Number(m[3]) < 200) throw new Error(`交換先候補の枠が水色でない: ${outline}`)
           }
           c.notes.push(`交換先候補の水色枠 (${isMobile(c) ? "スマホ" : "PC"}): 候補${candidates.length}体に targetable OK`)
+        },
+      },
+      {
+        id: "imajinDualOps", name: "30m 異魔神ブレイヴ（左右合体：交換で入れ替え→右の交換→左の分離）",
+        board: () => ({
+          debugCards: [imajinCard],
+          me: base({
+            field: {
+              spirits: [
+                { cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "left", sharedKey: "imajin1" }] },
+                { cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "right", sharedKey: "imajin1" }] },
+                { cardId: GRIP, cores: 3 },
+                ...spirits(1),
+              ],
+              nexuses: [],
+            },
+          }),
+          opp: base(),
+        }),
+        run: async (c) => {
+          const mobile = isMobile(c)
+          await waitSel(c.A, "#my-spirits .imajin-group")
+          const leftId0 = c.A.querySelector("#my-spirits .imajin-host-left")?.dataset.instanceId
+          const rightId0 = c.A.querySelector("#my-spirits .imajin-host-right")?.dataset.instanceId
+          const thirdId = c.A.querySelector(`#my-spirits > .card[data-card-id="${GRIP}"]`)?.dataset.instanceId
+          if (!leftId0 || !rightId0 || !thirdId) throw new Error("初期盤面のスピリットが揃っていない")
+          const clickAction = async (hostSel, label, pcBtnSel) => {
+            if (mobile) {
+              await clickSel(c.A, hostSel)
+              await press(c.A, label)
+            } else {
+              const btn = c.A.querySelector(`${hostSel} ${pcBtnSel}`)
+              if (!btn) throw new Error(`PCボタンが見つからない: ${hostSel} ${pcBtnSel}`)
+              btn.click()
+              await sleep(350)
+            }
+          }
+          // 1. 交換で入れ替え（左の交換→右を押す）
+          await clickAction("#my-spirits .imajin-host-left", "交換", "[data-exchange-side]")
+          await clickSel(c.A, "#my-spirits .imajin-host-right", 600)
+          const leftId1 = c.A.querySelector("#my-spirits .imajin-host-left")?.dataset.instanceId
+          const rightId1 = c.A.querySelector("#my-spirits .imajin-host-right")?.dataset.instanceId
+          if (leftId1 !== rightId0 || rightId1 !== leftId0) {
+            throw new Error(`交換で左右が入れ替わっていない: ${leftId1}/${rightId1}`)
+          }
+          // 2. 右の交換（右の交換→3体目を押す）
+          await clickAction("#my-spirits .imajin-host-right", "交換", "[data-exchange-side]")
+          await clickSel(c.A, `#my-spirits .card[data-instance-id="${thirdId}"]`, 600)
+          const rightId2 = c.A.querySelector("#my-spirits .imajin-host-right")?.dataset.instanceId
+          if (rightId2 !== thirdId) throw new Error(`右の交換が反映されていない: ${rightId2} !== ${thirdId}`)
+          // 3. 左の分離（左だけ外れて右の3体目と片方合体になる）
+          await clickAction("#my-spirits .imajin-host-left", "分離", "[data-detach][data-detach-host]")
+          await sleep(400)
+          if (c.A.querySelector("#my-spirits .imajin-group")) throw new Error("左の分離後も左右合体のまま")
+          const remainSlot = c.A.querySelector(`#my-spirits .card[data-instance-id="${thirdId}"] .brave-combined`)?.dataset.braveSlot
+          if (remainSlot !== "right") throw new Error(`左分離後に右合体が残っていない: ${remainSlot}`)
+          c.notes.push(`左右合体操作 (${mobile ? "スマホ" : "PC"}): 交換で入替→右の交換→左の分離 OK`)
         },
       },
     ]
@@ -3798,10 +4414,10 @@ const SCENES = [
       }
       await sleep(900)
       const lines = [...c.A.querySelectorAll("#effect-tooltip .tooltip-effect-line")]
-      const fuuin = lines.filter((l) => l.textContent.trim() === "封印時" && l.querySelector(".kwb") !== null)
-      if (fuuin.length === 0) throw new Error("詳細に【封印時】だけの行が無い")
+      const fuuin = lines.filter((l) => l.textContent.trim() === "封印時" && l.querySelector(".kwb.kwb-seal") !== null)
+      if (fuuin.length === 0) throw new Error("詳細に【封印時】だけの行（.kwb-seal）が無い")
       if (!fuuin.every((l) => l.classList.contains("tooltip-effect-highlight"))) throw new Error("【封印時】の行が見出し強調されていない")
-      c.notes.push(`【封印時】${fuuin.length}行が見出し強調・札表示 OK`)
+      c.notes.push(`【封印時】${fuuin.length}行が見出し強調・.kwb-seal 札表示 OK`)
       // スマホは詳細の先頭がカード画像で【封印時】の行がスクロール先にあるため、写しに見える位置まで送る
       if (isMobile(c)) { fuuin[0].scrollIntoView({ block: "center" }); await sleep(400) }
     },
@@ -3845,11 +4461,76 @@ const SCENES = [
         await sleep(350)
       }
       const kwbs = [...doc.querySelectorAll(".tip .kwb, .detail .kwb, .kwb")]
-      const labels = kwbs.map((el) => el.textContent.trim())
-      for (const expected of ["封印", "封印時", "飛翔"]) {
-        if (!labels.includes(expected)) throw new Error(`デッキビルダーの詳細に「${expected}」の札が無い（検出: ${labels.join(", ")}）`)
+      const pairs = kwbs.map((el) => ({ text: el.textContent.trim(), cls: [...el.classList] }))
+      for (const [label, cls] of [["封印", "kwb-seal"], ["封印時", "kwb-seal"], ["飛翔", "kwb-keyword"]]) {
+        if (!pairs.some((p) => p.text === label && p.cls.includes(cls))) {
+          throw new Error(`デッキビルダーの詳細に「${label}」(.${cls}) の札が無い（検出: ${pairs.map((p) => `${p.text}[${p.cls.join(".")}]`).join(", ")}）`)
+        }
       }
-      c.notes.push(`BS35-X03 の札表示 OK（${labels.join("・")}）`)
+      c.notes.push(`BS35-X03 の札表示 OK（${pairs.map((p) => p.text).join("・")}）`)
+    },
+  },
+  // 効果文の【…】の札 8種類すべて（実在カード5枚）を一覧表示して見た目とスマホ幅での折り返しを確かめる
+  {
+    id: "effectBadgeKinds",
+    name: "34 効果文の札 8種類一覧（神速・封印時・合体時・左合体時・バースト・Sバースト・Uトリガー・召喚条件・アクセル）",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        hand: ["BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"],
+        field: { spirits: spirits(2, 0, 2), nexuses: [] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const ids = ["BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"]
+      const W = c.A.defaultView
+      // ヘッドレスでもホバーで本番の #effect-tooltip を組み立てさせる
+      const origMatchMedia = W.matchMedia.bind(W)
+      W.matchMedia = (q) => q.includes("hover") ? { matches: false, media: q, addEventListener() {}, removeEventListener() {} } : origMatchMedia(q)
+      const panel = c.A.createElement("div")
+      panel.id = "badge-kinds-showcase"
+      panel.style.cssText = [
+        "position:fixed;inset:8px;z-index:99999;overflow:auto;background:#141720;color:#e5e7eb;",
+        "border:1px solid #334155;border-radius:10px;padding:10px;display:grid;gap:8px;",
+        isMobile(c) ? "grid-template-columns:1fr;font-size:12px;" : "grid-template-columns:repeat(2,minmax(0,1fr));font-size:13px;",
+      ].join("")
+      for (const id of ids) {
+        const card = c.A.querySelector(`#hand .card[data-card-id="${id}"]`)
+        if (!card) throw new Error(`手札に ${id} が無い`)
+        card.dispatchEvent(new W.MouseEvent("mouseover", { bubbles: true }))
+        await sleep(60)
+        const tip = c.A.querySelector("#effect-tooltip")
+        if (!tip) throw new Error("#effect-tooltip が見つからない")
+        const box = c.A.createElement("div")
+        box.style.cssText = "background:#1e2230;border:1px solid #334155;border-radius:8px;padding:8px 10px;min-width:0;line-height:1.6;"
+        const head = c.A.createElement("div")
+        head.style.cssText = "font-weight:700;margin-bottom:4px;color:#f8fafc;font-size:12px;"
+        head.textContent = `${id} ${tip.querySelector("strong")?.textContent ?? ""}`
+        box.appendChild(head)
+        for (const line of tip.querySelectorAll(".tooltip-effect-line")) {
+          box.appendChild(line.cloneNode(true))
+        }
+        panel.appendChild(box)
+      }
+      c.A.querySelector("#effect-tooltip")?.classList.add("hidden")
+      c.A.body.appendChild(panel)
+      await sleep(200)
+      const kinds = ["keyword", "seal", "brave", "burst", "sburst", "utrigger", "condition", "accel"]
+      for (const k of kinds) {
+        if (!panel.querySelector(`.kwb.kwb-${k}`)) throw new Error(`一覧に .kwb-${k} が出ていない`)
+      }
+      // すべての札が親の欄の横幅からはみ出していないか検査する
+      for (const el of panel.querySelectorAll(".kwb")) {
+        const box = el.closest("div[style]")
+        if (!box) continue
+        const br = box.getBoundingClientRect()
+        const er = el.getBoundingClientRect()
+        if (er.right > br.right + 1.5 || er.left < br.left - 1.5) {
+          throw new Error(`札「${el.textContent.trim()}」が欄からはみ出している（札:${Math.round(er.left)}..${Math.round(er.right)} / 欄:${Math.round(br.left)}..${Math.round(br.right)}）`)
+        }
+      }
+      c.notes.push(`8種類すべての札（${kinds.join("・")}）表示・折り返し収まり OK`)
     },
   },
   // メインステップで神速封印の召喚を選べる（#1756）。方式の一覧から項目が出る
@@ -3915,6 +4596,235 @@ const SCENES = [
       c.notes.push(`火龍果ピタージャ支払いシート OK（候補${preludeBtns.length}体・選択${selected}体）`)
     },
   },
+  // ---- CARD_UI.md §4 の組み合わせ検査（PC 1280×800 / 1512×860） ----
+  {
+    id: "cardSeatsMix",
+    name: "34a 場のカードの席：合体0/1/2/6・立ち/疲労/重疲労・スピリット/アルティメット/ネクサス・起動・状態3つ以上",
+    board: () => {
+      // 画像ありで点検するため、実在のスピリット／ネクサスの cardId を借りて効果欄だけ差し替える
+      const multiSpirit = {
+        cardId: GRIP,
+        name: "テスト多機能スピリット",
+        type: "spirit",
+        colors: ["red"],
+        cost: 3,
+        reduction: ["red"],
+        family: ["古竜"],
+        levels: [{ level: 1, cores: 1, bp: 3000 }, { level: 2, cores: 3, bp: 5000 }],
+        symbol: ["red"],
+        effects: [
+          { id: "dbg-step", kind: "step", step: "each", levels: [1, 2], text: "テスト発動中", actions: [] },
+          { id: "dbg-rokuten", kind: "continuous", keyword: "rokutenRensha", levels: [1, 2], condition: { ownSymbolColorsAtLeast: 1 }, text: "テスト六天", actions: [] },
+          { id: "dbg-cant-atk", kind: "constraint", levels: [1, 2], constraint: { type: "cantAttack" }, text: "このスピリットはアタックできない" },
+          { id: "dbg-act-1", kind: "activated", timing: "main", levels: [1, 2], text: "テスト起動1", action: { type: "refresh", count: 1, filter: { nameContains: "テスト多機能" }, thenCantAttackThisTurn: true } },
+          { id: "dbg-awk", kind: "keyword", keyword: "awaken", levels: [1, 2], text: "【覚醒】" },
+        ],
+      }
+      const actNexus = {
+        cardId: "BS01-097",
+        name: "テスト起動ネクサス",
+        type: "nexus",
+        colors: ["red"],
+        cost: 3,
+        reduction: ["red"],
+        levels: [{ level: 1, cores: 0 }, { level: 2, cores: 2 }],
+        symbol: ["red"],
+        effects: [
+          { id: "dbg-nx-act", kind: "activated", timing: "main", levels: [1, 2], text: "テストネクサス起動", action: { type: "draw", count: 1 } },
+        ],
+      }
+      const B6 = ["CP14-X15", "CP14-X16", "CP14-X17", "CP14-X18", "CP14-X19", "CP14-X20"]
+      return {
+        debugCards: [multiSpirit, actNexus],
+        me: base({
+          reserve: 5,
+          soulCore: "reserve",
+          field: {
+            spirits: [
+              { cardId: GRIP, cores: 3, isRested: true },
+              { cardId: "BS37-X01", cores: 3, braves: [BRAVE2] },
+              { cardId: "BS13-X01", cores: 3, braves: [BRAVE2, "BS26-052"] },
+              { cardId: FILL[2], cores: 2, isRested: true },
+            ],
+            ultimates: [
+              { cardId: "BS30-X06", cores: 6, braves: B6 },
+            ],
+            nexuses: [{ cardId: "BS01-097", cores: 2 }, { cardId: NEXUS, cores: 1 }],
+          },
+        }),
+        opp: base({
+          field: {
+            spirits: [
+              { cardId: GRIP, cores: 3 },
+              { cardId: FILL[0], cores: 2, isRested: true },
+            ],
+            nexuses: [{ cardId: "BS09-063", cores: 2 }],
+          },
+        }),
+      }
+    },
+    run: async (c) => {
+      await sleep(300)
+      if (isMobile(c)) return
+      // 重疲労の表示も同時に検査する
+      const myHeavy = c.A.querySelector(`#my-spirits .card[data-card-id="${FILL[2]}"]`)
+      if (myHeavy) myHeavy.classList.add("rested", "heavy-rested")
+      const oppHeavy = c.A.querySelector(`#opp-spirits .card[data-card-id="${FILL[0]}"]`)
+      if (oppHeavy) oppHeavy.classList.add("rested", "heavy-rested")
+      await sleep(100)
+      // 起動ボタンが .card-actions に並んでいること（スピリット・ネクサス）
+      const spActs = c.A.querySelectorAll(`#my-spirits .card[data-card-id="${GRIP}"] > .card-actions .activate-badge`)
+      if (spActs.length < 1) throw new Error(`スピリット起動ボタンが .card-actions に出ていない: ${spActs.length}`)
+      const nxActs = c.A.querySelectorAll('#my-nexuses .card[data-card-id="BS01-097"] > .card-actions .activate-badge')
+      if (nxActs.length < 1) throw new Error(`ネクサス起動ボタンが .card-actions に出ていない: ${nxActs.length}`)
+      // ソウルコアをスピリットへ移して、.core-buttons の一番下にソウルコア交換ボタンが出ることを確かめる
+      const addSoul = c.A.querySelector(`#my-spirits .card[data-card-id="${GRIP}"] .core-buttons button[data-core="add-soul"]`)
+      if (!addSoul) throw new Error("ソウルコア＋ボタンが見つからない")
+      addSoul.click()
+      await waitSel(c.A, `#my-spirits .card[data-card-id="${GRIP}"] .core-buttons button.soul-swap-badge`, 2500).catch(() => {
+        const card = c.A.querySelector(`#my-spirits .card[data-card-id="${GRIP}"]`)
+        const btns = [...c.A.querySelectorAll(`#my-spirits .card[data-card-id="${GRIP}"] .core-buttons button`)].map((b) => b.className || b.dataset.core)
+        const info = c.A.querySelector("#targeting-info")?.textContent || ""
+        const choice = c.A.querySelector("#choice-panel")?.style.display || ""
+        throw new Error(`ソウルコア交換ボタンが .core-buttons の中に無い (card=${!!card} btns=${btns.join(",")} info=${info} choice=${choice})`)
+      })
+      // 重疲労の表示も同時に検査する（コア操作の再描画後に付与）
+      const myHeavy2 = c.A.querySelector(`#my-spirits .card[data-card-id="${FILL[2]}"]`)
+      if (myHeavy2) myHeavy2.classList.add("rested", "heavy-rested")
+      const oppHeavy2 = c.A.querySelector(`#opp-spirits .card[data-card-id="${FILL[0]}"]`)
+      if (oppHeavy2) oppHeavy2.classList.add("rested", "heavy-rested")
+      await sleep(100)
+      await checkCardSeats(c, ["#my-spirits", "#my-nexuses", "#opp-spirits"])
+      // 同じ色のブレイヴ2枚（BS13-X01 + BRAVE2/BS26-052）の操作ボタンへ mouseover を送り、
+      // 説明の欄の切り替えと場のブレイヴ絵の橙の枠（.brave-op-hover）・外したら戻ることを確かめる
+      const sameColorCard = c.A.querySelector('#my-spirits .card[data-card-id="BS13-X01"]')
+      if (!sameColorCard) throw new Error("同色ブレイヴ2枚のカード(BS13-X01)が見つからない")
+      sameColorCard.classList.add("gallery-hover")
+      const braveRows = [...sameColorCard.querySelectorAll(":scope > .brave-ops.brave-ops-multi > .brave-op-row")]
+      if (braveRows.length !== 2) throw new Error(`同色ブレイヴ2枚の操作行が2行ではない: ${braveRows.length}`)
+      for (const [idx, expectedName] of [[0, "ゴルニック・イーグル"], [1, "砲星鎧バルド・リザード"]]) {
+        const btn = braveRows[idx].querySelector("button[data-brave-card-id]")
+        if (!btn) throw new Error(`同色ブレイヴ${idx + 1}枚目の操作ボタンが無い`)
+        btn.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }))
+        await sleep(80)
+        const tipName = c.A.querySelector("#effect-tooltip:not(.hidden) .tooltip-name")?.textContent?.trim()
+        if (tipName !== expectedName) {
+          throw new Error(`ブレイヴ操作 hover の説明が切り替わらない (${idx + 1}枚目: 期待=${expectedName}, 実際=${tipName})`)
+        }
+        const hovered = [...c.A.querySelectorAll(".brave-combined.brave-op-hover")]
+        if (hovered.length !== 1 || hovered[0].dataset.instanceId !== btn.dataset.braveInstanceId) {
+          throw new Error(`ブレイヴ操作 hover の橙の枠が対象だけについていない (${idx + 1}枚目: count=${hovered.length})`)
+        }
+      }
+      sameColorCard.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }))
+      await sleep(80)
+      const hostTip = c.A.querySelector("#effect-tooltip:not(.hidden) .tooltip-name")?.textContent?.trim()
+      if (hostTip !== "光龍騎神サジット・アポロドラゴン") {
+        throw new Error(`ボタンから外した後にスピリットの説明へ戻らない: ${hostTip}`)
+      }
+      if (c.A.querySelectorAll(".brave-combined.brave-op-hover").length !== 0) {
+        throw new Error("ボタンから外した後に橙の枠が残っている")
+      }
+      sameColorCard.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: c.A.body }))
+      await sleep(80)
+      sameColorCard.classList.remove("gallery-hover")
+      // スピリット起動で「アタック不可」を付けて「発動中」「六天」「アタック不可」の3状態（札2つ＋「+1」）を検証
+      const spActBtn = c.A.querySelector(`#my-spirits .card[data-card-id="${GRIP}"] > .card-actions .activate-badge`)
+      if (!spActBtn) throw new Error("スピリット起動ボタンが見つからない")
+      spActBtn.click()
+      await sleep(300)
+      await pressOpt(c.A, "テスト起動1", 500)
+      const more = c.A.querySelector(`#my-spirits .card[data-card-id="${GRIP}"] .state-badges .state-more`)
+      if (!more || more.textContent?.trim() !== "+1") {
+        const badges = [...c.A.querySelectorAll(`#my-spirits .card[data-card-id="${GRIP}"] .state-badge`)].map((e) => e.textContent?.trim())
+        throw new Error(`3状態以上の「+1」が出ていない: badges=[${badges.join(",")}]`)
+      }
+      await checkCardSeats(c, ["#my-spirits", "#my-nexuses", "#opp-spirits"])
+      c.notes.push("起動(スピリット・ネクサス)・ソウルコア交換・3状態(+1) OK")
+    },
+  },
+  {
+    id: "cardSeatsImajin",
+    name: "34b 場のカードの席：異魔神（左だけ・右だけ・両方／立ち・疲労・重疲労）",
+    board: () => {
+      const imajinCard = {
+        cardId: "BS30-058",
+        name: "テスト異魔神",
+        type: "brave",
+        colors: ["red"],
+        cost: 4,
+        reduction: ["red"],
+        family: ["異魔神"],
+        levels: [{ level: 1, cores: 0, bp: 4000 }],
+        braveLevels: [{ level: 1, cores: 0, bp: 4000 }],
+        symbol: ["red"],
+        braveSlots: { left: { minCost: 0 }, right: { minCost: 0 } },
+        effects: [],
+      }
+      return {
+        debugCards: [imajinCard],
+        me: base({
+          reserve: 4,
+          field: {
+            spirits: [
+              { cardId: FILL[0], cores: 3, braves: [{ cardId: "BS30-058", slot: "left", sharedKey: "imL" }] },
+              { cardId: FILL[1], cores: 3, isRested: true, braves: [{ cardId: "BS30-058", slot: "right", sharedKey: "imR" }] },
+              { cardId: FILL[2], cores: 3, braves: [{ cardId: "BS30-058", slot: "left", sharedKey: "imB" }] },
+              { cardId: FILL[3], cores: 3, isRested: true, braves: [{ cardId: "BS30-058", slot: "right", sharedKey: "imB" }] },
+            ],
+            nexuses: [],
+          },
+        }),
+        opp: base({
+          field: {
+            spirits: [
+              { cardId: FILL[0], cores: 3, braves: [{ cardId: "BS30-058", slot: "left", sharedKey: "oppB" }] },
+              { cardId: FILL[1], cores: 3, isRested: true, braves: [{ cardId: "BS30-058", slot: "right", sharedKey: "oppB" }] },
+            ],
+            nexuses: [],
+          },
+        }),
+      }
+    },
+    run: async (c) => {
+      await sleep(300)
+      if (isMobile(c)) return
+      const heavyRight = c.A.querySelector(`#my-spirits .card[data-card-id="${FILL[3]}"]`)
+      if (heavyRight) heavyRight.classList.add("rested", "heavy-rested")
+      await sleep(100)
+      await checkCardSeats(c, ["#my-spirits", "#opp-spirits"])
+    },
+  },
+  {
+    id: "cardSeatsScroll",
+    name: "34c 場のカードの席：横スクロール欄の両端が切れない",
+    board: () => ({
+      me: base({
+        reserve: 5,
+        soulCore: "reserve",
+        field: {
+          spirits: [
+            { cardId: "BS13-X01", cores: 3, braves: [BRAVE2, "BS26-052"] },
+            { cardId: FILL[0], cores: 3, braves: [BRAVE1] },
+            ...spirits(8, 2),
+            { cardId: "BS37-X01", cores: 3, braves: [BRAVE2] },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await sleep(300)
+      if (isMobile(c)) return
+      const zone = c.A.querySelector("#my-spirits")
+      if (!zone || zone.dataset.pcScroll !== "x") {
+        throw new Error(`横スクロール状態になっていない (data-pc-scroll=${zone?.dataset.pcScroll})`)
+      }
+      await checkCardSeats(c, "#my-spirits")
+      c.notes.push(`横スクロール欄 scrollWidth=${zone.scrollWidth}px clientWidth=${zone.clientWidth}px 両端OK`)
+    },
+  },
 ]
 
 async function run1062Brave(c, prefix) {
@@ -3936,7 +4846,7 @@ async function run1062Brave(c, prefix) {
 
   const b2 = snap1062(c.A)
   const rec2 = startLayoutRecorder(c.A)
-  const detachBtn = c.A.querySelector('#my-spirits .card.has-brave button.detach-badge[data-detach]')
+  const detachBtn = c.A.querySelector('#my-spirits .card.has-brave button[data-detach]')
   if (!detachBtn) throw new Error("分離ボタンが見つからない")
   detachBtn.click()
   await sleep(300)
@@ -4180,6 +5090,49 @@ async function join(frame, room) {
   const d = frame.contentDocument
   d.querySelector("#room-input").value = room
   d.querySelector("#join-btn").click()
+}
+
+// select / button の幅が中身に見合っているかを点検する（どの場面でも実行）。
+// 要素の幅が「中の文字幅（select は一番長い option）＋左右の余白」の3倍 かつ 200px を超えたら警告。
+// 横いっぱいが意図の部品には data-wide="理由" を付けて例外にする
+function auditControlWidth(f) {
+  const d = f.contentDocument, w = f.contentWindow
+  if (!d || !w) return []
+  const ctx = d.createElement("canvas").getContext("2d")
+  if (!ctx) return []
+  const W = w.innerWidth, H = w.innerHeight
+  const out = []
+  for (const el of d.querySelectorAll("select, button")) {
+    if (el.hasAttribute("data-wide")) continue
+    if (el.getClientRects().length === 0) continue
+    const cs = w.getComputedStyle(el)
+    if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) === 0) continue
+    const r = el.getBoundingClientRect()
+    if (r.width <= 200 || r.height < 2) continue
+    if (r.right <= 0 || r.left >= W || r.bottom <= 0 || r.top >= H) continue
+    ctx.font = cs.font || `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
+    let textW = 0
+    let label = ""
+    if (el.tagName === "SELECT") {
+      const opts = [...el.options].map((o) => (o.textContent || "").replace(/\s+/g, " ").trim()).filter(Boolean)
+      if (opts.length === 0) continue
+      for (const t of opts) {
+        const tw = ctx.measureText(t).width
+        if (tw > textW) textW = tw
+      }
+      label = (el.options[el.selectedIndex]?.textContent || opts[0]).replace(/\s+/g, " ").trim()
+    } else {
+      label = (el.textContent || "").replace(/\s+/g, " ").trim()
+      if (!label) continue
+      textW = ctx.measureText(label).width
+    }
+    const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0)
+    const contentW = textW + padX
+    if (r.width > contentW * 3) {
+      out.push(`幅が中身に見合わない: ${label.slice(0, 20)} ${Math.round(r.width)}/${Math.round(textW)}`)
+    }
+  }
+  return out
 }
 
 // 崩れの自動点検。画面のはみ出し・ボタンの重なり・画面外のボタン・文字のはみ出し、スマホでは小さいボタンと上の方の操作ボタン（片手で届かない）を拾う
@@ -4610,6 +5563,7 @@ async function buildInner(scene, size, cell, head) {
       ? rawMotion.filter((m) => !/^演出なし: (?:自分の|相手の).*(コア|Lv|BP)/.test(m))
       : rawMotion
     const found = [...audit(A), ...motion]
+    c.notes.push(...auditControlWidth(A))
     head.dataset.issues = JSON.stringify(found)
     head.dataset.motion = JSON.stringify(motion)
     if (found.length > 0) { issues.push(`${scene.name} / ${size.name}：${found.join("、")}`); renderIssues() }

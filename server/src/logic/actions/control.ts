@@ -176,7 +176,23 @@ const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
                 return action.actions.map((a) => withBoundCount(a, n))
             })()
             : action.actions
-        const actions = action.rensaSnapshot === true ? applyRensaSymbolSnapshot(state, owner, bound) : bound
+        const firstRensaIndex = bound.findIndex((a) => a.type === "if" && a.rensa === true)
+        const rensaCount = bound.filter((a) => a.type === "if" && a.rensa === true).length
+        // Q6267：2段以上の【連鎖】は最初の連鎖の節に入る直前の自分のシンボル数を控え、後ろの連鎖の節すべてに渡す。
+        // 前の効果（連鎖の上の文）で増えたシンボルは数え、連鎖の中で増減したシンボルは数えない
+        const actions: EffectAction[] = rensaCount < 2
+            ? bound
+            : firstRensaIndex > 0
+            ? [
+                ...bound.slice(0, firstRensaIndex),
+                {
+                    type: "sequence",
+                    keepScope: true,
+                    ...(action.passEventTarget ? { passEventTarget: true } : {}),
+                    actions: bound.slice(firstRensaIndex),
+                },
+            ]
+            : applyRensaSymbolSnapshot(state, owner, bound)
         // 自分の枠を作る。前半を選ばなかった（「〜できる」）とき後ろの if が前の効果の記録を見ない・途中に挟まった別の効果の記録と混ざらない（IF_UNIFY.md §6）
         const scope = action.keepScope ? currentRecordScope(state) : newRecordScope()
         resolveInOrder(state, actions, {

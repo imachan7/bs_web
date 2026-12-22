@@ -72,8 +72,8 @@ console.log("=== 1. BS06-080颶風高原Lv2：戻す順番を選べる（all/bof
     const deckBefore = s.players.p2.deck.length
     resolveAction(s, "p1", null, actionOf("BS06-080", "BS06-080-e2") as never)
     assert(!!s.pendingChoice, "戻す順番を聞かれる")
-    assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: b.instanceId }) === null, "b を先に戻す")
-    assert(!s.pendingChoice, "残り1体は聞かずに確定する")
+    assert(handleAction(s, "p1", { type: "resolveChoice", order: [b.instanceId, a.instanceId] }) === null, "b を先に戻す順番を1回で送る")
+    assert(!s.pendingChoice, "選択待ちが解消する")
     const deck = s.players.p2.deck
     assert(s.players.p2.deck.length === deckBefore + 2, "2体ともデッキの下に戻る")
     assert(deck[deck.length - 2] === b.cardId, "先に選んだbが先に下へ")

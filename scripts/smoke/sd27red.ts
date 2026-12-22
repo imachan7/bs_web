@@ -135,11 +135,25 @@ export function pickOneCard(t: ScenarioCtx, name: string): boolean {
     if (!pc || pc.kind !== "card") return false
     const i = idxOf(t, pc.cardZone, pc.cardOwner ?? pc.pid, name, pc.cardIndices ?? [])
     if (i === undefined) return false
+    if (pc.orderPick) {
+        // 順番選択（#1784）は指した1枚を先頭に、残りは今の順で1回に返す
+        const keys = pc.orderPick.keys
+        t.act(pc.pid === t.me ? "me" : "opp", { type: "resolveChoice", order: [String(i), ...keys.filter((k) => k !== String(i))] })
+        return true
+    }
     t.act(pc.pid === t.me ? "me" : "opp", { type: "resolveChoice", cardIndex: i })
     return true
 }
 // カードを選ぶ待ち（手札・トラッシュ・オープンしたカード）に、名前の順で答える。選び終えたら（または選べるものが無ければ）選択を終える。待ちが無ければ何もしない
 export function pickCards(t: ScenarioCtx, ...names: string[]): void {
+    const pc0 = t.state.pendingChoice
+    if (pc0?.orderPick) {
+        // 順番選択（#1784）は名前の順に並べ、残りは今の順で order 1回に返す
+        const keys = pc0.orderPick.keys
+        const head = names.flatMap((name) => keys.filter((k, i) => getCard(pc0.orderPick!.cardIds[i]!).name === name))
+        t.act(pc0.pid === t.me ? "me" : "opp", { type: "resolveChoice", order: [...new Set([...head, ...keys])] })
+        return
+    }
     const left = [...names]
     for (let n = 0; n < names.length + 3; n++) {
         const pc = t.state.pendingChoice
@@ -175,6 +189,14 @@ export function drive(t: ScenarioCtx, o: Drive = {}): void {
         if (key === last && n > 30) return
         last = key
         const who = pc.pid === t.me ? "me" : "opp"
+        if (pc.orderPick) {
+            // 順番選択（#1784）は計画のカード順に並べ、残りは今の順で order 1回に返す
+            const keys = pc.orderPick.keys
+            const head = left.flatMap((name) => keys.filter((k, i) => getCard(pc.orderPick!.cardIds[i]!).name === name))
+            left.length = 0
+            t.act(who, { type: "resolveChoice", order: [...new Set([...head, ...keys])] })
+            continue
+        }
         if (pc.kind === "card") {
             const i = left[0] === undefined ? undefined : idxOf(t, pc.cardZone, pc.cardOwner ?? pc.pid, left[0], pc.cardIndices ?? [])
             if (i === undefined) {

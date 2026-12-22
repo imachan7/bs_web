@@ -82,7 +82,6 @@
 <style>
     /* 縦に並べる欄は縮めない（flex の子が潰れて重なる不具合の再発防止） */
     .stats { flex-shrink: 0; }
-    h4 { margin: 10px 0 6px; font-size: 12px; color: #aaa; font-weight: normal; }
     .chips, .syms { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; border-radius: 8px; background: #26282e; border: 1px solid #3a3d44; font-size: 11px; color: #bbb; }
     .chip b { font-size: 13px; color: #fff; }

@@ -83,8 +83,8 @@ console.log("=== 1. F22 動く場面：Lv2グッドラックヒルでソウル�
     assert(s.players.p1.soulCore?.zone === "trash", "F22: ソウルコアがトラッシュに置かれる")
     assert(s.pendingChoice?.bounceRedirectOrder !== undefined, "F22: 2体なので順番選択が出る")
 
-    // oppA を先に選ぶ（unshift なので後から積まれる oppB がデッキの一番上）
-    const r2 = handleAction(s, "p1", { type: "resolveChoice", instanceId: oppA.instanceId })
+    // oppA → oppB の順を1回で送る（unshift なので後から積まれる oppB がデッキの一番上。#1784）
+    const r2 = handleAction(s, "p1", { type: "resolveChoice", order: [oppA.instanceId, oppB.instanceId] })
     assert(r2 === null, `F22: 順番選択が通る (${r2 ?? ""})`)
     assert(s.pendingChoice === null, "F22: 選択完了")
     assert(s.players.p2.field.spirits.length === 0, "F22: 相手スピリット2体が場を離れた")
@@ -169,10 +169,8 @@ console.log("=== 4. F23 動く場面：源氏8体以上で相手のスピリッ�
     assert(s.pendingChoice?.candidates.includes(oppNex.instanceId) === true, "F23: 相手ネクサスが候補に含まれる")
     assert(s.pendingChoice?.candidates.includes(burstId) === true, "F23: 相手バーストが候補に含まれる")
 
-    // 順番：ネクサス → バースト → スピリット → （残りのアルティメットが最後）
-    assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: oppNex.instanceId }) === null, "F23: 1番目にネクサスを選択")
-    assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: burstId }) === null, "F23: 2番目にバーストを選択")
-    assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: oppSp.instanceId }) === null, "F23: 3番目にスピリットを選択")
+    // 順番：ネクサス → バースト → スピリット → アルティメット、を1回で送る（#1784）
+    assert(handleAction(s, "p1", { type: "resolveChoice", order: [oppNex.instanceId, burstId, oppSp.instanceId, oppUlt.instanceId] }) === null, "F23: 順番を1回で送る")
     assert(s.pendingChoice === null, "F23: 順番選択完了")
     assert(s.players.p2.field.spirits.length === 0 && s.players.p2.field.ultimates.length === 0, "F23: 相手スピリット/Uがすべて離れた")
     assert(s.players.p2.field.nexuses.length === 0, "F23: 相手ネクサスが離れた")
@@ -202,8 +200,7 @@ console.log("=== 4b. F23 バーストの順番（先頭・最後） ===")
     sHead.players.p2.burst = DAYBREAK
     sHead.players.p2.burstSet = true
     resolveAction(sHead, "p1", null, action)
-    assert(handleAction(sHead, "p1", { type: "resolveChoice", instanceId: burstId }) === null, "F23先頭: 1番目にバースト")
-    assert(handleAction(sHead, "p1", { type: "resolveChoice", instanceId: nxH.instanceId }) === null, "F23先頭: 2番目にネクサス")
+    assert(handleAction(sHead, "p1", { type: "resolveChoice", order: [burstId, nxH.instanceId, spH.instanceId] }) === null, "F23先頭: 順番を1回で送る")
     assert(sHead.pendingChoice === null && sHead.players.p2.burst === null && !sHead.players.p2.burstSet, "F23先頭: 完了・バースト離脱")
     const tailH = sHead.players.p2.deck.slice(-3)
     assert(tailH[0] === DAYBREAK && tailH[1] === GOOD_LUCK && tailH[2] === GENJI_SPIRIT, `F23先頭: バースト→ネクサス→スピリット (${tailH.join(",")})`)
@@ -218,8 +215,7 @@ console.log("=== 4b. F23 バーストの順番（先頭・最後） ===")
     sTail.players.p2.burst = DAYBREAK
     sTail.players.p2.burstSet = true
     resolveAction(sTail, "p1", null, action)
-    assert(handleAction(sTail, "p1", { type: "resolveChoice", instanceId: spT.instanceId }) === null, "F23最後: 1番目にスピリット")
-    assert(handleAction(sTail, "p1", { type: "resolveChoice", instanceId: nxT.instanceId }) === null, "F23最後: 2番目にネクサス")
+    assert(handleAction(sTail, "p1", { type: "resolveChoice", order: [spT.instanceId, nxT.instanceId, burstId] }) === null, "F23最後: 順番を1回で送る")
     assert(sTail.pendingChoice === null && sTail.players.p2.burst === null && !sTail.players.p2.burstSet, "F23最後: 完了・バースト離脱")
     const tailT = sTail.players.p2.deck.slice(-3)
     assert(tailT[0] === GENJI_SPIRIT && tailT[1] === GOOD_LUCK && tailT[2] === DAYBREAK, `F23最後: スピリット→ネクサス→バースト (${tailT.join(",")})`)
@@ -242,8 +238,7 @@ console.log("=== 4c. F23 隣のスピリットの戻しが別効果で取り消�
     const magicEffect = getCard(GENJI_MAGIC).effects.find((e) => e.id === "BS34-079-e2")
     resolveAction(s, "p1", null, magicEffect!.kind === "magic" ? magicEffect!.action : { type: "noop" })
     // 順番：隣スピリット → バースト → BS33-XX02（隣スピリットは誘発で破壊されて戻しが消える）
-    assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: neighborSp.instanceId }) === null, "F23取消: 1番目に隣スピリット")
-    assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: burstId }) === null, "F23取消: 2番目にバースト")
+    assert(handleAction(s, "p1", { type: "resolveChoice", order: [neighborSp.instanceId, burstId, xx02.instanceId] }) === null, "F23取消: 順番を1回で送る")
     assert(s.pendingChoice === null, "F23取消: 解決完了")
     assert(s.players.p2.trashCards.includes(GENJI_SPIRIT), "F23取消: 隣のスピリットは破壊されてトラッシュへ（戻しは取消）")
     assert(s.players.p2.burst === null && !s.players.p2.burstSet, "F23取消: 隣のスピリットの戻しが消えてもバーストは離れた")

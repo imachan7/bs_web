@@ -28,7 +28,8 @@ function answers(t: ScenarioCtx): void {
     for (let i = 0; i < 20 && t.state.pendingChoice; i++) {
         const pc = t.state.pendingChoice
         const who = pc.pid === t.me ? "me" : "opp"
-        if (pc.kind === "option") t.act(who, { type: "resolveChoice", option: pc.options?.[0] ?? "" })
+        if (pc.orderPick) t.act(who, { type: "resolveChoice", order: [...pc.orderPick.keys] })
+        else if (pc.kind === "option") t.act(who, { type: "resolveChoice", option: pc.options?.[0] ?? "" })
         else if (pc.kind === "target") t.act(who, { type: "resolveChoice", ...(pc.candidates?.[0] ? { instanceId: pc.candidates[0] } : {}) })
         else t.act(who, { type: "resolveChoice", cardIndex: pc.cardIndices?.[0] ?? 0 })
     }
