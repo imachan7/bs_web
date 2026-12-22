@@ -392,6 +392,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `isEndStepLocked`（fn）
 
+## shared/rules/exhaustGate.ts
+
+- `ExhaustEffectSource`（型）：効果による疲労の発生源。色・種別が不明な経路（無色マジック等）も undefined を明示して書く
+- `ExhaustCause`（型）
+- `exhaustCauseActor`（fn）：原因から疲労イベント・判定が読む実行者と発生源種別を取り出す
+- `spiritExhaustDenial`（fn）：スピリット／アルティメット／ブレイヴの疲労禁止判定（盤面のみで完結する共通部）
+- `exhaustBoardResistance`（fn）：効果による疲労が盤面耐性（装甲系統・効果耐性・対象にならない等）で防がれるなら理由を返す
+
 ## shared/rules/filterNormalize.ts
 
 - `SELF_REQUIRED`（const）
@@ -667,6 +675,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `EffectAttempt`（型）：「何をしようとしているか」。耐性ごとに効く操作が違うので、**この2軸は必ず渡す**
 - `effectSourceTypeMatches`（fn）：「スピリットの効果で」「マジックの効果で」等の発生源種別の条件判定の集約（BS32-X05 C）。
 - `boardResistanceAgainst`（fn）：盤面だけで決まる耐性を判定する。防がれるなら理由を、通るなら null を返す。
+- `untargetableAgainst`（fn）：「対象にならない」は**対象指定の効果だけ**を防ぐ（範囲効果はすり抜ける）。防ぐ効果ではないので貫通されない
 - `hasUntargetableConstraint`（fn）：constraint:"untargetableByOpponent" だけを見る（immuneToOpponentThisTurn は上で別扱いにしたので含めない）。
 - `isInBattle`（fn）：現在のバトルに参加しているか（サーバーの isInCurrentBattle と同じ判定。Board だけで決まる）
 - `isExhaustImmuneOnBoard`（fn）：【疲労しない】（kind:"exhaustImmunityGrant"。トランプの王国）。
@@ -724,8 +733,21 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `SummonPreludeEffect`（型）
 - `SummonPreludeEntry`（型）
+- `SummonPreludeSpec`（型）
 - `activeSummonPreludes`（fn）：プレイヤー pid が cardId を召喚するときに発動する summonPrelude の一覧（手札の自身効果→場の発生源の順）
-- `maxSummonPreludeReduction`（fn）：支払い可否の下限見積もり（handUsageOptions・validateSummon の事前判定用）。
+- `preludeExhaustCause`（fn）：召喚前の疲労効果（BS39-023 等）の ExhaustCause を組み立てる（軽減判定と実行で同じ原因を使う）
+- `summonPreludeExhaustEffective`（fn）：選んだ相手が「この効果で疲労する」か（すでに疲労済み・装甲・相手の効果で疲労しない等で防がれるなら false＝軽減0）
+- `summonPreludeSpecs`（fn）：各 summonPrelude 効果の候補個体・選べる数・案内文を1か所で組み立てる（画面とサーバー共用）
+- `preludeTargetOf`（fn）
+- `validateSummonPreludeTargets`（fn）：preludeTargets の妥当性検証（候補に入っているか・数の範囲・重複なし）
+- `summonPreludeReduction`（fn）：選んだ preludeTargets によって下がる召喚コストの合計
+- `summonPreludeDestroyIds`（fn）：召喚前の破壊対象として選ばれた自分のスピリットの ID 集合
+- `summonPreludeReturnedCores`（fn）：召喚前の破壊によってリザーブに戻るコア数（通常コアとソウルコア有無）
+- `boardAfterPreludeDestroy`（fn）：破壊対象を盤面から除いた浅いコピー（破壊が支払いより先のため、軽減シンボルは破壊後の盤面で数える）
+- `SummonCostWithPreludeOpts`（型）
+- `summonCostWithPrelude`（fn）：preludeTargets を反映した召喚コスト（破壊後の盤面で軽減を計算し、軽減後コストから prelude 分を引く。余分コストは下回らない）
+- `minCostWithSummonPrelude`（fn）：手札使用可否の事前見積もり用（handUsageOptions）：最大軽減を選んだときの最小コスト
+- `validateSummonPreludeForSummon`（fn）：validateSummon 向け：preludeTargets の検証・破壊対象と paySources の重複確認・返還コア・軽減後コスト計算をまとめて返す
 
 ## shared/rules/summonSuppression.ts
 
@@ -1675,12 +1697,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/exhaustGate.ts
 
-- `ExhaustEffectSource`（型）：効果による疲労の発生源。色・種別が不明な経路（無色マジック等）も undefined を明示して書く
-- `ExhaustCause`（型）
-- `exhaustCauseActor`（fn）：原因から疲労イベント・判定が読む実行者と発生源種別を取り出す
 - `ExhaustAttempt`（型）
 - `exhaustDenial`（fn）
-- `exhaustBoardResistance`（fn）：入口の最後の砦：効果による疲労が盤面耐性（装甲系統・効果耐性・対象にならない等）で
 
 ## server/src/logic/exhaustKindSwitch.ts
 
@@ -2419,6 +2437,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `checkMillSummonPayable`（fn）：デッキ破棄中の割り込みでコストやコアが変わった場合、消滅させてでも払えるなら続行、不可なら手札に残して中止（Q5528・Q5529）
 - `paySummonWithMillFallback`（fn）
 
+## server/src/logic/summonPayOff.ts
+
+- `validateSummonPayOff`（fn）：validateSummon 向け：payOffInstanceId の妥当性検証と選択肢の解決
+- `payOffDestroy`（fn）：破壊は召喚コストの支払いの一部（コスト計算は支払い前の盤面で済んでいる）。コアは通常の破壊どおりリザーブへ戻る
+
 ## server/src/logic/summonPlacement.ts
 
 - `checkBraveHostAsk`（fn）：ブレイヴがスピリット状態で場に出る直前の検査（BS_DEBUG_CHECKS=1 のときだけ記録する）。
@@ -2426,7 +2449,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/summonPrelude.ts
 
-- `startSummonPreludes`（fn）：召喚コスト支払い前に発動する summonPrelude があれば実行し true を返す（無ければ false で通常召喚へ）
+- `validateSummonPreludeAndCost`（fn）：validateSummon 向け：payOff・summonPrelude の検証・破壊返還コア・assist 前の基本コスト計算をまとめる
+- `executeSummonPreludes`（fn）：召喚コスト支払い直前に、選んだ preludeTargets の破壊・疲労を解決する（破壊は同時）。
 
 ## server/src/logic/summonSurcharge.ts
 
@@ -2753,6 +2777,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/gameAction.ts
 
+- `SummonPreludeTarget`（型）：召喚コスト支払い前の効果（kind:"summonPrelude"）で破壊・疲労させる対象
 - `GameAction`（型）
 
 ## server/src/types/gameState.ts
@@ -3273,6 +3298,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `togglePayFieldSoulCore`（fn）：2段支払いシート中：盤面カードのソウルコアを現在の段で使う／使わない切り替え
 - `assignPayReserve`（fn）：盤面のリザーブをクリックしたときの入口（main.ts から呼ぶ）
 - `assignPayStageCore`（fn）：フィールドの個体を押したときの入口（payInput.assignPayCore から呼ぶ）
+- `togglePayPreludeByInstance`（fn）：盤面のスピリットをクリックしたときの summonPrelude 選択切り替え（play.ts から呼ぶ）
 - `onPayStageClick`（fn）
 - `payStageHeading`（fn）
 - `renderPayStageSheet`（fn）
@@ -3303,6 +3329,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payingBlockFieldSatisfied`（fn）：ブロックの fieldCoreToTrash 分（フィールドのコアでしか払えない分）を満たしているか。
 - `payingMillDeckMax`（fn）：F12（BS33-019-1）：召喚時にデッキ上から破棄できる最大枚数（対象外の支払いなら 0）
 - `payingMillDeckCountAffordable`（fn）：Q5530：破棄枚数 count のときのコスト＋最小維持コアが払えるか（召喚できない枚数は選べない）
+- `payingPreludeSpecs`（fn）：kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：この支払いで発動する召喚前効果の一覧
+- `payingPreludeError`（fn）
+- `payingPreludeDestroyIds`（fn）
+- `payingPreludeReturnedCores`（fn）
 
 ## public/src/ui/pcThemeSwitcher.ts
 

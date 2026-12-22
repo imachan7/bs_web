@@ -1,6 +1,7 @@
 // smoke パート1798（BS39 u08：BS39-023・035・037・038・040、足りない部品 N3・N6・F17）
 import {
     assert,
+    assertSoulCoreConsistent,
     createGame,
     createInstance,
     destroySpirit,
@@ -11,6 +12,8 @@ import {
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { resolveAction } from "../../server/src/logic/EffectModules"
+import { enumerateLegalMoves } from "../../server/src/ai/legalMoves"
+import { summonPreludeReduction, summonPreludeSpecs } from "../../shared/rules/summonPrelude"
 
 const CROWN = "BS39-023" // 辛騎士クラウン・クレイン（緑・スピリット・コスト5・Lv1:1/Lv2:3）
 const HAMTAN = "BS39-035" // ハムタン（黄・スピリット・コスト3・漂精・Lv1:1）
@@ -23,6 +26,8 @@ const SOUL_SOKU = "BS38-RV010" // 星騎士ハーキュリーΩ（緑・スピ�
 const VANILLA = "BS01-002" // ロクケラトプス（赤・スピリット・コスト1）
 const VANILLA5 = "BS01-016" // スケルトン・ジョウ（赤・スピリット・コスト5）
 const YELLOW_MAGIC = "BS02-109" // エンジェルボイス（黄・マジック・コスト5）
+const ARMOR_GREEN = "BS02-045" // 装甲機竜ファーブニル（白・コスト6・Lv2(4コア)【装甲：赤/紫/緑】）
+const EXHAUST_PREVENT = "BS18-014" // 紫・exhaustPreventByPay（自分の紫スピリットが相手スピリットの効果で疲労するときデッキ破棄で防ぐ）
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -62,73 +67,122 @@ function startAttackFlash(s: GameState, attackerPid: PlayerId, attackerId: strin
     assert(err === null, `アタック宣言が通る（${err ?? ""}）`)
 }
 
-console.log("=== 1. N3 (field): BS39-023-e1 動く場面（アタックステップに【神速】召喚で相手疲労＋コスト軽減） ===")
+console.log("=== 1. N3 (field): BS39-023-e1 動く場面（アタックステップに【神速】召喚で相手疲労＋コスト軽減・Q6239） ===")
 {
-    const s = game("n3-crown-soku", false)
+    const s = game("n3-crown-soku", true)
     const crown = putSpirit(s, "p1", CROWN, 3) // 緑シンボル1、Lv2
-    const oppSp = putSpirit(s, "p2", VANILLA5, 1) // コスト5
+    const opp1 = putSpirit(s, "p2", VANILLA, 1) // コスト1
+    const opp5 = putSpirit(s, "p2", VANILLA5, 1) // コスト5
+    const oppAtk = putSpirit(s, "p2", VANILLA, 1)
     s.players.p1.hand = [SOKU] // コスト4・緑軽減3
     s.players.p1.reserve = 1 // コスト4 - 5(疲労) = 0 + 乗せるコア1 = 1で召喚可能
     s.players.p1.soulCore = { zone: "removed" }
 
-    // 相手のアタックステップのフラッシュで p1 が【神速】召喚
-    const oppAtk = putSpirit(s, "p2", VANILLA, 1)
     startAttackFlash(s, "p2", oppAtk.instanceId)
     assert(s.isFlashTiming && s.priorityPlayer === "p1", "防御側 p1 にフラッシュ優先権がある")
 
-    const err = handleAction(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
+    // 候補がいるのに preludeTargets を渡さないと強制のため断られ、盤面が変わらない
+    const errMissing = handleAction(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
+    assert(errMissing !== null, "候補がいるのに未指定なら強制疲労のため断られる")
+    assert(opp5.isRested === false && s.players.p1.hand.length === 1, "断られたとき盤面は変わらない")
+
+    // AI はいちばんコストの高い回復状態の相手を選ぶ
+    const aiMoves = enumerateLegalMoves(s, "p1").map((m) => m.action).filter((a) => a.type === "summon" && a.mode?.kind === "soku")
+    assert(aiMoves.length > 0, "AI がクラウン・クレイン軽減込みの【神速】召喚手を列挙できる")
+    const aiFirst = aiMoves[0]!
+    assert(
+        aiFirst.type === "summon" && aiFirst.preludeTargets?.[0]?.instanceIds[0] === opp5.instanceId,
+        "AI は強制の疲労でいちばんコストの高い回復状態の相手を選ぶ",
+    )
+
+    const err = handleAction(s, "p1", {
+        type: "summon",
+        mode: { kind: "soku" },
+        handIndex: 0,
+        preludeTargets: [{ effectId: "BS39-023-e1", sourceInstanceId: crown.instanceId, instanceIds: [opp5.instanceId] }],
+    })
     assert(err === null, `クラウン・クレイン軽減でリザーブ1でも【神速】召喚できる（${err ?? ""}）`)
-    assert(oppSp.isRested === true, "相手のコスト5スピリットが疲労している")
+    assert(s.pendingChoice === null, "選択の割り込みなしで完了する")
+    assert(opp5.isRested === true && opp1.isRested === false, "選んだコスト5スピリットだけ疲労している")
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === SOKU), "【神速】スピリットが召喚された")
     assert(s.players.p1.reserve === 0, "コスト0＋乗せるコア1だけリザーブから消費")
     assert(crown.cores === 3, "場のコアは使われていない")
 }
 
-console.log("=== 2. N3 (field): BS39-023-e1 動く場面（対話あり・疲労対象を選んでから軽減召喚） ===")
+console.log("=== 2. N3 (field): BS39-023-e1 動く場面（疲労済みを選ぶとコストが下がらない／相手がいなければ通常召喚） ===")
 {
-    const s = game("n3-crown-interactive", true)
-    putSpirit(s, "p1", CROWN, 1) // 緑シンボル1
-    const opp1 = putSpirit(s, "p2", VANILLA, 1) // コスト1
-    const opp5 = putSpirit(s, "p2", VANILLA5, 1) // コスト5
-    const oppAtk = putSpirit(s, "p2", VANILLA, 1)
-    s.players.p1.hand = [SOKU] // コスト4
-    s.players.p1.reserve = 1 // opp5(コスト5)を疲労させればコスト0＋コア1で払える
-
+    // (a) すでに疲労している相手も選べるが、コストは下がらない
+    const s = game("n3-crown-rested-pick", true)
+    const crown = putSpirit(s, "p1", CROWN, 1) // 緑シンボル1
+    const oppRested = putSpirit(s, "p2", VANILLA5, 1) // コスト5（疲労済み）
+    oppRested.isRested = true
+    const oppAtk = putSpirit(s, "p2", VANILLA, 1) // アタックで疲労済み
+    s.players.p1.hand = [SOKU] // コスト4 - 緑1 = 3、乗せるコア1 → 合計4必要
+    s.players.p1.reserve = 2 // 軽減0なので足りない
+    s.players.p1.soulCore = { zone: "removed" }
     startAttackFlash(s, "p2", oppAtk.instanceId)
-    const err = handleAction(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
-    assert(err === null, `対話モードで召喚開始できる（${err ?? ""}）`)
-    assert(s.pendingChoice?.kind === "target", "疲労させる相手スピリットの対象選択が出る")
-    assert(s.pendingChoice?.candidates?.includes(opp5.instanceId) === true, "コスト5スピリットが候補にある")
 
-    const errPick = handleAction(s, "p1", { type: "resolveChoice", instanceId: opp5.instanceId })
-    assert(errPick === null, `対象選択が通る（${errPick ?? ""}）`)
-    assert(s.pendingChoice === null, "選択完了")
-    assert(opp5.isRested === true && opp1.isRested === false, "選んだ opp5 だけ疲労している")
-    assert(s.players.p1.field.spirits.some((sp) => sp.cardId === SOKU), "軽減後のコストで召喚完了")
+    const errShort = handleAction(s, "p1", {
+        type: "summon",
+        mode: { kind: "soku" },
+        handIndex: 0,
+        preludeTargets: [{ effectId: "BS39-023-e1", sourceInstanceId: crown.instanceId, instanceIds: [oppRested.instanceId] }],
+    })
+    assert(errShort !== null, "疲労済みの相手を選んでもコストは下がらず不足で断られる")
+    assert(s.players.p1.hand.length === 1 && s.players.p1.reserve === 2, "断られたとき盤面は変わらない")
+
+    // リザーブが通常コスト分（4）あれば疲労済みを選んでも召喚できる
+    s.players.p1.reserve = 4
+    const errOk = handleAction(s, "p1", {
+        type: "summon",
+        mode: { kind: "soku" },
+        handIndex: 0,
+        preludeTargets: [{ effectId: "BS39-023-e1", sourceInstanceId: crown.instanceId, instanceIds: [oppRested.instanceId] }],
+    })
+    assert(errOk === null, `疲労済みの相手を選んでも通常コストを払えば召喚できる（${errOk ?? ""}）`)
+    assert(s.players.p1.reserve === 0, "軽減0のままコスト3＋コア1＝4を消費した")
+
+    // (b) 相手スピリットが0体なら何も選ばず通常どおり召喚できる
+    const s2 = game("n3-crown-no-opp", true)
+    const crown2 = putSpirit(s2, "p1", CROWN, 1) // 緑シンボル1
+    s2.players.p1.hand = [SOKU] // コスト4 - 緑1 = 3、コア1 → 4必要
+    s2.players.p1.reserve = 4
+    s2.players.p1.soulCore = { zone: "removed" }
+    startAttackFlash(s2, "p1", crown2.instanceId) // 自分のアタックステップのフラッシュ（相手スピリット0体）
+    // 優先権を p2→パス→p1 へ回す
+    assert(handleAction(s2, "p2", { type: "pass" }) === null, "p2フラッシュパス")
+    const errNoOpp = handleAction(s2, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
+    assert(errNoOpp === null, `相手スピリットがいなければ preludeTargets なしで通常どおり【神速】召喚できる（${errNoOpp ?? ""}）`)
+    assert(s2.players.p1.field.spirits.some((sp) => sp.cardId === SOKU), "【神速】スピリットが召喚された")
 }
 
 console.log("=== 3. N3 (field): BS39-023-e1 動く場面（【ソウル神速】でも発動し、ソウルコアはトラッシュへ・Q6239/Q6240） ===")
 {
-    const s = game("n3-crown-soulsoku", false)
-    putSpirit(s, "p1", CROWN, 1)
+    const s = game("n3-crown-soulsoku", true)
+    const crown = putSpirit(s, "p1", CROWN, 1)
     const opp5 = putSpirit(s, "p2", VANILLA5, 1) // コスト5
     const oppAtk = putSpirit(s, "p2", VANILLA, 1)
     s.players.p1.hand = [SOUL_SOKU] // コスト7・緑軽減3・【ソウル神速】
-    s.players.p1.reserve = 2 // リザーブにソウルコア含む2個（支払いにソウルコア1＋乗せるコア1）
+    s.players.p1.reserve = 2 // コスト7 - 緑1 - 疲労5 = 1（ソウルコアで支払い）＋乗せるコア1 = 2
     s.players.p1.soulCore = { zone: "reserve" }
 
     startAttackFlash(s, "p2", oppAtk.instanceId)
-    const err = handleAction(s, "p1", { type: "summon", mode: { kind: "soulSoku" }, handIndex: 0, level: 1 })
+    const err = handleAction(s, "p1", {
+        type: "summon",
+        mode: { kind: "soulSoku" },
+        handIndex: 0,
+        level: 1,
+        preludeTargets: [{ effectId: "BS39-023-e1", sourceInstanceId: crown.instanceId, instanceIds: [opp5.instanceId] }],
+    })
     assert(err === null, `【ソウル神速】でも召喚できる（${err ?? ""}）`)
     assert(opp5.isRested === true, "効果名に「神速」が入る【ソウル神速】でも相手が疲労する（Q6239）")
     assert((s.players.p1.soulCore.zone as string) === "trash", "【ソウル神速】のソウルコアはトラッシュに置かれる（Q6240）")
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === SOUL_SOKU), "星騎士ハーキュリーΩが召喚された")
 }
 
-console.log("=== 4. N3 (field): BS39-023-e1 動かない場面（メインステップ／非神速／相手が全員疲労済み） ===")
+console.log("=== 4. N3 (field): BS39-023-e1 動かない場面（メインステップでは発動しない） ===")
 {
-    // (a) メインステップではクラウン・クレインの軽減は使えない
-    const s1 = game("n3-crown-main", false)
+    const s1 = game("n3-crown-main", true)
     putSpirit(s1, "p1", CROWN, 1)
     const opp5 = putSpirit(s1, "p2", VANILLA5, 1)
     s1.players.p1.hand = [SOKU] // コスト4・緑軽減1 → 実質3＋コア1＝4必要
@@ -137,18 +191,54 @@ console.log("=== 4. N3 (field): BS39-023-e1 動かない場面（メインステ
     const errMain = handleAction(s1, "p1", { type: "summon", handIndex: 0 })
     assert(errMain !== null, "メインステップではクラウン・クレインの軽減が効かず召喚不可")
     assert(opp5.isRested === false, "相手スピリットも疲労していない")
+}
 
-    // (b) 相手スピリットが全員疲労済みのときは疲労させられず軽減 0
-    const s2 = game("n3-crown-all-rested", false)
-    putSpirit(s2, "p1", CROWN, 1)
-    const opp5b = putSpirit(s2, "p2", VANILLA5, 1)
-    opp5b.isRested = true
-    const oppAtk = putSpirit(s2, "p2", VANILLA, 1)
-    s2.players.p1.hand = [SOKU] // コスト4 - 緑1 = 3、コア1 → 4必要
-    s2.players.p1.reserve = 2 // 疲労可能0体なので軽減0、召喚不可
-    startAttackFlash(s2, "p2", oppAtk.instanceId)
-    const errRested = handleAction(s2, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
-    assert(errRested !== null, "回復状態の相手スピリットがいないため軽減0で召喚不可")
+console.log("=== 4b. N3 (field): BS39-023-e1 装甲：緑は候補に残るが軽減0（払えなければ断られ盤面不変／払えば召喚可）＆ exhaustPreventByPay ===")
+{
+    const s = game("n3-crown-armor-green", true)
+    const crown = putSpirit(s, "p1", CROWN, 1) // 緑シンボル1
+    const armored = putSpirit(s, "p2", ARMOR_GREEN, 4) // Lv2【装甲：赤/紫/緑】・コスト6
+    const oppAtk = putSpirit(s, "p2", VANILLA, 1)
+    s.players.p1.hand = [SOKU] // コスト4 - 緑1 = 3、乗せるコア1 → 通常4必要
+    s.players.p1.reserve = 2 // 装甲で軽減0なら足りない
+    s.players.p1.soulCore = { zone: "removed" }
+    startAttackFlash(s, "p2", oppAtk.instanceId)
+
+    const specs = summonPreludeSpecs(s, "p1", SOKU)
+    assert(specs.length === 1 && specs[0]!.candidateIds.includes(armored.instanceId), "装甲持ちの相手は候補に残る")
+    const target = [{ effectId: "BS39-023-e1", sourceInstanceId: crown.instanceId, instanceIds: [armored.instanceId] }]
+    assert(summonPreludeReduction(s, "p1", SOKU, target) === 0, "装甲：緑で疲労しない相手を選んでも軽減は0")
+
+    const errShort = handleAction(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0, preludeTargets: target })
+    assert(errShort !== null, "装甲持ちを選んで払えないときは断られる")
+    assert(armored.isRested === false && s.players.p1.hand.length === 1 && s.players.p1.reserve === 2, "断られたとき盤面は変わらない")
+
+    s.players.p1.reserve = 4
+    const errOk = handleAction(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0, preludeTargets: target })
+    assert(errOk === null, `装甲持ちを選んでも通常コストを払えば召喚できる（${errOk ?? ""}）`)
+    assert(armored.isRested === false, "装甲：緑により相手は疲労していない")
+    assert(s.players.p1.field.spirits.some((sp) => sp.cardId === SOKU), "【神速】スピリットが召喚された")
+    assert(s.players.p1.reserve === 0, "軽減0のままコスト3＋コア1＝4を消費した")
+
+    // exhaustPreventByPay（BS18-014）：いまは聞かずに疲労させ、途中で選択待ちが立って召喚が壊れないこと
+    const s2 = game("n3-crown-exhaust-prevent", true)
+    const crown2 = putSpirit(s2, "p1", CROWN, 1)
+    const preventer = putSpirit(s2, "p2", EXHAUST_PREVENT, 1) // 紫・コスト5・exhaustPreventByPay
+    const oppAtk2 = putSpirit(s2, "p2", VANILLA, 1)
+    s2.players.p1.hand = [SOKU]
+    s2.players.p1.reserve = 1
+    s2.players.p1.soulCore = { zone: "removed" }
+    startAttackFlash(s2, "p2", oppAtk2.instanceId)
+
+    const errPrev = handleAction(s2, "p1", {
+        type: "summon",
+        mode: { kind: "soku" },
+        handIndex: 0,
+        preludeTargets: [{ effectId: "BS39-023-e1", sourceInstanceId: crown2.instanceId, instanceIds: [preventer.instanceId] }],
+    })
+    assert(errPrev === null, `exhaustPreventByPay 持ちを選んでも途中で壊れず召喚できる（${errPrev ?? ""}）`)
+    assert(s2.pendingChoice === null, "選択待ちは立たず完了する")
+    assert(preventer.isRested === true && s2.players.p1.field.spirits.some((sp) => sp.cardId === SOKU), "聞かずに疲労させて召喚完了")
 }
 
 console.log("=== 5. BS39-023-e2: クラウン・クレインのアタック時（Lv2でボイドからリザーブにコア2個） ===")
@@ -160,52 +250,180 @@ console.log("=== 5. BS39-023-e2: クラウン・クレインのアタック時�
     assert(s.players.p1.reserve === resBefore + 2, "Lv2アタック時でリザーブが+2された")
 }
 
-console.log("=== 6. N3 (self): BS39-040-e1 動く場面（漂精5体破壊でコスト10→0・Q6258、および対話あり2体破壊） ===")
+console.log("=== 6. N3 (self): BS39-040-e1 動く場面（5体でコスト0・リザーブ払い・場のコア払い・AI不破壊） ===")
 {
-    // (a) 漂精5体破壊でコスト0召喚（非対話）
-    const s = game("n3-pitaya-5", false)
-    for (let i = 0; i < 5; i++) putSpirit(s, "p1", HAMTAN, 1) // 漂精5体
+    // (a) 漂精5体破壊でコスト10→0（Q6258）。破壊した漂精のコアがリザーブへ戻るのでリザーブ0からでも乗せるコアを払える
+    const s = game("n3-pitaya-5", true)
+    const h = Array.from({ length: 5 }, () => putSpirit(s, "p1", HAMTAN, 1))
     s.players.p1.hand = [PITAYA] // コスト10
-    s.players.p1.reserve = 1 // コスト0＋乗せるコア1
+    s.players.p1.reserve = 0 // 破壊した5体のコア5個がリザーブへ戻り、うち1個を乗せるコアに使う
+    s.players.p1.soulCore = { zone: "removed" }
     s.phase = "main"
 
-    const err = handleAction(s, "p1", { type: "summon", handIndex: 0 })
-    assert(err === null, `漂精5体破壊でリザーブ1からコスト10のピタージャを召喚できる（${err ?? ""}）`)
+    const err = handleAction(s, "p1", {
+        type: "summon",
+        handIndex: 0,
+        preludeTargets: [{ effectId: "BS39-040-e1", instanceIds: h.map((x) => x.instanceId) }],
+    })
+    assert(err === null, `漂精5体破壊でコスト0召喚できる（${err ?? ""}）`)
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === PITAYA), "ピタージャが召喚された")
     assert(s.players.p1.trashCards.filter((id) => id === HAMTAN).length === 5, "漂精5体が破壊されてトラッシュにある")
+    assert(s.players.p1.reserve === 4, "破壊で戻った5コアから乗せるコア1個だけ使いリザーブ4")
 
-    // (b) 対話ありで漂精2体だけ選んで破壊（コスト10 - 軽減3(残り漂精1+残る軽減) ではなく、破壊後の盤面軽減も含めて計算）
-    const s2 = game("n3-pitaya-interactive", true)
-    const h1 = putSpirit(s2, "p1", HAMTAN, 1)
-    const h2 = putSpirit(s2, "p1", HAMTAN, 1)
-    const h3 = putSpirit(s2, "p1", HAMTAN, 1)
-    s2.players.p1.hand = [PITAYA] // コスト10・軽減Y4
-    s2.players.p1.reserve = 6 // 2体破壊(-4)＋残りh3の黄シンボル(-1)＝実質コスト5＋コア1＝6
+    // (b) 場のコアで払う：漂精2体破壊(-4)＋残り漂精1体の黄シンボル(-1)＝実効コスト5。残った場のコアから3個＋リザーブ(破壊で戻った2個＋元1個)から払う
+    const s2 = game("n3-pitaya-field-cores", true)
+    const f1 = putSpirit(s2, "p1", HAMTAN, 1)
+    const f2 = putSpirit(s2, "p1", HAMTAN, 1)
+    const f3 = putSpirit(s2, "p1", HAMTAN, 4) // 場に残す漂精（4コア、うち3個をコスト支払いに使う）
+    s2.players.p1.hand = [PITAYA]
+    s2.players.p1.reserve = 1 // 元のリザーブ1 + 破壊返還2 = 3（残りコスト2＋乗せるコア1＝3）
+    s2.players.p1.soulCore = { zone: "removed" }
     s2.phase = "main"
 
-    const err2 = handleAction(s2, "p1", { type: "summon", handIndex: 0 })
-    assert(err2 === null, `対話モードで召喚開始できる（${err2 ?? ""}）`)
-    assert(s2.pendingChoice?.kind === "target", "破壊する漂精の対象選択が出る")
-    assert(handleAction(s2, "p1", { type: "resolveChoice", instanceId: h1.instanceId }) === null, "1体目選択")
-    assert(handleAction(s2, "p1", { type: "resolveChoice", instanceId: h2.instanceId }) === null, "2体目選択")
-    assert(handleAction(s2, "p1", { type: "resolveChoice" }) === null, "3体目は選ばず確定")
-    assert(s2.pendingChoice === null, "召喚完了")
+    // 破壊対象を支払い元に指定すると断られ、盤面が変わらない
+    const errBadPay = handleAction(s2, "p1", {
+        type: "summon",
+        handIndex: 0,
+        preludeTargets: [{ effectId: "BS39-040-e1", instanceIds: [f1.instanceId, f2.instanceId] }],
+        paySources: [{ instanceId: f1.instanceId, count: 1 }],
+    })
+    assert(errBadPay !== null, "破壊する個体を支払い元に指定すると断られる")
+    assert(s2.players.p1.field.spirits.length === 3 && s2.players.p1.hand.length === 1, "断られたとき盤面は変わらない")
+
+    const errField = handleAction(s2, "p1", {
+        type: "summon",
+        handIndex: 0,
+        preludeTargets: [{ effectId: "BS39-040-e1", instanceIds: [f1.instanceId, f2.instanceId] }],
+        paySources: [{ instanceId: f3.instanceId, count: 3 }],
+    })
+    assert(errField === null, `場のコア指定＋破壊返還リザーブでピタージャを召喚できる（${errField ?? ""}）`)
     assert(s2.players.p1.field.spirits.some((sp) => sp.cardId === PITAYA), "ピタージャが召喚された")
-    assert(s2.players.p1.field.spirits.some((sp) => sp.instanceId === h3.instanceId), "選ばなかった漂精は場に残っている")
+    assert(f3.cores === 1, "残した漂精から3コア支払って1コア残っている")
     assert(s2.players.p1.trashCards.filter((id) => id === HAMTAN).length === 2, "選んだ2体だけ破壊された")
+    assert(s2.players.p1.reserve === 0, "リザーブ(元1+返還2)からコスト2＋乗せるコア1を消費")
+
+    // (c) リザーブで払う＋AIは破壊しなくても払えるなら破壊しない
+    const s3 = game("n3-pitaya-reserve-and-ai", true)
+    putSpirit(s3, "p1", HAMTAN, 1) // 黄シンボル1 → コスト10 - 1 = 9、乗せるコア1 = 10
+    s3.players.p1.hand = [PITAYA]
+    s3.players.p1.reserve = 10
+    s3.players.p1.soulCore = { zone: "removed" }
+    s3.phase = "main"
+
+    const aiPitaya = enumerateLegalMoves(s3, "p1").map((m) => m.action).filter((a) => a.type === "summon")
+    assert(
+        aiPitaya.length > 0 && aiPitaya.every((a) => a.type === "summon" && a.preludeTargets === undefined),
+        "AI は漂精を破壊しなくても払えるなら破壊しない",
+    )
+    const errRes = handleAction(s3, "p1", { type: "summon", handIndex: 0 })
+    assert(errRes === null, `0体指定（任意）でリザーブから通常召喚できる（${errRes ?? ""}）`)
+    assert(s3.players.p1.trashCards.length === 0 && s3.players.p1.reserve === 0, "漂精を破壊せずリザーブ10で召喚した")
 }
 
-console.log("=== 7. N3 (self): BS39-040-e1 動かない場面（漂精でないスピリットは破壊できない） ===")
+console.log("=== 7. N3 (self): BS39-040-e1 動かない場面（足りない数で断られ盤面不変／漂精以外は選べない） ===")
 {
-    const s = game("n3-pitaya-non-hyosei", false)
-    for (let i = 0; i < 5; i++) putSpirit(s, "p1", VANILLA, 1) // 漂精ではない
-    s.players.p1.hand = [PITAYA] // コスト10
-    s.players.p1.reserve = 5 // コスト10払えず、漂精も0体
-    s.phase = "main"
+    // (a) 足りない数しか破壊せずコスト不足なら断られ、漂精も失われず盤面が一切変わらない
+    const s1 = game("n3-pitaya-short", true)
+    const h1 = putSpirit(s1, "p1", HAMTAN, 1)
+    putSpirit(s1, "p1", HAMTAN, 1)
+    s1.players.p1.hand = [PITAYA] // 1体破壊(-2)＋残り1体の軽減(-1)＝コスト7＋コア1＝8必要
+    s1.players.p1.reserve = 2 // 返還1を足しても3で足りない
+    s1.players.p1.soulCore = { zone: "removed" }
+    s1.phase = "main"
 
-    const err = handleAction(s, "p1", { type: "summon", handIndex: 0 })
-    assert(err !== null, "漂精がいないため軽減されず召喚できない")
-    assert(s.players.p1.field.spirits.length === 5, "漂精でないスピリットは破壊されていない")
+    const errShort = handleAction(s1, "p1", {
+        type: "summon",
+        handIndex: 0,
+        preludeTargets: [{ effectId: "BS39-040-e1", instanceIds: [h1.instanceId] }],
+    })
+    assert(errShort !== null, "破壊した数が足りず払えないときは断られる")
+    assert(s1.players.p1.field.spirits.length === 2, "断られたとき漂精は破壊されず残っている")
+    assert(s1.players.p1.trashCards.length === 0, "トラッシュにも送られていない")
+    assert(s1.players.p1.hand.length === 1 && s1.players.p1.reserve === 2, "手札・リザーブも変わらない")
+
+    // (b) 漂精でないスピリットは候補に入らず断られる
+    const s2 = game("n3-pitaya-non-hyosei", true)
+    const v1 = putSpirit(s2, "p1", VANILLA, 1) // 漂精ではない
+    s2.players.p1.hand = [PITAYA]
+    s2.players.p1.reserve = 10
+    s2.phase = "main"
+
+    const errNon = handleAction(s2, "p1", {
+        type: "summon",
+        handIndex: 0,
+        preludeTargets: [{ effectId: "BS39-040-e1", instanceIds: [v1.instanceId] }],
+    })
+    assert(errNon !== null, "漂精でないスピリットを指定すると断られる")
+    assert(s2.players.p1.field.spirits.length === 1 && s2.players.p1.hand.length === 1, "漂精でないスピリットも破壊されていない")
+}
+
+console.log("=== 7b. N3 (self): BS39-040-e1 『破壊時』に選択の出る漂精の破壊と、[ソウルコア]が載った漂精の破壊→支払い ===")
+{
+    // (a) 『破壊時』に選択の出る効果を持つ漂精（BS39-038 に一時的に漂精を付与）を破壊して召喚
+    const dolceCard = getCard(DOLCE)
+    dolceCard.family.push("漂精")
+    try {
+        const s = game("n3-pitaya-ondestroy-choice", true)
+        const d1 = putSpirit(s, "p1", DOLCE, 1) // 破壊時にトラッシュの漂精を手札に戻す任意選択（e2）
+        const h1 = putSpirit(s, "p1", HAMTAN, 1)
+        const h2 = putSpirit(s, "p1", HAMTAN, 1)
+        const h3 = putSpirit(s, "p1", HAMTAN, 1)
+        const h4 = putSpirit(s, "p1", HAMTAN, 1)
+        s.players.p1.trashCards = [HAMTAN, CHINCHILLA] // 破壊時効果で選ぶ漂精2枚（カード選択が出る）
+        s.players.p1.hand = [PITAYA] // 5体破壊でコスト0＋コア1
+        s.players.p1.reserve = 1
+        s.players.p1.soulCore = { zone: "removed" }
+        s.phase = "main"
+
+        const err = handleAction(s, "p1", {
+            type: "summon",
+            handIndex: 0,
+            preludeTargets: [{ effectId: "BS39-040-e1", instanceIds: [d1.instanceId, h1.instanceId, h2.instanceId, h3.instanceId, h4.instanceId] }],
+        })
+        assert(err === null, `破壊時選択ありの漂精を破壊して召喚開始できる（${err ?? ""}）`)
+        assert(s.pendingChoice !== null, "破壊時効果の選択待ちが聞かれる")
+        // 任意確認（option）→カード選択（card）の順に最後まで解決する
+        for (let step = 0; step < 6 && s.pendingChoice !== null; step++) {
+            const pc = s.pendingChoice
+            if (pc.kind === "option") {
+                assert(handleAction(s, pc.pid, { type: "resolveChoice", option: pc.options![0]! }) === null, "破壊時効果の任意確認を通す")
+            } else if (pc.kind === "card") {
+                assert(handleAction(s, pc.pid, { type: "resolveChoice", cardIndex: 0 }) === null, "破壊時効果の対象カードを選ぶ")
+            } else {
+                break
+            }
+        }
+        assert(s.pendingChoice === null, "破壊時効果と召喚のすべてが完了した")
+        assert(s.players.p1.field.spirits.some((sp) => sp.cardId === PITAYA), "ピタージャが召喚されている")
+        assert(s.players.p1.hand.includes(HAMTAN), "破壊時効果でトラッシュの漂精が手札に戻った")
+    } finally {
+        dolceCard.family.pop()
+    }
+
+    // (b) [ソウルコア]が載った漂精を破壊し、その[ソウルコア]も支払いに使う場面でコアの総数が変わらない
+    const s2 = game("n3-pitaya-soulcore-return", true)
+    const p1 = s2.players.p1
+    const totalCores = () =>
+        p1.reserve + p1.trashCores + p1.field.spirits.reduce((a, sp) => a + sp.cores, 0) + p1.field.nexuses.reduce((a, nx) => a + nx.cores, 0)
+    const hSoul = putSpirit(s2, "p1", HAMTAN, 2) // 通常コア1＋ソウルコア1（計2）
+    const hOther = putSpirit(s2, "p1", HAMTAN, 1) // 通常コア1
+    p1.soulCore = { zone: "instance", instanceId: hSoul.instanceId }
+    p1.hand = [PITAYA] // 2体破壊でコスト10 - 4 = 6（場0体なので軽減0）、乗せるコア1 → 合計7必要
+    p1.reserve = 4 // 元4 + 破壊返還3（通常2＋ソウル1）＝ 7（ちょうど）
+    s2.phase = "main"
+    const coresBefore = totalCores()
+
+    const errSoul = handleAction(s2, "p1", {
+        type: "summon",
+        handIndex: 0,
+        preludeTargets: [{ effectId: "BS39-040-e1", instanceIds: [hSoul.instanceId, hOther.instanceId] }],
+        paySoulCoreFromReserve: true,
+    })
+    assert(errSoul === null, `ソウルコア付き漂精を破壊してそのソウルコアも支払いに使える（${errSoul ?? ""}）`)
+    assert(p1.field.spirits.some((sp) => sp.cardId === PITAYA), "ピタージャが召喚された")
+    assert((p1.soulCore.zone as string) === "trash", "支払いに使ったソウルコアがトラッシュにある")
+    assert(totalCores() === coresBefore, `コア総数が変わらない（前${coresBefore} / 後${totalCores()}）`)
+    assert(assertSoulCoreConsistent(s2) === null, "ソウルコア整合性チェック通過")
 }
 
 console.log("=== 8. N6: BS39-037-e1 動く場面（相手スピリットをデッキ下→相手トラッシュから相手フィールドに無料召喚・相手がコア移動） ===")

@@ -1,5 +1,6 @@
 // コスト支払いモードの状態と、残りコスト・軽減の計算
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
+import { summonCostWithPrelude, summonPreludeDestroyIds, summonPreludeReturnedCores, summonPreludeSpecs, validateSummonPreludeTargets, type SummonPreludeSpec, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import type { SummonMode } from "../../../shared/rules/summonModes"
 import type { CardData, Color, GameView, PaySource } from "../../../server/src/type"
 import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, cantSummonByCostDenial, currentSummonCost, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
@@ -69,7 +70,22 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     const isSoulSoku = !isMagicUse && !fromTrash && paying.forChoiceCardIndex === undefined && isSoulSokuSummon(view, view.you, cardId)
     const millDeckCount = !isMagicUse && !fromTrash && !isSoulSoku && paying.forChoiceCardIndex === undefined ? (paying.millDeckCount ?? 0) : 0
     const costOrigin = fromTrash ? "trash" : paying.fromTegamoto === true ? "tegamoto" : undefined
-    const cost = paying.altSummonNexusInstanceIds ? 0 : isSoulSoku ? 1 + summonSurcharge(view, view.you, card) : payOff !== undefined ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols) : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, costOrigin, isMagicUse ? undefined : paying.useOptionalCost, isMagicUse, false, millDeckCount)
+    const canPrelude = !isMagicUse && !fromTrash && !isSoulSoku && paying.forChoiceCardIndex === undefined && !paying.altSummonNexusInstanceIds && paying.substituteInstanceId === undefined && payOff === undefined
+    const cost = paying.altSummonNexusInstanceIds
+        ? 0
+        : isSoulSoku
+          ? 1 + summonSurcharge(view, view.you, card)
+          : payOff !== undefined
+            ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols)
+            : canPrelude
+              ? summonCostWithPrelude(view, view.you, cardId, paying.preludeTargets, {
+                    exReductionSymbols: exSymbols,
+                    fromHand,
+                    ...(costOrigin !== undefined ? { origin: costOrigin } : {}),
+                    ...(paying.useOptionalCost !== undefined ? { costOverride: paying.useOptionalCost } : {}),
+                    ...(millDeckCount > 0 ? { millDeckCount } : {}),
+                })
+              : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, costOrigin, isMagicUse ? undefined : paying.useOptionalCost, isMagicUse, false, millDeckCount)
     // 置くコア数。サーバー（placedCoresForSummon）と同じ計算。《真界放》マーカー付きで
     // [ソウルコア]を維持コアに使う選択ならwaiver配置（1コア）になる
     const maintain =
@@ -209,6 +225,8 @@ export interface PayingState {
     shinsokuAssistInstanceIds?: string[]
     // kind:"summonPayOff"：破壊して召喚コストを払ったものとして扱う個体（省略＝使わない）
     payOffInstanceId?: string
+    // kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：召喚前に破壊・疲労させる対象の選択
+    preludeTargets?: SummonPreludeTarget[]
     // リザーブの[ソウルコア]をコスト支払い1個ぶんとして使う（docs/design/SOULCORE.md 部品3）。
     // 支払いでプレイヤーが選ぶ（2026-10-05 ユーザー確認）。置くコアだけの支払いでは使わない
     useSoulCore?: boolean
@@ -421,3 +439,48 @@ export function payingMillDeckCountAffordable(view: GameView, paying: PayingStat
     const totalCores = view.players[view.you].reserve + payableFieldCores(view, cardId, paying.fromTegamoto === true ? "tegamoto" : "hand")
     return totalCores >= cost + minPlace
 }
+
+// kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：この支払いで発動する召喚前効果の一覧
+export function payingPreludeSpecs(view: GameView, paying: PayingState): SummonPreludeSpec[] {
+    if (
+        paying.fromTrash === true ||
+        paying.asMagic === true ||
+        paying.altSummonNexusInstanceIds !== undefined ||
+        paying.substituteInstanceId !== undefined ||
+        paying.forChoiceCardIndex !== undefined ||
+        paying.forMeisai !== undefined ||
+        paying.forBlock !== undefined ||
+        paying.forAttack !== undefined ||
+        paying.forBraveKeep !== undefined ||
+        paying.forDetachBraveInstanceId !== undefined ||
+        paying.forHandBurst === true ||
+        paying.forHandAbility !== undefined
+    ) return []
+    const cardId = payingCardId(view, paying)
+    if (cardId === undefined) return []
+    const card = master(cardId)
+    if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate") return []
+    return summonPreludeSpecs(view, view.you, cardId)
+}
+
+export function payingPreludeError(view: GameView, paying: PayingState): string | null {
+    if (payingPreludeSpecs(view, paying).length === 0) return null
+    const cardId = payingCardId(view, paying)
+    if (cardId === undefined) return null
+    return validateSummonPreludeTargets(view, view.you, cardId, paying.preludeTargets)
+}
+
+export function payingPreludeDestroyIds(view: GameView, paying: PayingState): Set<string> {
+    if (payingPreludeSpecs(view, paying).length === 0) return new Set()
+    const cardId = payingCardId(view, paying)
+    if (cardId === undefined) return new Set()
+    return summonPreludeDestroyIds(view, view.you, cardId, paying.preludeTargets)
+}
+
+export function payingPreludeReturnedCores(view: GameView, paying: PayingState): { normal: number; soul: boolean } {
+    if (payingPreludeSpecs(view, paying).length === 0) return { normal: 0, soul: false }
+    const cardId = payingCardId(view, paying)
+    if (cardId === undefined) return { normal: 0, soul: false }
+    return summonPreludeReturnedCores(view, view.you, cardId, paying.preludeTargets)
+}
+

@@ -115,13 +115,4 @@ export type InternalAction =
  | { type: "attachImajinSlotInternal"; pid: PlayerId; hostInstanceId: string; braveInstanceId: string; braveInst?: CardInstance; afterCombine?: true } // 内部専用。異魔神ブレイヴの1体目の合体で左右どちらの枠に合体するかの選択から再開する（Q565）
  | { type: "tosshinNextTarget"; blockerInstanceId: string; choosing?: Runtime<true>; chosenIds?: Runtime<string[]>; picked?: Runtime<PickedTargets> } // 内部専用。【突進】でブロックしたスピリットが破壊されたとき破壊待機の列で解決し、次にブロックさせる最低コストの相手スピリット1体を指定する（keywords/tosshin.ts。Q5954・Q5964）
  | { type: "godatsuResume"; stage: "pick" | "cast"; allowAccel?: true; cardId?: string } // 内部専用。【強奪】（keywords/godatsu.ts）の選択待ちからの再開。stage:"pick"＝公開した相手手札から破棄する1枚を選ぶ／stage:"cast"＝破棄したカードの効果を発揮するか（メイン/フラッシュの選択を含む）を選ぶ。allowAccel は発動時の godatsuAllowAccel 有無を引数で運ぶ（Q22783）
- | {
-       type: "summonPreludeContinueInternal" // 内部専用。kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）の召喚前アクションが選択待ちで中断したあとの再開
-       cardId: string
-       scope: string
-       currentReduceBy: Extract<EffectDef, { kind: "summonPrelude" }>["reduceBy"]
-       remaining: { effectId: string; sourceInstanceId: string | null; sourceCardId: string }[]
-       accumulated: number
-       summonAction: Extract<GameAction, { type: "summon" }>
-   }
  | { type: "handLifeGuardThenPay"; pid: PlayerId; cardId: string; timing: "flash" | "main" } // 内部専用。beforeOwnLifeDamagedFromHand（BS38-073）で手札から破棄した直後にコストを支払ってフラッシュ/メイン効果を発揮する

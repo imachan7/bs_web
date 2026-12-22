@@ -1,18 +1,39 @@
-// 概念: kind:"summonPrelude"（召喚コスト支払いの前に既存 EffectAction を解決し、結果で召喚コストを下げる。N3：BS39-023-1・BS39-040-1）
-import type { EffectDef, PlayerId, ResolvedTargetFilter } from "../../server/src/type"
+// 概念: kind:"summonPrelude"（召喚コスト支払いの前に破壊・疲労する対象を支払いと一緒に選び、結果で召喚コストを下げる。N3：BS39-023-1・BS39-040-1）
+import type { CardInstance, Color, EffectDef, PaySource, PlayerId, ResolvedTargetFilter } from "../../server/src/type"
+import type { SummonPreludeTarget } from "../../server/src/types/gameAction"
 import type { Board } from "../board"
 import { card } from "../cardDb"
+import { effectiveCost, summonSurcharge } from "../cost"
 import { entryActive } from "./effectStop"
-import { cardMatchesSummonPick, currentLevel, effectSources, instBaseCost } from "./level"
+import { exhaustBoardResistance, spiritExhaustDenial, type ExhaustCause } from "./exhaustGate"
+import { battlers, cardMatchesSummonPick, currentLevel, effectSources, instBaseCost, instColors } from "./level"
+import { untargetableAgainst } from "./resistance"
+import { destroyDenial, ownSideDestroyCandidates, pickEnemyCandidates, targetableSpirits } from "./targetCandidates"
 import { matchesTarget } from "./targetFilter"
-import { isTrashWaiting } from "./waiting"
 
+export type { SummonPreludeTarget }
 export type SummonPreludeEffect = Extract<EffectDef, { kind: "summonPrelude" }>
 
 export type SummonPreludeEntry = {
     effect: SummonPreludeEffect
     sourceInstanceId: string | null
     sourceCardId: string
+}
+
+export type SummonPreludeSpec = {
+    effectId: string
+    sourceInstanceId: string | null
+    sourceCardId: string
+    sourceName: string
+    op: "destroy" | "exhaust"
+    side: "own" | "opponent"
+    candidateIds: string[]
+    minCount: number
+    maxCount: number
+    optional: boolean
+    reduceBy: SummonPreludeEffect["reduceBy"]
+    effect: SummonPreludeEffect
+    prompt: string
 }
 
 // プレイヤー pid が cardId を召喚するときに発動する summonPrelude の一覧（手札の自身効果→場の発生源の順）
@@ -40,34 +61,403 @@ export function activeSummonPreludes(board: Board, pid: PlayerId, cardId: string
     return out
 }
 
-// 支払い可否の下限見積もり（handUsageOptions・validateSummon の事前判定用）。
-// 解決で得られる最大軽減量を純粋に計算する（実際の軽減は解決結果から決まる）
-export function maxSummonPreludeReduction(board: Board, pid: PlayerId, cardId: string): number {
+// 発生源の種別・色・個体を解決する（候補判定・耐性判定・実行のすべてで共通）
+function preludeSourceInfo(
+    board: Board,
+    pid: PlayerId,
+    sourceCardId: string,
+    sourceInstanceId: string | null,
+): { sourceCard: ReturnType<typeof card>; sourceColors: Color[]; sourceInst: CardInstance | null } {
+    const sourceCard = card(sourceCardId)
+    const sourceInst =
+        sourceInstanceId === null
+            ? null
+            : battlers(board.players[pid]).find((b) => b.instanceId === sourceInstanceId) ??
+              board.players[pid].field.nexuses.find((n) => n.instanceId === sourceInstanceId) ??
+              null
+    const sourceColors = sourceInst ? instColors(sourceInst) : sourceCard.colors
+    return { sourceCard, sourceColors, sourceInst }
+}
+
+// 召喚前の疲労効果（BS39-023 等）の ExhaustCause を組み立てる（軽減判定と実行で同じ原因を使う）
+export function preludeExhaustCause(
+    board: Board,
+    pid: PlayerId,
+    spec: Pick<SummonPreludeSpec, "sourceCardId" | "sourceInstanceId">,
+): ExhaustCause {
+    const { sourceCard, sourceColors, sourceInst } = preludeSourceInfo(board, pid, spec.sourceCardId, spec.sourceInstanceId)
+    return {
+        kind: "effect",
+        source: {
+            actorPid: pid,
+            sourceType: sourceCard.type,
+            sourceColors,
+            sourceInstanceId: sourceInst?.instanceId,
+            sourceCardId: spec.sourceCardId,
+            extraSourceTypes: undefined,
+            scope: "targeted",
+        },
+        // 相手のコスト支払いによる疲労回避（exhaustPreventByPay）との組み合わせは確認中のため、いまは聞かずに疲労させる
+        skipPrevention: true,
+    }
+}
+
+// 選んだ相手が「この効果で疲労する」か（すでに疲労済み・装甲・相手の効果で疲労しない等で防がれるなら false＝軽減0）
+export function summonPreludeExhaustEffective(
+    board: Board,
+    pid: PlayerId,
+    spec: Pick<SummonPreludeSpec, "sourceCardId" | "sourceInstanceId">,
+    targetPid: PlayerId,
+    inst: CardInstance,
+): boolean {
+    if (inst.isRested) return false
+    const cause = preludeExhaustCause(board, pid, spec)
+    if (spiritExhaustDenial(board, targetPid, inst, cause) !== null) return false
+    if (exhaustBoardResistance(board, targetPid, inst, cause) !== null) return false
+    return true
+}
+
+// 各 summonPrelude 効果の候補個体・選べる数・案内文を1か所で組み立てる（画面とサーバー共用）
+// 候補が0体の効果は選ぶ必要がないため含めない（BS39-023：相手がいなければ通常どおり）
+export function summonPreludeSpecs(board: Board, pid: PlayerId, cardId: string): SummonPreludeSpec[] {
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
-    let total = 0
-    for (const { effect } of activeSummonPreludes(board, pid, cardId)) {
-        const { action, reduceBy } = effect
-        if (reduceBy.kind === "perCount") {
-            if (action.type === "destroy" && action.side === "own") {
-                const filter = action.filter as ResolvedTargetFilter | undefined
-                const candidates = board.players[pid].field.spirits.filter(
-                    (s) => !isTrashWaiting(s) && (filter === undefined || matchesTarget(board, pid, s, filter)),
-                )
-                const limit = typeof action.count === "number" ? Math.min(candidates.length, action.count) : candidates.length
-                total += limit * reduceBy.amount
+    const specs: SummonPreludeSpec[] = []
+    for (const entry of activeSummonPreludes(board, pid, cardId)) {
+        const { effect, sourceInstanceId, sourceCardId } = entry
+        const action = effect.action
+        const { sourceCard, sourceColors } = preludeSourceInfo(board, pid, sourceCardId, sourceInstanceId)
+        const sourceName = sourceCard.name
+        if (action.type === "destroy") {
+            const side: "own" | "opponent" = action.side === "own" ? "own" : "opponent"
+            const targetPid = side === "own" ? pid : oppPid
+            const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+            // 既存の destroy 候補関数を使い、破壊できない・効果を受けない個体を候補から外す
+            const baseCandidates =
+                side === "own"
+                    ? ownSideDestroyCandidates(board, pid, sourceInstanceId ?? undefined, filter)
+                    : pickEnemyCandidates(board, oppPid, Infinity, (s) => matchesTarget(board, pid, s, filter), sourceColors, sourceCard.type, "destroy", filter)
+            const candidates = baseCandidates.filter(
+                (s) =>
+                    destroyDenial(board, {
+                        ownerPid: targetPid,
+                        target: s,
+                        cause: "effect",
+                        actorPid: pid,
+                        sourceType: sourceCard.type,
+                        sourceColors,
+                    }) === null,
+            )
+            if (candidates.length === 0) continue
+            const rawMax = typeof action.count === "number" ? action.count : candidates.length
+            const maxCount = Math.min(rawMax, candidates.length)
+            const optional = action.upTo === true
+            const minCount = optional ? 0 : maxCount
+            const sideLabel = side === "own" ? "自分" : "相手"
+            const countLabel = optional ? `${rawMax}体まで` : `${maxCount}体`
+            specs.push({
+                effectId: effect.id,
+                sourceInstanceId,
+                sourceCardId,
+                sourceName,
+                op: "destroy",
+                side,
+                candidateIds: candidates.map((s) => s.instanceId),
+                minCount,
+                maxCount,
+                optional,
+                reduceBy: effect.reduceBy,
+                effect,
+                prompt: `${sourceName}：破壊する${sideLabel}のスピリットを選んでください（${countLabel}）`,
+            })
+        } else if (action.type === "exhaust") {
+            const side: "own" | "opponent" = action.side === "own" ? "own" : "opponent"
+            const targetPid = side === "own" ? pid : oppPid
+            const filter = action.filter as ResolvedTargetFilter | undefined
+            // 「対象にならない」スピリットだけ候補から外す（装甲・疲労耐性・疲労済みは候補に残し、選んでも軽減0）
+            const targetAttempt = {
+                op: "exhaust" as const,
+                scope: "targeted" as const,
+                actorPid: pid,
+                sourceType: sourceCard.type,
+                sourceColors,
+                ...(sourceInstanceId !== null ? { sourceInstanceId } : {}),
+                sourceCardId,
             }
-        } else if (reduceBy.kind === "targetCost") {
-            if (action.type === "exhaust") {
-                const filter = action.filter as ResolvedTargetFilter | undefined
-                const candidates = board.players[oppPid].field.spirits
-                    .filter((s) => !s.isRested && !isTrashWaiting(s) && (filter === undefined || matchesTarget(board, pid, s, filter)))
-                    .map((s) => instBaseCost(s))
-                    .sort((a, b) => b - a)
-                const limit = typeof action.count === "number" ? action.count : 1
-                const sumCost = candidates.slice(0, limit).reduce((acc, c) => acc + c, 0)
-                total += sumCost * reduceBy.perCost
+            const candidates = targetableSpirits(
+                board,
+                targetPid,
+                (s) =>
+                    (filter === undefined || matchesTarget(board, pid, s, filter)) &&
+                    untargetableAgainst(board, targetPid, s, targetAttempt) === null,
+                filter,
+            )
+            if (candidates.length === 0) continue
+            const rawMax = typeof action.count === "number" ? action.count : 1
+            const maxCount = Math.min(rawMax, candidates.length)
+            const optional = action.upTo === true
+            const minCount = optional ? 0 : maxCount
+            const sideLabel = side === "own" ? "自分" : "相手"
+            const countLabel = optional ? `${rawMax}体まで` : `${maxCount}体`
+            specs.push({
+                effectId: effect.id,
+                sourceInstanceId,
+                sourceCardId,
+                sourceName,
+                op: "exhaust",
+                side,
+                candidateIds: candidates.map((s) => s.instanceId),
+                minCount,
+                maxCount,
+                optional,
+                reduceBy: effect.reduceBy,
+                effect,
+                prompt: `${sourceName}：疲労させる${sideLabel}のスピリットを選んでください（${countLabel}）`,
+            })
+        } else {
+            throw new Error(`未対応の summonPrelude action.type: ${action.type}`)
+        }
+    }
+    return specs
+}
+
+export function preludeTargetOf(
+    spec: Pick<SummonPreludeSpec, "effectId" | "sourceInstanceId">,
+    targets: SummonPreludeTarget[] | undefined,
+): string[] {
+    if (!targets) return []
+    const found = targets.find((t) => t.effectId === spec.effectId && (t.sourceInstanceId ?? null) === spec.sourceInstanceId)
+    return found ? found.instanceIds : []
+}
+
+// preludeTargets の妥当性検証（候補に入っているか・数の範囲・重複なし）
+export function validateSummonPreludeTargets(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    targets: SummonPreludeTarget[] | undefined,
+): string | null {
+    const specs = summonPreludeSpecs(board, pid, cardId)
+    if (targets !== undefined) {
+        const seenKeys = new Set<string>()
+        for (const t of targets) {
+            const key = `${t.effectId}::${t.sourceInstanceId ?? ""}`
+            if (seenKeys.has(key)) return "召喚前の効果の対象が重複して指定されています"
+            seenKeys.add(key)
+            const matched = specs.some((s) => s.effectId === t.effectId && s.sourceInstanceId === (t.sourceInstanceId ?? null))
+            if (!matched && t.instanceIds.length > 0) return "指定した召喚前の効果は発動できません"
+        }
+    }
+    const ownDestroySeen = new Set<string>()
+    for (const spec of specs) {
+        const ids = preludeTargetOf(spec, targets)
+        if (ids.length < spec.minCount) {
+            return `${spec.sourceName}：対象を${spec.minCount}体選んでください`
+        }
+        if (ids.length > spec.maxCount) {
+            return `${spec.sourceName}：選べる対象は${spec.maxCount}体までです`
+        }
+        const seen = new Set<string>()
+        for (const id of ids) {
+            if (seen.has(id)) return "同じスピリットを重複して指定しています"
+            seen.add(id)
+            if (!spec.candidateIds.includes(id)) return "指定したスピリットはこの効果の対象にできません"
+            if (spec.op === "destroy" && spec.side === "own") {
+                if (ownDestroySeen.has(id)) return "同じスピリットを重複して破壊対象に指定しています"
+                ownDestroySeen.add(id)
             }
         }
     }
+    return null
+}
+
+// 選んだ preludeTargets によって下がる召喚コストの合計
+export function summonPreludeReduction(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    targets: SummonPreludeTarget[] | undefined,
+): number {
+    const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
+    let total = 0
+    for (const spec of summonPreludeSpecs(board, pid, cardId)) {
+        const ids = preludeTargetOf(spec, targets)
+        if (ids.length === 0) continue
+        if (spec.reduceBy.kind === "perCount") {
+            total += ids.length * spec.reduceBy.amount
+        } else if (spec.reduceBy.kind === "targetCost") {
+            const targetPid = spec.side === "own" ? pid : oppPid
+            const spirits = board.players[targetPid].field.spirits
+            for (const id of ids) {
+                const inst = spirits.find((s) => s.instanceId === id)
+                // すでに疲労済み、または装甲・疲労耐性で疲労しない相手は「この効果で疲労させた」にならず軽減0（BS39-023）
+                if (inst && (spec.op !== "exhaust" || summonPreludeExhaustEffective(board, pid, spec, targetPid, inst))) {
+                    total += instBaseCost(inst) * spec.reduceBy.perCost
+                }
+            }
+        } else {
+            const _exhaustive: never = spec.reduceBy
+            throw new Error(`未対応の summonPrelude reduceBy: ${JSON.stringify(_exhaustive)}`)
+        }
+    }
     return total
+}
+
+// 召喚前の破壊対象として選ばれた自分のスピリットの ID 集合
+export function summonPreludeDestroyIds(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    targets: SummonPreludeTarget[] | undefined,
+): Set<string> {
+    const out = new Set<string>()
+    for (const spec of summonPreludeSpecs(board, pid, cardId)) {
+        if (spec.op !== "destroy" || spec.side !== "own") continue
+        for (const id of preludeTargetOf(spec, targets)) out.add(id)
+    }
+    return out
+}
+
+// 召喚前の破壊によってリザーブに戻るコア数（通常コアとソウルコア有無）
+export function summonPreludeReturnedCores(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    targets: SummonPreludeTarget[] | undefined,
+): { normal: number; soul: boolean } {
+    const destroyIds = summonPreludeDestroyIds(board, pid, cardId, targets)
+    if (destroyIds.size === 0) return { normal: 0, soul: false }
+    const player = board.players[pid]
+    let normal = 0
+    let soul = false
+    for (const sp of player.field.spirits) {
+        if (!destroyIds.has(sp.instanceId)) continue
+        const hasSoul = player.soulCore?.zone === "instance" && player.soulCore.instanceId === sp.instanceId
+        if (hasSoul) {
+            soul = true
+            normal += Math.max(0, sp.cores - 1)
+        } else {
+            normal += sp.cores
+        }
+    }
+    return { normal, soul }
+}
+
+// 破壊対象を盤面から除いた浅いコピー（破壊が支払いより先のため、軽減シンボルは破壊後の盤面で数える）
+export function boardAfterPreludeDestroy(board: Board, pid: PlayerId, destroyIds: ReadonlySet<string>): Board {
+    if (destroyIds.size === 0) return board
+    const player = board.players[pid]
+    return {
+        ...board,
+        players: {
+            ...board.players,
+            [pid]: {
+                ...player,
+                field: {
+                    ...player.field,
+                    spirits: player.field.spirits.filter((s) => !destroyIds.has(s.instanceId)),
+                },
+            },
+        },
+    }
+}
+
+export type SummonCostWithPreludeOpts = {
+    exReductionSymbols?: Color[]
+    fromHand?: boolean
+    origin?: "deck" | "trash" | "tegamoto"
+    costOverride?: number
+    millDeckCount?: number
+}
+
+// preludeTargets を反映した召喚コスト（破壊後の盤面で軽減を計算し、軽減後コストから prelude 分を引く。余分コストは下回らない）
+export function summonCostWithPrelude(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    targets: SummonPreludeTarget[] | undefined,
+    opts: SummonCostWithPreludeOpts = {},
+): number {
+    const cardData = card(cardId)
+    const destroyIds = summonPreludeDestroyIds(board, pid, cardId, targets)
+    const afterBoard = boardAfterPreludeDestroy(board, pid, destroyIds)
+    const eff = effectiveCost(
+        afterBoard,
+        pid,
+        cardData,
+        false,
+        opts.exReductionSymbols ?? [],
+        false,
+        opts.fromHand ?? true,
+        false,
+        opts.origin,
+        opts.costOverride,
+        false,
+        false,
+        opts.millDeckCount ?? 0,
+    )
+    const discount = summonPreludeReduction(board, pid, cardId, targets)
+    if (discount <= 0) return eff
+    const surcharge = summonSurcharge(afterBoard, pid, cardData)
+    return Math.max(surcharge, eff - discount)
+}
+
+// 手札使用可否の事前見積もり用（handUsageOptions）：最大軽減を選んだときの最小コスト
+export function minCostWithSummonPrelude(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    opts: SummonCostWithPreludeOpts = {},
+): number {
+    const specs = summonPreludeSpecs(board, pid, cardId)
+    if (specs.length === 0) return summonCostWithPrelude(board, pid, cardId, undefined, opts)
+    const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
+    const bestTargets: SummonPreludeTarget[] = []
+    for (const spec of specs) {
+        if (spec.reduceBy.kind === "perCount") {
+            const ids = spec.candidateIds.slice(0, spec.maxCount)
+            bestTargets.push({
+                effectId: spec.effectId,
+                ...(spec.sourceInstanceId !== null ? { sourceInstanceId: spec.sourceInstanceId } : {}),
+                instanceIds: ids,
+            })
+        } else if (spec.reduceBy.kind === "targetCost") {
+            const targetPid = spec.side === "own" ? pid : oppPid
+            const spirits = board.players[targetPid].field.spirits
+            const ranked = [...spec.candidateIds].sort((a, b) => {
+                const sa = spirits.find((s) => s.instanceId === a)
+                const sb = spirits.find((s) => s.instanceId === b)
+                const ca = sa && (spec.op !== "exhaust" || summonPreludeExhaustEffective(board, pid, spec, targetPid, sa)) ? instBaseCost(sa) : -1
+                const cb = sb && (spec.op !== "exhaust" || summonPreludeExhaustEffective(board, pid, spec, targetPid, sb)) ? instBaseCost(sb) : -1
+                return cb - ca
+            })
+            bestTargets.push({
+                effectId: spec.effectId,
+                ...(spec.sourceInstanceId !== null ? { sourceInstanceId: spec.sourceInstanceId } : {}),
+                instanceIds: ranked.slice(0, spec.maxCount),
+            })
+        }
+    }
+    return summonCostWithPrelude(board, pid, cardId, bestTargets, opts)
+}
+
+// validateSummon 向け：preludeTargets の検証・破壊対象と paySources の重複確認・返還コア・軽減後コスト計算をまとめて返す
+export function validateSummonPreludeForSummon(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    targets: SummonPreludeTarget[] | undefined,
+    paySources: PaySource[] | undefined,
+    costOpts: SummonCostWithPreludeOpts,
+): { error: string } | { destroyIds: Set<string>; returned: { normal: number; soul: boolean }; cost: number } {
+    const error = validateSummonPreludeTargets(board, pid, cardId, targets)
+    if (error) return { error }
+    const destroyIds = summonPreludeDestroyIds(board, pid, cardId, targets)
+    if (destroyIds.size > 0 && (paySources ?? []).some((src) => destroyIds.has(src.instanceId))) {
+        return { error: "召喚前の破壊対象に選んだスピリットは支払い元に使えません" }
+    }
+    return {
+        destroyIds,
+        returned: summonPreludeReturnedCores(board, pid, cardId, targets),
+        cost: summonCostWithPrelude(board, pid, cardId, targets, costOpts),
+    }
 }

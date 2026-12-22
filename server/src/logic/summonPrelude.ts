@@ -1,204 +1,103 @@
-// 概念: kind:"summonPrelude"（召喚コスト支払いの前に既存 EffectAction を解決し、結果で召喚コストを下げる。N3：BS39-023-1・BS39-040-1）
-import type { GameAction, GameState, PaySource, PlayerId } from "../type"
-import type { ActionHandler, ActionRegistry } from "./actions/types"
+// 概念: kind:"summonPrelude"（召喚コスト支払いの前に選んだ対象を破壊・疲労させ、結果で召喚コストを下げる。N3：BS39-023-1・BS39-040-1）
+import type { Color, GameState, PaySource, PlayerId } from "../type"
 import { noteCoverage } from "../../../shared/coverage"
-import { battlers, instBaseCost, instColors } from "../../../shared/rules/level"
-import { activeSummonPreludes, type SummonPreludeEffect } from "../../../shared/rules/summonPrelude"
-import { findSpiritAny, resolveAction } from "./EffectModules"
-import { doSummon } from "./GameEngine"
-import { getCard, log, pushSameEffectContinuation } from "./GameState"
-import { lastMovedOf, lastTargetsOf, newRecordScope } from "./record"
-import { doSummonFromTegamoto } from "./tegamotoSummon"
+import { summonSurcharge } from "../../../shared/cost"
+import { battlers, instColors } from "../../../shared/rules/level"
+import { preludeExhaustCause, preludeTargetOf, summonPreludeSpecs, validateSummonPreludeForSummon, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
+import { summonCostWithPayOff } from "../../../shared/summonPayOff"
+import { validateSummonPayOff } from "./summonPayOff"
+import { getCard, log } from "./GameState"
+import { destroyTargetsBatch } from "./removal"
+import { exhaustSpirit } from "./state/exhaust"
 
-type PreludeRef = { effectId: string; sourceInstanceId: string | null; sourceCardId: string }
-
-function computePreludeReduction(state: GameState, scope: string, reduceBy: SummonPreludeEffect["reduceBy"]): number {
-    if (reduceBy.kind === "perCount") {
-        return lastMovedOf(state, scope).length * reduceBy.amount
-    }
-    if (reduceBy.kind === "targetCost") {
-        let totalCost = 0
-        for (const id of lastTargetsOf(state, scope)) {
-            const found = findSpiritAny(state, id)
-            if (found) totalCost += instBaseCost(found.inst)
-        }
-        return totalCost * reduceBy.perCost
-    }
-    const _exhaustive: never = reduceBy
-    throw new Error(`未対応の summonPrelude reduceBy: ${JSON.stringify(_exhaustive)}`)
-}
-
-function validPaySourcesAfterPrelude(state: GameState, pid: PlayerId, paySources: PaySource[] | undefined): PaySource[] | undefined {
-    if (paySources === undefined) return undefined
-    const player = state.players[pid]
-    const allField = [...battlers(player), ...player.field.nexuses]
-    for (const src of paySources) {
-        const inst = allField.find((i) => i.instanceId === src.instanceId)
-        if (!inst || inst.cores < src.count) return undefined
-    }
-    return paySources
-}
-
-function finalizePreludeSummon(
+// validateSummon 向け：payOff・summonPrelude の検証・破壊返還コア・assist 前の基本コスト計算をまとめる
+export function validateSummonPreludeAndCost(
     state: GameState,
     pid: PlayerId,
     cardId: string,
-    accumulated: number,
-    summonAction: Extract<GameAction, { type: "summon" }>,
-): void {
-    const player = state.players[pid]
+    opts: {
+        preludeTargets: SummonPreludeTarget[] | undefined
+        paySources: PaySource[] | undefined
+        exReductionSymbols: Color[]
+        fromTegamoto?: boolean | undefined
+        useOptionalCost?: number | undefined
+        millDeckCount?: number | undefined
+        sokuFree: boolean
+        useSurchargeOnly: boolean
+        payOffInstanceId: string | undefined
+        payOffBlocked: boolean
+    },
+): { error: string } | { destroyIds: Set<string>; returned: { normal: number; soul: boolean }; costBeforeAssist: number } {
+    const payOffCheck = validateSummonPayOff(state, pid, cardId, opts.payOffInstanceId, opts.payOffBlocked)
+    if ("error" in payOffCheck) return payOffCheck
+    const check = validateSummonPreludeForSummon(state, pid, cardId, opts.preludeTargets, opts.paySources, {
+        exReductionSymbols: opts.exReductionSymbols,
+        fromHand: true,
+        ...(opts.fromTegamoto === true ? { origin: "tegamoto" as const } : {}),
+        ...(opts.useOptionalCost !== undefined ? { costOverride: opts.useOptionalCost } : {}),
+        ...(opts.millDeckCount !== undefined && opts.millDeckCount > 0 ? { millDeckCount: opts.millDeckCount } : {}),
+    })
+    if ("error" in check) return check
     const card = getCard(cardId)
-    if (accumulated > 0) {
-        log(state, `${card.name}の召喚コストを-${accumulated}した。`)
-    }
-    const paySources = validPaySourcesAfterPrelude(state, pid, summonAction.paySources)
-    const { paySources: _ps, ...actionRest } = summonAction
-    let error: string | null
-    if (summonAction.fromTegamoto) {
-        const idx = player.tegamoto[summonAction.handIndex] === cardId ? summonAction.handIndex : player.tegamoto.lastIndexOf(cardId)
-        if (idx === -1) {
-            log(state, `${card.name}が手元に見つからず召喚できなかった。`)
-            return
-        }
-        error = doSummonFromTegamoto(state, pid, { ...actionRest, handIndex: idx, ...(paySources !== undefined ? { paySources } : {}) }, accumulated)
-    } else {
-        const idx = player.hand[summonAction.handIndex] === cardId ? summonAction.handIndex : player.hand.lastIndexOf(cardId)
-        if (idx === -1) {
-            log(state, `${card.name}が手札に見つからず召喚できなかった。`)
-            return
-        }
-        error = doSummon(
-            state,
-            pid,
-            idx,
-            paySources,
-            summonAction.level,
-            summonAction.substituteInstanceId,
-            summonAction.discardHandIndices,
-            summonAction.braveTargetInstanceId,
-            summonAction.altSummonNexusInstanceIds,
-            summonAction.shinsokuAssistInstanceIds,
-            summonAction.exReductionTrashIndices,
-            summonAction.paySoulCoreFromReserve,
-            summonAction.placeSoulCoreFromReserve,
-            summonAction.sokuFreeChoice,
-            summonAction.extraDiscardHandIndices,
-            summonAction.payOffInstanceId,
-            undefined,
-            summonAction.cores,
-            summonAction.millDeckCount,
-            undefined,
-            summonAction.oppReserveCores,
-            summonAction.useOptionalCost,
-            summonAction.mode,
-            summonAction.conditionExhaustSourceId,
-            { ...actionRest, handIndex: idx, ...(paySources !== undefined ? { paySources } : {}) },
-            accumulated,
-        )
-    }
-    if (error !== null) {
-        log(state, `${card.name}を召喚できなかった（${error}）。`)
-    }
+    const costBeforeAssist = opts.sokuFree
+        ? 0
+        : opts.useSurchargeOnly
+          ? summonSurcharge(state, pid, card)
+          : payOffCheck.payOff !== undefined
+            ? summonCostWithPayOff(state, pid, cardId, payOffCheck.payOff, opts.exReductionSymbols)
+            : check.cost
+    return { destroyIds: check.destroyIds, returned: check.returned, costBeforeAssist }
 }
 
-function runNextPrelude(
+// 召喚コスト支払い直前に、選んだ preludeTargets の破壊・疲労を解決する（破壊は同時）。
+// 検証（候補・数の範囲・支払い可否）は validateSummon で済んでいる前提
+export function executeSummonPreludes(
     state: GameState,
     pid: PlayerId,
     cardId: string,
-    remaining: PreludeRef[],
-    accumulated: number,
-    summonAction: Extract<GameAction, { type: "summon" }>,
+    preludeTargets: SummonPreludeTarget[] | undefined,
+    preludeDiscount: number,
 ): void {
-    if (state.winner) return
-    if (remaining.length === 0) {
-        finalizePreludeSummon(state, pid, cardId, accumulated, summonAction)
-        return
+    const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
+    const specs = summonPreludeSpecs(state, pid, cardId)
+    if (specs.length === 0) return
+    const card = getCard(cardId)
+    for (const spec of specs) {
+        const ids = preludeTargetOf(spec, preludeTargets)
+        if (ids.length === 0) continue
+        noteCoverage(spec.effect, "summonPrelude")
+        const targetPid = spec.side === "own" ? pid : oppPid
+        const srcCard = getCard(spec.sourceCardId)
+        const sourceInst =
+            spec.sourceInstanceId === null
+                ? null
+                : battlers(state.players[pid]).find((b) => b.instanceId === spec.sourceInstanceId) ?? state.players[pid].field.nexuses.find((n) => n.instanceId === spec.sourceInstanceId) ?? null
+        const srcColors = sourceInst ? instColors(sourceInst) : srcCard.colors
+        if (spec.op === "destroy") {
+            const targets = ids
+                .filter((id) => battlers(state.players[targetPid]).some((b) => b.instanceId === id))
+                .map((instanceId) => ({ pid: targetPid, instanceId }))
+            if (targets.length > 0) {
+                destroyTargetsBatch(state, pid, targets, {
+                    sourceType: srcCard.type,
+                    sourceColors: srcColors,
+                    sourceCardId: spec.sourceCardId,
+                    ...(sourceInst ? { sourceInstanceId: sourceInst.instanceId } : {}),
+                })
+            }
+        } else if (spec.op === "exhaust") {
+            const cause = preludeExhaustCause(state, pid, spec)
+            for (const id of ids) {
+                const inst = battlers(state.players[targetPid]).find((b) => b.instanceId === id)
+                if (!inst) continue
+                exhaustSpirit(state, targetPid, inst, cause)
+            }
+        } else {
+            const _exhaustive: never = spec.op
+            throw new Error(`未対応の summonPrelude op: ${String(_exhaustive)}`)
+        }
     }
-    const [head, ...rest] = remaining
-    if (!head) return
-    const effect = getCard(head.sourceCardId).effects.find(
-        (e): e is SummonPreludeEffect => e.kind === "summonPrelude" && e.id === head.effectId,
-    )
-    if (!effect) {
-        runNextPrelude(state, pid, cardId, rest, accumulated, summonAction)
-        return
+    if (preludeDiscount > 0) {
+        log(state, `${card.name}の召喚コストを-${preludeDiscount}した。`)
     }
-    const sourceInst =
-        head.sourceInstanceId === null
-            ? null
-            : findSpiritAny(state, head.sourceInstanceId)?.inst ?? state.players[pid].field.nexuses.find((n) => n.instanceId === head.sourceInstanceId) ?? null
-    if (head.sourceInstanceId !== null && sourceInst === null) {
-        runNextPrelude(state, pid, cardId, rest, accumulated, summonAction)
-        return
-    }
-    const scope = newRecordScope()
-    const prevScope = state.recordScope
-    state.recordScope = scope
-    noteCoverage(effect, "summonPrelude")
-    const srcCard = getCard(head.sourceCardId)
-    resolveAction(
-        state,
-        pid,
-        sourceInst,
-        effect.action,
-        undefined,
-        sourceInst ? instColors(sourceInst) : srcCard.colors,
-        srcCard.type,
-        undefined,
-        undefined,
-        head.sourceCardId,
-    )
-    if (prevScope === undefined) delete state.recordScope
-    else state.recordScope = prevScope
-    if (state.winner) return
-    if (state.pendingChoice) {
-        pushSameEffectContinuation(state, [
-            {
-                kind: "action",
-                selfInstanceId: null,
-                actorPid: pid,
-                action: {
-                    type: "summonPreludeContinueInternal",
-                    cardId,
-                    scope,
-                    currentReduceBy: effect.reduceBy,
-                    remaining: rest,
-                    accumulated,
-                    summonAction,
-                },
-            },
-        ])
-        return
-    }
-    const delta = computePreludeReduction(state, scope, effect.reduceBy)
-    runNextPrelude(state, pid, cardId, rest, accumulated + delta, summonAction)
 }
-
-// 召喚コスト支払い前に発動する summonPrelude があれば実行し true を返す（無ければ false で通常召喚へ）
-export function startSummonPreludes(
-    state: GameState,
-    pid: PlayerId,
-    cardId: string,
-    summonAction: Extract<GameAction, { type: "summon" }>,
-): boolean {
-    const entries = activeSummonPreludes(state, pid, cardId)
-    if (entries.length === 0) return false
-    const refs: PreludeRef[] = entries.map((e) => ({
-        effectId: e.effect.id,
-        sourceInstanceId: e.sourceInstanceId,
-        sourceCardId: e.sourceCardId,
-    }))
-    runNextPrelude(state, pid, cardId, refs, 0, summonAction)
-    return true
-}
-
-const summonPreludeContinueInternalHandler: ActionHandler<"summonPreludeContinueInternal"> = (ctx, action) => {
-    const delta = computePreludeReduction(ctx.state, action.scope, action.currentReduceBy)
-    runNextPrelude(ctx.state, ctx.owner, action.cardId, action.remaining, action.accumulated + delta, action.summonAction)
-}
-
-const handlers = {
-    summonPreludeContinueInternal: summonPreludeContinueInternalHandler,
-} satisfies Partial<ActionRegistry>
-
-export default handlers

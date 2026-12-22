@@ -51,7 +51,9 @@ import { checkNexusDeplete, fireQueuedDestroyBursts } from "./removal"
 import { destroyCombinedBrave, separateBravesCantCombine, swapImajinSlots } from "./brave"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { SummonPayOffOption } from "../../../shared/summonPayOff"
-import { startSummonPreludes } from "./summonPrelude"
+import { executeSummonPreludes } from "./summonPrelude"
+import { payOffDestroy } from "./summonPayOff"
+import { summonCostWithPrelude, summonPreludeReduction, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalCoresOn, normalReserveOf } from "./soulCore"
 import { fireSoulCorePlaced } from "./soulCorePlaced"
 import { resolveAttackDeclared } from "./attackDeclared"
@@ -643,9 +645,9 @@ export function doSummon(
     modeArg?: SummonMode, // 召喚の方式（省略時は normal。#1756）
     conditionExhaustSourceId?: string, // 召喚条件を疲労で無視する発生源の選択の答え（候補2つ以上のときだけ聞く。SD36-005）
     resumeAction?: Extract<GameAction, { type: "summon" }>, // プレイヤー操作そのもの。発生源を選ばせる選択待ちの resume にそのまま入れる（内部の呼び出しでは渡さず、候補が複数でも自動で選ぶ）
-    preludeReduction?: number, // kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：召喚前アクションの結果で確定した軽減量
+    preludeTargets?: SummonPreludeTarget[], // kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：召喚前に破壊・疲労させる対象の選択
 ): string | null {
-    const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg, preludeReduction)
+    const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg, preludeTargets)
     if (error) return error
 
     const player = state.players[pid]
@@ -658,8 +660,6 @@ export function doSummon(
         const asked = askSummonConditionExhaustPick(state, pid, card, fromTegamoto === true ? "tegamoto" : "hand", resumeAction)
         if (asked) return null
     }
-    // kind:"summonPrelude"（N3）：召喚コスト支払いの前に召喚前アクションを解決し、確定した軽減量を持って入り直す
-    if (preludeReduction === undefined && substituteInstanceId === undefined && startSummonPreludes(state, pid, cardId, resumeAction ?? { type: "summon", handIndex: fromTegamoto === true && tegamotoIndex !== undefined ? tegamotoIndex : handIndex, ...(fromTegamoto === true ? { fromTegamoto: true as const } : {}), ...(modeArg !== undefined ? { mode: modeArg } : {}) })) return null
     // 召喚条件を疲労で無視する候補は宣言時点で掴み、成立直前に疲労させる
     const payConditionExhaust = paySummonConditionIgnoreByExhaust(state, pid, card, fromTegamoto === true ? "tegamoto" : "hand", conditionExhaustSourceId)
     // プレイヤー自身の召喚操作は、合体先を選ぶ／選ばないを画面で決めてから送られてくる
@@ -734,10 +734,20 @@ export function doSummon(
     if (useOptionalCost !== undefined) {
         noteCoverage(card.effects.find((e) => e.kind === "optionalSummonCost" && e.setTo === useOptionalCost), "optionalSummonCost")
     }
+    const preludeDiscount = summonPreludeReduction(state, pid, cardId, preludeTargets)
     const baseCost = Math.max(
         0,
-        (altSummonNexusInstanceIds !== undefined || isSoulSoku ? summonSurcharge(state, pid, card) : payOff !== undefined ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols) : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, actualMilled, preludeReduction ?? 0)) -
-            shinsokuDiscount,
+        (altSummonNexusInstanceIds !== undefined || isSoulSoku
+            ? summonSurcharge(state, pid, card)
+            : payOff !== undefined
+              ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols)
+              : summonCostWithPrelude(state, pid, cardId, preludeTargets, {
+                    exReductionSymbols,
+                    fromHand: true,
+                    ...(fromTegamoto === true ? { origin: "tegamoto" as const } : {}),
+                    ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}),
+                    ...(actualMilled > 0 ? { millDeckCount: actualMilled } : {}),
+                })) - shinsokuDiscount,
     )
     if (sokuFreeChoice === undefined && sokuFree && baseCost > 0 && state.interactiveTargets && player.reserve >= baseCost) {
         suspend(state, {
@@ -757,6 +767,7 @@ export function doSummon(
                 ...(exReductionTrashIndices !== undefined && exReductionTrashIndices.length > 0 ? { exReductionTrashIndices } : {}),
                 ...(paySoulCoreFromReserve !== undefined && paySoulCoreFromReserve ? { paySoulCoreFromReserve } : {}),
                 ...(placeSoulCoreFromReserve === true ? { placeSoulCoreFromReserve } : {}),
+                ...(preludeTargets !== undefined && preludeTargets.length > 0 ? { preludeTargets } : {}),
             },
             action: { type: "noop" },
             selfInstanceId: null,
@@ -801,7 +812,7 @@ export function doSummon(
     const oppPaid = summonOppReservePayAmount(state, pid, card, Math.max(0, cost - discardPaid - soulDiscount), maintain, paySources, reserveSoulUsed, oppReserveCores)
     const millPay = checkMillSummonPayable(state, pid, card, millDeckCount, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain, paySources, reserveSoulUsed)
     if (!millPay.ok) return null
-    const paidOriginalCost = !sokuFree && altSummonNexusInstanceIds === undefined && !isSoulSoku && payOff === undefined && discardPaid === 0 && actualMilled === 0 && (preludeReduction ?? 0) === 0 && isOriginalSummonCost(state, pid, card, { fromHand: true, ...(fromTegamoto === true ? { origin: "tegamoto" as const } : {}), ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}), exReductionSymbols })
+    const paidOriginalCost = !sokuFree && altSummonNexusInstanceIds === undefined && !isSoulSoku && payOff === undefined && discardPaid === 0 && actualMilled === 0 && preludeDiscount === 0 && isOriginalSummonCost(state, pid, card, { fromHand: true, ...(fromTegamoto === true ? { origin: "tegamoto" as const } : {}), ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}), exReductionSymbols })
     consumeSummonCostSetOnce(state, pid, card); consumeHandCostDelta(state, pid, cardId)
     // **召喚するカードを先に手札から抜く**：破棄の対象に自分自身が混ざらないようにする
     player.hand.splice(handIndex, 1)
@@ -841,6 +852,8 @@ export function doSummon(
         // 読み替えるとリザーブから引かれて負になっていた（2026-12-03 ユーザー指摘）
         if (payOff.payBy !== "exhaust") paySources = paySources?.filter((src) => src.instanceId !== payOff.targetInstanceId)
     }
+    // kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：破壊・疲労は支払いより先に解決する（2026-11-08 ユーザー確認）
+    executeSummonPreludes(state, pid, cardId, preludeTargets, preludeDiscount)
     if (oppPaid > 0) {
         const opp = state.players[opponentOf(pid)]
         opp.reserve -= oppPaid
@@ -912,28 +925,6 @@ export function doSummon(
     passFlashPriority(state, pid)
     if (state.winner) state.battle = null
     return null
-}
-
-// 破壊は召喚コストの支払いの一部（コスト計算は支払い前の盤面で済んでいる）。コアは通常の破壊どおりリザーブへ戻る
-function payOffDestroy(state: GameState, pid: PlayerId, option: SummonPayOffOption): void {
-    const player = state.players[pid]
-    const host = findBattler(player, option.sourceInstanceId)
-    if (host === undefined) return
-    noteCoverage(getCard(host.cardId).effects.find((e) => e.kind === "summonPayOff"), "summonPayOff")
-    if (option.payBy === "exhaust") {
-        log(state, `${player.name}は${getCard(host.cardId).name}を疲労させることで、召喚コストの軽減をすべて満たしたものとして扱った。`)
-        exhaustSpirit(state, pid, host, { kind: "cost", actorPid: pid, sourceType: undefined })
-        return
-    }
-    if (option.treatAs === "fullReduction") {
-        log(state, `${player.name}は${getCard(host.cardId).name}を破壊することで、召喚コストの軽減をすべて満たしたものとして扱った。`)
-        destroySpirit(state, pid, host.instanceId)
-        return
-    }
-    const brave = player.field.combinedBraves.find((b) => b.instanceId === option.targetInstanceId)
-    if (brave === undefined) return
-    log(state, `${player.name}は${getCard(host.cardId).name}のブレイヴ「${getCard(brave.cardId).name}」を破壊することで、そのコストぶん召喚コストを支払ったものとして扱った。`)
-    destroyCombinedBrave(state, pid, host, brave)
 }
 
 export type ResshinsokuInfo = { handIndex: number; cardId: string; remaining: number }

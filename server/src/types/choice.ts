@@ -612,6 +612,7 @@ export interface PendingChoice {
         exReductionTrashIndices?: number[]
         paySoulCoreFromReserve?: boolean
         placeSoulCoreFromReserve?: true
+        preludeTargets?: import("./gameAction").SummonPreludeTarget[]
         braveFree?: true // kind:"braveFreeSummonByCoreTrash" の確認（0=コアをトラッシュに置いて無償で召喚／1=通常どおり）。他のフィールドは sokuFreeChoice と同じ意味
     }
     // バーストの発動（宣言）の確認待ち。承認されたら declareBurst が記録を積む（BURST.md §1.4）。

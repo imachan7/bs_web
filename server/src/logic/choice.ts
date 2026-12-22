@@ -1103,6 +1103,7 @@ function resolveChoiceInner(
                   ...(info.placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve: info.placeSoulCoreFromReserve } : {}),
                   sokuFreeChoice: index === 0, // 0=コストを支払わずに召喚する
                   ...(info.mode !== undefined ? { mode: info.mode } : {}),
+                  ...(info.preludeTargets !== undefined ? { preludeTargets: info.preludeTargets } : {}),
               })
             : doSummon(
             state,
@@ -1128,6 +1129,9 @@ function resolveChoiceInner(
             undefined,
             undefined,
             info.mode,
+            undefined,
+            undefined,
+            info.preludeTargets,
         )
         if (error) return error
         if (state.winner) return null

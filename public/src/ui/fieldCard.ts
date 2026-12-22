@@ -5,7 +5,8 @@ import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl, preserveImages } from "../cardArt"
 import {activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost, imajinSwapTargetSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition, imajinDualSwapHosts, isImajinBrave} from "../../../shared/rules"
-import { payingCardId, paySourceSplitOf, spendableNormals } from "./paying"
+import { payingCardId, payingPreludeSpecs, paySourceSplitOf, spendableNormals } from "./paying"
+import { preludeTargetOf } from "../../../shared/rules/summonPrelude"
 import { soulCoreRemovableOn, soulCoreSelectableOn, usableOn } from "./payStages"
 import { coreAllocCanMove } from "./coreAllocSheet"
 import { plannedOf } from "./coreSpreadDock"
@@ -1144,6 +1145,20 @@ export function fieldCardEl(
             if (split.normal < normals) {
                 el.classList.add("targetable", "clickable")
             }
+            if (ui.paying.step === "cost") {
+                const ownPreludes = payingPreludeSpecs(view, ui.paying).filter((s) => s.side === "own")
+                if (ownPreludes.some((s) => s.candidateIds.includes(inst.instanceId))) {
+                    el.classList.add("targetable", "clickable")
+                }
+                if (ownPreludes.some((s) => preludeTargetOf(s, ui.paying!.preludeTargets).includes(inst.instanceId))) {
+                    el.classList.add("choice-selected")
+                    const badge = document.createElement("div")
+                    badge.className = "choice-selected-badge"
+                    badge.textContent = "✓"
+                    badge.setAttribute("aria-label", "選択中")
+                    el.appendChild(badge)
+                }
+            }
             const soulPayHere = split.soul > 0
             // §8.4：ソウルコアは通常のコアとは別の札として出し、この段で支払い元として選べるときだけ表示する
             const stage = ui.paying.step
@@ -1309,6 +1324,24 @@ export function fieldCardEl(
             offer(el, btn, (b) => el.appendChild(b))
         }
     } else {
+        // 支払いモード中：summonPrelude（相手スピリットの疲労など）の対象を強調・選択表示する
+        if (ui.paying !== null) {
+            if (ui.paying.step === "cost") {
+                const oppPreludes = payingPreludeSpecs(view, ui.paying).filter((s) => s.side === "opponent")
+                if (oppPreludes.some((s) => s.candidateIds.includes(inst.instanceId))) {
+                    el.classList.add("targetable", "clickable")
+                }
+                if (oppPreludes.some((s) => preludeTargetOf(s, ui.paying!.preludeTargets).includes(inst.instanceId))) {
+                    el.classList.add("choice-selected")
+                    const badge = document.createElement("div")
+                    badge.className = "choice-selected-badge"
+                    badge.textContent = "✓"
+                    badge.setAttribute("aria-label", "選択中")
+                    el.appendChild(badge)
+                }
+            }
+            return el
+        }
         // 指定アタックの対象選択モード中：フィルタに合う相手スピリットのみ選択可能
         if (ui.directedAttack !== null) {
             const attackerInst = battlers(view.players[view.you]).find(
