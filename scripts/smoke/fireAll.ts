@@ -1896,12 +1896,16 @@ function fireTriggeredEvent(
     return fired
 }
 
-export function fireAll(hooks: FireHooks = {}): { fired: number; crashed: number; crashes: string[] } {
+export function fireAll(
+    hooks: FireHooks = {},
+    shard?: { index: number; total: number },
+): { fired: number; crashed: number; crashes: string[] } {
 let fired = 0
 let crashed = 0
 const crashes: string[] = []
 console.log("=== 全効果エントリの火入れ（例外なし・選択待ちが残らない・保存則を維持） ===")
-for (const card of CARDS) {
+const targets = shard ? CARDS.filter((_, idx) => idx % shard.total === shard.index - 1) : CARDS
+for (const card of targets) {
     const effects = (card.effects ?? []) as EffectDef[]
     if (effects.length === 0) continue
     // 発火1回ぶん：直前→実行→選択待ちの解消→直後。label はエントリ・誘発名・ターンなどの識別
