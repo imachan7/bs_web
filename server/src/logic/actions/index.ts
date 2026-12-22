@@ -21,6 +21,7 @@ import cores from "./cores"
 import destroy from "./destroy"
 import drawDiscard from "./drawDiscard"
 import exhaustPrevent from "./exhaustPrevent"
+import summonPrelude from "./summonPrelude"
 import exhaustRefresh from "./exhaustRefresh"
 import swapRested from "./swapRested"
 import grant from "./grant"
@@ -86,6 +87,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...destroy,
     ...drawDiscard,
     ...exhaustPrevent,
+    ...summonPrelude,
     ...exhaustRefresh,
     ...swapRested,
     ...grant,

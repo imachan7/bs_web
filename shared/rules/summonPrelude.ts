@@ -97,7 +97,7 @@ export function preludeExhaustCause(
             extraSourceTypes: undefined,
             scope: "targeted",
         },
-        // 相手のコスト支払いによる疲労回避（exhaustPreventByPay）との組み合わせは確認中のため、いまは聞かずに疲労させる
+        // コスト支払いによる回避（targetNegate・exhaustPreventByPay）は doSummon で盤面を動かす前に確認済みのため、実行時は再判定しない
         skipPrevention: true,
     }
 }
@@ -270,12 +270,20 @@ export function validateSummonPreludeTargets(
     return null
 }
 
+export function preludeTargetKey(
+    spec: Pick<SummonPreludeSpec, "effectId" | "sourceInstanceId">,
+    targetInstanceId: string,
+): string {
+    return `${spec.effectId}::${spec.sourceInstanceId ?? ""}::${targetInstanceId}`
+}
+
 // 選んだ preludeTargets によって下がる召喚コストの合計
 export function summonPreludeReduction(
     board: Board,
     pid: PlayerId,
     cardId: string,
     targets: SummonPreludeTarget[] | undefined,
+    preventedKeys?: ReadonlySet<string>,
 ): number {
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
     let total = 0
@@ -283,11 +291,13 @@ export function summonPreludeReduction(
         const ids = preludeTargetOf(spec, targets)
         if (ids.length === 0) continue
         if (spec.reduceBy.kind === "perCount") {
-            total += ids.length * spec.reduceBy.amount
+            const effective = preventedKeys ? ids.filter((id) => !preventedKeys.has(preludeTargetKey(spec, id))) : ids
+            total += effective.length * spec.reduceBy.amount
         } else if (spec.reduceBy.kind === "targetCost") {
             const targetPid = spec.side === "own" ? pid : oppPid
             const spirits = board.players[targetPid].field.spirits
             for (const id of ids) {
+                if (preventedKeys?.has(preludeTargetKey(spec, id))) continue
                 const inst = spirits.find((s) => s.instanceId === id)
                 // すでに疲労済み、または装甲・疲労耐性で疲労しない相手は「この効果で疲労させた」にならず軽減0（BS39-023）
                 if (inst && (spec.op !== "exhaust" || summonPreludeExhaustEffective(board, pid, spec, targetPid, inst))) {
@@ -367,6 +377,7 @@ export type SummonCostWithPreludeOpts = {
     origin?: "deck" | "trash" | "tegamoto"
     costOverride?: number
     millDeckCount?: number
+    preventedKeys?: ReadonlySet<string>
 }
 
 // preludeTargets を反映した召喚コスト（破壊後の盤面で軽減を計算し、軽減後コストから prelude 分を引く。余分コストは下回らない）
@@ -395,7 +406,7 @@ export function summonCostWithPrelude(
         false,
         opts.millDeckCount ?? 0,
     )
-    const discount = summonPreludeReduction(board, pid, cardId, targets)
+    const discount = summonPreludeReduction(board, pid, cardId, targets, opts.preventedKeys)
     if (discount <= 0) return eff
     const surcharge = summonSurcharge(afterBoard, pid, cardData)
     return Math.max(surcharge, eff - discount)
