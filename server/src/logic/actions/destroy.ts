@@ -59,7 +59,7 @@ import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
 import { destroyDenial } from "../destroyGate"
 import { soulCoreLeavesField, wouldDeplete } from "../soulCore"
-import { currentRecordScope, lastMovedOf, recordDestroyedCount, recordDestroyedLevel, recordDestroyedSymbols, recordLeftCombined, recordLeftCost, recordMoved, recordNexusCost } from "../record"
+import { currentRecordScope, lastDestroyedLevelOf, lastMovedOf, recordDestroyedCount, recordDestroyedLevel, recordDestroyedSymbols, recordLeftCombined, recordLeftCost, recordMoved, recordNexusCost } from "../record"
 
 // このファイルの候補集めはすべて「破壊する対象」。破壊待機状態のスピリットはそこからさらに破壊されない（TIMING_CHART §1.5）ので外す
 const pickEnemyCandidates: typeof pickEnemyCandidatesIncludingPending = (state, targetPid, maxBp, extraPredicate = () => true, ...rest) =>
@@ -810,6 +810,18 @@ const ALL_COLORS: Color[] = ["red", "purple", "green", "white", "yellow", "blue"
 
 
 
+// ネクサスを1つ破壊し、壊れたら破壊する直前の Lv を「直前の破壊の Lv」に足す（カウンタ lastDestroyedLevel。BSC26-031-2）
+function destroyNexusRecorded(...args: Parameters<typeof destroyNexus>): boolean {
+    const [state, pid, instanceId] = args
+    const scope = currentRecordScope(state)
+    const nexus = state.players[pid].field.nexuses.find((n) => n.instanceId === instanceId)
+    const level = nexus === undefined ? 0 : currentLevel(nexus).level
+    const before = lastDestroyedLevelOf(state)
+    const ok = destroyNexus(...args)
+    if (ok) recordDestroyedLevel(state, before + level, scope)
+    return ok
+}
+
 const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>): void => {
     // suppressOnDestroy／suppressOwnEffects の印は、スピリット側（destroyHandler）と同じく、この破壊だけの context のコピーへ載せる。
     // ここを通らないと、ネクサス破壊では印が context へ届かない（F13③）
@@ -824,6 +836,8 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
         return destroyNexusHandler({ ...ctx, destroyContext }, action)
     }
     const { state, owner, opp, self, sourceName, srcType, chosenOption, targetInstanceId } = ctx
+    // 選択からの再入（対象あり・持ち回りあり）では、それまでに壊した分を残す
+    if (targetInstanceId === undefined && action.nexusProgress === undefined && action.awaiting !== true) recordDestroyedLevel(state, 0)
         // side指定時は破壊対象の陣営を切り替える（省略時はopponent＝従来どおり。BS01バスターファランクス＝both。
         // "own"は自分側のネクサスだけが対象＝pay { cost: destroyNexus{side:"own"} } の器）
         const sides: PlayerId[] = action.side === "both" ? bothSidesPids(state, srcType) : action.side === "own" ? [owner] : [opp]
@@ -885,7 +899,7 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
                 action.drawPerDestroyed && victim.pid === opp
                     ? { actorPid: owner, action: { type: "draw" as const, count: action.drawPerDestroyed } }
                     : undefined
-            if (destroyNexus(state, victim.pid, victim.n.instanceId, ctx.destroyContext, drawAfter)) {
+            if (destroyNexusRecorded(state, victim.pid, victim.n.instanceId, ctx.destroyContext, drawAfter)) {
                 recordMoved(state, [victim.n.cardId], scope)
             }
             return
@@ -896,7 +910,7 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
             const pid = opp
             if (targetInstanceId !== undefined) {
                 const nexus = state.players[pid].field.nexuses.find((n) => n.instanceId === targetInstanceId)
-                if (nexus) destroyNexus(state, pid, nexus.instanceId, ctx.destroyContext)
+                if (nexus) destroyNexusRecorded(state, pid, nexus.instanceId, ctx.destroyContext)
                 else log(state, `${sourceName}のネクサス破壊：対象がいなかった。`)
                 return
             }
@@ -921,7 +935,7 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
                 log(state, `${sourceName}のネクサス破壊：対象がいなかった。`)
                 return
             }
-            destroyNexus(state, pid, nexus.instanceId, ctx.destroyContext)
+            destroyNexusRecorded(state, pid, nexus.instanceId, ctx.destroyContext)
             return
         }
         // side:"own" の1つ破壊は持ち主が選ぶ。非対話は旧サクリファイスと同じくコア最少（同数は先頭）
@@ -952,7 +966,7 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
                     return
                 }
                 const scope = currentRecordScope(state)
-                if (destroyNexus(state, owner, picked.instanceId, ctx.destroyContext)) {
+                if (destroyNexusRecorded(state, owner, picked.instanceId, ctx.destroyContext)) {
                     recordMoved(state, [picked.cardId], scope)
                     recordNexusCost(state, getCard(picked.cardId).cost, scope)
                 }
@@ -973,7 +987,7 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
             // 破壊したネクサスを lastMoved に書く（「破壊したネクサスのコストと同じ枚数」＝カウンタlastCostが読む。060）
             const scope = currentRecordScope(state)
             const leftCost = instBaseCost(victim)
-            if (destroyNexus(state, owner, victim.instanceId, ctx.destroyContext)) {
+            if (destroyNexusRecorded(state, owner, victim.instanceId, ctx.destroyContext)) {
                 recordMoved(state, [victim.cardId], scope)
                 recordLeftCost(state, victim.cardId, leftCost, scope)
             }
@@ -1006,7 +1020,7 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
                     return
                 }
                 // 残り回数は破壊できたときだけ減らす。不発だった個体は候補から外して聞き直す（#858）
-                const ok = destroyNexus(state, pid, nexus.instanceId, ctx.destroyContext)
+                const ok = destroyNexusRecorded(state, pid, nexus.instanceId, ctx.destroyContext)
                 const remaining = ok ? action.count - 1 : action.count
                 const nextFailedIds = ok ? failedIds : [...failedIds, nexus.instanceId]
                 if (remaining > 0) {
@@ -1086,7 +1100,7 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
                     nexus = cands.find((n) => !nexusDenied(pid, n)) ?? cands[0]!
                 }
                 const cardId = nexus.cardId
-                const ok = destroyNexus(state, pid, nexus.instanceId, destroyOpts)
+                const ok = destroyNexusRecorded(state, pid, nexus.instanceId, destroyOpts)
                 if (!ok) {
                     // 破壊耐性で不発：その個体は候補から外し、残りの回数を続ける（#858）
                     failedIds = [...failedIds, nexus.instanceId]
