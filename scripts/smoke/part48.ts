@@ -79,7 +79,7 @@ console.log("=== 神速召喚（フラッシュ中）でもレベル指定でき
     s.players.p2.reserve = 20
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
     assert(act(s, "p1", { type: "attack", instanceId: attacker.instanceId }) === null, "アタック宣言（フラッシュ開始）")
-    assert(act(s, "p2", { type: "summon", handIndex: 0, level: 2 }) === null, "防御側がLv2で神速召喚")
+    assert(act(s, "p2", { type: "summon", mode: { kind: "soku" }, handIndex: 0, level: 2 }) === null, "防御側がLv2で神速召喚")
     const inst = s.players.p2.field.spirits[s.players.p2.field.spirits.length - 1]!
     assert(currentLevel(inst).level === 2, "神速召喚でもLv2になる")
 }

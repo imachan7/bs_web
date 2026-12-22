@@ -373,7 +373,7 @@ scenario({
     start: hanDefend({}, { spirits: [{ card: V, label: "ロク" }] }),
     steps(t) {
         oppAttackV(t)
-        t.act("me", { type: "summon", handIndex: 0 })
+        t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
     },
     expect: ["相手.ロク.疲労: false → true", ...machLines],
 })

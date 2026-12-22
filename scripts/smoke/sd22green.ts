@@ -124,7 +124,7 @@ export function sokuScenes(card: string, name: string, cost: number, o: { bp: nu
         start: base({ hand: [card], reserve: cost - reduce + 1, spirits: [...cond, src] }),
         steps(t) {
             t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
-            t.act("me", { type: "summon", handIndex: 0 })
+            t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
         },
         expect: [...born, "相手.攻撃役.疲労: false → true"],
         ignore: NOISE,
@@ -135,7 +135,7 @@ export function sokuScenes(card: string, name: string, cost: number, o: { bp: nu
         start: base({ hand: [card], reserve: 0, spirits: [...cond, src] }),
         steps(t) {
             t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
-            t.actRejected("me", { type: "summon", handIndex: 0 })
+            t.actRejected("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
         },
         expect: ["相手.攻撃役.疲労: false → true"],
         ignore: NOISE,

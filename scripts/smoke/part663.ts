@@ -219,7 +219,7 @@ console.log("=== 11. 【烈神速】BS16-X03：トラッシュのコア5個で�
     const opener = put(s, "p1", V, 1)
     attackWith(s, opener.instanceId)
     act(s, "p2", { type: "pass" })
-    assert(act(s, "p1", { type: "resshinsokuSummon", handIndex: 0 }) === null, "烈神速で召喚できる")
+    assert(act(s, "p1", { type: "summon", handIndex: 0, mode: { kind: "resshinsoku" } }) === null, "烈神速で召喚できる")
 }
 
 console.log("=== 12. 【大粉砕】【呪滅撃】は宣言のみ：挙動は同じカードの別エントリ（アタック時の破棄／破壊時の回復残り）が担う ===")

@@ -1,6 +1,7 @@
 // 画面と同期する統一通知キュー（画面が正。古いステップの通知は出さず履歴にだけ残す）
 import type { GameEvent, GameView, Phase } from "../../../server/src/type"
 import { master } from "../renderer"
+import { effectSections } from "../effectText"
 
 export type NoticeKind = "effect" | "magic" | "burst" | "utrigger"
 
@@ -102,16 +103,17 @@ function isCardOnField(view: GameView, instanceId: string): boolean {
     return false
 }
 
-// 見出し行から次の見出し行の手前までの本文。見出し行は Lv1･Lv2『…』／【合体時】Lv2『…』のように行頭が見出しの形
+// 見出し行のある節の本文。見出し行は Lv1･Lv2『…』／【合体時】Lv2『…』のように行頭が見出しの形。
+// 節の頭に付いた【封印時】だけの行も本文の先頭に出す（見出しだけでは封印時と分からない。#1761）
 export function effectBodyText(cardId: string, heading: string | undefined): string {
     if (heading === undefined) return ""
-    const lines = master(cardId).effect.split("\n")
-    const start = lines.findIndex((l) => l.startsWith(heading))
-    if (start === -1) return ""
-    const rest = lines[start]!.slice(heading.length).trim()
-    let end = start + 1
-    while (end < lines.length && !/^(Lv\d(･Lv\d)*($|『|：|【)|(【[^】]*】)+($|Lv|『)|『|メイン：|フラッシュ：|【バースト)/.test(lines[end] ?? "")) end++
-    return [rest, ...lines.slice(start + 1, end)].filter((l) => l !== "").join("\n")
+    for (const section of effectSections(master(cardId).effect)) {
+        const start = section.findIndex((l) => l.startsWith(heading))
+        if (start === -1) continue
+        const rest = section[start]!.slice(heading.length).trim()
+        return [...section.slice(0, start), rest, ...section.slice(start + 1)].filter((l) => l !== "").join("\n")
+    }
+    return ""
 }
 
 // 本文は「何が起きたか」（この通知が出てから増えたログの行）を優先する。

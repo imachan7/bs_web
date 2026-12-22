@@ -567,7 +567,7 @@ scenario({
         t.act("me", { type: "nextPhase" })
         t.act("me", { type: "attack", instanceId: t.id("サンドマン") })
         t.act("opp", { type: "pass" })
-        t.act("me", { type: "summon", handIndex: 0 }) // 【神速】でフラッシュに召喚（コスト4＋コア1をリザーブから）
+        t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) // 【神速】でフラッシュに召喚（コスト4＋コア1をリザーブから）
         t.closeFlash()
         t.act("opp", { type: "takeLife" })
     },

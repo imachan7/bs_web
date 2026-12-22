@@ -4904,7 +4904,8 @@
      2
     ],
     "constraint": {
-     "type": "handImmuneForPid"
+     "type": "handImmuneForPid",
+     "includeNexus": true
     }
    },
    {

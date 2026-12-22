@@ -921,7 +921,8 @@ button:active {
 
 .trash-tabs {
     display: flex;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 2px 6px;
 }
 .trash-tabs button {
     background: transparent;
@@ -1034,6 +1035,12 @@ button:active {
     gap: 8px 6px;
     align-content: flex-start;
     align-items: flex-start;
+}
+
+#trash-content .trash-empty {
+    color: var(--text-muted);
+    font-size: 12px;
+    padding: 8px 4px;
 }
 
 #trash-content .trash-card-item {
@@ -2051,6 +2058,39 @@ button:active {
     pointer-events: none;
 }
 
+/* 【六天連鎖】が効いているときの札（#1717）。左の縁に置く
+   （左上はコスト、右上は発動中・スピリット化中のバッジがあるので少し下げる） */
+.state-badges {
+    position: absolute;
+    top: 30px; left: -6px;
+    width: max-content;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    pointer-events: none;
+}
+.state-badge {
+    padding: 2px 7px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+    border-radius: 10px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+    white-space: nowrap;
+    width: max-content;
+}
+.state-badge.active {
+    background: #e6a635;
+    color: #000;
+}
+/* 相手側・疲労でカードが回っても文字は読める向きに戻す（brave-stack-badge と同じ扱い） */
+.card[data-side="opp"]:not(.rested) > .state-badges { transform: rotate(180deg); }
+.card.rested:not([data-side="opp"]):not(.heavy-rested) > .state-badges { transform: rotate(-90deg); }
+.card[data-side="opp"].rested:not(.heavy-rested) > .state-badges { transform: rotate(90deg); }
+.card.rested.heavy-rested:not([data-side="opp"]) > .state-badges { transform: rotate(180deg); }
+
 .field-req-badge {
     position: absolute;
     top: 50%; left: 50%;
@@ -2920,6 +2960,33 @@ button:active {
     color: #8fd3ff;
     text-decoration: underline dotted;
     cursor: help;
+}
+
+/* 効果文の【…】を実物風の札で描く（effectText.ts） */
+.kwb {
+    display: inline-flex;
+    align-items: center;
+    background: linear-gradient(#2a2a2a, #050505);
+    color: #fff;
+    border: 1px solid #d4af37;
+    border-radius: 3px;
+    padding: 0 .3em;
+    margin: 0 .1em;
+    font-weight: 700;
+    font-size: .92em;
+    line-height: 1.45;
+    white-space: nowrap;
+    letter-spacing: .05em;
+}
+.kwb::before {
+    content: "❮";
+    color: #f0c419;
+    margin-right: .15em;
+}
+.kwb::after {
+    content: "❯";
+    color: #f0c419;
+    margin-left: .15em;
 }
 
 /* ---- 盤面のカードを画像表示にする ----

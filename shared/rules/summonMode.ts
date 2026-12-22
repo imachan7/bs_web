@@ -1,0 +1,19 @@
+// 召喚の方式の型だけ（#1756）。一覧と判定は summonModes.ts。
+// 型を実装ファイルと分けるのは、server/src/types/ がこの型を読み、
+// カードデータの型検査（check-card-types）が type.ts から辿るため。
+// 実装ファイル（constraints 等）を引き込むと、検査では Runtime<T> の欄が
+// never になり、エンジン側のコードが型エラーとして拾われてしまう。
+export type SummonMode =
+    | { kind: "normal" }
+    | { kind: "soku" } // 【神速】。メインではリザーブだけで払うときだけ（Q5396）
+    | { kind: "soulSoku" } // 【ソウル神速】。フラッシュのみ、[ソウルコア]1個＋余分
+    | { kind: "flashSummon"; effectId: string } // flashSummonFromHand（【神速封印】等）
+    | { kind: "resshinsoku" } // 【烈神速】。トラッシュのコア5個以上を置く
+
+export type SummonModePayment = "normal" | "reserveOnly" | "soulCoreReserve" | "trashCores"
+
+export interface SummonModeDef {
+    mode: SummonMode
+    label: string
+    payment: SummonModePayment
+}

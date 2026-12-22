@@ -6,6 +6,7 @@ import { cardImageUrl } from "../../cardArt"
 import { master } from "../../renderer"
 import { getAllDeckCoverIds, SYMBOL_IMG } from "../deckVisuals"
 import { blockObligationReason } from "../infoPanels"
+import { burstConditionText } from "../../effectText"
 import { BURST_COLOR_THEME, VfxMode, activeCutinTimer } from "./common"
 import { centerInBoard, clearActiveCenterCutin, ensureLayers } from "./queue"
 
@@ -111,7 +112,7 @@ export function playBurstActivationVfx(
 
     meta.append(icon, tag)
 
-    const cond = extractBurstCondition(card)
+    const cond = card ? burstConditionText(card.effect) : ""
     if (cond) {
         const condEl = document.createElement("span")
         condEl.className = "pc-vfx-burst-cond"
@@ -449,11 +450,6 @@ export function buildBurstCrestFace(color: Color, cardName: string): HTMLElement
     return crest
 }
 
-export function extractBurstCondition(card: CardData | null): string {
-    if (!card?.effect) return ""
-    const m = card.effect.match(/【バースト[：:]([^】]+)】/)
-    return m ? m[1]!.trim() : ""
-}
 
 // バーストをセットしたときの短い演出（裏向きカードがバースト枠へ収まる。自分・相手とも）
 export function playBurstSetVfx(isMine: boolean): void {
