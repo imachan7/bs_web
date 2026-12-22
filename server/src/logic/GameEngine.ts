@@ -1,7 +1,7 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
 import { createSummoned } from "./summonInstance"
 import { checkMillSummonPayable, millForSummonCost, paySummonWithMillFallback } from "./summonMillCost"
-import { flashSummonThenEffectId, isSokuSummonPayment } from "./flashSummon"
+import type { SummonMode } from "../../../shared/rules/summonModes"
 import { summonFreeFromHandIndex } from "./summon"
 import { braveExchangePlan } from "../../../shared/summon"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
@@ -388,15 +388,14 @@ function dispatchAction(
     }
     switch (action.type) {
         case "summon": {
+            if (action.mode?.kind === "resshinsoku") return doResshinsokuSummon(state, pid, action.handIndex)
             const braveFree = tryBraveFreeSummon(state, pid, action)
             if (braveFree !== undefined) return braveFree
             if (action.fromTegamoto) return doSummonFromTegamoto(state, pid, action)
-            return doSummon(state, pid, action.handIndex, action.paySources, action.level, action.substituteInstanceId, action.discardHandIndices, action.braveTargetInstanceId, action.altSummonNexusInstanceIds, action.shinsokuAssistInstanceIds, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.sokuFreeChoice, action.extraDiscardHandIndices, action.payOffInstanceId, undefined, action.cores, action.millDeckCount, undefined, action.oppReserveCores, action.useOptionalCost)
+            return doSummon(state, pid, action.handIndex, action.paySources, action.level, action.substituteInstanceId, action.discardHandIndices, action.braveTargetInstanceId, action.altSummonNexusInstanceIds, action.shinsokuAssistInstanceIds, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.sokuFreeChoice, action.extraDiscardHandIndices, action.payOffInstanceId, undefined, action.cores, action.millDeckCount, undefined, action.oppReserveCores, action.useOptionalCost, action.mode)
         }
         case "summonFromTrash":
             return doTrashSummon(state, pid, action.trashIndex, action)
-        case "resshinsokuSummon":
-            return doResshinsokuSummon(state, pid, action.handIndex)
         case "setBurst":
             return doSetBurst(state, pid, action.handIndex)
         case "setNexus":
@@ -646,8 +645,9 @@ export function doSummon(
     tegamotoIndex?: number, // 手元から召喚するときの元の手元インデックス（コスト計算後、手札から抜くのと同時に手元からも抜く）
     oppReserveCores?: number, // kind:"summonPayFromOppReserve"（BS36-016-2）：相手のリザーブの通常コアから召喚コストに充当する個数
     useOptionalCost?: number, // kind:"optionalSummonCost" の任意コスト変更を使って召喚するときの指定コスト値
+    modeArg?: SummonMode, // 召喚の方式（省略時は normal。#1756）
 ): string | null {
-    const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost)
+    const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg)
     if (error) return error
 
     const player = state.players[pid]
@@ -671,9 +671,9 @@ export function doSummon(
         for (const id of altSummonNexusInstanceIds) returnNexusToDeckBottom(state, pid, id)
     }
     const flashZone = fromTegamoto === true ? "tegamoto" : "hand"
-    const flashKind = flashHandSummonKind(state, pid, cardId, flashZone)
-    const isSoku = flashKind === "soku"
-    const isSoulSoku = flashKind === "soulSoku"
+    const mode: SummonMode = modeArg ?? { kind: "normal" }
+    const isSoku = mode.kind === "soku"
+    const isSoulSoku = mode.kind === "soulSoku"
     // kind:"payAssistByExhaust"：指定した発生源を疲労させ、召喚コストの一部を肩代わりする
     let shinsokuDiscount = 0
     let usedNexusExhaustRule = false
@@ -738,6 +738,7 @@ export function doSummon(
             optional: false,
             sokuFreeChoice: {
                 handIndex,
+                mode,
                 ...(level !== undefined ? { level } : {}),
                 ...(cores !== undefined ? { cores } : {}),
                 ...(paySources !== undefined ? { paySources } : {}),
@@ -814,22 +815,11 @@ export function doSummon(
         consumeSummonHandDiscardPay(state, pid)
     }
     queueHandReduced(state, pid, 1 + extraIds.length + discardIds.length)
-    const bySokuAction = isSokuSummonPayment(state, cardId, {
-        ...(fromTegamoto !== undefined ? { fromTegamoto } : {}),
-        ...(paySources !== undefined ? { paySources } : {}),
-        ...(altSummonNexusInstanceIds !== undefined ? { altSummonNexusInstanceIds } : {}),
-        ...(payOff !== undefined ? { payOff } : {}),
-        discardPaid,
-        ...(shinsokuAssistInstanceIds !== undefined ? { shinsokuAssistInstanceIds } : {}),
-    })
-    const flashSummonEffectId = flashSummonThenEffectId(state, pid, cardId, {
-        ...(fromTegamoto !== undefined ? { fromTegamoto } : {}),
-        ...(paySources !== undefined ? { paySources } : {}),
-        ...(altSummonNexusInstanceIds !== undefined ? { altSummonNexusInstanceIds } : {}),
-        ...(payOff !== undefined ? { payOff } : {}),
-        discardPaid,
-        ...(shinsokuAssistInstanceIds !== undefined ? { shinsokuAssistInstanceIds } : {}),
-    })
+    const bySokuAction = mode.kind === "soku"
+    const flashSummonEffectId =
+        mode.kind === "flashSummon" && card.effects.some((e) => e.id === mode.effectId && e.kind === "flashSummonFromHand" && e.then !== undefined)
+            ? mode.effectId
+            : undefined
     payVoidToll(state, pid, card)
     // 破壊（payOff）は召喚コストの支払いより先（2026-11-08 ユーザー確認）。戻ったコアは支払い元に使えるので、
     // 破壊する個体を指していた支払い元はリザーブ払いに読み替える（リザーブ払いは不足分の残りとして払われる）
@@ -883,7 +873,7 @@ export function doSummon(
     // 【神速】による召喚か（fieldEvent.sokuSummonOnly）。【ソウル神速】（Q16766）・flashSummonFromHand（Q6291・Q16829）は【神速】扱いしない
     if (isSoku) {
         state.summoningBySoku = true
-    } else if (flashKind === "flashEffect") {
+    } else if (mode.kind === "flashSummon") {
         // 「同じカード名のこの効果をターンに1回」＝手札からのフラッシュ召喚の許可を使った時点で枠を取る
         const flashEntry = activeFlashSummonFromHand(state, pid, cardId, flashZone)
         if (flashEntry?.onceScope === "name") markOnceNameUsed(state, pid, cardId, flashEntry.id)

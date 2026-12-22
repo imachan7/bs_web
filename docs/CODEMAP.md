@@ -687,6 +687,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonLv1Lock`（fn）：「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）が
 - `summonMinCores`（fn）：これから場に出すカード（召喚・配置・入れ替え・【不死】・トークンなど）の置くコアの最小。
 
+## shared/rules/summonModes.ts
+
+- `SummonMode`（型）
+- `SummonModePayment`（型）
+- `SummonModeDef`（型）
+- `summonModesFor`（fn）：いまこのカードで使える召喚の方式（タイミングと持ち物だけを見る。払えるかは呼び出し側）
+- `summonModeAvailable`（fn）
+
 ## shared/rules/summonSuppression.ts
 
 - `suppressesOpponentSpiritsDuringSummon`（fn）
@@ -1670,12 +1678,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `fireNexusDeployed`（fn）：ネクサスが「配置」されたときの発火をまとめたもの。通知は2種類あり別物:
 - `withBurstColor`（fn）：if の条件 { burstColor }（「発動したバーストが赤のカードだったら」。BS33-025-2）を、
 - `bindEventTargets`（fn）
-
-## server/src/logic/flashSummon.ts
-
-- `SummonPaymentCheckOpts`（型）
-- `flashSummonThenEffectId`（fn）：flashSummonFromHand の then を発揮する召喚か（フラッシュ召喚、またはメインステップでリザーブのみ支払いの alsoInMainReserveOnly。Q1…
-- `isSokuSummonPayment`（fn）：メインステップでも召喚コストと上に置くコアをすべてリザーブから出していれば【神速】の召喚として扱う（Q5396・2026-12-13 ユーザー確認）
 
 ## server/src/logic/forcedBlock.ts
 

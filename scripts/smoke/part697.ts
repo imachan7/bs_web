@@ -99,7 +99,7 @@ for (const cup of [true, false]) {
     assert(act(s, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "C: アタックできる")
     s.isFlashTiming = true
     s.priorityPlayer = "p1"
-    const err = act(s, "p1", { type: "resshinsokuSummon", handIndex: 0 })
+    const err = act(s, "p1", { type: "summon", handIndex: 0, mode: { kind: "resshinsoku" } })
     if (cup) {
         assert(err !== null, "C: 聖杯があるので【烈神速】は拒否される")
         assert(s.players.p1.hand.includes(SEIRYU), "C: セイリュービは手札に残る")

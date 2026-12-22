@@ -3752,6 +3752,31 @@ const SCENES = [
       await clickSel(c.A, "#mat-tegamoto-self", 600)
     },
   },
+  // メインステップで神速封印の召喚を選べる（#1756）。方式の一覧から項目が出る
+  {
+    id: "mainSokuFuuin",
+    name: "32 【神速封印】SD35-X01 をメインステップで召喚（通常／神速封印の両選択）",
+    board: () => ({
+      me: base({ reserve: 8, hand: ["SD35-X01", GRIP], field: { spirits: spirits(2, 0, 2), nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const card = c.A.querySelector('#hand .card[data-card-id="SD35-X01"]')
+      if (!card) throw new Error("手札に SD35-X01 が無い")
+      await clickSel(c.A, '#hand .card[data-card-id="SD35-X01"]', 500)
+      if (isMobile(c)) {
+        await waitSel(c.A, "#card-dock-buttons button")
+        const labels = [...c.A.querySelectorAll("#card-dock-buttons button")].filter(vis).map((b) => (b.textContent || "").trim())
+        if (!labels.some((l) => l === "召喚する")) throw new Error(`スマホドックに「召喚する」が無い: ${labels.join(", ")}`)
+        if (!labels.some((l) => l.includes("神速封印で召喚する"))) throw new Error(`スマホドックに「神速封印で召喚する」が無い: ${labels.join(", ")}`)
+        c.notes.push(`スマホドック OK（${labels.join(" / ")}）`)
+      } else {
+        await find(c.A, "召喚する", "#choice-options button")
+        await find(c.A, "神速封印で召喚する（リザーブから払う）", "#choice-options button")
+        c.notes.push("PC確認欄：召喚する / 神速封印で召喚する（リザーブから払う） OK")
+      }
+    },
+  },
 ]
 
 async function run1062Brave(c, prefix) {
