@@ -6,7 +6,7 @@ import type { SummonMode } from "../../../shared/rules/summonModes"
 import { magicUseTiming } from "../../../shared/magicTiming"
 import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
-import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds } from "./paying"
+import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds, summonExtraDiscardPlan } from "./paying"
 import { canAltSummonFromHand, flashHandSummonKind, isSoulSokuSummon, attackTollTotal, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, timedContentsOn } from "../../../shared/rules"
 import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, handAbilityEffectiveCost, hasSummonSoulCoreAsTwo, onSummonMovesReserveSoulCore, selfMillDeckSpec, soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } from "../../../shared/summon"
@@ -122,6 +122,7 @@ export function sendPlay(
     useOptionalCost?: number, // N1（BS36 五賢龍帝）：任意コスト変更（コスト5として召喚等）で選んだコスト値
     oppReserveCores?: number, // kind:"summonPayFromOppReserve"（BS36-016-2）：相手リザーブから充当する個数（0＝使わない明示）
     mode?: SummonMode, // 召喚の方式（#1756）
+    extraDiscardHandIndices?: number[], // kind:"summonExtraDiscard"（X13-12）：召喚の追加コストで破棄する手札
 ): void {
     const tg = fromTegamoto === true ? { fromTegamoto: true as const } : {}
     const effectiveType: CardData["type"] = asMagic === true ? "magic" : cardType
@@ -137,6 +138,7 @@ export function sendPlay(
             ...(cores !== undefined ? { cores } : {}),
             ...(substituteInstanceId ? { substituteInstanceId } : {}),
             ...(discardHandIndices ? { discardHandIndices } : {}),
+            ...(extraDiscardHandIndices && extraDiscardHandIndices.length > 0 ? { extraDiscardHandIndices } : {}),
             ...(braveTargetInstanceId ? { braveTargetInstanceId } : {}),
             ...(altSummonNexusInstanceIds ? { altSummonNexusInstanceIds } : {}),
             ...(shinsokuAssistInstanceIds && shinsokuAssistInstanceIds.length > 0 ? { shinsokuAssistInstanceIds } : {}),
@@ -220,7 +222,7 @@ export function startTrashSummon(trashIndex: number): void {
 }
 
 // 軽減後コスト（+維持コア）がリザーブで足りるなら即送信、足りなければ支払いモードを開始する
-export function tryPlay(handIndex: number, card: CardData, targetInstanceId: string | undefined, level?: number, substituteInstanceId?: string, braveTargetInstanceId?: string, altSummonNexusInstanceIds?: string[], exReductionTrashIndices?: number[], soulOnlyDeclined?: boolean, soulWaiver?: boolean, fromTegamoto?: boolean, cores?: number, asMagic?: boolean, useOptionalCost?: number, mode?: SummonMode): void {
+export function tryPlay(handIndex: number, card: CardData, targetInstanceId: string | undefined, level?: number, substituteInstanceId?: string, braveTargetInstanceId?: string, altSummonNexusInstanceIds?: string[], exReductionTrashIndices?: number[], soulOnlyDeclined?: boolean, soulWaiver?: boolean, fromTegamoto?: boolean, cores?: number, asMagic?: boolean, useOptionalCost?: number, mode?: SummonMode, extraDiscard?: number[]): void {
     if (!view) return
     const reserveOnlySummon = (mode?.kind === "soku" || mode?.kind === "flashSummon") && !view.isFlashTiming ? true : undefined
     const actAsMagic = asMagic === true || card.type === "magic"
@@ -372,18 +374,41 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     const soulPaymentChoosable = !isSoulSoku && soulPayable && (soulCorePaymentChoosable(card, cost) || (!actAsMagic && cost >= 2 && hasSummonSoulCoreAsTwo(view, view.you, card)) || (!actAsMagic && soulInReserve && onSummonMovesReserveSoulCore(card)))
     // 相手リザーブ払い（BS36-016-2）：充当数を選べるよう、自分のコアで足りていても支払いシートの①から開く（#1715）
     const oppReserveAllowance = reserveOnlySummon !== true && !actAsMagic && !isSoulSoku && altSummonNexusInstanceIds === undefined && isSummonableCardType(card.type) ? oppReservePayAllowance(view, view.you, card) : 0
+    // kind:"summonExtraDiscard"（X13-12）：破棄する手札を選ぶ余地があれば、支払いの欄を開く前に選ばせる
+    // （欄を開いた後だと、スマホでは欄が手札を隠して押せない）
+    const discardPlan = actAsMagic ? null : summonExtraDiscardPlan(view, card, fromTegamoto === true ? null : handIndex)
+    if (discardPlan !== null && extraDiscard === undefined && discardPlan.eligible.length > discardPlan.count) {
+        ui.targeting = null
+        ui.braveSummonSelect = null
+        ui.altSummonSelect = null
+        ui.exReductionSelect = null
+        ui.soulCoreOnlySelect = null
+        ui.magicConfirm = null
+        ui.extraDiscardPick = {
+            handIndex,
+            ...tg,
+            cardId: card.cardId,
+            eligible: discardPlan.eligible,
+            count: discardPlan.count,
+            picked: [],
+            resume: (picked) => tryPlay(handIndex, card, targetInstanceId, level, substituteInstanceId, braveTargetInstanceId, altSummonNexusInstanceIds, exReductionTrashIndices, soulOnlyDeclined, soulWaiver, fromTegamoto, cores, asMagic, useOptionalCost, mode, picked),
+        }
+        rerender()
+        return
+    }
     // waiver配置は維持コア1個を[ソウルコア]が担うため、通常コアはコストぶんだけで足りる
-    if (soulWaiver === true && !soulPaymentChoosable && oppReserveAllowance === 0 && ui.payMode === "auto" && !altAvailable && soulInReserve && reserve - 1 >= cost) {
+    if (soulWaiver === true && !soulPaymentChoosable && extraDiscard === undefined && oppReserveAllowance === 0 && ui.payMode === "auto" && !altAvailable && soulInReserve && reserve - 1 >= cost) {
         sendPlay(card.type, handIndex, targetInstanceId, undefined, undefined, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, exReductionTrashIndices, undefined, true, undefined, fromTegamoto, undefined, asMagic, undefined, useOptionalCost, undefined, mode)
         return
     }
-    if (!chooseInSheet && ui.payMode === "auto" && !altAvailable && !requiresSoulCore && !soulPaymentChoosable && oppReserveAllowance === 0 && soulWaiver !== true && (!isSoulSoku || soulInReserve) && reserve - (soulInReserve ? 1 : 0) >= (isSoulSoku ? cost - 1 : cost) + maintain) {
+    if (!chooseInSheet && ui.payMode === "auto" && !altAvailable && !requiresSoulCore && !soulPaymentChoosable && extraDiscard === undefined && oppReserveAllowance === 0 && soulWaiver !== true && (!isSoulSoku || soulInReserve) && reserve - (soulInReserve ? 1 : 0) >= (isSoulSoku ? cost - 1 : cost) + maintain) {
         sendPlay(card.type, handIndex, targetInstanceId, reserveOnlySummon === true ? [] : undefined, level, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, undefined, isSoulSoku ? true : undefined, reserveOnlySummon === true ? false : undefined, undefined, fromTegamoto, cores, asMagic, undefined, useOptionalCost)
         return
     }
     // コアが足りない、または代替コストを選べる → 支払いモードを開始（他のモードは排他的に解除する）
     ui.targeting = null
     ui.awakenTarget = null
+    ui.awakenSoulPick = null
     ui.battleSwapSummon = null
     ui.braveSummonSelect = null
     ui.altSummonSelect = null
@@ -400,6 +425,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
         ...(targetInstanceId ? { targetInstanceId } : {}), 
         assigned: {}, 
         discardHandIndices: [],
+        ...(discardPlan !== null ? { extraDiscardHandIndices: extraDiscard ?? discardPlan.eligible.slice(0, discardPlan.count) } : {}),
         millPay: 0,
         shinsokuAssistInstanceIds: [],
         ...(exReductionTrashIndices && exReductionTrashIndices.length > 0 ? { exReductionTrashIndices } : {}),
@@ -637,12 +663,28 @@ export function proceedHandSummon(handIndex: number, card: CardData, useOptional
     }
 }
 
+function pickExtraDiscard(handIndex: number): void {
+    const pick = ui.extraDiscardPick
+    if (pick === null || !pick.eligible.includes(handIndex)) return
+    pick.picked = pick.picked.includes(handIndex) ? pick.picked.filter((i) => i !== handIndex) : [...pick.picked, handIndex]
+    if (pick.picked.length < pick.count) {
+        rerender()
+        return
+    }
+    ui.extraDiscardPick = null
+    pick.resume(pick.picked)
+}
+
 export function onHandClick(handIndex: number): void {
     if (!view) return
     // 選択待ち中は通常の手札操作（召喚等）をすべて抑止する。自分宛のkind:"card"・cardZone:"hand"
     // なら選択を送信し、それ以外（相手宛や別kind）は何もしない
     if (view.pendingChoice) {
         tryResolveCardChoice(handIndex)
+        return
+    }
+    if (ui.extraDiscardPick !== null) {
+        pickExtraDiscard(handIndex)
         return
     }
     if (ui.awakenTarget !== null || ui.soulSwapSelect !== null) return // 覚醒/[ソウルコア]交換モード中は手札操作を抑止
@@ -690,7 +732,7 @@ export function onHandClick(handIndex: number): void {
 // 手元のカードを押したとき：tegamotoUsageOptions の一覧だけを見て実行／確認欄を開く
 export function onTegamotoClick(tegamotoIndex: number): void {
     if (!view) return
-    if (view.pendingChoice) return
+    if (view.pendingChoice || ui.extraDiscardPick !== null) return
     if (ui.awakenTarget !== null || ui.soulSwapSelect !== null || ui.paying !== null || ui.directedAttack !== null) return
     const cardId = view.players[view.you].tegamoto[tegamotoIndex]
     if (cardId === undefined) return
@@ -764,7 +806,7 @@ export function onMySpiritClick(instanceId: string): void {
 
     // 指定アタックの対象選択モード中：自分のスピリットのクリックは無視する
     // （対象は相手スピリット。プレイヤーへアタックは専用ボタン、キャンセルは対象選択をやめるボタン）
-    if (ui.directedAttack !== null) return
+    if (ui.directedAttack !== null || ui.extraDiscardPick !== null) return
 
     // 支払いモード中：クリックしたスピリットに1個割り当てる
     if (ui.paying !== null) {
@@ -775,6 +817,16 @@ export function onMySpiritClick(instanceId: string): void {
     // 覚醒モード中：クリックしたスピリットからコアを1個移す（移動先の再クリックでキャンセル）
     if (ui.awakenTarget !== null) {
         if (instanceId === ui.awakenTarget) {
+            ui.awakenTarget = null
+            rerender()
+            return
+        }
+        const player = view.players[view.you]
+        const src = player.field.spirits.find((s) => s.instanceId === instanceId)
+        const soulOnSrc = player.soulCore?.zone === "instance" && player.soulCore.instanceId === instanceId
+        // 移動元に[ソウルコア]と通常コアの両方があるときだけ、どちらを動かすか選ばせる（#1719）
+        if (src && soulOnSrc && src.cores >= 2) {
+            ui.awakenSoulPick = { instanceId: ui.awakenTarget, fromInstanceId: instanceId }
             ui.awakenTarget = null
             rerender()
             return

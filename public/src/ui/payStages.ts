@@ -108,7 +108,6 @@ export function soulCoreRemovableOn(v: GameView, pay: PayingState, source: strin
 export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "reserve" | string): boolean {
     const stage = pay.step
     if (stage === undefined) return false
-    if (pay.forDetachBraveInstanceId !== undefined || pay.forBraveKeep !== undefined || pay.forChoiceCardIndex !== undefined) return false
     const soul = v.players[v.you].soulCore
     if (source === "reserve") {
         if (soul?.zone !== "reserve") return false
@@ -130,7 +129,7 @@ export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "res
     if (usedOther) return false
     // 【神速】やアタック／ブロック宣言自身の維持コア制限で取れない個体は除外
     const cardId = payingCardId(v, pay)
-    if (pay.forMeisai === undefined && pay.asMagic !== true && pay.forHandAbility === undefined && cardId !== undefined) {
+    if (pay.forMeisai === undefined && pay.forBraveKeep === undefined && pay.forDetachBraveInstanceId === undefined && pay.forChoiceCardIndex === undefined && pay.asMagic !== true && pay.forHandAbility === undefined && cardId !== undefined) {
         const zone = pay.fromTegamoto === true ? "tegamoto" : "hand"
         const flashKind = flashHandSummonKind(v, v.you, cardId, zone)
         const payableIds = flashSummonPayableInstanceIds(v, v.you, cardId, zone)
@@ -847,10 +846,7 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
     const pSoul = v.players[v.you].soulCore
     const normalTotal = reservePool(v) + fieldInsts(v).reduce((a, i) => a + usableOn(v, pay, i), 0)
     const soulCanHelp =
-        pay.forDetachBraveInstanceId === undefined &&
-        pay.forBraveKeep === undefined &&
-        pay.forChoiceCardIndex === undefined &&
-        (pSoul?.zone === "reserve" || (pSoul?.zone === "instance" && fieldInsts(v).some((i) => i.instanceId === pSoul.instanceId)))
+        pSoul?.zone === "reserve" || (pSoul?.zone === "instance" && fieldInsts(v).some((i) => i.instanceId === pSoul.instanceId))
     const totalNeed = needs.cost + needs.place
     if (pay.requiresSoulCore === true) {
         if (soulErr !== null) {
@@ -986,6 +982,9 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
         const tools = div("pay-tools")
         tools.append(btn("おまかせ", "auto", { role: "ghost" }), btn("やり直す", "reset", { role: "ghost" }))
         sheet.append(tools)
+
+        const discardNames = (pay.extraDiscardHandIndices ?? []).flatMap((i) => v.players[v.you].hand?.[i] ?? []).map((id) => master(id).name)
+        if (discardNames.length > 0) sheet.append(div("pay-hint pay-reason", `追加コスト：${discardNames.join("・")}を破棄`))
 
         const reasons: string[] = []
         if (stage === "cost") {

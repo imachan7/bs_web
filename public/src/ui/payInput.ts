@@ -4,9 +4,9 @@ import { effectiveCost, master } from "../renderer"
 import { battlers, ownHandKeyword } from "../../../shared/rules"
 import { payingAltPay, payingOppReserveMax, spendableNormals } from "./paying"
 import { flashHandSummonKind, flashSummonPayableInstanceIds, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, minLevelCores } from "../../../shared/rules"
-import { summonSurcharge } from "../../../shared/cost"
+import { soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { view, ui, send, rerender } from "../main"
-import { sendPlay } from "./play"
+import { magicRequiresSoulCore, sendPlay } from "./play"
 import { assignPayStageCore, initStagedPay } from "./payStages"
 
 // コアの支払い方式はブラウザごとに覚える。保存できない環境（プライベートモード等）では毎回「自動」に戻る
@@ -60,12 +60,12 @@ export function submitPaying(): void {
     const pay = ui.paying
     // 場を離れるときにブレイヴを残す（BRAVE.md §6.3）：選択待ちの解決として支払う
     if (pay.forBraveKeep !== undefined) {
+        const paySources = buildPaySources(view, pay.assigned, pay.soulPayInstanceId, "maintain")
         send({
             type: "resolveChoice",
             option: pay.forBraveKeep.option,
-            ...(Object.keys(pay.assigned).length > 0
-                ? { paySources: Object.entries(pay.assigned).map(([id, count]) => ({ instanceId: id, count })) }
-                : {}),
+            ...(paySources.length > 0 ? { paySources } : {}),
+            placeSoulCoreFromReserve: pay.placeSoulCore === true,
         })
         ui.paying = null
         return
@@ -86,12 +86,24 @@ export function submitPaying(): void {
     }
     // 任意分離（BRAVE.md §6.4）：手札ではなく場の合体中ブレイヴが起点なので、ここで先に分岐する
     if (pay.forDetachBraveInstanceId !== undefined) {
+        const paySources = buildPaySources(view, pay.assigned, pay.soulPayInstanceId, "maintain")
         send({
             type: "detachBrave",
             braveInstanceId: pay.forDetachBraveInstanceId,
-            ...(Object.keys(pay.assigned).length > 0
-                ? { paySources: Object.entries(pay.assigned).map(([id, count]) => ({ instanceId: id, count })) }
-                : {}),
+            ...(paySources.length > 0 ? { paySources } : {}),
+            placeSoulCoreFromReserve: pay.placeSoulCore === true,
+        })
+        ui.paying = null
+        return
+    }
+    // 選択待ちの解決として支払う場合（効果でマジックを使用等。choiceZone:"trash" のときもあるため hand 参照より先に分岐する）
+    if (pay.forChoiceCardIndex !== undefined) {
+        const paySources: PaySource[] = buildPaySources(view, pay.assigned, pay.soulPayInstanceId, pay.soulPayMode)
+        send({
+            type: "resolveChoice",
+            cardIndex: pay.forChoiceCardIndex,
+            ...(paySources.length > 0 ? { paySources } : {}),
+            ...(pay.useSoulCore === true ? { paySoulCoreFromReserve: true } : {}),
         })
         ui.paying = null
         return
@@ -120,17 +132,6 @@ export function submitPaying(): void {
     }
     const card = master(cardId)
     const paySources: PaySource[] = buildPaySources(view, pay.assigned, pay.soulPayInstanceId, pay.soulPayMode)
-    // 選択待ちの解決として支払う場合（「コストを支払って召喚できる」起動効果）は
-    // summon ではなく resolveChoice を送る
-    if (pay.forChoiceCardIndex !== undefined) {
-        send({
-            type: "resolveChoice",
-            cardIndex: pay.forChoiceCardIndex,
-            ...(paySources.length > 0 ? { paySources } : {}),
-        })
-        ui.paying = null
-        return
-    }
     if (pay.forHandBurst === true) {
         send({
             type: "useHandBurstEffect",
@@ -185,6 +186,7 @@ export function submitPaying(): void {
         // 相手リザーブ払い（BS36-016-2）：使える場面では0も明示する（省略だとサーバーが不足分を自動充当する）
         payingOppReserveMax(view, pay) > 0 || (pay.oppReserveCores ?? 0) > 0 ? (pay.oppReserveCores ?? 0) : undefined,
         pay.mode,
+        pay.extraDiscardHandIndices && pay.extraDiscardHandIndices.length > 0 ? pay.extraDiscardHandIndices : undefined,
     )
     ui.paying = null
 }
@@ -241,11 +243,16 @@ export function startChoicePaying(cardIndex: number): boolean {
     const isMagicChoice = action?.dest === "cast" || card.type === "magic"
     // マジックには「置くコア」が無いのでコストだけ
     const need = effectiveCost(view, view.you, card, false, [], false, zone !== "trash", false, zone === "trash" ? "trash" : undefined, undefined, isMagicChoice) + (isMagicChoice ? 0 : summonMinCores(view, view.you, card))
-    // 案B-inside: [ソウルコア]ぶんを差し引いた通常コアでauto判定する
-    if (ui.payMode === "auto" && player.reserve - (player.soulCore?.zone === "reserve" ? 1 : 0) >= need) return false
+    const requiresSoulCore = isMagicChoice && magicRequiresSoulCore(view, card, null, card.type !== "magic")
+    const soulLoc = player.soulCore
+    const soulPayable = soulLoc?.zone === "reserve" || (soulLoc?.zone === "instance" && (view.costRemovalAllowed?.[soulLoc.instanceId] ?? Infinity) > 0)
+    const soulChoosable = isMagicChoice && soulPayable && soulCorePaymentChoosable(card, need)
+    // 案B-inside: [ソウルコア]ぶんを差し引いた通常コアでauto判定する。ソウルコア必須／選択ボーナスありのときは手札から使うときと同様にシートを開く
+    if (ui.payMode === "auto" && !requiresSoulCore && !soulChoosable && player.reserve - (player.soulCore?.zone === "reserve" ? 1 : 0) >= need) return false
     ui.paying = {
         handIndex: cardIndex,
         ...(isMagicChoice && card.type !== "magic" ? { asMagic: true as const } : {}),
+        ...(requiresSoulCore ? { requiresSoulCore: true as const } : {}),
         forChoiceCardIndex: cardIndex,
         ...(zone === "trash" ? { choiceZone: zone } : {}),
         assigned: {},
@@ -254,6 +261,10 @@ export function startChoicePaying(cardIndex: number): boolean {
         shinsokuAssistInstanceIds: [],
     }
     initStagedPay(view, ui.paying)
+    if (requiresSoulCore && soulLoc?.zone === "reserve" && need >= 1) {
+        ui.paying.useSoulCore = true
+        ui.paying.costReserve = Math.min(player.reserve - 1, Math.max(0, need - 1))
+    }
     rerender()
     return true
 }

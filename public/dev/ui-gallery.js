@@ -4798,6 +4798,132 @@ const SCENES = [
       c.notes.push(`横スクロール欄 scrollWidth=${zone.scrollWidth}px clientWidth=${zone.clientWidth}px 両端OK`)
     },
   },
+  // ---- #1719 払う人が選ぶ場面（1: ブレイヴ分離のソウルコア / 3: 覚醒のソウルコア選択 / 5: ブロック追加コストの手札破棄選択） ----
+  {
+    id: "braveDetachSoul",
+    name: "35a ブレイヴ分離：[ソウルコア]込みでしか払えない盤面の支払いシート",
+    board: () => ({
+      me: base({
+        reserve: 1,
+        soulCore: "reserve",
+        hand: [GRIP],
+        field: { spirits: [{ cardId: FILL[0], cores: 1, braves: [BRAVE1] }, ...spirits(2, 0, 1)], nexuses: [] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      if (isMobile(c)) {
+        await clickSel(c.A, `#my-spirits .card[data-card-id="${FILL[0]}"]`)
+        await press(c.A, "分離")
+      } else {
+        await clickSel(c.A, `#my-spirits .card[data-card-id="${FILL[0]}"] [data-detach]`)
+      }
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      await waitSel(c.A, "#choice-options .pay-soul-chip")
+    },
+  },
+  {
+    id: "awakenSoulPick",
+    name: "35b 【覚醒】：移動元に[ソウルコア]と通常コアの両方があるときの選択",
+    board: () => ({
+      me: base({
+        reserve: 3,
+        soulCore: "reserve",
+        hand: [GRIP],
+        field: { spirits: [{ cardId: "BS01-013", cores: 1 }, { cardId: FILL[0], cores: 1 }, ...spirits(2, 0, 1)], nexuses: [] },
+      }),
+      opp: base({ field: { spirits: spirits(2, 0, 2), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      // メインステップで FILL[0] に[ソウルコア]を乗せて通常コア1＋[ソウルコア]1にする
+      if (isMobile(c)) {
+        await clickSel(c.A, `#my-spirits .card[data-card-id="${FILL[0]}"]`)
+        await clickSel(c.A, "#card-dock-buttons button:has(img.soul-core-inline)")
+        await clickSel(c.A, "#card-dock-close")
+      } else {
+        await clickSel(c.A, `#my-spirits .card[data-card-id="${FILL[0]}"] [data-core="add-soul"]`)
+      }
+      await press(c.A, "アタックステップへ")
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS01-013"].clickable')
+      await press(c.B, "パス")
+      if (isMobile(c)) {
+        await clickSel(c.A, '#my-spirits .card[data-card-id="BS01-013"]')
+        await press(c.A, "覚醒")
+      } else {
+        await clickSel(c.A, '#my-spirits .card[data-card-id="BS01-013"] [data-awaken]')
+      }
+      await clickSel(c.A, `#my-spirits .card[data-card-id="${FILL[0]}"]`)
+      await waitSel(c.A, '#choice-options [data-awaken-soul="soul"]')
+    },
+  },
+  {
+    id: "blockDiscardPick",
+    name: "35c ブロック追加コスト：破棄するマジックを手札から選ぶ",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 3,
+        hand: [LAMP, BURST, GRIP],
+        field: { spirits: spirits(3, 0, 2), nexuses: [] },
+      }),
+      opp: base({
+        reserve: 3,
+        field: { spirits: [{ cardId: "BS26-015", cores: 3, braves: [BRAVE2] }, ...spirits(2, 0, 2)], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#my-spirits .card[data-card-id="BS26-015"].clickable')
+      await press(c.A, "パス")
+      await press(c.B, "パス")
+      // ブロック追加コストの確認（confirmExtraCost の window.confirm）を承認して破棄する手札の選択へ進む
+      c.A.defaultView.confirm = () => true
+      await clickSel(c.A, "#my-spirits .card.clickable")
+      await waitSel(c.A, "#hand .card.targetable")
+    },
+  },
+  {
+    id: "summonExtraDiscardPick",
+    name: "35d 召喚の追加コスト：破棄する手札を選ぶ（X13-12）",
+    board: () => ({
+      me: base({
+        reserve: 7,
+        hand: ["X13-12", GRIP, FILL[0], LAMP],
+        field: { spirits: spirits(2, 0, 2), nexuses: [] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await play(c, "X13-12", "召喚")
+      await pressOpt(c.A, "スピリット状態で召喚")
+      await waitSel(c.A, `#hand .card[data-card-id="${FILL[0]}"].targetable`)
+      if (c.A.querySelector("#choice-options .pay-sheet")) throw new Error("手札を選ぶ前に支払いの欄が開いている")
+      if (c.A.querySelector(`#hand .card[data-card-id="${LAMP}"].targetable`)) throw new Error("破棄できないマジックが光っている")
+    },
+  },
+  {
+    id: "summonExtraDiscard",
+    name: "35e 召喚の追加コスト：選んだあとの支払い（X13-12）",
+    board: () => ({
+      me: base({
+        reserve: 7,
+        hand: ["X13-12", GRIP, FILL[0], LAMP],
+        field: { spirits: spirits(2, 0, 2), nexuses: [] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await play(c, "X13-12", "召喚")
+      await pressOpt(c.A, "スピリット状態で召喚")
+      await waitSel(c.A, `#hand .card[data-card-id="${FILL[0]}"].targetable`)
+      if (c.A.querySelector("#choice-options .pay-sheet")) throw new Error("手札を選ぶ前に支払いの欄が開いている")
+      if (c.A.querySelector(`#hand .card[data-card-id="${LAMP}"].targetable`)) throw new Error("破棄できないマジックが光っている")
+      await clickSel(c.A, `#hand .card[data-card-id="${FILL[0]}"].targetable`)
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      const line = [...c.A.querySelectorAll("#choice-options .pay-sheet .pay-reason")].find((x) => vis(x) && x.textContent.includes("を破棄"))
+      if (!line) throw new Error("何を破棄するかが支払いの欄に出ていない")
+    },
+  },
 ]
 
 async function run1062Brave(c, prefix) {

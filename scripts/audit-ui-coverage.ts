@@ -60,7 +60,6 @@ const KNOWN_CLIENT_ACTION_GAPS: Record<string, string> = {
     handSwapWithField: "入れ替え（BS35-XX02）のクライアント入口が無い（#1718）",
 }
 const KNOWN_CLIENT_FIELD_GAPS: Record<string, string> = {
-    extraDiscardHandIndices: "召喚追加コストの手札破棄を選べない既知の簡略化（#1719）",
     braveFreeChoice: "無償合体召喚の使用確認の答えをクライアントが送らない（#1719）",
     sokuFreeChoice: "即時無償召喚の使用確認の答えをクライアントが送らない（#1719）",
 }
@@ -116,7 +115,7 @@ const CHOICE_FIELD_KINDS: Record<string, ChoiceFieldKind> = {
     reviveConfirm: "generic", meisaiPay: "client", effectCostPay: "client",
     braveKeep: "client", braveKeepOrder: "generic", braveBattleContinue: "generic",
     coreDestination: "generic", blockBattlePick: "generic", renjinSecondBlocker: "client",
-    blockerDesignate: "client", blockExhaustPick: "generic", blockLifeSoulPick: "generic",
+    blockerDesignate: "client", blockExhaustPick: "generic", blockLifeSoulPick: "generic", blockDiscardPick: "generic",
     attackEffectsToll: "generic", fushiSummon: "generic", spiritMillFreeSummon: "generic",
     triggerOrder: "client", extraStepChoice: "generic", distributeCores: "client",
     coreSpread: "client", provocationUse: "generic", deckMillNegate: "generic",

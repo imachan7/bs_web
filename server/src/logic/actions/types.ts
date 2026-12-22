@@ -39,6 +39,7 @@ export interface ActionCtx {
     // （2026-08-23 追加。それまではリザーブからしか払えず、盤面のコアで払えるカードが
     // 候補にすら出なかった＝利用者報告）
     paySources: PaySource[] | undefined
+    paySoulCoreFromReserve?: boolean | undefined
     // いま解決中のマジックの使用経路（バーストの thenPay・無償発揮は "burst"）。resolveMagic を通らない経路だけが
     // 入口の引数で運んでここに載る（state.magicUsedVia は resolveMagic の中だけの控え。BS29-078。F11）
     // action "if" の magicUsedVia 条件は、こちらがあれば state より優先して読む

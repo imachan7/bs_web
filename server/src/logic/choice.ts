@@ -412,6 +412,17 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
+    // ブロックの追加コスト（blockCost discardHand／discardMagic。BS13-047・BS26-015ほか）の手札破棄選択。action は解決しない
+    if (pending.blockDiscardPick) {
+        if (cardIndex === undefined || !(pending.cardIndices ?? []).includes(cardIndex)) return "選択できない対象です"
+        const info = pending.blockDiscardPick
+        state.pendingChoice = null
+        if (!state.battle) return null
+        finishBlockDeclaration(state, info.blockerPid, info.instanceId, info.directed, info.coBlockerInstanceId, info.soulAnswers, [...info.pickedHandIndices, cardIndex])
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
     // BS20-072 Lv2：アタック時効果発揮のコア支払いの応答。action は解決しない。
     // 置くならリザーブ→トラッシュ、置かないならこのバトルの間アタッカーの『アタック/バトル時』効果を出さない。
     // どちらでも resolveAttackDeclared をやり直す
@@ -768,12 +779,16 @@ function resolveChoiceInner(
         const info = pending.braveKeep
         // 支払い元の検証は召喚と同じ形。**指定が無いときは検証しない**（リザーブで足りなければ
         // applyBraveKeep がフィールドのコアから自動で補う。AI・自動応答はここを通る）
-        if (option !== undefined && paySources !== undefined) {
-            const invalid = validatePaySources(state, info.pid, info.need, paySources)
+        if (option !== undefined && (paySources !== undefined || placeSoulCoreFromReserve === true)) {
+            if (paySources?.some((s) => s.includeSoulCore === true)) return "[ソウルコア]はコストとしてのみ支払えます"
+            if ((placeSoulCoreFromReserve === true || paySources?.some((s) => s.soulCoreToMaintain === true)) && info.need < 1) {
+                return "維持コアを置かないため[ソウルコア]を置くコアに使えません"
+            }
+            const invalid = validatePaySources(state, info.pid, info.need, paySources, placeSoulCoreFromReserve === true)
             if (invalid) return invalid
         }
         state.pendingChoice = null
-        if (option !== undefined) applyBraveKeep(state, info, paySources)
+        if (option !== undefined) applyBraveKeep(state, info, paySources, placeSoulCoreFromReserve)
         else declineBraveKeep(state, info)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
@@ -1227,7 +1242,7 @@ function resolveChoiceInner(
         state.pendingChoice = null
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
         if (cardIndex !== undefined) {
-            resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, cardIndex, undefined, paySources, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId)
+            resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, cardIndex, undefined, paySources, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, paySoulCoreFromReserve)
         } else if (pending.resolveOnSkip) {
             // 「選び終わったら後処理がある」効果（BS08堕天使ミカファール：破棄した枚数ぶんドローする）。
             // スキップ＝「もう選ばない」の合図なので、cardIndex なしで action をもう一度解決させる

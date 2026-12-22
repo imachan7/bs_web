@@ -6,6 +6,7 @@ import { summonFreeFromHandIndex } from "./summon"
 import { braveExchangePlan } from "../../../shared/summon"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { paySelfCoreToVoidToll } from "./selfCoreVoidToll"
+import { applyBlockDiscardTolls, askBlockDiscardIfNeeded } from "./blockDiscardToll"
 import { takeFromTrash } from "./zones/trash"
 import { recordLifeLoss, settleAllLifeZero, settleLifeZero } from "./lifeGate"
 import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
@@ -430,13 +431,13 @@ function dispatchAction(
         case "combineBrave":
             return doCombineBrave(state, pid, action.braveInstanceId, action.hostInstanceId)
         case "detachBrave":
-            return doDetachBrave(state, pid, action.braveInstanceId, action.paySources, action.hostInstanceId)
+            return doDetachBrave(state, pid, action.braveInstanceId, action.paySources, action.hostInstanceId, action.placeSoulCoreFromReserve)
         case "exchangeBrave":
             return doExchangeBrave(state, pid, action.braveInstanceId, action.toInstanceId, action.fromHostInstanceId)
         case "swapImajinSlot":
             return doSwapImajinSlot(state, pid, action.braveInstanceId)
         case "awaken":
-            return doAwaken(state, pid, action.instanceId, action.fromInstanceId, action.count)
+            return doAwaken(state, pid, action.instanceId, action.fromInstanceId, action.count, action.includeSoulCore)
         case "attack":
             return doAttack(state, pid, action.instanceId, action.targetSpiritInstanceId, action.paySources, action.paySoulCoreFromReserve)
         case "block":
@@ -1187,15 +1188,15 @@ function doCombineBrave(state: GameState, pid: PlayerId, braveInstanceId: string
 }
 
 // メインステップの任意分離（§6.4）。コアの支払いは detachBraveVoluntary が行う
-function doDetachBrave(state: GameState, pid: PlayerId, braveInstanceId: string, paySources?: PaySource[], hostInstanceId?: string): string | null {
-    const error = validateDetachBrave(state, pid, braveInstanceId, paySources, hostInstanceId)
+function doDetachBrave(state: GameState, pid: PlayerId, braveInstanceId: string, paySources?: PaySource[], hostInstanceId?: string, placeSoulCoreFromReserve?: boolean): string | null {
+    const error = validateDetachBrave(state, pid, braveInstanceId, paySources, hostInstanceId, placeSoulCoreFromReserve)
     if (error) return error
     const player = state.players[pid]
     const brave = player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
     const hosts = battlers(player).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
     const host = hostInstanceId === undefined ? hosts[0] : hosts.find((sp) => sp.instanceId === hostInstanceId)
     if (!brave || !host) return "対象のカードが見つかりません"
-    detachBraveVoluntary(state, pid, host, brave, paySources, hostInstanceId !== undefined && hosts.length > 1)
+    detachBraveVoluntary(state, pid, host, brave, paySources, hostInstanceId !== undefined && hosts.length > 1, placeSoulCoreFromReserve)
     return null
 }
 
@@ -1360,8 +1361,9 @@ function doAwaken(
     instanceId: string,
     fromInstanceId: string,
     count: number,
+    includeSoulCore?: boolean,
 ): string | null {
-    const error = validateAwaken(state, pid, instanceId, fromInstanceId, count)
+    const error = validateAwaken(state, pid, instanceId, fromInstanceId, count, includeSoulCore)
     if (error) return error
 
     const player = state.players[pid]
@@ -1374,8 +1376,8 @@ function doAwaken(
     // リザーブからの【覚醒】（書き換えられた場合）。移動元スピリットの消滅判定は不要
     if (fromInstanceId === AWAKEN_FROM_RESERVE) {
         noteAwaken()
-        // 【覚醒】ではソウルコアも動かせる（SOULCORE.md §1）。通常コアで足りない分はソウルコアが移る
-        const soulMoves = soulCoreInReserve(player) && count > normalReserveOf(player)
+        // 【覚醒】ではソウルコアも動かせる（SOULCORE.md §1）。指定があれば従い、省略時は通常コア優先
+        const soulMoves = includeSoulCore !== undefined ? includeSoulCore : (soulCoreInReserve(player) && count > normalReserveOf(player))
         // moveSoulCore がリザーブ・対象の数値も1個ぶん動かすので、残りの通常コアだけを移す
         if (soulMoves) moveSoulCore(player, { zone: "instance", instanceId: target.instanceId })
         player.reserve -= count - (soulMoves ? 1 : 0)
@@ -1395,7 +1397,7 @@ function doAwaken(
     if (!from) return "対象のスピリットが見つかりません"
 
     noteAwaken()
-    const soulMoves = soulCoreOnInstance(player, from.instanceId) && count > normalCoresOn(player, from)
+    const soulMoves = includeSoulCore !== undefined ? includeSoulCore : (soulCoreOnInstance(player, from.instanceId) && count > normalCoresOn(player, from))
     // moveSoulCore が移動元・対象の数値と写しも動かすので、残りの通常コアだけを移す
     if (soulMoves) moveSoulCore(player, { zone: "instance", instanceId: target.instanceId }, from)
     from.cores -= count - (soulMoves ? 1 : 0)
@@ -1753,7 +1755,15 @@ const KYOSHU_PAY: EffectAction = {
     limitByKeyword: "kyoshu",
 }
 
-export function finishBlockDeclaration(state: GameState, pid: PlayerId, instanceId: string, directed = false, coBlockerInstanceId?: string, lifeSoulAnswers?: boolean[]): string | null {
+export function finishBlockDeclaration(
+    state: GameState,
+    pid: PlayerId,
+    instanceId: string,
+    directed = false,
+    coBlockerInstanceId?: string,
+    lifeSoulAnswers?: boolean[],
+    pickedHandIndices?: number[],
+): string | null {
     if (!state.battle) return "バトルが発生していません"
     const forced = state.battle.forcedBlockerInstanceId === instanceId
     const blockerPid = forced ? opponentOf(pid) : pid
@@ -1801,6 +1811,10 @@ export function finishBlockDeclaration(state: GameState, pid: PlayerId, instance
                 planned += c.count
             }
         }
+    }
+    const pickedDiscards = pickedHandIndices ? [...pickedHandIndices] : []
+    if (!forced && askBlockDiscardIfNeeded(state, pid, instanceId, directed, coBlockerInstanceId, declaredBlockers, lifeSoulAnswers ?? [], pickedDiscards)) {
+        return null
     }
     delete state.battle.forcedBlockerInstanceId
     if (forced) state.battle.blockerPid = blockerPid
@@ -1859,16 +1873,9 @@ export function finishBlockDeclaration(state: GameState, pid: PlayerId, instance
                 fireFieldEventTriggers(state, pid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeLossByNoOwnBurst: true, lifeReduced: taken, lifeLossCause: { pid, kind: "cost" } })
                 continue
             }
-            for (let i = 0; i < c.count; i++) {
-                const magicIdx = blockerPlayer.hand.findIndex((id) => c.cost === "discardHand" || isMagicCard(getCard(id), "hand", state, pid))
-                if (magicIdx === -1) break
-                const cardId = blockerPlayer.hand[magicIdx]!
-                blockerPlayer.hand.splice(magicIdx, 1)
-                blockerPlayer.trashCards.push(cardId)
-                log(state, `${blockerPlayer.name}はブロックのため手札の${getCard(cardId).name}を破棄した。`)
-            }
         }
     }
+    if (!forced) applyBlockDiscardTolls(state, pid, declaredBlockers, pickedDiscards)
     const declaredAttacker = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
     const exhaustedBlockers: CardInstance[] = []
     if (declaredAttacker) {

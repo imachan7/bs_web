@@ -132,7 +132,7 @@ function connectAndRun(button: HTMLElement, action: () => void): void {
 
 
 export let view: GameView | null = null
-export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, exReductionSelect: null, soulCoreOnlySelect: null, magicConfirm: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
+export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, awakenSoulPick: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, exReductionSelect: null, soulCoreOnlySelect: null, extraDiscardPick: null, magicConfirm: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
 type TrashTab = "mine" | "opp" | "myExcluded" | "oppExcluded"
 let activeTrashTab: TrashTab = "mine"
 let activeTegamotoTab: "mine" | "opp" = "mine"
@@ -637,10 +637,12 @@ onGame("state", (v: GameView) => {
     view = v
     ui.targeting = null // 状態が変わったら対象選択はリセット
     ui.awakenTarget = null // 覚醒モードもリセット（続けて移す場合は再度バッジをクリック）
+    ui.awakenSoulPick = null
     ui.paying = null // 支払いモードもリセット
     ui.directedAttack = null // 指定アタックの対象選択モードもリセット
     ui.exReductionSelect = null // 《継召》の除外カード選択もリセット
     ui.soulCoreOnlySelect = null // 《ソウルマジック》の選択もリセット
+    ui.extraDiscardPick = null
     ui.magicConfirm = null
     ui.magicTiming = null
     ui.abilitySelect = null // 起動能力の選択もリセット
@@ -770,6 +772,7 @@ function cardButtonAction(t: HTMLElement): boolean {
     const awakenBtn = t.closest<HTMLElement>("[data-awaken]")
     if (awakenBtn) {
         ui.awakenTarget = String(awakenBtn.dataset.awaken)
+        ui.awakenSoulPick = null
         ui.targeting = null // 覚醒モード開始時はマジックの対象選択を解除
         ui.paying = null
         rerender()
@@ -1146,8 +1149,15 @@ async function init(): Promise<void> {
                 return
             }
             if (ui.awakenTarget === null) return
-            const awakenInst = view.players[view.you].field.spirits.find((s) => s.instanceId === ui.awakenTarget)
+            const player = view.players[view.you]
+            const awakenInst = player.field.spirits.find((s) => s.instanceId === ui.awakenTarget)
             if (!canAwakenFromReserve(view, view.you, awakenInst)) return
+            if (player.soulCore?.zone === "reserve" && player.reserve >= 2) {
+                ui.awakenSoulPick = { instanceId: ui.awakenTarget, fromInstanceId: AWAKEN_FROM_RESERVE }
+                ui.awakenTarget = null
+                rerender()
+                return
+            }
             send({
                 type: "awaken",
                 instanceId: ui.awakenTarget,
@@ -1320,6 +1330,7 @@ async function init(): Promise<void> {
     byId("btn-cancel-target").addEventListener("click", () => {
         ui.targeting = null
         ui.awakenTarget = null
+        ui.awakenSoulPick = null
         ui.paying = null
         ui.directedAttack = null
         ui.battleSwapSummon = null
@@ -1328,6 +1339,7 @@ async function init(): Promise<void> {
         ui.combineBrave = null
         ui.exReductionSelect = null
         ui.soulCoreOnlySelect = null
+        ui.extraDiscardPick = null
         ui.magicConfirm = null
         ui.magicTiming = null
         ui.abilitySelect = null
@@ -1342,6 +1354,18 @@ async function init(): Promise<void> {
     })
     byId("choice-options").addEventListener("click", onPayStageClick)
     byId("choice-options").addEventListener("click", (e) => {
+        // 覚醒の[ソウルコア]／通常コア選択（ui.awakenSoulPick）
+        const awakenSoulEl = closestData(e, "data-awaken-soul")
+        if (awakenSoulEl && ui.awakenSoulPick) {
+            const { instanceId, fromInstanceId } = ui.awakenSoulPick
+            const pick = awakenSoulEl.dataset.awakenSoul
+            ui.awakenSoulPick = null
+            if (pick === "soul" || pick === "normal") {
+                send({ type: "awaken", instanceId, fromInstanceId, count: 1, includeSoulCore: pick === "soul" })
+            }
+            rerender()
+            return
+        }
         // バーストの再セット確認（ui.burstResetConfirm）。サーバーへのpendingChoiceではなく
         // クライアント側だけの確認状態なので、他のdata-optionより先に判定する
         const burstConfirmEl = closestData(e, "data-burst-confirm")
