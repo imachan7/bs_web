@@ -182,6 +182,7 @@ console.log("=== 4. BS37-003 甲獣キャノン・ピューマ：①白扱い・
     s2.players.p1.deck = [SHINOU, PUMA, X01, VANILLA]
     s2.players.p2.life = 5
     s2.players.p2.soulCore = { zone: "reserve" }
+    s2.phase = "attack" // 3枚にする効果は『自分のアタックステップ』限定
 
     fireTrigger(s2, "p1", x01, "onAttack")
 
