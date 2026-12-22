@@ -679,6 +679,7 @@ export interface DirectAttackFilter {
     includeUltimate?: true // 指定時は相手のアルティメットも指定できる（省略時はスピリットだけ）
     ultimateOnly?: true // 指定時は相手のアルティメットしか指定できない（BS27-X06。includeUltimate も立つ）
     bpBonusOnUltimateTarget?: number // この効果でアルティメットを指定したとき、バトル中 BP+数値（BS39-004）
+    bpBonusOnHighestBpTarget?: number // この効果で最もBPの高い相手のスピリットを指定したとき、バトル中 BP+数値（BSC26-015）
     mandatory?: true // 指定できる相手のスピリットがいる間は、指定せずにアタックできない（mandatoryDirectAttackTargetIds を参照。X13-13）
     noExhaust?: true
 }
@@ -702,6 +703,7 @@ export function directAttackFilterOf(
     if (constraint.includeUltimate || constraint.ultimateOnly) filter.includeUltimate = true
     if (constraint.ultimateOnly) filter.ultimateOnly = true
     if (constraint.bpBonusOnUltimateTarget !== undefined) filter.bpBonusOnUltimateTarget = constraint.bpBonusOnUltimateTarget
+    if (constraint.bpBonusOnHighestBpTarget !== undefined) filter.bpBonusOnHighestBpTarget = constraint.bpBonusOnHighestBpTarget
     if (constraint.noExhaust) filter.noExhaust = true
     return filter
 }
