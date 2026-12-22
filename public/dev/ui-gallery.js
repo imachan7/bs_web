@@ -84,7 +84,7 @@ async function lampToPay(c) {
   await waitSel(c.A, "#choice-options .pay-sheet")
 }
 
-// #1717 の表示確認用盤面（除外・デッキ表向き・封印中/六天連鎖）
+// #1717 の表示確認用盤面（除外・デッキ表向き・六天）
 const excludedBoard = () => ({
       me: base({
         soulCore: "life",
@@ -264,8 +264,8 @@ const SCENES = [
     run: async (c) => clickSel(c.A, "#mat-trash-self"),
   },
   {
-    // #1717: 除外ゾーン（両者）・デッキ途中の表向き・封印中/六天連鎖バッジ・ステップ発動中（step:each＋封印条件）
-    id: "excluded", name: "14c 除外タブと封印中/六天連鎖バッジ", turn: "opp", phase: "main",
+    // #1717: 除外ゾーン（両者）・デッキ途中の表向き・六天バッジ・ステップ発動中（step:each＋封印条件）
+    id: "excluded", name: "14c 除外タブと六天バッジ", turn: "opp", phase: "main",
     board: excludedBoard,
     run: async (c) => {
       await clickSel(c.A, "#mat-trash-self")
@@ -273,7 +273,7 @@ const SCENES = [
     },
   },
   {
-    id: "stateBadges", name: "14d 封印中/六天連鎖バッジ（パネルなし）", turn: "opp", phase: "main",
+    id: "stateBadges", name: "14d 六天バッジ（パネルなし）", turn: "opp", phase: "main",
     board: excludedBoard,
     run: async () => {},
   },

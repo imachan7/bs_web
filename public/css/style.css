@@ -1944,7 +1944,7 @@ button:active {
     pointer-events: none;
 }
 
-/* 【封印中】/【六天連鎖】の有効・無効（#1717）。左の縁に縦に積む
+/* 【六天連鎖】が効いているときの札（#1717）。左の縁に置く
    （左上はコスト、右上は発動中・スピリット化中のバッジがあるので少し下げる） */
 .state-badges {
     position: absolute;
@@ -1970,10 +1970,6 @@ button:active {
 .state-badge.active {
     background: #e6a635;
     color: #000;
-}
-.state-badge.inactive {
-    background: rgba(55, 65, 81, 0.92);
-    color: #d1d5db;
 }
 /* 相手側・疲労でカードが回っても文字は読める向きに戻す（brave-stack-badge と同じ扱い） */
 .card[data-side="opp"]:not(.rested) > .state-badges { transform: rotate(180deg); }

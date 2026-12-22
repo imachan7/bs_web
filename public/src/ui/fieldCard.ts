@@ -4,7 +4,7 @@ import type { CardInstance, Color, GameView, PlayerId } from "../../../server/sr
 import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl, preserveImages } from "../cardArt"
-import { activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost, imajinSwapTargetSlot, ownSymbolColorCount, stepConditionMet } from "../../../shared/rules"
+import { activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost, imajinSwapTargetSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition } from "../../../shared/rules"
 import { payingCardId, paySourceSplitOf, spendableNormals } from "./paying"
 import { soulCoreRemovableOn, soulCoreSelectableOn, usableOn } from "./payStages"
 import { coreAllocCanMove } from "./coreAllocSheet"
@@ -453,37 +453,40 @@ export function fieldCardEl(
         el.appendChild(badge)
     }
 
-    // 【封印中】/【封印時】と【六天連鎖】の「いま有効か」（#1717）。封印は持ち主の[ソウルコア]が
-    // ライフにあるか、六天連鎖は自分のシンボル色数（条件の色数は効果文の見出しから読む）
-    const stateBadges: { text: string; active: boolean; title: string }[] = []
-    if (/【封印[中時]】|《封印[中時]》/.test(m.effect)) {
-        const sealed = view.players[ownerPid].soulCore?.zone === "life"
-        stateBadges.push({
-            text: sealed ? "封印中" : "封印未",
-            active: sealed,
-            title: sealed ? "[ソウルコア]がライフにあり、封印中の効果が有効" : "[ソウルコア]がライフになく、封印中の効果は無効",
-        })
-    }
-    const rokuten = m.effect.match(/【六天連鎖：条件《シンボル(\d+)色》】/)
-    if (rokuten) {
-        const need = Number(rokuten[1])
-        const colors = ownSymbolColorCount(view.players[ownerPid])
-        stateBadges.push({
-            text: `六天 ${colors}/${need}色`,
-            active: colors >= need,
-            title: `【六天連鎖】自分のシンボル${colors}色（条件${need}色以上${colors >= need ? "を満たしている" : "に届いていない"}）`,
-        })
-    }
-    if (stateBadges.length > 0) {
+    // 【六天連鎖】は条件を満たして効いているときだけ「六天」と出す（#1717。封印はライフの
+    // ソウルコアで分かるので札は出さない）。効いているかは効果文から推し量らず、効果データの
+    // 条件を共有層の判定（checkAuraCondition / ownSymbolColorCount）で読む
+    const rokutenActive = m.effects.some((e) => {
+        if (!("keyword" in e) || e.keyword !== "rokutenRensha") return false
+        if ("levels" in e && !effectActiveAtLevel(e.levels, level)) return false
+        if ("condition" in e && e.condition !== undefined && typeof e.condition === "object" && "ownSymbolColorsAtLeast" in e.condition) {
+            return checkAuraCondition(view, ownerPid, e.condition, inst)
+        }
+        // 誘発型は action の if（count: "ownSymbolColors"）に条件が入る
+        const stack: unknown[] = ["action" in e ? e.action : undefined]
+        while (stack.length > 0) {
+            const a = stack.pop()
+            if (a === null || typeof a !== "object") continue
+            const o = a as Record<string, unknown>
+            const cond = o.cond as Record<string, unknown> | undefined
+            if (o.type === "if" && cond?.count === "ownSymbolColors" && typeof cond.atLeast === "number") {
+                return ownSymbolColorCount(view.players[ownerPid]) >= cond.atLeast
+            }
+            for (const v of Object.values(o)) {
+                if (Array.isArray(v)) stack.push(...v)
+                else if (v !== null && typeof v === "object") stack.push(v)
+            }
+        }
+        return false
+    })
+    if (rokutenActive) {
         const wrap = document.createElement("div")
         wrap.className = "state-badges"
-        for (const b of stateBadges) {
-            const badge = document.createElement("div")
-            badge.className = `state-badge ${b.active ? "active" : "inactive"}`
-            badge.textContent = b.text
-            badge.title = b.title
-            wrap.appendChild(badge)
-        }
+        const badge = document.createElement("div")
+        badge.className = "state-badge active"
+        badge.textContent = "六天"
+        badge.title = "【六天連鎖】の条件を満たしている"
+        wrap.appendChild(badge)
         el.appendChild(wrap)
     }
 
