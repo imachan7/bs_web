@@ -3,7 +3,7 @@
 // 1パスで適用するため、continuous.ts の2パス目の後ろから呼ぶ
 import type { GameState, PlayerId } from "../../type"
 import { currentLevel, getCard } from "../GameState"
-import { cardNameContains, effectSources, instColors, isVirtualSource } from "../../../../shared/rules"
+import { cardNameContains, cardNameIs, effectSources, instColors, isVirtualSource } from "../../../../shared/rules"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { noteCoverage } from "../../../../shared/coverage"
@@ -44,6 +44,7 @@ export function applyColorOverrides(state: GameState): void {
                             ? player.field.nexuses.map((target) => ({ targetPid: pid, target }))
                             : [{ targetPid: pid, target: source }]
                 for (const { targetPid, target } of targetPairs) {
+                    if (effect.name !== undefined && !cardNameIs(target, effect.name)) continue
                     if (effect.nameIncludes !== undefined && !cardNameContains(target, effect.nameIncludes)) continue
                     if (!continuousEffectReaches(state, targetPid, target, srcInfo)) continue
                     target.colorOverrideContinuous = [...effect.colors]

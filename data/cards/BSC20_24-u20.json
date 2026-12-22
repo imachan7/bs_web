@@ -192,6 +192,7 @@
         "optional": false,
         "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
         }
       }
@@ -253,6 +254,7 @@
           "actions": [
             {
               "type": "removeCores",
+              "from": ["spirit"],
               "side": "own",
               "target": "self",
               "count": "any",
@@ -574,6 +576,7 @@
               "type": "moveCards",
               "from": "hand",
               "dest": "summon",
+              "pay": "free",
               "count": 1,
               "declinable": true,
               "pick": {

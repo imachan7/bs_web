@@ -95,9 +95,10 @@
         "declinable": true,
         "from": "trash",
         "dest": "summon",
+        "pay": "free",
         "pick": {
          "cardType": "spirit",
-         "nameIncludes": "金狐角"
+         "name": "金狐角"
         },
         "count": 1
        }
@@ -160,9 +161,10 @@
         "declinable": true,
         "from": "trash",
         "dest": "summon",
+        "pay": "free",
         "pick": {
          "cardType": "spirit",
-         "nameIncludes": "銀狼角"
+         "name": "銀狼角"
         },
         "count": 1
        }
@@ -306,6 +308,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 2
         }
       }
@@ -501,6 +504,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "countCounter": {
             "ownFamily": "霊獣"
@@ -672,6 +676,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "target": "all",
           "count": 1
         }
@@ -821,6 +826,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "targets": 2,
           "count": "all",
           "leaveAtLeast": 1
@@ -880,6 +886,7 @@
         "type": "moveCards",
         "from": "trash",
         "dest": "summon",
+        "pay": "free",
         "pick": {
          "cardType": "spirit",
          "color": "purple"
@@ -920,6 +927,7 @@
         "subjectSide": "own",
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "targets": 1,
           "count": "all",
           "leaveAtLeast": 1
@@ -1011,6 +1019,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "countCounter": {
             "ownFamily": [

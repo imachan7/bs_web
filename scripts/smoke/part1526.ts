@@ -70,7 +70,7 @@ console.log("=== 1. F7（動く・対話あり）：相手バースト解決後�
     s.players.p1.hand = [AGNIAS, AGNIAS]
     placeBurst(s, "p2", BURST_LIFE)
     // p1の効果でp2のライフを減らす → p2のバースト発動確認が出る
-    resolveAction(s, "p1", null, { type: "lifeCrush", count: 1 })
+    resolveAction(s, "p1", null, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(s.pendingChoice?.pid === "p2" && s.pendingChoice.burstActivate?.cardId === BURST_LIFE, "p2のバースト発動確認が出る")
     // 宣言時点（解決前）ではまだp1の場にアグニアスは出ない
     assert(s.players.p1.field.spirits.length === 0, "バースト宣言前/時点では召喚されない")
@@ -96,7 +96,7 @@ console.log("=== 2. F7（動かない）：自分のバースト発動後では�
     const s = game("f7-ng", false)
     s.players.p1.hand = [AGNIAS]
     placeBurst(s, "p1", BURST_LIFE)
-    resolveAction(s, "p2", null, { type: "lifeCrush", count: 1 })
+    resolveAction(s, "p2", null, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(s.players.p1.burst === null, "p1のバースト自体は発動した")
     assert(s.players.p1.field.spirits.filter((x) => x.cardId === AGNIAS).length === 0, "自分のバースト発動後では召喚されない")
     assert(s.players.p1.hand.includes(AGNIAS), "アグニアスは手札に残る")
@@ -108,7 +108,7 @@ console.log("=== 3. F8（動く・対話あり）：相手召喚時後・相手�
     const s = game("f8-life", true)
     put(s, "p1", AGNIAS, 1)
     placeBurst(s, "p1", BURST_SUMMON)
-    resolveAction(s, "p2", null, { type: "lifeCrush", count: 1 })
+    resolveAction(s, "p2", null, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(s.pendingChoice?.pid === "p1" && s.pendingChoice.burstActivate?.cardId === BURST_SUMMON, "ライフ減少後に相手召喚時後バーストの発動確認が出る")
     const handBefore = s.players.p1.hand.length
     acceptConfirm(s, "p1")
@@ -128,7 +128,7 @@ console.log("=== 3. F8（動く・対話あり）：相手召喚時後・相手�
     const s3 = game("f8-atk", true)
     put(s3, "p1", AGNIAS, 1)
     placeBurst(s3, "p1", BURST_ATTACK)
-    resolveAction(s3, "p2", null, { type: "lifeCrush", count: 1 })
+    resolveAction(s3, "p2", null, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(s3.pendingChoice?.pid === "p1" && s3.pendingChoice.burstActivate?.cardId === BURST_ATTACK, "相手アタック後バーストもライフ減少後に発動確認が出る")
 }
 
@@ -138,7 +138,7 @@ console.log("=== 4. F8（動かない）：相手バースト・自分起因の�
     const s = game("f8-opp", false)
     put(s, "p1", AGNIAS, 1)
     placeBurst(s, "p2", BURST_SUMMON)
-    resolveAction(s, "p1", null, { type: "lifeCrush", count: 1 })
+    resolveAction(s, "p1", null, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(s.players.p2.burst === BURST_SUMMON, "相手のバーストには効かない")
 
     // (b) 自分の効果による自分のスピリット消滅では発動できない
@@ -154,7 +154,7 @@ console.log("=== 4. F8（動かない）：相手バースト・自分起因の�
     put(s3, "p1", AGNIAS, 1)
     putUltimate(s3, "p1", UHAND_RED, 1)
     s3.players.p1.hand = [BURST_SUMMON]
-    resolveAction(s3, "p2", null, { type: "lifeCrush", count: 1 })
+    resolveAction(s3, "p2", null, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(s3.players.p1.hand.includes(BURST_SUMMON), "手札のバースト（Uハンド）には効かない（Q11699）")
 }
 

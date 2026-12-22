@@ -601,6 +601,7 @@
        "from": "hand",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "ask": true,
        "pick": {
         "cardType": [
@@ -898,6 +899,7 @@
      "from": "hand",
      "count": 1,
      "dest": "summon",
+     "pay": "free",
      "skipOnSummon": true,
      "pick": {
       "cardType": [
@@ -1180,6 +1182,7 @@
        "actions": [
         {
          "type": "lifeCrush",
+         "dest": "reserve",
          "count": 1
         }
        ]

@@ -12,6 +12,7 @@ import { effectMagicUseDenial } from "./effectUse"
 import { askBothSidesRedirect } from "./redirect"
 import { findHandAccelMagicNegate, findMagicNegateSource, executeHandAccelMagicNegate, payMagicNegate } from "./negate"
 import { resolveMagicEffects } from "./resolve"
+import { markOnceNameUsed } from "../oncePerTurn"
 import { askMagicEntryChoice } from "./entryChoice"
 import { decideMagicUsedTriggers, runMagicUsedTriggers } from "./usedTriggers"
 import { beginMagicUse, finishMagicUseOrDefer } from "./inUse"
@@ -389,7 +390,10 @@ export function doCastMagic(
             if (src) {
                 src.isRested = true // コスト肩代わり。効果による疲労ではないので入口を通さない（#1641 棚卸し）
                 noteCoverage(getCard(src.cardId).effects.find((e) => e.kind === "payAssistByExhaust"), "payAssistByExhaust")
-                if (assist.oncePerTurn) player.payAssistUsedThisTurn = [...(player.payAssistUsedThisTurn ?? []), assist.instanceId]
+                if (assist.oncePerTurn) {
+                    if (assist.onceScope === "name" && assist.effectId !== undefined) markOnceNameUsed(state, pid, src.cardId, assist.effectId)
+                    else player.payAssistUsedThisTurn = [...(player.payAssistUsedThisTurn ?? []), assist.instanceId]
+                }
                 magicAssistDiscount = Math.min(cost, assist.discount)
                 log(state, `${player.name}は${getCard(src.cardId).name}を疲労させ、使用コストのうち${magicAssistDiscount}を支払ったものとして扱った。`)
             }

@@ -694,6 +694,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     },
@@ -821,6 +822,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     },
@@ -1052,6 +1054,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "to": "void",
      "count": 1,
      "target": "spread"
@@ -1068,6 +1071,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "to": "void",
      "count": 2,
      "target": "spread"
@@ -1596,6 +1600,7 @@
     ],
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     },
     "optional": false
@@ -3806,6 +3811,7 @@
     "selfMode": "source",
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "to": "trash",
      "target": "all",
      "count": 1
@@ -4839,6 +4845,7 @@
     "lentOnly": true,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1
     }
    }

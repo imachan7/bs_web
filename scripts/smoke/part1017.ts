@@ -87,6 +87,10 @@ console.log("=== 1. 破壊 → 残った相手のスピリットを指定 → �
     assert(c2.length === 1 && c2[0] === big.instanceId && !c2.includes(weak.instanceId), "破壊された個体は指定の候補にいない")
     assert(c2.includes(big.instanceId), "残った相手のスピリットは候補にいる")
     pick(s, (id) => id === big.instanceId)
+    // 指定そのものは強制、そのスピリットにアタックするかは任意（Q19704・Q19706・Q19707）
+    assert(s.pendingChoice?.kind === "option", `指定アタック確認が出る（${s.pendingChoice?.kind ?? "none"}）`)
+    const yesOpt = s.pendingChoice?.kind === "option" ? s.pendingChoice.options?.[0] : undefined
+    assert(yesOpt !== undefined && act(s, "p1", { type: "resolveChoice", option: yesOpt }) === null, "指定アタック確認で「はい」を選べる")
     // バトルへ：相手はブロックを選べない。両者パスで進める
     for (let i = 0; i < 8 && !s.players.p2.field.spirits.every((x) => x.instanceId !== big.instanceId); i++) {
         const who = s.priorityPlayer

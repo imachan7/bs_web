@@ -540,14 +540,14 @@ console.log("=== lifeCrush: 相手のライフのコアをリザーブへ ===")
     runTurnStart(s)
 
     const p2ReserveBefore = s.players.p2.reserve
-    resolveAction(s, "p1", null, { type: "lifeCrush", count: 2 })
+    resolveAction(s, "p1", null, { type: "lifeCrush", dest: "reserve", count: 2 })
     assert(s.players.p2.life === 3, "相手のライフが5→3に減る")
     assert(s.players.p2.reserve === p2ReserveBefore + 2, "減ったライフのコアが相手のリザーブへ移る")
     assert(s.winner === null, "ライフが残っていれば勝敗は付かない")
 
     // 残りライフを超える量は残量まで。ライフ0で勝敗が付く
     const p2ReserveBefore2 = s.players.p2.reserve
-    resolveAction(s, "p1", null, { type: "lifeCrush", count: 99 })
+    resolveAction(s, "p1", null, { type: "lifeCrush", dest: "reserve", count: 99 })
     assert(s.players.p2.life === 0, "ライフが0になる")
     assert(s.players.p2.reserve === p2ReserveBefore2 + 3, "残りライフぶんだけリザーブへ移る（過剰分は無視）")
     assert(s.winner === "p1", "ライフ0で効果の使用者が勝利する")

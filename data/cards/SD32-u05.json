@@ -288,9 +288,7 @@
         },
         "action": {
           "type": "removeCores",
-          "from": [
-            "spirit"
-          ],
+          "from": ["field"],
           "to": "trash",
           "target": "spread",
           "count": 2,

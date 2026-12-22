@@ -152,7 +152,7 @@ console.log("=== BS10-093 時刻む花時計：相手の効果で自分の黄の
     assert(s.players.p1.life === lifeBefore, "アタックによるライフダメージも受けない")
 
     const reserveBefore = s.players.p1.reserve
-    resolveAction(s, "p2", null, { type: "lifeCrush", count: 1 }, undefined, undefined, "spirit")
+    resolveAction(s, "p2", null, { type: "lifeCrush", dest: "reserve", count: 1 }, undefined, undefined, "spirit")
     assert(s.players.p1.life === lifeBefore, "lifeCrushアクションでもライフは減らない")
     assert(s.players.p1.reserve === reserveBefore, "コアも動かない（不発）")
 }

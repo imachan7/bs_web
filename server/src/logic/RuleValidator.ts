@@ -85,7 +85,7 @@ import {
 } from "./EffectModules"
 import { COLOR_LABELS } from "../../../data/constants"
 import { magicConditionFailure } from "../../../shared/magicCondition"
-import { isOnceUsed, isOncePerBattleUsed, usedCountThisTurn, usedNameCountThisTurn } from "./oncePerTurn"
+import { isOnceUsed, isOncePerBattleUsed, onceNameKey, usedCountThisTurn, usedNameCountThisTurn } from "./oncePerTurn"
 import { effectCostDiscountNexus, unpayablePayReason } from "./actions/pay"
 import { magicTargetMissing } from "./magic/targetRequirement"
 import { checkHandFlashTimingError, checkMainTimingError, handAbilityTimingError, magicUseTiming } from "../../../shared/magicTiming"
@@ -322,11 +322,20 @@ export function validateSummon(
     if (shinsokuAssistInstanceIds && shinsokuAssistInstanceIds.length > 0) {
         const candidates = new Map(payAssistCandidates(state, pid, { cardId, flash: isSoku }).map((c) => [c.instanceId, c]))
         const seen = new Set<string>()
+        const seenNameKeys = new Set<string>()
         for (const id of shinsokuAssistInstanceIds) {
             if (seen.has(id)) return "同じスピリットを重複して指定しています"
             seen.add(id)
             const cand = candidates.get(id)
             if (cand === undefined) return "指定したスピリットはこの効果を使えません"
+            if (cand.oncePerTurn && cand.onceScope === "name" && cand.effectId !== undefined) {
+                const inst = [...player.field.spirits, ...player.field.nexuses].find((s) => s.instanceId === id)
+                if (inst) {
+                    const key = onceNameKey(inst.cardId, cand.effectId)
+                    if (seenNameKeys.has(key)) return "この効果はターンに1回しか使えません"
+                    seenNameKeys.add(key)
+                }
+            }
             shinsokuDiscount += cand.discount
             if (cand.exactPerCost === true) exactAssistDiscount += cand.discount
         }
