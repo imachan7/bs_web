@@ -130,7 +130,7 @@ console.log("=== 3. BS35-044 辛機走兵キングチーター（F13：グロリ
     const foe = putSpirit(s, "p2", RED_SP, 1)
     const p2HandBefore = s.players.p2.hand.length
 
-    resolveAction(s, "p2", null, { type: "lifeCrush", count: 1 }, undefined, ["red"], "spirit")
+    resolveAction(s, "p2", null, { type: "lifeCrush", dest: "reserve", count: 1 }, undefined, ["red"], "spirit")
     assert(s.players.p1.life === 5, "グロリアス・シープでライフ保護")
     assert(!s.players.p2.field.spirits.includes(foe), "相手スピリット1体が手札に戻る")
     assert(s.players.p2.hand.length === p2HandBefore + 1, "相手の手札が1枚増える")
@@ -147,7 +147,7 @@ console.log("=== 4. BS35-044（対話あり：戻すを選んでから続けて�
     s.players.p1.deck = [RED_SP, CHEETAH, RED_SP, RED_SP, RED_SP, RED_SP, RED_SP]
     const foe = putSpirit(s, "p2", RED_SP, 1)
 
-    resolveAction(s, "p2", null, { type: "lifeCrush", count: 1 }, undefined, ["red"], "spirit")
+    resolveAction(s, "p2", null, { type: "lifeCrush", dest: "reserve", count: 1 }, undefined, ["red"], "spirit")
     const guardOpt = s.pendingChoice?.options?.find((o) => o.includes("未の十二神皇グロリアス・シープ"))
     assert(guardOpt !== undefined, "グロリアス・シープの確認が出る")
     assert(handleAction(s, "p1", { type: "resolveChoice", option: guardOpt! }) === null, "デッキ6枚破棄でライフを守る")
@@ -173,7 +173,7 @@ console.log("=== 5. BS35-044（対話あり・Q5813：戻すを断っても続�
     s.players.p1.deck = [RED_SP, CHEETAH, RED_SP, RED_SP, RED_SP, RED_SP, RED_SP]
     const foe = putSpirit(s, "p2", RED_SP, 1)
 
-    resolveAction(s, "p2", null, { type: "lifeCrush", count: 1 }, undefined, ["red"], "spirit")
+    resolveAction(s, "p2", null, { type: "lifeCrush", dest: "reserve", count: 1 }, undefined, ["red"], "spirit")
     const guardOpt = s.pendingChoice!.options!.find((o) => o.includes("未の十二神皇グロリアス・シープ"))!
     assert(handleAction(s, "p1", { type: "resolveChoice", option: guardOpt }) === null, "デッキ6枚破棄")
 

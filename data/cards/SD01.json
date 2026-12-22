@@ -643,6 +643,7 @@
         ],
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "target": "spread",
           "count": 3,
           "leaveAtLeast": 1,
@@ -660,6 +661,7 @@
         ],
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "target": "spread"
         },
@@ -1536,6 +1538,7 @@
         "repeatPerCount": true,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "to": "void",
           "target": "spread",
           "count": 1,

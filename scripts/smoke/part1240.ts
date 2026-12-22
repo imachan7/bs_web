@@ -67,7 +67,7 @@ for (const arias of [true, false]) {
     s.players.p1.field.spirits.push(source)
     s.players.p1.hand = ["BS01-002"]
     s.players.p1.reserve = 5
-    resolveAction(s, "p1", source, { type: "moveCards", from: "hand", dest: "summon", count: 1, pick: { cardType: "spirit" } })
+    resolveAction(s, "p1", source, { type: "moveCards", from: "hand", dest: "summon", pay: "free", count: 1, pick: { cardType: "spirit" } })
     const summoned = s.players.p1.field.spirits.find((x) => x.instanceId !== source.instanceId)
     assert(summoned !== undefined && summoned.isRested === arias, `効果で召喚したスピリットは${arias ? "疲労" : "回復"}状態`)
 }

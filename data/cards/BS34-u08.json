@@ -144,6 +144,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["field"],
           "target": "spread",
           "count": 1,
           "countCounter": {
@@ -329,6 +330,7 @@
         "colorlessWhenVia": "kido",
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 2
         },
         "thenPay": "flash"
@@ -409,6 +411,7 @@
                 "type": "moveCards",
                 "from": "hand",
                 "dest": "summon",
+                "pay": "free",
                 "count": 1,
                 "declinable": true,
                 "pick": {
@@ -583,6 +586,7 @@
           "type": "moveCards",
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "count": 1,
           "pick": {
             "cardType": "spirit",
@@ -611,6 +615,7 @@
           "type": "moveCards",
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "count": 1,
           "pick": {
             "cardType": "spirit",

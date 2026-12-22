@@ -365,6 +365,7 @@
           "alsoFrom": "trash",
           "count": 1,
           "dest": "summon",
+          "pay": "free",
           "pick": {
             "cardType": "spirit",
             "name": "超古代尖兵怪獣ゾイガー"
