@@ -308,8 +308,14 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
             return
         }
+        if (action.soulCoreOnly && player.soulCore?.zone !== "life") {
+            log(state, `${sourceName}：${player.name}のライフに[ソウルコア]が無いため発揮しなかった。`)
+            if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
+            return
+        }
         // neverZero（BS16-X04魁の覇王ミブロック・ブレイヴァー）は、この効果自身によっては0にしない
-        const allowed = lifeLossAllowed(state, { pid: opp, amount: Math.min(count, player.life), cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined, floor: action.neverZero ? 1 : 0 })
+        const targetAmount = action.soulCoreOnly ? Math.min(count, 1) : Math.min(count, player.life)
+        const allowed = lifeLossAllowed(state, { pid: opp, amount: targetAmount, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined, floor: action.neverZero ? 1 : 0 })
         if (allowed === 0) {
             log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
             if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
@@ -337,7 +343,9 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
                     : (() => {
                           throw new Error(`lifeCrush: 想定外の dest (${String(action.dest)})`)
                       })()
-        const soulDecision = lifeSoulInclusionDecision(state, owner, opp, effectiveAllowed, dest, nextAction, self, sourceName, chosenOption)
+        const soulDecision = action.soulCoreOnly
+            ? true
+            : lifeSoulInclusionDecision(state, owner, opp, effectiveAllowed, dest, nextAction, self, sourceName, chosenOption)
         if (soulDecision === "asked") {
             finishHandLifeGuardThenPay(state, thenPay)
             return
