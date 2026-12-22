@@ -14,6 +14,7 @@ import { askBraveCombineChoice, braveChoiceHostId } from "./braveCombineChoice"
 import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, requestTrashReturn, resolveInOrder, suspend } from "./GameState"
 import { attachBrave } from "./brave"
 import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, summonConditionExhaustChosenId, summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
+import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, type EffectUltimateSummonTollChoice } from "./effectUltimateSummonToll"
 import { fireSummonTrigger, hasGrantedSummonTrigger, summonedByBurst } from "./triggers"
 import { heldEffectId, holdDerived, takeCostItems } from "./derivedSettle"
 import { eventBurstsFrame, fireEventBursts } from "./EffectModules"
@@ -585,6 +586,7 @@ export function summonFreeFromHandIndex(
         braveTargetInstanceId?: string
         braveChoice?: BraveCombineChoice // 合体先選択の進行（#1476）。無い＝まだ聞いていない（対話・候補ありなら入口で聞く）。"spirit"／{hostId}＝決まっている
         conditionExhaustChoice?: SummonConditionExhaustChoice // 召喚条件を疲労で無視する発生源の選択の進行（SD36-005）。無い＝まだ聞いていない（対話・候補2つ以上なら入口で聞く）
+        ultimateTollChoice?: EffectUltimateSummonTollChoice // N7：効果によるアルティメット召喚の追加コストでデッキ下に戻すアルティメットの選択進行（BS39-045）
         placeCores?: number // 置くコアの選択待ちで選ばれた数（summonCores.ts）
         placeSoulCore?: true // フィールドの[ソウルコア]を置くコアに充てた（effectCostPay の soulCoreToMaintain）
         paidWithSoulCore?: true // 置くコアの待ちでコストに[ソウルコア]を使った（#1489。costPaid のときは paySources が来ないため）
@@ -614,6 +616,7 @@ export function summonFreeFromHandIndex(
     }
     const card = getCard(cardId)
     const payConditionExhaust = paySummonConditionIgnoreByExhaust(state, owner, card, zone, summonConditionExhaustChosenId(opts?.conditionExhaustChoice))
+    const payUltimateToll = payEffectUltimateSummonToll(state, owner, card, opts?.ultimateTollChoice)
     // 選択待ち（発生源・合体先）から同じ召喚を再開する action の共通部
     const resumeBase = {
         type: "summonFreeIndexInternal" as const,
@@ -643,6 +646,7 @@ export function summonFreeFromHandIndex(
         ...(opts?.millDeckCount !== undefined ? { millDeckCount: opts.millDeckCount } : {}),
         ...(opts?.braveChoice !== undefined ? { braveChoice: opts.braveChoice } : {}),
         ...(opts?.conditionExhaustChoice !== undefined ? { conditionExhaustChoice: opts.conditionExhaustChoice } : {}),
+        ...(opts?.ultimateTollChoice !== undefined ? { ultimateTollChoice: opts.ultimateTollChoice } : {}),
     }
     // 召喚条件を疲労で無視できる発生源が2つ以上あるときはどれを疲労させるか選ばせる
     // （SD36-005。維持コア・コストの判定より前に聞く）
@@ -650,6 +654,8 @@ export function summonFreeFromHandIndex(
         const asked = askSummonConditionExhaustChoice(state, owner, card, zone, { ...resumeBase, conditionExhaustChoice: "asked" }, null)
         if (asked) return
     }
+    // N7（BS39-045）：効果によるアルティメット召喚の追加コスト（デッキ下に戻すアルティメット）が複数候補なら選ばせる
+    if (askEffectUltimateSummonTollChoice(state, owner, card, (ultimateTollChoice) => ({ ...resumeBase, ultimateTollChoice }), null, opts?.ultimateTollChoice)) return
     // 合体先選択の共通ゲート（#1476）：対話あり・ブレイヴ・候補ありで、合体先が
     // まだ決まっていなければ、維持コア・コストの判定より前に必ず聞く。
     // 決まっている経路（moveCards・bravesOnly・プレイヤー操作・合体先固定）は
@@ -682,8 +688,8 @@ export function summonFreeFromHandIndex(
             ...(opts?.exhausted ? { exhausted: true as const } : {}),
             ...(opts?.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: opts.braveTargetInstanceId } : {}),
             ...(opts?.braveChoice !== undefined ? { braveChoice: opts.braveChoice } : {}),
-        ...(opts?.conditionExhaustChoice !== undefined ? { conditionExhaustChoice: opts.conditionExhaustChoice } : {}),
             ...(opts?.conditionExhaustChoice !== undefined ? { conditionExhaustChoice: opts.conditionExhaustChoice } : {}),
+            ...(opts?.ultimateTollChoice !== undefined ? { ultimateTollChoice: opts.ultimateTollChoice } : {}),
             payCost: true as const,
             ...(opts?.payRequirement ? { payRequirement: opts.payRequirement } : {}),
             ...(opts?.fullReduction ? { fullReduction: true as const } : {}),
@@ -747,6 +753,7 @@ export function summonFreeFromHandIndex(
         ...(opts?.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: opts.braveTargetInstanceId } : {}),
         ...(opts?.braveChoice !== undefined ? { braveChoice: opts.braveChoice } : {}),
         ...(opts?.conditionExhaustChoice !== undefined ? { conditionExhaustChoice: opts.conditionExhaustChoice } : {}),
+        ...(opts?.ultimateTollChoice !== undefined ? { ultimateTollChoice: opts.ultimateTollChoice } : {}),
         ...(opts?.payCost ? { payCost: true as const, costPaid: true as const } : {}),
         ...(opts?.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
         ...(opts?.fullReduction ? { fullReduction: true as const } : {}),
@@ -789,6 +796,7 @@ export function summonFreeFromHandIndex(
     if (zone === "hand") state.summoningFromHand = true // 効果による手札からの召喚（fieldEvent.fromHandOnly。BS11-X05）。手元からは手札召喚にしない（F9）
     if (opts?.payCost) state.summoningPaid = true
     payConditionExhaust()
+    payUltimateToll()
     const inst = createSummoned(state, owner, cardId, maintain, zone, opts?.summonedBy, opts?.exhausted, owner)
     if (soulToPlace) placeSoulCoreOnSummoned(player, inst)
     if (opts?.skipOnSummon) inst.noOnSummon = true
@@ -879,7 +887,7 @@ export function summonFreeFromTrashIndex(
     owner: PlayerId,
     sourceName: string,
     trashIndex: number,
-    opts?: { payCost?: true; asPaidOriginalCost?: true; payRequirement?: "soulCore"; fullReduction?: true; paySources?: PaySource[]; skipOnSummon?: true; destroyAtBattleEnd?: true; atEndStep?: EffectAction; sourceCardId?: string; summonedBy?: string; exhausted?: true; surchargeBatch?: true; placeCores?: number; placeSoulCore?: true; paidWithSoulCore?: true; costPaid?: true; reserveOnly?: true; sourceKeep?: SourceCoreKeep; braveTargetInstanceId?: string; braveChoice?: BraveCombineChoice; conditionExhaustChoice?: SummonConditionExhaustChoice; declinable?: true; ignoreSummonCondition?: true; millDeckCount?: number; byEffectActorPid?: PlayerId },
+    opts?: { payCost?: true; asPaidOriginalCost?: true; payRequirement?: "soulCore"; fullReduction?: true; paySources?: PaySource[]; skipOnSummon?: true; destroyAtBattleEnd?: true; atEndStep?: EffectAction; sourceCardId?: string; summonedBy?: string; exhausted?: true; surchargeBatch?: true; placeCores?: number; placeSoulCore?: true; paidWithSoulCore?: true; costPaid?: true; reserveOnly?: true; sourceKeep?: SourceCoreKeep; braveTargetInstanceId?: string; braveChoice?: BraveCombineChoice; conditionExhaustChoice?: SummonConditionExhaustChoice; ultimateTollChoice?: EffectUltimateSummonTollChoice; declinable?: true; ignoreSummonCondition?: true; millDeckCount?: number; byEffectActorPid?: PlayerId },
 ): void {
     const player = state.players[owner]
     const cardId = player.trashCards[trashIndex]
@@ -897,6 +905,7 @@ export function summonFreeFromTrashIndex(
         opts?.ignoreSummonCondition === true
             ? () => {}
             : paySummonConditionIgnoreByExhaust(state, owner, card, "trash", summonConditionExhaustChosenId(opts?.conditionExhaustChoice))
+    const payUltimateToll = payEffectUltimateSummonToll(state, owner, card, opts?.ultimateTollChoice)
     // 選択待ち（発生源・合体先）から同じ召喚を再開する action の共通部
     const resumeBase = {
         type: "summonFreeIndexInternal" as const,
@@ -924,12 +933,15 @@ export function summonFreeFromTrashIndex(
         ...(opts?.millDeckCount !== undefined ? { millDeckCount: opts.millDeckCount } : {}),
         ...(opts?.braveChoice !== undefined ? { braveChoice: opts.braveChoice } : {}),
         ...(opts?.conditionExhaustChoice !== undefined ? { conditionExhaustChoice: opts.conditionExhaustChoice } : {}),
+        ...(opts?.ultimateTollChoice !== undefined ? { ultimateTollChoice: opts.ultimateTollChoice } : {}),
     }
     // 召喚条件を疲労で無視できる発生源が2つ以上あるときはどれを疲労させるか選ばせる（手札版と同じ）
     if (opts?.ignoreSummonCondition !== true && opts?.conditionExhaustChoice === undefined) {
         const asked = askSummonConditionExhaustChoice(state, owner, card, "trash", { ...resumeBase, conditionExhaustChoice: "asked" }, null)
         if (asked) return
     }
+    // N7（BS39-045）：効果によるアルティメット召喚の追加コスト（デッキ下に戻すアルティメット）が複数候補なら選ばせる
+    if (askEffectUltimateSummonTollChoice(state, owner, card, (ultimateTollChoice) => ({ ...resumeBase, ultimateTollChoice }), null, opts?.ultimateTollChoice)) return
     // 合体先選択の共通ゲート（#1476。手札版と同じ。維持コア・コストの判定より前に聞く）
     if (opts?.braveTargetInstanceId === undefined && opts?.braveChoice === undefined) {
         const asked = askBraveCombineChoice(state, owner, cardId, { ...resumeBase, braveChoice: "asked" }, null, { sourceName })
@@ -952,6 +964,7 @@ export function summonFreeFromTrashIndex(
             ...(opts.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: opts.braveTargetInstanceId } : {}),
             ...(opts.braveChoice !== undefined ? { braveChoice: opts.braveChoice } : {}),
             ...(opts.conditionExhaustChoice !== undefined ? { conditionExhaustChoice: opts.conditionExhaustChoice } : {}),
+            ...(opts.ultimateTollChoice !== undefined ? { ultimateTollChoice: opts.ultimateTollChoice } : {}),
             ...(opts.skipOnSummon ? { skipOnSummon: true as const } : {}),
             ...(opts.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
             ...(opts.exhausted ? { exhausted: true as const } : {}),
@@ -1007,6 +1020,7 @@ export function summonFreeFromTrashIndex(
         ...(opts?.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: opts.braveTargetInstanceId } : {}),
         ...(opts?.braveChoice !== undefined ? { braveChoice: opts.braveChoice } : {}),
         ...(opts?.conditionExhaustChoice !== undefined ? { conditionExhaustChoice: opts.conditionExhaustChoice } : {}),
+        ...(opts?.ultimateTollChoice !== undefined ? { ultimateTollChoice: opts.ultimateTollChoice } : {}),
         ...(opts?.skipOnSummon ? { skipOnSummon: true as const } : {}),
         ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
         ...(opts?.exhausted ? { exhausted: true as const } : {}),
@@ -1046,6 +1060,7 @@ export function summonFreeFromTrashIndex(
     player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
     if (opts?.payCost) state.summoningPaid = true
     payConditionExhaust()
+    payUltimateToll()
     const inst = createSummoned(state, owner, cardId, maintain, "trash", opts?.summonedBy, opts?.exhausted, opts?.byEffectActorPid ?? owner)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     if (opts?.skipOnSummon) inst.noOnSummon = true

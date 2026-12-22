@@ -124,5 +124,6 @@ export type EffectCounter =
     | "lifeReducedThisEvent" // そのライフ減少の出来事で減ったライフの数。適用の直前に eventInfo.lifeReduced で draw の count へ書き換える（withLifeReducedCount。BS24-090）
     | "coresGainedThisEvent" // そのボイドからのコア増加の出来事で増えたコアの数。適用の直前に増えた数で count へ書き換える（withCoresGainedCount。BS33-020）
     | "uTriggerHitCardCost" // 【Uトリガー】の中でヒットした札の印刷コストの合計（uTriggerHitEffects が action.count に書き換えて運ぶ。「コスト1につき」BS24-058）
+    | "uTriggerAttackerCost" // 【トリガーカウンター】の中でUトリガーを発揮したアルティメットのコスト（withCounterHitCost が action.count に書き換えて運ぶ。「コスト1につき」BS39-RV020）
     | { kidoBurstRemovedOpponentSpirits: true | string } // 起導で発動したバースト効果で消滅/破壊が確定した相手スピリット数（true は起導の入口で trackId 文字列へ束縛して運ぶ。BSC21-X01-2）
     | "destroyedThisBattle" // このバトル中に自分の効果または自分のBP比べで破壊され実際にトラッシュへ置かれたスピリット/アルティメットの総数（BattleState.destroyedBattlersBy。BS39-X01【炎走破】）

@@ -1,0 +1,339 @@
+[
+  {
+    "cardId": "BS39-043",
+    "name": "甲戌兵ツインヘッドコリー",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "十冠",
+      "異合",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nコスト2/4の相手のスピリット1体を破壊することで、ボイドからコア1個をこのスピリットに置く。\n【連鎖：条件《緑シンボル》】\n(自分の緑シンボルがあるとき、下の効果を続けて発揮する)\n[緑][緑]：自分のターンの最初のアタックのとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS39-043-e1",
+        "kind": "triggered",
+        "keyword": "rensa",
+        "trigger": "onAttack",
+        "levels": [1, 2, 3],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "destroy",
+                "count": 1,
+                "asCost": true,
+                "filter": {
+                  "cost": {
+                    "in": [2, 4]
+                  }
+                }
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              }
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "allOf": [
+                  {
+                    "count": {
+                      "ownColorSymbols": "green"
+                    },
+                    "atLeast": 2
+                  },
+                  {
+                    "ownTurn": true
+                  },
+                  {
+                    "firstBattleOfTurn": true
+                  }
+                ]
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV019",
+    "name": "大地の狩人コンドラッド",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nコスト3以下のスピリット/ネクサスすべての『このスピリットの召喚時』効果と『このネクサスの配置時』効果は発揮されない。\nLv2\nこのスピリットが相手の効果の対象になるとき、このスピリットを疲労させることで、このスピリットは相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS39-RV019-e1",
+        "kind": "globalConstraint",
+        "levels": [1, 2],
+        "constraint": {
+          "type": "noSummonTriggerByCost",
+          "maxCost": 3,
+          "nexusMaxCost": 3,
+          "excludeUltimate": true,
+          "excludeBrave": true
+        }
+      },
+      {
+        "id": "BS39-RV019-e2",
+        "kind": "targetNegateByExhaust",
+        "levels": [2],
+        "target": "self"
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV020",
+    "name": "ケンタウロス・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【トリガーカウンター】\n手札にあるこのスピリットカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に召喚できる。\n召喚後次の効果を発揮する。\n■ヒットしたカードが青のカードならガードとする。\nガードしたとき、Uトリガーを発揮したアルティメットのコスト1につき、相手のデッキを上から1枚破棄する。",
+    "effects": [
+      {
+        "id": "BS39-RV020-e1",
+        "kind": "triggerCounterSummon",
+        "keyword": "triggerCounter",
+        "guardIfHitCard": {
+          "color": "blue"
+        },
+        "action": {
+          "type": "if",
+          "cond": {
+            "uTriggerHitCard": {
+              "color": "blue"
+            }
+          },
+          "then": {
+            "type": "discard",
+            "from": "deck",
+            "side": "opponent",
+            "count": 1,
+            "countCounter": "uTriggerAttackerCost"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV023",
+    "name": "古代戦艦アルゴ・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 10,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 14000
+      },
+      {
+        "level": 2,
+        "cores": 5,
+        "bp": 28000
+      }
+    ],
+    "symbol": [
+      "blue",
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nカード名に「古代戦艦」と入っている自分のネクサスが4種類あるとき、相手のスピリット/アルティメットすべてを破壊する。\nLv2『このスピリットのアタック/ブロック時』\nカード名に「古代戦艦」と入っている自分のネクサス1つを疲労させることで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS39-RV023-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [1, 2],
+        "optional": false,
+        "condition": {
+          "ownNexusNameKindsAtLeast": {
+            "nameContains": "古代戦艦",
+            "count": 4
+          }
+        },
+        "action": {
+          "type": "destroy",
+          "all": true,
+          "filter": {
+            "kinds": ["spirit", "ultimate"]
+          }
+        }
+      },
+      {
+        "id": "BS39-RV023-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [2],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "count": 1,
+            "filter": {
+              "nameContains": "古代戦艦"
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS39-RV023-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [2],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "count": 1,
+            "filter": {
+              "nameContains": "古代戦艦"
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  }
+]
