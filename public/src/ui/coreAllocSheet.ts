@@ -39,12 +39,34 @@ export function renderCoreAllocSheet(pc: PendingChoice, alloc: CoreAlloc, open: 
     const d = pc.distributeCores
     if (!d) return
     const options = pc.options ?? []
-    const canMove = sumOf(alloc) < d.remaining
+    const moved = sumOf(alloc)
+    const canMove = moved < d.remaining
+    // スマホでたたんだときは支払い欄と同じ1行の帯（.pay-folded）を使う
+    if (!open) {
+        const sheet = el("div", "pay-sheet core-alloc pay-folded")
+        const bar = el("div", "pay-bar")
+        const info = el("div", "pay-bar-info")
+        const counts = el("div", "pay-bar-counts")
+        counts.append(el("span", "pay-bar-count active", `置くコア ${moved}／${d.remaining}`))
+        info.append(counts)
+        if (d.remaining - moved > 0) info.append(el("div", "pay-bar-note", `残り${d.remaining - moved}個はリザーブへ`))
+        const actions = el("div", "pay-bar-actions")
+        const ok = el("button", "", "この配分で置く")
+        ok.dataset.allocSubmit = "1"
+        ok.dataset.btnRole = "primary"
+        const toggle = el("button", "core-alloc-toggle pay-sheet-toggle", "▴")
+        toggle.dataset.allocToggle = "1"
+        toggle.setAttribute("aria-label", "広げる")
+        actions.append(ok, toggle)
+        bar.append(info, actions)
+        sheet.append(bar)
+        host.append(sheet)
+        return
+    }
     const sheet = el("div", "pay-sheet core-alloc")
     // 「置くコア n / 置く数」。置く数はトラッシュのコアの残り全部
-    const moved = sumOf(alloc)
     const meter = el("div", "pay-meter")
-    const toggle = el("button", "core-alloc-toggle", open ? "▾ たたむ" : "▴ 広げる")
+    const toggle = el("button", "core-alloc-toggle", "▾ たたむ")
     toggle.dataset.allocToggle = "1"
     meter.append(el("span", "pay-stage-title", `置くコア ${moved} / ${d.remaining}`), el("span", "pay-boxes", "■".repeat(moved) + "□".repeat(Math.max(d.remaining - moved, 0))), toggle)
     sheet.append(meter)

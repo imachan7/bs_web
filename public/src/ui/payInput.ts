@@ -7,7 +7,7 @@ import { flashHandSummonKind, flashSummonPayableInstanceIds, placedCoresForSummo
 import { soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { view, ui, send, rerender } from "../main"
 import { magicRequiresSoulCore, sendPlay } from "./play"
-import { assignPayStageCore, initStagedPay } from "./payStages"
+import { assignPayStageCore, fillReserve, initStagedPay } from "./payStages"
 
 // コアの支払い方式はブラウザごとに覚える。保存できない環境（プライベートモード等）では毎回「自動」に戻る
 export const PAY_MODE_KEY = "bs_pay_mode"
@@ -260,11 +260,9 @@ export function startChoicePaying(cardIndex: number): boolean {
         millPay: 0,
         shinsokuAssistInstanceIds: [],
     }
-    initStagedPay(view, ui.paying)
-    if (requiresSoulCore && soulLoc?.zone === "reserve" && need >= 1) {
-        ui.paying.useSoulCore = true
-        ui.paying.costReserve = Math.min(player.reserve - 1, Math.max(0, need - 1))
-    }
+    initStagedPay(view, ui.paying, { empty: true })
+    if (requiresSoulCore && soulLoc?.zone === "reserve" && need >= 1) ui.paying.useSoulCore = true
+    fillReserve(view, ui.paying)
     rerender()
     return true
 }

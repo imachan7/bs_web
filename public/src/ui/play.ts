@@ -210,14 +210,11 @@ export function startTrashSummon(trashIndex: number): void {
         millPay: 0,
         shinsokuAssistInstanceIds: [],
     }
-    initStagedPay(view, ui.paying, { forceCostStage: true, levelChoosable: true })
+    initStagedPay(view, ui.paying, { forceCostStage: true, levelChoosable: true, empty: true })
     const needs = payingStageNeeds(view, ui.paying)
     const soulInReserve = view.players[view.you].soulCore?.zone === "reserve"
-    if (soulInReserve && needs.cost >= 1) {
-        ui.paying.useSoulCore = true
-        const normalRes = view.players[view.you].reserve - 1
-        ui.paying.costReserve = Math.min(normalRes, Math.max(0, needs.cost - 1))
-    }
+    if (soulInReserve && needs.cost >= 1) ui.paying.useSoulCore = true
+    fillReserve(view, ui.paying)
     rerender()
 }
 

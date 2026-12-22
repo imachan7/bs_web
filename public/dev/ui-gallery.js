@@ -326,7 +326,7 @@ const SCENES = [
   { id: "lv", name: "4 召喚の支払い①（コスト）", board: lvBoard, run: async (c) => { await play(c, GRIP, "召喚"); await waitSel(c.A, "#choice-options .pay-sheet") } },
   { id: "lvres", name: "4b リザーブで足りる召喚（②から・置く数は取った数）", board: lvResBoard, run: async (c) => { await play(c, GRIP, "召喚"); await waitSel(c.A, "#choice-options .pay-sheet"); await press(c.A, "＋") } },
   // 2段の支払いシート：リザーブ1個＋場から1個でコストを払い、「次へ」で②（置くコア）へ進む
-  { id: "pay", name: "5 召喚の支払い②（リザーブ＋場から→次へ）", board: lvBoard, run: async (c) => { await play(c, GRIP, "召喚"); await press(c.A, "＋"); c.A.querySelector("#my-spirits .card").click(); await sleep(300); await press(c.A, "次へ") } },
+  { id: "pay", name: "5 召喚の支払い②（リザーブ＋場から→次へ）", board: lvBoard, run: async (c) => { await play(c, GRIP, "召喚"); if (!isMobile(c)) await pressOpt(c.A, "＋"); c.A.querySelector("#my-spirits .card").click(); await sleep(300); await press(c.A, "次へ") } },
   { id: "lampStep", name: "6 効果配置の支払い（②置くコア）", board: lampBoard, run: lampToPay },
   { id: "lampPay", name: "7 6 で場から2個取った（置く数が増える）", board: lampBoard, run: async (c) => { await lampToPay(c); for (let i = 0; i < 2; i++) { c.A.querySelector("#my-spirits .card").click(); await sleep(300) } } },
   { id: "lampRes", name: "7b 効果配置でリザーブが残っている（＋で置く数が増える）", board: lampResBoard, run: async (c) => { await lampToPay(c); await press(c.A, "＋", 500) } },
@@ -4927,6 +4927,43 @@ const SCENES = [
       await waitSel(c.A, "#choice-options .pay-sheet")
       const line = [...c.A.querySelectorAll("#choice-options .pay-sheet .pay-reason")].find((x) => vis(x) && x.textContent.includes("を破棄"))
       if (!line) throw new Error("何を破棄するかが支払いの欄に出ていない")
+    },
+  },
+  // 支払いの帯（スマホ）：場2段＋ネクサス3枚すべてが帯に隠れず elementFromPoint で押せることと、帯の高さ64px以内・ボタン44px以上を検査
+  {
+    id: "payBarFieldClear", name: "22e 支払いの帯（場2段＋ネクサス3枚が1枚も隠れない）",
+    board: () => ({
+      me: base({
+        reserve: 0,
+        hand: [GRIP],
+        field: {
+          spirits: spirits(8, 0, 2),
+          nexuses: [{ cardId: NEXUS, cores: 2 }, { cardId: NEXUS, cores: 2 }, { cardId: NEXUS, cores: 2 }],
+        },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await play(c, GRIP, "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      if (!isMobile(c)) return
+      const box = c.A.querySelector("#choice-options")
+      if (!box?.querySelector(".pay-sheet.pay-folded")) throw new Error("場コア不足なのに帯で開いていない")
+      const h = Math.round(box.getBoundingClientRect().height)
+      if (h > 64) throw new Error(`帯の高さが64px超（${h}px）`)
+      for (const b of box.querySelectorAll(".pay-bar-actions > button")) {
+        const bh = Math.round(b.getBoundingClientRect().height)
+        if (bh < 44) throw new Error(`帯のボタン高さ不足（${bh}px）`)
+      }
+      const cards = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
+      if (cards.length < 11) throw new Error(`場のカード枚数不足（${cards.length}）`)
+      const blocked = []
+      for (const card of cards) {
+        const r = card.getBoundingClientRect()
+        const hit = c.A.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        if (!hit || !card.contains(hit)) blocked.push(`${card.parentElement?.id}:${card.dataset.cardId}(hit=${hit?.id || hit?.className || "none"})`)
+      }
+      if (blocked.length > 0) throw new Error(`帯に隠れて押せないカードあり: ${blocked.join(", ")}`)
     },
   },
 ]

@@ -3,10 +3,12 @@
 // サーバーへ送る形（assigned の合計＝paySources）は変えない。リザーブの取り分はサーバーが残りから取るので送らない
 import type { CardInstance, GameView } from "../../../server/src/type"
 import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, isSoulSokuSummon, minLevelCores, summonLevelCostBonus, summonMinCores } from "../../../shared/rules"
+import { payAssistCandidates } from "../../../shared/rules/activation"
+import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { master } from "../renderer"
 import type { UiState } from "../renderer"
-import { payableFieldCores, payingBlockFieldSatisfied, payingCardId, payingMillDeckCountAffordable, payingMillDeckMax, payingOppReserveMax, payingSoulCoreError, payingStageFilled, payingStageNeeds, paySourceSplitOf, type PayingState } from "./paying"
+import { payableFieldCores, payingBlockFieldSatisfied, payingCardId, payingMillDeckCountAffordable, payingMillDeckMax, payingOppReserveMax, payingShinsokuAssistCandidates, payingSoulCoreError, payingStageFilled, payingStageNeeds, paySourceSplitOf, type PayingState } from "./paying"
 
 // 本体（main.ts）の状態と操作は起動時に受け取る。ここから main.ts や payInput.ts を読み込むと、
 // renderer 経由でブラウザの無い smoke に通信の初期化まで入って落ちる
@@ -260,6 +262,11 @@ export function fillReserve(v: GameView, pay: PayingState): void {
     pay.assigned = {}
     pay.costReserve = r1
     pay.placeReserve = Math.min(placeT, pool - r1)
+    // リザーブだけでは足りず場のコアが要るときは、スマホでは最初から細い帯（たたんだ形）で開いて場を押せるようにする
+    if (pay.folded === undefined) {
+        const short = payingStageFilled(pay, "cost") < needs.cost || payingStageFilled(pay, "place") < needs.place || !payingBlockFieldSatisfied(pay)
+        if (short) pay.folded = true
+    }
 }
 
 // ブレイヴを残す（BRAVE.md §6.3）・分離（§6.4）の置くコアも、召喚と同じ支払いの画面で払う（コストが無いので②だけ）。
@@ -768,10 +775,66 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
     const mobile = window.innerWidth <= 768
     const open = pay.folded !== true || !mobile
     const sheet = div(open ? "pay-sheet" : "pay-sheet pay-folded")
+    const soulErr = payingSoulCoreError(v, pay)
+    const follows = placeFollowsSources(v, pay)
+    const placeText = follows && placeFilled >= needs.place
+        ? `置くコア ${placeFilled}（Lv${levelFor(v, pay, placeFilled)}）`
+        : `置くコア ${placeFilled}／${needs.place}`
+    const ok = filled === need && soulErr === null && payingBlockFieldSatisfied(pay)
+    const allOk = costFilled === needs.cost && placeFilled === needs.place && soulErr === null && payingBlockFieldSatisfied(pay)
+
+    // スマホでたたんだときは1行の帯（左に数と短い不足理由、右に主ボタンと▴）。ソウルコア案内・補助ボタンは出さない
+    if (!open) {
+        const bar = div("pay-bar")
+        const info = div("pay-bar-info")
+        const counts = div("pay-bar-counts")
+        if (hasCostStage || !hasPlaceStage) {
+            const c = document.createElement("span")
+            c.className = stage === "cost" ? "pay-bar-count active" : "pay-bar-count sub"
+            c.textContent = `支払い ${costFilled}／${needs.cost}`
+            counts.append(c)
+        }
+        if (hasPlaceStage) {
+            const p = document.createElement("span")
+            p.className = stage === "place" ? "pay-bar-count active" : "pay-bar-count sub"
+            p.textContent = placeText
+            counts.append(p)
+        }
+        info.append(counts)
+        let noteText: string | null = null
+        if (soulErr !== null) {
+            noteText = soulErr
+        } else if (!payingBlockFieldSatisfied(pay)) {
+            const fLack = (pay.forBlock?.fieldNeed ?? 0) - (sum(pay.assigned) + (pay.soulPayInstanceId !== undefined ? 1 : 0))
+            noteText = `あと${fLack}個：場のカードを押す`
+        } else if (stage === "cost") {
+            if (costFilled < needs.cost) noteText = `あと${needs.cost - costFilled}個：場のカードを押す`
+            else if (costFilled > needs.cost) noteText = `${costFilled - needs.cost}個多い`
+        } else {
+            if (placeFilled < needs.place) noteText = `あと${needs.place - placeFilled}個：場のカードを押す`
+            else if (placeFilled > needs.place) noteText = `${placeFilled - needs.place}個多い`
+            else if (costFilled < needs.cost) noteText = `支払いあと${needs.cost - costFilled}個`
+            else if (costFilled > needs.cost) noteText = `支払い${costFilled - needs.cost}個多い`
+        }
+        if (noteText !== null) info.append(div("pay-bar-note", noteText))
+        const actions = div("pay-bar-actions")
+        if (stage === "cost" && hasPlaceStage) {
+            actions.append(btn("次へ", "next", { disabled: !ok, role: "primary" }))
+        } else {
+            actions.append(btn(verb, "submit", { disabled: !allOk, role: "primary" }))
+        }
+        const expand = btn("▴", "toggle")
+        expand.className = "pay-sheet-toggle"
+        expand.setAttribute("aria-label", "広げる")
+        actions.append(expand)
+        bar.append(info, actions)
+        sheet.append(bar)
+        host.append(sheet)
+        return
+    }
 
     // §8.4：自動支払いではソウルコアを使わないことを明示し、通常コアだけでは足りないがソウルコアで払える盤面では注意を出して手動選択へ誘う
     const soulSlot = div("pay-soul-slot")
-    const soulErr = payingSoulCoreError(v, pay)
     const pSoul = v.players[v.you].soulCore
     const normalTotal = reservePool(v) + fieldInsts(v).reduce((a, i) => a + usableOn(v, pay, i), 0)
     const soulCanHelp =
@@ -798,7 +861,6 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
 
     // 上部のサマリー：「支払い X／コスト」（召喚など置くコアが必要なときは「置くコア Y／N」も並べる）
     const summary = div("pay-summary")
-    const follows = placeFollowsSources(v, pay)
     const toggle = btn(open ? "▾ たたむ" : "▴ 広げる", "toggle")
     toggle.className = "pay-sheet-toggle"
     let togglePlaced = false
@@ -818,9 +880,6 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
         addMeter(`支払い ${costFilled}／${needs.cost}`, stage === "cost")
     }
     if (hasPlaceStage) {
-        const placeText = follows && placeFilled >= needs.place
-            ? `置くコア ${placeFilled}（Lv${levelFor(v, pay, placeFilled)}）`
-            : `置くコア ${placeFilled}／${needs.place}`
         addMeter(placeText, stage === "place")
     }
     sheet.append(summary)
@@ -911,6 +970,48 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
         const discardNames = (pay.extraDiscardHandIndices ?? []).flatMap((i) => v.players[v.you].hand?.[i] ?? []).map((id) => master(id).name)
         if (discardNames.length > 0) sheet.append(div("pay-hint pay-reason", `追加コスト：${discardNames.join("・")}を破棄`))
 
+        // スマホのみ：【神速】疲労肩代わり（data-shinsokuassist）と破壊払い（data-payoff）を広げた支払い欄の中に出す（#targeting-info には出さない）
+        if (mobile && stage === "cost") {
+            const shinsokuCandidates = payingShinsokuAssistCandidates(v, pay)
+            const payingCardIdNow = payingCardId(v, pay)
+            const payOffOptions = payingCardIdNow === undefined ? [] : summonPayOffOptions(v, v.you, payingCardIdNow)
+            if (shinsokuCandidates.length > 0 || payOffOptions.length > 0) {
+                const assistList = div("pay-assist-list")
+                const p = v.players[v.you]
+                if (shinsokuCandidates.length > 0) {
+                    const exactIds = new Set(
+                        payingCardIdNow === undefined
+                            ? []
+                            : payAssistCandidates(v, v.you, { cardId: payingCardIdNow, flash: v.isFlashTiming })
+                                  .filter((x) => x.exactPerCost === true)
+                                  .map((x) => x.instanceId),
+                    )
+                    for (const c of shinsokuCandidates) {
+                        const inst = fieldInsts(v).find((s) => s.instanceId === c.instanceId)
+                        const name = inst ? master(inst.cardId).name : c.instanceId
+                        const on = (pay.shinsokuAssistInstanceIds ?? []).includes(c.instanceId)
+                        const over = !on && exactIds.has(c.instanceId) && needs.cost <= 0
+                        const b = document.createElement("button")
+                        b.dataset.shinsokuassist = c.instanceId
+                        b.disabled = over
+                        b.textContent = `${on ? "☑" : "☐"} ${name}を疲労させてコスト${c.discount}までを肩代わり`
+                        assistList.append(b)
+                    }
+                }
+                for (const o of payOffOptions) {
+                    const inst = [...battlers(p), ...p.field.combinedBraves].find((s) => s.instanceId === o.targetInstanceId)
+                    const name = inst ? master(inst.cardId).name : o.targetInstanceId
+                    const on = pay.payOffInstanceId === o.targetInstanceId
+                    const what = o.treatAs === "fullReduction" ? "軽減をすべて満たしたものとして扱う" : "そのコストぶん支払ったものとして扱う"
+                    const b = document.createElement("button")
+                    b.dataset.payoff = o.targetInstanceId
+                    b.textContent = `${on ? "☑" : "☐"} ${name}を${o.payBy === "exhaust" ? "疲労させて" : "破壊して"}${what}`
+                    assistList.append(b)
+                }
+                sheet.append(assistList)
+            }
+        }
+
         const reasons: string[] = []
         if (stage === "cost") {
             if (costFilled < needs.cost) reasons.push(`支払い：あと ${needs.cost - costFilled} 個`)
@@ -942,8 +1043,6 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
             subNav.append(btn("やめる", "cancel", { role: "ghost" }))
         }
     }
-    const ok = filled === need && soulErr === null && payingBlockFieldSatisfied(pay)
-    const allOk = costFilled === needs.cost && placeFilled === needs.place && soulErr === null && payingBlockFieldSatisfied(pay)
     if (mobile) {
         // スマホ（#962）：上の行に補助操作を横並び、下の行に決定（主ボタン）を全幅1つ。たたんだ間は主ボタンだけ
         if (open) {
