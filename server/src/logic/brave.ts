@@ -48,7 +48,7 @@ import {
 } from "./EffectModules"
 import { randomId } from "../../../shared/randomId"
 import { removeFromField } from "./leaveField"
-import { transferSoulCorePointer } from "./soulCore"
+import { normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, transferSoulCorePointer } from "./soulCore"
 
 // **合体処理の唯一の入口。** ブレイヴの実体を field.combinedBraves へ入れ、
 // ホストが braveRefs で参照する（参照方式。§2.3）。かつては GameEngine.ts の
@@ -408,7 +408,21 @@ export function returnCombinedBraveToDeckTop(state: GameState, ownerPid: PlayerI
     emitEvent(state, { type: "returnToDeck", pid: ownerPid, cardName: name, position: "top" })
 }
 
-// メインステップの任意分離（§6.4）。**効果による分離（detachBraveByEffect）とは別の手順**で、// メインステップの任意分離（§6.4）。**効果による分離（detachBraveByEffect）とは別の手順**で、
+// ブレイヴに置くコアをリザーブから引き、[ソウルコア]もブレイヴ上へ移す必要があるかを返す。
+// 通常コアで足りなければ自動で[ソウルコア]も含める（明示の支払い指定があるときはその指定に従う）
+function takeBraveReserveCores(
+    player: GameState["players"][PlayerId],
+    fromReserve: number,
+    opts?: { auto?: boolean; placeSoulFromReserve?: boolean; soulFromField?: boolean },
+): boolean {
+    const soulFromField = opts?.soulFromField === true
+    const autoNeedSoul = opts?.auto === true && normalReserveOf(player) < fromReserve
+    const placeSoul = (opts?.placeSoulFromReserve === true || soulFromField || autoNeedSoul) && (fromReserve >= 1 || soulFromField) && soulCoreInReserve(player)
+    player.reserve -= fromReserve - (placeSoul && !soulFromField ? 1 : 0)
+    return placeSoul
+}
+
+// メインステップの任意分離（§6.4）。**効果による分離（detachBraveByEffect）とは別の手順**で、
 // スピリット状態のLv1維持コスト以上のコアを置く必要がある。支払い可否は
 // RuleValidator.validateDetachBrave が済ませている前提で、ここは実際にコアを動かすだけ。
 // 支払いは召喚と同じ payCost に通す（フィールドのコアを使ったときの消滅処理まで共通になる）
@@ -419,6 +433,7 @@ export function detachBraveVoluntary(
     brave: CardInstance,
     paySources?: PaySource[],
     hostOnly = false,
+    placeSoulCoreFromReserve?: boolean,
 ): void {
     const player = state.players[pid]
     // 異魔神の左右合体で片方だけ外すときは、残りと合体したままなので参照を1本切るだけ（§11.6）
@@ -432,9 +447,15 @@ export function detachBraveVoluntary(
     const need = braveKeepCores(brave)
     // コストは0・置くコアが need。payCost の戻り値は「フィールドのコアから置くコアへ回った数」
     const placedFromField = payCost(state, pid, 0, paySources, need)
-    player.reserve -= need - placedFromField
+    const soulFromField = paySources?.some((s) => s.soulCoreToMaintain === true) === true
+    const placeSoul = takeBraveReserveCores(player, need - placedFromField, {
+        auto: paySources === undefined && placeSoulCoreFromReserve === undefined,
+        placeSoulFromReserve: placeSoulCoreFromReserve === true,
+        soulFromField,
+    })
     detachBraveByEffect(state, pid, host, brave)
     brave.cores = need
+    if (placeSoul) placeSoulCoreOnSummoned(player, brave)
     refreshLevelAsOverrides(state)
 }
 
@@ -573,8 +594,9 @@ export function flushBraveKeeps(state: GameState): void {
             keepBrave(state, entry, 0)
             continue
         }
-        player.reserve -= need
+        const placeSoul = takeBraveReserveCores(player, need, { auto: true })
         keepBrave(state, entry, need)
+        if (placeSoul) placeSoulCoreOnSummoned(player, entry.brave)
     }
     if ((state.pendingBraveKeeps?.length ?? 0) === 0) delete state.pendingBraveKeeps
 }
@@ -660,6 +682,7 @@ export function applyBraveKeep(
     state: GameState,
     info: { pid: PlayerId; instanceId: string; need: number },
     paySources?: PaySource[],
+    placeSoulCoreFromReserve?: boolean,
 ): void {
     const entry = takeBraveKeep(state, info.instanceId)
     if (!entry) return
@@ -671,10 +694,17 @@ export function applyBraveKeep(
     }
     // 支払い元の指定が無くリザーブが足りないとき（AI・自動応答）は、フィールドのコアから自動で補う。
     // 確認を出す時点で払えることは flushBraveKeeps が確かめてあるので、ここで不足することはない
-    const sources = paySources ?? autoPaySources(state, info.pid, info.need)
+    const sources = paySources ?? (placeSoulCoreFromReserve === undefined ? autoPaySources(state, info.pid, info.need) : [])
+    const player = state.players[info.pid]
     const placedFromField = payCost(state, info.pid, 0, sources, info.need)
-    state.players[info.pid].reserve -= info.need - placedFromField
+    const soulFromField = sources.some((s) => s.soulCoreToMaintain === true)
+    const placeSoul = takeBraveReserveCores(player, info.need - placedFromField, {
+        auto: paySources === undefined && placeSoulCoreFromReserve === undefined,
+        placeSoulFromReserve: placeSoulCoreFromReserve === true,
+        soulFromField,
+    })
     keepBrave(state, entry, info.need)
+    if (placeSoul) placeSoulCoreOnSummoned(player, entry.brave)
 }
 
 // リザーブで足りない分をフィールドのコアから自動で拾う（維持コアを割らない余剰コアを優先する）。

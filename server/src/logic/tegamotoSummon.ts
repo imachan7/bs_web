@@ -5,6 +5,7 @@ import type { GameAction, GameState, PlayerId } from "../type"
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { doSummon } from "./GameEngine"
 import type { SummonPreludeResolution } from "./summonPrelude"
+import { noteHandleActionEntry } from "./GameState"
 
 export function doSummonFromTegamoto(state: GameState, pid: PlayerId, action: Extract<GameAction, { type: "summon" }>, preludeResolution?: SummonPreludeResolution): string | null {
     const player = state.players[pid]
@@ -15,11 +16,13 @@ export function doSummonFromTegamoto(state: GameState, pid: PlayerId, action: Ex
     // 召喚コスト計算（Q6047・Q6050：自身の手元シンボルも軽減に使う）の間は手元に残したままにし、
     // doSummon がカードを移動する時点で手元からも抜く
     player.hand.push(cardId)
-    const error = doSummon(state, pid, player.hand.length - 1, action.paySources, action.level, action.substituteInstanceId, action.discardHandIndices, action.braveTargetInstanceId, action.altSummonNexusInstanceIds, action.shinsokuAssistInstanceIds, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.sokuFreeChoice, action.extraDiscardHandIndices, action.payOffInstanceId, true, action.cores, action.millDeckCount, action.handIndex, action.oppReserveCores, action.useOptionalCost, action.mode, action.conditionExhaustSourceId, action, action.preludeTargets, preludeResolution)
+    const source = { index: action.handIndex, taken: false }
+    const error = doSummon(state, pid, player.hand.length - 1, action.paySources, action.level, action.substituteInstanceId, action.discardHandIndices, action.braveTargetInstanceId, action.altSummonNexusInstanceIds, action.shinsokuAssistInstanceIds, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.sokuFreeChoice, action.extraDiscardHandIndices, action.payOffInstanceId, true, action.cores, action.millDeckCount, source, action.oppReserveCores, action.useOptionalCost, action.mode, action.conditionExhaustSourceId, action, action.preludeTargets, preludeResolution)
     const asking = error === null ? state.pendingChoice?.sokuFreeChoice : undefined
-    const stayedInHand = error === null && asking === undefined && player.hand[player.hand.length - 1] === cardId
-    if (error !== null || asking !== undefined || stayedInHand) {
+    // 召喚が始まらなかった（拒否・確認待ち）ときだけ写しを消す。手札の最後のカード名で見分けると、手札に同じカードがあるとき本物を消す
+    if (!source.taken) {
         player.hand.pop()
+        noteHandleActionEntry(state) // 写しを消すのは中断後の盤面の変化に数えない
         if (asking) {
             asking.handIndex = action.handIndex
             asking.fromTegamoto = true

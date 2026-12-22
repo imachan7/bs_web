@@ -6,6 +6,7 @@
 // （クライアントUIが共有層の activatableAbility を通してボタンを出すのと同じ考え方）。
 //
 // ここは「合法かどうか」だけを見る。どれを選ぶかは evaluate.ts が決める。
+import { validateAwaken } from "../logic/keywords/awaken"
 import { ifCondMet } from "../logic/ifCond"
 import { summonModesFor } from "../../../shared/rules/summonModes"
 import { kourinCheck, kourinWouldDeplete } from "../../../shared/rules/kourin"
@@ -27,7 +28,6 @@ import { isMagicCard } from "../../../shared/rules"
 import {
     validateActivateAbility,
     validateAttack,
-    validateAwaken,
     validateBlock,
     validateCastMagic,
     validateCombineBrave,

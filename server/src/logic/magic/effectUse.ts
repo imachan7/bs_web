@@ -27,7 +27,7 @@ export function effectMagicUseDenial(state: GameState, pid: PlayerId, card: Card
 // resolveMagic の eventTargetInstanceId（第10引数）として渡す。targetInstanceId（第5引数）には混ぜない：
 // 混ぜると全カウンターマジックの解決に「既に選ばれた対象」として入り、対象を選ぶ効果が聞かずに
 // 空振りする（BS29-076 バインディングツリー）。target:"event" だけが withEventTarget 経由で読む
-export function useMagicByEffect(state: GameState, pid: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter", paidCost: boolean, usedVia?: "majutsu", inUse = false, hitCardId?: string, ultimateInstanceId?: string, fromHand = false, magicEntries?: MagicEntryDef[]): void {
+export function useMagicByEffect(state: GameState, pid: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter", paidCost: boolean, usedVia?: "majutsu", inUse = false, hitCardId?: string, ultimateInstanceId?: string, fromHand = false, magicEntries?: MagicEntryDef[], paidWithSoulCore = false): void {
     // 使用を決めた時点の効果エントリを捕捉する（BS32-X05-1）。同じタイミングに自身と付与の
     // 両方があるときは、記録・解決の前にどちらで使うかを聞く（#1213）
     if (magicEntries === undefined) {
@@ -53,7 +53,7 @@ export function useMagicByEffect(state: GameState, pid: PlayerId, cardId: string
     // マジックミラー用の記録（解決中に書き換わっていれば＝使ったカード自身がマジックミラーなら上書きしない）
     const before = state.lastMagicCast
     state.keishoExcludedCardIds = []
-    resolveMagic(state, pid, cardId, timing, undefined, paidCost, usedVia, hitCardId, true, ultimateInstanceId, undefined, false, fromHand, magicUseId, magicEntries)
+    resolveMagic(state, pid, cardId, timing, undefined, paidCost, usedVia, hitCardId, true, ultimateInstanceId, undefined, paidWithSoulCore, fromHand, magicUseId, magicEntries)
     if (state.lastMagicCast === before) state.lastMagicCast = { pid, cardId, timing: timing === "triggerCounter" ? "flash" : timing }
     finishMagicUseOrDefer(state, magicUseId)
 }
@@ -64,5 +64,5 @@ export const useMagicCardHandler: ActionHandler<"useMagicCard"> = (ctx, action) 
         resolveMagicBurstEffect(ctx.state, ctx.owner, action.cardId)
         return
     }
-    useMagicByEffect(ctx.state, ctx.owner, action.cardId, action.timing, action.paidCost, action.usedVia, action.inUse === true, action.hitCardId, action.ultimateInstanceId, action.fromHand === true, action.magicEntries)
+    useMagicByEffect(ctx.state, ctx.owner, action.cardId, action.timing, action.paidCost, action.usedVia, action.inUse === true, action.hitCardId, action.ultimateInstanceId, action.fromHand === true, action.magicEntries, ctx.paidWithSoulCore === true)
 }

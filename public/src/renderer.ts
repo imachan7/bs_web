@@ -31,6 +31,7 @@ import {
     isUntargetableByOpponent,
     activatableAbility as sharedActivatableAbility,
     activatableAbilities as sharedActivatableAbilities,
+    AWAKEN_FROM_RESERVE,
     canAwaken as sharedCanAwaken, canAwakenFromReserve,
     directAttackFilter,
     instHasColor,
@@ -188,6 +189,8 @@ export interface UiState {
     targeting: { handIndex: number; side: TargetSide } | null
     // 覚醒モード：コアの移動先（覚醒持ちスピリット）の instanceId
     awakenTarget: string | null
+    // 覚醒で移動元に[ソウルコア]と通常コアの両方があるとき、どちらを動かすかを選ぶ待ち
+    awakenSoulPick: { instanceId: string; fromInstanceId: string } | null
     paying: PayingState | null
     // 指定アタックモード：対象選択中のアタッカーと、選べる相手の条件
     directedAttack: { attackerInstanceId: string; filter: DirectAttackFilter } | null
@@ -196,6 +199,8 @@ export interface UiState {
     // candidateIndices/selected はどちらも自分の trashCards 内インデックス
     exReductionSelect: { handIndex: number; fromTegamoto?: true; cardId: string; targetInstanceId?: string; phase: "ask" | "select"; groups: ExReductionGroup[] } | null // 《継召》の「する／しない」→ 対象選択（同一カードはグループまとめ）
     // 《ソウルマジック》（kind:"soulCoreOnlyCast"）の選択モード:「自分の◯シンボルがあれば[ソウルコア]だけで使用できる」
+    // 召喚の追加コスト（summonExtraDiscard）で破棄する手札を選ぶ段。選び終えると resume で支払いへ進む
+    extraDiscardPick: { handIndex: number; fromTegamoto?: true; cardId: string; eligible: number[]; count: number; picked: number[]; resume: (picked: number[]) => void } | null
     soulCoreOnlySelect: { handIndex: number; fromTegamoto?: true; cardId: string; targetInstanceId?: string } | null
     // 起動能力が複数発動可能な合体スピリットで「起動」を押したときの選択モード（#772）。
     // 対象はホストの instanceId。候補は表示のたびに activatableAbilities で引き直す
@@ -924,14 +929,15 @@ export function render(view: GameView, ui: UiState): void {
         "btn-take-life",
         canDefend && !view.battle?.blockerInstanceId && !pendingChoiceActive && blockObligationReason(view, view.you) === null,
     )
-    show("btn-pass", inFlash && !pendingChoiceActive)
     const anyMode =
-        ui.targeting !== null || ui.awakenTarget !== null || ui.paying !== null || ui.directedAttack !== null || ui.battleSwapSummon !== null || ui.braveSummonSelect !== null || ui.altSummonSelect !== null || ui.combineBrave !== null || ui.kourinSelect !== null || ui.exReductionSelect !== null || ui.soulCoreOnlySelect !== null || ui.magicConfirm !== null || ui.soulSwapSelect !== null || ui.burstResetConfirm !== null || ui.abilitySelect !== null
+        ui.targeting !== null || ui.awakenTarget !== null || ui.awakenSoulPick !== null || ui.paying !== null || ui.directedAttack !== null || ui.battleSwapSummon !== null || ui.braveSummonSelect !== null || ui.altSummonSelect !== null || ui.combineBrave !== null || ui.kourinSelect !== null || ui.exReductionSelect !== null || ui.soulCoreOnlySelect !== null || ui.extraDiscardPick !== null || ui.magicConfirm !== null || ui.soulSwapSelect !== null || ui.burstResetConfirm !== null || ui.abilitySelect !== null
+    // 画面側の選択の途中は出さない（選ぶボタンの隣に並び、押し間違えると優先権を失う）
+    show("btn-pass", inFlash && !pendingChoiceActive && !anyMode)
     // 効果による召喚・配置の支払いのシートでは「対象選択をやめる」を出さない（押しても置く数の選択に戻るだけで、「召喚しない」と紛らわしい。#745）。
     // ui.burstResetConfirm（「いいえ」）・ui.abilitySelect（「やめる」）・ui.magicConfirm（「やめる」）も選択肢の中に断るボタンがあるため二重に出さない
     const inEffectSummonSheet = effectSummonSheet(view, ui.paying)
     const inPaySheet = ui.paying?.step !== undefined
-    const hasInlineCancel = inEffectSummonSheet || inPaySheet || ui.burstResetConfirm !== null || ui.abilitySelect !== null || ui.magicConfirm !== null
+    const hasInlineCancel = inEffectSummonSheet || inPaySheet || ui.burstResetConfirm !== null || ui.abilitySelect !== null || ui.magicConfirm !== null || ui.awakenSoulPick !== null
     show("btn-cancel-target", anyMode && !hasInlineCancel)
     $("btn-cancel-target").textContent =
         ui.combineBrave !== null
@@ -1311,6 +1317,19 @@ export function render(view: GameView, ui: UiState): void {
         no.textContent = "いいえ"
         choiceOptionsEl.append(yes, no)
         show("choice-options", true)
+    } else if (ui.awakenSoulPick) {
+        const normalBtn = document.createElement("button")
+        normalBtn.dataset.awakenSoul = "normal"
+        normalBtn.textContent = "通常コアを動かす"
+        const soulBtn = document.createElement("button")
+        soulBtn.dataset.awakenSoul = "soul"
+        soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]"> [ソウルコア]を動かす`
+        const cancelBtn = document.createElement("button")
+        cancelBtn.dataset.awakenSoul = "cancel"
+        cancelBtn.dataset.btnRole = "ghost"
+        cancelBtn.textContent = "やめる"
+        choiceOptionsEl.append(normalBtn, soulBtn, cancelBtn)
+        show("choice-options", true)
     } else {
         show("choice-options", false)
     }
@@ -1355,12 +1374,7 @@ export function render(view: GameView, ui: UiState): void {
         // リザーブの[ソウルコア]をコスト支払いに使うかの選択（2026-10-05 ユーザー確認: 支払いでプレイヤーが選ぶ）。
         // 置くコアだけの支払い（ブレイヴを残す/分離）と選択待ちの解決では出さない
         const soulInReserve = view.players[view.you].soulCore?.zone === "reserve"
-        const soulApplies =
-            !staged &&
-            soulInReserve &&
-            ui.paying.forBraveKeep === undefined &&
-            ui.paying.forDetachBraveInstanceId === undefined &&
-            ui.paying.forChoiceCardIndex === undefined
+        const soulApplies = !staged && soulInReserve
         if (soulApplies) {
             const useCost = ui.paying.useSoulCore === true
             const useMaintain = ui.paying.placeSoulCore === true
@@ -1386,8 +1400,9 @@ export function render(view: GameView, ui: UiState): void {
                 $("targeting-info").innerHTML += `<br>` + noneBtn + costBtn + maintainBtn
             }
         }
-        // kind:"payAssistByExhaust"（BS16-021）：【神速】召喚のとき、疲労させて肩代わりする候補があれば選ばせる
-        const shinsokuCandidates = costExtras ? payingShinsokuAssistCandidates(view, ui.paying) : []
+        // kind:"payAssistByExhaust"（BS16-021）：【神速】召喚のとき、疲労させて肩代わりする候補があれば選ばせる（スマホのシート表示中は支払い欄の中に出す）
+        const showAssistInInfo = !staged || window.innerWidth > 768
+        const shinsokuCandidates = costExtras && showAssistInInfo ? payingShinsokuAssistCandidates(view, ui.paying) : []
         if (shinsokuCandidates.length > 0) {
             const remainCost = payingStageNeeds(view, ui.paying).cost
             const assistCard = payingCardId(view, ui.paying)
@@ -1411,7 +1426,7 @@ export function render(view: GameView, ui: UiState): void {
         }
         // kind:"summonPayOff"：破壊して召喚コストを払ったものとして扱える個体があれば選ばせる
         const payingCardIdNow = payingCardId(view, ui.paying)
-        const payOffOptions = payingCardIdNow === undefined || !costExtras ? [] : summonPayOffOptions(view, view.you, payingCardIdNow)
+        const payOffOptions = payingCardIdNow === undefined || !costExtras || !showAssistInInfo ? [] : summonPayOffOptions(view, view.you, payingCardIdNow)
         if (payOffOptions.length > 0) {
             const p = view.players[view.you]
             const buttons = payOffOptions
@@ -1441,6 +1456,19 @@ export function render(view: GameView, ui: UiState): void {
         $("targeting-info").textContent = fromReserve
             ? `${head}：コアの移動元にする自分のスピリットまたはリザーブを選んでください`
             : `${head}：コアの移動元にする自分のスピリットを選んでください`
+    } else if (ui.extraDiscardPick !== null) {
+        const { count, picked, cardId } = ui.extraDiscardPick
+        $("targeting-info").textContent = `${master(cardId).name}の召喚：追加コストで破棄する手札を選んでください${count > 1 ? `（${picked.length}/${count}枚）` : ""}`
+    } else if (ui.awakenSoulPick !== null) {
+        const awakenInst = view.players[view.you].field.spirits.find((s) => s.instanceId === ui.awakenSoulPick!.instanceId)
+        const awakenName = awakenInst ? master(awakenInst.cardId).name : ""
+        const fromName = ui.awakenSoulPick.fromInstanceId === AWAKEN_FROM_RESERVE
+            ? "リザーブ"
+            : (() => {
+                const src = view.players[view.you].field.spirits.find((s) => s.instanceId === ui.awakenSoulPick!.fromInstanceId)
+                return src ? master(src.cardId).name : "スピリット"
+            })()
+        $("targeting-info").textContent = `${awakenName ? `${awakenName}の【覚醒】` : "【覚醒】"}：${fromName}から動かすコアを選んでください`
     } else if (ui.directedAttack !== null) {
         $("targeting-info").textContent =
             ui.directedAttack.filter.onlyInstanceIds

@@ -10,7 +10,7 @@
 // 通常モードでは従来どおり即座に投げ直す（挙動を変えない）。
 import { readdirSync } from "node:fs"
 import { join } from "node:path"
-import { noteHarnessError, summary } from "./smoke/helpers"
+import { noteHarnessError, reportMutationAfterSuspend, summary } from "./smoke/helpers"
 
 const INTERACTIVE =
     process.argv.includes("--interactive") || process.env.SMOKE_INTERACTIVE === "1"
@@ -57,6 +57,7 @@ for (const part of selectedParts) {
         if (!INTERACTIVE) throw e
         noteHarnessError(`part${part.n}`, e as Error)
     }
+    reportMutationAfterSuspend(`part${part.n}`)
 }
 
 summary()

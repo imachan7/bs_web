@@ -1091,7 +1091,7 @@ export function fieldCardEl(
             const canSelectSoul =
                 stage !== undefined
                     ? soulCoreSelectableOn(view, ui.paying, inst.instanceId)
-                    : soulOnThis && ui.paying.forDetachBraveInstanceId === undefined && ui.paying.forBraveKeep === undefined && (soulPayHere || soulCoreRemovableOn(view, ui.paying, inst.instanceId))
+                    : soulOnThis && (soulPayHere || soulCoreRemovableOn(view, ui.paying, inst.instanceId))
             if (canSelectSoul) {
                 const soulBtn = document.createElement("button")
                 soulBtn.className = "soul-pay-badge"
@@ -1189,7 +1189,7 @@ export function fieldCardEl(
             const canSelectSoul =
                 stage !== undefined
                     ? soulCoreSelectableOn(view, ui.paying, inst.instanceId)
-                    : soulOnThis && ui.paying.forDetachBraveInstanceId === undefined && ui.paying.forBraveKeep === undefined && (soulPayHere || soulCoreRemovableOn(view, ui.paying, inst.instanceId))
+                    : soulOnThis && (soulPayHere || soulCoreRemovableOn(view, ui.paying, inst.instanceId))
             if (canSelectSoul) {
                 const soulBtn = document.createElement("button")
                 soulBtn.className = "soul-pay-badge"
