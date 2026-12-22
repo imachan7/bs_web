@@ -200,7 +200,7 @@ console.log("=== 5. F43 / XX02-2 動く: Lv2で相手の効果で破壊・バウ
     const ownBlue = put(s, "p1", VANILLA_BLUE, 1)
     s.players.p2.trashCards = Array.from({ length: 20 }, () => VANILLA_RED)
 
-    resolveAction(s, "p2", null, { type: "removeCores", count: 4, targets: 1, to: "reserve" }, xx02.instanceId, ["purple"], "magic")
+    resolveAction(s, "p2", null, { type: "removeCores", from: ["spirit"], count: 4, targets: 1, to: "reserve" }, xx02.instanceId, ["purple"], "magic")
     assert(!s.players.p2.field.spirits.some((x) => x.instanceId === oppRed.instanceId), "相手の効果による消滅でも青以外のスピリットを破壊する（Q5609）")
     assert(s.players.p1.field.spirits.some((x) => x.instanceId === ownBlue.instanceId), "消滅時でも青スピリットは残る")
 }

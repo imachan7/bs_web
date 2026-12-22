@@ -1179,6 +1179,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1
     }
    }
@@ -4099,6 +4100,7 @@
          },
          "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
          }
         }
@@ -4773,6 +4775,7 @@
          },
          "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
          }
         }
@@ -5221,6 +5224,7 @@
          },
          "then": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
          }
         }
@@ -5972,6 +5976,7 @@
     },
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     }
    }
@@ -6379,6 +6384,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["nexus"],
       "side": "own",
       "target": "self",
       "to": "trash",
@@ -7026,6 +7032,7 @@
     "optional": false,
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1,
      "countCounter": {
       "div": [
@@ -7384,6 +7391,7 @@
     },
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     }
    },
@@ -7902,6 +7910,7 @@
        "actions": [
         {
          "type": "lifeCrush",
+         "dest": "reserve",
          "count": 1
         }
        ]

@@ -240,7 +240,7 @@ console.log("=== 15. 1体から取る形は最大の1体で判定（合計では
     put(s, "p1", 2)
     const handBefore = s.players.p1.hand.length
     // 2体とも2個だが、1体から3個は取れない（合計4で通してはいけない）
-    resolveAction(s, "p1", null, { type: "pay", cost: { type: "removeCores", side: "own", to: "trash", count: 3 }, then: { type: "draw", count: 1 } })
+    resolveAction(s, "p1", null, { type: "pay", cost: { type: "removeCores", from: ["spirit"], side: "own", to: "trash", count: 3 }, then: { type: "draw", count: 1 } })
     assert(s.players.p1.hand.length === handBefore, "1体から3個は取れないので払わずドローもしない")
 
     const s2 = game("case15b")
@@ -262,7 +262,7 @@ console.log("=== 16. 下限（聖なる柱状彫刻）の間は、その分を�
     s.players.p1.deck = ["BS01-002"]
     const r = put(s, "p1", 2) // コスト1なので1個までしか取れない
     const hand = s.players.p1.hand.length
-    resolveAction(s, "p1", null, { type: "pay", cost: { type: "removeCores", side: "own", to: "void", count: 2 }, then: { type: "draw", count: 1 } })
+    resolveAction(s, "p1", null, { type: "pay", cost: { type: "removeCores", from: ["spirit"], side: "own", to: "void", count: 2 }, then: { type: "draw", count: 1 } })
     assert(r.cores === 2 && s.players.p1.hand.length === hand, "2個は払えないので何もしない")
 }
 

@@ -45,7 +45,7 @@ for (const [diff, expected] of [[7000, 2], [12000, 3], [2000, 0]] as const) {
     assert(bp === 15000, "BIGのBPは15000")
     s.lastBattleDestroyedBp = bp - diff
     const before = s.players.p2.life
-    resolveAction(s, "p1", me, { type: "lifeCrush", count: 1, countCounter: { div: [{ minus: ["selfBp", "lastBattleDestroyedBp"] }, 3000] }, countMax: 3 })
+    resolveAction(s, "p1", me, { type: "lifeCrush", dest: "reserve", count: 1, countCounter: { div: [{ minus: ["selfBp", "lastBattleDestroyedBp"] }, 3000] }, countMax: 3 })
     assert(before - s.players.p2.life === expected, `BP差${diff}で相手のライフが${expected}減る`)
 }
 
