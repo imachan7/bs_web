@@ -218,11 +218,20 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "freeSummonFromHandOnOwnSummoned" // 手札にあるこのカード自身の効果（「できる」＝任意）。きっかけの召喚の『召喚時』と同じ列に並ぶ。召喚条件は召喚の直前に判定する（ULTIMATE_PLAN A2）。同名が複数あれば1枚ずつ（Q19150）
+          kind: "freeSummonFromHandOnOwnSummoned" // 手札/トラッシュにあるこのカード自身の効果（「できる」＝任意）。きっかけの召喚の『召喚時』と同じ列に並ぶ。召喚条件は召喚の直前に判定する（ULTIMATE_PLAN A2）。同名が複数あれば1枚ずつ（Q19150・Q11953・Q11959）
           when: "ultimateSummoned" | "shoraiSummoned" | "braveSummoned" | "ownEffectSpiritOrBraveSummoned" // ultimateSummoned＝自分のアルティメットが召喚されたとき／shoraiSummoned＝【招雷】で自分のスピリットが召喚されたとき／braveSummoned＝自分のブレイヴが召喚されたとき（合体した状態・スピリット状態のどちらも。BS30-X02-1）／ownEffectSpiritOrBraveSummoned＝自分の効果で自分のスピリット/ブレイヴが召喚されたとき（BS34-044-1）
+          zones: ("hand" | "trash")[] // 誘発する領域（必須。省略で手札にしない）
           familyFilter?: FamilyFilter // when:"braveSummoned" 用。召喚されたブレイヴの系統の絞り込み（配列＝OR）
           bravePick?: CardPick // when:"braveSummoned" 用。召喚されたブレイヴの絞り込み（BS36 F1）
           cost?: number // 指定時は有償版：そのコストとして召喚できる（軽減はさらに効く。Q5251）。省略時はコストを支払わずに召喚できる
+          levels: null
+      }
+    | {
+          id: string
+          kind: "freeSummonFromHandOnOwnSummoned"
+          when: "spiritSummoned" // 特定のカード名の自分のスピリットが召喚されたとき（BSC25-028・Q11953）
+          spiritName: string // 召喚された自分のスピリットのカード名（完全一致。必須）
+          zones: ("hand" | "trash")[] // 誘発する領域（必須。省略で手札にしない）
           levels: null
       }
     | {

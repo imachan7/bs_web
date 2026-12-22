@@ -7,7 +7,7 @@ import { countEffectCounter, findSpiritAny } from "./EffectModules"
 import { findInstanceAnywhere } from "./GameState"
 import { lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastTargetsOf } from "./record"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
-import type { EffectAction, SymbolMark } from "../type"
+import type { EffectAction, GameState, SymbolMark } from "../type"
 import { braveBothSlotsMet, combinedSpiritSymbolColors, effectiveBp, matchesTarget, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
 import { ownImajinHasTwoSpirits } from "../../../shared/rules/imajin"
 import { rensaIgnoresCondition } from "../../../shared/rules/rensa"
@@ -87,6 +87,8 @@ export function ifCondMet(
             )
           : "ownImajinHasTwoSpirits" in cond
           ? ownImajinHasTwoSpirits(state, owner)
+          : "lastTargetsShareBrave" in cond
+          ? lastTargetsShareBrave(state)
           : "selfBlocked" in cond
           ? state.battle !== undefined && state.battle !== null && state.battle.attackerInstanceId === self?.instanceId && state.battle.blockerInstanceId !== null
           : "ownTurn" in cond
@@ -166,4 +168,15 @@ export function ifCondMet(
                         : countEffectCounter(state, owner, self, cond.count, srcType, ctx.treatOwnLifeAs),
                 )
           : unknownCondition("if", cond)
+}
+
+// 直前の placeCores などでコアを置いたスピリット2体が同じブレイヴと合体しているか（BSC25 F8・BSC25-022）
+function lastTargetsShareBrave(state: GameState): boolean {
+    const ids = lastTargetsOf(state)
+    if (ids.length !== 2 || ids[0] === ids[1]) return false
+    const first = findSpiritAny(state, ids[0]!)
+    const second = findSpiritAny(state, ids[1]!)
+    if (!first || !second) return false
+    const firstBraves = (first.inst.braveRefs ?? []).map((r) => r.instanceId)
+    return (second.inst.braveRefs ?? []).some((r) => firstBraves.includes(r.instanceId))
 }
