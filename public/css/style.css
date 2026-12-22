@@ -669,6 +669,8 @@ button:active {
         overflow-x: auto;
         overflow-y: hidden;
         scrollbar-width: thin;
+        padding-left: 112px;
+        padding-right: 84px;
     }
     .my-hand-area { min-height: 158px; }
 }
@@ -1380,7 +1382,7 @@ button:active {
     padding: 1px 5px;
     border-radius: 4px;
     white-space: nowrap;
-    z-index: 12;
+    z-index: 15;
     pointer-events: none;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
 }
@@ -1433,11 +1435,7 @@ button:active {
     line-height: 1;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
     pointer-events: none;
-    z-index: 11;
-}
-
-.card.awaken-target {
-    box-shadow: 0 0 0 2px var(--warning), 0 0 16px rgba(245, 158, 11, 0.6);
+    z-index: 15;
 }
 
 .card.selected {
@@ -1479,12 +1477,8 @@ button:active {
 .awaken-badge,
 .activate-badge,
 .pay-badge,
-.cant-attack-badge,
-.step-active-badge,
-.combine-badge,
-.as-spirit-badge {
-    position: absolute;
-    /* 合体したブレイヴの箱（.brave-combined-box。ホストの右に置く暗い箱）が右下のバッジに重なって隠すため、前に出す */
+.combine-badge {
+    position: relative;
     z-index: 5;
     min-width: 44px;
     padding: 4px 10px;
@@ -1499,10 +1493,7 @@ button:active {
 .awaken-badge::after,
 .activate-badge::after,
 .pay-badge::after,
-.cant-attack-badge::after,
-.step-active-badge::after,
-.combine-badge::after,
-.as-spirit-badge::after {
+.combine-badge::after {
     content: '';
     position: absolute;
     inset: -8px;
@@ -1876,111 +1867,154 @@ button:active {
         bottom: auto;
     }
 }
-/* 合体・交換の移せる先。赤の targetable だと赤のスピリットの縁と見分けられないので、カードの色に無い水色の外枠にする */
-.spirit-zone .card.brave-dest {
-    outline: 3px solid #4fd8ff;
-    outline-offset: 3px;
-    box-shadow: 0 0 12px 3px rgba(79, 216, 255, 0.7);
-}
-
-/* カードの下の操作ボタンの行（fieldCard.ts の cardActions）。中のボタンは角に重ねず、並べて置く */
+/* カードの下の操作ボタンの行（fieldCard.ts の cardActions）。中のボタン・支払いバッジは下の中央に並べる */
 .card-actions {
     position: absolute;
-    top: 100%;
+    top: calc(100% + 4px);
     left: 50%;
     transform: translateX(-50%);
-    margin-top: 4px;
     display: flex;
     gap: 4px;
-    z-index: 5;
+    z-index: 8;
     white-space: nowrap;
 }
-.card-actions > button {
-    position: static;
+.card-actions > * {
+    position: relative;
 }
-/* 起動ボタン等はカードの下（top: 100%）に重ねて出し、ボタン有無でカード位置を動かさない */
+/* 疲労・重疲労・相手側でも下の中央（カードの外）に正位置で出す */
+.card[data-side="opp"]:not(.rested) > .card-actions,
+.card.rested.heavy-rested:not([data-side="opp"]) > .card-actions {
+    top: auto;
+    bottom: calc(100% + 4px);
+    left: 50%;
+    transform: translateX(-50%) rotate(180deg);
+}
+.card.rested:not([data-side="opp"]):not(.heavy-rested) > .card-actions {
+    top: 50%;
+    left: calc(100% + 4px);
+    transform-origin: 0 0;
+    transform: rotate(-90deg) translateX(-50%);
+}
+.card[data-side="opp"].rested:not(.heavy-rested) > .card-actions {
+    top: 50%;
+    left: auto;
+    right: calc(100% + 4px);
+    transform-origin: 100% 0;
+    transform: rotate(90deg) translateX(50%);
+}
 
 /* 合体（メインステップの任意合体。§6.4）。スピリット状態のブレイヴにだけ出る */
 .combine-badge {
-    bottom: -6px; left: -6px;
     background: var(--c-sub);
     color: #fff;
 }
 .combine-badge:hover { filter: brightness(1.2); }
 
 .awaken-badge {
-    bottom: -6px; right: -6px;
     background: var(--warning);
     color: #000;
 }
 .awaken-badge:hover { background: #fbbf24; }
 
 .activate-badge {
-    bottom: -6px; right: -6px;
     background: var(--success);
     color: #000;
 }
 .activate-badge:hover { background: #34d399; }
 
 .pay-badge {
-    bottom: -6px; right: -6px;
     background: var(--accent);
     color: #fff;
 }
 
-.cant-attack-badge {
-    top: -6px; left: -6px;
-    background: #4b5563;
-    color: #fff;
-    cursor: default;
-}
-
-.step-active-badge {
-    top: -6px; right: -6px;
-    background: var(--success);
-    color: #000;
-    pointer-events: none;
-}
-
-.as-spirit-badge {
-    top: -22px; right: -6px;
-    background: var(--warning);
-    color: #000;
-    pointer-events: none;
-}
-
-/* 【六天連鎖】が効いているときの札（#1717）。左の縁に置く
-   （左上はコスト、右上は発動中・スピリット化中のバッジがあるので少し下げる） */
+/* 状態の札（CARD_UI.md §2：発動中・疲労不可・アタック不可・スピリット化中・六天）。
+   PC はカードの左下に1列で並べ、Lv・BP・コア数・シンボル・ソウルコアの印と重ねない */
 .state-badges {
     position: absolute;
-    top: 30px; left: -6px;
+    right: calc(100% + 2px);
+    bottom: 0;
+    left: auto;
+    top: auto;
     width: max-content;
     z-index: 5;
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: flex-end;
     gap: 2px;
     pointer-events: none;
 }
 .state-badge {
-    padding: 2px 7px;
-    font-size: 10px;
+    padding: 1px 5px;
+    font-size: 9px;
     font-weight: 700;
-    line-height: 1.2;
-    border-radius: 10px;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+    line-height: 1.25;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
     white-space: nowrap;
     width: max-content;
 }
-.state-badge.active {
+.state-badge.state-step-active {
+    background: var(--success);
+    color: #000;
+}
+.state-badge.state-unexhaustable {
+    background: #d32f2f;
+    color: #fff;
+}
+.state-badge.state-cant-attack {
+    background: #4b5563;
+    color: #fff;
+}
+.state-badge.state-as-spirit {
+    background: var(--warning);
+    color: #000;
+}
+.state-badge.state-rokuten {
     background: #e6a635;
     color: #000;
 }
-/* 相手側・疲労でカードが回っても文字は読める向きに戻す（brave-stack-badge と同じ扱い） */
-.card[data-side="opp"]:not(.rested) > .state-badges { transform: rotate(180deg); }
-.card.rested:not([data-side="opp"]):not(.heavy-rested) > .state-badges { transform: rotate(-90deg); }
-.card[data-side="opp"].rested:not(.heavy-rested) > .state-badges { transform: rotate(90deg); }
-.card.rested.heavy-rested:not([data-side="opp"]) > .state-badges { transform: rotate(180deg); }
+.state-badge.state-more {
+    background: rgba(15, 23, 42, 0.92);
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+}
+/* 相手側・疲労・重疲労でカードが回っても、見た目の左下・文字が読める向きに揃える */
+.card[data-side="opp"]:not(.rested) > .state-badges,
+.card.rested.heavy-rested:not([data-side="opp"]) > .state-badges {
+    left: calc(100% + 2px);
+    right: auto;
+    top: 0;
+    bottom: auto;
+    transform: rotate(180deg);
+}
+.card.rested:not([data-side="opp"]):not(.heavy-rested) > .state-badges {
+    top: calc(100% + 2px);
+    right: 0;
+    left: auto;
+    bottom: auto;
+    transform-origin: 100% 100%;
+    transform: translateY(-100%) rotate(-90deg);
+}
+.card[data-side="opp"].rested:not(.heavy-rested) > .state-badges {
+    left: 0;
+    bottom: calc(100% + 2px);
+    top: auto;
+    right: auto;
+    transform-origin: 100% 100%;
+    transform: translateX(-100%) rotate(90deg);
+}
+.tooltip-state-section {
+    margin-bottom: 6px;
+    padding: 4px 6px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.06);
+    border-left: 2px solid #e6a635;
+    font-size: 11px;
+    line-height: 1.4;
+}
+.tooltip-state-line {
+    color: #f1f5f9;
+}
 
 .field-req-badge {
     position: absolute;
@@ -2000,10 +2034,6 @@ button:active {
 
 .card.attacker-mark {
     box-shadow: 0 0 0 2px var(--danger), 0 0 16px rgba(239, 68, 68, 0.6);
-}
-
-.card.directed-attacker {
-    box-shadow: 0 0 0 2px var(--accent), 0 0 16px rgba(59, 130, 246, 0.6);
 }
 
 .core-buttons,
@@ -2152,9 +2182,6 @@ button:active {
     left: calc(100% + 2px);
     right: auto;
     transform: rotate(180deg);
-}
-.card.has-brave.rested > .core-buttons::before {
-    display: none;
 }
 
 /* ---- 手札 ---- */
@@ -2775,12 +2802,14 @@ button:active {
 .nexus-slot .core-buttons {
     opacity: 0;
     top: 0;
-    right: -26px;
+    left: calc(100% + 2px);
+    right: auto;
     flex-direction: column;
     gap: 4px;
     z-index: 10;
 }
-.nexus-slot:hover .core-buttons {
+.nexus-slot:hover .core-buttons,
+.nexus-slot.gallery-hover .core-buttons {
     opacity: 1;
 }
 .nexus-slot .core-buttons button {
@@ -3273,21 +3302,9 @@ button:active {
     margin-left: 2px;
 }
 
-.soul-swap-badge {
-    position: absolute;
-    right: 1px;
-    top: 1px;
-    padding: 1px 4px;
-    font-size: 9px;
-    border: none;
-    border-radius: 3px;
-    background: #eab308;
-    color: #000;
-    cursor: pointer;
-    z-index: 7;
-}
-.soul-swap-badge:hover {
-    filter: brightness(1.2);
+.core-buttons button.soul-swap-badge {
+    gap: 2px;
+    font-weight: 700;
 }
 
 #choice-counter {

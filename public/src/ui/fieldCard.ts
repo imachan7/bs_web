@@ -36,6 +36,55 @@ const braveStacks = new WeakMap<HTMLElement, BraveStackEntry[]>()
 export function braveStackOf(card: HTMLElement): BraveStackEntry[] {
     return braveStacks.get(card) ?? []
 }
+export interface CardStateEntry {
+    kind: "step-active" | "unexhaustable" | "cant-attack" | "as-spirit" | "rokuten"
+    label: string
+    desc: string
+}
+const cardStates = new WeakMap<HTMLElement, CardStateEntry[]>()
+export function cardStatesOf(card: HTMLElement): CardStateEntry[] {
+    return cardStates.get(card) ?? []
+}
+function stateBadgesEl(states: CardStateEntry[]): HTMLElement {
+    const wrap = document.createElement("div")
+    wrap.className = "state-badges"
+    wrap.title = states.map((s) => `${s.label}：${s.desc}`).join("\n")
+    const shown = states.length >= 3 ? states.slice(0, 2) : states
+    for (const s of shown) {
+        const badge = document.createElement("div")
+        badge.className = `state-badge state-${s.kind}`
+        badge.textContent = s.label
+        wrap.appendChild(badge)
+    }
+    if (states.length >= 3) {
+        const more = document.createElement("div")
+        more.className = "state-badge state-more"
+        more.textContent = `+${states.length - 2}`
+        wrap.appendChild(more)
+    }
+    return wrap
+}
+function attachActivateBadge(el: HTMLElement, view: GameView, inst: CardInstance): void {
+    const abilities = activatableAbilities(view, view.you, inst)
+    if (abilities.length === 1) {
+        const activatable = abilities[0]!
+        const badge = document.createElement("button")
+        badge.className = "activate-badge"
+        // 【合体時】の起動能力はブレイヴが持つので、起動対象はそのブレイヴの instanceId になる
+        badge.dataset.activate = activatable.instanceId ?? inst.instanceId
+        badge.dataset.effect = activatable.effectId
+        badge.textContent = "起動"
+        badge.title = activatable.costLabel
+        offer(el, badge, (b) => cardActions(el).appendChild(b))
+    } else if (abilities.length >= 2) {
+        const badge = document.createElement("button")
+        badge.className = "activate-badge"
+        badge.dataset.activateChoice = inst.instanceId
+        badge.textContent = "起動"
+        badge.title = "発動できる効果が複数あります。クリックして選ぶ"
+        offer(el, badge, (b) => cardActions(el).appendChild(b))
+    }
+}
 // PC の合体スピリット左側に並べるブレイヴ操作の列（分離・交換・合体）。
 // 1枚なら縦にボタンを並べ、2枚以上はブレイヴ1枚につき1行（色の丸＋操作）を braveStacks の順で並べる
 function braveOpsEl(entries: BraveStackEntry[]): HTMLElement {
@@ -113,21 +162,27 @@ function syncElementAttrs(prev: HTMLElement, next: HTMLElement): void {
 
 function patchCoreButtons(prevBtns: HTMLElement, nextBtns: HTMLElement): void {
     syncElementAttrs(prevBtns, nextBtns)
+    const keyOf = (el: Element): string | undefined => {
+        if (!(el instanceof HTMLButtonElement)) return undefined
+        if (el.dataset.core !== undefined) return el.dataset.core
+        if (el.dataset.soulswap !== undefined) return "soulswap"
+        return undefined
+    }
     const prevByKey = new Map<string, HTMLButtonElement>()
     for (const child of prevBtns.children) {
-        if (child instanceof HTMLButtonElement && child.dataset.core !== undefined) {
-            prevByKey.set(child.dataset.core, child)
-        }
+        const key = keyOf(child)
+        if (key !== undefined) prevByKey.set(key, child as HTMLButtonElement)
     }
     const desired: HTMLElement[] = []
     for (const child of [...nextBtns.children]) {
-        if (child instanceof HTMLButtonElement && child.dataset.core !== undefined) {
-            const reused = prevByKey.get(child.dataset.core)
+        const key = keyOf(child)
+        if (key !== undefined) {
+            const reused = prevByKey.get(key)
             if (reused) {
-                prevByKey.delete(child.dataset.core)
-                syncElementAttrs(reused, child)
+                prevByKey.delete(key)
+                syncElementAttrs(reused, child as HTMLElement)
                 reused.replaceChildren(...child.childNodes) // ソウルコアのボタンは画像を含むので、文字だけを写さない
-                reused.disabled = child.disabled
+                reused.disabled = (child as HTMLButtonElement).disabled
                 desired.push(reused)
                 continue
             }
@@ -151,6 +206,9 @@ function patchCardInPlace(prev: HTMLElement, next: HTMLElement): void {
     const bs = braveStacks.get(next)
     if (bs) braveStacks.set(prev, bs)
     else braveStacks.delete(prev)
+    const cs = cardStates.get(next)
+    if (cs) cardStates.set(prev, cs)
+    else cardStates.delete(prev)
 
     const prevBtns = prev.querySelector<HTMLElement>(":scope > .core-buttons")
     const nextBtns = next.querySelector<HTMLElement>(":scope > .core-buttons")
@@ -402,8 +460,8 @@ export function coreButtonsEl(
     instanceId: string,
     currentCores: number,
     levels: { level: number, cores: number }[],
-    // [ソウルコア]の置き/戻しボタンを出すか（メインステップの自分フィールドのみ渡す）
-    soulOpts?: { soulHere: boolean; soulInReserve: boolean },
+    // [ソウルコア]の置き/戻し・交換ボタンを出すか（メインステップの自分フィールドのみ渡す）
+    soulOpts?: { soulHere: boolean; soulInReserve: boolean; canSoulSwap?: boolean },
 ): HTMLElement {
     const btns = document.createElement("div")
     btns.className = "core-buttons"
@@ -458,6 +516,17 @@ export function coreButtonsEl(
         soulAddBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="ソウルコア">＋`
         soulAddBtn.title = "リザーブの[ソウルコア]をこの個体に置く"
         btns.appendChild(soulAddBtn)
+    }
+
+    // [ソウルコア]の1:1交換（§1.4・メインステップのみ）：コア操作の列の一番下に置く
+    if (soulOpts?.canSoulSwap) {
+        const swapBtn = document.createElement("button")
+        swapBtn.className = "soul-swap-badge"
+        swapBtn.dataset.soulswap = instanceId
+        swapBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="">⇄交換`
+        swapBtn.setAttribute("aria-label", "魂交換")
+        swapBtn.title = "この個体の[ソウルコア]と、他の個体の通常コア1個を同時に交換する"
+        btns.appendChild(swapBtn)
     }
 
     return btns
@@ -519,12 +588,10 @@ export function fieldCardEl(
         if (e.condition === undefined || e.condition === "selfWasRefreshedThisStep") return true
         return stepConditionMet(view, ownerPid, inst, e.condition, undefined)
     })
+    const states: CardStateEntry[] = []
     if (hasActiveStepEffect) {
         el.classList.add("step-active")
-        const badge = document.createElement("div")
-        badge.className = "step-active-badge"
-        badge.textContent = "発動中"
-        el.appendChild(badge)
+        states.push({ kind: "step-active", label: "発動中", desc: "現在のステップで発動中の効果がある" })
     }
 
     // 【六天連鎖】は条件を満たして効いているときだけ「六天」と出す（#1717。封印はライフの
@@ -554,21 +621,16 @@ export function fieldCardEl(
         return false
     })
     if (rokutenActive) {
-        const wrap = document.createElement("div")
-        wrap.className = "state-badges"
-        const badge = document.createElement("div")
-        badge.className = "state-badge active"
-        badge.textContent = "六天"
-        badge.title = "【六天連鎖】の条件を満たしている"
-        wrap.appendChild(badge)
-        el.appendChild(wrap)
+        states.push({ kind: "rokuten", label: "六天", desc: "【六天連鎖】の条件を満たしている" })
     }
 
     if (inst.asSpiritThisTurn) {
-        const badge = document.createElement("div")
-        badge.className = "as-spirit-badge"
-        badge.textContent = "スピリット化中"
-        el.appendChild(badge)
+        states.push({ kind: "as-spirit", label: "スピリット化中", desc: "このターン、スピリットとして扱っている" })
+    }
+
+    // 期間つき効果でアタック不可（ピュアエリクサー等で回復した個体・「〜すべてはアタックできない」）
+    if (!isNexus && cantActByTimed(view, inst)) {
+        states.push({ kind: "cant-attack", label: "アタック不可", desc: "このターン、アタックできない" })
     }
 
     // 合体しているブレイヴ。実体は field.combinedBraves にいて braveRefs で参照されており、
@@ -726,21 +788,11 @@ export function fieldCardEl(
     }
     if (unexhaustable) {
         el.classList.add("unexhaustable")
-        const badge = document.createElement("div")
-        badge.className = "unexhaustable-badge"
-        badge.textContent = "疲労不可"
-        badge.style.position = "absolute"
-        badge.style.top = "-6px"
-        badge.style.right = "-6px"
-        badge.style.background = "#d32f2f"
-        badge.style.color = "white"
-        badge.style.fontSize = "10px"
-        badge.style.padding = "2px 6px"
-        badge.style.borderRadius = "4px"
-        badge.style.boxShadow = "0 1px 3px rgba(0,0,0,0.5)"
-        badge.style.zIndex = "2"
-        badge.style.pointerEvents = "none"
-        el.appendChild(badge)
+        states.push({ kind: "unexhaustable", label: "疲労不可", desc: "アタックステップ中、疲労できない" })
+    }
+    if (states.length > 0) {
+        cardStates.set(el, states)
+        el.appendChild(stateBadgesEl(states))
     }
 
     // 下に裏向きで置いたカード。枚数（underCount）だけ届く
@@ -978,18 +1030,7 @@ export function fieldCardEl(
         }
         // ネクサスの起動能力（BS11-067 白き楯の長城Lv2＝コアを払ってバトル終了）。
         // 判定はスピリットと同じ共有層（activatableAbilities）に任せる
-        if (isMine) {
-            const nexusActivatable = activatableAbilities(view, view.you, inst)[0]
-            if (nexusActivatable) {
-                const badge = document.createElement("button")
-                badge.className = "activate-badge"
-                badge.dataset.activate = inst.instanceId
-                badge.dataset.effect = nexusActivatable.effectId
-                badge.textContent = "起動"
-                badge.title = nexusActivatable.costLabel
-                offer(el, badge, (b) => cardActions(el).appendChild(b))
-            }
-        }
+        if (isMine) attachActivateBadge(el, view, inst)
         // 支払いモード中：自分のネクサス上のコアも支払いに割り当てられる
         if (isMine && ui.paying !== null) {
             const split = paySourceSplitOf(ui.paying, inst.instanceId)
@@ -1047,6 +1088,7 @@ export function fieldCardEl(
             const btns = coreButtonsEl(inst.instanceId, inst.cores, levelsToUse, {
                 soulHere: soulOnThis,
                 soulInReserve: view.players[view.you].soulCore?.zone === "reserve",
+                canSoulSwap: soulOnThis && ui.paying === null,
             })
             if (mobile.matches) {
                 offerCoreButtons(el, btns, () => {})
@@ -1058,14 +1100,6 @@ export function fieldCardEl(
             return slot
         }
         return el
-    }
-
-    // 期間つき効果でアタック不可（ピュアエリクサー等で回復した個体・「〜すべてはアタックできない」）
-    if (!isNexus && cantActByTimed(view, inst)) {
-        const badge = document.createElement("div")
-        badge.className = "cant-attack-badge"
-        badge.textContent = "アタック不可"
-        el.appendChild(badge)
     }
 
     // フラッシュ中で自分が優先権を持つか（覚醒可否の判定に使用）
@@ -1132,7 +1166,7 @@ export function fieldCardEl(
         // 覚醒モード中：移動先を強調し、他の自分スピリットを移動元候補として表示
         if (ui.awakenTarget !== null) {
             if (inst.instanceId === ui.awakenTarget) {
-                el.classList.add("awaken-target", "clickable")
+                el.classList.add("choice-selected", "clickable")
             } else if (inst.cores >= 1) {
                 el.classList.add("targetable", "clickable")
             }
@@ -1141,7 +1175,7 @@ export function fieldCardEl(
         // 指定アタックの対象選択モード中：他の操作（ブロック・対象選択・覚醒等）を抑止する
         if (ui.directedAttack !== null) {
             if (inst.instanceId === ui.directedAttack.attackerInstanceId) {
-                el.classList.add("directed-attacker")
+                el.classList.add("choice-selected")
             }
             return el
         }
@@ -1179,30 +1213,12 @@ export function fieldCardEl(
         // 任意合体・交換モード中：合体先・交換先に選べるスピリットを、ほかの対象選択と同じ
         // 水色の枠（targetable）で強調する（2026-12-21 ユーザー指示）
         if (ui.combineBrave !== null && ui.combineBrave.candidateIds.includes(inst.instanceId)) {
-            el.classList.add("brave-dest", "targetable", "clickable")
+            el.classList.add("targetable", "clickable")
         }
         // 起動能力（フラッシュ中のバトル／自分のメインステップで任意発動）：バッジのクリックで発動。
         // 出す条件は共有層の activatableAbilities が一手に判定する（サーバーの受理条件と同じ実装）。
         // 複数発動可能なら（合体ブレイヴのぶん＋ホスト自身のぶん）、押してから選ばせる（#772）
-        const abilities = activatableAbilities(view, view.you, inst)
-        if (abilities.length === 1) {
-            const activatable = abilities[0]!
-            const badge = document.createElement("button")
-            badge.className = "activate-badge"
-            // 【合体時】の起動能力はブレイヴが持つので、起動対象はそのブレイヴの instanceId になる
-            badge.dataset.activate = activatable.instanceId ?? inst.instanceId
-            badge.dataset.effect = activatable.effectId
-            badge.textContent = "起動"
-            badge.title = activatable.costLabel
-            offer(el, badge, (b) => cardActions(el).appendChild(b))
-        } else if (abilities.length >= 2) {
-            const badge = document.createElement("button")
-            badge.className = "activate-badge"
-            badge.dataset.activateChoice = inst.instanceId
-            badge.textContent = "起動"
-            badge.title = "発動できる効果が複数あります。クリックして選ぶ"
-            offer(el, badge, (b) => cardActions(el).appendChild(b))
-        }
+        attachActivateBadge(el, view, inst)
         // フィールド全体制約（魔帝の墓標）：コア1個しか置いていないスピリット／アルティメットはアタック/ブロック不可（装甲判定込み）
         const singleCoreLocked = instSingleCoreCantAct(view, ownerPid, inst)
         // このスピリットはアタックできない（カイザレオン大帝Lv1・スピリット状態の異魔神ブレイヴ。サーバー validateAttack と共有）
@@ -1247,23 +1263,14 @@ export function fieldCardEl(
         if (ui.soulSwapSelect !== null && ui.soulSwapSelect.fromInstanceId !== inst.instanceId && inst.cores >= 1) {
             el.classList.add("targetable", "clickable")
         }
-        // コア移動ボタン（メインステップのみ）＋[ソウルコア]の置き/戻し
+        // コア移動ボタン（メインステップのみ）＋[ソウルコア]の置き/戻し・1:1交換
         if (myMainFree) {
             const levelsToUse = inst.asSpiritThisTurn?.levels ?? m.levels
             offerCoreButtons(el, coreButtonsEl(inst.instanceId, inst.cores, levelsToUse, {
                 soulHere: soulOnThis,
                 soulInReserve: view.players[view.you].soulCore?.zone === "reserve",
+                canSoulSwap: view.pendingChoice === null && soulOnThis && ui.paying === null,
             }), (b) => el.appendChild(b))
-        }
-        // [ソウルコア]の1:1交換（§1.4・メインステップのみ）: [ソウルコア]が載った個体に出す
-        if (myMainFree && view.pendingChoice === null && soulOnThis && ui.paying === null) { // 支払いモード中は[ソウルコア]支払いボタンと被るため出さない
-            const btn = document.createElement("button")
-            btn.className = "soul-swap-badge"
-            btn.dataset.soulswap = inst.instanceId
-            btn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="">⇄交換`
-            btn.setAttribute("aria-label", "魂交換")
-            btn.title = "この個体の[ソウルコア]と、他の個体の通常コア1個を同時に交換する"
-            offer(el, btn, (b) => el.appendChild(b))
         }
     } else {
         // 指定アタックの対象選択モード中：フィルタに合う相手スピリットのみ選択可能

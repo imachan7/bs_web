@@ -2,7 +2,7 @@
 import { effectLineSegments, isEffectBadgeOnlyLine } from "../effectText"
 import { master, COLOR_SYMBOLS, escapeHtml } from "../renderer"
 import { hoverArt } from "../cardArt"
-import { braveStackOf } from "./fieldCard"
+import { braveStackOf, cardStatesOf } from "./fieldCard"
 
 // battle-mobile.css の #effect-tooltip の max-height で引いている値と同じ
 const DOCK_RESERVE = 160
@@ -80,6 +80,20 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
         title.style.paddingBottom = "0"
         titleArea.appendChild(title)
         tip.appendChild(titleArea)
+
+        // 場のカードに付いている状態（発動中・疲労不可・アタック不可・スピリット化中・六天）をすべて文で出す
+        const states = cardStatesOf(card)
+        if (states.length > 0) {
+            const section = document.createElement("div")
+            section.className = "tooltip-state-section"
+            for (const st of states) {
+                const line = document.createElement("div")
+                line.className = "tooltip-state-line"
+                line.textContent = `${st.label}：${st.desc}`
+                section.appendChild(line)
+            }
+            tip.appendChild(section)
+        }
 
         // 3つ以上合体したブレイヴの一覧（PC ホバー時は分離・交換の操作も各行に置く。#985）
         const stack = braveStackOf(card)

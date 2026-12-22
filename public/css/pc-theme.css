@@ -1003,6 +1003,8 @@
         overflow-x: auto;
         overflow-y: hidden;
         scrollbar-width: thin;
+        padding-left: 112px;
+        padding-right: 84px;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row .nexus-zone {
@@ -1687,7 +1689,8 @@
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .card.gallery-hover .core-buttons,
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .card:hover .brave-ops,
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .card.gallery-hover .brave-ops,
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-slot:hover .core-buttons {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-slot:hover .core-buttons,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-slot.gallery-hover .core-buttons {
         visibility: visible;
     }
 
