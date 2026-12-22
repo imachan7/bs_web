@@ -691,7 +691,10 @@ export function doSummon(
                     if (g) noteCoverage(g, "summonPayByNexusExhaustGrant")
                 }
             }
-            if (c?.oncePerTurn) player.payAssistUsedThisTurn = [...(player.payAssistUsedThisTurn ?? []), id]
+            if (c?.oncePerTurn) {
+                if (c.onceScope === "name" && inst && c.effectId !== undefined) markOnceNameUsed(state, pid, inst.cardId, c.effectId)
+                else player.payAssistUsedThisTurn = [...(player.payAssistUsedThisTurn ?? []), id]
+            }
             shinsokuDiscount += c?.discount ?? 0
             if (c?.byRule) usedNexusExhaustRule = true
         }
