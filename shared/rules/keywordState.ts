@@ -16,7 +16,7 @@ import type {
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { unknownCondition } from "../unknownCondition"
-import { effectiveBp } from "./bp"
+import { countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { timedContentsOn, timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
@@ -512,6 +512,20 @@ export function familiesSuppressed(board: Board, inst: CardInstance): boolean {
     return false
 }
 
+// flashSummonFromHand.condition.count を Board 上で数える（F12・BSC28-X05-1）
+function countFlashSummonCounter(
+    board: Board,
+    pid: PlayerId,
+    counter: NonNullable<Extract<EffectDef, { kind: "flashSummonFromHand" }>["condition"]>["count"] & {},
+): number | null {
+    if ("ownSpirits" in counter) {
+        const filter = counter.ownSpirits
+        return countSpiritsWeighted(board, pid, pid, (s) => matchesTarget(board, pid, s, filter), undefined, filter)
+    }
+    unknownCondition("flashSummonFromHand.condition.count", counter)
+    return null
+}
+
 // kind:"flashSummonFromHand" の条件・ターン回数制限を満たすか（フラッシュ召喚・メインステップのリザーブ限定発揮の共通判定）
 export function flashSummonFromHandConditionMet(
     board: Board,
@@ -530,6 +544,10 @@ export function flashSummonFromHandConditionMet(
     if (family !== undefined && !me.trashCards.some((id) => cardHasFamily(board, pid, card(id), family))) return false
     if (c.ownAllHaveTeam !== undefined && !ownAllHaveTeam(board, pid, c.ownAllHaveTeam)) return false
     if (c.soulCoreIn && !soulCoreInZone(board, pid, c.soulCoreIn)) return false
+    if (c.count !== undefined) {
+        const n = countFlashSummonCounter(board, pid, c.count)
+        if (n === null || n < c.atLeast) return false
+    }
     return true
 }
 
