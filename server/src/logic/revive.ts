@@ -874,9 +874,10 @@ function tryReviveOnDestroy(
             returnCombinedBraveToHand(state, ownerPid, inst, source)
             return !player.field.combinedBraves.some((b) => b.instanceId === source.instanceId)
         }
-        // 発生源自身を疲労させる（BS17-069）。COST_MODEL.mdのexhaustSelfと同じく既疲労なら不発
+        // 発生源自身を疲労させる（BS17-069）。COST_MODEL.mdのexhaustSelfと同じく既疲労なら不発。
+        // 破壊待機中の個体は疲労できない（Q11988・BSC26-021）
         if (effect.cost?.exhaustSelf) {
-            if (!source || source.isRested) return false
+            if (!source || source.isRested || isTrashWaiting(source)) return false
             source.isRested = true // 復活コスト（exhaustSelf）。入口を通さない（#1641 棚卸し）
             return true
         }
@@ -1392,7 +1393,7 @@ function tryReviveOnDestroy(
     ): string | null => {
         const cost = effect.cost
         if (!cost) return null
-        if (cost.exhaustSelf) return !source || source.isRested ? "疲労させられない" : null
+        if (cost.exhaustSelf) return !source || source.isRested || isTrashWaiting(source) ? "疲労させられない" : null
         if (cost.returnSelfToHand) return !source || !battlers(player).some((s) => s.instanceId === source.instanceId) ? "手札に戻せない" : null
         if (cost.returnCombinedBraveToHand) {
             const combined = source !== undefined && player.field.combinedBraves.some((b) => b.instanceId === source.instanceId) && hostsOf(player, source).some((h) => h.instanceId === inst.instanceId)

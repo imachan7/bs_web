@@ -1748,6 +1748,12 @@ const handlers = {
     },
     remainOnFieldSelf: remainOnFieldSelfHandler,
     reviveFinishInternal: (ctx, action) => finishReviveAfterSummon(ctx.state, ctx.owner, action),
+    reviveDestroyedByHandSummonInternal: (ctx, action) => {
+        const inst = findInstanceAnywhere(ctx.state, action.targetInstanceId)
+        if (!inst || !isTrashWaiting(inst)) return
+        stayOnFieldRevived(ctx.state, ctx.owner, inst, action.rested)
+        log(ctx.state, `${ctx.state.players[ctx.owner].name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で${action.rested ? "疲労" : "回復"}状態でフィールドに残った。`)
+    },
     suppressOpponentBurst: suppressOpponentBurstHandler,
     forceEndMainStep: forceEndMainStepHandler,
     markUnblockableByIceWallColorThisTurn: markUnblockableByIceWallColorThisTurnHandler,

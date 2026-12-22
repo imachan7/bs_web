@@ -5651,7 +5651,7 @@
          "spirit",
          "brave"
         ],
-        "lowerCostThanEventTarget": true
+        "costVsEventTarget": "lower"
        },
        "optional": true,
        "pay": "cost"

@@ -29,17 +29,26 @@ export const ULTIMATE_SUBJECT_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEve
 
 // カードの効果の中に「アタックステップを終了する」（endAttackStep／endAttackStepAfterBattle）が含まれるか。
 // sequence・if・pay などに入れ子になった action まで辿る（magicHasEndAttackStep の判定。BS25-011）
-// pick の lowerCostThanEventTarget を「イベント対象のコスト未満」（cost.max）に置き換えた action を返す。含まなければ undefined。
+// pick の costVsEventTarget を「イベント対象のコスト未満／より高い」（cost.max / cost.min）に置き換えた action を返す。含まなければ undefined。
 // sequence の直下の moveCards にも効く（BS26-067。先に revealOpen してから比べる形）。
-function bindLowerCostPick(action: EffectAction, maxCost: number): EffectAction | undefined {
-    if (action.type === "moveCards" && action.pick?.lowerCostThanEventTarget) {
-        const { lowerCostThanEventTarget: _l, ...pickRest } = action.pick
-        return { ...action, pick: { ...pickRest, cost: { max: maxCost } } }
+function bindEventTargetCostPick(action: EffectAction, eventCost: number): EffectAction | undefined {
+    if (action.type === "moveCards" && action.pick?.costVsEventTarget !== undefined) {
+        const { costVsEventTarget, ...pickRest } = action.pick
+        let boundCost: { min?: number; max?: number }
+        if (costVsEventTarget === "lower") {
+            boundCost = { max: eventCost - 1 }
+        } else if (costVsEventTarget === "higher") {
+            boundCost = { min: eventCost + 1 }
+        } else {
+            const _exhaustive: never = costVsEventTarget
+            throw new Error(`想定外の costVsEventTarget: ${String(_exhaustive)}`)
+        }
+        return { ...action, pick: { ...pickRest, cost: boundCost } }
     }
     if (action.type === "sequence") {
         let changed = false
         const actions = action.actions.map((a) => {
-            const bound = bindLowerCostPick(a, maxCost)
+            const bound = bindEventTargetCostPick(a, eventCost)
             if (bound === undefined) return a
             changed = true
             return bound
@@ -884,14 +893,14 @@ export function fireFieldEventTriggers(
             if (effect.oncePerTurn && effect.onceScope !== "name" && groupOnce === undefined && eventInfo?.claimOnceAtResolve !== true) markOnceUsed(state, pid, inst, effect, "triggeredUsedTurn")
             if (effect.maxPerTurn !== undefined) markUsedOnceThisTurn(state, inst, effect.id)
             noteCoverage(effect, "fieldEvent")
-            const lowerBound = bindLowerCostPick(effect.action, (eventInfo?.costs?.[0] ?? 0) - 1)
-            const actionAfterLower = lowerBound ?? effect.action
+            const costBound = bindEventTargetCostPick(effect.action, eventInfo?.costs?.[0] ?? 0)
+            const actionAfterCost = costBound ?? effect.action
             const subjectTeams = selfOverride !== undefined ? instTeams(state, selfOverride.pid, selfOverride.inst) : []
-            const teamBound = bindEventSubjectTeamPick(actionAfterLower, subjectTeams)
-            const actionAfterTeam = teamBound ?? actionAfterLower
+            const teamBound = bindEventSubjectTeamPick(actionAfterCost, subjectTeams)
+            const actionAfterTeam = teamBound ?? actionAfterCost
             const subjectFamilies = eventInfo?.families ?? (selfOverride !== undefined ? instFamilies(selfOverride.inst) : [])
             const familyBound = bindEventSubjectFamilyPick(actionAfterTeam, subjectFamilies)
-            const boundEffect = familyBound !== undefined || teamBound !== undefined || lowerBound !== undefined ? { ...effect, action: familyBound ?? actionAfterTeam } : effect
+            const boundEffect = familyBound !== undefined || teamBound !== undefined || costBound !== undefined ? { ...effect, action: familyBound ?? actionAfterTeam } : effect
             firing.push({ inst, effect: bindEntry(boundEffect, inst), repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
         }
     }

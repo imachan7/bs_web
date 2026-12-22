@@ -7,7 +7,7 @@ import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { battlerKind, battlers, effectSourceTypeMatches, instIsCombined, trashCardEffectsDisabled } from "../../../shared/rules"
+import { battlerKind, battlers, cardNameIs, effectSourceTypeMatches, instIsCombined, trashCardEffectsDisabled } from "../../../shared/rules"
 import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
 import { millDeck } from "./zones/mill"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
@@ -503,6 +503,12 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
             noteCoverage(effect, "freeSummonFromHand")
             const nth = (seen[cardId] = (seen[cardId] ?? 0) + 1)
             const killerInstanceId = byBattle ? context?.battleOpponent?.instanceId : sourceInstanceId
+            const reviveOpt = effect.reviveDestroyedIfName
+            const thenAction: EffectAction | undefined =
+                reviveOpt !== undefined && cardNameIs(inst, reviveOpt.name)
+                    ? { type: "reviveDestroyedByHandSummonInternal", targetInstanceId: inst.instanceId, rested: reviveOpt.rested, sourceName: getCard(cardId).name }
+                    : effect.then
+            const thenTargetId = reviveOpt !== undefined ? undefined : killerInstanceId
             extraItems.push({
                 groupOnce: `handFreeSummon:${inst.waiting?.event ?? ""}:${ownerPid}:${cardId}:${nth}`, // 手札の1枚につき1回
                 key: `handFreeSummonOnDestroy:${ownerPid}:${cardId}`,
@@ -511,7 +517,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                     type: "resolveHandFreeSummon",
                     pid: ownerPid,
                     cardId,
-                    ...(effect.then !== undefined ? { then: effect.then, ...(killerInstanceId !== undefined ? { thenTargetInstanceId: killerInstanceId } : {}) } : {}),
+                    ...(thenAction !== undefined ? { then: thenAction, ...(thenTargetId !== undefined ? { thenTargetInstanceId: thenTargetId } : {}) } : {}),
                 },
                 selfInstanceId: null,
                 actorPid: ownerPid,
