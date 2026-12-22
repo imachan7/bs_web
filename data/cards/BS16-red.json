@@ -596,6 +596,7 @@
         "type": "moveCards",
         "from": "trash",
         "dest": "summon",
+        "pay": "free",
         "pick": {
          "cardType": "spirit",
          "family": "爬獣"
@@ -894,6 +895,7 @@
               "trigger": "onBattleWin",
               "action": {
                 "type": "lifeCrush",
+                "dest": "reserve",
                 "count": 1,
                 "countCounter": "selfSymbols"
               }

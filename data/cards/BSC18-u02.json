@@ -311,6 +311,7 @@
           "type": "moveCards",
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "count": 3,
           "skipOnSummon": true,
           "pick": {

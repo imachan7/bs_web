@@ -913,6 +913,7 @@
       },
       {
        "type": "removeCores",
+       "from": ["spirit"],
        "target": "event",
        "to": "void",
        "count": "all"
@@ -941,6 +942,7 @@
       },
       {
        "type": "removeCores",
+       "from": ["spirit"],
        "target": "event",
        "to": "void",
        "count": "all"
@@ -1814,6 +1816,7 @@
     "winnerFamilyFilter": "爪鳥",
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     }
    }
@@ -4291,6 +4294,7 @@
      },
      "then": {
       "type": "lifeCrush",
+      "dest": "reserve",
       "count": 1
      }
     }
@@ -4432,6 +4436,7 @@
     "whileCombined": true,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     },
@@ -5664,12 +5669,14 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "own",
       "targets": 3,
       "count": "all"
      },
      "then": {
       "type": "removeCores",
+      "from": ["spirit"],
       "targets": 3,
       "count": "all",
       "chooser": "owner"
@@ -5948,6 +5955,7 @@
         "type": "moveCards",
         "from": "trash",
         "dest": "summon",
+        "pay": "cost",
         "pick": {
          "cardType": "spirit",
          "cost": {
@@ -6397,6 +6405,7 @@
      "declinable": true,
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "lowerCostThanEventTarget": true
@@ -6549,7 +6558,8 @@
       {
        "type": "return",
        "to": "hand",
-       "count": 2
+       "count": 2,
+       "upTo": true
       },
       {
        "type": "if",

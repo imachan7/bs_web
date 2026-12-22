@@ -834,6 +834,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1
     },
     "optional": false
@@ -5221,6 +5222,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "countCounter": "lastFunsaiTotal"
     }
@@ -6478,6 +6480,7 @@
    {
     "id": "BS03-115-e1",
     "kind": "funsaiBonus",
+    "scope": "ownAll",
     "levels": [
      1,
      2
@@ -6978,6 +6981,7 @@
     "timing": "main",
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "side": "any",
      "targets": 1,
      "count": "all",

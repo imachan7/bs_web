@@ -263,6 +263,7 @@
               "from": "revealed",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "pick": {
                 "cardType": "spirit",
                 "family": [

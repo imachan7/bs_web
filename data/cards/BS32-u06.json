@@ -415,6 +415,7 @@
               "type": "moveCards",
               "from": "revealed",
               "dest": "summon",
+              "pay": "free",
               "count": "all",
               "declinable": true,
               "pick": {
@@ -579,6 +580,7 @@
                   "type": "pay",
                   "cost": {
                     "type": "removeCores",
+                    "from": ["spirit"],
                     "target": "self",
                     "count": 2,
                     "to": "reserve"

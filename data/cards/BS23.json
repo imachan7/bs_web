@@ -1224,6 +1224,7 @@
      "declinable": true,
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "color": "purple",
@@ -4991,6 +4992,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "own",
       "target": "self",
       "count": "any",
@@ -6105,6 +6107,7 @@
      2
     ],
     "oncePerTurn": true,
+    "onceScope": "name",
     "phaseTurn": {
      "phase": "main",
      "turn": "own"
@@ -6468,6 +6471,7 @@
          "trigger": "onBattleWin",
          "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
          }
         }
@@ -7182,6 +7186,7 @@
      "type": "moveCards",
      "from": "hand",
      "dest": "summon",
+     "pay": "free",
      "count": "all",
      "upTo": true,
      "skipOnSummon": true,
@@ -7642,6 +7647,7 @@
      "type": "moveCards",
      "from": "hand",
      "dest": "summon",
+     "pay": "free",
      "count": "all",
      "upTo": true,
      "skipOnSummon": true,

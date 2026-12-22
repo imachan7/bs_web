@@ -451,7 +451,7 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
                 candidates: pool.map((sp) => sp.instanceId),
                 count: resolvedCount,
                 // BSC24-030-2：戻すかどうかも相手が選ぶ（upTo で0体＝戻さない）
-                upTo: action.optionalByTarget === true,
+                upTo: action.upTo === true || action.optionalByTarget === true,
                 prompt: action.chooserIsTarget
                     ? `${sourceName}：手札に戻す自分のスピリットを選んでください${action.optionalByTarget ? "（戻さないこともできます）" : ""}`
                     : own ? `${sourceName}の手札戻し：手札に戻す自分のスピリットを選んでください` : `${sourceName}の手札戻し：対象を選んでください`,
@@ -661,7 +661,7 @@ function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn): void {
         ids = pickTargets(ctx, action, {
             candidates: [...spirits, ...nexuses].map((c) => c.instanceId),
             count,
-            upTo: false,
+            upTo: action.upTo === true,
             prompt: `${sourceName}：手札に戻す相手の${action.nexus === "also" ? "スピリット/ネクサス" : "ネクサス"}を選んでください`,
             verb: "手札に戻す",
         })

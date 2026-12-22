@@ -325,6 +325,9 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
     })
     document.addEventListener("mouseover", (e) => {
         if (effectTooltipSuppressed) return // 支払いモード中は出さない
+        // スマホのタップでも mouseover が合成されて詳細が盤面を覆っていた（2026-12-21 ユーザー指摘）。
+        // ホバーできない環境では mouseover で出さず、詳細は長押しだけにする
+        if (window.matchMedia("(hover: none)").matches) return
         const card = (e.target as HTMLElement).closest<HTMLElement>(TIP_SELECTOR)
         if (card && card !== currentHoverCard) {
             currentHoverCard = card
@@ -380,7 +383,9 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
                 e.stopPropagation()
                 return
             }
-            // 左右合体中の異魔神の絵／帯（.imajin-bridge）は押したときも説明を出す（PC/スマホ共通）
+            // 左右合体中の異魔神の絵／帯（.imajin-bridge）は押したときも説明を出す（PC/スマホ共通）。
+            // 帯の中の分離ボタンは操作なので説明に回さず、main.ts の分離処理へ通す
+            if ((e.target as HTMLElement).closest("[data-detach], [data-imajin-side-mode], [data-imajin-side-cancel], [data-exchange-side]")) return
             const imajin = (e.target as HTMLElement).closest<HTMLElement>(".imajin-bridge .brave-combined")
             if (imajin) {
                 e.stopPropagation()

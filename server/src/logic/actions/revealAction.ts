@@ -30,7 +30,7 @@ import { recordMoved } from "../record"
 import { countedAmount } from "../counted"
 import { placeSummonedOnField } from "../summonPlacement"
 import { askBraveCombineChoice, braveChoiceHostId, resolveAskedBraveCombineChoice } from "../braveCombineChoice"
-import { keywordRevealCountDelta } from "../keywords/keywordReveal"
+import { keywordRevealCount } from "../keywords/keywordReveal"
 import { noteKeywordSummoned } from "../keywords/keywordSummonReport"
 
 type RevealDest = NonNullable<Extract<EffectAction, { type: "revealApplyOne" }>["dest"]>
@@ -100,7 +100,10 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     const card = getCard(id)
     if (pick.differentNameFromSelf === true && selfCardId !== undefined && card.name === getCard(selfCardId).name) return false
     if (pick.nameExcludes !== undefined && card.name === pick.nameExcludes) return false
-    if (pick.name !== undefined && card.name !== pick.name) return false
+    if (pick.name !== undefined) {
+        const granted = state !== undefined && pid !== undefined ? grantedZoneNames(state, pid, id) : []
+        if (card.name !== pick.name && !granted.includes(pick.name)) return false
+    }
     if (pick.cardType !== undefined) {
         const wanted = Array.isArray(pick.cardType) ? pick.cardType : [pick.cardType]
         if (!wanted.includes(card.type)) {
@@ -573,7 +576,7 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
                 : countNexusesWeighted(state, owner, undefined, srcType)
           : action.countCounter !== undefined
             ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
-            : (action.count ?? 0) + (action.keyword ? keywordRevealCountDelta(state, owner, action.keyword) : 0)
+            : action.keyword ? keywordRevealCount(state, owner, action.keyword, action.count ?? 0) : (action.count ?? 0)
     // upTo（F27）：0〜上限の枚数を持ち主が選ぶ。対話では枚数を聞き、選んだ枚数で入り直す（chosenOption で運ぶ）。
     // 非対話は上限まで開く（moveCards の upTo と同じ自動選択）
     if (action.upTo && from !== "burst" && ctx.chosenOption === undefined && state.interactiveTargets) {

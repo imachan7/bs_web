@@ -85,7 +85,7 @@ const host = put(s, "p1", OROCHI, 3) // Lv2 で
 const brave = combine(s, "p1", host, FESKINA)
 const hand0 = s.players.p1.hand.length
 // 2つ目の手は「合体しているブレイヴ1つにつき1枚ドロー」：合体中として扱われなければ 0 枚になる
-const seq = { type: "sequence", actions: [{ type: "removeCores", side: "own", target: "self", to: "trash", count: 1}, { type: "draw", count: 1, countCounter: "selfBraveCount"}]} as EffectAction
+const seq = { type: "sequence", actions: [{ type: "removeCores", from: ["spirit"], side: "own", target: "self", to: "trash", count: 1}, { type: "draw", count: 1, countCounter: "selfBraveCount"}]} as EffectAction
 resolveAction(s, "p1", host, seq)
 if (interactive) {
 assert(s.players.p1.hand.length === hand0 + 1, "対話：2つ目の手は合体中として扱われ、ブレイヴぶん 1 枚ドローした")
@@ -105,7 +105,7 @@ const host = put(s, "p1", OROCHI, 3) // Lv2 で
 const brave = combine(s, "p1", host, FESKINA)
 const jug = put(s, "p2", SHADOW, 1) // 破壊時ドロー1
 const hand0 = s.players.p2.hand.length
-const seq = { type: "sequence", actions: [{ type: "removeCores", side: "own", target: "self", to: "trash", count: 1}, { type: "destroy", count: 1}]} as EffectAction
+const seq = { type: "sequence", actions: [{ type: "removeCores", from: ["spirit"], side: "own", target: "self", to: "trash", count: 1}, { type: "destroy", count: 1}]} as EffectAction
 resolveAction(s, "p1", host, seq)
 if (interactive) {
 assert(jug.waiting?.kind === "destroy", "対話：破壊まで解決してから分離の確認が出る（ジャグラーは破壊待機）")
@@ -185,7 +185,7 @@ const handP1 = s.players.p1.hand.length
 const handP2 = s.players.p2.hand.length
 // 兄弟の効果の続きとして p1 の draw 1 フレームを先に積む
 pushResumeFrames(s, [{ kind: "action", selfInstanceId: null, actorPid: "p1", action: { type: "draw", count: 1 }, effectId: "sibling-effect" }])
-const seq = { type: "sequence", actions: [{ type: "removeCores", side: "own", target: "self", to: "trash", count: 1}, { type: "destroy", count: 1}]} as EffectAction
+const seq = { type: "sequence", actions: [{ type: "removeCores", from: ["spirit"], side: "own", target: "self", to: "trash", count: 1}, { type: "destroy", count: 1}]} as EffectAction
 resolveAction(s, "p1", host, seq)
 if (interactive) {
 assert(s.pendingChoice?.braveKeep?.instanceId === brave.instanceId, "対話：効果の後に、残すかを聞く")

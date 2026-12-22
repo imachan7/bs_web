@@ -97,7 +97,7 @@ patch(SELF_EX, [{ id: "t026", kind: "globalConstraint", levels: null, constraint
 {
     const s = game("m026b")
     s.players.p1.trashCards = [SELF_EX]
-    resolveAction(s, "p1", null, { type: "moveCards", from: "trash", count: 1, dest: "summon" })
+    resolveAction(s, "p1", null, { type: "moveCards", from: "trash", count: 1, dest: "summon", pay: "free" })
     assert(s.players.p1.field.spirits.find((i) => i.cardId === SELF_EX)?.isRested === true, "効果による召喚も疲労状態")
 }
 restore()

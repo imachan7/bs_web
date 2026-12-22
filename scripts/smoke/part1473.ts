@@ -130,7 +130,7 @@ console.log("=== 3. F29（動く）：相手効果による消滅＋破壊が同
 
     // 相手の効果による消滅単体でも1枚ドローする
     resolveAction(s, "p2", src, {
-        type: "removeCores",
+        type: "removeCores", from: ["spirit"],
         count: 1,
         to: "trash",
         filter: { kinds: ["spirit"] },
@@ -142,7 +142,7 @@ console.log("=== 3. F29（動く）：相手効果による消滅＋破壊が同
     resolveAction(s, "p2", src, {
         type: "sequence",
         actions: [
-            { type: "removeCores", count: 1, to: "trash", filter: { kinds: ["spirit"] } },
+            { type: "removeCores", from: ["spirit"], count: 1, to: "trash", filter: { kinds: ["spirit"] } },
             { type: "destroy", count: 1 },
         ],
     })
@@ -160,7 +160,7 @@ console.log("=== 4. F29（動かない）：自分の効果による消滅やア
 
     // 自分の効果で自分の黄スピリットを消滅させてもドローしない
     resolveAction(s, "p1", y1, {
-        type: "removeCores",
+        type: "removeCores", from: ["spirit"],
         side: "own",
         count: 1,
         to: "trash",
@@ -173,7 +173,7 @@ console.log("=== 4. F29（動かない）：自分の効果による消滅やア
     putSpirit(s, "p1", KOCHO, 1)
     const src = putSpirit(s, "p2", VANILLA, 1)
     resolveAction(s, "p2", src, {
-        type: "removeCores",
+        type: "removeCores", from: ["spirit"],
         count: 1,
         to: "trash",
     })

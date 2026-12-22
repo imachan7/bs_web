@@ -383,6 +383,7 @@
                     "declinable": true,
                     "from": "trash",
                     "dest": "summon",
+                    "pay": "free",
                     "count": 1,
                     "pick": {
                       "cardType": "brave"
