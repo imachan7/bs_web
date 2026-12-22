@@ -232,13 +232,13 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
             const eff = document.createElement("div")
             eff.innerHTML = effectLineSegments(m.effect)
                 .map((segments) => {
-                    const line = segments.map((s) => (s.keyword ? `【${s.text}】` : s.text)).join("")
+                    const line = segments.map((s) => (s.badge !== undefined ? `【${s.text}】` : s.text)).join("")
                     const escaped = segments
                         .map((s) =>
                             s.note
                                 ? `<span class="effect-note" title="補足：バースト効果の召喚・配置はコストを支払わない（カードには書かれていない）">${escapeHtml(s.text)}</span>`
-                                : s.keyword
-                                  ? `<span class="kwb">${escapeHtml(s.text)}</span>`
+                                : s.badge !== undefined
+                                  ? `<span class="kwb kwb-${s.badge}">${escapeHtml(s.text)}</span>`
                                   : escapeHtml(s.text),
                         )
                         .join("")
