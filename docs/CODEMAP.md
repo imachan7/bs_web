@@ -64,7 +64,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `exTrashReductionCandidateIndices`（fn）：トラッシュのEXシンボル持ちカード（軽減に使える候補）のインデックス一覧。
 - `exSymbolsOfTrashCard`（fn）：除外するトラッシュのカードのEXシンボルの色。もともとEXなら全シンボル、指定で扱うだけなら指定した1つ
 - `selfSetCost`（fn）：「手札のこのカードを召喚する時、〜なら、コストNにする」が効いているときの N（召喚側が「ターンに1回」の記録に使う）
-- `optionalSummonCosts`（fn）：「手札にあるこのカードはコストNとして召喚できる」（任意コスト変更。BS36 五賢龍帝）で選べるコスト値の一覧
+- `optionalSummonCosts`（fn）：「手札にあるこのカードはコストNとして召喚できる」（任意コスト変更。BS36 五賢龍帝）で選べるコスト値の一覧。
 - `selfMillDeckSpec`（fn）
 - `effectiveCost`（fn）
 - `isOriginalSummonCost`（fn）：本来のコストを支払って召喚するか（BS36 五賢龍帝 Q5864・Q5870・Q5871、BS37-XX01 Q6084）。
@@ -435,6 +435,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `FlashHandSummonKind`（型）
 - `flashHandSummonKind`（fn）：【ソウル神速】（Q16766）や flashSummonFromHand（【雷神速】Q6291・【神速封印】Q16829）は
 - `isShinsokuNamedFlashSummon`（fn）：flashSummonFromHand が効果名に「神速」を含む効果（《神速封印》等）か（Q22778）
+- `hasShinsokuNamedEffect`（fn）：効果名に「神速」を含む効果（【神速】【ソウル神速】【烈神速】【雷神速】《神速封印》）を持つか（Q26205。効果文の本文中の言及は含めない）
 - `mainStepReservePayableIds`（fn）：メインステップで神速・神速封印を選んだとき、リザーブ扱いで支払えるフィールド個体IDの集合（BS39-062・Q22778）
 - `soulSokuPayError`（fn）：【ソウル神速】の[ソウルコア]配置と支払い元チェック（sokuPaySourceGrant の shinsokuName 例外を含む。Q22778）
 - `soulSokuNonAliasFieldPay`（fn）：【ソウル神速】で通常フィールド（shinsokuName リザーブ扱い個体を除く）から払うコア合計
@@ -468,6 +469,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `HandUsageContext`（型）
 - `HandUseDenialOp`（型）
 - `handUseDenialKey`（fn）：viewFor（server/src/logic/handUseDenials.ts）と handUsageOptions が共用するキー
+- `modeTakesOptionalCost`（fn）：「コストNとして召喚できる」を一緒に選べる召喚の方式。コストを払う方式だけで、通常の召喚はこの外で扱う
 - `handUseDenialReason`（fn）：どの使い方もできないカードを押したときに出す理由（最初の1つ）。コア不足は画面の別の表示が受け持つ
 - `handUsageOptions`（fn）：手札のカードで今できる使い方の一覧を返す（光り・押したときの選択・スマホの欄で共有）
 - `tegamotoUsageOptions`（fn）：手元のカードで今できる使い方の一覧を返す（手元パネルの光り・クリック選択・サーバー受付で共有）。
@@ -2597,6 +2599,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/tegamotoSummon.ts
 
 - `doSummonFromTegamoto`（fn）
+
+## server/src/logic/trashReturnOnBattleWon.ts
+
+- `collectTrashReturnOnBattleWon`（fn）
 
 ## server/src/logic/trashReturnOnDestroyed.ts
 

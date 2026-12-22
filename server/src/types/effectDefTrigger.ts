@@ -714,6 +714,13 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "trashReturnOnBattleWon" // トラッシュにあるこのカード自身の効果：winnerColor の自分のスピリットがBPを比べ相手のスピリットだけを破壊したとき手札に戻る（強制。同名が複数あればすべて戻る。Q26204・Q26206）
+          // 発火は logic/trashReturnOnBattleWon.ts。勝敗の誘発の入口（battleOutcomeTriggers.collectBattleOutcomeTriggers）が持ち主のトラッシュを走査する
+          levels: null
+          winnerColor: Color
+      }
+    | {
+          id: string
           kind: "trashReturnOnNameSummoned" // トラッシュにあるこのカード自身の効果：自分のスピリット/アルティメットが召喚されたとき、条件（nameIncludes／family／cost）を満たせば手札に戻る（既定は強制。optional:true で任意確認。同名が複数あればそれぞれ戻る：Q4462・Q20933・Q20609）
           levels: null
           nameIncludes?: string
