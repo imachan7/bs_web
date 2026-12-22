@@ -251,7 +251,7 @@ console.log("=== 9. N5 動く場面5: お互いのソウルコアが同じ効果
     sp2.soulCoreOn = true
 
     resolveAction(s, "p1", null, {
-        type: "removeCores",
+        type: "removeCores", from: ["spirit"],
         side: "both",
         count: 1,
         to: "trash",

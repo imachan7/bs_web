@@ -195,7 +195,7 @@ console.log("=== 4. 効果でライフを減らす（lifeCrush / opponentLifeToR
     const me = put(s, "p1", VANILLA, 1)
     setLifeWithSoul(s, "p2", 3, true)
     const resBefore = s.players.p2.reserve
-    resolveAction(s, "p1", me, { type: "lifeCrush", count: 1 })
+    resolveAction(s, "p1", me, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(s.pendingChoice !== null && s.pendingChoice.pid === "p2", "4a: lifeCrush で相手に聞く")
     assert(handleAction(s, "p2", { type: "resolveChoice", option: "[ソウルコア]を含める" }) === null, "4a: 含めるを選択")
     assert(s.players.p2.life === 2 && s.players.p2.reserve === resBefore + 1 && s.players.p2.soulCore?.zone === "reserve", "4a: ソウルコアがリザーブへ")

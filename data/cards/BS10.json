@@ -386,6 +386,7 @@
           "actions": [
            {
             "type": "removeCores",
+            "from": ["spirit"],
             "count": 2
            },
            {
@@ -404,6 +405,7 @@
         "whileCombined": true,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "filter": {
             "combined": false
           },
@@ -799,6 +801,7 @@
         "whileCombined": true,
         "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
         },
         "optional": false
@@ -2390,6 +2393,7 @@
         "byOpponentSpiritEffectOnly": true,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "target": "event",
           "to": "trash",
           "count": "all"
@@ -2508,6 +2512,7 @@
         "byOpponentSpiritEffectOnly": true,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "target": "event",
           "to": "trash",
           "count": "all"
@@ -2873,6 +2878,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "countCounter": {
             "ownFamily": "星魂"
@@ -2946,6 +2952,7 @@
         },
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "targets": 1,
           "count": "all",
           "leaveAtLeast": 1
@@ -3209,6 +3216,7 @@
         "timing": "flash",
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "targets": 1,
           "count": "all",
           "leaveAtLeast": 1
@@ -4043,6 +4051,7 @@
         },
         "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
         }
       }
@@ -5427,6 +5436,7 @@
         },
         "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
         }
       }

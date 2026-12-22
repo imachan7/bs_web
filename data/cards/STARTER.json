@@ -3867,6 +3867,7 @@
             },
             {
               "type": "lifeCrush",
+              "dest": "reserve",
               "count": 1
             }
           ]
@@ -4682,6 +4683,7 @@
         },
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "target": "event",
           "to": "trash",
           "count": "all"
@@ -8321,6 +8323,7 @@
           },
           "then": {
             "type": "lifeCrush",
+            "dest": "reserve",
             "count": 1
           }
         }
@@ -9373,6 +9376,7 @@
       "optional": false,
       "action": {
         "type": "removeCores",
+        "from": ["spirit"],
         "side": "opponent",
         "targets": 2,
         "count": "all",
@@ -9936,6 +9940,7 @@
       "optional": false,
       "action": {
         "type": "lifeCrush",
+        "dest": "reserve",
         "count": 1
       }
     },
@@ -10006,6 +10011,7 @@
       "optional": false,
       "action": {
         "type": "lifeCrush",
+        "dest": "reserve",
         "count": 2
       }
     }

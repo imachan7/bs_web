@@ -35,6 +35,7 @@ import {
 import { coreProtectionLeaveFloor, coreRemovalAllowed } from "../coreGate"
 import type { CoreRemovalAttempt } from "../coreGate"
 import { coreZoneChoiceId, coresToOpponentReserveGoToTrash, currentLevel, effectiveBp, instBaseCost, matchesTarget, battlers, removableCoresAt } from "../../../../shared/rules"
+import { fieldCandidates } from "../../../../shared/rules/targetFilter"
 import { attemptOf, coreCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
 import { redirectReentryId, settleList, settleOne } from "../designation"
@@ -66,8 +67,8 @@ const nexusIsRemoveCoresCandidate = (filter: { kinds?: readonly string[] } | und
     filter?.kinds === undefined || filter.kinds.includes("nexus")
 const takesNexusCandidates = (from: Zone[], filter: { kinds?: readonly string[] } | undefined): boolean =>
     takesNexuses(from) && nexusIsRemoveCoresCandidate(filter)
-const spiritsIn = (player: GameState["players"][PlayerId], from: Zone[]): CardInstance[] =>
-    from.includes("field") ? battlers(player) : from.includes("spirit") ? player.field.spirits : []
+const spiritsIn = (player: GameState["players"][PlayerId], from: Zone[], filter?: ResolvedTargetFilter): CardInstance[] =>
+    from.includes("field") ? battlers(player) : from.includes("spirit") ? fieldCandidates(player, filter) : []
 type Dest = "reserve" | "trash" | "void" | "life"
 type CountSpec = number | "all" | "toLowerLevel"
 
@@ -76,7 +77,7 @@ type CountSpec = number | "all" | "toLowerLevel"
 // from にライフが混ざる全体にも足さない（ライフのコアには効かないので、混在を個別に増やすのは複雑すぎる）
 export function removeCoresKyokaBonus(state: GameState, owner: PlayerId, action: RemoveCoresAction, srcType: CardType | undefined, targetPid?: PlayerId): number {
     if (action.kyokaSettled === true) return 0
-    const from = action.from ?? ["spirit"]
+    const from = action.from
     if ((action.to ?? "reserve") !== "reserve") return 0
     // Q765：行き先が変わるのは相手のスピリットから取るときだけ。陣営を書かない除去は対象が決まってから見る（2026-11-16 ユーザー指示）
     const takesOpponentsCore = targetPid !== undefined ? targetPid === opponentOf(owner) : action.side !== "own" && action.side !== "any"
@@ -390,7 +391,7 @@ function pidsFor(side: RemoveCoresAction["side"], owner: PlayerId, opp: PlayerId
 // 取り先がリザーブ・トラッシュだけなら「1体から」は意味が無いので、既定は複数から合計
 function defaultTarget(action: RemoveCoresAction): NonNullable<RemoveCoresAction["target"]> {
     if (action.target !== undefined) return action.target
-    const from = action.from ?? ["spirit"]
+    const from = action.from
     return takesSpirits(from) || takesNexuses(from) ? "one" : "spread"
 }
 
@@ -405,7 +406,7 @@ export function removeCoresTargetCandidateCount(
     srcColors: Color[] | undefined,
     srcType: CardType | undefined,
 ): number {
-    const from = action.from ?? ["spirit"]
+    const from = action.from
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
     const pids = pidsFor(action.side ?? "opponent", owner, opponentOf(owner))
     const leaveAtLeast = action.leaveAtLeast ?? 0
@@ -416,7 +417,7 @@ export function removeCoresTargetCandidateCount(
         if (from.includes("reserve") && removableCoresAt(state, pid, { kind: "reserve" }, to) > 0) candidates += 1
         if (from.includes("trash") && removableCoresAt(state, pid, { kind: "trash" }, to) > 0) candidates += 1
         if (takesSpirits(from)) {
-            for (const s of spiritsIn(player, from)) {
+            for (const s of spiritsIn(player, from, filter)) {
                 if (s.cores <= leaveAtLeast) continue
                 if (!matchesTarget(state, pid, s, filter)) continue
                 if (!canTakeCoresFrom(state, pid, s, owner, srcColors, srcType)) continue
@@ -454,7 +455,7 @@ export function removeCoresAchievableCountForPay(
             ? countedAmount(state, owner, self, action.count, action.countCounter, srcType)
             : action.count
 
-    if (action.from?.includes("life")) {
+    if (action.from.includes("life")) {
         if (action.side === "opponent") {
             // 相手のライフは resolveOpponentLifeDownTo と同じ読み（downTo ならそこまで、無ければ count 個）。
             // 効果としてのライフ減少なので lifeLossAllowed で上限を見る（BS30-X04-2）
@@ -479,7 +480,7 @@ export function removeCoresAchievableCountForPay(
         return toVoidOrLife ? Math.min(amount, normalCoresOn(own, self)) : amount
     }
 
-    const from = action.from ?? ["spirit"]
+    const from = action.from
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
     const pids = pidsFor(action.side ?? "opponent", owner, opp)
     // taxSource（Q5826）：効果税の支払いは税の発生源（相手側）の効果として耐性・保護を見る
@@ -494,7 +495,7 @@ export function removeCoresAchievableCountForPay(
         if (from.includes("reserve")) zones += toVoidOrLife ? normalReserveOf(player) : player.reserve
         if (from.includes("trash")) zones += toVoidOrLife ? normalTrashOf(player) : player.trashCores
         if (takesSpirits(from)) {
-            for (const s of spiritsIn(player, from)) {
+            for (const s of spiritsIn(player, from, filter)) {
                 if (!matchesTarget(state, pid, s, filter, self?.instanceId)) continue
                 if (!canTakeCoresFrom(state, pid, s, effActor, effColors, effType)) continue
                 const allowed = coreRemovalAllowed(state, { ownerPid: pid, target: s, amount: s.cores, cause: "effect", actorPid: effActor, sourceType: effType, ...(action.to === "trash" || action.to === "void" || action.to === "life" ? {} : { toReserve: true as const }) })
@@ -574,7 +575,7 @@ const resolveEventTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => 
 const resolveAllTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     const { state, owner, self, sourceName, srcColors, srcType } = ctx
     const to = action.to ?? "reserve"
-    const from = action.from ?? ["spirit"]
+    const from = action.from
     const filter = normalizeFilter(ctx, action)
     if (filter === SELF_REQUIRED) {
         log(state, `${sourceName}のコア除去：対象がいなかった。`)
@@ -589,7 +590,7 @@ const resolveAllTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     const list: { pid: PlayerId; inst: CardInstance }[] = []
     for (const pid of pids) {
         if (takesSpirits(from)) {
-            for (const s of spiritsIn(state.players[pid], from)) {
+            for (const s of spiritsIn(state.players[pid], from, filter)) {
                 if (s.cores <= 0) continue
                 if (action.leaveAtLeast !== undefined && s.cores <= action.leaveAtLeast) continue
                 if (!matchesTarget(state, pid, s, filter, self?.instanceId)) continue
@@ -660,7 +661,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         return
     }
     const to = action.to ?? "reserve"
-    const from = action.from ?? ["spirit"]
+    const from = action.from
     const filter = normalizeFilter(ctx, action)
     if (filter === SELF_REQUIRED) {
         log(state, `${sourceName}のコア除去：対象がいなかった。`)
@@ -678,7 +679,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     const candidatesFor = (): { pid: PlayerId; inst: CardInstance }[] => {
         const list: { pid: PlayerId; inst: CardInstance }[] = []
         for (const pid of pids) {
-            for (const s of spiritsIn(state.players[pid], from)) {
+            for (const s of spiritsIn(state.players[pid], from, filter)) {
                 if (excludeIds.includes(s.instanceId)) continue
                 if (action.soulCore !== undefined && "exclude" in action.soulCore && normalCoresOn(state.players[pid], s) <= 0) continue // [ソウルコア]だけの個体は取るものが無い
                 if (action.leaveAtLeast !== undefined && s.cores <= action.leaveAtLeast) continue
@@ -896,7 +897,7 @@ function spreadCandidatesFor(
         // 候補は from に書いた順に並ぶ（先頭が既定の選択になるので、リザーブから先に取りたいカードは reserve を先頭に書く）
         for (const zone of from) {
             if (zone === "spirit" || zone === "field") {
-                for (const s of spiritsIn(player, [zone])) {
+                for (const s of spiritsIn(player, [zone], filter)) {
                     if (!matchesTarget(state, pid, s, filter, self?.instanceId)) continue
                     if (!canTakeCoresFrom(state, pid, s, effActor, effColors, effType)) continue
                     // 床（「N個より少なくならない」）で取り尽くした体は候補にしない（#857）。
@@ -967,7 +968,7 @@ function takeOneFromSpirit(ctx: ActionCtx, pid: PlayerId, sp: CardInstance, to: 
 const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     const { state, owner, opp, self, sourceName, targetInstanceId } = ctx
     const to = action.to ?? "reserve"
-    const from = action.from ?? ["spirit"]
+    const from = action.from
     const filter = normalizeFilter(ctx, action)
     if (filter === SELF_REQUIRED) {
         log(state, `${sourceName}のコア除去：対象がいなかった。`)
@@ -1176,7 +1177,7 @@ function totalCoresAcross(state: GameState, pid: PlayerId, from: Zone[]): number
 
 const resolveDownTo = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     const { state, owner, opp, sourceName } = ctx
-    const from = action.from ?? ["spirit", "nexus", "reserve", "trash"]
+    const from = action.from
     let pid: PlayerId
     let limit: number
     if (action.downTo === "equalize") {
@@ -1241,7 +1242,7 @@ const resolveAny = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         return
     }
     // 自分のライフを好きなだけ置く形は、コストでなく効果として置く（lifeAsEffect。BS29-X08）
-    dispatchByTarget(ctx, { ...rest, count: n, kyokaSettled: true, ...(rest.from?.includes("life") ? { lifeAsEffect: true as const } : {}) }) // n は選択で決まった数。【強化】の加算対象にしない
+    dispatchByTarget(ctx, { ...rest, count: n, kyokaSettled: true, ...(rest.from.includes("life") ? { lifeAsEffect: true as const } : {}) }) // n は選択で決まった数。【強化】の加算対象にしない
 }
 
 const removeCoresHandler: ActionHandler<"removeCores"> = (ctx, action0) => {
@@ -1424,11 +1425,11 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
 }
 
 function dispatchByTarget(ctx: ActionCtx, action: RemoveCoresAction): void {
-    if (action.from?.includes("life") && action.side === "opponent" && (typeof action.downTo === "number" || typeof action.count === "number")) {
+    if (action.from.includes("life") && action.side === "opponent" && (typeof action.downTo === "number" || typeof action.count === "number")) {
         resolveOpponentLifeDownTo(ctx, action)
         return
     }
-    if (action.from?.includes("life")) {
+    if (action.from.includes("life")) {
         resolveLife(ctx, action)
         return
     }

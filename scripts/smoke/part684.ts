@@ -46,7 +46,7 @@ function put(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType
 }
 
 const crush = (s: GameState, pid: PlayerId, self: ReturnType<typeof createInstance>) =>
-    resolveAction(s, pid, self, { type: "lifeCrush", count: 1 })
+    resolveAction(s, pid, self, { type: "lifeCrush", dest: "reserve", count: 1 })
 
 console.log("=== 1. シーマ・クリーク：同じスピリットの効果で2回目は減らない（効果どうし） ===")
 {

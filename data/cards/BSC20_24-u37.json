@@ -99,6 +99,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 3,
           "target": "spread"
         }
@@ -189,6 +190,7 @@
               "actions": [
                 {
                   "type": "removeCores",
+                  "from": ["spirit"],
                   "target": "self",
                   "count": 1,
                   "to": "trash"
@@ -219,6 +221,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "target": "spread"
         }

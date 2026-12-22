@@ -63,12 +63,12 @@ console.log("=== 1. 手元ライフ減少置換：相手の効果で減るとき
         s.players.p2.tegamoto.push(guardId)
         const src = put(s, "p1", VANILLA, 1)
         // 1回目：相手の効果（lifeCrush 2点）は手元のカードを破棄して防ぐ
-        resolveAction(s, "p1", src, { type: "lifeCrush", count: 2 })
+        resolveAction(s, "p1", src, { type: "lifeCrush", dest: "reserve", count: 2 })
         assert(s.players.p2.life === 5, `${guardId}: 1回目の相手効果はライフが減らない`)
         assert(s.players.p2.tegamoto.length === 0, `${guardId}: 手元から破棄された`)
         assert(s.players.p2.trashCards.includes(guardId), `${guardId}: トラッシュに置かれた`)
         // 2回目：ターン中継続ではないので、別の相手効果では通常どおり減る（Q6031・Q6038・Q6093）
-        resolveAction(s, "p1", src, { type: "lifeCrush", count: 1 })
+        resolveAction(s, "p1", src, { type: "lifeCrush", dest: "reserve", count: 1 })
         assert(s.players.p2.life === 4, `${guardId}: 2回目の別効果ではライフが減る`)
     }
 }
@@ -100,7 +100,7 @@ console.log("=== 3. 手元ライフ減少置換：対話あり（選択待ち→
     const s1 = game("guard-interactive-yes", true)
     s1.players.p2.tegamoto.push(PENTAN)
     const src1 = put(s1, "p1", VANILLA, 1)
-    resolveAction(s1, "p1", src1, { type: "lifeCrush", count: 1 })
+    resolveAction(s1, "p1", src1, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(s1.pendingChoice !== null, "対話ありでは手元破棄の確認で止まる")
     assert(s1.pendingChoice?.pid === "p2", "確認を受けるのはライフを減らされる側（p2）")
     const err1 = handleAction(s1, "p2", { type: "resolveChoice", option: "手元のレーシングペンタンを破棄してライフを守る" })
@@ -113,7 +113,7 @@ console.log("=== 3. 手元ライフ減少置換：対話あり（選択待ち→
     const s2 = game("guard-interactive-no", true)
     s2.players.p2.tegamoto.push(MERLIN)
     const src2 = put(s2, "p1", VANILLA, 1)
-    resolveAction(s2, "p1", src2, { type: "lifeCrush", count: 1 })
+    resolveAction(s2, "p1", src2, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(s2.pendingChoice !== null, "対話ありで選択待ちが立つ")
     const err2 = handleAction(s2, "p2", { type: "resolveChoice", option: "破棄しない（ライフを減らす）" })
     assert(err2 === null, `拒否選択の応答成功: ${String(err2)}`)

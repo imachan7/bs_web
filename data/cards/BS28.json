@@ -5578,6 +5578,7 @@
     "turn": "own",
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "targets": 1,
      "count": "all",
      "leaveAtLeast": 1,
@@ -7145,6 +7146,7 @@
          },
          "then": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
          }
         }
@@ -7562,6 +7564,7 @@
          },
          "then": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
          }
         }
@@ -7808,6 +7811,7 @@
          },
          "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
          }
         }
