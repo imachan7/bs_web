@@ -1636,14 +1636,9 @@ button:active {
 .detach-badge:hover {
     filter: brightness(1.2);
 }
-/* 交換先が無い側（左右合体の交換。2026-12-21） */
-.detach-badge:disabled {
-    opacity: 0.45;
-    cursor: default;
-}
-/* 帯の中のボタン（分離・交換・合体・左右入れ替え）はホストの色（--c-sub）を引くと
+/* 帯の中のボタン（分離・交換・合体）はホストの色（--c-sub）を引くと
    白スピリットで白地に白文字になって読めないので、暗い地に固定する（#1714）。
-   複数出る（異魔神の分離・合体・左右入れ替え）と absolute の下端で重なるので、
+   複数出る（異魔神の分離・交換・合体）と absolute の下端で重なるので、
    帯の中で縦に積む形にする */
 .brave-combined > .brave-name {
     flex: 1;
@@ -1659,6 +1654,27 @@ button:active {
     /* 帯が狭く「分離」「合体」が縦に折り返して読めなくなるので、1行に固定する */
     white-space: nowrap;
 }
+/* 左右合体中の各ホストにホバーで出す「分離」「交換」ボタン（PC は普通の合体スピリットのボタンと同じ見た目） */
+.imajin-host-badges {
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    z-index: 12;
+}
+.imajin-host-badges > .detach-badge {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    width: 100%;
+    white-space: nowrap;
+    background: rgba(0, 0, 0, 0.85);
+}
 /* 帯の箱自体をコア ± 列（z-index: 10）より前に出す。箱に z が無いと中のボタンの z-index: 11 が効かず、
    ± 列が「分離」「合体」の右側に被さる。絵のあるブレイヴ（art/full）では箱に z を付けると絵の前後が壊れるので付けない */
 .brave-combined-box:has(> .brave-combined:not(.has-brave-art)) {
@@ -1667,6 +1683,7 @@ button:active {
 /* カーソルのある環境では、合体スピリットに載せたときだけ出す（タッチでは載せられないので常に出す） */
 @media (hover: hover) {
     .card:not(:hover) .detach-badge { display: none; }
+    .card:not(:hover) > .imajin-host-badges { display: none; }
 }
 
 /* 合体したブレイヴの見せ方（<html data-brave>）。
@@ -1752,12 +1769,10 @@ button:active {
 :root[data-frame="off"] .spirit-zone .card.has-art,
 :root[data-frame="off"] .brave-combined.has-brave-art { background: linear-gradient(#111, #111) padding-box; }
 
-/* 交換（§6.4.1）・異魔神の左右入れ替え（Q576）は分離の1段上に置く。
-   異魔神は交換と左右入れ替えが両方出る（#1716）ので、そのときは左右入れ替えをさらにもう1段上へ積む */
-.exchange-badge, .swap-slot-badge { bottom: 18px; }
-.brave-combined:has(> .exchange-badge) > .swap-slot-badge { bottom: 35px; }
+/* 交換（§6.4.1）は分離の1段上に置く */
+.exchange-badge { bottom: 18px; }
 /* 帯の中では relative で縦に積むので、absolute 前提の下端ずらしは重なりの原因になる（#1736） */
-.brave-combined > .exchange-badge, .brave-combined > .swap-slot-badge { bottom: auto; }
+.brave-combined > .exchange-badge { bottom: auto; }
 
 /* 異魔神ブレイヴ：右に付いたスピリット（slot:"right"）はブレイヴを左上に振る（実物は異魔神が真ん中・左右にスピリット） */
 .card.has-brave-left > .brave-combined-box { left: auto; right: 100%; }
@@ -1808,23 +1823,6 @@ button:active {
         z-index: 2;
     }
 }
-/* 異魔神の枠ラベル（「左」「右」）。不採用ならこの1か所で display: none にして絵の角・帯の両方から消せる */
-.imajin-slot-label {
-    position: absolute;
-    top: 2px;
-    right: 2px;
-    z-index: 5;
-    pointer-events: none;
-    font-size: 9px;
-    line-height: 1;
-    font-weight: 700;
-    padding: 1px 3px;
-    border-radius: 3px;
-    background: rgba(0, 0, 0, 0.78);
-    color: #fff;
-    border: 1px solid rgba(255, 255, 255, 0.45);
-}
-.card.has-brave-left .imajin-slot-label { right: auto; left: 2px; }
 /* 左右両方に合体中の異魔神：2体を隣り合わせに並べ、境目の上に小さなブレイヴの絵（.brave-art）を1枚だけ深くまたがせる（高さはカードと同じで揺らさない）。
    .imajin-bridge は左ホストの中に入れることで、左ホストが疲労して stacking context を作ってもコストの丸（z-index:10）や Lv・BP（z-index:3）を常に絵より手前に出せる */
 .spirit-zone .imajin-group {
@@ -1858,7 +1856,7 @@ button:active {
     z-index: 2;
     opacity: 1;
 }
-.spirit-zone .imajin-group > .card.imajin-host-left.rested:not(.heavy-rested) > :not(.imajin-bridge) {
+.spirit-zone .imajin-group > .card.imajin-host-left.rested:not(.heavy-rested) > :not(.imajin-bridge):not(.imajin-host-badges) {
     opacity: 0.7;
 }
 .spirit-zone .imajin-group > .card.imajin-host-right.rested:not(.heavy-rested) {
@@ -1923,23 +1921,11 @@ button:active {
 .imajin-host-left > .imajin-bridge:hover {
     z-index: 26;
 }
-/* 橋の帯の分離ボタンは絵の上に乗るので、文字と地を強くして読めるようにする */
-.imajin-bridge .brave-combined > .detach-badge {
-    font-size: 10px;
-    padding: 2px 0;
-    background: rgba(0, 0, 0, 0.85);
-}
-/* 左右選択では3ボタン（左だけ／右だけ／やめる等）が橋の絵に収まるよう詰める（#1736） */
-.imajin-bridge .brave-combined:has(> [data-imajin-side-cancel]) > .detach-badge {
-    font-size: 9px;
-    line-height: 1.1;
-    padding: 0;
-    margin-top: 1px;
-}
 /* PCでホバーして出る分離・交換・合体ボタンは、文字9px・高さ約13pxで押しにくかったので
    大きくする（2026-12-21 ユーザー指摘）。ホバーの間だけ絵に重なるので高さは取ってよい */
 @media (min-width: 769px) {
-    .brave-combined > .detach-badge {
+    .brave-combined > .detach-badge,
+    .imajin-host-badges > .detach-badge {
         font-size: 12px;
         font-weight: 700;
         line-height: 1.2;
@@ -1949,16 +1935,13 @@ button:active {
         border-radius: 6px;
         background: rgba(0, 0, 0, 0.85);
     }
-    /* 3つ（分離・交換・左右入れ替え）出ると絵の枠（高さ約66px）に収まらないので、
+    .imajin-host-badges > .detach-badge {
+        margin-top: 0;
+    }
+    /* 3つ（分離・交換・合体）出ると絵の枠（高さ約66px）に収まらないので、
        ホバー中だけ枠を下へ伸ばす */
     .card:hover .brave-combined.has-brave-art:has(> .detach-badge) {
         aspect-ratio: 295 / 330;
-    }
-    .imajin-bridge .brave-combined:has(> [data-imajin-side-cancel]) > .detach-badge {
-        font-size: 11px;
-        padding: 1px 0;
-        margin-top: 2px;
-        border: none;
     }
 }
 /* 橋は両ホストの絵より手前、コストの丸（z-index:10）と Lv・BP（z-index:3）は橋より手前。

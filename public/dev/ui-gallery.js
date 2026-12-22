@@ -3395,7 +3395,7 @@ const SCENES = [
     },
   },
   {
-    id: "imajinSwap", name: "30 異魔神ブレイヴの左右入れ替え（Q576：PCカード上／スマホ下ドック）",
+    id: "imajinSwap", name: "30 異魔神ブレイヴの左右入れ替え（片方合体・交換でもう一度押す）",
     board: () => ({
       debugCards: [{
         // 画像ありの表示で点検するため、絵のある実在のブレイヴの cardId を借りて異魔神の欄だけ差し替える（12-18 ユーザー指示：点検は画像ありが基本）
@@ -3427,30 +3427,38 @@ const SCENES = [
       const mobile = isMobile(c)
       const hostSel = `#my-spirits .card[data-card-id="${GRIP}"].has-brave`
       await waitSel(c.A, hostSel)
+      if (c.A.querySelector("[data-swap-imajin]")) throw new Error("廃止した data-swap-imajin ボタンが残っている")
       const beforeSlot = c.A.querySelector(`${hostSel} .brave-combined`)?.dataset.braveSlot
       if (beforeSlot !== "left") throw new Error(`初期スロットが left でない: ${beforeSlot}`)
       const beforeRowH = c.A.querySelector("#my-spirits")?.getBoundingClientRect().height ?? 0
       if (mobile) {
         await clickSel(c.A, hostSel)
-        const btn = await find(c.A, "右へ", "#card-dock-buttons button")
+        const btn = await find(c.A, "交換", "#card-dock-buttons button")
         const rect = btn.getBoundingClientRect()
-        if (rect.height < 44) throw new Error(`スマホ入替ボタンの高さが44px未満: ${rect.height}`)
+        if (rect.height < 44) throw new Error(`スマホ交換ボタンの高さが44px未満: ${rect.height}`)
         btn.click()
-        await sleep(650)
-        await find(c.A, "左へ", "#card-dock-buttons button")
+        await sleep(350)
       } else {
-        const btn = c.A.querySelector(`${hostSel} .swap-slot-badge`)
-        if (!btn || btn.textContent !== "右へ") throw new Error(`PC入替ボタンが見つからない: ${btn?.textContent}`)
+        const btn = c.A.querySelector(`${hostSel} [data-exchange]`)
+        if (!btn || btn.textContent !== "交換") throw new Error(`PC交換ボタンが見つからない: ${btn?.textContent}`)
         btn.click()
-        await sleep(650)
-        const afterBtn = c.A.querySelector(`${hostSel} .swap-slot-badge`)
-        if (!afterBtn || afterBtn.textContent !== "左へ") throw new Error(`PC入替後のボタン文言が違う: ${afterBtn?.textContent}`)
+        await sleep(350)
       }
+      const info = c.A.querySelector("#targeting-info")?.textContent || ""
+      if (!info.includes("交換先のスピリットを選んでください（") || !info.includes("をもう一度押すと、左右が入れ替わります）")) {
+        throw new Error(`案内文が違う: ${info}`)
+      }
+      const hostEl = c.A.querySelector(hostSel)
+      if (!hostEl?.classList.contains("brave-dest") || !hostEl.classList.contains("targetable")) {
+        throw new Error(`合体中のスピリット自身が光る候補になっていない: ${hostEl?.className}`)
+      }
+      hostEl.click()
+      await sleep(650)
       const afterSlot = c.A.querySelector(`${hostSel} .brave-combined`)?.dataset.braveSlot
       if (afterSlot !== "right") throw new Error(`入替後のスロットが right でない: ${afterSlot}`)
       const afterRowH = c.A.querySelector("#my-spirits")?.getBoundingClientRect().height ?? 0
       if (Math.abs(afterRowH - beforeRowH) > 1) throw new Error(`入替で場の行高さが変わった: ${beforeRowH} -> ${afterRowH}`)
-      c.notes.push(`異魔神左右入替 (${mobile ? "スマホ下ドック" : "PCカード上"}): left → right・ボタン「右へ」→「左へ」・行高さ不変(${Math.round(afterRowH)}px) OK`)
+      c.notes.push(`片方合体の交換→自身クリック (${mobile ? "スマホ" : "PC"}): left → right・案内文 OK・行高さ不変(${Math.round(afterRowH)}px)`)
     },
   },
   ...(() => {
@@ -3542,11 +3550,15 @@ const SCENES = [
         const wantDeg = opts.zone ? 180 : 0 // 相手側はカードごと180度回るので橋も逆向きが正しい
         if (bridgeDeg !== wantDeg) throw new Error(`境目異魔神が傾いている: ${bridgeDeg}°`)
         const hostArtCount = [...left.querySelectorAll(".brave-art"), ...right.querySelectorAll(".brave-art")].filter((el) => !el.closest(".imajin-bridge")).length
-        const labelCount = g.querySelectorAll(".imajin-slot-label").length
-        const detachCount = g.querySelectorAll("[data-imajin-side-mode][data-imajin-side-kind=\"detach\"]").length
+        const bridgeBtnCount = g.querySelectorAll(".imajin-bridge button").length
         if (hostArtCount > 0) throw new Error(`両合体なのにホスト側に .brave-art が出ている: ${hostArtCount}`)
-        if (labelCount > 0) throw new Error(`両合体なのに枠ラベルが出ている: ${labelCount}`)
-        if (!opts.zone && detachCount !== 1) throw new Error(`両合体の分離ボタンは橋に1つのはず: ${detachCount}`)
+        if (bridgeBtnCount > 0) throw new Error(`橋の帯にボタンが出ている: ${bridgeBtnCount}`)
+        if (!opts.zone && !isMobile(c)) {
+          for (const [sideName, host] of [["左", left], ["右", right]]) {
+            if (!host.querySelector("[data-detach][data-detach-host]")) throw new Error(`PC${sideName}ホストに分離ボタンが無い`)
+            if (!host.querySelector("[data-exchange-side][data-exchange-from-host]")) throw new Error(`PC${sideName}ホストに交換ボタンが無い`)
+          }
+        }
         for (const [hostName, hr] of [["左", lr], ["右", rr]]) {
           const ox = Math.max(br.left, hr.left) + Math.min(br.right, hr.right) - Math.max(br.left, hr.left)
           const px = (Math.max(br.left, hr.left) + Math.min(br.right, hr.right)) / 2
@@ -3592,17 +3604,15 @@ const SCENES = [
         const br = rows[i].getBoundingClientRect()
         return br.left + br.width / 2 < cr.left + cr.width / 2 ? "左出し" : "右出し"
       })
-      const labels = rows.map((r) => {
-        const l = r.querySelector(".imajin-slot-label")
-        return l && vis(l) ? l.textContent.trim() : "なし"
-      })
+      // 左右の札は出さないので、絵が出る側だけで左右が分かること（2026-12-22 利用者決定）
+      if (slots.some((slot, i) => sides[i] !== (slot === "left" ? "右出し" : "左出し"))) throw new Error(`絵の側が枠と合わない: ${JSON.stringify(slots)} ${JSON.stringify(sides)}`)
       const detachCount = rows.reduce((n, r) => n + r.querySelectorAll("[data-detach]").length, 0)
       const covers = cards.map((card, i) => checkCover(card, rows[i].getBoundingClientRect(), rows[i]))
       const upPxs = cards.map((card, i) => Math.round(card.getBoundingClientRect().top - rows[i].getBoundingClientRect().top))
       const zr = c.A.querySelector("#my-spirits").getBoundingClientRect()
       const standingCard = c.A.querySelector("#my-spirits .card:not(.rested)")
       const cardTop = standingCard ? standingCard.getBoundingClientRect().top.toFixed(1) : "-"
-      c.notes.push(`${label}: cardTop=${cardTop}px slots=${JSON.stringify(slots)} 位置=${JSON.stringify(sides)} 上出し=${JSON.stringify(upPxs)}px 角=${JSON.stringify(degs)} ラベル=${JSON.stringify(labels)} ${covers.join(" ")} 行高=${Math.round(zr.height)}px 分離btn=${detachCount}`)
+      c.notes.push(`${label}: cardTop=${cardTop}px slots=${JSON.stringify(slots)} 位置=${JSON.stringify(sides)} 上出し=${JSON.stringify(upPxs)}px 角=${JSON.stringify(degs)} ${covers.join(" ")} 行高=${Math.round(zr.height)}px 分離btn=${detachCount}`)
     }
     const rightBoard = () => ({
       debugCards: [imajinCard],
@@ -3706,12 +3716,8 @@ const SCENES = [
             await clickSel(c.A, "#my-spirits .imajin-host-left")
             await press(c.A, "交換")
           } else {
-            const exchangeBtn = c.A.querySelector("[data-imajin-side-mode][data-imajin-side-kind=\"exchange\"]")
-            if (!exchangeBtn) throw new Error("PCの交換ボタンが見つからない")
-            exchangeBtn.click()
-            await sleep(400)
-            const leftBtn = c.A.querySelector("[data-exchange-side]")
-            if (!leftBtn) throw new Error("PCの左右選択ボタンが見つからない")
+            const leftBtn = c.A.querySelector("#my-spirits .imajin-host-left [data-exchange-side]")
+            if (!leftBtn) throw new Error("PCの左ホストに交換ボタンが見つからない")
             leftBtn.click()
             await sleep(400)
           }
@@ -3720,9 +3726,67 @@ const SCENES = [
           for (const el of candidates) {
             if (!el.classList.contains("targetable")) throw new Error(`交換先候補に水色の枠（targetable）が無い: ${el.className}`)
             const outline = c.A.defaultView.getComputedStyle(el).outlineColor
-            if (!outline.includes("34, 211, 238") && !outline.includes("79, 216, 255")) throw new Error(`交換先候補の枠が水色でない: ${outline}`)
+            const m = outline.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/)
+            if (!m || Number(m[1]) > 100 || Number(m[2]) < 180 || Number(m[3]) < 200) throw new Error(`交換先候補の枠が水色でない: ${outline}`)
           }
           c.notes.push(`交換先候補の水色枠 (${isMobile(c) ? "スマホ" : "PC"}): 候補${candidates.length}体に targetable OK`)
+        },
+      },
+      {
+        id: "imajinDualOps", name: "30m 異魔神ブレイヴ（左右合体：交換で入れ替え→右の交換→左の分離）",
+        board: () => ({
+          debugCards: [imajinCard],
+          me: base({
+            field: {
+              spirits: [
+                { cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "left", sharedKey: "imajin1" }] },
+                { cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "right", sharedKey: "imajin1" }] },
+                { cardId: GRIP, cores: 3 },
+                ...spirits(1),
+              ],
+              nexuses: [],
+            },
+          }),
+          opp: base(),
+        }),
+        run: async (c) => {
+          const mobile = isMobile(c)
+          await waitSel(c.A, "#my-spirits .imajin-group")
+          const leftId0 = c.A.querySelector("#my-spirits .imajin-host-left")?.dataset.instanceId
+          const rightId0 = c.A.querySelector("#my-spirits .imajin-host-right")?.dataset.instanceId
+          const thirdId = c.A.querySelector(`#my-spirits > .card[data-card-id="${GRIP}"]`)?.dataset.instanceId
+          if (!leftId0 || !rightId0 || !thirdId) throw new Error("初期盤面のスピリットが揃っていない")
+          const clickAction = async (hostSel, label, pcBtnSel) => {
+            if (mobile) {
+              await clickSel(c.A, hostSel)
+              await press(c.A, label)
+            } else {
+              const btn = c.A.querySelector(`${hostSel} ${pcBtnSel}`)
+              if (!btn) throw new Error(`PCボタンが見つからない: ${hostSel} ${pcBtnSel}`)
+              btn.click()
+              await sleep(350)
+            }
+          }
+          // 1. 交換で入れ替え（左の交換→右を押す）
+          await clickAction("#my-spirits .imajin-host-left", "交換", "[data-exchange-side]")
+          await clickSel(c.A, "#my-spirits .imajin-host-right", 600)
+          const leftId1 = c.A.querySelector("#my-spirits .imajin-host-left")?.dataset.instanceId
+          const rightId1 = c.A.querySelector("#my-spirits .imajin-host-right")?.dataset.instanceId
+          if (leftId1 !== rightId0 || rightId1 !== leftId0) {
+            throw new Error(`交換で左右が入れ替わっていない: ${leftId1}/${rightId1}`)
+          }
+          // 2. 右の交換（右の交換→3体目を押す）
+          await clickAction("#my-spirits .imajin-host-right", "交換", "[data-exchange-side]")
+          await clickSel(c.A, `#my-spirits .card[data-instance-id="${thirdId}"]`, 600)
+          const rightId2 = c.A.querySelector("#my-spirits .imajin-host-right")?.dataset.instanceId
+          if (rightId2 !== thirdId) throw new Error(`右の交換が反映されていない: ${rightId2} !== ${thirdId}`)
+          // 3. 左の分離（左だけ外れて右の3体目と片方合体になる）
+          await clickAction("#my-spirits .imajin-host-left", "分離", "[data-detach][data-detach-host]")
+          await sleep(400)
+          if (c.A.querySelector("#my-spirits .imajin-group")) throw new Error("左の分離後も左右合体のまま")
+          const remainSlot = c.A.querySelector(`#my-spirits .card[data-instance-id="${thirdId}"] .brave-combined`)?.dataset.braveSlot
+          if (remainSlot !== "right") throw new Error(`左分離後に右合体が残っていない: ${remainSlot}`)
+          c.notes.push(`左右合体操作 (${mobile ? "スマホ" : "PC"}): 交換で入替→右の交換→左の分離 OK`)
         },
       },
     ]
