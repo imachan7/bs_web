@@ -12,6 +12,7 @@ import {
     spiritHasKeywordOrLabel,
 } from "../../../shared/rules"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
+import { handUseDenialKey } from "../../../shared/rules/handUsage"
 import { anyNode, burstRank, fieldEffectTags } from "./moveTags"
 import { isGuardFlash, isStopFlash } from "./keepGuard"
 import { bpScore } from "./evaluate"
@@ -232,7 +233,9 @@ function scoreCardChoice(view: GameView, me: PlayerId, choice: PendingChoice, ca
             if (isStopFlash(cardId) || isGuardFlash(cardId)) score -= 25
             if (card?.effects.some((e) => e.kind === "burst") && burstRank(cardId, mine.life) >= 3) score -= 10
             if (zoneCards.filter((id) => id === cardId).length >= 2) score += 8
-            if (view.summonConditionUnmet?.includes(cardId)) score += 4
+            if (view.handUseDenials?.[handUseDenialKey(zone, cardIndex, { kind: "summon", mode: { kind: "normal" } })]) {
+                score += 4
+            }
         }
         return score
     }

@@ -5,7 +5,7 @@ import type { GameView } from "../../../server/src/type"
 import type { UiState } from "../renderer"
 import { cardLargeShown, hideEffectTooltip, showCardLarge } from "./tooltip"
 import { braveStackOf, dockActionsOf } from "./fieldCard"
-import { handUsageOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
+import { handUsageOptions, handUseDenialReason, type HandUsageOption } from "../../../shared/rules/handUsage"
 import { payableFieldCores } from "./paying"
 
 // 場のカードの下に出すと、押しにくい（32×24px）うえ、場の行の高さが変わって画面が上下にずれる。
@@ -99,7 +99,6 @@ function entriesOf(sel: Selection, card: HTMLElement): Entry[] {
     const options = view
         ? handUsageOptions(view, view.you, handIndex, {
               fieldCores: payableFieldCores(view, sel.id),
-              summonConditionUnmet: view.summonConditionUnmet?.includes(sel.id) === true,
               pendingChoice: !!view.pendingChoice,
           })
         : []
@@ -154,7 +153,9 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
     card.classList.add("dock-selected")
     const nameEl = $("card-dock-name")
     nameEl.textContent = card.querySelector(".name")?.textContent ?? ""
-    const info = selected.zone === "hand" ? card.dataset.payInfo : undefined
+    // 使えるものが1つも無いときは、コアの内訳より先に使えない理由を出す
+    const denied = view && selected.zone === "hand" && !entries.some((e) => e.usageOption !== undefined) ? handUseDenialReason(view, "hand", Number(card.dataset.handIndex)) : null
+    const info = denied ?? (selected.zone === "hand" ? card.dataset.payInfo : undefined)
     if (info !== undefined) {
         const line = document.createElement("span")
         line.className = "dock-pay-info"

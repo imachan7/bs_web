@@ -4896,6 +4896,30 @@ const SCENES = [
       await waitSel(c.A, '#my-spirits .card[data-card-id="BS39-XX01"] [data-kourin-origins]')
     },
   },
+  {
+    id: "noTargetMagicHand",
+    name: "35f 対象がいないマジックが手札にある場面",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        hand: ["BS01-114", "SD06-001"],
+        field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await waitSel(c.A, '#hand .card[data-card-id="BS01-114"]')
+      const magicEl = c.A.querySelector('#hand .card[data-card-id="BS01-114"]')
+      if (magicEl?.classList.contains("usable")) {
+        throw new Error("対象がいないマジックに usable が付いている")
+      }
+      await clickSel(c.A, '#hand .card[data-card-id="BS01-114"]', 250)
+      if (![...c.A.querySelectorAll("body *")].some((el) => vis(el) && el.children.length === 0 && el.textContent.includes("効果の対象がいないため"))) throw new Error("使えない理由が画面に出ていない")
+      c.notes.push("対象なしマジックは光らず、押すと使えない理由が出る")
+    },
+  },
 ]
 
 async function run1062Brave(c, prefix) {
