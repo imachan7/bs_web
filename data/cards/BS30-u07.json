@@ -191,6 +191,7 @@
         "phase": "main",
         "turn": "own",
         "subjectFilter": {
+          "excludeSelf": true,
           "nameContains": [
             "ペンタン",
             "アンプルール"

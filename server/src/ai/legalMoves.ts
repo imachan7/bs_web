@@ -15,7 +15,9 @@ import { summonConditionIgnoreNeedsSoulCore } from "../logic/summonGate"
 import { getCard } from "../logic/GameState"
 import { trashSummonableIndices, trashSummonPayment } from "../logic/trashSummon"
 import { counterCandidates, counterCardOf, counterEntryOf, magicCounterCost } from "../logic/uTriggerCounter"
-import { cantSummonByCostDenial, currentSummonCost, effectiveCost, selfMillDeckSpec } from "../../../shared/cost"
+import { cantSummonByCostDenial, currentSummonCost, effectiveCost, selfMillDeckSpec, summonSurcharge } from "../../../shared/cost"
+import { summonMinCores } from "../../../shared/rules/summonLevelCost"
+import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { magicTimingChoosable } from "../../../shared/magicTiming"
 import { isMagicCard } from "../../../shared/rules"
 import {
@@ -25,12 +27,15 @@ import {
     validateBlock,
     validateCastMagic,
     validateCombineBrave,
+    validateDetachBrave,
     validateEndTurn,
+    validateExchangeBrave,
     validateMoveCore,
     validatePass,
     validateSetBurst,
     validateSetNexus,
     validateSummon,
+    validateSwapImajinSlot,
     validateTakeLife,
 } from "../logic/RuleValidator"
 import {
@@ -44,9 +49,9 @@ import {
     instMinLevelCores,
     mustBeAttackTargetIds,
 } from "../../../shared/rules"
-import { mandatoryDirectAttackTargetIds } from "../../../shared/block"
+import { blockFieldCoreTollCount, blockPayCost, mandatoryDirectAttackTargetIds } from "../../../shared/block"
 import { hasSummonSoulCoreAsTwo } from "../../../shared/cost"
-import { braveCombineCandidates } from "../../../shared/summon"
+import { braveCombineCandidates, braveExchangeMode, braveExchangeTargets } from "../../../shared/summon"
 import { anyNode, burstRank, magicTags, tagsOfAction, type MoveTags } from "./moveTags"
 
 // 1手の候補。reason は対戦ログとテストのために持つ（AIがなぜその手を選んだかを後から追えるように）
@@ -117,6 +122,46 @@ function counterWindowPayableOptions(state: GameState, pid: PlayerId, choice: No
     return payable
 }
 
+// 任意の効果召喚・配置で、場のスピリットを消滅させずに維持コア（とコスト・余分）を
+// 賄えるカードだけを候補に残す。賄えないカードを選ぶと、コア配置の待ちで AI が
+// 「召喚しない」を選び（vanishOnly）、同じカードが再び候補に出て選び直す無限ループになる
+// （#1744 トゥルース・エデン）。判定はコア配置の待ちで kept を作る条件（autoPayPlan の
+// Lv1 維持・リザーブのソウルコア不使用）と揃える
+function summonCardPayableWithoutVanish(state: GameState, pid: PlayerId, choice: NonNullable<GameState["pendingChoice"]>, cardIndex: number): boolean {
+    if (!choice.optional) return true
+    const act = choice.action as Record<string, unknown> | undefined
+    if (!act) return true
+    const isSummonPick =
+        act.type === "summon" ||
+        act.type === "deployNexus" ||
+        (act.type === "moveCards" && (act.dest === "summon" || act.dest === "placeNexus" || act.dest === "summonOrPlace"))
+    if (!isSummonPick) return true
+    if (act.reserveOnly === true || act.payRequirement === "soulCore") return true
+    const owner = choice.cardOwner ?? pid
+    const zoneCards =
+        choice.cardZone === "hand"
+            ? state.players[owner].hand
+            : choice.cardZone === "trash"
+              ? state.players[owner].trashCards
+              : choice.cardZone === "tegamoto"
+                ? state.players[owner].tegamoto
+                : choice.cardZone === "deck"
+                  ? (choice.cardIds ?? [])
+                  : (state.revealedCards?.cardIds ?? [])
+    const cardId = choice.cardZone === "deck" ? zoneCards[(choice.cardIndices ?? []).indexOf(cardIndex)] : zoneCards[cardIndex]
+    if (!cardId) return true
+    const card = getCard(cardId)
+    if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate" && card.type !== "nexus") return true
+    const toll = summonVoidToll(state, card, pid)
+    if (normalReserveOf(state.players[pid]) < toll) return false
+    const surcharge = state.summonSurchargePaid === pid ? 0 : summonSurcharge(state, pid, card)
+    const cost = act.pay === "cost" || act.payCost === true ? effectiveCost(state, pid, card, false, [], false, choice.cardZone === "hand") : 0
+    const need = summonMinCores(state, pid, card) + surcharge + toll + cost
+    if (need <= 0) return true
+    const plan = autoPayPlan(state, pid, need, false, "lv1")
+    return plan !== null && !plan.soulFromReserve
+}
+
 // 選択待ち（pendingChoice）への応答を列挙する。
 // 候補は pendingChoice がすでに絞り込んで持っているので、ここでは形に変換するだけでよい
 function choiceMoves(state: GameState, pid: PlayerId): AiMove[] {
@@ -162,6 +207,7 @@ function choiceMoves(state: GameState, pid: PlayerId): AiMove[] {
         }
     } else {
         for (const cardIndex of choice.cardIndices ?? []) {
+            if (!summonCardPayableWithoutVanish(state, pid, choice, cardIndex)) continue
             moves.push({ action: { type: "resolveChoice", cardIndex }, reason: `カードを選択：${cardIndex}` })
         }
     }
@@ -499,6 +545,62 @@ function combineBraveMoves(state: GameState, pid: PlayerId): AiMove[] {
     return moves
 }
 
+// メインステップでのブレイヴ分離・交換・異魔神の左右入れ替え（#1716。旧ポリシーとの互換のため added 扱い）。
+// 分離のコアはリザーブから払える形だけ列挙する（フィールドのコアを支払い元にする形は出さない）。
+// 入れ替え（swap）は両方向から同じ手になるので、ブレイヴの組ごとに1手だけ出す
+function braveManipulationMoves(state: GameState, pid: PlayerId): AiMove[] {
+    const moves: AiMove[] = []
+    const player = state.players[pid]
+    const seenSwaps = new Set<string>()
+    for (const brave of player.field.combinedBraves) {
+        const card = getCard(brave.cardId)
+        if (validateDetachBrave(state, pid, brave.instanceId) === null) {
+            moves.push({
+                action: { type: "detachBrave", braveInstanceId: brave.instanceId },
+                reason: `${card.name}を分離`,
+                added: true,
+            })
+        }
+        // 異魔神の左右合体は片方だけ外して合体継続もできる（#1736）
+        const hosts = battlers(player).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId))
+        if (hosts.length > 1) {
+            for (const host of hosts) {
+                if (validateDetachBrave(state, pid, brave.instanceId, undefined, host.instanceId) !== null) continue
+                moves.push({
+                    action: { type: "detachBrave", braveInstanceId: brave.instanceId, hostInstanceId: host.instanceId },
+                    reason: `${card.name}を${getCard(host.cardId).name}からだけ分離`,
+                    added: true,
+                })
+            }
+        }
+        const exchangeFromHosts: (string | undefined)[] = hosts.length > 1 ? hosts.map((h) => h.instanceId) : [undefined]
+        for (const fromHostId of exchangeFromHosts) for (const toId of braveExchangeTargets(state, pid, brave.instanceId, fromHostId)) {
+            if (validateExchangeBrave(state, pid, brave.instanceId, toId, fromHostId) !== null) continue
+            const to = battlers(player).find((sp) => sp.instanceId === toId)
+            if (!to) continue
+            if (braveExchangeMode(state, pid, brave.instanceId, toId, fromHostId) === "swap") {
+                const otherId = (to.braveRefs ?? [])[0]?.instanceId ?? ""
+                const key = [brave.instanceId, otherId].sort().join(":")
+                if (seenSwaps.has(key)) continue
+                seenSwaps.add(key)
+            }
+            moves.push({
+                action: { type: "exchangeBrave", braveInstanceId: brave.instanceId, toInstanceId: toId, ...(fromHostId !== undefined ? { fromHostInstanceId: fromHostId } : {}) },
+                reason: `${card.name}を${getCard(to.cardId).name}へ交換`,
+                added: true,
+            })
+        }
+        if (validateSwapImajinSlot(state, pid, brave.instanceId) === null) {
+            moves.push({
+                action: { type: "swapImajinSlot", braveInstanceId: brave.instanceId },
+                reason: `${card.name}の左右を入れ替え`,
+                added: true,
+            })
+        }
+    }
+    return moves
+}
+
 // 自分のメインステップ
 // トラッシュから召喚（kind:"trashSummonGrant"。F8）：召喚できるカードごとに、[ソウルコア]を含む支払い方で1手
 function trashSummonMoves(state: GameState, pid: PlayerId): AiMove[] {
@@ -525,6 +627,7 @@ function mainStepMoves(state: GameState, pid: PlayerId): AiMove[] {
         ...trashSummonMoves(state, pid),
         ...abilityMoves(state, pid),
         ...combineBraveMoves(state, pid),
+        ...braveManipulationMoves(state, pid),
         ...coreMoves(state, pid),
         ...burstMoves(state, pid),
     ]
@@ -609,13 +712,56 @@ function flashMoves(state: GameState, pid: PlayerId): AiMove[] {
     return moves
 }
 
+// ブロックの追加コスト（blockPayCost＋fieldCoreToTrash）を払う paySources を組み立てる。
+// fieldCoreToTrash 分はフィールドのコアでしか払えないので、その分以上を場から取る（#1715）。
+// 余裕のある個体（ネクサス・維持コアを割らないスピリット）から先に取り、ブロッカー自身は最後
+function blockPaySources(state: GameState, pid: PlayerId, blockerId: string): PaySource[] | undefined {
+    const attackerPid = opponentOf(pid)
+    const attacker = state.battle ? battlers(state.players[attackerPid]).find((s) => s.instanceId === state.battle?.attackerInstanceId) : undefined
+    const payNeed = blockPayCost(state, attackerPid, attacker)
+    const fieldNeed = blockFieldCoreTollCount(state, attacker)
+    if (payNeed + fieldNeed === 0) return undefined
+    const player = state.players[pid]
+    const fieldAmount = Math.max(fieldNeed, payNeed + fieldNeed - normalReserveOf(player))
+    if (fieldAmount <= 0) return undefined
+    const soul = player.soulCore
+    const insts = [...battlers(player), ...player.field.nexuses].map((inst) => {
+        const soulHere = soul?.zone === "instance" && soul.instanceId === inst.instanceId ? 1 : 0
+        const normals = Math.max(0, inst.cores - soulHere)
+        const safe = getCard(inst.cardId).type === "nexus" ? normals : Math.max(0, Math.min(normals, inst.cores - instMinLevelCores(inst)))
+        return { inst, normals, safe }
+    })
+    const ordered = [...insts].sort((a, b) =>
+        Number(a.inst.instanceId === blockerId) - Number(b.inst.instanceId === blockerId) ||
+        Number(getCard(b.inst.cardId).type === "nexus") - Number(getCard(a.inst.cardId).type === "nexus") ||
+        b.safe - a.safe,
+    )
+    const sources: PaySource[] = []
+    let left = fieldAmount
+    for (const pass of ["safe", "normals"] as const) {
+        for (const { inst, safe, normals } of ordered) {
+            if (left <= 0) break
+            const already = sources.find((src) => src.instanceId === inst.instanceId)?.count ?? 0
+            const cap = inst.instanceId === blockerId ? safe : pass === "safe" ? safe : normals
+            const add = Math.min(left, Math.max(0, cap - already))
+            if (add <= 0) continue
+            const existing = sources.find((src) => src.instanceId === inst.instanceId)
+            if (existing) existing.count += add
+            else sources.push({ instanceId: inst.instanceId, count: add })
+            left -= add
+        }
+    }
+    return left <= 0 ? sources : undefined
+}
+
 // ブロック宣言（防御側・フラッシュ窓の外）
 function blockMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves: AiMove[] = []
     for (const inst of battlers(state.players[pid])) {
-        if (validateBlock(state, pid, inst.instanceId) !== null) continue
+        const paySources = blockPaySources(state, pid, inst.instanceId)
+        if (validateBlock(state, pid, inst.instanceId, paySources) !== null) continue
         moves.push({
-            action: { type: "block", instanceId: inst.instanceId },
+            action: { type: "block", instanceId: inst.instanceId, ...(paySources ? { paySources } : {}) },
             reason: `${getCard(inst.cardId).name}でブロック`,
         })
     }

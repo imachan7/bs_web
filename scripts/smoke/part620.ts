@@ -637,6 +637,8 @@ function braveCost(name: string, withNexus: boolean, cores: number, handCard: st
         }
         s.players[me].hand = [handCard]
         turnOf(s, me)
+        // symbolFix（#1751で置き換えへ）の刻印は継続効果の再計算で付く。直接置いた個体なので明示する
+        refreshLevelAsOverrides(s)
         const reserve = s.players[me].reserve
         const tc = s.players[me].trashCores
         ok(act(s, me, { type: "summon", handIndex: 0 }), "召喚")

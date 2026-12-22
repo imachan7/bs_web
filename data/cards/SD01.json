@@ -124,28 +124,14 @@
           "target": "self",
           "amount": 1000,
           "condition": {
-            "ownHasKeyword": "awaken"
-          },
-          "phaseTurn": {
-            "phase": "attack",
-            "turn": "both"
-          }
-        }
-      },
-      {
-        "id": "SD01-003-e2",
-        "kind": "aura",
-        "levels": [
-          1,
-          2,
-          3
-        ],
-        "aura": {
-          "type": "bp",
-          "target": "self",
-          "amount": 1000,
-          "condition": {
-            "ownHasKeyword": "clash"
+            "anyOf": [
+              {
+                "ownHasKeyword": "awaken"
+              },
+              {
+                "ownHasKeyword": "clash"
+              }
+            ]
           },
           "phaseTurn": {
             "phase": "attack",

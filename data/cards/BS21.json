@@ -5072,14 +5072,24 @@
    },
    {
     "id": "BS21-071-e2",
-    "kind": "symbolWhenSummoning",
+    "kind": "symbolFix",
     "levels": [
      2
     ],
+    "target": "self",
+    "count": 3,
     "color": "yellow",
-    "count": 2,
-    "minCost": 7,
-    "ownMainStepOnly": true
+    "summonReductionOnly": true,
+    "summonedPick": {
+     "cardType": "spirit",
+     "cost": {
+      "min": 7
+     }
+    },
+    "phaseTurn": {
+     "phase": "main",
+     "turn": "own"
+    }
    }
   ]
  },

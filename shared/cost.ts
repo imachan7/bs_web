@@ -935,6 +935,23 @@ export function soulCorePaymentChoosable(cardData: CardData, cost: number): bool
     return refs(cardData.effects)
 }
 
+// 召喚時効果がリザーブの[ソウルコア]を動かすか（【封印】『召喚時』BS36-X02・BS37-X05）。
+// 自動支払いの維持コアへの優先配置（SOULCORE.md §2）が先にリザーブから持ち去ると
+// 効果が不発になるため、自動配置を止めて置くかどうかを選べる形にする判定（#1731）
+export function onSummonMovesReserveSoulCore(cardData: CardData): boolean {
+    const moves = (value: unknown): boolean => {
+        if (Array.isArray(value)) return value.some(moves)
+        if (value === null || typeof value !== "object") return false
+        const record = value as Record<string, unknown>
+        if (record.type === "moveSoulCore") {
+            const from = record.from
+            if (from === "reserve" || (Array.isArray(from) && from.includes("reserve"))) return true
+        }
+        return Object.values(record).some(moves)
+    }
+    return cardData.effects.some((effect) => effect.kind === "triggered" && effect.trigger === "onSummon" && moves(effect.action))
+}
+
 function inPhaseTurn(board: Board, pid: PlayerId, t: { phase: string; turn: "own" | "opponent" | "both" }): boolean {
     if (board.phase !== t.phase) return false
     if (t.turn === "own") return board.turnPlayer === pid

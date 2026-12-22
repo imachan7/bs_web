@@ -6152,6 +6152,7 @@
    {
     "id": "BS08-X34-e2",
     "kind": "funsaiBonus",
+    "scope": "self",
     "levels": [
      1,
      2,
