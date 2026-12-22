@@ -1261,6 +1261,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "to": "trash",
      "target": "all",
      "filter": {
@@ -1366,6 +1367,7 @@
      },
      "then": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "opponent",
       "to": "trash",
       "target": "one",
@@ -4649,6 +4651,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "countCounter": {
       "ownFamily": "妖蛇"
@@ -5092,6 +5095,7 @@
     },
     "action": {
      "type": "removeCores",
+     "from": ["nexus"],
      "side": "own",
      "target": "self",
      "to": "trash",
@@ -5600,6 +5604,7 @@
     "timing": "main",
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "to": "void",
      "count": 1
     }
@@ -5662,8 +5667,7 @@
      "filter": {
       "minSymbols": 2
      }
-    },
-    "mainForbidden": true
+    }
    },
    {
     "id": "BS04-096-e2",
@@ -6205,8 +6209,7 @@
      "filter": {
       "minSymbols": 2
      }
-    },
-    "mainForbidden": true
+    }
    },
    {
     "id": "BS04-107-e2",
@@ -6868,6 +6871,7 @@
      },
      "then": {
       "type": "lifeCrush",
+      "dest": "reserve",
       "count": 2
      }
     }

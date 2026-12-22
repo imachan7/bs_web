@@ -169,7 +169,7 @@ console.log("=== 5. 烈神速: トラッシュ4個＋ソウルコアで閾値5�
         blockerInstanceId: null,
         directed: false,
     }
-    const err = act(s, "p1", { type: "resshinsokuSummon", handIndex: 0 })
+    const err = act(s, "p1", { type: "summon", handIndex: 0, mode: { kind: "resshinsoku" } })
     assert(err === null || (s.pendingChoice !== undefined && s.pendingChoice !== null), `通常コア4＋ソウルコアで烈神速が成立する（実際: ${String(err)}）`)
 }
 

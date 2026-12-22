@@ -18,6 +18,7 @@ import {
     summonSurcharge,
 } from "../cost"
 import { handBurstEffectDenial } from "../handBurstEffect"
+import { summonModesFor, type SummonMode, type SummonModeDef } from "./summonModes"
 import { handSwapCheck } from "./handSwap"
 import { oppReservePayAllowance } from "./oppReservePay"
 import {
@@ -58,7 +59,10 @@ export type HandUsageOption =
           cost: number
           need: number
           minNeed: number
-          action: Extract<GameAction, { type: "summon" | "resshinsokuSummon" }>
+          // 召喚の方式（shared/rules/summonModes.ts。#1756）
+          mode: SummonMode
+          reserveOnly?: true
+          action: Extract<GameAction, { type: "summon" }>
       }
     | {
           kind: "magic"
@@ -125,13 +129,11 @@ function defaultFieldCores(board: Board, pid: PlayerId, cardData: CardData, zone
 }
 
 interface HandOnlySummonExtras {
-    resshinsokuReady: boolean
     swapReady: boolean
     altReady: boolean
 }
 
 const NO_HAND_SUMMON_EXTRAS: HandOnlySummonExtras = {
-    resshinsokuReady: false,
     swapReady: false,
     altReady: false,
 }
@@ -147,6 +149,7 @@ function buildSummonOption(
     ctx: HandUsageContext | undefined,
     extras: HandOnlySummonExtras,
     optionalCost?: number,
+    modeDef?: SummonModeDef,
 ): Extract<HandUsageOption, { kind: "summon" }> {
     const player = board.players[pid]
     const cardId = m.cardId
@@ -159,16 +162,17 @@ function buildSummonOption(
     const soulInReserve = player.soulCore?.zone === "reserve"
     const pendingDenial = ctx?.pendingChoice ? "選択待ち中です" : null
 
-    const flashKind = flashHandSummonKind(board, pid, cardId, zone)
-    const isSoulSoku = flashKind === "soulSoku"
+    const mode: SummonMode = modeDef?.mode ?? { kind: "normal" }
+    const reserveOnlyLabel = modeDef !== undefined && modeDef.payment === "reserveOnly" && !board.isFlashTiming ? modeDef.label : undefined
+    const isSoulSoku = mode.kind === "soulSoku"
     const soulSokuSurcharge = isSoulSoku ? summonSurcharge(board, pid, m) : 0
     const soulSokuReady = isSoulSoku && soulInReserve
-    const flashSummonable = flashKind === "soku" || soulSokuReady || flashKind === "flashEffect"
+    const flashSummonable = mode.kind !== "normal"
 
     const cost = isSoulSoku ? 1 + soulSokuSurcharge : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost)
     const minLvCores = minLevelCores(m)
     const need = cost + minLvCores
-    const millSpec = m.type === "spirit" || m.type === "brave" || m.type === "ultimate" ? selfMillDeckSpec(board, pid, m, false, zone) : null
+    const millSpec = reserveOnlyLabel === undefined && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") ? selfMillDeckSpec(board, pid, m, false, zone) : null
     const maxMill = millSpec ? Math.min(millSpec.maxCount, deckCountOf(player)) : 0
     const minCostWithMill =
         maxMill > 0
@@ -182,7 +186,7 @@ function buildSummonOption(
     const minNeedWithMill = minCostWithMill + minLvCores
 
     const timingDenial =
-        myMainFree || (inFlash && !flashLocked && (flashSummonable || extras.resshinsokuReady || extras.swapReady))
+        myMainFree || (inFlash && !flashLocked && (flashSummonable || extras.swapReady))
             ? null
             : (checkMainTimingError(board, pid) ?? "召喚できるタイミングではありません")
     const denial =
@@ -192,15 +196,19 @@ function buildSummonOption(
         cantSummonByCostDenial(board, pid, m, "hand", optionalCost !== undefined ? currentSummonCost(board, pid, m, "hand", optionalCost) : undefined) ??
         timingDenial
 
-    const oppPayMax = !isSoulSoku ? Math.min(minCostWithMill, oppReservePayAllowance(board, pid, m)) : 0
+    const oppPayMax = reserveOnlyLabel === undefined && !isSoulSoku ? Math.min(minCostWithMill, oppReservePayAllowance(board, pid, m)) : 0
+    // リザーブ固定（#1756）は通常コアだけで足りるときだけ使える（[ソウルコア]は通常召喚側で選ぶ）
     const usable =
         denial === null &&
-        (extras.resshinsokuReady ||
-            extras.altReady ||
-            (isSoulSoku
-                ? soulSokuReady && reserve - 1 >= soulSokuSurcharge + minLvCores
-                : reserve >= minNeedWithMill - soulReserveDiscount - oppPayMax))
+        (reserveOnlyLabel !== undefined
+            ? reserve - (soulInReserve ? 1 : 0) >= need
+            : mode.kind === "resshinsoku" ||
+              extras.altReady ||
+              (isSoulSoku
+                  ? soulSokuReady && reserve - 1 >= soulSokuSurcharge + minLvCores
+                  : reserve >= minNeedWithMill - soulReserveDiscount - oppPayMax))
     const usableField =
+        reserveOnlyLabel === undefined &&
         denial === null &&
         !usable &&
         (isSoulSoku
@@ -209,21 +217,23 @@ function buildSummonOption(
 
     return {
         kind: "summon",
-        label: optionalCost !== undefined ? `コスト${optionalCost}として召喚する` : m.type === "nexus" ? "配置する" : "召喚する",
+        label: optionalCost !== undefined ? `コスト${optionalCost}として召喚する` : m.type === "nexus" ? "配置する" : (modeDef?.label ?? "召喚する"),
         denial,
         usable,
         usableField,
         cost,
         need,
         minNeed: minNeedWithMill,
-        action:
-            !isHand
-                ? { type: "summon", handIndex: index, fromTegamoto: true }
-                : optionalCost !== undefined
-                  ? { type: "summon", handIndex: index, useOptionalCost: optionalCost }
-                  : extras.resshinsokuReady && !myMainFree
-                    ? { type: "resshinsokuSummon", handIndex: index }
-                    : { type: "summon", handIndex: index },
+        mode,
+        ...(reserveOnlyLabel !== undefined ? { reserveOnly: true as const } : {}),
+        action: {
+            type: "summon",
+            handIndex: index,
+            mode,
+            ...(reserveOnlyLabel !== undefined ? { paySources: [], placeSoulCoreFromReserve: false } : {}),
+            ...(!isHand ? { fromTegamoto: true as const } : {}),
+            ...(optionalCost !== undefined ? { useOptionalCost: optionalCost } : {}),
+        },
     }
 }
 
@@ -330,21 +340,23 @@ export function handUsageOptions(
     const fieldCores = ctx?.fieldCores ?? defaultFieldCores(board, pid, m, "hand")
     const pendingDenial = ctx?.pendingChoice ? "選択待ち中です" : null
 
-    // 1. 召喚・配置（通常・神速・ソウル神速・烈神速・入れ替え召喚・代替召喚）
+    // 1. 召喚・配置。方式の一覧（summonModesFor）を回して、使える方式ごとに項目を1つ出す（#1756）
     if (m.type !== "magic") {
-        const resshinsokuReady =
-            m.type === "spirit" &&
-            ownHandKeyword(board, cardId, "resshinsoku") &&
-            player.trashCores >= 5
         const swapOpt = m.type === "spirit" && inFlash ? canBattleSwapSummon(board, pid, handIndex) : null
         const altReady = myMainFree && m.type === "spirit" && canAltSummonFromHand(board, pid, handIndex).ok
-        options.push(
-            buildSummonOption(board, pid, handIndex, m, "hand", fieldCores, ctx, {
-                resshinsokuReady,
-                swapReady: swapOpt !== null,
-                altReady,
-            }),
-        )
+        const modeDefs = summonModesFor(board, pid, cardId, "hand")
+        if (modeDefs.length === 0) {
+            options.push(buildSummonOption(board, pid, handIndex, m, "hand", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS))
+        }
+        for (const modeDef of modeDefs) {
+            options.push(
+                buildSummonOption(
+                    board, pid, handIndex, m, "hand", fieldCores, ctx,
+                    modeDef.mode.kind === "normal" ? { swapReady: swapOpt !== null, altReady } : NO_HAND_SUMMON_EXTRAS,
+                    undefined, modeDef,
+                ),
+            )
+        }
         for (const optCost of optionalSummonCosts(board, m)) {
             options.push(
                 buildSummonOption(board, pid, handIndex, m, "hand", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS, optCost),
@@ -475,11 +487,15 @@ export function tegamotoUsageOptions(
     const fieldCores = ctx?.fieldCores ?? defaultFieldCores(board, pid, m, "tegamoto")
     const pendingDenial = ctx?.pendingChoice ? "選択待ち中です" : null
 
-    // 1. 召喚・配置（通常・手元からのフラッシュ召喚）
+    // 1. 召喚・配置。方式の一覧を回す（手元は通常・フラッシュ召喚）
     if (m.type !== "magic") {
-        options.push(
-            buildSummonOption(board, pid, tegamotoIndex, m, "tegamoto", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS),
-        )
+        const modeDefs = summonModesFor(board, pid, cardId, "tegamoto")
+        if (modeDefs.length === 0) {
+            options.push(buildSummonOption(board, pid, tegamotoIndex, m, "tegamoto", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS))
+        }
+        for (const modeDef of modeDefs) {
+            options.push(buildSummonOption(board, pid, tegamotoIndex, m, "tegamoto", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS, undefined, modeDef))
+        }
     }
 
     // 2. マジック（メイン効果／フラッシュ効果。magicAs のスピリット等も含む）

@@ -423,6 +423,7 @@
      "actions": [
       {
        "type": "removeCores",
+       "from": ["spirit"],
        "side": "opponent",
        "target": "all",
        "count": "all",

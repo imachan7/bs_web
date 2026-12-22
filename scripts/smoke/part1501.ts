@@ -205,7 +205,7 @@ console.log("=== 5. BSC22-064 ジガ・ワスプ ===")
     handleAction(s, "p1", { type: "nextPhase" })
     handleAction(s, "p1", { type: "attack", instanceId: attacker.instanceId })
     handleAction(s, "p2", { type: "pass" }) // p2フラッシュをパスしてp1フラッシュへ
-    handleAction(s, "p1", { type: "summon", handIndex: 0 })
+    handleAction(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
     const jiga = s.players.p1.field.spirits.find((x) => x.cardId === JIGA)
     assert(jiga !== undefined, "064: フラッシュで神速召喚できる")
     // リザーブにSCがある状態にする
@@ -339,7 +339,7 @@ console.log("=== 9. BSC22-068 風虎ティガルド ===")
     handleAction(s, "p1", { type: "nextPhase" })
     handleAction(s, "p1", { type: "attack", instanceId: attacker.instanceId })
     handleAction(s, "p2", { type: "pass" })
-    handleAction(s, "p1", { type: "summon", handIndex: 0, paySoulCoreFromReserve: true })
+    handleAction(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0, paySoulCoreFromReserve: true })
     assert(opp1.isRested && opp2.isRested, "068: SC神速召喚で相手スピリット2体が疲労する")
     assert(!oppUlt.isRested, "068: 相手アルティメットは疲労しない")
 
@@ -359,7 +359,7 @@ console.log("=== 9. BSC22-068 風虎ティガルド ===")
     handleAction(s3, "p1", { type: "nextPhase" })
     handleAction(s3, "p1", { type: "attack", instanceId: attacker3.instanceId })
     handleAction(s3, "p2", { type: "pass" })
-    handleAction(s3, "p1", { type: "summon", handIndex: 0, placeSoulCoreFromReserve: true })
+    handleAction(s3, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0, placeSoulCoreFromReserve: true })
     assert(!opp4.isRested, "068: 神速でSCを維持コアに置いただけでは疲労させない")
 }
 

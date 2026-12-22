@@ -101,7 +101,7 @@ console.log("=== F5：015-2 お互いのメインステップで両陣営の『�
     s.isFlashTiming = true
     s.priorityPlayer = "p1"
     s.players.p1.hand = [DRAW_SOKU]
-    assert(act(s, "p1", { type: "summon", handIndex: 0}) === null, "アタックステップに神速で召喚する")
+    assert(act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0}) === null, "アタックステップに神速で召喚する")
     assert(s.players.p1.hand.length === 1, "アタックステップの召喚時は発揮されて1枚ドローする")
 }
 {
@@ -183,7 +183,7 @@ console.log("=== F7：X02-1 自分の剣刃ブレイヴが召喚されたとき�
     s.isFlashTiming = true
     s.priorityPlayer = "p1"
     s.players.p1.hand = [KENBA_BRAVE, ACTION]
-    assert(act(s, "p1", { type: "summon", handIndex: 0}) === null, "相手のアタックステップに神速で剣刃ブレイヴを召喚する")
+    assert(act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0}) === null, "相手のアタックステップに神速で剣刃ブレイヴを召喚する")
     assert(s.players.p1.field.spirits.some((x) => x.cardId === ACTION), "相手のアタックステップでもアクティオンが召喚された")
 }
 {

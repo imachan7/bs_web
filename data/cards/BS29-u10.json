@@ -561,6 +561,7 @@
     "attackerAsTarget": true,
     "action": {
      "type": "removeCores",
+     "from": ["field"],
      "side": "opponent",
      "to": "reserve",
      "target": "event",

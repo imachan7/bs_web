@@ -231,6 +231,7 @@
         "count": 99,
         "upTo": true,
         "dest": "summon",
+        "pay": "free",
         "pick": {
          "cardType": "spirit",
          "family": "詩姫"

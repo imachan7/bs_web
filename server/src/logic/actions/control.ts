@@ -246,7 +246,7 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
         if (m.type === "return" && m.to === "deckBottom" && m.nexus === "only" && m.side === undefined && m.all !== true && m.anySide !== true && m.upTo !== true && typeof m.count === "number") {
             return { kind: "nexusDeckBottom", count: m.count }
         }
-        if (m.type === "return" && m.to === "hand" && (m.side === undefined || m.side === "own") && m.target === undefined && m.all !== true && typeof m.count === "number") {
+        if (m.type === "return" && m.to === "hand" && (m.side === undefined || m.side === "own") && m.target === undefined && m.all !== true && m.upTo !== true && typeof m.count === "number") {
             return { kind: "hand", side: m.side === "own" ? "own" : "opponent", count: m.count, ...(m.filter !== undefined ? { filter: m.filter } : {}) }
         }
         if (
@@ -671,7 +671,7 @@ const isSupportedSimultaneousMoveSummon = (a: EffectAction): a is MoveCardsSummo
     a.combineToEach === undefined &&
     a.side === undefined &&
     a.chooserIsTarget !== true &&
-    a.pay === undefined
+    a.pay === "free"
 
 const simultaneousMoveSummonHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     const { state, owner, self, sourceName, chosenCardIndex } = ctx

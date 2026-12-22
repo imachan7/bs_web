@@ -326,9 +326,13 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
                 ? "trash"
                 : action.dest === "void"
                   ? "void"
-                  : opponentLifeDamageToVoid(state, opp)
-                    ? "redirectedVoid"
-                    : "reserve"
+                  : action.dest === "reserve"
+                    ? opponentLifeDamageToVoid(state, opp)
+                        ? "redirectedVoid"
+                        : "reserve"
+                    : (() => {
+                          throw new Error(`lifeCrush: 想定外の dest (${String(action.dest)})`)
+                      })()
         const soulDecision = lifeSoulInclusionDecision(state, owner, opp, allowed, dest, action, self, sourceName, chosenOption)
         if (soulDecision === "asked") return
         const { taken: dealt, soulTaken } = takeLifeCores(state, opp, allowed, dest, { soulFromLife: soulDecision })
@@ -338,6 +342,7 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             return
         }
         recordLifeLoss(state, opp, dealt, self, "effect")
+        if (action.keywordResolvedRecord) action.keywordResolvedRecord.lifeReduced = true
         // dest:"trash" はトラッシュ行き（リザーブと違い、そのままでは再利用されない。BS08機神獣インフェニット・ヴォルスLv3）
         // dest:"void" はボイド行き（ゲームから完全に取り除く。BS15-027虚天帝ホウオウガ）
         // dest:"redirectedVoid" はリザーブ→ボイド振り替え（BS35-073。[ソウルコア]はボイドに置けずリザーブへ。Q22727・Q22728）
@@ -1022,10 +1027,14 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
                     return idxs
                 }
                 const summonFromZone = (zone: SummonZone, index: number): void => {
-                    usePairName(summonZoneCards(state, owner, zone)[index])
+                    const cards = summonZoneCards(state, owner, zone)
+                    const cardId = cards[index]
+                    const beforeLen = cards.length
+                    usePairName(cardId)
                     if (zone === "hand") summonFreeFromHandIndex(state, owner, sourceName, index, action.skipTensho, summonOpts)
                     else if (zone === "tegamoto") summonFreeFromTegamotoIndex(state, owner, sourceName, index, action.skipTensho, summonOpts)
                     else summonFreeFromTrashIndex(state, owner, sourceName, index, summonOpts)
+                    if (cardId !== undefined && (cards.length < beforeLen || state.pendingChoice)) recordMoved(state, [cardId])
                     bounds[zone]--
                 }
                 const requestZone = (zone: SummonZone, remaining: number): void => {
@@ -1702,7 +1711,7 @@ const lifeCoresBySymbolDiffHandler: ActionHandler<"lifeCoresBySymbolDiff"> = (ct
         log(state, `${sourceName}：シンボルの数で上回っていないため発動しなかった。`)
         return
     }
-    lifeCrushHandler(ctx, { type: "lifeCrush", count: diff, ...(action.dest !== undefined ? { dest: action.dest } : {}) })
+    lifeCrushHandler(ctx, { type: "lifeCrush", count: diff, dest: action.dest })
 }
 
 const TREAT_AS_UNBLOCKED_LABEL = {

@@ -143,7 +143,7 @@ console.log("=== D. moveSoulCore ===")
     const s3 = game("1359d3", true)
     const me3 = put(s3, "p1", VANILLA, 3)
     resolveAction(s3, "p1", me3, { type: "chooseActionMode", modes: [
-        { label: "コア2個", actions: [{ type: "pay", cost: { type: "removeCores", count: 2, target: "self", to: "trash" }, then: { type: "draw", count: 1 } }] },
+        { label: "コア2個", actions: [{ type: "pay", cost: { type: "removeCores", from: ["spirit"], count: 2, target: "self", to: "trash" }, then: { type: "draw", count: 1 } }] },
         { label: "ソウルコア1個", actions: [{ type: "pay", cost: { type: "moveSoulCore", to: "trash" }, then: { type: "draw", count: 1 } }] },
     ] } as never)
     assert(s3.pendingChoice?.options?.length === 2, "2つのモードが出る")

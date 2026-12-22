@@ -1146,6 +1146,7 @@
       {
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "from": "hand",
        "optional": true,
        "pick": {
@@ -2641,6 +2642,7 @@
         "askAll": true,
         "count": "all",
         "dest": "summon",
+        "pay": "free",
         "from": "revealed",
         "pick": {
          "cardType": [
@@ -3874,6 +3876,7 @@
      "from": "trash",
      "count": 1,
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "keyword": "shorai",
@@ -4537,6 +4540,7 @@
        "type": "moveCards",
        "from": "trash",
        "dest": "summon",
+       "pay": "free",
        "count": 1,
        "optional": true,
        "pick": {
@@ -5119,6 +5123,7 @@
        "from": "hand",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "ask": true,
        "pick": {
         "cardType": "ultimate",
@@ -5578,6 +5583,7 @@
     "turn": "own",
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "targets": 1,
      "count": "all",
      "leaveAtLeast": 1,
@@ -5641,6 +5647,7 @@
        "from": "revealed",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "nameIncludes": "四甲天"
@@ -5874,7 +5881,8 @@
   "effects": [
    {
     "constraint": {
-     "type": "handImmuneForPid"
+     "type": "handImmuneForPid",
+     "includeNexus": true
     },
     "id": "BS28-071-e1",
     "kind": "globalConstraint",
@@ -7145,6 +7153,7 @@
          },
          "then": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
          }
         }
@@ -7562,6 +7571,7 @@
          },
          "then": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
          }
         }
@@ -7808,6 +7818,7 @@
          },
          "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
          }
         }

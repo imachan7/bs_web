@@ -37,6 +37,7 @@ import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashHandSummonKind, flashSummonPayableInstanceIds, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
+import { summonModeAvailable, type SummonMode } from "../../../shared/rules/summonModes"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, detachBraveDenial, isSummonableCardType } from "../../../shared/summon"
 import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
@@ -85,7 +86,7 @@ import {
 } from "./EffectModules"
 import { COLOR_LABELS } from "../../../data/constants"
 import { magicConditionFailure } from "../../../shared/magicCondition"
-import { isOnceUsed, isOncePerBattleUsed, usedCountThisTurn, usedNameCountThisTurn } from "./oncePerTurn"
+import { isOnceUsed, isOncePerBattleUsed, onceNameKey, usedCountThisTurn, usedNameCountThisTurn } from "./oncePerTurn"
 import { effectCostDiscountNexus, unpayablePayReason } from "./actions/pay"
 import { magicTargetMissing } from "./magic/targetRequirement"
 import { checkHandFlashTimingError, checkMainTimingError, handAbilityTimingError, magicUseTiming } from "../../../shared/magicTiming"
@@ -221,6 +222,7 @@ export function validateSummon(
     millDeckCount?: number,
     oppReserveCores?: number,
     useOptionalCost?: number,
+    modeArg?: SummonMode,
 ): string | null {
     const player = state.players[pid]
     const cardId = player.hand[handIndex]
@@ -268,11 +270,42 @@ export function validateSummon(
     }
 
     const flashZone = fromTegamoto === true ? "tegamoto" : "hand"
-    const flashKind = flashHandSummonKind(state, pid, cardId, flashZone)
-    const flashSummon = flashKind !== null
-    const isSoku = flashKind === "soku"
-    const isSoulSoku = flashKind === "soulSoku"
+    // 召喚の方式は操作に明示された mode だけで分岐する（支払いから推し量らない。#1756）
+    const mode: SummonMode = modeArg ?? { kind: "normal" }
+    switch (mode.kind) {
+        case "normal":
+        case "soku":
+        case "soulSoku":
+        case "flashSummon":
+            break
+        case "resshinsoku":
+            return validateResshinsokuSummon(state, pid, handIndex)
+        default: {
+            const exhaustive: never = mode
+            return `未対応の召喚の方式です: ${String(exhaustive)}`
+        }
+    }
+    if (!summonModeAvailable(state, pid, cardId, mode, flashZone)) {
+        return "その召喚の方式は使えません"
+    }
+    const flashSummon = mode.kind !== "normal"
+    const isSoku = mode.kind === "soku"
+    const isSoulSoku = mode.kind === "soulSoku"
     const isFlashFree = isFlashFreeSummon(state, pid, cardId, flashZone)
+    // メインで神速・神速封印を選んだら、支払いはリザーブだけに固定する（Q5396・Q16828）
+    if (!state.isFlashTiming && (mode.kind === "soku" || mode.kind === "flashSummon")) {
+        if (
+            (paySources?.some((src) => src.count > 0) ?? false) ||
+            altSummonNexusInstanceIds !== undefined ||
+            payOffInstanceId !== undefined ||
+            (discardHandIndices?.length ?? 0) > 0 ||
+            (shinsokuAssistInstanceIds?.length ?? 0) > 0 ||
+            (oppReserveCores ?? 0) > 0 ||
+            (millDeckCount ?? 0) > 0
+        ) {
+            return "この召喚は、コアをリザーブから支払う必要があります"
+        }
+    }
     if (isSoku && ownHandKeyword(state, cardId, "soku")) {
         const sokuEntry = card.effects.find((e) => e.kind === "keyword" && e.keyword === "soku")
         if (sokuEntry) noteCoverage(sokuEntry, "keyword")
@@ -281,11 +314,12 @@ export function validateSummon(
         const soulSokuEntry = card.effects.find((e) => e.kind === "keyword" && e.keyword === "soulSoku")
         if (soulSokuEntry) noteCoverage(soulSokuEntry, "keyword")
     }
-    if (flashKind === "flashEffect") {
+    if (mode.kind === "flashSummon") {
         const flashEntry = activeFlashSummonFromHand(state, pid, cardId, flashZone)
         if (flashEntry) noteCoverage(flashEntry, "flashSummonFromHand")
     }
-    if (!flashSummon) {
+    if (!state.isFlashTiming) {
+        // 通常召喚と、メインで選んだ神速・神速封印（リザーブ払い）はメインのタイミングで見る
         const timing = checkMainTiming(state, pid)
         if (timing) return timing
     } else {
@@ -306,7 +340,7 @@ export function validateSummon(
 
     // 【神速】／flashSummonFromHand(reserveOnly) 召喚の支払い制限：基礎ルールではリザーブからのみ。
     // 【神速】は kind:"sokuPaySourceGrant" が許可した個体だけ例外可。flashSummonFromHand(reserveOnly) は【神速】扱いしないため完全リザーブ限定（Q16829）
-    const payableFieldIds = flashSummonPayableInstanceIds(state, pid, cardId, flashZone)
+    const payableFieldIds = mode.kind === "normal" ? null : flashSummonPayableInstanceIds(state, pid, cardId, flashZone)
     if (payableFieldIds !== null && paySources && paySources.length > 0) {
         for (const src of paySources) {
             if (!payableFieldIds.has(src.instanceId)) {
@@ -322,11 +356,20 @@ export function validateSummon(
     if (shinsokuAssistInstanceIds && shinsokuAssistInstanceIds.length > 0) {
         const candidates = new Map(payAssistCandidates(state, pid, { cardId, flash: isSoku }).map((c) => [c.instanceId, c]))
         const seen = new Set<string>()
+        const seenNameKeys = new Set<string>()
         for (const id of shinsokuAssistInstanceIds) {
             if (seen.has(id)) return "同じスピリットを重複して指定しています"
             seen.add(id)
             const cand = candidates.get(id)
             if (cand === undefined) return "指定したスピリットはこの効果を使えません"
+            if (cand.oncePerTurn && cand.onceScope === "name" && cand.effectId !== undefined) {
+                const inst = [...player.field.spirits, ...player.field.nexuses].find((s) => s.instanceId === id)
+                if (inst) {
+                    const key = onceNameKey(inst.cardId, cand.effectId)
+                    if (seenNameKeys.has(key)) return "この効果はターンに1回しか使えません"
+                    seenNameKeys.add(key)
+                }
+            }
             shinsokuDiscount += cand.discount
             if (cand.exactPerCost === true) exactAssistDiscount += cand.discount
         }

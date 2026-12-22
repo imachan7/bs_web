@@ -235,18 +235,23 @@
         },
         "asSpiritEffect": true,
         "action": {
-          "type": "pay",
-          "cost": {
-            "type": "destroy",
-            "count": 1,
-            "filter": {
-              "maxBp": 5000
-            }
-          },
-          "then": {
-            "type": "sequence",
-            "actions": [
-              {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "upTo": true,
+              "filter": {
+                "maxBp": 5000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
                 "type": "refresh",
                 "filter": {
                   "family": [
@@ -254,16 +259,16 @@
                     "十冠"
                   ]
                 }
-              },
-              {
-                "type": "settleDerived"
-              },
-              {
-                "type": "redirectUsedMagic",
-                "to": "tegamoto"
               }
-            ]
-          }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
         }
       },
       {
@@ -376,6 +381,7 @@
           "actions": [
             {
               "type": "removeCores",
+              "from": ["spirit"],
               "count": 2
             },
             {
@@ -451,6 +457,7 @@
               "type": "moveCards",
               "from": "trash",
               "dest": "summon",
+              "pay": "free",
               "count": 1,
               "pick": {
                 "cardType": "spirit",
@@ -479,6 +486,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "target": "spread"
         }
@@ -544,6 +552,7 @@
                   "trigger": "onBattleWin",
                   "action": {
                     "type": "lifeCrush",
+                    "dest": "trash",
                     "count": 1
                   },
                   "battleRole": "attacker"
@@ -572,16 +581,25 @@
         ],
         "optional": true,
         "action": {
-          "type": "pay",
-          "cost": {
-            "type": "return",
-            "to": "hand",
-            "target": "self",
-            "count": 1
-          },
-          "then": {
-            "type": "refresh"
-          }
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh"
+              }
+            }
+          ]
         }
       },
       {
@@ -593,16 +611,25 @@
         ],
         "optional": true,
         "action": {
-          "type": "pay",
-          "cost": {
-            "type": "return",
-            "to": "hand",
-            "target": "self",
-            "count": 1
-          },
-          "then": {
-            "type": "refresh"
-          }
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh"
+              }
+            }
+          ]
         },
         "eventTarget": "ignore"
       }
@@ -947,6 +974,7 @@
                   "from": "revealed",
                   "count": 1,
                   "dest": "summon",
+                  "pay": "free",
                   "pick": {
                     "family": "機人",
                     "anyOf": [
@@ -2055,6 +2083,7 @@
           "actions": [
             {
               "type": "removeCores",
+              "from": ["spirit"],
               "count": 1
             },
             {
@@ -2531,6 +2560,7 @@
           "declinable": true,
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "count": "all",
           "costBudget": 6,
           "pick": {
@@ -2963,6 +2993,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "target": "spread",
           "countCounter": {
@@ -3025,24 +3056,34 @@
         ],
         "optional": false,
         "action": {
-          "type": "pay",
-          "cost": {
-            "type": "summon",
-            "from": "hand",
-            "onlyFrom": "tegamoto",
-            "count": 1,
-            "pick": {
-              "cardType": "spirit",
-              "color": "green",
-              "hasAccel": true
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "hand",
+              "onlyFrom": "tegamoto",
+              "count": 1,
+              "declinable": true,
+              "pick": {
+                "cardType": "spirit",
+                "color": "green",
+                "hasAccel": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "count": 2
+              }
             }
-          },
-          "then": {
-            "type": "placeCores",
-            "from": "void",
-            "to": "spirit",
-            "count": 2
-          }
+          ]
         }
       }
     ]
@@ -3241,21 +3282,31 @@
         ],
         "optional": false,
         "action": {
-          "type": "pay",
-          "cost": {
-            "type": "return",
-            "to": "hand",
-            "count": 1
-          },
-          "then": {
-            "type": "return",
-            "to": "hand",
-            "side": "own",
-            "count": 1,
-            "filter": {
-              "hasAccel": true
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "ask": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "side": "own",
+                "count": 1,
+                "filter": {
+                  "hasAccel": true
+                }
+              }
             }
-          }
+          ]
         }
       },
       {
@@ -3537,14 +3588,15 @@
             {
               "type": "bpMinus",
               "amount": 5000,
-              "count": 1
+              "count": 1,
+              "onlyRecordNewlyZero": true
             },
             {
               "type": "destroy",
               "count": 1,
+              "all": true,
               "filter": {
-                "lastBpBuffTarget": true,
-                "maxBp": 0
+                "lastTarget": true
               }
             }
           ]
@@ -3926,6 +3978,7 @@
           },
           "then": {
             "type": "lifeCrush",
+            "dest": "reserve",
             "count": 1
           }
         }
@@ -4061,6 +4114,7 @@
               "from": "revealed",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "optional": true,
               "summonedBy": "zoushoku",
               "pick": {
@@ -4245,7 +4299,7 @@
     "flash": false,
     "rarity": "X",
     "limited": false,
-    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印中】\nLv1･Lv2･Lv3【砲撃】『このスピリットのアタック時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「神皇」/「十冠」を持つスピリットカード1枚につき、相手のライフのコア1個を相手のリザーブに置く。\nそれらのカードは手札に加える。\n【封印中】\nLv2･Lv3\n自分の【砲撃】で相手のライフが減らなかったとき、このターンの間、自分の赤のスピリットすべてをBP+10000する。",
+    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印時】\nLv1･Lv2･Lv3【砲撃】『このスピリットのアタック時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「神皇」/「十冠」を持つスピリットカード1枚につき、相手のライフのコア1個を相手のリザーブに置く。\nそれらのカードは手札に加える。\n【封印時】\nLv2･Lv3\n自分の【砲撃】で相手のライフが減らなかったとき、このターンの間、自分の赤のスピリットすべてをBP+10000する。",
     "effects": [
       {
         "id": "BS37-X01-e1",
@@ -4293,6 +4347,7 @@
             },
             {
               "type": "lifeCrush",
+              "dest": "reserve",
               "count": 1,
               "countCounter": {
                 "revealed": {
@@ -4302,39 +4357,6 @@
                     "十冠"
                   ]
                 }
-              },
-              "ifNotReduced": {
-                "type": "if",
-                "cond": {
-                  "allOf": [
-                    {
-                      "soulCoreIn": {
-                        "whose": "own",
-                        "zone": "life"
-                      }
-                    },
-                    {
-                      "self": {
-                        "minLevel": 2
-                      }
-                    }
-                  ]
-                },
-                "then": {
-                  "type": "timedEffect",
-                  "duration": "turn",
-                  "all": true,
-                  "side": "own",
-                  "filter": {
-                    "color": "red"
-                  },
-                  "content": [
-                    {
-                      "type": "bp",
-                      "amount": 10000
-                    }
-                  ]
-                }
               }
             },
             {
@@ -4342,6 +4364,38 @@
               "from": "revealed",
               "count": "all",
               "dest": "hand"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS37-X01-e3",
+        "kind": "fieldEvent",
+        "event": "ownKeywordResolved",
+        "keywordActivatedFilter": "hogeki",
+        "lifeNotReduced": true,
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "all": true,
+          "side": "own",
+          "filter": {
+            "color": "red"
+          },
+          "content": [
+            {
+              "type": "bp",
+              "amount": 10000
             }
           ]
         }
@@ -4532,29 +4586,32 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "sequence",
-              "keepScope": true,
-              "actions": [
-                {
-                  "type": "revealOpen",
-                  "count": 3
-                },
-                {
-                  "type": "moveCards",
-                  "from": "revealed",
-                  "count": "all",
-                  "dest": "hand",
-                  "pick": {
-                    "hasAccel": true
+              "type": "pay",
+              "cost": {
+                "type": "revealOpen",
+                "count": 3
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "hand",
+                    "pick": {
+                      "hasAccel": true
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "deckBottom"
                   }
-                },
-                {
-                  "type": "moveCards",
-                  "from": "revealed",
-                  "count": "all",
-                  "dest": "deckBottom"
-                }
-              ]
+                ]
+              }
             },
             {
               "type": "settleDerived"
@@ -4639,29 +4696,32 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "sequence",
-              "keepScope": true,
-              "actions": [
-                {
-                  "type": "revealOpen",
-                  "count": 3
-                },
-                {
-                  "type": "moveCards",
-                  "from": "revealed",
-                  "count": "all",
-                  "dest": "hand",
-                  "pick": {
-                    "hasAccel": true
+              "type": "pay",
+              "cost": {
+                "type": "revealOpen",
+                "count": 3
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "hand",
+                    "pick": {
+                      "hasAccel": true
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "deckBottom"
                   }
-                },
-                {
-                  "type": "moveCards",
-                  "from": "revealed",
-                  "count": "all",
-                  "dest": "deckBottom"
-                }
-              ]
+                ]
+              }
             },
             {
               "type": "settleDerived"
@@ -5086,29 +5146,32 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "sequence",
-              "keepScope": true,
-              "actions": [
-                {
-                  "type": "revealOpen",
-                  "count": 3
-                },
-                {
-                  "type": "moveCards",
-                  "from": "revealed",
-                  "count": "all",
-                  "dest": "hand",
-                  "pick": {
-                    "hasAccel": true
+              "type": "pay",
+              "cost": {
+                "type": "revealOpen",
+                "count": 3
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "hand",
+                    "pick": {
+                      "hasAccel": true
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "deckBottom"
                   }
-                },
-                {
-                  "type": "moveCards",
-                  "from": "revealed",
-                  "count": "all",
-                  "dest": "deckBottom"
-                }
-              ]
+                ]
+              }
             },
             {
               "type": "settleDerived"
@@ -5469,7 +5532,7 @@
     "flash": false,
     "rarity": "X",
     "limited": false,
-    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットの召喚時』\n自分のリザーブの[ソウルコア]を自分のライフに置ける。\nLv1･Lv2･Lv3『お互いのアタックステップ』\n自分の手札の【アクセル】をコストを支払わずに使用できる。\nそうしたとき、手元に置かずに、コストを支払わずに召喚できる。\n【封印中】\nLv3『自分のアタックステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットがアタックしている間、Lv1/Lv2の相手のスピリットすべてはブロックできない。",
+    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットの召喚時』\n自分のリザーブの[ソウルコア]を自分のライフに置ける。\nLv1･Lv2･Lv3『お互いのアタックステップ』\n自分の手札の【アクセル】をコストを支払わずに使用できる。\nそうしたとき、手元に置かずに、コストを支払わずに召喚できる。\n【封印時】\nLv3『自分のアタックステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットがアタックしている間、Lv1/Lv2の相手のスピリットすべてはブロックできない。",
     "effects": [
       {
         "id": "BS37-X05-e1",

@@ -67,7 +67,7 @@ scenario({
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("マタンゴル") })
         setTrash(t)
-        t.act("me", { type: "resshinsokuSummon", handIndex: 0 })
+        t.act("me", { type: "summon", handIndex: 0, mode: { kind: "resshinsoku" } })
         const r = drive(t, {})
         assert(r.sawDistribute, "コアの割り振りの待ちが出る")
         assert(!r.sawCostPay, "コスト7なので祭壇の余分の支払い待ちは出ない")
@@ -83,7 +83,7 @@ scenario({
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("マタンゴル") })
         setTrash(t)
-        t.act("me", { type: "resshinsokuSummon", handIndex: 0 })
+        t.act("me", { type: "summon", handIndex: 0, mode: { kind: "resshinsoku" } })
     },
     expect: [OPPFATIGUE, ...SEI_ARRIVES(1, 1, 5000), "自分.リザーブ: 1 → 5"],
 })

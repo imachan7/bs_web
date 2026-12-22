@@ -333,7 +333,8 @@
         "id": "BS30-076-e1",
         "kind": "trashReturnAtStep",
         "step": "end",
-        "maxCount": 1
+        "maxCount": 1,
+        "oncePerTurnByName": true
       },
       {
         "id": "BS30-076-e2",

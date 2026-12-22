@@ -137,6 +137,8 @@ console.log("=== BS03-100 武器コレクターのゴドフリー：Lv2-3『ア�
     putNexus(s, "p1", "BS03-114", 0) // 青のネクサス
     putNexus(s, "p1", "BS01-098", 0) // 赤のネクサス（対象外）
     const beforeAttack = bpGainOf(s, godfrey)
+    s.phase = "attack"
+    s.turnPlayer = "p1"
     s.battle = { attackerInstanceId: godfrey.instanceId, blockerInstanceId: null, directed: false }
     // 燃えさかる戦場（赤）自身の「アタックしている自分のスピリットを+1000」が乗る。赤ネクサスが数えられていれば+4000になる
     assert(bpGainOf(s, godfrey) - beforeAttack === 3000, "アタック中は青のネクサス2つぶん+2000と、燃えさかる戦場の+1000（赤ネクサスはカウントしない）")

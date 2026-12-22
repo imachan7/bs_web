@@ -864,6 +864,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "targets": 1,
      "count": "all",
      "leaveAtLeast": 1
@@ -1061,6 +1062,7 @@
     "optional": false,
     "action": {
  "type": "removeCores",
+ "from": ["spirit"],
  "count": 1,
  "target": "spread"
 }
@@ -1161,6 +1163,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     }
@@ -1241,6 +1244,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     }
@@ -3998,6 +4002,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     }
@@ -4055,6 +4060,7 @@
     "optional": false,
     "action": {
  "type": "removeCores",
+ "from": ["spirit"],
  "targets": 1,
  "count": "all",
  "leaveAtLeast": 1
@@ -4898,7 +4904,8 @@
      2
     ],
     "constraint": {
-     "type": "handImmuneForPid"
+     "type": "handImmuneForPid",
+     "includeNexus": true
     }
    },
    {
@@ -5245,6 +5252,7 @@
     "byOpponentOnly": true,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "side": "opponent",
      "to": "reserve",
      "count": 2,
@@ -6338,6 +6346,7 @@
         "battleRole": "attacker",
         "action": {
          "type": "lifeCrush",
+         "dest": "reserve",
          "count": 2
         }
        }

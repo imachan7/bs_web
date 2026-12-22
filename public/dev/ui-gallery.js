@@ -84,6 +84,23 @@ async function lampToPay(c) {
   await waitSel(c.A, "#choice-options .pay-sheet")
 }
 
+// #1717 の表示確認用盤面（除外・デッキ表向き・六天）
+const excludedBoard = () => ({
+      me: base({
+        soulCore: "life",
+        trashCards: [GRIP],
+        excludedCards: [GRIP, LAMP, "SD06-001"],
+        deck: [GRIP, LAMP, NEXUS, GRIP, LAMP, NEXUS, GRIP, LAMP, NEXUS, GRIP],
+        deckFaceUp: [0, 2],
+        field: { spirits: [{ cardId: "BS36-X02", cores: 2 }, { cardId: "SD32-X02", cores: 2 }, { cardId: "BS35-005", cores: 1 }], nexuses: [] },
+      }),
+      opp: base({
+        soulCore: "reserve",
+        excludedCards: [LAMP, GRIP],
+        field: { spirits: [{ cardId: "BS35-005", cores: 1 }, ...spirits(2)], nexuses: [] },
+      }),
+    })
+
 // ---- 場面（turn: 誰の番か／phase／ me・opp の盤面／ run: 操作。A=見る側、B=相手役） ----
 const SCENES = [
   { id: "idle", name: "1 待機", board: standby, run: async () => {} },
@@ -317,6 +334,20 @@ const SCENES = [
     board: () => ({ me: base({ trashCards: [GRIP, GRIP, "SD06-001", LAMP] }), opp: base({ trashCards: [GRIP] }) }),
     // PC の新テーマでは上の「トラッシュ」ボタン（#btn-toggle-trash）は出ず、マットのトラッシュの枠を押して開く
     run: async (c) => clickSel(c.A, "#mat-trash-self"),
+  },
+  {
+    // #1717: 除外ゾーン（両者）・デッキ途中の表向き・六天バッジ・ステップ発動中（step:each＋封印条件）
+    id: "excluded", name: "14c 除外タブと六天バッジ", turn: "opp", phase: "main",
+    board: excludedBoard,
+    run: async (c) => {
+      await clickSel(c.A, "#mat-trash-self")
+      await clickSel(c.A, "#tab-my-excluded")
+    },
+  },
+  {
+    id: "stateBadges", name: "14d 六天バッジ（パネルなし）", turn: "opp", phase: "main",
+    board: excludedBoard,
+    run: async () => {},
   },
   // 相手のデッキを破棄する（マジックドリル：相手の手札1枚につき1枚）。破棄したカードの欄は、選ぶ場面の前後で動かず上に出たまま
   {
@@ -3444,7 +3475,6 @@ const SCENES = [
       effects: [],
     }
     const inspectImajin = async (c, label, opts = {}) => {
-      if (opts.barOnly) delete c.A.documentElement.dataset.brave
       const netAngle = (el) => {
         let sum = 0
         for (let cur = el; cur && cur.nodeType === 1; cur = cur.parentElement) {
@@ -3488,12 +3518,10 @@ const SCENES = [
       if (opts.dual) {
         const zone = opts.zone || "#my-spirits"
         await waitSel(c.A, `${zone} .imajin-group .imajin-bridge > .brave-combined`)
-        if (!opts.barOnly) {
-          for (let t = 0; t < 3000; t += 150) {
-            const row = c.A.querySelector(`${zone} .imajin-group .imajin-bridge > .brave-combined`)
-            if (row?.classList.contains("has-brave-art")) break
-            await sleep(150)
-          }
+        for (let t = 0; t < 3000; t += 150) {
+          const row = c.A.querySelector(`${zone} .imajin-group .imajin-bridge > .brave-combined`)
+          if (row?.classList.contains("has-brave-art")) break
+          await sleep(150)
         }
         const groups = [...c.A.querySelectorAll(`${zone} .imajin-group`)]
         if (groups.length !== 1) throw new Error(`まとまりが1つではない: ${groups.length}`)
@@ -3536,7 +3564,7 @@ const SCENES = [
           }
         }
         const hasArt = bridge.classList.contains("has-brave-art")
-        if (!opts.barOnly && !hasArt) throw new Error("画像ありなのに境目ブレイヴに絵が乗っていない")
+        if (!hasArt) throw new Error("画像ありなのに境目ブレイヴに絵が乗っていない")
         // 境目の異魔神を押して説明（#effect-tooltip）が出ることを確認して閉じる
         bridge.click()
         await sleep(250)
@@ -3554,13 +3582,11 @@ const SCENES = [
         return
       }
       await waitSel(c.A, "#my-spirits .card.has-brave .brave-combined")
-      if (!opts.barOnly) {
-        // 絵の読み込み完了を待つ（最大3秒）
-        for (let t = 0; t < 3000; t += 150) {
-          const rows = [...c.A.querySelectorAll("#my-spirits .card.has-brave .brave-combined")]
-          if (rows.length > 0 && rows.every((r) => r.classList.contains("has-brave-art"))) break
-          await sleep(150)
-        }
+      // 絵の読み込み完了を待つ（最大3秒）
+      for (let t = 0; t < 3000; t += 150) {
+        const rows = [...c.A.querySelectorAll("#my-spirits .card.has-brave .brave-combined")]
+        if (rows.length > 0 && rows.every((r) => r.classList.contains("has-brave-art"))) break
+        await sleep(150)
       }
       const cards = [...c.A.querySelectorAll("#my-spirits .card.has-brave")]
       const rows = cards.map((card) => card.querySelector(".brave-combined")).filter(Boolean)
@@ -3659,9 +3685,6 @@ const SCENES = [
       { id: "imajinRight", name: "30b 異魔神ブレイヴ（右に1体・画像あり）", board: rightBoard, run: (c) => inspectImajin(c, "右1体(絵)") },
       { id: "imajinLeft", name: "30c 異魔神ブレイヴ（左に1体・画像あり）", board: leftBoard, run: (c) => inspectImajin(c, "左1体(絵)") },
       { id: "imajinBoth", name: "30d 異魔神ブレイヴ（左右に2体・まとまり表示・画像あり）", board: bothBoard, run: (c) => inspectImajin(c, "左右2体(絵)", { dual: true }) },
-      { id: "imajinRightBar", name: "30e 異魔神ブレイヴ（右に1体・画像なし帯）", board: rightBoard, run: (c) => inspectImajin(c, "右1体(帯)", { barOnly: true }) },
-      { id: "imajinLeftBar", name: "30f 異魔神ブレイヴ（左に1体・画像なし帯）", board: leftBoard, run: (c) => inspectImajin(c, "左1体(帯)", { barOnly: true }) },
-      { id: "imajinBothBar", name: "30g 異魔神ブレイヴ（左右に2体・まとまり表示・画像なし帯）", board: bothBoard, run: (c) => inspectImajin(c, "左右2体(帯)", { dual: true, barOnly: true }) },
       { id: "imajinLeftRested", name: "30h 異魔神ブレイヴ（左に1体・疲労・画像あり）", board: leftRestedBoard, run: (c) => inspectImajin(c, "左1体疲労(絵)") },
       { id: "imajinBothRested", name: "30i 異魔神ブレイヴ（左右に2体・左だけ疲労・画像あり）", board: bothRestedBoard, run: (c) => inspectImajin(c, "左右2体片疲労(絵)", { dual: true }) },
       { id: "imajinBothRested2", name: "30j 異魔神ブレイヴ（左右に2体・両方疲労・画像あり）", board: bothRested2Board, run: (c) => inspectImajin(c, "左右2体両疲労(絵)", { dual: true }) },
@@ -3875,6 +3898,108 @@ const SCENES = [
     run: async (c) => {
       await clickSel(c.B, "#my-spirits .card.clickable", 1500)
       await clickSel(c.A, "#mat-tegamoto-self", 600)
+    },
+  },
+  // ホバー／長押しの詳細でも【封印時】だけの行が見出しとして強調される（#1761）
+  {
+    id: "fuuinTooltip",
+    name: "32 【封印時】の見出し強調（BS37-X01 ホバー／長押し詳細）",
+    board: () => ({
+      me: base({ reserve: 6, soulCore: "life", field: { spirits: [{ cardId: "BS37-X01", cores: 3 }, ...spirits(2, 0, 2)], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const card = c.A.querySelector('#my-spirits .card[data-card-id="BS37-X01"]')
+      const W = c.A.defaultView
+      if (isMobile(c)) {
+        card.dispatchEvent(new W.PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }))
+        await sleep(800)
+        card.dispatchEvent(new W.PointerEvent("pointerup", { bubbles: true, pointerType: "touch" }))
+      } else {
+        // ヘッドレスは (hover: none) になることがあるので、ホバーできる環境として扱う
+        const origMatchMedia = W.matchMedia.bind(W)
+        W.matchMedia = (q) => q.includes("hover") ? { matches: false, media: q, addEventListener() {}, removeEventListener() {} } : origMatchMedia(q)
+        card.dispatchEvent(new W.MouseEvent("mouseover", { bubbles: true }))
+      }
+      await sleep(900)
+      const lines = [...c.A.querySelectorAll("#effect-tooltip .tooltip-effect-line")]
+      const fuuin = lines.filter((l) => l.textContent.trim() === "封印時" && l.querySelector(".kwb") !== null)
+      if (fuuin.length === 0) throw new Error("詳細に【封印時】だけの行が無い")
+      if (!fuuin.every((l) => l.classList.contains("tooltip-effect-highlight"))) throw new Error("【封印時】の行が見出し強調されていない")
+      c.notes.push(`【封印時】${fuuin.length}行が見出し強調・札表示 OK`)
+      // スマホは詳細の先頭がカード画像で【封印時】の行がスクロール先にあるため、写しに見える位置まで送る
+      if (isMobile(c)) { fuuin[0].scrollIntoView({ block: "center" }); await sleep(400) }
+    },
+  },
+  // デッキビルダーで BS35-X03 の詳細・ホバーに【…】の札が崩れず出ることを確かめる
+  {
+    id: "deckKeywordBadge",
+    name: "33 デッキビルダー：効果文の札表示（BS35-X03 ホバー詳細）",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      const isMob = win.innerWidth < 900
+      if (isMob) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(200)
+      }
+      const searchInput = doc.querySelector('input[type="search"], input[placeholder*="検索"], input[placeholder*="カード"]')
+      if (!searchInput) throw new Error("検索欄が見つからない")
+      searchInput.value = "ゲイル・フェニックス"
+      searchInput.dispatchEvent(new win.Event("input", { bubbles: true }))
+      await sleep(300)
+      const tile = [...doc.querySelectorAll(".pool .tile")].find((el) => el.textContent.includes("ゲイル・フェニックス"))
+      if (!tile) throw new Error("BS35-X03 のタイルが見つからない")
+      if (isMob) {
+        tile.click()
+        await sleep(350)
+      } else {
+        tile.dispatchEvent(new win.PointerEvent("pointerenter", { bubbles: true, pointerType: "mouse" }))
+        tile.dispatchEvent(new win.MouseEvent("mouseenter", { bubbles: true }))
+        tile.dispatchEvent(new win.MouseEvent("mouseover", { bubbles: true }))
+        await sleep(350)
+      }
+      const kwbs = [...doc.querySelectorAll(".tip .kwb, .detail .kwb, .kwb")]
+      const labels = kwbs.map((el) => el.textContent.trim())
+      for (const expected of ["封印", "封印時", "飛翔"]) {
+        if (!labels.includes(expected)) throw new Error(`デッキビルダーの詳細に「${expected}」の札が無い（検出: ${labels.join(", ")}）`)
+      }
+      c.notes.push(`BS35-X03 の札表示 OK（${labels.join("・")}）`)
+    },
+  },
+  // メインステップで神速封印の召喚を選べる（#1756）。方式の一覧から項目が出る
+  {
+    id: "mainSokuFuuin",
+    name: "33 【神速封印】SD35-X01 をメインステップで召喚（通常／神速封印の両選択）",
+    board: () => ({
+      me: base({ reserve: 8, hand: ["SD35-X01", GRIP], field: { spirits: spirits(2, 0, 2), nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const card = c.A.querySelector('#hand .card[data-card-id="SD35-X01"]')
+      if (!card) throw new Error("手札に SD35-X01 が無い")
+      await clickSel(c.A, '#hand .card[data-card-id="SD35-X01"]', 500)
+      if (isMobile(c)) {
+        await waitSel(c.A, "#card-dock-buttons button")
+        const labels = [...c.A.querySelectorAll("#card-dock-buttons button")].filter(vis).map((b) => (b.textContent || "").trim())
+        if (!labels.some((l) => l === "召喚する")) throw new Error(`スマホドックに「召喚する」が無い: ${labels.join(", ")}`)
+        if (!labels.some((l) => l.includes("神速封印で召喚する"))) throw new Error(`スマホドックに「神速封印で召喚する」が無い: ${labels.join(", ")}`)
+        c.notes.push(`スマホドック OK（${labels.join(" / ")}）`)
+      } else {
+        await find(c.A, "召喚する", "#choice-options button")
+        await find(c.A, "神速封印で召喚する（リザーブから払う）", "#choice-options button")
+        c.notes.push("PC確認欄：召喚する / 神速封印で召喚する（リザーブから払う） OK")
+      }
     },
   },
 ]
@@ -4146,6 +4271,9 @@ function mkFrame(w, h, left) {
   return f
 }
 async function join(frame, room) {
+  // 初期化（カード取得→入室ボタンの配線）が終わるまで待つ。固定の待ち時間だと
+  // 重いときに押しても反応せず「対戦が始まらない」になった（#1717）
+  for (let t = 0; t < 60000 && !frame.contentWindow.__bsReady; t += 300) await sleep(300)
   const d = frame.contentDocument
   d.querySelector("#room-input").value = room
   d.querySelector("#join-btn").click()
