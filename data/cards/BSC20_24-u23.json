@@ -340,6 +340,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "side": "both",
           "target": "all",
           "to": "trash",

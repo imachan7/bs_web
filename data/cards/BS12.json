@@ -729,6 +729,7 @@
         "eventTargetIsSelf": true,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "to": "trash",
           "count": 1,
           "target": "spread"
@@ -787,7 +788,9 @@
           2,
           3
         ],
-        "action": {"type": "pay", "cost": {"type": "removeCores", "side": "own", "target": "self", "count": "any", "to": "trash"}, "then": {"type": "removeCores", "filter": {"symbolCount": 2, "combined": true}, "count": 1, "countCounter": "lastCores", "to": "trash", "target": "spread"}}
+        "action": {"type": "pay", "cost": {"type": "removeCores",
+        "from": ["spirit"], "side": "own", "target": "self", "count": "any", "to": "trash"}, "then": {"type": "removeCores",
+        "from": ["spirit"], "filter": {"symbolCount": 2, "combined": true}, "count": 1, "countCounter": "lastCores", "to": "trash", "target": "spread"}}
       },
       {
         "id": "BS12-012-e2",
@@ -2222,6 +2225,7 @@
           "type": "pay",
           "cost": {
             "type": "removeCores",
+            "from": ["spirit"],
             "side": "own",
             "target": "self",
             "to": "trash",
@@ -4448,6 +4452,7 @@
         },
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "target": "spread"
         }
@@ -5794,7 +5799,8 @@
         ],
         "optional": false,
         "action": {
-          "type": "lifeCoresBySymbolDiff"
+          "type": "lifeCoresBySymbolDiff",
+          "dest": "reserve"
         }
       },
       {
@@ -5809,6 +5815,7 @@
         "optional": false,
         "action": {
           "type": "lifeCoresBySymbolDiff",
+          "dest": "reserve",
           "selfBonusCounter": {
             "ownFamily": [
               "神星",
@@ -5906,6 +5913,7 @@
         },
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "target": "spread"
         }
@@ -6006,6 +6014,7 @@
         ],
         "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
         }
       }

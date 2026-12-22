@@ -28,7 +28,7 @@ console.log("=== 1. 相手のスピリットの効果では0にならない ==="
     const s = game("delta-opp")
     const foe = createInstance(VANILLA, s.turn, 1)
     s.players.p2.field.spirits.push(foe)
-    resolveAction(s, "p2", foe, { type: "lifeCrush", count: 1 } as EffectAction, undefined, ["red"], "spirit")
+    resolveAction(s, "p2", foe, { type: "lifeCrush", dest: "reserve", count: 1 } as EffectAction, undefined, ["red"], "spirit")
     assert(s.players.p1.life === 1, "ライフは1のまま")
 }
 

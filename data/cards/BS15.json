@@ -865,6 +865,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "countCounter": "opponentFieldColors",
      "target": "spread"
@@ -1086,6 +1087,7 @@
      },
      "then": {
       "type": "removeCores",
+      "from": ["spirit"],
       "count": 3,
       "to": "reserve",
       "target": "spread"
@@ -1621,6 +1623,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "own",
       "target": "self",
       "to": "trash",
@@ -3279,6 +3282,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "own",
       "target": "self",
       "count": 1,
@@ -3307,6 +3311,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "own",
       "target": "self",
       "count": 1,
@@ -3467,6 +3472,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "own",
       "target": "self",
       "to": "trash",
@@ -3720,7 +3726,8 @@
     ],
     "action": {
      "type": "pay",
-     "cost": {"type": "removeCores", "side": "own", "target": "self", "to": "trash", "count": 1},
+     "cost": {"type": "removeCores",
+     "from": ["spirit"], "side": "own", "target": "self", "to": "trash", "count": 1},
      "then": {"type": "destroy", "count": 1, "filter": {"hasUnblockableEffectOrActive": true}}
     }
    }
@@ -4102,6 +4109,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     }
@@ -4843,6 +4851,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["nexus"],
       "side": "own",
       "target": "self",
       "to": "trash",

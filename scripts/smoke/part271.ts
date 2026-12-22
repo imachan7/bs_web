@@ -280,7 +280,7 @@ console.log("=== §K デルタバリア：ライフは0にならない（下限�
     resolveAction(s, "p1", null, barrierAction)
     s.players.p1.life = 2
     // 相手（p2）の効果として lifeCrush を解決する＝p1のライフを2個減らそうとする
-    resolveAction(s, "p2", null, { type: "lifeCrush", count: 2 }, undefined, ["red"], "spirit")
+    resolveAction(s, "p2", null, { type: "lifeCrush", dest: "reserve", count: 2 }, undefined, ["red"], "spirit")
     assert(s.players.p1.life === 1, "スピリットの効果ではライフ1で止まる（0にならない）")
     assert(s.winner === null, "勝敗は決まらない")
 
@@ -288,14 +288,14 @@ console.log("=== §K デルタバリア：ライフは0にならない（下限�
     const s2 = game()
     resolveAction(s2, "p1", null, barrierAction)
     s2.players.p1.life = 3
-    resolveAction(s2, "p2", null, { type: "lifeCrush", count: 1 }, undefined, ["red"], "spirit")
+    resolveAction(s2, "p2", null, { type: "lifeCrush", dest: "reserve", count: 1 }, undefined, ["red"], "spirit")
     assert(s2.players.p1.life === 2, "下限に達するまでは普通に減る")
 
     // ネクサスの効果は対象外（byEffectSourceTypes に含まれない）
     const s3 = game()
     resolveAction(s3, "p1", null, barrierAction)
     s3.players.p1.life = 1
-    resolveAction(s3, "p2", null, { type: "lifeCrush", count: 1 }, undefined, ["red"], "nexus")
+    resolveAction(s3, "p2", null, { type: "lifeCrush", dest: "reserve", count: 1 }, undefined, ["red"], "nexus")
     assert(s3.players.p1.life === 0, "ネクサスの効果では守られない（効果文どおり）")
 }
 

@@ -47,7 +47,7 @@ console.log("=== 2. 自分の効果で自分のスピリットを破壊：【不
 console.log("=== 3. コアを取り除かれて消滅：【不死】は誘発しない ===")
 {
     const { s, bell } = game("p605-3")
-    resolveAction(s, "p2", null, { type: "removeCores", count: 1 }, bell.instanceId)
+    resolveAction(s, "p2", null, { type: "removeCores", from: ["spirit"], count: 1 }, bell.instanceId)
     assert(!s.players.p1.field.spirits.some((x) => x.instanceId === bell.instanceId), "デュアルキャノン・ベルが消滅する")
     assert(!boaOnField(s) && s.players.p1.trashCards.includes(BOA), "ボアトリクターはトラッシュに残る")
 }

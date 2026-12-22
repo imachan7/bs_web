@@ -10,6 +10,7 @@
     import { detail, hoverCard, leaveCard, pressPoolCard, selectDetail } from "../state/detail.svelte"
     import { showTip, hideTip } from "../state/hoverTip.svelte"
     import AdjustButtons from "./AdjustButtons.svelte"
+    import FavoriteButton from "./FavoriteButton.svelte"
 
     let { card, size, area }: { card: CardData; size: "lg" | "md"; area: "pool" | "deck" } = $props()
 
@@ -70,6 +71,7 @@
     use:cardArt={{ cardId: card.cardId, name: card.name, size }}
 >
     <span class="cost">{card.cost}</span>
+    <span class="favpos"><FavoriteButton cardId={card.cardId} cardName={card.name} /></span>
     <div class="name">{card.name}</div>
     <div class="sub">{sub}</div>
     {#if note}<span class="note {note.status}">{NOTE_LABELS[note.status]}</span>{/if}
@@ -120,7 +122,8 @@
         pointer-events: none; overflow: hidden;
     }
     /* attachCardArt は絵をタイルの最後に足すので、何もしないとバッジと − ＋ が絵の下に隠れる */
-    .note, .limited, .count, .ctl, .pinmark { z-index: 1; }
+    .note, .limited, .count, .ctl, .pinmark, .favpos { z-index: 1; }
+    .favpos { position: absolute; top: 28px; left: 3px; }
     .tile.pinned { outline: 2px solid #ffd23e; outline-offset: -2px; }
     .pinmark { position: absolute; bottom: 6px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: #ffd23e; color: #111; display: flex; align-items: center; justify-content: center; }
     .tile:global(.has-art) .cost,

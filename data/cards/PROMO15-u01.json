@@ -292,7 +292,8 @@
         "levels": [2],
         "turn": "opponent",
         "winnerFamilyFilter": "機獣",
-        "action": { "type": "lifeCrush", "count": 1 }
+        "action": { "type": "lifeCrush",
+        "dest": "reserve", "count": 1 }
       }
     ]
   },
