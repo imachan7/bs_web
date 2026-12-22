@@ -1,5 +1,9 @@
 // 効果文の表示用の補足。カードデータ（印刷どおりの文面）は書き換えず、画面に出すときだけ補う
 
+import type { Color } from "../../server/src/type"
+import { COLOR_LABELS } from "../../data/constants"
+import { SYMBOL_IMG } from "./ui/deckVisuals"
+
 // 節の切り出しはサーバー側の通知（見出しの特定）とも共有するため shared に置き、ここから出す
 export { effectSections, isEffectBadgeOnlyLine } from "../../shared/rules/effectSections"
 
@@ -14,9 +18,10 @@ export type EffectBadgeKind =
     | "accel"
 
 export type EffectSegment =
-    | { text: string; note?: undefined; badge?: undefined }
-    | { text: string; note: true; badge?: undefined }
-    | { text: string; badge: EffectBadgeKind; note?: undefined }
+    | { text: string; note?: undefined; badge?: undefined; symbols?: undefined }
+    | { text: string; note: true; badge?: undefined; symbols?: undefined }
+    | { text: string; badge: EffectBadgeKind; note?: undefined; symbols?: undefined }
+    | { text: string; symbols: Color[]; note?: undefined; badge?: undefined } // 軽減シンボルの絵。text は元の「(黄1青1)」
 
 const BURST_HEAD = /^【S?バースト/
 const NEXT_BLOCK = /^(Lv[1-5]|フラッシュ|メイン|【)/
@@ -38,44 +43,68 @@ export function effectBadgeKind(text: string): EffectBadgeKind {
     return "keyword"
 }
 
-function splitKeywords(text: string): EffectSegment[] {
+const ACCEL_COST = /^アクセル[：:](コスト\d+)(\(.*\))$/
+
+// 【アクセル：コスト3(黄1青1)】／(2) の軽減。数だけの (2) はそのカードの色で数える。色が決まらないものは undefined
+function accelReduction(paren: string, cardColors: readonly Color[] | undefined): Color[] | undefined {
+    const inner = paren.slice(1, -1)
+    if (/^\d+$/.test(inner)) return cardColors?.length === 1 ? Array<Color>(Number(inner)).fill(cardColors[0]!) : undefined
+    const out: Color[] = []
+    const rest = inner.replace(/([赤紫緑白黄青])(\d+)/g, (_, label: string, n: string) => {
+        const color = (Object.keys(COLOR_LABELS) as Color[]).find((c) => COLOR_LABELS[c] === label)!
+        out.push(...Array<Color>(Number(n)).fill(color))
+        return ""
+    })
+    return rest === "" ? out : undefined
+}
+
+function splitKeywords(text: string, cardColors?: readonly Color[]): EffectSegment[] {
     const out: EffectSegment[] = []
     let last = 0
     for (const m of text.matchAll(KEYWORD_BADGE)) {
         if (m.index > last) out.push({ text: text.slice(last, m.index) })
         const label = m[1]!
-        out.push({ text: label, badge: effectBadgeKind(label) })
+        // アクセルは実物の印刷と同じく、札は「アクセル」だけにして、コストと軽減シンボルをその後ろに並べる
+        const accel = ACCEL_COST.exec(label)
+        const symbols = accel ? accelReduction(accel[2]!, cardColors) : undefined
+        if (accel && symbols) out.push({ text: "アクセル", badge: "accel" }, { text: accel[1]! }, { text: accel[2]!, symbols })
+        else out.push({ text: label, badge: effectBadgeKind(label) })
         last = m.index + m[0].length
     }
     if (last < text.length) out.push({ text: text.slice(last) })
     return out
 }
 
-// 文字列中の【…】を種別ごとの札 HTML に変える（innerHTML に入れるためエスケープ必須）
-export function effectInlineHtml(text: string, escape: (s: string) => string): string {
-    return splitKeywords(text)
-        .map((s) => (s.badge !== undefined ? `<span class="kwb kwb-${s.badge}">${escape(s.text)}</span>` : escape(s.text)))
-        .join("")
+// 札・軽減シンボル・ただの文字を HTML に変える（innerHTML に入れるためエスケープ必須）。note は出す側が扱う
+export function effectSegmentHtml(s: EffectSegment, escape: (s: string) => string): string {
+    if (s.badge !== undefined) return `<span class="kwb kwb-${s.badge}">${escape(s.text)}</span>`
+    if (s.symbols !== undefined) return s.symbols.map((c) => `<img class="effect-sym" src="${SYMBOL_IMG[c]}" alt="${COLOR_LABELS[c]}">`).join("")
+    return escape(s.text)
+}
+
+// 文字列中の【…】を種別ごとの札 HTML に変える。cardColors は、その文が載っているカードの色
+export function effectInlineHtml(text: string, escape: (s: string) => string, cardColors?: readonly Color[]): string {
+    return splitKeywords(text, cardColors).map((s) => effectSegmentHtml(s, escape)).join("")
 }
 
 // バースト効果の「召喚する／配置する」は、「コストを支払わずに」と書かれていなくても無償
 // （ブロックアイコン《1》までのカード。いま実装しているカードはすべて該当。docs/design/BURST.md。2026-09-28 ユーザー確認）
-export function effectLineSegments(effect: string): EffectSegment[][] {
+export function effectLineSegments(effect: string, cardColors?: readonly Color[]): EffectSegment[][] {
     let inBurst = false
     return effect.split("\n").map((line) => {
         if (BURST_HEAD.test(line)) {
             inBurst = true
-            return splitKeywords(line)
+            return splitKeywords(line, cardColors)
         }
         if (NEXT_BLOCK.test(line)) inBurst = false
-        if (!inBurst || line.includes("コストを支払わずに")) return splitKeywords(line)
+        if (!inBurst || line.includes("コストを支払わずに")) return splitKeywords(line, cardColors)
         const out: EffectSegment[] = []
         let last = 0
         for (const m of line.matchAll(SUMMON_OR_DEPLOY)) {
-            out.push(...splitKeywords(line.slice(last, m.index)), { text: "コストを支払わずに", note: true })
+            out.push(...splitKeywords(line.slice(last, m.index), cardColors), { text: "コストを支払わずに", note: true })
             last = m.index
         }
-        out.push(...splitKeywords(line.slice(last)))
+        out.push(...splitKeywords(line.slice(last), cardColors))
         return out
     })
 }

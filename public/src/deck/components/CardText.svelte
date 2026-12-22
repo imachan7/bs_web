@@ -2,6 +2,7 @@
     import type { CardData } from "../../../../server/src/type"
     import { COLOR_LABELS, CARD_TYPE_LABELS } from "../../../../data/constants"
     import { effectLineSegments } from "../../effectText"
+    import { SYMBOL_IMG } from "../../ui/deckVisuals"
     import { braveBpGain, braveConditionText, braveSlotsText, maxBp } from "../logic/cardInfo"
     import { cardStore } from "../state/cards.svelte"
 
@@ -51,10 +52,10 @@
     {#if levelText}<div class="meta">{levelText}</div>{/if}
     {#if braveLevelText}<div class="meta">{braveLevelText}</div>{/if}
     <div class="effect">
-        {#if card.effect === ""}（効果なし）{:else}{#each effectLineSegments(card.effect) as segs, i}{#if i > 0}{"\n"}{/if}{#each segs as s}{#if s.note}<span
+        {#if card.effect === ""}（効果なし）{:else}{#each effectLineSegments(card.effect, card.colors) as segs, i}{#if i > 0}{"\n"}{/if}{#each segs as s}{#if s.note}<span
                             class="effect-note"
                             title="補足：バースト効果の召喚・配置はコストを支払わない（カードには書かれていない）">{s.text}</span
-                        >{:else if s.badge}<span class="kwb kwb-{s.badge}">{s.text}</span>{:else}{s.text}{/if}{/each}{/each}{/if}
+                        >{:else if s.badge}<span class="kwb kwb-{s.badge}">{s.text}</span>{:else if s.symbols}{#each s.symbols as c}<img class="effect-sym" src={SYMBOL_IMG[c]} alt={COLOR_LABELS[c]} />{/each}{:else}{s.text}{/if}{/each}{/each}{/if}
     </div>
     {#if note}<div class="note {note.status}">【{NOTE_LABELS[note.status]}】 {note.note}</div>{/if}
 </div>

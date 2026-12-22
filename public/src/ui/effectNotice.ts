@@ -237,7 +237,7 @@ function renderHistoryPanel(): void {
             if (bodyText !== "") {
                 const b = document.createElement("div")
                 b.className = "notice-card-body"
-                b.innerHTML = effectInlineHtml(bodyText, escapeHtml)
+                b.innerHTML = effectInlineHtml(bodyText, escapeHtml, item.cardId !== undefined ? master(item.cardId).colors : undefined)
                 row.appendChild(b)
             }
             list.appendChild(row)
@@ -314,7 +314,7 @@ function renderStack(): void {
         if (bodyText !== "") {
             const b = document.createElement("div")
             b.className = "notice-card-body"
-            b.innerHTML = effectInlineHtml(bodyText, escapeHtml)
+            b.innerHTML = effectInlineHtml(bodyText, escapeHtml, item.cardId !== undefined ? master(item.cardId).colors : undefined)
             card.appendChild(b)
         }
         card.addEventListener("click", toggleHistory)

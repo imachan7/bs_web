@@ -103,3 +103,11 @@
     font-style: italic;
     border: 1px solid #9fd2ff;
 }
+
+/* 【アクセル】の軽減シンボル（文字と同じ高さで並べる） */
+.effect-sym {
+    width: 1.15em;
+    height: 1.15em;
+    margin-left: .1em;
+    vertical-align: -.22em;
+}

@@ -1,5 +1,6 @@
 // smoke パート1800（効果文の【…】の札の種類分け：effectBadgeKind・effectLineSegments・effectInlineHtml）
 import { assert, getCard } from "./helpers"
+import { loadAllCards } from "../../data/loadCards"
 import { effectBadgeKind, effectInlineHtml, effectLineSegments, type EffectBadgeKind } from "../../public/src/effectText"
 
 console.log("=== 1. effectBadgeKind の全分類ルール ===")
@@ -83,6 +84,17 @@ console.log("=== 3. effectInlineHtml がエスケープと種別クラスを両�
         html === '<span class="kwb kwb-seal">封印時</span>&lt;script&gt;＆<span class="kwb kwb-brave">合体時</span>',
         `HTMLエスケープと札クラスが一致する（実際: ${html}）`,
     )
+}
+
+console.log("=== 4. 【アクセル】は札・コスト・軽減シンボルに分ける ===")
+{
+    const syms = (cardId: string) => effectLineSegments(getCard(cardId).effect, getCard(cardId).colors).flat().find((s) => s.symbols !== undefined)?.symbols?.join()
+    assert(syms("BS37-059") === "yellow,blue", `(黄1青1) は黄・青（実際: ${syms("BS37-059")}）`)
+    assert(syms("BS37-017") === "purple,purple,purple", `(3) はカードの色を3つ（実際: ${syms("BS37-017")}）`)
+    assert(effectLineSegments("【アクセル：コスト4(2)】")[0]!.length === 1, "色が分からなければ (2) の文字のまま札に残す")
+    // 全カード：軽減の書かれた【アクセル】が、1枚も文字のまま残らない
+    const left = loadAllCards().filter((c) => effectLineSegments(c.effect, c.colors).flat().some((s) => s.badge === "accel" && s.text !== "アクセル"))
+    assert(left.length === 0, `文字のまま残るカードは無い（${left.map((c) => c.cardId).join()}）`)
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1800）")
