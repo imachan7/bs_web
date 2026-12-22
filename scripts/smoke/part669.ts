@@ -3,14 +3,14 @@ import { act, assert, createGame, createInstance, getCard, refreshLevelAsOverrid
 import type { GameState, PlayerId } from "./helpers"
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1。Lv1 BP1000／Lv3 BP4000）
-const NX = ["BS01-098", "BS01-099", "BS01-100"] // ネクサス（赤）。効果を見ずに「ただの的」として使う
+const NX = ["BS01-101", "BS01-099", "BS01-100"] // ネクサス（赤）。効果を見ずに「ただの的」として使う
 
 console.log("=== 前提: カードの機械確認 ===")
 {
     const names: Record<string, string> = {
         "BS10-062": "砲凰竜フェニック・キャノン", "BS09-009": "烈火の勇者皇アーク", "BS14-094": "天翔龍神覇",
         "BS18-062": "最も高き山頂", "BS02-088": "クロスファイア", "BS05-054": "鉄槌のオズワルド", "SD01-033": "ヴィクトリーファイア",
-        "BS01-030": "グリプ・ハンズ", [VANILLA]: "ロクケラトプス", "BS01-098": "燃えさかる戦場", "BS01-099": "百識の谷", "BS01-100": "ルビーの太陽",
+        "BS01-030": "グリプ・ハンズ", [VANILLA]: "ロクケラトプス", "BS01-101": "古龍の縄張り", "BS01-099": "百識の谷", "BS01-100": "ルビーの太陽",
     }
     for (const [id, n] of Object.entries(names)) assert(getCard(id).name === n, `${id} は ${n}`)
 }
@@ -216,12 +216,12 @@ console.log("=== BS02-088 クロスファイア：お互いが自分のネクサ
 }
 
 console.log("=== BS18-062 最も高き山頂 Lv2：BP比べで相手のスピリットだけ破壊したとき、相手のネクサス1つ ===")
-function summit(seed: string, nexCores: number, myCores: number) {
+function summit(seed: string, nexCores: number, myCores: number, oppCores = 1) {
     const s = game(seed)
     const hill = nexus(s, "p1", "BS18-062", nexCores)
     const mine = nexus(s, "p1", NX[2]!)
     const atk = spirit(s, "p1", VANILLA, myCores)
-    const blk = spirit(s, "p2", VANILLA, 1)
+    const blk = spirit(s, "p2", VANILLA, oppCores)
     const n0 = nexus(s, "p2", NX[0]!), n1 = nexus(s, "p2", NX[1]!)
     act(s, "p1", { type: "nextPhase" })
     act(s, "p1", { type: "attack", instanceId: atk.instanceId })
@@ -243,7 +243,8 @@ function summit(seed: string, nexCores: number, myCores: number) {
     assert(sameSet(nexIds(r.s, "p2"), [r.n0.instanceId]) && nexIds(r.s, "p1").length === 2, "選んだ相手のネクサスだけが壊れる")
 }
 {
-    const r = summit("summit-tie", 2, 1)
+    // 最も高き山頂の赤 BP+1000 込みで atk=Lv2(3000+1000=4000) vs blk=Lv3(4000) の相打ち
+    const r = summit("summit-tie", 2, 2, 3)
     assert(r.s.players.p2.field.spirits.length === 0 && r.s.players.p1.field.spirits.length === 0, "相打ち（両方破壊）")
     assert(nexIds(r.s, "p2").length === 2, "相手のスピリットだけではないので、ネクサスは壊れない")
 }

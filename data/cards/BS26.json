@@ -6553,7 +6553,8 @@
     "id": "BS26-082-e1",
     "kind": "trashReturnAtStep",
     "step": "end",
-    "maxCount": 1
+    "maxCount": 1,
+    "oncePerTurnByName": true
    },
    {
     "id": "BS26-082-e2",

@@ -4564,9 +4564,13 @@
      "type": "bp",
      "target": "ownAll",
      "filter": {
-      "inBattle": true
+      "attackingOnly": true
      },
-     "amount": 1000
+     "amount": 1000,
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "own"
+     }
     }
    },
    {
