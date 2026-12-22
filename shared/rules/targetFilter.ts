@@ -15,9 +15,10 @@ import { effectiveBp } from "./bp"
 import { instanceHasSoulCore } from "./soulCore"
 import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, trashCardEffectsDisabled } from "./constraints"
 import { isImajinBrave } from "./imajin"
-import { familiesSuppressed, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel } from "./keywordState"
+import { familiesSuppressed, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, spiritHasKeywordNameContaining } from "./keywordState"
 import { bravesOf, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
 import { instanceSymbolCount, reductionColorCount } from "./symbols"
+import { headingRewritesOn } from "./effectHeading"
 
 // ---- 対象選択の絞り込み（TargetFilter） ----
 
@@ -174,6 +175,7 @@ export function matchesTarget(
         const wanted = Array.isArray(filter.keyword) ? filter.keyword : [filter.keyword]
         if (!wanted.some((k) => spiritHasKeywordOrLabel(board, ownerPid, inst, k))) return false
     }
+    if (filter.keywordNameContains !== undefined && !spiritHasKeywordNameContaining(board, ownerPid, inst, filter.keywordNameContains)) return false
     // 配列の keyword との組み合わせは不一致扱い
     if (filter.keywordCount !== undefined && (typeof filter.keyword !== "string" || staticKeywordCount(inst, filter.keyword) !== filter.keywordCount)) return false
     // keyword の否定（BS07剣王獣ビャク・ガロウLv2＝【転召】を持たない相手）
@@ -258,8 +260,15 @@ export function matchesTarget(
     if (filter.inBattle && board.battle?.attackerInstanceId !== inst.instanceId && !battleBlockerIds(board.battle).includes(inst.instanceId)) return false
     // 指定トリガーの誘発効果を静的に持つものだけ（BS08プテラディア捕獲部隊：『召喚時』効果持ち）
     if (filter.bunshin && inst.bunshinOf === undefined) return false
-    if (filter.hasTrigger !== undefined && !instHasTriggerEffect(inst, filter.hasTrigger)) return false
-    if (filter.notHasTrigger !== undefined && instHasTriggerEffect(inst, filter.notHasTrigger)) return false
+    // 『召喚時』が『アタック時』に変更されているスピリットは召喚時効果を持たない扱いで、
+    // その効果は『アタック時』効果として数える（SD36-004。Q19758）
+    const summonToAttack = (filter.hasTrigger !== undefined || filter.notHasTrigger !== undefined) && headingRewritesOn(board, ownerPid, inst).summonToAttack
+    const hasTrigger = (trigger: NonNullable<typeof filter.hasTrigger>): boolean =>
+        trigger === "onSummon" && summonToAttack
+            ? false
+            : instHasTriggerEffect(inst, trigger) || (trigger === "onAttack" && summonToAttack && instHasTriggerEffect(inst, "onSummon"))
+    if (filter.hasTrigger !== undefined && !hasTrigger(filter.hasTrigger)) return false
+    if (filter.notHasTrigger !== undefined && hasTrigger(filter.notHasTrigger)) return false
     // self の実効BPより低い（同じBPは含まない）。self が場に無ければ対象なし（BS26-008）
     if (filter.lowerBpThanSelf) {
         const self = selfInstanceId === undefined ? undefined : findOnBoardWithPid(board, selfInstanceId)

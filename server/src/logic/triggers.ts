@@ -174,7 +174,8 @@ export function fireSummonTrigger(
 ): void {
     // globalConstraint "noSummonTriggerByCost"（BS08共鳴する音叉の塔）：コストが低いスピリットの
     // 『このスピリットの召喚時』効果は発揮されない
-    if (noSummonTriggerByCost(state, selfInstance, owner)) {
+    // 『召喚時』が『アタック時』に変更されているスピリットは召喚時効果を持たない扱いで、この封じにも掛からない（Q19757・Q19758）
+    if (!headingRewritesOn(state, owner, selfInstance).summonToAttack && noSummonTriggerByCost(state, selfInstance, owner)) {
         log(state, `${getCard(selfInstance.cardId).name}：コストが低いため、召喚時効果は発揮されなかった。`)
         return
     }
@@ -198,7 +199,7 @@ export function hasGrantedSummonTrigger(state: GameState, owner: PlayerId, inst:
         (g) =>
             g.type === "grantEntry" &&
             "cardId" in g &&
-            getCard(g.cardId).effects.some((e) => e.kind === "triggered" && e.trigger === "onSummon" && entryActive(state, owner, inst, e, currentLevel(inst).level)),
+            getCard(g.cardId).effects.some((e) => e.kind === "triggered" && firesAt(e, "onSummon", sideOf("onSummon", undefined), headingRewritesOn(state, owner, inst)) && entryActive(state, owner, inst, e, currentLevel(inst).level)),
     )
 }
 
@@ -267,7 +268,9 @@ export function fireTrigger(
     // レベル判定と【合体時】のゲートは src で行う（ブレイヴは合体状態のレベル表を引く）
     const matches = (effect: EffectDef, src: CardInstance = selfInstance): effect is Extract<EffectDef, { kind: "triggered" }> => {
         if (effect.kind !== "triggered") return false
-        if (!firesAt(effect, event, side, rewrites)) return false
+        // 『召喚時』→『アタック時』の変更は対象スピリット自身の効果だけ。合体ブレイヴの『このブレイヴの召喚時』は変えない
+        const srcRewrites = src === selfInstance ? rewrites : { ...rewrites, summonToAttack: false }
+        if (!firesAt(effect, event, side, srcRewrites)) return false
         if (onlyEffectIds !== undefined && !onlyEffectIds.includes(effect.id)) return false
         // 【合体時】＝合体しているときだけ発揮する（BRAVE.md §12.3）。
         // 『このスピリットの**合体アタック時**』もこの形で表す（＝ブレイヴが付いているときだけの『アタック時』。
@@ -327,7 +330,7 @@ export function fireTrigger(
                 paidOriginalCost,
             })
         ) return false
-        if (stopped(printedTrigger(effect, side))) return noteStopped()
+        if (stopped(printedTrigger(effect, side, src === selfInstance ? rewrites : { ...rewrites, summonToAttack: false }))) return noteStopped()
         return true
     }
     const noteStopped = (): false => {
@@ -343,7 +346,7 @@ export function fireTrigger(
     const tempGranted = timed
         .filter((g): g is Extract<TimedContent, { type: "grantTrigger" }> => g.type === "grantTrigger")
         .filter((g) => firesAt(g, event, side, rewrites) && (g.battleRole === undefined || g.battleRole === battleRole))
-        .filter((g) => !stopped(printedTrigger(g, side)) || noteStopped())
+        .filter((g) => !stopped(printedTrigger(g, side, rewrites)) || noteStopped())
         .filter((g) => {
             if (g.targetFilter === undefined) return true
             const otherId = targetInstanceId ?? battleOpponentId
@@ -719,7 +722,10 @@ function collectGrantedTriggerActions(
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "effectGrant") continue
             // 貸す効果（lendFrom）は、貸すエントリ自身の見出しで発揮の時を決める（下）
-            if (effect.lendFrom === undefined && effect.granted.trigger !== event) continue
+            // 付与された『召喚時』も、対象スピリットの『召喚時』が『アタック時』に変更されていればアタック時に発揮する（SD36-004）
+            const summonToAttack = headingRewritesOn(state, owner, selfInstance).summonToAttack
+            const grantedFires = effect.granted.trigger === "onSummon" && summonToAttack ? event === "onAttack" : effect.granted.trigger === event
+            if (effect.lendFrom === undefined && !grantedFires) continue
             if (!grantReaches(state, owner, source, effect, selfInstance)) continue
             if (
                 effect.granted.condition !== undefined &&

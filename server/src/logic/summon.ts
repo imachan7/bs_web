@@ -20,7 +20,7 @@ import { eventBurstsFrame, fireEventBursts } from "./EffectModules"
 import type { CollectedTrigger } from "./blockDeclared"
 import type { EventBurstCheck, ResumeFrame, SummonTail } from "../type"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { bravesOf, currentLevel, battlers, matchesFamilyFilter } from "../../../shared/rules"
+import { bravesOf, currentLevel, battlers, headingRewritesOn, matchesFamilyFilter } from "../../../shared/rules"
 import { fireFieldEventTriggers, queueHandReduced } from "./fieldEventTriggers"
 import { ownSummonedHandItems, presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 import { effectiveCost, isOriginalSummonCost, zoneCardCostAs } from "../../../shared/cost"
@@ -348,7 +348,10 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
     const holdId = heldEffectId(state)
     const byBurst = summonedByBurst(state, pid)
     const level = currentLevel(inst).level
+    // 『召喚時』が『アタック時』に変更されているスピリット自身は召喚時効果を持たない扱い（SD36-004。Q19758）
+    const summonToAttack = headingRewritesOn(state, pid, inst).summonToAttack
     const hasOwnSummonTrigger = inst.noOnSummon !== true && [inst, ...bravesOf(player, inst)].some((src) =>
+        !(summonToAttack && src === inst) &&
         getCard(src.cardId).effects.some((e) => e.kind === "triggered" && e.trigger === "onSummon" && entryActive(state, pid, src, e, level)),
     )
     if (hasOwnSummonTrigger || (holdId !== undefined && inst.noOnSummon !== true && hasGrantedSummonTrigger(state, pid, inst))) {
@@ -426,6 +429,21 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
     // 自分の効果でスピリット/ブレイヴが召喚されたとき（手札からの通常の召喚だけ除く。F25・BS34-044-1）
     if (!state.winner && isOnFieldAnyZone(player, inst.instanceId) && (getCard(inst.cardId).type === "spirit" || getCard(inst.cardId).type === "brave") && !(inst.summonedFrom === "hand" && inst.summonedBy === "summon")) {
         items.push(...ownSummonedHandItems(state, pid, "ownEffectSpiritOrBraveSummoned"))
+        // 相手の効果によってスピリット/ブレイヴが召喚された後（N1・BS39-009）。
+        // 召喚された個体はバースト判定の引数（info）で運び、state の一時欄に置かない（原則3）
+        const effectActorPid = state.currentEffectSource?.pid ?? pid
+        const summonedByEffectId = state.currentEffectSource?.effectId
+        checks.push({
+            pid: opponentOf(effectActorPid),
+            event: "opponentEffectSummoned",
+            subject: { pid, cardId: inst.cardId },
+            colors: instColors(inst),
+            info: {
+                byOpponentEffect: true,
+                summonedInstanceId: inst.instanceId,
+                ...(summonedByEffectId !== undefined ? { summonedByEffectId } : {}),
+            },
+        })
     }
     const presentedOppSoulCoreHand = holdId === undefined && soulCoreTrashed === true ? presentSoulCoreTrashedHandCards(state, pid) : undefined
     if (holdId !== undefined) holdDerived(state, holdId, items)

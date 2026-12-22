@@ -18,7 +18,7 @@ import { anyWaiting } from "../../../../shared/rules/waiting"
 import type { BurstDestroyedMember, BurstFinishOrigin, BurstOrigin, BurstEvent, CardInstance, CardType, Color, DeclaredBurst, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, PendingChoice, PlayerId, ResumeFrame } from "../../type"
 import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
 import { entryActive } from "../../../../shared/rules/effectStop"
-import { fireFieldEventTriggers, notifyHandGained } from "../fieldEventTriggers"
+import { bindEventTargets, fireFieldEventTriggers, notifyHandGained } from "../fieldEventTriggers"
 import { opponentBurstActivatedHandItems } from "../handFreeSummon"
 import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectActiveAtLevel, effectSources, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { takeFromTrash } from "../zones/trash"
@@ -653,6 +653,8 @@ function burstRecord(
         destroyBurstForbiddenBy?: PlayerId
         burstForbiddenFor?: PlayerId
         summonSourceType?: CardType
+        summonedInstanceId?: string
+        summonedByEffectId?: string
     } | undefined,
     origin: "set" | "uHand" | "trash",
     extra?: { cardOwnerPid?: PlayerId; stayInTrash?: true; alsoOnSource?: DeclaredBurst["alsoOnSource"] },
@@ -686,6 +688,8 @@ function burstRecord(
         ...(eventInfo?.destroyedBp !== undefined ? { destroyedBp: eventInfo.destroyedBp } : {}),
         ...(eventInfo?.count !== undefined ? { eventCount: eventInfo.count } : {}),
         ...(eventInfo?.summonSourceType !== undefined ? { summonSourceType: eventInfo.summonSourceType } : {}),
+        ...(eventInfo?.summonedInstanceId !== undefined ? { summonedInstanceIds: [eventInfo.summonedInstanceId] } : {}),
+        ...(eventInfo?.summonedByEffectId !== undefined ? { summonedByEffectId: eventInfo.summonedByEffectId } : {}),
     }
 }
 
@@ -740,6 +744,8 @@ export function fireBurstOnEvent(
         destroyBurstForbiddenBy?: PlayerId
         burstForbiddenFor?: PlayerId
         summonSourceType?: CardType
+        summonedInstanceId?: string
+        summonedByEffectId?: string
     },
     setCardId?: string | null, // 確認を後回しにした経路だけ渡る（EventBurstCheck.setCardId）
 ): void {
@@ -902,6 +908,16 @@ export function fireBurstsForCheck(state: GameState, check: EventBurstCheck): vo
             if (d.pid === check.pid && d.event === check.event) d.eventCount = (d.eventCount ?? 0) + check.info.count
         }
     }
+    // opponentEffectSummoned（N1・BS39-009）：同じ効果の解決で召喚された2体目以降を宣言済みの分へ合流させる。
+    // 派生召喚（【増食】等）は別の effectId なので混ざらない（Q6224）
+    if (check.event === "opponentEffectSummoned" && check.info?.summonedInstanceId !== undefined) {
+        for (const d of state.declaredBursts ?? []) {
+            if (d.pid === check.pid && d.event === check.event && d.summonedByEffectId !== undefined && d.summonedByEffectId === check.info.summonedByEffectId) {
+                const list = (d.summonedInstanceIds ??= [])
+                if (!list.includes(check.info.summonedInstanceId)) list.push(check.info.summonedInstanceId)
+            }
+        }
+    }
     if (check.source === "set") {
         fireBurstOnEvent(state, check.pid, check.event, check.subject, check.colors, check.targetInstanceId, check.info, check.setCardId)
         return
@@ -1052,7 +1068,8 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
                 : { type: "sequence", actions: [baseAction, { type: "draw", count: 1 }] }
             : baseAction
     const effectiveBurstAction: EffectAction = d.stayInTrash ? stripBurstSelfMove(burstAction) : burstAction
-    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(withBurstEventCount(d.destroyedCardIds ? withEventCards(effectiveBurstAction, d.destroyedCardIds) : effectiveBurstAction, d.eventCount), d.summonSourceType), undefined), d.members))
+    const boundBurstAction: EffectAction = d.summonedInstanceIds ? bindEventTargets(effectiveBurstAction, d.summonedInstanceIds) : effectiveBurstAction
+    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(withBurstEventCount(d.destroyedCardIds ? withEventCards(boundBurstAction, d.destroyedCardIds) : boundBurstAction, d.eventCount), d.summonSourceType), undefined), d.members))
     const before = fieldInstanceIdsOf(state, d.pid)
     const trashBefore = [...state.players[d.pid].trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算。

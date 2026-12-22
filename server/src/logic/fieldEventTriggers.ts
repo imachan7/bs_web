@@ -430,6 +430,7 @@ export function fireFieldEventTriggers(
             // 個体ごとの枠は集める時点で取る。名前スコープ・主体ごとの枠は resolve の直前に取る（同名の1体目が不発なら2体目が使える／2体同時誘発で片方を断っても戻せる）
             const onceKey = effect.oncePerTurnPerSubject && selfOverride !== undefined ? `${effect.id}@${selfOverride.inst.instanceId}` : effect.id
             if ((effect.oncePerTurn === true || effect.oncePerTurnPerSubject === true) && isOnceUsed(state, pid, inst, { id: onceKey, ...(effect.onceScope ? { onceScope: effect.onceScope } : {}) }, "triggeredUsedTurn")) continue
+            if (effect.oncePerGameByName === true && (state.players[pid].usedOncePerGameNames ?? []).includes(getCard(inst.cardId).name)) continue
             if (effect.maxPerTurn !== undefined && usedCountThisTurn(state, inst, effect.id) >= effect.maxPerTurn) continue
             // 【合体時】の色条件（X008）
             if (!combinedBraveColorsOk(state.players[pid], inst, effect.combinedBraveColors)) continue
@@ -948,11 +949,22 @@ export function fireFieldEventTriggers(
         | { extra?: undefined; inst: CardInstance; effect: Extract<EffectDef, { kind: "fieldEvent" }>; groupOnce?: string }
         | { extra: FieldEventExtraItem }
     const extras = extraItems ?? []
+    // 「ゲーム中に1回」（oncePerGameByName）の枠は、解決に入れるこの入口1か所で取る。
+    // 使用済みの同名は入れない（同名2体が同時に集まっても2体目は入らない）。
+    // 不発・発動確認の断り・後で飛ばされても戻さない（triggered の entryFrame が
+    // フレームを作る時点で記録するのと同じ扱い。SD36-X02）
     const pool: PoolItem[] = [
         ...extras.filter((e) => e.first === true).map((extra) => ({ extra })),
         ...queue,
         ...extras.filter((e) => e.first !== true).map((extra) => ({ extra })),
-    ]
+    ].filter((e: PoolItem) => {
+        if (e.extra !== undefined || e.effect.oncePerGameByName !== true) return true
+        const name = getCard(e.inst.cardId).name
+        const names = state.players[pid].usedOncePerGameNames ?? []
+        if (names.includes(name)) return false
+        state.players[pid].usedOncePerGameNames = [...names, name]
+        return true
+    })
 
     // 「〜が破壊されたとき」は、同じ列の「フィールドに残る」が先に解決して破壊が無かったことになれば発揮しない
     // （RESUME_STACK.md §7 ①。破壊されたカード自身の『破壊時』と同じガード）。消滅待機から始まる発火は vanishEvent 側で見る

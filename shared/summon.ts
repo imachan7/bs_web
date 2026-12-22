@@ -10,7 +10,7 @@ import type { Board } from "./board"
 import { card } from "./cardDb"
 import { effectiveCost } from "./cost"
 import { braveSlotsUsed, extraCombineCountAllowed } from "./rules/braveExtraCombine"
-import { activeConstraints, cantSpiritStateBrave, timedContentsOn, zoneSpiritEffectsDisabled, handCardBanned, isFlashLockedFor, matchesBraveCondition, matchingImajinSlots, imajinFreeSlots, isImajinBrave, summonMinCores, battlers, hostKindOf } from "./rules"
+import { activeConstraints, cantSpiritStateBrave, timedContentsOn, zoneSpiritEffectsDisabled, handCardBanned, isFlashLockedFor, matchesBraveCondition, matchingImajinSlots, imajinFreeSlots, hostAvailableImajinSlots, isImajinBrave, summonMinCores, battlers, hostKindOf } from "./rules"
 
 // 召喚（type:"summon"）で場に出せるカードか。
 // **ブレイヴは単体で場に出すとスピリットとして扱われる**ので、こちらも true になる（BRAVE.md §1.1）。
@@ -43,8 +43,8 @@ export function braveCombineCandidates(board: Board, pid: PlayerId, braveCardId:
         // 「このスピリットは合体できない」（BS11-X02 滅神星龍ダークヴルム・ノヴァ）
         .filter((host) => !activeConstraints(board, pid, host).some((c) => c.type === "cantCombine"))
         .filter((host) =>
-            imajinFree !== undefined
-                ? matchingImajinSlots(board, pid, host, braveCardId, imajinFree).length > 0
+            isImajinBrave(braveCardId)
+                ? matchingImajinSlots(board, pid, host, braveCardId, hostAvailableImajinSlots(host, imajinFree ?? ["left", "right"])).length > 0
                 : matchesBraveCondition(board, pid, host, braveCardId),
         )
         // combineOwnBrave の合体先の絞り（種別・未合体限定。枠の空きは canCombineBraveCount が別に見る）
@@ -131,38 +131,47 @@ export function braveCombinableWithHost(board: Board, pid: PlayerId, host: CardI
 // RuleValidator（ダイレクトブレイヴの召喚検証）とbraveCombineCandidatesの両方がここを読む
 // 上限未満か。extraSlotSymbolless 指定の制約は2体目以降にシンボル0のブレイヴしか受け付けない
 export function canCombineBraveCount(board: Board, pid: PlayerId, host: CardInstance, braveCardId: string): boolean {
-    // 異魔神と合体しているスピリットは他のブレイヴと合体できず、他ブレイヴと合体中も異魔神とは合体できない（Q577）
+    const c = activeConstraints(board, pid, host).find((c) => c.type === "combineLimit")
+    const imajinLR = c !== undefined && c.type === "combineLimit" && c.imajinLeftAndRight === true
+    // 異魔神と合体しているスピリットは他のブレイヴと合体できず、他ブレイヴと合体中も異魔神とは合体できない（Q577）。
+    // ただし imajinLeftAndRight（BS38-RVX01）を持つホストは、異魔神ブレイヴ同士のみ左右1つずつ計2つまで合体できる（2026-12-20 ユーザー確認）
     const heldIds = (host.braveRefs ?? []).map((r) => r.instanceId)
-    if (heldIds.length > 0) {
-        if (isImajinBrave(braveCardId)) return false
-        if (board.players[pid].field.combinedBraves.some((b) => heldIds.includes(b.instanceId) && isImajinBrave(b.cardId))) return false
+    const incomingImajin = isImajinBrave(braveCardId)
+    const holdingImajin =
+        heldIds.length > 0 &&
+        board.players[pid].field.combinedBraves.some((b) => heldIds.includes(b.instanceId) && isImajinBrave(b.cardId))
+    if (heldIds.length > 0 && (incomingImajin || holdingImajin)) {
+        if (!imajinLR || !incomingImajin || !holdingImajin) return false
+        if (hostAvailableImajinSlots(host).length === 0) return false
     }
     const n = braveSlotsUsed(board, pid, host)
-    const c = activeConstraints(board, pid, host).find((c) => c.type === "combineLimit")
-    if (c && c.type === "combineLimit" && c.extraSlotSymbolless && n >= 1 && card(braveCardId).symbol.length > 0) return false
+    const normalLimit = c && c.type === "combineLimit" && c.imajinLeftAndRight !== true ? c : undefined
+    if (normalLimit && normalLimit.extraSlotSymbolless && n >= 1 && card(braveCardId).symbol.length > 0) return false
     let limit = combineLimitFor(board, pid, host)
+    // imajinLeftAndRight の追加枠は異魔神ブレイヴ専用（通常ブレイヴ同士の2つ目には使えない）
+    if (imajinLR && n >= 1 && !incomingImajin) limit -= 1
     // braveColors 付きの上限（P14-X01）：2つ目以降の枠は、合体中のブレイヴも新しいブレイヴも指定色のときだけ（Q17918「いいえ、できません。」）
-    if (c && c.type === "combineLimit" && c.braveColors !== undefined && n >= 1) {
+    if (normalLimit && normalLimit.braveColors !== undefined && n >= 1) {
         const ids = (host.braveRefs ?? []).map((r) => r.instanceId)
         const held = board.players[pid].field.combinedBraves.filter((b) => ids.includes(b.instanceId)).map((b) => b.cardId)
-        if (![...held, braveCardId].every((id) => card(id).colors.some((col) => c.braveColors!.includes(col)))) limit -= c.limit - 1
+        if (![...held, braveCardId].every((id) => card(id).colors.some((col) => normalLimit.braveColors!.includes(col)))) limit -= normalLimit.limit - 1
     }
     // braveNames 付きの上限（SJ14-16「[A]と[B]1つずつと合体できる」）：2つ目以降の枠は、合体中も新しいブレイヴも指定名のどれかで、同じ名前が重ならないときだけ
-    if (c && c.type === "combineLimit" && c.braveNames !== undefined && n >= 1) {
+    if (normalLimit && normalLimit.braveNames !== undefined && n >= 1) {
         const ids = (host.braveRefs ?? []).map((r) => r.instanceId)
         const held = board.players[pid].field.combinedBraves.filter((b) => ids.includes(b.instanceId)).map((b) => b.cardId)
-        const matched = [...held, braveCardId].map((id) => c.braveNames!.find((nm) => card(id).name.includes(nm)))
-        if (matched.some((m) => m === undefined) || new Set(matched).size !== matched.length) limit -= c.limit - 1
+        const matched = [...held, braveCardId].map((id) => normalLimit.braveNames!.find((nm) => card(id).name.includes(nm)))
+        if (matched.some((m) => m === undefined) || new Set(matched).size !== matched.length) limit -= normalLimit.limit - 1
     }
     // braveFamilies 付きの上限（BS27-X06）：2つ目以降の枠は、合体中も新しいブレイヴも指定系統を持つときだけ
-    if (c && c.type === "combineLimit" && c.braveFamilies !== undefined && n >= 1) {
+    if (normalLimit && normalLimit.braveFamilies !== undefined && n >= 1) {
         const ids = (host.braveRefs ?? []).map((r) => r.instanceId)
         const held = board.players[pid].field.combinedBraves.filter((b) => ids.includes(b.instanceId)).map((b) => b.cardId)
-        if (![...held, braveCardId].every((id) => card(id).family.some((f) => c.braveFamilies!.includes(f)))) limit -= c.limit - 1
+        if (![...held, braveCardId].every((id) => card(id).family.some((f) => normalLimit.braveFamilies!.includes(f)))) limit -= normalLimit.limit - 1
     }
     // perColor の上限（BS30-X06-2）：1色につき1つまで。色は上の braveColors 分岐と同じく
     // 印刷の色（card().colors）で見て、多色のブレイヴは持っている色すべてを埋める（Q19415）
-    if (c && c.type === "combineLimit" && c.perColor === true && n >= 1) {
+    if (normalLimit && normalLimit.perColor === true && n >= 1) {
         const ids = (host.braveRefs ?? []).map((r) => r.instanceId)
         const heldColors = new Set(
             board.players[pid].field.combinedBraves.filter((b) => ids.includes(b.instanceId)).flatMap((b) => card(b.cardId).colors),
