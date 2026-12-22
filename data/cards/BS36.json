@@ -280,41 +280,26 @@
     "effects": [
       {
         "id": "BS36-060-e1",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": null,
         "whileCombined": "right",
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 5000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amount": 5000
         }
       },
       {
         "id": "BS36-060-e2",
-        "kind": "triggered",
-        "trigger": "onBlock",
-        "eventTarget": "ignore",
+        "kind": "aura",
         "levels": null,
         "whileCombined": "left",
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 5000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "block",
+          "amount": 5000
         }
       }
     ]

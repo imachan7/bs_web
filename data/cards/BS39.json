@@ -2610,29 +2610,21 @@
       },
       {
         "id": "BS39-RV008-e3",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           2
         ],
-        "condition": {
-          "soulCoreIn": {
-            "whose": "own",
-            "zone": "life"
-          }
-        },
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "whileEntry": true,
-          "content": [
-            {
-              "type": "bp",
-              "amount": 6000
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amount": 6000,
+          "condition": {
+            "soulCoreIn": {
+              "whose": "own",
+              "zone": "life"
             }
-          ],
-          "duration": "battle",
-          "target": "self"
+          }
         }
       }
     ]
