@@ -600,7 +600,9 @@ export type EffectDefContinuous =
           id: string
           kind: "targetKindsGrant"
           levels: number[] | null
+          whileCombined?: WhileCombined
           turn?: "own" // 省略＝自分のターンの制限なし（BS29-002-2 は Uトリガーのヒット効果の最中に読む）
+          phase?: Phase // 省略＝ステップの制限なし（BS39-006-2）
           kinds: "ultimate"[]
       } & (
           | {
