@@ -10,6 +10,7 @@ import { battlers, cardMatchesSummonPick, currentLevel, effectSources, instBaseC
 import { untargetableAgainst } from "./resistance"
 import { destroyDenial, ownSideDestroyCandidates, pickEnemyCandidates, targetableSpirits } from "./targetCandidates"
 import { matchesTarget } from "./targetFilter"
+import { handGainDenial } from "./handGate"
 import { matchesPick } from "./cardPick"
 
 export type { SummonPreludeTarget }
@@ -219,6 +220,8 @@ export function summonPreludeSpecs(board: Board, pid: PlayerId, cardId: string):
             if (action.from !== "trash" || action.dest !== "hand") {
                 throw new Error(`未対応の summonPrelude moveCards: ${action.from} -> ${action.dest}`)
             }
+            // 手札を増やせない・トラッシュから戻せないときは「ことで」が成り立たないので選ばせない
+            if (handGainDenial(board, { pid, from: "trash", cause: "effect", srcColors: card(sourceCardId).colors }) !== null) continue
             const trash = board.players[pid].trashCards
             const candidates = trash.flatMap((cardId, i) =>
                 matchesPick(cardId, action.pick, undefined, sourceCardId, board, pid) && !isTrashCardProtected(cardId, board, pid)

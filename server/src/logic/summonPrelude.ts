@@ -22,6 +22,7 @@ import { getCard, log } from "./GameState"
 import { payAutoPlan } from "./payCost"
 import { destroyTargetsBatch } from "./removal"
 import { exhaustSpirit } from "./state/exhaust"
+import { notifyHandGained } from "./fieldEventTriggers"
 import { takeFromTrash } from "./zones/trash"
 import { findExhaustPrevention, payExhaustPreventCost, preventExhaustByPay } from "./state/exhaustPrevent"
 import { askSummonCores, summonCoreOptions, summonPayPlan } from "./summonCores"
@@ -302,12 +303,15 @@ export function executeSummonPreludes(
                 .map((id) => Number(id.slice("trash:".length)))
                 .filter((i) => Number.isInteger(i))
                 .sort((a, b) => b - a)
+            let returned = 0
             for (const i of indices) {
                 const taken = takeFromTrash(state, pid, i, "effect")
                 if (taken !== null) {
                     state.players[pid].hand.push(taken)
+                    returned++
                     log(state, `トラッシュの${getCard(taken).name}を手札に戻した。`)
                 }
+            notifyHandGained(state, pid, returned, pid)
             }
         } else if (spec.op === "exhaust") {
             const cause = preludeExhaustCause(state, pid, spec)

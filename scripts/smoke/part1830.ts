@@ -241,6 +241,12 @@ console.log("=== 7. F3 018 トラッシュ戻して軽減召喚（画面spec→�
     s2.players.p1.hand = [DESTROYAH]
     handleAction(s2, "p1", { type: "summon", handIndex: 0, preludeTargets: [{ effectId: "BSC26-018-e1", instanceIds: ["trash:0"] }] })
     assert(!s2.players.p1.field.spirits.some((sp) => sp.cardId === DESTROYAH), "F3: 非対象指定は拒否")
+    // 効果で手札を増やせないときは選ばせない（BS18-048 猛将レオニダース）
+    const lock = game("f3-lock", true)
+    lock.players.p1.trashCards = [DESTROYAH, DESTROYAH]
+    lock.players.p1.hand = [DESTROYAH]
+    put(lock, "p2", "BS18-048", 1)
+    assert(summonPreludeSpecs(lock, "p1", DESTROYAH).length === 0, "F3: 効果で手札を増やせないときは、トラッシュから戻す選択が出ない")
     // アタック時
     const s3 = game("018-attack", true)
     const me = put(s3, "p1", DESTROYAH, 3)
