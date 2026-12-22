@@ -501,7 +501,12 @@ function exhaustOwnNexus(ctx: ActionCtx, action: ExhaustNum): void {
         log(state, `${sourceName}：ネクサスを疲労させられないため発動しなかった。`)
         return
     }
-    const candidates = targetableNexuses(state, owner, (n) => !n.isRested)
+    const filter = action.filter ? normalizeFilter(ctx, action) : undefined
+    if (filter === SELF_REQUIRED) {
+        log(state, `${sourceName}：疲労させる自分のネクサスの参照元がいなかった。`)
+        return
+    }
+    const candidates = targetableNexuses(state, owner, (n) => !n.isRested && (filter === undefined || matchesTarget(state, owner, n, filter, self?.instanceId)))
     if (candidates.length === 0) {
         log(state, `${sourceName}：疲労させられる自分のネクサスがなかった。`)
         return

@@ -3189,6 +3189,26 @@ for (const card of targets) {
                     if (totalCards(nb.s) !== nbBefore) throw new Error(`カードの総数が変わった（手札破棄耐性盤面 ${nbBefore} → ${totalCards(nb.s)}）`)
                 }
             }
+            // (6c) targetNegateByExhaust：相手スピリットの対象効果を受ける場面を通す
+            if (selfInst && effects.some((e) => e.kind === "targetNegateByExhaust")) {
+                for (const e of effects) {
+                    if (e.kind !== "targetNegateByExhaust") continue
+                    const nb = buildBoard(card)
+                    hooks.setup?.(nb.s, card)
+                    if (!nb.selfInst) continue
+                    coresForLevels(card, nb.selfInst, e.levels)
+                    nb.selfInst.isRested = false
+                    const source = nb.s.players.p2.field.spirits[0]
+                    if (!source) continue
+                    nb.s.turnPlayer = "p2"
+                    nb.s.phase = "main"
+                    const nbBefore = totalCards(nb.s)
+                    shoot(`${card.cardId} targetNegateByExhaust`, () => {
+                        resolveAction(nb.s, "p2", source, { type: "destroy", count: 1 } as never, nb.selfInst!.instanceId, getCard(source.cardId).colors, "spirit", undefined, undefined, source.cardId)
+                    }, nb.s)
+                    if (totalCards(nb.s) !== nbBefore) throw new Error(`カードの総数が変わった（疲労耐性盤面 ${nbBefore} → ${totalCards(nb.s)}）`)
+                }
+            }
             // (6c) deckRule：デッキ構築時の枚数上限チェックを通す
             if (effects.some((e) => e.kind === "deckRule")) {
                 shoot(`${card.cardId} deckRule`, () => void deckCopyLimit(getCard(card.cardId)), s)
