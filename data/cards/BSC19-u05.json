@@ -295,7 +295,7 @@
    {
     "id": "BSC19-042-e2",
     "kind": "fieldEvent",
-    "event": "ownLifeDamaged",
+    "event": "ownLifeLost",
     "levels": [
      2
     ],

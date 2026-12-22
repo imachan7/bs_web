@@ -5791,7 +5791,7 @@
    {
     "id": "BS26-069-e2",
     "kind": "fieldEvent",
-    "event": "ownLifeDamaged",
+    "event": "ownLifeLost",
     "levels": [
      2
     ],
