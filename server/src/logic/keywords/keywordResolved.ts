@@ -20,8 +20,8 @@ import { fireFieldEventTriggers} from "../fieldEventTriggers"
 
 // 解決完了の出来事を起こすキーワード。ほかのラベル付きキーワードは解決の包み方
 // （オープンした札の記録の仕方）が違うので、ここに足すときは記録の意味をそのキーワードでも確かめる
-export function isResolvedKeyword(keyword: Keyword | undefined): keyword is "friend" | "zoushoku" {
-return keyword === "friend" || keyword === "zoushoku"
+export function isResolvedKeyword(keyword: Keyword | undefined): keyword is "friend" | "zoushoku" | "hogeki" {
+    return keyword === "friend" || keyword === "zoushoku" || keyword === "hogeki"
 }
 
 // キーワードの解決を出来事の判定で包む。通常の誘発・付与誘発のどちらから発揮しても通す
@@ -43,7 +43,7 @@ for (const item of node) visit(item)
 return
 }
 const obj = node as Record<string, unknown>
-if (obj.type === "revealOpen" || obj.type === "moveCards" || obj.type === "summon") obj.keywordResolvedRecord = record
+if (obj.type === "revealOpen" || obj.type === "moveCards" || obj.type === "summon" || obj.type === "lifeCrush") obj.keywordResolvedRecord = record
 for (const value of Object.values(obj)) visit(value)
 }
 visit(copy)
@@ -86,13 +86,14 @@ owner,
 undefined,
 undefined,
 undefined,
-{
-keyword: action.keyword,
-keywordSummoned: record.summonedInstanceIds.length > 0,
-openedCardIds: [...record.openedCardIds],
-keywordTrashedCardIds: [...record.trashedCardIds],
-openedCostTotal: record.openedCardIds.reduce((n, id) => n + getCard(id).cost, 0),
-},
+    {
+    keyword: action.keyword,
+    keywordSummoned: record.summonedInstanceIds.length > 0,
+    keywordLifeReduced: record.lifeReduced === true,
+    openedCardIds: [...record.openedCardIds],
+    keywordTrashedCardIds: [...record.trashedCardIds],
+    openedCostTotal: record.openedCardIds.reduce((n, id) => n + getCard(id).cost, 0),
+    },
 undefined,
 undefined,
 // 途中で場に出た個体は発生源にならない（Q5952）

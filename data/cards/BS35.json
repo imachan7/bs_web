@@ -1288,7 +1288,7 @@
           "pay": "cost",
           "declinable": true,
           "pick": {
-            "nameIncludes": "己械人アイベリクセン"
+            "name": "己械人アイベリクセン"
           }
         }
       }
