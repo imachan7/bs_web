@@ -3,7 +3,7 @@ import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summo
 import type { SummonMode } from "../../../shared/rules/summonModes"
 import type { CardData, Color, GameView, PaySource } from "../../../server/src/type"
 import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, cantSummonByCostDenial, currentSummonCost, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
-import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, handSizeOf, payAssistCandidates } from "../../../shared/rules"
+import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, summonMinCores, handSizeOf, payAssistCandidates } from "../../../shared/rules"
 import { master } from "../renderer"
 import { oppReservePayAllowance } from "../../../shared/rules/oppReservePay"
 
@@ -14,8 +14,11 @@ export function payableFieldCores(view: GameView, cardId: string, zone: "hand" |
     const player = view.players[view.you]
     const card = master(cardId)
     const flashKind = flashHandSummonKind(view, view.you, cardId, zone)
-    if (flashKind === "soulSoku" && summonSurcharge(view, view.you, card) === 0) return 0
-    const allowed = flashSummonPayableInstanceIds(view, view.you, cardId, zone)
+    const allowed =
+        flashKind === "soulSoku" && summonSurcharge(view, view.you, card) === 0
+            ? sokuPayableInstanceIds(view, view.you, "shinsokuName")
+            : flashSummonPayableInstanceIds(view, view.you, cardId, zone)
+    if (allowed !== null && allowed.size === 0) return 0
     // コアの下限（天守閣・マサムネなど）で取れないぶんは数えない。下限の判定はサーバーにしか無いので
     // GameView.costRemovalAllowed（[ソウルコア]込みの取り除ける合計）を使う（#743・#1279）
     return [...battlers(player), ...player.field.nexuses]

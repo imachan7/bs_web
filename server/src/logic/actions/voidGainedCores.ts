@@ -6,7 +6,7 @@ import { checkNexusDeplete } from "../removal"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { coreCauseOf } from "./filter"
 import { takeLifeCores } from "../lifeCores"
-import { tryTegamotoLifeDamageGuard } from "../tegamotoLifeGuard"
+import { finishHandLifeGuardThenPay, tryTegamotoLifeDamageGuard } from "../tegamotoLifeGuard"
 
 // 「すべて」でも直近の1イベントぶんだけ。その場所のコアがすでに減っていれば残りぶんだけ戻す
 const voidGainedCoresHandler: ActionHandler<"voidGainedCores"> = (ctx) => {
@@ -24,11 +24,14 @@ const voidGainedCoresHandler: ActionHandler<"voidGainedCores"> = (ctx) => {
             if (n > 0) log(state, `${gp.name}のリザーブのコア${n}個をボイドに置いた。`)
         } else if (pl.where === "life") {
             const allowed = lifeLossAllowed(state, { pid: g.gainerPid, amount: Math.min(pl.n, gp.life), cause: "effect", actorPid: owner, sourceType: ctx.srcType, extraSourceTypes: ctx.srcExtraTypes, sourceInstance: ctx.self ?? undefined })
-            if (allowed > 0 && tryTegamotoLifeDamageGuard(state, owner, g.gainerPid)) continue
-            const { taken: n } = takeLifeCores(state, g.gainerPid, allowed, "void")
+            const guard = allowed > 0 ? tryTegamotoLifeDamageGuard(state, owner, g.gainerPid) : { kind: "proceed" as const }
+            if (guard.kind === "guarded") continue
+            const effectiveAllowed = guard.kind === "capped" ? Math.min(allowed, guard.maxDamage) : allowed
+            const { taken: n } = takeLifeCores(state, g.gainerPid, effectiveAllowed, "void")
             recordLifeLoss(state, g.gainerPid, n, ctx.self, "effect")
             if (n > 0) log(state, `${gp.name}のライフのコア${n}個をボイドに置いた。`)
             settleLifeZero(state, g.gainerPid)
+            if (guard.kind === "capped") finishHandLifeGuardThenPay(state, guard.thenPay)
         } else {
             const spirit = pl.instanceId === undefined ? undefined : findBattler(gp, pl.instanceId)
             if (spirit) {

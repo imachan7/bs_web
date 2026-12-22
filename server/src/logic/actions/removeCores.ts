@@ -42,7 +42,7 @@ import { redirectReentryId, settleList, settleOne } from "../designation"
 import { recordCores, recordEmptiedSpirits, recordLeftCost, recordMoved, lastEmptiedSpiritsOf, lastVanishedOf, recordVanished, lastTargetsOf, recordTargets } from "../record"
 import { canPayLife, lifeCostQuery, lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { lifeSoulInclusionDecision, needsLifeSoulChoice, normalLifeOf, opponentLifeDamageToVoid, takeLifeCores } from "../lifeCores"
-import { tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
+import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
 import { kyokaBonus } from "../keywords/kyoka"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { coreFloorPayApplicable, revealFloorPayCard } from "../state/coreFloorPay"
@@ -1399,11 +1399,13 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
 function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): void {
     const { state, owner, opp, sourceName, self, srcType } = ctx
     const player = state.players[opp]
+    const excludeSoul = action.soulCore !== undefined && "exclude" in action.soulCore
     // downTo なしの count 個は相手のライフから直接取る（BS22-X05 の聖命の置き換え）
-    const wanted = typeof action.downTo === "number" ? player.life - action.downTo : (action.count as number)
+    const rawWanted = typeof action.downTo === "number" ? player.life - action.downTo : (action.count as number)
+    const wanted = excludeSoul ? Math.min(rawWanted, normalLifeOf(state, opp)) : rawWanted
     const n = lifeLossAllowed(state, { pid: opp, amount: Math.max(0, wanted), cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
     if (wanted <= 0) {
-        log(state, `${sourceName}：${player.name}のライフはすでに${String(action.downTo)}個以下だった。`)
+        log(state, `${sourceName}：${player.name}のライフ${excludeSoul ? "に[ソウルコア]以外のコアがなかった" : `はすでに${String(action.downTo)}個以下だった`}。`)
         return
     }
     if (n <= 0) {
@@ -1411,21 +1413,30 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
         return
     }
     const guard = tegamotoLifeDamageGuardDecision(state, owner, opp, continueWith(ctx, action), self, sourceName, ctx.chosenOption)
-    if (guard === "asked" || guard === "guarded") return
+    if (guard.kind === "asked" || guard.kind === "guarded") return
+    const cap = guard.kind === "capped" ? guard.maxDamage : action.lifeGuardCap
+    const thenPay = guard.kind === "capped" ? guard.thenPay : undefined
+    const effectiveN = cap !== undefined ? Math.min(n, cap) : n
+    const nextAction = cap !== undefined ? { ...action, lifeGuardCap: cap } : action
     const rawDest = action.to ?? "reserve"
     const dest = rawDest === "reserve" && opponentLifeDamageToVoid(state, opp) ? "redirectedVoid" : rawDest
-    let taken = n
+    let taken = effectiveN
     let soulTaken = false
     if (dest === "life") {
-        player.life -= n
+        player.life -= effectiveN
     } else {
         const answered = action.soulAnswers?.["life"]
         const soulFromLife =
-            answered !== undefined
-                ? answered
-                : lifeSoulInclusionDecision(state, owner, opp, n, dest, continueWith(ctx, action), self, sourceName, undefined)
-        if (soulFromLife === "asked") return
-        const res = takeLifeCores(state, opp, n, dest, { soulFromLife })
+            excludeSoul
+                ? false
+                : answered !== undefined
+                  ? answered
+                  : lifeSoulInclusionDecision(state, owner, opp, effectiveN, dest, continueWith(ctx, nextAction), self, sourceName, undefined)
+        if (soulFromLife === "asked") {
+            finishHandLifeGuardThenPay(state, thenPay)
+            return
+        }
+        const res = takeLifeCores(state, opp, effectiveN, dest, { soulFromLife })
         taken = res.taken
         soulTaken = res.soulTaken
         if (taken <= 0) {
@@ -1441,6 +1452,7 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
         depositTo(state, opp, dest, taken, "ライフ")
     }
     settleLifeZero(state, opp)
+    finishHandLifeGuardThenPay(state, thenPay)
 }
 
 function dispatchByTarget(ctx: ActionCtx, action: RemoveCoresAction): void {

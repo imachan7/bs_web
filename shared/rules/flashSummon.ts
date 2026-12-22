@@ -1,6 +1,6 @@
 // フラッシュタイミングでの手札召喚（【神速】／【ソウル神速】／flashSummonFromHand）の共通判定。
 // サーバー（RuleValidator・GameEngine）とクライアント（hand・play・paying・payStages・payInput）が同じ式を使う
-import type { CardData, PlayerId } from "../../server/src/type"
+import type { CardData, PaySource, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { sokuPayableInstanceIds } from "./activation"
@@ -31,6 +31,49 @@ export function flashHandSummonKind(
     return null
 }
 
+// flashSummonFromHand が効果名に「神速」を含む効果（《神速封印》等）か（Q22778）
+export function isShinsokuNamedFlashSummon(cardId: string): boolean {
+    return /フラッシュ\s*[【《][^】》]*神速[^】》]*[】》]/.test(card(cardId).effect)
+}
+
+// メインステップで神速・神速封印を選んだとき、リザーブ扱いで支払えるフィールド個体IDの集合（BS39-062・Q22778）
+export function mainStepReservePayableIds(
+    board: Board,
+    pid: PlayerId,
+    modeKind: "soku" | "flashSummon",
+    cardId: string,
+): Set<string> {
+    if (modeKind === "soku") return sokuPayableInstanceIds(board, pid, "soku")
+    return isShinsokuNamedFlashSummon(cardId) ? sokuPayableInstanceIds(board, pid, "shinsokuName") : new Set()
+}
+
+// 【ソウル神速】の[ソウルコア]配置と支払い元チェック（sokuPaySourceGrant の shinsokuName 例外を含む。Q22778）
+export function soulSokuPayError(
+    board: Board,
+    pid: PlayerId,
+    paySources: PaySource[] | undefined,
+    placeSoulCoreFromReserve?: boolean,
+): string | null {
+    const player = board.players[pid]
+    const fromReserve = player.soulCore?.zone === "reserve"
+    const aliasIds = sokuPayableInstanceIds(board, pid, "shinsokuName")
+    const onAlias = player.soulCore?.zone === "instance" && aliasIds.has(player.soulCore.instanceId)
+    if (!fromReserve && !onAlias) return "【ソウル神速】にはリザーブに[ソウルコア]が必要です"
+    if (!fromReserve && !(paySources ?? []).some((s) => s.includeSoulCore === true && aliasIds.has(s.instanceId))) {
+        return "【ソウル神速】の[ソウルコア]を支払い元に指定してください"
+    }
+    if (placeSoulCoreFromReserve === true || paySources?.some((s) => s.soulCoreToMaintain === true)) {
+        return "[ソウルコア]をコストと維持コアの両方に使うことはできません"
+    }
+    return null
+}
+
+// 【ソウル神速】で通常フィールド（shinsokuName リザーブ扱い個体を除く）から払うコア合計
+export function soulSokuNonAliasFieldPay(board: Board, pid: PlayerId, paySources: PaySource[] | undefined): number {
+    const aliasIds = sokuPayableInstanceIds(board, pid, "shinsokuName")
+    return (paySources ?? []).filter((src) => !aliasIds.has(src.instanceId)).reduce((sum, src) => sum + src.count, 0)
+}
+
 // フラッシュ召喚時のフィールド支払い元制限。null＝制限なし、Set＝支払い元として使えるフィールド個体IDの集合（空集合＝リザーブ限定）
 export function flashSummonPayableInstanceIds(
     board: Board,
@@ -39,10 +82,12 @@ export function flashSummonPayableInstanceIds(
     zone: "hand" | "tegamoto" = "hand",
 ): Set<string> | null {
     const kind = flashHandSummonKind(board, pid, cardId, zone)
-    if (kind === "soku") return sokuPayableInstanceIds(board, pid)
+    if (kind === "soku") return sokuPayableInstanceIds(board, pid, "soku")
     if (kind === "flashEffect") {
         const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
-        if (entry?.payment === "reserveOnly") return new Set()
+        if (entry?.payment === "reserveOnly") {
+            return isShinsokuNamedFlashSummon(cardId) ? sokuPayableInstanceIds(board, pid, "shinsokuName") : new Set()
+        }
     }
     return null
 }

@@ -2,7 +2,7 @@
 // 状態は PayingState の step／costAssigned／costReserve／placeReserve に持つ。①②は画面の上で分けて数えるだけで、
 // サーバーへ送る形（assigned の合計＝paySources）は変えない。リザーブの取り分はサーバーが残りから取るので送らない
 import type { CardInstance, GameView } from "../../../server/src/type"
-import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, isSoulSokuSummon, minLevelCores, summonLevelCostBonus, summonMinCores } from "../../../shared/rules"
+import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, isSoulSokuSummon, minLevelCores, sokuPayableInstanceIds, summonLevelCostBonus, summonMinCores } from "../../../shared/rules"
 import { soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { master } from "../renderer"
 import type { UiState } from "../renderer"
@@ -55,7 +55,9 @@ export function usableOn(v: GameView, pay: PayingState, inst: Inst): number {
         const flashKind = flashHandSummonKind(v, v.you, cardId, zone)
         const payableIds = flashSummonPayableInstanceIds(v, v.you, cardId, zone)
         if (payableIds !== null && !payableIds.has(inst.instanceId)) return 0
-        if (flashKind === "soulSoku" && (pay.step === "place" || summonSurcharge(v, v.you, master(cardId)) === 0)) return 0
+        if (flashKind === "soulSoku" && (pay.step === "place" || summonSurcharge(v, v.you, master(cardId)) === 0)) {
+            if (!sokuPayableInstanceIds(v, v.you, "shinsokuName").has(inst.instanceId)) return 0
+        }
     }
     // コアの下限で取れないぶんは除く（GameView.costSpendable。#743）
     let normals = Math.min(inst.cores - soulHere, v.costSpendable?.[inst.instanceId] ?? Infinity)
@@ -135,7 +137,9 @@ export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "res
         const flashKind = flashHandSummonKind(v, v.you, cardId, zone)
         const payableIds = flashSummonPayableInstanceIds(v, v.you, cardId, zone)
         if (payableIds !== null && !payableIds.has(source)) return false
-        if (flashKind === "soulSoku" && (stage === "place" || summonSurcharge(v, v.you, master(cardId)) === 0)) return false
+        if (flashKind === "soulSoku" && (stage === "place" || summonSurcharge(v, v.you, master(cardId)) === 0)) {
+            if (!sokuPayableInstanceIds(v, v.you, "shinsokuName").has(source)) return false
+        }
     }
     if ((pay.forBlock !== undefined && source === pay.forBlock.instanceId) || (pay.forAttack !== undefined && source === pay.forAttack.instanceId)) {
         if (inst.cores <= minLevelCores(master(inst.cardId))) return false

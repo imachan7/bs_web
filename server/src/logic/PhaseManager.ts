@@ -741,6 +741,11 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
                 p.deckSideCores -= 1
                 log(state, `${p.name}は、デッキの横のコア1個をボイドに置いた。（残り${p.deckSideCores}個）`)
             }
+            if ((p.deckSideToReserveCores ?? 0) > 0) {
+                p.deckSideToReserveCores = (p.deckSideToReserveCores ?? 0) - 1
+                p.reserve += 1
+                log(state, `${p.name}は、デッキの横のコア1個を自分のリザーブに置いた。（残り${p.deckSideToReserveCores}個）`)
+            }
         }
 
         // noRefreshUntilOwnEndSteps（BS12-078カシオペアシール）：持ち主のエンドステップごとに1減らす

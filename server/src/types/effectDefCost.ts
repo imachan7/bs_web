@@ -7,7 +7,7 @@ export type EffectDefCost =
           id: string
           kind: "symbolWhenSummoning" // 自分が team／minCost に合うスピリットカードを召喚する時、このカードに color のシンボルを count 個（省略時1）追加する（shared/cost.ts の軽減計算で足す）
           levels: number[] | null
-          color: Color | "summoned" | Color[] // Color[]＝追加するシンボル1つが、配列のどれか1色として使える（Q5060。BS28-037）
+          color: Color | "ultimate" | "summoned" | Color[] // Color[]＝追加するシンボル1つが、配列のどれか1色として使える（Q5060。BS28-037）。"ultimate"＝【スピリットソウル：究極】（BS39-017）
           count?: number
           team?: string
           minCost?: number
@@ -28,9 +28,10 @@ export type EffectDefCost =
       }
     | {
           id: string
-          kind: "sokuPaySourceGrant" // 発生源が場にある間、持ち主の【神速】召喚コストをフィールドのコアからも支払えるようにする（基礎ルールはリザーブのみ）
+          kind: "sokuPaySourceGrant" // 発生源が場にある間、持ち主の【神速】（match:"shinsokuName" は効果名に「神速」を含む効果すべて）の召喚コストと置くコアをフィールドのコアからも支払えるようにする（基礎ルールはリザーブのみ）
           levels: number[] | null
           scope: "anyField" | "self" // anyField=フィールドのスピリット/ネクサスすべて／self=発生源自身の上のみ
+          match: "soku" | "shinsokuName" // soku=【神速】のみ／shinsokuName=効果名に「神速」を含む効果（【神速】・《神速封印》・【ソウル神速】。BS39-062・Q22778）
           phase?: Phase // 指定時はこのステップ中のみ有効
           turn?: "own" // 指定時、持ち主がturnPlayerのときのみ有効（『自分のアタックステップ』）
           condition?: { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ有効（F1。読みは entryActive の1か所）

@@ -15,6 +15,7 @@ export interface PlayerState {
     // （「このコアは、この効果以外に使用することはできない」）。持ち主のエンドステップに1個ずつボイドへ戻す。
     // ボイドは残量を持たない無限の供給源として実装しているため、置くときも戻すときもボイド側の増減は無い
     deckSideCores: number
+    deckSideToReserveCores?: number // デッキの横に置き、持ち主のエンドステップに1個ずつ自分のリザーブへ移すコア（BS38-RV037 カシオペアシール。Q25494〜Q25498）
     deck: string[] // cardId の配列（先頭がデッキトップ）
     deckFaceUp?: number[] // デッキの中で表向きになっているカードの位置（0始まりの昇順ユニーク。N7・BS33-045）
     hand: string[]

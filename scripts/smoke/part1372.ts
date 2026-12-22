@@ -74,7 +74,7 @@ console.log("=== 1. 動く場面（Lv2・ソウルコアがこのネクサスの
     const s = game("case1")
     const host = putSpirit(s, VANILLA, 7)
     const nexus = putNexus(s, 2, true)
-    const payable = sokuPayableInstanceIds(s, "p1")
+    const payable = sokuPayableInstanceIds(s, "p1", "soku")
     assert(payable.has(host.instanceId), "自分のスピリットが【神速】の支払い元になる")
     assert(payable.has(nexus.instanceId), "このネクサス自身も【神速】の支払い元になる")
 
@@ -96,7 +96,7 @@ console.log("=== 2. 動かない場面（Lv2だがソウルコアが乗ってい
     const host = putSpirit(s, VANILLA, 7)
     putNexus(s, 2, false)
     s.players.p1.soulCore = { zone: "reserve" }
-    assert(!sokuPayableInstanceIds(s, "p1").has(host.instanceId), "ソウルコアが乗っていなければフィールドは支払い元にならない")
+    assert(!sokuPayableInstanceIds(s, "p1", "soku").has(host.instanceId), "ソウルコアが乗っていなければフィールドは支払い元にならない")
 
     s.players.p1.reserve = 1
     const err = act(s, "p1", {
@@ -114,7 +114,7 @@ console.log("=== 3. 動かない場面（Lv1でソウルコアが乗っている
     const s = game("case3")
     const host = putSpirit(s, VANILLA, 7)
     putNexus(s, 1, true)
-    assert(!sokuPayableInstanceIds(s, "p1").has(host.instanceId), "Lv1ではフィールドは支払い元にならない")
+    assert(!sokuPayableInstanceIds(s, "p1", "soku").has(host.instanceId), "Lv1ではフィールドは支払い元にならない")
 }
 
 console.log("=== 4. 動かない場面（相手のアタックステップ） ===")
@@ -124,7 +124,7 @@ console.log("=== 4. 動かない場面（相手のアタックステップ） ==
     putNexus(s, 2, true)
     s.turnPlayer = "p2"
     s.priorityPlayer = "p1"
-    assert(!sokuPayableInstanceIds(s, "p1").has(host.instanceId), "相手のアタックステップではフィールドは支払い元にならない")
+    assert(!sokuPayableInstanceIds(s, "p1", "soku").has(host.instanceId), "相手のアタックステップではフィールドは支払い元にならない")
 }
 
 
