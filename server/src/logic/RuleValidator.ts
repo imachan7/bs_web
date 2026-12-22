@@ -1,5 +1,6 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
+import { isEndStepLocked } from "../../../shared/rules/endStepLock"
 import { canPayLife, lifeCostQuery } from "./lifeGate"
 import { magicUseTaxDenial } from "./effectTax"
 import { normalLifeOf } from "./lifeCores"
@@ -1737,6 +1738,8 @@ export function validateEndTurn(state: GameState, pid: PlayerId): string | null 
 
     // 先攻1ターン目はアタック自体が禁止のため、mustAttack はターン終了を妨げない
     if (state.turn === 1) return null
+    // アタックステップを行えないターン（ルナティックシール）も同じ。妨げると、アタックもターン終了もできず対戦が止まる
+    if (isEndStepLocked(state, "attackStep")) return null
 
     for (const inst of battlers(state.players[pid])) {
         if (mustAttackNow(state, pid, inst)) return `${getCard(inst.cardId).name}は必ずアタックしなければなりません`
