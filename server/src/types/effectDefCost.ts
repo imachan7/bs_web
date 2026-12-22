@@ -1,5 +1,5 @@
 // 効果の定義のうち、コスト・軽減・支払い方を変えるもの
-import type { CardPick, CardType, Color, EffectCounter, FamilyFilter, Keyword, Phase, TargetFilter, WhileCombined } from "../type"
+import type { CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, Keyword, Phase, TargetFilter, WhileCombined } from "../type"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 
 export type EffectDefCost =
@@ -74,6 +74,27 @@ export type EffectDefCost =
           whileCombined?: WhileCombined
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
+    | ({
+          id: string
+          kind: "summonPrelude" // 召喚コスト支払いの前に既存 EffectAction を1つ解決し、その結果で召喚するカードのコストを下げる（N3：BS39-023-1・BS39-040-1）
+          action: EffectAction
+          reduceBy:
+              | { kind: "perCount"; amount: number } // 解決で実際に動いた/破壊した対象1つにつき -amount（BS39-040-1）
+              | { kind: "targetCost"; perCost: number } // 解決で実際に疲労させた対象のコスト1につき -perCost（BS39-023-1）
+      } & (
+          // 手札/手元の召喚するカード自身の効果（levels は null 固定、pick・phaseTurn は持たない）
+          | {
+                scope: "self"
+                levels: null
+            }
+          // 場の発生源が持ち主の召喚に掛ける効果（levels と pick 必須、phaseTurn は任意）
+          | {
+                scope: "field"
+                levels: number[] | null
+                pick: CardPick
+                phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+            }
+      ))
     | {
           id: string
           kind: "nexusCostMillPay" // 発生源が場にありレベル有効の間、持ち主はネクサスの配置コストを「コスト1につきデッキ上から1枚破棄」で支払える（コアは払えない）。

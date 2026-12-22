@@ -22,7 +22,7 @@ import { card } from "../cardDb"
 import { minLevelCoresOf } from "./activation"
 import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, trashFrozen } from "./constraints"
 import { effectiveColorOverride, grantedColorsOf, instanceSymbolColors, instanceSymbolCount } from "./symbols"
-import { LABELED_KEYWORDS, cardFamilies, spiritHasFamily, spiritHasKeyword } from "./keywordState"
+import { LABELED_KEYWORDS, cardFamilies, cardHasKeywordNameContaining, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { cardNameContains, instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { extraCombineAllowed } from "./braveExtraCombine"
@@ -512,6 +512,7 @@ export function cardMatchesSummonPick(c: CardData, pick: CardPick, board?: Board
     if (pick.team !== undefined && !([] as string[]).concat(pick.team).some((t) => cardHasTeam(c, t))) return false
     if (pick.vanilla && !isVanillaCard(c)) return false
     if (pick.costIn !== undefined && !pick.costIn.includes(c.cost)) return false
+    if (pick.keywordNameContains !== undefined && !cardHasKeywordNameContaining(board, pid, c, pick.keywordNameContains)) return false
     return true
 }
 

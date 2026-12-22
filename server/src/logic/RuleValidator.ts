@@ -5,6 +5,7 @@ import { magicUseTaxDenial } from "./effectTax"
 import { normalLifeOf } from "./lifeCores"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { SummonPayOffOption } from "../../../shared/summonPayOff"
+import { maxSummonPreludeReduction } from "../../../shared/rules/summonPrelude"
 import { coreGainAllowed } from "./coreGainCap"
 import { coreRemovalAllowed } from "./coreGate"
 import { combinedGateOk, entryActive } from "../../../shared/rules/effectStop"
@@ -223,6 +224,7 @@ export function validateSummon(
     oppReserveCores?: number,
     useOptionalCost?: number,
     modeArg?: SummonMode,
+    preludeReduction?: number,
 ): string | null {
     const player = state.players[pid]
     const cardId = player.hand[handIndex]
@@ -440,13 +442,14 @@ export function validateSummon(
         const optDenial = cantSummonByCostDenial(state, pid, card, "hand", currentSummonCost(state, pid, card, "hand", useOptionalCost))
         if (optDenial) return optDenial
     }
+    const preludeDiscount = preludeReduction ?? maxSummonPreludeReduction(state, pid, cardId)
     const costBeforeAssist = sokuFree
         ? 0
         : altSummon !== null || isSoulSoku
           ? summonSurcharge(state, pid, card)
           : payOff !== undefined
             ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols)
-            : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0)
+            : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0, preludeDiscount)
     if (exactAssistDiscount > 0 && shinsokuDiscount > costBeforeAssist) {
         return "支払うコストを超える数のネクサスは疲労させられません"
     }

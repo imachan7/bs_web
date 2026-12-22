@@ -149,8 +149,8 @@ export function recordMagicUsed(state: GameState, pid: PlayerId, cardId: string)
     state.magicIdsUsedThisTurn = { ...(state.magicIdsUsedThisTurn ?? {}), [pid]: [...(state.magicIdsUsedThisTurn?.[pid] ?? []), cardId] }
 }
 
-export function lastTargetsOf(state: GameState): string[] {
-    return state.lastTargets?.[currentRecordScope(state)] ?? []
+export function lastTargetsOf(state: GameState, scope: string = currentRecordScope(state)): string[] {
+    return state.lastTargets?.[scope] ?? []
 }
 
 export function recordLifeLost(state: GameState, pid: PlayerId, amount: number): void {

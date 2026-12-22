@@ -21,6 +21,7 @@ import { handBurstEffectDenial } from "../handBurstEffect"
 import { summonModesFor, type SummonMode, type SummonModeDef } from "./summonModes"
 import { handSwapCheck } from "./handSwap"
 import { oppReservePayAllowance } from "./oppReservePay"
+import { maxSummonPreludeReduction } from "./summonPrelude"
 import {
     checkHandFlashTimingError,
     checkMainTimingError,
@@ -174,9 +175,10 @@ function buildSummonOption(
     const need = cost + minLvCores
     const millSpec = reserveOnlyLabel === undefined && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") ? selfMillDeckSpec(board, pid, m, false, zone) : null
     const maxMill = millSpec ? Math.min(millSpec.maxCount, deckCountOf(player)) : 0
+    const maxPrelude = !isSoulSoku && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") ? maxSummonPreludeReduction(board, pid, cardId) : 0
     const minCostWithMill =
-        maxMill > 0
-            ? effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost, false, false, maxMill)
+        maxMill > 0 || maxPrelude > 0
+            ? effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost, false, false, maxMill, maxPrelude)
             : cost
     const soulReserveDiscount = !isSoulSoku && soulInReserve ? summonSoulCoreDiscount(board, pid, m, minCostWithMill, true) : 0
     const soulAnyDiscount =

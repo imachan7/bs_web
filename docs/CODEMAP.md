@@ -461,6 +461,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `spiritHasLabeledKeyword`（fn）：効果レコードの keyword ラベル（triggered/activated の effect.keyword、kind:"keyword" の宣言レコード）に
 - `spiritHasKeywordOrLabel`（fn）：キーワードを「持つ」かの共通判定：26系ラベルキーワードは spiritHasLabeledKeyword、旧キーワードは spiritHasKeyword
 - `spiritHasKeywordNameContaining`（fn）：効果名（キーワード名）に query を含む効果を持つか（BS38 F10：Q6154・Q6171・Q6173）。
+- `cardHasKeywordNameContaining`（fn）：カード（手札・手元など場に出る前）が効果名に query を含む効果を持つか（Q6239：「神速」→【神速】【ソウル神速】【烈神速】【雷神速】《神速封印》等。BS39-023-1）
 - `instHasStaticKeyword`（fn）：場の個体がカード静的にキーワードを持つか（付与は見ない）。Lv表記のあるキーワードは現在のレベルのときだけ。
 - `iceWallColorsOf`（fn）：【氷壁】の色（kind:"magicNegate"のcolors。BS08-032等）。同じカードの複数レベルに分かれていることがあるので
 - `kidoActionColors`（fn）：【起導】のアクション（pay→activateBurstIgnoringCondition）から対象色を取り出す。色指定なしは全色
@@ -710,6 +711,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `summonModesFor`（fn）：いまこのカードで使える召喚の方式（タイミングと持ち物だけを見る。払えるかは呼び出し側）
 - `summonModeAvailable`（fn）
+
+## shared/rules/summonPrelude.ts
+
+- `SummonPreludeEffect`（型）
+- `SummonPreludeEntry`（型）
+- `activeSummonPreludes`（fn）：プレイヤー pid が cardId を召喚するときに発動する summonPrelude の一覧（手札の自身効果→場の発生源の順）
+- `maxSummonPreludeReduction`（fn）：支払い可否の下限見積もり（handUsageOptions・validateSummon の事前判定用）。
 
 ## shared/rules/summonSuppression.ts
 
@@ -2404,6 +2412,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `checkBraveHostAsk`（fn）：ブレイヴがスピリット状態で場に出る直前の検査（BS_DEBUG_CHECKS=1 のときだけ記録する）。
 - `placeSummonedOnField`（fn）
+
+## server/src/logic/summonPrelude.ts
+
+- `startSummonPreludes`（fn）：召喚コスト支払い前に発動する summonPrelude があれば実行し true を返す（無ければ false で通常召喚へ）
 
 ## server/src/logic/summonSurcharge.ts
 

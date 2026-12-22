@@ -1431,6 +1431,9 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                     if (Object.keys(when).length > 0) {
                         add(c.cardId, `${where} の onVanishByOpponent は when を使わない（消滅の条件は相手の効果であることだけ）`)
                     }
+                    if ("alsoOnVanishByOpponent" in obj) {
+                        add(c.cardId, `${where} は onVanishByOpponent と alsoOnVanishByOpponent を併用できない`)
+                    }
                 }
                 // when の軸
                 const when = (obj.when ?? {}) as Record<string, unknown>
