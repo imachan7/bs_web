@@ -10,9 +10,11 @@ import {
     placeBurst,
     refreshLevelAsOverrides,
     runTurnStart,
+    destroySpirit,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { CARD_DB } from "../../server/src/logic/GameState"
+import { matchesTarget } from "../../shared/rules"
 import { setBurstDenial } from "../../shared/rules/setBurst"
 import type { CardData } from "../../server/src/type"
 
@@ -316,6 +318,26 @@ console.log("=== 9. F4 P16-22：神皇/十冠召喚時に手札から無償召�
     s2.players.p1.hand = [VANILLA, STEAM]
     handleAction(s2, "p1", { type: "summon", handIndex: 0 })
     assert(s2.pendingChoice === null && onField(s2, "p1", STEAM) === 0, "e1動かない：神皇/十冠でないスピリット召喚では誘発しない")
+}
+
+console.log("=== レビューで足した2点：付与されたスピリットソウルの参照／破棄されないバーストを押し出さない ===")
+{
+    const s = game("review-soul")
+    const jack = put(s, "p1", "P16-01", 1) // ジャッコール（皇獣）
+    assert(!matchesTarget(s, "p1", jack, { hasSpiritSoul: true }), "付与が無ければ【スピリットソウル】を持たない")
+    put(s, "p1", "P16-13", 1)
+    refreshLevelAsOverrides(s)
+    assert(matchesTarget(s, "p1", jack, { hasSpiritSoul: true }), "エグゼドラに与えられたら【スピリットソウル】を持つ")
+}
+for (const guard of [false, true]) {
+    const s = game(`review-burst-${guard}`)
+    const bakishim = put(s, "p1", "BSC24-037", 5) // 一角超獣バキシム（破壊時、バーストとしてセットできる）
+    if (guard) put(s, "p1", "P16-15", 3) // 華王 蒲公英 Lv2
+    s.players.p1.burst = "BS01-002"
+    s.players.p1.burstSet = true
+    refreshLevelAsOverrides(s)
+    destroySpirit(s, "p1", bakishim.instanceId)
+    assert(s.players.p1.burst === (guard ? "BS01-002" : "BSC24-037"), guard ? "破棄されないバーストは押し出せない" : "ふだんは、セットしていたバーストを押し出してセットする")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1839）")

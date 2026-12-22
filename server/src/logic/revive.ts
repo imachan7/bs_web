@@ -1,4 +1,5 @@
 // 破壊されたときの復活（「フィールドに残る」の確認）・【不死】・デッキ破棄からの無償召喚
+import { ownBurstDiscardBlocked } from "../../../shared/rules/constraints"
 import { inDateRange } from "../../../shared/rules/dateRange"
 import { createSummoned } from "./summonInstance"
 import { placeSummonedOnField } from "./summonPlacement"
@@ -1596,6 +1597,8 @@ function tryReviveOnDestroy(
     // source＝発生源の個体。scope:"self" は破壊される個体自身、合体中ブレイヴ由来（BS30-063）は
     // 合体中ブレイヴの走査から引数で渡るブレイヴ（state には置かない）
     const tryEffect = (effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>, sourceName: string, source: CardInstance = inst): boolean => {
+        // 「自分のバーストは破棄されない」間は、セットしているバーストを押し出してバーストとして置くこともできない（Q17994。P16-15）
+        if ("toBurst" in effect.revived && player.burst !== null && ownBurstDiscardBlocked(state, ownerPid)) return false
         if (effect.returnOnly) return false // PX13 共通：戻るときだけ残る（bounceGate）。破壊・消滅では残らない
         if (forced && effect.id !== forced.effectId) return false
         if (!vanishGate(effect)) return false
