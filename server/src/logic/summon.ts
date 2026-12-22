@@ -268,6 +268,11 @@ export function countSummonThisTurn(state: GameState, pid: PlayerId): number {
     return n
 }
 
+// 効果で召喚されたか。効果でないのは、手札・手元からの通常の召喚だけ（手元は手札に写してから召喚するので、記録は手札になる）
+function summonedByEffect(inst: CardInstance): boolean {
+    return !(inst.summonedFrom === "hand" && inst.summonedBy === "summon")
+}
+
 export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardInstance, byFushi = false, paidWithSoulCore?: boolean, bySokuAction?: boolean, soulCoreTrashed?: boolean, flashSummonEffectId?: string, paidOriginalCost?: boolean): void {
     if (state.winner) return
     if (state.summonBatch) {
@@ -429,7 +434,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
         items.push(...ownSummonedHandItems(state, pid, "braveSummoned", families, inst.cardId))
     }
     // 自分の効果でスピリット/ブレイヴが召喚されたとき（手札からの通常の召喚だけ除く。F25・BS34-044-1）
-    if (!state.winner && isOnFieldAnyZone(player, inst.instanceId) && (getCard(inst.cardId).type === "spirit" || getCard(inst.cardId).type === "brave") && !(inst.summonedFrom === "hand" && inst.summonedBy === "summon")) {
+    if (!state.winner && isOnFieldAnyZone(player, inst.instanceId) && (getCard(inst.cardId).type === "spirit" || getCard(inst.cardId).type === "brave") && summonedByEffect(inst)) {
         items.push(...ownSummonedHandItems(state, pid, "ownEffectSpiritOrBraveSummoned"))
         // 相手の効果によってスピリット/ブレイヴが召喚された後（N1・BS39-009）。
         // 召喚された個体はバースト判定の引数（info）で運び、state の一時欄に置かない（原則3）
@@ -488,11 +493,13 @@ export function finishSummonSequence(state: GameState, pid: PlayerId, inst: Card
         // （ダイレクトブレイヴ）に入った場合も対象にするため isOnFieldAnyZone で判定する
         () => {
             if (!isOnFieldAnyZone(player, inst.instanceId) || getCard(inst.cardId).type !== "brave") return
-            fireFieldEventTriggers(state, pid, "anyBraveSummoned", { pid, inst }, undefined, undefined, undefined, { paidCost: tail.paidCost, paidWithSoulCore: tail.paidWithSoulCore === true })
+            const byEffect = summonedByEffect(inst)
+            fireFieldEventTriggers(state, pid, "anyBraveSummoned", { pid, inst }, undefined, undefined, undefined, { paidCost: tail.paidCost, paidWithSoulCore: tail.paidWithSoulCore === true, ...(byEffect ? { byEffect: true as const } : {}) })
         },
         () => {
             if (!isOnFieldAnyZone(player, inst.instanceId) || getCard(inst.cardId).type !== "brave") return
-            fireFieldEventTriggers(state, opponentOf(pid), "anyBraveSummoned", { pid, inst }, undefined, undefined, undefined, { paidCost: tail.paidCost, paidWithSoulCore: tail.paidWithSoulCore === true })
+            const byEffect = summonedByEffect(inst)
+            fireFieldEventTriggers(state, opponentOf(pid), "anyBraveSummoned", { pid, inst }, undefined, undefined, undefined, { paidCost: tail.paidCost, paidWithSoulCore: tail.paidWithSoulCore === true, ...(byEffect ? { byEffect: true as const } : {}) })
         },
         // トラッシュにあるカードの「〜が召喚されたとき、コストを支払わずに召喚できる」
         // （kind:"trashSummonOnNameSummoned"。BS11-004 プロミネンスワイバーン）
