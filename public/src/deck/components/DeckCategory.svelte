@@ -18,6 +18,5 @@
 
 <style>
     section { flex-shrink: 0; }
-    h3 { margin: 0 0 6px; font-size: 13px; color: #aab; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); grid-auto-rows: max-content; gap: 6px; }
 </style>

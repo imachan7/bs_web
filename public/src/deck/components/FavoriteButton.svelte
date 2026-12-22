@@ -34,10 +34,12 @@
     type="button"
     class="fav"
     class:labeled
+    class:deck-btn-chip={labeled}
+    class:active={labeled && inAny}
     class:on={target !== null ? inTarget : inAny}
     class:other={inOtherOnly}
     aria-haspopup={labeled || target === null ? "dialog" : undefined}
-    aria-pressed={!labeled && target !== null ? inTarget : undefined}
+    aria-pressed={labeled ? inAny : target !== null ? inTarget : undefined}
     aria-label={label}
     title={label}
     onclick={(e) => {
@@ -52,16 +54,13 @@
 <style>
     /* 一覧の密度を壊さないよう、付けていない☆は薄く。付けた★とホバー時ははっきり出す */
     /* 角丸は ＋− ボタンと同じ 6px（PCテーマではそちらも 2px になる。丸にするとPCだけ四角・スマホだけ丸に割れる） */
-    .fav { width: 26px; height: 26px; padding: 0; border-radius: 6px; background: #000a; border: 1px solid #ffffff55; color: #fff; font-size: 15px; line-height: 1; text-shadow: none; opacity: 0.55; }
-    .fav:hover, .fav:focus-visible { opacity: 1; }
-    /* PCテーマの #deck-app button 指定（色・背景、後から読まれる）に負けるため !important で勝たせる */
-    .fav.on { color: #ffd23e !important; border-color: #ffd23e !important; background: #4a3d00cc !important; opacity: 1; }
+    .fav:not(.labeled) { width: 26px; height: 26px; padding: 0; border-radius: 6px; background: #000a; border: 1px solid #ffffff55; color: #fff; font-size: 15px; line-height: 1; text-shadow: none; opacity: 0.55; }
+    .fav:not(.labeled):hover, .fav:not(.labeled):focus-visible { opacity: 1; }
+    .fav:not(.labeled).on { color: #ffd23e; border-color: #ffd23e; background: #4a3d00cc; opacity: 1; }
     /* 追加先以外のリストに入っている分は青い★（押すと追加先にも入る） */
-    .fav.other { color: #7fa0ff !important; border-color: #7fa0ff !important; background: #1d2c55cc !important; opacity: 1; }
-    .fav.labeled { width: auto; height: auto; border-radius: 6px; padding: 4px 10px; background: #2c3044; border-color: #555; color: #cdd2e8; font-size: 13px; display: inline-flex; align-items: center; gap: 5px; opacity: 1; }
-    .fav.labeled.on { color: #ffd23e !important; border-color: #ffd23e !important; }
+    .fav:not(.labeled).other { color: #7fa0ff; border-color: #7fa0ff; background: #1d2c55cc; opacity: 1; }
+    .fav.labeled { font-size: 13px; }
     @media (max-width: 899px) {
         .fav:not(.labeled) { width: 32px; height: 32px; font-size: 18px; }
-        .fav.labeled { min-height: 44px; }
     }
 </style>

@@ -2,7 +2,7 @@
 import type { CardData, CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../type"
 import { getCard } from "./GameState"
 import { emitEvent } from "./EffectModules"
-import { effectSections, isEffectBadgeOnlyLine, isEffectHeadingLine } from "../../../shared/rules/effectSections"
+import { matchEffectSections, type EffectSection } from "../../../shared/rules/effectSectionMatch"
 
 // 誘発の種類ごとに、効果文の段落を探す語。head は見出し行（『このスピリットのアタック時』）、trig は本文の「〜したとき、」の文。
 // head が当たる段落を先に採り、無ければ trig で探す。trig だけで探した場合と fieldEvent・battleWon は、画面に誘発の文を出す
@@ -99,62 +99,58 @@ function specOf(effect: EffectDef): Spec | undefined {
     }
 }
 
-type Para = { head: string | undefined; lvs: number[] | null; triggers: string[] }
-// 節の切り分けは effectSections（【封印時】だけの行は次の節の頭に付く。#1761）。
-// 見出しの無い書き出しと、札の付かないメイン：/フラッシュ：の節は段落にしない（従来どおり）
-function paragraphsOf(cardId: string): Para[] {
-    const out: Para[] = []
-    for (const section of effectSections(getCard(cardId).effect)) {
-        const headAt = section.findIndex((l) => !isEffectBadgeOnlyLine(l))
-        const line = headAt === -1 ? section[0]! : section[headAt]!
-        if (headAt === 0 && !isEffectHeadingLine(line)) continue
-        if (headAt === 0 && (line.startsWith("メイン：") || line.startsWith("フラッシュ："))) continue
-        // 札の次が本文なら見出し行は無く、本文は札の次から全部（【合体時】だけの行＋本文など）
-        const headingLine = headAt !== -1 && isEffectHeadingLine(line) ? line : undefined
-        const at = headingLine?.indexOf("』") ?? -1
-        const hasHead = headingLine !== undefined && headingLine.includes("『") && at !== -1
-        const head = hasHead ? headingLine.slice(0, at + 1) : undefined
-        const headPart = headingLine?.split(/『|$/)[0] ?? ""
-        const lvs = [...headPart.matchAll(/Lv(\d)/g)].map((m) => Number(m[1]))
-        const body = headingLine === undefined
-            ? section.slice(headAt === -1 ? section.length : headAt).join("\n")
-            : [hasHead ? headingLine.slice(at + 1) : "", ...section.slice(headAt + 1)].join("\n")
-        const triggers = [...body.matchAll(/[^。\n]*?(?:とき|たび|時、)/g)].map((m) => m[0].replace(/、$/, ""))
-        out.push({ head, lvs: lvs.length > 0 ? lvs : null, triggers })
+// 節の見出し行から「Lv1･Lv2『…』」部分だけを取り出す
+function sectionQuoteHead(section: EffectSection): string | undefined {
+    for (const line of section.headingLines) {
+        const at = line.indexOf("』")
+        if (line.includes("『") && at !== -1) return line.slice(0, at + 1)
     }
-    return out
+    return undefined
 }
 
+function sectionTriggers(section: EffectSection): string[] {
+    return [...section.body.matchAll(/[^。\n]*?(?:とき|たび|時、)/g)].map((m) => m[0].replace(/、$/, ""))
+}
+
+// 節の対応付けは shared/rules/effectSectionMatch.ts（matchEffectSections）を使う（#1630）。
 // 決められないときは何も返さない（違う段落を出すより出さないほうがよい）
 export function noticeOf(cardId: string, effect: EffectDef): { heading?: string; trigger?: string } {
     const spec = specOf(effect)
-    const levels = "levels" in effect ? (effect.levels ?? null) : null
     if (!spec) return {}
-    const paras = paragraphsOf(cardId)
-    const byHead = spec.head ? paras.filter((p) => p.head !== undefined && spec.head!.test(p.head)) : []
-    const byTrig = spec.trig ? paras.filter((p) => p.triggers.some((t) => spec.trig!.test(t))) : []
-    const viaHead = byHead.length > 0
-    const pool = viaHead ? byHead : byTrig
-    const lvOk = (p: Para) => levels === null || p.lvs === null || p.lvs.some((l) => levels!.includes(l))
-    let cands = pool.filter(lvOk)
-    // 【粉砕】『このスピリットのアタック時』のようなキーワードの段落は、キーワード自身のエントリの段落で、誘発のエントリの段落ではない
-    const plain = cands.filter((p) => !/【(?!合体時)[^】]*】『/.test(p.head ?? ""))
-    if (plain.length > 0) cands = plain
-    const exact = cands.filter((p) => p.lvs !== null && levels !== null && p.lvs.length === levels.length && p.lvs.every((l) => levels!.includes(l)))
-    if (exact.length > 0) cands = exact
-    let hit: Para | undefined = cands.length === 1 ? cands[0] : undefined
+    const card = getCard(cardId)
+    const matched = matchEffectSections(card, effect)
+    if (matched.length === 0) return {}
+
+    // 複数候補があるときは、trigger 節の本文に合うものがあれば絞る（推測で nth は取らない）
+    let cands = matched
+    if (cands.length > 1 && spec.trig !== undefined) {
+        const byTrig = cands.filter((s) => sectionTriggers(s).some((t) => spec.trig!.test(t)))
+        if (byTrig.length > 0) cands = byTrig
+    }
+
+    let hit: EffectSection | undefined = cands.length === 1 ? cands[0] : undefined
     let ambiguous = false
     if (cands.length > 1) {
-        // 同じ種類の効果エントリの並びと段落の並びを対応させる
-        const same = getCard(cardId).effects.filter((e) => specOf(e)?.cls === spec.cls)
-        const idx = same.indexOf(effect)
-        if (same.length === pool.length && idx !== -1 && cands.includes(pool[idx]!)) hit = pool[idx]
-        // 『…』の中身が同じなら見出しだけは言える（誘発の文は段落ごとに違うので出さない）
-        else if (cands.every((p) => p.head !== undefined && p.head.slice(p.head.indexOf("『")) === cands[0]!.head!.slice(cands[0]!.head!.indexOf("『")))) { hit = cands[0]; ambiguous = true }
+        const heads = cands.map(sectionQuoteHead)
+        const first = heads[0]
+        if (
+            first !== undefined &&
+            heads.every((h) => h !== undefined && h.slice(h.indexOf("『")) === first.slice(first.indexOf("『")))
+        ) {
+            hit = cands[0]
+            ambiguous = true
+        }
     }
     if (!hit) return {}
-    const trigger = !ambiguous && (!viaHead || spec.showTrigger) ? hit.triggers.find((t) => spec.trig?.test(t)) : undefined
-    return { ...(hit.head !== undefined ? { heading: hit.head } : {}), ...(trigger !== undefined ? { trigger } : {}) }
+
+    const head = sectionQuoteHead(hit)
+    const hasHeadingMatch = spec.head !== undefined && head !== undefined && spec.head.test(head)
+    const needsTrigger = !hasHeadingMatch || spec.showTrigger === true
+    const trigger = !ambiguous && needsTrigger ? sectionTriggers(hit).find((t) => spec.trig?.test(t)) : undefined
+    // 誘発の文（trigger）が要る効果で本文に該当する誘発文が無ければ、違う節を出さないよう空を返す
+    if (!ambiguous && !hasHeadingMatch && spec.trig !== undefined && trigger === undefined) return {}
+    if (!ambiguous && effect.kind === "fieldEvent" && spec.trig !== undefined && trigger === undefined && !hasHeadingMatch) return {}
+    return { ...(head !== undefined ? { heading: head } : {}), ...(trigger !== undefined ? { trigger } : {}) }
 }
 
 // 破壊された自身の誘発は包みの内部アクションで来る（効果自身の action はその中で発揮され、入れ子なので通知しない）。

@@ -2,6 +2,7 @@
 // onBattleWin などは『アタック時』の効果か『バトル時』の効果かがデータの形から分からないため、タグで持つ（HANDOFF §1。#505）。
 // ずれは常に0件を保つ（ベースラインを持たない）。新しい弾のデータでタグを書き忘れるとここで落ちる。
 import { loadAllCards } from "../data/loadCards"
+import { parseEffectSections } from "../shared/rules/effectSectionMatch"
 
 type Heading = "attack" | "block" | "attackOrBlock"
 const RESULT_TRIGGERS = new Set(["onBattleWin", "onBattleLose", "onBlocked", "onUnblocked", "onLifeDealt", "onBattleEnd", "onBattleStart"])
@@ -24,13 +25,14 @@ function headingKind(text: string): Heading | "other" {
     return a && b ? "attackOrBlock" : a ? "attack" : b ? "block" : "other"
 }
 
-// 見出しの行（『』を含み句点で終わらない短い行）で効果文を区切る
+// shared/rules/effectSectionMatch.ts の parseEffectSections で効果文を節に分け、
+// 『…』の無い追補節（【連鎖：…】等）は直前の『…』見出しの本文に続ける
 function blocks(effect: string): { heading: Heading | "other"; body: string }[] {
     const out: { heading: Heading | "other"; body: string }[] = []
-    for (const line of effect.split("\n")) {
-        const heads = [...line.matchAll(/『([^』]*)』/g)].map((m) => m[1]!)
-        if (heads.length > 0 && line.length < 60 && !line.endsWith("。")) out.push({ heading: headingKind(heads.join(" ")), body: "" })
-        else if (out.length > 0) out[out.length - 1]!.body += line
+    for (const s of parseEffectSections(effect)) {
+        const heads = [...s.heading.matchAll(/『([^』]*)』/g)].map((m) => m[1]!)
+        if (heads.length > 0) out.push({ heading: headingKind(heads.join(" ")), body: s.body })
+        else if (out.length > 0) out[out.length - 1]!.body += "\n" + s.lines.join("\n")
     }
     return out
 }

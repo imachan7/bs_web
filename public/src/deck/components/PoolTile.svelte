@@ -171,10 +171,10 @@
     /* 常に出す方は帯を敷かず右下に寄せる（効果文の上に帯を重ねない） */
     .ctl.always { left: auto; padding: 4px; background: none; }
     .ctl.always :global(.adjust) { gap: 3px; }
-    .ctl.always :global(button) { width: 22px; height: 22px; font-size: 14px; border-radius: 50%; }
+    .ctl.always :global(button) { width: 22px; height: 22px; min-height: 22px; font-size: 14px; border-radius: 50%; }
     /* スマホは指で押すので大きく（2026-11-24 ユーザー）。デッキ欄のステッパーはスマホでは出さない */
     @media (max-width: 899px) {
-        .ctl.always :global(button) { width: 32px; height: 32px; font-size: 18px; }
+        .ctl.always :global(button) { width: 32px; height: 32px; min-height: 32px; font-size: 18px; }
         .ctl:not(.always) { display: none; }
     }
     .note.unimplemented { background: #d44a4a; }
