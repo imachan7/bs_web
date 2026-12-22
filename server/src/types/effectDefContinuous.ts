@@ -540,7 +540,21 @@ export type EffectDefContinuous =
           kind: "keywordSummonRefreshed"
           levels: number[] | null
           keyword: Keyword
+          scope?: never
+          cardTypes?: never
           sourceOnly?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          // F13（BSC28-X05-2）：自分の効果で指定種別のカードを召喚するとき、回復状態で召喚する。
+          // keyword の省略で黙って対象が広がるのを防ぐため、scope:"allOwnEffects" と cardTypes を必須の別枝に分ける
+          id: string
+          kind: "keywordSummonRefreshed"
+          levels: number[] | null
+          scope: "allOwnEffects"
+          cardTypes: CardType[]
+          keyword?: never
+          sourceOnly?: never
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {

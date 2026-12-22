@@ -1943,6 +1943,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `keywordRevealCount`（fn）：C：そのキーワードの revealOpen の枚数。mode: "set"（「N枚にする」）があれば
 - `keywordRevealRestMod`（fn）：E：そのキーワードの「残りを破棄」の置き換え。複数あっても最初に見つかった1つだけ効く
 - `keywordSummonRefreshed`（fn）：H：そのキーワードの召喚の exhausted を打ち消して回復状態で召喚するか
+- `ownEffectSummonRefreshed`（fn）：F13（BSC28-X05-2）：自分の効果で指定種別のカードを召喚するとき、回復状態で召喚するか
 - `summonExhaustedAfterMods`（fn）：moveCards の召喚で実際に疲労状態にするか。summonedBy がキーワード名のときだけ H を読む
 
 ## server/src/logic/keywords/keywordSummonReport.ts
@@ -2798,6 +2799,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/effectDef.ts
 
 - `ActivatedCondition`（型）
+- `FlashSummonCounter`（型）：flashSummonFromHand の条件（共有の flashSummonFromHandConditionMet が Board で評価する）。
+- `FlashSummonCondition`（型）
 - `EffectDef`（型）
 - `MagicCondition`（型）：マジックの条件（判定は shared/magicCondition.ts）
 
