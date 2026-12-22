@@ -104,7 +104,7 @@ function isCardOnField(view: GameView, instanceId: string): boolean {
 }
 
 // 見出し行のある節の本文。見出し行は Lv1･Lv2『…』／【合体時】Lv2『…』のように行頭が見出しの形。
-// 節の頭に付いた【封印中】だけの行も本文の先頭に出す（見出しだけでは封印中と分からない。#1761）
+// 節の頭に付いた【封印時】だけの行も本文の先頭に出す（見出しだけでは封印時と分からない。#1761）
 export function effectBodyText(cardId: string, heading: string | undefined): string {
     if (heading === undefined) return ""
     for (const section of effectSections(master(cardId).effect)) {

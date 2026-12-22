@@ -227,7 +227,7 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
         }
         
         if (m.effect) {
-            // 行頭が「Lv1」「Lv2」「Lv3」「フラッシュ」の行と、【封印中】のように札だけの行は
+            // 行頭が「Lv1」「Lv2」「Lv3」「フラッシュ」の行と、【封印時】のように札だけの行は
             // 見出しとして強調表示する（札だけの行が前の節の続きに見えないように。#1761。innerHTMLのためエスケープ必須）
             const eff = document.createElement("div")
             eff.innerHTML = effectLineSegments(m.effect)

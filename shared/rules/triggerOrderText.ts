@@ -38,7 +38,7 @@ interface Section {
 function sectionsOf(card: CardData): Section[] {
     // 「(Uトリガー：〜)」のような括弧の注釈は判断に要らないので出さない
     const lines = card.effect.split("\n").map((l) => l.trim()).filter((l) => l.length > 0 && !/^[（(].*[)）]$/.test(l))
-    // 【封印中】だけの行は節の頭に付いている（effectSections。#1761）。
+    // 【封印時】だけの行は節の頭に付いている（effectSections。#1761）。
     // 見出しと Lv は、札だけの行の次にある見出し行から取る
     return effectSections(lines.join("\n")).map((section) => {
         // 見出しは札だけの行＋その次の見出し行まで（札の次が本文なら札だけが見出し）
@@ -91,7 +91,7 @@ export function triggerOrderEffectText(card: CardData, effectId?: string): strin
     const words = headingWords(entry)
     let candidates = words.length > 0 ? sections.filter((s) => words.some((w) => s.heading.includes(w))) : []
     // キーワードのラベルを持つエントリは、見出しにその【キーワード】がある節を優先する
-    // （BS37-X01 は【封印】と【封印中】【砲撃】で見出しも Lv も同じで、誘発の種類だけでは分けられない。#1761）
+    // （BS37-X01 は【封印】と【封印時】【砲撃】で見出しも Lv も同じで、誘発の種類だけでは分けられない。#1761）
     const keyword = "keyword" in entry ? entry.keyword : undefined
     if (keyword !== undefined) {
         const label = `【${KEYWORD_REGISTRY[keyword].label}`

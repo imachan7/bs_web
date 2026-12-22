@@ -1782,7 +1782,7 @@ function extractEffectExcerpt(card: CardData | null, processLabel: string, headi
     // 「(Uトリガー：〜)」のような括弧の注釈は、何をどれにする効果かの判断に要らないので出さない（2026-12-02 ユーザー指摘）
     const lines = card.effect.split("\n").map((l) => l.trim()).filter((l) => l.length > 0 && !/^[（(].*[)）]$/.test(l))
     if (lines.length === 0) return null
-    // 当たった行を含む節を丸ごと出す（【封印中】だけの行は節の頭に付いている。#1761）
+    // 当たった行を含む節を丸ごと出す（【封印時】だけの行は節の頭に付いている。#1761）
     const sections = effectSections(lines.join("\n"))
     const baseKw = processLabel.replace(/（.*）$/, "")
     let section = baseKw === "" ? undefined : sections.find((s) => s.some((l) => l.includes(`【${baseKw}`)))

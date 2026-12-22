@@ -100,7 +100,7 @@ function specOf(effect: EffectDef): Spec | undefined {
 }
 
 type Para = { head: string | undefined; lvs: number[] | null; triggers: string[] }
-// 節の切り分けは effectSections（【封印中】だけの行は次の節の頭に付く。#1761）。
+// 節の切り分けは effectSections（【封印時】だけの行は次の節の頭に付く。#1761）。
 // 見出しの無い書き出しと、札の付かないメイン：/フラッシュ：の節は段落にしない（従来どおり）
 function paragraphsOf(cardId: string): Para[] {
     const out: Para[] = []
