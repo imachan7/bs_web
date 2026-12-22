@@ -372,7 +372,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `isEffectHeadingLine`（fn）
 - `isEffectBadgeOnlyLine`（fn）
-- `effectSections`（fn）：札だけの行は独立した節にせず、次の節の頭に付ける（【封印中】の次の Lv 見出し、
+- `effectSections`（fn）：札だけの行は独立した節にせず、次の節の頭に付ける（【封印時】の次の Lv 見出し、
 
 ## shared/rules/effectStop.ts
 
