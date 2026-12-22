@@ -57,10 +57,6 @@ jobs:
       - name: ヘルパーの索引が最新か
         run: npm run codemap:check
 
-      # 画面がボタンを出すのにサーバーが断る起動能力が無いか（#1529。盤面を決めて回すので揺れない）
-      - name: 起動能力のボタンとサーバー判定の食い違い
-        run: npm run audit:parity
-
       - name: UI 経由で実行できない漏れの検査
         run: npm run audit:ui
 
@@ -82,6 +78,25 @@ jobs:
           done
           PORT=3100 npx tsx scripts/e2e.ts
           kill $SERVER_PID
+
+  parity:
+    runs-on: ubuntu-latest
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@v5
+
+      - name: Node.js をセットアップ
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - name: 依存関係をインストール
+        run: npm ci
+
+      # 画面がボタンを出すのにサーバーが断る起動能力が無いか（#1529。約160秒かかるため checks から分けて並列で回す）
+      - name: 起動能力のボタンとサーバー判定の食い違い
+        run: npm run audit:parity
 
   images:
     runs-on: ubuntu-latest
@@ -141,7 +156,7 @@ jobs:
 
   # main のブランチ保護の必須チェック名が verify のため、最後のまとめジョブにこの名前を付ける
   verify:
-    needs: [checks, images, smoke]
+    needs: [checks, parity, images, smoke]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -234,12 +249,13 @@ jobs:
         if: always()
         env:
           CHECKS_RESULT: ${{ needs.checks.result }}
+          PARITY_RESULT: ${{ needs.parity.result }}
           IMAGES_RESULT: ${{ needs.images.result }}
           SMOKE_RESULT: ${{ needs.smoke.result }}
         run: |
-          echo "checks: ${CHECKS_RESULT} / images: ${IMAGES_RESULT} / smoke: ${SMOKE_RESULT}"
-          if [ "${CHECKS_RESULT}" != "success" ] || [ "${IMAGES_RESULT}" != "success" ] || [ "${SMOKE_RESULT}" != "success" ]; then
-            echo "::error::前提ジョブに失敗があります（checks=${CHECKS_RESULT}, images=${IMAGES_RESULT}, smoke=${SMOKE_RESULT}）"
+          echo "checks: ${CHECKS_RESULT} / parity: ${PARITY_RESULT} / images: ${IMAGES_RESULT} / smoke: ${SMOKE_RESULT}"
+          if [ "${CHECKS_RESULT}" != "success" ] || [ "${PARITY_RESULT}" != "success" ] || [ "${IMAGES_RESULT}" != "success" ] || [ "${SMOKE_RESULT}" != "success" ]; then
+            echo "::error::前提ジョブに失敗があります（checks=${CHECKS_RESULT}, parity=${PARITY_RESULT}, images=${IMAGES_RESULT}, smoke=${SMOKE_RESULT}）"
             exit 1
           fi
 
