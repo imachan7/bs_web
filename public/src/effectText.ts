@@ -2,7 +2,7 @@
 
 export type EffectSegment = { text: string; note?: true }
 
-const BURST_HEAD = /^【バースト/
+const BURST_HEAD = /^【S?バースト/
 const NEXT_BLOCK = /^(Lv[1-5]|フラッシュ|メイン|【)/
 const SUMMON_OR_DEPLOY = /(召喚|配置)する/g
 
@@ -26,4 +26,22 @@ export function effectLineSegments(effect: string): EffectSegment[][] {
         out.push({ text: line.slice(last) })
         return out.filter((s) => s.text !== "")
     })
+}
+
+// 【バースト：条件】／【Sバースト：条件】の条件部分。見出しが無ければ空
+export function burstConditionText(effect: string): string {
+    const m = effect.match(/【S?バースト[：:]([^】]+)】/)
+    return m ? m[1]!.trim() : ""
+}
+
+// バーストの効果文から、【バースト…】／【Sバースト…】の行と、その直後の本文（次の見出し行の手前まで）だけを取り出す。
+// 見出しが無ければ効果文全体。本文にも「Lv1のスピリット」「【神速】/【暴風】を持つ」のような行があるので、
+// 見出しは「Lv1･Lv2『」「Lv2：フラッシュ」「【合体時】Lv2」の形だけを見る
+export function burstEffectSection(effect: string): string {
+    const lines = effect.split("\n")
+    const start = lines.findIndex((l) => BURST_HEAD.test(l))
+    if (start === -1) return effect
+    let end = start + 1
+    while (end < lines.length && !/^(Lv\d(･Lv\d)*($|『|：|【)|【[^】]*】($|Lv|『)|『|メイン：|フラッシュ：)/.test(lines[end] ?? "")) end++
+    return lines.slice(start, end).join("\n")
 }

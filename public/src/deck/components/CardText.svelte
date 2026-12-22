@@ -2,7 +2,7 @@
     import type { CardData } from "../../../../server/src/type"
     import { COLOR_LABELS, CARD_TYPE_LABELS } from "../../../../data/constants"
     import { effectLineSegments } from "../../effectText"
-    import { braveBpGain, braveConditionText, maxBp } from "../logic/cardInfo"
+    import { braveBpGain, braveConditionText, braveSlotsText, maxBp } from "../logic/cardInfo"
     import { cardStore } from "../state/cards.svelte"
 
     // 詳細カラムとホバーの欄の共通部分（絵とボタンは含まない）
@@ -27,6 +27,7 @@
         if (bp !== null && card.type !== "nexus") out.push(`BP${bp}`)
         if (gain !== null) out.push(`合体時BP+${gain}`)
         if (card.braveCondition) out.push(`合体条件: ${braveConditionText(card.braveCondition)}`)
+        if (card.braveSlots) out.push(`合体条件: ${braveSlotsText(card.braveSlots)}`)
         if (card.rarity !== "") out.push(`レアリティ: ${card.rarity}`)
         if (card.limited) out.push("【禁止カード】デッキに入れられません")
         return out

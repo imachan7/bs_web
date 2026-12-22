@@ -29,9 +29,11 @@ export interface DebugPlayerBoard {
     hand?: string[]
     deck?: string[] // 先頭がデッキトップ。**省略時は現状維持**（引くカードを固定したいときだけ書く）
     trashCards?: string[]
+    excludedCards?: string[] // 除外ゾーン（#1717 の表示確認用）
+    deckFaceUp?: number[] // デッキの中で表向きの位置（0始まり。deck と一緒に書く）
     tegamoto?: string[]
     burst?: string | null // セットしておくバーストのカードID（null で外す）
-    soulCore?: "reserve" | "trash" | null // ソウルコアの位置（省略時は現状維持。reserve/trash で配置、null で無し）
+    soulCore?: "reserve" | "trash" | "life" | null // ソウルコアの位置（省略時は現状維持。life は【封印中】の表示確認用、null で無し）
     field?: {
         spirits?: DebugInstance[]
         ultimates?: DebugInstance[]
@@ -94,6 +96,7 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
             ["手札", spec.hand],
             ["デッキ", spec.deck],
             ["トラッシュ", spec.trashCards],
+            ["除外", spec.excludedCards],
             ["手元", spec.tegamoto],
             ["バースト", spec.burst ? [spec.burst] : undefined],
         ] as const) {
@@ -142,6 +145,12 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
             clearDeckFaceUp(p)
         }
         if (spec.trashCards !== undefined) p.trashCards = [...spec.trashCards]
+        if (spec.excludedCards !== undefined) p.excludedCards = [...spec.excludedCards]
+        if (spec.deckFaceUp !== undefined) {
+            const valid = [...new Set(spec.deckFaceUp.filter((i) => Number.isInteger(i) && i >= 0 && i < p.deck.length))].sort((a, b) => a - b)
+            if (valid.length === 0) delete p.deckFaceUp
+            else p.deckFaceUp = valid
+        }
         if (spec.tegamoto !== undefined) {
             p.tegamoto = [...spec.tegamoto]
         }
