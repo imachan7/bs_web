@@ -789,7 +789,7 @@ export function moveSoulCoreSourceInstanceShared(
     if (!soul || soul.zone !== "instance") return undefined
     if (!fromFilter) return findOwnInstance(board, owner, soul.instanceId)
     const resolved = fromFilter as unknown as ResolvedTargetFilter
-    const pool: CardInstance[] = [...player.field.spirits, ...(resolved.kinds?.includes("ultimate") ? player.field.ultimates : [])]
+    const pool: CardInstance[] = fieldCandidates(player, resolved)
     const fromInst = pool.find((inst) => inst.instanceId === soul.instanceId)
     if (!fromInst) return undefined
     return matchesTarget(board, owner, fromInst, resolved, self?.instanceId) ? fromInst : undefined
@@ -1056,7 +1056,7 @@ export function canPayResolveShared(
             }
             if (action.side === "own") {
                 const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-                const count = board.players[owner].field.spirits.filter(
+                const count = fieldCandidates(board.players[owner], filter).filter(
                     (s) => !s.isRested && !costExhaustLocked(board, owner, s) && matchesTarget(board, owner, s, filter, self?.instanceId),
                 ).length
                 return count >= (action.count ?? 1)
@@ -1070,7 +1070,7 @@ export function canPayResolveShared(
             if (need <= 0) return false
             const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
             const opp = opponentOf(owner)
-            return board.players[opp].field.spirits.filter((s) => !costExhaustLocked(board, opp, s) && matchesTarget(board, opp, s, filter, self?.instanceId)).length >= need
+            return fieldCandidates(board.players[opp], filter).filter((s) => !costExhaustLocked(board, opp, s) && matchesTarget(board, opp, s, filter, self?.instanceId)).length >= need
         }
         case "refresh": {
             const refreshable = (s: CardInstance) => srcType === undefined || !refreshBlockedByRule(board, owner, s, { by: "effect", sourceType: srcType })
