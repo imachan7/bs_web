@@ -15,7 +15,7 @@ export type GlobalConstraintDef =
     | { type: "opponentCantAttackByCost"; costs: number[]; minCost?: number; kinds?: ("spirit" | "ultimate")[] } // 発生源の持ち主から見た相手のスピリットのうち、コストが配列のいずれかと一致するものはアタック不可（ブロックは可。片側限定）。kinds 省略時はスピリットだけ（現行どおり）。"ultimate" を含むとアルティメットにも掛かる（BS29-038）
     | { type: "handReductionVoid"; maxPrintedCost: number; cardTypes: CardType[]; excludeSymbols: Color[] } // お互いの手札にある、印刷コストが maxPrintedCost 以下で種別が cardTypes のカードの軽減シンボルのうち、excludeSymbols に無い色と究極シンボルを無いものとして扱う（BS29-069。判定は shared/cost.ts の effectiveCost。付与された軽減シンボルも対象にする。2026-12-09 ユーザー確認）
     | { type: "opponentCantAttackByCores"; cores: number } // コア数がちょうどこの数の相手のスピリットはアタック不可（ブロックは可）
-    | { type: "cantAttackByCost"; costs: number[]; minCost?: number } // opponentCantAttackByCost の両陣営版
+    | { type: "cantAttackByCost"; costs: number[]; minCost?: number; kinds: ("spirit" | "ultimate")[] } // opponentCantAttackByCost の両陣営版。kinds は必須（書き忘れによる対象種別のずれを防ぐ）
     | { type: "opponentCantBlockByCost"; costs: number[] } // opponentCantAttackByCost のブロック版（発生源の持ち主から見た相手のスピリットだけ。phase/turn は instCantBlockByCost が読む）
     | { type: "cantBlockByCost"; costs: number[] } // cantAttackByCost のブロック版（両陣営）
     | { type: "cantBounce"; by?: "effect"; to?: ("hand" | "deck")[]; target?: ResolvedTargetFilter } // 両陣営のスピリットは、フィールドから to（省略＝手札のみ。デッキへ戻すのは止めない）へ戻らない。by:"effect" は効果による戻し（「〜することで」の支払いとして戻すのも効果のうち。2026-11-07 ユーザー確認）だけを止め、省略は原因を問わない。target＝戻される側の絞り込み。phase/turn はエントリ直下を見る（bounceDenial）
@@ -108,7 +108,7 @@ export type GlobalConstraintDef =
     | { type: "noDrawOutsideDrawStep" } // お互い、ドローステップ以外でドローできない（GameState.draw の共通経路冒頭で判定。ドローステップ自身は fromDrawStep 引数で除外）
     | { type: "summonLimitByCostForOpponent"; maxCost: number; limit: number } // 発生源の持ち主から見た相手は、コストが maxCost 以下のスピリットをターンに limit 体までしか召喚できない（RuleValidator.validateSummon が、相手フィールドの CardInstance.summonedTurn で自分のこのターンの該当召喚数を数えて判定。神速召喚も対象）
     | { type: "opponentSpiritFieldCap"; max: number } // 発生源の持ち主から見た相手は、場のスピリット/アルティメットが max 体のとき、スピリット/アルティメットを召喚できない（効果・バーストによる召喚も。ブレイヴの召喚・分離・【分身】は止めない。Q17882〜Q17889）
-    | { type: "summonLimitByEffectForOpponent"; limit: number } // summonLimitByCostForOpponent の兄弟：コストでなく効果の記述を持つ（isVanillaCard が false）スピリットカードでターンに limit 体までしか召喚できない
+    | { type: "summonLimitByEffectForOpponent"; limit: number; from: ("hand" | "tegamoto")[]; kinds: ("spirit" | "ultimate")[] } // summonLimitByCostForOpponent の兄弟：コストでなく効果の記述を持つ（isVanillaCard が false）カードでターンに limit 枚までしか召喚できない。from（手札/手元）と kinds（スピリット/アルティメット）は必須
     | { type: "voidCoreBlockedOutsideCoreStep" } // お互い、コアステップ以外でボイドからフィールド/リザーブにコアを置けない（ライフ・トラッシュへは対象外）。
     // ボイドから直接置く各アクションが冒頭で coreGainCap.ts の coreGainBlocked を呼ぶ（コアステップ自身の `player.reserve += 1` はガード不要）
     | { type: "noFreeSummonByEffect"; kinds: ("spirit" | "brave")[] } // お互い、効果/バースト効果による無償の召喚ができない（kinds で対象種別を指定。P040 は ["brave"]、PX13-04 は ["spirit"]）。コストを払う召喚（軽減で0になった場合も「0を払った」）は止めない（公式 Q17764）。summonDenial が cause:"effect" かつ !paid の対象種別を弾く
