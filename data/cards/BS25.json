@@ -2942,6 +2942,7 @@
      "from": "hand",
      "count": 1,
      "dest": "summon",
+     "pay": "free",
      "skipOnSummon": true,
      "pick": {
       "cardType": [
@@ -3534,6 +3535,7 @@
      "from": "trash",
      "count": 1,
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "family": [
@@ -5015,6 +5017,7 @@
        "from": "hand",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "ask": true,
        "pick": {
         "cardType": "spirit",
@@ -7233,6 +7236,7 @@
      "from": "hand",
      "count": 1,
      "dest": "summon",
+     "pay": "free",
      "ask": true,
      "pick": {
       "cardType": "spirit",
@@ -7441,6 +7445,7 @@
        "declinable": true,
        "from": "trash",
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "color": [

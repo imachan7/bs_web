@@ -18,7 +18,7 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard(HOST).type === "spirit" && getCard(HOST).cost >= 4, "HOSTはコスト4以上のスピリット")
 }
 
-const fromDeck: EffectAction = { type: "moveCards", from: "deck", pick: { cardType: "spirit", nameIncludes: "トドール" }, count: 1, dest: "summon", optional: true }
+const fromDeck: EffectAction = { type: "moveCards", from: "deck", pick: { cardType: "spirit", nameIncludes: "トドール" }, count: 1, dest: "summon", pay: "free", optional: true }
 const seq = (...a: EffectAction[]): EffectAction => ({ type: "sequence", actions: a }) as EffectAction
 
 function game(seed: string, interactive: boolean, deck: string[]): GameState {
@@ -80,7 +80,7 @@ console.log("=== 3. 「できる」を断るとデッキに残り、その後シ
 console.log("=== 4. 非対話ではコスト最大の候補を召喚する ===")
 {
     const s = game("deck4", false, mixed())
-    resolveAction(s, "p1", null, { type: "moveCards", from: "deck", pick: { cardType: "spirit" }, count: 1, dest: "summon" })
+    resolveAction(s, "p1", null, { type: "moveCards", from: "deck", pick: { cardType: "spirit" }, count: 1, dest: "summon", pay: "free" })
     assert(s.players.p1.field.spirits.length === 1 && [TENREI, TODOL].includes(s.players.p1.field.spirits[0]!.cardId), "コスト3のスピリットが出る")
 }
 
@@ -94,7 +94,7 @@ console.log("=== 5. トラッシュから効果召喚したブレイヴの合体
         refreshLevelAsOverrides(s)
         return s
     }
-    const brave: EffectAction = { type: "moveCards", from: "trash", pick: { cardType: "brave" }, count: 1, dest: "summon", optional: true }
+    const brave: EffectAction = { type: "moveCards", from: "trash", pick: { cardType: "brave" }, count: 1, dest: "summon", pay: "free", optional: true }
     {
         const s = setup("brave1")
         resolveAction(s, "p1", null, brave)
@@ -130,7 +130,7 @@ console.log("=== 6. デッキから効果召喚したブレイヴも合体先を
     const s = game("brave4", true, [BRAVE1, ...Array.from({ length: 19 }, () => VAN)])
     s.players.p1.field.spirits.push(createInstance(HOST, s.turn - 1, 2))
     refreshLevelAsOverrides(s)
-    resolveAction(s, "p1", null, { type: "moveCards", from: "deck", pick: { cardType: "brave" }, count: 1, dest: "summon", optional: true })
+    resolveAction(s, "p1", null, { type: "moveCards", from: "deck", pick: { cardType: "brave" }, count: 1, dest: "summon", pay: "free", optional: true })
     handleAction(s, "p1", { type: "resolveChoice", cardIndex: 0 })
     assert(s.pendingChoice?.kind === "target", "合体先の選択が出る")
     handleAction(s, "p1", { type: "resolveChoice", instanceId: s.pendingChoice!.candidates[0]! })
@@ -144,7 +144,7 @@ console.log("=== 7. オープンしたブレイヴを召喚すると合体先の
         s.players.p1.field.spirits.push(createInstance(HOST, s.turn - 1, 2))
         refreshLevelAsOverrides(s)
         s.revealedCards = { pid: "p1", cardIds: [BRAVE1] }
-        resolveAction(s, "p1", null, { type: "moveCards", from: "revealed", pick: { cardType: "brave" }, count: 1, dest: "summon", optional: true })
+        resolveAction(s, "p1", null, { type: "moveCards", from: "revealed", pick: { cardType: "brave" }, count: 1, dest: "summon", pay: "free", optional: true })
         handleAction(s, "p1", { type: "resolveChoice", cardIndex: 0 })
         assert(s.pendingChoice?.kind === "target", "合体先の選択が出る")
         handleAction(s, "p1", combine ? { type: "resolveChoice", instanceId: s.pendingChoice!.candidates[0]! } : { type: "resolveChoice" })

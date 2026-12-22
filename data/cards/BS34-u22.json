@@ -59,6 +59,7 @@
           "type": "moveCards",
           "from": "hand",
           "dest": "summon",
+          "pay": "free",
           "count": 6,
           "upTo": true,
           "pick": {

@@ -64,7 +64,7 @@ function putSpirit(s: GameState, pid: "p1" | "p2", id: string, cores = 1) {
     return inst
 }
 function summonUltFromHand(s: GameState, pid: "p1" | "p2") {
-    const action: EffectAction = { type: "moveCards", from: "hand", dest: "summon", pick: { cardType: "ultimate" }, count: 1 } as never
+    const action: EffectAction = { type: "moveCards", from: "hand", dest: "summon", pay: "free", pick: { cardType: "ultimate" }, count: 1 }
     resolveAction(s, pid, null, action)
 }
 
@@ -116,7 +116,7 @@ console.log("=== F1-5 BS28-003：スピリットの召喚では戻らない ==="
 {
     const s = f1game("p1277-f1-5", [RYUMAN])
     s.players.p1.hand = [RED]
-    const spiritSummon: EffectAction = { type: "moveCards", from: "hand", dest: "summon", pick: { cardType: "spirit" }, count: 1 } as never
+    const spiritSummon: EffectAction = { type: "moveCards", from: "hand", dest: "summon", pay: "free", pick: { cardType: "spirit" }, count: 1 }
     resolveAction(s, "p1", null, spiritSummon)
     assert(s.players.p1.field.spirits.some((x) => x.cardId === RED), "スピリットが召喚された")
     assert(s.players.p1.trashCards.includes(RYUMAN), "トラッシュに残る")

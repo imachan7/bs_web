@@ -81,7 +81,7 @@ try {
     }
 
     console.log("=== D. A2・A3：効果の無償召喚でも条件が要る ===")
-    const free: EffectAction = { type: "moveCards", from: "trash", dest: "summon", pick: { cardType: "ultimate" }, count: 1 } as never
+    const free: EffectAction = { type: "moveCards", from: "trash", dest: "summon", pay: "free", pick: { cardType: "ultimate" }, count: 1 }
     {
         const s = game("u-d1")
         s.players.p1.trashCards = [U_RED]
@@ -95,7 +95,7 @@ try {
         resolveAction(s, "p1", null, free)
         assert(s.players.p1.field.ultimates.length === 1 && !s.players.p1.trashCards.includes(U_RED), "条件を満たせばトラッシュから召喚され field.ultimates に置かれる")
     }
-    const fromHand: EffectAction = { type: "moveCards", from: "hand", dest: "summon", pick: { cardType: "ultimate" }, count: 1 } as never
+    const fromHand: EffectAction = { type: "moveCards", from: "hand", dest: "summon", pay: "free", pick: { cardType: "ultimate" }, count: 1 }
     {
         const s = game("u-d3", [U_RED])
         resolveAction(s, "p1", null, fromHand)

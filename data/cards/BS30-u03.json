@@ -158,6 +158,7 @@
           "type": "moveCards",
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "count": "all",
           "onlyEventCard": true,
           "ask": true,
@@ -634,6 +635,7 @@
               "type": "moveCards",
               "from": "trash",
               "dest": "summon",
+              "pay": "free",
               "pick": {
                 "cardType": "ultimate",
                 "color": "purple"

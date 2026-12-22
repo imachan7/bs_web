@@ -671,7 +671,7 @@ const isSupportedSimultaneousMoveSummon = (a: EffectAction): a is MoveCardsSummo
     a.combineToEach === undefined &&
     a.side === undefined &&
     a.chooserIsTarget !== true &&
-    a.pay === undefined
+    a.pay === "free"
 
 const simultaneousMoveSummonHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     const { state, owner, self, sourceName, chosenCardIndex } = ctx

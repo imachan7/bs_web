@@ -920,6 +920,7 @@
        "from": "revealed",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "family": "光導"
@@ -1196,6 +1197,7 @@
        "from": "revealed",
        "count": "all",
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "family": [
@@ -1322,6 +1324,7 @@
      "type": "moveCards",
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "cost": {
@@ -1592,6 +1595,7 @@
      "declinable": true,
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "cost": {
@@ -2115,6 +2119,7 @@
       "type": "moveCards",
       "from": "trash",
       "dest": "summon",
+      "pay": "free",
       "pick": {
        "cardType": "spirit",
        "family": "妖蛇"

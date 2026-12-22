@@ -527,6 +527,7 @@
        "from": "revealed",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "unlessSameNameOnField": true,
        "pick": {
         "cardType": "ultimate",
@@ -690,6 +691,7 @@
        "from": "revealed",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "family": "星将"
@@ -2519,6 +2521,7 @@
      "type": "moveCards",
      "from": "hand",
      "dest": "summon",
+     "pay": "free",
      "count": 1,
      "declinable": true,
      "pick": {
@@ -4969,6 +4972,7 @@
      "from": "hand",
      "count": 1,
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": [
        "spirit",

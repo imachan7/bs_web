@@ -31,10 +31,23 @@ import { instanceSymbolCount, reductionColorCount } from "./symbols"
 // 装甲・免疫・untargetable の判定はここには含まない（対象の「絞り込み」ではなく
 // 「そもそも対象に取れるか」の判定であり、pickEnemyCandidates 側の責務）
 // kinds の省略時は spirit だけ。判定は置き場でなくカードの種別で行う（ネクサスなどスピリット以外は spirit の側に入る）
+// anyOf があるときは子の中の kinds も見る（#1771。子の省略時は spirit。
+// トップレベルに kinds があればそれと子の和集合の共通部分＝matchesTarget の
+// 「トップの種別ゲート＋どれか1つの子に合う」と同じ読み）
 // alsoKinds（targetKindsGrant）は pid 側の候補にだけ足す。pid を渡さない呼び出しは足さない
-type KindsFilter = { kinds?: ("spirit" | "ultimate")[]; alsoKinds?: { pid: PlayerId; kinds: ("spirit" | "ultimate")[] } }
+export type KindsFilter = {
+    kinds?: ("spirit" | "ultimate")[]
+    anyOf?: KindsFilter[]
+    alsoKinds?: { pid: PlayerId; kinds: ("spirit" | "ultimate")[] }
+}
 export function filterKinds(filter: KindsFilter | undefined, pid?: PlayerId): ("spirit" | "ultimate")[] {
-    const base = filter?.kinds ?? ["spirit"]
+    let base: ("spirit" | "ultimate")[]
+    if (filter?.anyOf !== undefined) {
+        const sub = [...new Set(filter.anyOf.flatMap((f) => filterKinds(f)))]
+        base = filter.kinds === undefined ? sub : filter.kinds.filter((k) => sub.includes(k))
+    } else {
+        base = filter?.kinds ?? ["spirit"]
+    }
     return pid !== undefined && filter?.alsoKinds?.pid === pid ? [...new Set([...base, ...filter.alsoKinds.kinds])] : base
 }
 
