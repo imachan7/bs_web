@@ -1239,6 +1239,7 @@ export function noReductionBySummonCost(board: Board, staticCost: number, summon
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "noReductionBySummonCost") continue
+                if (cardData !== undefined && !effect.constraint.cardTypes.includes(cardData.type)) continue
                 if (!entryActive(board, pid, source, effect, level)) continue
                 if (effect.constraint.side === "opponent" && summonerPid === pid) continue
                 if (staticCost <= effect.constraint.maxCost) return true
