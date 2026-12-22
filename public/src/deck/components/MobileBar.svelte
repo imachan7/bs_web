@@ -19,6 +19,7 @@
         keywords: filterKeywords.size,
         families: filterFamilies.size,
         notes: filterNotes.size,
+        favorites: filters.favoriteOnly && filters.favoriteList !== "" ? 1 : 0,
     })
     const usedCount = $derived(activeChipCount(summary))
     const filtered = $derived(hasActiveFilter(summary))
