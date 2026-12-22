@@ -9,12 +9,14 @@ import {
     handleAction,
     refreshLevelAsOverrides,
     runTurnStart,
+    viewFor,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { attachBrave } from "../../server/src/logic/brave"
 import { canBlock } from "../../shared/block"
 import { IMAJIN_SLOT_LEFT } from "../../shared/rules"
 import { magicColorBanned } from "../../shared/rules/constraints"
+import { handUseDenialKey } from "../../shared/rules/handUsage"
 
 const SOMALI = "BSC25-027" // 疾走猫ソマリリィ（緑・スピリット・コスト5）
 const HIGENAGA = "BSC25-029" // 甲蛾忍ヒゲナガ（緑・スピリット・コスト6・殻人）
@@ -152,17 +154,25 @@ console.log("=== 2. F10（BSC25-049-e1）：combineOwnBrave 異魔神空き枠�
     assert(!hostL.isRested, "合体させたホストが回復した")
 }
 {
-    // 動く（対話あり）：スピリット状態の異魔神＋未合体スピリット2体でホスト選択→左右枠選択→選択したホストだけ回復
+    // 動く（対話あり）：スピリット状態の異魔神＋疲労2体＋回復1体で、回復状態のスピリットは候補に出ず疲労2体から選択→左右枠選択→選択したホストだけ回復
     const s = game("f10-interactive", true)
     const spA = put(s, "p1", HIGENAGA, 1)
     const spB = put(s, "p1", NOKOGIRI, 1)
+    const spC = put(s, "p1", SYLVIUS, 1) // 回復状態（Q26174 により候補外）
     spA.isRested = true
     spB.isRested = true
     const imajin = put(s, "p1", KAZEMAJIN, 1)
     s.players.p1.hand.push(ASSEMBLE)
     const idx = s.players.p1.hand.length - 1
+    const key = handUseDenialKey("hand", idx, { kind: "magic", timing: "flash" })
+    assert(viewFor(s, "p1").handUseDenials?.[key] === undefined, "疲労スピリットがいるので画面上も使用可能")
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: idx, timing: "flash" }) === null, "対話ありアッセンブルウィンド使用")
     assert(s.pendingChoice !== null && s.pendingChoice.kind === "target", "合体先ホストの選択待ちが立つ")
+    const cands = s.pendingChoice?.candidates ?? []
+    assert(
+        cands.includes(spA.instanceId) && cands.includes(spB.instanceId) && !cands.includes(spC.instanceId),
+        "対話候補は疲労状態の2体だけで回復状態のスピリットは含まれない",
+    )
     assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: spB.instanceId }) === null, "ホストに spB を選択")
     assert(s.pendingChoice !== null && s.pendingChoice.kind === "option", "スピリット状態の異魔神なので左右枠の選択待ちが立つ")
     assert(handleAction(s, "p1", { type: "resolveChoice", option: IMAJIN_SLOT_LEFT }) === null, "左合体を選択")
@@ -171,21 +181,24 @@ console.log("=== 2. F10（BSC25-049-e1）：combineOwnBrave 異魔神空き枠�
     assert(!spB.isRested && spA.isRested, "合体させた spB だけ回復し spA は疲労のまま")
 }
 {
-    // 動く（CONFIRMED_RULES）：回復状態のスピリットでも回復不可効果がなければ使用できる
+    // 動かない（Q26174）：回復状態のスピリットしかいないときは使用できない（画面の光り方も使用不可）
     const s = game("f10-already-refreshed")
-    const host = put(s, "p1", HIGENAGA, 1)
-    const imajin = put(s, "p1", KAZEMAJIN, 1)
+    put(s, "p1", HIGENAGA, 1)
+    put(s, "p1", KAZEMAJIN, 1)
     s.players.p1.hand.push(ASSEMBLE)
     const idx = s.players.p1.hand.length - 1
-    assert(handleAction(s, "p1", { type: "castMagic", handIndex: idx, timing: "flash" }) === null, "回復状態でも使用可能")
-    assert((host.braveRefs ?? []).some((r) => r.instanceId === imajin.instanceId), "合体成立")
+    const key = handUseDenialKey("hand", idx, { kind: "magic", timing: "flash" })
+    assert(viewFor(s, "p1").handUseDenials?.[key] !== undefined, "回復状態のスピリットしかないので画面上も使用不可")
+    const err = handleAction(s, "p1", { type: "castMagic", handIndex: idx, timing: "flash" })
+    assert(err !== null, `回復状態のスピリットしかいないので使用不可: ${err ?? "null"}`)
 }
 {
     // 動かない（Q26173）：左右両枠が埋まった異魔神しかいないときは分離不可のため使用できない
     const s = game("f10-both-full")
     const hostR = put(s, "p1", HIGENAGA, 1)
     const hostL = put(s, "p1", NOKOGIRI, 1)
-    put(s, "p1", SYLVIUS, 1)
+    const other = put(s, "p1", SYLVIUS, 1)
+    other.isRested = true
     const imajin = put(s, "p1", KAZEMAJIN, 1)
     attachBrave(s, "p1", hostR, imajin, { slot: "right" })
     attachBrave(s, "p1", hostL, imajin, { slot: "left" })

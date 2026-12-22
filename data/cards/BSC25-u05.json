@@ -478,7 +478,10 @@
             "type": "combineOwnBrave",
             "hostUncombinedOnly": true,
             "braveFamily": "異魔神",
-            "imajinEmptySlotOnly": true
+            "imajinEmptySlotOnly": true,
+            "hostFilter": {
+              "rested": true
+            }
           },
           "then": {
             "type": "refresh",

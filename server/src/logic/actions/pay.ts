@@ -1117,7 +1117,7 @@ function judgePay(
         }
     }
     // cost の combineOwnBrave で合体させたホストを then の refresh(filter.lastTarget) へ渡す形（BSC25-049）。
-    // 回復できない効果（cantRefresh）を受けたホストは選べない（Q26174）。回復状態でも回復できない効果が無ければ可（CONFIRMED_RULES）
+    // 回復できない効果（cantRefresh）を受けたホストは選べない（Q26174。疲労状態の限定は cost.hostFilter.rested で行う）
     if (!skipThen && c.type === "combineOwnBrave" && action.then.type === "refresh" && action.then.filter?.lastTarget === true) {
         const refreshable = (s: CardInstance) => srcType === undefined || !refreshBlockedByRule(state, owner, s, { by: "effect", sourceType: srcType })
         const hostIdSet = new Set<string>()
