@@ -661,6 +661,18 @@ export interface PendingChoice {
     // 破壊ループの奥などからは中断できなかった。docs/design/RESUME_STACK.md §1
 }
 
+// 待っている側（相手視点）に送る選択待ち。送ってよい欄だけを列挙する（allowlist 方式）。
+// ここに無い欄（action・options・handFreeSummon・effectCostPay・triggerOrder 等）は相手へ届かない
+export interface OpponentPendingChoice {
+    pid: PlayerId
+    kind: "target" | "option" | "card"
+    prompt: string
+    candidates: []
+    selfInstanceId: string | null
+    sourceCardId?: string
+    effectSource?: { instanceId: string }
+}
+
 // 中断した処理の再開情報（GameState.resumeStack の要素）。
 // **pendingChoice から独立している**のが要点：選択待ちの内側に継続を持つと、
 // 選択待ちを立てられない深い場所では継続も保存できない。docs/design/RESUME_STACK.md §2
