@@ -7,6 +7,7 @@
 import type { CardInstance, PlayerId } from "../server/src/type"
 import type { Board } from "./board"
 import { coreRemovalAllowed } from "./rules/coreGate"
+import { exhaustBoardResistance, spiritExhaustDenial, type ExhaustCause } from "./rules/exhaustGate"
 import { instMinLevelCores } from "./rules/level"
 import { card } from "./cardDb"
 import { COLOR_LABELS } from "../data/constants"
@@ -167,6 +168,40 @@ export function blockExhaustSpiritRequired(board: Board, attackerPid: PlayerId, 
     return activeConstraints(board, attackerPid, attackerInst).some((c) => c.type === "blockExhaustSpirit")
 }
 
+// 制約 blockExhaustSpirit で疲労コストとして選べる自分のスピリット一覧。
+// 発生源の効果を受けない個体（【装甲】【超装甲】等）や疲労しない個体（異魔神ブレイヴ等）は選べない（Q11955）
+export function blockExhaustSpiritCandidates(
+    board: Board,
+    blockerPid: PlayerId,
+    blockerInstanceId: string,
+    attackerPid: PlayerId,
+    attackerInst: CardInstance | undefined,
+): CardInstance[] {
+    if (!attackerInst) return []
+    const sources = activeConstraintsWithSource(board, attackerPid, attackerInst)
+        .filter((e) => e.constraint.type === "blockExhaustSpirit")
+        .map((e) => effectSources(board, attackerPid).find((s) => s.instanceId === e.sourceInstanceId))
+    if (sources.length === 0) return []
+    return board.players[blockerPid].field.spirits.filter((sp) => {
+        if (sp.instanceId === blockerInstanceId || sp.isRested) return false
+        return sources.every((source) => {
+            const cause: ExhaustCause = {
+                kind: "effect",
+                source: {
+                    actorPid: attackerPid,
+                    sourceType: source !== undefined ? card(source.cardId).type : undefined,
+                    sourceColors: source !== undefined ? instColors(source) : undefined,
+                    sourceInstanceId: source?.instanceId,
+                    sourceCardId: source?.cardId,
+                    extraSourceTypes: undefined,
+                    scope: "area",
+                },
+            }
+            return spiritExhaustDenial(board, blockerPid, sp, cause) === null && exhaustBoardResistance(board, blockerPid, sp, cause) === null
+        })
+    })
+}
+
 // 制約 blockSpiritAllCoresToTrash の「支払い1回ぶん」を、効いている制約の数だけ並べたもの（発生源・個数つき）。
 // 耐性の判定は発生源（付与したスピリット）で行うため、発生源の個体IDを運ぶ（BS37-X02 Q6066／SD34-010 Q16810・Q16811）
 export function blockSpiritCoreTolls(
@@ -236,7 +271,13 @@ export function canBlock(
     return (
         cantBlockReason(board, blockerPid, blockerInst, attackerPid, attackerInst, opts) ??
         // アタッカー側の制約（unblockableBy）
-        unblockableReason(board, blockerPid, blockerInst, attackerPid, attackerInst)
+        unblockableReason(board, blockerPid, blockerInst, attackerPid, attackerInst) ??
+        // 制約 blockExhaustSpirit：発生源の効果で疲労させられる回復スピリットが他にいなければブロックできない（RuleValidator と画面で共有。Q11955）
+        (attackerInst !== undefined &&
+        blockExhaustSpiritRequired(board, attackerPid, attackerInst) &&
+        blockExhaustSpiritCandidates(board, blockerPid, blockerInst.instanceId, attackerPid, attackerInst).length === 0
+            ? "疲労させるスピリットがいないためブロックできません"
+            : null)
     )
 }
 

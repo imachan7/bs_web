@@ -444,7 +444,6 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
     }
 
     const wantsSpiritOrNexus = action.to === "spirit" || action.to === "nexus"
-    if (wantsSpiritOrNexus && action.excludeIds === undefined) recordTargets(state, [])
 
     if (action.to === "life" && action.from === "void" && action.seimeiChecked !== true && self && spiritHasKeyword(state, owner, self, "seimei")) {
         if (offerSeimeiReplace(state, owner, self, action)) return
