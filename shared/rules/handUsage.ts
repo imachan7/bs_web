@@ -20,6 +20,7 @@ import {
 import { handBurstEffectDenial } from "../handBurstEffect"
 import { summonModesFor, type SummonMode, type SummonModeDef } from "./summonModes"
 import { handSwapCheck } from "./handSwap"
+import { kourinCheck } from "./kourin"
 import { oppReservePayAllowance } from "./oppReservePay"
 import { minCostWithSummonPrelude, summonPreludeSpecs } from "./summonPrelude"
 import {
@@ -112,6 +113,18 @@ export type HandUsageOption =
           need: number
           minNeed: number
           action: Extract<GameAction, { type: "handSwapWithField" }>
+      }
+    | {
+          kind: "kourin"
+          label: string
+          denial: string | null
+          usable: boolean
+          usableField: boolean
+          cost: number
+          need: number
+          minNeed: number
+          candidateIds: string[]
+          action: Extract<GameAction, { type: "kourin" }>
       }
 
 export interface HandUsageContext {
@@ -483,6 +496,28 @@ export function handUsageOptions(
             need: 0,
             minNeed: 0,
             action: { type: "handSwapWithField", handIndex, effectId: handSwap.id },
+        })
+    }
+
+    // 6. 《煌臨》（kind:"kourin"）
+    const kourinEff = zoneSpiritEffectsDisabled(board, cardId)
+        ? undefined
+        : m.effects.find((e) => e.kind === "kourin")
+    if (kourinEff && kourinEff.kind === "kourin") {
+        const checked = kourinCheck(board, pid, handIndex)
+        const denial = pendingDenial ?? (typeof checked === "string" ? checked : null)
+        const candidateIds = typeof checked === "string" ? [] : checked.candidates.map((c) => c.instanceId)
+        options.push({
+            kind: "kourin",
+            label: "煌臨",
+            denial,
+            usable: denial === null,
+            usableField: false,
+            cost: 0,
+            need: 0,
+            minNeed: 0,
+            candidateIds,
+            action: { type: "kourin", handIndex, targetInstanceId: candidateIds[0] ?? "" },
         })
     }
 

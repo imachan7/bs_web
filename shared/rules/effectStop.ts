@@ -9,6 +9,7 @@ import type { AuraCondition } from "../../server/src/types/auraCondition"
 import type { SoulCoreZoneCond } from "../../server/src/types/soulCoreCond"
 import { checkAuraCondition } from "./bp"
 import { rensaIgnoresCondition } from "./rensa"
+import { instIsKourin } from "./kourin"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { matchesTarget } from "./targetFilter"
 
@@ -57,6 +58,7 @@ export function entryActive(
         levels: number[] | null
         whileInTegamoto?: true
         whileCombined?: WhileCombined
+        whileKourin?: true
         kind?: string
         trigger?: string
         phaseTurn?: { phase?: Phase; turn?: TurnSide }
@@ -74,6 +76,7 @@ export function entryActive(
     if (!effectActiveAtLevel(effect.levels, level)) return false
     if (!combinedBraveEntryOk(source, effect)) return false
     if (!combinedGateOk(board, pid, source, effect, host)) return false
+    if (effect.whileKourin === true && !instIsKourin(source)) return false
     if (effect.phaseTurn && !inActivePeriod(board, pid, effect.phaseTurn)) return false
     if (instEffectsSuppressed(source)) return false
     if (source.timedAttackStepEffectsDisabled?.some((t) => isAttackStepEntry(effect, t))) return false
@@ -136,11 +139,11 @@ export function effectActiveOnBoard(
     board: Board,
     pid: PlayerId,
     inst: CardInstance,
-    effect: { levels: number[] | null; whileCombined?: WhileCombined; kind?: string; trigger?: string; condition?: unknown },
+    effect: { levels: number[] | null; whileCombined?: WhileCombined; whileKourin?: true; kind?: string; trigger?: string; condition?: unknown },
     level: number,
     host?: CardInstance,
 ): boolean {
-    return effectActiveAtLevel(effect.levels, level) && combinedBraveEntryOk(inst, effect) && combinedGateOk(board, pid, inst, effect, host) && entryConditionMet(board, pid, inst, effect.condition)
+    return effectActiveAtLevel(effect.levels, level) && combinedBraveEntryOk(inst, effect) && combinedGateOk(board, pid, inst, effect, host) && (effect.whileKourin !== true || instIsKourin(inst)) && entryConditionMet(board, pid, inst, effect.condition)
 }
 
 const combinedUsableInFlight = new Set<string>()
