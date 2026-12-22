@@ -23,6 +23,8 @@ const C020 = "BSC28-020" // ［学園制服］ナナカ・シロナガ（黄・�
 const C025 = "BSC28-025" // ［学園制服］セイナ・リューミン（黄・スピリット・コスト8）
 const C026 = "BSC28-026" // ［学園制服］ソニア・A・ワスプ（黄・スピリット・コスト2・【フレンド：2/4/6】）
 const C027 = "BSC28-027" // ［音速の歌姫］ソニア・A・ワスプ（黄・スピリット・コスト6）
+const C028 = "BSC28-028" // ［学園制服］リアス・ウロヴォルン（黄・スピリット・コスト4・028-e1 は【フレンド】持ちへ破壊時の【フレンド】を与える）
+const C006 = "BSC28-006" // ［学園制服］バンリ・ソラ（黄・スピリット・コスト5・Lv1から【フレンド：5/6/7】）
 const DIVA_C3 = "BSC28-004" // ［学園制服］エマ・ジーン（黄・詩姫・コスト3）
 const DIVA_C5 = "BSC28-005" // ［みんなのお姉さん］エマ・ジーン（黄・詩姫・コスト5）
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
@@ -37,6 +39,8 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard(C025).name === "［学園制服］セイナ・リューミン" && getCard(C025).cost === 8, "025はセイナ・リューミン")
     assert(getCard(C026).name === "［学園制服］ソニア・A・ワスプ" && getCard(C026).cost === 2, "026は学園制服ソニア")
     assert(getCard(C027).name === "［音速の歌姫］ソニア・A・ワスプ" && getCard(C027).cost === 6, "027は音速の歌姫ソニア")
+    assert(getCard(C028).name === "［学園制服］リアス・ウロヴォルン" && getCard(C028).cost === 4, "028は学園制服リアス")
+    assert(getCard(C006).name === "［学園制服］バンリ・ソラ" && getCard(C006).cost === 5, "006は学園制服バンリ")
     assert(getCard(DIVA_C3).cost === 3 && getCard(DIVA_C3).family.includes("詩姫"), "004はコスト3の詩姫")
     assert(getCard(DIVA_C5).cost === 5 && getCard(DIVA_C5).family.includes("詩姫"), "005はコスト5の詩姫")
 }
@@ -329,6 +333,32 @@ console.log("=== 7. 残りのカード効果の発火確認（020・025・026・
     handleAction(s27, "p2", { type: "pass" })
     assert(handleAction(s27, "p1", { type: "activateAbility", instanceId: sonic.instanceId, effectId: "BSC28-027-e3" }) === null, "027-3：フラッシュ起動が通った")
     assert(!sonic.isRested && s27.players.p1.hand.includes(C057), "027-3：フラッシュで歌を手札に戻して回復した")
+}
+
+console.log("=== 8. BSC28-028-e1（#1753）：【フレンド】持ちへ与えた『破壊時』【フレンド】が発揮する／Lvが足りなければ発揮しない ===")
+{
+    // 動く場面：028 Lv1＋006 Lv1（Lv1から【フレンド：5/6/7】）。006 が相手に破壊されると
+    // 付与された『破壊時』で【フレンド】を発揮し、コスト5の詩姫を疲労状態で召喚する。
+    // 【フレンド】の見出しが『アタック時』でも、発揮させる側（fireEffect keyword 枝）は誘発の種類を問わない
+    const s = game("c028-e1-works", false)
+    put(s, "p1", C028, 1)
+    const banri = put(s, "p1", C006, 1)
+    s.players.p1.deck.unshift(DIVA_C5)
+    destroySpirit(s, "p1", banri.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" })
+    const summoned = s.players.p1.field.spirits.find((x) => x.cardId === DIVA_C5)
+    assert(summoned !== undefined && summoned.isRested === true, "028-e1：破壊時に【フレンド】を発揮してコスト5の詩姫を疲労状態で召喚した")
+    assert(!s.players.p1.field.spirits.some((x) => x.instanceId === banri.instanceId), "028-e1：破壊された006は場を離れている")
+
+    // 動かない場面（Q12055）：026 は Lv2 で【フレンド】を持つので、Lv1で破壊されても発揮しない。
+    // 自身の『相手による破壊時』（手札に戻る）だけが発揮し、デッキはオープンされない
+    const s2 = game("c028-e1-lv1-no-friend", false)
+    put(s2, "p1", C028, 1)
+    const sonia = put(s2, "p1", C026, 1)
+    s2.players.p1.deck.unshift(DIVA_C5)
+    const deckBefore = s2.players.p1.deck.length
+    destroySpirit(s2, "p1", sonia.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" })
+    assert(s2.players.p1.deck.length === deckBefore && s2.players.p1.deck[0] === DIVA_C5, "028-e1：Lv1では【フレンド】を持たないのでデッキをオープンしない（Q12055）")
+    assert(s2.players.p1.hand.includes(C026), "028-e1：026自身の破壊時で手札に戻った")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1717）")
