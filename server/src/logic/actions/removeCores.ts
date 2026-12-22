@@ -61,12 +61,18 @@ type Zone = "spirit" | "nexus" | "field" | "reserve" | "trash" | "life"
 const takesSpirits = (from: Zone[]): boolean => from.includes("spirit") || from.includes("field")
 const takesNexuses = (from: Zone[]): boolean => from.includes("nexus") || from.includes("field")
 // filter.kinds はスピリット／アルティメットの絞り込みで、ネクサスを含む指定は書けない。
-// そのため kinds がある removeCores では、from に field／nexus があってもネクサスを候補にしない
-// （BS31-102-1「相手のスピリット/アルティメットのコア」。matchesTarget の kinds の読みは変えない）
+// そのため kinds がある removeCores では、from の field からはネクサスを候補にしない（BS31-102-1「相手のスピリット/アルティメットのコア」）。
+// 「スピリット/アルティメット/ネクサス」は from に "nexus" を明示して書く（kinds はネクサスに当てない。BS31-023。2026-12-22）
 const nexusIsRemoveCoresCandidate = (filter: { kinds?: readonly string[] } | undefined): boolean =>
     filter?.kinds === undefined || filter.kinds.includes("nexus")
 const takesNexusCandidates = (from: Zone[], filter: { kinds?: readonly string[] } | undefined): boolean =>
-    takesNexuses(from) && nexusIsRemoveCoresCandidate(filter)
+    from.includes("nexus") || (from.includes("field") && nexusIsRemoveCoresCandidate(filter))
+// from に "nexus" を明示したときは、スピリット/アルティメット用の filter.kinds でネクサスを弾かない
+const nexusFilterFor = (from: Zone[], filter: ResolvedTargetFilter): ResolvedTargetFilter => {
+    if (!from.includes("nexus") || filter.kinds === undefined) return filter
+    const { kinds: _k, ...rest } = filter
+    return rest
+}
 const spiritsIn = (player: GameState["players"][PlayerId], from: Zone[], filter?: ResolvedTargetFilter): CardInstance[] =>
     from.includes("field") ? battlers(player) : from.includes("spirit") ? fieldCandidates(player, filter) : []
 type Dest = "reserve" | "trash" | "void" | "life"
@@ -428,7 +434,7 @@ export function removeCoresTargetCandidateCount(
             for (const n of player.field.nexuses) {
                 const cores = removableCoresAt(state, pid, { kind: "instance", inst: n }, to)
                 if (cores <= leaveAtLeast) continue
-                if (!matchesTarget(state, pid, n, filter)) continue
+                if (!matchesTarget(state, pid, n, nexusFilterFor(from, filter))) continue
                 if (!canTakeCoresFrom(state, pid, n, owner, srcColors, srcType)) continue
                 candidates += 1
             }
@@ -503,8 +509,9 @@ export function removeCoresAchievableCountForPay(
             }
         }
         if (takesNexusCandidates(from, filter)) {
+            const nf = nexusFilterFor(from, filter)
             for (const n of player.field.nexuses) {
-                if (!matchesTarget(state, pid, n, filter, self?.instanceId)) continue
+                if (!matchesTarget(state, pid, n, nf, self?.instanceId)) continue
                 if (!canTakeCoresFrom(state, pid, n, owner, srcColors, srcType)) continue
                 perInst.push(toVoidOrLife ? normalCoresOn(player, n) : n.cores)
             }
@@ -601,7 +608,7 @@ const resolveAllTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         if (takesNexusCandidates(from, filter) && !hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)) {
             for (const n of state.players[pid].field.nexuses) {
                 if (n.cores <= 0) continue
-                if (!matchesTarget(state, pid, n, filter, self?.instanceId)) continue
+                if (!matchesTarget(state, pid, n, nexusFilterFor(from, filter), self?.instanceId)) continue
                 if (!canTakeCoresFrom(state, pid, n, owner, srcColors, srcType)) continue
                 list.push({ pid, inst: n })
             }
@@ -690,7 +697,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
             if (wantsNexus && !hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)) {
                 for (const n of state.players[pid].field.nexuses) {
                     if (excludeIds.includes(n.instanceId)) continue
-                    if (!matchesTarget(state, pid, n, filter, self?.instanceId)) continue
+                    if (!matchesTarget(state, pid, n, nexusFilterFor(from, filter), self?.instanceId)) continue
                     if (!canTakeCoresFrom(state, pid, n, owner, srcColors, srcType)) continue
                     list.push({ pid, inst: n })
                 }
@@ -907,10 +914,10 @@ function spreadCandidatesFor(
                     out.push({ pid, kind: "spirit", inst: s })
                 }
             }
-            if ((zone === "nexus" || zone === "field") && nexusIsRemoveCoresCandidate(filter)) {
+            if (zone === "nexus" || (zone === "field" && nexusIsRemoveCoresCandidate(filter))) {
                 for (const n of player.field.nexuses) {
                     if (removableCoresAt(state, pid, { kind: "instance", inst: n }, to) <= 0) continue
-                    if (!matchesTarget(state, pid, n, filter, self?.instanceId)) continue
+                    if (!matchesTarget(state, pid, n, nexusFilterFor(from, filter), self?.instanceId)) continue
                     if (!canTakeCoresFrom(state, pid, n, owner, srcColors, srcType)) continue
                     out.push({ pid, kind: "nexus", inst: n })
                 }
