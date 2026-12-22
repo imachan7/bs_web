@@ -83,6 +83,16 @@ const RULES: VerbRule[] = [
             return { action: { type: "refresh", target: "self" } }
         },
     },
+    {
+        id: "verb.endAttackStep",
+        source:
+            "開発用の弾（SD06-016・SD10-015・SD11-014 の 3件中3件）＋BS35〜39（BS35-095・BS38-073）の機械集計：「このバトルが終了したとき、アタックステップを終了する。」はすべて {type:\"endAttackStepAfterBattle\"} 1通り",
+        example: { cardId: "SD06-016", text: "このバトルが終了したとき、アタックステップを終了する。" },
+        match(clause) {
+            if (clause !== "このバトルが終了したとき、アタックステップを終了する。") return null
+            return { action: { type: "endAttackStepAfterBattle" } }
+        },
+    },
 ]
 
 export const EXHAUST_REFRESH_RULES: VerbRule[] = RULES

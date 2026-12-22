@@ -173,7 +173,7 @@ const RULES: VerbRule[] = [
                 form = "perSpirit"
                 count = Number(m[1])
                 to = trash ? "trash" : "reserve"
-            } else if ((m = rest.match(/^のコア(\d+)個を、?相手の(?:リザーブ|トラッシュ)に置く。$/))) {
+            } else if ((m = rest.match(/^のコア(\d+)個を、?(?:相手の)?(?:リザーブ|トラッシュ)に置く。$/))) {
                 // 「相手のスピリットのコア1個を」（個体を数えない。BS10-020・BS15-013 の 2件とも target:"spread"）。
                 // 「相手のスピリット1体のコアN個を」（個体を数え、につきが無い形。BS02-021・BS10-066・BS36-014・BS37-013）は single
                 form = t?.count !== undefined && !prefix.amount?.countCounter ? "single" : "spread"

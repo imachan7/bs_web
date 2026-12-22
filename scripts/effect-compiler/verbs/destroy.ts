@@ -19,6 +19,13 @@ const RULES: VerbRule[] = [
         match(clause, ctx) {
             const prefix = readPrefix(clause, ctx)
             if (!prefix) return null
+            // BP合計Nまで、相手のスピリット(/アルティメット)を好きなだけ破壊する（BS35-011 等）
+            const bm = prefix.rest.match(/^BP合計(\d+)まで、相手のスピリット(\/アルティメット)?を好きなだけ破壊(?:する|できる)。$/)
+            if (bm) {
+                const action: EffectAction = { type: "destroy", count: "any", budget: { by: "bp", amount: Number(bm[1]) } }
+                if (bm[2]) action.filter = { kinds: ["spirit", "ultimate"] }
+                return { action }
+            }
             const t = prefix.target
             if (!t) return null // 対象の書かれていない破壊（「すべてを破壊する」など）は開発用の弾に1節の実例が無い
             if (t.ref !== undefined) return null // 「その」の解決は lower の役目（ここでは action にできない）

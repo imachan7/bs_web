@@ -62,7 +62,8 @@ function compileVerbBlock(
     const cont = continuousForBlock(block, body, whileCombinedVal === "left" || whileCombinedVal === "right")
     if (cont !== null) {
         const entryEffect: Record<string, unknown> = { ...cont.effect }
-        if (cont.rule.takesLevels) entryEffect.levels = block.levels
+        if (cont.rule.takesLevels === true) entryEffect.levels = block.levels
+        else if (cont.rule.takesLevels === "null") entryEffect.levels = null
         if (whileCombinedVal) entryEffect.whileCombined = whileCombinedVal
         return {
             entries: [

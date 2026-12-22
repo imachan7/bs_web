@@ -10,6 +10,22 @@ export type NormalizeRule = {
     apply: (effect: Record<string, unknown>) => void
 }
 
+// 入れ子になったアクション（sequence / if / pay）も同じハンドラで実行されるため再帰的に辿る
+function walkActions(a: unknown, fn: (obj: Record<string, unknown>) => void): void {
+    if (!a || typeof a !== "object") return
+    const obj = a as Record<string, unknown>
+    fn(obj)
+    if (obj.type === "sequence" && Array.isArray(obj.actions)) {
+        for (const sub of obj.actions) walkActions(sub, fn)
+    } else if (obj.type === "if") {
+        walkActions(obj.then, fn)
+        walkActions(obj.else, fn)
+    } else if (obj.type === "pay") {
+        walkActions(obj.cost, fn)
+        walkActions(obj.then, fn)
+    }
+}
+
 // 各規則の evidence はすべて 2026-11 時点のハンドラの行。ハンドラが既定値を読む形を変えたら
 // この表も追従する（読まなくなった規則はここから消す）
 export const NORMALIZE_RULES: NormalizeRule[] = [
@@ -58,8 +74,9 @@ export const NORMALIZE_RULES: NormalizeRule[] = [
         what: "アクション treatOwnNexusesAsSpiritsThisTurn の minCores:1 は省略に等しい",
         evidence: "server/src/logic/actions/grant.ts:499 `const minCores = action.minCores ?? 1`",
         apply: (e) => {
-            const action = e.action as Record<string, unknown> | undefined
-            if (action?.type === "treatOwnNexusesAsSpiritsThisTurn" && action.minCores === 1) delete action.minCores
+            walkActions(e.action, (action) => {
+                if (action.type === "treatOwnNexusesAsSpiritsThisTurn" && action.minCores === 1) delete action.minCores
+            })
         },
     },
     {
@@ -67,8 +84,9 @@ export const NORMALIZE_RULES: NormalizeRule[] = [
         what: "アクション refresh の count:1 は省略に等しい",
         evidence: "server/src/logic/actions/exhaustRefresh.ts:685 `const count = action.count ?? 1`",
         apply: (e) => {
-            const action = e.action as Record<string, unknown> | undefined
-            if (action?.type === "refresh" && action.count === 1) delete action.count
+            walkActions(e.action, (action) => {
+                if (action.type === "refresh" && action.count === 1) delete action.count
+            })
         },
     },
     {
@@ -76,8 +94,9 @@ export const NORMALIZE_RULES: NormalizeRule[] = [
         what: "アクション return の to:\"deckTop\"/\"deckBottom\" の count:1 は省略に等しい（手札に戻す方は count 必須のため対象外）",
         evidence: "server/src/logic/actions/bounce.ts:732 `const count = action.count ?? 1`（returnToDeck。deckTop・deckBottom の両方）・:418 `(action.count ?? 1)`（bounceNexusOnly）",
         apply: (e) => {
-            const action = e.action as Record<string, unknown> | undefined
-            if (action?.type === "return" && (action.to === "deckTop" || action.to === "deckBottom") && action.count === 1) delete action.count
+            walkActions(e.action, (action) => {
+                if (action.type === "return" && (action.to === "deckTop" || action.to === "deckBottom") && action.count === 1) delete action.count
+            })
         },
     },
     {
@@ -85,11 +104,12 @@ export const NORMALIZE_RULES: NormalizeRule[] = [
         what: "アクション removeCores の side:\\\"opponent\\\"・from:[\\\"spirit\\\"]・to:\\\"reserve\\\" は省略に等しい",
         evidence: "server/src/logic/actions/removeCores.ts:212 `pidsFor(action.side ?? \\\"opponent\\\", …)`・:294 `action.from ?? [\\\"spirit\\\"]`・:249 `action.to ?? \\\"reserve\\\"`（他の経路でも同じ既定値：:305・:368・:379・:625・:631）",
         apply: (e) => {
-            const action = e.action as Record<string, unknown> | undefined
-            if (action?.type !== "removeCores") return
-            if (action.side === "opponent") delete action.side
-            if (JSON.stringify(action.from) === JSON.stringify(["spirit"])) delete action.from
-            if (action.to === "reserve") delete action.to
+            walkActions(e.action, (action) => {
+                if (action.type !== "removeCores") return
+                if (action.side === "opponent") delete action.side
+                if (JSON.stringify(action.from) === JSON.stringify(["spirit"])) delete action.from
+                if (action.to === "reserve") delete action.to
+            })
         },
     },
     {
@@ -97,8 +117,9 @@ export const NORMALIZE_RULES: NormalizeRule[] = [
         what: "アクション placeCores の target:\\\"one\\\" は省略に等しい",
         evidence: "server/src/logic/actions/placeCores.ts:297-299（target が \\\"self\\\"/\\\"all\\\" 以外のときの既定の分岐。コメント「\\\"one\\\"（既定）」と `const picks = action.targets ?? 1`）",
         apply: (e) => {
-            const action = e.action as Record<string, unknown> | undefined
-            if (action?.type === "placeCores" && action.target === "one") delete action.target
+            walkActions(e.action, (action) => {
+                if (action.type === "placeCores" && action.target === "one") delete action.target
+            })
         },
     },
     {
@@ -106,15 +127,9 @@ export const NORMALIZE_RULES: NormalizeRule[] = [
         what: "アクション timedEffect の count:1 は省略に等しい",
         evidence: "server/src/logic/actions/timedEffect.ts:1273 `(action.count ?? 1)`・:866 `typeof action.count === \\\"number\\\" ? action.count : 1`（count:1 と省略は同じ1体分として読む）",
         apply: (e) => {
-            const normAction = (a: unknown): void => {
-                if (!a || typeof a !== "object") return
-                const obj = a as Record<string, unknown>
-                if (obj.type === "timedEffect" && obj.count === 1) delete obj.count
-                if (obj.type === "sequence" && Array.isArray(obj.actions)) {
-                    for (const sub of obj.actions) normAction(sub)
-                }
-            }
-            normAction(e.action)
+            walkActions(e.action, (action) => {
+                if (action.type === "timedEffect" && action.count === 1) delete action.count
+            })
         },
     },
     {
@@ -122,8 +137,9 @@ export const NORMALIZE_RULES: NormalizeRule[] = [
         what: "アクション bpMinus の count:1 は省略に等しい",
         evidence: "server/src/logic/actions/buff.ts:82 `(action.count ?? 1)`（count:1 と省略は同じ1体分として読む）",
         apply: (e) => {
-            const action = e.action as Record<string, unknown> | undefined
-            if (action?.type === "bpMinus" && action.count === 1) delete action.count
+            walkActions(e.action, (action) => {
+                if (action.type === "bpMinus" && action.count === 1) delete action.count
+            })
         },
     },
     {
@@ -131,12 +147,13 @@ export const NORMALIZE_RULES: NormalizeRule[] = [
         what: "アクション removeCores の target:\"one\"・（1体指定のときの）targets:1 は省略に等しい",
         evidence: "server/src/logic/actions/removeCores.ts:405-409 defaultTarget（from が spirit/field/nexus を含むとき既定は \"one\"）・:760 `const picks = action.targets ?? 1`",
         apply: (e) => {
-            const action = e.action as Record<string, unknown> | undefined
-            if (action?.type !== "removeCores") return
-            const from = (action.from as string[] | undefined) ?? ["spirit"]
-            const hasUnit = from.includes("spirit") || from.includes("field") || from.includes("nexus")
-            if (hasUnit && action.target === "one") delete action.target
-            if (hasUnit && action.target === undefined && action.targets === 1) delete action.targets
+            walkActions(e.action, (action) => {
+                if (action.type !== "removeCores") return
+                const from = (action.from as string[] | undefined) ?? ["spirit"]
+                const hasUnit = from.includes("spirit") || from.includes("field") || from.includes("nexus")
+                if (hasUnit && action.target === "one") delete action.target
+                if (hasUnit && action.target === undefined && action.targets === 1) delete action.targets
+            })
         },
     },
     {
@@ -144,9 +161,10 @@ export const NORMALIZE_RULES: NormalizeRule[] = [
         what: "moveCards の pick.color の1要素配列は文字列と同じ意味",
         evidence: "server/src/logic/actions/revealAction.ts:120 `Array.isArray(pick.color) ? pick.color : [pick.color]`",
         apply: (e) => {
-            const action = e.action as Record<string, unknown> | undefined
-            const pick = action?.pick as Record<string, unknown> | undefined
-            if (pick && Array.isArray(pick.color) && pick.color.length === 1) pick.color = pick.color[0]
+            walkActions(e.action, (action) => {
+                const pick = action.pick as Record<string, unknown> | undefined
+                if (pick && Array.isArray(pick.color) && pick.color.length === 1) pick.color = pick.color[0]
+            })
         },
     },
     {
@@ -154,8 +172,9 @@ export const NORMALIZE_RULES: NormalizeRule[] = [
         what: "アクション return の to:\\\"deckTop\\\"・nexus:\\\"only\\\" の count:1 は省略に等しい",
         evidence: "server/src/logic/actions/bounce.ts:418（ネクサス戻しのハンドラ。`for (let i = action.bounceProgress ?? 0; i < (action.count ?? 1); i++)`）",
         apply: (e) => {
-            const action = e.action as Record<string, unknown> | undefined
-            if (action?.type === "return" && action.to === "deckTop" && action.nexus === "only" && action.count === 1) delete action.count
+            walkActions(e.action, (action) => {
+                if (action.type === "return" && action.to === "deckTop" && action.nexus === "only" && action.count === 1) delete action.count
+            })
         },
     },
     {
@@ -163,8 +182,17 @@ export const NORMALIZE_RULES: NormalizeRule[] = [
         what: "アクション destroy の all:true のとき count:0 と count:1 は同じ意味（ハンドラは all のとき count を読まない）",
         evidence: "server/src/logic/actions/destroy.ts:170-172（`if (action.all) { destroyAllTargets(ctx, action); return }` と count を読む前に委譲）・:744-746（「all指定時はcountを無視」。destroyAllTargets は count を読まない）",
         apply: (e) => {
-            const action = e.action as Record<string, unknown> | undefined
-            if (action?.type === "destroy" && action.all === true && (action.count === 0 || action.count === 1)) delete action.count
+            walkActions(e.action, (action) => {
+                if (action.type === "destroy" && action.all === true && (action.count === 0 || action.count === 1)) delete action.count
+            })
+        },
+    },
+    {
+        id: "symboladdgrant-count-1",
+        what: "kind:\"symbolAddGrant\" の count:1 は省略に等しい",
+        evidence: "server/src/logic/state/continuous.ts:949 `(effect.count ?? 1)`",
+        apply: (e) => {
+            if (e.kind === "symbolAddGrant" && e.count === 1) delete e.count
         },
     },
     {

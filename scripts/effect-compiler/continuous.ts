@@ -19,7 +19,7 @@ export type ContinuousRule = {
     source: string // 出典＝手書きデータの機械集計の件数
     example: { cardId: string; text: string } // この規則で読める実在の本文（開発用の弾）
     headers: { timing: Block["timing"]; heading: string | null; whileCombined: boolean }[]
-    takesLevels: boolean // true なら見出しの Lv を levels に入れる（無ければ読めない）
+    takesLevels: boolean | "null" // true なら見出しの Lv を levels に入れる（無ければ読めない）。"null" は Lv 無しに限り levels:null、false は Lv 無しに限り levels を付けない
     body: RegExp // 本文全体（頭末の改行を除く）に当たる正規表現
     outer: (m: RegExpExecArray, block: Block) => Record<string, unknown> | null // 手書きデータの欄の形そのまま（levels は含めない）。null はこの規則が当たらないこと
 }
@@ -173,9 +173,12 @@ export const CONTINUOUS_RULES: ContinuousRule[] = [
     {
         id: "continuous.auraSelfBpWhileCombined",
         source:
-            "BS35〜39 の機械集計（BS36-011）：【合体時】Lv で本文が「このスピリットをBP+Nする。」は {kind:\"aura\", aura:{type:\"bp\", target:\"self\", amount:N}}＋whileCombined 1通り",
+            "BS35〜39 の機械集計（BS36-011・BS35-036・BS37-025）：Lv だけ／【合体時】Lv で本文が「このスピリットをBP+Nする。」は {kind:\"aura\", aura:{type:\"bp\", target:\"self\", amount:N}} 1通り",
         example: { cardId: "BS36-011", text: "このスピリットをBP+3000する。" },
-        headers: [{ timing: null, heading: null, whileCombined: true }],
+        headers: [
+            { timing: null, heading: null, whileCombined: false },
+            { timing: null, heading: null, whileCombined: true },
+        ],
         takesLevels: true,
         body: /^このスピリットをBP\+(\d+)する。$/,
         outer: (m) => ({ kind: "aura", aura: { type: "bp", target: "self", amount: Number(m[1]) } }),
@@ -236,6 +239,124 @@ export const CONTINUOUS_RULES: ContinuousRule[] = [
         body: /^このスピリットはアタックできない。$/,
         outer: () => ({ kind: "constraint", constraint: { type: "cantAttack" } }),
     },
+    {
+        id: "continuous.selfImmuneOpponent",
+        source:
+            "BS35〜39 の機械集計（BS35-XX01・BS35-X04・BS36-XX01・BS36-XX02 等 7件中7件）：Lv だけ／期間見出しで「このスピリットは相手の効果を受けない。」は {kind:\"constraint\", constraint:{type:\"immuneToEffects\", from:\"opponent\", against:[\"spirit\",\"brave\",\"magic\",\"nexus\",\"burst\",\"ultimate\"]}}（期間見出し時は phaseTurn/turn 追加）の1通り",
+        example: { cardId: "BS35-XX01", text: "このスピリットは相手の効果を受けない。" },
+        headers: periodHeaders(["自分のアタックステップ", "相手のアタックステップ", "お互いのアタックステップ", "相手のターン", "自分のターン"], true),
+        takesLevels: true,
+        body: /^このスピリットは相手の効果を受けない。$/,
+        outer: (_m, block) => {
+            const out: Record<string, unknown> = {
+                kind: "constraint",
+                constraint: {
+                    type: "immuneToEffects",
+                    from: "opponent",
+                    against: ["spirit", "brave", "magic", "nexus", "burst", "ultimate"],
+                },
+            }
+            if (block.heading !== null) {
+                const period = periodHeadingFor(block.heading)
+                if (period === null) return null
+                if (period.aura.phaseTurn !== undefined) out.phaseTurn = period.aura.phaseTurn
+                else out.turn = period.aura.turn
+            }
+            return out
+        },
+    },
+    {
+        id: "continuous.addSymbolSelf",
+        source:
+            "BS35〜39 の機械集計（BS35-039・BS37-037・BS38-RV002・BS39-001 の 4件中4件）：Lv だけ／期間見出しで「このスピリットに〇のシンボルNつを追加する。」は {kind:\"symbolAddGrant\", target:\"self\", color, count}（期間見出し時は phaseTurn 追加）の1通り",
+        example: { cardId: "BS39-001", text: "このスピリットに白のシンボル1つを追加する。" },
+        headers: periodHeaders(["自分のメインステップ", "自分のアタックステップ", "相手のアタックステップ", "お互いのアタックステップ", "相手のターン", "自分のターン"], true),
+        takesLevels: true,
+        body: /^このスピリットに(赤|紫|緑|白|黄|青)のシンボル(\d+)つを追加する。$/,
+        outer: (m, block) => {
+            const out: Record<string, unknown> = {
+                kind: "symbolAddGrant",
+                target: "self",
+                color: COLOR_WORDS[m[1]!]!,
+                count: Number(m[2]),
+            }
+            if (block.heading === "自分のメインステップ") {
+                out.phaseTurn = { phase: "main", turn: "own" }
+            } else if (block.heading !== null) {
+                const period = periodHeadingFor(block.heading)
+                if (period === null) return null
+                if (period.aura.phaseTurn !== undefined) out.phaseTurn = period.aura.phaseTurn
+                else out.phaseTurn = { turn: period.aura.turn }
+            }
+            return out
+        },
+    },
+    {
+        id: "continuous.canBlockWhileRested",
+        source:
+            "開発用（SD11-004・BS21-030・SD20-004）＋BS35〜39（BS35-036・BS37-046）の機械集計：Lv だけ／『相手のアタックステップ』で「このスピリットは疲労状態でブロックできる。」は {kind:\"constraint\", constraint:{type:\"canBlockWhileRested\"}}（『相手のアタックステップ』は phaseTurn 追加）の1通り",
+        example: { cardId: "SD11-004", text: "このスピリットは疲労状態でブロックできる。" },
+        headers: [
+            { timing: null, heading: null, whileCombined: false },
+            { timing: null, heading: "相手のアタックステップ", whileCombined: false },
+        ],
+        takesLevels: true,
+        body: /^このスピリットは疲労状態でブロックできる。$/,
+        outer: (_m, block) => {
+            const out: Record<string, unknown> = { kind: "constraint", constraint: { type: "canBlockWhileRested" } }
+            if (block.heading === "相手のアタックステップ") out.phaseTurn = { phase: "attack", turn: "opponent" }
+            return out
+        },
+    },
+    {
+        id: "continuous.ignoreBraveCondition",
+        source:
+            "開発用（BS13-X05）＋BS35〜39（BS38-X05・BS39-RV014）の機械集計：Lv だけで「このスピリットは、合体条件を無視して合体できる。」は {kind:\"constraint\", constraint:{type:\"ignoreBraveCondition\"}} 1通り",
+        example: { cardId: "BS13-X05", text: "このスピリットは、合体条件を無視して合体できる。" },
+        headers: [{ timing: null, heading: null, whileCombined: false }],
+        takesLevels: true,
+        body: /^このスピリットは、?合体条件を無視して合体できる。$/,
+        outer: () => ({ kind: "constraint", constraint: { type: "ignoreBraveCondition" } }),
+    },
+    {
+        id: "continuous.tegamotoSymbolAsField",
+        source:
+            "BS35〜39 の機械集計（BS37-061・BS39-RV021 の 2件中2件）：見出し無しで「自分の手元にあるこのスピリットカードのシンボルは、フィールドにあるものとしても扱う。」は {kind:\"tegamotoSymbolAsField\"} 1通り",
+        example: { cardId: "BS37-061", text: "自分の手元にあるこのスピリットカードのシンボルは、フィールドにあるものとしても扱う。" },
+        headers: [{ timing: null, heading: null, whileCombined: false }],
+        takesLevels: false,
+        body: /^自分の手元にあるこのスピリットカードのシンボルは、フィールドにあるものとしても扱う。$/,
+        outer: () => ({ kind: "tegamotoSymbolAsField" }),
+    },
+    {
+        id: "continuous.canDirectAttackSelf",
+        source:
+            "開発用（BS14-X01）＋BS35〜39（BS39-RV001 等 6件）の機械集計：Lv『このスピリットのアタック時』で「相手のスピリット(/アルティメット)1体を指定してアタックできる。」は {kind:\"constraint\", constraint:{type:\"canDirectAttack\", targetFilter:\"any\"}}（アルティメット含むときは includeUltimate:true）1通り",
+        example: { cardId: "BS14-X01", text: "相手のスピリット1体を指定してアタックできる。" },
+        headers: [
+            { timing: null, heading: "このスピリットのアタック時", whileCombined: false },
+            { timing: null, heading: "このスピリットのアタック時", whileCombined: true },
+        ],
+        takesLevels: true,
+        body: /^相手のスピリット(\/アルティメット)?1体を指定してアタックできる。$/,
+        outer: (m) => ({
+            kind: "constraint",
+            constraint: m[1] ? { type: "canDirectAttack", targetFilter: "any", includeUltimate: true } : { type: "canDirectAttack", targetFilter: "any" },
+        }),
+    },
+    {
+        id: "continuous.canDirectAttackSelfCombinedNullLv",
+        source:
+            "開発用（SD17-X02）の機械集計：【合体時】『このスピリットのアタック時』（Lv無し）で「相手のスピリット(/アルティメット)1体を指定してアタックできる。」は {kind:\"constraint\", levels:null, whileCombined:true, constraint:{type:\"canDirectAttack\", targetFilter:\"any\"}} 1通り",
+        example: { cardId: "SD17-X02", text: "相手のスピリット1体を指定してアタックできる。" },
+        headers: [{ timing: null, heading: "このスピリットのアタック時", whileCombined: true }],
+        takesLevels: "null",
+        body: /^相手のスピリット(\/アルティメット)?1体を指定してアタックできる。$/,
+        outer: (m) => ({
+            kind: "constraint",
+            constraint: m[1] ? { type: "canDirectAttack", targetFilter: "any", includeUltimate: true } : { type: "canDirectAttack", targetFilter: "any" },
+        }),
+    },
 ]
 
 // ブロックの本文から常在の効果の規則を決める。規則が2つ当たったら・Lv が必要なのに無ければ
@@ -251,7 +372,8 @@ export function continuousForBlock(
             r.headers.some((h) => h.timing === block.timing && h.heading === block.heading && h.whileCombined === block.whileCombined) &&
             r.body.test(body),
     ).flatMap((r) => {
-        if (r.takesLevels && block.levels === null && !(isSideCombined && r.id === "continuous.auraSelfBattleBp")) return []
+        if (r.takesLevels === true && block.levels === null && !(isSideCombined && r.id === "continuous.auraSelfBattleBp")) return []
+        if ((r.takesLevels === false || r.takesLevels === "null") && block.levels !== null) return []
         const m = r.body.exec(body)
         if (m === null) return []
         const outer = r.outer(m, block)

@@ -595,7 +595,7 @@ export function kindForBlock(block: Block, body?: string, isSideCombined = false
         }
         if (r.sideCombinedOnly && !isSideCombined) return false
         if (r.takesLevels === true && block.levels === null) return false
-        if (r.takesLevels === "null" && block.levels !== null) return false
+        if ((r.takesLevels === false || r.takesLevels === "null") && block.levels !== null) return false
         // 本文を見ない呼び出し（従来の表テスト）では、本文の頭が必要な規則は当たったことに
         // せず、本文の頭で除外する規則は除外しない（見出しだけの従来の挙動）
         if (r.bodyPrefix && (body === undefined || !r.bodyPrefix.test(body))) return false
