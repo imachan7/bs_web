@@ -49,6 +49,7 @@ export interface BoardPlayer {
     // バーストをセットしているか（docs/design/BURST.md）。**公開情報**（伏せてあるか否かは両者に見える）。
     // カードの中身（PlayerState.burst / PlayerView.burst）は隠匿情報のためここには置かない
     burstSet: boolean
+    burstSetThisTurn?: boolean
     onceByNameUsed?: Record<string, number>
     onceByNameUsedCount?: Record<string, { turn: number; count: number }>
     payAssistUsedThisTurn?: string[] // payAssistByExhaust の oncePerTurn の消費記録（発生源の instanceId）
@@ -87,6 +88,7 @@ export interface Board {
     magicEffectsUsedByName?: Partial<Record<PlayerId, string[]>> // このターンに使ったマジック効果の "カード名|timing"（使用済みは公開情報）
     coreGainCountThisTurn?: Record<PlayerId, number> // coreGainCap の累計（置いたコア数は公開の出来事から数えられる）
     spiritVanishedThisTurn?: Partial<Record<PlayerId, true>> // symbolWhenSummoning.opponentSpiritVanishedThisTurn をクライアントの軽減計算も読む
+    handUseDenials?: Record<string, string> // 手札・手元の使い方ごとの、コア支払い以外の使用不可理由（viewFor が本人にだけ載せる）
     players: Record<PlayerId, BoardPlayer>
 }
 

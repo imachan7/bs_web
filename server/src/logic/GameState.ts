@@ -8,6 +8,7 @@ import { costRemovalAllowedOn, costSpendableOn } from "./coreGate"
 import { summonConditionIgnoreNeedsSoulCore, summonConditionMet } from "./summonGate"
 import { validateEndTurn } from "./RuleValidator"
 import { trashSummonableIndices } from "./trashSummon"
+import { computeHandUseDenials } from "./handUseDenials"
 import { noteInstance } from "../../../shared/coverage"
 import { deckCopyLimit, MAX_COPIES } from "../../../shared/deckLimit"
 import type {
@@ -1296,19 +1297,17 @@ export function viewFor(state: GameState, viewer: PlayerId): GameView {
         ...((() => {
             const sc = state.players[viewer].soulCore
             const soulPayable = sc !== null && sc.zone !== "trash" && sc.zone !== "removed"
-            const unmet: string[] = []
             const reqSoul: string[] = []
             for (const id of state.players[viewer].hand) {
                 const c = getCard(id)
                 if (c.summonCondition === undefined || summonConditionMet(state, viewer, c)) continue
                 if (soulPayable && summonConditionIgnoreNeedsSoulCore(state, viewer, c, "hand", true)) {
                     reqSoul.push(id)
-                } else {
-                    unmet.push(id)
                 }
             }
+            const denials = computeHandUseDenials(state, viewer)
             return {
-                ...(unmet.length > 0 ? { summonConditionUnmet: unmet } : {}),
+                ...(denials !== undefined ? { handUseDenials: denials } : {}),
                 ...(reqSoul.length > 0 ? { summonConditionRequiresSoulCore: reqSoul } : {}),
             }
         })()),

@@ -3,7 +3,7 @@ import { handToggleTarget, markSelected } from "../handToggleChoice"
 import type { GameView } from "../../../server/src/type"
 import { CARD_TYPE_LABELS, COLOR_LABELS } from "../../../data/constants"
 import { attachCardArt, preserveImages } from "../cardArt"
-import { burstSetCoresRequired } from "../../../shared/rules"
+import { setBurstDenial } from "../../../shared/rules/setBurst"
 import { handUsageOptions, tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { minLevelCores } from "../../../shared/rules/activation"
 import { payableFieldCores, payingAltPay } from "./paying"
@@ -75,7 +75,6 @@ export function handCardEl(
         const usageOpts = isHand
             ? handUsageOptions(view, view.you, index, {
                   fieldCores,
-                  summonConditionUnmet: view.summonConditionUnmet?.includes(cardId) === true,
                   pendingChoice: !!view.pendingChoice,
               })
             : tegamotoUsageOptions(view, view.you, index, {
@@ -247,20 +246,13 @@ export function handCardEl(
         // 通常のカード種別ごとの使い方（召喚・配置・使用）とは別枠の操作なので、
         // カード本体のクリックとは独立したバッジボタンとして重ねる
         if (isHand && m.effects.some((e) => e.kind === "burst")) {
-            const burstSetThisTurn = view.players[view.you].burstSetThisTurn
-            // BS16-067氷聖女の塔Lv2：相手の効果でリザーブのコアが足りなければセットできない
-            const burstCoresRequired = burstSetCoresRequired(view, view.you)
-            const burstCoresShort = burstCoresRequired > 0 && view.players[view.you].reserve < burstCoresRequired
-            const canSetBurst = myMainFree && !view.pendingChoice && !burstSetThisTurn && !burstCoresShort
+            const denial = view.pendingChoice ? "選択待ち中です" : setBurstDenial(view, view.you, index)
+            const canSetBurst = denial === null
             const badge = document.createElement("button")
             badge.className = "burst-set-badge" + (canSetBurst ? "" : " disabled")
             badge.dataset.burstSet = String(index)
             badge.textContent = "バーストセット"
-            badge.title = burstSetThisTurn
-                ? "このターンはすでにバーストをセットしています"
-                : burstCoresShort
-                  ? `相手の効果により、セットにはリザーブのコアが${burstCoresRequired}個必要です`
-                  : "バーストエリアに伏せてセットする"
+            badge.title = denial ?? "バーストエリアに伏せてセットする"
             badge.disabled = !canSetBurst
             el.appendChild(badge)
         }
