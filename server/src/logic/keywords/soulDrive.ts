@@ -77,9 +77,11 @@ function eligibleSoulDrives(
     usedColors: Color[] = [],
     excludeInstanceId?: string,
     ignoreColors = false,
+    nameIs?: string,
 ): SoulDriveCandidate[] {
     const out: SoulDriveCandidate[] = []
     for (const inst of state.players[owner].field.ultimates) {
+        if (nameIs !== undefined && !cardNameIs(inst, nameIs)) continue
         if (excludeNames?.some((name) => cardNameIs(inst, name))) continue
         if (excludeInstanceId !== undefined && inst.instanceId === excludeInstanceId) continue
         const colors = instColors(inst).filter((c) => SIX_COLORS.includes(c))
@@ -105,7 +107,7 @@ export function fireSoulDrivesHasCandidate(
     self?: CardInstance | null,
 ): boolean {
     if (action.mode === "pick") {
-        return eligibleSoulDrives(state, owner, undefined, [], action.includeSelf ? undefined : self?.instanceId, true).length > 0
+        return eligibleSoulDrives(state, owner, undefined, [], action.includeSelf ? undefined : self?.instanceId, true, action.nameIs).length > 0
     }
     return eligibleSoulDrives(state, owner, action.excludeNames, action.usedColors).length > 0
 }
@@ -114,7 +116,7 @@ const fireSoulDrivesHandler: ActionHandler<"fireSoulDrives"> = (ctx, action) => 
     const { state, owner, self, sourceName, srcColors, srcType } = ctx
     const usedColors = action.mode === "eachColor" ? action.usedColors ?? [] : []
     const candidates = action.mode === "pick"
-        ? eligibleSoulDrives(state, owner, undefined, [], action.includeSelf ? undefined : self?.instanceId, true)
+        ? eligibleSoulDrives(state, owner, undefined, [], action.includeSelf ? undefined : self?.instanceId, true, action.nameIs)
         : eligibleSoulDrives(state, owner, action.excludeNames, usedColors)
     if (candidates.length === 0) {
         // 選んで発揮させる形で候補が無ければ、その効果は発揮しなかったものとして回数消費を戻せるようにする
@@ -159,6 +161,7 @@ const fireSoulDrivesHandler: ActionHandler<"fireSoulDrives"> = (ctx, action) => 
               mode: "pick",
               count: action.count,
               ...(action.includeSelf ? { includeSelf: true as const } : {}),
+              ...(action.nameIs !== undefined ? { nameIs: action.nameIs } : {}),
               firedCount: (action.firedCount ?? 0) + 1,
           }
         : {

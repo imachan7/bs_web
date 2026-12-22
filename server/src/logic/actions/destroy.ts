@@ -59,7 +59,7 @@ import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
 import { destroyDenial } from "../destroyGate"
 import { soulCoreLeavesField, wouldDeplete } from "../soulCore"
-import { currentRecordScope, lastMovedOf, recordDestroyedCount, recordDestroyedSymbols, recordLeftCombined, recordLeftCost, recordMoved, recordNexusCost } from "../record"
+import { currentRecordScope, lastMovedOf, recordDestroyedCount, recordDestroyedLevel, recordDestroyedSymbols, recordLeftCombined, recordLeftCost, recordMoved, recordNexusCost } from "../record"
 
 // このファイルの候補集めはすべて「破壊する対象」。破壊待機状態のスピリットはそこからさらに破壊されない（TIMING_CHART §1.5）ので外す
 const pickEnemyCandidates: typeof pickEnemyCandidatesIncludingPending = (state, targetPid, maxBp, extraPredicate = () => true, ...rest) =>
@@ -649,6 +649,7 @@ export function destroyTargetList(
         if (batchTargets.length === 0) {
             recordDestroyedCount(state, 0)
             recordDestroyedSymbols(state, 0)
+            recordDestroyedLevel(state, 0)
             log(state, `${sourceName}：対象がいなかった。`)
             return
         }

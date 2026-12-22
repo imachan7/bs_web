@@ -6,6 +6,7 @@ import { summonSurcharge } from "../../../../shared/cost"
 import { getCard, pushSameEffectContinuation } from "../GameState"
 import { millForSummonCost } from "../summonMillCost"
 import { resolveAskedBraveCombineChoice } from "../braveCombineChoice"
+import { resolveAskedSummonConditionExhaustChoice } from "../summonGate"
 import type { EffectAction } from "../../type"
 
 const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> = (ctx, action) => {
@@ -19,9 +20,15 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         action.braveChoice === "asked" && zoneCard !== undefined
             ? resolveAskedBraveCombineChoice(state, owner, zoneCard, ctx.targetInstanceId)
             : action.braveChoice
+    // 召喚条件を疲労で無視する発生源の選択の答え（SD36-005）も同じく運べる形に直す
+    const conditionExhaustChoice =
+        action.conditionExhaustChoice === "asked" && zoneCard !== undefined
+            ? resolveAskedSummonConditionExhaustChoice(state, owner, getCard(zoneCard), action.zone, ctx.targetInstanceId)
+            : action.conditionExhaustChoice
     const opts = {
         surchargeBatch: true as const,
         ...(braveChoice !== undefined ? { braveChoice } : {}),
+        ...(conditionExhaustChoice !== undefined ? { conditionExhaustChoice } : {}),
         ...(action.paidAsIf !== undefined ? { paidAsIf: action.paidAsIf } : {}),
         ...(action.reserveOnly ? { reserveOnly: true as const } : {}),
         ...(action.sourceKeep !== undefined ? { sourceKeep: action.sourceKeep } : {}),

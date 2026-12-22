@@ -600,7 +600,9 @@ export type EffectDefContinuous =
           id: string
           kind: "targetKindsGrant"
           levels: number[] | null
+          whileCombined?: WhileCombined
           turn?: "own" // 省略＝自分のターンの制限なし（BS29-002-2 は Uトリガーのヒット効果の最中に読む）
+          phase?: Phase // 省略＝ステップの制限なし（BS39-006-2）
           kinds: "ultimate"[]
       } & (
           | {
@@ -624,6 +626,7 @@ export type EffectDefContinuous =
           burstOnly?: true // 指定時はバースト効果による召喚（from === "burst"）のときにだけ効く（BS28-066）
           nameIncludes?: string // カード名にこの文字列を含むカードだけ（BS34-002-1）
           requiresSoulCorePayment?: true // 召喚コストの支払いに[ソウルコア]を含めることで条件を無視する（BS34-002-1。Q5624）
+          exhaustSelf?: true // 発生源を疲労させることで条件を無視する（SD36-005。バースト召喚・魂状態は対象外＝Q24211・Q24213。requiresSoulCorePayment とは併用しない）
       }
     | {
           // Q22600・Q22601：召喚条件の判定でだけ自分のアルティメットもスピリットに含めて数え、スピリット対象の他効果には当たらない
@@ -634,6 +637,7 @@ export type EffectDefContinuous =
           familyFilter?: FamilyFilter
           // 指定時は自分のアルティメットでなく、この発生源（ネクサス）自身を「コスト cost の color のスピリット count 体」として数える（BS27-074。Q22623）。ほかにスピリットがいなくてよい。色・コストで絞る召喚条件にだけ当たる
           selfAsSpirits?: { color: Color; cost: number; count: number }
+          selfOnly?: true // 指定時は自分のアルティメット全体でなく、発生源アルティメット自身1体だけをそのままの色・コスト・系統のスピリットとして数える（SD36-002。Q19750。selfAsSpirits とは併用しない）
       }
     | {
           // familyFilter の自分のアルティメットの究極シンボルを color のシンボルとしても扱う（SD28-007）。シンボルの数は変えない
@@ -661,8 +665,9 @@ export type EffectDefContinuous =
           whileAttacking?: true // アタックしている間だけ。宣言前の指定アタックの判定にも効く（colorlessWhenAttacking）。期間の指定が無い「色を無いものとして扱う」
           whileBattling?: true // バトルしている間だけ（アタック側もブロック側も）。whileAttacking とどちらか一方を書く（BS27-071。Q22614・Q22615）
           whileCombined?: WhileCombined
-          target: "self" | "ownSpirits" // ownSpirits＝持ち主のスピリットのうち subjectFilter に合うもの
-          subjectFilter?: ResolvedTargetFilter // 「アタックしている◯◯のスピリット」の◯◯（fieldEvent の subjectFilter と同じ判定）
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS38-015）
+          target: "self" | "ownSpirits" // ownSpirits＝持ち主のスピリット（subjectFilter.kinds 指定時はアルティメットも含める）のうち subjectFilter に合うもの
+          subjectFilter?: ResolvedTargetFilter // 「アタックしている◯◯のスピリット/アルティメット」の◯◯（fieldEvent の subjectFilter と同じ判定）
       }
     | {
           id: string
