@@ -28,7 +28,7 @@ function toDraw(hand: string[], deckTop: string) {
         const opt = pc.options?.[0]
         const err = opt !== undefined
             ? handleAction(s, "p1", { type: "resolveChoice", option: opt })
-            : handleAction(s, "p1", { type: "resolveChoice", handIndex: 0 })
+            : handleAction(s, "p1", { type: "resolveChoice", cardIndex: 0 })
         if (err !== null) break
     }
     assert(s.players.p1.trashCards.includes(YELLOW) && drawn() === 2, `破棄すると、合わせて2枚引く（実際: ${drawn()}）`)
