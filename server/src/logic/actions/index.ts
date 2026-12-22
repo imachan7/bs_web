@@ -71,6 +71,7 @@ import fieldMagic from "../zones/fieldMagic"
 import extraTurn from "../extraTurn"
 import returnAllToDeckBottom from "./returnAllToDeckBottom"
 import moveCoresFromSpirit from "./moveCoresFromSpirit"
+import gainTegamotoImajinSide from "./gainTegamotoImajinSide"
 
 const ACTION_HANDLERS: ActionRegistry = {
     ...battleFlow,
@@ -142,6 +143,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...extraTurn,
     ...returnAllToDeckBottom,
     ...moveCoresFromSpirit,
+    ...gainTegamotoImajinSide,
     resolveSoulCoreTrashedAfterEffect: resolveSoulCoreTrashedAfterEffectHandler,
     handSwapWithFieldInternal: handSwapWithFieldInternalHandler,
     handLifeGuardThenPay: handLifeGuardThenPayHandler,

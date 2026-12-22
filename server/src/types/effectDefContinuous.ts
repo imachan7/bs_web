@@ -783,6 +783,11 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "colorFromTegamotoBraves" // 自分の手元にあるブレイヴカードの色すべてをこのスピリットの色として得る（シンボル色は変えない。Q6294。N4・BS39-X04）
+          levels: number[] | null
+      }
+    | {
+          id: string
           kind: "symbolAddGrant" // 盤面シンボル数に反映（2026-09-04確認）
           // 軽減計算にもライフダメージにも効く。symbolFixがある個体では固定値に追加分を加算する（固定値が勝つ既存規則は変えない）
           keyword?: Keyword // 効果の見出しに付くキーワードのラベル（triggered と同型。【連鎖】を含む継続効果＝Q774）

@@ -439,6 +439,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.levelCostLv1LockContinuous
             delete inst.namesAsContinuous
             delete inst.colorsAsContinuous
+            delete inst.colorOnlyAsContinuous
             delete inst.colorOverrideContinuous
             delete inst.teamsAsContinuous
             delete inst.ultimateSymbolAsContinuous
@@ -510,7 +511,11 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             if (braves.some((b) => !isVanillaCard(getCard(b.cardId)))) {
                 host.hasCombinedBraveEffects = true
             }
-            for (const brave of braves) {
+            const armorBraves = [
+                ...braves,
+                ...player.battleVirtualInstances.filter((b) => b.lentImajinHostId === host.instanceId),
+            ]
+            for (const brave of armorBraves) {
                 // ブレイヴが持つ静的【装甲】もホストへ反映する（hasArmorAgainstはstateを受け取らない
                 // 純粋述語で、ホストのカード自身しか見ないため。BS10フェンリルキャノンType-B）
                 const braveLevel = currentLevel(brave).level
@@ -595,6 +600,26 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     if (!target.teamsAsContinuous) target.teamsAsContinuous = []
                     for (const t of effect.teams) {
                         if (!target.teamsAsContinuous.includes(t)) target.teamsAsContinuous.push(t)
+                    }
+                }
+            }
+        }
+    }
+    // colorFromTegamotoBraves（N4・BS39-X04）は同周回の【超装甲：可変】（colorsFrom:"selfColors"）が
+    // instColors で参照するため、本ループより前に先に積む（シンボル色は変えない＝colorOnlyAsContinuous）
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const player = state.players[pid]
+        for (const source of effectSources(state, pid)) {
+            for (const effect of getCard(source.cardId).effects) {
+                if (effect.kind !== "colorFromTegamotoBraves") continue
+                if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                noteCoverage(effect, "colorFromTegamotoBraves")
+                for (const cid of player.tegamoto) {
+                    const data = getCard(cid)
+                    if (data.type !== "brave") continue
+                    if (!source.colorOnlyAsContinuous) source.colorOnlyAsContinuous = []
+                    for (const c of data.colors) {
+                        if (!source.colorOnlyAsContinuous.includes(c)) source.colorOnlyAsContinuous.push(c)
                     }
                 }
             }
