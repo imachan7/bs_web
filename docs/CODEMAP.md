@@ -585,6 +585,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `opponentFieldColorCount`（fn）：持ち主から見た相手フィールド（スピリット+ネクサス）の色の種類数（重複除く）。
 - `fieldColorCount`（fn）：指定した陣営（side）のフィールドの色の種類数（重複除く）。自分側は side に持ち主を渡す（X13-16 バースト条件：自分のスピリットの色が2色以上）
 - `ownFieldOnlyColor`（fn）：自分のフィールド（スピリット+ネクサス）のカードがすべて指定色1色だけか。
+- `ownFieldOnlySelfAndNamed`（fn）：自分のスピリット/アルティメットが、発生源自身とカード名に nameContains を含むちょうど1体だけか
 - `instTeams`（fn）：個体が所属するチーム（CardData.team の静的な所属＋grantTeams で付与されたもの）。
 - `spiritCountWeight`（fn）：---- スピリットの「数を数える」ときの重み ----
 - `ownTeamAtLeast`（fn）：自分フィールドに指定チーム（CardData.team）所属のスピリットがcount体以上いるか。

@@ -104,6 +104,7 @@ export type EffectDefTrigger =
               | { opponentBurstSet: boolean } // 相手がバーストをセットしている間だけ（false はしていない間）
               | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数
               | { ownFieldOnlyColor: Color; spiritsOnly?: true } // 自分のフィールドが指定色1色だけ
+              | { ownFieldOnlySelfAndNamed: { nameContains: string } } // 自分のスピリット/アルティメットが、発生源自身とカード名に nameContains を含むちょうど1体だけ（LM16-D04-2）
               | "selfWasAttacker" // state.battle.attackerInstanceId と突合
               | { ownAllHaveTeam: string } // 1体以上かつ全員が所属。0体は不成立とする簡略化
               | { ownAllHaveFamily: string }
@@ -302,6 +303,32 @@ export type EffectDefTrigger =
           burstColor: Color | "any"
           keywordActivatedFilter?: never
           zones?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          byOpponentEffectOnly?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
+          reviveDestroyedIfName?: never
+      }
+    | {
+          // 「手札にあるこのカードは、自分の◯◯が（【オンステージ】で）召喚されたとき、コストを支払わずに召喚できる」（LM16-D04・PB16-D03）。
+          // 召喚されたスピリットの絞り込みと召喚の由来は、省略すると意味が変わるので必須にする（問わない由来は "any"）。
+          // 召喚された側のスピリット自身は手札にいないので、自分自身の召喚では誘発しない
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownSpiritSummoned"
+          subjectFilter: ResolvedTargetFilter
+          summonedBy: "any" | "onstage" // 使うカードが出たら値を足す（誤字を型で止める）
+          zones: ("hand" | "trash")[]
+          keywordActivatedFilter?: never
           attackerFilter?: never
           returnAttackerAsCost?: never
           oncePerEvent?: never

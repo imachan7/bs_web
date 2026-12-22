@@ -52,6 +52,7 @@ import {
     opponentFieldColorCount,
     ownAllSpiritsHaveFamily,
     ownAllUltimatesHaveFamily,
+    ownFieldOnlySelfAndNamed,
     ownSymbolColorCount,
     ownTeamAtLeast,
     spiritHasLabeledKeyword,
@@ -349,6 +350,8 @@ function symbolFixConditionMet(
         return soulCoreInZone(state, pid, cond.soulCoreIn)
     } else if ("ownSymbolColorsAtLeast" in cond) {
         return ownSymbolColorCount(player) >= cond.ownSymbolColorsAtLeast
+    } else if ("ownFieldOnlySelfAndNamed" in cond) {
+        return ownFieldOnlySelfAndNamed(state, pid, source, cond.ownFieldOnlySelfAndNamed.nameContains)
     }
     const _exhaustive: never = cond
     return unknownCondition("symbolFix", _exhaustive)
