@@ -102,7 +102,7 @@ export function opponentVanishedByOwnEffectHandItems(
 // 手札のこのカードの freeSummonFromHand（event:"ownSpiritDestroyed"）が誘発するか。
 // 破壊側（removal.ts）と戻る側（returnByOpponentHandItems）で同じ照合を使う
 export type LeftFieldHandCause =
-    | { kind: "destroyed"; byOpponentEffect: boolean; byOpponentSpirit: boolean }
+    | { kind: "destroyed"; byOpponentEffect: boolean; byOpponentSpirit: boolean; byOpponentEffectOnly: boolean }
     | { kind: "returnedByOpponent" }
 
 export function matchesLeftFieldHandCard(
@@ -111,15 +111,21 @@ export function matchesLeftFieldHandCard(
     cardId: string,
     left: CardInstance,
     cause: LeftFieldHandCause,
+    zone: "hand" | "trash" = "hand",
 ): Extract<EffectDef, { kind: "freeSummonFromHand" }> | null {
-    if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) return null
+    if (zoneSpiritEffectsDisabled(state, cardId)) return null
+    if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) return null
+    if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) return null
     const effect = getCard(cardId).effects.find(
         (e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed" && (cause.kind !== "returnedByOpponent" || e.alsoOnReturnByOpponent === true),
     )
     if (!effect || effect.kind !== "freeSummonFromHand") return null
+    const zones = effect.zones ?? ["hand"]
+    if (!zones.includes(zone)) return null
     if (cause.kind === "destroyed") {
         if (effect.byOpponent && !cause.byOpponentEffect) return null
         if (effect.byOpponentSpirit && !cause.byOpponentSpirit) return null
+        if (effect.byOpponentEffectOnly && !cause.byOpponentEffectOnly) return null
     }
     // この kind の filter は色・コストなど静的な軸だけ。self 相対のBP軸はここでは解決しないので除外する
     if (effect.filter) {

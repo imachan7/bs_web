@@ -39,7 +39,7 @@ import { fieldCandidates } from "../../../../shared/rules/targetFilter"
 import { attemptOf, coreCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
 import { redirectReentryId, settleList, settleOne } from "../designation"
-import { recordCores, recordEmptiedSpirits, recordLeftCost, recordMoved, lastEmptiedSpiritsOf, lastVanishedOf, recordVanished, lastTargetsOf, recordTargets } from "../record"
+import { recordCores, recordEmptiedSpirits, recordLeftCost, recordMoved, recordMovedSoulCoreToTrash, lastEmptiedSpiritsOf, lastMovedSoulCoreToTrashOf, lastVanishedOf, recordVanished, lastTargetsOf, recordTargets } from "../record"
 import { canPayLife, lifeCostQuery, lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { lifeSoulInclusionDecision, needsLifeSoulChoice, normalLifeOf, opponentLifeDamageToVoid, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
@@ -179,7 +179,10 @@ function takeFromZone(ctx: ActionCtx, pid: PlayerId, kind: "reserve" | "trash", 
         if (kind === "reserve") player.reserve -= normalTaken
         else player.trashCores -= normalTaken
     }
-    if (takeSoul && moveSoulCore(player, { zone: to as "reserve" | "trash" })) ctx.notifySoulCoreTrashed?.(pid)
+    if (takeSoul && moveSoulCore(player, { zone: to as "reserve" | "trash" })) {
+        if (to === "trash") recordMovedSoulCoreToTrash(state, true)
+        ctx.notifySoulCoreTrashed?.(pid)
+    }
     depositNormalAndLog(state, pid, soulCore !== undefined && "nonSoulTo" in soulCore ? soulCore.nonSoulTo : to, normalTaken, taken, kind === "reserve" ? "リザーブ" : "トラッシュ")
     return taken
 }
@@ -195,7 +198,10 @@ function takeFromNexus(ctx: ActionCtx, pid: PlayerId, nx: CardInstance, amount: 
     const takeSoul = soulCore !== undefined && "exclude" in soulCore ? false : hasSoul && (includeSoul || taken > normal)
     const normalTaken = taken - (takeSoul ? 1 : 0)
     if (normalTaken > 0) nx.cores -= normalTaken
-    if (takeSoul && moveSoulCore(player, { zone: to as "reserve" | "trash" })) ctx.notifySoulCoreTrashed?.(pid)
+    if (takeSoul && moveSoulCore(player, { zone: to as "reserve" | "trash" })) {
+        if (to === "trash") recordMovedSoulCoreToTrash(state, true)
+        ctx.notifySoulCoreTrashed?.(pid)
+    }
     depositNormalAndLog(state, pid, soulCore !== undefined && "nonSoulTo" in soulCore ? soulCore.nonSoulTo : to, normalTaken, taken, `${getCard(nx.cardId).name}（ネクサス）`)
     checkNexusDeplete(state, pid, nx, owner)
     return taken
@@ -332,7 +338,15 @@ function continueWith(ctx: ActionCtx, action: RemoveCoresAction): RemoveCoresAct
         ...action,
         emptiedSoFar: lastEmptiedSpiritsOf(ctx.state),
         vanishedSoFar: lastVanishedOf(ctx.state),
+        ...(lastMovedSoulCoreToTrashOf(ctx.state) ? { movedSoulCoreToTrashSoFar: true as const } : {}),
         ...(action.recordMovedTargets === true ? { movedTargetsSoFar: lastTargetsOf(ctx.state) } : {}),
+    }
+}
+
+function onSoulCoreTrashedOf(ctx: ActionCtx): (pid: PlayerId) => void {
+    return (pid) => {
+        recordMovedSoulCoreToTrash(ctx.state, true)
+        ctx.notifySoulCoreTrashed?.(pid)
     }
 }
 
@@ -374,7 +388,7 @@ function applyToSpirit(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount
     const { state } = ctx
     const cause = coreCauseOf(ctx, scope)
     if (to === "void") return removeCoresToVoid(state, pid, inst, amount, cause, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
-    if (to === "trash") return removeCoresToTrash(state, pid, inst, amount, cause, includeSoul, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, ctx.notifySoulCoreTrashed, soulCore)
+    if (to === "trash") return removeCoresToTrash(state, pid, inst, amount, cause, includeSoul, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, onSoulCoreTrashedOf(ctx), soulCore)
     if (to === "life") {
         // removeCores はリザーブへ置くところまで面倒を見るので、実際に取り除けたぶんだけリザーブからライフへ移す
         const taken = removeCores(state, pid, inst, amount, cause, undefined, true, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
@@ -386,7 +400,7 @@ function applyToSpirit(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount
         }
         return taken
     }
-    return removeCores(state, pid, inst, amount, cause, includeSoul, undefined, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, ctx.notifySoulCoreTrashed, soulCore)
+    return removeCores(state, pid, inst, amount, cause, includeSoul, undefined, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, onSoulCoreTrashedOf(ctx), soulCore)
 }
 
 // side:"both" は removeCoresHandler が dispatchByTarget へ渡す前に own/opponent へ分解済みなので、
@@ -969,7 +983,7 @@ function takeOneFromSpirit(ctx: ActionCtx, pid: PlayerId, sp: CardInstance, to: 
         ? { ...base, actorPid: ctx.opp, sourceColors: taxSource.colors, sourceType: taxSource.type, sourceInstanceId: undefined, sourceCardId: undefined, extraSourceTypes: undefined }
         : base
     if (to === "void") return removeCoresToVoid(state, pid, sp, 1, cause, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
-    if (to === "trash") return removeCoresToTrash(state, pid, sp, 1, cause, includeSoul, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, ctx.notifySoulCoreTrashed, soulCore)
+    if (to === "trash") return removeCoresToTrash(state, pid, sp, 1, cause, includeSoul, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, onSoulCoreTrashedOf(ctx), soulCore)
     if (to === "life") {
         const taken = removeCores(state, pid, sp, 1, cause, undefined, true, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
         if (taken > 0) {
@@ -979,7 +993,7 @@ function takeOneFromSpirit(ctx: ActionCtx, pid: PlayerId, sp: CardInstance, to: 
         }
         return taken
     }
-    return removeCores(state, pid, sp, 1, cause, includeSoul, undefined, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, ctx.notifySoulCoreTrashed, soulCore)
+    return removeCores(state, pid, sp, 1, cause, includeSoul, undefined, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, onSoulCoreTrashedOf(ctx), soulCore)
 }
 
 // target:"spread" と downTo（1個ずつ委譲された結果）の共通解決。pids/from/to/filter/leaveAtLeast/chooserは
@@ -1294,6 +1308,7 @@ const removeCoresHandler: ActionHandler<"removeCores"> = (ctx, action0) => {
     }
     recordEmptiedSpirits(state, action.emptiedSoFar ?? 0)
     recordVanished(state, action.vanishedSoFar ?? [])
+    recordMovedSoulCoreToTrash(state, action.movedSoulCoreToTrashSoFar ?? false)
     if (action.recordMovedTargets === true) recordTargets(state, action.movedTargetsSoFar ?? [])
     if (action.count === "any") {
         resolveAny(ctx, action)
