@@ -497,10 +497,11 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.target === "self") return self !== null && !self.isRested && !costExhaustLocked(state, owner, self)
         if (action.count === "any") return true
         if (action.nexusOnly) {
+            const filter = action.filter as unknown as ResolvedTargetFilter | undefined
             return (
                 !hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst) &&
                 canExhaustNexus(state, owner) &&
-                state.players[owner].field.nexuses.filter((n) => !n.isRested).length >= (action.count ?? 1)
+                state.players[owner].field.nexuses.filter((n) => !n.isRested && (filter === undefined || matchesTarget(state, owner, n, filter, self?.instanceId))).length >= (action.count ?? 1)
             )
         }
         // 「効果では疲労しない」（BS19-099・BS23-071）はコストとしての疲労も止める（2026-11-09 ユーザー確認。Q22553）

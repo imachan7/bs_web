@@ -187,6 +187,7 @@ function hasOncePerTurnEvidence(effects: Record<string, unknown>[]): boolean {
 // これらは cost で始まる**キー名**を持たないため、type の**値**を別途チェックする
 const COST_BAKED_ACTION_TYPES = new Set([
     "targetNegateByHandDiscard",
+    "targetNegateByExhaust",
     "summonCostHandDiscardPay",
     "nexusCostMillPay",
     "tenshoCoreSubstitute",
