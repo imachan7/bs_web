@@ -9,6 +9,7 @@
     python3 scripts/parse_wiki_saved_list.py --verify ~/Downloads/12sin/*リスト解析表示*.html
     # まだ無いカードを弾ごとに data/staging/<番号の頭>.json へ書く（既存のファイルには足す）
     python3 scripts/parse_wiki_saved_list.py --write ~/Downloads/12sin/*リスト解析表示*.html
+    「カード検索」の結果を保存したページ（プロモの P16・PX16・SJ16 など）も同じように読める
 
 効果文の書き方は既存のカードデータに合わせる（Lv 行・【キーワード】・メイン：／フラッシュ：・[紫] の色の印・[ソウルコア]）。
 """
@@ -128,6 +129,7 @@ def parse_card(block):
         brave_levels.append({"level": len(brave_levels) + 1, "cores": int(cores), "bp": int(bp)})
     # 召喚条件・合体条件・チームは Lv の表の後ろに付く
     cells = re.findall(r'<td class="text">(.*?)</td>', block, re.S)
+    cells = [c for c in cells if "公式サイトでカードを検索" not in c]  # 検索ページだけにある欄
     # 最後の text 欄はフレーバー（効果の印を1つも持たない）。効果だけのカードは text 欄が1つ
     effect_cells = cells
     if cells and not re.search(r'class="(Level|Timing|TMain|TFlush|Ability|Koukatxt|Setchu|GJoken|Shokan|Gattai|Team)', cells[-1]):
@@ -168,8 +170,9 @@ def parse_card(block):
 
 def parse_file(path):
     s = open(path, encoding="utf-8", errors="replace").read()
+    s = re.sub(r">\s*\n\s*<", "><", s)  # 検索ページはタグの間に改行と字下げがある
     parts = re.split(r'<table class="waku">', s)[1:]
-    return [parse_card(p) for p in parts if "<th>カード番号</th>" in p]
+    return [parse_card(p) for p in parts if cell(p, "カード番号") is not None]  # 検索ページの検索欄にも同じ見出しがある
 
 
 def load_existing():
