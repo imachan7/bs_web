@@ -3438,7 +3438,6 @@ const SCENES = [
       effects: [],
     }
     const inspectImajin = async (c, label, opts = {}) => {
-      if (opts.barOnly) delete c.A.documentElement.dataset.brave
       const netAngle = (el) => {
         let sum = 0
         for (let cur = el; cur && cur.nodeType === 1; cur = cur.parentElement) {
@@ -3482,12 +3481,10 @@ const SCENES = [
       if (opts.dual) {
         const zone = opts.zone || "#my-spirits"
         await waitSel(c.A, `${zone} .imajin-group .imajin-bridge > .brave-combined`)
-        if (!opts.barOnly) {
-          for (let t = 0; t < 3000; t += 150) {
-            const row = c.A.querySelector(`${zone} .imajin-group .imajin-bridge > .brave-combined`)
-            if (row?.classList.contains("has-brave-art")) break
-            await sleep(150)
-          }
+        for (let t = 0; t < 3000; t += 150) {
+          const row = c.A.querySelector(`${zone} .imajin-group .imajin-bridge > .brave-combined`)
+          if (row?.classList.contains("has-brave-art")) break
+          await sleep(150)
         }
         const groups = [...c.A.querySelectorAll(`${zone} .imajin-group`)]
         if (groups.length !== 1) throw new Error(`まとまりが1つではない: ${groups.length}`)
@@ -3530,7 +3527,7 @@ const SCENES = [
           }
         }
         const hasArt = bridge.classList.contains("has-brave-art")
-        if (!opts.barOnly && !hasArt) throw new Error("画像ありなのに境目ブレイヴに絵が乗っていない")
+        if (!hasArt) throw new Error("画像ありなのに境目ブレイヴに絵が乗っていない")
         // 境目の異魔神を押して説明（#effect-tooltip）が出ることを確認して閉じる
         bridge.click()
         await sleep(250)
@@ -3548,13 +3545,11 @@ const SCENES = [
         return
       }
       await waitSel(c.A, "#my-spirits .card.has-brave .brave-combined")
-      if (!opts.barOnly) {
-        // 絵の読み込み完了を待つ（最大3秒）
-        for (let t = 0; t < 3000; t += 150) {
-          const rows = [...c.A.querySelectorAll("#my-spirits .card.has-brave .brave-combined")]
-          if (rows.length > 0 && rows.every((r) => r.classList.contains("has-brave-art"))) break
-          await sleep(150)
-        }
+      // 絵の読み込み完了を待つ（最大3秒）
+      for (let t = 0; t < 3000; t += 150) {
+        const rows = [...c.A.querySelectorAll("#my-spirits .card.has-brave .brave-combined")]
+        if (rows.length > 0 && rows.every((r) => r.classList.contains("has-brave-art"))) break
+        await sleep(150)
       }
       const cards = [...c.A.querySelectorAll("#my-spirits .card.has-brave")]
       const rows = cards.map((card) => card.querySelector(".brave-combined")).filter(Boolean)
@@ -3653,9 +3648,6 @@ const SCENES = [
       { id: "imajinRight", name: "30b 異魔神ブレイヴ（右に1体・画像あり）", board: rightBoard, run: (c) => inspectImajin(c, "右1体(絵)") },
       { id: "imajinLeft", name: "30c 異魔神ブレイヴ（左に1体・画像あり）", board: leftBoard, run: (c) => inspectImajin(c, "左1体(絵)") },
       { id: "imajinBoth", name: "30d 異魔神ブレイヴ（左右に2体・まとまり表示・画像あり）", board: bothBoard, run: (c) => inspectImajin(c, "左右2体(絵)", { dual: true }) },
-      { id: "imajinRightBar", name: "30e 異魔神ブレイヴ（右に1体・画像なし帯）", board: rightBoard, run: (c) => inspectImajin(c, "右1体(帯)", { barOnly: true }) },
-      { id: "imajinLeftBar", name: "30f 異魔神ブレイヴ（左に1体・画像なし帯）", board: leftBoard, run: (c) => inspectImajin(c, "左1体(帯)", { barOnly: true }) },
-      { id: "imajinBothBar", name: "30g 異魔神ブレイヴ（左右に2体・まとまり表示・画像なし帯）", board: bothBoard, run: (c) => inspectImajin(c, "左右2体(帯)", { dual: true, barOnly: true }) },
       { id: "imajinLeftRested", name: "30h 異魔神ブレイヴ（左に1体・疲労・画像あり）", board: leftRestedBoard, run: (c) => inspectImajin(c, "左1体疲労(絵)") },
       { id: "imajinBothRested", name: "30i 異魔神ブレイヴ（左右に2体・左だけ疲労・画像あり）", board: bothRestedBoard, run: (c) => inspectImajin(c, "左右2体片疲労(絵)", { dual: true }) },
       { id: "imajinBothRested2", name: "30j 異魔神ブレイヴ（左右に2体・両方疲労・画像あり）", board: bothRested2Board, run: (c) => inspectImajin(c, "左右2体両疲労(絵)", { dual: true }) },
