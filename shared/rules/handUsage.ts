@@ -43,6 +43,7 @@ import {
     minLevelCores,
     onlyUsableDenial,
     ownHandKeyword,
+    sokuPayableInstanceIds,
     timedFlashLocked,
     timedMagicLocked,
     zoneSpiritEffectsDisabled,
@@ -121,7 +122,13 @@ export interface HandUsageContext {
 function defaultFieldCores(board: Board, pid: PlayerId, cardData: CardData, zone: "hand" | "tegamoto"): number {
     const player = board.players[pid]
     const flashKind = flashHandSummonKind(board, pid, cardData.cardId, zone)
-    if (flashKind === "soulSoku" && summonSurcharge(board, pid, cardData) === 0) return 0
+    if (flashKind === "soulSoku" && summonSurcharge(board, pid, cardData) === 0) {
+        const aliasIds = sokuPayableInstanceIds(board, pid, "shinsokuName")
+        if (aliasIds.size === 0) return 0
+        return [...battlers(player), ...player.field.nexuses]
+            .filter((i) => aliasIds.has(i.instanceId))
+            .reduce((sum, i) => sum + i.cores, 0)
+    }
     const allowed = flashSummonPayableInstanceIds(board, pid, cardData.cardId, zone)
     return [...battlers(player), ...player.field.nexuses]
         .filter((i) => allowed === null || allowed.has(i.instanceId))
@@ -166,7 +173,14 @@ function buildSummonOption(
     const reserveOnlyLabel = modeDef !== undefined && modeDef.payment === "reserveOnly" && !board.isFlashTiming ? modeDef.label : undefined
     const isSoulSoku = mode.kind === "soulSoku"
     const soulSokuSurcharge = isSoulSoku ? summonSurcharge(board, pid, m) : 0
-    const soulSokuReady = isSoulSoku && soulInReserve
+    const shinsokuAliasIds = isSoulSoku ? sokuPayableInstanceIds(board, pid, "shinsokuName") : null
+    const soulOnAlias = isSoulSoku && player.soulCore?.zone === "instance" && shinsokuAliasIds!.has(player.soulCore.instanceId)
+    const soulSokuAliasCores = isSoulSoku
+        ? [...battlers(player), ...player.field.nexuses]
+              .filter((i) => shinsokuAliasIds!.has(i.instanceId))
+              .reduce((sum, i) => sum + i.cores, 0)
+        : 0
+    const soulSokuReady = isSoulSoku && (soulInReserve || soulOnAlias)
     const flashSummonable = mode.kind !== "normal"
 
     const cost = isSoulSoku ? 1 + soulSokuSurcharge : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost)
@@ -205,14 +219,16 @@ function buildSummonOption(
             : mode.kind === "resshinsoku" ||
               extras.altReady ||
               (isSoulSoku
-                  ? soulSokuReady && reserve - 1 >= soulSokuSurcharge + minLvCores
+                  ? soulInReserve && reserve - 1 >= soulSokuSurcharge + minLvCores
                   : reserve >= minNeedWithMill - soulReserveDiscount - oppPayMax))
     const usableField =
         reserveOnlyLabel === undefined &&
         denial === null &&
         !usable &&
         (isSoulSoku
-            ? soulSokuReady && reserve - 1 >= minLvCores && reserve - 1 + fieldCores >= soulSokuSurcharge + minLvCores
+            ? soulSokuReady &&
+              reserve + soulSokuAliasCores - 1 >= minLvCores &&
+              reserve + fieldCores - 1 >= soulSokuSurcharge + minLvCores
             : reserve + fieldCores >= minNeedWithMill - soulAnyDiscount - oppPayMax)
 
     return {

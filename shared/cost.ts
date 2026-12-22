@@ -1189,8 +1189,8 @@ function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData
 // kind:"symbolWhenSummoning"（26系RDB01-030「自分がコスト7以上で【イエローライズ】を持つスピリットカードを召喚する時、
 // このスピリットに黄シンボル1つを追加する」）。召喚するカードによって変わるので、盤面のシンボルでなく軽減計算で足す
 // 召喚するカードに対して有効な symbolWhenSummoning エントリ（件数は count×追加先の数）
-function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData, fromHand = true): { color: Color | "summoned" | Color[]; n: number }[] {
-    const out: { color: Color | "summoned" | Color[]; n: number }[] = []
+function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData, fromHand = true): { color: Color | "ultimate" | "summoned" | Color[]; n: number }[] {
+    const out: { color: Color | "ultimate" | "summoned" | Color[]; n: number }[] = []
     if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate") return out
     // BS29-070【スピリットソウル】無効化（suppressSpiritSoul）：両陣営の発生源を見て、有効な上限の最大値を取る。
     // 上限以下のコストのスピリットの symbolWhenSummoning は「無いものとして扱う」（Q22651。自分の側にも効く）
@@ -1228,7 +1228,7 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
     return out
 }
 
-function summoningSymbolBonus(board: Board, pid: PlayerId, cardData: CardData, color: Color, fromHand = true): number {
+function summoningSymbolBonus(board: Board, pid: PlayerId, cardData: CardData, color: SymbolMark, fromHand = true): number {
     return activeSummoningSymbolEffects(board, pid, cardData, fromHand).reduce((n, e) => (e.color === color ? n + e.n : n), 0)
 }
 
@@ -1353,15 +1353,17 @@ export function effectiveCost(
             const fullReduction = forceFullReduction || selfSummonCostNotes(board, pid, cardData, "fullReduction", viaSoryo).length > 0
             const alsoEntries = fromHand ? reductionAlsoColors(board, pid, cardData) : []
             const alsoColors: (Color | "ultimate")[] = alsoEntries.map((e) => e.color)
-            // 極の枠は極シンボルだけで埋まる（トラッシュ・《継召》・シンボルを足す効果は色のシンボルだけ）
+            // 極の枠は極シンボルと【スピリットソウル：究極】だけで埋まる（トラッシュ・《継召》は色のシンボルだけ）
             const fromHandExact = fromHand && origin === undefined
             const haveOf = (color: SymbolMark): number =>
-                color === "ultimate" ? countSymbols(board.players[pid], [color], true, true, cardData) :
-                countSymbols(board.players[pid], [color], true, true, cardData) +
-                (withTrash ? countTrashSymbols(board.players[pid], [color]) : 0) +
-                // 《継召》：除外したカードのシンボルのうち、この色に一致するものだけ軽減に加算する
-                exReductionSymbols.filter((c) => c === color).length +
-                summoningSymbolBonus(board, pid, cardData, color, fromHandExact)
+                color === "ultimate"
+                    ? countSymbols(board.players[pid], [color], true, true, cardData) +
+                      summoningSymbolBonus(board, pid, cardData, color, fromHandExact)
+                    : countSymbols(board.players[pid], [color], true, true, cardData) +
+                      (withTrash ? countTrashSymbols(board.players[pid], [color]) : 0) +
+                      // 《継召》：除外したカードのシンボルのうち、この色に一致するものだけ軽減に加算する
+                      exReductionSymbols.filter((c) => c === color).length +
+                      summoningSymbolBonus(board, pid, cardData, color, fromHandExact)
             if (fullReduction) {
                 reduction += reductionColors.length
             } else {
