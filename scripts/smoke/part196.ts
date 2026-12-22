@@ -187,6 +187,9 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             if (grantedAction?.["type"] === "return" && grantedAction["to"] === "hand" && grantedFilter?.["bofuExhausted"] !== undefined && foeInst) {
                 s.bofuExhaustedThisBattle = [{ pid: "p2", instanceId: foeInst, bofuSourceInstanceId: target.instanceId }]
             }
+            // 「コアが N 個の相手」を選ぶ付与（BSC28-029）は、相手の1体のコアをその数にする
+            const lastFoe = s.players.p2.field.spirits.at(-1)
+            if (typeof grantedFilter?.["cores"] === "number" && lastFoe) lastFoe.cores = grantedFilter["cores"]
             // 【起導】の付与（P15-20-1）は、付与先にソウルコアを置き、条件に合う Sバーストを1枚セットする
             if (keywordBody === "kido") {
                 enableSoulCore(s)
