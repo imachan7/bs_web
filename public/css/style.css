@@ -4515,7 +4515,10 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
 #choice-options .order-pick-badge { position: absolute; top: -10px; right: -10px; width: 34px; height: 34px; border-radius: 50%; background: #f5c542; color: #111; font-size: 19px; font-weight: 900; display: flex; align-items: center; justify-content: center; border: 2px solid #111; z-index: 2; }
 #choice-options .order-pick-confirm { grid-column: 1 / -1; min-height: 48px; font-size: 16px; font-weight: 900; }
 @media (max-width: 768px) {
-    #choice-options .order-pick-card { width: 96px; }
-    #choice-options .order-pick-card img { width: 80px; }
+    /* 4枚（スピリット＋ネクサス＋バースト等）が1行に収まる大きさ。96pxだと4枚目と決定が画面外に出た */
+    #choice-options .order-pick-grid { gap: 6px; }
+    #choice-options .order-pick-card { width: 78px; padding: 4px 4px 6px; }
+    #choice-options .order-pick-card img { width: 66px; }
+    #choice-options .order-pick-name { font-size: 11px; }
 }
 
