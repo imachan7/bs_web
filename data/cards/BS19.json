@@ -7974,6 +7974,7 @@
      "content": [
       {
        "type": "symbolSet",
+       "scope": "all",
        "color": "white",
        "count": 2
       }

@@ -5254,7 +5254,8 @@
        "content": [
         {
          "type": "blockRequiresCount",
-         "count": 3
+         "spiritCount": 3,
+         "ultimateCount": 1
         }
        ],
        "duration": "battle",
@@ -5351,7 +5352,8 @@
        "content": [
         {
          "type": "blockRequiresCount",
-         "count": 3
+         "spiritCount": 3,
+         "ultimateCount": 1
         }
        ],
        "duration": "battle",

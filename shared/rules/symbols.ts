@@ -103,9 +103,14 @@ function fixedSymbolsOf(inst: CardInstance, forSummon: boolean, summonedCard?: C
 function symbolsOf(inst: CardInstance, forSummon = false, summonedCard?: CardData): { symbols: SymbolMark[]; fixed: boolean } {
     const fixed = fixedSymbolsOf(inst, forSummon, summonedCard)
     const ov = effectiveColorOverride(inst)
+    // 究極シンボルだけの固定（SJ16-13）。他の色は残し、後から究極シンボルを追加しても増えない（Q19942）
+    const ultimateFix = !forSummon ? inst.timedUltimateSymbolCount : undefined
+    const applyUltimateFix = (syms: SymbolMark[]): SymbolMark[] =>
+        ultimateFix === undefined ? syms : [...syms.filter((s) => s !== "ultimate"), ...new Array<SymbolMark>(ultimateFix).fill("ultimate")]
     if (fixed) {
-        const syms: SymbolMark[] = ov !== undefined ? fixed.map(() => ov[0]!) : [...fixed]
-        return { symbols: syms, fixed: true }
+        const base = fixed
+        const syms: SymbolMark[] = ov !== undefined ? base.map(() => ov[0]!) : [...base]
+        return { symbols: applyUltimateFix(syms), fixed: true }
     }
     // 合体しているブレイヴのシンボルが加わる（BRAVE.md §3）。混色でも合成するだけ（§12.2）
     const symbols: SymbolMark[] = [
@@ -120,9 +125,10 @@ function symbolsOf(inst: CardInstance, forSummon = false, summonedCard?: CardDat
         if (idx >= 0) symbols.splice(idx, 1)
     }
     if (ov !== undefined) {
-        return { symbols: symbols.map(() => ov[0]!), fixed: false }
+        const base = ultimateFix === undefined ? symbols : symbols.filter((s) => s !== "ultimate")
+        return { symbols: applyUltimateFix(base.map(() => ov[0]!)), fixed: false }
     }
-    return { symbols, fixed: false }
+    return { symbols: applyUltimateFix(symbols), fixed: false }
 }
 
 // 画面に出すシンボルの色の列（効果の増減・合体を含む今の値）。ダブルハートの追加は持っている色で埋める
