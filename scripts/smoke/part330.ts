@@ -165,7 +165,7 @@ console.log("=== 3. 神将：スピリット1体からのライフ減少はタ�
         assert(takeLifeAndResolve(s, "p2") === null, "ライフで受ける（1減る）")
         assert(s.players.p2.life === 4, "アタックで1減る（5→4）")
         // 同じスピリットの効果で追加でライフを減らそうとしても、累計が既に1なので0しか減らない
-        resolveAction(s, "p1", atk, { type: "lifeCrush", count: 5 }, undefined, undefined, "spirit")
+        resolveAction(s, "p1", atk, { type: "lifeCrush", dest: "reserve", count: 5 }, undefined, undefined, "spirit")
         assert(s.players.p2.life === 4, "同じスピリットの効果ぶんは既に累計1に達しているため減らない")
     }
 

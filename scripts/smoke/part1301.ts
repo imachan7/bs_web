@@ -54,7 +54,7 @@ function sceneA(s: GameState): void {
     s.players.p2.field.nexuses.push(fruit)
     refreshLevelAsOverrides(s)
     const base = s.log.length
-    resolveAction(s, "p1", h, { type: "sequence", actions: [{ type: "lifeCrush", count: 1 }, { type: "draw", count: 1 }] })
+    resolveAction(s, "p1", h, { type: "sequence", actions: [{ type: "lifeCrush", dest: "reserve", count: 1 }, { type: "draw", count: 1 }] })
     assert(s.pendingChoice === null, "A: 選択待ちが残らない")
     assertOrder(s, "アキラは1枚ドローした。", "ユウキは1枚ドローした。", "A", base)
     assertOrder(s, "アキラは1枚ドローした。", "命の果実：ボイドからコア1個を自分のリザーブに置いた。", "A", base)
@@ -148,7 +148,7 @@ function sceneE(s: GameState): void {
     s.players.p2.life = 5
     s.players.p2.burst = "SD06-016"
     s.players.p2.burstSet = true
-    resolveAction(s, "p1", h, { type: "lifeCrush", count: 1 })
+    resolveAction(s, "p1", h, { type: "lifeCrush", dest: "reserve", count: 1 })
     let bursts = 0
     for (let i = 0; i < 10 && s.pendingChoice !== null; i++) {
         const pc = s.pendingChoice
