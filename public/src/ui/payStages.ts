@@ -2,7 +2,7 @@
 // 状態は PayingState の step／costAssigned／costReserve／placeReserve に持つ。①②は画面の上で分けて数えるだけで、
 // サーバーへ送る形（assigned の合計＝paySources）は変えない。リザーブの取り分はサーバーが残りから取るので送らない
 import type { CardInstance, GameView } from "../../../server/src/type"
-import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, isSoulSokuSummon, minLevelCores, sokuPayableInstanceIds, summonLevelCostBonus, summonMinCores } from "../../../shared/rules"
+import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, isSoulSokuSummon, minLevelCores, sokuPayableInstanceIds, summonLevels, summonMinCores } from "../../../shared/rules"
 import { payAssistCandidates } from "../../../shared/rules/activation"
 import { instBaseCost } from "../../../shared/rules/level"
 import { preludeTargetOf } from "../../../shared/rules/summonPrelude"
@@ -856,8 +856,7 @@ function levelControls(v: GameView, pay: PayingState, needs: { cost: number; pla
 
 function levelFor(v: GameView, pay: PayingState, placed: number): number {
     const card = master(payingCardId(v, pay)!)
-    const bonus = summonLevelCostBonus(v, v.you, card)
-    return [...card.levels].sort((a, b) => a.cores - b.cores).filter((l) => l.cores + bonus <= placed).at(-1)?.level ?? card.levels[0]?.level ?? 1
+    return [...summonLevels(v, v.you, card)].sort((a, b) => a.cores - b.cores).filter((l) => l.cores <= placed).at(-1)?.level ?? card.levels[0]?.level ?? 1
 }
 
 function vanishingNote(v: GameView, assigned: Record<string, number>): string {

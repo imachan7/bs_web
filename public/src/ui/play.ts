@@ -8,7 +8,7 @@ import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter, sh
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { summonPreludeSpecs, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds, summonExtraDiscardPlan } from "./paying"
-import { canAltSummonFromHand, flashHandSummonKind, isSoulSokuSummon, attackTollTotal, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, timedContentsOn } from "../../../shared/rules"
+import { canAltSummonFromHand, flashHandSummonKind, isSoulSokuSummon, attackTollTotal, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonLevels, summonMinCores, timedContentsOn } from "../../../shared/rules"
 import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, handAbilityEffectiveCost, hasSummonSoulCoreAsTwo, onSummonMovesReserveSoulCore, selfMillDeckSpec, soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } from "../../../shared/summon"
 import { blockFieldCoreTollCount, blockPayCost } from "../../../shared/block"
@@ -337,8 +337,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
         // コストも置くコアも、リザーブに加えてフィールドのコアで賄える（2026-08-01）ため、
         // 選択肢に出すレベルの判定にもフィールドのコアを含める
         const fieldCores = reserveOnlySummon === true ? 0 : cardIdForField ? payableFieldCores(view, cardIdForField, fromTegamoto === true ? "tegamoto" : "hand") : 0
-        const lvBonus = summonLevelCostBonus(view, view.you, card)
-        const affordableLevels = card.levels.filter((l) => reserve + fieldCores >= cost + l.cores + lvBonus)
+        const affordableLevels = summonLevels(view, view.you, card).filter((l) => reserve + fieldCores >= cost + l.cores)
         // 《真界放》のwaiver配置（[ソウルコア]1個でLv2）が選べるなら、レベルが1つしか
         // 買えなくても選択ステップを出す（3パターンの選択。2026-10-07 ユーザー指示）
         const soulInReserveEarly = view.players[view.you].soulCore?.zone === "reserve"

@@ -3,7 +3,7 @@
 // 紫14枚が持ち込んだ新要素を**実カードデータ経由**で確かめる:
 //   opponentHandToDeckTop ／ fireOwnDestroyTriggers ／ coreRemoveMulti の allTargets ／
 //   summonFromTrashFree の familyFilter ／ recoverSpiritFromTrash の costDestroyOwnKeyword ／
-//   reviveOnDestroy の millSelfOneMatching と fireDestroyTriggerFirst ／
+//   reviveOnDestroy の millOneMatching と fireDestroyTriggerFirst ／
 //   globalConstraint の levelCantAct
 //
 // カードIDは直書きせず、**カードデータから条件で引いて**使う（IDズレ事故の予防）。
@@ -231,11 +231,11 @@ console.log("=== BS07 紫：【呪撃】持ちを破壊してトラッシュか�
 console.log("=== BS07 紫：デッキを1枚破棄し、紫のスピリットなら回復状態で残る（冥勇士デスカラビア） ===")
 {
     const carabia = findByEffect(
-        (e) => (e["cost"] as Record<string, unknown> | undefined)?.["millSelfOneMatching"] !== undefined,
+        (e) => (e["cost"] as Record<string, unknown> | undefined)?.["millOneMatching"] !== undefined,
     )
-    const spec = (entryOf(carabia, (e) => (e["cost"] as Record<string, unknown> | undefined)?.["millSelfOneMatching"] !== undefined)[
+    const spec = (entryOf(carabia, (e) => (e["cost"] as Record<string, unknown> | undefined)?.["millOneMatching"] !== undefined)[
         "cost"
-    ] as Record<string, unknown>)["millSelfOneMatching"] as { color: string; cardType: string }
+    ] as Record<string, unknown>)["millOneMatching"] as { color: string; cardType: string }
     const matching = CARDS.find(
         (c) => c.type === spec.cardType && (c.colors ?? []).includes(spec.color),
     )!

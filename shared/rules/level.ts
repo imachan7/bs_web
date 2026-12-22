@@ -1003,17 +1003,24 @@ export function instLevels(inst: CardInstance): LevelDef[] {
         inst.braveCombined === true
             ? (card(inst.cardId).braveLevels ?? card(inst.cardId).levels)
             : (inst.braveStatsAsContinuous?.braveLevels ?? inst.asSpiritThisTurn?.levels ?? card(inst.cardId).levels)
-    // 「Lvコストを+Nする」の継続効果（BS09-017蛇凰神バァラル）。**Lv1のコストも上がる**ので、
-    // 維持コア（instMinLevelCores）もここを通って自然に引き上がる
-    const bonus = inst.levelCostBonusContinuous ?? 0
-    // 「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）：
-    // 最低Lvのコストは固定値のまま bonus では変えず、上のLvだけ bonus を足す
-    const lock = inst.levelCostLv1LockContinuous
-    if (bonus === 0 && lock === undefined) return levels
+    return adjustedLevels(levels, { bonus: inst.levelCostBonusContinuous ?? 0, lv1Lock: inst.levelCostLv1LockContinuous, set: inst.levelCostSetContinuous })
+}
+
+// Lvコストの増減をレベル表に反映する。場の個体（instLevels）と、これから出すカード（summonLevels）が共用する。
+// - bonus＝「Lvコストを+Nする」（BS09-017蛇凰神バァラル）。**Lv1のコストも上がる**ので、維持コアも自然に引き上がる
+// - lv1Lock＝「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）：最低Lvは固定値のまま、上のLvだけ bonus を足す
+// - set＝「Lv2コストを2にする」（P16-06-2）：bonus では変わらない。ただし Lv1コストより小さくても、
+//   Lv1コストを満たさなければ消滅するので、Lv1コストまで上げる（Q24386：Lv1コスト3なら、コア2個で消滅、3個でLv2）
+export function adjustedLevels(levels: LevelDef[], mod: { bonus: number; lv1Lock: number | undefined; set: { level: number; value: number } | undefined }): LevelDef[] {
+    const { bonus, lv1Lock, set } = mod
+    if (bonus === 0 && lv1Lock === undefined && set === undefined) return levels
     const minCores = Math.min(...levels.map((lv) => lv.cores))
-    return levels.map((lv) =>
-        lock !== undefined && lv.cores === minCores ? { ...lv, cores: lock } : { ...lv, cores: lv.cores + bonus },
-    )
+    const lv1Cost = lv1Lock ?? minCores + bonus
+    return levels.map((lv) => {
+        if (lv1Lock !== undefined && lv.cores === minCores) return { ...lv, cores: lv1Lock }
+        if (set !== undefined && lv.level === set.level) return { ...lv, cores: Math.max(set.value, lv1Cost) }
+        return { ...lv, cores: lv.cores + bonus }
+    })
 }
 
 // インスタンス単位の維持コア数（最小レベルに必要なコア数）。
