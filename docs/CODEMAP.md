@@ -371,6 +371,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `sideOf`（fn）
 - `headingRewritesOn`（fn）
 
+## shared/rules/effectSectionMatch.ts
+
+- `EffectSection`（型）
+- `parseEffectSections`（fn）
+- `matchEffectSections`（fn）：効果エントリに対応する候補の節を返す（1件＝一意特定、複数＝候補すべて）。
+- `effectSectionText`（fn）：効果エントリに対応する表示用の節テキスト。1つに決まらないときは候補の節をすべてつないで返す
+- `extractEffectExcerptByHeading`（fn）：発動中の説明バナー用：見出しの【キーワード】または見出し文字列に合う節だけを返す（複数ならすべてつなぐ）
+
 ## shared/rules/effectSections.ts
 
 - `isEffectHeadingLine`（fn）
@@ -388,9 +396,24 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isNonContinuousEntry`（fn）
 - `whileEntryHolds`（fn）：whileEntry つきの記録（宣言時の処理に続く BP+ など）は、置いた誘発エントリが今も有効な間だけ効く。
 
+## shared/rules/effectUltimateSummonToll.ts
+
+- `EffectUltimateSummonTollRequirement`（型）
+- `effectUltimateSummonTollRequirements`（fn）：両陣営の場から、今有効な effectUltimateSummonToll を maxCost 昇順で集める
+- `effectUltimateSummonTollCandidates`（fn）：召喚する側（pid）の場にいる、コスト maxCost 以下でデッキの下に戻せるアルティメット候補
+- `effectUltimateSummonTollDenial`（fn）：効果によるアルティメット召喚に必要なアルティメット戻しを満たせるか（summonDenial が呼ぶ）
+
 ## shared/rules/endStepLock.ts
 
 - `isEndStepLocked`（fn）
+
+## shared/rules/exhaustGate.ts
+
+- `ExhaustEffectSource`（型）：効果による疲労の発生源。色・種別が不明な経路（無色マジック等）も undefined を明示して書く
+- `ExhaustCause`（型）
+- `exhaustCauseActor`（fn）：原因から疲労イベント・判定が読む実行者と発生源種別を取り出す
+- `spiritExhaustDenial`（fn）：スピリット／アルティメット／ブレイヴの疲労禁止判定（盤面のみで完結する共通部）
+- `exhaustBoardResistance`（fn）：効果による疲労が盤面耐性（装甲系統・効果耐性・対象にならない等）で防がれるなら理由を返す
 
 ## shared/rules/filterNormalize.ts
 
@@ -468,6 +491,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `spiritHasLabeledKeyword`（fn）：効果レコードの keyword ラベル（triggered/activated の effect.keyword、kind:"keyword" の宣言レコード）に
 - `spiritHasKeywordOrLabel`（fn）：キーワードを「持つ」かの共通判定：26系ラベルキーワードは spiritHasLabeledKeyword、旧キーワードは spiritHasKeyword
 - `spiritHasKeywordNameContaining`（fn）：効果名（キーワード名）に query を含む効果を持つか（BS38 F10：Q6154・Q6171・Q6173）。
+- `cardHasKeywordNameContaining`（fn）：カード（手札・手元など場に出る前）が効果名に query を含む効果を持つか（Q6239：「神速」→【神速】【ソウル神速】【烈神速】【雷神速】《神速封印》等。BS39-023-1）
 - `instHasStaticKeyword`（fn）：場の個体がカード静的にキーワードを持つか（付与は見ない）。Lv表記のあるキーワードは現在のレベルのときだけ。
 - `iceWallColorsOf`（fn）：【氷壁】の色（kind:"magicNegate"のcolors。BS08-032等）。同じカードの複数レベルに分かれていることがあるので
 - `kidoActionColors`（fn）：【起導】のアクション（pay→activateBurstIgnoringCondition）から対象色を取り出す。色指定なしは全色
@@ -666,6 +690,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `EffectAttempt`（型）：「何をしようとしているか」。耐性ごとに効く操作が違うので、**この2軸は必ず渡す**
 - `effectSourceTypeMatches`（fn）：「スピリットの効果で」「マジックの効果で」等の発生源種別の条件判定の集約（BS32-X05 C）。
 - `boardResistanceAgainst`（fn）：盤面だけで決まる耐性を判定する。防がれるなら理由を、通るなら null を返す。
+- `untargetableAgainst`（fn）：「対象にならない」は**対象指定の効果だけ**を防ぐ（範囲効果はすり抜ける）。防ぐ効果ではないので貫通されない
 - `hasUntargetableConstraint`（fn）：constraint:"untargetableByOpponent" だけを見る（immuneToOpponentThisTurn は上で別扱いにしたので含めない）。
 - `isInBattle`（fn）：現在のバトルに参加しているか（サーバーの isInCurrentBattle と同じ判定。Board だけで決まる）
 - `isExhaustImmuneOnBoard`（fn）：【疲労しない】（kind:"exhaustImmunityGrant"。トランプの王国）。
@@ -718,6 +743,26 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `summonModesFor`（fn）：いまこのカードで使える召喚の方式（タイミングと持ち物だけを見る。払えるかは呼び出し側）
 - `summonModeAvailable`（fn）
+
+## shared/rules/summonPrelude.ts
+
+- `SummonPreludeEffect`（型）
+- `SummonPreludeEntry`（型）
+- `SummonPreludeSpec`（型）
+- `activeSummonPreludes`（fn）：プレイヤー pid が cardId を召喚するときに発動する summonPrelude の一覧（手札の自身効果→場の発生源の順）
+- `preludeExhaustCause`（fn）：召喚前の疲労効果（BS39-023 等）の ExhaustCause を組み立てる（軽減判定と実行で同じ原因を使う）
+- `summonPreludeExhaustEffective`（fn）：選んだ相手が「この効果で疲労する」か（すでに疲労済み・装甲・相手の効果で疲労しない等で防がれるなら false＝軽減0）
+- `summonPreludeSpecs`（fn）：各 summonPrelude 効果の候補個体・選べる数・案内文を1か所で組み立てる（画面とサーバー共用）
+- `preludeTargetOf`（fn）
+- `validateSummonPreludeTargets`（fn）：preludeTargets の妥当性検証（候補に入っているか・数の範囲・重複なし）
+- `summonPreludeReduction`（fn）：選んだ preludeTargets によって下がる召喚コストの合計
+- `summonPreludeDestroyIds`（fn）：召喚前の破壊対象として選ばれた自分のスピリットの ID 集合
+- `summonPreludeReturnedCores`（fn）：召喚前の破壊によってリザーブに戻るコア数（通常コアとソウルコア有無）
+- `boardAfterPreludeDestroy`（fn）：破壊対象を盤面から除いた浅いコピー（破壊が支払いより先のため、軽減シンボルは破壊後の盤面で数える）
+- `SummonCostWithPreludeOpts`（型）
+- `summonCostWithPrelude`（fn）：preludeTargets を反映した召喚コスト（破壊後の盤面で軽減を計算し、軽減後コストから prelude 分を引く。余分コストは下回らない）
+- `minCostWithSummonPrelude`（fn）：手札使用可否の事前見積もり用（handUsageOptions）：最大軽減を選んだときの最小コスト
+- `validateSummonPreludeForSummon`（fn）：validateSummon 向け：preludeTargets の検証・破壊対象と paySources の重複確認・返還コア・軽減後コスト計算をまとめて返す
 
 ## shared/rules/summonSuppression.ts
 
@@ -1564,7 +1609,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/counterHitCost.ts
 
-- `withCounterHitCost`（fn）：moveCards の hitCardOnly（「ヒットしたカード1枚を」）も同じ形で、ヒットした札だけを onlyCardIds に置き換える
+- `withCounterHitCost`（fn）：moveCards の hitCardOnly（「ヒットしたカード1枚を」）も同じ形で、ヒットした札だけを onlyCardIds に置き換える。
 - `withEventTarget`（fn）：timedEffect の target:"event"（BS29-080-1）に、解決中の出来事の主語を action 自体へ印付けする。
 
 ## server/src/logic/coverageRecorder.ts
@@ -1629,7 +1674,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/effectNotice.ts
 
-- `noticeOf`（fn）：決められないときは何も返さない（違う段落を出すより出さないほうがよい）
+- `noticeOf`（fn）：節の対応付けは shared/rules/effectSectionMatch.ts（matchEffectSections）を使う（#1630）。
 - `emitEffectNotice`（fn）
 - `emitReservedNotice`（fn）：発生源の個体を持たない予約（ターン終了時・エンドステップ）の解決通知。どのカードの予約かは action の記録（sourceCardId）が運ぶ
 - `emitSourceEffectNotice`（fn）：self が発生源でない解決（合体中ブレイヴの効果をホストを self にして解く形）の通知。
@@ -1643,6 +1688,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `withEffectTax`（fn）：払わせる必要がある税の分だけ pay で包んだ action を返す（無ければ元のまま）。
 - `withDeckMillTax`（fn）：デッキ破棄への税（on:"deckMill"）。破棄する側（payer）が相手のデッキを破棄する action を pay で包む。
 - `hasDeckMillTax`（const）
+
+## server/src/logic/effectUltimateSummonToll.ts
+
+- `askEffectUltimateSummonTollChoice`（fn）：対話ありで戻すアルティメットの候補が2体以上あるとき、どれをデッキの下に戻すか選ばせる
+- `resolveAskedEffectUltimateSummonTollChoice`（fn）：選択待ちからの再開で、選んだ instanceId を choice に足す
+- `payEffectUltimateSummonToll`（fn）：召喚確定直前に呼ぶクロージャを返す（paySummonConditionIgnoreByExhaust と同型）。
 
 ## server/src/logic/entryBinding.ts
 
@@ -1667,12 +1718,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/exhaustGate.ts
 
-- `ExhaustEffectSource`（型）：効果による疲労の発生源。色・種別が不明な経路（無色マジック等）も undefined を明示して書く
-- `ExhaustCause`（型）
-- `exhaustCauseActor`（fn）：原因から疲労イベント・判定が読む実行者と発生源種別を取り出す
 - `ExhaustAttempt`（型）
 - `exhaustDenial`（fn）
-- `exhaustBoardResistance`（fn）：入口の最後の砦：効果による疲労が盤面耐性（装甲系統・効果耐性・対象にならない等）で
 
 ## server/src/logic/exhaustKindSwitch.ts
 
@@ -1945,6 +1992,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/keywords/rensa.ts
 
+- `applyRensaSymbolSnapshot`（fn）：Q6267：2段以上の【連鎖】の開始時点の自分の各色・究極シンボル数を控え、配下の if（rensa:true）へ引数で運ぶ。
 - `markRensa`（fn）：【連鎖】の節の中のアクションすべてに rensa を付ける。選択待ちで中断しても、再開用の action（{...action}）が印を運ぶ。
 - `fireRensaActivated`（fn）：節を解決し終えた直後（選択待ちから再開した後でも sequence の続きとして）呼ばれる
 
@@ -2411,10 +2459,20 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `checkMillSummonPayable`（fn）：デッキ破棄中の割り込みでコストやコアが変わった場合、消滅させてでも払えるなら続行、不可なら手札に残して中止（Q5528・Q5529）
 - `paySummonWithMillFallback`（fn）
 
+## server/src/logic/summonPayOff.ts
+
+- `validateSummonPayOff`（fn）：validateSummon 向け：payOffInstanceId の妥当性検証と選択肢の解決
+- `payOffDestroy`（fn）：破壊は召喚コストの支払いの一部（コスト計算は支払い前の盤面で済んでいる）。コアは通常の破壊どおりリザーブへ戻る
+
 ## server/src/logic/summonPlacement.ts
 
 - `checkBraveHostAsk`（fn）：ブレイヴがスピリット状態で場に出る直前の検査（BS_DEBUG_CHECKS=1 のときだけ記録する）。
 - `placeSummonedOnField`（fn）
+
+## server/src/logic/summonPrelude.ts
+
+- `validateSummonPreludeAndCost`（fn）：validateSummon 向け：payOff・summonPrelude の検証・破壊返還コア・assist 前の基本コスト計算をまとめる
+- `executeSummonPreludes`（fn）：召喚コスト支払い直前に、選んだ preludeTargets の破壊・疲労を解決する（破壊は同時）。
 
 ## server/src/logic/summonSurcharge.ts
 
@@ -2426,6 +2484,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `CostPayOptions`（型）：対話中で支払い元を選べる場面なら、コストの支払い待ち（effectCostPay）を立てて true を返す。
 - `askCostPay`（fn）
 - `askSurchargePay`（fn）：無償召喚の余分の支払い待ち。resume には余分を払い済みとして扱う続きを渡す。
+
+## server/src/logic/targetNegate.ts
+
+- `tryPayableTargetNegate`（fn）：コスト払い耐性（手札破棄／自身疲労）の適用判定。対話中は事前に聞いた答え（state.payNegateDecision）を読むだけ
+- `askTargetNegateIfNeeded`（fn）：対話中に守る側へ「コストを払って効果を受けないか」を聞く。聞いて中断したら true
 
 ## server/src/logic/targeting.ts
 
@@ -2741,6 +2804,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/gameAction.ts
 
+- `SummonPreludeTarget`（型）：召喚コスト支払い前の効果（kind:"summonPrelude"）で破壊・疲労させる対象
 - `GameAction`（型）
 
 ## server/src/types/gameState.ts
@@ -2799,6 +2863,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/summonAction.ts
 
+- `EffectUltimateSummonTollChoice`（型）：N7（BS39-045）：効果によるアルティメット召喚の追加コストでデッキ下に戻すアルティメットの選択進行（内部用）
 - `SummonBurstAction`（型）
 - `SummonHandAction`（型）
 - `SummonAction`（型）
@@ -2890,7 +2955,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/deck/logic/keywords.ts
 
-- `ownedKeywordsOf`（fn）：カード自身が持つキーワード（shared/rules/level.ts の hasKeyword と同じ基準：kind:"keyword" と LABELED_KEYWORDS。付…
+- `BURST_KEYWORD`（const）
+- `FilterKeyword`（型）
+- `keywordFilterLabel`（fn）
+- `ownedKeywordsOf`（fn）：カード自身が持つキーワード（shared/rules/level.ts の hasKeyword と同じ基準：kind:"keyword"・LABELED_KEYWORDS・kin…
 - `buildMentionedKeywords`（fn）：効果文で扱うキーワード（cardId -> キーワード集合）。自身が持つキーワードは「持つ」側で拾うため除く
 - `matchesKeywordFilter`（fn）：キーワード絞り込みの判定。両方オフになったときは系統と同じく「持つ」として扱う
 
@@ -3023,12 +3091,18 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/deck/state/toast.svelte.ts
 
-- `toast`（const）：画面下の通知。同時に1件だけ出し、次が来たら置き換える
+- `ToastAction`（型）：画面下の通知。同時に1件だけ出し、次が来たら置き換える
+- `toast`（const）
 - `showToast`（fn）
+- `hideToast`（fn）
 
 ## public/src/effectText.ts
 
+- `EffectBadgeKind`（型）
 - `EffectSegment`（型）
+- `effectBadgeKind`（fn）：【…】の中の文字だけで札の種類を決める（実物カードの印刷に対応）
+- `effectSegmentHtml`（fn）：札・軽減シンボル・ただの文字を HTML に変える（innerHTML に入れるためエスケープ必須）。note は出す側が扱う
+- `effectInlineHtml`（fn）：文字列中の【…】を種別ごとの札 HTML に変える。cardColors は、その文が載っているカードの色
 - `effectLineSegments`（fn）：バースト効果の「召喚する／配置する」は、「コストを支払わずに」と書かれていなくても無償
 - `burstConditionText`（fn）：【バースト：条件】／【Sバースト：条件】の条件部分。見出しが無ければ空
 - `burstEffectSection`（fn）：バーストの効果文から、【バースト…】／【Sバースト…】の行と、その直後の本文（次の見出し行の手前まで）だけを取り出す。
@@ -3171,6 +3245,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `dockActionsOf`（fn）
 - `BraveStackEntry`（型）：3つ以上合体したブレイヴの一覧（PC はツールチップ、スマホは下の欄 cardDock で中身と分離・交換を出す）
 - `braveStackOf`（fn）
+- `CardStateEntry`（型）
+- `cardStatesOf`（fn）
 - `renderField`（fn）
 - `coreButtonsEl`（fn）：コア移動ボタン（+/−、および各レベルへのショートカット）。スピリットとネクサスで共用する
 - `fieldCardEl`（fn）
@@ -3261,6 +3337,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `togglePayFieldSoulCore`（fn）：2段支払いシート中：盤面カードのソウルコアを現在の段で使う／使わない切り替え
 - `assignPayReserve`（fn）：盤面のリザーブをクリックしたときの入口（main.ts から呼ぶ）
 - `assignPayStageCore`（fn）：フィールドの個体を押したときの入口（payInput.assignPayCore から呼ぶ）
+- `togglePayPreludeByInstance`（fn）：盤面のスピリットをクリックしたときの summonPrelude 選択切り替え（play.ts から呼ぶ）
 - `onPayStageClick`（fn）
 - `payStageHeading`（fn）
 - `renderPayStageSheet`（fn）
@@ -3291,6 +3368,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payingBlockFieldSatisfied`（fn）：ブロックの fieldCoreToTrash 分（フィールドのコアでしか払えない分）を満たしているか。
 - `payingMillDeckMax`（fn）：F12（BS33-019-1）：召喚時にデッキ上から破棄できる最大枚数（対象外の支払いなら 0）
 - `payingMillDeckCountAffordable`（fn）：Q5530：破棄枚数 count のときのコスト＋最小維持コアが払えるか（召喚できない枚数は選べない）
+- `payingPreludeSpecs`（fn）：kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：この支払いで発動する召喚前効果の一覧
+- `payingPreludeError`（fn）
+- `payingPreludeDestroyIds`（fn）
+- `payingPreludeReturnedCores`（fn）
 
 ## public/src/ui/pcThemeSwitcher.ts
 

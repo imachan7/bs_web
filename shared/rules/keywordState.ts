@@ -252,6 +252,36 @@ export function spiritHasKeywordNameContaining(
     return false
 }
 
+// カード（手札・手元など場に出る前）が効果名に query を含む効果を持つか（Q6239：「神速」→【神速】【ソウル神速】【烈神速】【雷神速】《神速封印》等。BS39-023-1）
+export function cardHasKeywordNameContaining(
+    board: Board | undefined,
+    pid: PlayerId | undefined,
+    c: CardData,
+    query: string,
+): boolean {
+    if (query.length === 0) return false
+    for (const k of Object.keys(KEYWORD_REGISTRY) as Keyword[]) {
+        if (!KEYWORD_REGISTRY[k].label.includes(query)) continue
+        const staticHit = c.effects.some((e) => {
+            if ((e as { keyword?: Keyword }).keyword !== k) return false
+            if (e.kind === "flashSummonFromHand" && e.condition?.soulCoreIn !== undefined && board !== undefined && pid !== undefined && !soulCoreInZone(board, pid, e.condition.soulCoreIn)) return false
+            return true
+        })
+        if (staticHit) return true
+        if (board !== undefined && pid !== undefined) {
+            if (hasHandKeywordGrant(board, pid, c, k)) return true
+            if ((board.players[pid].tempHandKeywordGrants ?? []).some((g) => g.cardId === c.cardId && g.keyword === k)) return true
+        }
+    }
+    for (const effect of c.effects) {
+        const label = derivedKeywordLabel(effect)
+        if (label === undefined || !label.includes(query)) continue
+        if (effect.kind === "flashSummonFromHand" && effect.condition?.soulCoreIn !== undefined && board !== undefined && pid !== undefined && !soulCoreInZone(board, pid, effect.condition.soulCoreIn)) continue
+        return true
+    }
+    return false
+}
+
 // 場の個体がカード静的にキーワードを持つか（付与は見ない）。Lv表記のあるキーワードは現在のレベルのときだけ。
 // 付与を見ると自己参照になる箇所（継続効果の再構築中など）と、【氷壁】の発揮の判定が使う
 export function instHasStaticKeyword(inst: CardInstance, keyword: Keyword): boolean {

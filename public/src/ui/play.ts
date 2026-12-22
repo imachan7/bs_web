@@ -6,6 +6,7 @@ import type { SummonMode } from "../../../shared/rules/summonModes"
 import { magicUseTiming } from "../../../shared/magicTiming"
 import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
+import { summonPreludeSpecs, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds } from "./paying"
 import { canAltSummonFromHand, flashHandSummonKind, isSoulSokuSummon, attackTollTotal, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, timedContentsOn } from "../../../shared/rules"
 import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, handAbilityEffectiveCost, hasSummonSoulCoreAsTwo, onSummonMovesReserveSoulCore, selfMillDeckSpec, soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
@@ -13,9 +14,10 @@ import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } fro
 import { blockFieldCoreTollCount, blockPayCost } from "../../../shared/block"
 import { oppReservePayAllowance } from "../../../shared/rules/oppReservePay"
 import { toggleDiscardPay, startChoicePaying, assignPayCore } from "./payInput"
-import { fillFromReserve, initStagedPay } from "./payStages"
+import { fillFromReserve, initStagedPay, togglePayPreludeByInstance } from "./payStages"
 import { stepCoreAlloc } from "./coreAllocSheet"
 import { stepSpreadPlan } from "./coreSpreadDock"
+import { toggleOrderPick } from "./orderPick"
 import { activeDesignatedBlockerIds } from "./infoPanels"
 import { view, ui, send, rerender, opponentOf } from "../main"
 
@@ -121,6 +123,7 @@ export function sendPlay(
     useOptionalCost?: number, // N1（BS36 五賢龍帝）：任意コスト変更（コスト5として召喚等）で選んだコスト値
     oppReserveCores?: number, // kind:"summonPayFromOppReserve"（BS36-016-2）：相手リザーブから充当する個数（0＝使わない明示）
     mode?: SummonMode, // 召喚の方式（#1756）
+    preludeTargets?: SummonPreludeTarget[], // kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）
 ): void {
     const tg = fromTegamoto === true ? { fromTegamoto: true as const } : {}
     const effectiveType: CardData["type"] = asMagic === true ? "magic" : cardType
@@ -143,6 +146,7 @@ export function sendPlay(
             ...(paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve } : {}),
             ...(placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve } : {}),
             ...(payOffInstanceId ? { payOffInstanceId } : {}),
+            ...(preludeTargets && preludeTargets.length > 0 ? { preludeTargets } : {}),
             ...(millDeckCount !== undefined && millDeckCount > 0 ? { millDeckCount } : {}),
             ...(useOptionalCost !== undefined ? { useOptionalCost } : {}),
             ...(oppReserveCores !== undefined ? { oppReserveCores } : {}),
@@ -318,9 +322,10 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     // 手札破棄はどこまで代替で払うか、デッキ破棄はコアで払うかデッキで払うかをプレイヤーが選ぶ
     // （そのまま確定すれば従来どおり全額コア払いになる）
     const payOffAvailable = reserveOnlySummon !== true && !actAsMagic && isSummonableCardType(card.type) && summonPayOffOptions(view, view.you, card.cardId).length > 0
+    const preludeAvailable = !actAsMagic && altSummonNexusInstanceIds === undefined && substituteInstanceId === undefined && isSummonableCardType(card.type) && summonPreludeSpecs(view, view.you, card.cardId).length > 0
     const millDeckSpec = reserveOnlySummon !== true && !actAsMagic && !altSummonNexusInstanceIds && isSummonableCardType(card.type) ? selfMillDeckSpec(view, view.you, card, false, fromTegamoto === true ? "tegamoto" : "hand") : null
     const millDeckMax = millDeckSpec ? Math.min(millDeckSpec.maxCount, view.players[view.you].deckCount) : 0
-    const altAvailable = millPayable > 0 || handDiscardPayable > 0 || payOffAvailable || millDeckMax > 0
+    const altAvailable = millPayable > 0 || handDiscardPayable > 0 || payOffAvailable || preludeAvailable || millDeckMax > 0
     // 案B-inside: reserveには[ソウルコア]が含まれる。auto即送信は通常コアで足りるときだけにして、
     // [ソウルコア]を使うかどうかは支払いモードのトグルでプレイヤーが選ぶ（2026-10-05確定）
     const soulInReserve = view.players[view.you].soulCore?.zone === "reserve"
@@ -455,6 +460,12 @@ export function tryResolveCardChoice(handIndex: number): boolean {
     if (view.pendingChoice.pid !== view.you) return false
     if (view.pendingChoice.kind !== "card" || view.pendingChoice.cardZone !== "hand") return false
     if (!(view.pendingChoice.cardIndices ?? []).includes(handIndex)) return false
+    // 順番選択中（#1784）：手札を押しても即送信せず、順番を振る
+    if (view.pendingChoice.orderPick) {
+        toggleOrderPick(String(handIndex))
+        rerender()
+        return true
+    }
     // 「コストを支払って召喚できる」起動効果（BS08帝竜騎サイクル）で、リザーブだけでは
     // 払えないときは支払いモードへ入る（フィールドのコアの割り当てを決めてから送る）
     if (startChoicePaying(handIndex)) return true
@@ -739,6 +750,13 @@ export function tryResolveChoice(instanceId: string): boolean {
         rerender()
         return true
     }
+    // 順番選択中（#1784）：場のカードを押しても即送信せず、順番を振る
+    if (view.pendingChoice.orderPick) {
+        if (!view.pendingChoice.orderPick.keys.includes(instanceId)) return false
+        toggleOrderPick(instanceId)
+        rerender()
+        return true
+    }
     if (!view.pendingChoice.candidates.includes(instanceId)) return false
     send({ type: "resolveChoice", instanceId })
     return true
@@ -752,8 +770,9 @@ export function onMySpiritClick(instanceId: string): void {
     // （対象は相手スピリット。プレイヤーへアタックは専用ボタン、キャンセルは対象選択をやめるボタン）
     if (ui.directedAttack !== null) return
 
-    // 支払いモード中：クリックしたスピリットに1個割り当てる
+    // 支払いモード中：summonPrelude の対象切り替え、またはクリックしたスピリットに1個割り当てる
     if (ui.paying !== null) {
+        if (togglePayPreludeByInstance(instanceId, "own")) return
         assignPayCore(instanceId)
         return
     }
@@ -888,7 +907,10 @@ export function sendAttack(instanceId: string, targetSpiritInstanceId?: string):
 export function onOppSpiritClick(instanceId: string): void {
     if (!view) return
     if (tryResolveChoice(instanceId)) return
-    if (ui.paying !== null) return // v1はスピリット上のコアのみ対応、自分のスピリットのみが支払い元
+    if (ui.paying !== null) {
+        togglePayPreludeByInstance(instanceId, "opponent")
+        return
+    }
     if (ui.awakenTarget !== null) return // 覚醒モード中は相手側の操作を抑止
     // 指定アタックの対象選択モード中：フィルタに合う相手スピリットをクリックしたら指定アタックを送信する
     if (ui.directedAttack !== null) {

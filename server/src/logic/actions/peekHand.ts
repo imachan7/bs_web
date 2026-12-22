@@ -130,7 +130,7 @@ const revealHandCardHandler: ActionHandler<"revealHandCard"> = (ctx, action) => 
 // （相手視点の選択待ちにも action は残るため、IDを載せると漏れる）。
 // デッキは選び終わるまで動かさないので添字は安定する。非対話では順番を変えない（0枚を下へ・同じ順で上へ、も正しい選択）
 const peekOwnDeckTopHandler: ActionHandler<"peekOwnDeckTop"> = (ctx, action) => {
-    const { state, owner, self, sourceName, chosenCardIndex } = ctx
+    const { state, owner, self, sourceName, chosenCardIndex, chosenOrder } = ctx
     const player = state.players[owner]
     const count = Math.min(action.count, player.deck.length)
     if (count <= 0) {
@@ -143,7 +143,7 @@ const peekOwnDeckTopHandler: ActionHandler<"peekOwnDeckTop"> = (ctx, action) => 
     }
     const bottom = action.bottom ?? []
     const remaining = Array.from({ length: count }, (_, i) => i).filter((i) => !bottom.includes(i))
-    const ask = (prompt: string, indices: number[], optional: boolean, next: typeof action): void => {
+    const ask = (prompt: string, indices: number[], optional: boolean, next: typeof action, orderPick = false): void => {
         suspend(state, {
             pid: owner,
             kind: "card",
@@ -152,6 +152,8 @@ const peekOwnDeckTopHandler: ActionHandler<"peekOwnDeckTop"> = (ctx, action) => 
             cardZone: "deck",
             cardOwner: owner,
             cardIndices: indices,
+            // デッキの中身は orderPick.cardIds で選ぶ本人にだけ届く（相手視点ではマスクされる）
+            ...(orderPick ? { orderPick: { keys: indices.map(String), cardIds: indices.map((i) => player.deck[i]!) } } : {}),
             optional,
             resolveOnSkip: true,
             action: next,
@@ -170,9 +172,9 @@ const peekOwnDeckTopHandler: ActionHandler<"peekOwnDeckTop"> = (ctx, action) => 
         log(state, `${player.name}は${sourceName}でデッキの上${count}枚を見て、${bottomOrder.length}枚をデッキの下に置いた。`)
     }
     if (action.stage === "top") {
-        // 上に戻す順：先に選んだカードが一番上。残りが2枚以上なら続けて選ばせる
-        const order = chosenCardIndex !== undefined && remaining.includes(chosenCardIndex) ? [chosenCardIndex, ...remaining.filter((i) => i !== chosenCardIndex)] : remaining
-        finish(order)
+        // 上に戻す順：先に選んだカードが一番上。順番は1回で全部受ける（#1784）
+        const order = chosenOrder !== undefined ? chosenOrder.map(Number).filter((i) => remaining.includes(i)) : remaining
+        finish(order.length === remaining.length ? order : remaining)
         return
     }
     if (action.stage === "bottom" && chosenCardIndex !== undefined && remaining.includes(chosenCardIndex)) {
@@ -189,7 +191,7 @@ const peekOwnDeckTopHandler: ActionHandler<"peekOwnDeckTop"> = (ctx, action) => 
     if (action.stage === "bottom") {
         // スキップ（resolveOnSkip で chosenCardIndex なし）：下へ置く分は確定し、上に戻す順へ
         if (remaining.length >= 2) {
-            ask(`${sourceName}：デッキの上に戻す順番（先に選んだカードが上）`, remaining, false, { ...action, stage: "top" })
+            ask(`${sourceName}：デッキの上に戻す順番（先に選んだカードが上）`, remaining, false, { ...action, stage: "top" }, true)
             return
         }
         finish(remaining)

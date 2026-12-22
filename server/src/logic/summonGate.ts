@@ -6,6 +6,7 @@ import { isWaiting } from "../../../shared/rules/waiting"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { cantSummonByCostDenial } from "../../../shared/cost"
+import { effectUltimateSummonTollDenial } from "../../../shared/rules/effectUltimateSummonToll"
 import type { CardData, CardInstance, Color, EffectAction, EffectCounter, EffectDef, GameState, PendingChoice, PlayerId, ResolvedTargetFilter, SummonConditionExhaustChoice } from "../type"
 import type { IfCond } from "../types/effectAction"
 import { countEffectCounter } from "./EffectModules"
@@ -328,6 +329,8 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
                 return "効果による召喚が禁じられています"
             }
         }
+        const ultTollDenial = effectUltimateSummonTollDenial(state, a.pid, card)
+        if (ultTollDenial) return ultTollDenial
     }
 
     // 効果による召喚は払うコストを持たない（コストを払う効果の召喚も止めてしまう簡略化。Q20364）
@@ -399,11 +402,28 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
             if (mine.length >= effect.constraint.max) return `効果により、スピリット/アルティメットは${effect.constraint.max}体までしか召喚できません`
         }
     }
-    if (a.from === "hand") {
+    if ((a.from === "hand" || a.from === "tegamoto") && (card.type === "spirit" || card.type === "ultimate")) {
+        const summonedPool = [...state.players[a.pid].field.spirits, ...state.players[a.pid].field.ultimates]
         for (const { effect } of globalConstraintsOf(state, opp, "summonLimitByEffectForOpponent")) {
+            if (effect.phase !== undefined && state.phase !== effect.phase) continue
+            if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === opp)) continue
+            if (!effect.constraint.from.includes(a.from)) continue
+            if (!effect.constraint.kinds.includes(card.type)) continue
             if (isVanillaCard(card)) continue
-            if (mine.filter((s) => s.summonedTurn === state.turn && !instIsVanilla(s)).length >= effect.constraint.limit) {
-                return "効果により、効果の記述を持つスピリットはこのターンあと召喚できません"
+            const used = summonedPool.filter((s) => {
+                if (s.summonedTurn !== state.turn) return false
+                if (s.summonedFrom !== "hand" && s.summonedFrom !== "tegamoto") return false
+                if (!effect.constraint.from.includes(s.summonedFrom)) return false
+                const st = getCard(s.cardId).type
+                if (st !== "spirit" && st !== "ultimate") return false
+                if (!effect.constraint.kinds.includes(st)) return false
+                return !instIsVanilla(s)
+            }).length
+            if (used >= effect.constraint.limit) {
+                noteCoverage(effect, "globalConstraint")
+                return effect.constraint.kinds.includes("ultimate")
+                    ? "効果により、効果の記述を持つスピリット/アルティメットはこのターンあと召喚できません"
+                    : "効果により、効果の記述を持つスピリットはこのターンあと召喚できません"
             }
         }
     }

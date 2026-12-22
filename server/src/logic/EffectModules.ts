@@ -15,6 +15,7 @@ import { unknownCondition } from "../../../shared/unknownCondition"
 import { noteAction, noteCoverage } from "../../../shared/coverage"
 import { chimeiBase, chimeiBonus } from "./keywords/chimei"
 import { recordBp, refreshLevelAsOverrides } from "./state/continuous"
+import { askTargetNegateIfNeeded, tryPayableTargetNegate } from "./targetNegate"
 import { requestCardChoice } from "./targeting"
 import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
 import type {
@@ -272,83 +273,7 @@ export function meisaiTollOf(target: CardInstance): number | undefined {
     )?.cost
 }
 
-// targetNegateByHandDiscard の1エントリが、この対象化に効くか（払えるかは見ない）。bySourceType(s) を省くと相手の全種別の効果
-function negateEntryMatches(
-    state: GameState,
-    targetOwnerPid: PlayerId,
-    source: CardInstance,
-    effect: Extract<EffectDef, { kind: "targetNegateByHandDiscard" }>,
-    target: CardInstance,
-    attempt: EffectAttempt,
-): boolean {
-    const types = effect.bySourceTypes ?? (effect.bySourceType !== undefined ? [effect.bySourceType] : undefined)
-    const attemptTypes = [attempt.sourceType, ...(attempt.extraSourceTypes ?? [])]
-    if (types !== undefined && !attemptTypes.some((t) => (types as (CardType | undefined)[]).includes(t))) return false
-    if (effect.phaseTurn) {
-        if (state.phase !== effect.phaseTurn.phase) return false
-        if (effect.phaseTurn.turn === "own" && targetOwnerPid !== state.turnPlayer) return false
-        if (effect.phaseTurn.turn === "opponent" && targetOwnerPid === state.turnPlayer) return false
-    }
-    if (effect.target === "self" && target.instanceId !== source.instanceId) return false
-    // 「ターンに1回」は個体ごと。払って防いだときに印を付ける（断る・払えないときは消費しない）
-    if (effect.oncePerTurn && isOnceUsed(state, targetOwnerPid, source, effect, "triggeredUsedTurn")) return false
-    if (effect.familyFilter && !matchesFamilyFilter(state, targetOwnerPid, target, effect.familyFilter)) return false
-    if (effect.filter && !matchesTarget(state, targetOwnerPid, target, effect.filter, source.instanceId)) return false
-    return true
-}
-
-// kind:"targetNegateByHandDiscard"：相手のスピリットの効果の対象になるたび、手札1枚を破棄して効果を受けない。
-// **ここだけが耐性の中でコストを払う＝副作用がある**。attempt.probing のときは判定しない（防ぐのは実際に適用する1点だけ。1回の対象化につき1回だけ払う）。
-// shared/rules には置けない（純粋な述語の層で、クライアントも同じ実装を呼ぶ）。クライアントの対象ハイライトにこの耐性が出ないのは**正しい**：対象にはなる
-function tryPayableTargetNegate(
-    state: GameState,
-    targetOwnerPid: PlayerId,
-    target: CardInstance,
-    attempt: EffectAttempt,
-): Resistance | null {
-    if (attempt.probing) return null
-    // 「効果の**対象**になるたび」なので範囲効果は対象外。相手のスピリットの効果限定
-    if (attempt.scope !== "targeted") return null
-    if (attempt.actorPid === targetOwnerPid) return null
-    if (attempt.sourceType === undefined) return null
-    const player = state.players[targetOwnerPid]
-    // 実対戦では、対象が確定した時点で**守る側に聞いてある**（askPayToNegateIfNeeded → payNegateDecide）。
-    // ここはその答えを読むだけ。答えは1回の対象化につき1つなので、**読んだら消費する**
-    const decision = state.payNegateDecision
-    if (decision !== undefined && decision.targetInstanceId === target.instanceId) {
-        delete state.payNegateDecision
-        // 破棄は聞いた時点で済ませてある（払ったならここでは手札に触らない）
-        return decision.paid ? { category: "paidNegate", label: "手札を破棄して効果を受けなかった" } : null
-    }
-    for (const source of effectSources(state, targetOwnerPid)) {
-        const level = currentLevel(source).level
-        for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind !== "targetNegateByHandDiscard") continue
-            if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
-            if (!negateEntryMatches(state, targetOwnerPid, source, effect, target, attempt)) continue
-            // BS11-065 満天の牧草地：メインステップは手札を破棄できない（COST_MODEL.md §1）
-            if (player.hand.length < effect.discardCount || !canDiscardHand(state, targetOwnerPid)) continue
-            // 対話中に答え無しで来た＝この経路が askPayToNegateIfNeeded を通していない。
-            // 守る側に聞かずに手札を取らないので、払わず効果を受けさせて検査に記録する
-            if (state.interactiveTargets) {
-                noteMissedPayAsk(`${getCard(source.cardId).name}：${getCard(target.cardId).name}を対象にする効果（${attempt.op}）が払う確認を通らず適用された`)
-                continue
-            }
-            noteCoverage(effect, "targetNegateByHandDiscard")
-            if (effect.oncePerTurn) markOnceUsed(state, targetOwnerPid, source, effect, "triggeredUsedTurn")
-            const discarded = player.hand.splice(player.hand.length - effect.discardCount, effect.discardCount)
-            player.trashCards.push(...discarded)
-            log(
-                state,
-                `${getCard(source.cardId).name}：${player.name}は手札${effect.discardCount}枚を破棄し、${getCard(target.cardId).name}は効果を受けなかった。`,
-            )
-            return { category: "paidNegate", label: "手札を破棄して効果を受けなかった" }
-        }
-    }
-    return null
-}
-
-// 「手札を破棄することで効果を受けない」を払うかどうか、守る側に聞く。聞いて中断したら true（呼び出し元はそのまま return。応答後に元のアクションが解決し直される）。
+// 「手札を破棄することで効果を受けない」「自身を疲労させることで効果を受けない」を払うかどうか、守る側に聞く。聞いて中断したら true（呼び出し元はそのまま return。応答後に元のアクションが解決し直される）。
 // 呼ぶ場所は **resistanceAgainst の直前**。効果の内容が分かった状態で聞けるのはここだけで、判定そのものは装甲と同じ同期の述語のままにできる。
 // 【迷彩：N】（26系）：対話では指定する側に支払い元を選ばせる。払えないときは聞かない（tryMeisaiToll が対象から外す）。支払いは必須なので「支払う」1択
 function askMeisaiPayIfNeeded(
@@ -401,47 +326,9 @@ export function askPayToNegateIfNeeded(
     if (askMeisaiPayIfNeeded(state, targetOwnerPid, target, attempt, resume, self, sourceName)) return true
     // すでに答えが出ている（＝この中断から戻ってきた）なら聞き直さない
     if (state.payNegateDecision?.targetInstanceId === target.instanceId) return false
-    // 盤面だけで決まる耐性で既に防げているなら、手札を使わせない（tryPayableTargetNegate と同じ順序）
+    // 盤面だけで決まる耐性で既に防げているなら、コストを使わせない（tryPayableTargetNegate と同じ順序）
     if (boardResistanceAgainst(state, targetOwnerPid, target, attempt)) return false
-    const player = state.players[targetOwnerPid]
-    for (const source of effectSources(state, targetOwnerPid)) {
-        const level = currentLevel(source).level
-        for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind !== "targetNegateByHandDiscard") continue
-            if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
-            if (!negateEntryMatches(state, targetOwnerPid, source, effect, target, attempt)) continue
-            // BS11-065 満天の牧草地：メインステップは手札を破棄できない（COST_MODEL.md §1）
-            if (player.hand.length < effect.discardCount || !canDiscardHand(state, targetOwnerPid)) continue
-            // 対話では払う・払わないの答えが payNegateDecide で戻り、その時点では効果エントリを引けないので、確認を出す所で記録する（断った場合も数える）
-            noteCoverage(effect, "targetNegateByHandDiscard")
-            requestCardChoice(
-                state,
-                // pid は**効果の実行者**（解決の主体。actorPid に入る）。
-                // 選ぶのは守る側なので、下の chooserPid に targetOwnerPid を渡す。
-                // ここを両方 targetOwnerPid にすると actorPid が立たず、
-                // 再開時に効果が守る側のものとして解決されてしまう（＝耐性が自分の効果扱いで無効になる）
-                attempt.actorPid,
-                `${sourceName}の効果から${getCard(target.cardId).name}を守るために破棄する手札を選んでください（選ばなければ効果を受けます）`,
-                "hand",
-                player.hand.map((_, i) => i),
-                true, // optional：スキップ＝効果を受ける
-                {
-                    type: "payNegateDecide",
-                    targetInstanceId: target.instanceId,
-                    discardCount: effect.discardCount,
-                    sourceName: getCard(source.cardId).name,
-                    resume,
-                    ...(effect.oncePerTurn ? { once: { sourceInstanceId: source.instanceId, effectId: effect.id } } : {}),
-                },
-                self,
-                false,
-                true, // resolveOnSkip：スキップでも payNegateDecide へ戻して resume を解決する
-                targetOwnerPid, // 選ぶのは守る側。解決は効果の実行者のまま
-            )
-            return true
-        }
-    }
-    return false
+    return askTargetNegateIfNeeded(state, targetOwnerPid, target, attempt, resume, self, sourceName)
 }
 
 // 自動で（または複数体のうちの1体として）決めた対象に効果を当てる直前の関門。聞いて中断したなら "asked"（呼び出し元はその対象を適用せず、残りを再開スタックへ積んで return する）、
@@ -1324,6 +1211,7 @@ export function countEffectCounter(
     if (counter === "targetSameFamilyOwn" || counter === "targetBofuCount") return 0
     if (counter === "uTriggerHits") throw new Error("uTriggerHits は uTrigger の外では使えない")
     if (counter === "uTriggerHitCardCost") throw new Error("uTriggerHitCardCost は uTrigger の外では使えない")
+    if (counter === "uTriggerAttackerCost") throw new Error("uTriggerAttackerCost は uTrigger の外では使えない")
     if (counter === "restedEnemyNexuses") {
         return countNexusesWeighted(state, opp, (n) => n.isRested, sourceType)
     }
@@ -1709,6 +1597,7 @@ export function resolveAction(
     onSoulCoreTrashed?: (pid: PlayerId) => void,
     // 起導で発動したバースト効果の追跡 id（バースト効果の解決中だけ引き継ぐ。BSC21-X01-2）
     burstTrackId?: string,
+    chosenOrder?: string[],
 ): void {
     // 召喚時効果を発揮した印。pay は払えないと発動していないので、確認を済ませたか払った時点で付ける（pay.ts）
     // summonSequence は召喚の手順の続き（内部専用）で、召喚時効果の発揮ではない
@@ -1803,6 +1692,7 @@ export function resolveAction(
         targetInstanceId,
         chosenOption,
         chosenCardIndex,
+        chosenOrder,
         paySources,
         usedVia: activeUsedVia,
         paidWithSoulCore,
@@ -1836,6 +1726,7 @@ export function resolveAction(
                 opts?.treatOwnLifeAs ?? (sameSource ? treatOwnLifeAs : undefined),
                 opts?.notifySoulCoreTrashed ?? notifySoulCoreTrashed,
                 opts?.burstTrackId ?? (sameSource ? activeBurstTrackId : undefined),
+                opts?.chosenOrder,
             )
         },
     }

@@ -237,9 +237,8 @@ for (const [cardId, effectId] of [
     assert(sYes.pendingChoice?.kind === "option", `5a(${cardId}): オープンするか確認が出る`)
     answerYes(sYes, "p1")
     // 残ったカードをデッキ下に戻す順序選択（interactiveTargets=true）を完了する
-    while (sYes.pendingChoice?.kind === "card") {
-        handleAction(sYes, "p1", { type: "resolveChoice", cardIndex: sYes.pendingChoice.cardIndices?.[0] ?? 0 })
-    }
+    // 順番選択（#1784）は order で1回に全部返す（今の順のまま）
+    if (sYes.pendingChoice?.orderPick) handleAction(sYes, "p1", { type: "resolveChoice", order: [...sYes.pendingChoice.orderPick.keys] })
     assert(sYes.players.p1.hand.includes(CP01), `5a(${cardId}): オープンしたアクセル持ちが手札に加わった`)
     assert(sYes.players.p1.deck.length === 4, `5a(${cardId}): 残った2枚がデッキ下に戻った`)
     assert(sYes.players.p1.tegamoto.includes(cardId), `5a(${cardId}): 効果発揮後に手元に置かれた`)

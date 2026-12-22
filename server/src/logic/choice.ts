@@ -208,12 +208,33 @@ function resolveChoiceInner(
     allocation?: Record<string, number>,
     // 効果による召喚・配置で、リザーブの[ソウルコア]をコストでなく置くコア（維持コア）に充てる選択（#1428）
     placeSoulCoreFromReserve?: boolean,
+    order?: string[],
 ): string | null {
     const pending = state.pendingChoice
     if (!pending) return "選択待ちの効果がありません"
     if (pending.pid !== pid) return "あなたが選択するタイミングではありません"
     state.recordScope = pending.recordScope ?? newRecordScope()
     setWaitingEvent(state, pending.waitingEvent)
+
+    // デッキへ戻す順番の選択（#1784）。答えは order で1回に全部返す。
+    // keys の並べ替え（全部・重複なし）でなければ拒否する
+    if (pending.orderPick) {
+        const keys = pending.orderPick.keys
+        if (order === undefined) {
+            return "順番を選んでください"
+        } else if (order.length !== keys.length || new Set(order).size !== order.length || order.some((k) => !keys.includes(k))) {
+            return "順番の指定が正しくありません"
+        }
+        if (!pending.bounceRedirectOrder && !pending.returnMoveOrder) {
+            state.pendingChoice = null
+            const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
+            resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, order)
+            if (state.winner) return null
+            return finishChoiceResolution(state, pending.actorPid ?? pending.pid)
+        }
+    } else if (order !== undefined) {
+        return "順番の指定が正しくありません"
+    }
 
     // マジックの無効化の確認（鏡の回廊Lv2／【氷壁】）。action は解決せず、
     // 「無効にする」ならコストを払ってマジックの効果を捨て、選ばなければ中断していた解決を続ける
@@ -485,7 +506,7 @@ function resolveChoiceInner(
 
     // 手札行きがデッキの上/下へ振り替わった複数体の順番選択。action は解決しない
     if (pending.bounceRedirectOrder) {
-        const err = applyBounceRedirectOrderChoice(state, pending, instanceId, flushBouncesAfterOrder)
+        const err = applyBounceRedirectOrderChoice(state, pending, order, flushBouncesAfterOrder)
         if (err) return err
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
@@ -493,7 +514,7 @@ function resolveChoiceInner(
 
     // 待機時誘発の解決後に、場に残らなかったカードを戻す順番の選択（Q29480）。action は解決しない
     if (pending.returnMoveOrder) {
-        const err = applyReturnMoveOrderChoice(state, pending, instanceId, moveReturned)
+        const err = applyReturnMoveOrderChoice(state, pending, order, moveReturned)
         if (err) return err
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
@@ -1103,6 +1124,7 @@ function resolveChoiceInner(
                   ...(info.placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve: info.placeSoulCoreFromReserve } : {}),
                   sokuFreeChoice: index === 0, // 0=コストを支払わずに召喚する
                   ...(info.mode !== undefined ? { mode: info.mode } : {}),
+                  ...(info.preludeTargets !== undefined ? { preludeTargets: info.preludeTargets } : {}),
               })
             : doSummon(
             state,
@@ -1128,6 +1150,9 @@ function resolveChoiceInner(
             undefined,
             undefined,
             info.mode,
+            undefined,
+            undefined,
+            info.preludeTargets,
         )
         if (error) return error
         if (state.winner) return null

@@ -446,6 +446,7 @@ export type EffectDefTrigger =
               | { selfLinedUp: true } // N9：発生源自身がマイユニットで並べられている間だけ（そのアタックの終わりまで。BSC23-032-2）
               | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たすとき
           repeatPerCount?: boolean // ownFunsaiMilled | opponentHandAdded | opponentCorePlaced | opponentLifeCoreFromVoid | ownUTriggerHit（ヒットした札の数）用。実カウント数ぶんアクションを繰り返す
+          repeatPerN?: number // F18：eventCount をこの数（正の整数）で割った商（切り捨て）回ぶんアクションを繰り返す。0回のときは発火しない（BS39-044「破棄されたカード3枚につき」）
           countMode?: "cores" | "funsaiSpirits" // ownSpiritCoresRemovedByOpponent 限定。repeatPerCount の回数を「取り除かれたコア数」にする
           // "funsaiSpirits"：event: "ownFunsaiMilled" 限定。回数を直前の【粉砕】で破棄したスピリット枚数にする
           minEventCount?: number // eventCountがこの値以上のときのみ
@@ -599,6 +600,7 @@ export type EffectDefTrigger =
               handDiscardOne?: boolean // 手札1枚を破棄。対話では持ち主が選ぶ（2026-11-05 ユーザー確認）、非対話は末尾。払えなければ不発
               alsoFromTegamoto?: true // handDiscardOne の破棄元に手元のマジックも加える（手札か手元かは持ち主が選ぶ）。pickMany とは併用しない
               handDiscardCardType?: CardType // 手札を末尾からその種別に絞って探す
+              handDiscardColor?: Color // handDiscardOne で破棄する手札の色を絞る（BS39-037-2：黄のスピリットカード）
               millSelfOneMatching?: { color: Color; cardType: CardType | CardType[]; thenHandIfNameIncludes?: string }  // cardType の配列＝どれかの種別（BS26-013「紫のスピリット/ブレイヴ」） // 成立可否と独立に、thenHandIfNameIncludes に名前が一致すれば手札へ
               exhaustOwnFamilyOne?: FamilyFilter // 疲労させる1体。exhaustOwnOne の系統だけを書く省略形（データの書き換えはせず両方を読む）
               exhaustOwnOne?: ResolvedTargetFilter // 疲労させる1体をこの絞り込みで選ぶ。対話モードでは持ち主が選ぶ（候補1体なら選ばせない。2026-11-05 ユーザー確認）。非対話は実効BP最小を自動選択
@@ -629,6 +631,7 @@ export type EffectDefTrigger =
           alsoOnReturn?: true // when.byOpponent と同じ条件で手札・デッキに戻るときも、同じコストで revived の状態で場に残る（BS19-X02）。cost が無ければ無償で残る（PX13 共通）
           returnOnly?: true // alsoOnReturn と併用。戻るときだけ残り、破壊・消滅では残らない（PX13 共通。cost・optional は書かない）
           onVanishByOpponent?: true // F4（BSC15-007-2）：破壊ではなく、相手の効果による消滅（消滅待機）のときにだけ場に残る。破壊待機では発揮しない（when は使わない）
+          alsoOnVanishByOpponent?: true // F17（BS39-037-2）：when に一致する破壊に加えて、相手の効果による消滅（消滅待機）のときも発動する（onVanishByOpponent とは併用しない）
       }
     | {
           id: string
@@ -698,27 +701,27 @@ export const REVIVE_ON_DESTROY_SCOPE_AXES: Record<ReviveOnDestroyScope, readonly
     // 自身の経路：keywordFilter/minFamilies/perDestroyed/pickMany/reviveGroupAll/lentOnly は読まれない
     self: [
         "whileCombined", "optional", "filter", "requireOwnFieldHasName", "phaseTurn", "then",
-        "oncePerTurn", "condition", "alsoVoidCoreToReserve", "alsoOnReturn", "returnOnly", "onVanishByOpponent",
+        "oncePerTurn", "condition", "alsoVoidCoreToReserve", "alsoOnReturn", "returnOnly", "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
     // 他の発生源の経路：requireOwnFieldHasName/alsoOnReturn/returnOnly は読まれない
     // （alsoOnReturn は bounceGate が scope:"self" だけを見る）
     ownAll: [
         "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "lentOnly", "optional", "filter",
         "keywordFilter", "minFamilies", "phaseTurn", "then", "oncePerTurn", "condition",
-        "alsoVoidCoreToReserve", "onVanishByOpponent",
+        "alsoVoidCoreToReserve", "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
     // ownAll と同じ経路だが対象は選んだ1体だけ
     chosenInstance: [
         "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "lentOnly", "optional", "filter",
         "keywordFilter", "minFamilies", "phaseTurn", "then", "oncePerTurn", "condition",
-        "alsoVoidCoreToReserve", "onVanishByOpponent",
+        "alsoVoidCoreToReserve", "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
     // 相手側の発生源の経路。確認・コスト支払い・then・alsoVoidCoreToReserve は
     // 破壊された側の持ち主に対して解決されるため、書くと支払者・受益者が逆になる。
     // perDestroyed/pickMany/reviveGroupAll の選択も破壊された側に出るため書けない
     opponentAll: [
         "whileCombined", "lentOnly", "filter", "keywordFilter", "minFamilies", "phaseTurn", "condition",
-        "onVanishByOpponent",
+        "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
     // ネクサス版は固定実装（tryNexusReviveOnDestroy）：発生源の疲労（cost.exhaustSelf）で
     // 疲労状態で残るだけ。when/revived/then 等は読まれない（when は空、revived は {rested:true} のみ）
@@ -750,6 +753,7 @@ export const REVIVE_ON_DESTROY_COST_AXES = [
 export const REVIVE_ON_DESTROY_COST_MODIFIERS: Readonly<Record<string, string>> = {
     alsoFromTegamoto: "handDiscardOne",
     handDiscardCardType: "handDiscardOne",
+    handDiscardColor: "handDiscardOne",
     noOwnBurst: "ownLifeOneToSelf",
 }
 

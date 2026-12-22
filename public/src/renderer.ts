@@ -39,7 +39,7 @@ import {
     spiritHasKeyword, type DirectAttackFilter, isEndStepLocked
 } from "../../shared/rules"
 import { currentHoverCard, hideEffectTooltip, suppressEffectTooltip } from "./ui/tooltip"
-import { effectSections } from "./effectText"
+import { extractEffectExcerptByHeading } from "../../shared/rules/effectSectionMatch"
 import { renderPayStageSheet, payStageHeading, effectSummonSheet } from "./ui/payStages"
 import { declineLabelOf } from "./ui/declineLabel"
 import { renderCoreAllocSheet, type CoreAlloc } from "./ui/coreAllocSheet"
@@ -54,7 +54,7 @@ import { renderHand } from "./ui/hand"
 import { renderOrderPick } from "./ui/orderPick"
 export { toggleOrderPick, takeOrderPicks } from "./ui/orderPick"
 import { renderInfo, renderBurst, renderBattle, flashBurstReveal, blockObligationReason } from "./ui/infoPanels"
-import { burstEffectSection } from "./effectText"
+import { burstEffectSection, effectInlineHtml } from "./effectText"
 export { activeConstraints, cantActByTimed, hasArmorAgainst, hasGlobalConstraint, hasKeyword, instHasCost, instHasColor, isUntargetableByOpponent }
 
 // ---- カードマスターデータ（起動時に /api/cards から取得。実体は data/cards/BS0N.json） ----
@@ -225,9 +225,7 @@ export interface UiState {
     altSummonSelect: { handIndex: number; cardId: string; candidateNexusIds: string[] } | null
     // 任意合体モード（BRAVE.md §6.4）：合体させるスピリット状態のブレイヴを選んだ状態。
     // candidateIds は合体先に選べる自分のスピリット（braveCombineCandidates と同じ判定）
-    combineBrave: { braveInstanceId: string; candidateIds: string[]; exchange?: true; fromHostInstanceId?: string } | null // exchange＝合体中のブレイヴの交換（§6.4.1）。fromHostInstanceId＝異魔神の左右合体で外す側（#1736）
-    // 異魔神の左右合体で「分離」「交換」を押したあとの、左か右かの選択（#1736）
-    imajinSideChoice: { braveInstanceId: string; mode: "detach" | "exchange" } | null
+    combineBrave: { braveInstanceId: string; candidateIds: string[]; exchange?: true; fromHostInstanceId?: string; selfSwapHostId?: string } | null // exchange＝合体中のブレイヴの交換（§6.4.1）。fromHostInstanceId＝異魔神の左右合体で外す側。selfSwapHostId＝片方だけ合体中の異魔神で、自身をもう一度押すと左右入れ替えになるホスト
     // 増減式の選択（PendingChoice.stepper）でいま表示している数。選択が変わったら null に戻す
     stepper: number | null
     // 【烈神速】の配分画面で、置き先に移した数（ui/coreAllocSheet.ts）
@@ -987,6 +985,11 @@ export function render(view: GameView, ui: UiState): void {
         // 召喚・配置の支払い（2段）。選択肢の列に、①コスト／②置くコアの画面を組む
         renderPayStageSheet(view, ui.paying, choiceOptionsEl)
         show("choice-options", true)
+    } else if (myPendingChoice?.orderPick) {
+        // デッキへ戻す順番の選択（#1784）。orderPick があることが唯一の合図で、場・手札・公開ゾーン共通
+        renderOrderPick(choiceOptionsEl, myPendingChoice.prompt, myPendingChoice.orderPick, master)
+        appendInlineSkip()
+        show("choice-options", true)
     } else if (myPendingChoice?.distributeCores) {
         renderCoreAllocSheet(myPendingChoice, ui.coreAlloc ?? {}, ui.coreAllocOpen || window.innerWidth > 768, choiceOptionsEl)
         show("choice-options", true)
@@ -1058,7 +1061,7 @@ export function render(view: GameView, ui: UiState): void {
         if (thenPay) {
             const text = document.createElement("div")
             text.className = "choice-effect-text"
-            text.textContent = `${thenPay.timing === "flash" ? "フラッシュ" : "メイン"}：${magicEffectText(thenPay.cardId, thenPay.timing)}`
+            text.innerHTML = effectInlineHtml(`${thenPay.timing === "flash" ? "フラッシュ" : "メイン"}：${magicEffectText(thenPay.cardId, thenPay.timing)}`, escapeHtml, master(thenPay.cardId).colors)
             choiceOptionsEl.appendChild(text)
             // 払えるか・場のコアまで使うことになるかを先に見せる（2026-12-03 ユーザー指摘）
             const reserve = view.players[view.you].reserve
@@ -1076,7 +1079,7 @@ export function render(view: GameView, ui: UiState): void {
             // 絵・名前・効果文を並べた札にする（2026-11-27 ユーザー指摘）
             const src = myPendingChoice.triggerOrder?.cards?.[i]
             if (src) appendTriggerOrderCard(b, src, view.you)
-            else b.textContent = opt
+            else b.innerHTML = effectInlineHtml(opt, escapeHtml)
             choiceOptionsEl.appendChild(b)
         }
         appendInlineSkip()
@@ -1100,10 +1103,6 @@ export function render(view: GameView, ui: UiState): void {
         // デッキの中身は cardIds（cardIndices と同じ並び）で選ぶ本人にだけ届く
         const revealed = view.revealedCards?.cardIds ?? []
         const deckIds = myPendingChoice.cardIds
-        if (myPendingChoice.prompt.includes("順番")) {
-            renderOrderPick(choiceOptionsEl, myPendingChoice.prompt, myPendingChoice.cardIndices ?? [],
-                (pos, idx) => myPendingChoice.cardZone === "deck" ? deckIds?.[pos] : revealed[idx], master)
-        } else {
         for (const [pos, idx] of (myPendingChoice.cardIndices ?? []).entries()) {
             const cardId = myPendingChoice.cardZone === "deck" ? deckIds?.[pos] : revealed[idx]
             if (cardId === undefined) continue
@@ -1114,7 +1113,6 @@ export function render(view: GameView, ui: UiState): void {
             b.classList.add("tip-card")
             b.dataset.cardId = cardId
             choiceOptionsEl.appendChild(b)
-        }
         }
         appendInlineSkip()
         show("choice-options", true)
@@ -1199,8 +1197,8 @@ export function render(view: GameView, ui: UiState): void {
         }
         show("choice-options", true)
     } else if (ui.abilitySelect) {
-        // 起動能力が複数ある合体スピリット：発生源ごとに1ボタン（#772）
-        const host = battlers(view.players[view.you]).find((s) => s.instanceId === ui.abilitySelect?.hostInstanceId)
+        // 起動能力が複数ある個体：発生源ごとに1ボタン（#772）
+        const host = [...battlers(view.players[view.you]), ...view.players[view.you].field.nexuses].find((s) => s.instanceId === ui.abilitySelect?.hostInstanceId)
         if (host) {
             for (const ability of activatableAbilities(view, view.you, host)) {
                 const sourceId = ability.instanceId ?? host.instanceId
@@ -1327,21 +1325,21 @@ export function render(view: GameView, ui: UiState): void {
             staged
                 ? payStageHeading(view, ui.paying)
                 : ui.paying.forMeisai !== undefined
-                ? `💎 ${ui.paying.forMeisai.effectCost ? "効果" : "【迷彩】"}のコスト: 残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
+                ? `${ui.paying.forMeisai.effectCost ? "効果" : "【迷彩】"}のコスト：残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
                 : ui.paying.forAttack !== undefined
-                ? `💎 アタックのコスト: 残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
+                ? `アタックのコスト：残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
                 : ui.paying.forBlock !== undefined
-                ? `💎 ブロックのコスト: 残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
-                : `💎 コアの支払い: 残り ${remaining} コア。フィールドのスピリット/アルティメット/ネクサス上のコアを割り当ててください（コストと置くコアのどちらにも使えます）`
+                ? `ブロックのコスト：残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
+                : `コアの支払い：残り ${remaining} コア。フィールドのスピリット/アルティメット/ネクサス上のコアを割り当ててください（コストと置くコアのどちらにも使えます）`
         if (alt.kind === "handDiscard") {
             // 破棄する手札は「どれを捨てるか」を選ぶので、手札そのものをクリックさせる
             $("targeting-info").textContent =
-                `${base}／🗑 手札を破棄してコストに充てられます（${alt.used}/${alt.max}枚）。手札をクリックして選んでください`
+                `${base}／手札を破棄してコストに充てられます（${alt.used}/${alt.max}枚）。手札をクリックして選んでください`
         } else if (alt.kind === "mill") {
             // 配置コストはコアかデッキ破棄のどちらか一方（併用不可）なので、枚数ではなく方法を選ぶ
             const on = alt.used > 0
             $("targeting-info").innerHTML =
-                `${base}／📚 配置コストの払い方: ` +
+                `${base}／配置コストの払い方：` +
                 `<button data-altpay="toggle">${on ? "☑" : "☐"} デッキを上から${alt.max}枚破棄して払う</button>` +
                 (on ? "（コアは置くコアぶんだけ必要です）" : "")
         } else {
@@ -1430,17 +1428,19 @@ export function render(view: GameView, ui: UiState): void {
         }
     } else if (ui.awakenTarget !== null) {
         const awakenInst = view.players[view.you].field.spirits.find((s) => s.instanceId === ui.awakenTarget)
+        const awakenName = awakenInst ? master(awakenInst.cardId).name : ""
         const fromReserve = canAwakenFromReserve(view, view.you, awakenInst)
+        const head = awakenName ? `${awakenName}の【覚醒】` : "【覚醒】"
         $("targeting-info").textContent = fromReserve
-            ? "🔄 覚醒: コアの移動元にする自分のスピリットまたはリザーブを選んでください"
-            : "🔄 覚醒: コアの移動元にする自分のスピリットを選んでください"
+            ? `${head}：コアの移動元にする自分のスピリットまたはリザーブを選んでください`
+            : `${head}：コアの移動元にする自分のスピリットを選んでください`
     } else if (ui.directedAttack !== null) {
         $("targeting-info").textContent =
             ui.directedAttack.filter.onlyInstanceIds
-                ? "⚔️ 相手の効果により、指定された相手スピリットを選んでアタックしてください"
-                : "⚔️ 指定アタック: アタック対象の相手スピリットを選択（またはプレイヤーへアタック）"
+                ? "指定アタック：指定された相手スピリットを選んでください"
+                : "指定アタック：アタック対象の相手スピリットを選んでください（またはプレイヤーへアタック）"
     } else if (ui.soulSwapSelect !== null) {
-        $("targeting-info").textContent = "🔄 [ソウルコア]交換: 交換相手の自分のスピリット/ネクサスを選んでください（通常コア1個以上が必要）"
+        $("targeting-info").textContent = "[ソウルコア]交換：交換相手の自分のスピリット/ネクサスを選んでください（通常コア1個以上が必要）"
     } else if (ui.magicConfirm) {
         const card = master(ui.magicConfirm.cardId)
         const cost = effectiveCost(view, view.you, card)
@@ -1450,10 +1450,6 @@ export function render(view: GameView, ui: UiState): void {
             : ui.magicConfirm.choosable
                 ? `${card.name}（コスト${String(cost)}）：メイン効果とフラッシュ効果のどちらを使うか選んでください`
                 : `${card.name}（コスト${String(cost)}）を使いますか？`
-    } else if (ui.imajinSideChoice) {
-        $("targeting-info").textContent = ui.imajinSideChoice.mode === "detach"
-            ? "⚔ 分離する側を選んでください（左だけ／右だけ）"
-            : "⚔ 交換する側を選んでください（左／右）"
     } else if (ui.abilitySelect) {
         $("targeting-info").textContent = "起動：使う効果を選んでください"
     } else if (ui.soulCoreOnlySelect) {
@@ -1465,29 +1461,41 @@ export function render(view: GameView, ui: UiState): void {
                 : `《継召》：除外するトラッシュのカードを選んでください（同じカードはまとめて1枚のボタンです）`
     } else if (ui.battleSwapSummon) {
         $("targeting-info").textContent =
-            `🔄 入れ替え召喚: 手札に戻す自分のスピリットを選んでください`
+            `入れ替え召喚：手札に戻す自分のスピリットを選んでください`
     } else if (ui.braveSummonSelect) {
+        const name = master(ui.braveSummonSelect.cardId).name
         $("targeting-info").textContent =
-            `⚔ ブレイヴの召喚方法を選んでください（スピリット状態／合体した状態）`
+            `${name}の召喚：召喚方法を選んでください（スピリット状態／合体した状態）`
     } else if (ui.altSummonSelect) {
+        const name = master(ui.altSummonSelect.cardId).name
         $("targeting-info").textContent =
-            `🌀 召喚の方法を選んでください（コストを払う／ネクサスをデッキの下に戻す）`
+            `${name}の召喚：召喚の方法を選んでください（コストを払う／ネクサスをデッキの下に戻す）`
     } else if (ui.burstResetConfirm) {
         $("targeting-info").textContent =
-            "🔥 すでにセットしてあるバーストはトラッシュに置かれます。セットし直しますか？"
+            "バーストのセット：すでにセットしてあるバーストはトラッシュに置かれます。セットし直しますか？"
     } else if (ui.combineBrave !== null) {
-        $("targeting-info").textContent = ui.combineBrave.exchange
-            ? "⚔ 交換先の自分のスピリット／アルティメットを選んでください"
-            : "⚔ 合体先の自分のスピリット／アルティメットを選んでください"
+        if (ui.combineBrave.exchange && ui.combineBrave.selfSwapHostId !== undefined) {
+            const host = battlers(view.players[view.you]).find((sp) => sp.instanceId === ui.combineBrave!.selfSwapHostId)
+            const name = host ? master(host.cardId).name : ""
+            $("targeting-info").textContent = name
+                ? `交換：交換先のスピリットを選んでください（${name}をもう一度押すと、左右が入れ替わります）`
+                : "交換：交換先の自分のスピリット／アルティメットを選んでください"
+        } else {
+            $("targeting-info").textContent = ui.combineBrave.exchange
+                ? "交換：交換先の自分のスピリット／アルティメットを選んでください"
+                : "合体：合体先の自分のスピリット／アルティメットを選んでください"
+        }
     } else if (ui.targeting) {
+        const cardId = view.players[view.you].hand?.[ui.targeting.handIndex]
+        const name = cardId ? master(cardId).name : ""
         $("targeting-info").textContent =
-            `🎯 対象にする${ui.targeting.side === "opponent" ? "相手" : "自分"}のスピリットを選んでください`
+            `${name ? `${name}：` : ""}対象にする${ui.targeting.side === "opponent" ? "相手" : "自分"}のスピリットを選んでください`
     } else if (oppHasFlash) {
         show("targeting-info", true)
-        $("targeting-info").textContent = "⏳ 相手がフラッシュタイミングを検討中…"
+        $("targeting-info").textContent = "相手がフラッシュタイミングを検討中…"
     } else if (!myTurn && !view.battle && !pendingChoiceActive && !anyMode) {
         show("targeting-info", true)
-        $("targeting-info").textContent = "⏳ 相手のターン…"
+        $("targeting-info").textContent = "相手のターン…"
     }
 
     // プレイヤー情報（演出待ちのライフ差分が解放されたときにここだけ再描画できるよう最後の状態を持つ）
@@ -1771,20 +1779,8 @@ function detectProcessLabel(
     return "効果処理"
 }
 
-function extractEffectExcerpt(card: CardData | null, processLabel: string, heading: string | undefined, nth = 0): string | null {
-    if (!card?.effect) return null
-    // 「(Uトリガー：〜)」のような括弧の注釈は、何をどれにする効果かの判断に要らないので出さない（2026-12-02 ユーザー指摘）
-    const lines = card.effect.split("\n").map((l) => l.trim()).filter((l) => l.length > 0 && !/^[（(].*[)）]$/.test(l))
-    if (lines.length === 0) return null
-    // 当たった行を含む節を丸ごと出す（【封印時】だけの行は節の頭に付いている。#1761）
-    const sections = effectSections(lines.join("\n"))
-    const baseKw = processLabel.replace(/（.*）$/, "")
-    let section = baseKw === "" ? undefined : sections.find((s) => s.some((l) => l.includes(`【${baseKw}`)))
-    if (section === undefined && heading) {
-        const hits = sections.filter((s) => s.some((l) => l.includes(heading)))
-        section = hits[nth] ?? hits[0]
-    }
-    return section ? section.join("\n") : null
+function extractEffectExcerpt(card: CardData | null, processLabel: string, heading: string | undefined): string | null {
+    return extractEffectExcerptByHeading(card, processLabel, heading)
 }
 
 // 同時誘発の解決順の札：左にカードの絵、右にカード名（太字）とその効果の文
@@ -1818,7 +1814,7 @@ function appendTriggerOrderCard(b: HTMLButtonElement, src: { cardId: string; eff
     }
     const text = document.createElement("span")
     text.className = "trigger-order-text"
-    text.textContent = triggerOrderEffectText(card, src.effectId)
+    text.innerHTML = effectInlineHtml(triggerOrderEffectText(card, src.effectId), escapeHtml, card.colors)
     body.append(name)
     if (src.targetCardId !== undefined) {
         const target = document.createElement("span")
@@ -1891,14 +1887,15 @@ function renderPendingChoiceBanner(
     prompt.className = "choice-ctx-prompt"
     // 直前にカード名と「処理中：〇〇効果」を出しているので、案内の頭の「カード名：」「カード名の破壊時効果：」は重ねて出さない（2026-12-02 ユーザー指摘）
     const colon = choice.prompt.indexOf("：")
-    prompt.textContent = card && colon > 0 && choice.prompt.startsWith(card.name) ? choice.prompt.slice(colon + 1) : choice.prompt
+    const promptText = card && colon > 0 && choice.prompt.startsWith(card.name) ? choice.prompt.slice(colon + 1) : choice.prompt
+    prompt.innerHTML = effectInlineHtml(promptText, escapeHtml, card?.colors)
 
     wrap.append(head, prompt)
 
     if (excerpt) {
         const ex = document.createElement("div")
         ex.className = "choice-ctx-excerpt"
-        ex.textContent = excerpt
+        ex.innerHTML = effectInlineHtml(excerpt, escapeHtml, card?.colors)
         wrap.appendChild(ex)
     }
 

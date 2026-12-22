@@ -17,10 +17,11 @@ import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeF
 import { openedByEntries, openedBySourceEntries } from "../keywords/openedBy"
 import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
 import { isDeckIndexFaceUp, onDeckInsertAt, onDeckRemoveAt, onDeckRemoveTop } from "../zones/deckFaceUp"
-import { emitEvent, payAutoPlan, payCost, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestCardChoice, requestChoice, resolveTensho } from "../EffectModules"
+import { emitEvent, payAutoPlan, payCost, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
 import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, placeDenial, resolveAskedSummonConditionExhaustChoice, summonConditionExhaustChosenId, summonDenial } from "../summonGate"
+import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
 import { cardFamilies, cardHasFamily, hasKeyword, instHasColor, instanceSymbolUnits, countSymbols, countNexusesWeighted, battlers, effectSources } from "../../../../shared/rules"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
@@ -340,6 +341,11 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 const { conditionExhaustChoice: _asked, ...rest } = action
                 action = resolved !== undefined ? { ...rest, conditionExhaustChoice: resolved } : rest
             }
+            if (action.ultimateTollChoice?.askingIndex !== undefined) {
+                const resolved = resolveAskedEffectUltimateSummonTollChoice(state, owner, card, action.ultimateTollChoice, ctx.targetInstanceId)
+                const { ultimateTollChoice: _asked, ...rest } = action
+                action = resolved !== undefined ? { ...rest, ultimateTollChoice: resolved } : rest
+            }
             const hostId = action.braveTargetInstanceId ?? braveChoiceHostId(action.braveChoice)
             const denial = summonDenial(state, { pid: owner, cardId, from: "revealed", cause: "effect", braveTargetInstanceId: hostId, ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })
             if (denial) {
@@ -364,6 +370,21 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 const inZone = action.fromRevealed === true || action.fromDeck === true
                 if (inZone) putBack()
                 const asked = askSummonConditionExhaustChoice(state, owner, card, "revealed", { ...action, conditionExhaustChoice: "asked" }, ctx.self ? ctx.self.instanceId : null)
+                if (asked) return
+                if (inZone) takeOut()
+            }
+            // N7（BS39-045）：効果によるアルティメット召喚の追加コスト（デッキ下に戻すアルティメット）が複数候補なら選ばせる
+            if (action.placeCores === undefined) {
+                const inZone = action.fromRevealed === true || action.fromDeck === true
+                if (inZone) putBack()
+                const asked = askEffectUltimateSummonTollChoice(
+                    state,
+                    owner,
+                    card,
+                    (ultimateTollChoice) => ({ ...action, ultimateTollChoice }),
+                    ctx.self ? ctx.self.instanceId : null,
+                    action.ultimateTollChoice,
+                )
                 if (asked) return
                 if (inZone) takeOut()
             }
@@ -423,6 +444,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             }
             player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
             if (action.ignoreSummonCondition !== true) paySummonConditionIgnoreByExhaust(state, owner, card, "revealed", summonConditionExhaustChosenId(action.conditionExhaustChoice))()
+            payEffectUltimateSummonToll(state, owner, card, action.ultimateTollChoice)()
             const inst = createSummoned(state, owner, cardId, maintain, action.summonedFrom ?? "deck", action.summonedBy, action.exhausted, owner)
             record?.summonedInstanceIds.push(inst.instanceId)
             record?.arrivedInstanceIds.push(inst.instanceId)
@@ -497,7 +519,7 @@ const revealFinishSummonHandler: ActionHandler<"revealFinishSummon"> = (ctx, act
 }
 
 const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
-    const { state, owner, sourceName, self, chosenCardIndex, chosenOption } = ctx
+    const { state, owner, sourceName, self, chosenOption, chosenOrder } = ctx
     const destPlayer = state.players[action.destPid]
     let rest = action.rest ?? "deckBottom"
     // 「デッキの上か下に戻す」：上下は残り全体でまとめて1回選ぶ。非対話（自動解決）は下
@@ -533,45 +555,44 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
         if (zone) delete state.revealedCards
         return
     }
-    // deckTop／deckBottom：戻す順番を1枚ずつ選ばせる（使用者(ctx.owner)が選ぶ。公開したのが相手のデッキでも同じ）
+    // deckTop／deckBottom：戻す順番を1回で選ばせる（使用者(ctx.owner)が選ぶ。公開したのが相手のデッキでも同じ。#1784）
     const toTop = rest === "deckTop"
     const placed = action.placed ?? 0
     const pool = action.pool ? [...action.pool] : [...(state.revealedCards?.cardIds ?? [])]
     // 選択待ちの間は表示のために公開中へ戻しているので、再開時も必ず消す（残すとエンジンの後始末が同じカードをもう一度戻す）
     delete state.revealedCards
-    let nextPlaced = placed
-    if (chosenCardIndex !== undefined) {
-        const id = pool[chosenCardIndex]
-        if (id !== undefined) {
-            pool.splice(chosenCardIndex, 1)
-            if (toTop) {
-                destPlayer.deck.splice(placed, 0, id)
-                onDeckInsertAt(destPlayer, placed, 1)
-                nextPlaced = placed + 1
-            } else {
-                destPlayer.deck.push(id)
-            }
-            log(state, `${destPlayer.name}は${getCard(id).name}をデッキの${toTop ? "上" : "下"}に戻した。`)
+    if (chosenOrder !== undefined) {
+        const ids = chosenOrder.map((k) => pool[Number(k)]).filter((id): id is string => id !== undefined)
+        if (toTop) {
+            destPlayer.deck.splice(placed, 0, ...ids)
+            onDeckInsertAt(destPlayer, placed, ids.length)
+        } else {
+            for (const id of ids) destPlayer.deck.push(id)
         }
+        for (const id of ids) log(state, `${destPlayer.name}は${getCard(id).name}をデッキの${toTop ? "上" : "下"}に戻した。`)
+        return
     }
     if (pool.length === 0) return
     if (state.interactiveTargets && pool.length >= 2) {
         state.revealedCards = { pid: action.destPid, cardIds: pool }
-        requestCardChoice(
-            state,
-            owner,
-            `${sourceName}：${destPlayer.name}のデッキの${toTop ? "上" : "下"}に戻す順番（残り${pool.length}枚。先に選んだカードが${toTop ? "上" : "下寄り"}）`,
-            "reveal",
-            pool.map((_, i) => i),
-            false,
-            { type: "revealRest", destPid: action.destPid, rest, pool, placed: nextPlaced, ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) },
-            self,
-        )
+        suspend(state, {
+            pid: owner,
+            kind: "card",
+            prompt: `${sourceName}：${destPlayer.name}のデッキの${toTop ? "上" : "下"}に戻す順番（${pool.length}枚。先に選んだカードが${toTop ? "上" : "下寄り"}）`,
+            candidates: [],
+            cardZone: "reveal",
+            cardOwner: owner,
+            cardIndices: pool.map((_, i) => i),
+            orderPick: { keys: pool.map((_, i) => String(i)), cardIds: [...pool] },
+            optional: false,
+            action: { type: "revealRest", destPid: action.destPid, rest, pool, placed, ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) },
+            selfInstanceId: self ? self.instanceId : null,
+        })
         return
     }
     if (toTop) {
-        destPlayer.deck.splice(nextPlaced, 0, ...pool)
-        onDeckInsertAt(destPlayer, nextPlaced, pool.length)
+        destPlayer.deck.splice(placed, 0, ...pool)
+        onDeckInsertAt(destPlayer, placed, pool.length)
     } else destPlayer.deck.push(...pool)
 }
 

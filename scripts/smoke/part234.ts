@@ -173,9 +173,9 @@ console.log("=== 颶風高原Lv2：デッキの下に戻す順番を選べる ==
     resolveAction(s, "p1", null, { type: "return", to: "deckBottom", all: true, filter: { bofuExhausted: "any" } })
     assert(!!s.pendingChoice, "戻す順番を聞かれる")
     assert(s.pendingChoice!.pid === "p1", "選ぶのは発揮した側（p1）")
-    // 記録順どおりなら a が先。あえて b を先にする
-    assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: b }) === null, "b を先に戻す")
-    assert(!s.pendingChoice, "残り1体は聞かずに確定する")
+    // 記録順どおりなら a が先。あえて b を先にする順番を1回で送る（#1784）
+    assert(handleAction(s, "p1", { type: "resolveChoice", order: [b, a] }) === null, "b を先に戻す順番を送る")
+    assert(!s.pendingChoice, "選択待ちが解消する")
     assert(s.players.p2.field.spirits.length === 0, "2体とも場から消える")
     assert(s.players.p2.deck.length === deckBefore + 2, "デッキが2枚増える")
     const deck = s.players.p2.deck

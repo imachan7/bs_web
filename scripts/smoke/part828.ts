@@ -104,10 +104,13 @@ const onField = (s: GameState, pid: PlayerId, i: Inst): boolean => s.players[pid
 function settle(s: GameState, picks: string[] = [], accept = true): void {
     const used = new Set<string>()
     for (let i = 0; i < 30 && s.pendingChoice; i++) {
-        const pc = s.pendingChoice as { pid?: PlayerId; kind: string; options?: string[]; candidates?: string[]; cardIndices?: number[] }
+        const pc = s.pendingChoice as { pid?: PlayerId; kind: string; options?: string[]; candidates?: string[]; cardIndices?: number[]; orderPick?: { keys: string[] } }
         const who = pc.pid ?? "p1"
         let err: string | null
-        if (pc.kind === "option") {
+        if (pc.orderPick) {
+            // 順番選択（#1784）は order で1回に全部返す（今の順のまま）
+            err = act(s, who, { type: "resolveChoice", order: [...pc.orderPick.keys] })
+        } else if (pc.kind === "option") {
             const o = pc.options ?? []
             err = accept ? act(s, who, { type: "resolveChoice", option: o[0] ?? "" }) : act(s, who, { type: "resolveChoice" })
         } else if (pc.kind === "target") {

@@ -62,8 +62,12 @@ export function suspendReturnMoveOrderIfNeeded(state: GameState, event: string, 
     suspend(state, {
         pid: chooser,
         kind: "target",
-        prompt: `デッキの下に戻す順番を選んでください（残り${ids.length}枚）`,
+        prompt: `デッキの下に戻す順番を選んでください（${ids.length}枚）`,
         candidates: ids,
+        orderPick: {
+            keys: [...ids],
+            cardIds: ids.map((id) => needOrder.find((x) => x.inst.instanceId === id)?.inst.cardId ?? ""),
+        },
         optional: false,
         returnMoveOrder: { event, chooser, remaining: ids, picked: [], ...(order ? { baseOrder: order } : {}) },
         action: { type: "noop" },
@@ -75,28 +79,14 @@ export function suspendReturnMoveOrderIfNeeded(state: GameState, event: string, 
 export function applyReturnMoveOrderChoice(
     state: GameState,
     pending: PendingChoice,
-    instanceId: string | undefined,
+    order: string[] | undefined,
     onDone: (state: GameState, event: string, order: string[]) => void,
 ): string | null {
     const info = pending.returnMoveOrder
-    if (!info || instanceId === undefined || !info.remaining.includes(instanceId)) return "選択できない対象です"
+    // 順番は1回で全部受ける（#1784。並べ替えの検証は choice.ts が済ませている）
+    if (!info || order === undefined) return "選択できない対象です"
     state.pendingChoice = null
-    const picked = [...info.picked, instanceId]
-    const remaining = info.remaining.filter((id) => id !== instanceId)
-    if (remaining.length > 1) {
-        suspend(state, {
-            pid: info.chooser,
-            kind: "target",
-            prompt: `デッキの下に戻す順番を選んでください（残り${remaining.length}枚）`,
-            candidates: remaining,
-            optional: false,
-            returnMoveOrder: { ...info, remaining, picked },
-            action: { type: "noop" },
-            selfInstanceId: null,
-        })
-        return null
-    }
-    if (remaining.length === 1) picked.push(remaining[0]!)
+    const picked = [...info.picked, ...order.filter((id) => info.remaining.includes(id))]
     onDone(state, info.event, [...(info.baseOrder ?? []), ...picked])
     return null
 }

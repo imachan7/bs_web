@@ -49,8 +49,8 @@
 <section>
     <h2>書き出し・読み込み</h2>
     <div class="row">
-        <button type="button" onclick={exportDeck}>JSONを書き出す</button>
-        <label class="btn">JSONを読み込む<input type="file" accept=".json,application/json" onchange={importFile} /></label>
+        <button type="button" class="deck-btn-normal" onclick={exportDeck}>JSONを書き出す</button>
+        <label class="deck-btn-normal btn">JSONを読み込む<input type="file" accept=".json,application/json" onchange={importFile} /></label>
     </div>
     {#if failure || errors.length > 0 || warnings.length > 0 || linkImportResult.errors.length > 0 || linkImportResult.warnings.length > 0}
         <div class="result">
@@ -71,10 +71,7 @@
 
 <style>
     section { flex-shrink: 0; }
-    h2 { margin: 4px 0; font-size: 14px; color: #ffd968; }
     .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
-    .btn { padding: 6px 12px; border-radius: 6px; background: #4a6cd4; color: #fff; cursor: pointer; font-size: 13px; }
-    .btn:hover { background: #5d7de0; }
     .btn input { display: none; }
     .result { font-size: 12px; background: #14161f; border-radius: 8px; padding: 8px; margin-bottom: 6px; }
     .error { color: #ff8888; }
