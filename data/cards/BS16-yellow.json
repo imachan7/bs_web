@@ -499,6 +499,7 @@
        "from": "revealed",
        "count": 2,
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "family": "四道"

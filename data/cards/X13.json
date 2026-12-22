@@ -138,6 +138,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "target": "all",
      "count": "all",
      "leaveAtLeast": 1
@@ -156,6 +157,7 @@
      "actions": [
       {
        "type": "removeCores",
+       "from": ["spirit"],
        "count": 1,
        "target": "spread"
       },

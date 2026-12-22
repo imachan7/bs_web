@@ -36,6 +36,7 @@ const GATE_KINDS = new Set([
     "handDrawStepBonus", // stepTriggers.ts が pay（手札のこのカードの破棄）で解決するので、払うかの確認を必ず通る
     "tegamotoLifeDamageGuard", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS37-049・055・CP03）
     "lifeDamageDeckMillGuard", // tegamotoLifeGuard.ts がデッキ枚数不足なら聞かず、払えるときだけ確認を必ず出し、断れる（BS35-X04）
+    "keywordRevealCostMod", // openedBy.ts（resolveKeywordRevealCostMod）がソウルコアありのときだけ対話で確認を必ず出し、断れる（BSC28-051）
 ])
 // cost 欄があるときだけ関門になる kind
 const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActivated", "drawDouble"]) // drawDouble の cost はドローの直前に「このネクサスを疲労させることで倍にするか」を必ず聞く（drawDiscard.ts。BS24-094）
@@ -79,8 +80,8 @@ function countGates(node: unknown): number {
     const obj = node as Record<string, unknown>
     let n = 0
     if (typeof obj["type"] === "string" && GATE_TYPES.has(obj["type"])) n++
-    // moveCards の pay（コストを支払う召喚・使用、フィールドのコアだけで払う配置）
-    if (obj["type"] === "moveCards" && obj["pay"] !== undefined) n++
+    // moveCards の pay（コストを支払う召喚・使用、フィールドのコアだけで払う配置。pay:"free" は無償召喚なので関門ではない）
+    if (obj["type"] === "moveCards" && (obj["pay"] === "cost" || obj["pay"] === "fieldCoresOnly")) n++
     // globalConstraint bounceRedirect の cost（bounceRedirectChoice が確認を必ず出す）
     if (obj["type"] === "bounceRedirect" && obj["cost"] !== undefined) n++
     if (typeof obj["kind"] === "string") {

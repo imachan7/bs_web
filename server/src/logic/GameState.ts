@@ -2,6 +2,7 @@
 import { takeFromTrash } from "./zones/trash"
 import { deckFaceUpEntries, onDeckRemoveAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { recordEffectDraw } from "./effectDrawStreak"
+import { isGrantedEffectStillActive } from "./keywords/souha"
 import { currentRecordScope } from "./record"
 import { costRemovalAllowedOn, costSpendableOn } from "./coreGate"
 import { summonConditionIgnoreNeedsSoulCore, summonConditionMet } from "./summonGate"
@@ -54,7 +55,7 @@ import { handGainDenial } from "./handGate"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 // 共有ルール層（shared/）へ移設。currentLevel / countSymbols は本ファイル経由で多数 import されているため
 // 再エクスポートで名前を残す
-import { battlers, countSymbols, currentLevel, effectDrawCapFor, hasGlobalConstraint } from "../../../shared/rules"
+import { battlers, countSymbols, currentLevel, effectDrawCapFor, hasGlobalConstraint, timedPlayerRules } from "../../../shared/rules"
 export { countSymbols, currentLevel }
 
 // ---- カードマスターデータの読み込み ----
@@ -781,6 +782,7 @@ export function resolveBattleEndActions(state: GameState): void {
         const r = reserved[i]!
         if (state.winner) break
         if (r.onlyIfBlocked && state.battle?.blockerInstanceId == null) continue
+        if (r.grantSource !== undefined && !isGrantedEffectStillActive(state, r.ownerPid, r.selfInstanceId, r.grantSource)) continue
         resolveAction(state, r.ownerPid, (r.selfInstanceId !== undefined ? findInstanceAnywhere(state, r.selfInstanceId) : undefined) ?? null, r.action, undefined, undefined, undefined, undefined, undefined, r.sourceCardId)
         // 予約の解決が選択待ちで止まったら（分離した分身にコアを置く選ぶなど）、残りは同じ段の続きで解決する
         if (state.pendingChoice) {
@@ -860,6 +862,11 @@ export function clearBattle(state: GameState): void {
 // nth（2026-11-20）：デッキの上から nth 枚目を引く（上の nth-1 枚は残す）。デッキが nth 枚未満なら引かない
 // fromBottom（BSC28-001・013）：デッキの下から引く（ドロー制限・誘発は共通経路を通す）
 export function draw(state: GameState, pid: PlayerId, count: number, fromDrawStep?: boolean, nth?: number, burstForbiddenFor?: PlayerId, sourceType?: CardType, extraSourceTypes?: readonly CardType[], fromBottom?: boolean): void {
+    // BSC28-032（F4）：playerRule "noDraw"＝通常ドローも効果ドローも禁止（ドローステップ自体は飛ばさない）
+    if (timedPlayerRules(state, pid).some((r) => r.type === "noDraw")) {
+        log(state, `${state.players[pid].name}は、効果によりドローできないため、ドローしなかった。`)
+        return
+    }
     // BS11-065 満天の牧草地：『お互いのメインステップ』お互いドローできない
     if (state.phase === "main" && hasGlobalConstraint(state, "noDrawInMain")) {
         log(state, `${state.players[pid].name}は、効果によりメインステップにドローできない。`)
@@ -1036,7 +1043,7 @@ export function findNexus(
 // 発火対象から除くため）
 export function fieldInstanceIdsOf(state: GameState, pid: PlayerId): Set<string> {
     const p = state.players[pid]
-    return new Set([...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses, ...p.field.combinedBraves].map((s) => s.instanceId))
+    return new Set([...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses, ...p.field.combinedBraves, ...p.field.magics].map((s) => s.instanceId))
 }
 
 // 両プレイヤーのスピリット（ネクサスは含まない）から instanceId を検索する。

@@ -25,6 +25,7 @@ import {
 } from "../../../shared/rules"
 import {
     blockExhaustSpiritRequired,
+    blockFieldCoreTollCount,
     blockSpiritCoreRequired,
     blockPayCost,
     blockReserveToTrashCount,
@@ -61,6 +62,7 @@ export function blockObligationReason(view: GameView, defenderPid: PlayerId): st
     // ブロックにコスト支払い・追加疲労が必要な場合は任意扱い（強制ブロックは掛からない）
     if (
         blockPayCost(view, attackerPid, attacker) > 0 ||
+        blockFieldCoreTollCount(view, attacker) > 0 ||
         blockReserveToTrashCount(view, attackerPid, attacker) > 0 ||
         blockExhaustSpiritRequired(view, attackerPid, attacker) ||
         blockSpiritCoreRequired(view, attackerPid, attacker)
@@ -185,12 +187,20 @@ export function renderInfo(
         ["deck-n", `デッキ ${displayDeck}枚`],
         ["hand-count", isSelf ? `手札 ${displayHand}枚` : `相手手札 ${displayHand}枚`],
         ["trash-n", `トラッシュ ${displayTrash}枚`],
+        // 除外ゾーン（公開情報）。あるときだけ枚数を出し、中身はトラッシュパネルの除外タブで見る（#1717）
+        ...((p.excludedCards.length > 0 ? [["excluded-n", `除外 ${p.excludedCards.length}枚`]] : []) as [string, string][]),
     ]
 
     const peekedBurst = view.players[view.you].peekedOpponentBurstCardId
     if (!isSelf && displayBurstSet && peekedBurst !== undefined) items.push(["", `(バースト: ${master(peekedBurst).name})`])
     if (!isSelf && view.players[view.you].peekedOpponentDeckTopCardId !== undefined) items.push(["", `(デッキの上: ${master(view.players[view.you].peekedOpponentDeckTopCardId!).name})`])
-    if (p.deckTopFaceUpCardId !== undefined) items.push(["", `(表向き: ${master(p.deckTopFaceUpCardId).name})`])
+    // デッキの中の表向きカードは最上段だけでなく全部、位置（上から何枚目か）と一緒に出す（#1717）
+    if (p.deckFaceUpCards !== undefined && p.deckFaceUpCards.length > 0) {
+        const faceUp = [...p.deckFaceUpCards].sort((a, b) => a.index - b.index)
+        items.push(["", `(表向き: ${faceUp.map((f) => `${f.index + 1}枚目 ${master(f.cardId).name}`).join(" / ")})`])
+    } else if (p.deckTopFaceUpCardId !== undefined) {
+        items.push(["", `(表向き: ${master(p.deckTopFaceUpCardId).name})`])
+    }
     if (!isSelf && view.players[view.you].peekedOpponentCardIds?.length) {
         const peeked = view.players[view.you].peekedOpponentCardIds!.map(id => master(id).name).join(" / ")
         items.push(["", `(判明: ${peeked})`])

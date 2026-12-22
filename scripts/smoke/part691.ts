@@ -97,7 +97,7 @@ for (const oumi of [true, false]) {
     if (oumi) put(s, "p2", OUMI, 0, "nexuses")
     const moku = put(s, "p1", MOKU, 1, "spirits", true)
     flash(s, "p1")
-    const err = act(s, "p1", { type: "summon", handIndex: 0 })
+    const err = act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
     assert(err === null, `C: 【神速】で召喚できる（${err}）`)
     if (s.pendingChoice) assert(false, `C: 確認待ちが出た（${JSON.stringify(s.pendingChoice).slice(0, 150)}）`)
     const combined = s.players.p1.field.combinedBraves.length > 0 || s.players.p1.field.spirits.some((x) => x.instanceId !== moku.instanceId && (x as any).braves?.length)

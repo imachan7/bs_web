@@ -39,6 +39,7 @@ import {
     spiritHasKeyword, type DirectAttackFilter, isEndStepLocked
 } from "../../shared/rules"
 import { currentHoverCard, hideEffectTooltip, suppressEffectTooltip } from "./ui/tooltip"
+import { effectSections } from "./effectText"
 import { renderPayStageSheet, payStageHeading, effectSummonSheet } from "./ui/payStages"
 import { declineLabelOf } from "./ui/declineLabel"
 import { renderCoreAllocSheet, type CoreAlloc } from "./ui/coreAllocSheet"
@@ -50,7 +51,10 @@ import { layoutSpirits, revealBattlingSpirits, saveSpiritScroll } from "./ui/spi
 import { syncEffectNotice, enqueueNotices, type NoticeInput } from "./ui/effectNotice"
 import { isPcVfxEnabled, onVfxQueueIdle, syncBattleVfx } from "./ui/battleVfx"
 import { renderHand } from "./ui/hand"
+import { renderOrderPick } from "./ui/orderPick"
+export { toggleOrderPick, takeOrderPicks } from "./ui/orderPick"
 import { renderInfo, renderBurst, renderBattle, flashBurstReveal, blockObligationReason } from "./ui/infoPanels"
+import { burstEffectSection } from "./effectText"
 export { activeConstraints, cantActByTimed, hasArmorAgainst, hasGlobalConstraint, hasKeyword, instHasCost, instHasColor, isUntargetableByOpponent }
 
 // ---- カードマスターデータ（起動時に /api/cards から取得。実体は data/cards/BS0N.json） ----
@@ -215,13 +219,15 @@ export interface UiState {
     // ブレイヴの召喚方法を選択中。ブレイヴは「スピリット状態で単体召喚」と
     // 「合体した状態で召喚（ダイレクトブレイヴ）」のどちらかを毎回選ぶ（2026-08-28 ユーザー指示）。
     // candidateIds は合体先に選べる自分のスピリット（空でも単体召喚の選択肢は出す）
-    braveSummonSelect: { handIndex: number; cardId: string; candidateIds: string[] } | null
+    braveSummonSelect: { handIndex: number; cardId: string; candidateIds: string[]; mode?: import("../../shared/rules/summonModes").SummonMode } | null
     // 代替召喚（kind:"altSummonFromHand"）の方法を選択中。通常召喚と、
     // 支払いに使えるネクサスごとの選択肢を出す（BS10-058 水星神龍メルクリウス・サーペント）
     altSummonSelect: { handIndex: number; cardId: string; candidateNexusIds: string[] } | null
     // 任意合体モード（BRAVE.md §6.4）：合体させるスピリット状態のブレイヴを選んだ状態。
     // candidateIds は合体先に選べる自分のスピリット（braveCombineCandidates と同じ判定）
-    combineBrave: { braveInstanceId: string; candidateIds: string[]; exchange?: true } | null // exchange＝合体中のブレイヴの交換（§6.4.1）
+    combineBrave: { braveInstanceId: string; candidateIds: string[]; exchange?: true; fromHostInstanceId?: string } | null // exchange＝合体中のブレイヴの交換（§6.4.1）。fromHostInstanceId＝異魔神の左右合体で外す側（#1736）
+    // 異魔神の左右合体で「分離」「交換」を押したあとの、左か右かの選択（#1736）
+    imajinSideChoice: { braveInstanceId: string; mode: "detach" | "exchange" } | null
     // 増減式の選択（PendingChoice.stepper）でいま表示している数。選択が変わったら null に戻す
     stepper: number | null
     // 【烈神速】の配分画面で、置き先に移した数（ui/coreAllocSheet.ts）
@@ -333,17 +339,6 @@ function magicEffectText(cardId: string, timing: "main" | "flash" | "triggerCoun
     return (next === -1 ? rest : rest.slice(0, next)).trim()
 }
 
-// バーストの効果文から、【バースト…】の行と、その直後の本文（次の見出し行の手前まで）だけを取り出す。見出しが無ければ効果文全体。
-// 本文にも「Lv1のスピリット」「【神速】/【暴風】を持つ」のような行があるので、見出しは「Lv1･Lv2『」「Lv2：フラッシュ」「【合体時】Lv2」の形だけを見る（2026-11-17 に全118枚で確かめた）
-function burstEffectText(cardId: string): string {
-    const text = master(cardId).effect
-    const lines = text.split("\n")
-    const start = lines.findIndex(l => l.startsWith("【バースト"))
-    if (start === -1) return text
-    let end = start + 1
-    while (end < lines.length && !/^(Lv\d(･Lv\d)*($|『|：|【)|【[^】]*】($|Lv|『)|『|メイン：|フラッシュ：)/.test(lines[end] ?? "")) end++
-    return lines.slice(start, end).join("\n")
-}
 
 // 【Uトリガー】の通知本文（VFXオフ時に統一通知キューへ流す）
 function uTriggerNoticeBody(ev: Extract<GameEvent, { type: "uTrigger" }>): string {
@@ -738,7 +733,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
                 kind: "burst",
                 mine,
                 title: `${mine ? "あなた" : "相手"}の ${ev.cardName} バースト発動`,
-                body: ev.cardId !== undefined ? burstEffectText(ev.cardId) : "",
+                body: ev.cardId !== undefined ? burstEffectSection(master(ev.cardId).effect) : "",
                 icon: "burst",
                 cardId: ev.cardId,
                 logAt: ev.logAt,
@@ -1105,6 +1100,10 @@ export function render(view: GameView, ui: UiState): void {
         // デッキの中身は cardIds（cardIndices と同じ並び）で選ぶ本人にだけ届く
         const revealed = view.revealedCards?.cardIds ?? []
         const deckIds = myPendingChoice.cardIds
+        if (myPendingChoice.prompt.includes("順番")) {
+            renderOrderPick(choiceOptionsEl, myPendingChoice.prompt, myPendingChoice.cardIndices ?? [],
+                (pos, idx) => myPendingChoice.cardZone === "deck" ? deckIds?.[pos] : revealed[idx], master)
+        } else {
         for (const [pos, idx] of (myPendingChoice.cardIndices ?? []).entries()) {
             const cardId = myPendingChoice.cardZone === "deck" ? deckIds?.[pos] : revealed[idx]
             if (cardId === undefined) continue
@@ -1115,6 +1114,7 @@ export function render(view: GameView, ui: UiState): void {
             b.classList.add("tip-card")
             b.dataset.cardId = cardId
             choiceOptionsEl.appendChild(b)
+        }
         }
         appendInlineSkip()
         show("choice-options", true)
@@ -1450,6 +1450,10 @@ export function render(view: GameView, ui: UiState): void {
             : ui.magicConfirm.choosable
                 ? `${card.name}（コスト${String(cost)}）：メイン効果とフラッシュ効果のどちらを使うか選んでください`
                 : `${card.name}（コスト${String(cost)}）を使いますか？`
+    } else if (ui.imajinSideChoice) {
+        $("targeting-info").textContent = ui.imajinSideChoice.mode === "detach"
+            ? "⚔ 分離する側を選んでください（左だけ／右だけ）"
+            : "⚔ 交換する側を選んでください（左／右）"
     } else if (ui.abilitySelect) {
         $("targeting-info").textContent = "起動：使う効果を選んでください"
     } else if (ui.soulCoreOnlySelect) {
@@ -1767,31 +1771,20 @@ function detectProcessLabel(
     return "効果処理"
 }
 
-// 効果文の節の見出しの行（Lv の指定・【キーワード】・『〜時』・メイン：/フラッシュ：）
-const EFFECT_HEADING_LINE = /^(Lv\d(･Lv\d)*($|『|：|【)|(【[^】]*】)+($|Lv|『)|『|メイン：|フラッシュ：|【バースト)/
-
 function extractEffectExcerpt(card: CardData | null, processLabel: string, heading: string | undefined, nth = 0): string | null {
     if (!card?.effect) return null
     // 「(Uトリガー：〜)」のような括弧の注釈は、何をどれにする効果かの判断に要らないので出さない（2026-12-02 ユーザー指摘）
     const lines = card.effect.split("\n").map((l) => l.trim()).filter((l) => l.length > 0 && !/^[（(].*[)）]$/.test(l))
     if (lines.length === 0) return null
+    // 当たった行を含む節を丸ごと出す（【封印時】だけの行は節の頭に付いている。#1761）
+    const sections = effectSections(lines.join("\n"))
     const baseKw = processLabel.replace(/（.*）$/, "")
-    let idx = baseKw === "" ? -1 : lines.findIndex((l) => l.includes(`【${baseKw}`))
-    if (idx === -1 && heading) {
-        const hits = lines.flatMap((l, i) => (l.includes(heading) ? [i] : []))
-        idx = hits[nth] ?? hits[0] ?? -1
+    let section = baseKw === "" ? undefined : sections.find((s) => s.some((l) => l.includes(`【${baseKw}`)))
+    if (section === undefined && heading) {
+        const hits = sections.filter((s) => s.some((l) => l.includes(heading)))
+        section = hits[nth] ?? hits[0]
     }
-    if (idx === -1) return null
-    // 本文の行で当たったら、その節の見出しの行まで戻る
-    while (idx > 0 && !EFFECT_HEADING_LINE.test(lines[idx]!)) idx--
-    const out: string[] = [lines[idx]!]
-    // 次の見出し行が来るまで該当効果の本文をすべて連結して見切れを防ぐ
-    for (let i = idx + 1; i < lines.length; i++) {
-        const line = lines[i]!
-        if (EFFECT_HEADING_LINE.test(line)) break
-        out.push(line)
-    }
-    return out.join("\n")
+    return section ? section.join("\n") : null
 }
 
 // 同時誘発の解決順の札：左にカードの絵、右にカード名（太字）とその効果の文

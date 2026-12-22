@@ -34,6 +34,7 @@ import {
     instIsVanilla,
     isVanillaCard,
     isVirtualSource,
+    isImajinBrave,
     cardNameContains,
     cardNameIs,
     isCombinedWithSymbollessBrave,
@@ -158,8 +159,9 @@ function applyTimedCopies(state: GameState): void {
             if (c.type === "untargetableByOpponentMagic") inst.untargetableByOpponentMagicTimed = true
             if (c.type === "countAs") inst.countAsThisTurn = { pid: r.ownerPid, count: c.count, ...(c.sourceTypes ? { sourceTypes: c.sourceTypes } : {}) }
             if (c.type === "noLifeDamage") {
-                inst.lifeDamageNegatedFor = r.ownerPid
-                if (c.includeEffects) inst.lifeDamageEffectsNegatedFor = r.ownerPid
+                const protectedPid = c.forOpponent ? opponentOf(r.ownerPid) : r.ownerPid
+                inst.lifeDamageNegatedFor = protectedPid
+                if (c.includeEffects) inst.lifeDamageEffectsNegatedFor = protectedPid
             }
             if (c.type === "lifeCap") inst.lifeCapThisTurn = Math.min(inst.lifeCapThisTurn ?? Number.POSITIVE_INFINITY, c.max)
         }
@@ -908,6 +910,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     if (effect.turn === "own" && pid !== state.turnPlayer) continue
                     if (effect.turn === "opponent" && pid === state.turnPlayer) continue
                     for (const target of targets) {
+                        if (effect.name !== undefined && !cardNameIs(target, effect.name)) continue
                         if (effect.nameIncludes !== undefined && !cardNameContains(target, effect.nameIncludes)) continue
                         if (!target.colorsAsContinuous) target.colorsAsContinuous = []
                         for (const c of effect.colors) {
@@ -1064,6 +1067,8 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
                     for (const spirit of player.field.spirits) {
                         if (getCard(spirit.cardId).type !== "brave") continue
+                        if (effect.filter?.imajinOnly && !isImajinBrave(spirit.cardId)) continue
+                        if (effect.filter?.minCores !== undefined && spirit.cores < effect.filter.minCores) continue
                         noteCoverage(effect, "braveStatsAs")
                         spirit.braveStatsAsContinuous = {
                             cost: effect.cost,
@@ -1076,7 +1081,9 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         // テキストが定めているのは「コスト◯/系統◯/シンボル1個/Lv1 BP◯」という1つの型で、
                         // シンボルの色も発生源が定める（ブレイヴごとに変わるなら一律に書けない）。
                         // そのため**元々シンボルを持たないブレイヴにも1個与えられる**。
-                        // 別の色のシンボルを定める効果が出てきたら、そのときに色の軸をEffectDefへ足す
+                        // 別の色のシンボルを定める効果が出てきたら、そのときに色の軸をEffectDefへ足す。
+                        // symbolCount 省略時はシンボルを上書きしない（BS38-RVX06＝シンボルを与えない）
+                        if (effect.symbolCount === undefined) continue
                         const baseColor = onlyColors(getCard(source.cardId).symbol)[0]
                         if (!baseColor) continue
                         spirit.symbolsOverrideContinuous = new Array(effect.symbolCount).fill(baseColor)
@@ -1206,7 +1213,10 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         }
                         if ((prev ?? -Infinity) < activation) levelCopyWritten.set(source.instanceId, activation)
                     }
-                    for (const spirit of player.field.spirits) {
+                    const kindList = effect.kinds ?? ["spirit"]
+                    const subjects = [...(kindList.includes("spirit") ? player.field.spirits : []), ...(kindList.includes("ultimate") ? player.field.ultimates : [])]
+                    for (const spirit of subjects) {
+                        if (effect.combinedOnly && !instIsCombined(spirit)) continue
                         if (effect.treatAs === "source" && spirit.instanceId === source.instanceId) continue
                         if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
                         // costMinFilter（BS11-047 海王神獣トライ・ポセイドス＝コスト7以上）

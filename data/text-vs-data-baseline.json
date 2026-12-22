@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "description": "効果文とデータの突き合わせ検査（scripts/check-text-vs-data.ts）の既知の検出一覧。増えたら落ちる。直したら --update-baseline で縮める。",
+  "known": {
+    "BSC28-033:optional-flag:BSC28-033-e2": {
+      "name": "［学園制服］ダイヤ・ルーン",
+      "rule": "optional-flag",
+      "entryId": "BSC28-033-e2",
+      "detail": "可能動詞の任意文言なのに optional 等が無い"
+    },
+    "BSC28-046:optional-flag:BSC28-046-e2": {
+      "name": "［学園制服］イエロー・マーリン",
+      "rule": "optional-flag",
+      "entryId": "BSC28-046-e2",
+      "detail": "可能動詞の任意文言なのに optional 等が無い"
+    }
+  }
+}

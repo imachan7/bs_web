@@ -173,6 +173,9 @@
         "action": {
           "type": "removeCores",
           "side": "opponent",
+          "from": [
+            "spirit"
+          ],
           "to": "reserve",
           "target": "one",
           "targetsCounter": {
@@ -331,6 +334,9 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": [
+            "spirit"
+          ],
           "count": 1,
           "target": "spread",
           "countCounter": {
@@ -512,6 +518,9 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": [
+            "spirit"
+          ],
           "target": "all",
           "filter": {
             "rested": true

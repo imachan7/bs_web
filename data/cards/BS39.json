@@ -639,7 +639,8 @@
             },
             "then": {
               "type": "lifeCrush",
-              "count": 1
+              "count": 1,
+              "dest": "reserve"
             }
           }
         }
@@ -1380,7 +1381,8 @@
         ],
         "action": {
           "type": "lifeCrush",
-          "count": 2
+          "count": 2,
+          "dest": "reserve"
         }
       },
       {
@@ -1397,7 +1399,8 @@
         ],
         "action": {
           "type": "lifeCrush",
-          "count": 2
+          "count": 2,
+          "dest": "reserve"
         }
       }
     ]
@@ -1465,7 +1468,8 @@
         ],
         "action": {
           "type": "lifeCrush",
-          "count": 2
+          "count": 2,
+          "dest": "reserve"
         }
       },
       {
@@ -1773,6 +1777,9 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": [
+            "field"
+          ],
           "to": "trash",
           "target": "spread",
           "count": 3,
@@ -1797,6 +1804,9 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": [
+            "field"
+          ],
           "to": "trash",
           "target": "spread",
           "count": 3,
@@ -1831,6 +1841,9 @@
         },
         "action": {
           "type": "removeCores",
+          "from": [
+            "field"
+          ],
           "to": "void",
           "target": "spread",
           "count": 1,
@@ -1920,7 +1933,8 @@
         },
         "action": {
           "type": "lifeCrush",
-          "count": 1
+          "count": 1,
+          "dest": "reserve"
         }
       }
     ]
@@ -2174,6 +2188,9 @@
           },
           "then": {
             "type": "removeCores",
+            "from": [
+              "field"
+            ],
             "target": "all",
             "count": 1,
             "filter": {
@@ -2185,6 +2202,9 @@
           },
           "else": {
             "type": "removeCores",
+            "from": [
+              "field"
+            ],
             "target": "all",
             "count": 1,
             "filter": {
@@ -2610,29 +2630,21 @@
       },
       {
         "id": "BS39-RV008-e3",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           2
         ],
-        "condition": {
-          "soulCoreIn": {
-            "whose": "own",
-            "zone": "life"
-          }
-        },
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "whileEntry": true,
-          "content": [
-            {
-              "type": "bp",
-              "amount": 6000
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amount": 6000,
+          "condition": {
+            "soulCoreIn": {
+              "whose": "own",
+              "zone": "life"
             }
-          ],
-          "duration": "battle",
-          "target": "self"
+          }
         }
       }
     ]
@@ -2876,6 +2888,9 @@
         "keywordActivatedFilter": "fuuin",
         "action": {
           "type": "removeCores",
+          "from": [
+            "field"
+          ],
           "count": 1,
           "target": "spread",
           "filter": {
@@ -2901,8 +2916,12 @@
         },
         "action": {
           "type": "removeCores",
-          "count": 0,
-          "downTo": 1,
+          "from": [
+            "field"
+          ],
+          "targets": 1,
+          "count": "all",
+          "leaveAtLeast": 1,
           "filter": {
             "kinds": [
               "spirit",
@@ -2997,7 +3016,8 @@
         "uniqueByName": true,
         "action": {
           "type": "lifeCrush",
-          "count": 1
+          "count": 1,
+          "dest": "reserve"
         }
       }
     ]
@@ -3348,7 +3368,7 @@
     "flash": false,
     "rarity": "X",
     "limited": false,
-    "effect": "Lv1･Lv2･Lv3\nお互い、系統：「遊精」/「爪鳥」/「異魔神」を持たないスピリットカード/アルティメットカード/ブレイヴカードを召喚するとき、疲労状態で召喚する。\n【封印中】\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復する。\nLv3\nスピリット/アルティメットすべてのコアは、取り除けない。",
+    "effect": "Lv1･Lv2･Lv3\nお互い、系統：「遊精」/「爪鳥」/「異魔神」を持たないスピリットカード/アルティメットカード/ブレイヴカードを召喚するとき、疲労状態で召喚する。\n【封印時】\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復する。\nLv3\nスピリット/アルティメットすべてのコアは、取り除けない。",
     "effects": [
       {
         "id": "BS39-RVX03-e1",
@@ -3799,6 +3819,7 @@
               "type": "moveCards",
               "from": "hand",
               "dest": "summon",
+              "pay": "free",
               "count": 1,
               "optional": true,
               "pick": {
@@ -3810,6 +3831,7 @@
               "type": "moveCards",
               "from": "trash",
               "dest": "summon",
+              "pay": "free",
               "count": 1,
               "optional": true,
               "pick": {
@@ -3976,7 +3998,7 @@
     "flash": false,
     "rarity": "X",
     "limited": false,
-    "effect": "Lv1･Lv2･Lv3･Lv4【超封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置くことで、このターンの間、このスピリットを最高Lvとして扱う。\n【封印中】\nLv2･Lv3･Lv4【炎走破】『このスピリットのアタック時』\n系統：「神皇」/「十冠」を持つ自分のスピリットと同じ数まで、このスピリットのBP以下の相手のスピリット/アルティメットを好きなだけ破壊し、相手のスピリット/アルティメット1体を指定してアタックできる。\nそうしたとき、ブロックされたバトルの終了時、このバトルで破壊したスピリット/アルティメット1体につき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effect": "Lv1･Lv2･Lv3･Lv4【超封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置くことで、このターンの間、このスピリットを最高Lvとして扱う。\n【封印時】\nLv2･Lv3･Lv4【炎走破】『このスピリットのアタック時』\n系統：「神皇」/「十冠」を持つ自分のスピリットと同じ数まで、このスピリットのBP以下の相手のスピリット/アルティメットを好きなだけ破壊し、相手のスピリット/アルティメット1体を指定してアタックできる。\nそうしたとき、ブロックされたバトルの終了時、このバトルで破壊したスピリット/アルティメット1体につき、相手のライフのコア1個を相手のリザーブに置く。",
     "effects": [
       {
         "id": "BS39-X01-e1",
@@ -4064,7 +4086,8 @@
                   "action": {
                     "type": "lifeCrush",
                     "count": 1,
-                    "countCounter": "destroyedThisBattle"
+                    "countCounter": "destroyedThisBattle",
+                    "dest": "reserve"
                   }
                 }
               ]
@@ -4345,6 +4368,9 @@
           "actions": [
             {
               "type": "removeCores",
+              "from": [
+                "field"
+              ],
               "target": "one",
               "count": "all",
               "to": "void",
@@ -4438,7 +4464,7 @@
     "flash": false,
     "rarity": "X",
     "limited": false,
-    "effect": "Lv1･Lv2･Lv3【真・激突】『このスピリットのアタック時』\n相手のスピリット/アルティメットは、可能ならブロックする。\nLv2･Lv3『このスピリットのアタック時』\nブロックされたとき、ブロックした相手のスピリット/アルティメットとシンボルの数を比べ、多かった自分のシンボル1つにつき、相手のライフのコア1個を相手のトラッシュに置く。\n【封印中】\nLv3『このスピリットのアタック時』\n系統：「光導」/「星魂」を持つ自分のスピリット1体につき、このスピリットに赤のシンボル1つを追加する。",
+    "effect": "Lv1･Lv2･Lv3【真・激突】『このスピリットのアタック時』\n相手のスピリット/アルティメットは、可能ならブロックする。\nLv2･Lv3『このスピリットのアタック時』\nブロックされたとき、ブロックした相手のスピリット/アルティメットとシンボルの数を比べ、多かった自分のシンボル1つにつき、相手のライフのコア1個を相手のトラッシュに置く。\n【封印時】\nLv3『このスピリットのアタック時』\n系統：「光導」/「星魂」を持つ自分のスピリット1体につき、このスピリットに赤のシンボル1つを追加する。",
     "effects": [
       {
         "id": "BS39-RVX01-e1",

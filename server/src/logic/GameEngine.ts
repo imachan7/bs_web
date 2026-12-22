@@ -1,9 +1,9 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
 import { createSummoned } from "./summonInstance"
 import { checkMillSummonPayable, millForSummonCost, paySummonWithMillFallback } from "./summonMillCost"
-import { flashSummonThenEffectId, isSokuSummonPayment } from "./flashSummon"
+import type { SummonMode } from "../../../shared/rules/summonModes"
 import { summonFreeFromHandIndex } from "./summon"
-import { braveExchangeMode } from "../../../shared/summon"
+import { braveExchangePlan } from "../../../shared/summon"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { paySelfCoreToVoidToll } from "./selfCoreVoidToll"
 import { takeFromTrash } from "./zones/trash"
@@ -19,13 +19,14 @@ import { presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from
 import { doTrashSummon } from "./trashSummon"
 import { askSummonConditionExhaustPickHand, paySummonConditionIgnoreByExhaust } from "./summonGate"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
-import { exSymbolsOfTrashCard, findSokuFreeSummonSource, handAbilityEffectiveCost, isOriginalSummonCost, selfSetCost, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
+import { exSymbolsOfTrashCard, findSokuFreeSummonSource, handAbilityEffectiveCost, isOriginalSummonCost, onSummonMovesReserveSoulCore, selfSetCost, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
 import { summonOppReservePayAmount } from "../../../shared/rules/oppReservePay"
 import { beginMagicUse, finishMagicUseOrDefer } from "./magic/inUse"
 import { bindMagicUseId } from "./magic/usedTriggers"
 import type { CardInstance, Color, EffectAction, EffectDef, GameAction, GameState, PaySource, PlayerId } from "../type"
 import { settleAllDerived } from "./derivedSettle"
 import { queueHandReduced } from "./fieldEventTriggers"
+import { recordTimed } from "./state/continuous"
 import {
     clearBattle,
     coresForLevel,
@@ -49,7 +50,7 @@ import {
 } from "./GameState"
 import { endTurn, endTurnSkippingEndStep, toAttackPhase } from "./PhaseManager"
 import { checkNexusDeplete, fireQueuedDestroyBursts } from "./removal"
-import { destroyCombinedBrave, separateBravesCantCombine } from "./brave"
+import { destroyCombinedBrave, separateBravesCantCombine, swapImajinSlots } from "./brave"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { SummonPayOffOption } from "../../../shared/summonPayOff"
 import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalCoresOn, normalReserveOf } from "./soulCore"
@@ -92,7 +93,6 @@ import {
     blockersMustBeRestedActive,
     isMagicCard,
     isImajinBrave,
-    imajinSwapTargetSlot,
     directAttackFilter,
     noExhaustOnAttack,
 } from "../../../shared/rules"
@@ -390,15 +390,14 @@ function dispatchAction(
     }
     switch (action.type) {
         case "summon": {
+            if (action.mode?.kind === "resshinsoku") return doResshinsokuSummon(state, pid, action.handIndex)
             const braveFree = tryBraveFreeSummon(state, pid, action)
             if (braveFree !== undefined) return braveFree
             if (action.fromTegamoto) return doSummonFromTegamoto(state, pid, action)
-            return doSummon(state, pid, action.handIndex, action.paySources, action.level, action.substituteInstanceId, action.discardHandIndices, action.braveTargetInstanceId, action.altSummonNexusInstanceIds, action.shinsokuAssistInstanceIds, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.sokuFreeChoice, action.extraDiscardHandIndices, action.payOffInstanceId, undefined, action.cores, action.millDeckCount, undefined, action.oppReserveCores, action.useOptionalCost)
+            return doSummon(state, pid, action.handIndex, action.paySources, action.level, action.substituteInstanceId, action.discardHandIndices, action.braveTargetInstanceId, action.altSummonNexusInstanceIds, action.shinsokuAssistInstanceIds, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.sokuFreeChoice, action.extraDiscardHandIndices, action.payOffInstanceId, undefined, action.cores, action.millDeckCount, undefined, action.oppReserveCores, action.useOptionalCost, action.mode)
         }
         case "summonFromTrash":
             return doTrashSummon(state, pid, action.trashIndex, action)
-        case "resshinsokuSummon":
-            return doResshinsokuSummon(state, pid, action.handIndex)
         case "setBurst":
             return doSetBurst(state, pid, action.handIndex)
         case "setNexus":
@@ -433,9 +432,9 @@ function dispatchAction(
         case "combineBrave":
             return doCombineBrave(state, pid, action.braveInstanceId, action.hostInstanceId)
         case "detachBrave":
-            return doDetachBrave(state, pid, action.braveInstanceId, action.paySources)
+            return doDetachBrave(state, pid, action.braveInstanceId, action.paySources, action.hostInstanceId)
         case "exchangeBrave":
-            return doExchangeBrave(state, pid, action.braveInstanceId, action.toInstanceId)
+            return doExchangeBrave(state, pid, action.braveInstanceId, action.toInstanceId, action.fromHostInstanceId)
         case "swapImajinSlot":
             return doSwapImajinSlot(state, pid, action.braveInstanceId)
         case "awaken":
@@ -648,9 +647,10 @@ export function doSummon(
     tegamotoIndex?: number, // 手元から召喚するときの元の手元インデックス（コスト計算後、手札から抜くのと同時に手元からも抜く）
     oppReserveCores?: number, // kind:"summonPayFromOppReserve"（BS36-016-2）：相手のリザーブの通常コアから召喚コストに充当する個数
     useOptionalCost?: number, // kind:"optionalSummonCost" の任意コスト変更を使って召喚するときの指定コスト値
+    modeArg?: SummonMode, // 召喚の方式（省略時は normal。#1756）
     conditionExhaustSourceId?: string, // 召喚条件を疲労で無視する発生源の選択の答え（候補2つ以上のときだけ聞く。SD36-005）
 ): string | null {
-    const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost)
+    const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg)
     if (error) return error
 
     const player = state.players[pid]
@@ -686,9 +686,9 @@ export function doSummon(
         for (const id of altSummonNexusInstanceIds) returnNexusToDeckBottom(state, pid, id)
     }
     const flashZone = fromTegamoto === true ? "tegamoto" : "hand"
-    const flashKind = flashHandSummonKind(state, pid, cardId, flashZone)
-    const isSoku = flashKind === "soku"
-    const isSoulSoku = flashKind === "soulSoku"
+    const mode: SummonMode = modeArg ?? { kind: "normal" }
+    const isSoku = mode.kind === "soku"
+    const isSoulSoku = mode.kind === "soulSoku"
     // kind:"payAssistByExhaust"：指定した発生源を疲労させ、召喚コストの一部を肩代わりする
     let shinsokuDiscount = 0
     let usedNexusExhaustRule = false
@@ -706,7 +706,10 @@ export function doSummon(
                     if (g) noteCoverage(g, "summonPayByNexusExhaustGrant")
                 }
             }
-            if (c?.oncePerTurn) player.payAssistUsedThisTurn = [...(player.payAssistUsedThisTurn ?? []), id]
+            if (c?.oncePerTurn) {
+                if (c.onceScope === "name" && inst && c.effectId !== undefined) markOnceNameUsed(state, pid, inst.cardId, c.effectId)
+                else player.payAssistUsedThisTurn = [...(player.payAssistUsedThisTurn ?? []), id]
+            }
             shinsokuDiscount += c?.discount ?? 0
             if (c?.byRule) usedNexusExhaustRule = true
         }
@@ -753,6 +756,7 @@ export function doSummon(
             optional: false,
             sokuFreeChoice: {
                 handIndex,
+                mode,
                 ...(level !== undefined ? { level } : {}),
                 ...(cores !== undefined ? { cores } : {}),
                 ...(paySources !== undefined ? { paySources } : {}),
@@ -829,22 +833,11 @@ export function doSummon(
         consumeSummonHandDiscardPay(state, pid)
     }
     queueHandReduced(state, pid, 1 + extraIds.length + discardIds.length)
-    const bySokuAction = isSokuSummonPayment(state, cardId, {
-        ...(fromTegamoto !== undefined ? { fromTegamoto } : {}),
-        ...(paySources !== undefined ? { paySources } : {}),
-        ...(altSummonNexusInstanceIds !== undefined ? { altSummonNexusInstanceIds } : {}),
-        ...(payOff !== undefined ? { payOff } : {}),
-        discardPaid,
-        ...(shinsokuAssistInstanceIds !== undefined ? { shinsokuAssistInstanceIds } : {}),
-    })
-    const flashSummonEffectId = flashSummonThenEffectId(state, pid, cardId, {
-        ...(fromTegamoto !== undefined ? { fromTegamoto } : {}),
-        ...(paySources !== undefined ? { paySources } : {}),
-        ...(altSummonNexusInstanceIds !== undefined ? { altSummonNexusInstanceIds } : {}),
-        ...(payOff !== undefined ? { payOff } : {}),
-        discardPaid,
-        ...(shinsokuAssistInstanceIds !== undefined ? { shinsokuAssistInstanceIds } : {}),
-    })
+    const bySokuAction = mode.kind === "soku"
+    const flashSummonEffectId =
+        mode.kind === "flashSummon" && card.effects.some((e) => e.id === mode.effectId && e.kind === "flashSummonFromHand" && e.then !== undefined)
+            ? mode.effectId
+            : undefined
     payVoidToll(state, pid, card)
     // 破壊（payOff）は召喚コストの支払いより先（2026-11-08 ユーザー確認）。戻ったコアは支払い元に使えるので、
     // 破壊する個体を指していた支払い元はリザーブ払いに読み替える（リザーブ払いは不足分の残りとして払われる）
@@ -882,8 +875,12 @@ export function doSummon(
     // フィールドの[ソウルコア]を維持コアに使う指定（soulCoreToMaintain。payCost が一旦リザーブへ移している）でも、
     // placeSoulCoreOnSummoned で新しい個体へ置く
     const soulFromFieldToMaintain = paySources?.some((s) => s.soulCoreToMaintain === true) === true
-    // 自動の支払い（paySources 指定なし）では維持コアにソウルコアを優先して回す（SOULCORE.md §2）
-    const autoPlaceSoul = paySources === undefined && paySoulCoreFromReserve !== true && !isSoulSoku
+    // 自動の支払い（paySources 指定なし）では維持コアにソウルコアを優先して回す（SOULCORE.md §2）。
+    // placeSoulCoreFromReserve: false は「使わない」の明示なので自動配置しない（#1715）。
+    // ただし召喚時効果がリザーブのソウルコアを動かすカード（【封印】『召喚時』）では、
+    // 先に持ち去ると効果が不発になるので自動では回さない（#1731。明示で置く選択は残る。
+    // 通常コアで維持コアを賄えないときは従来どおり回す）
+    const autoPlaceSoul = paySources === undefined && placeSoulCoreFromReserve === undefined && paySoulCoreFromReserve !== true && !isSoulSoku && !(onSummonMovesReserveSoulCore(card) && normalReserveOf(player) >= maintain - placedFromField)
     const placeSoulOnSummon = millFallbackSoulMaintain || ((placeSoulCoreFromReserve === true || soulFromFieldToMaintain || autoPlaceSoul) && maintain >= 1 && soulCoreInReserve(player))
     // -1調整（リザーブから[ソウルコア]ぶんを引く）はリザーブ由来のときだけ。フィールド由来は placedFromField に既に含まれ、payCost がリザーブへ移し済みなので引かない
     const reserveDelta = maintain - placedFromField - (placeSoulOnSummon && !soulFromFieldToMaintain ? 1 : 0)
@@ -895,7 +892,7 @@ export function doSummon(
     // 【神速】による召喚か（fieldEvent.sokuSummonOnly）。【ソウル神速】（Q16766）・flashSummonFromHand（Q6291・Q16829）は【神速】扱いしない
     if (isSoku) {
         state.summoningBySoku = true
-    } else if (flashKind === "flashEffect") {
+    } else if (mode.kind === "flashSummon") {
         // 「同じカード名のこの効果をターンに1回」＝手札からのフラッシュ召喚の許可を使った時点で枠を取る
         const flashEntry = activeFlashSummonFromHand(state, pid, cardId, flashZone)
         if (flashEntry?.onceScope === "name") markOnceNameUsed(state, pid, cardId, flashEntry.id)
@@ -1132,7 +1129,7 @@ function doSetNexus(
     // [ソウルコア]を維持コアとして置く（2026-10-06）
     const soulFromFieldToMaintainNexus = paySources?.some((s) => s.soulCoreToMaintain === true) === true
     // 自動配置（paySources未指定）も維持コアはソウルコア優先（doSummonと同じ・#1096）
-    const autoPlaceSoulNexus = paySources === undefined && paySoulCoreFromReserve !== true && placeSoulCoreFromReserve === undefined
+    const autoPlaceSoulNexus = paySources === undefined && paySoulCoreFromReserve !== true && placeSoulCoreFromReserve === undefined // false＝使わない明示（#1715）
     const placeSoulOnNexus = (placeSoulCoreFromReserve === true || soulFromFieldToMaintainNexus || autoPlaceSoulNexus) && maintain >= 1 && soulCoreInReserve(player)
     // -1調整はリザーブ由来のときだけ（doSummonと同じ理由）
     player.reserve -= maintain - placedFromField - (placeSoulOnNexus && (placeSoulCoreFromReserve === true || autoPlaceSoulNexus) ? 1 : 0)
@@ -1206,63 +1203,61 @@ function doCombineBrave(state: GameState, pid: PlayerId, braveInstanceId: string
 }
 
 // メインステップの任意分離（§6.4）。コアの支払いは detachBraveVoluntary が行う
-function doDetachBrave(state: GameState, pid: PlayerId, braveInstanceId: string, paySources?: PaySource[]): string | null {
-    const error = validateDetachBrave(state, pid, braveInstanceId, paySources)
+function doDetachBrave(state: GameState, pid: PlayerId, braveInstanceId: string, paySources?: PaySource[], hostInstanceId?: string): string | null {
+    const error = validateDetachBrave(state, pid, braveInstanceId, paySources, hostInstanceId)
     if (error) return error
     const player = state.players[pid]
     const brave = player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
-    const host = battlers(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
+    const hosts = battlers(player).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
+    const host = hostInstanceId === undefined ? hosts[0] : hosts.find((sp) => sp.instanceId === hostInstanceId)
     if (!brave || !host) return "対象のカードが見つかりません"
-    detachBraveVoluntary(state, pid, host, brave, paySources)
+    detachBraveVoluntary(state, pid, host, brave, paySources, hostInstanceId !== undefined && hosts.length > 1)
     return null
 }
 
 // メインステップのブレイヴの交換（BRAVE.md §6.4.1）。スピリット状態を経ずに付け直すので、コアは動かさない。
 // 疲労は移動元を引き継ぐ（外すときに写し、attachBrave の疲労合成で移動先へ伝わる。§12.5）
-function doExchangeBrave(state: GameState, pid: PlayerId, braveInstanceId: string, toInstanceId: string): string | null {
-    const error = validateExchangeBrave(state, pid, braveInstanceId, toInstanceId)
+function doExchangeBrave(state: GameState, pid: PlayerId, braveInstanceId: string, toInstanceId: string, fromHostInstanceId?: string): string | null {
+    const error = validateExchangeBrave(state, pid, braveInstanceId, toInstanceId, fromHostInstanceId)
     if (error) return error
-    const swap = braveExchangeMode(state, pid, braveInstanceId, toInstanceId) === "swap"
+    const plan = braveExchangePlan(state, pid, braveInstanceId, toInstanceId, fromHostInstanceId)
+    if (!plan) return "そのスピリットとは交換できません"
     const player = state.players[pid]
-    const from = battlers(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
+    const from = fromHostInstanceId === undefined
+        ? battlers(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
+        : battlers(player).find((sp) => sp.instanceId === fromHostInstanceId)
     const to = battlers(player).find((sp) => sp.instanceId === toInstanceId)
     if (!from || !to) return "対象のカードが見つかりません"
+    // 入れ替えで戻るブレイヴの枠も、外す前に同じ判定で決める（異魔神は元の左右を優先。#1716）
+    const backId = plan.mode === "swap" ? to.braveRefs![0]!.instanceId : undefined
+    const backPlan = backId === undefined ? null : braveExchangePlan(state, pid, backId, from.instanceId)
+    if (backId !== undefined && !backPlan) return "そのスピリットとは交換できません"
     const take = (host: CardInstance, id: string): CardInstance | undefined => {
         host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== id)
         if (host.braveRefs.length === 0) delete host.braveRefs
+        // 異魔神の左右合体で片方だけ交換するときは、実体は残りのホストと合体したまま combinedBraves に残す
+        const stillCombined = battlers(player).some((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === id))
         const at = player.field.combinedBraves.findIndex((b) => b.instanceId === id)
-        const [brave] = at === -1 ? [] : player.field.combinedBraves.splice(at, 1)
+        const brave = at === -1 ? undefined : stillCombined ? player.field.combinedBraves[at] : player.field.combinedBraves.splice(at, 1)[0]
         if (brave) brave.isRested = isImajinBrave(brave.cardId) ? false : host.isRested
         return brave
     }
     const moving = take(from, braveInstanceId)
-    const back = swap ? take(to, to.braveRefs![0]!.instanceId) : undefined
+    const back = backId === undefined ? undefined : take(to, backId)
     if (!moving) return "対象のブレイヴが見つかりません"
-    attachBrave(state, pid, to, moving)
-    if (back) attachBrave(state, pid, from, back)
+    attachBrave(state, pid, to, moving, { slot: plan.slot })
+    if (back && backPlan) attachBrave(state, pid, from, back, { slot: backPlan.slot })
     log(state, back
         ? `${player.name}は${getCard(from.cardId).name}と${getCard(to.cardId).name}のブレイヴを入れ替えた。`
         : `${player.name}は${getCard(moving.cardId).name}を${getCard(to.cardId).name}に合体させ直した。`)
     return null
 }
 
-// メインステップの異魔神ブレイヴ左右入れ替え（Q576）。スピリット状態にせず slot だけを切り替える（コア・疲労は動かさない）
+// メインステップの異魔神ブレイヴ左右入れ替え（Q576）。実処理は brave.ts の swapImajinSlots
 function doSwapImajinSlot(state: GameState, pid: PlayerId, braveInstanceId: string): string | null {
     const error = validateSwapImajinSlot(state, pid, braveInstanceId)
     if (error) return error
-    const targetSlot = imajinSwapTargetSlot(state, pid, braveInstanceId)
-    if (!targetSlot) return "このブレイヴの左右は入れ替えられません"
-    const player = state.players[pid]
-    const brave = player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
-    const host = battlers(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
-    if (!brave || !host) return "対象のカードが見つかりません"
-    const ref = (host.braveRefs ?? []).find((r) => r.instanceId === braveInstanceId)
-    if (!ref) return "対象のカードが見つかりません"
-    ref.slot = targetSlot
-    refreshLevelAsOverrides(state)
-    const sideLabel = targetSlot === "left" ? "左" : "右"
-    log(state, `${player.name}は${getCard(host.cardId).name}に合体している${getCard(brave.cardId).name}を${sideLabel}合体に入れ替えた。`)
-    return null
+    return swapImajinSlots(state, pid, braveInstanceId)
 }
 
 // メインステップの1:1交換（docs/design/SOULCORE.md §1.4）: [ソウルコア]1個と通常コア1個を同時に交換する。
@@ -1519,6 +1514,20 @@ function doAttack(
         const target = findBattler(state.players[opponentOf(pid)], targetSpiritInstanceId)
         const targetName = target ? getCard(target.cardId).name : "スピリット"
         log(state, `${player.name}の${card.name}は${targetName}を指定してアタックした！`)
+        // F2（BS39-004）：この効果でアルティメットを指定したとき、バトル中 BP+数値（通常のアルティメットによるブロックでは発動しない）
+        const bonus = target && getCard(target.cardId).type === "ultimate" ? directAttackFilter(state, pid, inst)?.bpBonusOnUltimateTarget : undefined
+        if (bonus !== undefined && bonus > 0) {
+            recordTimed(state, {
+                content: [{ type: "bp", amount: bonus }],
+                target: { kind: "instance", instanceId: inst.instanceId },
+                until: "battle",
+                ownerPid: pid,
+                sourceInstanceId: inst.instanceId,
+                sourceCardId: inst.cardId,
+                sourceType: card.type,
+            })
+            log(state, `${card.name}はアルティメットを指定してアタックしたため、このバトルの間、BP+${String(bonus)}！`)
+        }
     } else {
         log(state, `${player.name}の${card.name}がアタックした！`)
     }
@@ -1552,17 +1561,15 @@ export function doBlock(state: GameState, pid: PlayerId, instanceId: string, pay
     if (error) return error
     if (!state.battle) return "バトルが発生していません"
     const payNeed = blockPayCost(state, opponentOf(pid), findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId))
-    if (payNeed > 0) {
-        payCost(state, pid, payNeed, paySources, 0, paySoulCoreFromReserve)
-        log(state, `${state.players[pid].name}はブロックのため${String(payNeed)}コストを支払った。`)
-    }
     // blockCost fieldCoreToTrash（BS25-015）：ブロックの追加コストとしてフィールドのコアをトラッシュに置く。
-    // validateBlock で paySources が全ぶん賄っていることを確認済み。コア0になった個体の消滅は payCost が担う。
+    // validateBlock で paySources がその分を賄っていることを確認済み。コア0になった個体の消滅は payCost が担う。
     // 効果でブロックを強制された宣言（forcedBlockerInstanceId）では払わせない（reserveCoreToTrash と同じ）
     const fieldToll = state.battle.forcedBlockerInstanceId === instanceId ? 0 : blockFieldCoreTollCount(state, findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId))
-    if (fieldToll > 0) {
-        payCost(state, pid, fieldToll, paySources, 0)
-        log(state, `${state.players[pid].name}はブロックのためフィールドのコア${String(fieldToll)}個をトラッシュに置いた。`)
+    // blockPayCost と fieldCoreToTrash が同時にあるときも支払いは1回（paySources を二重に引かない。#1715）
+    if (payNeed + fieldToll > 0) {
+        payCost(state, pid, payNeed + fieldToll, paySources, 0, paySoulCoreFromReserve)
+        if (payNeed > 0) log(state, `${state.players[pid].name}はブロックのため${String(payNeed)}コストを支払った。`)
+        if (fieldToll > 0) log(state, `${state.players[pid].name}はブロックのためフィールドのコア${String(fieldToll)}個をトラッシュに置いた。`)
     }
 
     // 制約 blockExhaustSpirit：ブロックするスピリット以外の回復状態のスピリット1体を疲労させる（validateBlock 確認済み）。対話時は候補が2体以上ならブロックする側が選び、非対話は先頭

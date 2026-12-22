@@ -616,6 +616,7 @@
        "from": "revealed",
        "count": "all",
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "keyword": "clash"
@@ -865,6 +866,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "countCounter": "opponentFieldColors",
      "target": "spread"
@@ -1086,6 +1088,7 @@
      },
      "then": {
       "type": "removeCores",
+      "from": ["spirit"],
       "count": 3,
       "to": "reserve",
       "target": "spread"
@@ -1168,6 +1171,7 @@
      "declinable": true,
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "keyword": "fushi"
@@ -1259,6 +1263,7 @@
      "type": "moveCards",
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "color": "purple",
@@ -1621,6 +1626,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "own",
       "target": "self",
       "to": "trash",
@@ -3279,6 +3285,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "own",
       "target": "self",
       "count": 1,
@@ -3307,6 +3314,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "own",
       "target": "self",
       "count": 1,
@@ -3467,6 +3475,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "own",
       "target": "self",
       "to": "trash",
@@ -3480,6 +3489,7 @@
    {
     "id": "BS15-048-e2",
     "kind": "funsaiBonus",
+    "scope": "ownAll",
     "levels": null,
     "amount": 1,
     "lentOnly": true
@@ -3719,7 +3729,8 @@
     ],
     "action": {
      "type": "pay",
-     "cost": {"type": "removeCores", "side": "own", "target": "self", "to": "trash", "count": 1},
+     "cost": {"type": "removeCores",
+     "from": ["spirit"], "side": "own", "target": "self", "to": "trash", "count": 1},
      "then": {"type": "destroy", "count": 1, "filter": {"hasUnblockableEffectOrActive": true}}
     }
    }
@@ -4101,6 +4112,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     }
@@ -4842,6 +4854,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["nexus"],
       "side": "own",
       "target": "self",
       "to": "trash",
@@ -5086,6 +5099,7 @@
    {
     "id": "BS15-071-e1",
     "kind": "funsaiBonus",
+    "scope": "ownAll",
     "levels": [
      1,
      2
@@ -5205,6 +5219,7 @@
      "type": "moveCards",
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "family": "覇皇"
@@ -5430,7 +5445,8 @@
     "id": "BS15-077-e1",
     "kind": "trashReturnAtStep",
     "step": "end",
-    "maxCount": 1
+    "maxCount": 1,
+    "oncePerTurnByName": true
    },
    {
     "id": "BS15-077-e2",

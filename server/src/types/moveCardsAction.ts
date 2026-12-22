@@ -66,11 +66,15 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     combineToEach?: { filter: TargetFilter }
     combinePairs?: Runtime<{ hostId: string; deckIdx: number }[]>
     combineSkipped?: Runtime<string[]>
+    revealCostDeltas?: Runtime<Record<number, number>> // 内部用。keywordRevealCostMod（BSC28-051-3）で確定した公開インデックスごとのコスト増減値
+    revealCostModAsking?: Runtime<true> // 内部用。keywordRevealCostMod の選択待ちからの再開を示す
+    revealCostModDone?: Runtime<true> // 内部用。keywordRevealCostMod の割り込みを終えたことを示す
 } & (
-    // 無償召喚を「本来のコストを支払ったものとして」扱う欄（BS36-X01・Q5935）。
-    // コスト支払い召喚（pay:"cost"）との併用は意味が矛盾するため判別共用体で塞ぐ
-    | { pay?: "cost"; asPaidOriginalCost?: never }
-    | { pay?: never; asPaidOriginalCost: true }
+    // 召喚の枝では pay を必須にする（省略による無償召喚への既定フォールバックを型で塞ぐ）。
+    // 無償召喚を「本来のコストを支払ったものとして」扱う欄（BS36-X01・Q5935）は
+    // コスト支払い召喚（pay:"cost"／"fieldCoresOnly"）との併用が矛盾するため判別共用体で塞ぐ
+    | { pay: "free"; asPaidOriginalCost?: true }
+    | { pay: "cost" | "fieldCoresOnly"; asPaidOriginalCost?: never }
 ) & (
     // picks＝枠ごとに異なる絞り込みで1枚ずつ選ぶ。picksOptional＝枠ごとに「選ばない」も選べる
     // （「〜1枚ずつを〜召喚できる」は「できる」が1枚ずつにかかる。BS38-CP08、2026-12-19 ユーザー確認 #1544）。
@@ -90,15 +94,32 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     ignoreBurstCondition?: Runtime<true>
     revealed?: Runtime<true>
     picked?: Runtime<number[]>
-    pay?: "cost" | "fieldCoresOnly"
 } & (
     // keyword＝どのキーワードの「残りを破棄」か（§4.2 E の置き換え判定。#1564）。
     // 読むのは from:"revealed" dest:"trash" の枝だけなので、それ以外では書けなくする
-    | { from: "revealed"; dest: "trash"; keyword?: Keyword; repeatDone?: Runtime<true> } // repeatDone＝もう1度の発揮の中（内部用。keywordRevealRest thenRepeat をさらに起こさない。#1566）
-    | { from: "trash"; dest: "excluded"; keyword?: never } // トラッシュのカードをゲームから除外（PlayerState.excludedCards。BS36-X03-2・Q5943〜Q5946）
+    // pay は配置・使用の枝だけ（召喚の枝の "free" は召喚以外の枝に書けない）
+    | { from: "revealed"; dest: "trash"; keyword?: Keyword; repeatDone?: Runtime<true>; pay?: never } // repeatDone＝もう1度の発揮の中（内部用。keywordRevealRest thenRepeat をさらに起こさない。#1566）
+    | { from: "trash"; dest: "excluded"; keyword?: never; pay?: never } // トラッシュのカードをゲームから除外（PlayerState.excludedCards。BS36-X03-2・Q5943〜Q5946）
     | {
         from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
-        dest: "hand" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "placeNexus" | "cast" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
+        dest: "placeNexus"
+        pay?: "cost" | "fieldCoresOnly"
+        keyword?: never
+        picks?: never
+        picksOptional?: never
+    }
+    | {
+        from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
+        dest: "cast"
+        pay?: "cost"
+        keyword?: never
+        picks?: never
+        picksOptional?: never
+    }
+    | {
+        from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
+        dest: "hand" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
+        pay?: never
         keyword?: never
         picks?: never
         picksOptional?: never
@@ -107,6 +128,7 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
         {
             from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
             dest: "hand"
+            pay?: never
             keyword?: never
             slotPicked?: Runtime<(number | null)[]>
             slotAsking?: Runtime<true>

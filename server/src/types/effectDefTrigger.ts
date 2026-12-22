@@ -198,6 +198,7 @@ export type EffectDefTrigger =
               | { summonedBy: string } // CardInstance.summonedBy と突合
               | { ownFieldOnlyColor: Color; spiritsOnly?: true } // 自分のフィールドが指定色1色だけ
               | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たすとき
+              | { ownFieldMagicTypeTag: string } // 自分のフィールドに残っているマジック（field.magics）に、指定した【タイプ：X】を持つものがある間（BSC28-X04【呪歌】。Q12084）
       }
     | {
           id: string
@@ -288,13 +289,14 @@ export type EffectDefTrigger =
           event: FieldEvent // 既存のFieldEventを流用
           keyword?: Keyword // 【連鎖】等のラベル（spiritHasLabeledKeyword が読む。BS30-017-2）
           levels: number[] | null
-          vanishedBy?: "ownerAction" | "awaken" // anySpiritVanished 限定。ownerAction＝消滅した個体の持ち主自身の行動（コストの支払い・自分の効果によるコア除去）による消滅だけ。awaken＝【覚醒】による消滅だけ（BSC20-001-2・003-3）
+          vanishedBy?: "ownerAction" | "awaken" | "opponentEffect" // anySpiritVanished 限定。ownerAction＝消滅した個体の持ち主自身の行動（コストの支払い・自分の効果によるコア除去）による消滅だけ。awaken＝【覚醒】による消滅だけ（BSC20-001-2・003-3）。opponentEffect＝相手の効果による消滅だけ（SD33-011）
           perDestroyed?: true // ownSpiritDestroyed | opponentSpiritDestroyed | anySpiritVanished 限定。同時破壊でも破壊体数ぶん発火（「1体につき」「すべて」用）。省略時は同時破壊グループにつき1回＝Q22359
           oncePerSimultaneousExhaust?: true // ownSpiritExhausted | anySpiritExhausted 限定。1回の効果で同時に何体疲労しても1回（Q22561）。省略時は疲労した1体ごと（既存カードの挙動。全体に広げるかは未決 2026-12-02）
           oncePerTurn?: true // 発生源1体につきターン1回
           oncePerTurnPerSubject?: true // 発生源1体と出来事の主体1体の組ごとにターン1回（Q5513）。確認を断ったら消費しない
           maxPerTurn?: number // 発生源1体につき、このターンにこの回数まで（oncePerTurn の回数版。BS19-X06「ターンに3回まで」）
           onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤー・カード名ごとに1回
+          oncePerGameByName?: true // 「この効果はゲーム中に1回しか使えない」（プレイヤー・カード名ごと。usedOncePerGameNames を使う。SD36-X02）
           whileCombined?: WhileCombined
           combinedBraveColors?: Color[] // 合体中のブレイヴのいずれかがこの色を持つとき
           action: EffectAction
@@ -330,6 +332,7 @@ export type EffectDefTrigger =
           destroyedByOwn?: true // opponentSpiritDestroyed 限定。自分のスピリット/アルティメットとのバトル、または自分の効果による破壊だけ（相手自身の効果・コスト・消滅は除く）
           killerFilter?: ResolvedTargetFilter // opponentSpiritDestroyed 限定。破壊した自分の個体（バトル＝battleOpponent、効果＝sourceInstanceId）を matchesTarget で絞る（消滅は除く。F3）
           killerIsSelf?: true // opponentSpiritDestroyed／ownSpiritDestroyed 限定。破壊した自分の個体が発生源個体そのもの（合体中はホスト・合体中ブレイヴのいずれか）のときだけ（消滅・バトルによる破壊は除く。BS34-CP07-3・BSC24-010-2。ownSpiritDestroyed では eventInfo.sourceInstanceId と突合する）
+          bySelfCombinedBraveWhileCombinedEffect?: true // opponentSpiritDestroyed／opponentSpiritVanished 限定。発生源（合体中のブレイヴならホスト）に合体しているブレイヴの【合体時】効果（異魔神の【右合体時】/【左合体時】含む）で相手スピリットを消滅/破壊したときだけ（バトル破壊・ホスト自身の効果・他のカードの効果は除く。SD34-008 Q16808）
           destroyedMaxBp?: number // opponentSpiritDestroyed 限定。破壊直前の実効BP
           byBattleOnly?: true // ownSpiritDestroyed 限定
           attackerOnly?: true // ownSpiritDestroyed 限定
@@ -339,7 +342,7 @@ export type EffectDefTrigger =
           // event:"opponentSpiritBpReachedZero"。BP0 になった個体が、そのターンにまだ BP0 になっていなかったときだけ（個体ごと。oncePerTurn は発生源ごとなので別）
           firstZeroOfSpiritThisTurn?: true
           duringSelfAttack?: true // 発生源自身（合体中のブレイヴならホスト）が今のバトルのアタッカーのときだけ（opponentSpiritDestroyed・opponentSpiritBpReachedZero・opponentDeckMilled で使う）
-          selfOnly?: true // ownSpiritDestroyed | ownSpiritExhausted | ownSpiritReducedLife | anySpiritAttacked | soulCorePlaced（イベントの主体が発生源自身のときだけ）
+          selfOnly?: true // ownSpiritDestroyed | ownSpiritExhausted | ownSpiritReducedLife | anySpiritAttacked | soulCorePlaced | ownKeywordActivated（イベントの主体が発生源自身のときだけ。SD36-X02）
           exhaustedBy?: "kyoshu" // ownNexusExhausted 限定。【強襲】のコストとしての疲労だけ（pay が exhaust に viaKyoshu を付けて運ぶ）
           causedByOpponent?: true // 疲労イベント・soulCorePlaced 限定。ネクサスの効果も含む（byOpponentEffectOnly は含まない）
           byOpponentOnly?: true // ownSpiritDestroyed | ownSpiritReturnedToHand 限定。後者は相手の効果で戻るときだけ（持ち主が自分の効果で戻すときは発火しない）
@@ -355,8 +358,9 @@ export type EffectDefTrigger =
           eventSourceAsTarget?: true // coresGainedFromVoid・opponentDeckMilled 限定。アクションの対象を「その効果を発揮した発生源の個体」（eventInfo.sourceInstanceId）にする。場にいなければ対象なしで不発（BS18-001・BS31-X06-2）
           byOpponentSpiritEffectOnly?: true // ownSpiritDestroyed 限定。DestroyContext.sourceType=="spirit" かつ sourcePid が持ち主と異なるとき
           refreshSourceTypeFilter?: CardType[] // anySpiritRefreshed 限定。回復させた効果の発生源種別（配列＝OR）
-          keywordActivatedFilter?: Keyword // ownKeywordActivated／ownKeywordResolved 限定。「【増幅】を発揮した時」＝zofuku 限定。ownKeywordResolved では解決したキーワード（friend／zoushoku）と突合する（#1567。keyword 欄はラベル＝「そのキーワードを持つ」判定に使うため、絞り込みには使わない）
+          keywordActivatedFilter?: Keyword // ownKeywordActivated／ownKeywordResolved 限定。「【増幅】を発揮した時」＝zofuku 限定。ownKeywordResolved では解決したキーワード（friend／zoushoku／hogeki）と突合する（#1567。keyword 欄はラベル＝「そのキーワードを持つ」判定に使うため、絞り込みには使わない）
           summonedOnly?: true // ownKeywordResolved 限定。その解決でスピリットが召喚されたときだけ（BS36-X05「【増食】でスピリットを召喚したとき」。#1567）
+          lifeNotReduced?: true // ownKeywordResolved 限定。その解決で相手のライフが減らなかったときだけ（BS37-X01「自分の【砲撃】で相手のライフが減らなかったとき」）
           rensaColor?: Color // ownKeywordActivated + keywordActivatedFilter:"rensa" 限定。【連鎖】の[色]の節が発揮したときだけ
           myUnitPartnerFilter?: CardPick // ownKeywordActivated + keywordActivatedFilter:"myUnit" 限定。並べたスピリットのどれかがこの絞りに合うときだけ（「【マイユニット】で「ラビィ・ダーリン」を並べたとき」BSC18-001-3）
           myUnitPartnerIsSelf?: true // 同上。発生源自身が並べられたときだけ（「このスピリットを【マイユニット】で並べたとき」BSC18-014-2）。self はアタックしている並べた側のスピリットになる
@@ -406,7 +410,7 @@ export type EffectDefTrigger =
           magicHasEndAttackStep?: true // opponentMagicUsed 限定。使ったマジックの効果に「アタックステップを終了する」（endAttackStep／endAttackStepAfterBattle）が含まれるときだけ発揮（BS25-011。Q4747）
           hitCardPick?: CardPick // ownUTriggerHit 限定。ヒットした札のうち1枚でも合えば発揮（ダブルヒットでも1回。eventInfo.uTriggerHitCardIds で判定）
           placedPick?: CardPick // opponentUTriggerPlaced 限定。置かれた札のうち合うものが1枚でもあれば発揮し、onlyEventCard の候補は合う札だけになる
-          paidCostOnly?: true // ownMagicUsed／anyBraveSummoned 限定（召喚は state.summoningPaid）。「コストを支払わずに使用」経由の使用だけが除外される（2026-09-07確認）
+          paidCostOnly?: true // ownMagicUsed／anyBraveSummoned／ownSpiritSummoned 限定（召喚は state.summoningPaid）。「コストを支払わずに使用/召喚」経由だけが除外される（2026-09-07確認）
           magicFreeUseMaxPerTurn?: number // ownMagicUsed 限定。発生源が実際に無償使用を行った回数（CardInstance.magicFreeUseCount）がこの値未満のときのみ
           // 確認で「使わない」を選んだ・候補が無く不発だったときは消費しない（2026-09-07確認）
           familyFilter?: FamilyFilter // ownTensho 限定（主体が場に居ないので eventInfo.families で判定）。ほかのイベントは subjectFilter.family
@@ -465,31 +469,41 @@ export type EffectDefTrigger =
           alsoByOpponentUTrigger?: true
           thenProtectDeckThisTurn?: true
       }
-    | {
+    | ({
           id: string
-          kind: "openedBy" // 【フレンド】/【増食】でオープンされたこのカード自身の節（TWELVE_GODS.md §4.2 A。#1563）。
-          // 判定は revealOpen が keyword つきのエントリから呼ばれたとき（revealOpen.keyword）と、
-          // キーワードの召喚の選択（moveCards summonedBy が keyword と一致するとき）だけ。
+          kind: "openedBy" // 【フレンド】/【増食】・特定カード名の効果でオープンされたこのカード自身の節（TWELVE_GODS.md §4.2 A。#1563・BS38-002/006）。
+          // 判定は revealOpen が keyword つきのエントリ／特定カード名から呼ばれたときと、
+          // キーワードの召喚の選択（moveCards summonedBy が keyword と一致するとき）・手札回収時（timing:"onHandReturn"）だけ。
           // keyword 欄は「このキーワードを持つ」のラベルではない（hasKeyword 等のラベル判定から除外する）
           levels: null // オープン中のカードにレベルは無い
-          keyword: Keyword // どのキーワードでオープンされたときの節か
-          ownKeywordOnly?: true // 「自分の【フレンド】」＝キーワードの持ち主がこのカードの持ち主と同じときだけ
-          sameTeam?: true // 「同じチームの【フレンド】」＝発揮したスピリットとこのカードがチームを1つ以上共有するときだけ
       } & (
+          | ({
+                keyword: Keyword // どのキーワードでオープンされたときの節か
+                ownKeywordOnly?: true // 「自分の【フレンド】」＝キーワードの持ち主がこのカードの持ち主と同じときだけ
+                sameTeam?: true // 「同じチームの【フレンド】」＝発揮したスピリットとこのカードがチームを1つ以上共有するときだけ
+            } & (
+                | {
+                      timing: "immediate" // オープンした直後、キーワードの選択より先に解決（「ただちに」。Sバーストは activateBurstIgnoringCondition from:"revealed" で書く）
+                      action: EffectAction
+                  }
+                | {
+                      timing: "option" // キーワードの選択と同じ場面の選択肢（手札に加える／無償召喚／無償配置。条件を満たさなくても選べる）
+                      dest: "hand" | "summon" | "placeNexus"
+                      exhausted?: true // dest:"summon" 限定。疲労状態で召喚する（記載が無ければ回復状態）
+                  }
+                | {
+                      timing: "costAs" // キーワードの条件の判定でだけ、このカードのコストを cost として扱う
+                      cost: number
+                  }
+            ))
           | {
-                timing: "immediate" // オープンした直後、キーワードの選択より先に解決（「ただちに」。Sバーストは activateBurstIgnoringCondition from:"revealed" で書く）
-                action: EffectAction
+                sourceName: string // 特定カード名の効果でオープンされたときの節（BS38-002・006。Q6095・Q6105）
+                ownSourceOnly?: true // 「自分の[〜]の効果で」＝発生源の持ち主がこのカードの持ち主と同じときだけ
+                timing: "onHandReturn" // オープン時に召喚を宣言し、【砲撃】等で手札に加えるタイミングで無償召喚する
+                dest: "summon"
+                exhausted?: true // 疲労状態で召喚する（記載が無ければ回復状態）
             }
-          | {
-                timing: "option" // キーワードの選択と同じ場面の選択肢（手札に加える／無償召喚／無償配置。条件を満たさなくても選べる）
-                dest: "hand" | "summon" | "placeNexus"
-                exhausted?: true // dest:"summon" 限定。疲労状態で召喚する（記載が無ければ回復状態）
-            }
-          | {
-                timing: "costAs" // キーワードの条件の判定でだけ、このカードのコストを cost として扱う
-                cost: number
-            }
-      )
+      ))
     | {
           id: string
           kind: "reviveOnDestroy" // 破壊される代わりに場に留まる
@@ -600,9 +614,10 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "trashSummonOnNameSummoned" // トラッシュにあるこのカード自身の効果：持ち主のフィールドに nameIncludes を含むスピリットが召喚されたとき、無償召喚できる（任意。pay:"cost" なら通常コストを支払って召喚）
+          kind: "trashSummonOnNameSummoned" // トラッシュにあるこのカード自身の効果：持ち主のフィールドに name（完全一致）または nameIncludes を含むスピリットが召喚されたとき、無償召喚できる（任意。pay:"cost" なら通常コストを支払って召喚）
           // 【不死】と同じくトラッシュのカードが発生源なので effectSources では拾えず、fireSummonSequence が持ち主のトラッシュを走査する。維持コアはリザーブから払う
           levels: null
+          name?: string
           nameIncludes?: string
           family?: FamilyFilter // nameIncludes の代わりに、召喚されたスピリットの系統で見る（BS24-080アーマードハーレー「系統：「呪鬼」を持つ自分のスピリットが召喚されたとき」）
           pay?: "cost" // あれば通常の召喚コストを支払って召喚する（BS34-010 前鬼）

@@ -1450,6 +1450,15 @@ export function countEffectCounter(
         }
         return names.size
     }
+    if ("ownDistinctNameSpirits" in counter) {
+        const filter = counter.ownDistinctNameSpirits as unknown as ResolvedTargetFilter
+        const names = new Set<string>()
+        for (const s of fieldCandidates(state.players[owner], filter)) {
+            if (!matchesTarget(state, owner, s, filter, self?.instanceId)) continue
+            names.add(getCard(s.cardId).name)
+        }
+        return names.size
+    }
     if ("ownNameIncludes" in counter) {
         return countSpiritsWeighted(
             state,
@@ -1929,7 +1938,7 @@ export function resolveAction(
 export { isTriggerSuppressed, fireSummonTrigger, fireTrigger, fireCombinedAttackTrigger, battleOpponentConditionedOnBattleStartIds, applyBothSidesRedirectToCandidates, bothSidesPids, bothSidesRedirectKeepPid, notifySpiritCoresRemovedByOpponent, findMagicNegateSource, resolveMagic, applyMagicSideChoice, applyMagicRepeatChoice, applyMagicNegateChoice, declineMagicNegateChoice, revertOncePerTurn, revertDestroyGroupUsage } from "./triggers"
 export { applyJugekiCoreToVoid } from "./keywords/jugeki"
 export { fireBattleWonTriggers, fireStepTriggers, fireBpReachedTriggers, ensureBpSeen, battleBp } from "./stepTriggers"
-export { fireFieldEventTriggers, notifyHandGained, queueHandReduced, notifyNexusDeployed, fireNexusDeployed } from "./fieldEventTriggers"
+export { fireFieldEventTriggers, notifyHandGained, queueHandReduced, notifyHandDiscardedByEffect, notifyNexusDeployed, fireNexusDeployed } from "./fieldEventTriggers"
 
 // ---- スピリット／ネクサスの除去・ブレイヴ・復活（removal.ts・brave.ts・revive.ts へ分割）----
 // 呼び出し側を変えずに済むよう、ここから再エクスポートする

@@ -16,10 +16,11 @@ export function payBlockSpiritCoreTolls(state: GameState, pid: PlayerId, blocker
         const candidates = blockSpiritCoreCandidates(state, pid, blockerInstanceId, attackerPid, toll)
         if (candidates.length === 0) break
         if (state.interactiveTargets && candidates.length > 1) {
+            const coreLabel = toll.count !== undefined ? `コア${String(toll.count)}個` : "コアすべて"
             suspend(state, {
                 pid,
                 kind: "target",
-                prompt: tolls.length > 1 ? `ブロックのコストとしてコアすべてをトラッシュに置くスピリットを選んでください（${String(i + 1)}/${String(tolls.length)}体目）` : "ブロックのコストとしてコアすべてをトラッシュに置くスピリットを選んでください",
+                prompt: tolls.length > 1 ? `ブロックのコストとして${coreLabel}をトラッシュに置くスピリットを選んでください（${String(i + 1)}/${String(tolls.length)}体目）` : `ブロックのコストとして${coreLabel}をトラッシュに置くスピリットを選んでください`,
                 candidates: candidates.map((sp) => sp.instanceId),
                 optional: false,
                 action: { type: "noop" },
@@ -33,12 +34,14 @@ export function payBlockSpiritCoreTolls(state: GameState, pid: PlayerId, blocker
     return then()
 }
 
-// コア除去はアタッカー側の効果（相手によってコアを取り除かれた扱い。Q6066）。帰属は toll の発生源
-export function payBlockSpiritCoreToll(state: GameState, pid: PlayerId, sp: CardInstance, toll: { sourceInstanceId: string }): void {
+// コア除去はアタッカー側の効果（相手によってコアを取り除かれた扱い。Q6066・Q16810・Q16811）。帰属は toll の発生源
+export function payBlockSpiritCoreToll(state: GameState, pid: PlayerId, sp: CardInstance, toll: { sourceInstanceId: string; count?: number }): void {
     const attackerPid = opponentOf(pid)
     const source = findBattler(state.players[attackerPid], toll.sourceInstanceId)
-    log(state, `${state.players[pid].name}はブロックのため${getCard(sp.cardId).name}のコアすべてをトラッシュに置いた。`)
-    removeCoresToTrash(state, pid, sp, sp.cores, {
+    const amount = toll.count ?? sp.cores
+    const coreLabel = toll.count !== undefined ? `コア${String(toll.count)}個` : "コアすべて"
+    log(state, `${state.players[pid].name}はブロックのため${getCard(sp.cardId).name}の${coreLabel}をトラッシュに置いた。`)
+    removeCoresToTrash(state, pid, sp, amount, {
         kind: "effect",
         actorPid: attackerPid,
         sourceType: source !== undefined ? getCard(source.cardId).type : undefined,

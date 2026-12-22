@@ -147,6 +147,8 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
           ? false // バースト適用の直前に withBurstSummonSourceType が真偽に解決済み（ここに来たのは出来事の無い発動・誤用）
           : "burstActivatedVia" in cond
           ? false // バースト適用の直前に withBurstActivatedVia が真偽に解決済み（ここに来たのは起導でない発動・誤用）
+          : "burstActivatedFromHand" in cond
+          ? false // バースト適用の直前に withBurstActivatedFromHand が真偽に解決済み（ここに来たのは誤用）
           : "burstDestroyed" in cond
           ? false // バースト適用の直前に withBurstDestroyed が真偽に解決済み（ここに来たのは出来事の無い発動・誤用）
           : "burstColor" in cond

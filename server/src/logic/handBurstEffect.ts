@@ -31,6 +31,7 @@ export function resolveMagicBurstEffect(state: GameState, pid: PlayerId, cardId:
     // 最外のバーストは id を先に決めて resumeEffectId へ置き、burstFinish フレームへ載せて運ぶ
     const burstEffectId = state.currentEffectSource === undefined ? randomId() : undefined
     if (burstEffectId !== undefined) state.resumeEffectId = burstEffectId
+    const before = [...fieldInstanceIdsOf(state, pid)]
     resolveAction(state, pid, null, action, undefined, magicEffectiveColors(state, pid, card, true), card.type, undefined, undefined, cardId, undefined, true)
     continueBurstActivation(state, {
         kind: "burstFinish",
@@ -41,7 +42,7 @@ export function resolveMagicBurstEffect(state: GameState, pid: PlayerId, cardId:
         origin: { route: "handUse" },
         ...(entry.thenPay !== undefined && !blocked ? { thenPay: entry.thenPay } : {}),
         ...(burstEffectId !== undefined ? { burstEffectId } : {}),
-        before: [...fieldInstanceIdsOf(state, pid)],
+        before,
     })
 }
 

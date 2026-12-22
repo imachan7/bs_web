@@ -162,7 +162,7 @@ console.log(
     const p2Enemy = createInstance("BS01-053", s.turn, 2) // リーヴォルフ Lv1・BP2000（コア2）
     s.players.p2.field.spirits.push(p2Enemy)
 
-    resolveAction(s, "p1", bug, { type: "removeCores", side: "both", to: "trash", count: 1 })
+    resolveAction(s, "p1", bug, { type: "removeCores", from: ["spirit"], side: "both", to: "trash", count: 1 })
 
     assert(p1Ally.cores === 1, "p1側の実効BP最大スピリット（シェイロン）のコアが1個減る")
     assert(s.players.p1.trashCores === 1, "p1側のトラッシュコアが1個増える")
@@ -181,7 +181,7 @@ console.log(
     s2.players.p1.field.spirits.push(bug2)
     const p1Ally2 = createInstance("BS01-046", s2.turn, 2) // 幻龍シェイロン Lv1・BP4000（コア2）
     s2.players.p1.field.spirits.push(p1Ally2)
-    resolveAction(s2, "p1", bug2, { type: "removeCores", side: "both", to: "trash", count: 1 })
+    resolveAction(s2, "p1", bug2, { type: "removeCores", from: ["spirit"], side: "both", to: "trash", count: 1 })
     assert(p1Ally2.cores === 1, "p1側は処理される（シェイロンのコアが1個減る）")
     assert(s2.players.p1.trashCores === 1, "p1側のトラッシュコアが1個増える")
     assert(s2.players.p2.trashCores === 0, "p2側は対象がいなかったのでトラッシュコアは増えない")

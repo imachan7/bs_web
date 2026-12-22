@@ -111,7 +111,7 @@ console.log("=== D: 対話。エンドステップの別の誘発と並ぶと、
     assert(!s.players.p1.trashCards.includes(RETURN), "トラッシュからは消えている")
 }
 
-console.log("=== E: 追加のアタックステップとエンドステップで、エンドステップは1ターンに2回ある。各エンドステップで1枚ずつ戻る ===")
+console.log("=== E: 追加のアタックステップとエンドステップで、エンドステップは1ターンに2回ある。ターン1回制限により2回目は戻らず、次のターンで戻る ===")
 {
     const s = game("part963-E")
     assert(getCard(ARES).name === "火星神龍アレス・ドラグーン", "ARESは火星神龍アレス・ドラグーン（効果の発生源）")
@@ -129,8 +129,15 @@ console.log("=== E: 追加のアタックステップとエンドステップで
     assert(act(s, "p1", { type: "endTurn" }) === null, "2回目のターン終了が通る")
     assert(s.turnPlayer === "p2", "2回目のエンドステップの後にターンが p2 へ移る")
     const handAfter2 = s.players.p1.hand.filter((id) => id === RETURN).length
-    assert(handAfter2 - handBefore === 2, `2回目のエンドステップでもう1枚戻り、手札は計2枚増える（${handAfter2 - handBefore}枚）`)
-    assert(s.players.p1.trashCards.filter((id) => id === RETURN).length === 0, "2回目の後、トラッシュは0枚")
+    assert(handAfter2 - handBefore === 1, `2回目のエンドステップでは戻らず手札は計1枚増（${handAfter2 - handBefore}枚）`)
+    assert(s.players.p1.trashCards.filter((id) => id === RETURN).length === 1, "2回目の後、トラッシュに1枚残る")
+
+    assert(act(s, "p2", { type: "endTurn" }) === null, "p2 のターンを終了して p1 の次のターンへ")
+    assert(s.turnPlayer === "p1", "p1 の次のターンになる")
+    assert(act(s, "p1", { type: "endTurn" }) === null, "次のターンのエンドステップを実行")
+    const handAfterNext = s.players.p1.hand.filter((id) => id === RETURN).length
+    assert(handAfterNext - handBefore === 2, `次のターンのエンドステップで残り1枚が戻る（${handAfterNext - handBefore}枚）`)
+    assert(s.players.p1.trashCards.filter((id) => id === RETURN).length === 0, "次のターンの後、トラッシュは0枚")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part963）")

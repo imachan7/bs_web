@@ -9,10 +9,11 @@ export interface FilterSummaryInput {
     keywords: number
     families: number
     notes: number
+    favorites: number
 }
 
 export function activeChipCount(s: FilterSummaryInput): number {
-    return s.colors + s.types + s.costs + s.flags + s.series + s.keywords + s.families + s.notes
+    return s.colors + s.types + s.costs + s.flags + s.series + s.keywords + s.families + s.notes + s.favorites
 }
 
 export function hasActiveFilter(s: FilterSummaryInput): boolean {

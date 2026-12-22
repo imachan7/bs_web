@@ -158,7 +158,8 @@ console.log("=== 4. handUsageOptions：神速（BS01-053 リーヴォルフ） =
 
     // 自分のメインステップでは通常召喚可、相手メインステップでは不可
     const ownMain = handUsageOptions(s, "p1", 0).filter((o) => o.usable || o.usableField)
-    assert(ownMain.length === 1 && ownMain[0]?.kind === "summon" && ownMain[0].action.type === "summon", "メインで神速スピリット召喚可")
+    // メインでは通常召喚と「神速で召喚する（リザーブから払う）」の2項目（#1756）
+    assert(ownMain.length === 2 && ownMain.every((o) => o.kind === "summon"), "メインで神速スピリット召喚可（通常＋神速の2項目）")
     assert(handUsageOptions(s, "p2", 0).every((o) => o.denial !== null), "相手メインステップでは神速スピリット不可")
 
     // バトル中フラッシュ：リザーブ十分なら神速召喚可（summon）
@@ -204,8 +205,8 @@ console.log("=== 5. handUsageOptions：烈神速（BS16-X03 烈の覇王セイ�
     s.players.p2.trashCores = 5
     const optsReady = handUsageOptions(s, "p2", 0).filter((o) => o.usable)
     assert(
-        optsReady.length === 1 && optsReady[0]?.kind === "summon" && optsReady[0].action.type === "resshinsokuSummon",
-        "トラッシュコア5個以上で烈神速（resshinsokuSummon）が usable",
+        optsReady.length === 1 && optsReady[0]?.kind === "summon" && optsReady[0].action.type === "summon" && optsReady[0].mode.kind === "resshinsoku",
+        "トラッシュコア5個以上で烈神速（mode:resshinsoku）が usable",
     )
     const err = handleAction(s, "p2", optsReady[0]!.action)
     assert(err === null, `烈神速召喚が成功する (err=${err})`)

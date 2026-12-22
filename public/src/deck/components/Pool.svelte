@@ -1,6 +1,7 @@
 <script lang="ts">
     import { cardStore } from "../state/cards.svelte"
     import { filters, visibleCards } from "../state/filters.svelte"
+    import { favoriteCardCount } from "../state/favorites.svelte"
     import { groupPoolCards } from "../logic/poolGroup"
     import Filters from "./Filters.svelte"
     import PoolTile from "./PoolTile.svelte"
@@ -36,6 +37,12 @@
     {:else if !cardStore.loaded}
         <p>読み込み中</p>
     {:else}
+        {#if visible.length === 0}
+            <p class="empty">
+                条件に合うカードがありません
+                {#if filters.favoriteOnly && filters.favoriteList !== "" && favoriteCardCount() === 0}<br />お気に入りはまだありません。カードの☆でリストに入れられます{/if}
+            </p>
+        {/if}
         <div class="body {mode}">
             {#if grouped}
                 {#each grouped as group (group.key)}
@@ -73,6 +80,7 @@
     .pool { display: flex; flex-direction: column; min-height: 0; height: 100%; }
     .pool > :global(.filters) { margin: 8px; }
     .body { overflow-y: auto; padding: 8px; flex: 1; }
+    .empty { padding: 16px 12px; color: #b8bdd4; font-size: 13px; line-height: 1.7; }
     /* タイルが overflow: hidden なので、行の高さを中身に固定しないと枠の高さに合わせて行が潰れ、タイルが重なる */
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); grid-auto-rows: max-content; gap: 8px; align-content: start; }
     @media (min-width: 900px) {

@@ -191,7 +191,7 @@ console.log("=== 3. BS36-XX01 白の起源龍メトロポリスタ（magicNegate
     const lifeBefore = s.players.p2.life
 
     // p2 のライフを減らして p2 のバーストを発動させる
-    resolveAction(s, "p1", null, { type: "lifeCrush", count: 1 })
+    resolveAction(s, "p1", null, { type: "lifeCrush", count: 1, dest: "reserve" })
     assert(s.pendingChoice?.burstActivate?.cardId === "SD06-016", "p2 のバースト発動確認が出る")
     handleAction(s, "p2", { type: "resolveChoice", option: "発動する" })
     assert(s.pendingChoice?.burstNegate?.magicNegateSourceId === metro.instanceId, "メトロポリスタのバースト無効化確認が出る")

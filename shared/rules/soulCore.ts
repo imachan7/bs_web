@@ -36,7 +36,7 @@ export function selfHasSoulCore(board: Board, inst: CardInstance | null | undefi
 }
 
 // 自分／相手の[ソウルコア]が指定の場所にあるか（部品 E）。
-// zone:"field" はスピリット・アルティメット・ネクサスの上（ポインタの instance）、"life" はライフ（【封印中】）
+// zone:"field" はスピリット・アルティメット・ネクサスの上（ポインタの instance）、"life" はライフ（【封印中】）、"removed" はゲームから除外（F9）
 export function soulCoreInZone(
     board: Board,
     pid: PlayerId,
@@ -65,6 +65,7 @@ export function soulCoreInZone(
         case "reserve":
         case "trash":
         case "life":
+        case "removed":
             return soul.zone === spec.zone
         default: {
             const _exhaustive: never = spec.zone

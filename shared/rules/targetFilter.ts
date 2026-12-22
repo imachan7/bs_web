@@ -14,9 +14,11 @@ import { card } from "../cardDb"
 import { effectiveBp } from "./bp"
 import { instanceHasSoulCore } from "./soulCore"
 import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, trashCardEffectsDisabled } from "./constraints"
-import { familiesSuppressed, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel } from "./keywordState"
+import { isImajinBrave } from "./imajin"
+import { familiesSuppressed, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, spiritHasKeywordNameContaining } from "./keywordState"
 import { bravesOf, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
 import { instanceSymbolCount, reductionColorCount } from "./symbols"
+import { headingRewritesOn } from "./effectHeading"
 
 // ---- 対象選択の絞り込み（TargetFilter） ----
 
@@ -31,10 +33,23 @@ import { instanceSymbolCount, reductionColorCount } from "./symbols"
 // 装甲・免疫・untargetable の判定はここには含まない（対象の「絞り込み」ではなく
 // 「そもそも対象に取れるか」の判定であり、pickEnemyCandidates 側の責務）
 // kinds の省略時は spirit だけ。判定は置き場でなくカードの種別で行う（ネクサスなどスピリット以外は spirit の側に入る）
+// anyOf があるときは子の中の kinds も見る（#1771。子の省略時は spirit。
+// トップレベルに kinds があればそれと子の和集合の共通部分＝matchesTarget の
+// 「トップの種別ゲート＋どれか1つの子に合う」と同じ読み）
 // alsoKinds（targetKindsGrant）は pid 側の候補にだけ足す。pid を渡さない呼び出しは足さない
-type KindsFilter = { kinds?: ("spirit" | "ultimate")[]; alsoKinds?: { pid: PlayerId; kinds: ("spirit" | "ultimate")[] } }
+export type KindsFilter = {
+    kinds?: ("spirit" | "ultimate")[]
+    anyOf?: KindsFilter[]
+    alsoKinds?: { pid: PlayerId; kinds: ("spirit" | "ultimate")[] }
+}
 export function filterKinds(filter: KindsFilter | undefined, pid?: PlayerId): ("spirit" | "ultimate")[] {
-    const base = filter?.kinds ?? ["spirit"]
+    let base: ("spirit" | "ultimate")[]
+    if (filter?.anyOf !== undefined) {
+        const sub = [...new Set(filter.anyOf.flatMap((f) => filterKinds(f)))]
+        base = filter.kinds === undefined ? sub : filter.kinds.filter((k) => sub.includes(k))
+    } else {
+        base = filter?.kinds ?? ["spirit"]
+    }
     return pid !== undefined && filter?.alsoKinds?.pid === pid ? [...new Set([...base, ...filter.alsoKinds.kinds])] : base
 }
 
@@ -163,6 +178,7 @@ export function matchesTarget(
     // 合体中のブレイヴは field.combinedBraves にいて field.spirits の走査に入らないので、
     // ここへ来る時点で「スピリット状態」だが、braveCombined でも二重に確かめておく
     if (filter.braveInSpiritState === true && !(card(inst.cardId).type === "brave" && !instIsCombined(inst))) return false
+    if (filter.imajinOnly === true && !isImajinBrave(inst.cardId)) return false
     if (filter.hasSpiritSoul === true && !card(inst.cardId).effect.includes("【スピリットソウル：")) return false
     // keyword（参照判定）: ラベルキーワード（LABELED_KEYWORDS＝【増幅】/【水流】/【地鳴】/【操霊】）は
     // spiritHasLabeledKeyword で判定する（Lv2書きの【地鳴】はLv1では「持たない」＝Lv条件を尊重。
@@ -172,6 +188,7 @@ export function matchesTarget(
         const wanted = Array.isArray(filter.keyword) ? filter.keyword : [filter.keyword]
         if (!wanted.some((k) => spiritHasKeywordOrLabel(board, ownerPid, inst, k))) return false
     }
+    if (filter.keywordNameContains !== undefined && !spiritHasKeywordNameContaining(board, ownerPid, inst, filter.keywordNameContains)) return false
     // 配列の keyword との組み合わせは不一致扱い
     if (filter.keywordCount !== undefined && (typeof filter.keyword !== "string" || staticKeywordCount(inst, filter.keyword) !== filter.keywordCount)) return false
     // keyword の否定（BS07剣王獣ビャク・ガロウLv2＝【転召】を持たない相手）
@@ -256,8 +273,15 @@ export function matchesTarget(
     if (filter.inBattle && board.battle?.attackerInstanceId !== inst.instanceId && !battleBlockerIds(board.battle).includes(inst.instanceId)) return false
     // 指定トリガーの誘発効果を静的に持つものだけ（BS08プテラディア捕獲部隊：『召喚時』効果持ち）
     if (filter.bunshin && inst.bunshinOf === undefined) return false
-    if (filter.hasTrigger !== undefined && !instHasTriggerEffect(inst, filter.hasTrigger)) return false
-    if (filter.notHasTrigger !== undefined && instHasTriggerEffect(inst, filter.notHasTrigger)) return false
+    // 『召喚時』が『アタック時』に変更されているスピリットは召喚時効果を持たない扱いで、
+    // その効果は『アタック時』効果として数える（SD36-004。Q19758）
+    const summonToAttack = (filter.hasTrigger !== undefined || filter.notHasTrigger !== undefined) && headingRewritesOn(board, ownerPid, inst).summonToAttack
+    const hasTrigger = (trigger: NonNullable<typeof filter.hasTrigger>): boolean =>
+        trigger === "onSummon" && summonToAttack
+            ? false
+            : instHasTriggerEffect(inst, trigger) || (trigger === "onAttack" && summonToAttack && instHasTriggerEffect(inst, "onSummon"))
+    if (filter.hasTrigger !== undefined && !hasTrigger(filter.hasTrigger)) return false
+    if (filter.notHasTrigger !== undefined && hasTrigger(filter.notHasTrigger)) return false
     // self の実効BPより低い（同じBPは含まない）。self が場に無ければ対象なし（BS26-008）
     if (filter.lowerBpThanSelf) {
         const self = selfInstanceId === undefined ? undefined : findOnBoardWithPid(board, selfInstanceId)
@@ -349,11 +373,11 @@ export function cardNameIs(inst: CardInstance, name: string): boolean {
 // kind:"trashNameAs"（トラッシュにある間だけ別名としても扱う。BS10-056蒼天大聖モンゴクウ）を持つカードは
 // その名前でも一致する。トラッシュのカード名を照合する呼び出し側はすべてこれを通すこと
 // （直接 getCard(cardId).name.includes(...) を書くと trashNameAs が無言ですり抜ける）
-export function trashCardNameMatches(cardId: string, needle: string, board?: Board): boolean {
+export function trashCardNameMatches(cardId: string, needle: string, board?: Board, exact?: boolean): boolean {
     const c = card(cardId)
-    if (c.name.includes(needle)) return true
+    if (exact ? c.name === needle : c.name.includes(needle)) return true
     if (board !== undefined && trashCardEffectsDisabled(board, cardId)) return false
-    const found = c.effects.find((e) => e.kind === "trashNameAs" && e.name.includes(needle))
+    const found = c.effects.find((e) => e.kind === "trashNameAs" && (exact ? e.name === needle : e.name.includes(needle)))
     if (found) noteCoverage(found, "trashNameAs")
     if (found !== undefined) return true
     // F32（BSC19-014-1）：このスピリット/スピリットカード自身の名前扱いはトラッシュでも効く。

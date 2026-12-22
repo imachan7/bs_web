@@ -15,6 +15,7 @@ import { entryActive } from "./rules/effectStop"
 import { hostsForWhileCombined } from "./rules/imajin"
 import { flashSummonCostAs, isFlashFreeSummon } from "./rules/flashSummon"
 import { checkAuraCondition } from "./rules/bp"
+import { matchesPick } from "./rules/cardPick"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon } from "./rules/summonSuppression"
 import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel } from "./rules"
@@ -55,6 +56,9 @@ function countCostModCounter(board: Board, pid: PlayerId, counter: EffectCounter
         if ("ownNameIncludes" in counter) {
             return board.players[pid].field.spirits.filter((s) => cardNameContains(s, counter.ownNameIncludes)).length
         }
+        if ("ownTegamotoCards" in counter) {
+            return board.players[pid].tegamoto.filter((id) => matchesPick(id, counter.ownTegamotoCards, undefined, undefined, board, pid)).length
+        }
     }
     return 0
 }
@@ -90,6 +94,7 @@ function costModSum(
         if (effect.cardType !== undefined && !matchesType([effect.cardType])) return 0
         if (effect.cardTypes !== undefined && !matchesType(effect.cardTypes)) return 0
         if (effect.costIn !== undefined && !effect.costIn.includes(cardData.cost)) return 0
+        if (effect.minOriginalCost !== undefined && cardData.cost < effect.minOriginalCost) return 0
         // side:"opponent"：発生源の持ち主（pid）から見て相手（usingPid !== pid）のカードのみ
         if (effect.side === "opponent" && usingPid === pid) return 0
         if (effect.side === "own" && usingPid !== pid) return 0
@@ -928,6 +933,23 @@ export function soulCorePaymentChoosable(cardData: CardData, cost: number): bool
         return record.paidWithSoulCore === true || Object.values(record).some(refs)
     }
     return refs(cardData.effects)
+}
+
+// 召喚時効果がリザーブの[ソウルコア]を動かすか（【封印】『召喚時』BS36-X02・BS37-X05）。
+// 自動支払いの維持コアへの優先配置（SOULCORE.md §2）が先にリザーブから持ち去ると
+// 効果が不発になるため、自動配置を止めて置くかどうかを選べる形にする判定（#1731）
+export function onSummonMovesReserveSoulCore(cardData: CardData): boolean {
+    const moves = (value: unknown): boolean => {
+        if (Array.isArray(value)) return value.some(moves)
+        if (value === null || typeof value !== "object") return false
+        const record = value as Record<string, unknown>
+        if (record.type === "moveSoulCore") {
+            const from = record.from
+            if (from === "reserve" || (Array.isArray(from) && from.includes("reserve"))) return true
+        }
+        return Object.values(record).some(moves)
+    }
+    return cardData.effects.some((effect) => effect.kind === "triggered" && effect.trigger === "onSummon" && moves(effect.action))
 }
 
 function inPhaseTurn(board: Board, pid: PlayerId, t: { phase: string; turn: "own" | "opponent" | "both" }): boolean {

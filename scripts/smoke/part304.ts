@@ -268,7 +268,7 @@ console.log("=== 器AN：BS13-027Lv2「相手のスピリットの効果では�
     s.phase = "attack"
 
     // 相手のスピリットの効果でライフを減らそうとする（lifeCrush、srcType:"spirit"）
-    resolveAction(s, "p2", null, { type: "lifeCrush", count: 1 }, undefined, undefined, "spirit")
+    resolveAction(s, "p2", null, { type: "lifeCrush", dest: "reserve", count: 1 }, undefined, undefined, "spirit")
 
     assert(s.players.p1.life === lifeBefore, "相手のスピリットの効果ではライフが減らない")
 }

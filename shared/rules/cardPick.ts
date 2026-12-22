@@ -55,7 +55,10 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     const c = card(id)
     if (pick.differentNameFromSelf === true && selfCardId !== undefined && c.name === card(selfCardId).name) return false
     if (pick.nameExcludes !== undefined && c.name === pick.nameExcludes) return false
-    if (pick.name !== undefined && c.name !== pick.name) return false
+    if (pick.name !== undefined) {
+        const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id) : []
+        if (c.name !== pick.name && !granted.includes(pick.name)) return false
+    }
     if (pick.cardType !== undefined) {
         const wanted = Array.isArray(pick.cardType) ? pick.cardType : [pick.cardType]
         if (!wanted.includes(c.type)) {
@@ -80,7 +83,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.hasTrigger !== undefined && !c.effects.some((e) => e.kind === "triggered" && e.trigger === pick.hasTrigger)) return false
     if (pick.hasSpiritSoul === true && !c.effect.includes("【スピリットソウル：")) return false
     if (pick.keyword !== undefined && !hasKeyword(id, pick.keyword)) return false
-    if (pick.keywordExclude !== undefined && c.effects.some((e) => e.kind !== "openedBy" && e.kind !== "keywordRevealCostAs" && (e as { keyword?: Keyword }).keyword === pick.keywordExclude)) return false
+    if (pick.keywordExclude !== undefined && c.effects.some((e) => e.kind !== "openedBy" && e.kind !== "keywordRevealCostAs" && e.kind !== "keywordRevealCostMod" && (e as { keyword?: Keyword }).keyword === pick.keywordExclude)) return false
     if (pick.hasEx === true && c.symbolEx !== true) return false
     if (pick.nameIncludes !== undefined) {
         const needles = Array.isArray(pick.nameIncludes) ? pick.nameIncludes : [pick.nameIncludes]

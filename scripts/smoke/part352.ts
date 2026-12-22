@@ -63,7 +63,7 @@ console.log("=== 1. payAssistByExhaust：疲労させて2コスト肩代わり�
     const helper = put(s, "p1", NOUZEN, 1)
     s.players.p1.reserve = 1 // 置くコア（Lv1維持コア1個）ぶんだけは要る。肩代わりは召喚コスト側だけ
     s.players.p1.hand[0] = SOKU_SPIRIT
-    const err = handleAction(s, "p1", { type: "summon", handIndex: 0, shinsokuAssistInstanceIds: [helper.instanceId] })
+    const err = handleAction(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0, shinsokuAssistInstanceIds: [helper.instanceId] })
     assert(err === null, `shinsokuAssistで神速召喚が通る（実際: ${String(err)}）`)
     assert(helper.isRested === true, "肩代わりに使ったノウゼンサーバルは疲労する")
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === SOKU_SPIRIT), "リーヴォルフが場に出ている")
@@ -79,7 +79,7 @@ console.log("=== 2. payAssistByExhaust：すでに疲労しているノウゼン
     const helper = put(s, "p1", NOUZEN, 1)
     helper.isRested = true
     s.players.p1.hand[0] = SOKU_SPIRIT
-    const err = handleAction(s, "p1", { type: "summon", handIndex: 0, shinsokuAssistInstanceIds: [helper.instanceId] })
+    const err = handleAction(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0, shinsokuAssistInstanceIds: [helper.instanceId] })
     assert(err !== null, `疲労済みは指定できずエラーになる（実際: ${String(err)}）`)
 }
 
@@ -95,7 +95,7 @@ console.log("=== 3. 誓いの桃園Lv1（sokuPaySourceGrant再利用）：フィ
     const fieldSource = put(s, "p1", VANILLA, 3)
     s.players.p1.hand[0] = SOKU_SPIRIT
     const err = handleAction(s, "p1", {
-        type: "summon",
+        type: "summon", mode: { kind: "soku" },
         handIndex: 0,
         paySources: [{ instanceId: fieldSource.instanceId, count: 2 }],
     })

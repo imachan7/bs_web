@@ -1,0 +1,804 @@
+[
+  {
+    "cardId": "BS39-030",
+    "name": "勝利の戦姫シグルドリーヴァ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から7枚オープンできる。\nその中の[己械王ブライオン]と、系統：「異魔神」を持つブレイヴカードすべてをオープンして手元に置く。\n残ったカードは破棄する。\nLv2･Lv3『相手のアタックステップ』\n相手のスピリット/アルティメットがアタックしたとき、系統：「機人」を持つ自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "BS39-030-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 7
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "tegamoto",
+              "pick": {
+                "anyOf": [
+                  {
+                    "name": "己械王ブライオン"
+                  },
+                  {
+                    "cardType": "brave",
+                    "family": "異魔神"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS39-030-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "subjectSide": "opponent",
+        "selfMode": "source",
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "family": "機人"
+          }
+        }
+      },
+      {
+        "id": "BS39-030-e3",
+        "kind": "fieldEvent",
+        "event": "opponentUltimateAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "selfMode": "source",
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "family": "機人"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-072",
+    "name": "スクランブルブースター",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\nこのバトルの間、自分のスピリット/アルティメット1体は疲労状態でブロックできる。\nそのスピリット/アルティメットがBPを比べ相手のスピリット/アルティメットだけを破壊したとき、自分はデッキから2枚ドローする。",
+    "effects": [
+      {
+        "id": "BS39-072-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "duration": "battle",
+          "side": "own",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "content": [
+            {
+              "type": "canBlockWhileRested"
+            },
+            {
+              "type": "grantTrigger",
+              "trigger": "onBattleWin",
+              "action": {
+                "type": "draw",
+                "count": 2
+              },
+              "targetFilter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV011",
+    "name": "セイルフィッシュ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "空魚"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のメインステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットすべては、相手のブレイヴの効果を受けない。\nLv2\nこのスピリットは、相手のスピリット/アルティメットの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS39-RV011-e1",
+        "kind": "braveImmuneGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAll",
+        "scope": "all",
+        "filter": {
+          "family": [
+            "神皇",
+            "十冠"
+          ]
+        },
+        "phase": "main",
+        "turn": "opponent"
+      },
+      {
+        "id": "BS39-RV011-e2",
+        "kind": "constraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "ultimate"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV012",
+    "name": "ドルフィング",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "空魚"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ開始時』\n相手の合体スピリット/合体アルティメット1体を指定できる。\nこのターンの間、指定されたスピリット/アルティメットはアタックできない。\nLv2【超装甲：緑/白】\nこのスピリットは、相手の緑/白のスピリット/アルティメット/ネクサス/マジックの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS39-RV012-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "opponent",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "count": 1,
+          "filter": {
+            "combined": true,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "content": [
+            {
+              "type": "cantAttack"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS39-RV012-e2",
+        "kind": "keyword",
+        "keyword": "superArmor",
+        "levels": [
+          2
+        ],
+        "colors": [
+          "green",
+          "white"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV041",
+    "name": "バキュームシンボル",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【トリガーカウンター】\n手札にあるこのマジックカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■ヒットしたカードが白のカードならガードとする。\nフラッシュ：\nシンボル1つを指定する。\nこのターンの間、相手のスピリット/アルティメットすべては指定したシンボル1つを失う。\nこの効果は、『自分のターン』で使えない。",
+    "effects": [
+      {
+        "id": "BS39-RV041-e1",
+        "kind": "magic",
+        "keyword": "triggerCounter",
+        "timing": "triggerCounter",
+        "guardIfHitCard": {
+          "color": "white"
+        },
+        "action": {
+          "type": "sequence",
+          "actions": []
+        }
+      },
+      {
+        "id": "BS39-RV041-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "ownTurnForbidden": true,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "opponent",
+          "all": true,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "content": [
+            {
+              "type": "symbolLoss",
+              "anySymbol": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RVX04",
+    "name": "宝瓶神機アクア・エリシオン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "神皇",
+      "光導",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 16000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手のリフレッシュステップ』\n相手の合体していないスピリット/アルティメットすべてと、相手のネクサスすべては回復できない。\n【合体中】Lv2･Lv3\n系統：「神皇」を持つ自分のスピリットすべてに“【超装甲：赤/紫/緑/青】このスピリットは、赤/紫/緑/青の相手のスピリット/アルティメット/ネクサス/マジックの効果を受けない”を与える。\nLv3\n相手のアルティメットすべては回復できない。",
+    "effects": [
+      {
+        "id": "BS39-RVX04-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "refresh",
+        "turn": "opponent",
+        "constraint": {
+          "type": "cantRefresh",
+          "side": "opponent",
+          "target": {
+            "combined": false,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS39-RVX04-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "refresh",
+        "turn": "opponent",
+        "constraint": {
+          "type": "cantRefresh",
+          "side": "opponent",
+          "cardType": "nexus"
+        }
+      },
+      {
+        "id": "BS39-RVX04-e3",
+        "kind": "keywordGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "target": "ownAll",
+        "familyFilter": "神皇",
+        "keyword": "superArmor",
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "blue"
+        ]
+      },
+      {
+        "id": "BS39-RVX04-e4",
+        "kind": "globalConstraint",
+        "levels": [
+          3
+        ],
+        "constraint": {
+          "type": "cantRefresh",
+          "side": "opponent",
+          "target": {
+            "kinds": [
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV015",
+    "name": "星馬コルット",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "戯狩"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの破壊時』\n相手の合体しているブレイヴすべてを手札に戻す。\nLv1･Lv2\n回復状態のこのスピリットは、相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS39-RV015-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "target": "opponentBrave",
+          "all": true,
+          "hostKinds": [
+            "spirit",
+            "ultimate"
+          ]
+        }
+      },
+      {
+        "id": "BS39-RV015-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "selfRested": false
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RV016",
+    "name": "星鳥クージャ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "戯狩"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n系統：「十冠」を持つ自分のスピリットすべては、相手の効果で破壊されたとき、疲労状態でフィールドに残ることができる。\nLv3\n系統：「十冠」を持つ自分のスピリットが相手によって破壊されたとき、自分はデッキから1枚ドローし、ボイドからコア1個を自分のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS39-RV016-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "filter": {
+          "family": "十冠"
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "revived": {
+          "rested": true
+        },
+        "optional": true
+      },
+      {
+        "id": "BS39-RV016-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          3
+        ],
+        "subjectFilter": {
+          "family": "十冠"
+        },
+        "byOpponentOnly": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "reserve",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS39-RVX05",
+    "name": "戦神乙女ヴィエルジェ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "神皇",
+      "光導",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のライフが5以下のとき、ボイドからコア1個を自分のライフに置き、相手のスピリット1体を手札に戻す。\nLv1･Lv2･Lv3『相手のアタックステップ』\nコスト2/3/5/7/11/13の相手のスピリット/アルティメットはアタックできない。\nLv2･Lv3\n系統：「神皇」/「楽族」を持つ自分のスピリットすべては、相手によって破壊されたとき手札に戻る。",
+    "effects": [
+      {
+        "id": "BS39-RVX05-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "ownLifeAtMost": 5
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "life",
+              "count": 1
+            },
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS39-RVX05-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "constraint": {
+          "type": "opponentCantAttackByCost",
+          "costs": [
+            2,
+            3,
+            5,
+            7,
+            11,
+            13
+          ],
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        }
+      },
+      {
+        "id": "BS39-RVX05-e3",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "filter": {
+          "family": [
+            "神皇",
+            "楽族"
+          ]
+        },
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "toHand": true
+        }
+      }
+    ]
+  }
+]

@@ -72,7 +72,7 @@ export type EventBurstCheck = {
     subject?: { pid: PlayerId; cardId?: string }
     colors?: Color[]
     targetInstanceId?: string
-    info?: { summonSourceType?: CardType; count?: number; byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: BurstDestroyedMember[]; lifeLossByNoOwnBurst?: boolean; destroyBurstForbiddenBy?: PlayerId; burstForbiddenFor?: PlayerId; destroyedCardIds?: string[] } // vanishedByOpponentEffect＝この出来事に相手による消滅が含まれる（alsoOnVanishByOpponent のバーストだけが読む。BSC15-005）
+    info?: { summonSourceType?: CardType; count?: number; byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: BurstDestroyedMember[]; lifeLossByNoOwnBurst?: boolean; destroyBurstForbiddenBy?: PlayerId; burstForbiddenFor?: PlayerId; destroyedCardIds?: string[]; summonedInstanceId?: string; summonedByEffectId?: string } // vanishedByOpponentEffect＝この出来事に相手による消滅が含まれる（alsoOnVanishByOpponent のバーストだけが読む。BSC15-005）
     // 確認を後回しにしたとき、条件を満たした時点でセットされていたカード（null＝セットなし）。確認の時点で違えば発動しない
     // （条件の後にセットしたバーストは、その条件では発動できない。BURST.md §1.4）
     setCardId?: string | null
@@ -89,7 +89,7 @@ export type BurstOrigin = "set" | "uHand" | "hand" | "trash" | "revealed" // uHa
 // burstFinish フレームの経路。宣言の適用（uHand・trash はスロットに触れない）と直接発動（エリア経由で後始末する）と
 // 手札のバースト効果の発揮（発動ではない）で後始末が違うので、経路ごとに出どころを持つ
 export type BurstFinishOrigin =
-    | { route: "declared"; origin: "set" | "uHand" | "trash" }
+    | { route: "declared"; origin: "set" | "uHand" | "hand" | "trash" }
     | { route: "direct"; origin: BurstOrigin }
     | { route: "handUse" }
 
@@ -99,7 +99,8 @@ export type DeclaredBurst = {
     pid: PlayerId
     cardId: string
     event: FieldEvent // 一致したバースト効果の event
-    origin: "set" | "uHand" | "trash" // uHand＝【Uハンド】で手札から、trash＝破棄されたセット中のバースト（BS28・BS34-054-3）。どちらも適用・後始末はスロットを見ない
+    origin: "set" | "uHand" | "hand" | "trash" // uHand＝【Uハンド】で手札から、hand＝条件無視の遅延発動で手札から（BS38-X06）、trash＝破棄されたセット中のバースト（BS28・BS34-054-3）。いずれも適用・後始末はスロットを見ない
+    ignoreCondition?: true // 条件無視で宣言したバースト（BS38-X06。適用時に出来事の情報を読まない）
     cardOwnerPid?: PlayerId // 発動者（pid）とカードの持ち主が異なる場合の持ち主（BS34-054-3）。省略時は pid
     stayInTrash?: true // 発動したカードをトラッシュから移動させない（自己移動・thenPay・手札戻しを抑止。Q5714・Q5716・Q5717）
     targetInstanceId?: string
@@ -113,6 +114,13 @@ export type DeclaredBurst = {
     eventCount?: number // opponentHandAdded：増えた枚数。適用の直前に placeCores.countCounter:"burstEventCount" の count へ置き換える
     destroyedBp?: number // 破壊後バーストの出来事で破壊されたスピリットの BP（同時破壊は最大値）。destroyedMinBp を適用時に見るため値で運ぶ
     summonSourceType?: CardType // opponentSummonEffectResolved：発揮されていた『召喚時』効果の発生源の種別（BSC17-006-2。適用の直前に if 条件へ解決する。F6）
+    summonedInstanceIds?: string[] // opponentEffectSummoned：その効果で召喚されたスピリット/ブレイヴの個体ID（BS39-009。適用の直前に filter.eventTargets へ束縛する）
+    summonedByEffectId?: string // opponentEffectSummoned：同じ効果の解決で複数体召喚された分だけを summonedInstanceIds へ合流させるための effectId（派生召喚は別 effectId なので混ざらない。Q6224）
+    alsoOnSource?: {
+        addedEvent: "ownLifeDamaged" | "ownSpiritDestroyedOrVanishByOpponent" | "opponentAttacked"
+        recheckOnApply?: true
+        lifeAs?: { name: string; life: number }
+    } // ownSetBurstAlsoOn で追加された条件により宣言したときの情報（解決直前の生存再検証・lifeAs に使用。BS38-CP06）
 }
 
 // 効果コストの支払い待ちを断ったとき（#1118：払う欄の「やめる」＝発動しない）の後始末。
@@ -622,6 +630,7 @@ export interface PendingChoice {
         // 「【神速】でコストを支払わずに召喚できる」（kind:"sokuFreeSummon"）の使用時確認。
         // **action は解決しない**（答えを持って doSummon をやり直す。magicFreeChoice と同じ形）
         handIndex: number
+        mode?: import("../../../shared/rules/summonMode").SummonMode
         fromTegamoto?: true // 手元のカードの召喚：handIndex は手元の添字。答えが来るまでカードは手元に置いたまま
         level?: number
         cores?: number
@@ -642,7 +651,7 @@ export interface PendingChoice {
         burstPid: PlayerId
         cardId: string
         magicNegateSourceId?: string // magicNegate(alsoBurst:true) の確認待ちのときだけ発生源 instanceId を持つ（BS36-XX01）
-        resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; origin: BurstOrigin; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true; treatOwnLifeAs?: number; burstTrackId?: string }
+        resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; origin: BurstOrigin; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true; treatOwnLifeAs?: number; burstTrackId?: string } | { kind: "declare"; record: DeclaredBurst }
     }
     burstNegateChecked?: true
     burstThenPay?: {

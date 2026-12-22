@@ -77,8 +77,8 @@ export function payAssistCandidates(
     board: Board,
     pid: PlayerId,
     summoning: { cardId: string; flash: boolean },
-): { instanceId: string; discount: number; oncePerTurn: boolean; byRule?: true; exactPerCost?: true; byGrant?: true }[] {
-    const result: { instanceId: string; discount: number; oncePerTurn: boolean; byRule?: true; exactPerCost?: true; byGrant?: true }[] = []
+): { instanceId: string; discount: number; oncePerTurn: boolean; onceScope?: "name"; effectId?: string; byRule?: true; exactPerCost?: true; byGrant?: true }[] {
+    const result: { instanceId: string; discount: number; oncePerTurn: boolean; onceScope?: "name"; effectId?: string; byRule?: true; exactPerCost?: true; byGrant?: true }[] = []
     const player = board.players[pid]
     const summoned = card(summoning.cardId)
     const nexusExhaustable = canExhaustNexus(board, pid)
@@ -129,11 +129,22 @@ export function payAssistCandidates(
                 const names = Array.isArray(effect.summonedNameIncludes) ? effect.summonedNameIncludes : [effect.summonedNameIncludes]
                 if (!names.some((n) => summoned.name.includes(n))) continue
             }
-            if (effect.oncePerTurn && used.includes(inst.instanceId)) continue
+            if (effect.oncePerTurn) {
+                const usedOnce =
+                    effect.onceScope === "name"
+                        ? player.onceByNameUsed?.[card(inst.cardId).name + effect.id.slice(effect.id.lastIndexOf("-e"))] === board.turn
+                        : used.includes(inst.instanceId)
+                if (usedOnce) continue
+            }
             // 同じネクサスが両方で候補になるときは、固有の肩代わり（payAssistByExhaust）を優先する
             const at = result.findIndex((r) => r.instanceId === inst.instanceId)
             if (at !== -1) result.splice(at, 1)
-            result.push({ instanceId: inst.instanceId, discount: effect.cost, oncePerTurn: effect.oncePerTurn === true })
+            result.push({
+                instanceId: inst.instanceId,
+                discount: effect.cost,
+                oncePerTurn: effect.oncePerTurn === true,
+                ...(effect.onceScope ? { onceScope: effect.onceScope, effectId: effect.id } : {}),
+            })
             break
         }
     }
@@ -146,8 +157,8 @@ export function payAssistCandidates(
 export function magicPayAssistCandidates(
     board: Board,
     pid: PlayerId,
-): { instanceId: string; discount: number; oncePerTurn: boolean }[] {
-    const result: { instanceId: string; discount: number; oncePerTurn: boolean }[] = []
+): { instanceId: string; discount: number; oncePerTurn: boolean; onceScope?: "name"; effectId?: string }[] {
+    const result: { instanceId: string; discount: number; oncePerTurn: boolean; onceScope?: "name"; effectId?: string }[] = []
     const player = board.players[pid]
     const used = player.payAssistUsedThisTurn ?? []
     // 効果のコストとしての疲労も止める（BS23-071。Q22553）。ネクサスの疲労は対象外
@@ -159,8 +170,19 @@ export function magicPayAssistCandidates(
             if (effect.kind !== "payAssistByExhaust" || effect.via !== "magic") continue
             if (!entryActive(board, pid, inst, effect, level)) continue
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
-            if (effect.oncePerTurn && used.includes(inst.instanceId)) continue
-            result.push({ instanceId: inst.instanceId, discount: effect.cost, oncePerTurn: effect.oncePerTurn === true })
+            if (effect.oncePerTurn) {
+                const usedOnce =
+                    effect.onceScope === "name"
+                        ? player.onceByNameUsed?.[card(inst.cardId).name + effect.id.slice(effect.id.lastIndexOf("-e"))] === board.turn
+                        : used.includes(inst.instanceId)
+                if (usedOnce) continue
+            }
+            result.push({
+                instanceId: inst.instanceId,
+                discount: effect.cost,
+                oncePerTurn: effect.oncePerTurn === true,
+                ...(effect.onceScope ? { onceScope: effect.onceScope, effectId: effect.id } : {}),
+            })
             break
         }
     }
@@ -487,8 +509,8 @@ function activatableAbilityOf(
     const level = currentLevel(host).level
     for (const e of card(source.cardId).effects) {
         if (e.kind !== "activated") continue
-        // 【合体時】の起動能力は合体しているブレイヴからのみ、それ以外はホスト自身からのみ拾う
-        if ((e.whileCombined !== undefined) !== whileCombinedOnly) continue
+        // 合体中ブレイヴは【合体時】の起動能力のみ。ホスト自身は両方拾う（whileCombined の合体判定は下の entryActive が見る）
+        if (whileCombinedOnly && e.whileCombined === undefined) continue
         if (!entryActive(board, pid, source, e, level, host)) continue
         // 発動可能タイミング（validateActivateAbility と同じ切り分け）
         if (e.timing === "flashBattle" && !inBattleFlash) continue
@@ -640,6 +662,7 @@ export interface DirectAttackFilter {
     targetMaxCost?: number // 指定時は相手スピリットのコストがこれ以下のもののみ指定できる（EX006輝星龍ジークヴルム・デネブ：コスト4以下）
     includeUltimate?: true // 指定時は相手のアルティメットも指定できる（省略時はスピリットだけ）
     ultimateOnly?: true // 指定時は相手のアルティメットしか指定できない（BS27-X06。includeUltimate も立つ）
+    bpBonusOnUltimateTarget?: number // この効果でアルティメットを指定したとき、バトル中 BP+数値（BS39-004）
     mandatory?: true // 指定できる相手のスピリットがいる間は、指定せずにアタックできない（mandatoryDirectAttackTargetIds を参照。X13-13）
     noExhaust?: true
 }
@@ -662,6 +685,7 @@ export function directAttackFilterOf(
     if (constraint.mandatory) filter.mandatory = true
     if (constraint.includeUltimate || constraint.ultimateOnly) filter.includeUltimate = true
     if (constraint.ultimateOnly) filter.ultimateOnly = true
+    if (constraint.bpBonusOnUltimateTarget !== undefined) filter.bpBonusOnUltimateTarget = constraint.bpBonusOnUltimateTarget
     if (constraint.noExhaust) filter.noExhaust = true
     return filter
 }

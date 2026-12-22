@@ -247,6 +247,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "side": "own",
      "target": "self",
      "count": 1
@@ -1984,6 +1985,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "side": "any",
      "targets": 1,
      "count": "all",
@@ -2198,6 +2200,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "side": "both",
      "target": "all",
      "count": "all",
@@ -4074,6 +4077,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "side": "both",
      "to": "trash",
      "count": 1
@@ -4560,9 +4564,13 @@
      "type": "bp",
      "target": "ownAll",
      "filter": {
-      "inBattle": true
+      "attackingOnly": true
      },
-     "amount": 1000
+     "amount": 1000,
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "own"
+     }
     }
    },
    {
@@ -4885,6 +4893,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["nexus"],
       "side": "own",
       "target": "self",
       "to": "trash",
@@ -4951,6 +4960,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["nexus"],
      "side": "own",
      "target": "self",
      "to": "trash",
@@ -5938,6 +5948,7 @@
     "timing": "flash",
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "side": "any",
      "count": 1
     }
@@ -6817,6 +6828,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "side": "any",
      "targets": 1,
      "count": "all",
@@ -6899,6 +6911,7 @@
     ],
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     },
     "optional": false

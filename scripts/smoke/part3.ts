@@ -894,7 +894,7 @@ console.log("=== 魔帝の墓標Lv2（e2）：アタック宣言でコア1個を
     const fragile = createInstance("BS01-001", s.turn, 1)
     s.players.p1.field.spirits.push(fragile)
     const p1TrashBefore = s.players.p1.trashCores
-    resolveAction(s, "p1", fragile, { type: "removeCores", side: "own", target: "self", to: "trash", count: 1 })
+    resolveAction(s, "p1", fragile, { type: "removeCores", from: ["spirit"], side: "own", target: "self", to: "trash", count: 1 })
     assert(
         !s.players.p1.field.spirits.some((sp) => sp.instanceId === fragile.instanceId),
         "維持コア割れで消滅する",

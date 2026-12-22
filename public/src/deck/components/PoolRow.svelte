@@ -7,6 +7,7 @@
     import { hoverCard, leaveCard, pressPoolCard } from "../state/detail.svelte"
     import { showTip, hideTip } from "../state/hoverTip.svelte"
     import AdjustButtons from "./AdjustButtons.svelte"
+    import FavoriteButton from "./FavoriteButton.svelte"
 
     let { card }: { card: CardData } = $props()
     const NOTE_LABELS = { unimplemented: "未実装", partial: "一部未実装", simplified: "簡略化" }
@@ -43,6 +44,7 @@
     <span class="type">{CARD_TYPE_LABELS[card.type]}</span>
     <span class="bp">{bp === null ? "" : `BP${bp}`}</span>
     {#if count > 0}<span class="count">×{count}</span>{/if}
+    <FavoriteButton cardId={card.cardId} cardName={card.name} />
     <AdjustButtons {card} />
 </div>
 

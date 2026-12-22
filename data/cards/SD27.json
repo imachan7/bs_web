@@ -293,6 +293,7 @@
      "type": "moveCards",
      "from": "hand",
      "dest": "summon",
+     "pay": "free",
      "count": "all",
      "upTo": true,
      "pick": {
@@ -710,6 +711,7 @@
           "count": 12,
           "upTo": true,
           "dest": "summon",
+          "pay": "free",
           "pick": {
            "cardType": "spirit",
            "family": "光導"

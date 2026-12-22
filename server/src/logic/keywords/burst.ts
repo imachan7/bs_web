@@ -6,7 +6,7 @@ import { battlers, ownCoresTotal } from "../../../../shared/rules/level"
 import { requestActivationConfirm } from "../targeting"
 import { markPayConfirmed, unpayableLine } from "../actions/pay"
 import { negateBurstActivation } from "../burstNegate"
-import { matchesBurstDestroyed, withBurstActivatedVia, withBurstDestroyed, withBurstEventCount, withBurstSummonSourceType, withEventCards } from "../eventCards"
+import { matchesBurstDestroyed, stampKidoBurst, withBurstActivatedFromHand, withBurstActivatedVia, withBurstDestroyed, withBurstEventCount, withBurstSummonSourceType, withEventCards } from "../eventCards"
 import { burstActivationFee, burstFeeUnpayable, payBurstActivationFee } from "../burstActivationFee"
 import { withEffectTax } from "../effectTax"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
@@ -18,7 +18,7 @@ import { anyWaiting } from "../../../../shared/rules/waiting"
 import type { BurstDestroyedMember, BurstFinishOrigin, BurstOrigin, BurstEvent, CardInstance, CardType, Color, DeclaredBurst, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, PendingChoice, PlayerId, ResumeFrame } from "../../type"
 import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
 import { entryActive } from "../../../../shared/rules/effectStop"
-import { fireFieldEventTriggers, notifyHandGained } from "../fieldEventTriggers"
+import { bindEventTargets, fireFieldEventTriggers, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
 import { opponentBurstActivatedHandItems } from "../handFreeSummon"
 import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectActiveAtLevel, effectSources, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { takeFromTrash } from "../zones/trash"
@@ -96,7 +96,9 @@ export function continueBurstActivation(state: GameState, frame: BurstFinishFram
         } else {
             drawn = frame.drawBaseline !== undefined ? (state.drawCount?.[frame.pid] ?? 0) - frame.drawBaseline : undefined
         }
-        if (!taxUnpaid && !frame.stayInTrash) tryBurstThenPay(state, frame.pid, frame.cardId, frame.thenPay, frame.origin.route === "handUse" ? "handUse" : frame.origin.origin, drawn, frame.colorless)
+        // バースト解決中に placeSelfOnField でフィールドへ置いた場合、直後の thenPay は出さない（BSC28-057。Q26180）
+        const placedOnField = state.players[frame.pid].field.magics.some((m) => m.cardId === frame.cardId && !frame.before.includes(m.instanceId))
+        if (!taxUnpaid && !frame.stayInTrash && !placedOnField) tryBurstThenPay(state, frame.pid, frame.cardId, frame.thenPay, frame.origin.route === "handUse" ? "handUse" : frame.origin.origin, drawn, frame.colorless)
         if (state.winner) return
         if (state.pendingChoice) {
             pushResumeFrames(state, [{ ...frame, stage: "settle" }])
@@ -125,7 +127,7 @@ export function finishBurstActivation(
     // トラッシュから移動しない発動（BS34-054-3・Q5714・Q5717）：カードは持ち主のトラッシュに残したまま動かさない
     if (opts.stayInTrash) return
     const player = state.players[pid]
-    if (opts.origin.route === "declared" && (opts.origin.origin === "uHand" || opts.origin.origin === "trash")) {
+    if (opts.origin.route === "declared" && (opts.origin.origin === "uHand" || opts.origin.origin === "hand" || opts.origin.origin === "trash")) {
         // 【Uハンド】：宣言の時点で手札から抜いているので、スロットには触れない。
         // 召喚が成功していれば場にあり、効果で手札・トラッシュへ移っていればそこにあるので、どこかにあれば何もしない。
         // どこにも無ければ（不発の召喚など）既定どおりトラッシュへ。toHand・conditionFailed なら手札へ戻す
@@ -477,9 +479,42 @@ export function burstActivationBlockedFor(state: GameState, pid: PlayerId, cardI
     return onlyUsableDenial(state, pid, cardId) !== null || burstActivationBlocked(state, pid, cardId, "set", effect.event)
 }
 
+// ownSetBurstAlsoOn の継続効果が現在有効か（レベル・phase・turn・効果無効を含む）
+function ownSetBurstAlsoOnActive(
+    state: GameState,
+    holderPid: PlayerId,
+    src: CardInstance,
+    e: Extract<EffectDef, { kind: "globalConstraint" }>,
+): boolean {
+    if (e.constraint.type !== "ownSetBurstAlsoOn") return false
+    if (!entryActive(state, holderPid, src, e, currentLevel(src).level)) return false
+    if (e.phase !== undefined && state.phase !== e.phase) return false
+    if (e.turn !== undefined && e.turn !== "both" && (e.turn === "own") !== (state.turnPlayer === holderPid)) return false
+    return true
+}
+
+// 解決直前の再検証（Q22774）：追加条件（addedEvent）をこのバーストカードへ与える有効な ownSetBurstAlsoOn がまだ場にあるか
+function hasActiveOwnSetBurstAlsoOn(
+    state: GameState,
+    holderPid: PlayerId,
+    burstCardId: string,
+    addedEvent: NonNullable<DeclaredBurst["alsoOnSource"]>["addedEvent"],
+): boolean {
+    const burstColors = getCard(burstCardId).colors
+    for (const src of effectSources(state, holderPid)) {
+        for (const e of getCard(src.cardId).effects) {
+            if (e.kind !== "globalConstraint" || e.constraint.type !== "ownSetBurstAlsoOn") continue
+            if (!ownSetBurstAlsoOnActive(state, holderPid, src, e)) continue
+            if (e.constraint.color !== undefined && !burstColors.includes(e.constraint.color)) continue
+            if (e.constraint.events.includes(addedEvent)) return true
+        }
+    }
+    return false
+}
+
 // kind:"burst" の出来事との照合（セット済み・手札どちらのバーストでも同じ）。
 // その出来事で発動するバースト効果を返す（無ければ undefined）。
-// F8（ownSetBurstAlsoOn）：セット中の自分のバーストすべてに追加条件を足す。
+// F8・F13（ownSetBurstAlsoOn）：セット中の自分のバーストに追加条件を足す。
 // 追加条件でマッチしたときは本来のバースト側の絞込み（subjectSide 等）を見ない（Q11698・Q11699）
 function matchBurstForEvent(
     state: GameState,
@@ -490,11 +525,11 @@ function matchBurstForEvent(
     eventColors: Color[] | undefined,
     eventInfo?: { byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; summonSourceType?: CardType },
     fromHand = false,
-): Extract<EffectDef, { kind: "burst" }> | undefined {
+): { effect: Extract<EffectDef, { kind: "burst" }>; alsoOnSource?: NonNullable<DeclaredBurst["alsoOnSource"]> } | undefined {
     const direct = getCard(burstCardId).effects.find(
         (e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst" && e.event === event,
     )
-    if (direct && burstEventMatches(direct, holderPid, event, selfOverride, eventColors, eventInfo)) return direct
+    if (direct && burstEventMatches(direct, holderPid, event, selfOverride, eventColors, eventInfo)) return { effect: direct }
 
     // BS15共通器：globalConstraint "burstAltEventFromOpponentSummon"（発生源=holder自身）が
     // 効いている間、event:"opponentSummonEffectResolved"のバーストは alsoOn の事象でも拾う
@@ -515,29 +550,43 @@ function matchBurstForEvent(
         )
         // 破壊が絡む代替は、「相手による」の判定（byOpponentEffectOnly と同じ。バトル破壊を含む）を通す
         if (alt && !(event === "ownSpiritDestroyed" && !eventInfo?.byOpponentEffect) && burstEventMatches(alt, holderPid, event, selfOverride, eventColors, eventInfo)) {
-            return alt
+            return { effect: alt }
         }
     }
 
-    // F8（BSC20-X03）：セット中の自分のバーストすべてに発動条件を追加する継続効果（手札のバーストには効かない：Q11699）
+    // F8（BSC20-X03）・F13（BS38-CP06）：セット中の自分のバーストに発動条件を追加する継続効果（手札のバーストには効かない：Q11699・Q22773）
     if (!fromHand) {
+        const burstColors = getCard(burstCardId).colors
         for (const src of effectSources(state, holderPid)) {
-            const srcLevel = currentLevel(src).level
             for (const e of getCard(src.cardId).effects) {
                 if (e.kind !== "globalConstraint" || e.constraint.type !== "ownSetBurstAlsoOn") continue
-                if (!entryActive(state, holderPid, src, e, srcLevel)) continue
-                const matchesAdded =
-                    (e.constraint.events.includes("ownLifeDamaged") && event === "ownLifeDamaged") ||
-                    (e.constraint.events.includes("ownSpiritDestroyedOrVanishByOpponent") &&
-                        event === "ownSpiritDestroyed" &&
-                        selfOverride?.pid === holderPid &&
-                        (selfOverride.cardId === undefined || getCard(selfOverride.cardId).type !== "ultimate") &&
-                        (eventInfo?.byOpponentEffect === true || eventInfo?.vanishedByOpponentEffect === true))
-                if (!matchesAdded) continue
+                if (!ownSetBurstAlsoOnActive(state, holderPid, src, e)) continue
+                if (e.constraint.color !== undefined && !burstColors.includes(e.constraint.color)) continue
+                const addedEvent: NonNullable<DeclaredBurst["alsoOnSource"]>["addedEvent"] | undefined =
+                    e.constraint.events.includes("ownLifeDamaged") && event === "ownLifeDamaged"
+                        ? "ownLifeDamaged"
+                        : e.constraint.events.includes("ownSpiritDestroyedOrVanishByOpponent") &&
+                            event === "ownSpiritDestroyed" &&
+                            selfOverride?.pid === holderPid &&
+                            (selfOverride.cardId === undefined || getCard(selfOverride.cardId).type !== "ultimate") &&
+                            (eventInfo?.byOpponentEffect === true || eventInfo?.vanishedByOpponentEffect === true)
+                          ? "ownSpiritDestroyedOrVanishByOpponent"
+                          : e.constraint.events.includes("opponentAttacked") &&
+                              event === "anySpiritAttacked" &&
+                              selfOverride !== undefined &&
+                              selfOverride.pid !== holderPid
+                            ? "opponentAttacked"
+                            : undefined
+                if (addedEvent === undefined) continue
                 const anyBurst = getCard(burstCardId).effects.find((be): be is Extract<EffectDef, { kind: "burst" }> => be.kind === "burst")
                 if (!anyBurst) continue
                 noteCoverage(e, "globalConstraint")
-                return anyBurst
+                const alsoOnSource: NonNullable<DeclaredBurst["alsoOnSource"]> = {
+                    addedEvent,
+                    ...(e.constraint.recheckSourceOnApply ? { recheckOnApply: true as const } : {}),
+                    ...(e.constraint.lifeAs !== undefined ? { lifeAs: e.constraint.lifeAs } : {}),
+                }
+                return { effect: anyBurst, alsoOnSource }
             }
         }
     }
@@ -606,9 +655,11 @@ function burstRecord(
         destroyBurstForbiddenBy?: PlayerId
         burstForbiddenFor?: PlayerId
         summonSourceType?: CardType
+        summonedInstanceId?: string
+        summonedByEffectId?: string
     } | undefined,
     origin: "set" | "uHand" | "trash",
-    extra?: { cardOwnerPid?: PlayerId; stayInTrash?: true },
+    extra?: { cardOwnerPid?: PlayerId; stayInTrash?: true; alsoOnSource?: DeclaredBurst["alsoOnSource"] },
 ): DeclaredBurst {
     // destroyedAsTarget：破壊された個体はもう場に無く、トラッシュには cardId でしか残らないので、
     // instanceId ではなく **cardId** を渡す（受け手は recoverMagicFromTrash の onlyBurstDestroyedCard）
@@ -627,6 +678,7 @@ function burstRecord(
         origin,
         ...(extra?.cardOwnerPid !== undefined ? { cardOwnerPid: extra.cardOwnerPid } : {}),
         ...(extra?.stayInTrash ? { stayInTrash: true as const } : {}),
+        ...(extra?.alsoOnSource !== undefined ? { alsoOnSource: extra.alsoOnSource } : {}),
         ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),
         ...(destroyedCardId !== undefined ? { destroyedCardId } : {}),
         ...(destroyedCardIds !== undefined ? { destroyedCardIds } : {}),
@@ -638,6 +690,8 @@ function burstRecord(
         ...(eventInfo?.destroyedBp !== undefined ? { destroyedBp: eventInfo.destroyedBp } : {}),
         ...(eventInfo?.count !== undefined ? { eventCount: eventInfo.count } : {}),
         ...(eventInfo?.summonSourceType !== undefined ? { summonSourceType: eventInfo.summonSourceType } : {}),
+        ...(eventInfo?.summonedInstanceId !== undefined ? { summonedInstanceIds: [eventInfo.summonedInstanceId] } : {}),
+        ...(eventInfo?.summonedByEffectId !== undefined ? { summonedByEffectId: eventInfo.summonedByEffectId } : {}),
     }
 }
 
@@ -692,6 +746,8 @@ export function fireBurstOnEvent(
         destroyBurstForbiddenBy?: PlayerId
         burstForbiddenFor?: PlayerId
         summonSourceType?: CardType
+        summonedInstanceId?: string
+        summonedByEffectId?: string
     },
     setCardId?: string | null, // 確認を後回しにした経路だけ渡る（EventBurstCheck.setCardId）
 ): void {
@@ -712,12 +768,25 @@ export function fireBurstOnEvent(
             if (event === "opponentHandAdded" && declared.event === event && eventInfo?.count !== undefined) declared.eventCount = (declared.eventCount ?? 0) + eventInfo.count
             continue
         }
-        const effect = matchBurstForEvent(state, holderPid, burstCardId, event, selfOverride, eventColors, eventInfo, false)
-        if (!effect) continue
+        const matched = matchBurstForEvent(state, holderPid, burstCardId, event, selfOverride, eventColors, eventInfo, false)
+        if (!matched) continue
+        const { effect, alsoOnSource } = matched
         if (burstActivationBlocked(state, holderPid, burstCardId, "set", effect.event, eventInfo)) continue
         // destroyedMinBp は発動の条件ではなく効果の条件。満たさなくても発動はでき、適用の時点で不発になる（applyDeclaredBurst）
         // 効果の条件（condition）・発揮できない・税は、適用の時点で判定する（applyDeclaredBursts）
-        const record = burstRecord(state, holderPid, burstCardId, effect, event, selfOverride, eventColors, targetInstanceId, eventInfo, "set")
+        const record = burstRecord(
+            state,
+            holderPid,
+            burstCardId,
+            effect,
+            event,
+            selfOverride,
+            eventColors,
+            targetInstanceId,
+            eventInfo,
+            "set",
+            alsoOnSource !== undefined ? { alsoOnSource } : undefined,
+        )
         const distinctCosts = [...new Set(eventInfo?.costs ?? [])]
         noteCoverage(effect, "burst")
         // 発動（宣言）は常に任意。実対戦では確認を出し、非対話（テスト）では自動で宣言する
@@ -740,13 +809,15 @@ function setBurstCandidate(state: GameState, check: EventBurstCheck): boolean {
     if (check.setCardId !== undefined && check.setCardId !== burstCardId) return false
     // 宣言済みで適用を待っているバーストは、同じ解決の中の次の条件で宣言し直さない
     if ((state.declaredBursts ?? []).some((d) => d.pid === check.pid && d.cardId === burstCardId)) return false
-    const effect = matchBurstForEvent(state, check.pid, burstCardId, check.event, check.subject, check.colors, check.info, false)
-    if (!effect) return false
-    return !burstActivationBlocked(state, check.pid, burstCardId, "set", effect.event, check.info)
+    const matched = matchBurstForEvent(state, check.pid, burstCardId, check.event, check.subject, check.colors, check.info, false)
+    if (!matched) return false
+    return !burstActivationBlocked(state, check.pid, burstCardId, "set", matched.effect.event, check.info)
 }
 
+const ALL_COLORS: Color[] = ["red", "purple", "green", "white", "yellow", "blue"]
+
 // 【Uハンド】（BS28）を持つ自分のアルティメットが場にいる色。levels が有効なエントリだけ読む
-// （アルティメットは常に Lv3 以上なので levels:[3,4,5] / [3,4] は通る）
+// （アルティメットは常に Lv3 以上なので levels:[3,4,5] / [3,4] は通る）。color:"all" は全色（BS38-X06）
 export function uHandColors(state: GameState, pid: PlayerId): Color[] {
     const colors = new Set<Color>()
     for (const source of effectSources(state, pid)) {
@@ -754,7 +825,8 @@ export function uHandColors(state: GameState, pid: PlayerId): Color[] {
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "keyword" || effect.keyword !== "uHand" || effect.color === undefined) continue
             if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
-            colors.add(effect.color)
+            if (effect.color === "all") for (const c of ALL_COLORS) colors.add(c)
+            else colors.add(effect.color)
         }
     }
     return [...colors]
@@ -784,8 +856,9 @@ function uHandCandidates(
         if (!player.hand.includes(cardId)) continue
         // 宣言済みで適用を待っているバーストは、同じ解決の中の次の条件で宣言し直さない
         if ((state.declaredBursts ?? []).some((d) => d.pid === pid && d.cardId === cardId)) continue
-        const effect = matchBurstForEvent(state, pid, cardId, event, selfOverride, eventColors, eventInfo, true)
-        if (!effect) continue
+        const matched = matchBurstForEvent(state, pid, cardId, event, selfOverride, eventColors, eventInfo, true)
+        if (!matched) continue
+        const { effect } = matched
         // 手札のバーストカード自身の色が、【Uハンド】の色のどれかと合うこと
         if (!colors.some((c) => getCard(cardId).colors.includes(c))) continue
         // 発動コストが払えない・無効化されるものは候補にしない（Q4・Q5 は宣言の時点で判定する）。
@@ -838,6 +911,16 @@ export function fireBurstsForCheck(state: GameState, check: EventBurstCheck): vo
     if (check.event === "opponentHandAdded" && check.info?.count !== undefined) {
         for (const d of state.declaredBursts ?? []) {
             if (d.pid === check.pid && d.event === check.event) d.eventCount = (d.eventCount ?? 0) + check.info.count
+        }
+    }
+    // opponentEffectSummoned（N1・BS39-009）：同じ効果の解決で召喚された2体目以降を宣言済みの分へ合流させる。
+    // 派生召喚（【増食】等）は別の effectId なので混ざらない（Q6224）
+    if (check.event === "opponentEffectSummoned" && check.info?.summonedInstanceId !== undefined) {
+        for (const d of state.declaredBursts ?? []) {
+            if (d.pid === check.pid && d.event === check.event && d.summonedByEffectId !== undefined && d.summonedByEffectId === check.info.summonedByEffectId) {
+                const list = (d.summonedInstanceIds ??= [])
+                if (!list.includes(check.info.summonedInstanceId)) list.push(check.info.summonedInstanceId)
+            }
         }
     }
     if (check.source === "set") {
@@ -904,6 +987,28 @@ export function fireDiscardedBurstCheck(state: GameState, holderPid: PlayerId, c
     declareDiscardedBurst(state, holderPid, cardId)
 }
 
+// 条件無視で手札のバーストを宣言できるか（発動禁止・費用不足・使用限定で弾かれるカードは候補から外す）
+export function canDeclareHandIgnoredBurst(state: GameState, holderPid: PlayerId, cardId: string): boolean {
+    const effect = getCard(cardId).effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")
+    if (!effect) return false
+    if (onlyUsableDenial(state, holderPid, cardId)) return false
+    if (burstActivationBlocked(state, holderPid, cardId, "hand", effect.event) || burstFeeUnpayable(state, holderPid, cardId, "hand")) return false
+    return true
+}
+
+// 条件を無視して手札のバーストを1枚宣言する（BS38-X06【ソウルドライブ】・Q19472〜Q19474）。
+// 即解決はせず declaredBursts へ積み、他のアタック時効果等がすべて終わった後に applyDeclaredBursts が宣言順で解決する。
+// 戻り値 false＝発動できない（バースト効果なし／発動禁止／費用不足）
+export function declareHandIgnoredBurst(state: GameState, holderPid: PlayerId, cardId: string): boolean {
+    if (!canDeclareHandIgnoredBurst(state, holderPid, cardId)) return false
+    const effect = getCard(cardId).effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")!
+    const record: DeclaredBurst = { pid: holderPid, cardId, event: effect.event, origin: "hand", ignoreCondition: true }
+    noteCoverage(effect, "burst")
+    if (negateBurstActivation(state, holderPid, cardId, { kind: "declare", record })) return true
+    declareBurst(state, record)
+    return true
+}
+
 // 発動の宣言を確定する：発動の支払いと告知をして、適用を待つ列に積む。効果はここでは解決しない
 export function declareBurst(state: GameState, record: DeclaredBurst): void {
     if (record.origin === "uHand") {
@@ -914,14 +1019,25 @@ export function declareBurst(state: GameState, record: DeclaredBurst): void {
             if (getCard(source.cardId).type !== "ultimate") continue
             for (const effect of getCard(source.cardId).effects) {
                 if (effect.kind !== "keyword" || effect.keyword !== "uHand" || effect.color === undefined) continue
-                if (!burstColors.includes(effect.color)) continue
+                if (effect.color !== "all" && !burstColors.includes(effect.color)) continue
                 if (!entryActive(state, record.pid, source, effect, currentLevel(source).level)) continue
                 noteCoverage(effect, "keyword")
             }
         }
         const index = player.hand.indexOf(record.cardId)
-        if (index !== -1) player.hand.splice(index, 1)
+        if (index !== -1) {
+            player.hand.splice(index, 1)
+            queueHandReduced(state, record.pid, 1)
+        }
         player.uHandUsedThisTurn = state.turn
+    } else if (record.origin === "hand") {
+        // 条件無視の手札バースト宣言（BS38-X06）：手札から抜く（【Uハンド】のターン1回枠は消費しない）
+        const player = state.players[record.pid]
+        const index = player.hand.indexOf(record.cardId)
+        if (index !== -1) {
+            player.hand.splice(index, 1)
+            queueHandReduced(state, record.pid, 1)
+        }
     }
     payBurstActivationFee(state, record.pid, record.cardId, record.origin)
     announceBurstActivation(state, record.pid, record.cardId)
@@ -955,18 +1071,27 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
     // trash（破棄されたバーストの宣言）も、カードは宣言の時点で既にトラッシュにあるのでスロットを見ない
     if (d.origin === "set" && state.players[d.pid].burst !== d.cardId) return
     if (d.origin === "trash" && d.cardOwnerPid !== undefined && !state.players[d.cardOwnerPid].trashCards.includes(d.cardId)) return
+    // F13（Q22774）：ownSetBurstAlsoOn の追加条件で宣言したバーストは、解決直前に発生源の効果がまだ有効か再検証する。
+    // 失われていれば発動できないバーストとなり、トラッシュに送らずセット状態（非公開）に戻す
+    if (d.origin === "set" && d.alsoOnSource?.recheckOnApply && !hasActiveOwnSetBurstAlsoOn(state, d.pid, d.cardId, d.alsoOnSource.addedEvent)) {
+        if (state.players[d.pid].burstRevealedCardId === d.cardId) delete state.players[d.pid].burstRevealedCardId
+        log(state, `${state.players[d.pid].name}のバースト（${getCard(d.cardId).name}）はバースト条件を変更する効果が失われたため、発動できずセット状態に戻った。`)
+        return
+    }
     const card = getCard(d.cardId)
     const effect = card.effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst" && e.event === d.event)
     if (!effect) return
     // 宣言から適用までに効果の条件を満たさなくなっても、発動は取り消されない。action の解決だけを飛ばす
     // （「このスピリットカードを召喚する」等も発揮せず、finishBurstActivation の既定どおりトラッシュへ置かれる）
     const blocked = burstEffectBlocked(state, d.pid, d.cardId)
+    // F13（BS38-CP06）：追加条件経由で発動した特定名のバーストは解決中の自分のライフを lifeAs.life として扱う
+    const treatOwnLifeAs = d.alsoOnSource?.lifeAs !== undefined && card.name === d.alsoOnSource.lifeAs.name ? d.alsoOnSource.lifeAs.life : undefined
     // destroyedMinBp：破壊の出来事の BP が足りなければ不発（発動自体は取り消されない）。
     // バースト条件（effect.condition・destroyedMinBp）が適用の時点で満たされなければ、【Uハンド】で
     // 発動したバーストは元の状態（手札）に戻す（Q899・Q902）。「バースト効果を発揮できない」
     // （blocked・Q905）は別で、そちらはトラッシュへ行く
-    const minBpMet = effect.destroyedMinBp === undefined || (d.destroyedBp ?? 0) >= effect.destroyedMinBp
-    const conditionMet = burstConditionMet(state, d.pid, effect.condition, card.type, d.members)
+    const minBpMet = d.ignoreCondition ? effect.destroyedMinBp === undefined : effect.destroyedMinBp === undefined || (d.destroyedBp ?? 0) >= effect.destroyedMinBp
+    const conditionMet = burstConditionMet(state, d.pid, effect.condition, card.type, d.ignoreCondition ? undefined : d.members, treatOwnLifeAs)
     const conditionFailed = !conditionMet || !minBpMet
     const baseAction: EffectAction = conditionMet && !blocked && minBpMet ? markPayConfirmed(effect.action) : { type: "noop" }
     // alsoDraw（BS14-X02「さらに、…1枚ドローする」）はバースト効果と同じ1回の発揮（#877 の回答②）。
@@ -981,18 +1106,19 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
                 : { type: "sequence", actions: [baseAction, { type: "draw", count: 1 }] }
             : baseAction
     const effectiveBurstAction: EffectAction = d.stayInTrash ? stripBurstSelfMove(burstAction) : burstAction
-    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(withBurstEventCount(d.destroyedCardIds ? withEventCards(effectiveBurstAction, d.destroyedCardIds) : effectiveBurstAction, d.eventCount), d.summonSourceType), undefined), d.members))
+    const boundBurstAction: EffectAction = d.summonedInstanceIds ? bindEventTargets(effectiveBurstAction, d.summonedInstanceIds) : effectiveBurstAction
+    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstActivatedFromHand(withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(withBurstEventCount(d.destroyedCardIds ? withEventCards(boundBurstAction, d.destroyedCardIds) : boundBurstAction, d.eventCount), d.summonSourceType), undefined), d.ignoreCondition ? undefined : d.members), d.origin === "uHand" || d.origin === "hand"))
     const before = fieldInstanceIdsOf(state, d.pid)
     const trashBefore = [...state.players[d.pid].trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算。
     // フレームを作るのは解決の後なので、ここで先に取っておく
     const drawBaseline = state.drawCount?.[d.pid] ?? 0
     // EffectCounter "burstEventCost"・条件 {burstDestroyedColor} などが読む出来事の情報。別の宣言の値と混ざらないよう、適用の直前に立てる
-    if (d.eventCost !== undefined) state.burstEventCost = d.eventCost
+    if (!d.ignoreCondition && d.eventCost !== undefined) state.burstEventCost = d.eventCost
     else delete state.burstEventCost
-    if (d.eventColors !== undefined) state.burstEventColors = d.eventColors
+    if (!d.ignoreCondition && d.eventColors !== undefined) state.burstEventColors = d.eventColors
     else delete state.burstEventColors
-    if (d.lifeDamagerId !== undefined) state.burstEventLifeDamagerId = d.lifeDamagerId
+    if (!d.ignoreCondition && d.lifeDamagerId !== undefined) state.burstEventLifeDamagerId = d.lifeDamagerId
     else delete state.burstEventLifeDamagerId
     // バーストのカードの色と種別を渡す（【装甲】などの効果耐性はバースト効果にも効く。BURST.md §7）。色は magicEffectiveColors を通す（BS15_PLAN.md §7.3）。
     // 対話では出来事の対象（ライフを減らしたスピリットなど）を渡さない：渡すと、対象を選ぶ効果がそれを選択済みの対象として扱う
@@ -1002,7 +1128,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
     // 入れ子のバースト（reveal からの発動など）は effectId を共有するので、id は載せず drawBaseline の差分を使う
     const burstEffectId = state.currentEffectSource === undefined ? randomId() : undefined
     if (burstEffectId !== undefined) state.resumeEffectId = burstEffectId
-    resolveAction(state, d.pid, null, actionToRun, target, magicEffectiveColors(state, d.pid, card, true), card.type, undefined, undefined, d.cardId, undefined, true)
+    resolveAction(state, d.pid, null, actionToRun, target, magicEffectiveColors(state, d.pid, card, true), card.type, undefined, undefined, d.cardId, undefined, true, undefined, undefined, undefined, undefined, undefined, treatOwnLifeAs)
     continueBurstActivation(state, {
         kind: "burstFinish",
         stage: "finish",
@@ -1054,7 +1180,8 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     // ignoreCondition が無視するのは発動の条件（【バースト：〜】の中。Q450）だけで、「〜のとき」は効果の解決時に見る（CONFIRMED_RULES 2026-10-22）
     const baseAction: EffectAction = burstConditionMet(state, owner, effect.condition, card.type, undefined, treatOwnLifeAs) && !blocked && effect.destroyedMinBp === undefined ? markPayConfirmed(effect.action) : { type: "noop" }
     const prepared = targetAll ? applyKidoTargetAll(baseAction) : baseAction
-    const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(prepared, undefined), via), undefined))
+    const kidoStamped = via === "kido" ? stampKidoBurst(prepared) : prepared
+    const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstActivatedFromHand(withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(kidoStamped, undefined), via), undefined), origin === "uHand" || origin === "hand"))
     const before = fieldInstanceIdsOf(state, owner)
     const trashBefore = [...player.trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算

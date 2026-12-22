@@ -360,7 +360,7 @@ scenario({
     start: { turn: "opp", phase: "attack", me: { hand: ["EX025"], spirits: [{ card: V, label: "a", rested: true }] }, opp: { spirits: [{ card: BEAR, label: "att" }] } },
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("att") })
-        t.act("me", { type: "summon", handIndex: 0 })
+        t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
     },
     // コスト6＋維持コア1で 10→3。召喚時に自分の疲労したスピリット1体を回復
     expect: ["自分.手札: 人狼龍ロード・ドラゴン・ワーウルフ → なし", "自分.人狼龍ロード・ドラゴン・ワーウルフ.場所: なし → フィールド", "自分.人狼龍ロード・ドラゴン・ワーウルフ.疲労: なし → false", "自分.人狼龍ロード・ドラゴン・ワーウルフ.コア: なし → 1", "自分.人狼龍ロード・ドラゴン・ワーウルフ.Lv: なし → 1", "自分.人狼龍ロード・ドラゴン・ワーウルフ.BP: なし → 4000", "自分.リザーブ: 10 → 3", "自分.トラッシュのコア: 0 → 6", "自分.a.疲労: true → false", "相手.att.疲労: false → true"],

@@ -74,6 +74,7 @@
      "from": "hand",
      "count": 1,
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": [
        "spirit",
@@ -287,6 +288,7 @@
        "type": "moveCards",
        "from": "trash",
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "brave",
         "family": "剣刃"
@@ -663,6 +665,7 @@
      "from": "trash",
      "count": 1,
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": [
        "spirit",

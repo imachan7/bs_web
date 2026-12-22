@@ -1896,12 +1896,16 @@ function fireTriggeredEvent(
     return fired
 }
 
-export function fireAll(hooks: FireHooks = {}): { fired: number; crashed: number; crashes: string[] } {
+export function fireAll(
+    hooks: FireHooks = {},
+    shard?: { index: number; total: number },
+): { fired: number; crashed: number; crashes: string[] } {
 let fired = 0
 let crashed = 0
 const crashes: string[] = []
 console.log("=== 全効果エントリの火入れ（例外なし・選択待ちが残らない・保存則を維持） ===")
-for (const card of CARDS) {
+const targets = shard ? CARDS.filter((_, idx) => idx % shard.total === shard.index - 1) : CARDS
+for (const card of targets) {
     const effects = (card.effects ?? []) as EffectDef[]
     if (effects.length === 0) continue
     // 発火1回ぶん：直前→実行→選択待ちの解消→直後。label はエントリ・誘発名・ターンなどの識別
@@ -2556,7 +2560,7 @@ for (const card of CARDS) {
             // (6c) openedBy／keywordRevealCostAs：デッキ上からキーワードでオープンされる場面でしか読まれない。
             // 開く側は同じキーワードの revealOpen＋moveCards{summonedBy} を持つ誘発から欄だけで選ぶ。
             // 非対話だと開く側の条件召喚が option より優先されて計測されない形があるので対話ありで撃つ
-            if (effects.some((e) => e.kind === "openedBy" || e.kind === "keywordRevealCostAs")) {
+            if (effects.some((e) => e.kind === "openedBy" || e.kind === "keywordRevealCostAs" || e.kind === "keywordRevealCostMod")) {
                 const findOpener = (keyword: string, sameTeam: boolean) => {
                     const cands: { card: CardData; entry: Extract<EffectDef, { kind: "triggered" }>; pickMismatch: boolean }[] = []
                     for (const c of CARDS) {
@@ -2600,10 +2604,18 @@ for (const card of CARDS) {
                 }
                 for (const e of effects) {
                     if (e.kind === "openedBy") {
-                        const opener = findOpener(e.keyword, e.sameTeam === true)
+                        const opener =
+                            "keyword" in e
+                                ? findOpener(e.keyword, e.sameTeam === true)
+                                : (() => {
+                                      const c = CARDS.find((x) => x.name === e.sourceName)
+                                      const entry = c?.effects.find((x): x is Extract<EffectDef, { kind: "triggered" }> => x.kind === "triggered" && JSON.stringify(x.action).includes('"revealOpen"'))
+                                      return c && entry ? { card: c, entry } : undefined
+                                  })()
                         if (!opener) continue
                         const ob = buildBoard(card)
                         hooks.setup?.(ob.s, card)
+                        if ("sourceName" in e) ob.s.players.p1.soulCore = { zone: "life" }
                         if (ob.selfInst) {
                             for (const zone of [ob.s.players.p1.field.spirits, ob.s.players.p1.field.ultimates, ob.s.players.p1.field.nexuses]) {
                                 const i = zone.findIndex((x) => x.instanceId === ob.selfInst!.instanceId)
@@ -2627,13 +2639,17 @@ for (const card of CARDS) {
                         shoot(`${card.cardId} openedBy:${e.id}`, () => fireOpener(ob.s, openerInst, opener.entry), ob.s)
                         if (totalCards(ob.s) !== obBefore) throw new Error(`カードの総数が変わった（openedBy盤面 ${obBefore} → ${totalCards(ob.s)}）`)
                         fired++
-                    } else if (e.kind === "keywordRevealCostAs" && selfInst) {
+                    } else if ((e.kind === "keywordRevealCostAs" || e.kind === "keywordRevealCostMod") && selfInst) {
                         const revealed = CARDS.find((c) => c.cardId !== card.cardId && matchesPick(c.cardId, e.pick))
                         if (!revealed) continue
                         const kb = buildBoard(card)
                         hooks.setup?.(kb.s, card)
                         if (!kb.selfInst) continue
                         coresForLevels(card, kb.selfInst, e.levels)
+                        if (e.kind === "keywordRevealCostMod") {
+                            kb.s.players.p1.soulCore = { zone: "instance", instanceId: kb.selfInst.instanceId }
+                            kb.selfInst.soulCoreOn = true
+                        }
                         kb.s.players.p1.deck.unshift(FILLER.spirit.cardId)
                         kb.s.players.p1.deck.unshift(revealed.cardId)
                         kb.s.turnPlayer = e.phaseTurn?.turn === "opponent" ? "p2" : "p1"
@@ -2643,18 +2659,18 @@ for (const card of CARDS) {
                         const ownEntry = effects.find(
                             (x): x is Extract<EffectDef, { kind: "triggered" }> => x.kind === "triggered" && x.keyword === e.keyword,
                         )
-                        if (e.sourceOnly && ownEntry) {
+                        if (e.kind === "keywordRevealCostAs" && e.sourceOnly && ownEntry) {
                             const kbBefore = totalCards(kb.s)
-                            shoot(`${card.cardId} keywordRevealCostAs:${e.id}`, () => fireOpener(kb.s, kb.selfInst!, ownEntry), kb.s)
-                            if (totalCards(kb.s) !== kbBefore) throw new Error(`カードの総数が変わった（keywordRevealCostAs盤面 ${kbBefore} → ${totalCards(kb.s)}）`)
+                            shoot(`${card.cardId} ${e.kind}:${e.id}`, () => fireOpener(kb.s, kb.selfInst!, ownEntry), kb.s)
+                            if (totalCards(kb.s) !== kbBefore) throw new Error(`カードの総数が変わった（${e.kind}盤面 ${kbBefore} → ${totalCards(kb.s)}）`)
                         } else {
                             const opener = findOpener(e.keyword, false)
                             if (!opener) continue
                             const openerInst = put(kb.s, "p1", opener.card, maxCores(opener.card))
                             coresForLevels(opener.card, openerInst, opener.entry.levels)
                             const kbBefore = totalCards(kb.s)
-                            shoot(`${card.cardId} keywordRevealCostAs:${e.id}`, () => fireOpener(kb.s, openerInst, opener.entry), kb.s)
-                            if (totalCards(kb.s) !== kbBefore) throw new Error(`カードの総数が変わった（keywordRevealCostAs盤面 ${kbBefore} → ${totalCards(kb.s)}）`)
+                            shoot(`${card.cardId} ${e.kind}:${e.id}`, () => fireOpener(kb.s, openerInst, opener.entry), kb.s)
+                            if (totalCards(kb.s) !== kbBefore) throw new Error(`カードの総数が変わった（${e.kind}盤面 ${kbBefore} → ${totalCards(kb.s)}）`)
                         }
                         fired++
                     }
@@ -2709,7 +2725,7 @@ for (const card of CARDS) {
                 const sbBefore = totalCards(sb.s)
                 shoot(
                     `${card.cardId} soku`,
-                    () => void handleAction(sb.s, "p1", { type: "summon", handIndex } as never),
+                    () => void handleAction(sb.s, "p1", { type: "summon", handIndex, mode: { kind: "soku" } } as never),
                     sb.s,
                 )
                 const sbAfter = totalCards(sb.s)
@@ -2745,7 +2761,7 @@ for (const card of CARDS) {
                     const pbBefore = totalCards(pb.s)
                     shoot(
                         `${card.cardId} payAssistByExhaust:${e.id}`,
-                        () => void handleAction(pb.s, "p1", { type: "summon", handIndex, shinsokuAssistInstanceIds: [pb.selfInst!.instanceId] } as never),
+                        () => void handleAction(pb.s, "p1", { type: "summon", handIndex, ...(flash ? { mode: { kind: "soku" } } : {}), shinsokuAssistInstanceIds: [pb.selfInst!.instanceId] } as never),
                         pb.s,
                     )
                     if (totalCards(pb.s) !== pbBefore) {
@@ -3233,6 +3249,12 @@ for (const card of CARDS) {
                         hooks.setup?.(gb.s, card)
                         if (!gb.selfInst) continue
                         coresForLevels(card, gb.selfInst, e.levels)
+                        gb.s.turnPlayer = "p1"
+                        if (e.kidoBurstOnly === true) {
+                            shoot(`${e.id} targetKindsGrant`, () => void grantedTargetKinds(gb.s, "p1", null, false, false, true), gb.s)
+                            fired++
+                            continue
+                        }
                         const fams = e.sourceFilter?.family !== undefined ? [e.sourceFilter.family].flat() : null
                         const cols = e.sourceFilter?.color !== undefined ? [e.sourceFilter.color].flat() : null
                         const srcCard = CARDS.find(
@@ -3254,7 +3276,7 @@ for (const card of CARDS) {
                         const gbBefore = totalCards(gb.s)
                         shoot(
                             `${e.id} tegamotoLifeDamageGuard`,
-                            () => void tegamotoLifeDamageGuardDecision(gb.s, "p2", "p1", { type: "lifeCrush", count: 1 } as never, null, "火入れ", undefined),
+                            () => void tegamotoLifeDamageGuardDecision(gb.s, "p2", "p1", { type: "lifeCrush", dest: "reserve", count: 1 } as never, null, "火入れ", undefined),
                             gb.s,
                         )
                         if (totalCards(gb.s) !== gbBefore) throw new Error(`カードの総数が変わった（tegamotoGuard盤面 ${gbBefore} → ${totalCards(gb.s)}）`)

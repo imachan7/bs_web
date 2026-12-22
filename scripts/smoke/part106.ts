@@ -552,14 +552,18 @@ console.log("=== BS03-067 アルカナプリンセス・アン：Lv2以上でコ
     assert(!cardNameContains(cost2, "アルカナ"), "コスト2は対象外")
 }
 
-console.log("=== BS02-086 螺旋の塔：Lv2は相手のマジックコストをリザーブ払いに限定する ===")
+console.log("=== BS02-086 螺旋の塔：Lv2は自分のアタックステップに相手のマジックコストをリザーブ払いに限定する ===")
 {
     const s = createGame("spiraltower-reserve", { p1: "アキラ", p2: "ユウキ" }, { p1: "yellow", p2: "green" })
     runTurnStart(s)
-    putNexus(s, "p1", "BS02-086", 3) // 螺旋の塔 Lv2（自分のターンに有効）
+    putNexus(s, "p1", "BS02-086", 3) // 螺旋の塔 Lv2（自分のアタックステップに有効）
+    const attacker = put(s, "p1", "BS01-002", 1)
     const payer = put(s, "p2", "BS01-007", 3)
     s.players.p2.hand = ["BS01-133"] // ワイルドパワー（フラッシュ・コスト2）
     s.players.p2.reserve = 5
+    s.phase = "attack"
+    s.turnPlayer = "p1"
+    assert(act(s, "p1", { type: "attack", instanceId: attacker.instanceId }) === null, "p1 がアタックしてフラッシュへ")
     const err = act(s, "p2", {
         type: "castMagic",
         handIndex: 0,

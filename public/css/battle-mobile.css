@@ -35,6 +35,11 @@
     #status-bar #turn-info { margin-left: 0 !important; white-space: nowrap; }
     #phase-bar { margin: 0 auto; }
     #btn-toggle-trash { display: none; }
+    /* 六天バッジ（#1717）はカード幅に合わせて小さく */
+    .state-badges { top: 24px; left: -4px; }
+    .state-badge { font-size: 9px; padding: 1px 5px; }
+    /* 「発動中」はコスト丸とカード上半分に重ならないよう、右上の端に小さく寄せて折り返さない */
+    .step-active-badge { top: -5px; right: -3px; min-width: 0; padding: 1px 4px; font-size: 8px; white-space: nowrap; }
     #btn-status-menu { display: inline-block; flex: none; }
     #status-menu { display: none; }
     /* ≡ は中央の帯の右端（ui/statusMenu.ts が移す）。欄は画面の下から横幅いっぱい・2列で出す（片手で届く。2026-11-25 試作） */
@@ -298,6 +303,11 @@
     :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .imajin-host-left > .imajin-bridge:has(> .has-brave-art) { width: var(--sp-w); left: calc(100% + 3px + var(--imajin-gap) / 2); top: calc(var(--imajin-top) * -1); bottom: auto; transform: translateX(-50%); }
     .spirit-zone .imajin-host-left.rested:not(.heavy-rested) > .imajin-bridge { left: calc((var(--sp-h) - var(--sp-w)) / -2); top: calc(-3px - var(--imajin-gap) / 2); bottom: auto; width: 26px; height: var(--sp-h); transform-origin: 0 0; transform: rotate(-90deg) translateX(-50%); }
     :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .imajin-host-left.rested:not(.heavy-rested) > .imajin-bridge:has(> .has-brave-art) { left: calc((var(--sp-h) - var(--sp-w)) / -2 - var(--imajin-top)); top: calc(-3px - var(--imajin-gap) / 2); bottom: auto; width: var(--sp-w); height: auto; transform-origin: 0 0; transform: rotate(-90deg) translateX(-50%); }
+    /* 180度回転した左ホスト（相手の通常時・自分の重疲労）は橋が左ホストの外に出るので左右を鏡像にする（#1716） */
+    .spirit-zone .card[data-side="opp"].imajin-host-left:not(.rested) > .imajin-bridge,
+    .spirit-zone .card.rested.heavy-rested:not([data-side="opp"]).imajin-host-left > .imajin-bridge { left: calc(-3px - var(--imajin-gap) / 2); right: auto; }
+    /* 相手の疲労時（270度回転）は橋をローカル下側へ鏡像にする */
+    .spirit-zone .card[data-side="opp"].imajin-host-left.rested:not(.heavy-rested) > .imajin-bridge { top: calc(100% + 3px + var(--imajin-gap) / 2); bottom: auto; }
     /* ブレイヴ2枚：重ねずに上下に同じ高さで並べる（どちらかを上にすると下の1枚がほとんど隠れた。2026-11-25 ユーザー案）。
        境界はそれぞれの色の縁で分かる。2枚の高さの合計を1枚のときと同じにする（高くするとスピリットの Lv・BP にかかった）。
        絵はイラストの真ん中を切り取る（-95% はイラストの中心を枠の中心に合わせる値）。幅は1枚のときと同じなので、右の余白も同じ */
@@ -372,14 +382,12 @@
         gap: 1px;
         font-size: 8.5px;
     }
-    .spirit-zone .card[data-side="opp"]:not(.rested) > .brave-stack-badge,
-    .spirit-zone .card[data-side="opp"]:not(.has-art):not(.rested) > .brave-stack-badge { transform: rotate(180deg); }
+    .spirit-zone .card[data-side="opp"]:not(.rested) > .brave-stack-badge { transform: rotate(180deg); }
     .spirit-zone .card.rested:not([data-side="opp"]):not(.heavy-rested) > .brave-stack-badge { transform: rotate(-90deg); }
     .spirit-zone .card[data-side="opp"].rested:not(.heavy-rested) > .brave-stack-badge { transform: rotate(90deg); }
     .spirit-zone .card.rested.heavy-rested:not([data-side="opp"]) > .brave-stack-badge { transform: rotate(180deg); }
     .spirit-zone .brave-stack-badge .brave-stack-dots { gap: 1px; }
     .spirit-zone .brave-stack-badge .brave-color-dot { width: 3.5px; height: 3.5px; border-width: 0.5px; }
-    .spirit-zone .card.has-brave-stack:not(.has-art) .name { margin-top: 11px; }
     .spirit-zone .symbols.symbols-compact { bottom: -4px; right: -4px; padding: 0 2px; font-size: 9px; gap: 1px; }
     .spirit-zone .symbols.symbols-compact .sym-icon { width: 10px; height: 10px; }
     .spirit-zone .card.has-art.has-multi-symbols > .card-overlay { padding-bottom: 11px; }
@@ -401,7 +409,6 @@
     #hand { scrollbar-width: none; flex-wrap: nowrap; overflow-x: auto; padding-top: 0; min-width: 0; gap: 4px; align-items: flex-start; }
     #hand .card { flex: 0 0 auto; width: var(--hand-w); height: auto; aspect-ratio: 675 / 985; padding: 2px; font-size: 8px; }
     #hand .card .name { margin: 0; font-size: 8px; }
-    #hand .card:not(.has-art) .stats { display: none; }
     #hand .hand-ability-badge, #hand .burst-set-badge.disabled { display: none; }
     /* 場のコアも使えば出せるカードは、下端に「盤面コア」の帯を出す。点線の枠だけでは、リザーブで出せるカードと見分けがつかなかった（2026-11-25 ユーザー指摘）。
        上端はコストの丸と重なる。「必要」まで入れると 42〜47px の手札に収まらないので削った。バーストの帯があるときはその上に積む */
@@ -760,7 +767,6 @@
     .spirit-zone .brave-stack-badge .brave-stack-dots,
     .spirit-zone .brave-stack-badge .brave-stack-label { display: none; }
     .spirit-zone .brave-stack-badge { font-size: 8px; padding: 0 3px; }
-    .spirit-zone .card.has-brave-stack:not(.has-art) .name { margin-top: 9px; }
     .spirit-zone .card.has-art.has-multi-symbols > .card-overlay { padding-bottom: 11px; }
     .spirit-zone .card[data-side="opp"].has-art.has-multi-symbols > .card-overlay { padding-bottom: 2px; padding-top: 11px; }
 }
@@ -776,7 +782,6 @@
     #opponent-area .spirit-zone .card.has-brave:not(.rested) { margin-right: 0; margin-left: calc(var(--sp-w) + 5px); }
     #opponent-area .spirit-zone .card.has-brave.has-brave-left:not(.rested) { margin-left: 0; margin-right: calc(var(--sp-w) + 5px); }
     .spirit-zone .brave-stack-badge { font-size: 7.5px; padding: 0 2px; }
-    .spirit-zone .card.has-brave-stack:not(.has-art) .name { margin-top: 8px; }
     .spirit-zone .symbols.symbols-compact { bottom: -4px; right: -4px; font-size: 8px; padding: 0 2px; }
     .spirit-zone .symbols.symbols-compact .sym-icon { width: 9px; height: 9px; }
     .spirit-zone .card.has-art.has-multi-symbols > .card-overlay { top: 15%; padding-bottom: 12px; }
