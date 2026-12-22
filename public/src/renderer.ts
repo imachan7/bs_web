@@ -50,6 +50,8 @@ import { layoutSpirits, revealBattlingSpirits, saveSpiritScroll } from "./ui/spi
 import { syncEffectNotice, enqueueNotices, type NoticeInput } from "./ui/effectNotice"
 import { isPcVfxEnabled, onVfxQueueIdle, syncBattleVfx } from "./ui/battleVfx"
 import { renderHand } from "./ui/hand"
+import { renderOrderPick } from "./ui/orderPick"
+export { toggleOrderPick, takeOrderPicks } from "./ui/orderPick"
 import { renderInfo, renderBurst, renderBattle, flashBurstReveal, blockObligationReason } from "./ui/infoPanels"
 export { activeConstraints, cantActByTimed, hasArmorAgainst, hasGlobalConstraint, hasKeyword, instHasCost, instHasColor, isUntargetableByOpponent }
 
@@ -221,7 +223,9 @@ export interface UiState {
     altSummonSelect: { handIndex: number; cardId: string; candidateNexusIds: string[] } | null
     // 任意合体モード（BRAVE.md §6.4）：合体させるスピリット状態のブレイヴを選んだ状態。
     // candidateIds は合体先に選べる自分のスピリット（braveCombineCandidates と同じ判定）
-    combineBrave: { braveInstanceId: string; candidateIds: string[]; exchange?: true } | null // exchange＝合体中のブレイヴの交換（§6.4.1）
+    combineBrave: { braveInstanceId: string; candidateIds: string[]; exchange?: true; fromHostInstanceId?: string } | null // exchange＝合体中のブレイヴの交換（§6.4.1）。fromHostInstanceId＝異魔神の左右合体で外す側（#1736）
+    // 異魔神の左右合体で「分離」「交換」を押したあとの、左か右かの選択（#1736）
+    imajinSideChoice: { braveInstanceId: string; mode: "detach" | "exchange" } | null
     // 増減式の選択（PendingChoice.stepper）でいま表示している数。選択が変わったら null に戻す
     stepper: number | null
     // 【烈神速】の配分画面で、置き先に移した数（ui/coreAllocSheet.ts）
@@ -1105,6 +1109,10 @@ export function render(view: GameView, ui: UiState): void {
         // デッキの中身は cardIds（cardIndices と同じ並び）で選ぶ本人にだけ届く
         const revealed = view.revealedCards?.cardIds ?? []
         const deckIds = myPendingChoice.cardIds
+        if (myPendingChoice.prompt.includes("順番")) {
+            renderOrderPick(choiceOptionsEl, myPendingChoice.prompt, myPendingChoice.cardIndices ?? [],
+                (pos, idx) => myPendingChoice.cardZone === "deck" ? deckIds?.[pos] : revealed[idx], master)
+        } else {
         for (const [pos, idx] of (myPendingChoice.cardIndices ?? []).entries()) {
             const cardId = myPendingChoice.cardZone === "deck" ? deckIds?.[pos] : revealed[idx]
             if (cardId === undefined) continue
@@ -1115,6 +1123,7 @@ export function render(view: GameView, ui: UiState): void {
             b.classList.add("tip-card")
             b.dataset.cardId = cardId
             choiceOptionsEl.appendChild(b)
+        }
         }
         appendInlineSkip()
         show("choice-options", true)
@@ -1450,6 +1459,10 @@ export function render(view: GameView, ui: UiState): void {
             : ui.magicConfirm.choosable
                 ? `${card.name}（コスト${String(cost)}）：メイン効果とフラッシュ効果のどちらを使うか選んでください`
                 : `${card.name}（コスト${String(cost)}）を使いますか？`
+    } else if (ui.imajinSideChoice) {
+        $("targeting-info").textContent = ui.imajinSideChoice.mode === "detach"
+            ? "⚔ 分離する側を選んでください（左だけ／右だけ）"
+            : "⚔ 交換する側を選んでください（左／右）"
     } else if (ui.abilitySelect) {
         $("targeting-info").textContent = "起動：使う効果を選んでください"
     } else if (ui.soulCoreOnlySelect) {

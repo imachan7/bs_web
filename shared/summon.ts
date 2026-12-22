@@ -76,47 +76,90 @@ export function combineOwnBraveCandidates(
 // メインステップの交換（BRAVE.md §6.4.1）で、合体中のブレイヴを to へ移せるか。
 // move＝to の空いている枠へ移す（2体と合体できるスピリットの2枠目も含む。条件は普通の合体と同じ見方）。
 // swap＝to の枠が1つで埋まっているので、そのブレイヴと入れ替える。条件は合体先のスピリットだけで見る（今ついているブレイヴのコストを含めない。Q71）。両側とも満たすときだけ（Q66）。
-// 枠が2つとも埋まっているスピリットは、どちらと入れ替えるかが決まらないので null
-// ponytail: 異魔神（左右の枠）は扱わない。プールに入ったら足す
-export function braveExchangeMode(board: Board, pid: PlayerId, braveInstanceId: string, toInstanceId: string): "move" | "swap" | null {
-    const field = board.players[pid].field
-    const refsOf = (sp: CardInstance) => sp.braveRefs ?? []
-    const from = battlers(board.players[pid]).find((sp) => refsOf(sp).some((r) => r.instanceId === braveInstanceId))
-    const to = battlers(board.players[pid]).find((sp) => sp.instanceId === toInstanceId)
-    const brave = field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
-    if (!from || !to || !brave || from.instanceId === to.instanceId) return null
-    if (refsOf(from).some((r) => r.slot !== "single") || refsOf(to).some((r) => r.slot !== "single")) return null
-    const has = (sp: CardInstance, type: string) => activeConstraints(board, pid, sp).some((c) => c.type === type)
-    if (has(from, "cantSeparate") || has(to, "cantCombine") || card(to.cardId).type === "brave") return null
-    if (canCombineBraveCount(board, pid, to, brave.cardId)) return matchesBraveCondition(board, pid, to, brave.cardId) ? "move" : null
-    const refs = refsOf(to)
-    if (refs.length !== 1 || has(to, "cantSeparate")) return null
-    const other = field.combinedBraves.find((b) => b.instanceId === refs[0]!.instanceId)
-    if (!other || !matchesBraveCondition(board, pid, to, brave.cardId, true)) return null
-    return matchesBraveCondition(board, pid, from, other.cardId, true) ? "swap" : null
+// 枠が2つとも埋まっているスピリットは、どちらと入れ替えるかが決まらないので null。
+// 異魔神ブレイヴ（左右の枠）も同じ形で扱う（#1716）。2体と合体中の異魔神は、
+// fromHostInstanceId で外す側を指定すれば片方だけ交換できる（残りと合体継続。#1736。
+// Q11854 は【オンステージ】召喚時の交換ができないという回答で、メインステップの任意交換の読みではない）。
+// 1体合体中なら、移り先では元の左右の枠を優先し、その枠の合体条件を
+// 満たさなければ反対の枠へ入る（両方満たすときは元の枠のまま。左右を変えたければ交換の後に
+// 左右入れ替え（Q576）で選び直せるので、到達できる盤面は減らない）
+export interface BraveExchangePlan {
+    mode: "move" | "swap"
+    // 移すブレイヴが to で入る枠。通常ブレイヴは "single"
+    slot: "left" | "right" | "single"
 }
 
-export function braveExchangeTargets(board: Board, pid: PlayerId, braveInstanceId: string): string[] {
-    return battlers(board.players[pid]).filter((to) => braveExchangeMode(board, pid, braveInstanceId, to.instanceId) !== null).map((to) => to.instanceId)
+export function braveExchangePlan(board: Board, pid: PlayerId, braveInstanceId: string, toInstanceId: string, fromHostInstanceId?: string): BraveExchangePlan | null {
+    const field = board.players[pid].field
+    const refsOf = (sp: CardInstance) => sp.braveRefs ?? []
+    const hostsOfBrave = (id: string) => battlers(board.players[pid]).filter((sp) => refsOf(sp).some((r) => r.instanceId === id))
+    const fromHosts = hostsOfBrave(braveInstanceId)
+    const from = fromHostInstanceId === undefined
+        ? (fromHosts.length === 1 ? fromHosts[0] : undefined)
+        : fromHosts.find((sp) => sp.instanceId === fromHostInstanceId)
+    const to = battlers(board.players[pid]).find((sp) => sp.instanceId === toInstanceId)
+    const brave = field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
+    if (!from || fromHosts.length === 0 || fromHosts.length > 2 || !to || !brave) return null
+    if (fromHosts.some((sp) => sp.instanceId === to.instanceId)) return null
+    const has = (sp: CardInstance, type: string) => activeConstraints(board, pid, sp).some((c) => c.type === type)
+    if (has(from, "cantSeparate") || has(to, "cantCombine") || card(to.cardId).type === "brave") return null
+    const slotFor = (mode: "move" | "swap"): BraveExchangePlan["slot"] | null => {
+        if (!isImajinBrave(brave.cardId)) return "single"
+        const origin = refsOf(from).find((r) => r.instanceId === braveInstanceId)?.slot
+        if (origin !== "left" && origin !== "right") return null
+        const other: "left" | "right" = origin === "left" ? "right" : "left"
+        // 左右合体で片方だけ交換するときは、反対の枠は残りのホストが使っているので元の枠だけ
+        const slots = fromHosts.length > 1 ? [origin] : [origin, other]
+        // 条件の見方は mode に合わせる（move は普通の合体、swap は今のブレイヴのコストを除く。Q71）
+        const matched = matchingImajinSlots(board, pid, to, brave.cardId, slots, mode === "swap")
+        return matched[0] ?? null
+    }
+    if (canCombineBraveCount(board, pid, to, brave.cardId)) {
+        if (!matchesBraveCondition(board, pid, to, brave.cardId)) return null
+        const slot = slotFor("move")
+        return slot === null ? null : { mode: "move", slot }
+    }
+    const refs = refsOf(to)
+    // 入れ替えでは両ホストともブレイヴを失って受け取るので、分離禁止・合体禁止は両側で見る
+    if (refs.length !== 1 || has(to, "cantSeparate") || has(from, "cantCombine")) return null
+    const other = field.combinedBraves.find((b) => b.instanceId === refs[0]!.instanceId)
+    if (!other || hostsOfBrave(other.instanceId).length !== 1) return null // 入れ替え相手が左右合体中なら、戻る側が決まらないので対象外
+    if (!matchesBraveCondition(board, pid, to, brave.cardId, true)) return null
+    if (!matchesBraveCondition(board, pid, from, other.cardId, true)) return null
+    const slot = slotFor("swap")
+    return slot === null ? null : { mode: "swap", slot }
+}
+
+export function braveExchangeMode(board: Board, pid: PlayerId, braveInstanceId: string, toInstanceId: string, fromHostInstanceId?: string): "move" | "swap" | null {
+    return braveExchangePlan(board, pid, braveInstanceId, toInstanceId, fromHostInstanceId)?.mode ?? null
+}
+
+export function braveExchangeTargets(board: Board, pid: PlayerId, braveInstanceId: string, fromHostInstanceId?: string): string[] {
+    return battlers(board.players[pid]).filter((to) => braveExchangeMode(board, pid, braveInstanceId, to.instanceId, fromHostInstanceId) !== null).map((to) => to.instanceId)
 }
 
 // メインステップの任意分離（§6.4）の可否判定（コア支払い以外）。サーバー validateDetachBrave と画面の分離ボタン表示で共有する
-export function detachBraveDenial(board: Board, pid: PlayerId, braveInstanceId: string): string | null {
+export function detachBraveDenial(board: Board, pid: PlayerId, braveInstanceId: string, hostInstanceId?: string): string | null {
     const player = board.players[pid]
     const brave = player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
     if (!brave) return "合体しているブレイヴが見つかりません"
-    // 異魔神ブレイヴ（実体1つ・参照2本）は片方だけ外す形が未確定なので対象外（§11.6）
+    // 異魔神ブレイヴの左右合体（実体1つ・参照2本）は、片方だけ外して残りと合体継続も、
+    // 両方から外してスピリット状態にすることもできる（§6.4・§11.6。2026-12-21 ユーザー確認。
+    // Q11854 は【オンステージ】召喚時の交換ができないという回答で、任意分離の読みではない）
     const hosts = battlers(player).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
-    if (hosts.length !== 1) return "このブレイヴは分離できません"
-    if (activeConstraints(board, pid, hosts[0]!).some((c) => c.type === "cantSeparate")) {
+    if (hosts.length === 0 || hosts.length > 2) return "このブレイヴは分離できません"
+    const targets = hostInstanceId === undefined ? hosts : hosts.filter((sp) => sp.instanceId === hostInstanceId)
+    if (targets.length === 0) return "このブレイヴは分離できません"
+    if (targets.some((host) => activeConstraints(board, pid, host).some((c) => c.type === "cantSeparate"))) {
         return "この合体スピリットは分離できません"
     }
-    if (cantSpiritStateBrave(board, pid)) return "相手の効果により、ブレイヴをスピリット状態にできません"
+    // 片方だけ外すときはスピリット状態にならないので、「スピリット状態にできない」は効かない
+    if (targets.length === hosts.length && cantSpiritStateBrave(board, pid)) return "相手の効果により、ブレイヴをスピリット状態にできません"
     return null
 }
 
-export function canDetachBrave(board: Board, pid: PlayerId, braveInstanceId: string): boolean {
-    return detachBraveDenial(board, pid, braveInstanceId) === null
+export function canDetachBrave(board: Board, pid: PlayerId, braveInstanceId: string, hostInstanceId?: string): boolean {
+    return detachBraveDenial(board, pid, braveInstanceId, hostInstanceId) === null
 }
 
 // 【抜刀】の「このスピリットと合体可能な」（公式 Q800・Q802）：合体条件だけを見る（合体禁止中でも true＝Q798）。

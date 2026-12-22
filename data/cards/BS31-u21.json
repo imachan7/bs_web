@@ -245,6 +245,7 @@
     "phase": "main",
     "turn": "own",
     "subjectFilter": {
+     "excludeSelf": true,
      "family": "家臣",
      "kinds": [
       "spirit"

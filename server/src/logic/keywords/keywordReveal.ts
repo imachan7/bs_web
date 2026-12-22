@@ -37,11 +37,18 @@ yield { src, effect: mod}
 }
 }
 
-// C：そのキーワードの revealOpen の枚数に足す delta の合計
-export function keywordRevealCountDelta(state: GameState, owner: PlayerId, keyword: Keyword): number {
-let total = 0
-for (const { effect} of activeMods<RevealCountMod>(state, owner, keyword, "keywordRevealCount", null)) total += effect.delta
-return total
+// C：そのキーワードの revealOpen の枚数。mode: "set"（「N枚にする」）があれば
+// 印刷の枚数をその値へ置き換え（複数あれば最大。体数分積み上がらない）、
+// mode: "add"（「+N枚する」）の delta はその上に足す
+export function keywordRevealCount(state: GameState, owner: PlayerId, keyword: Keyword, base: number): number {
+    let setTo: number | null = null
+    let delta = 0
+    for (const { effect } of activeMods<RevealCountMod>(state, owner, keyword, "keywordRevealCount", null)) {
+        if (effect.mode === "set") setTo = setTo === null ? effect.count : Math.max(setTo, effect.count)
+        else if (effect.mode === "add") delta += effect.delta
+        else throw new Error(`keywordRevealCount: 想定外の mode ${JSON.stringify(effect)}`)
+    }
+    return (setTo ?? base) + delta
 }
 
 // E：そのキーワードの「残りを破棄」の置き換え。複数あっても最初に見つかった1つだけ効く

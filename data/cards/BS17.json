@@ -4573,17 +4573,22 @@
   "effects": [
    {
     "id": "BS17-067-e1",
-    "kind": "symbolWhenSummoning",
+    "kind": "symbolFix",
     "levels": [
      1,
      2
     ],
+    "target": "self",
+    "count": 2,
     "color": "white",
-    "count": 1,
-    "pick": {
+    "summonReductionOnly": true,
+    "summonedPick": {
      "cardType": "brave"
     },
-    "ownMainStepOnly": true
+    "phaseTurn": {
+     "phase": "main",
+     "turn": "own"
+    }
    },
    {
     "id": "BS17-067-e2",

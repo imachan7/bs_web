@@ -26,6 +26,8 @@ import {
     IMAJIN_SLOT_LEFT,
     IMAJIN_SLOT_RIGHT,
     imajinFreeSlots,
+    imajinDualSwapHosts,
+    imajinSwapTargetSlot,
     instColors,
     isImajinBrave,
     matchingImajinSlots,
@@ -146,13 +148,17 @@ export function attachBrave(
 // 分離したブレイヴはホストの疲労状態を引き継ぐ（§12.5：ルール改定で移動元が疲労していると移動先も疲労になる）
 export function detachBraveByEffect(state: GameState, ownerPid: PlayerId, host: CardInstance, brave: CardInstance): void {
     const player = state.players[ownerPid]
+    // 異魔神ブレイヴが別のスピリットとも合体しているときは、もう1体からも分離してスピリット状態にする（Q5791）
+    const hosts = hostsOf(player, brave)
     // BS13-005強暴竜ディラノ・レックス：【超覚醒】を持つ自分の合体スピリットは分離できない（全入口共通の最終防波堤）
-    if (activeConstraints(state, ownerPid, host).some((c) => c.type === "cantSeparate")) {
+    if (hosts.some((h) => activeConstraints(state, ownerPid, h).some((c) => c.type === "cantSeparate"))) {
         log(state, `${getCard(host.cardId).name}は分離できなかった。`)
         return
     }
-    host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
-    if (host.braveRefs.length === 0) delete host.braveRefs
+    for (const h of hosts) {
+        h.braveRefs = (h.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
+        if (h.braveRefs.length === 0) delete h.braveRefs
+    }
     const at = player.field.combinedBraves.findIndex((b) => b.instanceId === brave.instanceId)
     if (at !== -1) player.field.combinedBraves.splice(at, 1)
     brave.isRested = isImajinBrave(brave.cardId) ? false : host.isRested
@@ -396,8 +402,17 @@ export function detachBraveVoluntary(
     host: CardInstance,
     brave: CardInstance,
     paySources?: PaySource[],
+    hostOnly = false,
 ): void {
     const player = state.players[pid]
+    // 異魔神の左右合体で片方だけ外すときは、残りと合体したままなので参照を1本切るだけ（§11.6）
+    if (hostOnly) {
+        host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
+        if (host.braveRefs.length === 0) delete host.braveRefs
+        refreshLevelAsOverrides(state)
+        log(state, `${player.name}は${getCard(host.cardId).name}から${getCard(brave.cardId).name}を分離させた。`)
+        return
+    }
     const need = braveKeepCores(brave)
     // コストは0・置くコアが need。payCost の戻り値は「フィールドのコアから置くコアへ回った数」
     const placedFromField = payCost(state, pid, 0, paySources, need)
@@ -740,3 +755,29 @@ function takeBraveKeep(
     return entry
 }
 
+
+// メインステップの異魔神ブレイヴ左右入れ替え（Q576）。スピリット状態にせず slot だけを切り替える
+// （コア・疲労は動かさない）。2体合体中は左ホストと右ホストの枠を入れ替える（右と左の交換。
+// 2026-12-21 ユーザー指定）。検証は呼び出し側（validateSwapImajinSlot）で済んでいる前提
+export function swapImajinSlots(state: GameState, pid: PlayerId, braveInstanceId: string): string | null {
+    const player = state.players[pid]
+    const brave = player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
+    if (!brave) return "対象のカードが見つかりません"
+    const dual = imajinDualSwapHosts(state, pid, braveInstanceId)
+    if (dual) {
+        ;(dual.left.braveRefs ?? []).find((r) => r.instanceId === braveInstanceId)!.slot = "right"
+        ;(dual.right.braveRefs ?? []).find((r) => r.instanceId === braveInstanceId)!.slot = "left"
+        refreshLevelAsOverrides(state)
+        log(state, `${player.name}は${getCard(brave.cardId).name}の左右を入れ替えた（${getCard(dual.right.cardId).name}が左、${getCard(dual.left.cardId).name}が右）。`)
+        return null
+    }
+    const targetSlot = imajinSwapTargetSlot(state, pid, braveInstanceId)
+    if (!targetSlot) return "このブレイヴの左右は入れ替えられません"
+    const host = battlers(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
+    const ref = host ? (host.braveRefs ?? []).find((r) => r.instanceId === braveInstanceId) : undefined
+    if (!host || !ref) return "対象のカードが見つかりません"
+    ref.slot = targetSlot
+    refreshLevelAsOverrides(state)
+    log(state, `${player.name}は${getCard(host.cardId).name}に合体している${getCard(brave.cardId).name}を${targetSlot === "left" ? "左" : "右"}合体に入れ替えた。`)
+    return null
+}
