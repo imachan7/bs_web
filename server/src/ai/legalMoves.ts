@@ -8,6 +8,7 @@
 // ここは「合法かどうか」だけを見る。どれを選ぶかは evaluate.ts が決める。
 import { ifCondMet } from "../logic/ifCond"
 import { summonModesFor } from "../../../shared/rules/summonModes"
+import { kourinCheck, kourinWouldDeplete } from "../../../shared/rules/kourin"
 import { summonPreludeExhaustEffective, summonPreludeSpecs, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { instBaseCost } from "../../../shared/rules/level"
 import type { ActionCtx } from "../logic/actions/types"
@@ -780,9 +781,32 @@ function awakenMoves(state: GameState, pid: PlayerId): AiMove[] {
     return moves
 }
 
+// 《煌臨》の候補を列挙する。維持コアが足りなくなって自滅する相手は選ばない
+function kourinMoves(state: GameState, pid: PlayerId): AiMove[] {
+    const moves: AiMove[] = []
+    const seen = new Set<string>()
+    const hand = state.players[pid].hand
+    for (let handIndex = 0; handIndex < hand.length; handIndex++) {
+        const cardId = hand[handIndex]!
+        if (seen.has(cardId)) continue
+        seen.add(cardId)
+        const checked = kourinCheck(state, pid, handIndex)
+        if (typeof checked === "string") continue
+        const cardName = getCard(cardId).name
+        for (const cand of checked.candidates) {
+            if (kourinWouldDeplete(state, pid, cardId, cand)) continue
+            moves.push({
+                action: { type: "kourin", handIndex, targetInstanceId: cand.instanceId },
+                reason: `${cardName}を${getCard(cand.cardId).name}に煌臨`,
+            })
+        }
+    }
+    return moves
+}
+
 // フラッシュタイミング（優先権を持っているとき）。パスは常に候補に入れる
 function flashMoves(state: GameState, pid: PlayerId): AiMove[] {
-    const moves = [...handMoves(state, pid), ...trashSummonMoves(state, pid), ...abilityMoves(state, pid), ...awakenMoves(state, pid)]
+    const moves = [...handMoves(state, pid), ...kourinMoves(state, pid), ...trashSummonMoves(state, pid), ...abilityMoves(state, pid), ...awakenMoves(state, pid)]
     if (validatePass(state, pid) === null) {
         moves.push({ action: { type: "pass" }, reason: "フラッシュをパス" })
     }

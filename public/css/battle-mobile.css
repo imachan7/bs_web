@@ -38,6 +38,10 @@
     /* 状態の札（スマホはカード幅に合わせて小さく、従来どおり左上に寄せる） */
     .state-badges { top: 24px; left: -4px; right: auto; bottom: auto; align-items: flex-start; }
     .state-badge { font-size: 9px; padding: 1px 5px; }
+    /* 煌臨元の枚数は、BP・コア数に掛からないカードの左下の角に「煌1」と短く出す */
+    .state-badges:has(> .state-kourin:only-child) { top: auto; bottom: -7px; }
+    .state-badge.state-kourin { font-size: 0; }
+    .state-badge.state-kourin::after { content: attr(data-short); font-size: 9px; }
     #btn-status-menu { display: inline-block; flex: none; }
     #status-menu { display: none; }
     /* ≡ は中央の帯の右端（ui/statusMenu.ts が移す）。欄は画面の下から横幅いっぱい・2列で出す（片手で届く。2026-11-25 試作） */

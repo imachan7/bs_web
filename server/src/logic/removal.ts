@@ -44,6 +44,7 @@ import { returnTrashOnOwnKeywordSpiritDestroyed } from "./trashReturnOnDestroyed
 import { destroyedBunshinGoesToHand, leavesNothingBehind } from "./keywords/bunshin"
 import { isTokenCard } from "../../../shared/cardDb"
 import { trashUnderCards } from "./zones/underCards"
+import { returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
 import { leaveField, removeFromField } from "./leaveField"
 import { collectBattleOutcomeTriggers, collectBattleOpponentLeftTriggers, collectNormalBattleOpponentLeftTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
 import { collectTosshinTriggers } from "./keywords/tosshin"
@@ -1026,13 +1027,15 @@ export function commitPendingDestruction(
             trashed = true
         }
     } else if (!token) {
-        if (toDeckBottom) player.deck.push(inst.cardId)
-        else if (toHand) {
-            player.hand.push(inst.cardId)
+        const kourinOrigins = takeKourinOrigins(inst)
+        if (toDeckBottom) {
+            returnCardsToDeckWithOrder(state, ownerPid, state.currentEffectSource?.pid ?? ownerPid, [inst.cardId, ...kourinOrigins], false)
+        } else if (toHand) {
+            player.hand.push(inst.cardId, ...kourinOrigins)
             queueHandGained(state, ownerPid, { causePid: ownerPid, causeType: getCard(handRedirectSource.cardId).type, causeColors: instColors(handRedirectSource) })
             log(state, `${player.name}の${getCard(inst.cardId).name}はトラッシュではなく手札に戻った。`)
         } else {
-            player.trashCards.push(inst.cardId)
+            player.trashCards.push(...kourinOrigins, inst.cardId)
             if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
             trashed = true
         }

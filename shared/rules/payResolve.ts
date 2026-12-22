@@ -102,6 +102,7 @@ export const ACTIVATED_PAY_TYPES = [
     "moveCards",
     "removeCores",
     "discard",
+    "discardKourinOrigin",
     "placeCores",
     "moveCoresFromSpirit",
     "summon",
@@ -165,6 +166,8 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             // 相手の手札内容を読む形は Board に無い
             if (action.cardTypeFilter !== undefined && action.side !== "own") return false
             if (action.forcedTargetPid !== undefined) return false
+            return true
+        case "discardKourinOrigin":
             return true
         case "timedEffect":
             return action.target === undefined || action.target === "self" || action.target === "braveHost" || action.target === "event"
@@ -920,6 +923,8 @@ export function canPayResolveShared(
         case "discard":
             if (action.from === "deck") return false
             return discardPayableShared(board, owner, action, srcColors, srcType, ctx)
+        case "discardKourinOrigin":
+            return self !== null && (self.kourinOrigins?.length ?? 0) >= action.count
         case "destroyBrave": {
             if (action.side === "own") {
                 return self !== null && bravesOf(board.players[owner], self).some((b) => b.cardId === action.cardId)
@@ -1163,6 +1168,7 @@ export function canPayResolveShared(
 const UNPAYABLE_REASONS_SHARED: Partial<Record<EffectAction["type"], string>> = {
     draw: "ドローできるデッキの枚数がない",
     discard: "破棄できるカードが足りない",
+    discardKourinOrigin: "煌臨元カードが足りない",
     timedEffect: "指定できるスピリットがいない",
     destroy: "破壊するスピリットがいない",
     moveSoulCore: "移せる[ソウルコア]がない",

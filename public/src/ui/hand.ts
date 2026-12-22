@@ -154,6 +154,7 @@ export function handCardEl(
             ui.paying?.handIndex ??
             ui.soulCoreOnlySelect?.handIndex ??
             ui.magicConfirm?.handIndex ??
+            ui.kourinSelect?.handIndex ??
             ui.exReductionSelect?.handIndex ??
             ui.targeting?.handIndex ?? null
         if (selectedHandIndex !== null && g.indices.includes(selectedHandIndex)) {
