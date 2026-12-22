@@ -294,6 +294,9 @@
             },
             {
               "type": "removeCores",
+              "from": [
+                "spirit"
+              ],
               "to": "trash",
               "target": "spread",
               "count": 1,
@@ -405,6 +408,7 @@
               "from": "revealed",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "optional": true,
               "exhausted": true,
               "summonedBy": "friend",
@@ -450,6 +454,7 @@
               "from": "revealed",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "optional": true,
               "exhausted": true,
               "summonedBy": "friend",

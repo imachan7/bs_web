@@ -639,7 +639,8 @@
             },
             "then": {
               "type": "lifeCrush",
-              "count": 1
+              "count": 1,
+              "dest": "reserve"
             }
           }
         }
@@ -1380,7 +1381,8 @@
         ],
         "action": {
           "type": "lifeCrush",
-          "count": 2
+          "count": 2,
+          "dest": "reserve"
         }
       },
       {
@@ -1397,7 +1399,8 @@
         ],
         "action": {
           "type": "lifeCrush",
-          "count": 2
+          "count": 2,
+          "dest": "reserve"
         }
       }
     ]
@@ -1465,7 +1468,8 @@
         ],
         "action": {
           "type": "lifeCrush",
-          "count": 2
+          "count": 2,
+          "dest": "reserve"
         }
       },
       {
@@ -1773,6 +1777,9 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": [
+            "field"
+          ],
           "to": "trash",
           "target": "spread",
           "count": 3,
@@ -1797,6 +1804,9 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": [
+            "field"
+          ],
           "to": "trash",
           "target": "spread",
           "count": 3,
@@ -1831,6 +1841,9 @@
         },
         "action": {
           "type": "removeCores",
+          "from": [
+            "field"
+          ],
           "to": "void",
           "target": "spread",
           "count": 1,
@@ -1920,7 +1933,8 @@
         },
         "action": {
           "type": "lifeCrush",
-          "count": 1
+          "count": 1,
+          "dest": "reserve"
         }
       }
     ]
@@ -2174,6 +2188,9 @@
           },
           "then": {
             "type": "removeCores",
+            "from": [
+              "field"
+            ],
             "target": "all",
             "count": 1,
             "filter": {
@@ -2185,6 +2202,9 @@
           },
           "else": {
             "type": "removeCores",
+            "from": [
+              "field"
+            ],
             "target": "all",
             "count": 1,
             "filter": {
@@ -2989,7 +3009,8 @@
         "uniqueByName": true,
         "action": {
           "type": "lifeCrush",
-          "count": 1
+          "count": 1,
+          "dest": "reserve"
         }
       }
     ]
@@ -3791,6 +3812,7 @@
               "type": "moveCards",
               "from": "hand",
               "dest": "summon",
+              "pay": "free",
               "count": 1,
               "optional": true,
               "pick": {
@@ -3802,6 +3824,7 @@
               "type": "moveCards",
               "from": "trash",
               "dest": "summon",
+              "pay": "free",
               "count": 1,
               "optional": true,
               "pick": {
@@ -4056,7 +4079,8 @@
                   "action": {
                     "type": "lifeCrush",
                     "count": 1,
-                    "countCounter": "destroyedThisBattle"
+                    "countCounter": "destroyedThisBattle",
+                    "dest": "reserve"
                   }
                 }
               ]
@@ -4337,6 +4361,9 @@
           "actions": [
             {
               "type": "removeCores",
+              "from": [
+                "field"
+              ],
               "target": "one",
               "count": "all",
               "to": "void",

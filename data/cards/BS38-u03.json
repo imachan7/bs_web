@@ -149,7 +149,8 @@
           },
           "then": {
             "type": "lifeCrush",
-            "count": 1
+            "count": 1,
+            "dest": "reserve"
           }
         }
       },
@@ -289,7 +290,8 @@
             },
             "then": {
               "type": "lifeCrush",
-              "count": 1
+              "count": 1,
+              "dest": "reserve"
             }
           }
         }
@@ -365,6 +367,9 @@
           },
           "else": {
             "type": "removeCores",
+            "from": [
+              "spirit"
+            ],
             "count": 1,
             "target": "spread"
           }
@@ -646,6 +651,7 @@
                 "type": "moveCards",
                 "from": "trash",
                 "dest": "summon",
+                "pay": "free",
                 "count": 1,
                 "countCounter": "lastCores",
                 "upTo": true,
