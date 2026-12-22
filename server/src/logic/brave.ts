@@ -26,6 +26,7 @@ import {
     IMAJIN_SLOT_LEFT,
     IMAJIN_SLOT_RIGHT,
     imajinFreeSlots,
+    hostAvailableImajinSlots,
     instColors,
     isImajinBrave,
     matchingImajinSlots,
@@ -78,8 +79,8 @@ export function attachBrave(
     } else if (isImajinBrave(brave.cardId)) {
         // 異魔神ブレイヴ：1体目は条件に合う枠から選択（片方なら自動）、2体目は空いた枠へ自動（Q565・Q11853）
         if ((host.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId)) return
-        const freeSlots = imajinFreeSlots(player, brave.instanceId)
-        const matched = matchingImajinSlots(state, pid, host, brave.cardId).filter((s) => freeSlots.includes(s))
+        const freeSlots = hostAvailableImajinSlots(host, imajinFreeSlots(player, brave.instanceId))
+        const matched = matchingImajinSlots(state, pid, host, brave.cardId, freeSlots)
         if (matched.length === 0) return
         if (matched.length === 2 && state.interactiveTargets) {
             const alreadyOnField =

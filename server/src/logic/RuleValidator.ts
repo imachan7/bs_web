@@ -7,7 +7,7 @@ import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summo
 import type { SummonPayOffOption } from "../../../shared/summonPayOff"
 import { coreGainAllowed } from "./coreGainCap"
 import { coreRemovalAllowed } from "./coreGate"
-import { entryActive, hasCombinedEffectsUsable } from "../../../shared/rules/effectStop"
+import { combinedGateOk, entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { moveCardCandidates } from "./actions/moveCards"
@@ -32,7 +32,7 @@ import {
     placedCoresForSummon,
     findBattler,
 } from "./GameState"
-import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isImajinBrave, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostsOf, imajinFreeSlots, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk, canSwapImajinSlot } from "../../../shared/rules"
+import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isImajinBrave, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostsOf, imajinFreeSlots, hostAvailableImajinSlots, matchingImajinSlots, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk, canSwapImajinSlot } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashHandSummonKind, flashSummonPayableInstanceIds, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
@@ -242,7 +242,10 @@ export function validateSummon(
         if (getCard(host.cardId).type === "brave") return "スピリット状態のブレイヴにはブレイヴを合体できません"
         if (!canCombineBraveCount(state, pid, host, cardId)) return "そのスピリットには既にブレイヴが合体しています"
         if (activeConstraints(state, pid, host).some((c) => c.type === "cantCombine")) return "そのスピリットは合体できません"
-        if (!matchesBraveCondition(state, pid, host, cardId)) return "そのスピリットは合体条件を満たしていません"
+        const condOk = isImajinBrave(cardId)
+            ? matchingImajinSlots(state, pid, host, cardId, hostAvailableImajinSlots(host)).length > 0
+            : matchesBraveCondition(state, pid, host, cardId)
+        if (!condOk) return "そのスピリットは合体条件を満たしていません"
         // 合体中のブレイヴはコアを持たない（Lv1が0コア）。レベル指定は受け付けない
         if (level !== undefined && level !== 1) return "ダイレクトブレイヴではレベルを指定できません"
     }
@@ -1190,7 +1193,7 @@ export function validateActivateAbility(
     const host = brave ? hostsForWhileCombined(state.players[pid], brave, effect.whileCombined)[0] : inst
     if (!host) return "合体先のスピリットが見つかりません"
     const level = currentLevel(host).level
-    if (effect.whileCombined && !brave && !hasCombinedEffectsUsable(state, pid, inst)) return "合体しているときだけ発動できます"
+    if (effect.whileCombined && !brave && !combinedGateOk(state, pid, inst, effect, host)) return "合体しているときだけ発動できます"
     if (!effect.whileCombined && brave) return "この効果は合体中のブレイヴからは発動できません"
     // ステップ・手番の明示（『自分のアタックステップ』等）。timing だけでは絞れないぶんをここで見る（entryActive も見るが、理由の文言を分けるため先に見る）
     if (effect.phaseTurn) {
@@ -1567,14 +1570,17 @@ export function validateBlock(
     if (blockExhaustSpiritRequired(state, opponentOf(pid), costAttacker) && !state.players[pid].field.spirits.some((sp) => sp.instanceId !== instanceId && !sp.isRested)) {
         return "疲労させるスピリットがいないためブロックできません"
     }
-    // 制約 blockSpiritAllCoresToTrash：発生源ごとに1体ずつ別のスピリットのコアすべてを置くので、
-    // 候補の和集合が支払いの数に足りなければブロックできない（destroyOwnSpirit と同じ数え方）
+    // 制約 blockSpiritAllCoresToTrash：コアすべて（count 省略）は発生源ごとに別の1体から置くので、
+    // 候補の和集合がコアすべての支払い数に足りなければブロックできない（destroyOwnSpirit と同じ数え方）
     const spiritCoreTolls = blockSpiritCoreTolls(state, opponentOf(pid), costAttacker)
     if (spiritCoreTolls.length > 0) {
         const pools = spiritCoreTolls.map((toll) => blockSpiritCoreCandidates(state, pid, instanceId, opponentOf(pid), toll))
+        const allCoreCount = spiritCoreTolls.filter((toll) => toll.count === undefined).length
         const union = new Set(pools.flatMap((pool) => pool.map((sp) => sp.instanceId)))
-        if (pools.some((pool) => pool.length === 0) || union.size < spiritCoreTolls.length) {
-            return "コアすべてをトラッシュに置けるスピリットがいないためブロックできません"
+        if (pools.some((pool) => pool.length === 0) || (allCoreCount > 0 && union.size < allCoreCount)) {
+            return allCoreCount === spiritCoreTolls.length
+                ? "コアすべてをトラッシュに置けるスピリットがいないためブロックできません"
+                : "コアをトラッシュに置けるスピリットがいないためブロックできません"
         }
     }
     // 義務があり、ブロックできるスピリットがいるなら、アルティメットで済ませて義務を逃れることはできない（2026-11-29 ユーザー確認）

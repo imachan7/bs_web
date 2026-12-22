@@ -13,6 +13,10 @@ export function isTrashWaiting(inst: MaybeInst): boolean {
     return inst?.waiting?.kind === "destroy" || inst?.waiting?.kind === "vanish"
 }
 
+export function isDestroyWaiting(inst: MaybeInst): boolean {
+    return inst?.waiting?.kind === "destroy"
+}
+
 export function isVanishWaiting(inst: MaybeInst): boolean {
     return inst?.waiting?.kind === "vanish"
 }

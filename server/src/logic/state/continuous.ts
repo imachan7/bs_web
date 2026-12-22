@@ -34,6 +34,7 @@ import {
     instIsVanilla,
     isVanillaCard,
     isVirtualSource,
+    isImajinBrave,
     cardNameContains,
     cardNameIs,
     isCombinedWithSymbollessBrave,
@@ -1064,6 +1065,8 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
                     for (const spirit of player.field.spirits) {
                         if (getCard(spirit.cardId).type !== "brave") continue
+                        if (effect.filter?.imajinOnly && !isImajinBrave(spirit.cardId)) continue
+                        if (effect.filter?.minCores !== undefined && spirit.cores < effect.filter.minCores) continue
                         noteCoverage(effect, "braveStatsAs")
                         spirit.braveStatsAsContinuous = {
                             cost: effect.cost,
@@ -1076,7 +1079,9 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         // テキストが定めているのは「コスト◯/系統◯/シンボル1個/Lv1 BP◯」という1つの型で、
                         // シンボルの色も発生源が定める（ブレイヴごとに変わるなら一律に書けない）。
                         // そのため**元々シンボルを持たないブレイヴにも1個与えられる**。
-                        // 別の色のシンボルを定める効果が出てきたら、そのときに色の軸をEffectDefへ足す
+                        // 別の色のシンボルを定める効果が出てきたら、そのときに色の軸をEffectDefへ足す。
+                        // symbolCount 省略時はシンボルを上書きしない（BS38-RVX06＝シンボルを与えない）
+                        if (effect.symbolCount === undefined) continue
                         const baseColor = onlyColors(getCard(source.cardId).symbol)[0]
                         if (!baseColor) continue
                         spirit.symbolsOverrideContinuous = new Array(effect.symbolCount).fill(baseColor)

@@ -13,6 +13,8 @@ import { checkExhaustOnCoreChange, recordCorePlaced } from "../state/exhaust"
 import { moveSoulCore, moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
 import { fireSoulCorePlaced, moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { checkNexusDeplete, destroySpirit } from "../removal"
+import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
+import { fireFieldEventTriggers } from "../fieldEventTriggers"
 
 // [ソウルコア]が載っている場の個体のうち fromFilter（省略時は場のスピリット／アルティメット／ネクサス）に合うものを返す
 export function moveSoulCoreSourceInstance(
@@ -89,9 +91,25 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
         log(state, `${sourceName}：移せる[ソウルコア]がなかった。`)
         return
     }
+    const fromLife = soul!.zone === "life"
+    if (fromLife && (player.life < 1 || !canPayLife(state, lifeCostQuery(owner, 1, self)))) {
+        log(state, `${sourceName}：ライフから[ソウルコア]を移せなかった。`)
+        return
+    }
     const fromInst =
         soul!.zone === "instance" ? (findBattler(player, soul!.instanceId) ?? findNexus(player, soul!.instanceId)) : undefined
     const afterLeave = (): void => {
+        // ライフから移したときはライフ減少として扱う（Q6216：ライフ減少の誘発・バースト可）
+        if (fromLife) {
+            recordLifeLoss(state, owner, 1, self, "effect")
+            if (settleLifeZero(state, owner) !== "lost") {
+                fireFieldEventTriggers(state, owner, "ownLifeLost", undefined, undefined, undefined, undefined, {
+                    lifeReduced: 1,
+                    lifeLossCause: { pid: owner, kind: "effect" },
+                })
+            }
+            return
+        }
         if (!fromInst) return
         checkExhaustOnCoreChange(state, owner, fromInst, { viaEffect: true, isRemoval: true })
         if (findBattler(player, fromInst.instanceId) && wouldDeplete(state, owner, fromInst)) {

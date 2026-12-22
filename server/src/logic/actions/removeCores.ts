@@ -48,6 +48,7 @@ import { coreFloorPayApplicable, revealFloorPayCard } from "../state/coreFloorPa
 import { vanishSaveApplicable } from "../state/vanishSave"
 import type { VanishPayAnswer } from "../state/vanishSave"
 import { matchesPick } from "./revealAction"
+import { grantedTargetKinds } from "../targetKindsGrant"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import { requestCardChoice } from "../targeting"
 import { resolveDeclaredSpread } from "./removeCoresDeclaredSpread"
@@ -66,8 +67,19 @@ const nexusIsRemoveCoresCandidate = (filter: { kinds?: readonly string[] } | und
     filter?.kinds === undefined || filter.kinds.includes("nexus")
 const takesNexusCandidates = (from: Zone[], filter: { kinds?: readonly string[] } | undefined): boolean =>
     takesNexuses(from) && nexusIsRemoveCoresCandidate(filter)
-const spiritsIn = (player: GameState["players"][PlayerId], from: Zone[]): CardInstance[] =>
-    from.includes("field") ? battlers(player) : from.includes("spirit") ? player.field.spirits : []
+const spiritsIn = (
+    player: GameState["players"][PlayerId],
+    from: Zone[],
+    pid?: PlayerId,
+    filter?: ResolvedTargetFilter,
+): CardInstance[] => {
+    if (from.includes("field")) return battlers(player)
+    if (!from.includes("spirit")) return []
+    if (pid !== undefined && filter?.alsoKinds?.pid === pid && filter.alsoKinds.kinds.includes("ultimate")) {
+        return battlers(player)
+    }
+    return player.field.spirits
+}
 type Dest = "reserve" | "trash" | "void" | "life"
 type CountSpec = number | "all" | "toLowerLevel"
 
@@ -348,16 +360,18 @@ function noteEmptied(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, before: 
 
 // スピリット／ネクサス1体から amount 個取る（スピリットは保護・下限・維持コア割れを見る removeCores* を通す。
 // ネクサスは装甲・維持コアの概念が無いので直接動かす＝bothSidesCoreToVoid等と同じ扱い）
-function applyToIndividual(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount: number, to: Dest, scope: "targeted" | "area", includeSoul = false, floorPayAnswer: boolean | undefined = undefined, vanishPayAnswer: VanishPayAnswer | undefined = undefined, byKagemushaEffect?: boolean, recordMoved = false, soulCore?: SoulCoreHandling): void {
+function applyToIndividual(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount: number, to: Dest, scope: "targeted" | "area", includeSoul = false, floorPayAnswer: boolean | undefined = undefined, vanishPayAnswer: VanishPayAnswer | undefined = undefined, byKagemushaEffect?: boolean, recordMoved = false, soulCore?: SoulCoreHandling): number {
     const { state } = ctx
     if (battlers(state.players[pid]).includes(inst)) {
         const before = inst.cores
         const taken = applyToSpirit(ctx, pid, inst, amount, to, scope, includeSoul, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, soulCore)
         noteEmptied(ctx, pid, inst, before)
         if (recordMoved && taken > 0) noteMovedTarget(ctx, inst.instanceId)
-        return
+        return taken
     }
+    const before = inst.cores
     takeFromNexus(ctx, pid, inst, amount, to, includeSoul, soulCore)
+    return Math.max(0, before - inst.cores)
 }
 
 function applyToSpirit(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount: number, to: Dest, scope: "targeted" | "area", includeSoul = false, floorPayAnswer: boolean | undefined = undefined, vanishPayAnswer: VanishPayAnswer | undefined = undefined, byKagemushaEffect?: boolean, soulCore?: SoulCoreHandling): number {
@@ -480,7 +494,15 @@ export function removeCoresAchievableCountForPay(
     }
 
     const from = action.from ?? ["spirit"]
-    const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+    const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
+    const inKidoBurst = (action as { kidoBurst?: true }).kidoBurst === true
+    if (filter.kinds === undefined) {
+        const alsoKinds = grantedTargetKinds(state, owner, self, false, false, inKidoBurst)
+        if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
+    } else if (inKidoBurst && filter.kinds.includes("spirit")) {
+        const alsoKinds = grantedTargetKinds(state, owner, self, false, true, true)
+        if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
+    }
     const pids = pidsFor(action.side ?? "opponent", owner, opp)
     // taxSource（Q5826）：効果税の支払いは税の発生源（相手側）の効果として耐性・保護を見る
     const effActor = action.taxSource ? opp : owner
@@ -494,7 +516,7 @@ export function removeCoresAchievableCountForPay(
         if (from.includes("reserve")) zones += toVoidOrLife ? normalReserveOf(player) : player.reserve
         if (from.includes("trash")) zones += toVoidOrLife ? normalTrashOf(player) : player.trashCores
         if (takesSpirits(from)) {
-            for (const s of spiritsIn(player, from)) {
+            for (const s of spiritsIn(player, from, pid, filter)) {
                 if (!matchesTarget(state, pid, s, filter, self?.instanceId)) continue
                 if (!canTakeCoresFrom(state, pid, s, effActor, effColors, effType)) continue
                 const allowed = coreRemovalAllowed(state, { ownerPid: pid, target: s, amount: s.cores, cause: "effect", actorPid: effActor, sourceType: effType, ...(action.to === "trash" || action.to === "void" || action.to === "life" ? {} : { toReserve: true as const }) })
@@ -589,7 +611,7 @@ const resolveAllTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     const list: { pid: PlayerId; inst: CardInstance }[] = []
     for (const pid of pids) {
         if (takesSpirits(from)) {
-            for (const s of spiritsIn(state.players[pid], from)) {
+            for (const s of spiritsIn(state.players[pid], from, pid, filter)) {
                 if (s.cores <= 0) continue
                 if (action.leaveAtLeast !== undefined && s.cores <= action.leaveAtLeast) continue
                 if (!matchesTarget(state, pid, s, filter, self?.instanceId)) continue
@@ -678,7 +700,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     const candidatesFor = (): { pid: PlayerId; inst: CardInstance }[] => {
         const list: { pid: PlayerId; inst: CardInstance }[] = []
         for (const pid of pids) {
-            for (const s of spiritsIn(state.players[pid], from)) {
+            for (const s of spiritsIn(state.players[pid], from, pid, filter)) {
                 if (excludeIds.includes(s.instanceId)) continue
                 if (action.soulCore !== undefined && "exclude" in action.soulCore && normalCoresOn(state.players[pid], s) <= 0) continue // [ソウルコア]だけの個体は取るものが無い
                 if (action.leaveAtLeast !== undefined && s.cores <= action.leaveAtLeast) continue
@@ -730,7 +752,8 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         if (vanishPay === "asked") return true
         const soul = soulFor(ctx, resume, pid, inst, to, amount)
         if (soul === "asked") return true
-        applyToIndividual(ctx, pid, inst, amount, to, "targeted", soul, floorPay === true, vanishPay, inst.instanceId === action.picked?.redirectedTo, action.recordMovedTargets === true, action.soulCore)
+        const taken = applyToIndividual(ctx, pid, inst, amount, to, "targeted", soul, floorPay === true, vanishPay, inst.instanceId === action.picked?.redirectedTo, action.recordMovedTargets === true, action.soulCore)
+        recordCores(state, taken)
         return false
     }
 
@@ -896,7 +919,7 @@ function spreadCandidatesFor(
         // 候補は from に書いた順に並ぶ（先頭が既定の選択になるので、リザーブから先に取りたいカードは reserve を先頭に書く）
         for (const zone of from) {
             if (zone === "spirit" || zone === "field") {
-                for (const s of spiritsIn(player, [zone])) {
+                for (const s of spiritsIn(player, [zone], pid, filter)) {
                     if (!matchesTarget(state, pid, s, filter, self?.instanceId)) continue
                     if (!canTakeCoresFrom(state, pid, s, effActor, effColors, effType)) continue
                     // 床（「N個より少なくならない」）で取り尽くした体は候補にしない（#857）。

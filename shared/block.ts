@@ -7,6 +7,7 @@
 import type { CardInstance, PlayerId } from "../server/src/type"
 import type { Board } from "./board"
 import { coreRemovalAllowed } from "./rules/coreGate"
+import { instMinLevelCores } from "./rules/level"
 import { card } from "./cardDb"
 import { COLOR_LABELS } from "../data/constants"
 import {
@@ -166,38 +167,43 @@ export function blockExhaustSpiritRequired(board: Board, attackerPid: PlayerId, 
     return activeConstraints(board, attackerPid, attackerInst).some((c) => c.type === "blockExhaustSpirit")
 }
 
-// 制約 blockSpiritAllCoresToTrash の「支払い1回ぶん」を、効いている制約の数だけ並べたもの（発生源つき）。
-// 耐性の判定は発生源（付与したスピリット）で行うため、発生源の個体IDを運ぶ（BS37-X02 Q6066）
+// 制約 blockSpiritAllCoresToTrash の「支払い1回ぶん」を、効いている制約の数だけ並べたもの（発生源・個数つき）。
+// 耐性の判定は発生源（付与したスピリット）で行うため、発生源の個体IDを運ぶ（BS37-X02 Q6066／SD34-010 Q16810・Q16811）
 export function blockSpiritCoreTolls(
     board: Board,
     attackerPid: PlayerId,
     attackerInst: CardInstance | undefined,
-): { sourceInstanceId: string }[] {
+): { sourceInstanceId: string; count?: number }[] {
     if (!attackerInst) return []
     return activeConstraintsWithSource(board, attackerPid, attackerInst)
         .filter((e) => e.constraint.type === "blockSpiritAllCoresToTrash")
-        .map((e) => ({ sourceInstanceId: e.sourceInstanceId }))
+        .map((e) => ({
+            sourceInstanceId: e.sourceInstanceId,
+            ...(e.constraint.type === "blockSpiritAllCoresToTrash" && e.constraint.count !== undefined ? { count: e.constraint.count } : {}),
+        }))
 }
 
 export function blockSpiritCoreRequired(board: Board, attackerPid: PlayerId, attackerInst: CardInstance | undefined): boolean {
     return blockSpiritCoreTolls(board, attackerPid, attackerInst).length > 0
 }
 
-// blockSpiritAllCoresToTrash でコアすべてをトラッシュに置けるスピリット。
-// ブロックするスピリット自身は除く（コアすべてを置くと消滅してブロックが成立しないため）。
-// 発生源の効果を受けない個体（装甲など）と、コアすべてを取り除けない個体（コア保護・下限）は選べない（Q6066）
+// blockSpiritAllCoresToTrash でコアをトラッシュに置けるスピリット。
+// コアすべて（count 省略）ではブロックするスピリット自身は除く（消滅してブロック不成立になるため）。
+// count 指定時は、ブロックするスピリット自身でも Lv1 維持コア以上が残るなら支払元にできる。
+// 発生源の効果を受けない個体（装甲・超装甲など）と、必要数を取り除けない個体（コア保護・下限）は選べない（Q6066・Q16810・Q16811）
 export function blockSpiritCoreCandidates(
     board: Board,
     blockerPid: PlayerId,
     blockerInstanceId: string,
     attackerPid: PlayerId,
-    toll: { sourceInstanceId: string },
+    toll: { sourceInstanceId: string; count?: number },
 ): CardInstance[] {
     const source = effectSources(board, attackerPid).find((s) => s.instanceId === toll.sourceInstanceId)
-    return board.players[blockerPid].field.spirits.filter(
-        (sp) =>
-            sp.instanceId !== blockerInstanceId &&
-            sp.cores > 0 &&
+    return board.players[blockerPid].field.spirits.filter((sp) => {
+        const need = toll.count ?? sp.cores
+        if (need <= 0 || sp.cores < need) return false
+        if (sp.instanceId === blockerInstanceId && (toll.count === undefined || sp.cores - toll.count < instMinLevelCores(sp))) return false
+        return (
             boardResistanceAgainst(board, blockerPid, sp, {
                 op: "coreRemove",
                 scope: "area",
@@ -209,12 +215,13 @@ export function blockSpiritCoreCandidates(
             coreRemovalAllowed(board, {
                 ownerPid: blockerPid,
                 target: sp,
-                amount: sp.cores,
+                amount: need,
                 cause: "effect",
                 actorPid: attackerPid,
                 ...(source !== undefined ? { sourceType: card(source.cardId).type } : {}),
-            }) >= sp.cores,
-    )
+            }) >= need
+        )
+    })
 }
 
 export function canBlock(

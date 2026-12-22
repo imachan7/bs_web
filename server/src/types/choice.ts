@@ -72,7 +72,7 @@ export type EventBurstCheck = {
     subject?: { pid: PlayerId; cardId?: string }
     colors?: Color[]
     targetInstanceId?: string
-    info?: { summonSourceType?: CardType; count?: number; byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: BurstDestroyedMember[]; lifeLossByNoOwnBurst?: boolean; destroyBurstForbiddenBy?: PlayerId; burstForbiddenFor?: PlayerId; destroyedCardIds?: string[] } // vanishedByOpponentEffect＝この出来事に相手による消滅が含まれる（alsoOnVanishByOpponent のバーストだけが読む。BSC15-005）
+    info?: { summonSourceType?: CardType; count?: number; byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: BurstDestroyedMember[]; lifeLossByNoOwnBurst?: boolean; destroyBurstForbiddenBy?: PlayerId; burstForbiddenFor?: PlayerId; destroyedCardIds?: string[]; summonedInstanceId?: string; summonedByEffectId?: string } // vanishedByOpponentEffect＝この出来事に相手による消滅が含まれる（alsoOnVanishByOpponent のバーストだけが読む。BSC15-005）
     // 確認を後回しにしたとき、条件を満たした時点でセットされていたカード（null＝セットなし）。確認の時点で違えば発動しない
     // （条件の後にセットしたバーストは、その条件では発動できない。BURST.md §1.4）
     setCardId?: string | null
@@ -113,6 +113,8 @@ export type DeclaredBurst = {
     eventCount?: number // opponentHandAdded：増えた枚数。適用の直前に placeCores.countCounter:"burstEventCount" の count へ置き換える
     destroyedBp?: number // 破壊後バーストの出来事で破壊されたスピリットの BP（同時破壊は最大値）。destroyedMinBp を適用時に見るため値で運ぶ
     summonSourceType?: CardType // opponentSummonEffectResolved：発揮されていた『召喚時』効果の発生源の種別（BSC17-006-2。適用の直前に if 条件へ解決する。F6）
+    summonedInstanceIds?: string[] // opponentEffectSummoned：その効果で召喚されたスピリット/ブレイヴの個体ID（BS39-009。適用の直前に filter.eventTargets へ束縛する）
+    summonedByEffectId?: string // opponentEffectSummoned：同じ効果の解決で複数体召喚された分だけを summonedInstanceIds へ合流させるための effectId（派生召喚は別 effectId なので混ざらない。Q6224）
     alsoOnSource?: {
         addedEvent: "ownLifeDamaged" | "ownSpiritDestroyedOrVanishByOpponent" | "opponentAttacked"
         recheckOnApply?: true

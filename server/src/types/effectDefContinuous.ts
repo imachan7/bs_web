@@ -825,10 +825,12 @@ export type EffectDefContinuous =
           // そのブレイヴが元から持つ効果は上書きしない
           levels: number[] | null
           target: "ownAll"
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はその時間帯だけ有効（BS38-RVX06＝自分のアタックステップ）
+          filter?: { imajinOnly?: true; minCores?: number } // 対象のスピリット状態のブレイヴの絞り込み（BS38-RVX06＝コア1個以上の異魔神）
           cost: number
           family: string[]
           braveLevels: LevelDef[] // スピリット状態は常にLv1のみ1件（§2.2）
-          symbolCount: number // 色はブレイヴ自身のcolors[0]。symbolFixのsymbol[0]では使えない
+          symbolCount?: number // 省略時はシンボルを上書きしない（BS38-RVX06＝シンボルを与えない）。指定時は発生源のシンボル色で symbolCount 個を与える
       }
     | {
           id: string
@@ -1050,6 +1052,14 @@ export type EffectDefContinuous =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileOwnBurstSet?: true
           condition?: { ownColorSymbolsAtLeast: { color: Color; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間だけ（【連鎖】の条件。BS25-X01-2）
+      }
+    | {
+          id: string
+          kind: "summonTriggersAsAttackGrant" // 対象スピリットの『このスピリットの召喚時』効果すべてを『このスピリットのアタック時』効果に変更する（置き換え。召喚時は不発で、召喚時効果を持たない扱い。SD36-004。Q19756〜Q19759）
+          levels: number[] | null
+          target: "ownAll"
+          colors: Color[] // 対象スピリットの色（どれか1色でも合えば対象。多色が2回発揮されないよう配列1エントリで書く）
+          turn?: "own" | "opponent" // 発生源の持ち主基準（『自分のターン』＝own）
       }
     | {
           id: string
