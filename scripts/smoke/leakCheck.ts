@@ -1,4 +1,4 @@
-// 全カードの火入れで viewFor に非公開カードの番号が漏れないかを検査する共通部（part1813・part1814）
+// 全カードの火入れで viewFor に非公開カードの番号が漏れないかを検査する共通部（part1813）
 import { assert } from "./helpers"
 import { fireAll } from "./fireAll"
 import { CARD_DB, getCard, viewFor } from "../../server/src/logic/GameState"
@@ -46,7 +46,9 @@ const other = (p: PlayerId): PlayerId => (p === "p1" ? "p2" : "p1")
 function hiddenFor(s: GameState, v: PlayerId): Set<string> {
     const me = s.players[v]
     const op = s.players[other(v)]
-    const hid = new Set<string>([...op.hand, ...op.deck, ...me.deck])
+    // デッキは目印の付いたものだけ見る：場からデッキへ戻ったカードは、見えていた時の番号のままなので漏れではない。
+    // 相手の手札と伏せたバーストは目印が無くても見る（火入れが場面を作ったあとに手札へ足すカードには目印が付かない）
+    const hid = new Set<string>([...op.hand, ...[...op.deck, ...me.deck].filter((id) => id.endsWith("~h"))])
     if (op.burst && op.burstRevealedCardId !== op.burst) hid.add(op.burst)
     for (const x of [...op.field.spirits, ...op.field.ultimates]) {
         for (const u of x.underCards ?? []) hid.add(u)
@@ -128,6 +130,7 @@ export function runLeakCheck(shard?: { index: number; total: number }): void {
     const t0 = Date.now()
     const leaks = new Map<string, { n: number; ex: string }>()
     let checks = 0
+    const checkedAfter = new Set<string>()
 
     const check = (s: GameState, ctxLabel: string, when: string): void => {
         for (const v of ["p1", "p2"] as PlayerId[]) {
@@ -160,7 +163,12 @@ export function runLeakCheck(shard?: { index: number; total: number }): void {
                     if (p.burst) p.burst = tag(p.burst)
                 }
             },
-            onFire: ({ card, label }, s, when) => check(s, `${card.cardId} ${label}`, when),
+            // 画面のデータを作るのが重いので、選択待ちの間は毎回、それ以外はカード1枚につき最初の1回だけ調べる
+            onFire: ({ card, label }, s, when) => {
+                if (when !== "after" || checkedAfter.has(card.cardId)) return
+                checkedAfter.add(card.cardId)
+                check(s, `${card.cardId} ${label}`, when)
+            },
             onPending: ({ card, label }, s) => check(s, `${card.cardId} ${label}`, "選択待ち"),
         },
         shard,

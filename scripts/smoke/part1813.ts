@@ -1,9 +1,10 @@
 // smoke パート1813（相手視点の pendingChoice allowlist 検査・全カード火入れ漏れ検査 1/2）
 import { assert, createGame, createInstance, handleAction } from "./helpers"
 import { pushResumeFrames, resumeTriggerBatch, suspend, viewFor } from "../../server/src/logic/GameState"
+import { parseShard } from "./fireAll"
 import { runLeakCheck } from "./leakCheck"
 
-console.log("=== パート1813: 相手視点の pendingChoice allowlist と漏れ検査（1/2） ===")
+console.log("=== パート1813: 相手視点の pendingChoice allowlist と漏れ検査 ===")
 
 const deck = { "BS01-001": 40 }
 
@@ -110,5 +111,5 @@ const deck = { "BS01-001": 40 }
     assert(err === null, `「2. 手札の効果」を選んで解決できる（error=${err ?? "なし"}）`)
 }
 
-// 5. 全カード火入れでの漏れ検査（1/2）
-runLeakCheck({ index: 1, total: 2 })
+// 5. 全カード火入れでの漏れ検査（CI では smoke の組ごとに分けて回す。part190 と同じ）
+runLeakCheck(parseShard(process.env.SMOKE_SHARD))
