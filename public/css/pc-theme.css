@@ -1679,21 +1679,27 @@
 
     /* ホバー前の透明ボタンが画面外・重なり判定や誤操作にかからないように隠す */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .card .core-buttons,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .card .brave-ops,
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-slot .core-buttons {
         visibility: hidden;
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .card:hover .core-buttons,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .card.gallery-hover .core-buttons,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .card:hover .brave-ops,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .card.gallery-hover .brave-ops,
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-slot:hover .core-buttons {
         visibility: visible;
     }
 
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .core-buttons button {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .core-buttons button,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .brave-ops button {
         background: var(--t-rail);
         border: 1px solid var(--t-border-strong);
         color: var(--t-text);
         box-shadow: none;
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .core-buttons button:hover {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .core-buttons button:hover,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .brave-ops button:hover {
         background: var(--t-gold);
         border-color: var(--t-gold);
         color: var(--t-gold-fg);

@@ -1618,89 +1618,13 @@ button:active {
     color: #cfd3dc;
 }
 
-/* 分離（メインステップの任意分離。§6.4）。ブレイヴのはみ出した部分の下端に置く */
-.detach-badge {
-    position: absolute;
-    left: 1px;
-    right: 1px;
-    bottom: 1px;
-    padding: 1px 0;
-    font-size: 9px;
-    line-height: 1.2;
-    border: none;
-    border-radius: 3px;
-    background: var(--c-sub);
-    color: #fff;
-    cursor: pointer;
-}
-.detach-badge:hover {
-    filter: brightness(1.2);
-}
-/* 帯の中のボタン（分離・交換・合体）はホストの色（--c-sub）を引くと
-   白スピリットで白地に白文字になって読めないので、暗い地に固定する（#1714）。
-   複数出る（異魔神の分離・交換・合体）と absolute の下端で重なるので、
-   帯の中で縦に積む形にする */
 .brave-combined > .brave-name {
     flex: 1;
     min-height: 0;
 }
-.brave-combined > .detach-badge {
-    position: relative;
-    /* ホバーで出るコア ± 列（z-index: 10）が帯の右側に被さるので、ボタンはその前に出す */
-    z-index: 11;
-    width: 100%;
-    margin-top: 2px;
-    background: rgba(0, 0, 0, 0.65);
-    /* 帯が狭く「分離」「合体」が縦に折り返して読めなくなるので、1行に固定する */
-    white-space: nowrap;
-}
-/* 左右合体中の各ホストにホバーで出す「分離」「交換」ボタン（PC は普通の合体スピリットのボタンと同じ見た目） */
-.imajin-host-badges {
-    position: absolute;
-    left: 4px;
-    right: 4px;
-    top: 50%;
-    transform: translateY(-50%);
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    z-index: 12;
-}
-/* コアの「−・Lv・＋」の列はカードの内側へ12px 入る（左のスピリットは左、右のスピリットは右）。その分だけ寄せて重ねない */
-@media (min-width: 769px) {
-    .imajin-host-left > .imajin-host-badges { left: 16px; }
-    .imajin-host-right > .imajin-host-badges { right: 16px; }
-    /* 片方だけと合体中：「分離」「交換」を横に並べて1段に収める（縦に積むと2つ目が Lv・BP の文字に掛かる） */
-    .card:hover > .brave-combined-box.has-imajin-single > .brave-combined.has-brave-art:has(> .detach-badge) {
-        display: flex;
-        flex-flow: row wrap;
-        align-content: flex-start;
-        align-items: flex-start;
-        gap: 0 2px;
-    }
-    .card:hover > .brave-combined-box.has-imajin-single > .brave-combined.has-brave-art > .brave-name { flex: 0 0 100%; height: 26px; }
-    .card:hover > .brave-combined-box.has-imajin-single > .brave-combined.has-brave-art > .detach-badge { flex: 1 1 40%; width: auto; min-width: 0; }
-    /* 普通のブレイヴ：右端がコアの列の下に入らないようにする */
-    .card:hover > .brave-combined-box:not(.has-imajin-single) > .brave-combined.has-brave-art > .detach-badge { width: calc(100% - 12px); }
-}
-.imajin-host-badges > .detach-badge {
-    position: relative;
-    left: auto;
-    right: auto;
-    bottom: auto;
-    width: 100%;
-    white-space: nowrap;
-    background: rgba(0, 0, 0, 0.85);
-}
-/* 帯の箱自体をコア ± 列（z-index: 10）より前に出す。箱に z が無いと中のボタンの z-index: 11 が効かず、
-   ± 列が「分離」「合体」の右側に被さる。絵のあるブレイヴ（art/full）では箱に z を付けると絵の前後が壊れるので付けない */
+/* 帯の箱自体をコア ± 列（z-index: 10）より前に出す。絵のあるブレイヴ（art/full）では箱に z を付けると絵の前後が壊れるので付けない */
 .brave-combined-box:has(> .brave-combined:not(.has-brave-art)) {
     z-index: 11;
-}
-/* カーソルのある環境では、合体スピリットに載せたときだけ出す（タッチでは載せられないので常に出す） */
-@media (hover: hover) {
-    .card:not(:hover) .detach-badge { display: none; }
-    .card:not(:hover) > .imajin-host-badges { display: none; }
 }
 
 /* 合体したブレイヴの見せ方（<html data-brave>）。
@@ -1721,7 +1645,6 @@ button:active {
     pointer-events: none;
     z-index: 3;
 }
-:root:is([data-brave="art"], [data-brave="full"]) .brave-combined.has-brave-art > .detach-badge { z-index: 4; }
 /* 名前は絵の下の板。絵が読めれば絵に隠れ、読めなければ色の地に名前が見える */
 :root:is([data-brave="art"], [data-brave="full"]) .brave-combined.has-brave-art {
     background: linear-gradient(160deg,
@@ -1785,11 +1708,6 @@ button:active {
 /* 縁の幅は残して色だけ消す（幅を 0 にすると絵の入る場所が広がり、なしにした途端に絵が大きくなる） */
 :root[data-frame="off"] .spirit-zone .card.has-art,
 :root[data-frame="off"] .brave-combined.has-brave-art { background: linear-gradient(#111, #111) padding-box; }
-
-/* 交換（§6.4.1）は分離の1段上に置く */
-.exchange-badge { bottom: 18px; }
-/* 帯の中では relative で縦に積むので、absolute 前提の下端ずらしは重なりの原因になる（#1736） */
-.brave-combined > .exchange-badge { bottom: auto; }
 
 /* 異魔神ブレイヴ：右に付いたスピリット（slot:"right"）はブレイヴを左上に振る（実物は異魔神が真ん中・左右にスピリット） */
 .card.has-brave-left > .brave-combined-box { left: auto; right: 100%; }
@@ -1873,15 +1791,11 @@ button:active {
     z-index: 2;
     opacity: 1;
 }
-.spirit-zone .imajin-group > .card.imajin-host-left.rested:not(.heavy-rested) > :not(.imajin-bridge):not(.imajin-host-badges) {
+.spirit-zone .imajin-group > .card.imajin-host-left.rested:not(.heavy-rested) > :not(.imajin-bridge):not(.brave-ops):not(.core-buttons) {
     opacity: 0.7;
 }
 .spirit-zone .imajin-group > .card.imajin-host-right.rested:not(.heavy-rested) {
     z-index: 1;
-}
-.spirit-zone .imajin-group > .card.imajin-host-left > .core-buttons {
-    left: -26px;
-    right: auto;
 }
 .imajin-host-left > .imajin-bridge {
     position: absolute;
@@ -1937,29 +1851,6 @@ button:active {
 }
 .imajin-host-left > .imajin-bridge:hover {
     z-index: 26;
-}
-/* PCでホバーして出る分離・交換・合体ボタンは、文字9px・高さ約13pxで押しにくかったので
-   大きくする（2026-12-21 ユーザー指摘）。ホバーの間だけ絵に重なるので高さは取ってよい */
-@media (min-width: 769px) {
-    .brave-combined > .detach-badge,
-    .imajin-host-badges > .detach-badge {
-        font-size: 12px;
-        font-weight: 700;
-        line-height: 1.2;
-        padding: 4px 0;
-        margin-top: 3px;
-        border: 1px solid rgba(255, 255, 255, 0.45);
-        border-radius: 6px;
-        background: rgba(0, 0, 0, 0.85);
-    }
-    .imajin-host-badges > .detach-badge {
-        margin-top: 0;
-    }
-    /* 3つ（分離・交換・合体）出ると絵の枠（高さ約66px）に収まらないので、
-       ホバー中だけ枠を下へ伸ばす */
-    .card:hover .brave-combined.has-brave-art:has(> .detach-badge) {
-        aspect-ratio: 295 / 330;
-    }
 }
 /* 橋は両ホストの絵より手前、コストの丸（z-index:10）と Lv・BP（z-index:3）は橋より手前。
    ホスト自体に z-index を付けると stacking context ができて、絵ごと橋の前に出てしまう
@@ -2115,10 +2006,10 @@ button:active {
     box-shadow: 0 0 0 2px var(--accent), 0 0 16px rgba(59, 130, 246, 0.6);
 }
 
-.core-buttons {
+.core-buttons,
+.brave-ops {
     position: absolute;
     top: 0;
-    right: -26px;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -2127,11 +2018,65 @@ button:active {
     z-index: 10;
 }
 
-.card:hover .core-buttons {
+.core-buttons {
+    left: calc(100% + 2px);
+    right: auto;
+}
+
+/* カードから右側のコア操作の列へ移動するときに :hover が途切れない透明な橋 */
+.card:hover > .core-buttons::before,
+.card.gallery-hover > .core-buttons::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 100%;
+    width: 8px;
+    background: transparent;
+}
+
+/* ブレイヴの操作の列（分離・交換・合体）。コストの丸（top: -8px, height: 26px → 下端 18px）の下から始め、
+   カードの左外に出して Lv・BP・コア数と重ねない */
+.brave-ops {
+    left: auto;
+    right: calc(100% + 2px);
+    top: 22px;
+    align-items: flex-end;
+}
+
+.brave-ops.brave-ops-multi {
+    gap: 2px;
+}
+
+.brave-op-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    white-space: nowrap;
+}
+
+.card:hover > .core-buttons,
+.card.gallery-hover > .core-buttons,
+.card:hover > .brave-ops,
+.card.gallery-hover > .brave-ops {
     opacity: 1;
 }
 
-.core-buttons button {
+/* カードから左側のブレイヴ操作の列へ移動するときに :hover が途切れない透明な橋 */
+.card:hover > .brave-ops::before,
+.card.gallery-hover > .brave-ops::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 100%;
+    width: 8px;
+    background: transparent;
+}
+
+.core-buttons button,
+.brave-ops button {
+    position: relative;
     min-width: 24px;
     height: 24px;
     padding: 0 6px;
@@ -2140,13 +2085,25 @@ button:active {
     border-radius: 12px;
     background: var(--bg-panel);
     border: 1px solid #444;
+    color: #fff;
+    cursor: pointer;
+    white-space: nowrap;
     display: flex;
     align-items: center;
     justify-content: center;
     box-shadow: 0 2px 6px rgba(0,0,0,0.4);
 }
 
-.core-buttons button:hover {
+.brave-ops.brave-ops-multi button {
+    min-width: 0;
+    height: 18px;
+    padding: 0 5px;
+    font-size: 10px;
+    border-radius: 9px;
+}
+
+.core-buttons button:hover,
+.brave-ops button:hover {
     background: var(--accent);
     border-color: var(--accent);
 }
@@ -2154,7 +2111,7 @@ button:active {
 /* 疲労・重疲労のカードでもコア増減ボタンは画面に対して正位置・カードの右側に保つ（DOM はカードの子のままにしてホバーを維持） */
 .card.rested:not([data-side="opp"]):not(.heavy-rested) > .core-buttons {
     top: -2px;
-    left: 0;
+    left: 22px;
     right: auto;
     min-height: 0;
     transform-origin: 0 0;
@@ -2163,8 +2120,8 @@ button:active {
 .card.rested.heavy-rested:not([data-side="opp"]) > .core-buttons {
     top: auto;
     bottom: 0;
-    left: -26px;
-    right: auto;
+    left: auto;
+    right: calc(100% + 2px);
     min-height: 0;
     transform: rotate(180deg);
 }
@@ -2176,6 +2133,25 @@ button:active {
     min-height: 0;
     transform-origin: 100% 100%;
     transform: rotate(90deg);
+}
+/* 疲労・重疲労のカードでもブレイヴ操作の列は画面に対して正位置・カードの左側に保つ */
+.card.rested:not([data-side="opp"]):not(.heavy-rested) > .brave-ops {
+    top: calc(100% + 2px);
+    left: 0;
+    right: auto;
+    transform-origin: 0 0;
+    transform: rotate(-90deg) translateX(-100%);
+}
+.card.rested:not([data-side="opp"]):not(.heavy-rested) > .brave-ops::before {
+    left: 100%;
+    width: 8px;
+}
+.card.rested.heavy-rested:not([data-side="opp"]) > .brave-ops {
+    top: auto;
+    bottom: 22px;
+    left: calc(100% + 2px);
+    right: auto;
+    transform: rotate(180deg);
 }
 .card.has-brave.rested > .core-buttons::before {
     display: none;
@@ -2298,13 +2274,6 @@ button:active {
 .spirit-zone .card.has-brave.has-brave-left {
     margin-right: 0;
     margin-left: 66px;
-}
-/* コア増減ボタン（hover で出る）はブレイヴの外側へ逃がす */
-.card.has-brave .core-buttons {
-    right: -68px;
-}
-.card.has-brave.has-brave-left .core-buttons {
-    right: -26px;
 }
 
 /* ネクサスは六角形 */
@@ -4417,36 +4386,6 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
     pointer-events: none;
     opacity: 0.55;
 }
-
-/* ---- #1045 PC で合体スピリットのカードとコア増減ボタン（.core-buttons）の間の隙間で :hover が途切れないようにする ----
-   合体スピリットの .core-buttons はカード枠の右外（right: -68px）にあり、カード本体との隙間で :hover が外れてボタンが消えていた。
-   .card::before は絵なしカードの帯で使うため触らず、.core-buttons::before を左へ伸ばして透明な橋にする。
-   .core-buttons をカード全高まで広げ、橋を z-index: -1 に置くことで、カード下部からの横移動でも途切れず、
-   分離ボタン（.detach-badge）のクリックも妨げない。ホバー中だけ出すので隣のカードも邪魔しない */
-@media (hover: hover) and (min-width: 769px) {
-    .spirit-zone .card.has-brave:hover {
-        isolation: isolate;
-    }
-    .spirit-zone .card.has-brave .core-buttons {
-        min-height: 100%;
-        z-index: auto;
-    }
-    .spirit-zone .card.has-brave .core-buttons button {
-        position: relative;
-        z-index: 10;
-    }
-    .spirit-zone .card.has-brave:hover .core-buttons::before {
-        content: "";
-        position: absolute;
-        top: -3px;
-        bottom: -3px;
-        right: 100%;
-        width: 48px;
-        background: transparent;
-        z-index: -1;
-    }
-}
-
 
 /* ---- Lv表示の色（実カード画像のLvバッジ色に合わせる。#1277） ----
    BS10-X01（Lv1青・Lv2橙・Lv3黄緑・Lv4紫）と BS28-X03（Lv3黄緑・Lv4紫・Lv5緑・Lv6濃紺）で確認。

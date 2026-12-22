@@ -101,6 +101,86 @@ const excludedBoard = () => ({
       }),
     })
 
+// PC で合体スピリットに載せたときのボタン重なり・ブレイヴ枠の大きさ変化・画面外はみ出しを検査する
+async function checkBraveOpsPc(c, zone = "#my-spirits") {
+  if (isMobile(c)) return
+  const doc = c.A
+  const win = doc.defaultView
+  const cards = [...doc.querySelectorAll(`${zone} .card.has-brave, ${zone} .card.has-brave-stack, ${zone} .imajin-group > .card`)]
+  if (cards.length === 0) throw new Error(`checkBraveOpsPc: ${zone} に合体スピリットが無い`)
+
+  // コア操作の列（右）とブレイヴの操作の列（左）は、合体の仕方・枚数で場所を変えない（CARD_UI.md §3 の1）
+  const gaps = { core: new Set(), brave: new Set() }
+  for (const card of doc.querySelectorAll(`${zone} .card:not(.rested)`)) {
+    const cr = card.getBoundingClientRect()
+    const core = card.querySelector(":scope > .core-buttons"), ops = card.querySelector(":scope > .brave-ops")
+    if (core) gaps.core.add(Math.round(core.getBoundingClientRect().left - cr.right))
+    if (ops) gaps.brave.add(Math.round(cr.left - ops.getBoundingClientRect().right))
+  }
+  for (const [k, v] of Object.entries(gaps)) {
+    if (v.size > 0 && Math.max(...v) - Math.min(...v) > 1) throw new Error(`checkBraveOpsPc: ${k === "core" ? "コア操作" : "ブレイヴの操作"}の列の場所がカードで違う: ${[...v].join("px, ")}px`)
+  }
+
+  const ovPx = (a, b) => {
+    const w = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+    const h = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+    return w > 1.5 && h > 1.5 ? { w: Math.round(w), h: Math.round(h) } : null
+  }
+  const isShown = (el) => {
+    if (!el) return false
+    const cs = win.getComputedStyle(el)
+    if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) return false
+    const r = el.getBoundingClientRect()
+    return r.width > 0 && r.height > 0
+  }
+  const errors = []
+  let checkedBtns = 0
+  for (const card of cards) {
+    const label = `${card.dataset.cardId || card.className}(${card.classList.contains("rested") ? "疲労" : "立ち"})`
+    const bravesBefore = [...card.querySelectorAll(".brave-combined")].map((b) => {
+      const r = b.getBoundingClientRect()
+      return { el: b, w: r.width, h: r.height }
+    })
+    card.classList.add("gallery-hover")
+    // transition がある場合に即座に測れるよう 1 フレーム待つ
+    await new Promise((r) => win.requestAnimationFrame(() => win.requestAnimationFrame(r)))
+    const bravesAfter = bravesBefore.map((b) => ({ ...b, r: b.el.getBoundingClientRect() }))
+    for (const b of bravesAfter) {
+      if (Math.abs(b.r.width - b.w) > 1.5 || Math.abs(b.r.height - b.h) > 1.5) {
+        errors.push(`${label}: 載せる前後でブレイヴ枠の大きさが変化 ${Math.round(b.w)}x${Math.round(b.h)} -> ${Math.round(b.r.width)}x${Math.round(b.r.height)}`)
+      }
+    }
+    const btnEls = [...card.querySelectorAll(".core-buttons button, .brave-ops button, .imajin-host-badges button, .brave-combined button")].filter(isShown)
+    checkedBtns += btnEls.length
+    const items = btnEls.map((el) => ({
+      name: el.dataset.core ? `core:${el.dataset.core}` : el.textContent?.trim() || el.className,
+      el,
+      r: el.getBoundingClientRect(),
+    }))
+    const obstacles = [".stat-lv", ".stat-bp", ".cost-badge"]
+      .map((sel) => card.querySelector(sel))
+      .filter(isShown)
+      .map((el) => ({ name: el.className.split(" ")[0], r: el.getBoundingClientRect() }))
+
+    for (let i = 0; i < items.length; i++) {
+      for (let j = i + 1; j < items.length; j++) {
+        const ov = ovPx(items[i].r, items[j].r)
+        if (ov) errors.push(`${label}: ボタン重なり ${items[i].name} × ${items[j].name} (${ov.w}x${ov.h}px)`)
+      }
+      for (const ob of obstacles) {
+        const ov = ovPx(items[i].r, ob.r)
+        if (ov) errors.push(`${label}: ボタン×${ob.name}重なり ${items[i].name} (${ov.w}x${ov.h}px)`)
+      }
+      if (items[i].r.left < -2 || items[i].r.right > win.innerWidth + 2 || items[i].r.top < -2 || items[i].r.bottom > win.innerHeight + 2) {
+        errors.push(`${label}: ボタン画面外 ${items[i].name} [${Math.round(items[i].r.left)},${Math.round(items[i].r.top)}..${Math.round(items[i].r.right)},${Math.round(items[i].r.bottom)}]`)
+      }
+    }
+    card.classList.remove("gallery-hover")
+  }
+  c.notes.push(`braveOpsPc(${cards.length}体/btn${checkedBtns}): ${errors.length === 0 ? "OK" : errors.join(" / ")}`)
+  if (errors.length > 0) throw new Error(errors.join(" / "))
+}
+
 // ---- 場面（turn: 誰の番か／phase／ me・opp の盤面／ run: 操作。A=見る側、B=相手役） ----
 const SCENES = [
   { id: "idle", name: "1 待機", board: standby, run: async () => {} },
@@ -439,7 +519,7 @@ const SCENES = [
         { cardId: FILL[0], cores: 3, braves: [BRAVE1] }, { cardId: FILL[1], cores: 3, braves: [BRAVE1, BRAVE2] }, ...spirits(3),
       ], nexuses: [] } }), opp: base(),
     }),
-    run: async () => {},
+    run: async (c) => { await sleep(300); await checkBraveOpsPc(c) },
   },
   {
     id: "braveRow", name: "16c 合体スピリットが並ぶ（1枚／2枚・立ち／疲労）",
@@ -479,7 +559,7 @@ const SCENES = [
       ], nexuses: [] } })
       return { me: side(), opp: side() }
     },
-    run: async () => {},
+    run: async (c) => { await sleep(300); await checkBraveOpsPc(c) },
   },
   // ---- スマホの場のスピリットの横の間隔（gap）確認用 ----
   {
@@ -662,7 +742,7 @@ const SCENES = [
       ], ultimates: [{ cardId: "BS30-X06", cores: 6, braves: B6 }], nexuses: [] } })
       return { me: side(), opp: side() }
     },
-    run: async () => { await sleep(300) },
+    run: async (c) => { await sleep(300); await checkBraveOpsPc(c) },
   },
   {
     id: "brave6effect", name: "6合体のアヴリエルを押し、合体中のブレイヴ1枚の行を押して大きく出す（スマホ）",
@@ -4019,10 +4099,10 @@ const SCENES = [
       }),
     })
     return [
-      { id: "imajinRight", name: "30b 異魔神ブレイヴ（右に1体・画像あり）", board: rightBoard, run: (c) => inspectImajin(c, "右1体(絵)") },
-      { id: "imajinLeft", name: "30c 異魔神ブレイヴ（左に1体・画像あり）", board: leftBoard, run: (c) => inspectImajin(c, "左1体(絵)") },
-      { id: "imajinBoth", name: "30d 異魔神ブレイヴ（左右に2体・まとまり表示・画像あり）", board: bothBoard, run: (c) => inspectImajin(c, "左右2体(絵)", { dual: true }) },
-      { id: "imajinLeftRested", name: "30h 異魔神ブレイヴ（左に1体・疲労・画像あり）", board: leftRestedBoard, run: (c) => inspectImajin(c, "左1体疲労(絵)") },
+      { id: "imajinRight", name: "30b 異魔神ブレイヴ（右に1体・画像あり）", board: rightBoard, run: async (c) => { await inspectImajin(c, "右1体(絵)"); await checkBraveOpsPc(c) } },
+      { id: "imajinLeft", name: "30c 異魔神ブレイヴ（左に1体・画像あり）", board: leftBoard, run: async (c) => { await inspectImajin(c, "左1体(絵)"); await checkBraveOpsPc(c) } },
+      { id: "imajinBoth", name: "30d 異魔神ブレイヴ（左右に2体・まとまり表示・画像あり）", board: bothBoard, run: async (c) => { await inspectImajin(c, "左右2体(絵)", { dual: true }); await checkBraveOpsPc(c) } },
+      { id: "imajinLeftRested", name: "30h 異魔神ブレイヴ（左に1体・疲労・画像あり）", board: leftRestedBoard, run: async (c) => { await inspectImajin(c, "左1体疲労(絵)"); await checkBraveOpsPc(c) } },
       { id: "imajinBothRested", name: "30i 異魔神ブレイヴ（左右に2体・左だけ疲労・画像あり）", board: bothRestedBoard, run: (c) => inspectImajin(c, "左右2体片疲労(絵)", { dual: true }) },
       { id: "imajinBothRested2", name: "30j 異魔神ブレイヴ（左右に2体・両方疲労・画像あり）", board: bothRested2Board, run: (c) => inspectImajin(c, "左右2体両疲労(絵)", { dual: true }) },
       { id: "imajinBothOpp", name: "30k 異魔神ブレイヴ（相手側・左右に2体・画像あり）", board: bothOppBoard, run: (c) => inspectImajin(c, "相手左右2体(絵)", { dual: true, zone: "#opp-spirits" }) },
@@ -4295,7 +4375,7 @@ async function run1062Brave(c, prefix) {
 
   const b2 = snap1062(c.A)
   const rec2 = startLayoutRecorder(c.A)
-  const detachBtn = c.A.querySelector('#my-spirits .card.has-brave button.detach-badge[data-detach]')
+  const detachBtn = c.A.querySelector('#my-spirits .card.has-brave button[data-detach]')
   if (!detachBtn) throw new Error("分離ボタンが見つからない")
   detachBtn.click()
   await sleep(300)
