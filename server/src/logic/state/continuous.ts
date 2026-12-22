@@ -437,6 +437,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.levelCostBonusContinuous
             delete inst.levelCostBonusFromOpponentContinuous
             delete inst.levelCostLv1LockContinuous
+            delete inst.levelCostSetContinuous
             delete inst.namesAsContinuous
             delete inst.colorsAsContinuous
             delete inst.colorOnlyAsContinuous
@@ -811,6 +812,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         // familyFilter（F7）：系統を持つスピリットだけ。field.spirits だけを走査するので
                         // アルティメットには効かない（「スピリット」と書かれている。ULTIMATE_PLAN B1）
                         if (effect.familyFilter && !matchesFamilyFilter(state, targetPid, spirit, effect.familyFilter)) continue
+                        if (effect.color !== undefined && !instHasColor(spirit, effect.color)) continue
                         // costIn（BS32-X02-2）：場の個体は「コストとしても扱う」・合体ブレイヴ分を含む instAllCosts で見る
                         if (!levelCostModCostIn(effect.costIn, instAllCosts(spirit))) continue
                         if (!reaches(targetPid, spirit)) continue
@@ -819,6 +821,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                             spirit.levelCostBonusContinuous =
                                 (spirit.levelCostBonusContinuous ?? 0) + effect.amount
                         }
+                        if (effect.setLevel) spirit.levelCostSetContinuous = effect.setLevel
                         // setLv1（F7）：最低Lvのコスト固定。複数重なったら小さい方（決定的に）
                         if (effect.setLv1) {
                             spirit.levelCostLv1LockContinuous =

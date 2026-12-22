@@ -1,4 +1,5 @@
 // 破壊されたときの復活（「フィールドに残る」の確認）・【不死】・デッキ破棄からの無償召喚
+import { inDateRange } from "../../../shared/rules/dateRange"
 import { createSummoned } from "./summonInstance"
 import { placeSummonedOnField } from "./summonPlacement"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
@@ -1020,26 +1021,28 @@ function tryReviveOnDestroy(
             queueHandReduced(state, ownerPid, 1)
             return true
         }
-        if (effect.cost?.millSelfOneMatching) {
-            // BS07冥勇士デスカラビア：自分のデッキを上から1枚破棄し、そのカードが
-            // 指定の色・種別（紫のスピリットカード）だったときだけ成立する
-            const { color, cardType, thenHandIfNameIncludes } = effect.cost.millSelfOneMatching
-            if (millAllowed(state, { pid: ownerPid, count: 1, actorPid: ownerPid, sourceType: costSourceType(source) }) < 1) return false
-            const cardId = player.deck.shift()
+        if (effect.cost?.millOneMatching) {
+            // デッキを上から1枚破棄し、そのカードが指定の色・種別だったときだけ成立する（BS07冥勇士デスカラビア・P16-06）
+            const spec = effect.cost.millOneMatching
+            const deckPid = spec.deck === "own" ? ownerPid : opponentOf(ownerPid)
+            const deckPlayer = state.players[deckPid]
+            if (millAllowed(state, { pid: deckPid, count: 1, actorPid: ownerPid, sourceType: costSourceType(source) }) < 1) return false
+            const cardId = deckPlayer.deck.shift()
             if (cardId === undefined) {
-                log(state, `${player.name}のデッキが尽きているため、破壊時の効果は成立しなかった。`)
+                log(state, `${deckPlayer.name}のデッキが尽きているため、破壊時の効果は成立しなかった。`)
                 return false
             }
-            onDeckRemoveTop(player, 1)
+            onDeckRemoveTop(deckPlayer, 1)
             const milled = getCard(cardId)
-            player.trashCards.push(cardId)
-            noteMilled(state, ownerPid, [cardId], ownerPid, costSourceType(source))
-            log(state, `${player.name}はデッキを上から1枚（${milled.name}）破棄した。`)
-            const ok = [cardType].flat().some((t) => cardIsType(state, ownerPid, milled, t, "trash")) && milled.colors.includes(color)
+            deckPlayer.trashCards.push(cardId)
+            noteMilled(state, deckPid, [cardId], ownerPid, costSourceType(source))
+            log(state, `${deckPlayer.name}のデッキを上から1枚（${milled.name}）破棄した。`)
+            const ok = [spec.cardType].flat().some((t) => cardIsType(state, deckPid, milled, t, "trash")) && (spec.deck === "opponent" || milled.colors.includes(spec.color))
             if (!ok) log(state, `${milled.name}は条件を満たさなかった。`)
             // BS15共通器：thenHandIfNameIncludes（BS15-043ショーグンペンタン）。成立の可否と独立に、
             // カード名が一致すればトラッシュから手札へ移す（CONJUNCTION.md「さらに」）
-            if (thenHandIfNameIncludes !== undefined && !handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect" }) && milled.name.includes(thenHandIfNameIncludes)) {
+            const handName = spec.deck === "own" ? spec.thenHandIfNameIncludes : undefined
+            if (handName !== undefined && !handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect" }) && milled.name.includes(handName)) {
                 const idx = player.trashCards.lastIndexOf(cardId)
                 if (idx !== -1 && takeFromTrash(state, ownerPid, idx, "effect") !== null) {
                     player.hand.push(cardId)
@@ -1399,7 +1402,7 @@ function tryReviveOnDestroy(
             const combined = source !== undefined && player.field.combinedBraves.some((b) => b.instanceId === source.instanceId) && hostsOf(player, source).some((h) => h.instanceId === inst.instanceId)
             return combined ? null : "ブレイヴを手札に戻せない"
         }
-        if ((cost.millSelfCount !== undefined || cost.millSelfOneMatching) && millAllowed(state, { pid: ownerPid, count: cost.millSelfCount ?? 1, actorPid: ownerPid, sourceType: costSourceType(source) }) < (cost.millSelfCount ?? 1)) return "デッキを破棄できない"
+        if (cost.millSelfCount !== undefined && millAllowed(state, { pid: ownerPid, count: cost.millSelfCount, actorPid: ownerPid, sourceType: costSourceType(source) }) < cost.millSelfCount) return "デッキを破棄できない"
         if (cost.millSelfCount !== undefined) return player.deck.length < cost.millSelfCount ? "デッキが足りない" : null
         if (cost.opponentMillCount !== undefined) {
             return canPayOpponentMillCount(state, ownerPid, cost.opponentMillCount, costSourceType(source)) ? null : "相手のデッキが足りない"
@@ -1426,7 +1429,11 @@ function tryReviveOnDestroy(
             })
             return has ? null : "手札に破棄できるカードがない"
         }
-        if (cost.millSelfOneMatching) return player.deck.length === 0 ? "デッキがない" : null
+        if (cost.millOneMatching) {
+            const deckPid = cost.millOneMatching.deck === "own" ? ownerPid : opponentOf(ownerPid)
+            if (state.players[deckPid].deck.length === 0) return deckPid === ownerPid ? "デッキがない" : "相手のデッキがない"
+            return millAllowed(state, { pid: deckPid, count: 1, actorPid: ownerPid, sourceType: costSourceType(source) }) < 1 ? "デッキを破棄できない" : null
+        }
         if (cost.exhaustOwnFamilyOne || cost.exhaustOwnSameFamilyOne || cost.exhaustOwnOne) {
             const has = exhaustCostCandidates(effect).length > 0
             return has ? null : "疲労させられる自分のスピリットがいない"
@@ -1572,6 +1579,7 @@ function tryReviveOnDestroy(
         }
         if ("soulCoreIn" in condition) return soulCoreInZone(state, ownerPid, condition.soulCoreIn)
         if ("selfLinedUp" in condition) return source.linedUpUntilAttackEnd === true // N9（BSC23-030-2）
+        if ("dateRange" in condition) return inDateRange(state.matchDate, condition.dateRange)
         if ("ownSpiritMatches" in condition) return fieldCandidates(player, condition.ownSpiritMatches).some((s) => matchesTarget(state, ownerPid, s, condition.ownSpiritMatches, inst.instanceId))
         if ("ownHandAtLeast" in condition) return state.players[ownerPid].hand.length >= condition.ownHandAtLeast
         if ("ownLifeAtMost" in condition) return player.life <= condition.ownLifeAtMost

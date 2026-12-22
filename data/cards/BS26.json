@@ -1009,7 +1009,8 @@
      "rested": true
     },
     "cost": {
-     "millSelfOneMatching": {
+     "millOneMatching": {
+      "deck": "own",
       "color": "purple",
       "cardType": [
        "spirit",
