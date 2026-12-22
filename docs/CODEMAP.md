@@ -1487,6 +1487,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resumeBattleCompare`（fn）：「バトル解決時」誘発が中断したあとの続き（drainResumeStack から呼ぶ）。誘発で2体のどちらかが場を離れていたら BP を比べない
 - `resumeBattleResolution`（fn）：中断されていたバトル解決の続き（drainResumeStack から呼ぶ）
 - `endBattleNow`（fn）：効果による「ただちにバトルを終了させる」（endBattle。Q26155・Q26158）：
+- `applyDirectAttackTargetBonus`（fn）：指定アタック宣言時に、指定先に応じたバトル中 BP+ を付与する（BS39-004・BSC26-015）
 
 ## server/src/logic/blockDeclared.ts
 
