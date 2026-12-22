@@ -100,7 +100,10 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     const card = getCard(id)
     if (pick.differentNameFromSelf === true && selfCardId !== undefined && card.name === getCard(selfCardId).name) return false
     if (pick.nameExcludes !== undefined && card.name === pick.nameExcludes) return false
-    if (pick.name !== undefined && card.name !== pick.name) return false
+    if (pick.name !== undefined) {
+        const granted = state !== undefined && pid !== undefined ? grantedZoneNames(state, pid, id) : []
+        if (card.name !== pick.name && !granted.includes(pick.name)) return false
+    }
     if (pick.cardType !== undefined) {
         const wanted = Array.isArray(pick.cardType) ? pick.cardType : [pick.cardType]
         if (!wanted.includes(card.type)) {

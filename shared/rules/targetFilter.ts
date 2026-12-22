@@ -349,11 +349,11 @@ export function cardNameIs(inst: CardInstance, name: string): boolean {
 // kind:"trashNameAs"（トラッシュにある間だけ別名としても扱う。BS10-056蒼天大聖モンゴクウ）を持つカードは
 // その名前でも一致する。トラッシュのカード名を照合する呼び出し側はすべてこれを通すこと
 // （直接 getCard(cardId).name.includes(...) を書くと trashNameAs が無言ですり抜ける）
-export function trashCardNameMatches(cardId: string, needle: string, board?: Board): boolean {
+export function trashCardNameMatches(cardId: string, needle: string, board?: Board, exact?: boolean): boolean {
     const c = card(cardId)
-    if (c.name.includes(needle)) return true
+    if (exact ? c.name === needle : c.name.includes(needle)) return true
     if (board !== undefined && trashCardEffectsDisabled(board, cardId)) return false
-    const found = c.effects.find((e) => e.kind === "trashNameAs" && e.name.includes(needle))
+    const found = c.effects.find((e) => e.kind === "trashNameAs" && (exact ? e.name === needle : e.name.includes(needle)))
     if (found) noteCoverage(found, "trashNameAs")
     if (found !== undefined) return true
     // F32（BSC19-014-1）：このスピリット/スピリットカード自身の名前扱いはトラッシュでも効く。

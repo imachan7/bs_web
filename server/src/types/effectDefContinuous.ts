@@ -760,6 +760,7 @@ export type EffectDefContinuous =
           replace?: true // true は元の色とシンボルを置き換え（colorOverrideContinuous）。省略時は追加（colorsAsContinuous）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" }
           lentOnly?: boolean
+          name?: string
           nameIncludes?: string
           turn?: "own" | "opponent"
       }

@@ -1934,7 +1934,9 @@
      "then": {
       "type": "summon",
       "from": "hand",
-      "nameIncludes": "超神星龍ジークヴルム・ノヴァ",
+      "pick": {
+       "name": "超神星龍ジークヴルム・ノヴァ"
+      },
       "count": 1
      }
     }
