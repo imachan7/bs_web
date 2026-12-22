@@ -469,3 +469,43 @@ export function designatedBlockerIds(board: Board, defenderPid: PlayerId, attack
         )
     })
 }
+
+// 「可能なら必ずブロックする」義務の共通判定（期間つき timedContent mustBlock と常在 constraint mustBlock）。
+// designated＝その個体でしかブロックできない（期間つき。26RSD03-007）。
+// anyBlock＝ブロック自体が必須だが、ほかの回復スピリットでブロックしてもよい（常在。BSC26-041・Q12003）。
+// どちらも、いまその個体でブロックできるときだけ義務が掛かる。ブロックに追加の支払いが要る間は
+// 支払いが任意なので強制しない。サーバー（RuleValidator）と画面（infoPanels）の双方から呼ぶ
+export function mustBlockDuty(
+    board: Board,
+    defenderPid: PlayerId,
+): { designatedIds: string[]; anyBlockIds: string[] } {
+    const empty = { designatedIds: [], anyBlockIds: [] }
+    if (!board.battle) return empty
+    const attackerPid: PlayerId = defenderPid === "p1" ? "p2" : "p1"
+    const attacker = battlers(board.players[attackerPid]).find((s) => s.instanceId === board.battle?.attackerInstanceId)
+    if (
+        blockPayCost(board, attackerPid, attacker) > 0 ||
+        blockReserveToTrashCount(board, attackerPid, attacker) > 0 ||
+        blockFieldCoreTollCount(board, attacker) > 0 ||
+        blockExhaustSpiritRequired(board, attackerPid, attacker) ||
+        blockSpiritCoreRequired(board, attackerPid, attacker)
+    ) {
+        return empty
+    }
+    const canBlockNow = (s: CardInstance): boolean =>
+        currentLevel(s).level >= 1 &&
+        !instCostCantAct(board, s) &&
+        canBlock(board, defenderPid, s, attackerPid, attacker) === null
+    const defenders = battlers(board.players[defenderPid])
+    return {
+        designatedIds: defenders
+            .filter((s) => timedContentsOn(board, s).some((c) => c.type === "mustBlock") && canBlockNow(s))
+            .map((s) => s.instanceId),
+        anyBlockIds: defenders
+            .filter(
+                (s) =>
+                    activeConstraints(board, defenderPid, s).some((c) => c.type === "mustBlock") && canBlockNow(s),
+            )
+            .map((s) => s.instanceId),
+    }
+}

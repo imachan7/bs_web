@@ -22,6 +22,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `matchesDirectedAttackFilter`（fn）：指定アタック（canDirectAttack）の対象条件に、指定された相手スピリットが合致するか。
 - `mandatoryDirectAttackTargetIds`（fn）：必ず指定アタック（canDirectAttack.mandatory。X13-13）の指定先候補：指定できる相手のスピリット。mandatory でなければ空。
 - `designatedBlockerIds`（fn）：BS31-004-1 で指定され、いまブロックできる防御側の個体 ID 列（宣言済みの個体は除く）。
+- `mustBlockDuty`（fn）：「可能なら必ずブロックする」義務の共通判定（期間つき timedContent mustBlock と常在 constraint mustBlock）。
 
 ## shared/board.ts
 

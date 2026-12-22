@@ -1,0 +1,659 @@
+[
+  {
+    "cardId": "BSC26-038",
+    "name": "特殊戦闘機グリフォン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "動器"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BSC26-039",
+    "name": "ガルガルII",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機獣",
+      "機竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック/ブロック時』\nコスト5以下の相手のスピリット1体を手札に戻す。\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、さらに、このスピリットは回復する。\nLv2\nこのスピリットの色とシンボルは赤としても扱う。",
+    "effects": [
+      {
+        "id": "BSC26-039-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "cost": {
+                  "max": 5
+                }
+              }
+            },
+            {
+              "type": "pay",
+              "cost": {
+                "type": "moveSoulCore",
+                "from": "self",
+                "to": "trash"
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC26-039-e2",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "cost": {
+                  "max": 5
+                }
+              }
+            },
+            {
+              "type": "pay",
+              "cost": {
+                "type": "moveSoulCore",
+                "from": "self",
+                "to": "trash"
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        },
+        "eventTarget": "use"
+      },
+      {
+        "id": "BSC26-039-e3",
+        "kind": "colorAs",
+        "levels": [
+          2
+        ],
+        "colors": [
+          "red"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BSC26-040",
+    "name": "MOGERAII-SRF",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機獣",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【超装甲：赤/緑/青】\nこのスピリットは、相手の赤/緑/青のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\nLv1･Lv2･Lv3『このスピリットのブロック時』\nこのスピリットをBP+5000する。\nLv2･Lv3『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。",
+    "effects": [
+      {
+        "id": "BSC26-040-e1",
+        "kind": "keyword",
+        "keyword": "superArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "red",
+          "green",
+          "blue"
+        ]
+      },
+      {
+        "id": "BSC26-040-e2",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "block",
+          "amount": 5000
+        }
+      },
+      {
+        "id": "BSC26-040-e3",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "constraint": {
+          "type": "canBlockWhileRested"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC26-041",
+    "name": "対G特殊兵器3式機龍（暴走）",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "white",
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\nこのスピリットは可能なら必ずアタック/ブロックする。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリットすべてを手札に戻す。",
+    "effects": [
+      {
+        "id": "BSC26-041-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "constraint": {
+          "type": "mustAttack"
+        }
+      },
+      {
+        "id": "BSC26-041-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "constraint": {
+          "type": "mustBlock"
+        }
+      },
+      {
+        "id": "BSC26-041-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "all": true,
+          "filter": {
+            "maxBp": "selfBp"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC26-042",
+    "name": "対G特殊兵器3式機龍〈改〉",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 9,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ『相手のアタックステップ』\n手札にあるこのスピリットカードは、カード名に「ゴジラ」と入っている自分か相手のスピリットがいるとき、コストを支払わずに召喚できる。\nLv2『このスピリットのブロック時』\nBPを比べ相手のスピリットだけを破壊したとき、このスピリットを回復させる。",
+    "effects": [
+      {
+        "id": "BSC26-042-e1",
+        "kind": "flashSummonFromHand",
+        "from": "hand",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "condition": {
+          "count": {
+            "side": "any",
+            "spirits": {
+              "nameContains": "ゴジラ"
+            }
+          },
+          "atLeast": 1
+        },
+        "payment": "free"
+      },
+      {
+        "id": "BSC26-042-e2",
+        "kind": "battleWon",
+        "role": "blocker",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC26-046",
+    "name": "メカキングギドラ頭部残骸",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ』\n自分の白のスピリットすべてをBP+3000する。\nLv2『自分のエンドステップ』\nカード名に「メカゴジラ」か「3式機龍」か「メカキングギドラ」と入っている自分のスピリットすべてを回復させる。",
+    "effects": [
+      {
+        "id": "BSC26-046-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "color": "white"
+          },
+          "amount": 3000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "opponent"
+          }
+        }
+      },
+      {
+        "id": "BSC26-046-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "refresh",
+          "all": true,
+          "filter": {
+            "nameContains": [
+              "メカゴジラ",
+              "3式機龍",
+              "メカキングギドラ"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC26-049",
+    "name": "レーザー引力光線",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット1体を手札に戻す。\nコストの支払いに[ソウルコア]を使用していたら、さらに、カード名に「ギドラ」と入っている自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "BSC26-049-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "refresh",
+                "count": 1,
+                "filter": {
+                  "nameContains": "ギドラ"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC26-X04",
+    "name": "対G兵器スーパーメカゴジラ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機獣",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【バースト：相手による自分のスピリット消滅/破壊後】\n自分のデッキを上から3枚オープンする。\nその中のカード名に「メカゴジラ」か「3式機龍」と入っているスピリットカードを、コストを支払わずに好きなだけ召喚する。\n残ったカードは破棄する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2『自分のアタックステップ』\nソウルコアが置かれている自分の白のスピリットは相手のスピリットからブロックされない。",
+    "effects": [
+      {
+        "id": "BSC26-X04-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "pay": "free",
+              "count": "all",
+              "upTo": true,
+              "pick": {
+                "cardType": "spirit",
+                "nameIncludes": [
+                  "メカゴジラ",
+                  "3式機龍"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC26-X04-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "filter": {
+          "color": "white",
+          "hasSoulCore": true
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

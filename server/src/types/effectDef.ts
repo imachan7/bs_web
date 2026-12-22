@@ -28,7 +28,7 @@ export type ActivatedCondition =
 
 // flashSummonFromHand の条件（共有の flashSummonFromHandConditionMet が Board で評価する）。
 // count と atLeast は組で必須にし、Board で数えられるカウンタだけを許す（F12・BSC28-X05-1）
-export type FlashSummonCounter = { ownSpirits: ResolvedTargetFilter }
+export type FlashSummonCounter = { side: "own" | "any"; spirits: ResolvedTargetFilter } // side＝どちらの場を数えるか（own＝自分の場だけ、any＝自分と相手の両方の場。BSC26-042）
 
 export type FlashSummonCondition = {
     ownLifeLostThisTurn?: true
