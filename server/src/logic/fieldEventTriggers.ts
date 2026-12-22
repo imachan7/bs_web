@@ -613,7 +613,7 @@ export function fireFieldEventTriggers(
                 if (selfOverride === undefined || isVanishWaiting(selfOverride.inst)) continue
                 if (eventInfo?.killerPid !== pid || eventInfo.killerInstanceId === undefined) continue
                 const killer = findInstanceAnywhere(state, eventInfo.killerInstanceId)
-                if (killer === undefined || !matchesTarget(state, pid, killer, effect.killerFilter)) continue
+                if (killer === undefined || !matchesTarget(state, pid, killer, effect.killerFilter, inst.instanceId)) continue
             }
             if (effect.killerIsSelf) {
                 if (selfOverride === undefined || isVanishWaiting(selfOverride.inst)) continue
