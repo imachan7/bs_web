@@ -10,6 +10,7 @@ import { validateEndTurn } from "./RuleValidator"
 import { trashSummonableIndices } from "./trashSummon"
 import { computeHandUseDenials } from "./handUseDenials"
 import { noteInstance } from "../../../shared/coverage"
+import { japanMonthDay } from "../../../shared/rules/dateRange"
 import { deckCopyLimit, MAX_COPIES } from "../../../shared/deckLimit"
 import type {
     CardData,
@@ -238,6 +239,7 @@ export function createGame(
     const soulCore = options?.soulCore === true
     const state: GameState = {
         gameId,
+        matchDate: japanMonthDay(),
         turn: 1,
         turnPlayer: first,
         phase: "start",
@@ -1319,6 +1321,7 @@ function withChoiceSourceCard(state: GameState, pc: NonNullable<GameState["pendi
 export function viewFor(state: GameState, viewer: PlayerId): GameView {
     return {
         gameId: state.gameId,
+        matchDate: state.matchDate,
         turn: state.turn,
         turnPlayer: state.turnPlayer,
         phase: state.phase,

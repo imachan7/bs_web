@@ -3,6 +3,8 @@ import { validateAwaken } from "./keywords/awaken"
 import { createSummoned } from "./summonInstance"
 import { millForSummonCost } from "./summonMillCost"
 import type { SummonMode } from "../../../shared/rules/summonModes"
+import { summonExhaustChoice } from "../../../shared/rules/summonExhaustChoice"
+import { queueSummonExhaustThen } from "./summonExhaustThen"
 import { summonFreeFromHandIndex } from "./summon"
 import { braveExchangePlan } from "../../../shared/summon"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
@@ -699,6 +701,8 @@ export function doSummon(
     const mode: SummonMode = modeArg ?? { kind: "normal" }
     const isSoku = mode.kind === "soku"
     const isSoulSoku = mode.kind === "soulSoku"
+    // kind:"optionalSummonExhausted"：疲労状態で召喚する方式を選んだとき。選べるかは validateSummon が見ている
+    const exhaustChoice = mode.kind === "normal" && mode.exhausted === true ? summonExhaustChoice(state, pid, cardId) : null
     // kind:"payAssistByExhaust"：指定した発生源を疲労させ、召喚コストの一部を肩代わりする
     let shinsokuDiscount = 0
     let usedNexusExhaustRule = false
@@ -879,7 +883,7 @@ export function doSummon(
     // フラッシュでの手札からの召喚：【神速】は "soku"、【ソウル神速】は "soulSoku"（Q16766：【神速】として扱わない）
     const summonedBy = isSoulSoku ? "soulSoku" : isSoku ? "soku" : altSummonNexusInstanceIds !== undefined || sokuFreeChoice === true || isFlashFreeSummon(state, pid, cardId, flashZone) ? "freeEffect" : "summon"
     payConditionExhaust()
-    const inst = createSummoned(state, pid, cardId, maintain, fromTegamoto ? "tegamoto" : "hand", summonedBy, undefined, summonedBy === "summon" ? undefined : pid)
+    const inst = createSummoned(state, pid, cardId, maintain, fromTegamoto ? "tegamoto" : "hand", summonedBy, exhaustChoice !== null ? true : undefined, summonedBy === "summon" ? undefined : pid)
     const flashNote = isSoulSoku ? "【ソウル神速】で" : isSoku ? "【神速】で" : ""
     const soulWaiverNote = placeSoulCoreFromReserve === true && maintain === 1 && card.levels.some((l) => l.soulCoreRequired === true) ? "《真界放》で" : ""
     const levelNote = level !== undefined && level > 1 ? `Lv${level}で` : soulWaiverNote
@@ -921,9 +925,11 @@ export function doSummon(
                 ...(braveTargetInstanceId !== undefined ? { braveTargetInstanceId } : {}),
             },
         ])
+        if (exhaustChoice !== null) queueSummonExhaustThen(state, pid, exhaustChoice)
         return null
     }
     placeSummonedSpirit(state, pid, inst, reserveDelta, logText, card.name, braveTargetInstanceId, placeSoulOnSummon, paidWithSoulCore, bySokuAction, soulTrashed, flashSummonEffectId, paidOriginalCost)
+    if (exhaustChoice !== null) queueSummonExhaustThen(state, pid, exhaustChoice)
     passFlashPriority(state, pid)
     if (state.winner) state.battle = null
     return null

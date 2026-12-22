@@ -359,6 +359,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `coreIntakeRefused`（fn）：置く側の発生源が inst 自身なら false（自分の効果なので置ける）
 
+## shared/rules/dateRange.ts
+
+- `MonthDay`（型）
+- `DateRange`（型）
+- `inDateRange`（fn）：start > end の範囲は年またぎ（12/1〜2/29）。2/29 はうるう年でない年には存在しない日付なので、
+- `japanMonthDay`（fn）：日本標準時（UTC+9。夏時間なし）の月日
+
 ## shared/rules/effectHeading.ts
 
 - `HeadingSide`（型）
@@ -600,6 +607,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `matchingImajinSlots`（fn）：異魔神ブレイヴの左右の枠のうち、対象ホストが合体条件を満たす枠を返す
 - `matchesBraveCondition`（fn）：このブレイヴが対象のスピリットに合体できるか（合体条件。§1.2）。
 - `instLevels`（fn）：このインスタンスが参照すべきレベル表。asSpiritThisTurn の上書きがあればそちらを使う
+- `adjustedLevels`（fn）：Lvコストの増減をレベル表に反映する。場の個体（instLevels）と、これから出すカード（summonLevels）が共用する。
 - `instMinLevelCores`（fn）：インスタンス単位の維持コア数（最小レベルに必要なコア数）。
 - `isSpiritOnField`（fn）：指定インスタンスがそのプレイヤーのフィールドにスピリットとして存在するか
 - `isOnFieldAnyZone`（fn）：この個体が**まだ場にいるか**（スピリット／ネクサス／**合体中のブレイヴ**）。
@@ -726,6 +734,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `stepConditionMet`（fn）：inst＝発生源（合体中のブレイヴのこともある）。refreshedInstanceIds はリフレッシュステップで
 
+## shared/rules/summonExhaustChoice.ts
+
+- `SummonExhaustChoice`（型）
+- `summonExhaustChoice`（fn）：手札・手元の cardId を召喚するとき、疲労状態での召喚を選べる効果（発生源つき）。無ければ null
+
 ## shared/rules/summonGate.ts
 
 - `summonConditionCounterSupported`（fn）
@@ -749,6 +762,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonLevelCostBonus`（fn）
 - `summonLv1Lock`（fn）：「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）が
 - `summonMinCores`（fn）：これから場に出すカード（召喚・配置・入れ替え・【不死】・トークンなど）の置くコアの最小。
+- `summonLevels`（fn）：これから出すカードのレベル表（Lvコストの増減を反映したもの）。置く数から Lv を求めるときに使う
 
 ## shared/rules/summonMode.ts
 
@@ -826,6 +840,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `bothSidesPids`（fn）
 - `pickAnySideCandidates`（fn）
 - `findBattlerOnBoard`（fn）
+- `destroyBonusSourceColorOk`（fn）：destroyBpThresholdBonus.sourceColor の判定（サーバー・画面の3か所が共用）。
 - `destroyBpThresholdBonusFor`（fn）
 - `destroyCostThresholdBonusFor`（fn）
 - `destroyBpIgnoresSuperArmor`（fn）
@@ -2476,6 +2491,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `consumeHandCostDelta`（fn）
 - `summonExtraDiscardPlan`（fn）：summonExtraDiscard：破棄する手札のインデックス（召喚するカード自身・コストの手札破棄で使うカードは除く）。
 - `noteSummonExtraDiscard`（fn）
+
+## server/src/logic/summonExhaustThen.ts
+
+- `queueSummonExhaustThen`（fn）
 
 ## server/src/logic/summonGate.ts
 

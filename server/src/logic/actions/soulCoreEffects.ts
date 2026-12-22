@@ -7,6 +7,7 @@
 import type { ActionRegistry, ActionHandler } from "./types"
 import type { CardInstance, EffectAction, GameState, PlayerId, PlayerState, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { findBattler, findNexus, getCard, log } from "../GameState"
+import { recordTargets } from "../record"
 import { fieldCandidates, matchesTarget } from "../../../../shared/rules"
 import { requestChoice, requestUpToChoice } from "../targeting"
 import { checkExhaustOnCoreChange, recordCorePlaced } from "../state/exhaust"
@@ -168,6 +169,8 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
         return
     }
     moveSoulCoreWithTrigger(state, owner, { zone: "instance", instanceId: chosen.instanceId }, cause)
+    // 置き先を直前の対象として記録する（「そうしたとき、[ソウルコア]が置かれたスピリットを〜」が filter.lastTarget で読む。SJ16-06）
+    recordTargets(state, [chosen.instanceId])
     log(state, `${sourceName}：${getCard(chosen.cardId).name}に[ソウルコア]を置いた。`)
     // [ソウルコア]もコアとして置かれたため、コア増加の誘発（夢魔の寝所）を通す
     recordCorePlaced(state, chosen, true)

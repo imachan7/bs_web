@@ -1,6 +1,7 @@
 // 対戦全体の状態 GameState（サーバーだけが持つ。クライアントへは GameView に写して渡す）
 import type { EffectAction, IfCond } from "./effectAction"
 import type { DeclaredBurst, PendingChoice, ResumeFrame } from "./choice"
+import type { MonthDay } from "../../../shared/rules/dateRange"
 import { PlayerId, Phase, Color, CardType, GameEvent, EndStepLock, DestroyContext, CardInstance, PlayerState, BattleState, TimedRecord, SummonThisTurnRecord } from "../type"
 
 // 合体スピリットが場を離れたとき、残さないブレイヴの行き先（合体していたスピリットと同じ領域）
@@ -9,6 +10,7 @@ export type BraveLeaveDest = "trash" | "hand" | "deckTop" | "deckBottom"
 // ゲーム全体の状態（サーバーで一元管理）
 export interface GameState {
     gameId: string
+    matchDate: MonthDay // 対戦を作ったときの日本標準時の月日（期間つきの効果が読む。途中で日が変わっても変えない）
     turn: number // 通算ターン数（p1→1, p2→2, ...）
     turnPlayer: PlayerId
     phase: Phase

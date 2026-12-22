@@ -4,507 +4,516 @@
 // 起動能力の宣言時点では未設定＝undefined で、ボタン表示と validateActivateAbility が一致する。
 // コストを払って防ぐ耐性（円卓）は probing では防がない。迷彩は払えなければ候補から外れるので、
 // autoPayPlan で払えるかだけを見る（払う副作用はサーバーの適用点だけ）。
-import type { CardInstance, CardType, Color, EffectAction, EffectDef, PlayerId, ResolvedTargetFilter, TargetFilter} from "../../server/src/type"
-import type { Board, EffectSourceContext} from "../board"
-import { card} from "../cardDb"
-import { noteCoverage} from "../coverage"
-import { activeConstraints, hasDestroyImmunity, hasGlobalConstraint, timedContentsOn, uTriggerDestroyBpBonusOn} from "./constraints"
-import { autoPayPlan} from "./coreGate"
-import { entryActive} from "./effectStop"
-import { kyokaBonus} from "./kyoka"
-import { battlers, bravesOf, currentLevel, displayLevel, effectSources, instHasColor} from "./level"
-import { matchesFamilyFilter} from "./keywordState"
-import { boardResistanceAgainst, effectSourceTypeMatches, hasNexusEffectImmunity, type EffectAttempt, type Resistance} from "./resistance"
-import { effectiveBp} from "./bp"
-import { cardNameContains, fieldCandidates, matchesTarget, type KindsFilter} from "./targetFilter"
-import { canBeTargeted, isTrashWaiting} from "./waiting"
-import { bounceDenial} from "./bounceGate"
+import type { CardInstance, CardType, Color, EffectAction, EffectDef, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../server/src/type"
+import type { Board, EffectSourceContext } from "../board"
+import { card } from "../cardDb"
+import { noteCoverage } from "../coverage"
+import { activeConstraints, hasDestroyImmunity, hasGlobalConstraint, timedContentsOn, uTriggerDestroyBpBonusOn } from "./constraints"
+import { autoPayPlan } from "./coreGate"
+import { entryActive } from "./effectStop"
+import { kyokaBonus } from "./kyoka"
+import { battlers, bravesOf, currentLevel, displayLevel, effectSources, instHasColor } from "./level"
+import { matchesFamilyFilter } from "./keywordState"
+import { boardResistanceAgainst, effectSourceTypeMatches, hasNexusEffectImmunity, type EffectAttempt, type Resistance } from "./resistance"
+import { effectiveBp } from "./bp"
+import { cardNameContains, fieldCandidates, matchesTarget, type KindsFilter } from "./targetFilter"
+import { canBeTargeted, isTrashWaiting } from "./waiting"
+import { bounceDenial } from "./bounceGate"
 
-export const opponentOf = (pid: PlayerId): PlayerId => (pid === "p1"? "p2": "p1")
+export const opponentOf = (pid: PlayerId): PlayerId => (pid === "p1" ? "p2" : "p1")
 
 export interface PayJudgeContext {
-effectSource?: EffectSourceContext
-eventTarget?: string
-// 記録（lastMoved 等）を読む軸の解決はサーバー専用。共有判定で必要な形は
-// payResolve の supported 判定で落とし、サーバーは従来判定へ戻る。
-refreshContinuous?: (board: Board) => void
-counted?: (counter: import("../../server/src/type").EffectCounter, self: CardInstance | null, base: number, countMax?: number) => number
-movedProbe?: (max: number, fn: () => boolean) => boolean
-// 起動 pay で cost により場を離れる個体（return self）。then の回復対象から外す（BS32-027）
-excludedInstanceId?: string
+    effectSource?: EffectSourceContext
+    eventTarget?: string
+    // 記録（lastMoved 等）を読む軸の解決はサーバー専用。共有判定で必要な形は
+    // payResolve の supported 判定で落とし、サーバーは従来判定へ戻る。
+    refreshContinuous?: (board: Board) => void
+    counted?: (counter: import("../../server/src/type").EffectCounter, self: CardInstance | null, base: number, countMax?: number) => number
+    movedProbe?: (max: number, fn: () => boolean) => boolean
+    // 起動 pay で cost により場を離れる個体（return self）。then の回復対象から外す（BS32-027）
+    excludedInstanceId?: string
 }
 
 function withEffectSource(attempt: EffectAttempt, ctx?: PayJudgeContext): EffectAttempt {
-const src = ctx?.effectSource
-if (!src) return attempt
-return {
-...attempt,
-...(attempt.burst === undefined && src.burst === true? { burst: true as const}: {}),
-...(attempt.sourceInstanceId === undefined && src.instanceId!== undefined? { sourceInstanceId: src.instanceId}: {}),
-...(attempt.sourceCardId === undefined && src.cardId!== undefined? { sourceCardId: src.cardId}: {}),
-...(attempt.extraSourceTypes === undefined && src.extraSourceTypes!== undefined? { extraSourceTypes: src.extraSourceTypes}: {}),
-}
+    const src = ctx?.effectSource
+    if (!src) return attempt
+    return {
+        ...attempt,
+        ...(attempt.burst === undefined && src.burst === true ? { burst: true as const } : {}),
+        ...(attempt.sourceInstanceId === undefined && src.instanceId !== undefined ? { sourceInstanceId: src.instanceId } : {}),
+        ...(attempt.sourceCardId === undefined && src.cardId !== undefined ? { sourceCardId: src.cardId } : {}),
+        ...(attempt.extraSourceTypes === undefined && src.extraSourceTypes !== undefined ? { extraSourceTypes: src.extraSourceTypes } : {}),
+    }
 }
 
 function meisaiTollResistance(board: Board, targetOwnerPid: PlayerId, target: CardInstance, attempt: EffectAttempt): Resistance | null {
-if (attempt.scope!== "targeted") return null
-if (attempt.sourceType!== "spirit" &&!attempt.extraSourceTypes?.includes("spirit")) return null
-if (attempt.actorPid === targetOwnerPid) return null
-const level = currentLevel(target).level
-const toll = card(target.cardId).effects.find(
-(e): e is Extract<EffectDef, { kind: "meisai"}> => e.kind === "meisai" && (e.levels === null || e.levels.includes(level)),
-)
-if (toll === undefined) return null
-// 候補列挙（probing）と、実際に適用する前の成立判定では払わない。
-// 払えなければ指定できないので候補から外し、払えれば候補に残す。
-return autoPayPlan(board, attempt.actorPid, toll.cost) === null? { category: "meisai", label: "のコストが払えない"}: null
+    if (attempt.scope !== "targeted") return null
+    if (attempt.sourceType !== "spirit" && !attempt.extraSourceTypes?.includes("spirit")) return null
+    if (attempt.actorPid === targetOwnerPid) return null
+    const level = currentLevel(target).level
+    const toll = card(target.cardId).effects.find(
+        (e): e is Extract<EffectDef, { kind: "meisai" }> => e.kind === "meisai" && (e.levels === null || e.levels.includes(level)),
+    )
+    if (toll === undefined) return null
+    // 候補列挙（probing）と、実際に適用する前の成立判定では払わない。
+    // 払えなければ指定できないので候補から外し、払えれば候補に残す。
+    return autoPayPlan(board, attempt.actorPid, toll.cost) === null ? { category: "meisai", label: "のコストが払えない" } : null
 }
 
 export function probingResistanceAgainst(board: Board, targetOwnerPid: PlayerId, target: CardInstance, attempt: EffectAttempt, ctx?: PayJudgeContext): Resistance | null {
-const aware = withEffectSource(attempt, ctx)
-const summonPid = board.resolvingSummonTriggerPid
-if (
-aware.pierce === undefined &&
-summonPid!== undefined &&
-aware.sourceType === "spirit" &&
-summonPid!== targetOwnerPid &&
-activeConstraints(board, targetOwnerPid, target).some((c) => c.type === "immuneToOpponentSummonEffects")
-) {
-return { category: "summonEffectImmune", label: "相手のスピリットの召喚時効果を受けない"}
-}
-const boardResisted = boardResistanceAgainst(board, targetOwnerPid, target, aware)
-if (boardResisted) return boardResisted
-return meisaiTollResistance(board, targetOwnerPid, target, aware)
+    const aware = withEffectSource(attempt, ctx)
+    const summonPid = board.resolvingSummonTriggerPid
+    if (
+        aware.pierce === undefined &&
+        summonPid !== undefined &&
+        aware.sourceType === "spirit" &&
+        summonPid !== targetOwnerPid &&
+        activeConstraints(board, targetOwnerPid, target).some((c) => c.type === "immuneToOpponentSummonEffects")
+    ) {
+        return { category: "summonEffectImmune", label: "相手のスピリットの召喚時効果を受けない" }
+    }
+    const boardResisted = boardResistanceAgainst(board, targetOwnerPid, target, aware)
+    if (boardResisted) return boardResisted
+    return meisaiTollResistance(board, targetOwnerPid, target, aware)
 }
 
 export function isProbingResisted(board: Board, targetOwnerPid: PlayerId, target: CardInstance, attempt: EffectAttempt, ctx?: PayJudgeContext): boolean {
-return probingResistanceAgainst(board, targetOwnerPid, target, attempt, ctx)!== null
+    return probingResistanceAgainst(board, targetOwnerPid, target, attempt, ctx) !== null
 }
 
 function ownEffectImmune(board: Board, pid: PlayerId, inst: CardInstance, ctx?: PayJudgeContext): boolean {
-const src = ctx?.effectSource
-if (src === undefined || src.pid!== pid) return false
-return boardResistanceAgainst(board, pid, inst, {
-op: "other",
-scope: "area",
-actorPid: pid,
-...(src.type!== undefined? { sourceType: src.type}: {}),
-...(src.instanceId!== undefined? { sourceInstanceId: src.instanceId}: {}),
-...(src.cardId!== undefined? { sourceCardId: src.cardId}: {}),
-...(src.burst === true? { burst: true as const}: {}),
-})!== null
+    const src = ctx?.effectSource
+    if (src === undefined || src.pid !== pid) return false
+    return boardResistanceAgainst(board, pid, inst, {
+        op: "other",
+        scope: "area",
+        actorPid: pid,
+        ...(src.type !== undefined ? { sourceType: src.type } : {}),
+        ...(src.instanceId !== undefined ? { sourceInstanceId: src.instanceId } : {}),
+        ...(src.cardId !== undefined ? { sourceCardId: src.cardId } : {}),
+        ...(src.burst === true ? { burst: true as const } : {}),
+    }) !== null
 }
 
 export function targetableSpirits(board: Board, pid: PlayerId, pred: (s: CardInstance) => boolean = () => true, filter?: KindsFilter, ctx?: PayJudgeContext): CardInstance[] {
-return fieldCandidates(board.players[pid], filter).filter((s) => canBeTargeted(board, s) &&!ownEffectImmune(board, pid, s, ctx) && pred(s))
+    return fieldCandidates(board.players[pid], filter).filter((s) => canBeTargeted(board, s) && !ownEffectImmune(board, pid, s, ctx) && pred(s))
 }
 
 export function targetableNexuses(board: Board, pid: PlayerId, pred: (n: CardInstance) => boolean = () => true, ctx?: PayJudgeContext): CardInstance[] {
-return board.players[pid].field.nexuses.filter((n) => canBeTargeted(board, n) &&!ownEffectImmune(board, pid, n, ctx) && pred(n))
+    return board.players[pid].field.nexuses.filter((n) => canBeTargeted(board, n) && !ownEffectImmune(board, pid, n, ctx) && pred(n))
 }
 
 export function pickEnemyCandidates(
-board: Board,
-targetPid: PlayerId,
-maxBp: number,
-extraPredicate: (s: CardInstance) => boolean = () => true,
-sourceColors?: Color[],
-sourceType?: CardType,
-op: EffectAttempt["op"] = "other",
-filter?: KindsFilter,
-ignoreSuperArmor?: boolean,
-ctx?: PayJudgeContext,
+    board: Board,
+    targetPid: PlayerId,
+    maxBp: number,
+    extraPredicate: (s: CardInstance) => boolean = () => true,
+    sourceColors?: Color[],
+    sourceType?: CardType,
+    op: EffectAttempt["op"] = "other",
+    filter?: KindsFilter,
+    ignoreSuperArmor?: boolean,
+    ctx?: PayJudgeContext,
 ): CardInstance[] {
-const attempt: EffectAttempt = {
-op: op === "bounce"? "other": op,
-scope: "targeted",
-actorPid: opponentOf(targetPid),
-probing: true,
-...(sourceType!== undefined? { sourceType}: {}),
-...(sourceColors!== undefined? { sourceColors}: {}),
-...(ignoreSuperArmor? { ignoreSuperArmor: true as const}: {}),
-}
-return targetableSpirits(
-board,
-targetPid,
-(s) => effectiveBp(board, targetPid, s) <= maxBp &&!isProbingResisted(board, targetPid, s, attempt, ctx) && extraPredicate(s),
-filter,
-ctx,
-)
+    const attempt: EffectAttempt = {
+        op: op === "bounce" ? "other" : op,
+        scope: "targeted",
+        actorPid: opponentOf(targetPid),
+        probing: true,
+        ...(sourceType !== undefined ? { sourceType } : {}),
+        ...(sourceColors !== undefined ? { sourceColors } : {}),
+        ...(ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}),
+    }
+    return targetableSpirits(
+        board,
+        targetPid,
+        (s) => effectiveBp(board, targetPid, s) <= maxBp && !isProbingResisted(board, targetPid, s, attempt, ctx) && extraPredicate(s),
+        filter,
+        ctx,
+    )
 }
 
-function findBothSidesRedirectSource(board: Board): { pid: PlayerId; inst: CardInstance} | null {
-for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
-for (const source of effectSources(board, ownerPid)) {
-for (const effect of card(source.cardId).effects) {
-if (effect.kind!== "targetRedirect" || effect.includes!== "bothSides") continue
-if (!entryActive(board, ownerPid, source, effect, currentLevel(source).level)) continue
-if (effect.turn === "own" && ownerPid!== board.turnPlayer) continue
-if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
-noteCoverage(effect, "targetRedirect")
-return { pid: ownerPid, inst: source}
-}
-}
-}
-return null
+function findBothSidesRedirectSource(board: Board): { pid: PlayerId; inst: CardInstance } | null {
+    for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, ownerPid)) {
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "targetRedirect" || effect.includes !== "bothSides") continue
+                if (!entryActive(board, ownerPid, source, effect, currentLevel(source).level)) continue
+                if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
+                if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
+                noteCoverage(effect, "targetRedirect")
+                return { pid: ownerPid, inst: source }
+            }
+        }
+    }
+    return null
 }
 
 export function bothSidesRedirectKeepPid(board: Board, sourceType: CardType | undefined): PlayerId | null {
-if (sourceType!== "magic") return null
-const decision = board.magicSideDecision
-if (!decision || decision.keepPid === null) return null
-const found = findBothSidesRedirectSource(board)
-if (!found || found.inst.instanceId!== decision.sourceInstanceId) return null
-return decision.keepPid
+    if (sourceType !== "magic") return null
+    const decision = board.magicSideDecision
+    if (!decision || decision.keepPid === null) return null
+    const found = findBothSidesRedirectSource(board)
+    if (!found || found.inst.instanceId !== decision.sourceInstanceId) return null
+    return decision.keepPid
 }
 
 export function applyBothSidesRedirectToCandidates(board: Board, sourceType: CardType | undefined, candidates: CardInstance[]): CardInstance[] {
-const keepPid = bothSidesRedirectKeepPid(board, sourceType)
-if (keepPid === null) return candidates
-const keep = board.players[keepPid].field
-const ids = new Set([...keep.spirits,...keep.nexuses].map((c) => c.instanceId))
-return candidates.filter((c) => ids.has(c.instanceId))
+    const keepPid = bothSidesRedirectKeepPid(board, sourceType)
+    if (keepPid === null) return candidates
+    const keep = board.players[keepPid].field
+    const ids = new Set([...keep.spirits, ...keep.nexuses].map((c) => c.instanceId))
+    return candidates.filter((c) => ids.has(c.instanceId))
 }
 
 export function bothSidesPids(board: Board, srcType: CardType | undefined): PlayerId[] {
-const all: PlayerId[] = ["p1", "p2"]
-if (srcType!== "magic") return all
-const found = findBothSidesRedirectSource(board)
-if (!found) return all
-const decision = board.magicSideDecision
-if (decision && decision.sourceInstanceId === found.inst.instanceId) {
-if (decision.keepPid === null) return all
-return [decision.keepPid]
-}
-const excluded = found.pid
-return all.filter((p) => p!== excluded)
+    const all: PlayerId[] = ["p1", "p2"]
+    if (srcType !== "magic") return all
+    const found = findBothSidesRedirectSource(board)
+    if (!found) return all
+    const decision = board.magicSideDecision
+    if (decision && decision.sourceInstanceId === found.inst.instanceId) {
+        if (decision.keepPid === null) return all
+        return [decision.keepPid]
+    }
+    const excluded = found.pid
+    return all.filter((p) => p !== excluded)
 }
 
 export function pickAnySideCandidates(
-board: Board,
-owner: PlayerId,
-matches: (s: CardInstance) => boolean,
-sourceColors?: Color[],
-sourceType?: CardType,
-op: EffectAttempt["op"] = "other",
-filter?: KindsFilter,
-ignoreSuperArmor?: boolean,
-ctx?: PayJudgeContext,
+    board: Board,
+    owner: PlayerId,
+    matches: (s: CardInstance) => boolean,
+    sourceColors?: Color[],
+    sourceType?: CardType,
+    op: EffectAttempt["op"] = "other",
+    filter?: KindsFilter,
+    ignoreSuperArmor?: boolean,
+    ctx?: PayJudgeContext,
 ): CardInstance[] {
-const opp = opponentOf(owner)
-return applyBothSidesRedirectToCandidates(board, sourceType, [
-...pickEnemyCandidates(board, opp, Infinity, matches, sourceColors, sourceType, op, filter, ignoreSuperArmor, ctx),
-...targetableSpirits(board, owner, matches, filter, ctx),
-])
+    const opp = opponentOf(owner)
+    return applyBothSidesRedirectToCandidates(board, sourceType, [
+        ...pickEnemyCandidates(board, opp, Infinity, matches, sourceColors, sourceType, op, filter, ignoreSuperArmor, ctx),
+        ...targetableSpirits(board, owner, matches, filter, ctx),
+    ])
 }
 
-export function findBattlerOnBoard(board: Board, instanceId: string | undefined): { pid: PlayerId; inst: CardInstance} | null {
-if (instanceId === undefined) return null
-for (const pid of ["p1", "p2"] as PlayerId[]) {
-const inst = battlers(board.players[pid]).find((s) => s.instanceId === instanceId)
-if (inst) return { pid, inst}
+export function findBattlerOnBoard(board: Board, instanceId: string | undefined): { pid: PlayerId; inst: CardInstance } | null {
+    if (instanceId === undefined) return null
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const inst = battlers(board.players[pid]).find((s) => s.instanceId === instanceId)
+        if (inst) return { pid, inst }
+    }
+    return null
 }
-return null
+
+// destroyBpThresholdBonus.sourceColor の判定（サーバー・画面の3か所が共用）。
+// 発生源の個体が分かれば今の色（colorAs 込み）、分からなければ発生源カードの色で見る
+export function destroyBonusSourceColorOk(color: Color | undefined, sourceInst: CardInstance | null | undefined, sourceCardId: string | undefined): boolean {
+    if (color === undefined) return true
+    if (sourceInst) return instHasColor(sourceInst, color)
+    return sourceCardId !== undefined && card(sourceCardId).colors.includes(color)
 }
 
 function destroyBpBonusEntryMatches(
-board: Board,
-ownerPid: PlayerId,
-source: CardInstance,
-effect: Extract<EffectDef, { kind: "destroyBpThresholdBonus"}>,
-level: number,
-metric: "bp" | "cost",
-srcType: CardType | undefined,
-numeric: boolean,
-sourceCardId: string | undefined,
-sourceInst: CardInstance | null | undefined,
-ctx?: PayJudgeContext,
+    board: Board,
+    ownerPid: PlayerId,
+    source: CardInstance,
+    effect: Extract<EffectDef, { kind: "destroyBpThresholdBonus" }>,
+    level: number,
+    metric: "bp" | "cost",
+    srcType: CardType | undefined,
+    numeric: boolean,
+    sourceCardId: string | undefined,
+    sourceInst: CardInstance | null | undefined,
+    ctx?: PayJudgeContext,
 ): boolean {
-if ((effect.metric?? "bp")!== metric) return false
-if (effect.phaseTurn!== undefined) {
-if (board.phase!== effect.phaseTurn.phase) return false
-if (effect.phaseTurn.turn === "own" && board.turnPlayer!== ownerPid) return false
-if (effect.phaseTurn.turn === "opponent" && board.turnPlayer === ownerPid) return false
-}
-if (effect.cardName!== undefined) {
-const cid = sourceCardId?? ctx?.effectSource?.cardId
-if (cid === undefined || card(cid).name!== effect.cardName) return false
-}
-if (effect.sourceFamily!== undefined) {
-const famFilter = effect.sourceFamily
-if (sourceInst) {
-if (!matchesFamilyFilter(board, ownerPid, sourceInst, famFilter)) return false
-} else {
-const cid = sourceCardId?? ctx?.effectSource?.cardId
-if (cid === undefined) return false
-const fam = card(cid).family
-const ok = Array.isArray(famFilter)? famFilter.some((f) => fam.includes(f)): fam.includes(famFilter)
-if (!ok) return false
-}
-}
-const extra = srcType!== undefined && ctx?.effectSource?.type === srcType? ctx.effectSource.extraSourceTypes: undefined
-if (
-effect.sourceTypes!== undefined
-?!(effectSourceTypeMatches(effect.sourceTypes, srcType, extra) && numeric)
-: effect.forUltimate
-?!(srcType === "ultimate" && numeric)
-:!(srcType === "spirit" || srcType === "magic")
-) {
-return false
-}
-return entryActive(board, ownerPid, source, effect, level)
+    if ((effect.metric ?? "bp") !== metric) return false
+    if (effect.phaseTurn !== undefined) {
+        if (board.phase !== effect.phaseTurn.phase) return false
+        if (effect.phaseTurn.turn === "own" && board.turnPlayer !== ownerPid) return false
+        if (effect.phaseTurn.turn === "opponent" && board.turnPlayer === ownerPid) return false
+    }
+    if (effect.cardName !== undefined) {
+        const cid = sourceCardId ?? ctx?.effectSource?.cardId
+        if (cid === undefined || card(cid).name !== effect.cardName) return false
+    }
+    if (effect.sourceFamily !== undefined) {
+        const famFilter = effect.sourceFamily
+        if (sourceInst) {
+            if (!matchesFamilyFilter(board, ownerPid, sourceInst, famFilter)) return false
+        } else {
+            const cid = sourceCardId ?? ctx?.effectSource?.cardId
+            if (cid === undefined) return false
+            const fam = card(cid).family
+            const ok = Array.isArray(famFilter) ? famFilter.some((f) => fam.includes(f)) : fam.includes(famFilter)
+            if (!ok) return false
+        }
+    }
+    if (!destroyBonusSourceColorOk(effect.sourceColor, sourceInst, sourceCardId ?? ctx?.effectSource?.cardId)) return false
+    const extra = srcType !== undefined && ctx?.effectSource?.type === srcType ? ctx.effectSource.extraSourceTypes : undefined
+    if (
+        effect.sourceTypes !== undefined
+            ? !(effectSourceTypeMatches(effect.sourceTypes, srcType, extra) && numeric)
+            : effect.forUltimate
+                ? !(srcType === "ultimate" && numeric)
+                : !(srcType === "spirit" || srcType === "magic")
+    ) {
+        return false
+    }
+    return entryActive(board, ownerPid, source, effect, level)
 }
 
 export function destroyBpThresholdBonusFor(board: Board, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean, sourceCardId?: string, sourceInst?: CardInstance | null, ctx?: PayJudgeContext): number {
-let total = 0
-for (const source of effectSources(board, ownerPid)) {
-const level = currentLevel(source).level
-for (const effect of card(source.cardId).effects) {
-if (effect.kind!== "destroyBpThresholdBonus") continue
-if (!destroyBpBonusEntryMatches(board, ownerPid, source, effect, level, "bp", srcType, numeric, sourceCardId, sourceInst, ctx)) continue
-noteCoverage(effect, "destroyBpThresholdBonus")
-total += effect.amount
-}
-}
-return total
+    let total = 0
+    for (const source of effectSources(board, ownerPid)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "destroyBpThresholdBonus") continue
+            if (!destroyBpBonusEntryMatches(board, ownerPid, source, effect, level, "bp", srcType, numeric, sourceCardId, sourceInst, ctx)) continue
+            noteCoverage(effect, "destroyBpThresholdBonus")
+            total += effect.amount
+        }
+    }
+    return total
 }
 
 export function destroyCostThresholdBonusFor(board: Board, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean, sourceCardId?: string, sourceInst?: CardInstance | null, ctx?: PayJudgeContext): number {
-let total = 0
-for (const source of effectSources(board, ownerPid)) {
-const level = currentLevel(source).level
-for (const effect of card(source.cardId).effects) {
-if (effect.kind!== "destroyBpThresholdBonus") continue
-if (!destroyBpBonusEntryMatches(board, ownerPid, source, effect, level, "cost", srcType, numeric, sourceCardId, sourceInst, ctx)) continue
-noteCoverage(effect, "destroyBpThresholdBonus")
-total += effect.amount
-}
-}
-return total
+    let total = 0
+    for (const source of effectSources(board, ownerPid)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "destroyBpThresholdBonus") continue
+            if (!destroyBpBonusEntryMatches(board, ownerPid, source, effect, level, "cost", srcType, numeric, sourceCardId, sourceInst, ctx)) continue
+            noteCoverage(effect, "destroyBpThresholdBonus")
+            total += effect.amount
+        }
+    }
+    return total
 }
 
 export function destroyBpIgnoresSuperArmor(board: Board, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean, sourceCardId?: string, sourceInst?: CardInstance | null, ctx?: PayJudgeContext): boolean {
-for (const source of effectSources(board, ownerPid)) {
-const level = currentLevel(source).level
-for (const effect of card(source.cardId).effects) {
-if (effect.kind!== "destroyBpThresholdBonus" || effect.ignoreSuperArmor!== true) continue
-if (!destroyBpBonusEntryMatches(board, ownerPid, source, effect, level, "bp", srcType, numeric, sourceCardId, sourceInst, ctx)) continue
-noteCoverage(effect, "destroyBpThresholdBonus")
-return true
-}
-}
-return false
+    for (const source of effectSources(board, ownerPid)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "destroyBpThresholdBonus" || effect.ignoreSuperArmor !== true) continue
+            if (!destroyBpBonusEntryMatches(board, ownerPid, source, effect, level, "bp", srcType, numeric, sourceCardId, sourceInst, ctx)) continue
+            noteCoverage(effect, "destroyBpThresholdBonus")
+            return true
+        }
+    }
+    return false
 }
 
 export function ownSideDestroyCandidates(board: Board, owner: PlayerId, selfInstanceId: string | undefined, filter: ResolvedTargetFilter, ctx?: PayJudgeContext): CardInstance[] {
-return targetableSpirits(board, owner, (s) => matchesTarget(board, owner, s, filter, selfInstanceId), filter, ctx)
+    return targetableSpirits(board, owner, (s) => matchesTarget(board, owner, s, filter, selfInstanceId), filter, ctx)
 }
 
 function applyDestroyFilterBonuses(
-board: Board,
-owner: PlayerId,
-srcType: CardType | undefined,
-srcCardId: string | undefined,
-srcInst: CardInstance | undefined,
-raw: ResolvedTargetFilter,
-ctx?: PayJudgeContext,
-): { filter: ResolvedTargetFilter; ignoreSuperArmor: boolean} {
-const filter: ResolvedTargetFilter = {...raw}
-const numericMaxBp = typeof raw.maxBp === "number"
-const ignoreSuperArmor = filter.maxBp!== undefined && destroyBpIgnoresSuperArmor(board, owner, srcType, numericMaxBp, srcCardId, srcInst, ctx)
-if (filter.maxBp!== undefined && numericMaxBp) {
-filter.maxBp += destroyBpThresholdBonusFor(board, owner, srcType, numericMaxBp, srcCardId, srcInst, ctx)
-if ((srcType === "ultimate" || srcType === "spirit") && numericMaxBp) {
-filter.maxBp += uTriggerDestroyBpBonusOn(board, srcInst)
-}
-if (numericMaxBp) filter.maxBp += kyokaBonus(board, owner, "bpDestroy", srcType) * 1000
-}
-const numericMaxCost = typeof raw.cost?.max === "number"
-if (filter.cost?.max!== undefined) {
-const costBonus = destroyCostThresholdBonusFor(board, owner, srcType, numericMaxCost, srcCardId, srcInst, ctx)
-if (costBonus > 0) filter.cost = {...filter.cost, max: filter.cost.max + costBonus}
-}
-return { filter, ignoreSuperArmor}
+    board: Board,
+    owner: PlayerId,
+    srcType: CardType | undefined,
+    srcCardId: string | undefined,
+    srcInst: CardInstance | undefined,
+    raw: ResolvedTargetFilter,
+    ctx?: PayJudgeContext,
+): { filter: ResolvedTargetFilter; ignoreSuperArmor: boolean } {
+    const filter: ResolvedTargetFilter = { ...raw }
+    const numericMaxBp = typeof raw.maxBp === "number"
+    const ignoreSuperArmor = filter.maxBp !== undefined && destroyBpIgnoresSuperArmor(board, owner, srcType, numericMaxBp, srcCardId, srcInst, ctx)
+    if (filter.maxBp !== undefined && numericMaxBp) {
+        filter.maxBp += destroyBpThresholdBonusFor(board, owner, srcType, numericMaxBp, srcCardId, srcInst, ctx)
+        if ((srcType === "ultimate" || srcType === "spirit") && numericMaxBp) {
+            filter.maxBp += uTriggerDestroyBpBonusOn(board, srcInst)
+        }
+        if (numericMaxBp) filter.maxBp += kyokaBonus(board, owner, "bpDestroy", srcType) * 1000
+    }
+    const numericMaxCost = typeof raw.cost?.max === "number"
+    if (filter.cost?.max !== undefined) {
+        const costBonus = destroyCostThresholdBonusFor(board, owner, srcType, numericMaxCost, srcCardId, srcInst, ctx)
+        if (costBonus > 0) filter.cost = { ...filter.cost, max: filter.cost.max + costBonus }
+    }
+    return { filter, ignoreSuperArmor }
 }
 
-type DestroyAction = Extract<EffectAction, { type: "destroy"}>
+type DestroyAction = Extract<EffectAction, { type: "destroy" }>
 
 export function destroyCandidateCountForPay(
-board: Board,
-owner: PlayerId,
-selfInstanceId: string | undefined,
-action: DestroyAction,
-srcColors: Color[] | undefined,
-srcType: CardType | undefined,
-ctx?: PayJudgeContext,
+    board: Board,
+    owner: PlayerId,
+    selfInstanceId: string | undefined,
+    action: DestroyAction,
+    srcColors: Color[] | undefined,
+    srcType: CardType | undefined,
+    ctx?: PayJudgeContext,
 ): number {
-const opp = opponentOf(owner)
-const srcInst = findBattlerOnBoard(board, selfInstanceId)?.inst
-const srcCardId = srcInst?.cardId
-if (action.eachFilter) {
-const ids = new Set<string>()
-for (const rawF of action.eachFilter) {
-const { filter: rf, ignoreSuperArmor} = applyDestroyFilterBonuses(board, owner, srcType, srcCardId, srcInst, rawF, ctx)
-const ok = (s: CardInstance): boolean =>!isTrashWaiting(s) && matchesTarget(board, findBattlerOnBoard(board, s.instanceId)?.pid?? opp, s, rf, selfInstanceId)
-const list = action.anySide
-? pickAnySideCandidates(board, owner, ok, srcColors, srcType, "other", rf, ignoreSuperArmor, ctx)
-: pickEnemyCandidates(board, opp, Infinity, ok, srcColors, srcType, "other", rf, ignoreSuperArmor, ctx).filter((s) =>!isTrashWaiting(s))
-for (const s of list) ids.add(s.instanceId)
-}
-return ids.size
-}
-const filter = {...(action.filter?? {})} as unknown as ResolvedTargetFilter
-if (action.filter?.sameLevelAsSource) {
-const src = selfInstanceId? [...board.players.p1.field.spirits,...board.players.p2.field.spirits].find((s) => s.instanceId === selfInstanceId): undefined
-if (!src) return 0
-filter.level = [currentLevel(src).level]
-}
-if (action.filter?.maxBpOfPaidDestination || action.filter?.maxCostOfPaidSource || action.filter?.paidDestination) return 0
-if (action.filter?.maxBpOfInstance!== undefined) {
-let bp: number | undefined
-for (const pid of ["p1", "p2"] as PlayerId[]) {
-const f = board.players[pid].field
-const inst = [...f.spirits,...f.ultimates,...f.nexuses].find((x) => x.instanceId === action.filter!.maxBpOfInstance)
-if (inst) bp = effectiveBp(board, pid, inst)
-}
-if (bp === undefined) return 0
-filter.maxBp = filter.maxBp === undefined? bp: Math.min(filter.maxBp, bp)
-delete filter.maxBpOfInstance
-}
-if (action.side === "own") return ownSideDestroyCandidates(board, owner, selfInstanceId, filter, ctx).length
-const { filter: bonused, ignoreSuperArmor} = applyDestroyFilterBonuses(board, owner, srcType, srcCardId, srcInst, filter, ctx)
-const matches = (s: CardInstance) => matchesTarget(board, opp, s, bonused, selfInstanceId)
-if (action.anySide) return pickAnySideCandidates(board, owner, matches, srcColors, srcType, "other", bonused, ignoreSuperArmor, ctx).length
-return pickEnemyCandidates(board, opp, Infinity, (s) =>!isTrashWaiting(s) && matches(s), srcColors, srcType, "other", bonused, ignoreSuperArmor, ctx).length
+    const opp = opponentOf(owner)
+    const srcInst = findBattlerOnBoard(board, selfInstanceId)?.inst
+    const srcCardId = srcInst?.cardId
+    if (action.eachFilter) {
+        const ids = new Set<string>()
+        for (const rawF of action.eachFilter) {
+            const { filter: rf, ignoreSuperArmor } = applyDestroyFilterBonuses(board, owner, srcType, srcCardId, srcInst, rawF, ctx)
+            const ok = (s: CardInstance): boolean => !isTrashWaiting(s) && matchesTarget(board, findBattlerOnBoard(board, s.instanceId)?.pid ?? opp, s, rf, selfInstanceId)
+            const list = action.anySide
+                ? pickAnySideCandidates(board, owner, ok, srcColors, srcType, "other", rf, ignoreSuperArmor, ctx)
+                : pickEnemyCandidates(board, opp, Infinity, ok, srcColors, srcType, "other", rf, ignoreSuperArmor, ctx).filter((s) => !isTrashWaiting(s))
+            for (const s of list) ids.add(s.instanceId)
+        }
+        return ids.size
+    }
+    const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
+    if (action.filter?.sameLevelAsSource) {
+        const src = selfInstanceId ? [...board.players.p1.field.spirits, ...board.players.p2.field.spirits].find((s) => s.instanceId === selfInstanceId) : undefined
+        if (!src) return 0
+        filter.level = [currentLevel(src).level]
+    }
+    if (action.filter?.maxBpOfPaidDestination || action.filter?.maxCostOfPaidSource || action.filter?.paidDestination) return 0
+    if (action.filter?.maxBpOfInstance !== undefined) {
+        let bp: number | undefined
+        for (const pid of ["p1", "p2"] as PlayerId[]) {
+            const f = board.players[pid].field
+            const inst = [...f.spirits, ...f.ultimates, ...f.nexuses].find((x) => x.instanceId === action.filter!.maxBpOfInstance)
+            if (inst) bp = effectiveBp(board, pid, inst)
+        }
+        if (bp === undefined) return 0
+        filter.maxBp = filter.maxBp === undefined ? bp : Math.min(filter.maxBp, bp)
+        delete filter.maxBpOfInstance
+    }
+    if (action.side === "own") return ownSideDestroyCandidates(board, owner, selfInstanceId, filter, ctx).length
+    const { filter: bonused, ignoreSuperArmor } = applyDestroyFilterBonuses(board, owner, srcType, srcCardId, srcInst, filter, ctx)
+    const matches = (s: CardInstance) => matchesTarget(board, opp, s, bonused, selfInstanceId)
+    if (action.anySide) return pickAnySideCandidates(board, owner, matches, srcColors, srcType, "other", bonused, ignoreSuperArmor, ctx).length
+    return pickEnemyCandidates(board, opp, Infinity, (s) => !isTrashWaiting(s) && matches(s), srcColors, srcType, "other", bonused, ignoreSuperArmor, ctx).length
 }
 
 export interface DestroyDenialQuery {
-ownerPid: PlayerId
-target: CardInstance
-cause: "effect" | "cost" | "bpCompare"
-actorPid?: PlayerId
-sourceType?: CardType
-extraSourceTypes?: CardType[]
-sourceColors?: Color[]
+    ownerPid: PlayerId
+    target: CardInstance
+    cause: "effect" | "cost" | "bpCompare"
+    actorPid?: PlayerId
+    sourceType?: CardType
+    extraSourceTypes?: CardType[]
+    sourceColors?: Color[]
 }
 
 function hasIndestructibleConstraint(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
-return activeConstraints(board, ownerPid, inst).some((c) => c.type === "indestructible")
+    return activeConstraints(board, ownerPid, inst).some((c) => c.type === "indestructible")
 }
 
 function hasOwnNexusIndestructible(board: Board, ownerPid: PlayerId, target: CardInstance, q: DestroyDenialQuery): boolean {
-const player = board.players[ownerPid]
-for (const inst of [...battlers(player),...player.field.nexuses]) {
-const level = currentLevel(inst).level
-for (const effect of card(inst.cardId).effects) {
-if (effect.kind!== "globalConstraint" || effect.constraint.type!== "ownNexusIndestructible") continue
-if (!entryActive(board, ownerPid, inst, effect, level)) continue
-if (effect.constraint.colors!== undefined &&!effect.constraint.colors.some((c) => instHasColor(target, c))) continue
-if (effect.constraint.nameIncludes!== undefined &&!cardNameContains(target, effect.constraint.nameIncludes)) continue
-if (effect.constraint.selfOnly === true && target.instanceId!== inst.instanceId) continue
-if (effect.constraint.sourceColors!== undefined || effect.constraint.sourceTypes!== undefined) {
-if (q.actorPid === undefined || q.actorPid === ownerPid) continue
-if (effect.constraint.sourceColors!== undefined &&!effect.constraint.sourceColors.some((c) => (q.sourceColors?? []).includes(c))) continue
-if (effect.constraint.sourceTypes!== undefined &&!effectSourceTypeMatches(effect.constraint.sourceTypes, q.sourceType, q.extraSourceTypes)) continue
-}
-noteCoverage(effect, "globalConstraint")
-return true
-}
-}
-return false
+    const player = board.players[ownerPid]
+    for (const inst of [...battlers(player), ...player.field.nexuses]) {
+        const level = currentLevel(inst).level
+        for (const effect of card(inst.cardId).effects) {
+            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "ownNexusIndestructible") continue
+            if (!entryActive(board, ownerPid, inst, effect, level)) continue
+            if (effect.constraint.colors !== undefined && !effect.constraint.colors.some((c) => instHasColor(target, c))) continue
+            if (effect.constraint.nameIncludes !== undefined && !cardNameContains(target, effect.constraint.nameIncludes)) continue
+            if (effect.constraint.selfOnly === true && target.instanceId !== inst.instanceId) continue
+            if (effect.constraint.sourceColors !== undefined || effect.constraint.sourceTypes !== undefined) {
+                if (q.actorPid === undefined || q.actorPid === ownerPid) continue
+                if (effect.constraint.sourceColors !== undefined && !effect.constraint.sourceColors.some((c) => (q.sourceColors ?? []).includes(c))) continue
+                if (effect.constraint.sourceTypes !== undefined && !effectSourceTypeMatches(effect.constraint.sourceTypes, q.sourceType, q.extraSourceTypes)) continue
+            }
+            noteCoverage(effect, "globalConstraint")
+            return true
+        }
+    }
+    return false
 }
 
 export function destroyDenial(board: Board, q: DestroyDenialQuery, ctx?: PayJudgeContext): string | null {
-if (q.cause === "bpCompare") {
-const guarded =
-hasGlobalConstraint(board, "noBpCompareDestroy") ||
-timedContentsOn(board, q.target).some((c) => c.type === "noBpCompareDestroy" || c.type === "indestructible") ||
-hasIndestructibleConstraint(board, q.ownerPid, q.target)
-return guarded? "BP比べでは破壊されない": null
-}
-if (q.cause === "effect" && timedContentsOn(board, q.target).some((c) => c.type === "indestructible")) return "破壊されない"
-if (hasIndestructibleConstraint(board, q.ownerPid, q.target)) return "破壊されない"
-if (q.cause === "effect" && q.actorPid!== undefined && q.actorPid!== q.ownerPid && hasDestroyImmunity(board, q.ownerPid, q.target, q.sourceType)) {
-return "破壊耐性"
-}
-if (card(q.target.cardId).type!== "nexus") return null
-if (hasGlobalConstraint(board, "nexusIndestructible")) return "破壊耐性"
-if (
-q.cause === "effect" &&
-(hasNexusEffectImmunity(board, q.actorPid, q.sourceType, q.extraSourceTypes?? ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst) ||
-(q.actorPid!== undefined && boardResistanceAgainst(board, q.ownerPid, q.target, { op: "destroy", scope: "area", actorPid: q.actorPid, ...(q.sourceType!== undefined? { sourceType: q.sourceType}: {}), ...(q.extraSourceTypes!== undefined? { extraSourceTypes: q.extraSourceTypes}: ctx?.effectSource?.extraSourceTypes!== undefined? { extraSourceTypes: ctx.effectSource.extraSourceTypes}: {}), ...(ctx?.effectSource?.burst === true? { burst: true}: {})})!== null))
-) {
-return "効果を受けない状態"
-}
-return hasOwnNexusIndestructible(board, q.ownerPid, q.target, q)? "破壊耐性": null
+    if (q.cause === "bpCompare") {
+        const guarded =
+            hasGlobalConstraint(board, "noBpCompareDestroy") ||
+            timedContentsOn(board, q.target).some((c) => c.type === "noBpCompareDestroy" || c.type === "indestructible") ||
+            hasIndestructibleConstraint(board, q.ownerPid, q.target)
+        return guarded ? "BP比べでは破壊されない" : null
+    }
+    if (q.cause === "effect" && timedContentsOn(board, q.target).some((c) => c.type === "indestructible")) return "破壊されない"
+    if (hasIndestructibleConstraint(board, q.ownerPid, q.target)) return "破壊されない"
+    if (q.cause === "effect" && q.actorPid !== undefined && q.actorPid !== q.ownerPid && hasDestroyImmunity(board, q.ownerPid, q.target, q.sourceType)) {
+        return "破壊耐性"
+    }
+    if (card(q.target.cardId).type !== "nexus") return null
+    if (hasGlobalConstraint(board, "nexusIndestructible")) return "破壊耐性"
+    if (
+        q.cause === "effect" &&
+        (hasNexusEffectImmunity(board, q.actorPid, q.sourceType, q.extraSourceTypes ?? ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst) ||
+            (q.actorPid !== undefined && boardResistanceAgainst(board, q.ownerPid, q.target, { op: "destroy", scope: "area", actorPid: q.actorPid, ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}), ...(q.extraSourceTypes !== undefined ? { extraSourceTypes: q.extraSourceTypes } : ctx?.effectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: ctx.effectSource.extraSourceTypes } : {}), ...(ctx?.effectSource?.burst === true ? { burst: true } : {}) }) !== null))
+    ) {
+        return "効果を受けない状態"
+    }
+    return hasOwnNexusIndestructible(board, q.ownerPid, q.target, q) ? "破壊耐性" : null
 }
 
 export function destroyNexusCandidateCountForPay(board: Board, owner: PlayerId, action: DestroyAction, srcType: CardType | undefined, ctx?: PayJudgeContext): number {
-const opp = opponentOf(owner)
-const sides: PlayerId[] = action.side === "both"? bothSidesPids(board, srcType): action.anySide? [owner, opp]: action.side === "own"? [owner]: [opp]
-const matchesIn = (pid: PlayerId) => (n: CardInstance) =>
-canBeTargeted(board, n) &&
-(action.levelFilter === undefined || action.levelFilter.includes(displayLevel(n).level)) &&
-matchesTarget(board, pid, n, (action.filter?? {}) as unknown as ResolvedTargetFilter) &&
-!(action.asCost === true && destroyDenial(board, { ownerPid: pid, target: n, cause: "cost", actorPid: owner,...(srcType? { sourceType: srcType}: {})}, ctx)!== null)
-return sides.reduce((sum, pid) => sum + board.players[pid].field.nexuses.filter(matchesIn(pid)).length, 0)
+    const opp = opponentOf(owner)
+    const sides: PlayerId[] = action.side === "both" ? bothSidesPids(board, srcType) : action.anySide ? [owner, opp] : action.side === "own" ? [owner] : [opp]
+    const matchesIn = (pid: PlayerId) => (n: CardInstance) =>
+        canBeTargeted(board, n) &&
+        (action.levelFilter === undefined || action.levelFilter.includes(displayLevel(n).level)) &&
+        matchesTarget(board, pid, n, (action.filter ?? {}) as unknown as ResolvedTargetFilter) &&
+        !(action.asCost === true && destroyDenial(board, { ownerPid: pid, target: n, cause: "cost", actorPid: owner, ...(srcType ? { sourceType: srcType } : {}) }, ctx) !== null)
+    return sides.reduce((sum, pid) => sum + board.players[pid].field.nexuses.filter(matchesIn(pid)).length, 0)
 }
 
 export function ownSideBounceCandidates(board: Board, owner: PlayerId, selfInstanceId: string | undefined, filter: ResolvedTargetFilter, to: "hand" | "deckTop", ctx?: PayJudgeContext): CardInstance[] {
-return board.players[owner].field.spirits.filter((s) => canBeTargeted(board, s) && matchesTarget(board, owner, s, filter, selfInstanceId) && bounceDenial(board, owner, s, to, true, ctx?.effectSource) === null)
+    return board.players[owner].field.spirits.filter((s) => canBeTargeted(board, s) && matchesTarget(board, owner, s, filter, selfInstanceId) && bounceDenial(board, owner, s, to, true, ctx?.effectSource) === null)
 }
 
 export function returnToHandCandidateCountForPay(
-board: Board,
-owner: PlayerId,
-selfInstanceId: string | undefined,
-action: Extract<EffectAction, { type: "return"; to: "hand"}>,
-srcColors: Color[] | undefined,
-srcType: CardType | undefined,
-ctx?: PayJudgeContext,
+    board: Board,
+    owner: PlayerId,
+    selfInstanceId: string | undefined,
+    action: Extract<EffectAction, { type: "return"; to: "hand" }>,
+    srcColors: Color[] | undefined,
+    srcType: CardType | undefined,
+    ctx?: PayJudgeContext,
 ): number {
-const opp = opponentOf(owner)
-const filter = (action.filter?? {}) as unknown as ResolvedTargetFilter
-if (action.side === "own") return ownSideBounceCandidates(board, owner, selfInstanceId, filter, "hand", ctx).length
-const matches = (s: CardInstance) => matchesTarget(board, opp, s, filter, selfInstanceId)
-if (action.anySide) return pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", undefined, undefined, ctx).length
-return pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length
+    const opp = opponentOf(owner)
+    const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+    if (action.side === "own") return ownSideBounceCandidates(board, owner, selfInstanceId, filter, "hand", ctx).length
+    const matches = (s: CardInstance) => matchesTarget(board, opp, s, filter, selfInstanceId)
+    if (action.anySide) return pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", undefined, undefined, ctx).length
+    return pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length
 }
 
 export function returnToDeckTopCandidateCountForPay(
-board: Board,
-owner: PlayerId,
-selfInstanceId: string | undefined,
-action: Extract<EffectAction, { type: "return"; to: "deckTop" | "deckBottom"}>,
-srcColors: Color[] | undefined,
-srcType: CardType | undefined,
-ctx?: PayJudgeContext,
+    board: Board,
+    owner: PlayerId,
+    selfInstanceId: string | undefined,
+    action: Extract<EffectAction, { type: "return"; to: "deckTop" | "deckBottom" }>,
+    srcColors: Color[] | undefined,
+    srcType: CardType | undefined,
+    ctx?: PayJudgeContext,
 ): number {
-const opp = opponentOf(owner)
-const filter = (action.filter?? {}) as unknown as ResolvedTargetFilter
-if (action.side === "own") return ownSideBounceCandidates(board, owner, selfInstanceId, filter, "deckTop", ctx).length
-const matches = (s: CardInstance) => matchesTarget(board, opp, s, filter, selfInstanceId)
-return action.anySide
-? pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length
-: pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length
+    const opp = opponentOf(owner)
+    const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+    if (action.side === "own") return ownSideBounceCandidates(board, owner, selfInstanceId, filter, "deckTop", ctx).length
+    const matches = (s: CardInstance) => matchesTarget(board, opp, s, filter, selfInstanceId)
+    return action.anySide
+        ? pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length
+        : pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length
 }
 
-export function ownBraveCandidates(board: Board, owner: PlayerId, self: CardInstance | null | undefined, filter: TargetFilter | undefined): { host: CardInstance; brave: CardInstance}[] {
-const wanted = (filter?? {}) as unknown as ResolvedTargetFilter
-return board.players[owner].field.spirits.flatMap((host) =>
-bravesOf(board.players[owner], host)
-.filter((brave) => matchesTarget(board, owner, brave, wanted, self?.instanceId))
-.map((brave) => ({ host, brave})),
-)
+export function ownBraveCandidates(board: Board, owner: PlayerId, self: CardInstance | null | undefined, filter: TargetFilter | undefined): { host: CardInstance; brave: CardInstance }[] {
+    const wanted = (filter ?? {}) as unknown as ResolvedTargetFilter
+    return board.players[owner].field.spirits.flatMap((host) =>
+        bravesOf(board.players[owner], host)
+            .filter((brave) => matchesTarget(board, owner, brave, wanted, self?.instanceId))
+            .map((brave) => ({ host, brave })),
+    )
 }
 
 export function canTakeCoresFrom(board: Board, ownerPid: PlayerId, inst: CardInstance, actorPid: PlayerId, srcColors?: Color[], srcType?: CardType, ctx?: PayJudgeContext): boolean {
-return!isProbingResisted(board, ownerPid, inst, {
-op: "coreRemove",
-scope: "area",
-actorPid,
-probing: true,
-...(srcType!== undefined? { sourceType: srcType}: {}),
-...(srcColors!== undefined? { sourceColors: srcColors}: {}),
-}, ctx)
+    return !isProbingResisted(board, ownerPid, inst, {
+        op: "coreRemove",
+        scope: "area",
+        actorPid,
+        probing: true,
+        ...(srcType !== undefined ? { sourceType: srcType } : {}),
+        ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+    }, ctx)
 }

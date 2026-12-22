@@ -26,6 +26,7 @@ import {
     ownTeamAtLeast,
 } from "../../../shared/rules"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
+import { inDateRange } from "../../../shared/rules/dateRange"
 import { findSpiritAny } from "./EffectModules"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
 
@@ -260,6 +261,8 @@ export function triggeredConditionMet(
         return isCombinedWithSymbollessBrave(state, owner, selfInstance)
     } else if ("paidOriginalCost" in cond) {
         return ctx.paidOriginalCost === true
+    } else if ("dateRange" in cond) {
+        return inDateRange(state.matchDate, cond.dateRange)
     } else if ("selfSummonedFrom" in cond) {
         return instSummonedFrom(src, cond.selfSummonedFrom)
     } else if ("blockedByDirectedTarget" in cond || "selfHasSoulCore" in cond) {
