@@ -326,9 +326,13 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
                 ? "trash"
                 : action.dest === "void"
                   ? "void"
-                  : opponentLifeDamageToVoid(state, opp)
-                    ? "redirectedVoid"
-                    : "reserve"
+                  : action.dest === "reserve"
+                    ? opponentLifeDamageToVoid(state, opp)
+                        ? "redirectedVoid"
+                        : "reserve"
+                    : (() => {
+                          throw new Error(`lifeCrush: 想定外の dest (${String(action.dest)})`)
+                      })()
         const soulDecision = lifeSoulInclusionDecision(state, owner, opp, allowed, dest, action, self, sourceName, chosenOption)
         if (soulDecision === "asked") return
         const { taken: dealt, soulTaken } = takeLifeCores(state, opp, allowed, dest, { soulFromLife: soulDecision })
@@ -1702,7 +1706,7 @@ const lifeCoresBySymbolDiffHandler: ActionHandler<"lifeCoresBySymbolDiff"> = (ct
         log(state, `${sourceName}：シンボルの数で上回っていないため発動しなかった。`)
         return
     }
-    lifeCrushHandler(ctx, { type: "lifeCrush", count: diff, ...(action.dest !== undefined ? { dest: action.dest } : {}) })
+    lifeCrushHandler(ctx, { type: "lifeCrush", count: diff, dest: action.dest })
 }
 
 const TREAT_AS_UNBLOCKED_LABEL = {

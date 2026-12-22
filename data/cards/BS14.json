@@ -1315,6 +1315,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "target": "all",
      "count": "all",
      "leaveAtLeast": 1
@@ -1329,6 +1330,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "targets": 2,
      "count": "all",
      "leaveAtLeast": 1
@@ -1970,6 +1972,7 @@
     "optional": false,
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     }
    }
@@ -6031,6 +6034,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "own",
       "to": "trash",
       "target": "spread",
@@ -6038,6 +6042,7 @@
      },
      "then": {
       "type": "removeCores",
+      "from": ["spirit"],
       "to": "trash",
       "target": "spread",
       "count": 3,
@@ -6137,6 +6142,7 @@
     "event": "opponentSummonEffectResolved",
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     },
@@ -7209,6 +7215,7 @@
     "byOpponentEffectOnly": true,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "to": "trash",
      "count": 1,
      "target": "spread"

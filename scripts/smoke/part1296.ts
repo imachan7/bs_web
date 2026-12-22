@@ -206,7 +206,7 @@ console.log("=== F9③ X05-3 動く：Uトリガーヒット後のアタック�
     assert(s.players.p2.life === 3, "アタックで1個＋貸与の lifeCrush で1個、ライフは合計2個減った")
     assert(s.players.p2.reserve === 12, "減った2個はどちらも相手のリザーブへ置かれた")
     // 同じターンの間、効果でライフを減らしても貸与は発揮しない（byAttackOnly はアタックだけ）
-    resolveAction(s, "p1", x05, { type: "lifeCrush", count: 1 })
+    resolveAction(s, "p1", x05, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(s.players.p2.life === 2, "効果による減少は1個だけ（貸与は重ならない）")
     assert(s.players.p2.reserve === 13, "リザーブは1個だけ増えた")
 }

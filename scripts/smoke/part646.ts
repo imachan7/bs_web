@@ -70,7 +70,7 @@ console.log("=== 2. BS18-013型：増えたコアとその発生源のコアを�
 const e2 = {
     event: "coresGainedFromVoid",
     eventSourceAsTarget: true,
-    action: { type: "sequence", passEventTarget: true, actions: [{ type: "voidGainedCores" }, { type: "removeCores", target: "event", side: "opponent", to: "void", count: "all" }] },
+    action: { type: "sequence", passEventTarget: true, actions: [{ type: "voidGainedCores" }, { type: "removeCores", from: ["spirit"], target: "event", side: "opponent", to: "void", count: "all" }] },
 }
 {
     const { s, src } = game("cg5")

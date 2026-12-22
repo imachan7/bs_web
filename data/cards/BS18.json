@@ -619,6 +619,7 @@
     "optional": false,
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     }
    }
@@ -865,6 +866,7 @@
       },
       {
        "type": "removeCores",
+       "from": ["spirit"],
        "target": "event",
        "to": "void",
        "count": "all"
@@ -893,6 +895,7 @@
       },
       {
        "type": "removeCores",
+       "from": ["spirit"],
        "target": "event",
        "to": "void",
        "count": "all"
@@ -2269,6 +2272,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "own",
       "target": "self",
       "to": "trash",
@@ -2276,6 +2280,7 @@
      },
      "then": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "opponent",
       "filter": {
        "inBattle": true
@@ -3866,6 +3871,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 3,
      "leaveAtLeast": 1,
      "target": "spread"
@@ -5170,6 +5176,7 @@
       },
       {
        "type": "removeCores",
+       "from": ["spirit"],
        "target": "spread",
        "count": 2,
        "to": "trash"
@@ -5184,6 +5191,7 @@
     "timing": "flash",
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "target": "all",
      "filter": {
       "cost": {
@@ -5222,6 +5230,7 @@
     "timing": "flash",
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "targets": 1,
      "count": "all",
      "leaveAtLeast": 1,
@@ -5944,6 +5953,7 @@
      "actions": [
       {
        "type": "lifeCrush",
+       "dest": "reserve",
        "count": 1
       },
       {

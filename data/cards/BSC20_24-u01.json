@@ -336,6 +336,7 @@
           },
           "then": {
             "type": "removeCores",
+            "from": ["spirit"],
             "side": "opponent",
             "target": "one",
             "count": 2,
@@ -344,6 +345,7 @@
           },
           "else": {
             "type": "removeCores",
+            "from": ["spirit"],
             "side": "opponent",
             "target": "one",
             "count": 1,
@@ -432,6 +434,7 @@
         "selfMode": "source",
         "action": {
           "type": "removeCores",
+          "from": ["field"],
           "side": "opponent",
           "target": "one",
           "count": "all",
