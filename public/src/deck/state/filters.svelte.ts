@@ -4,6 +4,7 @@ import { SvelteSet } from "svelte/reactivity"
 import { seriesGroupOf } from "../logic/series"
 import { matchesKeywordFilter } from "../logic/keywords"
 import { compareByColorTypeCost, groupKeyOf } from "../logic/poolGroup"
+import { eraMarkOf } from "./buildEra.svelte"
 import { cardStore, type NoteStatus } from "./cards.svelte"
 import { favoriteLists } from "./favorites.svelte"
 
@@ -35,6 +36,7 @@ function normalizeText(s: string): string {
 }
 
 export function passesFilter(card: CardData): boolean {
+    if (eraMarkOf(card) === "out") return false
     if (filterColors.size > 0 && !card.colors.some((c) => filterColors.has(c))) return false
     if (filterTypes.size > 0 && !filterTypes.has(card.type)) return false
     if (filterCosts.size > 0) {

@@ -12,6 +12,8 @@
     import { effectBadgeKind, type EffectBadgeKind } from "../../effectText"
     import { hasActiveFilter } from "../logic/filterState"
     import { createFavoriteList, deleteFavoriteList, favoriteCardCount, favoriteLists, renameFavoriteList } from "../state/favorites.svelte"
+    import { ERAS } from "../../../../shared/deckEra"
+    import { buildEra, setBuildEra } from "../state/buildEra.svelte"
     import FoldPicker, { type PickerGroup } from "./FoldPicker.svelte"
 
     let {
@@ -216,6 +218,13 @@
     {/if}
     <div class="sheet-body">
         <div class="row">
+            <label class="item fold eraitem">
+                <span class="label">時代</span>
+                <select value={buildEra.era === null ? "" : String(buildEra.era)} title="選んだ時代より後のカードを外し、その時代の禁止・制限に札を付けます" onchange={(e) => setBuildEra(e.currentTarget.value === "" ? null : Number(e.currentTarget.value))}>
+                    <option value="">指定なし（全部のカード）</option>
+                    {#each ERAS as era, i (era.heading)}<option value={String(i)}>{era.heading}まで</option>{/each}
+                </select>
+            </label>
             <div class="item fold">
                 <span class="label">色</span>
                 <div class="chips">
@@ -369,6 +378,8 @@
     .rows { display: flex; flex-direction: column; gap: 6px; }
     .row { display: flex; align-items: center; gap: 6px 20px; flex-wrap: wrap; }
     .item { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; min-width: 0; }
+    .eraitem { flex-basis: 100%; }
+    .eraitem select { height: var(--db-btn-h); }
     .label { flex: none; white-space: nowrap; font-size: 12px; color: #b8bdd4; }
     .chips { display: flex; flex-wrap: wrap; gap: 4px; }
     /* ボタン類の行（並び順＋お気に入り＋切替／追加先＋管理／詳しい絞り込み＋クリア） */
