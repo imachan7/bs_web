@@ -441,6 +441,7 @@ export function drain(s: GameState): boolean {
     for (let i = 0; i < 40; i++) {
         if (!s.pendingChoice || s.winner) return true
         const pending = s.pendingChoice
+        ;(globalThis as any).__probe?.(s)
         const response: Record<string, unknown> = { type: "resolveChoice" }
         if (pending.orderPick) response["order"] = [...pending.orderPick.keys]
         else if (pending.kind === "target") response["instanceId"] = autoPickTarget(pending)
