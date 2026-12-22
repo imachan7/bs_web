@@ -1,6 +1,6 @@
 // kind:"exhaustPreventByPay"（BS18-014）：疲労する1体ごとに、持ち主がコストを払って疲労を防ぐ
 import { entryActive } from "../../../../shared/rules/effectStop"
-import type { CardInstance, Color, ResolvedTargetFilter, CardType, EffectDef, GameState, PlayerId } from "../../type"
+import type { CardInstance, Color, ResolvedTargetFilter, CardType, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import { currentLevel, getCard, log, pushResumeFrames, suspend } from "../GameState"
 import { canPayResolve } from "../actions/pay"
 import { resolveAction } from "../EffectModules"
@@ -49,7 +49,7 @@ function payCost(state: GameState, ownerPid: PlayerId, source: CardInstance, eff
 
 // true＝この疲労は呼び出し元では進めない（防いだ、または答えが出るまで保留した）。
 // 保留中の疲労は、答えが「払わない」ならハンドラが exhaustSpirit(skipPrevention) で行う
-export function preventExhaustByPay(state: GameState, ownerPid: PlayerId, inst: CardInstance, cause: ExhaustPreventCause, ask = true): boolean {
+export function preventExhaustByPay(state: GameState, ownerPid: PlayerId, inst: CardInstance, cause: ExhaustPreventCause, ask = true, resume?: EffectAction): boolean {
     const found = findPrevention(state, ownerPid, inst, cause)
     if (found === null) return false
     const { source, effect } = found
@@ -63,6 +63,7 @@ export function preventExhaustByPay(state: GameState, ownerPid: PlayerId, inst: 
         sourceInstanceId: source.instanceId,
         effectId: effect.id,
         ...cause,
+        ...(resume !== undefined ? { resume } : {}),
     }
     // 別の選択待ちの最中なら、それが済んだあとに確認が出るよう再開スタックへ積む
     if (ask && state.pendingChoice) {

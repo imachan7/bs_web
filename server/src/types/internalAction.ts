@@ -74,7 +74,7 @@ export type InternalAction =
  | { type: "revealFinishSummon"; noSummonEffects?: true; skipOnSummon?: true; asPaidOriginalCost?: true } // 内部専用：revealApplyOneのdest:summon（tensho既定）で【転召】の対象選択から中断したときの続き。selfが召喚済みのインスタンス
  | { type: "declareOpenedSummon"; candidates: { index: number; exhausted?: true }[]; cursor: number; declared: { index: number; exhausted?: true }[] } // 内部専用：revealOpen で特定カード名（openedBy sourceName timing:"onHandReturn"）によりオープンされたカードの召喚宣言を1枚ずつ取る（BS38-002・006。Q6095）
  | { type: "tenshoResume"; dest: "trash" | "void"; stage: "afterTargetTrigger" | "afterEvent"; skipSubstitute?: true } // 【転召】の途中で**誘発が選択待ちを立てた**ときの再開専用（内部専用）。手順は「コアを外す＋対象スピリットの効果発揮 → 対象の消滅 → 召喚時効果」で、**消滅は効果の発揮が解決しきってから**（2026-08-13ユーザー確認）。stage:"afterTargetTrigger"＝『転召の対象になったとき』の誘発の後（置換の判断から再開）、"afterEvent"＝『転召が解決したとき』の誘発の後（コア処理と消滅だけ）
- | { type: "exhaustPayDecide"; targetInstanceId: string; sourceInstanceId: string; effectId: string; causePid: PlayerId; causeType: CardType; bofuSourcePid?: PlayerId | undefined; bofuSourceInstanceId?: string | undefined; sourceColors?: Color[] | undefined; effectSourceInstanceId?: string | undefined; sourceCardId?: string | undefined; extraSourceTypes?: CardType[] | undefined; scope?: "targeted" | "area" | undefined; ask?: true } // **内部専用**：kind:"exhaustPreventByPay" の「払って疲労を防ぐか」の確認専用。chosenOption が「払う」ならコストを払って疲労せず、それ以外は疲労させる
+ | { type: "exhaustPayDecide"; targetInstanceId: string; sourceInstanceId: string; effectId: string; causePid: PlayerId; causeType: CardType; bofuSourcePid?: PlayerId | undefined; bofuSourceInstanceId?: string | undefined; sourceColors?: Color[] | undefined; effectSourceInstanceId?: string | undefined; sourceCardId?: string | undefined; extraSourceTypes?: CardType[] | undefined; scope?: "targeted" | "area" | undefined; ask?: true; resume?: EffectAction } // **内部専用**：kind:"exhaustPreventByPay" の「払って疲労を防ぐか」の確認専用。chosenOption が「払う」ならコストを払って疲労せず、それ以外は疲労させる（resume 指定時は疲労させず結果を resume へ渡す）
  | { type: "payNegateDecide"; targetInstanceId: string; discardCount: number; sourceName: string; resume: EffectAction; once?: { sourceInstanceId: string; effectId: string } } // once＝oncePerTurn の耐性で、払ったときに「ターンに1回」を消費する印。 // 「自分の手札1枚を破棄することで、その効果を受けない」の**確認専用**（内部専用）。答えを GameState.payNegateDecision に置いてから resume を解決し直す。スキップでも resume を解決するので requestCardChoice の resolveOnSkip を立てる
  | { type: "exhaustNegateDecide"; targetInstanceId: string; exhaustSourceInstanceId: string; sourceName: string; resume: EffectAction } // **内部専用**：kind:"targetNegateByExhaust" の「このスピリットを疲労させることで、その効果を受けない」の確認専用。chosenOption が「疲労させる」なら疲労させて payNegateDecision に paid:true を置いてから resume を解決し直す
  | { type: "tenshoSubstituteChoice"; dest: "trash" | "void"; exhaustInstanceId?: string } // 【転召】置換（constraint "tenshoCoreSubstitute"）の任意発動の再開専用（内部専用）。chosenOption が「疲労する」なら疲労してコアを維持、それ以外は通常どおりコアをdestへ。exhaustInstanceId＝**selfでなくこのインスタンス**（宣言した発生源＝ネクサス）を疲労させる
@@ -117,3 +117,17 @@ export type InternalAction =
  | { type: "tosshinNextTarget"; blockerInstanceId: string; choosing?: Runtime<true>; chosenIds?: Runtime<string[]>; picked?: Runtime<PickedTargets> } // 内部専用。【突進】でブロックしたスピリットが破壊されたとき破壊待機の列で解決し、次にブロックさせる最低コストの相手スピリット1体を指定する（keywords/tosshin.ts。Q5954・Q5964）
  | { type: "godatsuResume"; stage: "pick" | "cast"; allowAccel?: true; cardId?: string } // 内部専用。【強奪】（keywords/godatsu.ts）の選択待ちからの再開。stage:"pick"＝公開した相手手札から破棄する1枚を選ぶ／stage:"cast"＝破棄したカードの効果を発揮するか（メイン/フラッシュの選択を含む）を選ぶ。allowAccel は発動時の godatsuAllowAccel 有無を引数で運ぶ（Q22783）
  | { type: "handLifeGuardThenPay"; pid: PlayerId; cardId: string; timing: "flash" | "main" } // 内部専用。beforeOwnLifeDamagedFromHand（BS38-073）で手札から破棄した直後にコストを支払ってフラッシュ/メイン効果を発揮する
+ | {
+     type: "summonPreludeResumeInternal"
+     summonerPid: PlayerId
+     summon: Extract<GameAction, { type: "summon" }>
+     decided: Record<string, "prevented" | "declined">
+     targetNegateDeclined?: string[]
+     step:
+         | { kind: "targetNegate"; key: string; targetInstanceId: string }
+         | { kind: "exhaustPrevent"; key: string; prevented?: boolean }
+         | { kind: "repaid" }
+     placeCores?: number
+     placeSoulCore?: true
+     paidWithSoulCore?: true
+ } // 内部専用。summonPrelude（BS39-023 等）の疲労を相手がコスト支払いで防ぐか確認し、防がれた場合は支払いを選び直して召喚を再開する

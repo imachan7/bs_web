@@ -755,6 +755,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonPreludeSpecs`（fn）：各 summonPrelude 効果の候補個体・選べる数・案内文を1か所で組み立てる（画面とサーバー共用）
 - `preludeTargetOf`（fn）
 - `validateSummonPreludeTargets`（fn）：preludeTargets の妥当性検証（候補に入っているか・数の範囲・重複なし）
+- `preludeTargetKey`（fn）
 - `summonPreludeReduction`（fn）：選んだ preludeTargets によって下がる召喚コストの合計
 - `summonPreludeDestroyIds`（fn）：召喚前の破壊対象として選ばれた自分のスピリットの ID 集合
 - `summonPreludeReturnedCores`（fn）：召喚前の破壊によってリザーブに戻るコア数（通常コアとソウルコア有無）
@@ -2464,6 +2465,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `validateSummonPayOff`（fn）：validateSummon 向け：payOffInstanceId の妥当性検証と選択肢の解決
 - `payOffDestroy`（fn）：破壊は召喚コストの支払いの一部（コスト計算は支払い前の盤面で済んでいる）。コアは通常の破壊どおりリザーブへ戻る
 
+## server/src/logic/summonPayPlanning.ts
+
+- `SummonPayPlan`（型）
+- `SummonPayPlanInput`（型）
+- `planSummonPayment`（fn）
+- `executeSummonCorePay`（fn）
+- `decideSummonSoulMaintain`（fn）
+
 ## server/src/logic/summonPlacement.ts
 
 - `checkBraveHostAsk`（fn）：ブレイヴがスピリット状態で場に出る直前の検査（BS_DEBUG_CHECKS=1 のときだけ記録する）。
@@ -2471,7 +2480,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/summonPrelude.ts
 
+- `SummonPreludeResolution`（型）：召喚前の疲労に対する「コストを払って防ぐ」確認の途中経過（state に置かず action / 引数で運ぶ）
 - `validateSummonPreludeAndCost`（fn）：validateSummon 向け：payOff・summonPrelude の検証・破壊返還コア・assist 前の基本コスト計算をまとめる
+- `prepareSummonPreludeBeforeMove`（fn）：盤面を動かす前に、summonPrelude で疲労させる相手がコストを払って防げるかを確認し、
 - `executeSummonPreludes`（fn）：召喚コスト支払い直前に、選んだ preludeTargets の破壊・疲労を解決する（破壊は同時）。
 
 ## server/src/logic/summonSurcharge.ts
