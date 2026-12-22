@@ -798,9 +798,7 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
             }
             remaining.push(s)
         }
-        // 付け替えの確認は最初の1回だけ。絞った結果は picked に持たせ、順番の聞き直しにも引き継ぐ。
-        // targetInstanceId が付け替えの答えなのは1周目の再入だけ（2周目以降は順番の答え）
-        const answeredRedirect = firstPass && action.picked?.settled === true
+        // 付け替えの確認は最初の1回だけ。絞った結果は picked に持たせる
         if (firstPass) {
             const settled = settleList(ctx, action, remaining, attemptOf(ctx, "bounce", "area"))
             if (settled === null) return
@@ -832,20 +830,15 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
                 }
             }
         }
-        // 選択から戻ってきた：選ばれた1つを順番の末尾に積んで、残りを聞き直す
-        if (ctx.chosenOrder === undefined && !answeredRedirect && targetInstanceId !== undefined && remainingIds.includes(targetInstanceId)) {
-            ctx.resolve(
-                { ...action, orderedIds: [...ordered, targetInstanceId] },
-                { sourceColors: srcColors, sourceType: srcType },
-            )
-            return
-        }
         // 2つ以上残っているうちは順番を1回で聞く（1つなら聞くまでもない。#1784）
         if (ctx.chosenOrder === undefined && state.interactiveTargets && remainingIds.length >= 2) {
             const unit = includeNexus || includeBurst ? "枚" : "体"
+            // 伏せたバーストの中身は順番を選ぶ人にも渡さない（表向きに公開されているときだけID。#1784差し戻し）
+            const burstCardId = state.players[targetPid].burst
+            const burstRevealed = burstCardId !== null && state.players[targetPid].burstRevealedCardId === burstCardId
             const cardIdOf = (id: string): string =>
                 id === burstId
-                    ? (state.players[targetPid].burst ?? "")
+                    ? (burstRevealed ? burstCardId : "")
                     : (findSpiritAny(state, id)?.inst.cardId ?? findNexus(state.players[targetPid], id)?.cardId ?? "")
             suspend(state, {
                 pid: owner,
@@ -1194,13 +1187,6 @@ function returnDestroyedGroupToHand(ctx: ActionCtx, action: HandReturn): void {
     let sequence = candidates.map((inst) => inst.instanceId)
     if (state.interactiveTargets && !state.winner && redirectedIds.length >= 2) {
         const ordered = action.orderedIds ?? []
-        if (ctx.chosenOrder === undefined && action.orderedIds !== undefined && ctx.targetInstanceId !== undefined && redirectedIds.includes(ctx.targetInstanceId) && !ordered.includes(ctx.targetInstanceId)) {
-            ctx.resolve(
-                { ...action, orderedIds: [...ordered, ctx.targetInstanceId] },
-                { sourceColors: ctx.srcColors, sourceType: ctx.srcType, usedVia: ctx.usedVia, paidWithSoulCore: ctx.paidWithSoulCore, soulCoreAtLeave: ctx.soulCoreAtLeave },
-            )
-            return
-        }
         const remaining = redirectedIds.filter((id) => !ordered.includes(id))
         if (ctx.chosenOrder === undefined && remaining.length >= 2) {
             // 破壊待機中の個体は requestChoice の候補フィルタ（canBeTargeted）で落ちうるので直接立てる。

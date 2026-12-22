@@ -34,22 +34,23 @@ export function renderOrderPick(
     const grid = document.createElement("div")
     grid.className = "order-pick-grid"
     for (const [pos, k] of orderPick.keys.entries()) {
-        const cardId = orderPick.cardIds[pos]
-        if (cardId === undefined || cardId === "") continue
-        const card = master(cardId)
+        const cardId = orderPick.cardIds[pos] ?? ""
+        // IDが無いものは伏せたバースト。裏面と「バースト」の名前だけ出す（中身は渡ってこない）
+        const faceDown = cardId === ""
+        const card = faceDown ? null : master(cardId)
         const b = document.createElement("button")
         b.dataset.orderKey = k
-        b.className = "order-pick-card tip-card"
-        b.dataset.cardId = cardId
+        b.className = faceDown ? "order-pick-card" : "order-pick-card tip-card"
+        if (!faceDown) b.dataset.cardId = cardId
         const order = orderPicks.indexOf(k)
         if (order >= 0) b.classList.add("order-picked")
         const img = document.createElement("img")
-        img.src = cardImageUrl(cardId, "md")
-        img.alt = card.name
+        img.src = faceDown ? "/imgs/card-back.jpg" : cardImageUrl(cardId, "md")
+        img.alt = card?.name ?? "バースト"
         img.onerror = () => img.remove()
         const name = document.createElement("span")
         name.className = "order-pick-name"
-        name.textContent = card.name
+        name.textContent = card?.name ?? "バースト"
         b.append(img, name)
         if (order >= 0) {
             const badge = document.createElement("span")

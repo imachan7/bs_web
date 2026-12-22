@@ -216,12 +216,11 @@ function resolveChoiceInner(
     setWaitingEvent(state, pending.waitingEvent)
 
     // デッキへ戻す順番の選択（#1784）。答えは order で1回に全部返す。
-    // keys の並べ替え（全部・重複なし）でなければ拒否し、skippable のときだけ order 無しを今の順として受ける
+    // keys の並べ替え（全部・重複なし）でなければ拒否する
     if (pending.orderPick) {
         const keys = pending.orderPick.keys
         if (order === undefined) {
-            if (pending.orderPick.skippable !== true) return "順番を選んでください"
-            order = [...keys]
+            return "順番を選んでください"
         } else if (order.length !== keys.length || new Set(order).size !== order.length || order.some((k) => !keys.includes(k))) {
             return "順番の指定が正しくありません"
         }

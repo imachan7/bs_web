@@ -161,6 +161,21 @@ const SCENES = [
     },
   },
   {
+    // BS34-079 源氏八極無双陣（源氏8体で相手のスピリット/ネクサス/バーストすべてを好きな順番でデッキの下へ）。
+    // 伏せた相手バーストは裏面＋「バースト」名のボタンで出る（中身は渡らない。#1784差し戻し）
+    id: "orderBurst", name: "8e 伏せた相手バーストを含む順番選択（源氏八極無双陣）",
+    board: () => ({
+      me: base({ reserve: 10, hand: ["BS34-079", GRIP], field: { spirits: ["BS31-041", "BS31-044", "BS32-032", "BS32-035", "BS33-038", "BS33-040", "BS34-031", "BS34-039"].map((cardId) => ({ cardId, cores: 1 })), nexuses: [] } }),
+      opp: base({ burst: BURST, field: { spirits: spirits(2), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      await play(c, "BS34-079", "使用")
+      for (const t of ["フラッシュ", "フラッシュ効果を使う", "この支払いで確定"]) await pressOpt(c.A, t)
+      await waitSel(c.A, "#choice-options button[data-order-key]")
+      await sleep(1200)
+    },
+  },
+  {
     id: "oppOpen", name: "9 相手のカードをオープン中", turn: "opp",
     board: () => ({ me: base(), opp: base({ reserve: 3, hand: [LAMP], deck: [NEXUS, GRIP, GRIP, GRIP], field: { spirits: spirits(2, 0, 3), nexuses: [] } }) }),
     run: async (c) => { // B が打つ。B はスマホ幅なので手札を押して欄のボタン

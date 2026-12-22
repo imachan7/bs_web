@@ -10,6 +10,7 @@ import {
     refreshLevelAsOverrides,
     resolveAction,
     runTurnStart,
+    viewFor,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 
@@ -116,6 +117,53 @@ console.log("=== 3. 手札：order 1回で指定順にデッキの下へ（選�
         s.players.p2.deck.join(",") === [MAGIC, GREEN, NEXUS, RED].join(","),
         `指定順でデッキの下に並ぶ（実際=${s.players.p2.deck.join(",")}）`,
     )
+}
+
+console.log("=== 4. 伏せた相手バースト：中身が届かず、順番に含めてデッキの下へ（BS34-079 includeBurst） ===")
+{
+    const s = game("order-burst")
+    const a = put(s, "p2", RED, 1)
+    const b = put(s, "p2", GREEN, 1)
+    s.players.p2.deck = [NEXUS]
+    s.players.p2.burst = MAGIC
+    s.players.p2.burstSet = true
+    resolveAction(s, "p1", null, {
+        type: "return", to: "deckBottom", all: true,
+        filter: { kinds: ["spirit", "ultimate"] }, nexus: "also", includeBurst: true,
+    })
+    assert(s.pendingChoice?.orderPick !== undefined, "順番選択（orderPick）が立つ")
+    const keys = s.pendingChoice!.orderPick!.keys
+    const burstKey = keys.find((k) => k.startsWith("__burst__"))
+    assert(burstKey !== undefined, "バーストの key が含まれる")
+    assert(!s.pendingChoice!.orderPick!.cardIds.includes(MAGIC), "orderPick.cardIds に伏せたバーストのIDが無い")
+    assert(s.pendingChoice!.orderPick!.cardIds[keys.indexOf(burstKey!)] === "", "バーストの cardIds は空文字")
+    const view = viewFor(s, "p1")
+    assert(!JSON.stringify(view).includes(MAGIC), "選ぶ人の viewFor にバーストのIDが無い")
+    assert(
+        handleAction(s, "p1", { type: "resolveChoice", order: [burstKey!, b.instanceId, a.instanceId] }) === null,
+        "__burst__ を含む順番を1回で送る",
+    )
+    assert(s.pendingChoice === null, "選択待ちが解消する")
+    assert(s.players.p2.burst === null, "バーストが場から消える")
+    assert(
+        s.players.p2.deck.join(",") === [NEXUS, MAGIC, GREEN, RED].join(","),
+        `指定順（バースト→b→a）でデッキの下に並ぶ（実際=${s.players.p2.deck.join(",")}）`,
+    )
+}
+
+console.log("=== 5. 表向きに公開されたバースト：IDが出る ===")
+{
+    const s = game("order-burst-revealed")
+    put(s, "p2", RED, 1)
+    put(s, "p2", GREEN, 1)
+    s.players.p2.burst = MAGIC
+    s.players.p2.burstSet = true
+    s.players.p2.burstRevealedCardId = MAGIC
+    resolveAction(s, "p1", null, {
+        type: "return", to: "deckBottom", all: true,
+        filter: { kinds: ["spirit", "ultimate"] }, nexus: "also", includeBurst: true,
+    })
+    assert(s.pendingChoice?.orderPick?.cardIds.includes(MAGIC) === true, "公開済みバーストは cardIds にIDが出る")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1806）")
