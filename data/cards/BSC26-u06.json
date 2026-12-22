@@ -412,7 +412,6 @@
         "levels": [
           2
         ],
-        "optional": false,
         "action": {
           "type": "refresh",
           "target": "self"
