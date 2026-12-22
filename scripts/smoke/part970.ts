@@ -53,7 +53,7 @@ function put(s: GameState, cardId: string, cores: number) {
 console.log("=== 1. (a) スピリット状態で神速召喚（リザーブから支払う） ===")
 {
     const s = game("case1a")
-    const err = act(s, "p1", { type: "summon", handIndex: 0 })
+    const err = act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
     assert(err === null, `フラッシュでスピリット状態のウスバカゲロウを神速召喚できる（実際: ${String(err)}）`)
     assert(s.players.p1.hand.length === 0, "手札から消える")
     assert(s.players.p1.field.spirits.some((i) => i.cardId === USUBA), "スピリットとして場に出る")
@@ -64,7 +64,7 @@ console.log("=== 2. (b) 自分のスピリットに合体させて神速召喚�
 {
     const s = game("case2b")
     const host = put(s, DUALDO, 1)
-    const err = act(s, "p1", { type: "summon", handIndex: 0, braveTargetInstanceId: host.instanceId })
+    const err = act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0, braveTargetInstanceId: host.instanceId })
     assert(err === null, `フラッシュで合体させて神速召喚できる（実際: ${String(err)}）`)
     assert(s.players.p1.hand.length === 0, "手札から消える")
     assert(bravesOf(s.players.p1, host).some((b) => b.cardId === USUBA), "デュアルドに合体している")
@@ -77,7 +77,7 @@ console.log("=== 3. (c) 神速の支払いはリザーブだけ（フィール�
     s.players.p1.reserve = 0
     const host = put(s, VANILLA, 6)
     const err = act(s, "p1", {
-        type: "summon",
+        type: "summon", mode: { kind: "soku" },
         handIndex: 0,
         paySources: [{ instanceId: host.instanceId, count: 5 }],
     })

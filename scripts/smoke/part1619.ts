@@ -59,7 +59,7 @@ console.log("=== 1. removeCores soulCore nonSoulTo：通常コアはボイド、
     const opp = put(s, "p2", VANILLA, 3)
     soulOn(s, "p2", opp)
     s.players.p2.trashCores = 0
-    resolveAction(s, "p1", null, { type: "removeCores", target: "spread", count: 1, to: "trash", filter: { kinds: ["spirit", "ultimate"] }, soulCore: { nonSoulTo: "void" } })
+    resolveAction(s, "p1", null, { type: "removeCores", from: ["field"], target: "spread", count: 1, to: "trash", filter: { kinds: ["spirit", "ultimate"] }, soulCore: { nonSoulTo: "void" } })
     assert(opp.cores === 2, "通常コア1個が取り除かれる")
     assert(s.players.p2.trashCores === 0, "通常コアはトラッシュでなくボイドへ")
     assert(s.players.p2.soulCore?.zone === "instance", "[ソウルコア]はその場に残る（非対話は含めない）")
@@ -69,7 +69,7 @@ console.log("=== 1. removeCores soulCore nonSoulTo：通常コアはボイド、
     const opp2 = put(s2, "p2", VANILLA, 3)
     soulOn(s2, "p2", opp2)
     s2.players.p2.trashCores = 0
-    resolveAction(s2, "p1", null, { type: "removeCores", target: "spread", count: 1, to: "trash", filter: { kinds: ["spirit", "ultimate"] }, soulCore: { nonSoulTo: "void" } })
+    resolveAction(s2, "p1", null, { type: "removeCores", from: ["field"], target: "spread", count: 1, to: "trash", filter: { kinds: ["spirit", "ultimate"] }, soulCore: { nonSoulTo: "void" } })
     assert(s2.pendingChoice !== null, "[ソウルコア]を含めるか聞かれる")
     const choice = s2.pendingChoice!
     const include = choice.options?.find((o) => o.includes("含める"))
@@ -83,7 +83,7 @@ console.log("=== 1. removeCores soulCore nonSoulTo：通常コアはボイド、
     const opp3 = put(s3, "p2", VANILLA, 3)
     soulOn(s3, "p2", opp3)
     s3.players.p2.trashCores = 0
-    resolveAction(s3, "p1", null, { type: "removeCores", target: "spread", count: 1, to: "trash", filter: { kinds: ["spirit", "ultimate"] } })
+    resolveAction(s3, "p1", null, { type: "removeCores", from: ["field"], target: "spread", count: 1, to: "trash", filter: { kinds: ["spirit", "ultimate"] } })
     assert(opp3.cores === 2 && s3.players.p2.trashCores === 1, "振り替え無しなら通常コアはトラッシュへ")
 }
 
@@ -92,7 +92,7 @@ console.log("=== 2. removeCores soulCore exclude：[ソウルコア]以外すべ
     const s = game("exclude-all")
     const opp = put(s, "p2", VANILLA, 3)
     soulOn(s, "p2", opp)
-    resolveAction(s, "p1", null, { type: "removeCores", target: "one", count: "all", to: "void", filter: { kinds: ["spirit", "ultimate"] }, soulCore: { exclude: true } }, opp.instanceId)
+    resolveAction(s, "p1", null, { type: "removeCores", from: ["field"], target: "one", count: "all", to: "void", filter: { kinds: ["spirit", "ultimate"] }, soulCore: { exclude: true } }, opp.instanceId)
     assert(opp.cores === 1, "通常コアすべてがボイドへ、[ソウルコア]1個だけ残る")
     assert(s.players.p2.soulCore?.zone === "instance", "[ソウルコア]はその場に残る")
     assert(s.players.p2.field.spirits.includes(opp), "維持コアが残るので消滅しない")
@@ -102,7 +102,7 @@ console.log("=== 2. removeCores soulCore exclude：[ソウルコア]以外すべ
     const soulOnly = put(s2, "p2", VANILLA, 1)
     soulOn(s2, "p2", soulOnly)
     const other = put(s2, "p2", SHINOU, 2)
-    resolveAction(s2, "p1", null, { type: "removeCores", target: "one", count: "all", to: "void", filter: { kinds: ["spirit", "ultimate"] }, soulCore: { exclude: true } })
+    resolveAction(s2, "p1", null, { type: "removeCores", from: ["field"], target: "one", count: "all", to: "void", filter: { kinds: ["spirit", "ultimate"] }, soulCore: { exclude: true } })
     assert(s2.pendingChoice === null || !s2.pendingChoice.candidates.includes(soulOnly.instanceId), "[ソウルコア]だけの個体は候補に出ない")
     assert(other.cores === 0 || s2.pendingChoice !== null, "通常コアのある個体が対象になる")
 }

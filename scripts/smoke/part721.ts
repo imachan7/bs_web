@@ -414,7 +414,7 @@ scenario({
     start: { turn: "opp", phase: "attack", me: { hand: [P042] }, opp: { spirits: [{ card: ROKU }] } },
     steps: (t) => {
         t.act("opp", { type: "attack", instanceId: t.id("ロクケラトプス") })
-        t.act("me", { type: "summon", handIndex: 0 })
+        t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
     },
     expect: [
         tired("相手.ロクケラトプス"),

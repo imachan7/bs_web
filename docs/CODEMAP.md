@@ -58,6 +58,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `trashCardCostAs`（fn）
 - `soulCorePaymentError`（fn）：F8（BS31-088-2・BS31-101-2）：「コストの支払いに[ソウルコア]を使用することで／使用していたら」
 - `soulCorePaymentChoosable`（fn）：任意の「コストの支払いに[ソウルコア]を使用していたら」（IfCond {paidWithSoulCore}）を
+- `onSummonMovesReserveSoulCore`（fn）：召喚時効果がリザーブの[ソウルコア]を動かすか（【封印】『召喚時』BS36-X02・BS37-X05）。
 - `costSetOverride`（fn）：コスト置換（kind:"costMod"のmode:"set"）を求める。pid自身のeffectSources（フィールド＋
 - `exTrashReductionCandidateIndices`（fn）：トラッシュのEXシンボル持ちカード（軽減に使える候補）のインデックス一覧。
 - `exSymbolsOfTrashCard`（fn）：除外するトラッシュのカードのEXシンボルの色。もともとEXなら全シンボル、指定で扱うだけなら指定した1つ
@@ -367,6 +368,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `sideOf`（fn）
 - `headingRewritesOn`（fn）
 
+## shared/rules/effectSections.ts
+
+- `isEffectHeadingLine`（fn）
+- `isEffectBadgeOnlyLine`（fn）
+- `effectSections`（fn）：札だけの行は独立した節にせず、次の節の頭に付ける（【封印時】の次の Lv 見出し、
+
 ## shared/rules/effectStop.ts
 
 - `entryConditionMet`（fn）：condition の横断読み（#1523 表C-8・答え5で現状維持と決まった形）。
@@ -430,10 +437,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `IMAJIN_SLOT_RIGHT`（const）
 - `isImajinBrave`（fn）：異魔神かどうかは braveSlots の有無だけで決める（系統「異魔神」は見ない。Q29235）
 - `imajinFreeSlots`（fn）：異魔神ブレイヴの空いている枠（1体目は左右両方、2体目は空いた側だけ。Q11853）
+- `hostAvailableImajinSlots`（fn）：ホスト側でまだ埋まっていない異魔神の枠（左右に1つずつ合体できるスピリット BS38-RVX01 で、
 - `hostsForWhileCombined`（fn）：whileCombined の指定（true / "left" / "right"）に一致するホストだけを返す
 - `braveBothSlotsMet`（fn）：条件 braveBothSlots：このブレイヴ（発生源が合体元なら、そのブレイヴ）の left と right の合体元が
 - `imajinSwapTargetSlot`（fn）：メインステップの合体/分離/交換で、1体合体中の異魔神ブレイヴの左右を入れ替えられるか（Q576）。
 - `canSwapImajinSlot`（fn）
+- `imajinDualSwapHosts`（fn）：2体合体中の左右入れ替え（2026-12-21 ユーザー指定：スマホで左を押して交換を選んだとき、
 - `imajinPartnerHost`（fn）：異魔神ブレイヴに合体しているホストの「もう片方の枠」に合体しているホストを返す（2体合体していなければ null）。
 - `ownImajinHasTwoSpirits`（fn）：自分のフィールドに、系統：「異魔神」を持つブレイヴ1つに自分のスピリット2体が合体しているものがあるか（F10・BS36-075）
 
@@ -451,6 +460,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `mustBlockGrantMatches`（fn）：mustBlockGrant が target に適用されるかの共通判定（RuleValidator.hasMustBlockAgainst と
 - `spiritHasLabeledKeyword`（fn）：効果レコードの keyword ラベル（triggered/activated の effect.keyword、kind:"keyword" の宣言レコード）に
 - `spiritHasKeywordOrLabel`（fn）：キーワードを「持つ」かの共通判定：26系ラベルキーワードは spiritHasLabeledKeyword、旧キーワードは spiritHasKeyword
+- `spiritHasKeywordNameContaining`（fn）：効果名（キーワード名）に query を含む効果を持つか（BS38 F10：Q6154・Q6171・Q6173）。
 - `instHasStaticKeyword`（fn）：場の個体がカード静的にキーワードを持つか（付与は見ない）。Lv表記のあるキーワードは現在のレベルのときだけ。
 - `iceWallColorsOf`（fn）：【氷壁】の色（kind:"magicNegate"のcolors。BS08-032等）。同じカードの複数レベルに分かれていることがあるので
 - `kidoActionColors`（fn）：【起導】のアクション（pay→activateBurstIgnoringCondition）から対象色を取り出す。色指定なしは全色
@@ -663,6 +673,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `soulCoreInZone`（fn）：自分／相手の[ソウルコア]が指定の場所にあるか（部品 E）。
 - `removableCoresAt`（fn）：行き先 to に応じて、指定の場所（リザーブ／トラッシュ／場の個体）から取り除けるコアの総数を返す。
 
+## shared/rules/stepCondition.ts
+
+- `stepConditionMet`（fn）：inst＝発生源（合体中のブレイヴのこともある）。refreshedInstanceIds はリフレッシュステップで
+
 ## shared/rules/summonGate.ts
 
 - `summonConditionCounterSupported`（fn）
@@ -684,6 +698,17 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonLevelCostBonus`（fn）
 - `summonLv1Lock`（fn）：「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）が
 - `summonMinCores`（fn）：これから場に出すカード（召喚・配置・入れ替え・【不死】・トークンなど）の置くコアの最小。
+
+## shared/rules/summonMode.ts
+
+- `SummonMode`（型）：召喚の方式の型だけ（#1756）。一覧と判定は summonModes.ts。
+- `SummonModePayment`（型）
+- `SummonModeDef`（型）
+
+## shared/rules/summonModes.ts
+
+- `summonModesFor`（fn）：いまこのカードで使える召喚の方式（タイミングと持ち物だけを見る。払えるかは呼び出し側）
+- `summonModeAvailable`（fn）
 
 ## shared/rules/summonSuppression.ts
 
@@ -745,6 +770,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/targetFilter.ts
 
+- `KindsFilter`（型）：対象インスタンス1体が ResolvedTargetFilter の全条件を満たすかを判定する純粋な述語。
 - `filterKinds`（fn）
 - `cardHasAccel`（fn）：アクセルを持つカードか（#1514）。handActivated で cost に pay を持つ節があるものだけ。
 - `battlerKind`（fn）：バトルの相手（勝者から見た敗者／敗者から見た勝者）の種別。カードの種別で判定する（matchesTarget の kinds と同じ読み）
@@ -807,7 +833,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isSummonableCardType`（fn）：召喚（type:"summon"）で場に出せるカードか。
 - `braveCombineCandidates`（fn）：合体先（ダイレクトブレイヴ）に選べる自分のスピリットの instanceId 一覧。
 - `combineOwnBraveCandidates`（fn）：combineOwnBrave で合体させられる自分のブレイヴの一覧：スピリット状態のブレイヴ
-- `braveExchangeMode`（fn）：メインステップの交換（BRAVE.md §6.4.1）で、合体中のブレイヴを to へ移せるか。
+- `BraveExchangePlan`（型）：メインステップの交換（BRAVE.md §6.4.1）で、合体中のブレイヴを to へ移せるか。
+- `braveExchangePlan`（fn）
+- `braveExchangeMode`（fn）
 - `braveExchangeTargets`（fn）
 - `detachBraveDenial`（fn）：メインステップの任意分離（§6.4）の可否判定（コア支払い以外）。サーバー validateDetachBrave と画面の分離ボタン表示で共有する
 - `canDetachBrave`（fn）
@@ -1449,6 +1477,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `applyBraveKeep`（fn）：「残す」が選ばれた（doResolveChoice から呼ぶ）。支払いは召喚と同じ payCost に通す
 - `declineBraveKeep`（fn）：「残さない」が選ばれた（doResolveChoice から呼ぶ）。合体元と同じ領域へ
 - `pickBraveKeepOrder`（fn）：「これから決める」ブレイヴが選ばれた（doResolveChoice から呼ぶ）。その項目を先頭へ移す
+- `swapImajinSlots`（fn）：メインステップの異魔神ブレイヴ左右入れ替え（Q576）。スピリット状態にせず slot だけを切り替える
 
 ## server/src/logic/braveCombineChoice.ts
 
@@ -1618,6 +1647,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `withEventSubjectCost`（fn）：「破壊されたスピリットのコストと同じ枚数」。コストは eventInfo に載せて運び、適用の直前に discard の count へ書き換える。
 - `withBurstSummonSourceType`（fn）：「このバースト発動時に『このブレイヴの召喚時』効果が発揮されていたら」（BSC17-006-2。F6）。
 - `withBurstActivatedVia`（fn）：「起導でこのバーストが発動していたら」（BS32）。発動の経路は activateBurstCard の引数で運び、
+- `withBurstActivatedFromHand`（fn）：「このバーストが手札から発動していたら」（BS38-076・RV021・RV041。F21）。
 - `stampKidoBurst`（fn）：【起導】で発動したバースト効果の action 群に kidoBurst の印を付ける（BS38-005。Q6103・Q6104）。
 - `matchesBurstDestroyed`（fn）：破壊後バーストの破壊メンバー判定（burst.condition と IfCond の両方から使う。BSC24-050-1）。
 - `withBurstDestroyed`（fn）：バースト効果内の if 条件 { burstDestroyed } を宣言記録の members から真偽へ解決する。
@@ -1657,6 +1687,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `claimGroupOnce`（fn）
 - `fireFieldEventTriggers`（fn）
 - `notifyHandGained`（fn）：フィールドイベント誘発「持ち主から見て相手の手札にカードが加えられたとき」：
+- `notifyHandDiscardedByEffect`（fn）：お互いの効果によって自分の手札が破棄されたとき（BS38-065）。
 - `queueHandReduced`（fn）：手札からカードが離れた出来事（BS39-X06 Lv3）を列へ積む。
 - `fireQueuedHandReduced`（fn）：積まれた「手札が減った」出来事を出す。ガードは fireQueuedHandGained・破壊後バーストと同じ
 - `queueHandGained`（fn）：破壊の確定で手札に加わった分（BS33-028-2）の「手札が増えた」出来事を列へ積む。
@@ -1665,12 +1696,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `fireNexusDeployed`（fn）：ネクサスが「配置」されたときの発火をまとめたもの。通知は2種類あり別物:
 - `withBurstColor`（fn）：if の条件 { burstColor }（「発動したバーストが赤のカードだったら」。BS33-025-2）を、
 - `bindEventTargets`（fn）
-
-## server/src/logic/flashSummon.ts
-
-- `SummonPaymentCheckOpts`（型）
-- `flashSummonThenEffectId`（fn）：flashSummonFromHand の then を発揮する召喚か（フラッシュ召喚、またはメインステップでリザーブのみ支払いの alsoInMainReserveOnly。Q1…
-- `isSokuSummonPayment`（fn）：メインステップでも召喚コストと上に置くコアをすべてリザーブから出していれば【神速】の召喚として扱う（Q5396・2026-12-13 ユーザー確認）
 
 ## server/src/logic/forcedBlock.ts
 
@@ -1784,6 +1809,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `fireBurstsForCheck`（fn）：1つの出来事に対するバースト判定（セット済み＋手札の両方）。両方とも条件を満たすときは、
 - `declareDiscardedBurst`（fn）：破棄されたバーストの宣言（BS28。カード自身の経路と BS28-040 の経路で共用）。
 - `fireDiscardedBurstCheck`（fn）：セットしているバーストが相手によって破棄された時点の、カード自身の経路の検査（drawDiscard の discardBurstOf から呼ぶ）。
+- `canDeclareHandIgnoredBurst`（fn）：条件無視で手札のバーストを宣言できるか（発動禁止・費用不足・使用限定で弾かれるカードは候補から外す）
+- `declareHandIgnoredBurst`（fn）：条件を無視して手札のバーストを1枚宣言する（BS38-X06【ソウルドライブ】・Q19472〜Q19474）。
 - `declareBurst`（fn）：発動の宣言を確定する：発動の支払いと告知をして、適用を待つ列に積む。効果はここでは解決しない
 - `applyDeclaredBursts`（fn）：宣言したバーストの効果を適用する。条件を満たした効果とそれに伴う解決を最後まで処理し、以降に解決する効果が無くなってから
 - `activateBurstCard`（fn）：オープンしたバーストのカードを、バーストとして発動させる（reveal の dest:"activateBurst"。BS16-X01）。
@@ -1843,7 +1870,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/keywords/keywordReveal.ts
 
-- `keywordRevealCountDelta`（fn）：C：そのキーワードの revealOpen の枚数に足す delta の合計
+- `keywordRevealCount`（fn）：C：そのキーワードの revealOpen の枚数。mode: "set"（「N枚にする」）があれば
 - `keywordRevealRestMod`（fn）：E：そのキーワードの「残りを破棄」の置き換え。複数あっても最初に見つかった1つだけ効く
 - `keywordSummonRefreshed`（fn）：H：そのキーワードの召喚の exhausted を打ち消して回復状態で召喚するか
 - `summonExhaustedAfterMods`（fn）：moveCards の召喚で実際に疲労状態にするか。summonedBy がキーワード名のときだけ H を読む
@@ -2292,10 +2319,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `VanishPayAnswer`（型）
 - `vanishSaveFor`（fn）：消滅の直前（coreRemoval.ts の wouldDeplete の地点）で呼ぶ。true＝コアを置いて回復状態で残る（消滅しない）
 
-## server/src/logic/stepCondition.ts
-
-- `stepConditionMet`（fn）：inst＝発生源（合体中のブレイヴのこともある）。refreshedInstanceIds はリフレッシュステップで
-
 ## server/src/logic/stepTriggers.ts
 
 - `matchesBattleWinnerCondition`（fn）：バトルの勝者側プレイヤーのフィールド（ネクサス＋スピリット）を走査し、
@@ -2742,6 +2765,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `StandardOnlyAction`（型）
 
+## server/src/types/summonAction.ts
+
+- `SummonBurstAction`（型）
+- `SummonHandAction`（型）
+- `SummonAction`（型）
+
 ## server/src/types/targetFilter.ts
 
 - `TargetFilter`（型）：---- 対象選択の絞り込み軸（TargetFilter） ----
@@ -2791,6 +2820,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `maxBp`（fn）：スピリット状態の最高レベルBP（ネクサス・マジックは null）。ブレイヴもスピリット状態のBPを表示する
 - `braveConditionText`（fn）：合体条件の表示文言（例: "系統：「神星」" "コスト3以上" "「○○」" "効果の記述を持たないスピリット"）
+- `braveSlotsText`（fn）：異魔神ブレイヴの左右の合体条件（braveSlots）。左右が同じなら1回だけ書く
 - `braveBpGain`（fn）：合体時に加算されるBP（braveLevels の最高値。cores は常に0なので levels は1件想定）
 
 ## public/src/deck/logic/deckImport.ts
@@ -2896,6 +2926,21 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `unpinDetail`（fn）
 - `pressPoolCard`（fn）：プールのカードを押したとき。− ＋ はカードに常に出ているので押しても出さない。スマホ（幅900未満）は詳細カラムが無いので画面いっぱいの欄で開く
 
+## public/src/deck/state/favorites.svelte.ts
+
+- `FavoriteList`（型）
+- `favoriteLists`（const）
+- `isFavorite`（fn）
+- `isInFavoriteList`（fn）
+- `favoriteCardCount`（fn）
+- `toggleInList`（fn）
+- `createFavoriteList`（fn）：リストを作る。cardId を渡すとそのカードを入れた状態で作る。作れたら id を返す（呼び出し側が追加先に選ぶ）
+- `renameFavoriteList`（fn）
+- `deleteFavoriteList`（fn）
+- `favoritePicker`（const）：リスト選択シートの対象。シートは App 直下で描く（タイルの中で描くとタイルの重なり順に閉じ込められ、
+- `openFavoritePicker`（fn）
+- `closeFavoritePicker`（fn）
+
 ## public/src/deck/state/filters.svelte.ts
 
 - `COST_CHIP_MAX`（const）
@@ -2953,6 +2998,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `EffectSegment`（型）
 - `effectLineSegments`（fn）：バースト効果の「召喚する／配置する」は、「コストを支払わずに」と書かれていなくても無償
+- `burstConditionText`（fn）：【バースト：条件】／【Sバースト：条件】の条件部分。見出しが無ければ空
+- `burstEffectSection`（fn）：バーストの効果文から、【バースト…】／【Sバースト…】の行と、その直後の本文（次の見出し行の手前まで）だけを取り出す。
 
 ## public/src/handToggleChoice.ts
 
@@ -3081,7 +3128,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `NoticeKind`（型）
 - `NoticeInput`（型）
-- `effectBodyText`（fn）：見出し行から次の見出し行の手前までの本文。見出し行は Lv1･Lv2『…』／【合体時】Lv2『…』のように行頭が見出しの形
+- `effectBodyText`（fn）：見出し行のある節の本文。見出し行は Lv1･Lv2『…』／【合体時】Lv2『…』のように行頭が見出しの形。
 - `clearEffectNotice`（fn）
 - `enqueueNotices`（fn）
 - `syncEffectNotice`（fn）：描画のたびに呼ぶ。ステップが進んだ古い通知は画面とキューから即座に外し、発生源のカードが場にいるときだけ光らせ直す
@@ -3140,6 +3187,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `startMillCount`（fn）：何枚でも合わせて1秒ほどで数え終わるようにする（1枚ずつの間は 60〜150ms）
 - `refreshMillTexts`（fn）：描画した直後にも呼ぶ（数えている途中で描き直されたとき、光らせるクラスを付け直すため）
 - `markMillCount`（fn）：数える対象の文字の要素に印を付ける。base は破棄の後の（本当の）枚数
+
+## public/src/ui/orderPick.ts
+
+- `toggleOrderPick`（fn）
+- `takeOrderPicks`（fn）
+- `renderOrderPick`（fn）
 
 ## public/src/ui/payInput.ts
 
@@ -3202,6 +3255,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payingAltPay`（fn）
 - `payingShinsokuAssistCandidates`（fn）：kind:"payAssistByExhaust"：この支払いで選べる肩代わり候補
 - `payingShinsokuAssistDiscount`（fn）：選択済みの肩代わり候補ぶんの合計割引
+- `payingOppReserveMax`（fn）：相手リザーブから召喚コストに充当できる上限（BS36-016-2）。効果が無い／対象外の支払いでは0。
+- `payingBlockFieldSatisfied`（fn）：ブロックの fieldCoreToTrash 分（フィールドのコアでしか払えない分）を満たしているか。
 - `payingMillDeckMax`（fn）：F12（BS33-019-1）：召喚時にデッキ上から破棄できる最大枚数（対象外の支払いなら 0）
 - `payingMillDeckCountAffordable`（fn）：Q5530：破棄枚数 count のときのコスト＋最小維持コアが払えるか（召喚できない枚数は選べない）
 
@@ -3286,7 +3341,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `getBurstGridTexture`（fn）
 - `buildBurstFlipCard`（fn）：裏面（/imgs/card-back.jpg）から表面（カード画像 or 属性クレスト面）へ高速3D回転して開くカード要素
 - `buildBurstCrestFace`（fn）
-- `extractBurstCondition`（fn）
 - `playBurstSetVfx`（fn）：バーストをセットしたときの短い演出（裏向きカードがバースト枠へ収まる。自分・相手とも）
 - `playBurstDiscardVfx`（fn）：セット中のバーストが効果や上書きで破棄されたときの短い演出（裏向き→表向きで正体を見せてトラッシュへ消える）
 

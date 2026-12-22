@@ -1066,6 +1066,7 @@
      "declinable": true,
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "family": "魔影",
@@ -1315,6 +1316,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "target": "all",
      "count": "all",
      "leaveAtLeast": 1
@@ -1329,6 +1331,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "targets": 2,
      "count": "all",
      "leaveAtLeast": 1
@@ -1970,6 +1973,7 @@
     "optional": false,
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     }
    }
@@ -5134,6 +5138,7 @@
     "levels": [
      1
     ],
+    "optional": true,
     "action": {
      "type": "sequence",
      "keepScope": true,
@@ -6031,6 +6036,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "own",
       "to": "trash",
       "target": "spread",
@@ -6038,6 +6044,7 @@
      },
      "then": {
       "type": "removeCores",
+      "from": ["spirit"],
       "to": "trash",
       "target": "spread",
       "count": 3,
@@ -6137,6 +6144,7 @@
     "event": "opponentSummonEffectResolved",
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     },
@@ -6150,6 +6158,7 @@
      "type": "moveCards",
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "cost": {
@@ -7209,6 +7218,7 @@
     "byOpponentEffectOnly": true,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "to": "trash",
      "count": 1,
      "target": "spread"

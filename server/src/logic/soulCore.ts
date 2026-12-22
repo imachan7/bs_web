@@ -37,7 +37,7 @@ export function soulCoreInReserve(player: PlayerState): boolean {
 // （to:"instance" の行き先個体はハンドラが選ぶので、ここでは「その個体に既に載っている」を見ない）
 export function moveSoulCoreAllowed(
     soul: SoulCoreLocation | null,
-    from: "reserve" | "trash" | "self" | "field" | ("reserve" | "trash" | "self" | "field")[] | undefined,
+    from: "reserve" | "trash" | "self" | "field" | "life" | ("reserve" | "trash" | "self" | "field" | "life")[] | undefined,
     to: "reserve" | "trash" | "instance" | "removed" | "life",
     selfId: string | undefined,
 ): boolean {
@@ -52,7 +52,8 @@ export function moveSoulCoreAllowed(
                 (f === "reserve" && soul.zone === "reserve") ||
                 (f === "trash" && soul.zone === "trash") ||
                 (f === "field" && soul.zone === "instance") ||
-                (f === "self" && soul.zone === "instance" && soul.instanceId === selfId),
+                (f === "self" && soul.zone === "instance" && soul.instanceId === selfId) ||
+                (f === "life" && soul.zone === "life"),
         )
         if (!matches) return false
     }

@@ -654,7 +654,7 @@ scenario({
         t.act("me", { type: "nextPhase" })
         t.act("me", { type: "attack", instanceId: t.id("自分.ロクケラトプス") })
         t.act("opp", { type: "pass" })
-        t.act("me", { type: "summon", handIndex: 0 }) // フラッシュ【神速】で召喚
+        t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) // フラッシュ【神速】で召喚
         t.closeFlash()
         t.act("opp", { type: "takeLife" })
     },
@@ -784,7 +784,7 @@ scenario({
         t.act("me", { type: "nextPhase" })
         t.act("me", { type: "attack", instanceId: t.id("自分.ロクケラトプス") })
         t.act("opp", { type: "pass" })
-        t.act("me", { type: "summon", handIndex: 0 })
+        t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
         t.closeFlash()
         t.act("opp", { type: "takeLife" })
     },
@@ -815,7 +815,7 @@ scenario({
         t.act("me", { type: "nextPhase" })
         t.act("me", { type: "attack", instanceId: t.id("自分.ロクケラトプス") })
         t.act("opp", { type: "pass" })
-        t.act("me", { type: "summon", handIndex: 0 }) // フラッシュ【神速】で召喚
+        t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) // フラッシュ【神速】で召喚
         t.closeFlash()
         t.act("opp", { type: "takeLife" })
     },
@@ -1081,7 +1081,7 @@ scenario({
         t.act("me", { type: "nextPhase" })
         t.act("me", { type: "attack", instanceId: t.id("自分.ロクケラトプス") })
         t.act("opp", { type: "pass" })
-        t.act("me", { type: "summon", handIndex: 0 }) // フラッシュ【神速】でスピリット状態として召喚
+        t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) // フラッシュ【神速】でスピリット状態として召喚
         t.closeFlash()
         t.act("opp", { type: "takeLife" })
     },

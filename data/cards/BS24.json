@@ -2369,6 +2369,7 @@
      },
      "then": {
       "type": "removeCores",
+      "from": ["spirit"],
       "targets": 1,
       "count": "all",
       "leaveAtLeast": 1
@@ -3163,6 +3164,7 @@
      "family": "詩姫"
     },
     "byOpponentOnly": true,
+    "alsoOnVanishByOpponent": true,
     "action": {
      "type": "draw",
      "count": 1
@@ -4721,6 +4723,7 @@
          },
          "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
          }
         }
@@ -7146,6 +7149,7 @@
     "turn": "own",
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     }
@@ -7982,6 +7986,7 @@
      "type": "moveCards",
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "family": "呪鬼",
@@ -8021,6 +8026,7 @@
     "event": "ownLifeDamaged",
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "targets": 1,
      "count": "all",
      "leaveAtLeast": 1
@@ -9563,6 +9569,7 @@
           "oncePerTurn": true,
           "action": {
            "type": "lifeCrush",
+           "dest": "reserve",
            "count": 1
           }
          }
@@ -9840,6 +9847,7 @@
          },
          "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
          }
         }

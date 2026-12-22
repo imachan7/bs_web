@@ -229,16 +229,31 @@
         },
         "optional": true,
         "action": {
-          "type": "pay",
-          "cost": {
-            "type": "summon",
-            "from": "hand",
-            "familyFilter": "忍風"
-          },
-          "then": {
-            "type": "remainOnFieldSelf",
-            "rested": false
-          }
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "pay": "free",
+              "count": 1,
+              "pick": {
+                "cardType": "spirit",
+                "family": "忍風"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "remainOnFieldSelf",
+                "rested": false
+              }
+            }
+          ]
         }
       },
       {
@@ -338,6 +353,7 @@
           },
           "then": {
             "type": "lifeCrush",
+            "dest": "reserve",
             "count": 2
           }
         }
@@ -478,6 +494,7 @@
         "timing": "flash",
         "action": {
           "type": "removeCores",
+          "from": ["field"],
           "target": "all",
           "to": "trash",
           "count": 3,

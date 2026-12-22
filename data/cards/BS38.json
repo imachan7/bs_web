@@ -188,6 +188,9 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": [
+            "spirit"
+          ],
           "count": 1,
           "target": "spread"
         }
@@ -251,6 +254,7 @@
               "type": "moveCards",
               "from": "trash",
               "dest": "summon",
+              "pay": "free",
               "count": 1,
               "pick": {
                 "color": "purple",
@@ -287,11 +291,20 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": [
+            "field"
+          ],
           "count": 1,
           "countCounter": {
             "ownFamily": "十冠"
           },
-          "target": "spread"
+          "target": "spread",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
         }
       }
     ]
@@ -519,6 +532,7 @@
           "declinable": true,
           "from": "hand",
           "dest": "summon",
+          "pay": "free",
           "count": 2,
           "picksOptional": true,
           "picks": [
@@ -708,6 +722,9 @@
           "actions": [
             {
               "type": "removeCores",
+              "from": [
+                "spirit"
+              ],
               "count": 1
             },
             {
@@ -735,6 +752,9 @@
           "type": "pay",
           "cost": {
             "type": "removeCores",
+            "from": [
+              "spirit"
+            ],
             "count": 1
           },
           "then": {
@@ -1131,6 +1151,7 @@
           "count": 2,
           "upTo": true,
           "dest": "summon",
+          "pay": "free",
           "pick": {
             "cardType": "spirit",
             "family": "漂精",
@@ -1157,6 +1178,7 @@
           "count": 2,
           "upTo": true,
           "dest": "summon",
+          "pay": "free",
           "pick": {
             "cardType": "spirit",
             "family": "漂精",
@@ -1384,6 +1406,7 @@
               "count": "all",
               "upTo": true,
               "dest": "summon",
+              "pay": "free",
               "pick": {
                 "cardType": "spirit",
                 "family": "十冠",
@@ -1490,6 +1513,7 @@
           "alsoFrom": "trash",
           "count": 1,
           "dest": "summon",
+          "pay": "free",
           "pick": {
             "cardType": "spirit",
             "family": "神皇"
@@ -1584,7 +1608,8 @@
               "星魂"
             ]
           },
-          "to": "life"
+          "to": "life",
+          "optional": true
         }
       },
       {
@@ -1669,7 +1694,8 @@
               "星魂"
             ]
           },
-          "to": "life"
+          "to": "life",
+          "optional": true
         }
       },
       {
@@ -1756,7 +1782,8 @@
               "星魂"
             ]
           },
-          "to": "life"
+          "to": "life",
+          "optional": true
         }
       },
       {
@@ -1838,7 +1865,8 @@
               "星魂"
             ]
           },
-          "to": "life"
+          "to": "life",
+          "optional": true
         }
       },
       {
@@ -1926,7 +1954,8 @@
               "星魂"
             ]
           },
-          "to": "life"
+          "to": "life",
+          "optional": true
         }
       },
       {
@@ -2176,7 +2205,7 @@
               "type": "moveSoulCore",
               "from": "field",
               "to": "life"
-            }
+            , "optional": true}
           ]
         }
       },
@@ -2832,6 +2861,7 @@
               "from": "trash",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "declinable": true,
               "noSummonEffects": true,
               "pick": {
@@ -3026,7 +3056,8 @@
               "星魂"
             ]
           },
-          "to": "life"
+          "to": "life",
+          "optional": true
         }
       },
       {
@@ -3104,7 +3135,7 @@
     "flash": false,
     "rarity": "X",
     "limited": false,
-    "effect": "Lv1･Lv2･Lv3【超装甲：紫/緑/白/黄】\nこのスピリットは、相手の紫/緑/白/黄のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\nLv1･Lv2･Lv3\nこのスピリット以外の系統：「神皇」/「十冠」を持つ自分のスピリットが疲労したとき、このスピリットは回復する。\n【封印中】\nLv3\n系統：「神皇」/「十冠」を持つ自分のスピリットすべてに白のシンボル1つを追加する。",
+    "effect": "Lv1･Lv2･Lv3【超装甲：紫/緑/白/黄】\nこのスピリットは、相手の紫/緑/白/黄のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\nLv1･Lv2･Lv3\nこのスピリット以外の系統：「神皇」/「十冠」を持つ自分のスピリットが疲労したとき、このスピリットは回復する。\n【封印時】\nLv3\n系統：「神皇」/「十冠」を持つ自分のスピリットすべてに白のシンボル1つを追加する。",
     "effects": [
       {
         "id": "BS38-RVX04-e1",
@@ -3207,7 +3238,7 @@
     "flash": false,
     "rarity": "X",
     "limited": false,
-    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットの召喚時』\n自分のリザーブの[ソウルコア]を自分のライフに置ける。\nLv1･Lv2･Lv3\nこのスピリットは、合体条件を無視して合体できる。\n【封印中】\nLv2･Lv3『お互いのアタックステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットが相手の効果で破壊されたとき、同じ状態でフィールドに残すことができる。",
+    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットの召喚時』\n自分のリザーブの[ソウルコア]を自分のライフに置ける。\nLv1･Lv2･Lv3\nこのスピリットは、合体条件を無視して合体できる。\n【封印時】\nLv2･Lv3『お互いのアタックステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットが相手の効果で破壊されたとき、同じ状態でフィールドに残すことができる。",
     "effects": [
       {
         "id": "BS38-X05-e1",
@@ -3223,7 +3254,8 @@
         "action": {
           "type": "moveSoulCore",
           "from": "reserve",
-          "to": "life"
+          "to": "life",
+          "optional": true
         }
       },
       {
@@ -3331,6 +3363,7 @@
               "from": "revealed",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "optional": true,
               "summonedBy": "zoushoku",
               "pick": {
@@ -3429,6 +3462,7 @@
               "from": "hand",
               "alsoFrom": "trash",
               "dest": "summon",
+              "pay": "free",
               "pick": {
                 "cardType": "spirit",
                 "family": "漂精"
@@ -3873,6 +3907,9 @@
           },
           "then": {
             "type": "removeCores",
+            "from": [
+              "field"
+            ],
             "target": "spread",
             "count": 1,
             "to": "trash",
@@ -3888,6 +3925,9 @@
           },
           "else": {
             "type": "removeCores",
+            "from": [
+              "field"
+            ],
             "target": "spread",
             "count": 1,
             "to": "trash",
@@ -4566,7 +4606,7 @@
     "flash": false,
     "rarity": "XX",
     "limited": false,
-    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にあるスピリットカード/マジックカード3枚までをオープンして手元に置き、オープンしたカード1枚につき、自分はデッキから1枚ドローする。\nその後、この効果でオープンしたカードの【アクセル】すべてを、コストを支払わずに発揮できる。\n【封印中】\nLv3\nこのスピリットは相手の効果を受けない。",
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にあるスピリットカード/マジックカード3枚までをオープンして手元に置き、オープンしたカード1枚につき、自分はデッキから1枚ドローする。\nその後、この効果でオープンしたカードの【アクセル】すべてを、コストを支払わずに発揮できる。\n【封印時】\nLv3\nこのスピリットは相手の効果を受けない。",
     "effects": [
       {
         "id": "BS38-XX02-e1",

@@ -31,6 +31,7 @@ export type EffectDefContinuous =
           whileOwnBurstSet?: true
           condition?: AuraCondition
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          turn?: "own" | "opponent" | "both"
           constraint: ConstraintDef
       }
     | {
@@ -483,17 +484,28 @@ export type EffectDefContinuous =
           amount: number
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
-    | {
-          // §4.2 C：そのキーワード（【増食】等）の revealOpen の枚数に delta を足す。
+    | ({
+          // §4.2 C：そのキーワード（【増食】等）の revealOpen の枚数を変える。
+          // 「+N枚する」（mode: "add"、delta を足す）と「N枚にする」（mode: "set"、
+          // count へ置き換える。体数分積み上がらない）は判別共用体で書き分ける（#1749）。
           // keyword は対象のキーワードであって保持ラベルではない（hasKeyword 等から除外）。
           // どのキーワードの解決中かは revealOpen.keyword で運ぶ。読み手は keywordReveal.ts
           id: string
           kind: "keywordRevealCount"
           levels: number[] | null
           keyword: Keyword
-          delta: number
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // entryActive の横断読み
-      }
+      } & (
+          | {
+                mode: "add"
+                delta: number
+            }
+          | {
+                mode: "set"
+                count: number
+            }
+      ))
     | {
           // §4.2 E：そのキーワードの「残りを破棄する」（moveCards from:"revealed" count:"all"
           // dest:"trash" keyword 付き）を、pick に合うカードだけ dest へ置き換える。
@@ -670,7 +682,7 @@ export type EffectDefContinuous =
           keywordFilter?: Keyword // target:"opponentBlockersOfOwnKeyword"では「このキーワードを持つ自分のスピリットをブロックしている相手」を指す。ラベル系キーワード（【連鎖】等）は現在Lvで「持つ」（Q774）
           attackerOnly?: true // 対象をいまアタックしている個体（board.battle.attackerInstanceId）だけに絞る（「〜がアタックしたとき、そのスピリットは」の継続版。BS19-096）
           familyFilter?: FamilyFilter
-          kinds?: ("spirit" | "ultimate")[] // target:"ownSpiritsByFamily" 限定。対象にする場の個体の種別。省略時はスピリットだけ（ULTIMATE_PLAN B1）。「スピリット/アルティメット」「アルティメット」と書いた効果だけ書く。nameContains と併用可（BS25-005）
+          kinds?: ("spirit" | "ultimate")[] // target:"ownSpiritsByFamily"・"ownSpiritsAll" 等。対象にする場の個体の種別。省略時はスピリットだけ（ULTIMATE_PLAN B1）。「スピリット/アルティメット」「アルティメット」と書いた効果だけ書く。nameContains と併用可（BS25-005）
           effectsOnly?: true // 効果の発揮判定にだけ効かせ、displayLevelは無視する。「Lv◯効果は発揮されない」用
           summonedThisTurnOnly?: true
           phase?: Phase
@@ -760,6 +772,7 @@ export type EffectDefContinuous =
           replace?: true // true は元の色とシンボルを置き換え（colorOverrideContinuous）。省略時は追加（colorsAsContinuous）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" }
           lentOnly?: boolean
+          name?: string
           nameIncludes?: string
           turn?: "own" | "opponent"
       }
@@ -836,10 +849,12 @@ export type EffectDefContinuous =
           // そのブレイヴが元から持つ効果は上書きしない
           levels: number[] | null
           target: "ownAll"
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はその時間帯だけ有効（BS38-RVX06＝自分のアタックステップ）
+          filter?: { imajinOnly?: true; minCores?: number } // 対象のスピリット状態のブレイヴの絞り込み（BS38-RVX06＝コア1個以上の異魔神）
           cost: number
           family: string[]
           braveLevels: LevelDef[] // スピリット状態は常にLv1のみ1件（§2.2）
-          symbolCount: number // 色はブレイヴ自身のcolors[0]。symbolFixのsymbol[0]では使えない
+          symbolCount?: number // 省略時はシンボルを上書きしない（BS38-RVX06＝シンボルを与えない）。指定時は発生源のシンボル色で symbolCount 個を与える
       }
     | {
           id: string
@@ -1006,8 +1021,9 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "funsaiBonus" // 持ち主のスピリットの【粉砕】の破棄枚数
+          kind: "funsaiBonus" // 【粉砕】の破棄枚数への加算。scope は必須（省略＝全体、と読むと「このスピリットの【粉砕】」が他にも乗る。#1751）
           levels: number[] | null
+          scope: "self" | "ownAll" // self＝発生源自身の【粉砕】だけ／ownAll＝持ち主のスピリットすべての【粉砕】
           amount?: number // amountPerSymbolColor / amountPerBurstCount指定時は無視される
           amountPerSymbolColor?: Color
           amountPerBurstCount?: true // 自分と相手のバースト1つにつき+1（合計0〜2）
@@ -1064,6 +1080,14 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "summonTriggersAsAttackGrant" // 対象スピリットの『このスピリットの召喚時』効果すべてを『このスピリットのアタック時』効果に変更する（置き換え。召喚時は不発で、召喚時効果を持たない扱い。SD36-004。Q19756〜Q19759）
+          levels: number[] | null
+          target: "ownAll"
+          colors: Color[] // 対象スピリットの色（どれか1色でも合えば対象。多色が2回発揮されないよう配列1エントリで書く）
+          turn?: "own" | "opponent" // 発生源の持ち主基準（『自分のターン』＝own）
+      }
+    | {
+          id: string
           kind: "lifeDamageMillGuard" // 持ち主のライフが相手のアタックで減るとき、デッキ上1枚を破棄し、matchに一致すればライフが減らない
           // 「〜できる」は自動適用の簡略化
           levels: number[] | null
@@ -1082,6 +1106,17 @@ export type EffectDefContinuous =
           kind: "lifeDamageDeckMillGuard" // 相手によって自分のライフが減るとき、自分のデッキを上から millCount 枚破棄することでそのライフ減少を無効にする（BS35-X04-2。アタック・効果の両方。Q5832）
           levels: number[] | null
           millCount: number
+          cost?: never
+          byAttackOnly?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
+          kind: "lifeDamageDeckMillGuard" // 相手によって自分のライフが減るとき、このスピリットをデッキの下に戻すことでそのライフ減少を無効にする（BSC28-041-1。Q12068）
+          levels: number[] | null
+          cost: "selfToDeckBottom"
+          millCount?: never
+          byAttackOnly?: true
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {

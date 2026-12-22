@@ -76,7 +76,7 @@ console.log("=== 1. N1【ソウル神速】動く：リザーブのソウルコ�
     const aiMoves = enumerateLegalMoves(s, "p2")
     assert(aiMoves.some((m) => m.action.type === "summon" && m.action.handIndex === 0), "AIも【ソウル神速】召喚を合法手に列挙する")
 
-    const err = handleAction(s, "p2", { type: "summon", handIndex: 0, level: 1 })
+    const err = handleAction(s, "p2", { type: "summon", mode: { kind: "soulSoku" }, handIndex: 0, level: 1 })
     assert(err === null, `【ソウル神速】Lv1召喚が成功する: ${err}`)
     const summoned = s.players.p2.field.spirits.find((sp) => sp.cardId === KIRIKAGE)
     assert(summoned !== undefined && summoned.cores === 1, "キリカゲがLv1(1コア)で召喚された")
@@ -90,7 +90,7 @@ console.log("=== 1. N1【ソウル神速】動く：リザーブのソウルコ�
     s.players.p2.hand = [KIRIKAGE]
     s.players.p2.reserve = 4 // ソウルコア1＋通常コア3
     s.players.p2.soulCore = { zone: "reserve" }
-    const err = handleAction(s, "p2", { type: "summon", handIndex: 0, level: 2 })
+    const err = handleAction(s, "p2", { type: "summon", mode: { kind: "soulSoku" }, handIndex: 0, level: 2 })
     assert(err === null, `【ソウル神速】Lv2召喚が成功する: ${err}`)
     const summoned = s.players.p2.field.spirits.find((sp) => sp.cardId === KIRIKAGE)
     assert(summoned !== undefined && summoned.cores === 3, "キリカゲがLv2(3コア)で召喚された")
@@ -107,7 +107,7 @@ console.log("=== 2. N1【ソウル神速】動かない：ソウルコア無し�
     s.players.p2.reserve = 10
     s.players.p2.soulCore = { zone: "trash" }
     s.players.p2.trashCores = 1
-    const err = handleAction(s, "p2", { type: "summon", handIndex: 0, level: 1 })
+    const err = handleAction(s, "p2", { type: "summon", mode: { kind: "soulSoku" }, handIndex: 0, level: 1 })
     assert(err !== null, "リザーブにソウルコアが無いときは通常コアが足りても召喚できない（Q16765）")
 }
 {
@@ -118,7 +118,7 @@ console.log("=== 2. N1【ソウル神速】動かない：ソウルコア無し�
     s.players.p2.hand = [KIRIKAGE]
     s.players.p2.reserve = 1 // ソウルコアのみ（維持コア不足）
     s.players.p2.soulCore = { zone: "reserve" }
-    const err = handleAction(s, "p2", { type: "summon", handIndex: 0, level: 1, paySources: [{ instanceId: ally.instanceId, count: 1 }] })
+    const err = handleAction(s, "p2", { type: "summon", mode: { kind: "soulSoku" }, handIndex: 0, level: 1, paySources: [{ instanceId: ally.instanceId, count: 1 }] })
     assert(err !== null, "【ソウル神速】ではフィールドのコアを維持コアに使えない")
 }
 {
@@ -130,7 +130,7 @@ console.log("=== 2. N1【ソウル神速】動かない：ソウルコア無し�
     s.players.p2.hand = [KIRIKAGE]
     s.players.p2.reserve = 2
     s.players.p2.soulCore = { zone: "reserve" }
-    const err = handleAction(s, "p2", { type: "summon", handIndex: 0, level: 1 })
+    const err = handleAction(s, "p2", { type: "summon", mode: { kind: "soulSoku" }, handIndex: 0, level: 1 })
     assert(err === null, `【ソウル神速】召喚成功: ${err}`)
     assert(!oppTarget.isRested, "【神速】扱いしないため満天の牧草地Lv2の疲労効果は発揮しない（Q16766）")
 }

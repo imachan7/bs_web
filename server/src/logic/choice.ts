@@ -263,6 +263,11 @@ function resolveChoiceInner(
                 if (state.winner) return null
                 return finishChoiceResolution(state, pending.pid)
             }
+            if (info.resume.kind === "declare") {
+                declareBurst(state, info.resume.record)
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
             state.pendingChoice = { ...info.resume.original, burstNegateChecked: true }
             return resolveChoiceInner(state, info.resume.original.pid, undefined, info.resume.option)
         }
@@ -276,6 +281,11 @@ function resolveChoiceInner(
         }
         if (info.resume.kind === "card") {
             activateBurstCard(state, info.burstPid, info.cardId, info.resume.origin, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType, info.resume.treatOwnLifeAs, info.resume.burstTrackId)
+            if (state.winner) return null
+            return finishChoiceResolution(state, pending.pid)
+        }
+        if (info.resume.kind === "declare") {
+            declareBurst(state, info.resume.record)
             if (state.winner) return null
             return finishChoiceResolution(state, pending.pid)
         }
@@ -670,8 +680,8 @@ function resolveChoiceInner(
         // 選択が消えるため、手動の支払いとして扱い、再開アクションへ placeSoulCore で運ぶ（#1428）
         const placeSoulFromReserve = placeSoulCoreFromReserve === true && keep >= 1 && state.players[info.pid].soulCore?.zone === "reserve"
         if (placeSoulCoreFromReserve === true && soul) return "[ソウルコア]はコストと置くコアの両方には使えません"
-        const auto = paySources === undefined && !soul && !placeSoulFromReserve ? (info.keep !== undefined ? summonPayPlan(state, info.pid, info.need + keep, info.reserveOnly === true, requireSoul, info.sourceKeep) : costPayPlan(state, info.pid, info.need + keep, info.sourceKeep)) : null
-        if (paySources === undefined && !soul && !placeSoulFromReserve && auto === null) return "コアが足りません"
+        const auto = paySources === undefined && !soul && !placeSoulFromReserve && placeSoulCoreFromReserve !== false ? (info.keep !== undefined ? summonPayPlan(state, info.pid, info.need + keep, info.reserveOnly === true, requireSoul, info.sourceKeep) : costPayPlan(state, info.pid, info.need + keep, info.sourceKeep)) : null
+        if (paySources === undefined && !soul && !placeSoulFromReserve && placeSoulCoreFromReserve !== false && auto === null) return "コアが足りません"
         const plan = auto ?? { paySources: paySources ?? [], soulFromReserve: soul }
         if (requireSoul) {
             const soulErr = soulCorePaymentError({
@@ -1079,6 +1089,7 @@ function resolveChoiceInner(
                   ...(info.paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve: info.paySoulCoreFromReserve } : {}),
                   ...(info.placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve: info.placeSoulCoreFromReserve } : {}),
                   sokuFreeChoice: index === 0, // 0=コストを支払わずに召喚する
+                  ...(info.mode !== undefined ? { mode: info.mode } : {}),
               })
             : doSummon(
             state,
@@ -1099,6 +1110,11 @@ function resolveChoiceInner(
             undefined,
             undefined,
             info.cores,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            info.mode,
         )
         if (error) return error
         if (state.winner) return null

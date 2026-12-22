@@ -229,7 +229,7 @@ scenario({
     start: fl({ hand: [B010], reserve: 4, ultimates: [hostU], spirits: [src] }),
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
-        t.act("me", { type: "summon", handIndex: 0 })
+        t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
         drive(t, { braves: { [N010]: "spirit" } })
     },
     expect: [`自分.手札: ${N010} → なし`, `自分.${N010}.場所: なし → フィールド`, "相手.攻撃役.疲労: false → true"],
@@ -242,7 +242,7 @@ scenario({
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
         // 手札から通常召喚するブレイヴの合体先は summon の braveTargetInstanceId で指定する（確定規則）
-        t.act("me", { type: "summon", handIndex: 0, braveTargetInstanceId: t.id(H) })
+        t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0, braveTargetInstanceId: t.id(H) })
         drive(t, { braves: { [N010]: "combine" }, hosts: [H] })
     },
     expect: [`自分.手札: ${N010} → なし`, `自分.${N010}.場所: なし → 合体`, "自分.host.BP: 5000 → 7000", "相手.攻撃役.疲労: false → true"],
@@ -254,7 +254,7 @@ scenario({
     start: fl({ hand: [B010], reserve: 0, ultimates: [hostU], spirits: [src] }),
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
-        t.actRejected("me", { type: "summon", handIndex: 0 })
+        t.actRejected("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
     },
     expect: ["相手.攻撃役.疲労: false → true"],
     ignore: NOISE,

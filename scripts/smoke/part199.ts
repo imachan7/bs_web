@@ -214,23 +214,29 @@ console.log("--- 【粉砕】の破棄枚数が増える ---")
                 c.cardId !== card.cardId &&
                 (c.effects ?? []).some((e) => e["kind"] === "keyword" && e["keyword"] === "funsai"),
         )!
+        // scope=self（BS04-071「このスピリットの【粉砕】」）は発生源自身がアタッカーのときだけ乗る（#1751）
+        const selfScope = entry["scope"] === "self"
         const s = base(`funsai-${id}-${suffix}`)
-        const attacker = put(s, "p1", funsai, coresFor(funsai, topLevel(funsai)))
+        const attacker = selfScope
+            ? put(s, "p1", card, coresFor(card, 1))
+            : put(s, "p1", funsai, coresFor(funsai, topLevel(funsai)))
         refreshLevelAsOverrides(s)
         const deckBefore = s.players.p2.deck.length
         resolveFunsai(s, "p1", attacker)
         const withoutBonus = deckBefore - s.players.p2.deck.length
 
         const s2 = base(`funsai-${id}-${suffix}-bonus`)
-        const attacker2 = put(s2, "p1", funsai, coresFor(funsai, topLevel(funsai)))
-        put(s2, "p1", card, coresFor(card, level))
+        const attacker2 = selfScope
+            ? put(s2, "p1", card, coresFor(card, level))
+            : put(s2, "p1", funsai, coresFor(funsai, topLevel(funsai)))
+        if (!selfScope) put(s2, "p1", card, coresFor(card, level))
         refreshLevelAsOverrides(s2)
         const deckBefore2 = s2.players.p2.deck.length
         resolveFunsai(s2, "p1", attacker2)
         const withBonus = deckBefore2 - s2.players.p2.deck.length
 
         assert(
-            withBonus === withoutBonus + amount,
+            withBonus === (selfScope ? level + amount : withoutBonus + amount),
             `${card.name} Lv${level}：【粉砕】の破棄枚数が+${amount}される（${withoutBonus}→${withBonus}）`,
         )
     }

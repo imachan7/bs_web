@@ -217,6 +217,41 @@ export function spiritHasKeywordOrLabel(board: Board, ownerPid: PlayerId, inst: 
     return spiritHasLabeledKeyword(board, ownerPid, inst, keyword) || (!instEffectsSuppressed(inst) && continuousKeywordGrantCount(board, ownerPid, inst, keyword) > 0)
 }
 
+// KEYWORD_REGISTRY 上のラベルとは別の派生効果名を持つエントリの表示名（《神速封印》等は keyword:"fuuin" だが効果名に「神速」を含む。Q6154・Q6171・Q6173）
+function derivedKeywordLabel(effect: EffectDef): string | undefined {
+    if (effect.kind === "flashSummonFromHand" && effect.keyword === "fuuin") return "神速封印"
+    if (effect.kind === "triggered" && effect.trigger === "onDeploy" && effect.keyword === "fuuin") return "星座封印"
+    return undefined
+}
+
+// 効果名（キーワード名）に query を含む効果を持つか（BS38 F10：Q6154・Q6171・Q6173）。
+// KEYWORD_REGISTRY の表示名一致（【神速】【ソウル神速】【烈神速】【雷神速】等、付与込み）と、
+// fuuin 派生（《神速封印》等。通常《封印》とは区別）の両方を見る
+export function spiritHasKeywordNameContaining(
+    board: Board,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    query: string,
+): boolean {
+    if (instEffectsSuppressed(inst) || query.length === 0) return false
+    for (const k of Object.keys(KEYWORD_REGISTRY) as Keyword[]) {
+        if (KEYWORD_REGISTRY[k].label.includes(query) && spiritHasKeywordOrLabel(board, ownerPid, inst, k)) return true
+    }
+    for (const src of [inst, ...bravesOf(board.players[ownerPid], inst)]) {
+        const level = currentLevel(src).level
+        for (const effect of card(src.cardId).effects) {
+            const label = derivedKeywordLabel(effect)
+            if (label === undefined || !label.includes(query)) continue
+            if (!effectActiveAtLevel((effect as { levels?: number[] | null }).levels ?? null, level)) continue
+            if (!combinedGateOk(board, ownerPid, src, effect as { whileCombined?: WhileCombined }, inst)) continue
+            if (!combinedBraveEntryOk(src, effect)) continue
+            if (effect.kind === "flashSummonFromHand" && effect.condition?.soulCoreIn !== undefined && !soulCoreInZone(board, ownerPid, effect.condition.soulCoreIn)) continue
+            return true
+        }
+    }
+    return false
+}
+
 // 場の個体がカード静的にキーワードを持つか（付与は見ない）。Lv表記のあるキーワードは現在のレベルのときだけ。
 // 付与を見ると自己参照になる箇所（継続効果の再構築中など）と、【氷壁】の発揮の判定が使う
 export function instHasStaticKeyword(inst: CardInstance, keyword: Keyword): boolean {

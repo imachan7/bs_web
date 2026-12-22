@@ -705,7 +705,7 @@ const FILTER_FIELD_NAMES = new Set([
     // IfCond の絞り込み
     "self", "blockedAttacker", "lastBuffed", "lastTargetMatches",
     // count（EffectCounter／AuraCounter）の絞り込み軸
-    "ownSpirits", "opponentSpirits", "ownFieldCards", "ownFieldCostTotal", "lastVanished", "ownSpiritsMatching", "distinctNameSpirits",
+    "ownSpirits", "opponentSpirits", "ownFieldCards", "ownFieldCostTotal", "lastVanished", "ownSpiritsMatching", "distinctNameSpirits", "ownDistinctNameSpirits",
     // そのほかの絞り込み欄
     "target", "source", "from", "braveFilter", "eachFilter", "exhaustOpponentOne", "exhaustOwnOne",
     "opponentFilter", "targetFilter", "per",
@@ -764,7 +764,7 @@ function checkFilterAxes(
         for (const [key, value] of Object.entries(obj)) {
             // activateBurstIgnoringCondition の filter は CardPick（TargetFilter ではない）なので照らさない
             // （ownTrashCards と同じ扱い。BS28-040-1 の filter:{cardType:"magic"} が誤検出される）
-            if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter")) {
+            if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter") && !(obj["type"] === "bpMinus" && key === "per")) {
                 if (value && typeof value === "object" && !Array.isArray(value)) {
                     checkFilterObject(cardId, effectId, key, value as Record<string, unknown>, add)
                 } else if (Array.isArray(value)) {
@@ -1057,13 +1057,14 @@ function checkActivatedPaySharedRange(card: CardData, allCards: CardData[], add:
         for (const summon of summons) {
             const families = summon.familyFilter === undefined ? undefined : [summon.familyFilter].flat()
             const names = summon.nameIncludes === undefined ? undefined : [summon.nameIncludes].flat()
-            const pick = summon.pick as { family?: string | string[]; team?: string | string[]; cardType?: string | string[] } | undefined
+            const pick = summon.pick as { name?: string; family?: string | string[]; team?: string | string[]; cardType?: string | string[] } | undefined
             const pickFamilies = pick?.family === undefined ? undefined : [pick.family].flat()
             const pickTeams = pick?.team === undefined ? undefined : [pick.team].flat()
             for (const cand of allCards) {
                 if (cand.summonCondition === undefined) continue
                 if (families !== undefined && !families.some((f) => cand.family.includes(f))) continue
                 if (names !== undefined && !names.some((n) => cand.name.includes(n))) continue
+                if (pick?.name !== undefined && cand.name !== pick.name) continue
                 if (pickFamilies !== undefined && !pickFamilies.some((f) => cand.family.includes(f))) continue
                 if (pickTeams !== undefined && !pickTeams.some((t) => (cand.team ?? []).includes(t))) continue
                 let unsupported = false
@@ -1147,6 +1148,9 @@ function checkKidoEffects(c: CardData, add: (cardId: string, message: string) =>
             const obj = node as Record<string, unknown>
             if ("burstActivatedVia" in obj && !allowed) {
                 add(c.cardId, `${e.id ?? e.kind} の burstActivatedVia が withBurstActivatedVia の降りる範囲の外にある（burst の action の sequence／simultaneous／if／chooseActionMode の中だけ。範囲外は黙って偽になる）`)
+            }
+            if ("burstActivatedFromHand" in obj && !allowed) {
+                add(c.cardId, `${e.id ?? e.kind} の burstActivatedFromHand が withBurstActivatedFromHand の降りる範囲の外にある（burst の action の sequence／simultaneous／if／chooseActionMode の中だけ。範囲外は黙って偽になる）`)
             }
             for (const [key, value] of Object.entries(obj)) {
                 let child = false
@@ -2150,7 +2154,7 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "timedEffect" && thenObj["side"] === "own" && thenObj["count"] === 1 && thenObj["all"] !== true && thenObj["target"] === undefined)
                     || (a["type"] === "refresh" && a["all"] !== true && a["anySide"] !== true && a["target"] === undefined && a["eventTargetOnly"] !== true && a["upTo"] !== true && a["countCounter"] === undefined && (a["count"] === undefined || typeof a["count"] === "number") && a["thenLevelUpThisTurn"] !== true && a["thenBpIfCombined"] === undefined && a["thenCantAttackThisTurn"] !== true && a["recordOnlyRefreshed"] !== true)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "refresh" && thenObj["all"] !== true && thenObj["anySide"] !== true && thenObj["target"] === undefined && thenObj["eventTargetOnly"] !== true && thenObj["upTo"] !== true && thenObj["countCounter"] === undefined && (thenObj["count"] === undefined || typeof thenObj["count"] === "number") && thenObj["thenLevelUpThisTurn"] !== true && thenObj["thenBpIfCombined"] === undefined && thenObj["thenCantAttackThisTurn"] !== true && thenObj["recordOnlyRefreshed"] !== true)
-                    || (a["type"] === "moveCards" && a["dest"] === "summon" && (a["from"] === "hand" || a["from"] === "trash") && a["count"] === 1 && a["picks"] === undefined && a["alsoFrom"] === undefined && a["combineToEach"] === undefined && a["side"] === undefined && a["chooserIsTarget"] !== true && a["pay"] === undefined)
+                    || (a["type"] === "moveCards" && a["dest"] === "summon" && (a["from"] === "hand" || a["from"] === "trash") && a["count"] === 1 && a["picks"] === undefined && a["alsoFrom"] === undefined && a["combineToEach"] === undefined && a["side"] === undefined && a["chooserIsTarget"] !== true && a["pay"] === "free")
                     || (a["type"] === "placeCores" && a["from"] === "void" && a["to"] === "spirit" && (a["target"] === undefined || a["target"] === "one") && typeof a["count"] === "number" && a["targets"] === undefined && a["targetsCounter"] === undefined && a["anyField"] !== true && a["anySide"] !== true && a["spread"] !== true && a["upTo"] !== true && a["fillTo"] === undefined && a["upToLevel"] === undefined && a["andThen"] === undefined)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "placeCores" && thenObj["from"] === "void" && thenObj["to"] === "spirit" && (thenObj["target"] === undefined || thenObj["target"] === "one") && typeof thenObj["count"] === "number" && thenObj["targets"] === undefined && thenObj["targetsCounter"] === undefined && thenObj["anyField"] !== true && thenObj["anySide"] !== true && thenObj["spread"] !== true && thenObj["upTo"] !== true && thenObj["fillTo"] === undefined && thenObj["upToLevel"] === undefined && thenObj["andThen"] === undefined)
                 if (!ok) out.push({ cardId, message: "simultaneous の中には destroy{all}・destroy{target:self}・destroy{side:own,count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:only,count:数}・if の then の destroyBrave（単体選択）・if の then の destroy{nexus:only,count:数}・if の then の相手側を選ぶ destroy{count:数}・相手側を選ぶ exhaust{count:数}・自分のスピリットを選ぶ refresh・moveCards{from:hand|trash,dest:summon,count:1}・placeCores{from:void,to:spirit,target:one,count:数} と return メンバー（return{to:deckBottom,leaveCount}・if の then の return） だけ書ける" })

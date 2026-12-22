@@ -129,7 +129,7 @@ console.log("=== 2. BS21-026 ベニカミキラン：自分のメインステッ
     s.players.p1.hand = [ANT]
     assert(act(s, "p1", { type: "attack", instanceId: van.instanceId }) === null, "アタック宣言")
     assert(act(s, "p2", { type: "pass" }) === null, "防御側パス")
-    assert(act(s, "p1", { type: "summon", handIndex: 0 }) === null, "フラッシュでアントマンを召喚")
+    assert(act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) === null, "フラッシュでアントマンを召喚")
     settle(s)
     assert(!beni.isRested, "アタックステップの神速召喚では回復する")
 }

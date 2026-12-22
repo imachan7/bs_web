@@ -10,12 +10,13 @@ import { opponentDeckMillBonus } from "../deckMillBonus"
 
 // 持ち主フィールドの funsaiBonus（崩壊する戦線／デモリッシュ）合計：【粉砕】の破棄枚数に加算する。
 // effectSources() でこのターンだけの仮想発生源（マジックが貸した継続効果。lentOnly。BS06デモリッシュ）も含める
-export function funsaiBonusTotal(state: GameState, ownerPid: PlayerId): number {
+export function funsaiBonusTotal(state: GameState, ownerPid: PlayerId, spirit: CardInstance): number {
     let total = 0
     for (const source of effectSources(state, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "funsaiBonus") continue
+            if (effect.scope === "self" && source.instanceId !== spirit.instanceId) continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!entryActive(state, ownerPid, source, effect, level)) continue
             noteCoverage(effect, "funsaiBonus")
@@ -90,7 +91,7 @@ export function resolveFunsai(
     if (!spiritHasKeyword(state, ownerPid, spirit, "funsai")) return
     noteHeldKeyword(state, ownerPid, spirit, "funsai")
     const level = currentLevel(spirit).level
-    const bonus = funsaiBonusTotal(state, ownerPid)
+    const bonus = funsaiBonusTotal(state, ownerPid, spirit)
     const opponentPid = opponentOf(ownerPid)
     const trashCards = state.players[opponentPid].trashCards
     const beforeLen = trashCards.length

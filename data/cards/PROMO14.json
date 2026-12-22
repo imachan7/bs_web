@@ -137,6 +137,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "targets": 1,
           "count": "all",
           "leaveAtLeast": 1,
@@ -3429,6 +3430,7 @@
           "type": "moveCards",
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "pick": {
             "cardType": "ultimate",
             "family": "極竜"
@@ -5295,6 +5297,7 @@
                   "declinable": true,
                   "from": "trash",
                   "dest": "summon",
+                  "pay": "free",
                   "count": 1,
                   "pick": {
                     "cardType": "brave",
@@ -5936,6 +5939,7 @@
                   },
                   "action": {
                     "type": "lifeCrush",
+                    "dest": "reserve",
                     "count": 1
                   }
                 }
@@ -6043,6 +6047,7 @@
                   },
                   "action": {
                     "type": "lifeCrush",
+                    "dest": "reserve",
                     "count": 1
                   }
                 }
@@ -6133,6 +6138,7 @@
                   },
                   "action": {
                     "type": "lifeCrush",
+                    "dest": "reserve",
                     "count": 1
                   }
                 }
@@ -6236,6 +6242,7 @@
               "from": "hand",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "ask": true,
               "pick": {
                 "cardType": "spirit",
@@ -6343,6 +6350,7 @@
               "from": "hand",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "ask": true,
               "pick": {
                 "cardType": "spirit",
@@ -6375,6 +6383,7 @@
         },
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "target": "spread"
         }
@@ -6450,6 +6459,7 @@
               "from": "hand",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "ask": true,
               "pick": {
                 "cardType": "spirit",
@@ -6556,6 +6566,7 @@
               "from": "hand",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "ask": true,
               "pick": {
                 "cardType": "spirit",
@@ -6663,6 +6674,7 @@
               "from": "hand",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "ask": true,
               "pick": {
                 "cardType": "spirit",
@@ -6773,6 +6785,7 @@
               "from": "hand",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "ask": true,
               "pick": {
                 "cardType": "spirit",
@@ -7813,6 +7826,7 @@
                     },
                     "then": {
                       "type": "lifeCrush",
+                      "dest": "reserve",
                       "count": 1
                     }
                   }

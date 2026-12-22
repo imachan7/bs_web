@@ -41,7 +41,7 @@ if (okL2) {
         start: { turn: "opp", phase: "attack", interactive: true, me: { hand: ["LM13-02"] }, opp: { spirits: [{ card: VAN, label: "O" }, { card: VAN, label: "P" }] } },
         steps(t) {
             t.act("opp", { type: "attack", instanceId: t.id("O") })
-            t.act("me", { type: "summon", handIndex: 0 })
+            t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
             resolveAll(t, ["P"])
         },
         expect: [...summonOut("自分", "疾風の妖刀ウスバ・ハヤテ", 6, 3000), "相手.O.疲労: false → true", "相手.P.疲労: false → true"],

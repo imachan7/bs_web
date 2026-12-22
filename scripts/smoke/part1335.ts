@@ -89,7 +89,7 @@ console.log("=== F16 効く: 他のカードの「召喚されたとき」は発
     s.revealedCards = { pid: "p1", cardIds: [HOCHA] }
     s.players.p1.hand = []
     resolveAction(s, "p1", null, {
-        type: "moveCards", from: "revealed", count: 1, dest: "summon",
+        type: "moveCards", from: "revealed", count: 1, dest: "summon", pay: "free",
         pick: { cardType: "spirit", family: "詩姫" }, skipOnSummon: true,
     })
     assert(s.players.p1.field.spirits.some((x) => x.cardId === HOCHA), "オープン中の詩姫が召喚される")

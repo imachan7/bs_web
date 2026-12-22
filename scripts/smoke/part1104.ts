@@ -13,7 +13,7 @@ const ownAtkSummon = (t: import("./scenario").ScenarioCtx, n = 1): void => {
     t.act("opp", { type: "pass" })
     for (let i = 0; i < n; i++) {
         if (i > 0) t.act("opp", { type: "pass" })
-        t.act("me", { type: "summon", handIndex: 0 })
+        t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
     }
 }
 const ATK = [{ card: VAN, label: "攻撃役" }]
@@ -115,7 +115,7 @@ scenario({
     start: { turn: "opp", phase: "attack", me: { hand: [SOKU], nexuses: [nex(0)] }, opp: OPPATK },
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
-        t.act("me", { type: "summon", handIndex: 0 })
+        t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
     },
     expect: [...bornM(5000, 1, 1), "相手.攻撃役.疲労: false → true"],
     ignore: NOISE,
@@ -136,7 +136,7 @@ scenario({
     start: { phase: "attack", me: { nexuses: [nex(0)], spirits: [{ card: VAN, label: "攻撃役" }] }, opp: { hand: [SOKU] } },
     steps(t) {
         t.act("me", { type: "attack", instanceId: t.id("攻撃役") })
-        t.act("opp", { type: "summon", handIndex: 0 })
+        t.act("opp", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
     },
     expect: ["自分.攻撃役.疲労: false → true", "相手.手札: クイック・モスキー → なし", `相手.${MOSQ}.場所: なし → フィールド`, `相手.${MOSQ}.疲労: なし → false`, `相手.${MOSQ}.コア: なし → 1`, `相手.${MOSQ}.Lv: なし → 1`, `相手.${MOSQ}.BP: なし → 1000`],
     ignore: NOISE,

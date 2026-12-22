@@ -1,6 +1,6 @@
 // サーバー通信、ユーザー操作の受付、状態購読
 import type { CardData, GameAction, GameView, PlayerId } from "../../server/src/type"
-import { master, registerDebugCards, render, setCardDb, showToast, showWaiting, hideWaiting, type UiState } from "./renderer"
+import { master, registerDebugCards, render, setCardDb, showToast, showWaiting, hideWaiting, toggleOrderPick, takeOrderPicks, type UiState } from "./renderer"
 import { handCardEl } from "./ui/hand"
 import { effectiveCost } from "../../shared/cost"
 import { attachCardArt, preloadCardArt, preserveImages } from "./cardArt"
@@ -9,7 +9,7 @@ import { coreAllocAnswer, stepCoreAlloc } from "./ui/coreAllocSheet"
 import { driveCoreSpread, stepSpreadPlan } from "./ui/coreSpreadDock"
 import { exReductionEffectiveCount, exReductionPickedIndices, exReductionSymbolsFor, payingCardId, payingIsCostOnly, payingRemaining, payingStageNeeds } from "./ui/paying"
 import { setupEffectTooltip } from "./ui/tooltip"
-import { battlers, AWAKEN_FROM_RESERVE, canAwakenFromReserve, minLevelCores, payAssistCandidates } from "../../shared/rules"
+import { battlers, AWAKEN_FROM_RESERVE, canAwakenFromReserve, minLevelCores, payAssistCandidates, imajinDualSwapHosts } from "../../shared/rules"
 import { magicUseTiming } from "../../shared/magicTiming"
 import { braveCombineCandidates, braveExchangeTargets } from "../../shared/summon"
 import { DECK_STORAGE_KEY, CUSTOM_DECK_PREFIX, customDecks, deckRecipes, setDeckRecipes, rebuildDeckSelects, rememberDeckSelection, rememberLobbyInputs, loadChangelog } from "./ui/lobby"
@@ -132,8 +132,9 @@ function connectAndRun(button: HTMLElement, action: () => void): void {
 
 
 export let view: GameView | null = null
-export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, exReductionSelect: null, soulCoreOnlySelect: null, magicConfirm: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
-let activeTrashTab: "mine" | "opp" = "mine"
+export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, imajinSideChoice: null, exReductionSelect: null, soulCoreOnlySelect: null, magicConfirm: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
+type TrashTab = "mine" | "opp" | "myExcluded" | "oppExcluded"
+let activeTrashTab: TrashTab = "mine"
 let activeTegamotoTab: "mine" | "opp" = "mine"
 let lastErrorText: string = ""
 // joined の種別を区別する（"room" = 合言葉ルーム、"random" / "ai" = 即対戦）
@@ -245,13 +246,32 @@ export function send(action: GameAction): void {
     else socket.emit("action", action)
 }
 
-function renderTrashPanel(view: GameView, tab: "mine" | "opp"): void {
+// トラッシュ／除外ゾーン（excludedCards。公開ゾーンなので相手分も出す。#1717）の一覧
+function renderTrashPanel(view: GameView, tab: TrashTab): void {
     const trashContent = document.getElementById("trash-content")
     if (!trashContent) return
     const nextTrash = document.createElement("div")
 
-    const pid = tab === "mine" ? view.you : opponentOf(view.you)
-    const trash = view.players[pid].trashCards || []
+    const excluded = tab === "myExcluded" || tab === "oppExcluded"
+    const pid = tab === "mine" || tab === "myExcluded" ? view.you : opponentOf(view.you)
+    const trash = (excluded ? view.players[pid].excludedCards : view.players[pid].trashCards) || []
+    // タブに枚数を出す（除外があることに気づけるように）
+    const tabLabels: [string, string, number][] = [
+        ["tab-my-trash", "自分", view.players[view.you].trashCards.length],
+        ["tab-opp-trash", "相手", view.players[opponentOf(view.you)].trashCards.length],
+        ["tab-my-excluded", "自分の除外", view.players[view.you].excludedCards.length],
+        ["tab-opp-excluded", "相手の除外", view.players[opponentOf(view.you)].excludedCards.length],
+    ]
+    for (const [id, label, n] of tabLabels) {
+        const btn = document.getElementById(id)
+        if (btn) btn.textContent = `${label}(${n})`
+    }
+    if (trash.length === 0) {
+        const empty = document.createElement("div")
+        empty.className = "trash-empty"
+        empty.textContent = excluded ? "除外されたカードはありません" : "トラッシュにカードはありません"
+        nextTrash.appendChild(empty)
+    }
     const summonableSet = tab === "mine" && view.trashSummonable ? new Set(view.trashSummonable) : null
     const firstSummonableIndex = new Map<string, number>()
     
@@ -629,6 +649,7 @@ onGame("state", (v: GameView) => {
     ui.altSummonSelect = null // 代替召喚の方法選択もリセット
     ui.battleSwapSummon = null // 入れ替え召喚の対象選択もリセット
     ui.combineBrave = null // 合体・交換の対象選択もリセット
+    ui.imajinSideChoice = null // 異魔神の左右選択もリセット
     // 効果による召喚・配置は、置く数の選択も含めて手札からの召喚と同じ2段の支払い画面で開く
     openEffectSummonScreen(v)
     rerender()
@@ -760,17 +781,55 @@ function cardButtonAction(t: HTMLElement): boolean {
     if (combineBtn) {
         if (!view) return true
         const braveInstanceId = String(combineBtn.dataset.combine)
-        const brave = battlers(view.players[view.you]).find((sp) => sp.instanceId === braveInstanceId)
+        // スピリット状態のブレイヴと、1体と合体中の異魔神ブレイヴ（2体目合体。#1714）の両方を引く
+        const brave =
+            battlers(view.players[view.you]).find((sp) => sp.instanceId === braveInstanceId) ??
+            view.players[view.you].field.combinedBraves.find((sp) => sp.instanceId === braveInstanceId)
         if (brave) {
             ui.combineBrave = {
                 braveInstanceId,
-                candidateIds: braveCombineCandidates(view, view.you, brave.cardId),
+                candidateIds: braveCombineCandidates(view, view.you, brave.cardId, { braveInstanceId }),
             }
             ui.targeting = null
             ui.awakenTarget = null
             ui.paying = null
             rerender()
         }
+        return true
+    }
+    // 異魔神の左右合体で「分離」「交換」を押したとき：まず左か右かを選ばせる（#1736）
+    const sideModeBtn = t.closest<HTMLElement>("[data-imajin-side-mode]")
+    if (sideModeBtn) {
+        ui.imajinSideChoice = {
+            braveInstanceId: String(sideModeBtn.dataset.imajinSideMode),
+            mode: sideModeBtn.dataset.imajinSideKind === "exchange" ? "exchange" : "detach",
+        }
+        rerender()
+        return true
+    }
+    const sideCancelBtn = t.closest<HTMLElement>("[data-imajin-side-cancel]")
+    if (sideCancelBtn) {
+        ui.imajinSideChoice = null
+        rerender()
+        return true
+    }
+    // 左右を選んだあとの交換：交換先の選択モードへ（外す側を持っていく）
+    const exchangeSideBtn = t.closest<HTMLElement>("[data-exchange-side]")
+    if (exchangeSideBtn) {
+        if (!view) return true
+        const braveInstanceId = String(exchangeSideBtn.dataset.exchangeSide)
+        const fromHostInstanceId = String(exchangeSideBtn.dataset.exchangeFromHost)
+        ui.imajinSideChoice = null
+        // 交換先には反対側のホストも含める（選ぶと右と左が入れ替わる。2026-12-21 ユーザー指定）
+        const dual = imajinDualSwapHosts(view, view.you, braveInstanceId)
+        const partnerId = dual === null ? null : (dual.left.instanceId === fromHostInstanceId ? dual.right.instanceId : dual.left.instanceId)
+        const candidateIds = braveExchangeTargets(view, view.you, braveInstanceId, fromHostInstanceId)
+        if (partnerId !== null && !candidateIds.includes(partnerId)) candidateIds.push(partnerId)
+        ui.combineBrave = { braveInstanceId, candidateIds, exchange: true, fromHostInstanceId }
+        ui.targeting = null
+        ui.awakenTarget = null
+        ui.paying = null
+        rerender()
         return true
     }
     // 交換バッジ（§6.4.1）：合体先の選択モードを交換として使う
@@ -799,6 +858,13 @@ function cardButtonAction(t: HTMLElement): boolean {
         const braveInstanceId = String(detachBtn.dataset.detach)
         const brave = view.players[view.you].field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
         if (!brave) return true
+        // 異魔神の片方だけ分離（#1736）は合体継続で置くコアが要らないので、そのまま送る
+        const hostInstanceId = detachBtn.dataset.detachHost
+        ui.imajinSideChoice = null
+        if (hostInstanceId !== undefined) {
+            send({ type: "detachBrave", braveInstanceId, hostInstanceId })
+            return true
+        }
         const need = minLevelCores(master(brave.cardId))
         if (ui.payMode === "auto" && view.players[view.you].reserve - (view.players[view.you].soulCore?.zone === "reserve" ? 1 : 0) >= need) {
             send({ type: "detachBrave", braveInstanceId })
@@ -1110,9 +1176,16 @@ async function init(): Promise<void> {
             const card = closestData(e, "data-instance-id")
             const hostInstanceId = card ? String(card.dataset.instanceId) : ""
             if (ui.combineBrave.candidateIds.includes(hostInstanceId)) {
-                send(ui.combineBrave.exchange
-                    ? { type: "exchangeBrave", braveInstanceId: ui.combineBrave.braveInstanceId, toInstanceId: hostInstanceId }
-                    : { type: "combineBrave", braveInstanceId: ui.combineBrave.braveInstanceId, hostInstanceId })
+                // 交換先に反対側のホストを選んだら、右と左の入れ替えとして送る
+                const dual = ui.combineBrave.exchange && view ? imajinDualSwapHosts(view, view.you, ui.combineBrave.braveInstanceId) : null
+                const isPartner = dual !== null && ui.combineBrave.fromHostInstanceId !== undefined
+                    && hostInstanceId !== ui.combineBrave.fromHostInstanceId
+                    && (dual.left.instanceId === hostInstanceId || dual.right.instanceId === hostInstanceId)
+                send(isPartner
+                    ? { type: "swapImajinSlot", braveInstanceId: ui.combineBrave.braveInstanceId }
+                    : ui.combineBrave.exchange
+                        ? { type: "exchangeBrave", braveInstanceId: ui.combineBrave.braveInstanceId, toInstanceId: hostInstanceId, ...(ui.combineBrave.fromHostInstanceId !== undefined ? { fromHostInstanceId: ui.combineBrave.fromHostInstanceId } : {}) }
+                        : { type: "combineBrave", braveInstanceId: ui.combineBrave.braveInstanceId, hostInstanceId })
             }
             ui.combineBrave = null
             rerender()
@@ -1405,6 +1478,27 @@ async function init(): Promise<void> {
             send({ type: "resolveChoice", option })
             return
         }
+        const orderEl = closestData(e, "data-order-index")
+        if (orderEl) {
+            toggleOrderPick(Number(orderEl.dataset.orderIndex))
+            rerender()
+            return
+        }
+        if (closestData(e, "data-order-confirm")) {
+            // 振った順番を、サーバーの1枚ずつの選択へ順に答える形でまとめて送る
+            const picks = takeOrderPicks()
+            const removed: number[] = []
+            const sendNext = (): void => {
+                const next = picks.shift()
+                if (next === undefined) return
+                const cardIndex = next - removed.filter((r) => r < next).length
+                removed.push(next)
+                send({ type: "resolveChoice", cardIndex })
+                if (picks.length > 0) window.setTimeout(sendNext, 450)
+            }
+            sendNext()
+            return
+        }
         const cardEl = closestData(e, "data-card-index")
         if (cardEl) {
             const cardIndex = Number(cardEl.dataset.cardIndex)
@@ -1427,12 +1521,12 @@ async function init(): Promise<void> {
         const braveEl = closestData(e, "data-brave-summon")
         if (braveEl && ui.braveSummonSelect) {
             const choice = braveEl.dataset.braveSummon
-            const { handIndex, cardId } = ui.braveSummonSelect
+            const { handIndex, cardId, mode } = ui.braveSummonSelect
             ui.braveSummonSelect = null
             // "single"＝スピリット状態で単体召喚（通常の召喚フロー）。
             // それ以外は合体先スピリットの instanceId＝ダイレクトブレイヴ
             tryPlay(handIndex, master(cardId), undefined, undefined, undefined,
-                choice === "single" ? undefined : choice)
+                choice === "single" ? undefined : choice, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, mode)
             return
         }
         const confirmOptEl = closestData(e, "data-magic-confirm-option")
@@ -1572,14 +1666,19 @@ async function init(): Promise<void> {
         byId("trash-panel").classList.toggle("hidden")
         rerender()
     })
+    const selectTrashTab = (tab: TrashTab): void => {
+        activeTrashTab = tab
+        byId("tab-my-trash").classList.toggle("active", tab === "mine")
+        byId("tab-opp-trash").classList.toggle("active", tab === "opp")
+        byId("tab-my-excluded").classList.toggle("active", tab === "myExcluded")
+        byId("tab-opp-excluded").classList.toggle("active", tab === "oppExcluded")
+    }
     // PC のマットのトラッシュの枠から、その側のタブで開く
     for (const [id, tab] of [["mat-trash-self", "mine"], ["mat-trash-opp", "opp"]] as const) {
         byId(id).addEventListener("click", (e) => {
             // コア選択の候補として押したときは、中身を開かず選択を優先する
             if ((e.target as HTMLElement).closest("[data-corezone]")) return
-            activeTrashTab = tab
-            byId("tab-my-trash").classList.toggle("active", tab === "mine")
-            byId("tab-opp-trash").classList.toggle("active", tab === "opp")
+            selectTrashTab(tab)
             byId("trash-panel").classList.remove("hidden")
             rerender()
         })
@@ -1595,18 +1694,12 @@ async function init(): Promise<void> {
         byId("trash-panel").classList.add("hidden")
         startTrashSummon(idx)
     })
-    byId("tab-my-trash").addEventListener("click", () => {
-        activeTrashTab = "mine"
-        byId("tab-my-trash").classList.add("active")
-        byId("tab-opp-trash").classList.remove("active")
-        rerender()
-    })
-    byId("tab-opp-trash").addEventListener("click", () => {
-        activeTrashTab = "opp"
-        byId("tab-opp-trash").classList.add("active")
-        byId("tab-my-trash").classList.remove("active")
-        rerender()
-    })
+    for (const [id, tab] of [["tab-my-trash", "mine"], ["tab-opp-trash", "opp"], ["tab-my-excluded", "myExcluded"], ["tab-opp-excluded", "oppExcluded"]] as const) {
+        byId(id).addEventListener("click", () => {
+            selectTrashTab(tab)
+            rerender()
+        })
+    }
 
     // 手元 UI
     byId("btn-my-tegamoto").addEventListener("click", () => {
@@ -1651,6 +1744,10 @@ async function init(): Promise<void> {
             onTegamotoClick(Number(cardEl.dataset.tegamotoIndex))
         }
     })
+
+    // UI点検ページ（dev/ui-gallery.js）が入室ボタンを押す前に、初期化が終わったかを見る印。
+    // カードデータの取得が遅いと、固定の待ち時間では押しても反応しないことがあった（#1717）
+    ;(window as unknown as { __bsReady?: true }).__bsReady = true
 }
 
 installPcThemeSwitcher()

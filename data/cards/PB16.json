@@ -78,6 +78,7 @@
               "type": "moveCards",
               "from": "trash",
               "dest": "summon",
+              "pay": "free",
               "count": 12,
               "upTo": true,
               "skipOnSummon": true,

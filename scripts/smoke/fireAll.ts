@@ -1896,12 +1896,16 @@ function fireTriggeredEvent(
     return fired
 }
 
-export function fireAll(hooks: FireHooks = {}): { fired: number; crashed: number; crashes: string[] } {
+export function fireAll(
+    hooks: FireHooks = {},
+    shard?: { index: number; total: number },
+): { fired: number; crashed: number; crashes: string[] } {
 let fired = 0
 let crashed = 0
 const crashes: string[] = []
 console.log("=== 全効果エントリの火入れ（例外なし・選択待ちが残らない・保存則を維持） ===")
-for (const card of CARDS) {
+const targets = shard ? CARDS.filter((_, idx) => idx % shard.total === shard.index - 1) : CARDS
+for (const card of targets) {
     const effects = (card.effects ?? []) as EffectDef[]
     if (effects.length === 0) continue
     // 発火1回ぶん：直前→実行→選択待ちの解消→直後。label はエントリ・誘発名・ターンなどの識別
@@ -2721,7 +2725,7 @@ for (const card of CARDS) {
                 const sbBefore = totalCards(sb.s)
                 shoot(
                     `${card.cardId} soku`,
-                    () => void handleAction(sb.s, "p1", { type: "summon", handIndex } as never),
+                    () => void handleAction(sb.s, "p1", { type: "summon", handIndex, mode: { kind: "soku" } } as never),
                     sb.s,
                 )
                 const sbAfter = totalCards(sb.s)
@@ -2757,7 +2761,7 @@ for (const card of CARDS) {
                     const pbBefore = totalCards(pb.s)
                     shoot(
                         `${card.cardId} payAssistByExhaust:${e.id}`,
-                        () => void handleAction(pb.s, "p1", { type: "summon", handIndex, shinsokuAssistInstanceIds: [pb.selfInst!.instanceId] } as never),
+                        () => void handleAction(pb.s, "p1", { type: "summon", handIndex, ...(flash ? { mode: { kind: "soku" } } : {}), shinsokuAssistInstanceIds: [pb.selfInst!.instanceId] } as never),
                         pb.s,
                     )
                     if (totalCards(pb.s) !== pbBefore) {
@@ -3272,7 +3276,7 @@ for (const card of CARDS) {
                         const gbBefore = totalCards(gb.s)
                         shoot(
                             `${e.id} tegamotoLifeDamageGuard`,
-                            () => void tegamotoLifeDamageGuardDecision(gb.s, "p2", "p1", { type: "lifeCrush", count: 1 } as never, null, "火入れ", undefined),
+                            () => void tegamotoLifeDamageGuardDecision(gb.s, "p2", "p1", { type: "lifeCrush", dest: "reserve", count: 1 } as never, null, "火入れ", undefined),
                             gb.s,
                         )
                         if (totalCards(gb.s) !== gbBefore) throw new Error(`カードの総数が変わった（tegamotoGuard盤面 ${gbBefore} → ${totalCards(gb.s)}）`)

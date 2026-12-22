@@ -64,7 +64,7 @@ function putSpirit(s: GameState, pid: "p1" | "p2", id: string, cores = 1) {
     return inst
 }
 function summonUltFromHand(s: GameState, pid: "p1" | "p2") {
-    const action: EffectAction = { type: "moveCards", from: "hand", dest: "summon", pick: { cardType: "ultimate" }, count: 1 } as never
+    const action: EffectAction = { type: "moveCards", from: "hand", dest: "summon", pay: "free", pick: { cardType: "ultimate" }, count: 1 }
     resolveAction(s, pid, null, action)
 }
 
@@ -116,7 +116,7 @@ console.log("=== F1-5 BS28-003：スピリットの召喚では戻らない ==="
 {
     const s = f1game("p1277-f1-5", [RYUMAN])
     s.players.p1.hand = [RED]
-    const spiritSummon: EffectAction = { type: "moveCards", from: "hand", dest: "summon", pick: { cardType: "spirit" }, count: 1 } as never
+    const spiritSummon: EffectAction = { type: "moveCards", from: "hand", dest: "summon", pay: "free", pick: { cardType: "spirit" }, count: 1 }
     resolveAction(s, "p1", null, spiritSummon)
     assert(s.players.p1.field.spirits.some((x) => x.cardId === RED), "スピリットが召喚された")
     assert(s.players.p1.trashCards.includes(RYUMAN), "トラッシュに残る")
@@ -254,7 +254,7 @@ console.log("=== F15-1 BS28-X05：トラッシュのコア5個を全部リザー
 {
     const s = f15game("p1277-f15-1", true)
     putUltimate(s, "p1", HOUOUGA, 1)
-    assert(act(s, "p1", { type: "resshinsokuSummon", handIndex: 0 }) === null, "【烈神速】が通る")
+    assert(act(s, "p1", { type: "summon", handIndex: 0, mode: { kind: "resshinsoku" } }) === null, "【烈神速】が通る")
     assert(s.pendingChoice?.distributeCores !== undefined, "コアの置き先の選択待ちが立つ")
     assert(!(s.pendingChoice?.options ?? []).some((o) => o.includes("このスピリット")), "置き先に召喚するカード自身は出ない")
     answerOption(s, "p1", "残り全部をリザーブに置く")
@@ -275,7 +275,7 @@ console.log("=== F15-2 BS28-X05：ほかの自分のスピリットのコアを�
     const s = f15game("p1277-f15-2", true)
     putUltimate(s, "p1", HOUOUGA, 1)
     const roku = putSpirit(s, "p1", RED, 4)
-    assert(act(s, "p1", { type: "resshinsokuSummon", handIndex: 0 }) === null, "【烈神速】が通る")
+    assert(act(s, "p1", { type: "summon", handIndex: 0, mode: { kind: "resshinsoku" } }) === null, "【烈神速】が通る")
     answerOption(s, "p1", "残り全部をリザーブに置く")
     assert(s.players.p1.reserve === 5, "トラッシュのコア5個が全部リザーブにある")
     answerOption(s, "p1", "コア3個（Lv4）", [{ instanceId: roku.instanceId, count: 3 }])
@@ -291,7 +291,7 @@ console.log("=== F15-3 BS28-X05：非対話は全部リザーブに置き、維�
 {
     const s = f15game("p1277-f15-3", false)
     putUltimate(s, "p1", HOUOUGA, 1)
-    assert(act(s, "p1", { type: "resshinsokuSummon", handIndex: 0 }) === null, "【烈神速】が通る")
+    assert(act(s, "p1", { type: "summon", handIndex: 0, mode: { kind: "resshinsoku" } }) === null, "【烈神速】が通る")
     assert(s.pendingChoice === null, "非対話では選択待ちを立てない")
     const summoned = s.players.p1.field.ultimates.find((x) => x.cardId === SEIRYUBI)
     assert(summoned !== undefined && summoned.cores === 1, `セイリュービは維持コア1個で出る（実際: ${String(summoned?.cores)}）`)
@@ -303,12 +303,12 @@ console.log("=== F15-4 BS28-X05：緑のアルティメットがいなければ�
 {
     const s = f15game("p1277-f15-4", false)
     putSpirit(s, "p1", BEETLE, 1)
-    assert(act(s, "p1", { type: "resshinsokuSummon", handIndex: 0 }) !== null, "緑スピリットだけでは召喚条件を満たさない")
+    assert(act(s, "p1", { type: "summon", handIndex: 0, mode: { kind: "resshinsoku" } }) !== null, "緑スピリットだけでは召喚条件を満たさない")
     assert(!s.players.p1.field.ultimates.some((x) => x.cardId === SEIRYUBI), "セイリュービは出ない")
     const s2 = f15game("p1277-f15-4b", false)
     putUltimate(s2, "p1", HOUOUGA, 1)
     s2.players.p1.trashCores = 4
-    assert(act(s2, "p1", { type: "resshinsokuSummon", handIndex: 0 }) !== null, "トラッシュのコア4個では使えない")
+    assert(act(s2, "p1", { type: "summon", handIndex: 0, mode: { kind: "resshinsoku" } }) !== null, "トラッシュのコア4個では使えない")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1277）")

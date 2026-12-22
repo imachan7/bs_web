@@ -4381,6 +4381,7 @@
           3
         ],
         "oncePerTurn": true,
+        "onceScope": "name",
         "condition": {
           "burstEvent": "ownLifeDamaged"
         },
@@ -4449,6 +4450,7 @@
         "minEventCount": 10,
         "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 2
         }
       }
@@ -5107,6 +5109,7 @@
           "declinable": true,
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "pick": {
             "cardType": "brave"
           },
@@ -7236,6 +7239,7 @@
           "type": "pay",
           "cost": {
             "type": "removeCores",
+            "from": ["spirit"],
             "side": "own",
             "target": "self",
             "to": "trash",
@@ -7306,6 +7310,7 @@
           "declinable": true,
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "pick": {
             "cardType": "spirit",
             "nameIncludes": "魔界七将"

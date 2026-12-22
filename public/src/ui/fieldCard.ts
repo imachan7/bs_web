@@ -4,7 +4,7 @@ import type { CardInstance, Color, GameView, PlayerId } from "../../../server/sr
 import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl, preserveImages } from "../cardArt"
-import { activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost, imajinSwapTargetSlot } from "../../../shared/rules"
+import {activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost, imajinSwapTargetSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition, imajinDualSwapHosts, isImajinBrave} from "../../../shared/rules"
 import { payingCardId, paySourceSplitOf, spendableNormals } from "./paying"
 import { soulCoreRemovableOn, soulCoreSelectableOn, usableOn } from "./payStages"
 import { coreAllocCanMove } from "./coreAllocSheet"
@@ -203,7 +203,7 @@ function imajinBridgeEl(brave: CardInstance): HTMLElement {
     const box = document.createElement("div")
     box.className = "brave-combined-box imajin-bridge"
     const row = document.createElement("div")
-    row.className = "brave-combined"
+    row.className = "brave-combined has-brave-art"
     row.dataset.braveInstanceId = brave.instanceId
     row.dataset.cardId = brave.cardId
     row.title = `左右合体中: ${bm.name}`
@@ -220,9 +220,7 @@ function imajinBridgeEl(brave: CardInstance): HTMLElement {
         art.className = "brave-art"
         art.alt = ""
         art.src = artUrl
-        art.onload = () => row.classList.add("has-brave-art")
         art.onerror = () => art.remove()
-        if (art.complete && art.naturalWidth > 0) row.classList.add("has-brave-art")
         row.appendChild(art)
     }
     box.appendChild(row)
@@ -273,8 +271,116 @@ export function renderField(
             groupEl.dataset.imajinGroup = `imajin:${dual.brave.instanceId}`
             const leftEl = fieldCardEl(view, ui, dual.leftHost, isMine, pid, false, dualBraveIds)
             leftEl.classList.add("imajin-host-left")
-            leftEl.appendChild(imajinBridgeEl(dual.brave))
+            const bridge = imajinBridgeEl(dual.brave)
+            leftEl.appendChild(bridge)
             const rightEl = fieldCardEl(view, ui, dual.rightHost, isMine, pid, false, dualBraveIds)
+            // 左右合体中の任意分離・交換（§6.4）は橋の帯に出す。ホスト側の帯は suppress で消えているのでここが唯一の入口。
+            // PC はまず「分離」「交換」を押し、そのあと左か右かを選ぶ（#1736。2026-12-21 ユーザー指定。
+            // 分離の「両方」は同日「一旦いらん」で選択肢から外した。サーバー側の経路は残す）。
+            // スマホは押したホストが対象なので、右か左かを聞き直さない（同日ユーザー指定）。
+            // 分離はそのまま送り、交換は交換先の選択へ直接進む（交換先には反対側のホストも含み、
+            // 選ぶと右と左が入れ替わる）
+            const canManipulateBrave = isMine && view.turnPlayer === view.you && view.phase === "main" && !view.battle && view.pendingChoice === null
+            if (canManipulateBrave && mobile.matches) {
+                const braveName = master(dual.brave.cardId).name
+                for (const [hostEl, host, other] of [[leftEl, dual.leftHost, dual.rightHost], [rightEl, dual.rightHost, dual.leftHost]] as const) {
+                    if (canDetachBrave(view, view.you, dual.brave.instanceId, host.instanceId)) {
+                        const btn = document.createElement("button")
+                        btn.className = "detach-badge"
+                        btn.dataset.detach = dual.brave.instanceId
+                        btn.dataset.detachHost = host.instanceId
+                        btn.textContent = "分離"
+                        btn.title = `${master(host.cardId).name}からだけ分離する（${master(other.cardId).name}とは合体したまま）`
+                        offer(hostEl, btn, () => {}, braveName)
+                    }
+                    const btn = document.createElement("button")
+                    btn.className = "detach-badge exchange-badge"
+                    btn.dataset.exchangeSide = dual.brave.instanceId
+                    btn.dataset.exchangeFromHost = host.instanceId
+                    btn.textContent = "交換"
+                    btn.title = `${master(host.cardId).name}側を交換する（交換先に${master(other.cardId).name}を選ぶと右と左が入れ替わる）`
+                    offer(hostEl, btn, () => {}, braveName)
+                }
+            } else if (canManipulateBrave) {
+                const braveName = master(dual.brave.cardId).name
+                const bridgeRow = bridge.querySelector<HTMLElement>(".brave-combined")!
+                const offerBtn = (make: () => HTMLButtonElement): void => {
+                    offer(leftEl, make(), (b) => bridgeRow.appendChild(b), braveName)
+                }
+                const choice = ui.imajinSideChoice?.braveInstanceId === dual.brave.instanceId ? ui.imajinSideChoice : null
+                if (choice === null) {
+                    const canDetach = [dual.leftHost, dual.rightHost].some((h) => canDetachBrave(view, view.you, dual.brave.instanceId, h.instanceId))
+                    if (canDetach) offerBtn(() => {
+                        const btn = document.createElement("button")
+                        btn.className = "detach-badge"
+                        btn.dataset.imajinSideMode = dual.brave.instanceId
+                        btn.dataset.imajinSideKind = "detach"
+                        btn.textContent = "分離"
+                        btn.title = "分離する側を選ぶ（左だけ／右だけ）"
+                        return btn
+                    })
+                    // 交換先が無い盤面でも「交換」は出す（候補が無いとボタンごと消えて
+                    // 交換できないように見えた。2026-12-21 ユーザー指摘）。押したあとの
+                    // 左右選択で、候補が無い側は押せない形にする
+                    offerBtn(() => {
+                        const btn = document.createElement("button")
+                        btn.className = "detach-badge exchange-badge"
+                        btn.dataset.imajinSideMode = dual.brave.instanceId
+                        btn.dataset.imajinSideKind = "exchange"
+                        btn.textContent = "交換"
+                        btn.title = "交換する側を選ぶ（左／右）"
+                        return btn
+                    })
+                } else if (choice.mode === "detach") {
+                    const variants: { label: string; host: CardInstance; title: string }[] = [
+                        { label: "左だけ", host: dual.leftHost, title: `${master(dual.leftHost.cardId).name}からだけ分離する（右とは合体したまま）` },
+                        { label: "右だけ", host: dual.rightHost, title: `${master(dual.rightHost.cardId).name}からだけ分離する（左とは合体したまま）` },
+                    ]
+                    for (const variant of variants) {
+                        if (!canDetachBrave(view, view.you, dual.brave.instanceId, variant.host.instanceId)) continue
+                        offerBtn(() => {
+                            const btn = document.createElement("button")
+                            btn.className = "detach-badge"
+                            btn.dataset.detach = dual.brave.instanceId
+                            btn.dataset.detachHost = variant.host.instanceId
+                            btn.textContent = variant.label
+                            btn.title = variant.title
+                            return btn
+                        })
+                    }
+                    offerBtn(() => {
+                        const btn = document.createElement("button")
+                        btn.className = "detach-badge"
+                        btn.dataset.imajinSideCancel = dual.brave.instanceId
+                        btn.textContent = "やめる"
+                        return btn
+                    })
+                } else {
+                    for (const [label, host, other] of [["左", dual.leftHost, dual.rightHost], ["右", dual.rightHost, dual.leftHost]] as const) {
+                        const hasTarget = braveExchangeTargets(view, view.you, dual.brave.instanceId, host.instanceId).length > 0
+                            || imajinDualSwapHosts(view, view.you, dual.brave.instanceId) !== null
+                        offerBtn(() => {
+                            const btn = document.createElement("button")
+                            btn.className = "detach-badge exchange-badge"
+                            btn.dataset.exchangeSide = dual.brave.instanceId
+                            btn.dataset.exchangeFromHost = host.instanceId
+                            btn.textContent = label
+                            btn.disabled = !hasTarget
+                            btn.title = hasTarget
+                                ? `${master(host.cardId).name}側を交換する（${master(other.cardId).name}とは合体したまま）`
+                                : `${master(host.cardId).name}側の交換先がいない`
+                            return btn
+                        })
+                    }
+                    offerBtn(() => {
+                        const btn = document.createElement("button")
+                        btn.className = "detach-badge"
+                        btn.dataset.imajinSideCancel = dual.brave.instanceId
+                        btn.textContent = "やめる"
+                        return btn
+                    })
+                }
+            }
             rightEl.classList.add("imajin-host-right")
             groupEl.append(leftEl, rightEl)
             nextSpirits.push(groupEl)
@@ -431,14 +537,19 @@ export function fieldCardEl(
     el.dataset.cardId = inst.cardId
     el.dataset.side = isMine ? "mine" : "opp"
 
-    // 現在のフェーズで発動しているステップ効果があるか
+    // 現在のフェーズで発動しているステップ効果があるか。step:"each"（【呪縛】）は全ステップ、
+    // condition（soulCoreIn 等）はサーバーの発火判定と同じ stepConditionMet で見る（#1717）。
+    // selfWasRefreshedThisStep だけは判定材料（このステップで回復した個体）が配信されないので、
+    // 不成立と決めつけず従来どおり出す
     const hasActiveStepEffect = m.effects.some((e) => {
         if (e.kind !== "step") return false
-        if (e.step !== view.phase) return false
+        if (e.step !== view.phase && e.step !== "each") return false
         const isOwnerTurn = view.turnPlayer === ownerPid
         if (e.turn === "own" && !isOwnerTurn) return false
         if (e.turn === "opponent" && isOwnerTurn) return false
-        return effectActiveAtLevel(e.levels, level)
+        if (!effectActiveAtLevel(e.levels, level)) return false
+        if (e.condition === undefined || e.condition === "selfWasRefreshedThisStep") return true
+        return stepConditionMet(view, ownerPid, inst, e.condition, undefined)
     })
     if (hasActiveStepEffect) {
         el.classList.add("step-active")
@@ -446,6 +557,43 @@ export function fieldCardEl(
         badge.className = "step-active-badge"
         badge.textContent = "発動中"
         el.appendChild(badge)
+    }
+
+    // 【六天連鎖】は条件を満たして効いているときだけ「六天」と出す（#1717。封印はライフの
+    // ソウルコアで分かるので札は出さない）。効いているかは効果文から推し量らず、効果データの
+    // 条件を共有層の判定（checkAuraCondition / ownSymbolColorCount）で読む
+    const rokutenActive = m.effects.some((e) => {
+        if (!("keyword" in e) || e.keyword !== "rokutenRensha") return false
+        if ("levels" in e && !effectActiveAtLevel(e.levels, level)) return false
+        if ("condition" in e && e.condition !== undefined && typeof e.condition === "object" && "ownSymbolColorsAtLeast" in e.condition) {
+            return checkAuraCondition(view, ownerPid, e.condition, inst)
+        }
+        // 誘発型は action の if（count: "ownSymbolColors"）に条件が入る
+        const stack: unknown[] = ["action" in e ? e.action : undefined]
+        while (stack.length > 0) {
+            const a = stack.pop()
+            if (a === null || typeof a !== "object") continue
+            const o = a as Record<string, unknown>
+            const cond = o.cond as Record<string, unknown> | undefined
+            if (o.type === "if" && cond?.count === "ownSymbolColors" && typeof cond.atLeast === "number") {
+                return ownSymbolColorCount(view.players[ownerPid]) >= cond.atLeast
+            }
+            for (const v of Object.values(o)) {
+                if (Array.isArray(v)) stack.push(...v)
+                else if (v !== null && typeof v === "object") stack.push(v)
+            }
+        }
+        return false
+    })
+    if (rokutenActive) {
+        const wrap = document.createElement("div")
+        wrap.className = "state-badges"
+        const badge = document.createElement("div")
+        badge.className = "state-badge active"
+        badge.textContent = "六天"
+        badge.title = "【六天連鎖】の条件を満たしている"
+        wrap.appendChild(badge)
+        el.appendChild(wrap)
     }
 
     if (inst.asSpiritThisTurn) {
@@ -525,10 +673,13 @@ export function fieldCardEl(
             box.className = "brave-combined-box"
             for (const brave of braves) {
                 const row = document.createElement("div")
-                row.className = "brave-combined"
+                row.className = "brave-combined has-brave-art"
                 row.dataset.instanceId = brave.instanceId
                 row.dataset.cardId = brave.cardId
-                const braveName = master(brave.cardId).name
+                const braveMaster = master(brave.cardId)
+                row.style.setProperty("--c-main", `var(--c-${braveMaster.colors[0]})`)
+                row.style.setProperty("--c-sub", `var(--c-${braveMaster.colors[braveMaster.colors.length > 1 ? 1 : 0]})`)
+                const braveName = braveMaster.name
                 // はみ出す幅は40pxしかないので、名前は**縦書き**で出す（日本語はこの向きで読める）。
                 // 収まらない分は省略されるので、フル名は title 属性で見せる。
                 // レベルは出さない（合体中のブレイヴのレベルはホストのコア数で決まるので、
@@ -537,16 +688,14 @@ export function fieldCardEl(
                 nameEl.className = "brave-name"
                 nameEl.textContent = braveName
                 row.appendChild(nameEl)
-                // 絵があれば重ねる（見せ方は <html data-brave> で切り替える。読めなければ名前の帯のまま）
+                // 配置は画像ありの1つにそろえ、絵が読めなければ名前の板が見える（2026-12-22 利用者決定）
                 const artUrl = cardImageUrl(brave.cardId)
                 if (artUrl !== null) {
                     const art = document.createElement("img")
                     art.className = "brave-art"
                     art.alt = ""
                     art.src = artUrl
-                    art.onload = () => row.classList.add("has-brave-art")
                     art.onerror = () => art.remove()
-                    if (art.complete && art.naturalWidth > 0) row.classList.add("has-brave-art")
                     row.appendChild(art)
                 }
                 const slot = (inst.braveRefs ?? []).find((r) => r.instanceId === brave.instanceId)?.slot
@@ -578,6 +727,16 @@ export function fieldCardEl(
                         ex.textContent = "交換"
                         ex.title = "別のスピリットに合体させ直す（コアは動かない）"
                         offer(el, ex, (b) => row.appendChild(b), braveName)
+                    }
+                    // 異魔神ブレイヴの2体目合体（#1714）：空いた枠に入れる候補があるときだけ帯に「合体」を出す。
+                    // 候補は braveInstanceId を渡して空いた枠の条件に絞る（埋まった側だけ満たすホストを出さない）
+                    if (isImajinBrave(brave.cardId) && braveCombineCandidates(view, view.you, brave.cardId, { braveInstanceId: brave.instanceId }).length > 0) {
+                        const comb = document.createElement("button")
+                        comb.className = "detach-badge combine-badge"
+                        comb.dataset.combine = brave.instanceId
+                        comb.textContent = "合体"
+                        comb.title = "もう1体のスピリットにも合体する（空いた枠の条件を満たすスピリットを選ぶ）"
+                        offer(el, comb, (b) => row.appendChild(b), braveName)
                     }
                     const swapSlot = imajinSwapTargetSlot(view, view.you, brave.instanceId)
                     if (swapSlot !== null) {
@@ -1050,7 +1209,7 @@ export function fieldCardEl(
         // メインステップの任意合体（BRAVE.md §6.4）：スピリット状態のブレイヴにだけ「合体」を出す。
         // 候補の列挙は braveCombineCandidates に一本化する（サーバーの受理条件と同じ実装）
         if (myTurn && view.phase === "main" && !view.battle && master(inst.cardId).type === "brave") {
-            const candidates = braveCombineCandidates(view, view.you, inst.cardId)
+            const candidates = braveCombineCandidates(view, view.you, inst.cardId, { braveInstanceId: inst.instanceId })
             if (candidates.length > 0) {
                 const badge = document.createElement("button")
                 badge.className = "combine-badge"
@@ -1060,9 +1219,10 @@ export function fieldCardEl(
                 offer(el, badge, (b) => cardActions(el).appendChild(b))
             }
         }
-        // 任意合体モード中：合体先に選べるスピリットを強調する
+        // 任意合体・交換モード中：合体先・交換先に選べるスピリットを、ほかの対象選択と同じ
+        // 水色の枠（targetable）で強調する（2026-12-21 ユーザー指示）
         if (ui.combineBrave !== null && ui.combineBrave.candidateIds.includes(inst.instanceId)) {
-            el.classList.add("brave-dest", "clickable")
+            el.classList.add("brave-dest", "targetable", "clickable")
         }
         // 起動能力（フラッシュ中のバトル／自分のメインステップで任意発動）：バッジのクリックで発動。
         // 出す条件は共有層の activatableAbilities が一手に判定する（サーバーの受理条件と同じ実装）。

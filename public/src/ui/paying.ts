@@ -1,9 +1,11 @@
 // コスト支払いモードの状態と、残りコスト・軽減の計算
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
+import type { SummonMode } from "../../../shared/rules/summonModes"
 import type { CardData, Color, GameView, PaySource } from "../../../server/src/type"
 import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, cantSummonByCostDenial, currentSummonCost, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
 import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, handSizeOf, payAssistCandidates } from "../../../shared/rules"
 import { master } from "../renderer"
+import { oppReservePayAllowance } from "../../../shared/rules/oppReservePay"
 
 // 支払いに使える自分のフィールドのコア総数（スピリット/ネクサス上）。
 // 【神速】召喚のときは基礎ルールでリザーブのみのため、sokuPaySourceGrant が許可した対象だけ数える
@@ -113,7 +115,7 @@ export function payingStageFilled(paying: PayingState, stage: "cost" | "place"):
     const sumOf = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0)
     const costField = sumOf(paying.costAssigned ?? {})
     if (stage === "cost") {
-        return (paying.costReserve ?? 0) + costField + (paying.useSoulCore === true ? 1 : 0) + (paying.soulPayInstanceId !== undefined && paying.soulPayMode !== "maintain" ? 1 : 0)
+        return (paying.costReserve ?? 0) + costField + (paying.oppReserveCores ?? 0) + (paying.useSoulCore === true ? 1 : 0) + (paying.soulPayInstanceId !== undefined && paying.soulPayMode !== "maintain" ? 1 : 0)
     }
     return (paying.placeReserve ?? 0) + (sumOf(paying.assigned) - costField) + (paying.placeSoulCore === true ? 1 : 0) + (paying.soulPayInstanceId !== undefined && paying.soulPayMode === "maintain" ? 1 : 0)
 }
@@ -124,7 +126,10 @@ export function payingRemaining(view: GameView, paying: PayingState): number {
     // 2段の画面は、リザーブの取り分も画面の上で数えているので、段ごとの不足の合計で見る
     if (paying.step !== undefined) {
         const n = payingStageNeeds(view, paying)
-        return Math.max(n.cost - payingStageFilled(paying, "cost"), 0) + Math.max(n.place - payingStageFilled(paying, "place"), 0)
+        const stageShort = Math.max(n.cost - payingStageFilled(paying, "cost"), 0) + Math.max(n.place - payingStageFilled(paying, "place"), 0)
+        // ブロックの fieldCoreToTrash 分はリザーブで埋めても不足のまま（BS25-015）
+        const fieldShort = Math.max(0, (paying.forBlock?.fieldNeed ?? 0) - Object.values(paying.assigned).reduce((a, b) => a + b, 0) - (paying.soulPayInstanceId !== undefined ? 1 : 0))
+        return Math.max(stageShort, fieldShort)
     }
     const need = payingNeed(view, paying)
     const assignedTotal = Object.values(paying.assigned).reduce((a, b) => a + b, 0)
@@ -137,7 +142,8 @@ export function payingRemaining(view: GameView, paying: PayingState): number {
         : view.players[view.you].reserve - (soulInReserve ? 1 : 0)
     // フィールドの個体から[ソウルコア]を支払うとき（soulPayInstanceId）も1個ぶん支払い力に数える
     const soulFromField = paying.soulPayInstanceId !== undefined ? 1 : 0
-    return Math.max(need - reserve - assignedTotal - soulFromField, 0)
+    const fieldShort = Math.max(0, (paying.forBlock?.fieldNeed ?? 0) - assignedTotal - soulFromField)
+    return Math.max(need - reserve - assignedTotal - soulFromField - (paying.oppReserveCores ?? 0), fieldShort, 0)
 }
 
 // 支払いモード：コストをフィールドのコア／代替コストで賄うための一時状態
@@ -173,7 +179,7 @@ export interface PayingState {
     forBraveKeep?: { option: string; cardId: string; need: number }
     // 支払いの5つ目の起点：**ブロックの追加コスト**（制約 blockPayCost。26RDB01-X06）。
     // 起点はブロックするスピリット。block（instanceId＋paySources）を送る
-    forBlock?: { instanceId: string; need: number }
+    forBlock?: { instanceId: string; need: number; fieldNeed?: number } // need＝合計（blockPayCost＋fieldCoreToTrash）、fieldNeed＝うちフィールドのコアでしか払えない分（BS25-015）
     // 支払いの7つ目の起点：**アタックの追加コスト**（制約 attackPayToll。26RSD06-011）。起点はアタックするスピリット。attack（instanceId＋paySources）を送る
     forAttack?: { instanceId: string; need: number; targetSpiritInstanceId?: string }
     // 支払いの6つ目の起点：**【迷彩：N】のコスト**（PendingChoice.meisaiPay）。起点は指定しようとしている相手のスピリット。
@@ -216,6 +222,9 @@ export interface PayingState {
     exReductionTrashIndices?: number[]
     millDeckCount?: number // F12（BS33-019-1）：召喚時にデッキ上から破棄する枚数（0〜maxCount）
     useOptionalCost?: number // N1（BS36 五賢龍帝）：任意コスト変更（コスト5として召喚等）で選んだコスト値
+    reserveOnlySummon?: true // メインステップの神速・神速封印召喚（#1756）。フィールドのコアを選ばせない
+    mode?: SummonMode // 召喚の方式（#1756）
+    oppReserveCores?: number // kind:"summonPayFromOppReserve"（BS36-016-2）：相手リザーブの通常コアから召喚コストに充当する個数（①のみ。0＝使わない明示。省略だとサーバーが不足分を自動充当する）
 }
 
 // この支払いで使える代替コストの種類と上限。
@@ -335,6 +344,40 @@ export function payingShinsokuAssistCandidates(view: GameView, paying: PayingSta
 export function payingShinsokuAssistDiscount(view: GameView, paying: PayingState): number {
     const candidates = new Map(payingShinsokuAssistCandidates(view, paying).map((c) => [c.instanceId, c.discount]))
     return (paying.shinsokuAssistInstanceIds ?? []).reduce((sum, id) => sum + (candidates.get(id) ?? 0), 0)
+}
+
+
+// 相手リザーブから召喚コストに充当できる上限（BS36-016-2）。効果が無い／対象外の支払いでは0。
+// 【ソウル神速】は handUsageOptions と同じく対象外（コストが[ソウルコア]1個の形のため）
+export function payingOppReserveMax(view: GameView, paying: PayingState): number {
+    if (
+        paying.asMagic === true ||
+        paying.fromTrash === true ||
+        paying.forChoiceCardIndex !== undefined ||
+        paying.forMeisai !== undefined ||
+        paying.forBlock !== undefined ||
+        paying.forAttack !== undefined ||
+        paying.forBraveKeep !== undefined ||
+        paying.forDetachBraveInstanceId !== undefined ||
+        paying.forHandBurst === true ||
+        paying.forHandAbility !== undefined ||
+        paying.altSummonNexusInstanceIds !== undefined
+    ) return 0
+    const cardId = payingCardId(view, paying)
+    if (cardId === undefined) return 0
+    const card = master(cardId)
+    if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate") return 0
+    if (isSoulSokuSummon(view, view.you, cardId)) return 0
+    return Math.min(oppReservePayAllowance(view, view.you, card), payingStageNeeds(view, paying).cost)
+}
+
+// ブロックの fieldCoreToTrash 分（フィールドのコアでしか払えない分）を満たしているか。
+// リザーブ・リザーブの[ソウルコア]は数えず、場の割り当てと場の[ソウルコア]だけ数える
+export function payingBlockFieldSatisfied(paying: PayingState): boolean {
+    const fieldNeed = paying.forBlock?.fieldNeed ?? 0
+    if (fieldNeed <= 0) return true
+    const assignedTotal = Object.values(paying.assigned).reduce((a, b) => a + b, 0)
+    return assignedTotal + (paying.soulPayInstanceId !== undefined ? 1 : 0) >= fieldNeed
 }
 
 // F12（BS33-019-1）：召喚時にデッキ上から破棄できる最大枚数（対象外の支払いなら 0）

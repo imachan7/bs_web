@@ -220,7 +220,7 @@ console.log("=== F18b-2 BS28-X06：ヒット後、与えられたライフクラ
     const liger = putUltimate(s, "p1", LIGER, 2)
     const blocker = putUltimate(s, "p2", ULT8, 1)
     refreshLevelAsOverrides(s)
-    resolveAction(s, "p1", liger, { type: "timedEffect", content: [{ type: "grantTrigger", trigger: "onBattleWin", battleRole: "attacker", action: { type: "lifeCrush", count: 1 } }], duration: "battle", target: "self" } as never)
+    resolveAction(s, "p1", liger, { type: "timedEffect", content: [{ type: "grantTrigger", trigger: "onBattleWin", battleRole: "attacker", action: { type: "lifeCrush", dest: "reserve", count: 1 } }], duration: "battle", target: "self" } as never)
     assert(act(s, "p1", { type: "nextPhase"}) === null, "アタックステップへ")
     assert(act(s, "p1", { type: "attack", instanceId: liger.instanceId}) === null, "アタック")
     assert(declareBlock(s, "p2", blocker.instanceId) === null, "ブロック宣言")
@@ -272,7 +272,7 @@ console.log("=== F18b-5 BS28-X06：ほかのスピリットの効果でライフ
     liger.isRested = true
     const other = putSpirit(s, "p1", VANILLA, 1)
     refreshLevelAsOverrides(s)
-    resolveAction(s, "p1", other, { type: "lifeCrush", count: 1})
+    resolveAction(s, "p1", other, { type: "lifeCrush", dest: "reserve", count: 1})
     assert(s.players.p2.life === 4, "ほかのスピリットの効果でライフが1減る")
     assert(liger.isRested, "ほかのスピリットの効果では回復しない")
 }

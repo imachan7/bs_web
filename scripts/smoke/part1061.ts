@@ -219,7 +219,7 @@ for (const interactive of [true, false]) {
     const brave = combine(s, "p1", host, FESKINA)
     noop(s)
     const hand0 = s.players.p1.hand.length
-    const seq = { type: "sequence", actions: [{ type: "removeCores", side: "own", target: "self", to: "trash", count: 1 }, { type: "draw", count: 1 }] } as EffectAction
+    const seq = { type: "sequence", actions: [{ type: "removeCores", from: ["spirit"], side: "own", target: "self", to: "trash", count: 1 }, { type: "draw", count: 1 }] } as EffectAction
     resolveAction(s, "p1", host, seq)
     if (interactive) {
         assert(s.players.p1.hand.length === hand0 + 1, "対話：ドローまで解決してから分離の確認が出る")

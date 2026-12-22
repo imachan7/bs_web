@@ -104,7 +104,7 @@ console.log("=== キーワード【神速】【覚醒】【激突】をプール
         }
         s.players.p1.hand = [card.cardId]
         const before = s.players.p1.field.spirits.length
-        const error = act(s, "p1", { type: "summon", handIndex: 0, level })
+        const error = act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0, level })
         if (error !== null) {
             assert(false, `${card.cardId} ${card.name}：Lv${level}で神速召喚できる（${error}）`)
             continue

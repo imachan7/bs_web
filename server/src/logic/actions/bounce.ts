@@ -19,6 +19,7 @@ import { instBaseCost } from "../../../../shared/rules/level"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { lastMovedOf, recordMoved } from "../record"
 import { detachBraveByEffect, returnCombinedBraveToHand, returnCombinedBraveToDeckTop } from "../brave"
+import { affectableBraves, gateBraveTargets } from "../braveTargetGate"
 import { withBounceBraveCantRemain } from "../bounce"
 import { countedAmount } from "../counted"
 import { leaveField } from "../leaveField"
@@ -210,17 +211,35 @@ export function opponentBraveHosts(player: GameState["players"][PlayerId], hostK
     ]
 }
 
-// 相手の合体スピリットのブレイヴ1つを手札に戻す。ホストは場に残る（BS22-034 Lv2）。
-// 2つ以上いるときは戻す側の使用者が選ぶ。ブレイヴ個々の耐性は見ない（removeOneOfAnyType と同じ）
+// 相手の合体スピリット（hostKinds 指定時はアルティメットも含む）のブレイヴを手札に戻す。ホストは場に残る（BS22-034 Lv2・BS39-RV015）。
+// all:true はすべての合体ブレイヴを既存の returnCombinedBraveToHand で1つずつ戻す。2つ以上いるときの単体指定は戻す側の使用者が選ぶ
 function returnOpponentBrave(ctx: ActionCtx, action: HandReturn): void {
     const { state, owner, opp, self, sourceName, targetInstanceId } = ctx
     const oppPlayer = state.players[opp]
     const battlingIds = state.battle ? [state.battle.attackerInstanceId, state.battle.blockerInstanceId] : []
+    const scope = action.all ? "area" : "targeted"
     const pairs = opponentBraveHosts(oppPlayer, action.hostKinds)
         .filter((sp) => !action.battlingOnly || battlingIds.includes(sp.instanceId))
-        .flatMap((host) => bravesOf(oppPlayer, host).map((brave) => ({ host, brave })))
+        .flatMap((host) => affectableBraves(ctx, opp, host, "bounce", scope).map((brave) => ({ host, brave })))
     if (pairs.length === 0) {
         log(state, `${sourceName}：手札に戻せる相手のブレイヴがいなかった。`)
+        return
+    }
+    if (action.all) {
+        const moved: string[] = []
+        for (const { host, brave } of pairs) {
+            const passed = gateBraveTargets(ctx, opp, host, [brave], "bounce", scope, action)
+            if (passed === null) return
+            if (passed.length === 0) continue
+            const denied = bounceDenial(state, opp, brave, "hand")
+            if (denied) {
+                log(state, `${sourceName}：${getCard(brave.cardId).name}は${denied}ため手札に戻らなかった。`)
+                continue
+            }
+            returnCombinedBraveToHand(state, opp, host, brave)
+            moved.push(brave.cardId)
+        }
+        recordMoved(state, moved)
         return
     }
     let chosen = targetInstanceId !== undefined ? pairs.find((p) => p.brave.instanceId === targetInstanceId) : undefined
@@ -230,6 +249,13 @@ function returnOpponentBrave(ctx: ActionCtx, action: HandReturn): void {
             return
         }
         chosen = pairs[0]!
+    }
+    const passed = gateBraveTargets(ctx, opp, chosen.host, [chosen.brave], "bounce", scope, action)
+    if (passed === null || passed.length === 0) return
+    const denied = bounceDenial(state, opp, chosen.brave, "hand")
+    if (denied) {
+        log(state, `${sourceName}：${getCard(chosen.brave.cardId).name}は${denied}ため手札に戻らなかった。`)
+        return
     }
     returnCombinedBraveToHand(state, opp, chosen.host, chosen.brave)
     recordMoved(state, [chosen.brave.cardId])
@@ -281,6 +307,15 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             returnToHandNexusOrSpirit(ctx, action)
             return
         }
+        if (action.target === "opponentBrave") {
+            const bounceDenied = handGainDenial(state, { pid: opp, from: "field", cause: "effect", srcColors: ctx.srcColors })
+            if (bounceDenied) {
+                log(state, `${sourceName}：${bounceDenied}ため発動しなかった。`)
+                return
+            }
+            returnOpponentBrave(ctx, action)
+            return
+        }
         if (action.all) {
             returnAllTargetsToHand(ctx, { side: action.anySide ? "both" : "opponent", ...(action.filter ? { filter: action.filter } : {}) }, action)
             return
@@ -293,10 +328,6 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
         }
         if (action.costBudget !== undefined || action.budget !== undefined) {
             returnToHandByBudget(ctx, action)
-            return
-        }
-        if (action.target === "opponentBrave") {
-            returnOpponentBrave(ctx, action)
             return
         }
         if (action.target === "ownBrave") {
@@ -420,7 +451,7 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
                 candidates: pool.map((sp) => sp.instanceId),
                 count: resolvedCount,
                 // BSC24-030-2：戻すかどうかも相手が選ぶ（upTo で0体＝戻さない）
-                upTo: action.optionalByTarget === true,
+                upTo: action.upTo === true || action.optionalByTarget === true,
                 prompt: action.chooserIsTarget
                     ? `${sourceName}：手札に戻す自分のスピリットを選んでください${action.optionalByTarget ? "（戻さないこともできます）" : ""}`
                     : own ? `${sourceName}の手札戻し：手札に戻す自分のスピリットを選んでください` : `${sourceName}の手札戻し：対象を選んでください`,
@@ -630,7 +661,7 @@ function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn): void {
         ids = pickTargets(ctx, action, {
             candidates: [...spirits, ...nexuses].map((c) => c.instanceId),
             count,
-            upTo: false,
+            upTo: action.upTo === true,
             prompt: `${sourceName}：手札に戻す相手の${action.nexus === "also" ? "スピリット/ネクサス" : "ネクサス"}を選んでください`,
             verb: "手札に戻す",
         })
@@ -1089,8 +1120,9 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
         for (const id of passed) {
             const found = findSpiritAny(state, id)
             if (!found) continue
-            markBounce(state, found.pid, found.inst, position === "top" ? "deckTop" : "deckBottom", sourceName)
-            moved.push(found.inst.cardId)
+            if (markBounce(state, found.pid, found.inst, position === "top" ? "deckTop" : "deckBottom", sourceName)) {
+                moved.push(found.inst.cardId)
+            }
         }
         flushBounces(state, passed)
         recordMoved(state, moved)

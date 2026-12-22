@@ -121,26 +121,61 @@ function loadEntries(): EffectEntry[] {
     return entries
 }
 
+// --from <ファイルまたはディレクトリ> を指定したときは smoke を走らせず、渡された記録ファイルをすべて合わせて判定する
+// （CI で SMOKE_SHARD に分けた各組の COV_OUT 記録を合算してから基準と照らすため）
+function collectFromArgs(argv: string[]): string[] {
+    const inputs: string[] = []
+    for (let i = 0; i < argv.length; i++) {
+        if (argv[i] !== "--from") continue
+        const next = argv[i + 1]
+        if (!next || next.startsWith("--")) {
+            throw new Error("--from の後にファイルまたはディレクトリを指定してください")
+        }
+        inputs.push(next)
+        i++
+    }
+    if (inputs.length === 0) return []
+    const files: string[] = []
+    const walk = (p: string): void => {
+        if (!fs.existsSync(p)) throw new Error(`--from のパスが見つかりません: ${p}`)
+        const st = fs.statSync(p)
+        if (st.isDirectory()) {
+            for (const ent of fs.readdirSync(p, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+                walk(path.join(p, ent.name))
+            }
+        } else if (st.isFile()) {
+            files.push(p)
+        }
+    }
+    for (const p of inputs) walk(p)
+    if (files.length === 0) throw new Error(`--from の中に記録ファイルが1件もありません: ${inputs.join(", ")}`)
+    return files
+}
+
 function main(): void {
     const entries = loadEntries()
-    const work = fs.mkdtempSync(path.join(os.tmpdir(), "bsweb-cov-"))
-    const outFile = path.join(work, "records.txt")
+    const fromFiles = collectFromArgs(process.argv.slice(2))
+    const work = fromFiles.length === 0 ? fs.mkdtempSync(path.join(os.tmpdir(), "bsweb-cov-")) : null
+    const recordFiles = fromFiles.length > 0 ? fromFiles : [path.join(work!, "records.txt")]
 
     try {
-        try {
-            execFileSync("npx", ["tsx", "scripts/smoke.ts", "--quiet"], {
-                cwd: REPO,
-                env: { ...process.env, COV_OUT: outFile },
-                stdio: "pipe",
-            })
-        } catch (e) {
-            // CI はこの検査で smoke を兼ねるので、落ちた smoke の出力を捨てずに見せる
-            const err = e as { stdout?: Buffer; stderr?: Buffer }
-            process.stdout.write(err.stdout ?? "")
-            process.stderr.write(err.stderr ?? "")
-            throw e
+        if (fromFiles.length === 0) {
+            const outFile = recordFiles[0]!
+            try {
+                execFileSync("npx", ["tsx", "scripts/smoke.ts", "--quiet"], {
+                    cwd: REPO,
+                    env: { ...process.env, COV_OUT: outFile },
+                    stdio: "pipe",
+                })
+            } catch (e) {
+                // CI はこの検査で smoke を兼ねるので、落ちた smoke の出力を捨てずに見せる
+                const err = e as { stdout?: Buffer; stderr?: Buffer }
+                process.stdout.write(err.stdout ?? "")
+                process.stderr.write(err.stderr ?? "")
+                throw e
+            }
+            if (!fs.existsSync(outFile)) throw new Error("記録ファイルが出ていません（coverageRecorder が記録先を差せていない）")
         }
-        if (!fs.existsSync(outFile)) throw new Error("記録ファイルが出ていません（coverageRecorder が記録先を差せていない）")
 
         const firedEids = new Set<string>()
         const firedTypes = new Set<string>()
@@ -152,23 +187,25 @@ function main(): void {
         const instantiated = new Set<string>()
         const badKinds: string[] = []
         const tags = new Set<string>()
-        for (const line of fs.readFileSync(outFile, "utf-8").split("\n")) {
-            const [tag, a, b] = line.split("\t")
-            if (tag !== undefined) tags.add(tag)
-            if (tag === "act") {
-                if (a === "?" || a === undefined) {
-                    if (b !== undefined) directOnlyTypes.add(b)
-                } else {
+        for (const file of recordFiles) {
+            for (const line of fs.readFileSync(file, "utf-8").split("\n")) {
+                const [tag, a, b] = line.split("\t")
+                if (tag !== undefined) tags.add(tag)
+                if (tag === "act") {
+                    if (a === "?" || a === undefined) {
+                        if (b !== undefined) directOnlyTypes.add(b)
+                    } else {
+                        firedEids.add(a)
+                        if (b !== undefined) firedTypesFromCards.add(b)
+                    }
+                    if (b !== undefined) firedTypes.add(b)
+                } else if (tag === "cont" && a !== undefined && a !== "?") {
                     firedEids.add(a)
-                    if (b !== undefined) firedTypesFromCards.add(b)
+                } else if (tag === "inst" && a !== undefined) {
+                    instantiated.add(a)
+                } else if (tag === "bad") {
+                    badKinds.push(`noteCoverage に "${a}" と書いてあるが、渡された効果の kind は "${b}"`)
                 }
-                if (b !== undefined) firedTypes.add(b)
-            } else if (tag === "cont" && a !== undefined && a !== "?") {
-                firedEids.add(a)
-            } else if (tag === "inst" && a !== undefined) {
-                instantiated.add(a)
-            } else if (tag === "bad") {
-                badKinds.push(`noteCoverage に "${a}" と書いてあるが、渡された効果の kind は "${b}"`)
             }
         }
         if (badKinds.length > 0) throw new Error("計測点の kind が食い違っています:\n" + badKinds.join("\n"))
@@ -180,7 +217,7 @@ function main(): void {
 
         report(entries, firedEids, firedTypes, firedTypesFromCards, instantiated, directOnlyTypes)
     } finally {
-        fs.rmSync(work, { recursive: true, force: true })
+        if (work !== null) fs.rmSync(work, { recursive: true, force: true })
     }
 }
 

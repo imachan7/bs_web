@@ -13,7 +13,7 @@ import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, 
 import type { SummonedFrom } from "../types/cardInstance"
 import { battleBlockerIds } from "../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, withWaitingEvent } from "./GameState"
-import { effectiveBp, receivesBpPlus, effectSources, instColors, instTeams, isVirtualSource, instMatchesCostFilter, matchesCostFilter, spiritHasKeywordOrLabel, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
+import { effectiveBp, receivesBpPlus, effectSources, instColors, instFamilies, instTeams, isVirtualSource, instMatchesCostFilter, matchesCostFilter, spiritHasKeywordOrLabel, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
 import { effectActiveOnBoard, isNonContinuousEntry } from "../../../shared/rules/effectStop"
 import { findSpiritAny, requestActivationConfirm, resolveAction } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
@@ -59,6 +59,25 @@ function bindEventSubjectTeamPick(action: EffectAction, teams: string[]): Effect
         let changed = false
         const actions = action.actions.map((a) => {
             const bound = bindEventSubjectTeamPick(a, teams)
+            if (bound === undefined) return a
+            changed = true
+            return bound
+        })
+        return changed ? { ...action, actions } : undefined
+    }
+    return undefined
+}
+
+// pick の sameFamilyAsEventSubject をイベント主体の系統集合（family 配列）に置き換えた action を返す（BS38-RVX05-2）
+function bindEventSubjectFamilyPick(action: EffectAction, families: string[]): EffectAction | undefined {
+    if (action.type === "moveCards" && action.pick?.sameFamilyAsEventSubject) {
+        const { sameFamilyAsEventSubject: _s, ...pickRest } = action.pick
+        return { ...action, pick: { ...pickRest, family: families } }
+    }
+    if (action.type === "sequence") {
+        let changed = false
+        const actions = action.actions.map((a) => {
+            const bound = bindEventSubjectFamilyPick(a, families)
             if (bound === undefined) return a
             changed = true
             return bound
@@ -297,6 +316,8 @@ export function fireFieldEventTriggers(
         keyword?: Keyword
         // event: "ownKeywordResolved" 限定：その解決でスピリットが召喚されたか（summonedOnly が読む。#1567）
         keywordSummoned?: boolean
+        // event: "ownKeywordResolved" 限定：その解決で相手のライフが減ったか（lifeNotReduced が読む。BS37-X01）
+        keywordLifeReduced?: boolean
         // event: "ownKeywordResolved" 限定：その解決でオープンしたカードの cardId 一覧（召喚された札・トラッシュ／手札へ行った札。#1567）
         openedCardIds?: string[]
         // event: "ownKeywordResolved" 限定：その解決でトラッシュに置かれたカードの cardId 一覧（moveCards.onlyEventCard の候補に使う。#1567）
@@ -411,6 +432,7 @@ export function fireFieldEventTriggers(
             // 個体ごとの枠は集める時点で取る。名前スコープ・主体ごとの枠は resolve の直前に取る（同名の1体目が不発なら2体目が使える／2体同時誘発で片方を断っても戻せる）
             const onceKey = effect.oncePerTurnPerSubject && selfOverride !== undefined ? `${effect.id}@${selfOverride.inst.instanceId}` : effect.id
             if ((effect.oncePerTurn === true || effect.oncePerTurnPerSubject === true) && isOnceUsed(state, pid, inst, { id: onceKey, ...(effect.onceScope ? { onceScope: effect.onceScope } : {}) }, "triggeredUsedTurn")) continue
+            if (effect.oncePerGameByName === true && (state.players[pid].usedOncePerGameNames ?? []).includes(getCard(inst.cardId).name)) continue
             if (effect.maxPerTurn !== undefined && usedCountThisTurn(state, inst, effect.id) >= effect.maxPerTurn) continue
             // 【合体時】の色条件（X008）
             if (!combinedBraveColorsOk(state.players[pid], inst, effect.combinedBraveColors)) continue
@@ -781,6 +803,8 @@ export function fireFieldEventTriggers(
             if (effect.summonedBy !== undefined && eventInfo?.summonedBy !== effect.summonedBy) continue
             // その解決で召喚したときのみ（BS36-X05「【増食】でスピリットを召喚したとき」。#1567）
             if (effect.summonedOnly && eventInfo?.keywordSummoned !== true) continue
+            // その解決で相手のライフが減らなかったときのみ（BS37-X01「自分の【砲撃】で相手のライフが減らなかったとき」）
+            if (effect.lifeNotReduced && eventInfo?.keywordLifeReduced === true) continue
             if (effect.byOpponentVanishOnly && eventInfo?.vanishedByOpponent !== true) continue
             if (effect.byKagemushaEffect && eventInfo?.byKagemushaEffect !== true) continue
             if (effect.fromHandOnly && eventInfo?.fromHand !== true) continue
@@ -852,7 +876,10 @@ export function fireFieldEventTriggers(
             const actionAfterLower = lowerBound ?? effect.action
             const subjectTeams = selfOverride !== undefined ? instTeams(state, selfOverride.pid, selfOverride.inst) : []
             const teamBound = bindEventSubjectTeamPick(actionAfterLower, subjectTeams)
-            const boundEffect = teamBound !== undefined || lowerBound !== undefined ? { ...effect, action: teamBound ?? actionAfterLower } : effect
+            const actionAfterTeam = teamBound ?? actionAfterLower
+            const subjectFamilies = eventInfo?.families ?? (selfOverride !== undefined ? instFamilies(selfOverride.inst) : [])
+            const familyBound = bindEventSubjectFamilyPick(actionAfterTeam, subjectFamilies)
+            const boundEffect = familyBound !== undefined || teamBound !== undefined || lowerBound !== undefined ? { ...effect, action: familyBound ?? actionAfterTeam } : effect
             firing.push({ inst, effect: bindEntry(boundEffect, inst), repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
         }
     }
@@ -926,11 +953,22 @@ export function fireFieldEventTriggers(
         | { extra?: undefined; inst: CardInstance; effect: Extract<EffectDef, { kind: "fieldEvent" }>; groupOnce?: string }
         | { extra: FieldEventExtraItem }
     const extras = extraItems ?? []
+    // 「ゲーム中に1回」（oncePerGameByName）の枠は、解決に入れるこの入口1か所で取る。
+    // 使用済みの同名は入れない（同名2体が同時に集まっても2体目は入らない）。
+    // 不発・発動確認の断り・後で飛ばされても戻さない（triggered の entryFrame が
+    // フレームを作る時点で記録するのと同じ扱い。SD36-X02）
     const pool: PoolItem[] = [
         ...extras.filter((e) => e.first === true).map((extra) => ({ extra })),
         ...queue,
         ...extras.filter((e) => e.first !== true).map((extra) => ({ extra })),
-    ]
+    ].filter((e: PoolItem) => {
+        if (e.extra !== undefined || e.effect.oncePerGameByName !== true) return true
+        const name = getCard(e.inst.cardId).name
+        const names = state.players[pid].usedOncePerGameNames ?? []
+        if (names.includes(name)) return false
+        state.players[pid].usedOncePerGameNames = [...names, name]
+        return true
+    })
 
     // 「〜が破壊されたとき」は、同じ列の「フィールドに残る」が先に解決して破壊が無かったことになれば発揮しない
     // （RESUME_STACK.md §7 ①。破壊されたカード自身の『破壊時』と同じガード）。消滅待機から始まる発火は vanishEvent 側で見る
@@ -1214,6 +1252,13 @@ export function notifyHandGained(
             })
         }
     }
+}
+
+// お互いの効果によって自分の手札が破棄されたとき（BS38-065）。
+// 破棄の経路（drawDiscard／moveCards の dest:"trash"／起動コスト／強奪 等）から呼ぶ。手札の使用・召喚・配置等は含まない
+export function notifyHandDiscardedByEffect(state: GameState, pid: PlayerId, count = 1): void {
+    if (count < 1 || state.winner) return
+    fireFieldEventTriggers(state, pid, "ownHandDiscardedByEffect", undefined, undefined, undefined, count)
 }
 
 // 手札からカードが離れたプレイヤー(pid)の相手側フィールドから発火する内部関数（BS39-X06 Lv3）。

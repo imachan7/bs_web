@@ -52,7 +52,7 @@ console.log("=== BS03-033 ビートプリースト：起動能力で手札の殻
     // 起動後はp1→p2へ優先権が移るため、p2がパスして再びp1に戻す
     act(s, "p2", { type: "pass" })
     assert(
-        validateSummon(s, "p1", handIndex) === null,
+        validateSummon(s, "p1", handIndex, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, { kind: "soku" }) === null,
         "神速扱いによりフラッシュタイミングで手札から召喚できる",
     )
 }
