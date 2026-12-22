@@ -483,17 +483,28 @@ export type EffectDefContinuous =
           amount: number
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
-    | {
-          // §4.2 C：そのキーワード（【増食】等）の revealOpen の枚数に delta を足す。
+    | ({
+          // §4.2 C：そのキーワード（【増食】等）の revealOpen の枚数を変える。
+          // 「+N枚する」（mode: "add"、delta を足す）と「N枚にする」（mode: "set"、
+          // count へ置き換える。体数分積み上がらない）は判別共用体で書き分ける（#1749）。
           // keyword は対象のキーワードであって保持ラベルではない（hasKeyword 等から除外）。
           // どのキーワードの解決中かは revealOpen.keyword で運ぶ。読み手は keywordReveal.ts
           id: string
           kind: "keywordRevealCount"
           levels: number[] | null
           keyword: Keyword
-          delta: number
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // entryActive の横断読み
-      }
+      } & (
+          | {
+                mode: "add"
+                delta: number
+            }
+          | {
+                mode: "set"
+                count: number
+            }
+      ))
     | {
           // §4.2 E：そのキーワードの「残りを破棄する」（moveCards from:"revealed" count:"all"
           // dest:"trash" keyword 付き）を、pick に合うカードだけ dest へ置き換える。
@@ -995,8 +1006,9 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "funsaiBonus" // 持ち主のスピリットの【粉砕】の破棄枚数
+          kind: "funsaiBonus" // 【粉砕】の破棄枚数への加算。scope は必須（省略＝全体、と読むと「このスピリットの【粉砕】」が他にも乗る。#1751）
           levels: number[] | null
+          scope: "self" | "ownAll" // self＝発生源自身の【粉砕】だけ／ownAll＝持ち主のスピリットすべての【粉砕】
           amount?: number // amountPerSymbolColor / amountPerBurstCount指定時は無視される
           amountPerSymbolColor?: Color
           amountPerBurstCount?: true // 自分と相手のバースト1つにつき+1（合計0〜2）

@@ -86,7 +86,27 @@ export function imajinSwapTargetSlot(board: Board, pid: PlayerId, braveInstanceI
 }
 
 export function canSwapImajinSlot(board: Board, pid: PlayerId, braveInstanceId: string): boolean {
-    return imajinSwapTargetSlot(board, pid, braveInstanceId) !== null
+    return imajinSwapTargetSlot(board, pid, braveInstanceId) !== null || imajinDualSwapHosts(board, pid, braveInstanceId) !== null
+}
+
+// 2体合体中の左右入れ替え（2026-12-21 ユーザー指定：スマホで左を押して交換を選んだとき、
+// 交換先に右ホストも出して右と左を交換できるようにする）。両ホストが反対側の枠の合体条件を
+// 満たし、合体・分離を禁じる効果がどちらにもかかっていなければ { left, right } を返す
+export function imajinDualSwapHosts(board: Board, pid: PlayerId, braveInstanceId: string): { left: CardInstance; right: CardInstance } | null {
+    const player = board.players[pid]
+    const brave = player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
+    if (!brave || !isImajinBrave(brave.cardId)) return null
+    const hosts = battlers(player).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
+    if (hosts.length !== 2) return null
+    const left = hosts.find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId && r.slot === "left"))
+    const right = hosts.find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId && r.slot === "right"))
+    if (!left || !right || left.instanceId === right.instanceId) return null
+    for (const host of [left, right]) {
+        if (activeConstraints(board, pid, host).some((c) => c.type === "cantSeparate" || c.type === "cantCombine")) return null
+    }
+    if (matchingImajinSlots(board, pid, left, brave.cardId, ["right"], true).length === 0) return null
+    if (matchingImajinSlots(board, pid, right, brave.cardId, ["left"], true).length === 0) return null
+    return { left, right }
 }
 
 // 異魔神ブレイヴに合体しているホストの「もう片方の枠」に合体しているホストを返す（2体合体していなければ null）。

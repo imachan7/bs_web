@@ -3480,6 +3480,7 @@
    {
     "id": "BS15-048-e2",
     "kind": "funsaiBonus",
+    "scope": "ownAll",
     "levels": null,
     "amount": 1,
     "lentOnly": true
@@ -5086,6 +5087,7 @@
    {
     "id": "BS15-071-e1",
     "kind": "funsaiBonus",
+    "scope": "ownAll",
     "levels": [
      1,
      2

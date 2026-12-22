@@ -4914,7 +4914,6 @@
         "id": "BS09-073-e2",
         "kind": "battleBpAsLevel",
         "levels": null,
-        "fromLevel": 1,
         "useLevel": 2,
         "side": "both",
         "lentOnly": true

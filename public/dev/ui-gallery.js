@@ -106,6 +106,44 @@ const SCENES = [
   { id: "lampRes", name: "7b 効果配置でリザーブが残っている（＋で置く数が増える）", board: lampResBoard, run: async (c) => { await lampToPay(c); await press(c.A, "＋", 500) } },
   { id: "lampOpen", name: "8 自分のカードをオープン中", board: lampBoard, run: lampToOpen },
   {
+    id: "orderOpen", name: "8b オープンしたカードを戻す順番選択（セカンドサイト）",
+    board: () => ({ me: base({ reserve: 6, hand: ["BS06-107", GRIP], deck: ["BS01-030", "SD06-001", "BS17-010", "BS17-019", GRIP, GRIP], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
+      await press(c.A, "メイン効果を使う")
+      await pressOpt(c.A, "この支払いで確定")
+      await waitSel(c.A, "#choice-options button[data-order-index], #choice-options button[data-card-index]")
+      await sleep(1200)
+    },
+  },
+  {
+    id: "orderOpenPicked", name: "8c 戻す順番選択で2枚に順番を振った状態",
+    board: () => ({ me: base({ reserve: 6, hand: ["BS06-107", GRIP], deck: ["BS01-030", "SD06-001", "BS17-010", "BS17-019", GRIP, GRIP], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
+      await press(c.A, "メイン効果を使う")
+      await pressOpt(c.A, "この支払いで確定")
+      await waitSel(c.A, "#choice-options button[data-order-index]")
+      const btns = [...c.A.querySelectorAll("#choice-options button[data-order-index]")]
+      btns[1]?.click(); await sleep(500)
+      const btns2 = [...c.A.querySelectorAll("#choice-options button[data-order-index]")]
+      ;(btns2.find((b) => !b.classList.contains("order-picked")) || btns2[0])?.click()
+      await sleep(800)
+    },
+  },
+  {
+    id: "orderConfirm", name: "8d 戻す順番を全部振って決定した後",
+    board: () => ({ me: base({ reserve: 6, hand: ["BS06-107", GRIP], deck: ["BS01-030", "SD06-001", "BS17-010", "BS17-019", GRIP, GRIP], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
+      await press(c.A, "メイン効果を使う")
+      await pressOpt(c.A, "この支払いで確定")
+      await waitSel(c.A, "#choice-options button[data-order-index]")
+      for (const i of [2, 0, 1]) { [...c.A.querySelectorAll("#choice-options button[data-order-index]")][i]?.click(); await sleep(400) }
+      await press(c.A, "決定（この順番で戻す）", 2000)
+    },
+  },
+  {
     id: "oppOpen", name: "9 相手のカードをオープン中", turn: "opp",
     board: () => ({ me: base(), opp: base({ reserve: 3, hand: [LAMP], deck: [NEXUS, GRIP, GRIP, GRIP], field: { spirits: spirits(2, 0, 3), nexuses: [] } }) }),
     run: async (c) => { // B が打つ。B はスマホ幅なので手札を押して欄のボタン
@@ -220,6 +258,40 @@ const SCENES = [
       await play(c, "BS16-001", "召喚")
       await pressOpt(c.A, "召喚")
       await waitSel(c.A, "#opp-spirits .card.targetable")
+    },
+  },
+  // 試作：対象選択中に相手ネクサスをタップ（スマホのタップで合成される mouseover まで再現）
+  {
+    id: "targetDetailTap", name: "12c 対象選択中に相手ネクサスをタップ",
+    board: () => ({ me: base({ burst: BURST, hand: ["BS16-001", GRIP] }), opp: base({ field: { spirits: [{ cardId: "BS02-010", cores: 1 }, ...spirits(5)], nexuses: [{ cardId: NEXUS, cores: 0 }] } }) }),
+    run: async (c) => {
+      await play(c, "BS16-001", "召喚")
+      await pressOpt(c.A, "召喚")
+      await waitSel(c.A, "#opp-spirits .card.targetable")
+      const nx = c.A.querySelector("#opp-nexuses .card")
+      const W = c.A.defaultView
+      nx.dispatchEvent(new W.PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }))
+      nx.dispatchEvent(new W.MouseEvent("mouseover", { bubbles: true }))
+      nx.dispatchEvent(new W.PointerEvent("pointerup", { bubbles: true, pointerType: "touch" }))
+      if (W.innerWidth <= 768) nx.click() // PC はホバー表示のまま撮る
+      await sleep(900)
+    },
+  },
+  // 試作：対象選択中に候補スピリットを長押し（詳細だけ見て選択は決まらない）
+  {
+    id: "targetDetailLong", name: "12d 対象選択中に候補を長押し",
+    board: () => ({ me: base({ burst: BURST, hand: ["BS16-001", GRIP] }), opp: base({ field: { spirits: [{ cardId: "BS02-010", cores: 1 }, ...spirits(5)], nexuses: [{ cardId: NEXUS, cores: 0 }] } }) }),
+    run: async (c) => {
+      await play(c, "BS16-001", "召喚")
+      await pressOpt(c.A, "召喚")
+      await waitSel(c.A, "#opp-spirits .card.targetable")
+      const card = c.A.querySelector('#opp-spirits .card[data-card-id="BS02-010"]')
+      const W = c.A.defaultView
+      card.dispatchEvent(new W.PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }))
+      await sleep(800)
+      card.dispatchEvent(new W.PointerEvent("pointerup", { bubbles: true, pointerType: "touch" }))
+      card.click()
+      await sleep(900)
     },
   },
   // スピリットがいっぱいで縦スクロールのとき、見えない段のスピリットがアタックしたら、そこまでスクロールして見せる
@@ -3408,15 +3480,16 @@ const SCENES = [
         return `cost重=${cOv}${costState} lv重=${lOv} bp重=${bOv}`
       }
       if (opts.dual) {
-        await waitSel(c.A, "#my-spirits .imajin-group .imajin-bridge > .brave-combined")
+        const zone = opts.zone || "#my-spirits"
+        await waitSel(c.A, `${zone} .imajin-group .imajin-bridge > .brave-combined`)
         if (!opts.barOnly) {
           for (let t = 0; t < 3000; t += 150) {
-            const row = c.A.querySelector("#my-spirits .imajin-group .imajin-bridge > .brave-combined")
+            const row = c.A.querySelector(`${zone} .imajin-group .imajin-bridge > .brave-combined`)
             if (row?.classList.contains("has-brave-art")) break
             await sleep(150)
           }
         }
-        const groups = [...c.A.querySelectorAll("#my-spirits .imajin-group")]
+        const groups = [...c.A.querySelectorAll(`${zone} .imajin-group`)]
         if (groups.length !== 1) throw new Error(`まとまりが1つではない: ${groups.length}`)
         const g = groups[0]
         const left = g.querySelector(":scope > .card.imajin-host-left")
@@ -3427,7 +3500,7 @@ const SCENES = [
         const rr = right.getBoundingClientRect()
         const br = bridge.getBoundingClientRect()
         const gr = g.getBoundingClientRect()
-        const zr = c.A.querySelector("#my-spirits").getBoundingClientRect()
+        const zr = c.A.querySelector(zone).getBoundingClientRect()
         // 疲労すると中心で90度回って top は下がるため、中心の高さで揃いを比べる
         const leftMidY = (lr.top + lr.bottom) / 2
         const rightMidY = (rr.top + rr.bottom) / 2
@@ -3438,13 +3511,24 @@ const SCENES = [
         if (Math.abs(bridgeX - seamX) > 3) throw new Error(`ブレイヴが2体の境目にない: ${Math.round(bridgeX)} vs ${Math.round(seamX)}`)
         if (gr.width > zr.width + 1) throw new Error(`まとまりが欄の幅を超えている: ${Math.round(gr.width)} > ${Math.round(zr.width)}`)
         const bridgeDeg = netAngle(bridge)
-        if (bridgeDeg !== 0) throw new Error(`境目異魔神が傾いている: ${bridgeDeg}°`)
+        const wantDeg = opts.zone ? 180 : 0 // 相手側はカードごと180度回るので橋も逆向きが正しい
+        if (bridgeDeg !== wantDeg) throw new Error(`境目異魔神が傾いている: ${bridgeDeg}°`)
         const hostArtCount = [...left.querySelectorAll(".brave-art"), ...right.querySelectorAll(".brave-art")].filter((el) => !el.closest(".imajin-bridge")).length
         const labelCount = g.querySelectorAll(".imajin-slot-label").length
-        const detachCount = g.querySelectorAll("[data-detach]").length
+        const detachCount = g.querySelectorAll("[data-imajin-side-mode][data-imajin-side-kind=\"detach\"]").length
         if (hostArtCount > 0) throw new Error(`両合体なのにホスト側に .brave-art が出ている: ${hostArtCount}`)
         if (labelCount > 0) throw new Error(`両合体なのに枠ラベルが出ている: ${labelCount}`)
-        if (detachCount > 0) throw new Error(`両合体なのに分離ボタンが出ている: ${detachCount}`)
+        if (!opts.zone && detachCount !== 1) throw new Error(`両合体の分離ボタンは橋に1つのはず: ${detachCount}`)
+        for (const [hostName, hr] of [["左", lr], ["右", rr]]) {
+          const ox = Math.max(br.left, hr.left) + Math.min(br.right, hr.right) - Math.max(br.left, hr.left)
+          const px = (Math.max(br.left, hr.left) + Math.min(br.right, hr.right)) / 2
+          const py = (Math.max(br.top, hr.top) + Math.min(br.bottom, hr.bottom)) / 2
+          if (ox > 4) {
+            const hit = c.A.elementFromPoint(px, py)
+            const inFront = !!(hit && (hit === bridge || bridge.contains(hit) || hit.closest(".imajin-bridge")))
+            if (!inFront) throw new Error(`橋が${hostName}ホストの絵に隠れている (hit=${hit?.className})`)
+          }
+        }
         const hasArt = bridge.classList.contains("has-brave-art")
         if (!opts.barOnly && !hasArt) throw new Error("画像ありなのに境目ブレイヴに絵が乗っていない")
         // 境目の異魔神を押して説明（#effect-tooltip）が出ることを確認して閉じる
@@ -3455,10 +3539,10 @@ const SCENES = [
         if (!tipShown) throw new Error("境目異魔神を押しても説明が出ない")
         tip.click()
         await sleep(150)
-        const plainCard = c.A.querySelector("#my-spirits > .card")
+        const plainCard = c.A.querySelector(`${zone} > .card`)
         const hDiff = plainCard ? Math.abs(gr.height - plainCard.getBoundingClientRect().height) : 0
         const upPx = Math.round(Math.min(lr.top, rr.top) - br.top)
-        const standingCard = c.A.querySelector("#my-spirits .card:not(.rested)")
+        const standingCard = c.A.querySelector(`${zone} .card:not(.rested)`)
         const cardTop = standingCard ? standingCard.getBoundingClientRect().top.toFixed(1) : "-"
         c.notes.push(`${label}: cardTop=${cardTop}px まとまり幅=${Math.round(gr.width)}px(欄${Math.round(zr.width)}px) 境目絵=${Math.round(br.width)}x${Math.round(br.height)}px 上出し=${upPx}px 角=${bridgeDeg}° 左(${checkCover(left, br, bridge)}) 右(${checkCover(right, br, bridge)}) 行高=${Math.round(zr.height)}px 高さ差=${Math.round(hDiff)}px`)
         return
@@ -3551,6 +3635,20 @@ const SCENES = [
       }),
       opp: base(),
     })
+    const bothOppBoard = () => ({
+      debugCards: [imajinCard],
+      me: base(),
+      opp: base({
+        field: {
+          spirits: [
+            { cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "left", sharedKey: "imajin1" }] },
+            { cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "right", sharedKey: "imajin1" }] },
+            ...spirits(2),
+          ],
+          nexuses: [],
+        },
+      }),
+    })
     return [
       { id: "imajinRight", name: "30b 異魔神ブレイヴ（右に1体・画像あり）", board: rightBoard, run: (c) => inspectImajin(c, "右1体(絵)") },
       { id: "imajinLeft", name: "30c 異魔神ブレイヴ（左に1体・画像あり）", board: leftBoard, run: (c) => inspectImajin(c, "左1体(絵)") },
@@ -3561,6 +3659,49 @@ const SCENES = [
       { id: "imajinLeftRested", name: "30h 異魔神ブレイヴ（左に1体・疲労・画像あり）", board: leftRestedBoard, run: (c) => inspectImajin(c, "左1体疲労(絵)") },
       { id: "imajinBothRested", name: "30i 異魔神ブレイヴ（左右に2体・左だけ疲労・画像あり）", board: bothRestedBoard, run: (c) => inspectImajin(c, "左右2体片疲労(絵)", { dual: true }) },
       { id: "imajinBothRested2", name: "30j 異魔神ブレイヴ（左右に2体・両方疲労・画像あり）", board: bothRested2Board, run: (c) => inspectImajin(c, "左右2体両疲労(絵)", { dual: true }) },
+      { id: "imajinBothOpp", name: "30k 異魔神ブレイヴ（相手側・左右に2体・画像あり）", board: bothOppBoard, run: (c) => inspectImajin(c, "相手左右2体(絵)", { dual: true, zone: "#opp-spirits" }) },
+      {
+        id: "imajinExchangeHighlight", name: "30l 異魔神ブレイヴ（交換先候補に水色の枠・画像あり）",
+        board: () => ({
+          debugCards: [imajinCard],
+          me: base({
+            field: {
+              spirits: [
+                { cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "left", sharedKey: "imajin1" }] },
+                { cardId: GRIP, cores: 3, braves: [{ cardId: "BS30-058", slot: "right", sharedKey: "imajin1" }] },
+                { cardId: GRIP, cores: 3 },
+                ...spirits(1),
+              ],
+              nexuses: [],
+            },
+          }),
+          opp: base(),
+        }),
+        run: async (c) => {
+          await waitSel(c.A, "#my-spirits .imajin-group")
+          if (isMobile(c)) {
+            await clickSel(c.A, "#my-spirits .imajin-host-left")
+            await press(c.A, "交換")
+          } else {
+            const exchangeBtn = c.A.querySelector("[data-imajin-side-mode][data-imajin-side-kind=\"exchange\"]")
+            if (!exchangeBtn) throw new Error("PCの交換ボタンが見つからない")
+            exchangeBtn.click()
+            await sleep(400)
+            const leftBtn = c.A.querySelector("[data-exchange-side]")
+            if (!leftBtn) throw new Error("PCの左右選択ボタンが見つからない")
+            leftBtn.click()
+            await sleep(400)
+          }
+          const candidates = [...c.A.querySelectorAll("#my-spirits .card.brave-dest")]
+          if (candidates.length === 0) throw new Error("交換先候補（brave-dest）がいない")
+          for (const el of candidates) {
+            if (!el.classList.contains("targetable")) throw new Error(`交換先候補に水色の枠（targetable）が無い: ${el.className}`)
+            const outline = c.A.defaultView.getComputedStyle(el).outlineColor
+            if (!outline.includes("34, 211, 238") && !outline.includes("79, 216, 255")) throw new Error(`交換先候補の枠が水色でない: ${outline}`)
+          }
+          c.notes.push(`交換先候補の水色枠 (${isMobile(c) ? "スマホ" : "PC"}): 候補${candidates.length}体に targetable OK`)
+        },
+      },
     ]
   })(),
   // 【アクセル】メインステップで召喚とアクセルの両方ができるとき、カードを押すと両方選べる（PC 確認欄／スマホ下ドック >= 44px）
