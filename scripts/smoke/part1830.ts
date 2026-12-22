@@ -68,7 +68,7 @@ function drain(s: GameState): void {
     let guard = 0
     while (s.pendingChoice && guard++ < 30) {
         const pc = s.pendingChoice
-        if (pc.options && pc.options.length > 0) handleAction(s, pc.pid, { type: "resolveChoice", option: pc.options[0] })
+        if (pc.options && pc.options.length > 0) handleAction(s, pc.pid, { type: "resolveChoice", option: pc.options[0]! })
         else if (pc.candidates.length > 0) handleAction(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0]! })
         else handleAction(s, pc.pid, { type: "resolveChoice" })
     }
@@ -89,7 +89,7 @@ console.log("=== 1. 030 アタック時モード選択＋モスラアタック�
         const pc = s.pendingChoice
         const opt = pc.options?.find((o) => o.includes("3体"))
         if (opt) handleAction(s, pc.pid, { type: "resolveChoice", option: opt })
-        else if (pc.options?.length) handleAction(s, pc.pid, { type: "resolveChoice", option: pc.options[0] })
+        else if (pc.options?.length) handleAction(s, pc.pid, { type: "resolveChoice", option: pc.options[0]! })
         else if (pc.candidates.length) handleAction(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0]! })
         else handleAction(s, pc.pid, { type: "resolveChoice" })
     }
