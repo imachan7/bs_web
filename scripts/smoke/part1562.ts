@@ -114,7 +114,7 @@ function mountainGame(seed: string, withTarget: boolean): { s: GameState; nexus:
 console.log("=== 4. 共有範囲外の起動 pay は validate で落ちる形（activatedPayUnsupportedReason） ===")
 {
     assert(
-        activatedPayUnsupportedReason({ type: "pay", cost: { type: "exhaust", target: "self" }, then: { type: "lifeCrush", count: 1 } } as never) !== null,
+        activatedPayUnsupportedReason({ type: "pay", cost: { type: "exhaust", target: "self" }, then: { type: "lifeCrush", dest: "reserve", count: 1 } } as never) !== null,
         "then が範囲外 type なら理由が返る",
     )
     assert(

@@ -99,7 +99,7 @@ for (const include of [false, true]) {
     moveSoulCore(s.players.p2, { zone: "instance", instanceId: carrier.instanceId }) // 合計3（通常2＋ソウル1）
     const trashBefore = s.players.p2.trashCores
 
-    resolveAction(s, "p1", null, { type: "removeCores", side: "opponent", count: 2, to: "trash" })
+    resolveAction(s, "p1", null, { type: "removeCores", from: ["spirit"], side: "opponent", count: 2, to: "trash" })
     const pending = s.pendingChoice
     assert(
         pending !== null && pending.pid === "p2" && (pending.options ?? []).some((o) => o.includes("[ソウルコア]")),

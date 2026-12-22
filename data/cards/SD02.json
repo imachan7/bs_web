@@ -1265,6 +1265,7 @@
         ],
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "to": "trash",
           "targets": 1,
           "filter": {

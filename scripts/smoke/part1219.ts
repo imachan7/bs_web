@@ -76,7 +76,7 @@ CARD_DB.set(TEST_ULT_HIT_CRUSH, {
             trigger: "onAttack",
             levels: [3],
             optional: false,
-            action: { type: "uTrigger", count: 1, hit: [{ type: "lifeCrush", count: 1 }] },
+            action: { type: "uTrigger", count: 1, hit: [{ type: "lifeCrush", dest: "reserve", count: 1 }] },
         },
     ],
 })
@@ -188,7 +188,7 @@ console.log("=== 2. BS26-018-2: Lv2殻武人テンドウで殻人スピリット
     // 動かない盤面: Lv1 のときは取り除かれる
     const s2 = game("018-2-ng")
     const tendoLv1 = put(s2, "p1", C_018, 1) // Lv1
-    resolveAction(s2, "p2", null, { type: "removeCores", count: 1, target: "all", filter: { kinds: ["spirit", "ultimate"] } })
+    resolveAction(s2, "p2", null, { type: "removeCores", from: ["field"], count: 1, target: "all", filter: { kinds: ["spirit", "ultimate"] } })
     assert(!s2.players.p1.field.spirits.includes(tendoLv1), "Lv1テンドウはコアを取り除かれて消滅する")
 }
 

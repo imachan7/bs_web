@@ -10,7 +10,7 @@ import { cardSetDir } from "../public/src/cardArt"
 
 const BASE_URL = "https://storage.googleapis.com/bs-web-card-images/md"
 const MISSING_LIST_PATH = path.resolve(__dirname, "../data/card-images-missing.json")
-const CONCURRENCY = 8
+const CONCURRENCY = 32
 const TIMEOUT_MS = 10_000
 const MAX_RETRIES = 2
 
@@ -67,6 +67,7 @@ async function headImage(url: string): Promise<CheckOutcome> {
 }
 
 async function main(): Promise<void> {
+    const startedAt = Date.now()
     const cards = loadAllCards()
     const excludedMap = loadMissingList()
     const missing: { cardId: string; name: string; url: string }[] = []
@@ -104,8 +105,9 @@ async function main(): Promise<void> {
     const workers = Array.from({ length: Math.min(CONCURRENCY, cards.length) }, () => worker())
     await Promise.all(workers)
 
+    const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1)
     console.log(
-        `カード画像検査: 全 ${cards.length} 枚（配信済み ${okCount} / 既知除外 ${excludedCount} / 抜け ${missing.length} / 除外表に不要 ${staleExcluded.length} / 通信エラー ${networkErrors.length}）`,
+        `カード画像検査: 全 ${cards.length} 枚（配信済み ${okCount} / 既知除外 ${excludedCount} / 抜け ${missing.length} / 除外表に不要 ${staleExcluded.length} / 通信エラー ${networkErrors.length} / ${elapsedSec}秒）`,
     )
 
     if (missing.length > 0) {

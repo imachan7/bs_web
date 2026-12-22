@@ -168,7 +168,7 @@ console.log("=== 7. 089-1 動かない場面（相手のメインステップに
     s.turnPlayer = "p2"
     s.phase = "main"
     const handBefore = s.players.p1.hand.length
-    resolveAction(s, "p2", attacker, { type: "lifeCrush", count: 2 })
+    resolveAction(s, "p2", attacker, { type: "lifeCrush", dest: "reserve", count: 2 })
     assert(s.players.p1.life === 3, "ライフは2個減る")
     assert(s.players.p1.hand.length === handBefore, "メインステップではドローしない")
 }

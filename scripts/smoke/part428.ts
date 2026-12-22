@@ -91,7 +91,7 @@ console.log("=== 4. ブラッディ・シーザー removeCores count:any：0〜2
     const self = put(s, "p1", CAESAR, 3)
     const blocker = put(s, "p2", VANILLA, 3)
     blocker.cores = 3
-    resolveAction(s, "p1", self, { type: "removeCores", count: "any", anyMax: 2 })
+    resolveAction(s, "p1", self, { type: "removeCores", from: ["spirit"], count: "any", anyMax: 2 })
     assert(s.pendingChoice?.kind === "option" && s.pendingChoice.stepper === true, "個数選択がstepper")
     assert(JSON.stringify(s.pendingChoice?.options) === JSON.stringify(["0", "1", "2"]), `候補は0〜2（実際:${JSON.stringify(s.pendingChoice?.options)}）`)
     act(s, "p1", { type: "resolveChoice", option: "1" })
@@ -104,7 +104,7 @@ console.log("=== 5. ブラッディ・シーザー removeCores count:any：非�
     const self = put(s, "p1", CAESAR, 3)
     const blocker = put(s, "p2", VANILLA, 3)
     blocker.cores = 3
-    resolveAction(s, "p1", self, { type: "removeCores", count: "any", anyMax: 2 })
+    resolveAction(s, "p1", self, { type: "removeCores", from: ["spirit"], count: "any", anyMax: 2 })
     assert(blocker.cores === 1, `非対話は2個取る（実際:${blocker.cores}）`)
 }
 
