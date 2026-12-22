@@ -688,6 +688,7 @@
         "id": "BS31-088-e1",
         "kind": "step",
         "step": "draw",
+        "beforeStepAction": true,
         "turn": "own",
         "levels": [
           1,
