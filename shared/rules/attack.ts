@@ -6,5 +6,12 @@ import { isImajinBrave } from "./imajin"
 
 // 異魔神ブレイヴのスピリット状態は効果ではなくルールなので、効果打ち消しでは無効にならない（Q571）
 export function instCantAttack(board: Board, pid: PlayerId, inst: CardInstance): boolean {
-    return isImajinBrave(inst.cardId) || activeConstraints(board, pid, inst).some((c) => c.type === "cantAttack")
+    const cs = activeConstraints(board, pid, inst)
+    if (cs.some((c) => c.type === "cantAttack")) return true
+    if (isImajinBrave(inst.cardId)) {
+        // allowImajinAttack が付与されている間はアタックできる（oncePerTurn 指定時は既にアタック済みなら不可。BS38-RVX06）
+        const allowed = cs.some((c) => c.type === "allowImajinAttack" && !(c.oncePerTurn && inst.attackedThisTurn))
+        if (!allowed) return true
+    }
+    return false
 }

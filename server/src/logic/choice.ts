@@ -2,7 +2,7 @@
 import { blockDestroyTolls, blockSpiritCoreTolls } from "../../../shared/block"
 import { payBlockSpiritCoreToll, payBlockSpiritCoreTolls } from "./blockSpiritCoreToll"
 import { soulCorePaymentError } from "../../../shared/cost"
-import { isReturnWaiting, isTrashWaiting } from "../../../shared/rules/waiting"
+import { isDestroyWaiting, isReturnWaiting } from "../../../shared/rules/waiting"
 import { summonPayPlan } from "./summonCores"
 import { payMagicCostThenResolve } from "./magic/payThenResolve"
 import { offerOpponentAttackStartMagic } from "./magic/cast"
@@ -1267,7 +1267,7 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     setWaitingEvent(state, frame.waitingEvent !== undefined ? frame.waitingEvent : frame.requiresPendingDestructionOf !== undefined ? findInstanceAnywhere(state, frame.requiresPendingDestructionOf)?.waiting?.event : undefined)
     if (frame.requiresPendingDestructionOf !== undefined) {
         const target = findInstanceAnywhere(state, frame.requiresPendingDestructionOf)
-        if (target == null || !isTrashWaiting(target)) return
+        if (target == null || !isDestroyWaiting(target)) return
     }
     if (groupOnceUsed(state, frame.groupOnce)) return
     if (frame.requiresRestStateOf !== undefined && !restStateHolds(state, frame.requiresRestStateOf)) return

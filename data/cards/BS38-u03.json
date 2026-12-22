@@ -1,0 +1,841 @@
+[
+  {
+    "cardId": "BS38-066",
+    "name": "リボルドロー",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "メイン：\n自分はデッキから2枚ドローする。\nまたは、自分はデッキの下から2枚ドローする。\nフラッシュ：\nこのターンの間、スピリット1体をBP+3000する。",
+    "effects": [
+      {
+        "id": "BS38-066-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "デッキの上から2枚ドロー",
+              "actions": [
+                {
+                  "type": "draw",
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "label": "デッキの下から2枚ドロー",
+              "actions": [
+                {
+                  "type": "draw",
+                  "count": 2,
+                  "from": "bottom"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS38-066-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ],
+          "duration": "turn",
+          "side": "both"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-RVX01",
+    "name": "光龍騎神サジット・アポロドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "神皇",
+      "光導",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 20000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 26000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットは異魔神ブレイヴを左右に1つずつ合体できる。\n【合体中】Lv2･Lv3『このスピリットのアタック時』\nBP10000以下の相手のスピリット/アルティメット1体を破壊することで、相手のライフのコア1個をリザーブに置く。\n【合体中】Lv3\nフラッシュ『このスピリットのアタック時』\n自分のデッキを上から6枚破棄できる。\nこの効果で系統：「神皇」/「十冠」を持つスピリットカードが破棄されたとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS38-RVX01-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "combineLimit",
+          "limit": 2,
+          "imajinLeftAndRight": true
+        }
+      },
+      {
+        "id": "BS38-RVX01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 10000,
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "then": {
+            "type": "lifeCrush",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS38-RVX01-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          3
+        ],
+        "whileCombined": true,
+        "condition": "selfAttacking",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "own",
+              "count": 6
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": "spirit",
+                  "family": [
+                    "神皇",
+                    "十冠"
+                  ]
+                }
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-012",
+    "name": "戊の四騎龍ブルーライダー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "十冠",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n系統：「神皇」/「十冠」を持つ自分の紫のスピリットの効果で相手のスピリットを対象にするとき、相手のアルティメットも対象にできる。\nLv2･Lv3『自分のエンドステップ』\nカード名の異なる、カード名に「四騎龍」と入っている自分のスピリットが4体いるとき、相手のスピリット1体のコアすべてを相手のトラッシュに置くことで、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS38-012-e1",
+        "kind": "targetKindsGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "kinds": [
+          "ultimate"
+        ],
+        "sourceFilter": {
+          "family": [
+            "神皇",
+            "十冠"
+          ],
+          "color": "purple",
+          "kinds": [
+            "spirit"
+          ]
+        }
+      },
+      {
+        "id": "BS38-012-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownDistinctNameSpirits": {
+                "nameContains": "四騎龍"
+              }
+            },
+            "atLeast": 4
+          },
+          "then": {
+            "type": "pay",
+            "cost": {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "trash",
+              "target": "one",
+              "count": "all"
+            },
+            "then": {
+              "type": "lifeCrush",
+              "count": 1
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-013",
+    "name": "獄土騎士団",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "ultimate"
+    ],
+    "family": [
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のスピリットのコア1個を相手のリザーブに置く。\n自分のアルティメットがいるとき、かわりに、相手のスピリット1体のコア3個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS38-013-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "spirit"
+            ],
+            "to": "reserve",
+            "target": "one",
+            "count": 3
+          },
+          "else": {
+            "type": "removeCores",
+            "count": 1,
+            "target": "spread"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-014",
+    "name": "式鬼神ウラ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【呪撃】『このスピリットのアタック時』\nバトル解決時にブロックしていた相手のスピリット1体を、バトル終了時に破壊する。\nLv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリット1体を指定してアタックできる。",
+    "effects": [
+      {
+        "id": "BS38-014-e1",
+        "kind": "keyword",
+        "keyword": "jugeki",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS38-014-e2",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "rested"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-050",
+    "name": "暗極天スピネルドラゴン",
+    "type": "ultimate",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "次代",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\n【Uハンド：紫/白】Lv3･Lv4\n自分の手札にある紫/白のカードがバースト条件を満たしたとき、そのバーストを手札から発動できる。\n(Uハンドは相手の「バーストを発動できない」効果を受けず、ターンに1回しか使えない)\n【Uトリガー】Lv4『このアルティメットのアタック/ブロック時』\nUトリガーがヒットしたとき、相手のリザーブのコアすべてを、相手のトラッシュに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "cost": {
+            "min": 1
+          }
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS38-050-e1",
+        "kind": "keyword",
+        "keyword": "uHand",
+        "color": "purple",
+        "levels": [
+          3,
+          4
+        ]
+      },
+      {
+        "id": "BS38-050-e2",
+        "kind": "keyword",
+        "keyword": "uHand",
+        "color": "white",
+        "levels": [
+          3,
+          4
+        ]
+      },
+      {
+        "id": "BS38-050-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "removeCores",
+              "from": [
+                "reserve"
+              ],
+              "to": "trash",
+              "target": "spread",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS38-050-e4",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "removeCores",
+              "from": [
+                "reserve"
+              ],
+              "to": "trash",
+              "target": "spread",
+              "count": "all"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-051",
+    "name": "獄土の魔導師ディナイアル",
+    "type": "ultimate",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "邪神",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ3以下】\nLv3･Lv4･Lv5『このアルティメットの召喚時』\n【ソウルドライブ】自分のリザーブの[ソウルコア]を ゲームから除外すると、相手のスピリット/アルティメット1体のコアすべてを相手のリザーブに置く。\nこの効果で置いたコア1個につき、自分のトラッシュにある紫のスピリットカード1枚を、コストを支払わずに召喚できる。\nLv4･Lv5『このアルティメットのアタック時』\n疲労状態の相手のスピリット1体を破壊する。",
+    "summonConditionText": "自分のライフ3以下",
+    "summonCondition": {
+      "count": "ownLife",
+      "atMost": 3
+    },
+    "effects": [
+      {
+        "id": "BS38-051-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "keyword": "soulDrive",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "reserve",
+            "to": "removed"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "field"
+                ],
+                "to": "reserve",
+                "target": "one",
+                "count": "all",
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "trash",
+                "dest": "summon",
+                "count": 1,
+                "countCounter": "lastCores",
+                "upTo": true,
+                "optional": true,
+                "pick": {
+                  "cardType": "spirit",
+                  "color": "purple"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS38-051-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "rested": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-061",
+    "name": "No.45 パレスケープ",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "ultimate"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分のUトリガーがヒットしたとき、ヒットしたUトリガー1回につき、自分はデッキから1枚ドローする。\nこの効果は重複しない。\nLv2『自分のアタックステップ』\nソウルコアが置かれている自分のアルティメットがアタックしたとき、相手のスピリット1体のコア2個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS38-061-e1",
+        "kind": "fieldEvent",
+        "event": "ownUTriggerHit",
+        "levels": [
+          1,
+          2
+        ],
+        "uniqueByName": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS38-061-e2",
+        "kind": "fieldEvent",
+        "event": "ownUltimateAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "kinds": [
+            "ultimate"
+          ],
+          "hasSoulCore": true
+        },
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "one",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-068",
+    "name": "インフェクションシュート",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット1体のコア1個を相手のリザーブに置く。\nこの効果でスピリットが消滅したとき、相手のスピリット1体のコア2個を相手のリザーブに置く。\nその後、この効果でスピリットが2体消滅していたとき、相手のスピリット/アルティメット1体のコア3個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS38-068-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "one",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "lastEmptied": true
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "removeCores",
+                    "side": "opponent",
+                    "from": [
+                      "spirit"
+                    ],
+                    "to": "reserve",
+                    "target": "one",
+                    "count": 2
+                  },
+                  {
+                    "type": "if",
+                    "cond": {
+                      "lastEmptied": true
+                    },
+                    "then": {
+                      "type": "removeCores",
+                      "side": "opponent",
+                      "from": [
+                        "field"
+                      ],
+                      "to": "reserve",
+                      "target": "one",
+                      "count": 3,
+                      "filter": {
+                        "kinds": [
+                          "spirit",
+                          "ultimate"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

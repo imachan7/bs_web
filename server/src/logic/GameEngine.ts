@@ -25,6 +25,7 @@ import { bindMagicUseId } from "./magic/usedTriggers"
 import type { CardInstance, Color, EffectAction, EffectDef, GameAction, GameState, PaySource, PlayerId } from "../type"
 import { settleAllDerived } from "./derivedSettle"
 import { queueHandReduced } from "./fieldEventTriggers"
+import { recordTimed } from "./state/continuous"
 import {
     clearBattle,
     coresForLevel,
@@ -1504,6 +1505,20 @@ function doAttack(
         const target = findBattler(state.players[opponentOf(pid)], targetSpiritInstanceId)
         const targetName = target ? getCard(target.cardId).name : "スピリット"
         log(state, `${player.name}の${card.name}は${targetName}を指定してアタックした！`)
+        // F2（BS39-004）：この効果でアルティメットを指定したとき、バトル中 BP+数値（通常のアルティメットによるブロックでは発動しない）
+        const bonus = target && getCard(target.cardId).type === "ultimate" ? directAttackFilter(state, pid, inst)?.bpBonusOnUltimateTarget : undefined
+        if (bonus !== undefined && bonus > 0) {
+            recordTimed(state, {
+                content: [{ type: "bp", amount: bonus }],
+                target: { kind: "instance", instanceId: inst.instanceId },
+                until: "battle",
+                ownerPid: pid,
+                sourceInstanceId: inst.instanceId,
+                sourceCardId: inst.cardId,
+                sourceType: card.type,
+            })
+            log(state, `${card.name}はアルティメットを指定してアタックしたため、このバトルの間、BP+${String(bonus)}！`)
+        }
     } else {
         log(state, `${player.name}の${card.name}がアタックした！`)
     }

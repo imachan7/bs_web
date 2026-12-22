@@ -20,7 +20,7 @@ import { eventBurstsFrame, fireEventBursts } from "./EffectModules"
 import type { CollectedTrigger } from "./blockDeclared"
 import type { EventBurstCheck, ResumeFrame, SummonTail } from "../type"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { bravesOf, currentLevel, battlers, matchesFamilyFilter } from "../../../shared/rules"
+import { bravesOf, currentLevel, battlers, headingRewritesOn, matchesFamilyFilter } from "../../../shared/rules"
 import { fireFieldEventTriggers, queueHandReduced } from "./fieldEventTriggers"
 import { ownSummonedHandItems, presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 import { effectiveCost, isOriginalSummonCost, zoneCardCostAs } from "../../../shared/cost"
@@ -348,7 +348,10 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
     const holdId = heldEffectId(state)
     const byBurst = summonedByBurst(state, pid)
     const level = currentLevel(inst).level
+    // 『召喚時』が『アタック時』に変更されているスピリット自身は召喚時効果を持たない扱い（SD36-004。Q19758）
+    const summonToAttack = headingRewritesOn(state, pid, inst).summonToAttack
     const hasOwnSummonTrigger = inst.noOnSummon !== true && [inst, ...bravesOf(player, inst)].some((src) =>
+        !(summonToAttack && src === inst) &&
         getCard(src.cardId).effects.some((e) => e.kind === "triggered" && e.trigger === "onSummon" && entryActive(state, pid, src, e, level)),
     )
     if (hasOwnSummonTrigger || (holdId !== undefined && inst.noOnSummon !== true && hasGrantedSummonTrigger(state, pid, inst))) {
@@ -365,6 +368,13 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
     // 合体した状態で出たブレイヴは対象にならない（合体スピリットは既に場にいたものが状態を変えただけ）。
     // 単体でスピリットとして召喚されたブレイヴは field.spirits に入るので、そちらは対象になる
     // アルティメットも召喚の出来事を起こす。受け手が主体の種別で絞る（fieldEvent・burst とも既定はスピリットだけ）
+    // 召喚フラグはこの召喚ぶんを読み取ってすぐ消す（召喚時効果の中で起きた無償召喚へ親の summoningPaid 等が漏れるのを防ぐ。BS38-RVX05-2）
+    const summoningBySoku = state.summoningBySoku === true
+    const summoningFromHand = state.summoningFromHand === true
+    const summoningPaid = state.summoningPaid === true
+    delete state.summoningBySoku
+    delete state.summoningFromHand
+    delete state.summoningPaid
     const stillOnField = (): boolean => [...player.field.spirits, ...player.field.ultimates].some((s) => s.instanceId === inst.instanceId)
     if (!state.winner && stillOnField()) {
         // 【不死】による召喚も「召喚」なのでこのイベントを起こす。byFushi は
@@ -381,13 +391,13 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
             // 召喚の由来（【招雷】は "shorai"。051-1 の「かわりに」・082-1 のトラッシュ誘発が読む）
             summonedBy: inst.summonedBy,
             // 【神速】による召喚か（doSummon が立てる。BS11-065 満天の牧草地Lv2）
-            bySoku: state.summoningBySoku === true,
+            bySoku: summoningBySoku,
             // 《継召》での召喚か。keishoExcludedCardIds は手札からの通常召喚のたびに上書きされるので、手札からの召喚に限って読む
-            byKeisho: state.summoningFromHand === true && (state.keishoExcludedCardIds?.length ?? 0) > 0,
+            byKeisho: summoningFromHand && (state.keishoExcludedCardIds?.length ?? 0) > 0,
             // 手札からの召喚か（doSummon / summonFreeFromHandIndex が立てる。BS11-X05 魔導双神ジェミナイズ）
-            fromHand: state.summoningFromHand === true,
+            fromHand: summoningFromHand,
             summonedFrom: inst.summonedFrom,
-            paidCost: state.summoningPaid === true,
+            paidCost: summoningPaid,
             paidWithSoulCore: paidWithSoulCore === true,
             // 召喚されたスピリットがバニラ（効果の記述を持たない）かどうか（BS10-080炎の結晶石Lv2）
             vanilla: instIsVanilla(inst),
@@ -419,6 +429,21 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
     // 自分の効果でスピリット/ブレイヴが召喚されたとき（手札からの通常の召喚だけ除く。F25・BS34-044-1）
     if (!state.winner && isOnFieldAnyZone(player, inst.instanceId) && (getCard(inst.cardId).type === "spirit" || getCard(inst.cardId).type === "brave") && !(inst.summonedFrom === "hand" && inst.summonedBy === "summon")) {
         items.push(...ownSummonedHandItems(state, pid, "ownEffectSpiritOrBraveSummoned"))
+        // 相手の効果によってスピリット/ブレイヴが召喚された後（N1・BS39-009）。
+        // 召喚された個体はバースト判定の引数（info）で運び、state の一時欄に置かない（原則3）
+        const effectActorPid = state.currentEffectSource?.pid ?? pid
+        const summonedByEffectId = state.currentEffectSource?.effectId
+        checks.push({
+            pid: opponentOf(effectActorPid),
+            event: "opponentEffectSummoned",
+            subject: { pid, cardId: inst.cardId },
+            colors: instColors(inst),
+            info: {
+                byOpponentEffect: true,
+                summonedInstanceId: inst.instanceId,
+                ...(summonedByEffectId !== undefined ? { summonedByEffectId } : {}),
+            },
+        })
     }
     const presentedOppSoulCoreHand = holdId === undefined && soulCoreTrashed === true ? presentSoulCoreTrashedHandCards(state, pid) : undefined
     if (holdId !== undefined) holdDerived(state, holdId, items)
@@ -430,14 +455,11 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
     })
     const tail: SummonTail = {
         stage: 0,
-        paidCost: state.summoningPaid === true,
+        paidCost: summoningPaid,
         ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
         ...(holdId === undefined && soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
         ...(presentedOppSoulCoreHand !== undefined ? { presentedOppSoulCoreHand } : {}),
     }
-    delete state.summoningBySoku
-    delete state.summoningFromHand
-    delete state.summoningPaid
     if (state.winner) return
     const tailFrame = (t: SummonTail): ResumeFrame => ({ kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", tail: t } })
     if (state.pendingChoice) {
