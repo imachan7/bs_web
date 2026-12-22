@@ -497,7 +497,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         // 「効果では疲労しない」（BS19-099・BS23-071）はコストとしての疲労も止める（2026-11-09 ユーザー確認。Q22553）
         if (action.side === "own") {
             const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-            const count = state.players[owner].field.spirits.filter(
+            const count = fieldCandidates(state.players[owner], filter).filter(
                 (s) => !s.isRested && !costExhaustLocked(state, owner, s) && matchesTarget(state, owner, s, filter, self?.instanceId),
             ).length
             return count >= (action.count ?? 1)
@@ -512,7 +512,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (need <= 0) return false
         const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
         const opp = opponentOf(owner)
-        return state.players[opp].field.spirits.filter((s) => !costExhaustLocked(state, opp, s) && matchesTarget(state, opp, s, filter, self?.instanceId)).length >= need
+        return fieldCandidates(state.players[opp], filter).filter((s) => !costExhaustLocked(state, opp, s) && matchesTarget(state, opp, s, filter, self?.instanceId)).length >= need
     },
     // discard：from ごとに「破棄できるものがあるか」（COST_MODEL §1。手札が0枚なら不発）。デッキは side 側に count 枚（countCounter があれば数えた値）以上あり、止められていないか
     discard: (state, owner, self, action, srcColors, srcType) => {
