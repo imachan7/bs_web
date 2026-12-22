@@ -3430,6 +3430,7 @@
           "type": "moveCards",
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "pick": {
             "cardType": "ultimate",
             "family": "極竜"
@@ -5296,6 +5297,7 @@
                   "declinable": true,
                   "from": "trash",
                   "dest": "summon",
+                  "pay": "free",
                   "count": 1,
                   "pick": {
                     "cardType": "brave",
@@ -6240,6 +6242,7 @@
               "from": "hand",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "ask": true,
               "pick": {
                 "cardType": "spirit",
@@ -6347,6 +6350,7 @@
               "from": "hand",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "ask": true,
               "pick": {
                 "cardType": "spirit",
@@ -6455,6 +6459,7 @@
               "from": "hand",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "ask": true,
               "pick": {
                 "cardType": "spirit",
@@ -6561,6 +6566,7 @@
               "from": "hand",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "ask": true,
               "pick": {
                 "cardType": "spirit",
@@ -6668,6 +6674,7 @@
               "from": "hand",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "ask": true,
               "pick": {
                 "cardType": "spirit",
@@ -6778,6 +6785,7 @@
               "from": "hand",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "ask": true,
               "pick": {
                 "cardType": "spirit",

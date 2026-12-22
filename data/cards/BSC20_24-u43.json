@@ -226,6 +226,7 @@
           "declinable": true,
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "count": 1,
           "pick": {
             "cardType": "spirit",
@@ -328,6 +329,7 @@
               "type": "moveCards",
               "from": "revealed",
               "dest": "summon",
+              "pay": "free",
               "count": "all",
               "upTo": true,
               "pick": {

@@ -376,6 +376,7 @@
        "from": "revealed",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "team": "アブソリューツ",
@@ -745,6 +746,7 @@
        "from": "revealed",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "family": "私服"
