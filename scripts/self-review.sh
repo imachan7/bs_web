@@ -94,4 +94,21 @@ h=$(printf '%s\n' "$D" | awk '/^\+\+\+ /{ts=($0 ~ /\.ts$/)} ts' | grep -E '^\+((
     [ "$a" -gt $((w * 3 + 20)) ] && warn "JSON をファイルごと書き直している（差分 $a 行、空白を無視すると $w 行）。元のテキストに行を差し込む形でやり直す" "$f"
 done
 
+# 16. 複数行だったコードを1行に詰めた（validate:size の行数に収めるため。12-22 に GameEngine.ts で2回）。続けて消した3行以上を空白抜きでつなぐと、足した1行に丸ごと入る
+h=$(printf '%s\n' "$D" | python3 -c '
+import re, sys
+def flat(t): return re.sub(r"\s+|,(?=\s*[)}\]])", "", t)
+f, rem = "", []
+for l in sys.stdin.read().split("\n") + [" "]:
+    if l.startswith("+++ "): f, rem = l[6:], []
+    elif l.startswith("--- "): rem = []
+    elif l.startswith("-"): rem.append(l[1:])
+    elif l.startswith("+"):
+        x = flat(l[1:])
+        run = [flat(r) for r in rem]
+        if f.endswith(".ts") and len(l) > 120 and any(len("".join(run[i:i+3])) > 60 and "".join(run[i:i+3]) in x for i in range(len(run) - 2)): print(f + ": " + l[1:].strip()[:150])
+    else: rem = []
+')
+[ -n "$h" ] && warn "複数行だったコードを1行に詰めている。元の改行に戻し、行数の上限を超える分は概念ごとに切り出す" "$h"
+
 echo "検査 $n 件（${1:-作業場所}）。出たものは1件ずつ、当たるなら直し、当たらないなら理由を報告に書く"

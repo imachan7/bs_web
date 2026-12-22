@@ -305,12 +305,17 @@ function reportMissedBraveHostAsks(label: string): void {
     }
 }
 
-function checkInvariants(state: GameState, before: number, label: string): void {
-    // 中断中の盤面変更ガード（エンジン側 GameState.checkNoMutationAfterSuspend が記録したもの）
+// 中断中の盤面変更ガード（エンジン側 GameState.checkNoMutationAfterSuspend が記録したもの）。
+// handleAction を直接呼ぶ part では checkInvariants を通らないので、ランナーが part ごとにも呼ぶ（次の part の違反に見えたり、最後の part だと消えたりした）
+export function reportMutationAfterSuspend(label: string): void {
     for (const problem of takeMutationAfterSuspend()) {
         invariantViolations++
         console.error(`  ❌ [中断ガード] ${problem}（${label}）`)
     }
+}
+
+function checkInvariants(state: GameState, before: number, label: string): void {
+    reportMutationAfterSuspend(label)
     reportLostLookups(label)
     reportMissedPayAsks(label)
     reportMissedBraveHostAsks(label)

@@ -75,7 +75,7 @@ async function play(c, cardId, label) {
 async function lampToOpen(c) {
   await clickSel(c.A, `#hand .card[data-card-id="${LAMP}"]`)
   await press(c.A, "メイン効果を使う")
-  await pressOpt(c.A, "この支払いで確定")
+  await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
 }
 // 効果による配置も、手札からと同じ支払いの画面（②置くコア）で開く
 async function lampToPay(c) {
@@ -326,7 +326,7 @@ const SCENES = [
   { id: "lv", name: "4 召喚の支払い①（コスト）", board: lvBoard, run: async (c) => { await play(c, GRIP, "召喚"); await waitSel(c.A, "#choice-options .pay-sheet") } },
   { id: "lvres", name: "4b リザーブで足りる召喚（②から・置く数は取った数）", board: lvResBoard, run: async (c) => { await play(c, GRIP, "召喚"); await waitSel(c.A, "#choice-options .pay-sheet"); await press(c.A, "＋") } },
   // 2段の支払いシート：リザーブ1個＋場から1個でコストを払い、「次へ」で②（置くコア）へ進む
-  { id: "pay", name: "5 召喚の支払い②（リザーブ＋場から→次へ）", board: lvBoard, run: async (c) => { await play(c, GRIP, "召喚"); await press(c.A, "＋"); c.A.querySelector("#my-spirits .card").click(); await sleep(300); await press(c.A, "次へ") } },
+  { id: "pay", name: "5 召喚の支払い②（リザーブ＋場から→次へ）", board: lvBoard, run: async (c) => { await play(c, GRIP, "召喚"); if (!isMobile(c)) await pressOpt(c.A, "＋"); c.A.querySelector("#my-spirits .card").click(); await sleep(300); await press(c.A, "次へ") } },
   { id: "lampStep", name: "6 効果配置の支払い（②置くコア）", board: lampBoard, run: lampToPay },
   { id: "lampPay", name: "7 6 で場から2個取った（置く数が増える）", board: lampBoard, run: async (c) => { await lampToPay(c); for (let i = 0; i < 2; i++) { c.A.querySelector("#my-spirits .card").click(); await sleep(300) } } },
   { id: "lampRes", name: "7b 効果配置でリザーブが残っている（＋で置く数が増える）", board: lampResBoard, run: async (c) => { await lampToPay(c); await press(c.A, "＋", 500) } },
@@ -337,7 +337,7 @@ const SCENES = [
     run: async (c) => {
       await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
       await press(c.A, "メイン効果を使う")
-      await pressOpt(c.A, "この支払いで確定")
+      await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
       await waitSel(c.A, "#choice-options button[data-order-key], #choice-options button[data-card-index]")
       await sleep(1200)
     },
@@ -348,7 +348,7 @@ const SCENES = [
     run: async (c) => {
       await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
       await press(c.A, "メイン効果を使う")
-      await pressOpt(c.A, "この支払いで確定")
+      await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
       await waitSel(c.A, "#choice-options button[data-order-key]")
       const btns = [...c.A.querySelectorAll("#choice-options button[data-order-key]")]
       btns[1]?.click(); await sleep(500)
@@ -363,7 +363,7 @@ const SCENES = [
     run: async (c) => {
       await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
       await press(c.A, "メイン効果を使う")
-      await pressOpt(c.A, "この支払いで確定")
+      await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
       await waitSel(c.A, "#choice-options button[data-order-key]")
       for (const i of [2, 0, 1]) { [...c.A.querySelectorAll("#choice-options button[data-order-key]")][i]?.click(); await sleep(400) }
       await press(c.A, "決定（この順番で戻す）", 2000)
@@ -394,6 +394,17 @@ const SCENES = [
       await pressOpt(c.B, "決定"); await pressOpt(c.B, "この支払いで確定"); await sleep(800)
     },
   },
+  {
+    id: "oppPendingChoice", name: "9c 相手の選択待ち（召喚時効果の対象選択中）", turn: "opp",
+    board: () => ({ me: base(), opp: base({ burst: BURST, hand: ["BS16-001", GRIP] }) }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="BS16-001"]')
+      await press(c.B, "召喚")
+      await pressOpt(c.B, "召喚")
+      await waitSel(c.B, "#opp-spirits .card.targetable")
+      await waitSel(c.A, "#targeting-info .choice-ctx-badge.is-opp")
+    },
+  },
   // 相手がマジックを使ってすぐアタックステップへ進む（AI のように速い）。マジックの通知は、場面が進んだら 1.5 秒で閉じる（8秒残らない）
   {
     id: "oppMagicThenAttack", name: "9b 相手のマジックのあとすぐアタックステップへ", turn: "opp",
@@ -416,6 +427,18 @@ const SCENES = [
       await play(c, "BS16-X03", "召喚")
       await waitSel(c.A, "#choice-options .core-alloc")
       for (let i = 0; i < 2; i++) await clickSel(c.A, "#my-spirits .card.targetable", 400)
+    },
+  },
+  {
+    id: "resshinsokuRest", name: "10d 【烈神速】の配分を途中で決めると、残りはリザーブへ", turn: "opp", phase: "attack",
+    board: () => ({ me: base({ hand: ["BS16-X03", GRIP], trashCores: 7 }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await play(c, "BS16-X03", "召喚")
+      await waitSel(c.A, "#choice-options .core-alloc")
+      for (let i = 0; i < 2; i++) await clickSel(c.A, "#my-spirits .card.targetable", 400)
+      await press(c.A, "この配分で置く")
+      if (c.A.querySelector("#choice-options .core-alloc")) throw new Error("配分を決定できていない")
     },
   },
   {
@@ -580,7 +603,7 @@ const SCENES = [
     run: async (c) => {
       await clickSel(c.A, '#hand .card[data-card-id="BS04-111"]')
       await press(c.A, "メイン効果を使う")
-      await pressOpt(c.A, "この支払いで確定")
+      await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
       await sleep(1500) // 1枚ずつ並べ終わるのを待つ（欄は position: fixed で vis() に掛からない）
     },
   },
@@ -782,7 +805,7 @@ const SCENES = [
     }),
     run: async (c) => {
       await play(c, "BS23-078", "使用")
-      await pressOpt(c.A, "この支払いで確定")
+      await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
       await pressOpt(c.A, "フラッシュ")
       await waitSel(c.A, '#opp-spirits .card[data-card-id="BS01-074"].targetable')
       await clickSel(c.A, '#opp-spirits .card[data-card-id="BS01-074"].targetable', 700)
@@ -1629,7 +1652,7 @@ const SCENES = [
       c.notes.push("全3種（フラッシュ専用・メイン専用・両持ち）の「やめる」／「使う」を確認済み")
     },
   },
-  // 手動支払いの総合検証（スピリット召喚・マジック・効果配置 × リザーブ/場クリック・−取り消し・おまかせ・DOM同一性10回・揺れ計測）
+  // 手動支払いの総合検証（スピリット召喚・マジック・効果配置 × リザーブ/場クリック・−取り消し・DOM同一性10回・揺れ計測）
   {
     id: "motionManualPay", name: "21d 揺れ計測：手動支払い（召喚・マジック・効果配置・DOM再生成なし）", motion: true,
     board: () => ({
@@ -1676,7 +1699,7 @@ const SCENES = [
         c.notes.push(`PC コア「＋」3連打OK（${beforeCores}→${afterAdd}→${beforeCores}、カード/.core-buttons/＋ボタンすべて同一DOM維持）`)
       }
 
-      // 1) スピリット召喚（置くコアあり）：リザーブ直接クリック・場クリック・−取り消し・＋/−10回でDOM同一性・おまかせ
+      // 1) スピリット召喚（置くコアあり）：リザーブ直接クリック・場クリック・−取り消し・＋/−10回でDOM同一性
       const rec1 = startLayoutRecorder(c.A)
       await play(c, GRIP, "召喚")
       await waitSel(c.A, "#choice-options .pay-sheet")
@@ -1698,6 +1721,10 @@ const SCENES = [
       // 盤面リザーブ直接クリック → −1 バッジ確認
       const matRes = c.A.querySelector("#mat-reserve-self")
       if (!matRes) throw new Error("#mat-reserve-self が無い")
+      // 開いた時点でリザーブ分が入っている。「やり直す」で空にしてから手で選ぶ
+      if (!matRes.querySelector(".pay-take-badge")) throw new Error("開いた時点でリザーブ分が入っていない")
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="reset"]').click(); await sleep(120)
+      if (matRes.querySelector(".pay-take-badge")) throw new Error("「やり直す」で空にならない")
       matRes.click(); await sleep(120)
       if (matRes.querySelector(".pay-take-badge")?.textContent !== "−1") throw new Error(`リザーブの −1 バッジが出ない: ${matRes.querySelector(".pay-take-badge")?.textContent}`)
 
@@ -1718,10 +1745,10 @@ const SCENES = [
         throw new Error("＋／− を10回押した際に場のカード DOM が作り直された")
       }
 
-      // おまかせ → 召喚ボタンが押せる状態＆Lv＋/−でも DOM 同一性を確認
-      c.A.querySelector('#choice-options .pay-sheet [data-ps="auto"]')?.click(); await sleep(150)
+      // 払い終える → 召喚ボタンが押せる状態＆Lv＋/−でも DOM 同一性を確認
+      await fillPay(c.A); await sleep(150)
       const submitBtn = c.A.querySelector('#choice-options .pay-sheet [data-ps="submit"]')
-      if (!submitBtn || submitBtn.disabled) throw new Error("おまかせ後に召喚ボタンが有効になっていない")
+      if (!submitBtn || submitBtn.disabled) throw new Error("払い終えても召喚ボタンが有効になっていない")
       for (let i = 0; i < 2; i++) {
         c.A.querySelector('#choice-options .pay-sheet [data-ps="res+"]')?.click(); await sleep(40)
         c.A.querySelector('#choice-options .pay-sheet [data-ps="res-"]')?.click(); await sleep(40)
@@ -1731,7 +1758,7 @@ const SCENES = [
         throw new Error("置くコアの ＋／− で場のカード DOM が作り直された")
       }
       await cancelPay()
-      c.notes.push(rec1.stop("召喚 手動支払い（＋/−10回・おまかせ）"))
+      c.notes.push(rec1.stop("召喚 手動支払い（＋/−10回）"))
 
       // 2) マジック（コストのみ）：確認欄→使う→手動支払いシート
       const rec2 = startLayoutRecorder(c.A)
@@ -1741,19 +1768,19 @@ const SCENES = [
       const magicBefore = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
       c.A.querySelector("#mat-reserve-self").click(); await sleep(100)
       c.A.querySelector("#my-spirits .card").click(); await sleep(100)
-      c.A.querySelector('#choice-options .pay-sheet [data-ps="auto"]')?.click(); await sleep(120)
+      await fillPay(c.A); await sleep(120)
       const magicSubmit = c.A.querySelector('#choice-options .pay-sheet [data-ps="submit"]')
-      if (!magicSubmit || magicSubmit.disabled) throw new Error("マジックのおまかせ後に決定ボタンが有効になっていない")
+      if (!magicSubmit || magicSubmit.disabled) throw new Error("マジックで払い終えても決定ボタンが有効になっていない")
       const magicAfter = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
       if (!magicBefore.every((el, i) => el === magicAfter[i])) throw new Error("マジック手動支払いで場のカード DOM が作り直された")
       await cancelPay()
       c.notes.push(rec2.stop("マジック 手動支払い"))
 
-      // 3) 効果配置（LAMP メイン効果 → 支払いシートでおまかせ確定 → ネクサス配置シート）
+      // 3) 効果配置（LAMP メイン効果 → 支払いシートで確定 → ネクサス配置シート）
       await clickSel(c.A, `#hand .card[data-card-id="${LAMP}"]`, 300)
       ;(await find(c.A, "メイン効果を使う", boxSel)).click(); await sleep(300)
       await waitSel(c.A, "#choice-options .pay-sheet")
-      c.A.querySelector('#choice-options .pay-sheet [data-ps="auto"]')?.click(); await sleep(150)
+      await fillPay(c.A); await sleep(150)
       c.A.querySelector('#choice-options .pay-sheet [data-ps="submit"]')?.click(); await sleep(500)
       ;(await find(c.A, "燃えさかる戦場（ネクサス）")).click(); await sleep(400)
       await waitSel(c.A, "#choice-options .pay-sheet")
@@ -2538,6 +2565,7 @@ const SCENES = [
       await waitSel(c.A, "#choice-options .pay-sheet")
       const soul = () => (onField ? c.A.querySelector("#my-spirits [data-soulpay]") : q(".pay-soul-chip"))
       const tapSoul = async (when) => { if (!soul()) throw new Error(`${when}：ソウルコアの札が無い`); soul().click(); await sleep(200) }
+      await tap('[data-ps="reset"]') // 開いた時点で入っているリザーブ分を空にして、1個ずつ取る
       for (let i = 0; i < 4; i++) await tap('[data-ps="res+"]')
       expect("支払い4／4", "コストを満額まで取った")
       await tapSoul("コストの満額")
@@ -2750,7 +2778,7 @@ const SCENES = [
       const rec = startLayoutRecorder(c.A)
       await clickSel(c.A, '#hand .card[data-card-id="BS04-111"]')
       await press(c.A, "メイン効果を使う")
-      await pressOpt(c.A, "この支払いで確定")
+      await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
       for (let t = 0; t < 4000 && c.A.querySelectorAll("#hand .card").length > 0; t += 100) await sleep(100)
       await sleep(1500)
       const a = snap1062(c.A)
@@ -2858,7 +2886,7 @@ const SCENES = [
       const recA = startLayoutRecorder(c.A)
       await clickSel(c.A, '#hand .card[data-card-id="BS04-111"]')
       await press(c.A, "メイン効果を使う")
-      await pressOpt(c.A, "この支払いで確定")
+      await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
       for (let t = 0; t < 4000 && c.A.querySelectorAll("#hand .card").length > 0; t += 100) await sleep(100)
       await sleep(1500)
       c.notes.push(fmt1062("L-a:手札1→0", ba, snap1062(c.A)))
@@ -4558,44 +4586,6 @@ const SCENES = [
       }
     },
   },
-  // BS39-040 火龍果ピタージャ：場の漂精3体で支払いシートを開き、破壊対象選択とコスト変動を確認
-  {
-    id: "summonPrelude040",
-    name: "34 召喚前効果の支払い（BS39-040 火龍果ピタージャ・場の漂精3体）",
-    board: () => ({
-      me: base({
-        reserve: 2,
-        hand: ["BS39-040", GRIP],
-        field: {
-          spirits: [
-            { cardId: "BS39-035", cores: 1 },
-            { cardId: "BS39-035", cores: 1 },
-            { cardId: "BS39-035", cores: 1 },
-          ],
-          nexuses: [],
-        },
-      }),
-      opp: base(),
-    }),
-    run: async (c) => {
-      await play(c, "BS39-040", "召喚")
-      await waitSel(c.A, "#choice-options .pay-sheet")
-      const sheet = c.A.querySelector("#choice-options .pay-sheet")
-      if (!sheet) throw new Error("支払いシートが開かない")
-      if (!(sheet.textContent || "").includes("火龍果ピタージャ：破壊する自分のスピリットを選んでください（5体まで）")) {
-        throw new Error(`案内文が想定と違う: ${(sheet.textContent || "").slice(0, 120)}`)
-      }
-      const targetables = c.A.querySelectorAll("#my-spirits .card.targetable").length
-      if (targetables < 3) throw new Error(`場の漂精3体が .targetable になっていない（${targetables}体）`)
-      const preludeBtns = [...sheet.querySelectorAll('[data-ps="prelude"]')]
-      if (preludeBtns.length !== 3) throw new Error(`破壊候補ボタンが3つ無い（${preludeBtns.length}）`)
-      preludeBtns[0].click()
-      await sleep(200)
-      const selected = c.A.querySelectorAll("#my-spirits .card.choice-selected").length
-      if (selected !== 1) throw new Error(`選んだ漂精に .choice-selected が付いていない（${selected}体）`)
-      c.notes.push(`火龍果ピタージャ支払いシート OK（候補${preludeBtns.length}体・選択${selected}体）`)
-    },
-  },
   // ---- CARD_UI.md §4 の組み合わせ検査（PC 1280×800 / 1512×860） ----
   {
     id: "cardSeatsMix",
@@ -4825,6 +4815,206 @@ const SCENES = [
       c.notes.push(`横スクロール欄 scrollWidth=${zone.scrollWidth}px clientWidth=${zone.clientWidth}px 両端OK`)
     },
   },
+  // ---- #1719 払う人が選ぶ場面（1: ブレイヴ分離のソウルコア / 3: 覚醒のソウルコア選択 / 5: ブロック追加コストの手札破棄選択） ----
+  {
+    id: "braveDetachSoul",
+    name: "35a ブレイヴ分離：[ソウルコア]込みでしか払えない盤面の支払いシート",
+    board: () => ({
+      me: base({
+        reserve: 1,
+        soulCore: "reserve",
+        hand: [GRIP],
+        field: { spirits: [{ cardId: FILL[0], cores: 1, braves: [BRAVE1] }, ...spirits(2, 0, 1)], nexuses: [] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      if (isMobile(c)) {
+        await clickSel(c.A, `#my-spirits .card[data-card-id="${FILL[0]}"]`)
+        await press(c.A, "分離")
+      } else {
+        await clickSel(c.A, `#my-spirits .card[data-card-id="${FILL[0]}"] [data-detach]`)
+      }
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      await waitSel(c.A, "#choice-options .pay-soul-chip")
+    },
+  },
+  {
+    id: "awakenSoulPick",
+    name: "35b 【覚醒】：移動元に[ソウルコア]と通常コアの両方があるときの選択",
+    board: () => ({
+      me: base({
+        reserve: 3,
+        soulCore: "reserve",
+        hand: [GRIP],
+        field: { spirits: [{ cardId: "BS01-013", cores: 1 }, { cardId: FILL[0], cores: 1 }, ...spirits(2, 0, 1)], nexuses: [] },
+      }),
+      opp: base({ field: { spirits: spirits(2, 0, 2), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      // メインステップで FILL[0] に[ソウルコア]を乗せて通常コア1＋[ソウルコア]1にする
+      if (isMobile(c)) {
+        await clickSel(c.A, `#my-spirits .card[data-card-id="${FILL[0]}"]`)
+        await clickSel(c.A, "#card-dock-buttons button:has(img.soul-core-inline)")
+        await clickSel(c.A, "#card-dock-close")
+      } else {
+        await clickSel(c.A, `#my-spirits .card[data-card-id="${FILL[0]}"] [data-core="add-soul"]`)
+      }
+      await press(c.A, "アタックステップへ")
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS01-013"].clickable')
+      await press(c.B, "パス")
+      if (isMobile(c)) {
+        await clickSel(c.A, '#my-spirits .card[data-card-id="BS01-013"]')
+        await press(c.A, "覚醒")
+      } else {
+        await clickSel(c.A, '#my-spirits .card[data-card-id="BS01-013"] [data-awaken]')
+      }
+      await clickSel(c.A, `#my-spirits .card[data-card-id="${FILL[0]}"]`)
+      await waitSel(c.A, '#choice-options [data-awaken-soul="soul"]')
+    },
+  },
+  {
+    id: "blockDiscardPick",
+    name: "35c ブロック追加コスト：破棄するマジックを手札から選ぶ",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 3,
+        hand: [LAMP, BURST, GRIP],
+        field: { spirits: spirits(3, 0, 2), nexuses: [] },
+      }),
+      opp: base({
+        reserve: 3,
+        field: { spirits: [{ cardId: "BS26-015", cores: 3, braves: [BRAVE2] }, ...spirits(2, 0, 2)], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#my-spirits .card[data-card-id="BS26-015"].clickable')
+      await press(c.A, "パス")
+      await press(c.B, "パス")
+      // ブロック追加コストの確認（confirmExtraCost の window.confirm）を承認して破棄する手札の選択へ進む
+      c.A.defaultView.confirm = () => true
+      await clickSel(c.A, "#my-spirits .card.clickable")
+      await waitSel(c.A, "#hand .card.targetable")
+    },
+  },
+  {
+    id: "summonExtraDiscardPick",
+    name: "35d 召喚の追加コスト：破棄する手札を選ぶ（X13-12）",
+    board: () => ({
+      me: base({
+        reserve: 7,
+        hand: ["X13-12", GRIP, FILL[0], LAMP],
+        field: { spirits: spirits(2, 0, 2), nexuses: [] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await play(c, "X13-12", "召喚")
+      await pressOpt(c.A, "スピリット状態で召喚")
+      await waitSel(c.A, `#hand .card[data-card-id="${FILL[0]}"].targetable`)
+      if (c.A.querySelector("#choice-options .pay-sheet")) throw new Error("手札を選ぶ前に支払いの欄が開いている")
+      if (c.A.querySelector(`#hand .card[data-card-id="${LAMP}"].targetable`)) throw new Error("破棄できないマジックが光っている")
+    },
+  },
+  {
+    id: "summonExtraDiscard",
+    name: "35e 召喚の追加コスト：選んだあとの支払い（X13-12）",
+    board: () => ({
+      me: base({
+        reserve: 7,
+        hand: ["X13-12", GRIP, FILL[0], LAMP],
+        field: { spirits: spirits(2, 0, 2), nexuses: [] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await play(c, "X13-12", "召喚")
+      await pressOpt(c.A, "スピリット状態で召喚")
+      await waitSel(c.A, `#hand .card[data-card-id="${FILL[0]}"].targetable`)
+      if (c.A.querySelector("#choice-options .pay-sheet")) throw new Error("手札を選ぶ前に支払いの欄が開いている")
+      if (c.A.querySelector(`#hand .card[data-card-id="${LAMP}"].targetable`)) throw new Error("破棄できないマジックが光っている")
+      await clickSel(c.A, `#hand .card[data-card-id="${FILL[0]}"].targetable`)
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      const line = [...c.A.querySelectorAll("#choice-options .pay-sheet .pay-reason")].find((x) => vis(x) && x.textContent.includes("を破棄"))
+      if (!line) throw new Error("何を破棄するかが支払いの欄に出ていない")
+    },
+  },
+  // 支払いの帯（スマホ）：場2段＋ネクサス3枚すべてが帯に隠れず elementFromPoint で押せることと、帯の高さ64px以内・ボタン44px以上を検査
+  {
+    id: "payBarFieldClear", name: "22e 支払いの帯（場2段＋ネクサス3枚が1枚も隠れない）",
+    board: () => ({
+      me: base({
+        reserve: 0,
+        hand: [GRIP],
+        field: {
+          spirits: spirits(8, 0, 2),
+          nexuses: [{ cardId: NEXUS, cores: 2 }, { cardId: NEXUS, cores: 2 }, { cardId: NEXUS, cores: 2 }],
+        },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await play(c, GRIP, "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      if (!isMobile(c)) return
+      const box = c.A.querySelector("#choice-options")
+      if (!box?.querySelector(".pay-sheet.pay-folded")) throw new Error("場コア不足なのに帯で開いていない")
+      const h = Math.round(box.getBoundingClientRect().height)
+      if (h > 64) throw new Error(`帯の高さが64px超（${h}px）`)
+      for (const b of box.querySelectorAll(".pay-bar-actions > button")) {
+        const bh = Math.round(b.getBoundingClientRect().height)
+        if (bh < 44) throw new Error(`帯のボタン高さ不足（${bh}px）`)
+      }
+      const cards = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
+      if (cards.length < 11) throw new Error(`場のカード枚数不足（${cards.length}）`)
+      const blocked = []
+      for (const card of cards) {
+        const r = card.getBoundingClientRect()
+        const hit = c.A.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        if (!hit || !card.contains(hit)) blocked.push(`${card.parentElement?.id}:${card.dataset.cardId}(hit=${hit?.id || hit?.className || "none"})`)
+      }
+      if (blocked.length > 0) throw new Error(`帯に隠れて押せないカードあり: ${blocked.join(", ")}`)
+    },
+  },
+  {
+    id: "summonPrelude040",
+    name: "34 召喚前効果の支払い（BS39-040 火龍果ピタージャ・場の漂精3体）",
+    board: () => ({
+      me: base({
+        reserve: 2,
+        hand: ["BS39-040", GRIP],
+        field: {
+          spirits: [
+            { cardId: "BS39-035", cores: 1 },
+            { cardId: "BS39-035", cores: 1 },
+            { cardId: "BS39-035", cores: 1 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await play(c, "BS39-040", "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      const sheet = c.A.querySelector("#choice-options .pay-sheet")
+      if (!sheet) throw new Error("支払いシートが開かない")
+      if (!(sheet.textContent || "").includes("火龍果ピタージャ：破壊する自分のスピリットを選んでください（5体まで）")) {
+        throw new Error(`案内文が想定と違う: ${(sheet.textContent || "").slice(0, 120)}`)
+      }
+      const targetables = c.A.querySelectorAll("#my-spirits .card.targetable").length
+      if (targetables < 3) throw new Error(`場の漂精3体が .targetable になっていない（${targetables}体）`)
+      const preludeBtns = [...sheet.querySelectorAll('[data-ps="prelude"]')]
+      if (preludeBtns.length !== 3) throw new Error(`破壊候補ボタンが3つ無い（${preludeBtns.length}）`)
+      preludeBtns[0].click()
+      await sleep(200)
+      const selected = c.A.querySelectorAll("#my-spirits .card.choice-selected").length
+      if (selected !== 1) throw new Error(`選んだ漂精に .choice-selected が付いていない（${selected}体）`)
+      c.notes.push(`火龍果ピタージャ支払いシート OK（候補${preludeBtns.length}体・選択${selected}体）`)
+    },
+  },
   {
     id: "kourinSelect",
     name: "35a 煌臨の相手を選ぶ場面",
@@ -4921,6 +5111,17 @@ const SCENES = [
     },
   },
 ]
+
+// 支払いの欄を、リザーブの＋と「次へ」だけで決定できるところまで進める
+async function fillPay(d) {
+  const q = (ps) => d.querySelector(`#choice-options .pay-sheet [data-ps="${ps}"]`)
+  for (let i = 0; i < 20; i++) {
+    if (q("submit") && !q("submit").disabled) return
+    const b = q("next") && !q("next").disabled ? q("next") : q("res+")
+    if (!b || b.disabled) return
+    b.click(); await sleep(60)
+  }
+}
 
 async function run1062Brave(c, prefix) {
   const b1 = snap1062(c.A)

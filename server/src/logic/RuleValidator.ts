@@ -1,5 +1,6 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
+import { isEndStepLocked } from "../../../shared/rules/endStepLock"
 import { canPayLife, lifeCostQuery } from "./lifeGate"
 import { magicUseTaxDenial } from "./effectTax"
 import { normalLifeOf } from "./lifeCores"
@@ -33,7 +34,7 @@ import {
     placedCoresForSummon,
     findBattler,
 } from "./GameState"
-import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isImajinBrave, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostsOf, imajinFreeSlots, hostAvailableImajinSlots, matchingImajinSlots, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk, canSwapImajinSlot } from "../../../shared/rules"
+import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isImajinBrave, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostsOf, imajinFreeSlots, hostAvailableImajinSlots, matchingImajinSlots, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk, canSwapImajinSlot } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashHandSummonKind, flashSummonPayableInstanceIds, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
@@ -92,12 +93,6 @@ import { effectCostDiscountNexus, unpayablePayReason } from "./actions/pay"
 import { magicTargetMissing } from "./magic/targetRequirement"
 import { checkHandFlashTimingError, checkMainTimingError, handAbilityTimingError, magicUseTiming } from "../../../shared/magicTiming"
 
-
-
-
-
-
-
 export function checkMainTiming(state: GameState, pid: PlayerId): string | null {
     return checkMainTimingError(state, pid)
 }
@@ -148,7 +143,7 @@ export function validatePaySources(
         if (src.count < 1) return "支払うコア数が不正です"
         // 案B-inside: coresには[ソウルコア]が含まれる。[ソウルコア]込みの指定なら全コア、
         // そうでなければ[ソウルコア]を差し引いた通常コア数が支払い上限
-        const capacity = src.includeSoulCore === true ? inst.cores : inst.cores - (soulCoreOnInstance(player, src.instanceId) ? 1 : 0)
+        const capacity = src.includeSoulCore === true || src.soulCoreToMaintain === true ? inst.cores : inst.cores - (soulCoreOnInstance(player, src.instanceId) ? 1 : 0)
         if (src.count > capacity) return "支払い元のコアが足りません"
         if (sourceKeep !== undefined && src.instanceId === sourceKeep.instanceId && inst.cores - src.count < sourceKeep.keepCores) return "このスピリットのコアは、レベルを維持できる数を下回って使うことはできません"
         // 「コアを取り除けない」は**プレイヤーの操作でも取り除けない**
@@ -1123,18 +1118,22 @@ export function validateDetachBrave(
     braveInstanceId: string,
     paySources?: PaySource[],
     hostInstanceId?: string,
+    placeSoulCoreFromReserve?: boolean,
 ): string | null {
     const timing = checkMainTiming(state, pid)
     if (timing) return timing
     const denial = detachBraveDenial(state, pid, braveInstanceId, hostInstanceId)
     if (denial) return denial
     const brave = state.players[pid].field.combinedBraves.find((b) => b.instanceId === braveInstanceId)!
-    // 分離は「置くコア」だけの支払い。[ソウルコア]はコスト（→トラッシュ）としてのみ使えるため含められない
+    // 分離は「置くコア」だけの支払い。includeSoulCore（コスト用→トラッシュ）は使えず、置くコア（placeSoulCoreFromReserve／soulCoreToMaintain）だけ使える
     if (paySources?.some((s) => s.includeSoulCore === true)) return "[ソウルコア]はコストとしてのみ支払えます"
     // 片方だけ外して合体継続するときは、スピリット状態にならないので置くコアは要らない
     const hostCount = battlers(state.players[pid]).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId)).length
     const need = hostInstanceId !== undefined && hostCount > 1 ? 0 : braveKeepCores(brave)
-    return validatePaySources(state, pid, need, paySources)
+    if ((placeSoulCoreFromReserve === true || paySources?.some((s) => s.soulCoreToMaintain === true)) && need < 1) {
+        return "維持コアを置かないため[ソウルコア]を置くコアに使えません"
+    }
+    return validatePaySources(state, pid, need, paySources, placeSoulCoreFromReserve === true)
 }
 
 export function validateMoveCore(
@@ -1184,40 +1183,6 @@ export function validateMoveCore(
             return "維持コア（Lv1）を下回るためコアを取り除けません"
         }
     }
-    return null
-}
-
-export function validateAwaken(
-    state: GameState,
-    pid: PlayerId,
-    instanceId: string,
-    fromInstanceId: string,
-    count: number,
-): string | null {
-    if (!state.isFlashTiming) return "フラッシュタイミングではありません"
-    if (state.battle && pid !== state.priorityPlayer) {
-        return "現在フラッシュの優先権がありません"
-    }
-    const player = state.players[pid]
-    const target = findSpirit(player, instanceId)
-    if (!target) return "覚醒するスピリットが見つかりません"
-    // 覚醒の保持判定はクライアントの覚醒バッジ表示と同一の共有実装（静的キーワードのレベル指定を尊重する）
-    if (!canAwaken(state, pid, target)) return "このスピリットは【覚醒】を持ちません"
-    if (count < 1) return "移動するコア数が不正です"
-    if (instanceId === fromInstanceId) return "移動元と移動先が同じです"
-    // ディノゾールLv2：【覚醒】の効果が「自分のスピリット上か自分のリザーブから」に書き換わっている間だけ、
-    // リザーブを移動元にできる（番兵 AWAKEN_FROM_RESERVE）
-    if (fromInstanceId === AWAKEN_FROM_RESERVE) {
-        if (!canAwakenFromReserve(state, pid, target)) {
-            return "リザーブから【覚醒】できる効果がありません"
-        }
-        if (player.reserve < count) return "リザーブのコアが足りません"
-        return null
-    }
-    const from = findSpirit(player, fromInstanceId)
-    if (!from) return "コアの移動元スピリットが見つかりません"
-    if (from.cores < count) return "移動元のコアが足りません"
-    if (coreRemovalAllowed(state, { ownerPid: pid, target: from, amount: count, cause: "effect", actorPid: pid }) < count) return "そのスピリットのコアは取り除けません"
     return null
 }
 
@@ -1741,6 +1706,8 @@ export function validateEndTurn(state: GameState, pid: PlayerId): string | null 
 
     // 先攻1ターン目はアタック自体が禁止のため、mustAttack はターン終了を妨げない
     if (state.turn === 1) return null
+    // アタックステップを行えないターン（ルナティックシール）も同じ。妨げると、アタックもターン終了もできず対戦が止まる
+    if (isEndStepLocked(state, "attackStep")) return null
 
     for (const inst of battlers(state.players[pid])) {
         if (mustAttackNow(state, pid, inst)) return `${getCard(inst.cardId).name}は必ずアタックしなければなりません`

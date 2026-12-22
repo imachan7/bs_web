@@ -409,6 +409,8 @@
        欄は画面の下端に固定で手札の上に重なるので、行の高さは手札1枚分だけ。手札が0枚でも、召喚・破棄で画面が上下にずれないよう高さは残す（2026-11-24 ユーザー指摘で 96px から詰めた） */
     .my-hand-area { position: relative; min-height: calc(var(--hand-w) * var(--sp-h-ratio)); }
     #hand { scrollbar-width: none; flex-wrap: nowrap; overflow-x: auto; padding-top: 0; min-width: 0; gap: 4px; align-items: flex-start; }
+    /* 手札を選ぶ場面で右端のカードが右下のボタンに隠れないよう、ボタン幅ぶんの右余白を付けて横に送れば出せるようにする */
+    #hand:has(.targetable) { padding-right: calc(var(--action-col-width) + 12px); }
     #hand .card { flex: 0 0 auto; width: var(--hand-w); height: auto; aspect-ratio: 675 / 985; padding: 2px; font-size: 8px; }
     #hand .card .name { margin: 0; font-size: 8px; }
     #hand .hand-ability-badge, #hand .burst-set-badge.disabled { display: none; }
@@ -516,6 +518,19 @@
     /* 召喚・配置の支払いの欄のたたむ／広げる（#962。core-alloc-toggle と同じ作り）。スマホの「対象選択をやめる」はシート内の .pay-sub-nav に並べるため外側は隠す */
     #choice-options .pay-sheet .pay-meter { justify-content: flex-start; }
     #choice-options .pay-sheet .pay-sheet-toggle { display: inline-flex; align-items: center; width: auto; flex: none; min-height: 44px; padding: 0 12px; white-space: nowrap; }
+    /* たたんだ支払い・配分の欄は1行の帯（高さ64px以内・ボタン44px以上）。自分の場（2段）とネクサスを1枚も隠さない */
+    #choice-options:not(.hidden):has(.pay-sheet.pay-folded) { padding: 6px 8px; overflow: hidden; }
+    #choice-options .pay-sheet.pay-folded .pay-bar { display: flex; align-items: center; gap: 6px; width: 100%; }
+    #choice-options .pay-sheet.pay-folded .pay-bar-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    #choice-options .pay-sheet.pay-folded .pay-bar-counts { display: flex; flex-wrap: nowrap; gap: 8px; font-size: 12px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #choice-options .pay-sheet.pay-folded .pay-bar-count.sub { font-weight: 400; opacity: 0.72; }
+    #choice-options .pay-sheet.pay-folded .pay-bar-note { font-size: 11px; line-height: 1.25; color: #f6b26b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #choice-options .pay-sheet.pay-folded .pay-bar-actions { flex: none; display: flex; align-items: center; gap: 6px; }
+    #choice-options .pay-sheet.pay-folded .pay-bar-actions > button { flex: none; width: auto; min-height: 44px; min-width: 44px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+    #choice-options .pay-sheet.pay-folded .pay-bar-actions > .pay-sheet-toggle { padding: 0; width: 44px; justify-content: center; font-size: 16px; }
+    /* スマホの【神速】肩代わり・破壊払いボタン（広げた支払い欄の中） */
+    #choice-options .pay-sheet .pay-assist-list { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+    #choice-options .pay-sheet .pay-assist-list > button { width: 100%; min-height: 44px; text-align: left; padding: 6px 10px; font-size: 12px; white-space: normal; }
     #action-buttons:has(#choice-options .pay-sheet) > #btn-cancel-target { display: none; }
     /* spread の帯の「▴ 一覧」も見出しの右に小さく置く（core-alloc-toggle と同じ） */
     #choice-options .core-spread .spread-toggle { width: auto; flex: none; padding: 0 12px; white-space: nowrap; }

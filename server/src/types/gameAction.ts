@@ -26,9 +26,10 @@ export type GameAction =
           instanceId: string
           fromInstanceId: string
           count: number
+          includeSoulCore?: boolean // 移動元に[ソウルコア]と通常コアの両方があるとき、[ソウルコア]を含めて移すか（省略時は従来どおり通常コア優先）
       }
     | { type: "combineBrave"; braveInstanceId: string; hostInstanceId: string } // メインステップの任意合体（docs/design/BRAVE.md §6.4）。スピリット状態のブレイヴを自分のスピリット1体へ合体させる。ブレイヴが載せていたコアは**リザーブへ戻す**（§1.1 の出典とは異なる。分離でリザーブから払うことと対称にするための決定）。合体先の候補は shared/summon.ts の braveCombineCandidates を通す（サーバーとUIで判定を共有する。§5.0）
-    | { type: "detachBrave"; braveInstanceId: string; hostInstanceId?: string; paySources?: PaySource[] } // メインステップの任意分離（§6.4）。⚠️ **Effect の "detachBrave"（効果による分離。コア不要）とは別物**。hostInstanceId 指定時はそのホストからだけ外す（異魔神の左右合体で残りと合体継続。コアは置かない）。省略時は全ホストから外してスピリット状態にし、braveKeepCores（スピリット状態のLv1維持コスト）以上のコアを置く必要がある。paySources 省略時はリザーブから自動で払い、リザーブが足りなければ拒否する（クライアントは支払いUIへ入って paySources を付けて再送する）
+    | { type: "detachBrave"; braveInstanceId: string; hostInstanceId?: string; paySources?: PaySource[]; placeSoulCoreFromReserve?: boolean } // メインステップの任意分離（§6.4）。⚠️ **Effect の "detachBrave"（効果による分離。コア不要）とは別物**。hostInstanceId 指定時はそのホストからだけ外す（異魔神の左右合体で残りと合体継続。コアは置かない）。省略時は全ホストから外してスピリット状態にし、braveKeepCores（スピリット状態のLv1維持コスト）以上のコアを置く必要がある。paySources 省略時はリザーブから自動で払い、リザーブが足りなければ拒否する（クライアントは支払いUIへ入って paySources を付けて再送する）
     | { type: "exchangeBrave"; braveInstanceId: string; toInstanceId: string; fromHostInstanceId?: string } // メインステップの交換（BRAVE.md §6.4.1）。合体中のブレイヴを分離せずに toInstanceId へ移す（相手も合体していれば入れ替える）。fromHostInstanceId 指定時は異魔神の左右合体のその側だけ交換し、残りと合体継続する（#1736）。コアは動かさない
     | { type: "swapImajinSlot"; braveInstanceId: string } // メインステップの異魔神ブレイヴ左右入れ替え（Q576）。1体合体中にスピリット状態にせず左右の枠だけを入れ替える。コア・疲労は動かさない
     | { type: "attack"; instanceId: string; targetSpiritInstanceId?: string; paySources?: PaySource[]; paySoulCoreFromReserve?: boolean } // paySources＝制約 attackPayToll の支払いをフィールドのコアからも払う（省略時はリザーブから）。 targetSpiritInstanceId 指定時は指定アタック（canDirectAttack 持ちのみ）

@@ -27,6 +27,8 @@ export function countCards(state: GameState): number {
             // カードとしては場に存在するので保存則には数える
             p.field.spirits.reduce((n, s) => n + (s.underCards?.length ?? 0), 0) +
             p.field.ultimates.reduce((n, s) => n + (s.underCards?.length ?? 0), 0) +
+            // 《煌臨》で重ねられた煌臨元カード（BS39-XX01）
+            [...p.field.spirits, ...p.field.ultimates].reduce((n, s) => n + (s.kourinOrigins?.length ?? 0), 0) +
             // 分身の上に重ねられた分身（BS25-023）。フィールド走査の対象ではないがカードとしては場に存在する
             p.field.spirits.reduce((n, s) => n + (s.stackedBunshin !== undefined ? 1 : 0), 0) +
             p.field.nexuses.length +
