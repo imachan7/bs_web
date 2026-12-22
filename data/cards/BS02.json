@@ -5063,6 +5063,7 @@
      2
     ],
     "restriction": "reserveOnlyOpponent",
+    "phase": "attack",
     "turn": "own",
     "id": "BS02-086-e2"
    }

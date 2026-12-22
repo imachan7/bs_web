@@ -94,7 +94,7 @@ console.log("=== BS01-064 ジガ・ワスプ：【神速】で相手ターンの
     s.players.p1.hand[0] = "BS01-064" // ジガ・ワスプ（神速）コスト4
     const reserveBefore = s.players.p1.reserve
     assert(
-        act(s, "p1", { type: "summon", handIndex: 0 }) === null,
+        act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) === null,
         "相手ターンのフラッシュタイミングでも【神速】により手札から召喚できる",
     )
     assert(
@@ -117,7 +117,7 @@ console.log("=== BS01-073 極彩鳥ヴァルペルチャー：【神速】で相
     s.players.p1.hand[0] = "BS01-073" // 極彩鳥ヴァルペルチャー（神速）コスト8
     const reserveBefore = s.players.p1.reserve
     assert(
-        act(s, "p1", { type: "summon", handIndex: 0 }) === null,
+        act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) === null,
         "相手ターンのフラッシュタイミングでも【神速】により手札から召喚できる",
     )
     assert(
@@ -140,7 +140,7 @@ console.log("=== BS03-028 モグランナー：【神速】で相手ターンの
     s.players.p1.hand[0] = "BS03-028" // モグランナー（神速）コスト3（e2 fieldEventは今回対象外）
     const reserveBefore = s.players.p1.reserve
     assert(
-        act(s, "p1", { type: "summon", handIndex: 0 }) === null,
+        act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) === null,
         "相手ターンのフラッシュタイミングでも【神速】により手札から召喚できる",
     )
     assert(

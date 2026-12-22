@@ -1,5 +1,6 @@
 // コスト支払いモードの状態と、残りコスト・軽減の計算
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
+import type { SummonMode } from "../../../shared/rules/summonModes"
 import type { CardData, Color, GameView, PaySource } from "../../../server/src/type"
 import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, cantSummonByCostDenial, currentSummonCost, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
 import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, handSizeOf, payAssistCandidates } from "../../../shared/rules"
@@ -221,6 +222,8 @@ export interface PayingState {
     exReductionTrashIndices?: number[]
     millDeckCount?: number // F12（BS33-019-1）：召喚時にデッキ上から破棄する枚数（0〜maxCount）
     useOptionalCost?: number // N1（BS36 五賢龍帝）：任意コスト変更（コスト5として召喚等）で選んだコスト値
+    reserveOnlySummon?: true // メインステップの神速・神速封印召喚（#1756）。フィールドのコアを選ばせない
+    mode?: SummonMode // 召喚の方式（#1756）
     oppReserveCores?: number // kind:"summonPayFromOppReserve"（BS36-016-2）：相手リザーブの通常コアから召喚コストに充当する個数（①のみ。0＝使わない明示。省略だとサーバーが不足分を自動充当する）
 }
 

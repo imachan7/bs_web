@@ -80,7 +80,7 @@ console.log("=== フラッシュ封じアクション（lockFlash） ===")
         lockedMagicErr !== null && lockedMagicErr.includes("フラッシュで手札のカードを使用できません"),
         "ロックされた相手のフラッシュマジックは拒否される",
     )
-    const lockedSummonErr = act(s, "p2", { type: "summon", handIndex: 1 })
+    const lockedSummonErr = act(s, "p2", { type: "summon", mode: { kind: "soku" }, handIndex: 1 })
     assert(
         lockedSummonErr !== null && lockedSummonErr.includes("フラッシュで手札のカードを使用できません"),
         "ロックされた相手の神速召喚も拒否される",

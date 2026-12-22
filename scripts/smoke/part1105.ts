@@ -22,7 +22,7 @@ scenario({
     start: { turn: "opp", phase: "attack", me: { hand: [U008], reserve: 10, spirits: [{ card: VAN, cores: 4 }] }, opp: { spirits: [{ card: MEGA, label: "攻撃役" }] } },
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
-        t.actRejected("me", { type: "summon", handIndex: 0 })
+        t.actRejected("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
     },
     expect: ["相手.攻撃役.疲労: false → true"],
     ignore: NOISE,

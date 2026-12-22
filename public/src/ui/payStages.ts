@@ -46,6 +46,7 @@ function blockReserveCap(pay: PayingState): number {
 // 1個体から取れる通常コア数。【神速】召喚は sokuPaySourceGrant が許した個体だけ（サーバー validateSummon と同じ共有実装）
 // 支払い元として1個体から取れる通常コアの数（【神速】・リザーブ限定のフラッシュ召喚などの支払い元の制限込み）。場の描画（fieldCard）もこれで光らせる
 export function usableOn(v: GameView, pay: PayingState, inst: Inst): number {
+    if (pay.reserveOnlySummon === true) return 0
     const soul = v.players[v.you].soulCore
     const soulHere = soul?.zone === "instance" && soul.instanceId === inst.instanceId ? 1 : 0
     const cardId = payingCardId(v, pay)
@@ -119,6 +120,7 @@ export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "res
         if (stage === "cost" && blockReserveCap(pay) <= 0) return false
         return canTakeMore(v, pay, stage) || payingStageNeeds(v, pay)[stage] >= 1
     }
+    if (pay.reserveOnlySummon === true) return false
     if (soul?.zone !== "instance" || soul.instanceId !== source) return false
     const inst = fieldInsts(v).find((i) => i.instanceId === source)
     if (!inst) return false

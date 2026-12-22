@@ -165,7 +165,7 @@ scene("F0: 前提（実装済み）神速の召喚フロー。アタック後の
     const van = put(s, "p1", VAN, 1)
     s.players.p1.hand = [ANT]
     attackAndDefenderPasses(s, van.instanceId)
-    assert(act(s, "p1", { type: "summon", handIndex: 0 }) === null, "フラッシュで神速のアントマンを召喚できる")
+    assert(act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) === null, "フラッシュで神速のアントマンを召喚できる")
     assert(s.players.p1.field.spirits.some((x) => x.cardId === ANT), "アントマンがフィールドに出る")
 })
 scene("A1: 019 はフラッシュのタイミングでリザーブから召喚できる（コスト1＋上に置くコア1＝リザーブ20→18）", () => {
@@ -173,7 +173,7 @@ scene("A1: 019 はフラッシュのタイミングでリザーブから召喚�
     const van = put(s, "p1", VAN, 1)
     s.players.p1.hand = [QUICK]
     attackAndDefenderPasses(s, van.instanceId)
-    assert(act(s, "p1", { type: "summon", handIndex: 0 }) === null, "クイック・モスキーをフラッシュで召喚できる")
+    assert(act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) === null, "クイック・モスキーをフラッシュで召喚できる")
     assert(s.players.p1.field.spirits.some((x) => x.cardId === QUICK), "クイック・モスキーがフィールドに出る")
     assert(s.players.p1.reserve === 18, `コストとコアはリザーブから払う（20→18。実際 ${s.players.p1.reserve}）`)
 })
@@ -183,7 +183,7 @@ scene("A2: 019 の境目。リザーブが2個に満たなければ（場のコ�
     s.players.p1.hand = [QUICK]
     attackAndDefenderPasses(s, van.instanceId)
     s.players.p1.reserve = 1
-    assert(act(s, "p1", { type: "summon", handIndex: 0 }) !== null, "リザーブ1個ではコスト1＋コア1を払えず召喚できない（場のコアは使えない）")
+    assert(act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) !== null, "リザーブ1個ではコスト1＋コア1を払えず召喚できない（場のコアは使えない）")
     assert(!s.players.p1.field.spirits.some((x) => x.cardId === QUICK), "クイック・モスキーは出ない")
 })
 scene("A3: 019 の境目。神速を持たないスピリットはフラッシュで召喚できない", () => {
@@ -323,7 +323,7 @@ scene("G1: 026 Lv2。神速を持つ自分のスピリット（アントマン�
     s.players.p1.hand = [ANT]
     attackAndDefenderPasses(s, van.instanceId)
     assert(beni.isRested, "召喚前は疲労したまま")
-    assert(act(s, "p1", { type: "summon", handIndex: 0 }) === null, "アントマンをフラッシュで召喚")
+    assert(act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) === null, "アントマンをフラッシュで召喚")
     settle(s)
     assert(!beni.isRested, "神速を持つ自分のスピリットが召喚されたので回復する")
 })
@@ -334,7 +334,7 @@ scene("G2: 026 の境目。Lv1 では回復しない", () => {
     const van = put(s, "p1", VAN, 1)
     s.players.p1.hand = [ANT]
     attackAndDefenderPasses(s, van.instanceId)
-    assert(act(s, "p1", { type: "summon", handIndex: 0 }) === null, "アントマンをフラッシュで召喚")
+    assert(act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) === null, "アントマンをフラッシュで召喚")
     settle(s)
     assert(beni.isRested, "Lv1 は回復しない")
 })
@@ -345,7 +345,7 @@ scene("G3: 026 の境目。相手が神速のスピリットを召喚しても�
     const van = put(s, "p1", VAN, 1)
     s.players.p2.hand = [ANT]
     assert(act(s, "p1", { type: "attack", instanceId: van.instanceId }) === null, "ロクケラトプスでアタック")
-    assert(act(s, "p2", { type: "summon", handIndex: 0 }) === null, "相手がフラッシュでアントマンを召喚")
+    assert(act(s, "p2", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) === null, "相手がフラッシュでアントマンを召喚")
     settle(s)
     assert(beni.isRested, "相手の神速の召喚では回復しない")
 })

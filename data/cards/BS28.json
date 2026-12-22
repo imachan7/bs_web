@@ -5881,7 +5881,8 @@
   "effects": [
    {
     "constraint": {
-     "type": "handImmuneForPid"
+     "type": "handImmuneForPid",
+     "includeNexus": true
     },
     "id": "BS28-071-e1",
     "kind": "globalConstraint",

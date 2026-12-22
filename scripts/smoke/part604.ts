@@ -675,7 +675,7 @@ function pick(s: GameState, option: string): string | null {
     // トラッシュのコア5個を全部リザーブに置き、置くコアを5個選んで召喚。コストは支払わない（リザーブは4個のまま）
     const s = resshinGame(5, "attack")
     s.interactiveTargets = true
-    assert(act(s, "p1", { type: "resshinsokuSummon", handIndex: 0 }) === null, "烈神速：トラッシュのコア5個で使える")
+    assert(act(s, "p1", { type: "summon", handIndex: 0, mode: { kind: "resshinsoku" } }) === null, "烈神速：トラッシュのコア5個で使える")
     assert(pick(s, "残り全部をリザーブに置く") === null && s.pendingChoice !== null, "烈神速：置き先を決め切ると置くコアの数の選択待ちが立つ")
     assert(pick(s, "コア5個（Lv2）") === null && s.pendingChoice === null, "烈神速：置くコアを5個選ぶと選択待ちが残らない")
     const me = s.players.p1.field.spirits
@@ -686,7 +686,7 @@ function pick(s: GameState, option: string): string | null {
     // 置き先を1個ずつ決める：2個をリザーブ、残りをリザーブへ一括。その後、置くコアを3個選んで召喚
     const s = resshinGame(5, "attack")
     s.interactiveTargets = true
-    assert(act(s, "p1", { type: "resshinsokuSummon", handIndex: 0 }) === null, "烈神速（分配）：使える")
+    assert(act(s, "p1", { type: "summon", handIndex: 0, mode: { kind: "resshinsoku" } }) === null, "烈神速（分配）：使える")
     assert(pick(s, "リザーブに置く") === null && pick(s, "リザーブに置く") === null, "烈神速（分配）：リザーブへ2個")
     assert(pick(s, "残り全部をリザーブに置く") === null && s.pendingChoice !== null, "烈神速（分配）：残りをリザーブへ")
     assert(pick(s, "コア3個（Lv2）") === null && s.pendingChoice === null, "烈神速（分配）：置くコアを3個選ぶと選択待ちが残らない")
@@ -695,12 +695,12 @@ function pick(s: GameState, option: string): string | null {
 }
 {
     const s = resshinGame(4, "attack")
-    assert(act(s, "p1", { type: "resshinsokuSummon", handIndex: 0 }) !== null, "烈神速：トラッシュのコア4個では使えない")
+    assert(act(s, "p1", { type: "summon", handIndex: 0, mode: { kind: "resshinsoku" } }) !== null, "烈神速：トラッシュのコア4個では使えない")
     assert(s.players.p1.hand.length === 1 && s.players.p1.field.spirits.length === 0 && s.players.p1.trashCores === 4, "烈神速：拒否されたら何も動かない")
 }
 {
     const s = resshinGame(5, "main")
-    assert(act(s, "p1", { type: "resshinsokuSummon", handIndex: 0 }) !== null, "烈神速：アタックステップ以外では使えない")
+    assert(act(s, "p1", { type: "summon", handIndex: 0, mode: { kind: "resshinsoku" } }) !== null, "烈神速：アタックステップ以外では使えない")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part604）")
