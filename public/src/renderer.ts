@@ -985,6 +985,11 @@ export function render(view: GameView, ui: UiState): void {
         // 召喚・配置の支払い（2段）。選択肢の列に、①コスト／②置くコアの画面を組む
         renderPayStageSheet(view, ui.paying, choiceOptionsEl)
         show("choice-options", true)
+    } else if (myPendingChoice?.orderPick) {
+        // デッキへ戻す順番の選択（#1784）。orderPick があることが唯一の合図で、場・手札・公開ゾーン共通
+        renderOrderPick(choiceOptionsEl, myPendingChoice.prompt, myPendingChoice.orderPick, master)
+        appendInlineSkip()
+        show("choice-options", true)
     } else if (myPendingChoice?.distributeCores) {
         renderCoreAllocSheet(myPendingChoice, ui.coreAlloc ?? {}, ui.coreAllocOpen || window.innerWidth > 768, choiceOptionsEl)
         show("choice-options", true)
@@ -1098,10 +1103,6 @@ export function render(view: GameView, ui: UiState): void {
         // デッキの中身は cardIds（cardIndices と同じ並び）で選ぶ本人にだけ届く
         const revealed = view.revealedCards?.cardIds ?? []
         const deckIds = myPendingChoice.cardIds
-        if (myPendingChoice.prompt.includes("順番")) {
-            renderOrderPick(choiceOptionsEl, myPendingChoice.prompt, myPendingChoice.cardIndices ?? [],
-                (pos, idx) => myPendingChoice.cardZone === "deck" ? deckIds?.[pos] : revealed[idx], master)
-        } else {
         for (const [pos, idx] of (myPendingChoice.cardIndices ?? []).entries()) {
             const cardId = myPendingChoice.cardZone === "deck" ? deckIds?.[pos] : revealed[idx]
             if (cardId === undefined) continue
@@ -1112,7 +1113,6 @@ export function render(view: GameView, ui: UiState): void {
             b.classList.add("tip-card")
             b.dataset.cardId = cardId
             choiceOptionsEl.appendChild(b)
-        }
         }
         appendInlineSkip()
         show("choice-options", true)

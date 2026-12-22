@@ -326,9 +326,8 @@ console.log("=== 7. キシュードッグ＋【影武者】（Q5411・Q961） ==
     act(state, "p2", { type: "resolveChoice", option: state.pendingChoice!.options![0]! })
     if (state.pendingChoice?.effectCostPay) payFirstOption(state, "p2")
     // 残りの手札は通常どおりデッキの下に戻る（Q961）
-    while (state.pendingChoice?.kind === "card") {
-        act(state, "p2", { type: "resolveChoice", cardIndex: state.pendingChoice.cardIndices![0]! })
-    }
+    // 順番選択（#1784）は order で1回に全部返す（今の順のまま）
+    if (state.pendingChoice?.orderPick) act(state, "p2", { type: "resolveChoice", order: [...state.pendingChoice.orderPick.keys] })
     assert(state.pendingChoice === null, "完了すること")
     assert(state.players.p2.hand.length === 0, "残りの手札は通常どおりデッキの下に戻る（Q961）")
     assert(state.players.p2.field.spirits.some((s) => s.instanceId === p2Sp.instanceId), "元のスピリットは場に残る")

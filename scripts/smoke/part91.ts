@@ -50,7 +50,7 @@ console.log("=== deckReveal：手札に加えるネクサスを選べる ===")
     assert(s.players.p1.hand.length === handBefore + 1, "手札は1枚だけ増える")
 }
 
-console.log("--- 残りを戻す順番を選べる（最後の1枚以外はスキップできない） ---")
+console.log("--- 残りを戻す順番を選べる（スキップできない） ---")
 {
     const s = setup("reveal-order-test")
     s.interactiveTargets = true
@@ -67,16 +67,14 @@ console.log("--- 残りを戻す順番を選べる（最後の1枚以外はス�
     const remaining = [...s.revealedCards!.cardIds]
     assert(remaining.length === 4, "残りは4枚")
 
-    // 先頭ではない BS01-050 を最初に戻す
+    // 先頭ではない BS01-050 を最初に戻し、残りは公開順。順番は1回で全部送る（#1784）
     const firstBack = remaining.indexOf("BS01-050")
-    assert(act(s, "p1", { type: "resolveChoice", cardIndex: firstBack }) === null, "戻す1枚目を選ぶ")
-    assert(s.players.p1.deck[s.players.p1.deck.length - 1] === "BS01-050", "選んだカードがデッキの一番下へ")
-
-    // 残り3枚 → まだ選択が続く（1枚だけになるまで自動化されない）
-    while (s.pendingChoice) {
-        const idx = s.pendingChoice.cardIndices?.[0] ?? 0
-        assert(act(s, "p1", { type: "resolveChoice", cardIndex: idx }) === null, "続けて1枚ずつ選ぶ")
-    }
+    const order = [firstBack, ...remaining.map((_, i) => i).filter((i) => i !== firstBack)].map(String)
+    assert(act(s, "p1", { type: "resolveChoice", order }) === null, "戻す順番を1回で送る")
+    assert(
+        s.players.p1.deck.slice(-4).join(",") === order.map((k) => remaining[Number(k)]).join(","),
+        "選んだ順でデッキの下に並ぶ",
+    )
     assert(s.pendingChoice === null, "選択は解消される")
     assert(s.revealedCards === undefined, "公開ゾーンは片付けられる")
     assert(s.players.p1.deck.length >= 4, "残りのカードがデッキへ戻っている")

@@ -71,12 +71,8 @@ console.log("=== deckReveal：公開ゾーン経由で選んでもデッキが�
         "選んだ再入で、デッキの上からさらに5枚が抜かれたりしない",
     )
 
-    // 残り4枚の「戻す順番」を最後まで進める（2026-09-26 の統合で、reveal の順番選択は
-    // 「最後の1枚は自動」以外はスキップできない＝毎回1枚選ぶ必要がある）
-    while (s.pendingChoice) {
-        const idx = s.pendingChoice.cardIndices?.[0] ?? 0
-        assert(act(s, "p1", { type: "resolveChoice", cardIndex: idx }) === null, "戻す順番を1枚ずつ選ぶ")
-    }
+    // 残り4枚の「戻す順番」は1回で全部送る（#1784。公開順のまま）
+    assert(act(s, "p1", { type: "resolveChoice", order: s.pendingChoice!.orderPick!.keys }) === null, "戻す順番を1回で送る")
     assert(zoneCount(s) === 0, "公開ゾーンが片付く")
     assert(s.players.p1.hand.length === totalBefore - s.players.p1.deck.length, "手札に加わったのは1枚だけ")
     assert(totalCards(s) === totalBefore, "デッキ＋手札の総数が変わらない（カードが消えていない）")
@@ -96,10 +92,9 @@ console.log("=== セカンドサイト：デッキ上3枚を公開し、好き�
     assert(s.players.p1.hand.length === totalBefore - s.players.p1.deck.length - 3, "手札には加わらない")
     assert(s.pendingChoice?.optional === false, "上に戻す順番はスキップできない（残りが下に沈むため）")
 
-    // 3枚目 → 2枚目 → 残り の順で選ぶ＝元の並びを逆にする
-    assert(act(s, "p1", { type: "resolveChoice", cardIndex: 2 }) === null, "1番上に置くカードを選ぶ")
-    assert(act(s, "p1", { type: "resolveChoice", cardIndex: 1 }) === null, "2番目に置くカードを選ぶ")
-    assert(s.pendingChoice === null, "残り1枚は自動で戻る")
+    // 3枚目 → 2枚目 → 1枚目 の順で1回に送る＝元の並びを逆にする（#1784）
+    assert(act(s, "p1", { type: "resolveChoice", order: ["2", "1", "0"] }) === null, "戻す順番を1回で送る")
+    assert(s.pendingChoice === null, "選択待ちが解消する")
     assert(zoneCount(s) === 0, "公開ゾーンが片付く")
     assert(
         JSON.stringify(s.players.p1.deck.slice(0, 3)) === JSON.stringify([top3[2], top3[1], top3[0]]),

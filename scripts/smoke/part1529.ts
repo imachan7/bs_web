@@ -48,7 +48,10 @@ function game(seed: string, deckTop: string[], reserveNormal: number): GameState
 function answerAll(s: GameState, placeSoul: boolean): void {
     for (let i = 0; i < 30 && s.pendingChoice; i++) {
         const pc = s.pendingChoice
-        if (pc.effectCostPay) {
+        if (pc.orderPick) {
+            // 順番選択（#1784）は order で1回に全部返す（今の順のまま）
+            handleAction(s, pc.pid, { type: "resolveChoice", order: [...pc.orderPick.keys] })
+        } else if (pc.effectCostPay) {
             const err = handleAction(s, pc.pid, {
                 type: "resolveChoice",
                 option: pc.options![0]!,

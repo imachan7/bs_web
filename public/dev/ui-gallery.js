@@ -338,7 +338,7 @@ const SCENES = [
       await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
       await press(c.A, "メイン効果を使う")
       await pressOpt(c.A, "この支払いで確定")
-      await waitSel(c.A, "#choice-options button[data-order-index], #choice-options button[data-card-index]")
+      await waitSel(c.A, "#choice-options button[data-order-key], #choice-options button[data-card-index]")
       await sleep(1200)
     },
   },
@@ -349,10 +349,10 @@ const SCENES = [
       await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
       await press(c.A, "メイン効果を使う")
       await pressOpt(c.A, "この支払いで確定")
-      await waitSel(c.A, "#choice-options button[data-order-index]")
-      const btns = [...c.A.querySelectorAll("#choice-options button[data-order-index]")]
+      await waitSel(c.A, "#choice-options button[data-order-key]")
+      const btns = [...c.A.querySelectorAll("#choice-options button[data-order-key]")]
       btns[1]?.click(); await sleep(500)
-      const btns2 = [...c.A.querySelectorAll("#choice-options button[data-order-index]")]
+      const btns2 = [...c.A.querySelectorAll("#choice-options button[data-order-key]")]
       ;(btns2.find((b) => !b.classList.contains("order-picked")) || btns2[0])?.click()
       await sleep(800)
     },
@@ -364,9 +364,24 @@ const SCENES = [
       await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
       await press(c.A, "メイン効果を使う")
       await pressOpt(c.A, "この支払いで確定")
-      await waitSel(c.A, "#choice-options button[data-order-index]")
-      for (const i of [2, 0, 1]) { [...c.A.querySelectorAll("#choice-options button[data-order-index]")][i]?.click(); await sleep(400) }
+      await waitSel(c.A, "#choice-options button[data-order-key]")
+      for (const i of [2, 0, 1]) { [...c.A.querySelectorAll("#choice-options button[data-order-key]")][i]?.click(); await sleep(400) }
       await press(c.A, "決定（この順番で戻す）", 2000)
+    },
+  },
+  {
+    // BS34-079 源氏八極無双陣（源氏8体で相手のスピリット/ネクサス/バーストすべてを好きな順番でデッキの下へ）。
+    // 伏せた相手バーストは裏面＋「バースト」名のボタンで出る（中身は渡らない。#1784差し戻し）
+    id: "orderBurst", name: "8e 伏せた相手バーストを含む順番選択（源氏八極無双陣）",
+    board: () => ({
+      me: base({ reserve: 10, hand: ["BS34-079", GRIP], field: { spirits: ["BS31-041", "BS31-044", "BS32-032", "BS32-035", "BS33-038", "BS33-040", "BS34-031", "BS34-039"].map((cardId) => ({ cardId, cores: 1 })), nexuses: [] } }),
+      opp: base({ burst: BURST, field: { spirits: spirits(2), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      await play(c, "BS34-079", "使用")
+      for (const t of ["フラッシュ", "フラッシュ効果を使う", "この支払いで確定"]) await pressOpt(c.A, t)
+      await waitSel(c.A, "#choice-options button[data-order-key]")
+      await sleep(1200)
     },
   },
   {
