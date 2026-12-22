@@ -1329,6 +1329,21 @@ async function init(): Promise<void> {
             rerender()
         })
     }
+    // BS08ビクティム（handDiscard）：支払いの欄を開く前の手札破棄選択の確定・中止
+    byId("choice-options").addEventListener("click", (e) => {
+        if (closestData(e, "data-extra-discard-done")) {
+            const pick = ui.extraDiscardPick
+            if (!pick || pick.optional !== true) return
+            ui.extraDiscardPick = null
+            pick.resume(pick.picked)
+            return
+        }
+        if (closestData(e, "data-extra-discard-cancel")) {
+            if (!ui.extraDiscardPick) return
+            ui.extraDiscardPick = null
+            rerender()
+        }
+    })
     byId("btn-cancel-target").addEventListener("click", () => {
         ui.targeting = null
         ui.awakenTarget = null

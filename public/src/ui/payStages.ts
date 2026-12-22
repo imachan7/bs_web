@@ -404,7 +404,8 @@ export function updatePayUi(v: GameView, pay: PayingState): void {
     if (infoEl && !infoEl.querySelector("button")) {
         infoEl.textContent = payStageHeading(v, pay)
     }
-    // 3. 場のスピリット／ネクサスは既存 DOM 要素のまま、クラスと .pay-badge だけ更新
+    // 3. 場のスピリット／ネクサスは既存 DOM 要素のまま、クラスとコア増減表示だけ更新
+    const mobile = window.innerWidth <= 768
     const instMap = new Map(fieldInsts(v).map((i) => [i.instanceId, i]))
     const canMore = canTakeMore(v, pay, stage)
     for (const zoneId of ["my-spirits", "my-nexuses"]) {
@@ -417,21 +418,34 @@ export function updatePayUi(v: GameView, pay: PayingState): void {
             const canTake = inst !== undefined && canMore && split.normal < usableOn(v, pay, inst)
             el.classList.toggle("targetable", canTake)
             el.classList.toggle("clickable", canTake)
-            const existing = el.querySelector<HTMLElement>(":scope > .card-actions > .pay-badge")
-            if (split.normal > 0 || split.soul > 0) {
-                const badge = existing ?? document.createElement("div")
-                badge.className = "pay-badge"
-                badge.innerHTML =
-                    split.soul > 0
-                        ? split.normal > 0
-                            ? `−${split.normal}＋<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">`
-                            : `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">−1`
-                        : `−${split.normal}`
-                if (!existing) cardActionsOf(el).appendChild(badge)
-            } else if (existing) {
-                const parent = existing.parentElement
-                existing.remove()
-                if (parent?.classList.contains("card-actions") && parent.childElementCount === 0) parent.remove()
+            if (mobile) {
+                const coresEl = el.querySelector<HTMLElement>(".cores")
+                const existingDelta = coresEl?.querySelector<HTMLElement>(":scope > .spread-core-delta")
+                if (inst !== undefined && (split.normal > 0 || split.soul > 0)) {
+                    const delta = existingDelta ?? document.createElement("span")
+                    delta.className = "spread-core-delta"
+                    delta.textContent = `→${Math.max(0, inst.cores - split.normal - split.soul)}`
+                    if (!existingDelta && coresEl) coresEl.appendChild(delta)
+                } else if (existingDelta) {
+                    existingDelta.remove()
+                }
+            } else {
+                const existing = el.querySelector<HTMLElement>(":scope > .card-actions > .pay-badge")
+                if (split.normal > 0 || split.soul > 0) {
+                    const badge = existing ?? document.createElement("div")
+                    badge.className = "pay-badge"
+                    badge.innerHTML =
+                        split.soul > 0
+                            ? split.normal > 0
+                                ? `−${split.normal}＋<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">`
+                                : `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">−1`
+                            : `−${split.normal}`
+                    if (!existing) cardActionsOf(el).appendChild(badge)
+                } else if (existing) {
+                    const parent = existing.parentElement
+                    existing.remove()
+                    if (parent?.classList.contains("card-actions") && parent.childElementCount === 0) parent.remove()
+                }
             }
             // 盤面カード上のソウルコア札をこの段の可否・選択状態に同期する
             const existingSoul = el.querySelector<HTMLButtonElement>(":scope > .soul-pay-badge")
@@ -465,14 +479,27 @@ export function updatePayUi(v: GameView, pay: PayingState): void {
         el.classList.toggle("targetable", canRes)
         el.classList.toggle("clickable", canRes)
         el.classList.toggle("pay-source-active", resSplit.normal > 0 || resSplit.soul > 0)
-        const existing = el.querySelector<HTMLElement>(":scope > .pay-take-badge")
-        if (resSplit.normal > 0) {
-            const badge = existing ?? document.createElement("span")
-            badge.className = "pay-take-badge"
-            badge.textContent = `−${resSplit.normal}`
-            if (!existing) el.appendChild(badge)
-        } else if (existing) {
-            existing.remove()
+        if (mobile && el === matRes) {
+            const nEl = el.querySelector<HTMLElement>(".mat-n")
+            const existingDelta = nEl?.querySelector<HTMLElement>(":scope > .spread-core-delta")
+            if (resSplit.normal > 0) {
+                const delta = existingDelta ?? document.createElement("span")
+                delta.className = "spread-core-delta"
+                delta.textContent = `→${Math.max(0, reservePool(v) - resSplit.normal)}`
+                if (!existingDelta && nEl) nEl.appendChild(delta)
+            } else if (existingDelta) {
+                existingDelta.remove()
+            }
+        } else {
+            const existing = el.querySelector<HTMLElement>(":scope > .pay-take-badge")
+            if (resSplit.normal > 0) {
+                const badge = existing ?? document.createElement("span")
+                badge.className = "pay-take-badge"
+                badge.textContent = `−${resSplit.normal}`
+                if (!existing) el.appendChild(badge)
+            } else if (existing) {
+                existing.remove()
+            }
         }
     }
     // リザーブマット上のソウルコア札を同期する
@@ -969,6 +996,8 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
 
         const discardNames = (pay.extraDiscardHandIndices ?? []).flatMap((i) => v.players[v.you].hand?.[i] ?? []).map((id) => master(id).name)
         if (discardNames.length > 0) sheet.append(div("pay-hint pay-reason", `追加コスト：${discardNames.join("・")}を破棄`))
+        const payDiscardNames = pay.discardHandIndices.flatMap((i) => v.players[v.you].hand?.[i] ?? []).map((id) => master(id).name)
+        if (payDiscardNames.length > 0) sheet.append(div("pay-hint pay-reason", `手札破棄で支払い：${payDiscardNames.join("・")}を破棄（-${payDiscardNames.length}）`))
 
         // スマホのみ：【神速】疲労肩代わり（data-shinsokuassist）と破壊払い（data-payoff）を広げた支払い欄の中に出す（#targeting-info には出さない）
         if (mobile && stage === "cost") {
@@ -1072,4 +1101,28 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
     }
     sheet.append(nav)
     host.append(sheet)
+}
+
+// BS08ビクティム（handDiscard）：支払いの欄を開く前に破棄する手札を選ぶ帯（0枚可。PC・スマホ共通）
+export function renderHandPickBar(pickedCount: number, maxCount: number, host: HTMLElement): void {
+    const bar = div("hand-pick-bar pay-bar")
+    const info = div("pay-bar-info")
+    const counts = div("pay-bar-counts")
+    const span = document.createElement("span")
+    span.className = "pay-bar-count active"
+    span.textContent = `破棄する手札 ${pickedCount}／${maxCount}`
+    counts.append(span)
+    info.append(counts, div("pay-bar-note", "手札を押して選ぶ（0枚可）"))
+    const actions = div("pay-bar-actions")
+    const done = document.createElement("button")
+    done.dataset.extraDiscardDone = "1"
+    done.dataset.btnRole = "primary"
+    done.textContent = "この枚数で支払いへ"
+    const cancel = document.createElement("button")
+    cancel.dataset.extraDiscardCancel = "1"
+    cancel.dataset.btnRole = "ghost"
+    cancel.textContent = "やめる"
+    actions.append(done, cancel)
+    bar.append(info, actions)
+    host.append(bar)
 }

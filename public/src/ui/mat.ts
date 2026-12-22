@@ -111,10 +111,19 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
                 if (reservePayableNow(view, ui.paying)) reserve.classList.add("targetable", "clickable")
                 if (taken > 0) {
                     reserve.classList.add("pay-source-active")
-                    const badge = document.createElement("span")
-                    badge.className = "pay-take-badge"
-                    badge.textContent = `−${taken}`
-                    reserve.appendChild(badge)
+                    if (window.innerWidth <= 768) {
+                        const nEl = reserve.querySelector<HTMLElement>(".mat-n")
+                        const baseNormal = p.reserve - (soulHere ? 1 : 0)
+                        const delta = document.createElement("span")
+                        delta.className = "spread-core-delta"
+                        delta.textContent = `→${Math.max(0, baseNormal - taken)}`
+                        nEl?.appendChild(delta)
+                    } else {
+                        const badge = document.createElement("span")
+                        badge.className = "pay-take-badge"
+                        badge.textContent = `−${taken}`
+                        reserve.appendChild(badge)
+                    }
                 }
                 // §8.4：リザーブのソウルコアを通常コアとは別の札として出し、この段で選べるときだけクリックで切り替え
                 const stage = ui.paying.step

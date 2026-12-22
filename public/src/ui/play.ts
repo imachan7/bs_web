@@ -12,7 +12,7 @@ import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPaySummonCostByHa
 import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } from "../../../shared/summon"
 import { blockFieldCoreTollCount, blockPayCost } from "../../../shared/block"
 import { oppReservePayAllowance } from "../../../shared/rules/oppReservePay"
-import { toggleDiscardPay, startChoicePaying, assignPayCore } from "./payInput"
+import { startChoicePaying, assignPayCore } from "./payInput"
 import { fillFromReserve, fillReserve, initStagedPay } from "./payStages"
 import { stepCoreAlloc } from "./coreAllocSheet"
 import { stepSpreadPlan } from "./coreSpreadDock"
@@ -219,7 +219,7 @@ export function startTrashSummon(trashIndex: number): void {
 }
 
 // 軽減後コスト（+維持コア）がリザーブで足りるなら即送信、足りなければ支払いモードを開始する
-export function tryPlay(handIndex: number, card: CardData, targetInstanceId: string | undefined, level?: number, substituteInstanceId?: string, braveTargetInstanceId?: string, altSummonNexusInstanceIds?: string[], exReductionTrashIndices?: number[], soulOnlyDeclined?: boolean, soulWaiver?: boolean, fromTegamoto?: boolean, cores?: number, asMagic?: boolean, useOptionalCost?: number, mode?: SummonMode, extraDiscard?: number[]): void {
+export function tryPlay(handIndex: number, card: CardData, targetInstanceId: string | undefined, level?: number, substituteInstanceId?: string, braveTargetInstanceId?: string, altSummonNexusInstanceIds?: string[], exReductionTrashIndices?: number[], soulOnlyDeclined?: boolean, soulWaiver?: boolean, fromTegamoto?: boolean, cores?: number, asMagic?: boolean, useOptionalCost?: number, mode?: SummonMode, extraDiscard?: number[], discardPay?: number[]): void {
     if (!view) return
     const reserveOnlySummon = (mode?.kind === "soku" || mode?.kind === "flashSummon") && !view.isFlashTiming ? true : undefined
     const actAsMagic = asMagic === true || card.type === "magic"
@@ -320,7 +320,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     const payOffAvailable = reserveOnlySummon !== true && !actAsMagic && isSummonableCardType(card.type) && summonPayOffOptions(view, view.you, card.cardId).length > 0
     const millDeckSpec = reserveOnlySummon !== true && !actAsMagic && !altSummonNexusInstanceIds && isSummonableCardType(card.type) ? selfMillDeckSpec(view, view.you, card, false, fromTegamoto === true ? "tegamoto" : "hand") : null
     const millDeckMax = millDeckSpec ? Math.min(millDeckSpec.maxCount, view.players[view.you].deckCount) : 0
-    const altAvailable = millPayable > 0 || handDiscardPayable > 0 || payOffAvailable || millDeckMax > 0
+    const altAvailable = millPayable > 0 || (handDiscardPayable > 0 && discardPay === undefined) || payOffAvailable || millDeckMax > 0
     // 案B-inside: reserveには[ソウルコア]が含まれる。auto即送信は通常コアで足りるときだけにして、
     // [ソウルコア]を使うかどうかは支払いモードのトグルでプレイヤーが選ぶ（2026-10-05確定）
     const soulInReserve = view.players[view.you].soulCore?.zone === "reserve"
@@ -388,17 +388,44 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
             eligible: discardPlan.eligible,
             count: discardPlan.count,
             picked: [],
-            resume: (picked) => tryPlay(handIndex, card, targetInstanceId, level, substituteInstanceId, braveTargetInstanceId, altSummonNexusInstanceIds, exReductionTrashIndices, soulOnlyDeclined, soulWaiver, fromTegamoto, cores, asMagic, useOptionalCost, mode, picked),
+            resume: (picked) => tryPlay(handIndex, card, targetInstanceId, level, substituteInstanceId, braveTargetInstanceId, altSummonNexusInstanceIds, exReductionTrashIndices, soulOnlyDeclined, soulWaiver, fromTegamoto, cores, asMagic, useOptionalCost, mode, picked, discardPay),
         }
         rerender()
         return
     }
+    // BS08ビクティム（handDiscard）：支払いの欄を開く前に破棄する手札を選ぶ（0〜handDiscardPayable枚。PC・スマホ共通）
+    if (handDiscardPayable > 0 && discardPay === undefined) {
+        const hand = view.players[view.you].hand ?? []
+        const excluded = new Set(extraDiscard ?? (discardPlan !== null ? discardPlan.eligible.slice(0, discardPlan.count) : []))
+        const eligible = hand.map((_, i) => i).filter((i) => (fromTegamoto === true || i !== handIndex) && !excluded.has(i))
+        const maxPick = Math.min(handDiscardPayable, eligible.length)
+        if (maxPick > 0) {
+            ui.targeting = null
+            ui.braveSummonSelect = null
+            ui.altSummonSelect = null
+            ui.exReductionSelect = null
+            ui.soulCoreOnlySelect = null
+            ui.magicConfirm = null
+            ui.extraDiscardPick = {
+                handIndex,
+                ...tg,
+                cardId: card.cardId,
+                eligible,
+                count: maxPick,
+                picked: [],
+                optional: true,
+                resume: (picked) => tryPlay(handIndex, card, targetInstanceId, level, substituteInstanceId, braveTargetInstanceId, altSummonNexusInstanceIds, exReductionTrashIndices, soulOnlyDeclined, soulWaiver, fromTegamoto, cores, asMagic, useOptionalCost, mode, extraDiscard, picked),
+            }
+            rerender()
+            return
+        }
+    }
     // waiver配置は維持コア1個を[ソウルコア]が担うため、通常コアはコストぶんだけで足りる
-    if (soulWaiver === true && !soulPaymentChoosable && extraDiscard === undefined && oppReserveAllowance === 0 && ui.payMode === "auto" && !altAvailable && soulInReserve && reserve - 1 >= cost) {
+    if (soulWaiver === true && !soulPaymentChoosable && extraDiscard === undefined && discardPay === undefined && oppReserveAllowance === 0 && ui.payMode === "auto" && !altAvailable && soulInReserve && reserve - 1 >= cost) {
         sendPlay(card.type, handIndex, targetInstanceId, undefined, undefined, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, exReductionTrashIndices, undefined, true, undefined, fromTegamoto, undefined, asMagic, undefined, useOptionalCost, undefined, mode)
         return
     }
-    if (!chooseInSheet && ui.payMode === "auto" && !altAvailable && !requiresSoulCore && !soulPaymentChoosable && extraDiscard === undefined && oppReserveAllowance === 0 && soulWaiver !== true && (!isSoulSoku || soulInReserve) && reserve - (soulInReserve ? 1 : 0) >= (isSoulSoku ? cost - 1 : cost) + maintain) {
+    if (!chooseInSheet && ui.payMode === "auto" && !altAvailable && !requiresSoulCore && !soulPaymentChoosable && extraDiscard === undefined && discardPay === undefined && oppReserveAllowance === 0 && soulWaiver !== true && (!isSoulSoku || soulInReserve) && reserve - (soulInReserve ? 1 : 0) >= (isSoulSoku ? cost - 1 : cost) + maintain) {
         sendPlay(card.type, handIndex, targetInstanceId, reserveOnlySummon === true ? [] : undefined, level, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, undefined, isSoulSoku ? true : undefined, reserveOnlySummon === true ? false : undefined, undefined, fromTegamoto, cores, asMagic, undefined, useOptionalCost)
         return
     }
@@ -421,7 +448,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
         ...(requiresSoulCore ? { requiresSoulCore: true as const } : {}),
         ...(targetInstanceId ? { targetInstanceId } : {}), 
         assigned: {}, 
-        discardHandIndices: [],
+        discardHandIndices: discardPay ?? [],
         ...(discardPlan !== null ? { extraDiscardHandIndices: extraDiscard ?? discardPlan.eligible.slice(0, discardPlan.count) } : {}),
         millPay: 0,
         shinsokuAssistInstanceIds: [],
@@ -665,8 +692,12 @@ export function proceedHandSummon(handIndex: number, card: CardData, useOptional
 function pickExtraDiscard(handIndex: number): void {
     const pick = ui.extraDiscardPick
     if (pick === null || !pick.eligible.includes(handIndex)) return
-    pick.picked = pick.picked.includes(handIndex) ? pick.picked.filter((i) => i !== handIndex) : [...pick.picked, handIndex]
-    if (pick.picked.length < pick.count) {
+    if (pick.picked.includes(handIndex)) {
+        pick.picked = pick.picked.filter((i) => i !== handIndex)
+    } else if (pick.picked.length < pick.count) {
+        pick.picked = [...pick.picked, handIndex]
+    }
+    if (pick.optional === true || pick.picked.length < pick.count) {
         rerender()
         return
     }
@@ -687,12 +718,7 @@ export function onHandClick(handIndex: number): void {
         return
     }
     if (ui.awakenTarget !== null || ui.soulSwapSelect !== null) return // 覚醒/[ソウルコア]交換モード中は手札操作を抑止
-    if (ui.paying !== null) {
-        // 支払いモード中は新規の手札操作を抑止するが、
-        // 代替コストで「破棄する手札を選ぶ」場合だけはクリックを受け付ける（BS08ビクティム）
-        toggleDiscardPay(handIndex)
-        return
-    }
+    if (ui.paying !== null) return // 支払いモード中は手札操作を抑止（破棄する手札は欄を開く前の extraDiscardPick で選ぶ）
     if (ui.directedAttack !== null) return // 指定アタックの対象選択モード中は手札操作を抑止
     const hand = view.players[view.you].hand
     const cardId = hand?.[handIndex]

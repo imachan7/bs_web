@@ -864,11 +864,11 @@ export function fieldCardEl(
     const soulOnThis =
         view.players[ownerPid].soulCore?.zone === "instance" &&
         view.players[ownerPid].soulCore.instanceId === inst.instanceId
-    // 支払いモード中は支払い後のコア数を並記する（例: コア 4→2。2026-10-06 ユーザー要望）
+    // 支払いモード中は支払い後のコア数を並記する（PC は「コア 4→2」、スマホは下の .spread-core-delta で「4→2」を出す）
     const payAssigned = ui.paying?.assigned[inst.instanceId] ?? 0
     const paySoulHere = ui.paying?.soulPayInstanceId === inst.instanceId ? 1 : 0
     const afterPay = inst.cores - payAssigned - paySoulHere
-    cores.append(coreIcon(), labelEl("コア "), `${inst.cores}${afterPay !== inst.cores ? `→${afterPay}` : ""}`)
+    cores.append(coreIcon(), labelEl("コア "), `${inst.cores}${!mobile.matches && afterPay !== inst.cores ? `→${afterPay}` : ""}`)
     overlay.appendChild(cores)
     el.appendChild(overlay)
     // §8.4：数字は合計（ソウルコア込み）。印はカードに重ねるこの1つだけにする（数字の横にも添えると2個載っているように見えた。2026-12-13 ユーザー決定）
@@ -952,10 +952,17 @@ export function fieldCardEl(
             if (coreAllocCanMove(view.pendingChoice, ui.coreAlloc ?? {})) el.classList.add("targetable", "clickable")
             const n = ui.coreAlloc?.[inst.instanceId] ?? 0
             if (n > 0) {
-                const badge = document.createElement("div")
-                badge.className = "pay-badge alloc-badge"
-                badge.textContent = `+${n}`
-                cardActions(el).appendChild(badge)
+                if (mobile.matches) {
+                    const delta = document.createElement("span")
+                    delta.className = "spread-core-delta"
+                    delta.textContent = `→${inst.cores + n}`
+                    cores.appendChild(delta)
+                } else {
+                    const badge = document.createElement("div")
+                    badge.className = "pay-badge alloc-badge"
+                    badge.textContent = `+${n}`
+                    cardActions(el).appendChild(badge)
+                }
             }
             // PC はカードの上に −／＋ を出す（右上の欄に置き先ごとの行を足すと、置き先が増えるたびに下へ伸びた。2026-11-28 ユーザー指摘）。スマホは CSS で隠す
             const step = document.createElement("div")
@@ -1061,15 +1068,22 @@ export function fieldCardEl(
             // クリック割り当ての上限は通常コア数にする（2026-10-06）
             const normals = Math.min(spendableNormals(view, inst), usableOn(view, ui.paying, inst))
             if (split.normal > 0 || split.soul > 0) {
-                const badge = document.createElement("div")
-                badge.className = "pay-badge"
-                badge.innerHTML =
-                    split.soul > 0
-                        ? split.normal > 0
-                            ? `−${split.normal}＋<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">`
-                            : `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">−1`
-                        : `−${split.normal}`
-                cardActions(el).appendChild(badge)
+                if (mobile.matches) {
+                    const delta = document.createElement("span")
+                    delta.className = "spread-core-delta"
+                    delta.textContent = `→${Math.max(0, inst.cores - split.normal - split.soul)}`
+                    cores.appendChild(delta)
+                } else {
+                    const badge = document.createElement("div")
+                    badge.className = "pay-badge"
+                    badge.innerHTML =
+                        split.soul > 0
+                            ? split.normal > 0
+                                ? `−${split.normal}＋<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">`
+                                : `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">−1`
+                            : `−${split.normal}`
+                    cardActions(el).appendChild(badge)
+                }
             }
             if (split.normal < normals) {
                 el.classList.add("targetable", "clickable")
@@ -1145,15 +1159,22 @@ export function fieldCardEl(
             // クリック割り当ての上限は通常コア数にする（2026-10-06）
             const normals = Math.min(spendableNormals(view, inst), usableOn(view, ui.paying, inst))
             if (split.normal > 0 || split.soul > 0) {
-                const badge = document.createElement("div")
-                badge.className = "pay-badge"
-                badge.innerHTML =
-                    split.soul > 0
-                        ? split.normal > 0
-                            ? `−${split.normal}＋<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">`
-                            : `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">−1`
-                        : `−${split.normal}`
-                cardActions(el).appendChild(badge)
+                if (mobile.matches) {
+                    const delta = document.createElement("span")
+                    delta.className = "spread-core-delta"
+                    delta.textContent = `→${Math.max(0, inst.cores - split.normal - split.soul)}`
+                    cores.appendChild(delta)
+                } else {
+                    const badge = document.createElement("div")
+                    badge.className = "pay-badge"
+                    badge.innerHTML =
+                        split.soul > 0
+                            ? split.normal > 0
+                                ? `−${split.normal}＋<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">`
+                                : `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">−1`
+                            : `−${split.normal}`
+                    cardActions(el).appendChild(badge)
+                }
             }
             if (split.normal < normals) {
                 el.classList.add("targetable", "clickable")

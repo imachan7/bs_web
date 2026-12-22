@@ -6,7 +6,7 @@ import { attachCardArt, preserveImages } from "../cardArt"
 import { burstSetCoresRequired } from "../../../shared/rules"
 import { handUsageOptions, tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { minLevelCores } from "../../../shared/rules/activation"
-import { payableFieldCores, payingAltPay } from "./paying"
+import { payableFieldCores } from "./paying"
 import { deferredStatOffset } from "./deferredStats"
 import { master, UiState, $ } from "../renderer"
 
@@ -173,12 +173,6 @@ export function handCardEl(
                 badge.className = "pay-discard-badge"
                 badge.textContent = `🗑${picked}`
                 el.appendChild(badge)
-            }
-            // 破棄に選べる手札（＝召喚するカード自身以外）はクリックできると分かるようにする
-            const altDiscardable = payingAltPay(view, ui.paying).kind === "handDiscard" && (ui.paying.fromTegamoto === true || !g.indices.includes(ui.paying.handIndex))
-            if (altDiscardable) {
-                el.classList.add("clickable")
-                el.classList.remove("unusable")
             }
         }
 

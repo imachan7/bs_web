@@ -4978,6 +4978,181 @@ const SCENES = [
       if (blocked.length > 0) throw new Error(`帯に隠れて押せないカードあり: ${blocked.join(", ")}`)
     },
   },
+  // BS08-071（handDiscard）：支払いの欄を開く前に手札7枚から破棄を選び、全候補の中央が elementFromPoint で押せることと支払い欄1行表示を検査
+  {
+    id: "handDiscardPickClear", name: "22f 手札破棄払い（BS08-071・手札7枚が1枚も隠れない）",
+    board: () => ({
+      me: base({
+        reserve: 7,
+        hand: ["BS08-071", GRIP, "SD06-001", "BS17-010", "BS17-019", "BS17-046", LAMP, NEXUS],
+        field: { spirits: [], nexuses: [] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#hand .card[data-card-id="BS08-071"]')
+      await press(c.A, "メイン効果を使う")
+      await pressOpt(c.A, "決定")
+      await sleep(500)
+      await play(c, GRIP, "召喚")
+      await waitSel(c.A, "#choice-options .hand-pick-bar")
+      if (c.A.querySelector("#choice-options .pay-sheet")) throw new Error("手札を選ぶ前に支払いの欄が開いている")
+      const cards = [...c.A.querySelectorAll("#hand .card.targetable")]
+      if (cards.length < 6) throw new Error(`候補手札が足りない（${cards.length}枚）`)
+      if (isMobile(c)) {
+        const box = c.A.querySelector("#action-buttons-container")
+        const h = Math.round(box.getBoundingClientRect().height)
+        if (h > 64) throw new Error(`手札破棄の帯が64px超（${h}px）`)
+        for (const b of box.querySelectorAll(".pay-bar-actions > button")) {
+          const bh = Math.round(b.getBoundingClientRect().height)
+          if (bh < 44) throw new Error(`帯のボタン高さ不足（${bh}px）`)
+        }
+      }
+      const blocked = []
+      for (const card of cards) {
+        card.scrollIntoView({ inline: "center", block: "nearest" })
+        const r = card.getBoundingClientRect()
+        const hit = c.A.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        if (!hit || !card.contains(hit)) blocked.push(`${card.dataset.cardId}(hit=${hit?.id || hit?.className || "none"})`)
+      }
+      if (blocked.length > 0) throw new Error(`手札が隠れて押せない: ${blocked.join(", ")}`)
+      cards[0].click(); await sleep(300)
+      await press(c.A, "この枚数で支払いへ")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      const line = [...c.A.querySelectorAll("#choice-options .pay-sheet .pay-reason")].find((x) => vis(x) && x.textContent.includes("手札破棄で支払い："))
+      if (!line) throw new Error("選んだ破棄手札が支払い欄に1行で出ていない")
+    },
+  },
+  // BS10-046（#choice-counter）：手札7枚の複数選択で、帯が64px以内・全7枚の中央が elementFromPoint で押せることを検査
+  {
+    id: "handMultiCounterClear", name: "22g 手札の複数選択（BS10-046・手札7枚が1枚も隠れない）",
+    board: () => ({
+      me: base({
+        reserve: 8,
+        hand: ["BS01-122", "BS01-121", "BS01-118", "BS01-119", "BS01-120", "BS01-123", "BS01-126", "BS01-127"],
+        field: { spirits: [{ cardId: "BS10-046", cores: 3 }, { cardId: "SD06-001", cores: 1 }, { cardId: "SD06-001", cores: 1 }], nexuses: [] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#hand .card[data-card-id="BS01-122"]')
+      await pressOpt(c.A, "使う")
+      await pressOpt(c.A, "フラッシュ効果を使う")
+      await pressOpt(c.A, "決定")
+      await waitSel(c.A, "#choice-counter:not(.hidden)")
+      const cards = [...c.A.querySelectorAll("#hand .card.targetable")]
+      if (cards.length < 7) throw new Error(`候補手札が足りない（${cards.length}枚）`)
+      if (isMobile(c)) {
+        const box = c.A.querySelector("#action-buttons-container")
+        const h = Math.round(box.getBoundingClientRect().height)
+        if (h > 64) throw new Error(`複数選択の帯が64px超（${h}px）`)
+        const skip = c.A.querySelector("#btn-skip-choice:not(.hidden)")
+        if (skip && Math.round(skip.getBoundingClientRect().height) < 44) throw new Error("帯の決定ボタン高さ不足")
+      }
+      const blocked = []
+      for (const card of cards) {
+        card.scrollIntoView({ inline: "center", block: "nearest" })
+        const r = card.getBoundingClientRect()
+        const hit = c.A.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        if (!hit || !card.contains(hit)) blocked.push(`${card.dataset.cardId}(hit=${hit?.id || hit?.className || "none"})`)
+      }
+      if (blocked.length > 0) throw new Error(`手札が隠れて押せない: ${blocked.join(", ")}`)
+    },
+  },
+  // 【神速】肩代わり（BS16-021）：スマホで広げた支払い欄の中にボタンが出て押せ、#targeting-info に二重出力されないことを検査
+  {
+    id: "shinsokuAssistSheet", name: "22h 【神速】肩代わり（BS16-021・スマホは支払い欄内）", turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({ reserve: 4, hand: ["BS01-053", GRIP], field: { spirits: [{ cardId: "BS16-021", cores: 1 }], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await play(c, "BS01-053", "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      if (isMobile(c)) {
+        const toggle = c.A.querySelector("#choice-options .pay-sheet.pay-folded .pay-sheet-toggle")
+        if (toggle) { toggle.click(); await sleep(300) }
+        if (c.A.querySelector("#targeting-info button[data-shinsokuassist]")) throw new Error("スマホで #targeting-info に肩代わりが二重に出ている")
+        const btn = c.A.querySelector("#choice-options .pay-sheet button[data-shinsokuassist]")
+        if (!btn || !vis(btn)) throw new Error("広げた支払い欄に肩代わりボタンが出ていない")
+        btn.click(); await sleep(300)
+        const after = c.A.querySelector("#choice-options .pay-sheet button[data-shinsokuassist]")
+        if (!after?.textContent.includes("☑")) throw new Error("肩代わりボタンが押せていない")
+      }
+    },
+  },
+  // 破壊払い／疲労肩代わり（SD27-003）：スマホで広げた支払い欄の中に data-payoff が出て押せ、#targeting-info に二重出力されないことを検査
+  {
+    id: "payOffSheet", name: "22i 破壊払い（SD27-003・スマホは支払い欄内）",
+    board: () => ({
+      me: base({ reserve: 8, hand: ["BS10-X02", GRIP], field: { spirits: [{ cardId: "SD27-003", cores: 3 }], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await play(c, "BS10-X02", "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      if (isMobile(c)) {
+        const toggle = c.A.querySelector("#choice-options .pay-sheet.pay-folded .pay-sheet-toggle")
+        if (toggle) { toggle.click(); await sleep(300) }
+        if (c.A.querySelector("#targeting-info button[data-payoff]")) throw new Error("スマホで #targeting-info に破壊払いが二重に出ている")
+        const btn = c.A.querySelector("#choice-options .pay-sheet button[data-payoff]")
+        if (!btn || !vis(btn)) throw new Error("広げた支払い欄に破壊払いボタンが出ていない")
+        btn.click(); await sleep(300)
+        const after = c.A.querySelector("#choice-options .pay-sheet button[data-payoff]")
+        if (!after?.textContent.includes("☑")) throw new Error("破壊払いボタンが押せていない")
+      }
+    },
+  },
+  // 手札選択の右端1枚（X13-12・手札7枚）：横に送れば右端のカードが右下ボタンに隠れず押せることを検査
+  {
+    id: "handRightEdgeClear", name: "22j 手札選択の右端（7枚・横に送って押せる）",
+    board: () => ({
+      me: base({
+        reserve: 8,
+        hand: ["X13-12", "SD06-001", "BS17-010", "BS17-019", "BS17-046", GRIP, "BS01-002"],
+        field: { spirits: spirits(2, 0, 2), nexuses: [] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await play(c, "X13-12", "召喚")
+      await pressOpt(c.A, "スピリット状態で召喚")
+      await waitSel(c.A, "#hand .card.targetable")
+      const hand = c.A.querySelector("#hand")
+      hand.scrollLeft = hand.scrollWidth
+      await sleep(200)
+      const cards = [...c.A.querySelectorAll("#hand .card.targetable")]
+      const last = cards[cards.length - 1]
+      const r = last.getBoundingClientRect()
+      const hit = c.A.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      if (!hit || !last.contains(hit)) throw new Error(`右端の手札が押せない(hit=${hit?.id || hit?.className || "none"})`)
+      last.click()
+      await waitSel(c.A, "#choice-options .pay-sheet")
+    },
+  },
+  // 2桁のコア増減表示（10→12・10→9）：スマホで「今→あと」がカード内に収まり、+2・−1 バッジが出ないことを検査
+  {
+    id: "coreDeltaTwoDigit", name: "22k 2桁コアの増減表示（10→12・はみ出しなし）", turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({ hand: ["BS16-X03", GRIP], trashCores: 7, field: { spirits: spirits(6, 0, 10), nexuses: [{ cardId: NEXUS, cores: 10 }] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await play(c, "BS16-X03", "召喚")
+      await waitSel(c.A, "#choice-options .core-alloc")
+      for (let i = 0; i < 2; i++) await clickSel(c.A, "#my-spirits .card.targetable", 300)
+      if (!isMobile(c)) return
+      const card = c.A.querySelector("#my-spirits .card")
+      if (card.querySelector(".pay-badge, .alloc-badge")) throw new Error("スマホで +2 バッジが残っている")
+      const delta = card.querySelector(".cores .spread-core-delta")
+      if (!delta || delta.textContent !== "→12") throw new Error(`2桁の増減表示が想定外: ${delta?.textContent}`)
+      const cr = card.getBoundingClientRect()
+      const dr = delta.getBoundingClientRect()
+      if (dr.right > cr.right + 1 || dr.left < cr.left - 1) throw new Error(`2桁表示がカードからはみ出した（card:${Math.round(cr.left)}..${Math.round(cr.right)}, delta:${Math.round(dr.left)}..${Math.round(dr.right)}）`)
+    },
+  },
 ]
 
 // 支払いの欄を、リザーブの＋と「次へ」だけで決定できるところまで進める

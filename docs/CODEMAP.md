@@ -3244,6 +3244,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `onPayStageClick`（fn）
 - `payStageHeading`（fn）
 - `renderPayStageSheet`（fn）
+- `renderHandPickBar`（fn）：BS08ビクティム（handDiscard）：支払いの欄を開く前に破棄する手札を選ぶ帯（0枚可。PC・スマホ共通）
 
 ## public/src/ui/paying.ts
 
