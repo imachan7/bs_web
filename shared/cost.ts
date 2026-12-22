@@ -175,6 +175,7 @@ function reductionAlsoColors(board: Board, pid: PlayerId, cardData: CardData): A
             if (effect.kind !== "reductionAlsoColor" || effect.scope === "self" || !entryActive(board, pid, source, effect, level)) continue
             if (effect.cardColor !== undefined && !cardHasColor(cardData, effect.cardColor)) continue
             if (effect.cardTypes !== undefined && !effect.cardTypes.some((t) => cardIsType(board, pid, cardData, t))) continue
+            if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (effect.turn === "own" && pid !== board.turnPlayer) continue
             if (effect.turn === "opponent" && pid === board.turnPlayer) continue

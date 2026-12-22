@@ -90,6 +90,8 @@ function countGates(node: unknown): number {
         if (GATE_KINDS_WITH_COST.has(obj["kind"]) && obj["cost"] !== undefined) n++
         // summonConditionIgnore の requiresSoulCorePayment（BS34 側近衆6種）は召喚支払い時の soulCorePaymentError を必ず通る
         if (obj["kind"] === "summonConditionIgnore" && obj["requiresSoulCorePayment"] === true) n++
+        // summonConditionIgnore の exhaustSelf（SD36-005）は、条件を満たさない召喚を選んだ時点で発生源の疲労が決まる（候補が複数なら先頭を使う簡略化）
+        if (obj["kind"] === "summonConditionIgnore" && obj["exhaustSelf"] === true) n++
         // freeSummonFromHand の returnAttackerAsCost（BS34-XX02-1）は確認待ちで断れる
         if (obj["kind"] === "freeSummonFromHand" && obj["returnAttackerAsCost"] === true) n++
     }

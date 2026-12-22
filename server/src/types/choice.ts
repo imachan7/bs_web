@@ -2,6 +2,7 @@
 
 import type { CardInstance, CardType, Color, DestroyContext, FamilyFilter, GameState, MagicEntryDef, PaySource, PlayerId, SymbolMark } from "../type"
 import type { EffectAction } from "./effectAction"
+import type { GameAction } from "./gameAction"
 import type { FieldEvent } from "./fieldEvent"
 
 // バースト判定1回ぶん（fireBurstOnEvent の引数そのまま。再開スタックに載せるので実体参照を持たない）
@@ -398,6 +399,14 @@ export interface PendingChoice {
         destroyTollIndex?: number // 疲労でなく破壊（blockCost destroyOwnSpirit）。blockDestroyTolls の何番目の破壊か
         spiritCoreTollIndex?: number // 疲労でなくコアすべてをトラッシュへ（制約 blockSpiritAllCoresToTrash）。blockSpiritCoreTolls の何番目の支払いか
     }
+    summonConditionExhaustPick?: {
+        // 召喚条件を疲労で無視できる発生源が2つ以上あるとき、どれを疲労させるかの選択待ち
+        // （SD36-005。2026-12-20 ユーザー確認）。**action は解決しない**。
+        // resume はクライアントから届いた召喚操作そのもの。答え（選んだ発生源）を
+        // conditionExhaustSourceId に載せて同じ操作をやり直す。引数を写して並べ直す形に
+        // しない（召喚に欄が増えたとき足し忘れても型検査で気づけず黙って抜けるため）
+        resume: Extract<GameAction, { type: "summon" } | { type: "summonFromTrash" }>
+    }
     blockLifeSoulPick?: {
         // ブロックの追加コスト（blockCost lifeCoreToReserve。BS26-016）でライフの[ソウルコア]を含めるかの選択待ち。
         // **action は解決しない**。答えを soulAnswers に足して finishBlockDeclaration をやり直す
@@ -792,7 +801,7 @@ export type ResumeFrame =
               voidCoreToSelfPerDestroyed?: true
               selfInstanceId?: string // voidCoreToSelfPerDestroyed の置き先
               thenDrawFixed?: number // destroy.thenDrawFixed：破壊できた数によらず固定枚数ドロー（「その後」。BS14-010）
-              addBpSymbols?: { bp: number; symbols: SymbolMark[]; selfInstanceId: string } // destroy.addBpSymbolsToSelf：破壊した時点のBPとシンボルの内訳を引数で運び、実際に破壊できたときだけ self へこのバトルの間追加する（SJ15-09-1）
+              addToSelf?: { bp?: number; symbols: SymbolMark[]; selfInstanceId: string } // destroy.addToSelf（bp は "bpAndSymbols" のときだけ）：破壊した時点のBPとシンボルの内訳を引数で運び、実際に破壊できたときだけ self へこのバトルの間追加する（SJ15-09-1）
           }
       }
     | {
