@@ -267,8 +267,16 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const last = lastBurstAction(state, owner)
         return last !== null && canPayResolve(state, owner, null, last.action, srcColors, srcType)
     },
-    // if：条件が成り立たないことは「解決できない」ではない（then の中身は条件が成り立ったときだけ見る側の責任）
-    if: () => true,
+    // if：条件が成り立たないことは「解決できない」ではない（then の中身は条件が成り立ったときだけ見る側の責任）。
+    // ただし oncePerTurn をすでに使い切っている場合や、cond が無い無条件枠で then が解決できない場合は不成立（BS37-010）
+    if: (state, owner, self, action, srcColors, srcType, eventTarget) => {
+        if (action.type !== "if") return false
+        if (action.oncePerTurn !== undefined && self !== null && isOnceUsed(state, owner, self, { id: action.oncePerTurn }, "triggeredUsedTurn")) {
+            return false
+        }
+        if (action.cond === undefined) return canPayResolve(state, owner, self, action.then, srcColors, srcType, eventTarget)
+        return true
+    },
     // 勝利（BSC18-040-3「コア10個をボイドに置くことで、自分はゲームに勝利する」）：常に対象なしで解決できる
     loseGame: () => true,
     // settleDerived：区切り自体はいつでも置ける（BS28-034/083 の pay の then に含む。判定表に無いと canPayResolve が偽になる）
@@ -761,6 +769,12 @@ export function unpayableReason(
             const r = unpayableReason(state, owner, self, a, srcColors, srcType, eventTarget)
             if (r !== null) return r
         }
+    }
+    if (action.type === "if") {
+        if (action.oncePerTurn !== undefined && self !== null && isOnceUsed(state, owner, self, { id: action.oncePerTurn }, "triggeredUsedTurn")) {
+            return "このターンはすでに使っている"
+        }
+        if (action.cond === undefined) return unpayableReason(state, owner, self, action.then, srcColors, srcType, eventTarget)
     }
     if (action.type === "exhaust") {
         if (action.target === "self") return "このスピリットが疲労している"
