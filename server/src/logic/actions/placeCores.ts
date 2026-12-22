@@ -402,6 +402,12 @@ function voidCoreRedirectAction(ctx: ActionCtx, action: WidePlaceCores): WidePla
 }
 
 const placeCoresHandler: ActionHandler<"placeCores"> = (ctx, wide) => {
+    // side つき（ボイド→リザーブ）は置かれる側ごとに、従来の自分のリザーブの形で解決する。コアの増加制限・置換は置かれる側で見る
+    if ("side" in wide) {
+        const receivers = wide.side === "both" ? [ctx.owner, opponentOf(ctx.owner)] : [opponentOf(ctx.owner)]
+        for (const pid of receivers) placeCoresHandler({ ...ctx, owner: pid, opp: opponentOf(pid) }, { type: "placeCores", from: "void", to: "reserve", count: wide.count })
+        return
+    }
     // paidSpirit は pay が destroyed へ書き換えるのでここには来ない。来ても gather の取り元に無く置けない（従来どおり）
     if (!isLegacyPlaceCores(wide)) return placeCoresGather(ctx, wide as PlaceCoresGatherAction)
     let current: PlaceCoresAction = wide
