@@ -131,7 +131,7 @@ console.log("=== 5. BS39-014 召喚時：神皇の数だけ相手コアをトラ
     assert(s.players.p2.trashCores === beforeTrash + 2, "トラッシュのコアが2個増える")
 }
 
-console.log("=== 6. BS39-014 【合体時】F8 addToSelf："symbols"：破壊した合体スピリットのシンボルを追加（BPは増えない） ===")
+console.log("=== 6. BS39-014 【合体時】F8 addToSelf（symbols）：破壊した合体スピリットのシンボルを追加（BPは増えない） ===")
 {
     const s = game("c014-f8-hit")
     const me = putSpirit(s, "p1", C014, 3)
