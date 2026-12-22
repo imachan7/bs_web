@@ -7,7 +7,7 @@
     // 追加先リストを選んでいる間は、☆でそのリストへ即追加／解除する（毎回シートで選ばせない。2026-12-20 ユーザー）
     // 詳細欄の文字つきボタンは、ほかのリストにも入れるためのシート入口として残す
     const target = $derived(
-        filters.favoriteList === "" || filters.favoriteList === "all"
+        filters.favoriteList === ""
             ? null
             : favoriteLists.list.find((l) => l.id === filters.favoriteList) ?? null,
     )

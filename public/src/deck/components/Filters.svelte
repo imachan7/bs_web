@@ -133,20 +133,19 @@
         keywords: filterKeywords.size,
         families: filterFamilies.size,
         notes: filterNotes.size,
-        favorites: filters.favoriteOnly && filters.favoriteList !== "" ? 1 : 0,
+        favorites: filters.favoriteOnly ? 1 : 0,
     }))
 
     // 追加先リスト（絞り込み段の選択が追加先も兼ねる。2026-12-20 ユーザー）
     const favTarget = $derived(
-        filters.favoriteList === "" || filters.favoriteList === "all"
+        filters.favoriteList === ""
             ? null
             : favoriteLists.list.find((l) => l.id === filters.favoriteList) ?? null,
     )
     function pickFavoriteList(e: Event) {
         filters.favoriteList = (e.currentTarget as HTMLSelectElement).value
-        // 個別リストは「追加先」として選び、リスト外のカードを足せるよう絞らない。
-        // 全リストは見るための選択なので絞る。リスト内だけ見たいときは隣の切替で
-        filters.favoriteOnly = filters.favoriteList === "all"
+        // 追加先を選んだだけでは絞らず、リスト外のカードを☆で足せるようにする。絞るときは隣の切替で
+        filters.favoriteOnly = false
     }
 
     function closeSheet() {
@@ -254,27 +253,25 @@
                 </select>
                 {@render children?.()}
             </div>
-            <!-- お気に入りは毎回使う枠なので、詳しい絞り込みに埋めず常に見える所に置く。
-                 選択が追加先も兼ねる：個別リストを選ぶと☆で即追加／解除でき、絞り込みは隣の切替で別に掛ける。
-                 「リスト内だけ」は未選択時も場所を保って無効表示にし、選ぶたびにボタンが増減しないようにする。
-                 追加先の案内文と表示枚数は上の案内行（スマホは一覧上の1行・決定ボタン）に出ているので、ここには重ねない -->
+            <!-- お気に入りは常に見える所に置く。1行目は絞り込み専用（未選択なら全リスト、選択中ならそのリスト）、2行目は☆1回で入れる追加先とリスト管理。
+                 追加先の案内文は上の案内行（スマホは一覧上の1行）に出ているので、ここには重ねない -->
             <div class="toolrow">
-                <select class="favselect" class:used={filters.favoriteList !== ""} value={filters.favoriteList} aria-label="お気に入りの追加先リスト" onchange={pickFavoriteList}>
-                    <option value="">★お気に入り：追加先なし</option>
-                    <option value="all">★全リストを見る（{favoriteCardCount()}枚）</option>
-                    {#each favoriteLists.list as list (list.id)}
-                        <option value={list.id}>★追加先：{list.name}（{list.cards.length}枚）</option>
-                    {/each}
-                </select>
                 <button
                     type="button"
                     class="chip favonly"
                     class:active={filters.favoriteOnly}
                     aria-pressed={filters.favoriteOnly}
-                    disabled={filters.favoriteList === ""}
-                    title={filters.favoriteList === "" ? "追加先リストを選ぶと使えます" : "選んだリストに入っているカードだけを表示"}
+                    title={favTarget ? `「${favTarget.name}」に入っているカードだけを表示` : "お気に入りに入っているカードだけを表示"}
                     onclick={() => (filters.favoriteOnly = !filters.favoriteOnly)}
-                >リスト内だけ</button>
+                >★お気に入りだけ表示（{favTarget ? favTarget.cards.length : favoriteCardCount()}枚）</button>
+            </div>
+            <div class="toolrow">
+                <select class="favselect" class:used={filters.favoriteList !== ""} value={filters.favoriteList} aria-label="お気に入りの追加先リスト" onchange={pickFavoriteList}>
+                    <option value="">★追加先：なし</option>
+                    {#each favoriteLists.list as list (list.id)}
+                        <option value={list.id}>★追加先：{list.name}（{list.cards.length}枚）</option>
+                    {/each}
+                </select>
                 <button type="button" class="ghost" title="リストの作成・名前変更・削除" onclick={() => (manageOpen = true)}>リスト管理</button>
             </div>
             <div class="toolrow">
@@ -424,9 +421,7 @@
     .sortsel { flex: 1 1 160px; max-width: 260px; min-width: 0; }
     .favselect { flex: 1 1 auto; min-width: 0; box-shadow: inset 0 -3px 0 #ffd23e; }
     .favselect.used { border-color: #ffd23e; color: #ffd23e; }
-    .chip.favonly { flex: none; padding: 6px 12px; font-size: 13px; }
-    .chip.favonly:disabled { opacity: 0.45; cursor: default; }
-    .chip.favonly:disabled:hover { background: #2c3044; }
+    .chip.favonly { flex: 1 1 auto; min-width: 0; padding: 6px 12px; font-size: 13px; }
     .backdrop.dim { background: #0008; z-index: 30; }
     .win.manage { z-index: 31; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 24px)); }
     .win.manage .winhead { padding: 14px 16px; }
