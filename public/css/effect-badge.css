@@ -1,0 +1,105 @@
+/* 効果文の【…】を実物カードの印刷に合わせて種別ごとの札で描く（対戦画面・デッキビルダー共通） */
+.kwb {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    max-width: calc(100% - .2em);
+    border-radius: 3px;
+    padding: 0 .3em;
+    margin: 0 .1em;
+    font-weight: 700;
+    font-size: .92em;
+    line-height: 1.45;
+    letter-spacing: .05em;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    vertical-align: baseline;
+}
+
+.kwb-keyword {
+    background: #000;
+    color: #fff;
+    border: 1px solid #8b9690;
+}
+
+.kwb-seal {
+    background: linear-gradient(#2a2a2a, #050505);
+    color: #fff;
+    border: 1px solid #d4af37;
+}
+.kwb-seal::before {
+    content: "❮";
+    color: #f0c419;
+    margin-right: .15em;
+    flex-shrink: 0;
+}
+.kwb-seal::after {
+    content: "❯";
+    color: #f0c419;
+    margin-left: .15em;
+    flex-shrink: 0;
+}
+
+.kwb-brave {
+    background: #f4f4f0;
+    color: #111;
+    border: 1px solid #111;
+    box-shadow: 0 0 0 1px #f4f4f0;
+}
+
+.kwb-burst {
+    background: #000;
+    color: #fff;
+    border: 1px solid #e2571e;
+    border-left-width: 5px;
+}
+.kwb-burst::before {
+    content: "▲";
+    color: #ff8a3c;
+    margin-right: .25em;
+    font-size: .78em;
+    flex-shrink: 0;
+}
+
+.kwb-sburst {
+    position: relative;
+    background: linear-gradient(90deg, #120000 0 18%, #c8161d 42% 72%, #120000);
+    color: #fff;
+    text-shadow: 0 1px 2px #000;
+    border: 1px solid #f0d9d9;
+    padding: 0 .35em 0 1.75em;
+    margin-left: .45em;
+    max-width: calc(100% - .55em);
+}
+.kwb-sburst::before {
+    content: "";
+    position: absolute;
+    left: -.42em;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 1.75em;
+    height: 1.75em;
+    background: url("/imgs/soulcore.png") center / contain no-repeat;
+    pointer-events: none;
+}
+
+.kwb-utrigger {
+    background: linear-gradient(90deg, #b3131b, #ef7d12);
+    color: #fff;
+    border: 1px solid #ffd27a;
+}
+
+.kwb-condition {
+    background: #1a1505;
+    color: #f3dc8f;
+    border: 1px solid #d4af37;
+    border-radius: 10px;
+    padding: 0 .45em;
+}
+
+.kwb-accel {
+    background: linear-gradient(#2f8fe0, #0c4f9c);
+    color: #fff;
+    font-style: italic;
+    border: 1px solid #9fd2ff;
+}

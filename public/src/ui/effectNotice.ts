@@ -1,7 +1,7 @@
 // 画面と同期する統一通知キュー（画面が正。古いステップの通知は出さず履歴にだけ残す）
 import type { GameEvent, GameView, Phase } from "../../../server/src/type"
-import { master } from "../renderer"
-import { effectSections } from "../effectText"
+import { escapeHtml, master } from "../renderer"
+import { effectInlineHtml, effectSections } from "../effectText"
 
 export type NoticeKind = "effect" | "magic" | "burst" | "utrigger"
 
@@ -230,14 +230,14 @@ function renderHistoryPanel(): void {
             meta.append(badge, turn)
             const t = document.createElement("div")
             t.className = "notice-card-title"
-            t.textContent = item.title
+            t.innerHTML = effectInlineHtml(item.title, escapeHtml)
             if (item.icon) t.prepend(timingIcon(item.icon))
             row.append(meta, t)
             const bodyText = resolveBody(item)
             if (bodyText !== "") {
                 const b = document.createElement("div")
                 b.className = "notice-card-body"
-                b.textContent = bodyText
+                b.innerHTML = effectInlineHtml(bodyText, escapeHtml)
                 row.appendChild(b)
             }
             list.appendChild(row)
@@ -306,7 +306,7 @@ function renderStack(): void {
 
         const t = document.createElement("div")
         t.className = "notice-card-title"
-        t.textContent = item.title
+        t.innerHTML = effectInlineHtml(item.title, escapeHtml)
         if (item.icon) t.prepend(timingIcon(item.icon))
 
         card.append(meta, t)
@@ -314,7 +314,7 @@ function renderStack(): void {
         if (bodyText !== "") {
             const b = document.createElement("div")
             b.className = "notice-card-body"
-            b.textContent = bodyText
+            b.innerHTML = effectInlineHtml(bodyText, escapeHtml)
             card.appendChild(b)
         }
         card.addEventListener("click", toggleHistory)
