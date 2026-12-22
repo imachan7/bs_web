@@ -799,7 +799,6 @@
       "type": "moveCards",
       "from": "trash",
       "dest": "placeNexus",
-      "pay": "free",
       "count": 1,
       "pick": {
        "cardType": "nexus"
