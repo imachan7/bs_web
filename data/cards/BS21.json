@@ -932,6 +932,7 @@
      "actions": [
       {
        "type": "removeCores",
+       "from": ["spirit"],
        "target": "all",
        "count": 1,
        "filter": {
@@ -1189,6 +1190,7 @@
     },
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     }
@@ -2543,6 +2545,7 @@
     "turn": "opponent",
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     }
    }
@@ -4929,6 +4932,7 @@
     "uniqueByName": true,
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     }
    }
@@ -4998,6 +5002,7 @@
     "uniqueByName": true,
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     }
    }
@@ -5466,6 +5471,7 @@
     "timing": "flash",
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "targets": 2,
      "count": "all",
      "leaveAtLeast": 1

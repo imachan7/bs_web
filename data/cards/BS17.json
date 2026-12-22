@@ -599,6 +599,7 @@
     "optional": false,
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1,
      "countCounter": {
       "div": [
@@ -1570,6 +1571,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "own",
       "target": "self",
       "to": "trash",

@@ -87,7 +87,7 @@ console.log("=== 場面1: ソウルコア＋通常1に「コア2個をボイド�
 {
     const s = game("soul1")
     const carrier = put(s, "p2", VANILLA, 1, true) // 合計2（通常1＋ソウル1）
-    resolveAction(s, "p1", null, { type: "removeCores", side: "opponent", count: 2, to: "void"})
+    resolveAction(s, "p1", null, { type: "removeCores", from: ["spirit"], side: "opponent", count: 2, to: "void"})
     assert(carrier.cores === 1, `通常1個だけボイドへ（残り${carrier.cores}）`)
     assert(soulCoreOnInstance(s.players.p2, carrier.instanceId), "ソウルコアは残る")
     assert(s.players.p2.field.spirits.some((sp) => sp.instanceId === carrier.instanceId), "ソウルコアで残る（消滅しない）")
@@ -98,7 +98,7 @@ console.log("=== 場面2: ソウルコアだけに「コア1個をボイドへ�
 {
     const s = game("soul2")
     const carrier = put(s, "p2", VANILLA, 0, true) // ソウルコアだけ
-    resolveAction(s, "p1", null, { type: "removeCores", side: "opponent", count: 1, to: "void"})
+    resolveAction(s, "p1", null, { type: "removeCores", from: ["spirit"], side: "opponent", count: 1, to: "void"})
     assert(carrier.cores === 1, "コアは動かない")
     assert(soulCoreOnInstance(s.players.p2, carrier.instanceId), "ソウルコアは残る")
     assert(s.players.p2.field.spirits.some((sp) => sp.instanceId === carrier.instanceId), "スピリットは残る")
@@ -109,7 +109,7 @@ console.log("=== 場面3: 「コアすべてをボイドへ」→ ソウルコ�
 {
     const s = game("soul3")
     const carrier = put(s, "p2", VANILLA, 3, true) // 合計4
-    resolveAction(s, "p1", null, { type: "removeCores", side: "opponent", count: "all", to: "void"})
+    resolveAction(s, "p1", null, { type: "removeCores", from: ["spirit"], side: "opponent", count: "all", to: "void"})
     assert(carrier.cores === 1, `通常3個がボイドへ、ソウルコアだけ残る（残り${carrier.cores}）`)
     assert(soulCoreOnInstance(s.players.p2, carrier.instanceId), "ソウルコアは残る")
     assert(s.players.p2.field.spirits.some((sp) => sp.instanceId === carrier.instanceId), "消滅しない")
@@ -226,7 +226,7 @@ console.log("=== 場面9: 「コアすべて」／通常コアが足りない数
     const s = game("soul9-all")
     s.interactiveTargets = true
     const carrier = put(s, "p2", VANILLA, 2, true)
-    resolveAction(s, "p1", null, { type: "removeCores", side: "opponent", count: "all", to: "reserve" })
+    resolveAction(s, "p1", null, { type: "removeCores", from: ["spirit"], side: "opponent", count: "all", to: "reserve" })
     assert(s.pendingChoice === null, "すべて取る場合は聞かない")
     assert(soulCoreInReserve(s.players.p2), "ソウルコアもリザーブへ")
     assert(!s.players.p2.field.spirits.some((sp) => sp.instanceId === carrier.instanceId), "コア0で消滅")
@@ -236,7 +236,7 @@ console.log("=== 場面9: 「コアすべて」／通常コアが足りない数
     const s = game("soul9-short")
     s.interactiveTargets = true
     const carrier = put(s, "p2", VANILLA, 1, true) // 合計2、通常1
-    resolveAction(s, "p1", null, { type: "removeCores", side: "opponent", count: 2, to: "reserve" })
+    resolveAction(s, "p1", null, { type: "removeCores", from: ["spirit"], side: "opponent", count: 2, to: "reserve" })
     assert(s.pendingChoice === null, "通常コアが足りない数は聞かない")
     assert(soulCoreInReserve(s.players.p2), "ソウルコアもリザーブへ")
     assert(carrier.cores === 0, "2個とも取り除かれた")

@@ -57,7 +57,7 @@ function withAttackEffect(action: Extract<EffectDef, { kind: "triggered" }>["act
 }
 
 console.log("=== 1. ライフを減らす。その後ドロー：バースト効果の適用はドローの後（非対話） ===")
-withAttackEffect({ type: "sequence", actions: [{ type: "lifeCrush", count: 1 }, { type: "draw", count: 1 }] }, () => {
+withAttackEffect({ type: "sequence", actions: [{ type: "lifeCrush", dest: "reserve", count: 1 }, { type: "draw", count: 1 }] }, () => {
     const s = game("after-draw")
     const actor = put(s, "p1", ACTOR)
     placeBurst(s, "p2", JIGEN)
@@ -79,7 +79,7 @@ withAttackEffect({ type: "sequence", actions: [{ type: "lifeCrush", count: 1 }, 
 })
 
 console.log("=== 2. 同じ場面を対話で：発動の確認はライフが減った時点、適用はドローの後 ===")
-withAttackEffect({ type: "sequence", actions: [{ type: "lifeCrush", count: 1 }, { type: "draw", count: 1 }] }, () => {
+withAttackEffect({ type: "sequence", actions: [{ type: "lifeCrush", dest: "reserve", count: 1 }, { type: "draw", count: 1 }] }, () => {
     const s = game("after-draw-interactive", true)
     const actor = put(s, "p1", ACTOR)
     placeBurst(s, "p2", JIGEN)
@@ -98,7 +98,7 @@ withAttackEffect({ type: "sequence", actions: [{ type: "lifeCrush", count: 1 }, 
 
 console.log("=== 3. 宣言から適用までに効果の条件を満たさなくなったら不発（カードはトラッシュへ） ===")
 // 後半は対象を選ぶ効果にして、その選択待ちの間にライフを4へ戻す（星宿の障壁 Lv2 の代わり）
-withAttackEffect({ type: "sequence", actions: [{ type: "lifeCrush", count: 1 }, { type: "exhaust", count: 1 }] }, () => {
+withAttackEffect({ type: "sequence", actions: [{ type: "lifeCrush", dest: "reserve", count: 1 }, { type: "exhaust", count: 1 }] }, () => {
     for (const heal of [false, true]) {
         const s = game(`fizzle-${heal}`, true)
         s.players.p2.life = 4

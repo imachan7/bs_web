@@ -317,7 +317,7 @@ console.log("=== 7. 027-1（起導＋returnToBurst.optional）＆ X03-1（起導
     const oppN1 = putSpirit(sNormal, "p2", VANILLA_RED, 1)
     const oppN2 = putSpirit(sNormal, "p2", VANILLA_RED, 1)
     const deckBefore = sNormal.players.p2.deck.length
-    resolveAction(sNormal, "p2", oppN1, { type: "lifeCrush", count: 1 })
+    resolveAction(sNormal, "p2", oppN1, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(oppN1.isRested && oppN2.isRested, "X03-1(通常): 相手2体は疲労する")
     assert(sNormal.players.p2.field.spirits.length === 2 && sNormal.players.p2.deck.length === deckBefore, "X03-1(通常): デッキ下戻しは起きない")
     assert(sNormal.players.p1.field.spirits.some((x) => x.cardId === SHINOBIOU), "X03-1(通常): 召喚は起きる")

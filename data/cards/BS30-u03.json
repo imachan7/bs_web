@@ -281,6 +281,7 @@
         ],
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "countCounter": {
             "ownSpirits": {
@@ -446,6 +447,7 @@
         "subjectUnderCardsMin": 1,
         "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
         }
       },

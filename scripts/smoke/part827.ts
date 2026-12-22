@@ -384,7 +384,7 @@ for (const cast of [true, false]) {
     assert(act(s, "p2", { type: "attack", instanceId: atk.instanceId }) === null, "相手がアタック")
     if (cast) assert(act(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "フラッシュでフェーズチェンジを使用")
     settle(s, "decline")
-    resolveAction(s, "p2", src, { type: "lifeCrush", count: 1 })
+    resolveAction(s, "p2", src, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert((s.winner === null || s.winner === undefined) === cast, `相手のスピリットの効果でライフを減らされるとき：${cast ? "0にならず敗北しない" : "ライフ0で敗北する"}`)
 }
 

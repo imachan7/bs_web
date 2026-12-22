@@ -3,6 +3,7 @@ import type { VanishPayAnswer } from "../state/vanishSave"
 import type { ActionCtx } from "./types"
 import type { CardInstance, EffectAction, PendingChoice, PlayerId, ResolvedTargetFilter } from "../../type"
 import { coreZoneChoiceId, matchesTarget, battlers } from "../../../../shared/rules"
+import { fieldCandidates } from "../../../../shared/rules/targetFilter"
 import { findSpiritAny, requestChoice } from "../EffectModules"
 import { settleTargets } from "../designation"
 import { attemptOf } from "./filter"
@@ -55,7 +56,7 @@ function allMatchingFieldIds(ctx: ActionCtx, ops: DeclaredSpreadOps): string[] {
     for (const pid of ops.pids) {
         const player = state.players[pid]
         if (ops.from.includes("field") || ops.from.includes("spirit")) {
-            const list = ops.from.includes("field") ? battlers(player) : player.field.spirits
+            const list = ops.from.includes("field") ? battlers(player) : fieldCandidates(player, ops.filter)
             for (const s of list) {
                 if (matchesTarget(state, pid, s, ops.filter, self?.instanceId)) ids.push(s.instanceId)
             }

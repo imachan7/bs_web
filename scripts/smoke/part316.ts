@@ -259,7 +259,7 @@ console.log("=== BS14-084 永久凍土の王都：トラッシュで一切の効
     refreshLevelAsOverrides(s)
     s.players.p1.life = 3
     const reserveBefore = s.players.p1.reserve
-    resolveAction(s, "p2", null, { type: "lifeCrush", count: 10 }, undefined, undefined, "spirit")
+    resolveAction(s, "p2", null, { type: "lifeCrush", dest: "reserve", count: 10 }, undefined, undefined, "spirit")
     assert(s.players.p1.life === 1, "ライフは0にならず1で止まる")
     assert(!s.winner, "支払えたので敗北しない")
     assert(!s.players.p1.field.nexuses.some((n) => n.instanceId === nexus.instanceId), "このネクサスは自分のトラッシュに置かれた")

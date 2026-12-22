@@ -458,6 +458,7 @@
          },
          "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
          }
         }
@@ -849,6 +850,7 @@
            },
            "action": {
             "type": "lifeCrush",
+            "dest": "reserve",
             "count": 1
            }
           }
@@ -943,6 +945,7 @@
          },
          "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
          }
         }
