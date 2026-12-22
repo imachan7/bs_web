@@ -229,10 +229,20 @@ function enterDestroyWaiting(
     if (!inst) return null
     // 破壊待機状態のカードは、**そこからさらに破壊されることはない**（TIMING_CHART.md §1.5）。
     // ただし skipRevive（復活を断ったあとの同じ破壊の続き）は通す
-    // 効果の出口を待っている破壊待機のカードのコアが0になったら、消滅の待機に切り替わる（Q26092。『破壊時』は集めない）
-    if (cause === "deplete" && inst.waiting?.kind === "destroy" && inst.waiting.effectId !== undefined) {
-        const { event, burstInfo, effectId, derived, soulCoreAtLeave, burstTrackId } = inst.waiting
-        inst.waiting = { kind: "vanish", event, ...(burstInfo ? { burstInfo } : {}), ...(effectId !== undefined ? { effectId } : {}), ...(derived ? { derived } : {}), ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}) }
+    // 破壊待機のカードのコアが0になったら、消滅の待機に切り替わる（CONFIRMED_RULES 19行目・Q26092。『破壊時』は集めない）。
+    // N1（SD34-011 Lv2）の firedOpponentLeaveTrigger も切り替わりで落とさず引き継ぐ
+    if (cause === "deplete" && inst.waiting?.kind === "destroy") {
+        const { event, burstInfo, effectId, derived, soulCoreAtLeave, burstTrackId, firedOpponentLeaveTrigger } = inst.waiting
+        inst.waiting = {
+            kind: "vanish",
+            event,
+            ...(burstInfo ? { burstInfo } : {}),
+            ...(effectId !== undefined ? { effectId } : {}),
+            ...(derived ? { derived } : {}),
+            ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
+            ...(burstTrackId !== undefined ? { burstTrackId } : {}),
+            ...(firedOpponentLeaveTrigger === true ? { firedOpponentLeaveTrigger: true as const } : {}),
+        }
         log(state, `${getCard(inst.cardId).name}はコアがなくなり、消滅した。`)
         return null
     }
@@ -406,7 +416,6 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
             action: { type: "resolveOwnVanishTriggers", instanceId: inst.instanceId, ...(inst.waiting?.kind === "vanish" && inst.waiting.byOpponent === true ? { byOpponent: true } : {}), ...((inst.waiting?.kind === "destroy" || inst.waiting?.kind === "vanish") && inst.waiting.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}) },
             selfInstanceId: inst.instanceId,
             actorPid: ownerPid,
-            requiresPendingDestructionOf: inst.instanceId,
             first: true,
         })
     }
@@ -452,7 +461,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                 },
                 selfInstanceId: inst.instanceId,
                 actorPid: ownerPid,
-                requiresPendingDestructionOf: inst.instanceId,
+                ...(cause === "destroy" ? { requiresPendingDestructionOf: inst.instanceId } : {}),
             })
         }
     }
@@ -941,12 +950,29 @@ export function commitPendingDestruction(
     const burstInfo = destroyBurstInfoOf(inst)
     // トークンはトラッシュに置かれずトークン置き場へ戻る＝破壊後バーストも起きない（「破壊時」は発揮済み）
     const token = leavesNothingBehind(inst)
-    // トラッシュに置かれない破壊（デッキの下へ行く）では破壊後バーストを発動できない（2026-11-14 ユーザー確認。#552）
+    // トラッシュに置かれない破壊（デッキの下へ行く／手札へ戻る）では破壊後バーストを発動できない（2026-11-14 ユーザー確認。#552／SD34-011 Q24202）
     const toDeckBottom =
         !token &&
         inst.bunshinOf === undefined &&
         ((burstInfo !== undefined && burstInfo.bp <= 0 && bp0DestroyedGoesToDeckBottom(state, ownerPid, inst)) || destroyRedirect?.kind === "toDeckBottom")
-    if (!token && !toDeckBottom) (state.pendingBurstDestroyQueue ??= []).push({
+    const handRedirectSource =
+        !token &&
+        !toDeckBottom &&
+        inst.bunshinOf === undefined &&
+        getCard(inst.cardId).type !== "ultimate" &&
+        (inst.waiting?.kind === "destroy" || inst.waiting?.kind === "vanish") &&
+        inst.waiting.firedOpponentLeaveTrigger === true
+            ? ownOpponentLeaveTriggerGoesToHand(state, ownerPid)
+            : undefined
+    const toHand = handRedirectSource !== undefined
+    const vanishW = inst.waiting?.kind === "vanish" ? inst.waiting : undefined
+    const isVanish = vanishW !== undefined
+    const vanishedByOpponent =
+        vanishW !== undefined &&
+        (vanishW.byOpponent === true ||
+            (vanishW.coreRemoval !== undefined && vanishW.coreRemoval.actorPid !== ownerPid) ||
+            burstInfo?.byOpponentEffect === true)
+    if (!token && !toDeckBottom && !toHand && (!isVanish || vanishedByOpponent)) (state.pendingBurstDestroyQueue ??= []).push({
         pid: ownerPid,
         groupKey: inst.waiting?.event ?? state.destroyGroup?.id ?? inst.instanceId,
         cardId: inst.cardId,
@@ -956,17 +982,12 @@ export function commitPendingDestruction(
         families: getAllFamilies().filter((f) => spiritHasFamily(state, ownerPid, inst, f)),
         hostCost: instAllCosts(inst)[0]! - (inst.braveComposite?.cost ?? 0),
         braves: bravesOf(player, inst).map((b) => ({ instanceId: b.instanceId, cost: instAllCosts(b)[0]! })),
-        byOpponentEffect: burstInfo?.byOpponentEffect ?? false,
-        // 消滅は破壊ではないので byOpponentEffect には入れない（通常の破壊バーストを誤発動させない）。
+        // 消滅は破壊ではないので byOpponentEffect には入れない（破壊待機→消滅待機への切り替わりでも通常の破壊後バーストは発動しない。CONFIRMED_RULES 19行）。
         // 相手起因の消滅だけ別印で運び、alsoOnVanishByOpponent のバースト（BSC15-005）だけが読む。
         // 相手起因＝消滅待機の byOpponent（相手の効果の解決中）／coreRemoval の actor が相手／
         // 破壊待機から消滅待機へ切り替わった場合の burstInfo.byOpponentEffect（元の破壊が相手による）
-        ...(inst.waiting?.kind === "vanish" &&
-        (inst.waiting.byOpponent === true ||
-            (inst.waiting.coreRemoval !== undefined && inst.waiting.coreRemoval.actorPid !== ownerPid) ||
-            burstInfo?.byOpponentEffect === true)
-            ? { vanishedByOpponent: true as const }
-            : {}),
+        byOpponentEffect: !isVanish && (burstInfo?.byOpponentEffect ?? false),
+        ...(vanishedByOpponent ? { vanishedByOpponent: true as const } : {}),
         destroyedBp: burstInfo?.bp ?? 0,
         ...(burstInfo?.forbiddenBy !== undefined ? { forbiddenBy: burstInfo.forbiddenBy } : {}),
         setCardId: player.burst,
@@ -992,7 +1013,11 @@ export function commitPendingDestruction(
         }
     } else if (!token) {
         if (toDeckBottom) player.deck.push(inst.cardId)
-        else {
+        else if (toHand) {
+            player.hand.push(inst.cardId)
+            queueHandGained(state, ownerPid, { causePid: ownerPid, causeType: getCard(handRedirectSource.cardId).type, causeColors: instColors(handRedirectSource) })
+            log(state, `${player.name}の${getCard(inst.cardId).name}はトラッシュではなく手札に戻った。`)
+        } else {
             player.trashCards.push(inst.cardId)
             if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
             trashed = true
@@ -1074,7 +1099,7 @@ export function commitPendingDestruction(
     delete inst.waiting
     // 合体していたブレイヴを外す（§6.1.1）。**コアを移した後**に呼ぶ：
     // ホストのコアがリザーブに入ってからブレイヴに置くのが正しい順（§6.3.1）
-    detachBravesOnLeave(state, ownerPid, inst, deferKeeps, "trash", braveCantRemain, commitContext?.braveRemainedAction)
+    detachBravesOnLeave(state, ownerPid, inst, deferKeeps, toHand ? "hand" : "trash", braveCantRemain, commitContext?.braveRemainedAction)
     if (soulTrashed) {
         if (state.pendingChoice && !state.winner) {
             pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, action: { type: "resolveSoulCoreTrashedAfterEffect", trashedPids: [ownerPid], effectId: commitContext?.effectId ?? "" } }])
@@ -1090,6 +1115,24 @@ export function commitPendingDestruction(
     // （destroyBatch／destroyCommit フレームは resolveAction の外で再開されるため、
     // その時点では currentEffectSource が立たない。hasPendingEffectFrames で見る）
     if (!deferKeeps && state.currentEffectSource === undefined && !hasPendingEffectFrames(state)) separateBravesOverLimit(state)
+}
+
+// globalConstraint "redirectToHandOnOpponentLeaveTrigger"（SD34-011 Lv2。Q24202〜Q24204）。
+// 発生源は消滅/破壊されたスピリットの持ち主のフィールドにある
+function ownOpponentLeaveTriggerGoesToHand(state: GameState, ownerPid: PlayerId): CardInstance | undefined {
+    for (const source of effectSources(state, ownerPid)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "redirectToHandOnOpponentLeaveTrigger") continue
+            if (!entryActive(state, ownerPid, source, effect, level)) continue
+            if (effect.phase !== undefined && state.phase !== effect.phase) continue
+            if (effect.turn === "own" && ownerPid !== state.turnPlayer) continue
+            if (effect.turn === "opponent" && ownerPid === state.turnPlayer) continue
+            noteCoverage(effect, "globalConstraint")
+            return source
+        }
+    }
+    return undefined
 }
 
 // globalConstraint "bp0DestroyedToDeckBottom"。発生源は破壊された側から見た相手のフィールドにある

@@ -487,8 +487,8 @@ function activatableAbilityOf(
     const level = currentLevel(host).level
     for (const e of card(source.cardId).effects) {
         if (e.kind !== "activated") continue
-        // 【合体時】の起動能力は合体しているブレイヴからのみ、それ以外はホスト自身からのみ拾う
-        if ((e.whileCombined !== undefined) !== whileCombinedOnly) continue
+        // 合体中ブレイヴは【合体時】の起動能力のみ。ホスト自身は両方拾う（whileCombined の合体判定は下の entryActive が見る）
+        if (whileCombinedOnly && e.whileCombined === undefined) continue
         if (!entryActive(board, pid, source, e, level, host)) continue
         // 発動可能タイミング（validateActivateAbility と同じ切り分け）
         if (e.timing === "flashBattle" && !inBattleFlash) continue
@@ -640,6 +640,7 @@ export interface DirectAttackFilter {
     targetMaxCost?: number // 指定時は相手スピリットのコストがこれ以下のもののみ指定できる（EX006輝星龍ジークヴルム・デネブ：コスト4以下）
     includeUltimate?: true // 指定時は相手のアルティメットも指定できる（省略時はスピリットだけ）
     ultimateOnly?: true // 指定時は相手のアルティメットしか指定できない（BS27-X06。includeUltimate も立つ）
+    bpBonusOnUltimateTarget?: number // この効果でアルティメットを指定したとき、バトル中 BP+数値（BS39-004）
     mandatory?: true // 指定できる相手のスピリットがいる間は、指定せずにアタックできない（mandatoryDirectAttackTargetIds を参照。X13-13）
     noExhaust?: true
 }
@@ -662,6 +663,7 @@ export function directAttackFilterOf(
     if (constraint.mandatory) filter.mandatory = true
     if (constraint.includeUltimate || constraint.ultimateOnly) filter.includeUltimate = true
     if (constraint.ultimateOnly) filter.ultimateOnly = true
+    if (constraint.bpBonusOnUltimateTarget !== undefined) filter.bpBonusOnUltimateTarget = constraint.bpBonusOnUltimateTarget
     if (constraint.noExhaust) filter.noExhaust = true
     return filter
 }

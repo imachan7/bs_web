@@ -1,6 +1,6 @@
 // 盤面の出来事（fieldEvent）で起きる誘発の収集と解決。手札を得た・ネクサスを配置したときの通知もここ
 import { emitEffectNoticeFor } from "./effectNotice"
-import { canFireWhileWaiting, isLeaveRelatedTrigger, isReturnWaiting, isTrashWaiting, isVanishWaiting, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
+import { canFireWhileWaiting, isDestroyWaiting, isLeaveRelatedTrigger, isReturnWaiting, isTrashWaiting, isVanishWaiting, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
 import { levelStillMet } from "./levelRecheck"
 import { effectSourceTypeMatches, timedContentsOn } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
@@ -13,7 +13,7 @@ import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, 
 import type { SummonedFrom } from "../types/cardInstance"
 import { battleBlockerIds } from "../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, withWaitingEvent } from "./GameState"
-import { effectiveBp, receivesBpPlus, effectSources, instColors, instTeams, isVirtualSource, instMatchesCostFilter, matchesCostFilter, spiritHasKeywordOrLabel, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
+import { effectiveBp, receivesBpPlus, effectSources, instColors, instFamilies, instTeams, isVirtualSource, instMatchesCostFilter, matchesCostFilter, spiritHasKeywordOrLabel, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
 import { effectActiveOnBoard, isNonContinuousEntry } from "../../../shared/rules/effectStop"
 import { findSpiritAny, requestActivationConfirm, resolveAction } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
@@ -59,6 +59,25 @@ function bindEventSubjectTeamPick(action: EffectAction, teams: string[]): Effect
         let changed = false
         const actions = action.actions.map((a) => {
             const bound = bindEventSubjectTeamPick(a, teams)
+            if (bound === undefined) return a
+            changed = true
+            return bound
+        })
+        return changed ? { ...action, actions } : undefined
+    }
+    return undefined
+}
+
+// pick の sameFamilyAsEventSubject をイベント主体の系統集合（family 配列）に置き換えた action を返す（BS38-RVX05-2）
+function bindEventSubjectFamilyPick(action: EffectAction, families: string[]): EffectAction | undefined {
+    if (action.type === "moveCards" && action.pick?.sameFamilyAsEventSubject) {
+        const { sameFamilyAsEventSubject: _s, ...pickRest } = action.pick
+        return { ...action, pick: { ...pickRest, family: families } }
+    }
+    if (action.type === "sequence") {
+        let changed = false
+        const actions = action.actions.map((a) => {
+            const bound = bindEventSubjectFamilyPick(a, families)
             if (bound === undefined) return a
             changed = true
             return bound
@@ -411,6 +430,7 @@ export function fireFieldEventTriggers(
             // 個体ごとの枠は集める時点で取る。名前スコープ・主体ごとの枠は resolve の直前に取る（同名の1体目が不発なら2体目が使える／2体同時誘発で片方を断っても戻せる）
             const onceKey = effect.oncePerTurnPerSubject && selfOverride !== undefined ? `${effect.id}@${selfOverride.inst.instanceId}` : effect.id
             if ((effect.oncePerTurn === true || effect.oncePerTurnPerSubject === true) && isOnceUsed(state, pid, inst, { id: onceKey, ...(effect.onceScope ? { onceScope: effect.onceScope } : {}) }, "triggeredUsedTurn")) continue
+            if (effect.oncePerGameByName === true && (state.players[pid].usedOncePerGameNames ?? []).includes(getCard(inst.cardId).name)) continue
             if (effect.maxPerTurn !== undefined && usedCountThisTurn(state, inst, effect.id) >= effect.maxPerTurn) continue
             // 【合体時】の色条件（X008）
             if (!combinedBraveColorsOk(state.players[pid], inst, effect.combinedBraveColors)) continue
@@ -603,6 +623,26 @@ export function fireFieldEventTriggers(
                 } else {
                     if (eventInfo?.killerPid !== pid || eventInfo.killerInstanceId === undefined) continue
                     if (!ownKillerIds.has(eventInfo.killerInstanceId)) continue
+                }
+            }
+            if (effect.bySelfCombinedBraveWhileCombinedEffect) {
+                const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                const combinedBraveIds = new Set(bravesOf(player, host).map((b) => b.instanceId))
+                if (event === "opponentSpiritVanished") {
+                    if (eventInfo?.causeType === undefined || eventInfo.sourceInstanceId === undefined) continue
+                    if (!combinedBraveIds.has(eventInfo.sourceInstanceId)) continue
+                } else if (event === "opponentSpiritDestroyed") {
+                    // バトル破壊は除外し（byOwnEffect 必須）、合体中ブレイヴの【合体時】効果による破壊だけ（SD34-008 Q16808）
+                    if (selfOverride === undefined || isVanishWaiting(selfOverride.inst)) continue
+                    if (eventInfo?.byOwnEffect !== true || eventInfo.ownEffectSourceInstanceId === undefined) continue
+                    if (!combinedBraveIds.has(eventInfo.ownEffectSourceInstanceId)) continue
+                } else {
+                    const msg = `想定外のイベントに対する bySelfCombinedBraveWhileCombinedEffect: ${event}`
+                    if (process.env.NODE_ENV === "production") {
+                        log(state, msg)
+                        continue
+                    }
+                    throw new Error(msg)
                 }
             }
             if (effect.vanishedBy === "ownerAction" && eventInfo?.ownerAction !== true) continue
@@ -832,7 +872,10 @@ export function fireFieldEventTriggers(
             const actionAfterLower = lowerBound ?? effect.action
             const subjectTeams = selfOverride !== undefined ? instTeams(state, selfOverride.pid, selfOverride.inst) : []
             const teamBound = bindEventSubjectTeamPick(actionAfterLower, subjectTeams)
-            const boundEffect = teamBound !== undefined || lowerBound !== undefined ? { ...effect, action: teamBound ?? actionAfterLower } : effect
+            const actionAfterTeam = teamBound ?? actionAfterLower
+            const subjectFamilies = eventInfo?.families ?? (selfOverride !== undefined ? instFamilies(selfOverride.inst) : [])
+            const familyBound = bindEventSubjectFamilyPick(actionAfterTeam, subjectFamilies)
+            const boundEffect = familyBound !== undefined || teamBound !== undefined || lowerBound !== undefined ? { ...effect, action: familyBound ?? actionAfterTeam } : effect
             firing.push({ inst, effect: bindEntry(boundEffect, inst), repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
         }
     }
@@ -906,16 +949,27 @@ export function fireFieldEventTriggers(
         | { extra?: undefined; inst: CardInstance; effect: Extract<EffectDef, { kind: "fieldEvent" }>; groupOnce?: string }
         | { extra: FieldEventExtraItem }
     const extras = extraItems ?? []
+    // 「ゲーム中に1回」（oncePerGameByName）の枠は、解決に入れるこの入口1か所で取る。
+    // 使用済みの同名は入れない（同名2体が同時に集まっても2体目は入らない）。
+    // 不発・発動確認の断り・後で飛ばされても戻さない（triggered の entryFrame が
+    // フレームを作る時点で記録するのと同じ扱い。SD36-X02）
     const pool: PoolItem[] = [
         ...extras.filter((e) => e.first === true).map((extra) => ({ extra })),
         ...queue,
         ...extras.filter((e) => e.first !== true).map((extra) => ({ extra })),
-    ]
+    ].filter((e: PoolItem) => {
+        if (e.extra !== undefined || e.effect.oncePerGameByName !== true) return true
+        const name = getCard(e.inst.cardId).name
+        const names = state.players[pid].usedOncePerGameNames ?? []
+        if (names.includes(name)) return false
+        state.players[pid].usedOncePerGameNames = [...names, name]
+        return true
+    })
 
     // 「〜が破壊されたとき」は、同じ列の「フィールドに残る」が先に解決して破壊が無かったことになれば発揮しない
-    // （RESUME_STACK.md §7 ①。破壊されたカード自身の『破壊時』と同じガード）
+    // （RESUME_STACK.md §7 ①。破壊されたカード自身の『破壊時』と同じガード）。消滅待機から始まる発火は vanishEvent 側で見る
     const destroyGuard =
-        (event === "ownSpiritDestroyed" || event === "opponentSpiritDestroyed") && selfOverride !== undefined && isTrashWaiting(selfOverride.inst)
+        (event === "ownSpiritDestroyed" || event === "opponentSpiritDestroyed") && selfOverride !== undefined && isDestroyWaiting(selfOverride.inst)
             ? selfOverride.inst.instanceId
             : eventInfo?.pendingDestructionOf
     // 「疲労したとき」は、解決する時点で主語のスピリットが疲労状態でなくなっていれば発揮しない（同じ列で先に回復を解決したとき。
@@ -937,7 +991,9 @@ export function fireFieldEventTriggers(
     // この項目が見ているカード（待機の出来事を引く）。破壊の列の項目は見張り先、fieldEvent は破壊の見張り先か主語
     const subjectOf = (e: PoolItem): CardInstance | undefined =>
         e.extra !== undefined
-            ? (e.extra.requiresPendingDestructionOf !== undefined ? findInstanceAnywhere(state, e.extra.requiresPendingDestructionOf) ?? undefined : undefined)
+            ? ((e.extra.requiresPendingDestructionOf ?? e.extra.selfInstanceId) !== null && (e.extra.requiresPendingDestructionOf ?? e.extra.selfInstanceId) !== undefined
+                  ? findInstanceAnywhere(state, (e.extra.requiresPendingDestructionOf ?? e.extra.selfInstanceId)!) ?? undefined
+                  : undefined)
             : destroyGuard !== undefined
               ? findInstanceAnywhere(state, destroyGuard) ?? undefined
               : selfOverride?.inst
@@ -959,8 +1015,9 @@ export function fireFieldEventTriggers(
         // 仮想発生源はフィールドに実体が無いので在否を見ない
         skip: (e) =>
             groupOnceUsed(state, groupOnceOf(e)) ||
+            (e.extra !== undefined && e.extra.requiresPendingDestructionOf !== undefined && !isDestroyWaiting(findInstanceAnywhere(state, e.extra.requiresPendingDestructionOf))) ||
             (e.extra === undefined && !isVirtualSource(e.inst) && !extraSources?.some((x) => x.instanceId === e.inst.instanceId) && !isStillOnField(state, pid, e.inst.instanceId)) ||
-            (e.extra === undefined && destroyGuard !== undefined && !(event === "ownNexusDestroyed" && e.effect.alsoOnVanishByOpponent === true) && !isTrashWaiting(findInstanceAnywhere(state, destroyGuard))) ||
+            (e.extra === undefined && destroyGuard !== undefined && !(event === "ownNexusDestroyed" && e.effect.alsoOnVanishByOpponent === true) && !(e.effect.alsoOnVanishByOpponent === true ? isTrashWaiting(findInstanceAnywhere(state, destroyGuard)) : isDestroyWaiting(findInstanceAnywhere(state, destroyGuard)))) ||
             (e.extra === undefined && event === "ownNexusDestroyed" && e.effect.alsoOnVanishByOpponent === true && isTrashWaiting(e.inst)) ||
             (e.extra === undefined && restGuard !== undefined && !restStateHolds(state, restGuard)) ||
             (e.extra === undefined && returnGuard !== undefined && !isReturnWaiting(findInstanceAnywhere(state, returnGuard))) ||
@@ -1033,7 +1090,7 @@ export function fireFieldEventTriggers(
                 actorPid: c.actionPid,
                 levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id },
                 ...(claimsAtResolve(e) ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id, ...(onceKey !== e.effect.id ? { key: onceKey } : {}) } } : {}),
-                ...(destroyGuard !== undefined ? { requiresPendingDestructionOf: destroyGuard } : {}),
+                ...(destroyGuard !== undefined && e.effect.alsoOnVanishByOpponent !== true ? { requiresPendingDestructionOf: destroyGuard } : {}),
                 ...(e.groupOnce !== undefined ? { groupOnce: e.groupOnce } : {}),
                 ...(restGuard !== undefined ? { requiresRestStateOf: restGuard } : {}),
                 ...(returnGuard !== undefined ? { requiresReturnWaitingOf: returnGuard } : {}),
