@@ -24,7 +24,7 @@ export const filters = $state({
 export const filterColors = new SvelteSet<Color>()
 export const filterTypes = new SvelteSet<CardType>()
 export const filterCosts = new SvelteSet<number>() // COST_CHIP_MAX は「それ以上」
-export const filterFlags = new SvelteSet<string>() // "burst" | "flash" | "multicolor"（選んだものすべてを満たす）
+export const filterFlags = new SvelteSet<string>() // "multicolor"（2色以上のカードだけ）
 export const filterSeries = new SvelteSet<string>()
 export const filterKeywords = new SvelteSet<string>()
 export const filterFamilies = new SvelteSet<string>()
@@ -41,8 +41,6 @@ export function passesFilter(card: CardData): boolean {
         const hit = card.cost >= COST_CHIP_MAX ? filterCosts.has(COST_CHIP_MAX) : filterCosts.has(card.cost)
         if (!hit) return false
     }
-    if (filterFlags.has("burst") && !card.effects.some((e) => e.kind === "burst")) return false
-    if (filterFlags.has("flash") && card.flash !== true) return false
     if (filters.favoriteOnly) {
         const inList = filters.favoriteList === ""
             ? favoriteLists.list.some((l) => l.cards.includes(card.cardId))

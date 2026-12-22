@@ -2,9 +2,19 @@
 import type { CardData, Keyword } from "../../../../server/src/type"
 import { KEYWORDS, LABELED_KEYWORDS } from "../../../../shared/rules"
 
+export const BURST_KEYWORD = "burst" as const
+export type FilterKeyword = Keyword | typeof BURST_KEYWORD
+
+export function keywordFilterLabel(kw: string): string {
+    if (kw === BURST_KEYWORD) return "バースト"
+    return KEYWORDS[kw as Keyword]?.label ?? kw
+}
+
 // public/src/ui/vfx/keywords.ts の detectKeywordFromText と同じ表記規則で、効果文中の【ラベル】を拾う
-const KEYWORD_LABELS: ReadonlyArray<{ kw: Keyword; label: string }> = (Object.keys(KEYWORDS) as Keyword[])
-    .map((kw) => ({ kw, label: KEYWORDS[kw].label }))
+const KEYWORD_LABELS: ReadonlyArray<{ kw: FilterKeyword; label: string }> = [
+    ...(Object.keys(KEYWORDS) as Keyword[]).map((kw) => ({ kw, label: KEYWORDS[kw].label })),
+    { kw: BURST_KEYWORD, label: "バースト" },
+]
 
 // キーワードを「持つ」のではなく、付与・参照条件として keyword 欄を使う kind
 const NON_OWNED_KEYWORD_KINDS: ReadonlySet<string> = new Set([
@@ -18,10 +28,14 @@ const NON_OWNED_KEYWORD_KINDS: ReadonlySet<string> = new Set([
     "keywordSummonRefreshed",
 ])
 
-// カード自身が持つキーワード（shared/rules/level.ts の hasKeyword と同じ基準：kind:"keyword" と LABELED_KEYWORDS。付与・参照 kind は除く）
-export function ownedKeywordsOf(card: CardData): Set<Keyword> {
-    const set = new Set<Keyword>()
+// カード自身が持つキーワード（shared/rules/level.ts の hasKeyword と同じ基準：kind:"keyword"・LABELED_KEYWORDS・kind:"burst"。付与・参照 kind は除く）
+export function ownedKeywordsOf(card: CardData): Set<FilterKeyword> {
+    const set = new Set<FilterKeyword>()
     for (const e of card.effects) {
+        if (e.kind === "burst") {
+            set.add(BURST_KEYWORD)
+            continue
+        }
         if (e.kind === "keyword") {
             set.add(e.keyword)
             continue
@@ -34,13 +48,13 @@ export function ownedKeywordsOf(card: CardData): Set<Keyword> {
 }
 
 // 効果文で扱うキーワード（cardId -> キーワード集合）。自身が持つキーワードは「持つ」側で拾うため除く
-export function buildMentionedKeywords(cards: CardData[]): Map<string, Set<Keyword>> {
-    const result = new Map<string, Set<Keyword>>()
+export function buildMentionedKeywords(cards: CardData[]): Map<string, Set<FilterKeyword>> {
+    const result = new Map<string, Set<FilterKeyword>>()
     for (const card of cards) {
         const text = card.effect ?? ""
         if (!text.includes("【")) continue
         const owned = ownedKeywordsOf(card)
-        const set = new Set<Keyword>()
+        const set = new Set<FilterKeyword>()
         for (const { kw, label } of KEYWORD_LABELS) {
             if (owned.has(kw)) continue
             if (text.includes(`【${label}】`) || text.includes(`【${label}：`) || text.includes(`【${label}:`)) {
@@ -56,7 +70,7 @@ export function buildMentionedKeywords(cards: CardData[]): Map<string, Set<Keywo
 export function matchesKeywordFilter(
     card: CardData,
     selected: ReadonlySet<string>,
-    mentioned: ReadonlySet<Keyword> | undefined,
+    mentioned: ReadonlySet<FilterKeyword> | undefined,
     keywordHas: boolean,
     keywordMention: boolean,
 ): boolean {
@@ -64,7 +78,7 @@ export function matchesKeywordFilter(
     const useHas = keywordHas || !keywordMention
     const owned = useHas ? ownedKeywordsOf(card) : null
     for (const kw of selected) {
-        if (owned?.has(kw as Keyword) || (keywordMention && mentioned?.has(kw as Keyword))) return true
+        if (owned?.has(kw as FilterKeyword) || (keywordMention && mentioned?.has(kw as FilterKeyword))) return true
     }
     return false
 }

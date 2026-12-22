@@ -1862,7 +1862,8 @@
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #topbar-links #lobby-link {
         color: var(--t-gold-fg);
         font-weight: 700;
-        padding: 5px 14px;
+        min-height: var(--db-btn-h, 32px);
+        padding: 0 14px;
         border: 1px solid var(--t-gold);
         border-radius: 2px;
         background: var(--t-gold);
@@ -1870,6 +1871,7 @@
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #topbar-links #lobby-link:hover {
         text-decoration: none;
         background: var(--t-gold-hover);
+        border-color: var(--t-gold-hover);
     }
 
     /* 3カラムワークベンチ */
@@ -1904,16 +1906,12 @@
         border-color: var(--t-gold);
     }
 
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app button {
+    /* デッキビルダーのボタン3役は deck-base.css で1か所定義。PCテーマでは角丸だけ揃える */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app button,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deck-btn-primary,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deck-btn-normal,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deck-btn-chip {
         border-radius: 2px;
-        background: var(--t-surface);
-        border: 1px solid var(--t-border-strong);
-        color: var(--t-text);
-        font-weight: 600;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app button:hover:not(:disabled) {
-        background: var(--t-surface-hover);
-        border-color: var(--t-gold);
     }
 
     /* フィルタ帯 */
@@ -1928,66 +1926,6 @@
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .label,
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .count {
         color: var(--t-muted);
-        font-weight: 700;
-    }
-
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip {
-        background: var(--t-surface);
-        color: var(--t-text);
-        border: 1px solid var(--t-border-strong);
-        border-radius: 2px;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip:hover {
-        background: var(--t-surface-hover);
-        border-color: var(--t-gold);
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip-red { border-bottom: 3px solid #D94E42; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip-purple { border-bottom: 3px solid #9D55DB; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip-green { border-bottom: 3px solid #42B85E; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip-white { border-bottom: 3px solid #E5E7EB; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip-yellow { border-bottom: 3px solid #E6C43E; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip-blue { border-bottom: 3px solid #4A8CF0; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .type-spirit { border-bottom: 3px solid #6EA8FF; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .type-brave { border-bottom: 3px solid #E6C43E; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .type-nexus { border-bottom: 3px solid #42B85E; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .type-magic { border-bottom: 3px solid #A87DF5; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .type-ultimate { border-bottom: 3px solid #E9C46A; }
-    /* 選んだチップは色を変える。色・コスト以外（タイプ）と「詳しい絞り込み」の欄（弾・キーワード・系統など）に active の指定が無く、#deck-app button／.chip の地の色に負けて選んだか分からなかった（2026-12-04 ユーザー指摘） */
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active,
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .win .chip.active {
-        background: var(--t-gold);
-        border-color: var(--t-gold);
-        color: var(--t-gold-fg);
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.type-spirit { background: #2F5FB0; border-color: #2F5FB0; color: #FFFFFF; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.type-brave { background: #C49A24; border-color: #C49A24; color: #111827; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.type-nexus { background: #2A7A42; border-color: #2A7A42; color: #FFFFFF; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.type-magic { background: #6E4AB8; border-color: #6E4AB8; color: #FFFFFF; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .win .chip.active.note-unimplemented { background: #B83A2E; border-color: #B83A2E; color: #FFFFFF; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .win .chip.active.note-partial { background: #C0702E; border-color: #C0702E; color: #FFFFFF; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .win .chip.active.note-simplified { background: #C49A24; border-color: #C49A24; color: #111827; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.type-ultimate { background: #A37A1F; border-color: #A37A1F; color: #111827; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.cost {
-        background: var(--t-gold);
-        border-color: var(--t-gold);
-        color: var(--t-gold-fg);
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.chip-red { background: #B83A2E; border-color: #B83A2E; color: #FFFFFF; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.chip-purple { background: #6E34A0; border-color: #6E34A0; color: #FFFFFF; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.chip-green { background: #2A7A42; border-color: #2A7A42; color: #FFFFFF; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.chip-white { background: #E5E7EB; border-color: #9CA3AF; color: #111827; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.chip-yellow { background: #C49A24; border-color: #C49A24; color: #111827; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.chip-blue { background: #2656A6; border-color: #2656A6; color: #FFFFFF; }
-
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .detailbtn {
-        border-color: var(--t-gold);
-        color: var(--t-gold);
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .detailbtn.used,
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .win .apply {
-        background: var(--t-gold);
-        border-color: var(--t-gold);
-        color: var(--t-gold-fg);
         font-weight: 700;
     }
 
@@ -2095,8 +2033,10 @@
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .stats h4,
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane section h3 {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane section h3,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane h2 {
         color: var(--t-gold);
+        font-size: 13px;
         font-weight: 700;
         padding-left: 8px;
         padding-bottom: 4px;
@@ -2138,15 +2078,6 @@
         color: var(--t-text);
     }
 
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane h2 {
-        color: var(--t-gold);
-        font-size: 13px;
-        font-weight: 700;
-        padding-left: 8px;
-        padding-bottom: 4px;
-        border-left: 3px solid var(--t-gold);
-        border-bottom: 1px solid var(--t-border);
-    }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .list {
         background: var(--t-outer);
         border: 1.5px solid var(--t-border-strong);
@@ -2166,20 +2097,7 @@
         background: var(--t-surface-hover);
         border: none;
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .btn {
-        background: var(--t-surface);
-        border: 1px solid var(--t-border-strong);
-        border-radius: 2px;
-        color: var(--t-text);
-        font-weight: 600;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .btn:hover {
-        background: var(--t-surface-hover);
-        border-color: var(--t-gold);
-    }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .danger {
-        background: var(--t-crimson-bg);
-        border-color: var(--t-crimson-border);
         color: var(--t-crimson-text);
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .badge {
@@ -2194,7 +2112,7 @@
         color: var(--t-ok-text);
     }
 
-    /* ---- デッキビルダー：デッキ棚ボタン＆表紙カード設定ボタン ---- */
+    /* ---- デッキビルダー：デッキ棚ボタン＆表紙カード設定ボタン（色は deck-base.css の3役に従う） ---- */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .shelf-row {
         display: flex;
         flex-wrap: wrap;
@@ -2202,35 +2120,17 @@
         gap: 6px;
         margin-bottom: 8px;
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .shelf-btn {
-        flex: 1 0 auto;
-        white-space: nowrap;
-        padding: 8px 9px;
-        font-size: 12.5px;
-        font-weight: 700;
-        background: var(--t-panel);
-        border: 1.5px solid var(--t-gold);
-        color: var(--t-gold);
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .shelf-btn:hover {
-        background: var(--t-gold);
-        color: var(--t-gold-fg);
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .detail .cover-btn {
+        margin-left: auto;
     }
 
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .detail .cover-btn {
-        display: inline-flex;
-        align-items: center;
-        margin-left: auto;
-        padding: 5px 10px;
-        font-size: 12px;
-        font-weight: 700;
-        background: var(--t-panel);
-        border: 1px solid var(--t-gold);
-        color: var(--t-gold);
+    /* デッキビルダー側の棚モーダル色チップも下線なし・金の塗りで統一（ロビー側は触らない） */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app #pc-deck-picker-modal .dp-color.deck-btn-chip {
+        border-bottom: 1px solid var(--t-border-strong);
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .detail .cover-btn:hover,
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .detail .cover-btn.is-cover {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app #pc-deck-picker-modal .dp-color.deck-btn-chip.active {
         background: var(--t-gold);
+        border-color: var(--t-gold);
         color: var(--t-gold-fg);
     }
 }
@@ -6282,7 +6182,7 @@
         padding: 4px 3px;
     }
 
-    /* ---- 5.2 スマホ版デッキビルダー：実卓カラー＆デッキ棚・表紙ボタン表示 ---- */
+    /* ---- 5.2 スマホ版デッキビルダー：実卓カラー＆デッキ棚・表紙ボタン表示（色は deck-base.css の3役に従う） ---- */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .shelf-row {
         display: flex;
         flex-wrap: wrap;
@@ -6290,32 +6190,11 @@
         gap: 6px;
         margin-bottom: 8px;
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .shelf-btn {
-        flex: 1 0 auto;
-        white-space: nowrap;
-        min-height: 44px;
-        padding: 8px 9px;
-        font-size: 12px;
-        font-weight: 700;
-        background: var(--t-panel);
-        border: 1.5px solid var(--t-gold);
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app button,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deck-btn-primary,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deck-btn-normal,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deck-btn-chip {
         border-radius: 2px;
-        color: var(--t-gold);
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .detail .cover-btn {
-        display: inline-flex;
-        align-items: center;
-        padding: 5px 9px;
-        font-size: 11.5px;
-        font-weight: 700;
-        background: var(--t-panel);
-        border: 1px solid var(--t-gold);
-        border-radius: 2px;
-        color: var(--t-gold);
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .detail .cover-btn.is-cover {
-        background: var(--t-gold);
-        color: var(--t-gold-fg);
     }
 
     /* ---- 5.3 スマホ版バトル画面：1画面高さ計算を維持したまま実卓テイストへ統一 ---- */

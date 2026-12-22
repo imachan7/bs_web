@@ -7,6 +7,13 @@
     --c-white: #e5e7eb;
     --c-yellow: #eab308;
     --c-blue: #3b82f6;
+    --db-btn-h: 32px;
+}
+
+@media (max-width: 899px) {
+    :root {
+        --db-btn-h: 44px;
+    }
 }
 
 * { box-sizing: border-box; }
@@ -103,12 +110,143 @@ body {
     color: #e8e8f0;
 }
 
-#topbar-links #lobby-link {
-    color: #7fd4ff;
+/* ---- デッキビルダーのボタン3役（1か所で定義） ---- */
+/* 1. 主の操作：金の塗り（区画に1つまで） */
+#topbar-links #lobby-link,
+.deck-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: var(--db-btn-h);
+    padding: 0 14px;
+    border-radius: 6px;
+    background: var(--t-gold, #d4a64a);
+    border: 1px solid var(--t-gold, #d4a64a);
+    color: var(--t-gold-fg, #111411);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+}
+#topbar-links #lobby-link:hover,
+.deck-btn-primary:hover:not(:disabled) {
+    background: var(--t-gold-hover, #e3b860);
+    border-color: var(--t-gold-hover, #e3b860);
+    color: var(--t-gold-fg, #111411);
+    text-decoration: none;
 }
 
-#topbar-links #lobby-link:hover {
-    text-decoration: underline;
+/* 2. 普通の操作：灰の枠 */
+.deck-btn-normal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: var(--db-btn-h);
+    padding: 0 12px;
+    border-radius: 6px;
+    background: var(--t-surface, #2c3044);
+    border: 1px solid var(--t-border-strong, #555);
+    color: var(--t-text, #cdd2e8);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+}
+.deck-btn-normal:hover:not(:disabled) {
+    background: var(--t-surface-hover, #3a4059);
+    border-color: var(--t-gold, #d4a64a);
+    color: var(--t-text, #e8e8f0);
+}
+
+/* 3. 切替のチップ：押していない＝灰の枠、押した＝金の塗り */
+.deck-btn-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: var(--db-btn-h);
+    padding: 0 10px;
+    border-radius: 6px;
+    background: var(--t-surface, #2c3044);
+    border: 1px solid var(--t-border-strong, #555);
+    color: var(--t-text, #cdd2e8);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+}
+.deck-btn-chip:hover:not(:disabled) {
+    background: var(--t-surface-hover, #3a4059);
+    border-color: var(--t-gold, #d4a64a);
+    color: var(--t-text, #e8e8f0);
+}
+.deck-btn-chip.active,
+.deck-btn-chip[aria-pressed="true"] {
+    background: var(--t-gold, #d4a64a);
+    border-color: var(--t-gold, #d4a64a);
+    color: var(--t-gold-fg, #111411);
+    font-weight: 700;
+}
+.deck-btn-chip.active:hover:not(:disabled),
+.deck-btn-chip[aria-pressed="true"]:hover:not(:disabled) {
+    background: var(--t-gold-hover, #e3b860);
+    border-color: var(--t-gold-hover, #e3b860);
+    color: var(--t-gold-fg, #111411);
+}
+
+/* 色・注意チップの文字前の小さな色の丸（下線はやめ、コスト・特徴・タイプと同じ形にそろえる） */
+.deck-btn-chip[class*="chip-"]::before,
+.deck-btn-chip[class*="note-"]::before {
+    content: "";
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--dot-color);
+    border: 1.5px solid rgba(0, 0, 0, 0.6);
+}
+.deck-btn-chip.active[class*="chip-"]::before,
+.deck-btn-chip.active[class*="note-"]::before,
+.deck-btn-chip[aria-pressed="true"][class*="chip-"]::before,
+.deck-btn-chip[aria-pressed="true"][class*="note-"]::before {
+    border-color: var(--t-gold-fg, #111411);
+}
+.deck-btn-chip.chip-red { --dot-color: #D94E42; }
+.deck-btn-chip.chip-purple { --dot-color: #9D55DB; }
+.deck-btn-chip.chip-green { --dot-color: #42B85E; }
+.deck-btn-chip.chip-white { --dot-color: #E5E7EB; }
+.deck-btn-chip.chip-yellow { --dot-color: #E6C43E; }
+.deck-btn-chip.chip-blue { --dot-color: #4A8CF0; }
+.deck-btn-chip.chip-multi {
+    --dot-color: conic-gradient(
+        #D94E42 0deg 60deg,
+        #9D55DB 60deg 120deg,
+        #42B85E 120deg 180deg,
+        #E5E7EB 180deg 240deg,
+        #E6C43E 240deg 300deg,
+        #4A8CF0 300deg 360deg
+    );
+}
+.deck-btn-chip.note-unimplemented { --dot-color: #d44a4a; }
+.deck-btn-chip.note-partial { --dot-color: #d48a4a; }
+.deck-btn-chip.note-simplified { --dot-color: #d4c44a; }
+
+/* デッキ欄の区画見出し（コストカーブ・種類別・保存・読み込み・書き出し・読み込み）を統一 */
+#deck-app .stats h4,
+#deck-app .deckpane section h3,
+#deck-app .deckpane h2 {
+    margin: 10px 0 6px;
+    padding: 0 0 4px 8px;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--t-gold, #ffd968);
+    border-left: 3px solid var(--t-gold, #ffd968);
+    border-bottom: 1px solid var(--t-border, #3a3d44);
 }
 
 .topbar-bug-icon {

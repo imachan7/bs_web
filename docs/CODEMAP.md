@@ -2844,7 +2844,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/deck/logic/keywords.ts
 
-- `ownedKeywordsOf`（fn）：カード自身が持つキーワード（shared/rules/level.ts の hasKeyword と同じ基準：kind:"keyword" と LABELED_KEYWORDS。付…
+- `BURST_KEYWORD`（const）
+- `FilterKeyword`（型）
+- `keywordFilterLabel`（fn）
+- `ownedKeywordsOf`（fn）：カード自身が持つキーワード（shared/rules/level.ts の hasKeyword と同じ基準：kind:"keyword"・LABELED_KEYWORDS・kin…
 - `buildMentionedKeywords`（fn）：効果文で扱うキーワード（cardId -> キーワード集合）。自身が持つキーワードは「持つ」側で拾うため除く
 - `matchesKeywordFilter`（fn）：キーワード絞り込みの判定。両方オフになったときは系統と同じく「持つ」として扱う
 
@@ -2977,8 +2980,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/deck/state/toast.svelte.ts
 
-- `toast`（const）：画面下の通知。同時に1件だけ出し、次が来たら置き換える
+- `ToastAction`（型）：画面下の通知。同時に1件だけ出し、次が来たら置き換える
+- `toast`（const）
 - `showToast`（fn）
+- `hideToast`（fn）
 
 ## public/src/effectText.ts
 
