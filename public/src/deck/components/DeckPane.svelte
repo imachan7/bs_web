@@ -22,7 +22,8 @@
     })
     const stats = $derived(computeDeckStats(entries))
     const total = $derived(deckTotal())
-    const errors = $derived(validateDeck())
+    const allErrors = $derived(validateDeck())
+    const shownErrors = $derived(allErrors.filter((e) => !e.startsWith(`デッキは${DECK_MIN_SIZE}枚以上必要です`)))
     // 種類ごとに、コスト順（同コストは cardId 順）
     const groups = $derived(
         CARD_TYPE_ORDER.map((type) => {
@@ -39,12 +40,14 @@
         <input type="text" placeholder="デッキ名" bind:value={deck.name} />
         <span class="total" class:ok={total >= DECK_MIN_SIZE}>{total} / {DECK_MIN_SIZE}以上</span>
     </div>
-    <div class="progress"><div style:width="{Math.min(100, (total / DECK_MIN_SIZE) * 100)}%"></div></div>
-    {#if errors.length === 0}
+    {#if total > 0}
+        <div class="progress"><div style:width="{Math.min(100, (total / DECK_MIN_SIZE) * 100)}%"></div></div>
+    {/if}
+    {#if allErrors.length === 0}
         <p class="valid">有効なデッキです</p>
-    {:else}
+    {:else if shownErrors.length > 0}
         <ul class="errors">
-            {#each errors as e}<li>{e}</li>{/each}
+            {#each shownErrors as e}<li>{e}</li>{/each}
         </ul>
     {/if}
     <DeckStats {stats}>
@@ -65,7 +68,7 @@
     .progress div { height: 100%; background: #ffd23e; transition: width 0.15s; }
     .close { display: none; }
     .total { font-weight: bold; white-space: nowrap; color: #e8a0a0; }
-    .total.ok { color: #6fd68a; }
+    .total.ok { color: var(--t-text, #e8e8f0); }
     .valid { flex-shrink: 0; margin: 0; font-size: 12px; color: #6fd68a; }
     .errors { flex-shrink: 0; margin: 0; padding-left: 18px; font-size: 12px; color: #e8a0a0; }
     @media (max-width: 899px) {

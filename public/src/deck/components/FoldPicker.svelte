@@ -39,7 +39,7 @@
 </script>
 
 <section class="sec">
-    <button type="button" class="sec-toggle" aria-expanded={sectionOpen} onclick={() => (sectionOpen = !sectionOpen)}>
+    <button type="button" class="sec-toggle" data-wide="折りたたみの見出し行は横いっぱいにして押しやすくする" aria-expanded={sectionOpen} onclick={() => (sectionOpen = !sectionOpen)}>
         <h3>{label}{#if selected.size > 0}<span class="sec-count">（{selected.size}）</span>{/if}</h3>
         <span class="arrow">{sectionOpen ? "△" : "▽"}</span>
     </button>
@@ -51,7 +51,7 @@
                     {@const gCount = countIn(g)}
                     {@const gOpen = openGroups.has(g.heading)}
                     <div class="sub">
-                        <button type="button" class="sub-toggle" aria-expanded={gOpen} onclick={() => flipGroup(g.heading as string)}>
+                        <button type="button" class="sub-toggle" data-wide="折りたたみの年代見出し行は横いっぱいにして押しやすくする" aria-expanded={gOpen} onclick={() => flipGroup(g.heading as string)}>
                             <span class="sub-label">{g.heading}{#if gCount > 0}<span class="sec-count">（{gCount}）</span>{/if}</span>
                             <span class="arrow">{gOpen ? "△" : "▽"}</span>
                         </button>

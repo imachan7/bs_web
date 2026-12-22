@@ -27,7 +27,7 @@
 
 <section class="pool">
     <Filters count={visible.length} {searchOpen} {onsearchopenchange}>
-        <div class="view-toggle tool-sub" role="group" aria-label="表示形式">
+        <div class="view-toggle" role="group" aria-label="表示形式">
             <button
                 type="button"
                 class="deck-btn-chip"
@@ -96,8 +96,8 @@
 <style>
     .pool { display: flex; flex-direction: column; min-height: 0; height: 100%; }
     .pool > :global(.filters) { margin: 8px; }
-    .view-toggle { display: flex; gap: 4px; }
-    .view-toggle button { flex: 1 1 0; min-width: 0; padding: 0; font-size: 16px; }
+    .view-toggle { display: flex; gap: 4px; flex: 0 0 auto; }
+    .view-toggle button { width: var(--db-btn-h); min-width: var(--db-btn-h); padding: 0; font-size: 16px; }
     .body { overflow-y: auto; padding: 8px; flex: 1; }
     .empty { padding: 16px 12px; color: #b8bdd4; font-size: 13px; line-height: 1.7; }
     /* タイルが overflow: hidden なので、行の高さを中身に固定しないと枠の高さに合わせて行が潰れ、タイルが重なる */

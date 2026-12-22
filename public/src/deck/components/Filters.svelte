@@ -208,7 +208,9 @@
             bind:value={filters.search}
         />
     </div>
-    <p class="guide">{hasFilter ? `絞り込み中：${count} / ${cardStore.cards.length} 枚を表示` : "名前・効果文で検索、または下のチップで絞り込めます"}{favTarget ? `　☆を押すと「${favTarget.name}」に入ります` : ""}</p>
+    {#if hasFilter || favTarget}
+        <p class="guide">{hasFilter ? `絞り込み中：${count} / ${cardStore.cards.length} 枚を表示` : ""}{favTarget ? `${hasFilter ? "　" : ""}☆を押すと「${favTarget.name}」に入ります` : ""}</p>
+    {/if}
     <div class="sheet-body">
         <div class="row">
             <div class="item fold">
@@ -237,22 +239,15 @@
                 </div>
             </div>
         </div>
-        <!-- ボタン類は意味ごとの行に分け、PC・スマホで同じ並びにする（幅で折り返し位置が変わると
-             配置がばらばらに見える。2026-12-20 ユーザー）。各行は「伸びる主役＋固定幅の脇役」で、
-             左右いっぱい・右端揃え・高さ揃えにする -->
+        <!-- 選択欄もボタンも中身の幅にする（残り幅いっぱいに伸ばすと、広い画面で文字の何倍にもなる）。入りきらない画面だけ折り返す -->
         <div class="tools fold">
-            <div class="toolrow">
+            <div class="toolrow toolrow-top">
                 <select class="sortsel" bind:value={filters.sort} aria-label="並び順">
                     <option value="id">ID順</option>
                     <option value="group">色→タイプ→コスト順</option>
                     <option value="cost-asc">コスト昇順</option>
                     <option value="cost-desc">コスト降順</option>
                 </select>
-                {@render children?.()}
-            </div>
-            <!-- お気に入りは常に見える所に置く。1行目は絞り込み専用（未選択なら全リスト、選択中ならそのリスト）、2行目は☆1回で入れる追加先とリスト管理。
-                 追加先の案内文は上の案内行（スマホは一覧上の1行）に出ているので、ここには重ねない -->
-            <div class="toolrow">
                 <button
                     type="button"
                     class="deck-btn-chip chip favonly"
@@ -261,6 +256,7 @@
                     title={favTarget ? `「${favTarget.name}」に入っているカードだけを表示` : "お気に入りに入っているカードだけを表示"}
                     onclick={() => (filters.favoriteOnly = !filters.favoriteOnly)}
                 >★お気に入りだけ表示（{favTarget ? favTarget.cards.length : favoriteCardCount()}枚）</button>
+                {@render children?.()}
             </div>
             <div class="toolrow">
                 <select class="favselect" class:used={filters.favoriteList !== ""} value={filters.favoriteList} aria-label="お気に入りの追加先リスト" onchange={pickFavoriteList}>
@@ -270,8 +266,6 @@
                     {/each}
                 </select>
                 <button type="button" class="deck-btn-normal ghost tool-sub" title="リストの作成・名前変更・削除" onclick={() => (manageOpen = true)}>★リスト管理</button>
-            </div>
-            <div class="toolrow">
                 <button type="button" class="deck-btn-normal detailbtn" class:used={detailCount > 0} aria-expanded={open} bind:this={anchor} onclick={() => (open ? (open = false) : openPanel())}>
                     詳しい絞り込み{detailCount > 0 ? `（${detailCount}）` : ""}
                 </button>
@@ -350,6 +344,7 @@
             <button
                 type="button"
                 class="deck-btn-normal mnew"
+                data-wide="リスト末尾の新規追加枠として横いっぱいにする"
                 onclick={() => {
                     const id = createFavoriteList(prompt("新しいリスト名を入力してください（例：白 汎用）")?.trim() ?? "")
                     if (id !== null) {
@@ -373,17 +368,15 @@
     .item { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; min-width: 0; }
     .label { flex: none; white-space: nowrap; font-size: 12px; color: #b8bdd4; }
     .chips { display: flex; flex-wrap: wrap; gap: 4px; }
-    /* ボタン類の行（並び順／お気に入り／詳しい絞り込み）。PC・スマホとも左右いっぱいに並べ、
-       2つ並ぶ行は「広い欄＋固定幅ボタン(124px)」で右端と高さを揃える */
+    /* ボタン類の行（並び順＋お気に入り＋切替／追加先＋管理／詳しい絞り込み＋クリア） */
     .tools { display: flex; flex-direction: column; gap: 8px; }
-    .toolrow { display: flex; gap: 8px; align-items: stretch; width: 100%; }
+    .toolrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; width: 100%; }
     .toolrow select, .toolrow button { height: var(--db-btn-h); min-height: var(--db-btn-h); white-space: nowrap; }
-    .sortsel { flex: 1 1 0; min-width: 0; }
-    .favselect { flex: 1 1 0; min-width: 0; }
+    .sortsel { flex: 0 0 auto; width: auto; max-width: 100%; }
+    .favselect { flex: 0 1 auto; width: auto; min-width: 0; max-width: calc(100% - 130px); }
     .favselect.used { border-color: var(--t-gold, #ffd23e); color: var(--t-gold, #ffd23e); }
-    .chip.favonly { flex: 1 1 0; min-width: 0; font-size: 13px; }
-    .detailbtn { flex: 1 1 0; min-width: 0; }
-    .toolrow > :global(.tool-sub) { flex: 0 0 124px; width: 124px; }
+    .chip.favonly { flex: 0 1 auto; min-width: 0; padding: 0 12px; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
+    .toolrow-top > :global(.view-toggle) { margin-left: auto; }
     .backdrop.dim { background: #0008; z-index: 30; }
     .win.manage { z-index: 31; top: 50%; bottom: auto; left: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 24px)); max-height: 80vh; }
     .win.manage .winhead { padding: 14px 16px; }
@@ -434,6 +427,6 @@
         .row { gap: 8px 14px; }
         .chip { padding: 0 12px; font-size: 14px; }
         .chip.cost { min-width: 44px; }
-        .chip.favonly { padding: 0 10px; font-size: 14px; }
+        .chip.favonly { order: 3; flex: 1 0 100%; padding: 0 10px; font-size: 14px; }
     }
 </style>
