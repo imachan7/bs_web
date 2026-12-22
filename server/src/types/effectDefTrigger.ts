@@ -246,6 +246,7 @@ export type EffectDefTrigger =
           byOpponent?: true // ownSpiritDestroyed 限定：相手によって破壊されたとき（相手の効果またはBP比べ）だけ
           alsoOnReturnByOpponent?: true // ownSpiritDestroyed＋byOpponent 限定：相手の効果で手札かデッキに戻るときも同じ filter で誘発する（BS37-047-1。Q6023）
           byOpponentSpirit?: true // ownSpiritDestroyed 限定：相手のスピリットの効果または相手のスピリットとのBP比べで破壊されたときだけ（Q11868）
+          byOpponentEffectOnly?: true // ownSpiritDestroyed 限定：相手の効果で破壊されたときだけ（バトルのBP比べは含まない。BSC25-016）
           phase?: Phase // ownMagicUsed 限定
           turn?: "own" | "opponent" // ownMagicUsed 限定（省略＝お互い）
           magicPick?: CardPick // ownMagicUsed 限定
@@ -269,6 +270,7 @@ export type EffectDefTrigger =
           byOpponent?: never
           alsoOnReturnByOpponent?: never
           byOpponentSpirit?: never
+          byOpponentEffectOnly?: never
           phase?: never
           turn?: never
           magicPick?: never
@@ -291,6 +293,7 @@ export type EffectDefTrigger =
           byOpponent?: never
           alsoOnReturnByOpponent?: never
           byOpponentSpirit?: never
+          byOpponentEffectOnly?: never
           phase?: never
           turn?: never
           magicPick?: never

@@ -486,38 +486,55 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
             })
         }
     }
-    // 手札の「自分のスピリットが破壊されたときコストを支払わずに召喚できる」も【不死】と同じ列に並ぶ
-    // （2026-11-05ユーザー確認・TIMING_CHART）。byOpponent は BP 比べの敗北も含む（byOpponentEffect の定義どおり）
+    // 手札/トラッシュの「自分のスピリットが破壊されたときコストを支払わずに召喚できる」も【不死】と同じ列に並ぶ
+    // （2026-11-05ユーザー確認・TIMING_CHART）。byOpponent は BP 比べの敗北も含む（byOpponentEffect の定義どおり）。
+    // byOpponentEffectOnly は相手の効果による破壊のみ（バトルの BP 比べは含まない。BSC25-016）
     if (cause === "destroy") {
         const seen: Record<string, number> = {}
-        for (let i = 0; i < player.hand.length; i++) {
-            const cardId = player.hand[i]
-            if (cardId === undefined) continue
-            const byOppSpiritBattle = byBattle && context?.sourcePid !== ownerPid && context?.battle?.byUltimate !== true && context?.battleOpponent !== undefined
-            const effect = matchesLeftFieldHandCard(state, ownerPid, cardId, inst, {
-                kind: "destroyed",
-                byOpponentEffect,
-                byOpponentSpirit: bySpiritEffect || byOppSpiritBattle,
-            })
-            if (!effect) continue
-            noteCoverage(effect, "freeSummonFromHand")
-            const nth = (seen[cardId] = (seen[cardId] ?? 0) + 1)
-            const killerInstanceId = byBattle ? context?.battleOpponent?.instanceId : sourceInstanceId
-            extraItems.push({
-                groupOnce: `handFreeSummon:${inst.waiting?.event ?? ""}:${ownerPid}:${cardId}:${nth}`, // 手札の1枚につき1回
-                key: `handFreeSummonOnDestroy:${ownerPid}:${cardId}`,
-                label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
-                action: {
-                    type: "resolveHandFreeSummon",
-                    pid: ownerPid,
+        const byOppSpiritBattle = byBattle && context?.sourcePid !== ownerPid && context?.battle?.byUltimate !== true && context?.battleOpponent !== undefined
+        const byOpponentEffectOnly = !byBattle && context?.bpCompare !== true && byOpponentEffectOf(context, ownerPid)
+        const killerInstanceId = byBattle ? context?.battleOpponent?.instanceId : sourceInstanceId
+        const scanDestroyFreeSummon = (zone: "hand" | "trash", cards: readonly string[]): void => {
+            for (let i = 0; i < cards.length; i++) {
+                const cardId = cards[i]
+                if (cardId === undefined) continue
+                const effect = matchesLeftFieldHandCard(
+                    state,
+                    ownerPid,
                     cardId,
-                    ...(effect.then !== undefined ? { then: effect.then, ...(killerInstanceId !== undefined ? { thenTargetInstanceId: killerInstanceId } : {}) } : {}),
-                },
-                selfInstanceId: null,
-                actorPid: ownerPid,
-                requiresPendingDestructionOf: inst.instanceId,
-            })
+                    inst,
+                    {
+                        kind: "destroyed",
+                        byOpponentEffect,
+                        byOpponentSpirit: bySpiritEffect || byOppSpiritBattle,
+                        byOpponentEffectOnly,
+                    },
+                    zone,
+                )
+                if (!effect) continue
+                noteCoverage(effect, "freeSummonFromHand")
+                const seenKey = `${zone}:${cardId}`
+                const nth = (seen[seenKey] = (seen[seenKey] ?? 0) + 1)
+                const zoneLabel = zone === "trash" ? "トラッシュ" : "手札"
+                extraItems.push({
+                    groupOnce: `handFreeSummon:${inst.waiting?.event ?? ""}:${ownerPid}:${zone}:${cardId}:${nth}`, // 1枚につき1回
+                    key: `handFreeSummonOnDestroy:${ownerPid}:${zone}:${cardId}`,
+                    label: `${getCard(cardId).name}（${zoneLabel}からのコスト不払い召喚）`,
+                    action: {
+                        type: "resolveHandFreeSummon",
+                        pid: ownerPid,
+                        cardId,
+                        ...(zone === "trash" ? { zone: "trash" as const } : {}),
+                        ...(effect.then !== undefined ? { then: effect.then, ...(killerInstanceId !== undefined ? { thenTargetInstanceId: killerInstanceId } : {}) } : {}),
+                    },
+                    selfInstanceId: null,
+                    actorPid: ownerPid,
+                    requiresPendingDestructionOf: inst.instanceId,
+                })
+            }
         }
+        scanDestroyFreeSummon("hand", player.hand)
+        scanDestroyFreeSummon("trash", player.trashCards)
     }
     if (cause === "deplete" && inst.waiting?.kind === "vanish" && inst.waiting.byAwaken === true) {
         extraItems.push(...awakenVanishHandItems(state, ownerPid, inst))
