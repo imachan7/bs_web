@@ -40,7 +40,7 @@
         {#if visible.length === 0}
             <p class="empty">
                 条件に合うカードがありません
-                {#if filters.favoriteOnly && filters.favoriteList !== "" && favoriteCardCount() === 0}<br />お気に入りはまだありません。カードの☆でリストに入れられます{/if}
+                {#if filters.favoriteOnly && favoriteCardCount() === 0}<br />お気に入りはまだありません。カードの☆でリストに入れられます{/if}
             </p>
         {/if}
         <div class="body {mode}">
