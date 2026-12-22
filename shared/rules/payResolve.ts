@@ -631,7 +631,7 @@ export function removeCoresKyokaBonusShared(
     srcType: CardType | undefined,
 ): number {
     if (action.kyokaSettled === true) return 0
-    const from = action.from ?? ["spirit"]
+    const from = action.from
     if ((action.to ?? "reserve") !== "reserve") return 0
     const takesOpponentsCore = action.side !== "own" && action.side !== "any"
     if (takesOpponentsCore && coresToOpponentReserveGoToTrash(board, opponentOf(owner), srcType)) return 0
@@ -656,7 +656,7 @@ function amountForShared(inst: CardInstance, count: number | "all" | "toLowerLev
 
 function defaultRemoveTarget(action: RemoveCoresActionShared): NonNullable<RemoveCoresActionShared["target"]> {
     if (action.target !== undefined) return action.target
-    const from = action.from ?? ["spirit"]
+    const from = action.from
     return takesSpiritsShared(from) || takesNexusesShared(from) ? "one" : "spread"
 }
 
@@ -676,7 +676,7 @@ export function removeCoresAchievableCountForPayShared(
             : typeof action.count === "number" && action.countCounter !== undefined
               ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx)
               : action.count
-    if (action.from?.includes("life")) {
+    if (action.from.includes("life")) {
         if (action.side === "opponent") {
             if (action.count === "any") {
                 return lifeLossAllowed(board, { pid: opp, amount: board.players[opp].life, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
@@ -699,7 +699,7 @@ export function removeCoresAchievableCountForPayShared(
         const amount = amountForShared(self, countSpec, action.leaveAtLeast)
         return toVoidOrLife ? Math.min(amount, normalCoresOn(own, self)) : amount
     }
-    const from = action.from ?? ["spirit"]
+    const from = action.from
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
     const side = action.side ?? "opponent"
     const pids: PlayerId[] = side === "own" ? [owner] : side === "any" ? [owner, opp] : [opp]
@@ -713,7 +713,7 @@ export function removeCoresAchievableCountForPayShared(
             const effActor = action.taxSource ? opp : owner
             const effColors = action.taxSource ? action.taxSource.colors : srcColors
             const effType = action.taxSource ? action.taxSource.type : srcType
-            const pool = from.includes("field") ? battlers(player) : player.field.spirits
+            const pool = from.includes("field") ? battlers(player) : fieldCandidates(player, filter)
             for (const s of pool) {
                 if (!matchesTarget(board, pid, s, filter, self?.instanceId)) continue
                 if (!canTakeCoresFrom(board, pid, s, effActor, effColors, effType, ctx)) continue
@@ -873,7 +873,7 @@ export function effectCostDiscountNexusShared(
 export function isReserveTollShared(a: EffectAction): a is Extract<EffectAction, { type: "removeCores" }> & { count: number } {
     return (
         a.type === "removeCores" &&
-        a.from?.length === 1 &&
+        a.from.length === 1 &&
         a.from[0] === "reserve" &&
         a.to === "trash" &&
         typeof a.count === "number" &&

@@ -795,6 +795,7 @@
         },
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "target": "spread"
         }
@@ -847,6 +848,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "to": "trash",
           "targets": 1,
           "count": "all",
@@ -901,6 +903,7 @@
         "fushiSummonOnly": true,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "target": "spread"
         }
@@ -1105,6 +1108,7 @@
         },
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "target": "spread"
         }
@@ -1285,6 +1289,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "countCounter": "selfLevel",
           "target": "spread"
@@ -3983,6 +3988,7 @@
         "phase": "attack",
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "target": "spread"
         }
@@ -4761,6 +4767,7 @@
           "type": "pay",
           "cost": {
             "type": "removeCores",
+            "from": ["spirit"],
             "side": "own",
             "to": "trash",
             "target": "spread",
@@ -4768,6 +4775,7 @@
           },
           "then": {
             "type": "removeCores",
+            "from": ["spirit"],
             "to": "trash",
             "target": "spread",
             "count": 1,

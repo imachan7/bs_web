@@ -894,6 +894,7 @@
               "trigger": "onBattleWin",
               "action": {
                 "type": "lifeCrush",
+                "dest": "reserve",
                 "count": 1,
                 "countCounter": "selfSymbols"
               }

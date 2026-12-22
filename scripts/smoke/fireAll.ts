@@ -3268,7 +3268,7 @@ for (const card of CARDS) {
                         const gbBefore = totalCards(gb.s)
                         shoot(
                             `${e.id} tegamotoLifeDamageGuard`,
-                            () => void tegamotoLifeDamageGuardDecision(gb.s, "p2", "p1", { type: "lifeCrush", count: 1 } as never, null, "火入れ", undefined),
+                            () => void tegamotoLifeDamageGuardDecision(gb.s, "p2", "p1", { type: "lifeCrush", dest: "reserve", count: 1 } as never, null, "火入れ", undefined),
                             gb.s,
                         )
                         if (totalCards(gb.s) !== gbBefore) throw new Error(`カードの総数が変わった（tegamotoGuard盤面 ${gbBefore} → ${totalCards(gb.s)}）`)

@@ -219,7 +219,7 @@ console.log("=== 6. BS37-016（destroyedByOwnEffect: accel）：アクセル破�
     assert(handleAction(s3, "p1", { type: "attack", instanceId: r3.instanceId }) === null, "リチャード1世でアタック宣言(通常効果)")
     const lifeBefore3 = s3.players.p2.life
     resolveAction(s3, "p1", ally, { type: "destroy", count: 1 })
-    resolveAction(s3, "p1", ally, { type: "removeCores", count: 2 })
+    resolveAction(s3, "p1", ally, { type: "removeCores", from: ["spirit"], count: 2 })
     assert(s3.players.p2.life === lifeBefore3, `通常スピリット効果の破壊/消滅ではライフは減らない（前=${lifeBefore3}, 後=${s3.players.p2.life}）`)
 
     // 6d: 不成立 — リチャード1世がアタックしていないときの【アクセル】破壊では発火しない

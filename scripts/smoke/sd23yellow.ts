@@ -107,7 +107,7 @@ export function blockCrusher(bp: number): string {
         name: `ブロック時減らし役BP${bp}`,
         cost: 1,
         levels: [{ level: 1, cores: 1, bp }],
-        effects: [{ id: `${id}-e1`, kind: "triggered", trigger: "onBlocked", heading: "attack", eventTarget: "ignore", levels: null, action: { type: "lifeCrush", count: 1 } }],
+        effects: [{ id: `${id}-e1`, kind: "triggered", trigger: "onBlocked", heading: "attack", eventTarget: "ignore", levels: null, action: { type: "lifeCrush", dest: "reserve", count: 1 } }],
     } as never)
     return id
 }
@@ -122,7 +122,7 @@ export function endCrusher(bp: number): string {
         levels: [{ level: 1, cores: 1, bp }],
         effects: [
             { id: `${id}-e1`, kind: "triggered", trigger: "onAttack", levels: null, optional: false, action: { type: "treatAsUnblocked" } },
-            { id: `${id}-e2`, kind: "triggered", trigger: "onBattleEnd", heading: "attack", eventTarget: "ignore", levels: null, optional: false, action: { type: "lifeCrush", count: 1 } },
+            { id: `${id}-e2`, kind: "triggered", trigger: "onBattleEnd", heading: "attack", eventTarget: "ignore", levels: null, optional: false, action: { type: "lifeCrush", dest: "reserve", count: 1 } },
         ],
     } as never)
     return id

@@ -226,7 +226,7 @@ console.log("=== 拡張D：レベルドレイン（Lv3→Lv2ぶんまでトラ�
     runTurnStart(s)
     const target = put(s, "p2", "BS06-021", 6) // Lv3（コア6個）
     const trashBefore = s.players.p2.trashCores
-    resolveAction(s, "p1", null, { type: "removeCores", to: "trash", count: "toLowerLevel" }, undefined, undefined, "magic")
+    resolveAction(s, "p1", null, { type: "removeCores", from: ["spirit"], to: "trash", count: "toLowerLevel" }, undefined, undefined, "magic")
     assert(target.cores === 3, `Lv2ぶん（コア3個）まで減る（実際: ${String(target.cores)}個）`)
     assert(s.players.p2.trashCores === trashBefore + 3, "取り除いたコアは相手のトラッシュへ")
 }
@@ -234,7 +234,7 @@ console.log("=== 拡張D：レベルドレイン（Lv3→Lv2ぶんまでトラ�
     const s = createGame("t127-extD-lv1", { p1: "アキラ", p2: "ユウキ" }, { p1: "purple", p2: "purple" })
     runTurnStart(s)
     const target = put(s, "p2", "BS06-021", 1) // Lv1
-    resolveAction(s, "p1", null, { type: "removeCores", to: "trash", count: "toLowerLevel" }, undefined, undefined, "magic")
+    resolveAction(s, "p1", null, { type: "removeCores", from: ["spirit"], to: "trash", count: "toLowerLevel" }, undefined, undefined, "magic")
     assert(target.cores === 1, `Lv1は対象にしても何も起きない（実際: ${String(target.cores)}個）`)
 }
 
