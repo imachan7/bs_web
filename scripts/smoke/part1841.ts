@@ -350,7 +350,7 @@ console.log("=== 14. SJ13 XU: ライフ3以下でXUを行い、ヒットでタ�
     assert(takeLifeAndResolve(s, "p2") === null, "ライフで受ける")
 }
 
-console.log("=== 15. SJ14 ダブルヒット: 赤シンボル+2、指定なしでもスピリットにブロックされればシンボル差でライフを削る ===")
+console.log("=== 15. SJ14 ダブルヒット: 赤シンボル+2。指定アタックをしなければ、ブロックされてもシンボル差は働かない（Q18708 と同じ形） ===")
 {
     const s = game("sj14-nodesignate", true)
     const me = put(s, "p1", SJ14, 1) // Lv3 究極1
@@ -368,23 +368,24 @@ console.log("=== 15. SJ14 ダブルヒット: 赤シンボル+2、指定なし�
     const lifeBefore = s.players.p2.life
     const reserveBefore = s.players.p2.reserve
     assert(declareBlock(s, "p2", blocker.instanceId) === null, "スピリットでブロックする")
-    // 自分3（究極1+赤2）−相手1＝2個
-    assert(s.players.p2.life === lifeBefore - 2, `シンボル差2で相手ライフ-2（実際=${lifeBefore - s.players.p2.life}）`)
-    assert(s.players.p2.reserve === reserveBefore + 2, "削ったコアは相手のリザーブへ")
+    assert(s.players.p2.life === lifeBefore && s.players.p2.reserve === reserveBefore, `指定しなければライフは減らない（実際=${lifeBefore - s.players.p2.life}）`)
     passFlash(s)
 }
 
-console.log("=== 16. SJ14 指定アタックでもシンボル差が働き、アルティメットにブロックされたら働かない ===")
+console.log("=== 16. SJ14 指定アタックをするとシンボル差が働き、アルティメットにブロックされたら働かない ===")
 {
     const s = game("sj14-designate", true)
     const me = put(s, "p1", SJ14, 1)
     const target = put(s, "p2", VANILLA, 1)
     const lifeBefore = s.players.p2.life
+    const reserveBefore = s.players.p2.reserve
     act(s, "p1", { type: "nextPhase" })
     assert(act(s, "p1", { type: "attack", instanceId: me.instanceId }) === null, "アタックできる")
     if (s.pendingChoice !== null) {
         handleAction(s, "p1", { type: "resolveChoice", instanceId: target.instanceId })
     }
+    // 自分3（究極1+赤2）−相手1＝2個
+    assert(s.players.p2.reserve === reserveBefore + 2, "削ったコアは相手のリザーブへ")
     assert(s.players.p2.life === lifeBefore - 2, `指定先にブロックされシンボル差2でライフ-2（実際=${lifeBefore - s.players.p2.life}）`)
     passFlash(s)
 }
