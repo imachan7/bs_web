@@ -99,6 +99,7 @@ function coreFloorByCostFor(board: Board, inst: CardInstance, ownerPid?: PlayerI
                 if (effect.turn === "own" && pid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && pid === board.turnPlayer) continue
                 if (effect.constraint.ownOnly && (ownerPid === undefined || ownerPid !== pid)) continue
+                if (effect.constraint.selfOnly && inst.instanceId !== source.instanceId) continue
                 if (effect.constraint.byOpponentOnly && (actorPid === undefined || actorPid === pid)) continue
                 if (!matchesTarget(board, ownerPid ?? pid, inst, effect.constraint.filter, source.instanceId)) continue
                 noteCoverage(effect, "globalConstraint")

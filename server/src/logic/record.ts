@@ -112,6 +112,14 @@ export function lastDestroyedSymbolsOf(state: GameState): number {
     return probe ?? state.lastDestroyedSymbols?.[currentRecordScope(state)] ?? 0
 }
 
+export function recordDestroyedLevel(state: GameState, n: number, scope: string = currentRecordScope(state)): void {
+    state.lastDestroyedLevel = { ...(state.lastDestroyedLevel ?? {}), [scope]: n }
+}
+
+export function lastDestroyedLevelOf(state: GameState): number {
+    return probe ?? state.lastDestroyedLevel?.[currentRecordScope(state)] ?? 0
+}
+
 export function lastDrawnCount(state: GameState): number {
     return probe ?? state.lastDrawn?.[currentRecordScope(state)] ?? 0
 }
