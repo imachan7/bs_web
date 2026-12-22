@@ -17,7 +17,8 @@ import { tryShoraiOnBattleEnd } from "./keywords/shorai"
 import { tryTosshinChainBlock } from "./keywords/tosshin"
 import { matchesPick } from "./actions/revealAction"
 import type { EffectAttempt } from "../../../shared/rules"
-import { battlers, blockPaymentRequired, cantBlockReason, effectSources, spiritHasKeywordOrLabel, hasGlobalConstraint, timedBattleContents, timedContentsFor, timedContentsOn, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, bravesOf, effectiveBp, instAllCosts } from "../../../shared/rules"
+import { battlers, blockPaymentRequired, cantBlockReason, directAttackFilter, effectSources, spiritHasKeywordOrLabel, hasGlobalConstraint, timedBattleContents, timedContentsFor, timedContentsOn, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, bravesOf, effectiveBp, instAllCosts } from "../../../shared/rules"
+import { recordTimed } from "./state/continuous"
 import { unblockableReason } from "../../../shared/block"
 import {
     activeConstraints,
@@ -1328,3 +1329,54 @@ export function endBattleNow(state: GameState): void {
         ...(battle.renjin ? { renjin: true as const } : {}),
     })
 }
+
+// 指定アタック宣言時に、指定先に応じたバトル中 BP+ を付与する（BS39-004・BSC26-015）
+export function applyDirectAttackTargetBonus(
+    state: GameState,
+    pid: PlayerId,
+    inst: CardInstance,
+    targetSpiritInstanceId: string,
+): void {
+    const oppPid = opponentOf(pid)
+    const oppPlayer = state.players[oppPid]
+    const target = findBattler(oppPlayer, targetSpiritInstanceId)
+    if (!target) return
+    const card = getCard(inst.cardId)
+    const daFilter = directAttackFilter(state, pid, inst)
+    // F2（BS39-004）：この効果でアルティメットを指定したとき、バトル中 BP+数値（通常のアルティメットによるブロックでは発動しない）
+    const bonus = getCard(target.cardId).type === "ultimate" ? daFilter?.bpBonusOnUltimateTarget : undefined
+    if (bonus !== undefined && bonus > 0) {
+        recordTimed(state, {
+            content: [{ type: "bp", amount: bonus }],
+            target: { kind: "instance", instanceId: inst.instanceId },
+            until: "battle",
+            ownerPid: pid,
+            sourceInstanceId: inst.instanceId,
+            sourceCardId: inst.cardId,
+            sourceType: card.type,
+        })
+        log(state, `${card.name}はアルティメットを指定してアタックしたため、このバトルの間、BP+${String(bonus)}！`)
+    }
+    // F1（BSC26-015）：この効果で最もBPの高い相手のスピリット（同値複数可）を指定したとき、バトル中 BP+数値
+    const highestBonus = daFilter?.bpBonusOnHighestBpTarget
+    if (
+        highestBonus !== undefined &&
+        highestBonus > 0 &&
+        oppPlayer.field.spirits.some((s) => s.instanceId === target.instanceId)
+    ) {
+        const maxBp = Math.max(...oppPlayer.field.spirits.map((s) => effectiveBp(state, oppPid, s)))
+        if (effectiveBp(state, oppPid, target) >= maxBp) {
+            recordTimed(state, {
+                content: [{ type: "bp", amount: highestBonus }],
+                target: { kind: "instance", instanceId: inst.instanceId },
+                until: "battle",
+                ownerPid: pid,
+                sourceInstanceId: inst.instanceId,
+                sourceCardId: inst.cardId,
+                sourceType: card.type,
+            })
+            log(state, `${card.name}は最もBPの高い相手のスピリットを指定してアタックしたため、このバトルの間、BP+${String(highestBonus)}！`)
+        }
+    }
+}
+
