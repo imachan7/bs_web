@@ -39,6 +39,7 @@ import {
     spiritHasKeyword, type DirectAttackFilter, isEndStepLocked
 } from "../../shared/rules"
 import { currentHoverCard, hideEffectTooltip, suppressEffectTooltip } from "./ui/tooltip"
+import { effectSections } from "./effectText"
 import { renderPayStageSheet, payStageHeading, effectSummonSheet } from "./ui/payStages"
 import { declineLabelOf } from "./ui/declineLabel"
 import { renderCoreAllocSheet, type CoreAlloc } from "./ui/coreAllocSheet"
@@ -1770,31 +1771,20 @@ function detectProcessLabel(
     return "効果処理"
 }
 
-// 効果文の節の見出しの行（Lv の指定・【キーワード】・『〜時』・メイン：/フラッシュ：）
-const EFFECT_HEADING_LINE = /^(Lv\d(･Lv\d)*($|『|：|【)|(【[^】]*】)+($|Lv|『)|『|メイン：|フラッシュ：|【バースト)/
-
 function extractEffectExcerpt(card: CardData | null, processLabel: string, heading: string | undefined, nth = 0): string | null {
     if (!card?.effect) return null
     // 「(Uトリガー：〜)」のような括弧の注釈は、何をどれにする効果かの判断に要らないので出さない（2026-12-02 ユーザー指摘）
     const lines = card.effect.split("\n").map((l) => l.trim()).filter((l) => l.length > 0 && !/^[（(].*[)）]$/.test(l))
     if (lines.length === 0) return null
+    // 当たった行を含む節を丸ごと出す（【封印時】だけの行は節の頭に付いている。#1761）
+    const sections = effectSections(lines.join("\n"))
     const baseKw = processLabel.replace(/（.*）$/, "")
-    let idx = baseKw === "" ? -1 : lines.findIndex((l) => l.includes(`【${baseKw}`))
-    if (idx === -1 && heading) {
-        const hits = lines.flatMap((l, i) => (l.includes(heading) ? [i] : []))
-        idx = hits[nth] ?? hits[0] ?? -1
+    let section = baseKw === "" ? undefined : sections.find((s) => s.some((l) => l.includes(`【${baseKw}`)))
+    if (section === undefined && heading) {
+        const hits = sections.filter((s) => s.some((l) => l.includes(heading)))
+        section = hits[nth] ?? hits[0]
     }
-    if (idx === -1) return null
-    // 本文の行で当たったら、その節の見出しの行まで戻る
-    while (idx > 0 && !EFFECT_HEADING_LINE.test(lines[idx]!)) idx--
-    const out: string[] = [lines[idx]!]
-    // 次の見出し行が来るまで該当効果の本文をすべて連結して見切れを防ぐ
-    for (let i = idx + 1; i < lines.length; i++) {
-        const line = lines[i]!
-        if (EFFECT_HEADING_LINE.test(line)) break
-        out.push(line)
-    }
-    return out.join("\n")
+    return section ? section.join("\n") : null
 }
 
 // 同時誘発の解決順の札：左にカードの絵、右にカード名（太字）とその効果の文

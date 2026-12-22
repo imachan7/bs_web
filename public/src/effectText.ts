@@ -1,5 +1,8 @@
 // 効果文の表示用の補足。カードデータ（印刷どおりの文面）は書き換えず、画面に出すときだけ補う
 
+// 節の切り出しはサーバー側の通知（見出しの特定）とも共有するため shared に置き、ここから出す
+export { effectSections, isEffectBadgeOnlyLine } from "../../shared/rules/effectSections"
+
 export type EffectSegment = { text: string; note?: true }
 
 const BURST_HEAD = /^【S?バースト/

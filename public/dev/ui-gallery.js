@@ -3775,6 +3775,37 @@ const SCENES = [
       await clickSel(c.A, "#mat-tegamoto-self", 600)
     },
   },
+  // ホバー／長押しの詳細でも【封印時】だけの行が見出しとして強調される（#1761）
+  {
+    id: "fuuinTooltip",
+    name: "32 【封印時】の見出し強調（BS37-X01 ホバー／長押し詳細）",
+    board: () => ({
+      me: base({ reserve: 6, soulCore: "life", field: { spirits: [{ cardId: "BS37-X01", cores: 3 }, ...spirits(2, 0, 2)], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const card = c.A.querySelector('#my-spirits .card[data-card-id="BS37-X01"]')
+      const W = c.A.defaultView
+      if (isMobile(c)) {
+        card.dispatchEvent(new W.PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }))
+        await sleep(800)
+        card.dispatchEvent(new W.PointerEvent("pointerup", { bubbles: true, pointerType: "touch" }))
+      } else {
+        // ヘッドレスは (hover: none) になることがあるので、ホバーできる環境として扱う
+        const origMatchMedia = W.matchMedia.bind(W)
+        W.matchMedia = (q) => q.includes("hover") ? { matches: false, media: q, addEventListener() {}, removeEventListener() {} } : origMatchMedia(q)
+        card.dispatchEvent(new W.MouseEvent("mouseover", { bubbles: true }))
+      }
+      await sleep(900)
+      const lines = [...c.A.querySelectorAll("#effect-tooltip .tooltip-effect-line")]
+      const fuuin = lines.filter((l) => l.textContent.trim() === "【封印時】")
+      if (fuuin.length === 0) throw new Error("詳細に【封印時】だけの行が無い")
+      if (!fuuin.every((l) => l.classList.contains("tooltip-effect-highlight"))) throw new Error("【封印時】の行が見出し強調されていない")
+      c.notes.push(`【封印時】${fuuin.length}行が見出し強調 OK`)
+      // スマホは詳細の先頭がカード画像で【封印時】の行がスクロール先にあるため、写しに見える位置まで送る
+      if (isMobile(c)) { fuuin[0].scrollIntoView({ block: "center" }); await sleep(400) }
+    },
+  },
 ]
 
 async function run1062Brave(c, prefix) {
