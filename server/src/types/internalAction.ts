@@ -98,6 +98,7 @@ export type InternalAction =
  | { type: "burstMagicFreeOrThenPay"; cardId: string; payTiming?: "main" | "flash"; payCost?: number; drawn?: number; colorless?: true } // burstMagicFreeEffect（BS16-070）の選択肢の解決専用。keywords/burst.tsのtryBurstMagicFreeOrThenPayが積み、actions/control.tsのハンドラがchosenOptionの文言で分岐する。drawn＝バースト効果の解決中に引いた枚数（Q22650：thenPay との合算上限の元になる。無償の分岐には使わない）
  | { type: "applyReviveOnDestroy"; instanceId: string; effectId: string; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId } 
  | { type: "reviveFinishInternal"; targetInstanceId: string; sourceInstanceId: string; effectId: string; rested: boolean; sourceName: string } // **内部専用**。reviveOnDestroy.cost.summonBraveFromHand で召喚が終わった直後に破壊待機中の対象を復活確定させる（F6・BS39-RV002）
+ | { type: "reviveDestroyedByHandSummonInternal"; targetInstanceId: string; rested: boolean; sourceName: string } // **内部専用**。freeSummonFromHand.reviveDestroyedIfName で召喚が終わった直後に破壊待機中の元スピリットをフィールドに残す（BSC26 F4・BSC26-026）
  | { type: "applyNexusReviveOnDestroy"; instanceId: string } 
  | { type: "tenshoCoreDump"; dest: "trash" | "void" } // 【転召】のpendingChoice再開専用。維持コア割れは既存の消滅処理（destroySpirit "deplete"）に委ねる
  | {

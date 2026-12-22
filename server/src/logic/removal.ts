@@ -7,7 +7,7 @@ import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { battlerKind, battlers, effectSourceTypeMatches, instIsCombined, trashCardEffectsDisabled } from "../../../shared/rules"
+import { battlerKind, battlers, cardNameIs, effectSourceTypeMatches, instIsCombined, trashCardEffectsDisabled } from "../../../shared/rules"
 import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
 import { millDeck } from "./zones/mill"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
@@ -515,6 +515,14 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                 noteCoverage(effect, "freeSummonFromHand")
                 const seenKey = `${zone}:${cardId}`
                 const nth = (seen[seenKey] = (seen[seenKey] ?? 0) + 1)
+                const reviveOpt = effect.reviveDestroyedIfName
+                const revive = reviveOpt !== undefined && cardNameIs(inst, reviveOpt.name)
+                const thenPart =
+                    revive
+                        ? { then: { type: "reviveDestroyedByHandSummonInternal" as const, targetInstanceId: inst.instanceId, rested: reviveOpt.rested, sourceName: getCard(cardId).name } }
+                        : effect.then !== undefined
+                          ? { then: effect.then, ...(killerInstanceId !== undefined ? { thenTargetInstanceId: killerInstanceId } : {}) }
+                          : {}
                 const zoneLabel = zone === "trash" ? "トラッシュ" : "手札"
                 extraItems.push({
                     groupOnce: `handFreeSummon:${inst.waiting?.event ?? ""}:${ownerPid}:${zone}:${cardId}:${nth}`, // 1枚につき1回
@@ -525,7 +533,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                         pid: ownerPid,
                         cardId,
                         ...(zone === "trash" ? { zone: "trash" as const } : {}),
-                        ...(effect.then !== undefined ? { then: effect.then, ...(killerInstanceId !== undefined ? { thenTargetInstanceId: killerInstanceId } : {}) } : {}),
+                        ...thenPart,
                     },
                     selfInstanceId: null,
                     actorPid: ownerPid,

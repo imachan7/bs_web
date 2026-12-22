@@ -261,6 +261,14 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 const cand = CARDS.find((c) => c.type === "spirit" && (c.team ?? []).includes(teamPick[1]!) && (c.cost ?? 99) <= maxCost)
                 if (cand) s.players.p1.hand.push(cand.cardId)
             }
+            // moveCards from:"hand" pick.costVsEventTarget:"higher"（BSC26-027-1）は、色条件に合う高コストスピリットを手札に置く
+            const higherMatch = JSON.stringify(entry["action"] ?? {}).match(/"from":"hand"[\s\S]*"costVsEventTarget":"higher"/)
+            if (higherMatch) {
+                const colorMatch = JSON.stringify(entry["action"] ?? {}).match(/"color":"([^"]+)"/)
+                const wantColor = colorMatch?.[1]
+                const cand = CARDS.find((c) => c.type === "spirit" && (c.cost ?? 0) >= 8 && (wantColor === undefined || (c.colors ?? []).includes(wantColor)))
+                if (cand) s.players.p1.hand.push(cand.cardId)
+            }
             // 手札/手元からバーストをセットする効果は、手札にバースト持ちが無いと払えない
             if (JSON.stringify(entry["action"] ?? {}).includes('"type":"setBurstFromHand"')) {
                 const burstCard = CARDS.find((c) => (c.effects ?? []).some((e) => e["kind"] === "burst"))

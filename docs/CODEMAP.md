@@ -2772,7 +2772,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/cardPick.ts
 
-- `CardPick`（型）：払ったスピリットとの関係。pay が払う個体の合計コスト・色（合体中はブレイヴ込み）へ置き換えてから then を解決する（pay.ts の bindPaidValues）。low…
+- `CardPick`（型）：払ったスピリットとの関係。pay が払う個体の合計コスト・色（合体中はブレイヴ込み）へ置き換えてから then を解決する（pay.ts の bindPaidValues）。cos…
 
 ## server/src/types/choice.ts
 

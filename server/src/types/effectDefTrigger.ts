@@ -260,6 +260,7 @@ export type EffectDefTrigger =
           turn?: "own" | "opponent" // ownMagicUsed 限定（省略＝お互い）
           magicPick?: CardPick // ownMagicUsed 限定
           then?: EffectAction // 召喚に成功したときに続けて解決する効果
+          reviveDestroyedIfName?: { name: string; rested: boolean } // ownSpiritDestroyed 限定：召喚に成功したあと、破壊待機中の元スピリットが指定名（完全一致）ならフィールドに残す（BSC26 F4・BSC26-026）
       }
     | {
           // 「自分の◯◯のスピリットの効果で相手のスピリット/アルティメットが消滅したとき」（BS38-016）。
@@ -284,6 +285,7 @@ export type EffectDefTrigger =
           turn?: never
           magicPick?: never
           then?: never
+          reviveDestroyedIfName?: never
       }
     | {
           // 「手札にあるこのスピリットカードは、自分の◯のバースト発動後、コストを支払わずに召喚できる」（BS38-030。Q6129）。
@@ -307,6 +309,7 @@ export type EffectDefTrigger =
           turn?: never
           magicPick?: never
           then?: never
+          reviveDestroyedIfName?: never
       }
     | {
           id: string
