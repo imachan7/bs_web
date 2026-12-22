@@ -132,6 +132,8 @@ export const KEYWORD_REGISTRY = {
     // 【連鎖】とは別枠（Q16785・Q28126・Q5642）
     rokutenRensha: { label: "六天連鎖", grant: "labelOnly", labeled: true, vfx: { caption: "多色シンボル連鎖", color: "#D4A64A", style: "chain" } },
     seimei: { label: "聖命", grant: "paired", vfx: { caption: "ライフ回復", color: "#E0B642", style: "holy" } },
+    // BSC28-X03。挙動は constraintGrant の condition ownDistinctTeamSpiritsAtLeast
+    shikiRensa: { label: "詩姫連鎖", grant: "labelOnly", labeled: true, vfx: { caption: "異なるチームで連鎖", color: "#E0679A", style: "chain" } },
     // 挙動は fieldEvent（anySpiritAttacked）の timedEffect blockCost lifeCoreToVoid（Q6284）
     shingeki: { label: "神撃", grant: "labelOnly", labeled: true, vfx: { caption: "ライフ1個ボイドでブロック", color: "#8A4FBF", style: "clash" } },
     // 本体は mustBlockGrant／opponentMustBlock（付与分も含め spiritHasLabeledKeyword で判定）
