@@ -2752,6 +2752,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `StandardOnlyAction`（型）
 
+## server/src/types/summonAction.ts
+
+- `SummonBurstAction`（型）
+- `SummonHandAction`（型）
+- `SummonAction`（型）
+
 ## server/src/types/targetFilter.ts
 
 - `TargetFilter`（型）：---- 対象選択の絞り込み軸（TargetFilter） ----
