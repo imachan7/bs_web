@@ -45,6 +45,7 @@ import { canBlock } from "../../shared/block"
 import { cardMatchesSummonPick } from "../../shared/rules/level"
 import { effectiveCost } from "../../server/src/logic/RuleValidator"
 import { countCards } from "./countCards"
+import { matchDateFor } from "./matchDateFor"
 import { ULTIMATE_SUBJECT_EVENTS } from "../../server/src/logic/fieldEventTriggers"
 import { loadAllCards } from "../../data/loadCards"
 import { KEYWORDS } from "../../shared/rules"
@@ -465,6 +466,7 @@ export function buildBoard(testCard: CardData): {
         { p1: "red", p2: "blue" },
     )
     runTurnStart(s)
+    s.matchDate = matchDateFor(testCard.effects) ?? s.matchDate
     s.turnPlayer = "p1"
     s.phase = "attack"
     for (const pid of ["p1", "p2"] as PlayerId[]) {

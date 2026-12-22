@@ -5,6 +5,7 @@ export * from "./types/effectDef"
 export * from "./types/choice"
 // re-export は利用側に届くが、このファイル自身のスコープには入らないので明示的に読む
 import type { EffectDef } from "./types/effectDef"
+import type { MonthDay } from "../../shared/rules/dateRange"
 import type { EffectAction, IfCond } from "./types/effectAction"
 import type { PendingChoice } from "./types/choice"
 import { TargetFilter } from "./types/targetFilter"
@@ -483,6 +484,7 @@ export interface PlayerView {
 
 export interface GameView {
     gameId: string
+    matchDate: MonthDay // GameState と同じ（公開情報）
     turn: number
     turnPlayer: PlayerId
     phase: Phase

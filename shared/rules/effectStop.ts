@@ -11,11 +11,12 @@ import { checkAuraCondition } from "./bp"
 import { rensaIgnoresCondition } from "./rensa"
 import { instIsKourin } from "./kourin"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
+import { inDateRange, type DateRange } from "./dateRange"
 import { matchesTarget } from "./targetFilter"
 
 // condition の横断読み（#1523 表C-8・答え5で現状維持と決まった形）。
-// kind を問わず軸名で読むのは次の4軸だけ：selfHasSoulCore（F1・F26）／soulCoreIn（F5）／
-// selfLinedUp（N9）／braveBothSlots。条件がこの1軸だけの kind 群（keyword・keywordGrant・
+// kind を問わず軸名で読むのは次の5軸だけ：selfHasSoulCore（F1・F26）／soulCoreIn（F5）／
+// selfLinedUp（N9）／braveBothSlots／dateRange（実世界の月日。誘発・ステップ・継続効果のどれでもここで止まる）。条件がこの1軸だけの kind 群（keyword・keywordGrant・
 // effectGrant・bpEqualizeFamily・costDelta 等の { selfHasSoulCore } のみ、trashReturnAtStep 等の
 // { soulCoreIn } のみ）は、判定をここ1か所が担う。3軸以上の条件を持つ kind は型ごとの判定関数が
 // 別にあり、そちらでも同名軸を見るが、同じ判定の二重確認になるだけ。
@@ -36,6 +37,10 @@ export function entryConditionMet(
     if ("soulCoreIn" in condition) {
         const spec = (condition as { soulCoreIn?: SoulCoreZoneCond }).soulCoreIn
         if (spec !== undefined && !soulCoreInZone(board, pid, spec)) return false
+    }
+    if ("dateRange" in condition) {
+        const range = (condition as { dateRange?: DateRange }).dateRange
+        if (range !== undefined && !inDateRange(board.matchDate, range)) return false
     }
     if ("selfLinedUp" in condition) {
         if (!source.linedUpUntilAttackEnd) return false

@@ -26,6 +26,7 @@ import { summonMinCores } from "./summonLevelCost"
 import { uTriggerDestroyBpBonusOn, activeConstraints, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
 import { cardFamilies, cardHasFamily, hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
 import { fieldCandidates, matchesTarget } from "./targetFilter"
+import { destroyBonusSourceColorOk } from "./targetCandidates"
 import { instanceSymbolCount } from "./symbols"
 import { boardResistanceAgainst, type EffectAttempt } from "./resistance"
 import { effectActiveOnBoard, entryActive } from "./effectStop"
@@ -462,6 +463,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
                 if (e.phaseTurn !== undefined && (board.phase !== e.phaseTurn.phase || (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) || (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid))) continue
                 if (e.cardName !== undefined && srcName !== e.cardName) continue
                 if (e.sourceFamily !== undefined && !matchesFamilyFilter(board, pid, source, e.sourceFamily)) continue
+                if (!destroyBonusSourceColorOk(e.sourceColor, source, undefined)) continue
                 if (e.sourceTypes !== undefined ? e.sourceTypes.includes(srcKind) && numeric : e.forUltimate ? srcKind === "ultimate" && numeric : srcKind === "spirit") {
                     filter.maxBp += e.amount
                     if (e.ignoreSuperArmor === true) ignoreSuperArmor = true
@@ -481,6 +483,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
                 if (e.phaseTurn !== undefined && (board.phase !== e.phaseTurn.phase || (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) || (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid))) continue
                 if (e.cardName !== undefined && srcName !== e.cardName) continue
                 if (e.sourceFamily !== undefined && !matchesFamilyFilter(board, pid, source, e.sourceFamily)) continue
+                if (!destroyBonusSourceColorOk(e.sourceColor, source, undefined)) continue
                 if (e.sourceTypes !== undefined ? e.sourceTypes.includes(srcKind) : e.forUltimate ? srcKind === "ultimate" : srcKind === "spirit") {
                     costBonus += e.amount
                 }

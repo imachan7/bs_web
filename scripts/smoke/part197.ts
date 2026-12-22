@@ -18,6 +18,7 @@ import * as fs from "node:fs"
 import * as path from "node:path"
 import { LABELED_KEYWORDS } from "../../shared/rules/keywordState"
 import type { Keyword } from "../../server/src/type"
+import { matchDateFor } from "./matchDateFor"
 
 interface CardRow {
     cardId: string
@@ -161,6 +162,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             }
 
             const s = base(`fe-${src.cardId}-${String(entry["id"])}`)
+            s.matchDate = matchDateFor(src.effects) ?? s.matchDate
             // 『相手のターン』条件があれば相手のターンにする
             s.turnPlayer = entry["turn"] === "opponent" ? "p2" : "p1"
             s.phase = (entry["phase"] as Phase | undefined) ?? "attack"

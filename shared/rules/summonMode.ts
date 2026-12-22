@@ -4,7 +4,7 @@
 // 実装ファイル（constraints 等）を引き込むと、検査では Runtime<T> の欄が
 // never になり、エンジン側のコードが型エラーとして拾われてしまう。
 export type SummonMode =
-    | { kind: "normal" }
+    | { kind: "normal"; exhausted?: true } // exhausted＝疲労状態で召喚する（kind:"optionalSummonExhausted" を使う選択。省略は通常の召喚）
     | { kind: "soku" } // 【神速】。メインではリザーブだけで払うときだけ（Q5396）
     | { kind: "soulSoku" } // 【ソウル神速】。フラッシュのみ、[ソウルコア]1個＋余分
     | { kind: "flashSummon"; effectId: string } // flashSummonFromHand（【神速封印】等）
