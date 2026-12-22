@@ -84,6 +84,23 @@ async function lampToPay(c) {
   await waitSel(c.A, "#choice-options .pay-sheet")
 }
 
+// #1717 の表示確認用盤面（除外・デッキ表向き・六天）
+const excludedBoard = () => ({
+      me: base({
+        soulCore: "life",
+        trashCards: [GRIP],
+        excludedCards: [GRIP, LAMP, "SD06-001"],
+        deck: [GRIP, LAMP, NEXUS, GRIP, LAMP, NEXUS, GRIP, LAMP, NEXUS, GRIP],
+        deckFaceUp: [0, 2],
+        field: { spirits: [{ cardId: "BS36-X02", cores: 2 }, { cardId: "SD32-X02", cores: 2 }, { cardId: "BS35-005", cores: 1 }], nexuses: [] },
+      }),
+      opp: base({
+        soulCore: "reserve",
+        excludedCards: [LAMP, GRIP],
+        field: { spirits: [{ cardId: "BS35-005", cores: 1 }, ...spirits(2)], nexuses: [] },
+      }),
+    })
+
 // ---- 場面（turn: 誰の番か／phase／ me・opp の盤面／ run: 操作。A=見る側、B=相手役） ----
 const SCENES = [
   { id: "idle", name: "1 待機", board: standby, run: async () => {} },
@@ -317,6 +334,20 @@ const SCENES = [
     board: () => ({ me: base({ trashCards: [GRIP, GRIP, "SD06-001", LAMP] }), opp: base({ trashCards: [GRIP] }) }),
     // PC の新テーマでは上の「トラッシュ」ボタン（#btn-toggle-trash）は出ず、マットのトラッシュの枠を押して開く
     run: async (c) => clickSel(c.A, "#mat-trash-self"),
+  },
+  {
+    // #1717: 除外ゾーン（両者）・デッキ途中の表向き・六天バッジ・ステップ発動中（step:each＋封印条件）
+    id: "excluded", name: "14c 除外タブと六天バッジ", turn: "opp", phase: "main",
+    board: excludedBoard,
+    run: async (c) => {
+      await clickSel(c.A, "#mat-trash-self")
+      await clickSel(c.A, "#tab-my-excluded")
+    },
+  },
+  {
+    id: "stateBadges", name: "14d 六天バッジ（パネルなし）", turn: "opp", phase: "main",
+    board: excludedBoard,
+    run: async () => {},
   },
   // 相手のデッキを破棄する（マジックドリル：相手の手札1枚につき1枚）。破棄したカードの欄は、選ぶ場面の前後で動かず上に出たまま
   {
@@ -4080,6 +4111,9 @@ function mkFrame(w, h, left) {
   return f
 }
 async function join(frame, room) {
+  // 初期化（カード取得→入室ボタンの配線）が終わるまで待つ。固定の待ち時間だと
+  // 重いときに押しても反応せず「対戦が始まらない」になった（#1717）
+  for (let t = 0; t < 60000 && !frame.contentWindow.__bsReady; t += 300) await sleep(300)
   const d = frame.contentDocument
   d.querySelector("#room-input").value = room
   d.querySelector("#join-btn").click()

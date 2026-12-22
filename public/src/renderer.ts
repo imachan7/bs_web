@@ -54,6 +54,7 @@ import { renderHand } from "./ui/hand"
 import { renderOrderPick } from "./ui/orderPick"
 export { toggleOrderPick, takeOrderPicks } from "./ui/orderPick"
 import { renderInfo, renderBurst, renderBattle, flashBurstReveal, blockObligationReason } from "./ui/infoPanels"
+import { burstEffectSection } from "./effectText"
 export { activeConstraints, cantActByTimed, hasArmorAgainst, hasGlobalConstraint, hasKeyword, instHasCost, instHasColor, isUntargetableByOpponent }
 
 // ---- カードマスターデータ（起動時に /api/cards から取得。実体は data/cards/BS0N.json） ----
@@ -338,13 +339,6 @@ function magicEffectText(cardId: string, timing: "main" | "flash" | "triggerCoun
     return (next === -1 ? rest : rest.slice(0, next)).trim()
 }
 
-// バーストの効果文から、【バースト…】の節だけを取り出す。見出しが無ければ効果文全体。
-// 節の切り分けは effectSections（本文の「Lv1のスピリット」「【神速】/【暴風】を持つ」のような行は見出しにしない）
-function burstEffectText(cardId: string): string {
-    const text = master(cardId).effect
-    const section = effectSections(text).find((s) => s.some((l) => l.startsWith("【バースト")))
-    return section ? section.join("\n") : text
-}
 
 // 【Uトリガー】の通知本文（VFXオフ時に統一通知キューへ流す）
 function uTriggerNoticeBody(ev: Extract<GameEvent, { type: "uTrigger" }>): string {
@@ -739,7 +733,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
                 kind: "burst",
                 mine,
                 title: `${mine ? "あなた" : "相手"}の ${ev.cardName} バースト発動`,
-                body: ev.cardId !== undefined ? burstEffectText(ev.cardId) : "",
+                body: ev.cardId !== undefined ? burstEffectSection(master(ev.cardId).effect) : "",
                 icon: "burst",
                 cardId: ev.cardId,
                 logAt: ev.logAt,
