@@ -1521,12 +1521,12 @@ async function init(): Promise<void> {
         const braveEl = closestData(e, "data-brave-summon")
         if (braveEl && ui.braveSummonSelect) {
             const choice = braveEl.dataset.braveSummon
-            const { handIndex, cardId } = ui.braveSummonSelect
+            const { handIndex, cardId, mode } = ui.braveSummonSelect
             ui.braveSummonSelect = null
             // "single"＝スピリット状態で単体召喚（通常の召喚フロー）。
             // それ以外は合体先スピリットの instanceId＝ダイレクトブレイヴ
             tryPlay(handIndex, master(cardId), undefined, undefined, undefined,
-                choice === "single" ? undefined : choice)
+                choice === "single" ? undefined : choice, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, mode)
             return
         }
         const confirmOptEl = closestData(e, "data-magic-confirm-option")

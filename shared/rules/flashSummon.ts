@@ -81,3 +81,4 @@ export function isSokuHandSummon(board: Board, pid: PlayerId, cardId: string): b
 export function isSoulSokuSummon(board: Board, pid: PlayerId, cardId: string): boolean {
     return flashHandSummonKind(board, pid, cardId) === "soulSoku"
 }
+

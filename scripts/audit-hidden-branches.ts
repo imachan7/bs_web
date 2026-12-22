@@ -52,13 +52,7 @@ setCoverageSink((line) => {
 // 既知の分かれ目（理由と issue を必ず書く。直ったらここから消す。消し忘れると検査が落ちる）
 // キーは "<cardId>|<項目kind>|<入力名>|<効果id>"
 const SOUL_REASON = "ソウルコアを維持コアに置くかは支払いシートで選べる。置いた間だけ効く継続効果なので、項目が分かれていなくても選択はある（判断は #1759）"
-const SOKU_REASON = "メインでリザーブだけで払うと【神速】として扱われ、フィールドから払うと扱われない。画面の項目が分かれていない（#1756 の方式変更で直るか判断待ち。#1759）"
 const KNOWN_BRANCHES: Record<string, string> = {
-    "SD35-X01|summon|支払い元|SD35-X01-e1": "メインでリザーブだけで払うと【神速封印】が発揮し、フィールドから払うと不発。画面の項目が分かれていない（#1756 で直るまで既知）",
-    "BS32-021|summon|支払い元|BS32-021-e1": SOKU_REASON,
-    "BS33-022|summon|支払い元|BS33-022-e1": SOKU_REASON,
-    "BS37-031|summon|支払い元|BS37-031-e1": SOKU_REASON,
-    "BSC22-068|summon|支払い元|BSC22-068-e1": SOKU_REASON,
     "BS32-011|summon|ソウルコア|BS32-011-e1": SOUL_REASON,
     "BS32-011|summon|ソウルコア|BS32-011-e2": SOUL_REASON,
     "BS32-028|summon|ソウルコア|BS32-028-e2": SOUL_REASON,

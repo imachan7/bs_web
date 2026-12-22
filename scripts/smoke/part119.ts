@@ -101,7 +101,7 @@ console.log("=== BS02-081 緑芽吹く原野 Lv2：フラッシュタイミン�
     s.players.p1.reserve = 20
     s.players.p1.hand[0] = "BS03-029" // マッハフライ（怪虫・コスト3・キーワードなし）
     const before = s.players.p1.field.spirits.length
-    assert(act(s, "p1", { type: "summon", handIndex: 0 }) === null, "【神速】を得ているのでフラッシュ中に召喚できる")
+    assert(act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) === null, "【神速】を得ているのでフラッシュ中に召喚できる")
     assert(
         s.players.p1.field.spirits.length === before + 1,
         `マッハフライが場に出る（実際: ${String(s.players.p1.field.spirits.length - before)}体）`,

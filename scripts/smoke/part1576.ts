@@ -101,7 +101,7 @@ console.log("=== 1. 左右に神皇が合体中：相手は手札のマジック
         // 手札のマジック使用・【神速】召喚・【アクセル】はすべて拒否
         const errMagic = handleAction(s, "p2", { type: "castMagic", handIndex: 0, timing: "flash" })
         assert(errMagic?.includes("手札のカードを使用できません") ?? false, `${attackSide}: 手札のマジックは使用不可（実際: ${String(errMagic)}）`)
-        const errSoku = handleAction(s, "p2", { type: "summon", handIndex: 1 })
+        const errSoku = handleAction(s, "p2", { type: "summon", mode: { kind: "soku" }, handIndex: 1 })
         assert(errSoku?.includes("手札のカードを使用できません") ?? false, `${attackSide}: 手札の【神速】召喚は不可（実際: ${String(errSoku)}）`)
         const errAccel = handleAction(s, "p2", { type: "useHandAbility", handIndex: 2, effectId: accelEid })
         assert(errAccel?.includes("手札のカードを使用できません") ?? false, `${attackSide}: 手札の【アクセル】は使用不可（実際: ${String(errAccel)}）`)
@@ -168,7 +168,7 @@ console.log("=== 4. 片側だけ合体中：相手は手札のマジック・フ
 
     assert(handleAction(s, "p2", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "片側合体なら手札のマジックを使える")
     assert(handleAction(s, "p1", { type: "pass" }) === null, "p1フラッシュパス")
-    assert(handleAction(s, "p2", { type: "summon", handIndex: 0 }) === null, "片側合体なら手札の【神速】召喚ができる")
+    assert(handleAction(s, "p2", { type: "summon", mode: { kind: "soku" }, handIndex: 0 }) === null, "片側合体なら手札の【神速】召喚ができる")
     assert(handleAction(s, "p1", { type: "pass" }) === null, "p1フラッシュパス2")
     assert(handleAction(s, "p2", { type: "pass" }) === null, "p2フラッシュパス2")
     takeLifeAndResolve(s, "p2")

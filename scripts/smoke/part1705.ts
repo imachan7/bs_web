@@ -240,7 +240,7 @@ console.log("=== 【ソウル神速】（BS38-RV010-1）：相手のアタック
     assert(s.isFlashTiming && s.priorityPlayer === "p2", "p2にフラッシュ優先権")
     s.players.p2.hand = [HERCULE]
     s.players.p2.soulCore = { zone: "reserve" }
-    const err = handleAction(s, "p2", { type: "summon", handIndex: 0, level: 1 })
+    const err = handleAction(s, "p2", { type: "summon", mode: { kind: "soulSoku" }, handIndex: 0, level: 1 })
     assert(err === null, `【ソウル神速】で召喚できる: ${err}`)
     assert(s.players.p2.field.spirits.some((sp) => sp.cardId === HERCULE && sp.summonedBy === "soulSoku"), "ハーキュリーΩが【ソウル神速】で召喚された")
 }
@@ -251,7 +251,7 @@ console.log("=== 【ソウル神速】（BS38-RV010-1）：相手のアタック
     handleAction(s, "p1", { type: "attack", instanceId: atk.instanceId })
     s.players.p2.hand = [HERCULE]
     s.players.p2.soulCore = { zone: "trash" }
-    const err = handleAction(s, "p2", { type: "summon", handIndex: 0, level: 1 })
+    const err = handleAction(s, "p2", { type: "summon", mode: { kind: "soulSoku" }, handIndex: 0, level: 1 })
     assert(err !== null, "リザーブにソウルコアが無ければフラッシュで召喚できない")
 }
 

@@ -3249,7 +3249,8 @@
     "id": "BS13-077-e1",
     "kind": "trashReturnAtStep",
     "step": "end",
-    "maxCount": 1
+    "maxCount": 1,
+    "oncePerTurnByName": true
    },
    {
     "id": "BS13-077-e2",

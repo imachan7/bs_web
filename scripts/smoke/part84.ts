@@ -41,7 +41,7 @@ function trySokuSummon(s: GameState, instanceId: string): string | null {
     s.priorityPlayer = "p1"
     s.isFlashTiming = true
     const cost = effectiveCost(s, "p1", getCard("BS01-064"))
-    return act(s, "p1", { type: "summon", handIndex: 0, paySources: [{ instanceId, count: cost }] })
+    return act(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0, paySources: [{ instanceId, count: cost }] })
 }
 
 // 実効コスト（テスト内でコア減少を検証するため）

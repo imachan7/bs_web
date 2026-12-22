@@ -2721,7 +2721,7 @@ for (const card of targets) {
                 const sbBefore = totalCards(sb.s)
                 shoot(
                     `${card.cardId} soku`,
-                    () => void handleAction(sb.s, "p1", { type: "summon", handIndex } as never),
+                    () => void handleAction(sb.s, "p1", { type: "summon", handIndex, mode: { kind: "soku" } } as never),
                     sb.s,
                 )
                 const sbAfter = totalCards(sb.s)
@@ -2757,7 +2757,7 @@ for (const card of targets) {
                     const pbBefore = totalCards(pb.s)
                     shoot(
                         `${card.cardId} payAssistByExhaust:${e.id}`,
-                        () => void handleAction(pb.s, "p1", { type: "summon", handIndex, shinsokuAssistInstanceIds: [pb.selfInst!.instanceId] } as never),
+                        () => void handleAction(pb.s, "p1", { type: "summon", handIndex, ...(flash ? { mode: { kind: "soku" } } : {}), shinsokuAssistInstanceIds: [pb.selfInst!.instanceId] } as never),
                         pb.s,
                     )
                     if (totalCards(pb.s) !== pbBefore) {

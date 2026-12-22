@@ -14,6 +14,9 @@
 //      （汎用UIで答える／クライアントが欄を読んで答える／再開用の内部情報）を
 //      理由と一緒に分類しないと落ちる。クライアントが読む分類の欄は、
 //      public/src に参照が無いと落ちる
+//   5. エンジン側で召喚の方式を分ける判定（神速・神速封印・アクセル・烈神速・
+//      代替召喚・入れ替え召喚など）が、画面の使い方一覧（handUsage.ts）から
+//      参照されているか。方式だけ増えて画面で選べない漏れを落とす（#1756）
 //
 // 既知の漏れは理由付きの明示リストに載せて通す。リストに無い新規漏れで落ち、
 // 漏れが直ってリストが古くなっても落ちる（基準を上げて吸収する形にしない）。
@@ -41,6 +44,10 @@ const aiSource = readTree(join(ROOT, "server/src/ai"))
 const gameActionSource = readFileSync(join(ROOT, "server/src/types/gameAction.ts"), "utf8")
     .split("\n").map((line) => line.replace(/\/\/.*$/, "")).join("\n")
 const choiceSource = readFileSync(join(ROOT, "server/src/types/choice.ts"), "utf8")
+// import 行だけの参照は入口とは言えないので除く（項目を外しても import が残ると検出できない）
+const handUsageSource = readFileSync(join(ROOT, "shared/rules/handUsage.ts"), "utf8")
+    .split("\n").filter((line) => !line.startsWith("import ")).map((line) => line.replace(/\/\/.*$/, "")).join("\n")
+const engineSource = readTree(join(ROOT, "shared")) + readTree(join(ROOT, "server/src"))
 
 const problems: string[] = []
 
@@ -58,7 +65,6 @@ const KNOWN_CLIENT_FIELD_GAPS: Record<string, string> = {
     sokuFreeChoice: "即時無償召喚の使用確認の答えをクライアントが送らない（#1719）",
 }
 const KNOWN_AI_ACTION_GAPS: Record<string, string> = {
-    resshinsokuSummon: "AIが烈神速を列挙できない（#1718）",
     useHandBurstEffect: "AIが手札バースト効果を列挙できない（#1718）",
     useHandAbility: "AIが手札起動を列挙できない（#1718）",
     handSwapWithField: "AIが入れ替えを列挙できない（#1718）",
@@ -144,9 +150,57 @@ for (const field of Object.keys(CHOICE_FIELD_KINDS)) {
     if (!choiceFields.includes(field)) problems.push(`PendingChoice: 分類表の ${field} が型定義に無い。表から消すこと`)
 }
 
+// 5. 召喚の方式（#1756）: 方式は shared/rules/summonModes.ts の一覧1か所で決まり、
+// 画面はその一覧を回して項目を出す。支払いから方式を推し量る判定は禁止し、
+// 一覧を通らない方式分岐（flashHandSummonKind の直接参照）は許可ファイル以外で落とす
+const summonModesSource = readFileSync(join(ROOT, "shared/rules/summonModes.ts"), "utf8")
+for (const banned of ["isSokuSummonPayment", "flashSummonThenEffectId"]) {
+    if (wordIn(engineSource + clientSource, banned)) {
+        problems.push(`召喚方式: 支払いから推し量る判定 ${banned} が残っている。mode で明示すること`)
+    }
+}
+if (!wordIn(handUsageSource, "summonModesFor")) {
+    problems.push("召喚方式: handUsage.ts が方式一覧（summonModesFor）を回していない。画面の項目が方式に追随しない")
+}
+const SUMMON_MODE_KINDS = ["normal", "soku", "soulSoku", "flashSummon", "resshinsoku"]
+for (const kind of SUMMON_MODE_KINDS) {
+    if (!summonModesSource.includes(`kind: "${kind}"`)) {
+        problems.push(`召喚方式: 方式 ${kind} が summonModes.ts の一覧に無い`)
+    }
+}
+if (!summonModesSource.includes("alsoInMainReserveOnly")) {
+    problems.push("召喚方式: メインで使える神速封印（alsoInMainReserveOnly）が方式一覧に無い")
+}
+// flashHandSummonKind を直接読んでよい場所（支払い制限・表示の計算用。方式の決定は summonModes.ts）
+// 新しい場所で読み始めたらここに理由を書くか、方式一覧を通すこと
+const FLASH_KIND_ALLOWED: Record<string, string> = {
+    "shared/rules/flashSummon.ts": "判定そのものの定義",
+    "shared/rules/summonModes.ts": "方式一覧の材料",
+    "shared/rules/handUsage.ts": "支払えるフィールドコア数の表示計算",
+    "server/src/logic/GameEngine.ts": "召喚解決の支払い計算",
+    "server/src/logic/RuleValidator.ts": "支払い制限の検証",
+    "public/src/ui/play.ts": "支払い画面の表示計算",
+    "public/src/ui/paying.ts": "支払い画面の表示計算",
+    "public/src/ui/payStages.ts": "支払い画面の表示計算",
+    "public/src/ui/payInput.ts": "支払い画面の表示計算",
+}
+function checkFlashKindUse(dir: string, prefix: string): void {
+    for (const name of readdirSync(dir)) {
+        const path = join(dir, name)
+        const rel = `${prefix}/${name}`
+        if (statSync(path).isDirectory()) checkFlashKindUse(path, rel)
+        else if (name.endsWith(".ts") && wordIn(readFileSync(path, "utf8"), "flashHandSummonKind") && !(rel in FLASH_KIND_ALLOWED)) {
+            problems.push(`召喚方式: ${rel} が方式一覧を通らず flashHandSummonKind を直接読んでいる`)
+        }
+    }
+}
+checkFlashKindUse(join(ROOT, "shared"), "shared")
+checkFlashKindUse(join(ROOT, "server/src"), "server/src")
+checkFlashKindUse(join(ROOT, "public/src"), "public/src")
+
 if (problems.length > 0) {
     console.error("UI経由で実行できない漏れの検査で落ちました:")
     for (const problem of problems) console.error(`  ❌ ${problem}`)
     process.exit(1)
 }
-console.log(`UI到達検査: GameAction ${actionTypes.length}種・任意欄 ${actionFields.length}件・PendingChoice ${choiceFields.length}欄、既知リスト外の漏れなし`)
+console.log(`UI到達検査: GameAction ${actionTypes.length}種・任意欄 ${actionFields.length}件・PendingChoice ${choiceFields.length}欄・召喚方式 ${SUMMON_MODE_KINDS.length}種、既知リスト外の漏れなし`)

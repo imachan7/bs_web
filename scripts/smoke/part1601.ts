@@ -86,7 +86,7 @@ console.log("=== 1. BS39-X03 ①【雷神速】成立（封印中・お互いの
     const opts = handUsageOptions(s, "p1", 0)
     assert(opts.some((o) => o.kind === "summon"), "handUsageOptions に summon が出る")
     const err = handleAction(s, "p1", {
-        type: "summon",
+        type: "summon", mode: { kind: "flashSummon", effectId: "BS39-X03-e1" },
         handIndex: 0,
         paySources: [{ instanceId: greenAlly.instanceId, count: 2 }],
         cores: 1,
@@ -109,7 +109,7 @@ console.log("=== 1. BS39-X03 ①【雷神速】成立（封印中・お互いの
     assert(handleAction(s2, "p2", { type: "pass" }) === null, "p2がフラッシュパス")
     assert(s2.priorityPlayer === "p1", "攻撃側 p1 にフラッシュ優先権が回る")
     assert(effectiveCost(s2, "p1", getCard(GALE)) === 3, "【神速】コスト0効果の対象外なので4-緑1軽減=3のまま（Q6291）")
-    const err2 = handleAction(s2, "p1", { type: "summon", handIndex: 0, cores: 1 })
+    const err2 = handleAction(s2, "p1", { type: "summon", mode: { kind: "flashSummon", effectId: "BS39-X03-e1" }, handIndex: 0, cores: 1 })
     assert(err2 === null, `自アタックステップでも【雷神速】で召喚できる: ${err2 ?? ""}`)
     assert(s2.players.p1.reserve === 2, "コスト3＋乗せる1＝4コア消費（0コストにならない）")
 }
@@ -226,7 +226,7 @@ console.log("=== 6. SD35-X01 ①【神速封印】成立（フラッシュ・他
     enterAttackFlash(s, "p2", oppAtk.instanceId)
     assert(handUsageOptions(s, "p1", 0).some((o) => o.kind === "summon" && (o.usable || o.usableField)), "【神速封印】が handUsageOptions の summon に出る")
     assert(effectiveCost(s, "p1", getCard(MISTRAL)) === 3, "【神速】コスト0の対象外で5-緑2軽減=3（Q16829）")
-    const err = handleAction(s, "p1", { type: "summon", handIndex: 0, cores: 1 })
+    const err = handleAction(s, "p1", { type: "summon", mode: { kind: "flashSummon", effectId: "SD35-X01-e1" }, handIndex: 0, cores: 1 })
     assert(err === null, `【神速封印】フラッシュ召喚が通る: ${err ?? ""}`)
     assert(s.players.p1.reserve === 2, "リザーブからコスト3＋乗せる1＝4コア消費（0コストにならない）")
     assert(soulZone(s, "p1") === "life", "他スピリットのソウルコアをライフへ置ける（Q16830）")
@@ -240,7 +240,7 @@ console.log("=== 6. SD35-X01 ①【神速封印】成立（フラッシュ・他
     s2.players.p1.reserve = 6 // コスト5＋ソウルコア1
     s2.players.p1.soulCore = { zone: "reserve" }
     enterAttackFlash(s2, "p2", oppAtk2.instanceId)
-    const err2 = handleAction(s2, "p1", { type: "summon", handIndex: 0, cores: 1, placeSoulCoreFromReserve: true })
+    const err2 = handleAction(s2, "p1", { type: "summon", mode: { kind: "flashSummon", effectId: "SD35-X01-e1" }, handIndex: 0, cores: 1, placeSoulCoreFromReserve: true })
     assert(err2 === null, `ソウルコア1個のみで【神速封印】召喚できる: ${err2 ?? ""}`)
     assert(soulZone(s2, "p1") === "life", "自身のソウルコアをライフへ置いて《封印》できる（Q16831）")
     assert(!s2.players.p1.field.spirits.some((sp) => sp.cardId === MISTRAL), "コア0になったミストラル・ビットは消滅してトラッシュへ行く")
@@ -256,7 +256,7 @@ console.log("=== 7. SD35-X01 ①【神速封印】メインステップ（リザ
     s1.players.p1.reserve = 6
     s1.turnPlayer = "p1"
     s1.phase = "main"
-    const err1 = handleAction(s1, "p1", { type: "summon", handIndex: 0, cores: 1 })
+    const err1 = handleAction(s1, "p1", { type: "summon", mode: { kind: "flashSummon", effectId: "SD35-X01-e1" }, handIndex: 0, cores: 1 })
     assert(err1 === null, `メインステップのリザーブのみ召喚が通る: ${err1 ?? ""}`)
     assert(soulZone(s1, "p1") === "life", "メインステップでもリザーブのみ支払いなら【神速封印】が発揮する（Q16828）")
 
@@ -288,7 +288,7 @@ console.log("=== 8. SD35-X01 ①【神速封印】対話選択（interactiveTarg
     s1.players.p1.hand = [MISTRAL]
     s1.players.p1.reserve = 6
     enterAttackFlash(s1, "p2", oppAtk1.instanceId)
-    assert(handleAction(s1, "p1", { type: "summon", handIndex: 0, cores: 1 }) === null, "対話モードで【神速封印】召喚")
+    assert(handleAction(s1, "p1", { type: "summon", mode: { kind: "flashSummon", effectId: "SD35-X01-e1" }, handIndex: 0, cores: 1 }) === null, "対話モードで【神速封印】召喚")
     assert(s1.pendingChoice?.kind === "option", `任意の【封印】確認で pendingChoice が止まる（実際: ${s1.pendingChoice?.kind}）`)
     const yesOpt = s1.pendingChoice?.options?.[0] ?? ""
     assert(handleAction(s1, "p1", { type: "resolveChoice", option: yesOpt }) === null, "「【封印】する」を選択")
@@ -303,7 +303,7 @@ console.log("=== 8. SD35-X01 ①【神速封印】対話選択（interactiveTarg
     s2.players.p1.hand = [MISTRAL]
     s2.players.p1.reserve = 6
     enterAttackFlash(s2, "p2", oppAtk2.instanceId)
-    assert(handleAction(s2, "p1", { type: "summon", handIndex: 0, cores: 1 }) === null, "対話モードで【神速封印】召喚（辞退）")
+    assert(handleAction(s2, "p1", { type: "summon", mode: { kind: "flashSummon", effectId: "SD35-X01-e1" }, handIndex: 0, cores: 1 }) === null, "対話モードで【神速封印】召喚（辞退）")
     assert(s2.pendingChoice?.kind === "option", "辞退ケースでも pendingChoice が止まる")
     const noOpt = s2.pendingChoice?.options?.[1] ?? ""
     assert(handleAction(s2, "p1", { type: "resolveChoice", option: noOpt }) === null, "「【封印】しない」を選択")
@@ -318,7 +318,7 @@ console.log("=== 8. SD35-X01 ①【神速封印】対話選択（interactiveTarg
     s3.players.p1.reserve = 6
     enterAttackFlash(s3, "p2", oppAtk3.instanceId)
     const bad = handleAction(s3, "p1", {
-        type: "summon",
+        type: "summon", mode: { kind: "flashSummon", effectId: "SD35-X01-e1" },
         handIndex: 0,
         paySources: [{ instanceId: ally3.instanceId, count: 1 }],
         cores: 1,

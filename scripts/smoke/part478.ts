@@ -441,7 +441,7 @@ scenario({
         t.act("me", { type: "nextPhase" })
         t.act("me", { type: "attack", instanceId: t.id("ホスト") })
         takePriority(t, "me")
-        t.act("me", { type: "summon", handIndex: 0 })
+        t.act("me", { type: "summon", mode: { kind: "soku" }, handIndex: 0 })
         drive(t)
     },
     expect: [

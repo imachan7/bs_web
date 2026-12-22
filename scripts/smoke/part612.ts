@@ -246,7 +246,7 @@ console.log("=== 9. payAssistByExhaust：BS16-021 の【神速】経路は従来
     const helper = put(s, "p1", NOUZEN, 1)
     s.players.p1.reserve = 1
     s.players.p1.hand[0] = "BS01-053"
-    assert(handleAction(s, "p1", { type: "summon", handIndex: 0, shinsokuAssistInstanceIds: [helper.instanceId] }) === null, "【神速】召喚で通る")
+    assert(handleAction(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0, shinsokuAssistInstanceIds: [helper.instanceId] }) === null, "【神速】召喚で通る")
     assert(helper.isRested === true, "疲労した")
     // 通常召喚（via省略）では使えない
     const t = game("pa4")
