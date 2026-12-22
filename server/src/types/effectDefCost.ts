@@ -53,6 +53,7 @@ export type EffectDefCost =
           summonedFamily?: string // 召喚するカードが印刷でこの系統を持つときだけ（手札のカードなので盤面の付与は見ない）
           summonedNameIncludes?: string | string[] // 召喚するカードの名前にこの文字列（配列時はいずれか）が入っているときだけ
           oncePerTurn?: true // 発生源1つにつきターンに1回（PlayerState.payAssistUsedThisTurn。同名を2枚置けば2回使える）
+          onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤーごと・カード名ごとに1回（「この効果はターンに1回しか使えない」）
       }
     | {
           id: string

@@ -8,47 +8,11 @@
       "entryId": "BS03-133-e1",
       "detail": "oncePerTurn:true に onceScope:\"name\" が無い"
     },
-    "BS08-053:exact-card-name:BS08-053-e2": {
-      "name": "夢想法師サンゾール",
-      "rule": "exact-card-name",
-      "entryId": "BS08-053-e2",
-      "detail": "[猿人モンゴクウ] が name でなく nameIncludes になっている"
-    },
-    "BS12-027:exact-card-name:BS12-027-e3": {
-      "name": "近衛機クリザンテMk-VIII",
-      "rule": "exact-card-name",
-      "entryId": "BS12-027-e3",
-      "detail": "[月光神龍ルナテック・ストライクヴルム] が name でなく nameIncludes になっている"
-    },
     "BS13-014:summon-pay-cost:BS13-014-e2": {
       "name": "闇騎士アグラヴェイン",
       "rule": "summon-pay-cost",
       "entryId": "BS13-014-e2",
       "detail": "moveCards(summon) に pay:\"cost\" が無い"
-    },
-    "BS16-011:exact-card-name:BS16-011-e1": {
-      "name": "銀狼角",
-      "rule": "exact-card-name",
-      "entryId": "BS16-011-e1",
-      "detail": "[金狐角] が name でなく nameIncludes になっている"
-    },
-    "BS16-012:exact-card-name:BS16-012-e1": {
-      "name": "金狐角",
-      "rule": "exact-card-name",
-      "entryId": "BS16-012-e1",
-      "detail": "[銀狼角] が name でなく nameIncludes になっている"
-    },
-    "BS17-062:once-scope-name:BS17-062-e1": {
-      "name": "彷徨う天空寺院",
-      "rule": "once-scope-name",
-      "entryId": "BS17-062-e1",
-      "detail": "oncePerTurn:true に onceScope:\"name\" が無い"
-    },
-    "BS17-070:once-scope-name:BS17-070-e2": {
-      "name": "密林の秘境都市",
-      "rule": "once-scope-name",
-      "entryId": "BS17-070-e2",
-      "detail": "oncePerTurn:true に onceScope:\"name\" が無い"
     },
     "BS22-081:once-scope-name:BS22-081-e1": {
       "name": "ドリーミングバタフライ",
@@ -60,12 +24,6 @@
       "name": "ライフレボリューション",
       "rule": "once-scope-name",
       "entryId": "BS22-082-e1",
-      "detail": "oncePerTurn:true に onceScope:\"name\" が無い"
-    },
-    "BS23-072:once-scope-name:BS23-072-e3": {
-      "name": "戒めの天空の祠",
-      "rule": "once-scope-name",
-      "entryId": "BS23-072-e3",
       "detail": "oncePerTurn:true に onceScope:\"name\" が無い"
     },
     "BS27-X04:core-dest-trash-void:BS27-X04-e1": {
@@ -98,12 +56,6 @@
       "entryId": "BS30-043-e1",
       "detail": "removeCores の from([\"spirit\"]) に \"field\" が無くアルティメットが漏れる"
     },
-    "BS31-023:ultimate-target:BS31-023-e2": {
-      "name": "式鬼神ザンキ",
-      "rule": "ultimate-target",
-      "entryId": "BS31-023-e2",
-      "detail": "removeCores の filter 省略（既定スピリットのみ）でアルティメットが漏れる"
-    },
     "BS33-016:soushitatoki-not-pay:BS33-016-e1": {
       "name": "大鎌鬼シガン",
       "rule": "soushitatoki-not-pay",
@@ -122,23 +74,11 @@
       "entryId": "BS33-X02-e2",
       "detail": "removeCores の from([\"spirit\"]) に \"field\" が無くアルティメットが漏れる"
     },
-    "BS34-010:exact-card-name:BS34-010-e1": {
-      "name": "前鬼",
-      "rule": "exact-card-name",
-      "entryId": "BS34-010-e1",
-      "detail": "[後鬼] が name でなく nameIncludes になっている"
-    },
     "BS34-021:ultimate-target:BS34-021-e2": {
       "name": "側近衆ウッソン",
       "rule": "ultimate-target",
       "entryId": "BS34-021-e2",
       "detail": "removeCores の from([\"spirit\"]) に \"field\" が無くアルティメットが漏れる"
-    },
-    "BS34-046:ultimate-target:BS34-046-e2": {
-      "name": "戦国姫 綺羅＆沙羅",
-      "rule": "ultimate-target",
-      "entryId": "BS34-046-e2",
-      "detail": "destroy の filter.kinds に \"ultimate\" が無い"
     },
     "BS34-064:ultimate-target:BS34-064-e1": {
       "name": "No.10 クラウドホース",
@@ -199,18 +139,6 @@
       "rule": "optional-flag",
       "entryId": "GX23-e1",
       "detail": "revealOpen に optional/upTo が無い"
-    },
-    "P060:once-scope-name:P060-e3": {
-      "name": "ナイト・ドラゴン",
-      "rule": "once-scope-name",
-      "entryId": "P060-e3",
-      "detail": "oncePerTurn:true に onceScope:\"name\" が無い"
-    },
-    "PB13-04:exact-card-name:PB13-04-e1": {
-      "name": "星の巫女クシナ",
-      "rule": "exact-card-name",
-      "entryId": "PB13-04-e1",
-      "detail": "[超神星龍ジークヴルム・ノヴァ] が name でなく nameIncludes になっている"
     },
     "PB15-01:soushitatoki-not-pay:PB15-01-e2": {
       "name": "蟻王アント・レス",

@@ -6107,6 +6107,7 @@
      2
     ],
     "oncePerTurn": true,
+    "onceScope": "name",
     "phaseTurn": {
      "phase": "main",
      "turn": "own"

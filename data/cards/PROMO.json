@@ -4381,6 +4381,7 @@
           3
         ],
         "oncePerTurn": true,
+        "onceScope": "name",
         "condition": {
           "burstEvent": "ownLifeDamaged"
         },

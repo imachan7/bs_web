@@ -612,9 +612,10 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "trashSummonOnNameSummoned" // トラッシュにあるこのカード自身の効果：持ち主のフィールドに nameIncludes を含むスピリットが召喚されたとき、無償召喚できる（任意。pay:"cost" なら通常コストを支払って召喚）
+          kind: "trashSummonOnNameSummoned" // トラッシュにあるこのカード自身の効果：持ち主のフィールドに name（完全一致）または nameIncludes を含むスピリットが召喚されたとき、無償召喚できる（任意。pay:"cost" なら通常コストを支払って召喚）
           // 【不死】と同じくトラッシュのカードが発生源なので effectSources では拾えず、fireSummonSequence が持ち主のトラッシュを走査する。維持コアはリザーブから払う
           levels: null
+          name?: string
           nameIncludes?: string
           family?: FamilyFilter // nameIncludes の代わりに、召喚されたスピリットの系統で見る（BS24-080アーマードハーレー「系統：「呪鬼」を持つ自分のスピリットが召喚されたとき」）
           pay?: "cost" // あれば通常の召喚コストを支払って召喚する（BS34-010 前鬼）
