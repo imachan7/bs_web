@@ -2109,7 +2109,7 @@
    {
     "id": "BS04-036-e2",
     "kind": "fieldEvent",
-    "event": "ownLifeDamaged",
+    "event": "ownLifeLost",
     "levels": [
      1,
      2
@@ -2559,7 +2559,7 @@
    {
     "id": "BS04-043-e2",
     "kind": "fieldEvent",
-    "event": "ownLifeDamaged",
+    "event": "ownLifeLost",
     "levels": [
      2
     ],
