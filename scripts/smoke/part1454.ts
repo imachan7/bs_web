@@ -163,7 +163,7 @@ console.log("=== 3. F1 動かない場面：ソウルコア未使用／維持コ
         s3,
         "p1",
         homura3,
-        { type: "moveCards", from: "hand", dest: "summon", count: 1, pick: { cardType: "ultimate" } },
+        { type: "moveCards", from: "hand", dest: "summon", pay: "free", count: 1, pick: { cardType: "ultimate" } },
         undefined,
         ["red"],
         "spirit",

@@ -7,6 +7,7 @@
     import { deckCoverOf, updateDeckCover } from "../state/savedDecks.svelte"
     import { detail, unpinDetail } from "../state/detail.svelte"
     import AdjustButtons from "./AdjustButtons.svelte"
+    import FavoriteButton from "./FavoriteButton.svelte"
 
     // mobile: 画面いっぱいの欄として出す。絵はスマホでも lg（押したときの1枚だけなので重くない。2026-11-24 ユーザー）
     let { mobile = false }: { mobile?: boolean } = $props()
@@ -39,6 +40,7 @@
             <div class="adjust">
                 <AdjustButtons {card} />
                 <span class="n">採用 {inDeckCount} 枚</span>
+                <FavoriteButton cardId={card.cardId} cardName={card.name} labeled />
                 {#if !mobile && inDeckCount > 0}
                     <button
                         type="button"

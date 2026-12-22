@@ -59,6 +59,7 @@
               "from": "hand",
               "alsoFrom": "trash",
               "dest": "summon",
+              "pay": "free",
               "declinable": true,
               "count": 1,
               "pick": {
@@ -94,6 +95,7 @@
         "bySelfCombinedBraveWhileCombinedEffect": true,
         "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
         }
       },
@@ -110,6 +112,7 @@
         "bySelfCombinedBraveWhileCombinedEffect": true,
         "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
         }
       }
@@ -169,6 +172,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["field"],
           "to": "trash",
           "target": "spread",
           "count": 4,
@@ -315,6 +319,7 @@
         "byOpponentEffectOnly": true,
         "action": {
           "type": "removeCores",
+          "from": ["field"],
           "to": "trash",
           "target": "spread",
           "count": 2,
@@ -333,6 +338,7 @@
         "timing": "flash",
         "action": {
           "type": "removeCores",
+          "from": ["field"],
           "target": "all",
           "count": 1,
           "filter": {

@@ -460,6 +460,7 @@
                 "from": "revealed",
                 "count": 1,
                 "dest": "summon",
+                "pay": "free",
                 "optional": true,
                 "pick": { "cardType": "spirit", "team": "トワイライトゴシック" }
               },

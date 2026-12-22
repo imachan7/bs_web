@@ -186,6 +186,7 @@
           "actions": [
             {
               "type": "lifeCrush",
+              "dest": "reserve",
               "count": 1
             },
             {
@@ -271,7 +272,8 @@
             "cardType": "spirit"
           },
           "count": 1,
-          "dest": "summon"
+          "dest": "summon",
+          "pay": "free"
         }
       }
     ]

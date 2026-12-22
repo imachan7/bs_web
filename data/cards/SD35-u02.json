@@ -237,6 +237,7 @@
               "count": "all",
               "upTo": true,
               "dest": "summon",
+              "pay": "free",
               "noDirectCombineToBatch": true,
               "pick": {
                 "anyOf": [

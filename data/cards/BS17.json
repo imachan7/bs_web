@@ -599,6 +599,7 @@
     "optional": false,
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1,
      "countCounter": {
       "div": [
@@ -1409,6 +1410,7 @@
        "from": "revealed",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "cost": {
@@ -1570,6 +1572,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "own",
       "target": "self",
       "to": "trash",
@@ -2918,6 +2921,7 @@
      "type": "moveCards",
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "keyword": "kobo"
@@ -5228,6 +5232,7 @@
      "type": "moveCards",
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "count": 1,
      "pick": {
       "cardType": "spirit",
@@ -5832,6 +5837,7 @@
      "declinable": true,
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "count": 1,
      "pick": {
       "cardType": "spirit",

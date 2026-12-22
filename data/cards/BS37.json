@@ -381,6 +381,7 @@
           "actions": [
             {
               "type": "removeCores",
+              "from": ["spirit"],
               "count": 2
             },
             {
@@ -456,6 +457,7 @@
               "type": "moveCards",
               "from": "trash",
               "dest": "summon",
+              "pay": "free",
               "count": 1,
               "pick": {
                 "cardType": "spirit",
@@ -484,6 +486,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "target": "spread"
         }
@@ -549,6 +552,7 @@
                   "trigger": "onBattleWin",
                   "action": {
                     "type": "lifeCrush",
+                    "dest": "trash",
                     "count": 1
                   },
                   "battleRole": "attacker"
@@ -952,6 +956,7 @@
                   "from": "revealed",
                   "count": 1,
                   "dest": "summon",
+                  "pay": "free",
                   "pick": {
                     "family": "機人",
                     "anyOf": [
@@ -2060,6 +2065,7 @@
           "actions": [
             {
               "type": "removeCores",
+              "from": ["spirit"],
               "count": 1
             },
             {
@@ -2536,6 +2542,7 @@
           "declinable": true,
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "count": "all",
           "costBudget": 6,
           "pick": {
@@ -2968,6 +2975,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "target": "spread",
           "countCounter": {
@@ -3952,6 +3960,7 @@
           },
           "then": {
             "type": "lifeCrush",
+            "dest": "reserve",
             "count": 1
           }
         }
@@ -4087,6 +4096,7 @@
               "from": "revealed",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "optional": true,
               "summonedBy": "zoushoku",
               "pick": {
@@ -4319,6 +4329,7 @@
             },
             {
               "type": "lifeCrush",
+              "dest": "reserve",
               "count": 1,
               "countCounter": {
                 "revealed": {

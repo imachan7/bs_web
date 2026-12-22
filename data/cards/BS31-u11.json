@@ -345,6 +345,7 @@
                 "type": "moveCards",
                 "from": "revealed",
                 "dest": "summon",
+                "pay": "free",
                 "count": "all",
                 "upTo": true,
                 "pick": {
@@ -393,6 +394,7 @@
                 "type": "moveCards",
                 "from": "revealed",
                 "dest": "summon",
+                "pay": "free",
                 "count": "all",
                 "upTo": true,
                 "pick": {
