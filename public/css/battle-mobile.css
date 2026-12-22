@@ -303,6 +303,11 @@
     :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .imajin-host-left > .imajin-bridge:has(> .has-brave-art) { width: var(--sp-w); left: calc(100% + 3px + var(--imajin-gap) / 2); top: calc(var(--imajin-top) * -1); bottom: auto; transform: translateX(-50%); }
     .spirit-zone .imajin-host-left.rested:not(.heavy-rested) > .imajin-bridge { left: calc((var(--sp-h) - var(--sp-w)) / -2); top: calc(-3px - var(--imajin-gap) / 2); bottom: auto; width: 26px; height: var(--sp-h); transform-origin: 0 0; transform: rotate(-90deg) translateX(-50%); }
     :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .imajin-host-left.rested:not(.heavy-rested) > .imajin-bridge:has(> .has-brave-art) { left: calc((var(--sp-h) - var(--sp-w)) / -2 - var(--imajin-top)); top: calc(-3px - var(--imajin-gap) / 2); bottom: auto; width: var(--sp-w); height: auto; transform-origin: 0 0; transform: rotate(-90deg) translateX(-50%); }
+    /* 180度回転した左ホスト（相手の通常時・自分の重疲労）は橋が左ホストの外に出るので左右を鏡像にする（#1716） */
+    .spirit-zone .card[data-side="opp"].imajin-host-left:not(.rested) > .imajin-bridge,
+    .spirit-zone .card.rested.heavy-rested:not([data-side="opp"]).imajin-host-left > .imajin-bridge { left: calc(-3px - var(--imajin-gap) / 2); right: auto; }
+    /* 相手の疲労時（270度回転）は橋をローカル下側へ鏡像にする */
+    .spirit-zone .card[data-side="opp"].imajin-host-left.rested:not(.heavy-rested) > .imajin-bridge { top: calc(100% + 3px + var(--imajin-gap) / 2); bottom: auto; }
     /* ブレイヴ2枚：重ねずに上下に同じ高さで並べる（どちらかを上にすると下の1枚がほとんど隠れた。2026-11-25 ユーザー案）。
        境界はそれぞれの色の縁で分かる。2枚の高さの合計を1枚のときと同じにする（高くするとスピリットの Lv・BP にかかった）。
        絵はイラストの真ん中を切り取る（-95% はイラストの中心を枠の中心に合わせる値）。幅は1枚のときと同じなので、右の余白も同じ */

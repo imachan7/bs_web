@@ -25,6 +25,7 @@ import {
 } from "../../../shared/rules"
 import {
     blockExhaustSpiritRequired,
+    blockFieldCoreTollCount,
     blockSpiritCoreRequired,
     blockPayCost,
     blockReserveToTrashCount,
@@ -61,6 +62,7 @@ export function blockObligationReason(view: GameView, defenderPid: PlayerId): st
     // ブロックにコスト支払い・追加疲労が必要な場合は任意扱い（強制ブロックは掛からない）
     if (
         blockPayCost(view, attackerPid, attacker) > 0 ||
+        blockFieldCoreTollCount(view, attacker) > 0 ||
         blockReserveToTrashCount(view, attackerPid, attacker) > 0 ||
         blockExhaustSpiritRequired(view, attackerPid, attacker) ||
         blockSpiritCoreRequired(view, attackerPid, attacker)

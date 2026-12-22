@@ -616,6 +616,8 @@ export function fireBpReachedTriggers(state: GameState): void {
 // （効果の対象条件やオーラのBP判定には影響させない ＝「バトルでBPを比べるとき」の限定を守る）
 export function battleBp(state: GameState, pid: PlayerId, inst: CardInstance): number {
     const base = effectiveBp(state, pid, inst, { duringBattleCompare: true })
+    // battleBpAsLevel の文面は全件「スピリット」なので、アルティメットには効かせない（#1751 BS17-023）
+    if (getCard(inst.cardId).type !== "spirit") return base
     const level = currentLevel(inst).level
     // side:"both"（BS09-073オンザエッジ＝「スピリットすべては」）は相手の発生源からも効くので、
     // 対象の持ち主だけでなく両陣営の発生源を走査する
