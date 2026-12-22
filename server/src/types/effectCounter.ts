@@ -121,7 +121,7 @@ export type EffectCounter =
     | "uTriggerHits" // 【Uトリガー】の中でヒットした札の枚数（uTriggerStart が action.count に書き換えて運ぶ）
     | "eventSubjectCost" // 出来事の主体（破壊されたスピリット）の場を離れる直前のコスト。適用の直前に eventInfo.costs[0] で discard の count へ書き換える（withEventSubjectCost。P14-06）
     | "openedCostTotal" // その【フレンド】【増食】の解決でオープンしたカードの印刷コスト合計（Q5919：3と4なら7）。適用の直前に eventInfo.openedCostTotal で count／filter の maxCostAsOpenedTotal へ書き換える（withOpenedCostTotal。#1567）
-    | "lifeReducedThisEvent" // そのライフ減少の出来事で減ったライフの数。適用の直前に eventInfo.lifeReduced で draw の count へ書き換える（withLifeReducedCount。BS24-090）
+    | "lifeReducedThisEvent" // そのライフ減少の出来事で減ったライフの数。適用の直前に eventInfo.lifeReduced で count へ書き換える（withLifeReducedCount。draw＝BS24-090・placeCores＝LM16-05-2）
     | "coresGainedThisEvent" // そのボイドからのコア増加の出来事で増えたコアの数。適用の直前に増えた数で count へ書き換える（withCoresGainedCount。BS33-020）
     | "uTriggerHitCardCost" // 【Uトリガー】の中でヒットした札の印刷コストの合計（uTriggerHitEffects が action.count に書き換えて運ぶ。「コスト1につき」BS24-058）
     | "uTriggerAttackerCost" // 【トリガーカウンター】の中でUトリガーを発揮したアルティメットのコスト（withCounterHitCost が action.count に書き換えて運ぶ。「コスト1につき」BS39-RV020）
