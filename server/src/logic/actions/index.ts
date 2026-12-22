@@ -8,6 +8,7 @@ import { useMagicCardHandler } from "../magic/effectUse"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../handFreeSummon"
 import { handSwapWithFieldInternalHandler } from "../handSwap"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
+import { handLifeGuardThenPayHandler } from "../tegamotoLifeGuard"
 import battleFlow from "./battleFlow"
 import consecutiveAttack from "./consecutiveAttack"
 import braveActions from "./braveActions"
@@ -143,6 +144,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...moveCoresFromSpirit,
     resolveSoulCoreTrashedAfterEffect: resolveSoulCoreTrashedAfterEffectHandler,
     handSwapWithFieldInternal: handSwapWithFieldInternalHandler,
+    handLifeGuardThenPay: handLifeGuardThenPayHandler,
 }
 
 export default ACTION_HANDLERS

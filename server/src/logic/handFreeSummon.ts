@@ -1,7 +1,7 @@
 // 手札のカード自身が誘発してコストを支払わずに召喚できる効果（kind:"freeSummonFromHand"）の監視
 import { handCardBanned, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
-import type { CardData, CardInstance, CardType, EffectAction, EffectDef, GameState, Keyword, PendingChoice, PlayerId, ResumeFrame } from "../type"
+import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, Keyword, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import type { HandFreeSummonInfo, MagicUsedDecision, PresentedHandCard } from "../types/choice"
 import type { ActionHandler } from "./actions/types"
 import { findBattler, getCard, log, noteBraveHostChoice, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, summonMinCores, suspend } from "./GameState"
@@ -594,6 +594,30 @@ export function uTriggerGuardedHandItems(state: GameState, pid: PlayerId): Field
         noteCoverage(effect, "freeSummonFromHand")
         items.push({
             key: `handFreeSummonOnUTriggerGuarded:${pid}:${cardId}`,
+            label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
+            action: { type: "resolveHandFreeSummon", pid, cardId },
+            selfInstanceId: null,
+            actorPid: pid,
+        })
+    }
+    return items
+}
+
+// 自分のバースト発動後（効果解決終了後。BS38-030・Q6129）、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ）。
+// fieldEvent ownBurstActivated の extraItems として、場の誘発と同じ列に混ぜる（F12）
+export function ownBurstActivatedHandItems(state: GameState, pid: PlayerId, burstColors: Color[]): FieldEventExtraItem[] {
+    const items: FieldEventExtraItem[] = []
+    const hand = state.players[pid].hand
+    for (let i = 0; i < hand.length; i++) {
+        const cardId = hand[i]!
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
+        const effect = getCard(cardId).effects.find(
+            (e) => e.kind === "freeSummonFromHand" && e.event === "ownBurstActivated" && (e.burstColor === "any" || burstColors.includes(e.burstColor)),
+        )
+        if (!effect) continue
+        noteCoverage(effect, "freeSummonFromHand")
+        items.push({
+            key: `handFreeSummonOnOwnBurstActivated:${pid}:${cardId}:${i}`,
             label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
             action: { type: "resolveHandFreeSummon", pid, cardId },
             selfInstanceId: null,
