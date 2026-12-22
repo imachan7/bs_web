@@ -1,4 +1,4 @@
-// smoke パート898（選択待ちに発生源のカードを載せ、選ぶ本人にだけ送る。画面で効果文を見られるようにするため。2026-11-12 ユーザー要望）
+// smoke パート898（選択待ちに発生源のカードを載せる。公開の場所の発生源は相手にも届き、非公開の発生源は届かない）
 import { act, assert, createGame, createInstance, getCard, refreshLevelAsOverrides, viewFor } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 
@@ -35,7 +35,7 @@ function game(seed: string): GameState {
     return s
 }
 
-console.log("=== 1. マジックの対象を選ぶ待ち：選ぶ本人にはマジックのカードが届き、相手には届かない ===")
+console.log("=== 1. マジックの対象を選ぶ待ち：使用中のマジックは公開なので両者に届く ===")
 {
     const s = game("source-magic")
     s.players.p1.hand = [FLAMEGUST]
@@ -44,10 +44,10 @@ console.log("=== 1. マジックの対象を選ぶ待ち：選ぶ本人にはマ
     assert(act(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "フレイムガストを使える")
     assert(s.pendingChoice?.kind === "target", "対象を選ぶ待ちが立つ")
     assert(viewFor(s, "p1").pendingChoice?.sourceCardId === FLAMEGUST, "選ぶ本人の画面にはフレイムガストが届く")
-    assert(viewFor(s, "p2").pendingChoice?.sourceCardId === undefined, "相手の画面には届かない")
+    assert(viewFor(s, "p2").pendingChoice?.sourceCardId === FLAMEGUST, "使用中のマジックは公開なので相手にも sourceCardId が届く")
 }
 
-console.log("=== 2. 【不死】の確認：トラッシュのカードが届く ===")
+console.log("=== 2. 【不死】の確認：トラッシュのカードは公開なので両者に届く ===")
 {
     const s = game("source-fushi")
     s.turnPlayer = "p2"
@@ -66,7 +66,7 @@ console.log("=== 2. 【不死】の確認：トラッシュのカードが届く
     for (let i = 0; i < 5 && !s.pendingChoice; i++) act(s, s.priorityPlayer, { type: "pass" })
     assert(s.pendingChoice?.fushiSummon !== undefined, "【不死】の確認が出る")
     assert(viewFor(s, "p1").pendingChoice?.sourceCardId === BELD, "選ぶ本人の画面にはベルドゴールが届く")
-    assert(viewFor(s, "p2").pendingChoice?.sourceCardId === undefined, "相手の画面には届かない")
+    assert(viewFor(s, "p2").pendingChoice?.sourceCardId === BELD, "トラッシュのカードは公開なので相手にも sourceCardId が届く")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part898）")

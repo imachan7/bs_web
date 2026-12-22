@@ -19,6 +19,7 @@ import type {
     DeckSpec,
     GameState,
     GameView,
+    OpponentPendingChoice,
     PendingChoice,
     PlayerId,
     PlayerState,
@@ -720,14 +721,23 @@ export function resumeTriggerBatch(
             // まだ聞いていない：聞いてから、このバッチをそのまま積み直す。
             // ⚠️ 順番を逆にしない：suspend は積む位置を先頭へ戻すので、先に積むと、あとで外側が積む続き（破壊の確定・ライフの解決など）が
             // このバッチより前に入って追い越す（#437 R11B-2。RESUME_STACK.md §3「内側→外側」）
+            const rawCards = groups.map((g) => triggerOrderSourceCard(state, g.frames))
+            const hiddenFlags = groups.map((g, i) => {
+                const first = g.frames.find((f): f is Extract<ResumeFrame, { kind: "action" }> => f.kind === "action")
+                if (first?.action.type === "resolveHandFreeSummon" && first.action.pid !== frame.askPid) return true
+                const src = rawCards[i]
+                return src !== null && src !== undefined && !isCardVisibleTo(state, frame.askPid, src.cardId)
+            })
+            const options = groups.map((g, i) => (hiddenFlags[i] ? `${i + 1}. 手札の効果` : g.label))
+            const cards = rawCards.map((c, i) => (hiddenFlags[i] ? null : c))
             suspend(state, {
                 pid: frame.askPid,
                 kind: "option",
                 prompt: "同時に発揮する効果があります。どれから解決しますか？",
                 candidates: [],
-                options: groups.map((g) => g.label),
+                options,
                 optional: false, // 解決順は必ず決める（スキップさせない）
-                triggerOrder: { count: groups.length, cards: groups.map((g) => triggerOrderSourceCard(state, g.frames)) },
+                triggerOrder: { count: groups.length, cards },
                 action: { type: "noop" },
                 selfInstanceId: null,
             })
@@ -1222,29 +1232,79 @@ function playerView(player: PlayerState, isSelf: boolean, opponent: PlayerState,
     }
 }
 
-// 相手視点でのpendingChoiceマスク：candidatesは常に空に、kind:"card"のときはcardIndicesも
-// 空にし、表示用promptを種別に応じた汎用メッセージに差し替える（内容が漏れないようにする）
-function maskPendingChoiceForOpponent(pc: NonNullable<GameState["pendingChoice"]>): NonNullable<GameState["pendingChoice"]> {
+// 発生源のカードが公開の場所（場・トラッシュ・手元・除外・公開ゾーン・表向きのバースト・使用中のマジック等）にあるか。
+// 手札・伏せたバースト・デッキにある非公開カードは false を返す
+function isPublicSourceCard(state: GameState, cardId: string): boolean {
+    if (state.revealedCards?.cardIds.includes(cardId)) return true
+    if (state.pendingBraveKeeps?.some((b) => b.brave.cardId === cardId)) return true
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const p = state.players[pid]
+        const f = p.field
+        if ([...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves, ...f.magics, ...p.turnVirtualInstances, ...p.battleVirtualInstances, ...p.gameVirtualInstances].some((i) => i.cardId === cardId)) return true
+        if (p.trashCards.includes(cardId) || p.tegamoto.includes(cardId) || p.excludedCards.includes(cardId)) return true
+        if (burstRevealedOf(state, pid) && p.burst === cardId) return true
+        if (state.magicIdsUsedThisTurn?.[pid]?.includes(cardId)) return true
+        if (deckFaceUpEntries(p).some((e) => e.cardId === cardId)) return true
+    }
+    if (state.events.some((e) => (e.type === "magic" || e.type === "burst" || e.type === "burstMagicEffect") && e.cardId === cardId)) return true
+    return false
+}
+
+// 見る人（viewer）から見て、そのカードが公開情報または自分の非公開領域（手札・バースト）にあるか
+function isCardVisibleTo(state: GameState, viewer: PlayerId, cardId: string): boolean {
+    if (isPublicSourceCard(state, cardId)) return true
+    const me = state.players[viewer]
+    return me.hand.includes(cardId) || me.burst === cardId
+}
+
+// 盤面上の公開個体ならその instanceId を返し、それ以外は null
+function publicFieldInstanceId(state: GameState, instanceId: string | null | undefined): string | null {
+    if (!instanceId) return null
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const f = state.players[pid].field
+        if ([...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves, ...f.magics].some((i) => i.instanceId === instanceId)) return instanceId
+    }
+    return null
+}
+
+// 断れば公開されない非公開発生源の確認待ち（手札・伏せたバースト・影武者・マジック使用選択など）か
+function isHiddenOriginChoice(pc: PendingChoice): boolean {
+    return (
+        pc.burstActivate !== undefined ||
+        pc.kagemusha !== undefined ||
+        pc.magicEntryChoice !== undefined ||
+        pc.provocationUse !== undefined ||
+        (pc.handFreeSummon !== undefined && pc.handFreeSummon.zone !== "trash") ||
+        (pc.sokuFreeChoice !== undefined && !pc.sokuFreeChoice.fromTegamoto) ||
+        (pc.magicFreeChoice !== undefined && !pc.magicFreeChoice.fromTegamoto)
+    )
+}
+
+// 相手視点での pendingChoice 生成（allowlist 方式）：画面が相手の選択待ちで読む欄だけを列挙して返す。
+// 発生源（sourceCardId）は公開の場所にあるときだけ送り、action や非公開の欄は一切送らない
+function maskPendingChoiceForOpponent(state: GameState, pc: PendingChoice): OpponentPendingChoice {
     const isCard = pc.kind === "card"
-    // 発動確認の時点ではバースト・【影武者】はまだ非公開（断れば公開されない）ので、カードIDや手札の中身を相手に渡さない
-    const { burstActivate: _hidden, counter: _counter, sourceCardId: _source, coreSpread: _spread, bounceRedirectChoice: _bounceChoice, bounceRedirectOrder: _bounceOrder, orderPick: _orderPick, kagemusha: _kagemusha, magicEntryChoice: _magicEntryChoice, ...rest } = pc
-    if (pc.kagemusha || pc.magicEntryChoice) {
-        // magicEntryChoice の選択肢は効果文そのもので、使うカードが相手に漏れる（#1213）
-        delete rest.options
-        delete rest.skipLabel
-    }
-    // 支払い待ちを断ったときの後始末（戻すマジック等）は相手に見せない
-    if (rest.effectCostPay?.decline || rest.effectCostPay?.announceBurstMagicEffect) {
-        const { decline: _decline, announceBurstMagicEffect: _announce, ...pay } = rest.effectCostPay
-        rest.effectCostPay = pay
-    }
+    const selfInstId = publicFieldInstanceId(state, pc.selfInstanceId)
+    const effectInstId = publicFieldInstanceId(state, pc.effectSource?.instanceId)
+    const rawSourceCardId =
+        pc.sourceCardId ??
+        pc.fushiSummon?.cardId ??
+        pc.trashFreeSummon?.cardId ??
+        pc.spiritMillFreeSummon?.cardId ??
+        pc.braveKeep?.cardId ??
+        (selfInstId !== null ? findInstanceAnywhere(state, selfInstId)?.cardId : undefined)
+    const sourceCardId =
+        !isHiddenOriginChoice(pc) && rawSourceCardId !== undefined && isPublicSourceCard(state, rawSourceCardId)
+            ? rawSourceCardId
+            : undefined
     return {
-        ...rest,
-        candidates: [],
-        ...(isCard ? { cardIndices: [] } : {}),
-        ...(pc.selectedIds ? { selectedIds: [] } : {}),
-        ...(pc.selectedCardIndices ? { selectedCardIndices: [] } : {}),
+        pid: pc.pid,
+        kind: pc.kind,
         prompt: isCard ? "相手がカードを選択中…" : "相手が対象を選択中…",
+        candidates: [],
+        selfInstanceId: selfInstId,
+        ...(sourceCardId !== undefined ? { sourceCardId } : {}),
+        ...(effectInstId !== null ? { effectSource: { instanceId: effectInstId } } : {}),
     }
 }
 
@@ -1335,7 +1395,7 @@ export function viewFor(state: GameState, viewer: PlayerId): GameView {
         pendingChoice: state.pendingChoice
             ? viewer === state.pendingChoice.pid
                 ? withChoiceSourceCard(state, state.pendingChoice)
-                : maskPendingChoiceForOpponent(state.pendingChoice)
+                : (maskPendingChoiceForOpponent(state, state.pendingChoice) as unknown as PendingChoice)
             : null,
         events: [...state.events],
         // 公開ゾーンは「オープンする」効果で両者に見える情報のためマスクしない
