@@ -320,7 +320,7 @@ function namesIn(node: unknown, acc: Set<string>): void {
     }
     if (node === null || typeof node !== "object") return
     for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
-        if (/namecontains$/i.test(k)) {
+        if (/namecontains$|^winnername$/i.test(k)) {
             if (typeof v === "string") acc.add(v)
             else if (Array.isArray(v)) for (const x of v) if (typeof x === "string") acc.add(x)
         }
@@ -721,7 +721,7 @@ export function pickSubject(s: GameState, cond: Record<string, unknown>): Return
 
 // バトル勝利誘発の**勝者**を選ぶ（winnerNameContains / winnerFamilyFilter / winnerKeywordFilter）
 function pickWinner(s: GameState, cond: Record<string, unknown>): ReturnType<typeof createInstance> | null {
-    const nm = cond["winnerNameContains"]
+    const nm = cond["winnerNameContains"] ?? cond["winnerName"]
     const fam = cond["winnerFamilyFilter"]
     const kw = cond["winnerKeywordFilter"]
     if (nm === undefined && fam === undefined && kw === undefined) return null
