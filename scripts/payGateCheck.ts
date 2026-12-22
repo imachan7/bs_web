@@ -39,7 +39,8 @@ const GATE_KINDS = new Set([
     "beforeOwnLifeDamagedFromHand", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS38-073）
     "lifeDamageDeckMillGuard", // tegamotoLifeGuard.ts がデッキ枚数不足なら聞かず、払えるときだけ確認を必ず出し、断れる（BS35-X04）
     "keywordRevealCostMod", // openedBy.ts（resolveKeywordRevealCostMod）がソウルコアありのときだけ対話で確認を必ず出し、断れる（BSC28-051）
-    "kourin", // 《煌臨》はプレイヤーが手札のカードと煌臨元を選んで実行する操作そのものが支払い確認になる
+    "kourin",
+    "summonPrelude", // 召喚前の選択は支払いシートで対象を選んだ時点が確認（0個も選べる。BSC26-018） // 《煌臨》はプレイヤーが手札のカードと煌臨元を選んで実行する操作そのものが支払い確認になる
 ])
 // cost 欄があるときだけ関門になる kind
 const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActivated", "drawDouble"]) // drawDouble の cost はドローの直前に「このネクサスを疲労させることで倍にするか」を必ず聞く（drawDiscard.ts。BS24-094）

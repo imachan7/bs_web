@@ -98,6 +98,7 @@ export const KEYWORD_GRANT_AXES: Partial<Record<Keyword, KeywordEntryAxes>> = {
     kyoshu: { axes: ["count"] },
     bunsan: { axes: ["count"] },
     kido: { axes: ["colors"], required: ["colors"] },
+    spiritSoul: { axes: ["colors"], required: ["colors"] },
 }
 
 // 期間つき付与（timedContent の type:"keyword"）の軸。colors を読むのは

@@ -270,6 +270,7 @@ export type EffectDefTrigger =
           magicPick?: CardPick // ownMagicUsed 限定
           then?: EffectAction // 召喚に成功したときに続けて解決する効果
           reviveDestroyedIfName?: { name: string; rested: boolean } // ownSpiritDestroyed 限定：召喚に成功したあと、破壊待機中の元スピリットが指定名（完全一致）ならフィールドに残す（BSC26 F4・BSC26-026）
+          uniqueByName?: never
       }
     | {
           // 「自分の◯◯のスピリットの効果で相手のスピリット/アルティメットが消滅したとき」（BS38-016）。
@@ -295,6 +296,7 @@ export type EffectDefTrigger =
           magicPick?: never
           then?: never
           reviveDestroyedIfName?: never
+          uniqueByName?: never
       }
     | {
           // 「手札にあるこのスピリットカードは、自分の◯のバースト発動後、コストを支払わずに召喚できる」（BS38-030。Q6129）。
@@ -319,6 +321,7 @@ export type EffectDefTrigger =
           magicPick?: never
           then?: never
           reviveDestroyedIfName?: never
+          uniqueByName?: never
       }
     | {
           // 「手札にあるこのカードは、自分の◯◯が（【オンステージ】で）召喚されたとき、コストを支払わずに召喚できる」（LM16-D04・PB16-D03）。
@@ -331,6 +334,7 @@ export type EffectDefTrigger =
           subjectFilter: ResolvedTargetFilter
           summonedBy: "any" | "onstage" // 使うカードが出たら値を足す（誤字を型で止める）
           zones: ("hand" | "trash")[]
+          uniqueByName?: true // 「この効果は重複しない」：同名が複数あっても1回の召喚で聞くのは1枚だけ（P16-22）
           keywordActivatedFilter?: never
           attackerFilter?: never
           returnAttackerAsCost?: never
@@ -729,16 +733,42 @@ export type EffectDefTrigger =
           cost?: ResolvedTargetFilter["cost"] // あれば召喚された個体のコストで見る（BSC21-011-1）
           optional?: true // 「手札に戻ることができる」（BS39-050 時魔神。Q20609）
       }
-    | {
+    | ({
           id: string
-          kind: "trashSummonOnNameSummoned" // トラッシュにあるこのカード自身の効果：持ち主のフィールドに name（完全一致）または nameIncludes を含むスピリットが召喚されたとき、無償召喚できる（任意。pay:"cost" なら通常コストを支払って召喚）
+          kind: "trashSummonOnNameSummoned" // トラッシュにあるこのカード自身の効果：持ち主のスピリットが召喚されたとき召喚できる（任意）
           // 【不死】と同じくトラッシュのカードが発生源なので effectSources では拾えず、fireSummonSequence が持ち主のトラッシュを走査する。維持コアはリザーブから払う
           levels: null
-          name?: string
-          nameIncludes?: string
-          family?: FamilyFilter // nameIncludes の代わりに、召喚されたスピリットの系統で見る（BS24-080アーマードハーレー「系統：「呪鬼」を持つ自分のスピリットが召喚されたとき」）
-          pay?: "cost" // あれば通常の召喚コストを支払って召喚する（BS34-010 前鬼）
-      }
+      } & (
+          // 召喚されたスピリットの絞り込みは1軸だけ（軸の無い形・複数軸の形は書けない）
+          | {
+                name: string // 完全一致
+                nameIncludes?: never
+                family?: never
+                colors?: never
+                pay?: "cost" // 省略＝無償、"cost"＝通常コスト（BS34-010 前鬼）
+            }
+          | {
+                name?: never
+                nameIncludes: string
+                family?: never
+                colors?: never
+                pay?: "cost"
+            }
+          | {
+                name?: never
+                nameIncludes?: never
+                family: FamilyFilter // BS24-080「系統：「呪鬼」を持つ自分のスピリットが召喚されたとき」
+                colors?: never
+                pay?: "cost"
+            }
+          | {
+                name?: never
+                nameIncludes?: never
+                family?: never
+                colors: Color[] // 色のどれかを持つ自分のスピリットが召喚されたとき（BSC26-017）
+                pay: "cost" // コストを支払って召喚（Q11980）
+            }
+      ))
     | {
           id: string
           kind: "trashReturnOnShoraiSummon" // トラッシュにあるこのカード自身の効果：【招雷】で自分のスピリットが召喚されたとき、自分のフィールド（ライフ・リザーブを除く）のコア1個をトラッシュに置くことで手札に戻る（任意。同名複数はそれぞれ確認しコアも1枚につき1個。Q25301）
