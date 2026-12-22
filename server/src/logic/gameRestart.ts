@@ -46,6 +46,7 @@ export function restartGame(state: GameState): void {
         p.reserve = RESTART_RESERVE
         p.trashCores = 0
         p.deckSideCores = 0
+        p.deckSideToReserveCores = 0
         p.soulCore = null
         p.turnVirtualInstances = []
         p.battleVirtualInstances = []

@@ -613,9 +613,23 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
             return
         }
     }
-    const openCount = action.upTo && ctx.chosenOption !== undefined
-        ? Math.min(parseInt(ctx.chosenOption, 10) || 0, count)
-        : count
+    const openCount =
+        action.untilMatch !== undefined && from !== "burst"
+            ? (() => {
+                  let matched = 0
+                  let n = 0
+                  for (const id of srcPlayer.deck) {
+                      n++
+                      if (matchesPick(id, action.untilMatch.pick, undefined, ctx.sourceCardId, state, srcPid, self)) {
+                          matched++
+                          if (matched >= action.untilMatch.count) break
+                      }
+                  }
+                  return n
+              })()
+            : action.upTo && ctx.chosenOption !== undefined
+              ? Math.min(parseInt(ctx.chosenOption, 10) || 0, count)
+              : count
     const revealed = from === "burst" ? takeOwnBurst(srcPlayer) : srcPlayer.deck.splice(0, openCount)
     // 【フレンド】【増食】の包みの記録（§4.2 F）。開いた札はその時点で書く
     action.keywordResolvedRecord?.openedCardIds.push(...revealed)

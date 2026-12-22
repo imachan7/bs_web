@@ -50,7 +50,7 @@ import { collectTosshinTriggers } from "./keywords/tosshin"
 import { awakenVanishHandItems, matchesLeftFieldHandCard, opponentVanishedByOwnEffectHandItems, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 export { tryFreeSummonOnHandDiscard, tryHandFreeSummonOnLifeDamaged, applyHandFreeSummon, declineHandFreeSummon, tryAttackEndedZoneFreeSummon, ownSummonedHandItems, uTriggerGuardedHandItems, deckMillHandItems, resolveHandFreeSummon, resolveAttackEndedZoneFreeSummonInternal } from "./handFreeSummon"
 import type { BattleWinner } from "./battleOutcomeTriggers"
-import { collectReviveEntries, destroyedCostsOf, destroyedFamiliesOf, fushiCandidates, nexusReviveSource } from "./revive"
+import { collectReviveEntries, destroyedCostsOf, destroyedFamiliesOf, fushiCandidates, nexusReviveSource, stayOnFieldRevived } from "./revive"
 import {
     activeConstraints,
     auraAmount,
@@ -807,9 +807,12 @@ function flushDeferredCommits(state: GameState): { count: number; symbols: numbe
     for (const d of deferred) {
         const inst = findBattler(state.players[d.pid], d.instanceId)
         if (!inst || !isTrashWaiting(inst)) continue
-        symbols += instanceSymbolCount(inst)
-        level += currentLevel(inst).level
+        const dSymbols = instanceSymbolCount(inst)
+        const dLevel = currentLevel(inst).level
         commitPendingDestruction(state, d.pid, inst, true)
+        if (!inst.waiting && battlers(state.players[d.pid]).some((s) => s.instanceId === inst.instanceId)) continue
+        symbols += dSymbols
+        level += dLevel
         ids.push(d.instanceId)
         n++
     }
@@ -926,6 +929,12 @@ export function commitPendingDestruction(
     // applyRevived が待機の印を消しているので、この関数は上の行で抜けている
     // 控えは waiting の中にあり、下で待機を消すと一緒に消えるので、ここで読んでおく
     const commitContext = destroyContextOf(inst)
+    // destroy.remainRestedIfFilter（BS39-068-1）：破壊解決時（誘発解決後の確定前）に条件一致の破壊待機個体を疲労状態でフィールドに残す
+    if (inst.waiting?.kind === "destroy" && commitContext?.remainRestedIfFilter && matchesTarget(state, ownerPid, inst, commitContext.remainRestedIfFilter)) {
+        stayOnFieldRevived(state, ownerPid, inst, true)
+        log(state, `${getCard(inst.cardId).name}は疲労状態でフィールドに残った。`)
+        return
+    }
     const burstTrackId = inst.waiting?.kind === "destroy" || inst.waiting?.kind === "vanish" ? inst.waiting.burstTrackId : undefined
     const braveCantRemain = commitContext?.braveCantRemain === true
     const rawDestroyRedirect = commitContext?.destroyRedirect
@@ -1422,24 +1431,22 @@ export function applyDestroyBatchAfter(
         const bonus = opponentDeckMillBonus(state, ownerPid)
         millDeck(state, opponentOf(ownerPid), destroyed * after.millPerDestroyed + bonus, ownerPid)
     }
-    if (after.addBpSymbols) {
-        // SJ15-09-1：破壊した個体のBPとシンボルすべてを、このバトルの間 self へ追加する。
+    if (after.addToSelf) {
+        // SJ15-09-1・BS39-014-2：破壊した個体のシンボルすべて（bp があれば BP も）を、このバトルの間 self へ追加する。
         // 内訳は破壊した時点のものを after 引数で運んである。self 自身を破壊した／self が場を離れていたら追加先が無い
-        const self = findInstanceAnywhere(state, after.addBpSymbols.selfInstanceId)
-        const onField = self !== undefined && !self.waiting && [...state.players[ownerPid].field.spirits, ...state.players[ownerPid].field.ultimates].some((x) => x.instanceId === self.instanceId)
+        const { bp, symbols, selfInstanceId } = after.addToSelf
+        const self = findInstanceAnywhere(state, selfInstanceId)
+        const onField = self !== undefined && !self.waiting && battlers(state.players[ownerPid]).some((x) => x.instanceId === self.instanceId)
         if (self && onField) {
             const counts = new Map<string, number>()
-            for (const sym of after.addBpSymbols.symbols) counts.set(sym, (counts.get(sym) ?? 0) + 1)
-            resolveAction(state, ownerPid, self, {
-                type: "timedEffect",
-                target: "self",
-                duration: "battle",
-                content: [
-                    { type: "bp", amount: after.addBpSymbols.bp },
-                    ...[...counts].map(([color, count]) => ({ type: "symbolAdd" as const, color: color as never, count })),
-                ],
-            })
-            log(state, `${getCard(self.cardId).name}は、破壊したスピリットのBP${after.addBpSymbols.bp}とシンボル${after.addBpSymbols.symbols.length}つをこのバトルの間追加した。`)
+            for (const sym of symbols) counts.set(sym, (counts.get(sym) ?? 0) + 1)
+            // 色ごとに分けて足す（1つの timedEffect に symbolAdd を並べると、読む側が最初の1色しか見ない）
+            const contents = [
+                ...(bp !== undefined ? [{ type: "bp" as const, amount: bp }] : []),
+                ...[...counts].map(([color, count]) => ({ type: "symbolAdd" as const, color: color as never, count })),
+            ]
+            for (const content of contents) resolveAction(state, ownerPid, self, { type: "timedEffect", target: "self", duration: "battle", content: [content] })
+            log(state, `${getCard(self.cardId).name}は、破壊したスピリット/アルティメットの${bp !== undefined ? `BP${bp}と` : ""}シンボル${symbols.length}つをこのバトルの間追加した。`)
         }
     }
     if (after.voidCoreToSelfPerDestroyed && after.selfInstanceId) {

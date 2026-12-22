@@ -284,6 +284,8 @@ export function fireFieldEventTriggers(
         summonedFrom?: SummonedFrom | undefined
         // event: "ownMagicUsed" 限定：そのマジックが「コストを支払って」使用されたか（paidCostOnly の判定に使う。BS11-X05 魔導双神ジェミナイズ Lv2-3）
         paidCost?: boolean
+        // event: "anyBraveSummoned" 限定：効果によって召喚されたか（byEffectOnly の判定に使う。F7・BS39-RV002）
+        byEffect?: true | undefined
         // 召喚／マジック使用のコスト支払いに[ソウルコア]を使った（部品 C。誘発の解決へ引数で渡し IfCond が読む）
         paidWithSoulCore?: boolean | undefined
         // 同上：使用したマジックの cardId（magicPick の判定に使う）
@@ -812,6 +814,7 @@ export function fireFieldEventTriggers(
             // 「コストを支払って」使用されたときのみ（BS11-X05 魔導双神ジェミナイズLv2-3）。
             // このカード自身の無償使用（paidCost:false）からは連鎖しない
             if (effect.paidCostOnly && eventInfo?.paidCost !== true) continue
+            if (effect.byEffectOnly && eventInfo?.byEffect !== true) continue
             if (effect.hitCardPick && !eventInfo?.uTriggerHitCardIds?.some((id) => matchesPick(id, effect.hitCardPick!))) continue
             if (effect.placedPick && !eventInfo?.uTriggerPlacedCardIds?.some((id) => matchesPick(id, effect.placedPick!))) continue
             if (effect.magicPick && !(eventInfo?.magicCardId && matchesPick(eventInfo.magicCardId, effect.magicPick))) continue

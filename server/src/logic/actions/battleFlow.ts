@@ -10,7 +10,7 @@ import { flushSummonBatch } from "../summon"
 import { resolveSummonRepeatPaid } from "./summonRepeat"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { lifeSoulInclusionDecision, opponentLifeDamageToVoid, takeLifeCores } from "../lifeCores"
-import { tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
+import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
 import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
 import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -316,11 +316,15 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             return
         }
         const guard = tegamotoLifeDamageGuardDecision(state, owner, opp, action, self, sourceName, chosenOption)
-        if (guard === "asked") return
-        if (guard === "guarded") {
+        if (guard.kind === "asked") return
+        if (guard.kind === "guarded") {
             if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
             return
         }
+        const cap = guard.kind === "capped" ? guard.maxDamage : action.lifeGuardCap
+        const thenPay = guard.kind === "capped" ? guard.thenPay : undefined
+        const effectiveAllowed = cap !== undefined ? Math.min(allowed, cap) : allowed
+        const nextAction = cap !== undefined ? { ...action, lifeGuardCap: cap } : action
         const dest =
             action.dest === "trash"
                 ? "trash"
@@ -333,9 +337,12 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
                     : (() => {
                           throw new Error(`lifeCrush: 想定外の dest (${String(action.dest)})`)
                       })()
-        const soulDecision = lifeSoulInclusionDecision(state, owner, opp, allowed, dest, action, self, sourceName, chosenOption)
-        if (soulDecision === "asked") return
-        const { taken: dealt, soulTaken } = takeLifeCores(state, opp, allowed, dest, { soulFromLife: soulDecision })
+        const soulDecision = lifeSoulInclusionDecision(state, owner, opp, effectiveAllowed, dest, nextAction, self, sourceName, chosenOption)
+        if (soulDecision === "asked") {
+            finishHandLifeGuardThenPay(state, thenPay)
+            return
+        }
+        const { taken: dealt, soulTaken } = takeLifeCores(state, opp, effectiveAllowed, dest, { soulFromLife: soulDecision })
         if (dealt <= 0) {
             log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
             if (action.ifNotReduced) ctx.resolve(action.ifNotReduced)
@@ -377,6 +384,7 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             if ((srcType === "spirit" || srcType === "ultimate") && self) fireFieldEventTriggers(state, owner, "ownSpiritReducedLife", { pid: owner, inst: self })
             if ((srcType === "spirit" || srcType === "ultimate") && self && !state.winner) fireTrigger(state, owner, self, "onLifeReduced")
         }
+        finishHandLifeGuardThenPay(state, thenPay)
         return
 }
 
