@@ -413,6 +413,7 @@
                 "count": "all",
                 "upTo": true,
                 "dest": "summon",
+                "pay": "free",
                 "pick": {
                   "cardType": "spirit",
                   "nameIncludes": "ソウルドラゴン"

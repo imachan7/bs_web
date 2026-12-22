@@ -109,6 +109,7 @@
           "type": "moveCards",
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "count": 1,
           "declinable": true,
           "pick": {
@@ -1284,6 +1285,7 @@
           "alsoFrom": "trash",
           "count": 1,
           "dest": "summon",
+          "pay": "cost",
           "declinable": true,
           "pick": {
             "nameIncludes": "己械人アイベリクセン"
@@ -1423,6 +1425,7 @@
               "from": "revealed",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "optional": true,
               "summonedBy": "zoushoku",
               "pick": {
@@ -1504,6 +1507,7 @@
               "from": "revealed",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "optional": true,
               "summonedBy": "zoushoku",
               "pick": {
@@ -1605,6 +1609,7 @@
               "from": "revealed",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "optional": true,
               "summonedBy": "zoushoku",
               "pick": {
@@ -1693,6 +1698,7 @@
               "from": "revealed",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "optional": true,
               "summonedBy": "zoushoku",
               "pick": {

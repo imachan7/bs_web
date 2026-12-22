@@ -147,6 +147,7 @@
             "declinable": true,
             "from": "trash",
             "dest": "summon",
+            "pay": "free",
             "pick": {
               "cardType": "spirit"
             },
@@ -481,6 +482,7 @@
           "declinable": true,
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "pick": {
             "cardType": "spirit",
             "family": "霊獣",

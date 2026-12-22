@@ -454,6 +454,7 @@
               "type": "moveCards",
               "from": "trash",
               "dest": "summon",
+              "pay": "free",
               "count": "all",
               "upTo": true,
               "pick": {

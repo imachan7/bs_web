@@ -415,6 +415,7 @@
               "type": "moveCards",
               "from": "revealed",
               "dest": "summon",
+              "pay": "free",
               "count": "all",
               "declinable": true,
               "pick": {

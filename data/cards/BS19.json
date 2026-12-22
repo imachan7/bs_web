@@ -6337,6 +6337,7 @@
      "declinable": true,
      "from": "hand",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "brave"
      },
@@ -6740,6 +6741,7 @@
        "skipOnSummon": true,
        "from": "trash",
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "cost": {

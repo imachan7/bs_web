@@ -142,6 +142,7 @@
               "type": "moveCards",
               "from": "trash",
               "dest": "summon",
+              "pay": "free",
               "count": 1,
               "optional": true,
               "onlyEventCard": true,
@@ -246,6 +247,7 @@
               "type": "moveCards",
               "from": "revealed",
               "dest": "summon",
+              "pay": "free",
               "count": "all",
               "upTo": true,
               "pick": {
