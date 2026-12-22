@@ -121,7 +121,7 @@ console.log("=== 8. シンボル上書き（このバトルの間）：記録し
     refreshLevelAsOverrides(s)
     s.battle = { attackerInstanceId: a.instanceId, blockerInstanceId: null, directed: false }
     const before = instanceSymbolCount(a)
-    resolveAction(s, "p1", null, { type: "timedEffect", content: [{ type: "symbolSet", color: "red", count: 3 }], duration: "battle", side: "own", count: 1 }, a.instanceId)
+    resolveAction(s, "p1", null, { type: "timedEffect", content: [{ type: "symbolSet", scope: "all", color: "red", count: 3 }], duration: "battle", side: "own", count: 1 }, a.instanceId)
     assert(instanceSymbolCount(a) === 3, "このバトルの間シンボル3つとして扱う")
     clearBattle(s)
     assert(instanceSymbolCount(a) === before, "バトル終了で元のシンボル数に戻る")

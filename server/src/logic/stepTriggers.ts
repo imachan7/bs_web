@@ -8,7 +8,7 @@ import { markPays, unpayablePayReason } from "./actions/pay"
 import type { CardInstance, EffectAction, EffectDef, GameState, Phase, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, getCard, log, opponentOf, resolveInOrder, withWaitingEvent } from "./GameState"
 import { isWaiting, waitingEventFor } from "../../../shared/rules/waiting"
-import { effectiveBp, effectSources, fieldCandidates, hostsForWhileCombined, hostsOf, instColors, matchesTarget, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, matchesFamilyFilter, spiritHasKeyword, instIsCombined, ownFieldOnlyColor, isTrashReturnAtStep, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers, battlePartnerMatchesKinds, braveHostKindMatches } from "../../../shared/rules"
+import { effectiveBp, effectSources, fieldCandidates, hostsForWhileCombined, hostsOf, instColors, matchesTarget, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, cardNameIs, matchesFamilyFilter, spiritHasKeyword, instIsCombined, ownFieldOnlyColor, isTrashReturnAtStep, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers, battlePartnerMatchesKinds, braveHostKindMatches } from "../../../shared/rules"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { canUseOpponentAttackStartMagic, offerOpponentAttackStartMagic } from "./magic/cast"
 import { applyDeclaredBursts, requestActivationConfirm, resolveAction } from "./EffectModules"
@@ -42,6 +42,7 @@ export function matchesBattleWinnerCondition(
 ): boolean {
     if (effect.firstAttackOfTurn && state.attacksThisTurn !== 1) return false
     if (effect.vanillaWinnerOnly && !instIsVanilla(winnerInst)) return false
+    if (effect.winnerName !== undefined && !cardNameIs(winnerInst, effect.winnerName)) return false
     if (effect.winnerNameContains !== undefined && !cardNameContains(winnerInst, effect.winnerNameContains)) return false
     if (effect.winnerFamilyFilter !== undefined && !matchesFamilyFilter(state, winnerPid, winnerInst, effect.winnerFamilyFilter)) return false
     if (effect.winnerMinCores !== undefined && winnerInst.cores < effect.winnerMinCores) return false

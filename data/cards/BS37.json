@@ -4816,6 +4816,7 @@
               "content": [
                 {
                   "type": "symbolSet",
+                  "scope": "all",
                   "count": 0
                 }
               ],

@@ -8,6 +8,9 @@ import type { DateRange } from "../../../shared/rules/dateRange"
 // 主体はイベントごとに違う（ownSpiritBlocked＝ブロックされた側）ので、解決は fieldEventTriggers が主体を見て行う
 export type PartnerFilter = ResolvedTargetFilter | (Omit<ResolvedTargetFilter, "maxBp"> & { maxBp: "subjectBp" })
 
+// battleWon の勝者のカード名の絞り込み。部分一致（winnerNameContains）と完全一致（winnerName。「[カード名]」。BSC29-005-2）は同時に書けない
+type BattleWinnerName = { winnerNameContains?: undefined } | { winnerName?: undefined }
+
 export type EffectDefTrigger =
     | {
           id: string
@@ -355,7 +358,8 @@ export type EffectDefTrigger =
           action: EffectAction
           turn?: "own" | "opponent" // 持ち主がturnPlayerのときのみ／turnPlayerでないときのみ
           vanillaWinnerOnly?: true // 勝利したスピリットが効果の記述を持たない（バニラ）ときのみ
-          winnerNameContains?: string // 勝ったスピリットのカード名
+          winnerNameContains?: string // 勝ったスピリットのカード名（部分一致）
+          winnerName?: string // 勝ったスピリットのカード名（完全一致。「[カード名]」。winnerNameContains と同時に書けない）
           winnerMinCores?: number
           winnerFamilyFilter?: FamilyFilter
           winnerKeywordFilter?: Keyword | Keyword[]
@@ -380,7 +384,7 @@ export type EffectDefTrigger =
           perRenjinDestroyedSpirit?: true // 【連刃】でBPを比べ破壊した相手スピリット1体につき action を解決する（BS31-X01-3）。相打ちでも発揮し（Q5330）、通常の「だけを破壊したとき」の収集（fireBattleWonTriggers）では集めず、破壊待機の列で DestroyContext.renjinDestroyed から集める
           perBattleOpponentLeft?: true // 指定アタックで成立したバトル相手がバトル中に消滅/破壊された1体につき action を解決する（BS34-X01-e4）。通常の fireBattleWonTriggers では集めず、BattleState.battleOpponentLeftTrigger 経由で消滅/破壊待機の列から集める
           onBattleOpponentLeft?: true // 通常バトル（指定アタック含む）でバトルしている相手（loserKinds 省略時はスピリットのみ）が手段を問わず消滅/破壊されたとき、消滅/破壊待機の列で action を解決する（BSC22-071-1・BSC22-X03-2）。通常の fireBattleWonTriggers では集めず、collectNormalBattleOpponentLeftTriggers が集める
-      }
+      } & BattleWinnerName
     | {
           id: string
           kind: "fieldEvent"

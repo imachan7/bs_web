@@ -1,0 +1,1072 @@
+[
+  {
+    "cardId": "PX16-01",
+    "name": "古の神皇 豹のブライガン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "神皇",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "PX",
+    "limited": false,
+    "effect": "【Sバースト：自分か相手の《封印》後】\nこのスピリットカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nソウルコアが置かれていない相手のスピリット1体を破壊できる。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\n《封印時》さらに、ターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "PX16-01-e1",
+        "kind": "burst",
+        "event": "anyFuuin",
+        "sBurst": true,
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "PX16-01-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "hasSoulCore": false
+          }
+        }
+      },
+      {
+        "id": "PX16-01-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "PX16-01-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "oncePerTurn": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PX16-02",
+    "name": "古の神皇 鯨のエルダレイオ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "神皇",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "PX",
+    "limited": false,
+    "effect": "【Sバースト：自分か相手の《封印》後】\nこのスピリットカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット1体のコア3個を相手のリザーブに置く。\nこの効果でスピリットが消滅したとき、自分はデッキから3枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\nコアが3個以上の相手のスピリット1体を指定してアタックできる。\n《封印時》さらに、このスピリットをBP+10000する。",
+    "effects": [
+      {
+        "id": "PX16-02-e1",
+        "kind": "burst",
+        "event": "anyFuuin",
+        "sBurst": true,
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "PX16-02-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "one",
+              "count": 3
+            },
+            {
+              "type": "draw",
+              "count": 3,
+              "countCounter": {
+                "lastVanished": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              },
+              "countMax": 3
+            }
+          ]
+        }
+      },
+      {
+        "id": "PX16-02-e3",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "targetMinCores": 3
+        }
+      },
+      {
+        "id": "PX16-02-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 10000
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PX16-03",
+    "name": "古の神皇 神鳥のガルダーラ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 8,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "神皇",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X,PX",
+    "limited": false,
+    "effect": "【Sバースト：自分か相手の《封印》後】\nこのカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア3個を、系統：「神皇」/「十冠」を持つ自分のスピリットに置ける。\n【封印中】\nLv3『このスピリットのアタック時』\nターンに1回、バトル終了時、相手のライフのコア1個をリザーブに置くことで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "PX16-03-e1",
+        "kind": "burst",
+        "event": "anyFuuin",
+        "sBurst": true,
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "PX16-03-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 3,
+          "filter": {
+            "family": [
+              "神皇",
+              "十冠"
+            ]
+          }
+        }
+      },
+      {
+        "id": "PX16-03-e3",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [
+          3
+        ],
+        "optional": true,
+        "oncePerTurn": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "lifeCrush",
+            "dest": "reserve",
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PX16-04",
+    "name": "古の神皇 山羊のマークォール",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "神皇",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "PX",
+    "limited": false,
+    "effect": "【Sバースト：自分か相手の《封印》後】\nこのスピリットカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n系統：「神皇」/「十冠」を持つ自分のスピリット1体につき、相手のスピリット1体を手札に戻す。\n【封印時】\nLv2･Lv3『相手のアタックステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットすべては疲労状態でブロックできる。",
+    "effects": [
+      {
+        "id": "PX16-04-e1",
+        "kind": "burst",
+        "event": "anyFuuin",
+        "sBurst": true,
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "PX16-04-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "countCounter": {
+            "ownSpirits": {
+              "family": [
+                "神皇",
+                "十冠"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "PX16-04-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": [
+            "神皇",
+            "十冠"
+          ]
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "constraint": {
+          "type": "canBlockWhileRested"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PX16-05",
+    "name": "古の神皇 鼬のツイタチ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "神皇",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "PX",
+    "limited": false,
+    "effect": "【Sバースト：自分か相手の《封印》後】\nこのカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュの[ソウルコア]以外のコア3個までをライフに置く。\n【封印中】\nLv2･Lv3『お互いのアタックステップ』\n自分の【アクセル】の効果発揮後、系統：「神皇」/「十冠」を持つ自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "PX16-05-e1",
+        "kind": "burst",
+        "event": "anyFuuin",
+        "sBurst": true,
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "PX16-05-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "trash",
+          "to": "life",
+          "count": 3,
+          "upTo": true
+        }
+      },
+      {
+        "id": "PX16-05-e3",
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "keywordActivatedFilter": "accel",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "selfMode": "source",
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "family": [
+              "神皇",
+              "十冠"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PX16-06",
+    "name": "古の神皇 水牛のエンシェント・バッファ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "神皇",
+      "爆蒼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "PX",
+    "limited": false,
+    "effect": "【Sバースト：自分か相手の《封印》後】\nこのスピリットカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nコスト7以上の相手のスピリット/アルティメット1体を破壊する。\n【封印時】\nLv2･Lv3『自分のアタックステップ』\n系統：「爆蒼」を持つ自分のスピリットがブロックされたとき、相手のデッキを上から5枚破棄する。",
+    "effects": [
+      {
+        "id": "PX16-06-e1",
+        "kind": "burst",
+        "event": "anyFuuin",
+        "sBurst": true,
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "PX16-06-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "min": 7
+            },
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "PX16-06-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBlocked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": "爆蒼"
+        },
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "discard",
+          "from": "deck",
+          "side": "opponent",
+          "count": 5
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ16-13",
+    "name": "アルティメット・ストライクヴルム・レオ",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "光導",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 14000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 20000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 24000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：自分の白スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック/ブロック時』\nUトリガーがヒットしたとき、このターンの間、自分のアルティメット1体の究極シンボルを2つにする。\nUトリガー後、自分のライフが3以下なら、さらに、XUトリガーを行う。\n【XUトリガー】XUトリガーがヒットしたとき、ターンに1回、自分のアルティメット1体を回復させる。\n(Uトリガー/XUトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の白スピリット1体以上",
+    "effects": [
+      {
+        "id": "SJ16-13-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "symbolSet",
+                  "scope": "ultimate",
+                  "count": 2
+                }
+              ],
+              "duration": "turn",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            }
+          ],
+          "xu": [
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownLife",
+                "atMost": 3
+              },
+              "then": {
+                "type": "uTrigger",
+                "count": 1,
+                "hit": [
+                  {
+                    "type": "if",
+                    "oncePerTurn": "SJ16-13-xu",
+                    "then": {
+                      "type": "refresh",
+                      "count": 1,
+                      "filter": {
+                        "kinds": [
+                          "ultimate"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SJ16-13-e2",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "symbolSet",
+                  "scope": "ultimate",
+                  "count": 2
+                }
+              ],
+              "duration": "turn",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            }
+          ],
+          "xu": [
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownLife",
+                "atMost": 3
+              },
+              "then": {
+                "type": "uTrigger",
+                "count": 1,
+                "hit": [
+                  {
+                    "type": "if",
+                    "oncePerTurn": "SJ16-13-xu",
+                    "then": {
+                      "type": "refresh",
+                      "count": 1,
+                      "filter": {
+                        "kinds": [
+                          "ultimate"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "white"
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "SJ16-14",
+    "name": "アルティメット・ドラゴニック・タウラス",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "光導",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 20000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 25000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤スピリット1体以上】\n【WUトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nヒットしたUトリガー1回につき、このアルティメットに赤のシンボル1つを追加する。\n【ダブルヒット】：Uトリガーが2回ヒットしたら、さらに、相手のスピリット1体を指定してアタックできる。\nブロックした相手のスピリットとシンボルの数を比べ、多かった自分のシンボル1つにつき、相手のライフのコア1個を相手のリザーブに置く。\n(WUトリガー：相手デッキの上から2枚をトラッシュに置く。それらのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の赤スピリット1体以上",
+    "effects": [
+      {
+        "id": "SJ16-14-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 2,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "symbolAdd",
+                  "color": "red",
+                  "count": 1,
+                  "countCounter": "uTriggerHits"
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": "all",
+              "actions": [
+                {
+                  "type": "directAttack",
+                  "constraint": {
+                    "type": "canDirectAttack",
+                    "targetFilter": "any"
+                  },
+                  "then": [
+                    {
+                      "type": "timedEffect",
+                      "content": [
+                        {
+                          "type": "grantTrigger",
+                          "trigger": "onBlocked",
+                          "targetFilter": {
+                            "kinds": [
+                              "spirit"
+                            ]
+                          },
+                          "action": {
+                            "type": "lifeCoresBySymbolDiff",
+                            "dest": "reserve"
+                          }
+                        }
+                      ],
+                      "duration": "battle",
+                      "target": "self"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "red"
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "SJ16-15",
+    "name": "アルティメット・キャンサード",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 8,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "新生",
+      "光導",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 13000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 23000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：自分の緑スピリット1体以上】\n【Uトリガー】Lv3･Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手は、ブロックするならスピリット2体か、アルティメット2体でないとブロックできない。\nこのアルティメットがブロックされたとき、どれか1体とだけバトルする。\n【クリティカルヒット】：ヒットしたカードがスピリットカードなら、さらに、このアルティメットのアタックによって相手のライフを減らしたとき、相手のライフのコア2個を相手のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の緑スピリット1体以上",
+    "effects": [
+      {
+        "id": "SJ16-15-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "blockRequiresCount",
+                  "spiritCount": 2,
+                  "ultimateCount": 2
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": 1,
+              "pick": {
+                "cardType": "spirit"
+              },
+              "actions": [
+                {
+                  "type": "timedEffect",
+                  "content": [
+                    {
+                      "type": "grantTrigger",
+                      "trigger": "onLifeDealt",
+                      "battleRole": "attacker",
+                      "action": {
+                        "type": "lifeCrush",
+                        "count": 2,
+                        "dest": "reserve"
+                      }
+                    }
+                  ],
+                  "duration": "battle",
+                  "target": "self"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "green"
+        }
+      },
+      "atLeast": 1
+    }
+  }
+]
