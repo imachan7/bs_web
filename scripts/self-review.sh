@@ -84,6 +84,10 @@ fi
 h=$(add | grep -E 'throw new Error\(.*(必須|required)')
 [ -n "$h" ] && warn "必須の値を実行時に確かめている。判別共用体か関数の多重定義にして、型で渡し忘れを止められないか" "$h"
 
+# 15. 方式を状況から推し量っている（支払い元・フラッシュかどうかで効果や召喚の方式を決める。方式は操作か効果の引数に明示する。12-22 神速封印をメインで選べなかった）
+h=$(printf '%s\n' "$D" | awk '/^\+\+\+ b\/(server|shared)\//{f=1;next} /^\+\+\+ /{f=0} f&&/^\+[^+]/' | grep -E '(\bif\b|\breturn\b|\?|&&|\|\|).*\b(isFlashTiming|paySources|payOff|discardPaid|isReserveOnlyPayment|fromReserveOnly)\b')
+[ -n "$h" ] && warn "支払い・タイミングから方式を推し量っていないか。プレイヤーが選ぶ方式（神速で召喚する等）なら操作（GameAction）か効果の引数に明示し、画面の選択肢は shared の一覧から出す。支払いの検証そのものなら理由を報告に書く" "$h"
+
 # 14. 字下げ・空白が崩れた（4スペース。関数の中にしか書けない return などが行頭から始まる。smoke はファイル直下に for・if を書くので見ない・`Brave}`。12-20 #1649 で exhaustGate.ts の字下げが全行消えた）
 h=$(printf '%s\n' "$D" | awk '/^\+\+\+ /{ts=($0 ~ /\.ts$/)} ts' | grep -E '^\+((return|break|continue|case)\b|[A-Za-z0-9_"]\} from |.*[A-Za-z0-9_)"]\? [^:]*[^ ]: )')
 [ -n "$h" ] && warn "字下げか空白が崩れている。4スペースで字下げし、記号の前後に空白を入れる" "$h"
