@@ -636,7 +636,6 @@ export function summonFreeFromHandIndex(
         ...(opts?.millDeckCount !== undefined ? { millDeckCount: opts.millDeckCount } : {}),
         ...(opts?.braveChoice !== undefined ? { braveChoice: opts.braveChoice } : {}),
         ...(opts?.conditionExhaustChoice !== undefined ? { conditionExhaustChoice: opts.conditionExhaustChoice } : {}),
-        ...(opts?.conditionExhaustChoice !== undefined ? { conditionExhaustChoice: opts.conditionExhaustChoice } : {}),
     }
     // 召喚条件を疲労で無視できる発生源が2つ以上あるときはどれを疲労させるか選ばせる
     // （SD36-005。維持コア・コストの判定より前に聞く）
