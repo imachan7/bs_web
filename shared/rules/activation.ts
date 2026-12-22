@@ -492,7 +492,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     const src = card(source.cardId)
     const attempt: EffectAttempt = { op: "destroy", scope: "targeted", actorPid: pid, sourceType: src.type, sourceColors: src.colors, probing: true, ...(ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}) }
     const n = board.players[opp].field.spirits.filter((s) => matchesTarget(board, opp, s, filter, source.instanceId) && boardResistanceAgainst(board, opp, s, attempt) === null).length
-    return n >= (action.upTo || action.count === "any" ? 1 : action.count)
+    return n >= (action.keepOne ? 2 : action.upTo || action.count === "any" ? 1 : action.count)
 }
 
 // スピリットに置く timedEffect の対象がいるか。「すべて」も1体以上要る（COST_MODEL §1）。相手側は耐性・バウンス待機を除く

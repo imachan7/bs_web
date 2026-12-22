@@ -710,7 +710,10 @@ export function instCantAttackByCost(board: Board, inst: CardInstance): boolean 
                     (effect.turn === "own") !== (board.turnPlayer === pid)
                 )
                     continue
-                if (costBlocksAttack(inst, constraint.costs, constraint.minCost)) {
+                const instType = card(inst.cardId).type
+                if (instType !== "spirit" && instType !== "ultimate") continue
+                if (!constraint.kinds.includes(instType)) continue
+                if (costBlocksAttack(inst, constraint.costs, constraint.minCost, instType === "ultimate")) {
                     noteCoverage(effect, "globalConstraint")
                     return true
                 }
