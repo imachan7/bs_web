@@ -46,4 +46,5 @@ export type ConstraintDef =
     | { type: "blockersMustBeRested" } // アタッカー側に付けるブロックのルール変更（BS32-018-2。Q5392「ブロックのルールを変更する効果。重装甲：紫では防げず、ブロックした疲労状態のスピリットは回復する」）。相手のスピリットは回復状態ではブロックできず、疲労状態でブロックでき、ブロック成立時に回復する。判定は shared/rules/constraints.ts の cantBlockReason 1か所（指定アタックの指定可否もそこを通る。Q320）。アルティメットには効かない
     | { type: "invertBattleWinner"; spiritsOnly?: true } // アタッカー側のバトル解決の逆転（BSC22-044-2。Q11739〜Q11741：超装甲では防げず、BP比べ時点で発生源と条件を見直す。spiritsOnly＝スピリットだけを破壊しアルティメットは破壊しない）
     | { type: "noExhaustOnAttack"; firstAttackOfTurnOnly?: true } // アタック宣言時に疲労せずにアタックできる（BS39-032 癸の獣戦艦キングオックス5世）。firstAttackOfTurnOnly＝そのターンの最初のアタックのときだけ（Q6249・Q6324）
+    | { type: "allowImajinAttack"; oncePerTurn?: true } // スピリット状態の異魔神ブレイヴがアタックできる（shared/rules/attack.ts の instCantAttack が読む。oncePerTurn＝その個体がこのターン1回まで。BS38-RVX06）
 

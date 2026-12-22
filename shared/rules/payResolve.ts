@@ -127,6 +127,7 @@ const PICK_UNSUPPORTED_AXES = [
     "distinctNames",
     "sameName",
     "sameTeamAsEventSubject",
+    "sameFamilyAsEventSubject",
     "atLeastTaxedCost",
     "lowerCostThanEventTarget",
     "maxCostAsPaid",

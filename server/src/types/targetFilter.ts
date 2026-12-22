@@ -49,6 +49,7 @@ export interface TargetFilter {
     cores?: number // 実際に置かれているコア数がこれと一致する（BS05ドラグノ爆弾兵：コア1個）
     minCores?: number // 実際に置かれているコア数がこれ以上
     originallyNexus?: true // カードデータの種別がネクサスの個体だけ（いまスピリットとして扱われているネクサス。26RBS02-X18「本来はネクサスの自分のスピリット」）
+    imajinOnly?: true // 異魔神ブレイヴだけ（braveSlots の有無＝isImajinBrave で判定。系統を書き換えられても維持される。Q29235・BS38-RVX06）
     maxCores?: number // 実際に置かれているコア数がこれ以下（cores＝完全一致とは別軸。BS03水龍王リヴァイア：コアが3個以下）
     uncombined?: true // **合体していない**スピリットだけ（instIsCombined が false。BS11-X04 宝瓶神機アクア・エリシオン＝リフレッシュステップで1体しか回復できない対象）
     notHeavyRested?: true // 重疲労状態ではない

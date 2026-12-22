@@ -77,14 +77,12 @@ export function activeConstraintsWithSource(
     inst: CardInstance,
     fromOpponent = true,
 ): ConstraintWithSource[] {
-    // 「持つ効果すべては発揮されない」を受けている個体は制約を1つも出さない
-    // （自前の kind:"constraint" だけでなく、他の発生源からの継続付与 constraintGrant も含めて打ち切る。
-    //  BS07ルナースラッシュ＝ブロックしてきた相手を無力化する用途なので、広く止める側に倒している）
-    if (instEffectsSuppressed(inst)) return inst.asSpiritCantCombine === true ? [{ constraint: { type: "cantCombine" }, sourceInstanceId: inst.instanceId }] : []
+    // 「持つ効果すべては発揮されない」個体は自前制約と原則の継続付与を止めるが、変身・アタック許可系（asSpiritCantCombine/allowImajinAttack/noExhaustOnAttack）は残す（BS38-RVX06）
+    const selfSuppressed = instEffectsSuppressed(inst)
     const level = currentLevel(inst).level
     // 合体しているブレイヴの constraint も、ホストが出す制約としてここに合流させる
     // （合体スピリットは1体として振る舞う。BS10バズーカ・アームズ：canBlockUnblockable）
-    const own = [inst, ...bravesOf(board.players[pid], inst)]
+    const own = selfSuppressed ? [] : [inst, ...bravesOf(board.players[pid], inst)]
         .flatMap((src) =>
             card(src.cardId)
                 .effects.filter(
@@ -163,6 +161,7 @@ export function activeConstraintsWithSource(
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "constraintGrant") continue
+            if (selfSuppressed && effect.constraint.type !== "allowImajinAttack" && effect.constraint.type !== "noExhaustOnAttack") continue
             if (effect.target === "opponentAll") continue
             if (effect.target === "ownAllNexuses" ? !isNexus : isNexus) continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
@@ -189,7 +188,7 @@ export function activeConstraintsWithSource(
     // target:"opponentAll"（N9）：発生源の持ち主から見て相手の側（pid）に効く制約。
     // phaseTurn・turn は効果文どおり発生源の持ち主（oppPid）基準で判定する
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
-    for (const source of fromOpponent ? effectSources(board, oppPid) : []) {
+    for (const source of fromOpponent && !selfSuppressed ? effectSources(board, oppPid) : []) {
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "constraintGrant" || effect.target !== "opponentAll") continue
@@ -218,7 +217,7 @@ export function activeConstraintsWithSource(
     // 他の発生源（ネクサス等）が「対象スピリットの絞り込み」つきでこの制約を**own（kind:"constraint"）として**
     // 宣言している場合、そのスピリットの【転召】置換として合流させる。疲労するのは対象スピリットではなく
     // **宣言した発生源自身**（EffectModules.tenshoAfterTargetTriggerがsourceInstanceIdを見て判定する）
-    for (const source of sources) {
+    for (const source of selfSuppressed ? [] : sources) {
         if (source.instanceId === inst.instanceId) continue
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
