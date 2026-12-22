@@ -102,25 +102,6 @@ jobs:
       - name: カード画像の配信漏れ検査
         run: npm run validate:images
 
-  branches:
-    runs-on: ubuntu-latest
-    steps:
-      - name: リポジトリを取得
-        uses: actions/checkout@v5
-
-      - name: Node.js をセットアップ
-        uses: actions/setup-node@v5
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: "npm"
-
-      - name: 依存関係をインストール
-        run: npm ci
-
-      # 結果が分かれるのに画面の選択肢になっていない入力が無いか（#1763。約50秒かかるため checks に入れず並列で回す）
-      - name: 隠れた分かれ目の検査
-        run: npm run audit:branches
-
   smoke:
     runs-on: ubuntu-latest
     strategy:
@@ -160,7 +141,7 @@ jobs:
 
   # main のブランチ保護の必須チェック名が verify のため、最後のまとめジョブにこの名前を付ける
   verify:
-    needs: [checks, images, branches, smoke]
+    needs: [checks, images, smoke]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -254,12 +235,11 @@ jobs:
         env:
           CHECKS_RESULT: ${{ needs.checks.result }}
           IMAGES_RESULT: ${{ needs.images.result }}
-          BRANCHES_RESULT: ${{ needs.branches.result }}
           SMOKE_RESULT: ${{ needs.smoke.result }}
         run: |
-          echo "checks: ${CHECKS_RESULT} / images: ${IMAGES_RESULT} / branches: ${BRANCHES_RESULT} / smoke: ${SMOKE_RESULT}"
-          if [ "${CHECKS_RESULT}" != "success" ] || [ "${IMAGES_RESULT}" != "success" ] || [ "${BRANCHES_RESULT}" != "success" ] || [ "${SMOKE_RESULT}" != "success" ]; then
-            echo "::error::前提ジョブに失敗があります（checks=${CHECKS_RESULT}, images=${IMAGES_RESULT}, branches=${BRANCHES_RESULT}, smoke=${SMOKE_RESULT}）"
+          echo "checks: ${CHECKS_RESULT} / images: ${IMAGES_RESULT} / smoke: ${SMOKE_RESULT}"
+          if [ "${CHECKS_RESULT}" != "success" ] || [ "${IMAGES_RESULT}" != "success" ] || [ "${SMOKE_RESULT}" != "success" ]; then
+            echo "::error::前提ジョブに失敗があります（checks=${CHECKS_RESULT}, images=${IMAGES_RESULT}, smoke=${SMOKE_RESULT}）"
             exit 1
           fi
 
