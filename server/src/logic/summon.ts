@@ -427,6 +427,10 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
         }
     }
     if (!state.winner && stillOnField() && getCard(inst.cardId).type === "ultimate") items.push(...ownSummonedHandItems(state, pid, "ultimateSummoned"))
+    // 特定のカード名の自分のスピリットが召喚されたとき（BSC25-028・Q11953）
+    if (!state.winner && stillOnField() && getCard(inst.cardId).type === "spirit") {
+        items.push(...ownSummonedHandItems(state, pid, "spiritSummoned", undefined, inst.cardId, inst))
+    }
     // 【招雷】で召喚されたスピリットの『召喚時』と同じ列に並ぶ（BS25-063）
     if (!state.winner && stillOnField() && inst.summonedBy === "shorai") items.push(...ownSummonedHandItems(state, pid, "shoraiSummoned"))
     // 自分のブレイヴが召喚されたとき（合体した状態＝ダイレクトブレイヴも含むので isOnFieldAnyZone で見る。

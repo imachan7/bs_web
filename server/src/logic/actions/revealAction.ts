@@ -17,7 +17,7 @@ import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeF
 import { openedByEntries, openedBySourceEntries } from "../keywords/openedBy"
 import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
 import { isDeckIndexFaceUp, onDeckInsertAt, onDeckRemoveAt, onDeckRemoveTop } from "../zones/deckFaceUp"
-import { emitEvent, payAutoPlan, payCost, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestChoice, resolveTensho } from "../EffectModules"
+import { countEffectCounter, emitEvent, payAutoPlan, payCost, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
 import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, placeDenial, resolveAskedSummonConditionExhaustChoice, summonConditionExhaustChosenId, summonDenial } from "../summonGate"
@@ -159,6 +159,11 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
             if (pick.cost.min !== undefined && cost < pick.cost.min) return false
             if (pick.cost.max !== undefined && cost > pick.cost.max) return false
         }
+    }
+    if (pick.maxCostCounter !== undefined) {
+        if (state === undefined || pid === undefined) return false
+        const maxCost = countEffectCounter(state, pid, selfInstance ?? null, pick.maxCostCounter)
+        if ((costOverride ?? card.cost) > maxCost) return false
     }
     if (pick.costIn !== undefined && !pick.costIn.includes(costOverride ?? card.cost)) return false
     if (pick.vanilla === true && !isVanillaCard(card)) return false
