@@ -144,6 +144,9 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": [
+            "field"
+          ],
           "count": 2,
           "filter": {
             "kinds": [
