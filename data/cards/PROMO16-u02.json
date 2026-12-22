@@ -493,7 +493,6 @@
               "from": "trash",
               "dest": "hand",
               "count": 3,
-              "upTo": true,
               "pick": {
                 "cardType": "spirit",
                 "family": [
