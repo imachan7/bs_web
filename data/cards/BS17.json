@@ -1410,6 +1410,7 @@
        "from": "revealed",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "cost": {
@@ -2920,6 +2921,7 @@
      "type": "moveCards",
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "spirit",
       "keyword": "kobo"
@@ -4253,6 +4255,7 @@
     "via": "any",
     "minBaseCost": 8,
     "oncePerTurn": true,
+    "onceScope": "name",
     "phase": "main"
    }
   ]
@@ -4875,6 +4878,7 @@
     "phase": "attack",
     "turn": "own",
     "oncePerTurn": true,
+    "onceScope": "name",
     "action": {
      "type": "draw",
      "count": 1
@@ -5230,6 +5234,7 @@
      "type": "moveCards",
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "count": 1,
      "pick": {
       "cardType": "spirit",
@@ -5834,6 +5839,7 @@
      "declinable": true,
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "count": 1,
      "pick": {
       "cardType": "spirit",

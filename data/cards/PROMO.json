@@ -4381,6 +4381,7 @@
           3
         ],
         "oncePerTurn": true,
+        "onceScope": "name",
         "condition": {
           "burstEvent": "ownLifeDamaged"
         },
@@ -5108,6 +5109,7 @@
           "declinable": true,
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "pick": {
             "cardType": "brave"
           },
@@ -7308,6 +7310,7 @@
           "declinable": true,
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "pick": {
             "cardType": "spirit",
             "nameIncludes": "魔界七将"

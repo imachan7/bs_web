@@ -95,9 +95,10 @@
         "declinable": true,
         "from": "trash",
         "dest": "summon",
+        "pay": "free",
         "pick": {
          "cardType": "spirit",
-         "nameIncludes": "金狐角"
+         "name": "金狐角"
         },
         "count": 1
        }
@@ -160,9 +161,10 @@
         "declinable": true,
         "from": "trash",
         "dest": "summon",
+        "pay": "free",
         "pick": {
          "cardType": "spirit",
-         "nameIncludes": "銀狼角"
+         "name": "銀狼角"
         },
         "count": 1
        }
@@ -884,6 +886,7 @@
         "type": "moveCards",
         "from": "trash",
         "dest": "summon",
+        "pay": "free",
         "pick": {
          "cardType": "spirit",
          "color": "purple"

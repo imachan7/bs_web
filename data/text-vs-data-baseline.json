@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "description": "効果文とデータの突き合わせ検査（scripts/check-text-vs-data.ts）の既知の検出一覧。増えたら落ちる。直したら --update-baseline で縮める。",
+  "known": {
+    "BS03-133:once-scope-name:BS03-133-e1": {
+      "name": "ハイエリクサー",
+      "rule": "once-scope-name",
+      "entryId": "BS03-133-e1",
+      "detail": "oncePerTurn:true に onceScope:\"name\" が無い"
+    },
+    "BS13-014:summon-pay-cost:BS13-014-e2": {
+      "name": "闇騎士アグラヴェイン",
+      "rule": "summon-pay-cost",
+      "entryId": "BS13-014-e2",
+      "detail": "moveCards(summon) に pay:\"cost\" が無い"
+    },
+    "BS22-081:once-scope-name:BS22-081-e1": {
+      "name": "ドリーミングバタフライ",
+      "rule": "once-scope-name",
+      "entryId": "BS22-081-e1",
+      "detail": "oncePerTurn:true に onceScope:\"name\" が無い"
+    },
+    "BS22-082:once-scope-name:BS22-082-e1": {
+      "name": "ライフレボリューション",
+      "rule": "once-scope-name",
+      "entryId": "BS22-082-e1",
+      "detail": "oncePerTurn:true に onceScope:\"name\" が無い"
+    },
+    "BS27-X04:core-dest-trash-void:BS27-X04-e1": {
+      "name": "神狼テンペスター",
+      "rule": "core-dest-trash-void",
+      "entryId": "BS27-X04-e1",
+      "detail": "ライフのコア置き場が void でなく reserve"
+    },
+    "BS28-034:optional-flag:BS28-034-e1": {
+      "name": "重巡機ピーコックルーザー",
+      "rule": "optional-flag",
+      "entryId": "BS28-034-e1",
+      "detail": "revealOpen に optional/upTo が無い"
+    },
+    "BS29-005:optional-flag:BS29-005-e1": {
+      "name": "ベアードイーグル",
+      "rule": "optional-flag",
+      "entryId": "BS29-005-e1",
+      "detail": "draw に optional:true が無い"
+    },
+    "BS29-044:ultimate-target:BS29-044-e1": {
+      "name": "アルティメット・ボーン・トプス",
+      "rule": "ultimate-target",
+      "entryId": "BS29-044-e1",
+      "detail": "removeCores の from([\"spirit\"]) に \"field\" が無くアルティメットが漏れる"
+    },
+    "BS30-043:ultimate-target:BS30-043-e1": {
+      "name": "骸骨剣聖エグゾスカル",
+      "rule": "ultimate-target",
+      "entryId": "BS30-043-e1",
+      "detail": "removeCores の from([\"spirit\"]) に \"field\" が無くアルティメットが漏れる"
+    },
+    "BS33-016:soushitatoki-not-pay:BS33-016-e1": {
+      "name": "大鎌鬼シガン",
+      "rule": "soushitatoki-not-pay",
+      "entryId": "BS33-016-e1",
+      "detail": "「そうしたとき」なのに action.type が \"pay\"（コスト扱い）になっている"
+    },
+    "BS33-035:optional-flag:BS33-035-e1": {
+      "name": "機巧竜シロガネドラゴン",
+      "rule": "optional-flag",
+      "entryId": "BS33-035-e1",
+      "detail": "revealOpen に optional/upTo が無い"
+    },
+    "BS33-X02:ultimate-target:BS33-X02-e2": {
+      "name": "戦国六武将ムドウ",
+      "rule": "ultimate-target",
+      "entryId": "BS33-X02-e2",
+      "detail": "removeCores の from([\"spirit\"]) に \"field\" が無くアルティメットが漏れる"
+    },
+    "BS34-021:ultimate-target:BS34-021-e2": {
+      "name": "側近衆ウッソン",
+      "rule": "ultimate-target",
+      "entryId": "BS34-021-e2",
+      "detail": "removeCores の from([\"spirit\"]) に \"field\" が無くアルティメットが漏れる"
+    },
+    "BS34-064:ultimate-target:BS34-064-e1": {
+      "name": "No.10 クラウドホース",
+      "rule": "ultimate-target",
+      "entryId": "BS34-064-e1",
+      "detail": "exhaust の filter.kinds に \"ultimate\" が無い"
+    },
+    "BS34-X02:summon-pay-free:BS34-X02-e3": {
+      "name": "陰陽皇リクドウ",
+      "rule": "summon-pay-free",
+      "entryId": "BS34-X02-e3",
+      "detail": "無償召喚の文言なのに pay:\"cost\"/payCost:true がある"
+    },
+    "BS35-086:optional-flag:BS35-086-e1": {
+      "name": "エンペラードロー",
+      "rule": "optional-flag",
+      "entryId": "BS35-086-e1",
+      "detail": "revealOpen に optional/upTo が無い"
+    },
+    "BS37-CP01:optional-flag:BS37-CP01-e1": {
+      "name": "加速戦士リボル・レッド",
+      "rule": "optional-flag",
+      "entryId": "BS37-CP01-e1",
+      "detail": "revealOpen に optional/upTo が無い"
+    },
+    "BS37-CP02:optional-flag:BS37-CP02-e1": {
+      "name": "加速戦士ゲイル・グリーン",
+      "rule": "optional-flag",
+      "entryId": "BS37-CP02-e1",
+      "detail": "revealOpen に optional/upTo が無い"
+    },
+    "BS37-CP03:optional-flag:BS37-CP03-e2": {
+      "name": "加速戦士イエロー・マーリン",
+      "rule": "optional-flag",
+      "entryId": "BS37-CP03-e2",
+      "detail": "revealOpen に optional/upTo が無い"
+    },
+    "BSC20-X02:ultimate-target:BSC20-X02-e1": {
+      "name": "鬼神バサラ",
+      "rule": "ultimate-target",
+      "entryId": "BSC20-X02-e1",
+      "detail": "removeCores の from([\"reserve\"]) に \"field\" が無くアルティメットが漏れる"
+    },
+    "BSC21-X04:ultimate-target:BSC21-X04-e1": {
+      "name": "地神刀オオテンタ",
+      "rule": "ultimate-target",
+      "entryId": "BSC21-X04-e1",
+      "detail": "return の filter.kinds に \"ultimate\" が無い"
+    },
+    "BSC24-047:ultimate-target:BSC24-047-e1": {
+      "name": "一兆度の火球",
+      "rule": "ultimate-target",
+      "entryId": "BSC24-047-e1",
+      "detail": "destroy の filter.kinds に \"ultimate\" が無い"
+    },
+    "GX23:optional-flag:GX23-e1": {
+      "name": "運命神焔武",
+      "rule": "optional-flag",
+      "entryId": "GX23-e1",
+      "detail": "revealOpen に optional/upTo が無い"
+    },
+    "PB15-01:soushitatoki-not-pay:PB15-01-e2": {
+      "name": "蟻王アント・レス",
+      "rule": "soushitatoki-not-pay",
+      "entryId": "PB15-01-e2",
+      "detail": "「そうしたとき」なのに action.type が \"pay\"（コスト扱い）になっている"
+    },
+    "SD33-X01:optional-flag:SD33-X01-e2": {
+      "name": "午の十二神皇エグゼシード",
+      "rule": "optional-flag",
+      "entryId": "SD33-X01-e2",
+      "detail": "directAttack に optional:true が無い"
+    },
+    "SJ15-20:exact-card-name:SJ15-20-e1": {
+      "name": "天魔王ゴッド・ゼクス -ソウルドラゴンノ型-",
+      "rule": "exact-card-name",
+      "entryId": "SJ15-20-e1",
+      "detail": "[天魔王ゴッド・ゼクス] が name でなく nameIncludes になっている"
+    }
+  }
+}

@@ -322,9 +322,14 @@ export function moveCardCandidatesShared(
     const player = board.players[zonePid]
     const from = effectiveFrom(action)
     const zone = zoneCardsOf(player, from)
-    const { nameIncludes, ...pickRest } = action.pick ?? {}
+    const { name, nameIncludes, ...pickRest } = action.pick ?? {}
     const nameNeedles = nameIncludes === undefined ? undefined : Array.isArray(nameIncludes) ? nameIncludes : [nameIncludes]
     const nameOk = (id: string): boolean => {
+        if (name !== undefined) {
+            const granted = grantedZoneNames(board, zonePid, id)
+            const exactHit = (from === "trash" ? trashCardNameMatches(id, name, board, true) : card(id).name === name) || granted.includes(name)
+            if (!exactHit) return false
+        }
         if (nameNeedles === undefined) return true
         const granted = grantedZoneNames(board, zonePid, id)
         return nameNeedles.some((n) => (from === "trash" ? trashCardNameMatches(id, n, board) : card(id).name.includes(n)) || granted.includes(n))
@@ -622,7 +627,12 @@ type RemoveZone = "spirit" | "nexus" | "field" | "reserve" | "trash" | "life"
 const takesSpiritsShared = (from: RemoveZone[]): boolean => from.includes("spirit") || from.includes("field")
 const takesNexusesShared = (from: RemoveZone[]): boolean => from.includes("nexus") || from.includes("field")
 const takesNexusCandidatesShared = (from: RemoveZone[], filter: { kinds?: readonly string[] } | undefined): boolean =>
-    takesNexusesShared(from) && (filter?.kinds === undefined || filter.kinds.includes("nexus"))
+    from.includes("nexus") || (from.includes("field") && (filter?.kinds === undefined || filter.kinds.includes("nexus")))
+const nexusFilterForShared = (from: RemoveZone[], filter: ResolvedTargetFilter): ResolvedTargetFilter => {
+    if (!from.includes("nexus") || filter.kinds === undefined) return filter
+    const { kinds: _k, ...rest } = filter
+    return rest
+}
 
 export function removeCoresKyokaBonusShared(
     board: Board,
@@ -735,7 +745,7 @@ export function removeCoresAchievableCountForPayShared(
         }
         if (takesNexusCandidatesShared(from, filter)) {
             for (const n of player.field.nexuses) {
-                if (!matchesTarget(board, pid, n, filter, self?.instanceId)) continue
+                if (!matchesTarget(board, pid, n, nexusFilterForShared(from, filter), self?.instanceId)) continue
                 perInst.push(toVoidOrLife ? normalCoresOn(player, n) : n.cores)
             }
         }
@@ -789,7 +799,7 @@ export function moveSoulCoreSourceInstanceShared(
     if (!soul || soul.zone !== "instance") return undefined
     if (!fromFilter) return findOwnInstance(board, owner, soul.instanceId)
     const resolved = fromFilter as unknown as ResolvedTargetFilter
-    const pool: CardInstance[] = [...player.field.spirits, ...(resolved.kinds?.includes("ultimate") ? player.field.ultimates : [])]
+    const pool: CardInstance[] = fieldCandidates(player, resolved)
     const fromInst = pool.find((inst) => inst.instanceId === soul.instanceId)
     if (!fromInst) return undefined
     return matchesTarget(board, owner, fromInst, resolved, self?.instanceId) ? fromInst : undefined
@@ -1056,7 +1066,7 @@ export function canPayResolveShared(
             }
             if (action.side === "own") {
                 const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-                const count = board.players[owner].field.spirits.filter(
+                const count = fieldCandidates(board.players[owner], filter).filter(
                     (s) => !s.isRested && !costExhaustLocked(board, owner, s) && matchesTarget(board, owner, s, filter, self?.instanceId),
                 ).length
                 return count >= (action.count ?? 1)
@@ -1070,7 +1080,7 @@ export function canPayResolveShared(
             if (need <= 0) return false
             const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
             const opp = opponentOf(owner)
-            return board.players[opp].field.spirits.filter((s) => !costExhaustLocked(board, opp, s) && matchesTarget(board, opp, s, filter, self?.instanceId)).length >= need
+            return fieldCandidates(board.players[opp], filter).filter((s) => !costExhaustLocked(board, opp, s) && matchesTarget(board, opp, s, filter, self?.instanceId)).length >= need
         }
         case "refresh": {
             const refreshable = (s: CardInstance) => srcType === undefined || !refreshBlockedByRule(board, owner, s, { by: "effect", sourceType: srcType })

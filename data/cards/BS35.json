@@ -109,6 +109,7 @@
           "type": "moveCards",
           "from": "trash",
           "dest": "summon",
+          "pay": "free",
           "count": 1,
           "declinable": true,
           "pick": {
@@ -589,18 +590,26 @@
         ],
         "optional": true,
         "action": {
-          "type": "pay",
-          "cost": {
-            "type": "placeCores",
-            "from": "void",
-            "to": "spirit",
-            "target": "self",
-            "count": 1
-          },
-          "then": {
-            "type": "exhaust",
-            "count": 1
-          }
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "lastPlacedOnSelf": true
+              },
+              "then": {
+                "type": "exhaust",
+                "count": 1
+              }
+            }
+          ]
         }
       },
       {
@@ -1284,9 +1293,10 @@
           "alsoFrom": "trash",
           "count": 1,
           "dest": "summon",
+          "pay": "cost",
           "declinable": true,
           "pick": {
-            "nameIncludes": "己械人アイベリクセン"
+            "name": "己械人アイベリクセン"
           }
         }
       }
@@ -1423,6 +1433,7 @@
               "from": "revealed",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "optional": true,
               "summonedBy": "zoushoku",
               "pick": {
@@ -1504,6 +1515,7 @@
               "from": "revealed",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "optional": true,
               "summonedBy": "zoushoku",
               "pick": {
@@ -1605,6 +1617,7 @@
               "from": "revealed",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "optional": true,
               "summonedBy": "zoushoku",
               "pick": {
@@ -1693,6 +1706,7 @@
               "from": "revealed",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "optional": true,
               "summonedBy": "zoushoku",
               "pick": {

@@ -3713,7 +3713,7 @@
      "dest": "hand",
      "pick": {
       "cardType": "spirit",
-      "nameIncludes": "猿人モンゴクウ"
+      "name": "猿人モンゴクウ"
      }
     },
     "optional": false
@@ -3734,7 +3734,7 @@
      "dest": "hand",
      "pick": {
       "cardType": "spirit",
-      "nameIncludes": "豚人チョウハッカイ"
+      "name": "豚人チョウハッカイ"
      }
     },
     "optional": false
@@ -3755,7 +3755,7 @@
      "dest": "hand",
      "pick": {
       "cardType": "spirit",
-      "nameIncludes": "鮫人サンゴジョー"
+      "name": "鮫人サンゴジョー"
      }
     },
     "optional": false
@@ -5623,6 +5623,7 @@
        "from": "revealed",
        "count": "all",
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "family": [
