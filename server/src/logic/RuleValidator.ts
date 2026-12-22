@@ -430,7 +430,7 @@ export function validateSummon(
     }
     if (useOptionalCost !== undefined) {
         if (fromTegamoto === true) return "手元からの召喚ではコスト変更を選べません"
-        if (!optionalSummonCosts(state, card).includes(useOptionalCost)) return "このカードはそのコストとして召喚できません"
+        if (!optionalSummonCosts(state, pid, card).includes(useOptionalCost)) return "このカードはそのコストとして召喚できません"
         const optDenial = cantSummonByCostDenial(state, pid, card, "hand", currentSummonCost(state, pid, card, "hand", useOptionalCost))
         if (optDenial) return optDenial
     }

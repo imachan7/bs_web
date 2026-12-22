@@ -4,7 +4,7 @@ import { currentSummonCost, optionalSummonCosts } from "../../../shared/cost"
 import { checkMainTimingError, magicTimingChoosable, magicUseTiming } from "../../../shared/magicTiming"
 import { cantSpiritStateBrave, isMagicCard, magicEffectsOf } from "../../../shared/rules"
 import { isFlashFreeSummon } from "../../../shared/rules/flashSummon"
-import { handUseDenialKey } from "../../../shared/rules/handUsage"
+import { handUseDenialKey, modeTakesOptionalCost } from "../../../shared/rules/handUsage"
 import { summonModesFor, type SummonMode } from "../../../shared/rules/summonModes"
 import { braveCombineCandidates, canBattleSwapSummon } from "../../../shared/summon"
 import type { CardData, GameState, PlayerId } from "../type"
@@ -82,11 +82,15 @@ function collectZoneDenials(
                 const reason = summonNonPaymentDenial(state, pid, zone, index, card, mode)
                 if (reason !== null) out[handUseDenialKey(zone, index, { kind: "summon", mode })] = reason
             }
-            if (zone === "hand" && myMainFree) {
-                for (const optCost of optionalSummonCosts(state, card)) {
-                    const reason = summonNonPaymentDenial(state, pid, zone, index, card, { kind: "normal" }, optCost)
-                    if (reason !== null) {
-                        out[handUseDenialKey(zone, index, { kind: "summon", mode: { kind: "normal" }, optionalCost: optCost })] = reason
+            if (zone === "hand") {
+                for (const optCost of optionalSummonCosts(state, pid, card)) {
+                    // 通常の召喚（メインのみ）と、コストを払う【神速】《神速封印》での召喚（メイン・フラッシュ）。BSC29-021
+                    const optModes: SummonMode[] = [...(myMainFree ? [{ kind: "normal" } as const] : []), ...modes.filter((m) => (myMainFree || inFlash) && modeTakesOptionalCost(state, pid, card, m))]
+                    for (const mode of optModes) {
+                        const reason = summonNonPaymentDenial(state, pid, zone, index, card, mode, optCost)
+                        if (reason !== null) {
+                            out[handUseDenialKey(zone, index, { kind: "summon", mode, optionalCost: optCost })] = reason
+                        }
                     }
                 }
             }

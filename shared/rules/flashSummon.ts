@@ -36,6 +36,15 @@ export function isShinsokuNamedFlashSummon(cardId: string): boolean {
     return /フラッシュ\s*[【《][^】》]*神速[^】》]*[】》]/.test(card(cardId).effect)
 }
 
+// 効果名に「神速」を含む効果（【神速】【ソウル神速】【烈神速】【雷神速】《神速封印》）を持つか（Q26205。効果文の本文中の言及は含めない）
+export function hasShinsokuNamedEffect(cardId: string): boolean {
+    return card(cardId).effects.some(
+        (e) =>
+            (e.kind === "keyword" && (e.keyword === "soku" || e.keyword === "soulSoku" || e.keyword === "resshinsoku")) ||
+            (e.kind === "flashSummonFromHand" && (e.keyword === "fuuin" || e.keyword === "raishinsoku")),
+    )
+}
+
 // メインステップで神速・神速封印を選んだとき、リザーブ扱いで支払えるフィールド個体IDの集合（BS39-062・Q22778）
 export function mainStepReservePayableIds(
     board: Board,
