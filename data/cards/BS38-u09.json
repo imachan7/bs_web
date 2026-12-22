@@ -1,0 +1,728 @@
+[
+  {
+    "cardId": "BS38-024",
+    "name": "スタートル",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 1,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2【スピリットソウル：白】\n自分がアルティメットカードを召喚するとき、このスピリットに[白](白のシンボル1つ)を追加する。\nLv2\n自分のアルティメットがいる間、このスピリットはBP+5000され、相手の効果で破壊されない。",
+    "effects": [
+      {
+        "id": "BS38-024-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2
+        ],
+        "color": "white",
+        "count": 1,
+        "pick": {
+          "cardType": "ultimate"
+        }
+      },
+      {
+        "id": "BS38-024-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 5000,
+          "condition": {
+            "ownSpiritMatches": {
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS38-024-e3",
+        "kind": "immunityGrant",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "against": "destroy",
+        "condition": {
+          "ownSpiritMatches": {
+            "kinds": [
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-040",
+    "name": "ツチブタギア",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 1,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "爆蒼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n自分の「相手へのデッキ破棄効果」の枚数を+1枚する。",
+    "effects": [
+      {
+        "id": "BS38-040-e1",
+        "kind": "deckMillBonus",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "amountPer": 1,
+        "counter": {
+          "const": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-041",
+    "name": "アシカモシカ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のバーストをセットしているとき、ボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS38-041-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "ownBurstSet": true
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-042",
+    "name": "チョウチンリザード",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\nその後、自分は手札1枚を破棄する。\nLv1･Lv2【スピリットソウル：青】\n自分がアルティメットカードを召喚するとき、このスピリットに[青](青のシンボル1つ)を追加する。",
+    "effects": [
+      {
+        "id": "BS38-042-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS38-042-e2",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2
+        ],
+        "color": "blue",
+        "count": 1,
+        "pick": {
+          "cardType": "ultimate"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-044",
+    "name": "獄海勇士スキッドメン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "ultimate"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\n自分のバーストをセットしているとき、このスピリットは疲労状態でフィールドに残ることができる。\nLv2『自分のバースト発動後』\n発動したバーストのコスト以下の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS38-044-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "condition": {
+          "ownBurstSet": true
+        },
+        "revived": {
+          "rested": true
+        },
+        "optional": true
+      },
+      {
+        "id": "BS38-044-e2",
+        "kind": "fieldEvent",
+        "event": "ownBurstActivated",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "maxCostAsBurstEvent": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-047",
+    "name": "獄海将軍スキッドメン・ジェネラル",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【Sバースト：自分のライフ減少後】\n相手のデッキを上から、アタックしているスピリット/アルティメットのコストと同じ枚数破棄する。\nこの効果でアルティメットカードが破棄されたとき、相手のスピリット/アルティメット1体を破壊する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3『自分のアタックステップ』\nカード名に「獄海」と入っている自分のスピリット/アルティメットすべてに青のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS38-047-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 1,
+              "countCounter": "attackerCost"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": "ultimate"
+                }
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS38-047-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": "獄海",
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "color": "blue",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-058",
+    "name": "黄金爆獣ダッシュ・ヤマンシー",
+    "type": "ultimate",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "次代",
+      "爆蒼"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 5,
+        "cores": 6,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットの召喚/アタック時』\nUトリガーがヒットしたとき、このターンの間、系統：「神皇」/「爆蒼」を持つ自分のスピリット/アルティメットすべてをそのスピリット/アルティメットが持つ最高Lvとして扱う。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『このアルティメットのアタック時』\n相手の手札1枚につき、相手のデッキを上から1枚破棄する。",
+    "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "cost": {
+            "min": 1
+          }
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS38-058-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "level",
+                  "max": true
+                }
+              ],
+              "duration": "turn",
+              "all": true,
+              "side": "own",
+              "filter": {
+                "family": [
+                  "神皇",
+                  "爆蒼"
+                ],
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS38-058-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "level",
+                  "max": true
+                }
+              ],
+              "duration": "turn",
+              "all": true,
+              "side": "own",
+              "filter": {
+                "family": [
+                  "神皇",
+                  "爆蒼"
+                ],
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS38-058-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "discard",
+          "from": "deck",
+          "side": "opponent",
+          "count": 1,
+          "countCounter": "opponentHand"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-059",
+    "name": "獄海提督スキッドメン・アドミラル",
+    "type": "ultimate",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "邪神",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ2以上】\n【Uトリガー】Lv3･Lv4『このアルティメットの召喚/アタック時』\nUトリガーがヒットしたとき、最もコストの低い相手のスピリット1体を破壊する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4\nカード名に「獄海」と入っている自分のスピリット/アルティメットすべては、相手の効果で破壊されたとき、疲労状態でフィールドに残ることができる。",
+    "summonConditionText": "自分のライフ2以上",
+    "summonCondition": {
+      "count": "ownLife",
+      "atLeast": 2
+    },
+    "effects": [
+      {
+        "id": "BS38-059-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "lowestCost": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS38-059-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "lowestCost": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS38-059-e3",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          4
+        ],
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "filter": {
+          "nameContains": "獄海",
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "revived": {
+          "rested": true
+        },
+        "optional": true
+      }
+    ]
+  }
+]
