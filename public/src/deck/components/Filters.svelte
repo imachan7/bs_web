@@ -1,8 +1,6 @@
 <script lang="ts">
     import { tick, type Snippet } from "svelte"
     import { SvelteSet } from "svelte/reactivity"
-    import type { Keyword } from "../../../../server/src/type"
-    import { KEYWORDS } from "../../../../shared/rules"
     import { cardStore, type NoteStatus } from "../state/cards.svelte"
     import {
         COST_CHIP_MAX, filters, filterColors, filterTypes, filterCosts, filterFlags,
@@ -10,7 +8,7 @@
     } from "../state/filters.svelte"
     import { MERGED_SERIES_LABELS, seriesByEra, seriesGroupOf, seriesLabel } from "../logic/series"
     import { FAMILY_GROUPS, familyColors } from "../logic/families"
-    import { ownedKeywordsOf } from "../logic/keywords"
+    import { keywordFilterLabel, ownedKeywordsOf } from "../logic/keywords"
     import { hasActiveFilter } from "../logic/filterState"
     import { createFavoriteList, deleteFavoriteList, favoriteCardCount, favoriteLists, renameFavoriteList } from "../state/favorites.svelte"
     import FoldPicker, { type PickerGroup } from "./FoldPicker.svelte"
@@ -30,9 +28,8 @@
     // 詳しい条件のウィンドウ。中の操作は下書き（draft*）で、「適用」で初めて filters.svelte.ts へ反映する
     let open = $state(false)
     let manageOpen = $state(false)
-    let pos = $state({ top: 0, left: 0 })
+    let pos = $state({ left: 8 })
     let anchor: HTMLButtonElement
-    const draftFlags = new SvelteSet<string>()
     const draftNotes = new SvelteSet<NoteStatus>()
     const draftSeries = new SvelteSet<string>()
     const draftKeywords = new SvelteSet<string>()
@@ -42,10 +39,10 @@
     let draftHas = $state(true)
     let draftMention = $state(false)
     const PAIRS = [
-        [filterFlags, draftFlags], [filterNotes, draftNotes], [filterSeries, draftSeries],
+        [filterNotes, draftNotes], [filterSeries, draftSeries],
         [filterKeywords, draftKeywords], [filterFamilies, draftFamilies],
     ] as [SvelteSet<string>, SvelteSet<string>][]
-    const detailCount = $derived(filterFlags.size + filterNotes.size + filterSeries.size + filterKeywords.size + filterFamilies.size)
+    const detailCount = $derived(filterNotes.size + filterSeries.size + filterKeywords.size + filterFamilies.size)
 
     function openPanel() {
         for (const [real, draft] of PAIRS) {
@@ -57,7 +54,7 @@
         draftHas = filters.familyHas
         draftMention = filters.familyMention
         const r = anchor.getBoundingClientRect()
-        pos = { top: r.bottom + 6, left: Math.max(8, Math.min(r.right - 520, window.innerWidth - 528)) }
+        pos = { left: Math.max(8, Math.min(r.left, window.innerWidth - 528)) }
         open = true
     }
     function apply() {
@@ -82,8 +79,16 @@
     const COLORS = [["red", "赤"], ["purple", "紫"], ["green", "緑"], ["white", "白"], ["yellow", "黄"], ["blue", "青"]] as const
     const TYPES = [["spirit", "スピリット"], ["ultimate", "アルティメット"], ["nexus", "ネクサス"], ["magic", "マジック"], ["brave", "ブレイヴ"]] as const
     const COSTS = Array.from({ length: COST_CHIP_MAX + 1 }, (_, i) => i)
-    const FLAGS = [["burst", "バーストあり"], ["flash", "フラッシュマジック"]] as const
-    const NOTES = [["unimplemented", "未実装"], ["partial", "一部未実装"], ["simplified", "簡略化"]] as const
+    const NOTE_GROUPS: PickerGroup[] = [
+        {
+            heading: null,
+            items: [
+                { value: "unimplemented", text: "未実装", cls: "note-unimplemented" },
+                { value: "partial", text: "一部未実装", cls: "note-partial" },
+                { value: "simplified", text: "簡略化", cls: "note-simplified" },
+            ],
+        },
+    ]
 
     function flip<T>(set: SvelteSet<T>, v: T) {
         if (set.has(v)) set.delete(v)
@@ -106,7 +111,7 @@
         const all = Array.from(series).sort()
         const seriesGroups: PickerGroup[] = seriesByEra(all).map((g) => ({ heading: g.heading, items: g.series.map((v, i) => ({ ...sItem(v), newLine: v.startsWith("SD") && g.series[i - 1]?.startsWith("BS") === true })) }))
         const keywordGroups: PickerGroup[] = [
-            { heading: null, items: Array.from(keywords).sort().map((kw) => ({ value: kw, text: KEYWORDS[kw as Keyword]?.label ?? kw })) },
+            { heading: null, items: Array.from(keywords).sort().map((kw) => ({ value: kw, text: keywordFilterLabel(kw) })) },
         ]
         const color = familyColors(cardStore.cards, families)
         const familyGroups: PickerGroup[] = FAMILY_GROUPS.map(([key, label]) => ({
@@ -231,14 +236,6 @@
                     {/each}
                 </div>
             </div>
-            <div class="item fold pc-only">
-                <span class="label">特徴</span>
-                <div class="chips">
-                    {#each FLAGS as [f, text] (f)}
-                        <button type="button" class="deck-btn-chip chip" class:active={filterFlags.has(f)} aria-pressed={filterFlags.has(f)} onclick={() => flip(filterFlags, f)}>{text}</button>
-                    {/each}
-                </div>
-            </div>
         </div>
         <!-- ボタン類は意味ごとの行に分け、PC・スマホで同じ並びにする（幅で折り返し位置が変わると
              配置がばらばらに見える。2026-12-20 ユーザー）。各行は「伸びる主役＋固定幅の脇役」で、
@@ -272,7 +269,7 @@
                         <option value={list.id}>★追加先：{list.name}（{list.cards.length}枚）</option>
                     {/each}
                 </select>
-                <button type="button" class="deck-btn-normal ghost tool-sub" title="リストの作成・名前変更・削除" onclick={() => (manageOpen = true)}>リスト管理</button>
+                <button type="button" class="deck-btn-normal ghost tool-sub" title="リストの作成・名前変更・削除" onclick={() => (manageOpen = true)}>★リスト管理</button>
             </div>
             <div class="toolrow">
                 <button type="button" class="deck-btn-normal detailbtn" class:used={detailCount > 0} aria-expanded={open} bind:this={anchor} onclick={() => (open ? (open = false) : openPanel())}>
@@ -283,9 +280,6 @@
         </div>
     </div>
     <div class="sheet-foot">
-        <button type="button" class="deck-btn-normal ghost" onclick={reset}>クリア</button>
-        <span class="sp"></span>
-        <button type="button" class="deck-btn-normal ghost" onclick={closeSheet}>閉じる</button>
         <button type="button" class="deck-btn-primary apply" onclick={closeSheet}>決定（{count}枚）</button>
     </div>
 </div>
@@ -293,26 +287,9 @@
 {#if open}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="backdrop" onclick={() => (open = false)}></div>
-    <div class="win" role="dialog" aria-label="絞り込み" style:--top="{pos.top}px" style:--left="{pos.left}px">
-        <div class="winhead"><b>詳しい絞り込み</b><button type="button" class="deck-btn-normal ghost" aria-label="閉じる" onclick={() => (open = false)}>×</button></div>
+    <div class="win" role="dialog" aria-label="絞り込み" style:--left="{pos.left}px">
+        <div class="winhead"><b>詳しい絞り込み</b></div>
         <div class="winbody">
-            <section class="sec">
-                <h3>特徴</h3>
-                <div class="chips">
-                    {#each FLAGS as [f, text] (f)}
-                        <button type="button" class="deck-btn-chip chip" class:active={draftFlags.has(f)} aria-pressed={draftFlags.has(f)} onclick={() => flip(draftFlags, f)}>{text}</button>
-                    {/each}
-                </div>
-            </section>
-            <section class="sec">
-                <h3>注意</h3>
-                <div class="chips">
-                    {#each NOTES as [n, text] (n)}
-                        <button type="button" class="deck-btn-chip chip note-{n}" class:active={draftNotes.has(n)} aria-pressed={draftNotes.has(n)} onclick={() => flip(draftNotes, n)}>{text}</button>
-                    {/each}
-                </div>
-            </section>
-            <FoldPicker label="弾" selected={draftSeries} groups={options.seriesGroups} />
             <FoldPicker label="キーワード" selected={draftKeywords} groups={options.keywordGroups}>
                 {#snippet extra()}
                     <div class="chips">
@@ -329,6 +306,8 @@
                     </div>
                 {/snippet}
             </FoldPicker>
+            <FoldPicker label="弾" selected={draftSeries} groups={options.seriesGroups} foldGroups />
+            <FoldPicker label="注意" selected={draftNotes} groups={NOTE_GROUPS} />
         </div>
         <div class="winfoot">
             <button type="button" class="deck-btn-normal ghost" onclick={clearDraft}>クリア</button>
@@ -406,7 +385,7 @@
     .detailbtn { flex: 1 1 0; min-width: 0; }
     .toolrow > :global(.tool-sub) { flex: 0 0 124px; width: 124px; }
     .backdrop.dim { background: #0008; z-index: 30; }
-    .win.manage { z-index: 31; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 24px)); }
+    .win.manage { z-index: 31; top: 50%; bottom: auto; left: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 24px)); max-height: 80vh; }
     .win.manage .winhead { padding: 14px 16px; }
     .win.manage .winbody { padding: 12px 16px 16px; gap: 10px; }
     .win.manage .winfoot { padding: 12px 16px; }
@@ -428,12 +407,10 @@
     .sheet-body { display: flex; flex-direction: column; gap: 8px; }
     .sheet-foot { display: none; }
     .backdrop { position: fixed; inset: 0; z-index: 20; }
-    .win { position: fixed; z-index: 21; top: var(--top); left: var(--left); width: 520px; max-height: min(70vh, calc(100vh - var(--top) - 8px)); display: flex; flex-direction: column; background: #1f2230; border: 1px solid #555; border-radius: 10px; box-shadow: 0 8px 28px #000a; }
+    .win { position: fixed; z-index: 21; top: 16px; bottom: 16px; left: var(--left); width: 520px; display: flex; flex-direction: column; background: #1f2230; border: 1px solid #555; border-radius: 10px; box-shadow: 0 8px 28px #000a; }
     .winhead { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid #3a3d44; }
     .winbody { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
     .winbody > :global(.sec:first-child) { border-top: 0; }
-    .sec { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid #3a3d44; }
-    h3 { margin: 0; font-size: 13px; color: #e8e8f0; }
     .winfoot { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-top: 1px solid #3a3d44; }
     .sp { flex: 1; }
     .apply { padding: 0 18px; }
@@ -448,8 +425,8 @@
         .search-input { min-height: 44px; font-size: 16px; }
         .sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0 10px; }
         .sheet-foot { display: flex; gap: 8px; align-items: center; flex-shrink: 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #3a3d44; background: #1f2230; }
-        .filters .item.pc-only { display: none; }
-        .win { inset: 0; width: auto; max-height: none; border-radius: 0; border: 0; }
+        .sheet-foot .apply { flex: 1; }
+        .win { inset: 8px; width: auto; max-height: none; border-radius: 10px; border: 1px solid #555; }
         /* リスト管理は全画面にせず、☆のシートと同じ下からのシートにする */
         .win.manage { inset: auto 0 0 0; width: auto; max-height: 80dvh; transform: none; border-radius: 14px 14px 0 0; border: 0; }
         .win.manage .winfoot { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }

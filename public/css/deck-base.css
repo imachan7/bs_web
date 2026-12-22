@@ -221,7 +221,16 @@ body {
 .deck-btn-chip.chip-white { --dot-color: #E5E7EB; }
 .deck-btn-chip.chip-yellow { --dot-color: #E6C43E; }
 .deck-btn-chip.chip-blue { --dot-color: #4A8CF0; }
-.deck-btn-chip.chip-multi { --dot-color: #c490ff; }
+.deck-btn-chip.chip-multi {
+    --dot-color: conic-gradient(
+        #D94E42 0deg 60deg,
+        #9D55DB 60deg 120deg,
+        #42B85E 120deg 180deg,
+        #E5E7EB 180deg 240deg,
+        #E6C43E 240deg 300deg,
+        #4A8CF0 300deg 360deg
+    );
+}
 .deck-btn-chip.note-unimplemented { --dot-color: #d44a4a; }
 .deck-btn-chip.note-partial { --dot-color: #d48a4a; }
 .deck-btn-chip.note-simplified { --dot-color: #d4c44a; }

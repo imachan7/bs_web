@@ -2736,8 +2736,13 @@ const SCENES = [
       }
       doc.querySelector(".detailbtn")?.click()
       await sleep(250)
-      const kwSec = [...doc.querySelectorAll(".winbody .sec")].find((s) => s.querySelector("h3")?.textContent?.trim() === "キーワード")
+      const kwSec = [...doc.querySelectorAll(".winbody .sec")].find((s) => s.querySelector("h3")?.textContent?.trim().startsWith("キーワード"))
       if (!kwSec) throw new Error("キーワード欄が見つからない")
+      const kwToggle = kwSec.querySelector(".sec-toggle")
+      if (kwToggle?.getAttribute("aria-expanded") !== "true") {
+        kwToggle?.click()
+        await sleep(150)
+      }
       const findChip = (label) => [...kwSec.querySelectorAll("button.chip")].find((b) => b.textContent.trim() === label)
       const hasBtn = findChip("キーワードを持つ")
       const menBtn = findChip("効果で扱う")
@@ -2761,13 +2766,16 @@ const SCENES = [
       const names = [...doc.querySelectorAll(".pool .tile .name")].map((el) => el.textContent.trim())
       if (!names.includes("星創られし場所")) throw new Error(`効果で扱う＋激突で星創られし場所が出ない（${names.length}件）`)
       c.notes.push(`効果で扱う＋激突で星創られし場所ヒット（${names.length}件）OK`)
-      // 見た目確認のため再度モーダルを開いてキーワード欄を写す
+      // 見た目確認のため再度モーダルを開いてキーワード欄が選択ありで自動展開されることを写す
       doc.querySelector(".detailbtn")?.click()
       await sleep(250)
-      const kwSec2 = [...doc.querySelectorAll(".winbody .sec")].find((s) => s.querySelector("h3")?.textContent?.trim() === "キーワード")
+      const kwSec2 = [...doc.querySelectorAll(".winbody .sec")].find((s) => s.querySelector("h3")?.textContent?.trim().startsWith("キーワード"))
+      if (kwSec2?.querySelector(".sec-toggle")?.getAttribute("aria-expanded") !== "true") {
+        throw new Error("選択済みキーワード欄が自動で開いていない")
+      }
       kwSec2?.scrollIntoView({ block: "start" })
       await sleep(200)
-      c.notes.push("キーワード欄「キーワードを持つ／効果で扱う」表示 OK")
+      c.notes.push("キーワード欄「キーワードを持つ／効果で扱う」自動展開表示 OK")
     },
   },
   {
@@ -2844,8 +2852,9 @@ const SCENES = [
         const sheet = doc.querySelector(".filters.unfolded")
         const input = doc.querySelector(".search-input")
         const applyBtn = doc.querySelector(".sheet-foot .apply")
-        const closeBtn = doc.querySelector(".sheet-foot .ghost")
-        if (!sheet || !input || !applyBtn || !closeBtn) throw new Error("検索シートまたは下部ボタンが無い")
+        const extraBtns = doc.querySelectorAll(".sheet-foot button")
+        if (!sheet || !input || !applyBtn) throw new Error("検索シートまたは決定ボタンが無い")
+        if (extraBtns.length !== 1) throw new Error(`シート下部のボタンが1つでない: ${extraBtns.length}`)
         if (doc.activeElement !== input) throw new Error("シートを開いたのに検索欄へ焦点が入っていない")
         const ar = applyBtn.getBoundingClientRect()
         if (ar.height < 44) throw new Error(`決定ボタンの高さが44px未満: ${ar.height}px`)
@@ -2853,7 +2862,7 @@ const SCENES = [
         // シートは一覧の上に重ねるため一覧の位置が動かないこと
         const topDuring = listBody.getBoundingClientRect().top
         if (Math.abs(topDuring - topBefore) > 1) throw new Error(`シート展開で一覧位置がずれた: ${topBefore}->${topDuring}`)
-        c.notes.push(`スマホ下バー(${Math.round(br.height)}px)・シート展開フォーカス・決定下側(${Math.round(ar.height)}px)・一覧ずれ無し OK`)
+        c.notes.push(`スマホ下バー(${Math.round(br.height)}px)・シート展開フォーカス・決定のみ(${Math.round(ar.height)}px)・一覧ずれ無し OK`)
       } else {
         const input = doc.querySelector(".search-input")
         if (!input || !input.classList.contains("lead")) throw new Error("PC初期表示で検索欄が強調(.lead)されていない")
@@ -3289,6 +3298,156 @@ const SCENES = [
         throw new Error(`タイプチップに丸が残っている: content=${spiritDot.content}`)
       }
       c.notes.push(`赤・混色押下(丸+縁 ${redDot.borderTopWidth} ${redDot.borderTopColor})・タイプ丸なし OK`)
+    },
+  },
+  {
+    id: "deckDetailFold", name: "28c デッキビルダー：詳しい絞り込み（全高・折りたたみ・バースト）",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      // 特徴の行が消えていること
+      const labels = [...doc.querySelectorAll(".filters .label")].map((el) => el.textContent.trim())
+      if (labels.includes("特徴")) throw new Error("特徴の行が残っている")
+      if (win.innerWidth < 900) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(200)
+      }
+      doc.querySelector(".detailbtn")?.click()
+      await sleep(250)
+      const modal = doc.querySelector(".win:not(.manage)")
+      if (!modal) throw new Error("詳しい絞り込みモーダルが開かない")
+      const mr = modal.getBoundingClientRect()
+      if (mr.height < win.innerHeight - 40) throw new Error(`モーダル高さが画面いっぱいになっていない: ${Math.round(mr.height)}/${win.innerHeight}`)
+      const secs = [...doc.querySelectorAll(".winbody .sec")]
+      const heads = secs.map((s) => s.querySelector("h3")?.textContent?.trim())
+      if (heads.join(",") !== "キーワード,系統,弾,注意") {
+        throw new Error(`区画の並びが違う: ${heads.join(",")}`)
+      }
+      // 既定は全部閉じていること
+      for (const s of secs) {
+        if (s.querySelector(".sec-toggle")?.getAttribute("aria-expanded") !== "false") {
+          throw new Error(`未選択の区画が既定で閉じていない: ${s.querySelector("h3")?.textContent}`)
+        }
+      }
+      // キーワードを開いてバーストがあり、押すと見出しに（1）が出ること
+      secs[0].querySelector(".sec-toggle")?.click()
+      await sleep(150)
+      const burstBtn = [...secs[0].querySelectorAll("button.chip")].find((b) => b.textContent.trim() === "バースト")
+      if (!burstBtn) throw new Error("キーワードに「バースト」が無い")
+      burstBtn.click()
+      await sleep(100)
+      if (!secs[0].querySelector("h3")?.textContent?.includes("（1）")) {
+        throw new Error(`選択数が見出しに出ていない: ${secs[0].querySelector("h3")?.textContent}`)
+      }
+      // 弾を開いて年代が折りたたまれていること
+      secs[2].querySelector(".sec-toggle")?.click()
+      await sleep(150)
+      const eraToggles = [...secs[2].querySelectorAll(".sub-toggle")]
+      if (eraToggles.length === 0) throw new Error("弾の年代折りたたみが見つからない")
+      if (eraToggles.some((t) => t.getAttribute("aria-expanded") !== "false")) {
+        throw new Error("未選択の年代が既定で閉じていない")
+      }
+      eraToggles[0].click()
+      await sleep(150)
+      c.notes.push(`全高(${Math.round(mr.height)}/${win.innerHeight}px)・順(${heads.join("→")})・バースト選択・年代折りたたみ OK`)
+    },
+  },
+  {
+    id: "deckRightPaneClean", name: "28d デッキビルダー：右の欄整理と空にする元に戻すトースト",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      // 1枚デッキに追加してから右の欄を確認
+      doc.querySelector(".pool .tile")?.click()
+      await sleep(150)
+      const addBtn = doc.querySelector('button[aria-label="1枚増やす"]')
+      if (!addBtn) throw new Error("1枚増やすボタンが見つからない")
+      addBtn.click()
+      await sleep(150)
+      if (win.innerWidth < 900) {
+        doc.querySelector(".mdeck")?.click()
+        await sleep(250)
+      }
+      // 重複の保存済み一覧と構築済みセレクトが消えていること
+      if (doc.querySelector(".saved-decks .list") || doc.querySelector(".saved-decks .starters")) {
+        throw new Error("重複の保存済み一覧または構築済みセレクトが残っている")
+      }
+      const clearBtn = doc.querySelector(".action-row .clear-btn")
+      const saveBtn = doc.querySelector(".action-row button:not(.clear-btn)")
+      if (!clearBtn || !saveBtn) throw new Error("保存・空にするボタンが見つからない")
+      const sr = saveBtn.getBoundingClientRect()
+      const cr = clearBtn.getBoundingClientRect()
+      if (cr.left - sr.right < 12) throw new Error(`「デッキを空にする」が保存から離れていない: gap=${Math.round(cr.left - sr.right)}px`)
+      // デッキを空にしてトースト表示を確認
+      clearBtn.click()
+      await sleep(200)
+      const toast = doc.querySelector(".toast")
+      const undo = doc.querySelector(".toast .undo")
+      if (!toast || !undo) throw new Error("空にした後の元に戻すトーストが出ていない")
+      c.notes.push(`一覧/セレクト削除・空にする分離(gap ${Math.round(cr.left - sr.right)}px)・元に戻すトースト OK`)
+    },
+  },
+  {
+    id: "deckListViewToggle", name: "28e デッキビルダー：▦/☰切替・★リスト管理・リスト表示",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      if (!doc.querySelector(".pool .tile")) throw new Error("カード一覧が読み込まれない")
+      const isMobile = win.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(200)
+      }
+      const manageBtn = [...doc.querySelectorAll(".tools button")].find((b) => b.textContent.trim() === "★リスト管理")
+      if (!manageBtn) throw new Error("「★リスト管理」ボタンが見つからない")
+      const gridBtn = doc.querySelector('button[aria-label="グリッド表示"]')
+      const listBtn = doc.querySelector('button[aria-label="リスト表示"]')
+      if (!gridBtn || !listBtn) throw new Error("▦/☰ 表示切替ボタンが見つからない")
+      if (!gridBtn.classList.contains("active") || listBtn.classList.contains("active")) {
+        throw new Error("初期状態でグリッド表示がアクティブでない")
+      }
+      listBtn.click()
+      await sleep(200)
+      if (!listBtn.classList.contains("active") || gridBtn.classList.contains("active")) {
+        throw new Error("リスト表示切替後に☰がアクティブでない")
+      }
+      if (isMobile) {
+        doc.querySelector(".sheet-foot .apply")?.click()
+        await sleep(200)
+      }
+      if (!doc.querySelector(".pool .listrow, .pool .row")) {
+        throw new Error("リスト表示の行が描画されていない")
+      }
+      c.notes.push("▦/☰切替・★リスト管理・リスト表示 OK")
     },
   },
   // 【封印】ライフ・リザーブの通常コアとソウルコアの区別（PC は総数＋絵並び、スマホは通常コア数＋ソウルコア印、高さ不変・はみ出し無し）
