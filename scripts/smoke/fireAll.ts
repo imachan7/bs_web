@@ -437,10 +437,11 @@ const maxCores = (card: CardData): number =>
 const totalCards = countCards
 
 // 立っている選択待ちを候補の先頭で解消する（非対話モードでも一部の効果は選択を立てる）
-export function drain(s: GameState): boolean {
+export function drain(s: GameState, onPending?: (s: GameState) => void): boolean {
     for (let i = 0; i < 40; i++) {
         if (!s.pendingChoice || s.winner) return true
         const pending = s.pendingChoice
+        onPending?.(s)
         const response: Record<string, unknown> = { type: "resolveChoice" }
         if (pending.orderPick) response["order"] = [...pending.orderPick.keys]
         else if (pending.kind === "target") response["instanceId"] = autoPickTarget(pending)
@@ -1614,10 +1615,12 @@ const BATTLE_EVENTS: TriggerEvent[] = [
 ]
 
 // 監査用の口。setup＝盤面作りの直後（p1 の対象カードを置いた後）に手を入れる。
-// onFire＝発火1回ごとに直前（"before"）と、選択待ちを解消した直後（"after"）に呼ぶ
+// onFire＝発火1回ごとに直前（"before"）と、選択待ちを解消した直後（"after"）に呼ぶ。
+// onPending＝drain が選択待ちを1件解消する直前に呼ぶ
 export interface FireHooks {
     setup?: (s: GameState, card: CardData) => void
     onFire?: (ctx: { card: CardData; label: string }, s: GameState, when: "before" | "after") => void
+    onPending?: (ctx: { card: CardData; label: string }, s: GameState) => void
 }
 
 // (4) フィールド誘発：エントリの条件（subjectSide / subjectFilter / partnerFilter / eventInfo / whileCombined / lentOnly）に
@@ -1897,6 +1900,19 @@ function fireTriggeredEvent(
     return fired
 }
 
+// SMOKE_SHARD=i/n が指定されたときは、全カード総当たりも i 番目の組だけ回す（part190 が単独で最長になるのを防ぐ）
+export function parseShard(raw: string | undefined): { index: number; total: number } | undefined {
+    if (raw === undefined || raw.trim() === "") return undefined
+    const m = /^(\d+)\/(\d+)$/.exec(raw.trim())
+    if (!m) throw new Error(`SMOKE_SHARD の形式が不正です（"i/n" の形で指定してください）: ${raw}`)
+    const index = Number(m[1])
+    const total = Number(m[2])
+    if (total < 1 || index < 1 || index > total) {
+        throw new Error(`SMOKE_SHARD の範囲が不正です（1 <= i <= n にしてください）: ${raw}`)
+    }
+    return { index, total }
+}
+
 export function fireAll(
     hooks: FireHooks = {},
     shard?: { index: number; total: number },
@@ -1913,7 +1929,8 @@ for (const card of targets) {
     const shoot = (label: string, run: () => void, s: GameState): void => {
         hooks.onFire?.({ card, label }, s, "before")
         run()
-        if (!drain(s)) throw new Error(`選択待ちが解消しない（${label}）`)
+        const onPending = hooks.onPending ? (st: GameState) => hooks.onPending!({ card, label }, st) : undefined
+        if (!drain(s, onPending)) throw new Error(`選択待ちが解消しない（${label}）`)
         hooks.onFire?.({ card, label }, s, "after")
     }
     try {
@@ -3101,12 +3118,13 @@ for (const card of targets) {
                     mb.s.turnPlayer = "p1"
                     mb.s.phase = "attack"
                     const mbBefore = totalCards(mb.s)
+                    const onPending = hooks.onPending ? (st: GameState) => hooks.onPending!({ card, label: `${card.cardId} mustBlockGrant` }, st) : undefined
                     const runMustBlock = () => {
                         handleAction(mb.s, "p1", { type: "attack", instanceId: attacker.instanceId } as never)
-                        drain(mb.s)
+                        drain(mb.s, onPending)
                         handleAction(mb.s, "p2", { type: "pass" } as never)
                         handleAction(mb.s, "p1", { type: "pass" } as never)
-                        drain(mb.s)
+                        drain(mb.s, onPending)
                         handleAction(mb.s, "p2", { type: "takeLife" } as never)
                     }
                     shoot(`${card.cardId} mustBlockGrant`, () => {
@@ -3155,14 +3173,15 @@ for (const card of targets) {
                     if (!blocker) continue
                     blocker.isRested = false
                     const rbBefore = totalCards(rb.s)
+                    const onPending = hooks.onPending ? (st: GameState) => hooks.onPending!({ card, label: `${card.cardId} renjin` }, st) : undefined
                     shoot(`${card.cardId} renjin`, () => withSoulCoreOn(rb.s, rb.selfInst!, () => {
                         handleAction(rb.s, "p1", { type: "attack", instanceId: rb.selfInst!.instanceId } as never)
-                        drain(rb.s)
+                        drain(rb.s, onPending)
                         handleAction(rb.s, "p2", { type: "pass" } as never)
                         handleAction(rb.s, "p1", { type: "pass" } as never)
-                        drain(rb.s)
+                        drain(rb.s, onPending)
                         handleAction(rb.s, "p2", { type: "block", instanceId: blocker.instanceId } as never)
-                        drain(rb.s)
+                        drain(rb.s, onPending)
                     }), rb.s)
                     if (totalCards(rb.s) !== rbBefore) throw new Error(`カードの総数が変わった（連刃盤面 ${rbBefore} → ${totalCards(rb.s)}）`)
                 }

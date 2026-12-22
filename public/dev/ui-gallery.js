@@ -394,6 +394,17 @@ const SCENES = [
       await pressOpt(c.B, "決定"); await pressOpt(c.B, "この支払いで確定"); await sleep(800)
     },
   },
+  {
+    id: "oppPendingChoice", name: "9c 相手の選択待ち（召喚時効果の対象選択中）", turn: "opp",
+    board: () => ({ me: base(), opp: base({ burst: BURST, hand: ["BS16-001", GRIP] }) }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="BS16-001"]')
+      await press(c.B, "召喚")
+      await pressOpt(c.B, "召喚")
+      await waitSel(c.B, "#opp-spirits .card.targetable")
+      await waitSel(c.A, "#targeting-info .choice-ctx-badge.is-opp")
+    },
+  },
   // 相手がマジックを使ってすぐアタックステップへ進む（AI のように速い）。マジックの通知は、場面が進んだら 1.5 秒で閉じる（8秒残らない）
   {
     id: "oppMagicThenAttack", name: "9b 相手のマジックのあとすぐアタックステップへ", turn: "opp",
