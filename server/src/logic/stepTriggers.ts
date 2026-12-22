@@ -4,7 +4,7 @@ import { emitReservedNotice } from "./effectNotice"
 import { levelStillMet } from "./levelRecheck"
 import { noteCoverage } from "../../../shared/coverage"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { markPays } from "./actions/pay"
+import { markPays, unpayablePayReason } from "./actions/pay"
 import type { CardInstance, EffectAction, EffectDef, GameState, Phase, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, getCard, log, opponentOf, resolveInOrder, withWaitingEvent } from "./GameState"
 import { isWaiting, waitingEventFor } from "../../../shared/rules/waiting"
@@ -353,7 +353,7 @@ export function fireStepTriggers(
 // atEndStep＝このターンのエンドステップに解決する記録（BS01-124。発生源が場を離れていても解決する）
 type StepFiring =
     | { kind: "field"; pid: PlayerId; inst: CardInstance; self: CardInstance; effect: Extract<EffectDef, { kind: "step" }> }
-    | { kind: "trashReturn"; pid: PlayerId; cardId: string; step: "end" | "attack"; onceEffectId?: string; matchByName?: true }
+    | { kind: "trashReturn"; pid: PlayerId; cardId: string; step: "end" | "attack"; onceEffectId?: string; matchByName?: true; optional?: true; then?: EffectAction }
     | { kind: "trashSummon"; pid: PlayerId; cardId: string }
     | { kind: "handDrawBonus"; pid: PlayerId; cardId: string }
     | { kind: "opponentAttackStartMagic"; pid: PlayerId; cardId: string }
@@ -409,37 +409,53 @@ function collectTrashReturns(state: GameState, step: "end" | "attack"): TrashRet
         const eff = card.effects.find((x) => x.kind === "trashReturnAtStep" && x.step === step)
         if (eff?.kind !== "trashReturnAtStep") continue
         if (eff.condition !== undefined && !trashReturnConditionMet(state, pid, eff.condition)) continue
+        const extra = {
+            ...(eff.optional ? { optional: true as const } : {}),
+            ...(eff.then !== undefined ? { then: eff.then } : {}),
+        }
         if (eff.oncePerTurnByName === true) {
             if (isOnceNameUsed(state, pid, cardId, eff.id)) continue
             if (nameSeen.has(card.name)) continue
             nameSeen.add(card.name)
-            out.push({ kind: "trashReturn", pid, cardId, step, onceEffectId: eff.id, matchByName: true })
+            out.push({ kind: "trashReturn", pid, cardId, step, onceEffectId: eff.id, matchByName: true, ...extra })
             continue
         }
         const max = eff.maxCount ?? Infinity
         const n = counts.get(cardId) ?? 0
         if (n >= max) continue
         counts.set(cardId, n + 1)
-        out.push({ kind: "trashReturn", pid, cardId, step })
+        out.push({ kind: "trashReturn", pid, cardId, step, ...extra })
     }
     return out
 }
 
-// 戻す効果の発生源は戻すカード自身（sourceCardId）。手札の増加の禁止・通知は returnTrashCardToHand / trashReturnToHandInternal に任せる
-function trashReturnAction(e: TrashReturn): Extract<EffectAction, { type: "trashReturnToHandInternal" }> {
+// 戻す効果の発生源は戻すカード自身（sourceCardId）。手札の増加の禁止・通知は returnTrashCardToHand / trashReturnToHandInternal に任せる。
+// then があるときは「手札に戻すことで then」を pay として解決する（A も B も完全に解決できるときだけ発揮可。BS39-073）
+function trashReturnAction(e: TrashReturn): EffectAction {
+    if (e.then !== undefined) {
+        const card = getCard(e.cardId)
+        return {
+            type: "pay",
+            cost: { type: "moveCards", from: "trash", dest: "hand", count: 1, pick: { name: card.name } },
+            then: e.then,
+        }
+    }
     return {
         type: "trashReturnToHandInternal",
         cardId: e.cardId,
         ...(e.onceEffectId !== undefined ? { onceEffectId: e.onceEffectId } : {}),
         ...(e.matchByName ? { matchByName: true as const } : {}),
+        ...(e.optional ? { ask: true as const } : {}),
     }
 }
 
 function resolveTrashReturn(state: GameState, e: TrashReturn): void {
     const card = getCard(e.cardId)
     noteCoverage(card.effects.find((x) => x.kind === "trashReturnAtStep" && x.step === e.step), "trashReturnAtStep")
+    const action = trashReturnAction(e)
+    if (action.type === "pay" && unpayablePayReason(state, e.pid, action, card, null) !== null) return
     log(state, `${state.players[e.pid].name}の${card.name}の効果が発動した。（${STEP_LABELS[e.step]}）`)
-    resolveAction(state, e.pid, null, trashReturnAction(e), undefined, card.colors, card.type, undefined, undefined, e.cardId)
+    resolveAction(state, e.pid, null, action, undefined, card.colors, card.type, undefined, undefined, e.cardId)
 }
 
 function trashReturnFrame(state: GameState, e: TrashReturn): ResumeFrame {

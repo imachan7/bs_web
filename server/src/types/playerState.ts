@@ -51,6 +51,7 @@ export interface PlayerState {
     // **持ち主の PlayerView にだけ返す**（相手には見せない）。同じカードを二重に見た場合も素直に積む。
     // 見たあとにそのカードが手札から離れても消さない簡略化（何を見たかの記録として残す。BS09-039探偵ペンタン）
     payAssistUsedThisTurn?: string[] // payAssistByExhaust の oncePerTurn を、このターン使った**発生源の instanceId**。ターン終了でリセット
+    lifeGuardTurnTotalUsed?: Record<string, number> // lifeGuard per:"turnTotal" 用。キー＝その lifeGuard を持つ効果の id。ターン終了でリセット（BS39-063）
     noRestWhenBlockingUsedThisTurn?: string[] // 「ターンに1回、ブロックしても疲労しない」（constraint の oncePerTurn）を、このターン使った**発生源の instanceId**。ネクサス1枚につき1回なので、同名を2枚置けば2回使える。ターン終了でリセット（BS07ブリシンガメンの首飾りLv2）
     // ⚠️ **廃止予定・もう読まれない**（2026-08-17）。効果ごとに聞く形（askPayToNegateIfNeeded →
     // payNegateDecide → payNegateDecision）へ移したため、この方針は判定に使われない。
