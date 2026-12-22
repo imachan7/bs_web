@@ -1264,6 +1264,11 @@ export function countEffectCounter(
         const f = b ? findSpiritAny(state, b) : undefined
         return f ? instBaseCost(f.inst) : 0
     }
+    if (counter === "attackerCost") {
+        const a = state.battle?.attackerInstanceId
+        const f = a ? findSpiritAny(state, a) : undefined
+        return f ? instBaseCost(f.inst) : 0
+    }
     if (counter === "lastMoved") return lastMovedCount(state)
     if (counter === "lastDestroyedCount") return lastDestroyedCountOf(state)
     if (counter === "lastDestroyedSymbols") return lastDestroyedSymbolsOf(state)

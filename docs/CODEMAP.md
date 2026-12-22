@@ -1654,6 +1654,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `matchesBurstDestroyed`（fn）：破壊後バーストの破壊メンバー判定（burst.condition と IfCond の両方から使う。BSC24-050-1）。
 - `withBurstDestroyed`（fn）：バースト効果内の if 条件 { burstDestroyed } を宣言記録の members から真偽へ解決する。
 - `withOpenedCostTotal`（fn）：「オープンしたカードのコスト合計」（BS36-047。Q5919）。合計は eventInfo に載せて運び、
+- `withBurstCost`（fn）：発動したバーストのカードのコスト以下（BS38-044-2。F17）。コストは eventInfo.burstCost に載せて運び、
 
 ## server/src/logic/exhaustGate.ts
 

@@ -8,7 +8,7 @@ import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { ownNexusDeployedHandItems } from "./handFreeSummon"
 import { markPays } from "./actions/pay"
 import { matchesPick } from "./actions/revealAction"
-import { withEventCards, withEventSubjectCost, withLifeReducedCount, withOpenedCostTotal } from "./eventCards"
+import { withBurstCost, withEventCards, withEventSubjectCost, withLifeReducedCount, withOpenedCostTotal } from "./eventCards"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
 import type { SummonedFrom } from "../types/cardInstance"
 import { battleBlockerIds } from "../type"
@@ -1370,10 +1370,10 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
 // action に入れるので、確認の中断や後回しのフレームを挟んでも対象が一緒に運ばれる（CLAUDE.md 設計の3原則の3）
 function bindEventAction(
     effect: { action: EffectAction; placedPick?: CardPick },
-    eventInfo: { eventTargetIds?: string[]; vanished?: boolean; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[]; effectOwnerPid?: PlayerId; burstColors?: Color[]; openedCostTotal?: number; keywordTrashedCardIds?: string[] } | undefined,
+    eventInfo: { eventTargetIds?: string[]; vanished?: boolean; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[]; effectOwnerPid?: PlayerId; burstColors?: Color[]; burstCost?: number; openedCostTotal?: number; keywordTrashedCardIds?: string[] } | undefined,
     handGainerPid?: PlayerId,
 ): EffectAction {
-    const bound = withHandGainerPid(withBurstColor(withEffectOwnerPid(
+    const bound = withBurstCost(withHandGainerPid(withBurstColor(withEffectOwnerPid(
         withDestroyedGroupIds(
             withDiscardedCard(
                 withEventSubjectCost(
@@ -1385,7 +1385,7 @@ function bindEventAction(
             eventInfo?.destroyedGroupIds,
         ),
         eventInfo?.effectOwnerPid,
-    ), eventInfo?.burstColors), handGainerPid)
+    ), eventInfo?.burstColors), handGainerPid), eventInfo?.burstCost)
     const action = withOpenedCostTotal(bound, eventInfo?.openedCostTotal)
     const placed = eventInfo?.uTriggerPlacedCardIds
     if (placed !== undefined) return withEventCards(action, placed.filter((id) => matchesPick(id, effect.placedPick ?? {})))

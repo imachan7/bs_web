@@ -380,14 +380,15 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                 filter.minBp = highest
             }
         }
-        // highestCost（F26。BS35-X06-3「最もコストの高い相手のスピリット1体を破壊する」）：候補の扱われている
-        // コスト（合体ブレイヴ・増減・alsoCost 込み）の最大値を cost:{ min, max } へ解決する。
-        // 同値が複数残れば候補全員が一致するので、対話時は対象選択に回る
-        if (filter !== SELF_REQUIRED && action.filter?.highestCost) {
+        // highestCost／lowestCost（「最もコストの高い／低い相手のスピリット1体を破壊する」。BS35-X06-3・BS38-059-1）：
+        // 候補の扱われているコスト（合体ブレイヴ・増減・alsoCost 込み）の最大値・最小値を cost:{ min, max } へ解決する。
+        // 同値が複数残れば候補全員が一致するので、対話時は対象選択に回る（Q19465）
+        if (filter !== SELF_REQUIRED && (action.filter?.highestCost || action.filter?.lowestCost)) {
             const pool = pickEnemyCandidates(state, opp, Infinity, (s) => !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
             if (pool.length > 0) {
-                const highest = pool.reduce((m, s) => Math.max(m, ...instAllCosts(s)), -1)
-                filter.cost = { ...(filter.cost ?? {}), min: highest, max: highest }
+                const costs = pool.flatMap(instAllCosts)
+                const edge = action.filter.highestCost ? Math.max(...costs) : Math.min(...costs)
+                filter.cost = { ...(filter.cost ?? {}), min: edge, max: edge }
             }
         }
         if (filter === SELF_REQUIRED) {

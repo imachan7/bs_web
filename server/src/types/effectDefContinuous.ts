@@ -591,7 +591,7 @@ export type EffectDefContinuous =
           against: "magic" | "bounce" | "destroy" // 自分自身の効果によるバウンス・破壊は対象外
           toDeck?: true // against:"bounce"限定。デッキの上/下に戻す効果も防ぐ（省略時は手札に戻す効果だけ防ぐ）
           sourceTypes?: CardType[] // bounce・destroy：防ぐ相手の効果の種類（省略＝すべて）。ブレイヴ自身の効果は "brave"、【合体時】は "spirit"
-          condition?: { ownCostCountAtLeast: { cost: number; count: number } } | { selfRested: boolean } | { ownHasKeyword: Keyword } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownHandAtMost: number } // selfRested＝発生源自身が疲労状態(true)／回復状態(false)の間だけ防ぐ（BS25-038-1「回復状態のこのスピリットは〜破壊されない」）。ownHasKeyword＝指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（BS28-010）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ防ぐ（ソロパート BSC23-001-2。判定は aura／triggered の同名軸と同じ selfHasSoulCore）。ownHandAtMost＝自分の手札枚数がこれ以下（BS36-053・BS35-059-1）
+          condition?: { ownCostCountAtLeast: { cost: number; count: number } } | { selfRested: boolean } | { ownHasKeyword: Keyword } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownHandAtMost: number } | { ownSpiritMatches: ResolvedTargetFilter } // selfRested＝発生源自身が疲労状態(true)／回復状態(false)の間だけ防ぐ（BS25-038-1「回復状態のこのスピリットは〜破壊されない」）。ownHasKeyword＝指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（BS28-010）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ防ぐ（ソロパート BSC23-001-2。判定は aura／triggered の同名軸と同じ selfHasSoulCore）。ownHandAtMost＝自分の手札枚数がこれ以下（BS36-053・BS35-059-1）。ownSpiritMatches＝絞り込みに合う自分のスピリット/アルティメットがいる間だけ防ぐ（BS38-024-2）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | ({
@@ -1049,6 +1049,7 @@ export type EffectDefContinuous =
           amountPer: number
           counter: EffectCounter
           uniqueByName?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
           id: string
