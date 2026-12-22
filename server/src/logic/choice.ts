@@ -62,6 +62,7 @@ import { useMagicByEffect } from "./magic/effectUse"
 import { resumeBraveDestroy } from "./brave"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
+import { doPlayerSummonAction } from "./playerSummon"
 import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit } from "./GameEngine"
 import { doActivateAbility, revertActivatedUse } from "./activateAbility"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
@@ -361,6 +362,18 @@ function resolveChoiceInner(
             }
         }
         state.battle.designatedBlockerIds = picked
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 召喚条件を疲労で無視する発生源の選択待ち（SD36-005）。action は解決せず、
+    // 答え（選んだ発生源）を操作に載せて、元の召喚操作と同じ経路でやり直す
+    if (pending.summonConditionExhaustPick) {
+        if (instanceId === undefined || !pending.candidates.includes(instanceId)) return "選択できない対象です"
+        const resume = pending.summonConditionExhaustPick.resume
+        state.pendingChoice = null
+        const error = doPlayerSummonAction(state, pending.pid, { ...resume, conditionExhaustSourceId: instanceId })
+        if (error) return error
+        if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
 

@@ -12,12 +12,11 @@ import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { askSurchargePay, payFreeSummonSurcharge, payVoidToll } from "./summonSurcharge"
 import { consumeHandCostDelta, consumeSummonCostSetOnce, consumeSummonPayByNexusExhaust, noteSummonExtraDiscard, summonExtraDiscardPlan } from "./summonCostRules"
-import { doSummonFromTegamoto } from "./tegamotoSummon"
 import { doUseHandAbility } from "./handAbility"
 import { doHandSwapWithField } from "./handSwap"
 import { presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
-import { doTrashSummon } from "./trashSummon"
-import { tryBraveFreeSummon } from "./braveFreeSummon"
+import { askSummonConditionExhaustPick, paySummonConditionIgnoreByExhaust } from "./summonGate"
+import { doPlayerSummonAction } from "./playerSummon"
 import { exSymbolsOfTrashCard, findSokuFreeSummonSource, handAbilityEffectiveCost, isOriginalSummonCost, onSummonMovesReserveSoulCore, selfSetCost, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
 import { summonOppReservePayAmount } from "../../../shared/rules/oppReservePay"
 import { beginMagicUse, finishMagicUseOrDefer } from "./magic/inUse"
@@ -388,15 +387,9 @@ function dispatchAction(
         return "対象の選択待ちです"
     }
     switch (action.type) {
-        case "summon": {
-            if (action.mode?.kind === "resshinsoku") return doResshinsokuSummon(state, pid, action.handIndex)
-            const braveFree = tryBraveFreeSummon(state, pid, action)
-            if (braveFree !== undefined) return braveFree
-            if (action.fromTegamoto) return doSummonFromTegamoto(state, pid, action)
-            return doSummon(state, pid, action.handIndex, action.paySources, action.level, action.substituteInstanceId, action.discardHandIndices, action.braveTargetInstanceId, action.altSummonNexusInstanceIds, action.shinsokuAssistInstanceIds, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.sokuFreeChoice, action.extraDiscardHandIndices, action.payOffInstanceId, undefined, action.cores, action.millDeckCount, undefined, action.oppReserveCores, action.useOptionalCost, action.mode)
-        }
+        case "summon":
         case "summonFromTrash":
-            return doTrashSummon(state, pid, action.trashIndex, action)
+            return doPlayerSummonAction(state, pid, action)
         case "setBurst":
             return doSetBurst(state, pid, action.handIndex)
         case "setNexus":
@@ -647,6 +640,8 @@ export function doSummon(
     oppReserveCores?: number, // kind:"summonPayFromOppReserve"（BS36-016-2）：相手のリザーブの通常コアから召喚コストに充当する個数
     useOptionalCost?: number, // kind:"optionalSummonCost" の任意コスト変更を使って召喚するときの指定コスト値
     modeArg?: SummonMode, // 召喚の方式（省略時は normal。#1756）
+    conditionExhaustSourceId?: string, // 召喚条件を疲労で無視する発生源の選択の答え（候補2つ以上のときだけ聞く。SD36-005）
+    resumeAction?: Extract<GameAction, { type: "summon" }>, // プレイヤー操作そのもの。発生源を選ばせる選択待ちの resume にそのまま入れる（内部の呼び出しでは渡さず、候補が複数でも自動で選ぶ）
 ): string | null {
     const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg)
     if (error) return error
@@ -655,6 +650,14 @@ export function doSummon(
     const cardId = player.hand[handIndex]
     if (cardId === undefined) return "手札にカードがありません"
     const card = getCard(cardId)
+    // SD36-005：疲労で無視できる発生源が2つ以上あるときはどれを疲労させるか選ばせる
+    // （宣言時点で聞き、答えを持ってこの操作をやり直す。入れ替え召喚は疲労の支払いが無いので聞かない）
+    if (resumeAction !== undefined && substituteInstanceId === undefined) {
+        const asked = askSummonConditionExhaustPick(state, pid, card, fromTegamoto === true ? "tegamoto" : "hand", resumeAction)
+        if (asked) return null
+    }
+    // 召喚条件を疲労で無視する候補は宣言時点で掴み、成立直前に疲労させる
+    const payConditionExhaust = paySummonConditionIgnoreByExhaust(state, pid, card, fromTegamoto === true ? "tegamoto" : "hand", conditionExhaustSourceId)
     // プレイヤー自身の召喚操作は、合体先を選ぶ／選ばないを画面で決めてから送られてくる
     if (card.type === "brave") noteBraveHostChoice(pid, cardId)
 
@@ -845,6 +848,7 @@ export function doSummon(
 
     // フラッシュでの手札からの召喚：【神速】は "soku"、【ソウル神速】は "soulSoku"（Q16766：【神速】として扱わない）
     const summonedBy = isSoulSoku ? "soulSoku" : isSoku ? "soku" : altSummonNexusInstanceIds !== undefined || sokuFreeChoice === true || isFlashFreeSummon(state, pid, cardId, flashZone) ? "freeEffect" : "summon"
+    payConditionExhaust()
     const inst = createSummoned(state, pid, cardId, maintain, fromTegamoto ? "tegamoto" : "hand", summonedBy, undefined, summonedBy === "summon" ? undefined : pid)
     const flashNote = isSoulSoku ? "【ソウル神速】で" : isSoku ? "【神速】で" : ""
     const soulWaiverNote = placeSoulCoreFromReserve === true && maintain === 1 && card.levels.some((l) => l.soulCoreRequired === true) ? "《真界放》で" : ""
@@ -932,7 +936,7 @@ export type ResshinsokuInfo = { handIndex: number; cardId: string; remaining: nu
 // 【烈神速】：トラッシュのコアをすべて自分のフィールド/リザーブに好きに置いてから、
 // 通常の召喚と同じ手順で手札から召喚する（Q19299。2026-12-05 ユーザー確定）。
 // 置き先に召喚するカード自身は含まない。置き先は1個ずつ選ばせる（INTERRUPTION_POINTS.md パターンA）
-function doResshinsokuSummon(state: GameState, pid: PlayerId, handIndex: number): string | null {
+export function doResshinsokuSummon(state: GameState, pid: PlayerId, handIndex: number): string | null {
     const error = validateResshinsokuSummon(state, pid, handIndex)
     if (error) return error
     const player = state.players[pid]
