@@ -88,6 +88,7 @@ export const FIELD_EVENTS = [
     "ownBurstActivated", // 自分のバーストの解決がすべて終わった後。eventInfo.burstCost に発動したカードのコストを載せる
     "opponentBurstActivated", // 相手のバーストの解決がすべて終わった後（ownBurstActivated の鏡。バーストを発動した側の相手のフィールドへ発火。eventInfo.burstCost に発動したカードのコストを載せる。BS24-095）
     "ownKeywordActivated",
+    "anyFuuin", // 自分か相手の《封印》で[ソウルコア]がライフに置かれた後、両者のバースト判定へ渡す（PX16-01〜06。発火は keywords/fuuin.ts）
     "ownKeywordResolved", // 自分の【フレンド】【増食】のエントリの解決が終わったとき（残りの行き先まで済んだ後。1回目の「オープンできる」を断ったときは起こさない。#1567）。keywordActivatedFilter でキーワードを絞り、summonedOnly で「召喚したとき」だけに絞る。オープンした札・トラッシュに置かれた札は eventInfo で運ぶ。**self には発揮したスピリットが渡る**ので「このスピリットの【フレンド】で」は selfOnly で書く。その解決の途中で場に出た個体は発生源にならない（Q5952）
     "ownBunshinPlaced", // 自分の【分身】で分身スピリットが場に置かれたとき（召喚ではないので ownSpiritSummoned は起きない。Q789）。**self には置かれた分身スピリットが渡る**。BS23-019
     "opponentSpiritCoresToReserve", // 自分の効果（sourceTypes で種別を指定。省略時はスピリット/ブレイヴ）で、相手のスピリットのコアがリザーブに置かれたとき。**self にはコアを取られたスピリットが渡る**。取られた体ごとに発火する（BS22-058）
@@ -114,6 +115,7 @@ export const BURST_EVENTS = [
     "opponentEffectSummoned", // 【相手の効果によってスピリット/ブレイヴが召喚された後】
     "anySpiritAttacked", // 【相手のスピリット/アルティメットのアタック後】（subjectSide で絞る）
     "opponentHandAdded", // 【相手の効果によって相手の手札が増えた後】
+    "anyFuuin", // 【自分か相手の《封印》後】封印した側がどちらでも発動できる（PX16-01〜06）
 ] as const
 export type BurstEvent = (typeof BURST_EVENTS)[number]
 

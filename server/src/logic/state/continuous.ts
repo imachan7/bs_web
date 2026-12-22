@@ -111,6 +111,7 @@ function applyTimedCopies(state: GameState): void {
             delete inst.timedCostSetTo
             inst.tempAlsoCosts = []
             delete inst.timedSymbolsOverride
+            delete inst.timedUltimateSymbolCount
             delete inst.timedSymbolLoss
             delete inst.timedEffectsDisabled
             delete inst.timedEffectsDisabledExceptContinuous
@@ -1541,7 +1542,13 @@ function applyTimedSymbolSets(state: GameState): void {
                         continuousEffectReaches(state, pid, inst, { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors, ...(r.sourceInstanceId !== undefined ? { instanceId: r.sourceInstanceId } : {}), ...(r.sourceCardId !== undefined ? { cardId: r.sourceCardId } : {}) })
             if (!matched) continue
             for (const c of sets) {
-                inst.timedSymbolsOverride = c.count === 0 ? [] : new Array<Color>(c.count).fill(c.color ?? onlyColors(getCard(inst.cardId).symbol)[0]!)
+                if (c.scope === "ultimate") {
+                    // 究極シンボルだけ固定し他の色は残す（SJ16-13）。全体固定より後に掛かれば究極分だけ上書きする
+                    inst.timedUltimateSymbolCount = c.count
+                } else {
+                    inst.timedSymbolsOverride = c.count === 0 ? [] : new Array<Color>(c.count).fill(c.color ?? onlyColors(getCard(inst.cardId).symbol)[0]!)
+                    delete inst.timedUltimateSymbolCount
+                }
             }
         }
     }
