@@ -972,7 +972,9 @@ export function costSetOverride(
     origin?: "deck" | "trash" | "tegamoto", // デッキ（オープン中を含む）から出すときだけ "deck"（F2。BS30-005-1）、トラッシュから出すときだけ "trash"（F6）、手元から出すときだけ "tegamoto"（BSC29-027-1）。origin が出どころの正で、fromHand より優先する
 ): number | undefined {
     let result: number | undefined
-    const zone = origin ?? (fromHand ? "hand" : "other")
+    // 手元のカードは手札と同様に使うので（CONFIRMED_RULES 188行）、「手札にある」と書かれた置換も今までどおり fromHand で見る。
+    // 「手元にある」と書かれた分（zones に "tegamoto"。BSC29-027-1）は最後に足す
+    const zone = origin === "deck" || origin === "trash" ? origin : fromHand ? "hand" : "other"
     // BS10-059：手札にあるこのスピリットカード自身の効果（scope:"self"）。effectSourcesでは拾えないため
     // cardData.effects を直接見る（hasTrashSymbolReductionと同じ形）
     for (const effect of cardData.effects) {
@@ -1045,8 +1047,11 @@ export function costSetOverride(
     }
     // 手札／トラッシュから出すときは、その場所にある間の置換も総コスト決定に合流する
     // （置換後の値からさらに軽減できる既存の順序のまま）
-    if (zone === "hand" || zone === "trash" || zone === "tegamoto") {
-        const asZone = zoneCardCostAs(board, pid, cardData, zone)
+    const readZones: ("hand" | "trash" | "tegamoto")[] = []
+    if (zone === "hand" || zone === "trash") readZones.push(zone)
+    if (origin === "tegamoto") readZones.push("tegamoto")
+    for (const z of readZones) {
+        const asZone = zoneCardCostAs(board, pid, cardData, z)
         if (asZone !== undefined && (result === undefined || asZone < result)) result = asZone
     }
     return result
