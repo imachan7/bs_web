@@ -18,6 +18,7 @@ import { summonOppReservePayAmount, validateSummonOppReserve } from "../../../sh
 import { summonExtraDiscardPlan } from "./summonCostRules"
 import { normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance } from "./soulCore"
 import { activatedConditionDenial } from "../../../shared/rules/activatedCondition"
+import { setBurstDenial } from "../../../shared/rules/setBurst"
 import {
     committedSummonReserve,
     coresForLevel,
@@ -492,20 +493,9 @@ export function validateSummon(
     // 以前は犠牲なしで出せてしまっていた）。召喚するレベル（省略時Lv1）で持つ【転召】について判定する
     const tensho = zoneSpiritEffectsDisabled(state, cardId) ? null : tenshoSpecOf(card, level ?? 1)
     if (tensho) {
+        const tenshoErr = tenshoCandidateDenial(state, pid, card, level ?? 1)
+        if (tenshoErr) return tenshoErr
         const candidates = tenshoCandidates(state, pid, tensho.minCost, undefined, tensho.familyFilter)
-        if (candidates.length === 0) {
-            const locked = state.players[pid].field.spirits.find((s) => coreRemovalAllowed(state, { ownerPid: pid, target: s, amount: s.cores, cause: "tensho", actorPid: pid }) < s.cores)
-            if (locked) {
-                return `【転召】の対象がいません（${getCard(locked.cardId).name}はコアを取り除けないため対象にできません）`
-            }
-            if (tensho.familyFilter) {
-                const families = [tensho.familyFilter].flat().join("/")
-                return `【転召】でコアを置く、系統：「${families}」を持つ自分のスピリットがいません`
-            }
-            return tensho.minCost > 0
-                ? `【転召】でコアを置く、コスト${tensho.minCost}以上の自分のスピリットがいません`
-                : "【転召】でコアを置く自分のスピリットがいません"
-        }
         // **支払いで消えるスピリットは、支払い後には場にいない**（2026-08-21 利用者報告）。
         // 【転召】は召喚コストの支払い**後**に解決するので、フィールドのコアを支払い元にして
         // 候補が維持コアを割ると、対象がいないまま召喚が成立してしまっていた
@@ -564,6 +554,25 @@ export function validateSummon(
         if (reserveAfterDestroy - Math.max(0, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
     }
     return null
+}
+
+// 【転召】でコアを置ける自分のスピリットがいるか（validateSummon と viewFor の handUseDenials が共用）
+export function tenshoCandidateDenial(state: GameState, pid: PlayerId, card: CardData, level = 1): string | null {
+    const tensho = zoneSpiritEffectsDisabled(state, card.cardId) ? null : tenshoSpecOf(card, level)
+    if (!tensho) return null
+    const candidates = tenshoCandidates(state, pid, tensho.minCost, undefined, tensho.familyFilter)
+    if (candidates.length > 0) return null
+    const locked = state.players[pid].field.spirits.find((s) => coreRemovalAllowed(state, { ownerPid: pid, target: s, amount: s.cores, cause: "tensho", actorPid: pid }) < s.cores)
+    if (locked) {
+        return `【転召】の対象がいません（${getCard(locked.cardId).name}はコアを取り除けないため対象にできません）`
+    }
+    if (tensho.familyFilter) {
+        const families = [tensho.familyFilter].flat().join("/")
+        return `【転召】でコアを置く、系統：「${families}」を持つ自分のスピリットがいません`
+    }
+    return tensho.minCost > 0
+        ? `【転召】でコアを置く、コスト${tensho.minCost}以上の自分のスピリットがいません`
+        : "【転召】でコアを置く自分のスピリットがいません"
 }
 
 // 【烈神速】：お互いのアタックステップのフラッシュで、トラッシュのコア5個以上を自分のフィールド/リザーブに置くことで
@@ -687,21 +696,7 @@ export function validateSetNexus(
 // 体験が悪いので拒否に簡略化する。2026-09-11 ユーザー確認）。setBurstFromHand（効果によるセット）は
 // この検証を経由しない別経路のため、ターン1回制限を受けない
 export function validateSetBurst(state: GameState, pid: PlayerId, handIndex: number): string | null {
-    const timing = checkMainTiming(state, pid)
-    if (timing) return timing
-    const player = state.players[pid]
-    if (player.burstSetThisTurn) return "バーストのセットはターンに1回までです"
-    const cardId = player.hand[handIndex]
-    if (cardId === undefined) return "手札にカードがありません"
-    if (!getCard(cardId).effects.some((e) => e.kind === "burst")) return "バースト効果を持たないカードです"
-    const onlyByBurst = onlyUsableDenial(state, pid, cardId)
-    if (onlyByBurst) return onlyByBurst
-    // 相手はリザーブのコアを指定数トラッシュへ置かなければセットできない（足りなければ手札に残る）
-    const required = burstSetCoresRequired(state, pid)
-    if (required > 0 && player.reserve < required) {
-        return `相手の効果により、バーストのセットにはリザーブのコアが${required}個必要です`
-    }
-    return null
+    return setBurstDenial(state, pid, handIndex)
 }
 
 // ネクサスの配置コストをデッキ破棄で支払う枚数を決める。
@@ -916,6 +911,49 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
     return null
 }
 
+// マジック使用の「コア支払い以外」の可否判定（validateCastMagic と viewFor の handUseDenials が共用）
+export function castMagicNonPaymentDenial(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash", fromTegamoto = false, paySources?: PaySource[], paidWithSoulCore?: boolean): string | null {
+    const restricted = magicUseRestriction(state, pid, card, useTiming, paySources, !fromTegamoto)
+    if (restricted) return restricted
+    const allMagicEffects = magicEffectsOf(card, state, pid)
+    const useEntries = allMagicEffects.filter((e) => e.timing === useTiming)
+    if (state.phase === "main" && card.effects.some((e) => e.kind === "castRestriction" && e.notInMainStep)) {
+        return "このカードはメインステップでは使用できない"
+    }
+    const windowDenial = magicUseWindowDenial(state, pid, card.cardId, useTiming)
+    if (windowDenial) return windowDenial
+    if (state.battle) {
+        const flashError = validateHandFlash(state, pid, fromTegamoto ? undefined : "magic", !fromTegamoto)
+        if (flashError) return flashError
+        if (!card.flash && !allMagicEffects.some((e) => e.timing === "flash")) return "このマジックはフラッシュタイミングで使用できません"
+        // 「ブロック宣言後のフラッシュで使えない」。ブロックされているかは blockerInstanceId で見る
+        // （ブロックしない＝takeLife はその場でライフ処理まで進むので、ここに来る窓が無い）
+        if (
+            state.battle.blockerInstanceId !== null &&
+            allMagicEffects.some((e) => e.timing === "flash" && e.afterBlockForbidden)
+        ) {
+            return "このマジックはブロック宣言後のフラッシュタイミングでは使用できません"
+        }
+    } else {
+        const timing = checkMainTiming(state, pid)
+        if (timing) return timing
+        if (useEntries.length > 0 && useEntries.every((e) => e.mainForbidden)) {
+            return "このマジックはメインステップでは使用できません"
+        }
+        // メインステップからフラッシュ効果を使うことを禁止する
+        if (
+            useTiming === "flash" &&
+            (hasMagicRestriction(state, pid, "noFlashAll", !fromTegamoto) || hasMagicRestriction(state, pid, "noFlashOpponent", !fromTegamoto))
+        ) {
+            return "このターン、マジックカードのフラッシュ効果を使用できません"
+        }
+    }
+    if (magicTargetMissing(state, pid, card, useTiming, paidWithSoulCore)) return "効果の対象がいないため、このマジックは使用できません"
+    // 「〜することで」を払えない・後半を解決できないなら使用できない（COST_MODEL §1）。使うタイミングの効果がすべてそうなるときだけ拒否する
+    const payFailures = useEntries.map((e) => (e.kind === "magic" && e.action.type === "pay" ? unpayablePayReason(state, pid, e.action, card) : null))
+    if (payFailures.length > 0 && payFailures.every((f) => f !== null)) return `${payFailures[0]}ため、このマジックは使用できません`
+    return null
+}
 
 export function validateCastMagic(
     state: GameState,
@@ -972,47 +1010,11 @@ export function validateCastMagic(
         const tegOpt = tegamotoUsageOptions(state, pid, handIndex).find((o) => o.kind === "magic" && o.timing === useTiming)
         if (tegOpt?.denial !== undefined && tegOpt.denial !== null) return tegOpt.denial
     }
-    const restricted = magicUseRestriction(state, pid, card, useTiming, paySources, !fromTegamoto)
-    if (restricted) return restricted
     const allMagicEffects = magicEffectsOf(card, state, pid)
     const useEntries = allMagicEffects.filter((e) => e.timing === useTiming)
-    if (state.phase === "main" && card.effects.some((e) => e.kind === "castRestriction" && e.notInMainStep)) {
-        return "このカードはメインステップでは使用できない"
-    }
-    const windowDenial = magicUseWindowDenial(state, pid, cardId, useTiming)
-    if (windowDenial) return windowDenial
-    if (state.battle) {
-        const flashError = validateHandFlash(state, pid, fromTegamoto ? undefined : "magic", !fromTegamoto)
-        if (flashError) return flashError
-        if (!card.flash && !allMagicEffects.some((e) => e.timing === "flash")) return "このマジックはフラッシュタイミングで使用できません"
-        // 「ブロック宣言後のフラッシュで使えない」。ブロックされているかは blockerInstanceId で見る
-        // （ブロックしない＝takeLife はその場でライフ処理まで進むので、ここに来る窓が無い）
-        if (
-            state.battle.blockerInstanceId !== null &&
-            allMagicEffects.some((e) => e.timing === "flash" && e.afterBlockForbidden)
-        ) {
-            return "このマジックはブロック宣言後のフラッシュタイミングでは使用できません"
-        }
-    } else {
-        const timing = checkMainTiming(state, pid)
-        if (timing) return timing
-        if (useEntries.length > 0 && useEntries.every((e) => e.mainForbidden)) {
-            return "このマジックはメインステップでは使用できません"
-        }
-        // メインステップからフラッシュ効果を使うことを禁止する
-        if (
-            useTiming === "flash" &&
-            (hasMagicRestriction(state, pid, "noFlashAll", !fromTegamoto) || hasMagicRestriction(state, pid, "noFlashOpponent", !fromTegamoto))
-        ) {
-            return "このターン、マジックカードのフラッシュ効果を使用できません"
-        }
-    }
-
     const paidWithSoulCore = useSoulCoreOnly === true || paySoulCoreFromReserve === true || (paySources ?? []).some((src) => src.includeSoulCore === true)
-    if (magicTargetMissing(state, pid, card, useTiming, paidWithSoulCore)) return "効果の対象がいないため、このマジックは使用できません"
-    // 「〜することで」を払えない・後半を解決できないなら使用できない（COST_MODEL §1）。使うタイミングの効果がすべてそうなるときだけ拒否する
-    const payFailures = useEntries.map((e) => (e.kind === "magic" && e.action.type === "pay" ? unpayablePayReason(state, pid, e.action, card) : null))
-    if (payFailures.length > 0 && payFailures.every((f) => f !== null)) return `${payFailures[0]}ため、このマジックは使用できません`
+    const nonPayErr = castMagicNonPaymentDenial(state, pid, card, useTiming, fromTegamoto === true, paySources, paidWithSoulCore)
+    if (nonPayErr) return nonPayErr
 
     // 《継召》のEXシンボル除外軽減（validateSummon と同じ検証）：候補はトラッシュのEXシンボル持ちカードに限り、
     let exReductionSymbols: Color[] = []

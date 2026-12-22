@@ -1,10 +1,10 @@
 // 対戦中のクリック操作：手札・スピリットを押したときの召喚・アタック・選択の応答
 import type { CardData, GameAction, GameView, PaySource } from "../../../server/src/type"
 import { battlers, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
-import { handUsageOptions, tegamotoUsageOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
+import { handUsageOptions, handUseDenialReason, tegamotoUsageOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
 import type { SummonMode } from "../../../shared/rules/summonModes"
 import { magicUseTiming } from "../../../shared/magicTiming"
-import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter } from "../renderer"
+import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter, showToast } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { summonPreludeSpecs, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds } from "./paying"
@@ -663,6 +663,11 @@ export function proceedHandSummon(handIndex: number, card: CardData, useOptional
     }
 }
 
+function notifyDenial(zone: "hand" | "tegamoto", index: number): void {
+    const reason = view ? handUseDenialReason(view, zone, index) : null
+    if (reason !== null) showToast(reason)
+}
+
 export function onHandClick(handIndex: number): void {
     if (!view) return
     // 選択待ち中は通常の手札操作（召喚等）をすべて抑止する。自分宛のkind:"card"・cardZone:"hand"
@@ -687,11 +692,13 @@ export function onHandClick(handIndex: number): void {
     const inFlash = !!view.battle && view.isFlashTiming && view.priorityPlayer === view.you
     const options = handUsageOptions(view, view.you, handIndex, {
         fieldCores: payableFieldCores(view, cardId),
-        summonConditionUnmet: view.summonConditionUnmet?.includes(cardId) === true,
         pendingChoice: !!view.pendingChoice,
     })
     const available = options.filter((o) => o.usable || o.usableField)
-    if (available.length === 0) return
+    if (available.length === 0) {
+        notifyDenial("hand", handIndex)
+        return
+    }
 
     // 使える項目が2つ以上（メイン＋フラッシュ、召喚＋アクセル等）なら既存の確認欄で選ばせる。
     // 1つだけならそのまま進む（マジック単独のみ従来の確認欄を挟む）
@@ -727,7 +734,10 @@ export function onTegamotoClick(tegamotoIndex: number): void {
         pendingChoice: !!view.pendingChoice,
     })
     const available = options.filter((o) => o.usable || o.usableField)
-    if (available.length === 0) return
+    if (available.length === 0) {
+        notifyDenial("tegamoto", tegamotoIndex)
+        return
+    }
     if (available.length >= 2) {
         ui.magicTiming = null
         ui.targeting = null

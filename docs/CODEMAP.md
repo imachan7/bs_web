@@ -458,6 +458,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `HandUsageOption`（型）
 - `HandUsageContext`（型）
+- `HandUseDenialOp`（型）
+- `handUseDenialKey`（fn）：viewFor（server/src/logic/handUseDenials.ts）と handUsageOptions が共用するキー
+- `handUseDenialReason`（fn）：どの使い方もできないカードを押したときに出す理由（最初の1つ）。コア不足は画面の別の表示が受け持つ
 - `handUsageOptions`（fn）：手札のカードで今できる使い方の一覧を返す（光り・押したときの選択・スマホの欄で共有）
 - `tegamotoUsageOptions`（fn）：手元のカードで今できる使い方の一覧を返す（手元パネルの光り・クリック選択・サーバー受付で共有）。
 
@@ -705,6 +708,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `continuousEffectReaches`（fn）：相手の継続効果（相手に与える制約・常時のBP増減・期間つきの範囲効果・指定アタック）が、この個体に届くか。
 - `hasFullEffectImmunity`（fn）
 - `hasNexusEffectImmunity`（fn）：お互いのネクサスすべてが、発生源の持ち主から見た相手の against 種別効果（バースト除く）を受けないか（BSC22-X04-2・Q11778・Q11779）
+
+## shared/rules/setBurst.ts
+
+- `setBurstDenial`（fn）
 
 ## shared/rules/soulCore.ts
 
@@ -1217,6 +1224,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `checkMainTiming`（fn）
 - `validatePaySources`（fn）：コスト支払いの妥当性検証。paySources 未指定・空ならリザーブのみで cost を賄えるか見る。
 - `validateSummon`（fn）
+- `tenshoCandidateDenial`（fn）：【転召】でコアを置ける自分のスピリットがいるか（validateSummon と viewFor の handUseDenials が共用）
 - `validateResshinsokuSummon`（fn）：【烈神速】：お互いのアタックステップのフラッシュで、トラッシュのコア5個以上を自分のフィールド/リザーブに置くことで
 - `validateSwapSoulCore`（fn）
 - `validateSummonCores`（fn）：召喚／配置のレベル指定を検証する（未指定＝Lv1は常に有効）。
@@ -1228,6 +1236,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `validateHandFlash`（fn）：バトル中に手札のカードを使うときの共通検証（フラッシュマジック・神速召喚・kind:"handActivated" の3者で共有。BS15_PLAN.md §7.2）。
 - `validateUseHandAbility`（fn）：手札から使う効果（kind:"handActivated"）の検証。タイミング判定は shared/magicTiming.ts の handAbilityTimingError …
 - `magicUseRestriction`（fn）：マジックの「使用」の制限（タイミング以外）。手札・手元からの使用と、効果による使用（magic/effectUse.ts）が共有する。
+- `castMagicNonPaymentDenial`（fn）：マジック使用の「コア支払い以外」の可否判定（validateCastMagic と viewFor の handUseDenials が共用）
 - `validateCastMagic`（fn）
 - `validateCombineBrave`（fn）：メインステップの任意合体（docs/design/BRAVE.md §6.4）。
 - `validateExchangeBrave`（fn）：メインステップの交換（§6.4.1）
@@ -1825,6 +1834,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `doHandSwapWithField`（fn）
 - `handSwapWithFieldInternalHandler`（const）
+
+## server/src/logic/handUseDenials.ts
+
+- `computeHandUseDenials`（fn）
 
 ## server/src/logic/ifCond.ts
 
