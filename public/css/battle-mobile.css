@@ -377,14 +377,12 @@
         gap: 1px;
         font-size: 8.5px;
     }
-    .spirit-zone .card[data-side="opp"]:not(.rested) > .brave-stack-badge,
-    .spirit-zone .card[data-side="opp"]:not(.has-art):not(.rested) > .brave-stack-badge { transform: rotate(180deg); }
+    .spirit-zone .card[data-side="opp"]:not(.rested) > .brave-stack-badge { transform: rotate(180deg); }
     .spirit-zone .card.rested:not([data-side="opp"]):not(.heavy-rested) > .brave-stack-badge { transform: rotate(-90deg); }
     .spirit-zone .card[data-side="opp"].rested:not(.heavy-rested) > .brave-stack-badge { transform: rotate(90deg); }
     .spirit-zone .card.rested.heavy-rested:not([data-side="opp"]) > .brave-stack-badge { transform: rotate(180deg); }
     .spirit-zone .brave-stack-badge .brave-stack-dots { gap: 1px; }
     .spirit-zone .brave-stack-badge .brave-color-dot { width: 3.5px; height: 3.5px; border-width: 0.5px; }
-    .spirit-zone .card.has-brave-stack:not(.has-art) .name { margin-top: 11px; }
     .spirit-zone .symbols.symbols-compact { bottom: -4px; right: -4px; padding: 0 2px; font-size: 9px; gap: 1px; }
     .spirit-zone .symbols.symbols-compact .sym-icon { width: 10px; height: 10px; }
     .spirit-zone .card.has-art.has-multi-symbols > .card-overlay { padding-bottom: 11px; }
@@ -406,7 +404,6 @@
     #hand { scrollbar-width: none; flex-wrap: nowrap; overflow-x: auto; padding-top: 0; min-width: 0; gap: 4px; align-items: flex-start; }
     #hand .card { flex: 0 0 auto; width: var(--hand-w); height: auto; aspect-ratio: 675 / 985; padding: 2px; font-size: 8px; }
     #hand .card .name { margin: 0; font-size: 8px; }
-    #hand .card:not(.has-art) .stats { display: none; }
     #hand .hand-ability-badge, #hand .burst-set-badge.disabled { display: none; }
     /* 場のコアも使えば出せるカードは、下端に「盤面コア」の帯を出す。点線の枠だけでは、リザーブで出せるカードと見分けがつかなかった（2026-11-25 ユーザー指摘）。
        上端はコストの丸と重なる。「必要」まで入れると 42〜47px の手札に収まらないので削った。バーストの帯があるときはその上に積む */
@@ -765,7 +762,6 @@
     .spirit-zone .brave-stack-badge .brave-stack-dots,
     .spirit-zone .brave-stack-badge .brave-stack-label { display: none; }
     .spirit-zone .brave-stack-badge { font-size: 8px; padding: 0 3px; }
-    .spirit-zone .card.has-brave-stack:not(.has-art) .name { margin-top: 9px; }
     .spirit-zone .card.has-art.has-multi-symbols > .card-overlay { padding-bottom: 11px; }
     .spirit-zone .card[data-side="opp"].has-art.has-multi-symbols > .card-overlay { padding-bottom: 2px; padding-top: 11px; }
 }
@@ -781,7 +777,6 @@
     #opponent-area .spirit-zone .card.has-brave:not(.rested) { margin-right: 0; margin-left: calc(var(--sp-w) + 5px); }
     #opponent-area .spirit-zone .card.has-brave.has-brave-left:not(.rested) { margin-left: 0; margin-right: calc(var(--sp-w) + 5px); }
     .spirit-zone .brave-stack-badge { font-size: 7.5px; padding: 0 2px; }
-    .spirit-zone .card.has-brave-stack:not(.has-art) .name { margin-top: 8px; }
     .spirit-zone .symbols.symbols-compact { bottom: -4px; right: -4px; font-size: 8px; padding: 0 2px; }
     .spirit-zone .symbols.symbols-compact .sym-icon { width: 9px; height: 9px; }
     .spirit-zone .card.has-art.has-multi-symbols > .card-overlay { top: 15%; padding-bottom: 12px; }

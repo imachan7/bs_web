@@ -109,6 +109,18 @@
         pointer-events: none;
     }
     .tile:global(.has-art) > :global(.card-art) { opacity: 1; }
+    /* 絵が無い・読み込みに失敗したときの板（配置は画像ありと同じ。2026-12-22 利用者決定） */
+    .tile > :global(.card-art-plate) {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        box-sizing: border-box; padding: 18% 6px 40%;
+        display: flex; align-items: flex-start; justify-content: center;
+        text-align: center; font-size: 11px; font-weight: 700; line-height: 1.3;
+        background: linear-gradient(160deg,
+            color-mix(in srgb, var(--c-main) 38%, #1b1e28),
+            color-mix(in srgb, var(--c-sub) 24%, #14161e) 58%,
+            #101218);
+        pointer-events: none; overflow: hidden;
+    }
     /* attachCardArt は絵をタイルの最後に足すので、何もしないとバッジと − ＋ が絵の下に隠れる */
     .note, .limited, .count, .ctl, .pinmark, .favpos { z-index: 1; }
     .favpos { position: absolute; top: 28px; left: 3px; }
