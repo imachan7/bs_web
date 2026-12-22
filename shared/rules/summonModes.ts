@@ -8,21 +8,9 @@ import { checkMainTimingError } from "../magicTiming"
 import { ownHandKeyword, zoneSpiritEffectsDisabled } from "./constraints"
 import { flashHandSummonKind } from "./flashSummon"
 import { activeFlashSummonFromHand, flashSummonFromHandConditionMet } from "./keywordState"
+import type { SummonMode, SummonModeDef } from "./summonMode"
 
-export type SummonMode =
-    | { kind: "normal" }
-    | { kind: "soku" } // 【神速】。メインではリザーブだけで払うときだけ（Q5396）
-    | { kind: "soulSoku" } // 【ソウル神速】。フラッシュのみ、[ソウルコア]1個＋余分
-    | { kind: "flashSummon"; effectId: string } // flashSummonFromHand（【神速封印】等）
-    | { kind: "resshinsoku" } // 【烈神速】。トラッシュのコア5個以上を置く
-
-export type SummonModePayment = "normal" | "reserveOnly" | "soulCoreReserve" | "trashCores"
-
-export interface SummonModeDef {
-    mode: SummonMode
-    label: string
-    payment: SummonModePayment
-}
+export type { SummonMode, SummonModeDef, SummonModePayment } from "./summonMode"
 
 function flashSummonLabel(cardId: string): string {
     const heading = /【([^】]+)】/.exec(card(cardId).effect)?.[1]

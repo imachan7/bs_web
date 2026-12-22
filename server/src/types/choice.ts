@@ -591,7 +591,7 @@ export interface PendingChoice {
         // 「【神速】でコストを支払わずに召喚できる」（kind:"sokuFreeSummon"）の使用時確認。
         // **action は解決しない**（答えを持って doSummon をやり直す。magicFreeChoice と同じ形）
         handIndex: number
-        mode?: import("../../../shared/rules/summonModes").SummonMode
+        mode?: import("../../../shared/rules/summonMode").SummonMode
         fromTegamoto?: true // 手元のカードの召喚：handIndex は手元の添字。答えが来るまでカードは手元に置いたまま
         level?: number
         cores?: number

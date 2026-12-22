@@ -687,11 +687,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonLv1Lock`（fn）：「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）が
 - `summonMinCores`（fn）：これから場に出すカード（召喚・配置・入れ替え・【不死】・トークンなど）の置くコアの最小。
 
-## shared/rules/summonModes.ts
+## shared/rules/summonMode.ts
 
-- `SummonMode`（型）
+- `SummonMode`（型）：召喚の方式の型だけ（#1756）。一覧と判定は summonModes.ts。
 - `SummonModePayment`（型）
 - `SummonModeDef`（型）
+
+## shared/rules/summonModes.ts
+
 - `summonModesFor`（fn）：いまこのカードで使える召喚の方式（タイミングと持ち物だけを見る。払えるかは呼び出し側）
 - `summonModeAvailable`（fn）
 
