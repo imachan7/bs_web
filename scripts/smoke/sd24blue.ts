@@ -36,7 +36,15 @@ export const nm = (...ids: string[]): string => ids.map((c) => getCard(c).name).
 export function ans(t: ScenarioCtx, action: GameAction | (() => GameAction)): void {
     const pc = t.state.pendingChoice
     if (!pc) return
-    t.act(pc.pid === t.me ? "me" : "opp", typeof action === "function" ? action() : action)
+    const a = typeof action === "function" ? action() : action
+    if (pc.orderPick && a.type === "resolveChoice" && a.order === undefined) {
+        // 順番選択（#1784）は1枚ずつでなく order で1回に全部返す。指した1枚を先頭に、残りは今の順
+        const keys = pc.orderPick.keys
+        const first = a.instanceId !== undefined && keys.includes(a.instanceId) ? a.instanceId : a.cardIndex !== undefined && keys.includes(String(a.cardIndex)) ? String(a.cardIndex) : undefined
+        t.act(pc.pid === t.me ? "me" : "opp", { type: "resolveChoice", order: first === undefined ? [...keys] : [first, ...keys.filter((k) => k !== first)] })
+        return
+    }
+    t.act(pc.pid === t.me ? "me" : "opp", a)
 }
 
 // 場面の途中で現れた個体（setNexus・召喚など）の instanceId を、カード名で引く（自分の場から）

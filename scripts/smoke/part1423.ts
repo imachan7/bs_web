@@ -333,7 +333,10 @@ console.log("=== 4. BS33-X04: 戦国六武将センリュウカク（ソウル�
     assert(sdOpt !== undefined, "ソウルドライブの選択肢があること")
     act(s, "p1", { type: "resolveChoice", option: sdOpt! })
     for (let guard = 0; guard < 10 && s.pendingChoice?.pid === "p1"; guard++) {
-        if (s.pendingChoice.kind === "target") {
+        if (s.pendingChoice.orderPick) {
+            // 順番選択（#1784）は order で1回に全部返す（今の順のまま）
+            act(s, "p1", { type: "resolveChoice", order: [...s.pendingChoice.orderPick.keys] })
+        } else if (s.pendingChoice.kind === "target") {
             act(s, "p1", { type: "resolveChoice", instanceId: s.pendingChoice.candidates[0]! })
         } else {
             act(s, "p1", { type: "resolveChoice", option: s.pendingChoice.options![0]! })
@@ -371,7 +374,10 @@ console.log("=== 5. #1266: 【重装甲】はアルティメットの効果を�
     assert(sdOpt !== undefined, "ソウルドライブの選択肢があること")
     act(s, "p1", { type: "resolveChoice", option: sdOpt! })
     for (let guard = 0; guard < 10 && s.pendingChoice?.pid === "p1"; guard++) {
-        if (s.pendingChoice.kind === "target") {
+        if (s.pendingChoice.orderPick) {
+            // 順番選択（#1784）は order で1回に全部返す（今の順のまま）
+            act(s, "p1", { type: "resolveChoice", order: [...s.pendingChoice.orderPick.keys] })
+        } else if (s.pendingChoice.kind === "target") {
             act(s, "p1", { type: "resolveChoice", instanceId: s.pendingChoice.candidates[0]! })
         } else {
             act(s, "p1", { type: "resolveChoice", option: s.pendingChoice.options![0]! })

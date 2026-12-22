@@ -182,6 +182,11 @@ export function settle(t: ScenarioCtx, n = 14, policy?: (t: ScenarioCtx) => Para
         const pc = t.state.pendingChoice
         if (!pc) return
         const who = pc.pid === t.me ? "me" : "opp"
+        if (pc.orderPick) {
+            // 順番選択（#1784）は order で1回に全部返す（今の順のまま）
+            t.act(who, { type: "resolveChoice", order: [...pc.orderPick.keys] })
+            continue
+        }
         const custom = policy?.(t)
         if (custom) {
             t.act(who, custom)
@@ -208,7 +213,21 @@ export function tryAct(t: ScenarioCtx, side: "me" | "opp", action: Parameters<ty
 // 選択待ちが対象を選ぶ待ちなら、候補の中でラベルの個体を選ぶ（候補に無ければ先頭）。待ちが無ければ何もしない
 export function pickLabel(t: ScenarioCtx, label: string): void {
     const pc = t.state.pendingChoice
-    if (!pc || pc.kind !== "target") return
+    if (!pc) return
+    if (pc.orderPick) {
+        // 順番選択（#1784）はラベルの個体を先頭に、残りは今の順で1回に返す
+        let first: string | undefined
+        try {
+            const id = t.id(label)
+            if (pc.orderPick.keys.includes(id)) first = id
+        } catch {
+            /* その個体は場にいない */
+        }
+        const keys = pc.orderPick.keys
+        t.act(pc.pid === t.me ? "me" : "opp", { type: "resolveChoice", order: first === undefined ? [...keys] : [first, ...keys.filter((k) => k !== first)] })
+        return
+    }
+    if (pc.kind !== "target") return
     let id: string | undefined
     try {
         id = t.id(label)

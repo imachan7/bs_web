@@ -25,7 +25,7 @@ export function braved(label: string): string[] {
     return [`${k}.場所: なし → 合体`, `${k}.疲労: なし → false`, `${k}.コア: なし → 0`, `${k}.Lv: なし → 1`]
 }
 
-type Pending = { pid: string; options?: string[]; cardIndices?: number[]; candidates?: string[]; optional?: boolean; confirm?: boolean } | null
+type Pending = { pid: string; options?: string[]; cardIndices?: number[]; candidates?: string[]; optional?: boolean; confirm?: boolean; orderPick?: { keys: string[] } } | null
 
 // 出た選択待ちに答えきる。yes＝「〜できる」の確認や任意の選択を受ける／no＝断る。
 // prefer に対象の instanceId を渡すと、候補にあればそれを選ぶ
@@ -36,7 +36,11 @@ export function settle(t: ScenarioCtx, answer: "yes" | "no" = "yes", prefer: str
         const side: Side = pc.pid === t.me ? "me" : "opp"
         const opts = pc.options ?? []
         const declines = (o: string) => /しない|いいえ|断る|発揮しない/.test(o)
-        if (answer === "no" && pc.confirm && pc.optional) {
+        if (pc.orderPick) {
+            // 順番選択（#1784）は order で1回に全部返す。prefer の個体を先に、残りは今の順
+            const keys = pc.orderPick.keys
+            t.act(side, { type: "resolveChoice", order: [...new Set([...prefer.filter((id) => keys.includes(id)), ...keys])] })
+        } else if (answer === "no" && pc.confirm && pc.optional) {
             // 「発動する」だけが選択肢に出る確認は、何も選ばずに答えるのが断る操作
             t.act(side, { type: "resolveChoice" })
         } else if (opts.length) {

@@ -18,8 +18,7 @@ const steps = (t: Parameters<Parameters<typeof scenario>[0]["steps"]>[0]): void 
     t.act("me", { type: "summon", handIndex: 0 })
     ans(t, yes)
     ans(t, { type: "resolveChoice", cardIndex: 1 }) // 破棄する1枚（2枚目＝B3）
-    ans(t, { type: "resolveChoice", cardIndex: 0 }) // 戻す順
-    ans(t, { type: "resolveChoice", cardIndex: 0 })
+    ans(t, { type: "resolveChoice", order: [...t.state.pendingChoice!.orderPick!.keys] }) // 戻す順は今のまま、order で1回に全部返す（#1784）
 }
 const expect = [
     "自分.手札: 知将プトレマイオス → なし",
