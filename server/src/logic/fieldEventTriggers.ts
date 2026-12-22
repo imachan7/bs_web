@@ -834,18 +834,27 @@ export function fireFieldEventTriggers(
                     whileCombined: effect.whileCombined,
                 })
             ) continue
-            // repeatPerCount（バラン・バラン「置かれるたび」）: 実破棄枚数ぶんアクションを繰り返す。
+            // repeatPerN（F18。BS39-044「破棄されたカード3枚につき」）：商（切り捨て）回ぶん繰り返す。0回なら発火しない
+            // repeatPerCount（バラン・バラン「置かれるたび」）：実カウント数ぶんアクションを繰り返す。
             // countMode:"cores"（希望の大灯台Lv1）指定時は、影響を受けたスピリット数(eventCount)ではなく
             // 取り除かれたコア数(eventInfo.coresRemoved)を繰り返し回数にする（省略時は従来どおりeventCount）
-            const repeatTimes = effect.repeatPerCount
-                ? effect.countMode === "cores" && eventInfo?.coresRemoved !== undefined
-                    ? eventInfo.coresRemoved
-                    : effect.countMode === "funsaiSpirits"
-                      ? (state.lastFunsai?.spirits ?? 0)
-                      : eventCount
-                        ? eventCount
-                        : 1
-                : 1
+            let repeatTimes = 1
+            if (effect.repeatPerN !== undefined) {
+                if (!Number.isInteger(effect.repeatPerN) || effect.repeatPerN <= 0) {
+                    throw new Error(`fieldEvent repeatPerN は正の整数である必要があります: ${effect.id} (${effect.repeatPerN})`)
+                }
+                repeatTimes = Math.floor((eventCount ?? 0) / effect.repeatPerN)
+                if (repeatTimes <= 0) continue
+            } else if (effect.repeatPerCount) {
+                repeatTimes =
+                    effect.countMode === "cores" && eventInfo?.coresRemoved !== undefined
+                        ? eventInfo.coresRemoved
+                        : effect.countMode === "funsaiSpirits"
+                          ? (state.lastFunsai?.spirits ?? 0)
+                          : eventCount
+                            ? eventCount
+                            : 1
+            }
             // 同時破壊グループ：2体以上が同時に破壊されても、他カードの「破壊されたとき」は
             // グループにつき1回だけ（perDestroyed 指定は対象外。公式Q&A Q22359。fix/destroyed-trigger-once）。
             // 当てはまる破壊誘発元ごとに項目を作り、解決する時点で消費する（使用済みなら空振り）。先頭の破壊誘発元が

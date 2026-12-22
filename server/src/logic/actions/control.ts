@@ -16,7 +16,7 @@ import { normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
 import type { CardInstance, EffectAction, EffectDef, GameState, MoveCardsSummonAction, PlayerId, TargetFilter } from "../../type"
 import { placeCoresPoolCandidates, type PlaceCoresAction } from "./placeCores"
 import { burstTenshoTargets, hasBurstTensho } from "../keywords/tensho"
-import { fireRensaActivated, markRensa } from "../keywords/rensa"
+import { applyRensaSymbolSnapshot, fireRensaActivated, markRensa } from "../keywords/rensa"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { keywordActivatedHandItems } from "../handFreeSummon"
 import { createInstance, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend } from "../GameState"
@@ -45,6 +45,7 @@ import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeepi
 import { askSummonCores } from "../summonCores"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { placeDenial, summonDenial } from "../summonGate"
+import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
 import { finishReviveAfterSummon, stayOnFieldRevived } from "../revive"
 import { effectiveBp, iceWallColorsOf, matchesTarget, spiritHasKeyword } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
@@ -169,12 +170,13 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
 // 全部解決する（BS14-100ストームアタック）
 const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
     const { state, owner, self, srcColors, srcType } = ctx
-        const actions = action.bindCount !== undefined
+        const bound = action.bindCount !== undefined
             ? (() => {
                 const n = countEffectCounter(state, owner, self ?? null, action.bindCount, srcType)
                 return action.actions.map((a) => withBoundCount(a, n))
             })()
             : action.actions
+        const actions = action.rensaSnapshot === true ? applyRensaSymbolSnapshot(state, owner, bound) : bound
         // 自分の枠を作る。前半を選ばなかった（「〜できる」）とき後ろの if が前の効果の記録を見ない・途中に挟まった別の効果の記録と混ざらない（IF_UNIFY.md §6）
         const scope = action.keepScope ? currentRecordScope(state) : newRecordScope()
         resolveInOrder(state, actions, {
@@ -1097,7 +1099,7 @@ const ifHandler: ActionHandler<"if"> = (ctx, action) => {
     const { state, owner, self, srcColors, srcType, sourceName } = ctx
     const cond = action.cond
     // cond を省いた if は then を必ず解決する（oncePerTurn の枠だけを付けたいとき。BS22-X04）
-    const met = ifCondMet(ctx, cond)
+    const met = ifCondMet(ctx, cond, action.rensaSymbolSnapshot)
     if (met && action.oncePerTurn !== undefined && self !== null && !claimOnce(state, owner, self, { id: action.oncePerTurn, ...(action.onceScope ? { onceScope: action.onceScope } : {}) }, "triggeredUsedTurn")) {
         log(state, `${sourceName}：このターンはすでに使っている。`)
         return
@@ -1250,12 +1252,31 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     if (action.combineChoice === "asked") {
         action = { ...action, combineChoice: resolveAskedBraveCombineChoice(state, owner, cardId, ctx.targetInstanceId) }
     }
+    if (action.ultimateTollChoice?.askingIndex !== undefined) {
+        const resolved = resolveAskedEffectUltimateSummonTollChoice(state, owner, card, action.ultimateTollChoice, ctx.targetInstanceId)
+        action = resolved !== undefined ? { ...action, ultimateTollChoice: resolved } : action
+    }
     if (action.combineChoice === undefined) {
         // 合体先選択の共通ゲート（#1476）。スピリット状態の維持コアが払えないときは、
         // 合体が唯一の召喚の形なので選ばないを出さない
         const canSpiritState =
             action.payCost === true || canPayFreeSummonSurcharge(state, owner, card, summonMinCores(state, owner, card), true)
         const asked = askBraveCombineChoice(state, owner, cardId, { ...action, combineChoice: "asked" }, ctx.self ? ctx.self.instanceId : null, { canSpiritState })
+        if (asked) {
+            if (state.pendingChoice) state.pendingChoice.sourceCardId = cardId
+            return
+        }
+    }
+    // N7（BS39-045）：効果によるアルティメット召喚の追加コスト（デッキ下に戻すアルティメット）が複数候補なら選ばせる
+    if (action.placeCores === undefined) {
+        const asked = askEffectUltimateSummonTollChoice(
+            state,
+            owner,
+            card,
+            (ultimateTollChoice) => ({ ...action, ultimateTollChoice }),
+            ctx.self ? ctx.self.instanceId : null,
+            action.ultimateTollChoice,
+        )
         if (asked) {
             if (state.pendingChoice) state.pendingChoice.sourceCardId = cardId
             return
@@ -1314,6 +1335,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     const soulMaintain = placeSoul || (paid?.soulMaintain ?? false)
     player.reserve -= maintain + cost - placedFromField - (soulMaintain ? 1 : 0)
     player.trashCores += cost
+    payEffectUltimateSummonToll(state, owner, card, action.ultimateTollChoice)()
     const inst = createSummoned(state, owner, cardId, maintain, "burst", undefined, action.exhausted, owner)
     // immediate 節の召喚はキーワードの召喚ではないので arrived だけ書く（発生源から除く分。Q5952）
     action.keywordResolvedRecord?.arrivedInstanceIds.push(inst.instanceId)

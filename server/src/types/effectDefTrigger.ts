@@ -446,6 +446,7 @@ export type EffectDefTrigger =
               | { selfLinedUp: true } // N9：発生源自身がマイユニットで並べられている間だけ（そのアタックの終わりまで。BSC23-032-2）
               | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たすとき
           repeatPerCount?: boolean // ownFunsaiMilled | opponentHandAdded | opponentCorePlaced | opponentLifeCoreFromVoid | ownUTriggerHit（ヒットした札の数）用。実カウント数ぶんアクションを繰り返す
+          repeatPerN?: number // F18：eventCount をこの数（正の整数）で割った商（切り捨て）回ぶんアクションを繰り返す。0回のときは発火しない（BS39-044「破棄されたカード3枚につき」）
           countMode?: "cores" | "funsaiSpirits" // ownSpiritCoresRemovedByOpponent 限定。repeatPerCount の回数を「取り除かれたコア数」にする
           // "funsaiSpirits"：event: "ownFunsaiMilled" 限定。回数を直前の【粉砕】で破棄したスピリット枚数にする
           minEventCount?: number // eventCountがこの値以上のときのみ

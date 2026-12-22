@@ -7,7 +7,7 @@ import { countEffectCounter, findSpiritAny } from "./EffectModules"
 import { findInstanceAnywhere } from "./GameState"
 import { lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastTargetsOf } from "./record"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
-import type { EffectAction } from "../type"
+import type { Color, EffectAction } from "../type"
 import { braveBothSlotsMet, combinedSpiritSymbolColors, effectiveBp, matchesTarget, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
 import { ownImajinHasTwoSpirits } from "../../../shared/rules/imajin"
 import { rensaIgnoresCondition } from "../../../shared/rules/rensa"
@@ -16,14 +16,18 @@ import { uTriggerHittingNow } from "../../../shared/rules/uTrigger"
 import { unknownCondition } from "../../../shared/unknownCondition"
 
 // if の条件判定。ifHandler と、AI の「払って発揮するか」の判断（server/src/ai/legalMoves.ts）が共用する
-export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "if" }>["cond"]): boolean {
+export function ifCondMet(
+    ctx: ActionCtx,
+    cond: Extract<EffectAction, { type: "if" }>["cond"],
+    rensaSymbolSnapshot?: Partial<Record<Color, number>>,
+): boolean {
     const { state, owner, self, srcType } = ctx
     return cond === undefined
         ? true
         : "allOf" in cond
-        ? cond.allOf.every((c) => ifCondMet(ctx, c))
+        ? cond.allOf.every((c) => ifCondMet(ctx, c, rensaSymbolSnapshot))
         : "anyOf" in cond
-        ? cond.anyOf.some((c) => ifCondMet(ctx, c))
+        ? cond.anyOf.some((c) => ifCondMet(ctx, c, rensaSymbolSnapshot))
         : "lastEmptied" in cond
         ? lastEmptiedSpiritsOf(state) > 0
         : "lastCombined" in cond
@@ -157,7 +161,9 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
           ? self !== null && typeof cond.count === "object" && "ownColorSymbols" in cond.count && rensaIgnoresCondition(state, owner, self)
               ? true // 【連鎖】の条件無視（SD11-X02【合体時】）：合体中のブレイヴが rensaIgnoreCondition を持つなら、シンボル条件を満た扱いにする
               : ((n) => (cond.atLeast === undefined || n >= cond.atLeast) && (cond.atMost === undefined || n <= cond.atMost))(
-                    countEffectCounter(state, owner, self, cond.count, srcType, ctx.treatOwnLifeAs),
+                    typeof cond.count === "object" && "ownColorSymbols" in cond.count && cond.count.ownColorSymbols !== "ultimate" && rensaSymbolSnapshot?.[cond.count.ownColorSymbols] !== undefined
+                        ? rensaSymbolSnapshot[cond.count.ownColorSymbols]!
+                        : countEffectCounter(state, owner, self, cond.count, srcType, ctx.treatOwnLifeAs),
                 )
           : unknownCondition("if", cond)
 }
