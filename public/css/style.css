@@ -1097,6 +1097,20 @@ button:active {
    読み込み中の一瞬だけ画像が元の大きさで出て、ネクサスを置いた瞬間に大きな絵が見えた（2026-11-17 ユーザー指摘） */
 .card > .card-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; opacity: 0; }
 .card.has-art > .card-art { opacity: 1; }
+/* 絵が無い・読み込みに失敗したときの板（attachCardArt が絵の下に敷く）。
+   配置は画像ありとまったく同じで、絵の場所だけを色の地＋カード名に差し替える（2026-12-22 利用者決定） */
+.card > .card-art-plate, .tile > .card-art-plate {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    box-sizing: border-box; padding: 18% 6px 40%;
+    display: flex; align-items: flex-start; justify-content: center;
+    text-align: center; font-size: 11px; font-weight: 700; line-height: 1.3;
+    color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    background: linear-gradient(160deg,
+        color-mix(in srgb, var(--c-main, #3a3f4e) 38%, #1b1e28),
+        color-mix(in srgb, var(--c-sub, #3a3f4e) 24%, #14161e) 58%,
+        #101218);
+    border-radius: inherit; pointer-events: none; overflow: hidden;
+}
 
 .card {
     width: 100px;
@@ -1667,8 +1681,14 @@ button:active {
     z-index: 3;
 }
 :root:is([data-brave="art"], [data-brave="full"]) .brave-combined.has-brave-art > .detach-badge { z-index: 4; }
-:root[data-brave="art"] .brave-combined.has-brave-art > .brave-name,
-:root[data-brave="full"] .brave-combined.has-brave-art > .brave-name { display: none; }
+/* 名前は絵の下の板。絵が読めれば絵に隠れ、読めなければ色の地に名前が見える */
+:root:is([data-brave="art"], [data-brave="full"]) .brave-combined.has-brave-art {
+    background: linear-gradient(160deg,
+        color-mix(in srgb, var(--c-main, #3a3f4e) 38%, #1b1e28),
+        color-mix(in srgb, var(--c-sub, #3a3f4e) 24%, #14161e) 58%,
+        #101218) padding-box,
+        linear-gradient(135deg, var(--c-main, #333), var(--c-sub, #333)) border-box;
+}
 :root[data-brave="art"] .brave-combined-box:has(> .has-brave-art),
 :root[data-brave="full"] .brave-combined-box:has(> .has-brave-art) {
     left: 50%;
@@ -1950,11 +1970,6 @@ button:active {
 .spirit-zone .card.rested.heavy-rested:not([data-side="opp"]).imajin-host-left > .imajin-bridge {
     left: calc(-3px - var(--imajin-gap) / 2);
     right: auto;
-}
-/* 文字表示の相手カードは中身を逆回転して文字を正位置に戻すが、その指定が橋の translateX(-50%) を
-   上書きして中心がずれる。逆回転は保ったまま中心合わせを戻す */
-.spirit-zone .card[data-side="opp"].imajin-host-left:not(.rested):not(.has-art) > .imajin-bridge {
-    transform: translateX(-50%) rotate(180deg);
 }
 /* 相手の疲労時（270度回転）も同じく反転する。疲労時の橋はローカル上側に出す形なので、下側へ鏡像にする */
 @media (min-width: 769px) {
@@ -2343,11 +2358,6 @@ button:active {
     left: -4px;
     right: auto;
     bottom: auto;
-}
-@media (min-width: 769px) {
-    .card.has-multi-symbols:not(.has-art) {
-        padding-bottom: 14px;
-    }
 }
 .sym-icon {
     position: relative;
@@ -2933,7 +2943,8 @@ button:active {
     border-radius: 4px;
     pointer-events: none;
 }
-.nexus-zone .card.has-art > .card-art {
+.nexus-zone .card.has-art > .card-art,
+.nexus-zone .card.has-art > .card-art-plate {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -3057,117 +3068,6 @@ button:active {
 }
 .spirit-zone .card.has-art.rested.heavy-rested > .card-overlay .stat-lv,
 .spirit-zone .card.has-art.rested.heavy-rested > .card-overlay .stat-bp { display: block; }
-
-/* ---- 画像なし表示の刷新（2026-12-20 ユーザー指示）----
-   絵が無いカードも「色地＋名前だけの旧表示」にせず、今の画面に合わせる。
-   色はカードの色を暗く沈めたグラデーション、名前は上の札、Lv・BP・コアは
-   画像表示と同じく下の帯に載せる。シンボルと枚数バッジは右上に出す
-   （2026-12-20 ユーザー「個人的には右上に出すのがいい」） */
-.card:not(.has-art) {
-    background: linear-gradient(160deg,
-        color-mix(in srgb, var(--c-main, #3a3f4e) 36%, #1b1e28),
-        color-mix(in srgb, var(--c-sub, #3a3f4e) 22%, #14161e) 58%,
-        #101218);
-    border-color: color-mix(in srgb, var(--c-main, #3a3f4e) 55%, #3a3f4e);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 4px 6px rgba(0, 0, 0, 0.3);
-}
-.card:not(.has-art)::before { height: 6px; }
-.card:not(.has-art) .name {
-    color: #fff;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
-}
-/* 手札・トラッシュ等の枚数バッジも右上へ（スマホの手札と揃える） */
-.card:not(.has-art) > .count-badge {
-    top: -6px;
-    right: -6px;
-    bottom: auto;
-}
-/* 場のスピリット：名前の札（上）＋能力値の帯（下）。大きさは変えない */
-.spirit-zone .card:not(.has-art) {
-    justify-content: flex-start;
-    padding: 4px;
-    background: linear-gradient(160deg,
-            color-mix(in srgb, var(--c-main, #3a3f4e) 38%, #1b1e28),
-            color-mix(in srgb, var(--c-sub, #3a3f4e) 24%, #14161e) 58%,
-            #101218) padding-box,
-        var(--frame, linear-gradient(135deg, var(--c-main, #333), var(--c-sub, #333))) border-box;
-}
-.spirit-zone .card:not(.has-art) .name,
-.nexus-zone .card:not(.has-art) .name {
-    width: 100%;
-    max-width: 100%;
-    box-sizing: border-box;
-    margin: 8px 0 0;
-    padding: 1px 5px;
-    border-radius: 4px;
-    background: rgba(8, 10, 16, 0.62);
-    font-size: 9px;
-    line-height: 1.2;
-    text-align: left;
-    white-space: normal;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    flex: none;
-}
-.spirit-zone .card:not(.has-art) > .card-overlay,
-.nexus-zone .card:not(.has-art) > .card-overlay {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    width: 100%;
-    box-sizing: border-box;
-    margin-top: auto;
-    padding: 2px 2px 3px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 5px;
-    background: linear-gradient(to bottom, rgba(8, 10, 16, 0.55), rgba(8, 10, 16, 0.85));
-    color: #fff;
-    text-shadow: 0 1px 2px #000;
-}
-.spirit-zone .card:not(.has-art) > .card-overlay .stats,
-.spirit-zone .card:not(.has-art) > .card-overlay .cores,
-.nexus-zone .card:not(.has-art) > .card-overlay .stats,
-.nexus-zone .card:not(.has-art) > .card-overlay .cores {
-    margin: 0;
-    line-height: 1.15;
-    font-weight: 700;
-}
-/* シンボルは右上の小さな札に（画像なしのときだけ。画像表示は従来の右下のまま） */
-.spirit-zone .card:not(.has-art) > .symbols,
-.nexus-zone .card:not(.has-art) > .symbols {
-    top: -5px;
-    right: -5px;
-    bottom: auto;
-    padding: 2px;
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    border-radius: 999px;
-    background: rgba(8, 10, 16, 0.88);
-}
-.spirit-zone .card:not(.has-art) > .symbols.symbols-compact,
-.nexus-zone .card:not(.has-art) > .symbols.symbols-compact {
-    top: -6px;
-    right: -5px;
-    bottom: auto;
-}
-/* ネクサスは六角形の地を色で沈め、札と帯は内側に収める */
-.nexus-zone .card:not(.has-art)::after {
-    background: linear-gradient(160deg,
-        color-mix(in srgb, var(--c-main, #333) 42%, #1b1e28),
-        color-mix(in srgb, var(--c-sub, #333) 26%, #14161e) 58%,
-        #101218);
-}
-.nexus-zone .card:not(.has-art) { justify-content: flex-start; padding: 7px 4px 6px; }
-.nexus-zone .card:not(.has-art) .name { padding: 1px 4px; }
-.nexus-zone .card:not(.has-art) > .card-overlay { width: 100%; }
-.nexus-zone .card:not(.has-art) > .card-overlay .cores { white-space: nowrap; }
-/* 場に残るマジック・バースト欄の画像なしも同じ地と札に */
-.field-magic:not(.has-art) .name,
-.burst-slot.card:not(.has-art) .name {
-    padding: 1px 4px;
-    border-radius: 4px;
-    background: rgba(8, 10, 16, 0.62);
-}
 
 /* ---- コストバッジを種別ごとの形にする（デッキビルダーと同じ形。deck.css から移植） ----
    スピリットは丸（既定）、ネクサスは六角形、ブレイヴは八角形、マジックは0度と45度のひし形を重ねる */
@@ -3664,52 +3564,32 @@ body:has(#notice-banner:not(.hidden)) {
 .spirit-zone .card[data-side="opp"].has-art.rested { margin-left: 40px; margin-right: 18px; }
 .spirit-zone .card[data-side="opp"].has-art.rested.heavy-rested { margin-left: 0; margin-right: 0; }
 
-/* 画像なし（文字表示）は、並びを逆にして各要素を逆回転し、文字を正位置に戻す */
-.card[data-side="opp"]:not(.has-art):not(.rested) { flex-direction: column-reverse; }
-.card[data-side="opp"]:not(.has-art):not(.rested) > *:not(.card-art):not(.card-overlay),
-.card[data-side="opp"]:not(.has-art):not(.rested) > .card-overlay > * { transform: rotate(180deg); }
-
-/* 疲労時（90度／-90度回転）は画像あり・画像なし問わず、カード本体は横向きのまま中身の文字・コスト・シンボルを正位置へ揃える */
-.card.rested:not(.has-art) > .card-overlay {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-}
+/* 疲労時（90度／-90度回転）はカード本体は横向きのままコスト・シンボルを正位置へ揃える */
 .card.rested:not([data-side="opp"]):not(.heavy-rested) > .cost-badge,
-.card.rested:not([data-side="opp"]):not(.heavy-rested) > .symbols,
-.card.rested:not([data-side="opp"]):not(.heavy-rested):not(.has-art) > .card-overlay,
-.card.rested:not([data-side="opp"]):not(.heavy-rested):not(.has-art) > .name {
+.card.rested:not([data-side="opp"]):not(.heavy-rested) > .symbols {
     transform: rotate(-90deg);
 }
 .card[data-side="opp"].rested:not(.heavy-rested) > .cost-badge,
-.card[data-side="opp"].rested:not(.heavy-rested) > .symbols,
-.card[data-side="opp"].rested:not(.heavy-rested):not(.has-art) > .card-overlay,
-.card[data-side="opp"].rested:not(.heavy-rested):not(.has-art) > .name {
+.card[data-side="opp"].rested:not(.heavy-rested) > .symbols {
     transform: rotate(90deg);
 }
-/* 重疲労時（自分180度回転）のコスト・シンボル・文字も正位置へ揃える */
+/* 重疲労時（自分180度回転）のコスト・シンボルも正位置へ揃える */
 .card.rested.heavy-rested:not([data-side="opp"]) > .cost-badge,
-.card.rested.heavy-rested:not([data-side="opp"]) > .symbols,
-.card.rested.heavy-rested:not([data-side="opp"]):not(.has-art) > .card-overlay,
-.card.rested.heavy-rested:not([data-side="opp"]):not(.has-art) > .name {
+.card.rested.heavy-rested:not([data-side="opp"]) > .symbols {
     transform: rotate(180deg);
 }
 /* 複数選択の「✓」丸印・3つ以上合体の札・5つ以上シンボルのまとめ表示は相手カード（180度回転）・疲労（±90度回転）でも正位置を保つ */
 .card[data-side="opp"]:not(.rested) > .choice-selected-badge,
-.card[data-side="opp"]:not(.has-art):not(.rested) > .choice-selected-badge,
 .card[data-side="opp"]:not(.rested) > .symbols.symbols-compact { transform: rotate(180deg); }
 .card.rested:not([data-side="opp"]):not(.heavy-rested) > .choice-selected-badge { transform: rotate(-90deg); }
 .card[data-side="opp"].rested:not(.heavy-rested) > .choice-selected-badge { transform: rotate(90deg); }
 .card.rested.heavy-rested:not([data-side="opp"]) > .choice-selected-badge { transform: rotate(180deg); }
-.card[data-side="opp"]:not(.rested) > .brave-stack-badge,
-.card[data-side="opp"]:not(.has-art):not(.rested) > .brave-stack-badge { transform: translateX(-50%) rotate(180deg); }
+.card[data-side="opp"]:not(.rested) > .brave-stack-badge { transform: translateX(-50%) rotate(180deg); }
 .card.rested:not([data-side="opp"]):not(.heavy-rested) > .brave-stack-badge { transform: translateX(-50%) rotate(-90deg); }
 .card[data-side="opp"].rested:not(.heavy-rested) > .brave-stack-badge { transform: translateX(-50%) rotate(90deg); }
 .card.rested.heavy-rested:not([data-side="opp"]) > .brave-stack-badge { transform: translateX(-50%) rotate(180deg); }
 /* ブロック指定／連刃1体目／指定済の印も、相手（180度）・疲労（±90度）・重疲労（180度）で見た目の上端中央に横書き正位置で寄せる */
 .card[data-side="opp"]:not(.rested) > .designated-blocker-badge,
-.card[data-side="opp"]:not(.has-art):not(.rested) > .designated-blocker-badge,
 .card.rested.heavy-rested:not([data-side="opp"]) > .designated-blocker-badge {
     top: auto;
     bottom: -6px;

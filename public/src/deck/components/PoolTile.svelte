@@ -87,29 +87,15 @@
         aspect-ratio: 675 / 985;
         border-radius: 8px;
         overflow: hidden;
-        /* 画像なしは色を暗く沈めた地＋内側の枠（対戦画面の画像なし表示と揃える。2026-12-20） */
-        background: radial-gradient(circle at 50% 32%, color-mix(in srgb, var(--c-main) 42%, transparent), transparent 62%),
-            linear-gradient(160deg,
-            color-mix(in srgb, var(--c-main) 38%, #1b1e28),
-            color-mix(in srgb, var(--c-sub) 24%, #14161e) 58%,
-            #101218);
-        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-main) 55%, #3a3f4e);
+        background: linear-gradient(160deg, var(--c-main), var(--c-sub));
         color: #fff;
         padding: 6px;
         display: flex;
         flex-direction: column;
         justify-content: flex-end;
-        gap: 0;
+        gap: 2px;
         font-size: 11px;
         text-shadow: 0 1px 2px #000;
-    }
-    .tile::before {
-        content: "";
-        position: absolute;
-        inset: 4px;
-        border: 1px solid rgba(255, 255, 255, 0.16);
-        border-radius: 6px;
-        pointer-events: none;
     }
     .tile > :global(.card-art) {
         position: absolute;
@@ -121,6 +107,18 @@
         pointer-events: none;
     }
     .tile:global(.has-art) > :global(.card-art) { opacity: 1; }
+    /* 絵が無い・読み込みに失敗したときの板（配置は画像ありと同じ。2026-12-22 利用者決定） */
+    .tile > :global(.card-art-plate) {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        box-sizing: border-box; padding: 18% 6px 40%;
+        display: flex; align-items: flex-start; justify-content: center;
+        text-align: center; font-size: 11px; font-weight: 700; line-height: 1.3;
+        background: linear-gradient(160deg,
+            color-mix(in srgb, var(--c-main) 38%, #1b1e28),
+            color-mix(in srgb, var(--c-sub) 24%, #14161e) 58%,
+            #101218);
+        pointer-events: none; overflow: hidden;
+    }
     /* attachCardArt は絵をタイルの最後に足すので、何もしないとバッジと − ＋ が絵の下に隠れる */
     .note, .limited, .count, .ctl, .pinmark { z-index: 1; }
     .tile.pinned { outline: 2px solid #ffd23e; outline-offset: -2px; }
@@ -140,15 +138,7 @@
         line-height: 20px;
         font-weight: bold;
     }
-    /* 名前と補足は下の札に載せる（右下の − ＋ と重ならないよう右に余白） */
-    .name, .sub {
-        background: rgba(8, 10, 16, 0.72);
-        padding-left: 6px;
-        padding-right: 6px;
-    }
-    .name { font-weight: bold; padding-top: 4px; border-radius: 6px 6px 0 0; }
-    /* 補足の行だけ右下の − ＋ ぶん空ける（名前まで空けると細いタイルで1文字ずつ折れる） */
-    .sub { padding-bottom: 4px; padding-right: 52px; border-radius: 0 0 6px 6px; color: #d6dae6; white-space: nowrap; }
+    .name { font-weight: bold; }
     .note, .limited {
         position: absolute;
         right: 3px;

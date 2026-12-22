@@ -203,7 +203,7 @@ function imajinBridgeEl(brave: CardInstance): HTMLElement {
     const box = document.createElement("div")
     box.className = "brave-combined-box imajin-bridge"
     const row = document.createElement("div")
-    row.className = "brave-combined"
+    row.className = "brave-combined has-brave-art"
     row.dataset.braveInstanceId = brave.instanceId
     row.dataset.cardId = brave.cardId
     row.title = `左右合体中: ${bm.name}`
@@ -220,9 +220,7 @@ function imajinBridgeEl(brave: CardInstance): HTMLElement {
         art.className = "brave-art"
         art.alt = ""
         art.src = artUrl
-        art.onload = () => row.classList.add("has-brave-art")
         art.onerror = () => art.remove()
-        if (art.complete && art.naturalWidth > 0) row.classList.add("has-brave-art")
         row.appendChild(art)
     }
     box.appendChild(row)
@@ -633,10 +631,13 @@ export function fieldCardEl(
             box.className = "brave-combined-box"
             for (const brave of braves) {
                 const row = document.createElement("div")
-                row.className = "brave-combined"
+                row.className = "brave-combined has-brave-art"
                 row.dataset.instanceId = brave.instanceId
                 row.dataset.cardId = brave.cardId
-                const braveName = master(brave.cardId).name
+                const braveMaster = master(brave.cardId)
+                row.style.setProperty("--c-main", `var(--c-${braveMaster.colors[0]})`)
+                row.style.setProperty("--c-sub", `var(--c-${braveMaster.colors[braveMaster.colors.length > 1 ? 1 : 0]})`)
+                const braveName = braveMaster.name
                 // はみ出す幅は40pxしかないので、名前は**縦書き**で出す（日本語はこの向きで読める）。
                 // 収まらない分は省略されるので、フル名は title 属性で見せる。
                 // レベルは出さない（合体中のブレイヴのレベルはホストのコア数で決まるので、
@@ -645,16 +646,14 @@ export function fieldCardEl(
                 nameEl.className = "brave-name"
                 nameEl.textContent = braveName
                 row.appendChild(nameEl)
-                // 絵があれば重ねる（見せ方は <html data-brave> で切り替える。読めなければ名前の帯のまま）
+                // 配置は画像ありの1つにそろえ、絵が読めなければ名前の板が見える（2026-12-22 利用者決定）
                 const artUrl = cardImageUrl(brave.cardId)
                 if (artUrl !== null) {
                     const art = document.createElement("img")
                     art.className = "brave-art"
                     art.alt = ""
                     art.src = artUrl
-                    art.onload = () => row.classList.add("has-brave-art")
                     art.onerror = () => art.remove()
-                    if (art.complete && art.naturalWidth > 0) row.classList.add("has-brave-art")
                     row.appendChild(art)
                 }
                 const slot = (inst.braveRefs ?? []).find((r) => r.instanceId === brave.instanceId)?.slot
