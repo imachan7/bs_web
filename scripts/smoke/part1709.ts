@@ -201,4 +201,18 @@ console.log("=== 6. BSC28-015（constraint.turn: opponent）動く場面・動�
     assert(!s.players.p2.field.spirits.some((sp) => sp.instanceId === frieda.instanceId), "自分のターン中は耐性が効かず破壊される")
 }
 
+console.log("=== 7. BSC28-015-e2：相手のターン、疲労状態の「制服」だけが相手のスピリット効果を受けない ===")
+{
+    const s = game("frieda-grant")
+    const oppSrc = putSpirit(s, "p1", VANILLA, 1)
+    putSpirit(s, "p2", FRIEDA, 1)
+    const restedUniform = putSpirit(s, "p2", "BSC28-024", 1) // ［学園制服］キャシー・レイム（系統：制服）
+    restedUniform.isRested = true
+    const standingUniform = putSpirit(s, "p2", "BSC28-014", 1) // ［学園制服］デリス・ペルティオ（系統：制服）
+    resolveAction(s, "p1", oppSrc, { type: "destroy", count: 1 })
+    assert(!s.players.p2.field.spirits.some((sp) => sp.instanceId === standingUniform.instanceId), "回復状態の「制服」は耐性が無く破壊される")
+    resolveAction(s, "p1", oppSrc, { type: "destroy", count: 1 })
+    assert(s.players.p2.field.spirits.some((sp) => sp.instanceId === restedUniform.instanceId), "疲労状態の「制服」は相手のスピリット効果を受けない")
+}
+
 console.log("✅ part1709: すべて通過")
