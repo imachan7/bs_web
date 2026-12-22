@@ -5,6 +5,13 @@ import { PlayerId, Color, SymbolMark, CardType, LevelDef, DestroyContext, Immune
 
 export type SummonedFrom = "hand" | "deck" | "trash" | "tegamoto" | "burst" | "field" // field＝フィールドに裏向きで置かれていた分身を表にして召喚（BS33-076。デッキからオープンして召喚した扱いにはしない）
 
+// このターンに召喚したカード1枚の記録（#1812）。場を離れても残るので、
+// 「ターンに1枚しか召喚できない」は場の個体でなくこの記録を数える
+export interface SummonThisTurnRecord {
+    cardId: string
+    from: SummonedFrom | null // null＝召喚元が記録されていない個体（テストの直接構築など。本番の召喚経路は createSummoned が必ず書く）
+}
+
 // 盤面インスタンス（可変）。data.md 6.2 に対応
 export interface CardInstance {
     instanceId: string

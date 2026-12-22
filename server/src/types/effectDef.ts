@@ -18,6 +18,7 @@ export type ActivatedCondition =
     | { ownAllHaveTeam: string }
     | { ownAllHaveFamily: string }
     | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } }
+    | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } // 指定系統の自分のスピリットがcount体以上（BSC28-CP02-2。枝の cond と同じ数え方）
     | { selfHasSoulCore: true }
     | { soulCoreIn: SoulCoreZoneCond }
     | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } }

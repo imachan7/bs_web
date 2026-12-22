@@ -113,7 +113,11 @@ function pickSubjectCard(entry: Record<string, unknown>, exclude: string): CardR
     // ブレイヴ合体（combineOwnBrave）や合体ブレイヴ数参照（selfBraveCount）は合体条件を満たすコストの主体を選ぶ
     const minCost = (costFilter?.["min"] as number | undefined) ?? (actJson.includes('"type":"combineOwnBrave"') || actJson.includes('"selfBraveCount"') ? 4 : undefined)
     const inCosts = costFilter?.["in"] as number[] | undefined
-    const wantTeam = sf["team"] as string | undefined
+    // team は直下か anyOf の枝（BSC28-037-e3「プリティアニマルズかアブソリューツ」）
+    const wantTeams = [
+        sf["team"] as string | undefined,
+        ...((sf["anyOf"] as Record<string, unknown>[] | undefined) ?? []).map((b) => b["team"] as string | undefined),
+    ].filter((x): x is string => x !== undefined)
     // subjectFilter.kinds がスピリットを含まないときは、その種別の札を主体にする（BS30-023-1 はアルティメット限定）
     const kinds = sf["kinds"] as string[] | undefined
     const imajinOnly = sf["imajinOnly"] === true
@@ -137,7 +141,7 @@ function pickSubjectCard(entry: Record<string, unknown>, exclude: string): CardR
             (maxCost === undefined || (c.cost ?? 99) <= maxCost) &&
             (minCost === undefined || (c.cost ?? 0) >= minCost) &&
             (inCosts === undefined || inCosts.includes(c.cost ?? -1)) &&
-            (wantTeam === undefined || (c.team ?? []).includes(wantTeam)),
+            (wantTeams.length === 0 || wantTeams.some((x) => (c.team ?? []).includes(x))),
     )
 }
 

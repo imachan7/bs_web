@@ -17,7 +17,7 @@ import { canExhaustNexus, costExhaustLocked, timedPlayerRules, trashFrozen } fro
 import { isWaiting } from "./waiting"
 import { costSpendableField } from "./coreGate"
 import { entryActive } from "./effectStop"
-import { cardHasColor, currentLevel, effectSources, hasKeyword, instIsVanilla, isVanillaCard } from "./level"
+import { cardHasColor, currentLevel, effectSources, hasKeyword, isVanillaCard } from "./level"
 import { cardHasFamily } from "./keywordState"
 import { onlyUsableDenial } from "./onlyUsableBy"
 import { summonMinCores } from "./summonLevelCost"
@@ -55,6 +55,13 @@ export interface SummonAttempt {
     ignoreCondition?: true // 効果文に「召喚条件を無視して」と書かれた召喚（アルティメットの【召喚条件】を見ない）
     mayCombine?: true // 合体先をまだ決めていない段階（候補判定・バーストの自動合体）。ブレイヴは合体先があれば体数が増えずに出られる
     currentCost?: number // 召喚時に選んで下げたコスト（BS33-019 の破棄で-1等）。cantSummonByCostForPid はこの値で比べる（Q5501）
+}
+
+// このターンに召喚したカードの記録のうち、条件に合うものの数（#1812）。
+// 場の個体で数えると場を離れた分が抜けるため、記録（summonsThisTurn）を数える。
+// 画面（GameView）とサーバー（GameState）が同じ記録・同じ数え方を使う
+export function countSummonsThisTurn(board: Board, pid: PlayerId, match: (card: CardData, from: "hand" | "tegamoto" | "trash" | "deck" | "burst" | "field" | null) => boolean): number {
+    return (board.summonsThisTurn?.[pid] ?? []).filter((r) => match(cardDataOf(r.cardId), r.from)).length
 }
 
 // ネクサスを場へ出す入口の禁止の問い合わせ（コストを支払わずに配置する効果が、配置の前に呼ぶ）。
@@ -327,7 +334,7 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
     for (const { effect } of globalConstraintsOf(board, opp, "summonLimitByCostForOpponent")) {
         const { maxCost, limit } = effect.constraint
         if (card.cost > maxCost) continue
-        if (mine.filter((s) => s.summonedTurn === board.turn && cardDataOf(s.cardId).cost <= maxCost).length >= limit) {
+        if (countSummonsThisTurn(board, a.pid, (c) => c.type === "spirit" && c.cost <= maxCost) >= limit) {
             return `効果により、コスト${maxCost}以下のスピリットはこのターンあと召喚できません`
         }
     }
@@ -338,22 +345,19 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
         }
     }
     if ((a.from === "hand" || a.from === "tegamoto") && (card.type === "spirit" || card.type === "ultimate")) {
-        const summonedPool = [...board.players[a.pid].field.spirits, ...board.players[a.pid].field.ultimates]
         for (const { effect } of globalConstraintsOf(board, opp, "summonLimitByEffectForOpponent")) {
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === opp)) continue
             if (!effect.constraint.from.includes(a.from)) continue
             if (!effect.constraint.kinds.includes(card.type)) continue
             if (isVanillaCard(card)) continue
-            const used = summonedPool.filter((s) => {
-                if (s.summonedTurn !== board.turn) return false
-                if (s.summonedFrom !== "hand" && s.summonedFrom !== "tegamoto") return false
-                if (!effect.constraint.from.includes(s.summonedFrom)) return false
-                const st = cardDataOf(s.cardId).type
-                if (st !== "spirit" && st !== "ultimate") return false
-                if (!effect.constraint.kinds.includes(st)) return false
-                return !instIsVanilla(s)
-            }).length
+            const used = countSummonsThisTurn(board, a.pid, (c, from) =>
+                (from === "hand" || from === "tegamoto") &&
+                effect.constraint.from.includes(from) &&
+                (c.type === "spirit" || c.type === "ultimate") &&
+                effect.constraint.kinds.includes(c.type) &&
+                !isVanillaCard(c),
+            )
             if (used >= effect.constraint.limit) {
                 noteCoverage(effect, "globalConstraint")
                 return effect.constraint.kinds.includes("ultimate")
