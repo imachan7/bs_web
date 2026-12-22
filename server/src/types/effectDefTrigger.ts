@@ -115,6 +115,7 @@ export type EffectDefTrigger =
               | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たすとき
               | { combinedWithSymbollessBrave: true } // 発火したスピリット（合体スピリットのホスト）がシンボルを持たないブレイヴと合体しているとき（BS36 F1）
               | { paidOriginalCost: true } // onSummon 限定。軽減・無償・コスト変更なしで本来のコストを支払って召喚したとき（BS37-XX01。Q6084）
+              | { selfSummonedFrom: SummonedFrom } // onSummon 等。発生源自身の召喚元（CardInstance.summonedFrom）が一致するときだけ発揮（BSC29-001〜003・LM16-01〜03。Q12098）
       }
     | {
           id: string

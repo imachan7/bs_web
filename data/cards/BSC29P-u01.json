@@ -1,0 +1,1127 @@
+[
+  {
+    "cardId": "BSC29-001",
+    "name": "丁未機グロリアス・ラクーン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "十冠",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "メイン【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\n自分のデッキを上から3枚オープンできる。\nその中の系統：「異魔神」を持つブレイヴカード1枚と、系統：「神皇」/「十冠」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットの召喚時』\n手元から召喚したとき、自分の手札にある系統：「異魔神」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "BSC29-001-e1",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "white",
+            "white"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "revealOpen",
+                "count": 3
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                      "cardType": "brave",
+                      "family": "異魔神"
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                      "cardType": "spirit",
+                      "family": [
+                        "神皇",
+                        "十冠"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "trash"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC29-001-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "condition": {
+          "selfSummonedFrom": "tegamoto"
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "count": 1,
+          "dest": "summon",
+          "pay": "free",
+          "optional": true,
+          "pick": {
+            "cardType": "brave",
+            "family": "異魔神"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-002",
+    "name": "庚申師オンコット・マーリン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "十冠",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "メイン【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\n自分のデッキを上から3枚オープンできる。\nその中の系統：「異魔神」を持つブレイヴカード1枚と、系統：「神皇」/「十冠」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n手元から召喚したとき、自分の手札にある系統：「異魔神」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "BSC29-002-e1",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "yellow",
+            "yellow"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "revealOpen",
+                "count": 3
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                      "cardType": "brave",
+                      "family": "異魔神"
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                      "cardType": "spirit",
+                      "family": [
+                        "神皇",
+                        "十冠"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "trash"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC29-002-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "condition": {
+          "selfSummonedFrom": "tegamoto"
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "count": 1,
+          "dest": "summon",
+          "pay": "free",
+          "optional": true,
+          "pick": {
+            "cardType": "brave",
+            "family": "異魔神"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-003",
+    "name": "癸亥坊カラミティ・ウリ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "十冠",
+      "爆蒼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "メイン【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\n自分のデッキを上から3枚オープンできる。\nその中の系統：「異魔神」を持つブレイヴカード1枚と、系統：「神皇」/「十冠」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットの召喚時』\n手元から召喚したとき、自分の手札にある系統：「異魔神」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "BSC29-003-e1",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "blue",
+            "blue"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "revealOpen",
+                "count": 3
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                      "cardType": "brave",
+                      "family": "異魔神"
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                      "cardType": "spirit",
+                      "family": [
+                        "神皇",
+                        "十冠"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "trash"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC29-003-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "condition": {
+          "selfSummonedFrom": "tegamoto"
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "count": 1,
+          "dest": "summon",
+          "pay": "free",
+          "optional": true,
+          "pick": {
+            "cardType": "brave",
+            "family": "異魔神"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "LM16-01",
+    "name": "甲寅獣リボル・コレオン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "十冠",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C,LM",
+    "limited": false,
+    "effect": "メイン【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\n自分のデッキを上から3枚オープンできる。\nその中の系統：「異魔神」を持つブレイヴカード1枚と、系統：「神皇」/「十冠」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n手元から召喚したとき、自分の手札にある系統：「異魔神」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "LM16-01-e1",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "red",
+            "red"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "revealOpen",
+                "count": 3
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                      "cardType": "brave",
+                      "family": "異魔神"
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                      "cardType": "spirit",
+                      "family": [
+                        "神皇",
+                        "十冠"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "trash"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "LM16-01-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "condition": {
+          "selfSummonedFrom": "tegamoto"
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "count": 1,
+          "dest": "summon",
+          "pay": "free",
+          "optional": true,
+          "pick": {
+            "cardType": "brave",
+            "family": "異魔神"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "LM16-02",
+    "name": "壬辰竜ウロヴォドラ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "十冠",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "LM",
+    "limited": false,
+    "effect": "メイン【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\n自分のデッキを上から3枚オープンできる。\nその中の系統：「異魔神」を持つブレイヴカード1枚と、系統：「神皇」/「十冠」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n手元から召喚したとき、自分の手札にある系統：「異魔神」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "LM16-02-e1",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "purple",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "revealOpen",
+                "count": 3
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                      "cardType": "brave",
+                      "family": "異魔神"
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                      "cardType": "spirit",
+                      "family": [
+                        "神皇",
+                        "十冠"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "trash"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "LM16-02-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "condition": {
+          "selfSummonedFrom": "tegamoto"
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "count": 1,
+          "dest": "summon",
+          "pay": "free",
+          "optional": true,
+          "pick": {
+            "cardType": "brave",
+            "family": "異魔神"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "LM16-03",
+    "name": "辛酉鳥ゲイル・チキンナイト",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "十冠",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C,LM",
+    "limited": false,
+    "effect": "メイン【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\n自分のデッキを上から3枚オープンできる。\nその中の系統：「異魔神」を持つブレイヴカード1枚と、系統：「神皇」/「十冠」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットの召喚時』\n手元から召喚したとき、自分の手札にある系統：「異魔神」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "LM16-03-e1",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "green",
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "revealOpen",
+                "count": 3
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                      "cardType": "brave",
+                      "family": "異魔神"
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                      "cardType": "spirit",
+                      "family": [
+                        "神皇",
+                        "十冠"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "count": "all",
+                    "dest": "trash"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "LM16-03-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "condition": {
+          "selfSummonedFrom": "tegamoto"
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "count": 1,
+          "dest": "summon",
+          "pay": "free",
+          "optional": true,
+          "pick": {
+            "cardType": "brave",
+            "family": "異魔神"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-004",
+    "name": "茂上家の晩餐",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分のスピリットが破壊されたとき、相手のネクサス1つを破壊する。\nLv2『自分のアタックステップ』\n自分のスピリットがアタックしたとき、カード名に「蟹」/「カニ」/「ガニ」と入っている相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC29-004-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "destroy",
+          "nexus": "only",
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC29-004-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "nameContains": [
+              "蟹",
+              "カニ",
+              "ガニ"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-006",
+    "name": "コケツにいらずんばコージを得ず",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n自分のスピリットすべては、BP10000以上の相手のスピリット/アルティメット1体を指定してアタックできる。\nLv2『相手のアタックステップ』\n相手によって自分のライフが減ったとき、BP7000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC29-006-e1",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "target": "ownAll",
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true,
+          "targetMinBp": 10000
+        }
+      },
+      {
+        "id": "BSC29-006-e2",
+        "kind": "fieldEvent",
+        "event": "ownLifeDamaged",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 7000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-015",
+    "name": "クリムゾンストライク",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "メイン：\nこのターンの間、自分のスピリット1体をBP+10000し、“【真・激突】『このスピリットのアタック時』相手のスピリット/アルティメットは、可能ならブロックする”を与える。\nカード名に「ヴルム」と入っている自分のスピリットがいるとき、さらに、自分はデッキから2枚ドローする。\nフラッシュ：\nこのターンの間、スピリット1体をBP+3000する。",
+    "effects": [
+      {
+        "id": "BSC29-015-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "own",
+              "count": 1,
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 10000
+                },
+                {
+                  "type": "keyword",
+                  "keyword": "shinGekitotsu"
+                },
+                {
+                  "type": "grantTrigger",
+                  "trigger": "onAttack",
+                  "action": {
+                    "type": "timedEffect",
+                    "content": [
+                      {
+                        "type": "opponentMustBlock",
+                        "includeUltimate": true,
+                        "shinGekitotsu": true
+                      }
+                    ],
+                    "duration": "battle",
+                    "target": "self"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "nameContains": "ヴルム"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 2
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC29-015-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "both",
+          "count": 1,
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC29-017",
+    "name": "ライジングサン",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nBP合計5000まで相手のスピリットを好きなだけ破壊する。\nまたは、相手のネクサス1つを破壊する。\nカード名に「アポロ」と入っている自分のスピリット/アルティメットがいるとき、かわりに、BP合計10000まで相手のスピリットを好きなだけ破壊し、相手のネクサス1つを破壊する。",
+    "effects": [
+      {
+        "id": "BSC29-017-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "nameContains": "アポロ"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "destroy",
+                "count": "any",
+                "budget": {
+                  "by": "bp",
+                  "amount": 10000
+                }
+              },
+              {
+                "type": "destroy",
+                "nexus": "only",
+                "count": 1
+              }
+            ]
+          },
+          "else": {
+            "type": "chooseActionMode",
+            "modes": [
+              {
+                "label": "BP合計5000まで相手のスピリットを好きなだけ破壊する",
+                "actions": [
+                  {
+                    "type": "destroy",
+                    "count": "any",
+                    "budget": {
+                      "by": "bp",
+                      "amount": 5000
+                    }
+                  }
+                ]
+              },
+              {
+                "label": "相手のネクサス1つを破壊する",
+                "actions": [
+                  {
+                    "type": "destroy",
+                    "nexus": "only",
+                    "count": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

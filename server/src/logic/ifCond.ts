@@ -14,6 +14,7 @@ import { rensaIgnoresCondition } from "../../../shared/rules/rensa"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { uTriggerHittingNow } from "../../../shared/rules/uTrigger"
 import { unknownCondition } from "../../../shared/unknownCondition"
+import { instSummonedFrom } from "./triggeredCondition"
 
 // if の条件判定。ifHandler と、AI の「払って発揮するか」の判断（server/src/ai/legalMoves.ts）が共用する
 export function ifCondMet(
@@ -128,7 +129,7 @@ export function ifCondMet(
           : "selfSummonedBy" in cond
           ? self?.summonedBy === cond.selfSummonedBy
           : "selfSummonedFrom" in cond
-          ? self?.summonedFrom === cond.selfSummonedFrom
+          ? instSummonedFrom(self, cond.selfSummonedFrom)
           : "lastBuffed" in cond
           ? ((t, f) => t !== null && f !== SELF_REQUIRED && matchesTarget(state, t.pid, t.inst, f, self?.instanceId))(
                 state.lastBpBuffTargetId !== undefined ? findSpiritAny(state, state.lastBpBuffTargetId) : null,
