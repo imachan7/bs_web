@@ -1584,7 +1584,8 @@
               "星魂"
             ]
           },
-          "to": "life"
+          "to": "life",
+          "optional": true
         }
       },
       {
@@ -1669,7 +1670,8 @@
               "星魂"
             ]
           },
-          "to": "life"
+          "to": "life",
+          "optional": true
         }
       },
       {
@@ -1756,7 +1758,8 @@
               "星魂"
             ]
           },
-          "to": "life"
+          "to": "life",
+          "optional": true
         }
       },
       {
@@ -1838,7 +1841,8 @@
               "星魂"
             ]
           },
-          "to": "life"
+          "to": "life",
+          "optional": true
         }
       },
       {
@@ -1926,7 +1930,8 @@
               "星魂"
             ]
           },
-          "to": "life"
+          "to": "life",
+          "optional": true
         }
       },
       {
@@ -3026,7 +3031,8 @@
               "星魂"
             ]
           },
-          "to": "life"
+          "to": "life",
+          "optional": true
         }
       },
       {
@@ -3223,7 +3229,8 @@
         "action": {
           "type": "moveSoulCore",
           "from": "reserve",
-          "to": "life"
+          "to": "life",
+          "optional": true
         }
       },
       {
