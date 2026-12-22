@@ -220,10 +220,10 @@ console.log("=== 4b. N3 (field): BS39-023-e1 装甲：緑は候補に残るが�
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === SOKU), "【神速】スピリットが召喚された")
     assert(s.players.p1.reserve === 0, "軽減0のままコスト3＋コア1＝4を消費した")
 
-    // exhaustPreventByPay（BS18-014）：いまは聞かずに疲労させ、途中で選択待ちが立って召喚が壊れないこと
+    // exhaustPreventByPay（BS18-014）：守る側（p2）に確認が出て、「支払わない」ならそのまま疲労させて召喚完了
     const s2 = game("n3-crown-exhaust-prevent", true)
     const crown2 = putSpirit(s2, "p1", CROWN, 1)
-    const preventer = putSpirit(s2, "p2", EXHAUST_PREVENT, 1) // 紫・コスト5・exhaustPreventByPay
+    const preventer = putSpirit(s2, "p2", EXHAUST_PREVENT, 1) // 紫・コスト4・exhaustPreventByPay
     const oppAtk2 = putSpirit(s2, "p2", VANILLA, 1)
     s2.players.p1.hand = [SOKU]
     s2.players.p1.reserve = 1
@@ -236,9 +236,13 @@ console.log("=== 4b. N3 (field): BS39-023-e1 装甲：緑は候補に残るが�
         handIndex: 0,
         preludeTargets: [{ effectId: "BS39-023-e1", sourceInstanceId: crown2.instanceId, instanceIds: [preventer.instanceId] }],
     })
-    assert(errPrev === null, `exhaustPreventByPay 持ちを選んでも途中で壊れず召喚できる（${errPrev ?? ""}）`)
-    assert(s2.pendingChoice === null, "選択待ちは立たず完了する")
-    assert(preventer.isRested === true && s2.players.p1.field.spirits.some((sp) => sp.cardId === SOKU), "聞かずに疲労させて召喚完了")
+    assert(errPrev === null, `exhaustPreventByPay 持ちを選んでも途中で壊れない（${errPrev ?? ""}）`)
+    assert(s2.pendingChoice?.pid === "p2" && s2.pendingChoice.options?.includes("支払わない") === true, "守る側（p2）に疲労回避の確認が出る")
+    assert(preventer.isRested === false && s2.players.p1.hand.length === 1, "確認中はまだ盤面を動かさない")
+    const errDecline = handleAction(s2, "p2", { type: "resolveChoice", option: "支払わない" })
+    assert(errDecline === null, `支払わないで召喚が続く（${errDecline ?? ""}）`)
+    assert(s2.pendingChoice === null, "選択待ちが解消して完了する")
+    assert(preventer.isRested === true && s2.players.p1.field.spirits.some((sp) => sp.cardId === SOKU), "防がなかったので疲労させて召喚完了")
 }
 
 console.log("=== 5. BS39-023-e2: クラウン・クレインのアタック時（Lv2でボイドからリザーブにコア2個） ===")

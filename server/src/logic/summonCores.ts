@@ -37,7 +37,10 @@ export function summonPayPlan(state: GameState, pid: PlayerId, need: number, res
             : [{ instanceId: scId, count: 1, includeSoulCore: true }, ...rest.paySources]
         return { paySources, soulFromReserve: false }
     }
-    if (reserveOnly) return normalReserveOf(state.players[pid]) >= need ? { paySources: [], soulFromReserve: false } : null
+    if (reserveOnly) {
+        if (normalReserveOf(state.players[pid]) >= need) return { paySources: [], soulFromReserve: false }
+        return soulCoreInReserve(state.players[pid]) && state.players[pid].reserve >= need ? { paySources: [], soulFromReserve: true } : null
+    }
     return costPayPlan(state, pid, need, sourceKeep)
 }
 
@@ -63,13 +66,13 @@ export function summonCoreLabel(o: { level: number; cores: number }): string {
 
 // Lv が2つ以上選べる、またはリザーブだけでは足りないとき、支払い待ち（effectCostPay）を立てて true。
 // 答えを受けた choice.ts が、選ばれた Lv のコア数を resume の placeCores に入れて再開する。非対話は立てない（維持コアだけ置く）
-export function askSummonCores(state: GameState, pid: PlayerId, card: CardData, cost: number, resume: EffectAction, surcharge = false, reserveOnly = false, declinable = false, requireSoulForCost = false, sourceKeep?: SourceCoreKeep): boolean {
+export function askSummonCores(state: GameState, pid: PlayerId, card: CardData, cost: number, resume: EffectAction, surcharge = false, reserveOnly = false, declinable = false, requireSoulForCost = false, sourceKeep?: SourceCoreKeep, forceAsk = false): boolean {
     if (!state.interactiveTargets) return false
     const options = summonCoreOptions(state, pid, card, cost, reserveOnly, requireSoulForCost, sourceKeep)
     const first = options[0]
     if (first === undefined) return false
     const toll = summonVoidToll(state, card, pid)
-    if (!requireSoulForCost && options.length < 2 && normalReserveOf(state.players[pid]) >= cost + first.cores + toll) return false
+    if (!forceAsk && !requireSoulForCost && options.length < 2 && normalReserveOf(state.players[pid]) >= cost + first.cores + toll) return false
     suspend(state, {
         pid,
         kind: "option",

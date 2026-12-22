@@ -1,14 +1,38 @@
 // 概念: kind:"summonPrelude"（召喚コスト支払いの前に選んだ対象を破壊・疲労させ、結果で召喚コストを下げる。N3：BS39-023-1・BS39-040-1）
-import type { Color, GameState, PaySource, PlayerId } from "../type"
+import type { Color, GameAction, GameState, PaySource, PlayerId } from "../type"
+import type { EffectAttempt } from "../../../shared/rules"
+import { flashSummonPayableInstanceIds, payAssistCandidates } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
-import { summonSurcharge } from "../../../shared/cost"
+import { exSymbolsOfTrashCard, findSokuFreeSummonSource, summonSurcharge } from "../../../shared/cost"
 import { battlers, instColors } from "../../../shared/rules/level"
-import { preludeExhaustCause, preludeTargetOf, summonPreludeSpecs, validateSummonPreludeForSummon, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
-import { summonCostWithPayOff } from "../../../shared/summonPayOff"
+import {
+    preludeExhaustCause,
+    preludeTargetKey,
+    preludeTargetOf,
+    summonCostWithPrelude,
+    summonPreludeExhaustEffective,
+    summonPreludeSpecs,
+    validateSummonPreludeForSummon,
+    type SummonPreludeTarget,
+} from "../../../shared/rules/summonPrelude"
+import { summonVoidToll } from "../../../shared/rules/summonToll"
+import { summonCostWithPayOff, summonPayOffOptions } from "../../../shared/summonPayOff"
 import { validateSummonPayOff } from "./summonPayOff"
 import { getCard, log } from "./GameState"
+import { payAutoPlan } from "./payCost"
 import { destroyTargetsBatch } from "./removal"
 import { exhaustSpirit } from "./state/exhaust"
+import { findExhaustPrevention, payExhaustPreventCost, preventExhaustByPay } from "./state/exhaustPrevent"
+import { askSummonCores, summonCoreOptions, summonPayPlan } from "./summonCores"
+import { summonConditionIgnoreNeedsSoulCore } from "./summonGate"
+import { askTargetNegateIfNeeded, tryPayableTargetNegate } from "./targetNegate"
+
+// 召喚前の疲労に対する「コストを払って防ぐ」確認の途中経過（state に置かず action / 引数で運ぶ）
+export type SummonPreludeResolution = {
+    decided: Record<string, "prevented" | "declined">
+    targetNegateDeclined?: string[]
+    repaid?: { placeCores: number; placeSoulCore?: true; paidWithSoulCore?: true }
+}
 
 // validateSummon 向け：payOff・summonPrelude の検証・破壊返還コア・assist 前の基本コスト計算をまとめる
 export function validateSummonPreludeAndCost(
@@ -49,6 +73,191 @@ export function validateSummonPreludeAndCost(
     return { destroyIds: check.destroyIds, returned: check.returned, costBeforeAssist }
 }
 
+// 盤面を動かす前に、summonPrelude で疲労させる相手がコストを払って防げるかを確認し、
+// 防がれた場合は軽減0でコストを再計算して支払いを選び直させる（払えないときは召喚しなかったことにする）
+export function prepareSummonPreludeBeforeMove(
+    state: GameState,
+    pid: PlayerId,
+    cardId: string,
+    preludeTargets: SummonPreludeTarget[] | undefined,
+    resumeAction: Extract<GameAction, { type: "summon" }> | undefined,
+    resolution: SummonPreludeResolution | undefined,
+): { status: "asked" | "aborted" } | { status: "proceed"; preventedKeys: ReadonlySet<string> | undefined; repaid: SummonPreludeResolution["repaid"] } {
+    if (resolution?.repaid !== undefined) {
+        const preventedKeys = new Set(Object.entries(resolution.decided).filter(([, v]) => v === "prevented").map(([k]) => k))
+        return { status: "proceed", preventedKeys: preventedKeys.size > 0 ? preventedKeys : undefined, repaid: resolution.repaid }
+    }
+    const specs = summonPreludeSpecs(state, pid, cardId)
+    if (specs.length === 0 || preludeTargets === undefined) {
+        return { status: "proceed", preventedKeys: undefined, repaid: undefined }
+    }
+    const decided: Record<string, "prevented" | "declined"> = { ...(resolution?.decided ?? {}) }
+    const targetNegateDeclined = new Set(resolution?.targetNegateDeclined ?? [])
+    const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
+
+    for (const spec of specs) {
+        if (spec.op !== "exhaust" || spec.side !== "opponent") continue
+        const ids = preludeTargetOf(spec, preludeTargets)
+        if (ids.length === 0) continue
+        const cause = preludeExhaustCause(state, pid, spec)
+        const sourceInst =
+            spec.sourceInstanceId === null
+                ? null
+                : battlers(state.players[pid]).find((b) => b.instanceId === spec.sourceInstanceId) ??
+                  state.players[pid].field.nexuses.find((n) => n.instanceId === spec.sourceInstanceId) ??
+                  null
+        for (const id of ids) {
+            const key = preludeTargetKey(spec, id)
+            if (decided[key] !== undefined) continue
+            const inst = battlers(state.players[oppPid]).find((b) => b.instanceId === id)
+            if (!inst || !summonPreludeExhaustEffective(state, pid, spec, oppPid, inst)) {
+                decided[key] = "declined"
+                continue
+            }
+            if (!targetNegateDeclined.has(key) && cause.kind === "effect") {
+                const attempt: EffectAttempt = {
+                    op: "exhaust",
+                    scope: cause.source.scope,
+                    actorPid: pid,
+                    ...(cause.source.sourceType !== undefined ? { sourceType: cause.source.sourceType } : {}),
+                    ...(cause.source.sourceColors !== undefined ? { sourceColors: cause.source.sourceColors } : {}),
+                    ...(cause.source.sourceInstanceId !== undefined ? { sourceInstanceId: cause.source.sourceInstanceId } : {}),
+                    ...(cause.source.sourceCardId !== undefined ? { sourceCardId: cause.source.sourceCardId } : {}),
+                    ...(cause.source.extraSourceTypes !== undefined ? { extraSourceTypes: cause.source.extraSourceTypes } : {}),
+                }
+                if (state.interactiveTargets && resumeAction !== undefined) {
+                    const resume = {
+                        type: "summonPreludeResumeInternal" as const,
+                        summonerPid: pid,
+                        summon: resumeAction,
+                        decided: { ...decided },
+                        ...(targetNegateDeclined.size > 0 ? { targetNegateDeclined: [...targetNegateDeclined] } : {}),
+                        step: { kind: "targetNegate" as const, key, targetInstanceId: inst.instanceId },
+                    }
+                    if (askTargetNegateIfNeeded(state, oppPid, inst, attempt, resume, sourceInst, spec.sourceName)) {
+                        return { status: "asked" }
+                    }
+                } else if (!state.interactiveTargets) {
+                    if (tryPayableTargetNegate(state, oppPid, inst, attempt) !== null) {
+                        decided[key] = "prevented"
+                        continue
+                    }
+                }
+                targetNegateDeclined.add(key)
+            }
+            if (cause.kind === "effect" && cause.source.sourceType !== undefined) {
+                const preventCause = {
+                    causePid: pid,
+                    causeType: cause.source.sourceType,
+                    sourceColors: cause.source.sourceColors,
+                    effectSourceInstanceId: cause.source.sourceInstanceId,
+                    sourceCardId: cause.source.sourceCardId,
+                    extraSourceTypes: cause.source.extraSourceTypes,
+                    scope: cause.source.scope,
+                }
+                if (state.interactiveTargets && resumeAction !== undefined) {
+                    const resume = {
+                        type: "summonPreludeResumeInternal" as const,
+                        summonerPid: pid,
+                        summon: resumeAction,
+                        decided: { ...decided },
+                        ...(targetNegateDeclined.size > 0 ? { targetNegateDeclined: [...targetNegateDeclined] } : {}),
+                        step: { kind: "exhaustPrevent" as const, key },
+                    }
+                    if (preventExhaustByPay(state, oppPid, inst, preventCause, true, resume)) {
+                        return { status: "asked" }
+                    }
+                } else if (!state.interactiveTargets) {
+                    const found = findExhaustPrevention(state, oppPid, inst, preventCause)
+                    if (found !== null) {
+                        payExhaustPreventCost(state, oppPid, found.source, found.effect, inst)
+                        decided[key] = "prevented"
+                        continue
+                    }
+                }
+            }
+            decided[key] = "declined"
+        }
+    }
+
+    const preventedKeys = new Set(Object.entries(decided).filter(([, v]) => v === "prevented").map(([k]) => k))
+    if (preventedKeys.size === 0) {
+        return { status: "proceed", preventedKeys: undefined, repaid: undefined }
+    }
+
+    // 相手が防いだ：その対象を軽減0として新しいコストを計算し直す
+    const card = getCard(cardId)
+    const mode = resumeAction?.mode ?? { kind: "normal" as const }
+    const isSoku = mode.kind === "soku"
+    const isSoulSoku = mode.kind === "soulSoku"
+    const flashZone = resumeAction?.fromTegamoto === true ? "tegamoto" : "hand"
+    const payableFieldIds = mode.kind === "normal" ? null : flashSummonPayableInstanceIds(state, pid, cardId, flashZone)
+    const reserveOnly = payableFieldIds !== null && payableFieldIds.size === 0
+    const requireSoulForCost = isSoulSoku || (card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, "hand", true))
+
+    let newCost: number
+    if (isSoulSoku) {
+        newCost = 1 + summonSurcharge(state, pid, card)
+    } else {
+        const exReductionSymbols = (resumeAction?.exReductionTrashIndices ?? []).flatMap((idx) => exSymbolsOfTrashCard(state, pid, idx))
+        let shinsokuDiscount = 0
+        if (resumeAction?.shinsokuAssistInstanceIds && resumeAction.shinsokuAssistInstanceIds.length > 0) {
+            const cands = new Map(payAssistCandidates(state, pid, { cardId, flash: isSoku }).map((c) => [c.instanceId, c]))
+            for (const id of resumeAction.shinsokuAssistInstanceIds) shinsokuDiscount += cands.get(id)?.discount ?? 0
+        }
+        const sokuFreeSource = resumeAction?.altSummonNexusInstanceIds === undefined && isSoku ? findSokuFreeSummonSource(state, pid) : null
+        const sokuFree = sokuFreeSource !== null && resumeAction?.sokuFreeChoice !== false
+        const payOff = resumeAction?.payOffInstanceId === undefined ? undefined : summonPayOffOptions(state, pid, cardId).find((o) => o.targetInstanceId === resumeAction.payOffInstanceId)
+        const rawCost =
+            resumeAction?.altSummonNexusInstanceIds !== undefined
+                ? summonSurcharge(state, pid, card)
+                : payOff !== undefined
+                  ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols)
+                  : summonCostWithPrelude(state, pid, cardId, preludeTargets, {
+                        exReductionSymbols,
+                        fromHand: true,
+                        ...(resumeAction?.fromTegamoto === true ? { origin: "tegamoto" as const } : {}),
+                        ...(resumeAction?.useOptionalCost !== undefined ? { costOverride: resumeAction.useOptionalCost } : {}),
+                        ...(resumeAction?.millDeckCount !== undefined && resumeAction.millDeckCount > 0 ? { millDeckCount: resumeAction.millDeckCount } : {}),
+                        preventedKeys,
+                    })
+        const baseCost = Math.max(0, rawCost - shinsokuDiscount)
+        newCost = sokuFree && baseCost > 0 ? 0 : baseCost
+    }
+
+    const options = summonCoreOptions(state, pid, card, newCost, reserveOnly, requireSoulForCost)
+    if (options.length === 0) {
+        log(state, `${state.players[pid].name}はコストが足りず、${card.name}を召喚できなかった。`)
+        return { status: "aborted" }
+    }
+    if (state.interactiveTargets && resumeAction !== undefined) {
+        const resume = {
+            type: "summonPreludeResumeInternal" as const,
+            summonerPid: pid,
+            summon: resumeAction,
+            decided: { ...decided },
+            ...(targetNegateDeclined.size > 0 ? { targetNegateDeclined: [...targetNegateDeclined] } : {}),
+            step: { kind: "repaid" as const },
+        }
+        askSummonCores(state, pid, card, newCost, resume, false, reserveOnly, false, requireSoulForCost, undefined, true)
+        return { status: "asked" }
+    }
+    const first = options[0]!
+    const toll = summonVoidToll(state, card, pid)
+    const plan = summonPayPlan(state, pid, newCost + first.cores + toll, reserveOnly, requireSoulForCost)!
+    const { placedFromField, soulMaintain, soulTrashed } = payAutoPlan(state, pid, newCost, first.cores + toll, plan, requireSoulForCost)
+    state.players[pid].reserve += placedFromField
+    return {
+        status: "proceed",
+        preventedKeys,
+        repaid: {
+            placeCores: first.cores,
+            ...(soulMaintain ? { placeSoulCore: true as const } : {}),
+            ...(soulTrashed ? { paidWithSoulCore: true as const } : {}),
+        },
+    }
+}
+
 // 召喚コスト支払い直前に、選んだ preludeTargets の破壊・疲労を解決する（破壊は同時）。
 // 検証（候補・数の範囲・支払い可否）は validateSummon で済んでいる前提
 export function executeSummonPreludes(
@@ -57,6 +266,7 @@ export function executeSummonPreludes(
     cardId: string,
     preludeTargets: SummonPreludeTarget[] | undefined,
     preludeDiscount: number,
+    preventedKeys?: ReadonlySet<string>,
 ): void {
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
     const specs = summonPreludeSpecs(state, pid, cardId)
@@ -88,6 +298,7 @@ export function executeSummonPreludes(
         } else if (spec.op === "exhaust") {
             const cause = preludeExhaustCause(state, pid, spec)
             for (const id of ids) {
+                if (preventedKeys?.has(preludeTargetKey(spec, id))) continue
                 const inst = battlers(state.players[targetPid]).find((b) => b.instanceId === id)
                 if (!inst) continue
                 exhaustSpirit(state, targetPid, inst, cause)
