@@ -259,6 +259,7 @@
         },
         "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
         }
       },
@@ -404,6 +405,7 @@
         "perRenjinDestroyedSpirit": true,
         "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
         }
       }

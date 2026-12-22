@@ -109,13 +109,13 @@ console.log("=== カイザーアトラス皇帝：減らせるライフが無け
     const s = base("kaiser-no-life")
     s.players.p2.life = 0
     const before = s.players.p1.reserve
-    resolveAction(s, "p1", null, { type: "pay", cost: { type: "removeCores", side: "own", from: ["reserve"], to: "void", count: 1 }, then: { type: "lifeCrush", count: 2} })
+    resolveAction(s, "p1", null, { type: "pay", cost: { type: "removeCores", side: "own", from: ["reserve"], to: "void", count: 1 }, then: { type: "lifeCrush", dest: "reserve", count: 2} })
     assert(s.players.p1.reserve === before, "リザーブのコアが減らない")
 
     const s2 = base("kaiser-with-life")
     s2.players.p2.life = 3
     const before2 = s2.players.p1.reserve
-    resolveAction(s2, "p1", null, { type: "pay", cost: { type: "removeCores", side: "own", from: ["reserve"], to: "void", count: 1 }, then: { type: "lifeCrush", count: 2} })
+    resolveAction(s2, "p1", null, { type: "pay", cost: { type: "removeCores", side: "own", from: ["reserve"], to: "void", count: 1 }, then: { type: "lifeCrush", dest: "reserve", count: 2} })
     assert(s2.players.p1.reserve === before2 - 1, "ライフがあればコアを払う")
     assert(s2.players.p2.life === 1, "相手のライフが2つ減る")
 }

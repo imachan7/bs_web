@@ -32,7 +32,7 @@ const inTrash = (s: GameState) => s.players.p2.trashCards.filter((c) => c === "B
 console.log("=== 効果でのライフバーン（lifeCrush）から守る ===")
 {
     const s = setup()
-    resolveAction(s, "p1", null, { type: "lifeCrush", count: 1 })
+    resolveAction(s, "p1", null, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(s.players.p2.life === 1, "ライフは0にならない")
     assert(s.winner === null, "敗北しない")
     assert(inTrash(s) === 1, "ネクサスは自分のトラッシュへ置かれる")
@@ -43,13 +43,13 @@ console.log("=== 複数枚あっても、1回のライフ0につき1枚だけ使
 {
     const s = setup(3)
     for (let i = 1; i <= 3; i++) {
-        resolveAction(s, "p1", null, { type: "lifeCrush", count: 1 })
+        resolveAction(s, "p1", null, { type: "lifeCrush", dest: "reserve", count: 1 })
         assert(s.players.p2.life === 1, `${String(i)}回目：ライフは0にならない`)
         assert(inTrash(s) === i, `${String(i)}回目：消費したのは累計${String(i)}枚だけ`)
         assert(onField(s) === 3 - i, `${String(i)}回目：残りは${String(3 - i)}枚`)
     }
     // 4回目は守るものが無いので敗北する
-    resolveAction(s, "p1", null, { type: "lifeCrush", count: 1 })
+    resolveAction(s, "p1", null, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(s.players.p2.life === 0, "4回目はライフが0になる")
     assert(s.winner === "p1", "守るネクサスが尽きたら敗北する")
 }
@@ -57,7 +57,7 @@ console.log("=== 複数枚あっても、1回のライフ0につき1枚だけ使
 console.log("=== 王都が無ければ、そのまま敗北する（テストの対照） ===")
 {
     const s = setup(0)
-    resolveAction(s, "p1", null, { type: "lifeCrush", count: 1 })
+    resolveAction(s, "p1", null, { type: "lifeCrush", dest: "reserve", count: 1 })
     assert(s.players.p2.life === 0 && s.winner === "p1", "守りが無ければ敗北する")
 }
 

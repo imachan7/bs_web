@@ -636,6 +636,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "targets": 2,
      "count": 1
     },
@@ -798,6 +799,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "to": "reserve",
      "count": 1,
      "target": "spread"
@@ -3287,6 +3289,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "countCounter": "selfSymbols",
      "target": "spread"
@@ -3349,6 +3352,7 @@
     "whileCombined": true,
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     },
     "optional": false
@@ -4852,6 +4856,7 @@
      },
      "then": {
       "type": "removeCores",
+      "from": ["spirit"],
       "target": "spread",
       "count": 2
      }

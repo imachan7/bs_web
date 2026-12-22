@@ -1495,6 +1495,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "to": "void",
      "count": 1,
      "target": "spread"
@@ -1993,6 +1994,7 @@
     },
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     }
    }
@@ -2621,6 +2623,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "own",
       "target": "self",
       "to": "trash",
@@ -4632,6 +4635,7 @@
            },
            "action": {
             "type": "lifeCrush",
+            "dest": "reserve",
             "count": 1
            }
           }
@@ -4712,6 +4716,7 @@
     },
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     }
    },
@@ -4730,6 +4735,7 @@
      "hit": [
       {
        "type": "removeCores",
+       "from": ["spirit"],
        "targets": 1,
        "count": "all",
        "leaveAtLeast": 1
@@ -4747,6 +4753,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     }
@@ -4810,6 +4817,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "countCounter": {
       "ownSpirits": {
@@ -7125,6 +7133,7 @@
       },
       {
        "type": "lifeCrush",
+       "dest": "reserve",
        "count": 2
       }
      ]
@@ -7316,6 +7325,7 @@
        },
        "then": {
         "type": "lifeCrush",
+        "dest": "reserve",
         "count": 1
        }
       }
@@ -7848,6 +7858,7 @@
     },
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     }
    }
@@ -7961,6 +7972,7 @@
              "minEventCount": 6,
              "action": {
               "type": "lifeCrush",
+              "dest": "reserve",
               "count": 1
              }
             }

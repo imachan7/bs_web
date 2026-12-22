@@ -308,6 +308,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 2
         }
       }
@@ -503,6 +504,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "countCounter": {
             "ownFamily": "霊獣"
@@ -674,6 +676,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "target": "all",
           "count": 1
         }
@@ -823,6 +826,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "targets": 2,
           "count": "all",
           "leaveAtLeast": 1
@@ -923,6 +927,7 @@
         "subjectSide": "own",
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "targets": 1,
           "count": "all",
           "leaveAtLeast": 1
@@ -1014,6 +1019,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "countCounter": {
             "ownFamily": [

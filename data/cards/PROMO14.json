@@ -137,6 +137,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "targets": 1,
           "count": "all",
           "leaveAtLeast": 1,
@@ -5938,6 +5939,7 @@
                   },
                   "action": {
                     "type": "lifeCrush",
+                    "dest": "reserve",
                     "count": 1
                   }
                 }
@@ -6045,6 +6047,7 @@
                   },
                   "action": {
                     "type": "lifeCrush",
+                    "dest": "reserve",
                     "count": 1
                   }
                 }
@@ -6135,6 +6138,7 @@
                   },
                   "action": {
                     "type": "lifeCrush",
+                    "dest": "reserve",
                     "count": 1
                   }
                 }
@@ -6379,6 +6383,7 @@
         },
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "target": "spread"
         }
@@ -7821,6 +7826,7 @@
                     },
                     "then": {
                       "type": "lifeCrush",
+                      "dest": "reserve",
                       "count": 1
                     }
                   }

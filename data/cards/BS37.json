@@ -376,6 +376,7 @@
           "actions": [
             {
               "type": "removeCores",
+              "from": ["spirit"],
               "count": 2
             },
             {
@@ -480,6 +481,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "target": "spread"
         }
@@ -545,6 +547,7 @@
                   "trigger": "onBattleWin",
                   "action": {
                     "type": "lifeCrush",
+                    "dest": "trash",
                     "count": 1
                   },
                   "battleRole": "attacker"
@@ -2057,6 +2060,7 @@
           "actions": [
             {
               "type": "removeCores",
+              "from": ["spirit"],
               "count": 1
             },
             {
@@ -2966,6 +2970,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "target": "spread",
           "countCounter": {
@@ -3929,6 +3934,7 @@
           },
           "then": {
             "type": "lifeCrush",
+            "dest": "reserve",
             "count": 1
           }
         }
@@ -4297,6 +4303,7 @@
             },
             {
               "type": "lifeCrush",
+              "dest": "reserve",
               "count": 1,
               "countCounter": {
                 "revealed": {

@@ -984,6 +984,7 @@
     },
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "target": "all",
      "filter": {
       "keywordExclude": "tensho"
@@ -1600,6 +1601,7 @@
     "winnerFamilyFilter": "龍帝",
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     }
    }
@@ -1845,6 +1847,7 @@
     ],
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     },
     "optional": false
@@ -4086,6 +4089,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "filter": {
       "maxBp": 5000
      },
@@ -4764,6 +4768,7 @@
        "trigger": "onBattleWin",
        "action": {
         "type": "lifeCrush",
+        "dest": "reserve",
         "count": 1,
         "countCounter": "selfSymbols"
        },
@@ -4946,6 +4951,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "own",
       "to": "trash",
       "target": "spread",
@@ -4953,6 +4959,7 @@
      },
      "then": {
       "type": "removeCores",
+      "from": ["spirit"],
       "to": "trash",
       "target": "spread",
       "count": 5,
@@ -5728,6 +5735,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "target": "all",
      "count": 2
     },
@@ -5762,6 +5770,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "to": "void",
      "count": 2,
      "target": "spread"
@@ -5837,6 +5846,7 @@
     ],
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     },
     "optional": false
@@ -5855,6 +5865,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "own",
       "target": "self",
       "to": "void",

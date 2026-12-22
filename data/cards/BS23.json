@@ -4992,6 +4992,7 @@
      "type": "pay",
      "cost": {
       "type": "removeCores",
+      "from": ["spirit"],
       "side": "own",
       "target": "self",
       "count": "any",
@@ -6469,6 +6470,7 @@
          "trigger": "onBattleWin",
          "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
          }
         }

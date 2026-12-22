@@ -127,6 +127,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1
         }
       },
@@ -213,6 +214,7 @@
         "optional": false,
         "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
         }
       },
@@ -961,6 +963,7 @@
         },
         "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
         }
       },
@@ -987,6 +990,7 @@
         },
         "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
         }
       }
@@ -1175,6 +1179,7 @@
         },
         "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
         }
       },
@@ -1400,6 +1405,7 @@
               },
               "then": {
                 "type": "removeCores",
+                "from": ["spirit"],
                 "side": "opponent",
                 "target": "all",
                 "count": "all",
@@ -2761,6 +2767,7 @@
         },
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "target": "spread"
         }
@@ -2839,6 +2846,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "countCounter": {
             "ownFamily": [
@@ -2899,6 +2907,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 2,
           "target": "one"
         }
@@ -2957,6 +2966,7 @@
           "actions": [
             {
               "type": "removeCores",
+              "from": ["spirit"],
               "count": 2,
               "target": "one"
             },

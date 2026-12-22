@@ -771,6 +771,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "leaveAtLeast": 1,
      "target": "spread"
@@ -972,6 +973,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "targets": 1,
      "count": "all",
      "leaveAtLeast": 1
@@ -1040,6 +1042,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     },
@@ -1286,6 +1289,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "side": "both",
      "target": "all",
      "count": "all",
@@ -1370,6 +1374,7 @@
     },
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     }
@@ -1383,6 +1388,7 @@
     ],
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "countCounter": {
       "ownKeyword": "jugeki"
@@ -4555,6 +4561,7 @@
     },
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     }
@@ -4615,6 +4622,7 @@
     "turn": "opponent",
     "action": {
      "type": "removeCores",
+     "from": ["nexus"],
      "side": "own",
      "target": "self",
      "to": "trash",
@@ -5698,6 +5706,7 @@
     "timing": "flash",
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "to": "trash",
      "count": "toLowerLevel"
     }

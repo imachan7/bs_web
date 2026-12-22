@@ -67,6 +67,7 @@
             },
             "then": {
               "type": "lifeCrush",
+              "dest": "reserve",
               "count": 1
             }
           }
@@ -536,6 +537,7 @@
           "actions": [
             {
               "type": "removeCores",
+              "from": ["spirit"],
               "to": "trash",
               "targets": 2,
               "count": 2
@@ -548,6 +550,7 @@
               },
               "then": {
                 "type": "lifeCrush",
+                "dest": "reserve",
                 "count": 1,
                 "countCounter": {
                   "lastVanished": {
