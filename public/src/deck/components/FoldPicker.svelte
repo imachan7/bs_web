@@ -6,6 +6,7 @@
 
     export interface PickerGroup {
         heading: string | null
+        logo?: string // 見出しに出す絵（編のロゴ）。無ければ文字だけ
         color?: string // 見出しを色の札にする（系統の「赤」「紫」）
         // row＝同じ見出しの中の段（通常弾・デッキ・BSC・プロモ）。badge＝カードの文と同じ札で出す
         items: { value: string; text: string; cls?: string | undefined; row?: string; badge?: EffectBadgeKind }[]
@@ -55,7 +56,7 @@
                     {@const gOpen = openGroups.has(g.heading)}
                     <div class="sub">
                         <button type="button" class="sub-toggle" data-wide="折りたたみの年代見出し行は横いっぱいにして押しやすくする" aria-expanded={gOpen} onclick={() => flipGroup(g.heading as string)}>
-                            <span class="sub-label">{g.heading}{#if gCount > 0}<span class="sec-count">（{gCount}）</span>{/if}</span>
+                            <span class="sub-label">{#if g.logo}<img class="era-logo" src={g.logo} alt={g.heading} loading="lazy" />{:else}{g.heading}{/if}{#if gCount > 0}<span class="sec-count">（{gCount}）</span>{/if}</span>
                             <span class="arrow">{gOpen ? "△" : "▽"}</span>
                         </button>
                         {#if gOpen}
@@ -91,7 +92,8 @@
     .sub { display: flex; flex-direction: column; gap: 4px; padding-left: 8px; border-left: 1px solid #3a3d44; }
     .sub-toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 4px 4px; background: transparent; border: none; color: var(--t-muted, #b8bdd4); font-size: 12px; font-weight: 600; text-align: left; }
     .sub-toggle:hover { background: rgba(255, 255, 255, 0.04); color: var(--t-text, #e8e8f0); }
-    .sub-label { min-width: 0; }
+    .sub-label { min-width: 0; display: flex; align-items: center; gap: 8px; }
+    .era-logo { height: 40px; width: auto; border-radius: 4px; display: block; }
     .label { flex: none; white-space: nowrap; font-size: 12px; color: #b8bdd4; }
     .chips { display: flex; flex-wrap: wrap; gap: 4px; }
     .row-label { flex-basis: 100%; margin-top: 4px; font-size: 12px; color: #b8bdd4; }
