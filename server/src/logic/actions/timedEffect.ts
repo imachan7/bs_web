@@ -111,7 +111,7 @@ function contentLabel(action: TimedEffect): string {
     const bpAs = action.content.flatMap((c) => (c.type === "bpAs" ? [`Lv${c.levels.join("/")}のBPを${c.amount}として扱う`] : []))
     const colorless = action.content.some((c) => c.type === "colorless") ? ["色を無いものとして扱う"] : []
     const blockCost = action.content.some((c) => c.type === "blockCost") ? ["ブロックするには支払いが要る"] : []
-    const blockCount = action.content.flatMap((c) => (c.type === "blockRequiresCount" ? [`スピリット${c.count}体でないとブロックできない`] : []))
+    const blockCount = action.content.flatMap((c) => (c.type === "blockRequiresCount" ? [`スピリット${c.spiritCount}体かアルティメット${c.ultimateCount}体でないとブロックできない`] : []))
     const skipRefresh = action.content.some((c) => c.type === "cantRefresh") ? ["回復できない"] : []
     const kindSwitch = action.content.some((c) => c.type === "kindSwitch") ? ["効果の対象をアルティメットに変更できる"] : []
     const untargetable = action.content.some((c) => c.type === "untargetableByOpponentMagic") ? ["相手のマジックの効果では指定されない"] : []
@@ -1168,7 +1168,12 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             if (moved === null) return
             target = moved ?? null
         }
-    } else if (action.side === "own") target = pickOwnBpTarget(state, owner, filter, self?.instanceId)
+    } else if (action.side === "own") {
+        // 自分の場の1体は使用者が選ぶ（SJ16-13「自分のアルティメット1体」）。非対話は従来の自動選択
+        const candidates = targetableSpirits(state, owner, (s) => matchesFilter(s, owner), filter)
+        if (tryInteractiveTargetChoice(state, owner, self, `${sourceName}：シンボルを変えるスピリットを選んでください`, candidates, action, null)) return
+        target = pickOwnBpTarget(state, owner, filter, self?.instanceId)
+    }
     else {
         // side:"both" の1体指定は想定外（すべてに掛ける形は all でルール記録へ進む）。黙って自分の場扱いにしない
         log(state, `${sourceName}：この陣営の指定は未対応のため発揮しなかった。`)
@@ -1180,7 +1185,7 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
     }
     const symUntil = action.duration === "turn" ? "turn" : "battle"
     recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: target.instanceId }, until: symUntil, ownerPid: owner })
-    log(state, `${getCard(target.cardId).name}は、${symUntil === "turn" ? "このターン" : "このバトル"}の間シンボルを${content.color ? COLOR_LABELS[content.color] : ""}${content.count}つとして扱う。`)
+    log(state, `${getCard(target.cardId).name}は、${symUntil === "turn" ? "このターン" : "このバトル"}の間シンボルを${content.scope === "ultimate" ? "究極" : content.color ? COLOR_LABELS[content.color] : ""}${content.count}つとして扱う。`)
 }
 
 // 「色1色を指定できる」＝色を選ばずに終えられる（2026-10-11 ユーザー確認）。選ばなければ何もしない
@@ -1254,7 +1259,7 @@ function placeSymbolSetRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], ac
         const to = settled[0]
         if (to) {
             recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: to.instanceId }, until: symUntil, ownerPid: owner })
-            log(state, `${getCard(to.cardId).name}は、${span}の間シンボルを${content.color ? COLOR_LABELS[content.color] : ""}${content.count}つとして扱う。`)
+            log(state, `${getCard(to.cardId).name}は、${span}の間シンボルを${content.scope === "ultimate" ? "究極" : content.color ? COLOR_LABELS[content.color] : ""}${content.count}つとして扱う。`)
         }
         return
     }
@@ -1266,7 +1271,7 @@ function placeSymbolSetRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], ac
     })
     const who = pid === undefined ? "お互いの" : `${state.players[pid].name}の`
     const kindLabel = filter.kinds?.includes("ultimate") ? "スピリット／アルティメットすべて" : "スピリットすべて"
-    log(state, `${sourceName}：${span}の間、条件に合う${who}${kindLabel}のシンボルを${content.color ? COLOR_LABELS[content.color] : ""}${content.count}にする。`)
+    log(state, `${sourceName}：${span}の間、条件に合う${who}${kindLabel}のシンボルを${content.scope === "ultimate" ? "究極" : content.color ? COLOR_LABELS[content.color] : ""}${content.count}にする。`)
 }
 
 // アタック時⇔ブロック時の効果の付け替え。「すべて」は置き場が判定のたびに見られるので後から出たスピリットにも効く

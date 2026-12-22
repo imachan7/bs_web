@@ -67,7 +67,9 @@ export function blockRequiredCount(
     }
     // 期間つき版（Uトリガーのヒット効果で「このアタックの間だけ」掛かる BS24-066・BS24-067）
     for (const c of timedContentsOn(board, attackerInst)) {
-        if (c.type === "blockRequiresCount" && !isUltimate && c.count > required) required = c.count
+        if (c.type !== "blockRequiresCount") continue
+        const n = isUltimate ? c.ultimateCount : c.spiritCount
+        if (n > required) required = n
     }
     return required
 }

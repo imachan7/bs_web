@@ -359,7 +359,8 @@
      "content": [
       {
        "count": 0,
-       "type": "symbolSet"
+       "type": "symbolSet",
+       "scope": "all"
       }
      ],
      "count": 1,

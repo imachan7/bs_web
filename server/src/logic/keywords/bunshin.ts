@@ -169,7 +169,7 @@ const bunshinStackHandler: ActionHandler<"bunshinStack"> = (ctx, action) => {
         content: [
             { type: "bpAs", levels: [1], amount: 20000 },
             { type: "cost", amount: 6 },
-            { type: "symbolSet", color: "green", count: 2 },
+            { type: "symbolSet", scope: "all", color: "green", count: 2 },
         ],
         target: { kind: "instance", instanceId: host.instanceId },
         until: "battle",

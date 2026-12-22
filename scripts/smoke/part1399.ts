@@ -285,7 +285,7 @@ console.log("=== 2. BS32-069 No.11 ティップボール（069-1 / 069-2 F18） 
     act(s, "p1", { type: "takeLife" })
     assert(s.players.p1.life === lifeBefore, "069-2: シンボル0のアタックをブロックしなくてもライフが減らない")
     // 重なり：069-2 の後に1体指定の symbolSet(count:1) を掛けると後から掛けたほうが勝つ
-    resolveAction(s, "p2", null, { type: "timedEffect", duration: "turn", side: "own", count: 1, content: [{ type: "symbolSet", count: 1, color: "red" }] }, oppDbl.instanceId)
+    resolveAction(s, "p2", null, { type: "timedEffect", duration: "turn", side: "own", count: 1, content: [{ type: "symbolSet", scope: "all", count: 1, color: "red" }] }, oppDbl.instanceId)
     refreshLevelAsOverrides(s)
     assert(instanceSymbolCount(oppDbl) === 1, `069-2: 後から掛けた1体指定symbolSet(1)が勝つ（実際=${instanceSymbolCount(oppDbl)}）`)
     // ターン終了で戻る
@@ -306,7 +306,7 @@ console.log("=== 2. BS32-069 No.11 ティップボール（069-1 / 069-2 F18） 
     moveSoulCore(s.players.p1, { zone: "instance", instanceId: nx.instanceId })
     s.turnPlayer = "p2"
     s.phase = "main"
-    resolveAction(s, "p2", null, { type: "timedEffect", duration: "turn", side: "own", count: 1, content: [{ type: "symbolSet", count: 2, color: "red" }] }, oppOne.instanceId)
+    resolveAction(s, "p2", null, { type: "timedEffect", duration: "turn", side: "own", count: 1, content: [{ type: "symbolSet", scope: "all", count: 2, color: "red" }] }, oppOne.instanceId)
     refreshLevelAsOverrides(s)
     assert(instanceSymbolCount(oppOne) === 2, "前提: 1体指定symbolSetでシンボル2")
     s.interactiveTargets = true
@@ -558,7 +558,7 @@ console.log("=== 5. BS32-XX02 六絶神 慈愛のエル・ラフィル（N7 / XX
     const sZero = mkGame()
     sZero.players.p1.life = 0
     sZero.players.p1.field.spirits.push(inst("BS32-XX02", 1), inst(TEST_DOUBLE_RED, 1))
-    resolveAction(sZero, "p2", null, { type: "timedEffect", duration: "turn", side: "both", all: true, filter: { kinds: ["spirit", "ultimate"], minSymbols: 2 }, content: [{ type: "symbolSet", count: 0 }] })
+    resolveAction(sZero, "p2", null, { type: "timedEffect", duration: "turn", side: "both", all: true, filter: { kinds: ["spirit", "ultimate"], minSymbols: 2 }, content: [{ type: "symbolSet", scope: "all", count: 0 }] })
     sZero.turnPlayer = "p1"
     sZero.phase = "main"
     act(sZero, "p1", { type: "nextPhase" })
@@ -625,7 +625,7 @@ console.log("=== 5. BS32-XX02 六絶神 慈愛のエル・ラフィル（N7 / XX
     refreshLevelAsOverrides(s)
     assert(effectiveBp(s, "p2", lateOpp) === 0, "F19: 後から出た相手スピリットもBP0")
     // 069-2 で黄ダブルシンボルが0化されると黄シンボルが10未満になり通常BPに戻る（F18×F19連携）
-    resolveAction(s, "p2", null, { type: "timedEffect", duration: "turn", side: "both", all: true, filter: { kinds: ["spirit", "ultimate"], minSymbols: 2 }, content: [{ type: "symbolSet", count: 0 }] })
+    resolveAction(s, "p2", null, { type: "timedEffect", duration: "turn", side: "both", all: true, filter: { kinds: ["spirit", "ultimate"], minSymbols: 2 }, content: [{ type: "symbolSet", scope: "all", count: 0 }] })
     refreshLevelAsOverrides(s)
     assert(effectiveBp(s, "p2", lateOpp) === 3000, "F19×F18: 069-2で黄シンボルが10未満になると通常BPに戻る")
     // ルール解除後、Lv2に下げると効かない
