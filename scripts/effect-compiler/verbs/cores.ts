@@ -107,7 +107,7 @@ const RULES: VerbRule[] = [
                 rest = dest.rest
             }
             if (!(rest === "置く。" || rest === "置くことができる。")) return null
-            const action: EffectAction = { type: "placeCores", from, to: dest.to, count }
+            const action: Extract<EffectAction, { type: "placeCores" }> = { type: "placeCores", from, to: dest.to, count }
             if (dest.target) action.target = dest.target
             if (dest.filter) action.filter = dest.filter
             if (countCounter) action.countCounter = countCounter

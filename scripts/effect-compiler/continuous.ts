@@ -36,11 +36,16 @@ const COLOR_WORDS: Record<string, string> = {
 }
 
 // 期間の見出しのブロックの headers を作る（kinds.ts の表に載っている見出しだけ）
-function periodHeaders(headings: string[]): ContinuousRule["headers"] {
-    return [
+function periodHeaders(headings: string[], includeCombined = false): ContinuousRule["headers"] {
+    const out: ContinuousRule["headers"] = [
         { timing: null, heading: null, whileCombined: false },
         ...headings.map((h) => ({ timing: null as Block["timing"], heading: h, whileCombined: false })),
     ]
+    if (includeCombined) {
+        out.push({ timing: null, heading: null, whileCombined: true })
+        for (const h of headings) out.push({ timing: null, heading: h, whileCombined: true })
+    }
+    return out
 }
 
 // 「[対象]すべてをBP+Nする。」の対象を phrases/target.ts で読み、aura の欄の形を返す。
@@ -110,14 +115,70 @@ export const CONTINUOUS_RULES: ContinuousRule[] = [
     {
         id: "continuous.auraAllBp",
         source:
-            "開発用の弾の手書きの機械集計：本文が「[対象]すべてをBP+Nする。」（「〜したとき、」「〜の間、」を含まない）で手書きが {kind:\"aura\", aura:{type:\"bp\", target:\"ownAll\"}} のブロックは、見出しが Lv だけの 17件・期間の見出しの 50件（『自分のアタックステップ』32件・『相手のアタックステップ』11件・『お互いのアタックステップ』5件・『自分のターン』と『相手のターン』が各1件）で、対象が phrases/target.ts に読れるものはすべて {kind:\"aura\", aura:{type:\"bp\", target:\"ownAll\", filter, amount}}（期間の見出しのときは kinds.ts の表の期間を追加）の1通り",
+            "開発用の弾の手書きの機械集計：本文が「[対象]すべてをBP+Nする。」（「〜したとき、」「〜の間、」を含まない）で手書きが {kind:\"aura\", aura:{type:\"bp\", target:\"ownAll\"}} のブロックは、見出しが Lv だけの 17件・期間の見出しの 50件（『自分のアタックステップ』32件・『相手のアタックステップ』11件・『お互いのアタックステップ』5件・『自分のターン』と『相手のターン』が各1件）＋【合体時】（BS12-030・BS35-007・BS39-008）で、対象が phrases/target.ts に読めるものはすべて {kind:\"aura\", aura:{type:\"bp\", target:\"ownAll\", filter, amount}}（期間の見出しのときは kinds.ts の表の期間を追加）の1通り",
         example: { cardId: "BS02-054", text: "系統：「道化」を持つ自分のスピリットすべてをBP+1000する。" },
-        headers: periodHeaders(["自分のアタックステップ", "相手のアタックステップ", "お互いのアタックステップ", "相手のターン", "自分のターン"]),
+        headers: periodHeaders(["自分のアタックステップ", "相手のアタックステップ", "お互いのアタックステップ", "相手のターン", "自分のターン"], true),
         takesLevels: true,
         // 「〜したとき、」「〜の間、」を含む本文は別の種類（fieldEvent・条件つきの常在）のため
         // 対象外（BS06-085 の magicBuffBonus・BS05-055 の条件つき aura が当たらないようにする）
         body: /^(?![^。]*とき)(?![^。]*間)(.+)をBP\+(\d+)する。$/,
         outer: auraAllBpOuter,
+    },
+    {
+        id: "continuous.auraSelfBattleBp",
+        source:
+            "CONFIRMED_RULES.md（『アタック時』『ブロック時』の期間なし BP+ はアタック/ブロックしている間ずっと効く常時効果）＋開発用・BS35〜39 の機械集計（BS01-004・BS01-077・BS35-035・BS35-037・BS36-018）：『アタック時』→heading:\"attack\"、『ブロック時』→heading:\"block\"、『アタック/ブロック時』→heading:\"battle\" の aura(type:\"bp\", target:\"self\") 1通り",
+        example: { cardId: "BS01-077", text: "このスピリットをBP+1000する。" },
+        headers: [
+            { timing: null, heading: "このスピリットのアタック時", whileCombined: false },
+            { timing: null, heading: "このスピリットのアタック時", whileCombined: true },
+            { timing: null, heading: "このスピリットの合体アタック時", whileCombined: true },
+            { timing: null, heading: "このスピリットのブロック時", whileCombined: false },
+            { timing: null, heading: "このスピリットのブロック時", whileCombined: true },
+            { timing: null, heading: "このスピリットのアタック/ブロック時", whileCombined: false },
+            { timing: null, heading: "このスピリットのアタック/ブロック時", whileCombined: true },
+        ],
+        takesLevels: true,
+        body: /^このスピリットをBP\+(\d+)する。$/,
+        outer: (m, block) => {
+            const heading =
+                block.heading === "このスピリットのブロック時"
+                    ? "block"
+                    : block.heading === "このスピリットのアタック/ブロック時"
+                      ? "battle"
+                      : "attack"
+            return { kind: "aura", aura: { type: "bp", target: "self", heading, amount: Number(m[1]) } }
+        },
+    },
+    {
+        id: "continuous.auraPerSelfBattleBp",
+        source:
+            "CONFIRMED_RULES.md＋開発用の機械集計（BS01-016・BS02-027・BS03-031・BS03-046・BS03-048 等）：『アタック時』『ブロック時』の「〜につき、このスピリットをBP+Nする。」は aura(type:\"bp\", target:\"self\", heading, amountPer, counter) 1通り",
+        example: { cardId: "BS01-016", text: "相手の回復状態のスピリット1体につき、このスピリットをBP+1000する。" },
+        headers: [
+            { timing: null, heading: "このスピリットのアタック時", whileCombined: false },
+            { timing: null, heading: "このスピリットのアタック時", whileCombined: true },
+            { timing: null, heading: "このスピリットのブロック時", whileCombined: false },
+            { timing: null, heading: "このスピリットのブロック時", whileCombined: true },
+        ],
+        takesLevels: true,
+        body: /^(?![^。]*間)(.+)につき、このスピリットをBP\+(\d+)する。$/,
+        outer: (m, block) => {
+            const a = parseAmount(m.input, { block, nouns: [] })
+            if (!a || a.rest !== `このスピリットをBP+${m[2]}する。` || a.value.countCounter === undefined) return null
+            const heading = block.heading === "このスピリットのブロック時" ? "block" : "attack"
+            return { kind: "aura", aura: { type: "bp", target: "self", heading, amountPer: Number(m[2]), counter: a.value.countCounter } }
+        },
+    },
+    {
+        id: "continuous.auraSelfBpWhileCombined",
+        source:
+            "BS35〜39 の機械集計（BS36-011）：【合体時】Lv で本文が「このスピリットをBP+Nする。」は {kind:\"aura\", aura:{type:\"bp\", target:\"self\", amount:N}}＋whileCombined 1通り",
+        example: { cardId: "BS36-011", text: "このスピリットをBP+3000する。" },
+        headers: [{ timing: null, heading: null, whileCombined: true }],
+        takesLevels: true,
+        body: /^このスピリットをBP\+(\d+)する。$/,
+        outer: (m) => ({ kind: "aura", aura: { type: "bp", target: "self", amount: Number(m[1]) } }),
     },
     {
         id: "continuous.auraPerSelfBp",

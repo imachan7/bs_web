@@ -36,9 +36,24 @@ function isLendSelfAllBp(action: EffectAction): boolean {
 }
 
 // キーワードの無いブロックを1文の本文なら kinds＋verbs で読む。読めなければブロック全体の Unparsed
-function compileVerbBlock(effect: string, block: Block, nextBlock: Block | null): { entries: CompileResult["entries"] } | CompileResult["unparsed"][number] {
+function compileVerbBlock(
+    effect: string,
+    block: Block,
+    prevBlock: Block | null,
+    nextBlock: Block | null,
+): { entries: CompileResult["entries"] } | CompileResult["unparsed"][number] {
     const text = effect.slice(block.span.start, block.span.end)
     const fail = (reason: string): CompileResult["unparsed"][number] => ({ span: block.span, text, reason })
+
+    // 直前に本文の無い【封印時】/【封印中】行があるとき、その封印条件はこのブロックに掛かるため、
+    // 封印条件を落としたままコンパイルしない（BS35-001・BS38-028・BS38-RV027・BS38-RV030・BS39-RV008）
+    if (
+        prevBlock !== null &&
+        effect.slice(prevBlock.body.start, prevBlock.body.end).trim() === "" &&
+        prevBlock.keywords.some((k) => k.name === "封印時" || k.name === "封印中")
+    ) {
+        return fail("直前の【封印時】/【封印中】ブロックに本文がなく、このブロックに掛かる封印条件が未対応")
+    }
 
     // 直後に【連鎖】ブロックが続くとき、手書きはこのブロックの効果と連鎖の効果を1つの
     // sequence に畳む（SD17-X01・SD13-006 など）。このブロックだけでは外枠が1通りに決まらない
@@ -57,6 +72,7 @@ function compileVerbBlock(effect: string, block: Block, nextBlock: Block | null)
     if (cont !== null) {
         const entryEffect: Record<string, unknown> = { ...cont.effect }
         if (cont.rule.takesLevels) entryEffect.levels = block.levels
+        if (block.whileCombined) entryEffect.whileCombined = true
         return {
             entries: [
                 { effect: entryEffect as CompileResult["entries"][number]["effect"], spans: [block.span], rules: [cont.rule.id] },
@@ -127,39 +143,52 @@ function compileVerbBlock(effect: string, block: Block, nextBlock: Block | null)
     }
 
     // 外枠（kinds）＋levels・whileCombined（見出し）＋condition・optional・action（本文）
-    const entryEffect: Record<string, unknown> = { ...rule.outer }
-    if (rule.takesLevels) entryEffect.levels = block.levels
-    if (block.whileCombined) entryEffect.whileCombined = true
-    if (condition !== null) entryEffect.condition = condition
-    if (rule.outer.kind === "triggered") entryEffect.optional = /(?:することが)?できる。$/.test(bodyText)
-    // 『自分のバースト発動後』で「このスピリットは回復する」：イベントの主語は発動したバースト
-    // カードでこのスピリットではないため、手書きは selfMode:"source" を付ける（開発用の弾の
-    // fieldEvent＋refresh target:"self" のうち、主語が別の個体のイベントはすべてこの形）
-    if (rule.outer.kind === "fieldEvent" && (rule.outer as { event?: string }).event === "ownBurstActivated" &&
-        action.type === "refresh" && (action as { target?: string }).target === "self") {
-        entryEffect.selfMode = "source"
+    const outers = rule.outers ?? [rule.outer]
+    if (condition !== null && outers.some((o) => o.condition !== undefined)) {
+        return fail("見出しの条件と本文の条件の両方があり、合成の規則が未対応")
     }
-    const spans = [block.span]
+    const buildEntry = (outer: Record<string, unknown>, act: EffectAction): Record<string, unknown> => {
+        const entryEffect: Record<string, unknown> = { ...outer }
+        if (rule.takesLevels) entryEffect.levels = block.levels
+        if (block.whileCombined) entryEffect.whileCombined = true
+        if (condition !== null) entryEffect.condition = condition
+        if (outer.kind === "triggered") entryEffect.optional = /(?:することが)?できる。$/.test(bodyText)
+        if (outer.kind === "step" && /(?:することが)?できる。$/.test(bodyText)) entryEffect.optional = true
+        // 『自分のバースト発動後』で「このスピリットは回復する」：イベントの主語は発動したバースト
+        // カードでこのスピリットではないため、手書きは selfMode:"source" を付ける（開発用の弾の
+        // fieldEvent＋refresh target:"self" のうち、主語が別の個体のイベントはすべてこの形）
+        if (outer.kind === "fieldEvent" && (outer as { event?: string }).event === "ownBurstActivated" &&
+            act.type === "refresh" && (act as { target?: string }).target === "self") {
+            entryEffect.selfMode = "source"
+        }
+        entryEffect.action = act
+        return entryEffect
+    }
     if (isLendSelfAllBp(action)) {
         // 手書きと同じ2エントリ（BS01-055 など）。aura 側は levels:null・lentOnly で、
         // 発生源のエントリは action を lendSelfThisTurn に置き換える。敷き詰めの文字は
-        // 発生源側のエントリが覆うので、aura 側の spans は空
+        // 発生源側の先頭エントリが覆うので、後続エントリの spans は空
         const bp = (action as { content: { type: "bp"; amount: number }[] }).content[0]!
         const aura: Record<string, unknown> = { type: "bp", target: "ownAll", amount: bp.amount, lentOnly: true }
         if ((action as { filter?: unknown }).filter) aura.filter = (action as { filter?: unknown }).filter
-        entryEffect.action = { type: "lendSelfThisTurn" }
-        return {
-            entries: [
-                { effect: entryEffect as CompileResult["entries"][number]["effect"], spans, rules: [rule.id, ...verbRules] },
-                { effect: { kind: "aura", levels: null, aura } as CompileResult["entries"][number]["effect"], spans: [], rules: [rule.id, ...verbRules, "lower.lendSelfThisTurn"] },
-            ],
-        }
+        const entries: CompileResult["entries"] = outers.map((outer, idx) => ({
+            effect: buildEntry(outer, { type: "lendSelfThisTurn" }) as CompileResult["entries"][number]["effect"],
+            spans: idx === 0 ? [block.span] : [],
+            rules: [rule.id, ...verbRules],
+        }))
+        entries.push({
+            effect: { kind: "aura", levels: null, aura } as CompileResult["entries"][number]["effect"],
+            spans: [],
+            rules: [rule.id, ...verbRules, "lower.lendSelfThisTurn"],
+        })
+        return { entries }
     }
-    entryEffect.action = action
     return {
-        entries: [
-            { effect: entryEffect as CompileResult["entries"][number]["effect"], spans, rules: [rule.id, ...verbRules] },
-        ],
+        entries: outers.map((outer, idx) => ({
+            effect: buildEntry(outer, action) as CompileResult["entries"][number]["effect"],
+            spans: idx === 0 ? [block.span] : [],
+            rules: [rule.id, ...verbRules],
+        })),
     }
 }
 
@@ -348,26 +377,29 @@ function compileMultiClauseBlock(
         }
     }
 
-    const entryEffect: Record<string, unknown> = { ...rule.outer }
-    if (rule.takesLevels) entryEffect.levels = block.levels
-    if (block.whileCombined) entryEffect.whileCombined = true
-    if (condition !== null) entryEffect.condition = condition
-    if (rule.outer.kind === "triggered") {
-        if (!can && hasPay) {
-            return fail("「〜することで」の効果文に「〜できる」が無いとき、手書きの optional が省略・false・true に割れる")
-        }
-        entryEffect.optional = can
+    const outers = rule.outers ?? [rule.outer]
+    if (condition !== null && outers.some((o) => o.condition !== undefined)) {
+        return fail("見出しの条件と本文の条件の両方があり、合成の規則が未対応")
     }
-    entryEffect.action = seq.length === 1 ? seq[0]! : { type: "sequence", actions: seq }
-    applyNormalizeToNestedAction(entryEffect.action)
+    if (outers.some((o) => o.kind === "triggered") && !can && hasPay) {
+        return fail("「〜することで」の効果文に「〜できる」が無いとき、手書きの optional が省略・false・true に割れる")
+    }
+    const compiledAction = seq.length === 1 ? seq[0]! : { type: "sequence", actions: seq }
+    applyNormalizeToNestedAction(compiledAction)
     return {
-        entries: [
-            {
+        entries: outers.map((outer, idx) => {
+            const entryEffect: Record<string, unknown> = { ...outer }
+            if (rule.takesLevels) entryEffect.levels = block.levels
+            if (block.whileCombined) entryEffect.whileCombined = true
+            if (condition !== null) entryEffect.condition = condition
+            if (outer.kind === "triggered") entryEffect.optional = can
+            entryEffect.action = compiledAction
+            return {
                 effect: entryEffect as CompileResult["entries"][number]["effect"],
-                spans: [block.span],
+                spans: idx === 0 ? [block.span] : [],
                 rules: [rule.id, ...verbRules, ...linkRules],
-            },
-        ],
+            }
+        }),
     }
 }
 
@@ -389,7 +421,7 @@ export const compileCard: CompileCard = (card) => {
     for (let i = 0; i < blocks.length; i++) {
         const block = blocks[i]!
         if (block.keywords.length === 0) {
-            const compiled = compileVerbBlock(card.effect, block, blocks[i + 1] ?? null)
+            const compiled = compileVerbBlock(card.effect, block, blocks[i - 1] ?? null, blocks[i + 1] ?? null)
             if ("entries" in compiled) entries.push(...compiled.entries)
             else unparsed.push(compiled)
             continue

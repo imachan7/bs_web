@@ -17,6 +17,9 @@ export type KindRule = {
     headers: { timing: Block["timing"]; heading: string | null; whileCombined: boolean }[]
     takesLevels: boolean | "null" // true なら見出しの Lv を levels に入れる（Lv が無ければ読めない）。"null" は見出しに Lv が無いとき限り levels:null を入れる
     outer: Record<string, unknown> // 手書きデータの欄の形そのまま（levels・action は含めない）
+    // 「アタック/ブロック時」「消滅/破壊時」など1見出しから複数エントリが出る規則の外枠の列。
+    // 省略時は [outer] の1件
+    outers?: Record<string, unknown>[]
     // 単位K『バトル中の見出し』：本文の頭の定型。bodyPrefix は本文がこの語で始まり、その部分を
     // trigger の条件として読み取る（lower が本文から除く）。bodyExcludePrefix は本文がこの語で
     // 始まるときこの規則を外す（別の規則が当たるため。2つ当たったら読めなかった扱い）
@@ -181,16 +184,222 @@ export const KIND_RULES: KindRule[] = [
         outer: { kind: "triggered", trigger: "onBattleWin", heading: "attack" },
         bodyPrefix: BP_WIN_PREFIX,
     },
+    // ---- ここから先は再開（2026-12-22）：BS35〜39 で件数の多い見出しから順に足した規則 ----
+    {
+        id: "kind.onAttackWhileCombined",
+        source:
+            "開発用・BS35〜39 の機械集計：【合体時/合体中】Lv『このスピリットのアタック時』で本文が「BPを比べ…」以外の動詞 2件（BS13-X01・BS19-X01）＋BS35〜39 の 4件はすべて {kind:\"triggered\",trigger:\"onAttack\"}＋whileCombined 1通り",
+        example: { cardId: "BS13-X01", text: "【合体中】Lv3『このスピリットのアタック時』" },
+        headers: [{ timing: null, heading: "このスピリットのアタック時", whileCombined: true }],
+        takesLevels: true,
+        outer: { kind: "triggered", trigger: "onAttack" },
+        bodyExcludePrefix: BP_WIN_PREFIX,
+    },
+    {
+        id: "kind.stepEndOpponent",
+        source:
+            "開発用の弾の手書きの機械集計：『相手のエンドステップ』で本文が1文の 5件（BS04-050・BS08-058・BS09-058 等）はすべて {kind:\"step\",step:\"end\",turn:\"opponent\"} 1通り",
+        example: { cardId: "BS08-058", text: "Lv2『相手のエンドステップ』" },
+        headers: [{ timing: null, heading: "相手のエンドステップ", whileCombined: false }],
+        takesLevels: true,
+        outer: { kind: "step", step: "end", turn: "opponent" },
+    },
+    {
+        id: "kind.stepAttackOpponentByBody",
+        source:
+            "開発用の弾の手書きの機械集計：『相手のアタックステップ』で本文が「ステップ開始時、」で始まる 16件（BS01-113・BS02-057・BS03-103 等）はすべて {kind:\"step\",step:\"attack\",turn:\"opponent\"} 1通り",
+        example: { cardId: "BS01-113", text: "Lv2『相手のアタックステップ』" },
+        headers: [{ timing: null, heading: "相手のアタックステップ", whileCombined: false }],
+        takesLevels: true,
+        outer: { kind: "step", step: "attack", turn: "opponent" },
+        bodyPrefix: /^ステップ開始時、/,
+    },
+    {
+        id: "kind.onAttackOrBlockCombined",
+        source:
+            "開発用・BS35〜39 の機械集計：【合体時/合体中】Lv『このスピリットのアタック/ブロック時』の 2件（BS12-X04・BS20-044）＋BS35〜39 の 2件（BS37-010・BS37-045）はすべて onAttack＋onBlock(eventTarget:\"ignore\") の2エントリ1通り",
+        example: { cardId: "BS12-X04", text: "【合体中】Lv2･Lv3『このスピリットのアタック/ブロック時』" },
+        headers: [{ timing: null, heading: "このスピリットのアタック/ブロック時", whileCombined: true }],
+        takesLevels: true,
+        outer: { kind: "triggered", trigger: "onAttack" },
+        outers: [
+            { kind: "triggered", trigger: "onAttack" },
+            { kind: "triggered", trigger: "onBlock", eventTarget: "ignore" },
+        ],
+        bodyExcludePrefix: BP_WIN_PREFIX,
+    },
     // 規則にしなかった組（開発用の弾で手書きが1通りに決まらなかったもの。すべて unparsed のまま）：
     // ・『このスピリットのバトル時』×「BPを比べ…」：14件が triggered/onBattleWin に対し BS01-025 の
     //   1件だけが kind:"battleWon" に割れる
     // ・『このスピリットのアタック時』『バトル時』×【合体時】×「BPを比べ…」：triggered/onBattleWin と
     //   kind:"battleWon" に割れる（X005A・BS13-053 など）
-    // ・『このスピリットのアタック時』『バトル時』×【合体時】×「BPを比べ…」：triggered/onBattleWin と
-    //   kind:"battleWon" に割れる（X005A・BS13-053 など）
-    // ・『このスピリットのアタック/ブロック時』：onAttack＋onBlock の2エントリに読み替えられ、
-    //   eventTarget が use/ignore に割れる（BS05-X18・BS12-X04）
     // ・『このスピリットのブロック時』『バトル時』×その他の本文：eventTarget が use/ignore に割れる
+]
+
+// BS16 以降・BS35〜39 に初出する見出しの規則（part1150 の旧開発用 BS01〜15 検査と分離して保持）
+const BATTLE_END_OR_WIN_PREFIX = /^(?:BPを比べ相手のスピリットだけを破壊したとき、|バトル終了時、|このバトルの間、)/
+
+export const EXTENDED_KIND_RULES: KindRule[] = [
+    {
+        id: "kind.onAttackOrBlock",
+        source:
+            "新しい開発用（BS18-X01・BS20-026）と BS35〜39（BS35-031・BS35-XX01・BS37-003 等 6件）の機械集計：『このスピリットのアタック/ブロック時』で BP 勝ち・バトル終了時・自己BP+ 以外の本文は onAttack＋onBlock(eventTarget:\"ignore\") の2エントリ1通り",
+        example: { cardId: "BS18-X01", text: "Lv2･Lv3『このスピリットのアタック/ブロック時』" },
+        headers: [{ timing: null, heading: "このスピリットのアタック/ブロック時", whileCombined: false }],
+        takesLevels: true,
+        outer: { kind: "triggered", trigger: "onAttack" },
+        outers: [
+            { kind: "triggered", trigger: "onAttack" },
+            { kind: "triggered", trigger: "onBlock", eventTarget: "ignore" },
+        ],
+        bodyExcludePrefix: BATTLE_END_OR_WIN_PREFIX,
+    },
+    {
+        id: "kind.onDestroyByOpponent",
+        source:
+            "開発用（SD23-001・SD24-001）と BS35〜39（BS35-013・BS35-039・BS37-021・BS38-RV018 等 7件）の機械集計：『相手によるこのスピリットの破壊時』の誘発効果はすべて {kind:\"triggered\",trigger:\"onDestroy\",condition:{selfDestroyedByOpponent:true}} 1通り（残る効果 BS37-053 は動詞に読めないため非該当）",
+        example: { cardId: "SD23-001", text: "Lv1･Lv2『相手によるこのスピリットの破壊時』" },
+        headers: [
+            { timing: null, heading: "相手によるこのスピリットの破壊時", whileCombined: false },
+            { timing: null, heading: "相手によるこのスピリットの破壊時", whileCombined: true },
+        ],
+        takesLevels: true,
+        outer: { kind: "triggered", trigger: "onDestroy", condition: { selfDestroyedByOpponent: true } },
+    },
+    {
+        id: "kind.onVanishOrDestroyByOpponent",
+        source:
+            "BS35〜39（BS35-012・BS36-041・BS36-046・BS38-036 の 4件中4件）の機械集計：『相手によるこのスピリットの消滅/破壊時』は onDestroy(selfDestroyedByOpponent:true)＋onVanish(selfVanishedByOpponent:true) の2エントリ1通り",
+        example: { cardId: "BS35-012", text: "Lv1･Lv2『相手によるこのスピリットの消滅/破壊時』" },
+        headers: [{ timing: null, heading: "相手によるこのスピリットの消滅/破壊時", whileCombined: false }],
+        takesLevels: true,
+        outer: { kind: "triggered", trigger: "onDestroy", condition: { selfDestroyedByOpponent: true } },
+        outers: [
+            { kind: "triggered", trigger: "onDestroy", condition: { selfDestroyedByOpponent: true } },
+            { kind: "triggered", trigger: "onVanish", condition: { selfVanishedByOpponent: true } },
+        ],
+    },
+    {
+        id: "kind.stepAttackOpponent",
+        source:
+            "BS35〜39（BS35-035・BS35-036・BS36-031・BS36-036 の 4件中4件）の機械集計：『相手のアタックステップ開始時』は {kind:\"step\",step:\"attack\",turn:\"opponent\"} 1通り",
+        example: { cardId: "BS35-035", text: "Lv2『相手のアタックステップ開始時』" },
+        headers: [{ timing: null, heading: "相手のアタックステップ開始時", whileCombined: false }],
+        takesLevels: true,
+        outer: { kind: "step", step: "attack", turn: "opponent" },
+    },
+    {
+        id: "kind.stepAttackOwn",
+        source:
+            "BS35〜39（BS35-X01・BS37-XX02）の機械集計：『自分のアタックステップ開始時』は {kind:\"step\",step:\"attack\",turn:\"own\"} 1通り",
+        example: { cardId: "BS35-X01", text: "Lv1･Lv2･Lv3『自分のアタックステップ開始時』" },
+        headers: [{ timing: null, heading: "自分のアタックステップ開始時", whileCombined: false }],
+        takesLevels: true,
+        outer: { kind: "step", step: "attack", turn: "own" },
+    },
+    {
+        id: "kind.stepAttackBoth",
+        source:
+            "BS35〜39（BS35-X05）の機械集計：『お互いのアタックステップ開始時』は {kind:\"step\",step:\"attack\",turn:\"both\"} 1通り",
+        example: { cardId: "BS35-X05", text: "Lv1･Lv2･Lv3『お互いのアタックステップ開始時』" },
+        headers: [{ timing: null, heading: "お互いのアタックステップ開始時", whileCombined: false }],
+        takesLevels: true,
+        outer: { kind: "step", step: "attack", turn: "both" },
+    },
+    {
+        id: "kind.stepEndBoth",
+        source:
+            "BS35〜39（BS35-059）の機械集計：『お互いのエンドステップ』は {kind:\"step\",step:\"end\",turn:\"both\"} 1通り",
+        example: { cardId: "BS35-059", text: "Lv1･Lv2『お互いのエンドステップ』" },
+        headers: [{ timing: null, heading: "お互いのエンドステップ", whileCombined: false }],
+        takesLevels: true,
+        outer: { kind: "step", step: "end", turn: "both" },
+    },
+    {
+        id: "kind.onAttackUltimate",
+        source:
+            "BS35〜39（BS38-049・BS38-051・BS38-058 等）の機械集計：『このアルティメットのアタック時』は {kind:\"triggered\",trigger:\"onAttack\"} 1通り",
+        example: { cardId: "BS38-051", text: "Lv4･Lv5『このアルティメットのアタック時』" },
+        headers: [{ timing: null, heading: "このアルティメットのアタック時", whileCombined: false }],
+        takesLevels: true,
+        outer: { kind: "triggered", trigger: "onAttack" },
+        bodyExcludePrefix: BP_WIN_PREFIX,
+    },
+    {
+        id: "kind.onSummonUltimate",
+        source:
+            "開発用（SD19-010・SD20-X01・SD24-009 の 3件中3件）と BS35〜39 の機械集計：『このアルティメットの召喚時』は {kind:\"triggered\",trigger:\"onSummon\"} 1通り",
+        example: { cardId: "SD19-010", text: "Lv3･Lv4『このアルティメットの召喚時』" },
+        headers: [{ timing: null, heading: "このアルティメットの召喚時", whileCombined: false }],
+        takesLevels: true,
+        outer: { kind: "triggered", trigger: "onSummon" },
+    },
+    {
+        id: "kind.onSummonOrDestroy",
+        source:
+            "BS35〜39（BS38-RVX02・BS39-016 の 2件中2件）の機械集計：『このスピリットの召喚/破壊時』は onSummon＋onDestroy の2エントリ1通り",
+        example: { cardId: "BS39-002", text: "Lv1･Lv2『このスピリットの召喚/破壊時』" },
+        headers: [{ timing: null, heading: "このスピリットの召喚/破壊時", whileCombined: false }],
+        takesLevels: true,
+        outer: { kind: "triggered", trigger: "onSummon" },
+        outers: [
+            { kind: "triggered", trigger: "onSummon" },
+            { kind: "triggered", trigger: "onDestroy" },
+        ],
+    },
+    {
+        id: "kind.onSummonOrAttack",
+        source:
+            "BS35〜39（BS39-031・BS39-034 の 2件中2件）の機械集計：『このスピリットの召喚/アタック時』は onSummon＋onAttack の2エントリ1通り",
+        example: { cardId: "BS39-031", text: "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』" },
+        headers: [{ timing: null, heading: "このスピリットの召喚/アタック時", whileCombined: false }],
+        takesLevels: true,
+        outer: { kind: "triggered", trigger: "onSummon" },
+        outers: [
+            { kind: "triggered", trigger: "onSummon" },
+            { kind: "triggered", trigger: "onAttack" },
+        ],
+    },
+    {
+        id: "kind.onAttackOrDestroy",
+        source:
+            "BS35〜39（BS38-001）の機械集計：『このスピリットのアタック/破壊時』は onAttack＋onDestroy の2エントリ1通り",
+        example: { cardId: "BS38-001", text: "Lv2『このスピリットのアタック/破壊時』" },
+        headers: [{ timing: null, heading: "このスピリットのアタック/破壊時", whileCombined: false }],
+        takesLevels: true,
+        outer: { kind: "triggered", trigger: "onAttack" },
+        outers: [
+            { kind: "triggered", trigger: "onAttack" },
+            { kind: "triggered", trigger: "onDestroy" },
+        ],
+    },
+    {
+        id: "kind.onSummonOrBlock",
+        source:
+            "BS35〜39（BS39-026）：『このスピリットの召喚/ブロック時』は onSummon＋onBlock(eventTarget:\"ignore\") の2エントリ",
+        example: { cardId: "BS39-026", text: "Lv1･Lv2『このスピリットの召喚/ブロック時』" },
+        headers: [{ timing: null, heading: "このスピリットの召喚/ブロック時", whileCombined: false }],
+        takesLevels: true,
+        outer: { kind: "triggered", trigger: "onSummon" },
+        outers: [
+            { kind: "triggered", trigger: "onSummon" },
+            { kind: "triggered", trigger: "onBlock", eventTarget: "ignore" },
+        ],
+    },
+    {
+        id: "kind.onAttackOrBlockUltimate",
+        source:
+            "BS35〜39（BS39-XX03）：『このアルティメットのアタック/ブロック時』は onAttack＋onBlock(eventTarget:\"ignore\") の2エントリ",
+        example: { cardId: "BS39-XX03", text: "Lv3･Lv4･Lv5『このアルティメットのアタック/ブロック時』" },
+        headers: [{ timing: null, heading: "このアルティメットのアタック/ブロック時", whileCombined: false }],
+        takesLevels: true,
+        outer: { kind: "triggered", trigger: "onAttack" },
+        outers: [
+            { kind: "triggered", trigger: "onAttack" },
+            { kind: "triggered", trigger: "onBlock", eventTarget: "ignore" },
+        ],
+        bodyExcludePrefix: BATTLE_END_OR_WIN_PREFIX,
+    },
 ]
 
 // ---- 【バースト：条件】の行（単位G1。見出しの条件の文言 → kind:"burst" の外枠） ----
@@ -313,7 +522,8 @@ export function burstRuleFor(condition: string): BurstRule | null {
 // body は本文（単位K『バトル中の見出し』の規則が本文の頭で当たり分けるため）。省略時は
 // 本文の頭が必要な規則（bodyPrefix）を外した、見出しだけの従来の挙動になる
 export function kindForBlock(block: Block, body?: string): KindRule | null {
-    const hits = KIND_RULES.filter((r) => {
+    const allRules = [...KIND_RULES, ...EXTENDED_KIND_RULES]
+    const hits = allRules.filter((r) => {
         if (!r.headers.some((h) => h.timing === block.timing && h.heading === block.heading && h.whileCombined === block.whileCombined)) {
             return false
         }
