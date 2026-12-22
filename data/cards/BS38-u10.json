@@ -1,0 +1,775 @@
+[
+  {
+    "cardId": "BS38-065",
+    "name": "No.36 バーチャスアイランド",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2\nお互いの効果によって自分の手札が破棄されたとき、ボイドからコア1個をこのネクサスに置く。\nこの効果はターンに1回しか使えない。\nLv2『お互いのアタックステップ』\nこのネクサスに[ソウルコア]が置かれている間、自分のスピリット/アルティメットすべてをそのスピリット/アルティメットが持つ最高Lvとして扱う。",
+    "effects": [
+      {
+        "id": "BS38-065-e1",
+        "kind": "fieldEvent",
+        "event": "ownHandDiscardedByEffect",
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS38-065-e2",
+        "kind": "levelAs",
+        "levels": [
+          2
+        ],
+        "target": "ownSpiritsAll",
+        "kinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "treatAs": "max",
+        "phase": "attack",
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-076",
+    "name": "ハイドロリックウェーブ",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【Sバースト：相手の効果によって相手の手札が増えた後】\n自分はデッキから3枚ドローする。\nその後、自分は手札2枚を破棄する。\nこのバーストが手札から発動していたら、この効果で破棄する自分の手札の枚数を-1枚する。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nカード名に「獄海」と入っている自分のスピリット/アルティメット1体につき、コスト8以下の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS38-076-e1",
+        "kind": "burst",
+        "event": "opponentHandAdded",
+        "byOpponentEffectOnly": true,
+        "sBurst": true,
+        "thenPay": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 3
+            },
+            {
+              "type": "if",
+              "cond": {
+                "burstActivatedFromHand": true
+              },
+              "then": {
+                "type": "discard",
+                "from": "hand",
+                "side": "own",
+                "count": 1
+              },
+              "else": {
+                "type": "discard",
+                "from": "hand",
+                "side": "own",
+                "count": 2
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS38-076-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "countCounter": {
+            "ownSpirits": {
+              "nameContains": "獄海",
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "filter": {
+            "cost": {
+              "max": 8
+            },
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-RV019",
+    "name": "黒獣王ケフェウス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト4(青2緑1)】\n(この効果は手札から使用できる)\n自分のデッキを上から3枚オープンする。\nその中の系統：「異魔神」を持つブレイヴカードすべてを、コストを支払わずに召喚できる。\n残ったカードは破棄する。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2『自分のアタックステップ』\n自分の合体スピリットすべてを、その合体スピリットが持つ最高Lvとして扱う。",
+    "effects": [
+      {
+        "id": "BS38-RV019-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "blue",
+            "blue",
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "sequence",
+              "keepScope": true,
+              "actions": [
+                {
+                  "type": "revealOpen",
+                  "count": 3
+                },
+                {
+                  "type": "moveCards",
+                  "from": "revealed",
+                  "count": "all",
+                  "dest": "summon",
+                  "pick": {
+                    "cardType": "brave",
+                    "family": "異魔神"
+                  },
+                  "ask": true
+                },
+                {
+                  "type": "moveCards",
+                  "from": "revealed",
+                  "count": "all",
+                  "dest": "trash"
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS38-RV019-e2",
+        "kind": "levelAs",
+        "levels": [
+          2
+        ],
+        "target": "ownSpiritsAll",
+        "combinedOnly": true,
+        "treatAs": "max",
+        "phase": "attack",
+        "turn": "own"
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-RV020",
+    "name": "星海獣シー・サーペンダー",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【Sバースト：相手による自分のスピリット消滅/破壊後】\nコスト5と6と7の相手のスピリット/アルティメット1体ずつを破壊する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv1･Lv2『このスピリットのアタック時』\nコスト4以下の相手のスピリット1体を破壊することで、このスピリットは手札に戻る。\nLv2『相手のアタックステップ』\nコスト4以下の相手のスピリット/アルティメットはアタックできない。",
+    "effects": [
+      {
+        "id": "BS38-RV020-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "eachFilter": [
+                {
+                  "cost": {
+                    "min": 5,
+                    "max": 5
+                  },
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                {
+                  "cost": {
+                    "min": 6,
+                    "max": 6
+                  },
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                {
+                  "cost": {
+                    "min": 7,
+                    "max": 7
+                  },
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS38-RV020-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "cost": {
+                "max": 4
+              }
+            }
+          },
+          "then": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS38-RV020-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "constraint": {
+          "type": "opponentCantAttackByCost",
+          "costs": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-RV021",
+    "name": "巨人勇者ペルセウス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 9,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "十冠",
+      "星魂",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 13000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 26000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【Sバースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\n自分のネクサス1つにつき、相手のスピリット1体を破壊する。\n手札からこのバーストが発動していたら、かわりに、自分のネクサス1つにつき、相手のスピリット/アルティメット1体を破壊する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2【強襲：3】『このスピリットのアタック時』\nこのスピリットは、ターンに3回まで、自分のネクサス1つを疲労させることで回復する。",
+    "effects": [
+      {
+        "id": "BS38-RV021-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "cond": {
+                "burstActivatedFromHand": true
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "countCounter": "ownNexuses",
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              },
+              "else": {
+                "type": "destroy",
+                "count": 1,
+                "countCounter": "ownNexuses"
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS38-RV021-e2",
+        "kind": "keyword",
+        "keyword": "kyoshu",
+        "count": 3,
+        "levels": [
+          2
+        ]
+      },
+      {
+        "id": "BS38-RV021-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          },
+          "limitByKeyword": "kyoshu"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-RV034",
+    "name": "未完成の古代戦艦：竜骨",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ』\n系統：「神皇」/「十冠」を持つ自分のスピリットすべては、コスト4以下の相手のスピリットすべてを疲労状態でブロックできる。\nLv2\n系統：「神皇」/「十冠」を持つ自分のスピリットすべてのLvを、1つ上のものとして扱う。",
+    "effects": [
+      {
+        "id": "BS38-RV034-e1",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": [
+            "神皇",
+            "十冠"
+          ]
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "constraint": {
+          "type": "canBlockWhileRested",
+          "filter": {
+            "cost": {
+              "max": 4
+            }
+          }
+        }
+      },
+      {
+        "id": "BS38-RV034-e2",
+        "kind": "levelAs",
+        "levels": [
+          2
+        ],
+        "target": "ownSpiritsByFamily",
+        "familyFilter": [
+          "神皇",
+          "十冠"
+        ],
+        "treatAs": {
+          "plus": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-RV041",
+    "name": "エリダヌスフラッド",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【Sバースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\nコスト合計5まで相手のスピリット/アルティメットを好きなだけ破壊する。\n手札からこのバーストが発動していたら、かわりに、コスト合計10まで相手のスピリット/アルティメットを好きなだけ破壊する。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n相手の合体スピリットすべてを破壊する。",
+    "effects": [
+      {
+        "id": "BS38-RV041-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "sBurst": true,
+        "thenPay": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "burstActivatedFromHand": true
+          },
+          "then": {
+            "type": "destroy",
+            "count": "any",
+            "budget": {
+              "by": "cost",
+              "amount": 10
+            },
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "else": {
+            "type": "destroy",
+            "count": "any",
+            "budget": {
+              "by": "cost",
+              "amount": 5
+            },
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS38-RV041-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "destroy",
+          "all": true,
+          "filter": {
+            "combined": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS38-X06",
+    "name": "獄海の四魔卿イル・イマージョ",
+    "type": "ultimate",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "邪神",
+      "次代",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：コスト1以上の自分のスピリット/アルティメット1体以上】\n【Uハンド：全色】Lv3･Lv4･Lv5\n自分の手札にあるカードがバースト条件を満たしたとき、そのバーストを手札から発動できる。\n(Uハンドは相手の「バーストを発動できない」効果を受けず、ターンに1回しか使えない)\nLv4･Lv5『このアルティメットのアタック時』\n【ソウルドライブ】このアルティメットの[ソウルコア]を ゲームから除外すると、自分の手札にあるバースト効果を持つカードを、条件を無視して好きなだけ発動できる。",
+    "summonConditionText": "コスト1以上の自分のスピリット/アルティメット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "cost": {
+            "min": 1
+          },
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS38-X06-e1",
+        "kind": "keyword",
+        "keyword": "uHand",
+        "color": "all",
+        "levels": [
+          3,
+          4,
+          5
+        ]
+      },
+      {
+        "id": "BS38-X06-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "soulDrive",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "removed"
+          },
+          "then": {
+            "type": "activateBurstIgnoringCondition",
+            "from": "hand",
+            "count": "any"
+          }
+        }
+      }
+    ]
+  }
+]

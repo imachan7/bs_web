@@ -10,7 +10,7 @@ import type { ActionHandler, ActionRegistry } from "../actions/types"
 import type { EffectAction, EffectDef, GameState, MagicEntryDef, PlayerId } from "../../type"
 import { getCard, log, opponentOf } from "../GameState"
 import { resolveAction } from "../EffectModules"
-import { queueHandReduced } from "../fieldEventTriggers"
+import { notifyHandDiscardedByEffect, queueHandReduced } from "../fieldEventTriggers"
 import { recordMoved } from "../record"
 import { requestCardChoice, requestChoice } from "../targeting"
 
@@ -192,6 +192,7 @@ const godatsuHandler: ActionHandler<"godatsu"> = (ctx) => {
     recordMoved(state, [cardId])
     log(state, `${sourceName}の【強奪】：${oppPlayer.name}の手札「${getCard(cardId).name}」を破棄した。`)
     queueHandReduced(state, opp, 1)
+    notifyHandDiscardedByEffect(state, opp, 1)
     proceedToCast(state, owner, self, cardId, allowAccel)
 }
 
@@ -213,6 +214,7 @@ const godatsuResumeHandler: ActionHandler<"godatsuResume"> = (ctx, action) => {
         recordMoved(state, [cardId])
         log(state, `${sourceName}の【強奪】：${oppPlayer.name}の手札「${getCard(cardId).name}」を破棄した。`)
         queueHandReduced(state, opp, 1)
+        notifyHandDiscardedByEffect(state, opp, 1)
         proceedToCast(state, owner, self, cardId, allowAccel)
         return
     }

@@ -18,7 +18,7 @@ import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolv
 import { beginMagicUse } from "../magic/inUse"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { placeDenial, summonDenial } from "../summonGate"
-import { notifyHandGained, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../EffectModules"
+import { notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { handGainDenial } from "../handGate"
 import { canDiscardHand, instMinLevelCores, isTrashCardProtected, trashCardNameMatches } from "../../../../shared/rules"
 import { effectiveCost } from "../RuleValidator"
@@ -480,7 +480,10 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     }
     const end = (): void => {
         recordMoved(state, done)
-        if (action.dest === "trash" && action.from === "hand" && done.length > 0) queueHandReduced(state, pid, done.length)
+        if (action.dest === "trash" && action.from === "hand" && done.length > 0) {
+            queueHandReduced(state, pid, done.length)
+            notifyHandDiscardedByEffect(state, pid, done.length)
+        }
         if (action.dest === "summon") flushSummonBatch(state, pid)
         if (done.length === 0) log(state, `${sourceName}：${zoneLabel(effectiveFrom(action))}に対象がなかった。`)
     }

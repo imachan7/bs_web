@@ -89,7 +89,7 @@ export type BurstOrigin = "set" | "uHand" | "hand" | "trash" | "revealed" // uHa
 // burstFinish フレームの経路。宣言の適用（uHand・trash はスロットに触れない）と直接発動（エリア経由で後始末する）と
 // 手札のバースト効果の発揮（発動ではない）で後始末が違うので、経路ごとに出どころを持つ
 export type BurstFinishOrigin =
-    | { route: "declared"; origin: "set" | "uHand" | "trash" }
+    | { route: "declared"; origin: "set" | "uHand" | "hand" | "trash" }
     | { route: "direct"; origin: BurstOrigin }
     | { route: "handUse" }
 
@@ -99,7 +99,8 @@ export type DeclaredBurst = {
     pid: PlayerId
     cardId: string
     event: FieldEvent // 一致したバースト効果の event
-    origin: "set" | "uHand" | "trash" // uHand＝【Uハンド】で手札から、trash＝破棄されたセット中のバースト（BS28・BS34-054-3）。どちらも適用・後始末はスロットを見ない
+    origin: "set" | "uHand" | "hand" | "trash" // uHand＝【Uハンド】で手札から、hand＝条件無視の遅延発動で手札から（BS38-X06）、trash＝破棄されたセット中のバースト（BS28・BS34-054-3）。いずれも適用・後始末はスロットを見ない
+    ignoreCondition?: true // 条件無視で宣言したバースト（BS38-X06。適用時に出来事の情報を読まない）
     cardOwnerPid?: PlayerId // 発動者（pid）とカードの持ち主が異なる場合の持ち主（BS34-054-3）。省略時は pid
     stayInTrash?: true // 発動したカードをトラッシュから移動させない（自己移動・thenPay・手札戻しを抑止。Q5714・Q5716・Q5717）
     targetInstanceId?: string
@@ -613,7 +614,7 @@ export interface PendingChoice {
         burstPid: PlayerId
         cardId: string
         magicNegateSourceId?: string // magicNegate(alsoBurst:true) の確認待ちのときだけ発生源 instanceId を持つ（BS36-XX01）
-        resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; origin: BurstOrigin; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true; treatOwnLifeAs?: number; burstTrackId?: string }
+        resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; origin: BurstOrigin; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true; treatOwnLifeAs?: number; burstTrackId?: string } | { kind: "declare"; record: DeclaredBurst }
     }
     burstNegateChecked?: true
     burstThenPay?: {

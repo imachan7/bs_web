@@ -112,6 +112,25 @@ export function withBurstActivatedVia(a: EffectAction, via: "kido" | undefined):
     return a
 }
 
+// 「このバーストが手札から発動していたら」（BS38-076・RV021・RV041。F21）。
+// 発動元のゾーンは宣言・直接発動の origin から運び、適用の直前に if の条件を真偽へ解決する（state の一時欄に置かない）。
+// 降りる範囲は withBurstActivatedVia と同じ（sequence／simultaneous／if／chooseActionMode）。範囲外は validate-cards が落とす
+export function withBurstActivatedFromHand(a: EffectAction, fromHand: boolean): EffectAction {
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withBurstActivatedFromHand(x, fromHand)) }
+    if (a.type === "if") {
+        const resolveCond = (cond: NonNullable<typeof a.cond>): NonNullable<typeof a.cond> => {
+            if ("burstActivatedFromHand" in cond) return fromHand ? { allOf: [] } : { anyOf: [] }
+            if ("allOf" in cond) return { allOf: cond.allOf.map(resolveCond) }
+            if ("anyOf" in cond) return { anyOf: cond.anyOf.map(resolveCond) }
+            return cond
+        }
+        const cond = a.cond !== undefined ? resolveCond(a.cond) : a.cond
+        return { ...a, ...(cond !== undefined ? { cond } : {}), then: withBurstActivatedFromHand(a.then, fromHand), ...(a.else ? { else: withBurstActivatedFromHand(a.else, fromHand) } : {}) }
+    }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withBurstActivatedFromHand(x, fromHand)) })) }
+    return a
+}
+
 // 【起導】で発動したバースト効果の action 群に kidoBurst の印を付ける（BS38-005。Q6103・Q6104）。
 // バースト効果本体だけに刻印し、thenPay で後から解決するマジックのフラッシュ/メイン効果には付けない
 export function stampKidoBurst(a: EffectAction): EffectAction {
