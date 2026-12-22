@@ -7,7 +7,7 @@ import { markMillCount } from "./millCount"
 import { coreZoneChoiceId, canAwakenFromReserve } from "../../../shared/rules"
 import { plannedOf } from "./coreSpreadDock"
 import { paySourceSplitOf } from "./paying"
-import { reservePayableNow, soulCoreSelectableOn } from "./payStages"
+import { reservePayableNow, soulCoreSelectableOn, syncPayDelta } from "./payStages"
 import type { UiState } from "../renderer"
 
 const MAX_ICONS = 10
@@ -107,24 +107,10 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
             const awakenInst = ui.awakenTarget !== null ? view.players[view.you].field.spirits.find((s) => s.instanceId === ui.awakenTarget) : undefined
             if (ui.awakenTarget !== null && canAwakenFromReserve(view, view.you, awakenInst) && p.reserve >= 1) reserve.classList.add("targetable", "clickable")
             if (ui.paying !== null && ui.paying.step !== undefined) {
-                const taken = paySourceSplitOf(ui.paying, "reserve").normal
+                const resSplit = paySourceSplitOf(ui.paying, "reserve")
                 if (reservePayableNow(view, ui.paying)) reserve.classList.add("targetable", "clickable")
-                if (taken > 0) {
-                    reserve.classList.add("pay-source-active")
-                    if (window.innerWidth <= 768) {
-                        const nEl = reserve.querySelector<HTMLElement>(".mat-n")
-                        const baseNormal = p.reserve - (soulHere ? 1 : 0)
-                        const delta = document.createElement("span")
-                        delta.className = "spread-core-delta"
-                        delta.textContent = `→${Math.max(0, baseNormal - taken)}`
-                        nEl?.appendChild(delta)
-                    } else {
-                        const badge = document.createElement("span")
-                        badge.className = "pay-take-badge"
-                        badge.textContent = `−${taken}`
-                        reserve.appendChild(badge)
-                    }
-                }
+                if (resSplit.normal > 0 || resSplit.soul > 0) reserve.classList.add("pay-source-active")
+                syncPayDelta(reserve, reserve.querySelector<HTMLElement>(".mat-n"), p.reserve - (soulHere ? 1 : 0), resSplit, "reserve")
                 // §8.4：リザーブのソウルコアを通常コアとは別の札として出し、この段で選べるときだけクリックで切り替え
                 const stage = ui.paying.step
                 const usedHere = stage === "cost" ? ui.paying.useSoulCore === true : ui.paying.placeSoulCore === true

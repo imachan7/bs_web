@@ -604,12 +604,20 @@
        ◆ を残すと「1」が右下の色シンボルの丸に隠れて読めないことを実測で確認）。
        図が無くても行の位置（コアの行）と帯の文言でコアの数だと分かる */
     .card .cores { white-space: nowrap; }
-    .card .cores:has(.spread-core-delta) { font-size: 8px; line-height: 1.1; max-width: 100%; overflow: hidden; letter-spacing: -0.04em; }
+    .spirit-zone .card.has-art > .card-overlay .cores:has(.spread-core-delta),
+    .nexus-zone .card.has-art > .card-overlay .cores:has(.spread-core-delta),
+    .card .cores:has(.spread-core-delta) { flex: none; font-size: 8px; line-height: 1.25; max-width: 100%; overflow: hidden; letter-spacing: -0.04em; }
     .card .cores:has(.spread-core-delta) .core-icon { display: none; }
+    /* リザーブの枠は小さく、「使う」の札が増減の数を隠す。同じ切り替えは支払いの欄にある */
+    #mat-reserve-self > .mat-soul-pay-badge { display: none; }
+    /* ソウルコアを払う間は、増減の側に絵が出る（枠に2つは入らない） */
+    #mat-reserve-self:has(.spread-core-delta .soul-core-inline) .mat-head-soul { display: none; }
     .card .cores .spread-core-delta { margin-left: 0; background: #b3541e; color: #fff; padding: 0 1px; border-radius: 2px; font-size: 8px; }
     .card .cores .spread-core-delta.planned { background: none; color: #f08a1d; }
+    .card .cores .spread-core-delta .soul-core-inline,
+    #mat-reserve-self.mat-box .mat-n .spread-core-delta .soul-core-inline { height: 8px; vertical-align: -1px; margin-left: 1px; }
     /* リザーブの増減もカードと同じ「今→あと」の形にする（狭い箱に −6 の札が重なって元の数が隠れていた） */
-    #mat-reserve-self.mat-box .mat-n:has(.spread-core-delta) { font-size: 9px; line-height: 13px; letter-spacing: -0.04em; max-width: 100%; overflow: hidden; }
+    #mat-reserve-self.mat-box .mat-n:has(.spread-core-delta) { flex: none; font-size: 9px; line-height: 13px; letter-spacing: -0.04em; max-width: 100%; overflow: hidden; }
     #mat-reserve-self.mat-box .mat-n:has(.spread-core-delta)::before { display: none; }
     #mat-reserve-self.mat-box .mat-n .spread-core-delta { margin-left: 0; background: #b3541e; color: #fff; padding: 0 1px; border-radius: 2px; font-size: 8.5px; }
     #choice-options .pay-no-reserve { text-align: center; }

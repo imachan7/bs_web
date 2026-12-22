@@ -427,6 +427,9 @@ const SCENES = [
       await play(c, "BS16-X03", "召喚")
       await waitSel(c.A, "#choice-options .core-alloc")
       for (let i = 0; i < 2; i++) await clickSel(c.A, "#my-spirits .card.targetable", 400)
+      if (!isMobile(c)) return
+      const card = c.A.querySelector("#my-spirits .card")
+      assertCoreDeltaVisible(c.A, card, card?.querySelector(".cores .spread-core-delta"), "→4", "烈神速スピリット")
     },
   },
   {
@@ -4941,41 +4944,52 @@ const SCENES = [
       if (!line) throw new Error("何を破棄するかが支払いの欄に出ていない")
     },
   },
-  // 支払いの帯（スマホ）：場2段＋ネクサス3枚すべてが帯に隠れず elementFromPoint で押せることと、帯の高さ64px以内・ボタン44px以上を検査
+  // 支払いの帯（スマホ）：場2段＋ネクサス3枚すべてが帯に隠れず elementFromPoint で押せることと、帯の高さ64px以内・ボタン44px以上・コア増減表示（2→1・ネクサス・リザーブ6→0）を検査
   {
     id: "payBarFieldClear", name: "22e 支払いの帯（場2段＋ネクサス3枚が1枚も隠れない）",
     board: () => ({
       me: base({
-        reserve: 0,
-        hand: [GRIP],
+        reserve: 6,
+        hand: ["BS01-X02"],
         field: {
-          spirits: spirits(8, 0, 2),
+          spirits: Array.from({ length: 8 }, () => ({ cardId: "SD06-001", cores: 2 })),
           nexuses: [{ cardId: NEXUS, cores: 2 }, { cardId: NEXUS, cores: 2 }, { cardId: NEXUS, cores: 2 }],
         },
       }),
       opp: base(),
     }),
     run: async (c) => {
-      await play(c, GRIP, "召喚")
+      await play(c, "BS01-X02", "召喚")
       await waitSel(c.A, "#choice-options .pay-sheet")
+      if (isMobile(c)) {
+        const box = c.A.querySelector("#choice-options")
+        if (!box?.querySelector(".pay-sheet.pay-folded")) throw new Error("場コア不足なのに帯で開いていない")
+        const h = Math.round(box.getBoundingClientRect().height)
+        if (h > 64) throw new Error(`帯の高さが64px超（${h}px）`)
+        for (const b of box.querySelectorAll(".pay-bar-actions > button")) {
+          const bh = Math.round(b.getBoundingClientRect().height)
+          if (bh < 44) throw new Error(`帯のボタン高さ不足（${bh}px）`)
+        }
+        const cards = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
+        if (cards.length < 11) throw new Error(`場のカード枚数不足（${cards.length}）`)
+        const blocked = []
+        for (const card of cards) {
+          const r = card.getBoundingClientRect()
+          const hit = c.A.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+          if (!hit || !card.contains(hit)) blocked.push(`${card.parentElement?.id}:${card.dataset.cardId}(hit=${hit?.id || hit?.className || "none"})`)
+        }
+        if (blocked.length > 0) throw new Error(`帯に隠れて押せないカードあり: ${blocked.join(", ")}`)
+      }
+      // スピリット1体（2→1）・ネクサス1枚（2→1）からコアを取り、リザーブ（6→0）と合わせて増減表示を見せる
+      await clickSel(c.A, "#my-spirits .card.clickable", 300)
+      await clickSel(c.A, "#my-nexuses .card.clickable", 300)
       if (!isMobile(c)) return
-      const box = c.A.querySelector("#choice-options")
-      if (!box?.querySelector(".pay-sheet.pay-folded")) throw new Error("場コア不足なのに帯で開いていない")
-      const h = Math.round(box.getBoundingClientRect().height)
-      if (h > 64) throw new Error(`帯の高さが64px超（${h}px）`)
-      for (const b of box.querySelectorAll(".pay-bar-actions > button")) {
-        const bh = Math.round(b.getBoundingClientRect().height)
-        if (bh < 44) throw new Error(`帯のボタン高さ不足（${bh}px）`)
-      }
-      const cards = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
-      if (cards.length < 11) throw new Error(`場のカード枚数不足（${cards.length}）`)
-      const blocked = []
-      for (const card of cards) {
-        const r = card.getBoundingClientRect()
-        const hit = c.A.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-        if (!hit || !card.contains(hit)) blocked.push(`${card.parentElement?.id}:${card.dataset.cardId}(hit=${hit?.id || hit?.className || "none"})`)
-      }
-      if (blocked.length > 0) throw new Error(`帯に隠れて押せないカードあり: ${blocked.join(", ")}`)
+      const spCard = c.A.querySelector("#my-spirits .card")
+      const nxCard = c.A.querySelector("#my-nexuses .card")
+      const resBox = c.A.querySelector("#mat-reserve-self")
+      assertCoreDeltaVisible(c.A, spCard, spCard?.querySelector(".cores .spread-core-delta"), "→1", "支払いスピリット")
+      assertCoreDeltaVisible(c.A, nxCard, nxCard?.querySelector(".cores .spread-core-delta"), "→1", "支払いネクサス")
+      assertCoreDeltaVisible(c.A, resBox, resBox?.querySelector(".mat-n .spread-core-delta"), "→0", "支払いリザーブ")
     },
   },
   // BS08-071（handDiscard）：支払いの欄を開く前に手札7枚から破棄を選び、全候補の中央が elementFromPoint で押せることと支払い欄1行表示を検査
@@ -5023,7 +5037,7 @@ const SCENES = [
       if (!line) throw new Error("選んだ破棄手札が支払い欄に1行で出ていない")
     },
   },
-  // BS10-046（#choice-counter）：手札7枚の複数選択で、帯が64px以内・全7枚の中央が elementFromPoint で押せることを検査
+  // BS10-046（#choice-counter）：同時破壊で場のスピリット2体を選んだあとの手札7枚複数選択で、帯が64px以内・全7枚の中央が elementFromPoint で押せることを検査
   {
     id: "handMultiCounterClear", name: "22g 手札の複数選択（BS10-046・手札7枚が1枚も隠れない）",
     board: () => ({
@@ -5039,6 +5053,14 @@ const SCENES = [
       await pressOpt(c.A, "使う")
       await pressOpt(c.A, "フラッシュ効果を使う")
       await pressOpt(c.A, "決定")
+      await waitSel(c.A, "#choice-counter:not(.hidden)")
+      // phase: "bodies"（戻すスピリットを選ぶ）→ 2体選んで「これで戻す」を押し、phase: "cards"（手札複数選択）へ進む
+      const bodyCards = [...c.A.querySelectorAll("#my-spirits .card.targetable")]
+      if (bodyCards.length < 2) throw new Error(`破壊対象のスピリット候補が足りない（${bodyCards.length}体）`)
+      bodyCards[0].click(); await sleep(200)
+      bodyCards[1].click(); await sleep(200)
+      await clickSel(c.A, "#btn-skip-choice:not(.hidden)", 400)
+      await waitSel(c.A, "#hand .card.targetable")
       await waitSel(c.A, "#choice-counter:not(.hidden)")
       const cards = [...c.A.querySelectorAll("#hand .card.targetable")]
       if (cards.length < 7) throw new Error(`候補手札が足りない（${cards.length}枚）`)
@@ -5146,14 +5168,68 @@ const SCENES = [
       if (!isMobile(c)) return
       const card = c.A.querySelector("#my-spirits .card")
       if (card.querySelector(".pay-badge, .alloc-badge")) throw new Error("スマホで +2 バッジが残っている")
-      const delta = card.querySelector(".cores .spread-core-delta")
-      if (!delta || delta.textContent !== "→12") throw new Error(`2桁の増減表示が想定外: ${delta?.textContent}`)
-      const cr = card.getBoundingClientRect()
-      const dr = delta.getBoundingClientRect()
-      if (dr.right > cr.right + 1 || dr.left < cr.left - 1) throw new Error(`2桁表示がカードからはみ出した（card:${Math.round(cr.left)}..${Math.round(cr.right)}, delta:${Math.round(dr.left)}..${Math.round(dr.right)}）`)
+      assertCoreDeltaVisible(c.A, card, card.querySelector(".cores .spread-core-delta"), "→12", "2桁増減")
+    },
+  },
+  // ソウルコア払いの増減表示（スマホで「→0」の後ろにソウルコア絵が出て枠内に収まることを検査）
+  {
+    id: "soulCorePayDelta", name: "22l ソウルコア払いの増減表示（→0＋ソウルコア絵）",
+    board: () => ({
+      me: base({ reserve: 4, soulCore: "reserve", hand: ["SD06-005"], field: { spirits: [{ cardId: "SD06-001", cores: 1 }], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await play(c, "SD06-005", "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      const expandBtn = c.A.querySelector('#choice-options .pay-sheet.pay-folded button[data-ps="toggle"]')
+      if (expandBtn) { expandBtn.click(); await sleep(200) }
+      const soulBtn = c.A.querySelector('#choice-options .pay-soul-chip[data-ps="soul-res"]')
+      if (!soulBtn) throw new Error("リザーブのソウルコア札が見つからない")
+      if (!soulBtn.classList.contains("selected")) { soulBtn.click(); await sleep(300) }
+      if (expandBtn) {
+        const foldBtn = c.A.querySelector('#choice-options .pay-sheet button[data-ps="toggle"]')
+        if (foldBtn) { foldBtn.click(); await sleep(200) }
+      }
+      if (!isMobile(c)) return
+      const resBox = c.A.querySelector("#mat-reserve-self")
+      const delta = resBox?.querySelector(".mat-n .spread-core-delta")
+      assertCoreDeltaVisible(c.A, resBox, delta, "→0", "ソウルコア支払いリザーブ")
+      const img = delta?.querySelector("img.soul-core-inline")
+      if (!img) throw new Error("ソウルコア払いの絵（.soul-core-inline）が出ていない")
+      const hr = resBox.getBoundingClientRect()
+      const ir = img.getBoundingClientRect()
+      if (ir.width <= 0 || ir.height <= 0) throw new Error(`ソウルコア絵の大きさが0（${Math.round(ir.width)}x${Math.round(ir.height)}）`)
+      if (ir.left < hr.left - 1 || ir.right > hr.right + 1 || ir.top < hr.top - 1 || ir.bottom > hr.bottom + 1) {
+        throw new Error(`ソウルコア絵が枠からはみ出した（host:${Math.round(hr.left)}..${Math.round(hr.right)}, img:${Math.round(ir.left)}..${Math.round(ir.right)}）`)
+      }
     },
   },
 ]
+
+// スマホのコア増減表示（→4 / →12 / →1 / →0）が、DOM にあるだけでなく
+// 親行ごと潰れず（高さ>0）、対象要素の矩形内に収まり、elementFromPoint で見えていることを確かめる
+function assertCoreDeltaVisible(doc, hostEl, deltaEl, expectedText, label) {
+  if (!hostEl) throw new Error(`${label}: 対象の要素が見つからない`)
+  if (!deltaEl || deltaEl.textContent !== expectedText) throw new Error(`${label}: 増減表示が想定外（${deltaEl?.textContent ?? "なし"} / 期待:${expectedText}）`)
+  const win = doc.defaultView
+  const cs = win.getComputedStyle(deltaEl)
+  if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) === 0) {
+    throw new Error(`${label}: 増減表示が非表示（display=${cs.display}, visibility=${cs.visibility}, opacity=${cs.opacity}）`)
+  }
+  const hr = hostEl.getBoundingClientRect()
+  const dr = deltaEl.getBoundingClientRect()
+  const pr = deltaEl.parentElement.getBoundingClientRect()
+  if (dr.width <= 0 || dr.height <= 0) throw new Error(`${label}: 増減表示の大きさが0（${Math.round(dr.width)}x${Math.round(dr.height)}）`)
+  if (pr.width <= 0 || pr.height < dr.height - 1) throw new Error(`${label}: コアの行が潰れている（parent:${Math.round(pr.width)}x${Math.round(pr.height)}, delta:${Math.round(dr.width)}x${Math.round(dr.height)}）`)
+  if (dr.left < hr.left - 1 || dr.right > hr.right + 1 || dr.top < hr.top - 1 || dr.bottom > hr.bottom + 1) {
+    throw new Error(`${label}: 増減表示が枠からはみ出した（host:${Math.round(hr.left)}..${Math.round(hr.right)}/${Math.round(hr.top)}..${Math.round(hr.bottom)}, delta:${Math.round(dr.left)}..${Math.round(dr.right)}/${Math.round(dr.top)}..${Math.round(dr.bottom)}）`)
+  }
+  const hit = doc.elementFromPoint(dr.left + dr.width / 2, dr.top + dr.height / 2)
+  // 上に重なるだけの板はクリックを通すので、親の要素が当たるのは可。枠の中の別の部品が当たったら隠れている
+  if (!hit || (!deltaEl.contains(hit) && !hit.contains(deltaEl))) {
+    throw new Error(`${label}: 増減表示が他要素に隠れている（hit=${hit?.id || hit?.className || "none"}）`)
+  }
+}
 
 // 支払いの欄を、リザーブの＋と「次へ」だけで決定できるところまで進める
 async function fillPay(d) {

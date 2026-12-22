@@ -126,7 +126,7 @@ function suspendReviveCostPick(
         ...(cardIndices !== undefined ? { cardZone: "hand" as const, cardOwner: ownerPid, cardIndices } : {}),
         // pickMany の効果は、1体だけのときも破棄の選択を複数体のときと同じトグル＋確定にそろえる
         ...(cardIndices !== undefined && effect.pickMany
-            ? { selectedCardIndices: [], counter: { label: "捨てる", current: 0, max: 1 }, skipLabel: "これで捨てる", optional: true }
+            ? { selectedCardIndices: [], counter: { label: "破棄する", current: 0, max: 1 }, skipLabel: "これで破棄する", optional: true }
             : { optional: false }),
         reviveCostPick: {
             pid: ownerPid,

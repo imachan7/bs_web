@@ -6,7 +6,7 @@ import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "..
 import { attachCardArt, cardImageUrl, preserveImages } from "../cardArt"
 import {activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost, canSwapImajinSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition, imajinDualSwapHosts, isImajinBrave} from "../../../shared/rules"
 import { payingCardId, paySourceSplitOf, spendableNormals } from "./paying"
-import { soulCoreRemovableOn, soulCoreSelectableOn, usableOn } from "./payStages"
+import { soulCoreRemovableOn, soulCoreSelectableOn, syncPayDelta, usableOn } from "./payStages"
 import { coreAllocCanMove } from "./coreAllocSheet"
 import { plannedOf } from "./coreSpreadDock"
 import { master, COLOR_SYMBOLS, levelOf, canBlockAttacker, canAwaken, activatableAbilities, UiState, matchesDirectedAttackFilter, $ } from "../renderer"
@@ -1067,24 +1067,7 @@ export function fieldCardEl(
             // 案B-inside: coresには[ソウルコア]が含まれる。[ソウルコア]は専用ボタンで支払うため、
             // クリック割り当ての上限は通常コア数にする（2026-10-06）
             const normals = Math.min(spendableNormals(view, inst), usableOn(view, ui.paying, inst))
-            if (split.normal > 0 || split.soul > 0) {
-                if (mobile.matches) {
-                    const delta = document.createElement("span")
-                    delta.className = "spread-core-delta"
-                    delta.textContent = `→${Math.max(0, inst.cores - split.normal - split.soul)}`
-                    cores.appendChild(delta)
-                } else {
-                    const badge = document.createElement("div")
-                    badge.className = "pay-badge"
-                    badge.innerHTML =
-                        split.soul > 0
-                            ? split.normal > 0
-                                ? `−${split.normal}＋<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">`
-                                : `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">−1`
-                            : `−${split.normal}`
-                    cardActions(el).appendChild(badge)
-                }
-            }
+            syncPayDelta(el, cores, inst.cores, split, "field")
             if (split.normal < normals) {
                 el.classList.add("targetable", "clickable")
             }
@@ -1158,24 +1141,7 @@ export function fieldCardEl(
             // 案B-inside: coresには[ソウルコア]が含まれる。[ソウルコア]は専用ボタンで支払うため、
             // クリック割り当ての上限は通常コア数にする（2026-10-06）
             const normals = Math.min(spendableNormals(view, inst), usableOn(view, ui.paying, inst))
-            if (split.normal > 0 || split.soul > 0) {
-                if (mobile.matches) {
-                    const delta = document.createElement("span")
-                    delta.className = "spread-core-delta"
-                    delta.textContent = `→${Math.max(0, inst.cores - split.normal - split.soul)}`
-                    cores.appendChild(delta)
-                } else {
-                    const badge = document.createElement("div")
-                    badge.className = "pay-badge"
-                    badge.innerHTML =
-                        split.soul > 0
-                            ? split.normal > 0
-                                ? `−${split.normal}＋<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">`
-                                : `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">−1`
-                            : `−${split.normal}`
-                    cardActions(el).appendChild(badge)
-                }
-            }
+            syncPayDelta(el, cores, inst.cores, split, "field")
             if (split.normal < normals) {
                 el.classList.add("targetable", "clickable")
             }
