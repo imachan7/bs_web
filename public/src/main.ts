@@ -1478,25 +1478,15 @@ async function init(): Promise<void> {
             send({ type: "resolveChoice", option })
             return
         }
-        const orderEl = closestData(e, "data-order-index")
+        const orderEl = closestData(e, "data-order-key")
         if (orderEl) {
-            toggleOrderPick(Number(orderEl.dataset.orderIndex))
+            toggleOrderPick(orderEl.dataset.orderKey ?? "")
             rerender()
             return
         }
         if (closestData(e, "data-order-confirm")) {
-            // 振った順番を、サーバーの1枚ずつの選択へ順に答える形でまとめて送る
-            const picks = takeOrderPicks()
-            const removed: number[] = []
-            const sendNext = (): void => {
-                const next = picks.shift()
-                if (next === undefined) return
-                const cardIndex = next - removed.filter((r) => r < next).length
-                removed.push(next)
-                send({ type: "resolveChoice", cardIndex })
-                if (picks.length > 0) window.setTimeout(sendNext, 450)
-            }
-            sendNext()
+            // 振った順番を1回で全部送る（#1784。1枚ずつ送ると残りのカードが一瞬見える）
+            send({ type: "resolveChoice", order: takeOrderPicks() })
             return
         }
         const cardEl = closestData(e, "data-card-index")

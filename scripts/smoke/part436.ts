@@ -88,7 +88,7 @@ console.log("=== 4. reveal.pickCount（数値・対話）：1枚選んでから�
     assert(s.players.p1.hand.length === beforeHand + 1, "2枚目は選ばなかったので手札は1枚のまま")
     // 「選ばず終える」の直後は、残り3枚をデッキの下に戻す順番の選択待ちが立つ（rest省略時のdeckBottom。
     // 戻す順は本題ではないので先頭から機械的に答えて畳む）
-    while (s.pendingChoice !== null) handleAction(s, "p1", { type: "resolveChoice", cardIndex: 0 })
+    if (s.pendingChoice?.orderPick) handleAction(s, "p1", { type: "resolveChoice", order: s.pendingChoice.orderPick.keys })
     assert(s.players.p1.deck.slice(-3).sort().join(",") === [FAM2, VANILLA, VANILLA].sort().join(","), "選ばなかった残り3枚はデッキの下へ戻る")
 }
 

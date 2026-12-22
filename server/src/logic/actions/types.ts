@@ -32,6 +32,7 @@ export interface ActionCtx {
     targetInstanceId: string | undefined
     chosenOption: string | undefined
     chosenCardIndex: number | undefined
+    chosenOrder?: string[] | undefined // 順番選択（PendingChoice.orderPick）の答え。keys の並べ替え全体（#1784）
     // 選択の解決時にクライアントが添えてきたコアの支払い元（自分のフィールドのスピリット/ネクサス）。
     // 「コストを支払って召喚する」起動効果（summon{from:"hand"} の payCost）でだけ使う。
     // 通常の召喚と同じく、リザーブで足りないぶんをフィールドのコアから払うための指定
@@ -72,6 +73,7 @@ export interface ResolveOpts {
     sourceType?: CardType | undefined
     chosenOption?: string | undefined
     chosenCardIndex?: number | undefined
+    chosenOrder?: string[] | undefined
     usedVia?: string | undefined
     paidWithSoulCore?: boolean | undefined
     soulCoreAtLeave?: boolean | undefined

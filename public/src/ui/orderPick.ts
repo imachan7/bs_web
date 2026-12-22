@@ -1,17 +1,18 @@
-// オープンしたカードの戻し順選択。押すたびにサーバーへ送らず、順番を振って「決定」でまとめて送る
+// デッキへ戻す順番の選択（#1784）。場・手札・公開ゾーンのどれでも同じ欄を出し、
+// 順番を振って「決定」で order として1回に全部送る（1枚ずつ送らない）
 import type { CardData } from "../../../server/src/type"
 import { cardImageUrl } from "../cardArt"
 
 let orderPickKey = ""
-let orderPicks: number[] = []
+let orderPicks: string[] = []
 
-export function toggleOrderPick(idx: number): void {
-    const at = orderPicks.indexOf(idx)
+export function toggleOrderPick(key: string): void {
+    const at = orderPicks.indexOf(key)
     if (at >= 0) orderPicks.splice(at, 1)
-    else orderPicks.push(idx)
+    else orderPicks.push(key)
 }
 
-export function takeOrderPicks(): number[] {
+export function takeOrderPicks(): string[] {
     const picks = [...orderPicks]
     orderPicks = []
     orderPickKey = ""
@@ -21,27 +22,26 @@ export function takeOrderPicks(): number[] {
 export function renderOrderPick(
     container: HTMLElement,
     prompt: string,
-    cardIndices: number[],
-    cardIdAt: (pos: number, idx: number) => string | undefined,
+    orderPick: { keys: string[]; cardIds: string[] },
     master: (cardId: string) => CardData,
 ): void {
-    const key = `${prompt}:${cardIndices.join(",")}`
-    if (key !== orderPickKey) { orderPickKey = key; orderPicks = orderPicks.filter((i) => cardIndices.includes(i)) }
+    const key = `${prompt}:${orderPick.keys.join(",")}`
+    if (key !== orderPickKey) { orderPickKey = key; orderPicks = orderPicks.filter((k) => orderPick.keys.includes(k)) }
     const note = document.createElement("div")
     note.className = "order-pick-note"
     note.textContent = "戻す順にカードを押してください（もう一度押すと外れます）"
     container.appendChild(note)
     const grid = document.createElement("div")
     grid.className = "order-pick-grid"
-    for (const [pos, idx] of cardIndices.entries()) {
-        const cardId = cardIdAt(pos, idx)
-        if (cardId === undefined) continue
+    for (const [pos, k] of orderPick.keys.entries()) {
+        const cardId = orderPick.cardIds[pos]
+        if (cardId === undefined || cardId === "") continue
         const card = master(cardId)
         const b = document.createElement("button")
-        b.dataset.orderIndex = String(idx)
+        b.dataset.orderKey = k
         b.className = "order-pick-card tip-card"
         b.dataset.cardId = cardId
-        const order = orderPicks.indexOf(idx)
+        const order = orderPicks.indexOf(k)
         if (order >= 0) b.classList.add("order-picked")
         const img = document.createElement("img")
         img.src = cardImageUrl(cardId, "md")
@@ -60,7 +60,7 @@ export function renderOrderPick(
         grid.appendChild(b)
     }
     container.appendChild(grid)
-    const total = cardIndices.length
+    const total = orderPick.keys.length
     const confirm = document.createElement("button")
     confirm.dataset.orderConfirm = "1"
     confirm.dataset.btnRole = "primary"

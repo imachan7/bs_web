@@ -11,7 +11,7 @@ import { isWaiting } from "../../../../shared/rules/waiting"
 import { battlers } from "../../../../shared/rules"
 
 const returnFieldAndHandToDeckBottomHandler: ActionHandler<"returnFieldAndHandToDeckBottom"> = (ctx, action) => {
-    const { state, owner, opp, self, sourceName, srcType, chosenCardIndex } = ctx
+    const { state, owner, opp, self, sourceName, srcType, chosenOrder } = ctx
     const targetPid = action.targetPid ?? opp
     const player = state.players[targetPid]
     const attempt = attemptOf(ctx, "bounce", "area")
@@ -39,17 +39,19 @@ const returnFieldAndHandToDeckBottomHandler: ActionHandler<"returnFieldAndHandTo
     if (handImmune) {
         if (player.hand.length > 0) log(state, `${sourceName}：${player.name}の手札は効果を受けなかった。`)
     } else if (player.hand.length > 0) {
-        const picked = chosenCardIndex !== undefined ? [...(action.pickedHandIndices ?? []), chosenCardIndex] : (action.pickedHandIndices ?? [])
+        // 手札の順番は1回で全部受ける（#1784。先に選んだカードが下寄り）
+        const picked = chosenOrder !== undefined ? chosenOrder.map(Number).filter((i) => i >= 0 && i < player.hand.length) : (action.pickedHandIndices ?? [])
         const remaining = player.hand.map((_, i) => i).filter((i) => !picked.includes(i))
-        if (state.interactiveTargets && remaining.length >= 2) {
+        if (chosenOrder === undefined && state.interactiveTargets && remaining.length >= 2) {
             suspend(state, {
                 pid: targetPid,
                 kind: "card",
-                prompt: `${sourceName}：デッキの下に戻す手札の順番を選んでください（${picked.length + 1}/${player.hand.length}枚目）`,
+                prompt: `${sourceName}：デッキの下に戻す手札の順番を選んでください（${player.hand.length}枚）`,
                 candidates: [],
                 cardZone: "hand",
                 cardOwner: targetPid,
                 cardIndices: remaining,
+                orderPick: { keys: remaining.map(String), cardIds: remaining.map((i) => player.hand[i]!) },
                 optional: false,
                 action: { ...action, targetPid, pickedHandIndices: picked, ...(nextPicked !== undefined ? { picked: nextPicked } : {}) },
                 selfInstanceId: self ? self.instanceId : null,

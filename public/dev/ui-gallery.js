@@ -129,7 +129,7 @@ const SCENES = [
       await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
       await press(c.A, "メイン効果を使う")
       await pressOpt(c.A, "この支払いで確定")
-      await waitSel(c.A, "#choice-options button[data-order-index], #choice-options button[data-card-index]")
+      await waitSel(c.A, "#choice-options button[data-order-key], #choice-options button[data-card-index]")
       await sleep(1200)
     },
   },
@@ -140,10 +140,10 @@ const SCENES = [
       await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
       await press(c.A, "メイン効果を使う")
       await pressOpt(c.A, "この支払いで確定")
-      await waitSel(c.A, "#choice-options button[data-order-index]")
-      const btns = [...c.A.querySelectorAll("#choice-options button[data-order-index]")]
+      await waitSel(c.A, "#choice-options button[data-order-key]")
+      const btns = [...c.A.querySelectorAll("#choice-options button[data-order-key]")]
       btns[1]?.click(); await sleep(500)
-      const btns2 = [...c.A.querySelectorAll("#choice-options button[data-order-index]")]
+      const btns2 = [...c.A.querySelectorAll("#choice-options button[data-order-key]")]
       ;(btns2.find((b) => !b.classList.contains("order-picked")) || btns2[0])?.click()
       await sleep(800)
     },
@@ -155,8 +155,8 @@ const SCENES = [
       await clickSel(c.A, '#hand .card[data-card-id="BS06-107"]')
       await press(c.A, "メイン効果を使う")
       await pressOpt(c.A, "この支払いで確定")
-      await waitSel(c.A, "#choice-options button[data-order-index]")
-      for (const i of [2, 0, 1]) { [...c.A.querySelectorAll("#choice-options button[data-order-index]")][i]?.click(); await sleep(400) }
+      await waitSel(c.A, "#choice-options button[data-order-key]")
+      for (const i of [2, 0, 1]) { [...c.A.querySelectorAll("#choice-options button[data-order-key]")][i]?.click(); await sleep(400) }
       await press(c.A, "決定（この順番で戻す）", 2000)
     },
   },
