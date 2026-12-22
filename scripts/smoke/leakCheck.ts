@@ -19,6 +19,8 @@ export const ALLOWED_LEAK_PATHS: readonly AllowedLeakRule[] = [
     { role: "*", path: "events[].cardIds[]", reason: "効果で公開（オープン・提示）したカードの演出イベント（公開済み）" },
     { role: "*", path: "magicIdsUsedThisTurn.self[]", reason: "このターンに使用したマジックの記録（公開情報）" },
     { role: "*", path: "magicIdsUsedThisTurn.opp[]", reason: "このターンに使用したマジックの記録（公開情報）" },
+    { role: "*", path: "battle.usedMagicCardIds.p1[]", reason: "このバトルで使用したマジックの記録（公開情報。【光芒】が読む）" },
+    { role: "*", path: "battle.usedMagicCardIds.p2[]", reason: "このバトルで使用したマジックの記録（公開情報。【光芒】が読む）" },
     { role: "*", path: "timedEffects[].sourceCardId", reason: "盤面に効いている期間つき効果の発生源（公開情報）" },
     { role: "*", path: "players.self.turnVirtualInstances[].cardId", reason: "解決済みマジック・バースト等の仮想発生源（公開情報）" },
     { role: "*", path: "players.opp.turnVirtualInstances[].cardId", reason: "解決済みマジック・バースト等の仮想発生源（公開情報）" },
