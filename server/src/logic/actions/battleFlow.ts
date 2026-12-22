@@ -9,7 +9,7 @@ import { takeFromTrash, trashTakeableByEffect } from "../zones/trash"
 import { flushSummonBatch } from "../summon"
 import { resolveSummonRepeatPaid } from "./summonRepeat"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { lifeSoulInclusionDecision, opponentLifeDamageToVoid, takeLifeCores } from "../lifeCores"
+import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, spiritLifeSource, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
 import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
 import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "../soulCore"
@@ -337,7 +337,7 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
                 : action.dest === "void"
                   ? "void"
                   : action.dest === "reserve"
-                    ? opponentLifeDamageToVoid(state, opp)
+                    ? lifeCoresRedirectToVoid(state, opp, spiritLifeSource(owner, ctx.srcType, self))
                         ? "redirectedVoid"
                         : "reserve"
                     : (() => {

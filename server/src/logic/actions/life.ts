@@ -1,6 +1,6 @@
 // ライフを減らすアクション（ライフを増やすのは placeCores の to:"life"）
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { lifeSoulInclusionDecision, opponentLifeDamageToVoid, takeLifeCores } from "../lifeCores"
+import { lifeCoresRedirectToVoid, lifeSoulInclusionDecision, spiritLifeSource, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision } from "../tegamotoLifeGuard"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { log } from "../GameState"
@@ -23,7 +23,7 @@ const opponentLifeToReserveHandler: ActionHandler<"opponentLifeToReserve"> = (ct
     const thenPay = guard.kind === "capped" ? guard.thenPay : undefined
     const effectiveAllowed = cap !== undefined ? Math.min(allowed, cap) : allowed
     const nextAction = cap !== undefined ? { ...action, lifeGuardCap: cap } : action
-    const dest = opponentLifeDamageToVoid(state, opp) ? "redirectedVoid" : "reserve"
+    const dest = lifeCoresRedirectToVoid(state, opp, spiritLifeSource(ctx.owner, ctx.srcType, ctx.self)) ? "redirectedVoid" : "reserve"
     const soulDecision = lifeSoulInclusionDecision(state, ctx.owner, opp, effectiveAllowed, dest, nextAction, ctx.self, sourceName, ctx.chosenOption)
     if (soulDecision === "asked") {
         finishHandLifeGuardThenPay(state, thenPay)
