@@ -1952,7 +1952,7 @@ button:active {
     color: #fff;
 }
 
-/* 状態の札（CARD_UI.md §2：発動中・疲労不可・アタック不可・スピリット化中・六天）。
+/* 状態の札（CARD_UI.md §2：発動中・疲労不可・アタック不可・スピリット化中・六天・煌臨元）。
    PC はカードの左下に1列で並べ、Lv・BP・コア数・シンボル・ソウルコアの印と重ねない */
 .state-badges {
     position: absolute;
@@ -1997,6 +1997,12 @@ button:active {
 .state-badge.state-rokuten {
     background: #e6a635;
     color: #000;
+}
+.state-badge.state-kourin {
+    background: #b45309;
+    color: #fff;
+    cursor: pointer;
+    pointer-events: auto;
 }
 .state-badge.state-more {
     background: rgba(15, 23, 42, 0.92);

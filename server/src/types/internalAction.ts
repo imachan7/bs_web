@@ -34,6 +34,9 @@ import type { BraveCombineChoice, EffectAction, KeywordResolvedRecord, PickedTar
 
 export type InternalAction =
  | { type: "handSwapWithFieldInternal"; handIndex: number; effectId: string } // 内部専用。kind:"handSwapWithField" で候補スピリットが2体以上のとき、対象選択（pendingChoice）から再開する（logic/handSwap.ts）
+ | { type: "kourinAfterSeparateInternal"; targetInstanceId: string; fromLife: boolean } // 内部専用。《煌臨》の合体条件見直し・異魔神分離で選択待ちになったあと、維持コア確認→onKourin→ライフ減少後を再開する（logic/keywords/kourin.ts）
+ | { type: "kourinLifeLostInternal" } // 内部専用。ライフの[ソウルコア]を使った《煌臨》の onKourin が選択待ちになったあと、ライフ減少後の誘発・バーストを再開する（logic/keywords/kourin.ts。Q1048）
+ | { type: "kourinDeckOrderInternal"; ownerPid: PlayerId; cardIds: string[]; top: boolean } // 内部専用。《煌臨》していたスピリットと煌臨元カードをデッキへ戻すときの順番選択（logic/keywords/kourin.ts。Q1040）
  | { type: "soulDriveActivated"; source: CardInstance } // 内部専用。pay のコスト moveSoulCore to:"removed"（ソウルドライブ）の then と派生効果を解決し終えた直後に pay が積み、fieldEvent "ownKeywordActivated"（keyword:"soulDrive"）を発火する（keywords/soulDrive.ts。BS33-021-2）。source は発揮した個体の写し（除外で消滅しても主体として渡すため。Q983）
  | { type: "fuuinActivated"; source: CardInstance } // 内部専用。【封印】（moveSoulCore to:"life"）の移動と元の個体の消滅を終えた直後にハンドラが積み、fieldEvent "ownKeywordActivated"（keyword:"fuuin"）を発火する（keywords/fuuin.ts。#1503）。source は封印した個体の写し（自身を消滅させながら封印しても主体として渡すため。Q993）
  | { type: "applyAttackLifeDamageInternal"; attackerPid: PlayerId; attackerInstanceId: string; damage: number; dest: "reserve" | "trash" | "redirectedVoid" } // 内部専用。アタックによるライフ減少で[ソウルコア]を含めるかの選択待ちから再開する（battleResolve.ts。Q990・Q22728）

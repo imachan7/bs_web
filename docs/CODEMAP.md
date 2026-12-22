@@ -514,6 +514,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `bofuCountFor`（fn）：このスピリットが持つ【暴風】の実効指定数（静的keywordのcount + bofuCountBonus合計）。
 - `keywordGrantTargetMatches`（fn）：keywordGrant の付与先の絞り込み（装甲の色を組み直す continuous.ts もここを呼ぶ。2か所で欄の読み落としがあった）
 
+## shared/rules/kourin.ts
+
+- `KourinEffect`（型）
+- `KourinCheckOk`（型）
+- `kourinCheck`（fn）
+- `instIsKourin`（fn）：【煌臨中】：煌臨元カードが1枚以上ある間（Q1041）
+- `kourinWouldDeplete`（fn）：重ねた直後に維持コア不足で消滅するか（AI の候補除外用。煌臨自体はルール上可能）
+
 ## shared/rules/kyoka.ts
 
 - `KyokaKind`（型）：の対象になる効果の種類（effectDef.ts の keyword エントリの kyoka 欄と同じ値）
@@ -1955,6 +1963,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasKoboOnBlock`（fn）：士気高き大本営の光芒版（BS03星降る巡礼地Lv2）：持ち主のスピリットの【光芒】を
 - `resolveKoboOnBattleEnd`（fn）：【光芒】: バトル終了時、アタッカーがレベル有効で光芒を持つなら、
 
+## server/src/logic/keywords/kourin.ts
+
+- `takeKourinOrigins`（fn）：個体の煌臨元カードを取り出して欄を消す（場を離れるときの共通入口。Q1040）
+- `moveKourinOriginsTo`（fn）：煌臨元カードを本体と同じ行き先（トラッシュ・手札・手元・除外）へ移す（Q1040）
+- `returnCardsToDeckWithOrder`（fn）：スピリット本体と煌臨元カードをまとめてデッキの上／下へ戻す。
+- `doKourin`（fn）
+
 ## server/src/logic/keywords/kyoshu.ts
 
 - `hasKyoshuOnBlock`（fn）：持ち主のフィールドに kyoshuOnBlock（BS07蹴撃の戦場跡Lv2）が有効な発生源があるか。
@@ -3265,6 +3280,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `flashBurstReveal`（fn）
 - `renderBurst`（fn）：バーストエリア（docs/design/BURST.md）。セットされているか否かは公開情報（burstSet）だが、
 - `renderBattle`（fn）
+
+## public/src/ui/kourinOriginsModal.ts
+
+- `hideKourinOriginsModal`（fn）
+- `showKourinOriginsModal`（fn）
 
 ## public/src/ui/lobby.ts
 

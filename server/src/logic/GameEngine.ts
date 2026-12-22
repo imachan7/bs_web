@@ -14,6 +14,7 @@ import { askSurchargePay, payFreeSummonSurcharge, payVoidToll } from "./summonSu
 import { consumeHandCostDelta, consumeSummonCostSetOnce, consumeSummonPayByNexusExhaust, noteSummonExtraDiscard, summonExtraDiscardPlan } from "./summonCostRules"
 import { doUseHandAbility } from "./handAbility"
 import { doHandSwapWithField } from "./handSwap"
+import { doKourin } from "./keywords/kourin"
 import { presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 import { askSummonConditionExhaustPick, paySummonConditionIgnoreByExhaust } from "./summonGate"
 import { doPlayerSummonAction } from "./playerSummon"
@@ -420,6 +421,8 @@ function dispatchAction(
             return doUseHandAbility(state, pid, action.handIndex, action.effectId, passFlashPriority, action.paySources, action.paySoulCoreFromReserve)
         case "handSwapWithField":
             return doHandSwapWithField(state, pid, action.handIndex, action.effectId, passFlashPriority, action.targetInstanceId)
+        case "kourin":
+            return doKourin(state, pid, action.handIndex, action.targetInstanceId, passFlashPriority)
         case "swapSoulCore":
             return doSwapSoulCore(state, pid, action.fromInstanceId, action.toInstanceId)
         case "moveCore":

@@ -14,6 +14,7 @@ import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
 import { recordLeftCost } from "./record"
 import { isTokenCard } from "../../../shared/cardDb"
 import { leaveField } from "./leaveField"
+import { returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
 import { instBaseCost, instColors, timedPlayerRules } from "../../../shared/rules"
 import { randomId } from "../../../shared/randomId"
 import { emitEvent } from "./EffectModules"
@@ -288,8 +289,9 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 log(state, `${prefix}${player.name}の分身スピリットは場を離れ、元のカードがトラッシュに置かれた。`)
                 continue
             }
+            const kourinOrigins = takeKourinOrigins(inst)
             if (pb.to === "hand") {
-                if (!isTokenCard(inst.cardId)) player.hand.push(inst.cardId)
+                if (!isTokenCard(inst.cardId)) player.hand.push(inst.cardId, ...kourinOrigins)
                 log(state, `${prefix}${player.name}の${name}は手札に戻った。`)
                 emitEvent(state, {
                     type: "returnToHand",
@@ -303,14 +305,12 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 player.burst = inst.cardId
                 player.burstSet = true
                 delete player.burstRevealedCardId
+                if (kourinOrigins.length > 0) player.trashCards.push(...kourinOrigins)
                 log(state, `${prefix}${player.name}はスピリットをバーストとしてセットした。`)
             } else {
                 const top = pb.to === "deckTop"
                 if (!isTokenCard(inst.cardId)) {
-                    if (top) {
-                        player.deck.unshift(inst.cardId)
-                        onDeckInsertAt(player, 0, 1)
-                    } else player.deck.push(inst.cardId)
+                    returnCardsToDeckWithOrder(state, pid, pb.sourcePid ?? pid, [inst.cardId, ...kourinOrigins], top)
                 }
                 log(state, `${prefix}${player.name}の${name}はデッキの一番${top ? "上" : "下"}に戻った。`)
                 emitEvent(state, {

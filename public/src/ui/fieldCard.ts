@@ -38,9 +38,10 @@ export function braveStackOf(card: HTMLElement): BraveStackEntry[] {
     return braveStacks.get(card) ?? []
 }
 export interface CardStateEntry {
-    kind: "step-active" | "unexhaustable" | "cant-attack" | "as-spirit" | "rokuten"
+    kind: "step-active" | "unexhaustable" | "cant-attack" | "as-spirit" | "rokuten" | "kourin"
     label: string
     desc: string
+    kourinOriginsOf?: string // 押すと煌臨元カードの一覧を開くスピリットの instanceId
 }
 const cardStates = new WeakMap<HTMLElement, CardStateEntry[]>()
 export function cardStatesOf(card: HTMLElement): CardStateEntry[] {
@@ -55,6 +56,10 @@ function stateBadgesEl(states: CardStateEntry[]): HTMLElement {
         const badge = document.createElement("div")
         badge.className = `state-badge state-${s.kind}`
         badge.textContent = s.label
+        if (s.kourinOriginsOf !== undefined) {
+            badge.dataset.kourinOrigins = s.kourinOriginsOf
+            badge.dataset.short = s.label.replace("臨元", "")
+        }
         wrap.appendChild(badge)
     }
     if (states.length >= 3) {
@@ -814,6 +819,11 @@ export function fieldCardEl(
         el.classList.add("unexhaustable")
         states.push({ kind: "unexhaustable", label: "疲労不可", desc: "アタックステップ中、疲労できない" })
     }
+    // 煌臨元カードは公開情報で、相手のものも見られる（Q1068）。3つ以上で畳まれても残るよう先頭に置く
+    const kourinOrigins = inst.kourinOrigins ?? []
+    if (kourinOrigins.length > 0) {
+        states.unshift({ kind: "kourin", label: `煌臨元${kourinOrigins.length}`, desc: `${kourinOrigins.map((id) => master(id).name).join("・")}（押すと一覧）`, kourinOriginsOf: inst.instanceId })
+    }
     if (states.length > 0) {
         cardStates.set(el, states)
         el.appendChild(stateBadgesEl(states))
@@ -1251,6 +1261,10 @@ export function fieldCardEl(
         // 任意合体・交換モード中：合体先・交換先に選べるスピリットを、ほかの対象選択と同じ
         // 水色の枠（targetable）で強調する（2026-12-21 ユーザー指示）
         if (ui.combineBrave !== null && ui.combineBrave.candidateIds.includes(inst.instanceId)) {
+            el.classList.add("targetable", "clickable")
+        }
+        // 《煌臨》の相手選択中：煌臨元に選べるスピリットを .targetable で強調する
+        if (ui.kourinSelect !== null && ui.kourinSelect.candidateIds.includes(inst.instanceId)) {
             el.classList.add("targetable", "clickable")
         }
         // 起動能力（フラッシュ中のバトル／自分のメインステップで任意発動）：バッジのクリックで発動。
