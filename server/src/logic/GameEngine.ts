@@ -643,7 +643,7 @@ export function doSummon(
     fromTegamoto?: boolean, // 手元から召喚する（validateSummon と同じ意味）
     cores?: number, // 置くコアの数（level より優先）
     millDeckCount?: number,
-    tegamotoIndex?: number, // 手元から召喚するときの元の手元インデックス（コスト計算後、手札から抜くのと同時に手元からも抜く）
+    tegamotoSource?: { index: number; taken: boolean }, // 手元から召喚するときの元の位置（コスト計算後、手札の写しと同時に手元からも抜き、抜いたら taken を立てて呼び出し元へ返す）
     oppReserveCores?: number, // kind:"summonPayFromOppReserve"（BS36-016-2）：相手のリザーブの通常コアから召喚コストに充当する個数
     useOptionalCost?: number, // kind:"optionalSummonCost" の任意コスト変更を使って召喚するときの指定コスト値
     modeArg?: SummonMode, // 召喚の方式（省略時は normal。#1756）
@@ -797,7 +797,10 @@ export function doSummon(
     consumeSummonCostSetOnce(state, pid, card); consumeHandCostDelta(state, pid, cardId)
     // **召喚するカードを先に手札から抜く**：破棄の対象に自分自身が混ざらないようにする
     player.hand.splice(handIndex, 1)
-    if (tegamotoIndex !== undefined) player.tegamoto.splice(tegamotoIndex, 1)
+    if (tegamotoSource !== undefined) {
+        player.tegamoto.splice(tegamotoSource.index, 1)
+        tegamotoSource.taken = true
+    }
     if (extraIds.length > 0) {
         noteSummonExtraDiscard(card)
         for (const id of extraIds) {
