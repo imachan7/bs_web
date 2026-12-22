@@ -19,6 +19,7 @@ import { runTurnStart } from "../server/src/logic/PhaseManager"
 import type { GameAction, GameState, PlayerId } from "../server/src/type"
 import { loadAllCards } from "../data/loadCards"
 import { DECK_SIZE } from "../data/constants"
+import { isTokenCard } from "../shared/cardDb"
 import { countCards } from "./smoke/countCards"
 
 interface CardRow {
@@ -27,7 +28,7 @@ interface CardRow {
     type?: string
     banned?: boolean
 }
-const CARDS = (loadAllCards() as unknown as CardRow[]).filter((c) => !c.banned)
+const CARDS = (loadAllCards() as unknown as CardRow[]).filter((c) => !c.banned && !isTokenCard(c.cardId))
 
 const arg = (name: string, def: number): number => {
     const hit = process.argv.find((a) => a.startsWith(`--${name}=`))
@@ -89,7 +90,10 @@ function candidateActions(s: GameState, pid: PlayerId): GameAction[] {
     const acts: GameAction[] = []
     const pc = s.pendingChoice
     if (pc) {
-        if (pc.kind === "target") for (const id of pc.candidates) acts.push({ type: "resolveChoice", instanceId: id })
+        if (pc.orderPick) {
+            const keys = pc.orderPick.keys
+            acts.push({ type: "resolveChoice", order: [...keys] }, { type: "resolveChoice", order: [...keys].reverse() })
+        } else if (pc.kind === "target") for (const id of pc.candidates) acts.push({ type: "resolveChoice", instanceId: id })
         else if (pc.kind === "option") for (const o of pc.options ?? []) acts.push({ type: "resolveChoice", option: o })
         else for (const i of pc.cardIndices ?? []) acts.push({ type: "resolveChoice", cardIndex: i })
         if (pc.optional) acts.push({ type: "resolveChoice" })
@@ -101,8 +105,10 @@ function candidateActions(s: GameState, pid: PlayerId): GameAction[] {
         acts.push({ type: "setNexus", handIndex: i })
         acts.push({ type: "castMagic", handIndex: i })
     }
-    for (const sp of p.field.spirits) {
+    const opp = s.players[pid === "p1" ? "p2" : "p1"]
+    for (const sp of [...p.field.spirits, ...p.field.ultimates]) {
         acts.push({ type: "attack", instanceId: sp.instanceId })
+        for (const t of [...opp.field.spirits, ...opp.field.ultimates]) acts.push({ type: "attack", instanceId: sp.instanceId, targetSpiritInstanceId: t.instanceId })
         acts.push({ type: "block", instanceId: sp.instanceId })
         acts.push({ type: "moveCore", instanceId: sp.instanceId, direction: "add" })
     }
@@ -198,8 +204,9 @@ for (let g = 0; g < GAMES; g++) {
         }
         // 保存則（カードが増減していないか）。**増減した時点**で止めて原因の手を残す
         const now = countCards(s)
-        if (now !== expected) {
-            anomalies.push({ seed, kind: "保存則違反", detail: `カード総数が ${expected} → ${now}` })
+        // 確認・支払いの待ちの間は、使いかけのカードを選択待ちが持っているので数えない。待ちが無くなった時点で見る
+        if (now !== expected && !s.pendingChoice && s.resumeStack.length === 0) {
+            anomalies.push({ seed, kind: "保存則違反", detail: `カード総数が ${expected} → ${now}（${s.log.slice(-5).join(" ／ ")}）` })
             expected = now // 同じゲームで何度も報告しない
         }
     }

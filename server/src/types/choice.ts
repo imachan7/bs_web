@@ -417,6 +417,16 @@ export interface PendingChoice {
         coBlockerInstanceId?: string
         soulAnswers: boolean[]
     }
+    blockDiscardPick?: {
+        // ブロックの追加コスト（blockCost discardHand／discardMagic。BS13-047・BS26-015ほか）で破棄する手札を選ぶ待ち。
+        // **action は解決しない**。選んだ手札を pickedHandIndices に足して finishBlockDeclaration をやり直す
+        blockerPid: PlayerId
+        instanceId: string
+        directed: boolean
+        coBlockerInstanceId?: string
+        soulAnswers: boolean[]
+        pickedHandIndices: number[]
+    }
     attackEffectsToll?: {
         // BS20-072 Lv2：アタックした側がリザーブのコア1個をトラッシュに置くかの確認待ち。**action は解決しない**。
         // 応答後に resolveAttackDeclared をやり直す（2026-11-05 ユーザー確認：アタッカーの『アタック時』より先に聞く）
@@ -662,6 +672,18 @@ export interface PendingChoice {
     // 中断された残りの処理は **GameState.resumeStack** が持つ（pendingChoice からは独立）。
     // かつてここに queue: EffectAction[] を持っていたが、EffectAction の列しか運べず、
     // 破壊ループの奥などからは中断できなかった。docs/design/RESUME_STACK.md §1
+}
+
+// 待っている側（相手視点）に送る選択待ち。送ってよい欄だけを列挙する（allowlist 方式）。
+// ここに無い欄（action・options・handFreeSummon・effectCostPay・triggerOrder 等）は相手へ届かない
+export interface OpponentPendingChoice {
+    pid: PlayerId
+    kind: "target" | "option" | "card"
+    prompt: string
+    candidates: []
+    selfInstanceId: string | null
+    sourceCardId?: string
+    effectSource?: { instanceId: string }
 }
 
 // 中断した処理の再開情報（GameState.resumeStack の要素）。
