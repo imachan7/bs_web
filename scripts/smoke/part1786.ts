@@ -1,139 +1,121 @@
-// smoke パート1783（#35 BS01-098-e1 / #93 BS24-042-e1 / #100 BS35-039-e3：データ修正の確認）
+// smoke パート1786（#1784：デッキへ戻す順番の選択を1つの部品にし、順番を1回で送る）
+// 種類の違う3か所（公開ゾーン・場のスピリット・手札）で order を1回送ると指定順に入ること、
+// 並べ替えでない order は拒否されることを確かめる
 import {
     assert,
     createGame,
     createInstance,
-    declareBlock,
-    destroySpirit,
-    effectiveBp,
     getCard,
     handleAction,
     refreshLevelAsOverrides,
+    resolveAction,
     runTurnStart,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 
-const BATTLEFIELD = "BS01-098" // 燃えさかる戦場（赤・ネクサス・コスト3）
-const AHSIA = "BS24-042" // 歌姫アーシア（黄・スピリット・コスト3・詩姫）
-const IBERI_BEAST = "BS35-039" // 己械人アイベリクセン -機獣モード-（白・スピリット・コスト4）
-const IBERI = "BS35-038" // 己械人アイベリクセン（白・スピリット・コスト4）
-const POISON_SHOOT = "BS01-129" // ポイズンシュート（紫・マジック・コスト5・コア1個除去）
-const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・Lv1 BP1000）
+const RED = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
+const GREEN = "BS01-051" // フライングミラージュ（緑・コスト1）
+const NEXUS = "BS01-098" // 燃えさかる戦場（赤ネクサス・コスト3）
+const MAGIC = "BS01-133" // ワイルドパワー（緑マジック・コスト2）
 
 console.log("=== 前提: カードの機械確認 ===")
 {
-    assert(getCard(BATTLEFIELD).name === "燃えさかる戦場" && getCard(BATTLEFIELD).type === "nexus", "BS01-098 は燃えさかる戦場")
-    assert(getCard(AHSIA).name === "歌姫アーシア" && getCard(AHSIA).family.includes("詩姫"), "BS24-042 は歌姫アーシア")
-    assert(getCard(IBERI_BEAST).name === "己械人アイベリクセン -機獣モード-" && getCard(IBERI_BEAST).cost === 4, "BS35-039 は機獣モード")
-    assert(getCard(IBERI).name === "己械人アイベリクセン" && getCard(IBERI).cost === 4, "BS35-038 は己械人アイベリクセン")
-    assert(getCard(POISON_SHOOT).name === "ポイズンシュート" && getCard(POISON_SHOOT).type === "magic", "BS01-129 はポイズンシュート")
-    assert(getCard(VANILLA).name === "ロクケラトプス" && getCard(VANILLA).cost === 1, "BS01-002 はロクケラトプス")
+    assert(getCard(RED).name === "ロクケラトプス" && getCard(RED).type === "spirit", "REDはロクケラトプス")
+    assert(getCard(GREEN).name === "フライングミラージュ" && getCard(GREEN).type === "spirit", "GREENはフライングミラージュ")
+    assert(getCard(NEXUS).name === "燃えさかる戦場" && getCard(NEXUS).type === "nexus", "NEXUSは燃えさかる戦場")
+    assert(getCard(MAGIC).name === "ワイルドパワー" && getCard(MAGIC).type === "magic", "MAGICはワイルドパワー")
 }
 
-function game(seed: string, interactive = false): GameState {
+function game(seed: string): GameState {
     const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "purple" })
-    s.interactiveTargets = interactive
+    s.interactiveTargets = true
     runTurnStart(s)
     s.turn = 3
     s.players.p1.reserve = 10
     s.players.p2.reserve = 10
-    s.players.p1.deck = Array.from({ length: 40 }, () => VANILLA)
-    s.players.p2.deck = Array.from({ length: 40 }, () => VANILLA)
+    s.players.p1.deck = []
+    s.players.p2.deck = []
+    s.players.p1.hand = []
+    s.players.p2.hand = []
+    s.players.p1.field.spirits = []
+    s.players.p2.field.spirits = []
+    s.players.p1.field.nexuses = []
+    s.players.p2.field.nexuses = []
     return s
 }
 
-function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
+function put(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
     s.players[pid].field.spirits.push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
 
-function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 0): ReturnType<typeof createInstance> {
-    const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
-    refreshLevelAsOverrides(s)
-    return inst
+console.log("=== 1. 公開ゾーン：order 1回で指定順にデッキの下へ ===")
+{
+    const s = game("order-reveal")
+    s.players.p1.deck = [RED, GREEN, NEXUS]
+    resolveAction(s, "p1", null, { type: "reveal", count: 3, pick: { cardType: "magic" }, rest: "deckBottom" })
+    assert(s.pendingChoice?.orderPick !== undefined, "順番選択（orderPick）が立つ")
+    assert(s.pendingChoice?.orderPick?.keys.join(",") === "0,1,2", "keys は公開ゾーンの位置")
+    assert(s.pendingChoice?.orderPick?.cardIds.join(",") === [RED, GREEN, NEXUS].join(","), "cardIds は keys と同じ並び")
+    // 並べ替えでない order（重複・不足・余分）は拒否され、選択待ちは残る
+    assert(handleAction(s, "p1", { type: "resolveChoice", order: ["0", "0", "1"] }) !== null, "重複した order は拒否")
+    assert(handleAction(s, "p1", { type: "resolveChoice", order: ["0", "1"] }) !== null, "不足した order は拒否")
+    assert(handleAction(s, "p1", { type: "resolveChoice", order: ["0", "1", "9"] }) !== null, "余分な key の order は拒否")
+    assert(handleAction(s, "p1", { type: "resolveChoice" }) !== null, "order 無しは拒否（skippable でない）")
+    assert(s.pendingChoice?.orderPick !== undefined, "拒否されても選択待ちは残る")
+    // 3枚目→1枚目→2枚目の順で1回に送る
+    assert(handleAction(s, "p1", { type: "resolveChoice", order: ["2", "0", "1"] }) === null, "order を1回で送る")
+    assert(s.pendingChoice === null, "選択待ちが解消する")
+    assert(s.players.p1.deck.join(",") === [NEXUS, RED, GREEN].join(","), `指定順でデッキの下に並ぶ（実際=${s.players.p1.deck.join(",")}）`)
+    assert(s.revealedCards === undefined, "公開ゾーンが片付く")
 }
 
-console.log("=== 1. #35 BS01-098-e1 動く場面：自分のアタックステップにアタック中の自分のスピリットが BP+1000 ===")
+console.log("=== 2. 場のスピリット：order 1回で指定順にデッキの下へ ===")
 {
-    const s = game("bf-ok")
-    putNexus(s, "p1", BATTLEFIELD, 0)
-    const atk = putSpirit(s, "p1", VANILLA, 1)
-    assert(effectiveBp(s, "p1", atk) === 1000, "アタック前は BP1000")
-    handleAction(s, "p1", { type: "nextPhase" })
-    handleAction(s, "p1", { type: "attack", instanceId: atk.instanceId })
-    assert(effectiveBp(s, "p1", atk) === 2000, "自分のアタックステップのアタック中は BP+1000 で 2000")
-}
-
-console.log("=== 2. #35 BS01-098-e1 動かない場面：相手のアタックステップにブロックしても BP+1000 されない ===")
-{
-    const s = game("bf-ng")
-    putNexus(s, "p1", BATTLEFIELD, 0)
-    const blocker = putSpirit(s, "p1", VANILLA, 1)
-    const oppAtk = putSpirit(s, "p2", VANILLA, 1)
-    s.turnPlayer = "p2"
-    s.phase = "attack"
-    handleAction(s, "p2", { type: "attack", instanceId: oppAtk.instanceId })
-    declareBlock(s, "p1", blocker.instanceId)
-    assert(s.battle?.blockerInstanceId === blocker.instanceId, "ブロック宣言してバトル中")
-    assert(effectiveBp(s, "p1", blocker) === 1000, `相手のアタックステップのブロック中は BP+1000 されない (actual=${effectiveBp(s, "p1", blocker)})`)
-}
-
-console.log("=== 3. #93 BS24-042-e1 動く場面：相手の効果で系統「詩姫」が消滅すると1枚ドロー ===")
-{
-    const s = game("ahsia-ok")
-    const victim = putSpirit(s, "p1", AHSIA, 1)
-    s.turnPlayer = "p2"
-    s.phase = "main"
-    s.players.p2.hand = [POISON_SHOOT]
-    const handBefore = s.players.p1.hand.length
-    handleAction(s, "p2", { type: "castMagic", handIndex: 0, timing: "flash", targetInstanceId: victim.instanceId })
-    assert(s.players.p1.field.spirits.length === 0, "コア1個の歌姫アーシアが相手の効果で消滅")
-    assert(s.players.p1.hand.length === handBefore + 1, `相手による詩姫の消滅で1枚ドローする (before=${handBefore}, after=${s.players.p1.hand.length})`)
-}
-
-console.log("=== 4. #93 BS24-042-e1 動かない場面：系統「詩姫」以外が相手の効果で消滅してもドローしない ===")
-{
-    const s = game("ahsia-ng")
-    const victim = putSpirit(s, "p1", VANILLA, 1)
-    putSpirit(s, "p1", AHSIA, 2)
-    s.turnPlayer = "p2"
-    s.phase = "main"
-    s.players.p2.hand = [POISON_SHOOT]
-    const handBefore = s.players.p1.hand.length
-    handleAction(s, "p2", { type: "castMagic", handIndex: 0, timing: "flash", targetInstanceId: victim.instanceId })
-    assert(s.players.p1.field.spirits.length === 1, "コア1個のロクケラトプスが消滅")
-    assert(s.players.p1.hand.length === handBefore, "詩姫以外の消滅ではドローしない")
-}
-
-console.log("=== 5. #100 BS35-039-e3 動く場面：Lv2 相手破壊時にコストを支払って[己械人アイベリクセン]を召喚 ===")
-{
-    const s = game("iberi-ok")
-    const beast = putSpirit(s, "p1", IBERI_BEAST, 2)
-    s.players.p1.hand = [IBERI]
-    s.players.p1.reserve = 5
-    destroySpirit(s, "p1", beast.instanceId, "destroy", { sourcePid: "p2", sourceType: "magic" })
+    const s = game("order-field")
+    const a = put(s, "p2", RED, 1)
+    const b = put(s, "p2", GREEN, 1)
+    const c = put(s, "p2", RED, 1)
+    s.players.p2.deck = [MAGIC]
+    s.bofuExhaustedThisBattle = [
+        { pid: "p2", instanceId: a.instanceId },
+        { pid: "p2", instanceId: b.instanceId },
+        { pid: "p2", instanceId: c.instanceId },
+    ]
+    resolveAction(s, "p1", null, { type: "return", to: "deckBottom", all: true, filter: { bofuExhausted: "any" } })
+    assert(s.pendingChoice?.orderPick !== undefined, "順番選択（orderPick）が立つ")
+    assert(s.pendingChoice?.pid === "p1", "選ぶのは発揮した側（p1）")
+    assert(handleAction(s, "p1", { type: "resolveChoice", order: [c.instanceId, a.instanceId] }) !== null, "不足した order は拒否")
     assert(
-        s.players.p1.field.spirits.some((sp) => sp.cardId === IBERI),
-        "十分なコアがあれば手札の[己械人アイベリクセン]を召喚できる",
+        handleAction(s, "p1", { type: "resolveChoice", order: [c.instanceId, a.instanceId, b.instanceId] }) === null,
+        "order を1回で送る",
     )
-    assert(s.players.p1.reserve < 5, `召喚コストを支払っている (actual=${s.players.p1.reserve})`)
+    assert(s.pendingChoice === null, "選択待ちが解消する")
+    assert(s.players.p2.field.spirits.length === 0, "3体とも場から消える")
+    assert(
+        s.players.p2.deck.join(",") === [MAGIC, RED, RED, GREEN].join(","),
+        `指定順（c→a→b）でデッキの下に並ぶ（実際=${s.players.p2.deck.join(",")}）`,
+    )
 }
 
-console.log("=== 6. #100 BS35-039-e3 動かない場面：召喚コスト分のコアが足りなければ召喚できない ===")
+console.log("=== 3. 手札：order 1回で指定順にデッキの下へ（選ぶのは戻される側） ===")
 {
-    const s = game("iberi-ng")
-    const beast = putSpirit(s, "p1", IBERI_BEAST, 2)
-    s.players.p1.hand = [IBERI]
-    s.players.p1.reserve = 1
-    destroySpirit(s, "p1", beast.instanceId, "destroy", { sourcePid: "p2", sourceType: "magic" })
+    const s = game("order-hand")
+    s.players.p2.hand = [RED, GREEN, NEXUS]
+    s.players.p2.deck = [MAGIC]
+    resolveAction(s, "p1", null, { type: "returnFieldAndHandToDeckBottom" })
+    assert(s.pendingChoice?.orderPick !== undefined, "手札の順番選択（orderPick）が立つ")
+    assert(s.pendingChoice?.pid === "p2", "選ぶのは戻される側（p2）")
+    assert(handleAction(s, "p2", { type: "resolveChoice", order: ["1", "1", "0"] }) !== null, "重複した order は拒否")
+    assert(handleAction(s, "p2", { type: "resolveChoice", order: ["1", "2", "0"] }) === null, "order を1回で送る")
+    assert(s.pendingChoice === null, "選択待ちが解消する")
+    assert(s.players.p2.hand.length === 0, "手札が全部戻る")
     assert(
-        !s.players.p1.field.spirits.some((sp) => sp.cardId === IBERI),
-        "コスト4を払えないときは無償召喚されず手札に残る",
+        s.players.p2.deck.join(",") === [MAGIC, GREEN, NEXUS, RED].join(","),
+        `指定順でデッキの下に並ぶ（実際=${s.players.p2.deck.join(",")}）`,
     )
-    assert(s.players.p1.hand.includes(IBERI), "召喚できなかったカードは手札に残る")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1786）")

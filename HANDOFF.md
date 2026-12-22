@@ -41,14 +41,27 @@
 - エンジンに使い方を足したら UI が付いてくる形にする。`shared/rules/handUsage.ts` の `handUsageOptions(board, pid, handIndex)` が「今できる使い方」の一覧（kind＝summon／magic(main|flash)／handAbility／handBurstEffect、label、denial、action）を返し、画面（hand.ts・cardDock.ts）は一覧だけを見る：1つでも使えれば光る、2つ以上ならマジックのメイン/フラッシュと同じ部品で選ばせる。サーバーも時点と状態の判定を同じ部品から取る
 - 挙動の変更は1点：timing "flash" の handActivated（アクセル28件・BS15-011）はメインステップでも使える。次の段で手元・トラッシュからの使用も同じ一覧へ
 
-### 進行中：十二神皇編（2026-12-18）
+### 開発する場所：Mac と自宅の Ubuntu（minipc。2026-12-22）
 
-- **カードの PR は `feat/twelve-gods-cards` へ出す（main へ出さない）**。弾が揃ったら、その弾の分を main へ戻す（12-19 ユーザー決定。12-13〜19 に main へ直接入れて途中の弾が本番に出たため、#1583 で抜いた）。エンジンの共通部品は main へ。まとめ用ブランチへの PR は CI が走らないので、マージ前に手元で typecheck・validate 一式・smoke:quiet を回す。main を取り込む PR は merge commit
+- どちらからでも進められる。**同じブランチを両方で触らない**（始める前に `git fetch` し、開いている PR と issue を見る）。minipc はスマホの Claude アプリの Code から指示する
+- **Gemini は Mac だけ**（アプリを画面操作で動かしているため）。minipc からは Muse（issue。`Muse` ラベル）に頼む。gemini.google.com の「カスタムアプリ」で minipc から使えるかは未確認（ユーザーが設定に出るかを見る）
+- minipc の確認用の画面は Tailscale の 3150 番。`bs-start.service` が起動時に画面と Claude を立ち上げる
 
-- 計画は [TWELVE_GODS.md](./docs/design/TWELVE_GODS.md)（段：封印 → アクセル → 異魔神 → 小さいキーワード → 残り）。根拠の Q&A は `docs/design/<弾>_QA.md` と `TWELVE_GODS_GENERIC_QA.md`
-- 段1【封印】・段2【アクセル】の部品・段3 の 3a・3b は済み（形は TWELVE_GODS.md §1.5・§2.4・§3.2）。【アクセル】のカード24枚は入った
-- 残り：足りない部品のカード（FUUIN_CARDS.md・IMAJIN_CARDS.md の「足りない部品」。部品の形とルールの読みを決めてから出す）
-- 段4：【フレンド】【増食】の本体を Muse へ（形は TWELVE_GODS.md §4.1。足りない部品は `moveCards` の `exhausted` と `costIn` の読み）。修飾（§4.2）はその後に設計
+### 進行中：十二神皇編（BS38・BS39 ほか）
+
+- **カードの PR は `feat/twelve-gods-cards` へ出す（main へ出さない）**。弾が揃ったら main へ戻す（12-19 ユーザー決定）。main を取り込む PR は merge commit。祖先を作り替える取り込み（git replace --graft）はしない（12-22、カード9ファイルが消えた）
+- 進み具合（12-22 21時）：BS38 140/140、SD36 9/9、BS39 126/133（u08 の5枚は CI 中、残りは u14 の2枚）。このあと BSC25・BSC26・BSC28・BSC29・LM16・PB16・SJ16・P16
+- **BS39 u14（《煌臨》の2枚）**：規則（公式Q&A・Wiki）と設計は `docs/design/KOURIN.md`（ブランチ `feat/bs39-u14`）。#1806（戻す順番の選択 `orderPick`）を main からまとめ用ブランチへ取り込んでから着手する。smoke は part1810
+- **召喚のときに疲労させる相手が払って防げるときは、防ぐかを相手に聞く**（BS39-023。2026-12-22 ユーザー決定）：対象と支払いを一緒に送る今の手順は変えず、盤面を動かす前に相手へ聞く。防がなければそのまま召喚、防いだら軽減0で支払いを選び直す。足りなければ召喚しなかったことにしてカードは手札に残り、相手が払ったものは戻らない。u08 が入ったら着手（Gemini c、part1809）
+- **【連鎖】の途中で増えたシンボルを次の段の条件に数えない**（Q6267。2026-12-22 ユーザー決定で全カード共通）：Gemini d がブランチ `fix/rensa-symbols-at-start` で作業中（part1807）
+- 「ターンに1枚しか召喚できない」が、召喚した個体が場を離れると効かなくなる：Muse #1812（part1808）
+- 進め方：単位ごとに `unit-packet.ts` の資料で頼み、Claude が効果文とデータを1節ずつ照らしてから、画像の配信・PR・マージまで流す。報告の対応表は言い換えや誤りがあるので、データで見る
+- 差し戻した形：省略すると意味が変わる欄を任意で足さない（event ごとに型を分けて必須にする）／似た処理は写さず1つの指定にまとめる
+
+### 進行中：効果文コンパイラと、割れているデータ
+
+- 読めた割合は BS35〜39 で約22%で頭打ち（残り306件が304種類）。自動で書かせる目的では伸ばさない。続き：①同じ意味を2通りで書いている部品27組（`DATA_SPLITS.md`。ブランチ `feat/effect-compiler-resume`）の寄せ方の案をユーザーに見せる ②読めた分だけを CI の検査にする
+- 聞くもの：LM15-03（ソウルコアを払って Lv1 に下がったあとも【連刃】が働くか）。先に Q&A を調べる
 
 ### 進行中：スマホの対戦画面（ブランチ `feat/mobile-battle-layout`。ユーザーに見せてから PR）
 

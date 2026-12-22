@@ -17,6 +17,7 @@ import { toggleDiscardPay, startChoicePaying, assignPayCore } from "./payInput"
 import { fillFromReserve, initStagedPay, togglePayPreludeByInstance } from "./payStages"
 import { stepCoreAlloc } from "./coreAllocSheet"
 import { stepSpreadPlan } from "./coreSpreadDock"
+import { toggleOrderPick } from "./orderPick"
 import { activeDesignatedBlockerIds } from "./infoPanels"
 import { view, ui, send, rerender, opponentOf } from "../main"
 
@@ -459,6 +460,12 @@ export function tryResolveCardChoice(handIndex: number): boolean {
     if (view.pendingChoice.pid !== view.you) return false
     if (view.pendingChoice.kind !== "card" || view.pendingChoice.cardZone !== "hand") return false
     if (!(view.pendingChoice.cardIndices ?? []).includes(handIndex)) return false
+    // 順番選択中（#1784）：手札を押しても即送信せず、順番を振る
+    if (view.pendingChoice.orderPick) {
+        toggleOrderPick(String(handIndex))
+        rerender()
+        return true
+    }
     // 「コストを支払って召喚できる」起動効果（BS08帝竜騎サイクル）で、リザーブだけでは
     // 払えないときは支払いモードへ入る（フィールドのコアの割り当てを決めてから送る）
     if (startChoicePaying(handIndex)) return true
@@ -740,6 +747,13 @@ export function tryResolveChoice(instanceId: string): boolean {
         if (!view.pendingChoice.candidates.includes(instanceId)) return false
         ui.coreSpreadPlan = stepSpreadPlan(view, view.pendingChoice, ui.coreSpreadPlan, instanceId, 1)
         ui.coreSpreadAuto = false
+        rerender()
+        return true
+    }
+    // 順番選択中（#1784）：場のカードを押しても即送信せず、順番を振る
+    if (view.pendingChoice.orderPick) {
+        if (!view.pendingChoice.orderPick.keys.includes(instanceId)) return false
+        toggleOrderPick(instanceId)
         rerender()
         return true
     }

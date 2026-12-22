@@ -162,7 +162,8 @@ console.log("=== 6. BS39-065 No.41 サポートセレブレーション Lv2 goda
     // 対話モードなのでデッキ下へ戻す順番選択が出る場合は解決
     let guard = 0
     while (s.pendingChoice && guard++ < 5) {
-        if (s.pendingChoice.kind === "card") handleAction(s, s.pendingChoice.pid, { type: "resolveChoice", cardIndex: s.pendingChoice.cardIndices?.[0] ?? 0 })
+        if (s.pendingChoice.orderPick) handleAction(s, s.pendingChoice.pid, { type: "resolveChoice", order: [...s.pendingChoice.orderPick.keys] })
+        else if (s.pendingChoice.kind === "card") handleAction(s, s.pendingChoice.pid, { type: "resolveChoice", cardIndex: s.pendingChoice.cardIndices?.[0] ?? 0 })
         else {
             const opt = s.pendingChoice.options?.[0]
             handleAction(s, s.pendingChoice.pid, opt !== undefined ? { type: "resolveChoice", option: opt } : { type: "resolveChoice" })

@@ -1226,7 +1226,7 @@ function playerView(player: PlayerState, isSelf: boolean, opponent: PlayerState,
 function maskPendingChoiceForOpponent(pc: NonNullable<GameState["pendingChoice"]>): NonNullable<GameState["pendingChoice"]> {
     const isCard = pc.kind === "card"
     // 発動確認の時点ではバースト・【影武者】はまだ非公開（断れば公開されない）ので、カードIDや手札の中身を相手に渡さない
-    const { burstActivate: _hidden, counter: _counter, sourceCardId: _source, coreSpread: _spread, bounceRedirectChoice: _bounceChoice, bounceRedirectOrder: _bounceOrder, kagemusha: _kagemusha, magicEntryChoice: _magicEntryChoice, ...rest } = pc
+    const { burstActivate: _hidden, counter: _counter, sourceCardId: _source, coreSpread: _spread, bounceRedirectChoice: _bounceChoice, bounceRedirectOrder: _bounceOrder, orderPick: _orderPick, kagemusha: _kagemusha, magicEntryChoice: _magicEntryChoice, ...rest } = pc
     if (pc.kagemusha || pc.magicEntryChoice) {
         // magicEntryChoice の選択肢は効果文そのもので、使うカードが相手に漏れる（#1213）
         delete rest.options

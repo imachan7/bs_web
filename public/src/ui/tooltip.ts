@@ -1,8 +1,8 @@
 // カードにホバーしたときの効果ツールチップ
-import { effectLineSegments, isEffectBadgeOnlyLine } from "../effectText"
+import { effectLineSegments, effectSegmentHtml, isEffectBadgeOnlyLine } from "../effectText"
 import { master, COLOR_SYMBOLS, escapeHtml } from "../renderer"
 import { hoverArt } from "../cardArt"
-import { braveStackOf } from "./fieldCard"
+import { braveStackOf, cardStatesOf } from "./fieldCard"
 
 // battle-mobile.css の #effect-tooltip の max-height で引いている値と同じ
 const DOCK_RESERVE = 160
@@ -20,7 +20,27 @@ export function cardLargeShown(): boolean {
 }
 
 // 効果を出す対象。.tip-card は選択待ちのカードの選択肢・発生源の表示（2026-11-12 ユーザー要望）
-const TIP_SELECTOR = ".card, .brave-combined, .log-card-name, .tip-card"
+// .brave-ops button は合体の操作ボタンに載せている間、対象のブレイヴに説明と橙の枠を切り替える
+const TIP_SELECTOR = ".brave-ops button[data-brave-card-id], .card, .brave-combined, .log-card-name, .tip-card"
+
+let highlightedBrave: HTMLElement | null = null
+function clearBraveHighlight(): void {
+    if (highlightedBrave) {
+        highlightedBrave.classList.remove("brave-op-hover")
+        highlightedBrave = null
+    }
+}
+function highlightBrave(instanceId: string | undefined): void {
+    clearBraveHighlight()
+    if (!instanceId) return
+    const el = document.querySelector<HTMLElement>(
+        `.brave-combined[data-instance-id="${instanceId}"], .brave-combined[data-brave-instance-id="${instanceId}"]`,
+    )
+    if (el) {
+        el.classList.add("brave-op-hover")
+        highlightedBrave = el
+    }
+}
 
 // 支払いモード中はホバーの効果ツールチップを出さない（2026-10-06 ユーザー要望。
 // コスト支払いでフィールドをクリックするときにチラつくため）
@@ -36,6 +56,7 @@ export function hideEffectTooltip(): void {
         tip.classList.add("hidden")
         tip.classList.remove("interactive")
     }
+    clearBraveHighlight()
     currentHoverCard = null
 }
 
@@ -55,8 +76,11 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
     // longPress：スマホの長押し。カードの絵を大きく出し、吹き出しを画面の真ん中に置く（2026-11-25 ユーザー要望）
     const showFor = (card: HTMLElement, longPress = false): void => {
         cancelHide()
-        const cardId = card.dataset.cardId
+        const braveCardId = card.dataset.braveCardId
+        const cardId = braveCardId || card.dataset.cardId
         if (!cardId) return
+        if (braveCardId) highlightBrave(card.dataset.braveInstanceId)
+        else clearBraveHighlight()
         const m = master(cardId)
         
         tip.innerHTML = ""
@@ -80,6 +104,20 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
         title.style.paddingBottom = "0"
         titleArea.appendChild(title)
         tip.appendChild(titleArea)
+
+        // 場のカードに付いている状態（発動中・疲労不可・アタック不可・スピリット化中・六天）をすべて文で出す
+        const states = cardStatesOf(card)
+        if (states.length > 0) {
+            const section = document.createElement("div")
+            section.className = "tooltip-state-section"
+            for (const st of states) {
+                const line = document.createElement("div")
+                line.className = "tooltip-state-line"
+                line.textContent = `${st.label}：${st.desc}`
+                section.appendChild(line)
+            }
+            tip.appendChild(section)
+        }
 
         // 3つ以上合体したブレイヴの一覧（PC ホバー時は分離・交換の操作も各行に置く。#985）
         const stack = braveStackOf(card)
@@ -230,16 +268,15 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
             // 行頭が「Lv1」「Lv2」「Lv3」「フラッシュ」の行と、【封印時】のように札だけの行は
             // 見出しとして強調表示する（札だけの行が前の節の続きに見えないように。#1761。innerHTMLのためエスケープ必須）
             const eff = document.createElement("div")
-            eff.innerHTML = effectLineSegments(m.effect)
-                .map((segments) => {
-                    const line = segments.map((s) => (s.keyword ? `【${s.text}】` : s.text)).join("")
+            const lines = m.effect.split("\n")
+            eff.innerHTML = effectLineSegments(m.effect, m.colors)
+                .map((segments, i) => {
+                    const line = lines[i]!
                     const escaped = segments
                         .map((s) =>
                             s.note
                                 ? `<span class="effect-note" title="補足：バースト効果の召喚・配置はコストを支払わない（カードには書かれていない）">${escapeHtml(s.text)}</span>`
-                                : s.keyword
-                                  ? `<span class="kwb">${escapeHtml(s.text)}</span>`
-                                  : escapeHtml(s.text),
+                                : effectSegmentHtml(s, escapeHtml),
                         )
                         .join("")
                     const isHighlight = /^(Lv[123]|フラッシュ)/.test(line) || isEffectBadgeOnlyLine(line)
@@ -258,7 +295,8 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
         tip.style.maxHeight = ""
         tip.classList.remove("hidden")
         // PC のコア増減（Lv）のボタンはカードの右の外に出る（合体中はさらに外）。説明がそれを覆わないよう、ボタンの場所もカードの一部として避ける（2026-12-11 ユーザー指摘）
-        const rect = withCoreButtons(card)
+        const anchor = braveCardId ? (card.closest<HTMLElement>(".card") ?? card) : card
+        const rect = withCoreButtons(anchor)
         const tipRect = tip.getBoundingClientRect()
         const vw = window.innerWidth
         const vh = window.innerHeight
@@ -390,9 +428,7 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
                 e.stopPropagation()
                 return
             }
-            // 左右合体中の異魔神の絵／帯（.imajin-bridge）は押したときも説明を出す（PC/スマホ共通）。
-            // 帯の中の分離ボタンは操作なので説明に回さず、main.ts の分離処理へ通す
-            if ((e.target as HTMLElement).closest("[data-detach], [data-imajin-side-mode], [data-imajin-side-cancel], [data-exchange-side]")) return
+            // 左右合体中の異魔神の絵／帯（.imajin-bridge）は押したときも説明を出す（PC/スマホ共通）
             const imajin = (e.target as HTMLElement).closest<HTMLElement>(".imajin-bridge .brave-combined")
             if (imajin) {
                 e.stopPropagation()

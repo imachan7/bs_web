@@ -232,6 +232,24 @@ export const DOUBLE = "BS04-010" // 雷帝エール・クレル（赤・コス�
 export function tryAns(t: ScenarioCtx, ...actions: (GameAction | (() => GameAction))[]): void {
     const pc = t.state.pendingChoice
     if (!pc) return
+    if (pc.orderPick) {
+        // 順番選択（#1784）は order で1回に全部返す。actions が指すカードをその順に先へ、残りは今の順
+        const keys = pc.orderPick.keys
+        const head: string[] = []
+        for (const a of actions) {
+            let action: GameAction
+            try {
+                action = typeof a === "function" ? a() : a
+            } catch {
+                continue
+            }
+            if (action.type !== "resolveChoice") continue
+            const key = action.instanceId !== undefined && keys.includes(action.instanceId) ? action.instanceId : action.cardIndex !== undefined && keys.includes(String(action.cardIndex)) ? String(action.cardIndex) : undefined
+            if (key !== undefined && !head.includes(key)) head.push(key)
+        }
+        t.act(pc.pid === t.me ? "me" : "opp", { type: "resolveChoice", order: [...head, ...keys.filter((k) => !head.includes(k))] })
+        return
+    }
     for (const a of actions) {
         // 答えを関数で渡したもの（場の個体を名前で引く）は、その個体がもう場にいなければ飛ばす（候補が1体だけで自動で解決した後など）
         let action: GameAction

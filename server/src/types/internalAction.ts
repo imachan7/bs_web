@@ -96,7 +96,6 @@ export type InternalAction =
  | { type: "applyReviveOnDestroy"; instanceId: string; effectId: string; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId } 
  | { type: "reviveFinishInternal"; targetInstanceId: string; sourceInstanceId: string; effectId: string; rested: boolean; sourceName: string } // **内部専用**。reviveOnDestroy.cost.summonBraveFromHand で召喚が終わった直後に破壊待機中の対象を復活確定させる（F6・BS39-RV002）
  | { type: "applyNexusReviveOnDestroy"; instanceId: string } 
- | { type: "revealReturnToDeck"; toTop?: true; placed?: number } // 公開ゾーンの残りをデッキの下へ戻す。**戻す順番は1枚ずつ選ばせる**（スキップで現在の順のまま）。toTop＝デッキの**上**へ（先に選んだカードが上＝次に引くカード）
  | { type: "tenshoCoreDump"; dest: "trash" | "void" } // 【転召】のpendingChoice再開専用。維持コア割れは既存の消滅処理（destroySpirit "deplete"）に委ねる
  | {
  type: "summonBatchPaidInternal" // 内部専用（カードデータには書かない）。summon{from:"hand"} の repeatWhileChosen＋payCost を、手札をまとめて選び（対話時）合計コスト＋召喚の余分1回を1回で払う手順で解く（summonRepeat.ts）

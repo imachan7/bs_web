@@ -204,15 +204,15 @@ console.log("=== 5. 戻される側（p2）が手札→フィールドの順に�
     // 手札は [ULTIMATE, WHITE_ARMOR]。まず手札の順番選択が戻される側 p2 に出る
     assert(s.pendingChoice !== null && s.pendingChoice.pid === "p2" && s.pendingChoice.kind === "card", "手札の順番選択が戻される側p2に出る")
     assert(s.players.p2.field.spirits.length === 1 && s.players.p2.field.nexuses.length === 1, "手札を戻す選択中はまだフィールドが場にある")
-    // index 1（WHITE_ARMOR）を先に選ぶ → 残り index 0（ULTIMATE）が自動で続き、手札は WHITE_ARMOR, ULTIMATE の順でデッキの下へ
-    assert(act(s, "p2", { type: "resolveChoice", cardIndex: 1 }) === null, "手札の1枚目を選ぶ")
+    // index 1（WHITE_ARMOR）→ index 0（ULTIMATE）の順を1回で送る（#1784）。手札はその順でデッキの下へ
+    assert(act(s, "p2", { type: "resolveChoice", order: ["1", "0"] }) === null, "手札の順番を1回で送る")
     assert(s.players.p2.hand.length === 0, "手札が先にデッキの下へ戻った")
 
     // 次にフィールド（sp と nx）の順番選択が戻される側 p2 に出る
     assert(s.pendingChoice !== null && s.pendingChoice.pid === "p2" && s.pendingChoice.kind === "target", "フィールドの順番選択が戻される側p2に出る")
     assert(s.pendingChoice?.candidates.includes(sp.instanceId) === true && s.pendingChoice?.candidates.includes(nx.instanceId) === true, "スピリットとネクサス両方が候補にある")
-    // nx を先に選ぶ → 残り sp が自動で続く
-    assert(act(s, "p2", { type: "resolveChoice", instanceId: nx.instanceId }) === null, "フィールドの1枚目にネクサスを選ぶ")
+    // nx → sp の順を1回で送る（#1784）
+    assert(act(s, "p2", { type: "resolveChoice", order: [nx.instanceId, sp.instanceId] }) === null, "フィールドの順番を1回で送る")
     assert(s.pendingChoice === null, "すべての選択が完了")
     assert(s.players.p2.field.spirits.length === 0 && s.players.p2.field.nexuses.length === 0, "フィールドがすべてデッキの下へ戻った")
     // デッキの中身：[元VANILLA, 手札WHITE_ARMOR, 手札ULTIMATE, 場NEXUS, 場VANILLA]

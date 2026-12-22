@@ -213,7 +213,9 @@ function drainPendingChoices(state: GameState, label: string): void {
         }
         const pending = state.pendingChoice
         const response: GameAction = { type: "resolveChoice" }
-        if (pending.kind === "target") {
+        if (pending.orderPick) {
+            response.order = [...pending.orderPick.keys]
+        } else if (pending.kind === "target") {
             const first = autoPickTarget(pending)
             if (first !== undefined) response.instanceId = first
         } else if (pending.kind === "option") {

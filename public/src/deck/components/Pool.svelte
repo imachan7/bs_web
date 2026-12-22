@@ -27,9 +27,26 @@
 
 <section class="pool">
     <Filters count={visible.length} {searchOpen} {onsearchopenchange}>
-        <button type="button" onclick={() => (mode = mode === "grid" ? "list" : "grid")}>
-            {mode === "grid" ? "リスト表示" : "グリッド表示"}
-        </button>
+        <div class="view-toggle" role="group" aria-label="表示形式">
+            <button
+                type="button"
+                class="deck-btn-chip"
+                class:active={mode === "grid"}
+                aria-pressed={mode === "grid"}
+                title="グリッド表示"
+                aria-label="グリッド表示"
+                onclick={() => (mode = "grid")}
+            >▦</button>
+            <button
+                type="button"
+                class="deck-btn-chip"
+                class:active={mode === "list"}
+                aria-pressed={mode === "list"}
+                title="リスト表示"
+                aria-label="リスト表示"
+                onclick={() => (mode = "list")}
+            >☰</button>
+        </div>
     </Filters>
 
     {#if cardStore.error}
@@ -40,7 +57,7 @@
         {#if visible.length === 0}
             <p class="empty">
                 条件に合うカードがありません
-                {#if filters.favoriteOnly && filters.favoriteList !== "" && favoriteCardCount() === 0}<br />お気に入りはまだありません。カードの☆でリストに入れられます{/if}
+                {#if filters.favoriteOnly && favoriteCardCount() === 0}<br />お気に入りはまだありません。カードの☆でリストに入れられます{/if}
             </p>
         {/if}
         <div class="body {mode}">
@@ -68,7 +85,7 @@
                 {/each}
             {/if}
             {#if visible.length > limit}
-                <button type="button" class="more" onclick={() => (limit += PAGE)}>
+                <button type="button" class="deck-btn-normal more" onclick={() => (limit += PAGE)}>
                     もっと見る（残り{visible.length - limit}件）
                 </button>
             {/if}
@@ -79,6 +96,8 @@
 <style>
     .pool { display: flex; flex-direction: column; min-height: 0; height: 100%; }
     .pool > :global(.filters) { margin: 8px; }
+    .view-toggle { display: flex; gap: 4px; flex: 0 0 auto; }
+    .view-toggle button { width: var(--db-btn-h); min-width: var(--db-btn-h); padding: 0; font-size: 16px; }
     .body { overflow-y: auto; padding: 8px; flex: 1; }
     .empty { padding: 16px 12px; color: #b8bdd4; font-size: 13px; line-height: 1.7; }
     /* タイルが overflow: hidden なので、行の高さを中身に固定しないと枠の高さに合わせて行が潰れ、タイルが重なる */

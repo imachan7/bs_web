@@ -119,8 +119,8 @@
                 <div class="dp-head">
                     <div class="dp-title">表紙カードを選ぶ：{target.name}</div>
                     <div class="dp-head-actions">
-                        <button type="button" class="dp-btn" onclick={() => { updateDeckCover(target.name, null); coverTarget = null }}>自動選出に戻す</button>
-                        <button type="button" class="dp-btn" onclick={() => (coverTarget = null)}>一覧に戻る</button>
+                        <button type="button" class="deck-btn-normal dp-btn" onclick={() => { updateDeckCover(target.name, null); coverTarget = null }}>自動選出に戻す</button>
+                        <button type="button" class="deck-btn-normal dp-btn" onclick={() => (coverTarget = null)}>一覧に戻る</button>
                     </div>
                 </div>
                 <div class="dp-cover-grid">
@@ -144,15 +144,15 @@
             {:else}
                 <div class="dp-head">
                     <div class="dp-title">デッキ棚（マイデッキ・構築済み）</div>
-                    <button type="button" class="dp-close" onclick={onclose}>閉じる</button>
+                    <button type="button" class="deck-btn-normal dp-close" onclick={onclose}>閉じる</button>
                 </div>
 
                 <div class="dp-tools">
                     <div class="dp-tabs">
-                        <button type="button" class="dp-tab" class:active={tab === "custom"} onclick={() => (tab = "custom")}>
+                        <button type="button" class="deck-btn-chip dp-tab" class:active={tab === "custom"} aria-pressed={tab === "custom"} onclick={() => (tab = "custom")}>
                             マイデッキ（{saved.list.length}）
                         </button>
-                        <button type="button" class="dp-tab" class:active={tab === "starter"} onclick={() => (tab = "starter")}>
+                        <button type="button" class="deck-btn-chip dp-tab" class:active={tab === "starter"} aria-pressed={tab === "starter"} onclick={() => (tab = "starter")}>
                             構築済みデッキ（{recipes.list.length}）
                         </button>
                     </div>
@@ -160,8 +160,9 @@
                         {#each COLORS as c (c)}
                             <button
                                 type="button"
-                                class="dp-color chip-{c}"
+                                class="deck-btn-chip dp-color chip-{c}"
                                 class:active={colorFilter === c}
+                                aria-pressed={colorFilter === c}
                                 onclick={() => (colorFilter = colorFilter === c ? null : c)}
                             >{COLOR_LABELS[c]}</button>
                         {/each}
@@ -221,10 +222,10 @@
                                             </div>
                                         </button>
                                         <div class="deck-case-foot">
-                                            <button type="button" class="deck-case-subbtn" onclick={() => (coverTarget = d)}>表紙変更</button>
-                                            <button type="button" class="deck-case-subbtn" onclick={() => duplicateSaved(d)}>複製</button>
-                                            <button type="button" class="deck-case-subbtn" onclick={() => renameSaved(d.name, prompt("新しいデッキ名を入力してください", d.name)?.trim() ?? "")}>名前</button>
-                                            <button type="button" class="deck-case-subbtn danger" onclick={() => confirm(`「${d.name}」を削除しますか？`) && deleteSaved(d.name)}>削除</button>
+                                            <button type="button" class="deck-btn-normal deck-case-subbtn" onclick={() => (coverTarget = d)}>表紙変更</button>
+                                            <button type="button" class="deck-btn-normal deck-case-subbtn" onclick={() => duplicateSaved(d)}>複製</button>
+                                            <button type="button" class="deck-btn-normal deck-case-subbtn" onclick={() => renameSaved(d.name, prompt("新しいデッキ名を入力してください", d.name)?.trim() ?? "")}>名前</button>
+                                            <button type="button" class="deck-btn-normal deck-case-subbtn danger" onclick={() => confirm(`「${d.name}」を削除しますか？`) && deleteSaved(d.name)}>削除</button>
                                         </div>
                                     </div>
                                 {/each}
