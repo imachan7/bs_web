@@ -37,7 +37,7 @@ try {
         const s = game("g1-a")
         const owl = putOwl(s, 3)
         s.players.p1.hand = [ULTIMATE]
-        resolveAction(s, "p2", null, { type: "removeCores", count: 3 })
+        resolveAction(s, "p2", null, { type: "removeCores", from: ["spirit"], count: 3 })
         assert(owl.cores === 1, "コアはLv1コストの1個で止まる（見せた分の床）")
         assert(s.players.p1.field.spirits.some((x) => x.instanceId === owl.instanceId), "ヨロイフクロウは消滅しない")
         assert(s.players.p1.reserve === 12, "取り除かれた2個はリザーブへ")
@@ -48,7 +48,7 @@ try {
         const s = game("g1-b")
         const owl = putOwl(s, 3)
         s.players.p1.hand = [VANILLA]
-        resolveAction(s, "p2", null, { type: "removeCores", count: 3 })
+        resolveAction(s, "p2", null, { type: "removeCores", from: ["spirit"], count: 3 })
         assert(owl.cores === 0, "コアは床なしで全部取り除かれる")
     }
 
@@ -57,7 +57,7 @@ try {
         const s = game("g1-c")
         const owl = putOwl(s, 3)
         s.players.p1.hand = [ULTIMATE]
-        resolveAction(s, "p1", null, { type: "removeCores", side: "own", count: 3 })
+        resolveAction(s, "p1", null, { type: "removeCores", from: ["spirit"], side: "own", count: 3 })
         assert(owl.cores === 0, "自分の効果では見せずに全部取り除かれる")
     }
 
@@ -66,7 +66,7 @@ try {
         const s = game("g1-d")
         const owl = putOwl(s, 3)
         s.players.p1.hand = [ULTIMATE]
-        resolveAction(s, "p2", null, { type: "removeCores", count: 1 })
+        resolveAction(s, "p2", null, { type: "removeCores", from: ["spirit"], count: 1 })
         assert(owl.cores === 2, "下回らない取り除きでは床は不要で1個だけ取られる")
     }
 
@@ -75,7 +75,7 @@ try {
         const s = game("g1-e", true)
         const owl = putOwl(s, 3)
         s.players.p1.hand = [ULTIMATE]
-        resolveAction(s, "p2", null, { type: "removeCores", target: "all", count: 3 })
+        resolveAction(s, "p2", null, { type: "removeCores", from: ["spirit"], target: "all", count: 3 })
         const pc = s.pendingChoice
         assert(pc != null && pc.kind === "option" && (pc.options ?? []).includes("見せる") && (pc.options ?? []).includes("見せない"), "見せるかの確認が出る")
         assert(pc != null && pc.pid === "p1", "選ぶのはコアを取り除かれる持ち主")
@@ -91,7 +91,7 @@ try {
         const s = game("g1-f", true)
         const owl = putOwl(s, 3)
         s.players.p1.hand = [ULTIMATE]
-        resolveAction(s, "p2", null, { type: "removeCores", target: "all", count: 3 })
+        resolveAction(s, "p2", null, { type: "removeCores", from: ["spirit"], target: "all", count: 3 })
         assert(s.pendingChoice !== undefined, "確認が出る")
         handleAction(s, "p1", { type: "resolveChoice", option: "見せない" })
         assert(owl.cores === 0, "「見せない」で3個全部取り除かれる")
@@ -103,7 +103,7 @@ try {
         const s = game("g1-h", true)
         const owl = putOwl(s, 3)
         s.players.p1.hand = [ULTIMATE, ULTIMATE]
-        resolveAction(s, "p2", null, { type: "removeCores", target: "all", count: 3 })
+        resolveAction(s, "p2", null, { type: "removeCores", from: ["spirit"], target: "all", count: 3 })
         assert(s.pendingChoice?.kind === "option", "まず見せるかを聞かれる")
         handleAction(s, "p1", { type: "resolveChoice", option: "見せる" })
         const pick = s.pendingChoice
@@ -119,7 +119,7 @@ try {
         const s = game("g1-g", true)
         const owl = putOwl(s, 3)
         s.players.p1.hand = [VANILLA]
-        resolveAction(s, "p2", null, { type: "removeCores", target: "all", count: 3 })
+        resolveAction(s, "p2", null, { type: "removeCores", from: ["spirit"], target: "all", count: 3 })
         assert(s.pendingChoice == null, "払えないときは確認を出さず通常どおり取る")
         assert(owl.cores === 0, "3個全部取り除かれる")
     }

@@ -127,6 +127,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1
         }
       },
@@ -213,6 +214,7 @@
         "optional": false,
         "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
         }
       },
@@ -946,6 +948,7 @@
         },
         "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
         }
       },
@@ -972,6 +975,7 @@
         },
         "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
         }
       }
@@ -1160,6 +1164,7 @@
         },
         "action": {
           "type": "lifeCrush",
+          "dest": "reserve",
           "count": 1
         }
       },
@@ -1385,6 +1390,7 @@
               },
               "then": {
                 "type": "removeCores",
+                "from": ["spirit"],
                 "side": "opponent",
                 "target": "all",
                 "count": "all",
@@ -1602,6 +1608,7 @@
               "from": "revealed",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "optional": true,
               "summonedBy": "zoushoku",
               "pick": {
@@ -1692,6 +1699,7 @@
               "from": "revealed",
               "count": 1,
               "dest": "summon",
+              "pay": "free",
               "optional": true,
               "summonedBy": "zoushoku",
               "pick": {
@@ -1793,7 +1801,7 @@
     "flash": false,
     "rarity": "X",
     "limited": false,
-    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットの召喚時』\n自分のリザーブの[ソウルコア]を自分のライフに置ける。\n【封印中】\nLv1･Lv2･Lv3【呪縛】『相手のターン』\n相手の各ステップの開始時、相手のリザーブ/スピリットのコア1個を相手のトラッシュに置ける。\nLv2･Lv3『自分のターン』\n系統：「神皇」/「十冠」を持つ自分のスピリットが相手によって消滅/破壊されたとき、消滅/破壊されたスピリット1体につき、相手のライフのコア1個をボイドに置く。",
+    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットの召喚時』\n自分のリザーブの[ソウルコア]を自分のライフに置ける。\n【封印時】\nLv1･Lv2･Lv3【呪縛】『相手のターン』\n相手の各ステップの開始時、相手のリザーブ/スピリットのコア1個を相手のトラッシュに置ける。\nLv2･Lv3『自分のターン』\n系統：「神皇」/「十冠」を持つ自分のスピリットが相手によって消滅/破壊されたとき、消滅/破壊されたスピリット1体につき、相手のライフのコア1個をボイドに置く。",
     "effects": [
       {
         "id": "BS36-X02-e1",
@@ -2313,7 +2321,7 @@
     "flash": false,
     "rarity": "M",
     "limited": false,
-    "effect": "手札にあるこのカードは、自分の効果で破棄されるとき、トラッシュに置くかわりに、コストを支払わずに召喚できる。\n【封印中】\nLv2･Lv3『このスピリットのアタック時』\n相手のデッキを上から7枚破棄し、マジックカードを破棄したとき、最もコストの高い相手のスピリット1体を破壊する。",
+    "effect": "手札にあるこのカードは、自分の効果で破棄されるとき、トラッシュに置くかわりに、コストを支払わずに召喚できる。\n【封印時】\nLv2･Lv3『このスピリットのアタック時』\n相手のデッキを上から7枚破棄し、マジックカードを破棄したとき、最もコストの高い相手のスピリット1体を破壊する。",
     "effects": [
       {
         "id": "BS36-056-e1",
@@ -2744,6 +2752,7 @@
         },
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "target": "spread"
         }
@@ -2822,6 +2831,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "countCounter": {
             "ownFamily": [
@@ -2882,6 +2892,7 @@
         "optional": false,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 2,
           "target": "one"
         }
@@ -2940,6 +2951,7 @@
           "actions": [
             {
               "type": "removeCores",
+              "from": ["spirit"],
               "count": 2,
               "target": "one"
             },

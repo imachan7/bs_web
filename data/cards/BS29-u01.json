@@ -1245,6 +1245,7 @@
        "from": "revealed",
        "count": "all",
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": [
          "spirit",

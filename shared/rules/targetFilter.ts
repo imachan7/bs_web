@@ -33,10 +33,23 @@ import { headingRewritesOn } from "./effectHeading"
 // 装甲・免疫・untargetable の判定はここには含まない（対象の「絞り込み」ではなく
 // 「そもそも対象に取れるか」の判定であり、pickEnemyCandidates 側の責務）
 // kinds の省略時は spirit だけ。判定は置き場でなくカードの種別で行う（ネクサスなどスピリット以外は spirit の側に入る）
+// anyOf があるときは子の中の kinds も見る（#1771。子の省略時は spirit。
+// トップレベルに kinds があればそれと子の和集合の共通部分＝matchesTarget の
+// 「トップの種別ゲート＋どれか1つの子に合う」と同じ読み）
 // alsoKinds（targetKindsGrant）は pid 側の候補にだけ足す。pid を渡さない呼び出しは足さない
-type KindsFilter = { kinds?: ("spirit" | "ultimate")[]; alsoKinds?: { pid: PlayerId; kinds: ("spirit" | "ultimate")[] } }
+export type KindsFilter = {
+    kinds?: ("spirit" | "ultimate")[]
+    anyOf?: KindsFilter[]
+    alsoKinds?: { pid: PlayerId; kinds: ("spirit" | "ultimate")[] }
+}
 export function filterKinds(filter: KindsFilter | undefined, pid?: PlayerId): ("spirit" | "ultimate")[] {
-    const base = filter?.kinds ?? ["spirit"]
+    let base: ("spirit" | "ultimate")[]
+    if (filter?.anyOf !== undefined) {
+        const sub = [...new Set(filter.anyOf.flatMap((f) => filterKinds(f)))]
+        base = filter.kinds === undefined ? sub : filter.kinds.filter((k) => sub.includes(k))
+    } else {
+        base = filter?.kinds ?? ["spirit"]
+    }
     return pid !== undefined && filter?.alsoKinds?.pid === pid ? [...new Set([...base, ...filter.alsoKinds.kinds])] : base
 }
 
@@ -360,11 +373,11 @@ export function cardNameIs(inst: CardInstance, name: string): boolean {
 // kind:"trashNameAs"（トラッシュにある間だけ別名としても扱う。BS10-056蒼天大聖モンゴクウ）を持つカードは
 // その名前でも一致する。トラッシュのカード名を照合する呼び出し側はすべてこれを通すこと
 // （直接 getCard(cardId).name.includes(...) を書くと trashNameAs が無言ですり抜ける）
-export function trashCardNameMatches(cardId: string, needle: string, board?: Board): boolean {
+export function trashCardNameMatches(cardId: string, needle: string, board?: Board, exact?: boolean): boolean {
     const c = card(cardId)
-    if (c.name.includes(needle)) return true
+    if (exact ? c.name === needle : c.name.includes(needle)) return true
     if (board !== undefined && trashCardEffectsDisabled(board, cardId)) return false
-    const found = c.effects.find((e) => e.kind === "trashNameAs" && e.name.includes(needle))
+    const found = c.effects.find((e) => e.kind === "trashNameAs" && (exact ? e.name === needle : e.name.includes(needle)))
     if (found) noteCoverage(found, "trashNameAs")
     if (found !== undefined) return true
     // F32（BSC19-014-1）：このスピリット/スピリットカード自身の名前扱いはトラッシュでも効く。

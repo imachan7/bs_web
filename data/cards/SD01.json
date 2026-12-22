@@ -124,28 +124,14 @@
           "target": "self",
           "amount": 1000,
           "condition": {
-            "ownHasKeyword": "awaken"
-          },
-          "phaseTurn": {
-            "phase": "attack",
-            "turn": "both"
-          }
-        }
-      },
-      {
-        "id": "SD01-003-e2",
-        "kind": "aura",
-        "levels": [
-          1,
-          2,
-          3
-        ],
-        "aura": {
-          "type": "bp",
-          "target": "self",
-          "amount": 1000,
-          "condition": {
-            "ownHasKeyword": "clash"
+            "anyOf": [
+              {
+                "ownHasKeyword": "awaken"
+              },
+              {
+                "ownHasKeyword": "clash"
+              }
+            ]
           },
           "phaseTurn": {
             "phase": "attack",
@@ -657,6 +643,7 @@
         ],
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "target": "spread",
           "count": 3,
           "leaveAtLeast": 1,
@@ -674,6 +661,7 @@
         ],
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "count": 1,
           "target": "spread"
         },
@@ -1550,6 +1538,7 @@
         "repeatPerCount": true,
         "action": {
           "type": "removeCores",
+          "from": ["spirit"],
           "to": "void",
           "target": "spread",
           "count": 1,

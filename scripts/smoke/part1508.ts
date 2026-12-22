@@ -126,7 +126,7 @@ console.log("=== 5. 動かない：行き先がボイドのときは聞かない
 {
     const s = game("case5-to-void", true)
     const carrier = putWithSoul(s, "p1", VANILLA, 2)
-    resolveAction(s, "p1", null, { type: "removeCores", side: "own", target: "one", count: 1, to: "void" })
+    resolveAction(s, "p1", null, { type: "removeCores", from: ["spirit"], side: "own", target: "one", count: 1, to: "void" })
     assert(s.pendingChoice === null, "ボイド行きは選択待ちを立てない")
     assert(carrier.cores === 2, "通常コア1個がボイドへ置かれ残り2個")
     assert(soulCoreOnInstance(s.players.p1, carrier.instanceId), "ソウルコアは対象に載ったまま")

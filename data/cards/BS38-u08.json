@@ -415,7 +415,7 @@
           "type": "sequence",
           "actions": [
             { "type": "draw", "count": 1, "optional": true },
-            { "type": "moveCards", "from": "hand", "dest": "summon", "count": 1, "declinable": true, "pick": { "cardType": "spirit", "cost": { "max": 2 } } }
+            { "type": "moveCards", "from": "hand", "dest": "summon", "pay": "free", "count": 1, "declinable": true, "pick": { "cardType": "spirit", "cost": { "max": 2 } } }
           ]
         }
       },
@@ -518,7 +518,7 @@
           "type": "sequence",
           "actions": [
             { "type": "draw", "count": 1 },
-            { "type": "moveCards", "from": "hand", "dest": "summon", "count": 1, "declinable": true, "pick": { "cardType": ["spirit", "brave"], "family": ["神皇", "十冠", "異魔神"] } }
+            { "type": "moveCards", "from": "hand", "dest": "summon", "pay": "free", "count": 1, "declinable": true, "pick": { "cardType": ["spirit", "brave"], "family": ["神皇", "十冠", "異魔神"] } }
           ]
         }
       },
@@ -533,6 +533,7 @@
           "type": "moveCards",
           "from": "hand",
           "dest": "summon",
+          "pay": "free",
           "count": 1,
           "declinable": true,
           "pick": { "cardType": "spirit", "sameFamilyAsEventSubject": true }

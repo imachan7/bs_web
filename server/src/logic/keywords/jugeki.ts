@@ -4,7 +4,7 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import type { GameState, PlayerId } from "../../type"
 import { currentLevel, getCard } from "../GameState"
-import { boardResistanceAgainst, effectSources, instColors, isVirtualSource } from "../../../../shared/rules"
+import { effectSources, isVirtualSource } from "../../../../shared/rules"
 import type { CardInstance } from "../../type"
 import { log } from "../GameState"
 import { notifySpiritCoresRemovedByOpponent } from "../triggers"
@@ -30,7 +30,11 @@ export function hasJugekiOnBlockReplace(state: GameState, ownerPid: PlayerId): b
 // 魔影街Lv1（kind:"jugekiCoreToVoid"）：アタッカー側のフィールドに発生源がある間、
 // 【呪撃】で破壊される相手スピリット上のコアを指定個数ボイドへ置く。
 // GameEngine の呪撃解決が destroySpirit の**直前**に呼ぶ（破壊後だとコアは持ち主のリザーブへ
-// 移っており「そのスピリット上のコア」を取れないため）。ボイド行きなのでリザーブには戻らない
+// 移っており「そのスピリット上のコア」を取れないため）。ボイド行きなのでリザーブには戻らない。
+// 破壊されたスピリットのコアの行き先を変える効果はスピリットではなくコアへの効果なので、
+// 【装甲】等の効果耐性では防げない（Q2916。destroyedCoresTo・destroyedCoresPartialToVoid 等と同じ分類）。
+// ただし「コアを取り除けない」（coresProtected・コア下限）は別軸で、coreRemovalAllowed が見る
+// （魔影街のボイド置きは効果のコア除去として扱う。2026-10-30 ユーザー確認・EFFECT_GATE 5c）
 export function applyJugekiCoreToVoid(
     state: GameState,
     attackerPid: PlayerId,
@@ -42,19 +46,6 @@ export function applyJugekiCoreToVoid(
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "jugekiCoreToVoid") continue
             if (!entryActive(state, attackerPid, source, effect, level)) continue
-            // 発生源（ネクサス）の効果なので装甲系統・効果耐性を見る（#1641。入口を通らない直接代入のためここで判定）
-            if (
-                boardResistanceAgainst(state, victimPid, victim, {
-                    op: "coreRemove",
-                    scope: "area",
-                    actorPid: attackerPid,
-                    sourceType: getCard(source.cardId).type,
-                    sourceColors: instColors(source),
-                    sourceInstanceId: source.instanceId,
-                    sourceCardId: source.cardId,
-                })
-            )
-                continue
             const removed = coreRemovalAllowed(state, { ownerPid: victimPid, target: victim, amount: effect.count, cause: "effect", actorPid: attackerPid, sourceType: "nexus" })
             if (removed === 0) continue
             noteCoverage(effect, "jugekiCoreToVoid")

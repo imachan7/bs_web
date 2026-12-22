@@ -663,6 +663,7 @@
     },
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 2
     }
    }
@@ -1093,6 +1094,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     }
@@ -1299,6 +1301,7 @@
       },
       {
        "type": "removeCores",
+       "from": ["spirit"],
        "count": 1,
        "countCounter": "lastMoved",
        "target": "spread"
@@ -2151,6 +2154,7 @@
        "trigger": "onLifeDealt",
        "action": {
         "type": "lifeCrush",
+        "dest": "reserve",
         "count": 1
        }
       }
@@ -3151,6 +3155,7 @@
        "from": "revealed",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "ultimate",
         "family": "天霊"
@@ -6175,6 +6180,7 @@
      "type": "moveCards",
      "from": "trash",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "ultimate",
       "family": [
@@ -7128,6 +7134,7 @@
        "from": "hand",
        "count": 1,
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": [
          "spirit",
@@ -7271,6 +7278,7 @@
        },
        "then": {
         "type": "lifeCrush",
+        "dest": "reserve",
         "count": 1
        }
       }
@@ -7632,7 +7640,8 @@
     "whileCombined": true,
     "optional": false,
     "action": {
-     "type": "lifeCoresBySymbolDiff"
+     "type": "lifeCoresBySymbolDiff",
+     "dest": "reserve"
     }
    }
   ]

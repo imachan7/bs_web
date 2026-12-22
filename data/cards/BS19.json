@@ -670,6 +670,7 @@
        },
        "then": {
         "type": "removeCores",
+        "from": ["spirit"],
         "to": "trash",
         "target": "spread",
         "count": 7,
@@ -759,6 +760,7 @@
     },
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     }
    }
@@ -1024,6 +1026,7 @@
      "actions": [
       {
        "type": "removeCores",
+       "from": ["spirit"],
        "count": 1,
        "target": "spread"
       },
@@ -1179,6 +1182,7 @@
     "optional": false,
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     }
@@ -1656,6 +1660,7 @@
      "actions": [
       {
        "type": "removeCores",
+       "from": ["spirit"],
        "side": "own",
        "to": "reserve",
        "target": "one",
@@ -2069,6 +2074,7 @@
     "optional": false,
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     }
    },
@@ -4571,6 +4577,7 @@
      "actions": [
       {
        "type": "removeCores",
+       "from": ["spirit"],
        "count": 1
       },
       {
@@ -5477,6 +5484,7 @@
     },
     "action": {
      "type": "removeCores",
+     "from": ["spirit"],
      "count": 1,
      "target": "spread"
     }
@@ -6329,6 +6337,7 @@
      "declinable": true,
      "from": "hand",
      "dest": "summon",
+     "pay": "free",
      "pick": {
       "cardType": "brave"
      },
@@ -6732,6 +6741,7 @@
        "skipOnSummon": true,
        "from": "trash",
        "dest": "summon",
+       "pay": "free",
        "pick": {
         "cardType": "spirit",
         "cost": {
@@ -6816,6 +6826,7 @@
      "actions": [
       {
        "type": "removeCores",
+       "from": ["spirit"],
        "count": 1
       },
       {
@@ -7642,6 +7653,7 @@
        },
        "then": {
         "type": "lifeCrush",
+        "dest": "reserve",
         "count": 1
        }
       }
@@ -7867,6 +7879,7 @@
     "optional": false,
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     }
    },
@@ -7884,6 +7897,7 @@
     },
     "action": {
      "type": "lifeCrush",
+     "dest": "reserve",
      "count": 1
     }
    }

@@ -198,14 +198,14 @@ console.log("=== 10. lifeCrush：相手のライフがcount以上なら払って
 {
     const s = game("case10a")
     s.players.p2.life = 3
-    resolveAction(s, "p1", null, { type: "pay", cost: costRemoveOne(), then: { type: "lifeCrush", count: 1 } })
+    resolveAction(s, "p1", null, { type: "pay", cost: costRemoveOne(), then: { type: "lifeCrush", dest: "reserve", count: 1 } })
     assert(s.players.p1.reserve === 4, "リザーブ1個を払った")
     assert(s.players.p2.life === 2, "ライフが減った")
 }
 {
     const s = game("case10b")
     s.players.p2.life = 0
-    resolveAction(s, "p1", null, { type: "pay", cost: costRemoveOne(), then: { type: "lifeCrush", count: 1 } })
+    resolveAction(s, "p1", null, { type: "pay", cost: costRemoveOne(), then: { type: "lifeCrush", dest: "reserve", count: 1 } })
     assert(s.players.p1.reserve === 5, "相手のライフが足りないため払わなかった")
 }
 

@@ -7,7 +7,7 @@
 import type { ActionRegistry, ActionHandler } from "./types"
 import type { CardInstance, EffectAction, GameState, PlayerId, PlayerState, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { findBattler, findNexus, getCard, log } from "../GameState"
-import { matchesTarget } from "../../../../shared/rules"
+import { fieldCandidates, matchesTarget } from "../../../../shared/rules"
 import { requestChoice, requestUpToChoice } from "../targeting"
 import { checkExhaustOnCoreChange, recordCorePlaced } from "../state/exhaust"
 import { moveSoulCore, moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
@@ -28,10 +28,7 @@ export function moveSoulCoreSourceInstance(
     if (soul === null || soul.zone !== "instance") return undefined
     if (!fromFilter) return findBattler(player, soul.instanceId) ?? findNexus(player, soul.instanceId)
     const resolved = fromFilter as unknown as ResolvedTargetFilter
-    const pool: CardInstance[] = [
-        ...player.field.spirits,
-        ...(resolved.kinds?.includes("ultimate") ? player.field.ultimates : []),
-    ]
+    const pool: CardInstance[] = fieldCandidates(player, resolved)
     const fromInst = pool.find((inst) => inst.instanceId === soul.instanceId)
     if (!fromInst) return undefined
     return matchesTarget(state, owner, fromInst, resolved, self?.instanceId) ? fromInst : undefined

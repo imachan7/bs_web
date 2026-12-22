@@ -157,7 +157,7 @@ console.log("=== 2. N6: 機巧獣ショウエン（【影武者】で対象に�
     sVan.phase = "attack"
     act(sVan, "p1", { type: "attack", instanceId: atkVan.instanceId })
 
-    resolveAction(sVan, "p1", null, { type: "removeCores", side: "opponent", count: 3 }, scSpVan.instanceId, ["purple"], "magic")
+    resolveAction(sVan, "p1", null, { type: "removeCores", from: ["spirit"], side: "opponent", count: 3 }, scSpVan.instanceId, ["purple"], "magic")
     answerKagemusha(sVan, "p2", "機巧獣ショウエン", 2)
     assert(sVan.pendingChoice === null, "選択待ちが残らない（消滅）")
     assert(sVan.players.p2.trashCards.includes(SHOEN), "ショウエンが消滅してトラッシュにある")
@@ -245,7 +245,7 @@ console.log("=== 2. N6: 機巧獣ショウエン（【影武者】で対象に�
     sSameId.phase = "attack"
     act(sSameId, "p1", { type: "attack", instanceId: atkSame.instanceId })
     sSameId.resumeEffectId = "test-same-effect-id"
-    resolveAction(sSameId, "p1", null, { type: "removeCores", side: "opponent", count: 2 }, scSpSame.instanceId, ["purple"], "magic")
+    resolveAction(sSameId, "p1", null, { type: "removeCores", from: ["spirit"], side: "opponent", count: 2 }, scSpSame.instanceId, ["purple"], "magic")
     answerKagemusha(sSameId, "p2", "機巧獣ショウエン", 4)
     const shoenSame = sSameId.players.p2.field.spirits.find((x) => x.cardId === SHOEN)
     assert(shoenSame !== undefined && shoenSame.cores === 2, `1回目の影武者受けでコア4→2となりLv2で残る（実際: ${shoenSame?.cores}）`)
@@ -308,7 +308,7 @@ console.log("=== 3. F24: ムシャリザード（reviveOnDestroy の手札アル
     const sDep = game("f24_deplete", false)
     const mDep = putSpirit(sDep, "p2", MUSHA, 1)
     sDep.players.p2.hand = [ULT4]
-    resolveAction(sDep, "p1", null, { type: "removeCores", side: "opponent", count: 1 }, mDep.instanceId, ["purple"], "magic")
+    resolveAction(sDep, "p1", null, { type: "removeCores", from: ["spirit"], side: "opponent", count: 1 }, mDep.instanceId, ["purple"], "magic")
     assert(sDep.players.p2.field.spirits.length === 0 && sDep.players.p2.trashCards.includes(MUSHA), "消滅では残らない")
 
     const sDec = game("f24_decline", true)

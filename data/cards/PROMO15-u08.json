@@ -57,6 +57,7 @@
                 "type": "moveCards",
                 "from": "trash",
                 "dest": "summon",
+                "pay": "free",
                 "declinable": true,
                 "pick": {
                   "cardType": "spirit",

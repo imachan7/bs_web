@@ -530,7 +530,11 @@
               "count": 1,
               "all": true,
               "filter": {
-                "lastTarget": true
+                "lastTarget": true,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
               }
             },
             {
@@ -567,7 +571,11 @@
                     "count": 1,
                     "all": true,
                     "filter": {
-                      "lastTarget": true
+                      "lastTarget": true,
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
                     }
                   }
                 ]

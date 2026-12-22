@@ -96,7 +96,7 @@ console.log("=== 2. BS39-031 新星己獣エアロ・シープ（onMilledFromDec
     s.players.p2.field.spirits = [foe]
 
     // p2 のライフ減少効果に対し、p1 のグロリアス・シープがデッキ6枚破棄でライフを守る
-    resolveAction(s, "p2", null, { type: "lifeCrush", count: 1 }, undefined, ["red"], "spirit")
+    resolveAction(s, "p2", null, { type: "lifeCrush", count: 1, dest: "reserve" }, undefined, ["red"], "spirit")
     assert(s.players.p1.life === 5, "グロリアス・シープの効果でライフは減らない")
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === "BS39-031"), "BS39-031 がコストを支払わず召喚される")
     assert(!s.players.p1.trashCards.includes("BS39-031"), "召喚された BS39-031 はトラッシュに残らない")
@@ -110,7 +110,7 @@ console.log("=== 2. BS39-031 新星己獣エアロ・シープ（onMilledFromDec
     s.players.p1.field.spirits = [sheep]
     s.players.p1.deck = ["BS01-001", "BS39-031", "BS01-001", "BS01-001", "BS01-001", "BS01-001", "BS01-001"]
 
-    resolveAction(s, "p2", null, { type: "lifeCrush", count: 1 }, undefined, ["red"], "spirit")
+    resolveAction(s, "p2", null, { type: "lifeCrush", count: 1, dest: "reserve" }, undefined, ["red"], "spirit")
     assert(s.pendingChoice?.pid === "p1" && s.pendingChoice.kind === "option", "グロリアス・シープのライフ保護確認が出る")
     const guardOpt = s.pendingChoice!.options!.find((o) => o.includes("未の十二神皇グロリアス・シープ"))
     assert(guardOpt !== undefined, "グロリアス・シープの選択肢がある")

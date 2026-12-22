@@ -75,7 +75,7 @@ CARD_DB.set(CRUSH2_STEP, {
     ...getCard(VAN),
     cardId: CRUSH2_STEP,
     name: "アタック開始時ライフ2減少",
-    effects: [{ id: "CRUSH2S-e1", kind: "step", step: "attack", turn: "own", levels: [1], action: { type: "lifeCrush", count: 2 } }],
+    effects: [{ id: "CRUSH2S-e1", kind: "step", step: "attack", turn: "own", levels: [1], action: { type: "lifeCrush", dest: "reserve", count: 2 } }],
 } as never)
 CARD_DB.set(DBL_ATK, {
     ...getCard(VAN),
