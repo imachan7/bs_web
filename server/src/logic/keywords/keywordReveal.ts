@@ -4,37 +4,38 @@
 import { entryActive} from "../../../../shared/rules/effectStop"
 import { cardHasTeam, currentLevel, effectSources} from "../../../../shared/rules"
 import { noteCoverage} from "../../../../shared/coverage"
-import type { CardInstance, EffectDef, GameState, Keyword, PlayerId} from "../../type"
+import type { CardInstance, CardType, EffectDef, GameState, Keyword, PlayerId } from "../../type"
 import { getCard} from "../GameState"
 
 type RevealCountMod = Extract<EffectDef, { kind: "keywordRevealCount"}>
 type RevealRestMod = Extract<EffectDef, { kind: "keywordRevealRest"}>
-type SummonRefreshedMod = Extract<EffectDef, { kind: "keywordSummonRefreshed"}>
+type SummonRefreshedKeywordMod = Extract<EffectDef, { kind: "keywordSummonRefreshed"; keyword: Keyword }>
+type SummonRefreshedAllOwnMod = Extract<EffectDef, { kind: "keywordSummonRefreshed"; scope: "allOwnEffects" }>
 
 // 発生源の持ち主の場で有効な、指定 kind・keyword の継続効果を列挙する。
 // sourceOnly（「このスピリットの」）は、キーワードを発揮した個体が発生源自身のときだけ
-function* activeMods<K extends RevealCountMod | RevealRestMod | SummonRefreshedMod>(
-state: GameState,
-owner: PlayerId,
-keyword: Keyword,
-kind: K["kind"],
-keywordSource: CardInstance | null,
-): Generator<{ src: CardInstance; effect: K}> {
-for (const src of effectSources(state, owner)) {
-const level = currentLevel(src).level
-for (const effect of getCard(src.cardId).effects) {
-if (effect.kind!== kind) continue
-const mod = effect as K
-if (mod.keyword!== keyword) continue
-if ("sourceOnly" in mod && mod.sourceOnly === true && keywordSource?.instanceId!== src.instanceId) continue
-if ("sourceTeam" in mod && mod.sourceTeam !== undefined && (keywordSource === null || !cardHasTeam(getCard(keywordSource.cardId), mod.sourceTeam))) continue
-if (!entryActive(state, owner, src, mod, level)) continue
-if (kind === "keywordRevealCount") noteCoverage(mod, "keywordRevealCount")
-else if (kind === "keywordRevealRest") noteCoverage(mod, "keywordRevealRest")
-else noteCoverage(mod, "keywordSummonRefreshed")
-yield { src, effect: mod}
-}
-}
+function* activeMods<K extends RevealCountMod | RevealRestMod | SummonRefreshedKeywordMod>(
+    state: GameState,
+    owner: PlayerId,
+    keyword: Keyword,
+    kind: K["kind"],
+    keywordSource: CardInstance | null,
+): Generator<{ src: CardInstance; effect: K }> {
+    for (const src of effectSources(state, owner)) {
+        const level = currentLevel(src).level
+        for (const effect of getCard(src.cardId).effects) {
+            if (effect.kind !== kind) continue
+            if (!("keyword" in effect) || effect.keyword !== keyword) continue
+            const mod = effect as K
+            if ("sourceOnly" in mod && mod.sourceOnly === true && keywordSource?.instanceId !== src.instanceId) continue
+            if ("sourceTeam" in mod && mod.sourceTeam !== undefined && (keywordSource === null || !cardHasTeam(getCard(keywordSource.cardId), mod.sourceTeam))) continue
+            if (!entryActive(state, owner, src, mod, level)) continue
+            if (kind === "keywordRevealCount") noteCoverage(mod, "keywordRevealCount")
+            else if (kind === "keywordRevealRest") noteCoverage(mod, "keywordRevealRest")
+            else noteCoverage(mod, "keywordSummonRefreshed")
+            yield { src, effect: mod }
+        }
+    }
 }
 
 // C：そのキーワードの revealOpen の枚数。mode: "set"（「N枚にする」）があれば
@@ -65,13 +66,40 @@ return undefined
 
 // H：そのキーワードの召喚の exhausted を打ち消して回復状態で召喚するか
 export function keywordSummonRefreshed(
-state: GameState,
-owner: PlayerId,
-keyword: Keyword,
-keywordSource: CardInstance | null,
+    state: GameState,
+    owner: PlayerId,
+    keyword: Keyword,
+    keywordSource: CardInstance | null,
 ): boolean {
-for (const _ of activeMods<SummonRefreshedMod>(state, owner, keyword, "keywordSummonRefreshed", keywordSource)) return true
-return false
+    for (const _ of activeMods<SummonRefreshedKeywordMod>(state, owner, keyword, "keywordSummonRefreshed", keywordSource)) return true
+    return false
+}
+
+// F13（BSC28-X05-2）：自分の効果で指定種別のカードを召喚するとき、回復状態で召喚するか
+export function ownEffectSummonRefreshed(
+    state: GameState,
+    owner: PlayerId,
+    summonedCard: { type: CardType },
+    byEffect?: { actorPid: PlayerId },
+): boolean {
+    if (byEffect === undefined || byEffect.actorPid !== owner) return false
+    for (const src of effectSources(state, owner)) {
+        const level = currentLevel(src).level
+        for (const effect of getCard(src.cardId).effects) {
+            if (effect.kind !== "keywordSummonRefreshed") continue
+            if (!("scope" in effect) || effect.scope === undefined) continue
+            const mod: SummonRefreshedAllOwnMod = effect
+            if (mod.scope !== "allOwnEffects") {
+                const _exhaustive: never = mod.scope
+                throw new Error(`ownEffectSummonRefreshed: 想定外の scope ${JSON.stringify(_exhaustive)}`)
+            }
+            if (!mod.cardTypes.includes(summonedCard.type)) continue
+            if (!entryActive(state, owner, src, mod, level)) continue
+            noteCoverage(mod, "keywordSummonRefreshed")
+            return true
+        }
+    }
+    return false
 }
 
 // moveCards の召喚で実際に疲労状態にするか。summonedBy がキーワード名のときだけ H を読む

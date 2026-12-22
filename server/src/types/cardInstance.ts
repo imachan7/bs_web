@@ -21,6 +21,8 @@ export interface CardInstance {
     // このスピリットの下に裏向きで置いたカード（BS19-X02）。非公開情報：GameView は相手には underCount（枚数）だけ見せる
     underCards?: string[]
     underCount?: number // GameView 専用の写し（相手視点）。ロジック側では読まない
+    // 《煌臨》で重ねられた煌臨元カード（BS39-XX01・XX02。先頭が一番上）。公開情報（Q1068）なので GameView で隠さない。裏向きの underCards とは分ける
+    kourinOrigins?: string[]
     // 【分身】の個体が裏向きで置かれた元のカードの cardId（Q790）。持ち主にだけ見せる。場を離れるとこのカードが表向きでトラッシュへ行く
     bunshinOf?: string
     // この分身スピリットの上に重ねられた分身スピリット（BS25-023）。重ねられている間はフィールドから外れており、

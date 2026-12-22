@@ -226,6 +226,8 @@ export interface UiState {
     // 任意合体モード（BRAVE.md §6.4）：合体させるスピリット状態のブレイヴを選んだ状態。
     // candidateIds は合体先に選べる自分のスピリット（braveCombineCandidates と同じ判定）
     combineBrave: { braveInstanceId: string; candidateIds: string[]; exchange?: true; fromHostInstanceId?: string; selfSwapHostId?: string } | null // exchange＝合体中のブレイヴの交換（§6.4.1）。fromHostInstanceId＝異魔神の左右合体で外す側。selfSwapHostId＝片方だけ合体中の異魔神で、自身をもう一度押すと左右入れ替えになるホスト
+    // 《煌臨》の相手選択モード（KOURIN.md）：煌臨元のスピリットを選ぶ状態
+    kourinSelect: { handIndex: number; cardId: string; candidateIds: string[] } | null
     // 増減式の選択（PendingChoice.stepper）でいま表示している数。選択が変わったら null に戻す
     stepper: number | null
     // 【烈神速】の配分画面で、置き先に移した数（ui/coreAllocSheet.ts）
@@ -924,14 +926,19 @@ export function render(view: GameView, ui: UiState): void {
     )
     show("btn-pass", inFlash && !pendingChoiceActive)
     const anyMode =
-        ui.targeting !== null || ui.awakenTarget !== null || ui.paying !== null || ui.directedAttack !== null || ui.battleSwapSummon !== null || ui.braveSummonSelect !== null || ui.altSummonSelect !== null || ui.combineBrave !== null || ui.exReductionSelect !== null || ui.soulCoreOnlySelect !== null || ui.magicConfirm !== null || ui.soulSwapSelect !== null || ui.burstResetConfirm !== null || ui.abilitySelect !== null
+        ui.targeting !== null || ui.awakenTarget !== null || ui.paying !== null || ui.directedAttack !== null || ui.battleSwapSummon !== null || ui.braveSummonSelect !== null || ui.altSummonSelect !== null || ui.combineBrave !== null || ui.kourinSelect !== null || ui.exReductionSelect !== null || ui.soulCoreOnlySelect !== null || ui.magicConfirm !== null || ui.soulSwapSelect !== null || ui.burstResetConfirm !== null || ui.abilitySelect !== null
     // 効果による召喚・配置の支払いのシートでは「対象選択をやめる」を出さない（押しても置く数の選択に戻るだけで、「召喚しない」と紛らわしい。#745）。
     // ui.burstResetConfirm（「いいえ」）・ui.abilitySelect（「やめる」）・ui.magicConfirm（「やめる」）も選択肢の中に断るボタンがあるため二重に出さない
     const inEffectSummonSheet = effectSummonSheet(view, ui.paying)
     const inPaySheet = ui.paying?.step !== undefined
     const hasInlineCancel = inEffectSummonSheet || inPaySheet || ui.burstResetConfirm !== null || ui.abilitySelect !== null || ui.magicConfirm !== null
     show("btn-cancel-target", anyMode && !hasInlineCancel)
-    $("btn-cancel-target").textContent = ui.combineBrave !== null ? (ui.combineBrave.exchange ? "交換をやめる" : "合体をやめる") : "対象選択をやめる"
+    $("btn-cancel-target").textContent =
+        ui.combineBrave !== null
+            ? (ui.combineBrave.exchange ? "交換をやめる" : "合体をやめる")
+            : ui.kourinSelect !== null
+              ? "煌臨をやめる"
+              : "対象選択をやめる"
     // 支払いモードで、これ以上コアを足さなくても成立するときに出す確定ボタン。
     // 代替コスト（手札破棄／デッキ破棄）を「使わない」まま確定したいケースがあるので、
     // コアが足りていても支払いモードへ入る仕様（tryPlay）とセットで必要になる
@@ -1485,6 +1492,9 @@ export function render(view: GameView, ui: UiState): void {
                 ? "交換：交換先の自分のスピリット／アルティメットを選んでください"
                 : "合体：合体先の自分のスピリット／アルティメットを選んでください"
         }
+    } else if (ui.kourinSelect !== null) {
+        const name = master(ui.kourinSelect.cardId).name
+        $("targeting-info").textContent = `煌臨（${name}）：煌臨元の自分のスピリットを選んでください`
     } else if (ui.targeting) {
         const cardId = view.players[view.you].hand?.[ui.targeting.handIndex]
         const name = cardId ? master(cardId).name : ""

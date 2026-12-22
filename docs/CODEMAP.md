@@ -514,6 +514,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `bofuCountFor`（fn）：このスピリットが持つ【暴風】の実効指定数（静的keywordのcount + bofuCountBonus合計）。
 - `keywordGrantTargetMatches`（fn）：keywordGrant の付与先の絞り込み（装甲の色を組み直す continuous.ts もここを呼ぶ。2か所で欄の読み落としがあった）
 
+## shared/rules/kourin.ts
+
+- `KourinEffect`（型）
+- `KourinCheckOk`（型）
+- `kourinCheck`（fn）
+- `instIsKourin`（fn）：【煌臨中】：煌臨元カードが1枚以上ある間（Q1041）
+- `kourinWouldDeplete`（fn）：重ねた直後に維持コア不足で消滅するか（AI の候補除外用。煌臨自体はルール上可能）
+
 ## shared/rules/kyoka.ts
 
 - `KyokaKind`（型）：の対象になる効果の種類（effectDef.ts の keyword エントリの kyoka 欄と同じ値）
@@ -1935,6 +1943,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `keywordRevealCount`（fn）：C：そのキーワードの revealOpen の枚数。mode: "set"（「N枚にする」）があれば
 - `keywordRevealRestMod`（fn）：E：そのキーワードの「残りを破棄」の置き換え。複数あっても最初に見つかった1つだけ効く
 - `keywordSummonRefreshed`（fn）：H：そのキーワードの召喚の exhausted を打ち消して回復状態で召喚するか
+- `ownEffectSummonRefreshed`（fn）：F13（BSC28-X05-2）：自分の効果で指定種別のカードを召喚するとき、回復状態で召喚するか
 - `summonExhaustedAfterMods`（fn）：moveCards の召喚で実際に疲労状態にするか。summonedBy がキーワード名のときだけ H を読む
 
 ## server/src/logic/keywords/keywordSummonReport.ts
@@ -1955,6 +1964,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasKeywordAtLevel`（fn）：静的キーワード（レベル判定つき）‖ 一時付与 ‖ 継続付与のいずれかで keyword を持つか。
 - `hasKoboOnBlock`（fn）：士気高き大本営の光芒版（BS03星降る巡礼地Lv2）：持ち主のスピリットの【光芒】を
 - `resolveKoboOnBattleEnd`（fn）：【光芒】: バトル終了時、アタッカーがレベル有効で光芒を持つなら、
+
+## server/src/logic/keywords/kourin.ts
+
+- `takeKourinOrigins`（fn）：個体の煌臨元カードを取り出して欄を消す（場を離れるときの共通入口。Q1040）
+- `moveKourinOriginsTo`（fn）：煌臨元カードを本体と同じ行き先（トラッシュ・手札・手元・除外）へ移す（Q1040）
+- `returnCardsToDeckWithOrder`（fn）：スピリット本体と煌臨元カードをまとめてデッキの上／下へ戻す。
+- `doKourin`（fn）
 
 ## server/src/logic/keywords/kyoshu.ts
 
@@ -2783,6 +2799,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/effectDef.ts
 
 - `ActivatedCondition`（型）
+- `FlashSummonCounter`（型）：flashSummonFromHand の条件（共有の flashSummonFromHandConditionMet が Board で評価する）。
+- `FlashSummonCondition`（型）
 - `EffectDef`（型）
 - `MagicCondition`（型）：マジックの条件（判定は shared/magicCondition.ts）
 
@@ -3276,6 +3294,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `flashBurstReveal`（fn）
 - `renderBurst`（fn）：バーストエリア（docs/design/BURST.md）。セットされているか否かは公開情報（burstSet）だが、
 - `renderBattle`（fn）
+
+## public/src/ui/kourinOriginsModal.ts
+
+- `hideKourinOriginsModal`（fn）
+- `showKourinOriginsModal`（fn）
 
 ## public/src/ui/lobby.ts
 

@@ -26,6 +26,7 @@ export type EffectDefContinuous =
           keyword?: Keyword // 効果の見出しに付くキーワードのラベル（【連鎖】を含む継続効果＝Q774）
           levels: number[] | null
           whileCombined?: WhileCombined
+          whileKourin?: true // 【煌臨中】：煌臨元カードが1枚以上ある間だけ有効（BS39-XX02。Q1041・KOURIN.md §2）
           separateEffect?: true // 『』の見出しの区切り（triggered と同じ。BS13-049イリテバンが借りる単位）
           whileSpirit?: true // ブレイヴがスピリット状態（単独）のときだけ。whileCombinedの逆
           whileOwnBurstSet?: true
@@ -539,7 +540,21 @@ export type EffectDefContinuous =
           kind: "keywordSummonRefreshed"
           levels: number[] | null
           keyword: Keyword
+          scope?: never
+          cardTypes?: never
           sourceOnly?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          // F13（BSC28-X05-2）：自分の効果で指定種別のカードを召喚するとき、回復状態で召喚する。
+          // keyword の省略で黙って対象が広がるのを防ぐため、scope:"allOwnEffects" と cardTypes を必須の別枝に分ける
+          id: string
+          kind: "keywordSummonRefreshed"
+          levels: number[] | null
+          scope: "allOwnEffects"
+          cardTypes: CardType[]
+          keyword?: never
+          sourceOnly?: never
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {

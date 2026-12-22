@@ -216,6 +216,7 @@ export function openEffectSummonPay(v: GameView, index = 0): void {
     ui().targeting = null
     ui().awakenTarget = null
     ui().combineBrave = null
+    ui().kourinSelect = null
     ui().paying = {
         handIndex: -1,
         forMeisai: { option: opt, optionIndex: index, cardId: cp.sourceCardId, need, costNeed: cp.need, effectCost: true, placing: true },
@@ -274,6 +275,7 @@ export function openBravePay(v: GameView, target: Pick<PayingState, "forBraveKee
     u.targeting = null
     u.awakenTarget = null
     u.combineBrave = null
+    u.kourinSelect = null
     const pay: PayingState = { handIndex: -1, ...target, step: "place", assigned: {}, costAssigned: {}, costReserve: 0, placeReserve: 0, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
     u.paying = pay
     fillFromReserve(v, pay)

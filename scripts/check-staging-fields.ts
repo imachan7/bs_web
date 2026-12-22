@@ -77,6 +77,16 @@ const ALLOWLIST: { cardId: string; field: string; reason: string }[] = [
         field: "effect",
         reason: "staging は旧文、実装側が現行の文面",
     },
+    {
+        cardId: "BS39-XX01",
+        field: "effect",
+        reason: "staging は取り込み時に「《煌臨：》」の語が落ちているため、公式表記「フラッシュ《煌臨：十冠＆コスト5以上》『お互いのアタックステップ』」に直した",
+    },
+    {
+        cardId: "BS39-XX02",
+        field: "effect",
+        reason: "staging は取り込み時に「《煌臨：》」「【煌臨中】」の語が落ちているため、公式表記「フラッシュ《煌臨：光導＆コスト5以上》『お互いのアタックステップ』」「【煌臨中】Lv2･Lv3」に直した",
+    },
 ]
 
 export type Entry = { file: string; card: Record<string, unknown> }
