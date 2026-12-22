@@ -14,7 +14,7 @@ import {
 import type { GameState, PlayerId } from "./helpers"
 import { inDateRange, japanMonthDay } from "../../shared/rules/dateRange"
 import { handUsageOptions, tegamotoUsageOptions } from "../../shared/rules/handUsage"
-import { destroyBpThresholdBonusFor } from "../../server/src/logic/EffectModules"
+import { destroyBpThresholdBonusFor, drawStepBonusFor } from "../../server/src/logic/EffectModules"
 import { destroyBpThresholdBonusFor as sharedDestroyBonusFor } from "../../shared/rules/targetCandidates"
 import { viewFor } from "../../server/src/logic/GameState"
 import { stepConditionMet } from "../../shared/rules/stepCondition"
@@ -241,6 +241,10 @@ console.log("=== 11. P16-10-e2・e3：Lv2 のドロー+1とドロー後の手札
     s.players.p1.hand = [RED_SP, RED_SP]
     fireStepTriggers(s, "draw")
     assert(s.players.p1.hand.length === 1, "ドロー後に手札1枚を破棄する（期間外でも Lv2 の別の節は動く）")
+    assert(drawStepBonusFor(s, "p1") === 1, "Lv2：ドローの枚数+1")
+    const s1 = game("p16-10-draw-lv1", { month: 10, day: 1 })
+    putNexus(s1, "p1", AUTUMN, 0)
+    assert(drawStepBonusFor(s1, "p1") === 0, "Lv1：ドローの枚数は増えない")
 }
 
 console.log("=== 12. N1：P16-19-e1 エンドステップに白のスピリットすべてを回復（年またぎ） ===")
