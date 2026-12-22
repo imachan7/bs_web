@@ -3142,6 +3142,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `dockActionsOf`（fn）
 - `BraveStackEntry`（型）：3つ以上合体したブレイヴの一覧（PC はツールチップ、スマホは下の欄 cardDock で中身と分離・交換を出す）
 - `braveStackOf`（fn）
+- `CardStateEntry`（型）
+- `cardStatesOf`（fn）
 - `renderField`（fn）
 - `coreButtonsEl`（fn）：コア移動ボタン（+/−、および各レベルへのショートカット）。スピリットとネクサスで共用する
 - `fieldCardEl`（fn）

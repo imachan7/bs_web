@@ -225,9 +225,7 @@ export interface UiState {
     altSummonSelect: { handIndex: number; cardId: string; candidateNexusIds: string[] } | null
     // 任意合体モード（BRAVE.md §6.4）：合体させるスピリット状態のブレイヴを選んだ状態。
     // candidateIds は合体先に選べる自分のスピリット（braveCombineCandidates と同じ判定）
-    combineBrave: { braveInstanceId: string; candidateIds: string[]; exchange?: true; fromHostInstanceId?: string } | null // exchange＝合体中のブレイヴの交換（§6.4.1）。fromHostInstanceId＝異魔神の左右合体で外す側（#1736）
-    // 異魔神の左右合体で「分離」「交換」を押したあとの、左か右かの選択（#1736）
-    imajinSideChoice: { braveInstanceId: string; mode: "detach" | "exchange" } | null
+    combineBrave: { braveInstanceId: string; candidateIds: string[]; exchange?: true; fromHostInstanceId?: string; selfSwapHostId?: string } | null // exchange＝合体中のブレイヴの交換（§6.4.1）。fromHostInstanceId＝異魔神の左右合体で外す側。selfSwapHostId＝片方だけ合体中の異魔神で、自身をもう一度押すと左右入れ替えになるホスト
     // 増減式の選択（PendingChoice.stepper）でいま表示している数。選択が変わったら null に戻す
     stepper: number | null
     // 【烈神速】の配分画面で、置き先に移した数（ui/coreAllocSheet.ts）
@@ -1199,8 +1197,8 @@ export function render(view: GameView, ui: UiState): void {
         }
         show("choice-options", true)
     } else if (ui.abilitySelect) {
-        // 起動能力が複数ある合体スピリット：発生源ごとに1ボタン（#772）
-        const host = battlers(view.players[view.you]).find((s) => s.instanceId === ui.abilitySelect?.hostInstanceId)
+        // 起動能力が複数ある個体：発生源ごとに1ボタン（#772）
+        const host = [...battlers(view.players[view.you]), ...view.players[view.you].field.nexuses].find((s) => s.instanceId === ui.abilitySelect?.hostInstanceId)
         if (host) {
             for (const ability of activatableAbilities(view, view.you, host)) {
                 const sourceId = ability.instanceId ?? host.instanceId
@@ -1327,21 +1325,21 @@ export function render(view: GameView, ui: UiState): void {
             staged
                 ? payStageHeading(view, ui.paying)
                 : ui.paying.forMeisai !== undefined
-                ? `💎 ${ui.paying.forMeisai.effectCost ? "効果" : "【迷彩】"}のコスト: 残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
+                ? `${ui.paying.forMeisai.effectCost ? "効果" : "【迷彩】"}のコスト：残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
                 : ui.paying.forAttack !== undefined
-                ? `💎 アタックのコスト: 残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
+                ? `アタックのコスト：残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
                 : ui.paying.forBlock !== undefined
-                ? `💎 ブロックのコスト: 残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
-                : `💎 コアの支払い: 残り ${remaining} コア。フィールドのスピリット/アルティメット/ネクサス上のコアを割り当ててください（コストと置くコアのどちらにも使えます）`
+                ? `ブロックのコスト：残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
+                : `コアの支払い：残り ${remaining} コア。フィールドのスピリット/アルティメット/ネクサス上のコアを割り当ててください（コストと置くコアのどちらにも使えます）`
         if (alt.kind === "handDiscard") {
             // 破棄する手札は「どれを捨てるか」を選ぶので、手札そのものをクリックさせる
             $("targeting-info").textContent =
-                `${base}／🗑 手札を破棄してコストに充てられます（${alt.used}/${alt.max}枚）。手札をクリックして選んでください`
+                `${base}／手札を破棄してコストに充てられます（${alt.used}/${alt.max}枚）。手札をクリックして選んでください`
         } else if (alt.kind === "mill") {
             // 配置コストはコアかデッキ破棄のどちらか一方（併用不可）なので、枚数ではなく方法を選ぶ
             const on = alt.used > 0
             $("targeting-info").innerHTML =
-                `${base}／📚 配置コストの払い方: ` +
+                `${base}／配置コストの払い方：` +
                 `<button data-altpay="toggle">${on ? "☑" : "☐"} デッキを上から${alt.max}枚破棄して払う</button>` +
                 (on ? "（コアは置くコアぶんだけ必要です）" : "")
         } else {
@@ -1430,17 +1428,19 @@ export function render(view: GameView, ui: UiState): void {
         }
     } else if (ui.awakenTarget !== null) {
         const awakenInst = view.players[view.you].field.spirits.find((s) => s.instanceId === ui.awakenTarget)
+        const awakenName = awakenInst ? master(awakenInst.cardId).name : ""
         const fromReserve = canAwakenFromReserve(view, view.you, awakenInst)
+        const head = awakenName ? `${awakenName}の【覚醒】` : "【覚醒】"
         $("targeting-info").textContent = fromReserve
-            ? "🔄 覚醒: コアの移動元にする自分のスピリットまたはリザーブを選んでください"
-            : "🔄 覚醒: コアの移動元にする自分のスピリットを選んでください"
+            ? `${head}：コアの移動元にする自分のスピリットまたはリザーブを選んでください`
+            : `${head}：コアの移動元にする自分のスピリットを選んでください`
     } else if (ui.directedAttack !== null) {
         $("targeting-info").textContent =
             ui.directedAttack.filter.onlyInstanceIds
-                ? "⚔️ 相手の効果により、指定された相手スピリットを選んでアタックしてください"
-                : "⚔️ 指定アタック: アタック対象の相手スピリットを選択（またはプレイヤーへアタック）"
+                ? "指定アタック：指定された相手スピリットを選んでください"
+                : "指定アタック：アタック対象の相手スピリットを選んでください（またはプレイヤーへアタック）"
     } else if (ui.soulSwapSelect !== null) {
-        $("targeting-info").textContent = "🔄 [ソウルコア]交換: 交換相手の自分のスピリット/ネクサスを選んでください（通常コア1個以上が必要）"
+        $("targeting-info").textContent = "[ソウルコア]交換：交換相手の自分のスピリット/ネクサスを選んでください（通常コア1個以上が必要）"
     } else if (ui.magicConfirm) {
         const card = master(ui.magicConfirm.cardId)
         const cost = effectiveCost(view, view.you, card)
@@ -1450,10 +1450,6 @@ export function render(view: GameView, ui: UiState): void {
             : ui.magicConfirm.choosable
                 ? `${card.name}（コスト${String(cost)}）：メイン効果とフラッシュ効果のどちらを使うか選んでください`
                 : `${card.name}（コスト${String(cost)}）を使いますか？`
-    } else if (ui.imajinSideChoice) {
-        $("targeting-info").textContent = ui.imajinSideChoice.mode === "detach"
-            ? "⚔ 分離する側を選んでください（左だけ／右だけ）"
-            : "⚔ 交換する側を選んでください（左／右）"
     } else if (ui.abilitySelect) {
         $("targeting-info").textContent = "起動：使う効果を選んでください"
     } else if (ui.soulCoreOnlySelect) {
@@ -1465,29 +1461,41 @@ export function render(view: GameView, ui: UiState): void {
                 : `《継召》：除外するトラッシュのカードを選んでください（同じカードはまとめて1枚のボタンです）`
     } else if (ui.battleSwapSummon) {
         $("targeting-info").textContent =
-            `🔄 入れ替え召喚: 手札に戻す自分のスピリットを選んでください`
+            `入れ替え召喚：手札に戻す自分のスピリットを選んでください`
     } else if (ui.braveSummonSelect) {
+        const name = master(ui.braveSummonSelect.cardId).name
         $("targeting-info").textContent =
-            `⚔ ブレイヴの召喚方法を選んでください（スピリット状態／合体した状態）`
+            `${name}の召喚：召喚方法を選んでください（スピリット状態／合体した状態）`
     } else if (ui.altSummonSelect) {
+        const name = master(ui.altSummonSelect.cardId).name
         $("targeting-info").textContent =
-            `🌀 召喚の方法を選んでください（コストを払う／ネクサスをデッキの下に戻す）`
+            `${name}の召喚：召喚の方法を選んでください（コストを払う／ネクサスをデッキの下に戻す）`
     } else if (ui.burstResetConfirm) {
         $("targeting-info").textContent =
-            "🔥 すでにセットしてあるバーストはトラッシュに置かれます。セットし直しますか？"
+            "バーストのセット：すでにセットしてあるバーストはトラッシュに置かれます。セットし直しますか？"
     } else if (ui.combineBrave !== null) {
-        $("targeting-info").textContent = ui.combineBrave.exchange
-            ? "⚔ 交換先の自分のスピリット／アルティメットを選んでください"
-            : "⚔ 合体先の自分のスピリット／アルティメットを選んでください"
+        if (ui.combineBrave.exchange && ui.combineBrave.selfSwapHostId !== undefined) {
+            const host = battlers(view.players[view.you]).find((sp) => sp.instanceId === ui.combineBrave!.selfSwapHostId)
+            const name = host ? master(host.cardId).name : ""
+            $("targeting-info").textContent = name
+                ? `交換：交換先のスピリットを選んでください（${name}をもう一度押すと、左右が入れ替わります）`
+                : "交換：交換先の自分のスピリット／アルティメットを選んでください"
+        } else {
+            $("targeting-info").textContent = ui.combineBrave.exchange
+                ? "交換：交換先の自分のスピリット／アルティメットを選んでください"
+                : "合体：合体先の自分のスピリット／アルティメットを選んでください"
+        }
     } else if (ui.targeting) {
+        const cardId = view.players[view.you].hand?.[ui.targeting.handIndex]
+        const name = cardId ? master(cardId).name : ""
         $("targeting-info").textContent =
-            `🎯 対象にする${ui.targeting.side === "opponent" ? "相手" : "自分"}のスピリットを選んでください`
+            `${name ? `${name}：` : ""}対象にする${ui.targeting.side === "opponent" ? "相手" : "自分"}のスピリットを選んでください`
     } else if (oppHasFlash) {
         show("targeting-info", true)
-        $("targeting-info").textContent = "⏳ 相手がフラッシュタイミングを検討中…"
+        $("targeting-info").textContent = "相手がフラッシュタイミングを検討中…"
     } else if (!myTurn && !view.battle && !pendingChoiceActive && !anyMode) {
         show("targeting-info", true)
-        $("targeting-info").textContent = "⏳ 相手のターン…"
+        $("targeting-info").textContent = "相手のターン…"
     }
 
     // プレイヤー情報（演出待ちのライフ差分が解放されたときにここだけ再描画できるよう最後の状態を持つ）
