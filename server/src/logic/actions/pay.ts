@@ -104,7 +104,7 @@ export const PAYABLE_TYPES = [
     "lifeCrush", "protectLifeByCostThisTurn",
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
-    "discardUnder", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
+    "discardUnder", "discardKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect",
 ] as const
@@ -366,6 +366,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     // discardUnder：発生源のスピリットの下に count 枚あること（BS19-X02）
     discardUnder: (state, owner, self, action) => action.type === "discardUnder" && self !== null && (self.underCards?.length ?? 0) >= action.count,
+    // discardKourinOrigin：発生源のスピリットの煌臨元カードが count 枚以上あること（BS39-XX01・XX02）
+    discardKourinOrigin: (state, owner, self, action) => action.type === "discardKourinOrigin" && self !== null && (self.kourinOrigins?.length ?? 0) >= action.count,
     setBurstFromHand: (state, owner, self, action) => {
         if (action.type !== "setBurstFromHand") return false
         const p = state.players[owner]
@@ -736,6 +738,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     moveSoulCore: "移せる[ソウルコア]がない",
     swapLifeSoulCoreWithSelfCore: "ライフの[ソウルコア]と入れ替えられるコアがない",
     discardUnder: "このスピリットの下のカードが足りない",
+    discardKourinOrigin: "このスピリットの煌臨元カードが足りない",
     destroyBlockerAfterBattle: "破壊できるブロックしたスピリットがいない",
     return: "デッキに戻すカードがない",
     returnToBurst: "バーストとしてセットできない",

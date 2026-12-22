@@ -67,6 +67,7 @@ import declare from "./declare"
 import fireEffect from "./fireEffect"
 import forcedBlock from "./forcedBlock"
 import underCards from "./underCards"
+import kourinHandlers from "../keywords/kourin"
 import fieldMagic from "../zones/fieldMagic"
 import extraTurn from "../extraTurn"
 import returnAllToDeckBottom from "./returnAllToDeckBottom"
@@ -139,6 +140,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...fireEffect,
     ...forcedBlock,
     ...underCards,
+    ...kourinHandlers,
     ...fieldMagic,
     ...extraTurn,
     ...returnAllToDeckBottom,

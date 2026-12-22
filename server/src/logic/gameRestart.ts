@@ -11,7 +11,7 @@ const RESTART_HAND = 2
 // 場のカード1個体が、デッキへ戻すカードとして何を残すか（トークンは残さない・分身は元のカード）
 function cardsOfInstance(inst: CardInstance): string[] {
     const own = leavesNothingBehind(inst) ? [] : [inst.bunshinOf ?? inst.cardId]
-    return [...own, ...(inst.underCards ?? [])]
+    return [...own, ...(inst.underCards ?? []), ...(inst.kourinOrigins ?? [])]
 }
 
 // 除外ゾーン（excludedCards）とライフのコアは動かさない。

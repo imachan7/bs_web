@@ -26,6 +26,7 @@ export type EffectDefContinuous =
           keyword?: Keyword // 効果の見出しに付くキーワードのラベル（【連鎖】を含む継続効果＝Q774）
           levels: number[] | null
           whileCombined?: WhileCombined
+          whileKourin?: true // 【煌臨中】：煌臨元カードが1枚以上ある間だけ有効（BS39-XX02。Q1041・KOURIN.md §2）
           separateEffect?: true // 『』の見出しの区切り（triggered と同じ。BS13-049イリテバンが借りる単位）
           whileSpirit?: true // ブレイヴがスピリット状態（単独）のときだけ。whileCombinedの逆
           whileOwnBurstSet?: true

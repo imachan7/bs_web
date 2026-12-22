@@ -4825,6 +4825,77 @@ const SCENES = [
       c.notes.push(`横スクロール欄 scrollWidth=${zone.scrollWidth}px clientWidth=${zone.clientWidth}px 両端OK`)
     },
   },
+  {
+    id: "kourinSelect",
+    name: "35a 煌臨の相手を選ぶ場面",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        soulCore: "reserve",
+        hand: ["BS39-XX01", GRIP],
+        field: {
+          spirits: [
+            { cardId: "BS39-RV003", cores: 3 },
+            { cardId: FILL[0], cores: 2 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card")
+      await waitSel(c.A, '#hand .card[data-card-id="BS39-XX01"].usable')
+      if (isMobile(c)) {
+        await clickSel(c.A, '#hand .card[data-card-id="BS39-XX01"]')
+        await press(c.A, "煌臨")
+      } else {
+        await clickSel(c.A, '#hand .card[data-card-id="BS39-XX01"]')
+      }
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS39-RV003"].targetable')
+      await find(c.A, "煌臨をやめる")
+    },
+  },
+  {
+    id: "kourinAfter",
+    name: "35b 煌臨したあとの場面",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        soulCore: "reserve",
+        hand: ["BS39-XX01", GRIP],
+        field: {
+          spirits: [
+            { cardId: "BS39-RV003", cores: 3 },
+            { cardId: FILL[0], cores: 2 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card")
+      await waitSel(c.A, '#hand .card[data-card-id="BS39-XX01"].usable')
+      if (isMobile(c)) {
+        await clickSel(c.A, '#hand .card[data-card-id="BS39-XX01"]')
+        await press(c.A, "煌臨")
+      } else {
+        await clickSel(c.A, '#hand .card[data-card-id="BS39-XX01"]')
+      }
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS39-RV003"].targetable')
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS39-RV003"].targetable')
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS39-XX01"] [data-kourin-origins]')
+    },
+  },
 ]
 
 async function run1062Brave(c, prefix) {

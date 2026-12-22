@@ -191,6 +191,13 @@ export type EffectDef =
       }
     | {
           id: string
+          kind: "kourin" // 《煌臨》：自分の[ソウルコア]をトラッシュに置き、手札にあるこのカードを条件に合う自分のスピリットに同じ状態で重ねる（BS39-XX01・XX02。KOURIN.md §2）
+          levels: null
+          filter: TargetFilter
+          window: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
           kind: "awakenFromReserve" // 発生源が場にありレベル有効の間、持ち主のスピリットすべての【覚醒】は「自分のスピリット上」に加え自分のリザーブからもコアを置けるようになる
           levels: number[] | null
           target: "ownAll"

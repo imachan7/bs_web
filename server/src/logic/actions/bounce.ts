@@ -23,6 +23,7 @@ import { affectableBraves, gateBraveTargets } from "../braveTargetGate"
 import { withBounceBraveCantRemain } from "../bounce"
 import { countedAmount } from "../counted"
 import { leaveField } from "../leaveField"
+import { returnCardsToDeckWithOrder, takeKourinOrigins } from "../keywords/kourin"
 import { hasOwnNexusBounceProtection } from "../destroyGate"
 
 type HandReturn = Extract<EffectAction, { type: "return"; to: "hand" }>
@@ -1286,11 +1287,12 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
                 const braveIdx = player.field.combinedBraves.indexOf(card)
                 if (braveIdx >= 0) player.field.combinedBraves.splice(braveIdx, 1)
                 delete card.waiting
+                const kourinOrigins = takeKourinOrigins(card)
                 if (card === self && redirected) {
-                    player.deck.push(card.cardId)
+                    returnCardsToDeckWithOrder(state, owner, owner, [card.cardId, ...kourinOrigins], false)
                     log(state, `${getCard(card.cardId).name}はデッキの一番下に戻った。`)
                 } else {
-                    player.hand.push(card.cardId)
+                    player.hand.push(card.cardId, ...kourinOrigins)
                     handGained += 1
                     log(state, `${getCard(card.cardId).name}は手札に戻った。`)
                 }
@@ -1320,8 +1322,8 @@ function returnDestroyedSelfToDeckTop(ctx: ActionCtx): void {
                 detachBravesOnLeave(state, owner, self, false, "deckTop")
             }
             delete self.waiting
-            player.deck.unshift(self.cardId)
-            onDeckInsertAt(player, 0, 1)
+            const kourinOrigins = takeKourinOrigins(self)
+            returnCardsToDeckWithOrder(state, owner, owner, [self.cardId, ...kourinOrigins], true)
             log(state, `${getCard(self.cardId).name}はデッキの一番上に戻った。`)
             return
         }
