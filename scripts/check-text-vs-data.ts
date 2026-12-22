@@ -252,6 +252,19 @@ const RULES: RuleDef[] = [
         },
     },
     {
+        name: "draw-count-before-draw",
+        label: "「（ステップ開始時、）〜を破棄することで、ドローの枚数を+N枚する」は通常のドローの前に聞く（step の beforeStepAction）",
+        pattern: /ことで、ドローの枚数を\+\d+枚する/,
+        check: (_block, _sentence, entries) => {
+            for (const e of entries) {
+                if (e.kind === "step" && e.step === "draw" && e.beforeStepAction !== true) {
+                    return { entryId: e.id, detail: "beforeStepAction:true が無い（通常のドローのあとに聞いてしまい、引いたカードを破棄に使える）" }
+                }
+            }
+            return null
+        },
+    },
+    {
         name: "own-life-lost-cause",
         label: "「自分のライフが減ったとき」は原因を問わない（ownLifeLost）。「相手によって」とあるときだけ ownLifeDamaged（Q6216）",
         pattern: /自分のライフが(?:1度に\d+以上)?減(?:った|る)とき/,

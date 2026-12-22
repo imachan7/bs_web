@@ -720,6 +720,7 @@
     "id": "BS16-069-e1",
     "kind": "step",
     "step": "draw",
+    "beforeStepAction": true,
     "turn": "own",
     "levels": [
      1,
